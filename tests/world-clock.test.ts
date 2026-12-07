@@ -4,7 +4,7 @@
 // Barrage Array across Typhoeus's own ultimate fits its period only with her stop out.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { devFixtures, heldWorldMs, holdsMs, logBuffReplay, placeHits, replayClockStops, seriesClockView, tickChains, worldClockLines, type BuffReplay, type LogFixture } from "@efsim/logs";
+import { devFixtures, heldWorldMs, holdsMs, logBuffReplay, placeHits, replayClockStops, seriesClockView, tickChains, worldClockLines, worldFramesBetween, type BuffReplay, type LogFixture } from "@efsim/logs";
 
 const data = loadGameData();
 const stops: BuffReplay["appliedStops"] = [
@@ -26,6 +26,18 @@ describe("replayclock.ts", () => {
     // 0–4 s: 1 s at scale 0, 0.5 s at 0.1 (0.45 s held), and the 3-frame hold inside the first stop counted in full.
     expect(heldWorldMs(0, 4000, all)).toBeCloseTo(4000 - 1000 - 450, 6);
     expect(heldWorldMs(0, 4000, all, holds)).toBeCloseTo(4000 - 1000 - 450 - 100, 6);
+  });
+
+  // Round 58 (the round-57-combo-windows report point 2): the world frames between two replay frames, from every
+  // slow-down the run applied, overlapping ones at the lowest scale, an operator's own left out on request.
+  it("worldFramesBetween: the world frames between two replay frames, overlaps at the lowest scale", () => {
+    const applied: BuffReplay["appliedStops"] = [...stops, { start: 95, scales: new Array<number>(10).fill(0.5), operator: "chr_b", ultimate: false }];
+    expect(worldFramesBetween({ appliedStops: applied }, 0, 30)).toBe(30);
+    expect(worldFramesBetween({ appliedStops: applied }, 25, 65)).toBe(5 + 5);
+    // 90–95 at 0.1, 95–105 at 0.1 under the 0.5 one, then 105–110 free.
+    expect(worldFramesBetween({ appliedStops: applied }, 90, 110)).toBeCloseTo(15 * 0.1 + 5, 9);
+    expect(worldFramesBetween({ appliedStops: applied }, 25, 65, { without: "chr_a" })).toBe(40);
+    expect(worldFramesBetween({ appliedStops: applied }, 50, 50)).toBe(0);
   });
 });
 
@@ -67,5 +79,18 @@ describe("zmdlogs worldtime with the replay's clock (fc63)", () => {
     const applied = (lines[2] as string).split(": ")[1]?.split(" | ").map(Number) as number[];
     expect(applied[1]).toBeCloseTo(6.4, 1);
     expect((applied[0] as number) < (applied[1] as number) && (applied[2] as number) <= (applied[0] as number)).toBe(true);
+  });
+
+  // Round 58: worldFramesBetween agrees with the log tools' world time over the same span (her ultimate's stop inside),
+  // where a sum over the fight's last state's slow-downs (a working list that dropped the ended ones) counts more.
+  it("worldFramesBetween across her ultimate: the applied stops' world time, not the last state's list", () => {
+    const [a, b] = [Math.round(87.9 * 30), Math.round(94.3 * 30)];
+    const world = worldFramesBetween(replay, a, b);
+    expect(world).toBeLessThan(b - a - 30);
+    expect(world).toBeCloseTo((heldWorldMs((a * 1000) / 30, (b * 1000) / 30, replayClockStops(replay)) * 30) / 1000, 0);
+    const last = replay.stateAt(Math.max(...replay.made.map((m) => m.frame)) + 300)?.slowdowns ?? [];
+    let naive = 0;
+    for (let g = a; g < b; g++) naive += Math.min(1, ...last.filter((x) => x.start <= g && g < x.start + x.scales.length).map((x) => x.scales[g - x.start] as number));
+    expect(naive).toBeGreaterThan(world);
   });
 });
