@@ -13,7 +13,7 @@ import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { enemyAwaySpans, KILL_EDGE_MS, killGaps, lastLifeKilled, openingAway, stageScaledKill } from "./enginecheck.ts";
 import { awayWindows } from "./logtimes.ts";
 import { gapsWithTargetsLeft, keepsKillGaps, shieldBreaks, targetDeaths } from "./targets.ts";
-import { buttonVariants, excludes, loggedFrames, skillStops, type Placement } from "./logcasts.ts"; // split:event-variant
+import { buttonVariants, excludes, loggedFrames, OWN_STOP_SCALE, skillStops, type Placement } from "./logcasts.ts"; // split:event-variant
 import { deathEvent, replaySteps, revivalEvents, runEventStep, shieldSpEvent, stepCause, stepWords, type LoggedStagger, type ReplayStep } from "./replaysteps.ts";
 import { replayRecorder, type ReplayRecord } from "./replayrecord.ts";
 import type { ReplayOptions } from "./buffreplay.ts";
@@ -1132,6 +1132,26 @@ function spentNeed(ctx: TimelineContext, pre: TimelineState, c: ReplayedCast, sk
 }
 
 /**
+ * The frame a combo's cooldown runs from when the replay placed it inside a teammate's ultimate stop (replay reading
+ * `combo-press-in-stop` `press`; round 59, docs/open-problems.md "Time gates" item 4): the earliest the game could have
+ * taken the press, the stop's start, the combo's window's opening or its own ready frame, whichever is latest. Such a
+ * combo's first landing comes after the stop's end (its operator frozen there), so its placed start falls inside the
+ * stop, 0.1–0.8 s before its end; its next press came 0.6–1.8 s before the ready frame that start gave in five fights
+ * (0c14 129.73, 2ffa 73.60, 8f32 80.63 s the Endministrator, 543f 19.40 s Kay, c4f3 156.43 s Chen Qianyu), and of 39
+ * combos placed inside another's ultimate stop as the second of a pair, one (d7fb 41.13 s, Typhoeus) would have been
+ * pressed before its ready frame at the stop's start. Undefined: not such a combo, or the reading `cast`.
+ */
+function heldPress(ctx: TimelineContext, st: TimelineState, c: Pick<ReplayedCast, "operator" | "kind" | "unlogged">, skillId: string, f: number): number | undefined {
+  if (c.unlogged || c.kind !== "combo" || readingOf(ctx.scenario.options.assume, "combo-press-in-stop") !== "press") return undefined;
+  const stops = st.slowdowns.filter((s) => s.ultimate && s.exempt !== c.operator && s.start < f && s.start + s.scales.length > f && Math.min(...s.scales) <= OWN_STOP_SCALE);
+  if (!stops.length) return undefined;
+  const key = windowKey(ctx, c.operator, skillId);
+  const w = st.comboWindow[key];
+  const from = Math.max(Math.min(...stops.map((s) => s.start)), Math.ceil(st.readyAt[skillId] ?? 0), w && w.from <= f ? w.from : f);
+  return from < f ? from : undefined;
+}
+
+/**
  * A combo's window opened by an opener logged inside the combo's own slow-down (the state advanced to `f`): where the
  * combo's window is shut at its frame and the state run on without it opens it within its own stop (skillStops: from
  * frame 0), the press takes that window, its count and its source, at `f` (replayCast then uses it up); the landings
@@ -1184,10 +1204,11 @@ export function makeCast(ctx: TimelineContext, st0: TimelineState, c: ReplayedCa
   if (skillId === null) return { st, skillId, pre, windowCount, ...(chosen.why !== undefined ? { why: chosen.why } : {}) };
   const flag = castFlag(ctx, st, c, skillId, f);
   const early = cooldownEarly(ctx, st, c, skillId, f);
+  const press = heldPress(ctx, st, c, skillId, f);
   // A slot cast the log shows only by its press (Si's Initial Stroke during her combo) keeps the running cast's hits.
   const dropped: JumpDrop[] = [];
   const keptSkipped: JumpDrop[] = [];
-  st = replayCast(ctx, st, c.operator, skillId, f, { keepPrevious: c.keepPrevious || c.slot === true, landings: c.landings, ...(c.teammate ? { teammate: true } : {}), ...(c.unlogged?.hits === "none" ? { missed: true } : {}), ...(c.cutAt !== undefined ? (c.whiffs ? { whiffFrom: c.cutAt + 1 } : { endsAt: c.cutAt }) : {}), ...(c.chanceJumps ? { chanceJumps: c.chanceJumps } : {}), ...(c.kitJumps ? { kitJumps: c.kitJumps } : {}), ...(c.pressedAt !== undefined ? { pressedAt: frameOf(c.pressedAt) } : {}), dropped: (j, landings) => dropped.push({ ...j, landings }), keptSkipped: (j, landings) => keptSkipped.push({ ...j, landings }) });
+  st = replayCast(ctx, st, c.operator, skillId, f, { keepPrevious: c.keepPrevious || c.slot === true, landings: c.landings, ...(c.teammate ? { teammate: true } : {}), ...(c.unlogged?.hits === "none" ? { missed: true } : {}), ...(c.cutAt !== undefined ? (c.whiffs ? { whiffFrom: c.cutAt + 1 } : { endsAt: c.cutAt }) : {}), ...(c.chanceJumps ? { chanceJumps: c.chanceJumps } : {}), ...(c.kitJumps ? { kitJumps: c.kitJumps } : {}), ...(c.pressedAt !== undefined ? { pressedAt: frameOf(c.pressedAt) } : {}), ...(press !== undefined ? { cooldownFrom: press } : {}), dropped: (j, landings) => dropped.push({ ...j, landings }), keptSkipped: (j, landings) => keptSkipped.push({ ...j, landings }) });
   // A cast made from the listing alone (castsFromHitBuffs): recorded as an inferred one, its landings dealt nothing.
   const why = (inferred && "why" in inferred ? inferred.why : undefined) ?? (c.listed ? `a cast the log shows only by a buff its hit alone gives, made (listed-casts inferred): ${c.listed.buff} listed from ${(c.listed.since / 1000).toFixed(2)} s` : undefined);
   return { st, skillId, pre, windowCount, ...openers, ...(flag ? { flag } : {}), ...(early ? { early } : {}), ...(why !== undefined ? { inferred: why } : {}), ...(chosen.rule !== undefined ? { rule: chosen.rule } : {}), ...(dropped.length ? { dropped } : {}), ...(keptSkipped.length ? { keptSkipped } : {}) };

@@ -229,7 +229,9 @@ export function replayDecisions(data: GameData, replay: BuffReplay, fx?: LogFixt
       const atCast = e.last && m.skillId !== null ? (readyAfterCast(replay, m.skillId, e.last.frame)?.sets ?? []).filter((x) => x.by !== "cast") : [];
       const rates = e.last ? comboRateBuffs(replay.stateAt(e.last.frame + 1)?.buffs ?? []) : [];
       const rateIds = [...new Set(rates.map((x) => x.id))].map((id) => `${rates.filter((x) => x.id === id).length} × ${id}`).join(", ");
-      const setAt = [...atCast.map((x) => setterWords(data, m.cast.operator, x)), ...(rates.length ? [`at a combo rate: ${rateIds}`] : [])].join("; ") || "its startCdFrame";
+      // Shorter than its table without a setter or a rate: run from a press before its placed start (CastSkillOptions.cooldownFrom).
+      const shorter = e.last?.readyAfter !== undefined && e.last.readyAfter - e.last.frame < e.last.cooldownFrames;
+      const setAt = [...atCast.map((x) => setterWords(data, m.cast.operator, x)), ...(rates.length ? [`at a combo rate: ${rateIds}`] : [])].join("; ") || (shorter ? "from its press inside a teammate's ultimate stop: combo-press-in-stop" : "its startCdFrame");
       out.push(cooldownDecision(data, { ...m, early: e }, setBy && setterWords(data, m.cast.operator, setBy), setAt));
     }
     // A kit jump kept with pinned landings in its skipped part (drivers.ts replayCast `keptSkipped`): they land all the

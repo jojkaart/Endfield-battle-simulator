@@ -758,6 +758,22 @@ scenario says the HP (TimelineScenario.enemyHp).
   69)
 - `max-hp`: any other none, and a condition on it never holds (the replay until 2026-11-24)
 
+## combo-press-in-stop
+
+Read only by the log check's replay (packages/logs replayrun.ts heldPress, through CastSkillOptions.cooldownFrom),
+not by simulations: a simulation's combo starts its cooldown at its press, which is its cast (round 59,
+docs/open-problems.md "Time gates" item 4).
+
+- `press`: a combo placed inside a teammate's ultimate stop runs its cooldown from the stop's start, its window's
+  opening or its own ready frame, whichever is latest. Of the development logs' combo pairs whose next press came
+  0.6–1.9 s before the replay's ready frame (no rate buff, no setter between), the first cast lay inside a teammate's
+  stop in 7 of 9, against 202 of 871 pairs over all; inside an ultimate stop the placed start sits 0.1–0.8 s before
+  the stop's end with the first landing after it, and the press at the stop's start makes 0c14 129.73 s (+0.67 s),
+  2ffa 73.60 s, 8f32 80.63 s (+0.54 s), 543f 19.40 s (+0.43 s) and c4f3 156.43 s (+0.74 s) fit; of 39 combos placed
+  inside another's ultimate stop as a pair's second, one (d7fb 41.13 s, Typhoeus, −0.53 s) would have been pressed
+  before its ready frame at the stop's start, which the ready-frame bound keeps out
+- `cast`: its placed start (the replay until round 59)
+
 ## combo-window-cooldown
 
 Round 47 (open-problems "Time gates" item 5; in-game test 60's question, decided by the logs): of the development
