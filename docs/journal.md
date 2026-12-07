@@ -4,9 +4,50 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 326 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 327 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-07: Round 59 agent C: the rule driver under the oldest-first order
+
+**Goal.** Round 59's rule-driver lead (base 1ce3b19): under `combo-queue` `queue`, make the rule driver's `combo` cue
+the combo the shared key fires next; say in `efsim diagnose` how long each combo waited behind an older icon and
+whose; drop checkRuleRun's false cut of Arcane's array so the Kay team joins the stepping test. Simulation only: no
+log check, no snapshot but the examples'.
+
+**Done.**
+- **The combo cue** (policy.ts `comboIcon`, `comboNext`; docs/design/rules.md "The combo cue under the queue"): it
+  holds while the combo's icon is up and timing.ts `windowsAhead` names nothing ahead of it (under `free` as before).
+  The reaction delay runs from the icon's coming up: playRules reads an icon cue's onset with the icon up
+  (`CueEnv.iconUp`) and its firing with the queue, so a combo fires as soon as the player's own press of the older
+  icon makes it next. A fresh delay from becoming next (the first version) cost three of the four teams 0.5–0.8%
+  (paired, 32 fresh seeds, both starts). Paired against the base, the kept version (objective across starts):
+  Estella −0.17% ± 0.32, Ink Melt +3.29% ± 0.82 (full +9.58% ± 1.31, zero −3.02% ± 1.21), Kay team −0.10% ± 0.36,
+  Perlica team −0.06% ± 0.23: noise but Ink Melt.
+- **The hand guards**: Ink Melt's rule 5 "no other combo lit" (round 57) is implied by the cue: dropped, +0.06% ±
+  0.55, complexity 60 → 57. The Kay team's rule 7 had stayed unguarded (round 57: the guard −1.10% ± 1.47, no gain) and
+  needs nothing now.
+- **diagnose**: per combo the seconds its icon was up, behind an older icon (and whose), and holding newer icons;
+  findings for a combo icon that holds newer ones with no rule pressing it, and for a rule whose first press came
+  while a later combo step's icon waited behind an older one (`PolicyDiagnosis.startedBehind`, through a fifth
+  `PolicyObserver.press` argument with the state).
+- **checkRuleRun**: `ultimateBuffs` leaves out a buff a trigger ends while giving a buff another ultimate of the kit
+  needs (`available`): only Arcane's gloompurger_array (into gloompurge_arcana) over every kit; Liino's
+  cosmovoice_amp stays a cut. The Kay team is in tests/policy-stepping's EXAMPLE_TEAMS; the checks moved to
+  tests/policy-checks.test.ts (the file passed 40 s; scripts/split-tests.ts).
+- **team-ab** at the final code against 1ce3b19 (sustained DPS, 32 seeds, full energy / from zero): Estella 63,953 →
+  64,039 (+0.13%) / 61,009 → 60,708 (−0.49%); Ink Melt 66,722 → 73,311 (+9.88%) / 66,406 → 64,285 (−3.19%); Kay
+  team 95,216 → 95,327 (+0.12%) / 97,491 → 97,185 (−0.31%); Perlica team 68,774 → 68,779 (+0.01%) / 69,950 → 69,863
+  (−0.12%). `npm run smoke` passed.
+
+**Decisions.** No registered reading for the old cue: it is a model of the player, not of the game, whose order is
+combo-queue's; the evidence is in rules.md. The icon-up onset over a fresh delay: the player has seen the icon and
+the press that makes it next is the player's own.
+
+**Dead ends.** Bare Wulfgard and Ardelia combo rules after their Ink Melt sequences (as rule 6 is for Laevatain):
+−6.74% ± 0.78 (Wulfgard's), −6.54% ± 0.82 (both): docs/tried/2026-12-07-ink-melt-bare-combos.diff. Ink Melt from
+zero stays 3.0% below its round-57 number: its list was searched under the old cue; a guided search under the new
+one is the next step (open-problems "The rules lists under `queue`").
 
 ## 2026-12-07: Round 58 agent C: splitting, smoke's moved logs and the paperwork
 
@@ -323,52 +364,3 @@ Problems:
 - CLAUDE.md cites "planning/search.ts STATE_KEY", so doc-links fails on this branch. The lead fixes that line at merge.
 
 Both are in docs/friction/2026-12-06-round-56-engine-records.md.
-
-## 2026-12-06: Round 55 combo order: oldest icon first
-
-Agent D of round 55. Goal: the owner's answer to [in-game test 126](in-game-tests.md#test-126) (one press of the
-shared combo key fires the oldest icon up; icons that come up together by team order, which the game's combo
-priority setting changes) as the simulation's rule, the log check unmoved.
-
-**Done.**
-- Engine assumption `combo-queue` defaults to `queue` (packages/engine/src/assumptions.ts). A tie (the same
-  queueFrame) now goes by `TimelineScenario.comboPriority` (new, optional: the game's setting, operator IDs first to
-  last, the unlisted after in team order), else team slot order (timing.ts comboRank; windowsAhead). createContext
-  refuses a priority naming an operator outside the team or twice; the scenario schema, readScenario and scenarioDoc
-  carry it. `free` and `stack` read no tie order. tests/combo-queue.test.ts: oldest first as the default, a tie by
-  slot order, a tie by the priority (which never puts an older icon behind), the refusals, `free` / `stack` unchanged.
-- **The log check:** identity at eea9c69 first said c77c differed: the replay's button-variant and kit-gate checks
-  reach gatesFrom through earliestStart (Typhoeus's combo_skillfloating at 135.13 s SKIPped instead of MADE, ten
-  INSIDE lines). windowsAhead now orders nothing in a replayed fight (TimelineContext.replayed): the log decides the
-  presses and the replay's windows aren't the game's icons. Identity after: the same for every log (0 of 100
-  development logs, 0 of 29 hold-outs).
-- **Examples:** six stopped playing (a combo waiting behind an older icon until its own window closed). Each by the
-  older icon's combo first where that plays (antal-focus 625,771 → 618,160; endministrator-crystals 291,040 → 330,159;
-  ink-melt-zero 2,856,415 → 2,766,448), the combo priority (si-laevatain-liino-gilberta: Si, Gilberta, Laevatain:
-  Gilberta's and Laevatain's icons come up together; total unchanged, 2,658,064), or a reorder with efsim repair's
-  later starts (typhoeus-arcane-liino-perlica 5,447,772 → 5,584,023; its zero companion 4,861,534 → 4,332,014, no
-  priority better). A scratch search (each failing step moved later, or a later step moved before it, then repair)
-  beat plain `efsim repair` everywhere it differed; each description names both. Antal's swap moved before Gilberta's
-  combo gives 716,721: the old rotation missed it (not taken: not a repair).
-- **Kit tests:** five files' hand-made rotations press a combo with an older icon up (the Endministrator's sealed
-  opening, Pogranichnik's Da Pan paths, Yvonne's Navigator, Aspirant on Estella, Antal's Lift repeat): they pin
-  `free` with why, being about kits. The Endministrator example's P2 check reads Estella's next basic attack (her
-  combo now comes before the battle skill).
-- **Team numbers** (team-ab against eea9c69, 32 seeds from 1001, sustained DPS, full / zero energy):
-  Estella-Si-Akekuri-Arcane +0.25% / +0.90% (63,794 → 63,953; 60,466 → 61,009); Typhoeus-Arcane-Liino-Perlica
-  −0.30% / −1.12% (59,154 → 58,979; 59,188 → 58,527): within one to two standard errors (sd 1,500–2,200 over 32
-  seeds: a standard error near 0.6% of the mean). The owner's other team, Typhoeus-Arcane-Liino-Kay, loses
-  clearly: −4.37% / −7.90% (75,524 → 72,224; 73,932 → 68,090; Kay's share 20.3% → 17.4% at seed 1001), and Ink Melt
-  −8.99% / −5.07% (61,306 → 55,795; 58,483 → 55,517). Their rules lists were written under `free` ("combos when
-  lit"): a press now waits behind an older icon, and its own window can close meanwhile. Re-tuning them under
-  `queue` (`efsim rules --guided`, or a combo priority in the scenario) is the next step for those pages.
-
-**Decisions.** The owner's words read as a tiebreak: the priority setting orders icons of one frame, never an older
-icon behind a newer one (open to the owner's confirmation). `stack` keeps "a tie no order" (a counter-reading, left
-as it was). The replay guard sits in windowsAhead, not in the replay's callers: every route from the log check to
-gatesFrom (button variants, INSIDE's kit gate) stays unordered.
-
-**Open.** The logs' 236 of 603 presses with an older icon up now say the replay's windows are wrong there: windows the
-game shows no icon for (a trigger inside the cooldown, test 127 for Typhoeus), events the game doesn't count, icons
-kept up longer (open-problems "Time gates" item 9). The tie order isn't checked against the logs' 254 tie-only
-presses.

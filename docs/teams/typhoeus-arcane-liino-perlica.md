@@ -225,7 +225,11 @@ rules check finds no wrong press and no cut ultimate. The Kay team's two
 guided edits don't carry over: Arcane's battle skill out of the Stagger
 rule loses 16% against the list with Liino's combo, Liino's ultimate at
 70% Stagger 1.4%. Guarding rule 6 (Perlica's ultimate, then Typhoeus's
-combo) against an older icon loses 1.30% ± 1.19 (seeds 1–8).
+combo) against an older icon loses 1.30% ± 1.19 (seeds 1–8). Since round
+59 the `combo` cue holds only for the combo the shared key fires next
+(docs/design/rules.md "The combo cue under the queue"): −0.06% ± 0.23 on
+the list below (32 fresh seeds, both starts; full energy 68,774 →
+68,779, from zero 69,950 → 69,863).
 
 **The combo priority setting:** no order of the 24 beats team order
 (Typhoeus, Arcane, Liino, Perlica) beyond the noise on the list before

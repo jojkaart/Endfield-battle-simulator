@@ -8,6 +8,7 @@ import {
   averageDiagnoses,
   distributionCritMode,
   critTriggers,
+  describeRule,
   ELEMENT_DAMAGE_INCREASE,
   framesOf,
   policyDistribution,
@@ -23,6 +24,7 @@ import {
   type OperatorDiagnosis,
   type PolicyDiagnosis,
   type RuleList,
+  stepsOf,
   type SustainedDistribution,
   type TimelineScenario,
 } from "@efsim/engine";
@@ -329,6 +331,12 @@ export function findings(data: GameData, d: Diagnosed): Finding[] {
     }
     if (u && u.held.noRule > 1) add(`norule:${o.operator}`, `The list has no rule for ${name(o.operator)}'s ultimate: it sits ready ${s1(u.held.noRule)} s.`);
     if (o.combo && o.combo.litSeconds / dg.seconds > 0.08) add(`combo:${o.operator}`, `${name(o.operator)}'s combo is lit but unused ${s1(o.combo.litSeconds)} s (${pct(o.combo.litSeconds / dg.seconds)} of the fight).`);
+    // Under combo-queue `queue` an icon nobody presses holds every newer one behind it (round 57: Liino's combo in both
+    // Typhoeus lists, the Kay team's combo lit and unused 79 s).
+    if (o.combo && o.combo.holdingSeconds / dg.seconds > 0.03) {
+      const pressed = d.list.rules.some((r) => stepsOf(r).some((s) => s.operator === o.operator && s.cast === "combo"));
+      add(`holds:${o.operator}`, `${name(o.operator)}'s combo icon held newer icons behind it ${s1(o.combo.holdingSeconds)} s (${pct(o.combo.holdingSeconds / dg.seconds)} of the fight; the combo key fires the oldest icon first)${pressed ? "" : ": no rule presses it, add one"}.`);
+    }
     // More of a stat that loses beyond the noise: an attribute crossing a kit threshold (a mode decided by two
     // attributes), or a stat that moves the timeline putting ultimates at worse moments for this list.
     for (const m of d.marginal.filter((x) => x.operator === o.operator && x.gain < 0 && beyondNoise(x))) {
@@ -336,6 +344,10 @@ export function findings(data: GameData, d: Diagnosed): Finding[] {
       add(`loses:${o.operator}:${m.probe.key}`, `${m.probe.label} on ${name(o.operator)} loses ${mvText(m)}: ${attribute ? "it crosses a threshold of the kit (such as a mode decided by two attributes)" : "it moves when ultimates come, to worse moments for this list"}.`);
     }
   }
+  dg.startedBehind.forEach((n, i) => {
+    const r = d.list.rules[i];
+    if (n > 0.5 && r) add(`behind:${i}`, `Rule ${i + 1} (${describeRule(data, r, d.list.sets)}) started ${s1(n)} times a fight while its combo's icon waited behind an older one: its first press went in and its combo waited for the key to fire the older icon first.`);
+  });
   if (dg.sp.atCapSeconds / dg.seconds > 0.03) add("sp", `Team SP sits at the cap ${s1(dg.sp.atCapSeconds)} s (${n0(dg.sp.wastedRegen + dg.sp.wastedGrants)} SP lost): room for more battle skills.`);
   const main = dg.operators.find((o) => o.operator === dg.main);
   if (main?.ultimate) add("per-minute", `Ultimates per minute: ${dg.operators.filter((o) => o.ultimate).map((o) => `${name(o.operator)} ${(o.ultimate?.perMinute ?? 0).toFixed(2)}`).join(", ")} (${name(dg.main)} deals the most damage, ${pct(main.share)}).`);
@@ -366,7 +378,7 @@ export function formatDiagnosis(data: GameData, d: Diagnosed, title: string): st
     "",
     "Per operator (averaged over the seeds; energy over the whole fight; held: seconds ready but not cast, by why):",
     table(
-      ["", "share", "ult/min", "held s (react/prio/cond/none)", "energy gained", "spent", "wasted", "end", "efficiency", "sources", "combo/min", "combo lit unused s", "battle/min"],
+      ["", "share", "ult/min", "held s (react/prio/cond/none)", "energy gained", "spent", "wasted", "end", "efficiency", "sources", "combo/min", "combo lit unused s", "behind an older icon s (whose)", "holding newer icons s", "battle/min"],
       dg.operators.map((o) => [
         name(o.operator),
         pct(o.share),
@@ -380,9 +392,13 @@ export function formatDiagnosis(data: GameData, d: Diagnosed, title: string): st
         Object.entries(o.energy.bySource).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${SOURCE_WORDS(data, k)} ${pct(o.energy.gained > 0 ? v / o.energy.gained : 0, 0)}`).join(", "),
         o.combo ? o.combo.perMinute.toFixed(2) : "",
         o.combo ? s1(o.combo.litSeconds) : "",
+        o.combo && o.combo.behindSeconds > 0
+          ? `${s1(o.combo.behindSeconds)} (${Object.entries(o.combo.behindBy).sort((a, b) => b[1] - a[1]).map(([op, s]) => `${name(op)} ${s1(s)}`).join(", ")})`
+          : "",
+        o.combo && o.combo.holdingSeconds > 0 ? s1(o.combo.holdingSeconds) : "",
         o.battlePerMinute.toFixed(2),
       ]),
-      ["l", "r", "r", "r", "r", "r", "r", "r", "r", "l", "r", "r", "r"],
+      ["l", "r", "r", "r", "r", "r", "r", "r", "r", "l", "r", "r", "l", "r", "r"],
     ),
     `Team SP: at the cap ${s1(dg.sp.atCapSeconds)} s; lost to it ${n0(dg.sp.wastedRegen)} by regeneration, ${n0(dg.sp.wastedGrants)} by grants.`,
     "",

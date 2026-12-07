@@ -236,7 +236,30 @@ from zero 62,634 → 66,406, +6.26% ± 1.40).
 | Sustained DPS over 300 s (sd over seeds), the list of 2026-11-22 under `free` (round 55's base, eea9c69) | 61,306 | 58,483 |
 | The same list under `queue` (525a2a9) | 55,795 (2,671) | 55,517 (2,890) |
 | Its rule 4 guarded (rules 5 and 6 below) | 64,150 (2,933) | 62,634 (2,821) |
-| The round-57 list (below) | **66,722** (3,295) | **66,406** (3,568) |
+| The round-57 list | 66,722 (3,295) | 66,406 (3,568) |
+| The same list, the combo cue reading the queue (round 59) | 73,112 | 64,400 |
+| Rule 5 without its guard (round 59, below) | **73,311** | **64,285** |
+
+### The combo cue under the queue (round 59, 2026-12-07)
+
+Round 59 made the rule driver's `combo` cue mean what a player reads from
+the icons: "Laevatain's combo lights up" holds only while her combo is
+the one the shared key fires next (docs/design/rules.md "The combo cue
+under the queue"). On this list that is **+3.29% ± 0.82** under the
+objective across starts (32 fresh seeds; full energy 66,722 → 73,112,
++9.58% ± 1.31; from zero 66,406 → 64,400, −3.02% ± 1.21). The likely
+cause of the full-energy gain (not split further): rules 8 and 9 also
+start with a battle skill ("Ardelia's battle skill, then Wulfgard's
+combo", "Si's battle skill, then Ardelia's combo") and under the old cue
+could start behind an older icon and stall the queue, as rule 5 did
+before round 57 guarded it. The loss from zero is not explained; the
+list was searched under the old cue. Rule 5's guard ("no other combo lit") is now implied: without
+it +0.06% ± 0.55 (full 73,112 → 73,311, zero 64,400 → 64,285), three
+complexity points fewer, and the example drops it. Bare combo rules for
+Wulfgard and Ardelia after their sequences (as rule 6 is for Laevatain)
+lose: Wulfgard's alone −6.74% ± 0.78, both −6.54% ± 0.82 (their combos
+without the battle skill before them). A guided search under the new
+cue, from zero especially, is the next step for this list.
 
 ### Rules: what to play (2026-11-16; re-found 2026-11-22 and 2026-12-07)
 
@@ -253,9 +276,10 @@ of these that applies:
 3. When Wulfgard's ultimate is ready: Wulfgard's ultimate.
 4. When Si's ultimate is ready, the enemy has Combustion and Laevatain
    is in Twilight: Si's ultimate.
-5. When Laevatain's combo lights up and no other combo is lit: Si's
-   battle skill, but only if her button shows Battle skill (Artful
-   Intent), then Laevatain's combo (round 57).
+5. When Laevatain's combo lights up: Si's battle skill, but only if her
+   button shows Battle skill (Artful Intent), then Laevatain's combo
+   (round 57; round 59 dropped its "no other combo is lit", which the
+   cue now implies).
 6. When Laevatain's combo lights up: Laevatain's combo (round 57).
 7. When Si's combo lights up: Si's combo.
 8. When Wulfgard's combo lights up: Ardelia's battle skill, then
@@ -267,8 +291,9 @@ of these that applies:
 
 Otherwise Laevatain's basic attacks. Ardelia's ultimate isn't cast; nor
 is Laevatain's battle skill in Twilight below 150 SP (round 57).
-Learnability: 2 opener presses, 10 rules (14 presses), cue cost 44,
-complexity 60 (before round 57: 9 rules, 12 presses, complexity 47); the
+Learnability: 2 opener presses, 10 rules (14 presses), cue cost 41,
+complexity 57 (round 57: cue cost 44, complexity 60; before it: 9 rules,
+12 presses, complexity 47); the
 hardest cues are the "ultimate ready" ones (rank 4). At seed 1001
 Laevatain deals 64.7% of the damage, Si 23.6%.
 

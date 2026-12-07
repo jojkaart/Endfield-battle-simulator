@@ -85,7 +85,8 @@ team next to its scenario):
   game shows. **No swaps** (as the search's default): the scenario's
   controlled operator does every basic attack, dive and finisher.
 - *Cues* (`when`): `combo` (lit: off cooldown, its window open,
-  available; rank 1), `stacks` and `sp` (2), `infliction`, `status`
+  available, and the combo the shared combo key fires next: "The combo
+  cue under the queue" below; rank 1), `stacks` and `sp` (2), `infliction`, `status`
   (reaction and physical statuses), `statusLevel` (a status at a level, 0
   while it isn't on), `vulnerable`, `staggered`, `buff` (3), `ultimate`
   and `ultimates` (how many are ready; 4), `energy` (an ultimate's gauge
@@ -268,6 +269,35 @@ shape:
   stands for (tests/trigger-index.test.ts): an event the index misses is
   a trigger that silently never fires.
 
+**The combo cue under the queue** (round 59). Under the engine
+assumption `combo-queue` `queue` (the default; in-game test 126) the game
+shows every available combo as an icon and one shared key fires the
+oldest. A player sees every icon, but pressing the key while an older one
+is up fires that one, so "X's combo lights up" as a cue to press X, or to
+set it up ("battle skill A, then combo X"), means X is the combo the key
+fires next. The `combo` cue holds only then: its icon is up (policy.ts
+`comboIcon`: the button's skill off cooldown, its window open, available)
+and timing.ts `windowsAhead` names no icon the key fires first (under
+`free` none: the cue is as before; under `stack` the newest icon is
+next). The rule's reaction delay runs from the icon's coming up, wherever
+it stands: the player has seen it, and the older icon's press that makes
+it next is the player's own, so it fires as soon as its combo is next
+(playRules reads such a cue twice: its onset with the icon up, its firing
+with the queue). With a fresh delay from becoming next instead, three of
+the four example teams lost 0.5–0.8% (paired on 32 fresh seeds, both
+starts; round 59). `comboCooldown` reads the cooldown alone, lit or not. Until round
+59 the cue held for any lit combo, so a sequence whose first press is
+another skill could start while an older icon held its combo back, and
+no other rule fired until its combo's wait ran out: round 57 guarded Ink
+Melt's "Si's battle skill, then Laevatain's combo" by hand ("no other
+combo lit"), a guard the cue now implies (at most one icon is next). No
+reading was registered for the old cue: it isn't a reading of the game,
+and the game's order is combo-queue's. The diagnosis says per combo how
+long its icon waited behind an older one and whose, how long it held newer
+icons behind it, and which rules fired while a combo of their later
+presses waited behind an older icon (a sequence whose cue isn't its
+combo can still start there).
+
 **Checks on a run** (`checkRuleRun`, policydiag.ts; the architecture
 review's invariants): every press of a skill button cast what the button
 showed then (and `shows`, if given); no press of an operator's battle or
@@ -275,9 +305,16 @@ combo button ended a state its own ultimate gave it (the buffs its hits
 and its cast's triggers give its side, Link stacks aside) sooner than
 without that press, compared over the next 2 s (Liino's End Stance in
 Cosmovoice: the class of the bug found on the damage graph); `simulate`
-replays the rotation to the same hits. tests/policy.test.ts runs the three
-example lists (2 seeds full energy, 1 from zero, 120 s) and expects none
-of the first two, and a constructed End Stance list to be caught.
+replays the rotation to the same hits. A buff the kit ends into the
+ultimate's own follow-up isn't its state for this check (round 59,
+`ultimateBuffs`: a trigger that ends it and gives a buff another ultimate
+of the kit needs in its `available`): Arcane's second Cluster Strike ends
+her `gloompurger_array` into Gloompurge Arcana, which makes ultimate
+sequence 2 castable; End Stance's cosmovoice_cut gates nothing, so it
+stays a cut. tests/policy-checks.test.ts runs the four example lists (2
+seeds full energy, 1 from zero, 120 s; the Kay team since round 59) and
+expects none of the first two, and a constructed End Stance list to be
+caught.
 
 **Learnability** (`learnability`): opener presses, rules, the rules'
 presses and their **cue cost**: each cue part costs by its rank (1, 2, 3,
@@ -438,8 +475,9 @@ that never changes the run). A separate command rather than a section of
   behind other presses (the rule's cue was seen: another rule came first,
   a skill still acting, a sequence playing), held by the rule's condition
   (the list presses it, but that rule's cue didn't hold), or no rule for
-  it; combos per minute and seconds lit but unused; battle skills per
-  minute; damage by element, kind and while Staggered;
+  it; combos per minute and seconds lit but unused, and under the combo
+  queue the seconds each icon waited behind an older one (by whose) and
+  held newer ones behind it (round 59); battle skills per minute; damage by element, kind and while Staggered;
 - team SP: seconds at the cap, SP lost to it by regeneration and by
   grants (`spOverflow`);
 - the main damage dealer (most damage): other operators' buffs on its
@@ -471,8 +509,10 @@ flips a mode) don't line up with the base's events and stay at ±1–2% at
 (`DiagnoseOptions.marginalMaxSeeds`; ±0.6–1.3% then). Findings in
 plain words follow from these: an ultimate held or energy wasted while
 its efficiency is worth ~0; an ultimate energy bottleneck (efficiency
-worth something); no rule for an ultimate; combos lit but unused; SP at
-the cap; the main damage dealer's ultimate landing outside a support's
+worth something); no rule for an ultimate; combos lit but unused; a
+combo icon holding newer ones behind it ("no rule presses it" when none
+does) and a rule that fired while its combo waited behind an older icon
+(round 59); SP at the cap; the main damage dealer's ultimate landing outside a support's
 buff; each operator's best line.
 
 **`efsim gear <scenario> --rules <rules.json>`** (CLI gearrules.ts):

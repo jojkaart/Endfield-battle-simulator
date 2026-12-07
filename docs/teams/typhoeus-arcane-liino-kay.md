@@ -152,7 +152,14 @@ with Kay's presses, never searched):**
    ultimate, then Typhoeus's combo) can start its first press while an
    older icon holds Typhoeus's combo back; guarding it with "no other
    combo lit" and a bare Typhoeus combo after it loses 1.10% ± 1.47,
-   the bare combo alone 4.89% ± 1.07 (seeds 1–8, both starts).
+   the bare combo alone 4.89% ± 1.07 (seeds 1–8, both starts). Since
+   round 59 the cue itself waits: "Typhoeus's combo lights up" holds only
+   while hers is the combo the shared key fires next (docs/design/rules.md
+   "The combo cue under the queue"): −0.10% ± 0.36 on this list (32 fresh
+   seeds, both starts; full energy 95,216 → 95,327, from zero 97,491 →
+   97,185), so the list stays as it is. The rules check now passes on it
+   (Arcane's array ending into Gloompurge Arcana is no cut), and the team
+   is in tests/policy-stepping.test.ts.
 
 | Simulated player, 0.3 s reaction ± 50%, 32 fresh seeds (1001–1032) | Full energy | From zero |
 |---|---|---|
