@@ -210,7 +210,49 @@ Liino's ultimate) and Perlica's Stanza ATK. The logs' teams agree in kind:
 in 9090 (this team, 165 s against Tower 15's boss) Typhoeus dealt 82% of
 the damage.
 
-### Rules: what to play (2026-11-16; re-found 2026-11-22)
+### Combo order and Liino's combo (round 57, 2026-12-07)
+
+Round 55 made the simulation's combo key the game's (`combo-queue`
+`queue`, in-game test [126](../in-game-tests.md#test-126)): one press
+fires the oldest icon up, so a press of one operator's combo waits while
+an older icon is up. The list below never pressed Liino's combo, and under
+`queue` her icon held every newer one behind it until it ran out (the
+same gap as in the owner's Kay team: [typhoeus-arcane-liino-kay.md](typhoeus-arcane-liino-kay.md)).
+**"When Liino's combo lights up: Liino's combo"** (rule 10 below), is worth
+**+13.26% ± 1.28** under the objective across starts (seeds 1–16; full
+energy +14.06%, from zero +12.53%); it fires 6–7 times in 120 s, and the
+rules check finds no wrong press and no cut ultimate. The Kay team's two
+guided edits don't carry over: Arcane's battle skill out of the Stagger
+rule loses 16% against the list with Liino's combo, Liino's ultimate at
+70% Stagger 1.4%. Guarding rule 6 (Perlica's ultimate, then Typhoeus's
+combo) against an older icon loses 1.30% ± 1.19 (seeds 1–8).
+
+**The combo priority setting:** no order of the 24 beats team order
+(Typhoeus, Arcane, Liino, Perlica) beyond the noise on the list before
+(seeds 1–8, both starts; the best, Arcane and Perlica first, +0.78% ±
+0.81). The example keeps no `comboPriority`.
+
+**The guided search from that list** (`efsim rules --guided` under the
+objective across starts; 3 rounds, 1,724 runs, 24 min) kept two edits:
+a **Corrosion setup** in round 1 (while the enemy's Corrosion is below
+level 4: Arcane's battle skill at 4 Electric stacks, else Perlica's
+battle skill from 200 SP; +1.45% ± 0.72, −0.91% / +3.86% by start) and,
+in round 3, **Typhoeus's flight waits for Electrification** (for its
+amp on her aerial shots; +4.29% ± 0.80). On 32 fresh seeds (1001–1032)
+against the list with Liino's combo: **+4.64% ± 0.67** (full energy
+66,972 → 68,774, +2.84% ± 0.96; from zero 65,671 → 69,950, +6.80% ±
+1.38). The Electrification hold alone, without the setup, is +0.17% ±
+0.86: Perlica's battle skills from the setup are what keep Electrification
+up for it. The list is harder to learn (complexity 62 → 78).
+
+| Simulated player, 0.3 s reaction ± 50%, 32 fresh seeds (1001–1032) | Full energy | From zero |
+|---|---|---|
+| Sustained DPS over 300 s (sd over seeds), the list of 2026-11-22 under `free` (round 55's base, eea9c69) | 59,154 | 59,188 |
+| The same list under `queue` (525a2a9) | 58,979 (2,214) | 58,527 (1,879) |
+| With Liino's combo (rule 10 below) | 66,972 (2,554) | 65,671 (3,280) |
+| The round-57 list (below) | **68,774** (2,515) | **69,950** (3,431) |
+
+### Rules: what to play (2026-11-16; re-found 2026-11-22 and 2026-12-07)
 
 A rotation to learn rather than a timeline (docs/design/rules.md "Rule-based
 rotations"; [examples/typhoeus-arcane-liino-perlica.rules.json](../../examples/typhoeus-arcane-liino-perlica.rules.json),
@@ -224,25 +266,35 @@ that applies:
    ultimate (her second part too, when its button lights up).
 3. When Typhoeus's ultimate is ready and she's hovering: Typhoeus's
    ultimate.
-4. When Typhoeus's combo lights up and she's hovering: Typhoeus's combo
+4. While the enemy's Corrosion is below level 4 (the setup), when it has
+   4 Electric stacks: Arcane's battle skill (round 57).
+5. While the enemy's Corrosion is below level 4, when it has fewer than
+   4 Electric stacks and the SP bar is at 200: Perlica's battle skill
+   (round 57).
+6. When Typhoeus's combo lights up and she's hovering: Typhoeus's combo
    (both restart her five shots).
-5. When Arcane's ultimate gauge is below half: Typhoeus's ultimate (if
+7. When Arcane's ultimate gauge is below half: Typhoeus's ultimate (if
    it's ready).
-6. When Typhoeus's combo lights up (she's on the ground): Perlica's
+8. When Typhoeus's combo lights up (she's on the ground): Perlica's
    ultimate, then Typhoeus's combo.
-7. When Perlica's combo lights up: Perlica's combo.
-8. When the enemy's Stagger bar is below half: Arcane's battle skill,
-   then Liino's battle skill, but only if her button shows it. Never
-   press End Stance: her ultimate goes straight on from Vocalist Stance
-   (the owner, 2026-11-16).
-9. When Arcane's combo lights up: Arcane's combo.
-10. When Typhoeus is on the ground: Typhoeus's battle skill (take flight).
-11. When Typhoeus is on the ground: Typhoeus's combo (if it's ready).
+9. When Perlica's combo lights up: Perlica's combo.
+10. When Liino's combo lights up: Liino's combo (round 57).
+11. When the enemy's Stagger bar is below half: Arcane's battle skill,
+    then Liino's battle skill, but only if her button shows it. Never
+    press End Stance: her ultimate goes straight on from Vocalist Stance
+    (the owner, 2026-11-16).
+12. When Arcane's combo lights up: Arcane's combo.
+13. When Typhoeus is on the ground and the enemy has Electrification:
+    Typhoeus's battle skill (take flight; round 57).
+14. When Typhoeus is on the ground: Typhoeus's combo (if it's ready).
 
 Otherwise Typhoeus's basic attacks (her aerial shots while she hovers).
-Learnability: 1 opener press, 11 rules (13 presses), complexity 57; the
-hardest cue is Arcane's gauge (rank 5: a partial fill), then the
-"ultimate ready" ones (rank 4); "hovering" and the Stagger bar are rank 3.
+Learnability: 1 opener press, 14 rules (16 presses), cue cost 61,
+complexity 78 (before round 57: 11 rules, 13 presses, complexity 60);
+the hardest cue is Arcane's gauge (rank 5: a partial fill), then the
+"ultimate ready" ones (rank 4); "hovering", the Stagger bar, the
+statuses and the Electric stacks are rank 3. At seed 1001 Typhoeus deals
+74.0% of the damage, Perlica 11.7%.
 
 **What the search changed (2026-11-22; `efsim rules --guided` under the
 objective across starts, docs/design/rules.md "The objective across
