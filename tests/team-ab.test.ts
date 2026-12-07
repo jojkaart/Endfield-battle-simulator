@@ -13,7 +13,8 @@ Reference: the scenario's own rotation on the timeline (60 s): 3,473,974 (57,900
 
 describe("team-ab", () => {
   it("reads a rules run's numbers", () => {
-    expect(parseRules(sample)).toEqual({ sustained: 61837, sd: 720, bot: 62841, slow: 61208, timeline60: 57900, shares: "Si 44.9%, Estella 40.1%" });
+    expect(parseRules(sample)).toEqual({ sustained: 61837, sd: 720, bot: 62841, slow: 61208, timeline60: 57900, shares: "Si 44.9%, Estella 40.1%", perSeed: null });
+    expect(parseRules(`${sample}Per seed (sustained DPS, seeds 1001–1002): 61117 62558\n`).perSeed).toEqual([61117, 62558]);
     expect(parseRules("nothing").sustained).toBeNull();
   });
 
@@ -96,6 +97,22 @@ describe("team-ab", () => {
     const v = seedsRows(three, runs.slice(0, 1), new Set(["a-b"]), "1001", (_r, s) => (s.label === "q=free" ? { ok: false, error: "no reading free" } : { ok: true, text: sample }));
     expect(v[0]).toBe("| Team | Energy | | plain | q=queue | vs plain | q=free | vs plain |");
     expect(v[2]).toBe("| a-b | full | sustained DPS (sd) | 61,837 (720) | 61,837 (720) | +0.00% | fails: no reading free | - |");
+  });
+
+  // Round 60 (the round-59-rule-driver report point 1): each start's paired change ± se and the objective across starts.
+  it("adds the paired change ± se per start and the objective across starts where every side gave its seeds", () => {
+    const runs = [{ team: "a-b", energy: "full" as const, scenario: "s", rules: "r" }, { team: "a-b", energy: "zero" as const, scenario: "s", rules: "r" }];
+    const two: Side[] = [{ label: "Base (x)", tree: "/b", assume: [] }, { label: "Now", tree: "/n", assume: [] }];
+    const seeds = (xs: number[]) => `${sample}Per seed (sustained DPS, seeds 1001–1004): ${xs.join(" ")}\n`;
+    const base = { full: [100, 110, 90, 100], zero: [80, 90, 70, 80] };
+    const now = { full: [102, 112, 92, 102], zero: [80, 91, 69, 80] };
+    const rows = seedsRows(two, runs, new Set(["a-b"]), "1001", (r, s) => ({ ok: true, text: seeds((s.tree === "/b" ? base : now)[r.energy]) }));
+    expect(rows).toContain("| | | paired change ± se (seeds 1001–1004) | 100 | 102 | +2.00% ± 0.00 (a gain beyond twice its standard error) |");
+    expect(rows).toContain("| | | paired change ± se (seeds 1001–1004) | 80 | 80 | +0.00% ± 0.51 (within the noise) |");
+    expect(rows.at(-1)).toBe("| a-b | across starts | the objective (mean of both starts per seed) | 90 | 91 | +1.11% ± 0.23 (a gain beyond twice its standard error) |");
+    // A side without its seeds (an older base): no paired rows.
+    const old = seedsRows(two, runs, new Set(["a-b"]), "1001", (r, s) => ({ ok: true, text: s.tree === "/b" ? sample : seeds(now[r.energy]) }));
+    expect(old.some((l) => l.includes("paired"))).toBe(false);
   });
 
   it("smoke runs files that exist", () => {

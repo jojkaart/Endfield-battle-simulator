@@ -34,6 +34,8 @@ export default command({
                 [--assumptions]           Also under each other reading of the team's kits' open assumptions: the
                                           list's DPS and whether --compare's verdict holds or flips there
                 [--workers n]             Worker threads (default: cores less one; 1: none)
+                [--per-seed]              Also a line of each seed's sustained DPS (scripts/team-ab.ts pairs two
+                                          trees' runs by it)
                 [--guided] [--out file]   The payoff-guided search instead: each damage window's ideal combo (every
                                           multiplier the team puts on it, on every hit) and what each missing one
                                           costs; edits aimed at the biggest losses (hold the giver for the window's
@@ -74,6 +76,7 @@ export default command({
     fresh: { type: "string" },
     assume: { type: "string", multiple: true, default: [] },
     assumptions: { type: "boolean", default: false },
+    "per-seed": { type: "boolean", default: false },
     workers: { type: "string" },
     guided: { type: "boolean", default: false },
     rounds: { type: "string" },
@@ -153,6 +156,7 @@ export default command({
       ...opt("firstSeed", positive(values["first-seed"], "first-seed", true)),
       ...opt("workers", positive(values.workers, "workers", true)),
       assumptions: values.assumptions,
+      perSeed: values["per-seed"],
       progress: (line) => process.stderr.write(line + "\n"),
     });
   },

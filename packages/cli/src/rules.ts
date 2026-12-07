@@ -39,7 +39,14 @@ import { paired } from "./diagnose.ts";
 import { defaultWorkers, runRulesJobs, type RulesJob, type RulesResult } from "./rulespool.ts";
 import { codeProvenance } from "./provenance.ts";
 
-const verdictWords = (m: { readonly gain: number; readonly se: number }) => ({ gain: "a gain beyond twice its standard error", loss: "a loss beyond twice its standard error", noise: "within the noise" })[verdict(m)];
+export const verdictWords = (m: { readonly gain: number; readonly se: number }) => ({ gain: "a gain beyond twice its standard error", loss: "a loss beyond twice its standard error", noise: "within the noise" })[verdict(m)];
+/**
+ * A paired change in `--compare`'s words, "+1.20% ± 0.40 (a gain beyond twice its standard error)": scripts/team-ab.ts's
+ * paired rows read the same (round 60, the round-59-rule-driver report point 1).
+ */
+export const pairedText = (m: { readonly gain: number; readonly se: number }) => `${gainText(m)} (${verdictWords(m)})`;
+/** The `--per-seed` line's head: each seed's sustained DPS, which scripts/team-ab.ts pairs across two trees. */
+export const PER_SEED_HEAD = "Per seed (sustained DPS";
 const describeLearn = (l: Learnability) => `complexity ${l.complexity}`;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -90,6 +97,8 @@ export interface RulesOptions {
   readonly also?: { readonly scenario: TimelineScenario; readonly label: string };
   /** Whether the result holds under each other reading of the team's kits' open assumptions (assume.ts). */
   readonly assumptions?: boolean;
+  /** A line of each seed's sustained DPS (PER_SEED_HEAD), for a paired comparison across trees (scripts/team-ab.ts). */
+  readonly perSeed?: boolean;
   /** Worker threads (default: cores less one; 1: none). */
   readonly workers?: number;
   readonly progress?: (line: string) => void;
@@ -248,6 +257,7 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
   const start = await evaluate(data, fight, list, reaction, seeds, workers, firstSeed);
   lines.push(...formatEvaluation(data, start, reaction, reference));
   if (noReference) lines.push(noReference);
+  if (options.perSeed) lines.push(`${PER_SEED_HEAD}, seeds ${firstSeed}–${firstSeed + seeds - 1}): ${start.dps.map((x) => Math.round(x)).join(" ")}`);
 
   // Another list on common seeds: the usual ones and fresh ones (a list found or judged on seeds 1…k is biased up there).
   const fresh = options.fresh ?? 32;
@@ -282,8 +292,8 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
     }
     comparison = { usual, fresh: freshGain };
     lines.push("", `Compared with ${options.compare.file} (its sustained DPS against this list's, paired on common seeds${options.also ? `; the objective across starts: the mean of the given start and ${options.also.label} per seed` : ""}):`);
-    lines.push(`  seeds 1–${seeds}: ${gainText(usual)} (${verdictWords(usual)})`);
-    if (freshGain) lines.push(`  fresh seeds ${FRESH_SEED}–${FRESH_SEED + fresh - 1}: ${gainText(freshGain)} (${verdictWords(freshGain)})`);
+    lines.push(`  seeds 1–${seeds}: ${pairedText(usual)}`);
+    if (freshGain) lines.push(`  fresh seeds ${FRESH_SEED}–${FRESH_SEED + fresh - 1}: ${pairedText(freshGain)}`);
     lines.push(...second);
     lines.push(`  ${describeLearn(start.learn)} → ${describeLearn(learnability(other))}`);
   }
