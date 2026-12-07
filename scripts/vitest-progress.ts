@@ -26,9 +26,15 @@
 //
 // A wrapper whose own EFSIM-DONE line ends its output (premerge, snapshots, smoke, verify-at) runs vitest with
 // EFSIM_PROGRESS_DONE=0: no vitest line then, so its output's last EFSIM-DONE line stays its own (runstate.ts reads it).
+//
+// Round 57 (the suites' time, the owner 2026-12-07): with EFSIM_TEST_TIMES set (a label: premerge sets `premerge`), a
+// finished run appends its file and test times to efsim-test-times.jsonl beside the test lock (timesRecord), which
+// scripts/test-times.ts reads for the slowest files; a hold-out log's test is never named there, only summed.
 
+import { appendFileSync } from "node:fs";
 import { loadavg } from "node:os";
 import type { Reporter, TestModule, TestRunEndReason, TestSpecification } from "vitest/node";
+import { timesFile, type TimesRecord } from "./test-times.ts";
 
 /** The first line of an error's message, at most 300 characters. */
 const firstLine = (e: { readonly message?: string } | undefined) => (e?.message ?? "(no message)").split("\n").find((l) => l.trim())?.slice(0, 300) ?? "(no message)";
@@ -69,6 +75,49 @@ export function rerunCommand(files: readonly string[]): string {
   return `npx vitest run ${files.some((f) => f.startsWith("tests/slow/")) ? "--config vitest.logs.config.ts " : ""}--testTimeout=300000 ${files.join(" ")}`;
 }
 
+/** A file's time as its progress line prints it: collect, setup, prepare and its tests (seconds). */
+const moduleSeconds = (m: Pick<TestModule, "diagnostic">) => {
+  const d = m.diagnostic();
+  return (d.duration + d.collectDuration + d.setupDuration + d.prepareDuration) / 1000;
+};
+
+/** A test of a hold-out log (tests/slow/pending.ts testTitle): never named in a record, only summed. */
+const HOLDOUT_TEST = /(^| > )hold-out log \d+( > |$)/;
+
+/**
+ * A run's file and test times for scripts/test-times.ts (round 57): every file's time, the tests of a second or more
+ * (`<file> > <full name>`), the hold-out logs' tests as one entry (their sum and count, never one by one), and the
+ * suite: "logs" when every file is under tests/slow/.
+ */
+export function timesRecord(modules: readonly Pick<TestModule, "diagnostic" | "relativeModuleId" | "children">[], label: string, wallMs: number, at: number): TimesRecord {
+  const files = modules.map((m) => [m.relativeModuleId, Math.round(moduleSeconds(m) * 10) / 10] as const);
+  const tests: (readonly [string, number])[] = [];
+  let held = 0;
+  let heldN = 0;
+  for (const m of modules) {
+    for (const t of m.children.allTests()) {
+      const s = (t.diagnostic()?.duration ?? 0) / 1000;
+      if (HOLDOUT_TEST.test(t.fullName)) {
+        held += s;
+        heldN++;
+      } else if (s >= 1) tests.push([`${m.relativeModuleId} > ${t.fullName}`, Math.round(s * 10) / 10]);
+    }
+  }
+  if (heldN) tests.push([`(the hold-out logs' ${heldN} tests, summed)`, Math.round(held * 10) / 10]);
+  const suite = modules.length && modules.every((m) => m.relativeModuleId.startsWith("tests/slow/")) ? "logs" : "test";
+  return { at, label, suite, wallMs: Math.round(wallMs), files, tests };
+}
+
+/** Appends a record to efsim-test-times.jsonl beside the test lock (scripts/test-times.ts timesFile); only a statistic. */
+function keepTimes(record: TimesRecord): void {
+  try {
+    const file = timesFile();
+    if (file) appendFileSync(file, JSON.stringify(record) + "\n");
+  } catch {
+    // only for the review's statistics
+  }
+}
+
 export default class ProgressReporter implements Reporter {
   private total = 0;
   private done = 0;
@@ -81,8 +130,7 @@ export default class ProgressReporter implements Reporter {
 
   onTestModuleEnd(module: TestModule): void {
     this.done++;
-    const d = module.diagnostic();
-    const seconds = (d.duration + d.collectDuration + d.setupDuration + d.prepareDuration) / 1000;
+    const seconds = moduleSeconds(module);
     const state = module.state();
     const verdict = state === "passed" ? "pass" : state === "failed" ? (timedOutOnly(module) ? "TIMEOUT" : "FAIL") : state;
     const elapsed = ((performance.now() - this.start) / 1000).toFixed(0);
@@ -91,6 +139,8 @@ export default class ProgressReporter implements Reporter {
   }
 
   onTestRunEnd(modules: readonly TestModule[], unhandledErrors: readonly unknown[], reason: TestRunEndReason): void {
+    const label = process.env["EFSIM_TEST_TIMES"];
+    if (label && reason !== "interrupted") keepTimes(timesRecord(modules, label, performance.now() - this.start, Date.now()));
     if (process.env["EFSIM_PROGRESS_DONE"] === "0") return;
     for (const e of unhandledErrors) process.stdout.write(`  ✗ (unhandled): ${firstLine(e as { message?: string })}\n`);
     process.stdout.write(`${vitestDoneLine(modules, reason, unhandledErrors.length, modules.filter(timedOutOnly).map((m) => m.relativeModuleId))}\n`);
