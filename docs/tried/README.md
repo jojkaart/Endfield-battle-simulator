@@ -297,3 +297,7 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-07-situation-getter-literal.diff](2026-12-07-situation-getter-literal.diff): round 57 (speed): a lazy
   situationAt as an object literal of own getters (spread-safe); slower (a literal with getters costs ~2 µs to make,
   against 31 ns eager and 8.5 ns for a class with prototype getters).
+- [2026-12-07-liino-combo-vocalist-only.diff](2026-12-07-liino-combo-vocalist-only.diff): round 59 agent B: Liino's
+  combo window not opened in Cosmovoice (kit assumption liino-combo-cosmovoice `vocalist-only` as the default); no
+  verdict or shut press moved, presses with an older icon up 228 → 215, the Typhoeus teams −1.8 to −2.6% sustained
+  DPS; held back: the Perlica team's example stops playing (in-game test 129 decides).

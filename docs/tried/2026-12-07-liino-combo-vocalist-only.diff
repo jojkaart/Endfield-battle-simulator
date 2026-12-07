@@ -1,0 +1,36 @@
+liino combo vocalist only (2026-12-07): kit assumption liino-combo-cosmovoice's default `opens` → `vocalist-only`. Held back.
+
+Base: 33d48659ac961bb9e0082ca1f22a0b57229696b3
+
+What it does: no reaction or consumption during Cosmovoice Stance opens Liino's combo window (each openCombo of
+combo_on_reaction and combo_on_consumed takes its `vocalist-only` twin, gated on vocalist_stance); a window open
+when her ultimate starts runs on. Her text and her trial's TriggerComboSkillAction (the Vocalist tag) say so, and the
+logs pass over her Cosmovoice windows (scripts/probes/timing/window-openers.ts: 58 segments, 1 pressed, 12 passed
+over by a newer icon; Vocalist 153, 90, 5).
+
+Measured (round 59, `npm run measure -- --base 1ce3b19 --variant liino-combo-cosmovoice=vocalist-only`, scratch
+2026-12-07T19-10-45): no verdict moved in any group, development or hold-outs; totals, bias, whiffs unchanged;
+combo window shut presses unchanged (development 20 of 1202, hold-outs 10 of 566). combo-order.ts: presses with an
+older icon up 228 → 215 (inside one slow-down 80 → 80, opened inside its cooldown 84 → 86, other 64 → 49; Liino's
+"other" icons 18 → 1), alone 1024 → 1044. team-ab --variant: typhoeus-arcane-liino-kay sustained DPS −1.81% full
+(95,216 → 93,496), −2.46% zero (97,491 → 95,094); typhoeus-arcane-liino-perlica −2.02% full (68,774 → 67,385), −2.57%
+zero (69,950 → 68,155); Estella's and Ink Melt unchanged.
+
+Why held back: not dropped, the likely reading; but examples/typhoeus-arcane-liino-perlica.scenario.json stops
+playing under it (Liino's combo at 14.23 s, in the Cosmovoice of her 0 s ultimate: "no open window at frame 642"),
+and `efsim repair` drops 18 of its steps (5,584,023 → 4,131,850): the example's timeline (examples/, docs/teams/,
+not round 59 agent B's files) wants rebuilding. What would make it work: in-game test 129 answering "stays dark",
+or the lead taking the default with the example rebuilt; then the two teams' pages take the numbers above.
+
+diff --git a/packages/data/kits/operators/chr_0035_liino.json b/packages/data/kits/operators/chr_0035_liino.json
+--- a/packages/data/kits/operators/chr_0035_liino.json
++++ b/packages/data/kits/operators/chr_0035_liino.json
+@@ -14,7 +14,7 @@
+     {
+       "id": "liino-combo-cosmovoice",
+       "question": "Does an Arts Reaction applied or consumed during Cosmovoice Stance (her ultimate) bring her combo's icon, or only one during Vocalist Stance? CharGrowthTable: \"COMBO TRIGGER: While Vocalist Stance is active, an Arts Reaction is consumed or is applied on an enemy\"; the one listener the data writes out, her trial's buff_chr_0035_liino_chrdung_combo_teammate (TriggerComboSkillAction), checks her Vocalist tag −438154626, which only buff_chr_0035_liino_normalskill_music_tag (Vocalist) applies, not ultskill_music_tag (Cosmovoice: −499637408). Her combo can be cast in Cosmovoice (the ultimate's AllowNextSkillAction 163–527 lists it; its switchToBuffConfig runs it as comboskill_ultskill_hit), from a window open before.",
+-      "default": "opens",
++      "default": "vocalist-only",
+       "readings": {
+         "opens": "either stance (the kit until round 59, from d774's one Cosmovoice combo at 21.37 s, in-game test 27)",
+         "vocalist-only": "only Vocalist Stance: a window open when the ultimate starts runs on, none opens in Cosmovoice. The logs (round 59, scripts/probes/timing/window-openers.ts over her 36 development logs): of the 58 window segments Cosmovoice's reactions and consumptions open, 1 was pressed (d774 21.37 s, the only Cosmovoice combo in the logs: its window opened at 8.90 s in Vocalist, and held by the stops since (both ultimates, Perlica's and Arcane's combos) it is still open at the press under either reading) and 12 were passed over (another operator's newer icon pressed while hers was up: under the oldest-first queue, test 126, the game can't do that with her icon up), against Vocalist's 153 segments, 90 pressed (20 more ran out inside the cooldown), 5 passed over"
