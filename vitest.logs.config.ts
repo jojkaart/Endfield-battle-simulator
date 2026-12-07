@@ -5,7 +5,8 @@ import { efsimAlias } from "./vitest.shared.ts";
 // fixture's verdict snapshot, and the negative control on the verified fixtures; the rotation search's
 // beam-width ratchets (tests/slow/search-beams.test.ts); and single tests of tens of seconds moved out of the
 // default suite (tests/slow/log-cases.test.ts, search-loop-cli.test.ts; round 56: replay-only-cases,
-// replayrecord-cases, several-targets-cases and arcane-window-cases). `npm run check` runs it.
+// replayrecord-cases, several-targets-cases and arcane-window-cases; round 57: check-crits-cases). `npm run check`
+// runs it.
 export default defineConfig({
   resolve: { alias: efsimAlias },
   test: {
