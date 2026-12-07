@@ -35,13 +35,17 @@
 // --fixtures` do); --named runs those too. With no kept answers at its code it says so and names the measure that
 // keeps them (keptMovedLines).
 //
-// Usage: npm run smoke [-- --full] [-- --named] [-- --at <ref>] [-- --examples]  (node scripts/smoke.ts; a short job under the test lock: scripts/testlock.ts)
+// Usage: npm run smoke [-- --full] [-- --named] [-- --at <ref>] [-- --examples [--assume <id>=<reading>…]]  (node scripts/smoke.ts; a short job under the test lock: scripts/testlock.ts)
 //   --at <ref>  that commit's code instead of a snapshot of the tree (round 50: `npm run measure -- --with-smoke` runs
 //               smoke at the code it measured, inside its own ticket: one queue wait for both)
 //   --examples  only: every example scenario simulated at the working tree, outside the lock, in seconds: each one that
 //               stops playing with its error and the test files naming it (round 54, the round-53-combo-windows report
 //               point 1: a kit trigger fix broke two examples, found an hour later in smoke's queue);
 //               `npm run lint:changed` runs it when a kit file changed. Totals that move are tests/examples.test.ts's
+//   --assume <id>=<reading>  with --examples, repeatable: each example played at the defaults and under the readings
+//               (on top of its own, as `efsim simulate --assume`); only those that stop playing under them, play only
+//               under them, or whose total moves are listed, the rest counted; exit 1 when one stops (round 60, the
+//               round-59-combo-windows report point 5: a kit assumption's default flip judged without editing the kit)
 // Last line: `EFSIM-DONE smoke pass|fail|killed` (scripts/done-line.ts).
 //
 // The code is fixed when it is queued (round 20, round 6's parked point 14, brought back by round 19's own report
@@ -228,10 +232,11 @@ async function vitestRun(run: Runner, cwd: string, args: readonly string[], repo
   }
 }
 
-/** One example scenario's play: null when it plays, else its error's first line. */
+/** One example scenario's play: null when it plays, else its error's first line; its total damage when it played. */
 export interface ExamplePlay {
   readonly file: string;
   readonly error: string | null;
+  readonly total?: number;
 }
 
 /**
@@ -251,19 +256,72 @@ export function examplesLines(plays: readonly ExamplePlay[], readers: (file: str
   ];
 }
 
-/** Every example scenario (examples/*.scenario.json) simulated with the tree's code, outside the test lock: seconds. */
-export async function playExamples(root = ROOT): Promise<ExamplePlay[]> {
-  const [{ readdirSync }, { loadGameData }, { simulate }, { readScenario }] = await Promise.all([import("node:fs"), import("@efsim/data"), import("@efsim/engine"), import("@efsim/cli")]);
+/**
+ * Every example scenario (examples/*.scenario.json) simulated with the tree's code, outside the test lock: seconds.
+ * `assume`: readings each example plays under, on top of its own (`efsim simulate --assume`'s rule, underAssume).
+ */
+export async function playExamples(root = ROOT, assume: Readonly<Record<string, string>> = {}): Promise<ExamplePlay[]> {
+  const [{ readdirSync }, { loadGameData }, { simulate }, { readScenario }, { underAssume }] = await Promise.all([import("node:fs"), import("@efsim/data"), import("@efsim/engine"), import("@efsim/cli"), import("../packages/cli/src/assume.ts")]);
   const data = loadGameData();
   const dir = join(root, "examples");
   return readdirSync(dir).filter((f) => f.endsWith(".scenario.json")).sort().map((file) => {
     try {
-      simulate(data, readScenario(join(dir, file)));
-      return { file, error: null };
+      return { file, error: null, total: simulate(data, underAssume(readScenario(join(dir, file)), assume)).total };
     } catch (e) {
       return { file, error: (e instanceof Error ? e.message : String(e)).split("\n")[0] ?? "" };
     }
   });
+}
+
+/** `--assume <id>=<reading>` values as readings, checked against the kits' and the engine's assumptions (assume.ts parseAssume). */
+export async function examplesAssume(values: readonly string[]): Promise<Readonly<Record<string, string>>> {
+  if (!values.length) return {};
+  const [{ loadGameData }, { parseAssume }] = await Promise.all([import("@efsim/data"), import("../packages/cli/src/assume.ts")]);
+  return parseAssume(loadGameData(), values);
+}
+
+/** The values of every `--assume <id>=<reading>` (or `--assume=<id>=<reading>`) in the arguments. */
+export function assumeValues(argv: readonly string[]): string[] {
+  const out: string[] = [];
+  argv.forEach((a, i) => {
+    if (a === "--assume") out.push(argv[i + 1] ?? "");
+    else if (a.startsWith("--assume=")) out.push(a.slice("--assume=".length));
+  });
+  return out;
+}
+
+/**
+ * The examples check under readings (round 60, the round-59-combo-windows report point 5: a default flip's example
+ * breakage was found by editing the kit): each example played at the defaults (`plain`) and under the readings
+ * (`under`, the same files in the same order); like team-ab's variant table, only the examples that stop playing under
+ * them, play only under them, or whose total moves are listed, the rest counted.
+ */
+export function assumeLines(plain: readonly ExamplePlay[], under: readonly ExamplePlay[], assume: Readonly<Record<string, string>>, readers: (file: string) => readonly string[]): string[] {
+  const readings = Object.entries(assume).map(([id, r]) => `${id}=${r}`).join(", ");
+  const stops: string[] = [];
+  const moved: string[] = [];
+  const both: string[] = [];
+  const only: string[] = [];
+  let same = 0;
+  plain.forEach((p, i) => {
+    const u = under[i];
+    if (!u || u.file !== p.file) throw new Error(`assumeLines: the plays differ at ${p.file}`);
+    if (p.error === null && u.error !== null) {
+      const tests = readers(p.file);
+      stops.push(`  ${p.file}: ${u.error}`, ...(tests.length ? [`    read by ${tests.join(", ")}`] : []));
+    } else if (p.error !== null && u.error === null) only.push(`  ${p.file}: plays only under them (at the defaults: ${p.error})`);
+    else if (p.error !== null) both.push(`  ${p.file}: stops playing at the defaults too (${p.error})`);
+    else if (p.total !== undefined && u.total !== undefined && Math.abs(u.total - p.total) > 1e-6 * Math.max(1, Math.abs(p.total))) {
+      const pct = p.total ? ((u.total - p.total) / p.total) * 100 : 0;
+      moved.push(`  ${p.file}: total ${Math.round(p.total)} → ${Math.round(u.total)} (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%)`);
+    } else same++;
+  });
+  const out = [`smoke --examples --assume ${readings}: ${plain.length} examples played at the defaults and under the readings; ${same} play with the same total`];
+  if (stops.length) out.push(`smoke --examples: ${stops.filter((l) => !l.startsWith("    ")).length} stop playing under the readings (repair under them: npm run -s efsim -- repair examples/<file> --assume ${Object.entries(assume).map(([id, r]) => `${id}=${r}`).join(" --assume ")}):`, ...stops);
+  if (moved.length) out.push(`smoke --examples: ${moved.length} whose total moves under the readings:`, ...moved);
+  if (only.length) out.push(...only);
+  if (both.length) out.push(...both);
+  return out;
 }
 
 /** The test files (tests/, tests/slow/) whose text names an example file. */
@@ -354,11 +412,27 @@ async function main(argv: string[], run: Runner, onKill: (cleanup: () => void) =
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
-  // --examples: the examples alone, at the working tree, outside the lock (round 54).
-  if (process.argv.includes("--examples")) {
-    void playExamples().then((plays) => {
-      for (const l of examplesLines(plays, (f) => exampleReaders(f))) process.stdout.write(l + "\n");
-      process.exitCode = plays.some((p) => p.error !== null) ? 1 : 0;
+  // --examples: the examples alone, at the working tree, outside the lock (round 54); --assume: under readings, against
+  // the defaults (round 60).
+  const values = assumeValues(process.argv.slice(2));
+  if (values.length && !process.argv.includes("--examples")) {
+    process.stderr.write("smoke: --assume goes with --examples (the examples played under the readings, against the defaults); the tests run at their own readings\n");
+    process.exitCode = 2;
+  } else if (process.argv.includes("--examples")) {
+    void (async () => {
+      const assume = await examplesAssume(values);
+      const plays = await playExamples();
+      if (!values.length) {
+        for (const l of examplesLines(plays, (f) => exampleReaders(f))) process.stdout.write(l + "\n");
+        process.exitCode = plays.some((p) => p.error !== null) ? 1 : 0;
+        return;
+      }
+      const under = await playExamples(ROOT, assume);
+      for (const l of assumeLines(plays, under, assume, (f) => exampleReaders(f))) process.stdout.write(l + "\n");
+      process.exitCode = plays.some((p, i) => p.error === null && under[i]?.error !== null) ? 1 : 0;
+    })().catch((e: unknown) => {
+      process.stderr.write(`smoke --examples: ${e instanceof Error ? e.message : String(e)}\n`);
+      process.exitCode = 2;
     });
   } else {
     // The progress reporter's `EFSIM-DONE vitest …` line stays out (EFSIM_PROGRESS_DONE=0): the last line is smoke's.
