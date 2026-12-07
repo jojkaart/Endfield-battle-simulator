@@ -23,7 +23,11 @@
 //   wait) premerge queues ONCE: the suites' plans first (what reuse leaves), then one ticket (testlock.ts holdLock,
 //   history key `premerge:suites test+logs`) held from the first suite to the end of the last, the re-run inside it.
 //   Its line before the wait names each suite's estimate (efsim-premerge-steps.jsonl beside the lock: the suites' own
-//   run times), the queue's estimated wait and what is left of the budget.
+//   run times), the queue's estimated wait and what is left of the budget. Since round 58 (the round-57-combo-windows
+//   report point 4: a docs-only premerge ran 44 files in 58 s after a 29-minute wait in the long queue) suites that
+//   run only named files are estimated from those files' own latest times (efsim-test-times.jsonl, test-times.ts),
+//   and a hold expected to take SHORT_HOLD_MS or less queues as a `short` job (the side lane, beside a long job; a
+//   short job beside at most one other short job keeps the machine's load bounded).
 // - The budget (--budget <min>, 110 by default: the Bash tool's 2 h limit less a margin) runs from premerge's start:
 //   the lock's wait is given up once the suites' estimate no longer fits what is left, and a suite or a timeout re-run
 //   whose estimate is past it isn't started. The run then ends `EFSIM-DONE premerge partial` (the table says "stop"),
@@ -64,7 +68,7 @@ import { printHelp } from "./usage.ts";
 import { doneJob, PARTIAL, type Runner } from "./done-line.ts";
 import { holdLock, lockHistory, queueEstimate, recordedMs, type LockHold, type Past } from "./testlock.ts";
 import { inputKeys, readFilePasses, recordFilePasses, suiteFiles, testFilePassesFile, treeAt, type InputKey, type SuiteName } from "./test-inputs.ts";
-import { premergeFlag } from "./test-times.ts";
+import { latestTimes, premergeFlag, readTimes, timesFile, type Suite, type TimesRecord } from "./test-times.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -330,6 +334,29 @@ export function stepExpectedMs(step: string, named: boolean, runs: readonly Step
   return recordedMs(history, named ? "premerge:vitest files" : (OLD_KEY[step] ?? `premerge:${step}`)) ?? STEP_DEFAULT_MS[step] ?? 10 * 60_000;
 }
 
+/** A hold of the suites expected to take at most this long queues as a `short` job (round 58): a docs round's few files. */
+export const SHORT_HOLD_MS = 2 * 60_000;
+/** A named file's time when no premerge run recorded it (s), and what a vitest run costs before its files (s). */
+const UNKNOWN_FILE_S = 20;
+const RUN_OVERHEAD_S = 20;
+/** The default suite's workers (vitest's default on this container: the cores less one), for a named run's estimate. */
+const WORKERS = 3;
+
+/**
+ * A run of named files' expected time (ms) from each file's latest time in premerge's records (test-times.ts
+ * latestTimes; UNKNOWN_FILE_S for a file never recorded), spread over WORKERS, plus RUN_OVERHEAD_S; undefined without a
+ * record of the suite (the step runs' median then).
+ */
+export function namedEstimateMs(suite: Suite, named: readonly string[], records: readonly TimesRecord[]): number | undefined {
+  const latest = new Map(latestTimes(records, suite, "files").map((r) => [r.name, r.s]));
+  if (!latest.size) return undefined;
+  const sum = named.reduce((s, f) => s + (latest.get(f) ?? UNKNOWN_FILE_S), 0);
+  return Math.round((Math.max(sum / WORKERS, Math.max(0, ...named.map((f) => latest.get(f) ?? 0))) + RUN_OVERHEAD_S) * 1000);
+}
+
+/** The lock kind of the suites' hold: `short` when the whole is expected in SHORT_HOLD_MS or less, else `premerge`. */
+export const holdKind = (runMs: number): "short" | "premerge" => (runMs <= SHORT_HOLD_MS ? "short" : "premerge");
+
 /** The context of a run's steps: the scratch folder, the runner, reuse, the budget, and the signal cleanups' registry. */
 interface StepContext {
   readonly scratch: string;
@@ -526,19 +553,21 @@ async function takeSuitesLock(plans: readonly StepPlan[], ctx: StepContext): Pro
   const runs = readStepRuns(stepRunsFile());
   const history = lockHistory();
   const todo = plans.filter((p): p is Exclude<StepPlan, { done: Outcome }> => !("done" in p));
-  const each = todo.map((p) => ({ name: p.step.name, ms: stepExpectedMs(p.step.name, p.named.length > 0, runs, history) }));
+  const records = readTimes(timesFile());
+  const each = todo.map((p) => ({ name: p.step.name, ms: (p.named.length ? namedEstimateMs(p.step.name as Suite, p.named, records) : undefined) ?? stepExpectedMs(p.step.name, p.named.length > 0, runs, history) }));
   const runMs = each.reduce((s, e) => s + e.ms, 0);
   const label = holdLabel(plans);
-  const queued = queueEstimate("premerge", label, Date.now(), runMs);
+  const kind = holdKind(runMs);
+  const queued = queueEstimate(kind, label, Date.now(), runMs);
   const left = budgetLeft(ctx.budget);
   const total = (queued?.waitMs ?? 0) + (queued?.runMs ?? runMs);
   const min = (ms: number) => `${Math.max(0, Math.round(ms / 60_000))} min`;
   process.stdout.write(
     `\npremerge: the suites (${each.map((e) => `${e.name} ~${min(e.ms)}`).join(", ")}) queue once for the test lock, one ticket held until the last ends (the timeout re-run inside it)` +
-      `${queued ? `: the queue's estimate ~${min(queued.waitMs)} wait, ~${min(queued.runMs)} run` : ""}; ${min(left)} left of the ${min(ctx.budget.ms)} budget${total > left ? `: OVER IT, so the wait is given up once the suites can't finish inside it (EFSIM-DONE premerge partial; the next run reuses what passed)` : ""}\n`,
+      `${kind === "short" ? ` as a short job (expected ~${Math.round(runMs / 1000)} s: the side lane)` : ""}${queued ? `: the queue's estimate ~${min(queued.waitMs)} wait, ~${min(queued.runMs)} run` : ""}; ${min(left)} left of the ${min(ctx.budget.ms)} budget${total > left ? `: OVER IT, so the wait is given up once the suites can't finish inside it (EFSIM-DONE premerge partial; the next run reuses what passed)` : ""}\n`,
   );
   return holdLock(["premerge", label], {
-    kind: "premerge",
+    kind,
     who: "premerge",
     label,
     expected: runMs,
