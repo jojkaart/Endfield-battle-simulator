@@ -155,7 +155,7 @@ export function ticketJob(command: string): { readonly job: "measure" | "team-ab
     if (CODE_OPTIONS.has(w)) {
       if (w === "--at" || w === "--snapshot" || w === "--now") code ??= after[i + 1];
       i++;
-    } else if (w === "--with-team-ab" || w === "--phase") i++;
+    } else if (w === "--with-team-ab" || w === "--with-identity" || w === "--with-rule-runs" || w === "--phase") i++;
     else if (w !== "--with-smoke") rest.push(w);
   }
   return { job, code, rest: rest.join(" "), smoke: after.includes("--with-smoke"), teamAb: after.includes("--with-team-ab") };
