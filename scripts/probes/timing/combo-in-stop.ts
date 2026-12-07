@@ -9,9 +9,11 @@
 //        [ids…] [--kind ultimate|any] [--assume <id>=<r>] [--list]
 //   --assume  a reading for the replay (round 59's numbers: combo-press-in-stop=cast, the cooldown from the placed start)
 //   --list    a line per pair inside a stop
-// Round 59 at 6d57e0b under `cast`: 871 combo pairs, 17 early (slack below −1 frame), 9 of the 17 with the first cast
-// inside another operator's stop; 39 seconds inside an ultimate stop, one (d7fb's Typhoeus, −0.53 s) early by a press
-// at the stop's start; the firsts' early pairs (8f32, 543f, 2ffa, 0c14, c4f3's Chen) all at or past their ready frame.
+// Round 59 under `cast`: 906 combo pairs, 17 early (slack below −1 frame), 9 of the 17 with the first cast inside
+// another operator's stop or slow-down; 32 firsts inside an ultimate stop, 5 early (0c14, 2ffa, 8f32's Endministrator,
+// 543f's Kay, c4f3's Chen), each at or past its ready frame with the press at the stop's start; 41 seconds inside an
+// ultimate stop, one (d7fb's Typhoeus, −0.53 s) early by it. Under `press` (the default): 13 early, 5 inside, 1 first
+// (2ffa, −0.13 s).
 import { loadGameData } from "@efsim/data";
 import { cooldownPairs, devFixtures, passStops, placeHits } from "@efsim/logs";
 import { secondsOf } from "@efsim/engine";
