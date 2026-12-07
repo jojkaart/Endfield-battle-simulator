@@ -17,6 +17,10 @@
 // prints the queue's estimated wait and run, and `npm run merge -- --tests` runs them, in the Bash tool's background
 // mode with the 2 h limit, ending with `EFSIM-DONE merge-tests pass|fail|killed`. --no-test only prints the command.
 //
+// A branch's proposed CLAUDE.md edits (docs/for-the-lead/<slug>.md, round 58, the round-56-engine-records report point
+// 2: CLAUDE.md is the lead's): after each merge the files it added or changed there are named with the command that
+// applies them; the lead applies them and `git rm`s each file (docs/for-the-lead/README.md).
+//
 // Several branches in one go (a batch: `npm run merge -- a b c`): merged in order, stopping at the first that needs a
 // hand resolution; snapshot conflicts take our side and are committed, to be regenerated once at the end
 // (--snapshots runs `npm run snapshots:update` then and commits it; otherwise the last line says to), and the related
@@ -95,6 +99,16 @@ export function sharedCode(ours: readonly string[], theirs: readonly string[]): 
 export function shownPaths(paths: readonly string[]): string[] {
   const hidden = paths.filter((p) => p.startsWith("fixtures/holdout/"));
   return [...paths.filter((p) => !p.startsWith("fixtures/holdout/")), ...(hidden.length ? [`${hidden.length} file(s) under fixtures/holdout/ (not named)`] : [])];
+}
+
+/** The proposal files (docs/for-the-lead/<slug>.md, README.md aside) among a branch's changed files that exist now. */
+export function proposalFiles(root: string, theirs: readonly string[]): string[] {
+  return theirs.filter((f) => /^docs\/for-the-lead\/[^/]+\.md$/.test(f) && !f.endsWith("/README.md") && existsSync(join(root, f)));
+}
+
+/** The lines naming a merged branch's proposals for the lead, with the commands that check and apply them. */
+export function proposalLines(branch: string, files: readonly string[]): string[] {
+  return files.map((f) => `merge: ${branch} proposes CLAUDE.md edits in ${f}: check with \`node scripts/edit.ts ${f} --dry-run\`, apply without --dry-run, then \`git rm ${f}\` and commit both (docs/for-the-lead/README.md)`);
 }
 
 /** The files each side changed since the merge base of HEAD and the branch (before merging it). */
@@ -242,6 +256,7 @@ async function main(argv: readonly string[]): Promise<number> {
     for (const f of sharedCode(ours, theirs)) shared.add(f);
     const r = mergeBranch(root, branch, batch ? { snapshotsLater: true, log } : { snapshots: regenerate, log });
     for (const f of r.snapshots) stale.add(f);
+    for (const l of proposalLines(branch, proposalFiles(root, theirs))) log(l);
     if (!r.committed) {
       if (batch) log(`merge: stopped at ${branch}; not merged yet: ${branches.slice(branches.indexOf(branch) + 1).join(", ") || "none"}`);
       return 1;

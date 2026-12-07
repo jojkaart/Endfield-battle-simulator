@@ -106,3 +106,11 @@ Typhoeus's nine test-127 presses lack. Branch `worktree-agent-a4c139f20167d7ac5`
 - `team-ab --variant` gave the reading's team cost on one tree with no code change. This was the deciding number
   for test 128's priority.
 - GateRow.icons and BuffReplay.windowHistory made the classes cheap to compute once a replay was in hand.
+
+## Outcome (round 58)
+
+- 1 (A window question over every log means replaying every log behind the lock): done (38b780b, 805b8ef, 8f5a710): `zmdlogs gates --windows-in-cooldown` from the kept gate windows; open-problems "Time gates" item 9 answered with it (agent B).
+- 2 (World frames between two replay frames: no helper, and the obvious way is wrong): done (fff9960, 805b8ef): replayclock.ts worldFramesBetween (agent B).
+- 3 (A combo skill with no window silently breaks "when is the combo ready?"): done (5994c81): engine windowCombos(kit), read by gatesview and the timing probes (agent B).
+- 4 (A docs-only branch waited about 30 minutes for a 58-second premerge): done (99d8f76): premerge queues a hold expected in two minutes or less as a short job (agent A).
+- 5 (The assumptions doc's section form is only learned from a failing test): done (ad2970b): `efsim assumptions` ends with where a round's evidence goes (agent B).

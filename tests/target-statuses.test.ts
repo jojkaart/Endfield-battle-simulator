@@ -2,12 +2,14 @@
 // target-statuses `per-target`; engine TimelineScenario.landingTargets, timeline/targets.ts; packages/logs
 // logcheck.ts logBuffReplay's second pass, enginecheck.ts replayTargets; docs/design/data.md "Statuses per target"):
 // a landing lands on its target, a landing logged on several applies what it inflicts on each, a death ends its own
-// target's statuses, and the views read the replay's record (DEATH lines, `zmdlogs statuses`).
+// target's statuses, and the views read the replay's record (DEATH lines, `zmdlogs statuses`). 9c6e's second replay is
+// tests/target-statuses-9c6e.test.ts, the check's targets against the landings' tests/slow/target-statuses-assignment.test.ts
+// (round 58: the file ran about 51 s).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { advance, createContext, TARGET_SITUATION_KEYS, effectiveKit, init, NO_STATUS, replayCast, targetDies, targetEnemy, type ActiveStatus, type EnemyStatus, type KitHit, type KitSkill, type OperatorKit, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, createContext, effectiveKit, init, NO_STATUS, replayCast, targetDies, targetEnemy, type ActiveStatus, type EnemyStatus, type KitHit, type KitSkill, type OperatorKit, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { rampRunsOn, shiftEnemy, statusesRunOn } from "../packages/engine/src/timeline/clock.ts";
-import { atTargetSituation, deathDecisions, formatRecord, hitRecords, logBuffReplay, statusesView, targetDisagreements, targetMismatches } from "@efsim/logs";
+import { deathDecisions, logBuffReplay, statusesView } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 import { withOperatorKit } from "./helpers/synthetic.ts";
 
@@ -65,67 +67,6 @@ describe("engine: statuses per target (TimelineScenario.landingTargets)", () => 
   });
 });
 
-describe("the second replay of a fight read per target (target-statuses `per-target`)", () => {
-  const fx = fixture("9c6e");
-  const per = logBuffReplay(data, fx).replay;
-  const one = logBuffReplay(data, fx, { assume: { "target-statuses": "one" } }).replay;
-
-  it("is made on the first one's assignment, its landings and status records carrying their targets", () => {
-    expect(one.targets).toBeUndefined();
-    expect(per.targets?.landings.some((l) => l.targets.length > 1)).toBe(true);
-    expect(per.hits.every((h) => h.target !== undefined)).toBe(true);
-    expect(per.reactions.every((r) => r.target !== undefined)).toBe(true);
-    // Two Wanderers at once: status events on more than one target.
-    expect(new Set(per.reactions.map((r) => r.target)).size).toBeGreaterThan(1);
-  });
-
-  it("a landing on two records what it consumed on each (94.32 s: the Power Shot's burst, Nature on one Wanderer only)", () => {
-    // Round 41: the arrow found Nature on one target and none on the other; the burst there lacks the consumption's ×1.3
-    // (89,125 against 115,862), which the check reads from LandedHit.otherTargets' `consumed` (enginecheck.ts atItsTarget).
-    const burst = per.hits.find((h) => h.operator === "chr_0034_typhoea" && h.hitId === "burst" && h.frame === 2830);
-    expect(burst?.otherTargets?.length).toBe(1);
-    expect([burst?.facts?.consumed, burst?.otherTargets?.[0]?.consumed].sort()).toEqual([0, 1]);
-  });
-
-  it("a landing's stack gain reads the most any target consumed (49.95 s: Typhoeus's plain shot, Nature on T3 only)", () => {
-    // Round 55 (landing.ts gainsOnOthers): the shot's first target, T4, held no Nature and T3 one stack; each target's
-    // projectile hit makes its own consumption check in the data (floating_attack1_01_projhit: arrow_energy_buffer_2,
-    // its 0.2 s adding cooldown one Sign a shot). The shot after it reads 7 Signs (6 before), and the 53.98 s combo press
-    // finds the window her 5th shot's burst opened with the 8th.
-    const shot = (frame: number) => per.hits.find((h) => h.operator === "chr_0034_typhoea" && h.hitId === "plain_shot" && h.frame === frame);
-    expect([shot(1499)?.facts?.consumed, shot(1499)?.otherTargets?.[0]?.consumed]).toEqual([0, 1]);
-    expect(shot(1499)?.facts?.stacks?.signs).toBe(6);
-    expect(shot(1517)?.facts?.stacks?.signs).toBe(7);
-  });
-
-  it("the check reads a twin's hit with its target's TargetSituation (atTargetSituation: each per-target field in one place)", () => {
-    // Round 42 (the round-41-several-targets report point 2): every field the target records replaces the first target's
-    // in situation and modifierSituation, the statuses go in as modifiers, and the situation's `enemy` stays the first
-    // target's (its predicates: docs/tried/2026-12-04-target-situation-enemy.diff, held back).
-    const first: EnemyStatus = { ...NO_STATUS, vulnerable: { stacks: 2, expiresAt: 900 } };
-    const options = { crit: "expected" as const, staggered: false, situation: { enemy: first, consumed: 2, staggered: false }, modifierSituation: { enemy: first, consumed: 2 }, modifiers: [] };
-    const out = atTargetSituation(options, { enemy: NO_STATUS, consumed: 0, staggered: true, enemyHp: 0.4 }, 30);
-    expect(out.situation).toEqual({ enemy: first, consumed: 0, staggered: true, enemyHp: 0.4 });
-    expect(out.modifierSituation).toEqual({ enemy: first, consumed: 0, staggered: true, enemyHp: 0.4 });
-    expect(atTargetSituation(options, { enemy: NO_STATUS }, 30).situation).toBe(options.situation);
-    expect(TARGET_SITUATION_KEYS).toEqual(["enemy", "consumed", "staggered", "enemyHp"]);
-  });
-
-  it("each logged kill is its target's death (DEATH lines from the replay's record)", () => {
-    const kills = fx.hits.filter((h) => h.uncapped !== undefined && h.uncapped !== null && h.uncapped > h.value && h.t < Math.max(...fx.hits.map((x) => x.t)));
-    const lines = deathDecisions(data, per);
-    expect(lines.length).toBe(new Set(kills.map((h) => per.targets?.kills.get(h))).size);
-    expect(lines.every((l) => / dies, its statuses end/.test(l.text))).toBe(true);
-  });
-
-  it("`zmdlogs statuses` prints the record per target", () => {
-    const text = statusesView(data, fx, { targets: [1] });
-    const rows = text.split("\n").slice(1);
-    expect(rows.length).toBeGreaterThan(0);
-    expect(rows.every((r) => /^\s+[\d.]+\s+T1\s/.test(r))).toBe(true);
-  });
-});
-
 // Round 22 (the check-targets report point 2): the backlog said no fight read per target had a freeze; 6339 has one,
 // Si's Immobilization at 4.53 s, found by a scratch script then, by `zmdlogs statuses --controls` now.
 describe("`zmdlogs statuses --controls`: a fight's freezes", () => {
@@ -143,45 +84,6 @@ describe("DEATH lines: every death the replay made (6339), not only the moves", 
     const lines = deathDecisions(data, r);
     expect(lines.map((l) => Math.round(l.t / 10) / 100)).toEqual([10.33, 11.3, 19.6, 20.37, 24.03, 29.27, 31.63]);
     expect(lines.filter((l) => /pinned at the logged hit/.test(l.text))).toHaveLength(5);
-  });
-});
-
-// Round 21 (the statuses-per-target report point 2): the check's target ids against the replay's landings' targets
-// (HitRecord.target `landing`, `≠ landing` in `zmdlogs hits`). Numbered in order of first hit (SECOND_PASS_TARGETS
-// `free`), 7b54's second assignment had 147 of 210 hits' targets otherwise than their landings, a candidate read at
-// another slug's statuses; `mapped` (a new target takes an id its landing has, targets.ts AssignOptions.ids) left
-// the hits the second assignment puts on another slug than the first did, 55 of 210 (from 16.36 s: Laevatain's
-// attack 2 at 1701 on a slug of its own, so the 19.59 s kill and Si's 20.21 s attacks follow), and a third replay on
-// the second assignment (logcheck.ts TARGET_REPLAYS) gives the same assignment again: none.
-describe("the check's targets are the replay's landings' targets (hits --json target.landing)", () => {
-  it("6339 and 7b54: every hit with both; 9c6e: all but one", () => {
-    const one = targetMismatches(hitRecords(data, fixture("6339")));
-    expect(one.both).toBeGreaterThan(100);
-    expect(one.differ).toHaveLength(0);
-    const two = targetMismatches(hitRecords(data, fixture("9c6e")));
-    expect(two.both).toBeGreaterThan(300);
-    // Round 33 loosened this to 34 (Arcane's 58.90 s burst's Arts DMG Taken, once landed, read as decided off on the
-    // 70–79 s slugs, numbered the 58.90–63.34 s hits a slug of their own); round 34 reads a unit by its latest instance
-    // (targets.ts unitsAt) and the slug killed at 63.34 s is one target again: one hit differs (77.46 s, a twin).
-    expect(two.differ.length).toBeLessThanOrEqual(1);
-    const records = hitRecords(data, fixture("7b54"));
-    const slugs = targetMismatches(records);
-    expect(slugs.both).toBeGreaterThan(200);
-    expect(slugs.differ).toHaveLength(0);
-    // Every hit whose target the assignment made new on it is on its landing (the id is the landing's).
-    const firsts = new Map<number, (typeof records)[number]>();
-    for (const r of [...records].sort((x, y) => x.t - y.t)) if (r.target && !firsts.has(r.target.index)) firsts.set(r.target.index, r);
-    const made = [...firsts.values()].filter((r) => r.target?.landing !== undefined);
-    expect(made.length).toBeGreaterThan(3);
-    expect(made.filter((r) => !(r.target?.landing ?? []).includes(r.target?.index ?? -1)).map((r) => r.t)).toEqual([]);
-    // Round 22 (the check-targets report point 1): each record carries the replay's own target and the replay count;
-    // 7b54 took the third replay, and none of its hits disagree now (`zmdlogs hits --targets`).
-    expect(records.filter((r) => r.target).every((r) => r.target?.replay !== undefined && r.target?.replays === 3)).toBe(true);
-    expect(targetDisagreements(records)).toEqual([]);
-    const off = { ...(records.find((r) => r.target) as (typeof records)[number]) };
-    const moved = { ...off, target: { ...(off.target as NonNullable<(typeof off)["target"]>), replay: (off.target?.index ?? 0) + 1 } };
-    expect(targetDisagreements([moved])).toHaveLength(1);
-    expect(formatRecord(moved, false)).toMatch(new RegExp(`T${off.target?.index} ≠ replay T${(off.target?.index ?? 0) + 1}`));
   });
 });
 

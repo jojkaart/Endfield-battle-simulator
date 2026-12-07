@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { brokenLinks, declaredNames, fixLinks, slug, staleCitations } from "../scripts/check-links.ts";
+import { brokenLinks, declaredNames, fixLinks, leadProposals, proposedLine, slug, staleCitations, writeProposals } from "../scripts/check-links.ts";
 
 describe("documentation links", () => {
   it("every relative link and anchor in the repository's Markdown resolves", () => {
@@ -62,7 +62,9 @@ describe("documentation links", () => {
 
 describe("citations of a source file's identifier (round 15: round 14's own report point 3)", () => {
   it("every \"<file>.ts <identifier>\" in the docs and sources names one that file declares", () => {
-    expect(staleCitations().map((c) => `${c.file}:${c.line}: "${c.cited}": ${c.why}`)).toEqual([]);
+    // A CLAUDE.md citation a docs/for-the-lead/ file replaces is the lead's to apply (round 58): `node
+    // scripts/check-links.ts --propose <slug>` writes the block for one in CLAUDE.md.
+    expect(staleCitations().filter((c) => !c.proposed).map((c) => `${c.file}:${c.line}: "${c.cited}": ${c.why}`)).toEqual([]);
   });
 
   it("finds a moved function's citation, and skips prose words, wildcards, history and other trees' files", () => {
@@ -75,5 +77,39 @@ describe("citations of a source file's identifier (round 15: round 14's own repo
     spawnSync("git", ["init", "-q"], { cwd: root });
     expect(staleCitations(root).map((c) => [c.file, c.line, c.identifier])).toEqual([["docs/a.md", 2, "chainStepFor"]]);
     expect([...declaredNames('case "openCombo": { readonly attr: X }')]).toEqual(expect.arrayContaining(["openCombo", "attr"]));
+  });
+
+  // Round 58 (the round-56-engine-records report point 2): a move CLAUDE.md cites, proposed for the lead.
+  it("reports a stale CLAUDE.md citation a docs/for-the-lead/ block replaces as proposed, and --propose writes that block", () => {
+    const root = mkdtempSync(join(tmpdir(), "efsim-lead-"));
+    mkdirSync(join(root, "packages", "engine", "src", "planning"), { recursive: true });
+    mkdirSync(join(root, "packages", "engine", "src", "timeline"), { recursive: true });
+    mkdirSync(join(root, "docs", "for-the-lead"), { recursive: true });
+    writeFileSync(join(root, "packages", "engine", "src", "planning", "search.ts"), "export function search() {}\n");
+    writeFileSync(join(root, "packages", "engine", "src", "timeline", "statekey.ts"), "export const STATE_KEY = [];\n");
+    const line = "A new TimelineState field needs its planning/search.ts STATE_KEY rule (tests/state-key.test.ts).";
+    writeFileSync(join(root, "CLAUDE.md"), `# Rules\n\n${line}\n`);
+    writeFileSync(join(root, "docs", "for-the-lead", "README.md"), "```\n@@@ CLAUDE.md\n<<<<<<<\nplanning/search.ts STATE_KEY\n=======\nx\n>>>>>>>\n```\n");
+    spawnSync("git", ["init", "-q"], { cwd: root });
+    const before = staleCitations(root);
+    expect(before.map((c) => [c.file, c.line, c.cited, c.proposed])).toEqual([["CLAUDE.md", 3, "planning/search.ts STATE_KEY", undefined]]);
+    expect(before[0]?.declaredIn).toEqual(["packages/engine/src/timeline/statekey.ts"]);
+    expect(before[0]?.why).toContain("(declared in packages/engine/src/timeline/statekey.ts)");
+    expect(proposedLine(line, "planning/search.ts STATE_KEY", "packages/engine/src/timeline/statekey.ts")).toBe("A new TimelineState field needs its timeline/statekey.ts STATE_KEY rule (tests/state-key.test.ts).");
+    expect(proposedLine("search.ts `STATE_KEY`", "search.ts `STATE_KEY", "a/b/statekey.ts")).toBe("statekey.ts `STATE_KEY`");
+    expect(writeProposals(before, "round-9-x", root)).toEqual(['CLAUDE.md:3: "planning/search.ts STATE_KEY" → packages/engine/src/timeline/statekey.ts', "wrote 1 block(s) to docs/for-the-lead/round-9-x.md"]);
+    const proposal = readFileSync(join(root, "docs", "for-the-lead", "round-9-x.md"), "utf8");
+    expect(proposal).toContain(`<<<<<<<\n${line}\n=======\nA new TimelineState field needs its timeline/statekey.ts STATE_KEY rule`);
+    expect(leadProposals(root).map((p) => p.file)).toEqual(["docs/for-the-lead/round-9-x.md"]);
+    const after = staleCitations(root);
+    expect(after.map((c) => c.proposed)).toEqual(["docs/for-the-lead/round-9-x.md"]);
+    // Proposed once: --propose again writes nothing.
+    expect(writeProposals(after, "round-9-x", root)).toEqual(["nothing to propose"]);
+    // The proposal files' own old citations aren't checked; a doc's other than CLAUDE.md is never "proposed".
+    writeFileSync(join(root, "docs", "a.md"), `${line}\n`);
+    expect(staleCitations(root).map((c) => [c.file, c.proposed ?? null])).toEqual([
+      ["CLAUDE.md", "docs/for-the-lead/round-9-x.md"],
+      ["docs/a.md", null],
+    ]);
   });
 });

@@ -51,3 +51,9 @@ line) and the round's paperwork, on a worktree branch from ab276f8.
   CASTS_RECORD_ADDED's rule for a new field. measure.ts shutPressesOf reads it and drops shutPressKey.
 - **Files:** packages/logs/src/gatesview.ts, scripts/measure.ts (shutPressesOf, shutPressKey), tests/measure.test.ts.
 - **Why it helps:** a cross-tree comparison of a view's rows is one field read, never a key rebuilt per tool.
+
+## Outcome (round 58)
+
+- 1 (A simulation's own total is read as `.exact` by hand, so the landing-value scan flags each new one): done (38c9513): the engine's landedTotal / totalAt, read by gear.ts and simulate.ts (agent B).
+- 2 (A search-sized point weighs one point, like a help line): done (56426ab): a point's own `- **Weight:** n` line wins in `friction.ts size` and `--split`; docs/friction/README.md's format names it (agent C).
+- 3 (A gates record row has no key of its own, so each consumer makes one): done (7629d88): GateRow.key, made in the view (agent B).

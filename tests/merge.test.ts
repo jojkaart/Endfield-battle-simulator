@@ -5,7 +5,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { classify, mergeBranch, sharedCode, shownPaths } from "../scripts/merge.ts";
+import { classify, mergeBranch, proposalFiles, proposalLines, sharedCode, shownPaths } from "../scripts/merge.ts";
 import { ROOT } from "./logverdicts.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "efsim-merge-"));
@@ -88,5 +88,21 @@ describe("paths merge prints (scripts/merge.ts shownPaths)", () => {
     const shown = shownPaths(["docs/a.md", "fixtures/holdout/zmdlogs-x.json", "fixtures/holdout/zmdlogs-y.json"]);
     expect(shown).toEqual(["docs/a.md", "2 file(s) under fixtures/holdout/ (not named)"]);
     expect(shown.join(" ")).not.toMatch(/zmdlogs-[xy]/);
+  });
+});
+
+// Round 58 (the round-56-engine-records report point 2): a merged branch's CLAUDE.md proposals are named for the lead.
+describe("a branch's proposals for the lead (scripts/merge.ts proposalFiles)", () => {
+  it("names the docs/for-the-lead/ files the branch changed that exist, README aside, with the commands", () => {
+    const root = mkdtempSync(join(tmpdir(), "efsim-merge-lead-"));
+    try {
+      mkdirSync(join(root, "docs", "for-the-lead"), { recursive: true });
+      for (const f of ["README.md", "round-9-x.md"]) writeFileSync(join(root, "docs", "for-the-lead", f), "x\n");
+      const files = proposalFiles(root, ["docs/for-the-lead/README.md", "docs/for-the-lead/round-9-x.md", "docs/for-the-lead/gone.md", "docs/a.md"]);
+      expect(files).toEqual(["docs/for-the-lead/round-9-x.md"]);
+      expect(proposalLines("b", files)).toEqual(["merge: b proposes CLAUDE.md edits in docs/for-the-lead/round-9-x.md: check with `node scripts/edit.ts docs/for-the-lead/round-9-x.md --dry-run`, apply without --dry-run, then `git rm docs/for-the-lead/round-9-x.md` and commit both (docs/for-the-lead/README.md)"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

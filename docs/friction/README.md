@@ -50,7 +50,12 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    ceiling (a theme several reports name joins its points with `+`, weighed
    once; round 54, the round-52-views-records report point 4: about 15
    weighted points with three engine records ran an agent's context out
-   after its third). Every agent of a round commits each point's work as soon
+   after its third). A point whose suggestion is a search, a new rule, or
+   anything to be measured on examples or logs carries its author's
+   estimate as a `- **Weight:** n` line, which `size` reads over the
+   engine rule (round 58, the round-56-cli-paperwork report point 2:
+   `repair --reorder` weighed 1, like a help line, and took half an
+   agent's share). Every agent of a round commits each point's work as soon
    as its tests pass, before starting the next, so a summarized context
    picks up between commits. Each theme the lead's brief adds beyond the reports names its
    episode in one line (a journal file, a commit, a command that failed),
@@ -119,7 +124,15 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    builds a view or changes a rule CLAUDE.md should name proposes the
    lines in its summary's "For the lead" section, quoted as they would
    read and with the paragraph they go in, and the lead (or the owner)
-   applies them on merge.
+   applies them on merge. Since round 58 (the round-56-engine-records
+   report point 2: a move CLAUDE.md cited failed its branch's doc-links
+   test) the branch also writes them as a file,
+   `docs/for-the-lead/<slug>.md` (scripts/edit.ts blocks in fences:
+   [its README](../for-the-lead/README.md)): `node scripts/check-links.ts`
+   reports a stale CLAUDE.md citation such a block replaces as "proposed
+   for the lead", not a failure (`--propose <slug>` writes the block),
+   `npm run merge` names the file, and the lead applies it with `node
+   scripts/edit.ts` and `git rm`s it in the merge.
 
 ## What a report contains
 
@@ -147,6 +160,9 @@ Task: one or two sentences on what the agent was asked to do, and its branch.
   counts; round 56: round 54 added a lanes field the listing already held).
 - **Files:** the files the suggestion touches (round 13: a lead splitting a
   round beside another agent sorts the points by this line).
+- **Weight:** (only where the point is larger than a usual one: a search, a
+  new rule, anything to be measured on examples or logs) your estimate in
+  points, a whole number; `friction.ts size` counts it (round 58).
 - **Why it helps:** what it saves future agents, and any risk or cost.
 
 ## 2. ...

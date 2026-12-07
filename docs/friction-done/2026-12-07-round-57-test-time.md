@@ -189,3 +189,12 @@ wall and CPU.
 - premerge reusing suites that had already passed at the same tree.
 - `isolate: false` with the frozen shared data, which made a
   process-wide memo possible with no setup per file.
+
+## Outcome (round 58)
+
+- 1 (A whole-suite A/B can't be queued at a fixed commit): done (2738f0c): with-lock `--at HEAD|worktree|<ref>` (agent A).
+- 2 (Finding where the replays go needed a temporary edit of the code under test): done (b2f654e, 235832d): EFSIM_REPLAY_LOG and `test-times --replays` (agent A).
+- 3 (bench discards output and prints no done line, so a long pair can't be followed): done (2738f0c): bench `--lock`, `--keep-output` and its done line (agent A).
+- 4 (The lock history's premerge rows changed shape over time): done (7039c4a): premerge's step rows carry the commit, the verdict and the timeouts; test-times reads the trend from them (agent A).
+- 5 (The brief's file list left out the hot functions' files): done (37962eb): the lead's CLAUDE.md line (a review brief names the replay's shared entry points as "may touch with a note").
+- 6 (Why a replay can't be shared across equal fixtures is written nowhere): done (235832d): BuffReplay's doc comment and docs/design/tests.md (agent A).

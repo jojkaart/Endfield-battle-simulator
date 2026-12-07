@@ -1353,7 +1353,7 @@ second log).
    target).** The several-targets work (its fixture is `severalTargets`), not her kit. Round 33: the 52.49 s 5th
    shot started from its burst made both 52.80 s bursts plain and gave Arcane's 58.90 s burst its landing, but the
    fight's totals −1.2 → +4.7% and the third replay's target assignment numbers the 58.90–63.34 s slug T10 where the
-   replay ran on T9 (33 hits, all plain: tests/target-statuses.test.ts; logcheck.ts TARGET_REPLAYS leaves it).
+   replay ran on T9 (33 hits, all plain: tests/slow/target-statuses-assignment.test.ts; logcheck.ts TARGET_REPLAYS leaves it).
    Fixed round 34 (docs/journal/2026-12-02-18-round-34-several-targets-yinglung-s-edge-in-the-slug-fights.md: a unit
    read by its latest instance, targets.ts unitsAt): per-hit 4.70 → 3.49%, plain 313 → 318, the numbering one target
    again; the 79.85 s pair's split stays open ("Several targets…", round 34's HP finding).
@@ -2011,7 +2011,7 @@ dies of capped damage, so the assignment's per-target sums check it (scripts/pro
 total over the kills): 9c6e nine Wanderers of 369,801, 6339 and f574 eight slugs of 132,072. At b0fcc51 9c6e's
 58.90–63.34 s "T10" (78,903) and T4's hits before 58.90 s (290,277) were one target; 6339's two 19.91 s Inksoul bursts
 (Fixed DMG, no landing the check reads) both on T3, +60,940 over (T4 −60,937). Fixed in round 34: a unit by its latest
-live instance (targets.ts unitsAt; 9c6e's 63.34 s slug one target, −2,870; tests/target-statuses.test.ts's bound back
+live instance (targets.ts unitsAt; 9c6e's 63.34 s slug one target, −2,870; tests/slow/target-statuses-assignment.test.ts's bound back
 to 1). Tried and dropped: unread twins of one key, ms and value on two targets (docs/tried/2026-12-02-unread-twins.diff:
 6339's T3 and the next slug exact, no verdict, but the twin's new target breaks the second assignment's ids).
 **Still possible:** 9c6e's pair killed at 79.85 s (507,839 / 230,830 against 369,801 each: among equal fits the

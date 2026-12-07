@@ -41,7 +41,9 @@
 //     line, for the split. A point whose Files line names the engine's state or records (packages/engine/src/
 //     timeline/, model.ts, a TimelineState field: pointWeight) counts as two (round 50, the round-48-views-and-records
 //     report point 5: one engine-record point carried STATE_KEY, identity, smoke, team-ab and a test per reader, and
-//     its agent's context ran out after the eighth of nine points); the decision reads the weighted total.
+//     its agent's context ran out after the eighth of nine points); the decision reads the weighted total. A point's
+//     own `- **Weight:** n` line (its author's estimate: a search, a new rule, anything measured on examples or logs)
+//     wins over both (round 58, the round-56-cli-paperwork report point 2: a search-sized point weighed 1).
 //   node scripts/friction.ts size [<report.md…>] --split <agent>=<report words>.<n>,… [--split …] [--paperwork <agent>]
 //     a split's weighted total per agent (round 54, the round-52-views-records report point 4: about 15 weighted
 //     points ran an agent's context out after its third engine record), each point named by a unique part of its
@@ -481,14 +483,28 @@ export function filesOf(p: Point): string {
   return out.join(" ");
 }
 
+/** A point's own `- **Weight:** n` line (its author's estimate, a positive whole number), or null without one. */
+export function statedWeight(p: Point): number | null {
+  for (const l of p.body) {
+    const m = /^- \*\*Weight:\*\*\s*(\d+)\b/.exec(l);
+    if (m) return Math.max(1, Number(m[1]));
+  }
+  return null;
+}
+
 /**
  * A point's weight in a round's size (round 50, the round-48-views-and-records report point 5): 2 when its Files (or
  * Needs) line names the engine's state or records (packages/engine/src/timeline/, model.ts, state.ts, a TimelineState
- * field, STATE_KEY: the fixed cost of identity, smoke, team-ab and a test per reader), else 1.
+ * field, STATE_KEY: the fixed cost of identity, smoke, team-ab and a test per reader), else 1. A `- **Weight:** n` line
+ * (round 58, the round-56-cli-paperwork report point 2: a new search measured on examples weighed 1, like a help line)
+ * is its author's estimate and wins over both.
  */
-export function pointWeight(p: Point): 1 | 2 {
-  return /packages\/engine\/src\/(?:timeline\/|model\.ts|state\.ts)|TimelineState|STATE_KEY/.test(filesOf(p)) ? 2 : 1;
+export function pointWeight(p: Point): number {
+  return statedWeight(p) ?? (/packages\/engine\/src\/(?:timeline\/|model\.ts|state\.ts)|TimelineState|STATE_KEY/.test(filesOf(p)) ? 2 : 1);
 }
+
+/** The mark a weighed point carries in size's lists: "" for 1, " (×n)" otherwise. */
+const weightMark = (p: Point) => (pointWeight(p) === 1 ? "" : ` (×${pointWeight(p)})`);
 
 /** `size`: each file's point count, the total, and one round or two (more than SPLIT_POINTS); `files`: each point's Files line. */
 export function sizeReport(reports: readonly { readonly name: string; readonly text: string }[], files = false): string {
@@ -497,13 +513,15 @@ export function sizeReport(reports: readonly { readonly name: string; readonly t
   let total = 0;
   for (const r of reports) {
     const ps = points(r.text);
-    const heavy = ps.filter((p) => pointWeight(p) === 2).length;
+    const heavy = ps.filter((p) => statedWeight(p) === null && pointWeight(p) === 2).length;
+    const stated = ps.filter((p) => statedWeight(p) !== null).length;
     count += ps.length;
-    total += ps.length + heavy;
-    lines.push(`${String(ps.length).padStart(3)} point${ps.length === 1 ? " " : "s"}  ${r.name}${heavy ? ` (${heavy} touching the engine's state or records: ×2)` : ""}`);
-    if (files) for (const p of ps) lines.push(`      ${p.n}. ${p.title}${pointWeight(p) === 2 ? "  (×2)" : ""}\n         Files: ${filesOf(p) || "(none)"}`);
+    total += ps.reduce((s, p) => s + pointWeight(p), 0);
+    const notes = [...(heavy ? [`${heavy} touching the engine's state or records: ×2`] : []), ...(stated ? [`${stated} with a Weight line`] : [])];
+    lines.push(`${String(ps.length).padStart(3)} point${ps.length === 1 ? " " : "s"}  ${r.name}${notes.length ? ` (${notes.join("; ")})` : ""}`);
+    if (files) for (const p of ps) lines.push(`      ${p.n}. ${p.title}${weightMark(p) ? ` ${weightMark(p)}` : ""}\n         Files: ${filesOf(p) || "(none)"}`);
   }
-  const weighted = total !== count ? ` (${total} weighted: an engine state or record point counts twice)` : "";
+  const weighted = total !== count ? ` (${total} weighted: an engine state or record point counts twice, a **Weight:** line its own)` : "";
   lines.push(`${String(count).padStart(3)} points in all${weighted}: ${total > SPLIT_POINTS ? `more than ${SPLIT_POINTS}, two rounds: split them by the Files lines (node scripts/lead-files.ts --split; --files lists them), one agent each, one writing the backlog and taking about two points fewer (the paperwork), each point committed before the next` : `at most ${SPLIT_POINTS}, one round`} (docs/friction/README.md step 2)`);
   return lines.join("\n");
 }
@@ -545,14 +563,14 @@ export function splitReport(reports: readonly { readonly name: string; readonly 
       if (!hits.length) continue;
       const w = Math.max(...hits.map((h) => pointWeight(h.p)));
       total += w;
-      taken.push(`${hits.map((h) => `${h.report.replace(/^\d{4}-\d\d-\d\d-/, "").replace(/\.md$/, "")} ${h.p.n}`).join(" + ")}${w === 2 ? " (×2)" : ""}`);
+      taken.push(`${hits.map((h) => `${h.report.replace(/^\d{4}-\d\d-\d\d-/, "").replace(/\.md$/, "")} ${h.p.n}`).join(" + ")}${w === 1 ? "" : ` (×${w})`}`);
     }
     const ceiling = agent === paperwork ? PAPERWORK_POINTS : AGENT_POINTS;
     lines.push(`${agent}: ${total} weighted point(s)${agent === paperwork ? " and the paperwork" : ""} (at most ${ceiling}): ${taken.join(", ") || "none"}`);
     if (total > ceiling) problems.push(`${agent} takes ${total} weighted points, more than ${ceiling}${agent === paperwork ? " (the paperwork agent's)" : ""}: move points to the other agent or to the next round's backlog`);
   }
   const left = all.filter((x) => !owner.has(x.key));
-  if (left.length) lines.push(`no agent takes ${left.length} point(s) (carried: the backlog): ${left.map((x) => `${x.report.replace(/\.md$/, "")} ${x.p.n}${pointWeight(x.p) === 2 ? " (×2)" : ""}`).join(", ")}`);
+  if (left.length) lines.push(`no agent takes ${left.length} point(s) (carried: the backlog): ${left.map((x) => `${x.report.replace(/\.md$/, "")} ${x.p.n}${weightMark(x.p)}`).join(", ")}`);
   if (problems.length) lines.push("", "refused:", ...problems.map((p) => `  ${p}`));
   return { ok: !problems.length, text: lines.join("\n") };
 }

@@ -3,7 +3,8 @@
 // where each half keeps imports and helpers only the other uses. ESLint reports them but its --fix doesn't remove them.
 //
 // Usage: node scripts/prune-unused.ts <file.ts> […]      (npm run prune-unused -- <files>; rewrites the files)
-// Check the diff afterwards: a declaration kept only for its side effects would go too.
+// Check the diff afterwards: a declaration kept only for its side effects would go too. To move tests out of a file,
+// scripts/split-tests.ts makes the move and runs this on both halves.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
