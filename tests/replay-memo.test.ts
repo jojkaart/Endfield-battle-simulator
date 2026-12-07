@@ -2,9 +2,12 @@
 // The same call answers the same object; anything a caller could have changed in between (an unfrozen data copy, an
 // edited fixture, a placement the memo didn't make), and another fixture object of the same log, is made again;
 // EFSIM_REPLAY_MEMO_CHECK catches a caller changing a shared answer.
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { GameData } from "@efsim/engine";
-import { checkReplayMemo, fingerprint, memoized, memoizeReplays, replayMemoStats, type LogFixture } from "@efsim/logs";
+import { checkReplayMemo, fingerprint, memoized, memoizedFixture, memoizeReplays, replayMemoStats, type LogFixture } from "@efsim/logs";
 
 const frozen = Object.freeze({}) as unknown as GameData;
 const fixture = (n: number) => ({ id: "zmdlogs-test", hits: [{ t: n }] }) as unknown as LogFixture;
@@ -51,6 +54,34 @@ describe("the replay memo", () => {
     memoized("t", frozen, fixture(3), [null], [], make);
     expect(memoized("t", frozen, fx, [null], [], make)).not.toBe(first);
     expect(replayMemoStats().kept).toBe(2);
+  });
+
+  it("reads a fixture file once while it is unchanged, deep-frozen, and never names a hold-out's", () => {
+    const dir = mkdtempSync(join(tmpdir(), "efsim-memo-"));
+    try {
+      const file = join(dir, "zmdlogs-test.json");
+      writeFileSync(file, JSON.stringify({ id: "zmdlogs-test", hits: [{ t: 1 }] }));
+      const read = () => JSON.parse(readFileSync(file, "utf8")) as LogFixture;
+      const fx = memoizedFixture(file, read);
+      expect(memoizedFixture(file, read)).toBe(fx);
+      expect(Object.isFrozen(fx.hits[0])).toBe(true);
+      expect(() => (fx.hits as unknown as unknown[]).push({ t: 2 })).toThrow(TypeError);
+      writeFileSync(file, JSON.stringify({ id: "zmdlogs-test", hits: [{ t: 1 }, { t: 2 }] }));
+      utimesSync(file, new Date(), new Date(Date.now() + 5000));
+      expect(memoizedFixture(file, read).hits.length).toBe(2);
+      // A hold-out's replay is named as such in the check's message, never by its id.
+      process.env["EFSIM_REPLAY_MEMO_CHECK"] = "1";
+      mkdirSync(join(dir, "fixtures", "holdout"), { recursive: true });
+      const held = join(dir, "fixtures", "holdout", "zmdlogs-secret.json");
+      writeFileSync(held, JSON.stringify({ id: "zmdlogs-secret", hits: [] }));
+      const hx = memoizedFixture(held, () => JSON.parse(readFileSync(held, "utf8")) as LogFixture);
+      const a = memoized("t", frozen, hx, [null], [], () => ({ n: [1] }));
+      a.n.push(2);
+      expect(() => checkReplayMemo()).toThrow(/the kept answer of t\(a hold-out log, \[null\]\)/);
+      memoizeReplays(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("catches a caller changing a shared answer under EFSIM_REPLAY_MEMO_CHECK", () => {

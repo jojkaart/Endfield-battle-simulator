@@ -37,6 +37,8 @@ interface Kept {
 }
 const kept = new Map<string, Kept>();
 const madeHere = new WeakSet<object>();
+/** The fixtures read from fixtures/holdout/ (the logs suite's pending shards): never named, in a message either. */
+const heldOut = new WeakSet<object>();
 const objectIds = new WeakMap<object, number>();
 let nextId = 1;
 let hits = 0;
@@ -75,7 +77,7 @@ export function memoized<T extends object>(kind: string, game: GameData, fx: Log
   // A frozen fixture (memoizedFixture's) can't have changed: its identity is its content.
   const content = Object.isFrozen(fx) ? "frozen" : createHash("sha1").update(JSON.stringify(fx)).digest("hex");
   const key = `${kind}\0${idOf(game)}\0${idOf(fx)}\0${content}\0${partsKey}`;
-  const what = `${kind}(${fx.id}, ${partsKey})`;
+  const what = `${kind}(${heldOut.has(fx) ? "a hold-out log" : fx.id}, ${partsKey})`;
   const found = kept.get(key);
   if (found) {
     hits++;
@@ -97,8 +99,11 @@ export function memoized<T extends object>(kind: string, game: GameData, fx: Log
 }
 
 const fixtures = new Map<string, LogFixture>();
-/** How many read fixtures the memo keeps (a development log is 1–10 MB read). */
-const FIXTURES_KEPT = 40;
+/**
+ * How many read fixtures the memo keeps: every development log (100 of them read take ~210 MB), so a test scanning them
+ * all (devFixtures()) leaves the fixture objects the replays are keyed by.
+ */
+const FIXTURES_KEPT = 128;
 
 /**
  * readLogFixture's memo: one fixture object per file while the file is unchanged (its size and modification time), so
@@ -122,6 +127,7 @@ export function memoizedFixture(file: string, read: () => LogFixture): LogFixtur
     return found;
   }
   const fx = deepFreeze(read());
+  if (/[\\/]fixtures[\\/]holdout[\\/]/.test(resolve(file))) heldOut.add(fx);
   fixtures.set(key, fx);
   while (fixtures.size > FIXTURES_KEPT) fixtures.delete(fixtures.keys().next().value as string);
   return fx;
