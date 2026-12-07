@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, logIdsOf, mergeLine, mergeRerunOf, namedSplit, namesWord, pathReaders, relatedTests, runCommands, suiteFiles, SUITES, type Tree } from "../scripts/test-inputs.ts";
-import { exampleReadersOf, inSmoke, queueLines, relatedLines } from "../scripts/smoke.ts";
+import { exampleReadersOf, inSmoke, keptMovedLines, keptMoves, queueLines, relatedLines } from "../scripts/smoke.ts";
 
 function tree(files: Record<string, string>, folders: Record<string, string> = {}): Tree {
   const blobs = new Map(Object.entries(files).map(([p, t]) => [p, `blob-${p}-${t.length}-${t.charCodeAt(t.length - 1) || 0}`]));
@@ -233,5 +233,34 @@ describe("test-inputs --fixtures: the tests that replay a log", () => {
     expect(lines[0]).toBe("moved: 3 test file(s) name them (run them before premerge):");
     expect(lines).toContain("  tests/a.test.ts (9c6e)");
     expect(fixtureTestLines(new Map([["0000aaaabbbb", []]]), "moved")).toEqual(["moved: no test file names 0000"]);
+  });
+});
+
+// Round 58 (the backlog-after-round-56 point 3): smoke replays no log, so it reads which logs moved from a kept measure.
+describe("smoke: the logs a kept measure of its code moved (keptMoves)", () => {
+  it("compares the kept entry answers' verdicts, decisions and records, never the seconds, on the logs kept on both sides", () => {
+    const at: Record<string, unknown> = {
+      "a.json": { entry: { x: { n: 1 } }, seconds: 3 },
+      "b.json": { entry: { x: { n: 1 } }, decisions: { SKIP: 2 }, seconds: 1 },
+      "c.json": { entry: { x: { n: 2 } } },
+      "d.json": { entry: {}, records: { gates: [{ t: 1 }] } },
+      "e.json": { entry: {} },
+    };
+    const base: Record<string, unknown> = {
+      "a.json": { entry: { x: { n: 1 } }, seconds: 9 },
+      "b.json": { entry: { x: { n: 1 } }, decisions: { SKIP: 1 } },
+      "c.json": { entry: { x: { n: 1 } } },
+      "d.json": { entry: {}, records: { gates: [{ t: 2 }] } },
+    };
+    const r = keptMoves(["a.json", "b.json", "c.json", "d.json", "e.json", "f.json"], (k) => at[k], (k) => base[k]);
+    expect(r.moved).toEqual(["b.json", "c.json", "d.json"]);
+    expect(r.verdicts).toEqual(["c.json"]);
+    expect(r.compared).toBe(4);
+    expect(r.keptAt).toBe(5);
+    expect(keptMoves(["a.json"], () => undefined, (k) => base[k])).toEqual({ moved: [], verdicts: [], compared: 0, keptAt: 0 });
+  });
+
+  it("says nothing where the code is the merge base's own", () => {
+    expect(keptMovedLines("HEAD", "HEAD")).toEqual({ lines: [], tests: [] });
   });
 });

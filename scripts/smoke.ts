@@ -27,6 +27,14 @@
 // premerge does, and the last line says so. Its vitest runs share ONE ticket of the test lock (testlock.ts holdLock),
 // not one each.
 //
+// Round 58 (the backlog-after-round-56 point 3: a replay rule that moved no verdict broke tests/replay-only.test.ts,
+// 9c6e's, in premerge after smoke passed): smoke replays no log, but a measure of the same code keeps every log's
+// answer (packages/logs answercache.ts). At queue time smoke reads the kept entry answers of its code and of the merge
+// base with main, development logs only, and names the logs whose verdicts, decisions or view records differ, with the
+// test files that replay them (test-inputs.ts fixtureTests, as measure's moved-logs section and `test-inputs.ts
+// --fixtures` do); --named runs those too. With no kept answers at its code it says so and names the measure that
+// keeps them (keptMovedLines).
+//
 // Usage: npm run smoke [-- --full] [-- --named] [-- --at <ref>] [-- --examples]  (node scripts/smoke.ts; a short job under the test lock: scripts/testlock.ts)
 //   --at <ref>  that commit's code instead of a snapshot of the tree (round 50: `npm run measure -- --with-smoke` runs
 //               smoke at the code it measured, inside its own ticket: one queue wait for both)
@@ -48,7 +56,10 @@ import { fileURLToPath } from "node:url";
 import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
 import { doneJob, type Runner } from "./done-line.ts";
 import { timeoutOnlyFiles, type VitestReport } from "./premerge.ts";
-import { ImportGraph, mainMergeBase, namedSplit, pathReaders, relatedTests, runCommands, suiteFiles, textAt, treeAt } from "./test-inputs.ts";
+import { fixtureTestLines, fixtureTests, ImportGraph, logIdsOf, mainMergeBase, namedSplit, pathReaders, relatedTests, runCommands, suiteFiles, textAt, treeAt } from "./test-inputs.ts";
+import { commitCodeKey } from "../packages/logs/src/answercache.ts";
+import { fixtureKey, keptFromCache } from "../packages/logs/src/measuredrecords.ts";
+import { logFixtureFiles } from "../packages/logs/src/logs.ts";
 import { holdLock, lockHistory, recordedMs } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
@@ -143,6 +154,56 @@ export function relatedFacts(commit: string, full: boolean, base = mainMergeBase
     suites: { test: tests.filter((t) => !slow(t)).length, logs: tests.filter(slow).length },
     examples: readers,
   };
+}
+
+/** The parts of a kept entry answer a replay change moves (scripts/measure-jobs/entry.ts EntryAnswer): never its seconds. */
+const MOVING_PARTS = ["entry", "decisions", "decisionDetails", "records"] as const;
+
+/**
+ * The development logs whose kept entry answers differ between two codes (round 58, the backlog-after-round-56 point 3):
+ * `at(key)` and `base(key)` give a log's entry answer at smoke's code and at the base's, undefined where none is kept.
+ * `moved`: the keys whose verdicts, decision counts or view records differ (`verdicts`: those whose `entry` does);
+ * `compared`: the keys kept on both sides.
+ */
+export function keptMoves(keys: readonly string[], at: (key: string) => unknown, base: (key: string) => unknown): { readonly moved: readonly string[]; readonly verdicts: readonly string[]; readonly compared: number; readonly keptAt: number } {
+  const part = (a: unknown, p: (typeof MOVING_PARTS)[number]) => JSON.stringify((a as Record<string, unknown> | undefined)?.[p] ?? null);
+  const moved: string[] = [];
+  const verdicts: string[] = [];
+  let compared = 0;
+  let keptAt = 0;
+  for (const k of keys) {
+    const a = at(k);
+    if (a === undefined) continue;
+    keptAt++;
+    const b = base(k);
+    if (b === undefined) continue;
+    compared++;
+    if (MOVING_PARTS.some((p) => part(a, p) !== part(b, p))) moved.push(k);
+    if (part(a, "entry") !== part(b, "entry")) verdicts.push(k);
+  }
+  return { moved, verdicts, compared, keptAt };
+}
+
+/**
+ * keptMoves' lines for smoke, and the test files to run: the logs a measure of `commit`'s code moved against `base`'s,
+ * read from the answer cache (development logs only: logFixtureFiles never lists the hold-outs), with the tests naming
+ * them; with none kept at `commit`, the measure that keeps them. Nothing when the two codes are one.
+ */
+export function keptMovedLines(commit: string, base: string, root = ROOT): { readonly lines: readonly string[]; readonly tests: readonly string[] } {
+  if (commitCodeKey(commit, root) === commitCodeKey(base, root)) return { lines: [], tests: [] };
+  const keys = logFixtureFiles(root).map((f) => fixtureKey(f, root));
+  const [here, there] = [keptFromCache(commit, {}, root), keptFromCache(base, {}, root)];
+  if (!here || !there) return { lines: ["smoke: the answer cache is off (EFSIM_NO_ANSWER_CACHE): no measure's moved logs to name"], tests: [] };
+  const r = keptMoves(keys, (key) => here.get({ key, what: "entry" }), (key) => there.get({ key, what: "entry" }));
+  const short = base.slice(0, 9);
+  if (!r.keptAt) return { lines: [`smoke: no measure of this code is kept, so the logs a timing change moved (and the tests replaying them) aren't named: \`npm run measure -- --base ${short}\` names them (measure's moved-logs section), or \`node scripts/test-inputs.ts --fixtures <id…>\` for logs you know`], tests: [] };
+  if (!r.compared) return { lines: [`smoke: a measure of this code is kept (${r.keptAt} logs) but none of the merge base ${short}: \`npm run measure -- --at ${short}\` keeps it (seconds where its answers are cached), then smoke names the moved logs`], tests: [] };
+  const of = `${r.compared} of ${keys.length} development logs kept at this code and at the merge base ${short} (a measure's answers)`;
+  if (!r.moved.length) return { lines: [`smoke: no development log moved: ${of}`], tests: [] };
+  const tree = treeAt(commit, root);
+  const byId = fixtureTests(suiteFiles(tree), logIdsOf(r.moved), (t) => tree.text(t));
+  const tests = [...new Set([...byId.values()].flat())].sort();
+  return { lines: fixtureTestLines(byId, `smoke: ${r.moved.length} development log(s) moved (${r.verdicts.length} with verdicts, the rest decisions or view records; ${of})`), tests };
 }
 
 /**
@@ -244,6 +305,14 @@ async function main(argv: string[], run: Runner, onKill: (cleanup: () => void) =
     factsError = e instanceof Error ? (e.message.split("\n")[0] ?? "") : String(e);
   }
   if (facts) for (const l of queueLines(facts)) process.stdout.write(l + "\n");
+  // The logs a kept measure of this code moved, and their tests (round 58): from the answer cache, nothing replayed.
+  let kept: ReturnType<typeof keptMovedLines>;
+  try {
+    kept = keptMovedLines(snap.commit, mainMergeBase());
+  } catch (e) {
+    kept = { lines: [`smoke: the kept measure answers couldn't be read (${e instanceof Error ? (e.message.split("\n")[0] ?? "") : String(e)})`], tests: [] };
+  }
+  for (const l of kept.lines) process.stdout.write(l + "\n");
   // Every vitest run below inside one ticket (round 56: one queue wait, not one per run).
   const history = lockHistory();
   const hold = await holdLock(["smoke", ...(full ? ["--full"] : []), ...(withNamed ? ["--named"] : [])], { kind: "short", who: "smoke", label: "smoke", expected: recordedMs(history, "short:vitest files") ?? 3 * 60_000, register: onKill });
@@ -264,8 +333,8 @@ async function main(argv: string[], run: Runner, onKill: (cleanup: () => void) =
     if (readers.filter((t) => !t.startsWith("tests/slow/")).length) await step(readers.filter((t) => !t.startsWith("tests/slow/")));
     if (readers.some((t) => t.startsWith("tests/slow/"))) await step(["--config", "vitest.logs.config.ts", ...readers.filter((t) => t.startsWith("tests/slow/"))]);
     // The tests outside smoke's that name what the change's engine and data code changed (round 48).
-    if (facts && withNamed && facts.named.length) {
-      const named = facts.named.filter((t) => !readers.includes(t));
+    if (withNamed && ((facts && facts.named.length) || kept.tests.length)) {
+      const named = [...new Set([...(facts?.named ?? []), ...kept.tests.filter((t) => !inSmoke(t, full))])].filter((t) => !readers.includes(t));
       const fast = named.filter((t) => !t.startsWith("tests/slow/"));
       const slow = named.filter((t) => t.startsWith("tests/slow/"));
       if (fast.length) await step(fast);
@@ -274,7 +343,7 @@ async function main(argv: string[], run: Runner, onKill: (cleanup: () => void) =
   } finally {
     if (hold) await hold.release();
   }
-  const related = facts ? relatedLines({ ...facts, ran: withNamed }) : [`smoke: the related tests couldn't be read (${factsError ?? "unknown"}): node scripts/test-inputs.ts --related <changed files>`];
+  const related = [...(facts ? relatedLines({ ...facts, ran: withNamed }) : [`smoke: the related tests couldn't be read (${factsError ?? "unknown"}): node scripts/test-inputs.ts --related <changed files>`]), ...(kept.tests.length ? [`smoke: the ${kept.tests.length} test file(s) replaying the logs a kept measure moved (above)${withNamed ? ": run above (--named)" : ": run them before premerge (or smoke --named)"}`] : [])];
   // A snapshot's own worktree goes after the run (as measure's); HEAD's stays for the next one.
   if (snap.dirty) removeAtCommit(cwd);
   for (const l of related) process.stdout.write(l + "\n");
