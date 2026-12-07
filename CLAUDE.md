@@ -378,9 +378,14 @@ periodically (the owner, 2026-12-07: test time balloons unless it is
 examined and optimized now and then): every fifth round or so, or when
 premerge's median suite time has grown by a quarter since the last
 review, one agent of a round measures where the suites' time goes and
-cuts the shared costs, behaviour-preserving (the lock history,
-.git/efsim-tests.lock.history.jsonl: the default suite's median 3 → 16
-min and the logs suite's 7 → 13 min by round 56, reviewed in round 57). A
+cuts the shared costs, behaviour-preserving (`node
+scripts/test-times.ts`: each suite's median premerge run per day, the
+slowest files and tests from premerge's own runs, and the flag premerge
+prints once five runs after the last review grew a quarter past it; a
+review measures before it cuts (docs/design/tests.md "The suites' time":
+round 57's tables, the replay half the default suite) and ends with
+`node scripts/test-times.ts --reviewed [--minutes test=<m>,logs=<m>]`,
+docs/test-times.json committed; round 57: the default suite ×0.69). A
 single test of tens of seconds goes
 to `tests/slow/` (one file alone: `npx vitest run --config
 vitest.logs.config.ts tests/slow/<file>`; round 56: replay-only-cases,
@@ -391,7 +396,14 @@ short id: tests/helpers/fixtures.ts devFixture; a kit test plays a
 rotation through tests/helpers/rotation.ts playRotation: the step that
 can't start, and the readings it plays under, an engine rule's refusal,
 not the kit's); after a split, `npm run prune-unused --
-<files>` drops the imports and helpers each half no longer uses. Vitest shows a passing file's `console.*` output only
+<files>` drops the imports and helpers each half no longer uses. Both
+suites share a worker's fixtures, plain placements and replays
+(packages/logs replaymemo.ts, turned on by tests/setup-shared-data.ts,
+off in the CLI and measure): a test never changes a fixture
+(deep-frozen: it throws), placement, replay or check it didn't make
+itself; it copies first, and a replay wanted afresh takes a copy of the
+fixture (`{ ...fx }`); `EFSIM_REPLAY_MEMO_CHECK=1 npx vitest run …`
+checks that no caller changed a kept replay or placement. Vitest shows a passing file's `console.*` output only
 with `--silent=false`: a line every run must show goes through
 `process.stdout.write`.
 
