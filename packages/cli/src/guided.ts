@@ -15,6 +15,7 @@
 import { writeFileSync } from "node:fs";
 import {
   describeCue,
+  describeRule,
   editRuleList,
   judgeEdit,
   mergeEdits,
@@ -40,7 +41,7 @@ import {
 } from "@efsim/engine";
 import { num, pct, table } from "./format.ts";
 import { playSettings, seedJobs, type PlaySettings } from "./diagnose.ts";
-import { describeRuleList } from "./rules.ts";
+import { describeRuleList, ruleListText } from "./rules.ts";
 import { commandPool, type RulesPool, type RulesResult } from "./rulespool.ts";
 import { codeProvenance } from "./provenance.ts";
 import { alternatives, holds, underAssume } from "./assume.ts";
@@ -134,7 +135,13 @@ export interface GuidedResult {
   readonly starts: readonly string[];
   /** The objective's per-seed values (startsObjective over `starts`), and each start's mean. */
   readonly start: { readonly list: RuleList; readonly dps: readonly number[]; readonly perStart: readonly number[]; readonly summary: GuideSummary; readonly learn: Learnability };
-  readonly final: { readonly list: RuleList; readonly dps: readonly number[]; readonly perStart: readonly number[]; readonly summary: GuideSummary; readonly learn: Learnability };
+  readonly final: { readonly list: RuleList; readonly dps: readonly number[]; readonly perStart: readonly number[]; readonly summary: GuideSummary; readonly learn: Learnability; readonly fired: readonly number[] };
+  /**
+   * The final list's rules that fired on no seed of any start (round 60, the round-57-teams report point 2: Ink Melt's
+   * guided list kept a rule whose "shows" never holds, which read as a real hold), each with whether the list without
+   * it played every run the same (`same`: writeGuided leaves it out of --out).
+   */
+  readonly unfired: readonly { readonly index: number; readonly same: boolean }[];
   readonly rounds: readonly GuidedRound[];
   /** The second start's label (GuidedOptions.also), if any. */
   readonly also?: string;
@@ -235,6 +242,11 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   o.progress?.(`start: ${C} seeds of the list on ${starts.length === 1 ? "one start" : `${starts.length} starts (objective: their mean)`}`);
   let curRuns: Played = await play(cur, C);
   const start = { list: cur, dps: objectiveOf(curRuns), perStart: meanPerStart(curRuns), summary: summariseGuide(guidesOf(curRuns)), learn: learnability(cur) };
+  // A round's runs from the start's time per run (round 60, the round-57-teams report point 2: a search queued under
+  // the lock had to be stopped and queued again with fewer rounds, its wait plus its run past the Bash tool's 2 h).
+  const perRun = (performance.now() - t0) / 1000 / Math.max(1, runs);
+  const roundRuns = ((o.candidates ?? 28) + (o.random ?? 4) + 3) * S * starts.length + (o.extend ?? 4) * Math.max(0, C - S) * starts.length;
+  o.progress?.(`estimate: ${perRun.toFixed(2)} s a run here, so a round of about ${roundRuns} runs about ${guidedMinutes(roundRuns * perRun)}; ${o.rounds ?? 6} rounds at most about ${guidedMinutes((o.rounds ?? 6) * roundRuns * perRun)} (a widened round and close calls take more; --rounds n caps it)`);
   const tried = new Set<string>([JSON.stringify(cur)]);
   const rounds: GuidedRound[] = [];
   let widen = false;
@@ -374,9 +386,22 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     curRuns = kept.runs as Played;
     alsoBase = kept.alsoRuns ? [...kept.alsoRuns] : null;
     // A long run's partial result: the list kept so far, saved as it goes (overwritten by the final one).
-    if (o.out) writeFileSync(o.out, JSON.stringify({ ...cur, description: `Partial result of efsim rules --guided (after round ${round}, ${elapsed()}): the list kept so far.` }, null, 2) + "\n");
+    if (o.out) writeFileSync(o.out, ruleListText(data, cur, `Partial result of efsim rules --guided (after round ${round}, ${elapsed()}): the list kept so far.`));
   }
-  const final = { list: cur, dps: objectiveOf(curRuns, C), perStart: meanPerStart(curRuns, C), summary: summariseGuide(guidesOf(curRuns)), learn: learnability(cur) };
+  const fired = cur.rules.map((_, i) => curRuns.reduce((a, rs) => a + rs.slice(0, C).reduce((b, r) => b + (r.fired[i] ?? 0), 0), 0));
+  const final = { list: cur, dps: objectiveOf(curRuns, C), perStart: meanPerStart(curRuns, C), summary: summariseGuide(guidesOf(curRuns)), learn: learnability(cur), fired };
+  // Each rule that fired on no seed: the list without it on the same seeds and starts, the same run on every one?
+  const unfired: { index: number; same: boolean }[] = [];
+  const never = fired.flatMap((f, i) => (f === 0 ? [i] : []));
+  if (never.length) {
+    o.progress?.(`final: ${never.length} rule${never.length === 1 ? "" : "s"} never fired: each left out on ${C} seeds (${elapsed()})`);
+    const without = never.map((i) => ({ ...cur, rules: cur.rules.filter((_, j) => j !== i) }));
+    const res = await playMany(without, C, 1, false);
+    never.forEach((i, k) => {
+      const p = res[k] as RulesResult[][];
+      unfired.push({ index: i, same: p.every((rs, s) => rs.every((r, n) => r.sustainedDps === ((curRuns[s] as readonly RulesResult[])[n] as RulesResult).sustainedDps)) });
+    });
+  }
   let check: GuidedResult["check"] = null;
   const K = o.checkSeeds ?? C;
   if (K > 0 && rounds.some((r) => r.kept)) {
@@ -407,6 +432,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     starts: starts.map((s) => s.label),
     start,
     final,
+    unfired,
     rounds,
     check,
     runs,
@@ -536,12 +562,24 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
     );
   }
   lines.push("", "Achievement of the ideal combos, start against final:", ...formatAchievement(data, r.start.summary, r.final.summary));
-  lines.push("", "Final list:", ...describeRuleList(data, r.final.list));
+  lines.push("", `Final list (fired: over the ${r.confirmSeeds} seeds${r.starts.length > 1 ? ` of each of the ${r.starts.length} starts` : ""}):`, ...describeRuleList(data, r.final.list, r.final.fired));
+  for (const u of r.unfired)
+    lines.push(`Never fired: rule ${u.index + 1} (${describeRule(data, r.final.list.rules[u.index] as RuleList["rules"][number], r.final.list.sets)}): ${u.same ? "the same list without it plays every run the same: left out of --out" : "without it the runs differ (it holds the others back while its cue is up): kept"}.`);
   return lines.join("\n");
 }
 
-/** Writes the final list (with a description of how it was found). */
-export function writeGuided(r: GuidedResult, out: string, file: string): void {
-  const desc = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} sustained DPS over ${r.settings.seconds} s at a ${r.settings.reaction} s reaction delay (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}; complexity ${r.final.learn.complexity}.`;
-  writeFileSync(out, JSON.stringify({ ...r.final.list, description: desc }, null, 2) + "\n");
+/** Minutes as the estimate says them. */
+const guidedMinutes = (seconds: number) => (seconds < 90 ? `${Math.max(1, Math.round(seconds))} s` : `${Math.round(seconds / 60)} min`);
+
+/** The list --out writes: the final one without the never-fired rules that change no run (GuidedResult.unfired). */
+export function guidedOutList(r: GuidedResult): RuleList {
+  const drop = new Set(r.unfired.filter((u) => u.same).map((u) => u.index));
+  return drop.size ? { ...r.final.list, rules: r.final.list.rules.filter((_, i) => !drop.has(i)) } : r.final.list;
+}
+
+/** Writes the final list in the examples' form (ruleListText), the input's description with how it was found appended. */
+export function writeGuided(data: GameData, r: GuidedResult, out: string, file: string): void {
+  const dropped = r.unfired.filter((u) => u.same).map((u) => u.index + 1);
+  const found = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} sustained DPS over ${r.settings.seconds} s at a ${r.settings.reaction} s reaction delay (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}; complexity ${r.final.learn.complexity}${dropped.length ? `; its never-fired rule${dropped.length === 1 ? "" : "s"} ${dropped.join(", ")} left out (the same runs without)` : ""}.`;
+  writeFileSync(out, ruleListText(data, guidedOutList(r), [r.start.list.description, found].filter(Boolean).join(" ")));
 }

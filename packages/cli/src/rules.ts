@@ -69,6 +69,39 @@ export function readRules(file: string, data: GameData, team: readonly (string |
   return resolveRuleList(data, team.map((b) => (typeof b === "string" ? b : b.operator)), readRuleList(file));
 }
 
+/** A JSON value on one line, as the examples write it: `{"a": 1, "b": [2, 3]}`. */
+const oneLine = (v: unknown): string =>
+  Array.isArray(v) ? `[${v.map(oneLine).join(", ")}]` : v !== null && typeof v === "object" ? `{${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${oneLine(x)}`).join(", ")}}` : JSON.stringify(v);
+
+/**
+ * A rules list as the examples write it (round 60, the round-57-teams report point 2: the searches' `--out` wrote
+ * operator ids, a `do` array for every rule and one line per JSON token, and each example was translated by hand):
+ * operators by name, a bare `do` for one press, the opener on one line, one rule (and one set) per line. `description`
+ * replaces the list's own. It reads back (readRuleList, resolveRuleList) to the same list.
+ */
+export function ruleListText(data: GameData, list: RuleList, description = list.description): string {
+  const named = (v: unknown): unknown => {
+    if (typeof v === "string") return data.operators[v]?.name ?? v;
+    if (Array.isArray(v)) return v.map(named);
+    if (v !== null && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, named(x)]));
+    return v;
+  };
+  const rule = (r: RuleList["rules"][number]) => {
+    const steps = Array.isArray(r.do) ? r.do : [r.do];
+    return oneLine(named({ when: r.when, do: steps.length === 1 ? steps[0] : steps, ...(r.note !== undefined ? { note: r.note } : {}), ...(r.set !== undefined ? { set: r.set } : {}) }));
+  };
+  const fields = [
+    `  "$schema": "../schemas/rules.schema.json"`,
+    ...(description !== undefined ? [`  "description": ${JSON.stringify(description)}`] : []),
+    ...(list.filler !== undefined ? [`  "filler": ${JSON.stringify(list.filler)}`] : []),
+    // The sets before the opener, on one line while they fit, as the examples write them.
+    ...(list.sets?.length ? [oneLine(named(list.sets)).length <= 110 ? `  "sets": ${oneLine(named(list.sets))}` : `  "sets": [\n${list.sets.map((s) => `    ${oneLine(named(s))}`).join(",\n")}\n  ]`] : []),
+    `  "opener": ${oneLine(named(list.opener))}`,
+    `  "rules": [\n${list.rules.map((r) => `    ${rule(r)}`).join(",\n")}\n  ]`,
+  ];
+  return `{\n${fields.join(",\n")}\n}\n`;
+}
+
 export interface RulesOptions {
   /** Fight length in seconds (default 300). */
   readonly seconds?: number;
@@ -358,7 +391,8 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
   });
   lines.push("", `Best (DPS less ${penalty * 100}% a complexity point, over ${seconds} s): #${full.indexOf(best) + 1}`, ...formatEvaluation(data, best.e, reaction, reference));
   if (options.out) {
-    writeFileSync(options.out, JSON.stringify({ ...best.e.list, description: `Found by efsim rules --search from ${file} (${result.evaluated} lists): ${n0(mean(best.e.dps))} sustained DPS over ${seconds} s at a ${reaction} s reaction delay; complexity ${best.e.learn.complexity}.` }, null, 2) + "\n");
+    const found = `Found by efsim rules --search from ${file} (${result.evaluated} lists): ${n0(mean(best.e.dps))} sustained DPS over ${seconds} s at a ${reaction} s reaction delay; complexity ${best.e.learn.complexity}.`;
+    writeFileSync(options.out, ruleListText(data, best.e.list, [rawList.description, found].filter(Boolean).join(" ")));
     lines.push("", `Wrote ${options.out} (the best list).`);
   }
   return lines.join("\n");

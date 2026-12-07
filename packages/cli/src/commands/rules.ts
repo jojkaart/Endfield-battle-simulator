@@ -3,7 +3,9 @@
 import { command } from "../command.ts";
 import { parseAssume, underAssume, zeroCompanion } from "../assume.ts";
 import { formatGuided, guidedSearch, writeGuided } from "../guided.ts";
-import { readRuleList, rulesCommand } from "../rules.ts";
+import { writeFileSync } from "node:fs";
+import { resolveRuleList } from "@efsim/engine";
+import { readRuleList, ruleListText, rulesCommand } from "../rules.ts";
 import { readScenario } from "../simulate.ts";
 import { BATTLE_OPTIONS, opt, wholeAtLeast, withBattleOptions } from "./shared.ts";
 
@@ -36,6 +38,9 @@ export default command({
                 [--workers n]             Worker threads (default: cores less one; 1: none)
                 [--per-seed]              Also a line of each seed's sustained DPS (scripts/team-ab.ts pairs two
                                           trees' runs by it)
+                [--format] [--out file]   Only the list rewritten in the examples' form (operators by name, a bare
+                                          do for one press, one rule a line; checked against the team), to stdout or
+                                          --out; --search's and --guided's --out write it so too
                 [--guided] [--out file]   The payoff-guided search instead: each damage window's ideal combo (every
                                           multiplier the team puts on it, on every hit) and what each missing one
                                           costs; edits aimed at the biggest losses (hold the giver for the window's
@@ -77,6 +82,7 @@ export default command({
     assume: { type: "string", multiple: true, default: [] },
     assumptions: { type: "boolean", default: false },
     "per-seed": { type: "boolean", default: false },
+    format: { type: "boolean", default: false },
     workers: { type: "string" },
     guided: { type: "boolean", default: false },
     rounds: { type: "string" },
@@ -108,6 +114,13 @@ export default command({
     // The second start: --also, else the zero-energy companion; "none" for none.
     const also = values.also === "none" ? undefined : (values.also ?? zeroCompanion(args[0] as string));
     const alsoScenario = () => underAssume(withBattleOptions(values, readScenario(also as string)), parseAssume(data(), values.assume));
+    if (values.format) {
+      const team = readScenario(args[0] as string).team.map((b) => b.operator);
+      const text = ruleListText(data(), resolveRuleList(data(), team, readRuleList(args[1] as string)));
+      if (!values.out) return text.trimEnd();
+      writeFileSync(values.out, text);
+      return `Wrote ${values.out} (the list in the examples' form).`;
+    }
     if (values.guided) {
       const count = wholeAtLeast;
       const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
@@ -134,7 +147,7 @@ export default command({
       });
       let text = formatGuided(data(), g, `Guided rule search: ${team.map((op) => data().operators[op]?.name ?? op).join(", ")}`, args[1] as string);
       if (values.out) {
-        writeGuided(g, values.out, args[1] as string);
+        writeGuided(data(), g, values.out, args[1] as string);
         text += `\n\nWrote ${values.out} (the final list).`;
       }
       return text;
