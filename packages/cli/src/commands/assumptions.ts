@@ -40,7 +40,12 @@ export function assumptionNotes(text: string = readFileSync(ASSUMPTION_NOTES, "u
         readings.set(item, m[2] as string);
       } else if (item !== undefined && line.startsWith("  ") && line.trim()) readings.set(item, `${readings.get(item)} ${line.trim()}`);
       else if (line.trim()) {
-        if (item !== undefined) throw new Error(`${ASSUMPTION_NOTES.pathname}: ## ${id}: a line after its readings that isn't one: ${line} (one item per reading, "- \`<reading>\`: …", continuation lines indented two spaces: the form at the top of the file)`);
+        // Round 58 (the round-57-combo-windows report point 5): the message says where a round's evidence goes, the
+        // form being stated only at the top of the file, far from the section an agent edits.
+        if (item !== undefined)
+          throw new Error(
+            `${ASSUMPTION_NOTES.pathname}: ## ${id}: a line after its readings that isn't one: ${line} (one item per reading, "- \`<reading>\`: …", continuation lines indented two spaces: the form at the top of the file). A round's evidence goes inside the reading it supports, as continuation lines indented two spaces under its item (here, under "- \`${item}\`:" as "  ${line.trim()}"), or into the question's paragraph before the first item; never a bullet of its own after the readings`,
+          );
         question.push(line.trim());
       }
     }

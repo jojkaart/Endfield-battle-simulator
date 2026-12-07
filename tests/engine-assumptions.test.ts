@@ -78,6 +78,14 @@ describe("the engine's assumptions", () => {
     expect(assumptionSection(text, "Nothing")).toBe("");
   });
 
+  // Round 58 (the round-57-combo-windows report point 5): a round's evidence as a bullet after the readings fails with
+  // where it goes, the reading it follows named and the line as it would read there.
+  it("say where a round's evidence goes when it is a line after the readings", () => {
+    const text = ["# Title", "", "## a", "why", "- `x`: one", "- **Round 57, a scan:** 47 presses", ""].join("\n");
+    expect(() => assumptionNotes(text)).toThrow(/under "- `x`:" as " {2}- \*\*Round 57, a scan:\*\* 47 presses"/);
+    expect(assumptionNotes(text.replace("- **Round", "  - **Round")).get("a")?.readings.get("x")).toBe("one - **Round 57, a scan:** 47 presses");
+  });
+
   // Round 21 (the tail-cut report point 5): lint:changed runs the two tests above when a registry file changed.
   it("are checked by lint:changed when a registry changes, by these tests' names", () => {
     const [c] = registryChecks(["packages/engine/src/replay-assumptions.ts", "README.md"]);
