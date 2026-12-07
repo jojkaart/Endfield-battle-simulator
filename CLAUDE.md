@@ -102,7 +102,10 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   `docs/design/<topic>.md`. `node scripts/check-links.ts` (a test runs it)
   checks that relative doc links resolve.
 - A module split is a move: `node scripts/split-module.ts <file.ts> --to
-  <new.ts>=<name>,… [--dry-run]` (`--copy <name>,…`: a helper the moved
+  <new.ts>=<name>,… [--dry-run]` (<new.ts> another folder's too,
+  `../timeline/statekey.ts`, `--via <barrel.ts>`: the original and its
+  folder's importers read the moved names through the barrel, planning's
+  ../core.ts; round 58) (`--copy <name>,…`: a helper the moved
   code reads, copied instead of exported; a split whose files import
   each other is refused unless `--allow-cycle`; it adds the new files to their
   source's lead-files families; it and zmdlogs-move.ts refuse a tree
@@ -325,7 +328,10 @@ timing): `npm run smoke` (`npm run smoke -- --examples`: every example
 played outside the lock, seconds, the tests reading a failing one; under
 2 min: kit tests, loop searches, the
 owner's rules check, the examples; it prints the test files outside its
-own that name what the change touched, `--named` runs them, and says
+own that name what the change touched, and, from a kept measure of its
+code against the merge base (the answer cache, nothing replayed), the
+logs the change moved with the tests replaying them, `--named` runs
+both, and says
 when a timeline/ or assumptions.ts change reaches the whole suite, at
 queue time: then stop it and run premerge; it also runs the tests that
 read a changed example by path, test-inputs.ts `--related`'s "by path"
@@ -402,8 +408,12 @@ situation})`: a build's EvalContext; a test's development fixture by its
 short id: tests/helpers/fixtures.ts devFixture; a kit test plays a
 rotation through tests/helpers/rotation.ts playRotation: the step that
 can't start, and the readings it plays under, an engine rule's refusal,
-not the kit's); after a split, `npm run prune-unused --
-<files>` drops the imports and helpers each half no longer uses. Both
+not the kit's); a test file's split: `node scripts/split-tests.ts <src>
+--to <dest> <title substring>… [--dry-run]` (the describes' statements
+go along, relative paths are rewritten for the new folder, both halves
+pruned, the test count kept; round 58); after a hand split, `npm run
+prune-unused -- <files>` drops the imports and helpers each half no
+longer uses. Both
 suites share a worker's fixtures, plain placements and replays
 (packages/logs replaymemo.ts, turned on by tests/setup-shared-data.ts,
 off in the CLI and measure): a test never changes a fixture
@@ -1269,7 +1279,8 @@ the answer cache (round 34: 383 s of lock per agent otherwise); a speed
 brief's file list comes from a base profile (`node scripts/profile.ts`,
 then `node scripts/lead-files.ts --profile <dir> --split …`; round 57:
 the profile led into landing.ts, events.ts, buffs.ts and actions.ts,
-none of them the brief's); a brief
+none of them the brief's; it cites docs/design/rules.md "Hot-path
+shapes" before a record's shape is proposed, round 58); a brief
 quoting measure's tables quotes that run's (round 36: a brief's kind
 shares were older code's). Check a worktree's first commit is the
 base (round 36: one came up before it). A stage lead whose enemy's
@@ -1329,6 +1340,15 @@ copies inside it (`git worktree remove`; the branch stays), so finished
 worktrees don't fill the disk (the owner, 2026-11-26: 66 of them, 28 GB).
 
 ## Friction reports
+
+A branch's CLAUDE.md lines (CLAUDE.md is the lead's) go in
+docs/for-the-lead/<slug>.md as scripts/edit.ts blocks (its README):
+`node scripts/check-links.ts` takes a stale CLAUDE.md citation such a
+block replaces as proposed, not failing (`--propose <slug>` writes the
+block), `npm run merge` names the file, and the lead applies it with
+`node scripts/edit.ts` and `git rm`s it (round 58). A report point that
+is a search, a new rule or anything measured carries a `**Weight:** n`
+line, which `friction.ts size` counts (round 58).
 
 When a sub-agent finishes a task, resume it once more and ask for a friction
 report: structural problems in the code design, repository, docs or tools
