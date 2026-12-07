@@ -5,7 +5,7 @@
 // (an operator's battle skill, combo or ultimate, resolved to the skill the button casts then; the controlled
 // operator's dive). The default action is the controlled operator's basic attack.
 
-import { EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState } from "../core.ts";
+import { EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState } from "../core.ts";
 
 // --- The format ----------------------------------------------------------------
 
@@ -573,14 +573,31 @@ function comboLit(env: CueEnv, op: string, needWindow: boolean): boolean {
   return id !== null && lit(id);
 }
 
+/** Per context and operator: leastUltimateEnergy for the panel it was read on. */
+const leastEnergyCache = new WeakMap<TimelineContext, Map<string, { readonly panel: StatPanel; readonly least: number }>>();
+
+/**
+ * The least energy any skill its ultimate button can show needs (min over buttonSkills of min(cost, maxEnergy);
+ * Infinity for none). Its costs read the frame only through the operator's panel, so it is kept per panel.
+ */
+function leastUltimateEnergy(ctx: TimelineContext, op: string, frame: number): number {
+  let byOperator = leastEnergyCache.get(ctx);
+  if (!byOperator) leastEnergyCache.set(ctx, (byOperator = new Map()));
+  const panel = panelAt(ctx, op, frame);
+  const kept = byOperator.get(op);
+  if (kept && kept.panel === panel) return kept.least;
+  const max = maxEnergy(ctx, op);
+  const least = Math.min(...buttonSkills(ctx, op, "ultimate").map((s) => Math.min(skillCosts(ctx, op, s.skillId, frame).energyCost, max)));
+  byOperator.set(op, { panel, least });
+  return least;
+}
+
 /** The operator's ultimate is ready: the skill its button shows off cooldown, its energy full (the `ultimate` cue). */
 function ultimateReady(env: CueEnv, op: string): boolean {
   const { ctx, st, frame } = env;
   // The button shows one of its skills: when the energy is short of every one's cost, whichever it shows isn't ready
   // (round 57: as comboLit, without buttonSkill's `available` checks; the same answers).
-  const energy = st.energy[op] ?? 0;
-  const max = maxEnergy(ctx, op);
-  if (buttonSkills(ctx, op, "ultimate").every((s) => energy < Math.min(skillCosts(ctx, op, s.skillId, frame).energyCost, max) - 1e-9)) return false;
+  if ((st.energy[op] ?? 0) < leastUltimateEnergy(ctx, op, frame) - 1e-9) return false;
   const id = buttonSkill(ctx, st, op, "ultimate", frame);
   if (id === null || (st.readyAt[id] ?? 0) > frame) return false;
   const cost = skillCosts(ctx, op, id, frame).energyCost;
