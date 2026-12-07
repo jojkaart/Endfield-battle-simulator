@@ -3,8 +3,9 @@
 
 import { FPS } from "../units.ts";
 import type { TimelineContext, TimelineState } from "./state.ts";
-import { skillCosts, timingOf } from "./context.ts";
-import { spAt, spCostAt, spMax, spReachedAt, spRegenRate } from "./resources.ts";
+import type { StatPanel } from "../stats.ts";
+import { panelAt, skillCosts, timingOf } from "./context.ts";
+import { spAt, spCostExtraAt, spCostWith, spMax, spReachedAt, spRegenRate } from "./resources.ts";
 import { actionFrame } from "./timing.ts";
 import { nextEventAfter } from "./advance.ts";
 import { castBound } from "./schedule.ts";
@@ -77,7 +78,12 @@ export function nextChangeAfter(ctx: TimelineContext, st: TimelineState, frame: 
   const sp = spAt(st, frame);
   if (sp < spMax(st)) {
     const levels = new Set(spLevels);
-    for (const b of ctx.scenario.team) for (const k of SKILL_BUTTONS) for (const x of buttonSkills(ctx, b.operator, k)) levels.add(spCostAt(ctx, st, b.operator, skillCosts(ctx, b.operator, x.skillId, frame), frame));
+    for (const b of ctx.scenario.team) {
+      // spCostAt of each button skill, its cost attribute read once per operator (round 57: per skill, with skillCosts
+      // worked out again at every call, the SP levels were most of this function's time).
+      let extra: number | undefined;
+      for (const costs of buttonCosts(ctx, b.operator, frame)) levels.add(costs.paysSp ? spCostWith(costs, (extra ??= spCostExtraAt(ctx, st, b.operator, frame))) : 0);
+    }
     for (const level of levels) {
       if (sp >= level || level > spMax(st)) continue;
       // Under engine assumption sp-regen `ticks` the tick that reaches the level.
@@ -85,4 +91,22 @@ export function nextChangeAfter(ctx: TimelineContext, st: TimelineState, frame: 
     }
   }
   return w;
+}
+
+/** Per context and operator: the skillCosts of its buttons' skills (SKILL_BUTTONS, buttonSkills), for the panel they were read on. */
+const buttonCostsCache = new WeakMap<TimelineContext, Map<string, { readonly panel: StatPanel; readonly costs: readonly ReturnType<typeof skillCosts>[] }>>();
+
+/**
+ * skillCosts at a frame of every skill an operator's buttons can cast. They read the frame only through its panel
+ * (panelAt: the food's end changes it), so they are kept per panel.
+ */
+function buttonCosts(ctx: TimelineContext, operator: string, frame: number): readonly ReturnType<typeof skillCosts>[] {
+  let byOperator = buttonCostsCache.get(ctx);
+  if (!byOperator) buttonCostsCache.set(ctx, (byOperator = new Map()));
+  const panel = panelAt(ctx, operator, frame);
+  const kept = byOperator.get(operator);
+  if (kept && kept.panel === panel) return kept.costs;
+  const costs = SKILL_BUTTONS.flatMap((k) => buttonSkills(ctx, operator, k).map((x) => skillCosts(ctx, operator, x.skillId, frame)));
+  byOperator.set(operator, { panel, costs });
+  return costs;
 }

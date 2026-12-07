@@ -79,9 +79,18 @@ export function spReachedAt(state: TimelineState, from: number, level: number): 
  * least 0 (Zhuang Fangyi's free battle skill in Empyrean: −100).
  */
 export function spCostAt(ctx: TimelineContext, st: TimelineState, operator: string, costs: { readonly paysSp: boolean; readonly spCost: number }, frame: number): number {
-  if (!costs.paysSp) return 0;
+  return costs.paysSp ? spCostWith(costs, spCostExtraAt(ctx, st, operator, frame)) : 0;
+}
+
+/** Attribute 45 (AtbCostAddition) of an operator's panel and active buffs at a frame: what spCostAt adds to an SP cost. */
+export function spCostExtraAt(ctx: TimelineContext, st: TimelineState, operator: string, frame: number): number {
   const panel = panelAt(ctx, operator, frame);
-  const extra = attrTotal(ctx, panel, Attr.AtbCostAddition) + buffAttr(st.buffs, operator, frame, Attr.AtbCostAddition, panel.attrs[Attr.AtbCostAddition]);
+  return attrTotal(ctx, panel, Attr.AtbCostAddition) + buffAttr(st.buffs, operator, frame, Attr.AtbCostAddition, panel.attrs[Attr.AtbCostAddition]);
+}
+
+/** spCostAt with its operator's spCostExtraAt given (one reading for all of an operator's skills: wake.ts). */
+export function spCostWith(costs: { readonly paysSp: boolean; readonly spCost: number }, extra: number): number {
+  if (!costs.paysSp) return 0;
   return extra === 0 ? costs.spCost : Math.max(0, costs.spCost + extra);
 }
 
