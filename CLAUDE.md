@@ -145,7 +145,9 @@ both. Anything derived from damage (a recorded burst, an HP threshold)
 reads the log check's value of a landing (enginecheck.ts
 landingCheckValue; tests/landing-value-readers.test.ts lists each
 `.exact` reader), not `LandedHit.exact`, wherever the check adds
-stageFactors or log-only buffs (round 38: 8915's bursts). A replay-only hit is a whiff (the enemy moved, out of
+stageFactors or log-only buffs (round 38: 8915's bursts); a
+simulation's own total is engine `landedTotal(hits)` / `totalAt(ctx,
+state, frame)`, never a `.exact` sum of its own. A replay-only hit is a whiff (the enemy moved, out of
 reach) only by its own kit effects (a buff, Stagger, status, debuff or
 SP it applies): absent from the log at its time → whiff, present →
 landed (a model error), no effect of its own → undecided, never a
@@ -607,7 +609,18 @@ openCombo's condition failed prints "its openCombo refused",
 TriggerRefusal `openCombo`, round 55: a burst the by-source line seems
 to refuse may have counted; a refusal whose event a sibling trigger of
 the same owner took at the same frame says `taken by owner:trigger`,
-TimelineState.triggerFirings, watched triggers only),
+TimelineState.triggerFirings, watched triggers only), `gates
+--windows-in-cooldown [--kept-from <ref>]` (each combo window stretch
+opened only inside its combo's cooldown, from the kept gate windows,
+GateWindow.ready / pressed, gatesview.ts cooldownStretches: a window
+question over every log without a replay; `node
+scripts/probes/timing/shut-presses.ts --from <ref> [--assume <id>=<r>]
+[--list]`: the presses a reading turns shut, joined by GateRow.key,
+gatesview.ts gateRowKey, made in the view; world time between two
+replay frames: replayclock.ts `worldFramesBetween(replay, a, b)`
+(BuffReplay.appliedStops), never one state's `slowdowns`, a working
+list that drops ended stops; the combo skills a window gates: engine
+`windowCombos(kit)`, never a filter of its own),
 `replay <fixture> --windows <operator>` (a combo's windows: what opened
 or refreshed each and by what, an event its cooldown kept out, each
 press with the window it found, the logged press and the hits at its
@@ -641,7 +654,9 @@ without them), `casts
 unheld and held by teammates' stops), `efsim kit <operator> [--levels]`
 (each skill's cooldown and cost, and its energy line: per hit, the SP
 part, its block, its triggers; its Stacks section: whether a
-development log lists each stack's game buff), `landings <fixture…|--all>` (the
+development log lists each stack's game buff), `efsim assumptions
+--cheapest <id> [--n]` (the cheapest development logs whose kept plain
+run read a reading: a reading's first measure), `landings <fixture…|--all>` (the
 replay's landings against their logged hits by kind, `--firings
 <trigger>` per firing), `counterfactuals <fixture> --from s --to s` (which
 counterfactual explains a window's off hits), `record <fixture>` (a
