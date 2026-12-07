@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { advance, comboIcon, createContext, diagnoseRules, init, playRules, resolveRuleList, withSeconds, type RuleList, type TimelineState } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
-import { readRuleList } from "../packages/cli/src/rules.ts";
+import { fixedRules } from "./helpers/rule-lists.ts";
 
 const data = loadGameData();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -37,8 +37,8 @@ describe("comboIcon: an icon up and the icons the key fires before it", () => {
 
 describe("the Kay team without Liino's combo rule (round 57's list before its fix): her icon holds the newer ones", () => {
   const sc0 = readScenario(join(ROOT, "examples/typhoeus-arcane-liino-kay.scenario.json"));
-  const raw = readRuleList(join(ROOT, "examples/typhoeus-arcane-liino-kay.rules.json"));
-  const noLiino: RuleList = { ...raw, rules: raw.rules.filter((r) => JSON.stringify(r.do) !== JSON.stringify({ operator: "Liino", cast: "combo" })) };
+  // A fixed copy of round 57's list (tests/helpers/rules/), never updated with the example.
+  const noLiino: RuleList = fixedRules("kay-no-liino-combo");
   // A sequence whose cue isn't its combo: it can start while Kay's icon waits behind Liino's.
   const kaySeq: RuleList = { ...noLiino, rules: [{ when: { comboCooldown: "Kay" }, do: [{ operator: "Arcane", cast: "battle" }, { operator: "Kay", cast: "combo" }] }, ...noLiino.rules] };
   const fight = (reading?: string) => ({ ...withSeconds(sc0, 60), rotation: [], options: { ...sc0.options, assume: { ...sc0.options?.assume, ...(reading ? { "combo-queue": reading } : {}) } } });

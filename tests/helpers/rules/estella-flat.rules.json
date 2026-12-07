@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../schemas/rules.schema.json",
+  "description": "A fixed-shape list for tests (round 60, the round-57-teams report point 5): examples/estella-si-akekuri-arcane.rules.json without its sets and their rules, as the flat list it was until 2026-11-22. Never updated with the example: a test reads the example only where it is about the example.",
+  "opener": [
+    {
+      "operator": "Si",
+      "cast": "battle"
+    }
+  ],
+  "rules": [
+    {"when":{"ultimate":"Si"},"do":{"operator":"Si","cast":"ultimate"}},
+    {"when":{"ultimate":"Estella"},"do":{"operator":"Estella","cast":"ultimate"}},
+    {"when":{"ultimate":"Arcane"},"do":{"operator":"Arcane","cast":"ultimate"}},
+    {"when":{"ultimate":"Akekuri"},"do":{"operator":"Akekuri","cast":"ultimate"}},
+    {"when":{"combo":"Si"},"do":{"operator":"Si","cast":"combo"}},
+    {"when":{"combo":"Estella"},"do":{"operator":"Estella","cast":"combo"}},
+    {"when":{"combo":"Arcane"},"do":[{"operator":"Arcane","cast":"combo"},{"operator":"Estella","cast":"battle"}]},
+    {"when":{"combo":"Akekuri"},"do":{"operator":"Akekuri","cast":"combo"}},
+    {"when":{"all":[{"sp":{"atLeast":115}},{"not":{"buff":{"operator":"Si","buff":"artful_intent"}}}]},"do":{"operator":"Si","cast":"battle"}},
+    {"when":{"all":[{"sp":{"atLeast":200}},{"not":{"buff":{"operator":"Akekuri","buff":"zone_hold"}}}]},"do":{"operator":"Akekuri","cast":"battle"}}
+  ]
+}

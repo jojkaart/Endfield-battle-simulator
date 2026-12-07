@@ -7,6 +7,7 @@ import { loadGameData } from "@efsim/data";
 import { framesOf, playRules, resolveRuleList } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { readRuleList } from "../packages/cli/src/rules.ts";
+import { fixedRules } from "./helpers/rule-lists.ts";
 
 const data = loadGameData();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -32,7 +33,9 @@ describe("event stepping", () => {
 
 describe("event stepping with rule sets and the cues of 2026-11-22", () => {
   it("a Corrosion setup set, the ultimates-ready count and the ultimate gauge: the same run frame by frame", () => {
-    const { sc, list: base } = example("typhoeus-arcane-liino-perlica", true);
+    // A list of a fixed shape (no sets of its own): the example's own sets would clash with the ones written here.
+    const { sc } = example("typhoeus-arcane-liino-perlica", true);
+    const base = fixedRules("perlica-flat");
     const l = resolveRuleList(data, sc.team.map((b) => b.operator), {
       ...base,
       sets: [{ name: "corrosion setup", when: { statusLevel: { status: "corrosion", below: 4 } } }],

@@ -28,7 +28,7 @@ import {
   type TimelineScenario,
 } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
-import { readRuleList } from "../packages/cli/src/rules.ts";
+import { fixedRules } from "./helpers/rule-lists.ts";
 
 const data = loadGameData();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -38,10 +38,8 @@ const typhoeus = readScenario(join(ROOT, "examples/typhoeus-arcane-liino-perlica
 const team = owner.team.map((b) => b.operator);
 const fight = (sc: TimelineScenario, seconds: number): TimelineScenario => ({ ...sc, durationFrames: framesOf(seconds), rotation: [] });
 const list = (raw: RuleList) => resolveRuleList(data, team, raw);
-// The owner's example without its setup set (the flat list it was until 2026-11-22).
-const ownerExample = list(readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json")));
-const { sets: _ownerSets, ...ownerRest } = ownerExample;
-const ownerList: RuleList = { ...ownerRest, rules: ownerExample.rules.filter((r) => r.set === undefined) };
+// The owner's list without its setup set (the flat list it was until 2026-11-22): a fixed copy, not the example.
+const ownerList: RuleList = list(fixedRules("estella-flat"));
 
 describe("rule sets", () => {
   const corrosionUp = { statusLevel: { status: "corrosion", atLeast: 4 } } as const;
@@ -104,9 +102,8 @@ describe("setups and splits in the guided search", () => {
       expect(l.sets?.find((s) => s.name === "corrosion setup")?.when).toEqual({ statusLevel: { status: "corrosion", below: 4 } });
     }
     const tTeam = typhoeus.team.map((b) => b.operator);
-    // The example without its own Corrosion setup (round 57's guided search added it).
-    const { sets: _ownSets, ...tRaw } = readRuleList(join(ROOT, "examples/typhoeus-arcane-liino-perlica.rules.json"));
-    const tList = resolveRuleList(data, tTeam, { ...tRaw, rules: tRaw.rules.filter((r) => r.set === undefined) });
+    // The list without its own Corrosion setup (round 57's guided search added it to the example): a fixed copy.
+    const tList = resolveRuleList(data, tTeam, fixedRules("perlica-flat"));
     const t = reactionSetupEdits(data, tList).filter((c) => c.target?.multiplier === "status:corrosion");
     expect(t.some((c) => /Perlica's battle skill/.test(c.text))).toBe(true);
     // The list's own guard on Akekuri's battle skill (not in her ultimate, which it would end) stays on the setup's press.

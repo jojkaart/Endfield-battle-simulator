@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../schemas/rules.schema.json",
+  "description": "A fixed-shape list for tests (round 60, the round-57-teams report point 5): the Kay team's list before round 57's fix, without Liino's combo rule, so her icon holds the newer ones under combo-queue queue. Never updated with the example.",
+  "opener": [
+    {
+      "operator": "Liino",
+      "cast": "battle"
+    }
+  ],
+  "rules": [
+    {"when":{"all":[{"ultimate":"Liino"},{"buff":{"operator":"Typhoeus","buff":"hovering"}},{"stagger":{"atLeast":70}}]},"do":{"operator":"Liino","cast":"ultimate"}},
+    {"when":{"all":[{"ultimate":"Arcane"},{"buff":{"operator":"Typhoeus","buff":"hovering"}}]},"do":{"operator":"Arcane","cast":"ultimate"}},
+    {"when":{"all":[{"ultimate":"Typhoeus"},{"buff":{"operator":"Typhoeus","buff":"hovering"}}]},"do":{"operator":"Typhoeus","cast":"ultimate"}},
+    {"when":{"all":[{"ultimate":"Kay"},{"staggered":true}]},"do":{"operator":"Kay","cast":"ultimate"}},
+    {"when":{"all":[{"combo":"Typhoeus"},{"buff":{"operator":"Typhoeus","buff":"hovering"}}]},"do":{"operator":"Typhoeus","cast":"combo"}},
+    {"when":{"energy":{"operator":"Arcane","below":50}},"do":{"operator":"Typhoeus","cast":"ultimate"}},
+    {"when":{"combo":"Typhoeus"},"do":[{"operator":"Kay","cast":"ultimate"},{"operator":"Typhoeus","cast":"combo"}]},
+    {"when":{"combo":"Kay"},"do":{"operator":"Kay","cast":"combo"}},
+    {"when":{"stacks":{"operator":"Kay","stack":"weapons","below":1}},"do":{"operator":"Kay","cast":"battle"}},
+    {"when":{"stagger":{"below":50}},"do":{"operator":"Liino","cast":"battle","shows":"Battle skill"}},
+    {"when":{"combo":"Arcane"},"do":{"operator":"Arcane","cast":"combo"}},
+    {"when":{"not":{"buff":{"operator":"Typhoeus","buff":"hovering"}}},"do":{"operator":"Typhoeus","cast":"battle"}},
+    {"when":{"not":{"buff":{"operator":"Typhoeus","buff":"hovering"}}},"do":{"operator":"Typhoeus","cast":"combo"}}
+  ]
+}
