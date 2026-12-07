@@ -388,7 +388,9 @@ prints once five runs after the last review grew a quarter past it; a
 review measures before it cuts (docs/design/tests.md "The suites' time":
 round 57's tables, the replay half the default suite) and ends with
 `node scripts/test-times.ts --reviewed [--minutes test=<m>,logs=<m>]`,
-docs/test-times.json committed; round 57: the default suite ×0.69). A
+docs/test-times.json committed; round 57: the default suite ×0.69; the
+replays per test file: `EFSIM_REPLAY_LOG=<absolute file> npx vitest run
+…`, then `node scripts/test-times.ts --replays <file>`). A
 single test of tens of seconds goes
 to `tests/slow/` (one file alone: `npx vitest run --config
 vitest.logs.config.ts tests/slow/<file>`; round 56: replay-only-cases,
@@ -1122,7 +1124,7 @@ complex to verify"):
   `--all` or more than ten fixtures, naming the background form), with
   progress to a new file per run, then wait with Monitor on
   `until grep -q '^EFSIM-DONE <job> ' scratch/x.log; do sleep 15; done`
-  with the job's own name (snapshots, premerge, measure, verify-at end with
+  with the job's own name (snapshots, premerge, measure, verify-at, bench end with
   `EFSIM-DONE <job> pass|fail|killed` on stdout, with-lock `EFSIM-DONE
   <--name> exit <n>` on stderr, so a redirected stdout keeps only the
   command's output; a foreground `sleep` is refused; a plain command's own
@@ -1139,7 +1141,10 @@ complex to verify"):
   a fix found while a measure waits: `npm run measure -- --repoint`
   points the waiting ticket at the tree now, its place kept. Minutes of CPU (seed
   tables, `gear --rules`): `node scripts/with-lock.ts --name <job>
-  <command>` (`--history [hours]`: what the queue's waits were spent
+  <command>` (it reads the tree when its turn comes: `--at
+  HEAD|worktree|<ref> [--patch f]` runs the command in an at-commit copy
+  made at queue time, removed after; relative paths in the command are
+  the copy's; `--history [hours]`: what the queue's waits were spent
   behind; `--by-kind`: by waiter kind and the kind running meanwhile;
   `--kind single` for a single-threaded job: up to three run
   side by side; `--workers <n>` for a job of n threads, n of those
@@ -1160,7 +1165,9 @@ complex to verify"):
   interrupted run's command line with a new output file, to start again
   in background mode.
 - Timing claims: `npm run bench -- "<cmd A>" "<cmd B>"` (alternating runs,
-  CPU seconds and load), never two runs at different times. Another
+  CPU seconds and load; `--lock --at <A> "<cmd>" --at <B> "<cmd>"`: two
+  commits' code in one exclusive ticket; `--keep-output <dir>`), never
+  two runs at different times. Another
   commit's code beside this one: `node scripts/at-commit.ts <ref>
   [--patch f]` (a worktree under scratch/at/ with its own packages linked;
   a patched copy is `scratch/at/<hash>-p<patches' hash>`, never the
@@ -1170,14 +1177,17 @@ complex to verify"):
   script of this checkout against that commit's code: `--run <script> [--
   args]`. Never copy older source files over the tree for an A/B. Where
   the time goes: `node scripts/profile.ts -- <efsim args|script>` (self
-  and inclusive time per function; `--children f`, `--base <ref>`); a
+  and inclusive time per function; `--children f`, `--base <ref>`: the
+  base's profiles kept by commit tree and command, `--fresh`); a
   speed lead's files: `node scripts/lead-files.ts --profile
   scratch/profile/<time> --split …`. A
   behaviour-preserving change to the rule driver or the timeline: `node
-  scripts/probes/planning/rule-runs.ts --team …|--all --zero --quiet` at the
-  base (`at-commit.ts <base> --run …`) and on the tree: every "all"
-  digest the same, and playRules' CPU seconds (a `--patch` copy at HEAD
-  blocks smoke's plain copy: `--remove` it first).
+  scripts/with-lock.ts --kind single --at worktree node
+  scripts/probes/planning/rule-runs.ts --base <base> --all --zero
+  --quiet` (both sides, every "all" digest side by side, and playRules'
+  CPU seconds), or the whole proof in one ticket: `npm run measure --
+  --base <ref> --with-smoke --with-team-ab <ref> --with-identity <ref>
+  --with-rule-runs <ref>`.
   Game-data questions: `efsim gamedata tree <id>` (`--path` for one
   subtree, `--version <v>` / `--against <v>`: a kept version's file, the
   lines two versions' trees differ by), `who <id>`, `find <type>`; whether the source has a file at
