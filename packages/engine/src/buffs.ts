@@ -413,6 +413,9 @@ export function buffAttr(
   buffs: readonly ActiveBuff[], operator: string, frame: number, attr: AttrType, line?: Pick<StatLine, "base" | "add" | "multiply">,
   landing?: { readonly accepts: (f: AttrFilters) => boolean; readonly cast?: number },
 ): number {
+  // No buff has the attribute at all: nothing to add (round 57: the SP cost's attribute 45 is read for every skill as
+  // the rule driver steps, and almost no buff has it).
+  if (!buffs.some((b) => b.attrs?.some((a) => a.attr === attr))) return 0;
   const on = buffs.filter((b) => {
     const ofCast = landing !== undefined && b.cast !== undefined && b.cast === landing.cast;
     return activeAt(b, frame) && reaches(b, operator) && ((b.cast === undefined && !b.consumedBy) || ofCast);
