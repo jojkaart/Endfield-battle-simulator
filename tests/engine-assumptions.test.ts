@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { advance, allAssumptions, apply, COMBO_CURVE, COMBO_CURVES, createContext, curveScales, ENGINE_ASSUMPTIONS, engineReading, init, kitAssumptions, TEAMMATE_PAUSE_FRAMES, withCurveReading, type Build, type TimelineScenario } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { parseAssume } from "../packages/cli/src/assume.ts";
-import { assumptionNotes, assumptionSection } from "../packages/cli/src/commands/assumptions.ts";
+import { assumptionNotes, assumptionSection, cheapestReaders } from "../packages/cli/src/commands/assumptions.ts";
 import { registryChecks } from "../scripts/lint-changed.ts";
 
 const data = loadGameData();
@@ -76,6 +76,24 @@ describe("the engine's assumptions", () => {
     expect(notes.get("a")?.readings.get("x")).toBe("one more");
     expect(assumptionSection(text, "Kit assumptions")).toContain("- `k`: chr_x.json");
     expect(assumptionSection(text, "Nothing")).toBe("");
+  });
+
+  // Round 58 (the round-56-engine-records report point 3): the cheapest development logs whose kept plain run read a
+  // reading (measuredrecords.ts keptReplaySeconds' `read`), nothing replayed.
+  it("list the cheapest development logs whose kept plain run reads a reading (--cheapest)", () => {
+    const logs = ["aaaa", "bbbb", "cccc", "dddd", "eeee"].map((short) => ({ short, file: `/x/${short}.json` }));
+    const costs = new Map([
+      ["/x/aaaa.json", { seconds: 9.1, at: "this tree", read: ["combo-queue", "hidden-holds"] }],
+      ["/x/bbbb.json", { seconds: 0.8, at: "this tree", read: ["combo-queue"] }],
+      ["/x/cccc.json", { seconds: 0.2, at: "this tree", read: ["hidden-holds"] }],
+      ["/x/dddd.json", { seconds: 3.0, at: "this tree", read: ["combo-queue"] }],
+    ]);
+    expect(cheapestReaders("combo-queue", logs, costs, 2).split("\n")).toEqual([
+      "combo-queue: 3 of 4 development logs' plain runs read it (measure's kept answers at this tree's code); 1 log(s) without a kept answer that names its readings (`npm run measure` at this code keeps them); the cheapest 2:",
+      "  bbbb  0.8 s  (at this tree)",
+      "  dddd  3.0 s  (at this tree)",
+    ]);
+    expect(cheapestReaders("nothing-reads-it", logs, costs, 3)).toMatch(/^nothing-reads-it: 0 of 4 .*\n {2}none: a reading a guard keeps unread/);
   });
 
   // Round 58 (the round-57-combo-windows report point 5): a round's evidence as a bullet after the readings fails with

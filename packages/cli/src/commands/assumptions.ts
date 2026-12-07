@@ -7,6 +7,7 @@
 
 import { readFileSync } from "node:fs";
 import { allAssumptions, engineAssumption, REPLAY_ASSUMPTIONS, type GameData } from "@efsim/engine";
+import { devFixtures, keptReplaySeconds, type KeptCost } from "@efsim/logs";
 import { command } from "../command.ts";
 import { readerLines, readingSites, type ReadingSite } from "../readingsites.ts";
 
@@ -106,10 +107,40 @@ export default command({
                                           engineReading call: the simulation's, the log check's, the tools') and
                                           the check's functions that must follow it (checkReaders): one reading's
                                           two code paths side by side (round 33)
+  efsim assumptions --cheapest <id> [--n k]  The development logs whose plain run reads that assumption, cheapest
+                                          replay first (at most k, default 3): measure's kept answers at this code
+                                          (else HEAD's, else main's), nothing replayed (round 58): a test pinning a
+                                          reading's reach starts from the fastest log. A reading a guard keeps
+                                          unread is read by no plain run: none listed
 `,
-  options: { readers: { type: "boolean", default: false } },
+  options: { readers: { type: "boolean", default: false }, cheapest: { type: "string" }, n: { type: "string" } },
   run: (ctx) => {
+    if (ctx.values.cheapest !== undefined) {
+      if (ctx.args.length) throw new Error("efsim assumptions --cheapest <id> takes no regex");
+      const n = ctx.values.n !== undefined ? Number(ctx.values.n) : 3;
+      if (!Number.isInteger(n) || n < 1) throw new Error("--n takes a count");
+      const id = ctx.values.cheapest;
+      if (!allAssumptions(ctx.data()).some((a) => a.id === id)) throw new Error(`efsim assumptions --cheapest: no open assumption is called ${id} (efsim assumptions lists them)`);
+      const fixtures = devFixtures();
+      return cheapestReaders(id, fixtures.map((d) => ({ short: d.short, file: d.file })), keptReplaySeconds(fixtures.map((d) => d.file)), n);
+    }
+    if (ctx.values.n !== undefined) throw new Error("--n goes with --cheapest <id>");
     if (ctx.args.length > 1) throw new Error("efsim assumptions takes at most one regex");
     return assumptionsList(ctx.data(), ctx.args[0] !== undefined ? new RegExp(ctx.args[0], "i") : undefined, ctx.values.readers === true ? readingSites() : undefined);
   },
 });
+
+/**
+ * `efsim assumptions --cheapest <id>`: of the development logs (`logs`), those whose kept plain run read `id`
+ * (KeptCost.read), cheapest replay first, at most `n`; how many read it, and how many logs have no kept answer
+ * (`npm run measure` at this code keeps them).
+ */
+export function cheapestReaders(id: string, logs: readonly { readonly short: string; readonly file: string }[], costs: ReadonlyMap<string, KeptCost>, n: number): string {
+  const kept = logs.filter((l) => costs.get(l.file)?.read !== undefined);
+  const readers = kept.filter((l) => costs.get(l.file)?.read?.includes(id)).sort((a, b) => (costs.get(a.file)?.seconds ?? 0) - (costs.get(b.file)?.seconds ?? 0));
+  const at = [...new Set(kept.map((l) => costs.get(l.file)?.at))].join(", ");
+  const left = logs.length - kept.length;
+  const head = `${id}: ${readers.length} of ${kept.length} development logs' plain runs read it (measure's kept answers${at ? ` at ${at}'s code` : ""})${left ? `; ${left} log(s) without a kept answer that names its readings (\`npm run measure\` at this code keeps them)` : ""}`;
+  if (!readers.length) return `${head}\n  none: a reading a guard keeps unread is read by no plain run (a measure --variant-patch without the guard reads it)`;
+  return [`${head}; the cheapest ${Math.min(n, readers.length)}:`, ...readers.slice(0, n).map((l) => `  ${l.short}  ${(costs.get(l.file)?.seconds ?? 0).toFixed(1)} s  (at ${costs.get(l.file)?.at})`)].join("\n");
+}
