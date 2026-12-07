@@ -25,7 +25,7 @@
 //            "changed" or "unchanged" line, then the EFSIM-DONE line, no seed run queued (a reading's or a change's
 //            reach over the teams in a minute). A rules run's header naming its readings (`; assuming …`) is no
 //            difference (normalized), so a team the readings can't touch reads "the same"
-//   --phase identity|seeds   (internal: the two locked halves below)
+//   --phase identity|seeds|both   (internal: the locked halves below, or both in one ticket)
 //
 // An example that stops playing on one side (its `simulate` throws, round 51: Typhoeus's combo held past her hover
 // under combo-queue=queue) is a row of the identity check, "stops playing", with the error's first line, never a failed
@@ -40,6 +40,10 @@
 // test suites, for a 3-minute run): the seeds of at most SHORT_SEED_TEAMS teams (the default teams, SHORT_SEED_TEAMS = 4 since round 56) run as a short job,
 // which goes ahead of a premerge or test suite that hasn't started; more teams (--team, --force over many) stay a long
 // job. (A `single` job would still queue behind them: single jobs share only the main lane.)
+// Round 60 (the round-59-combo-windows report point 2: a --variant waited 19 min for its identity ticket and 18 more
+// for its seeds'): when the seeds of every team the call names would be a short job (the default teams), the identity
+// check and the seeds run in one short ticket (ticketPlan "one"), the seeds still only for the moved teams; two
+// tickets only for a --team list too large for a short job.
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
@@ -49,7 +53,7 @@ import { parseArgs } from "node:util";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { atCommit, dataLine, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
-import { runLockedAsync, testLockFile } from "./testlock.ts";
+import { lockHistory, recordedMs, runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -330,7 +334,19 @@ export const SHORT_SEED_TEAMS = 4;
 /** The lock kind of the seeds' run for this many teams. */
 export const seedsKind = (teams: number): "short" | "job" => (teams <= SHORT_SEED_TEAMS ? "short" : "job");
 
-/** Under the lock: the code fixed now, the identity check as a short job, then (if needed) the seeds as a short or long one. */
+/**
+ * The tickets a locked run takes (round 60, the round-59-combo-windows report point 2: a --variant waited 19 min for
+ * the identity ticket, then 18 more for the seeds', both short jobs of minutes): "one" when the seeds of every team
+ * the call names would be a short job (always so for the default teams): identity and seeds in one short ticket, the
+ * seeds still only for the teams whose fight moved; "two" when they'd be a long job (a --team list of more than
+ * SHORT_SEED_TEAMS); "identity" for --identity-only.
+ */
+export function ticketPlan(teams: number, identityOnly: boolean): "identity" | "one" | "two" {
+  if (identityOnly) return "identity";
+  return seedsKind(teams) === "short" ? "one" : "two";
+}
+
+/** Under the lock: the code fixed now, the identity check and the seeds in one short ticket, or (many teams) the identity check as a short job, then (if needed) the seeds as a long one. */
 async function locked(argv: string[]): Promise<number> {
   const values = parse(argv);
   // What can fail without the code, before the queue (round 13): the base commit or the readings, and the teams' files.
@@ -346,7 +362,13 @@ async function locked(argv: string[]): Promise<number> {
   const dir = mkdtempSync(join(tmpdir(), "efsim-team-ab-"));
   const moved = join(dir, "moved.json");
   const self = [process.execPath, fileURLToPath(import.meta.url), ...argv, "--now", snap.commit.slice(0, 12), "--moved", moved];
+  const named = values.team.length ? values.team : [...TEAMS];
   try {
+    if (ticketPlan(named.length, values["identity-only"]) === "one") {
+      // Its estimate: the two halves' recorded runs (both keyed `short:team-ab.ts`), the worst case of seeds for every team.
+      const half = recordedMs(lockHistory(), "short:team-ab.ts");
+      return await runLockedAsync([...self, "--phase", "both"], { kind: "short", who: "team-ab", done: "team-ab", label: "team-ab both", ...(half !== undefined ? { expected: 2 * half } : {}) });
+    }
     const first = await runLockedAsync([...self, "--phase", "identity"], { kind: "short", who: "team-ab identity", done: "team-ab" });
     if (first !== 0) return first;
     const list = JSON.parse(readFileSync(moved, "utf8")) as string[];

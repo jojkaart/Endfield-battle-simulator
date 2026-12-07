@@ -1,6 +1,6 @@
 // scripts/team-ab.ts: the identity check's normalisation and the numbers read from an `efsim rules` run.
 import { describe, expect, it } from "vitest";
-import { assumeArgs, checkMode, compareSides, type CliResult, identity, identityOnlyLines, leftOutTeams, movedTeams, normalized, parseRules, seedsKind, seedsRows, type Side, TEAMS, teamOperators } from "../scripts/team-ab.ts";
+import { assumeArgs, checkMode, compareSides, type CliResult, identity, identityOnlyLines, leftOutTeams, movedTeams, normalized, parseRules, seedsKind, seedsRows, type Side, TEAMS, teamOperators, ticketPlan } from "../scripts/team-ab.ts";
 import { SMOKE_FILES } from "../scripts/smoke.ts";
 
 const sample = `Rules examples/x.rules.json: Akekuri, Si; Estella controlled; 60 s fight; reaction 0.3 s ± 50%; code at 70dc452 with uncommitted changes
@@ -40,6 +40,13 @@ describe("team-ab", () => {
     expect(seedsKind(TEAMS.length)).toBe("short");
     expect(seedsKind(1)).toBe("short");
     expect(seedsKind(5)).toBe("job");
+  });
+
+  // Round 60 (the round-59-combo-windows report point 2): the default teams take one short ticket, identity and seeds.
+  it("runs the identity check and the seeds in one ticket when the seeds would be a short job", () => {
+    expect(ticketPlan(TEAMS.length, false)).toBe("one");
+    expect(ticketPlan(TEAMS.length, true)).toBe("identity");
+    expect(ticketPlan(5, false)).toBe("two");
   });
 
   // Round 56 (the round-55-combo-order report point 3): every team page with a rules file runs by default, the owner's
