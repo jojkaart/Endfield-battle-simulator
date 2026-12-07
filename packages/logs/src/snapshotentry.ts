@@ -177,8 +177,23 @@ export interface SnapshotEntry {
 
 /** A log's snapshot entry: the replay of its casts (under `assume`'s readings), the engine's readings, the check's verdicts, their counts and the totals' errors. */
 export function snapshotEntry(raw: GameData, fx: LogFixture, opts: Pick<ReplayOptions, "assume" | "trace"> = {}): SnapshotEntry {
+  return entryOfCheck(raw, fx, composeCheck(fixtureData(raw, fx), fx, opts));
+}
+
+/** What entryOfCheck reads of a fight's check (CheckComposition): the data under the readings, the replay, the readings per hit and the verdicts. */
+export type EntryCheck = Pick<CheckComposition, "data" | "replay" | "byHit" | "verdicts">;
+
+/**
+ * A log's snapshot entry from its check (composeCheck's): the verdicts' counts, the engine report's totals and the keys
+ * that describe them. Round 60 (the backlog-after-round-58 point 2, round 58's seam): snapshotEntry was the check and
+ * the entry in one function, so a measure of a totals-only rule (which landings the totals count) couldn't run one
+ * tree's check and another tree's entry; this half is everything after the replay, engineHits and checkLog, and reads
+ * the check as values (a test can compute an entry from a memoised check too). `raw`: the game data before the
+ * fixture's own (fixtureData) and the readings (the check's `data`).
+ */
+export function entryOfCheck(raw: GameData, fx: LogFixture, check: EntryCheck): SnapshotEntry {
   raw = fixtureData(raw, fx);
-  const { data, replay, byHit, verdicts } = composeCheck(raw, fx, opts);
+  const { data, replay, byHit, verdicts } = check;
   const counts = verdictCounts(fx, verdicts);
   const report = engineReport(data, fx, replay, byHit, verdicts);
   const shares = totalsShares(fx.hits, report.totals);

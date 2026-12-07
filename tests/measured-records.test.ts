@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import * as engine from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import * as logs from "@efsim/logs";
-import { biasPct, gateRows, gateWindowTrace, keptElsewhere, keptElsewhereHint, keptFromCache, readDevFixture, resourceRecord, snapshotEntry, type DecisionLine } from "@efsim/logs";
+import { biasPct, composeCheck, entryOfCheck, gateRows, gateWindowTrace, keptElsewhere, keptElsewhereHint, keptFromCache, readDevFixture, resourceRecord, snapshotEntry, type DecisionLine } from "@efsim/logs";
 import { withCurveReading } from "@efsim/engine";
 import { commitBlobs, type AnswerCache } from "../scripts/answer-cache.ts";
 import { fixtureKey, keptLine, keptRecords, recordsOf, recordsWanted } from "../scripts/measured-records.ts";
@@ -21,6 +21,11 @@ describe("measure's view records", () => {
   it("are what each view computes from its own replay (40d9: resources, gates' rows, the bias rows against the snapshot's keys)", () => {
     const fx = readDevFixture("40d9");
     const own = snapshotEntry(data, fx, {});
+    // Round 60 (the backlog-after-round-58 point 2): the entry is entryOfCheck over composeCheck's check, so a check made
+    // once (memoised, or another tree's) gives the same entry.
+    const again = entryOfCheck(data, fx, composeCheck(logs.fixtureData(data, fx), fx));
+    expect(again.entry).toEqual(own.entry);
+    expect(again.leftOut).toEqual(own.leftOut);
     const records = recordsOf({ logs, engine }, data, fx, own);
     const short = logs.shortId(fx.id);
     expect(records.resources).toEqual(resourceRecord(data, short, fx));
