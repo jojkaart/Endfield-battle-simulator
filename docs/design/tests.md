@@ -75,7 +75,10 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   data, fixture object and readings answer the same object). A test never changes a fixture, placement, replay or
   check it didn't make itself: it copies first (a frozen fixture throws at once; `EFSIM_REPLAY_MEMO_CHECK=1 npx vitest
   run …` fingerprints each kept replay and placement and throws where a caller changed one). A test that wants a
-  replay made afresh (a timing, a probe) passes a trace or probe, or reads the fixture's copy (`{ ...fx }`).
+  replay made afresh (a timing, a probe) passes a trace or probe, or reads the fixture's copy (`{ ...fx }`). A replay
+  belongs to the fixture object it was made from: its maps key that object's `LogHit`s by identity (buffreplay.ts
+  BuffReplay), so a cache keys fixtures by identity (replaymemo.ts), never by content alone, and a copy is replayed
+  again (round 58, the round-57-test-time report point 6: a content key lost a bdf2 test's matches).
 - **Test output:** vitest 5 shows a file's `console.*` output only when
   the file fails (unless `--silent=false`). A line meant for every run (a
   shard's summary, a "keep the gain" hint) goes through
@@ -120,7 +123,12 @@ while the files were only split when one timed out.
 - **A review** reads where the time goes before cutting: a per-file table (vitest's JSON reporter, or a reporter
   writing `TestModule.diagnostic()`: collect, setup and tests per file, the worker it ran in), a per-call count of the
   shared work (round 57 counted every logBuffReplay call by fixture, readings and test file), then the biggest shared
-  cost first. CLAUDE.md's per-file limits (a file over ~40 s split, a test of tens of seconds to tests/slow/) keep the
+  cost first. Since round 58 (the round-57-test-time report point 2: round 57 counted the replays by a temporary edit
+  of logcheck.ts, which broke two source-scan tests meanwhile) the count needs no edit: `EFSIM_REPLAY_LOG=<an absolute
+  file> npx vitest run …` appends a line per call through replaymemo.ts `memoized` (the test file, kind, fixture, a
+  hold-out's as "holdout", hit, miss or off, ms) and `node scripts/test-times.ts --replays <file>` prints per test file
+  its calls, replays made, repeats in the same worker and their seconds, then the fixtures (hold-outs one summed line).
+  A review's brief names the files of the hottest functions this finds as "may touch with a note". CLAUDE.md's per-file limits (a file over ~40 s split, a test of tens of seconds to tests/slow/) keep the
   workers balanced but cut nothing: a split file replays its fixture once per half.
 - **Round 57, the first review** (base 525a2a9; each suite run alone under the lock, the before and after paired by
   `npm run bench` at the same load):
