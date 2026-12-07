@@ -33,5 +33,10 @@ docs/friction/2026-12-07-backlog-after-round-58.md: points 1 (the owner's) and 2
 seam (snapshotentry.ts snapshotEntry into composeCheck and entryOfCheck); round 56's point 3 closed. The roadmap's
 friction line is updated. The three round-58 reports and round 57's teams report stay open for the next round.
 
+Final checks after main's merge (7a5f21a, A's and B's branches): snapshots:update said "current" (every suite's
+inputs as at a kept run) and left the snapshots and docs/accuracy.md unchanged; premerge passed, every group
+unchanged, "No log's verdicts moved", "ready to merge into main". No package, kit or example file differs from main,
+so the team numbers can't move.
+
 Problems: the README example of a proposal with nested fences showed its conflict markers to damagedText (one fence
 now), and a comment's example citation in split-module.ts read as a stale one to doc-links (reworded, 0fb3fb8).
