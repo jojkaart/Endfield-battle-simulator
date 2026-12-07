@@ -520,6 +520,38 @@ function statusCritMatches(on: Extract<TriggerOn, { event: "hit" }>, e: Extract<
   return !on.skills && on.finalStrike !== true && !on.decorations && on.reaction !== false;
 }
 
+/**
+ * The event types a trigger's `on` can match: eventMatches is false for an event of any other type (round 57: runTriggers
+ * indexes a kit's triggers by them instead of asking every trigger about every event). Kept beside eventMatches: a new
+ * case there adds its types here (tests/trigger-index.test.ts checks every kit trigger's `on` against both).
+ */
+export function onEventTypes(on: TriggerOn): readonly BattleEvent["type"][] {
+  switch (on.event) {
+    case "hit":
+      return ["hit", "status"];
+    case "stackAtLeast":
+      return ["stacks"];
+    case "cast":
+    case "buffApplied":
+    case "buffEnded":
+    case "buffTick":
+    case "heal":
+    case "staggered":
+    case "staggerNode":
+    case "sp":
+    case "fightStart":
+    case "attacked":
+    case "enemyCharge":
+    case "targetDeath":
+    case "pickup":
+    case "perfectDodge":
+    case "linkGained":
+      return [on.event];
+    default:
+      return ["status"];
+  }
+}
+
 export function eventMatches(on: TriggerOn, e: BattleEvent, owner: string, ownStacks: Readonly<Record<string, number>>): boolean {
   const has = <T>(list: readonly T[] | undefined, x: T) => !list || list.includes(x);
   switch (on.event) {

@@ -12,7 +12,7 @@ import type { Acting, ChainStep, PendingJump, RotationAction, TimelineContext, T
 import { CHAIN_CACHE_FRAMES, priorityOf, SP } from "./rules.ts";
 import { kitSkill, panelAt, skillCosts, timingOf } from "./context.ts";
 import { isStaggered, spAt, spCostAt, spReachedAt } from "./resources.ts";
-import { situationAt } from "./situation.ts";
+import { decideAt, situationAt } from "./situation.ts";
 import { advance, nextEventAfter } from "./advance.ts";
 import { castBound, ofCast, ofKind } from "./schedule.ts";
 import { engineReading } from "../assumptions.ts";
@@ -550,9 +550,8 @@ export function startFrom(ctx: TimelineContext, state: TimelineState, action: Ro
 export function skillAvailable(ctx: TimelineContext, state: TimelineState, operator: string, skillId: string, frame: number): boolean {
   const skill = kitSkill(ctx, operator, skillId);
   if (!skill.available) return true;
-  const then = advance(ctx, state, frame);
-  const build = ctx.builds.get(operator) as Build;
-  return decide(skill.available, evalContext(ctx.data, build, panelAt(ctx, operator, frame), skill.skillId, situationAt(ctx, operator, then, frame)));
+  // Its situation's fields computed only as the condition reads them (round 57: the buttons read this for every skill).
+  return decideAt(ctx, operator, advance(ctx, state, frame), frame, skill.skillId, skill.available);
 }
 
 /** Per context and operator: the kit's enhanced basic attacks (enhancedBasic). */

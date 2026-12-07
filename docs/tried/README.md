@@ -294,3 +294,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   triggers' openCombo `onCooldown: "shut"` (test 127's strict reading: a Sign during the cooldown opens nothing). No
   verdict moved, and her shut presses went 9 → 18: nine logged presses (00ae 75.23, c77c 47.63, fc63 99.03 among
   them) need the Sign from the cooldown that `trigger` keeps.
+- [2026-12-07-situation-getter-literal.diff](2026-12-07-situation-getter-literal.diff): round 57 (speed): a lazy
+  situationAt as an object literal of own getters (spread-safe); slower (a literal with getters costs ~2 µs to make,
+  against 31 ns eager and 8.5 ns for a class with prototype getters).

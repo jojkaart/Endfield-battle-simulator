@@ -5,7 +5,7 @@ import type { Build } from "../build.ts";
 import { decide, evalContext, type Situation, skillValue } from "../damage.ts";
 import { EngineError } from "../errors.ts";
 import { type KitBuff, landingFrames, resolveApplication, type StackGain } from "../model.ts";
-import { allActions, type BattleEvent, type BuffCategory, causeMatches, eventMatches, type KitTrigger, triggerSkillId } from "../events.ts";
+import { allActions, type BattleEvent, type BuffCategory, causeMatches, eventMatches, type KitTrigger, onEventTypes, triggerSkillId } from "../events.ts";
 import { type EvalContext, evaluate, failingLeaf } from "../expr.ts";
 import { type ActiveBuff, applyBuff, buffEndedEvent, buffReach, endBuff, endBuffFor, extendBuff, reaches, withBuff } from "../buffs.ts";
 import { applyToEnemy, expireStatus } from "../status.ts";
@@ -99,6 +99,24 @@ export function gainStacks(ctx: TimelineContext, stacks: Stacks, owner: string, 
   return out;
 }
 
+/** Per context and operator: its kit's triggers by the event types their `on` can match (events.ts onEventTypes), in kit order. */
+const triggerIndex = new WeakMap<TimelineContext, Map<string, Map<BattleEvent["type"], readonly KitTrigger[]>>>();
+
+/** An operator's kit triggers that may match an event of this type (round 57: runTriggers asked every trigger about every event). */
+function triggersOn(ctx: TimelineContext, owner: string, type: BattleEvent["type"]): readonly KitTrigger[] {
+  let byOwner = triggerIndex.get(ctx);
+  if (!byOwner) triggerIndex.set(ctx, (byOwner = new Map()));
+  let byType = byOwner.get(owner);
+  if (!byType) {
+    byType = new Map();
+    for (const t of ctx.kits.get(owner)?.triggers ?? []) for (const x of onEventTypes(t.on)) byType.set(x, [...(byType.get(x) ?? []), t]);
+    byOwner.set(owner, byType);
+  }
+  return byType.get(type) ?? NO_TRIGGERS;
+}
+
+const NO_TRIGGERS: readonly KitTrigger[] = [];
+
 /** At most this many events in one chain of triggers (a loop in kit data is an error, not a hang). */
 const MAX_CHAIN = 500;
 
@@ -143,7 +161,8 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
     const atEvent = st;
     for (const b of ctx.scenario.team) {
       const owner = b.operator;
-      for (const t of ctx.kits.get(owner)?.triggers ?? []) {
+      // Only the triggers whose `on` can match an event of its type (eventMatches would refuse the others), in kit order.
+      for (const t of triggersOn(ctx, owner, e.type)) {
         if (only && first.has(e) && !only(t)) continue;
         if (!eventMatches(t.on, e, owner, st.stacks[owner] ?? {})) continue;
         // A watched trigger's refusal of an event its `on` matched (TimelineScenario.watchTriggers: a probe's record).
@@ -171,16 +190,18 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
           refuse("perCast", `${st.triggerState[castKey]?.count ?? 0} of at most ${t.maxPerCast} for cast ${cast}`);
           continue;
         }
-        const panel = panelAt(ctx, owner, e.frame);
-        const ec = evalContext(ctx.data, b, panel, triggerSkillId(owner, t), triggerSituation(ctx, owner, atEvent, e));
-        if (t.if && !decide(t.if, ec)) {
-          refuse("if", JSON.stringify(failingLeaf(t.if, ec)));
+        // Its condition, chance and cooldown read the situation at the event; a trigger with none of them doesn't
+        // work it out (round 57: most don't, and two situations per firing were a tenth of this function).
+        let atEventEc: EvalContext | undefined;
+        const ec = () => (atEventEc ??= evalContext(ctx.data, b, panelAt(ctx, owner, e.frame), triggerSkillId(owner, t), triggerSituation(ctx, owner, atEvent, e)));
+        if (t.if && !decide(t.if, ec())) {
+          refuse("if", JSON.stringify(failingLeaf(t.if, ec())));
           continue;
         }
         if (t.chance !== undefined) {
           const roll = draw(ctx, st, "chance");
           st = roll.state;
-          const passed = roll.value < evaluate(t.chance, ec);
+          const passed = roll.value < evaluate(t.chance, ec());
           if (ctx.replayed) st = { ...st, rolls: [...(st.rolls ?? []), { frame: e.frame, owner, trigger: t.id, kind: "chance", outcome: passed ? 1 : 0 }] };
           if (!passed) {
             refuse("chance", `rolled ${roll.value.toFixed(3)}`);
@@ -188,7 +209,7 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
           }
         }
         if (watched) st = { ...st, triggerFirings: [...(st.triggerFirings ?? []), { frame: e.frame, owner, trigger: t.id, event: firingLabel(e) }] };
-        const cooldown = t.cooldown === undefined ? 0 : Math.round(evaluate(t.cooldown, ec) * FPS);
+        const cooldown = t.cooldown === undefined ? 0 : Math.round(evaluate(t.cooldown, ec()) * FPS);
         // A cooldown on the world's clock (KitTrigger.cooldownClock; engine assumption trigger-cooldowns) is held by
         // every later stop and hold (clock.ts shiftTriggerCooldowns) and, started inside a running one, by the rest of
         // it, as a buff created then is (buff-in-stop).

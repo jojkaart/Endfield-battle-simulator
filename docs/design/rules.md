@@ -201,6 +201,46 @@ any read state since the last press had been advanced to (the memo), 2%;
 scripts/probes/planning/rule-runs.ts prints each list's runs as digests
 and their CPU seconds.
 
+**Speed, round 57** (2026-12-07; behaviour-preserving: the same digests
+on the example lists, team-ab's identity check, the logs unmoved).
+Round 55's profile left half of a run in the simulation; a profile at
+its end (`node scripts/profile.ts`, the owner's team, 4 seeds) put the
+rule driver's own reads at about a third: the cues' combo and ultimate
+buttons (buttonSkill judging every skill's `available` through an eager
+`situationAt`: 9% and 7%), nextChangeAfter's SP levels (11%, skillCosts
+and spCostAt worked out per skill at every call), runTriggers asking
+every kit trigger about every event (12%), and earliestStart judged
+again under each press (4%). Now:
+- a skill's `available` is decided on a lazy context (situation.ts
+  `decideAt`: a class whose situation fields are prototype getters,
+  computed when read; it never leaves the call, since a spread drops
+  prototype getters), and `situationAt` gathers its buff lists in one
+  pass;
+- the combo and ultimate cues answer false before buttonSkill when none
+  of the button's skills could be lit (off cooldown, its window open;
+  the energy short of the least cost, kept per panel);
+- nextChangeAfter keeps each operator's button skills' costs per panel
+  and reads the SP cost attribute once per operator (resources.ts
+  spCostExtraAt, spCostWith); buffAttr answers 0 when no buff has the
+  attribute; maxEnergy is kept per context;
+- runTriggers walks the triggers indexed by the event types their `on`
+  can match (events.ts onEventTypes beside eventMatches;
+  tests/trigger-index.test.ts) and builds a trigger's evaluation context
+  only when it has an `if`, a chance or a cooldown;
+- a press after startsNow is applied without earliestStart (drivers.ts
+  applyNow; the frames stepping keeps apply); landHit hands its own
+  situation to damageOptions, which worked out one it threw away.
+Tried and dropped: a lazy `situationAt` as an object literal of own
+getters (spread-safe), slower than the eager one: V8 builds such a
+literal property by property, about 2 µs against 31 ns
+(docs/tried/2026-12-07-situation-getter-literal.diff). What is left is
+the simulation itself (advance, about 45% of a run, landHit 28%), GC
+11%. CPU seconds (`npm run bench`, one worker, at 525a2a9 → after):
+the owner's team's 32 seeds 48.8 → 31.4 s (×1.55), the Kay team's
+107.5 → 61.0 s (×1.76), `gear --rules` (Estella, 2 seeds, 1 pass)
+459.7 → 256.4 s (×1.79); rule-runs `--zero` over the four example
+lists 43.1 → 26.2 s (×1.65), every "all" digest the same.
+
 **Checks on a run** (`checkRuleRun`, policydiag.ts; the architecture
 review's invariants): every press of a skill button cast what the button
 showed then (and `shows`, if given); no press of an operator's battle or
