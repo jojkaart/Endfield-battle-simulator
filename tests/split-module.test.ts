@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { dirtyAgainstHead, dirtyRefusal, reexportLines, rewriteCitations, rewriteImporter, splitPlan, statementTexts } from "../scripts/split-module.ts";
+import { dirtyAgainstHead, dirtyRefusal, reexportLines, rewriteCitations, rewriteImporter, specBetween, splitPlan, statementTexts, viaLines } from "../scripts/split-module.ts";
 
 const SOURCE = [
   "// The replay.",
@@ -77,6 +77,54 @@ describe("split-module", () => {
 
   it("rewrites the citations of a moved name", () => {
     expect(rewriteCitations("buffreplay.ts shownCrits and buffreplay.ts `Crit`, buffreplay.ts replay", "buffreplay.ts", plan.home)).toBe("replaycrits.ts shownCrits and replaycrits.ts `Crit`, buffreplay.ts replay");
+  });
+});
+
+// Round 58 (the round-56-engine-records report point 1): search.ts's key rules went to timeline/statekey.ts by hand.
+describe("split-module into another folder, --via a barrel (round 58)", () => {
+  const SEARCH = [
+    "// The search.",
+    "",
+    'import { FPS, type TimelineState } from "../core.ts";',
+    'import { other } from "./other.ts";',
+    "",
+    "export interface KeyRule {",
+    "  readonly field: keyof TimelineState;",
+    "}",
+    "",
+    "export const STATE_KEY: readonly KeyRule[] = [];",
+    "",
+    "export function search(): number {",
+    "  return STATE_KEY.length + FPS + other;",
+    "}",
+    "",
+  ].join("\n");
+  const targets = { "../timeline/statekey.ts": ["KeyRule", "STATE_KEY"] };
+
+  it("writes the new file's specifiers from its own folder, the original's import block among them", () => {
+    expect(specBetween("search.ts", "../timeline/statekey.ts")).toBe("../timeline/statekey.ts");
+    expect(specBetween("../timeline/statekey.ts", "search.ts", "/r/src/planning")).toBe("../planning/search.ts");
+    expect(specBetween("../core.ts", "../timeline/statekey.ts")).toBe("./timeline/statekey.ts");
+    const plan = splitPlan("search.ts", SEARCH, targets, [], { dir: "/r/src/planning" });
+    const moved = plan.texts.get("../timeline/statekey.ts") as string;
+    expect(moved).toMatch(/^\/\/ statekey\.ts: split from \.\.\/planning\/search\.ts \(split-module\.ts\)/);
+    expect(moved).toContain('import { FPS, type TimelineState } from "../core.ts";');
+    expect(moved).toContain('import { other } from "../planning/other.ts";');
+    expect(plan.texts.get("search.ts")).toContain('import { STATE_KEY } from "../timeline/statekey.ts";');
+    expect(statementTexts(plan.texts)).toEqual(statementTexts([["search.ts", SEARCH]]));
+  });
+
+  it("--via: the original reads the moved names through the barrel, which re-exports them and what the original exported", () => {
+    const plan = splitPlan("search.ts", SEARCH, targets, [], { via: "../core.ts", dir: "/r/src/planning" });
+    expect(plan.texts.get("search.ts")).toContain('import { STATE_KEY } from "../core.ts";');
+    expect(plan.viaExports).toEqual([{ file: "../timeline/statekey.ts", names: ["KeyRule", "STATE_KEY"] }]);
+    expect(viaLines("../core.ts", plan.viaExports, plan.isType, 'export * from "./model.ts";\n')).toEqual(['export { STATE_KEY } from "./timeline/statekey.ts";', 'export type { KeyRule } from "./timeline/statekey.ts";']);
+    expect(viaLines("../core.ts", plan.viaExports, plan.isType, 'export { STATE_KEY } from "./timeline/statekey.ts";\n')).toEqual(['export type { KeyRule } from "./timeline/statekey.ts";']);
+    // An importer in the source's folder through the barrel, one elsewhere straight from the new file.
+    const importer = 'import { search, STATE_KEY } from "./search.ts";\n';
+    expect(rewriteImporter("/r/src/planning/rules.ts", importer, "/r/src/planning/search.ts", plan.home, ["../timeline/statekey.ts"], "/r/src/core.ts")).toBe('import { STATE_KEY } from "../core.ts";\nimport { search } from "./search.ts";\n');
+    expect(rewriteImporter("/r/tests/x.test.ts", 'import { STATE_KEY } from "../src/planning/search.ts";\n', "/r/src/planning/search.ts", plan.home, ["../timeline/statekey.ts"], "/r/src/core.ts")).toBe('import { STATE_KEY } from "../src/timeline/statekey.ts";\n');
+    expect(rewriteCitations("search.ts STATE_KEY", "search.ts", plan.home)).toBe("statekey.ts STATE_KEY");
   });
 });
 

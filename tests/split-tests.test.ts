@@ -4,7 +4,8 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { respecified, rewritePaths, splitTests, testCount } from "../scripts/split-tests.ts";
+import { respecified, rewritePaths } from "../scripts/split-module.ts";
+import { splitTests, testCount } from "../scripts/split-tests.ts";
 import { ROOT } from "./logverdicts.ts";
 
 const SOURCE = [

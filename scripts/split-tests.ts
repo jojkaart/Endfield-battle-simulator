@@ -23,7 +23,7 @@ import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { pruneUnused } from "./prune-unused.ts";
-import { dirtyAgainstHead, dirtyRefusal } from "./split-module.ts";
+import { dirtyAgainstHead, dirtyRefusal, rewritePaths } from "./split-module.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -85,43 +85,6 @@ export interface TestSplit {
   readonly unmatched: readonly string[];
   /** Lines of the destination still reading its own location (`import.meta.url`, `__dirname`) other than as rewritten. */
   readonly locationReads: readonly string[];
-}
-
-/** A relative specifier `spec` written in `fromDir`, as written in `toDir` (unchanged when not relative). */
-export function respecified(spec: string, fromDir: string, toDir: string): string {
-  if (!spec.startsWith("./") && !spec.startsWith("../")) return spec;
-  const r = relative(toDir, resolve(fromDir, spec)).replace(/\\/g, "/");
-  return r.startsWith(".") ? r : `./${r}`;
-}
-
-/**
- * A text's relative path literals rewritten from `fromDir` to `toDir`: import and export specifiers, `import("…")`,
- * `vi.mock("…")` / `vi.importActual("…")` and the first argument of `new URL("…", import.meta.url)`.
- */
-export function rewritePaths(name: string, text: string, fromDir: string, toDir: string): string {
-  if (resolve(fromDir) === resolve(toDir)) return text;
-  const sf = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true);
-  const edits: { start: number; end: number; text: string }[] = [];
-  const lit = (n: ts.Node | undefined) => {
-    if (!n || !(ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n))) return;
-    const to = respecified(n.text, fromDir, toDir);
-    if (to === n.text) return;
-    const quote = text[n.getStart()] as string;
-    edits.push({ start: n.getStart(), end: n.getEnd(), text: `${quote}${to}${quote}` });
-  };
-  const isMetaUrl = (n: ts.Node | undefined) => !!n && ts.isPropertyAccessExpression(n) && n.name.text === "url" && ts.isMetaProperty(n.expression);
-  const visit = (n: ts.Node) => {
-    if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier) lit(n.moduleSpecifier);
-    else if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword) lit(n.arguments[0]);
-    else if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && ts.isIdentifier(n.expression.expression) && n.expression.expression.text === "vi" && ["mock", "doMock", "importActual", "unmock"].includes(n.expression.name.text)) lit(n.arguments[0]);
-    else if (ts.isNewExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === "URL" && isMetaUrl(n.arguments?.[1])) lit(n.arguments?.[0]);
-    else if (ts.isImportTypeNode(n) && ts.isLiteralTypeNode(n.argument)) lit(n.argument.literal);
-    ts.forEachChild(n, visit);
-  };
-  visit(sf);
-  let out = text;
-  for (const e of edits.sort((a, b) => b.start - a.start)) out = out.slice(0, e.start) + e.text + out.slice(e.end);
-  return out;
 }
 
 /**

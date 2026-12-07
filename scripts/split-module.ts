@@ -21,7 +21,14 @@
 //   from "./<new.ts>"`), so a move beside another agent's files edits none of them (round 24, the placement-paths
 //   report point 3: moving ultimateEventRead rewrote views.ts, the parallel agent's); the lead drops the re-export after
 //   the merge (a plain split of the same names then rewrites the importers). The importers' prose citations stay too.
-//   <new.ts> is a file name beside <file.ts>; each name a top-level declaration of it (a function, const, type,
+//   --via <barrel.ts>: the original, and its importers in its own folder, read the moved names through that barrel,
+//   which gains `export { … } from` lines for them (round 58, the round-56-engine-records report point 1: planning
+//   reads the timeline only through ../core.ts, so a move of search.ts's key rules to timeline/statekey.ts takes
+//   `--via packages/engine/src/core.ts`); not with --reexport.
+//   <new.ts> is a .ts path relative to <file.ts>'s folder: a file name beside it, or another folder's file
+//   (`../timeline/statekey.ts`, round 58), whose import specifiers, the original's import block among them, are
+//   written from its own folder; such a file falls into its folder's default family, and every new file is `git add
+//   -N`ed so git-based tools (lead-files, test-inputs) see it before the commit. Each name a top-level declaration of it (a function, const, type,
 //   interface, class or enum). --dry-run prints the plan (each file's names, the references across files, the exports
 //   added, the importers rewritten) and writes nothing. Give each new file its header comment afterwards (a
 //   placeholder line says where), then `npx tsc --noEmit`, `npm run lint:changed` and `npm run measure -- --base HEAD`
@@ -29,7 +36,7 @@
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { pruneUnused } from "./prune-unused.ts";
@@ -58,9 +65,61 @@ export function reexportLines(sourceName: string, source: string, targets: Reado
   return Object.entries(targets).flatMap(([f, names]) => {
     const out = names.filter((n) => wasExported.has(n));
     const [types, values] = [out.filter((n) => isType.get(n)), out.filter((n) => !isType.get(n))];
-    return [...(values.length ? [`export { ${values.join(", ")} } from "./${f}";`] : []), ...(types.length ? [`export type { ${types.join(", ")} } from "./${f}";`] : [])];
+    const spec = specBetween(sourceName, f);
+    return [...(values.length ? [`export { ${values.join(", ")} } from "${spec}";`] : []), ...(types.length ? [`export type { ${types.join(", ")} } from "${spec}";`] : [])];
   });
 }
+
+/** A relative specifier `spec` written in `fromDir`, as written in `toDir` (unchanged when not relative). */
+export function respecified(spec: string, fromDir: string, toDir: string): string {
+  if (!spec.startsWith("./") && !spec.startsWith("../")) return spec;
+  const r = relative(toDir, resolve(fromDir, spec)).replace(/\\/g, "/");
+  return r.startsWith(".") ? r : `./${r}`;
+}
+
+/**
+ * A text's relative path literals rewritten from `fromDir` to `toDir`: import and export specifiers, `import("…")`,
+ * `vi.mock("…")` / `vi.importActual("…")` and the first argument of `new URL("…", import.meta.url)`.
+ */
+export function rewritePaths(name: string, text: string, fromDir: string, toDir: string): string {
+  if (resolve(fromDir) === resolve(toDir)) return text;
+  const sf = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true);
+  const edits: { start: number; end: number; text: string }[] = [];
+  const lit = (n: ts.Node | undefined) => {
+    if (!n || !(ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n))) return;
+    const to = respecified(n.text, fromDir, toDir);
+    if (to === n.text) return;
+    const quote = text[n.getStart()] as string;
+    edits.push({ start: n.getStart(), end: n.getEnd(), text: `${quote}${to}${quote}` });
+  };
+  const isMetaUrl = (n: ts.Node | undefined) => !!n && ts.isPropertyAccessExpression(n) && n.name.text === "url" && ts.isMetaProperty(n.expression);
+  const visit = (n: ts.Node) => {
+    if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier) lit(n.moduleSpecifier);
+    else if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword) lit(n.arguments[0]);
+    else if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && ts.isIdentifier(n.expression.expression) && n.expression.expression.text === "vi" && ["mock", "doMock", "importActual", "unmock"].includes(n.expression.name.text)) lit(n.arguments[0]);
+    else if (ts.isNewExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === "URL" && isMetaUrl(n.arguments?.[1])) lit(n.arguments?.[0]);
+    else if (ts.isImportTypeNode(n) && ts.isLiteralTypeNode(n.argument)) lit(n.argument.literal);
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  let out = text;
+  for (const e of edits.sort((a, b) => b.start - a.start)) out = out.slice(0, e.start) + e.text + out.slice(e.end);
+  return out;
+}
+
+/**
+ * The import specifier from file `from` to file `to`, both paths relative to the source's folder (a new file may be in
+ * another folder: `../timeline/statekey.ts`, round 58). `base`: the source's folder, absolute (a path back into it
+ * names it).
+ */
+export function specBetween(from: string, to: string, base = VIRTUAL_DIR): string {
+  const b = base.replace(/\\/g, "/");
+  const r = posix.relative(posix.dirname(posix.join(b, from)), posix.join(b, to));
+  return r.startsWith(".") ? r : `./${r}`;
+}
+
+/** The source's folder where a split isn't told it: deep enough for `../` paths, named nowhere a path stays inside. */
+const VIRTUAL_DIR = "/__split__/1/2/3/4/5/source";
 
 /** The plan of a split (splitPlan): per file, its statements' texts, the names it imports from its siblings, the exports added. */
 export interface SplitPlan {
@@ -76,6 +135,8 @@ export interface SplitPlan {
   readonly cycles: readonly string[];
   /** --copy names nothing left in the original reads: moved in effect (lint would call them unused there). */
   readonly unusedInSource: readonly string[];
+  /** With `via`: the moved names the source reads, per new file, which the barrel re-exports (viaLines). */
+  readonly viaExports: readonly { readonly file: string; readonly names: readonly string[] }[];
 }
 
 /**
@@ -83,7 +144,8 @@ export interface SplitPlan {
  * the original's, as the file comment says. Throws on a name the source doesn't declare at its top level. `copies`:
  * names that stay in the original and are copied into each new file that reads them (transitively), not exported.
  */
-export function splitPlan(sourceName: string, source: string, targets: Readonly<Record<string, readonly string[]>>, copies: readonly string[] = []): SplitPlan {
+export function splitPlan(sourceName: string, source: string, targets: Readonly<Record<string, readonly string[]>>, copies: readonly string[] = [], opts: { readonly via?: string; readonly dir?: string } = {}): SplitPlan {
+  const base = (opts.dir ?? VIRTUAL_DIR).replace(/\\/g, "/");
   const sf = ts.createSourceFile(sourceName, source, ts.ScriptTarget.Latest, true);
   const imports = sf.statements.filter(ts.isImportDeclaration);
   const stmts = sf.statements.filter((s) => !ts.isImportDeclaration(s));
@@ -177,16 +239,28 @@ export function splitPlan(sourceName: string, source: string, targets: Readonly<
     const into = sibling.get(f) as Map<string, Set<string>>;
     into.set(g, new Set([...(into.get(g) ?? []), ...set]));
   }
-  const importLines = (f: string) =>
-    [...(sibling.get(f) as Map<string, Set<string>>)].sort((a, b) => a[0].localeCompare(b[0])).map(([g, set]) => {
+  // `via` (round 58): the source reads the names it moved through a barrel (planning reads the timeline only through
+  // ../core.ts), which re-exports them (viaExports).
+  const importFrom = (f: string, g: string) => (opts.via && f === sourceName && g !== sourceName ? opts.via : g);
+  const importLines = (f: string) => {
+    const bySpec = new Map<string, Set<string>>();
+    for (const [g, set] of sibling.get(f) as Map<string, Set<string>>) {
+      const to = importFrom(f, g);
+      bySpec.set(to, new Set([...(bySpec.get(to) ?? []), ...set]));
+    }
+    return [...bySpec].sort((a, b) => a[0].localeCompare(b[0])).map(([g, set]) => {
       const ns = [...set].sort();
-      return ns.every((n) => isType.get(n)) ? `import type { ${ns.join(", ")} } from "./${g}";` : `import { ${ns.map((n) => (isType.get(n) ? `type ${n}` : n)).join(", ")} } from "./${g}";`;
+      const spec = specBetween(f, g, base);
+      return ns.every((n) => isType.get(n)) ? `import type { ${ns.join(", ")} } from "${spec}";` : `import { ${ns.map((n) => (isType.get(n) ? `type ${n}` : n)).join(", ")} } from "${spec}";`;
     });
+  };
   const texts = new Map<string, string>();
   for (const f of files) {
     const own = importLines(f);
-    const top = f === sourceName ? head : `// ${f}: split from ${sourceName} (split-module.ts). Say here what the module holds.`;
-    const block = [importText, ...own].filter(Boolean).join("\n");
+    const top = f === sourceName ? head : `// ${basename(f)}: split from ${specBetween(f, sourceName, base).replace(/^\.\//, "")} (split-module.ts). Say here what the module holds.`;
+    // The original's imports, their relative paths rewritten for a new file in another folder.
+    const imported = f === sourceName ? importText : rewritePaths(f, importText, base, posix.dirname(posix.join(base, f)));
+    const block = [imported, ...own].filter(Boolean).join("\n");
     texts.set(f, `${top ? `${top}\n\n` : ""}${block ? `${block}\n\n` : ""}${(body.get(f) as string[]).join("").replace(/^\n+/, "")}\n`);
   }
   const planFiles = new Map(files.map((f) => [f, { names: [...home].filter(([, g]) => g === f).map(([n]) => n), imports: new Map([...(sibling.get(f) as Map<string, Set<string>>)].map(([g, s]) => [g, [...s].sort()])) }]));
@@ -195,7 +269,30 @@ export function splitPlan(sourceName: string, source: string, targets: Readonly<
   const copied = new Map([...copyInto].filter(([, s]) => s.size).map(([f, s]) => [f, [...s].sort()]));
   const readInSource = new Set(stmts.filter((s) => fileOfStmt(s) === sourceName && !namesOf(s).some((n) => copy.has(n))).flatMap((s) => [...(refs.get(s) ?? [])]));
   const unusedInSource = [...copy].filter((n) => !readInSource.has(n) && !stmts.some((s) => namesOf(s).includes(n) && exported(s)));
-  return { files: planFiles, exportsAdded, texts, home, isType, copied, cycles, unusedInSource };
+  // The barrel re-exports what the source reads from a new file and what the original exported (its importers in the
+  // source's folder read those through the barrel too: rewriteImporter's `via`).
+  const wasExported = new Set(stmts.filter(exported).flatMap(namesOf));
+  const viaExports = opts.via
+    ? Object.keys(targets).flatMap((g) => {
+        const names = [...new Set([...((sibling.get(sourceName) as Map<string, Set<string>>).get(g) ?? []), ...(planFiles.get(g)?.names ?? []).filter((n) => wasExported.has(n))])].sort();
+        return names.length ? [{ file: g, names }] : [];
+      })
+    : [];
+  return { files: planFiles, exportsAdded, texts, home, isType, copied, cycles, unusedInSource, viaExports };
+}
+
+/**
+ * The lines a barrel gains so the source reads moved names through it (`--via`, round 58): per new file, `export { … }
+ * from` (types apart) with the specifier from the barrel's folder. `barrel` and the files: paths relative to the
+ * source's folder. A named re-export beside an `export *` that reaches the same name is no conflict (the named wins).
+ */
+export function viaLines(barrel: string, exports: SplitPlan["viaExports"], isType: ReadonlyMap<string, boolean>, barrelText: string): string[] {
+  return exports.flatMap(({ file, names }) => {
+    const spec = specBetween(barrel, file);
+    const missing = names.filter((n) => !new RegExp(`export (type )?\\{[^}]*\\b${n}\\b[^}]*\\} from "${spec.replace(/[.]/g, "\\.")}"`).test(barrelText));
+    const [types, values] = [missing.filter((n) => isType.get(n)), missing.filter((n) => !isType.get(n))];
+    return [...(values.length ? [`export { ${values.join(", ")} } from "${spec}";`] : []), ...(types.length ? [`export type { ${types.join(", ")} } from "${spec}";`] : [])];
+  });
 }
 
 /** The top-level statements of some texts, `export` stripped, as a sorted list (the AST check of a move). */
@@ -212,9 +309,11 @@ export function statementTexts(texts: Iterable<readonly [string, string]>): stri
  * An importer's text with its imports of `from` (a relative specifier naming that file) split by where each name
  * went (`home`), and an `export * from` of it followed by one of each new file; unchanged when it imports none.
  */
-export function rewriteImporter(importerPath: string, text: string, sourcePath: string, home: ReadonlyMap<string, string>, newFiles: readonly string[]): string {
+export function rewriteImporter(importerPath: string, text: string, sourcePath: string, home: ReadonlyMap<string, string>, newFiles: readonly string[], via?: string): string {
   const sf = ts.createSourceFile(importerPath, text, ts.ScriptTarget.Latest, true);
   const dir = dirname(sourcePath);
+  // `via` (an absolute barrel path, round 58): an importer in the source's folder reads the moved names through it.
+  const viaKey = via && resolve(dirname(importerPath)) === resolve(dir) ? relative(dir, via).replace(/\\/g, "/") : undefined;
   const spec = (f: string) => {
     const r = relative(dirname(importerPath), join(dir, f)).replace(/\\/g, "/");
     return r.startsWith(".") ? r : `./${r}`;
@@ -237,7 +336,8 @@ export function rewriteImporter(importerPath: string, text: string, sourcePath: 
     const byFile = new Map<string, string[]>();
     for (const e of elements) {
       const name = (e.propertyName ?? e.name).text;
-      const g = home.get(name) ?? basename(sourcePath);
+      const own = home.get(name) ?? basename(sourcePath);
+      const g = viaKey && own !== basename(sourcePath) ? viaKey : own;
       byFile.set(g, [...(byFile.get(g) ?? []), `${whole || e.isTypeOnly ? "type " : ""}${e.getText().replace(/^type\s+/, "")}`]);
     }
     if (byFile.size === 1 && byFile.has(basename(sourcePath))) continue;
@@ -258,7 +358,7 @@ export function rewriteCitations(text: string, sourceFile: string, home: Readonl
   const esc = sourceFile.replace(/[.]/g, "\\.");
   return text.replace(new RegExp(`\\b${esc} (\`?)([A-Za-z_$][\\w$]*)`, "g"), (whole, tick: string, name: string) => {
     const g = home.get(name);
-    return g && g !== sourceFile ? `${g} ${tick}${name}` : whole;
+    return g && g !== sourceFile ? `${basename(g)} ${tick}${name}` : whole;
   });
 }
 
@@ -284,7 +384,7 @@ function trackedFiles(pattern: string): string[] {
 
 function main(argv: readonly string[]): number {
   const source = argv[0];
-  if (!source || source.startsWith("--")) throw new Error("usage: node scripts/split-module.ts <file.ts> --to <new.ts>=<name>,<name>… [--to …] [--copy <name>,…] [--allow-cycle] [--reexport] [--dry-run]");
+  if (!source || source.startsWith("--")) throw new Error("usage: node scripts/split-module.ts <file.ts> --to <new.ts>=<name>,<name>… [--to …] [--copy <name>,…] [--via <barrel.ts>] [--allow-cycle] [--reexport] [--dry-run]");
   const dry = argv.includes("--dry-run");
   const reexport = argv.includes("--reexport");
   const allowCycle = argv.includes("--allow-cycle");
@@ -293,16 +393,26 @@ function main(argv: readonly string[]): number {
   for (let i = 1; i < argv.length; i++) {
     if (argv[i] !== "--to") continue;
     const [f, list] = (argv[i + 1] ?? "").split("=");
-    if (!f || !list || f.includes("/")) throw new Error(`split-module: --to takes <new.ts>=<name>,… with a file name beside ${source} (got ${argv[i + 1]})`);
+    if (!f || !list || !f.endsWith(".ts") || f.startsWith("/")) throw new Error(`split-module: --to takes <new.ts>=<name>,… with a .ts path relative to ${source}'s folder (got ${argv[i + 1]})`);
     targets[f] = list.split(",").filter(Boolean);
   }
   if (!Object.keys(targets).length) throw new Error("split-module: no --to <new.ts>=<names>");
   const sourcePath = resolve(ROOT, source);
   const dir = dirname(sourcePath);
   const sourceFile = basename(sourcePath);
-  for (const f of Object.keys(targets)) if (existsSync(join(dir, f))) throw new Error(`split-module: ${join(dir, f)} exists`);
+  for (const f of Object.keys(targets)) {
+    if (existsSync(join(dir, f))) throw new Error(`split-module: ${join(dir, f)} exists`);
+    if (!existsSync(dirname(join(dir, f)))) throw new Error(`split-module: no folder ${relative(ROOT, dirname(join(dir, f)))}`);
+  }
+  const viaArg = argv[argv.indexOf("--via") + 1];
+  const viaPath = argv.includes("--via") ? resolve(ROOT, viaArg ?? "") : undefined;
+  if (viaPath && (!viaArg || !existsSync(viaPath))) throw new Error(`split-module: --via takes an existing barrel file (got ${viaArg})`);
+  if (viaPath && reexport) throw new Error("split-module: --via and --reexport don't go together (--reexport changes no importer)");
+  const viaRel = viaPath ? relative(dir, viaPath).replace(/\\/g, "/") : undefined;
   const original = readFileSync(sourcePath, "utf8");
-  const planned = splitPlan(sourceFile, original, targets, copies);
+  const planned = splitPlan(sourceFile, original, targets, copies, viaRel ? { via: viaRel, dir } : { dir });
+  const viaText = viaPath ? readFileSync(viaPath, "utf8") : "";
+  const viaAdded = viaRel ? viaLines(viaRel, planned.viaExports, planned.isType, viaText) : [];
   const again = reexport ? reexportLines(sourceFile, original, targets, planned.isType) : [];
   // --reexport: the original's text ends with the re-exports of what it exported (its importers stay as they are).
   const plan: SplitPlan = again.length ? { ...planned, texts: new Map([...planned.texts].map(([f, t]) => [f, f === sourceFile ? `${t.trimEnd()}\n\n// Moved by scripts/split-module.ts --reexport: importers still import these from here (drop after the merge).\n${again.join("\n")}\n` : t])) } : planned;
@@ -310,6 +420,7 @@ function main(argv: readonly string[]): number {
   if (again.length) say(`re-exported from ${sourceFile}: ${again.join(" ")}`);
   for (const [f, p] of plan.files) say(`${f}: ${p.names.length} name(s)${p.imports.size ? `; imports ${[...p.imports].map(([g, ns]) => `${ns.join(", ")} from ${g}`).join("; ")}` : ""}`);
   say(`exports added: ${plan.exportsAdded.join(", ") || "none"}`);
+  if (viaPath) say(`through ${relative(ROOT, viaPath)}: ${viaAdded.join(" ") || "every name re-exported already"}`);
   for (const [f, names] of plan.copied) say(`copied into ${f}: ${names.join(", ")}`);
   if (plan.unusedInSource.length) say(`warning: nothing left in ${sourceFile} reads ${plan.unusedInSource.join(", ")}: name them in --to instead of --copy`);
   // Two files reading each other: a cycle the loader takes (functions), but a top-level read of the other's const
@@ -322,19 +433,23 @@ function main(argv: readonly string[]): number {
   for (const f of importers) {
     const p = resolve(ROOT, f);
     const text = readFileSync(p, "utf8");
-    const out = rewriteImporter(p, text, sourcePath, plan.home, Object.keys(targets));
+    const out = rewriteImporter(p, text, sourcePath, plan.home, Object.keys(targets), viaPath);
     if (out !== text) rewritten.set(p, out);
   }
   say(`importers rewritten: ${[...rewritten.keys()].map((p) => relative(ROOT, p)).join(", ") || (reexport ? "none (--reexport)" : "none")}`);
   if (dry) return 0;
-  const refusal = argv.includes("--dirty") ? null : dirtyRefusal("split-module", dirtyAgainstHead(ROOT, [relative(ROOT, sourcePath), ...[...rewritten.keys()].map((p) => relative(ROOT, p)), FAMILIES_FILE]));
+  const refusal = argv.includes("--dirty") ? null : dirtyRefusal("split-module", dirtyAgainstHead(ROOT, [relative(ROOT, sourcePath), ...[...rewritten.keys()].map((p) => relative(ROOT, p)), FAMILIES_FILE, ...(viaPath ? [relative(ROOT, viaPath)] : [])]));
   if (refusal) {
     process.stderr.write(`${refusal}\n`);
     return 1;
   }
   const written = [...plan.texts].map(([f, t]) => [join(dir, f), t] as const);
   for (const [p, t] of [...written, ...rewritten]) writeFileSync(p, t);
+  // The barrel's re-exports, after its own text (an importer rewrite may have changed it).
+  if (viaPath && viaAdded.length) writeFileSync(viaPath, `${readFileSync(viaPath, "utf8").trimEnd()}\n${viaAdded.join("\n")}\n`);
   pruneUnused([...written.map(([p]) => p), ...rewritten.keys()], { importsOnly: true });
+  // The new files as intent-to-add, so git-based tools (lead-files, test-inputs) see them before the commit (round 58).
+  spawnSync("git", ["add", "-N", "--", ...written.map(([p]) => relative(ROOT, p)).filter((p) => p !== relative(ROOT, sourcePath))], { cwd: ROOT });
   // The AST check: the files hold the original's statements, no more, no fewer.
   // A copy is the original's statement once more per file it's copied into.
   const before = statementTexts([[sourceFile, original]]);
@@ -364,7 +479,11 @@ function main(argv: readonly string[]): number {
   // The families (round 32, the round-33-typhoeus report point 3): the new files join their source's, in
   // docs/lead-families.json since round 36 (the round-35-friction-b report point 2: a split edits no script).
   const leadFilesPath = join(ROOT, FAMILIES_FILE);
-  const news = written.map(([p]) => relative(ROOT, p)).filter((p) => p !== relative(ROOT, sourcePath));
+  // A new file in another folder falls into that folder's default family (docs/lead-families.json `defaults`).
+  const elsewhere = written.map(([p]) => relative(ROOT, p)).filter((p) => dirname(resolve(ROOT, p)) !== dir);
+  if (elsewhere.length) say(`split-module: ${elsewhere.join(", ")} in another folder: its folder's default family in ${FAMILIES_FILE}`);
+  const news = written.map(([p]) => relative(ROOT, p)).filter((p) => p !== relative(ROOT, sourcePath) && !elsewhere.includes(p));
+  if (!news.length) return 0;
   const families = withFamilyMembers(readFileSync(leadFilesPath, "utf8"), relative(ROOT, sourcePath), news);
   if (families !== null) {
     writeFileSync(leadFilesPath, families);
