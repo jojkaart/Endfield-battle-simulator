@@ -202,8 +202,17 @@ describe("friction.ts size", () => {
     const heavy = Array.from({ length: 8 }, (_, i) => `## ${i + 1}. P\n- **Files:** packages/engine/src/model.ts.`).join("\n");
     const out2 = sizeReport([{ name: "h.md", text: heavy }], true);
     expect(out2).toContain("  8 points  h.md (8 touching the engine's state or records: ×2)");
-    expect(out2).toContain("  8 points in all (16 weighted: an engine state or record point counts twice): more than 15, two rounds");
+    expect(out2).toContain("  8 points in all (16 weighted: an engine state or record point counts twice, a **Weight:** line its own): more than 15, two rounds");
     expect(out2).toContain("1. P  (×2)");
+    // Round 58 (the round-56-cli-paperwork report point 2): a point's own Weight line wins.
+    const stated = ["## 1. A search", "- **Files:** packages/cli/src/gear.ts.", "- **Weight:** 3", "## 2. An engine point said light", "- **Files:** packages/engine/src/model.ts.", "- **Weight:** 1", "## 3. C", "- **Files:** scripts/c.ts."].join("\n");
+    expect(points(stated).map(pointWeight)).toEqual([3, 1, 1]);
+    const out3 = sizeReport([{ name: "w.md", text: stated }], true);
+    expect(out3).toContain("  3 points  w.md (2 with a Weight line)");
+    expect(out3).toContain("1. A search  (×3)");
+    expect(out3).toContain("  3 points in all (5 weighted: an engine state or record point counts twice, a **Weight:** line its own)");
+    const split = splitReport([{ name: "2026-12-06-round-9-w.md", text: stated }], [["A", ["w.1"]]]);
+    expect(split.text).toContain("A: 3 weighted point(s) (at most 12): round-9-w 1 (×3)");
   });
 
   // Round 54 (the round-52-views-records report point 4): a split's weighted total per agent, refused over the ceiling.
