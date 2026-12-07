@@ -4,9 +4,47 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 319 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 320 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-07: Round 57 agent B: the owner's teams under the oldest-first order
+
+Goal: re-tune the example teams' rules lists under `combo-queue` `queue` (round 55: one press fires the oldest
+icon up), write the Kay team's page, correct the pages' team-order lines, and check round 55's reordered examples.
+Base 525a2a9; simulation only (no log check read).
+
+- **The losses were the lists', not the order's.** `efsim diagnose` on the Kay team: Liino's combo lit 65 s of 300
+  and never pressed (neither Typhoeus list had a rule for it; under `free` an unpressed icon cost nothing), so her
+  icon held every newer icon behind it; Kay's combo sat lit and unused 79 s. "Liino's combo when lit": Kay team
+  +15.4% ± 2.0 (screen), Perlica team +13.26% ± 1.28 (seeds 1–16). Ink Melt's "Si's battle skill, then Laevatain's
+  combo" started its first press behind an older icon and the rule driver fired nothing else until it ran out:
+  guarded by "no other combo lit" with a bare Laevatain combo after it, +13.12% ± 2.37 (seeds 1–8, 300 s).
+- **Guided searches** (objective across starts): the Kay team kept Arcane's battle skill out of the Stagger rule and
+  Liino's ultimate at 70% Stagger (+10.76% ± 0.79 on fresh seeds), then by hand Kay's ultimate on a Stagger
+  (+4.39% ± 0.74: it had sat ready 116 s of 300); the Perlica team a Corrosion setup and Typhoeus's flight waiting
+  for Electrification (+4.64% ± 0.67; the hold alone +0.17%); Ink Melt Si's and Laevatain's ultimates together and
+  no Twilight battle-skill press (+5.12% ± 0.95; the search's "only if it shows Battle skill" never held in
+  Twilight, so the example drops the rule).
+- **Combo priority:** 24 orders per team on the lists with Liino's combo or Ink Melt's guard (before the guided
+  searches), 8 seeds, both starts: none beats team order beyond the noise (Kay best +0.49% ± 0.30, Perlica +0.78% ± 0.81; Estella's three best of round 55 worse on fresh seeds). No
+  example carries a `comboPriority`.
+- **Numbers (32 fresh seeds 1001–1032, 300 s, sustained DPS (sd), full energy / from zero, the lists at 525a2a9
+  → round 57):** Kay team 72,224 (2,767) → 95,216 (3,513) / 68,090 (2,762) → 97,491 (3,044); Perlica team
+  58,979 (2,214) → 68,774 (2,515) / 58,527 (1,879) → 69,950 (3,431); Ink Melt 55,795 (2,671) → 66,722 (3,295) /
+  55,517 (2,890) → 66,406 (3,568); Estella's list unchanged, 63,953 (1,544) / 61,009 (1,568). Each is above what
+  its old list played under `free` (round 55's base). The lists are harder to learn (complexity Kay 63 → 76,
+  Perlica 60 → 78, Ink Melt 47 → 60).
+- **Round 55's reordered examples:** ink-melt-zero takes `repair --reorder`'s rotation from the pre-55 timeline
+  (2,767,571); antal-focus moves the swap before Antal's combo (618,160 → 722,808); the others kept.
+- **docs/teams/typhoeus-arcane-liino-kay.md** new (Kay's build a placeholder; `efsim gear --rules` on the guided list:
+  the placeholder within 0.2% of the best loadout). Each page's team-order line now says order matters only for
+  icons that come up together (and Si's slot-1 read in Ink Melt).
+- **Dead ends:** guarding the Kay team's rule 6 sequence (Kay's ultimate, then Typhoeus's combo) −1.10% ± 1.47;
+  the Kay team's guided edits on the Perlica list (−16%, −1.4%); guarding all three Ink Melt sequences +4.9% only.
+- **Open (simulation):** the rule driver's `combo` cue is lit while an older icon holds the combo back; checkRuleRun
+  calls Arcane's combo a cut of her `gloompurger_array` where the array goes on into `gloompurge_arcana`, so
+  tests/policy-stepping can't take the Kay team (open-problems "Time gates", after item 9).
 
 ## 2026-12-07: Round 56 agent C: CLI tools and the paperwork
 
@@ -375,53 +413,3 @@ readings (`away`, `none`) leave the hold-out stage row at 5.6%: ruled out.
 **Dead ends / problems:** Ruan Yi's and Tower 24's guards need unfetched files (Json/BuffData/buff_eny_0081*,
 Json/SkillData/eny_0081*, eny_0075_lbroshan_*), no network this round. Two hour-long measures lost to the EISDIR
 crash before a stack was printed.
-
-## 2026-12-06: Round 53: Laevatain, a launched tick's jump drop (held back); Twilight's windows
-
-**Goal:** three Laevatain leads, each checked over all 23 of her development logs:
-- Twilight's length (f00d's 88.03 s FORCED battle skill)
-- her combo lock (42–45 frames in Twilight against 57)
-- 1a77's Melting Flame (also f879 112.55 s and c83c 70.06 s)
-
-**Found:**
-- **A launched tick drops her battle skill's jumps** (held back). drivers.ts replayCast drops a jump when a logged
-  landing falls in the part the jump skips, and it judges each landing by its frame. jumpCast itself skips items by
-  schedule.ts `castBound`: a launched hit by its launch frame, a detached item never. Her Magma Fragment ticks are
-  launched at frame 4 and land past frame 30, so they dropped her 30 → 80 jump (the empowered path) and her
-  37 → 215 jump (the plain path). That is 96 of the development logs' 139 JUMPDROP lines, all hers. Judged by
-  castBound, f879's Scorching Heart starts (92.50, 112.57, 127.33 s) match the replay's Melting Flame reaching 4.
-  - Measured at 0b87d9e against 2c04861:
-    - No verdict, hit, bias or resource line moved in the verified, development or earlier logs.
-    - One hold-out got worse (mixed: plain −25), and the hold-out kit fights went 88.9% → 88.6% plain.
-    - team-ab: the same for every team. smoke passed.
-  - Judging only a launched item by its launch frame measured identically.
-  - Reverted. Kept in docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff, to retry once her Melting Flame is
-    right through a tail cut (the next point).
-- **1a77 60.46 s: diagnosed, not fixed.** No Melting Flame gain is too many.
-  - Her battle skill was the empowered one, and its extra hit at frame 104 found no enemy: 3 of the fragment's 10
-    ticks are logged, and no one hits from 61.98 to 65.49 s.
-  - The data's use-up (FinishBuffAction at frame 104) runs without a hit, and Scorching Heart restarts at 82.04 s.
-  - The replay's tail cut at its last logged tick drops the use-up, because the kit ties it to the extra hit. So
-    the replay has no Scorching Heart at 82.94–86.00 s: three hits at ÷1.2, her −2.70% bias in 1a77.
-  - This is log-only and the only such case in her logs. The fix needs a tail cut whose landings whiff while the
-    cast's own actions run on: friction report point 1.
-- **Twilight: no change.**
-  - Every window measured again with the placed hidden holds, and each rule of which stops hold Twilight fitted
-    against them (open-problems "Laevatain's Twilight runs longer than its model", round 53).
-  - The 14 closed windows scatter about ±1.5 s both ways around the model's 17.03 s; the best constant is 17.39 s.
-  - No kind of stop left out fits better: others' ultimates, others' casts, her combos, the hidden holds, Arcane's
-    ultimate_skill2.
-  - Forgeborn (none of Twilight's own holds) now ends with the replay in 17 of 19 runs. So the scatter is
-    Twilight's own, plus 0.6 s of the clock in f00d.
-  - There is no bias for a simulation, so the kit stays.
-- **Combo lock:** her combo's timeline has no release near frame 45. Test 121 stays the way to decide it.
-
-**Measures:** Development, verified and earlier logs and their operator bias were unchanged by the held-back rule
-(Laevatain's bias +0.20% mean, 6 of 18 fights beyond ±2%, before and after). The scoreboard doesn't move: no code
-change is kept.
-
-**Problems:**
-- The Twilight survey needs the kit's duration set long, which the data build refuses without a `dataOverride`
-  (a scratch edit, reverted).
-- `measure --variant-patch` over every log failed twice at its end (EISDIR, friction point 2), so the variant was
-  measured with `--patch` instead.

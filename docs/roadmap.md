@@ -31,8 +31,10 @@ only where it hides such a mechanism.
   held back, docs/tried/2026-12-06-tail-whiff-cast-bound.diff; next a whiff read from the log).
   Twilight's windows scatter ±1.5 s around the model, no duration fits every window (rounds 53, 55).
   Round 55: test 126 answered, `combo-queue` defaults to `queue` (oldest icon first, a tie
-  by team order or the scenario's comboPriority; the Kay team −4–8%); next: the rules lists
-  under `queue`, and which replay windows the game shows no icon for (open-problems "Time gates" 9).
+  by team order or the scenario's comboPriority; the Kay team −4–8%). Round 57: the rules lists
+  re-tuned under `queue` (Liino's combo pressed, Ink Melt's sequence guarded; each team above its `free`
+  numbers, no combo priority beats team order; docs/teams/); next: which replay windows the game shows no
+  icon for (open-problems "Time gates" 9).
 - **Resources** (rounds 43, 45, 47, 51: `zmdlogs resources`, measure's energy line; Arcane's bar, the Si
   boss's revival (refill, and its level script's SP set and combo reset), a boss rush's or Tower 19's full
   start bar and the battle skills' detached team energy fixed; no operator short in every fight): next a boss
