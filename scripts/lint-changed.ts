@@ -21,14 +21,17 @@
 // to scripts/measure-worker.ts runs tests/answer-cache.test.ts's WORKER_BLOB check (WORKER_FILES since round 46) (each had failed only a related run
 // or premerge, 20 to 36 minutes on). Round 54 (the round-52-tools report point 1): the changed project files and the
 // files importing them directly are typechecked (typecheck-scratch.ts typeErrors; vitest strips types), where no check
-// runs the whole `tsc`.
+// runs the whole `tsc`. Round 60 (the round-58-lock-and-test-tools report point 1): a pass writes
+// scratch/lint-changed.json (bash-guard.ts LINT_PASS_FILE: each changed file's content hash, read before the checks),
+// which the guard reads before a `git commit -- <paths>` of TypeScript files: a file changed since is refused there.
 //
 // Usage: npm run lint:changed [-- <base-ref>]      (exit code: ESLint's, else the registry tests'; 0 when nothing changed)
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { LINT_PASS_FILE, passRecord } from "./bash-guard.ts";
 import { kitApplierReport } from "./kit-appliers.ts";
 import { importersOf, projectConfig, typeErrors } from "./typecheck-scratch.ts";
 import { FAMILY_DIRS } from "./lead-files.ts";
@@ -176,6 +179,9 @@ function linesAdded(base: string, file: string): string[] {
 }
 
 function main(argv: string[]): number {
+  // Hashed before the checks run: a file edited meanwhile no longer matches its record (round 60, the
+  // round-58-lock-and-test-tools report point 1).
+  const record = passRecord(changedFiles(argv[0] ?? "main"), (f) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f)) : undefined));
   const lint = lintMain(argv);
   const changed = changedAny(argv[0] ?? "main");
   const checks = registryChecks(changed, addedFiles(argv[0] ?? "main"), (f) => linesAdded(argv[0] ?? "main", f));
@@ -206,6 +212,10 @@ function main(argv: string[]): number {
     // this check, and only premerge's typecheck found it. The changed files and the project files importing them.
     const s = typecheckChanged(changedFiles(argv[0] ?? "main"));
     if (s !== 0 && status === 0) status = s;
+  }
+  if (status === 0) {
+    mkdirSync(join(ROOT, dirname(LINT_PASS_FILE)), { recursive: true });
+    writeFileSync(join(ROOT, LINT_PASS_FILE), `${JSON.stringify(record, null, 1)}\n`);
   }
   return status;
 }

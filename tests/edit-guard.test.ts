@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chained, commitMessageFile, lockedViewRefusal, namedFixtures, pendingCostsRefusal, refusal, refusalText, staleMessage, zmdlogsView } from "../scripts/bash-guard.ts";
+import { chained, commitMessageFile, commitPathspecs, contentHash, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, zmdlogsView } from "../scripts/bash-guard.ts";
 import { cachedWork, cachedWorkLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
 import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
@@ -265,6 +265,25 @@ describe("scripts/bash-guard.ts", () => {
     expect(staleMessage("scratch/msg.txt", head.trim() + "\n", head)).toMatch(/still holds the last commit's message/);
     expect(staleMessage("scratch/msg.txt", "Another change\n", head)).toBeUndefined();
     expect(staleMessage("scratch/msg.txt", "  \n", head)).toBeUndefined();
+  });
+
+  // Round 60 (the round-58-lock-and-test-tools report points 1 and 2).
+  it("refuses a commit by pathspec of a path git doesn't know, and of TypeScript no passing lint:changed checked as it stands", () => {
+    expect(commitPathspecs("git commit -F scratch/msg.txt -- scripts/a.ts 'docs/b c.md'")).toEqual({ paths: ["scripts/a.ts", "docs/b c.md"], noVerify: false });
+    expect(commitPathspecs("git commit --no-verify -F scratch/msg.txt -- a.ts")).toEqual({ paths: ["a.ts"], noVerify: true });
+    expect(commitPathspecs("git commit -F scratch/msg.txt")).toBeUndefined();
+    expect(commitPathspecs("git add a.ts && git commit -F m -- a.ts")).toBeUndefined();
+    expect(commitPathspecs("git log -- a.ts")).toBeUndefined();
+    expect(unknownPathRefusal(["tests/new.test.ts"], "scratch/msg.txt")).toMatch(/git add tests\/new\.test\.ts.*scratch\/msg\.txt is as you left it/);
+    expect(unknownPathRefusal([], "scratch/msg.txt")).toBeUndefined();
+    const files = [{ path: "scripts/a.ts", hash: contentHash("a") }, { path: "tests/b.test.ts", hash: contentHash("b") }];
+    expect(uncheckedCommitRefusal(files, undefined)).toMatch(/scripts\/a\.ts, tests\/b\.test\.ts.*npm run -s lint:changed.*--no-verify/);
+    expect(uncheckedCommitRefusal(files, { "scripts/a.ts": contentHash("a"), "tests/b.test.ts": contentHash("old b") })).toMatch(/a file no passing lint:changed checked as it stands \(tests\/b\.test\.ts\)/);
+    expect(uncheckedCommitRefusal(files, { "scripts/a.ts": contentHash("a"), "tests/b.test.ts": contentHash("b"), "x.ts": "0" })).toBeUndefined();
+    expect(typedSource("scripts/a.ts") && !typedSource("scratch/x.ts") && !typedSource("docs/a.md")).toBe(true);
+    // lint:changed records what it read, before its checks run.
+    expect(passRecord(["a.ts", "gone.ts"], (f) => (f === "a.ts" ? Buffer.from("a") : undefined))).toEqual({ files: { "a.ts": contentHash("a") } });
+    expect(LINT_PASS_FILE.startsWith("scratch/")).toBe(true);
   });
 
   // Round 48 (the round-46-structure report point 4): a foreground `zmdlogs decisions --all` waited in the lock's queue
