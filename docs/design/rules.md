@@ -241,6 +241,33 @@ the owner's team's 32 seeds 48.8 → 31.4 s (×1.55), the Kay team's
 459.7 → 256.4 s (×1.79); rule-runs `--zero` over the four example
 lists 43.1 → 26.2 s (×1.65), every "all" digest the same.
 
+**Hot-path shapes** (round 58, the round-57-speed report point 3: the
+obvious lazy situation was slower, an hour and a reverted commit). What
+the engine's record shapes cost, measured in round 57 (a scratch
+microbenchmark, Node 24); a speed brief cites this list and
+docs/tried/2026-12-07-situation-getter-literal.diff before it proposes a
+shape:
+- an eager object literal of plain fields: about 31 ns to build. The
+  default for a record that travels;
+- an object literal with own getters (`{ get enemy() { … } }`): about
+  2.1 µs, built property by property, so slower than the eager literal it
+  would spare. It survives a spread, but that is all it is good for;
+- a class whose fields are prototype getters: about 8.5 ns, but a spread
+  (`{ ...st, enemy }`, `{ ...before, consumed }`, a reader's own copy)
+  drops prototype getters, so only for a context that never leaves its
+  call (situation.ts `decideAt`). Situation records are spread on their
+  way through landing.ts and the readers: a lazy record there is no
+  general answer;
+- a per-context cache: a `WeakMap<TimelineContext, Map<…>>` keyed by
+  operator and, where the cost reads the frame only through its stat
+  panel, by the panel (wake.ts buttonCostsCache, policy.ts
+  leastEnergyCache, resources.ts maxEnergyCache, timing.ts
+  enhancedCache): it goes with the context, never stale across runs;
+- an index by event type (actions.ts triggerIndex, events.ts
+  onEventTypes) needs a test that keeps it in step with the matcher it
+  stands for (tests/trigger-index.test.ts): an event the index misses is
+  a trigger that silently never fires.
+
 **Checks on a run** (`checkRuleRun`, policydiag.ts; the architecture
 review's invariants): every press of a skill button cast what the button
 showed then (and `shows`, if given); no press of an operator's battle or
