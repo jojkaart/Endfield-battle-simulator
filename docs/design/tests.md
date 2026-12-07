@@ -134,7 +134,8 @@ while the files were only split when one timed out.
     tests 380.
   - *Cut.* The replay memo above (packages/logs replaymemo.ts), on in both suites, and the logs suite sharing a
     worker's modules as the default suite does; check-crits' d572 cases moved to tests/slow/. The default suite: wall
-    1142 → 784 s, CPU 3624 → 2505 s (×0.69 both, load 3.8). The logs suite: LOGS_AB. A worker's memory: heap p50 0.85,
+    1142 → 784 s, CPU 3624 → 2505 s (×0.69 both, load 3.8). The logs suite: wall 869 → 877 s, CPU 2559 → 2410 s (×1.01, ×0.94, load 3): its wall
+    is its busiest worker's chain (a pending shard and log-cases), which the memo barely shortens. A worker's memory: heap p50 0.85,
     p90 1.4 GB (16 replays or placements kept, every development fixture read).
   - *Left:* search-loop.test.ts (one searchLoop of ~170 s at its top level; round 57's agent C worked on the
     planning's speed) and the logs suite's two search CLI tests; the pending shards are one check per log (measure's

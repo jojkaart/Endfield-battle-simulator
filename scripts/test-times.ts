@@ -80,9 +80,10 @@ export function currentMs(runs: readonly SuiteRun[], suite: Suite, n = RECENT_RU
   return last.length ? median(last.map((r) => r.ms)) : undefined;
 }
 
-/** The last review: its date and each suite's median whole run then (minutes). */
+/** The last review: its date (and time, ms since the epoch) and each suite's median whole run then (minutes). */
 export interface Review {
   readonly reviewed: string;
+  readonly at?: number;
   readonly medianMinutes: Readonly<Partial<Record<Suite, number>>>;
   readonly note?: string;
 }
@@ -100,12 +101,16 @@ const min = (ms: number) => `${(ms / 60_000).toFixed(1)} min`;
 
 /**
  * The flag line when a suite's current median grew by GROWTH or more since the last review, else "": the suites that
- * grew, by how much, and what to do.
+ * grew, by how much, and what to do. Only the runs after the review count, and only once RECENT_RUNS of them are in (a
+ * review that cut the suites isn't flagged by the runs before it).
  */
 export function reviewFlag(runs: readonly SuiteRun[], review: Review | undefined): string {
   if (!review) return "";
+  const since = review.at ?? Date.parse(`${review.reviewed}T00:00:00Z`);
+  const after = runs.filter((r) => r.at > since);
   const grown = SUITES.flatMap((s) => {
-    const now = currentMs(runs, s);
+    if (after.filter((r) => r.suite === s).length < RECENT_RUNS) return [];
+    const now = currentMs(after, s);
     const then = review.medianMinutes[s];
     if (now === undefined || then === undefined || now < then * 60_000 * GROWTH) return [];
     return [`${s} ${min(now)} (its last ${RECENT_RUNS} whole runs' median) against ${then.toFixed(1)} min, +${Math.round((now / (then * 60_000) - 1) * 100)}%`];
@@ -232,7 +237,7 @@ function main(argv: readonly string[]): number {
       const v = given.get(s) ?? (ms === undefined ? undefined : Math.round(ms / 6000) / 10);
       return v === undefined ? [] : [[s, v]];
     }));
-    const next: Review = { reviewed: day(Date.now()), medianMinutes, ...(n >= 0 ? { note: argv[n + 1] ?? "" } : {}) };
+    const next: Review = { reviewed: day(Date.now()), at: Date.now(), medianMinutes, ...(n >= 0 ? { note: argv[n + 1] ?? "" } : {}) };
     writeFileSync(REVIEW_FILE, JSON.stringify(next, null, 2) + "\n");
     process.stdout.write(`test-times: review of ${next.reviewed} kept in docs/test-times.json: ${SUITES.map((s) => `${s} ${medianMinutes[s] ?? "?"} min`).join(", ")} (commit it)\n`);
     return 0;

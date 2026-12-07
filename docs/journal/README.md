@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-07: Round 57 agent D: the test suites' time](2026-12-07-05-round-57-agent-d-the-test-suites-time.md)
 - [2026-12-07: Round 57 agent A: combo windows against icons](2026-12-07-03-round-57-agent-a-combo-windows-against-icons.md)
 - [2026-12-07: Round 57 agent C: the simulation's speed, part 2](2026-12-07-02-round-57-agent-c-the-simulation-s-speed-part-2.md)
 - [2026-12-07: Round 56 agent C: CLI tools and the paperwork](2026-12-07-01-round-56-agent-c-cli-tools-and-the-paperwork.md)

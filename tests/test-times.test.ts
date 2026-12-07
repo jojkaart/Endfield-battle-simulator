@@ -14,6 +14,7 @@ describe("the suites' time", () => {
     { key: "premerge:vitest", ms: min(10), at: T0 },
     { key: "premerge:vitest", ms: min(12), at: T0 + 1000 },
     { key: "premerge:vitest", ms: min(14), at: T0 + 2000 },
+    { key: "premerge:vitest", ms: min(13), at: T0 + 3000 },
     { key: "premerge:vitest logs", ms: min(7), at: T0 },
     { key: "premerge:vitest files", ms: min(2), at: T0 },
     { key: "premerge:vitest", ms: min(3) }, // no time: an early row
@@ -31,11 +32,12 @@ describe("the suites' time", () => {
       ["logs", 7],
       ["test", 12],
       ["test", 14],
+      ["test", 13],
       ["test", 16],
       ["logs", 9],
     ]);
     expect(dailyMedians(runs, "test")).toEqual([
-      { day: "2026-12-01", n: 3, ms: min(12) },
+      { day: "2026-12-01", n: 4, ms: min(12.5) },
       { day: "2026-12-02", n: 1, ms: min(16) },
     ]);
     expect(currentMs(runs, "test")).toBe(min(13));
@@ -45,6 +47,8 @@ describe("the suites' time", () => {
     expect(reviewFlag(runs, { reviewed: "2026-11-30", medianMinutes: { test: 10, logs: 8 } })).toMatch(/^test-times: .*since the last review \(2026-11-30\): test 13\.0 min .* against 10\.0 min, \+30%: time for a review/);
     expect(reviewFlag(runs, { reviewed: "2026-11-30", medianMinutes: { test: 11, logs: 8 } })).toBe("");
     expect(reviewFlag(runs, undefined)).toBe("");
+    // Only the runs after the review, once five are in: a review that cut the suites isn't flagged by the runs before.
+    expect(reviewFlag(runs, { reviewed: "2026-12-01", at: T0 + 2500, medianMinutes: { test: 10, logs: 8 } })).toBe("");
   });
 
   it("keeps each file's latest premerge time, and names no hold-out log's test (their sum alone)", () => {
