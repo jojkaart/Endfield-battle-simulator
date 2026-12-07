@@ -2,11 +2,11 @@
 // operator's ultimate stop. Over the development logs, each pair of an operator's consecutive combo casts
 // (cooldownsview.ts cooldownPairs) with no cooldown setter between, no combo rate and not Wulfgard's (his ultimate's
 // own reset): the pairs whose first or second cast the placement put inside a teammate's stop (passStops; `--kind
-// any` every stop, default `ultimate`), and the slack (second press less the replay's ready frame) were the press at
+// any` every stop, `combo` the combo slow-downs; default `ultimate`), and the slack (second press less the replay's ready frame) were the press at
 // the stop's start (first: slack + its depth into the stop; second: slack − its depth). A second made early by that
 // (slack below −1 frame) speaks against the reading. Replays every log: background mode, the lock.
 // Run: node scripts/with-lock.ts --name combo-in-stop --kind single node scripts/probes/timing/combo-in-stop.ts
-//        [ids…] [--kind ultimate|any] [--assume <id>=<r>] [--list]
+//        [ids…] [--kind ultimate|combo|any] [--assume <id>=<r>] [--list]
 //   --assume  a reading for the replay (round 59's numbers: combo-press-in-stop=cast, the cooldown from the placed start)
 //   --list    a line per pair inside a stop
 // Round 59 under `cast`: 906 combo pairs, 17 early (slack below −1 frame), 9 of the 17 with the first cast inside
