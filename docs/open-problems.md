@@ -661,12 +661,13 @@ play (`npm run smoke`).
 the teams' losses at round 55 were their lists', not the order's. Both Typhoeus lists never pressed Liino's combo,
 whose icon then held every newer icon behind it (the Kay team's combo lit and unused 79 s of 300); Ink Melt's
 "Si's battle skill, then Laevatain's combo" started behind an older icon and stalled the queue. Each list now beats
-what it played under `free` (docs/teams/). **Still open (simulation only):** the rule driver's `combo` cue is lit
-while an older icon holds the combo back, so a sequence's first press can start with no combo to follow (a guard
-"no other combo lit" fixes Ink Melt's, but costs the Kay team's rule 6 1.1%); and checkRuleRun
-(planning/policydiag.ts) calls Arcane's combo a cut of her own `gloompurger_array` where the array goes on into
-`gloompurge_arcana` (the controlled operator's second Final Strike), so tests/policy-stepping can't take the Kay
-team yet.
+what it played under `free` (docs/teams/). Fixed in round 59 (docs/journal/, round 59 agent C): the `combo` cue
+holds only for the combo the shared key fires next (its reaction delay from the icon's coming up), and
+checkRuleRun's false cut of Arcane's array (the Kay team is in tests/policy-checks.test.ts). **Still possible
+(simulation only):** a sequence whose cue isn't its combo can still start behind an older icon (`efsim diagnose`
+names it); whether the HUD shows which icon the key fires next is no log's question (a player who knows the
+order sees it from when the icons came up); Ink Melt from zero plays 3.0% ± 1.2 below its round-57 number under
+the new cue (full energy +9.6%): its list was searched under the old one.
 
 ## Resources: do the replay's SP and ultimate energy allow the logged casts? (round 43, 2026-12-04; round 45)
 
