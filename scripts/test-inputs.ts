@@ -65,6 +65,11 @@
 //          can't help a merge where both sides changed engine or data code; the lever is the lead's merges)
 //        node scripts/test-inputs.ts --merges <base>..<ref> [--suite test|logs]
 //          the same, one line per merge commit in the range (git rev-list --merges)
+//        node scripts/test-inputs.ts --log-reach [--since <ref>] [--at <ref>]
+//          whether a change reaches the pending logs' check (logCheckKey: tests/slow/logs-pending-*'s input keys,
+//          snapshots' outputs left out, the same at --since, default the merge base with main, and --at, default HEAD:
+//          commit first), and if so why (round 60, the round-59-rule-driver report point 3: a planning/ change paid
+//          snapshots' pending step); snapshots:update reads the same key to copy that step's files from a kept run
 //        node scripts/test-inputs.ts --keys [--at <ref>] [--suite test|logs]   each test file's key (JSON lines)
 
 import { execFileSync, spawnSync } from "node:child_process";
@@ -439,8 +444,8 @@ function sharedLines(tree: Tree): string[] {
 }
 
 /** Each test file's key at a tree. */
-export function inputKeys(tree: Tree, files: readonly string[], graph = new ImportGraph(tree), leftOut: readonly string[] = [], scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS): InputKey[] {
-  const shared = sharedLines(tree);
+export function inputKeys(tree: Tree, files: readonly string[], graph = new ImportGraph(tree), leftOut: readonly string[] = [], scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS, sharedOut: (path: string) => boolean = () => false): InputKey[] {
+  const shared = sharedLines(tree).filter((l) => !sharedOut(l.slice(0, l.lastIndexOf(":"))));
   const md = [...tree.blobs].filter(([p]) => !p.includes("/") && p.endsWith(".md")).map(([p, id]) => `${p}:${id}`).sort();
   return files.map((file) => {
     const closure = [...graph.closure(file)].sort();
@@ -672,6 +677,78 @@ export function movedLogTestLines(keys: readonly string[], root = ROOT): string[
   return fixtureTestLines(fixtureTests(tests, ids, text), `Test files naming the ${ids.length} development log(s) this run moved (a describing key counts; test-inputs.ts --fixtures)`);
 }
 
+/**
+ * The pending logs' check's test files (tests/slow/logs-pending-*.test.ts): the log check of every pending and
+ * hold-out log, the step of snapshots:update that takes most of its time.
+ */
+export const logCheckTests = (tree: Pick<Tree, "blobs">): string[] => [...tree.blobs.keys()].filter((p) => /^tests\/slow\/logs-pending[^/]*\.test\.ts$/.test(p)).sort();
+
+/** What snapshots:update writes (scripts/snapshots.ts): a regeneration's outputs, never its inputs, so left out of its keys. */
+export const SNAPSHOT_OUTPUTS = ["tests/snapshots", "docs/accuracy.md", "tests/slow/pending-costs.json"] as const;
+
+/**
+ * The log check's reach (round 60, the round-59-rule-driver report point 3: a change to packages/engine/src/planning/
+ * alone paid the pending logs' step of snapshots:update, 26 minutes of queue and 410 s): the pending logs' test files'
+ * input keys (their import closures name by name through the barrels, so `@efsim/engine`'s re-export of planning/
+ * reaches no log check that imports none of its names; the shared inputs; the folders they read), snapshots' own
+ * outputs left out, hashed together. The same at two trees: nothing a change touched is read by the log check, as
+ * far as premerge's per-file reuse sees (a path built at run time from pieces is what it can't see: --fresh).
+ */
+export function logCheckKey(tree: Tree, graph = new ImportGraph(tree)): { readonly key: string; readonly keys: readonly InputKey[] } {
+  const keys = inputKeys(tree, logCheckTests(tree), graph, SNAPSHOT_OUTPUTS, SOURCE_SCANS, notReadByLogCheck);
+  const h = createHash("sha256").update("log check v1\n");
+  for (const k of keys) h.update(`${k.file} ${k.key}\n`);
+  return { key: h.digest("hex").slice(0, 32), keys };
+}
+
+/**
+ * The shared inputs (non-TypeScript files under packages/, tests/, scripts/) the log-check key leaves out: Markdown and
+ * the probes, which snapshots.ts codeKey already leaves out as read by no snapshot (NOT_READ).
+ */
+export const notReadByLogCheck = (path: string) => path.endsWith(".md") || path.startsWith("scripts/probes/");
+
+/** --log-reach: whether the log check reads the same inputs at two trees (logCheckKey), and if not why (keyReasons, the files' reasons joined; the shared inputs by path). */
+export function logReach(base: Tree, now: Tree): { readonly same: boolean; readonly reasons: readonly string[] } {
+  const [a, b] = [logCheckKey(base), logCheckKey(now)];
+  if (a.key === b.key) return { same: true, reasons: [] };
+  const before = new Map(a.keys.map((k) => [k.file, k]));
+  const reasons = new Set<string>();
+  const shared = (t: Tree) => new Set(sharedLines(t).filter((l) => !notReadByLogCheck(l.slice(0, l.lastIndexOf(":")))));
+  const [sa, sb] = [shared(base), shared(now)];
+  const sharedMoved = [...new Set([...sa].filter((l) => !sb.has(l)).concat([...sb].filter((l) => !sa.has(l))).map((l) => l.slice(0, l.lastIndexOf(":"))))];
+  for (const k of b.keys) {
+    const was = before.get(k.file);
+    for (const r of was ? keyReasons(was, k, base, now) : [`new test file ${k.file}`]) if (r !== "shared") reasons.add(r);
+  }
+  for (const p of sharedMoved) reasons.add(`shared ${p}`);
+  for (const k of a.keys) if (!b.keys.some((x) => x.file === k.file)) reasons.add(`test file gone ${k.file}`);
+  return { same: false, reasons: [...reasons].sort() };
+}
+
+/**
+ * The files of snapshots' outputs the pending logs' check reads (tests/slow/pending.ts: its two Snapshot files;
+ * scripts/accuracy.ts: VERIFIED, PENDING, HOLDOUT; tests/logverdicts.ts shard: the costs; the scoreboard, kept for
+ * safety): tests/test-inputs.test.ts "names no other snapshot file" fails for a closure that names another.
+ */
+export const LOG_CHECK_READS = ["tests/snapshots/log-verdicts.json", "tests/snapshots/log-verdicts-pending.json", ["tests/snapshots/log-verdicts", "holdout.json"].join("-"), "tests/slow/pending-costs.json", "docs/accuracy.md"] as const;
+
+/**
+ * Each pending log test file's narrow key (round 60, the round-59-rule-driver report point 3: premerge ran the log
+ * suite again after a planning/ change, since an example's total moved tests/snapshots/examples.json, a file of a
+ * folder its key reads whole): its logCheckKey input key and the blobs of LOG_CHECK_READS. premerge reuses a pass at
+ * either key (fileReuse) and keeps both.
+ */
+export function logCheckFileKeys(tree: Tree, graph = new ImportGraph(tree)): Map<string, string> {
+  const reads = LOG_CHECK_READS.map((p) => `${p}:${tree.blobOf(p)}`).join("\n");
+  return new Map(logCheckKey(tree, graph).keys.map((k) => [k.file, `logcheck:${createHash("sha256").update(`${k.key}\n${reads}`).digest("hex").slice(0, 32)}`]));
+}
+
+/** --log-reach's lines. */
+export function logReachLines(r: ReturnType<typeof logReach>, since: string, at: string): string[] {
+  if (r.same) return [`log reach: none: the pending logs' check reads the same inputs at ${at} as at ${since} (tests/slow/logs-pending-*: their closures name by name, the shared inputs, the folders they read; snapshots' outputs left out): snapshots:update copies their files from a kept run of these inputs, and premerge reuses a pass at their keys`];
+  return [`log reach: the change reaches the pending logs' check (${r.reasons.length} reason(s)): snapshots:update runs its pending step`, ...r.reasons.slice(0, 30).map((x) => `  ${x}`), ...(r.reasons.length > 30 ? [`  … ${r.reasons.length - 30} more`] : [])];
+}
+
 /** Why two keys of a file differ: the closure files whose blob changed or that joined/left, the shared inputs, the folders. */
 export function keyReasons(a: InputKey, b: InputKey, ta: Tree, tb: Tree): string[] {
   const out: string[] = [];
@@ -839,12 +916,18 @@ async function main(argv: readonly string[]): Promise<number> {
     for (const m of merges) process.stdout.write(`  ${mergeLine(m, mergeRerun(m, suite))}\n`);
     return 0;
   }
+  if (argv.includes("--log-reach")) {
+    const since = opt("since") ?? mainMergeBase();
+    const at = opt("at") ?? "HEAD";
+    for (const l of logReachLines(logReach(treeAt(since), treeAt(at)), since.slice(0, 9), at)) process.stdout.write(l + "\n");
+    return 0;
+  }
   if (argv.includes("--keys")) {
     const tree = treeAt(opt("at") ?? "HEAD");
     for (const k of inputKeys(tree, suiteFiles(tree, suite))) process.stdout.write(JSON.stringify({ file: k.file, key: k.key, files: k.closure.length, folders: k.folders }) + "\n");
     return 0;
   }
-  process.stderr.write("usage: node scripts/test-inputs.ts --related <file…> | --changed <refA> <refB> | --merge <commit> | --merges <base>..<ref> | --keys (--help)\n");
+  process.stderr.write("usage: node scripts/test-inputs.ts --related <file…> | --changed <refA> <refB> | --merge <commit> | --merges <base>..<ref> | --log-reach | --keys (--help)\n");
   return 2;
 }
 

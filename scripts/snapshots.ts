@@ -41,6 +41,16 @@
 // stat, accuracy --compare, the tests naming a changed log, these under the lock). A docs, journal, probe or script
 // commit, or a merge of a main whose code the suites read the same, costs seconds. --fresh runs anyway.
 //
+// The pending logs' step alone (round 60, the round-59-rule-driver report point 3: a change only to
+// packages/engine/src/planning/, the CLI, an example's rules and tests paid that step, a 26-minute queue and 410 s, for
+// "No log's verdicts moved"): each kept run also records the pending logs' check's own input key (test-inputs.ts
+// logCheckKey: tests/slow/logs-pending-*'s import closures name by name through the barrels, the shared inputs and
+// the folders they read; this run's outputs, Markdown and the probes left out). A run whose whole key no kept run
+// has, but whose pending key one has, copies that run's pending and hold-out files from the object store (bytes, never
+// read) in place of the step, with a line naming the run, and runs the other suites as always: a change the log check
+// doesn't read pays seconds there. `node scripts/test-inputs.ts --log-reach` says whether a change reaches it and why.
+// --fresh runs the step.
+//
 // Usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [--fresh] [ref]     (several minutes: the pending logs' checks run in full)
 //   --costs   also rewrite tests/slow/pending-costs.json (the pending logs' check times that balance the test:logs
 //             shards): machine- and load-dependent, so only when rebalancing, on a quiet machine
@@ -60,7 +70,7 @@ import { fileURLToPath } from "node:url";
 import { addedKeysOnly, allLogs, changedLogs, readSnapshots, snapshotShares, snapshotsAt } from "./accuracy.ts";
 import { doneJob, type Runner } from "./done-line.ts";
 import { GAVE_UP, runLockedAsync, testLockFile } from "./testlock.ts";
-import { ImportGraph, inputKeys, treeAt } from "./test-inputs.ts";
+import { ImportGraph, inputKeys, logCheckKey, SNAPSHOT_OUTPUTS, treeAt } from "./test-inputs.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -119,7 +129,10 @@ function devFixturesArgs(text: string): string[] {
 }
 
 /** The paths this run writes itself, left out of codeKey. */
-const OWN_OUTPUTS = ["tests/snapshots", "docs/accuracy.md", "tests/slow/pending-costs.json"];
+const OWN_OUTPUTS: readonly string[] = SNAPSHOT_OUTPUTS;
+/** The pending logs' step's two files (tests/slow/pending.ts writes them): the pending logs' and the hold-outs'. */
+const MEASURED_FILES_PENDING = "log-verdicts-pending.json";
+const MEASURED_FILES_HOLDOUT = "log-verdicts-holdout.json";
 /** Paths no snapshot reads, left out of codeKey too: the docs (docs/tried/'s diffs among them), Markdown, the probes. */
 const NOT_READ = ["docs", "scripts/probes", "scratch"];
 
@@ -212,7 +225,7 @@ export function measureMoved(measured: Pick<ReturnType<typeof codeKey>, "paths">
 /** The record a complete measure leaves beside its snapshot files (measure.ts writes it): the code it measured, as codeKeyAt gives it. */
 export const MEASURED_CODE = "measured-code.json";
 /** The log verdict files a measure writes as the snapshots would hold them. */
-const MEASURED_FILES = { verified: "log-verdicts.json", pending: "log-verdicts-pending.json", holdout: "log-verdicts-holdout.json" } as const;
+const MEASURED_FILES = { verified: "log-verdicts.json", pending: MEASURED_FILES_PENDING, holdout: MEASURED_FILES_HOLDOUT } as const;
 
 /** A complete measure's directory read for --from-measure: its code's key and paths, or why it can't be used. */
 export function measuredCode(dir: string): { readonly key: string; readonly paths: ReadonlyMap<string, string>; readonly commit: string; readonly label: string } | { readonly problem: string } {
@@ -306,10 +319,25 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
       },
     },
   ];
+  // The pending logs' step from a kept run of the same inputs (round 60, the round-59-rule-driver report point 3: a
+  // change only to planning/ paid this step, 410 s after a 26-minute queue, for "No log's verdicts moved"): the files
+  // copied from the object store as bytes (the hold-out file never read), the suites run as always.
+  const pendingKey = costs || fromMeasure || process.env[FRESH_ENV] ? undefined : process.env[PENDING_ENV];
+  const keptStep = pendingKey ? keptPending(pendingKey) : undefined;
+  const keptPendingSteps = (kept: KeptRun): { command: string[]; inline: () => number }[] => [
+    {
+      command: ["(copy the pending and hold-out files of a kept run of the same inputs)"],
+      inline: () => {
+        for (const p of PENDING_STEP_FILES) writeFileSync(join(stage, basename(p)), execFileSync("git", ["cat-file", "blob", kept.files[p] as string], { cwd: ROOT, maxBuffer: 512 << 20 }));
+        process.stdout.write(`snapshots: the pending logs' check reads the same inputs as the run of ${new Date(kept.at).toISOString().slice(0, 16)} in ${kept.worktree} (test-inputs.ts logCheckKey: node scripts/test-inputs.ts --log-reach says why): its pending and hold-out files copied, the pending logs' step skipped (--fresh runs it)\n`);
+        return 0;
+      },
+    },
+  ];
   const steps: { command: string[]; env?: NodeJS.ProcessEnv; inline?: () => number }[] = [
     { command: ["npx", "vitest", "run", ...reporters(), ...SUITES], env: update },
     // With --costs: the pending logs' check times, for balancing the shards (scripts/pending-costs.ts).
-    ...(fromMeasure ? fromMeasureSteps(fromMeasure) : [{ command: ["npx", "vitest", "run", "--config", "vitest.logs.config.ts", ...reporters(), ...(costs ? ["--reporter=json", `--outputFile.json=${report}`] : []), "tests/slow/logs-pending"], env: update }]),
+    ...(fromMeasure ? fromMeasureSteps(fromMeasure) : keptStep ? keptPendingSteps(keptStep) : [{ command: ["npx", "vitest", "run", "--config", "vitest.logs.config.ts", ...reporters(), ...(costs ? ["--reporter=json", `--outputFile.json=${report}`] : []), "tests/slow/logs-pending"], env: update }]),
     { command: ["(publish the staged snapshot files into tests/snapshots/)"], inline: () => publishStaged(stage, SNAPSHOTS, snapshotFiles) },
     { command: ["node", "scripts/accuracy.ts", "--write"] },
     ...(costs ? [{ command: ["node", "scripts/pending-costs.ts", report] }] : []),
@@ -342,7 +370,7 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
   restored = true; // kept from here on
   rmSync(backup, { recursive: true, force: true });
   const inputs = process.env[INPUTS_ENV];
-  if (inputs && !costs) keepRun(inputs);
+  if (inputs && !costs) keepRun(inputs, process.env[PENDING_ENV]);
   process.stdout.write(`\nsnapshots: regenerated. Changes against ${ref}:\n`);
   return regenerated(ref, run);
 }
@@ -383,6 +411,10 @@ async function regenerated(ref: string, run: Runner, locked = false): Promise<nu
 
 /** The environment variable carrying the queued run's input key (snapshotInputs) to the run under the lock. */
 const INPUTS_ENV = "EFSIM_SNAPSHOTS_INPUTS";
+/** The environment variable carrying the pending logs' check's key (pendingInputs) to the run under the lock. */
+const PENDING_ENV = "EFSIM_SNAPSHOTS_PENDING_INPUTS";
+/** Set for a --fresh run (main drops the flag before it runs itself under the lock): the pending step runs, nothing reused. */
+const FRESH_ENV = "EFSIM_SNAPSHOTS_FRESH";
 /** The test files a run regenerates the snapshots with: the suites and the pending logs' step. */
 const inputFiles = (blobs: ReadonlyMap<string, string>) => [...SUITES, ...[...blobs.keys()].filter((p) => p.startsWith("tests/slow/logs-pending") && p.endsWith(".test.ts")).sort()];
 
@@ -419,10 +451,47 @@ interface KeptRun {
   readonly files: Readonly<Record<string, string>>;
   readonly at: number;
   readonly worktree: string;
+  /** The pending logs' check's own input key (test-inputs.ts logCheckKey; round 60): its files reused by a run whose key differs elsewhere. */
+  readonly pending?: string;
 }
 
-/** Keeps a full run's files (as blobs in the object store) under its input key. */
-function keepRun(key: string): void {
+/**
+ * The pending logs' check's input key (test-inputs.ts logCheckKey) when the tree's code is HEAD's, else undefined
+ * (round 60, the round-59-rule-driver report point 3).
+ */
+export function pendingInputs(root = ROOT): string | undefined {
+  try {
+    if (codeKey(root).key !== codeKeyAt("HEAD", root).key) return undefined;
+    return logCheckKey(treeAt("HEAD", root)).key;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The snapshot files the pending logs' step writes, by path (a kept run's `files` keys). */
+export const PENDING_STEP_FILES = [`tests/snapshots/${MEASURED_FILES_PENDING}`, `tests/snapshots/${MEASURED_FILES_HOLDOUT}`] as const;
+
+/**
+ * The latest kept run whose pending logs' check read these inputs (KeptRun.pending) and whose pending-step files are
+ * still in the object store (`present`: git cat-file -e), or undefined: its files are this code's pending step's, byte
+ * for byte, as a regeneration from an empty stage writes them (round 60, the round-59-rule-driver report point 3).
+ */
+export function keptPending(pending: string, file = runsFile(), present: (id: string) => boolean = (id) => spawnSync("git", ["cat-file", "-e", id], { cwd: ROOT }).status === 0): KeptRun | undefined {
+  if (!file || !existsSync(file)) return undefined;
+  let found: KeptRun | undefined;
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    try {
+      const r = line ? (JSON.parse(line) as KeptRun) : undefined;
+      if (r?.pending === pending && PENDING_STEP_FILES.every((p) => r.files[p] !== undefined && present(r.files[p]))) found = r;
+    } catch {
+      // a line being written
+    }
+  }
+  return found;
+}
+
+/** Keeps a full run's files (as blobs in the object store) under its input key, and the pending logs' check's key. */
+function keepRun(key: string, pending?: string): void {
   const file = runsFile();
   if (!file) return;
   const files: Record<string, string> = {};
@@ -431,7 +500,7 @@ function keepRun(key: string): void {
     if (r.status !== 0) return;
     files[p] = r.stdout.trim();
   }
-  appendFileSync(file, JSON.stringify({ key, files, at: Date.now(), worktree: basename(ROOT) } satisfies KeptRun) + "\n");
+  appendFileSync(file, JSON.stringify({ key, files, at: Date.now(), worktree: basename(ROOT), ...(pending ? { pending } : {}) } satisfies KeptRun) + "\n");
 }
 
 /** The latest kept run of a key, if any. */
@@ -520,6 +589,11 @@ async function main(argv: string[]): Promise<number> {
     const k = codeKey();
     const inputs = snapshotInputs();
     if (inputs) process.env[INPUTS_ENV] = inputs;
+    // The pending logs' check's own key (round 60): kept with the run, and its step's files taken from a kept run of
+    // the same key unless --fresh (or --costs, --from-measure: their own pending step).
+    const pending = pendingInputs();
+    if (pending) process.env[PENDING_ENV] = pending;
+    if (fresh) process.env[FRESH_ENV] = "1";
     const keyFile = join(mkdtempSync(join(tmpdir(), "efsim-snapshots-code-")), "queued.json");
     writeFileSync(keyFile, JSON.stringify({ key: k.key, paths: [...k.paths] }));
     process.env[QUEUED_ENV] = keyFile;

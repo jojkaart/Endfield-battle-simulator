@@ -49,6 +49,10 @@
 //   names; kept per file in efsim-test-file-passes.jsonl) isn't run again: after a docs or journal commit about 30 of
 //   the 288 files run (those reading docs), after a merge of main the files that reach both sides' changes. The step
 //   runs the other files by name; the table says how many it took from earlier passes. --no-reuse runs them all.
+//   The pending logs' check's files (tests/slow/logs-pending-*) are kept and reused at a narrow key too (round 60,
+//   the round-59-rule-driver report point 3: test-inputs.ts logCheckFileKeys, tests/snapshots read by the files the
+//   check names, LOG_CHECK_READS, Markdown and the probes left out), so a change that moves only an example's
+//   snapshot, a doc or a probe doesn't run them again (`node scripts/test-inputs.ts --log-reach` says why or why not).
 //
 // Usage: node scripts/premerge.ts [base] [--keep-going] [--no-reuse] [--budget <min>]   (base: main by default;
 //                                                                   scripts/premerge.sh does the same)
@@ -67,7 +71,7 @@ import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
 import { printHelp } from "./usage.ts";
 import { doneJob, PARTIAL, type Runner } from "./done-line.ts";
 import { holdLock, lockHistory, queueEstimate, recordedMs, type LockHold, type Past } from "./testlock.ts";
-import { inputKeys, readFilePasses, recordFilePasses, suiteFiles, testFilePassesFile, treeAt, type InputKey, type SuiteName } from "./test-inputs.ts";
+import { inputKeys, logCheckFileKeys, readFilePasses, recordFilePasses, suiteFiles, testFilePassesFile, treeAt, type FilePass, type InputKey, type SuiteName } from "./test-inputs.ts";
 import { latestTimes, premergeFlag, readTimes, timesFile, type Suite, type TimesRecord } from "./test-times.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -415,7 +419,7 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
   // Kept only when the tree was clean before and is the same after (nothing edited while it ran).
   if (ok && tree && cleanTree() === tree) {
     recordPass(passesFile(), { step: step.name, tree, at: Date.now(), worktree: basename(ROOT) });
-    if (files) recordFilePasses(testFilePassesFile(), files.todo.map((k) => ({ file: k.file, key: k.key, at: Date.now(), worktree: basename(ROOT) })));
+    if (files) recordFilePasses(testFilePassesFile(), filePassRecords(files.todo, files.narrow, Date.now(), basename(ROOT)));
   }
   return { step: step.name, ok, seconds, note, ...(partial ? { partial } : {}) };
 }
@@ -444,23 +448,34 @@ export const holdLabel = (plans: readonly StepPlan[]): string => `suites ${plans
  * A suite's files at HEAD with their input keys (scripts/test-inputs.ts), those without a pass at their key (`todo`),
  * and when the latest pass taken was kept; undefined when the keys can't be worked out (the step then runs whole).
  */
-export function fileReuse(suite: SuiteName, root = ROOT): { readonly all: number; readonly todo: readonly InputKey[]; readonly keys: readonly InputKey[]; readonly latest: string } | undefined {
+export function fileReuse(suite: SuiteName, root = ROOT): { readonly all: number; readonly todo: readonly InputKey[]; readonly keys: readonly InputKey[]; readonly latest: string; readonly narrow: ReadonlyMap<string, string> } | undefined {
   try {
     const tree = treeAt("HEAD", root);
     const keys = inputKeys(tree, suiteFiles(tree, suite));
+    // The pending logs' check's files also by their narrow key (round 60: test-inputs.ts logCheckFileKeys).
+    const narrow = suite === "logs" ? logCheckFileKeys(tree) : new Map<string, string>();
     const passes = readFilePasses(testFilePassesFile(root));
     let latest = 0;
     let where = "";
     const todo = keys.filter((k) => {
-      const p = passes.get(k.file)?.get(k.key);
+      const n = narrow.get(k.file);
+      const p = passes.get(k.file)?.get(k.key) ?? (n !== undefined ? passes.get(k.file)?.get(n) : undefined);
       if (p && p.at > latest) [latest, where] = [p.at, p.worktree];
       return !p;
     });
-    return { all: keys.length, todo, keys, latest: latest ? `${new Date(latest).toISOString().slice(0, 16)} in ${where}` : "none" };
+    return { all: keys.length, todo, keys, latest: latest ? `${new Date(latest).toISOString().slice(0, 16)} in ${where}` : "none", narrow };
   } catch (e) {
     process.stderr.write(`premerge: the test files' inputs weren't worked out (${e instanceof Error ? e.message.split("\n")[0] : String(e)}): the whole suite runs\n`);
     return undefined;
   }
+}
+
+/** The passes a suite's run keeps: each file at its key, and a pending log test file at its narrow key too (logCheckFileKeys). */
+export function filePassRecords(todo: readonly InputKey[], narrow: ReadonlyMap<string, string>, at: number, worktree: string): FilePass[] {
+  return todo.flatMap((k) => {
+    const n = narrow.get(k.file);
+    return [{ file: k.file, key: k.key, at, worktree }, ...(n !== undefined ? [{ file: k.file, key: n, at, worktree }] : [])];
+  });
 }
 
 export function table(outcomes: readonly Outcome[]): string {
