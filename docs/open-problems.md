@@ -632,7 +632,8 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
      hold-outs. The presses `shut` closes follow a trigger in the cooldown's last seconds: in eight logs scanned
      (0c14, 1a77, 1cd1, 207f, 2ffa, 3f78, 4360, 4d60; scratch, windowHistory) 12 such presses, their trigger 0.03–2.0 s
      before the replay's cooldown end (median 0.85 s), 6 of them pressed before that end. Typhoeus's nine (item 5)
-     are among them. The logs disagree, 87 presses against 47, so the reading stays `trigger`
+     are among them. For the simulation the reading weighs heavily: the teams' sustained DPS under `shut` is 1.6–11.6%
+     lower (Estella −11.6% full, Ink Melt −1.6% zero; team-ab --variant, 32 seeds). The logs disagree, 87 presses against 47, so the reading stays `trigger`
      and [test 128](in-game-tests.md#test-128) asks the game.
    - **58 others.** 17 rows are Liino's windows from a teammate's reaction or consumption in her stance, never
      pressed (item 6: her players leave them; under first-in-first-out an unused icon would block the queue, so

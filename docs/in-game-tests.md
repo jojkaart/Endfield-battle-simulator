@@ -3589,7 +3589,9 @@ These presses are spread over 19 operators and 37 fights. Under FIFO the older i
 window. Their trigger came in the cooldown's last seconds (in eight logs scanned, 12 presses: 0.03–2.0 s before
 the replay's cooldown end, 6 of them pressed before that end). Typhoeus has nine such presses, each with a Sign at 8 in her cooldown's last 0.2–7 s and no new
 Sign after. The logs can't tell whether those cooldowns end earlier than the replay's, or whether a late trigger
-is kept. Test 127's Signs came early in her cooldown, so they can't separate the two readings either.
+is kept. Test 127's Signs came early in her cooldown, so they can't separate the two readings either. The answer
+moves every team's numbers: under `shut` the simulated teams lose 1.6–11.6% of their sustained DPS (Estella's team
+the most).
 **How:** Arclight on a dummy, her ultimate first (its forced Electrification lights her combo). Use her combo as soon
 as it lights. About 2 s later (inside its 3 s cooldown) use her battle skill: its extra Electric attack consumes
 the dummy's Electrification, which is her combo trigger. Then only basic attacks, nobody applying Electric. Does her

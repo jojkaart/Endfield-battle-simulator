@@ -780,7 +780,9 @@ inside the cooldown, 31 and 18 hits worse).
   87.4% (2ffa 370 → 369), hold-outs plain 76.1% unchanged, mean |damage error| 2.5 → 2.4%, one hold-out better,
   abfd mixed (plain 417 → 414, damage 3.1 → 0.9%). Shut presses went from 20 to 67 of 1202 in the development logs,
   10 → 26 of 566 in the hold-outs, and 43 → 51 in the earlier pending logs. The press-order line of `zmdlogs gates
-  --all` went from 231 to 167 presses with an older icon up. The presses `shut` closes follow a trigger inside the
+  --all` went from 231 to 167 presses with an older icon up. The teams' sustained DPS under `shut` (`node
+  scripts/team-ab.ts --variant combo-window-cooldown=shut`, 32 seeds, at fccd520): Estella −11.6% full / −9.9%
+  zero, Ink Melt −6.3 / −1.6%, Typhoeus-Kay −6.4 / −4.0%, Typhoeus-Perlica −4.6 / −5.6%. The presses `shut` closes follow a trigger inside the
   cooldown's last seconds (Typhoeus's nine among them), so the logs don't decide: the default stays `trigger` and
   [test 128](../in-game-tests.md#test-128) asks the game.
 - `trigger`: development shut presses 92 → 31 of 1202, hold-outs 60 → 23 of 566; plain unchanged (development 87.1%,
