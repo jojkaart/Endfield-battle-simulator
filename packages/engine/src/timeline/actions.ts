@@ -190,16 +190,18 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
           refuse("perCast", `${st.triggerState[castKey]?.count ?? 0} of at most ${t.maxPerCast} for cast ${cast}`);
           continue;
         }
-        const panel = panelAt(ctx, owner, e.frame);
-        const ec = evalContext(ctx.data, b, panel, triggerSkillId(owner, t), triggerSituation(ctx, owner, atEvent, e));
-        if (t.if && !decide(t.if, ec)) {
-          refuse("if", JSON.stringify(failingLeaf(t.if, ec)));
+        // Its condition, chance and cooldown read the situation at the event; a trigger with none of them doesn't
+        // work it out (round 57: most don't, and two situations per firing were a tenth of this function).
+        let atEventEc: EvalContext | undefined;
+        const ec = () => (atEventEc ??= evalContext(ctx.data, b, panelAt(ctx, owner, e.frame), triggerSkillId(owner, t), triggerSituation(ctx, owner, atEvent, e)));
+        if (t.if && !decide(t.if, ec())) {
+          refuse("if", JSON.stringify(failingLeaf(t.if, ec())));
           continue;
         }
         if (t.chance !== undefined) {
           const roll = draw(ctx, st, "chance");
           st = roll.state;
-          const passed = roll.value < evaluate(t.chance, ec);
+          const passed = roll.value < evaluate(t.chance, ec());
           if (ctx.replayed) st = { ...st, rolls: [...(st.rolls ?? []), { frame: e.frame, owner, trigger: t.id, kind: "chance", outcome: passed ? 1 : 0 }] };
           if (!passed) {
             refuse("chance", `rolled ${roll.value.toFixed(3)}`);
@@ -207,7 +209,7 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
           }
         }
         if (watched) st = { ...st, triggerFirings: [...(st.triggerFirings ?? []), { frame: e.frame, owner, trigger: t.id, event: firingLabel(e) }] };
-        const cooldown = t.cooldown === undefined ? 0 : Math.round(evaluate(t.cooldown, ec) * FPS);
+        const cooldown = t.cooldown === undefined ? 0 : Math.round(evaluate(t.cooldown, ec()) * FPS);
         // A cooldown on the world's clock (KitTrigger.cooldownClock; engine assumption trigger-cooldowns) is held by
         // every later stop and hold (clock.ts shiftTriggerCooldowns) and, started inside a running one, by the rest of
         // it, as a buff created then is (buff-in-stop).
