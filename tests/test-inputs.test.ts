@@ -1,8 +1,10 @@
 // scripts/test-inputs.ts: a test file's inputs (its closure name by name through barrels, the folders it names) and
 // the key premerge reuses a file's pass by (round 36, the lead's lock theme).
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, logIdsOf, mergeLine, mergeRerunOf, namedSplit, namesWord, pathReaders, relatedTests, runCommands, suiteFiles, SUITES, type Tree } from "../scripts/test-inputs.ts";
+import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, logIdsOf, mergeLine, mergeRerunOf, namedSplit, namesWord, pathReaders, relatedTests, runCommands, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, type Tree } from "../scripts/test-inputs.ts";
+import { REGISTRY_CHECKS, registryChecks } from "../scripts/lint-changed.ts";
 import { exampleReadersOf, inSmoke, keptMovedLines, keptMoves, queueLines, relatedLines } from "../scripts/smoke.ts";
 
 function tree(files: Record<string, string>, folders: Record<string, string> = {}): Tree {
@@ -262,5 +264,43 @@ describe("smoke: the logs a kept measure of its code moved (keptMoves)", () => {
 
   it("says nothing where the code is the merge base's own", () => {
     expect(keptMovedLines("HEAD", "HEAD")).toEqual({ lines: [], tests: [] });
+  });
+});
+
+// Round 60 (the round-59-cooldowns report point 1): tests/stops-source.test.ts lists packages/logs/src and counts
+// `.slowdowns` reads as text, so no import reached it from a changed file, and it failed only in premerge.
+describe("the source-scan tests' registry (lint-changed.ts REGISTRY_CHECKS, test-inputs.ts SOURCE_SCANS)", () => {
+  /** A test that lists a folder: readdirSync or globSync. */
+  const LISTS = /\b(?:readdirSync|globSync)\(/;
+  /** A string literal naming packages/ or a folder under it (no file extension): what a scan lists. */
+  const PACKAGES_FOLDER = /["'`](?:\.\.\/|\.\/)*packages(?:\/[\w-]+)*\/?["'`]/;
+  /** Tests that list a packages/ folder without reading the repository's own sources, each with why. */
+  const NOT_SCANS: Record<string, string> = {
+    "tests/test-inputs.test.ts": "the registry's own check: its packages/ paths are synthetic trees' and REGISTRY_CHECKS' (this test)",
+  };
+
+  it("registers every test that lists a packages/ folder and reads it as text, with the tree it reads", () => {
+    const root = join(import.meta.dirname, "..");
+    const tests = [...readdirSync(join(root, "tests")).map((f) => `tests/${f}`), ...readdirSync(join(root, "tests/slow")).map((f) => `tests/slow/${f}`)].filter((f) => f.endsWith(".test.ts")).sort();
+    const scans = tests.filter((f) => {
+      const text = readFileSync(join(root, f), "utf8");
+      return LISTS.test(text) && PACKAGES_FOLDER.test(text);
+    });
+    expect(scans.length).toBeGreaterThan(8);
+    // A whole-file or `scan` entry (SOURCE_SCANS), or one run for a file added there (lead-files' family check).
+    const unregistered = scans.filter((f) => !NOT_SCANS[f] && !REGISTRY_CHECKS.some((c) => c.test === f && (c.added || SOURCE_SCANS.has(f)) && c.files.some((p) => p.startsWith("packages/"))));
+    expect(unregistered, "a test that lists a packages/ folder and reads its files: add it to scripts/lint-changed.ts REGISTRY_CHECKS with the trees it reads (names \".\", or `scan: true` beside a test name), so lint:changed and test-inputs.ts --related run it on a change there; or to NOT_SCANS here with why").toEqual([]);
+    expect(Object.keys(NOT_SCANS).filter((f) => !scans.includes(f)), "a NOT_SCANS entry that no longer lists a packages/ folder").toEqual([]);
+  });
+
+  it("runs the scan of a changed tree, and keys the scan test by it", () => {
+    expect(registryChecks(["packages/logs/src/replayrun.ts"]).map((c) => c.test)).toEqual(expect.arrayContaining(["tests/stops-source.test.ts", "tests/cast-event-readers.test.ts", "tests/enemy-readers.test.ts", "tests/stage-factor-readers.test.ts", "tests/answer-cache.test.ts"]));
+    expect(registryChecks(["packages/data/kits/operators/chr_0035_liino.json"]).map((c) => c.test)).toContain("tests/kit-edit.test.ts");
+    expect(SOURCE_SCANS.get("tests/zmdlogs-move.test.ts")).toEqual(["packages/cli/src/commands/zmdlogs/"]);
+    // A test of several scan entries reads every one's trees; an entry with a test name, unmarked, isn't a scan.
+    const merged = sourceScans([...REGISTRY_CHECKS, { files: ["docs/x.md"], test: "tests/stops-source.test.ts", names: "." }]);
+    expect(merged.get("tests/stops-source.test.ts")).toEqual(["packages/logs/src/", "docs/x.md"]);
+    expect(SOURCE_SCANS.get("tests/answer-cache.test.ts")).toEqual(["packages/logs/src/", "packages/engine/src/", "packages/data/src/"]);
+    expect(SOURCE_SCANS.has("tests/engine-assumptions.test.ts")).toBe(false);
   });
 });

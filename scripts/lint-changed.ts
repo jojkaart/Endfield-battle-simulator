@@ -21,7 +21,10 @@
 // to scripts/measure-worker.ts runs tests/answer-cache.test.ts's WORKER_BLOB check (WORKER_FILES since round 46) (each had failed only a related run
 // or premerge, 20 to 36 minutes on). Round 54 (the round-52-tools report point 1): the changed project files and the
 // files importing them directly are typechecked (typecheck-scratch.ts typeErrors; vitest strips types), where no check
-// runs the whole `tsc`. Round 60 (the round-58-lock-and-test-tools report point 1): a pass writes
+// runs the whole `tsc`. Round 60 (the round-59-cooldowns report point 1): every test that lists a packages/ folder and
+// reads it as text is a REGISTRY_CHECKS entry (stops-source, cast-event-readers, enemy-readers, stage-factor-readers,
+// kit-edit, zmdlogs-move, answer-cache's importer check), and tests/test-inputs.test.ts fails for one left out. Round 60
+// (the round-58-lock-and-test-tools report point 1): a pass writes
 // scratch/lint-changed.json (bash-guard.ts LINT_PASS_FILE: each changed file's content hash, read before the checks),
 // which the guard reads before a `git commit -- <paths>` of TypeScript files: a file changed since is refused there.
 //
@@ -57,7 +60,7 @@ export function changedFiles(base: string): string[] {
  * prefixes), the test file and the tests' names (vitest -t, a regular expression). `added`: only for a file added;
  * `adding`: only when a line the diff adds to one of the files matches it (an untracked file's every line).
  */
-export const REGISTRY_CHECKS: readonly { readonly files: readonly string[]; readonly test: string; readonly names: string; readonly typecheck?: true; readonly added?: true; readonly adding?: RegExp }[] = [
+export const REGISTRY_CHECKS: readonly { readonly files: readonly string[]; readonly test: string; readonly names: string; readonly typecheck?: true; readonly added?: true; readonly adding?: RegExp; readonly scan?: true }[] = [
   {
     files: ["packages/engine/src/assumptions.ts", "packages/engine/src/replay-assumptions.ts", "docs/design/assumptions.md"],
     test: "tests/engine-assumptions.test.ts",
@@ -136,6 +139,47 @@ export const REGISTRY_CHECKS: readonly { readonly files: readonly string[]; read
     files: ["scripts/measure-worker.ts", "scripts/measure-format.ts", "scripts/measure-jobs/", "scripts/measured-records.ts", "scripts/order-meets.ts"],
     test: "tests/answer-cache.test.ts",
     names: "knows the measure worker's text",
+  },
+  // Round 60 (the round-59-cooldowns report point 1: a new `.slowdowns` read in replayrun.ts failed
+  // tests/stops-source.test.ts only in premerge, 12 minutes into its suite): every test that lists a packages/ folder
+  // and reads its files as text, with the trees it reads. tests/test-inputs.test.ts "registers every test that scans a
+  // packages/ folder" fails for a new one left out.
+  {
+    files: ["packages/logs/src/"],
+    test: "tests/stops-source.test.ts",
+    names: ".",
+  },
+  {
+    files: ["packages/logs/src/"],
+    test: "tests/cast-event-readers.test.ts",
+    names: ".",
+  },
+  {
+    files: ["packages/engine/src/", "packages/logs/src/", "packages/data/src/", "packages/cli/src/"],
+    test: "tests/enemy-readers.test.ts",
+    names: ".",
+  },
+  {
+    files: ["packages/engine/src/", "packages/logs/src/", "packages/cli/src/", "packages/data/src/", "scripts/", "tests/"],
+    test: "tests/stage-factor-readers.test.ts",
+    names: ".",
+  },
+  {
+    files: ["packages/data/kits/"],
+    test: "tests/kit-edit.test.ts",
+    names: ".",
+  },
+  {
+    files: ["packages/cli/src/commands/zmdlogs/"],
+    test: "tests/zmdlogs-move.test.ts",
+    names: "lists every module of commands/zmdlogs/",
+    scan: true,
+  },
+  {
+    files: ["packages/logs/src/", "packages/engine/src/", "packages/data/src/"],
+    test: "tests/answer-cache.test.ts",
+    names: "leaves the answer cache's own modules out",
+    scan: true,
   },
 ];
 

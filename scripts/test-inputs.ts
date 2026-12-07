@@ -18,7 +18,8 @@
 //   schemas, scripts, tools, reference, .github) or tests/snapshots adds that folder's git tree id; "docs" also adds
 //   the top-level *.md files. A prose message citing "docs/x.md" has spaces and adds nothing. fixtures/ enters as one
 //   tree id: nothing under it is listed or read here.
-// - Trees a source-scan test reads as text (SOURCE_SCANS: lint-changed.ts REGISTRY_CHECKS' whole-file entries, such as
+// - Trees a source-scan test reads as text (SOURCE_SCANS: lint-changed.ts REGISTRY_CHECKS' whole-file entries and those
+//   marked `scan`, round 60; tests/test-inputs.test.ts fails for a test listing a packages/ folder unregistered; such as
 //   tests/fixture-data.test.ts over packages/logs/src/): each prefix's git id joins that test's key, and a file under
 //   one relates it in --related (round 40, the round-36-friction-b report point 2: four new functions failed
 //   fixture-data's rule only at lint:changed, three commits on, since no import of the test reaches a new module).
@@ -101,7 +102,17 @@ async function coveredLines(files: readonly string[], since: string, at: string 
  * The tests that read source text under some trees, test → the prefixes (lint-changed.ts REGISTRY_CHECKS' entries
  * that run a whole test file for any change under them): their key and --related read the trees, not only imports.
  */
-export const SOURCE_SCANS: ReadonlyMap<string, readonly string[]> = new Map(REGISTRY_CHECKS.filter((c) => c.names === "." && !c.added).map((c) => [c.test, c.files]));
+export const SOURCE_SCANS: ReadonlyMap<string, readonly string[]> = sourceScans(REGISTRY_CHECKS);
+
+/**
+ * The trees each source-scan test reads (lint-changed.ts REGISTRY_CHECKS: an entry of the whole file, or one marked
+ * `scan`, round 60), a test of several entries their prefixes joined.
+ */
+export function sourceScans(checks: typeof REGISTRY_CHECKS): ReadonlyMap<string, readonly string[]> {
+  const out = new Map<string, string[]>();
+  for (const c of checks) if ((c.names === "." || c.scan) && !c.added) out.set(c.test, [...new Set([...(out.get(c.test) ?? []), ...c.files])]);
+  return out;
+}
 
 /** Whether a file is under one of a scan's prefixes (a prefix ending in "/" is a folder, else one file). */
 const underScan = (file: string, prefixes: readonly string[]) => prefixes.some((p) => (p.endsWith("/") ? file.startsWith(p) : file === p));
