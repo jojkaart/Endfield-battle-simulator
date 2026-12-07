@@ -565,7 +565,12 @@ windows from the replayed logs only; scripts/measured-records.ts),
 `zmdlogs gates` order lines (per operator and All operators: presses
 with an older or newer icon up; GateRow.icons) and `node
 scripts/probes/timing/combo-order.ts [--first] [--assume …]` (each press
-against the icons up, oldest-first and newest-first),
+against the icons up, oldest-first and newest-first; each press with an
+older icon up classed: inside this press's slow-down (the placement's
+order inside one stop, which the log's cast events decide, never a
+window: round 57, 27 of 28 pairs put the older press first or
+together), opened inside its cooldown, or other; a combo-window rule is
+judged on the second class only),
 BuffReplay.windowHistory / windowEvents (packages/logs
 windowhistory.ts: a combo window's whole history) and `gates --openers
 [--openers-span s]` (what could have opened a shut press's window, and
@@ -882,9 +887,12 @@ order they became available (the owner, 2026-12-05 and test 126,
 TimelineScenario.comboPriority, the game's setting, else team slot
 order, timing.ts comboRank; `free`, `stack` newest first). A replayed
 fight orders nothing (windowsAhead returns none when ctx.replayed: the
-log check's earliestStart calls reached it, round 55's c77c); the logs'
-236 of 603 presses with an older icon up are windows the replay opens
-that the game showed no icon for (open-problems "Time gates" 9). A kit
+log check's earliestStart calls reached it, round 55's c77c); of the
+logs' 235 presses with an older icon up, 90 are the placement's order
+inside one slow-down and 87 an icon opened inside its cooldown
+(open-problems "Time gates" 9); combo-window-cooldown is the reading
+with the largest team cost measured (round 57: `shut` −2 to −12%
+sustained DPS, shut presses 20 → 67): in-game test 128 decides it. A kit
 test whose hand-made rotation presses a combo with an older icon up pins
 `combo-queue: free`, saying why. A kit stack a game buff shows names it as
 `StackDef.gameBuff` (compiled against BuffData; `efsim kit`'s Stacks
