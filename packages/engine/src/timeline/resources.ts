@@ -476,7 +476,7 @@ export function castCooldowns(ctx: TimelineContext, readyAt: TimelineState["read
   const frame = castFrame + (ctx.data.skills[skill.skillId]?.timing?.startCdFrame ?? 0);
   const out = { ...readyAt };
   if (cooldownFrames > 0) out[skill.skillId] = cooldownEnd(ctx, buffs, operator, skill, frame, cooldownFrames);
-  if (skill.cooldownGroup) {
+  if (skill.cooldownGroup && skill.cooldownGroupSets !== false) {
     for (const other of ctx.kits.get(operator)?.skills ?? []) {
       if (other.cooldownGroup !== skill.cooldownGroup || other.skillId === skill.skillId) continue;
       const cd = skillCosts(ctx, operator, other.skillId, castFrame).cooldownFrames;

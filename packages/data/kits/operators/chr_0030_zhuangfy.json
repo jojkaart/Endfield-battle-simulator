@@ -2666,7 +2666,8 @@
       }
      ]
     }
-   ]
+   ],
+   "cooldownGroupSets": false
   },
   {
    "skillId": "chr_0030_zhuangfy_ultimate_skill",

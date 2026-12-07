@@ -181,6 +181,7 @@ interface RawKit {
     takesControl?: boolean;
     beside?: Predicate | true;
     cooldownGroup?: string;
+    cooldownGroupSets?: false;
     chainStep?: boolean;
     windows?: { from: number; skills?: string[]; if?: Predicate }[];
     comboWindow?: false;
@@ -1262,6 +1263,7 @@ function loadOperatorKit(data: KitData, file: string, kit: RawKit, options: KitL
       ...(s.takesControl ? { takesControl: true } : {}),
       ...(s.beside ? { beside: s.beside } : {}),
       ...(s.cooldownGroup ? { cooldownGroup: s.cooldownGroup } : {}),
+      ...(s.cooldownGroupSets === false ? { cooldownGroupSets: false as const } : {}),
       ...((s.chainStep ?? isChainStep(data, kit, s.skillId)) ? { chainStep: true } : {}),
       ...(s.windows ? { windows: s.windows } : {}),
       ...(s.comboWindow === false ? { comboWindow: false as const } : {}),

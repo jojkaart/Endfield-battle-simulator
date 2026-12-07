@@ -664,6 +664,12 @@ describe("timeline: skills", () => {
     expect(s.readyAt[L + "combo_skill"]).toBeGreaterThan(0);
   });
 
+  it("a member with cooldownGroupSets false leaves the others' cooldowns as they are", () => {
+    // Zhuang Fangyi's Empyrean combo against her plain one (round 59, 4bfc 98.23 s); the test above: without it, set.
+    const grouped = withKit({ skills: kit.skills.map((s) => (s.skillId === L + "normal_skill" ? { ...s, cooldownGroup: "g", cooldownGroupSets: false as const } : s.skillId === L + "combo_skill" ? { ...s, cooldownGroup: "g" } : s)) });
+    expect(run(grouped, scenario([skill("normal_skill")]), 1).readyAt[L + "combo_skill"]).toBeUndefined();
+  });
+
   it("a skill that takes control makes its caster the controlled operator", () => {
     const g = "chr_0013_aglina";
     const fx = JSON.parse(readFileSync(new URL("../fixtures/zmdlogs-40d9a3c1da37.json", import.meta.url), "utf8")) as { team: Build[] };

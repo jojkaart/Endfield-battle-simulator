@@ -1243,6 +1243,13 @@ export interface KitSkill {
   /** Skills of one group share a cooldown: casting one puts every member on its own cooldown (Typhoeus's two combos). */
   readonly cooldownGroup?: string;
   /**
+   * `false`: casting this member leaves the group's other members' cooldowns as they are, while casting one of them
+   * still puts this one on its cooldown (a slot swap whose ChangeSkillAction has inheritOriginSkillCdProgress one way
+   * only: Zhuang Fangyi's Empyrean combo takes the plain combo's progress at the swap, and the revert gives nothing
+   * back; round 59, 4bfc 98.23 s: her plain combo 5.17 s before the ready frame her Empyrean combo had set).
+   */
+  readonly cooldownGroupSets?: false;
+  /**
    * When the skill's conditional windows (SkillTiming.windows marked
    * `conditional`, by their frame `from` and, to tell apart two at one
    * frame, their `skills`; without them, every one at that frame) are open:
