@@ -7,9 +7,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { advance, apply, createContext, init, kitAssumptions, resolveRuleList, type TimelineScenario } from "@efsim/engine";
+import { advance, apply, createContext, init, kitAssumptions, resolveRuleList, rulesFight, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
-import { readRuleList, ruleListText, rulesCommand } from "../packages/cli/src/rules.ts";
+import { orders, readRuleList, ruleListText, rulesCommand, rulesTable } from "../packages/cli/src/rules.ts";
 import { guidedOutList, guidedSearch, writeGuided } from "../packages/cli/src/guided.ts";
 import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
 
@@ -78,6 +78,30 @@ describe("efsim rules --compare and --assumptions", () => {
     expect(text).toMatch(/In short: the comparison (holds|flips|is unclear) under test 109/);
     expect(text.split("\n")[0]).toMatch(/code /);
   });
+});
+
+// Round 60 (the round-57-teams report point 1): several lists on common seeds and both starts, one table.
+describe("efsim rules with several lists", () => {
+  it("tables each list's mean per start and the objective, and the paired change against the first", async () => {
+    const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+    const zero = readScenario(join(ROOT, "examples/estella-si-akekuri-arcane-zero.scenario.json"));
+    const other = { ...l, rules: l.rules.slice(0, -1) };
+    const text = await rulesTable(data, owner, [{ label: "a", list: l }, { label: "a again", list: l }, { label: "b", list: other }], { seconds: 20, seeds: 2, workers: 1, also: { scenario: zero, label: "zero" } });
+    expect(text.split("\n")[0]).toMatch(/seeds 1001–1002 common to every list; start 1: the given start, start 2: zero; the objective: their mean per seed; code /);
+    expect(text).toMatch(/^ {2}#2 a again: the objective \+0\.00% ± 0\.00 \(within the noise\); \+0\.00% ± 0\.00 \(within the noise\) on start 1; \+0\.00% ± 0\.00 \(within the noise\) on start 2$/m);
+    expect(text).toMatch(/^ {2}#3 b: the objective [+-]\d+\.\d\d% ± \d+\.\d\d \(/m);
+    // The first row's mean is `efsim rules`' sustained DPS on the same seeds.
+    const plain = await rulesCommand(data, owner, l, "a", { seconds: 20, seeds: 2, firstSeed: 1001, workers: 1 });
+    const mean = /Sustained DPS after the opener[^:]*: ([\d,]+)/.exec(plain)?.[1] as string;
+    expect(text).toMatch(new RegExp(`^1 +a +${mean} \\(`, "m"));
+    // --priorities' rows: one list under each combo priority order.
+    expect(orders(["a", "b", "c"])).toHaveLength(6);
+    const team = owner.team.map((b) => b.operator);
+    const p = await rulesTable(data, owner, [{ label: "own", list: l, comboPriority: team }, { label: "reversed", list: l, comboPriority: [...team].reverse() }], { seconds: 20, seeds: 1, workers: 1 });
+    expect(p).toMatch(/^ {2}#2 reversed: [+-]\d/m);
+    // The fight a list plays: 300 s, no rotation (an example scenario's 60 s is its timeline's).
+    expect([rulesFight(owner).durationFrames, rulesFight(owner).rotation, rulesFight(owner, 20).durationFrames]).toEqual([300 * 30, [], 20 * 30]);
+  }, 120_000);
 });
 
 // Round 60 (the round-57-teams report point 2): the searches' --out in the examples' form, and a never-fired rule.

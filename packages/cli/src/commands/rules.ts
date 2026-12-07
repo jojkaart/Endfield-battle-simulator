@@ -1,11 +1,12 @@
 // efsim rules: a rule-based rotation played by a simulated player (and its local or guided search).
 
+import { readdirSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { resolveRuleList } from "@efsim/engine";
 import { command } from "../command.ts";
 import { parseAssume, underAssume, zeroCompanion } from "../assume.ts";
 import { formatGuided, guidedSearch, writeGuided } from "../guided.ts";
-import { writeFileSync } from "node:fs";
-import { resolveRuleList } from "@efsim/engine";
-import { readRuleList, ruleListText, rulesCommand } from "../rules.ts";
+import { orders, readRuleList, ruleListText, rulesCommand, rulesTable, type TableRow } from "../rules.ts";
 import { readScenario } from "../simulate.ts";
 import { BATTLE_OPTIONS, opt, wholeAtLeast, withBattleOptions } from "./shared.ts";
 
@@ -16,6 +17,13 @@ export default command({
                                           reaction delay over a long fight: sustained DPS after the opener,
                                           its spread over seeds, robustness to the delay, rules fired,
                                           learnability; the scenario's own rotation as the 60 s reference
+  efsim rules <scenario.json> <rules.json|dir> <rules.json|dir>…   Several lists (a folder: its *.rules.json) on
+                                          common seeds (default 32 from 1001: --seeds, --first-seed) and both starts
+                                          (--also, default the zero-energy companion; "none"), in one batch: per list
+                                          and start the mean (sd), the objective across starts, and the paired change
+                                          ± standard error against the first list, by start and on the objective
+                [--priorities]            With one list: it under every combo priority order of the team
+                                          (comboPriority; n! rows, the scenario's own first)
                 [--duration s]            Fight length (default 300)
                 [--reaction s]            Reaction delay (default 0.3, jittered ±50%, seeded; 0: a bot)
                 [--seeds k]               Delay seeds (default 5)
@@ -84,6 +92,7 @@ export default command({
     "per-seed": { type: "boolean", default: false },
     format: { type: "boolean", default: false },
     workers: { type: "string" },
+    priorities: { type: "boolean", default: false },
     guided: { type: "boolean", default: false },
     rounds: { type: "string" },
     edits: { type: "string" },
@@ -97,7 +106,7 @@ export default command({
     "check-seeds": { type: "string" },
   },
   run: async (ctx) => {
-    ctx.need(2);
+    if (ctx.args.length < 2) ctx.need(2);
     const { values, args, data } = ctx;
     const positive = (v: string | undefined, name: string, whole = false) => {
       if (v === undefined) return undefined;
@@ -114,6 +123,36 @@ export default command({
     // The second start: --also, else the zero-energy companion; "none" for none.
     const also = values.also === "none" ? undefined : (values.also ?? zeroCompanion(args[0] as string));
     const alsoScenario = () => underAssume(withBattleOptions(values, readScenario(also as string)), parseAssume(data(), values.assume));
+    // Several lists (or a folder, or --priorities): the table of them on common seeds and both starts (rulesTable).
+    const isDir = (p: string) => {
+      try {
+        return statSync(p).isDirectory();
+      } catch {
+        return false;
+      }
+    };
+    if (args.length > 2 || isDir(args[1] as string) || values.priorities) {
+      for (const o of ["guided", "search", "compare", "out", "format", "per-seed", "assumptions"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists or --priorities`);
+      const files = args.slice(1).flatMap((a) => (isDir(a) ? readdirSync(a).filter((f) => f.endsWith(".rules.json")).sort().map((f) => join(a, f)) : [a]));
+      const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
+      let rows: TableRow[] = files.map((f) => ({ label: f, list: readRuleList(f) }));
+      if (values.priorities) {
+        if (files.length !== 1) throw new Error("--priorities plays one list under every combo priority order");
+        const name = (op: string) => data().operators[op]?.name ?? op;
+        const own = scenario.comboPriority ?? scenario.team.map((b) => b.operator);
+        const all = [own, ...orders(scenario.team.map((b) => b.operator)).filter((o) => o.join() !== own.join())];
+        rows = all.map((order, i) => ({ label: `${i === 0 ? "its own: " : ""}${order.map(name).join(" > ")}`, list: rows[0]?.list as TableRow["list"], comboPriority: order }));
+      }
+      return rulesTable(data(), scenario, rows, {
+        ...opt("seconds", positive(values.duration, "duration")),
+        ...opt("reactionSeconds", reaction),
+        ...opt("seeds", positive(values.seeds, "seeds", true)),
+        ...opt("firstSeed", positive(values["first-seed"], "first-seed", true)),
+        ...(also ? { also: { scenario: alsoScenario(), label: also } } : {}),
+        ...opt("workers", positive(values.workers, "workers", true)),
+        progress: (line) => process.stderr.write(line + "\n"),
+      });
+    }
     if (values.format) {
       const team = readScenario(args[0] as string).team.map((b) => b.operator);
       const text = ruleListText(data(), resolveRuleList(data(), team, readRuleList(args[1] as string)));
