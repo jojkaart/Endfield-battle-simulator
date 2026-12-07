@@ -24,7 +24,7 @@ import { command } from "../command.ts";
 import { num } from "../format.ts";
 import { reorderRotation, repairRotation, type RepairedRotation, type ReorderMove } from "../gear.ts";
 import { addPropertyEdit, applyEdits, parseSpans, prop } from "../jsonEdit.ts";
-import { readScenario } from "../simulate.ts";
+import { readScenario, refScenario, scenarioFile } from "../simulate.ts";
 
 const sec = (frames: number) => +(frames / FPS).toFixed(4);
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -226,6 +226,8 @@ export default command({
                                           each failing step tried as its other variants at the same time, then moved
                                           to the first later start that works, else dropped (gear.ts repairRotation);
                                           prints what moved
+                                          (<ref>:<path>, as git show names it: the scenario at a commit, its builds
+                                          read there too, under scratch/at-files/; --out, never --write)
                 [--write | --out <file>]  Rewrite the file (or write another) with only its rotation changed
                 [--against <ref>]         First try each step whose start moved since <ref> (or that fails here) at
                                           its start there, one at a time, earliest first; the first that plays is the
@@ -255,7 +257,9 @@ export default command({
   },
   run: (ctx) => {
     ctx.need(1);
-    const file = ctx.args[0] as string;
+    const spec = ctx.args[0] as string;
+    if (ctx.values.write && refScenario(spec)) throw new Error(`${spec} is a scenario at a commit: --out <file>, not --write`);
+    const file = scenarioFile(spec);
     const out = (ctx.values.out as string | undefined) ?? (ctx.values.write ? file : undefined);
     const assumeArgs = ctx.values.assume as string[];
     const assume = parseAssume(ctx.data(), assumeArgs);

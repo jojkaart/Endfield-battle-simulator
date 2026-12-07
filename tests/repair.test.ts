@@ -12,6 +12,7 @@ import { readScenario } from "@efsim/cli";
 import { againstRepair, priorityView, repairScenario, stepStarts, withRotation } from "../packages/cli/src/commands/repair.ts";
 import { underAssume } from "../packages/cli/src/assume.ts";
 import { readingsView } from "../packages/cli/src/commands/simulate.ts";
+import { refScenario, scenarioFile } from "../packages/cli/src/simulate.ts";
 import { reorderRotation, repairRotation } from "../packages/cli/src/gear.ts";
 import { ROOT } from "./logverdicts.ts";
 
@@ -159,5 +160,19 @@ describe("efsim repair", () => {
     expect(view).toMatch(new RegExp(`^ {2}teammate-pause = 6\\.5s \\(default\\): 3\\.5s ${Math.round(paused).toLocaleString("en-US")} \\(${d > 0 ? "\\+" : "−"}`, "m"));
     // A given reading says so.
     expect(readingsView(data, underAssume(readScenario(example), { "teammate-pause": "3.5s" }))).toMatch(/^ {2}teammate-pause = 3\.5s \(given\): 6\.5s /m);
+  });
+
+  // Round 60 (the round-57-teams report point 6): an earlier version of an example, its builds resolved at that commit.
+  it("reads a scenario at a commit (<ref>:<path>) with the build files it names from the same commit", () => {
+    expect(refScenario("examples/antal-focus.scenario.json")).toBeNull();
+    expect(refScenario("HEAD~2:./examples/x.json")).toEqual({ ref: "HEAD~2", path: "examples/x.json" });
+    const root = mkdtempSync(join(tmpdir(), "efsim-ref-scenario-"));
+    const file = scenarioFile("HEAD:examples/antal-focus.scenario.json", ROOT, root);
+    expect(file.startsWith(join(root, "scratch", "at-files"))).toBe(true);
+    const builds = (JSON.parse(readFileSync(join(ROOT, "examples/antal-focus.scenario.json"), "utf8")) as { team: unknown[] }).team.filter((b) => typeof b === "string");
+    expect(builds.length).toBeGreaterThan(0);
+    expect(readScenario(file).team.map((b) => b.operator)).toEqual(readScenario(join(ROOT, "examples/antal-focus.scenario.json")).team.map((b) => b.operator));
+    expect(() => scenarioFile("no-such-ref-xyz:examples/antal-focus.scenario.json", ROOT, root)).toThrow(/isn't a commit/);
+    expect(() => scenarioFile("HEAD:examples/no-such.scenario.json", ROOT, root)).toThrow(/has no examples\/no-such\.scenario\.json/);
   });
 });

@@ -1,7 +1,8 @@
 // efsim simulate: run a scenario file on the timeline.
 
-import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { FPS, critTriggers, landedTotal, macroTree, payoffs, setupTable, skeletons, randomOutcomes, searchBeams, upperBound, searchLoop, simulate, simulateDistribution, simulateRuns, type DamageDistribution, type EnergyLost, type RotationSpread, type TimelineResult, type Build, type CritMode, type Element, type GameData, type RotationAction, type TimelineScenario } from "@efsim/engine";
@@ -9,6 +10,46 @@ import { readBuild } from "./commands.ts";
 import { num, table } from "./format.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+
+/** A `<ref>:<path>` scenario (as `git show` names a file at a commit): its ref and path, or null for a plain file. */
+export function refScenario(spec: string): { readonly ref: string; readonly path: string } | null {
+  const i = spec.indexOf(":");
+  if (i <= 0 || existsSync(spec) || /^[A-Za-z]:[\\/]/.test(spec)) return null;
+  return { ref: spec.slice(0, i), path: posix.normalize(spec.slice(i + 1).replace(/^\.\//, "")) };
+}
+
+/**
+ * The scenario file a command reads: the file itself, or for `<ref>:<path>` (round 60, the round-57-teams report
+ * point 6: an earlier version of an example, saved under scratch/, failed with ENOENT on its builds, which resolve
+ * against the scenario's folder) the scenario and the build files it names, written from that commit under
+ * scratch/at-files/<commit>/ at their own paths, so its builds resolve as they did there. `git` runs in `cwd`.
+ */
+export function scenarioFile(spec: string, cwd = process.cwd(), root = ROOT): string {
+  const at = refScenario(spec);
+  if (!at) return spec;
+  const git = (args: readonly string[]) => spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 << 20 });
+  const commit = git(["rev-parse", "--verify", "--quiet", `${at.ref}^{commit}`]);
+  if (commit.status !== 0) throw new Error(`${spec}: no such file, and ${at.ref} isn't a commit (<ref>:<path> reads a scenario at a commit)`);
+  const hash = commit.stdout.trim();
+  const show = (path: string) => {
+    const r = git(["show", `${hash}:${path}`]);
+    if (r.status !== 0) throw new Error(`${spec}: ${at.ref} (${hash.slice(0, 9)}) has no ${path}`);
+    return r.stdout;
+  };
+  const dir = join(root, "scratch", "at-files", hash.slice(0, 12));
+  const put = (path: string, text: string) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  };
+  const text = show(at.path);
+  put(at.path, text);
+  const team = (JSON.parse(text) as { team?: unknown[] }).team ?? [];
+  for (const b of team) if (typeof b === "string") {
+    const path = posix.normalize(posix.join(posix.dirname(at.path), b));
+    put(path, show(path));
+  }
+  return join(dir, at.path);
+}
 
 interface RawScenario {
   team: (string | Build)[];
