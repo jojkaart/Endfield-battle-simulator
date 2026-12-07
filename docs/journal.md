@@ -4,9 +4,47 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 325 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 326 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-07: Round 58 agent C: splitting, smoke's moved logs and the paperwork
+
+Goal: friction round 58, agent C's points (base 37962eb): the splitting tools, smoke naming the logs a change moved,
+friction.ts's weights, a hot-path doc; then the round's paperwork after A's and B's merges. No number was to move.
+
+Done, a commit each (the round summary, docs/friction-done/2026-12-07-round-58.md, lists the hashes):
+
+- friction.ts `size` and `--split` count a point's own `- **Weight:** n` line over the engine rule.
+- scripts/split-tests.ts moves tests out of a file by title substring (describes whole), both files pruned
+  (prune-unused), the counts checked; it refuses an existing destination and stages the new file (`git add -N`).
+  tests/target-statuses.test.ts (51 s at the base) went through it: tests/target-statuses-9c6e.test.ts (27 s),
+  tests/slow/target-statuses-assignment.test.ts (28 s), the main file 6 s; 18 tests in all.
+- split-module.ts moves into another folder (`--to <path>`, the specifiers respecified, `--via <barrel>` re-exports
+  there), a cited folder follows the move, and the new file joins its folder's default lead-files family.
+- docs/for-the-lead/: a branch's CLAUDE.md lines as edit.ts blocks. `check-links --propose <slug>` writes a stale
+  CLAUDE.md citation's line there, doc-links accepts a citation a proposal fixes, and `npm run merge` prints the
+  proposals a merged branch brings. split-module no longer edits CLAUDE.md. C's own lines:
+  docs/for-the-lead/round-58-c.md.
+- smoke names the development logs a kept measure of its code moved against its base's (entry, decisions, details
+  and records compared, never seconds), and their test files; `--named` runs them. It reads only the answer cache:
+  "no kept answers" when no measure of the code ran.
+- docs/design/rules.md "Hot-path shapes": the object shapes measured cheap or slow on the rule driver's path.
+
+Decisions:
+
+- smoke reads the answer cache rather than replaying: a replay of every log is measure's, and smoke stays under
+  two minutes. A code with no kept measure says so instead of guessing.
+- A proposal is a file, not a CLAUDE.md edit on the branch: CLAUDE.md is the lead's, and the branch's doc-links
+  test passes with the stale citation's fix proposed rather than applied.
+
+Paperwork: six reports and round 56's backlog are in docs/friction-done/ with their outcomes. The new backlog is
+docs/friction/2026-12-07-backlog-after-round-58.md: points 1 (the owner's) and 2 carried whole, point 2 with B's
+seam (snapshotentry.ts snapshotEntry into composeCheck and entryOfCheck); round 56's point 3 closed. The roadmap's
+friction line is updated. The three round-58 reports and round 57's teams report stay open for the next round.
+
+Problems: the README example of a proposal with nested fences showed its conflict markers to damagedText (one fence
+now), and a comment's example citation in split-module.ts read as a stale one to doc-links (reworded, 0fb3fb8).
 
 ## 2026-12-07: Friction round 58, agent B: records, views and the window question
 
@@ -329,48 +367,3 @@ gatesFrom (button variants, INSIDE's kit gate) stays unordered.
 game shows no icon for (a trigger inside the cooldown, test 127 for Typhoeus), events the game doesn't count, icons
 kept up longer (open-problems "Time gates" item 9). The tie order isn't checked against the logs' 254 tie-only
 presses.
-
-## 2026-12-06: Round 55, Laevatain: a whiffed tail, one jump rule
-
-Agent A of accuracy round 55 (base 9f17737). Goal: the round-53-laevatain report's points 1 and 3. Point 1 is a tail
-cut that lets the cast's own actions run on (1a77's lost Melting Flame use-up). Point 3 is one rule for what a jump
-skips. If time was left, f00d's Twilight.
-
-**Built and kept (behaviour-preserving):**
-- `PendingHit.whiffFrom` / `ReplayCastOptions.whiffFrom`: from that frame the cast's landings find no target. In
-  landing.ts landHit only their `usesUp` applies; the cast plays on, so its jumps, Link and own buffs happen.
-- `ReplayedCast.whiffs`, set by replayrun.ts tailCuts under `TAIL_WHIFF` (`none`, `no-enemy`, `cast-bound`).
-- schedule.ts `skippedBy(jump, item)`: jumpCast's predicate as one function, which replayCast's kept-jump check also
-  reads.
-- Tests: tests/timeline.test.ts (a whiffed Laevatain battle skill uses its Melting Flame up; under `endsAt` it
-  doesn't) and tests/schedule.test.ts (skippedBy on a launched, a detached and a cast-bound item).
-
-**Measured and held back** (scratch/measure/2026-12-06T14-33-57, against 9f17737):
-- JUMPDROP by skippedBy alone: round 53's result again. The development logs are unchanged; the hold-outs' plain
-  goes 76.1 → 76.0% (kit fights 88.9 → 88.6%), with one mixed fight.
-- With `cast-bound` (a tail whiffs unless a landing the cut would stop had the enemy there): 1a77's Melting Flame goes
-  4 → 0 at 60.47 s (plain 305 → 316, damage −0.7 → 0.0%), and the development plain goes 87.3 → 87.4%. But the
-  hold-outs' plain goes 76.1 → 75.3% and stage fights 67.4 → 66.2%; mean |bias| goes 2.06 → 2.17%.
-- `no-enemy`: the same hold-outs, and no development log moved. So the loss comes from the no-enemy tails playing on.
-- The brief said to keep this only if the scoreboard agrees, so both are held back: TAIL_WHIFF is `none`, and JUMPDROP
-  goes back to the landing's frame.
-- The diffs: docs/tried/2026-12-06-tail-whiff-cast-bound.diff and
-  docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff (round 53's diff, remade on skippedBy).
-
-**Twilight (lead 3):** `zmdlogs gating --kit-buff chr_0016_laevat:twilight --all --long` over 18 logs brackets
-24 windows. f00d's (12.80, 13.93] s and 9c0b's (19.30, 19.90] s don't overlap, so no duration fits every bracket and
-the kit is unchanged (open-problems, the Twilight section's round-55 paragraph).
-
-**Dead ends:**
-- The first whiff (no-enemy only) did nothing for 1a77, for two reasons. Its cut isn't a no-enemy one (Si hits at
-  61.98 s). And at the base the 30 → 80 jump is dropped for a Magma Fragment tick, so the extra hit is never on the
-  path. The two leads only help 1a77 together.
-- Under `cast-bound`, four test files moved: burst-applied (0eef), tail-cuts (9847 Liino's guard), replay-only (the
-  kill-gap hover) and buffreplay-typhoeus (9c6e). Each was a tail now playing on, not a 1a77-like case.
-
-**The kept tree:** `node scripts/identity.ts --base 9f17737` says every replay record and the compiled data are the
-same as at 9f17737 (0 of 100 development logs, 0 of 29 hold-outs differ). snapshots:update: no log's verdicts moved,
-and the scoreboard is unchanged. team-ab: every team's own fight is the same. smoke passed.
-
-**Still possible:** a whiff read from the log rather than from where the enemy was: a listed use-up or buff that the
-cast's own unlogged action gives, as 1a77's 82.04 s Scorching Heart restart shows.
