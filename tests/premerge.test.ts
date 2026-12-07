@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { findPass, GATES, locked, missingJournal, recordPass, REUSED, slowest, STEPS, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
+import { findPass, GATES, holdKind, locked, missingJournal, namedEstimateMs, recordPass, REUSED, SHORT_HOLD_MS, slowest, STEPS, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
 import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, measureMoved, notMeasured, publishStaged, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
 
 const file = (name: string, results: { status: string; failureMessages?: string[] }[], status = results.some((r) => r.status === "failed") ? "failed" : "passed", message = ""): VitestReport["testResults"][number] => ({
@@ -72,6 +72,23 @@ describe("premerge's steps", () => {
     expect(t).toContain("test  pass    400 s  timeouts under load");
     expect(t).toContain("logs  FAIL    600 s");
     expect(t.split("\n").at(-1)).toMatch(/all\s+FAIL\s+1020 s/);
+  });
+});
+
+// Round 58 (the round-57-combo-windows report point 4): a docs-only premerge's 44 files (58 s) waited 29 min in the long
+// queue; a hold expected in two minutes or less queues as a short job, its named files estimated from their own times.
+describe("premerge's short hold", () => {
+  const rec = (at: number, files: [string, number][], suite: "test" | "logs" = "test") => ({ at, label: "premerge", suite, wallMs: 0, files, tests: [] });
+  it("estimates named files from their latest times over the workers, an unknown file at 20 s, nothing without a record", () => {
+    const records = [rec(1, [["tests/a.test.ts", 90], ["tests/b.test.ts", 3]]), rec(2, [["tests/a.test.ts", 30]])];
+    // (30 + 3 + 20) / 3 = 17.7 s, at least the slowest file (30 s), plus 20 s.
+    expect(namedEstimateMs("test", ["tests/a.test.ts", "tests/b.test.ts", "tests/c.test.ts"], records)).toBe(50_000);
+    expect(namedEstimateMs("test", ["tests/b.test.ts"], records)).toBe(23_000);
+    expect(namedEstimateMs("logs", ["tests/slow/x.test.ts"], records)).toBeUndefined();
+  });
+  it("queues a hold of two minutes or less as a short job", () => {
+    expect(holdKind(SHORT_HOLD_MS)).toBe("short");
+    expect(holdKind(SHORT_HOLD_MS + 1)).toBe("premerge");
   });
 });
 

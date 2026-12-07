@@ -43,6 +43,10 @@ describe("premerge's budget", () => {
     expect(stepExpectedMs("test", true, runs, history)).toBe(3 * MIN);
     expect(stepExpectedMs("logs", false, runs, history)).toBe(11 * MIN);
     expect(stepExpectedMs("logs", true, [], [])).toBe(12 * MIN);
+    // Round 58: a run that failed for another reason than timeouts (a crash, short) is no estimate.
+    const crashed = [...runs, { step: "test", files: "all" as const, ms: 1 * MIN, at: 3, ok: false }, { step: "test", files: "all" as const, ms: 1 * MIN, at: 4, ok: false }];
+    expect(stepExpectedMs("test", false, crashed, history)).toBe(18 * MIN);
+    expect(stepExpectedMs("test", false, [...runs, { step: "test", files: "all" as const, ms: 20 * MIN, at: 3, ok: false, timeouts: 1 }], history)).toBe(18 * MIN);
   });
 
   it("names its hold by the suites it runs", () => {

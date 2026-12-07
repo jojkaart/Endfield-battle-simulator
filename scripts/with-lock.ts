@@ -12,8 +12,22 @@
 // for all of it (a warning says so; --batch silences it when that is really meant). Never wrap it in `timeout`: the
 // queue's wait counts against the limit; run it in the Bash tool's background mode with its own limit.
 //
-// Usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--exclusive] [--name <job>] [--batch] <command> [args…]
+// The command reads the code when its turn comes, not when it was queued: a plain command runs in this working tree as
+// it is then (a line at queue time says so when a wait is expected). --at fixes the code at queue time instead (round
+// 58, the round-57-test-time report point 1 and the round-57-speed report point 1: whole-suite A/Bs and a speed
+// change's base side read edits made while they waited, 40 and 90 minutes of queue lost).
+//
+// Usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--exclusive] [--name <job>] [--batch] [--at <ref>|worktree [--patch <diff>]… [--keep]] <command> [args…]
 //          e.g. node scripts/with-lock.ts --name rules-a node packages/cli/src/main.ts rules examples/x.scenario.json x.rules.json
+//               node scripts/with-lock.ts --kind tests --name suite-base --at 37962eb npx vitest run --reporter=./scripts/vitest-progress.ts
+//        --at <ref>      run the command in an at-commit copy of <ref> made now (scripts/at-commit.ts pinCopy: its own
+//                        packages linked, its own commit's game data), its cwd that copy, removed after the run (a
+//                        signal included); `--at worktree`: the tree as it is now, uncommitted changes included (a
+//                        snapshot commit); `--at HEAD` with a dirty tree says what it leaves out. Relative paths in the
+//                        command are the copy's: an output file or an EFSIM_TEST_TIMES / EFSIM_REPLAY_LOG file that
+//                        must outlive it takes an absolute path
+//        --patch <diff>  (with --at, repeatable) the diffs applied on the copy in order (a patched copy's own directory)
+//        --keep          (with --at) keep the copy after the run (it prints the directory; at-commit --remove it after)
 //        --kind short    a job of a few minutes at most: runs in the side lane, beside a long job (not beside a premerge,
 //                        a test suite or another short job, unless that one runs past 3× its expected time: round 33,
 //                        a second side-lane slot); a probe of unknown length is --kind single or a plain job
@@ -49,7 +63,8 @@ import { loadavg } from "node:os";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { historyStatus, liveTickets, LOCK_KINDS, queueDir, queueStatus, runLockedAsync, testLockFile, type LockKind } from "./testlock.ts";
+import { pinCopy, removeAtCommit, type PinnedCopy } from "./at-commit.ts";
+import { historyStatus, jobLabel, liveTickets, LOCK_KINDS, queueDir, queueEstimate, queueStatus, runLockedAsync, testLockFile, type LockKind } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
 const load = () => loadavg().map((x) => x.toFixed(1)).join(" ");
@@ -69,6 +84,60 @@ export function batchWarning(argv: readonly string[]): string {
   return `with-lock: ${script} is a shell script: it holds the lock for all its jobs, and others wait for the whole batch. Wrap each job on its own (CLAUDE.md "Long runs"); --batch if a batch is really meant`;
 }
 
+/**
+ * The queue-time line of a plain command (no --at) when a wait is expected (round 58): it reads the tree when its turn
+ * comes. A command that fixes its own code (a self-locking script, bench --at) gets none; neither does a wait under a
+ * minute.
+ */
+export function treeNote(argv: readonly string[], waitMs: number | undefined): string {
+  if (waitMs === undefined || waitMs < 60_000) return "";
+  if (argv.some((a) => /(?:^|\/)(measure|smoke|team-ab|identity|snapshots|premerge|verify-at)\.ts$/.test(a))) return "";
+  if (argv.some((a) => /(?:^|\/)bench\.ts$/.test(a)) && argv.includes("--at")) return "";
+  return `with-lock: the command reads this working tree when its turn comes (in ~${Math.round(waitMs / 60_000)} min), not as it is now: an edit meanwhile reaches it. --at HEAD (or --at worktree, the uncommitted changes too) fixes the code now`;
+}
+
+/** with-lock's own options before the command (main parses them; a test reads them). */
+export interface WithLockOptions {
+  kind: LockKind | undefined;
+  workers: number | undefined;
+  batch: boolean;
+  exclusive: boolean;
+  name: string;
+  at: string | undefined;
+  patches: string[];
+  keep: boolean;
+}
+
+/** Parses with-lock's options off the front of `argv` (mutated: the command is what is left). */
+export function parseOptions(argv: string[]): WithLockOptions {
+  const o: WithLockOptions = { kind: undefined, workers: undefined, batch: false, exclusive: false, name: "with-lock", at: undefined, patches: [], keep: false };
+  while (argv[0]?.startsWith("--")) {
+    const flag = argv.shift() as string;
+    if (flag === "--kind") {
+      const k = argv.shift() as LockKind;
+      if (!LOCK_KINDS.includes(k)) throw new Error(`--kind takes ${LOCK_KINDS.join(", ")}`);
+      o.kind = k;
+    } else if (flag === "--workers") {
+      o.workers = Number(argv.shift());
+      if (!Number.isInteger(o.workers) || o.workers < 1) throw new Error("--workers takes a whole number of threads, 1 or more");
+    } else if (flag === "--batch") o.batch = true;
+    else if (flag === "--exclusive") o.exclusive = true;
+    else if (flag === "--name") o.name = argv.shift() ?? o.name;
+    else if (flag === "--at") {
+      o.at = argv.shift();
+      if (!o.at || o.at.startsWith("--")) throw new Error("--at takes a ref, or worktree");
+    } else if (flag === "--patch") {
+      const p = argv.shift();
+      if (!p) throw new Error("--patch takes a diff file");
+      o.patches.push(p);
+    } else if (flag === "--keep") o.keep = true;
+    else if (flag === "--") break;
+    else throw new Error(`with-lock: unknown option ${flag}`);
+  }
+  if (o.at === undefined && (o.patches.length || o.keep)) throw new Error(`with-lock: ${o.patches.length ? "--patch" : "--keep"} goes with --at <ref>`);
+  return o;
+}
+
 /** The options that only fix a job's code or its run (a measure's queue-time pins): left out when two tickets are compared. */
 const CODE_OPTIONS = new Set(["--snapshot", "--snapshot-head", "--queued", "--at", "--now", "--moved"]);
 
@@ -86,7 +155,7 @@ export function ticketJob(command: string): { readonly job: "measure" | "team-ab
     if (CODE_OPTIONS.has(w)) {
       if (w === "--at" || w === "--snapshot" || w === "--now") code ??= after[i + 1];
       i++;
-    } else if (w === "--with-team-ab" || w === "--phase") i++;
+    } else if (w === "--with-team-ab" || w === "--with-identity" || w === "--with-rule-runs" || w === "--phase") i++;
     else if (w !== "--with-smoke") rest.push(w);
   }
   return { job, code, rest: rest.join(" "), smoke: after.includes("--with-smoke"), teamAb: after.includes("--with-team-ab") };
@@ -143,28 +212,9 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(historyStatus(hours, Date.now(), { byKind: argv.includes("--by-kind") }) + "\n");
     return 0;
   }
-  let kind: LockKind | undefined;
-  let workers: number | undefined;
-  let batch = false;
-  let exclusive = false;
-  let name = "with-lock";
-  while (argv[0]?.startsWith("--")) {
-    const flag = argv.shift() as string;
-    if (flag === "--kind") {
-      const k = argv.shift() as LockKind;
-      if (!LOCK_KINDS.includes(k)) throw new Error(`--kind takes ${LOCK_KINDS.join(", ")}`);
-      kind = k;
-    } else if (flag === "--workers") {
-      workers = Number(argv.shift());
-      if (!Number.isInteger(workers) || workers < 1) throw new Error("--workers takes a whole number of threads, 1 or more");
-    } else if (flag === "--batch") batch = true;
-    else if (flag === "--exclusive") exclusive = true;
-    else if (flag === "--name") name = argv.shift() ?? name;
-    else if (flag === "--") break;
-    else throw new Error(`with-lock: unknown option ${flag}`);
-  }
+  const { kind, workers, batch, exclusive, name, at, patches, keep } = parseOptions(argv);
   if (!argv.length) {
-    process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--exclusive] [--name <job>] [--batch] <command> [args…] | --status | --history [hours]\n");
+    process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--exclusive] [--name <job>] [--batch] [--at <ref>|worktree [--patch <diff>]… [--keep]] <command> [args…] | --status | --history [hours]\n");
     return 2;
   }
   if (workers !== undefined && kind !== undefined && kind !== "single") throw new Error(`--workers declares a single-threaded job's threads: not with --kind ${kind}`);
@@ -172,9 +222,28 @@ async function main(argv: string[]): Promise<number> {
   const lockKind: LockKind = kind ?? (workers !== undefined ? "single" : "job");
   const warning = batch ? "" : batchWarning(argv);
   if (warning) process.stderr.write(warning + "\n");
+  // The code: a copy made now (--at), or the tree when the turn comes (said when a wait is expected).
+  let copy: PinnedCopy | undefined;
+  if (at !== undefined) {
+    copy = pinCopy(at, patches, "lock");
+    for (const l of copy.lines) process.stderr.write(`with-lock: ${l}\n`);
+    const dir = copy.dir;
+    process.stderr.write(`with-lock: the command runs there (its cwd) when its turn comes: keep editing meanwhile; relative paths in it are the copy's${keep ? `; kept after (node scripts/at-commit.ts --remove ${dir})` : ", removed after"}\n`);
+    // Removed when the job ends, a signal included (runLockedAsync exits on one).
+    if (!keep) process.on("exit", () => {
+      try {
+        removeAtCommit(dir);
+      } catch (e) {
+        process.stderr.write(`with-lock: ${e instanceof Error ? e.message : String(e)}\n`);
+      }
+    });
+  } else {
+    const note = treeNote(argv, queueEstimate(lockKind, jobLabel(argv))?.waitMs);
+    if (note) process.stderr.write(note + "\n");
+  }
   const start = performance.now();
   const before = load();
-  const status = await runLockedAsync(argv, { kind: lockKind, who: `with-lock ${name}`, cwd: process.cwd(), exclusive, done: name, doneTo: "stderr", ...(workers !== undefined ? { workers } : {}) });
+  const status = await runLockedAsync(argv, { kind: lockKind, who: `with-lock ${name}`, cwd: copy?.dir ?? process.cwd(), exclusive, done: name, doneTo: "stderr", ...(workers !== undefined ? { workers } : {}) });
   process.stderr.write(`with-lock: ${argv.join(" ")}: exit ${status} after ${((performance.now() - start) / 1000).toFixed(0)} s (load ${before} → ${load()})\n`);
   process.stderr.write(`EFSIM-DONE ${name} exit ${status}\n`);
   return status;

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { claimSlot, describeTicket, estimateWait, lockChain, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, repointFile, repointTicket, runSchedule, SINGLE_SLOTS, statusLines, takeRepoint, waitingFor, waitOverlaps, weightOf, type LockKind, type Ticket } from "../scripts/testlock.ts";
-import { batchWarning, redundantLines, ticketJob } from "../scripts/with-lock.ts";
+import { batchWarning, parseOptions, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
 const ticket = (pid: number, kind: LockKind, arrival: number, claimed?: number, more: Partial<Ticket> = {}): Ticket => ({ pid, boot: "b", kind, worktree: `w${pid}`, command: "x", arrival, ...(claimed !== undefined ? { claimed } : {}), ...more });
@@ -343,5 +343,26 @@ describe("with-lock --status: a ticket a later one makes redundant", () => {
     expect(lines).toEqual([expect.stringMatching(/the later measure with the same options at c2 contains this one's code \(c1\)/), expect.stringMatching(/later measure --with-smoke runs smoke/), expect.stringMatching(/later measure --with-team-ab runs team-ab/)]);
     expect(redundantLines([t("/n scripts/measure.ts --variant x=y --snapshot c1", 1), t("/n scripts/measure.ts --variant x=z --snapshot c2", 2)], "w", ancestor)).toEqual([]);
     expect(redundantLines([{ ...t("/n scripts/measure.ts --snapshot c1", 1), claimed: 5 }, t("/n scripts/measure.ts --snapshot c2", 2)], "w", ancestor)).toEqual([]);
+  });
+});
+
+// Round 58 (the round-57-test-time report point 1, the round-57-speed report point 1): a with-lock command read the
+// tree when its turn came; --at fixes the code at queue time, and a plain command's wait says it doesn't.
+describe("with-lock --at and the tree note", () => {
+  it("takes --at, its --patch diffs and --keep before the command, and refuses --patch without --at", () => {
+    const argv = ["--kind", "tests", "--name", "suite", "--at", "37962eb", "--patch", "a.diff", "--patch", "b.diff", "--keep", "npx", "vitest", "run", "--reporter=x"];
+    const o = parseOptions(argv);
+    expect([o.kind, o.name, o.at, o.patches, o.keep]).toEqual(["tests", "suite", "37962eb", ["a.diff", "b.diff"], true]);
+    expect(argv).toEqual(["npx", "vitest", "run", "--reporter=x"]);
+    expect(() => parseOptions(["--patch", "a.diff", "node", "x.ts"])).toThrow(/goes with --at/);
+    expect(() => parseOptions(["--at", "--keep", "node"])).toThrow(/--at takes a ref/);
+  });
+  it("says a plain command reads the tree at its turn when a wait is expected, not for a job that fixes its own code", () => {
+    expect(treeNote(["npx", "vitest", "run"], 5 * MIN)).toMatch(/reads this working tree when its turn comes \(in ~5 min\).*--at HEAD/);
+    expect(treeNote(["npx", "vitest", "run"], 30_000)).toBe("");
+    expect(treeNote(["npx", "vitest", "run"], undefined)).toBe("");
+    expect(treeNote(["node", "scripts/identity.ts", "--base", "x"], 5 * MIN)).toBe("");
+    expect(treeNote(["node", "scripts/bench.ts", "--at", "x", "a"], 5 * MIN)).toBe("");
+    expect(treeNote(["node", "scripts/bench.ts", "a"], 5 * MIN)).not.toBe("");
   });
 });

@@ -66,8 +66,8 @@ describe("the EFSIM-DONE line (scripts/done-line.ts)", () => {
     expect(() => process.kill(stepPid, 0)).toThrow();
   });
 
-  it("is what premerge and snapshots use", () => {
-    for (const f of ["premerge.ts", "snapshots.ts"]) expect(readFileSync(resolve(import.meta.dirname, `../scripts/${f}`), "utf8")).toMatch(/doneJob\("(premerge|snapshots)"/);
+  it("is what premerge, snapshots and bench use (bench: round 58, the round-57-test-time report point 3)", () => {
+    for (const f of ["premerge.ts", "snapshots.ts", "bench.ts"]) expect(readFileSync(resolve(import.meta.dirname, `../scripts/${f}`), "utf8")).toMatch(/doneJob\("(premerge|snapshots|bench)"/);
   });
 
   it("leaves no logic in a shell file: each tracked .sh is one `exec node <script>.ts` line (round 10, the owner)", () => {

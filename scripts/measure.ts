@@ -129,6 +129,11 @@
 //                       --now): a reading's team cost in the measure's ticket, beside --with-team-ab or alone (round
 //                       54, the round-53-combo-windows report point 6: five tickets of one worktree waited one after
 //                       another); its readings checked at queue time with the measure's own
+//   --with-identity <ref>  and identity (scripts/identity.ts --base <ref> --tree <the measured code>) there
+//   --with-rule-runs <ref>  and the rule driver's runs at <ref> and at the measured code (scripts/probes/planning/
+//                       rule-runs.ts --base <ref> --all --zero --quiet, through with-lock --at <the code>): a speed
+//                       change's whole sameness proof in one ticket with --with-smoke --with-team-ab (round 58, the
+//                       round-57-speed report point 1: four tickets, two of which ran the wrong code)
 //   --logs-moved-by "<view> [args]"  with one --variant-patch: `zmdlogs <view> <id> [args]` per development log at
 //                       the measured code and at the patched code, at queue time and outside the lock (a view that
 //                       reads the log, no replay: control, casts, raw; scripts/measure-gate.ts); the variant measured
@@ -446,6 +451,8 @@ export function measureOptions(argv: readonly string[]) {
       "with-smoke": { type: "boolean", default: false },
       "with-team-ab": { type: "string" },
       "with-team-ab-variant": { type: "string", multiple: true, default: [] },
+      "with-identity": { type: "string" },
+      "with-rule-runs": { type: "string" },
       "logs-moved-by": { type: "string" },
       "moved-logs": { type: "string" },
     },
@@ -1219,6 +1226,12 @@ export function extraJobsOf(argv: readonly string[]): { readonly name: string; r
   // its own, an hour's wait behind the measure's): team-ab --variant at the measured code, in this ticket.
   const variants = values["with-team-ab-variant"];
   if (variants.length) jobs.push({ name: "team-ab", argv: [process.execPath, join(dirname(fileURLToPath(import.meta.url)), "team-ab.ts"), ...variants.flatMap((v) => ["--variant", v]), ...(code !== undefined ? ["--now", code] : [])] });
+  // --with-identity, --with-rule-runs (round 58, the round-57-speed report point 1): a speed change's proof in this ticket.
+  const scripts = dirname(fileURLToPath(import.meta.url));
+  const identity = values["with-identity"];
+  if (identity !== undefined) jobs.push({ name: "identity", argv: [process.execPath, join(scripts, "identity.ts"), "--base", identity, ...(code !== undefined ? ["--tree", code] : [])] });
+  const ruleRuns = values["with-rule-runs"];
+  if (ruleRuns !== undefined) jobs.push({ name: "rule-runs", argv: [process.execPath, join(scripts, "with-lock.ts"), "--name", "rule-runs", ...(code !== undefined ? ["--at", code] : []), process.execPath, "scripts/probes/planning/rule-runs.ts", "--base", ruleRuns, "--all", "--zero", "--quiet"] });
   return jobs;
 }
 
@@ -1235,7 +1248,7 @@ export function smallMeasure(argv: readonly string[]): string | null {
   if (!named.length || named.length > SMALL_MEASURE_LOGS) return null;
   if (argv.some((a) => a === "--with" || a.startsWith("--with=") || a === "--split" || a.startsWith("--split=") || a === "--several-targets")) return null;
   // --with-smoke / --with-team-ab: one ticket for the three (round 50), never outside the lock.
-  if (argv.some((a) => a === "--with-smoke" || a === "--with-team-ab" || a.startsWith("--with-team-ab=") || a === "--with-team-ab-variant" || a.startsWith("--with-team-ab-variant="))) return null;
+  if (argv.some((a) => a === "--with-smoke" || /^--with-(team-ab|team-ab-variant|identity|rule-runs)(=|$)/.test(a))) return null;
   return `${named.length} log(s) named with --logs (at most ${SMALL_MEASURE_LOGS}: SMALL_MEASURE_LOGS), seconds of CPU`;
 }
 
@@ -1513,7 +1526,7 @@ function cachePlan(argv: readonly string[]) {
  */
 export function keptMeasure(argv: readonly string[]): string | null {
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  if (["variant", "variant-patch", "variants-read-by", "patch", "set", "split", "changed", "live", "with", "enemy", "fresh", "with-smoke", "with-team-ab", "with-team-ab-variant"].some(has)) return null;
+  if (["variant", "variant-patch", "variants-read-by", "patch", "set", "split", "changed", "live", "with", "enemy", "fresh", "with-smoke", "with-team-ab", "with-team-ab-variant", "with-identity", "with-rule-runs"].some(has)) return null;
   const plan = cachePlan(argv);
   if (!plan) return null;
   const { values, keys, codeCache, baseCache, entries } = plan;
@@ -3207,7 +3220,7 @@ async function schemaPatchProblem(flag: string, file: string, files: readonly st
 export function pinRefs(argv: readonly string[], resolveRef: (ref: string) => string | null, splitBase?: { readonly base: string; readonly said: string }): { argv: string[]; said: string[] } {
   const out = [...argv];
   const said: string[] = [];
-  for (const name of ["at", "base", "against", "with-team-ab"]) {
+  for (const name of ["at", "base", "against", "with-team-ab", "with-identity", "with-rule-runs"]) {
     for (let i = 0; i < out.length; i++) {
       const a = out[i] as string;
       const eq = a.startsWith(`--${name}=`);
