@@ -75,12 +75,13 @@ describe("the replay's decisions", () => {
     const set = replayDecisions(data, fakeReplay({ made: [...made, other], stateAt })).filter((x) => x.kind === "COOLDOWN");
     expect(set[1]?.text).toMatch(/readyAt \+2\.33 s from it since \(last set by its cooldown group's op_a_combo_2_skill cast at 30\.00 s \(\+2\.33 s: castCooldowns\)\)/);
     // Round 48 (the round-46-structure report point 2): what the last cast's step left (EarlyCast.last.readyAfter), not
-    // its table's cooldown, is what the line's numbers start from (6271's Kay: 2.54 s of her 6.00 s).
+    // its table's cooldown, is what the line's numbers start from (6271's Kay: 2.54 s of her 6.00 s). Round 59: a set
+    // shorter than its table with no setter and no rate ran from a press before the placed start (combo-press-in-stop).
     const castSet = { frame: 600, operator: "op_a", skillId: cast.skillId, to: 1210, source: `cast ${cast.skillId}` };
     const cut = (f: number) => ({ readyAt: { [cast.skillId]: f <= 600 ? 0 : 1210 }, readySets: f < 600 ? [] : [castSet] }) as unknown as TimelineState;
     const early = { readyAt: 1210, last: { frame: 600, cooldownFrames: 900, readyAfter: 1210 } };
     const own = replayDecisions(data, fakeReplay({ made: [{ ...(made[1] as (typeof made)[1]), early }], stateAt: cut })).filter((x) => x.kind === "COOLDOWN");
-    expect(own[0]?.text).toMatch(/\(its last cast at 20\.00 set 20\.33 s \(its table's 30\.00 s: its startCdFrame\); made all the same/);
+    expect(own[0]?.text).toMatch(/\(its last cast at 20\.00 set 20\.33 s \(its table's 30\.00 s: from its press inside a teammate's ultimate stop: combo-press-in-stop\); made all the same/);
     // Round 47: a cooldown run at a combo rate names the buffs (6271's and c77c's Kay under Tower 25's layers).
     const layer = { owner: "op_b", id: "buff_tower_025_combo_cd_down", target: "team", appliedAt: 500, expiresAt: Infinity, attrs: [{ attr: 100, value: 0.04 }] };
     const rated = (f: number) => ({ ...cut(f), buffs: [layer, { ...layer, appliedAt: 550 }] }) as unknown as TimelineState;
