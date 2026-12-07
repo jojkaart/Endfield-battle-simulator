@@ -180,6 +180,10 @@ describe("measure's totals by where the error lives", () => {
     expect(lines[2]).toBe("  holdout (2 fight(s)): lock basic 4/20 → 2/20, combo 0/4 → 0/4; cooldown 2/8 → 2/8; combo window shut 2/4 → 1/4");
     expect(lines.join("\n")).not.toMatch(/cccc|cccd/);
     expect(gatesLines(new Map([["pending/zmdlogs-bbbb11112222.json", { error: 0, matched: 0, replayOnly: 0, logOnly: 0 }]]), split)).toEqual([]);
+    // Round 60 (the round-59-combo-windows report point 8): a variant section names its after side, not "measured".
+    expect(lines[0]).toMatch(/, base x → measured:$/);
+    expect(gatesLines(after, split, before, "the plain tree", "variant 1 (a=b)")[0]).toMatch(/, the plain tree → variant 1 \(a=b\):$/);
+    expect(rerolledLines([{ key: "pending/zmdlogs-bbbb11112222.json", ref: { n: 1, hash: "a" }, now: { n: 1, hash: "b" } }], [], "the plain tree", "variant 2 (c=d)")[0]).toMatch(/the plain tree → variant 2 \(c=d\):$/);
   });
 
   // Round 56 (the round-55-typhoeus-team report point 6): which development presses a change turned shut or open, from

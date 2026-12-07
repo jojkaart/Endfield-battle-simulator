@@ -1028,7 +1028,10 @@ async function main(argv: string[]): Promise<number> {
       return a !== undefined && b !== undefined && direction(a, b) !== "same";
     };
     const rollSides = (k: string) => ({ key: k, ref: rollRef.get(k), now: rollNow.get(k) });
-    const rerolled = rerolledLines(keys.filter((k) => !isHoldout(k) && movedNow(k)).map(rollSides), holdMoved.map(rollSides), plain ? "the plain tree" : baseTree ? `base ${values.base}` : `${refLabel}'s code`);
+    // The after side's name in the sections' "before → after" headings (round 60, the round-59-combo-windows report
+    // point 8: in a variant section "measured" read as the plain tree; it is the variant).
+    const afterLabel = v.text ? `variant ${vi + 1} (${v.text})` : "measured";
+    const rerolled = rerolledLines(keys.filter((k) => !isHoldout(k) && movedNow(k)).map(rollSides), holdMoved.map(rollSides), plain ? "the plain tree" : baseTree ? `base ${values.base}` : `${refLabel}'s code`, afterLabel);
     const mixedLines = mixedPerHit(mixed, (refTree && field(refTree, "perHit")) || new Map(), field(`${tree}#${vi}`, "perHit") ?? new Map());
     // The hidden holds a variant (against the plain tree) or the tree (against --base) moved: every clock of a fight
     // is coupled through them, so a rule on one clock moves others' hits (round 29, the own-buff holds report point 1).
@@ -1080,15 +1083,15 @@ async function main(argv: string[]): Promise<number> {
       ...(partLines?.summary ?? []),
       ...worseLines,
       ...(ownLines ? [`Variant ${vi + 1}'s own hits, against the plain tree:`, ...ownLines.summary.map((l) => `  ${l}`)] : []),
-      ...sharesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined),
-      ...kindLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined, new Set(keys.filter((k) => ((e) => e !== undefined && categoryOf(e) === "stage")(entryOf(after, k))))),
+      ...sharesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined, afterLabel),
+      ...kindLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined, new Set(keys.filter((k) => ((e) => e !== undefined && categoryOf(e) === "stage")(entryOf(after, k)))), afterLabel),
       // Against the plain tree for a variant (its own leave-outs), else --base.
-      ...leftOutLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined),
-      ...whiffLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined),
+      ...leftOutLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, afterLabel),
+      ...whiffLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined, afterLabel),
       // A variant's own bias against the plain tree, else against --base; the development operators by name (round 43).
-      ...biasLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, { before: (plain ?? before) as Snapshots, after, names: biasNames }),
-      ...gatesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined),
-      ...shutPressLines(field(`${tree}#${vi}`, "shutPresses") ?? new Map(), plain ? field(`${tree}#plain`, "shutPresses") : baseTree ? field(baseTree, "shutPresses") : undefined, after.split, biasNames, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined),
+      ...biasLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, { before: (plain ?? before) as Snapshots, after, names: biasNames }, afterLabel),
+      ...gatesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, afterLabel),
+      ...shutPressLines(field(`${tree}#${vi}`, "shutPresses") ?? new Map(), plain ? field(`${tree}#plain`, "shutPresses") : baseTree ? field(baseTree, "shutPresses") : undefined, after.split, biasNames, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, afterLabel),
       // Kept answers from a worker before an extra (round 42, the backlog-after-round-40 point 2): counted, not silent.
       ...predatesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), field(`${tree}#${vi}`, "extras") ?? new Map(), { leaveOuts: Object.keys(v.readings).length > 0 }),
       ...(baseTree ? offsetLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, field(baseTree, "shares") ?? new Map()) : []),
@@ -1199,14 +1202,14 @@ export function summaryIndex(lines: readonly string[], file: string): string[] {
  * as % of each fight's logged total), averaged per scoreboard group: the hold-outs' only view of it (never per log).
  * With `before` (a --base measurement) each mean as before → after. `zmdlogs totals --all` gives the development rows.
  */
-export function sharesLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string): string[] {
+export function sharesLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, afterLabel?: string): string[] {
   if (!after.size) return [];
   const agg = (m: ReadonlyMap<string, Shares>, g: string) => {
     const xs = [...m].filter(([k]) => groupOf(k, split) === g).map(([, x]) => x);
     const mean = (f: (x: Shares) => number) => (xs.length ? xs.reduce((a, x) => a + f(x), 0) / xs.length : 0);
     return { n: xs.length, error: mean((x) => Math.abs(x.error)), matched: mean((x) => Math.abs(x.matched)), replayOnly: mean((x) => x.replayOnly), logOnly: mean((x) => -x.logOnly), oneSided: xs.filter((x) => x.replayOnly - x.logOnly > Math.abs(x.matched)).length };
   };
-  const out = [`Totals by where the error lives (mean shares of each fight's logged total: |error|, |matched|, replay-only, log-only; one-sided: replay-only + log-only over |matched|; zmdlogs totals --all for the development rows)${before ? `, ${beforeLabel ?? "base"} → measured` : ""}:`];
+  const out = [`Totals by where the error lives (mean shares of each fight's logged total: |error|, |matched|, replay-only, log-only; one-sided: replay-only + log-only over |matched|; zmdlogs totals --all for the development rows)${before ? `, ${beforeLabel ?? "base"} → ${afterLabel ?? "measured"}` : ""}:`];
   for (const g of GROUPS) {
     const a = agg(after, g);
     if (!a.n) continue;
@@ -1882,7 +1885,7 @@ const KIND_LINES = 8;
  * the hold-outs' stage fights err 5.6% against their kit fights' 1.5%, and hold their cast tails; a fight category is
  * an aggregate docs/accuracy.md prints).
  */
-export function kindLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, stage?: ReadonlySet<string>): string[] {
+export function kindLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, stage?: ReadonlySet<string>, afterLabel?: string): string[] {
   if (![...after.values()].some((x) => x.kinds)) return [];
   type Rows = (k: ShareKind) => readonly (readonly [label: string, replay: number, log: number])[];
   const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string, by: Rows, only?: ReadonlySet<string>) => {
@@ -1898,7 +1901,7 @@ export function kindLines(after: ReadonlyMap<string, Shares>, split: Split, befo
         }
     return { n: xs.length, kinds: out };
   };
-  const out = [`One-sided landings by kind (mean % of a fight's logged total: gross = replay-only + |log-only|, then replay-only / log-only; onesided.ts; zmdlogs totals --all --kinds for the development rows)${before ? `, gross ${beforeLabel ?? "base"} → measured` : ""}:`];
+  const out = [`One-sided landings by kind (mean % of a fight's logged total: gross = replay-only + |log-only|, then replay-only / log-only; onesided.ts; zmdlogs totals --all --kinds for the development rows)${before ? `, gross ${beforeLabel ?? "base"} → ${afterLabel ?? "measured"}` : ""}:`];
   const ways: [string, Rows, ReadonlySet<string>?][] = [
     ["where they sit", (k) => [[k.context, k.replay, k.log]]],
     ["where they sit · nature", (k) => [[`${k.context} · ${k.nature}`, k.replay, k.log]]],
@@ -1956,7 +1959,7 @@ const BIAS_MOVED_POINTS = 0.05;
  * moved (accuracy.ts perOperator), by name. The hold-outs as the group's one aggregate (docs/design/tests.md "What a
  * hold-out output may say": never per operator). Nothing when no fight has them (older code).
  */
-export function biasLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, snaps?: { readonly before: Snapshots; readonly after: Snapshots; readonly names?: ReadonlyMap<string, string> }): string[] {
+export function biasLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, snaps?: { readonly before: Snapshots; readonly after: Snapshots; readonly names?: ReadonlyMap<string, string> }, afterLabel?: string): string[] {
   if (![...after.values()].some((x) => x.bias)) return [];
   const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string) => {
     const xs = [...(m ?? new Map<string, Shares>())].filter(([k, x]) => groupOf(k, split) === g && x.bias).map(([, x]) => x.bias as NonNullable<Shares["bias"]>);
@@ -1964,7 +1967,7 @@ export function biasLines(after: ReadonlyMap<string, Shares>, split: Split, befo
     return { n, mean: n ? xs.reduce((a, x) => a + x.sum, 0) / n : 0, abs: n ? xs.reduce((a, x) => a + x.abs, 0) / n : 0, beyond: xs.reduce((a, x) => a + x.beyond, 0) };
   };
   const sg = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(2)}%`;
-  const out = [`Operator bias on the hits they match (packages/logs bias.ts: counted ÷ logged − 1 per operator-fight; mean, mean |bias|, beyond ±2%${before ? `; ${beforeLabel ?? "base"} → measured` : ""}):`];
+  const out = [`Operator bias on the hits they match (packages/logs bias.ts: counted ÷ logged − 1 per operator-fight; mean, mean |bias|, beyond ±2%${before ? `; ${beforeLabel ?? "base"} → ${afterLabel ?? "measured"}` : ""}):`];
   for (const g of GROUPS) {
     const a = agg(after, g);
     if (!a.n) continue;
@@ -1996,14 +1999,14 @@ const WHIFF_MOVED_POINTS = 0.05;
  * shares moved, by their short ids. The hold-outs as the group's means and counts only (docs/design/tests.md "What a
  * hold-out output may say"). Nothing when no fight has them (older code).
  */
-export function whiffLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string): string[] {
+export function whiffLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, afterLabel?: string): string[] {
   if (![...after.values()].some((x) => x.whiff)) return [];
   const verdicts = ["landed", "whiff", "undecided"] as const;
   const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string) => {
     const xs = [...(m ?? new Map<string, Shares>())].filter(([k, x]) => groupOf(k, split) === g && x.whiff).map(([, x]) => x.whiff as NonNullable<Shares["whiff"]>);
     return { n: xs.length, mean: Object.fromEntries(verdicts.map((v) => [v, xs.reduce((s, x) => s + x[v].share, 0) / (xs.length || 1)])) as Record<(typeof verdicts)[number], number>, rows: Object.fromEntries(verdicts.map((v) => [v, xs.reduce((s, x) => s + x[v].n, 0)])) as Record<(typeof verdicts)[number], number> };
   };
-  const out = [`Replay-only damage by the owner's whiff verdict (onesided.ts whiffVerdict; mean % of a fight's logged total, rows summed; zmdlogs totals --all --whiffs for the development rows)${before ? `, ${beforeLabel ?? "base"} → measured` : ""}:`];
+  const out = [`Replay-only damage by the owner's whiff verdict (onesided.ts whiffVerdict; mean % of a fight's logged total, rows summed; zmdlogs totals --all --whiffs for the development rows)${before ? `, ${beforeLabel ?? "base"} → ${afterLabel ?? "measured"}` : ""}:`];
   for (const g of GROUPS) {
     const a = agg(after, g);
     if (!a.n) continue;
@@ -2037,7 +2040,7 @@ export function whiffLines(after: ReadonlyMap<string, Shares>, split: Split, bef
  * before → after where `before` has them. Counts summed over the group's fights, the hold-outs' too (never per fight
  * or operator: `zmdlogs gates --all` gives the development logs per operator). Nothing when no fight has them.
  */
-export function gatesLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string): string[] {
+export function gatesLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, afterLabel?: string): string[] {
   if (![...after.values()].some((x) => x.gates)) return [];
   const kinds = ["basic", "battle", "combo", "ultimate"];
   const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string) => {
@@ -2050,7 +2053,7 @@ export function gatesLines(after: ReadonlyMap<string, Shares>, split: Split, bef
       shut: { n: sum((x) => x.windowShut.n), shut: sum((x) => x.windowShut.shut) },
     };
   };
-  const out = [`Time gates (gatesview.ts: logged casts earlier than the replay's kit allows, early/judged summed over the group's fights; zmdlogs gates --all per operator for the development logs)${before ? `, ${beforeLabel ?? "base"} → measured` : ""}:`];
+  const out = [`Time gates (gatesview.ts: logged casts earlier than the replay's kit allows, early/judged summed over the group's fights; zmdlogs gates --all per operator for the development logs)${before ? `, ${beforeLabel ?? "base"} → ${afterLabel ?? "measured"}` : ""}:`];
   for (const g of GROUPS) {
     const a = agg(after, g);
     if (!a.n) continue;
@@ -2083,7 +2086,7 @@ export const SHUT_PRESSES_LISTED = 20;
  * the answers keep for the development logs only; a hold-out is never named (isHoldoutKey; it has no records anyway),
  * its group stays the counts of gatesLines. Nothing where neither side kept records or no press moved.
  */
-export function shutPressLines(after: ReadonlyMap<string, readonly string[]>, before: ReadonlyMap<string, readonly string[]> | undefined, split: Split, names: ReadonlyMap<string, string> = new Map(), beforeLabel?: string): string[] {
+export function shutPressLines(after: ReadonlyMap<string, readonly string[]>, before: ReadonlyMap<string, readonly string[]> | undefined, split: Split, names: ReadonlyMap<string, string> = new Map(), beforeLabel?: string, afterLabel?: string): string[] {
   if (!before) return [];
   const moved: { key: string; press: string; to: "shut" | "open" }[] = [];
   for (const [k, now] of [...after].sort(([a], [b]) => a.localeCompare(b))) {
@@ -2098,7 +2101,7 @@ export function shutPressLines(after: ReadonlyMap<string, readonly string[]>, be
   moved.sort((a, b) => a.key.localeCompare(b.key) || Number(a.press.split("@")[1]) - Number(b.press.split("@")[1]));
   const count = (to: string) => moved.filter((m) => m.to === to).length;
   return [
-    `  development combo presses whose window turned (${beforeLabel ?? "base"} → measured, from the logs' kept gates records): ${count("shut")} shut, ${count("open")} open${moved.length > SHUT_PRESSES_LISTED ? `; the first ${SHUT_PRESSES_LISTED}` : ""}:`,
+    `  development combo presses whose window turned (${beforeLabel ?? "base"} → ${afterLabel ?? "measured"}, from the logs' kept gates records): ${count("shut")} shut, ${count("open")} open${moved.length > SHUT_PRESSES_LISTED ? `; the first ${SHUT_PRESSES_LISTED}` : ""}:`,
     ...moved.slice(0, SHUT_PRESSES_LISTED).map((m) => {
       const [op, frame] = m.press.split("@") as [string, string];
       return `    ${basename(m.key).replace(/^zmdlogs-|\.json$/g, "").slice(0, 4)} ${(Number(frame) / FPS).toFixed(2)} s ${names.get(op) ?? op}: ${m.to === "shut" ? "open → shut" : "shut → open"}`;
@@ -2115,7 +2118,7 @@ export function shutPressLines(after: ReadonlyMap<string, readonly string[]>, be
  * any, before → after; the development fights by their short ids, the hold-outs as the group's means and counts only.
  * Nothing when neither side left anything out (every run under the default readings).
  */
-export function leftOutLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string): string[] {
+export function leftOutLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, afterLabel?: string): string[] {
   const any = (m: ReadonlyMap<string, Shares> | undefined) => [...(m ?? new Map<string, Shares>()).values()].some((x) => x.leftOut?.length);
   if (!any(after) && !any(before)) return [];
   const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string) => {
@@ -2131,7 +2134,7 @@ export function leftOutLines(after: ReadonlyMap<string, Shares>, split: Split, b
       }
     return { n: xs.length, reasons: out };
   };
-  const out = [`Left out of the totals by their damage alone, their effects kept (enginecheck.ts totalsLeaveOuts; mean % of a fight's logged total, landings and fights summed; zmdlogs totals <fixture> for one fight)${before ? `, ${beforeLabel ?? "base"} → measured` : ""}:`];
+  const out = [`Left out of the totals by their damage alone, their effects kept (enginecheck.ts totalsLeaveOuts; mean % of a fight's logged total, landings and fights summed; zmdlogs totals <fixture> for one fight)${before ? `, ${beforeLabel ?? "base"} → ${afterLabel ?? "measured"}` : ""}:`];
   for (const g of GROUPS) {
     const [a, b] = [agg(after, g), agg(before, g)];
     if (!a.n) continue;
@@ -2232,13 +2235,13 @@ export interface RollSides {
  * whose undecided rolls' sequence differs between the two codes, those with rolls but no reference side apart, and the
  * moved hold-outs as a count only. Nothing where no moved log has an undecided roll.
  */
-export function rerolledLines(dev: readonly RollSides[], hold: readonly RollSides[], against: string): string[] {
+export function rerolledLines(dev: readonly RollSides[], hold: readonly RollSides[], against: string, afterLabel = "measured"): string[] {
   const rolls = (s: RollSides) => (s.ref?.n ?? 0) + (s.now?.n ?? 0) > 0;
   const differs = (s: RollSides) => s.ref !== undefined && s.now !== undefined && s.ref.hash !== s.now.hash;
   const devRolled = dev.filter(rolls);
   const holdRolled = hold.filter(rolls);
   if (!devRolled.length && !holdRolled.length) return [];
-  const out = [`Rolls the log doesn't decide (seed 1's chance stream: a draw added or removed before one re-deals every later one), on the moved logs, ${against} → measured:`];
+  const out = [`Rolls the log doesn't decide (seed 1's chance stream: a draw added or removed before one re-deals every later one), on the moved logs, ${against} → ${afterLabel}:`];
   for (const s of devRolled.filter(differs)) {
     const id = idOf(s.key).replace(/^zmdlogs-/, "");
     out.push(`  ${s.key}: re-dealt (${s.ref?.n} → ${s.now?.n} undecided draws, not the same outcomes): its move may be the rolls, not the change (\`node scripts/cli-ab.ts <ref> -- zmdlogs decisions ${id.slice(0, 4)} --kind ROLL\` lists both sides')`);
