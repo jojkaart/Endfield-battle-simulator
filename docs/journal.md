@@ -4,9 +4,54 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 319 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 320 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-07: Round 57 agent C: the simulation's speed, part 2
+
+Goal: a faster simulation for team runs (the owner's rotation searches and team comparisons), behaviour-preserving, on
+525a2a9, beside agents A (combo windows), B (the owner's rule lists) and D (the test suites' time).
+
+Profile first (`node scripts/profile.ts --base 525a2a9`, unlocked, 4 seeds): on the owner's team at the base,
+playRules 11.10 s of 15.73 s sampled; advance 37.5% (landHit 24.4%), runTriggers 11.6%, cueHolds 11.6% (ultimateReady
+9.1%), nextChangeAfter 11.3% (spCostAt 6.0%), situationAt 9.2%, buttonSkill 8.3% (skillAvailable 7.4%), GC 15.8% self.
+On the Kay team: playRules 23.22 s of 27.57 s; cueHolds 5.10 s, skillAvailable 4.81 s, situationAt 4.61 s, startsNow
+4.23 s, spCostAt 2.31 s, advance 9.28 s. `gear --rules` (Estella, 2 seeds, 1 pass): diagnose 64%, advance 51%.
+
+Dead end first: the brief's lazy `situationAt` as an object literal of own getters (spread-safe: a spread reads them
+all) made the run slower (15.73 → 16.58 s sampled): V8 builds a literal with accessors property by property, about
+2.1 µs each against 31 ns for the eager literal and 8.5 ns for a class with prototype getters (a scratch
+microbenchmark). Kept as docs/tried/2026-12-07-situation-getter-literal.diff.
+
+Done (every commit one function where the file is another agent's or nobody's, named in its message):
+- situation.ts `decideAt`: a predicate decided on a LazyContext (prototype getters, computed when read), only where
+  the context never leaves the call: skillAvailable (timing.ts, a note to A). situationAt gathers its buff lists in
+  one pass (the same lists, order and keys).
+- policy.ts: the combo and ultimate cues answer false before buttonSkill when none of the button's skills could be
+  lit (cooldown, window; the least energy cost, kept per panel).
+- wake.ts nextChangeAfter: the button skills' costs kept per panel, the SP cost attribute read once per operator
+  (resources.ts spCostExtraAt / spCostWith); buffs.ts buffAttr 0 at once without the attribute on any buff;
+  resources.ts maxEnergy kept per context.
+- actions.ts runTriggers (a note to A; not openCombo): the triggers indexed by the event types their `on` can match
+  (events.ts onEventTypes, tests/trigger-index.test.ts), and a trigger's evaluation context built only when it reads
+  one.
+- drivers.ts applyNow: the event stepping's press skips earliestStart, which startsNow has just answered;
+  landing.ts landHit hands damageOptions its own situation (it worked out one it threw away).
+- rule-runs.ts `--all`: every example list.
+
+Sameness, all at 75469e6 against 525a2a9: rule-runs `--zero` on the four example lists (full and from zero), every
+"all" digest the same (CPU 43.13 → 26.17 s); team-ab "unchanged" (every team's own fight); smoke passed; measure: no
+log's verdicts moved, every group unchanged; identity: 0 of 100 development replay records differ, hold-outs 0 of 29
+(a count), the compiled data the same.
+
+CPU seconds (`npm run bench`, one worker, at-commit copies of both): the owner's team's 32 seeds 48.79 → 31.38 s
+(×1.55); the Kay team's 32 seeds 107.54 → 60.97 s (×1.76); `gear --rules` (Estella, 2 seeds, 1 pass) 459.70 →
+256.38 s (×1.79). After: playRules on the owner's team is advance 45%, landHit 28%, runTriggers 10%, GC 11%.
+
+Not done (would change nothing but is a bigger change): the simulation itself is what's left (advance about 45% of a
+run, landHit 28%, GC 11%); triggerSituation's eventOperator as a lazy context (about 1%: it would leave the call). No
+speed-up found that would change a result.
 
 ## 2026-12-07: Round 56 agent C: CLI tools and the paperwork
 
@@ -375,53 +420,3 @@ readings (`away`, `none`) leave the hold-out stage row at 5.6%: ruled out.
 **Dead ends / problems:** Ruan Yi's and Tower 24's guards need unfetched files (Json/BuffData/buff_eny_0081*,
 Json/SkillData/eny_0081*, eny_0075_lbroshan_*), no network this round. Two hour-long measures lost to the EISDIR
 crash before a stack was printed.
-
-## 2026-12-06: Round 53: Laevatain, a launched tick's jump drop (held back); Twilight's windows
-
-**Goal:** three Laevatain leads, each checked over all 23 of her development logs:
-- Twilight's length (f00d's 88.03 s FORCED battle skill)
-- her combo lock (42–45 frames in Twilight against 57)
-- 1a77's Melting Flame (also f879 112.55 s and c83c 70.06 s)
-
-**Found:**
-- **A launched tick drops her battle skill's jumps** (held back). drivers.ts replayCast drops a jump when a logged
-  landing falls in the part the jump skips, and it judges each landing by its frame. jumpCast itself skips items by
-  schedule.ts `castBound`: a launched hit by its launch frame, a detached item never. Her Magma Fragment ticks are
-  launched at frame 4 and land past frame 30, so they dropped her 30 → 80 jump (the empowered path) and her
-  37 → 215 jump (the plain path). That is 96 of the development logs' 139 JUMPDROP lines, all hers. Judged by
-  castBound, f879's Scorching Heart starts (92.50, 112.57, 127.33 s) match the replay's Melting Flame reaching 4.
-  - Measured at 0b87d9e against 2c04861:
-    - No verdict, hit, bias or resource line moved in the verified, development or earlier logs.
-    - One hold-out got worse (mixed: plain −25), and the hold-out kit fights went 88.9% → 88.6% plain.
-    - team-ab: the same for every team. smoke passed.
-  - Judging only a launched item by its launch frame measured identically.
-  - Reverted. Kept in docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff, to retry once her Melting Flame is
-    right through a tail cut (the next point).
-- **1a77 60.46 s: diagnosed, not fixed.** No Melting Flame gain is too many.
-  - Her battle skill was the empowered one, and its extra hit at frame 104 found no enemy: 3 of the fragment's 10
-    ticks are logged, and no one hits from 61.98 to 65.49 s.
-  - The data's use-up (FinishBuffAction at frame 104) runs without a hit, and Scorching Heart restarts at 82.04 s.
-  - The replay's tail cut at its last logged tick drops the use-up, because the kit ties it to the extra hit. So
-    the replay has no Scorching Heart at 82.94–86.00 s: three hits at ÷1.2, her −2.70% bias in 1a77.
-  - This is log-only and the only such case in her logs. The fix needs a tail cut whose landings whiff while the
-    cast's own actions run on: friction report point 1.
-- **Twilight: no change.**
-  - Every window measured again with the placed hidden holds, and each rule of which stops hold Twilight fitted
-    against them (open-problems "Laevatain's Twilight runs longer than its model", round 53).
-  - The 14 closed windows scatter about ±1.5 s both ways around the model's 17.03 s; the best constant is 17.39 s.
-  - No kind of stop left out fits better: others' ultimates, others' casts, her combos, the hidden holds, Arcane's
-    ultimate_skill2.
-  - Forgeborn (none of Twilight's own holds) now ends with the replay in 17 of 19 runs. So the scatter is
-    Twilight's own, plus 0.6 s of the clock in f00d.
-  - There is no bias for a simulation, so the kit stays.
-- **Combo lock:** her combo's timeline has no release near frame 45. Test 121 stays the way to decide it.
-
-**Measures:** Development, verified and earlier logs and their operator bias were unchanged by the held-back rule
-(Laevatain's bias +0.20% mean, 6 of 18 fights beyond ±2%, before and after). The scoreboard doesn't move: no code
-change is kept.
-
-**Problems:**
-- The Twilight survey needs the kit's duration set long, which the data build refuses without a `dataOverride`
-  (a scratch edit, reverted).
-- `measure --variant-patch` over every log failed twice at its end (EISDIR, friction point 2), so the variant was
-  measured with `--patch` instead.
