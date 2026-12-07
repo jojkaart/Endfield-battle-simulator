@@ -8,7 +8,15 @@
 //     (fixtureData moves only data the loader made), `adoptAsLoaded(copy, like)` from @efsim/data;
 //   - module state a test sets (forbidDefaultVersion, a cache switch, an env variable) is reset in afterEach, since
 //     the next file runs in the same worker with the same modules.
+//
+// Round 57 (the suites' time): the files of a worker also share the log replays and placements they make
+// (packages/logs replaymemo.ts: the same fixture, readings and frozen data answer the same object; a replay was over
+// half the default suite's time, and a third of the replays repeated one made earlier in the same worker). So a test
+// never changes a replay, placement or check it didn't make itself: copy it first. EFSIM_REPLAY_MEMO_CHECK=1 checks
+// that at every memo hit and at each file's end (a fingerprint of each kept answer).
+import { afterAll } from "vitest";
 import { keptVersions, loadGameData } from "@efsim/data";
+import { checkReplayMemo, memoizeReplays } from "@efsim/logs";
 
 function deepFreeze(value: unknown, seen: Set<object>): void {
   if (typeof value !== "object" || value === null || seen.has(value)) return;
@@ -22,3 +30,6 @@ for (const version of keptVersions()) {
   const data = loadGameData(version);
   if (!Object.isFrozen(data)) deepFreeze(data, new Set());
 }
+
+memoizeReplays(true);
+if (process.env["EFSIM_REPLAY_MEMO_CHECK"] === "1") afterAll(() => checkReplayMemo());
