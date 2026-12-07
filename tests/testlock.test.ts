@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { claimSlot, describeTicket, estimateWait, lockChain, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, repointFile, repointTicket, runSchedule, SINGLE_SLOTS, statusLines, takeRepoint, waitingFor, waitOverlaps, weightOf, type LockKind, type Ticket } from "../scripts/testlock.ts";
-import { batchWarning, parseOptions, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
+import { batchWarning, commandFiles, type FileFacts, parseOptions, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
 const ticket = (pid: number, kind: LockKind, arrival: number, claimed?: number, more: Partial<Ticket> = {}): Ticket => ({ pid, boot: "b", kind, worktree: `w${pid}`, command: "x", arrival, ...(claimed !== undefined ? { claimed } : {}), ...more });
@@ -364,5 +364,29 @@ describe("with-lock --at and the tree note", () => {
     expect(treeNote(["node", "scripts/identity.ts", "--base", "x"], 5 * MIN)).toBe("");
     expect(treeNote(["node", "scripts/bench.ts", "--at", "x", "a"], 5 * MIN)).toBe("");
     expect(treeNote(["node", "scripts/bench.ts", "a"], 5 * MIN)).not.toBe("");
+  });
+
+  // Round 60 (the round-59-rule-driver report point 2, the round-59-cooldowns report point 5): a scratch script wasn't
+  // in the copy, and a probe not yet committed wasn't in --at HEAD's; both failed only after the queue's wait.
+  it("copies a git-ignored file of the command into the copy, refuses one the commit lacks, says one that differs", () => {
+    const root = mkdtempSync(join(tmpdir(), "efsim-with-lock-"));
+    try {
+      for (const f of ["scratch-x.ts", "new-probe.ts", "edited.ts", "same.ts", "in.json"]) writeFileSync(join(root, f), f);
+      const facts: FileFacts = {
+        ignored: (rel) => rel === "scratch-x.ts" || rel === "in.json",
+        blobAt: (_c, rel) => ({ "edited.ts": "old", "same.ts": "same" })[rel] ?? null,
+        blobNow: (rel) => (rel === "same.ts" ? "same" : "new"),
+      };
+      const r = commandFiles(["node", "scratch-x.ts", "--in=in.json", "same.ts", "edited.ts", "out.json"], "abcdef1234", facts, root, root);
+      expect(r.copy).toEqual(["scratch-x.ts", "in.json"]);
+      expect(r.refuse).toEqual([]);
+      expect(r.warn).toEqual(["edited.ts differs from the copy's commit (abcdef123): the copy runs the commit's version (--at worktree takes this one)"]);
+      expect(commandFiles(["node", "new-probe.ts"], "abcdef1234", facts, root, root).refuse).toEqual(["new-probe.ts isn't in the copy's commit (abcdef123): commit it, or --at worktree (the tree as it is now)"]);
+      expect(commandFiles(["node", join(root, "same.ts")], "abcdef1234", facts, root, root).refuse[0]).toMatch(/absolute path into this checkout.*relative \(same\.ts\)/);
+      // A file outside the checkout, a word that isn't a file: nothing to say.
+      expect(commandFiles(["node", "/etc/hostname", "rules", "--seeds", "32"], "abcdef1234", facts, root, root)).toEqual({ copy: [], refuse: [], warn: [] });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

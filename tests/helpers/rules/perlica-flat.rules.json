@@ -1,0 +1,24 @@
+{
+  "$schema": "../../../schemas/rules.schema.json",
+  "description": "A fixed-shape list for tests (round 60, the round-57-teams report point 5): examples/typhoeus-arcane-liino-perlica.rules.json without the Corrosion setup set round 57's guided search added, and its rules. Never updated with the example.",
+  "opener": [
+    {
+      "operator": "Liino",
+      "cast": "battle"
+    }
+  ],
+  "rules": [
+    {"when":{"all":[{"ultimate":"Liino"},{"buff":{"operator":"Typhoeus","buff":"hovering"}}]},"do":{"operator":"Liino","cast":"ultimate"}},
+    {"when":{"all":[{"ultimate":"Arcane"},{"buff":{"operator":"Typhoeus","buff":"hovering"}}]},"do":{"operator":"Arcane","cast":"ultimate"}},
+    {"when":{"all":[{"ultimate":"Typhoeus"},{"buff":{"operator":"Typhoeus","buff":"hovering"}}]},"do":{"operator":"Typhoeus","cast":"ultimate"}},
+    {"when":{"all":[{"combo":"Typhoeus"},{"buff":{"operator":"Typhoeus","buff":"hovering"}}]},"do":{"operator":"Typhoeus","cast":"combo"}},
+    {"when":{"energy":{"operator":"Arcane","below":50}},"do":{"operator":"Typhoeus","cast":"ultimate"}},
+    {"when":{"combo":"Typhoeus"},"do":[{"operator":"Perlica","cast":"ultimate"},{"operator":"Typhoeus","cast":"combo"}]},
+    {"when":{"combo":"Perlica"},"do":{"operator":"Perlica","cast":"combo"}},
+    {"when":{"combo":"Liino"},"do":{"operator":"Liino","cast":"combo"}},
+    {"when":{"stagger":{"below":50}},"do":[{"operator":"Arcane","cast":"battle"},{"operator":"Liino","cast":"battle","shows":"Battle skill"}]},
+    {"when":{"combo":"Arcane"},"do":{"operator":"Arcane","cast":"combo"}},
+    {"when":{"all":[{"not":{"buff":{"operator":"Typhoeus","buff":"hovering"}}},{"status":"electrification"}]},"do":{"operator":"Typhoeus","cast":"battle"}},
+    {"when":{"not":{"buff":{"operator":"Typhoeus","buff":"hovering"}}},"do":{"operator":"Typhoeus","cast":"combo"}}
+  ]
+}
