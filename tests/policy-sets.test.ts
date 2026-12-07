@@ -104,7 +104,9 @@ describe("setups and splits in the guided search", () => {
       expect(l.sets?.find((s) => s.name === "corrosion setup")?.when).toEqual({ statusLevel: { status: "corrosion", below: 4 } });
     }
     const tTeam = typhoeus.team.map((b) => b.operator);
-    const tList = resolveRuleList(data, tTeam, readRuleList(join(ROOT, "examples/typhoeus-arcane-liino-perlica.rules.json")));
+    // The example without its own Corrosion setup (round 57's guided search added it).
+    const { sets: _ownSets, ...tRaw } = readRuleList(join(ROOT, "examples/typhoeus-arcane-liino-perlica.rules.json"));
+    const tList = resolveRuleList(data, tTeam, { ...tRaw, rules: tRaw.rules.filter((r) => r.set === undefined) });
     const t = reactionSetupEdits(data, tList).filter((c) => c.target?.multiplier === "status:corrosion");
     expect(t.some((c) => /Perlica's battle skill/.test(c.text))).toBe(true);
     // The list's own guard on Akekuri's battle skill (not in her ultimate, which it would end) stays on the setup's press.

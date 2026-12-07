@@ -279,6 +279,49 @@ function withScriptInTree<T>(dir: string, script: string, root: string, run: (ta
   }
 }
 
+/** A copy pinned at queue time for one locked job (pinCopy): with-lock --at and bench --at (round 58). */
+export interface PinnedCopy {
+  readonly dir: string;
+  readonly commit: string;
+  /** What was asked: a ref, or `worktree` (the tree as it is now, as a snapshot commit). */
+  readonly ref: string;
+  readonly patches: readonly string[];
+  /** What to say on stderr: the code pinned, a dirty tree a ref leaves out. */
+  readonly lines: readonly string[];
+}
+
+/** A pinned copy's directory: its own per job (`<tag>-<short>[-p<patches' hash>]-<pid>[-<n>]`), so removing it after the job never pulls a copy from under another job (smoke's, verify-at's, another ticket's). */
+export function pinnedDir(tag: string, short: string, patches: readonly string[], pid: number, n = 0, root = ROOT): string {
+  return join(root, "scratch", "at", `${tag}-${short}${patches.length ? `-p${patchesHash(patches)}` : ""}-${pid}${n ? `-${n}` : ""}`);
+}
+
+/**
+ * The code of a locked job, fixed when it is queued (round 58, the round-57-test-time report point 1 and the
+ * round-57-speed report point 1: a with-lock command read the working tree when its turn came, 40 and 90 minutes of
+ * queue lost to edits made meanwhile): an atCommit copy of `ref` (`worktree`: snapshotCommit of the tree now, its
+ * uncommitted changes included) with `patches` applied, in a directory of its own (pinnedDir). A ref naming HEAD's commit
+ * while the tree has uncommitted changes says the copy leaves them out. The caller removes it (removeAtCommit) after.
+ */
+export function pinCopy(ref: string, patches: readonly string[], tag: string, n = 0, root = ROOT): PinnedCopy {
+  const lines: string[] = [];
+  let commit: string;
+  if (ref === "worktree") {
+    const snap = snapshotCommit(root, { quiet: true });
+    commit = snap.commit;
+    lines.push(snap.dirty ? `the working tree as it is now: a snapshot commit ${commit.slice(0, 9)} (${snap.paths} path(s) differ from HEAD ${snap.head.slice(0, 9)})` : `the working tree, clean: HEAD ${commit.slice(0, 9)}`);
+  } else {
+    commit = git(["rev-parse", "--verify", `${ref}^{commit}`], root);
+    if (commit === git(["rev-parse", "HEAD"], root)) {
+      const dirty = git(["status", "--porcelain", "--ignore-submodules=all"], root).split("\n").filter(Boolean).length;
+      if (dirty) lines.push(`${ref === "HEAD" ? "HEAD" : `${ref} is HEAD`} (${commit.slice(0, 9)}): the copy leaves out the tree's ${dirty} uncommitted path(s): --at worktree takes them`);
+    }
+  }
+  const dir = pinnedDir(tag, commit.slice(0, 9), patches, process.pid, n, root);
+  atCommit(commit, dir, patches);
+  lines.unshift(`the code is fixed now: ${ref === "worktree" ? "the tree" : ref} (${commit.slice(0, 9)})${patches.length ? ` with ${patches.join(", then ")}` : ""}, in ${relative(root, dir)}`);
+  return { dir, commit, ref, patches, lines };
+}
+
 /** Removes a worktree made by atCommit (git worktree remove --force). */
 export function removeAtCommit(dir: string): void {
   git(["worktree", "remove", "--force", resolve(dir)]);

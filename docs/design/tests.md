@@ -75,7 +75,10 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   data, fixture object and readings answer the same object). A test never changes a fixture, placement, replay or
   check it didn't make itself: it copies first (a frozen fixture throws at once; `EFSIM_REPLAY_MEMO_CHECK=1 npx vitest
   run …` fingerprints each kept replay and placement and throws where a caller changed one). A test that wants a
-  replay made afresh (a timing, a probe) passes a trace or probe, or reads the fixture's copy (`{ ...fx }`).
+  replay made afresh (a timing, a probe) passes a trace or probe, or reads the fixture's copy (`{ ...fx }`). A replay
+  belongs to the fixture object it was made from: its maps key that object's `LogHit`s by identity (buffreplay.ts
+  BuffReplay), so a cache keys fixtures by identity (replaymemo.ts), never by content alone, and a copy is replayed
+  again (round 58, the round-57-test-time report point 6: a content key lost a bdf2 test's matches).
 - **Test output:** vitest 5 shows a file's `console.*` output only when
   the file fails (unless `--silent=false`). A line meant for every run (a
   shard's summary, a "keep the gain" hint) goes through
@@ -108,7 +111,9 @@ of about 3 min early on to 11 min on 12-01 and 18.6 min on 12-06, the logs suite
 while the files were only split when one timed out.
 
 - **`node scripts/test-times.ts`** prints each suite's median whole premerge run per day (the lock history's
-  `premerge:vitest` / `premerge:vitest logs` rows before round 56, premerge's step runs since), the slowest files and
+  `premerge:vitest` / `premerge:vitest logs` rows before round 56, premerge's step runs since: efsim-premerge-steps.jsonl,
+  one row per vitest run premerge started, since round 58 with its commit, whether it passed and how many files only
+  timed out, so a crashed run and a timeout re-run's row are no suite time), the slowest files and
   single tests from premerge's own runs (efsim-test-times.jsonl beside the lock: scripts/vitest-progress.ts writes a
   run's times there when `EFSIM_TEST_TIMES` names it, as premerge does; a hold-out log's test only as the shards' sum),
   and the last review (docs/test-times.json) against the median of each suite's last five whole runs. When a suite grew
@@ -118,7 +123,12 @@ while the files were only split when one timed out.
 - **A review** reads where the time goes before cutting: a per-file table (vitest's JSON reporter, or a reporter
   writing `TestModule.diagnostic()`: collect, setup and tests per file, the worker it ran in), a per-call count of the
   shared work (round 57 counted every logBuffReplay call by fixture, readings and test file), then the biggest shared
-  cost first. CLAUDE.md's per-file limits (a file over ~40 s split, a test of tens of seconds to tests/slow/) keep the
+  cost first. Since round 58 (the round-57-test-time report point 2: round 57 counted the replays by a temporary edit
+  of logcheck.ts, which broke two source-scan tests meanwhile) the count needs no edit: `EFSIM_REPLAY_LOG=<an absolute
+  file> npx vitest run …` appends a line per call through replaymemo.ts `memoized` (the test file, kind, fixture, a
+  hold-out's as "holdout", hit, miss or off, ms) and `node scripts/test-times.ts --replays <file>` prints per test file
+  its calls, replays made, repeats in the same worker and their seconds, then the fixtures (hold-outs one summed line).
+  A review's brief names the files of the hottest functions this finds as "may touch with a note". CLAUDE.md's per-file limits (a file over ~40 s split, a test of tens of seconds to tests/slow/) keep the
   workers balanced but cut nothing: a split file replays its fixture once per half.
 - **Round 57, the first review** (base 525a2a9; each suite run alone under the lock, the before and after paired by
   `npm run bench` at the same load):
@@ -198,6 +208,24 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   with the views' `--assume` (`zmdlogs hits|bursts|replay --assume`):
   the slug and status-pairs round queued five variants, improved the
   reading while they waited 40 min, and measured all five again.
+- **Any locked job at a fixed commit** (round 58, the round-57-test-time
+  and round-57-speed reports' point 1: a whole-suite A/B and a speed
+  change's base side, wrapped in with-lock, read the edits made while
+  they waited, about 40 and 90 minutes of queue lost): `node
+  scripts/with-lock.ts --at <ref> [--patch <diff>]… [--keep] <command>`
+  makes an at-commit copy when queued (at-commit.ts `pinCopy`: a
+  directory of its own per job, `scratch/at/lock-<hash>-<pid>`) and runs
+  the command there, its cwd, removing the copy after; `--at worktree`
+  is the tree as it is now (a snapshot commit), and `--at HEAD` on a
+  dirty tree says what it leaves out. Relative paths in the command are
+  the copy's: an output or `EFSIM_TEST_TIMES` file that must outlive it
+  is absolute. A plain with-lock command says at queue time, when a wait
+  is expected, that it reads the tree when its turn comes. `npm run
+  bench -- --lock --at <A> "<cmd>" --at <B> "<cmd>"` is a paired A/B of
+  two commits' code in one exclusive ticket (its copies made before it
+  queues); `--keep-output <dir>` keeps each run's output
+  (`<name>-<k>.log`), a stderr line marks each run's start and end, and
+  it ends `EFSIM-DONE bench pass|fail|killed`.
 - **Which hits moved:** `--hits` lists, for each development log whose
   entry moved, the hits whose verdict changed (time, operator, event,
   verdict and logged ÷ primary before and after): a few per kind of

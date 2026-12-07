@@ -1,7 +1,10 @@
 // scripts/profile.ts (round 56, the round-55-rule-driver report point 2): a .cpuprofile read as self and inclusive time
 // per function, recursion counted once per stack, a function's callees, two trees side by side.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { childrenOf, commandOf, compareLines, fileOfUrl, summarize, type CpuProfile } from "../scripts/profile.ts";
+import { BASE_KEY_FILE, baseKey, childrenOf, commandOf, compareLines, fileOfUrl, keptBase, summarize, type CpuProfile } from "../scripts/profile.ts";
 
 const url = (f: string) => `file:///home/u/repo/.claude/worktrees/w/packages/engine/src/${f}`;
 const node = (id: number, functionName: string, file: string, children: number[] = []) => ({ id, callFrame: { functionName, url: file ? url(file) : "", lineNumber: id * 10 }, children });
@@ -48,5 +51,32 @@ describe("profile.ts summarize", () => {
     expect(fileOfUrl("")).toBe("(native)");
     expect(commandOf(["rules", "a.json"], "/r")).toEqual(["/r/packages/cli/src/main.ts", "rules", "a.json"]);
     expect(commandOf(["scripts/probes/p.ts", "--x"], "/r")).toEqual(["/r/scripts/probes/p.ts", "--x"]);
+  });
+
+  // Round 58 (the round-57-speed report point 2): --base profiled the base again at every call.
+  it("keeps a base profile by the base's tree and the command, the newest kept folder first", () => {
+    const k = baseKey("tree1", ["rules", "a.json"]);
+    expect(k).toMatch(/^[0-9a-f]{16}$/);
+    expect(baseKey("tree1", ["rules", "a.json"])).toBe(k);
+    expect(baseKey("tree2", ["rules", "a.json"])).not.toBe(k);
+    expect(baseKey("tree1", ["rules", "b.json"])).not.toBe(k);
+    const root = mkdtempSync(join(tmpdir(), "efsim-profile-"));
+    try {
+      const keep = (stamp: string, key: string, profile = true) => {
+        const d = join(root, stamp, "base");
+        mkdirSync(d, { recursive: true });
+        writeFileSync(join(d, BASE_KEY_FILE), key + "\n");
+        if (profile) writeFileSync(join(d, "x.cpuprofile"), JSON.stringify(PROFILE));
+      };
+      keep("2026-12-01T00-00-00", k);
+      keep("2026-12-02T00-00-00", k);
+      keep("2026-12-03T00-00-00", "other");
+      keep("2026-12-04T00-00-00", k, false);
+      expect(keptBase(root, k)).toBe(join(root, "2026-12-02T00-00-00", "base"));
+      expect(keptBase(root, "none")).toBeUndefined();
+      expect(keptBase(join(root, "missing"), k)).toBeUndefined();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

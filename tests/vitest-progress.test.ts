@@ -2,7 +2,7 @@
 // error's first line, and the run ends with `EFSIM-DONE vitest pass|fail|interrupted <passed>/<files>`, so a
 // background run with this reporter alone is diagnosable and waited on like every other long job.
 import { describe, expect, it } from "vitest";
-import { failureLines, timedOutOnly, vitestDoneLine } from "../scripts/vitest-progress.ts";
+import { failureLines, slowestNote, timedOutOnly, vitestDoneLine } from "../scripts/vitest-progress.ts";
 
 type Mod = Parameters<typeof failureLines>[0] & Parameters<typeof vitestDoneLine>[0][number];
 const mod = (state: string, tests: { name: string; message?: string }[] = [], errors: { message: string }[] = []): Mod =>
@@ -30,5 +30,20 @@ describe("the progress reporter", () => {
     expect(timedOutOnly(mod("passed"))).toBe(false);
     expect(vitestDoneLine([mod("passed"), mod("failed"), mod("failed")], "failed", 0, ["tests/a.test.ts", "tests/b.test.ts"])).toBe("EFSIM-DONE vitest fail 1/3 (2 timed out, no other failure: re-run alone: npx vitest run --testTimeout=300000 tests/a.test.ts tests/b.test.ts)");
     expect(vitestDoneLine([mod("failed"), mod("failed")], "failed", 0, ["tests/a.test.ts"])).toMatch(/\(1 timed out, 1 other failure\(s\): re-run alone/);
+  });
+});
+
+// Round 58 (the round-56-tests-lock report point 2): a file over the ~40 s limit names its slowest test on its line.
+describe("the progress line's slowest test", () => {
+  const timed = (seconds: number, tests: [string, number][]) =>
+    ({
+      diagnostic: () => ({ duration: seconds * 1000, collectDuration: 0, setupDuration: 0, prepareDuration: 0 }),
+      children: { allTests: () => tests.map(([fullName, s]) => ({ fullName, diagnostic: () => ({ duration: s * 1000 }) })) },
+    }) as unknown as Parameters<typeof slowestNote>[0];
+  it("names the slowest test of a file over the limit, a hold-out log's test unnamed, nothing under it", () => {
+    expect(slowestNote(timed(185.3, [["a > quick", 2], ["a > window-reaction press", 30.21]]))).toBe('; slowest: "a > window-reaction press" 30.2 s');
+    expect(slowestNote(timed(50, [["pending shard 1 > hold-out log 3", 45]]))).toBe("; slowest: a hold-out log's test 45.0 s");
+    expect(slowestNote(timed(39, [["a > b", 30]]))).toBe("");
+    expect(slowestNote(timed(50, []))).toBe("");
   });
 });

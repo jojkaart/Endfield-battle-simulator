@@ -19,6 +19,25 @@ Estella in slot 1, so Si's battle skill inflicted Cryo (3,922,576 full
 energy, 3,397,119 from zero, partly from chains the owner's team can't
 play).
 
+**Team order** matters twice: Si's kit reads slot 1 (above;
+tests/team-order.test.ts lists this team among the slot readers), and
+since round 55 combo icons that come up on the same frame fire in team
+slot order (Akekuri, Si, Arcane, Estella) unless the game's combo
+priority setting (the scenario's `comboPriority`) orders them (one press
+of the shared combo key fires the oldest icon up: in-game test
+[126](../in-game-tests.md#test-126)). **Round 57: team order stays.** Of
+the 24 priorities on the rule list (seeds 1–8, both starts) the best put
+Estella ahead of Si (+1.0–1.1% ± 0.9), but on 32 fresh seeds (1001–1032)
+the three best lose: Estella first −0.61% ± 0.41, Akekuri > Estella >
+Arcane > Si −0.72% ± 0.38, Akekuri > Estella > Si > Arcane −0.66% ± 0.41
+(under the objective across starts). The list presses every combo bare
+(Arcane's combo before Estella's battle skill starts with the combo), so
+no rule starts a sequence behind an older icon: the order costs this
+list nothing (round 55: +0.25% / +0.90% under `queue`, within the noise);
+`efsim diagnose` finds each combo lit and unused only 7–11 s of 300.
+The list's numbers at 525a2a9: 63,953 (sd 1,544) at full energy, 61,009
+(sd 1,568) from zero (32 fresh seeds).
+
 ## Results (2026-11-15; lower bounds)
 
 - Against Rhodagn Lv90, 60 s, full ultimate energy at the start:

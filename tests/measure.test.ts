@@ -577,6 +577,13 @@ describe("measure: smoke and team-ab in its ticket, a variant gated by a view", 
     expect(variant.map((j) => j.name)).toEqual(["team-ab", "team-ab"]);
     expect(variant[1]?.argv.slice(1).join(" ")).toMatch(/scripts\/team-ab\.ts --variant combo-queue=queue --variant a=b,c=d --now def456$/);
     expect(smallMeasure(["--logs", "4e5e", "--with-team-ab-variant", "a=b"])).toBeNull();
+    // Round 58 (the round-57-speed report point 1): identity and the rule driver's runs in the same ticket, at its code.
+    const proof = extraJobsOf(["--with-identity", "abc123", "--with-rule-runs", "abc123", "--snapshot", "def456"]);
+    expect(proof.map((j) => j.name)).toEqual(["identity", "rule-runs"]);
+    expect(proof[0]?.argv.slice(1).join(" ")).toMatch(/scripts\/identity\.ts --base abc123 --tree def456$/);
+    expect(proof[1]?.argv.slice(1).join(" ")).toMatch(/scripts\/with-lock\.ts --name rule-runs --at def456 \S+ scripts\/probes\/planning\/rule-runs\.ts --base abc123 --all --zero --quiet$/);
+    expect(smallMeasure(["--logs", "4e5e", "--with-identity", "abc123"])).toBeNull();
+    expect(smallMeasure(["--logs", "4e5e", "--with-rule-runs=abc123"])).toBeNull();
   });
   it("takes --logs-moved-by with one --variant-patch alone", () => {
     const patch = new URL("../package.json", import.meta.url).pathname;

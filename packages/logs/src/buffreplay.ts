@@ -45,6 +45,15 @@ import { windowHistoryOf, type WindowStretchRecord } from "./windowhistory.ts";
 
 
 
+/**
+ * The kit-buff replay of one fixture object (logBuffReplay, logcheck.ts LogBuffReplay around it). It belongs to the
+ * fixture object it was made from: its maps and records key that object's `LogHit`s (and the placement's casts) by
+ * identity, not by content, so the same log read twice (another readLogFixture without the memo, a `{ ...fx }` or a
+ * JSON copy) is another fixture whose hits no entry here finds. A cache of replays keys the fixture by identity
+ * (replaymemo.ts: identity plus content; readLogFixture's memo returns one frozen object per unchanged file), and a
+ * test that copies a fixture replays the copy again (round 58, the round-57-test-time report point 6: round 57's
+ * first memo keyed fixtures by content, and a bdf2 Corrosion test lost its matches; an hour's trace).
+ */
 export interface BuffReplay {
   /** The readings of open assumptions it replayed under (ReplayOptions.assume; none: every default). */
   readonly assume: Readonly<Record<string, string>>;
