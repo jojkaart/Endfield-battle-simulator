@@ -913,7 +913,18 @@ holds (Si's Final Stroke, round 45) is a kit skill `"beside": true`
 window and lock are never read.
 castData.startCdFrame is SkillTiming.startCdFrame: a cooldown starts
 that many frames after its cast (resources.ts castCooldowns, round 45);
-a cooldown lead reads `zmdlogs cooldowns`, whose `set` includes it.
+a cooldown lead reads `zmdlogs cooldowns`, whose `set` includes it. A
+ChangeSkillAction with `inheritOriginSkillCdProgress` one way (the
+swapped-in skill takes the plain one's progress, the swap back none) is
+a `cooldownGroup` whose swapped-in member is `cooldownGroupSets: false`
+(KitSkill: it reads the group, its cast sets only its own; round 59:
+Zhuang Fangyi's Empyrean combo, 4bfc 98.23 s). A combo the log replay
+places inside a teammate's ultimate stop starts its cooldown from the
+earliest frame the game could have taken its press (replay reading
+`combo-press-in-stop`, replayrun.ts heldPress →
+CastSkillOptions.cooldownFrom; a simulation presses at its cast's
+frame); `gates --windows-in-cooldown`'s presses match the window's own
+combos (gatesview.ts gateRows, windowSkillsOf).
 
 A kit's own hit-stop (a BuffData TimeDilationAction on the hitter and/or
 its target) is a `timeDilation` trigger action naming the buff, or a

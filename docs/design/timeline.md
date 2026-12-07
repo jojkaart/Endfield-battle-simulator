@@ -418,6 +418,22 @@ that its `by`, cooldown, count, per-cast limit, `if` or chance refused;
 WatchedFiring, round 56: `gates --openers` names the sibling trigger that took
 an event another refused); timeline/statekey.ts STATE_KEY leaves them out.
 
+A cooldown starts at its cast's frame, plus SkillTiming.startCdFrame
+(resources.ts castCooldowns), and runs on raw time at its rate (attributes
+93 and 100: rebaseCooldowns at each change of the rate). A kit's
+`cooldownGroup` sets every member's ready frame from any member's cast,
+unless the cast skill is `cooldownGroupSets: false` (KitSkill): a skill a
+ChangeSkillAction swaps in with `inheritOriginSkillCdProgress` reads the
+group's progress but leaves the plain skill's own cooldown as it was
+(Zhuang Fangyi's Empyrean combo, round 59: 4bfc 98.23 s). In the log
+replay alone, a combo placed inside a teammate's ultimate stop (the
+placement backs its start out of its first hit after the stop, the
+operator frozen until then) starts its cooldown from the earliest frame
+the game could have taken its press: the stop's start, its window's
+opening or its own ready frame, whichever is latest (replay reading
+`combo-press-in-stop`, replayrun.ts heldPress →
+CastSkillOptions.cooldownFrom); a simulation presses at its cast's frame.
+
 State is **plain data** (flat records and arrays, no object graph), so a
 simulation can be forked by copying: search can simulate a shared opening
 once and branch from it.

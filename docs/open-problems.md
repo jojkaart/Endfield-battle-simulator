@@ -441,6 +441,37 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    the press's grain, so no mechanism shows); the high-n
    Tower 25 early pairs (cb92, c28e, −0.1…−0.5 s: placement, or the 40-layer cap read late); 543f −1.50 s through
    1.70 s of teammates' ultimate stops (one case).
+   **Round 59 (agent A, cooldowns that end late; the journal entry "Round 59 … agent A"):** the cases, by what set
+   each ready frame (`zmdlogs decisions --all --kind COOLDOWN`, 36 lines at 1ce3b19; `zmdlogs cooldowns`). No
+   operator's table is too long: per operator the smallest slacks sit at +0.3–0.9 s, and the early pairs are a
+   scatter of single cases outside four classes. **Fixed: Zhuang Fangyi's Empyrean combo set her plain combo's
+   cooldown** (4bfc 98.23 s, 5.17 s early): ult_base's ChangeSkillAction takes the plain combo's progress into
+   combo_skill_ult (`inheritOriginSkillCdProgress`), and the swap back takes none; KitSkill.cooldownGroupSets false
+   on combo_skill_ult (resources.ts castCooldowns: its cast sets only its own ready frame). Her plain combo's least
+   slack is now 3.80 s (d774). **Fixed (log replay): a combo placed inside a teammate's ultimate stop** (0c14
+   129.73, 2ffa 73.60, 8f32 80.63 s Endministrator 1.13, 1.17, 1.83 s; 543f 19.40 s Kay 1.50 s; c4f3 156.43 s Chen
+   0.63 s): the placement backs the first cast's start out of its first hit after the stop, 0.1–0.8 s before the
+   stop's end, the operator frozen until then; the game took the press earlier. Replay reading `combo-press-in-stop`
+   `press` (replayrun.ts heldPress → CastSkillOptions.cooldownFrom): the cooldown runs from the stop's start, its
+   window's opening or its own ready frame, whichever is latest. Over the development logs' 906 combo pairs (no
+   setter, no rate, not Wulfgard's; `node scripts/probes/timing/combo-in-stop.ts`) early pairs 17 → 13, the five
+   firsts inside an ultimate stop at or past their ready frame (2ffa −0.13 s, the press's grain); of 41 second
+   casts inside an ultimate stop only d7fb's Typhoeus 41.13 s would be early by a press at its start (−0.53 s), so
+   the reading is for the first cast's cooldown alone. A simulation presses at its cast's frame: no team number
+   moved. Measure (1ce3b19 → 89ecf01): no verdict, total or bias moved; cooldown early, development 33 → 30 of
+   1048, hold-outs 32 → 27 of 476, earlier 2 → 0; COOLDOWN lines 36 → 31 in 20 logs. **Still possible:** Tower 25's
+   high-n rate pairs (9 lines at 89ecf01: Kay 6271 0.10–0.13 s and c77c 0.50 s, Tangtang 6271 1.33 s and c28e 3.40 s,
+   Arcane 6271 0.67 s, c28e 1.43 s, cb92 0.27 and 2.30 s: the 40-layer cap
+   or the layers' timing); Rossi's seq2_timeout (207f 31.40 s, 2.10 s: its
+   SetSkillCdAtOnce at the usetimer's end sets the whole cooldown, one case); first casts inside a teammate's combo
+   slow-down (3f78 19.30 s and 4d60 97.00 s Arcane 0.83, 1.03 s, 4360 18.60 s Avywenna 1.03 s; not built: a press at
+   a combo slow-down's start would make 4 of the 160 second casts inside one early, `combo-in-stop.ts --kind combo`); c4f3 22.77 s Estella 0.63 s
+   (no stop); Kay 8bca 0.47, aff7 0.37, 9c13 0.13 s (the ×0.85 gear); the rest under 0.5 s (Laevatain, Si ×2,
+   Perlica, Gilberta, Typhoeus ×2, Liino's battle skill, Alesh's ultimate): the press's grain. Wulfgard's four P5
+   lines are log reconstruction ("Casts made before their cooldown" above). **The view's own error:** 15 of round
+   58's 41 presses before the ready frame (`gates --windows-in-cooldown`) were another combo's press matched to the
+   window (Rossi's combo 3 window, Camille's Hunter Pursuit): gatesview.ts gateRows now matches only the window's
+   own combos (windowSkillsOf). With both fixes the view's pressed stretches are 70 (21 before the ready frame).
 5. **Combo windows shut at the press** (development 121 of 1215 at the base; 92 of 1202 after Camille's below; 31
    after round 47's rule): **Fixed (round 47, the journal entry above):** Camille's 13 were Hunter Pursuit
    (KitSkill.comboWindow false, no window to find: gatesview.ts, 6636362); Kay's Nature application that forms a
@@ -681,7 +712,16 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    place (`--first` reads worse, round 51). **Still possible:** `shut` with the replay's cooldowns ending late by
    about a second where the 47 presses are (round 58: a median 0.93 s, 18 of 55 pressed before the replay's ready
    frame); Liino's Cosmovoice windows as no icon (round 59: the likely reading, held back for test 129; her Vocalist
-windows are icons).
+   windows are icons).
+   **Round 59 (agent A, item 4's cooldown fixes): `shut` still closes 41 of the 47** (the development group, measure
+   at 89ecf01: shut presses plain 20, `shut` 61 of 1202, against 67 at 1ce3b19; hold-outs 26 → 22 of 566). Over the
+   100 development logs 56 → 48 turned shut (`node scripts/probes/timing/shut-presses.ts --from 89ecf0151
+   --list`), 47 in a cooldown stretch, the last opening a median 0.73 s before the replay's ready frame (quartiles
+   0.30, 1.43 s). Only 14 of the 47 are pressed before the ready frame (18 at the base), 8 of them within 0.4 s (the
+   press's grain), the other six item 4's open cases (207f's Rossi 2.10 s, 4360's Avywenna and 4d60's Arcane 1.03 s,
+   3f78's Arcane 0.83 s, 8bca's Typhoeus 0.80 s, c4f3's Estella 0.63 s). The other 33 come after the replay's ready
+   frame (a median 0.5 s), their window opened only inside the cooldown: no cooldown error explains them, so the
+   87-against-41 disagreement is a window question and [test 128](in-game-tests.md#test-128) still decides it.
 
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).
@@ -2260,14 +2300,9 @@ the others' stops between; `zmdlogs replay <fixture> --windows <operator>`, `zmd
   (frames 0–89) held the press, and the combo played inside the ultimate. 1a77 and 8056's other three events are at the
   ultimate's stop's end (a press inside the stop, logged there), which leaves the press's time open. Neither the owner's
   teams nor Typhoeus's have Wulfgard; the replay makes the casts either way (COOLDOWN is a record).
-- **Zhuang Fangyi's plain combo after her Empyrean (4bfc 98.23 s, 5.70 s early):** her Empyrean combo at 90.80 s set
-  the plain combo's cooldown too (the kit's `cooldownGroup: combo`, rebased at the Empyrean's 5× rate: ready 103.93 s).
-  With the log's Empyrean end (92.68 s) a rebased cooldown is ready at 100.28 s, still 2 s late. The data:
-  ult_base's ChangeSkillAction swaps combo → combo_skill_ult with `inheritOriginSkillCdProgress` (the swapped-in skill
-  takes the plain one's progress), and the swap back has no such flag. **Reading (not built):** one way only, the
-  plain combo keeping its own cooldown through the Empyrean (ready since 54.77 s); 4d60 86.99 s (an Empyrean combo
-  14.4 s after a plain one at 72.57 s, at the 5× rate) fits both. One case; a one-way group (the skill a swap takes the
-  progress into doesn't set the other's) would decide it at a second.
+- **Zhuang Fangyi's plain combo after her Empyrean (4bfc 98.23 s): fixed**, a one-way cooldown group
+  (KitSkill.cooldownGroupSets false on combo_skill_ult;
+  docs/journal/2026-12-07-11-round-59-agent-a-cooldowns-that-end-late.md, "Time gates" item 4).
 - **Short gaps (13):** five within the press's grain (0.07–0.37 s: 1a77 22.30 s Laevatain, 4360 67.27 s Perlica, a27b
   62.53 s Gilberta, fc63 99.03 s Typhoeus, a9d7 52.17 s Alesh's ultimate; combo events lag their placed starts by
   −0.5…+0.7 s, `casts --event-lags --all`); 207f 31.40 s Rossi 2.43 s (her combo 2 and 3's shared cooldown, a variant
@@ -2288,7 +2323,11 @@ the others' stops between; `zmdlogs replay <fixture> --windows <operator>`, `zmd
   running faster there (the six); a combo-cooldown food on those operators (UseItemTable: Bottled Milk [A],
   item_inn_drink_7, ComboSkillCooldownScalar ×0.82, and item_ethillu_1_wgslime_1_wgthorns_1_1 ×0.74; a log doesn't
   record food, and a cooldown food changes no damage, so fit-build can't see it). Not testable by hand: the differences
-  are about 1 s.
+  are about 1 s. **Round 59 (docs/journal/2026-12-07-11-round-59-agent-a-cooldowns-that-end-late.md): fixed for a first
+  cast inside a teammate's ultimate stop** (0c14, 8f32, 2ffa's Endministrator, 543f's Kay, c4f3's Chen): the log
+  replay's cooldown runs from the press the game took inside the stop (replay reading `combo-press-in-stop`). Ruled
+  out for the seconds: a press at the stop's start makes only d7fb's Typhoeus early of 41. Open: the first casts inside
+  a teammate's combo slow-down (3f78, 4d60's Arcane, 4360's Avywenna) and c4f3's Estella ("Time gates" item 4).
 
 ## Trigger-made landings off their logged hits by a shared offset (2026-11-28)
 

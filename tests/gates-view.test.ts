@@ -92,15 +92,16 @@ describe("time gates", () => {
   // Round 58 (the round-57-combo-windows report point 1): each opening keeps the ready frame of its window's combos
   // just before it (GateWindow.ready) and its stretch's press (`pressed`), so `gates --windows-in-cooldown` reads from
   // kept answers which presses combo-window-cooldown `shut` would find shut. 4d60's Arcane: the stretch from 85.33 s,
-  // refreshed at 96.17 s, 1.97 s before her combo was ready at 98.13 s, pressed at 97.00 s.
+  // refreshed at 96.17 s, 1.87 s before her combo was ready at 98.03 s, pressed at 97.00 s (round 59: her 80.13 s combo's
+  // cooldown runs from 0.10 s before its placed start, combo-press-in-stop; 98.13 s before).
   it("keeps each opening's ready frame and its stretch's press: 4d60's Arcane window opened inside her cooldown", () => {
     const log = gateRows(data, "4d60", readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-4d60e7fe92c2.json")), { windows: true });
     const sec = (f: number | undefined) => (f === undefined ? undefined : Math.round((f / 30) * 100) / 100);
     const arcane = cooldownStretches(log).stretches.filter((x) => x.operator === "chr_0032_lizhiyan");
     const pressed = arcane.filter((x) => x.pressed !== undefined);
-    expect(pressed.map((x) => [sec(x.from), sec(x.last), sec(x.ready), sec(x.pressed)])).toEqual([[85.33, 96.17, 98.13, 97]]);
+    expect(pressed.map((x) => [sec(x.from), sec(x.last), sec(x.ready), sec(x.pressed)])).toEqual([[85.33, 96.17, 98.03, 97]]);
     const text = windowsInCooldownView(data, [log], { operator: ["chr_0032_lizhiyan"] });
-    expect(text).toContain("4d60 85.33: opened 96.17 (first 85.33) by pulse infliction, ready 98.13 (1.97 s later), pressed 97.00 (-1.13 s against the ready frame)");
+    expect(text).toContain("4d60 85.33: opened 96.17 (first 85.33) by pulse infliction, ready 98.03 (1.87 s later), pressed 97.00 (-1.03 s against the ready frame)");
     // Every opening of a used stretch carries its press, the same frame.
     for (const w of log.windows) expect(w.used).toBe(w.pressed !== undefined);
   });

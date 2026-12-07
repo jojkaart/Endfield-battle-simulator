@@ -42,6 +42,12 @@ const SAME_INSTANT_FRAMES = 10;
 export interface CastSkillOptions {
   /** The frame of the cast's logged press (its own cast event), where the log shows one near its placed frame. */
   readonly pressedAt?: number;
+  /**
+   * The frame its cooldown starts from instead of its own (at most it): a combo the replay placed inside a teammate's
+   * ultimate stop, whose press the game took earlier (packages/logs replayrun.ts heldPress, replay reading
+   * `combo-press-in-stop`; round 59).
+   */
+  readonly cooldownFrom?: number;
 }
 
 /**
@@ -410,7 +416,7 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
     acting: beside ? s.acting : { ...s.acting, [operator]: { skill: skillId, frame, cast: castIndex, ...(openWindows.length ? { windows: openWindows } : {}) } },
     ...(full.timing.specification === 8 ? { stagger: { ...s.stagger, finisherUsed: true } } : {}),
     chainNext: beside ? next.chainNext : chainAfter(ctx, next, operator, skill, frame, openWindows),
-    ...readySettings(next, castCooldowns(ctx, next.readyAt, operator, skill, costs.cooldownFrames, frame, s.buffs), operator, frame, (id) => `${id === skillId ? "cast" : "group"} ${skillId}`),
+    ...readySettings(next, castCooldowns(ctx, next.readyAt, operator, skill, costs.cooldownFrames, Math.min(frame, _opts.cooldownFrom ?? frame), s.buffs), operator, frame, (id) => `${id === skillId ? "cast" : "group"} ${skillId}`),
     ...(skill.takesControl ? { controlled: operator } : {}),
     // A skill that takes control leaves the operator it replaces attacking on its own (teammates.ts).
     scheduled: [...next.scheduled, ...landed.pending, ...(beside ? [] : planned), ...(skill.takesControl && s.controlled !== operator && ctx.scenario.options.teammateAttacks ? [teammateStart(s.controlled, frame)] : [])],

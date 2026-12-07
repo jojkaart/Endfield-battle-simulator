@@ -225,4 +225,13 @@ export const REPLAY_ASSUMPTIONS: readonly EngineAssumption[] = [
       "max-hp": "only a fight whose logged total is the data's Max HP (one enemy, one life) has an HP",
     },
   },
+  {
+    id: "combo-press-in-stop",
+    question: "From when does a combo the replay placed inside a teammate's ultimate stop (its operator frozen there, its first landing logged after the stop's end) run its cooldown?",
+    default: "press",
+    readings: {
+      press: "from the earliest frame the game could have taken its press: the stop's start, its combo window's opening or its own ready frame, whichever is latest (round 59: 0c14 129.73, 2ffa 73.60, 8f32 80.63, 543f 19.40 and c4f3 156.43 s were 0.6–1.8 s before the ready frame the placed start gave)",
+      cast: "from its placed start (the replay until round 59)",
+    },
+  },
 ];

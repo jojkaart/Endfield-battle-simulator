@@ -251,8 +251,9 @@ describe("Zhuang Fangyi: ultimate (Empyrean of Truth)", () => {
     const combo = castsOf(s, "combo_skill_ult")[0] ?? NaN;
     expect(combo).toBe((castsOf(s, "attack3_ult")[0] ?? NaN) + 33);
     expect(s.readyAt[P + "combo_skill_ult"]).toBe(combo + COMBO_CD / 5);
-    // One cooldown for both (inheritOriginSkillCdProgress); outside the state at rate 1.
-    expect(s.readyAt[P + "combo_skill"]).toBe(combo + COMBO_CD / 5);
+    // One way (round 59): the swap in takes the plain combo's progress (inheritOriginSkillCdProgress), the swap back
+    // none, so the Empyrean combo leaves the plain combo's cooldown as it was (cooldownGroupSets false; 4bfc 98.23 s).
+    expect(s.readyAt[P + "combo_skill"]).toBeUndefined();
   });
 
   it("the Empyrean combo: 5.4 × ATK, the consumption and the forced Electrification, no energy", () => {

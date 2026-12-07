@@ -20,6 +20,7 @@ const ALLOWED: Readonly<Record<string, { readonly n: number; readonly why: strin
   "ultimateevent.ts": { n: 1, why: "ultimateEventRead: the length of an ultimate's full stop from its frame 0 (the cast assembly's and the placement's reading of a hitless ultimate's event)" },
   "query.ts": { n: 1, why: "castEventPlace: the length of a skill's full stop, to say where its cast event sits (round 11)" },
   "replayrecord.ts": { n: 1, why: "replayRecorder: TimelineState.slowdowns, the slow-downs the timeline applied (BuffReplay.appliedStops), not SkillTiming's" },
+  "replayrun.ts": { n: 1, why: "heldPress: TimelineState.slowdowns, the teammates' ultimate stops still running at a combo's placed start (combo-press-in-stop, round 59), not SkillTiming's; a running stop is never dropped from the state's list" },
 };
 
 describe("time-stop lists in packages/logs come from skillStops", () => {

@@ -2125,6 +2125,10 @@
             "type": "string",
             "description": "Skills sharing a group share one cooldown: casting one puts every member on its own cooldown (Typhoeus's two combos)."
           },
+          "cooldownGroupSets": {
+            "const": false,
+            "description": "Casting this member leaves the group's other members' cooldowns as they are; casting one of them still puts this one on its cooldown (a slot swap whose ChangeSkillAction inherits the cooldown progress one way only: Zhuang Fangyi's Empyrean combo)."
+          },
           "chainStep": {
             "type": "boolean",
             "description": "Override: a basic-attack chain step, castable only while the chain points at it (default from the data: an earlier step's cancel window lists it)."
