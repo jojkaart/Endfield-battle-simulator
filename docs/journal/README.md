@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-07: Round 60 agent B: the lock, team-ab and rules lists](2026-12-07-12-round-60-agent-b-the-lock-team-ab-and-rules-lists.md)
 - [2026-12-07: Round 59 agent A: cooldowns that end late](2026-12-07-11-round-59-agent-a-cooldowns-that-end-late.md)
 - [2026-12-07: Round 59 agent B: combo windows the game may not show, Liino's Cosmovoice](2026-12-07-10-round-59-agent-b-combo-windows-the-game-may-not-show-liino-s.md)
 - [2026-12-07: Round 59 agent C: the rule driver under the oldest-first order](2026-12-07-09-round-59-agent-c-the-rule-driver-under-the-oldest-first.md)
