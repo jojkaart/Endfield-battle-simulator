@@ -807,6 +807,29 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   "alive" to `kill(pid, 0)` (round 10: the ported done-line test failed
   so; done-line.ts now waits for its children itself).
 
+## The unaided simulation of the logs
+
+Round 65 (agent A): the scoreboard judges the log check, which places
+every cast at the log's frame without a rotation's checks, holds the
+clocks the log shows held, reads unjudged buffs from the listing and
+leaves whiffs out. `efsim zmdlogs unaided <fixture…|--all>` (packages/logs
+unaided.ts) measures what that hides from a simulation: the presses the
+check's replay made (BuffReplay.made) played as a rotation, each no
+earlier than its logged frame (RotationAction.at), per operator in order
+(across operators the head that starts first goes first, so one held
+press doesn't push a teammate's), the attack input's chain presses before
+a logged chain step (chainPresses); everything else the engine's:
+cooldowns, SP, energy (an ultimate waits for it), combo windows and the
+icon queue, cast locks, buffs, expected crits, teammates' own attacks
+(teammates.ts); the stage's start energy and SP, the enemy's HP and away
+stretches as the replay reads them. A press a gate other than its own
+operator's action holds past that operator's next logged press, or that
+can never start, is dropped. Per press the gate that held or dropped it
+(cooldown, lock, sp, energy, window, queue, control, other) and its own
+hold; per fight and operator the damage against the log's, by bias.ts
+kind; over fights per operator beside the log check's mean bias (measure's
+kept bias records). Development logs only: no hold-out is run.
+
 ## The measure worker
 
 Round 56 (the round-54-tools report point 3: a totals-only measure point

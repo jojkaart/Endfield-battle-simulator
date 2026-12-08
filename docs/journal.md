@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 348 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 349 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -50,6 +50,52 @@ scripts`).
   first, so only a premerge-level sharding by fixture would share it.
 - c77c's replay cost (resources.ts and replayrecord.ts: the engine's speed).
 - payoffs-chains' top-level search.
+
+## 2026-12-08: Round 65 A: the unaided simulation of the logs
+
+**Goal:** measure the simulation's own error on the development logs, which
+the log check hides (it places every cast at the log's frame, holds the
+clocks the log shows held and reads unjudged buffs from the listing), rank
+it by cause and fix what can be proven.
+
+**Done:** `efsim zmdlogs unaided <fixture…|--all>` (packages/logs/src/unaided.ts,
+its CLI module, tests/unaided.test.ts; docs/design/tests.md "The unaided
+simulation of the logs"). The presses the check's replay made are played as
+a rotation, each no earlier than its logged frame, per operator in order
+(across operators the head that starts first goes first), the attack input's
+chain presses before a logged step; everything else the engine's. Per press
+the gate that held or dropped it and its own hold; a short ultimate (or SP)
+topped up at its logged frame (`--strict` drops it); a basic attack the
+engine refuses cast as the input's step; a held combo names what opened the
+check's window; crits rolled where a crit trigger is in the team, as a search
+plays (searchCritMode). Per fight and operator the damage against the log's
+by bias.ts kind; over fights per operator beside the check's mean bias from
+measure's kept records. Development logs only: no hold-out is run.
+
+**Found** (94 fights against one target): a fight's total −35.0% on average
+where the check's per-operator bias stays within ±2.3%. Ranked in
+docs/open-problems.md "The unaided simulation of the logs, round 65": the
+team's buffs and statuses the simulation doesn't reach (per hit, not per
+count: ten fights' controlled basics 3669 a hit against 11948, with more
+hits), the log's own holds (2ca3: Typhoeus's ultimate spans 7.23 s of log
+time for 2.31 s of world time; her hover ends in the simulation), combo
+windows (786 of 1669 combo presses held or dropped; the check had the
+opening event for 593, neither side for 193), energy (later ultimates short
+95 of 221 against the check's 6 of 222: the simulation's hits, not the kits'
+values), cast locks (drift and the placement's grain) and teammates' own
+attacks (+54% steps, +31% damage).
+
+**Decisions:** no engine or kit change: none of the causes is a single
+mechanism the logs prove; each is a cascade or a calibrated reading
+(teammate-pause, in-game test 101) that needs its own check first. The
+measure's own defaults were chosen so one gap doesn't hide the rest: a short
+ultimate topped up (otherwise its damage and what it enables go), the input's
+step for a refused basic (as the check's replay makes it), rolled crits
+(expected crits never build crit-triggered layers).
+
+**Dead ends:** the first runs, with dropped ultimates and expected crits,
+read −64% on ten fights; most of that was the measure (5082: Yvonne's whole
+ultimate chain dropped for 78 energy).
 
 ## 2026-12-08: Round 65 agent B: the simulation's speed
 
@@ -374,42 +420,3 @@ A, B and C stay in docs/friction/ for the next round. The tests.md
 counters table now says the two counts share one definition.
 
 The CLAUDE.md lines are in docs/for-the-lead/round-62-d.md.
-
-## 2026-12-08: Round 62 agent C: the log views and kit checks
-
-Goal: the friction round's log-view and kit-check points (the
-round-61-arcane report points 1, 2, 4 and 5, the round-61-liino report
-points 1 to 3, the backlog-after-round-60 point 4), behaviour-preserving.
-
-Done:
-- `zmdlogs totals --all|<fixture…> --operator <op> --by event [--match
-  <regex>=<label>]`: an operator's matched, replay-only and log-only hits
-  by logged event or by a class of her kit's keys, summed over the fights
-  from the cached one-sided rows (onesided.ts oneSidedByEvent).
-- `followups --json`: a record each (followupsview.ts FollowUpRecord).
-- `clock --kit-buff --by-damage` names the holder's cast or trigger at
-  each bracket (damageclock.ts castOfHit), with a count by cast kind.
-- `zmdlogs fixture --help` lists the fixture's, hits', casts' and effects'
-  fields (FIXTURE_FIELDS, checked against the types with `satisfies`).
-- `hits --layers` adds "kit k": the replay's kit windows of the buff at
-  each hit (hitexport.ts withKitLayers). bdf2's Medicant runs one layer
-  above the listing at the median.
-- The combo window's opener event ("event: inflicted cryst by Si") in
-  `replay --windows`, `gates` (a per-operator "windows by opening event"
-  line, `--windows-in-cooldown`) and `decisions`' OPENER lines.
-- choices.ts chooseDecisions: each kit choose decided by the log's `cast`
-  or `tick`, or `rolls`; `efsim kit <op>` prints it, `--chooses` alone,
-  and `npm run lint:changed` names a changed kit's rolling chooses. Liino's
-  cosmovoice_beat and first_beat_heal chooses roll in the log check; her
-  stance_song tick choose is log-decided only with a healer's weapon worn.
-- kits.ts's stale-dataOverride message now says why a duration wasn't
-  compared (a `choose` on its trigger) instead of calling it stale.
-
-identity.ts at the final code against 75a0885: everything the same
-(0 of 100 development logs, hold-outs a count, 0 of 29); snapshots:update:
-no log's verdicts moved. CLAUDE.md lines for the new options:
-docs/for-the-lead/round-62-c.md.
-
-Decision: `--by event` over many fights reads only the caches (no
-replay), so it gives matched counts and logged damage, not a matched
-hit's damage error; that stays the one-fight `--by event`'s.

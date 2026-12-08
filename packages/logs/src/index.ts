@@ -103,3 +103,4 @@ export * from "./windowsview.ts";
 export * from "./windowhistory.ts";
 export * from "./lostfacts.ts";
 export * from "./passesview.ts";
+export * from "./unaided.ts";

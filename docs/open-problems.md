@@ -94,6 +94,94 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
+## The unaided simulation of the logs, round 65 (2026-12-08)
+
+**Shows** (`efsim zmdlogs unaided --all`, packages/logs/src/unaided.ts;
+docs/design/tests.md "The unaided simulation of the logs"): the presses
+the log check's replay made, played as a simulation (each no earlier
+than its logged frame; cooldowns, SP, energy, combo windows and their
+icon queue, cast locks, buffs, statuses, crits and teammates' own
+attacks the engine's; a short ultimate topped up at its logged frame,
+`--strict` drops it). Over the 94 development fights against one target
+(6 several-targets fights left out) a fight's total comes out −35.0% on
+average (mean |·| 36.1%), where the log check's per-operator bias sits
+within ±2.3% for every operator (measure's kept bias records at
+81f32e6). Per operator the mean error runs from Mi Fu −65.9%, Yvonne
+−52.4%, Typhoeus −48.5% and Rossi −47.0% to Estella +2.0% and Arclight
++12.4%. Of the 8657 presses: 2731 held by a cast lock (2019 s summed),
+459 combos held or dropped by a shut window and 328 by the icon queue,
+66 by a cooldown, 26 by SP; 173 ultimates topped up (5636 energy).
+
+**Ranked by cause** (each with the check that shows it):
+
+1. **Per-hit value, not count: the team's buffs and statuses the
+   simulation doesn't reach.** The controlled operators' basic attacks
+   (every development fight): 89.4 M simulated against 151.8 M logged;
+   in ten fights (UnaidedRun.landings against the logged hits, a
+   run each of 1a77 207f 2495 2ca3 3f78 543f 7910 79cc 5082 4360) 1375
+   simulated basic hits against 1094 logged, a mean of 3669 against
+   11948. What is missing is a cascade: 5082's bomb at 11.73 s lacks
+   Detonation Unit's Arts DMG Taken (Arcane's burst comes later in the
+   simulation) and, before the measure rolled crits, MI Security's
+   layers; 2ca3's Typhoeus makes none of the log's nine Nature bursts
+   (1.17 M), her hover having ended (next point).
+2. **The log's own holds.** 2ca3: Typhoeus's ultimate at 16.17 s spans
+   7.23 s of log time for 2.31 s of world time (`zmdlogs replay 2ca3`,
+   the EVENT line at 23.41 s); the check's replay keeps her hovering
+   through that hold to her floating attacks at 23.36 s, the simulation
+   (no hidden holds) lands her after the ultimate's loop and casts the
+   logged floating attacks as ground attacks (UnaidedPress.as).
+3. **Combo windows: an event the check has, not a trigger the kits
+   lack.** Of 1669 combo presses, 786 were held or dropped by a shut
+   window or the queue; for 593 the check's replay had the opening event
+   at the logged press (UnaidedPress.opener: Si's consumed fire 37,
+   Tangtang's inflicted cryst 29, Rossi's Wulfgard combo 22, …), for 193
+   neither side opens the window (`forced`, `ahead`, `none`: Laevatain's
+   combustion 33, Liino's electrification 26, Arclight 15, Ember 14,
+   Purrchena 14, …), the kit-trigger cases "Time gates" already lists.
+4. **Energy: the simulation's hits, not the kits' values.** Later
+   ultimates (not an operator's first in its fight) short of energy: 95
+   of 221 in the unaided simulation (2182 energy), 6 of 222 in the log
+   check's replay (`zmdlogs resources --all --kept-from 81f32e6`). The
+   same kits grant the energy; the presses and hits the simulation
+   dropped or delayed don't.
+5. **Cast locks: mostly drift after another hold and the placement's
+   grain.** The 2731 lock holds follow an earlier hold (a chain step
+   behind a held step) or a logged step the windows don't allow: 5082's
+   Yvonne attack3 → attack4 9 frames apart in the log, her attack3's
+   window for attack4 opening at its frame 20.
+6. **Teammates' own attacks: more steps than the logs.** 12371 chain
+   steps simulated against 8052 logged (the check's teammate casts),
+   damage 36.2 M against 27.6 M (+31.2%); per operator mixed (Si, Kay,
+   Liino far over, Tangtang, Laevatain under in the ten fights above).
+
+**Ruled out:**
+- Kit energy values as the cause of the short later ultimates: the log
+  check's replay, with the same kits, pays 216 of 222 (point 4).
+- Crit mode as a measure artifact: with expected crits no hit counts as
+  a crit, so crit-triggered layers never build (5082: −80.5% → −72.7%
+  once the measure rolled crits like a search, searchCritMode).
+- A one-frame chain-window miss as a large share: 3 basic presses in
+  the ten fights were refused by a window closing 1–6 frames before
+  their logged frame.
+
+**Still possible:**
+- The teammate pause (`teammate-pause` 6.5 s, calibrated on the share of
+  a teammate's free time it attacks, in-game test 101) still too short in
+  fights: the counted log steps are the replay's teammate casts, which
+  may group steps; a check per step (its hits) before a new reading.
+- The engine's stop for an ultimate shorter than the game's (point 2):
+  the hidden holds the check reads may be the game's own world hold, which
+  a simulation then lacks; or a log-only hold (the export's clock).
+- unjudgedKitBuffs: the check reads them from the listing; the unaided
+  simulation's own instances weren't compared buff by buff.
+- A forced window per operator (point 3's 193): each operator's kit
+  trigger, one at a time (`zmdlogs gates --openers`).
+
+**Next check:** the unaided run with the check's hidden holds applied
+(isolating point 2 from point 1), and a per-step count of the teammates'
+logged chains against the engine's.
+
 ## Estella and Akekuri, round 63: Estella's bias by kind, Akekuri's one-sided landings and resources (2026-12-08)
 
 Base 2737b5a. Estella: 6 fights (a27b, ad7f, a9d7, c4f3, 4e5e, 8f32; 69e7 is multi-target), bias mean +0.65%,

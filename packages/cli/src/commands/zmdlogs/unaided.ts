@@ -1,0 +1,79 @@
+// `efsim zmdlogs unaided`: the unaided simulation of logged fights (round 65, agent A; packages/logs/src/unaided.ts):
+// the logged presses played as a simulation's rotation, each no earlier than its logged frame, everything else the
+// engine's; per fight the presses its gates held or dropped and the damage against the log's, over several fights per
+// operator beside the log check's own bias (measure's kept bias records, nothing replayed for them).
+
+import { biasPct, devFixtures, keptElsewhere, unaidedFightLines, unaidedOperatorLines, unaidedRun, type UnaidedRun } from "@efsim/logs";
+import { measuredRecords } from "../../measured.ts";
+import { subcommand } from "./subcommand.ts";
+
+/** The development logs a run reads: the fixtures named or --all, those with every --operator. */
+function selected(args: readonly string[], all: boolean, operators: readonly string[]) {
+  if (!args.length && !all) throw new Error("zmdlogs unaided takes fixtures (ids such as 3f78) or --all");
+  if (args.length && all) throw new Error("zmdlogs unaided: fixtures or --all, not both");
+  return devFixtures(args.length ? { ids: [...args] } : {}).filter((d) => !operators.length || d.fx.team.some((b) => operators.includes(b.operator)));
+}
+
+export default subcommand({
+  name: "unaided",
+  replaying: true,
+  usage: `  efsim zmdlogs unaided <fixture…|--all>  The unaided simulation of logged fights: the presses the log check's
+                                          replay made, played as a rotation (each no earlier than its logged frame,
+                                          per operator in order, the attack input's chain presses before a logged
+                                          step), everything else the engine's (cooldowns, SP, energy, combo windows
+                                          and their queue, cast locks, buffs, expected crits, teammates' own
+                                          attacks); per fight and operator the damage against the log's, the
+                                          presses a gate held (and how long) or dropped by gate (cooldown, lock, sp,
+                                          energy, window, queue, control, other), the presses' drift; over several
+                                          fights per operator the mean, median and mean |error|, per damage kind,
+                                          and the log check's mean bias in the same fights beside it (measure's
+                                          kept bias records: this code's, else the nearest commit's; seconds per
+                                          log, --all under the lock in the background)
+                [--operator <op>] [--presses] [--json]  Only these operators / each held or dropped press with
+                                          its gate in words / each fight's record as a JSON line (UnaidedRun)
+                [--fights]                With several fights: each fight's lines too
+                [--check-from <ref>]      The log check's bias from the records measure kept at that commit
+                [--strict]                Drop an ultimate whose energy (or a press whose SP) the simulation lacks
+                                          by its operator's next press; by default it is topped up at its logged
+                                          frame and counted (the gate's "topped up (n short)"), so one short bar
+                                          doesn't take the ultimate's damage and what it enables with it
+`,
+  options: {
+    presses: { type: "boolean", default: false },
+    json: { type: "boolean", default: false },
+    fights: { type: "boolean", default: false },
+    "check-from": { type: "string" },
+    strict: { type: "boolean", default: false },
+  },
+  run: async ({ values, args, data, assume, operators, selection, progress }) => {
+    const logs = selected(args, selection.all === true, operators);
+    const runs: UnaidedRun[] = [];
+    let n = 0;
+    for (const { short, fx } of logs) {
+      progress(`unaided: ${short} (${++n}/${logs.length})`);
+      runs.push(unaidedRun(data(), short, fx, { ...(Object.keys(assume).length ? { assume } : {}), topUp: !values.strict }));
+    }
+    if (values.json) return runs.map((r) => JSON.stringify(r)).join("\n");
+    const fights = logs.length === 1 || values.fights ? runs.flatMap((r) => [...unaidedFightLines(data(), r, { presses: values.presses, operators }), ""]) : [];
+    if (logs.length === 1) return fights.join("\n");
+    // The log check's own per-operator bias in the same fights, from measure's kept records (no replay).
+    const files = logs.map((d) => d.file);
+    const from = values["check-from"] ?? keptElsewhere("bias", files, assume)?.commit;
+    const check = new Map<string, { mean: number; fights: number }>();
+    if (from !== undefined) {
+      const { kept } = measuredRecords("bias", files, assume, { keptFrom: from, quiet: true });
+      const sums = new Map<string, number[]>();
+      const runOf = new Map(logs.map((d, i) => [d.file, runs[i] as UnaidedRun]));
+      for (const [file, rows] of kept) {
+        if (runOf.get(file)?.several) continue;
+        for (const row of rows) {
+          const p = biasPct(row.all);
+          if (p !== null) sums.set(row.operator, [...(sums.get(row.operator) ?? []), p]);
+        }
+      }
+      for (const [op, xs] of sums) check.set(op, { mean: xs.reduce((a, b) => a + b, 0) / xs.length, fights: xs.length });
+      progress(`unaided: the log check's bias from measure's records kept at ${from} (${kept.size} of ${files.length} logs)`);
+    } else progress("unaided: no kept bias records at this code or a recent commit (`npm run measure` keeps them): no check column");
+    return [...fights, ...unaidedOperatorLines(data(), runs, { check, operators })].join("\n");
+  },
+});
