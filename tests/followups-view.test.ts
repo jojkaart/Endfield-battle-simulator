@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { createContext, advance, init, type TimelineScenario } from "@efsim/engine";
-import { devFixtures, followUps, followUpsView } from "@efsim/logs";
+import { devFixtures, followUpRecords, followUps, followUpsView } from "@efsim/logs";
 
 const data = loadGameData();
 const POG = "chr_0029_pograni";
@@ -35,6 +35,18 @@ describe("zmdlogs followups (d4fb's Pogranichnik)", () => {
     const view = followUpsView(data, d, POG, { trigger: /harass/ });
     expect(view).toMatch(/^ {2}oath_harass_combo: \d+ landing\(s\), \d+ paired, \d+ replay only; delay \+0\.6\d s/m);
     expect(view).not.toMatch(/oath_final/);
+  });
+
+  it("gives each landing and log-only hit as a record with its fight (--json; the round-61-arcane report point 2)", () => {
+    const records = followUpRecords(data, d, POG);
+    expect(records.length).toBe(landings.length + logOnly.length);
+    expect(records.filter((r) => r.side === "paired").length).toBe(landings.filter((x) => x.logged).length);
+    expect(records.filter((r) => r.side === "replay-only").length).toBe(landings.filter((x) => !x.logged).length);
+    expect(records.find((r) => r.side === "log-only" && r.hitId === "decisive_assault" && Math.abs(r.t - 89820) < 10)).toMatchObject({ fight: "d4fb", operator: POG, nearest: { trigger: "oath_final_combo" } });
+    const paired = records.find((r) => r.side === "paired");
+    expect(paired).toMatchObject({ fight: "d4fb", skillId: expect.stringMatching(/^chr_0029_pograni_/) });
+    if (paired?.side === "paired") expect(paired.offset).toBe((paired.logged?.t ?? 0) - paired.t);
+    for (let i = 1; i < records.length; i++) expect((records[i] as (typeof records)[number]).t).toBeGreaterThanOrEqual((records[i - 1] as (typeof records)[number]).t);
   });
 
   it("is a replay's record only: a simulation's triggered landings carry no firing", () => {
