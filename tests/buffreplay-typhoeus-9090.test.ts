@@ -1,4 +1,4 @@
-// 9090afbacec9's Typhoeus hover and Liino's volleys, and 4360's Cosmovoice Amp: split from
+// 9090afbacec9's Typhoeus hover, Liino's volleys and its Stagger windows, and 4360's Cosmovoice Amp: split from
 // tests/buffreplay-typhoeus.test.ts (round 65, the suites' time: that file ran 107 s in premerge, and replayed 9090
 // twice, the memo's first replay evicted by the ten logs between its two tests; here the second test reads it).
 import { describe, expect, it } from "vitest";
@@ -51,5 +51,27 @@ describe("Liino in the replay: volleys from the log, End Stance before a battle 
     const w = r.replay.kitWindows(`${L}:cosmovoice_amp`, "chr_0004_pelica").find((x) => x.start > 50000 && x.start < 60000);
     expect(w?.end).toBeGreaterThan(62100);
     expect(w?.end).toBeLessThanOrEqual(62757);
+  });
+});
+
+// From tests/buffreplay.test.ts (round 65, the suites' time): the replay of 9090 the tests above make.
+describe("the log's Stagger state (loggedStaggerSteps): the replay follows its listing", () => {
+  it("9090afbacec9: the log's two Stagger windows (53.0–69.2 s, 129.0–142.5 s), past the engine's own end", () => {
+    const fx = readLogFixture(new URL("../fixtures/pending/zmdlogs-9090afbacec9.json", import.meta.url).pathname);
+    const r = logBuffReplay(data, fx).replay;
+    // The damage confirms the listing: the replay used to end the first at 64.3 s and break the bar again at 67.7 s
+    // (the engine's own now ends 2 s later, at 66.7 s: the recovery, engine assumption stagger-recovery, test 110; at
+    // 68.1 s since 2026-11-25, Arcane's ultimate stop placed in turn at 59.03 s inside the window, not over Liino's).
+    expect(r.staggerSpans.length).toBe(2);
+    const own = r.staggerHolds.filter((h) => h.engineUntil !== null).map((h) => Math.round(((h.engineUntil as number) * 1000) / FPS / 100) / 10);
+    expect(own[0]).toBeLessThan(69.2);
+    expect(own[1]).toBeLessThan(143);
+    let differ = 0;
+    for (const h of fx.hits) {
+      const l = r.landing(h);
+      if ("unknown" in l || !l.inputs) continue;
+      if ((l.inputs.options.staggered === true) !== h.effects.some((e) => /poise_break/.test(e.buff))) differ++;
+    }
+    expect(differ).toBeLessThanOrEqual(1);
   });
 });
