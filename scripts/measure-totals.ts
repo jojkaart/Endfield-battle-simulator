@@ -208,27 +208,86 @@ export function treeSources(tree: string): { file: string; text: string }[] {
 /** The verdict on a variant: totals-only (its changed names), or why it isn't. */
 export type TotalsVerdict = { readonly ok: true; readonly changed: readonly string[] } | { readonly ok: false; readonly why: string };
 
+/** The worker callers' texts as the measuring checkout has them (WORKER_CALLERS): totalsOnly's default `callers`. */
+export const workerCallerTexts = (root = ROOT): string[] => WORKER_CALLERS.map((f) => readFileSync(join(root, f), "utf8"));
+
 /**
  * Whether the variant tree differs from the plain tree in the totals' rules alone (the header's test). `callers`: the
  * worker callers' texts (WORKER_CALLERS, the measuring checkout's).
  */
-export function totalsOnly(plain: string, variant: string, callers: readonly string[] = WORKER_CALLERS.map((f) => readFileSync(join(ROOT, f), "utf8"))): TotalsVerdict {
-  const files = codeDifferences(plain, variant);
+export function totalsOnly(plain: string, variant: string, callers: readonly string[] = workerCallerTexts()): TotalsVerdict {
+  const read = (t: string, f: string) => (existsSync(join(t, f)) ? readFileSync(join(t, f), "utf8") : "");
+  return totalsOnlyOf(codeDifferences(plain, variant), (side, f) => read(side === "plain" ? plain : variant, f), () => treeSources(plain), callers);
+}
+
+/**
+ * totalsOnly on texts (round 64, the backlog-after-round-62 point 2: measure's queue-time estimate asks it before any
+ * variant tree exists): `files`, the code files that differ (codeDifferences' paths); `read`, a file's text on either
+ * side ("" where it has none); `sources`, the plain tree's TOTALS_SOURCES files (treeSources), read only when a verdict
+ * needs the reach.
+ */
+export function totalsOnlyOf(files: readonly string[], read: (side: "plain" | "variant", file: string) => string, sources: () => readonly { readonly file: string; readonly text: string }[], callers: readonly string[]): TotalsVerdict {
   if (!files.length) return { ok: false, why: "it changes no code file (packages/, schemas/)" };
   const outside = files.filter((f) => !(f.endsWith(".ts") && TOTALS_SOURCES.some((d) => f.startsWith(`${d}/`))));
   if (outside.length) return { ok: false, why: `it changes ${outside.slice(0, 3).join(", ")}${outside.length > 3 ? ` and ${outside.length - 3} more` : ""}, not the packages' TypeScript` };
   const changed: string[] = [];
   for (const f of files) {
-    const read = (t: string) => (existsSync(join(t, f)) ? readFileSync(join(t, f), "utf8") : "");
-    const c = changedDecls(f, read(plain), read(variant));
+    const c = changedDecls(f, read("plain", f), read("variant", f));
     if ("problem" in c) return { ok: false, why: c.problem };
     changed.push(...c.names.map((n) => `${f.split("/").pop()}:${n}`));
   }
   if (!changed.length) return { ok: false, why: "it changes no declaration that runs (types, imports or comments outside one only)" };
-  const reached = reachedNames(treeSources(plain), workerRoots(callers));
+  const reached = reachedNames(sources(), workerRoots(callers));
   const replayed = changed.filter((c) => reached.has(c.slice(c.indexOf(":") + 1)));
   if (replayed.length) return { ok: false, why: `the replay or the check reaches ${replayed.slice(0, 4).join(", ")}${replayed.length > 4 ? ` and ${replayed.length - 4} more` : ""} (by name, from composeCheck or the worker's own calls)` };
   return { ok: true, changed };
+}
+
+/**
+ * A unified diff's sections per file (`diff --git a/<f> b/<f>`): the file (its b/ path, its a/ path for a deletion) and
+ * its `@@` hunks' texts, a hunk a string with its header line first.
+ */
+export function diffSections(diff: string): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const sec of diff.split(/^(?=diff --git )/m).filter((x) => x.startsWith("diff --git "))) {
+    const lines = sec.replace(/\n$/, "").split("\n");
+    const file = /^\+\+\+ b\/(.+)$/m.exec(sec)?.[1] ?? /^--- a\/(.+)$/m.exec(sec)?.[1] ?? /^diff --git a\/(.+?) b\//.exec(lines[0] as string)?.[1] ?? "?";
+    const hunks: string[] = [];
+    let cur: string[] | null = null;
+    for (const l of lines) {
+      if (l.startsWith("@@")) {
+        if (cur) hunks.push(cur.join("\n"));
+        cur = [l];
+      } else if (cur) cur.push(l);
+    }
+    if (cur) hunks.push(cur.join("\n"));
+    out.set(file, hunks);
+  }
+  return out;
+}
+
+/**
+ * A file's text with a diff's hunks for it applied, each at its old-side line with its context and removed lines
+ * checked; throws where the text there differs (the caller then knows nothing: a full replay). A new file's text is "".
+ */
+export function applyFileHunks(text: string, hunks: readonly string[]): string {
+  const lines = text === "" ? [] : text.split("\n");
+  const out: string[] = [];
+  let next = 0;
+  for (const h of hunks) {
+    const m = /^@@ -(\d+)(?:,(\d+))? \+/.exec(h);
+    if (!m) throw new Error(`an unreadable hunk header: ${h.split("\n")[0]}`);
+    const count = m[2] === undefined ? 1 : Number(m[2]);
+    const start = count === 0 ? Number(m[1]) : Number(m[1]) - 1;
+    const body = h.split("\n").slice(1).filter((l) => !l.startsWith("\\"));
+    const old = body.filter((l) => l.startsWith(" ") || l.startsWith("-") || l === "").map((l) => l.slice(1));
+    const now = body.filter((l) => l.startsWith(" ") || l.startsWith("+") || l === "").map((l) => l.slice(1));
+    if (start < next || old.some((l, i) => lines[start + i] !== l)) throw new Error(`the hunk ${h.split("\n")[0]} doesn't apply`);
+    out.push(...lines.slice(next, start), ...now);
+    next = start + old.length;
+  }
+  out.push(...lines.slice(next));
+  return out.join("\n");
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

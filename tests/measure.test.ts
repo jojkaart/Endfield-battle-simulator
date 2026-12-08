@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
-import { errorText, folderRecords, holdsMovedLines, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, variantWorkLine } from "../scripts/measure.ts";
+import { errorText, folderRecords, holdsMovedLines, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, variantCostLine, variantRoutes, variantWorkLine, type VariantRoute } from "../scripts/measure.ts";
+import { applyFileHunks, diffSections } from "../scripts/measure-totals.ts";
 import type { EntryAnswer } from "../scripts/measure-worker.ts";
 import { defaultReference, exportedNames, extraJobsOf, namedTestsSuffix, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, olderIconLines, olderIconsOf, shutPressesOf, shutPressLines, SHUT_PRESSES_LISTED, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
@@ -697,6 +698,64 @@ describe("measure's queue lines", () => {
     expect(variantWorkLine(["--logs", "a"], 300_000)).toEqual([]);
     expect(variantWorkLine(["--variant", "a=b", "--variant", "c=d", "--variant", "a=b,c=d"], 15 * 60_000)[0]).toContain("3 variant(s) beside the plain tree: 4 replays of every selected log, ~15 min each (a plain measure's median), ~60 min of work");
     expect(variantWorkLine(["--variant", "a=b", "--plain-from", "scratch/x"], undefined)[0]).toContain("1 variant(s): 1 replays of every selected log;");
+  });
+
+  // Round 64 (the backlog-after-round-62 point 2): a variant routed to the totals job takes no replay of its own; the
+  // routed ones share one replay of every log, so the estimates price them so.
+  const routes: VariantRoute[] = [
+    { text: "a.ts:EDGE=2", route: "totals", why: "its change reaches only the totals' rules (a.ts:EDGE)" },
+    { text: "a.ts:END=3", route: "totals", why: "its change reaches only the totals' rules (a.ts:END)" },
+    { text: "a.ts:STEP=4", route: "own", why: "the replay or the check reaches a.ts:STEP" },
+  ];
+  it("prices the variants routed to the totals job as one replay between them, in the work line and the cost line", () => {
+    const argv = ["--variant", "a.ts:EDGE=2", "--variant", "a.ts:END=3", "--variant", "a.ts:STEP=4"];
+    expect(variantWorkLine(argv, 10 * 60_000, routes)[0]).toContain("3 variant(s) beside the plain tree, 2 of them routed to the totals job (their change reaches only the totals' rules: one replay of every selected log for all 2, scripts/measure-totals.ts): 3 replays of every selected log, ~10 min each (a plain measure's median), ~30 min of work");
+    expect(variantWorkLine(argv, 10 * 60_000, [])[0]).toContain("4 replays of every selected log");
+    expect(variantCostLine(routes, 100, 100 * 12, 4, 0, 8)).toEqual(["measure: its 3 variant(s): 2 routed to the totals job (one replay of each of the 100 log(s) for them all, scripts/measure-totals.ts), 1 replayed on their own tree (the replay or the check reaches a.ts:STEP): 2 replay(s) of the 100 log(s) at most, ~10 min of work on 4 worker(s) at the load now"]);
+    expect(variantCostLine(routes.slice(2), 100, 1200, 4, 0, 8)[0]).toContain("its 1 variant(s): 1 replayed on their own tree: 1 replay(s) of the 100 log(s) at most, ~5 min");
+    expect(variantCostLine([{ text: "x=y", route: "readings", why: "" }], 10, 30, 4, 0, 8)[0]).toContain("1 of readings (at most every log: only those whose plain run read one): 1 replay(s) of the 10 log(s) at most, ~<1 min");
+    expect(variantCostLine([], 10, 30, 4, 0, 8)).toEqual([]);
+  });
+
+  it("routes each variant at queue time as the run would: the texts its tree would have, a verdict on them", () => {
+    const dir = mkdtempSync(join(tmpdir(), "efsim-routes-"));
+    try {
+      const code: Record<string, string> = { "packages/logs/src/rule.ts": ["export const EDGE = 1;", "export const STEP = 2;", "export function f() {", "  return EDGE;", "}", ""].join("\n") };
+      const patch = join(dir, "p.diff");
+      writeFileSync(patch, ["diff --git a/packages/logs/src/rule.ts b/packages/logs/src/rule.ts", "--- a/packages/logs/src/rule.ts", "+++ b/packages/logs/src/rule.ts", "@@ -2,3 +2,3 @@", " export const STEP = 2;", " export function f() {", "-  return EDGE;", "+  return EDGE + 1;", ""].join("\n"));
+      const bad = join(dir, "bad.diff");
+      writeFileSync(bad, ["diff --git a/packages/logs/src/rule.ts b/packages/logs/src/rule.ts", "--- a/packages/logs/src/rule.ts", "+++ b/packages/logs/src/rule.ts", "@@ -1,1 +1,1 @@", "-export const OTHER = 1;", "+export const OTHER = 2;", ""].join("\n"));
+      const seen: Record<string, string>[] = [];
+      // The verdict: what changed between the sides' texts; EDGE and f are the totals', STEP the replay's.
+      const verdict = (files: readonly string[], read: (side: "plain" | "variant", file: string) => string) => {
+        const after = Object.fromEntries(files.map((f) => [f, read("variant", f)]));
+        seen.push(after);
+        const changed = files.flatMap((f) => (read("plain", f) === after[f] ? [] : [f]));
+        if (!changed.length) return { ok: false as const, why: "it changes no declaration that runs" };
+        return (after["packages/logs/src/rule.ts"] as string).includes("STEP = 9") ? { ok: false as const, why: "the replay or the check reaches rule.ts:STEP" } : { ok: true as const, changed: ["rule.ts:f"] };
+      };
+      const argv = ["--variant", "packages/logs/src/rule.ts:EDGE=5", "--variant", "packages/logs/src/rule.ts:STEP=9", "--variant", "combo-queue=free", "--variant-patch", patch, "--variant-patch", bad];
+      const got = variantRoutes(argv, (f) => code[f] ?? "", verdict);
+      expect(got.map((r) => r.route)).toEqual(["totals", "own", "readings", "totals", "own"]);
+      expect(got[1]?.why).toBe("the replay or the check reaches rule.ts:STEP");
+      expect(got[4]?.why).toMatch(/^not decided at queue time: the hunk @@ -1,1 \+1,1 @@ doesn't apply/);
+      expect(seen[0]?.["packages/logs/src/rule.ts"]).toContain("export const EDGE = 5;");
+      expect(seen[2]?.["packages/logs/src/rule.ts"]).toContain("  return EDGE + 1;");
+      // --no-totals-job: every code variant replays its own tree.
+      expect(variantRoutes([...argv.slice(0, 2), "--no-totals-job"], (f) => code[f] ?? "", verdict)).toEqual([{ text: "packages/logs/src/rule.ts:EDGE=5", route: "own", why: "--no-totals-job" }]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("applies a diff's hunks with their context, and refuses one whose lines aren't there", () => {
+    const diff = ["diff --git a/x.ts b/x.ts", "--- a/x.ts", "+++ b/x.ts", "@@ -1,2 +1,2 @@", "-a", "+A", " b", "@@ -4,1 +4,2 @@", " d", "+e", ""].join("\n");
+    const hunks = diffSections(diff).get("x.ts") ?? [];
+    expect(hunks.length).toBe(2);
+    expect(applyFileHunks("a\nb\nc\nd\n", hunks)).toBe("A\nb\nc\nd\ne\n");
+    expect(() => applyFileHunks("z\nb\nc\nd\n", hunks)).toThrow(/doesn't apply/);
+    const added = diffSections(["diff --git a/n.ts b/n.ts", "new file mode 100644", "--- /dev/null", "+++ b/n.ts", "@@ -0,0 +1,2 @@", "+x", "+y", ""].join("\n"));
+    expect(applyFileHunks("", added.get("n.ts") ?? [])).toBe("x\ny");
   });
 });
 
