@@ -27,6 +27,25 @@
 // creates a file that mustn't exist yet, from its blocks' new text. Markers are whole lines; anything outside blocks is
 // ignored (comments).
 //
+// Inside an `end` block, or a block of a `@@@ new` file, a Markdown ``` fence's lines are text: a `@@@`, `<<<<<<<`,
+// `=======` or `>>>>>>>` line inside one closes nothing (round 66, the round-64-lint-premerge-friction report point 1:
+// an append of for-the-lead prose, whose fenced edit.ts blocks name CLAUDE.md, was closed at its first fenced `@@@ CLAUDE.md`
+// line and the rest applied to CLAUDE.md).
+//
+// The markers are git's conflict markers, so a block can't hold a conflict region (round 66, the
+// round-64-measure-identity-friction report point 2: a merge's `<<<<<<< HEAD` … `>>>>>>> main` read as delimiters, one
+// block half applied). A block under the default markers refuses an unfenced line shaped like git's (`<<<<<<< HEAD`,
+// `>>>>>>> main`, `|||||||`, a second `=======`), naming its line. The other markers take any text:
+//
+//   @@@ scripts/tried.ts
+//   @@<                      (or `@@< all`, `@@< end`)
+//   the old text: git's markers, `@@@` lines and fences here are text
+//   @@=
+//   the new text
+//   @@>
+//
+// Inside such a block only its first `@@=` and its `@@>` are markers, and its `@@>` is never left out.
+//
 // All or nothing: every old text must occur exactly once (`all`: at least once) in the file as the earlier blocks
 // left it, or nothing is written and each miss is reported with the file's nearest line. After writing, each edited
 // Markdown file is checked for shell-substitution damage (scripts/check-links.ts damagedText: an empty code span, a
@@ -70,6 +89,13 @@ const OPEN = /^<{7}(?: (all|end))?$/;
 const MID = /^={7}$/;
 const CLOSE = /^>{7}$/;
 const FILE = /^@@@ (new )?(.+?)\s*$/;
+/** The other markers (round 66): everything between them is text but the first `@@=` and the `@@>`. */
+const ALT_OPEN = /^@@<(?: (all|end))?$/;
+const ALT_MID = /^@@=$/;
+const ALT_CLOSE = /^@@>$/;
+/** A line git writes into a conflicted file: its markers with a label, or the diff3 base marker. */
+const GIT_MARKER = /^(?:<{7} \S|>{7} \S|\|{7}(?: |$))/;
+const FENCE = /^\s*```/;
 
 /** The edits file's files and blocks, in order; throws on a malformed block. */
 export function parseEdits(text: string): FileEdits[] {
@@ -84,7 +110,8 @@ export function parseEdits(text: string): FileEdits[] {
       i++;
       continue;
     }
-    const o = OPEN.exec(l);
+    const alt = ALT_OPEN.exec(l);
+    const o = alt ?? OPEN.exec(l);
     if (!o) {
       i++;
       continue;
@@ -98,16 +125,36 @@ export function parseEdits(text: string): FileEdits[] {
     let part: string[] = old;
     let mid = false;
     let unclosed = false;
+    // A ``` fence's lines are text in an "end" block or a created file's (round 66): its start line, or 0.
+    const fences = !alt && (mode === "end" || file.create);
+    let fence = 0;
     i++;
     for (;;) {
+      if (alt) {
+        if (i >= lines.length) throw new Error(`line ${start}: the block isn't closed ("@@>")`);
+        const x = lines[i] as string;
+        i++;
+        if (ALT_MID.test(x) && !mid) {
+          mid = true;
+          part = neu;
+        } else if (ALT_CLOSE.test(x)) break;
+        else part.push(x);
+        continue;
+      }
+      if (fence && i >= lines.length) throw new Error(`line ${start}: the block isn't closed: the \`\`\` fence opened at line ${fence} is still open (a fence's lines are text)`);
       // An "end" block ends at the next "@@@" line or the file's end too (round 20's own report point 2).
-      if (mode === "end" && (i >= lines.length || FILE.test(lines[i] as string))) {
+      if (mode === "end" && !fence && (i >= lines.length || FILE.test(lines[i] as string))) {
         unclosed = true;
         break;
       }
       if (i >= lines.length) throw new Error(`line ${start}: the block isn't closed (">>>>>>>")`);
       const x = lines[i] as string;
       i++;
+      if (fences && FENCE.test(x)) fence = fence ? 0 : i;
+      else if (fence) {
+        part.push(x);
+        continue;
+      }
       if (MID.test(x) && !mid) {
         mid = true;
         part = neu;
@@ -115,6 +162,7 @@ export function parseEdits(text: string): FileEdits[] {
       }
       if (CLOSE.test(x)) break;
       if (OPEN.test(x) || FILE.test(x)) throw new Error(`line ${i}: "${x}" inside the block opened at line ${start}`);
+      if (GIT_MARKER.test(x) || MID.test(x)) throw new Error(`line ${i}: "${x}" inside the block opened at line ${start} is a git conflict marker's shape: a block holding one takes the "@@<" / "@@=" / "@@>" markers (this script's header)`);
       part.push(x);
     }
     // An "end" block replaces nothing, so its "=======" may be left out (round 12 friction point 6): the lines are the new text.
