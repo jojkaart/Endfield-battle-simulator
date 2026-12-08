@@ -45,17 +45,19 @@ Efficiency was worth nothing (−0.63% ± 0.72 a line); rule 4 now presses
 it on every Stagger, which may change that (not re-run).
 
 **Gear to farm, on the round-61 list** (`efsim gear --rules`, every
-operator varied, both starts; 2 passes, 1,442 runs, 10 min on 3 workers;
-each change then measured alone on 32 fresh seeds, 1001–1032, both
-starts, the objective across starts):
+operator varied, both starts; 2 passes, 1,442 runs; run at the base and
+again on the code with round 61 agent A's Liino soundwave reach, the
+same three changes both times; each change then measured alone on 32
+fresh seeds, 1001–1032, both starts, the objective across starts; the
+numbers here are the merged code's, the base's within 0.05 points):
 
 | Change | Gain (objective) | Full energy | From zero |
 |---|---|---|---|
-| **Typhoeus:** Deep Rampart Gauntlets + Qingbo Bamboo Cutter → a second Deep Rampart Comms + Rift Trekker HVY Gauntlets (Deep Rampart Armor, Comms ×2 + Rift Trekker HVY Gauntlets, a loadout of 6 logs) | **+2.43% ± 0.00** | 96,813 → 99,190 | 97,320 → 99,665 |
-| **Kay:** Grizzled Edge Gauntlets T1 → Bonekrusha Wristband | +0.23% ± 0.00 | 96,813 → 97,027 | 97,320 → 97,552 |
-| Arcane (the owner's own): one Auxiliary Arm → an Eternal Xiranite Bracing Slab (Will 473 → 616, still WILL mode) | +0.49% ± 0.65 (noise) | +1.10% ± 0.72 | +0.01% ± 0.93 |
-| Typhoeus's and Kay's together | **+2.66% ± 0.00** | 96,813 → 99,404 | 97,320 → 99,898 |
-| All three | +3.15% ± 0.67 | 96,813 → 100,360 | 97,320 → 99,767 |
+| **Typhoeus:** Deep Rampart Gauntlets + Qingbo Bamboo Cutter → a second Deep Rampart Comms + Rift Trekker HVY Gauntlets (Deep Rampart Armor, Comms ×2 + Rift Trekker HVY Gauntlets, a loadout of 6 logs) | **+2.45% ± 0.00** | 96,175 → 98,550 | 96,726 → 99,070 |
+| **Kay:** Grizzled Edge Gauntlets T1 → Bonekrusha Wristband | +0.23% ± 0.00 | 96,175 → 96,383 | 96,726 → 96,954 |
+| Arcane (the owner's own): one Auxiliary Arm → an Eternal Xiranite Bracing Slab (Will 473 → 616, still WILL mode) | +0.45% ± 0.66 (noise) | +1.08% ± 0.74 | −0.04% ± 0.94 |
+| Typhoeus's and Kay's together | **+2.67% ± 0.00** | 96,175 → 98,757 | 96,726 → 99,297 |
+| All three | +3.12% ± 0.68 | 96,175 → 99,678 | 96,726 → 99,112 |
 
 The ± 0.00 changes keep every press where it was (a stat change without
 a timing change), so their seeds agree to the hundredth; Arcane's moves
@@ -161,7 +163,21 @@ rather than spending it on Typhoeus's grounded combo. On 32 fresh seeds
 seeds (2001–2048) **+1.18% ± 0.33** (+2.55% ± 0.69 / −0.17% ± 0.12).
 A bare "Typhoeus's combo when lit" in rule 7's place: +0.36% ± 0.38
 against the new list (noise; the list keeps the shorter form). Rounds 2
-and 3 kept nothing.
+and 3 kept nothing. On the code merged with round 61 agent A's Liino
+soundwave reach (kit assumption `liino-soundwave-reach`, the team −0.6%
+to −0.7%) the edit holds: +0.89% ± 0.40 on seeds 1001–1032 (full energy
+94,675 → 96,175; from zero 96,587 → 96,726), +1.23% ± 0.35 on 2001–2048.
+
+**Under liino-combo-cosmovoice=vocalist-only** (in-game test
+[129](../in-game-tests.md#test-129), the likely reading; the merged
+code, paired on the same seeds): the round-57 list loses −2.41% ± 0.63
+(seeds 1001–1032; −0.62% ± 0.57 on 2001–2048), the round-61 list only
+−0.78% ± 0.67 (+0.09% ± 0.52): noise. Without rule 7 Kay's ultimate no
+longer waits on Typhoeus's grounded combo, which the fewer Liino combos
+of `vocalist-only` delay; under that reading the round-61 list is +2.57%
+± 0.43 over the round-57 one (+1.97% ± 0.40 on 2001–2048), so it
+recovers most of round 59's −2%. A guided search under `vocalist-only`
+from the round-61 list (2 rounds) kept nothing.
 
 **What changed (round 57; the list of 2026-11-28 was the Perlica team's
 with Kay's presses, never searched):**
@@ -213,7 +229,9 @@ with Kay's presses, never searched):**
 | Sustained DPS over 300 s (sd over seeds), the list of 2026-11-28 at 525a2a9 | 72,224 (2,767) | 68,090 (2,762) |
 | The same, the round-57 list | 95,216 (3,513) | 97,491 (3,044) |
 | The round-57 list under round 59's combo cue | 95,327 | 97,185 |
-| The round-61 list (rule 7 gone) | **96,813** (3,589) | **97,320** (3,714) |
+| The round-61 list (rule 7 gone) | 96,813 (3,589) | 97,320 (3,714) |
+| With round 61 A's Liino soundwave reach (the merge): the round-57 list | 94,675 | 96,587 |
+| The same, the round-61 list | **96,175** | **96,726** |
 | The list of 2026-11-28 under `free` (round 55's base, eea9c69) | 75,524 | 73,932 |
 
 The round-57 list is well above what the old one played even under

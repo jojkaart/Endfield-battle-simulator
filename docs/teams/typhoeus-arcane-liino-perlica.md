@@ -179,7 +179,8 @@ under that reading (`efsim search --single --no-macros --beam 24
 timeline plays **5,460,193** under both readings (−2.2% against the old
 one under `opens`; `efsim repair --reorder` under `vocalist-only`,
 dropping that combo, gave 5,319,334), so the default's flip needs no
-example work. Its first Liino combo is at 25.33 s, after her battle
+example work. With round 61 agent A's soundwave reach (the merge):
+5,415,407 under both readings, the old rotation 5,523,109 under `opens`. Its first Liino combo is at 25.33 s, after her battle
 skill at 21.8 s. The zero-energy example plays the same under both
 readings. The tables below are the 2026-11-15 rotations.
 
@@ -290,12 +291,28 @@ seeds (1001–1032): **+2.62% ± 0.72** under the objective (full energy
 +3.52% ± 0.78). With rule 9 reduced to the bare combo (Perlica's
 ultimate only on a Stagger, as in the Kay team's list since round 61):
 +1.70% ± 0.74 (fresh seeds), so the list keeps both presses. Complexity
-78 → 87 (15 rules, 17 presses, cue cost 69).
+78 → 87 (15 rules, 17 presses, cue cost 69). On the code merged with
+round 61 agent A's Liino soundwave reach (kit assumption
+`liino-soundwave-reach`) the rule holds: +2.65% ± 0.75 on seeds
+1001–1032 (full energy 68,332 → 69,881; from zero 69,465 → 71,460),
++2.63% ± 0.65 on 2001–2048.
 
 | Simulated player, 0.3 s reaction ± 50%, 32 fresh seeds (1001–1032) | Full energy | From zero |
 |---|---|---|
 | The round-57 list under round 59's cue | 68,779 (2,490) | 69,863 (3,133) |
-| The round-61 list (rule 4) | **70,352** (3,058) | **71,917** (2,833) |
+| The round-61 list (rule 4) | 70,352 (3,058) | 71,917 (2,833) |
+| With round 61 A's Liino soundwave reach (the merge): the round-57 list | 68,332 | 69,465 |
+| The same, the round-61 list | **69,881** | **71,460** |
+
+**Under liino-combo-cosmovoice=vocalist-only** (in-game test
+[129](../in-game-tests.md#test-129); the merged code, paired on the same
+seeds): the round-57 list −2.12% ± 0.69 (seeds 1001–1032; −2.13% ± 0.77
+on 2001–2048), the round-61 list −1.78% ± 0.70 (−2.84% ± 0.60): this
+team keeps round 59's −2% (Perlica's reactions in Cosmovoice no longer
+light Liino's combo, and nothing the list does brings them back). A
+guided search under `vocalist-only` from the round-61 list (2 rounds,
+two close calls) kept nothing. Under that reading the round-61 list is
+still +3.00% ± 0.76 over the round-57 one (+1.99% ± 0.80).
 
 ### Rules: what to play (2026-11-16; re-found 2026-11-22, 2026-12-07 and 2026-12-08)
 
