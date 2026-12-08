@@ -712,6 +712,31 @@ export function mainMergeBase(cwd = ROOT): string {
   return r.status === 0 && r.stdout.trim() ? r.stdout.trim() : git(["rev-parse", "HEAD"], cwd).trim();
 }
 
+/** The paths whose change in main makes a merge of main due before premerge or snapshots:update counts: code, data, tests and the snapshots. */
+export const MAIN_CODE_PATHS = ["packages", "scripts", "tests", "examples", "schemas", "data", "package.json", "package-lock.json", "tsconfig.json", "vitest.config.ts", "vitest.logs.config.ts", "vitest.shared.ts", "docs/accuracy.md"] as const;
+
+/**
+ * How far `ref` (main) is ahead of HEAD (round 64, the round-62-views-kit-checks report point 3 and the
+ * round-63-gilberta-camille report point 3: a merge of main said "Already up to date" before main moved, and a
+ * snapshots:update queued before main moved was run again): its commits HEAD lacks, and those of them that change
+ * MAIN_CODE_PATHS (docs-only commits don't call for a merge before a run); undefined without such a ref.
+ */
+export function mainMoved(cwd = ROOT, ref = "main"): { readonly behind: number; readonly code: number } | undefined {
+  const count = (paths: readonly string[]) => {
+    const r = spawnSync("git", ["rev-list", "--count", `HEAD..${ref}`, ...(paths.length ? ["--", ...paths] : [])], { cwd, encoding: "utf8" });
+    return r.status === 0 ? Number(r.stdout.trim()) : undefined;
+  };
+  const behind = count([]);
+  if (behind === undefined) return undefined;
+  return { behind, code: behind ? (count(MAIN_CODE_PATHS) ?? 0) : 0 };
+}
+
+/** mainMoved's line for a run's start, or undefined when no code or snapshot commit of main is missing. */
+export function mainMovedLine(who: string, m: ReturnType<typeof mainMoved>, ref = "main"): string | undefined {
+  if (!m?.code) return undefined;
+  return `${who}: ${ref} has ${m.code} commit(s) changing code or snapshots that this branch lacks (${m.behind} in all): a merge of ${ref} is due before this run counts (git merge --no-stat ${ref}; --stop-if-main-moved stops a run here)`;
+}
+
 /** A file's text at a commit, "" where it has none. */
 export function textAt(ref: string, file: string, cwd = ROOT): string {
   const r = spawnSync("git", ["show", `${ref}:${file}`], { cwd, encoding: "utf8", maxBuffer: 64 << 20 });
