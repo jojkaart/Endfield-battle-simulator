@@ -133,3 +133,11 @@ docs/design/rules.md "Speed, round 65". Branch worktree-agent-ac5ec5befde7ff36c,
   describes was the right shape for runTriggers' check context.
 - `npm run lint:changed`'s named tests, plus premerge's reuse, kept each commit's check to seconds.
 - `node scripts/tried.ts new <slug> --commits <a>..<b>` turned a superseded commit into a tried diff in one command.
+
+## Outcome (round 66)
+
+- 1 (An exclusive bench's estimate was a floor, and everything queued behind it): done (bb4c76d): agent A: a locked bench's estimate is its own commands' runs, its progress in `with-lock --status`
+- 2 (Nothing showed where GC's 11% came from, nor a hot function's lines): done (b3a384f): agent D: `profile.ts --alloc` and `--lines`; `zmdlogs which` meets a word's forms
+- 3 (TimelineState.hits' type keeps the largest structural cost): done (cc59659, aea7bd5): agent D: TimelineState.hits is a persistent append-only list (HitLog), its readers' scan registered; rules ×1.10 on the Kay team, ×1.20 on the owner's older team
+- 4 (Every engine edit rebuilt the game-data cache before a seconds-long check): done (0f8fd96): agent D: cache.ts follows a build name through re-exports to its declaring module, so an engine edit the data doesn't read keeps the cache
+- 5 (The quick behaviour check per step isn't named anywhere): done (cc87461): agent A: rule-runs names the quick check per step

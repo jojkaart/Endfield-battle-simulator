@@ -126,3 +126,10 @@ error by cause and fix what the logs prove. Branch
 - The registry tests (fixture-data, landing-value-readers, doc-links)
   caught three rule breaks in the new module at lint:changed time, each
   with the fix in its message.
+
+## Outcome (round 66)
+
+- 1 (A locked view's run keeps the code it loaded at queue time, and has no --repoint): done as docs (9cea2da): agent A: the cause didn't reproduce, a locked view is a new process at its turn and reads the tree then; viewlock says so
+- 2 (Expected crits silently switch off every crit-triggered effect): done (deb21c3): agent D: simulationCritMode in the core; an expected-crits fight names the crit triggers it mutes
+- 3 (No core function says which skill the attack input casts now): done (b7488bc, 373190a, 0cdfa19): agent D: buttons.ts attackInputSkill, the step the basic-attack input casts now, read by replayrun.ts replayedSkill (by chainSteps) and unaided.ts's judge
+- 4 (A simulated landing beside the check's landing for the same hit takes a scratch script): done (e02ffad): agent C: `zmdlogs unaided --hits` puts a hit's check landing beside the unaided run's

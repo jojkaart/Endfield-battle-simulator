@@ -121,3 +121,12 @@ what cost reading or re-checking.
 - `premerge --preflight` passed in seconds before the long runs. snapshots:update and premerge reused earlier passes
   (145 of 337 test files), which kept the final checks to about 40 min.
 - scripts/edit.ts's `<<<<<<< end` blocks appended eight outcome sections in one call.
+
+## Outcome (round 66)
+
+- 1 ("How behaviour was checked" had to be pieced together from four places): done (8ce9920, 23a63ed): agent E: the brief carries each agent's final checks line, and `friction.ts summary` drafts "How behaviour was checked" per agent
+- 2 (The reports' move breaks the roadmap's link, so steps 3 and 4 can't be separate commits): done (8ce9920, 23a63ed): agent E: `friction.ts move-links <report.md…>` lists the links the move breaks, fixed in the move's commit
+- 3 (The brief named a docs/friction-done/README.md entry that doesn't exist): done (23a63ed): agent E: the friction README lists the files the paperwork writes, and says docs/friction-done/README.md is never edited
+- 4 (The journal can't record the final premerge it promises): done (23a63ed): agent E: the journal records the final snapshots:update; the final premerge's result goes in the hand-back
+- 5 (The common causes are hand-written from all of the round's points): done (8ce9920): agent E: `friction.ts summary` drafts the whole summary, every point as "the <slug> point n: <title>" to group
+- 6 (A Monitor expired during the final premerge): done (a2a4270): agent A: `runstate.ts wait`, called again on exit 75

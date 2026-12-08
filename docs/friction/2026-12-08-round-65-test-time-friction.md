@@ -148,3 +148,12 @@ worktree-agent-a16b4c95b28c69cb0, base 81f32e6; merged into main.
   commit copies, with no stash or checkout.
 - `identity.ts --base` gave a four-minute "same" for the memo changes, and `EFSIM_REPLAY_MEMO_CHECK=1` showed the
   memo pinning kept every placement unchanged.
+
+## Outcome (round 66)
+
+- 1 (An exclusive `bench --lock` is estimated from every other bench, whatever it runs): done (bb4c76d): agent A: a locked bench's estimate is its own commands' runs
+- 2 (A tests ticket shows "holding" while it waits behind an overdue side-lane job): done (1e29c1b): agent A: a claimed ticket waiting for the side lane isn't shown as running
+- 3 (Splitting a test file broke a registry that cites it, found 20 minutes later by a full-suite run): done (820108b): agent B: split-tests.ts lists every line outside the two files that cites the source, with the registry tests naming each citing file; lint:changed runs the assumptions index check for a test file it cites
+- 4 (Moving tests into tests/slow/ silently dropped them from smoke): done (820108b): agent B: split-tests.ts warns when the moved tests leave smoke's set (smokeWarning)
+- 5 (A review's per-file table, the test-count proof and the heap needed scratch tools): done (cb18030, 02c3b27): agent C: `test-times --diag`, a review's per-file table and test-count proof (a worker is a vitest run's slot)
+- 6 (The largest shared cost left is a fixture's first replay in each worker, and Vitest's config can't group them): tried and dropped (4eb8692): agent C: fixture-packed shards of the default suite, ×0.98 wall on one pair, within noise (docs/tried/2026-12-08-fixture-packed-shards.diff)

@@ -176,3 +176,12 @@ behaviour-preserving, with no snapshot moves.
 - `bash-guard.ts --check-file` tried the guard's forms without the hook
   refusing a command that names a protected file.
 - Committing each point before the next made the context summary harmless.
+
+## Outcome (round 66)
+
+- 1 (An edit.ts `<<<<<<< end` append stops at an `@@@` line inside its own text): done (fb7275c): agent B: edit.ts takes a fenced block as text in an append, and `@@` markers beside git's
+- 2 (test-inputs.ts namesWord matches a declaration's name as a plain English word): done (eaf2e9e) but `--related --named`'s namedSplit, which lacks the too-common rule (carried: 2026-12-08-backlog-after-round-66.md point 2): agent B: a changed name picks tests by its code uses (runstate.ts `where`: 135 files → 3), and namedTestsOf leaves a name more than 8 test files use without importing it to its importers, lint:changed printing "too common"
+- 3 (No way to block on a background run's EFSIM-DONE line past Monitor's 30 minutes): done (a2a4270): agent A: `node scripts/runstate.ts wait <output file> <job> --limit <min>`, exit 75 to call again
+- 4 (lint-changed.ts and test-inputs.ts import each other): done (12aa77c): agent B: REGISTRY_CHECKS in a leaf module, scripts/registry-checks.ts; lint-changed's imports static
+- 5 (The `--stop-if-main-moved` decisions in premerge and snapshots run only inside their mains): done (d581159): agent B: test-inputs.ts stopForMain, premerge's and snapshots' main-moved decisions as one tested function
+- 6 (A command a report suggests isn't tried before it goes into the report): done (23a63ed): agent E: the friction README asks a report's commands and guard forms to be tried first, and says so in the request
