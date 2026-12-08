@@ -33,15 +33,22 @@
 // base with main, development logs only, and names the logs whose verdicts, decisions or view records differ, with the
 // test files that replay them (test-inputs.ts fixtureTests, as measure's moved-logs section and `test-inputs.ts
 // --fixtures` do); --named runs those too. With no kept answers at its code it says so and names the measure that
-// keeps them (keptMovedLines).
+// keeps them (keptMovedLines). Round 60 (the round-58-splitting-and-smoke report point 2: every edit under packages/
+// moves the code key, so on a branch that line was the usual answer): it then reads the newest first-parent ancestor
+// whose code has kept answers (nearestKept, NEAREST_KEPT_DEPTH commits, never older than the merge base's code), its
+// moved logs flagged as that older code's, with the code files changed since.
 //
-// Usage: npm run smoke [-- --full] [-- --named] [-- --at <ref>] [-- --examples]  (node scripts/smoke.ts; a short job under the test lock: scripts/testlock.ts)
+// Usage: npm run smoke [-- --full] [-- --named] [-- --at <ref>] [-- --examples [--assume <id>=<reading>…]]  (node scripts/smoke.ts; a short job under the test lock: scripts/testlock.ts)
 //   --at <ref>  that commit's code instead of a snapshot of the tree (round 50: `npm run measure -- --with-smoke` runs
 //               smoke at the code it measured, inside its own ticket: one queue wait for both)
 //   --examples  only: every example scenario simulated at the working tree, outside the lock, in seconds: each one that
 //               stops playing with its error and the test files naming it (round 54, the round-53-combo-windows report
 //               point 1: a kit trigger fix broke two examples, found an hour later in smoke's queue);
 //               `npm run lint:changed` runs it when a kit file changed. Totals that move are tests/examples.test.ts's
+//   --assume <id>=<reading>  with --examples, repeatable: each example played at the defaults and under the readings
+//               (on top of its own, as `efsim simulate --assume`); only those that stop playing under them, play only
+//               under them, or whose total moves are listed, the rest counted; exit 1 when one stops (round 60, the
+//               round-59-combo-windows report point 5: a kit assumption's default flip judged without editing the kit)
 // Last line: `EFSIM-DONE smoke pass|fail|killed` (scripts/done-line.ts).
 //
 // The code is fixed when it is queued (round 20, round 6's parked point 14, brought back by round 19's own report
@@ -57,7 +64,7 @@ import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
 import { doneJob, type Runner } from "./done-line.ts";
 import { timeoutOnlyFiles, type VitestReport } from "./premerge.ts";
 import { fixtureTestLines, fixtureTests, ImportGraph, logIdsOf, mainMergeBase, namedSplit, pathReaders, relatedTests, runCommands, suiteFiles, textAt, treeAt } from "./test-inputs.ts";
-import { commitCodeKey } from "../packages/logs/src/answercache.ts";
+import { answerCacheDir, commitCodeKey } from "../packages/logs/src/answercache.ts";
 import { fixtureKey, keptFromCache } from "../packages/logs/src/measuredrecords.ts";
 import { logFixtureFiles } from "../packages/logs/src/logs.ts";
 import { holdLock, lockHistory, recordedMs } from "./testlock.ts";
@@ -184,26 +191,79 @@ export function keptMoves(keys: readonly string[], at: (key: string) => unknown,
   return { moved, verdicts, compared, keptAt };
 }
 
+/** How many commits back smoke looks for an older code's kept answers (smoke's commit itself included). */
+export const NEAREST_KEPT_DEPTH = 30;
+
+/**
+ * The newest of `commits` (smoke's commit first, then its first-parent ancestors) whose code has kept answers
+ * (`kept(commit, code)`), its index (how many back) and that answer, or null: the walk stops at the first commit whose
+ * code is the base's (`baseCode`: older code than that is the base's or the base's own ancestors'), a code met before
+ * is asked once, and a commit whose code key fails is skipped (round 60, the round-58-splitting-and-smoke report point
+ * 2: every edit under packages/ moves smoke's code key, so on a branch the kept section mostly said "no kept answers").
+ */
+export function nearestKept<T>(commits: readonly string[], baseCode: string, codeOf: (commit: string) => string, kept: (commit: string, code: string) => T | undefined): { readonly commit: string; readonly back: number; readonly found: T } | null {
+  const seen = new Set<string>();
+  for (let back = 0; back < commits.length; back++) {
+    const commit = commits[back] as string;
+    let code: string;
+    try {
+      code = codeOf(commit);
+    } catch {
+      continue;
+    }
+    if (code === baseCode) return null;
+    if (seen.has(code)) continue;
+    seen.add(code);
+    const found = kept(commit, code);
+    if (found !== undefined) return { commit, back, found };
+  }
+  return null;
+}
+
+/** The line that flags smoke's moved logs as an older code's (nearestKept): which commit, how far back, the code files changed since. */
+export function olderCodeLine(commit: string, back: number, files: number): string {
+  return `smoke: no measure of this code is kept; the moved logs below are an older code's, kept at ${commit.slice(0, 9)} (${back} commit(s) back, ${files} code file(s) changed since): what changed after it isn't in them (\`npm run measure -- --base <merge base>\` at this code names its own)`;
+}
+
 /**
  * keptMoves' lines for smoke, and the test files to run: the logs a measure of `commit`'s code moved against `base`'s,
  * read from the answer cache (development logs only: logFixtureFiles never lists the hold-outs), with the tests naming
- * them; with none kept at `commit`, the measure that keeps them. Nothing when the two codes are one.
+ * them; with none kept at `commit`, those of the newest ancestor (first parents, NEAREST_KEPT_DEPTH) whose code has
+ * them, flagged as an older code's (round 60), else the measure that keeps them. Nothing when the two codes are one.
  */
-export function keptMovedLines(commit: string, base: string, root = ROOT): { readonly lines: readonly string[]; readonly tests: readonly string[] } {
-  if (commitCodeKey(commit, root) === commitCodeKey(base, root)) return { lines: [], tests: [] };
+export function keptMovedLines(commit: string, base: string, root = ROOT, depth = NEAREST_KEPT_DEPTH): { readonly lines: readonly string[]; readonly tests: readonly string[] } {
+  const baseCode = commitCodeKey(base, root);
+  if (commitCodeKey(commit, root) === baseCode) return { lines: [], tests: [] };
   const keys = logFixtureFiles(root).map((f) => fixtureKey(f, root));
   const [here, there] = [keptFromCache(commit, {}, root), keptFromCache(base, {}, root)];
   if (!here || !there) return { lines: ["smoke: the answer cache is off (EFSIM_NO_ANSWER_CACHE): no measure's moved logs to name"], tests: [] };
-  const r = keptMoves(keys, (key) => here.get({ key, what: "entry" }), (key) => there.get({ key, what: "entry" }));
+  let r = keptMoves(keys, (key) => here.get({ key, what: "entry" }), (key) => there.get({ key, what: "entry" }));
   const short = base.slice(0, 9);
-  if (!r.keptAt) return { lines: [`smoke: no measure of this code is kept, so the logs a timing change moved (and the tests replaying them) aren't named: \`npm run measure -- --base ${short}\` names them (measure's moved-logs section), or \`node scripts/test-inputs.ts --fixtures <id…>\` for logs you know`], tests: [] };
-  if (!r.compared) return { lines: [`smoke: a measure of this code is kept (${r.keptAt} logs) but none of the merge base ${short}: \`npm run measure -- --at ${short}\` keeps it (seconds where its answers are cached), then smoke names the moved logs`], tests: [] };
-  const of = `${r.compared} of ${keys.length} development logs kept at this code and at the merge base ${short} (a measure's answers)`;
-  if (!r.moved.length) return { lines: [`smoke: no development log moved: ${of}`], tests: [] };
+  const older: string[] = [];
+  let at = "this code";
+  if (!r.keptAt) {
+    const log = spawnSync("git", ["rev-list", "--first-parent", `--max-count=${depth}`, commit], { cwd: root, encoding: "utf8" });
+    const dir = answerCacheDir(root);
+    const near = nearestKept(log.status === 0 ? log.stdout.split("\n").filter(Boolean) : [], baseCode, (c) => commitCodeKey(c, root), (c, code) => {
+      if (!existsSync(join(dir, code))) return undefined;
+      const cache = keptFromCache(c, {}, root);
+      return cache && keys.some((key) => cache.has({ key, what: "entry" })) ? cache : undefined;
+    });
+    if (near) {
+      r = keptMoves(keys, (key) => near.found.get({ key, what: "entry" }), (key) => there.get({ key, what: "entry" }));
+      const diff = spawnSync("git", ["diff", "--name-only", near.commit, commit, "--", "packages", "schemas"], { cwd: root, encoding: "utf8" });
+      older.push(olderCodeLine(near.commit, near.back, (diff.stdout ?? "").split("\n").filter(Boolean).length));
+      at = `${near.commit.slice(0, 9)}'s code`;
+    }
+  }
+  if (!r.keptAt) return { lines: [`smoke: no measure of this code (nor of its last ${depth} first-parent commits' code since the merge base's) is kept, so the logs a timing change moved (and the tests replaying them) aren't named: \`npm run measure -- --base ${short}\` names them (measure's moved-logs section), or \`node scripts/test-inputs.ts --fixtures <id…>\` for logs you know`], tests: [] };
+  if (!r.compared) return { lines: [...older, `smoke: a measure of ${at} is kept (${r.keptAt} logs) but none of the merge base ${short}: \`npm run measure -- --at ${short}\` keeps it (seconds where its answers are cached), then smoke names the moved logs`], tests: [] };
+  const of = `${r.compared} of ${keys.length} development logs kept at ${at} and at the merge base ${short} (a measure's answers)`;
+  if (!r.moved.length) return { lines: [...older, `smoke: no development log moved: ${of}`], tests: [] };
   const tree = treeAt(commit, root);
   const byId = fixtureTests(suiteFiles(tree), logIdsOf(r.moved), (t) => tree.text(t));
   const tests = [...new Set([...byId.values()].flat())].sort();
-  return { lines: fixtureTestLines(byId, `smoke: ${r.moved.length} development log(s) moved (${r.verdicts.length} with verdicts, the rest decisions or view records; ${of})`), tests };
+  return { lines: [...older, ...fixtureTestLines(byId, `smoke: ${r.moved.length} development log(s) moved (${r.verdicts.length} with verdicts, the rest decisions or view records; ${of})`)], tests };
 }
 
 /**
@@ -228,10 +288,11 @@ async function vitestRun(run: Runner, cwd: string, args: readonly string[], repo
   }
 }
 
-/** One example scenario's play: null when it plays, else its error's first line. */
+/** One example scenario's play: null when it plays, else its error's first line; its total damage when it played. */
 export interface ExamplePlay {
   readonly file: string;
   readonly error: string | null;
+  readonly total?: number;
 }
 
 /**
@@ -251,19 +312,72 @@ export function examplesLines(plays: readonly ExamplePlay[], readers: (file: str
   ];
 }
 
-/** Every example scenario (examples/*.scenario.json) simulated with the tree's code, outside the test lock: seconds. */
-export async function playExamples(root = ROOT): Promise<ExamplePlay[]> {
-  const [{ readdirSync }, { loadGameData }, { simulate }, { readScenario }] = await Promise.all([import("node:fs"), import("@efsim/data"), import("@efsim/engine"), import("@efsim/cli")]);
+/**
+ * Every example scenario (examples/*.scenario.json) simulated with the tree's code, outside the test lock: seconds.
+ * `assume`: readings each example plays under, on top of its own (`efsim simulate --assume`'s rule, underAssume).
+ */
+export async function playExamples(root = ROOT, assume: Readonly<Record<string, string>> = {}): Promise<ExamplePlay[]> {
+  const [{ readdirSync }, { loadGameData }, { simulate }, { readScenario }, { underAssume }] = await Promise.all([import("node:fs"), import("@efsim/data"), import("@efsim/engine"), import("@efsim/cli"), import("../packages/cli/src/assume.ts")]);
   const data = loadGameData();
   const dir = join(root, "examples");
   return readdirSync(dir).filter((f) => f.endsWith(".scenario.json")).sort().map((file) => {
     try {
-      simulate(data, readScenario(join(dir, file)));
-      return { file, error: null };
+      return { file, error: null, total: simulate(data, underAssume(readScenario(join(dir, file)), assume)).total };
     } catch (e) {
       return { file, error: (e instanceof Error ? e.message : String(e)).split("\n")[0] ?? "" };
     }
   });
+}
+
+/** `--assume <id>=<reading>` values as readings, checked against the kits' and the engine's assumptions (assume.ts parseAssume). */
+export async function examplesAssume(values: readonly string[]): Promise<Readonly<Record<string, string>>> {
+  if (!values.length) return {};
+  const [{ loadGameData }, { parseAssume }] = await Promise.all([import("@efsim/data"), import("../packages/cli/src/assume.ts")]);
+  return parseAssume(loadGameData(), values);
+}
+
+/** The values of every `--assume <id>=<reading>` (or `--assume=<id>=<reading>`) in the arguments. */
+export function assumeValues(argv: readonly string[]): string[] {
+  const out: string[] = [];
+  argv.forEach((a, i) => {
+    if (a === "--assume") out.push(argv[i + 1] ?? "");
+    else if (a.startsWith("--assume=")) out.push(a.slice("--assume=".length));
+  });
+  return out;
+}
+
+/**
+ * The examples check under readings (round 60, the round-59-combo-windows report point 5: a default flip's example
+ * breakage was found by editing the kit): each example played at the defaults (`plain`) and under the readings
+ * (`under`, the same files in the same order); like team-ab's variant table, only the examples that stop playing under
+ * them, play only under them, or whose total moves are listed, the rest counted.
+ */
+export function assumeLines(plain: readonly ExamplePlay[], under: readonly ExamplePlay[], assume: Readonly<Record<string, string>>, readers: (file: string) => readonly string[]): string[] {
+  const readings = Object.entries(assume).map(([id, r]) => `${id}=${r}`).join(", ");
+  const stops: string[] = [];
+  const moved: string[] = [];
+  const both: string[] = [];
+  const only: string[] = [];
+  let same = 0;
+  plain.forEach((p, i) => {
+    const u = under[i];
+    if (!u || u.file !== p.file) throw new Error(`assumeLines: the plays differ at ${p.file}`);
+    if (p.error === null && u.error !== null) {
+      const tests = readers(p.file);
+      stops.push(`  ${p.file}: ${u.error}`, ...(tests.length ? [`    read by ${tests.join(", ")}`] : []));
+    } else if (p.error !== null && u.error === null) only.push(`  ${p.file}: plays only under them (at the defaults: ${p.error})`);
+    else if (p.error !== null) both.push(`  ${p.file}: stops playing at the defaults too (${p.error})`);
+    else if (p.total !== undefined && u.total !== undefined && Math.abs(u.total - p.total) > 1e-6 * Math.max(1, Math.abs(p.total))) {
+      const pct = p.total ? ((u.total - p.total) / p.total) * 100 : 0;
+      moved.push(`  ${p.file}: total ${Math.round(p.total)} → ${Math.round(u.total)} (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%)`);
+    } else same++;
+  });
+  const out = [`smoke --examples --assume ${readings}: ${plain.length} examples played at the defaults and under the readings; ${same} play with the same total`];
+  if (stops.length) out.push(`smoke --examples: ${stops.filter((l) => !l.startsWith("    ")).length} stop playing under the readings (repair under them: npm run -s efsim -- repair examples/<file> --assume ${Object.entries(assume).map(([id, r]) => `${id}=${r}`).join(" --assume ")}):`, ...stops);
+  if (moved.length) out.push(`smoke --examples: ${moved.length} whose total moves under the readings:`, ...moved);
+  if (only.length) out.push(...only);
+  if (both.length) out.push(...both);
+  return out;
 }
 
 /** The test files (tests/, tests/slow/) whose text names an example file. */
@@ -354,11 +468,27 @@ async function main(argv: string[], run: Runner, onKill: (cleanup: () => void) =
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
-  // --examples: the examples alone, at the working tree, outside the lock (round 54).
-  if (process.argv.includes("--examples")) {
-    void playExamples().then((plays) => {
-      for (const l of examplesLines(plays, (f) => exampleReaders(f))) process.stdout.write(l + "\n");
-      process.exitCode = plays.some((p) => p.error !== null) ? 1 : 0;
+  // --examples: the examples alone, at the working tree, outside the lock (round 54); --assume: under readings, against
+  // the defaults (round 60).
+  const values = assumeValues(process.argv.slice(2));
+  if (values.length && !process.argv.includes("--examples")) {
+    process.stderr.write("smoke: --assume goes with --examples (the examples played under the readings, against the defaults); the tests run at their own readings\n");
+    process.exitCode = 2;
+  } else if (process.argv.includes("--examples")) {
+    void (async () => {
+      const assume = await examplesAssume(values);
+      const plays = await playExamples();
+      if (!values.length) {
+        for (const l of examplesLines(plays, (f) => exampleReaders(f))) process.stdout.write(l + "\n");
+        process.exitCode = plays.some((p) => p.error !== null) ? 1 : 0;
+        return;
+      }
+      const under = await playExamples(ROOT, assume);
+      for (const l of assumeLines(plays, under, assume, (f) => exampleReaders(f))) process.stdout.write(l + "\n");
+      process.exitCode = plays.some((p, i) => p.error === null && under[i]?.error !== null) ? 1 : 0;
+    })().catch((e: unknown) => {
+      process.stderr.write(`smoke --examples: ${e instanceof Error ? e.message : String(e)}\n`);
+      process.exitCode = 2;
     });
   } else {
     // The progress reporter's `EFSIM-DONE vitest …` line stays out (EFSIM_PROGRESS_DONE=0): the last line is smoke's.

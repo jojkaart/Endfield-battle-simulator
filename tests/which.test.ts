@@ -45,4 +45,13 @@ describe("zmdlogs which: the scripts' --help (round 24)", () => {
     expect(scripts.some((e) => e.command === "node scripts/measure.ts --hits")).toBe(true);
     expect(whichView("replace part of a line in a doc", usage, { scripts }).split("\n")[1]).toMatch(/node scripts\/edit\.ts/);
   });
+
+  // Round 60 (the round-59-combo-windows report point 3): the probes, where most diagnosis questions are answered first.
+  it("reads every probe under scripts/probes/ and finds the window probe the report asked for", () => {
+    const usage = (zmdlogs as unknown as { usage: string }).usage;
+    const scripts = allScriptEntries();
+    expect(scripts.some((e) => e.command === "node scripts/probes/timing/combo-order.ts")).toBe(true);
+    expect(scripts.filter((e) => e.command.startsWith("node scripts/probes/") && !e.command.includes(" --")).length).toBeGreaterThan(100);
+    expect(whichView("window openings passed over by another operator's press", usage, { scripts }).split("\n")[1]).toMatch(/node scripts\/probes\/timing\/window-openers\.ts/);
+  });
 });

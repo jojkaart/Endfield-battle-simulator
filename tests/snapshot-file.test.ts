@@ -10,6 +10,7 @@ import { renameKeys } from "../scripts/snapshot-keys.ts";
 import { costKey, costOf, pendingCosts, rekeyed } from "../scripts/pending-costs.ts";
 import { testTitle } from "./slow/pending.ts";
 import type { VitestReport } from "../scripts/premerge.ts";
+import { keptPending, PENDING_STEP_FILES } from "../scripts/snapshots.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "efsim-snapshot-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -92,5 +93,27 @@ describe("the pending shards (tests/logverdicts.ts shard)", () => {
     // A count only on failure, never a name: `node scripts/pending-costs.ts --rekey` fixes it.
     const named = Object.keys(readPendingCosts()).filter((k) => k.startsWith("holdout/")).length;
     expect(named, "tests/slow/pending-costs.json keys hold-outs by name: node scripts/pending-costs.ts --rekey").toBe(0);
+  });
+});
+
+// Round 60 (the round-59-rule-driver report point 3): a run the log check reads the same as a kept one copies that
+// run's pending-step files instead of the pending logs' step.
+describe("snapshots: the pending logs' step from a kept run of the same inputs (keptPending)", () => {
+  it("takes the latest kept run of the pending key whose two files are in the object store", () => {
+    const runs = join(dir, "runs.jsonl");
+    const files = (p: string, h: string) => Object.fromEntries([...PENDING_STEP_FILES.map((f) => [f, `${p}-${f.split("/").pop()}`]), ["tests/snapshots/examples.json", h]]);
+    const lines = [
+      { key: "whole-1", files: files("a", "e1"), at: 1, worktree: "w1", pending: "P" },
+      { key: "whole-2", files: files("b", "e2"), at: 2, worktree: "w2" },
+      { key: "whole-3", files: files("c", "e3"), at: 3, worktree: "w3", pending: "P" },
+      { key: "whole-4", files: files("d", "e4"), at: 4, worktree: "w4", pending: "Q" },
+    ];
+    writeFileSync(runs, lines.map((l) => JSON.stringify(l)).join("\n") + "\n{\"partial");
+    expect(keptPending("P", runs, () => true)?.worktree).toBe("w3");
+    // A run whose blobs the object store lost: the next latest.
+    expect(keptPending("P", runs, (id) => !id.startsWith("c-"))?.worktree).toBe("w1");
+    expect(keptPending("R", runs, () => true)).toBeUndefined();
+    expect(keptPending("P", join(dir, "none.jsonl"), () => true)).toBeUndefined();
+    expect(PENDING_STEP_FILES).toEqual(["tests/snapshots/log-verdicts-pending.json", ["tests/snapshots/log-verdicts", "holdout.json"].join("-")]);
   });
 });

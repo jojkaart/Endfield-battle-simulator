@@ -4,9 +4,48 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 330 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 331 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-07: Round 60 C: test reach, guards and smoke
+
+Goal: friction round 60's agent C, nine points on which tests a change
+pays for, the bash guard, smoke and the finding tools. Base b4e3b2b.
+
+Done:
+- bash-guard: an excluding pathspec (`':!…'`, `--exclude=`) may name the
+  verdict file. A commit by pathspec is refused for a path git doesn't
+  know (`git add` it first), and for TypeScript that lint:changed didn't
+  pass at those contents. lint:changed writes the pass record,
+  scratch/lint-changed.json; `--no-verify` overrides.
+- lint:changed REGISTRY_CHECKS registers every test that scans a
+  packages/ folder (`scan: true` beside a test name). test-inputs.ts
+  SOURCE_SCANS reads the same list, and tests/test-inputs.test.ts fails
+  for an unregistered scanner.
+- smoke: `--examples --assume <id>=<r>` gives each example's total under
+  the readings beside its default. Its moved logs come from the nearest
+  first-parent ancestor whose code has kept answers (30 commits, stopping
+  at the base's code), and it says so.
+- `zmdlogs which` searches scripts/probes/. scratch-template.ts keeps its
+  work in `main` behind an entry guard, with its helpers exported.
+- The pending logs' check's reach: test-inputs.ts logCheckKey and
+  `--log-reach`. snapshots:update copies the pending and hold-out files
+  from a kept run of the same check inputs. premerge reuses the pending
+  log test files' passes at a narrow key that an examples.json move
+  leaves as it was.
+
+Decisions: the reach is file-level inside the named closure (the
+per-file reuse premerge already trusts), not function-level: safe for
+any file the check imports. The copy moves the hold-out verdict file as
+bytes from git's object store, never read.
+
+Checks: identity against b4e3b2b came back the same (0 of 100
+development logs, hold-outs 0 differ). snapshots:update: no log's
+verdicts moved.
+
+CLAUDE.md lines: docs/for-the-lead/round-60-c.md. Report:
+docs/friction/2026-12-07-round-60-test-reach.md.
 
 ## 2026-12-07: Round 60 agent B: the lock, team-ab and rules lists
 
@@ -323,29 +362,3 @@ Base 525a2a9; simulation only (no log check read).
 - **Open (simulation):** the rule driver's `combo` cue is lit while an older icon holds the combo back; checkRuleRun
   calls Arcane's combo a cut of her `gloompurger_array` where the array goes on into `gloompurge_arcana`, so
   tests/policy-stepping can't take the Kay team (open-problems "Time gates", after item 9).
-
-## 2026-12-07: Round 57 agent A: combo windows against icons
-
-**Goal:** class the development logs' combo presses that came with an older icon up (236 of 603, open-problems
-"Time gates" item 9) by the replay's windows, fix the mechanism class if the scoreboard agrees, and find the Sign
-source Typhoeus's nine test-127 presses lack.
-
-**Done:** scripts/probes/timing/combo-order.ts names each press's least explained older icon and its class
-(inside this press's slow-down, opened inside its cooldown, other; world frames read from the slow-downs), and
-leaves out Camille's Hunter Pursuit, which has no window and had set her ready frame to 0 (236 → 235). The classes:
-90 the placement's order inside one slow-down or logged ms (the log's cast events put the older press first or
-together in 27 of 28 pairs: not a window question), 87 an older icon from a trigger inside its combo's cooldown
-(19 operators, 37 fights: a mechanism), 58 others (Liino's stance windows 17). Kept or refreshed windows are no
-class. combo-window-cooldown `shut`, the mechanism's reading, measured beside fccd520: plain unchanged (development
-87.4%, hold-outs 76.1%), mean |damage error| 2.5 → 2.4%, gates' order line 231 → 167, but shut presses 20 → 67
-(development) and 10 → 26 (hold-outs); the teams lose 1.6–11.6% of sustained DPS under it (team-ab --variant).
-Typhoeus: no Sign source is missing; each of the nine presses lies inside the window of a Sign at 8 from her
-cooldown's last 0.2–7.3 s, and test 127's Signs came early in the cooldown, so it rules out only `ready`.
-
-**Decisions:** the default stays `trigger` (and typhoeus-combo-kept `trigger`): the logs disagree with themselves,
-87 presses against 47, and the scoreboard doesn't move. In-game test 128 (a trigger in the cooldown's last
-seconds, Arclight or Typhoeus) is ready and first in the queue; its answer moves every team's numbers.
-
-**Dead ends:** a full scan of the in-cooldown windows the presses `shut` closes sat behind the lock for over an
-hour and was stopped; the docs quote an eight-log sample (12 presses, trigger 0.03–2.0 s before the replay's
-cooldown end, 6 pressed before it).

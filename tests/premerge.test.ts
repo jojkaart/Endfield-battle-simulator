@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { findPass, GATES, holdKind, locked, missingJournal, namedEstimateMs, recordPass, REUSED, SHORT_HOLD_MS, slowest, STEPS, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
+import { filePassRecords, findPass, GATES, holdKind, locked, missingJournal, namedEstimateMs, recordPass, REUSED, SHORT_HOLD_MS, slowest, STEPS, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
 import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, measureMoved, notMeasured, publishStaged, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
 
 const file = (name: string, results: { status: string; failureMessages?: string[] }[], status = results.some((r) => r.status === "failed") ? "failed" : "passed", message = ""): VitestReport["testResults"][number] => ({
@@ -31,6 +31,20 @@ describe("premerge's timeout re-run", () => {
 
   it("re-runs nothing when nothing failed", () => {
     expect(timeoutOnlyFiles({ testResults: [file("/a.test.ts", [{ status: "passed" }])] })).toBeNull();
+  });
+});
+
+// Round 60 (the round-59-rule-driver report point 3): a pending log test file's pass is kept at its narrow key too
+// (test-inputs.ts logCheckFileKeys), which an example's moved snapshot leaves as it was.
+describe("premerge's file passes", () => {
+  it("keeps every run file at its key, and a pending log test file at its narrow key too", () => {
+    const k = (file: string, key: string) => ({ file, key, closure: [], folders: [] });
+    const narrow = new Map([["tests/slow/logs-pending-1.test.ts", "logcheck:n1"]]);
+    expect(filePassRecords([k("tests/slow/logs-pending-1.test.ts", "k1"), k("tests/slow/other.test.ts", "k2")], narrow, 5, "w")).toEqual([
+      { file: "tests/slow/logs-pending-1.test.ts", key: "k1", at: 5, worktree: "w" },
+      { file: "tests/slow/logs-pending-1.test.ts", key: "logcheck:n1", at: 5, worktree: "w" },
+      { file: "tests/slow/other.test.ts", key: "k2", at: 5, worktree: "w" },
+    ]);
   });
 });
 
