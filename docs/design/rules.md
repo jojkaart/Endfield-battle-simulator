@@ -675,7 +675,13 @@ and giver, and the cues it comes with), each round's edits with their
 gains on 6 / 32 / 64 seeds, the fresh seeds' gain, complexity and
 hardest cue; the kept edits; the path of kept lists (DPS against
 complexity); achievement per window before and after; the final list in
-the player's words (`--out` saves it).
+the player's words (`--out` saves it). Since round 62 (the round-61-teams
+report point 2: a kept "move into set 1" whose moved rule never fired
+was, in `--out`, the deletion of rule 7) it ends with what `--out`
+carries, the input list against the list it writes rule by rule
+(guided.ts `ruleListDiff`: the opener, sets, each rule removed or
+added), and names a kept edit whose own rule `--out` left out as never
+fired as one that "acted as a deletion" (`deletionEdits`).
 
 **Results** (2026-11-16, full energy, 300 s, 3 workers on 4 cores; each
 team page's "Rules"):

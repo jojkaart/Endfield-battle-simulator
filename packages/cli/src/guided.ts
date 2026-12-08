@@ -16,6 +16,7 @@ import { writeFileSync } from "node:fs";
 import {
   describeCue,
   describeRule,
+  describeStep,
   editRuleList,
   judgeEdit,
   mergeEdits,
@@ -565,6 +566,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
   lines.push("", `Final list (fired: over the ${r.confirmSeeds} seeds${r.starts.length > 1 ? ` of each of the ${r.starts.length} starts` : ""}):`, ...describeRuleList(data, r.final.list, r.final.fired));
   for (const u of r.unfired)
     lines.push(`Never fired: rule ${u.index + 1} (${describeRule(data, r.final.list.rules[u.index] as RuleList["rules"][number], r.final.list.sets)}): ${u.same ? "the same list without it plays every run the same: left out of --out" : "without it the runs differ (it holds the others back while its cue is up): kept"}.`);
+  lines.push(...outChangeLines(data, r));
   return lines.join("\n");
 }
 
@@ -575,6 +577,85 @@ const guidedMinutes = (seconds: number) => (seconds < 90 ? `${Math.max(1, Math.r
 export function guidedOutList(r: GuidedResult): RuleList {
   const drop = new Set(r.unfired.filter((u) => u.same).map((u) => u.index));
   return drop.size ? { ...r.final.list, rules: r.final.list.rules.filter((_, i) => !drop.has(i)) } : r.final.list;
+}
+
+/** A rule's identity in a diff: its JSON (both lists resolved for the team, as the search's are). */
+const ruleKey = (r: RuleList["rules"][number]) => JSON.stringify(r);
+
+/** The index pairs of a longest common subsequence of two key lists. */
+function commonPairs(a: readonly string[], b: readonly string[]): [number, number][] {
+  const len = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) (len[i] as number[])[j] = a[i] === b[j] ? ((len[i + 1] as number[])[j + 1] as number) + 1 : Math.max((len[i + 1] as number[])[j] as number, (len[i] as number[])[j + 1] as number);
+  const out: [number, number][] = [];
+  for (let i = 0, j = 0; i < a.length && j < b.length; ) {
+    if (a[i] === b[j]) out.push([i++, j++]);
+    else if (((len[i + 1] as number[])[j] as number) >= ((len[i] as number[])[j + 1] as number)) i++;
+    else j++;
+  }
+  return out;
+}
+
+/**
+ * The change list `b` makes to list `a`, rule by rule (round 62, the round-61-teams report point 2: a kept edit that
+ * moved a rule into a set read as that move, while --out, which leaves out never-fired rules, carried only the deletion
+ * of the old rule): the opener, the filler, each set added, removed or changed, then each rule removed (numbered as in
+ * `a`) or added (numbered as in `b`), in the player's words. Empty when the lists are the same.
+ */
+export function ruleListDiff(data: GameData, a: RuleList, b: RuleList): string[] {
+  const lines: string[] = [];
+  const steps = (l: RuleList) => (l.opener.length ? l.opener.map((s) => describeStep(data, s)).join(", then ") : "none");
+  if (JSON.stringify(a.opener) !== JSON.stringify(b.opener)) lines.push(`opener: ${steps(a)} → ${steps(b)}`);
+  if ((a.filler ?? "basic") !== (b.filler ?? "basic")) lines.push(`filler: ${a.filler ?? "basic"} → ${b.filler ?? "basic"}`);
+  const setsA = new Map((a.sets ?? []).map((s) => [s.name, s]));
+  const setsB = new Map((b.sets ?? []).map((s) => [s.name, s]));
+  for (const [name, s] of setsA) {
+    const t = setsB.get(name);
+    if (!t) lines.push(`set ${name} removed (while ${describeCue(data, s.when)})`);
+    else if (JSON.stringify(s) !== JSON.stringify(t)) lines.push(`set ${name} changed: while ${describeCue(data, s.when)} → while ${describeCue(data, t.when)}`);
+  }
+  for (const [name, t] of setsB) if (!setsA.has(name)) lines.push(`set ${name} added (while ${describeCue(data, t.when)})`);
+  const ka = a.rules.map(ruleKey);
+  const kb = b.rules.map(ruleKey);
+  const pairs = commonPairs(ka, kb);
+  const keptA = new Set(pairs.map(([i]) => i));
+  const keptB = new Set(pairs.map(([, j]) => j));
+  a.rules.forEach((r, i) => {
+    if (!keptA.has(i)) lines.push(`rule ${i + 1} removed: ${describeRule(data, r, a.sets)}`);
+  });
+  b.rules.forEach((r, j) => {
+    if (!keptB.has(j)) lines.push(`rule ${j + 1} added: ${describeRule(data, r, b.sets)}`);
+  });
+  return lines;
+}
+
+/**
+ * The kept edits that acted as a deletion in --out (round 62, the round-61-teams report point 2): an edit that replaced
+ * rules with ones of its own, each of which is gone from the list --out writes, at least one left out as never fired
+ * (GuidedResult.unfired), so --out carries only what the edit removed.
+ */
+export function deletionEdits(r: GuidedResult): { readonly round: number; readonly text: string }[] {
+  const outKeys = new Set(guidedOutList(r).rules.map(ruleKey));
+  const pruned = new Set(r.unfired.filter((u) => u.same).map((u) => ruleKey(r.final.list.rules[u.index] as RuleList["rules"][number])));
+  const out: { round: number; text: string }[] = [];
+  let base = r.start.list;
+  for (const rd of r.rounds) {
+    if (!rd.kept) continue;
+    const before = new Set(base.rules.map(ruleKey));
+    const after = new Set(rd.kept.list.rules.map(ruleKey));
+    const added = [...after].filter((k) => !before.has(k));
+    const removed = [...before].some((k) => !after.has(k));
+    if (removed && added.length && added.every((k) => !outKeys.has(k)) && added.some((k) => pruned.has(k))) out.push({ round: rd.round, text: rd.kept.text });
+    base = rd.kept.list;
+  }
+  return out;
+}
+
+/** The lines saying what --out carries: the input list against the list it writes, and the kept edits that acted as deletions. */
+export function outChangeLines(data: GameData, r: GuidedResult): string[] {
+  const diff = ruleListDiff(data, r.start.list, guidedOutList(r));
+  const lines = ["", "What --out carries (the input list against the list --out writes, rule by rule; never-fired rules left out):", ...(diff.length ? diff.map((l) => `  ${l}`) : ["  nothing: the input list's opener, sets and rules as they were"])];
+  for (const d of deletionEdits(r)) lines.push(`  Round ${d.round}'s kept edit acted as a deletion ("${d.text.length > 110 ? `${d.text.slice(0, 107)}...` : d.text}"): what it wrote never fired and is left out of --out, so --out carries only what it removed.`);
+  return lines;
 }
 
 /** Writes the final list in the examples' form (ruleListText), the input's description with how it was found appended. */

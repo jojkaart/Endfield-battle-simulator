@@ -7,11 +7,11 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { advance, apply, createContext, init, kitAssumptions, resolveRuleList, rulesFight, type TimelineScenario } from "@efsim/engine";
+import { advance, apply, createContext, init, kitAssumptions, resolveRuleList, rulesFight, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { caseGrid, orders, readRuleList, ruleListText, rulesCommand, rulesTable, variantSecondStart, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
 import { readRules } from "../scripts/team-ab.ts";
-import { guidedOutList, guidedSearch, writeGuided } from "../packages/cli/src/guided.ts";
+import { deletionEdits, formatGuided, guidedOutList, guidedSearch, outChangeLines, ruleListDiff, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
 import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
 
 const data = loadGameData();
@@ -169,6 +169,8 @@ describe("the rules searches' --out", () => {
     expect(g.final.fired[i]).toBe(0);
     expect(g.unfired).toContainEqual({ index: i, same: true });
     expect(guidedOutList(g).rules).toHaveLength(g.final.list.rules.length - g.unfired.filter((u) => u.same).length);
+    // The report says what --out carries against the input list (round 62): the never-firing rule removed.
+    expect(formatGuided(data, g, "t", "owner")).toMatch(/What --out carries[^\n]*\n {2}rule 1 removed: /);
     const dir = mkdtempSync(join(tmpdir(), "efsim-guided-out-"));
     try {
       writeGuided(data, g, join(dir, "out.rules.json"), "owner");
@@ -179,6 +181,28 @@ describe("the rules searches' --out", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   }, 120_000);
+});
+
+// Round 62 (the round-61-teams report point 2): what --out carries, rule by rule, and a kept edit that acted as a deletion.
+describe("the guided search's effective change", () => {
+  it("diffs the input list against the --out list and flags a kept edit whose own rule --out left out", () => {
+    const team = owner.team.map((b) => b.operator);
+    const start = resolveRuleList(data, team, readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json")));
+    const never = resolveRuleList(data, team, { opener: [], rules: [{ when: { ultimates: { atLeast: 5 } }, do: { operator: "Si", cast: "battle" } }] }).rules[0] as RuleList["rules"][number];
+    // The kept edit replaced rule 3 with one that never fires; --out leaves that one out.
+    const kept = { ...start, rules: start.rules.map((r, i) => (i === 2 ? never : r)) };
+    const g = { start: { list: start }, final: { list: kept }, unfired: [{ index: 2, same: true }], rounds: [{ round: 1, kept: { text: "move rule 3 into set 1", list: kept } }] } as unknown as GuidedResult;
+    expect(guidedOutList(g).rules).toHaveLength(start.rules.length - 1);
+    const diff = ruleListDiff(data, start, guidedOutList(g));
+    expect(diff).toHaveLength(1);
+    expect(diff[0]).toMatch(/^rule 3 removed: /);
+    expect(deletionEdits(g)).toEqual([{ round: 1, text: "move rule 3 into set 1" }]);
+    expect(outChangeLines(data, g).join("\n")).toMatch(/Round 1's kept edit acted as a deletion \("move rule 3 into set 1"\)/);
+    // A kept edit whose rule --out keeps is no deletion; the same list diffs to nothing.
+    expect(deletionEdits({ ...g, unfired: [] } as GuidedResult)).toEqual([]);
+    expect(ruleListDiff(data, start, start)).toEqual([]);
+    expect(ruleListDiff(data, start, { ...start, rules: [never, ...start.rules] })).toEqual([expect.stringMatching(/^rule 1 added: /)]);
+  });
 });
 
 describe("the zero-energy companion", () => {
