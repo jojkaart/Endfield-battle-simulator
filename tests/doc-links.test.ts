@@ -113,4 +113,24 @@ describe("citations of a source file's identifier (round 15: round 14's own repo
       ["docs/a.md", null],
     ]);
   });
+
+  // Round 64 (the round-62-guards-paperwork report point 4): a block's new text cited "state.ts windowOf", which only
+  // tests/helpers/state.ts declares, and the lead fixed it by hand on applying the block.
+  it("checks a docs/for-the-lead/ block's new citations as CLAUDE.md's, on their line of the proposal", () => {
+    const root = mkdtempSync(join(tmpdir(), "efsim-lead-new-"));
+    mkdirSync(join(root, "packages", "engine", "src", "timeline"), { recursive: true });
+    mkdirSync(join(root, "tests", "helpers"), { recursive: true });
+    mkdirSync(join(root, "docs", "for-the-lead"), { recursive: true });
+    writeFileSync(join(root, "packages", "engine", "src", "timeline", "state.ts"), "export interface TimelineState {}\nexport function stateOf() {}\n");
+    writeFileSync(join(root, "tests", "helpers", "state.ts"), "export function windowOf() {}\n");
+    writeFileSync(join(root, "CLAUDE.md"), "# Rules\n\nThe tests compare windows (old words), state.ts stateOf.\n");
+    const block = ["# For the lead: round-9-y", "", "```", "@@@ CLAUDE.md", "<<<<<<<", "(old words), state.ts stateOf.", "=======", "through state.ts windowOf and tests/helpers/state.ts windowOf, state.ts stateOf.", ">>>>>>>", "```", ""];
+    writeFileSync(join(root, "docs", "for-the-lead", "round-9-y.md"), block.join("\n"));
+    spawnSync("git", ["init", "-q"], { cwd: root });
+    expect(leadProposals(root).map((p) => p.newLine)).toEqual([8]);
+    const stale = staleCitations(root);
+    // The full path resolves; the old text's own citation is CLAUDE.md's line's (here a good one).
+    expect(stale.map((c) => [c.file, c.line, c.cited, c.proposed ?? null])).toEqual([["docs/for-the-lead/round-9-y.md", 8, "state.ts windowOf", null]]);
+    expect(stale[0]?.why).toContain("a proposed CLAUDE.md line: name the file that declares it (tests/helpers/state.ts by its path)");
+  });
 });

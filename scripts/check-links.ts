@@ -17,7 +17,10 @@
 // fix the citation (round 58, the round-56-engine-records report point 2: a branch's premerge carried a known red
 // doc-links line). The branch proposes the edit in docs/for-the-lead/<slug>.md, in scripts/edit.ts format inside a
 // fenced block (`@@@ CLAUDE.md`, then the old and new text); a stale CLAUDE.md citation whose line such a block
-// replaces by text without it is "proposed for the lead" (StaleCitation.proposed), printed but not failing. `npm run
+// replaces by text without it is "proposed for the lead" (StaleCitation.proposed), printed but not failing. A block's
+// new text is checked as CLAUDE.md would be: a citation there its old text doesn't hold, which no file of that name
+// declares, fails on its line of the proposal's file, naming a test helper that declares it (round 64, the
+// round-62-guards-paperwork report point 4: the lead fixed a proposed short form by hand on applying it). `npm run
 // merge` names a merged branch's proposals; the lead applies them (`node scripts/edit.ts docs/for-the-lead/<slug>.md`)
 // and `git rm`s the file in the merge.
 //
@@ -246,6 +249,8 @@ export interface LeadProposal {
   readonly file: string;
   readonly old: string;
   readonly new: string;
+  /** The new text's first line in its file (1-based), for a stale citation there (round 64). */
+  readonly newLine: number;
 }
 
 /** The CLAUDE.md edits the files in docs/for-the-lead/ propose (README.md aside), in scripts/edit.ts format. */
@@ -259,7 +264,7 @@ export function leadProposals(root: string = ROOT): LeadProposal[] {
       const file = `${FOR_THE_LEAD}/${f}`;
       return parseEdits(readFileSync(join(dir, f), "utf8"))
         .filter((e) => e.path === "CLAUDE.md")
-        .flatMap((e) => e.blocks.map((b) => ({ file, old: b.old, new: b.new })));
+        .flatMap((e) => e.blocks.map((b) => ({ file, old: b.old, new: b.new, newLine: b.line + (b.old ? b.old.split("\n").length : 0) + 2 })));
     });
 }
 
@@ -319,29 +324,50 @@ export function staleCitations(root: string = ROOT): StaleCitation[] {
     }
     byName.set(base, names);
   }
-  // A branch's proposals carry the old citations on purpose: not checked, but read for CLAUDE.md's.
+  /** A line's citations whose file declares no such identifier: the cited text, the identifier, why, its declarers. */
+  const staleIn = (line: string): Omit<StaleCitation, "file" | "line">[] => {
+    if (line.includes(CITE_EXAMPLE)) return [];
+    const found: Omit<StaleCitation, "file" | "line">[] = [];
+    for (const m of line.matchAll(/([\w./-]*\/)?\b([a-z][\w-]*\.ts) (`?)([A-Za-z_$][\w$]*)((?:\.[\w$]+)*)(\*?)/g)) {
+      const [, dir, file, tick, id, , star] = m as unknown as [string, string | undefined, string, string, string, string, string];
+      if (star || KEYWORDS.has(id) || !codeShaped(id, tick === "`")) continue;
+      if (EXAMPLE_BEFORE.test(line.slice(0, m.index))) continue;
+      // A path cites that file (tests/helpers/buffs.ts buffHistory); a bare name any file of that name.
+      const path = dir ? join(dir, file) : undefined;
+      const names = path && !path.startsWith("packages/") && !path.startsWith("scripts/") && existsSync(join(root, path)) ? declaredNames(readFileSync(join(root, path), "utf8")) : byName.get(file);
+      if (!names) continue; // a file outside packages/ and scripts/ (a test's, a scratch script's), or one gone: the links' and the reader's
+      if (names.has(id)) continue;
+      const declaredIn = (declaring.get(id) ?? []).slice(0, 3);
+      found.push({ cited: m[0], identifier: id, why: `no file named ${file} declares ${id}${declaredIn.length ? ` (declared in ${declaredIn.join(", ")})` : ""}`, declaredIn });
+    }
+    return found;
+  };
+  // A branch's proposals carry the old citations on purpose: their files aren't checked as docs, but read for
+  // CLAUDE.md's, and each block's new text is checked below as CLAUDE.md would be.
   const files = [...ls("*.md").filter((f) => !HISTORY.test(f) && !f.startsWith(`${FOR_THE_LEAD}/`)), ...sources];
   const proposals = leadProposals(root);
   const out: StaleCitation[] = [];
   for (const rel of files) {
     const text = texts.get(rel) ?? readFileSync(join(root, rel), "utf8");
     for (const [i, line] of text.split("\n").entries()) {
-      if (line.includes(CITE_EXAMPLE)) continue;
-      for (const m of line.matchAll(/([\w./-]*\/)?\b([a-z][\w-]*\.ts) (`?)([A-Za-z_$][\w$]*)((?:\.[\w$]+)*)(\*?)/g)) {
-        const [, dir, file, tick, id, , star] = m as unknown as [string, string | undefined, string, string, string, string, string];
-        if (star || KEYWORDS.has(id) || !codeShaped(id, tick === "`")) continue;
-        if (EXAMPLE_BEFORE.test(line.slice(0, m.index))) continue;
-        // A path cites that file (tests/helpers/buffs.ts buffHistory); a bare name any file of that name.
-        const path = dir ? join(dir, file) : undefined;
-        const names = path && !path.startsWith("packages/") && !path.startsWith("scripts/") && existsSync(join(root, path)) ? declaredNames(readFileSync(join(root, path), "utf8")) : byName.get(file);
-        if (!names) continue; // a file outside packages/ and scripts/ (a test's, a scratch script's), or one gone: the links' and the reader's
-        if (names.has(id)) continue;
-        const declaredIn = (declaring.get(id) ?? []).slice(0, 3);
-        const proposed = rel === "CLAUDE.md" ? proposals.find((p) => !p.new.includes(m[0]) && p.old.split("\n").some((o) => o.includes(m[0]) && line.includes(o.trim())))?.file : undefined;
-        out.push({ file: rel, line: i + 1, cited: m[0], identifier: id, why: `no file named ${file} declares ${id}${declaredIn.length ? ` (declared in ${declaredIn.join(", ")})` : ""}`, declaredIn, ...(proposed ? { proposed } : {}) });
+      for (const c of staleIn(line)) {
+        const proposed = rel === "CLAUDE.md" ? proposals.find((p) => !p.new.includes(c.cited) && p.old.split("\n").some((o) => o.includes(c.cited) && line.includes(o.trim())))?.file : undefined;
+        out.push({ file: rel, line: i + 1, ...c, ...(proposed ? { proposed } : {}) });
       }
     }
   }
+  // Round 64 (the round-62-guards-paperwork report point 4): a proposal's new citation that would fail in CLAUDE.md
+  // (cite-example: "state.ts windowOf" for tests/helpers/state.ts's) fails here, on its line of the proposal's file;
+  // a citation its old text holds too is CLAUDE.md's own line's.
+  // A test helper's declaration is named too (a path cites it: tests/helpers/x.ts name), never resolving a bare name.
+  const helpers = proposals.length ? ls("tests/helpers/*.ts").map((f) => [f, declaredNames(readFileSync(join(root, f), "utf8"))] as const) : [];
+  for (const p of proposals)
+    for (const [j, line] of p.new.split("\n").entries())
+      for (const c of staleIn(line)) {
+        if (p.old.includes(c.cited)) continue;
+        const inHelpers = helpers.filter(([, names]) => names.has(c.identifier)).map(([f]) => f);
+        out.push({ file: p.file, line: p.newLine + j, ...c, why: `${c.why}; a proposed CLAUDE.md line: name the file that declares it${inHelpers.length ? ` (${inHelpers.join(", ")} by its path)` : ""}` });
+      }
   return out;
 }
 
