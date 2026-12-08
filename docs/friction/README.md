@@ -103,7 +103,10 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    then merges main once. The new backlog first,
    `node scripts/friction.ts carry <backlog.md> <n,…> --start <k> --label
    "<name>,"` (the points carried into it, renumbered, their **From:**
-   lines extended; `--lists [--park <n,…>] [--drop <text>]…` also prints
+   lines extended; on stderr each carried From entry `outcomes` would
+   misread, a report path under docs/friction/ or a parenthesis that reads
+   as history, which is fixed in the new backlog before outcomes runs,
+   round 62; `--lists [--park <n,…>] [--drop <text>]…` also prints
    its Parked section with the newly parked points on top and its
    accuracy list without the closed or dropped entries, round 17; an
    accuracy entry whose case a test pins names that test, so its fix

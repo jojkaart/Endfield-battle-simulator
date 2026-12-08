@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { agentMap, agentsOf, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, mergeAgent, subjectOf, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
+import { agentMap, agentsOf, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, fromFlags, mergeAgent, subjectOf, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
 
 const report = ["# A report (2026-11-23)", "", "Task: x.", "", "## 1. First thing.", "", "- **What happened:** a.", "- **From:** round 4.", "", "## 2. Second", "- **What happened:** b.", "", "## What worked well", "", "Fine."].join("\n");
 
@@ -132,6 +132,17 @@ describe("friction.ts: a point carried whole, a source added, an entry closed in
     expect(() => carry(report, [2], 1, "x", new Map([[1, ["y"]]]))).toThrow(/--from-add 1: point 1 isn't carried/);
     expect(pairsOf(["1=docs/a.md point 3 (b=c)"], "--from-add")).toEqual([["1", "docs/a.md point 3 (b=c)"]]);
     expect(() => pairsOf(["nothing"], "--close-part")).toThrow(/takes <key>=<text>/);
+  });
+
+  // Round 62 (the round-60-records-paperwork report point 3): "(round 58's findings above)" read as a carried part.
+  it("flags a carried From entry naming docs/friction/ or a parenthesis that reads as history", () => {
+    const backlog = ["## 1. A", "- **From:** docs/friction/2026-12-07-round-58-records-views.md point 2 (round 58's findings", "  above); backlog after round 58, point 3.", "## 2. B", "- **From:** 2026-12-05-round-46-measure.md points 1 (its count) and 3 (see the journal); x.md point 4 (carried whole: the view).", "## 3. C", "- **From:** docs/friction/y.md point 1."].join("\n");
+    const flags = fromFlags(backlog, [1, 2]);
+    expect(flags).toHaveLength(3);
+    expect(flags[0]).toMatch(/^point 1: "docs\/friction\/2026-12-07-round-58-records-views\.md point 2 \(round 58's findings above\)" names a report under docs\/friction\//);
+    expect(flags[1]).toMatch(/^point 1: "\(round 58's findings above\)" after point 2 reads as history/);
+    expect(flags[2]).toMatch(/^point 2: "\(see the journal\)" after point 3 reads as history/);
+    expect(fromFlags(backlog, [])).toEqual([]);
   });
 
   it("--close-part appends a wrapped sentence to one accuracy entry, which stays", () => {
