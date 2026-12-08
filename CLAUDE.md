@@ -321,9 +321,16 @@ change; premerge reuses those test files' passes at the same narrow key,
 test-inputs.ts logCheckFileKeys), `--fresh` regenerates; `--log-reach
 [--since <ref>]`: whether a change reaches the pending logs' check, and
 by which files), and `npm run
-lint:changed` (ESLint on the files changed since `main`, seconds, the
+lint:changed` (ESLint on the files changed since `main`, seconds, its
+last line `EFSIM-DONE lint-changed pass|fail` after a `FAIL:` line per
+failed step, the
 typecheck of the changed files and their direct importers when the
-whole one doesn't run, `smoke --examples` for a changed kit file, the
+whole one doesn't run, the test files naming a declaration a changed
+script or package changed (test-inputs.ts namedTestsOf) within 30 s of
+their premerge times, the rest named (`--named-budget <s>`, 0 names
+them only), the source-scan registry's text match on each changed test
+file, a note when the branch changes code and adds no journal entry,
+`smoke --examples` for a changed kit file, the
 source-scan tests by the folders they scan (lint-changed.ts
 REGISTRY_CHECKS: a new test that scans a packages/ folder registers
 there, tests/test-inputs.test.ts fails otherwise; premerge's reuse reads
@@ -1198,7 +1205,13 @@ timeout re-run), and the line before the wait gives each suite's
 estimate. `--budget <min>` (110 by default) gives up the wait or starts
 no further suite once they no longer fit, and ends `EFSIM-DONE premerge
 partial` (exit 75): the passed steps are reused, so run it again rather
-than raising the limit. A game-data
+than raising the limit. Before the final snapshots:update and premerge
+queue: `node scripts/premerge.ts --preflight` (seconds, no lock: a clean
+tree, the journal entry, main's code or snapshot commits merged, the
+docs/for-the-lead/ files still applying); premerge and snapshots:update
+say at their start when main has code or snapshot commits the branch
+lacks, and with `--stop-if-main-moved` stop there or give up the lock's
+wait when main moves meanwhile (`partial`: merge main, run it again). A game-data
 rebuild (~10 s) prints why on stderr (which inputs changed). To verify a
 commit while you go on editing: `node scripts/verify-at.ts [<ref>]`.
 
@@ -1298,7 +1311,10 @@ complex to verify"):
   <--name> exit <n>` on stderr, so a redirected stdout keeps only the
   command's output; a foreground `sleep` is refused; a plain command's own
   completion notice is enough, Monitor only for a job with an EFSIM-DONE
-  line; never `| tail` a background test run, give it
+  line, one Monitor per run's output file; after a summary, `node
+  scripts/runstate.ts --where` first (a run whose process is gone
+  without an EFSIM-DONE line reads STOPPED: stop its Monitor, `--rerun`
+  starts it again) before a new Monitor; never `| tail` a background test run, give it
   `--reporter=./scripts/vitest-progress.ts` and a file). Every job that takes the
   test lock (measure too) runs this way from the start, with the 2 h limit:
   the queue's wait counts against it ([limits](docs/design/tests.md#measuring-a-change));
