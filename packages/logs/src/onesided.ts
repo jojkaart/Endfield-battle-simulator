@@ -72,11 +72,37 @@ export interface OneSided {
    * field: no share or snapshot key reads it.
    */
   readonly own?: OwnEffects;
+  /** A replay-only row's same hit in the fight's other casts (OneSidedSiblings): where the row has a cast. A describing field. */
+  readonly siblings?: OneSidedSiblings;
   /**
    * A replay-only row the totals left out by its damage (round 49: `whiff`, whiffsLeftOut): not a part of the simulated
    * total, so no share, kind or ranking counts it (countedOneSided); the whiff views and whiffShares show it.
    */
   readonly leftOut?: "whiff";
+}
+
+/**
+ * How a replay-only row's hit fared in the fight's other casts (the round-63-laevatain-wulfgard report point 3: a `cast
+ * gap` dot of Laevatain's said nothing of her other casts until two replay windows were compared): the casts of the
+ * same operator and skill, other than the row's own, whose replay made a landing of the same hit id (their path reaches
+ * it: a cast whose jump skipped the hit has none, so it isn't counted); `landsAll` those whose every landing of it stood
+ * for a logged hit; over their landings of it, `landed` (stood for a logged hit), `replayOnly` (counted without one),
+ * the rest the totals left out. Siblings that land it name a miss of this cast (scatter, a whiff by position); siblings
+ * that miss it too a kit or path error a simulation reads. A describing field: no share or snapshot key reads it.
+ */
+export interface OneSidedSiblings {
+  readonly casts: number;
+  readonly landsAll: number;
+  readonly landings: number;
+  readonly landed: number;
+  readonly replayOnly: number;
+}
+
+/** A OneSidedSiblings in words: "other casts: 9 of 9 land it (27 of 27 landings matched)". */
+export function siblingsWords(s: OneSidedSiblings): string {
+  if (s.casts === 0) return "other casts: none reaches this hit";
+  const rest = s.landings - s.landed - s.replayOnly;
+  return `other casts: ${s.landsAll} of ${s.casts} land it (${s.landed} of ${s.landings} landings matched, ${s.replayOnly} replay-only${rest ? `, ${rest} left out of the totals` : ""})`;
 }
 
 /** The rows of a fight's one-sided landings the simulated total counts (OneSided.leftOut: a left-out whiff's row isn't one). */
@@ -302,11 +328,31 @@ export function oneSidedRows(
         : ONE_SIDED.castGap;
     }
   }
+  // Each operator's skill and hit id: per cast, its landings of that hit and how each fared (OneSidedSiblings).
+  const sameHit = new Map<string, Map<number, { landings: number; landed: number; replayOnly: number }>>();
+  const hitKey = (l: LandedHit) => `${l.operator} ${l.skillId} ${l.hitId}`;
+  for (const l of replay.hits) {
+    if (l.cast === undefined) continue;
+    const byCast = sameHit.get(hitKey(l)) ?? new Map<number, { landings: number; landed: number; replayOnly: number }>();
+    sameHit.set(hitKey(l), byCast);
+    const c = byCast.get(l.cast) ?? { landings: 0, landed: 0, replayOnly: 0 };
+    byCast.set(l.cast, c);
+    const p = byLanding.get(l);
+    c.landings++;
+    if (p?.logged) c.landed++;
+    else if (p) c.replayOnly++;
+  }
+  const siblingsOf = (l: LandedHit): OneSidedSiblings | undefined => {
+    if (l.cast === undefined) return undefined;
+    const others = [...(sameHit.get(hitKey(l)) ?? new Map<number, { landings: number; landed: number; replayOnly: number }>())].filter(([k]) => k !== l.cast).map(([, c]) => c);
+    return { casts: others.length, landsAll: others.filter((c) => c.landed === c.landings).length, landings: others.reduce((s, c) => s + c.landings, 0), landed: others.reduce((s, c) => s + c.landed, 0), replayOnly: others.reduce((s, c) => s + c.replayOnly, 0) };
+  };
   return items.map(({ landing, hit: _h, context, twin, ...x }) => {
     const stop = x.flags.includes("stop") ? stopOf(x.t) : undefined;
     const twinAt = twin && stop ? { ...twin, stopAt: Math.round(twin.t - stop.start) } : twin;
     const own = names && landing && x.side === "replay" ? ownEffects(data, fx, names, landing) : undefined;
-    const row: OneSided = { ...x, context: context ?? "?", ...(twinAt ? { twin: twinAt } : {}), ...(stop ? { stop: { ...stop, at: Math.round(x.t - stop.start) } } : {}), ...(own ? { own } : {}) };
+    const siblings = landing && x.side === "replay" ? siblingsOf(landing) : undefined;
+    const row: OneSided = { ...x, context: context ?? "?", ...(twinAt ? { twin: twinAt } : {}), ...(stop ? { stop: { ...stop, at: Math.round(x.t - stop.start) } } : {}), ...(own ? { own } : {}), ...(siblings ? { siblings } : {}) };
     return landing ? { row, landing } : { row };
   });
 }
@@ -625,6 +671,7 @@ export interface WhiffRow {
   readonly skill: string;
   readonly context: string;
   readonly own?: OwnEffects;
+  readonly siblings?: OneSidedSiblings;
   readonly leftOut?: "whiff";
 }
 
@@ -652,6 +699,7 @@ export function whiffsFightView(data: GameData, id: string, rows: readonly Whiff
     out.push(`    ${pct(logged ? (100 * r.damage) / logged : 0).padStart(7)} ${(r.t / 1000).toFixed(2).padStart(7)} s  ${name(r.operator)} ${r.key.replace(/^chr_\d+_[a-z0-9]+_/, "")} [${r.context}]: ${r.own?.verdict ?? "undecided"}${r.leftOut ? ", left out of the totals (whiffsLeftOut)" : ""}`);
     for (const e of r.own?.effects ?? []) out.push(`        ${e.kind} ${e.what}: ${e.log} (${e.why})`);
     if (!r.own?.effects.length) out.push("        no effect of its own");
+    if (r.siblings) out.push(`        ${siblingsWords(r.siblings)}`);
   }
   if (only.length > top) out.push(`    … and ${only.length - top} more`);
   return out.join("\n");
@@ -669,24 +717,28 @@ export function whiffsAllView(data: GameData, fights: readonly { readonly fight:
   for (const f of sorted) out.push(`  ${f.fight.padEnd(5)} ${f.group.padEnd(11)} ${sharesLine(whiffShares(f.rows, f.logged))}${leftOutNote(f.rows, f.logged)}`);
   const n = fights.length || 1;
   const mean = { landed: 0, whiff: 0, undecided: 0 };
-  const by = new Map<string, { landed: number; whiff: number; undecided: number; rows: number }>();
+  const by = new Map<string, { landed: number; whiff: number; undecided: number; rows: number; withSiblings: number; siblingsLand: number }>();
   for (const f of fights) {
     const w = whiffShares(f.rows, f.logged);
     for (const k of ["landed", "whiff", "undecided"] as const) mean[k] += w[k].share / n;
     for (const r of f.rows) {
       if (r.side !== "replay") continue;
       const key = `${name(r.operator)} ${r.skill}`;
-      const a = by.get(key) ?? { landed: 0, whiff: 0, undecided: 0, rows: 0 };
+      const a = by.get(key) ?? { landed: 0, whiff: 0, undecided: 0, rows: 0, withSiblings: 0, siblingsLand: 0 };
       by.set(key, a);
       a[r.own?.verdict ?? "undecided"] += (100 * r.damage) / f.logged / n;
       a.rows++;
+      if (r.siblings && r.siblings.casts > 0) {
+        a.withSiblings++;
+        if (r.siblings.landsAll === r.siblings.casts) a.siblingsLand++;
+      }
     }
   }
   const leftOutMean = fights.reduce((s, f) => s + (f.logged ? (100 * f.rows.filter((r) => r.side === "replay" && r.leftOut).reduce((a, r) => a + r.damage, 0)) / f.logged : 0), 0) / n;
   const leftOutRows = fights.reduce((s, f) => s + f.rows.filter((r) => r.side === "replay" && r.leftOut).length, 0);
   out.push("", `Mean over the ${fights.length} fight(s): landed ${pct(mean.landed)}, whiff ${pct(mean.whiff)} (left out of the totals ${pct(leftOutMean)}, ${leftOutRows} rows: whiffsLeftOut), undecided ${pct(mean.undecided)}`);
-  out.push("By operator and skill kind (mean % per fight: landed / whiff / undecided, rows):");
-  for (const [k, a] of [...by].sort((x, y) => y[1].landed + y[1].whiff + y[1].undecided - (x[1].landed + x[1].whiff + x[1].undecided)).slice(0, 30)) out.push(`  ${pct(a.landed)} / ${pct(a.whiff)} / ${pct(a.undecided)}  ${k} ×${a.rows}`);
+  out.push("By operator and skill kind (mean % per fight: landed / whiff / undecided, rows; siblings: of the rows whose hit other casts of the fight reach, those whose every other cast lands it, OneSided.siblings: few means a kit or path error, most a miss of that cast):");
+  for (const [k, a] of [...by].sort((x, y) => y[1].landed + y[1].whiff + y[1].undecided - (x[1].landed + x[1].whiff + x[1].undecided)).slice(0, 30)) out.push(`  ${pct(a.landed)} / ${pct(a.whiff)} / ${pct(a.undecided)}  ${k} ×${a.rows}${a.withSiblings ? `; siblings land it in ${a.siblingsLand} of ${a.withSiblings}` : ""}`);
   out.push("Hold-outs: never read here (`totals --all` reads development logs only).");
   return out.join("\n");
 }

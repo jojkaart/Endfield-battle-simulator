@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { awayWindows, engineHits, engineReport, kindsAggregate, kindShares, logBuffReplay, oneSidedByEvent, oneSidedByEventLines, parseEventClasses, placeHits, totalsKindsView, totalsShares, type LogFixture, type LogHit, type OneSided } from "@efsim/logs";
+import { awayWindows, engineHits, engineReport, kindsAggregate, kindShares, logBuffReplay, oneSidedByEvent, oneSidedByEventLines, parseEventClasses, placeHits, siblingsWords, totalsKindsView, totalsShares, whiffsFightView, type LogFixture, type LogHit, type OneSided } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -52,6 +52,31 @@ describe("one-sided landings by kind", () => {
     expect(sum("replay")).toBeCloseTo(s.replayOnly, 6);
     expect(sum("log")).toBeCloseTo(s.logOnly, 6);
     expect(totals.oneSided.every((x) => x.context !== "?")).toBe(true);
+  });
+
+  it("gives each replay-only row of a cast its hit's siblings: the same hit in the skill's other casts (the round-63-laevatain-wulfgard report point 3; fc63)", () => {
+    const fx = fixture("fc63a2001251");
+    const { totals } = totalsOf(fx);
+    const inCast = totals.oneSided.filter((x) => x.side === "replay" && x.context.startsWith("cast "));
+    expect(inCast.length).toBeGreaterThan(0);
+    for (const x of inCast) {
+      const s = x.siblings;
+      expect(s, `${x.key} ${x.t}`).toBeDefined();
+      if (!s) continue;
+      expect(s.landsAll).toBeLessThanOrEqual(s.casts);
+      expect(s.landed + s.replayOnly).toBeLessThanOrEqual(s.landings);
+      expect(s.landings).toBeGreaterThanOrEqual(s.casts);
+    }
+    expect(totals.oneSided.some((x) => x.side === "log" && x.siblings)).toBe(false);
+    expect(totals.oneSided.some((x) => x.context === "no cast" && x.siblings)).toBe(false);
+    const text = whiffsFightView(data, fx.id, totals.oneSided, 1e6, 500);
+    expect(text).toContain(siblingsWords(inCast[0]?.siblings as NonNullable<OneSided["siblings"]>));
+  });
+
+  it("words a row's siblings", () => {
+    expect(siblingsWords({ casts: 9, landsAll: 9, landings: 27, landed: 27, replayOnly: 0 })).toBe("other casts: 9 of 9 land it (27 of 27 landings matched, 0 replay-only)");
+    expect(siblingsWords({ casts: 5, landsAll: 3, landings: 47, landed: 44, replayOnly: 2 })).toBe("other casts: 3 of 5 land it (44 of 47 landings matched, 2 replay-only, 1 left out of the totals)");
+    expect(siblingsWords({ casts: 0, landsAll: 0, landings: 0, landed: 0, replayOnly: 0 })).toBe("other casts: none reaches this hit");
   });
 
   it("gives a stop-flagged row its slow-down and its twin its place against it (c28e)", () => {

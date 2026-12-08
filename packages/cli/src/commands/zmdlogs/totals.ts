@@ -20,7 +20,9 @@ const totals = subcommand({
                                           its kind (onesided.ts: where it sits, nature, skill kind, flags) and twin
                 [--whiffs]                Instead: each replay-only landing's own kit effects (Stagger, buffs,
                                           inflictions, stacks, SP, energy), whether the log shows each at its time
-                                          and the owner's verdict: landed, whiff, undecided (onesided.ts ownEffects)
+                                          and the owner's verdict: landed, whiff, undecided (onesided.ts ownEffects),
+                                          and how the same hit fared in the skill's other casts of the fight
+                                          ("other casts: 9 of 9 land it": OneSided.siblings)
                 [--parts]                 Instead: the matched parts by |counted − logged| (enginecheck.ts
                                           TotalPart), summed per operator, the largest (--top n, default 10) with
                                           the landing's target and the hit's verdict class: which landing carries a
@@ -35,10 +37,13 @@ const totals = subcommand({
                                           summary, by kind only)
                 [--whiffs]                Instead: per fight the replay-only landings by the owner's whiff verdict
                                           (landed, whiff, undecided) as shares, then by operator and skill kind
+                                          (with how many rows' other casts all land their hit: siblings)
                 [--json]                  Instead: every one-sided landing, a JSON line each (fight, group, side,
                                           operator, t, damage, key, skill, nature, context, flags, twin (its
                                           stopAt: ms from the stop's start), stop (the slow-down a row flagged
-                                          stop sits in); share: %
+                                          stop sits in), own (a replay-only row's own effects), siblings (its hit
+                                          in the skill's other casts: casts, landsAll, landings, landed,
+                                          replayOnly; OneSidedSiblings); share: %
                                           of the fight's logged total; logged, fightError, stage, severalTargets:
                                           the fight's), cached with the shares: a new ranking question is a jq
                                           line, not a replay of every log
