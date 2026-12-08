@@ -69,8 +69,16 @@ export interface UnaidedRun {
   /** Damage over the log's length: the simulation's (expected crits) and the log's (uncapped), in all and per operator. */
   readonly simulated: UnaidedTotals;
   readonly logged: UnaidedTotals;
+  /** Per operator, its own basic attacks while not controlled: the engine's (teammates.ts) and the log's (the replay's teammate casts), their casts and damage. */
+  readonly teammates: Readonly<Record<string, UnaidedTeammates>>;
   /** With `landings`: the simulation's landings over the log's length (a view's detail; never in a kept record). */
   readonly landings?: readonly LandedHit[];
+}
+
+/** An operator's own basic attacks while not controlled (UnaidedRun.teammates), each side's casts (chain steps) and their damage. */
+export interface UnaidedTeammates {
+  readonly simulated: { readonly casts: number; readonly damage: number };
+  readonly logged: { readonly casts: number; readonly damage: number };
 }
 
 /** One side's damage over the log's length: in all, per operator, and per operator and damage kind (`<operator>:<kind>`, bias.ts BiasKind). */
@@ -376,8 +384,20 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     add(logKinds, `${h.operator}:${biasKindOf(data, fx, h)}`, h.uncapped ?? h.value);
   }
   const total = (o: Readonly<Record<string, number>>) => Object.values(o).reduce((a, b) => a + b, 0);
+  // Teammates' own basic attacks: the engine's (casts marked teammate) against the log's (the replay's teammate casts
+  // and the logged hits they were placed from).
+  const teammates: Record<string, UnaidedTeammates> = {};
+  for (const op of team) {
+    const own = new Set(final.casts.flatMap((c, i) => (c.operator === op && c.teammate ? [i] : [])));
+    const logCasts = made.filter((m) => m.cast.operator === op && m.cast.teammate);
+    const refs = new Set(logCasts.flatMap((m) => m.cast.landings.map((l) => l.ref)));
+    teammates[op] = {
+      simulated: { casts: own.size, damage: landedTotal(landed.filter((h) => h.cast !== undefined && own.has(h.cast))) },
+      logged: { casts: logCasts.length, damage: fx.hits.reduce((a, h, i) => a + (refs.has(String(i)) ? (h.uncapped ?? h.value) : 0), 0) },
+    };
+  }
   return {
-    log: short, team, several: !!fx.severalTargets, durationFrames: end, presses, notPressed, ...(opts.landings ? { landings: landed } : {}),
+    log: short, team, several: !!fx.severalTargets, durationFrames: end, presses, notPressed, teammates, ...(opts.landings ? { landings: landed } : {}),
     simulated: { total: total(simulated), perOperator: simulated, perKind: simKinds },
     logged: { total: total(logged), perOperator: logged, perKind: logKinds },
   };
