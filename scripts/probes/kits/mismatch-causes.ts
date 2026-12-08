@@ -16,8 +16,14 @@
 // several fights is a kit value; one fight's run is that fight's (a placement, a teammate, a stage). Since round 50
 // `zmdlogs groups --operator` files the teammate and listing-layers classes before "own" (views.ts mismatchCause, the
 // round-49-mismatched-kits report point 1); this probe stays the per-event, per-fight table.
+// --class mismatch,fallback (round 64, the round-63-gilberta-camille report point 1: Camille's combo bias, −1.2% in
+// most fights, hid in hits whose verdict was "fallback": a counterfactual, a boundary layer taken the log's way, passed
+// them, while the totals and the bias count the primary reading, a layer short): the classes read (default mismatch).
+// A fallback hit's cause is the counterfactual that passed it, the same classes, and each cause's line adds the counted
+// ÷ logged − 1 of the hits it rescued (HitRecord.totalsPredicted against the logged value): a cause that rescues many
+// hits at one ratio is a check reading the primary way wrongly, not a kit value.
 //
-//   node scripts/probes/kits/mismatch-causes.ts <operator>… [--fit 0.005] [--events n]
+//   node scripts/probes/kits/mismatch-causes.ts <operator>… [--fit 0.005] [--events n] [--class mismatch,fallback]
 //
 // Operators by name or id. Reads the hit records through hitsOf (this code's cache, scratch/hits-cache/; an uncached log
 // takes ~8 s). Development logs only (devFixtures: never a hold-out). Ends with `EFSIM-DONE mismatch-causes pass`.
@@ -38,6 +44,12 @@ const opt = (name: string, dflt: number) => {
 };
 const fit = opt("--fit", 0.005);
 const topEvents = opt("--events", 12);
+const classAt = args.indexOf("--class");
+const classes = classAt < 0 ? ["mismatch"] : (args.splice(classAt, 2)[1] ?? "").split(",").filter(Boolean);
+if (!classes.length || classes.some((c) => c !== "mismatch" && c !== "fallback")) {
+  process.stderr.write("mismatch-causes: --class takes mismatch, fallback or both (comma-separated)\n");
+  process.exit(2);
+}
 if (!args.length) {
   process.stderr.write("mismatch-causes: name at least one operator (--help)\n");
   process.exit(2);
@@ -86,12 +98,21 @@ function listingStep(r: Rec, base: number | null): string | null {
   return n !== 0 && Math.abs(k - n) <= 0.12 ? `${n > 0 ? "+" : "−"}${Math.abs(n)} (${first.source.slice("log buff ".length)})` : null;
 }
 
+/** One cause's hits of a class: how many, and the totals' counted and the logged damage over those with a counted value. */
+interface CauseCell {
+  n: number;
+  counted: number;
+  logged: number;
+}
+const signed = (c: CauseCell) => (c.logged > 0 ? `${c.counted >= c.logged ? "+" : "−"}${Math.abs(100 * (c.counted / c.logged - 1)).toFixed(2)}%` : "-");
+
 for (const name of args) {
   const op = /^chr_\d+_/.test(name) ? name : operatorId(data, name);
   const fights = devFixtures({ withAllOperators: [op] });
-  const byCause = new Map<string, number>();
+  const byCause = new Map<string, Map<string, CauseCell>>(classes.map((c) => [c, new Map()]));
   const byFight = new Map<string, { hits: number; mismatch: number; causes: Map<Cause, number> }>();
   const noneByEvent = new Map<string, Map<string, number[]>>();
+  const perClass = new Map<string, CauseCell>(classes.map((c) => [c, { n: 0, counted: 0, logged: 0 }]));
   let total = 0;
   let mismatches = 0;
   for (const { short, file } of fights) {
@@ -101,9 +122,13 @@ for (const name of args) {
     byFight.set(short, f);
     total += records.length;
     for (const r of records) {
-      if (r.class !== "mismatch") continue;
+      const whole = perClass.get(r.class);
+      if (!whole) continue;
       mismatches++;
       f.mismatch++;
+      const counted = r.totalsPredicted;
+      whole.n++;
+      if (counted !== undefined) (whole.counted += counted), (whole.logged += r.value);
       const fits = (r.counterfactuals ?? []).filter((c) => c.reading !== null && c.reading > 0 && Math.abs(r.value / c.reading - 1) <= fit);
       fits.sort((a, b) => Math.abs(r.value / (a.reading as number) - 1) - Math.abs(r.value / (b.reading as number) - 1));
       const first = fits[0];
@@ -120,7 +145,10 @@ for (const name of args) {
         if (step) (cause = "listing layers"), (key = `listing layers ${step}`);
         else (cause = "none"), (key = "none");
       }
-      byCause.set(key, (byCause.get(key) ?? 0) + 1);
+      const cells = byCause.get(r.class) as Map<string, CauseCell>;
+      const cell = cells.get(key) ?? (cells.set(key, { n: 0, counted: 0, logged: 0 }).get(key) as CauseCell);
+      cell.n++;
+      if (counted !== undefined) (cell.counted += counted), (cell.logged += r.value);
       f.causes.set(cause, (f.causes.get(cause) ?? 0) + 1);
       if (cause === "none" && r.predicted) {
         const ev = noneByEvent.get(r.event) ?? noneByEvent.set(r.event, new Map()).get(r.event) as Map<string, number[]>;
@@ -129,10 +157,15 @@ for (const name of args) {
     }
   }
   const label = data.operators[op]?.name ?? op;
-  process.stdout.write(`${label} (${op}): ${mismatches} mismatches of ${total} hits (${total ? ((mismatches / total) * 100).toFixed(1) : "-"}%) over ${fights.length} development fights\n`);
-  process.stdout.write("  by cause (the first single difference that reads the logged value within ±" + (fit * 100).toFixed(1) + "%):\n");
-  for (const [k, n] of [...byCause].sort((a, b) => b[1] - a[1])) process.stdout.write(`    ${String(n).padStart(4)}  ${k}\n`);
-  process.stdout.write("  by fight (mismatches of hits; causes):\n");
+  const what = classes.length === 1 && classes[0] === "mismatch" ? "mismatches" : `${classes.join(" or ")} hits`;
+  process.stdout.write(`${label} (${op}): ${mismatches} ${what} of ${total} hits (${total ? ((mismatches / total) * 100).toFixed(1) : "-"}%) over ${fights.length} development fights\n`);
+  for (const c of classes) {
+    const whole = perClass.get(c) as CauseCell;
+    const ratio = c === "fallback" ? `; the totals' counted ÷ logged over them ${signed(whole)}` : "";
+    process.stdout.write(`  ${c} by cause (${whole.n} hits${ratio}; the first single difference that reads the logged value within ±${(fit * 100).toFixed(1)}%${c === "fallback" ? ", each with the counted ÷ logged of the hits it rescued" : ""}):\n`);
+    for (const [k, cell] of [...(byCause.get(c) as Map<string, CauseCell>)].sort((a, b) => b[1].n - a[1].n)) process.stdout.write(`    ${String(cell.n).padStart(4)}  ${k}${c === "fallback" ? `  counted ÷ logged ${signed(cell)}` : ""}\n`);
+  }
+  process.stdout.write(`  by fight (${what} of hits; causes):\n`);
   for (const [short, f] of [...byFight].sort((a, b) => b[1].mismatch - a[1].mismatch)) {
     if (!f.mismatch) continue;
     process.stdout.write(`    ${short}  ${String(f.mismatch).padStart(4)} of ${String(f.hits).padStart(4)}  ${[...f.causes].sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c} ${n}`).join(", ")}\n`);

@@ -3,7 +3,8 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { composeCheck, engineReport, operatorBias, readLogFixture, type LogHit, type TotalPart } from "@efsim/logs";
+import { composeCheck, engineReport, fallbackSharePct, operatorBias, readLogFixture, type BiasKind, type LogHit, type TotalPart } from "@efsim/logs";
+import { fallbackWords } from "../scripts/probes/bias/operator-bias.ts";
 import { ROOT } from "./logverdicts.ts";
 
 const data = loadGameData();
@@ -32,6 +33,34 @@ describe("operatorBias", () => {
     // No part carries a verdict: neither the assumed matches nor the largest parts.
     expect(b?.otherKitHit).toBeUndefined();
     expect(b?.largest).toBeUndefined();
+    expect(b?.fallback).toBeUndefined();
+  });
+
+  // Round 64 (the round-63-gilberta-camille report point 1): Camille's combo bias hid in hits whose verdict was
+  // "fallback"; OperatorBias.fallback says per kind how much of its |counted − logged| such parts carry, the bias unmoved.
+  it("says per kind how much of its |counted − logged| the fallback parts carry, the bias's cells unmoved", () => {
+    const fx = readLogFixture(join(ROOT, "fixtures/zmdlogs-0eef2474a26f.json"));
+    const op = fx.team[0]?.operator as string;
+    const hit = (value: number, t: number) => ({ ...(fx.hits.find((h) => h.operator === op) as LogHit), value, t });
+    const part = (logged: LogHit, damage: number, extra: Partial<TotalPart> = {}): TotalPart => ({ operator: op, skillId: "s", hitId: "h", frame: 10, damage, logged, ...extra });
+    const parts: TotalPart[] = [
+      part(hit(100, 1000), 101, { verdict: "plain" }),
+      part(hit(100, 2000), 120, { verdict: "mismatch" }),
+      part(hit(100, 3000), 90, { verdict: "fallback" }),
+      part(hit(100, 4000), 95, { verdict: "fallback" }),
+    ];
+    const b = operatorBias(data, fx, { parts, recordedShifts: [] })[op];
+    expect(b?.all).toEqual({ counted: 406, logged: 400, hits: 4 });
+    const kinds = Object.keys(b?.kinds ?? {});
+    expect(Object.keys(b?.fallback ?? {})).toEqual(kinds);
+    const f = b?.fallback?.[kinds[0] as BiasKind];
+    expect(f).toEqual({ abs: 36, fallbackAbs: 15, fallbackSigned: -15, fallbackHits: 2 });
+    expect(fallbackSharePct(f as NonNullable<typeof f>)).toBeCloseTo(41.67, 2);
+    // The probe's words: hits, the share, the points of the kind's pooled bias (−15 of 400 logged).
+    const kind = kinds[0] as BiasKind;
+    expect(fallbackWords([b as NonNullable<typeof b>], kind)).toBe("  fallback 2 hits carry 42% of its |counted − logged|, −3.75 points of its pooled bias");
+    expect(fallbackWords([{ kinds: b?.kinds ?? {} }], kind)).toBe("  fallback: the kept rows predate it (--fresh)");
+    expect(fallbackWords([{ kinds: {} }], kind)).toBe("");
   });
 
   // Round 46 (the round-45-bias report point 3): a match "assumed" as another kit hit of its key is left out and shown
