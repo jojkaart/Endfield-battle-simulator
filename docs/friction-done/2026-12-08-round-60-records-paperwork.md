@@ -52,3 +52,9 @@ window's opener event (an engine record); then the round's paperwork for all fou
 - `npm run measure -- --base <ref> --with-smoke --with-team-ab <ref> --with-identity <ref>` gave the engine record's
   whole sameness proof in one ticket.
 - `node scripts/edit.ts --dry-run` checked the for-the-lead blocks against CLAUDE.md in one line.
+
+## Outcome (round 62)
+
+- 1 (A brief's file list named the wrong engine file for where a window opens): done (295926a): agent D: lead-files --record: a state field's writers first
+- 2 (An exact `toEqual` on a state record breaks on any new descriptive field, found only by smoke): done (d37c6d4): agent D: statekey: export a combo window's key part; tests compare windows through windowOf
+- 3 (The paperwork's From lines must be written so `outcomes` reads the carried part right): done (bf0866d): agent D: friction.ts carry: flag the From entries outcomes would misread
