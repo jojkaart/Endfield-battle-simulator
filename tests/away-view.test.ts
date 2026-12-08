@@ -22,7 +22,9 @@ describe("zmdlogs away", () => {
   it("reads a Si phase as no clock and nothing held, and counts the verdicts", () => {
     const text = awayView(data, devFixtures({ ids: ["d774"] }));
     expect(text).toMatch(/^d774 eny_0134_jsspsi away 30\.63–54\.59 \(23\.96 s\): no clock; held inside it 0\.00 s$/m);
-    expect(text.split("\n").at(-1)).toBe("2 away stretch(es) in 1 log(s): 2 no clock");
+    // The second stretch (124.50–137.78 s) has Liino's Medicant layers on Perlica spanning it since round 61 (the
+    // replay's layers from the listing, kit assumption liino-soundwave-reach), asking nothing: a phase either way.
+    expect(text.split("\n").at(-1)).toBe("2 away stretch(es) in 1 log(s): 1 runs on, 1 no clock");
   });
 
   // Round 48 (the round-47-stage-resources report point 1): the cast events the log records inside a stretch (4a64's
