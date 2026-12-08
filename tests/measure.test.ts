@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
 import { errorText, folderRecords, holdsMovedLines, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, variantWorkLine } from "../scripts/measure.ts";
 import type { EntryAnswer } from "../scripts/measure-worker.ts";
-import { defaultReference, exportedNames, extraJobsOf, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, olderIconLines, olderIconsOf, shutPressesOf, shutPressLines, SHUT_PRESSES_LISTED, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
+import { defaultReference, exportedNames, extraJobsOf, namedTestsSuffix, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, olderIconLines, olderIconsOf, shutPressesOf, shutPressLines, SHUT_PRESSES_LISTED, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
 import { gateRowKey, type OlderWhy } from "@efsim/logs";
 
@@ -138,11 +138,11 @@ describe("measure's totals by where the error lives", () => {
     const s = (error: number, matched: number, replayOnly: number, logOnly: number) => ({ error, matched, replayOnly, logOnly });
     const after = new Map([["pending/zmdlogs-bbbb11112222.json", s(-4, -2, 1, -3)], ["holdout/zmdlogs-cccc11112222.json", s(10, 1, 12, -3)]]);
     const before = new Map([["pending/zmdlogs-bbbb11112222.json", s(-8, -6, 1, -3)], ["holdout/zmdlogs-cccc11112222.json", s(10, 1, 12, -3)]]);
-    const lines = sharesLines(after, split, before, "base x");
+    const lines = sharesLines({ after, split, before, beforeLabel: "base x" });
     expect(lines[1]).toBe("  development: 1 fight(s), |error| 8.0 → 4.0%, |matched| 6.0 → 2.0%, replay-only 1.0 → 1.0%, log-only 3.0 → 3.0%, one-sided 0 → 1");
     expect(lines[2]).toBe("  holdout: 1 fight(s), |error| 10.0 → 10.0%, |matched| 1.0 → 1.0%, replay-only 12.0 → 12.0%, log-only 3.0 → 3.0%, one-sided 1 → 1");
     expect(lines.join("\n")).not.toMatch(/cccc/);
-    expect(sharesLines(new Map(), split)).toEqual([]);
+    expect(sharesLines({ after: new Map(), split })).toEqual([]);
   });
 
   it("ranks the one-sided landings by kind per group, the hold-outs by kind only", () => {
@@ -154,19 +154,19 @@ describe("measure's totals by where the error lives", () => {
       ["holdout/zmdlogs-cccc11112222.json", s([k("cast tail", "kit hit", 4, 0)])],
       ["holdout/zmdlogs-cccd11112222.json", s([k("no cast", "tick", 1, 0), k("cast tail", "kit hit", 2, 0)])],
     ]);
-    const lines = kindLines(after, split);
+    const lines = kindLines({ after, split });
     expect(lines.find((l) => l.startsWith("  development, by where they sit "))).toBe("  development, by where they sit (1 fight(s)): 2.00% (+2.00 / 0.00) cast tail; 2.00% (+1.00 / -1.00) twin like");
     expect(lines.find((l) => l.startsWith("  holdout, by where they sit · nature "))).toBe("  holdout, by where they sit · nature (2 fight(s)): 3.00% (+3.00 / 0.00) cast tail · kit hit; 0.50% (+0.50 / 0.00) no cast · tick");
     expect(lines.join("\n")).not.toMatch(/cccc|cccd/);
-    expect(kindLines(new Map([["pending/zmdlogs-bbbb11112222.json", { error: 0, matched: 0, replayOnly: 0, logOnly: 0 }]]), split)).toEqual([]);
+    expect(kindLines({ after: new Map([["pending/zmdlogs-bbbb11112222.json", { error: 0, matched: 0, replayOnly: 0, logOnly: 0 }]]), split })).toEqual([]);
     // Round 53: a group's stage fights alone, the hold-outs only with HOLDOUT_PART_MIN fights in each category.
-    const staged = kindLines(after, split, undefined, undefined, new Set(["pending/zmdlogs-bbbb11112222.json", "holdout/zmdlogs-cccc11112222.json"]));
+    const staged = kindLines({ after, split }, new Set(["pending/zmdlogs-bbbb11112222.json", "holdout/zmdlogs-cccc11112222.json"]));
     expect(staged.find((l) => l.startsWith("  development, by where they sit, its stage fights "))).toBe("  development, by where they sit, its stage fights (1 fight(s)): 2.00% (+2.00 / 0.00) cast tail; 2.00% (+1.00 / -1.00) twin like");
     expect(staged.some((l) => l.startsWith("  holdout, by where they sit, its stage fights"))).toBe(false);
     // Their flags (ShareKind.flagged), each row's share in the replay-only column; none: no line.
     expect(staged.some((l) => l.includes("· flag"))).toBe(false);
     const flagged = new Map([["pending/zmdlogs-bbbb11112222.json", s([{ ...k("cast tail", "kit hit", 2, 0), flagged: { end: 1.5, away: 0.5 } }])]]);
-    expect(kindLines(flagged, split, undefined, undefined, new Set(flagged.keys())).find((l) => l.includes("· flag"))).toBe("  development, by where they sit · flag, its stage fights (1 fight(s)): 1.50% (+1.50 / 0.00) cast tail · end; 0.50% (+0.50 / 0.00) cast tail · away");
+    expect(kindLines({ after: flagged, split }, new Set(flagged.keys())).find((l) => l.includes("· flag"))).toBe("  development, by where they sit · flag, its stage fights (1 fight(s)): 1.50% (+1.50 / 0.00) cast tail · end; 0.50% (+0.50 / 0.00) cast tail · away");
   });
 
   // Round 43 (cast lengths and time gates): the gates' counts per group, the hold-outs summed, never named.
@@ -175,21 +175,21 @@ describe("measure's totals by where the error lives", () => {
     const g = (early: number) => ({ error: 0, matched: 0, replayOnly: 0, logOnly: 0, gates: { lock: { basic: { n: 10, early }, combo: { n: 2, early: 0 } }, cooldown: { n: 4, early: 1 }, windowShut: { n: 2, shut: early > 1 ? 1 : 0 } } });
     const after = new Map([["pending/zmdlogs-bbbb11112222.json", g(1)], ["holdout/zmdlogs-cccc11112222.json", g(2)], ["holdout/zmdlogs-cccd11112222.json", g(0)]]);
     const before = new Map([["pending/zmdlogs-bbbb11112222.json", g(3)], ["holdout/zmdlogs-cccc11112222.json", g(2)], ["holdout/zmdlogs-cccd11112222.json", g(2)]]);
-    const lines = gatesLines(after, split, before, "base x");
+    const lines = gatesLines({ after, split, before, beforeLabel: "base x" });
     expect(lines[1]).toBe("  development (1 fight(s)): lock basic 3/10 → 1/10, combo 0/2 → 0/2; cooldown early 1/4 → 1/4; combo window shut 1/2 → 0/2");
     expect(lines[2]).toBe("  holdout (2 fight(s)): lock basic 4/20 → 2/20, combo 0/4 → 0/4; cooldown early 2/8 → 2/8; combo window shut 2/4 → 1/4");
     // Round 60 (the round-59-combo-windows report point 1): the presses with an older icon up by class, summed.
     const o = (x: ReturnType<typeof g>, older: { n: number } & Record<string, number>) => ({ ...x, gates: { ...x.gates, older } });
     const withOlder = new Map([["pending/zmdlogs-bbbb11112222.json", o(g(1), { n: 3, "slow-down": 1, other: 2 })], ["holdout/zmdlogs-cccc11112222.json", o(g(2), { n: 2, cooldown: 2 })], ["holdout/zmdlogs-cccd11112222.json", o(g(0), { n: 1, pressed: 1 })]]);
-    const olderLines = gatesLines(withOlder, split, withOlder, "base x");
+    const olderLines = gatesLines({ after: withOlder, split, before: withOlder, beforeLabel: "base x" });
     expect(olderLines[1]).toMatch(/; older icon up 3 → 3 \(inside one slow-down 1 → 1, other 2 → 2\)$/);
     expect(olderLines[2]).toMatch(/; older icon up 3 → 3 \(a pressed window's 1 → 1, opened inside its cooldown 2 → 2\)$/);
     expect(lines.join("\n")).not.toMatch(/cccc|cccd/);
-    expect(gatesLines(new Map([["pending/zmdlogs-bbbb11112222.json", { error: 0, matched: 0, replayOnly: 0, logOnly: 0 }]]), split)).toEqual([]);
+    expect(gatesLines({ after: new Map([["pending/zmdlogs-bbbb11112222.json", { error: 0, matched: 0, replayOnly: 0, logOnly: 0 }]]), split })).toEqual([]);
     // Round 60 (the round-59-combo-windows report point 8): a variant section names its after side, not "measured".
     expect(lines[0]).toMatch(/, base x → measured:$/);
-    expect(gatesLines(after, split, before, "the plain tree", "variant 1 (a=b)")[0]).toMatch(/, the plain tree → variant 1 \(a=b\):$/);
-    expect(rerolledLines([{ key: "pending/zmdlogs-bbbb11112222.json", ref: { n: 1, hash: "a" }, now: { n: 1, hash: "b" } }], [], "the plain tree", "variant 2 (c=d)")[0]).toMatch(/the plain tree → variant 2 \(c=d\):$/);
+    expect(gatesLines({ after, split, before, beforeLabel: "the plain tree", afterLabel: "variant 1 (a=b)" })[0]).toMatch(/, the plain tree → variant 1 \(a=b\):$/);
+    expect(rerolledLines([{ key: "pending/zmdlogs-bbbb11112222.json", ref: { n: 1, hash: "a" }, now: { n: 1, hash: "b" } }], [], { beforeLabel: "the plain tree", afterLabel: "variant 2 (c=d)" })[0]).toMatch(/the plain tree → variant 2 \(c=d\):$/);
   });
 
   // Round 56 (the round-55-typhoeus-team report point 6): which development presses a change turned shut or open, from
@@ -211,23 +211,23 @@ describe("measure's totals by where the error lives", () => {
     const after = new Map([[D, ["chr_0034_typhoea@784", "chr_0034_typhoea@1604"]], [H, ["chr_0034_typhoea@90"]]]);
     const before = new Map([[D, ["chr_0034_typhoea@1604", "chr_0034_typhoea@2000"]], [H, []]]);
     const names = new Map([["chr_0034_typhoea", "Typhoeus"]]);
-    expect(shutPressLines(after, before, split, names, "the plain tree")).toEqual([
+    expect(shutPressLines({ after, before, split, beforeLabel: "the plain tree" }, names)).toEqual([
       "  development combo presses whose window turned (the plain tree → measured, from the logs' kept gates records): 1 shut, 1 open:",
       "    bbbb 26.13 s Typhoeus: open → shut",
       "    bbbb 66.67 s Typhoeus: shut → open",
     ]);
-    expect(shutPressLines(after, undefined, split)).toEqual([]);
-    expect(shutPressLines(before, before, split)).toEqual([]);
+    expect(shutPressLines({ after, split })).toEqual([]);
+    expect(shutPressLines({ after: before, before, split })).toEqual([]);
     // Round 60 (the round-59-combo-windows report point 1): the older icons by class and operator, from the rows' why.
     const icons = (older: string[], why: OlderWhy[]) => ({ icons: { older, newer: [], why } });
     expect(olderIconsOf({ gates: [icons(["chr_0035_liino", "chr_0034_typhoea"], ["other", "cooldown"]), icons(["chr_0035_liino"], ["slow-down"]), {}] })).toEqual(["other:chr_0035_liino", "slow-down:chr_0035_liino"]);
     expect(olderIconsOf({ gates: [{ icons: { older: ["chr_0035_liino"], newer: [] } }] })).toBeUndefined();
     const was = new Map([[D, ["other:chr_0035_liino", "other:chr_0035_liino", "cooldown:chr_0034_typhoea"]], [H, ["other:chr_0035_liino"]]]);
     const now = new Map([[D, ["other:chr_0035_liino", "cooldown:chr_0034_typhoea"]], [H, []]]);
-    expect(olderIconLines(now, was, split, new Map([["chr_0035_liino", "Liino"]]), "the plain tree", "variant 1 (x=y)")).toEqual(["  development older icons up at a press, by class and the older icon's operator (the plain tree → variant 1 (x=y), the ones that moved, from the logs' kept gates records): other Liino 2 → 1"]);
-    expect(olderIconLines(was, was, split)).toEqual([]);
+    expect(olderIconLines({ after: now, before: was, split, beforeLabel: "the plain tree", afterLabel: "variant 1 (x=y)" }, new Map([["chr_0035_liino", "Liino"]]))).toEqual(["  development older icons up at a press, by class and the older icon's operator (the plain tree → variant 1 (x=y), the ones that moved, from the logs' kept gates records): other Liino 2 → 1"]);
+    expect(olderIconLines({ after: was, before: was, split })).toEqual([]);
     const many = new Map([[D, Array.from({ length: SHUT_PRESSES_LISTED + 3 }, (_, i) => `chr_0034_typhoea@${i * 30}`)]]);
-    const lines = shutPressLines(many, new Map([[D, []]]), split, names);
+    const lines = shutPressLines({ after: many, before: new Map([[D, []]]), split }, names);
     expect(lines[0]).toMatch(/: 23 shut, 0 open; the first 20:$/);
     expect(lines.at(-1)).toBe("    … 3 more");
   });
@@ -238,15 +238,15 @@ describe("measure's totals by where the error lives", () => {
     const w = (landed: number, whiff: number) => ({ error: 0, matched: 0, replayOnly: 0, logOnly: 0, whiff: { landed: { n: 1, share: landed }, whiff: { n: 2, share: whiff }, undecided: { n: 0, share: 0 } } });
     const after = new Map([["pending/zmdlogs-bbbb11112222.json", w(1, 0.5)], ["holdout/zmdlogs-cccc11112222.json", w(2, 1)], ["holdout/zmdlogs-cccd11112222.json", w(4, 3)]]);
     const before = new Map([["pending/zmdlogs-bbbb11112222.json", w(1, 0.2)], ["holdout/zmdlogs-cccc11112222.json", w(2, 0)], ["holdout/zmdlogs-cccd11112222.json", w(4, 3)]]);
-    const lines = whiffLines(after, split, before, "base x");
+    const lines = whiffLines({ after, split, before, beforeLabel: "base x" });
     expect(lines[1]).toBe("  development (1 fight(s)): landed 1.00 → 1.00% (1 → 1), whiff 0.20 → 0.50% (2 → 2), undecided 0.00 → 0.00% (0 → 0); moved: bbbb whiff 0.20 → 0.50%");
     expect(lines[2]).toBe("  holdout (2 fight(s)): landed 3.00 → 3.00% (2 → 2), whiff 1.50 → 2.00% (4 → 4), undecided 0.00 → 0.00% (0 → 0)");
     expect(lines.join("\n")).not.toMatch(/cccc|cccd/);
-    expect(whiffLines(new Map([["pending/zmdlogs-bbbb11112222.json", { error: 0, matched: 0, replayOnly: 0, logOnly: 0 }]]), split)).toEqual([]);
+    expect(whiffLines({ after: new Map([["pending/zmdlogs-bbbb11112222.json", { error: 0, matched: 0, replayOnly: 0, logOnly: 0 }]]), split })).toEqual([]);
     // Round 49: of the whiffs, those totals-whiffs `left-out` took out of the totals (Shares.leftOut's `whiff`).
     const out = (x: ReturnType<typeof w>, share: number) => ({ ...x, leftOut: [{ reason: "whiff", landings: 1, share }] });
     const left = new Map([["pending/zmdlogs-bbbb11112222.json", out(w(1, 0.5), 0.3)], ["holdout/zmdlogs-cccc11112222.json", out(w(2, 1), 1)], ["holdout/zmdlogs-cccd11112222.json", w(4, 3)]]);
-    const withLeft = whiffLines(left, split, before, "base x");
+    const withLeft = whiffLines({ after: left, split, before, beforeLabel: "base x" });
     expect(withLeft[1]).toBe("  development (1 fight(s)): landed 1.00 → 1.00% (1 → 1), whiff 0.20 → 0.50% (2 → 2), undecided 0.00 → 0.00% (0 → 0); whiffs left out of the totals 0.00 → 0.30% (0 → 1); moved: bbbb whiff 0.20 → 0.50%");
     expect(withLeft[2]).toBe("  holdout (2 fight(s)): landed 3.00 → 3.00% (2 → 2), whiff 1.50 → 2.00% (4 → 4), undecided 0.00 → 0.00% (0 → 0); whiffs left out of the totals 0.00 → 0.50% (0 → 1)");
   });
@@ -257,11 +257,11 @@ describe("measure's totals by where the error lives", () => {
     const s = (share?: number) => ({ error: 0, matched: 0, replayOnly: 0, logOnly: 0, ...(share !== undefined ? { leftOut: [{ reason: "opening", landings: 12, share }] } : {}) });
     const after = new Map([["pending/zmdlogs-bbbb11112222.json", s(1.5)], ["holdout/zmdlogs-cccc11112222.json", s(0.5)]]);
     const before = new Map([["pending/zmdlogs-bbbb11112222.json", s()], ["holdout/zmdlogs-cccc11112222.json", s()]]);
-    const lines = leftOutLines(after, split, before, "the plain tree");
+    const lines = leftOutLines({ after, split, before, beforeLabel: "the plain tree" });
     expect(lines[1]).toBe("  development, opening: 0.00 → 1.50% (0 → 12 landing(s) in 0 → 1 fight(s)): bbbb 1.50%");
     expect(lines[2]).toBe("  holdout, opening: 0.00 → 0.50% (0 → 12 landing(s) in 0 → 1 fight(s))");
     expect(lines.join("\n")).not.toMatch(/cccc/);
-    expect(leftOutLines(before, split, before)).toEqual([]);
+    expect(leftOutLines({ after: before, split, before })).toEqual([]);
   });
 
   // Round 27 (the shielded-slugs report point 3): 7b54's +2.7 → −5.9% was an offset undone, not a wrong rule.
@@ -603,6 +603,30 @@ describe("measure: smoke and team-ab in its ticket, a variant gated by a view", 
     expect(smallMeasure(["--logs", "4e5e", "--with-identity", "abc123"])).toBeNull();
     expect(smallMeasure(["--logs", "4e5e", "--with-rule-runs=abc123"])).toBeNull();
   });
+  // Round 62 (the round-61-liino report point 4): the moved logs' test files in the measure's ticket.
+  it("runs the moved logs' named test files at the measured code (--with-named-tests)", () => {
+    const named = extraJobsOf(["--with-named-tests", "--snapshot", "def456"], "/m/out", "/m/out/failed.json");
+    expect(named.map((j) => j.name)).toEqual(["smoke"]);
+    expect(named[0]?.argv.slice(1).join(" ")).toMatch(/scripts\/smoke\.ts --at def456 --only-named --moved-from \/m\/out --failed-out \/m\/out\/failed\.json$/);
+    // Beside --with-smoke: one smoke, its own files and the named ones.
+    const both = extraJobsOf(["--with-named-tests", "--with-smoke", "--snapshot", "def456"], "/m/out");
+    expect(both.map((j) => j.name)).toEqual(["smoke"]);
+    expect(both[0]?.argv.slice(1).join(" ")).toMatch(/scripts\/smoke\.ts --at def456 --named --moved-from \/m\/out$/);
+    // No folder (the run failed before one): nothing to read the moved logs from.
+    expect(extraJobsOf(["--with-named-tests"])).toEqual([]);
+    expect(smallMeasure(["--logs", "4e5e", "--with-named-tests"])).toBeNull();
+    const dir = mkdtempSync(join(tmpdir(), "efsim-named-"));
+    try {
+      const f = join(dir, "failed.json");
+      expect(namedTestsSuffix(f)).toBe("");
+      writeFileSync(f, JSON.stringify([]));
+      expect(namedTestsSuffix(f)).toBe("");
+      writeFileSync(f, JSON.stringify(["tests/a.test.ts", "tests/slow/b.test.ts"]));
+      expect(namedTestsSuffix(f)).toBe(" (named tests failed: tests/a.test.ts, tests/slow/b.test.ts)");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
   it("takes --logs-moved-by with one --variant-patch alone", () => {
     const patch = new URL("../package.json", import.meta.url).pathname;
     expect(measureOptions(["--variant-patch", patch, "--logs-moved-by", "control"]).values["logs-moved-by"]).toBe("control");
@@ -623,14 +647,14 @@ describe("re-dealt rolls", () => {
       { key: "pending/zmdlogs-cccc11112222.json", now: r(1, "z") },
       { key: "pending/zmdlogs-dddd11112222.json", ref: r(0, "e"), now: r(0, "e") },
     ];
-    const lines = rerolledLines(dev, [{ key: "h1", ref: r(2, "a"), now: r(2, "b") }, { key: "h2", ref: r(2, "a"), now: r(2, "a") }], "base x");
+    const lines = rerolledLines(dev, [{ key: "h1", ref: r(2, "a"), now: r(2, "b") }, { key: "h2", ref: r(2, "a"), now: r(2, "a") }], { beforeLabel: "base x" });
     expect(lines.join("\n")).toContain("pending/zmdlogs-aaaa11112222.json: re-dealt (3 → 2");
     expect(lines.some((l) => l.includes("dealt as before: bbbb"))).toBe(true);
     expect(lines.some((l) => l.includes("not compared") && l.includes("cccc"))).toBe(true);
     expect(lines.join("\n")).not.toContain("dddd");
     expect(lines.at(-1)).toBe("  hold-outs: 1 of the 2 moved with undecided rolls re-dealt (counts only)");
     expect(lines.join("\n")).not.toContain("h1");
-    expect(rerolledLines([dev[3] as (typeof dev)[number]], [], "base x")).toEqual([]);
+    expect(rerolledLines([dev[3] as (typeof dev)[number]], [], { beforeLabel: "base x" })).toEqual([]);
   });
 });
 

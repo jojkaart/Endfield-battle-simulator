@@ -44,9 +44,10 @@ export interface CheckParts {
  * A development fight's records from its check, with the tree's own modules (`logs`: its @efsim/logs, `engine`: its
  * @efsim/engine): what each view computes from the same replay (resources.ts and gates.ts call resourceRecord and
  * gateRows on the data with the readings' curve; the bias probe operatorBias on composeCheck's data). A record whose
- * function the commit lacks, or that throws, is left out.
+ * function the commit lacks, or that throws, is left out. `opts.bias`: the modules and game data the bias record is
+ * computed with instead (a totals job's variant tree, round 62: the bias reads the totals' parts, the rest the replay).
  */
-export function recordsOf(mods: { readonly logs: any; readonly engine: any }, raw: GameData, fx: any, check: CheckParts, assume?: Readonly<Record<string, string>>, opts: { readonly traced?: boolean } = {}): MeasuredRecords {
+export function recordsOf(mods: { readonly logs: any; readonly engine: any }, raw: GameData, fx: any, check: CheckParts, assume?: Readonly<Record<string, string>>, opts: { readonly traced?: boolean; readonly bias?: { readonly logs: any; readonly engine: any; readonly data: GameData } } = {}): MeasuredRecords {
   const { logs, engine } = mods;
   const readings = assume && Object.keys(assume).length ? assume : undefined;
   const short = typeof logs.shortId === "function" ? String(logs.shortId(fx.id)) : String(fx.id);
@@ -71,8 +72,9 @@ export function recordsOf(mods: { readonly logs: any; readonly engine: any }, ra
     if (r) out.gates = r.rows;
     if (r && opts.traced) out.gateWindows = r.windows;
   }
-  if (typeof logs.operatorBias === "function" && typeof logs.engineReport === "function" && typeof logs.fixtureData === "function") {
-    const r = tryOf(() => {
+  const biasRecord = (logs: any, engine: any, raw: GameData) => {
+    if (typeof logs.operatorBias !== "function" || typeof logs.engineReport !== "function" || typeof logs.fixtureData !== "function") return undefined;
+    return tryOf(() => {
       const data = typeof engine.withCurveReading === "function" ? engine.withCurveReading(logs.fixtureData(raw, fx), readings) : logs.fixtureData(raw, fx);
       const report = logs.engineReport(data, fx, check.replay, check.byHit, check.verdicts);
       const logged = report.totals.logged;
@@ -82,8 +84,9 @@ export function recordsOf(mods: { readonly logs: any; readonly engine: any }, ra
       const bias = logs.operatorBias(data, fx, report.totals, (h: unknown) => byHit.get(h)?.totalsCrit) as Record<string, OperatorBias>;
       return Object.entries(bias).map(([operator, b]): BiasRow => ({ fx: short, operator, share: logged.damage ? (100 * (logged.perOperator[operator] ?? 0)) / logged.damage : 0, several: !!fx.severalTargets, ...b }));
     });
-    if (r) out.bias = r;
-  }
+  };
+  const bias = opts.bias ? biasRecord(opts.bias.logs, opts.bias.engine, opts.bias.data) : biasRecord(logs, engine, raw);
+  if (bias) out.bias = bias;
   // The replay's decision lines as `zmdlogs decisions` prints them (decisionsview.ts replayDecisions on the fixture's
   // data under the readings; round 60, the round-59-cooldowns report point 3: COOLDOWN over every log replayed every
   // log behind the lock right after a measure had).

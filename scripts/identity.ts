@@ -37,6 +37,10 @@
 // no answer cache (its key reads the worker's formats, not its text), the time left out; per kind "the same" or the
 // logs that differ with the first differing field of each. Logs: --logs, else the verified ones and the first
 // several-targets development log; never a hold-out. The check a WORKER_FILES change's "no format bump" rests on.
+// The totals kind (round 62: a variant tree's entries on the tree's one check) is checked against the entry kind: the
+// tree side's totals jobs take a second checkout of the tree's own code as their variant (another module instance,
+// as a measure's variant tree is), the base side answers entry jobs, so the same answer says a totals job gives what
+// the variant's own replay would.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -141,7 +145,12 @@ export interface WorkerCheck {
   readonly label: string;
   readonly kind: JobKind;
   readonly jobs: readonly MeasureJob[];
+  /** The base side's jobs when not `jobs` (the totals kind: entry jobs, the answers a totals job must equal). */
+  readonly baseJobs?: readonly MeasureJob[];
 }
+
+/** A totals check's variant tree, replaced by a second checkout of the tree's own code (identity --worker's main). */
+export const TREE_COPY = "<a second checkout of the tree>";
 
 /**
  * --worker's checks: every job kind (JOB_KINDS), an entry and a placement also with their rows (`hits`), the negative
@@ -157,6 +166,10 @@ export function workerChecks(keys: readonly string[], verified: (key: string) =>
     identity: [{ label: "identity", kind: "identity", jobs: each("identity") }],
     data: [{ label: "data", kind: "data", jobs: [{ key: "data", what: "data" }] }],
     "data-parts": [{ label: "data-parts", kind: "data-parts", jobs: [{ key: "data-parts", what: "data-parts" }] }],
+    totals: [
+      { label: "totals (the tree's copy as its variant) against entry", kind: "totals", jobs: each("totals", { variants: [TREE_COPY] }), baseJobs: each("entry") },
+      { label: "totals with --hits rows against entry with them", kind: "totals", jobs: each("totals", { variants: [TREE_COPY], hits: true }), baseJobs: each("entry", { hits: true }) },
+    ],
   };
   const missing = JOB_KINDS.filter((k) => !byKind[k]);
   if (missing.length) throw new Error(`identity --worker: no check for the job kind(s) ${missing.join(", ")} (workerChecks)`);
@@ -166,6 +179,8 @@ export function workerChecks(keys: readonly string[], verified: (key: string) =>
 /** An answer as --worker compares it: the time left out, an error by its first line (a stack names the side's folder). */
 export function comparable(a: MeasureAnswer): unknown {
   if ("error" in a) return { key: a.key, error: a.error.split("\n")[0] };
+  // A totals answer of one variant as the entry answer it stands for.
+  if ("totals" in a) return a.totals.length === 1 ? a.totals[0] : { key: a.key, error: `${a.totals.length} variants' answers` };
   const { seconds: _seconds, ...rest } = a as MeasureAnswer & { seconds?: number };
   return rest;
 }
@@ -270,16 +285,22 @@ async function main(argv: string[]): Promise<number> {
     if (!ks.length) throw new Error(`identity --worker: ${wanted.length ? `--logs ${wanted.join(",")}: no development log of these ids` : "no verified or several-targets development log"}`);
     process.stderr.write(`identity: --worker on ${ks.length} log(s): ${ks.join(", ")}\n`);
     const checks = [];
+    // The totals checks' variant: the tree's code again, in a checkout of its own (a second module instance).
+    const copyDir = sideDir("tree-copy");
+    atCommit(values.tree ?? "HEAD", copyDir);
+    process.on("exit", () => {
+      if (existsSync(copyDir)) removeAtCommit(copyDir);
+    });
     for (const c of workerChecks(ks, (k) => !k.includes("/"))) {
-      const side = async (dir: string, label: string) => {
+      const side = async (dir: string, label: string, jobs: readonly MeasureJob[]) => {
         const got = new Map<string, unknown>();
-        await pool(dir, c.jobs, workers, (a) => {
+        await pool(dir, jobs.map((j) => (j.variants ? { ...j, variants: j.variants.map((v) => (v === TREE_COPY ? copyDir : v)) } : j)), workers, (a) => {
           got.set(a.key, comparable(a));
           process.stderr.write(`${progressLine(got.size, c.jobs.length, `${label}, ${c.label}`, a.key, holdout)}\n`);
         }, assume, undefined, pathToFileURL(join(dir, "scripts/measure-worker.ts")));
         return got;
       };
-      checks.push({ label: c.label, before: await side(baseDir, `at ${values.base}`), after: await side(treeDir, "the tree") });
+      checks.push({ label: c.label, before: await side(baseDir, `at ${values.base}`, c.baseJobs ?? c.jobs), after: await side(treeDir, "the tree", c.jobs) });
     }
     const r = workerLines(values.base, checks);
     const under = Object.keys(assume).length ? [`readings: both sides under ${Object.entries(assume).map(([k, v]) => `${k}=${v}`).join(", ")}`] : [];

@@ -12,10 +12,11 @@
 // two (startsObjective): the team's sustained DPS when half its fights start with full bars and half from zero. The
 // old objective (the given start only, the second a veto) is `objective: "first"`.
 
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import {
   describeCue,
   describeRule,
+  describeStep,
   editRuleList,
   judgeEdit,
   mergeEdits,
@@ -44,7 +45,12 @@ import { playSettings, seedJobs, type PlaySettings } from "./diagnose.ts";
 import { describeRuleList, ruleListText } from "./rules.ts";
 import { commandPool, type RulesPool, type RulesResult } from "./rulespool.ts";
 import { codeProvenance } from "./provenance.ts";
-import { alternatives, holds, underAssume } from "./assume.ts";
+import { alternatives, holds, underAssume, verdict } from "./assume.ts";
+
+/** The first seed of the guided search's confirmation (GuidedResult.verify): past the search's (1…) and the check's (1001…). */
+export const VERIFY_SEED = 2001;
+/** The confirmation's seeds by default. */
+export const VERIFY_SEEDS = 48;
 
 /**
  * How a list is scored over the fight's starts (docs/design/rules.md "The objective across starts"): `mean` (the
@@ -74,6 +80,11 @@ export interface GuidedOptions {
   readonly penalty?: number;
   /** Seeds of the final check against the start, fresh (1001…; default the confirm seeds' count; 0: none). */
   readonly checkSeeds?: number;
+  /**
+   * Seeds of the confirmation (VERIFY_SEED…, which neither the search nor the check plays; default 48; 0: none): the
+   * list --out writes against the input list, written to --out only when its gain clears twice its standard error.
+   */
+  readonly verifySeeds?: number;
   readonly workers?: number;
   readonly out?: string;
   /**
@@ -147,6 +158,13 @@ export interface GuidedResult {
   readonly also?: string;
   /** Final against start on fresh seeds (1001…), paired: the objective, and each start's own. */
   readonly check: { readonly seeds: number; readonly gain: number; readonly se: number; readonly start: number; readonly final: number; readonly perStart: readonly (Gain & { readonly start: number; readonly final: number })[] } | null;
+  /**
+   * The list --out writes (guidedOutList) against the input list on seeds VERIFY_SEED… (round 62, the round-61-teams
+   * report point 3: each guided keep was confirmed by hand on seeds from 2001, and one of four lost there), paired on
+   * the objective: `confirmed` when the gain clears twice its standard error (assume.ts verdict); null when nothing was
+   * kept or GuidedOptions.verifySeeds is 0.
+   */
+  readonly verify: { readonly seeds: number; readonly first: number; readonly gain: number; readonly se: number; readonly start: number; readonly final: number; readonly confirmed: boolean } | null;
   /** The check under each other reading of the team's kits' open assumptions (GuidedOptions.assumptions). */
   readonly assumptions?: readonly { readonly label: string; readonly gain: number; readonly se: number; readonly holds: "holds" | "flips" | "unclear" }[];
   readonly runs: number;
@@ -385,8 +403,9 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     cur = kept.list;
     curRuns = kept.runs as Played;
     alsoBase = kept.alsoRuns ? [...kept.alsoRuns] : null;
-    // A long run's partial result: the list kept so far, saved as it goes (overwritten by the final one).
-    if (o.out) writeFileSync(o.out, ruleListText(data, cur, `Partial result of efsim rules --guided (after round ${round}, ${elapsed()}): the list kept so far.`));
+    // A long run's partial result: the list kept so far, saved as it goes beside --out (round 62: --out itself takes only
+    // a confirmed final list, GuidedResult.verify; writeGuided removes the partial).
+    if (o.out) writeFileSync(partialPath(o.out), ruleListText(data, cur, `Partial result of efsim rules --guided (after round ${round}, ${elapsed()}): the list kept so far.`));
   }
   const fired = cur.rules.map((_, i) => curRuns.reduce((a, rs) => a + rs.slice(0, C).reduce((b, r) => b + (r.fired[i] ?? 0), 0), 0));
   const final = { list: cur, dps: objectiveOf(curRuns, C), perStart: meanPerStart(curRuns, C), summary: summariseGuide(guidesOf(curRuns)), learn: learnability(cur), fired };
@@ -412,6 +431,16 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     const perStart = perStartGains(a, b).map((g, s) => ({ ...g, start: mean((a[s] as RulesResult[]).map((r) => r.sustainedDps)), final: mean((b[s] as RulesResult[]).map((r) => r.sustainedDps)) }));
     check = { seeds: K, ...pairedGain(pa, pb), start: mean(pa), final: mean(pb), perStart };
   }
+  let verify: GuidedResult["verify"] = null;
+  const V = o.verifySeeds ?? VERIFY_SEEDS;
+  if (V > 0 && rounds.some((r) => r.kept)) {
+    o.progress?.(`verify: the input list and the list --out writes on ${V} seeds from ${VERIFY_SEED} (${elapsed()})`);
+    const drop = new Set(unfired.filter((u) => u.same).map((u) => u.index));
+    const outList = drop.size ? { ...cur, rules: cur.rules.filter((_, i) => !drop.has(i)) } : cur;
+    const [a, b] = (await playMany([start.list, outList], V, VERIFY_SEED, false)) as [RulesResult[][], RulesResult[][]];
+    const g = pairedGain(objectiveOf(a), objectiveOf(b));
+    verify = { seeds: V, first: VERIFY_SEED, ...g, start: mean(objectiveOf(a)), final: mean(objectiveOf(b)), confirmed: verdict(g) === "gain" };
+  }
   const assumptions: NonNullable<GuidedResult["assumptions"]>[number][] = [];
   if (o.assumptions && check) {
     for (const alt of alternatives(data, scenario)) {
@@ -435,6 +464,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     unfired,
     rounds,
     check,
+    verify,
     runs,
     secondsTaken: (performance.now() - t0) / 1000,
     code: codeProvenance(),
@@ -543,6 +573,10 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
     lines.push(`Check on ${r.check.seeds} fresh seeds (1001…): start ${n0(r.check.start)}, final ${n0(r.check.final)}: ${pm(r.check)}${r.starts.length > 1 ? " (the objective)" : ""}.`);
     if (r.check.perStart.length > 1) for (const [s, g] of r.check.perStart.entries()) lines.push(`  ${r.starts[s]}: ${n0(g.start)} → ${n0(g.final)}: ${pm(g)}`);
   }
+  if (r.verify) {
+    const v = r.verify;
+    lines.push(`${v.confirmed ? "Confirmed" : "Not confirmed"} on ${v.seeds} seeds from ${v.first} (never played by the search or the check), the list --out writes against the input list: ${n0(v.start)} → ${n0(v.final)}: ${pm(v)}${r.starts.length > 1 ? " (the objective)" : ""}: ${v.confirmed ? "a gain beyond twice its standard error" : "not a gain beyond twice its standard error, so --out is not written (the list goes beside it, <out>.unconfirmed)"}.`);
+  }
   if (r.assumptions) {
     lines.push(r.assumptions.length ? "The check under the kits' open assumptions (each other reading of an in-game test; the same fresh seeds):" : "The kits' open assumptions: none for this team (or no change to check).");
     for (const a of r.assumptions) lines.push(`- ${a.label}: ${pm(a)}: ${a.holds}`);
@@ -565,6 +599,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
   lines.push("", `Final list (fired: over the ${r.confirmSeeds} seeds${r.starts.length > 1 ? ` of each of the ${r.starts.length} starts` : ""}):`, ...describeRuleList(data, r.final.list, r.final.fired));
   for (const u of r.unfired)
     lines.push(`Never fired: rule ${u.index + 1} (${describeRule(data, r.final.list.rules[u.index] as RuleList["rules"][number], r.final.list.sets)}): ${u.same ? "the same list without it plays every run the same: left out of --out" : "without it the runs differ (it holds the others back while its cue is up): kept"}.`);
+  lines.push(...outChangeLines(data, r));
   return lines.join("\n");
 }
 
@@ -577,9 +612,101 @@ export function guidedOutList(r: GuidedResult): RuleList {
   return drop.size ? { ...r.final.list, rules: r.final.list.rules.filter((_, i) => !drop.has(i)) } : r.final.list;
 }
 
-/** Writes the final list in the examples' form (ruleListText), the input's description with how it was found appended. */
-export function writeGuided(data: GameData, r: GuidedResult, out: string, file: string): void {
+/** A rule's identity in a diff: its JSON (both lists resolved for the team, as the search's are). */
+const ruleKey = (r: RuleList["rules"][number]) => JSON.stringify(r);
+
+/** The index pairs of a longest common subsequence of two key lists. */
+function commonPairs(a: readonly string[], b: readonly string[]): [number, number][] {
+  const len = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) (len[i] as number[])[j] = a[i] === b[j] ? ((len[i + 1] as number[])[j + 1] as number) + 1 : Math.max((len[i + 1] as number[])[j] as number, (len[i] as number[])[j + 1] as number);
+  const out: [number, number][] = [];
+  for (let i = 0, j = 0; i < a.length && j < b.length; ) {
+    if (a[i] === b[j]) out.push([i++, j++]);
+    else if (((len[i + 1] as number[])[j] as number) >= ((len[i] as number[])[j + 1] as number)) i++;
+    else j++;
+  }
+  return out;
+}
+
+/**
+ * The change list `b` makes to list `a`, rule by rule (round 62, the round-61-teams report point 2: a kept edit that
+ * moved a rule into a set read as that move, while --out, which leaves out never-fired rules, carried only the deletion
+ * of the old rule): the opener, the filler, each set added, removed or changed, then each rule removed (numbered as in
+ * `a`) or added (numbered as in `b`), in the player's words. Empty when the lists are the same.
+ */
+export function ruleListDiff(data: GameData, a: RuleList, b: RuleList): string[] {
+  const lines: string[] = [];
+  const steps = (l: RuleList) => (l.opener.length ? l.opener.map((s) => describeStep(data, s)).join(", then ") : "none");
+  if (JSON.stringify(a.opener) !== JSON.stringify(b.opener)) lines.push(`opener: ${steps(a)} → ${steps(b)}`);
+  if ((a.filler ?? "basic") !== (b.filler ?? "basic")) lines.push(`filler: ${a.filler ?? "basic"} → ${b.filler ?? "basic"}`);
+  const setsA = new Map((a.sets ?? []).map((s) => [s.name, s]));
+  const setsB = new Map((b.sets ?? []).map((s) => [s.name, s]));
+  for (const [name, s] of setsA) {
+    const t = setsB.get(name);
+    if (!t) lines.push(`set ${name} removed (while ${describeCue(data, s.when)})`);
+    else if (JSON.stringify(s) !== JSON.stringify(t)) lines.push(`set ${name} changed: while ${describeCue(data, s.when)} → while ${describeCue(data, t.when)}`);
+  }
+  for (const [name, t] of setsB) if (!setsA.has(name)) lines.push(`set ${name} added (while ${describeCue(data, t.when)})`);
+  const ka = a.rules.map(ruleKey);
+  const kb = b.rules.map(ruleKey);
+  const pairs = commonPairs(ka, kb);
+  const keptA = new Set(pairs.map(([i]) => i));
+  const keptB = new Set(pairs.map(([, j]) => j));
+  a.rules.forEach((r, i) => {
+    if (!keptA.has(i)) lines.push(`rule ${i + 1} removed: ${describeRule(data, r, a.sets)}`);
+  });
+  b.rules.forEach((r, j) => {
+    if (!keptB.has(j)) lines.push(`rule ${j + 1} added: ${describeRule(data, r, b.sets)}`);
+  });
+  return lines;
+}
+
+/**
+ * The kept edits that acted as a deletion in --out (round 62, the round-61-teams report point 2): an edit that replaced
+ * rules with ones of its own, each of which is gone from the list --out writes, at least one left out as never fired
+ * (GuidedResult.unfired), so --out carries only what the edit removed.
+ */
+export function deletionEdits(r: GuidedResult): { readonly round: number; readonly text: string }[] {
+  const outKeys = new Set(guidedOutList(r).rules.map(ruleKey));
+  const pruned = new Set(r.unfired.filter((u) => u.same).map((u) => ruleKey(r.final.list.rules[u.index] as RuleList["rules"][number])));
+  const out: { round: number; text: string }[] = [];
+  let base = r.start.list;
+  for (const rd of r.rounds) {
+    if (!rd.kept) continue;
+    const before = new Set(base.rules.map(ruleKey));
+    const after = new Set(rd.kept.list.rules.map(ruleKey));
+    const added = [...after].filter((k) => !before.has(k));
+    const removed = [...before].some((k) => !after.has(k));
+    if (removed && added.length && added.every((k) => !outKeys.has(k)) && added.some((k) => pruned.has(k))) out.push({ round: rd.round, text: rd.kept.text });
+    base = rd.kept.list;
+  }
+  return out;
+}
+
+/** The lines saying what --out carries: the input list against the list it writes, and the kept edits that acted as deletions. */
+export function outChangeLines(data: GameData, r: GuidedResult): string[] {
+  const diff = ruleListDiff(data, r.start.list, guidedOutList(r));
+  const lines = ["", "What --out carries (the input list against the list --out writes, rule by rule; never-fired rules left out):", ...(diff.length ? diff.map((l) => `  ${l}`) : ["  nothing: the input list's opener, sets and rules as they were"])];
+  for (const d of deletionEdits(r)) lines.push(`  Round ${d.round}'s kept edit acted as a deletion ("${d.text.length > 110 ? `${d.text.slice(0, 107)}...` : d.text}"): what it wrote never fired and is left out of --out, so --out carries only what it removed.`);
+  return lines;
+}
+
+/** Where the rounds' partial lists go (GuidedOptions.out): beside --out, which takes only the final list. */
+export const partialPath = (out: string) => `${out}.partial`;
+/** Where an unconfirmed final list goes (GuidedResult.verify): beside --out, which it leaves as it was. */
+export const unconfirmedPath = (out: string) => `${out}.unconfirmed`;
+
+/**
+ * Writes the final list in the examples' form (ruleListText), the input's description with how it was found appended,
+ * to --out when the confirmation passed (or there was none), else beside it (unconfirmedPath, --out left as it was);
+ * removes the rounds' partial list. Returns the path written.
+ */
+export function writeGuided(data: GameData, r: GuidedResult, out: string, file: string): string {
   const dropped = r.unfired.filter((u) => u.same).map((u) => u.index + 1);
-  const found = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} sustained DPS over ${r.settings.seconds} s at a ${r.settings.reaction} s reaction delay (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}; complexity ${r.final.learn.complexity}${dropped.length ? `; its never-fired rule${dropped.length === 1 ? "" : "s"} ${dropped.join(", ")} left out (the same runs without)` : ""}.`;
-  writeFileSync(out, ruleListText(data, guidedOutList(r), [r.start.list.description, found].filter(Boolean).join(" ")));
+  const v = r.verify;
+  const found = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} sustained DPS over ${r.settings.seconds} s at a ${r.settings.reaction} s reaction delay (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}${v ? `; ${v.confirmed ? "confirmed" : "not confirmed"} on ${v.seeds} seeds from ${v.first} ${pm(v)}` : ""}; complexity ${r.final.learn.complexity}${dropped.length ? `; its never-fired rule${dropped.length === 1 ? "" : "s"} ${dropped.join(", ")} left out (the same runs without)` : ""}.`;
+  const path = v && !v.confirmed ? unconfirmedPath(out) : out;
+  writeFileSync(path, ruleListText(data, guidedOutList(r), [r.start.list.description, found].filter(Boolean).join(" ")));
+  rmSync(partialPath(out), { force: true });
+  return path;
 }

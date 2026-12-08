@@ -3,10 +3,17 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { typecheckTargets } from "../scripts/lint-changed.ts";
+import { changedKitIds, typecheckTargets } from "../scripts/lint-changed.ts";
 import { importersOf, typeErrors } from "../scripts/typecheck-scratch.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
+
+// Round 62 (the round-61-liino report point 1): a changed kit file's chooses that roll in the log check, by its id.
+describe("lint:changed's kit chooses", () => {
+  it("reads the ids of the changed operator and equipment kit files", () => {
+    expect(changedKitIds(["packages/data/kits/operators/chr_0035_liino.json", "packages/data/kits/equipment/suit_agi01.json", "packages/data/kits/README.md", "packages/data/kits/operators/chr_9999_gone.json", "scripts/x.ts"])).toEqual(["chr_0035_liino", "suit_agi01"]);
+  });
+});
 
 describe("lint:changed's typecheck", () => {
   it("checks the changed project files, not scratch/ or a doc", () => {

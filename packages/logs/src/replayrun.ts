@@ -7,7 +7,7 @@
 
 import {
   activeAt, advance, allActions, damageOptions, breakHold, breakHoldFrames, readingOf, holdWorld, pauseHold, ownHitsLanded, earliestStart, exclusiveUntil, startGateWords, Attr, setPoise, holdStagger, isStaggered, buffModifiers, createContext, refillPoise, skillAvailable, skillCosts, staggerFrames, FPS, init, replayCast, replayWindowCount, windowBefore, windowKey, withWindowEvent, kitHitEntries, parseReactionEvent,
-  type ActiveBuff, type GameData, type PlannedJump, type LandedHit, type Modifier, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
+  type ActiveBuff, type GameData, type PlannedJump, type LandedHit, type Modifier, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState, type WindowOpener as TimelineWindowOpener,
 } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { enemyAwaySpans, KILL_EDGE_MS, killGaps, lastLifeKilled, openingAway, stageScaledKill } from "./enginecheck.ts";
@@ -1074,6 +1074,11 @@ export interface WindowOpener {
   readonly frame: number;
   readonly count: number;
   readonly source?: string;
+  /**
+   * The battle event behind the opening (TimelineState.comboWindow `event`: the engine's WindowOpener), record only:
+   * the OPENER line names it (the backlog-after-round-60 point 4).
+   */
+  readonly event?: TimelineWindowOpener;
 }
 
 /**
@@ -1177,8 +1182,8 @@ function openerAhead(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, f
   const w = advance(ctx, st, end).comboWindow[key];
   if (!w || w.from <= f || w.from > end) return { st };
   const opened = { from: f, until: Math.max(w.until, f + 1), count: w.count, ...(w.source ? { source: w.source } : {}) };
-  const taken = withWindowEvent(ctx, { ...st, comboWindow: { ...st.comboWindow, [key]: opened } }, { frame: f, key, kind: "ahead", until: opened.until, count: w.count, ...(w.by !== undefined ? { by: w.by } : {}), ...(w.source ? { source: w.source } : {}), ...windowBefore(st.comboWindow[key]) });
-  return { st: taken, opened: { frame: w.from, count: w.count, ...(w.source ? { source: w.source.kind === "infliction" ? `${w.source.element} infliction` : w.source.status } : {}) } };
+  const taken = withWindowEvent(ctx, { ...st, comboWindow: { ...st.comboWindow, [key]: opened } }, { frame: f, key, kind: "ahead", until: opened.until, count: w.count, ...(w.by !== undefined ? { by: w.by } : {}), ...(w.source ? { source: w.source } : {}), ...(w.event ? { event: w.event } : {}), ...windowBefore(st.comboWindow[key]) });
+  return { st: taken, opened: { frame: w.from, count: w.count, ...(w.source ? { source: w.source.kind === "infliction" ? `${w.source.element} infliction` : w.source.status } : {}), ...(w.event ? { event: w.event } : {}) } };
 }
 
 /**

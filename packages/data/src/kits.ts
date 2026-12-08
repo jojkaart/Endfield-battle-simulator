@@ -1043,6 +1043,23 @@ function dataDuration(d: CompiledValue | null, buffFile: string): DurationRef {
 }
 
 /**
+ * Why a buff's dataOverride.duration marks no difference, for the stale
+ * message: it was compared and agrees, or why it wasn't compared (no
+ * gameBuff; only a cast trigger with a `choose` applies it, which
+ * castTriggers leaves out; no skill hit or own cast trigger applies it; the
+ * data creates no duration it can read). The round-61-liino report point 3.
+ */
+function staleDurationWhy(b: RawBuff, compared: ReadonlySet<string>, apps: readonly { skill: string; buff: string; at: string }[], skills: readonly { skillId: string }[], triggers: readonly KitTrigger[]): string {
+  if (compared.has(b.id)) return "it agrees: drop the mark (the written value can stay)";
+  if (!b.gameBuff) return "it isn't compared: the buff names no gameBuff";
+  const choosing = skills.flatMap((s) => triggers.filter((t) => t.on.event === "cast" && t.on.skills?.length === 1 && t.on.skills[0] === s.skillId && t.skill === s.skillId && t.do.some((a) => a.kind === "choose") && t.do.some((a) => a.kind === "buff" && a.buff === b.id)));
+  if (choosing.length) return `it isn't compared: its trigger ${choosing.map((t) => t.id).join(", ")} has a \`choose\` (castTriggers leaves a cast trigger with a random choice out of the SkillData checks); move the choose to a trigger of its own`;
+  const at = apps.filter((a) => a.buff === b.id).map((a) => a.at);
+  if (!at.length) return "it isn't compared: no skill hit or own cast trigger applies it (a buff only other triggers apply isn't checked): drop the mark";
+  return `it isn't compared: ${[...new Set(at)].join(", ")}'s compiled data creates no ${b.gameBuff} whose duration it can read, or the kit's duration is an expression: drop the mark`;
+}
+
+/**
  * The durations of the kit buffs standing for a game buff (`gameBuff`)
  * against the data's CreateBuff of it, where a skill's hit or own cast
  * trigger applies it and the skill's compiled data creates it: each
@@ -1055,6 +1072,7 @@ function checkBuffDurations(data: KitData, kit: RawKit, skills: readonly { skill
   for (const s of skills) for (const h of s.hits) for (const a of h.buffs ?? []) apps.push({ skill: s.skillId, buff: a.buff, duration: a.duration ?? raws.get(a.buff)?.duration, at: `${s.skillId}/${h.id}` });
   for (const s of skills) for (const t of castTriggers(s.skillId, triggers)) for (const a of t.do) if (a.kind === "buff") apps.push({ skill: s.skillId, buff: a.buff, duration: a.duration ?? raws.get(a.buff)?.duration, at: `${s.skillId} trigger ${t.id}` });
   const found = new Map<string, string>();
+  const compared = new Set<string>();
   for (const a of apps) {
     const b = raws.get(a.buff);
     if (!b?.gameBuff) continue;
@@ -1062,11 +1080,12 @@ function checkBuffDurations(data: KitData, kit: RawKit, skills: readonly { skill
     const made = (c?.buffs ?? []).filter((x) => x.buff === b.gameBuff).map((x) => dataDuration(x.duration, b.gameBuff as string)).filter((x) => x !== null);
     const mine = kitDuration(a.duration, a.skill);
     if (!made.length || mine === null) continue;
+    compared.add(b.id);
     if (!made.some((x) => JSON.stringify(x) === JSON.stringify(mine)) && !found.has(b.id)) found.set(b.id, `${a.at}: buff ${b.id} (${b.gameBuff}) duration: kit ${durationText(mine)}, data ${[...new Set(made.map(durationText))].join(" | ")}`);
   }
   const problems = [
     ...[...found].filter(([id]) => raws.get(id)?.dataOverride?.duration === undefined).map(([, text]) => ({ text, stale: false })),
-    ...[...raws.values()].filter((b) => b.dataOverride?.duration !== undefined && !found.has(b.id)).map((b) => ({ text: `buff ${b.id} duration: marked as differing from the data (dataOverride), but it agrees or isn't compared`, stale: true })),
+    ...[...raws.values()].filter((b) => b.dataOverride?.duration !== undefined && !found.has(b.id)).map((b) => ({ text: `buff ${b.id} duration: marked as differing from the data (dataOverride), but ${staleDurationWhy(b, compared, apps, skills, triggers)}`, stale: true })),
   ];
   if (options.disagreements) for (const d of problems) options.disagreements({ field: "duration", text: d.text, stale: d.stale, skillId: "" });
   else if (problems.length) throw new Error(`${where}: buff durations differ from the compiled SkillData (fix the kit, or mark the buff's dataOverride.duration with the reason):\n  ${problems.map((d) => d.text).join("\n  ")}`);

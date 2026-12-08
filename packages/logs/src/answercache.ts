@@ -43,7 +43,7 @@ export const ANSWER_FORMAT = 1;
  * Each job kind's own format (MeasureJob.what): bumped when only that kind's answer is computed differently. A kind at
  * 1 keys as it did before the field existed (cacheAt's jobKey), so adding a kind here invalidates nothing.
  */
-export const JOB_FORMATS: Readonly<Record<string, number>> = { entry: 1, placement: 1, negative: 1, identity: 2, data: 1, "data-parts": 1 };
+export const JOB_FORMATS: Readonly<Record<string, number>> = { entry: 1, placement: 1, negative: 1, identity: 2, data: 1, "data-parts": 1, totals: 1 };
 
 /** Code keys kept (the most recently used first). */
 export const CACHE_KEEP = 24;
@@ -135,13 +135,15 @@ export function commitCodeKey(commit: string, root = ROOT): string {
 }
 
 /**
- * What a job's key reads: the job without its fixtures folder (the fixture's content instead), every other field of
- * it (its options: hits, factors), and the readings.
+ * What a job's key reads: the job without its fixtures folder (the fixture's content instead) and without a totals
+ * job's variant trees' paths (their code keys, `variantCodes`, instead: round 62), every other field of it (its
+ * options: hits, factors), and the readings.
  */
 export interface CacheableJob {
   readonly key: string;
   readonly what: string;
   readonly fixtures?: string | undefined;
+  readonly variants?: readonly string[] | undefined;
 }
 
 export interface AnswerCache {
@@ -181,6 +183,51 @@ export function commitAnswerCache(commit: string, assume: Readonly<Record<string
   return cacheAt(commitCodeKey(commit, root), assume, fixtureBlob, dir);
 }
 
+/** How many first-parent commits nearestKeptCommit walks (the ref itself included). */
+export const KEPT_ANCESTOR_DEPTH = 30;
+
+/**
+ * The newest of `commits` (a ref first, then its first-parent ancestors) whose code has kept answers (`kept(commit,
+ * code)`), its index (how many back) and that answer, or null: the walk stops at the first commit whose code is
+ * `stopAtCode` (a base's: older code than that is the base's own or its ancestors'), a code met before is asked once,
+ * and a commit whose code key fails (`codeOf` throws) is skipped. nearestKeptCommit's walk, apart for a test.
+ */
+export function nearestKept<T>(commits: readonly string[], stopAtCode: string | undefined, codeOf: (commit: string) => string, kept: (commit: string, code: string) => T | undefined): { readonly commit: string; readonly back: number; readonly found: T } | null {
+  const seen = new Set<string>();
+  for (let back = 0; back < commits.length; back++) {
+    const commit = commits[back] as string;
+    let code: string;
+    try {
+      code = codeOf(commit);
+    } catch {
+      continue;
+    }
+    if (code === stopAtCode) return null;
+    if (seen.has(code)) continue;
+    seen.add(code);
+    const found = kept(commit, code);
+    if (found !== undefined) return { commit, back, found };
+  }
+  return null;
+}
+
+/**
+ * The nearest commit with kept answers (round 62, the round-60-test-reach report point 3: smoke's moved logs and the
+ * views' kept records each walked the ancestors): `ref` and its first-parent ancestors (`depth`, KEPT_ANCESTOR_DEPTH),
+ * the first whose code key has a folder in the answer cache and that `kept(commit, code)` accepts (a commit without a
+ * folder costs one `git ls-tree`), never past a commit whose code is `stopAtCode`; null where none (or git fails).
+ */
+export function nearestKeptCommit<T>(ref: string, kept: (commit: string, code: string) => T | undefined, opts: { readonly root?: string; readonly depth?: number; readonly stopAtCode?: string; readonly dir?: string } = {}): { readonly commit: string; readonly back: number; readonly found: T } | null {
+  const root = opts.root ?? ROOT;
+  const log = spawnSync("git", ["rev-list", "--first-parent", `--max-count=${opts.depth ?? KEPT_ANCESTOR_DEPTH}`, ref], { cwd: root, encoding: "utf8" });
+  if (log.status !== 0) return null;
+  const dir = opts.dir ?? answerCacheDir(root);
+  return nearestKept(log.stdout.split("\n").filter(Boolean), opts.stopAtCode, (c) => commitCodeKey(c, root), (c, code) => (existsSync(join(dir, code)) ? kept(c, code) : undefined));
+}
+
+/** How far back a kept commit is, in the words smoke's and the views' older-code lines share. */
+export const commitsBackWords = (back: number) => `${back} commit(s) back`;
+
 /** A job kind's own answer format (JOB_FORMATS; 1 for a kind not listed). */
 export function jobFormat(what: string, formats: Readonly<Record<string, number>> = JOB_FORMATS): number {
   return formats[what] ?? 1;
@@ -191,7 +238,7 @@ function cacheAt(code: string, assume: Readonly<Record<string, string>>, fixture
   const readings = Object.entries(assume).sort(([a], [b]) => (a < b ? -1 : 1));
   const jobKey = (job: CacheableJob): string => {
     const fx = fixtureOf(job);
-    const { fixtures: _f, ...rest } = job;
+    const { fixtures: _f, variants: _v, ...rest } = job;
     const options = Object.entries(rest).sort(([a], [b]) => (a < b ? -1 : 1));
     // The kind's own format (JOB_FORMATS, round 33): at 1 the key is the one before it existed.
     const format = jobFormat(job.what);

@@ -17,7 +17,10 @@
 //   `${ROOT}/fixtures/…`, join(ROOT, "tests", "snapshots")) naming a top-level folder (docs, fixtures, examples,
 //   schemas, scripts, tools, reference, .github) or tests/snapshots adds that folder's git tree id; "docs" also adds
 //   the top-level *.md files. A prose message citing "docs/x.md" has spaces and adds nothing. fixtures/ enters as one
-//   tree id: nothing under it is listed or read here.
+//   tree id: nothing under it is listed or read here. tests/snapshots is read file by file where the closure names its
+//   files (snapshotReads: "examples.json", a piece a name is joined from), the folder whole where a closure file lists
+//   it, builds a path under it or hands a snapshot reader a name that isn't a literal (round 62, the round-60-test-reach
+//   report point 2: an example's total moved the key of every test reading log-verdicts.json alone).
 // - Trees a source-scan test reads as text (SOURCE_SCANS: lint-changed.ts REGISTRY_CHECKS' whole-file entries and those
 //   marked `scan`, round 60; tests/test-inputs.test.ts fails for a test listing a packages/ folder unregistered; such as
 //   tests/fixture-data.test.ts over packages/logs/src/): each prefix's git id joins that test's key, and a file under
@@ -54,9 +57,11 @@
 //          (`devFixture("9c6e")`), and the tests over every development log (snapshots.ts testsOverEveryLog), with the
 //          commands (round 56, the round-55-typhoeus-team report point 3: a replay rule that moved no verdict broke
 //          tests/replay-only.test.ts, 9c6e's, found only in premerge; measure prints the same for the logs it moved)
-//        node scripts/test-inputs.ts --changed <refA> <refB> [--suite test|logs]
+//        node scripts/test-inputs.ts --changed <refA> <refB> [--suite test|logs] [--list | --why]
 //          the test files whose key differs between two commits (what premerge at refB runs again after a pass at
-//          refA), with the reasons by kind (closure, shared, folder)
+//          refA), with the reasons by kind (closure, shared, folder, snapshot, scan); --list the files, --why each
+//          file's own reasons (keyReach, which --log-reach prints for the pending logs' files; round 62, the
+//          round-60-test-reach report point 1)
 //        node scripts/test-inputs.ts --merge <merge commit> [--suite test|logs] [--list]
 //          the test files a premerge at a merge commit runs again after both parents' passes (its key unlike either
 //          parent's), with the reasons by kind: through the setup file's closure (tests/setup-shared-data.ts reaches
@@ -208,13 +213,15 @@ interface ModuleInfo {
   readonly needs: { readonly from: string; readonly name: string }[];
   /** Path-like string literals. */
   readonly literals: string[];
+  /** Path-like template literals whole, each substitution as `${}` (`tests/snapshots/${}`): a path built from parts. */
+  readonly templates: string[];
 }
 
 const pathLike = (s: string) => s.length > 0 && s.length < 200 && /^[\w.\-/${}@]+$/.test(s);
 
 function parseModule(path: string, text: string): ModuleInfo {
   const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
-  const info: ModuleInfo = { declared: new Set(), exportedLocal: new Map(), bindings: new Map(), reexports: new Map(), stars: [], needs: [], literals: [] };
+  const info: ModuleInfo = { declared: new Set(), exportedLocal: new Map(), bindings: new Map(), reexports: new Map(), stars: [], needs: [], literals: [], templates: [] };
   const exported = (n: ts.Node) => ts.canHaveModifiers(n) && (ts.getModifiers(n) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
   const isDefault = (n: ts.Node) => ts.canHaveModifiers(n) && (ts.getModifiers(n) ?? []).some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
   for (const s of sf.statements) {
@@ -287,6 +294,8 @@ function parseModule(path: string, text: string): ModuleInfo {
     } else if (ts.isTemplateExpression(n)) {
       const parts = [n.head.text, ...n.templateSpans.map((x) => x.literal.text)];
       for (const p of parts) if (pathLike(p)) info.literals.push(p);
+      const whole = parts.join("${}");
+      if (pathLike(whole)) info.templates.push(whole);
     }
     ts.forEachChild(n, visit);
   };
@@ -430,6 +439,56 @@ export interface InputKey {
   /** The closure's files with their blobs, the folders read and the shared inputs (for --changed's reasons). */
   readonly closure: readonly string[];
   readonly folders: readonly string[];
+  /** tests/snapshots read file by file (snapshotReads): those files, keyed by their blobs instead of the folder's tree. */
+  readonly snapshots?: readonly string[];
+  /** The trees a source-scan test reads (SOURCE_SCANS). */
+  readonly scans?: readonly string[];
+}
+
+/** The snapshot folder's path. */
+const SNAPSHOT_DIR = "tests/snapshots";
+/** The module that declares the snapshot readers (tests/snapshot.ts): its own `snapshotPath(name)` is no reader's name. */
+const SNAPSHOT_MODULE = "tests/snapshot.ts";
+
+/**
+ * The files of tests/snapshots a closure reads, or "folder" when it reads the folder whole (round 62, the
+ * round-60-test-reach report point 2: every test whose key read tests/snapshots ran again after any snapshot moved, an
+ * example's total rerunning the tests that read log-verdicts.json alone): the snapshot files its path literals name
+ * ("examples.json", ".../log-verdicts.json", a piece a name is joined from: "holdout.json", "tests/snapshots/log-verdicts").
+ * Whole when a closure file lists it (snapshotListing), builds a path under it in a template (`tests/snapshots/${f}`),
+ * or passes a snapshot reader (new Snapshot, snapshotPath, writeSnapshotFile, readStored) a name that isn't a literal;
+ * or when no file is named. What it can't see is a name made of pieces none of which is a literal naming a file, or a
+ * listing through a variable named elsewhere: the pending logs' check's guard (tests/test-inputs.test.ts
+ * LOG_CHECK_READS) reads this rule.
+ */
+export function snapshotReads(graph: ImportGraph, closure: Iterable<string>): readonly string[] | "folder" {
+  const files = [...graph.tree.blobs.keys()].filter((p) => p.startsWith(`${SNAPSHOT_DIR}/`));
+  const names = files.map((p) => p.slice(SNAPSHOT_DIR.length + 1));
+  const named = new Set<string>();
+  for (const f of closure) {
+    const text = graph.tree.text(f);
+    if (snapshotListing(text)) return "folder";
+    if (graph.info(f).templates.some((t) => /(?:^|\/)snapshots\/.*\$\{\}/.test(t))) return "folder";
+    if (f !== SNAPSHOT_MODULE && /\b(?:new\s+Snapshot(?:<[^()]*>)?|snapshotPath|writeSnapshotFile|readStored(?:<[^()]*>)?)\(\s*(?!["'`])/.test(text)) return "folder";
+    for (const lit of graph.info(f).literals) {
+      names.forEach((s, i) => {
+        const piece = lit.endsWith(".json") && lit.length > ".json".length && (s.endsWith(`-${lit}`) || s.endsWith(`/${lit}`));
+        const prefix = lit.includes("snapshots/") && files[i]?.startsWith(lit.replace(/^.*?(tests\/)?snapshots\//, `${SNAPSHOT_DIR}/`)) && !lit.endsWith("/");
+        if (lit === s || lit.endsWith(`/${s}`) || piece || prefix) named.add(files[i] as string);
+      });
+    }
+  }
+  return named.size ? [...named].sort() : "folder";
+}
+
+/**
+ * Whether a module's text lists the snapshot folder: a line calling readdirSync, globSync or readdir that names
+ * `snapshots` or a variable the module sets from a snapshots path (`const SNAPSHOTS = join(ROOT, "tests", "snapshots")`).
+ */
+export function snapshotListing(text: string): boolean {
+  const vars = [...text.matchAll(/\b(?:const|let)\s+([\w$]+)\s*=[^;\n]*["'`/]snapshots\b/g)].map((m) => m[1] as string);
+  const varUse = vars.length ? new RegExp(`(?<![\\w$])(?:${vars.map((v) => v.replace(/\$/g, "\\$")).join("|")})(?![\\w$])`) : undefined;
+  return text.split("\n").some((l) => /\b(?:readdirSync|globSync|readdir)\(/.test(l) && (/\bsnapshots\b/.test(l) || (varUse?.test(l) ?? false)));
 }
 
 /** Every shared input as path:id lines. */
@@ -451,18 +510,23 @@ export function inputKeys(tree: Tree, files: readonly string[], graph = new Impo
     const closure = [...graph.closure(file)].sort();
     // A folder (its tree id) or one file in it (its blob id); `leftOut`: a run's own outputs (snapshots.ts).
     const folders = graph.folders(closure).filter((d) => !leftOut.some((o) => d === o || d.startsWith(`${o}/`)));
+    // tests/snapshots file by file where the closure names its files (snapshotReads, round 62).
+    const reads = folders.includes(SNAPSHOT_DIR) ? snapshotReads(graph, closure) : "folder";
+    const snapshots = reads === "folder" ? undefined : reads;
     const h = createHash("sha256");
     h.update("test-inputs v1\n");
     for (const f of closure) h.update(`${f}:${graph.tree.blobs.get(f) ?? "none"}\n`);
     for (const l of shared) h.update(`shared ${l}\n`);
     for (const d of folders) {
-      if (tree.folders.has(d) || FOLDERS.includes(d)) h.update(`folder ${d}:${tree.folders.get(d) ?? "none"}\n`);
+      if (d === SNAPSHOT_DIR && snapshots) for (const s of snapshots) h.update(`snapshot ${s}:${tree.blobOf(s)}\n`);
+      else if (tree.folders.has(d) || FOLDERS.includes(d)) h.update(`folder ${d}:${tree.folders.get(d) ?? "none"}\n`);
       else h.update(`file ${d}:${tree.blobOf(d)}\n`);
       if (d === "docs") for (const l of md) h.update(`md ${l}\n`);
     }
     // A source-scan test's trees, each by its git id (a folder's tree id, a file's blob id).
-    for (const p of scans.get(file) ?? []) h.update(`scan ${p}:${tree.blobOf(p.replace(/\/$/, ""))}\n`);
-    return { file, key: h.digest("hex").slice(0, 32), closure, folders };
+    const scanned = scans.get(file) ?? [];
+    for (const p of scanned) h.update(`scan ${p}:${tree.blobOf(p.replace(/\/$/, ""))}\n`);
+    return { file, key: h.digest("hex").slice(0, 32), closure, folders, ...(snapshots ? { snapshots } : {}), ...(scanned.length ? { scans: scanned } : {}) };
   });
 }
 
@@ -707,22 +771,29 @@ export function logCheckKey(tree: Tree, graph = new ImportGraph(tree)): { readon
  */
 export const notReadByLogCheck = (path: string) => path.endsWith(".md") || path.startsWith("scripts/probes/");
 
-/** --log-reach: whether the log check reads the same inputs at two trees (logCheckKey), and if not why (keyReasons, the files' reasons joined; the shared inputs by path). */
+/**
+ * Why test files' keys differ between two trees (round 62, the round-60-test-reach report point 1: why premerge ran a
+ * file again was nowhere but in the key's code): per file whose key moved its keyReasons, and every reason joined.
+ * `ka` and `kb` are the keys at `base` and `now` (inputKeys, or logCheckKey's); a file at one tree only is `new test
+ * file` or `test file gone`. --log-reach and --changed --why print it.
+ */
+export function keyReach(base: Tree, now: Tree, ka: readonly InputKey[], kb: readonly InputKey[], opts: { readonly sharedOut?: (path: string) => boolean } = {}): { readonly reasons: readonly string[]; readonly byFile: ReadonlyMap<string, readonly string[]> } {
+  const before = new Map(ka.map((k) => [k.file, k]));
+  const byFile = new Map<string, string[]>();
+  for (const k of kb) {
+    const was = before.get(k.file);
+    if (was && was.key === k.key) continue;
+    byFile.set(k.file, was ? keyReasons(was, k, base, now, opts) : [`new test file ${k.file}`]);
+  }
+  for (const k of ka) if (!kb.some((x) => x.file === k.file)) byFile.set(k.file, [`test file gone ${k.file}`]);
+  return { reasons: [...new Set([...byFile.values()].flat())].sort(), byFile };
+}
+
+/** --log-reach: whether the log check reads the same inputs at two trees (logCheckKey), and if not why (keyReach over the pending logs' test files; the shared inputs by path). */
 export function logReach(base: Tree, now: Tree): { readonly same: boolean; readonly reasons: readonly string[] } {
   const [a, b] = [logCheckKey(base), logCheckKey(now)];
   if (a.key === b.key) return { same: true, reasons: [] };
-  const before = new Map(a.keys.map((k) => [k.file, k]));
-  const reasons = new Set<string>();
-  const shared = (t: Tree) => new Set(sharedLines(t).filter((l) => !notReadByLogCheck(l.slice(0, l.lastIndexOf(":")))));
-  const [sa, sb] = [shared(base), shared(now)];
-  const sharedMoved = [...new Set([...sa].filter((l) => !sb.has(l)).concat([...sb].filter((l) => !sa.has(l))).map((l) => l.slice(0, l.lastIndexOf(":"))))];
-  for (const k of b.keys) {
-    const was = before.get(k.file);
-    for (const r of was ? keyReasons(was, k, base, now) : [`new test file ${k.file}`]) if (r !== "shared") reasons.add(r);
-  }
-  for (const p of sharedMoved) reasons.add(`shared ${p}`);
-  for (const k of a.keys) if (!b.keys.some((x) => x.file === k.file)) reasons.add(`test file gone ${k.file}`);
-  return { same: false, reasons: [...reasons].sort() };
+  return { same: false, reasons: keyReach(base, now, a.keys, b.keys, { sharedOut: notReadByLogCheck }).reasons };
 }
 
 /**
@@ -743,24 +814,48 @@ export function logCheckFileKeys(tree: Tree, graph = new ImportGraph(tree)): Map
   return new Map(logCheckKey(tree, graph).keys.map((k) => [k.file, `logcheck:${createHash("sha256").update(`${k.key}\n${reads}`).digest("hex").slice(0, 32)}`]));
 }
 
+/**
+ * --changed's lines: how many test files' keys differ, the reasons by kind (a closure file by its package or folder, a
+ * new file, the rest as they are), and with `list` the files, with `why` each file's own reasons (keyReach).
+ */
+export function changedLines(byFile: ReadonlyMap<string, readonly string[]>, files: number, a: string, b: string, o: { readonly list?: boolean; readonly why?: boolean } = {}): string[] {
+  const kinds = new Map<string, number>();
+  const kindOf = (x: string) => (x.startsWith("closure ") ? `closure ${x.slice(8).split("/").slice(0, 2).join("/")}` : x.startsWith("new test file ") ? "new file" : x);
+  for (const reasons of byFile.values()) for (const k of new Set(reasons.map(kindOf))) kinds.set(k, (kinds.get(k) ?? 0) + 1);
+  const out = [`${[...byFile.keys()].filter((f) => !byFile.get(f)?.[0]?.startsWith("test file gone ")).length} of ${files} test files' inputs differ between ${a} and ${b}`];
+  for (const [k, n] of [...kinds].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))) out.push(`  ${String(n).padStart(4)}  ${k}`);
+  if (o.why) for (const [f, reasons] of [...byFile].sort((x, y) => x[0].localeCompare(y[0]))) out.push(`  ${f}: ${reasons.join(", ")}`);
+  else if (o.list) for (const f of [...byFile.keys()].sort()) out.push(`  ${f}`);
+  return out;
+}
+
 /** --log-reach's lines. */
 export function logReachLines(r: ReturnType<typeof logReach>, since: string, at: string): string[] {
   if (r.same) return [`log reach: none: the pending logs' check reads the same inputs at ${at} as at ${since} (tests/slow/logs-pending-*: their closures name by name, the shared inputs, the folders they read; snapshots' outputs left out): snapshots:update copies their files from a kept run of these inputs, and premerge reuses a pass at their keys`];
   return [`log reach: the change reaches the pending logs' check (${r.reasons.length} reason(s)): snapshots:update runs its pending step`, ...r.reasons.slice(0, 30).map((x) => `  ${x}`), ...(r.reasons.length > 30 ? [`  … ${r.reasons.length - 30} more`] : [])];
 }
 
-/** Why two keys of a file differ: the closure files whose blob changed or that joined/left, the shared inputs, the folders. */
-export function keyReasons(a: InputKey, b: InputKey, ta: Tree, tb: Tree): string[] {
+/**
+ * Why two keys of a file differ: the closure files whose blob changed or that joined/left, the shared inputs by path
+ * (`sharedOut`: those the keys leave out), the folders, tests/snapshots' files where the keys read it file by file
+ * (`snapshot <path>`), and the scanned trees (`scan <prefix>`).
+ */
+export function keyReasons(a: InputKey, b: InputKey, ta: Tree, tb: Tree, opts: { readonly sharedOut?: (path: string) => boolean } = {}): string[] {
   const out: string[] = [];
   const all = new Set([...a.closure, ...b.closure]);
   for (const f of all) if (ta.blobs.get(f) !== tb.blobs.get(f) || a.closure.includes(f) !== b.closure.includes(f)) out.push(`closure ${f}`);
-  const sa = sharedLines(ta).join("\n");
-  if (sa !== sharedLines(tb).join("\n")) out.push("shared");
+  const shared = (t: Tree) => new Set(sharedLines(t).filter((l) => !(opts.sharedOut?.(l.slice(0, l.lastIndexOf(":"))) ?? false)));
+  const [sa, sb] = [shared(ta), shared(tb)];
+  for (const p of new Set([...sa].filter((l) => !sb.has(l)).concat([...sb].filter((l) => !sa.has(l))).map((l) => l.slice(0, l.lastIndexOf(":"))))) out.push(`shared ${p}`);
   const id = (t: Tree, d: string) => t.folders.get(d) ?? t.blobOf(d);
-  for (const d of new Set([...a.folders, ...b.folders])) if (id(ta, d) !== id(tb, d) || a.folders.includes(d) !== b.folders.includes(d)) out.push(`folder ${d}`);
+  for (const d of new Set([...a.folders, ...b.folders])) {
+    if (d === SNAPSHOT_DIR && a.snapshots && b.snapshots && a.folders.includes(d) && b.folders.includes(d)) {
+      for (const s of new Set([...a.snapshots, ...b.snapshots])) if (ta.blobOf(s) !== tb.blobOf(s) || a.snapshots.includes(s) !== b.snapshots.includes(s)) out.push(`snapshot ${s}`);
+    } else if (id(ta, d) !== id(tb, d) || a.folders.includes(d) !== b.folders.includes(d) || (d === SNAPSHOT_DIR && (a.snapshots === undefined) !== (b.snapshots === undefined))) out.push(`folder ${d}`);
+  }
+  for (const p of new Set([...(a.scans ?? []), ...(b.scans ?? [])])) if (ta.blobOf(p.replace(/\/$/, "")) !== tb.blobOf(p.replace(/\/$/, "")) || (a.scans ?? []).includes(p) !== (b.scans ?? []).includes(p)) out.push(`scan ${p}`);
   const md = (t: Tree) => [...t.blobs].filter(([p]) => !p.includes("/") && p.endsWith(".md")).map(([p, x]) => `${p}:${x}`).sort().join("\n");
   if (b.folders.includes("docs") && md(ta) !== md(tb)) out.push("top-level *.md");
-  for (const p of SOURCE_SCANS.get(b.file) ?? []) if (ta.blobOf(p.replace(/\/$/, "")) !== tb.blobOf(p.replace(/\/$/, ""))) out.push(`scan ${p}`);
   return out;
 }
 
@@ -884,20 +979,10 @@ async function main(argv: readonly string[]): Promise<number> {
     if (!a || !b) throw new Error("--changed takes two refs");
     const [ta, tb] = [treeAt(a), treeAt(b)];
     const files = suiteFiles(tb, suite);
-    const ka = new Map(inputKeys(ta, files.filter((f) => ta.blobs.has(f))).map((k) => [k.file, k]));
+    const ka = inputKeys(ta, files.filter((f) => ta.blobs.has(f)));
     const kb = inputKeys(tb, files);
-    const kinds = new Map<string, number>();
-    const changed: string[] = [];
-    for (const k of kb) {
-      const was = ka.get(k.file);
-      if (was && was.key === k.key) continue;
-      changed.push(k.file);
-      const reasons = was ? keyReasons(was, k, ta, tb) : ["new file"];
-      for (const r of new Set(reasons.map((x) => (x.startsWith("closure ") ? `closure ${x.slice(8).split("/").slice(0, 2).join("/")}` : x)))) kinds.set(r, (kinds.get(r) ?? 0) + 1);
-    }
-    process.stdout.write(`${changed.length} of ${files.length} test files' inputs differ between ${a} and ${b}\n`);
-    for (const [k, n] of [...kinds].sort((x, y) => y[1] - x[1])) process.stdout.write(`  ${String(n).padStart(4)}  ${k}\n`);
-    if (argv.includes("--list")) for (const f of changed) process.stdout.write(`  ${f}\n`);
+    const r = keyReach(ta, tb, ka, kb);
+    for (const l of changedLines(r.byFile, files.length, a, b, { list: argv.includes("--list"), why: argv.includes("--why") })) process.stdout.write(l + "\n");
     return 0;
   }
   if (argv.includes("--merge")) {

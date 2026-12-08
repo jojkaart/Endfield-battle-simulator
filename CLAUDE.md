@@ -306,7 +306,10 @@ the lock: every test file's functions, CPU ×1.40)), name by
 name through the barrels, the source-scan tests (fixture-data,
 assumption-readers, doc-links) by the trees they scan, and `--changed
 <a> <b>` names the test files
-premerge at b runs again after a pass at a: premerge runs only the
+premerge at b runs again after a pass at a (`--why`: each file's
+reasons, test-inputs.ts keyReach; a key reads tests/snapshots as the
+files its closure names, snapshotReads, the folder whole where a file
+lists it or builds a path there, round 62): premerge runs only the
 files whose inputs changed since one passed, `--no-reuse` all, and
 snapshots:update puts back a kept run whose inputs match, and copies
 the pending logs' and hold-outs' files from a kept run whose pending
@@ -380,18 +383,28 @@ objective across starts, `efsim rules --compare`'s words, from `rules
 --per-seed`; `npm run measure -- --with-smoke --with-team-ab <ref>` runs smoke
 and team-ab after the measure inside its one lock ticket at its pinned
 code (`--with-team-ab-variant <id>=<r>`, repeatable: team-ab --variant
-in the same ticket; `npm run smoke -- --at <ref>` alone), and `with-lock --status`
+in the same ticket; `npm run smoke -- --at <ref>` alone; `--with-named-tests`:
+the test files naming the logs the run moved and those naming what the
+change changed, smoke --only-named --moved-from <its folder>, its
+EFSIM-DONE line naming the failing files, round 62), and `with-lock --status`
 names a ticket another of the worktree's makes redundant). Rules lists
 against each other on one tree: `efsim rules <scenario> <a.rules.json>
 <b.rules.json>…` (or a folder; `--priorities`: one list under each
-combo priority order): 32 common seeds from 1001 and both starts in
+combo priority order; `--variant <id>=<r>[,…]` and `--scenario-variant
+<file>`, repeatable: every list under a reading or on a scenario, a
+gear loadout, too, each case paired against the first; `--json`: the
+per-seed rows, and with one list the report's RulesRecord, which
+team-ab reads): 32 common seeds from 1001 and both starts in
 one batch, the paired change ± se against the first list by start and
 on the objective; the fight a list plays is engine `rulesFight` (300 s,
 no rotation), never an example's 60 s; `rules --format` (and the
-searches' `--out`) writes a list in the examples' form (a guided `--out` leaves out a rule that never fired:
-a kept set move can be a deletion, round 61's Kay team rule 7; a kept edit goes into examples/ only after
-`efsim rules <scenario> <old> <new> --first-seed 2001 --seeds 48` agrees: round 61's Estella edit lost on
-fresh seeds; `efsim search --assume <id>=<r>` searches a timeline under a reading). team-ab's default teams are every examples/ team
+searches' `--out`) writes a list in the examples' form (a guided run
+ends with what `--out` carries against the input list, rule by rule, a
+kept edit whose own rule `--out` left out as never fired named as a
+deletion (round 61's Kay team rule 7), and writes `--out` only when the
+list wins on 48 seeds from 2001 (`--verify-seeds`), else
+`<out>.unconfirmed`, its rounds' lists in `<out>.partial`; round 62;
+`efsim search --assume <id>=<r>` searches a timeline under a reading). team-ab's default teams are every examples/ team
 with a rules file (four: Estella, Ink Melt, Typhoeus-Kay,
 Typhoeus-Perlica; a `--team` that leaves out one whose kits changed says
 so). A
@@ -435,7 +448,9 @@ situation})`: a build's EvalContext; a test's development fixture by its
 short id: tests/helpers/fixtures.ts devFixture; a kit test plays a
 rotation through tests/helpers/rotation.ts playRotation: the step that
 can't start, and the readings it plays under, an engine rule's refusal,
-not the kit's); a test file's split: `node scripts/split-tests.ts <src>
+not the kit's; it reads an example only relative to the cast it checks,
+never at a fixed frame of a rotation a search may replace, round 61's
+kit-camille); a test file's split: `node scripts/split-tests.ts <src>
 --to <dest> <title substring>… [--dry-run]` (the describes' statements
 go along, relative paths are rewritten for the new folder, both halves
 pruned, the test count kept; round 58); after a hand split, `npm run
@@ -522,10 +537,17 @@ instead of chained measures (each also against the same code without it;
 `--only-decided <KIND[:detail]>,…`: the variant only on the logs whose
 plain run has those decisions; an order rule inside a frame:
 `ORDER:tiered`, scripts/order-meets.ts),
-(a totals-only rule's variant still replays every log: snapshotentry.ts
-entryOfCheck takes a check, and scripts/probes/totals/cross-tree-entry.ts
-showed a variant tree's entryOfCheck on the plain tree's check gives the
-variant's own entry; the worker job is carried),
+(a code variant whose differing declarations only the totals read, by
+scripts/measure-totals.ts totalsOnly: every differing file a .ts under
+packages/{logs,engine,data}/src and no changed declaration that runs
+reachable from composeCheck or the worker's calls but through
+TOTALS_SIDE's, takes the `totals` job: one replay and check per log on
+the plain tree, each such variant's entryOfCheck, engineReport, whiffs,
+leave-outs and bias on it (scripts/measure-jobs/totals.ts, round 62);
+measure says which variants it routed and why the others weren't, and
+`--no-totals-job` replays each; `node scripts/measure-totals.ts <plain>
+<variant>` gives the verdict alone; identity's `--worker` checks a
+totals answer against the entry job's),
 `--split files|commits|hunks` for which part of a batch moved which log
 (no `--base`: HEAD for a working tree with changes, the merge base with
 main for a clean one, refused on main's commit; a variant run prints the logs whose hidden holds it placed again, with the dropped bounds inside a Stagger
@@ -554,8 +576,10 @@ keeps one: the way to measure a change in another agent's files;
 measured and dropped keeps its diff in [docs/tried/](docs/tried/README.md);
 a change near a random kit (a `choose` or `chance` trigger) shifts the
 replay's rolls: where the log decides them they come from it (choices.ts,
-`loggedChoices`), otherwise check a surprising loss at another replay seed
-before dropping it;
+`loggedChoices`; `efsim kit <op> --chooses`: each choose decided by the
+log's `cast` or `tick`, or `rolls`, choices.ts chooseDecisions, and `npm
+run lint:changed` prints a changed kit's rolling ones), otherwise check a
+surprising loss at another replay seed before dropping it;
 before measuring a rule change, `node scripts/tried.ts --touching
 <file>[:<function>]` lists the tried diffs that touch it, and `node
 scripts/tried.ts new <slug> -- <files>` keeps one (`node scripts/tried.ts
@@ -606,7 +630,8 @@ scripts/probes/rossi/combo-crit-holds.ts` (an unlisted own buff's windows
 read from its holder's crit hits' damage, against rules of which stops
 hold it: the template for another unlisted buff), `clock --kit-buff
 owner:id [fixture…] --by-damage` (an unlisted buff's end from its
-holder's damage, against the replay's; `--verbose` each hit;
+holder's damage, against the replay's, each bracket's hit named by its
+cast or trigger, damageclock.ts castOfHit; `--verbose` each hit;
 BuffReplay.kitWindows takes `owner:id`, KitBuffKey, and throws on an id
 alone), `clocks`
 (each clock's lateness by stop kind; `--fit`: per combo, per episode or
@@ -628,7 +653,8 @@ placed from, flagged when not its own hits'; `--kept-from <ref>` here, in `gates
 and in `decisions` (round 60): that commit's kept records, nothing replayed, no
 lock, after `npm run measure -- --at <ref>`; a view at a tree whose code kept
 none names the newest commit among HEAD and its 29 ancestors whose code did
-(measuredrecords.ts keptElsewhere), before the lock's queue too;
+(measuredrecords.ts keptElsewhere; smoke's moved logs walk the same
+way: answercache.ts nearestKeptCommit, round 62), before the lock's queue too;
 `scripts/probes/resources/ultimates.ts` one log's detail; this view,
 `gates` and the bias probe read a log's record from measure's answers
 at this code and readings, no replay: after `npm run measure`, `--all`
@@ -730,7 +756,9 @@ GateWindow.stretch, a source-less opening named `forced` or by its
 trigger; each opening's trigger is TimelineState.comboWindow `by`, and
 the battle event behind it `event` (WindowOpener: type, kind, what,
 operator, forced; on its WindowEvent too; windowhistory.ts openerWords;
-STATE_KEY leaves it out);
+STATE_KEY leaves it out; printed as "event: …" by `replay --windows`,
+`gates` (per operator "windows by opening event", `--windows-in-cooldown`)
+and `decisions`' OPENER lines);
 a window replayCast opened for a press that found it shut carries
 TimelineState.comboWindow.forced, a mark STATE_KEY leaves out) and used, judged at print time;
 `--kept-from` says when a record module differs from the tree;
@@ -750,7 +778,11 @@ decide: measure names the moved logs whose rolls a change re-dealt),
 `efsim gamedata text <operator|id>` (an entry's texts in English),
 `totals --side log|replay --several` (the several-target fights' own
 ranking),
-`totals --all --side log|replay` (what is still one-sided), `efsim
+`totals --all --side log|replay` (what is still one-sided), `totals
+--all --operator <op> --by event [--match <regex>=<label>]` (an
+operator's matched, replay-only and log-only hits by logged event or a
+class of her kit's keys, summed over the fights from the cache;
+onesided.ts oneSidedByEvent; `--json` a row each), `efsim
 gamedata curve <id> --frame n` (a dilation's curve), `gamedata dilations
 --targeted` (every BuffData TimeDilationAction with its targets),
 `zmdlogs buffs --buff <re>` (each listed buff's kit buffs, their zones
@@ -774,7 +806,9 @@ close and its failed conditions: packages/logs/src/twins.ts `TWIN_RULES`),
 --why-kept` (per kept tail, the replay with it cut: which logged hits
 lose their landing, those first, LOST; `--top n`, 0 all), `hits <fixture…> --layers <owner:id>` (a layered kit
 buff: the log's count, the replay's, the value's; `--by-cast`: per
-consuming cast; "listing n": read from the listing), `statuses <fixture>
+consuming cast; "listing n": read from the listing, "kit k": the
+replay's kit windows of the buff at the hit, hitexport.ts
+withKitLayers), `statuses <fixture>
 --inflictions` (a stack's arrival per target), `statuses --controls
 <fixture…|--all>` (each control status, and whether it froze), `hits
 <fixture…> --targets` (the check's target against the replay's),
@@ -834,7 +868,8 @@ cast's own landing; TAILCUT detail `whiff`: a cut whose later landings
 whiff, BuffReplay.tailCuts `whiff`), `node scripts/cli-ab.ts <ref> --hits-zones <fixture>`
 (which kit buff moved each hit), `followups
 <fixture…|--all> --operator <op>` (a kit trigger's own landings against
-the events that fired them; a watched trigger's refusals,
+the events that fired them; `--json` a record each, paired, replay-only
+or log-only, followupsview.ts FollowUpRecord; a watched trigger's refusals,
 ReplayProbe.refusals → TimelineScenario.watchTriggers: LOGONLY lines
 print `refused: …`), `holds <fixture> --steps <from>-<to>` (the
 hidden holds' per-frame steps); `efsim gamedata enemy <enemy|fixture>`
@@ -1254,11 +1289,15 @@ complex to verify"):
   <command>` (it reads the tree when its turn comes: `--at
   HEAD|worktree|<ref> [--patch f]` runs the command in an at-commit copy
   made at queue time, removed after; relative paths in the command are
-  the copy's: a git-ignored file it names (a scratch/ script) is copied
-  in at queue time, one the commit lacks refused before the queue; `--history [hours]`: what the queue's waits were spent
+  the copy's: a git-ignored file or folder it names (a scratch/ script,
+  scratch/r61/), and the git-ignored paths a git-ignored JSON file of it
+  names, are copied in at queue time (a path in a script's own code
+  isn't: give it absolute), one the commit lacks refused before the queue; `--history [hours]`: what the queue's waits were spent
   behind; `--by-kind`: by waiter kind and the kind running meanwhile;
   `--kind single` for a single-threaded job: up to three run
-  side by side; `--workers <n>` for a job of n threads, n of those
+  side by side, and one of one thread expected under 10 min (`--expect
+  <min>`, else its recorded runs) runs as a short job in the side lane,
+  beside a long job (round 62); `--workers <n>` for a job of n threads, n of those
   slots, so single jobs run beside it; a holder past its estimate shows
   "overdue" in `--status`; a short job runs beside one other short job only once
   that one is past 3× its estimate), one job per wrap, never a batch script, never inside

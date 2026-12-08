@@ -19,6 +19,7 @@ import { MADE_RULES, UNLOGGED_ROUNDS, type EarlyCast } from "./replayrun.ts";
 import { lostFacts, type LostFact } from "./lostfacts.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { secondsText as s, shortSkill } from "./labels.ts";
+import { openerWords } from "./windowhistory.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { comboRateBuffs, cooldownSetters, readyAfterCast, setterWords } from "./cooldownsview.ts";
 
@@ -215,7 +216,7 @@ export function replayDecisions(data: GameData, replay: BuffReplay, fx?: LogFixt
       out.push({ t: msOf(j.frame), kind: "JUMPDROP", operator: m.cast.operator, text: `${who(m.cast.operator)} ${shortSkill(m.skillId)} (made at ${s(msOf(m.frame))}): its jump ${j.from} → ${j.to} dropped, the logged landing(s) ${at} in the part it skips (a shared key's other path, or its condition read otherwise in the game)${pathWords(j.path)}` });
     }
     // A combo whose window an opener logged inside its own slow-down opened (replayrun.ts openerAhead).
-    for (const o of m.openers ?? []) out.push({ t: msOf(m.frame), kind: "OPENER", operator: m.cast.operator, text: `${who(m.cast.operator)} ${shortSkill(m.skillId)} (made at ${s(msOf(m.frame))}): its combo window shut at the press, opened at ${s(msOf(o.frame))} inside its own slow-down: the press took that window (count ${o.count}${o.source ? `, ${o.source}` : ", no source"}; openerAhead)` });
+    for (const o of m.openers ?? []) out.push({ t: msOf(m.frame), kind: "OPENER", operator: m.cast.operator, text: `${who(m.cast.operator)} ${shortSkill(m.skillId)} (made at ${s(msOf(m.frame))}): its combo window shut at the press, opened at ${s(msOf(o.frame))} inside its own slow-down: the press took that window (count ${o.count}${o.source ? `, ${o.source}` : ", no source"}${o.event ? `; event: ${openerWords({ event: o.event }, who, m.cast.operator)}` : ""}; openerAhead)` });
     // Made before the replay's own cooldown had it ready (replayrun.ts cooldownEarly; round 24, the combo-openers
     // report point 2): how early, the last cast's cooldown, and how far readyAt moved from it since (the world's holds
     // push it, a reduction pulls it in, a cooldown group's cast sets it). Counted by the cast's kind.

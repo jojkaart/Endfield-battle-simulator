@@ -171,11 +171,16 @@ const REACH_SEEN_MS = 15000;
 /** How far from the logged tick (frames) the replay's tick may be: under half her ticks' least logged gap, 3.0 s. */
 const REACH_SLACK_FRAMES = 40;
 
-function reachChoices(fx: LogFixture, owner: string, kit: OperatorKit, t: KitTrigger): LoggedChoice[] {
-  if (t.on.event !== "buffTick") return [];
+/**
+ * A tick trigger's reach chooses the log can decide (reachChoices, without a fixture): the tick buff's logged cast
+ * event, each choose with a team, a controlled and a no-heal option (their places), and the game buffs the owner's heals
+ * give the healed operator; else why not.
+ */
+function reachSetup(kit: Pick<OperatorKit, "buffs" | "triggers">, t: KitTrigger): { readonly loggedAs: string; readonly chooses: readonly { readonly place: readonly number[]; readonly team: number; readonly controlled: number; readonly none: number }[]; readonly shown: ReadonlySet<string> } | { readonly not: string } {
+  if (t.on.event !== "buffTick") return { not: "not a tick trigger" };
   const tickBuff = t.on.buff;
   const loggedAs = kit.buffs.find((b) => b.id === tickBuff)?.ticksLoggedAs;
-  if (!loggedAs) return [];
+  if (!loggedAs) return { not: `its tick buff ${tickBuff} has no ticksLoggedAs (the log records no event per tick)` };
   const reachOf = (o: ChooseOption): "team" | "controlled" | "none" | undefined => {
     const targets = new Set(allActions(o.do).flatMap((a) => (a.kind === "heal" ? [a.target] : [])));
     return targets.size === 0 ? "none" : targets.size === 1 && (targets.has("team") || targets.has("controlled")) ? ([...targets][0] as "team" | "controlled") : undefined;
@@ -185,10 +190,17 @@ function reachChoices(fx: LogFixture, owner: string, kit: OperatorKit, t: KitTri
     const at = (r: string) => reach.indexOf(r as "team");
     return at("team") >= 0 && at("controlled") >= 0 && at("none") >= 0 ? [{ place: ch.place, team: at("team"), controlled: at("controlled"), none: at("none") }] : [];
   });
-  if (chooses.length === 0) return [];
+  if (chooses.length === 0) return { not: "no choose of a team heal, a controlled operator's heal and none (the reach the listing tells)" };
   // The game buffs the owner's heals give the healed operator.
   const shown = new Set(kit.triggers.flatMap((h) => (h.on.event === "heal" ? allActions(h.do).flatMap((a) => (a.kind === "buff" && a.to === "eventSubject" ? [kit.buffs.find((b) => b.id === a.buff)?.gameBuff ?? ""] : [])) : [])).filter((g) => g !== ""));
-  if (shown.size === 0) return [];
+  if (shown.size === 0) return { not: "no heal trigger of the owner's gives the healed operator a game buff the log lists" };
+  return { loggedAs, chooses, shown };
+}
+
+function reachChoices(fx: LogFixture, owner: string, kit: OperatorKit, t: KitTrigger): LoggedChoice[] {
+  const setup = reachSetup(kit, t);
+  if ("not" in setup) return [];
+  const { loggedAs, chooses, shown } = setup;
   const teammates = fx.team.map((m) => m.operator).filter((o) => o !== owner);
   const sinces = new Map(teammates.map((o) => [o, fx.hits.filter((h) => h.operator === o).flatMap((h) => h.effects.filter((e) => shown.has(e.buff) && e.since !== undefined).map((e) => e.since as number))]));
   // A log that lists none of them (1d9198480e75: none of her buffs) shows nothing.
@@ -205,6 +217,63 @@ function reachChoices(fx: LogFixture, owner: string, kit: OperatorKit, t: KitTri
     for (const ch of chooses) out.push({ owner, trigger: t.id, place: ch.place, from: frame - REACH_SLACK_FRAMES, to: frame + REACH_SLACK_FRAMES, option: gained >= 2 ? ch.team : gained === 1 ? ch.controlled : ch.none });
   }
   return out;
+}
+
+/**
+ * Whether the log check decides a kit `choose` from the log or it rolls (the round-61-liino report point 1: a choose on
+ * a tick trigger rolled, and its outcomes' kit buffs, clocks of the hidden holds, moved 22 logs before a word said so):
+ * `cast`: a cast trigger's top-level choose with an option whose hits (or the hits a stack it gains gates) are logged
+ * events, read per press by loggedChoices; `tick`: a tick trigger's reach choose read from the listing (reachChoices,
+ * where a teammate's listing shows it; a tick no teammate shows still rolls); `rolls`: any other, on the replay's
+ * chance stream. The same tests loggedChoices makes, without a fixture: whether a fight's log has the evidence is the
+ * fight's.
+ */
+export interface ChooseDecision {
+  readonly trigger: string;
+  /** The choose's place in the trigger's actions (`do[2]`, `do[1].options[0].do[0]`). */
+  readonly where: string;
+  readonly decided: "cast" | "tick" | "rolls";
+  readonly why: string;
+}
+
+/** What a rolling choose costs the log check, for the lines that print one (efsim kit, lint:changed). */
+export const ROLLS_WORDS = "rolls in the log check (the replay's chance stream): its outcomes' kit buffs become clocks of the hidden holds and its draws move with any change before them (measure's \"Rolls the log doesn't decide\"): make it log-decided first, or measure it knowing so";
+
+/** Every `choose` of a kit trigger (nested ones too) with whether the log decides it (ChooseDecision). */
+export function chooseDecisions(kit: Pick<OperatorKit, "buffs" | "triggers">, t: KitTrigger): ChooseDecision[] {
+  const out: ChooseDecision[] = [];
+  const walk = (actions: readonly TriggerAction[], at: string, top: boolean) =>
+    actions.forEach((a, i) => {
+      const where = `${at}[${i}]`;
+      if (a.kind !== "choose") return;
+      out.push({ trigger: t.id, where, ...decide(top ? i : undefined) });
+      a.options.forEach((o, j) => walk(o.do, `${where}.options[${j}].do`, false));
+    });
+  const decide = (top: number | undefined): Pick<ChooseDecision, "decided" | "why"> => {
+    if (top === undefined) return { decided: "rolls", why: "a choose inside another choose's option: loggedChoices reads a trigger's top-level chooses only" };
+    if (t.on.event === "cast" && t.on.skills?.length) {
+      // loggedChoices' evidence: an option's own hits' events, else the hits a stack it gains gates; it decides every
+      // top-level choose of the trigger once any option of any of them has some.
+      const shows = (o: ChooseOption) => directEvents(o).size > 0 || gainedStacks(o).some((s) => gatedEvents(kit.triggers, t, s).size > 0);
+      const ch = choosesOf(t).find((c) => c.place[0] === top);
+      if (!choosesOf(t).some((c) => c.options.some(shows))) return { decided: "rolls", why: "a cast trigger whose chooses' options log no hit of their own (nor gain a stack whose gated hits are logged): no hit tells an outcome" };
+      if ((ch?.options ?? []).some(shows)) return { decided: "cast", why: "the log decides it: per press of its skill, the option whose hits the operator's logged hits after the cast event show (choices.ts loggedChoices)" };
+      return { decided: "cast", why: "the log decides it as its first option on every press (no option of it logs a hit, so loggedChoices takes the first without hits, the trigger's other chooses giving the evidence)" };
+    }
+    if (t.on.event === "buffTick") {
+      const setup = reachSetup(kit, t);
+      if ("not" in setup) return { decided: "rolls", why: `a tick trigger's choose the listing can't tell: ${setup.not}` };
+      return setup.chooses.some((c) => c.place[0] === top) ? { decided: "tick", why: `the log decides it where a teammate's listed ${[...setup.shown].join(", ")} starts after a logged ${setup.loggedAs} (choices.ts reachChoices); a tick no teammate shows rolls` } : { decided: "rolls", why: "a tick trigger's choose that isn't a team, controlled or no-heal reach" };
+    }
+    return { decided: "rolls", why: `a trigger on ${t.on.event}: loggedChoices reads only a cast trigger's chooses and a logged tick's reach` };
+  };
+  walk(t.do, "do", true);
+  return out;
+}
+
+/** A ChooseDecision as a line: where, whether the log decides it, why. */
+export function chooseDecisionLine(d: ChooseDecision): string {
+  return `${d.trigger} ${d.where}: ${d.decided === "rolls" ? `${ROLLS_WORDS} (${d.why})` : `log-decided (${d.decided}): ${d.why}`}`;
 }
 
 // A logged fight's pickups (round 32, Kay's touch salvages, G1). A pickup is a kit trigger on TriggerOn `pickup` (since

@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { FPS } from "@efsim/engine";
-import { logBuffReplay, readLogFixture } from "@efsim/cli";
+import { logBuffReplay, readLogFixture, replayDecisions } from "@efsim/cli";
 
 const data = loadGameData();
 const fixture = (name: string) => readLogFixture(new URL(`../fixtures/${name}`, import.meta.url).pathname);
@@ -15,8 +15,10 @@ describe("a combo's window opened inside its own slow-down (openerAhead)", () =>
     const fx = fixture("pending/zmdlogs-8f3215963333.json");
     const { replay } = logBuffReplay(data, fx);
     const made = replay.made.find((m) => m.cast.operator === "chr_0028_wulfa" && m.cast.kind === "combo" && Math.abs(m.frame - frameOf(82.9)) <= 1);
-    expect(made?.openers).toEqual([{ frame: expect.any(Number), count: 1, source: "cryst infliction" }]);
+    // Its battle event too (the backlog-after-round-60 point 4): Estella's Cryo infliction.
+    expect(made?.openers).toEqual([{ frame: expect.any(Number), count: 1, source: "cryst infliction", event: expect.objectContaining({ operator: "chr_0021_whiten" }) }]);
     expect(made?.openers?.[0]?.frame).toBeGreaterThan(made?.frame ?? Infinity);
+    expect(replayDecisions(data, replay, fx).filter((d) => d.kind === "OPENER").map((d) => d.text)).toContainEqual(expect.stringMatching(/^Rossi combo_2_skill .*\(count 1, cryst infliction; event: inflicted cryst by Estella; openerAhead\)$/));
     expect(replay.castFlags.filter((x) => x.kind === "inside" && x.cast.operator === "chr_0028_wulfa" && Math.abs(x.frame - frameOf(82.9)) <= 1)).toEqual([]);
     // The opener stays where the log has it: Estella's projectile at 83.34 s.
     const projectile = fx.hits.find((h) => h.t === 83341 && h.operator === "chr_0021_whiten");

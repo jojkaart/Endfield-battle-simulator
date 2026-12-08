@@ -457,6 +457,28 @@ export function recordedMs(history: readonly Past[], key: string): number | unde
   return runs.length ? (runs[Math.floor((runs.length - 1) / 2)] as number) : undefined;
 }
 
+/** A single-threaded job expected to run less than this goes in the side lane as a short job (singleLane). */
+export const SIDE_SINGLE_MS = 10 * 60_000;
+
+/**
+ * The lane of a single-threaded job of one thread (with-lock `--kind single`; round 62, the backlog-after-round-60
+ * point 3, the lead's decision: round 57's dozen scoring tickets of a few minutes each spent most of their time behind
+ * premerges and half-hour suites, since single jobs share only the main lane): one whose estimate is under
+ * SIDE_SINGLE_MS runs as a short job, in the side lane beside a long job. Its estimate: the minutes it declares
+ * (with-lock --expect), else the median of its label's recorded runs as a single or a short job; none (a first run)
+ * keeps it a single job. A job of several threads (--workers n > 1) stays one: beside a long job it would
+ * oversubscribe the cores.
+ */
+export function singleLane(history: readonly Past[], label: string, workers: number | undefined, declared?: number): { readonly kind: "short" | "single"; readonly expected?: number; readonly why: string } {
+  if ((workers ?? 1) > 1) return { kind: "single", why: `${workers} threads: the main lane's single slots` };
+  const recorded = recordedMs(history, `single:${label}`) ?? recordedMs(history, `short:${label}`);
+  const expected = declared ?? recorded;
+  const min = (ms: number) => `${Math.max(1, Math.round(ms / 60_000))} min`;
+  if (expected === undefined) return { kind: "single", why: `no recorded run of ${label} and no --expect: a single job in the main lane` };
+  const from = declared !== undefined ? "declared (--expect)" : `the median of ${label}'s recorded runs`;
+  return expected < SIDE_SINGLE_MS ? { kind: "short", expected, why: `expected ~${min(expected)} (${from}), under ${min(SIDE_SINGLE_MS)}: a short job in the side lane, beside a long job` } : { kind: "single", expected, why: `expected ~${min(expected)} (${from}): a single job in the main lane` };
+}
+
 /** This repository's lock history (the last 500 runs), [] without a lock file. */
 export function lockHistory(): Past[] {
   if (process.env.EFSIM_TEST_LOCK_FILE) return readHistory(process.env.EFSIM_TEST_LOCK_FILE);

@@ -5,16 +5,17 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { effectiveKit, type GameData } from "@efsim/engine";
+import { effectiveKit, FPS, type GameData } from "@efsim/engine";
 import { fixtureTiming, formatTimingReport } from "./bufftiming.ts";
-import { exportHits, exportHitsParallel, filterRecords, formatRecord, layerCastLines, layerLines, layerRows, recordChanges, targetDisagreements, zoneDifference, type HitRecord } from "./hitexport.ts";
+import { exportHits, exportHitsParallel, filterRecords, formatRecord, layerCastLines, layerLines, layerRows, recordChanges, targetDisagreements, withKitLayers, zoneDifference, type HitRecord } from "./hitexport.ts";
 import { checkLog, engineHits, engineReport, findScales, formatLogCheck, formatSimulatedLog, impliedScales, logBuffReplay, offsetExplanations, simulateLog } from "./logcheck.ts";
 import { allVersionsCacheKey, mainCheckoutOf, operatorId, REPO_ROOT } from "@efsim/data";
 import { fixtureData } from "./fixturedata.ts";
 import { isMultiTarget, listLogs, LOG_DIRS, logFixtureFiles, readLogFixture, readLogSplit, resolveFixture, resolveFixtures, shortId } from "./logs.ts";
 import { castsView, differencesReport, groupsReport, replayView, staggerRuns, staggerSummary, staggerView, totalsAllView, totalsKindsView, type CastsFilter, type ReplayViewFilter, type TotalsGroup } from "./views.ts";
 import { stageFight, type TotalsShares } from "./enginecheck.ts";
-import type { OneSided } from "./onesided.ts";
+import { oneSidedByEvent, oneSidedByEventLines, type EventClass, type OneSided } from "./onesided.ts";
+import { shortSkill } from "./labels.ts";
 import { snapshotEntry } from "./snapshotentry.ts";
 import type { LogFixture } from "./zmdlogs.ts";
 import { BUILD_PAIR_TOLERANCE, buildChanges, fitBuild, weaponLevelsAllowed, type BuildCandidate } from "./buildfit.ts";
@@ -155,7 +156,25 @@ export async function hitsReport(data: () => GameData, sel: LogSelection, opts: 
     const def = builds.length ? effectiveKit(data(), builds[0] as (typeof builds)[number])?.buffs.find((d) => d.id === id) : undefined;
     if (!def) throw new Error(`zmdlogs hits --layers ${opts.layers}: no kit buff ${id} of ${owner} in the selected fights' teams (owner:id, efsim kit <operator>)`);
     const gameBuff = def.gameBuff ?? null;
-    const rows = layerRows(filterRecords(records, opts), opts.layers, gameBuff);
+    const read = layerRows(filterRecords(records, opts), opts.layers, gameBuff);
+    // The kit's own count where the check read the listing (the round-61-liino report point 2): one replay per fight
+    // with such a row, its instances of the kit buff at each hit's landing (hitexport.ts withKitLayers).
+    const listingFights = new Set(read.filter((x) => x.replay === 0 && x.listing > 0).map((x) => x.record.fixture));
+    const cap = typeof def.maxStacks === "number" ? def.maxStacks : Infinity;
+    const windows = new Map<string, readonly { start: number; end: number }[]>();
+    for (const file of files) {
+      if (![...listingFights].some((f) => basename(f) === basename(file))) continue;
+      opts.progress(`zmdlogs hits --layers: the kit's own count in ${basename(file)} (a replay)`);
+      const fx = readLogFixture(file);
+      const { replay } = logBuffReplay(data(), fx, { assume });
+      for (const b of fx.team) windows.set(`${basename(file)}\u0000${b.operator}`, replay.kitWindows(opts.layers, b.operator));
+    }
+    const rows = withKitLayers(read, (r) => {
+      const ws = windows.get(`${basename(r.fixture)}\u0000${r.operator}`);
+      if (!ws) return undefined;
+      const ms = r.landing ? (r.landing.frame * 1000) / FPS : r.t;
+      return Math.min(cap, ws.filter((w) => w.start <= ms && ms < w.end).length);
+    });
     return (opts.byCast ? layerCastLines(rows, opts.layers) : layerLines(rows, opts.layers, gameBuff)).join("\n");
   }
   // --targets: the hits whose check target, replay target and landing disagree, with each fight's replay count.
@@ -457,7 +476,7 @@ export async function boundariesCliReport(data: () => GameData, sel: LogSelectio
  * the fixture are unchanged (as the hit records; not under another reading). Never a hold-out: their aggregates come
  * from measure.
  */
-export async function totalsAllReport(data: () => GameData, sel: LogSelection, opts: { readonly workers: string | undefined; readonly operators?: readonly string[]; readonly top?: number; readonly cache?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly kinds?: boolean; readonly json?: boolean; readonly side?: "log" | "replay"; readonly several?: boolean; readonly skip?: readonly string[]; readonly progress?: (line: string) => void }): Promise<string> {
+export async function totalsAllReport(data: () => GameData, sel: LogSelection, opts: { readonly workers: string | undefined; readonly operators?: readonly string[]; readonly top?: number; readonly cache?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly kinds?: boolean; readonly json?: boolean; readonly side?: "log" | "replay"; readonly several?: boolean; readonly skip?: readonly string[]; readonly byEvent?: boolean; readonly classes?: readonly EventClass[]; readonly progress?: (line: string) => void }): Promise<string> {
   const fights = selectedFiles(sel, "totals").map((f) => ({ file: f, ...fightMarks(readLogFixture(f)) }));
   const { kept, skipped } = skipFights(fights, opts.skip ?? []);
   if (skipped.length) opts.progress?.(`totals: ${skipped.length} fight(s) left out (--skip ${(opts.skip ?? []).join(",")}): ${skipped.map((x) => shortId(fixtureLabel(x.file))).join(", ")}`);
@@ -492,6 +511,16 @@ export async function totalsAllReport(data: () => GameData, sel: LogSelection, o
   // groupOf: the fixture's severalTargets; round 18, the status-pairing report point 4: the views and the scoreboard
   // grouped 9c6e apart).
   const groupOf = (f: string): TotalsGroup => (isMultiTarget(f) ? "multi" : !resolve(f).startsWith(resolve(REPO_ROOT, LOG_DIRS.pending) + "/") ? "verified" : marks.get(f)?.severalTargets ? "targets" : dev.has(fixtureLabel(f).replace(/^zmdlogs-/, "")) ? "development" : "earlier");
+  // --by event (the round-61-arcane report point 1): the one-sided landings and matched hits by operator and logged
+  // event (or class) summed over the fights, from the cached one-sided rows and the fixtures' logged hits; the fights
+  // the by-key ranking leaves out (several targets under one id, multi-target imports) stay out here too.
+  if (opts.byEvent) {
+    const read = files.filter((f) => groupOf(f) !== "multi" && groupOf(f) !== "targets");
+    const rows = oneSidedByEvent(read.map((f) => ({ hits: readLogFixture(f).hits, oneSided: (shares.get(f) as FightTotals).oneSided })), { ...(opts.operators ? { operators: opts.operators } : {}), ...(opts.classes ? { classes: opts.classes } : {}) });
+    if (opts.json) return rows.map((r) => JSON.stringify(r)).join("\n");
+    const short = (k: string) => (k.startsWith("[replay only] ") ? `[replay only] ${shortSkill(k.slice("[replay only] ".length))}` : shortSkill(k));
+    return oneSidedByEventLines(rows, read.length, (op) => data().operators[op]?.name ?? op, short, opts.top ?? 25).join("\n");
+  }
   if (opts.side)
     return oneSidedRanking(data(), files.map((f) => {
       const s = (shares.get(f) as FightTotals).shares;

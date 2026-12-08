@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { awayWindows, engineHits, engineReport, kindsAggregate, kindShares, logBuffReplay, placeHits, totalsKindsView, totalsShares, type LogFixture, type LogHit, type OneSided } from "@efsim/logs";
+import { awayWindows, engineHits, engineReport, kindsAggregate, kindShares, logBuffReplay, oneSidedByEvent, oneSidedByEventLines, parseEventClasses, placeHits, totalsKindsView, totalsShares, type LogFixture, type LogHit, type OneSided } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -120,5 +120,39 @@ describe("the away stretch's leaving edge (enginecheck.ts LEAVING_EDGE_MS, round
     const { totals } = totalsOf(fixture("3aa6ab93bad4"));
     expect(totals.oneSided.some((x) => x.key === "chr_0030_zhuangfy_normal_skill_ult strike_9" && Math.abs(x.t - 45533) < 50)).toBe(false);
     expect(totals.away.leftOut).toBeGreaterThan(0);
+  });
+});
+
+describe("the one-sided landings by operator and event over fights (totals --all --by event, the round-61-arcane report point 1)", () => {
+  const row = (o: Partial<OneSided>): OneSided => ({ side: "replay", operator: "a", t: 0, damage: 10, key: "k", skill: "basic", nature: "kit hit", context: "cast tail", flags: [], ...o });
+  const hit = (event: string, value: number, operator = "a") => ({ operator, event, value });
+  const fights = [
+    { hits: [hit("laser_ult", 100), hit("laser_ult", 100), hit("boom", 50), hit("other", 30, "b")], oneSided: [row({ key: "ultimate_skill laser", damage: 40 }), row({ side: "log", key: "laser_ult", damage: -100 })] },
+    { hits: [hit("laser_ult", 200), hit("boom", 50)], oneSided: [row({ key: "combo_skill laser_final", damage: 20 }), row({ key: "combo_skill early_boom", damage: 5 })] },
+  ];
+
+  it("sums matched, replay-only and log-only hits per operator and key over the fights", () => {
+    const rows = oneSidedByEvent(fights, { operators: ["a"] });
+    const laser = rows.find((r) => r.key === "laser_ult");
+    expect(laser).toMatchObject({ matched: 2, matchedLogged: 300, logOnly: 1, logDamage: 100, fights: 2, logged: 500 });
+    expect(laser?.share).toBeCloseTo(-20);
+    expect(rows.find((r) => r.key === "[replay only] combo_skill early_boom")).toMatchObject({ replayOnly: 1, replayDamage: 5, fights: 1 });
+    expect(rows.some((r) => r.operator === "b")).toBe(false);
+    expect(Math.abs(rows[0]?.share ?? 0)).toBeGreaterThanOrEqual(Math.abs(rows[1]?.share ?? 0));
+  });
+
+  it("sums the keys a --match class names into one labelled row", () => {
+    const classes = parseEventClasses(["laser=lasers", "boom=booms"]);
+    expect(classes.map((c) => c.label)).toEqual(["lasers", "booms"]);
+    expect(() => parseEventClasses(["nolabel"])).toThrow(/regex>=<label>/);
+    const rows = oneSidedByEvent(fights, { operators: ["a"], classes });
+    const lasers = rows.find((r) => r.label === "lasers");
+    expect(lasers).toMatchObject({ matched: 2, replayOnly: 2, replayDamage: 60, logOnly: 1, logDamage: 100 });
+    expect(lasers?.keys).toEqual(["[replay only] combo_skill laser_final", "[replay only] ultimate_skill laser", "laser_ult"]);
+    expect(lasers?.share).toBeCloseTo(-8);
+    expect(rows.find((r) => r.label === "booms")).toMatchObject({ matched: 2, replayOnly: 1, keys: ["[replay only] combo_skill early_boom", "boom"] });
+    const lines = oneSidedByEventLines(rows, 2, (op) => op.toUpperCase(), (k) => k, 1);
+    expect(lines[1]).toMatch(/-8\.00% {2}A \[lasers\]: matched 2, replay only \+12\.00% \(2\), log only -20\.00% \(1\); 2 fight\(s\); keys: /);
+    expect(lines.at(-1)).toMatch(/and 1 more/);
   });
 });

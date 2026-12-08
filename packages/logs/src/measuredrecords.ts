@@ -17,8 +17,7 @@
 import { dirname, join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { existsSync, readFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
-import { answerCache, answerCacheDir, blobId, commitAnswerCache, commitBlobs, commitCodeKey, type AnswerCache } from "./answercache.ts";
+import { answerCache, blobId, commitAnswerCache, commitBlobs, commitsBackWords, KEPT_ANCESTOR_DEPTH, nearestKeptCommit, type AnswerCache } from "./answercache.ts";
 import type { OperatorBias } from "./bias.ts";
 import type { DecisionLine } from "./decisionsview.ts";
 import type { GateRow, GateWindow } from "./gatesview.ts";
@@ -145,8 +144,8 @@ export function keptLine(view: string, kept: number, total: number, from?: strin
   return `${view}: ${kept} of ${total} logs' records${allClause(all)} from measure's kept answers (this code, fixtures and readings), ${total - kept} replayed${kept ? "" : " (none kept: `npm run measure` at this code keeps them, a minute when its answers are cached)"}`;
 }
 
-/** How many commits back keptElsewhere looks (HEAD's ancestors, HEAD itself included). */
-export const KEPT_ELSEWHERE_DEPTH = 30;
+/** How many commits back keptElsewhere looks (HEAD's ancestors, HEAD itself included): answercache.ts KEPT_ANCESTOR_DEPTH. */
+export const KEPT_ELSEWHERE_DEPTH = KEPT_ANCESTOR_DEPTH;
 
 /** A commit whose code measure kept a view's records at (keptElsewhere). */
 export interface KeptElsewhere {
@@ -160,38 +159,28 @@ export interface KeptElsewhere {
  * The newest commit among HEAD and its KEPT_ELSEWHERE_DEPTH − 1 ancestors (first parents) whose code measure kept this
  * view's records at for any of these files and readings, or null (round 60, the round-58-records-views report point 1:
  * a measure queued at one commit kept its records under that commit's code key; the agent committed meanwhile, and the
- * view at HEAD found none and would have replayed every log behind the lock). A commit whose code key has no folder in
- * the answer cache costs one `git ls-tree`; one that has is read as `--kept-from` would read it.
+ * view at HEAD found none and would have replayed every log behind the lock). The walk is answercache.ts
+ * nearestKeptCommit's (smoke's moved logs walk the same way): a commit whose code key has no folder in the answer
+ * cache costs one `git ls-tree`; one that has is read as `--kept-from` would read it.
  */
 export function keptElsewhere(view: RecordView, files: readonly string[], assume: Readonly<Record<string, string>>, opts: { readonly root?: string; readonly depth?: number } = {}): KeptElsewhere | null {
   const root = opts.root ?? ROOT;
   if (!files.length) return null;
-  const log = spawnSync("git", ["rev-list", "--first-parent", `--max-count=${opts.depth ?? KEPT_ELSEWHERE_DEPTH}`, "HEAD"], { cwd: root, encoding: "utf8" });
-  if (log.status !== 0) return null;
-  const dir = answerCacheDir(root);
-  const seen = new Set<string>();
-  const commits = log.stdout.split("\n").filter(Boolean);
-  for (let back = 0; back < commits.length; back++) {
-    const commit = commits[back] as string;
-    let code: string;
-    try {
-      code = commitCodeKey(commit, root);
-    } catch {
-      continue;
-    }
-    if (seen.has(code)) continue;
-    seen.add(code);
-    if (!existsSync(join(dir, code))) continue;
-    const { kept } = keptRecords(view, files, assume, { root, from: commit });
-    if (kept.size) return { commit: commit.slice(0, 9), back, kept: kept.size };
-  }
-  return null;
+  const near = nearestKeptCommit(
+    "HEAD",
+    (commit) => {
+      const { kept } = keptRecords(view, files, assume, { root, from: commit });
+      return kept.size ? kept.size : undefined;
+    },
+    { root, depth: opts.depth ?? KEPT_ELSEWHERE_DEPTH },
+  );
+  return near ? { commit: near.commit.slice(0, 9), back: near.back, kept: near.found } : null;
 }
 
 /** The hint a view prints where this tree's code has no kept records for some logs and a commit's has (keptElsewhere), else "". */
 export function keptElsewhereHint(view: string, at: KeptElsewhere | null, total: number): string {
   if (!at) return "";
-  const where = at.back === 0 ? "HEAD, this tree's edits since uncommitted" : `${at.back} commit(s) back`;
+  const where = at.back === 0 ? "HEAD, this tree's edits since uncommitted" : commitsBackWords(at.back);
   return `${view}: measure kept ${at.kept} of these ${total} logs' records at ${at.commit} (${where}): --kept-from ${at.commit} reads them, nothing replayed (its record modules' judgements are that commit's)`;
 }
 

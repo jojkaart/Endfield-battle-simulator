@@ -82,6 +82,12 @@
 //                       a weapon's or a gear set's JSON under packages/data/kits/) is measured on the logs whose team
 //                       has one of those kits, the rest taken from the plain tree (round 25: a kit variant replayed
 //                       every log; the summary says how many)
+//   --no-totals-job     replay every code variant on its own tree. By default a --variant-patch's or a --set
+//                       variant's (no reading) whose change reaches only the totals' rules (which landings the totals
+//                       count: scripts/measure-totals.ts decides it, a line per variant says how) takes its entries
+//                       from the plain tree's check: one totals job per log for every such variant
+//                       (scripts/measure-jobs/totals.ts; round 62, the backlog-after-round-60 point 2: three --set
+//                       values of LEAVING_EDGE_MS replayed every log three times)
 //   --set <file>:<CONST>=<value>  measure the code with the constant's one-line declaration (`[export] const CONST
 //                       = …;`, exactly one in the file) set to the value (repeatable; round 18, the status-pairing
 //                       report point 2: a constant's value took a commit, an edit, a diff and a revert each): a
@@ -129,6 +135,12 @@
 //                       --now): a reading's team cost in the measure's ticket, beside --with-team-ab or alone (round
 //                       54, the round-53-combo-windows report point 6: five tickets of one worktree waited one after
 //                       another); its readings checked at queue time with the measure's own
+//   --with-named-tests  and the test files naming the development logs this run moved, with those naming what the
+//                       change's code changed (smoke --named's list: scripts/smoke.ts --only-named --moved-from <this
+//                       run's folder>, at the measured code), in the same ticket (round 62, the round-61-liino report
+//                       point 4: a change that moved logs found the tests it broke only at premerge). Beside
+//                       --with-smoke one smoke runs both. Measure's EFSIM-DONE line then names the failing files:
+//                       `EFSIM-DONE measure pass (named tests failed: tests/a.test.ts, …)`; its pass/fail stays its own
 //   --with-identity <ref>  and identity (scripts/identity.ts --base <ref> --tree <the measured code>) there
 //   --with-rule-runs <ref>  and the rule driver's runs at <ref> and at the measured code (scripts/probes/planning/
 //                       rule-runs.ts --base <ref> --all --zero --quiet, through with-lock --at <the code>): a speed
@@ -243,7 +255,8 @@ type DecisionCounts = Readonly<Record<string, number>>;
 import { endRun, startRun } from "./runstate.ts";
 import { liveTickets, measuredCommits, queueDir, queueEstimate, repointTicket, runLockedAsync, testLockFile, type Ticket } from "./testlock.ts";
 import { movedLogTestLines } from "./test-inputs.ts";
-import { answerCache, commitAnswerCache, commitBlobs, type AnswerCache } from "./answer-cache.ts";
+import { answerCache, commitAnswerCache, commitBlobs, treeCodeKey, type AnswerCache } from "./answer-cache.ts";
+import { totalsOnly } from "./measure-totals.ts";
 import { codeKey, codeKeyAt, MEASURED_CODE } from "./snapshots.ts";
 import { printHelp } from "./usage.ts";
 import { FPS } from "../packages/engine/src/units.ts";
@@ -450,12 +463,14 @@ export function measureOptions(argv: readonly string[]) {
       set: { type: "string", multiple: true, default: [] },
       "kit-reach": { type: "boolean", default: true },
       "with-smoke": { type: "boolean", default: false },
+      "with-named-tests": { type: "boolean", default: false },
       "with-team-ab": { type: "string" },
       "with-team-ab-variant": { type: "string", multiple: true, default: [] },
       "with-identity": { type: "string" },
       "with-rule-runs": { type: "string" },
       "logs-moved-by": { type: "string" },
       "moved-logs": { type: "string" },
+      "totals-job": { type: "boolean", default: true },
     },
     allowNegative: true,
   });
@@ -742,7 +757,8 @@ async function main(argv: string[]): Promise<number> {
   // Per tree and readings (`slot`: a --variant's measurements of the same tree apart). Plain entries only: --hits' rows
   // are a second pass over the logs that moved (hitsPass; round 40, the round-39-combo-hold report point 1: a hits job
   // keyed apart from the plain one, so the lead's plain base measure served no --hits or --explain-worse run).
-  const measureTree = async (t: string, label: string, which: readonly string[] = order, readings: Readonly<Record<string, string>> = t === tree ? assume : {}, slot = t) => {
+  // `given`: the answers already computed for the slot (a totals job's, from the plain tree's check), no worker run.
+  const measureTree = async (t: string, label: string, which: readonly string[] = order, readings: Readonly<Record<string, string>> = t === tree ? assume : {}, slot = t, given?: ReadonlyMap<string, EntryAnswer>) => {
     const got = new Map<string, Entry>();
     const logsAt = answers.get(slot)?.logs ?? new Map<string, SlotAnswers>();
     answers.set(slot, { logs: logsAt });
@@ -752,7 +768,7 @@ async function main(argv: string[]): Promise<number> {
     // A log new since that commit (an import on this branch): its code reads the measured tree's copy of the fixture.
     const fresh = new Set(t === tree ? [] : which.filter((k) => !existsSync(join(t, "fixtures", k))));
     if (fresh.size) say(`measure: ${label}${fresh.size} log(s) new since that commit, read from the measured tree: ${[...fresh].map((k) => (isHoldout(k) ? "a hold-out log" : k)).join(", ")}`);
-    await pool(t, which.map((key) => entryJob(t, key, false)), workers, (a) => {
+    const take = (a: MeasureAnswer) => {
       if ("error" in a && fresh.has(a.key)) {
         // The older code can't read a newer fixture (its schema, say): the log stays "new" on that side.
         say(`measure: ${label}${isHoldout(a.key) ? "a hold-out log" : a.key} not measured (new since that commit and its code can't read it: ${a.error.split("\n")[0]})`);
@@ -766,8 +782,17 @@ async function main(argv: string[]): Promise<number> {
       if (a.untimed) untimed.add(a.key);
       // An answer's fields over what the slot had for the log (a reference slot measured twice keeps the first's).
       logsAt.set(a.key, { ...logsAt.get(a.key), ...slotAnswersOf(a) });
-      say(`[${got.size}/${which.length}] ${label}${isHoldout(a.key) ? "a hold-out log" : `${a.key} ${a.seconds.toFixed(1)} s`}`);
-    }, readings, cacheOf(t, readings));
+      if (!given) say(`[${got.size}/${which.length}] ${label}${isHoldout(a.key) ? "a hold-out log" : `${a.key} ${a.seconds.toFixed(1)} s`}`);
+    };
+    if (given) {
+      for (const k of which) {
+        const a = given.get(k);
+        if (a) take(a);
+      }
+      say(`measure: ${label || "measured "}${got.size} logs from the totals job (the plain tree's replay and check)`);
+      return got;
+    }
+    await pool(t, which.map((key) => entryJob(t, key, false)), workers, take, readings, cacheOf(t, readings));
     const kept = cacheOf(t, readings)?.stats;
     say(`measure: ${label || "measured "}${got.size} logs in ${((performance.now() - start) / 1000).toFixed(0)} s${kept?.hits ? ` (${kept.hits} answer(s) so far from the answer cache: this code, fixture and readings measured before; --fresh measures them again)` : ""}`);
     return got;
@@ -807,9 +832,13 @@ async function main(argv: string[]): Promise<number> {
   let variants = variantsOf(values.variant);
   // A variant with --set entries or a --variant-patch: the measured code with them, in a worktree of its own (removed after).
   const variantPatches = new Map<number, string>();
+  const variantTrees = new Map<number, string>();
   const variantTree = (sets: readonly string[], vi: number, diff?: string): string => {
     if (!sets.length && diff === undefined) return tree;
+    const made = variantTrees.get(vi);
+    if (made !== undefined) return made;
     const dir = resolve(ROOT, "scratch/at", `measure-${short(codeRef)}-set${vi + 1}-${process.pid}`);
+    variantTrees.set(vi, dir);
     const patch = diff === undefined ? setsPatch([...values.set, ...sets], `variant-${vi + 1}`) : variantDiff(diff, [...values.set, ...sets], vi);
     variantPatches.set(vi, patch);
     atCommit(codeRef, dir, patch);
@@ -872,6 +901,34 @@ async function main(argv: string[]): Promise<number> {
     say(`measure: --variants-read-by: the plain run of ${keys.length} log(s) read ${made.ids.length} assumption(s)${made.ids.length ? ` (${made.ids.join(", ")})` : ""}: ${made.variants.length} other reading(s) measured as variants${made.unregistered.length ? `; read but not registered here: ${made.unregistered.join(", ")}` : ""}`);
     values.variant.push(...made.variants);
     variants = variantsOf(values.variant);
+  }
+  // A variant of code whose change reaches only the totals' rules (round 62, the backlog-after-round-60 point 2:
+  // scripts/measure-totals.ts decides it): no replay of its own; one totals job per log on the plain tree's code gives
+  // every such variant's entry from that one check (scripts/measure-jobs/totals.ts). The others replay their own tree.
+  const totalsGot = new Map<number, Map<string, EntryAnswer>>();
+  if (values["totals-job"] && !values.live) {
+    const routed: { vi: number; vtree: string }[] = [];
+    for (const [vi, v] of variants.entries()) {
+      if ((!v.sets.length && v.patch === undefined) || JSON.stringify(v.readings) !== JSON.stringify(assume)) continue;
+      const vtree = variantTree(v.sets, vi, v.patch);
+      const verdict = totalsOnly(tree, vtree);
+      say(`measure: variant ${vi + 1} (${v.text}): ${verdict.ok ? `its change reaches only the totals' rules (${verdict.changed.join(", ")}): its entries from the plain tree's check (a totals job)` : `replayed on its own tree: ${verdict.why} (scripts/measure-totals.ts)`}`);
+      if (verdict.ok) routed.push({ vi, vtree });
+    }
+    if (routed.length) {
+      for (const r of routed) totalsGot.set(r.vi, new Map());
+      const start = performance.now();
+      const trees = routed.map((r) => r.vtree);
+      const codes = trees.map((t) => treeCodeKey(t));
+      let n = 0;
+      await pool(tree, order.map((key): MeasureJob => ({ key, what: "totals", variants: trees, variantCodes: codes })), workers, (a) => {
+        if ("error" in a) throw new Error(`${isHoldout(a.key) ? "a hold-out log" : a.key} (the totals job): ${a.error}`);
+        if (!("totals" in a)) return;
+        for (const [i, r] of routed.entries()) totalsGot.get(r.vi)?.set(a.key, { ...(a.totals[i] as Omit<EntryAnswer, "seconds">), seconds: a.seconds });
+        say(`[${++n}/${order.length}] totals job (${routed.length} variant(s)): ${isHoldout(a.key) ? "a hold-out log" : `${a.key} ${a.seconds.toFixed(1)} s`}`);
+      }, assume, cacheOf(tree, assume));
+      say(`measure: the totals job: ${routed.length} variant(s) on ${order.length} logs in ${((performance.now() - start) / 1000).toFixed(0)} s, one replay per log (--no-totals-job replays each variant's own tree)`);
+    }
   }
   for (const [vi, v] of variants.entries()) {
     const label = variants.length > 1 || values.variant.length ? `variant ${vi + 1} (${v.text}): ` : "";
@@ -936,7 +993,7 @@ async function main(argv: string[]): Promise<number> {
     }
     const slot = `${tree}#${vi}`;
     const vtree = variantTree(v.sets, vi, v.patch);
-    const measured = await measureTree(vtree, label, which, v.readings, slot);
+    const measured = await measureTree(vtree, label, which, v.readings, slot, totalsGot.get(vi));
     if ((reach || readingReach || decidedReach || gateReach) && plainGot) {
       const plainSlot = `${tree}#plain`;
       for (const k of order) {
@@ -1031,7 +1088,12 @@ async function main(argv: string[]): Promise<number> {
     // The after side's name in the sections' "before → after" headings (round 60, the round-59-combo-windows report
     // point 8: in a variant section "measured" read as the plain tree; it is the variant).
     const afterLabel = v.text ? `variant ${vi + 1} (${v.text})` : "measured";
-    const rerolled = rerolledLines(keys.filter((k) => !isHoldout(k) && movedNow(k)).map(rollSides), holdMoved.map(rollSides), plain ? "the plain tree" : baseTree ? `base ${values.base}` : `${refLabel}'s code`, afterLabel);
+    const rerolled = rerolledLines(keys.filter((k) => !isHoldout(k) && movedNow(k)).map(rollSides), holdMoved.map(rollSides), { beforeLabel: plain ? "the plain tree" : baseTree ? `base ${values.base}` : `${refLabel}'s code`, afterLabel });
+    // Each section's sides (Sides): this variant's slot against --base's, or against the plain tree's where the
+    // section compares a variant's own effect (plainOrBase).
+    const baseSide = baseTree ? { slot: baseTree, label: `base ${values.base}` } : undefined;
+    const plainOrBase = plain ? { slot: `${tree}#plain`, label: "the plain tree" } : baseSide;
+    const sidesOf = <F extends keyof SlotAnswers>(f: F, ref: { readonly slot: string; readonly label: string } | undefined): Sides<Exclude<SlotAnswers[F], undefined>> => ({ after: field(`${tree}#${vi}`, f) ?? new Map(), split: after.split, afterLabel, ...(ref ? { before: field(ref.slot, f), beforeLabel: ref.label } : {}) });
     const mixedLines = mixedPerHit(mixed, (refTree && field(refTree, "perHit")) || new Map(), field(`${tree}#${vi}`, "perHit") ?? new Map());
     // The hidden holds a variant (against the plain tree) or the tree (against --base) moved: every clock of a fight
     // is coupled through them, so a rule on one clock moves others' hits (round 29, the own-buff holds report point 1).
@@ -1083,16 +1145,16 @@ async function main(argv: string[]): Promise<number> {
       ...(partLines?.summary ?? []),
       ...worseLines,
       ...(ownLines ? [`Variant ${vi + 1}'s own hits, against the plain tree:`, ...ownLines.summary.map((l) => `  ${l}`)] : []),
-      ...sharesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined, afterLabel),
-      ...kindLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined, new Set(keys.filter((k) => ((e) => e !== undefined && categoryOf(e) === "stage")(entryOf(after, k)))), afterLabel),
+      ...sharesLines(sidesOf("shares", baseSide)),
+      ...kindLines(sidesOf("shares", baseSide), new Set(keys.filter((k) => ((e) => e !== undefined && categoryOf(e) === "stage")(entryOf(after, k))))),
       // Against the plain tree for a variant (its own leave-outs), else --base.
-      ...leftOutLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, afterLabel),
-      ...whiffLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined, afterLabel),
+      ...leftOutLines(sidesOf("shares", plainOrBase)),
+      ...whiffLines(sidesOf("shares", baseSide)),
       // A variant's own bias against the plain tree, else against --base; the development operators by name (round 43).
-      ...biasLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, { before: (plain ?? before) as Snapshots, after, names: biasNames }, afterLabel),
-      ...gatesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, afterLabel),
-      ...shutPressLines(field(`${tree}#${vi}`, "shutPresses") ?? new Map(), plain ? field(`${tree}#plain`, "shutPresses") : baseTree ? field(baseTree, "shutPresses") : undefined, after.split, biasNames, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, afterLabel),
-      ...olderIconLines(field(`${tree}#${vi}`, "olderIcons") ?? new Map(), plain ? field(`${tree}#plain`, "olderIcons") : baseTree ? field(baseTree, "olderIcons") : undefined, after.split, biasNames, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, afterLabel),
+      ...biasLines(sidesOf("shares", plainOrBase), { before: (plain ?? before) as Snapshots, after, names: biasNames }),
+      ...gatesLines(sidesOf("shares", plainOrBase)),
+      ...shutPressLines(sidesOf("shutPresses", plainOrBase), biasNames),
+      ...olderIconLines(sidesOf("olderIcons", plainOrBase), biasNames),
       // Kept answers from a worker before an extra (round 42, the backlog-after-round-40 point 2): counted, not silent.
       ...predatesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), field(`${tree}#${vi}`, "extras") ?? new Map(), { leaveOuts: Object.keys(v.readings).length > 0 }),
       ...(baseTree ? offsetLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, field(baseTree, "shares") ?? new Map()) : []),
@@ -1143,7 +1205,8 @@ async function main(argv: string[]): Promise<number> {
     // The hold-outs' keys stay in memory only: a count of the shared ones is printed.
     // The tests replaying the moved development logs (round 56, the round-55-typhoeus-team report point 3: a replay rule
     // that moved no verdict broke tests/replay-only.test.ts, 9c6e's, found only in premerge). Never a hold-out's key.
-    const lines = [...interactLines(out, record), ...movedLogTestLines(record.moved)];
+    const named = movedLogTestLines(record.moved);
+    const lines = [...interactLines(out, record), ...named, ...(named.length && !values["with-named-tests"] ? ["(--with-named-tests runs them, with the files naming what the change changed, in the measure's own ticket)"] : [])];
     if (lines.length) {
       allLines.push("", ...lines);
       writeFileSync(join(out, "summary.txt"), allLines.join("\n") + "\n");
@@ -1199,11 +1262,28 @@ export function summaryIndex(lines: readonly string[], file: string): string[] {
 }
 
 /**
+ * One summary section's two sides (round 62, the round-60-measure-records report point 3: each printer took them as
+ * a growing list of optional positional parameters, one more per round): the measured slot's per-log answers, the
+ * reference's when there is one (--base, or the plain tree for a variant), their names in the "before → after"
+ * headings, and the run's split. measure's report loop builds one per section (sidesOf); a new label is one field.
+ */
+export interface Sides<T> {
+  readonly after: ReadonlyMap<string, T>;
+  readonly split: Split;
+  readonly before?: ReadonlyMap<string, T> | undefined;
+  /** The reference's name ("base x", "the plain tree"). */
+  readonly beforeLabel?: string | undefined;
+  /** The measured side's name: "measured" when absent, the variant's in a variant section. */
+  readonly afterLabel?: string | undefined;
+}
+
+/**
  * The measured fights' totals by where the error lives (TotalsShares: matched scale, replay-only and log-only landings,
  * as % of each fight's logged total), averaged per scoreboard group: the hold-outs' only view of it (never per log).
  * With `before` (a --base measurement) each mean as before → after. `zmdlogs totals --all` gives the development rows.
  */
-export function sharesLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, afterLabel?: string): string[] {
+export function sharesLines(s: Sides<Shares>): string[] {
+  const { after, split, before, beforeLabel, afterLabel } = s;
   if (!after.size) return [];
   const agg = (m: ReadonlyMap<string, Shares>, g: string) => {
     const xs = [...m].filter(([k]) => groupOf(k, split) === g).map(([, x]) => x);
@@ -1222,11 +1302,19 @@ export function sharesLines(after: ReadonlyMap<string, Shares>, split: Split, be
 }
 
 
-/** The jobs --with-smoke and --with-team-ab run after a locked measure's replays: at its --at or --snapshot code. */
-export function extraJobsOf(argv: readonly string[]): { readonly name: string; readonly argv: readonly string[] }[] {
+/**
+ * The jobs --with-smoke, --with-named-tests and --with-team-ab run after a locked measure's replays: at its --at or
+ * --snapshot code. `out` is the run's folder (its moved.json: --with-named-tests' logs), `failedOut` where smoke writes
+ * its failing files (namedTestsSuffix reads it).
+ */
+export function extraJobsOf(argv: readonly string[], out?: string, failedOut?: string): { readonly name: string; readonly argv: readonly string[] }[] {
   const { values } = measureOptions(argv);
   const code = values.at ?? values.snapshot;
-  const jobs: { name: string; argv: readonly string[] }[] = [...extraCommands({ smoke: values["with-smoke"], teamAb: values["with-team-ab"], code }, dirname(fileURLToPath(import.meta.url)))];
+  const named = values["with-named-tests"] && out !== undefined;
+  const jobs: { name: string; argv: readonly string[] }[] = extraCommands({ smoke: values["with-smoke"] || named, teamAb: values["with-team-ab"], code }, dirname(fileURLToPath(import.meta.url))).map((j) =>
+    // --with-named-tests (round 62): smoke's named files are this run's moved logs' (--moved-from), alone unless --with-smoke.
+    j.name === "smoke" && named ? { ...j, argv: [...j.argv, values["with-smoke"] ? "--named" : "--only-named", "--moved-from", out, ...(failedOut !== undefined ? ["--failed-out", failedOut] : [])] } : j,
+  );
   // --with-team-ab-variant (round 54, the round-53-combo-windows report point 6: a reading's team cost took a ticket of
   // its own, an hour's wait behind the measure's): team-ab --variant at the measured code, in this ticket.
   const variants = values["with-team-ab-variant"];
@@ -1253,8 +1341,22 @@ export function smallMeasure(argv: readonly string[]): string | null {
   if (!named.length || named.length > SMALL_MEASURE_LOGS) return null;
   if (argv.some((a) => a === "--with" || a.startsWith("--with=") || a === "--split" || a.startsWith("--split=") || a === "--several-targets")) return null;
   // --with-smoke / --with-team-ab: one ticket for the three (round 50), never outside the lock.
-  if (argv.some((a) => a === "--with-smoke" || /^--with-(team-ab|team-ab-variant|identity|rule-runs)(=|$)/.test(a))) return null;
+  if (argv.some((a) => a === "--with-smoke" || a === "--with-named-tests" || /^--with-(team-ab|team-ab-variant|identity|rule-runs)(=|$)/.test(a))) return null;
   return `${named.length} log(s) named with --logs (at most ${SMALL_MEASURE_LOGS}: SMALL_MEASURE_LOGS), seconds of CPU`;
+}
+
+/**
+ * The words measure's EFSIM-DONE line ends with after --with-named-tests (round 62): the failing test files smoke wrote
+ * to `failedOut` (a JSON list), "" when none failed or smoke wrote nothing.
+ */
+export function namedTestsSuffix(failedOut: string): string {
+  let failing: readonly string[];
+  try {
+    failing = JSON.parse(readFileSync(failedOut, "utf8")) as string[];
+  } catch {
+    return "";
+  }
+  return failing.length ? ` (named tests failed: ${failing.join(", ")})` : "";
 }
 
 /**
@@ -1531,7 +1633,7 @@ function cachePlan(argv: readonly string[]) {
  */
 export function keptMeasure(argv: readonly string[]): string | null {
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  if (["variant", "variant-patch", "variants-read-by", "patch", "set", "split", "changed", "live", "with", "enemy", "fresh", "with-smoke", "with-team-ab", "with-team-ab-variant", "with-identity", "with-rule-runs"].some(has)) return null;
+  if (["variant", "variant-patch", "variants-read-by", "patch", "set", "split", "changed", "live", "with", "enemy", "fresh", "with-smoke", "with-named-tests", "with-team-ab", "with-team-ab-variant", "with-identity", "with-rule-runs"].some(has)) return null;
   const plan = cachePlan(argv);
   if (!plan) return null;
   const { values, keys, codeCache, baseCache, entries } = plan;
@@ -1889,7 +1991,8 @@ const KIND_LINES = 8;
  * the hold-outs' stage fights err 5.6% against their kit fights' 1.5%, and hold their cast tails; a fight category is
  * an aggregate docs/accuracy.md prints).
  */
-export function kindLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, stage?: ReadonlySet<string>, afterLabel?: string): string[] {
+export function kindLines(s: Sides<Shares>, stage?: ReadonlySet<string>): string[] {
+  const { after, split, before, beforeLabel, afterLabel } = s;
   if (![...after.values()].some((x) => x.kinds)) return [];
   type Rows = (k: ShareKind) => readonly (readonly [label: string, replay: number, log: number])[];
   const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string, by: Rows, only?: ReadonlySet<string>) => {
@@ -1963,7 +2066,8 @@ const BIAS_MOVED_POINTS = 0.05;
  * moved (accuracy.ts perOperator), by name. The hold-outs as the group's one aggregate (docs/design/tests.md "What a
  * hold-out output may say": never per operator). Nothing when no fight has them (older code).
  */
-export function biasLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, snaps?: { readonly before: Snapshots; readonly after: Snapshots; readonly names?: ReadonlyMap<string, string> }, afterLabel?: string): string[] {
+export function biasLines(s: Sides<Shares>, snaps?: { readonly before: Snapshots; readonly after: Snapshots; readonly names?: ReadonlyMap<string, string> }): string[] {
+  const { after, split, before, beforeLabel, afterLabel } = s;
   if (![...after.values()].some((x) => x.bias)) return [];
   const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string) => {
     const xs = [...(m ?? new Map<string, Shares>())].filter(([k, x]) => groupOf(k, split) === g && x.bias).map(([, x]) => x.bias as NonNullable<Shares["bias"]>);
@@ -2003,7 +2107,8 @@ const WHIFF_MOVED_POINTS = 0.05;
  * shares moved, by their short ids. The hold-outs as the group's means and counts only (docs/design/tests.md "What a
  * hold-out output may say"). Nothing when no fight has them (older code).
  */
-export function whiffLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, afterLabel?: string): string[] {
+export function whiffLines(s: Sides<Shares>): string[] {
+  const { after, split, before, beforeLabel, afterLabel } = s;
   if (![...after.values()].some((x) => x.whiff)) return [];
   const verdicts = ["landed", "whiff", "undecided"] as const;
   const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string) => {
@@ -2044,7 +2149,8 @@ export function whiffLines(after: ReadonlyMap<string, Shares>, split: Split, bef
  * before → after where `before` has them. Counts summed over the group's fights, the hold-outs' too (never per fight
  * or operator: `zmdlogs gates --all` gives the development logs per operator). Nothing when no fight has them.
  */
-export function gatesLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, afterLabel?: string): string[] {
+export function gatesLines(s: Sides<Shares>): string[] {
+  const { after, split, before, beforeLabel, afterLabel } = s;
   if (![...after.values()].some((x) => x.gates)) return [];
   const kinds = ["basic", "battle", "combo", "ultimate"];
   const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string) => {
@@ -2100,7 +2206,8 @@ export function olderIconsOf(records: { readonly gates?: readonly Pick<GateRow, 
  * took a scratch parser of combo-order.ts --list); the hold-outs never (their records aren't kept). Nothing where
  * neither side kept them or none moved.
  */
-export function olderIconLines(after: ReadonlyMap<string, readonly string[]>, before: ReadonlyMap<string, readonly string[]> | undefined, split: Split, names: ReadonlyMap<string, string> = new Map(), beforeLabel?: string, afterLabel?: string): string[] {
+export function olderIconLines(s: Sides<readonly string[]>, names: ReadonlyMap<string, string> = new Map()): string[] {
+  const { after, split, before, beforeLabel, afterLabel } = s;
   if (!before) return [];
   const tally = (m: ReadonlyMap<string, readonly string[]>) => {
     const t = new Map<string, number>();
@@ -2137,7 +2244,8 @@ export const SHUT_PRESSES_LISTED = 20;
  * the answers keep for the development logs only; a hold-out is never named (isHoldoutKey; it has no records anyway),
  * its group stays the counts of gatesLines. Nothing where neither side kept records or no press moved.
  */
-export function shutPressLines(after: ReadonlyMap<string, readonly string[]>, before: ReadonlyMap<string, readonly string[]> | undefined, split: Split, names: ReadonlyMap<string, string> = new Map(), beforeLabel?: string, afterLabel?: string): string[] {
+export function shutPressLines(s: Sides<readonly string[]>, names: ReadonlyMap<string, string> = new Map()): string[] {
+  const { after, split, before, beforeLabel, afterLabel } = s;
   if (!before) return [];
   const moved: { key: string; press: string; to: "shut" | "open" }[] = [];
   for (const [k, now] of [...after].sort(([a], [b]) => a.localeCompare(b))) {
@@ -2169,7 +2277,8 @@ export function shutPressLines(after: ReadonlyMap<string, readonly string[]>, be
  * any, before → after; the development fights by their short ids, the hold-outs as the group's means and counts only.
  * Nothing when neither side left anything out (every run under the default readings).
  */
-export function leftOutLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, afterLabel?: string): string[] {
+export function leftOutLines(s: Sides<Shares>): string[] {
+  const { after, split, before, beforeLabel, afterLabel } = s;
   const any = (m: ReadonlyMap<string, Shares> | undefined) => [...(m ?? new Map<string, Shares>()).values()].some((x) => x.leftOut?.length);
   if (!any(after) && !any(before)) return [];
   const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string) => {
@@ -2286,7 +2395,9 @@ export interface RollSides {
  * whose undecided rolls' sequence differs between the two codes, those with rolls but no reference side apart, and the
  * moved hold-outs as a count only. Nothing where no moved log has an undecided roll.
  */
-export function rerolledLines(dev: readonly RollSides[], hold: readonly RollSides[], against: string, afterLabel = "measured"): string[] {
+export function rerolledLines(dev: readonly RollSides[], hold: readonly RollSides[], labels: Pick<Sides<Rolls>, "beforeLabel" | "afterLabel">): string[] {
+  const against = labels.beforeLabel ?? "the reference";
+  const afterLabel = labels.afterLabel ?? "measured";
   const rolls = (s: RollSides) => (s.ref?.n ?? 0) + (s.now?.n ?? 0) > 0;
   const differs = (s: RollSides) => s.ref !== undefined && s.now !== undefined && s.ref.hash !== s.now.hash;
   const devRolled = dev.filter(rolls);
@@ -3604,7 +3715,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     main(argv).then(
       (code) => {
         // --with-smoke / --with-team-ab (round 50): smoke and team-ab at the measured code, in this ticket.
-        const extra = extraJobsOf(argv);
+        const failedOut = finished ? join(finished.out, "named-tests-failed.json") : undefined;
+        const extra = extraJobsOf(argv, finished?.out, failedOut);
         const ran = extra.map((job) => {
           process.stdout.write(`measure: ${job.name} at the measured code (${job.argv.slice(2).join(" ")}), in this measure's ticket\n`);
           const r = spawnSync(job.argv[0] as string, job.argv.slice(1), { cwd: ROOT, stdio: "inherit" });
@@ -3612,7 +3724,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         });
         if (ran.length) process.stdout.write(`measure: also ran ${ran.join(", ")} (their EFSIM-DONE lines above); measure's own result below\n`);
         endRun("measure", code === 0 ? "pass" : "fail");
-        process.stdout.write(`EFSIM-DONE measure ${code === 0 ? "pass" : "fail"}\n`);
+        process.stdout.write(`EFSIM-DONE measure ${code === 0 ? "pass" : "fail"}${failedOut !== undefined ? namedTestsSuffix(failedOut) : ""}\n`);
         process.exitCode = code;
       },
       (e: unknown) => {

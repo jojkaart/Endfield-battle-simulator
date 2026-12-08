@@ -4,9 +4,114 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 336 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 339 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-08: Round 62 agent C: the log views and kit checks
+
+Goal: the friction round's log-view and kit-check points (the
+round-61-arcane report points 1, 2, 4 and 5, the round-61-liino report
+points 1 to 3, the backlog-after-round-60 point 4), behaviour-preserving.
+
+Done:
+- `zmdlogs totals --all|<fixture…> --operator <op> --by event [--match
+  <regex>=<label>]`: an operator's matched, replay-only and log-only hits
+  by logged event or by a class of her kit's keys, summed over the fights
+  from the cached one-sided rows (onesided.ts oneSidedByEvent).
+- `followups --json`: a record each (followupsview.ts FollowUpRecord).
+- `clock --kit-buff --by-damage` names the holder's cast or trigger at
+  each bracket (damageclock.ts castOfHit), with a count by cast kind.
+- `zmdlogs fixture --help` lists the fixture's, hits', casts' and effects'
+  fields (FIXTURE_FIELDS, checked against the types with `satisfies`).
+- `hits --layers` adds "kit k": the replay's kit windows of the buff at
+  each hit (hitexport.ts withKitLayers). bdf2's Medicant runs one layer
+  above the listing at the median.
+- The combo window's opener event ("event: inflicted cryst by Si") in
+  `replay --windows`, `gates` (a per-operator "windows by opening event"
+  line, `--windows-in-cooldown`) and `decisions`' OPENER lines.
+- choices.ts chooseDecisions: each kit choose decided by the log's `cast`
+  or `tick`, or `rolls`; `efsim kit <op>` prints it, `--chooses` alone,
+  and `npm run lint:changed` names a changed kit's rolling chooses. Liino's
+  cosmovoice_beat and first_beat_heal chooses roll in the log check; her
+  stance_song tick choose is log-decided only with a healer's weapon worn.
+- kits.ts's stale-dataOverride message now says why a duration wasn't
+  compared (a `choose` on its trigger) instead of calling it stale.
+
+identity.ts at the final code against 75a0885: everything the same
+(0 of 100 development logs, hold-outs a count, 0 of 29); snapshots:update:
+no log's verdicts moved. CLAUDE.md lines for the new options:
+docs/for-the-lead/round-62-c.md.
+
+Decision: `--by event` over many fights reads only the caches (no
+replay), so it gives matched counts and logged damage, not a matched
+hit's damage error; that stays the one-fight `--by event`'s.
+
+## 2026-12-08: Round 62 agent B: rules variants, guided confirmation, the lock's side lane
+
+Goal: friction round 62's agent B (base 75a0885): the rules lists, team-ab and the lock, nine points (11 weighted),
+behaviour-preserving.
+
+Done:
+- `efsim rules` takes `--variant <id>=<r>[,…]` and `--scenario-variant <file>` (repeatable): a case grid of lists ×
+  scenarios × readings, each case paired against the first on the common seeds and both starts (a scenario variant's
+  second start is its zero companion when it has one, else the variant with the second's start energy); `--json`
+  writes per-seed rows (the round-61-teams report point 1).
+- `rules --json` with one list writes the report as a RulesRecord (rules.ts RULES_RECORD_KIND); team-ab reads it on a
+  tree whose rules.ts has it and the prose `--per-seed` only for an older base (the round-60-lock-team-ab-rules report
+  point 1); team-ab's queue path takes its lock, snapshot and stdout as LockedDeps, a test seam (point 4).
+- A guided search ends with what `--out` carries against the input list (opener, filler, sets, rules removed and
+  added), naming a kept edit whose rule `--out` left out as never fired as a deletion (the round-61-teams report
+  point 2), and plays the out list against the input on 48 seeds from 2001 (`--verify-seeds`): `--out` is written
+  only when the gain clears 2 se, else `<out>.unconfirmed`; the rounds' partial lists go to `<out>.partial` (point 3).
+- command.ts `need(n, { atLeast: true })`: "takes at least n arguments" (the round-60-lock-team-ab-rules report
+  point 3).
+- with-lock `--at` copies the git-ignored folders a command names (up to 64 MB, else a warning) and the git-ignored
+  paths a git-ignored JSON file it names lists (the round-61-teams report point 4).
+- A `--kind single` job of one thread expected under 10 min (`--expect <min>`, else its recorded runs) runs as a short
+  job in the side lane (testlock.ts singleLane; the backlog-after-round-60 point 3, the lead's decision).
+- docs/design/tests.md "A kit test and the examples": the four team examples' kit tests read them relative to their
+  casts already; kit-antal's fixed frame made relative (the round-61-teams report point 6).
+- CLAUDE.md lines in docs/for-the-lead/round-62-b.md.
+
+Checks: team-ab `--force` against 75a0885: every team +0.00% ± 0.00 (the base read through prose, this tree through
+`--json`); snapshots:update: no change.
+
+Problems: the first form of the over-cap folder refusal refused a command's own output folder; now a warning.
+
+## 2026-12-08: Friction round 62 agent A: measure and test reach
+
+Goal: five tooling points on measure and test reach, behaviour-preserving
+(base 75a0885).
+
+- **The totals job** (the backlog-after-round-60 point 2, the
+  round-60-measure-records report point 1): a code variant whose changed
+  declarations only the totals read (scripts/measure-totals.ts
+  totalsOnly, a TypeScript reach check from composeCheck and the
+  worker's own calls) no longer replays: one check per log on the plain
+  tree, each variant's entryOfCheck and totals views on it
+  (scripts/measure-jobs/totals.ts, JOB_FORMATS `totals: 1`). On 40d9,
+  e82d and 3aa6 with three variants the answers equalled each variant's
+  own entry job, in 12 s against 23 s; `identity --worker` (a totals
+  check with a copy of the tree as its variant) answered the same. Not
+  done: the queue-time estimates still count a routed variant as a
+  replay.
+- **Sides** (the round-60-measure-records report point 3): measure's
+  section printers take one record; offsetLines kept its arguments,
+  since scripts/snapshots.ts calls it.
+- **nearestKeptCommit** (the round-60-test-reach report point 3): one
+  ancestor walk in answercache.ts for smoke and keptElsewhere.
+- **--with-named-tests** (the round-61-liino report point 4): smoke
+  --only-named --moved-from <the run's folder> in the measure's ticket;
+  the EFSIM-DONE line names the failing files.
+- **test-inputs** (the round-60-test-reach report points 1, 2):
+  `--changed --why` via keyReach; tests/snapshots is read file by file
+  where a closure names its files (9 test files narrowed at HEAD, 32
+  still whole because measure.ts, snapshots.ts or at-commit.ts are in
+  their closures). The key's text is unchanged for a test that reads no
+  snapshot, so the log check's keys keep their kept runs.
+
+The CLAUDE.md lines are in docs/for-the-lead/round-62-a.md.
 
 ## 2026-12-08: Round 61 agent C: the owner's teams under the new combo cue
 
@@ -282,123 +387,3 @@ is left: `--kind short` already is that lane, and changing which kinds share it 
 
 Checks: identity against b4e3b2b the same (0 of 100 development logs, 0 of 29 hold-outs), team-ab unchanged,
 snapshots:update "No log's verdicts moved", nothing written. CLAUDE.md lines: docs/for-the-lead/round-60-b.md.
-
-## 2026-12-07: Round 59 agent A: cooldowns that end late
-
-**Goal:** which combo cooldowns end late in the replay, by how much, and why (round 58: 41 presses of
-`gates --windows-in-cooldown` before the replay's ready frame, 18 of the 56 presses combo-window-cooldown `shut`
-turns shut); fix what the simulation reads, then re-read how many presses `shut` still closes.
-
-**Done** (docs/open-problems.md "Time gates" items 4 and 9):
-
-- **The view's own error.** 15 of the 41 were another combo's press matched to a window (Rossi's combo 3, Camille's
-  Hunter Pursuit): gatesview.ts gateRows matches only the window's own combos (windowSkillsOf).
-- **The cases.** 36 COOLDOWN lines at 1ce3b19 by what set each ready frame: Wulfgard's P5 combos inside his own
-  ultimate 4 (log reconstruction, known), Tower 25's rate 9, Zhuang Fangyi's Empyrean 1, Rossi's seq2_timeout 1,
-  first casts inside a teammate's ultimate stop 5, inside a combo slow-down 3, and a scatter under 0.5 s. No
-  operator's table is too long (the smallest slacks sit at +0.3–0.9 s per operator).
-- **Zhuang Fangyi's one-way cooldown group** (a simulation change): ult_base's ChangeSkillAction takes the plain
-  combo's progress into combo_skill_ult (`inheritOriginSkillCdProgress`), the swap back none. KitSkill
-  `cooldownGroupSets: false` (model, kits.ts, schema; resources.ts castCooldowns): the Empyrean combo reads the
-  group and sets only its own. 4bfc 98.23 s (5.17 s early) is gone; no team has her.
-- **A combo pressed inside a teammate's ultimate stop** (log replay only): the placement backs its start out of the
-  first hit after the stop, the operator frozen, so the cooldown started 0.1–0.8 s before the stop's end. Replay
-  reading `combo-press-in-stop` `press` (replayrun.ts heldPress → drivers.ts ReplayCastOptions.cooldownFrom →
-  casting.ts CastSkillOptions.cooldownFrom): the cooldown runs from the stop's start, its window's opening or its
-  ready frame, whichever is latest. 906 combo pairs (scripts/probes/timing/combo-in-stop.ts): early 17 → 13, the
-  five firsts inside an ultimate stop all at or past their ready frame; of 41 seconds inside one only d7fb's
-  Typhoeus would turn early (−0.53 s), so the reading is the first cast's alone.
-
-**Measured** (1ce3b19 → 89ecf01, every log): no verdict, total or bias moved (the casts are placed from the log);
-time gates' cooldown early development 33 → 30 of 1048, hold-outs 32 → 27 of 476 (aggregate), earlier 2 → 0; `decisions --all --kind COOLDOWN` 36 → 31 lines.
-`shut` now closes 41 of the development group's presses (was 47); over the 100 development logs 56 → 48, of them 14
-pressed before the ready frame (was 18; 8 within 0.4 s) and 33 after it: a window question, so in-game test 128
-still decides `trigger` against `shut`. team-ab: every team's fight the same (no 32-seed run needed). Smoke's one
-failure was the Zhuang Fangyi kit test pinning the two-way group (updated).
-
-**Left** (item 4's Still possible): Tower 25's high-n rate pairs (up to 4.8 s, cb92), Rossi's seq2_timeout (207f
-2.10 s, one case), first casts inside a combo slow-down (Arcane 3f78, 4d60; Avywenna 4360; a press at a combo
-slow-down's start would make second casts early, not built), c4f3's Estella 0.63 s with no stop.
-
-**Decisions:** the press reading stays out of the simulation (a simulated combo's cast frame is its press);
-one-way group as a kit field read from the swap's data, not an engine rule on swaps.
-
-## 2026-12-07: Round 59 agent B: combo windows the game may not show, Liino's Cosmovoice
-
-**Goal (base 1ce3b19, beside agents A and C):** windows the engine opens that the game may show no icon for
-(open-problems "Time gates" items 6 and 9's "others"): Liino's first, then Gilberta, Xaihi and Kay; fix a hidden
-opener in the kit, or make an in-game test.
-
-**Done:**
-- scripts/probes/timing/window-openers.ts: an operator's window openings by kind (the kit trigger, her own state
-  buffs with `--state`, the event and its maker); each opening holds the icon to the next opening, the first press
-  or the end (a segment); per kind the segments a press ended, and those "passed over" (another operator's newer
-  icon pressed while it was up, which the oldest-first key of test 126 can't do with this icon there).
-- Liino, 36 development logs: Vocalist 153 segments, 90 pressed, 5 passed over; Cosmovoice 58, 1 pressed, 12
-  passed over. The one is d774 21.37 s, the only Cosmovoice combo in the logs and in-game test 27's evidence that
-  her combo opens there; its window opened at 8.90 s in Vocalist and stays open to the press without the Cosmovoice
-  refresh. The data agrees with the logs: the text names Vocalist alone, and her trial's TriggerComboSkillAction
-  checks the Vocalist tag, which Cosmovoice's buff doesn't carry. Her Vocalist kinds (a teammate's reaction, a
-  consumption) are all pressed.
-- Kit assumption liino-combo-cosmovoice (`opens`, the default; `vocalist-only`), an openCombo twin per trigger
-  gated on vocalist_stance (tests/kit-liino-log.test.ts, d774 under both). In-game test 129, second in the queue;
-  test 27's paragraph points to it.
-- The scatter: Gilberta's Combustion windows 14, 1 pressed, 0 passed over (mostly at fights' ends); Xaihi 25, 21,
-  3; Kay's burst windows 204, 59, 4: no hidden kind. combo-order.ts at 33d4865: 228 presses with an older icon up
-  (80 one slow-down, 84 in the cooldown, 64 other: Liino 18, Perlica 10, Kay, Rossi, Gilberta 6 each).
-
-**Measured:** `vocalist-only` beside 1ce3b19 (every log): no verdict moved in any group, development or hold-outs;
-totals, bias, whiffs and combo-window shut presses unchanged (development 20 of 1202, hold-outs 10 of 566).
-combo-order: older icon up 228 → 215, other 64 → 49 (Liino 18 → 1). team-ab --variant: the Kay team −1.81% sustained
-DPS full, −2.46% zero; the Perlica team −2.02%, −2.57%; Estella's and Ink Melt unchanged. The plain tree (default
-`opens`) moved nothing.
-
-**Decisions:** the default stays `opens`. `vocalist-only` is the likely reading (data and logs), but the Perlica
-team's example (examples/, not this agent's) stops playing under it (its Liino combo at 14.23 s, in Cosmovoice), and
-`efsim repair` drops 18 of its steps. The flip is docs/tried/2026-12-07-liino-combo-vocalist-only.diff, held back for
-test 129 or for the lead with the example rebuilt. Round 57's "+15% from pressing Liino's combo whenever lit" in the
-Kay team's page includes Cosmovoice presses: under `vocalist-only` that team's number is about 2% lower.
-
-**Dead ends:** a stretch-level split (a stretch filed by its openings when all share a kind) left most of Liino's
-stretches "mixed"; the per-opening segments separate the stances.
-
-## 2026-12-07: Round 59 agent C: the rule driver under the oldest-first order
-
-**Goal.** Round 59's rule-driver lead (base 1ce3b19): under `combo-queue` `queue`, make the rule driver's `combo` cue
-the combo the shared key fires next; say in `efsim diagnose` how long each combo waited behind an older icon and
-whose; drop checkRuleRun's false cut of Arcane's array so the Kay team joins the stepping test. Simulation only: no
-log check, no snapshot but the examples'.
-
-**Done.**
-- **The combo cue** (policy.ts `comboIcon`, `comboNext`; docs/design/rules.md "The combo cue under the queue"): it
-  holds while the combo's icon is up and timing.ts `windowsAhead` names nothing ahead of it (under `free` as before).
-  The reaction delay runs from the icon's coming up: playRules reads an icon cue's onset with the icon up
-  (`CueEnv.iconUp`) and its firing with the queue, so a combo fires as soon as the player's own press of the older
-  icon makes it next. A fresh delay from becoming next (the first version) cost three of the four teams 0.5–0.8%
-  (paired, 32 fresh seeds, both starts). Paired against the base, the kept version (objective across starts):
-  Estella −0.17% ± 0.32, Ink Melt +3.29% ± 0.82 (full +9.58% ± 1.31, zero −3.02% ± 1.21), Kay team −0.10% ± 0.36,
-  Perlica team −0.06% ± 0.23: noise but Ink Melt.
-- **The hand guards**: Ink Melt's rule 5 "no other combo lit" (round 57) is implied by the cue: dropped, +0.06% ±
-  0.55, complexity 60 → 57. The Kay team's rule 7 had stayed unguarded (round 57: the guard −1.10% ± 1.47, no gain) and
-  needs nothing now.
-- **diagnose**: per combo the seconds its icon was up, behind an older icon (and whose), and holding newer icons;
-  findings for a combo icon that holds newer ones with no rule pressing it, and for a rule whose first press came
-  while a later combo step's icon waited behind an older one (`PolicyDiagnosis.startedBehind`, through a fifth
-  `PolicyObserver.press` argument with the state).
-- **checkRuleRun**: `ultimateBuffs` leaves out a buff a trigger ends while giving a buff another ultimate of the kit
-  needs (`available`): only Arcane's gloompurger_array (into gloompurge_arcana) over every kit; Liino's
-  cosmovoice_amp stays a cut. The Kay team is in tests/policy-stepping's EXAMPLE_TEAMS; the checks moved to
-  tests/policy-checks.test.ts (the file passed 40 s; scripts/split-tests.ts).
-- **team-ab** at the final code against 1ce3b19 (sustained DPS, 32 seeds, full energy / from zero): Estella 63,953 →
-  64,039 (+0.13%) / 61,009 → 60,708 (−0.49%); Ink Melt 66,722 → 73,311 (+9.88%) / 66,406 → 64,285 (−3.19%); Kay
-  team 95,216 → 95,327 (+0.12%) / 97,491 → 97,185 (−0.31%); Perlica team 68,774 → 68,779 (+0.01%) / 69,950 → 69,863
-  (−0.12%). `npm run smoke` passed.
-
-**Decisions.** No registered reading for the old cue: it is a model of the player, not of the game, whose order is
-combo-queue's; the evidence is in rules.md. The icon-up onset over a fresh delay: the player has seen the icon and
-the press that makes it next is the player's own.
-
-**Dead ends.** Bare Wulfgard and Ardelia combo rules after their Ink Melt sequences (as rule 6 is for Laevatain):
-−6.74% ± 0.78 (Wulfgard's), −6.54% ± 0.82 (both): docs/tried/2026-12-07-ink-melt-bare-combos.diff. Ink Melt from
-zero stays 3.0% below its round-57 number: its list was searched under the old cue; a guided search under the new
-one is the next step (open-problems "The rules lists under `queue`").
