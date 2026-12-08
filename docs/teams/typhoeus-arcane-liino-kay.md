@@ -80,7 +80,7 @@ beyond the noise (8 seeds, both starts; the best +0.49% ± 0.30). The
 example keeps no `comboPriority`: the game's default, team slot order
 (Typhoeus, Arcane, Liino, Kay).
 
-## Rules: what to play (2026-12-07)
+## Rules: what to play (2026-12-07; re-searched 2026-12-08)
 
 A rotation to learn rather than a timeline (docs/design/rules.md
 "Rule-based rotations"; `efsim rules`). Typhoeus controlled, no swaps.
@@ -98,23 +98,43 @@ the first of these that applies:
 5. When Typhoeus's combo lights up and she's hovering: Typhoeus's combo.
 6. When Arcane's ultimate gauge is below half: Typhoeus's ultimate (if
    it's ready).
-7. When Typhoeus's combo lights up (she's on the ground): Kay's
-   ultimate, then Typhoeus's combo.
-8. When Kay's combo lights up: Kay's combo.
-9. When Liino's combo lights up: Liino's combo.
-10. When Kay has no weapon in hand: Kay's battle skill (the three Hot
-    Edgy Naives are out: the forced Combustion).
-11. When the enemy's Stagger bar is below half: Liino's battle skill, but
+7. When Kay's combo lights up: Kay's combo.
+8. When Liino's combo lights up: Liino's combo.
+9. When Kay has no weapon in hand: Kay's battle skill (the three Hot
+   Edgy Naives are out: the forced Combustion).
+10. When the enemy's Stagger bar is below half: Liino's battle skill, but
     only if her button shows it (never End Stance).
-12. When Arcane's combo lights up: Arcane's combo.
-13. When Typhoeus is on the ground: Typhoeus's battle skill (take
+11. When Arcane's combo lights up: Arcane's combo.
+12. When Typhoeus is on the ground: Typhoeus's battle skill (take
     flight).
-14. When Typhoeus is on the ground: Typhoeus's combo (if it's ready).
+13. When Typhoeus is on the ground: Typhoeus's combo (if it's ready).
 
 Otherwise Typhoeus's basic attacks (her aerial shots while she hovers).
-Arcane presses only her combo and ultimate. Learnability: 1 opener press,
-14 rules (15 presses), cue cost 60, complexity 76; the hardest cue is
-Arcane's gauge (rank 5), then the "ultimate ready" ones (rank 4).
+Arcane presses only her combo and ultimate. Kay's ultimate goes only on
+a Stagger (rule 4). Learnability: 1 opener press, 13 rules (13
+presses), cue cost 59, complexity 73 (round 57's list: 14 rules, 15
+presses, cue cost 60, complexity 76); the hardest cue is Arcane's gauge
+(rank 5), then the "ultimate ready" ones (rank 4). Rule numbers in
+"What changed" below are the round-57 list's, whose rule 7 was "When
+Typhoeus's combo lights up (she's on the ground): Kay's ultimate, then
+Typhoeus's combo".
+
+**Re-searched under the new cue (round 61, 2026-12-08).** `efsim rules
+--guided` from the round-57 list under the objective across starts (3
+rounds, 1,288 runs, 8 min on 3 workers) kept one edit in round 1 (a
+random move that put rule 7 under a Corrosion-only set, where it never
+fired, so `--out` left it out): **rule 7 is gone**. Kay's ultimate is
+then kept for the Stagger (rule 4), and Typhoeus's ultimate lands on a
+Staggered enemy more often (20% → 57% of its damage; `efsim diagnose`,
+5 seeds, full energy). A player keeps Kay's ultimate for the Staggers
+rather than spending it on Typhoeus's grounded combo. On 32 fresh seeds
+(1001–1032) against the round-57 list (under round 59's cue):
+**+0.84% ± 0.38** under the objective (full energy 95,327 → 96,813,
++1.56% ± 0.78; from zero 97,185 → 97,320, +0.14% ± 0.08); on 48 other
+seeds (2001–2048) **+1.18% ± 0.33** (+2.55% ± 0.69 / −0.17% ± 0.12).
+A bare "Typhoeus's combo when lit" in rule 7's place: +0.36% ± 0.38
+against the new list (noise; the list keeps the shorter form). Rounds 2
+and 3 kept nothing.
 
 **What changed (round 57; the list of 2026-11-28 was the Perlica team's
 with Kay's presses, never searched):**
@@ -164,7 +184,9 @@ with Kay's presses, never searched):**
 | Simulated player, 0.3 s reaction ± 50%, 32 fresh seeds (1001–1032) | Full energy | From zero |
 |---|---|---|
 | Sustained DPS over 300 s (sd over seeds), the list of 2026-11-28 at 525a2a9 | 72,224 (2,767) | 68,090 (2,762) |
-| The same, the round-57 list | **95,216** (3,513) | **97,491** (3,044) |
+| The same, the round-57 list | 95,216 (3,513) | 97,491 (3,044) |
+| The round-57 list under round 59's combo cue | 95,327 | 97,185 |
+| The round-61 list (rule 7 gone) | **96,813** (3,589) | **97,320** (3,714) |
 | The list of 2026-11-28 under `free` (round 55's base, eea9c69) | 75,524 | 73,932 |
 
 The round-57 list is well above what the old one played even under

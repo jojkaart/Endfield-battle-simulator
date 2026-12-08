@@ -238,7 +238,8 @@ from zero 62,634 → 66,406, +6.26% ± 1.40).
 | Its rule 4 guarded (rules 5 and 6 below) | 64,150 (2,933) | 62,634 (2,821) |
 | The round-57 list | 66,722 (3,295) | 66,406 (3,568) |
 | The same list, the combo cue reading the queue (round 59) | 73,112 | 64,400 |
-| Rule 5 without its guard (round 59, below) | **73,311** | **64,285** |
+| Rule 5 without its guard (round 59, below) | 73,311 | 64,285 |
+| Ardelia's battle skill first in the opener (round 61, below) | **74,014** (2,736) | **68,159** (2,819) |
 
 ### The combo cue under the queue (round 59, 2026-12-07)
 
@@ -258,16 +259,43 @@ it +0.06% ± 0.55 (full 73,112 → 73,311, zero 64,400 → 64,285), three
 complexity points fewer, and the example drops it. Bare combo rules for
 Wulfgard and Ardelia after their sequences (as rule 6 is for Laevatain)
 lose: Wulfgard's alone −6.74% ± 0.78, both −6.54% ± 0.82 (their combos
-without the battle skill before them). A guided search under the new
-cue, from zero especially, is the next step for this list.
+without the battle skill before them). Round 61 re-searched the list
+under the new cue (below).
 
-### Rules: what to play (2026-11-16; re-found 2026-11-22 and 2026-12-07)
+### Re-searched under the new cue (round 61, 2026-12-08)
+
+`efsim rules --guided` from the round-59 list under the objective across
+starts (4 rounds, 1,372 runs, 13 min on 3 workers) kept one edit, in
+round 2 (a random move): **the opener starts with Ardelia's battle
+skill** (Mr. Dolly's ram before Si's and Laevatain's battle skills). From
+zero, the first Corrosion then comes sooner, and Laevatain's ultimate,
+which waits for it (rule 2), is held about half as long: 21 s → 10 s of
+300 by its condition, 0.80 → 0.84 ultimates a minute (`efsim diagnose`,
+5 seeds). A player opens with the ram because the list's first
+Laevatain ultimate wants Corrosion up. On 32 fresh seeds (1001–1032)
+against the round-59 list: **+3.33% ± 0.91** under the objective (full
+energy 73,311 → 74,014, +0.96% ± 1.26; from zero 64,285 → 68,159,
++6.03% ± 1.19). The zero start's round-59 loss is recovered: 66,406
+(round 57) → 64,285 (round 59) → 68,159. Rounds 1, 3 and 4 kept nothing
+(holding Ardelia's battle skill for Twilight or Combustion −6% to −14%,
+Laevatain's battle skill or combo held for a Stagger −9% to −26% on the
+screening seeds).
+
+Hand edits on the new list (32 fresh seeds, both starts): a bare
+Wulfgard combo when SP is below 100 (no Ardelia ram to pay for: his combo
+sat lit and unused 40 s of 300 from zero) **−7.88% ± 0.77**, with the
+same for Ardelia's combo −7.04% ± 0.70; Ardelia's ultimate when ready
+(the list never casts it) −0.84% ± 0.64. Wulfgard's combo is worth its
+wait for the ram.
+
+### Rules: what to play (2026-11-16; re-found 2026-11-22, 2026-12-07 and 2026-12-08)
 
 A rotation to learn rather than a timeline (docs/design/rules.md "Rule-based
 rotations"; [examples/ink-melt.rules.json](../../examples/ink-melt.rules.json),
-`efsim rules`). Laevatain controlled, no swaps. Start with **Si's battle
-skill, then Laevatain's battle skill**; then at every moment do the first
-of these that applies:
+`efsim rules`). Laevatain controlled, no swaps. Start with **Ardelia's
+battle skill, then Si's battle skill, then Laevatain's battle skill**
+(Ardelia's first since round 61); then at every moment do the first of
+these that applies:
 
 1. When Si's and Laevatain's ultimates are both ready: Si's ultimate,
    then Laevatain's ultimate (round 57).
@@ -291,9 +319,9 @@ of these that applies:
 
 Otherwise Laevatain's basic attacks. Ardelia's ultimate isn't cast; nor
 is Laevatain's battle skill in Twilight below 150 SP (round 57).
-Learnability: 2 opener presses, 10 rules (14 presses), cue cost 41,
-complexity 57 (round 57: cue cost 44, complexity 60; before it: 9 rules,
-12 presses, complexity 47); the
+Learnability: 3 opener presses, 10 rules (14 presses), cue cost 41,
+complexity 58 (round 59: 2 opener presses, complexity 57; round 57: cue
+cost 44, complexity 60; before it: 9 rules, 12 presses, complexity 47); the
 hardest cues are the "ultimate ready" ones (rank 4). At seed 1001
 Laevatain deals 64.7% of the damage, Si 23.6%.
 
