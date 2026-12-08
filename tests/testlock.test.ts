@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { claimSlot, describeTicket, estimateWait, lockChain, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, repointFile, repointTicket, runSchedule, SIDE_SINGLE_MS, SINGLE_SLOTS, singleLane, statusLines, takeRepoint, waitingFor, waitOverlaps, weightOf, type LockKind, type Ticket } from "../scripts/testlock.ts";
+import { ticketEndsIn, claimSlot, describeTicket, estimateWait, lockChain, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, repointFile, repointTicket, runSchedule, SIDE_SINGLE_MS, SINGLE_SLOTS, singleLane, statusLines, takeRepoint, waitingFor, waitOverlaps, weightOf, type LockKind, type Ticket } from "../scripts/testlock.ts";
 import { batchWarning, commandFiles, copyIntoCopy, type FileFacts, jsonPaths, parseOptions, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
@@ -370,6 +370,10 @@ describe("with-lock --at and the tree note", () => {
     expect([o.kind, o.name, o.at, o.patches, o.keep]).toEqual(["tests", "suite", "37962eb", ["a.diff", "b.diff"], true]);
     expect(argv).toEqual(["npx", "vitest", "run", "--reporter=x"]);
     expect(() => parseOptions(["--patch", "a.diff", "node", "x.ts"])).toThrow(/goes with --at/);
+    // --set (round 64, the round-62-measure-reach report point 3): a constant on the copy, with --at only.
+    expect(parseOptions(["--at", "HEAD", "--set", "packages/logs/src/onesided.ts:END_MS=800", "node", "x.ts"]).sets).toEqual(["packages/logs/src/onesided.ts:END_MS=800"]);
+    expect(() => parseOptions(["--set", "a.ts:X=1", "node", "x.ts"])).toThrow(/--set goes with --at/);
+    expect(() => parseOptions(["--at", "HEAD", "--set", "a.ts", "node"])).toThrow(/--set takes <file>:<CONST>=<value>/);
     expect(() => parseOptions(["--at", "--keep", "node"])).toThrow(/--at takes a ref/);
   });
   it("says a plain command reads the tree at its turn when a wait is expected, not for a job that fixes its own code", () => {
@@ -434,5 +438,17 @@ describe("with-lock --at and the tree note", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+// Round 64 (the round-63-estella-akekuri report point 4): a measure waiting for a peer ticket says when it ends.
+describe("a ticket's expected end", () => {
+  it("is a running ticket's expected time less what it has run, a waiting one's start plus its expected time", () => {
+    const now = 100 * MIN;
+    const running = { pid: 1, boot: "b", kind: "short" as const, worktree: "w", command: "/n scripts/measure.ts --at x", arrival: 0, claimed: now - 2 * MIN, expected: 10 * MIN };
+    const waiting = { pid: 2, boot: "b", kind: "short" as const, worktree: "v", command: "/n scripts/measure.ts --at y", arrival: 1, expected: 10 * MIN };
+    expect(ticketEndsIn([running], running, [], now)).toBe(8 * MIN);
+    expect(ticketEndsIn([running], { ...running, claimed: now - 20 * MIN }, [], now)).toBe(30_000);
+    expect(ticketEndsIn([running, waiting], waiting, [], now)).toBe(18 * MIN);
   });
 });

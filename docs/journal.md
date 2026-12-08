@@ -4,9 +4,47 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 344 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 345 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-08: Round 64 A: measure, identity and team-ab
+
+Goal: friction round 64's agent A, nine points on measure, identity, team-ab
+and the bias tools. Behaviour-preserving: snapshots:update left the scoreboard
+unchanged, and no log's verdicts moved.
+
+Done:
+- measure prices a totals-routed variant as part of one shared replay at
+  queue time (variantRoutes mirrors the run's routing from text,
+  measure-totals.ts totalsOnlyOf and applyFileHunks; a variant it can't decide
+  is priced as a full replay). scripts/probes/totals/totals-route.ts checks a
+  routed variant's totals answers against its own replay. END_MS=3000 and
+  LEAVING_EDGE_MS=2000 on 3aa6, 9c6e and e82d came out the same.
+- measure waits for a live ticket measuring the same commit and readings
+  (coveringPeers; `--no-wait-peer`; PEER_WAIT_MAX_MS 90 min).
+- identity runs log-reach first: only the compiled data, outside the lock,
+  when the pending logs' check reads nothing changed, and "same" when no data
+  input changed either. `--full` keeps the old run.
+- team-ab runs the smallest team's seeds when team-ab.ts or the rules
+  command's files differ from the base (READER_FILES).
+- `--set <file>:<CONST>=<value>` for at-commit.ts and with-lock --at. The set
+  helpers moved out of measure.ts into scripts/set-constants.ts.
+- fixtureData's error names another module instance's GameData as a cause.
+  tests/measure-importers.test.ts requires an "Also imported by" line on each
+  measure.ts export that another script imports.
+- OperatorBias.fallback gives, per kind, the share of |counted − logged| that
+  "fallback" parts carry. operator-bias.ts prints it, and mismatch-causes.ts
+  takes `--class mismatch,fallback`. Camille now: 5 fallback hits, 2 of them
+  passed by her own Bloodfount at −4.00%.
+
+Decisions: peer-wait matching reads tickets' command words. A subset or
+patched ticket never counts as covering. identity's `--worker` and
+`--kit-readings` always run in full. CLAUDE.md lines are proposed in
+docs/for-the-lead/round-64-a.md.
+
+Problems: tests/measure-importers.test.ts isn't in lint-changed.ts's
+REGISTRY_CHECKS (another agent's file this round); carried.
 
 ## 2026-12-08: Round 64 agent C: the log views
 
@@ -375,36 +413,3 @@ team. The numbers are in docs/teams/*.md and test 129's stakes.
 - tests/kit-camille.test.ts read Golden Age at a fixed 20 s. The new
   Perlica example's first Liino combo is at 25.33 s, so the test now reads
   relative to that combo.
-
-## 2026-12-08: Round 61 A: Liino's soundwave reach and her Medicant layers
-
-**Goal.** Liino's row (31 fights, |damage error| 8.1%, own one-sided 14.4%, bias −0.0%): split her one-sided
-landings by kind, decide whether her weapon's Medicant layers are an export gap or a kit error, fix what a
-simulation reads.
-
-**Found.** The layers are a kit error, not a gap: the listing's count is the damage's on 10,474 of 10,573 clean
-teammate hits (scripts/probes/liino/medicant-layers.ts). Each Vocalist tick and Cosmovoice beat is a soundwave
-projectile whose SkillData heals the operator it hits, and the kit healed every teammate at every tick: the replay
-gave the other teammates 3.76 layers in Vocalist where the damage has 2.25. The log's sinces
-(scripts/probes/liino/soundwave-reach.ts) show the controlled operator reached at 0.73 of the ticks, the others at
-0.38. Her one-sided landings are the beats' and volleys' reach and placement (beats no cast 4.28, volleys no cast
-1.58, twins, the opening's unlogged projectiles, finale tails): positions and placement, log-only; the beats' reach
-is follower-reach already. docs/open-problems.md "Liino: her one-sided landings and her Medicant layers".
-
-**Done.** Kit assumption liino-soundwave-reach (default `logged`: one roll per soundwave, everyone 0.39, the
-controlled operator alone 0.34, nobody 0.27; `team` the old kit). The beats' heals moved from their hits to trigger
-actions (first_beat_heal for the first). The log check takes each tick's outcome from the listing (choices.ts
-reachChoices; a log listing no Medicant, 1d91, rolls). The rolls alone give the damage's layer means (Vocalist:
-controlled 3.53 against 3.53, the others 2.07 against 2.23; Cosmovoice others 3.69 against 3.30). tests/kit-liino.test.ts (the shares over 100 seeds) and
-tests/kit-liino-reach.test.ts.
-
-**Measured** (measure --base 9ddd7e3): development plain 87.4% → 87.2%, mismatch 2.5% → 2.7%, |damage error| 0.8%
-unchanged, bias beyond ±2% 30 → 28 (Ardelia +0.85% → +0.38%); hold-outs unchanged (one worse, aggregates). Most of
-the plain loss is 1d91 (354 → 295 plain, its damage error 2.4% → 1.0%): with no listing its layers roll and can't
-match hit by hit. af7c and 9c6e moved through the hidden holds and the beats' placement, log-only. Kept: the
-simulation read about 1.5 layers too many on every teammate. team-ab: typhoeus-arcane-liino-kay −0.65% ± 0.03,
-typhoeus-arcane-liino-perlica −0.61% ± 0.03 on the objective; four example snapshots moved (snapshots:update).
-
-**Dead ends.** The choose in the ultimate's cast trigger broke the kit's SkillData duration check (a cast trigger
-with a choose is left out of it), so the first beat's heal is a trigger of its own. Rolls alone (no log decision)
-measured development plain 87.1%.

@@ -24,8 +24,11 @@
 // beyond ±2%, then per skill kind (basic, battle, combo, ultimate, trigger, status, other) the mean over the fights with
 // that kind and the pooled bias (Σcounted ÷ Σlogged − 1), and the matches "assumed" by another kit hit of the key
 // (OperatorBias.otherKitHit: left out of the bias since round 46, shown apart; 99fb's Purrchena, logged 2,752 counted
-// at 229).
-// Rows kept before round 46 have neither the assumed matches nor the largest parts: --fresh. Writes
+// at 229). Each kind's line ends with its fallback share (round 64, the round-63-gilberta-camille report point 1:
+// Camille's combo bias hid in hits a counterfactual passed): of the kind's |counted − logged|, the % its parts whose
+// verdict is "fallback" carry, how many, and the points of the kind's pooled bias they make (OperatorBias.fallback);
+// `scripts/probes/kits/mismatch-causes.ts <op> --class fallback` then names the counterfactual that passed them.
+// Rows kept before round 46 have neither the assumed matches nor the largest parts, before round 64 no fallback share: --fresh. Writes
 // scratch/bias/rows.jsonl (one row per operator-fight).
 // Ends with `EFSIM-DONE bias pass|fail` on stdout.
 
@@ -36,7 +39,7 @@ import { isMainThread, parentPort, Worker } from "node:worker_threads";
 import { loadGameData, operatorId } from "@efsim/data";
 import * as engine from "@efsim/engine";
 import * as logs from "@efsim/logs";
-import { BIAS_KINDS, biasPct, composeCheck, devFixtures, readLogFixture, type BiasCell, type BiasLeftOut } from "@efsim/logs";
+import { BIAS_KINDS, biasPct, composeCheck, devFixtures, readLogFixture, type BiasCell, type BiasKind, type BiasLeftOut } from "@efsim/logs";
 import { keptLine, keptRecords, recordsOf, type BiasRow } from "../../measured-records.ts";
 import { printHelp } from "../../usage.ts";
 
@@ -70,6 +73,24 @@ const pooled = (cells: readonly BiasCell[]) => {
   return l > 0 ? 100 * (c / l - 1) : null;
 };
 
+/**
+ * One kind's fallback share over an operator's rows (OperatorBias.fallback): the % of the kind's |counted − logged| its
+ * "fallback" parts carry, how many, and the points of the kind's pooled bias they make; "" where no row has the kind, a
+ * note where the rows predate the field.
+ */
+export function fallbackWords(rs: readonly Pick<Row, "kinds" | "fallback">[], k: BiasKind): string {
+  const withKind = rs.filter((r) => r.kinds[k]);
+  if (!withKind.length) return "";
+  const cells = withKind.flatMap((r) => (r.fallback?.[k] ? [r.fallback[k]] : []));
+  if (!withKind.some((r) => r.fallback)) return "  fallback: the kept rows predate it (--fresh)";
+  const abs = cells.reduce((a, f) => a + f.abs, 0);
+  const hits = cells.reduce((a, f) => a + f.fallbackHits, 0);
+  if (!hits) return "  fallback none";
+  const logged = withKind.reduce((a, r) => a + (r.kinds[k] as BiasCell).logged, 0);
+  const points = logged > 0 ? (100 * cells.reduce((a, f) => a + f.fallbackSigned, 0)) / logged : null;
+  return `  fallback ${hits} hits carry ${abs > 0 ? ((100 * cells.reduce((a, f) => a + f.fallbackAbs, 0)) / abs).toFixed(0) : "-"}% of its |counted − logged|, ${points === null ? "-" : `${points >= 0 ? "+" : "−"}${Math.abs(points).toFixed(2)}`} points of its pooled bias`;
+}
+
 function summary(rows: readonly Row[], names: (op: string) => string, opts: { readonly operators: readonly string[]; readonly fights: boolean }): string[] {
   const byOp = new Map<string, Row[]>();
   for (const r of rows) if (r.all.hits > 0 && (!opts.operators.length || opts.operators.includes(r.operator))) byOp.set(r.operator, [...(byOp.get(r.operator) ?? []), r]);
@@ -101,7 +122,7 @@ function summary(rows: readonly Row[], names: (op: string) => string, opts: { re
       if (!cells.length) continue;
       const ks = cells.flatMap((c) => (biasPct(c) === null ? [] : [biasPct(c) as number]));
       const kshare = cells.reduce((a, c) => a + c.logged, 0) / Math.max(1, rs.reduce((a, r) => a + r.all.logged, 0));
-      out.push(`    ${k.padEnd(8)} fights ${String(cells.length).padStart(3)}  hits ${String(cells.reduce((a, c) => a + c.hits, 0)).padStart(5)}  of its matched ${(100 * kshare).toFixed(0).padStart(3)}%  mean ${sgn(mean(ks)).padStart(8)}  median ${sgn(median(ks)).padStart(8)}  sd ${(sd(ks)?.toFixed(2) ?? "-").padStart(5)}  pooled ${sgn(pooled(cells)).padStart(8)}`);
+      out.push(`    ${k.padEnd(8)} fights ${String(cells.length).padStart(3)}  hits ${String(cells.reduce((a, c) => a + c.hits, 0)).padStart(5)}  of its matched ${(100 * kshare).toFixed(0).padStart(3)}%  mean ${sgn(mean(ks)).padStart(8)}  median ${sgn(median(ks)).padStart(8)}  sd ${(sd(ks)?.toFixed(2) ?? "-").padStart(5)}  pooled ${sgn(pooled(cells)).padStart(8)}${fallbackWords(rs, k)}`);
     }
     if (opts.fights)
       for (const r of [...rs].sort((a, b) => (biasPct(a.all) ?? 0) - (biasPct(b.all) ?? 0))) {

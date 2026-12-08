@@ -3,7 +3,8 @@
 // scoreboard would become into a scratch directory, and prints the scoreboard's change and each log's direction
 // (better / worse by the fit measure) against the snapshots committed at a ref, as `npm run snapshots:update` does at
 // its end. Nothing tracked is written: run it as often as an idea needs, then `npm run snapshots:update` once for the
-// final commit.
+// final commit. A library too: an export another script imports says so in its doc comment ("Also imported by …",
+// tests/measure-importers.test.ts; round 64, the round-62-measure-reach report point 5).
 //
 // Logs not measured (with a selection) keep the reference snapshot's entry on both sides, so the comparison shows
 // only the measured logs' moves; the scoreboard written is then an estimate (exact when every log is measured).
@@ -194,6 +195,13 @@
 //                       --changed or --live. Queued, a measure says first what it will replay and about how long
 //                       (costLine: the logs not kept, their CPU seconds from tests/slow/pending-costs.json over the
 //                       workers at the load now)
+//   --no-wait-peer      replay at once the answers another live measure ticket is computing. By default a measure
+//                       whose plain entries (at the code under its readings, at the base under none) a queued or
+//                       running measure ticket of a whole plain run computes too (its --at/--snapshot or --base the
+//                       same commit, the same readings) waits for that ticket to end, then reads the answer cache again
+//                       (round 64, the round-63-estella-akekuri report point 4: an agent's measure replayed 55 base
+//                       logs the lead's base measure, still running, was computing); it says how many and the ticket's
+//                       expected end, and doesn't wait past PEER_WAIT_MAX_MS
 //   --fresh             measure every log again, without the answer cache (scripts/answer-cache.ts, round 25: each
 //                       log's answer kept by the measured code, the fixture, the readings and the job, shared by every
 //                       worktree, so a base run any measure made before, the merge base with main for one, costs
@@ -251,12 +259,11 @@ import { costOf } from "./pending-costs.ts";
 import { threwNote } from "./code-errors.ts";
 import { editsDiff } from "./edit.ts";
 import type { EntryAnswer, HitRow, HoldsSig, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
-type DecisionCounts = Readonly<Record<string, number>>;
 import { endRun, startRun } from "./runstate.ts";
-import { liveTickets, measuredCommits, queueDir, queueEstimate, repointTicket, runLockedAsync, testLockFile, type Ticket } from "./testlock.ts";
+import { liveQueue, liveTickets, measuredCommits, queueDir, queueEstimate, repointTicket, runLockedAsync, testLockFile, ticketEndsIn, waitForTickets, type Ticket } from "./testlock.ts";
 import { movedLogTestLines } from "./test-inputs.ts";
 import { answerCache, commitAnswerCache, commitBlobs, treeCodeKey, type AnswerCache } from "./answer-cache.ts";
-import { totalsOnly } from "./measure-totals.ts";
+import { applyFileHunks, diffSections, totalsOnly, totalsOnlyOf, treeSources, workerCallerTexts } from "./measure-totals.ts";
 import { codeKey, codeKeyAt, MEASURED_CODE } from "./snapshots.ts";
 import { printHelp } from "./usage.ts";
 import { FPS } from "../packages/engine/src/units.ts";
@@ -264,6 +271,8 @@ import { pairCasts } from "../packages/logs/src/castpairs.ts";
 import { gateRowKey, leastExplained, type GateRow } from "../packages/logs/src/gatesview.ts";
 import { landingMoveCounts, landingMoves } from "../packages/logs/src/landingmoves.ts";
 import { formatSnapshot } from "../tests/snapshot.ts";
+import { applySets, combinedPatch, isSetEntry, parseSet, type SetEntry } from "./set-constants.ts";
+type DecisionCounts = Readonly<Record<string, number>>;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** An entry's totals record (packages/logs SNAPSHOT_TOTALS_KEY). */
@@ -272,7 +281,10 @@ const VERIFIED = "log-verdicts.json";
 const PENDING = "log-verdicts-pending.json";
 const HOLDOUT = "log-verdicts-holdout.json";
 
-/** The logs a checkout's verdict snapshots cover, as keys under fixtures/: verified, pending, hold-out. */
+/**
+ * The logs a checkout's verdict snapshots cover, as keys under fixtures/: verified, pending, hold-out.
+ * Also imported by scripts/identity.ts, scripts/probes/totals/totals-route.ts (tests/measure-importers.test.ts).
+ */
 export function logKeys(tree: string): string[] {
   const dir = (sub: string) => {
     const d = join(tree, "fixtures", sub);
@@ -366,6 +378,7 @@ export function overlay(base: Snapshots, measured: ReadonlyMap<string, Entry>, s
  * (scripts/answer-cache.ts: the tree's code, the job and its fixture, the readings), a kept answer is passed on without
  * a worker and each new one (not an error) is kept. The worker script is this checkout's scripts/measure-worker.ts
  * unless `worker` names another (identity.ts --worker: each tree's own, to compare a worker change's answers).
+ * Also imported by scripts/identity.ts, scripts/probes/totals/totals-route.ts (tests/measure-importers.test.ts).
  */
 export async function pool(tree: string, jobs: readonly MeasureJob[], workers: number, done: (a: MeasureAnswer) => void, assume: Readonly<Record<string, string>> = {}, cache?: AnswerCache, worker?: URL): Promise<void> {
   const byKey = new Map(jobs.map((j) => [j.key, j]));
@@ -471,6 +484,7 @@ export function measureOptions(argv: readonly string[]) {
       "logs-moved-by": { type: "string" },
       "moved-logs": { type: "string" },
       "totals-job": { type: "boolean", default: true },
+      "wait-peer": { type: "boolean", default: true },
     },
     allowNegative: true,
   });
@@ -1458,17 +1472,110 @@ export function staleLines(changed: readonly string[]): string[] {
 }
 
 /**
+ * How a run will measure one of its variants, decided at queue time as the run decides it (round 64, the
+ * backlog-after-round-62 point 2: the estimates priced a totals-routed variant as a replay of its own): `totals`, a
+ * code variant whose change reaches only the totals' rules (scripts/measure-totals.ts totalsOnlyOf on the texts the
+ * run's variant tree would have; one totals job per log serves every such variant); `own`, a replay of its own tree
+ * (`why` says why it isn't routed); `readings`, a variant of readings alone (only the logs whose plain run read one).
+ */
+export interface VariantRoute {
+  readonly text: string;
+  readonly route: "totals" | "own" | "readings";
+  readonly why: string;
+}
+
+/**
+ * The run's variants' routes (VariantRoute) from its options: `show`, a file's text in the code measured (the commit,
+ * else the tree), "" or a throw where it has none; `verdict`, totalsOnlyOf over the measuring checkout's sources (a test
+ * passes its own). A variant this can't decide here (a file its patch can't be applied to, a --patch's file) is `own`:
+ * the estimate errs high, and the run decides on its own trees.
+ */
+export function variantRoutes(argv: readonly string[], show: (file: string) => string, verdict: (files: readonly string[], read: (side: "plain" | "variant", file: string) => string) => ReturnType<typeof totalsOnlyOf> = (files, read) => totalsOnlyOf(files, read, () => treeSources(ROOT), workerCallerTexts())): VariantRoute[] {
+  const { values } = measureOptions(argv);
+  const assume = parseReadings(values.assume);
+  const topSets = values.set.map(parseSet);
+  const patchFiles = values.patch !== undefined && existsSync(resolve(values.patch)) ? new Set(diffSections(readFileSync(resolve(values.patch), "utf8")).keys()) : new Set<string>();
+  return values.variant.map((text): VariantRoute => {
+    const parts = text.split(",");
+    const sets = parts.filter(isSetEntry).map(parseSet);
+    const patch = parts.find(isPatchEntry)?.slice("patch:".length);
+    const readings = parseReadings(parts.filter((x) => !isSetEntry(x) && !isPatchEntry(x)));
+    const readingsDiffer = Object.entries(readings).some(([id, r]) => assume[id] !== r);
+    if (!sets.length && patch === undefined) return { text, route: "readings", why: "a variant of readings alone" };
+    if (readingsDiffer) return { text, route: "own", why: "its readings differ from the plain tree's" };
+    if (!values["totals-job"] || values.live) return { text, route: "own", why: values.live ? "--live" : "--no-totals-job" };
+    try {
+      const sections = patch !== undefined ? diffSections(readFileSync(resolve(patch), "utf8")) : new Map<string, string[]>();
+      const files = [...new Set([...sections.keys(), ...sets.map((s) => s.file)])].sort();
+      const known = files.filter((f) => patchFiles.has(f));
+      if (known.length) return { text, route: "own", why: `not decided at queue time: the --patch changes ${known.join(", ")} too` };
+      const base = new Map<string, string>();
+      const textOf = (f: string) => {
+        if (!base.has(f)) {
+          let t = "";
+          try {
+            t = show(f);
+          } catch {
+            // a file the code hasn't: a new one
+          }
+          base.set(f, t);
+        }
+        return base.get(f) as string;
+      };
+      const own = (f: string, list: readonly SetEntry[]) => list.filter((s) => s.file === f);
+      const read = (side: "plain" | "variant", f: string): string => {
+        if (!f.endsWith(".ts")) return "";
+        const plain = textOf(f);
+        if (side === "plain") return applySets(f, plain, own(f, topSets));
+        const hunks = sections.get(f);
+        return applySets(f, hunks ? applyFileHunks(plain, hunks) : plain, own(f, [...topSets, ...sets]));
+      };
+      const v = verdict(files, read);
+      return v.ok ? { text, route: "totals", why: `its change reaches only the totals' rules (${v.changed.join(", ")})` } : { text, route: "own", why: v.why };
+    } catch (e) {
+      return { text, route: "own", why: `not decided at queue time: ${e instanceof Error ? e.message.split("\n")[0] : String(e)}` };
+    }
+  });
+}
+
+/**
  * The work a --variant run queues (round 29, the own-buff holds report point 3: three variants ran ~50 min, planned as
  * one measure): each variant and the plain tree replay every selected log, so about (variants + 1) × a plain measure's
- * minutes (the lock history's median for `measure.ts`; the plain tree's part left out with --plain-from).
+ * minutes (the lock history's median for `measure.ts`; the plain tree's part left out with --plain-from). Round 64 (the
+ * backlog-after-round-62 point 2): the variants `routes` routes to the totals job (variantRoutes) take one replay of
+ * every log between them, not one each.
  */
-export function variantWorkLine(argv: readonly string[], plainMs: number | undefined): string[] {
+export function variantWorkLine(argv: readonly string[], plainMs: number | undefined, routes: readonly VariantRoute[] = []): string[] {
   const n = argv.filter((a) => a === "--variant" || a.startsWith("--variant=") || a === "--variant-patch" || a.startsWith("--variant-patch=")).length;
   if (!n) return [];
   const reused = argv.some((a) => a === "--plain-from" || a.startsWith("--plain-from=")) || argv.includes("--no-plain");
-  const trees = n + (reused ? 0 : 1);
+  const routed = routes.filter((r) => r.route === "totals").length;
+  const trees = n - routed + (routed ? 1 : 0) + (reused ? 0 : 1);
   const per = plainMs !== undefined ? Math.max(1, Math.round(plainMs / 60_000)) : undefined;
-  return [`measure: ${n} variant(s)${reused ? "" : " beside the plain tree"}: ${trees} replays of every selected log${per !== undefined ? `, ~${per} min each (a plain measure's median), ~${trees * per} min of work` : ""}; a first look per variant: \`--logs a,b,c\` (at most ${SMALL_MEASURE_LOGS}, outside the lock), or \`--plain-from <an earlier variant run's out>\` to skip the plain tree`];
+  const totals = routed ? `, ${routed} of them routed to the totals job (their change reaches only the totals' rules: one replay of every selected log for all ${routed}, scripts/measure-totals.ts)` : "";
+  return [`measure: ${n} variant(s)${reused ? "" : " beside the plain tree"}${totals}: ${trees} replays of every selected log${per !== undefined ? `, ~${per} min each (a plain measure's median), ~${trees * per} min of work` : ""}; a first look per variant: \`--logs a,b,c\` (at most ${SMALL_MEASURE_LOGS}, outside the lock), or \`--plain-from <an earlier variant run's out>\` to skip the plain tree`];
+}
+
+/**
+ * The queue-time cost line of a run's variants (round 64, the backlog-after-round-62 point 2): a replay of every log per
+ * variant of its own tree (`own`), at most one per variant of readings (only the logs whose plain run read one), and
+ * one between all the variants routed to the totals job (a check per log, each variant's totals from it); `passSeconds`,
+ * one replay of the run's logs (CPU seconds, pending-costs). Empty without variants.
+ */
+export function variantCostLine(routes: readonly VariantRoute[], logs: number, passSeconds: number, workers: number, load: number, cores: number): string[] {
+  if (!routes.length) return [];
+  const count = (r: VariantRoute["route"]) => routes.filter((x) => x.route === r).length;
+  const [totals, own, readings] = [count("totals"), count("own"), count("readings")];
+  const passes = own + readings + (totals ? 1 : 0);
+  const parts = [...(totals ? [`${totals} routed to the totals job (one replay of each of the ${logs} log(s) for them all, scripts/measure-totals.ts)`] : []), ...(own ? [`${own} replayed on their own tree${own === routes.length ? "" : ` (${routes.filter((x) => x.route === "own").map((x) => x.why).join("; ")})`}`] : []), ...(readings ? [`${readings} of readings (at most every log: only those whose plain run read one)`] : [])];
+  return [`measure: its ${routes.length} variant(s): ${parts.join(", ")}: ${passes} replay(s) of the ${logs} log(s) at most, ~${workMinutes(passes * passSeconds, workers, load, cores)} min of work on ${workers} worker(s) at the load now`];
+}
+
+/** CPU seconds as minutes of work on `workers` at a load (costLine's slow-down), "<1" under a minute. */
+function workMinutes(cpuSeconds: number, workers: number, load: number, cores: number): string {
+  const slow = Math.max(1, (load + workers) / Math.max(1, cores));
+  const minutes = (cpuSeconds / Math.max(1, workers)) * slow / 60;
+  return minutes < 1 ? "<1" : String(Math.round(minutes));
 }
 
 /**
@@ -1682,24 +1789,91 @@ export function cacheCoverageLine(argv: readonly string[]): string[] {
 
 /**
  * The queue-time cost line of a run cachePlan knows (costLine), a kit-only change's reach applied to the code side
- * (kitBaseReach); nothing where the code isn't a commit or the run's work isn't the plain entries (variants, --split,
- * --changed: their own lines).
+ * (kitBaseReach); nothing where the code isn't a commit or the run's work isn't the plain entries (--split, --changed,
+ * --variants-read-by: their own lines). With variants (round 64, the backlog-after-round-62 point 2), the plain entries'
+ * line (none with --plain-from or --no-plain) and the variants' (variantCostLine, by `routes`: variantRoutes).
  */
-export function queuedCostLines(argv: readonly string[]): string[] {
+export function queuedCostLines(argv: readonly string[], routes: readonly VariantRoute[] = []): string[] {
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  if (["patch", "set", "live", "changed", "split", "variant", "variant-patch", "variants-read-by"].some(has)) return [];
+  if (["patch", "set", "live", "changed", "split", "variants-read-by"].some(has)) return [];
   const plan = cachePlan(argv);
   if (!plan) return [];
   const { values, keys, codeCache, baseCache, code, base } = plan;
-  const kits = base !== undefined && kitBaseEligible(values, parseReadings(values.assume)) ? kitBaseReach(base, code) : null;
+  const variants = values.variant.length > 0;
+  const kits = !variants && base !== undefined && kitBaseEligible(values, parseReadings(values.assume)) ? kitBaseReach(base, code) : null;
   const reached = kits ? new Set(kitReachKeys(keys, kits, isHoldout, (k) => readFileSync(join(ROOT, "fixtures", k), "utf8"))) : null;
   const cost = costs(ROOT, keys);
   const lacking = (cache: AnswerCache, which: readonly string[]) => which.filter((key) => !cache.has({ key, what: "entry" }));
-  const atCode = lacking(codeCache, reached ? keys.filter((k) => reached.has(k)) : keys);
+  const plainRuns = !(variants && (has("plain-from") || argv.includes("--no-plain")));
+  const atCode = plainRuns ? lacking(codeCache, reached ? keys.filter((k) => reached.has(k)) : keys) : [];
   const atBase = baseCache ? lacking(baseCache, keys) : null;
   const seconds = [...atCode, ...(atBase ?? [])].reduce((s, k) => s + (cost.get(k) ?? 5), 0);
-  const extra = [...(kits && reached ? [`the change edits only the kits ${kits.join(", ")}: ${reached.size} of ${keys.length} log(s) measured at the code (every hold-out among them), the rest the base's (--no-kit-reach: every log)`] : []), ...(values.hits ? ["--hits' rows a second pass over the moved logs"] : [])];
-  return [costLine({ code: atCode.length, base: atBase ? atBase.length : null }, seconds, measureOptions(argv).workers, loadavg()[0] ?? 0, cpus().length, extra)];
+  const extra = [...(kits && reached ? [`the change edits only the kits ${kits.join(", ")}: ${reached.size} of ${keys.length} log(s) measured at the code (every hold-out among them), the rest the base's (--no-kit-reach: every log)`] : []), ...(values.hits ? ["--hits' rows a second pass over the moved logs"] : []), ...(variants && !plainRuns ? ["the plain tree not measured (--plain-from / --no-plain)"] : [])];
+  const { workers } = measureOptions(argv);
+  const [load, cores] = [loadavg()[0] ?? 0, cpus().length];
+  const pass = keys.reduce((s, k) => s + (cost.get(k) ?? 5), 0);
+  return [costLine({ code: atCode.length, base: atBase ? atBase.length : null }, seconds, workers, load, cores, extra), ...(variants ? variantCostLine(routes, keys.length, pass, workers, load, cores) : [])];
+}
+
+/**
+ * The plain entries a measure ticket's command computes (round 64, the round-63-estella-akekuri report point 4): every
+ * log at its code (`--at`, else `--snapshot`) under its `--assume` readings, and at its `--base` under none; null for a
+ * ticket that isn't such a whole run (a subset of the logs, its code patched, the plain tree skipped).
+ */
+export function ticketAnswers(command: string): { readonly code: string; readonly assume: Readonly<Record<string, string>>; readonly base?: string } | null {
+  if (!/\bmeasure\.ts\b/.test(command)) return null;
+  const words = command.split(/\s+/);
+  const has = (name: string) => words.some((w) => w === `--${name}` || w.startsWith(`--${name}=`));
+  if (["logs", "with", "enemy", "several-targets", "changed", "split", "patch", "set", "live", "plain-from", "no-plain", "moved-logs"].some(has)) return null;
+  const arg = (name: string) => {
+    const i = words.indexOf(`--${name}`);
+    return i < 0 ? undefined : words[i + 1];
+  };
+  const code = arg("at") ?? arg("snapshot");
+  if (!code) return null;
+  const assume: Record<string, string> = {};
+  for (const [i, w] of words.entries()) {
+    if (w !== "--assume") continue;
+    const [id, r] = (words[i + 1] ?? "").split("=");
+    if (id && r) assume[id] = r;
+  }
+  const base = arg("base");
+  return { code, assume, ...(base !== undefined ? { base } : {}) };
+}
+
+/** One side of a run's plain entries the answer cache lacks: its commit, readings and how many entries. */
+export interface LackingSide {
+  readonly sha: string;
+  readonly assume: Readonly<Record<string, string>>;
+  readonly lacking: number;
+}
+
+/**
+ * The live measure tickets computing entries this run lacks (ticketAnswers against `sides`; `sha` resolves a ticket's
+ * ref to a full commit, null when git doesn't know it), each with how many of the lacking entries it computes.
+ */
+export function coveringPeers(tickets: readonly Ticket[], sides: readonly LackingSide[], sha: (ref: string) => string | null): { readonly ticket: Ticket; readonly covers: number }[] {
+  const same = (a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+  return tickets.flatMap((ticket) => {
+    const a = ticketAnswers(ticket.command);
+    if (!a) return [];
+    const theirs = [{ sha: sha(a.code), assume: a.assume }, ...(a.base !== undefined ? [{ sha: sha(a.base), assume: {} }] : [])];
+    const covers = sides.filter((s) => s.lacking > 0 && theirs.some((t) => t.sha === s.sha && same(t.assume, s.assume))).reduce((n, s) => n + s.lacking, 0);
+    return covers ? [{ ticket, covers }] : [];
+  });
+}
+
+/** The longest a measure waits for a peer ticket (its expected end, ms): past it, it replays at once and says so. */
+export const PEER_WAIT_MAX_MS = 90 * 60_000;
+
+/** The queue-time line on the peers computing a run's lacking answers: what it does about them (wait, or not and why). */
+export function peerLines(peers: readonly { readonly ticket: Ticket; readonly covers: number }[], lacking: number, endsInMs: number, wait: boolean): string[] {
+  if (!peers.length) return [];
+  const covers = Math.min(lacking, peers.reduce((n, p) => n + p.covers, 0));
+  const who = peers.map((p) => `${p.ticket.worktree}'s measure (${p.ticket.claimed !== undefined ? "running" : "queued"}; ${measuredCommits(p.ticket.command) ?? "its code"})`).join(" and ");
+  const eta = `expected to end in ~${Math.max(1, Math.round(endsInMs / 60_000))} min`;
+  const what = !wait ? "replayed here anyway (--no-wait-peer)" : endsInMs > PEER_WAIT_MAX_MS ? `replayed here anyway: that is past PEER_WAIT_MAX_MS (${PEER_WAIT_MAX_MS / 60_000} min)` : "waiting for it, then the answer cache is read again (--no-wait-peer replays them at once)";
+  return [`measure: ${covers} of the ${lacking} plain entries this run lacks are being computed by ${who}, ${eta}: ${what}`];
 }
 
 /** How many logs' entries differ between two snapshot sets (the keys of either). */
@@ -2318,6 +2492,7 @@ export const OFFSET_UNDONE_POINTS = 0.1;
  * side has none, the snapshots' share keys: the replay-only and log-only totals, snapshots.ts's caller). A rule
  * that is right but exposes another error reads as "worse" otherwise. Development logs only: a hold-out's kinds are a
  * split of its change by mechanism (docs/design/tests.md "What a hold-out output may say"), so none is printed.
+ * Also imported by scripts/snapshots.ts (tests/measure-importers.test.ts).
  */
 export function offsetLines(after: ReadonlyMap<string, Shares>, split: Split, before: ReadonlyMap<string, Shares>): string[] {
   const kindOf = (k: ShareKind) => `${k.context} · ${k.nature}`;
@@ -2416,80 +2591,8 @@ export function rerolledLines(dev: readonly RollSides[], hold: readonly RollSide
   return out;
 }
 
-/** A --set entry: a constant's one-line declaration in a file, set to a value. */
-export interface SetEntry {
-  readonly file: string;
-  readonly name: string;
-  readonly value: string;
-}
-
-/** Whether a --variant entry is a --set's `<file>:<CONST>=<value>` (not an assumption's `<id>=<reading>`). */
-export const isSetEntry = (x: string) => /^[^=:]+:[A-Za-z_$][\w$]*=/.test(x);
-
 /** Whether a --variant entry is a --variant-patch's `patch:<file>` (measureOptions adds them). */
 export const isPatchEntry = (x: string) => x.startsWith("patch:");
-
-export function parseSet(x: string): SetEntry {
-  const m = /^([^=:]+):([A-Za-z_$][\w$]*)=(.+)$/.exec(x);
-  if (!m) throw new Error(`--set takes <file>:<CONST>=<value> (got ${x})`);
-  return { file: (m[1] as string).replace(/^\.\//, ""), name: m[2] as string, value: m[3] as string };
-}
-
-/** A file's text with the --set entries on it applied (each one-line declaration `[export] const NAME[: T] = …;`, exactly one per name). */
-export function applySets(file: string, text: string, sets: readonly SetEntry[]): string {
-  const lines = text.split("\n");
-  for (const e of sets) {
-    const re = new RegExp(`^(\\s*(?:export\\s+)?const\\s+${e.name}\\s*(?::[^=]+)?=\\s*)(.*?)(;\\s*(?://.*)?)$`);
-    const at = lines.flatMap((l, i) => (re.test(l) ? [i] : []));
-    if (at.length !== 1) throw new Error(`--set ${file}:${e.name}: ${at.length ? `${at.length} one-line declarations of it` : `no one-line declaration \`const ${e.name} = …;\``} in ${file}`);
-    const i = at[0] as number;
-    const m = re.exec(lines[i] as string) as RegExpExecArray;
-    lines[i] = `${m[1]}${e.value}${m[3]}`;
-  }
-  return lines.join("\n");
-}
-
-/** A unified diff of a file whose lines were replaced one for one (applySets): a hunk per run of changes, 3 lines of context. */
-export function replacementDiff(file: string, was: string, now: string): string {
-  const [a, b] = [was.split("\n"), now.split("\n")];
-  // The lines a diff counts: without the empty string after a final newline.
-  const n = was.endsWith("\n") ? a.length - 1 : a.length;
-  const changed = a.slice(0, n).flatMap((l, i) => (l !== b[i] ? [i] : []));
-  if (!changed.length) return "";
-  const hunks: [number, number][] = [];
-  for (const i of changed) {
-    const [from, to] = [Math.max(0, i - 3), Math.min(n, i + 4)];
-    const last = hunks.at(-1);
-    if (last && from <= last[1]) last[1] = to;
-    else hunks.push([from, to]);
-  }
-  const out = [`diff --git a/${file} b/${file}`, `--- a/${file}`, `+++ b/${file}`];
-  for (const [from, to] of hunks) {
-    out.push(`@@ -${from + 1},${to - from} +${from + 1},${to - from} @@`);
-    for (let i = from; i < to; i++) out.push(...(a[i] === b[i] ? [` ${a[i]}`] : [`-${a[i]}`, `+${b[i]}`]));
-  }
-  return out.join("\n") + "\n";
-}
-
-/** The files a unified diff changes (its `+++ b/…` lines). */
-const diffFiles = (diff: string) => new Set([...diff.matchAll(/^\+\+\+ b\/(.+)$/gm)].map((m) => m[1] as string));
-
-/**
- * --set's patch: `patch` (a --patch's diff, or empty) and the constants set, each file's text read by `show` (the code
- * measured). A constant in a file the --patch changes is refused: set it in the diff itself.
- */
-export function combinedPatch(patch: string, sets: readonly SetEntry[], show: (file: string) => string): string {
-  const byFile = new Map<string, SetEntry[]>();
-  for (const s of sets) byFile.set(s.file, [...(byFile.get(s.file) ?? []), s]);
-  const touched = diffFiles(patch);
-  let out = patch && !patch.endsWith("\n") ? `${patch}\n` : patch;
-  for (const [file, es] of byFile) {
-    if (touched.has(file)) throw new Error(`--set ${file}: the --patch changes that file too: set the constant in the diff itself`);
-    const text = show(file);
-    out += replacementDiff(file, text, applySets(file, text, es));
-  }
-  return out;
-}
 
 /** The checks of --set (and a --variant's sets) on the working tree, before the run queues: each declaration found once. */
 export function setsProblem(values: { readonly set: readonly string[]; readonly variant: readonly string[] }, root = ROOT): string | null {
@@ -3670,6 +3773,36 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     // report point 4: a 2-log measure waited 5 min in the queue for a 3 s run): smallMeasure says when.
     // A run whose answers are kept already (scripts/answer-cache.ts; round 25: a measure again after a docs or probe
     // commit, or of a scripts-only change, waited the queue for seconds of work): keptMeasure says when.
+    // A peer ticket computing this run's lacking answers (round 64): wait for it, then the cache is read again below.
+    if (!smallMeasure(args) && !args.includes("--fresh")) {
+      try {
+        const plan = cachePlan(args);
+        if (plan) {
+          const shaOf = (ref: string) => {
+            const r = spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" });
+            return r.status === 0 ? r.stdout.trim() : null;
+          };
+          const count = (cache: AnswerCache) => plan.entries.filter((j) => !cache.has(j)).length;
+          const sides: LackingSide[] = [{ sha: shaOf(plan.code) ?? plan.code, assume: parseReadings(plan.values.assume), lacking: count(plan.codeCache) }, ...(plan.baseCache && plan.base !== undefined ? [{ sha: shaOf(plan.base) ?? plan.base, assume: {}, lacking: count(plan.baseCache) }] : [])];
+          const { order, history } = liveQueue();
+          const peers = coveringPeers(order, sides, shaOf);
+          if (peers.length) {
+            const endsIn = Math.max(...peers.map((p) => ticketEndsIn(order, p.ticket, history)));
+            const wait = !args.includes("--no-wait-peer") && endsIn <= PEER_WAIT_MAX_MS;
+            for (const l of peerLines(peers, sides.reduce((n, s) => n + s.lacking, 0), endsIn, !args.includes("--no-wait-peer"))) process.stderr.write(l + "\n");
+            if (wait) {
+              let beats = 0;
+              const waited = await waitForTickets(peers.map((p) => p.ticket.pid), (left) => {
+                if (++beats % 6 === 0) process.stderr.write(`measure: still waiting for ${left.map((t) => `${t.worktree}'s measure (${t.claimed !== undefined ? "running" : "queued"})`).join(", ")}\n`);
+              });
+              process.stderr.write(`measure: the peer measure ended after ${Math.round(waited / 60_000)} min: reading the answer cache again\n`);
+            }
+          }
+        }
+      } catch (e) {
+        process.stderr.write(`measure: the queue's peer measures weren't checked (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+      }
+    }
     let kept: string | null = null;
     try {
       kept = smallMeasure(args) ? null : keptMeasure(args);
@@ -3684,9 +3817,17 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       // A long queue: the narrower form said while waiting is still a choice (narrowerLines).
       try {
         const est = queueEstimate("short", measureLabel(args));
-        for (const l of variantWorkLine(args, queueEstimate("short", "measure.ts")?.runMs)) process.stderr.write(l + "\n");
+        // The variants' routes as the run will decide them (variantRoutes), for the estimates' lines.
+        let routes: VariantRoute[] = [];
         try {
-          for (const l of [...cacheCoverageLine(args), ...queuedCostLines(args)]) process.stderr.write(l + "\n");
+          const codeAt = opt("at") ?? opt("snapshot");
+          routes = variantRoutes(args, (f) => (codeAt ? gitShow(codeAt, f) : readFileSync(join(ROOT, f), "utf8")));
+        } catch (e) {
+          process.stderr.write(`measure: the variants' routes weren't worked out at queue time (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+        }
+        for (const l of variantWorkLine(args, queueEstimate("short", "measure.ts")?.runMs, routes)) process.stderr.write(l + "\n");
+        try {
+          for (const l of [...cacheCoverageLine(args), ...queuedCostLines(args, routes)]) process.stderr.write(l + "\n");
         } catch (e) {
           process.stderr.write(`measure: the answer cache wasn't counted at queue time (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
         }

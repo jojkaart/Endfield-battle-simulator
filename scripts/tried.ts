@@ -76,7 +76,7 @@ import { fileURLToPath } from "node:url";
 import { atCommit, removeAtCommit } from "./at-commit.ts";
 import { editsDiff } from "./edit.ts";
 import { editAll, parseEditSpec, textDiff } from "./kit-edit.ts";
-import { combinedPatch, parseSet } from "./measure.ts";
+import { combinedPatch, parseSet } from "./set-constants.ts";
 import { headerUsage, printSubcommandHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");

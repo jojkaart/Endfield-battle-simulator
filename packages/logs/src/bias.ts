@@ -24,6 +24,12 @@
 //   her mean read −1.05%, the hold-outs' mean |bias| 2.58% → 2.06%, no log's verdicts moved). Their own cell is
 //   OperatorBias.otherKitHit, beside the operator-fight's largest counted parts by |counted − logged|
 //   (OperatorBias.largest).
+//
+// A part whose verdict is "fallback" (a counterfactual, a boundary layer taken the log's way, passed the hit) counts in
+// the bias at the totals' primary reading, as every part does; OperatorBias.fallback says per skill kind how much of the
+// kind's |counted − logged| such parts carry (round 64, the round-63-gilberta-camille report point 1: Camille's combo
+// bias, −1.2% in most fights, was her Bloodfount Revival layer the primary reading missed on fallback hits, found only
+// by hand). It describes; the bias's cells and the snapshots' key don't read it.
 
 import { effectiveKit, parseReactionEvent, type GameData } from "@efsim/engine";
 import type { TotalsComparison } from "./enginecheck.ts";
@@ -55,6 +61,20 @@ export interface BiasPart {
   readonly logged: number;
 }
 
+/**
+ * One skill kind's |counted − logged| over its counted parts, and the part of it carried by parts whose verdict is
+ * "fallback": their |counted − logged|, their signed counted − logged, and how many.
+ */
+export interface BiasFallback {
+  readonly abs: number;
+  readonly fallbackAbs: number;
+  readonly fallbackSigned: number;
+  readonly fallbackHits: number;
+}
+
+/** A kind's fallback share in % (BiasFallback: the fallback parts' |counted − logged| of the kind's; null where it has none). */
+export const fallbackSharePct = (f: BiasFallback): number | null => (f.abs > 0 ? (100 * f.fallbackAbs) / f.abs : null);
+
 /** How many of an operator-fight's largest parts OperatorBias.largest keeps. */
 export const BIAS_LARGEST = 3;
 
@@ -67,6 +87,8 @@ export interface OperatorBias {
   readonly otherKitHit?: BiasCell;
   /** Its BIAS_LARGEST counted parts by |counted − logged|, largest first (where the totals carry verdicts: engineReport). */
   readonly largest?: readonly BiasPart[];
+  /** Per skill kind, how much of its |counted − logged| the parts whose verdict is "fallback" carry (where the totals carry verdicts; the module's header). */
+  readonly fallback?: Readonly<Partial<Record<BiasKind, BiasFallback>>>;
 }
 
 /** A cell's signed error in % (counted ÷ logged − 1; null without a logged value). */
@@ -93,13 +115,14 @@ export function operatorBias(data: GameData, fx: LogFixture, totals: Pick<Totals
   data = fixtureData(data, fx);
   const shiftOf = new Map(totals.recordedShifts.map((s) => [`${s.operator}|${s.t}`, s.amount]));
   type Cell = { counted: number; logged: number; hits: number };
-  type Acc = { all: Cell; kinds: Partial<Record<BiasKind, Cell>>; leftOut: Record<BiasLeftOut, number>; otherKitHit?: Cell; largest: BiasPart[] };
+  type Fallback = { abs: number; fallbackAbs: number; fallbackSigned: number; fallbackHits: number };
+  type Acc = { all: Cell; kinds: Partial<Record<BiasKind, Cell>>; leftOut: Record<BiasLeftOut, number>; otherKitHit?: Cell; largest: BiasPart[]; fallback: Partial<Record<BiasKind, Fallback>> };
   const out = new Map<string, Acc>();
   const kinds = new Map<string, BiasKind>();
   for (const p of totals.parts) {
     const h = p.logged;
     if (!h) continue;
-    const a = out.get(h.operator) ?? (out.set(h.operator, { all: { counted: 0, logged: 0, hits: 0 }, kinds: {}, leftOut: { crit: 0, cap: 0, twin: 0, assumed: 0 }, largest: [] }).get(h.operator) as Acc);
+    const a = out.get(h.operator) ?? (out.set(h.operator, { all: { counted: 0, logged: 0, hits: 0 }, kinds: {}, leftOut: { crit: 0, cap: 0, twin: 0, assumed: 0 }, largest: [], fallback: {} }).get(h.operator) as Acc);
     const counted = p.damage + (shiftOf.get(`${h.operator}|${h.t}`) ?? 0);
     const why: BiasLeftOut | null = p.twin ? "twin" : h.uncapped !== undefined && h.uncapped !== null && h.uncapped > h.value ? "cap" : p.totalsCrit === "expected" ? "crit" : p.otherKitHit && p.verdict === "assumed" ? "assumed" : null;
     if (why) {
@@ -121,6 +144,13 @@ export function operatorBias(data: GameData, fx: LogFixture, totals: Pick<Totals
       c.hits++;
     }
     if (p.verdict !== undefined) {
+      const f = (a.fallback[kind] ??= { abs: 0, fallbackAbs: 0, fallbackSigned: 0, fallbackHits: 0 });
+      f.abs += Math.abs(counted - h.value);
+      if (p.verdict === "fallback") {
+        f.fallbackAbs += Math.abs(counted - h.value);
+        f.fallbackSigned += counted - h.value;
+        f.fallbackHits++;
+      }
       a.largest.push({ t: h.t, event: h.event, verdict: p.verdict, otherKitHit: p.otherKitHit === true, counted, logged: h.value });
       a.largest.sort((x, y) => Math.abs(y.counted - y.logged) - Math.abs(x.counted - x.logged) || x.t - y.t);
       a.largest.length = Math.min(a.largest.length, BIAS_LARGEST);
@@ -129,6 +159,6 @@ export function operatorBias(data: GameData, fx: LogFixture, totals: Pick<Totals
   return Object.fromEntries(
     [...out]
       .sort(([x], [y]) => x.localeCompare(y))
-      .map(([op, { largest, otherKitHit, ...rest }]): [string, OperatorBias] => [op, { ...rest, ...(otherKitHit ? { otherKitHit } : {}), ...(largest.length ? { largest } : {}) }]),
+      .map(([op, { largest, otherKitHit, fallback, ...rest }]): [string, OperatorBias] => [op, { ...rest, ...(otherKitHit ? { otherKitHit } : {}), ...(largest.length ? { largest } : {}), ...(Object.keys(fallback).length ? { fallback } : {}) }]),
   );
 }

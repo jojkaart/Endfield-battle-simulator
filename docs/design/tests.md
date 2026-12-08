@@ -183,6 +183,14 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   change; the summaries' `data …` lines name the versions each side read
   ([data.md](data.md#game-versions)).
 
+- **A job that loads two trees in one process** (a measure worker's totals
+  job, identity `--worker`, a view at two trees): each tree's packages are
+  a module instance of their own, and @efsim/logs fixtureData knows only
+  the GameData its own instance's @efsim/data loaded, so a function of one
+  tree takes that tree's own `loadGameData()`, never the other's (round 64:
+  fixtureData's error names both causes, a hand-made copy and another
+  instance's data).
+
 - **`npm run measure`** (scripts/measure.ts) runs the log checks the
   verdict snapshots record on worker threads (all 73 logs in about a
   minute), writes what the snapshot files and the scoreboard would become
@@ -618,7 +626,13 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   a changed kit (teamReaches) and takes the base's entries for the rest,
   which can't move; it says so in one line, the hold-outs a count
   (`--no-kit-reach` measures every log; no `--assume`, variant, patch,
-  `--set`, `--split`, `--changed` or `--live`).
+  `--set`, `--split`, `--changed` or `--live`). Round 64: a variant
+  routed to the totals job is priced as one shared replay of every log
+  (variantRoutes decides each variant's route at queue time as the run
+  will), and a measure whose lacking entries a live measure ticket
+  computes too (its code or base the same commit and readings: the
+  lead's base measure of a round) waits for it and reads the cache again
+  (`--no-wait-peer` replays at once; not past PEER_WAIT_MAX_MS).
 - **Merging** (the lead): `npm run merge -- <branch>…` merges one branch
   or a batch in order (snapshot conflicts taken from our side and
   regenerated once: `--snapshots`), then saves the related tests of the
