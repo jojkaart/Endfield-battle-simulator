@@ -8,7 +8,8 @@
 // combo windows: the entry's replay traces every team operator's windows for a development log since round 46, the
 // round-44-tools report point 2), `bias` (BiasRow: operatorBias per operator), `decisions` (round 60) and `matched`
 // (onesided.ts MatchedPart: the totals' matched parts by operator and logged event; round 64) and `kitWindows`
-// (hitexport.ts KitWindowsRecord: the replay's kit-buff windows; round 64). A hold-out's answer has none: the
+// (hitexport.ts KitWindowsRecord: the replay's kit-buff windows; round 64) and `damageSides` (damageclock.ts
+// DamageSidesRecord: every kit buff's windows and the hits their damage decides; round 66). A hold-out's answer has none: the
 // worker computes no record for a key under holdout/ or listed in the split, and keptRecords refuses one.
 //
 // A view reads them through keptRecords: the answer cache's entry answer for this tree's code (or, with `from`, a
@@ -25,12 +26,13 @@ import type { DecisionLine } from "./decisionsview.ts";
 import type { GateRow, GateWindow } from "./gatesview.ts";
 import type { MatchedPart } from "./onesided.ts";
 import type { KitWindowsRecord } from "./hitexport.ts";
+import type { DamageSidesRecord } from "./damageclock.ts";
 import type { ResourceRecord } from "./resourcesview.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 /** The views whose records measure keeps (MeasureAnswer.records' fields). */
-export const RECORD_VIEWS = ["resources", "gates", "gateWindows", "bias", "decisions", "matched", "kitWindows"] as const;
+export const RECORD_VIEWS = ["resources", "gates", "gateWindows", "bias", "decisions", "matched", "kitWindows", "damageSides"] as const;
 export type RecordView = (typeof RECORD_VIEWS)[number];
 
 /** One operator in one fight: its bias, its share of the fight's logged total (%), and whether the fight is several targets. */
@@ -66,6 +68,12 @@ export interface MeasuredRecords {
    * an answer kept before round 64.
    */
   readonly kitWindows?: readonly KitWindowsRecord[];
+  /**
+   * Every kit buff's windows and the holders' hits their damage decides (damageclock.ts damageSidesRecord; round 66,
+   * the backlog-after-round-64 point 2): `clock --kit-buff --by-damage` and `kit-lanes` without a replay per fight.
+   * Absent in an answer kept before round 66.
+   */
+  readonly damageSides?: DamageSidesRecord;
 }
 
 /**

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { createContext, init } from "@efsim/engine";
-import { chainPresses, gateCounts, gateWords, unaidedFightLines, unaidedOperatorLines, unaidedRun, unaidedScenario, UNAIDED_SEED, ultimateShorts, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
+import { chainPresses, gateCounts, gateWords, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedOperatorLines, unaidedRun, unaidedScenario, UNAIDED_SEED, ultimateShorts, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -68,6 +68,25 @@ describe("unaidedRun", () => {
     expect(lines.join("\n")).toContain("Laevatain:");
     const table = unaidedOperatorLines(data, [run, { ...run, log: "copy", several: true }]);
     expect(table[0]).toMatch(/^1 fights against one target \(1 several-targets fights left out\)/);
+  });
+
+  // Round 66 (the round-65-unaided report point 4): `--hits`, the check's landing and the unaided run's side by side.
+  it("sets each logged hit's check landing beside the unaided run's of the same skill and hit, with what differs (40d9)", () => {
+    const rows = unaidedHitRows(data, "40d9", { ...fx }, { operators: [LAEVATAIN], from: 0, to: 15000 });
+    expect(rows.length).toBeGreaterThan(3);
+    expect(rows.every((r) => r.operator === LAEVATAIN && r.t <= 15000)).toBe(true);
+    const both = rows.filter((r) => !("unknown" in r.check) && r.unaided);
+    expect(both.length).toBeGreaterThan(0);
+    for (const r of rows) {
+      // A difference is listed only where the two sides differ.
+      for (const z of r.zones) expect(z.check).not.toBe(z.unaided);
+      for (const m of r.modifiers) expect(m.check.join("+")).not.toBe(m.unaided.join("+"));
+      if (!r.unaided) expect(r.zones.length + r.modifiers.length).toBe(0);
+    }
+    const lines = unaidedHitLines(data, rows);
+    expect(lines[0]).toMatch(new RegExp(`^${rows.length} logged hit\\(s\\)`));
+    expect(lines).toContain(lines.find((l) => /^Modifiers by the hits where they differ/.test(l)));
+    expect(lines.filter((l) => / {2}Laevatain {2}/.test(l)).length).toBe(rows.length);
   });
 });
 

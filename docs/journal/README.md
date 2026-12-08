@@ -9,6 +9,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-08: Round 66 D: the hits list, crit mode, attack input, data cache, profiling](2026-12-08-22-round-66-d-the-hits-list-crit-mode-attack-input-data-cache.md)
+- [2026-12-08: Round 66 agent C: kept damage sides, unaided hits, test diagnostics](2026-12-08-21-round-66-agent-c-kept-damage-sides-unaided-hits-test.md)
 - [2026-12-08: Round 66 B: tests' reach, lint, premerge, edit.ts and measure](2026-12-08-20-round-66-b-tests-reach-lint-premerge-edit-ts-and-measure.md)
 - [2026-12-08: Round 66 friction A: the lock, long runs and runstate](2026-12-08-19-round-66-friction-a-the-lock-long-runs-and-runstate.md)
 - [2026-12-08: Round 66 agent E: the friction tools](2026-12-08-18-round-66-agent-e-the-friction-tools.md)

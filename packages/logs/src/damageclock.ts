@@ -9,14 +9,15 @@
 // logic is docs/tried/2026-12-01-damage-clocks.diff's damageSides (dropped there as a clock of the hidden holds; here a
 // view, which moves nothing).
 
-import { FPS, landingDamage, readingDoesNotApply, roundDamage, type GameData, type Modifier } from "@efsim/engine";
+import { effectiveKit, FPS, landingDamage, readingDoesNotApply, roundDamage, type GameData, type Modifier } from "@efsim/engine";
 import { engineCheck, landingOf, readingBasis, type EngineCheck, type HitPlace, type Reading } from "./enginecheck.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { placeHits, type Placement } from "./logcasts.ts";
-import { hitPlace, logBuffReplay } from "./logcheck.ts";
+import { hitPlace, logBuffReplay, type LogBuffReplay } from "./logcheck.ts";
 import type { DevFixture } from "./logs.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import type { BuffReplay } from "./buffreplay.ts";
+import type { KitWindow } from "./replayrecord.ts";
 
 /** One hit's verdict on a buff: its damage fits only with the buff on, or only with it off. */
 export interface DamageSide {
@@ -73,9 +74,10 @@ function damageOf(c: EngineCheck, r: Reading): number | null {
  * damage fits (±1) only with the buff on or only with it off (null: no reading, the buff moves it by 2 or less, or both
  * or neither fit). Its value at a hit the replay read without it is the one the replay gave it at the holder's nearest
  * landing with it. damageClocks reads it per instance; the `--against-lanes` ENDS DIFFER line over the span the replay
- * keeps a buff past the log's listing (round 32, the round-33-arcane report point 1).
+ * keeps a buff past the log's listing (round 32, the round-33-arcane report point 1). `basisOf`: each hit's
+ * readingBasis, made once per hit where one fight's readers share it (damageSidesRecord reads every kit buff's).
  */
-export function damageSideOf(c: EngineCheck, place: (hit: LogHit) => HitPlace, kitBuff: string, holder: string = kitBuff.slice(0, kitBuff.indexOf(":"))): (hit: LogHit) => DamageSide | null {
+export function damageSideOf(c: EngineCheck, place: (hit: LogHit) => HitPlace, kitBuff: string, holder: string = kitBuff.slice(0, kitBuff.indexOf(":")), basisOf: (hit: LogHit) => ReturnType<typeof readingBasis> = (hit) => readingBasis(c, hit, place(hit))): (hit: LogHit) => DamageSide | null {
   // Its values as the replay gave them at its holder's landings (frame ms, modifiers): for a hit read without it.
   const valued = c.replay.hits.flatMap((l) => {
     if (l.operator !== holder || !l.inputs) return [];
@@ -83,7 +85,7 @@ export function damageSideOf(c: EngineCheck, place: (hit: LogHit) => HitPlace, k
     return mods.length ? [{ t: (l.frame * 1000) / FPS, mods }] : [];
   });
   return (hit) => {
-    const basis = readingBasis(c, hit, place(hit));
+    const basis = basisOf(hit);
     if ("unknown" in basis.landing) return null;
     const b = basis as Exclude<typeof basis, { readonly landing: { readonly unknown: string } }>;
     const all = b.primary.options.modifiers ?? [];
@@ -118,12 +120,150 @@ export function damageSides(data: GameData, fx: LogFixture, replay: BuffReplay, 
   };
 }
 
+/**
+ * A fight's damage sides as measure keeps them (MeasuredRecords.damageSides; the backlog-after-round-64 point 2, the
+ * round-64-log-views report point 1: `clock --kit-buff --by-damage` and `kit-lanes` replayed every fight they read,
+ * right after a measure had): what both views read of a replay, so they read this in its place (keptDamage).
+ * Packed as tuples (a fight's sides are thousands: about 60 KB a fight, where objects took 220 KB).
+ * - `windows`: every kit buff of the team's effective kits, a game buff or not (`clock --by-damage` is for a buff no
+ *   log lists), at each operator it reached (BuffReplay.kitWindows), in frames, from which keptDamage gives the very
+ *   ms the replay does (a rounded ms moves a hit across a window's edge).
+ * - `sides`: per kit buff and holder in the pairs damageSideOf can decide (the buff's modifiers on a landing of the
+ *   holder, or in a hit's primary reading: none elsewhere), each logged hit of the holder whose damage decides it (an
+ *   undecided hit left out).
+ * - `casts`: the words castOfHit gives the sides' hits, each once.
+ */
+export interface DamageSidesRecord {
+  readonly windows: readonly { readonly buff: string; readonly operator: string; readonly windows: readonly KeptWindow[] }[];
+  readonly sides: readonly { readonly buff: string; readonly holder: string; readonly hits: readonly KeptDamageSide[] }[];
+  readonly casts: readonly string[];
+}
+
+/** A kit buff instance in a DamageSidesRecord (KitWindow in frames): start, end (null: the fight's end), expired (1) and the start it replaced (null: none). */
+export type KeptWindow = readonly [start: number, end: number | null, expired: 0 | 1, replaces: number | null];
+
+/** One decided hit in a DamageSidesRecord: its index in LogFixture.hits, its side (1 on), DamageSide's two values and its cast's index in `casts`. */
+export type KeptDamageSide = readonly [i: number, on: 0 | 1, withIt: number, without: number, cast: number];
+
+/** A window edge (ms) back in frames: the replay's whole frame where it was one (BuffReplay.kitWindows makes ms of frames). */
+function frameOfMs(ms: number): number {
+  const f = (ms * FPS) / 1000;
+  return Math.abs(f - Math.round(f)) < 1e-6 ? Math.round(f) : f;
+}
+
+/** A frame as BuffReplay.kitWindows gives it in ms. */
+const msOfFrame = (f: number) => (f * 1000) / FPS;
+
+/**
+ * A fight's DamageSidesRecord from its check replay (the worker's `damageSides` record: scripts/measured-records.ts
+ * recordsOf; `replay.placement` the placement it was made from, else placed again under its readings).
+ */
+export function damageSidesRecord(data: GameData, fx: LogFixture, logReplay: Pick<LogBuffReplay, "replay" | "placement">): DamageSidesRecord {
+  data = fixtureData(data, fx);
+  const replay = logReplay.replay;
+  const placement = logReplay.placement ?? placeHits(data, fx, replay.assume);
+  const c = engineCheck(data, fx, replay);
+  const places = new Map<LogHit, HitPlace>();
+  const place = (hit: LogHit) => {
+    let p = places.get(hit);
+    if (!p) places.set(hit, (p = hitPlace(data, fx, placement, logReplay, hit)));
+    return p;
+  };
+  const bases = new Map<LogHit, ReturnType<typeof readingBasis>>();
+  const basisOf = (hit: LogHit) => {
+    let b = bases.get(hit);
+    if (!b) bases.set(hit, (b = readingBasis(c, hit, place(hit))));
+    return b;
+  };
+  const pairs = new Map<string, { buff: string; holder: string }>();
+  for (const l of replay.hits) {
+    if (!l.inputs) continue;
+    for (const m of l.inputs.options.modifiers ?? []) {
+      const buff = keyOf(m);
+      if (buff !== null) pairs.set(`${buff}\u0000${l.operator}`, { buff, holder: l.operator });
+    }
+  }
+  // And those a hit's primary reading carries where no landing does (a kit buff the replay can't judge, read from the
+  // listing: BuffReplay.unjudgedKitBuffs).
+  for (const hit of fx.hits) {
+    const b = basisOf(hit);
+    if ("unknown" in b.landing) continue;
+    for (const m of (b as Exclude<typeof b, { readonly landing: { readonly unknown: string } }>).primary.options.modifiers ?? []) {
+      const buff = keyOf(m);
+      if (buff !== null) pairs.set(`${buff}\u0000${hit.operator}`, { buff, holder: hit.operator });
+    }
+  }
+  const casts: string[] = [];
+  const castIndex = new Map<string, number>();
+  const castOf = (hit: LogHit) => {
+    const words = castOfHit(c, place(hit), hit);
+    let n = castIndex.get(words);
+    if (n === undefined) castIndex.set(words, (n = casts.push(words) - 1));
+    return n;
+  };
+  // The pairs a view reads: `clock --by-damage` its owner's, `kit-lanes` a holder's only over a span the log's listing
+  // disputes (kitlanes.ts kitLanes: a buff the log lists under a name, teamBuffNames' ofKitBuff).
+  const read = (buff: string, holder: string) => buff.startsWith(`${holder}:`) || !!c.names.ofKitBuff.get(buff)?.length;
+  const sides = [...pairs.keys()].sort().flatMap((k) => {
+    const { buff, holder } = pairs.get(k) as { buff: string; holder: string };
+    if (!read(buff, holder)) return [];
+    const sideOf = damageSideOf(c, place, buff, holder, basisOf);
+    const hits: KeptDamageSide[] = [];
+    fx.hits.forEach((hit, i) => {
+      if (hit.operator !== holder) return;
+      const side = sideOf(hit);
+      if (side) hits.push([i, side.on ? 1 : 0, side.withIt, side.without, castOf(hit)]);
+    });
+    return hits.length ? [{ buff, holder, hits }] : [];
+  });
+  const windows: DamageSidesRecord["windows"][number][] = [];
+  for (const b of fx.team) {
+    for (const def of effectiveKit(data, b)?.buffs ?? []) {
+      const buff = `${b.operator}:${def.id}`;
+      for (const m of fx.team) {
+        const ws = replay.kitWindows(buff, m.operator);
+        if (ws.length) windows.push({ buff, operator: m.operator, windows: ws.map((w): KeptWindow => [w.appliedAt ?? frameOfMs(w.start), Number.isFinite(w.end) ? frameOfMs(w.end) : null, w.expired ? 1 : 0, w.replaces !== undefined ? frameOfMs(w.replaces) : null]) });
+      }
+    }
+  }
+  return { windows, sides, casts };
+}
+
+/** A kept DamageSidesRecord read back: the replay's windows (BuffReplay.kitWindows), the damage side readers (DamageSides) and a decided hit's cast. */
+export interface KeptDamage {
+  readonly windows: Pick<BuffReplay, "kitWindows">;
+  readonly sides: DamageSides;
+  readonly castOf: (kitBuff: string, holder: string, hit: LogHit) => string | null;
+}
+
+/** A DamageSidesRecord as the readers a replay gives (keptDamage's windows, sides and casts), over the fixture it was kept for. */
+export function keptDamage(record: DamageSidesRecord, fx: LogFixture): KeptDamage {
+  const byPair = new Map(record.sides.map((x) => [`${x.buff}\u0000${x.holder}`, new Map(x.hits.map((h) => [h[0], h]))]));
+  const index = new Map(fx.hits.map((h, i) => [h, i]));
+  const at = (kitBuff: string, holder: string, hit: LogHit) => byPair.get(`${kitBuff}\u0000${holder}`)?.get(index.get(hit) ?? -1);
+  const windowsOf = new Map(record.windows.map((x) => [`${x.buff}\u0000${x.operator}`, x.windows]));
+  return {
+    // As BuffReplay.kitWindows makes them: ms of frames, appliedAt the start frame, in start order.
+    windows: { kitWindows: (key, operator) => (windowsOf.get(`${key}\u0000${operator}`) ?? []).map(([start, end, expired, replaces]): KitWindow => ({ start: msOfFrame(start), end: end === null ? Infinity : msOfFrame(end), expired: expired === 1, appliedAt: start, ...(replaces !== null ? { replaces: msOfFrame(replaces) } : {}) })) },
+    sides: (kitBuff, holder) => (hit) => {
+      const k = at(kitBuff, holder, hit);
+      return k ? { hit, on: k[1] === 1, withIt: k[2], without: k[3] } : null;
+    },
+    castOf: (kitBuff, holder, hit) => {
+      const k = at(kitBuff, holder, hit);
+      return k ? (record.casts[k[4]] ?? null) : null;
+    },
+  };
+}
+
 /** Each replayed instance of a kit buff (`owner:id`) at its owner, with the hits whose damage decides it on or off. */
 export function damageClocks(c: EngineCheck, place: (hit: LogHit) => HitPlace, kitBuff: string): DamageClock[] {
   const owner = kitBuff.slice(0, kitBuff.indexOf(":"));
-  const windows = c.replay.kitWindows(kitBuff, owner);
-  const sideOf = damageSideOf(c, place, kitBuff, owner);
-  const hits = c.fx.hits.filter((h) => h.operator === owner);
+  return damageClocksOf(c.replay.kitWindows(kitBuff, owner), c.fx.hits.filter((h) => h.operator === owner), damageSideOf(c, place, kitBuff, owner), (hit) => castOfHit(c, place(hit), hit));
+}
+
+/** damageClocks from a kit buff's windows at its owner, the owner's hits, its damage side reader and a hit's cast (a replay's, or keptDamage's). */
+export function damageClocksOf(windows: readonly KitWindow[], hits: readonly LogHit[], sideOf: (hit: LogHit) => DamageSide | null, castOf: (hit: LogHit) => string | null): DamageClock[] {
   return windows.map((w, i) => {
     const next = windows[i + 1]?.start ?? Infinity;
     const reach = Math.min(next, Number.isFinite(w.end) ? w.end + DAMAGE_REACH_SHARE * (w.end - w.start) : Infinity);
@@ -139,7 +279,7 @@ export function damageClocks(c: EngineCheck, place: (hit: LogHit) => HitPlace, k
     const firstOff = offs.length ? Math.min(...offs) : null;
     const castAt = (t: number | null) => {
       const side = t === null ? undefined : sides.find((x) => x.hit.t === t && x.on === (t === lastOn));
-      return side ? castOfHit(c, place(side.hit), side.hit) : null;
+      return side ? castOf(side.hit) : null;
     };
     return { start: w.start, end: w.end, expired: w.expired, lastOn, firstOff, lastOnCast: castAt(lastOn), firstOffCast: castAt(firstOff), sides };
   });
@@ -147,21 +287,33 @@ export function damageClocks(c: EngineCheck, place: (hit: LogHit) => HitPlace, k
 
 const s = (ms: number | null) => (ms === null || !Number.isFinite(ms) ? "-" : (ms / 1000).toFixed(2));
 
-/** The view's lines over development logs (never a hold-out: DevFixture). `verbose`: every deciding hit. */
-export function damageClockView(data: GameData, logs: readonly DevFixture[], kitBuff: string, opts: { readonly assume?: Readonly<Record<string, string>>; readonly verbose?: boolean; readonly progress?: (line: string) => void } = {}): string {
+/**
+ * The view's lines over development logs (never a hold-out: DevFixture). `verbose`: every deciding hit. `kept`: a
+ * fight's DamageSidesRecord where measure kept one (the CLI reads them: packages/cli measured.ts; this module stays
+ * out of the answer cache), read in place of its replay.
+ */
+export function damageClockView(data: GameData, logs: readonly DevFixture[], kitBuff: string, opts: { readonly assume?: Readonly<Record<string, string>>; readonly verbose?: boolean; readonly progress?: (line: string) => void; readonly kept?: (d: DevFixture) => DamageSidesRecord | undefined } = {}): string {
   const assume = opts.assume ?? {};
   const out = [
     `${kitBuff}: each replayed instance's end read from its holder's hits' damage (a hit that fits ±1 with the buff one way and not the other; read from its start to the next instance's, at most ${DAMAGE_REACH_SHARE} of its life past its end): the last hit on and the first hit off after it, against the end the check's replay gave it (its hidden holds in; times in s; late: the last hit on less the replay's end, early: the first hit off less it)${Object.keys(assume).length ? ` (under ${Object.entries(assume).map(([k, v]) => `${k}=${v}`).join(", ")})` : ""}`,
   ];
   let rows = 0;
   const firstOffBy = new Map<string, number>();
+  const owner = kitBuff.slice(0, kitBuff.indexOf(":"));
   for (const d of logs) {
-    opts.progress?.(`clock --by-damage ${d.short}`);
-    const fd = fixtureData(data, d.fx);
-    const placement = placeHits(fd, d.fx, assume);
-    const replay = logBuffReplay(fd, d.fx, placement, { assume });
-    const c = engineCheck(fd, d.fx, replay.replay);
-    const clocks = damageClocks(c, (h) => hitPlace(fd, d.fx, placement, replay, h), kitBuff);
+    const record = opts.kept?.(d);
+    let clocks: DamageClock[];
+    if (record) {
+      const k = keptDamage(record, d.fx);
+      clocks = damageClocksOf(k.windows.kitWindows(kitBuff, owner), d.fx.hits.filter((h) => h.operator === owner), k.sides(kitBuff, owner), (hit) => k.castOf(kitBuff, owner, hit));
+    } else {
+      opts.progress?.(`clock --by-damage ${d.short}`);
+      const fd = fixtureData(data, d.fx);
+      const placement = placeHits(fd, d.fx, assume);
+      const replay = logBuffReplay(fd, d.fx, placement, { assume });
+      const c = engineCheck(fd, d.fx, replay.replay);
+      clocks = damageClocks(c, (h) => hitPlace(fd, d.fx, placement, replay, h), kitBuff);
+    }
     if (!clocks.length) continue;
     out.push(`  ${d.short}: ${clocks.length} instance(s)`);
     for (const k of clocks) {

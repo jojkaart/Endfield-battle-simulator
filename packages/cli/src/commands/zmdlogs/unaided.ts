@@ -3,7 +3,7 @@
 // engine's; per fight the presses its gates held or dropped and the damage against the log's, over several fights per
 // operator beside the log check's own bias (measure's kept bias records, nothing replayed for them).
 
-import { biasPct, devFixtures, keptElsewhere, unaidedFightLines, unaidedOperatorLines, unaidedRun, type UnaidedRun } from "@efsim/logs";
+import { biasPct, devFixtures, keptElsewhere, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedOperatorLines, unaidedRun, type UnaidedRun } from "@efsim/logs";
 import { measuredRecords } from "../../measured.ts";
 import { subcommand } from "./subcommand.ts";
 
@@ -33,6 +33,11 @@ export default subcommand({
                                           its gate in words / each fight's record as a JSON line (UnaidedRun)
                 [--fights]                With several fights: each fight's lines too
                 [--check-from <ref>]      The log check's bias from the records measure kept at that commit
+                [--hits [--from s] [--to s]]  One fixture: per logged hit (of --operator, in the window) the log
+                                          check's landing and the unaided run's nearest landing of the same skill
+                                          and hit (s, value), the zones and the modifiers only one side has (or at
+                                          another value), then the modifiers by how many hits each side lacks them
+                                          at (--json: a record each, UnaidedHitRow)
                 [--strict]                Drop an ultimate whose energy (or a press whose SP) the simulation lacks
                                           by its operator's next press; by default it is topped up at its logged
                                           frame and counted (the gate's "topped up (n short)"), so one short bar
@@ -44,9 +49,28 @@ export default subcommand({
     fights: { type: "boolean", default: false },
     "check-from": { type: "string" },
     strict: { type: "boolean", default: false },
+    hits: { type: "boolean", default: false },
+    from: { type: "string" },
+    to: { type: "string" },
   },
   run: async ({ values, args, data, assume, operators, selection, progress }) => {
     const logs = selected(args, selection.all === true, operators);
+    if ((values.from !== undefined || values.to !== undefined) && !values.hits) throw new Error("zmdlogs unaided --from and --to go with --hits");
+    // Round 66 (the round-65-unaided report point 4): one fight's hits, both engine landings side by side.
+    if (values.hits) {
+      const one = logs[0];
+      if (logs.length !== 1 || !one || selection.all) throw new Error("zmdlogs unaided --hits takes one fixture (an id such as 3f78; --operator, --from s, --to s narrow it)");
+      const ms = (v: string | undefined, what: string) => {
+        if (v === undefined) return undefined;
+        const x = Number(v);
+        if (!Number.isFinite(x)) throw new Error(`zmdlogs unaided --${what} takes seconds`);
+        return x * 1000;
+      };
+      const [from, to] = [ms(values.from, "from"), ms(values.to, "to")];
+      progress(`unaided --hits: ${one.short}`);
+      const rows = unaidedHitRows(data(), one.short, one.fx, { ...(Object.keys(assume).length ? { assume } : {}), operators, ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}), topUp: !values.strict });
+      return values.json ? rows.map((r) => JSON.stringify(r)).join("\n") : unaidedHitLines(data(), rows).join("\n");
+    }
     const runs: UnaidedRun[] = [];
     let n = 0;
     for (const { short, fx } of logs) {

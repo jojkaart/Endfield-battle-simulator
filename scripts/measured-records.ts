@@ -10,7 +10,8 @@
 // scripts/probes/bias/operator-bias.ts prints it) and, since round 60, `decisions` (the replay's decision lines:
 // `zmdlogs decisions --kept-from`) and, since round 64, `matched` (the totals' matched parts by operator and logged event,
 // from the bias's engine report: `zmdlogs totals --all --by event`'s counted − logged error) and `kitWindows` (the
-// replay's kit-buff windows: `zmdlogs hits --layers`' kit column). A hold-out's answer has
+// replay's kit-buff windows: `zmdlogs hits --layers`' kit column) and, since round 66, `damageSides` (every kit buff's
+// windows and the hits their damage decides: `zmdlogs clock --by-damage` and `kit-lanes`). A hold-out's answer has
 // none: the worker computes no record for a
 // key under holdout/ or listed in the split, and keptRecords refuses one.
 //
@@ -26,7 +27,7 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { GameData } from "@efsim/engine";
-import type { DecisionLine, GateRow, GateWindow, KitWindowsRecord, MatchedPart, OperatorBias, ResourceRecord } from "@efsim/logs";
+import type { DamageSidesRecord, DecisionLine, GateRow, GateWindow, KitWindowsRecord, MatchedPart, OperatorBias, ResourceRecord } from "@efsim/logs";
 import { answerCache } from "../packages/logs/src/answercache.ts";
 import { keptFromCache, keptRecords, RECORD_VIEWS, type BiasRow, type MeasuredRecords } from "../packages/logs/src/measuredrecords.ts";
 import { printHelp } from "./usage.ts";
@@ -57,7 +58,7 @@ export function recordsOf(mods: { readonly logs: any; readonly engine: any }, ra
   // The views' data: the run's readings' curve (withCurveReading, as zmdlogs.ts passes it), the fixture's own (composeCheck's).
   const curved = typeof engine.withCurveReading === "function" ? engine.withCurveReading(raw, readings) : raw;
   const replay = (check.replay as any)?.replay;
-  const out: { resources?: ResourceRecord; gates?: readonly GateRow[]; gateWindows?: readonly GateWindow[]; bias?: readonly BiasRow[]; decisions?: readonly DecisionLine[]; matched?: readonly MatchedPart[]; kitWindows?: readonly KitWindowsRecord[] } = {};
+  const out: { resources?: ResourceRecord; gates?: readonly GateRow[]; gateWindows?: readonly GateWindow[]; bias?: readonly BiasRow[]; decisions?: readonly DecisionLine[]; matched?: readonly MatchedPart[]; kitWindows?: readonly KitWindowsRecord[]; damageSides?: DamageSidesRecord } = {};
   const tryOf = <T,>(f: () => T): T | undefined => {
     try {
       return f();
@@ -99,6 +100,15 @@ export function recordsOf(mods: { readonly logs: any; readonly engine: any }, ra
   if (typeof logs.kitWindowsRecords === "function" && typeof logs.fixtureData === "function" && replay) {
     const r = tryOf(() => logs.kitWindowsRecords(logs.fixtureData(raw, fx), fx, replay) as KitWindowsRecord[]);
     if (r) out.kitWindows = r;
+  }
+  // Every kit buff's windows and the hits their damage decides (damageclock.ts damageSidesRecord on the views' data;
+  // round 66, the backlog-after-round-64 point 2: `clock --by-damage` and `kit-lanes` replayed every fight they read).
+  if (typeof logs.damageSidesRecord === "function" && typeof logs.fixtureData === "function" && check.replay) {
+    const r = tryOf(() => {
+      const data = typeof engine.withCurveReading === "function" ? engine.withCurveReading(logs.fixtureData(raw, fx), readings ?? {}) : logs.fixtureData(raw, fx);
+      return logs.damageSidesRecord(data, fx, check.replay) as DamageSidesRecord;
+    });
+    if (r) out.damageSides = r;
   }
   // The replay's decision lines as `zmdlogs decisions` prints them (decisionsview.ts replayDecisions on the fixture's
   // data under the readings; round 60, the round-59-cooldowns report point 3: COOLDOWN over every log replayed every

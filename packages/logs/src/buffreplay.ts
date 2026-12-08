@@ -175,7 +175,12 @@ export interface BuffReplay {
   staggerNearChange(t: number): boolean;
   /** Kit buffs (`owner:id`) the replay can't judge, whatever the log lists: a trigger behind them it can't judge (undecidedBuff), and why. */
   readonly unjudgedKitBuffs: ReadonlyMap<string, string>;
-  /** Every landing of the replay (its own included: hits the log may not have), for the totals' comparison. */
+  /**
+   * Every landing of the replay (its own included: hits the log may not have), for the totals' comparison. A landing's
+   * `frame` is where it landed; its cast's press is `stateAt(<the last landing's frame>)?.casts[landing.cast]?.frame`
+   * (LandedHit.cast: an index into TimelineState.casts; a trigger's own landing has none), the frame a kit buff's use-up
+   * reads (KitWindow.end).
+   */
   readonly hits: readonly LandedHit[];
   /** The replay's status events (reactions, bursts, statuses), and the frames the enemy became Staggered. */
   readonly reactions: readonly ReactionRecord[];
@@ -196,7 +201,11 @@ export interface BuffReplay {
    * inside the operator's running action's uncuttable frames. The replay's state may be wrong from there on.
    */
   readonly castFlags: readonly CastFlag[];
-  /** With ReplayOptions.trace: each change of a traced kit buff's instances (start, end moved, gone), step by step. */
+  /**
+   * With ReplayOptions.trace: each change of a traced kit buff's instances (start, end moved, gone), step by step.
+   * Empty unless the replay was asked to trace that buff (`{ trace: [kitBuff] }`): a view naming what applied or ended
+   * a window (hitexport.ts layerTraceWords) replays with the trace (the round-64-log-views report point 4).
+   */
   readonly traces: readonly BuffTrace[];
   /** With ReplayOptions.trace `status:<status>` (`status:*` every one): each change of an enemy status, step by step (keyed by status and applier: a hold moves appliedAt). */
   readonly statusTraces: readonly StatusTrace[];

@@ -1,7 +1,8 @@
 // `zmdlogs clock` (packages/logs/src/clockview.ts): a kit buff's own clock in the replay against the log's run.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { CHECK_PAIR_MS, clockView, damageClockView, devFixtures, kitBuffCandidates, kitBuffClock, kitBuffKey, laneOfInstance, pairInstances, type BuffLane } from "@efsim/logs";
+import { withCurveReading } from "@efsim/engine";
+import { CHECK_PAIR_MS, clockView, composeCheck, damageClockView, damageSidesRecord, devFixtures, fixtureData, kitBuffCandidates, kitBuffClock, kitBuffKey, laneOfInstance, pairInstances, type BuffLane, type DamageSidesRecord } from "@efsim/logs";
 
 const data = loadGameData();
 const AMP = "chr_0036_jsspsi:ultimate_amp";
@@ -88,5 +89,19 @@ describe("zmdlogs clock --by-damage", () => {
     expect(text).toMatch(/^ +7\.30–[\d.]+: last on 24\.99 \(trigger razor_clawmark_tick\), first off 25\.37 \(combo combo_2_skill\), late \+[\d.]+, early \+[\d.]+ \(\d+ on, \d+ off\)$/m);
     expect(text).toMatch(/^ {6}24\.99 \S+ logged \d+: with it \d+, without \d+ → on$/m);
     expect(text).toMatch(/^ {2}first off by the holder's cast kind: combo 1 /m);
+  });
+
+  // Round 66 (the backlog-after-round-64 point 2): measure keeps the damage sides (damageSidesRecord), read back through
+  // JSON as the worker's answer is, and the view's lines from them are its own replay's, byte for byte.
+  it("prints the same lines from measure's kept damage sides as from its own replay (9a80)", () => {
+    const logs = devFixtures({ ids: ["9a80"] });
+    const d = logs[0] as (typeof logs)[number];
+    const record = JSON.parse(JSON.stringify(damageSidesRecord(withCurveReading(fixtureData(data, d.fx), {}), d.fx, composeCheck(data, d.fx).replay))) as DamageSidesRecord;
+    for (const buff of ["chr_0028_wulfa:combo_crit", "chr_0028_wulfa:razor_clawmark"]) {
+      let replayed = 0;
+      const own = damageClockView(data, logs, buff, { verbose: true });
+      expect(damageClockView(data, logs, buff, { verbose: true, kept: () => record, progress: () => replayed++ }), buff).toBe(own);
+      expect(replayed).toBe(0);
+    }
   });
 });

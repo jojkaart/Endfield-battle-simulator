@@ -11,7 +11,7 @@
 
 import { type GameData } from "@efsim/engine";
 import type { BuffReplay } from "./buffreplay.ts";
-import { damageSides, type DamageSide, type DamageSides } from "./damageclock.ts";
+import { damageSides, keptDamage, type DamageSide, type DamageSides, type DamageSidesRecord } from "./damageclock.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { placeHits } from "./logcasts.ts";
 import { logBuffReplay } from "./logcheck.ts";
@@ -82,7 +82,7 @@ export function lanePairs(runs: readonly number[], windows: readonly number[]): 
  * A kit buff's (`owner:id[@operator]`) logged runs at an operator against the replay's windows (lanePairs, laneEnds),
  * with, where a damage reader is given, each differing pair's disputed span read by the holder's damage (spanDamage).
  */
-export function kitLanes(data: GameData, fx: LogFixture, replay: BuffReplay, spec: string, f: ViewFilter, sides?: DamageSides): KitLanes {
+export function kitLanes(data: GameData, fx: LogFixture, replay: Pick<BuffReplay, "kitWindows">, spec: string, f: ViewFilter, sides?: DamageSides): KitLanes {
   data = fixtureData(data, fx);
   const [buff, at] = spec.split("@") as [string, string | undefined];
   const owner = buff.split(":")[0] ?? "";
@@ -217,9 +217,11 @@ export function laneEnds(p: LanePair, runs: readonly Pick<BuffLane, "since" | "f
  * `zmdlogs kit-lanes --kit-buff owner:id[@op] … <fixture…|--all>` (round 32, the round-33-arcane report point 3):
  * kitLanes over many fights, one replay per fight for every buff named, the logs whose team has none of the buffs'
  * holders left out. Per fight and buff a line of counts, the pairs whose ends differ or that pair with nothing (every
- * pair with `verbose`), then per buff the totals over the fights. Development logs only (DevFixture).
+ * pair with `verbose`), then per buff the totals over the fights. Development logs only (DevFixture). `kept`: a
+ * fight's DamageSidesRecord where measure kept one (damageclock.ts keptDamage; the CLI reads them), read in place of
+ * its replay.
  */
-export function kitLanesView(data: GameData, logs: readonly DevFixture[], specs: readonly string[], opts: { readonly assume?: Readonly<Record<string, string>>; readonly verbose?: boolean; readonly progress?: (line: string) => void } = {}): string {
+export function kitLanesView(data: GameData, logs: readonly DevFixture[], specs: readonly string[], opts: { readonly assume?: Readonly<Record<string, string>>; readonly verbose?: boolean; readonly progress?: (line: string) => void; readonly kept?: (d: DevFixture) => DamageSidesRecord | undefined } = {}): string {
   const assume = opts.assume ?? {};
   const holderOf = (spec: string) => spec.split("@")[1] ?? spec.split(":")[0] ?? "";
   const totals = new Map<string, { fights: number; paired: number; logOnly: number; replayOnly: number; differ: number; on: number; off: number; mixed: number; none: number }>(specs.map((x) => [x, { fights: 0, paired: 0, logOnly: 0, replayOnly: 0, differ: 0, on: 0, off: 0, mixed: 0, none: 0 }]));
@@ -230,11 +232,19 @@ export function kitLanesView(data: GameData, logs: readonly DevFixture[], specs:
   for (const d of logs) {
     const mine = specs.filter((x) => d.fx.team.some((b) => b.operator === holderOf(x)));
     if (!mine.length) continue;
-    opts.progress?.(`kit-lanes ${d.short}`);
     const fd = fixtureData(data, d.fx);
-    const placement = placeHits(fd, d.fx, assume);
-    const { replay } = logBuffReplay(fd, d.fx, placement, Object.keys(assume).length ? { assume } : {});
-    const sides = damageSides(fd, d.fx, replay, placement);
+    const record = opts.kept?.(d);
+    let replay: Pick<BuffReplay, "kitWindows">;
+    let sides: DamageSides;
+    if (record) {
+      const k = keptDamage(record, d.fx);
+      [replay, sides] = [k.windows, k.sides];
+    } else {
+      opts.progress?.(`kit-lanes ${d.short}`);
+      const placement = placeHits(fd, d.fx, assume);
+      const made = logBuffReplay(fd, d.fx, placement, Object.keys(assume).length ? { assume } : {}).replay;
+      [replay, sides] = [made, damageSides(fd, d.fx, made, placement)];
+    }
     for (const spec of mine) {
       const k = kitLanes(fd, d.fx, replay, spec, {}, sides);
       const t = totals.get(spec) as NonNullable<ReturnType<typeof totals.get>>;

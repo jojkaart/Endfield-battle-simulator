@@ -54,6 +54,9 @@ describe("measure's view records", () => {
     const replay = (own.replay as { replay: BuffReplay }).replay;
     expect(records.kitWindows).toEqual(logs.kitWindowsRecords(logs.fixtureData(data, fx), fx, replay));
     expect(records.kitWindows?.length).toBeGreaterThan(0);
+    // Round 66 (the backlog-after-round-64 point 2): the damage sides, the views' data's own (zmdlogs.ts's curve).
+    expect(records.damageSides).toEqual(logs.damageSidesRecord(withCurveReading(logs.fixtureData(data, fx), {}), fx, own.replay));
+    expect(records.damageSides?.sides.length).toBeGreaterThan(0);
     for (const k of records.kitWindows ?? []) expect(logs.keptKitWindows(records.kitWindows ?? [], k.buff, k.operator).map((w: { start: number; end: number }) => [w.start, w.end]), `${k.buff} at ${k.operator}`).toEqual(replay.kitWindows(k.buff, k.operator).map((w) => [Math.round(w.start), Number.isFinite(w.end) ? Math.round(w.end) : Infinity]));
   });
 

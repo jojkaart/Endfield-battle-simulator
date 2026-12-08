@@ -49,10 +49,28 @@ export interface Change {
  */
 export type KitBuffKey = string;
 
-/** One replayed instance of a kit buff at an operator, in ms (BuffReplay.kitWindows). */
+/**
+ * One replayed instance of a kit buff at an operator, in ms (BuffReplay.kitWindows), made of frames (`ms × FPS / 1000`
+ * is the replay's whole frame). Its three ends (the round-64-log-views report point 4: `hits --layers --sources` took
+ * three attempts to read them):
+ * - ran out: `expired`, `end` its expiry;
+ * - replaced by a later application at the same operator (a refresh): not `expired`, and the next window's `replaces`
+ *   is this one's start (its `end` is where the recorder first saw it gone, as below);
+ * - ended otherwise (used up by a consuming cast, purged, its target lost, the replay cut): not `expired`, no window
+ *   replacing it.
+ */
 export interface KitWindow {
   readonly start: number;
+  /**
+   * The frame (in ms) the instance stopped counting: its expiry where it ran out; otherwise the first state sample
+   * (replayrecord.ts replayRecorder `sample`: at the logged hits and REPLAY_EDGE_MS either side) without it. A use-up
+   * removes a layer at the consuming cast's press, so a consumed layer's window ends at or after the press, before
+   * the cast's own landing as a rule (the sample REPLAY_EDGE_MS before its logged hit): compare it with the press frame
+   * (a landing's cast: LandedHit.cast, an index into `stateAt(…).casts`, whose `frame` is the press), never the
+   * landing's (`Infinity`: still open at the fight's end).
+   */
   readonly end: number;
+  /** It ran out by its own clock (`end` its expiry); false for a refresh, a use-up, a purge or a cut. */
   readonly expired: boolean;
   /** Its application's frame (ActiveBuff.appliedAt: the instance's identity in BuffReplay.traces); a replay's windows always have it. */
   readonly appliedAt?: number;

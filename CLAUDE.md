@@ -462,7 +462,10 @@ logcasts.ts placeHits, logs.ts readLogFixture and replaymemo.ts, as
 scripts/test-times.ts`: each suite's median premerge run per day, the
 slowest files and tests from premerge's own runs, and the flag premerge
 prints once five runs after the last review grew a quarter past it; a
-review measures before it cuts (docs/design/tests.md "The suites' time":
+review measures before it cuts (a per-file table: `EFSIM_TEST_DIAG=<an
+absolute file>` with the progress reporter, then `node
+scripts/test-times.ts --diag <file> [--against <before>]`, its moves'
+test-count proof, round 66; docs/design/tests.md "The suites' time":
 round 57's tables, the replay half the default suite) and ends with
 `node scripts/test-times.ts --reviewed [--minutes test=<m>,logs=<m>]`,
 docs/test-times.json committed; round 57: the default suite ×0.69; round
@@ -678,6 +681,8 @@ hold it: the template for another unlisted buff), `clock --kit-buff
 owner:id [fixture…] --by-damage` (an unlisted buff's end from its
 holder's damage, against the replay's, each bracket's hit named by its
 cast or trigger, damageclock.ts castOfHit; `--verbose` each hit;
+`--kept-from <ref>`: measure's kept damageSides record, no replay, and
+so `kit-lanes`; round 66;
 BuffReplay.kitWindows takes `owner:id`, KitBuffKey, and throws on an id
 alone), `clocks`
 (each clock's lateness by stop kind; `--fit`: per combo, per episode or
@@ -874,7 +879,10 @@ simulation, each no earlier than its logged frame, everything else the
 engine's: per press the gate that held or dropped it, a held combo's
 opener on the check's side, per fight and operator the damage against
 the log's beside the check's bias; `--strict` drops a short ultimate
-the default tops up; round 65: −35% a fight where the check's bias is
+the default tops up; `--hits` on one fixture (`--operator`, `--from s
+--to s`): per logged hit the check's landing and the simulation's, the
+zones and modifiers only one side has, then the modifiers by how many
+hits each side lacks; round 65: −35% a fight where the check's bias is
 within ±2.3%, docs/open-problems.md "The unaided simulation of the
 logs"); which view
 answers a question: `zmdlogs which "<question>"` (the views, scripts/

@@ -809,7 +809,11 @@ export function layerCastLines(rows: readonly LayerRow[], kitBuff: string, sourc
   ];
 }
 
-/** A kit buff instance the replay ran at an operator (BuffReplay.kitWindows' KitWindow: ms, appliedAt a frame). */
+/**
+ * A kit buff instance the replay ran at an operator (BuffReplay.kitWindows' KitWindow: ms, appliedAt a frame; its
+ * three ends, expired, replaced and used up or cut, are KitWindow's: a use-up's `end` comes at the consuming cast's
+ * press, before its landing, so layerSourceLines reads a layer live at a cast by the press, `castAt`).
+ */
 export interface LayerWindow {
   readonly start: number;
   readonly end: number;
