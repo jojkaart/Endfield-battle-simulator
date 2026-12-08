@@ -421,8 +421,21 @@ export function ticketPlan(teams: number, identityOnly: boolean): "identity" | "
   return seedsKind(teams) === "short" ? "one" : "two";
 }
 
+/**
+ * What locked() runs through (round 62, the round-60-lock-team-ab-rules report point 4: the queue path called
+ * runLockedAsync on a spawn of itself directly, so its tickets were checked only by waiting in the shared queue): the
+ * lock (each ticket's command and options), the snapshot of the code, and stdout. A test gives its own and reads the
+ * tickets; `run` gets the whole command, the spawn of team-ab with `--phase`, `--now` and `--moved`.
+ */
+export interface LockedDeps {
+  readonly run: (command: readonly string[], opts: Parameters<typeof runLockedAsync>[1]) => Promise<number>;
+  readonly snapshot: () => { readonly commit: string; readonly head: string; readonly dirty: boolean };
+  readonly write: (text: string) => void;
+}
+const LOCKED: LockedDeps = { run: runLockedAsync, snapshot: () => snapshotCommit(ROOT), write: (t) => process.stdout.write(t) };
+
 /** Under the lock: the code fixed now, the identity check and the seeds in one short ticket, or (many teams) the identity check as a short job, then (if needed) the seeds as a long one. */
-async function locked(argv: string[]): Promise<number> {
+export async function locked(argv: string[], deps: LockedDeps = LOCKED): Promise<number> {
   const values = parse(argv);
   // What can fail without the code, before the queue (round 13): the base commit or the readings, and the teams' files.
   if (checkMode(values) === "base") shortRef(values.base as string);
@@ -432,7 +445,7 @@ async function locked(argv: string[]): Promise<number> {
     const changed = execFileSync("git", ["diff", "--name-only", values.base, "--", "packages/data/kits/operators"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
     for (const l of leftOutTeams(values.team, changed)) process.stderr.write(`team-ab: --team leaves out ${l.team}, whose kits changed since ${values.base} (${l.operators.join(", ")}): its fight may move too\n`);
   }
-  const snap = snapshotCommit(ROOT);
+  const snap = deps.snapshot();
   process.stderr.write(`team-ab: the code is fixed at queue time (${snap.dirty ? `a snapshot of the working tree, ${snap.commit.slice(0, 9)}` : `HEAD ${snap.head.slice(0, 9)}`}): keep editing while it waits\n`);
   const dir = mkdtempSync(join(tmpdir(), "efsim-team-ab-"));
   const moved = join(dir, "moved.json");
@@ -442,22 +455,22 @@ async function locked(argv: string[]): Promise<number> {
     if (ticketPlan(named.length, values["identity-only"]) === "one") {
       // Its estimate: the two halves' recorded runs (both keyed `short:team-ab.ts`), the worst case of seeds for every team.
       const half = recordedMs(lockHistory(), "short:team-ab.ts");
-      return await runLockedAsync([...self, "--phase", "both"], { kind: "short", who: "team-ab", done: "team-ab", label: "team-ab both", ...(half !== undefined ? { expected: 2 * half } : {}) });
+      return await deps.run([...self, "--phase", "both"], { kind: "short", who: "team-ab", done: "team-ab", label: "team-ab both", ...(half !== undefined ? { expected: 2 * half } : {}) });
     }
-    const first = await runLockedAsync([...self, "--phase", "identity"], { kind: "short", who: "team-ab identity", done: "team-ab" });
+    const first = await deps.run([...self, "--phase", "identity"], { kind: "short", who: "team-ab identity", done: "team-ab" });
     if (first !== 0) return first;
     const list = JSON.parse(readFileSync(moved, "utf8")) as string[];
     if (values["identity-only"]) {
-      process.stdout.write(`${values.base ? `team-ab: ${dataLine(`at ${values.base}`, values.base)}\n` : ""}team-ab: ${dataLine("now", snap.commit)}\n${identityOnlyLines(list, values).join("\n")}\n`);
+      deps.write(`${values.base ? `team-ab: ${dataLine(`at ${values.base}`, values.base)}\n` : ""}team-ab: ${dataLine("now", snap.commit)}\n${identityOnlyLines(list, values).join("\n")}\n`);
       return 0;
     }
     if (!list.length && !values.force) {
       // The game data each side's simulations read (its commit's newest version: at-commit.ts linkTreeData).
-      process.stdout.write(`${values.base ? `team-ab: ${dataLine(`at ${values.base}`, values.base)}\n` : ""}team-ab: ${dataLine("now", snap.commit)}\n${unchangedLine(values)}`);
+      deps.write(`${values.base ? `team-ab: ${dataLine(`at ${values.base}`, values.base)}\n` : ""}team-ab: ${dataLine("now", snap.commit)}\n${unchangedLine(values)}`);
       return 0;
     }
     const teams = values.force ? (values.team.length ? values.team : [...TEAMS]) : movedTeams(list, values.team.length ? values.team : [...TEAMS]);
-    return await runLockedAsync([...self, "--phase", "seeds"], { kind: seedsKind(teams.length), who: "team-ab seeds", done: "team-ab" });
+    return await deps.run([...self, "--phase", "seeds"], { kind: seedsKind(teams.length), who: "team-ab seeds", done: "team-ab" });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -1,8 +1,10 @@
 // scripts/team-ab.ts: the identity check's normalisation and the numbers read from an `efsim rules` run.
+import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { assumeArgs, checkMode, compareSides, type CliResult, identity, identityOnlyLines, leftOutTeams, movedTeams, normalized, parseRules, readRules, seedsKind, seedsRows, type Side, takesRulesJson, TEAMS, teamOperators, ticketPlan } from "../scripts/team-ab.ts";
+import { assumeArgs, checkMode, compareSides, type CliResult, identity, identityOnlyLines, leftOutTeams, locked, type LockedDeps, movedTeams, normalized, parseRules, readRules, seedsKind, seedsRows, type Side, takesRulesJson, TEAMS, teamOperators, ticketPlan } from "../scripts/team-ab.ts";
 import { SMOKE_FILES } from "../scripts/smoke.ts";
 
 const sample = `Rules examples/x.rules.json: Akekuri, Si; Estella controlled; 60 s fight; reaction 0.3 s ± 50%; code at 70dc452 with uncommitted changes
@@ -61,6 +63,39 @@ describe("team-ab", () => {
     expect(ticketPlan(TEAMS.length, true)).toBe("identity");
     expect(ticketPlan(5, false)).toBe("two");
   });
+
+  // Round 62 (the round-60-lock-team-ab-rules report point 4): the queue path's tickets through its seam, no queue.
+  it("takes its tickets through LockedDeps: one short for the default teams, identity then seeds for a long --team list", async () => {
+    const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    const tickets: { phase: string | undefined; kind: string; who: string; now: string | undefined }[] = [];
+    const out: string[] = [];
+    const deps = (moved: string[]): LockedDeps => ({
+      run: (cmd, opts) => {
+        const at = (flag: string) => cmd[cmd.indexOf(flag) + 1];
+        tickets.push({ phase: at("--phase"), kind: opts.kind, who: opts.who, now: at("--now") });
+        if (at("--phase") === "identity") writeFileSync(at("--moved") as string, JSON.stringify(moved));
+        return Promise.resolve(0);
+      },
+      snapshot: () => ({ commit: head, head, dirty: false }),
+      write: (t) => out.push(t),
+    });
+    expect(await locked(["--base", "HEAD"], deps([]))).toBe(0);
+    expect(tickets).toEqual([{ phase: "both", kind: "short", who: "team-ab", now: head.slice(0, 12) }]);
+    // Five teams (one named five times): too many for a short seeds job, so the identity check first, then the seeds.
+    const five = Array.from({ length: 5 }, () => ["--team", "ink-melt"]).flat();
+    tickets.length = 0;
+    expect(await locked(["--base", "HEAD", ...five], deps(["ink-melt (full) simulate"]))).toBe(0);
+    expect(tickets.map((t) => `${t.phase} ${t.kind}`)).toEqual(["identity short", "seeds job"]);
+    // Nothing moved: no seeds ticket, the unchanged line written.
+    tickets.length = 0;
+    expect(await locked(["--base", "HEAD", ...five], deps([]))).toBe(0);
+    expect(tickets.map((t) => t.phase)).toEqual(["identity"]);
+    expect(out.at(-1)).toMatch(/team-ab: unchanged: /);
+    tickets.length = 0;
+    expect(await locked(["--base", "HEAD", "--identity-only"], deps([]))).toBe(0);
+    expect(tickets.map((t) => t.phase)).toEqual(["identity"]);
+    expect(out.at(-1)).toMatch(/--identity-only: unchanged/);
+  }, 30_000);
 
   // Round 56 (the round-55-combo-order report point 3): every team page with a rules file runs by default, the owner's
   // team (Typhoeus, Arcane, Liino, Kay) among them; a --team list that leaves out a team whose kits changed says so.
