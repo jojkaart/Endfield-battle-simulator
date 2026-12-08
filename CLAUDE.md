@@ -576,8 +576,10 @@ keeps one: the way to measure a change in another agent's files;
 measured and dropped keeps its diff in [docs/tried/](docs/tried/README.md);
 a change near a random kit (a `choose` or `chance` trigger) shifts the
 replay's rolls: where the log decides them they come from it (choices.ts,
-`loggedChoices`), otherwise check a surprising loss at another replay seed
-before dropping it;
+`loggedChoices`; `efsim kit <op> --chooses`: each choose decided by the
+log's `cast` or `tick`, or `rolls`, choices.ts chooseDecisions, and `npm
+run lint:changed` prints a changed kit's rolling ones), otherwise check a
+surprising loss at another replay seed before dropping it;
 before measuring a rule change, `node scripts/tried.ts --touching
 <file>[:<function>]` lists the tried diffs that touch it, and `node
 scripts/tried.ts new <slug> -- <files>` keeps one (`node scripts/tried.ts
@@ -628,7 +630,8 @@ scripts/probes/rossi/combo-crit-holds.ts` (an unlisted own buff's windows
 read from its holder's crit hits' damage, against rules of which stops
 hold it: the template for another unlisted buff), `clock --kit-buff
 owner:id [fixture…] --by-damage` (an unlisted buff's end from its
-holder's damage, against the replay's; `--verbose` each hit;
+holder's damage, against the replay's, each bracket's hit named by its
+cast or trigger, damageclock.ts castOfHit; `--verbose` each hit;
 BuffReplay.kitWindows takes `owner:id`, KitBuffKey, and throws on an id
 alone), `clocks`
 (each clock's lateness by stop kind; `--fit`: per combo, per episode or
@@ -753,7 +756,9 @@ GateWindow.stretch, a source-less opening named `forced` or by its
 trigger; each opening's trigger is TimelineState.comboWindow `by`, and
 the battle event behind it `event` (WindowOpener: type, kind, what,
 operator, forced; on its WindowEvent too; windowhistory.ts openerWords;
-STATE_KEY leaves it out);
+STATE_KEY leaves it out; printed as "event: …" by `replay --windows`,
+`gates` (per operator "windows by opening event", `--windows-in-cooldown`)
+and `decisions`' OPENER lines);
 a window replayCast opened for a press that found it shut carries
 TimelineState.comboWindow.forced, a mark STATE_KEY leaves out) and used, judged at print time;
 `--kept-from` says when a record module differs from the tree;
@@ -773,7 +778,11 @@ decide: measure names the moved logs whose rolls a change re-dealt),
 `efsim gamedata text <operator|id>` (an entry's texts in English),
 `totals --side log|replay --several` (the several-target fights' own
 ranking),
-`totals --all --side log|replay` (what is still one-sided), `efsim
+`totals --all --side log|replay` (what is still one-sided), `totals
+--all --operator <op> --by event [--match <regex>=<label>]` (an
+operator's matched, replay-only and log-only hits by logged event or a
+class of her kit's keys, summed over the fights from the cache;
+onesided.ts oneSidedByEvent; `--json` a row each), `efsim
 gamedata curve <id> --frame n` (a dilation's curve), `gamedata dilations
 --targeted` (every BuffData TimeDilationAction with its targets),
 `zmdlogs buffs --buff <re>` (each listed buff's kit buffs, their zones
@@ -797,7 +806,9 @@ close and its failed conditions: packages/logs/src/twins.ts `TWIN_RULES`),
 --why-kept` (per kept tail, the replay with it cut: which logged hits
 lose their landing, those first, LOST; `--top n`, 0 all), `hits <fixture…> --layers <owner:id>` (a layered kit
 buff: the log's count, the replay's, the value's; `--by-cast`: per
-consuming cast; "listing n": read from the listing), `statuses <fixture>
+consuming cast; "listing n": read from the listing, "kit k": the
+replay's kit windows of the buff at the hit, hitexport.ts
+withKitLayers), `statuses <fixture>
 --inflictions` (a stack's arrival per target), `statuses --controls
 <fixture…|--all>` (each control status, and whether it froze), `hits
 <fixture…> --targets` (the check's target against the replay's),
@@ -857,7 +868,8 @@ cast's own landing; TAILCUT detail `whiff`: a cut whose later landings
 whiff, BuffReplay.tailCuts `whiff`), `node scripts/cli-ab.ts <ref> --hits-zones <fixture>`
 (which kit buff moved each hit), `followups
 <fixture…|--all> --operator <op>` (a kit trigger's own landings against
-the events that fired them; a watched trigger's refusals,
+the events that fired them; `--json` a record each, paired, replay-only
+or log-only, followupsview.ts FollowUpRecord; a watched trigger's refusals,
 ReplayProbe.refusals → TimelineScenario.watchTriggers: LOGONLY lines
 print `refused: …`), `holds <fixture> --steps <from>-<to>` (the
 hidden holds' per-frame steps); `efsim gamedata enemy <enemy|fixture>`
