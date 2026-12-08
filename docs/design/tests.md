@@ -286,7 +286,15 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   two commits' code in one exclusive ticket (its copies made before it
   queues); `--keep-output <dir>` keeps each run's output
   (`<name>-<k>.log`), a stderr line marks each run's start and end, and
-  it ends `EFSIM-DONE bench pass|fail|killed`.
+  it ends `EFSIM-DONE bench pass|fail|killed`. Its ticket expects runs ×
+  the sum of its commands' recorded runs (testlock.ts commandMs: `npx
+  vitest run` the suites' medians), 10 min a run for a command never
+  recorded, said at queue time, `--expect <min>` declaring another (round
+  66, the round-65-speed report point 1 and the round-65-test-time report
+  point 1: a 74-minute bench of five suite runs was estimated at 7 min,
+  every bench's shared median); `--status` shows its run (`at [tree-test
+  1/2]`). An exclusive ticket stops the side lane too: a bench of whole
+  suites is better one ticket per pair.
 - **Which hits moved:** `--hits` lists, for each development log whose
   entry moved, the hits whose verdict changed (time, operator, event,
   verdict and logged ÷ primary before and after): a few per kind of

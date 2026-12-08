@@ -105,6 +105,13 @@ export interface Ticket {
   readonly exclusive?: true;
   /** Its expected run time when queued (expectedMs, ms): a quick short job goes ahead of longer ones (QUICK_MS). */
   readonly expected?: number;
+  /**
+   * `expected` is declared (with-lock --expect, bench's sum of its commands' runs): it is the estimate, not the
+   * history's median of the label (round 66, the round-65-speed report point 1 and the round-65-test-time report point
+   * 1: every bench shared the key `job:bench`, so a 74-minute bench of five suite runs was estimated at other benches'
+   * 7 min, and everything queued behind it).
+   */
+  readonly declared?: true;
   /** A short job's side-lane slot once claimed: 2 beside an overrunning short job (shortLock2), else absent (the first). */
   readonly slot?: 2;
   /**
@@ -481,7 +488,8 @@ function readHistory(lock: string): Past[] {
  * A ticket's expected run time: the median of its job's last five recorded runs, else the expectation it was queued
  * with (Ticket.expected: a premerge hold's sum of its suites, LockOptions.expected), else its kind's default (ms).
  */
-export function expectedMs(history: readonly Past[], t: Pick<Ticket, "kind" | "label" | "command" | "expected">): number {
+export function expectedMs(history: readonly Past[], t: Pick<Ticket, "kind" | "label" | "command" | "expected" | "declared">): number {
+  if (t.declared && t.expected !== undefined) return t.expected;
   const key = keyOf(t);
   const runs = history.filter((p) => p.key === key).slice(-5).map((p) => p.ms).sort((a, b) => a - b);
   return runs.length ? (runs[Math.floor((runs.length - 1) / 2)] as number) : (t.expected ?? DEFAULT_MS[t.kind]);
@@ -491,6 +499,30 @@ export function expectedMs(history: readonly Past[], t: Pick<Ticket, "kind" | "l
 export function recordedMs(history: readonly Past[], key: string): number | undefined {
   const runs = history.filter((p) => p.key === key).slice(-5).map((p) => p.ms).sort((a, b) => a - b);
   return runs.length ? (runs[Math.floor((runs.length - 1) / 2)] as number) : undefined;
+}
+
+/**
+ * A shell command's job label (jobLabel) as the history keys it: its last `&&` / `;` part (after a `cd <copy> &&`),
+ * without leading `NAME=value` environment words.
+ */
+export function shellLabel(command: string): string {
+  const part = command.split(/&&|;/).at(-1) ?? command;
+  const words = part.trim().split(/\s+/).filter(Boolean);
+  while (words.length && /^[A-Za-z_]\w*=/.test(words[0] as string)) words.shift();
+  return jobLabel(words);
+}
+
+/**
+ * The median of a command's last five recorded runs under any lock kind (ms), by its shell label (shellLabel: the
+ * history's `<kind>:<label>` keys, e.g. `npx vitest run` → tests:vitest and premerge:vitest), with the keys read; null
+ * when none is recorded. bench.ts sums these for its ticket (round 66).
+ */
+export function commandMs(history: readonly Past[], command: string): { readonly ms: number; readonly keys: readonly string[]; readonly label: string } | null {
+  const label = shellLabel(command);
+  const keys = LOCK_KINDS.map((k) => `${k}:${label}`);
+  const runs = history.filter((p) => keys.includes(p.key)).slice(-5);
+  if (!runs.length) return null;
+  return { ms: median(runs.map((p) => p.ms)), keys: [...new Set(runs.map((p) => p.key))], label };
 }
 
 /** A single-threaded job expected to run less than this goes in the side lane as a short job (singleLane). */
@@ -811,6 +843,8 @@ export interface LockOptions {
   readonly check?: () => string | null;
   /** The run's expected time when the history has none of this job (ms; Ticket.expected), e.g. a premerge hold's suites. */
   readonly expected?: number;
+  /** `expected` is the estimate whatever the history says (Ticket.declared: with-lock --expect, bench's sum). */
+  readonly declared?: boolean;
   /** How often holdLock runs `check` (ms; CHECK_MS by default; a test's shorter one). */
   readonly checkEveryMs?: number;
 }
@@ -844,7 +878,7 @@ class Waiter {
     const arrival = Date.now();
     this.history = readHistory(lock);
     const workers = opts.kind === "single" && opts.workers !== undefined && opts.workers > 1 ? { workers: Math.floor(opts.workers) } : {};
-    const base = { pid: process.pid, boot: bootId(), kind: opts.kind, worktree: basename(ROOT), command: command.join(" "), argv: [...command], arrival, label: opts.label ?? jobLabel(command), ...(opts.exclusive ? { exclusive: true as const } : {}), ...workers, ...(opts.expected !== undefined ? { expected: opts.expected } : {}) };
+    const base = { pid: process.pid, boot: bootId(), kind: opts.kind, worktree: basename(ROOT), command: command.join(" "), argv: [...command], arrival, label: opts.label ?? jobLabel(command), ...(opts.exclusive ? { exclusive: true as const } : {}), ...workers, ...(opts.expected !== undefined ? { expected: opts.expected, ...(opts.declared ? { declared: true as const } : {}) } : {}) };
     this.mine = { ...base, expected: expectedMs(this.history, base) };
     this.file = join(this.dir, `${arrival}-${process.pid}.json`);
     writeFileSync(this.file, JSON.stringify(this.mine));
