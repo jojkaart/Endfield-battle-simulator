@@ -1,6 +1,7 @@
 // `efsim zmdlogs totals`: moved from commands/zmdlogs.ts by scripts/zmdlogs-move.ts (the backlog-after-round-36 point 1), its usage and output the same.
 
 import { parseEventClasses, readDevFixture, totalsAllReport, totalsView, whiffsAllView } from "@efsim/logs";
+import { measuredRecords } from "../../measured.ts";
 import { subcommand } from "./subcommand.ts";
 
 const totals = subcommand({
@@ -57,12 +58,16 @@ const totals = subcommand({
                                           damage as % of the operator's summed logged total, largest |net| first;
                                           --match sums the keys a regex matches (a logged event, or "[replay only]
                                           <skillId> <hitId>") into a labelled class of the kit's own (repeatable);
-                                          --json: a line per row (onesided.ts EventClassRow); from the cache
+                                          --json: a line per row (onesided.ts EventClassRow); from the cache; the
+                                          matched hits' counted − logged error (matchedError) from measure's kept
+                                          records of each fight at this code (\`npm run measure\` first; a fight
+                                          without them prints its row without it, counted)
+                [--kept-from <ref>]       With --by event: the matched error from that commit's kept records
                 [--skip <id|stage|several>,…]  Leave these fights out of the table, --kinds and --json: short ids,
                                           every stage fight, every fight against several targets under one id
 `,
   // --all, --fixtures-from, --no-cache, --workers as zmdlogs' shared ones (other views read them too).
-  options: { all: { type: "boolean", default: false }, by: { type: "string" }, "fixtures-from": { type: "string" }, json: { type: "boolean", default: false }, kinds: { type: "boolean", default: false }, match: { type: "string", multiple: true, default: [] }, parts: { type: "boolean", default: false }, "no-cache": { type: "boolean", default: false }, several: { type: "boolean", default: false }, side: { type: "string" }, skip: { type: "string", multiple: true, default: [] }, top: { type: "string" }, whiffs: { type: "boolean", default: false }, workers: { type: "string" } },
+  options: { all: { type: "boolean", default: false }, by: { type: "string" }, "fixtures-from": { type: "string" }, json: { type: "boolean", default: false }, "kept-from": { type: "string" }, kinds: { type: "boolean", default: false }, match: { type: "string", multiple: true, default: [] }, parts: { type: "boolean", default: false }, "no-cache": { type: "boolean", default: false }, several: { type: "boolean", default: false }, side: { type: "string" }, skip: { type: "string", multiple: true, default: [] }, top: { type: "string" }, whiffs: { type: "boolean", default: false }, workers: { type: "string" } },
   run: async ({ values, args, data, assume, operators, selection, progress }) => {
     const [arg] = args;
     const top = values.top !== undefined ? { top: Number(values.top) } : {};
@@ -86,8 +91,12 @@ const totals = subcommand({
     if (many && values.by !== undefined) {
       if (values.by !== "event") throw new Error("zmdlogs totals --by crit takes one fixture; over several fixtures or --all, --by event");
       if (values.kinds || values.side !== undefined) throw new Error("zmdlogs totals --by event: not with --kinds or --side");
-      return totalsAllReport(data, selection, { workers: values.workers, operators, ...top, cache: !values["no-cache"], assume, json: values.json, skip: values.skip, byEvent: true, classes: parseEventClasses(values.match), progress });
+      // The matched parts measure kept (MeasuredRecords.matched), read here: packages/logs' views never read the answer
+      // cache. Nothing is replayed for a fight without them (the header line counts those), so no kept line.
+      const matched = (files: readonly string[]) => measuredRecords("matched", files, assume, { keptFrom: values["kept-from"], quiet: true }).kept;
+      return totalsAllReport(data, selection, { workers: values.workers, operators, ...top, cache: !values["no-cache"], assume, json: values.json, skip: values.skip, byEvent: true, classes: parseEventClasses(values.match), matched, progress });
     }
+    if (values["kept-from"] !== undefined) throw new Error("zmdlogs totals --kept-from goes with --by event over several fixtures or --all");
     if (values.match.length) throw new Error("zmdlogs totals --match goes with --by event over several fixtures or --all");
     if (values.all || args.length > 1 || values["fixtures-from"] !== undefined) return totalsAllReport(data, selection, { workers: values.workers, operators, ...top, cache: !values["no-cache"], assume, kinds: values.kinds, json: values.json, ...(values.side !== undefined ? { side: values.side as "log" | "replay" } : {}), several: values.several, skip: values.skip, progress });
     if (values.skip.length) throw new Error("zmdlogs totals --skip goes with several fixtures or --all");

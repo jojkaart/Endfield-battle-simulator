@@ -8,7 +8,9 @@
 // (gatesview.ts GateRow, the cast rows), `gateWindows` (the combo windows, from the check traced for them since round 46,
 // the round-44-tools report point 2) and `bias` (BiasRow: operatorBias per operator, as
 // scripts/probes/bias/operator-bias.ts prints it) and, since round 60, `decisions` (the replay's decision lines:
-// `zmdlogs decisions --kept-from`). A hold-out's answer has none: the worker computes no record for a
+// `zmdlogs decisions --kept-from`) and, since round 64, `matched` (the totals' matched parts by operator and logged event,
+// from the bias's engine report: `zmdlogs totals --all --by event`'s counted − logged error). A hold-out's answer has
+// none: the worker computes no record for a
 // key under holdout/ or listed in the split, and keptRecords refuses one.
 //
 // The reader (keptRecords, keptLine, RECORD_VIEWS, the records' types) is packages/logs/src/measuredrecords.ts since
@@ -23,7 +25,7 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { GameData } from "@efsim/engine";
-import type { DecisionLine, GateRow, GateWindow, OperatorBias, ResourceRecord } from "@efsim/logs";
+import type { DecisionLine, GateRow, GateWindow, MatchedPart, OperatorBias, ResourceRecord } from "@efsim/logs";
 import { answerCache } from "../packages/logs/src/answercache.ts";
 import { keptFromCache, keptRecords, RECORD_VIEWS, type BiasRow, type MeasuredRecords } from "../packages/logs/src/measuredrecords.ts";
 import { printHelp } from "./usage.ts";
@@ -54,7 +56,7 @@ export function recordsOf(mods: { readonly logs: any; readonly engine: any }, ra
   // The views' data: the run's readings' curve (withCurveReading, as zmdlogs.ts passes it), the fixture's own (composeCheck's).
   const curved = typeof engine.withCurveReading === "function" ? engine.withCurveReading(raw, readings) : raw;
   const replay = (check.replay as any)?.replay;
-  const out: { resources?: ResourceRecord; gates?: readonly GateRow[]; gateWindows?: readonly GateWindow[]; bias?: readonly BiasRow[]; decisions?: readonly DecisionLine[] } = {};
+  const out: { resources?: ResourceRecord; gates?: readonly GateRow[]; gateWindows?: readonly GateWindow[]; bias?: readonly BiasRow[]; decisions?: readonly DecisionLine[]; matched?: readonly MatchedPart[] } = {};
   const tryOf = <T,>(f: () => T): T | undefined => {
     try {
       return f();
@@ -72,11 +74,14 @@ export function recordsOf(mods: { readonly logs: any; readonly engine: any }, ra
     if (r) out.gates = r.rows;
     if (r && opts.traced) out.gateWindows = r.windows;
   }
+  // The totals' matched parts by logged event (onesided.ts matchedParts; round 64), from the same report as the bias.
+  let matched: readonly MatchedPart[] | undefined;
   const biasRecord = (logs: any, engine: any, raw: GameData) => {
     if (typeof logs.operatorBias !== "function" || typeof logs.engineReport !== "function" || typeof logs.fixtureData !== "function") return undefined;
     return tryOf(() => {
       const data = typeof engine.withCurveReading === "function" ? engine.withCurveReading(logs.fixtureData(raw, fx), readings) : logs.fixtureData(raw, fx);
       const report = logs.engineReport(data, fx, check.replay, check.byHit, check.verdicts);
+      if (typeof logs.matchedParts === "function") matched = tryOf(() => logs.matchedParts(report.totals.parts) as MatchedPart[]);
       const logged = report.totals.logged;
       const byHit = check.byHit as Map<unknown, { totalsCrit?: unknown }>;
       // A part carries its crit reading since round 44 (TotalPart.totalsCrit, three arguments); the fourth, the
@@ -87,6 +92,7 @@ export function recordsOf(mods: { readonly logs: any; readonly engine: any }, ra
   };
   const bias = opts.bias ? biasRecord(opts.bias.logs, opts.bias.engine, opts.bias.data) : biasRecord(logs, engine, raw);
   if (bias) out.bias = bias;
+  if (matched) out.matched = matched;
   // The replay's decision lines as `zmdlogs decisions` prints them (decisionsview.ts replayDecisions on the fixture's
   // data under the readings; round 60, the round-59-cooldowns report point 3: COOLDOWN over every log replayed every
   // log behind the lock right after a measure had).

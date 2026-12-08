@@ -15,7 +15,7 @@ import { fixtureData } from "./fixturedata.ts";
 import { isMultiTarget, listLogs, LOG_DIRS, logFixtureFiles, readLogFixture, readLogSplit, resolveFixture, resolveFixtures, shortId } from "./logs.ts";
 import { castsView, differencesReport, groupsReport, replayView, staggerRuns, staggerSummary, staggerView, totalsAllView, totalsKindsView, type CastsFilter, type ReplayViewFilter, type TotalsGroup } from "./views.ts";
 import { stageFight, type TotalsShares } from "./enginecheck.ts";
-import { oneSidedByEvent, oneSidedByEventLines, type EventClass, type OneSided } from "./onesided.ts";
+import { oneSidedByEvent, oneSidedByEventLines, type EventClass, type MatchedPart, type OneSided } from "./onesided.ts";
 import { shortSkill } from "./labels.ts";
 import { snapshotEntry } from "./snapshotentry.ts";
 import type { LogFixture } from "./zmdlogs.ts";
@@ -501,7 +501,7 @@ export async function boundariesCliReport(data: () => GameData, sel: LogSelectio
  * the fixture are unchanged (as the hit records; not under another reading). Never a hold-out: their aggregates come
  * from measure.
  */
-export async function totalsAllReport(data: () => GameData, sel: LogSelection, opts: { readonly workers: string | undefined; readonly operators?: readonly string[]; readonly top?: number; readonly cache?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly kinds?: boolean; readonly json?: boolean; readonly side?: "log" | "replay"; readonly several?: boolean; readonly skip?: readonly string[]; readonly byEvent?: boolean; readonly classes?: readonly EventClass[]; readonly progress?: (line: string) => void }): Promise<string> {
+export async function totalsAllReport(data: () => GameData, sel: LogSelection, opts: { readonly workers: string | undefined; readonly operators?: readonly string[]; readonly top?: number; readonly cache?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly kinds?: boolean; readonly json?: boolean; readonly side?: "log" | "replay"; readonly several?: boolean; readonly skip?: readonly string[]; readonly byEvent?: boolean; readonly classes?: readonly EventClass[]; readonly matched?: (files: readonly string[]) => ReadonlyMap<string, readonly MatchedPart[]>; readonly progress?: (line: string) => void }): Promise<string> {
   const fights = selectedFiles(sel, "totals").map((f) => ({ file: f, ...fightMarks(readLogFixture(f)) }));
   const { kept, skipped } = skipFights(fights, opts.skip ?? []);
   if (skipped.length) opts.progress?.(`totals: ${skipped.length} fight(s) left out (--skip ${(opts.skip ?? []).join(",")}): ${skipped.map((x) => shortId(fixtureLabel(x.file))).join(", ")}`);
@@ -538,13 +538,16 @@ export async function totalsAllReport(data: () => GameData, sel: LogSelection, o
   const groupOf = (f: string): TotalsGroup => (isMultiTarget(f) ? "multi" : !resolve(f).startsWith(resolve(REPO_ROOT, LOG_DIRS.pending) + "/") ? "verified" : marks.get(f)?.severalTargets ? "targets" : dev.has(fixtureLabel(f).replace(/^zmdlogs-/, "")) ? "development" : "earlier");
   // --by event (the round-61-arcane report point 1): the one-sided landings and matched hits by operator and logged
   // event (or class) summed over the fights, from the cached one-sided rows and the fixtures' logged hits; the fights
-  // the by-key ranking leaves out (several targets under one id, multi-target imports) stay out here too.
+  // the by-key ranking leaves out (several targets under one id, multi-target imports) stay out here too. `matched`
+  // (the CLI's reader of measure's kept `matched` records: this module never reads the answer cache) adds the matched
+  // hits' counted − logged error per row (the round-62-views-kit-checks report point 2).
   if (opts.byEvent) {
     const read = files.filter((f) => groupOf(f) !== "multi" && groupOf(f) !== "targets");
-    const rows = oneSidedByEvent(read.map((f) => ({ hits: readLogFixture(f).hits, oneSided: (shares.get(f) as FightTotals).oneSided })), { ...(opts.operators ? { operators: opts.operators } : {}), ...(opts.classes ? { classes: opts.classes } : {}) });
+    const matched = opts.matched?.(read);
+    const rows = oneSidedByEvent(read.map((f) => ({ hits: readLogFixture(f).hits, oneSided: (shares.get(f) as FightTotals).oneSided, ...(matched?.has(f) ? { matched: matched.get(f) as readonly MatchedPart[] } : {}) })), { ...(opts.operators ? { operators: opts.operators } : {}), ...(opts.classes ? { classes: opts.classes } : {}) });
     if (opts.json) return rows.map((r) => JSON.stringify(r)).join("\n");
     const short = (k: string) => (k.startsWith("[replay only] ") ? `[replay only] ${shortSkill(k.slice("[replay only] ".length))}` : shortSkill(k));
-    return oneSidedByEventLines(rows, read.length, (op) => data().operators[op]?.name ?? op, short, opts.top ?? 25).join("\n");
+    return oneSidedByEventLines(rows, read.length, (op) => data().operators[op]?.name ?? op, short, opts.top ?? 25, matched ? read.filter((f) => matched.has(f)).length : undefined).join("\n");
   }
   if (opts.side)
     return oneSidedRanking(data(), files.map((f) => {

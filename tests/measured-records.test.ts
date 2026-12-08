@@ -44,6 +44,11 @@ describe("measure's view records", () => {
       expect(row, k).toBeDefined();
       expect(Math.round((biasPct(row?.all ?? { counted: 0, logged: 0, hits: 0 }) ?? NaN) * 10) / 10).toBe(v);
     }
+    // Round 64 (the round-62-views-kit-checks report point 2): the totals' matched parts by logged event, the engine
+    // report's own (totals --all --by event's counted − logged error).
+    const report = logs.engineReport(logs.fixtureData(data, fx), fx, own.replay, own.byHit, own.verdicts);
+    expect(records.matched).toEqual(logs.matchedParts(report.totals.parts));
+    expect(records.matched?.length).toBeGreaterThan(0);
   });
 
   // Round 46 (the round-44-tools report point 2): the worker's check traces the team's combo windows (gateWindowTrace),
