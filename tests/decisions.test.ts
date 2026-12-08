@@ -10,7 +10,7 @@ import type { LandedHit, TimelineState } from "@efsim/engine";
 import { decisionsDiff, decisionsView, laneEnds, lanePairs, linkGains, logBuffReplay, readLogFixture, recordChanges, replayDecisions, replayView, withOperatorsOnly, type DecisionLine, type HitRecord, type LogHit } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
 import { fakeReplay } from "./helpers/replay.ts";
-import { registryChecks } from "../scripts/lint-changed.ts";
+import { registryChecks } from "../scripts/registry-checks.ts";
 import { logHitOf, syntheticFixture } from "./helpers/synthetic.ts";
 
 const data = loadGameData();

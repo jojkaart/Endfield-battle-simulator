@@ -99,6 +99,33 @@ describe("scripts/edit.ts", () => {
     expect(() => parseEdits("@@@ a.md\n<<<<<<<\nx\n=======\ny\n@@@ b.md")).toThrow(/inside the block/);
   });
 
+  // Round 66, the round-64-lint-premerge-friction report point 1: an append of for-the-lead prose, whose fenced blocks
+  // name CLAUDE.md, was closed at its first fenced "@@@ CLAUDE.md" line and the rest applied to CLAUDE.md.
+  it("takes a fence's lines as text in an end block, so an appended for-the-lead block touches only the named file", () => {
+    const prose = ["## Proposal", "", "```", "@@@ CLAUDE.md", "<<<<<<<", "old line", "=======", "new line", ">>>>>>>", "```", "", "after"];
+    const files = parseEdits(["@@@ docs/for-the-lead/x.md", "<<<<<<< end", ...prose, "", "@@@ b.md", "<<<<<<< end", "z"].join("\n"));
+    expect(files.map((f) => f.path)).toEqual(["docs/for-the-lead/x.md", "b.md"]);
+    expect(files[0]?.blocks.map((b) => b.new)).toEqual([prose.join("\n")]);
+    const { texts } = applyEdits(files, (p) => (p === "CLAUDE.md" ? "old line\n" : "x\n"));
+    expect([...texts.keys()]).toEqual(["docs/for-the-lead/x.md", "b.md"]);
+    // A created file's blocks too; a fence left open is named.
+    expect(parseEdits(["@@@ new n.md", "<<<<<<<", "=======", "```", ">>>>>>>", "```", ">>>>>>>"].join("\n"))[0]?.blocks[0]?.new).toBe("```\n>>>>>>>\n```");
+    expect(() => parseEdits("@@@ a.md\n<<<<<<< end\n```\n@@@ CLAUDE.md\n")).toThrow(/fence opened at line 3 is still open/);
+  });
+
+  // Round 66, the round-64-measure-identity-friction report point 2: a merge's conflict region read as the delimiters.
+  it("refuses a git conflict marker under the default markers, and takes any text between the @@ markers", () => {
+    const region = ["<<<<<<< HEAD", 'import { a } from "./a.ts";', "=======", 'import { b } from "./b.ts";', ">>>>>>> main"];
+    expect(() => parseEdits(["@@@ x.ts", "<<<<<<<", ...region, "=======", "both", ">>>>>>>"].join("\n"))).toThrow(/line 3: "<<<<<<< HEAD" .* git conflict marker's shape: .*"@@<"/);
+    expect(() => parseEdits(["@@@ x.ts", "<<<<<<<", "a", "=======", "b", "=======", "c", ">>>>>>>"].join("\n"))).toThrow(/line 6: "=======" .*conflict marker/);
+    expect(() => parseEdits(["@@@ x.ts", "<<<<<<<", "a", "||||||| base", "=======", "c", ">>>>>>>"].join("\n"))).toThrow(/line 4/);
+    const files = parseEdits(["@@@ x.ts", "@@<", ...region, "@@=", "both", "@@@ y.ts", "@@>", "@@< end", "tail", "@@>"].join("\n"));
+    expect(files).toEqual([{ path: "x.ts", create: false, blocks: [{ mode: "once", old: region.join("\n"), new: "both\n@@@ y.ts", line: 2 }, { mode: "end", old: "", new: "tail", line: 12 }] }]);
+    const text = `${region.join("\n")}\nrest\n`;
+    expect(applyEdits(files.slice(0, 1).map((f) => ({ ...f, blocks: f.blocks.slice(0, 1) })), () => text).texts.get("x.ts")).toBe("both\n@@@ y.ts\nrest\n");
+    expect(() => parseEdits("@@@ x.ts\n@@<\na\n@@=\nb\n")).toThrow(/isn't closed \("@@>"\)/);
+  });
+
   // Round 35 (the round-37-stage report point 2): an edits file as a diff, nothing written; measure's options take it.
   it("makes a diff git apply takes from an edits file, a new file included, the files read untouched", () => {
     const dir = mkdtempSync(join(tmpdir(), "edits-diff-"));

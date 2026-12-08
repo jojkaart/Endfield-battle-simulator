@@ -166,8 +166,8 @@ const NOT_PRINTERS: Record<string, string> = {
   diffHunks: "a diff", hunkParts: "a diff", readingsProblem: "an assumption's problem", defaultReference: "a commit", referenceNote: "a commit",
   splitGroups: "files", exportedNames: "names", importedNames: "names", importLinks: "files", negativeControl: "the verified logs' counts",
   mixedPerHit: "the development logs its caller passes", movedCasts: "the development logs its caller passes", hitChanges: "the development logs its caller passes",
-  narrowerLines: "the development logs its caller passes (a kit's reach: development fixtures only)", kitReachOfFiles: "kit names from file names", kitBaseEligible: "a boolean", kitBaseReach: "kit names from a diff", kitReachLine: "kit names and counts (the hold-outs a count), no key", kitReachKeys: "keys for the caller: every hold-out whatever its team, never its text read", costLine: "counts and minutes", variantCostLine: "counts and minutes, no key", ticketAnswers: "a ticket's commits and readings", coveringPeers: "tickets and counts, no key", peerLines: "counts, a worktree's name and its commits, no key", variantRoutes: "a variant's text and the declarations it changes, no log", queuedCostLines: "counts and minutes (costLine), no key", kitPatchProblem: "a patch's problem", treeKitProblem: "a kit file's problem",
-  holdChanges: "the development logs its caller passes", partChanges: "the development logs its caller passes", explainWorse: "the development logs its caller passes (worse or mixed, hold-outs never)", pinChange: "one unit", modifierChange: "one hit", patchProblem: "a patch's problem", pinRefs: "refs", splitBaseDefault: "a commit", enemyMatches: "a boolean", enemyReach: "enemy ids from a diff", stackedLines: "this worktree's queued measures (commits)", repointArgs: "a queued command line", topPartLines: "one development log's parts its caller (explainWorse) passes", predatesLines: "counts of the slot's answers (hold-outs among them, no log named)", finishedLines: "the summary lines its caller passes (written by the printers above)", crossHunkNames: "the parts its caller passes (the hold-out fixtures part left out)",
+  narrowerLines: "the development logs its caller passes (a kit's reach: development fixtures only)", kitReachOfFiles: "kit names from file names", kitBaseEligible: "a boolean", kitBaseReach: "kit names from a diff", kitReachLine: "kit names and counts (the hold-outs a count), no key", kitReachKeys: "keys for the caller: every hold-out whatever its team, never its text read", costLine: "counts and minutes", variantCostLine: "counts and minutes, no key", ticketAnswers: "a ticket's commits and readings", coveringPeers: "tickets and counts, no key", peerLines: "counts, a worktree's name and its commits, no key", variantRoutes: "a variant's text and the declarations it changes, no log", variantRoute: "a variant's text and why, no log", queuedCostLines: "counts and minutes (costLine), no key", kitPatchProblem: "a patch's problem", treeKitProblem: "a kit file's problem",
+  holdChanges: "the development logs its caller passes", partChanges: "the development logs its caller passes", explainWorse: "the development logs its caller passes (worse or mixed, hold-outs never)", pinChange: "one unit", modifierChange: "one hit", patchProblem: "a patch's problem", pinRefs: "refs", splitBaseDefault: "a commit", enemyKeys: "keys for the caller: every hold-out whatever its enemy, never its fixture read", enemyMatches: "a boolean", enemyReach: "enemy ids from a diff", stackedLines: "this worktree's queued measures (commits)", repointArgs: "a queued command line", topPartLines: "one development log's parts its caller (explainWorse) passes", predatesLines: "counts of the slot's answers (hold-outs among them, no log named)", finishedLines: "the summary lines its caller passes (written by the printers above)", crossHunkNames: "the parts its caller passes (the hold-out fixtures part left out)",
   dataPartsLine: "the compiled data's part names (sections and kits), no log", parseReadings: "readings",
   engineSourcesLine: "the engine source files a diff names and a command, no log", reachPlan: "a plan and counts of changed files, no log", reachPlanOf: "a plan and counts of changed files (logReach's reasons never printed), no log",
   workerChecks: "jobs for the caller's keys", comparable: "one answer", firstDifference: "a field path", workerLines: "the development logs its caller passes (identity.ts --worker: --logs' development logs or the verified ones and a several-targets one, never a hold-out)",
@@ -246,6 +246,23 @@ describe("ripgrep keeps off the hold-outs from the search roots agents type (rou
 // the hold-outs, change or not (docs/design/tests.md "What a hold-out output may say"). A reach measures every hold-out
 // whatever its team, so measure.ts asks teamReaches only in kitReachKeys (past its hold-out test) and narrowerLines
 // (the development fixtures its caller passes).
+// Round 66 (the backlog-after-round-64 point 1, the lead's decision): --enemy measures every hold-out whatever its
+// enemy, as a kit's reach does whatever its team, and prints no hold-out count by the enemy fought.
+describe("no selection reads a hold-out's enemy", () => {
+  it("takes every hold-out in enemyKeys unread, and reads a fixture's enemy only there", () => {
+    const keys = ["holdout/h1.json", "holdout/h2.json", "pending/a.json", "pending/b.json"];
+    const enemy = (k: string) => {
+      if (k.startsWith("holdout/")) throw new Error("a hold-out's fixture read");
+      return k === "pending/a.json" ? "eny_0090_wgabyss_hdg011" : "eny_0001_other";
+    };
+    expect(measure.enemyKeys(keys, ["hdg011"], (k) => k.startsWith("holdout/"), enemy)).toEqual(["holdout/h1.json", "holdout/h2.json", "pending/a.json"]);
+    const text = readFileSync(new URL("../scripts/measure.ts", import.meta.url), "utf8");
+    const reads = text.split("\n").filter((l) => /\benemyOf\(tree/.test(l));
+    expect(reads.length).toBeGreaterThan(0);
+    expect(reads.filter((l) => !/enemyKeys\(keys, values\.enemy, isHoldout, \(k\) => enemyOf\(tree, k\)\)/.test(l)), "a read of a fixture's enemy outside enemyKeys' development-only call").toEqual([]);
+  });
+});
+
 describe("no reach reads a hold-out's team", () => {
   it("asks teamReaches only in kitReachKeys, after its hold-out test, and narrowerLines", () => {
     const text = readFileSync(new URL("../scripts/measure.ts", import.meta.url), "utf8");

@@ -2,12 +2,12 @@
 // checked by hand (it takes a minute: "The log verdict snapshots would stay as they are (byte for byte)" on a clean
 // tree); here, the selection and the overlay of measured entries on the reference snapshots.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
-import { coveringPeers, errorText, folderRecords, holdsMovedLines, peerLines, PEER_WAIT_MAX_MS, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, ticketAnswers, variantCostLine, variantRoutes, variantWorkLine, type VariantRoute } from "../scripts/measure.ts";
+import { coveringPeers, errorText, folderRecords, holdsMovedLines, peerLines, PEER_WAIT_MAX_MS, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, ticketAnswers, variantCostLine, variantRoute, variantRoutes, variantWorkLine, type VariantRoute } from "../scripts/measure.ts";
 import type { Ticket } from "../scripts/testlock.ts";
 import { applyFileHunks, diffSections } from "../scripts/measure-totals.ts";
 import type { EntryAnswer } from "../scripts/measure-worker.ts";
@@ -747,6 +747,26 @@ describe("measure's queue lines", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  // Round 66 (the round-64-measure-identity-friction report point 4): one list of reasons, which the queue's estimate
+  // (variantRoutes) and the run both read, the verdict asked only past them.
+  it("routes a variant by the reasons the queue and the run share, asking the verdict last", () => {
+    const o = { assume: { "combo-queue": "queue" }, totalsJob: true, live: false };
+    let asked = 0;
+    const decide = (): VariantRoute => (asked++, { text: "t", route: "totals", why: "decided" });
+    expect(variantRoute({ text: "combo-queue=free", sets: [], readings: { "combo-queue": "free" } }, o, decide)).toMatchObject({ route: "readings" });
+    expect(variantRoute({ text: "a.ts:X=1,combo-queue=free", sets: ["a.ts:X=1"], readings: { "combo-queue": "free" } }, o, decide)).toEqual({ text: "a.ts:X=1,combo-queue=free", route: "own", why: "its readings differ from the plain tree's" });
+    expect(variantRoute({ text: "patch:x.diff", sets: [], patch: "x.diff", readings: {} }, { ...o, live: true }, decide)).toMatchObject({ route: "own", why: "--live" });
+    expect(variantRoute({ text: "patch:x.diff", sets: [], patch: "x.diff", readings: {} }, { ...o, totalsJob: false }, decide)).toMatchObject({ route: "own", why: "--no-totals-job" });
+    expect(asked).toBe(0);
+    // The run's readings are merged over its own: the same answer.
+    expect(variantRoute({ text: "a.ts:X=1", sets: ["a.ts:X=1"], readings: { "combo-queue": "queue" } }, o, decide)).toMatchObject({ route: "totals", why: "decided" });
+    expect(asked).toBe(1);
+    // The run itself routes through it (no list of its own beside it).
+    const text = readFileSync(new URL("../scripts/measure.ts", import.meta.url), "utf8");
+    expect(text.match(/\bvariantRoute\(/g)?.length).toBe(3);
+    expect(text).toMatch(/const route = variantRoute\(v, \{ assume, totalsJob: values\["totals-job"\], live: values\.live \}/);
   });
 
   // Round 64 (the round-63-estella-akekuri report point 4): an agent's measure replayed 55 base logs the lead's base

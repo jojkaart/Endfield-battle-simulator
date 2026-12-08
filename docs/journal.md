@@ -4,9 +4,41 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 351 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 352 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-08: Round 66 B: tests' reach, lint, premerge, edit.ts and measure
+
+**Goal.** Friction round 66, agent B (base 62742bc): twelve tooling points from round 64's and 65's reports and the
+backlog after round 64, behaviour-preserving.
+
+**Done.**
+- edit.ts: inside an `end` block or a created file's block a ``` fence's lines are text (an appended for-the-lead
+  proposal no longer edits CLAUDE.md); the default markers refuse a git conflict marker's shape, and `@@<` / `@@=` /
+  `@@>` blocks take any text (a merge's conflict region as the old text).
+- REGISTRY_CHECKS moved to scripts/registry-checks.ts (split-module.ts), so lint-changed.ts and test-inputs.ts no
+  longer import each other and lint-changed's imports are static. tests/measure-importers.test.ts is registered over
+  scripts/, and unregisteredScan names a test listing scripts/ as it did packages/.
+- test-inputs.ts: a changed declaration picks tests by its code uses (identifiers; a name other than a plain
+  lowercase word also in string literals), comments and prose left out: runstate.ts's `where` named 135 test files
+  (22 by the closure), now 3 (1). A name more than eight files use without importing it is "too common" and picks
+  only its importers. `--chain <test> <source>` gives the import path, and `--related` names a changed file every
+  test reaches: scripts/usage.ts reaches all 364 through vitest.shared.ts → setup-worktree.ts, a real import that
+  every test run evaluates, not the folder read whole.
+- stopForMain: premerge's and snapshots' main-moved decision per phase, one tested function. snapshots:update runs
+  premerge.ts `preflight` before it queues (its own outputs aside) and stops on a problem (`--no-preflight`).
+- split-tests.ts lists the lines citing the source by name with the registry tests naming the citing file, and warns
+  when the moved tests leave smoke's set. A REGISTRY_CHECKS entry may be `citedIn` a file: lint:changed runs the kit
+  assumptions index check for a changed test file docs/design/assumptions.md cites.
+- measure: `--enemy` takes every hold-out whatever its enemy, never reading one (enemyKeys; the lead's decision), and
+  the variant routing reasons are one function (variantRoute) the queue's estimate and the run both call.
+
+**Decisions.** The usage.ts reach is left: cutting it means setup-worktree.ts without its static usage.ts import, or a
+closure that tells an imported module from a script run (a spawned script runs its entry guard). Carried.
+
+**Proposals for the lead.** docs/for-the-lead/round-66-b.md (CLAUDE.md's citation of REGISTRY_CHECKS, `--enemy`, the
+edit.ts markers, snapshots' preflight, split-tests, lint:changed's named tests, `--chain`).
 
 ## 2026-12-08: Round 66 friction A: the lock, long runs and runstate
 
@@ -370,28 +402,3 @@ Scoreboard (snapshots:update): verified plain 79.2 → 79.4%; development plain 
 explosion now weighs more); Gilberta's unchanged (spread 3.5%).
 
 Details: docs/open-problems.md "Gilberta and Camille, round 63".
-
-## 2026-12-08: Round 63 agent A: Laevatain's and Wulfgard's error classes, no kit change
-
-**Goal** (base 2737b5a): the Ink Melt team's kits. Laevatain's bias by skill kind (6 of 18 fights beyond ±2%), her
-matched and one-sided error, Wulfgard's one-sided landings; fix what a simulation reads, a log-only class to
-open-problems.
-
-**Found** (docs/open-problems.md "Laevatain and Wulfgard, round 63"): no kind of Laevatain's is off one way (basic
-+0.34%, battle +0.43%, combo +0.08% mean, medians 0.00–0.27%; status +14.6% is 7b54's one tick). The six fights
-beyond ±2% are one or three hits each, every one log-only or already an item: db87's ×1.435, 1a77's lost Melting
-Flame use-up (the held-back JUMPDROP / tail-whiff diffs), c779's combo hit read with the Scorching Heart it starts (1
-fight of 3), 8555's edges (a Stagger edge in one ms, Si's Amp, Forgeborn's start), and the two several-target
-fights. Her one-sided dots and attack-4 projectiles are cast-gap landings with no own effect (f879 87.13 s's
-empowered cast loses 7 dots while 93.97 s's keeps all: no path rule). Wulfgard's one-sided landings pair up as
-Combustion ticks and bursts displaced by the enemy's clock (c703, c779, a7a7); Scorching Fangs missing on c703's last
-ticks is the hidden holds moving the buff's end and not the tick. His P5 combos and his gain: unchanged items (Ink
-Melt's Wulfgard is P0).
-
-**Decided:** no kit or engine change, so no measure, smoke or team-ab: nothing found moves a simulation the same way
-across fights. One question only the game answers: in-game test 130, whether a combo hit at 4 Melting Flame restarts
-Scorching Heart (c83c 70.06 s yes, 458b 162.24 s no, both in Twilight; test 22's battle-skill gain at 4 never does).
-
-**Dead ends:** the data gives no difference between the combo's and the explosion's gain (both CreateBuff
-buff_chr_0016_laevat_energy; its stack-change handler re-creates the icon buff at count 4), so test 130 can't be
-answered from the tables.
