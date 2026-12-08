@@ -253,6 +253,28 @@ class LazyContext implements EvalContext {
   }
 }
 
+/** triggerSituation's fields beyond situationAt's, on a LazyContext (triggerCheckContext). */
+class TriggerContext extends LazyContext {
+  readonly eventCount: number;
+  readonly castLink: number;
+  readonly eventRemaining?: number;
+  readonly eventRecorded?: number;
+  readonly eventOperator?: EvalContext;
+
+  constructor(ctx: TimelineContext, owner: string, st: TimelineState, e: BattleEvent, skillId: string) {
+    super(ctx, owner, st, e.frame, skillId);
+    this.eventCount = eventCountOf(e);
+    // The Link stacks the event's cast used (a hit's, a status event's, a cast's own); 0 for an event of no cast.
+    const cast = e.type === "hit" || e.type === "status" || e.type === "cast" ? e.cast : undefined;
+    this.castLink = cast !== undefined ? (st.casts[cast]?.link ?? 0) : 0;
+    if (e.type === "buffEnded") {
+      this.eventRemaining = e.remaining / FPS;
+      if (e.recorded !== undefined) this.eventRecorded = e.recorded;
+    }
+    if (ctx.builds.has(e.operator)) this.eventOperator = new LazyContext(ctx, e.operator, st, e.frame, "");
+  }
+}
+
 /**
  * An operator's running action at a frame (the `currentAction` predicate): its kind (a kit skill's KitSkill.kind; `none`
  * for the perfect-dodge skill) and whether its playhead is before the skill's exclusive frame (SkillData
@@ -331,6 +353,15 @@ export function triggerSituation(ctx: TimelineContext, owner: string, st: Timeli
   const cast = e.type === "hit" || e.type === "status" || e.type === "cast" ? e.cast : undefined;
   const castLink = cast !== undefined ? (st.casts[cast]?.link ?? 0) : 0;
   return { ...situationAt(ctx, owner, st, e.frame, consumed), eventCount: eventCountOf(e), castLink, ...(e.type === "buffEnded" ? { eventRemaining: e.remaining / FPS, ...(e.recorded !== undefined ? { eventRecorded: e.recorded } : {}) } : {}), ...(eventOperator ? { eventOperator } : {}) };
+}
+
+/**
+ * What a trigger's `if`, chance and cooldown are judged in (runTriggers): evalContext(…, triggerSituation(ctx, owner,
+ * st, e)) for the trigger's skill, its situation's fields computed only as they are read (round 65: an eager situation
+ * per firing). A LazyContext: it never leaves runTriggers (never spread or stored).
+ */
+export function triggerCheckContext(ctx: TimelineContext, owner: string, st: TimelineState, e: BattleEvent, skillId: string): EvalContext {
+  return new TriggerContext(ctx, owner, st, e, skillId);
 }
 
 /** What an event was, for applications that repeat it: an infliction applied, consumed or burst, or a physical status. */

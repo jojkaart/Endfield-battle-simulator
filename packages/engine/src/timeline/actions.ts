@@ -17,7 +17,7 @@ import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, sp
 import { engineReading } from "../assumptions.ts";
 import { cooldownEnd, gainEnergy, gainSp, maxEnergy, rateProgress, rateReady, readySettings, rebaseCooldowns, spGrantOf } from "./resources.ts";
 import { actionFrame, ownWindowSkills, playheadOf } from "./timing.ts";
-import { artsIntensity, attackerSide, eventCountOf, eventSourceOf, healEvents, retakeCombustionSnapshots, situationAt, statusTweaks, triggerSituation } from "./situation.ts";
+import { artsIntensity, attackerSide, eventCountOf, eventSourceOf, healEvents, retakeCombustionSnapshots, situationAt, statusTweaks, triggerCheckContext, triggerSituation } from "./situation.ts";
 import { asEvents, delayBursts, draw, landHit, recordStatus, type StatusCrits, withLoggedReactionLevel } from "./landing.ts";
 import { castSkill, endCurrentSkill, takeJump } from "./casting.ts";
 import { schedule } from "./schedule.ts";
@@ -199,7 +199,8 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
         // Its condition, chance and cooldown read the situation at the event; a trigger with none of them doesn't
         // work it out (round 57: most don't, and two situations per firing were a tenth of this function).
         let atEventEc: EvalContext | undefined;
-        const ec = () => (atEventEc ??= evalContext(ctx.data, b, panelAt(ctx, owner, e.frame), triggerSkillId(owner, t), triggerSituation(ctx, owner, atEvent, e)));
+        // Its fields computed as the condition reads them (triggerCheckContext: it never leaves this loop).
+        const ec = () => (atEventEc ??= triggerCheckContext(ctx, owner, atEvent, e, triggerSkillId(owner, t)));
         if (t.if && !decide(t.if, ec())) {
           if (watched) st = withRefusal(st, e, owner, t, "if", JSON.stringify(failingLeaf(t.if, ec())));
           continue;
