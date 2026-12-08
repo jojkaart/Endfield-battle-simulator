@@ -2,9 +2,47 @@
 // cut (ReplayProbe.cutCasts) composed into the snapshots' check, compared hit by hit; `zmdlogs decisions --why-kept`.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { changeLine, changesShown, devFixtures, hitChanges, landingWords, whyKeptView, type HitSide, type LogFixture, type LogHit } from "@efsim/logs";
+import { changeLine, changesShown, counterfactualPairLines, counterfactualPairs, devFixtures, hitChanges, landingWords, whyKeptView, type HitRecord, type HitSide, type LogFixture, type LogHit } from "@efsim/logs";
 
 const data = loadGameData();
+
+describe("zmdlogs counterfactuals --pairs (the round-63-estella-akekuri report point 1)", () => {
+  type Rec = Pick<HitRecord, "t" | "operator" | "kind" | "value" | "predicted" | "logReading" | "counterfactuals">;
+  // A Lift read 1000 with the weapon's DMG off and the Shatter's ATK on; the log's 960 is DMG on (×1.2) and ATK off (×0.8).
+  const lift = (t: number, value = 960): Rec => ({
+    t,
+    operator: "chr_0021_whiten",
+    kind: "skill",
+    value,
+    predicted: 1000,
+    logReading: 1100,
+    counterfactuals: [
+      { kind: "boundary on", what: "chr_0021_whiten:wpn_lance_0013.dmg", reading: 1200 },
+      { kind: "engine", what: "chr_0021_whiten:shatter_atk", reading: 800 },
+      { kind: "crit", what: "crit flipped", reading: 1500 },
+      { kind: "boundary off", what: "chr_0021_whiten:wpn_lance_0013.dmg", reading: 950 },
+    ],
+  });
+
+  it("ranks the pairs of singles that put the off hits no single explains on their logged value, by the hits they explain together", () => {
+    const pairs = counterfactualPairs([lift(14630), lift(44990), lift(63630), lift(70000, 1000), { ...lift(80000), counterfactuals: [{ kind: "engine", what: "x", reading: 960 }] }]);
+    // 70 s is on its reading; 80 s has a single that fits: neither counts.
+    expect(pairs.unexplained).toBe(3);
+    expect(pairs.counts[0]).toMatchObject({ pair: ["boundary on: chr_0021_whiten:wpn_lance_0013.dmg", "engine: chr_0021_whiten:shatter_atk"], composed: ["zones"], hits: 3, times: [14630, 44990, 63630] });
+    // A kit buff's boundary on and off are one thing: never a pair.
+    expect(pairs.counts.some((c) => c.pair.every((x) => x.endsWith("wpn_lance_0013.dmg")))).toBe(false);
+    expect(counterfactualPairs([lift(14630)], { from: 20000 }).unexplained).toBe(0);
+    const lines = counterfactualPairLines(data, pairs, 1);
+    expect(lines[0]).toMatch(/^ {2}3 off kit hit\(s\) no single counterfactual explains/);
+    expect(lines[1]).toBe("       3  boundary on: chr_0021_whiten:wpn_lance_0013.dmg  +  engine: chr_0021_whiten:shatter_atk  [zones]  (Estella; at 14.63, 44.99, 63.63)");
+  });
+
+  it("composes one additive zone by adding the two singles' excesses", () => {
+    // 1000 → 1100 and 1000 → 1150 in one zone: 1250 added, 1265 multiplied.
+    const r: Rec = { t: 1, operator: "a", kind: "skill", value: 1250, predicted: 1000, logReading: null, counterfactuals: [{ kind: "engine", what: "a:x", reading: 1100 }, { kind: "engine", what: "a:y", reading: 1150 }] };
+    expect(counterfactualPairs([r]).counts.map((c) => c.composed)).toEqual([["one zone"]]);
+  });
+});
 
 describe("hitChanges", () => {
   const hit = (t: number): LogHit => ({ t, operator: "chr_0016_laevat", event: "chr_0016_laevat_attack1", value: 100, crit: false, effects: [] }) as unknown as LogHit;

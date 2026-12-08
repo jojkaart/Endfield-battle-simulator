@@ -14,6 +14,8 @@ import { composeCheck, type CheckComposition } from "./snapshotentry.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { secondsText as s, shortSkill } from "./labels.ts";
 import { fixtureData } from "./fixturedata.ts";
+import { COUNTERFACTUAL_FIT } from "./buildoffsets.ts";
+import type { HitRecord } from "./hitexport.ts";
 
 const msOf = (frames: number) => (frames * 1000) / FPS;
 const label = (data: GameData, op: string) => data.operators[op]?.name ?? op.replace(/^chr_\d+_/, "");
@@ -110,4 +112,76 @@ export function whyKeptView(raw: GameData, fx: LogFixture, opts: Pick<ReplayOpti
     if (changes.length > top) out.push(`    … and ${changes.length - top} more (--top 0 for every one)`);
   }
   return out.join("\n");
+}
+
+/** One pair of counterfactuals' count over a window (counterfactualPairs): the off hits it explains together, their times (ms) and operators. */
+export interface CounterfactualPairCount {
+  readonly pair: readonly [string, string];
+  /** How the two composed where they fit: their ratios multiplied (two zones), or their excesses added (one additive zone). */
+  readonly composed: readonly ("zones" | "one zone")[];
+  readonly hits: number;
+  readonly times: readonly number[];
+  readonly operators: readonly string[];
+}
+
+/**
+ * `zmdlogs counterfactuals --pairs` (the round-63-estella-akekuri report point 1: Estella's Lifts on a Solidified enemy
+ * read as "about half" of Razorhorn's ATK for weeks, where the weapon's DMG vs Solidified was on and the Shatter's ATK
+ * off: two changes at once, which no single counterfactual fits): per kit hit of the window off its primary reading by
+ * more than COUNTERFACTUAL_FIT that no single counterfactual explains, every pair of its single counterfactuals
+ * (HitRecord.counterfactuals: its own differences and boundaries, so the kit buffs and statuses the hit reads) composed
+ * from their two readings, as two zones (r₁ × r₂ ÷ p) or as one additive zone (p × (r₁ ÷ p + r₂ ÷ p − 1)), and counted
+ * where either puts the hit within COUNTERFACTUAL_FIT of its logged value; pairs ranked by the off hits they explain
+ * together. A composition, not a reading: a pair of two zones is exact, one inside a capped or non-additive zone only
+ * near; check a top pair with `zmdlogs hits <fixture> --zones --reading log`. `unexplained`: the off hits no single
+ * fits, the pairs' denominator.
+ */
+export function counterfactualPairs(records: readonly Pick<HitRecord, "t" | "operator" | "kind" | "value" | "predicted" | "logReading" | "counterfactuals">[], window: { readonly from?: number; readonly to?: number } = {}): { readonly unexplained: number; readonly counts: readonly CounterfactualPairCount[] } {
+  const fits = (x: number | null, logged: number) => x !== null && x > 0 && Math.abs(x / logged - 1) <= COUNTERFACTUAL_FIT;
+  const tally = new Map<string, { pair: [string, string]; composed: Set<"zones" | "one zone">; times: number[]; ops: Set<string> }>();
+  let unexplained = 0;
+  for (const h of records) {
+    if ((window.from !== undefined && h.t < window.from) || (window.to !== undefined && h.t > window.to) || h.kind !== "skill" || !h.predicted) continue;
+    if (Math.abs(h.value / h.predicted - 1) < COUNTERFACTUAL_FIT) continue;
+    const p = h.predicted;
+    // The singles, once each by what they change (a boundary's on and off are two singles of one kit buff).
+    const singles = new Map<string, number>();
+    for (const c of h.counterfactuals ?? []) if (c.reading !== null && c.reading > 0 && c.reading !== p) singles.set(`${c.kind}: ${c.what}`, c.reading);
+    if ([...singles.values()].some((r) => fits(r, h.value)) || fits(h.logReading ?? null, h.value)) continue;
+    unexplained++;
+    const list = [...singles].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    const seen = new Set<string>();
+    for (let i = 0; i < list.length; i++)
+      for (let j = i + 1; j < list.length; j++) {
+        const [[a, ra], [b, rb]] = [list[i] as [string, number], list[j] as [string, number]];
+        // Two changes of one kit buff (its boundary on and off) or of one thing aren't a pair.
+        if (a.slice(a.indexOf(": ") + 2) === b.slice(b.indexOf(": ") + 2)) continue;
+        const composed: ("zones" | "one zone")[] = [];
+        if (fits((ra * rb) / p, h.value)) composed.push("zones");
+        if (fits(p * (ra / p + rb / p - 1), h.value)) composed.push("one zone");
+        if (!composed.length) continue;
+        const k = `${a}\u0000${b}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const e = tally.get(k) ?? { pair: [a, b], composed: new Set<"zones" | "one zone">(), times: [], ops: new Set<string>() };
+        for (const x of composed) e.composed.add(x);
+        e.times.push(h.t);
+        e.ops.add(h.operator);
+        tally.set(k, e);
+      }
+  }
+  const counts = [...tally.values()]
+    .map((e) => ({ pair: e.pair, composed: [...e.composed].sort(), hits: e.times.length, times: e.times, operators: [...e.ops].sort() }))
+    .sort((x, y) => y.hits - x.hits || (x.pair.join() < y.pair.join() ? -1 : 1));
+  return { unexplained, counts };
+}
+
+/** counterfactualPairs' lines: the off hits no single explains, then the top pairs with their hits, times and operators. */
+export function counterfactualPairLines(data: Pick<GameData, "operators">, pairs: ReturnType<typeof counterfactualPairs>, top = 15, indent = "  "): string[] {
+  const name = (o: string) => data.operators[o]?.name ?? o;
+  const times = (ts: readonly number[]) => `${ts.slice(0, 6).map((t) => s(t)).join(", ")}${ts.length > 6 ? ` (+${ts.length - 6})` : ""}`;
+  return [
+    `${indent}${pairs.unexplained} off kit hit(s) no single counterfactual explains; the pairs of their singles that do together (composed from the two readings: "zones" multiplied, "one zone" added; check one with hits --zones --reading log):`,
+    ...(pairs.counts.length ? pairs.counts.slice(0, top).map((c) => `${indent}  ${String(c.hits).padStart(4)}  ${c.pair[0]}  +  ${c.pair[1]}  [${c.composed.join(", ")}]  (${c.operators.map(name).join(", ")}; at ${times(c.times)})`) : [`${indent}  none`]),
+  ];
 }

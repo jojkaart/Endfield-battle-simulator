@@ -6,7 +6,9 @@
 // (MeasureAnswer.records, a describing extra), from the check it made anyway (scripts/measured-records.ts recordsOf):
 // `resources` (resourcesview.ts ResourceRecord), `gates` (gatesview.ts GateRow, the cast rows), `gateWindows` (the
 // combo windows: the entry's replay traces every team operator's windows for a development log since round 46, the
-// round-44-tools report point 2) and `bias` (BiasRow: operatorBias per operator). A hold-out's answer has none: the
+// round-44-tools report point 2), `bias` (BiasRow: operatorBias per operator), `decisions` (round 60) and `matched`
+// (onesided.ts MatchedPart: the totals' matched parts by operator and logged event; round 64) and `kitWindows`
+// (hitexport.ts KitWindowsRecord: the replay's kit-buff windows; round 64). A hold-out's answer has none: the
 // worker computes no record for a key under holdout/ or listed in the split, and keptRecords refuses one.
 //
 // A view reads them through keptRecords: the answer cache's entry answer for this tree's code (or, with `from`, a
@@ -21,12 +23,14 @@ import { answerCache, blobId, commitAnswerCache, commitBlobs, commitsBackWords, 
 import type { OperatorBias } from "./bias.ts";
 import type { DecisionLine } from "./decisionsview.ts";
 import type { GateRow, GateWindow } from "./gatesview.ts";
+import type { MatchedPart } from "./onesided.ts";
+import type { KitWindowsRecord } from "./hitexport.ts";
 import type { ResourceRecord } from "./resourcesview.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 /** The views whose records measure keeps (MeasureAnswer.records' fields). */
-export const RECORD_VIEWS = ["resources", "gates", "gateWindows", "bias", "decisions"] as const;
+export const RECORD_VIEWS = ["resources", "gates", "gateWindows", "bias", "decisions", "matched", "kitWindows"] as const;
 export type RecordView = (typeof RECORD_VIEWS)[number];
 
 /** One operator in one fight: its bias, its share of the fight's logged total (%), and whether the fight is several targets. */
@@ -50,6 +54,18 @@ export interface MeasuredRecords {
    * before round 60.
    */
   readonly decisions?: readonly DecisionLine[];
+  /**
+   * The totals' matched parts by operator and logged event (onesided.ts matchedParts, from the same engine report as the
+   * bias; round 64, the round-62-views-kit-checks report point 2): `totals --all --by event`'s counted − logged error.
+   * Absent in an answer kept before round 64.
+   */
+  readonly matched?: readonly MatchedPart[];
+  /**
+   * The replay's windows of each kit buff with a game buff, per operator reached (hitexport.ts kitWindowsRecords; round
+   * 64, the round-62-views-kit-checks report point 4): `hits --layers`' kit column without a replay per fight. Absent in
+   * an answer kept before round 64.
+   */
+  readonly kitWindows?: readonly KitWindowsRecord[];
 }
 
 /**

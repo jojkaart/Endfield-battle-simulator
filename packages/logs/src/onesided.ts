@@ -12,7 +12,7 @@ import type { BuffReplay } from "./buffreplay.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { ONE_SIDED } from "./replaykeys.ts";
 import { fixtureData } from "./fixturedata.ts";
-import type { TeamBuffNames } from "./enginecheck.ts";
+import type { TeamBuffNames, TotalPart } from "./enginecheck.ts";
 
 /** How near (ms) a replay-only landing and a log-only hit of one operator pair as twins: one hit, keyed or placed apart. */
 export const TWIN_MS = 1500;
@@ -72,11 +72,37 @@ export interface OneSided {
    * field: no share or snapshot key reads it.
    */
   readonly own?: OwnEffects;
+  /** A replay-only row's same hit in the fight's other casts (OneSidedSiblings): where the row has a cast. A describing field. */
+  readonly siblings?: OneSidedSiblings;
   /**
    * A replay-only row the totals left out by its damage (round 49: `whiff`, whiffsLeftOut): not a part of the simulated
    * total, so no share, kind or ranking counts it (countedOneSided); the whiff views and whiffShares show it.
    */
   readonly leftOut?: "whiff";
+}
+
+/**
+ * How a replay-only row's hit fared in the fight's other casts (the round-63-laevatain-wulfgard report point 3: a `cast
+ * gap` dot of Laevatain's said nothing of her other casts until two replay windows were compared): the casts of the
+ * same operator and skill, other than the row's own, whose replay made a landing of the same hit id (their path reaches
+ * it: a cast whose jump skipped the hit has none, so it isn't counted); `landsAll` those whose every landing of it stood
+ * for a logged hit; over their landings of it, `landed` (stood for a logged hit), `replayOnly` (counted without one),
+ * the rest the totals left out. Siblings that land it name a miss of this cast (scatter, a whiff by position); siblings
+ * that miss it too a kit or path error a simulation reads. A describing field: no share or snapshot key reads it.
+ */
+export interface OneSidedSiblings {
+  readonly casts: number;
+  readonly landsAll: number;
+  readonly landings: number;
+  readonly landed: number;
+  readonly replayOnly: number;
+}
+
+/** A OneSidedSiblings in words: "other casts: 9 of 9 land it (27 of 27 landings matched)". */
+export function siblingsWords(s: OneSidedSiblings): string {
+  if (s.casts === 0) return "other casts: none reaches this hit";
+  const rest = s.landings - s.landed - s.replayOnly;
+  return `other casts: ${s.landsAll} of ${s.casts} land it (${s.landed} of ${s.landings} landings matched, ${s.replayOnly} replay-only${rest ? `, ${rest} left out of the totals` : ""})`;
 }
 
 /** The rows of a fight's one-sided landings the simulated total counts (OneSided.leftOut: a left-out whiff's row isn't one). */
@@ -302,11 +328,31 @@ export function oneSidedRows(
         : ONE_SIDED.castGap;
     }
   }
+  // Each operator's skill and hit id: per cast, its landings of that hit and how each fared (OneSidedSiblings).
+  const sameHit = new Map<string, Map<number, { landings: number; landed: number; replayOnly: number }>>();
+  const hitKey = (l: LandedHit) => `${l.operator} ${l.skillId} ${l.hitId}`;
+  for (const l of replay.hits) {
+    if (l.cast === undefined) continue;
+    const byCast = sameHit.get(hitKey(l)) ?? new Map<number, { landings: number; landed: number; replayOnly: number }>();
+    sameHit.set(hitKey(l), byCast);
+    const c = byCast.get(l.cast) ?? { landings: 0, landed: 0, replayOnly: 0 };
+    byCast.set(l.cast, c);
+    const p = byLanding.get(l);
+    c.landings++;
+    if (p?.logged) c.landed++;
+    else if (p) c.replayOnly++;
+  }
+  const siblingsOf = (l: LandedHit): OneSidedSiblings | undefined => {
+    if (l.cast === undefined) return undefined;
+    const others = [...(sameHit.get(hitKey(l)) ?? new Map<number, { landings: number; landed: number; replayOnly: number }>())].filter(([k]) => k !== l.cast).map(([, c]) => c);
+    return { casts: others.length, landsAll: others.filter((c) => c.landed === c.landings).length, landings: others.reduce((s, c) => s + c.landings, 0), landed: others.reduce((s, c) => s + c.landed, 0), replayOnly: others.reduce((s, c) => s + c.replayOnly, 0) };
+  };
   return items.map(({ landing, hit: _h, context, twin, ...x }) => {
     const stop = x.flags.includes("stop") ? stopOf(x.t) : undefined;
     const twinAt = twin && stop ? { ...twin, stopAt: Math.round(twin.t - stop.start) } : twin;
     const own = names && landing && x.side === "replay" ? ownEffects(data, fx, names, landing) : undefined;
-    const row: OneSided = { ...x, context: context ?? "?", ...(twinAt ? { twin: twinAt } : {}), ...(stop ? { stop: { ...stop, at: Math.round(x.t - stop.start) } } : {}), ...(own ? { own } : {}) };
+    const siblings = landing && x.side === "replay" ? siblingsOf(landing) : undefined;
+    const row: OneSided = { ...x, context: context ?? "?", ...(twinAt ? { twin: twinAt } : {}), ...(stop ? { stop: { ...stop, at: Math.round(x.t - stop.start) } } : {}), ...(own ? { own } : {}), ...(siblings ? { siblings } : {}) };
     return landing ? { row, landing } : { row };
   });
 }
@@ -625,6 +671,7 @@ export interface WhiffRow {
   readonly skill: string;
   readonly context: string;
   readonly own?: OwnEffects;
+  readonly siblings?: OneSidedSiblings;
   readonly leftOut?: "whiff";
 }
 
@@ -652,6 +699,7 @@ export function whiffsFightView(data: GameData, id: string, rows: readonly Whiff
     out.push(`    ${pct(logged ? (100 * r.damage) / logged : 0).padStart(7)} ${(r.t / 1000).toFixed(2).padStart(7)} s  ${name(r.operator)} ${r.key.replace(/^chr_\d+_[a-z0-9]+_/, "")} [${r.context}]: ${r.own?.verdict ?? "undecided"}${r.leftOut ? ", left out of the totals (whiffsLeftOut)" : ""}`);
     for (const e of r.own?.effects ?? []) out.push(`        ${e.kind} ${e.what}: ${e.log} (${e.why})`);
     if (!r.own?.effects.length) out.push("        no effect of its own");
+    if (r.siblings) out.push(`        ${siblingsWords(r.siblings)}`);
   }
   if (only.length > top) out.push(`    … and ${only.length - top} more`);
   return out.join("\n");
@@ -669,24 +717,28 @@ export function whiffsAllView(data: GameData, fights: readonly { readonly fight:
   for (const f of sorted) out.push(`  ${f.fight.padEnd(5)} ${f.group.padEnd(11)} ${sharesLine(whiffShares(f.rows, f.logged))}${leftOutNote(f.rows, f.logged)}`);
   const n = fights.length || 1;
   const mean = { landed: 0, whiff: 0, undecided: 0 };
-  const by = new Map<string, { landed: number; whiff: number; undecided: number; rows: number }>();
+  const by = new Map<string, { landed: number; whiff: number; undecided: number; rows: number; withSiblings: number; siblingsLand: number }>();
   for (const f of fights) {
     const w = whiffShares(f.rows, f.logged);
     for (const k of ["landed", "whiff", "undecided"] as const) mean[k] += w[k].share / n;
     for (const r of f.rows) {
       if (r.side !== "replay") continue;
       const key = `${name(r.operator)} ${r.skill}`;
-      const a = by.get(key) ?? { landed: 0, whiff: 0, undecided: 0, rows: 0 };
+      const a = by.get(key) ?? { landed: 0, whiff: 0, undecided: 0, rows: 0, withSiblings: 0, siblingsLand: 0 };
       by.set(key, a);
       a[r.own?.verdict ?? "undecided"] += (100 * r.damage) / f.logged / n;
       a.rows++;
+      if (r.siblings && r.siblings.casts > 0) {
+        a.withSiblings++;
+        if (r.siblings.landsAll === r.siblings.casts) a.siblingsLand++;
+      }
     }
   }
   const leftOutMean = fights.reduce((s, f) => s + (f.logged ? (100 * f.rows.filter((r) => r.side === "replay" && r.leftOut).reduce((a, r) => a + r.damage, 0)) / f.logged : 0), 0) / n;
   const leftOutRows = fights.reduce((s, f) => s + f.rows.filter((r) => r.side === "replay" && r.leftOut).length, 0);
   out.push("", `Mean over the ${fights.length} fight(s): landed ${pct(mean.landed)}, whiff ${pct(mean.whiff)} (left out of the totals ${pct(leftOutMean)}, ${leftOutRows} rows: whiffsLeftOut), undecided ${pct(mean.undecided)}`);
-  out.push("By operator and skill kind (mean % per fight: landed / whiff / undecided, rows):");
-  for (const [k, a] of [...by].sort((x, y) => y[1].landed + y[1].whiff + y[1].undecided - (x[1].landed + x[1].whiff + x[1].undecided)).slice(0, 30)) out.push(`  ${pct(a.landed)} / ${pct(a.whiff)} / ${pct(a.undecided)}  ${k} ×${a.rows}`);
+  out.push("By operator and skill kind (mean % per fight: landed / whiff / undecided, rows; siblings: of the rows whose hit other casts of the fight reach, those whose every other cast lands it, OneSided.siblings: few means a kit or path error, most a miss of that cast):");
+  for (const [k, a] of [...by].sort((x, y) => y[1].landed + y[1].whiff + y[1].undecided - (x[1].landed + x[1].whiff + x[1].undecided)).slice(0, 30)) out.push(`  ${pct(a.landed)} / ${pct(a.whiff)} / ${pct(a.undecided)}  ${k} ×${a.rows}${a.withSiblings ? `; siblings land it in ${a.siblingsLand} of ${a.withSiblings}` : ""}`);
   out.push("Hold-outs: never read here (`totals --all` reads development logs only).");
   return out.join("\n");
 }
@@ -729,6 +781,45 @@ export interface EventClassRow {
   /** The operator's logged total over the fights read, and the net as % of it. */
   readonly logged: number;
   readonly share: number;
+  /**
+   * The matched hits' counted − logged error (counted ÷ logged − 1) over the fights whose kept records hold their
+   * matched parts (MatchedPart: measure's `matched` record; the round-62-views-kit-checks report point 2), with those
+   * parts' counted and logged sums and how many such fights had the key; absent where no fight read had them.
+   */
+  readonly matchedError?: number;
+  readonly matchedCounted?: number;
+  readonly matchedPartsLogged?: number;
+  readonly matchedFights?: number;
+}
+
+/**
+ * A fight's matched parts by operator and logged event (measure's kept `matched` record, MeasuredRecords.matched): the
+ * totals' parts with a logged hit (enginecheck.ts TotalPart), their count, counted damage and logged value summed; a
+ * twin (TotalPart.twin: counted again on another target) and a capped killing blow (its value the HP left) left out,
+ * as bias.ts does. `zmdlogs totals --all --by event` reads them for the matched hits' counted − logged error without a
+ * replay per fight (the round-62-views-kit-checks report point 2).
+ */
+export interface MatchedPart {
+  readonly operator: string;
+  readonly event: string;
+  readonly n: number;
+  readonly counted: number;
+  readonly logged: number;
+}
+
+/** A fight's totals parts as MatchedParts (the worker's `matched` record: scripts/measured-records.ts recordsOf). */
+export function matchedParts(parts: readonly Pick<TotalPart, "operator" | "damage" | "logged" | "twin">[]): MatchedPart[] {
+  const by = new Map<string, { operator: string; event: string; n: number; counted: number; logged: number }>();
+  for (const p of parts) {
+    if (!p.logged || p.twin || p.logged.uncapped !== undefined) continue;
+    const k = `${p.operator}\u0000${p.logged.event}`;
+    const e = by.get(k) ?? { operator: p.operator, event: p.logged.event, n: 0, counted: 0, logged: 0 };
+    by.set(k, e);
+    e.n++;
+    e.counted += p.damage;
+    e.logged += p.logged.value;
+  }
+  return [...by.values()].map((e) => ({ ...e, counted: Math.round(e.counted) })).sort((a, b) => (a.operator < b.operator ? -1 : a.operator > b.operator ? 1 : a.event < b.event ? -1 : a.event > b.event ? 1 : 0));
 }
 
 /** A class of keys (`--match <regex>=<label>`): the logged events and replay-only keys (`skillId hitId`) its regex matches. */
@@ -751,11 +842,12 @@ export function parseEventClasses(spec: readonly string[]): EventClass[] {
  * matched and log-only by the logged event (a fight's logged hits of the event less its counted log-only rows), replay
  * only by `skillId hitId`; a key a class's regex matches (the first class) is summed into it. Largest |share| first.
  * Fights against several targets under one id or multi-target ones are the caller's to leave out (as the by-key ranking).
+ * A fight's `matched` (its kept MatchedParts) adds its matched hits' counted and logged sums (EventClassRow.matchedError).
  */
-export function oneSidedByEvent(fights: readonly { readonly hits: readonly Pick<LogHit, "operator" | "event" | "value">[]; readonly oneSided: readonly OneSided[] }[], opts: { readonly operators?: readonly string[]; readonly classes?: readonly EventClass[] } = {}): EventClassRow[] {
+export function oneSidedByEvent(fights: readonly { readonly hits: readonly Pick<LogHit, "operator" | "event" | "value">[]; readonly oneSided: readonly OneSided[]; readonly matched?: readonly MatchedPart[] }[], opts: { readonly operators?: readonly string[]; readonly classes?: readonly EventClass[] } = {}): EventClassRow[] {
   const mine = (op: string) => !opts.operators?.length || opts.operators.includes(op);
   const classOf = (key: string) => opts.classes?.find((c) => c.re.test(key));
-  type Acc = { operator: string; key: string; label?: string; keys: Set<string>; fights: Set<number>; matched: number; matchedLogged: number; replayOnly: number; replayDamage: number; logOnly: number; logDamage: number };
+  type Acc = { operator: string; key: string; label?: string; keys: Set<string>; fights: Set<number>; matched: number; matchedLogged: number; replayOnly: number; replayDamage: number; logOnly: number; logDamage: number; parts?: { counted: number; logged: number; fights: Set<number> } };
   const rows = new Map<string, Acc>();
   const logged = new Map<string, number>();
   const acc = (op: string, key: string, i: number): Acc => {
@@ -801,25 +893,36 @@ export function oneSidedByEvent(fights: readonly { readonly hits: readonly Pick<
       a.logOnly += l.n;
       a.logDamage += l.d;
     }
+    for (const m of f.matched ?? []) {
+      if (!mine(m.operator)) continue;
+      const a = acc(m.operator, m.event, i);
+      a.parts ??= { counted: 0, logged: 0, fights: new Set<number>() };
+      a.parts.counted += m.counted;
+      a.parts.logged += m.logged;
+      a.parts.fights.add(i);
+    }
   });
   return [...rows.values()]
     .map((a): EventClassRow => {
       const L = logged.get(a.operator) ?? 0;
       const net = a.replayDamage - a.logDamage;
-      return { operator: a.operator, key: a.key, ...(a.label !== undefined ? { label: a.label, keys: [...a.keys].sort() } : {}), fights: a.fights.size, matched: a.matched, matchedLogged: a.matchedLogged, replayOnly: a.replayOnly, replayDamage: a.replayDamage, logOnly: a.logOnly, logDamage: a.logDamage, logged: L, share: L === 0 ? 0 : (100 * net) / L };
+      const parts = a.parts && a.parts.logged > 0 ? { matchedError: a.parts.counted / a.parts.logged - 1, matchedCounted: a.parts.counted, matchedPartsLogged: a.parts.logged, matchedFights: a.parts.fights.size } : {};
+      return { operator: a.operator, key: a.key, ...(a.label !== undefined ? { label: a.label, keys: [...a.keys].sort() } : {}), fights: a.fights.size, matched: a.matched, matchedLogged: a.matchedLogged, replayOnly: a.replayOnly, replayDamage: a.replayDamage, logOnly: a.logOnly, logDamage: a.logDamage, logged: L, share: L === 0 ? 0 : (100 * net) / L, ...parts };
     })
     .sort((x, y) => Math.abs(y.share) - Math.abs(x.share) || x.key.localeCompare(y.key));
 }
 
 /** oneSidedByEvent's rows as lines (`name`: an operator's label; `short`: a key's short form), the first `top`. */
-export function oneSidedByEventLines(rows: readonly EventClassRow[], fights: number, name: (op: string) => string, short: (key: string) => string, top = 25): string[] {
+export function oneSidedByEventLines(rows: readonly EventClassRow[], fights: number, name: (op: string) => string, short: (key: string) => string, top = 25, matchedFrom?: number): string[] {
   const pct = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}%`;
   const ofL = (r: EventClassRow, d: number) => (r.logged ? (100 * d) / r.logged : 0);
   const out = [
     `The one-sided landings by operator and logged event over ${fights} fight(s) (development logs; several-target and multi-target fights left out): per key the matched hits, the replay-only landings (+, by skill and hit) and the log-only hits (−), with their damage as % of the operator's summed logged total over these fights; largest |net| first. A class (--match <regex>=<label>) sums the keys its regex matches.`,
+    ...(matchedFrom !== undefined ? [`The matched hits' counted − logged error ("counted − logged ±x%": counted ÷ logged − 1, twins and capped kills left out) from measure's kept records of ${matchedFrom} of the ${fights} fight(s)${matchedFrom < fights ? ` (the other ${fights - matchedFrom} have none at this code: \`npm run measure\`, or --kept-from <ref>)` : ""}.`] : []),
   ];
   for (const r of rows.slice(0, top)) {
-    const parts = [r.matched ? `matched ${r.matched}` : "", r.replayOnly ? `replay only ${pct(ofL(r, r.replayDamage))} (${r.replayOnly})` : "", r.logOnly ? `log only ${pct(-ofL(r, r.logDamage))} (${r.logOnly})` : ""].filter(Boolean);
+    const counted = r.matchedError !== undefined ? ` (counted − logged ${pct(100 * r.matchedError)}${matchedFrom !== undefined && r.matchedFights !== undefined && r.matchedFights < r.fights ? ` in ${r.matchedFights} of its fights` : ""})` : "";
+    const parts = [r.matched ? `matched ${r.matched}${counted}` : "", r.replayOnly ? `replay only ${pct(ofL(r, r.replayDamage))} (${r.replayOnly})` : "", r.logOnly ? `log only ${pct(-ofL(r, r.logDamage))} (${r.logOnly})` : ""].filter(Boolean);
     out.push(`  ${pct(r.share).padStart(8)}  ${name(r.operator)} ${r.label !== undefined ? `[${r.label}]` : short(r.key)}: ${parts.join(", ") || "nothing"}; ${r.fights} fight(s)${r.keys ? `; keys: ${r.keys.map(short).join(", ")}` : ""}`);
   }
   if (rows.length > top) out.push(`  … and ${rows.length - top} more (--top n)`);

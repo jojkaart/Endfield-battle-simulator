@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { awayWindows, engineHits, engineReport, kindsAggregate, kindShares, logBuffReplay, oneSidedByEvent, oneSidedByEventLines, parseEventClasses, placeHits, totalsKindsView, totalsShares, type LogFixture, type LogHit, type OneSided } from "@efsim/logs";
+import { awayWindows, engineHits, engineReport, kindsAggregate, kindShares, logBuffReplay, matchedParts, oneSidedByEvent, oneSidedByEventLines, parseEventClasses, placeHits, siblingsWords, totalsKindsView, totalsShares, whiffsFightView, type LogFixture, type LogHit, type OneSided } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -52,6 +52,31 @@ describe("one-sided landings by kind", () => {
     expect(sum("replay")).toBeCloseTo(s.replayOnly, 6);
     expect(sum("log")).toBeCloseTo(s.logOnly, 6);
     expect(totals.oneSided.every((x) => x.context !== "?")).toBe(true);
+  });
+
+  it("gives each replay-only row of a cast its hit's siblings: the same hit in the skill's other casts (the round-63-laevatain-wulfgard report point 3; fc63)", () => {
+    const fx = fixture("fc63a2001251");
+    const { totals } = totalsOf(fx);
+    const inCast = totals.oneSided.filter((x) => x.side === "replay" && x.context.startsWith("cast "));
+    expect(inCast.length).toBeGreaterThan(0);
+    for (const x of inCast) {
+      const s = x.siblings;
+      expect(s, `${x.key} ${x.t}`).toBeDefined();
+      if (!s) continue;
+      expect(s.landsAll).toBeLessThanOrEqual(s.casts);
+      expect(s.landed + s.replayOnly).toBeLessThanOrEqual(s.landings);
+      expect(s.landings).toBeGreaterThanOrEqual(s.casts);
+    }
+    expect(totals.oneSided.some((x) => x.side === "log" && x.siblings)).toBe(false);
+    expect(totals.oneSided.some((x) => x.context === "no cast" && x.siblings)).toBe(false);
+    const text = whiffsFightView(data, fx.id, totals.oneSided, 1e6, 500);
+    expect(text).toContain(siblingsWords(inCast[0]?.siblings as NonNullable<OneSided["siblings"]>));
+  });
+
+  it("words a row's siblings", () => {
+    expect(siblingsWords({ casts: 9, landsAll: 9, landings: 27, landed: 27, replayOnly: 0 })).toBe("other casts: 9 of 9 land it (27 of 27 landings matched, 0 replay-only)");
+    expect(siblingsWords({ casts: 5, landsAll: 3, landings: 47, landed: 44, replayOnly: 2 })).toBe("other casts: 3 of 5 land it (44 of 47 landings matched, 2 replay-only, 1 left out of the totals)");
+    expect(siblingsWords({ casts: 0, landsAll: 0, landings: 0, landed: 0, replayOnly: 0 })).toBe("other casts: none reaches this hit");
   });
 
   it("gives a stop-flagged row its slow-down and its twin its place against it (c28e)", () => {
@@ -154,5 +179,30 @@ describe("the one-sided landings by operator and event over fights (totals --all
     const lines = oneSidedByEventLines(rows, 2, (op) => op.toUpperCase(), (k) => k, 1);
     expect(lines[1]).toMatch(/-8\.00% {2}A \[lasers\]: matched 2, replay only \+12\.00% \(2\), log only -20\.00% \(1\); 2 fight\(s\); keys: /);
     expect(lines.at(-1)).toMatch(/and 1 more/);
+  });
+
+  it("adds the matched hits' counted − logged error from the fights' kept matched parts (the round-62-views-kit-checks report point 2)", () => {
+    const logged = (event: string, value: number, extra: object = {}) => ({ operator: "a", event, value, ...extra }) as unknown as LogHit;
+    // The worker's record: per operator and logged event, twins and a capped kill left out.
+    const parts = matchedParts([
+      { operator: "a", damage: 110, logged: logged("laser_ult", 100) },
+      { operator: "a", damage: 90.4, logged: logged("laser_ult", 100) },
+      { operator: "a", damage: 300, logged: logged("laser_ult", 100), twin: true },
+      { operator: "a", damage: 500, logged: logged("laser_ult", 50, { uncapped: 400 }) },
+      { operator: "a", damage: 40 },
+      { operator: "a", damage: 55, logged: logged("boom", 50) },
+    ]);
+    expect(parts).toEqual([{ operator: "a", event: "boom", n: 1, counted: 55, logged: 50 }, { operator: "a", event: "laser_ult", n: 2, counted: 200, logged: 200 }]);
+    // Only the first fight has kept records: the second's laser hits count in `matched` but not in the error.
+    const rows = oneSidedByEvent([{ ...(fights[0] as (typeof fights)[number]), matched: [{ operator: "a", event: "laser_ult", n: 2, counted: 210, logged: 200 }] }, fights[1] as (typeof fights)[number]], { operators: ["a"] });
+    const laser = rows.find((r) => r.key === "laser_ult");
+    expect(laser).toMatchObject({ matched: 2, matchedCounted: 210, matchedPartsLogged: 200, matchedFights: 1, fights: 2 });
+    expect(laser?.matchedError).toBeCloseTo(0.05);
+    expect(rows.find((r) => r.key === "boom")?.matchedError).toBeUndefined();
+    const lines = oneSidedByEventLines(rows, 2, (op) => op.toUpperCase(), (k) => k, 25, 1);
+    expect(lines[1]).toMatch(/from measure's kept records of 1 of the 2 fight\(s\) \(the other 1 have none at this code/);
+    expect(lines.find((l) => l.includes("A laser_ult"))).toContain("matched 2 (counted − logged +5.00% in 1 of its fights)");
+    // Without kept records the lines are as before.
+    expect(oneSidedByEventLines(oneSidedByEvent(fights, { operators: ["a"] }), 2, (op) => op, (k) => k).some((l) => l.includes("counted − logged"))).toBe(false);
   });
 });

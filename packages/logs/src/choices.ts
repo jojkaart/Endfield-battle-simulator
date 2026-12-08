@@ -174,7 +174,9 @@ const REACH_SLACK_FRAMES = 40;
 /**
  * A tick trigger's reach chooses the log can decide (reachChoices, without a fixture): the tick buff's logged cast
  * event, each choose with a team, a controlled and a no-heal option (their places), and the game buffs the owner's heals
- * give the healed operator; else why not.
+ * give the healed operator; else why not. Pass the effective kit (engine effectiveKit: the worn equipment's triggers
+ * merged): the heal trigger whose buff the listing shows may be the weapon's (Liino's stance_song: wpn_lance_0014,
+ * wpn_sword_0023), so an operator's own kit can say "no heal trigger" where a build's weapon makes the log decide.
  */
 function reachSetup(kit: Pick<OperatorKit, "buffs" | "triggers">, t: KitTrigger): { readonly loggedAs: string; readonly chooses: readonly { readonly place: readonly number[]; readonly team: number; readonly controlled: number; readonly none: number }[]; readonly shown: ReadonlySet<string> } | { readonly not: string } {
   if (t.on.event !== "buffTick") return { not: "not a tick trigger" };
@@ -239,7 +241,12 @@ export interface ChooseDecision {
 /** What a rolling choose costs the log check, for the lines that print one (efsim kit, lint:changed). */
 export const ROLLS_WORDS = "rolls in the log check (the replay's chance stream): its outcomes' kit buffs become clocks of the hidden holds and its draws move with any change before them (measure's \"Rolls the log doesn't decide\"): make it log-decided first, or measure it knowing so";
 
-/** Every `choose` of a kit trigger (nested ones too) with whether the log decides it (ChooseDecision). */
+/**
+ * Every `choose` of a kit trigger (nested ones too) with whether the log decides it (ChooseDecision). Pass the
+ * effective kit (engine effectiveKit: the worn equipment's triggers merged): an operator's own kit can say `rolls` where
+ * a build's weapon makes the log decide (a tick choose's heal trigger in the weapon's kit, reachSetup; `efsim kit
+ * --chooses` tries each equipment kit and names the ones that do; the round-62-views-kit-checks report point 5).
+ */
 export function chooseDecisions(kit: Pick<OperatorKit, "buffs" | "triggers">, t: KitTrigger): ChooseDecision[] {
   const out: ChooseDecision[] = [];
   const walk = (actions: readonly TriggerAction[], at: string, top: boolean) =>

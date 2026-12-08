@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { checkLog, engineHits, logBuffReplay, readLogFixture, verdictCounts } from "@efsim/cli";
-import { atkSteps, baseBreakdown, filterRecords, formatRecord, hitRecords, layerCastLines, layerLines, layerRows, listedSincesOf, withKitLayers, zoneDifference, type HitRecord } from "../packages/logs/src/hitexport.ts";
+import { atkSteps, baseBreakdown, filterRecords, formatRecord, hitRecords, layerCastLines, layerLines, layerRows, layerSourceLines, layerTraceWords, listedSincesOf, withKitLayers, zoneDifference, type HitRecord } from "../packages/logs/src/hitexport.ts";
 import type { ActiveBuff, KitHit, LandingInputs } from "@efsim/engine";
 import { devFixtures, readDevFixture, resolveFixture, shortId } from "../packages/logs/src/logs.ts";
 import { ROOT } from "./logverdicts.ts";
@@ -247,5 +247,33 @@ describe("layerRows", () => {
     expect(layerLines(kit, "o:w", "g").at(-1)).toContain("the kit's own median 6 (2 hit(s) read from the listing)");
     expect(layerCastLines(kit, "o:w")[1]).toContain("listing 4 kit 6  implied");
     expect(withKitLayers(layerRows([record(1250, 1200, 4, ["g ×9"])], "o:w", "g"), () => 6)[0]?.kit).toBeUndefined();
+    // --sources (the round-63-estella-akekuri report point 3): the lines a source callback gives go under each cast.
+    const lines = layerCastLines(rows, "o:w", (first, previous) => [`    sources of ${first.t}${previous ? "" : " (first)"}`]);
+    expect(lines.slice(2)).toEqual(["zmdlogs-0eef2474a26f  t=1000  a  a_attack1 (cast 7)  2 hit(s)  listed 4  listing 4  implied 4.00  2 plain", "    sources of 1000 (first)"]);
+  });
+
+  it("--sources: each instance reaching a consuming cast with its applier, age and end, then those ended since the previous cast's landing", () => {
+    // Frames at 30 a second: 0.3 s = frame 9.
+    const traces = [
+      { buff: "o:w", appliedAt: 9, frame: 9, step: "cast b_skill", from: null, to: 100 },
+      { buff: "o:w", appliedAt: 9, frame: 60, step: "cast a_combo", from: 100, to: null },
+      { buff: "o:w", appliedAt: 30, frame: 30, step: "cast c_skill", from: null, to: 45 },
+      { buff: "o:w", appliedAt: 30, frame: 50, step: "time passes", from: 45, to: null },
+    ];
+    expect(layerTraceWords(traces, "o:w", 9)).toEqual({ applied: "applied at 0.30 s by cast b_skill", ended: "ended at 2.00 s by cast a_combo" });
+    expect(layerTraceWords(traces, "o:w", 30)).toEqual({ applied: "applied at 1.00 s by cast c_skill", ended: "ran out at 1.50 s" });
+    expect(layerTraceWords(traces, "o:x", 9)).toEqual({ applied: "applied at 0.30 s (no trace of its start)" });
+    const windows = [
+      { start: 300, end: 2000, expired: false, appliedAt: 9 },
+      { start: 1000, end: 1500, expired: true, appliedAt: 30 },
+      { start: 100, end: 200, expired: true, appliedAt: 3 },
+    ];
+    const lines = layerSourceLines(windows, 2000, 2600, 250, (w) => layerTraceWords(traces, "o:w", w.appliedAt));
+    expect(lines).toEqual([
+      "    reaching it from its press at 2.00 s to its landing at 2.60 s: 1 instance(s)",
+      "      0.30–2.00 s (age 1.70 s at the press): applied at 0.30 s by cast b_skill; ended at 2.00 s by cast a_combo",
+      "    ended since 0.25 s: 1",
+      "      1.00–1.50 s: applied at 1.00 s by cast c_skill; ran out at 1.50 s",
+    ]);
   });
 });

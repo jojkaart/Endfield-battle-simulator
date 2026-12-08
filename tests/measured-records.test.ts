@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import * as engine from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import * as logs from "@efsim/logs";
-import { biasPct, composeCheck, entryOfCheck, gateRows, gateWindowTrace, keptElsewhere, keptElsewhereHint, keptFromCache, readDevFixture, resourceRecord, snapshotEntry, type DecisionLine } from "@efsim/logs";
+import { biasPct, composeCheck, entryOfCheck, gateRows, gateWindowTrace, keptElsewhere, keptElsewhereHint, keptFromCache, readDevFixture, resourceRecord, snapshotEntry, type BuffReplay, type DecisionLine } from "@efsim/logs";
 import { withCurveReading } from "@efsim/engine";
 import { commitBlobs, type AnswerCache } from "../scripts/answer-cache.ts";
 import { fixtureKey, keptLine, keptRecords, recordsOf, recordsWanted } from "../scripts/measured-records.ts";
@@ -44,6 +44,17 @@ describe("measure's view records", () => {
       expect(row, k).toBeDefined();
       expect(Math.round((biasPct(row?.all ?? { counted: 0, logged: 0, hits: 0 }) ?? NaN) * 10) / 10).toBe(v);
     }
+    // Round 64 (the round-62-views-kit-checks report point 2): the totals' matched parts by logged event, the engine
+    // report's own (totals --all --by event's counted − logged error).
+    const report = logs.engineReport(logs.fixtureData(data, fx), fx, own.replay, own.byHit, own.verdicts);
+    expect(records.matched).toEqual(logs.matchedParts(report.totals.parts));
+    expect(records.matched?.length).toBeGreaterThan(0);
+    // Round 64 (the round-62-views-kit-checks report point 4): the kit-buff windows, read back as the replay's own
+    // (hits --layers' kit column takes them for a replay).
+    const replay = (own.replay as { replay: BuffReplay }).replay;
+    expect(records.kitWindows).toEqual(logs.kitWindowsRecords(logs.fixtureData(data, fx), fx, replay));
+    expect(records.kitWindows?.length).toBeGreaterThan(0);
+    for (const k of records.kitWindows ?? []) expect(logs.keptKitWindows(records.kitWindows ?? [], k.buff, k.operator).map((w: { start: number; end: number }) => [w.start, w.end]), `${k.buff} at ${k.operator}`).toEqual(replay.kitWindows(k.buff, k.operator).map((w) => [Math.round(w.start), Number.isFinite(w.end) ? Math.round(w.end) : Infinity]));
   });
 
   // Round 46 (the round-44-tools report point 2): the worker's check traces the team's combo windows (gateWindowTrace),

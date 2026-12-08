@@ -10,13 +10,14 @@
 // primary with one disagreement taken the log's way (hitCounterfactuals).
 
 import { basename } from "node:path";
-import { activeAt, FPS, landingDamage, parseReactionEvent, readingDoesNotApply, reaches, roundDamage, type ActiveBuff, type AttrType, type GameData, type KitHit, type LandedHit, type LandingInputs, type Situation, type StatPanel, type Zones } from "@efsim/engine";
+import { activeAt, effectiveKit, FPS, landingDamage, parseReactionEvent, readingDoesNotApply, reaches, roundDamage, type ActiveBuff, type AttrType, type GameData, type KitHit, type LandedHit, type LandingInputs, type Situation, type StatPanel, type Zones } from "@efsim/engine";
 import type { LogFixture } from "./zmdlogs.ts";
 import { fightTargets, logDifferences, loggedEntries, type EngineCheck, type LogDifference, type ReadingBasis, type TotalsCrit } from "./enginecheck.ts";
 import type { LogHit } from "./zmdlogs.ts";
 import { verdictCount, type HitVerdict, type LogBuffReplay, type VerdictCount } from "./logcheck.ts";
 import type { Assumption } from "./assumptions.ts";
-import { unknownFacts } from "./buffreplay.ts";
+import { unknownFacts, type BuffReplay } from "./buffreplay.ts";
+import type { BuffTrace } from "./replayrecord.ts";
 import { composeCheck } from "./snapshotentry.ts";
 import { landingMoveCounts, landingMoves } from "./landingmoves.ts";
 import type { CritSource } from "./replaycrits.ts";
@@ -780,21 +781,121 @@ const readWords = (x: Pick<LayerRow, "replay" | "listing" | "kit">) => (x.replay
  * replayed cast (HitRecord.landing.cast; a hit without one alone), with the log's count, the layers read (the
  * replay's, or the listing's) and the implied ones, each as the cast's median.
  */
-export function layerCastLines(rows: readonly LayerRow[], kitBuff: string): string[] {
+export function layerCastLines(rows: readonly LayerRow[], kitBuff: string, sources?: (first: HitRecord, previous: HitRecord | undefined) => readonly string[]): string[] {
   const groups = new Map<string, LayerRow[]>();
   for (const x of rows) {
     const k = `${x.record.fixture}#${x.record.landing?.cast ?? `t${x.record.t}`}`;
     groups.set(k, [...(groups.get(k) ?? []), x]);
   }
   const median = (xs: readonly number[]) => [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)];
-  const lines = [...groups.values()].map((xs) => {
+  // The previous consuming cast of the same operator in the same fight (--sources: the layers that ended in between).
+  const previous = new Map<string, HitRecord>();
+  const lines = [...groups.values()].flatMap((xs) => {
     const r = (xs[0] as LayerRow).record;
     const implied = xs.flatMap((x) => (x.implied !== null && Number.isFinite(x.implied) ? [x.implied] : []));
     const kits = xs.flatMap((x) => (x.kit !== undefined ? [x.kit] : []));
     const read = xs.some((x) => x.replay === 0 && x.listing > 0) ? `listing ${median(xs.map((x) => x.listing))}${kits.length ? ` kit ${median(kits)}` : ""}` : `replay ${median(xs.map((x) => x.replay))}`;
-    return `${basename(r.fixture).replace(/\.json$/, "")}  t=${r.t}  ${r.operator}  ${r.landing?.skillId ?? r.event}${r.landing?.cast !== undefined ? ` (cast ${r.landing.cast})` : ""}  ${xs.length} hit(s)  listed ${median(xs.map((x) => x.listed))}  ${read}  implied ${implied.length ? (median(implied) as number).toFixed(2) : "-"}  ${xs.filter((x) => x.record.class === "plain").length} plain`;
+    const line = `${basename(r.fixture).replace(/\.json$/, "")}  t=${r.t}  ${r.operator}  ${r.landing?.skillId ?? r.event}${r.landing?.cast !== undefined ? ` (cast ${r.landing.cast})` : ""}  ${xs.length} hit(s)  listed ${median(xs.map((x) => x.listed))}  ${read}  implied ${implied.length ? (median(implied) as number).toFixed(2) : "-"}  ${xs.filter((x) => x.record.class === "plain").length} plain`;
+    if (!sources) return [line];
+    const key = `${r.fixture}\u0000${r.operator}`;
+    const before = previous.get(key);
+    previous.set(key, r);
+    return [line, ...sources(r, before)];
   });
-  return [`${kitBuff}: per consuming cast (its hits' medians): the log's count, the layers read (the replay's, or the listing's for a kit buff the replay can't judge, with the kit's own count: "kit n") and the layers the logged value implies; another reading: --assume, or scripts/cli-ab.ts for another commit`, ...lines];
+  return [
+    `${kitBuff}: per consuming cast (its hits' medians): the log's count, the layers read (the replay's, or the listing's for a kit buff the replay can't judge, with the kit's own count: "kit n") and the layers the logged value implies; another reading: --assume, or scripts/cli-ab.ts for another commit`,
+    ...(sources ? ["  (--sources: under each cast, the replay's instances reaching its operator from its press to its first hit's landing (BuffReplay.kitWindows), each with the replay step that applied it, its age at the press and the step that ended it (BuffReplay.traces); then those that ended between the operator's previous consuming cast's landing and this press, and how)"] : []),
+    ...lines,
+  ];
+}
+
+/** A kit buff instance the replay ran at an operator (BuffReplay.kitWindows' KitWindow: ms, appliedAt a frame). */
+export interface LayerWindow {
+  readonly start: number;
+  readonly end: number;
+  readonly expired: boolean;
+  readonly appliedAt?: number;
+  readonly replaces?: number;
+}
+
+/**
+ * What applied and what ended a kit buff instance (layerSourceLines' words), from a replay traced on the kit buff
+ * (ReplayOptions.trace, BuffReplay.traces): the step that made its first trace (a cast's operator and skill, the log's
+ * Stagger steps, time passing) and the step at which it was gone, `expired` where it ran out by its own clock there.
+ */
+export function layerTraceWords(traces: readonly Pick<BuffTrace, "buff" | "appliedAt" | "frame" | "step" | "from" | "to">[], kitBuff: string, appliedAt: number | undefined): { readonly applied: string; readonly ended?: string } {
+  if (appliedAt === undefined) return { applied: "applied at an unknown frame" };
+  const mine = traces.filter((t) => t.buff === kitBuff && t.appliedAt === appliedAt);
+  const first = mine.find((t) => t.from === null);
+  const gone = mine.find((t) => t.from !== null && t.to === null);
+  const s = (f: number) => ((f * 1000) / FPS / 1000).toFixed(2);
+  return {
+    applied: first ? `applied at ${s(first.frame)} s by ${first.step}` : `applied at ${s(appliedAt)} s (no trace of its start)`,
+    ...(gone ? { ended: gone.from !== null && gone.from <= gone.frame ? `ran out at ${s(gone.from)} s` : `ended at ${s(gone.frame)} s by ${gone.step}` } : {}),
+  };
+}
+
+/**
+ * `zmdlogs hits --layers <owner:id> --by-cast --sources` (the round-63-estella-akekuri report point 3: two Estella combos'
+ * feeding casts were rebuilt by hand from `zmdlogs casts`): per consuming cast (`castAt`, its press, and `landAt`, its
+ * first hit's landing, ms), each instance reaching its operator from the press to that landing (start ≤ landAt, end ≥
+ * castAt: a layer the press consumes counts) with what applied it and its age at the press, and what ended it where it
+ * ended by the landing; then each instance that ended after `since` (ms: the operator's previous consuming cast's
+ * landing, so none is listed twice, else the fight's start) and before the press: expired, replaced by a later
+ * application, or ended otherwise.
+ */
+export function layerSourceLines(windows: readonly LayerWindow[], castAt: number, landAt: number, since: number, words: (w: LayerWindow) => { readonly applied: string; readonly ended?: string }): string[] {
+  const s = (ms: number) => (ms / 1000).toFixed(2);
+  const live = windows.filter((w) => w.start <= landAt && w.end >= castAt);
+  const ended = windows.filter((w) => w.end > since && w.end < castAt);
+  const replaced = (w: LayerWindow) => windows.some((x) => x.replaces === w.start && x.start === w.end);
+  const how = (w: LayerWindow) => {
+    const x = words(w);
+    return `${x.applied}${x.ended ? `; ${x.ended}` : w.expired ? "; expired" : replaced(w) ? "; replaced by a new application" : ""}`;
+  };
+  return [
+    `    reaching it from its press at ${s(castAt)} s to its landing at ${s(landAt)} s: ${live.length} instance(s)`,
+    ...live.map((w) => `      ${s(w.start)}–${Number.isFinite(w.end) ? s(w.end) : "…"} s (age ${s(castAt - w.start)} s at the press): ${how(w)}`),
+    ...(ended.length ? [`    ended since ${s(since)} s: ${ended.length}`] : []),
+    ...ended.map((w) => `      ${s(w.start)}–${s(w.end)} s: ${how(w)}`),
+  ];
+}
+
+/**
+ * A fight's kit-buff windows as measure keeps them (MeasuredRecords.kitWindows; the round-62-views-kit-checks report
+ * point 4: `hits --layers`' kit column replayed every fight it read): per kit buff with a game buff (KitBuff.gameBuff:
+ * the ones a view compares with the log's listing) of a team member's effective kit, and per operator it reached, the
+ * replay's instances (BuffReplay.kitWindows) in ms rounded, an open end as null (JSON has no Infinity).
+ */
+export interface KitWindowsRecord {
+  /** `owner:id` (KitBuffKey). */
+  readonly buff: string;
+  readonly operator: string;
+  readonly windows: readonly { readonly start: number; readonly end: number | null; readonly expired: boolean; readonly appliedAt?: number; readonly replaces?: number }[];
+}
+
+/** A fight's KitWindowsRecords from its replay (the worker's `kitWindows` record: scripts/measured-records.ts recordsOf). */
+export function kitWindowsRecords(data: GameData, fx: LogFixture, replay: Pick<BuffReplay, "kitWindows">): KitWindowsRecord[] {
+  data = fixtureData(data, fx);
+  const out: KitWindowsRecord[] = [];
+  const r = (x: number) => Math.round(x);
+  for (const b of fx.team) {
+    const kit = effectiveKit(data, b);
+    for (const def of kit?.buffs ?? []) {
+      if (!def.gameBuff) continue;
+      const buff = `${b.operator}:${def.id}`;
+      for (const m of fx.team) {
+        const ws = replay.kitWindows(buff, m.operator);
+        if (ws.length) out.push({ buff, operator: m.operator, windows: ws.map((w) => ({ start: r(w.start), end: Number.isFinite(w.end) ? r(w.end) : null, expired: w.expired, ...(w.appliedAt !== undefined ? { appliedAt: w.appliedAt } : {}), ...(w.replaces !== undefined ? { replaces: r(w.replaces) } : {}) })) });
+      }
+    }
+  }
+  return out;
+}
+
+/** A kept KitWindowsRecord's windows as KitWindows (ms; an open end back to Infinity), or none where the record has no such buff and operator. */
+export function keptKitWindows(records: readonly KitWindowsRecord[], buff: string, operator: string): LayerWindow[] {
+  return (records.find((x) => x.buff === buff && x.operator === operator)?.windows ?? []).map((w) => ({ ...w, end: w.end ?? Infinity }));
 }
 
 /** layerRows as lines: one per hit, then per listed count the hits, the replay's layers and the implied ones (rounded, ×hits). */
