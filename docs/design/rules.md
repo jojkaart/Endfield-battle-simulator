@@ -432,6 +432,24 @@ and on fresh seeds 1001… (`--fresh`, default 32), where a list found or
 judged on seeds 1–k isn't biased up. A gain written in the docs should
 come from fresh seeds.
 
+Several lists are `efsim rules <scenario> <a> <b>…` (rules.ts
+`rulesTable`, round 60): 32 common seeds from 1001 on both starts, one
+batch, each list paired against the first. Round 62 (the round-61-teams
+report point 1: a reading's cost to a list and gear loadouts on one list
+took a scratch harness over `runRulesJobs` each round) made it a case
+grid: `--variant <id>=<r>[,…]` (repeatable) plays every list under each
+variant's readings too, `--scenario-variant <file>` (repeatable) on that
+scenario too (a gear loadout `efsim gear --out` wrote; its second start
+its own `-zero` companion, else it with the second start's start energy,
+`variantSecondStart`), each case paired against the first (the first
+list, plain, on the given scenario) on the same seeds and starts
+(`caseGrid`); one list with a `--variant` is the list against itself.
+`--json` writes a header record and a `TableCaseRecord` per case (each
+start's per-seed sustained DPS, the objective's, the paired change), so
+a later step pairs them again without replaying; with one list and no
+variant, `--json` is the plain report's `RulesRecord`, which
+scripts/team-ab.ts reads (its text only for an older base).
+
 **Results** (sustained DPS over 300 s, 0.3 s delay, 32 fresh seeds
 1001–1032, common random numbers, the fixed driver (one start check and
 event stepping, 2026-11-16); the 10-seed numbers before the fixes are
@@ -649,7 +667,7 @@ a list, as `--search` does):
    the zero-energy companion (`examples/<team>-zero.scenario.json`) is
    the default second start when it exists, and with `--out` the list
    kept so far is written after each round that keeps one (a long run's
-   partial result).
+   partial result; since round 62 to `<out>.partial`, below).
 
 The report: the ideal combos (each window's DPS, its ideal's gain,
 achievement, the multipliers it misses most with presence, factor, loss
@@ -657,7 +675,21 @@ and giver, and the cues it comes with), each round's edits with their
 gains on 6 / 32 / 64 seeds, the fresh seeds' gain, complexity and
 hardest cue; the kept edits; the path of kept lists (DPS against
 complexity); achievement per window before and after; the final list in
-the player's words (`--out` saves it).
+the player's words (`--out` saves it). Since round 62 (the round-61-teams
+report point 2: a kept "move into set 1" whose moved rule never fired
+was, in `--out`, the deletion of rule 7) it ends with what `--out`
+carries, the input list against the list it writes rule by rule
+(guided.ts `ruleListDiff`: the opener, sets, each rule removed or
+added), and names a kept edit whose own rule `--out` left out as never
+fired as one that "acted as a deletion" (`deletionEdits`). The list
+`--out` writes is also confirmed against the input list on 48 seeds from
+2001 (`--verify-seeds k`, `VERIFY_SEED`: neither the search's 1… nor the
+check's 1001…; round 62, the round-61-teams report point 3: each keep
+had been confirmed by hand there, and Estella's lost −0.48% ± 0.19), the
+objective paired: `--out` is written only when the gain clears twice its
+standard error, else the list goes to `<out>.unconfirmed` and `--out`
+stays as it was; the rounds' kept lists go to `<out>.partial`, removed
+at the end.
 
 **Results** (2026-11-16, full energy, 300 s, 3 workers on 4 cores; each
 team page's "Rules"):

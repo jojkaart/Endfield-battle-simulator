@@ -24,8 +24,23 @@ export interface CommandContext<V> {
   readonly data: () => GameData;
   /** The whole usage text, for error messages that show it. */
   readonly usage: string;
-  /** Throws "<command> takes n argument(s)" with the usage text unless there are exactly n positionals. */
-  readonly need: (n: number) => void;
+  /**
+   * Throws "<command> takes n argument(s)" with the usage text unless there are exactly n positionals; with `atLeast`,
+   * "takes at least n arguments" unless there are n or more (round 62, the round-60-lock-team-ab-rules report point 3:
+   * `efsim rules` with several lists hand-rolled the check).
+   */
+  readonly need: (n: number, opts?: NeedOptions) => void;
+}
+
+export interface NeedOptions {
+  /** n or more positionals (a command taking a list: `efsim rules <scenario> <a> <b>…`). */
+  readonly atLeast?: boolean;
+}
+
+/** CommandContext.need's check: null when `count` positionals fit, else the refusal's first line. */
+export function needRefusal(command: string, count: number, n: number, opts: NeedOptions = {}): string | null {
+  if (opts.atLeast ? count >= n : count === n) return null;
+  return `${command} takes ${opts.atLeast ? "at least " : ""}${n} argument${n === 1 ? "" : "s"}`;
 }
 
 export interface Command {

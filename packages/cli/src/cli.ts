@@ -6,7 +6,7 @@
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { loadGameData, withKitFiles } from "@efsim/data";
-import { CommandDone, commandHelp, commandName, commandOptions, nearestNames, optionOwners, subcommandOptions, subcommandsWith, trackReads, unreadOptions, usageText, withDeclaredNegatives, type CommandContext } from "./command.ts";
+import { CommandDone, commandHelp, commandName, commandOptions, nearestNames, needRefusal, optionOwners, subcommandOptions, subcommandsWith, trackReads, unreadOptions, usageText, withDeclaredNegatives, type CommandContext } from "./command.ts";
 import { COMMANDS } from "./commands/index.ts";
 import { GLOBAL_NOTES, GLOBAL_OPTIONS } from "./commands/shared.ts";
 import { setWorkerKitFiles } from "./rulespool.ts";
@@ -62,8 +62,9 @@ async function main(argv: string[]): Promise<number> {
     values: tracked.values,
     data: () => (loaded ??= withKitFiles(loadGameData(), kits)),
     usage: USAGE,
-    need: (n) => {
-      if (args.length !== n) throw new Error(`${command} takes ${n} argument${n === 1 ? "" : "s"}\n\n${USAGE}`);
+    need: (n, opts) => {
+      const refused = needRefusal(command, args.length, n, opts);
+      if (refused) throw new Error(`${refused}\n\n${USAGE}`);
     },
   };
   const text = await cmd.run(ctx);

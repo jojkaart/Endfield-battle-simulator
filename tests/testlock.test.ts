@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { claimSlot, describeTicket, estimateWait, lockChain, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, repointFile, repointTicket, runSchedule, SINGLE_SLOTS, statusLines, takeRepoint, waitingFor, waitOverlaps, weightOf, type LockKind, type Ticket } from "../scripts/testlock.ts";
-import { batchWarning, commandFiles, type FileFacts, parseOptions, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
+import { claimSlot, describeTicket, estimateWait, lockChain, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, repointFile, repointTicket, runSchedule, SIDE_SINGLE_MS, SINGLE_SLOTS, singleLane, statusLines, takeRepoint, waitingFor, waitOverlaps, weightOf, type LockKind, type Ticket } from "../scripts/testlock.ts";
+import { batchWarning, commandFiles, copyIntoCopy, type FileFacts, jsonPaths, parseOptions, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
 const ticket = (pid: number, kind: LockKind, arrival: number, claimed?: number, more: Partial<Ticket> = {}): Ticket => ({ pid, boot: "b", kind, worktree: `w${pid}`, command: "x", arrival, ...(claimed !== undefined ? { claimed } : {}), ...more });
@@ -183,6 +183,21 @@ describe("the single-threaded jobs", () => {
     const ts = Array.from({ length: SINGLE_SLOTS + 1 }, (_, i) => ticket(i + 1, "single", i * MIN, i < SINGLE_SLOTS ? 30 * MIN + i : undefined));
     const order = queueOrder(ts);
     expect(waitingFor(order, order[SINGLE_SLOTS] as Ticket).map((t) => t.pid)).toEqual([1]);
+  });
+
+  // Round 62 (the backlog-after-round-60 point 3, the lead's decision): one of a few minutes goes in the side lane.
+  it("run as a short job in the side lane when expected under 10 min (declared, else their recorded runs), one thread only", () => {
+    const history = [{ key: "single:efsim rules", ms: 4 * MIN }, { key: "single:efsim rules", ms: 6 * MIN }, { key: "single:efsim rules", ms: 5 * MIN }, { key: "short:grid.ts", ms: 3 * MIN }, { key: "single:search.ts", ms: 30 * MIN }];
+    expect(singleLane(history, "efsim rules", undefined)).toMatchObject({ kind: "short", expected: 5 * MIN });
+    expect(singleLane(history, "grid.ts", 1).kind).toBe("short");
+    expect(singleLane(history, "search.ts", undefined)).toMatchObject({ kind: "single", expected: 30 * MIN });
+    expect(singleLane(history, "new.ts", undefined)).toMatchObject({ kind: "single", why: expect.stringMatching(/no recorded run/) });
+    expect(singleLane(history, "new.ts", undefined, 2 * MIN).kind).toBe("short");
+    expect(singleLane(history, "efsim rules", undefined, 15 * MIN).kind).toBe("single");
+    expect(singleLane(history, "efsim rules", 3).kind).toBe("single");
+    expect(SIDE_SINGLE_MS).toBe(10 * MIN);
+    expect(parseOptions(["--expect", "4", "node", "x.ts"]).expect).toBe(4 * MIN);
+    expect(() => parseOptions(["--expect", "x", "node"])).toThrow(/--expect takes/);
   });
 });
 
@@ -385,6 +400,37 @@ describe("with-lock --at and the tree note", () => {
       expect(commandFiles(["node", join(root, "same.ts")], "abcdef1234", facts, root, root).refuse[0]).toMatch(/absolute path into this checkout.*relative \(same\.ts\)/);
       // A file outside the checkout, a word that isn't a file: nothing to say.
       expect(commandFiles(["node", "/etc/hostname", "rules", "--seeds", "32"], "abcdef1234", facts, root, root)).toEqual({ copy: [], refuse: [], warn: [] });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  // Round 62 (the round-61-teams report point 4): a scratch spec named lists in its folder, which the copy hadn't.
+  it("copies a git-ignored folder the command names, and the git-ignored paths a git-ignored JSON file of it names", () => {
+    const root = mkdtempSync(join(tmpdir(), "efsim-with-lock-dirs-"));
+    try {
+      mkdirSync(join(root, "scratch/r61/lists"), { recursive: true });
+      mkdirSync(join(root, "examples"), { recursive: true });
+      writeFileSync(join(root, "scratch/r61/teamgrid.ts"), "x");
+      writeFileSync(join(root, "scratch/r61/lists/a.rules.json"), "{}");
+      writeFileSync(join(root, "scratch/r61/b.rules.json"), "{}");
+      writeFileSync(join(root, "examples/x.scenario.json"), "{}");
+      writeFileSync(join(root, "scratch/r61/spec.json"), JSON.stringify({ lists: ["scratch/r61/lists", "scratch/r61/b.rules.json"], scenario: "examples/x.scenario.json", team: "Si", out: "/abs/out.json" }));
+      const facts: FileFacts = { ignored: (rel) => rel.startsWith("scratch"), blobAt: () => "same", blobNow: () => "same" };
+      const spec = commandFiles(["node", "scratch/r61/teamgrid.ts", "scratch/r61/spec.json"], "abcdef1234", facts, root, root);
+      expect(spec).toEqual({ copy: ["scratch/r61/teamgrid.ts", "scratch/r61/spec.json", "scratch/r61/lists", "scratch/r61/b.rules.json"], refuse: [], warn: [] });
+      expect(commandFiles(["node", "scratch/r61/teamgrid.ts", "scratch/r61/"], "abcdef1234", facts, root, root).copy).toEqual(["scratch/r61/teamgrid.ts", "scratch/r61"]);
+      // A tracked folder is in the commit: nothing to copy.
+      expect(commandFiles(["node", "examples"], "abcdef1234", facts, root, root).copy).toEqual([]);
+      expect(jsonPaths(join(root, "scratch/r61/spec.json"))).toEqual(["scratch/r61/lists", "scratch/r61/b.rules.json", "examples/x.scenario.json", "Si"]);
+      const copy = mkdtempSync(join(tmpdir(), "efsim-with-lock-copy-"));
+      try {
+        copyIntoCopy(spec.copy, copy, root);
+        expect(existsSync(join(copy, "scratch/r61/lists/a.rules.json"))).toBe(true);
+        expect(existsSync(join(copy, "scratch/r61/b.rules.json"))).toBe(true);
+      } finally {
+        rmSync(copy, { recursive: true, force: true });
+      }
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
