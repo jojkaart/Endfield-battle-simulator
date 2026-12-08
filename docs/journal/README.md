@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-08: Round 66 B: tests' reach, lint, premerge, edit.ts and measure](2026-12-08-20-round-66-b-tests-reach-lint-premerge-edit-ts-and-measure.md)
 - [2026-12-08: Round 65 C: the suites' time](2026-12-08-17-round-65-c-the-suites-time.md)
 - [2026-12-08: Round 65 A: the unaided simulation of the logs](2026-12-08-16-round-65-a-the-unaided-simulation-of-the-logs.md)
 - [2026-12-08: Round 65 agent B: the simulation's speed](2026-12-08-15-round-65-agent-b-the-simulation-s-speed.md)

@@ -4,9 +4,41 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 349 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 350 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-08: Round 66 B: tests' reach, lint, premerge, edit.ts and measure
+
+**Goal.** Friction round 66, agent B (base 62742bc): twelve tooling points from round 64's and 65's reports and the
+backlog after round 64, behaviour-preserving.
+
+**Done.**
+- edit.ts: inside an `end` block or a created file's block a ``` fence's lines are text (an appended for-the-lead
+  proposal no longer edits CLAUDE.md); the default markers refuse a git conflict marker's shape, and `@@<` / `@@=` /
+  `@@>` blocks take any text (a merge's conflict region as the old text).
+- REGISTRY_CHECKS moved to scripts/registry-checks.ts (split-module.ts), so lint-changed.ts and test-inputs.ts no
+  longer import each other and lint-changed's imports are static. tests/measure-importers.test.ts is registered over
+  scripts/, and unregisteredScan names a test listing scripts/ as it did packages/.
+- test-inputs.ts: a changed declaration picks tests by its code uses (identifiers; a name other than a plain
+  lowercase word also in string literals), comments and prose left out: runstate.ts's `where` named 135 test files
+  (22 by the closure), now 3 (1). A name more than eight files use without importing it is "too common" and picks
+  only its importers. `--chain <test> <source>` gives the import path, and `--related` names a changed file every
+  test reaches: scripts/usage.ts reaches all 364 through vitest.shared.ts → setup-worktree.ts, a real import that
+  every test run evaluates, not the folder read whole.
+- stopForMain: premerge's and snapshots' main-moved decision per phase, one tested function. snapshots:update runs
+  premerge.ts `preflight` before it queues (its own outputs aside) and stops on a problem (`--no-preflight`).
+- split-tests.ts lists the lines citing the source by name with the registry tests naming the citing file, and warns
+  when the moved tests leave smoke's set. A REGISTRY_CHECKS entry may be `citedIn` a file: lint:changed runs the kit
+  assumptions index check for a changed test file docs/design/assumptions.md cites.
+- measure: `--enemy` takes every hold-out whatever its enemy, never reading one (enemyKeys; the lead's decision), and
+  the variant routing reasons are one function (variantRoute) the queue's estimate and the run both call.
+
+**Decisions.** The usage.ts reach is left: cutting it means setup-worktree.ts without its static usage.ts import, or a
+closure that tells an imported module from a script run (a spawned script runs its entry guard). Carried.
+
+**Proposals for the lead.** docs/for-the-lead/round-66-b.md (CLAUDE.md's citation of REGISTRY_CHECKS, `--enemy`, the
+edit.ts markers, snapshots' preflight, split-tests, lint:changed's named tests, `--chain`).
 
 ## 2026-12-08: Round 65 C: the suites' time
 
@@ -362,61 +394,3 @@ fights; 8056's flares at full SP stay with in-game test 112.
 
 Process: status.ts is outside the brief's file list (one table row, committed alone and named in its message); the
 landing.ts edits are two commits (recordStatus, landHit), each naming agents A and C.
-
-## 2026-12-08: Friction round 62 agent D: guards, lead-files and the paperwork
-
-Goal: eight tooling points on the bash guard, lead-files and the
-paperwork's tools, behaviour-preserving (base 75a0885), then the round's
-paperwork for all four agents.
-
-- **The guard's copy** (the round-60-test-reach report point 4): the
-  hook runs the main checkout's scripts/bash-guard.ts; `--check` and
-  `--check-file` now say on stderr which copy judged (guardCopy), and
-  the header says how to try an edited guard from a worktree.
-- **Kept-records views** (the round-61-arcane report point 3): the
-  guard asks the view module's own `replays` for the logs it would
-  still replay (viewLogsLeft), as the CLI does, so `resources|decisions|
-  gates --all --kept-from <ref>` runs in the foreground; viewlock.ts
-  viewLockKind takes that count (`left`).
-- **`git merge` with its diffstat** (the round-61-teams report point
-  5): refused unless `--no-stat` (`-n`), `--abort`, `--continue` or
-  `--quit`; setup-worktree's note says `--no-stat --ff-only`.
-- **Files lines** (the round-60-lock-team-ab-rules report point 2):
-  `lead-files --files-line "<line>"` and `friction.ts size --files`
-  flag a missing path, a package named alone, and a mixed-case name its
-  file never mentions while another file declares it.
-- **`--record`'s writers** (the round-60-records-paperwork report point
-  1): a state field's assignments in timeline/ and packages/logs/src
-  come first, STATE_KEY's rule lines left out.
-- **windowOf** (the round-60-records-paperwork report point 2):
-  statekey.ts windowKeyPart (the comboWindow rule's own map) and
-  tests/helpers/state.ts windowOf; kit-arclight compares a window
-  through it, so a new record field on the window breaks no exact test.
-- **carry's From flags** (the round-60-records-paperwork report point
-  3): a From entry naming docs/friction/ or a parenthesis that reads as
-  history is printed on stderr before outcomes misreads it.
-- **One definition of "an icon up"** (the round-60-measure-records
-  report point 2): combo-order's `--fresh` counts through gatesview.ts
-  pressIcons, the engine's iconQueue, as the kept rows do; on 4bfc, 79cc
-  and 1d91 `--fresh` and the kept rows agree (79 presses, 26 with an
-  older icon up), where the old `--fresh` gave 82 and 21.
-
-Checks: `node scripts/identity.ts --base 75a0885` said "Everything
-hashed is the same: a move"; smoke passed once friction.test's fake
-stopped naming a packages/ folder (the source-scan registry took it for
-a scan, ecfda8a); the named related test files passed. After merging main (A, B and C):
-the final `npm run snapshots:update` changed no file ("No log's verdicts
-moved"), and premerge passed (1669 s).
-
-Paperwork: the eight processed reports (seven and round 60's backlog)
-moved to docs/friction-done/ with their outcomes; every point done but
-two, carried in docs/friction/2026-12-08-backlog-after-round-62.md:
-`measure --enemy`'s hold-out count (the owner's decision) and A's
-queue-time estimates of a totals-routed variant. measure's offsetLines
-keeps its positional arguments (scripts/snapshots.ts calls it), noted
-in the outcome, not carried. The round summary is
-docs/friction-done/2026-12-08-round-62.md; the round's three reports of
-A, B and C stay in docs/friction/ for the next round. The tests.md
-counters table now says the two counts share one definition.
-
-The CLAUDE.md lines are in docs/for-the-lead/round-62-d.md.
