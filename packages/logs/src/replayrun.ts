@@ -25,7 +25,7 @@ import { fixtureRevivals, fixtureStageSp, fixtureStartEnergy } from "./stage.ts"
 import { fixtureData } from "./fixturedata.ts";
 import { loggedChoices, loggedPickupEvents } from "./choices.ts";
 import { valueFiringEvents } from "./valuefirings.ts";
-import { hitAt, hitCount, landedHits } from "@efsim/engine/core";
+import { chainSteps, hitAt, hitCount, landedHits } from "@efsim/engine/core";
 
 /** A logged cast the replay made against its kit (BuffReplay.castFlags). */
 export interface CastFlag {
@@ -320,9 +320,9 @@ function replayedSkill(ctx: TimelineContext, st: TimelineState, c: ReplayedCast,
   if (startsBy(c.skillId)) return made(c.skillId, "starts");
   const hasKey = (skill: string) => (kit?.skills.find((k) => k.skillId === skill)?.hits ?? []).some((h) => h.events.includes(c.key));
   // The chain's next steps first, then any basic attack of the operator with the key (steps gated by the kit's own
-  // state, Typhoeus's ABATK attempts: her hover attacks aren't a chain of windows).
-  const chain = st.chainNext[c.operator];
-  const steps = [...(chain ? [chain, ...(chain.alternatives ?? [])].filter((x) => x.until >= f).map((x) => x.skill) : []), ...(kit?.skills.filter((k) => k.kind === "basic").map((k) => k.skillId) ?? [])];
+  // state, Typhoeus's ABATK attempts: her hover attacks aren't a chain of windows). The chain's steps are the attack
+  // input's (timeline/buttons.ts chainSteps, which nextBasics and attackInputSkill read; round 66).
+  const steps = [...chainSteps(st, c.operator, f), ...(kit?.skills.filter((k) => k.kind === "basic").map((k) => k.skillId) ?? [])];
   for (const skill of steps) if (skill !== c.skillId && hasKey(skill) && startsBy(skill)) return made(skill, "chain");
   // None can start by the logged frame by the kit's timing (the log's casts come a few frames sooner than its windows:
   // 9090afbacec9's shots at 91455 and 92002 ms, 16 frames apart, where shot 2's window for shot 3 opens at 18): the one
