@@ -41,6 +41,17 @@ only for the combo the shared key fires next (docs/design/rules.md "The
 combo cue under the queue"), moves it by −0.17% ± 0.32 (64,039 at full
 energy, 60,708 from zero; paired, the same seeds).
 
+**Re-searched under the new cue (round 61, 2026-12-08): the list stays.**
+`efsim rules --guided` from this list under the objective across starts
+(4 rounds, 6 min on 3 workers) kept one edit on its screening seeds
+(1–32), in round 2: a new first rule, "when Akekuri's and Si's ultimates
+are both ready: Akekuri's ultimate, then Si's" (for Akekuri's team ATK on
+Si's combo), +0.63% ± 0.30; on 32 fresh seeds (1001–1032) it loses
+**−0.48% ± 0.19** (full energy 64,039 → 63,526, −0.80% ± 0.37; from zero
+60,708 → 60,621, −0.14% ± 0.13), so the example keeps its list. Rounds
+1, 3 and 4 kept nothing. This team's list presses every combo bare, so
+the cue changes little for it (above).
+
 ## Results (2026-11-15; lower bounds)
 
 - Against Rhodagn Lv90, 60 s, full ultimate energy at the start:

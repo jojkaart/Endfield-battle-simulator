@@ -44,6 +44,35 @@ below) and lost 40% of her energy at a full bar, so her Ultimate Gain
 Efficiency was worth nothing (−0.63% ± 0.72 a line); rule 4 now presses
 it on every Stagger, which may change that (not re-run).
 
+**Gear to farm, on the round-61 list** (`efsim gear --rules`, every
+operator varied, both starts; 2 passes, 1,442 runs; run at the base and
+again on the code with round 61 agent A's Liino soundwave reach, the
+same three changes both times; each change then measured alone on 32
+fresh seeds, 1001–1032, both starts, the objective across starts; the
+numbers here are the merged code's, the base's within 0.05 points):
+
+| Change | Gain (objective) | Full energy | From zero |
+|---|---|---|---|
+| **Typhoeus:** Deep Rampart Gauntlets + Qingbo Bamboo Cutter → a second Deep Rampart Comms + Rift Trekker HVY Gauntlets (Deep Rampart Armor, Comms ×2 + Rift Trekker HVY Gauntlets, a loadout of 6 logs) | **+2.45% ± 0.00** | 96,175 → 98,550 | 96,726 → 99,070 |
+| **Kay:** Grizzled Edge Gauntlets T1 → Bonekrusha Wristband | +0.23% ± 0.00 | 96,175 → 96,383 | 96,726 → 96,954 |
+| Arcane (the owner's own): one Auxiliary Arm → an Eternal Xiranite Bracing Slab (Will 473 → 616, still WILL mode) | +0.45% ± 0.66 (noise) | +1.08% ± 0.74 | −0.04% ± 0.94 |
+| Typhoeus's and Kay's together | **+2.67% ± 0.00** | 96,175 → 98,757 | 96,726 → 99,297 |
+| All three | +3.12% ± 0.68 | 96,175 → 99,678 | 96,726 → 99,112 |
+
+The ± 0.00 changes keep every press where it was (a stat change without
+a timing change), so their seeds agree to the hundredth; Arcane's moves
+her ultimate's timing and with it the fight. **Only gear to farm:**
+Typhoeus's second Deep Rampart Comms and the Rift Trekker HVY Gauntlets
+(+2.4%, both starts), then Kay's Bonekrusha Wristband (+0.2%: a
+placeholder's). Liino keeps hers (the best alternative −0.06% ± 0.95).
+The examples keep their gear: Typhoeus's is also the Perlica team's,
+whose list hasn't been played with it. Marginal values on the list:
+Typhoeus's main attribute +13.2% a line, DMG to Staggered +7.9%, Nature
+DMG +7.3%; Arcane's Ultimate Gain Efficiency +3.76% ± 0.88 (her ultimate
+energy is a bottleneck; 36% of it is lost at a full bar), then her
+Will +2.5%; Liino's and Kay's efficiency lines are worth nothing (their
+ultimates wait for their rules' Stagger conditions).
+
 Kay's Picnic Snacks and talent 2's waffles aren't eaten (kit assumption
 `kay-pickups` `none`, the owner 2026-12-01: a pickup is a rare detour);
 `all`, eating each as it lands, is the upper bound.
@@ -80,7 +109,7 @@ beyond the noise (8 seeds, both starts; the best +0.49% ± 0.30). The
 example keeps no `comboPriority`: the game's default, team slot order
 (Typhoeus, Arcane, Liino, Kay).
 
-## Rules: what to play (2026-12-07)
+## Rules: what to play (2026-12-07; re-searched 2026-12-08)
 
 A rotation to learn rather than a timeline (docs/design/rules.md
 "Rule-based rotations"; `efsim rules`). Typhoeus controlled, no swaps.
@@ -98,23 +127,57 @@ the first of these that applies:
 5. When Typhoeus's combo lights up and she's hovering: Typhoeus's combo.
 6. When Arcane's ultimate gauge is below half: Typhoeus's ultimate (if
    it's ready).
-7. When Typhoeus's combo lights up (she's on the ground): Kay's
-   ultimate, then Typhoeus's combo.
-8. When Kay's combo lights up: Kay's combo.
-9. When Liino's combo lights up: Liino's combo.
-10. When Kay has no weapon in hand: Kay's battle skill (the three Hot
-    Edgy Naives are out: the forced Combustion).
-11. When the enemy's Stagger bar is below half: Liino's battle skill, but
+7. When Kay's combo lights up: Kay's combo.
+8. When Liino's combo lights up: Liino's combo.
+9. When Kay has no weapon in hand: Kay's battle skill (the three Hot
+   Edgy Naives are out: the forced Combustion).
+10. When the enemy's Stagger bar is below half: Liino's battle skill, but
     only if her button shows it (never End Stance).
-12. When Arcane's combo lights up: Arcane's combo.
-13. When Typhoeus is on the ground: Typhoeus's battle skill (take
+11. When Arcane's combo lights up: Arcane's combo.
+12. When Typhoeus is on the ground: Typhoeus's battle skill (take
     flight).
-14. When Typhoeus is on the ground: Typhoeus's combo (if it's ready).
+13. When Typhoeus is on the ground: Typhoeus's combo (if it's ready).
 
 Otherwise Typhoeus's basic attacks (her aerial shots while she hovers).
-Arcane presses only her combo and ultimate. Learnability: 1 opener press,
-14 rules (15 presses), cue cost 60, complexity 76; the hardest cue is
-Arcane's gauge (rank 5), then the "ultimate ready" ones (rank 4).
+Arcane presses only her combo and ultimate. Kay's ultimate goes only on
+a Stagger (rule 4). Learnability: 1 opener press, 13 rules (13
+presses), cue cost 59, complexity 73 (round 57's list: 14 rules, 15
+presses, cue cost 60, complexity 76); the hardest cue is Arcane's gauge
+(rank 5), then the "ultimate ready" ones (rank 4). Rule numbers in
+"What changed" below are the round-57 list's, whose rule 7 was "When
+Typhoeus's combo lights up (she's on the ground): Kay's ultimate, then
+Typhoeus's combo".
+
+**Re-searched under the new cue (round 61, 2026-12-08).** `efsim rules
+--guided` from the round-57 list under the objective across starts (3
+rounds, 1,288 runs, 8 min on 3 workers) kept one edit in round 1 (a
+random move that put rule 7 under a Corrosion-only set, where it never
+fired, so `--out` left it out): **rule 7 is gone**. Kay's ultimate is
+then kept for the Stagger (rule 4), and Typhoeus's ultimate lands on a
+Staggered enemy more often (20% → 57% of its damage; `efsim diagnose`,
+5 seeds, full energy). A player keeps Kay's ultimate for the Staggers
+rather than spending it on Typhoeus's grounded combo. On 32 fresh seeds
+(1001–1032) against the round-57 list (under round 59's cue):
+**+0.84% ± 0.38** under the objective (full energy 95,327 → 96,813,
++1.56% ± 0.78; from zero 97,185 → 97,320, +0.14% ± 0.08); on 48 other
+seeds (2001–2048) **+1.18% ± 0.33** (+2.55% ± 0.69 / −0.17% ± 0.12).
+A bare "Typhoeus's combo when lit" in rule 7's place: +0.36% ± 0.38
+against the new list (noise; the list keeps the shorter form). Rounds 2
+and 3 kept nothing. On the code merged with round 61 agent A's Liino
+soundwave reach (kit assumption `liino-soundwave-reach`, the team −0.6%
+to −0.7%) the edit holds: +0.89% ± 0.40 on seeds 1001–1032 (full energy
+94,675 → 96,175; from zero 96,587 → 96,726), +1.23% ± 0.35 on 2001–2048.
+
+**Under liino-combo-cosmovoice=vocalist-only** (in-game test
+[129](../in-game-tests.md#test-129), the likely reading; the merged
+code, paired on the same seeds): the round-57 list loses −2.41% ± 0.63
+(seeds 1001–1032; −0.62% ± 0.57 on 2001–2048), the round-61 list only
+−0.78% ± 0.67 (+0.09% ± 0.52): noise. Without rule 7 Kay's ultimate no
+longer waits on Typhoeus's grounded combo, which the fewer Liino combos
+of `vocalist-only` delay; under that reading the round-61 list is +2.57%
+± 0.43 over the round-57 one (+1.97% ± 0.40 on 2001–2048), so it
+recovers most of round 59's −2%. A guided search under `vocalist-only`
+from the round-61 list (2 rounds) kept nothing.
 
 **What changed (round 57; the list of 2026-11-28 was the Perlica team's
 with Kay's presses, never searched):**
@@ -164,7 +227,11 @@ with Kay's presses, never searched):**
 | Simulated player, 0.3 s reaction ± 50%, 32 fresh seeds (1001–1032) | Full energy | From zero |
 |---|---|---|
 | Sustained DPS over 300 s (sd over seeds), the list of 2026-11-28 at 525a2a9 | 72,224 (2,767) | 68,090 (2,762) |
-| The same, the round-57 list | **95,216** (3,513) | **97,491** (3,044) |
+| The same, the round-57 list | 95,216 (3,513) | 97,491 (3,044) |
+| The round-57 list under round 59's combo cue | 95,327 | 97,185 |
+| The round-61 list (rule 7 gone) | 96,813 (3,589) | 97,320 (3,714) |
+| With round 61 A's Liino soundwave reach (the merge): the round-57 list | 94,675 | 96,587 |
+| The same, the round-61 list | **96,175** | **96,726** |
 | The list of 2026-11-28 under `free` (round 55's base, eea9c69) | 75,524 | 73,932 |
 
 The round-57 list is well above what the old one played even under

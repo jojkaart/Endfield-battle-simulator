@@ -4,9 +4,77 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 335 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 336 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-08: Round 61 agent C: the owner's teams under the new combo cue
+
+**Goal.** Re-search the four example teams' rules lists under round 59's
+combo cue (it holds only for the combo the shared key fires next), re-run
+the gear ascent on the owner's team, and decide what
+`liino-combo-cosmovoice=vocalist-only` (in-game test 129) costs the two
+Typhoeus teams.
+
+**Done.** Each change is kept only where its paired gain across starts
+exceeded twice its error on fresh seeds (2001–2048), not only on the
+search's own seeds:
+
+- Ink Melt: the opener starts with Ardelia's battle skill. +3.33% ± 0.91,
+  and +6.03% ± 1.19 from zero, which wins back round 59's zero-start loss.
+  Laevatain's ultimate, which waits for Corrosion, now waits 10 s instead
+  of 21 s.
+- The owner's team (Typhoeus-Arcane-Liino-Kay): rule 7 is gone ("Kay's
+  ultimate, then Typhoeus's combo"). +0.84% ± 0.38 and +1.18% ± 0.33.
+  Typhoeus's ultimate now meets a Staggered enemy for 57% of its damage
+  instead of 20%.
+- Typhoeus-Arcane-Liino-Perlica: one hand rule, "Perlica's ultimate on a
+  Stagger". +2.62% ± 0.72. The guided search kept nothing for this team.
+- Estella: the list stays. The guided search's one edit lost −0.48% ± 0.19
+  on fresh seeds.
+- Gear on the owner's team, from `efsim gear --rules` on its new list:
+  - Typhoeus: a second Deep Rampart Comms and Rift Trekker HVY Gauntlets,
+    +2.45%.
+  - Kay: a Bonekrusha Wristband, +0.23%.
+  - Arcane: a Bracing Slab, +0.45% ± 0.66 (noise).
+  - The examples keep their gear: the page is the farming list.
+- `efsim search` takes `--assume`. The Perlica team's 60 s example is a
+  new search under `vocalist-only` and plays 5,460,193 under both
+  readings. The old rotation can't start its 14.23 s Liino combo under
+  `vocalist-only`, and `repair --reorder` gave only 5,319,334.
+
+**On the merged code** (round 61 A's `liino-soundwave-reach`), all of
+this was re-run:
+
+- Both Typhoeus lists still win: Kay +0.89% ± 0.40, Perlica +2.65% ± 0.75.
+  No kept list depends on the old reach.
+- The gear ascent picks the same three changes.
+
+Under `vocalist-only` on the merged code (seeds 1001–1032):
+
+| Team | Round-57 list | Round-61 list |
+|---|---|---|
+| Kay | −2.41% ± 0.63 | −0.78% ± 0.67 (noise; +0.09% on 2001–2048) |
+| Perlica | −2.12% ± 0.69 | −1.78% ± 0.70 (−2.84% on 2001–2048) |
+
+The Kay team's new list recovers most of round 59's loss under that
+reading. Guided searches under `vocalist-only` kept nothing for either
+team. The numbers are in docs/teams/*.md and test 129's stakes.
+
+**Dead ends and problems.**
+
+- Hand variants for Ink Melt all lost:
+  - a bare Wulfgard combo below 100 SP, −7.9%;
+  - Ardelia's ultimate moved, −0.8%.
+- A guided `--out` drops rules that never fired. The Kay result's "move
+  into set 1" was really deleting rule 7. The lead's proposal is in
+  docs/for-the-lead/round-61-c.md.
+- `rules --per-seed` plays one list and one start. Three tickets were
+  wasted before scratch/r61/teamgrid.ts ran every case through
+  rulespool.ts in one ticket.
+- tests/kit-camille.test.ts read Golden Age at a fixed 20 s. The new
+  Perlica example's first Liino combo is at 25.33 s, so the test now reads
+  relative to that combo.
 
 ## 2026-12-08: Round 61 A: Liino's soundwave reach and her Medicant layers
 
@@ -334,46 +402,3 @@ the press that makes it next is the player's own.
 −6.74% ± 0.78 (Wulfgard's), −6.54% ± 0.82 (both): docs/tried/2026-12-07-ink-melt-bare-combos.diff. Ink Melt from
 zero stays 3.0% below its round-57 number: its list was searched under the old cue; a guided search under the new
 one is the next step (open-problems "The rules lists under `queue`").
-
-## 2026-12-07: Round 58 agent C: splitting, smoke's moved logs and the paperwork
-
-Goal: friction round 58, agent C's points (base 37962eb): the splitting tools, smoke naming the logs a change moved,
-friction.ts's weights, a hot-path doc; then the round's paperwork after A's and B's merges. No number was to move.
-
-Done, a commit each (the round summary, docs/friction-done/2026-12-07-round-58.md, lists the hashes):
-
-- friction.ts `size` and `--split` count a point's own `- **Weight:** n` line over the engine rule.
-- scripts/split-tests.ts moves tests out of a file by title substring (describes whole), both files pruned
-  (prune-unused), the counts checked; it refuses an existing destination and stages the new file (`git add -N`).
-  tests/target-statuses.test.ts (51 s at the base) went through it: tests/target-statuses-9c6e.test.ts (27 s),
-  tests/slow/target-statuses-assignment.test.ts (28 s), the main file 6 s; 18 tests in all.
-- split-module.ts moves into another folder (`--to <path>`, the specifiers respecified, `--via <barrel>` re-exports
-  there), a cited folder follows the move, and the new file joins its folder's default lead-files family.
-- docs/for-the-lead/: a branch's CLAUDE.md lines as edit.ts blocks. `check-links --propose <slug>` writes a stale
-  CLAUDE.md citation's line there, doc-links accepts a citation a proposal fixes, and `npm run merge` prints the
-  proposals a merged branch brings. split-module no longer edits CLAUDE.md. C's own lines:
-  docs/for-the-lead/round-58-c.md.
-- smoke names the development logs a kept measure of its code moved against its base's (entry, decisions, details
-  and records compared, never seconds), and their test files; `--named` runs them. It reads only the answer cache:
-  "no kept answers" when no measure of the code ran.
-- docs/design/rules.md "Hot-path shapes": the object shapes measured cheap or slow on the rule driver's path.
-
-Decisions:
-
-- smoke reads the answer cache rather than replaying: a replay of every log is measure's, and smoke stays under
-  two minutes. A code with no kept measure says so instead of guessing.
-- A proposal is a file, not a CLAUDE.md edit on the branch: CLAUDE.md is the lead's, and the branch's doc-links
-  test passes with the stale citation's fix proposed rather than applied.
-
-Paperwork: six reports and round 56's backlog are in docs/friction-done/ with their outcomes. The new backlog is
-docs/friction/2026-12-07-backlog-after-round-58.md: points 1 (the owner's) and 2 carried whole, point 2 with B's
-seam (snapshotentry.ts snapshotEntry into composeCheck and entryOfCheck); round 56's point 3 closed. The roadmap's
-friction line is updated. The three round-58 reports and round 57's teams report stay open for the next round.
-
-Final checks after main's merge (7a5f21a, A's and B's branches): snapshots:update said "current" (every suite's
-inputs as at a kept run) and left the snapshots and docs/accuracy.md unchanged; premerge passed, every group
-unchanged, "No log's verdicts moved", "ready to merge into main". No package, kit or example file differs from main,
-so the team numbers can't move.
-
-Problems: the README example of a proposal with nested fences showed its conflict markers to damagedText (one fence
-now), and a comment's example citation in split-module.ts read as a stale one to doc-links (reworded, 0fb3fb8).

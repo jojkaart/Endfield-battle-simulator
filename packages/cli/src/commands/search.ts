@@ -1,5 +1,6 @@
 // efsim search: a rotation for the scenario's team (one fight, or an opener and a loop).
 
+import { parseAssume, underAssume } from "../assume.ts";
 import { command } from "../command.ts";
 import { loopCommand, readScenario, searchCommand } from "../simulate.ts";
 import { BATTLE_OPTIONS, withBattleOptions, withDuration } from "./shared.ts";
@@ -39,6 +40,9 @@ export default command({
                 [--percentile p]          Rank by that percentile (0–100) of them instead of the mean
                 [--runs n]                Battles for the found rotation's distribution (default 50; 0: none)
                 [--seed n] [--dodge p] [--attack-every s] [--reach-share s]  As for simulate
+                [--assume <id>=<reading>] Search under another reading of a kit's or the engine's open assumption
+                                          (repeatable; e.g. liino-combo-cosmovoice=vocalist-only, in-game test
+                                          129: a rotation that plays under either reading, round 61)
 `,
   options: {
     ...BATTLE_OPTIONS,
@@ -55,6 +59,7 @@ export default command({
     skeletons: { type: "boolean", default: false },
     setup: { type: "string" },
     swaps: { type: "boolean", default: false },
+    assume: { type: "string", multiple: true, default: [] },
     seeds: { type: "string" },
     percentile: { type: "string" },
     runs: { type: "string" },
@@ -71,7 +76,7 @@ export default command({
     if (runs !== undefined && !(Number.isInteger(runs) && runs >= 0)) throw new Error(`--runs must be a whole number ≥ 0`);
     const beam = Number(values.beam);
     if (!(Number.isInteger(beam) && beam >= 1)) throw new Error(`--beam must be a whole number ≥ 1`);
-    const scenario = withDuration(values, withBattleOptions(values, readScenario(ctx.args[0] as string)));
+    const scenario = underAssume(withDuration(values, withBattleOptions(values, readScenario(ctx.args[0] as string))), parseAssume(ctx.data(), values.assume as string[]));
     if (values.loop) {
       const loops = values.loops === undefined ? undefined : Number(values.loops);
       if (loops !== undefined && !(Number.isInteger(loops) && loops >= 1)) throw new Error(`--loops must be a whole number ≥ 1`);

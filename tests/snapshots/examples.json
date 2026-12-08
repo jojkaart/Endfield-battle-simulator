@@ -555,23 +555,24 @@
   ]
  },
  "typhoeus-arcane-liino-perlica.scenario.json": {
-  "total": 5523108.672,
-  "hits": 446,
-  "casts": 166,
+  "total": 5415407.184,
+  "hits": 473,
+  "casts": 169,
   "perOperator": {
-   "chr_0034_typhoea": 4132114.339,
-   "chr_0032_lizhiyan": 365342.767,
-   "chr_0035_liino": 284882.951,
-   "chr_0004_pelica": 740768.616
+   "chr_0034_typhoea": 4199009.777,
+   "chr_0032_lizhiyan": 339143.435,
+   "chr_0035_liino": 229141.989,
+   "chr_0004_pelica": 648111.983
   },
-  "digest": "f057bd73291d",
+  "digest": "113f16b3c7ae",
   "windows": [
-   "7293370b7afd",
-   "7e0511b69be6",
-   "115351def5a0",
-   "439066852b07",
-   "8a149171a018",
-   "ec031e9111e3"
+   "f0272b194f07",
+   "2dd4c652bb6e",
+   "a0039684e30f",
+   "cffa8419fe40",
+   "3feb858195a0",
+   "48889612f017",
+   "ade653142447"
   ]
  },
  "typhoeus-gilberta.scenario.json": {

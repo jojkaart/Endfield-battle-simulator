@@ -269,9 +269,10 @@ describe("Golden Age (wpn_lance_0016)", () => {
       ...typhoeusExample,
       team: typhoeusExample.team.map((m) => (m.operator === LI ? { ...m, weapon: { id: "wpn_lance_0016", level: 90, skillLevels: [9, 9, 9] } } : m)),
     };
-    // To her first combo (14.23 s), read 20 s after it: the buffs that ran out leave the state.
+    // To her first combo (25.33 s since round 61's re-search; 14.23 s before), read 6 s after it: the buffs that ran out
+    // leave the state.
     const first = sc.rotation.findIndex((a) => a.operator === LI && a.skill === `${LI}_combo_skill`);
-    const st = run(sc, sc.rotation.slice(0, first + 1), 30 * 20);
+    const st = run(sc, sc.rotation.slice(0, first + 1), (sc.rotation[first]?.at ?? 0) + 30 * 6);
     const arts = st.buffs.filter((b) => b.id === "wpn_lance_0016.arts");
     expect(arts.length).toBeGreaterThan(0);
     expect(arts[0]?.target).toBe("team");

@@ -106,9 +106,12 @@ only where it hides such a mechanism.
   decides its own questions: the objective across starts, rule sets,
   setups, new cues): for the owner only gear to farm (the owner's team's
   +8.0%; Arcane in INT mode is decided: −1.9% rules against rules, not worth
-  the Hot Work loadout) and in-game tests 106, 108 (dives); next a cheaper
-  variance for the guided search (most of a day's runs), the gear ascent
-  on the new lists, a cheaper worth for timeline-moving stats.
+  the Hot Work loadout) and in-game tests 106, 108 (dives); round 61: the
+  lists re-searched under round 59's cue (Ink Melt +3.3%, Kay +0.9–1.2%,
+  Perlica +2.6%, Estella kept), the owner's gear ascent on its new list
+  (Typhoeus +2.45%), test 129's stakes (docs/teams/); next a cheaper
+  variance for the guided search (most of a day's runs), a cheaper worth
+  for timeline-moving stats.
 - **Stagger breaks:** done 2026-11-27: every clock held 14 frames at a
   break (`break-hold`; owner's team −0.9%); the hold's start from the
   log's moments the default (`break-hold-place` `moments`, 4d60's
