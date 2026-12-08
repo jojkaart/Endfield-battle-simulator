@@ -667,7 +667,7 @@ a list, as `--search` does):
    the zero-energy companion (`examples/<team>-zero.scenario.json`) is
    the default second start when it exists, and with `--out` the list
    kept so far is written after each round that keeps one (a long run's
-   partial result).
+   partial result; since round 62 to `<out>.partial`, below).
 
 The report: the ideal combos (each window's DPS, its ideal's gain,
 achievement, the multipliers it misses most with presence, factor, loss
@@ -681,7 +681,15 @@ was, in `--out`, the deletion of rule 7) it ends with what `--out`
 carries, the input list against the list it writes rule by rule
 (guided.ts `ruleListDiff`: the opener, sets, each rule removed or
 added), and names a kept edit whose own rule `--out` left out as never
-fired as one that "acted as a deletion" (`deletionEdits`).
+fired as one that "acted as a deletion" (`deletionEdits`). The list
+`--out` writes is also confirmed against the input list on 48 seeds from
+2001 (`--verify-seeds k`, `VERIFY_SEED`: neither the search's 1… nor the
+check's 1001…; round 62, the round-61-teams report point 3: each keep
+had been confirmed by hand there, and Estella's lost −0.48% ± 0.19), the
+objective paired: `--out` is written only when the gain clears twice its
+standard error, else the list goes to `<out>.unconfirmed` and `--out`
+stays as it was; the rounds' kept lists go to `<out>.partial`, removed
+at the end.
 
 **Results** (2026-11-16, full energy, 300 s, 3 workers on 4 cores; each
 team page's "Rules"):

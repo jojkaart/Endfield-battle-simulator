@@ -12,7 +12,7 @@
 // two (startsObjective): the team's sustained DPS when half its fights start with full bars and half from zero. The
 // old objective (the given start only, the second a veto) is `objective: "first"`.
 
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import {
   describeCue,
   describeRule,
@@ -45,7 +45,12 @@ import { playSettings, seedJobs, type PlaySettings } from "./diagnose.ts";
 import { describeRuleList, ruleListText } from "./rules.ts";
 import { commandPool, type RulesPool, type RulesResult } from "./rulespool.ts";
 import { codeProvenance } from "./provenance.ts";
-import { alternatives, holds, underAssume } from "./assume.ts";
+import { alternatives, holds, underAssume, verdict } from "./assume.ts";
+
+/** The first seed of the guided search's confirmation (GuidedResult.verify): past the search's (1…) and the check's (1001…). */
+export const VERIFY_SEED = 2001;
+/** The confirmation's seeds by default. */
+export const VERIFY_SEEDS = 48;
 
 /**
  * How a list is scored over the fight's starts (docs/design/rules.md "The objective across starts"): `mean` (the
@@ -75,6 +80,11 @@ export interface GuidedOptions {
   readonly penalty?: number;
   /** Seeds of the final check against the start, fresh (1001…; default the confirm seeds' count; 0: none). */
   readonly checkSeeds?: number;
+  /**
+   * Seeds of the confirmation (VERIFY_SEED…, which neither the search nor the check plays; default 48; 0: none): the
+   * list --out writes against the input list, written to --out only when its gain clears twice its standard error.
+   */
+  readonly verifySeeds?: number;
   readonly workers?: number;
   readonly out?: string;
   /**
@@ -148,6 +158,13 @@ export interface GuidedResult {
   readonly also?: string;
   /** Final against start on fresh seeds (1001…), paired: the objective, and each start's own. */
   readonly check: { readonly seeds: number; readonly gain: number; readonly se: number; readonly start: number; readonly final: number; readonly perStart: readonly (Gain & { readonly start: number; readonly final: number })[] } | null;
+  /**
+   * The list --out writes (guidedOutList) against the input list on seeds VERIFY_SEED… (round 62, the round-61-teams
+   * report point 3: each guided keep was confirmed by hand on seeds from 2001, and one of four lost there), paired on
+   * the objective: `confirmed` when the gain clears twice its standard error (assume.ts verdict); null when nothing was
+   * kept or GuidedOptions.verifySeeds is 0.
+   */
+  readonly verify: { readonly seeds: number; readonly first: number; readonly gain: number; readonly se: number; readonly start: number; readonly final: number; readonly confirmed: boolean } | null;
   /** The check under each other reading of the team's kits' open assumptions (GuidedOptions.assumptions). */
   readonly assumptions?: readonly { readonly label: string; readonly gain: number; readonly se: number; readonly holds: "holds" | "flips" | "unclear" }[];
   readonly runs: number;
@@ -386,8 +403,9 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     cur = kept.list;
     curRuns = kept.runs as Played;
     alsoBase = kept.alsoRuns ? [...kept.alsoRuns] : null;
-    // A long run's partial result: the list kept so far, saved as it goes (overwritten by the final one).
-    if (o.out) writeFileSync(o.out, ruleListText(data, cur, `Partial result of efsim rules --guided (after round ${round}, ${elapsed()}): the list kept so far.`));
+    // A long run's partial result: the list kept so far, saved as it goes beside --out (round 62: --out itself takes only
+    // a confirmed final list, GuidedResult.verify; writeGuided removes the partial).
+    if (o.out) writeFileSync(partialPath(o.out), ruleListText(data, cur, `Partial result of efsim rules --guided (after round ${round}, ${elapsed()}): the list kept so far.`));
   }
   const fired = cur.rules.map((_, i) => curRuns.reduce((a, rs) => a + rs.slice(0, C).reduce((b, r) => b + (r.fired[i] ?? 0), 0), 0));
   const final = { list: cur, dps: objectiveOf(curRuns, C), perStart: meanPerStart(curRuns, C), summary: summariseGuide(guidesOf(curRuns)), learn: learnability(cur), fired };
@@ -413,6 +431,16 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     const perStart = perStartGains(a, b).map((g, s) => ({ ...g, start: mean((a[s] as RulesResult[]).map((r) => r.sustainedDps)), final: mean((b[s] as RulesResult[]).map((r) => r.sustainedDps)) }));
     check = { seeds: K, ...pairedGain(pa, pb), start: mean(pa), final: mean(pb), perStart };
   }
+  let verify: GuidedResult["verify"] = null;
+  const V = o.verifySeeds ?? VERIFY_SEEDS;
+  if (V > 0 && rounds.some((r) => r.kept)) {
+    o.progress?.(`verify: the input list and the list --out writes on ${V} seeds from ${VERIFY_SEED} (${elapsed()})`);
+    const drop = new Set(unfired.filter((u) => u.same).map((u) => u.index));
+    const outList = drop.size ? { ...cur, rules: cur.rules.filter((_, i) => !drop.has(i)) } : cur;
+    const [a, b] = (await playMany([start.list, outList], V, VERIFY_SEED, false)) as [RulesResult[][], RulesResult[][]];
+    const g = pairedGain(objectiveOf(a), objectiveOf(b));
+    verify = { seeds: V, first: VERIFY_SEED, ...g, start: mean(objectiveOf(a)), final: mean(objectiveOf(b)), confirmed: verdict(g) === "gain" };
+  }
   const assumptions: NonNullable<GuidedResult["assumptions"]>[number][] = [];
   if (o.assumptions && check) {
     for (const alt of alternatives(data, scenario)) {
@@ -436,6 +464,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     unfired,
     rounds,
     check,
+    verify,
     runs,
     secondsTaken: (performance.now() - t0) / 1000,
     code: codeProvenance(),
@@ -543,6 +572,10 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
   if (r.check) {
     lines.push(`Check on ${r.check.seeds} fresh seeds (1001…): start ${n0(r.check.start)}, final ${n0(r.check.final)}: ${pm(r.check)}${r.starts.length > 1 ? " (the objective)" : ""}.`);
     if (r.check.perStart.length > 1) for (const [s, g] of r.check.perStart.entries()) lines.push(`  ${r.starts[s]}: ${n0(g.start)} → ${n0(g.final)}: ${pm(g)}`);
+  }
+  if (r.verify) {
+    const v = r.verify;
+    lines.push(`${v.confirmed ? "Confirmed" : "Not confirmed"} on ${v.seeds} seeds from ${v.first} (never played by the search or the check), the list --out writes against the input list: ${n0(v.start)} → ${n0(v.final)}: ${pm(v)}${r.starts.length > 1 ? " (the objective)" : ""}: ${v.confirmed ? "a gain beyond twice its standard error" : "not a gain beyond twice its standard error, so --out is not written (the list goes beside it, <out>.unconfirmed)"}.`);
   }
   if (r.assumptions) {
     lines.push(r.assumptions.length ? "The check under the kits' open assumptions (each other reading of an in-game test; the same fresh seeds):" : "The kits' open assumptions: none for this team (or no change to check).");
@@ -658,9 +691,22 @@ export function outChangeLines(data: GameData, r: GuidedResult): string[] {
   return lines;
 }
 
-/** Writes the final list in the examples' form (ruleListText), the input's description with how it was found appended. */
-export function writeGuided(data: GameData, r: GuidedResult, out: string, file: string): void {
+/** Where the rounds' partial lists go (GuidedOptions.out): beside --out, which takes only the final list. */
+export const partialPath = (out: string) => `${out}.partial`;
+/** Where an unconfirmed final list goes (GuidedResult.verify): beside --out, which it leaves as it was. */
+export const unconfirmedPath = (out: string) => `${out}.unconfirmed`;
+
+/**
+ * Writes the final list in the examples' form (ruleListText), the input's description with how it was found appended,
+ * to --out when the confirmation passed (or there was none), else beside it (unconfirmedPath, --out left as it was);
+ * removes the rounds' partial list. Returns the path written.
+ */
+export function writeGuided(data: GameData, r: GuidedResult, out: string, file: string): string {
   const dropped = r.unfired.filter((u) => u.same).map((u) => u.index + 1);
-  const found = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} sustained DPS over ${r.settings.seconds} s at a ${r.settings.reaction} s reaction delay (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}; complexity ${r.final.learn.complexity}${dropped.length ? `; its never-fired rule${dropped.length === 1 ? "" : "s"} ${dropped.join(", ")} left out (the same runs without)` : ""}.`;
-  writeFileSync(out, ruleListText(data, guidedOutList(r), [r.start.list.description, found].filter(Boolean).join(" ")));
+  const v = r.verify;
+  const found = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} sustained DPS over ${r.settings.seconds} s at a ${r.settings.reaction} s reaction delay (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}${v ? `; ${v.confirmed ? "confirmed" : "not confirmed"} on ${v.seeds} seeds from ${v.first} ${pm(v)}` : ""}; complexity ${r.final.learn.complexity}${dropped.length ? `; its never-fired rule${dropped.length === 1 ? "" : "s"} ${dropped.join(", ")} left out (the same runs without)` : ""}.`;
+  const path = v && !v.confirmed ? unconfirmedPath(out) : out;
+  writeFileSync(path, ruleListText(data, guidedOutList(r), [r.start.list.description, found].filter(Boolean).join(" ")));
+  rmSync(partialPath(out), { force: true });
+  return path;
 }

@@ -79,9 +79,14 @@ export default command({
                                           "The objective across starts"); first scores the given start, the second a
                                           veto (an edit kept only if it isn't worse there by more than one standard
                                           error). --assume, --assumptions (the final check under each other reading)
-                                          and --out (written as rounds keep lists, then the final one) as above
+                                          and --out (the rounds' kept lists in <out>.partial, then the final one) as
+                                          above
                 [--check-seeds k] [--workers n]  The final list against the start on k fresh seeds (default the
                                           confirm seeds; 0: none); worker threads (default: cores less one)
+                [--verify-seeds k]        The list --out writes against the input list on k seeds from 2001, which
+                                          neither the search nor the check plays (default 48; 0: none): --out is
+                                          written only when the gain clears twice its standard error, else the list
+                                          goes to <out>.unconfirmed and --out stays as it was
 `,
   options: {
     ...BATTLE_OPTIONS,
@@ -118,6 +123,7 @@ export default command({
     also: { type: "string" },
     objective: { type: "string" },
     "check-seeds": { type: "string" },
+    "verify-seeds": { type: "string" },
   },
   run: async (ctx) => {
     ctx.need(2, { atLeast: true });
@@ -196,6 +202,7 @@ export default command({
         ...opt("screenSeeds", count(values["screen-seeds"], "screen-seeds", 2)),
         ...opt("confirmSeeds", count(values["confirm-seeds"], "confirm-seeds", 2)),
         ...opt("checkSeeds", count(values["check-seeds"], "check-seeds", 0)),
+        ...opt("verifySeeds", count(values["verify-seeds"], "verify-seeds", 0)),
         ...opt("maxSeeds", count(values["max-seeds"], "max-seeds", 2)),
         ...(also ? { also: { scenario: alsoScenario(), label: also } } : {}),
         label: args[0] as string,
@@ -212,8 +219,8 @@ export default command({
       });
       let text = formatGuided(data(), g, `Guided rule search: ${team.map((op) => data().operators[op]?.name ?? op).join(", ")}`, args[1] as string);
       if (values.out) {
-        writeGuided(data(), g, values.out, args[1] as string);
-        text += `\n\nWrote ${values.out} (the final list).`;
+        const wrote = writeGuided(data(), g, values.out, args[1] as string);
+        text += wrote === values.out ? `\n\nWrote ${values.out} (the final list${g.verify ? `, confirmed on ${g.verify.seeds} seeds from ${g.verify.first}` : ""}).` : `\n\nDid not write ${values.out}: the final list's gain didn't clear twice its standard error on the ${g.verify?.seeds} seeds from ${g.verify?.first}; it is in ${wrote} (${values.out} as it was).`;
       }
       return text;
     }
