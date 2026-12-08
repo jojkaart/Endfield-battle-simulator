@@ -152,7 +152,8 @@ export function decideAt(ctx: TimelineContext, operator: string, st: TimelineSta
 
 /**
  * evalContext(ctx.data, build, panelAt(…), skillId, situationAt(ctx, operator, st, frame)) as a class whose situation
- * fields are getters, each computed when read (and kept). Only for decideAt: never spread or stored.
+ * fields are getters, each computed when read (and kept). Only for decideAt and a trigger situation's `eventOperator`
+ * (read whole by an eventOperator predicate): never spread or stored.
  */
 class LazyContext implements EvalContext {
   readonly data: GameData;
@@ -322,8 +323,10 @@ export function statusTweaks(ctx: TimelineContext, st: TimelineState, operator: 
 
 /** What a trigger's predicates and values see: its owner's situation, and the context of the operator who caused the event. */
 export function triggerSituation(ctx: TimelineContext, owner: string, st: TimelineState, e: BattleEvent, consumed?: number): Situation {
-  const cause = ctx.builds.get(e.operator);
-  const eventOperator = cause ? evalContext(ctx.data, cause, panelAt(ctx, e.operator, e.frame), "", situationAt(ctx, e.operator, st, e.frame)) : undefined;
+  // The cause's context is read only by an `eventOperator` predicate (expr.ts test), which takes it whole and never
+  // spreads it: a LazyContext, its situation worked out only as such a predicate reads it (round 65: an eager
+  // situationAt for every trigger context was half of triggerSituation).
+  const eventOperator = ctx.builds.has(e.operator) ? new LazyContext(ctx, e.operator, st, e.frame, "") : undefined;
   // The Link stacks the event's cast used (a hit's, a status event's, a cast's own); 0 for an event of no cast.
   const cast = e.type === "hit" || e.type === "status" || e.type === "cast" ? e.cast : undefined;
   const castLink = cast !== undefined ? (st.casts[cast]?.link ?? 0) : 0;

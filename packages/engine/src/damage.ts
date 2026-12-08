@@ -190,8 +190,19 @@ export function skillValue(data: GameData, panel: StatPanel, build: Build, skill
   return value;
 }
 
+/** panelModifiers' answer per panel (a panel is never changed; round 65: worked out again for every hit, a hit's 2%). */
+const panelModifiersCache = new WeakMap<StatPanel, { readonly data: GameData; readonly mods: readonly Modifier[] }>();
+
 /** The stat panel as modifiers: every damage-relevant attribute total. */
-export function panelModifiers(data: GameData, panel: StatPanel): Modifier[] {
+export function panelModifiers(data: GameData, panel: StatPanel): readonly Modifier[] {
+  const kept = panelModifiersCache.get(panel);
+  if (kept !== undefined && kept.data === data) return kept.mods;
+  const mods = panelModifiersOf(data, panel);
+  panelModifiersCache.set(panel, { data, mods });
+  return mods;
+}
+
+function panelModifiersOf(data: GameData, panel: StatPanel): Modifier[] {
   const out: Modifier[] = [];
   const attrs = new Set([...Object.keys(panel.attrs).map(Number), Attr.CriticalRate, Attr.CriticalDamageIncrease]);
   for (const attr of attrs) {

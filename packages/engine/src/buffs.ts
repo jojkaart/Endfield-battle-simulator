@@ -7,7 +7,7 @@
 import { Attr, ELEMENTS, type AttrType, type Element, type SkillType } from "./attributes.ts";
 import type { Build } from "./build.ts";
 import { evalContext, type Situation } from "./damage.ts";
-import { evaluate, type ValueExpr } from "./expr.ts";
+import { type EvalContext, evaluate, type ValueExpr } from "./expr.ts";
 import { attrFeedsZone, attrModifier, type HitDecoration, type HitKind, type Modifier } from "./effects.ts";
 import type { BattleEvent, BuffCategory } from "./events.ts";
 import type { Predicate } from "./expr.ts";
@@ -173,7 +173,11 @@ export function kitBuffSeconds(data: GameData, build: Build, panel: StatPanel, s
  * team members a filtered team buff reaches.
  */
 export function applyBuff(data: GameData, build: Build, panel: StatPanel, skillId: string, buff: KitBuff, frame: number, situation: Situation = {}, recipients?: readonly string[]): ActiveBuff | null {
-  const seconds = kitBuffSeconds(data, build, panel, skillId, buff, undefined, situation);
+  // Its values all read one evaluation context (resolveValue's, worked out once: round 65, once per value before).
+  let ec: EvalContext | undefined;
+  const valueOf = (v: ValueExpr): number => evaluate(v, (ec ??= evalContext(data, build, panel, skillId, situation)));
+  // kitBuffSeconds without an application's own duration.
+  const seconds = buff.duration === undefined ? Infinity : valueOf(buff.duration);
   if (seconds === 0) return null;
   if (!(seconds > 0)) throw new EngineError(`${build.operator} buff ${buff.id}: duration ${seconds} s`);
   const source = `${build.operator} ${buff.label}`;
@@ -182,7 +186,7 @@ export function applyBuff(data: GameData, build: Build, panel: StatPanel, skillI
   const modifiers: Modifier[] = [];
   const attrs: { attr: AttrType; value: number; percent?: true; filters?: AttrFilters }[] = [];
   for (const m of buff.modifiers) {
-    const value = resolveValue(data, build, panel, skillId, m.value, situation);
+    const value = valueOf(m.value);
     const filters = { ...(m.skillType ? { skillType: m.skillType } : {}), ...(m.onlyKinds ? { onlyKinds: m.onlyKinds } : {}), ...(m.decorations ? { decorations: m.decorations } : {}), ...(m.if ? { when: m.if } : {}) };
     if (m.percent) {
       if (m.attr === undefined || attrFeedsZone(m.attr)) throw new EngineError(`${build.operator} buff ${buff.id}: a percentage needs an attribute read where the game reads it (DEF, Strength, …), not a zone`);
@@ -203,16 +207,16 @@ export function applyBuff(data: GameData, build: Build, panel: StatPanel, skillI
     if (m.elements) for (const element of m.elements) modifiers.push({ ...base, element });
     else modifiers.push(base);
   }
-  const every = buff.every === undefined ? undefined : Math.round(resolveValue(data, build, panel, skillId, buff.every, situation) * FPS);
+  const every = buff.every === undefined ? undefined : Math.round(valueOf(buff.every) * FPS);
   if (every !== undefined && !(every > 0)) throw new EngineError(`${build.operator} buff ${buff.id}: ticks every ${every} frames`);
-  const maxLayers = buff.maxStacks === undefined ? undefined : Math.round(resolveValue(data, build, panel, skillId, buff.maxStacks, situation));
-  const maxInstances = buff.instances === undefined ? undefined : Math.round(resolveValue(data, build, panel, skillId, buff.instances, situation));
+  const maxLayers = buff.maxStacks === undefined ? undefined : Math.round(valueOf(buff.maxStacks));
+  const maxInstances = buff.instances === undefined ? undefined : Math.round(valueOf(buff.instances));
   if (maxInstances !== undefined && (maxLayers !== undefined || !(maxInstances >= 0))) throw new EngineError(`${build.operator} buff ${buff.id}: ${maxLayers !== undefined ? "layers and instances with a priority don't go together" : `${maxInstances} instances`}`);
   if (maxInstances !== undefined && buff.priority === undefined) throw new EngineError(`${build.operator} buff ${buff.id}: instances with a priority need one (KitBuff.priority)`);
   const p = buff.priority;
   const fromSkill = p !== undefined && (!p.skills || p.skills.includes(skillId));
   if (p !== undefined && !fromSkill && p.otherwise === undefined) throw new EngineError(`${build.operator} buff ${buff.id}: ${skillId} has no value for its priority`);
-  const priority = p === undefined ? undefined : fromSkill ? resolveValue(data, build, panel, skillId, p.value, situation) : p.otherwise;
+  const priority = p === undefined ? undefined : fromSkill ? valueOf(p.value) : p.otherwise;
   return {
     id: buff.id,
     ...(buff.stackGroup ? { stackGroup: buff.stackGroup } : {}),
@@ -235,7 +239,7 @@ export function applyBuff(data: GameData, build: Build, panel: StatPanel, skillI
     ...(buff.blocksEnergy ? { blocksEnergy: true } : {}),
     ...(buff.runsThroughFreeze ? { runsThroughFreeze: true } : {}),
     ...(every !== undefined ? { every, nextTick: frame + (buff.tickOnApply ? 0 : every), ...(buff.noTickAtEnd ? { noTickAtEnd: true as const } : {}) } : {}),
-    ...(buff.records ? { records: { rate: resolveValue(data, build, panel, skillId, buff.records.rate, situation), total: 0 } } : {}),
+    ...(buff.records ? { records: { rate: valueOf(buff.records.rate), total: 0 } } : {}),
   };
 }
 
@@ -385,13 +389,34 @@ function acting(buffs: readonly ActiveBuff[]): ActiveBuff[] {
  * cast act only on that cast's hits (`cast`).
  */
 export function buffModifiers(buffs: readonly ActiveBuff[], operator: string, frame: number, cast?: number): Modifier[] {
-  const on = buffs.filter((b) =>
-    activeAt(b, frame) && reaches(b, operator) &&
+  // In loops, a buff's attribute modifiers kept with it (round 65: a filter, a flatMap and each buff's modifiers built
+  // again for every hit; the same list in the same order).
+  const on: ActiveBuff[] = [];
+  let grouped = false;
+  for (const b of buffs) {
+    if (!activeAt(b, frame) || !reaches(b, operator)) continue;
     // …and, attached to the cast (whileCasting), on its caster's other hits while the cast runs.
-    !(b.cast !== undefined && b.cast !== cast && !(b.whileCasting && b.whileCasting.operator === operator && frame < b.whileCasting.until)) &&
+    if (b.cast !== undefined && b.cast !== cast && !(b.whileCasting && b.whileCasting.operator === operator && frame < b.whileCasting.until)) continue;
     // A buff a cast consumes acts only on that cast's hits: not before it's consumed.
-    !(b.cast === undefined && b.consumedBy));
-  return acting(on).flatMap((b) => [...b.modifiers, ...attributeModifiers(b)]);
+    if (b.cast === undefined && b.consumedBy) continue;
+    on.push(b);
+    if (b.stackGroup) grouped = true;
+  }
+  const out: Modifier[] = [];
+  for (const b of grouped ? acting(on) : on) {
+    for (const m of b.modifiers) out.push(m);
+    if (b.attrs !== undefined) for (const m of attributeModifiersOf(b)) out.push(m);
+  }
+  return out;
+}
+
+/** attributeModifiers per buff (an ActiveBuff is never changed in place: a change is a new object). */
+const attributeModifiersCache = new WeakMap<ActiveBuff, readonly Modifier[]>();
+
+function attributeModifiersOf(b: ActiveBuff): readonly Modifier[] {
+  let mods = attributeModifiersCache.get(b);
+  if (mods === undefined) attributeModifiersCache.set(b, (mods = attributeModifiers(b)));
+  return mods;
 }
 
 /**
