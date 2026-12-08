@@ -103,7 +103,7 @@ export function situationAt(ctx: TimelineContext, operator: string, st: Timeline
       if (b.gameBuff) enemyGameBuffs.add(b.gameBuff);
     } else if (b.cast === undefined && reaches(b, operator)) {
       for (const m of b.modifiers) operatorModifiers.push(m);
-      operatorBuffs.push({ categories: b.categories ?? [], ...(b.gameBuff ? { gameBuff: b.gameBuff } : {}) });
+      operatorBuffs.push(operatorBuffOf(b));
     }
   }
   const staggered = isStaggered(st, frame);
@@ -125,6 +125,17 @@ export function situationAt(ctx: TimelineContext, operator: string, st: Timeline
     ...enemyStanding(ctx, staggered),
     ...(consumed !== undefined ? { consumed } : {}),
   };
+}
+
+type OperatorBuff = NonNullable<Situation["operatorBuffs"]>[number];
+
+/** A buff's entry in a situation's operatorBuffs, kept per buff (an ActiveBuff is never changed in place; round 65: one per situation). */
+const operatorBuffCache = new WeakMap<ActiveBuff, OperatorBuff>();
+
+function operatorBuffOf(b: ActiveBuff): OperatorBuff {
+  let entry = operatorBuffCache.get(b);
+  if (entry === undefined) operatorBuffCache.set(b, (entry = { categories: b.categories ?? [], ...(b.gameBuff ? { gameBuff: b.gameBuff } : {}) }));
+  return entry;
 }
 
 /** The `buffActive` predicate: one of the operator's own kit buffs (not one a cast holds) is active. */
