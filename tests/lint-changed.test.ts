@@ -3,7 +3,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { changedKitIds, closingLines, eslintSummary, typecheckTargets } from "../scripts/lint-changed.ts";
+import { budgetedTests, changedKitIds, closingLines, eslintSummary, namesTests, typecheckTargets } from "../scripts/lint-changed.ts";
+import { namedTestsOf, textAt } from "../scripts/test-inputs.ts";
 import { importersOf, typeErrors } from "../scripts/typecheck-scratch.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -28,6 +29,37 @@ describe("lint:changed's closing lines", () => {
     expect(eslintSummary(text, "/r")).toBe("2 errors: tests/a.test.ts:155 no-regex-spaces, scripts/b.ts:3 @typescript-eslint/no-unused-vars");
     expect(eslintSummary("", "/r")).toBeUndefined();
   });
+});
+
+// Round 64 (the round-62-measure-reach report point 1): tests/identity.test.ts pinned a changed script's labels and
+// failed only at premerge.
+describe("lint:changed's tests naming a changed declaration", () => {
+  it("takes a script's or a package's source, not a test, a doc or scratch/", () => {
+    expect(["scripts/identity.ts", "packages/logs/src/onesided.ts", "packages/engine/test/x.test.ts", "packages/logs/test/helpers.ts", "tests/a.test.ts", "scratch/x.ts", "docs/a.md", "scripts/probes/x/y.ts"].filter(namesTests)).toEqual(["scripts/identity.ts", "packages/logs/src/onesided.ts", "scripts/probes/x/y.ts"]);
+  });
+
+  it("runs the quickest within the budget and names the rest", () => {
+    const times = new Map([["tests/a.test.ts", 4], ["tests/b.test.ts", 20], ["tests/c.test.ts", 40]]);
+    expect(budgetedTests(["tests/c.test.ts", "tests/b.test.ts", "tests/a.test.ts", "tests/slow/x.test.ts", "tests/new.test.ts"], times, 30)).toEqual({
+      run: ["tests/a.test.ts", "tests/new.test.ts"],
+      left: [
+        { file: "tests/slow/x.test.ts", why: "the logs suite" },
+        { file: "tests/b.test.ts", why: "~20 s, past the 30 s budget" },
+        { file: "tests/c.test.ts", why: "~40 s, past the 30 s budget" },
+      ],
+    });
+    expect(budgetedTests(["tests/a.test.ts"], times, 0).run).toEqual([]);
+  });
+
+  it("names the tests of a changed declaration the quick way, as --related --named does", () => {
+    // The commit that added lint:changed's closing lines: its test file names them.
+    const since = "d91f283";
+    const now = (f: string) => textAt("d91f283", f).replace("function main(", "export function closingLinesProbe() {}\nfunction main(");
+    const r = namedTestsOf(["scripts/lint-changed.ts"], since, now, (t) => (t === "tests/lint-changed.test.ts" ? "closingLinesProbe" : ""));
+    expect(r.names).toEqual(["closingLinesProbe"]);
+    expect(r.named).toEqual(["tests/lint-changed.test.ts"]);
+    expect(namedTestsOf(["scripts/lint-changed.ts"], since, (f) => textAt(since, f), () => "").named).toEqual([]);
+  }, 30_000);
 });
 
 describe("lint:changed's typecheck", () => {

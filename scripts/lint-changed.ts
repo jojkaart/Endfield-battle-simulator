@@ -32,10 +32,15 @@
 // Round 64 (the round-62-views-kit-checks report point 1): it ends with a line per failed step (`lint:changed: FAIL:
 // eslint (1 error: tests/x.test.ts:155 no-regex-spaces)`) and `EFSIM-DONE lint-changed pass|fail`, so a tail says it.
 // Round 64 (the round-62-guards-paperwork report point 2): each changed test file gets the source-scan registry's text
-// match (test-inputs.ts unregisteredScan), a fail with the lines to change.
+// match (test-inputs.ts unregisteredScan), a fail with the lines to change. Round 64 (the round-62-measure-reach report
+// point 1): the test files naming a declaration the changed scripts and packages changed (test-inputs.ts namedTestsOf,
+// what `--related <files> --named` names) run, the quickest first, within NAMED_BUDGET_S of their premerge times
+// (test-times.ts); the rest are named, to run before premerge.
 //
-// Usage: npm run lint:changed [-- <base-ref>]      (exit code: ESLint's, else the registry tests'; 0 when nothing changed;
-//                                                  the last line EFSIM-DONE lint-changed pass|fail)
+// Usage: npm run lint:changed [-- <base-ref>] [--named-budget <s>]   (exit code: ESLint's, else the registry tests'; 0
+//                                                  when nothing changed; the last line EFSIM-DONE lint-changed
+//                                                  pass|fail; --named-budget: the named tests' seconds, 30 by
+//                                                  default, 0 names them only)
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -287,19 +292,51 @@ export function eslintSummary(text: string, root = ROOT): string | undefined {
 /** Whether a changed file is a test file tests/test-inputs.test.ts's registry check reads (tests/**\/*.test.ts). */
 export const isTestFile = (f: string) => /^tests\/.*\.test\.ts$/.test(f);
 
+/** The seconds of the named tests' recorded times lint:changed runs (round 64; `--named-budget <s>`, 0: print them only). */
+export const NAMED_BUDGET_S = 30;
+/** A named test file's estimate where premerge recorded no time for it. */
+export const UNTIMED_S = 10;
+
+/** Whether a changed file's declarations call for their naming tests: a script's or a package's source, not a test. */
+export const namesTests = (f: string) => /^(?:scripts|packages)\/.*\.ts$/.test(f) && !/\.test\.ts$/.test(f) && !f.includes("/test/");
+
+/**
+ * The named test files lint:changed runs within `budgetS` of their recorded premerge times (`times`: file → seconds,
+ * UNTIMED_S where none), the quickest first; the rest with why: the logs suite's, or past the budget.
+ */
+export function budgetedTests(named: readonly string[], times: ReadonlyMap<string, number>, budgetS: number): { readonly run: readonly string[]; readonly left: readonly { readonly file: string; readonly why: string }[] } {
+  const left: { file: string; why: string }[] = [];
+  const run: string[] = [];
+  let used = 0;
+  const est = (f: string) => times.get(f) ?? UNTIMED_S;
+  for (const f of [...named].sort((a, b) => est(a) - est(b) || a.localeCompare(b))) {
+    if (f.startsWith("tests/slow/")) left.push({ file: f, why: "the logs suite" });
+    else if (used + est(f) > budgetS) left.push({ file: f, why: `~${Math.round(est(f))} s, past the ${budgetS} s budget` });
+    else {
+      run.push(f);
+      used += est(f);
+    }
+  }
+  return { run, left };
+}
+
 async function main(argv: string[]): Promise<number> {
+  const nb = argv.indexOf("--named-budget");
+  const budgetS = nb >= 0 ? Number(argv[nb + 1]) : NAMED_BUDGET_S;
+  if (!(budgetS >= 0)) throw new Error("--named-budget takes seconds (0: name the tests only)");
+  const base = argv.find((a, i) => !a.startsWith("--") && (nb < 0 || i !== nb + 1)) ?? "main";
   // Hashed before the checks run: a file edited meanwhile no longer matches its record (round 60, the
   // round-58-lock-and-test-tools report point 1).
-  const record = passRecord(changedFiles(argv[0] ?? "main"), (f) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f)) : undefined));
+  const record = passRecord(changedFiles(base), (f) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f)) : undefined));
   const failed: FailedStep[] = [];
-  const lint = lintMain(argv);
+  const lint = lintMain(base);
   if (lint.status !== 0) failed.push({ step: "eslint", ...(lint.detail ? { detail: lint.detail } : {}) });
-  const changed = changedAny(argv[0] ?? "main");
-  const checks = registryChecks(changed, addedFiles(argv[0] ?? "main"), (f) => linesAdded(argv[0] ?? "main", f));
+  const changed = changedAny(base);
+  const checks = registryChecks(changed, addedFiles(base), (f) => linesAdded(base, f));
   let status = lint.status;
   // Round 64 (the round-62-guards-paperwork report point 2): the source-scan registry's text match on each changed test
   // file (milliseconds), where only tests/test-inputs.test.ts ran it. test-inputs.ts imports this file: loaded here.
-  const { unregisteredScan } = await import("./test-inputs.ts");
+  const { namedTestsOf, unregisteredScan } = await import("./test-inputs.ts");
   for (const f of changed.filter((x) => isTestFile(x) && existsSync(join(ROOT, x)))) {
     const why = unregisteredScan(f, readFileSync(join(ROOT, f), "utf8"));
     if (!why) continue;
@@ -310,7 +347,7 @@ async function main(argv: string[]): Promise<number> {
   // Round 30 (the round-31 Liino report point 1): a kit file's game buffs that gained or lost an applier (a note: the
   // log check reads a game buff's appliers, so a log-only correction takes a kit buff of its own).
   if (changed.some((f) => f.startsWith("packages/data/kits/") && f.endsWith(".json"))) {
-    const report = kitApplierReport(argv[0] ?? "main");
+    const report = kitApplierReport(base);
     process.stdout.write(report.length ? `${report.join("\n")}\n` : "lint:changed: kit files changed; no game buff's appliers did (scripts/kit-appliers.ts)\n");
     // Round 62 (the round-61-liino report point 1): a changed kit's chooses that roll in the log check (its outcomes'
     // buffs clocks of the hidden holds: 22 logs moved by a new tick choose before a word said so), from `efsim kit
@@ -333,6 +370,31 @@ async function main(argv: string[]): Promise<number> {
       if (status === 0) status = r.status ?? 1;
     }
   }
+  // Round 64 (the round-62-measure-reach report point 1: tests/identity.test.ts pinned a changed script's labels and
+  // failed only at premerge, six commits on): the test files naming a declaration the changed scripts and packages
+  // changed (test-inputs.ts namedTestsOf, --related --named's), run within NAMED_BUDGET_S of their premerge times.
+  const sources = changedFiles(base).filter(namesTests);
+  if (sources.length) {
+    const since = git("merge-base", base, "HEAD").trim();
+    const disk = (f: string) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : "");
+    const wholeRun = new Set(checks.filter((c) => c.names === ".").map((c) => c.test));
+    const { names, named } = namedTestsOf(sources, since, disk, disk);
+    const todo = named.filter((t) => !wholeRun.has(t));
+    if (todo.length) {
+      const { latestTimes, readTimes, timesFile } = await import("./test-times.ts");
+      const times = new Map(latestTimes(readTimes(timesFile()), "test", "files").map((t) => [t.name, t.s]));
+      const { run, left } = budgetedTests(todo, times, budgetS);
+      process.stdout.write(`lint:changed: ${todo.length} test file(s) name a declaration the changed scripts and packages changed since ${since.slice(0, 9)} (${names.slice(0, 8).join(", ")}${names.length > 8 ? `, … ${names.length - 8} more` : ""}; node scripts/test-inputs.ts --related <files> --named)${run.length ? `: running ${run.length} within the ${budgetS} s budget of their premerge times` : ""}\n`);
+      if (left.length) process.stdout.write(`lint:changed: not run here, run before premerge: ${left.map((l) => `${l.file} (${l.why})`).join(", ")}\n`);
+      if (run.length) {
+        const r = spawnSync("npx", ["vitest", "run", ...run], { cwd: ROOT, stdio: "inherit" });
+        if (r.status !== 0) {
+          failed.push({ step: `the tests naming a changed declaration: npx vitest run ${run.join(" ")}` });
+          if (status === 0) status = r.status ?? 1;
+        }
+      }
+    }
+  }
   // The typecheck once, where a check asks for it (a faked record's fields are checked at compile time only).
   if (checks.some((c) => c.typecheck) || changed.some(isProbe)) {
     process.stdout.write(`lint:changed: ${checks.some((c) => c.typecheck) ? "a faked record's home" : "a probe"} changed: npx tsc --noEmit (about 15 s)\n`);
@@ -344,7 +406,7 @@ async function main(argv: string[]): Promise<number> {
   } else {
     // Round 54 (the round-52-tools report point 1): vitest strips types, so a test file's type error passed it and
     // this check, and only premerge's typecheck found it. The changed files and the project files importing them.
-    const s = typecheckChanged(changedFiles(argv[0] ?? "main"));
+    const s = typecheckChanged(changedFiles(base));
     if (s.status !== 0) {
       failed.push({ step: "the typecheck of the changed files", ...(s.detail ? { detail: s.detail } : {}) });
       if (status === 0) status = s.status;
@@ -380,8 +442,7 @@ function typecheckChanged(changed: readonly string[]): { readonly status: number
 }
 
 /** ESLint on the changed files: its exit status, and its errors in a few words (eslintSummary) for the closing lines. */
-function lintMain(argv: string[]): { readonly status: number; readonly detail?: string } {
-  const base = argv[0] ?? "main";
+function lintMain(base: string): { readonly status: number; readonly detail?: string } {
   const files = changedFiles(base);
   if (!files.length) {
     process.stdout.write(`lint:changed: no .ts / .js file changed since the merge base with ${base}\n`);

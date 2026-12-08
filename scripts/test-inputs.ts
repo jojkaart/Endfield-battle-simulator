@@ -43,7 +43,8 @@
 //          top-level declarations whose text differs from --since's (default: the merge base with main), an unexported
 //          one through the exported declarations of its file that mention it, and the ids of an array of records
 //          whose element changed (an assumption's entry in assumptions.ts), each searched as a word in the test
-//          files; the rest "imports only". --named prints the named ones alone (`npm run smoke` prints them too).
+//          files; the rest "imports only". --named prints the named ones alone (`npm run smoke` prints them too;
+//          lint:changed runs them within a budget, namedTestsOf: round 64).
 //          A changed example, schema or doc (a file under examples/, schemas/, docs/, …) adds "by path" the tests
 //          whose text names its base name or that list its folder (round 56, the round-55-combo-order report point
 //          4: tests/team-order.test.ts lists examples/, tests/repair.test.ts names one example; pathReaders), run
@@ -680,6 +681,22 @@ export function namedSplit(related: readonly string[], files: readonly string[],
   const names = [...new Set(files.filter((f) => f.endsWith(".ts")).flatMap((f) => changedNames(f, since(f), now(f))))].sort();
   const named = namingTests(related, names, textOf);
   return { names, named, rest: related.filter((t) => !named.includes(t)) };
+}
+
+/**
+ * --related --named's test files, the quick way (round 64, the round-62-measure-reach report point 1: lint:changed
+ * names them for the changed scripts and packages): the declarations `files` changed since `since` (their text there
+ * against `now`), the test files of both suites at HEAD whose text names one, and of those the ones whose closure
+ * reaches a changed file (the import graph only for those, not every test: seconds, where --related takes about 15).
+ */
+export function namedTestsOf(files: readonly string[], since: string, now: (f: string) => string, textOf: (test: string) => string): { readonly names: readonly string[]; readonly named: readonly string[] } {
+  const ts = files.filter((f) => f.endsWith(".ts"));
+  const names = [...new Set(ts.flatMap((f) => changedNames(f, textAt(since, f), now(f))))].sort();
+  if (!names.length) return { names, named: [] };
+  const tree = treeAt("HEAD");
+  const candidates = namingTests(suiteFiles(tree), names, textOf);
+  if (!candidates.length) return { names, named: [] };
+  return { names, named: relatedTests(new ImportGraph(tree), candidates, ts) };
 }
 
 /** The commands that run test files, the default suite's and the logs suite's apart. */
