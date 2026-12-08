@@ -5,8 +5,43 @@
 
 import { spawnSync } from "node:child_process";
 import { relative } from "node:path";
-import { readLogFixture, resolveFixture, type LogFixture } from "@efsim/logs";
+import { readLogFixture, resolveFixture, type LogCast, type LogEffect, type LogFixture, type LogHit } from "@efsim/logs";
 import { subcommand } from "./subcommand.ts";
+
+/** Every key of T named once: a field the fixture type adds or drops fails the typecheck until its line here changes. */
+type Fields<T> = { readonly [K in keyof T]-?: string };
+
+/**
+ * A fixture's record fields for jq (the round-61-arcane report point 5: `.ms` and `.damage` returned nulls, the fields
+ * being `.t` and `.value`), each key of zmdlogs.ts LogFixture, LogHit, LogCast and LogEffect with a word on it. The
+ * `Fields` type keeps the lists the types' own keys.
+ */
+export const FIXTURE_FIELDS = {
+  fixture: { $schema: "", id: "", description: "", provenance: "{battleId, measured (its start), dataVersion?, notes…}", enemy: "{id, level}", stage: "DungeonTable id", team: "builds", hits: "", casts: "", absent: "hand-written", buildOverrides: "hand-written", stageFactors: "hand-written", severalTargets: "hand-written", openOffsets: "hand-written", pauses: "hand-written" } satisfies Fields<LogFixture>,
+  hits: { t: "ms", operator: "id", target: "several targets only", event: "the logged key", value: "damage", uncapped: "before the cap", crit: "true | false | null", element: "", effects: "listed buffs", boundaryEffects: "starting or ending at it", unquantified: "{buff, since, source}", poise: "{dealt, bar, origin?}" } satisfies Fields<LogHit>,
+  casts: { t: "ms", operator: "id", skill: "the logged slot or skill" } satisfies Fields<LogCast>,
+  effects: { buff: "", zone: "", element: "", value: "", source: "", since: "" } satisfies Fields<LogEffect>,
+} as const;
+
+/** FIXTURE_FIELDS as help lines: `<list>: field (word), …`, wrapped under the usage's description column. */
+export function fixtureFieldLines(width = 118, indent = 42): string[] {
+  const lists: [string, Record<string, string>][] = [["top level", FIXTURE_FIELDS.fixture], ["hits[]", FIXTURE_FIELDS.hits], ["casts[]", FIXTURE_FIELDS.casts], ["hits[].effects[]", FIXTURE_FIELDS.effects]];
+  const lines: string[] = [];
+  for (const [name, fields] of lists) {
+    const words = Object.entries(fields).map(([k, w]) => (w ? `${k} (${w})` : k));
+    let line = `${name}: `;
+    for (const [i, w] of words.entries()) {
+      const piece = `${w}${i < words.length - 1 ? "," : ""}`;
+      if (line.length + piece.length + 1 > width - indent && line.trim().length) {
+        lines.push(line.trimEnd());
+        line = "  ";
+      }
+      line += `${piece} `;
+    }
+    lines.push(line.trimEnd());
+  }
+  return lines.map((l) => `${" ".repeat(indent)}${l}`);
+}
 
 /** The logged hits and casts within `span` seconds of `at` (both in s), a line each in time order. */
 export function aroundLines(fx: Pick<LogFixture, "hits" | "casts">, at: number, span: number): string[] {
@@ -31,6 +66,8 @@ const fixture = subcommand({
                 [--jq <expr>]             A jq expression over it instead (jq '<expr>' <its file>)
                 [--around s [--span s]]   The logged hits and casts within --span seconds (default 1) of a moment,
                                           a line each: time, operator, event or skill, value, crit, element, Stagger
+                                          Its fields for --jq (zmdlogs.ts LogFixture, LogHit, LogCast, LogEffect):
+${fixtureFieldLines().join("\n")}
 `,
   options: { path: { type: "boolean", default: false }, jq: { type: "string" }, around: { type: "string" }, span: { type: "string" } },
   run: ({ values, args }) => {
