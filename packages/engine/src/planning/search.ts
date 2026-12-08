@@ -10,7 +10,7 @@
 // ranks it by a statistic of their damage, and reports the found rotation's
 // distribution over many more (docs/design/search.md#rotation-search).
 
-import { diveOf, nextBasics, EngineError, engineReading, allActions, predicateRefs, advance, apply, createContext, earliestStart, exclusiveUntil, enemyActionsOf, init, memoised, simulate, startsNow, ofKind, maxPoise, skillCosts, maxEnergy, SP, FPS, windowKey, stateKeyText, type GameData, type CritMode, type RotationAction, type RunSpread, type TimelineContext, type TimelineResult, type TimelineScenario, type TimelineState, type ScenarioKeyFacts, type LandedHit, hitAt, hitCount, withHits, landedHits } from "../core.ts";
+import { attackInputSkill, diveOf, nextBasics, EngineError, engineReading, allActions, predicateRefs, advance, apply, createContext, earliestStart, exclusiveUntil, enemyActionsOf, init, memoised, simulate, startsNow, ofKind, maxPoise, skillCosts, maxEnergy, SP, FPS, windowKey, stateKeyText, type GameData, type CritMode, type RotationAction, type RunSpread, type TimelineContext, type TimelineResult, type TimelineScenario, type TimelineState, type ScenarioKeyFacts, type LandedHit, hitAt, hitCount, withHits, landedHits } from "../core.ts";
 import { remainingBound, type UpperBound } from "./bound.ts";
 import { playMacros, type MacroNode } from "./macros.ts";
 import { setupValue, type SetupTable } from "./setupvalue.ts";
@@ -66,14 +66,14 @@ function judge(ctx: TimelineContext, state: TimelineState, action: RotationActio
   return !("error" in s) && s.frame <= ctx.scenario.durationFrames ? { action, frame: s.frame } : null;
 }
 
-/** The controlled operator's soonest next basic attack from a state (with `at`), when it starts before a frame: a macro's filler (playMacros). */
+/**
+ * The controlled operator's soonest next basic attack from a state (with `at`), when it starts before a frame: a macro's
+ * filler (playMacros). The attack input's skill is timeline/buttons.ts attackInputSkill's (finishers included), as the
+ * log replay's and the unaided check's (round 66, the round-65-unaided-friction report point 3).
+ */
 export function nextBasicAttack(ctx: TimelineContext, state: TimelineState, before: number): RotationAction | null {
-  let next: Candidate | null = null;
-  for (const skill of nextBasics(ctx.data, state, state.controlled)) {
-    const c = judge(ctx, state, { operator: state.controlled, skill });
-    if (c && c.frame < before && (!next || c.frame < next.frame)) next = c;
-  }
-  return next ? { ...next.action, at: next.frame } : null;
+  const next = attackInputSkill(ctx, state, state.controlled, { finishers: true, by: Math.min(before, ctx.scenario.durationFrames) });
+  return next && next.frame < before ? { operator: state.controlled, skill: next.skill, at: next.frame } : null;
 }
 
 /** Every action that can still happen, with its earliest legal start (stepping API: legal actions). */

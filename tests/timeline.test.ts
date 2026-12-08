@@ -1,7 +1,7 @@
 // Timeline engine invariants on real data (Laevatain's kit).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { activeAt, advance, apply, breakHold, buffEndedEvent, buffEndedEvents, buffModifiers, causeMatches, eventMatches, kitBuffModifiers, parseReactionEvent, evalContext, evaluate, test, withBuff, computeStats, createContext, earliestStart, EngineError, init, landedTotal, replayCast, simulate, simulateRuns, startsNow, totalAt, enemyActionsOf, enemyHpAt, nextRandom, skillValue, SP, type Build, type EquipmentKit, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type Modifier, type OperatorKit, type Predicate, type RotationAction, type TimelineScenario, type TimelineState, wornEquipment, landedHits, withHits } from "@efsim/engine";
+import { activeAt, advance, apply, breakHold, buffEndedEvent, buffEndedEvents, buffModifiers, causeMatches, eventMatches, kitBuffModifiers, parseReactionEvent, evalContext, evaluate, test, withBuff, computeStats, createContext, earliestStart, EngineError, init, landedTotal, replayCast, simulate, simulateRuns, startsNow, totalAt, enemyActionsOf, enemyHpAt, nextRandom, skillValue, SP, type Build, type EquipmentKit, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type Modifier, type OperatorKit, type Predicate, type RotationAction, type TimelineScenario, type TimelineState, wornEquipment, landedHits, withHits, attackInputSkill, chainSteps, nextBasicAttack } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 
 const data = loadGameData();
@@ -1925,6 +1925,20 @@ describe("batch 2 group 3: chain steps by timing", () => {
   it("a chain head input waits out every step's window", () => {
     const { ctx, s, at3 } = after3();
     expect((earliestStart(ctx, s, { operator: op, skill: L + "attack1" }) as { frame: number }).frame).toBeGreaterThan(at3 + 32);
+  });
+
+  // Round 66 (the round-65-unaided-friction report point 3): one rule for what the attack input casts, read by the search's
+  // filler, the unaided check and (its chain steps) the log replay.
+  it("the attack input casts the step that starts first, from `at` and by `by` (buttons.ts attackInputSkill, chainSteps)", () => {
+    const { ctx, s, at3 } = after3();
+    expect(chainSteps(s, op, at3)).toEqual([L + "attack4", L + "attack4_1"]);
+    expect(chainSteps(s, op, at3 + 21)).toEqual([L + "attack4_1"]);
+    expect(attackInputSkill(ctx, s, op)).toEqual({ skill: L + "attack4", frame: at3 + 12 });
+    expect(attackInputSkill(ctx, s, op, { at: at3 + 21 })).toEqual({ skill: L + "attack4_1", frame: at3 + 21 });
+    expect(attackInputSkill(ctx, s, op, { except: L + "attack4" })).toEqual({ skill: L + "attack4_1", frame: at3 + 21 });
+    expect(attackInputSkill(ctx, s, op, { by: at3 + 11 })).toBeNull();
+    expect(nextBasicAttack(ctx, s, at3 + 13)).toEqual({ operator: op, skill: L + "attack4", at: at3 + 12 });
+    expect(nextBasicAttack(ctx, s, at3 + 12)).toBeNull();
   });
 });
 

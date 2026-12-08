@@ -30,7 +30,7 @@ export { advance, memoised } from "./timeline/advance.ts";
 export { init, apply, applyNow, canStartAt, landedTotal, pinAt, pinLanding, replayCast, replayEvent, replayStates, replayWindowCount, simulate, simulateRuns, startsNow, targetDies, totalAt } from "./timeline/drivers.ts";
 export type { RotationStates } from "./timeline/drivers.ts";
 export { chanceJumpsOf, hitLandingFrames, landingPathJumps, pathElapsed, pathLandings, pathTwin, skillPaths, skippedHits, takenPathLandings, type SkillPath } from "./timeline/paths.ts";
-export { SKILL_BUTTONS, buttonShows, buttonSkill, buttonSkills, diveOf, nextBasics, type SkillButton } from "./timeline/buttons.ts";
+export { SKILL_BUTTONS, attackInputSkill, buttonShows, buttonSkill, buttonSkills, chainSteps, diveOf, nextBasics, type AttackInputOptions, type SkillButton } from "./timeline/buttons.ts";
 export type { EventLanding, PinAt, PlannedJump, ReplayCastOptions, ReplayedJump, TargetDeathOptions, TimelineResult, RunSpread } from "./timeline/drivers.ts";
 
 // State queries: read-only questions about a context or a state that drivers, reports and scratch scripts may ask

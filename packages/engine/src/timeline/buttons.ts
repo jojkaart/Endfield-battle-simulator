@@ -9,7 +9,8 @@
 import { activeAt } from "../buffs.ts";
 import type { GameData, KitSkill, OperatorKit } from "../model.ts";
 import type { TimelineContext, TimelineState } from "./state.ts";
-import { ownWindowSkills, skillAvailable, windowKey, windowOpen } from "./timing.ts";
+import { earliestStart, ownWindowSkills, skillAvailable, windowKey, windowOpen } from "./timing.ts";
+import { advance } from "./advance.ts";
 
 /**
  * The basic attacks the attack input can be for an operator: the chain's next step while it points at one, what a buff
@@ -17,13 +18,58 @@ import { ownWindowSkills, skillAvailable, windowKey, windowOpen } from "./timing
  * jump (diveOf). A game rule the search and the rule driver share (moved here from the search, 2026-11-16).
  */
 export function nextBasics(data: GameData, state: TimelineState, operator: string): string[] {
-  const out = new Set<string>();
-  const chain = state.chainNext[operator];
-  for (const c of chain ? [chain, ...(chain.alternatives ?? [])] : []) if (c.until >= state.frame) out.add(c.skill);
+  const out = new Set<string>(chainSteps(state, operator, state.frame));
   // What a buff maps the attack input to (KitBuff.basicAttack), while it's active.
   for (const b of state.buffs) if (b.basicAttack && b.owner === operator && b.cast === undefined && activeAt(b, state.frame)) out.add(b.basicAttack);
   for (const id of chainHeads(data, operator)) out.add(id);
   return [...out];
+}
+
+/**
+ * The chain steps the attack input points at for an operator at a frame: the chain's next step and its alternatives
+ * whose window is still open then (TimelineState.chainNext `until`), in that order. Read by nextBasics and the log
+ * replay's basic presses (packages/logs replayrun.ts replayedSkill).
+ */
+export function chainSteps(state: TimelineState, operator: string, frame: number): string[] {
+  const chain = state.chainNext[operator];
+  if (!chain) return [];
+  const out: string[] = [];
+  for (const c of [chain, ...(chain.alternatives ?? [])]) if (c.until >= frame) out.push(c.skill);
+  return out;
+}
+
+/** attackInputSkill's choices beyond the state: where a start may begin, by when it must, and which steps it leaves out. */
+export interface AttackInputOptions {
+  /** The earliest frame a start may take (earliestStart's `at`); default the state's own. */
+  readonly at?: number;
+  /** The last frame a start may take (inclusive); default the fight's end. */
+  readonly by?: number;
+  /** Finishers too (SkillData specification 8, on a Staggered enemy) and any step of another specification; default only the plain basic attacks (specification 1). */
+  readonly finishers?: boolean;
+  /** A step left out (the logged step a caller has already judged). */
+  readonly except?: string;
+}
+
+/**
+ * The step the basic-attack input casts for an operator from a state (round 66, the round-65-unaided-friction report
+ * point 3): among the steps it can be (nextBasics on the state: the chain's open step, what a buff maps the input to,
+ * the chain heads, the finishers with `finishers`), the one whose earliest start (timing.ts earliestStart, from `at`)
+ * comes first, the first listed on a tie; null when none starts by `by`. One rule for "what does pressing attack do
+ * now": the search's filler (planning/search.ts nextBasicAttack) and the unaided simulation of the logs (packages/logs
+ * unaided.ts) read it. The rule driver judges each option at its own frame (planning/policy.ts basicAttack: a finisher
+ * first, startsNow), and the log replay picks the step with the logged key (replayrun.ts replayedSkill, chainSteps).
+ */
+export function attackInputSkill(ctx: TimelineContext, state: TimelineState, operator: string, options: AttackInputOptions = {}): { readonly skill: string; readonly frame: number } | null {
+  const by = options.by ?? ctx.scenario.durationFrames;
+  // The steps as the input shows them at `at` (the chain's window, a buff mapping it, then), each start judged from `state`.
+  const shown = options.at !== undefined ? advance(ctx, state, Math.max(state.frame, options.at)) : state;
+  let next: { skill: string; frame: number } | null = null;
+  for (const skill of nextBasics(ctx.data, shown, operator)) {
+    if (skill === options.except || (!options.finishers && ctx.data.skills[skill]?.timing?.specification !== 1)) continue;
+    const r = earliestStart(ctx, state, { operator, skill, ...(options.at !== undefined ? { at: options.at } : {}) });
+    if (!("error" in r) && r.frame <= by && (!next || r.frame < next.frame)) next = { skill, frame: r.frame };
+  }
+  return next;
 }
 
 /** Per kit and game data: chainHeads' list (fixed; round 65: worked out at every frame the rule driver visits). */
