@@ -620,7 +620,13 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   a changed kit (teamReaches) and takes the base's entries for the rest,
   which can't move; it says so in one line, the hold-outs a count
   (`--no-kit-reach` measures every log; no `--assume`, variant, patch,
-  `--set`, `--split`, `--changed` or `--live`).
+  `--set`, `--split`, `--changed` or `--live`). Round 64: a variant
+  routed to the totals job is priced as one shared replay of every log
+  (variantRoutes decides each variant's route at queue time as the run
+  will), and a measure whose lacking entries a live measure ticket
+  computes too (its code or base the same commit and readings: the
+  lead's base measure of a round) waits for it and reads the cache again
+  (`--no-wait-peer` replays at once; not past PEER_WAIT_MAX_MS).
 - **Merging** (the lead): `npm run merge -- <branch>…` merges one branch
   or a batch in order (snapshot conflicts taken from our side and
   regenerated once: `--snapshots`), then saves the related tests of the

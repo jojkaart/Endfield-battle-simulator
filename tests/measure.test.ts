@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
-import { errorText, folderRecords, holdsMovedLines, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, variantCostLine, variantRoutes, variantWorkLine, type VariantRoute } from "../scripts/measure.ts";
+import { coveringPeers, errorText, folderRecords, holdsMovedLines, peerLines, PEER_WAIT_MAX_MS, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, ticketAnswers, variantCostLine, variantRoutes, variantWorkLine, type VariantRoute } from "../scripts/measure.ts";
+import type { Ticket } from "../scripts/testlock.ts";
 import { applyFileHunks, diffSections } from "../scripts/measure-totals.ts";
 import type { EntryAnswer } from "../scripts/measure-worker.ts";
 import { defaultReference, exportedNames, extraJobsOf, namedTestsSuffix, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, olderIconLines, olderIconsOf, shutPressesOf, shutPressLines, SHUT_PRESSES_LISTED, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
@@ -746,6 +747,28 @@ describe("measure's queue lines", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  // Round 64 (the round-63-estella-akekuri report point 4): an agent's measure replayed 55 base logs the lead's base
+  // measure, still running, was computing; a measure now finds such a peer ticket and waits for it.
+  it("finds the live measure tickets computing the plain entries a run lacks, and says what it does about them", () => {
+    const t = (command: string, claimed?: number): Ticket => ({ pid: 7, boot: "b", kind: "short", worktree: "lead", command, arrival: 1, ...(claimed !== undefined ? { claimed } : {}) });
+    expect(ticketAnswers("/n scripts/measure.ts --at d91f283 --queued x")).toEqual({ code: "d91f283", assume: {} });
+    expect(ticketAnswers("/n scripts/measure.ts --snapshot c1 --base b1 --assume a=x --assume b=y")).toEqual({ code: "c1", assume: { a: "x", b: "y" }, base: "b1" });
+    expect(ticketAnswers("/n scripts/measure.ts --snapshot c1 --logs 3aa6")).toBeNull();
+    expect(ticketAnswers("/n scripts/measure.ts --snapshot c1 --patch x.diff")).toBeNull();
+    expect(ticketAnswers("/n scripts/team-ab.ts --at c1")).toBeNull();
+    const sha = (ref: string) => ({ d91f283: "D".repeat(40), c1: "C".repeat(40), b1: "B".repeat(40) })[ref] ?? null;
+    const sides = [{ sha: "C".repeat(40), assume: {}, lacking: 129 }, { sha: "D".repeat(40), assume: {}, lacking: 55 }];
+    const lead = t("/n scripts/measure.ts --at d91f283", 0);
+    expect(coveringPeers([lead, t("/n scripts/measure.ts --at d91f283 --assume a=x"), t("/n scripts/measure.ts --snapshot zz --base d91f283")], sides, sha).map((p) => p.covers)).toEqual([55, 55]);
+    expect(coveringPeers([t("/n scripts/measure.ts --snapshot c1 --base d91f283")], sides, sha)[0]?.covers).toBe(184);
+    expect(coveringPeers([lead], [{ sha: "D".repeat(40), assume: {}, lacking: 0 }], sha)).toEqual([]);
+    const line = peerLines([{ ticket: lead, covers: 55 }], 184, 12 * 60_000, true)[0];
+    expect(line).toMatch(/^measure: 55 of the 184 plain entries this run lacks are being computed by lead's measure \(running; measures d91f283\), expected to end in ~12 min: waiting for it, then the answer cache is read again \(--no-wait-peer/);
+    expect(peerLines([{ ticket: lead, covers: 55 }], 184, 12 * 60_000, false)[0]).toContain("replayed here anyway (--no-wait-peer)");
+    expect(peerLines([{ ticket: lead, covers: 55 }], 184, PEER_WAIT_MAX_MS + 60_000, true)[0]).toContain("replayed here anyway: that is past PEER_WAIT_MAX_MS (90 min)");
+    expect(peerLines([], 184, 0, true)).toEqual([]);
   });
 
   it("applies a diff's hunks with their context, and refuses one whose lines aren't there", () => {

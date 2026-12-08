@@ -666,6 +666,38 @@ export function queueEstimate(kind: LockKind, label: string, now = Date.now(), e
   return { waitMs: estimateWait(order, mine, history, now), runMs: expectedMs(history, mine) };
 }
 
+/**
+ * When a live ticket is expected to end (ms from now): a running one its expected time less what it has run (30 s at
+ * least), a waiting one its start as the queue plays forward (runSchedule) plus its expected time (round 64, the
+ * round-63-estella-akekuri report point 4: a measure waits for a peer ticket computing its answers, and says how long).
+ */
+export function ticketEndsIn(order: readonly Ticket[], t: Ticket, history: readonly Past[], now = Date.now()): number {
+  if (t.claimed !== undefined) return Math.max(30_000, expectedMs(history, t) - (now - t.claimed));
+  const start = runSchedule(order, history, now).get(t);
+  return (start ?? estimateWait(order, t, history, now)) + expectedMs(history, t);
+}
+
+/** This repository's live tickets in queue order, with the lock's history; empty without a lock. */
+export function liveQueue(): { readonly order: readonly Ticket[]; readonly history: readonly Past[] } {
+  const lock = testLockFile();
+  if (!lock) return { order: [], history: [] };
+  return { order: queueOrder(liveTickets(queueDir(lock)).map((x) => x.ticket)), history: readHistory(lock) };
+}
+
+/**
+ * Waits until none of the tickets `pids` names is live any more (a dead process's ticket counts as gone: liveTickets),
+ * polling every `everyMs`, `beat` called with the ones left after each poll; resolves with the waited ms.
+ */
+export async function waitForTickets(pids: readonly number[], beat: (left: readonly Ticket[]) => void = () => {}, everyMs = CHECK_MS): Promise<number> {
+  const start = Date.now();
+  for (;;) {
+    const left = liveQueue().order.filter((t) => pids.includes(t.pid));
+    if (!left.length) return Date.now() - start;
+    beat(left);
+    await new Promise((r) => setTimeout(r, everyMs));
+  }
+}
+
 /** The history report (historyReport) of this repository's lock, for `node scripts/with-lock.ts --history [hours]`. */
 export function historyStatus(hours = 24, now = Date.now(), opts: { readonly byKind?: boolean } = {}): string {
   const lock = testLockFile() ?? join(gitCommonDir() ?? "", "efsim-tests.lock");

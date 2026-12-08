@@ -195,6 +195,13 @@
 //                       --changed or --live. Queued, a measure says first what it will replay and about how long
 //                       (costLine: the logs not kept, their CPU seconds from tests/slow/pending-costs.json over the
 //                       workers at the load now)
+//   --no-wait-peer      replay at once the answers another live measure ticket is computing. By default a measure
+//                       whose plain entries (at the code under its readings, at the base under none) a queued or
+//                       running measure ticket of a whole plain run computes too (its --at/--snapshot or --base the
+//                       same commit, the same readings) waits for that ticket to end, then reads the answer cache again
+//                       (round 64, the round-63-estella-akekuri report point 4: an agent's measure replayed 55 base
+//                       logs the lead's base measure, still running, was computing); it says how many and the ticket's
+//                       expected end, and doesn't wait past PEER_WAIT_MAX_MS
 //   --fresh             measure every log again, without the answer cache (scripts/answer-cache.ts, round 25: each
 //                       log's answer kept by the measured code, the fixture, the readings and the job, shared by every
 //                       worktree, so a base run any measure made before, the merge base with main for one, costs
@@ -253,7 +260,7 @@ import { threwNote } from "./code-errors.ts";
 import { editsDiff } from "./edit.ts";
 import type { EntryAnswer, HitRow, HoldsSig, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
 import { endRun, startRun } from "./runstate.ts";
-import { liveTickets, measuredCommits, queueDir, queueEstimate, repointTicket, runLockedAsync, testLockFile, type Ticket } from "./testlock.ts";
+import { liveQueue, liveTickets, measuredCommits, queueDir, queueEstimate, repointTicket, runLockedAsync, testLockFile, ticketEndsIn, waitForTickets, type Ticket } from "./testlock.ts";
 import { movedLogTestLines } from "./test-inputs.ts";
 import { answerCache, commitAnswerCache, commitBlobs, treeCodeKey, type AnswerCache } from "./answer-cache.ts";
 import { applyFileHunks, diffSections, totalsOnly, totalsOnlyOf, treeSources, workerCallerTexts } from "./measure-totals.ts";
@@ -477,6 +484,7 @@ export function measureOptions(argv: readonly string[]) {
       "logs-moved-by": { type: "string" },
       "moved-logs": { type: "string" },
       "totals-job": { type: "boolean", default: true },
+      "wait-peer": { type: "boolean", default: true },
     },
     allowNegative: true,
   });
@@ -1805,6 +1813,67 @@ export function queuedCostLines(argv: readonly string[], routes: readonly Varian
   const [load, cores] = [loadavg()[0] ?? 0, cpus().length];
   const pass = keys.reduce((s, k) => s + (cost.get(k) ?? 5), 0);
   return [costLine({ code: atCode.length, base: atBase ? atBase.length : null }, seconds, workers, load, cores, extra), ...(variants ? variantCostLine(routes, keys.length, pass, workers, load, cores) : [])];
+}
+
+/**
+ * The plain entries a measure ticket's command computes (round 64, the round-63-estella-akekuri report point 4): every
+ * log at its code (`--at`, else `--snapshot`) under its `--assume` readings, and at its `--base` under none; null for a
+ * ticket that isn't such a whole run (a subset of the logs, its code patched, the plain tree skipped).
+ */
+export function ticketAnswers(command: string): { readonly code: string; readonly assume: Readonly<Record<string, string>>; readonly base?: string } | null {
+  if (!/\bmeasure\.ts\b/.test(command)) return null;
+  const words = command.split(/\s+/);
+  const has = (name: string) => words.some((w) => w === `--${name}` || w.startsWith(`--${name}=`));
+  if (["logs", "with", "enemy", "several-targets", "changed", "split", "patch", "set", "live", "plain-from", "no-plain", "moved-logs"].some(has)) return null;
+  const arg = (name: string) => {
+    const i = words.indexOf(`--${name}`);
+    return i < 0 ? undefined : words[i + 1];
+  };
+  const code = arg("at") ?? arg("snapshot");
+  if (!code) return null;
+  const assume: Record<string, string> = {};
+  for (const [i, w] of words.entries()) {
+    if (w !== "--assume") continue;
+    const [id, r] = (words[i + 1] ?? "").split("=");
+    if (id && r) assume[id] = r;
+  }
+  const base = arg("base");
+  return { code, assume, ...(base !== undefined ? { base } : {}) };
+}
+
+/** One side of a run's plain entries the answer cache lacks: its commit, readings and how many entries. */
+export interface LackingSide {
+  readonly sha: string;
+  readonly assume: Readonly<Record<string, string>>;
+  readonly lacking: number;
+}
+
+/**
+ * The live measure tickets computing entries this run lacks (ticketAnswers against `sides`; `sha` resolves a ticket's
+ * ref to a full commit, null when git doesn't know it), each with how many of the lacking entries it computes.
+ */
+export function coveringPeers(tickets: readonly Ticket[], sides: readonly LackingSide[], sha: (ref: string) => string | null): { readonly ticket: Ticket; readonly covers: number }[] {
+  const same = (a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+  return tickets.flatMap((ticket) => {
+    const a = ticketAnswers(ticket.command);
+    if (!a) return [];
+    const theirs = [{ sha: sha(a.code), assume: a.assume }, ...(a.base !== undefined ? [{ sha: sha(a.base), assume: {} }] : [])];
+    const covers = sides.filter((s) => s.lacking > 0 && theirs.some((t) => t.sha === s.sha && same(t.assume, s.assume))).reduce((n, s) => n + s.lacking, 0);
+    return covers ? [{ ticket, covers }] : [];
+  });
+}
+
+/** The longest a measure waits for a peer ticket (its expected end, ms): past it, it replays at once and says so. */
+export const PEER_WAIT_MAX_MS = 90 * 60_000;
+
+/** The queue-time line on the peers computing a run's lacking answers: what it does about them (wait, or not and why). */
+export function peerLines(peers: readonly { readonly ticket: Ticket; readonly covers: number }[], lacking: number, endsInMs: number, wait: boolean): string[] {
+  if (!peers.length) return [];
+  const covers = Math.min(lacking, peers.reduce((n, p) => n + p.covers, 0));
+  const who = peers.map((p) => `${p.ticket.worktree}'s measure (${p.ticket.claimed !== undefined ? "running" : "queued"}; ${measuredCommits(p.ticket.command) ?? "its code"})`).join(" and ");
+  const eta = `expected to end in ~${Math.max(1, Math.round(endsInMs / 60_000))} min`;
+  const what = !wait ? "replayed here anyway (--no-wait-peer)" : endsInMs > PEER_WAIT_MAX_MS ? `replayed here anyway: that is past PEER_WAIT_MAX_MS (${PEER_WAIT_MAX_MS / 60_000} min)` : "waiting for it, then the answer cache is read again (--no-wait-peer replays them at once)";
+  return [`measure: ${covers} of the ${lacking} plain entries this run lacks are being computed by ${who}, ${eta}: ${what}`];
 }
 
 /** How many logs' entries differ between two snapshot sets (the keys of either). */
@@ -3704,6 +3773,36 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     // report point 4: a 2-log measure waited 5 min in the queue for a 3 s run): smallMeasure says when.
     // A run whose answers are kept already (scripts/answer-cache.ts; round 25: a measure again after a docs or probe
     // commit, or of a scripts-only change, waited the queue for seconds of work): keptMeasure says when.
+    // A peer ticket computing this run's lacking answers (round 64): wait for it, then the cache is read again below.
+    if (!smallMeasure(args) && !args.includes("--fresh")) {
+      try {
+        const plan = cachePlan(args);
+        if (plan) {
+          const shaOf = (ref: string) => {
+            const r = spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" });
+            return r.status === 0 ? r.stdout.trim() : null;
+          };
+          const count = (cache: AnswerCache) => plan.entries.filter((j) => !cache.has(j)).length;
+          const sides: LackingSide[] = [{ sha: shaOf(plan.code) ?? plan.code, assume: parseReadings(plan.values.assume), lacking: count(plan.codeCache) }, ...(plan.baseCache && plan.base !== undefined ? [{ sha: shaOf(plan.base) ?? plan.base, assume: {}, lacking: count(plan.baseCache) }] : [])];
+          const { order, history } = liveQueue();
+          const peers = coveringPeers(order, sides, shaOf);
+          if (peers.length) {
+            const endsIn = Math.max(...peers.map((p) => ticketEndsIn(order, p.ticket, history)));
+            const wait = !args.includes("--no-wait-peer") && endsIn <= PEER_WAIT_MAX_MS;
+            for (const l of peerLines(peers, sides.reduce((n, s) => n + s.lacking, 0), endsIn, !args.includes("--no-wait-peer"))) process.stderr.write(l + "\n");
+            if (wait) {
+              let beats = 0;
+              const waited = await waitForTickets(peers.map((p) => p.ticket.pid), (left) => {
+                if (++beats % 6 === 0) process.stderr.write(`measure: still waiting for ${left.map((t) => `${t.worktree}'s measure (${t.claimed !== undefined ? "running" : "queued"})`).join(", ")}\n`);
+              });
+              process.stderr.write(`measure: the peer measure ended after ${Math.round(waited / 60_000)} min: reading the answer cache again\n`);
+            }
+          }
+        }
+      } catch (e) {
+        process.stderr.write(`measure: the queue's peer measures weren't checked (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+      }
+    }
     let kept: string | null = null;
     try {
       kept = smallMeasure(args) ? null : keptMeasure(args);
