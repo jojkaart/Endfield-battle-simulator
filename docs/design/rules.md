@@ -432,6 +432,24 @@ and on fresh seeds 1001… (`--fresh`, default 32), where a list found or
 judged on seeds 1–k isn't biased up. A gain written in the docs should
 come from fresh seeds.
 
+Several lists are `efsim rules <scenario> <a> <b>…` (rules.ts
+`rulesTable`, round 60): 32 common seeds from 1001 on both starts, one
+batch, each list paired against the first. Round 62 (the round-61-teams
+report point 1: a reading's cost to a list and gear loadouts on one list
+took a scratch harness over `runRulesJobs` each round) made it a case
+grid: `--variant <id>=<r>[,…]` (repeatable) plays every list under each
+variant's readings too, `--scenario-variant <file>` (repeatable) on that
+scenario too (a gear loadout `efsim gear --out` wrote; its second start
+its own `-zero` companion, else it with the second start's start energy,
+`variantSecondStart`), each case paired against the first (the first
+list, plain, on the given scenario) on the same seeds and starts
+(`caseGrid`); one list with a `--variant` is the list against itself.
+`--json` writes a header record and a `TableCaseRecord` per case (each
+start's per-seed sustained DPS, the objective's, the paired change), so
+a later step pairs them again without replaying; with one list and no
+variant, `--json` is the plain report's `RulesRecord`, which
+scripts/team-ab.ts reads (its text only for an older base).
+
 **Results** (sustained DPS over 300 s, 0.3 s delay, 32 fresh seeds
 1001–1032, common random numbers, the fixed driver (one start check and
 event stepping, 2026-11-16); the 10-seed numbers before the fixes are

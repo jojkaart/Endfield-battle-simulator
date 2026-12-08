@@ -35,8 +35,7 @@ import {
   type TimelineScenario,
 } from "@efsim/engine";
 import { num, pct, signedPct, table } from "./format.ts";
-import { alternatives, gainText, holds, underAssume, verdict } from "./assume.ts";
-import { paired } from "./diagnose.ts";
+import { alternatives, gainText, holds, underAssume, verdict } from "./assume.ts";import { paired } from "./diagnose.ts";
 import { defaultWorkers, runRulesJobs, type RulesJob, type RulesResult } from "./rulespool.ts";
 import { codeProvenance } from "./provenance.ts";
 
@@ -476,6 +475,67 @@ export interface TableRow {
   readonly list: RuleList;
   /** `--priorities`: the team's combo priority order this row plays (TimelineScenario.comboPriority). */
   readonly comboPriority?: readonly string[];
+  /** `--variant`: readings this row plays under, on top of the scenario's (underAssume). */
+  readonly assume?: Readonly<Record<string, string>>;
+  /** `--scenario-variant`: the scenario this row plays in place of the given one, and its second start (with `also`). */
+  readonly scenario?: TimelineScenario;
+  readonly alsoScenario?: TimelineScenario;
+  /** The case's parts, for `--json`: the list's label, the variant's readings, the scenario variant's file. */
+  readonly parts?: { readonly list: string; readonly variant?: string; readonly scenario?: string };
+}
+
+/**
+ * The cases of a grid (round 62, the round-61-teams report point 1: a list's cost under a reading and gear loadouts
+ * against each other on one list took a scratch harness over runRulesJobs each round): every list on the given
+ * scenario and each scenario variant, each plain and under each variant's readings; lists outer, then scenarios, then
+ * readings, so the first case is the first list, plain, on the given scenario.
+ */
+export function caseGrid(lists: readonly TableRow[], scenarios: readonly { readonly label: string; readonly scenario: TimelineScenario; readonly alsoScenario?: TimelineScenario }[], variants: readonly { readonly label: string; readonly assume: Readonly<Record<string, string>> }[]): TableRow[] {
+  return lists.flatMap((l) =>
+    [null, ...scenarios].flatMap((s) =>
+      [null, ...variants].map((v): TableRow => ({
+        ...l,
+        label: `${l.label}${s ? ` on ${s.label}` : ""}${v ? ` under ${v.label}` : ""}`,
+        ...(s ? { scenario: s.scenario, ...(s.alsoScenario ? { alsoScenario: s.alsoScenario } : {}) } : {}),
+        ...(v ? { assume: v.assume } : {}),
+        parts: { list: l.label, ...(v ? { variant: v.label } : {}), ...(s ? { scenario: s.label } : {}) },
+      })),
+    ),
+  );
+}
+
+/**
+ * A scenario variant's second start (`--scenario-variant` with a second start): its own zero-energy companion when the
+ * caller found one, else the variant with the second start's start energy (a gear loadout `efsim gear --out` wrote
+ * keeps its scenario's full bars; the companion differs from it in startEnergy alone).
+ */
+export function variantSecondStart(variant: TimelineScenario, second: TimelineScenario): TimelineScenario {
+  const { startEnergy: _own, ...rest } = variant;
+  return second.startEnergy ? { ...rest, startEnergy: second.startEnergy } : rest;
+}
+
+/** One case of `efsim rules … --json` with several lists: each start's per-seed sustained DPS and the paired change against case 1. */
+export interface TableCaseRecord {
+  readonly kind: "rules-case";
+  readonly index: number;
+  readonly label: string;
+  readonly list: string;
+  readonly variant?: string;
+  readonly scenario?: string;
+  readonly comboPriority?: readonly string[];
+  readonly complexity: number;
+  /** Per start (the given one first), each seed's sustained DPS, seeds firstSeed…. */
+  readonly perSeed: readonly (readonly number[])[];
+  readonly means: readonly number[];
+  /** With two starts: the objective's per-seed values (startsObjective). */
+  readonly objective?: readonly number[];
+  /** Against case 1 (absent on it): per start, and on the objective with two starts. */
+  readonly paired?: { readonly byStart: readonly PairedRecord[]; readonly objective?: PairedRecord };
+}
+export interface PairedRecord {
+  readonly gain: number;
+  readonly se: number;
+  readonly verdict: "gain" | "loss" | "noise";
 }
 
 export interface TableOptions {
@@ -488,6 +548,8 @@ export interface TableOptions {
   /** A second start (the zero-energy companion): the objective across starts is then each row's verdict. */
   readonly also?: { readonly scenario: TimelineScenario; readonly label: string };
   readonly workers?: number;
+  /** JSON lines in place of the table: a header record, then a TableCaseRecord per row. */
+  readonly json?: boolean;
   readonly progress?: (line: string) => void;
 }
 
@@ -499,10 +561,12 @@ export const orders = (xs: readonly string[]): string[][] => (xs.length <= 1 ? [
  * seeds, on the given start and the second one, in one batch (round 60, the round-57-teams report point 1: every team
  * decision was "is list B better than A under the objective across starts?", each a hand-written scorer and a lock
  * ticket): per list and start the mean (sd), the objective across starts (the mean of the starts per seed), and the
- * paired change ± standard error against the first row, by start and on the objective, in `--compare`'s words.
+ * paired change ± standard error against the first row, by start and on the objective, in `--compare`'s words. A row
+ * may carry readings and a scenario of its own (caseGrid: `--variant`, `--scenario-variant`), and `json` gives the
+ * per-seed rows as records for a later step to pair again without replaying.
  */
 export async function rulesTable(data: GameData, scenario: TimelineScenario, rows: readonly TableRow[], options: TableOptions = {}): Promise<string> {
-  if (rows.length < 2) throw new Error("rules with several lists: give at least two (or one with --priorities)");
+  if (rows.length < 2) throw new Error("rules with several lists: give at least two (or one with --priorities, --variant or --scenario-variant)");
   const seconds = options.seconds ?? RULES_SECONDS;
   const reaction = options.reactionSeconds ?? POLICY_REACTION_SECONDS;
   const seeds = options.seeds ?? 32;
@@ -514,13 +578,37 @@ export async function rulesTable(data: GameData, scenario: TimelineScenario, row
   // Columns and paired lines name a start by its number; the header line says which is which.
   const startName = (s: number) => (starts.length > 1 ? `start ${s + 1}` : "");
   const resolved = rows.map((r) => ({ ...r, list: resolveRuleList(data, team, r.list) }));
-  const jobs = resolved.flatMap((r) => starts.flatMap((st) => seedRuns(data, rulesFight({ ...st.scenario, ...(r.comboPriority ? { comboPriority: [...r.comboPriority] } : {}) }, seconds), r.list, reaction, seeds, first)));
-  options.progress?.(`rules: ${rows.length} lists × ${starts.length} start${starts.length === 1 ? "" : "s"} × ${seeds} seeds = ${jobs.length} runs on ${workers} worker${workers === 1 ? "" : "s"}`);
+  // A row's own scenario (a scenario variant) on each start, its combo priority order and readings over it.
+  const rowStart = (r: TableRow, s: number, st: (typeof starts)[number]) => underAssume({ ...((s === 0 ? r.scenario : r.alsoScenario) ?? st.scenario), ...(r.comboPriority ? { comboPriority: [...r.comboPriority] } : {}) }, r.assume ?? {});
+  const jobs = resolved.flatMap((r) => starts.flatMap((st, s) => seedRuns(data, rulesFight(rowStart(r, s, st), seconds), r.list, reaction, seeds, first)));
+  options.progress?.(`rules: ${rows.length} ${rows.some((r) => r.parts) ? "cases" : "lists"} × ${starts.length} start${starts.length === 1 ? "" : "s"} × ${seeds} seeds = ${jobs.length} runs on ${workers} worker${workers === 1 ? "" : "s"}`);
   const res = await runRulesJobs(data, jobs, workers);
   // Per row, per start: each seed's sustained DPS.
   const dps = resolved.map((_, i) => starts.map((_s, s) => res.slice((i * starts.length + s) * seeds, (i * starts.length + s + 1) * seeds).map((x) => x.sustainedDps)));
   const objective = dps.map((per) => startsObjective(per));
   const assumed = Object.entries(scenario.options.assume ?? {});
+  if (options.json) {
+    const rec = (m: { gain: number; se: number }): PairedRecord => ({ gain: m.gain, se: m.se, verdict: verdict(m) });
+    const head = { kind: "rules-table", team, seconds, reaction, firstSeed: first, seeds, starts: starts.map((s) => s.label), assume: Object.fromEntries(assumed), code: codeProvenance() };
+    const cases = resolved.map((r, i): TableCaseRecord => {
+      const per = dps[i] ?? [];
+      return {
+        kind: "rules-case",
+        index: i + 1,
+        label: r.label,
+        list: r.parts?.list ?? r.label,
+        ...(r.parts?.variant ? { variant: r.parts.variant } : {}),
+        ...(r.parts?.scenario ? { scenario: r.parts.scenario } : {}),
+        ...(r.comboPriority ? { comboPriority: r.comboPriority } : {}),
+        complexity: learnability(r.list).complexity,
+        perSeed: per,
+        means: per.map(mean),
+        ...(starts.length > 1 ? { objective: objective[i] ?? [] } : {}),
+        ...(i > 0 ? { paired: { byStart: starts.map((_s, s) => rec(paired(dps[0]?.[s] ?? [], per[s] ?? []))), ...(starts.length > 1 ? { objective: rec(paired(objective[0] ?? [], objective[i] ?? [])) } : {}) } } : {}),
+      };
+    });
+    return [head, ...cases].map((x) => JSON.stringify(x)).join("\n");
+  }
   const lines = [
     `Rules lists compared: ${team.map(name).join(", ")}; ${seconds} s fight; reaction ${reaction} s ± ${POLICY_JITTER * 100}%; seeds ${first}–${first + seeds - 1} common to every list${starts.length > 1 ? `; ${starts.map((s, i) => `start ${i + 1}: ${s.label}`).join(", ")}; the objective: their mean per seed` : ""}; ${codeProvenance()}${assumed.length ? `; assuming ${assumed.map(([k, v]) => `${k}=${v}`).join(", ")}` : ""}`,
     "",

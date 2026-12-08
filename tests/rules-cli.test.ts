@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { advance, apply, createContext, init, kitAssumptions, resolveRuleList, rulesFight, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
-import { orders, readRuleList, ruleListText, rulesCommand, rulesTable, type RulesRecord } from "../packages/cli/src/rules.ts";
+import { caseGrid, orders, readRuleList, ruleListText, rulesCommand, rulesTable, variantSecondStart, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
 import { readRules } from "../scripts/team-ab.ts";
 import { guidedOutList, guidedSearch, writeGuided } from "../packages/cli/src/guided.ts";
 import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
@@ -116,6 +116,20 @@ describe("efsim rules with several lists", () => {
     const team = owner.team.map((b) => b.operator);
     const p = await rulesTable(data, owner, [{ label: "own", list: l, comboPriority: team }, { label: "reversed", list: l, comboPriority: [...team].reverse() }], { seconds: 20, seeds: 1, workers: 1 });
     expect(p).toMatch(/^ {2}#2 reversed: [+-]\d/m);
+    // Round 62 (the round-61-teams report point 1): one list against itself under a reading and on a scenario variant,
+    // the cases paired against the first on the same seeds and both starts, as JSON lines.
+    const grid = caseGrid([{ label: "a", list: l }], [{ label: "same", scenario: owner, alsoScenario: variantSecondStart(owner, zero) }], [{ label: "si-haste-every-end=every-end", assume: { "si-haste-every-end": "every-end" } }]);
+    expect(grid.map((r) => r.label)).toEqual(["a", "a under si-haste-every-end=every-end", "a on same", "a on same under si-haste-every-end=every-end"]);
+    const json = (await rulesTable(data, owner, grid, { seconds: 20, seeds: 2, workers: 1, also: { scenario: zero, label: "zero" }, json: true })).split("\n").map((x) => JSON.parse(x) as TableCaseRecord);
+    expect(json.map((x) => x.kind)).toEqual(["rules-table", "rules-case", "rules-case", "rules-case", "rules-case"]);
+    const [c1, c2, c3, c4] = json.slice(1) as [TableCaseRecord, TableCaseRecord, TableCaseRecord, TableCaseRecord];
+    expect([c1.paired, c2.variant, c3.scenario, c4.list, c1.perSeed.length, c1.perSeed[0]?.length]).toEqual([undefined, "si-haste-every-end=every-end", "same", "a", 2, 2]);
+    // The given scenario as its own variant (its second start rebuilt from it with the companion's start energy): the same runs.
+    expect(c3.perSeed).toEqual(c1.perSeed);
+    expect(c3.paired?.objective).toEqual({ gain: 0, se: 0, verdict: "noise" });
+    expect(c4.perSeed).toEqual(c2.perSeed);
+    expect(variantSecondStart(owner, zero).startEnergy).toBeUndefined();
+    expect(variantSecondStart(zero, owner).startEnergy).toEqual(owner.startEnergy);
     // The fight a list plays: 300 s, no rotation (an example scenario's 60 s is its timeline's).
     expect([rulesFight(owner).durationFrames, rulesFight(owner).rotation, rulesFight(owner, 20).durationFrames]).toEqual([300 * 30, [], 20 * 30]);
   }, 120_000);
