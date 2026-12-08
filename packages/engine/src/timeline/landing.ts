@@ -9,7 +9,7 @@ import { ATK_SNAPSHOT_ZONES, combustionTickZones, type Modifier } from "../effec
 import { EngineError } from "../errors.ts";
 import { type EventSource, type GameData, type KitHit, type KitSkill, landedCountsAt, resolveApplication } from "../model.ts";
 import { type BattleEvent, causeMatches, eventMatches, type KitTrigger, triggerActionAt } from "../events.ts";
-import { evaluate } from "../expr.ts";
+import { type EvalContext, evaluate } from "../expr.ts";
 import { activeAt, resolveValue } from "../buffs.ts";
 import { applyToEnemy, type EnemyStatus, expireStatus, type HitApplication, MAX_INFLICTION_STACKS, NO_STATUS, ownHitEnemy, type StatusEvent } from "../status.ts";
 import type { LandedHit, LandingFacts, LandingInputs, PendingBurst, PendingHit, ReactionRecord, TargetLanding, TimelineContext, TimelineState } from "./state.ts";
@@ -398,17 +398,39 @@ interface LandingScope {
   readonly away: boolean;
   readonly controlled: string;
   readonly castLink: number;
+  /** The last situation landingSituation worked out, for the state and consumption it was asked for (landingMemo). */
+  readonly memo: LandingMemo;
+}
+
+/**
+ * landingSituation's last answer and landingEval's context of it: a state object is never changed, so the same state
+ * and consumption give the same situation (round 65: a landing worked out the one situation up to six times, each
+ * condition's and value's evaluation context again). The one piece of a landing that changes as it runs.
+ */
+interface LandingMemo {
+  st?: TimelineState;
+  consumed?: number | undefined;
+  situation?: Situation;
+  ec?: EvalContext | undefined;
 }
 
 /** The landing's situation in `st` (what its conditions, values and modifiers read), with what it consumed so far. */
 function landingSituation(scope: LandingScope, st: TimelineState, consumedSoFar?: number): Situation {
+  const m = scope.memo;
+  if (m.situation !== undefined && m.st === st && m.consumed === consumedSoFar) return m.situation;
   const { ctx, hit } = scope;
-  return { ...situationAt(ctx, hit.operator, st, hit.frame, consumedSoFar), controlled: scope.controlled, castLink: scope.castLink, ...(hit.eventCount !== undefined ? { eventCount: hit.eventCount } : {}) };
+  const situation: Situation = { ...situationAt(ctx, hit.operator, st, hit.frame, consumedSoFar), controlled: scope.controlled, castLink: scope.castLink, ...(hit.eventCount !== undefined ? { eventCount: hit.eventCount } : {}) };
+  m.st = st;
+  m.consumed = consumedSoFar;
+  m.situation = situation;
+  m.ec = undefined;
+  return situation;
 }
 
 /** The landing's evaluation context in `st` (KitHit / KitApplication / buff `if`s and values). */
-function landingEval(scope: LandingScope, st: TimelineState, consumedSoFar: number) {
-  return evalContext(scope.ctx.data, scope.build, scope.panel, scope.hit.skillId, landingSituation(scope, st, consumedSoFar));
+function landingEval(scope: LandingScope, st: TimelineState, consumedSoFar: number): EvalContext {
+  const situation = landingSituation(scope, st, consumedSoFar);
+  return (scope.memo.ec ??= evalContext(scope.ctx.data, scope.build, scope.panel, scope.hit.skillId, situation));
 }
 
 /**
@@ -582,14 +604,15 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
   // too (below); one without an entry lands on the target hit last.
   const targets = landingTargetsOf(ctx, hit, kitHit.events);
   if (targets?.[0] !== undefined) st = onTarget(st, targets[0]);
-  st = { ...st, enemy: expireStatus(st.enemy, hit.frame) };
+  const enemyNow = expireStatus(st.enemy, hit.frame);
+  if (enemyNow !== st.enemy) st = { ...st, enemy: enemyNow };
   const panel = panelAt(ctx, hit.operator, hit.frame);
   // Its situation as it lands, before its own effects: whether it happens (KitHit.if) and its extra scale.
   // Who counts as controlled is who was when its skill was cast.
   const controlled = hit.controlledAtCast ?? st.controlled;
   // The Link stacks its cast used (castLink; a triggered hit is of no cast: 0).
   const castLink = castIndex !== undefined ? (st.casts[castIndex]?.link ?? 0) : 0;
-  const scope: LandingScope = { ctx, hit, kitHit, kind, build, panel, castIndex, late, away, controlled, castLink };
+  const scope: LandingScope = { ctx, hit, kitHit, kind, build, panel, castIndex, late, away, controlled, castLink, memo: {} };
   const before = landingSituation(scope, st);
   const buffsAtLanding = st.buffs;
   const happens = (h: PendingHit) => {

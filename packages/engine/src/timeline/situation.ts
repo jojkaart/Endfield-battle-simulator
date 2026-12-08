@@ -5,7 +5,7 @@ import type { Build } from "../build.ts";
 import { activeModifiers, decide, evalContext, type Situation, skillValue } from "../damage.ts";
 import { type Modifier, SNAPSHOT_ZONES, type Zone, zoneSum } from "../effects.ts";
 import type { EventSource, GameData } from "../model.ts";
-import type { BattleEvent, BuffCategory } from "../events.ts";
+import type { BattleEvent } from "../events.ts";
 import { type EvalContext, evaluate, type Predicate } from "../expr.ts";
 import type { StatPanel } from "../stats.ts";
 import { activeAt, type ActiveBuff, buffAttr, buffModifiers, reaches } from "../buffs.ts";
@@ -95,7 +95,7 @@ export function situationAt(ctx: TimelineContext, operator: string, st: Timeline
   const enemyModifiers: Modifier[] = [];
   const enemyGameBuffs = new Set<string>();
   const operatorModifiers: Modifier[] = [];
-  const operatorBuffs: { readonly categories: readonly BuffCategory[]; readonly gameBuff?: string }[] = [];
+  const operatorBuffs: ActiveBuff[] = [];
   for (const b of st.buffs) {
     if (!activeAt(b, frame)) continue;
     if (b.target === "enemy") {
@@ -103,7 +103,7 @@ export function situationAt(ctx: TimelineContext, operator: string, st: Timeline
       if (b.gameBuff) enemyGameBuffs.add(b.gameBuff);
     } else if (b.cast === undefined && reaches(b, operator)) {
       for (const m of b.modifiers) operatorModifiers.push(m);
-      operatorBuffs.push({ categories: b.categories ?? [], ...(b.gameBuff ? { gameBuff: b.gameBuff } : {}) });
+      operatorBuffs.push(b);
     }
   }
   const staggered = isStaggered(st, frame);
@@ -126,6 +126,7 @@ export function situationAt(ctx: TimelineContext, operator: string, st: Timeline
     ...(consumed !== undefined ? { consumed } : {}),
   };
 }
+
 
 /** The `buffActive` predicate: one of the operator's own kit buffs (not one a cast holds) is active. */
 function ownBuffActive(st: TimelineState, operator: string, frame: number, id: string): boolean {
@@ -152,7 +153,8 @@ export function decideAt(ctx: TimelineContext, operator: string, st: TimelineSta
 
 /**
  * evalContext(ctx.data, build, panelAt(…), skillId, situationAt(ctx, operator, st, frame)) as a class whose situation
- * fields are getters, each computed when read (and kept). Only for decideAt: never spread or stored.
+ * fields are getters, each computed when read (and kept). Only for decideAt and a trigger situation's `eventOperator`
+ * (read whole by an eventOperator predicate): never spread or stored.
  */
 class LazyContext implements EvalContext {
   readonly data: GameData;
@@ -233,8 +235,8 @@ class LazyContext implements EvalContext {
     return this.buffsReaching().flatMap((b) => b.modifiers);
   }
 
-  get operatorBuffs(): readonly { readonly categories: readonly BuffCategory[]; readonly gameBuff?: string }[] {
-    return this.buffsReaching().map((b) => ({ categories: b.categories ?? [], ...(b.gameBuff ? { gameBuff: b.gameBuff } : {}) }));
+  get operatorBuffs(): readonly ActiveBuff[] {
+    return this.buffsReaching();
   }
 
   get currentAction(): { readonly kind: SkillType | "none"; readonly beforeExclusive: boolean } | null {
@@ -249,6 +251,28 @@ class LazyContext implements EvalContext {
 
   skillValue(skill: string, key: string): number {
     return skillValue(this.data, this.panel, this.build, skill, key);
+  }
+}
+
+/** triggerSituation's fields beyond situationAt's, on a LazyContext (triggerCheckContext). */
+class TriggerContext extends LazyContext {
+  readonly eventCount: number;
+  readonly castLink: number;
+  readonly eventRemaining?: number;
+  readonly eventRecorded?: number;
+  readonly eventOperator?: EvalContext;
+
+  constructor(ctx: TimelineContext, owner: string, st: TimelineState, e: BattleEvent, skillId: string) {
+    super(ctx, owner, st, e.frame, skillId);
+    this.eventCount = eventCountOf(e);
+    // The Link stacks the event's cast used (a hit's, a status event's, a cast's own); 0 for an event of no cast.
+    const cast = e.type === "hit" || e.type === "status" || e.type === "cast" ? e.cast : undefined;
+    this.castLink = cast !== undefined ? (st.casts[cast]?.link ?? 0) : 0;
+    if (e.type === "buffEnded") {
+      this.eventRemaining = e.remaining / FPS;
+      if (e.recorded !== undefined) this.eventRecorded = e.recorded;
+    }
+    if (ctx.builds.has(e.operator)) this.eventOperator = new LazyContext(ctx, e.operator, st, e.frame, "");
   }
 }
 
@@ -322,12 +346,23 @@ export function statusTweaks(ctx: TimelineContext, st: TimelineState, operator: 
 
 /** What a trigger's predicates and values see: its owner's situation, and the context of the operator who caused the event. */
 export function triggerSituation(ctx: TimelineContext, owner: string, st: TimelineState, e: BattleEvent, consumed?: number): Situation {
-  const cause = ctx.builds.get(e.operator);
-  const eventOperator = cause ? evalContext(ctx.data, cause, panelAt(ctx, e.operator, e.frame), "", situationAt(ctx, e.operator, st, e.frame)) : undefined;
+  // The cause's context is read only by an `eventOperator` predicate (expr.ts test), which takes it whole and never
+  // spreads it: a LazyContext, its situation worked out only as such a predicate reads it (round 65: an eager
+  // situationAt for every trigger context was half of triggerSituation).
+  const eventOperator = ctx.builds.has(e.operator) ? new LazyContext(ctx, e.operator, st, e.frame, "") : undefined;
   // The Link stacks the event's cast used (a hit's, a status event's, a cast's own); 0 for an event of no cast.
   const cast = e.type === "hit" || e.type === "status" || e.type === "cast" ? e.cast : undefined;
   const castLink = cast !== undefined ? (st.casts[cast]?.link ?? 0) : 0;
   return { ...situationAt(ctx, owner, st, e.frame, consumed), eventCount: eventCountOf(e), castLink, ...(e.type === "buffEnded" ? { eventRemaining: e.remaining / FPS, ...(e.recorded !== undefined ? { eventRecorded: e.recorded } : {}) } : {}), ...(eventOperator ? { eventOperator } : {}) };
+}
+
+/**
+ * What a trigger's `if`, chance and cooldown are judged in (runTriggers): evalContext(…, triggerSituation(ctx, owner,
+ * st, e)) for the trigger's skill, its situation's fields computed only as they are read (round 65: an eager situation
+ * per firing). A LazyContext: it never leaves runTriggers (never spread or stored).
+ */
+export function triggerCheckContext(ctx: TimelineContext, owner: string, st: TimelineState, e: BattleEvent, skillId: string): EvalContext {
+  return new TriggerContext(ctx, owner, st, e, skillId);
 }
 
 /** What an event was, for applications that repeat it: an infliction applied, consumed or burst, or a physical status. */

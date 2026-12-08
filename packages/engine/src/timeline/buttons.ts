@@ -7,7 +7,7 @@
 // sequence 2) is on the button while that window is open.
 
 import { activeAt } from "../buffs.ts";
-import type { GameData, KitSkill } from "../model.ts";
+import type { GameData, KitSkill, OperatorKit } from "../model.ts";
 import type { TimelineContext, TimelineState } from "./state.ts";
 import { ownWindowSkills, skillAvailable, windowKey, windowOpen } from "./timing.ts";
 
@@ -22,13 +22,28 @@ export function nextBasics(data: GameData, state: TimelineState, operator: strin
   for (const c of chain ? [chain, ...(chain.alternatives ?? [])] : []) if (c.until >= state.frame) out.add(c.skill);
   // What a buff maps the attack input to (KitBuff.basicAttack), while it's active.
   for (const b of state.buffs) if (b.basicAttack && b.owner === operator && b.cast === undefined && activeAt(b, state.frame)) out.add(b.basicAttack);
-  for (const s of data.kits.operators[operator]?.skills ?? []) {
-    // Basic attacks that start a chain, and finishers (castable only on a Staggered enemy, while the input isn't an
-    // enhanced basic attack: timing.ts enhancedBasic).
-    const spec = data.skills[s.skillId]?.timing?.specification;
-    if (s.kind === "basic" && ((!s.chainStep && spec === 1) || spec === 8)) out.add(s.skillId);
-  }
+  for (const id of chainHeads(data, operator)) out.add(id);
   return [...out];
+}
+
+/** Per kit and game data: chainHeads' list (fixed; round 65: worked out at every frame the rule driver visits). */
+const chainHeadsCache = new WeakMap<OperatorKit, { readonly data: GameData; readonly heads: readonly string[] }>();
+
+/**
+ * An operator's basic attacks that start a chain, and finishers (castable only on a Staggered enemy, while the input
+ * isn't an enhanced basic attack: timing.ts enhancedBasic), in kit order.
+ */
+function chainHeads(data: GameData, operator: string): readonly string[] {
+  const kit = data.kits.operators[operator];
+  if (kit === undefined) return [];
+  const kept = chainHeadsCache.get(kit);
+  if (kept !== undefined && kept.data === data) return kept.heads;
+  const heads = kit.skills.filter((s) => {
+    const spec = data.skills[s.skillId]?.timing?.specification;
+    return s.kind === "basic" && ((!s.chainStep && spec === 1) || spec === 8);
+  }).map((s) => s.skillId);
+  chainHeadsCache.set(kit, { data, heads });
+  return heads;
 }
 
 /** The controlled operator's dive (its landing skill, when its kit has it: a jump, then the plunge). */

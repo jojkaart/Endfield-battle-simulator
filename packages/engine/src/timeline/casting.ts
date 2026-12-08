@@ -119,8 +119,8 @@ function landedCounts(ctx: TimelineContext, st: TimelineState, skill: KitSkill, 
 const sameSkills = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
 /** A cast's jumps and ends: the unconditional ones, and conditional ones whose kit condition holds at the cast. */
-function castJumps(timing: SkillTiming, skill: KitSkill, ec: EvalContext, operator: string, cast: number, frame: number): PendingJump[] {
-  const taken = timing.jumps.filter((j) => !j.conditional || skill.jumps?.some((k) => k.at === j.at && (k.to === undefined || k.to === j.to) && !k.off && (k.if === undefined || decide(k.if, ec))));
+function castJumps(timing: SkillTiming, skill: KitSkill, ec: () => EvalContext, operator: string, cast: number, frame: number): PendingJump[] {
+  const taken = timing.jumps.filter((j) => !j.conditional || skill.jumps?.some((k) => k.at === j.at && (k.to === undefined || k.to === j.to) && !k.off && (k.if === undefined || decide(k.if, ec()))));
   const of = { kind: "jump", clock: { operator }, cast: { operator, index: cast }, operator } as const;
   return [
     ...taken.map((j) => ({ ...of, frame: frame + j.at, from: j.at, to: j.to })),
@@ -302,7 +302,12 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
   const castRef = { operator, index: castIndex };
   // A hit's `if` is judged as it lands (it may depend on what the skill itself does first); only its stack requirement is the cast's.
   // A count that's a value is judged here, before the cast uses stacks up.
-  const countEc = () => evalContext(ctx.data, ctx.builds.get(operator) as Build, panel, skill.skillId, { ...situationAt(ctx, operator, s, frame), ...castSituation });
+  // The cast frame's situation, worked out once and only where a value count, a conditional jump or window reads it
+  // (round 65: an eager situationAt at every cast for the jumps, and one per hit of a value count).
+  let castFrameSituation: Situation | undefined;
+  const situationThen = () => (castFrameSituation ??= situationAt(ctx, operator, s, frame));
+  let countEcKept: EvalContext | undefined;
+  const countEc = () => (countEcKept ??= evalContext(ctx.data, ctx.builds.get(operator) as Build, panel, skill.skillId, { ...situationThen(), ...castSituation }));
   for (const h of skill.hits.filter((x) => !x.requires || inRange(x.requires))) {
     const frames = typeof h.count === "number" ? (h.frames ?? Array.from({ length: h.count }, () => 0)) : landingFrames(h, evaluate(h.count, countEc()));
     frames.forEach((f, i) =>
@@ -398,13 +403,14 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
     };
   }
   // A conditional jump reads the situation at the cast, the enemy's state included (Arclight's battle skill on an Electrified target).
-  const jumpEc = evalContext(ctx.data, ctx.builds.get(operator) as Build, panel, skill.skillId, { ...situationAt(ctx, operator, s, frame), ...castSituation, castLink: linkUsed });
+  let jumpEcKept: EvalContext | undefined;
+  const jumpEc = () => (jumpEcKept ??= evalContext(ctx.data, ctx.builds.get(operator) as Build, panel, skill.skillId, { ...situationThen(), ...castSituation, castLink: linkUsed }));
   const planned = castJumps(full.timing, skill, jumpEc, operator, castIndex, frame);
   // Hits with a random landed count: which of their planned landings land (or each at the expected count).
   const landed = landedCounts(ctx, next, skill, pending, beside ? [] : planned, operator, castIndex);
   next = landed.state;
   // Its conditional windows open at this cast (KitSkill.windows), judged as its jumps are.
-  const openWindows = full.timing.windows.flatMap((w, i) => (w.conditional && skill.windows?.some((k) => k.from === w.from && (k.skills === undefined || sameSkills(k.skills, w.skills)) && (!k.if || decide(k.if, jumpEc))) ? [i] : []));
+  const openWindows = full.timing.windows.flatMap((w, i) => (w.conditional && skill.windows?.some((k) => k.from === w.from && (k.skills === undefined || sameSkills(k.skills, w.skills)) && (!k.if || decide(k.if, jumpEc()))) ? [i] : []));
   // The SP at the cast (the state may be at an earlier frame: a cast inside an advance), regenerated to it and capped.
   const spAtCast = spAt(s, frame);
   const cast: TimelineState = {

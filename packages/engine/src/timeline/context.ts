@@ -180,8 +180,33 @@ export function skillGroup(ctx: TimelineContext, operator: string, skillId: stri
   return g;
 }
 
-/** SP cost and cooldown frames of a skill at the operator's level, and its timing. */
-export function skillCosts(ctx: TimelineContext, operator: string, skillId: string, frame: number) {
+/** Per context, operator and skill: skillCosts' answer for the panel it was read on (it reads the frame only through the panel). */
+const skillCostsCache = new WeakMap<TimelineContext, Map<string, Map<string, { readonly panel: StatPanel; readonly costs: SkillCosts }>>>();
+
+/** What skillCosts gives. */
+export type SkillCosts = ReturnType<typeof skillCostsOf>;
+
+/**
+ * SP cost and cooldown frames of a skill at the operator's level, and its timing; kept per context, operator, skill and
+ * panel (round 65: worked out again for every start check, about 3% of a rule run's allocations). Never changed by a
+ * caller (a cast's own costs are a copy).
+ */
+export function skillCosts(ctx: TimelineContext, operator: string, skillId: string, frame: number): SkillCosts {
+  // An operator without a panel: the errors in their own order (an unknown skill before the panel's).
+  if (!ctx.panels.has(operator)) return skillCostsOf(ctx, operator, skillId, frame);
+  let byOperator = skillCostsCache.get(ctx);
+  if (byOperator === undefined) skillCostsCache.set(ctx, (byOperator = new Map()));
+  let bySkill = byOperator.get(operator);
+  if (bySkill === undefined) byOperator.set(operator, (bySkill = new Map()));
+  const panel = panelAt(ctx, operator, frame);
+  const kept = bySkill.get(skillId);
+  if (kept !== undefined && kept.panel === panel) return kept.costs;
+  const costs = skillCostsOf(ctx, operator, skillId, frame);
+  bySkill.set(skillId, { panel, costs });
+  return costs;
+}
+
+function skillCostsOf(ctx: TimelineContext, operator: string, skillId: string, frame: number) {
   const build = ctx.builds.get(operator) as Build;
   const skill = ctx.data.skills[skillId];
   if (!skill) throw new EngineError(`unknown skill ${skillId}`);

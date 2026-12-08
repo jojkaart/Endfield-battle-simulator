@@ -190,8 +190,19 @@ export function skillValue(data: GameData, panel: StatPanel, build: Build, skill
   return value;
 }
 
+/** panelModifiers' answer per panel (a panel is never changed; round 65: worked out again for every hit, a hit's 2%). */
+const panelModifiersCache = new WeakMap<StatPanel, { readonly data: GameData; readonly mods: readonly Modifier[] }>();
+
 /** The stat panel as modifiers: every damage-relevant attribute total. */
-export function panelModifiers(data: GameData, panel: StatPanel): Modifier[] {
+export function panelModifiers(data: GameData, panel: StatPanel): readonly Modifier[] {
+  const kept = panelModifiersCache.get(panel);
+  if (kept !== undefined && kept.data === data) return kept.mods;
+  const mods = panelModifiersOf(data, panel);
+  panelModifiersCache.set(panel, { data, mods });
+  return mods;
+}
+
+function panelModifiersOf(data: GameData, panel: StatPanel): Modifier[] {
   const out: Modifier[] = [];
   const attrs = new Set([...Object.keys(panel.attrs).map(Number), Attr.CriticalRate, Attr.CriticalDamageIncrease]);
   for (const attr of attrs) {
@@ -254,6 +265,24 @@ export function activeModifiers(data: GameData, build: Build, panel: StatPanel, 
 }
 
 /**
+ * activeModifiers(…).filter((m) => applies(m, hit)) in one pass, without the joined list (round 65: computeDamage built
+ * it and filtered it for every hit): each `when` decided in the same order, on the same situation, then whether the
+ * modifier reaches the hit.
+ */
+function hitModifiers(data: GameData, build: Build, panel: StatPanel, options: DamageOptions, hit: HitContext): Modifier[] {
+  const out: Modifier[] = [];
+  let ec: EvalContext | undefined;
+  const take = (m: Modifier): void => {
+    if (m.when && !decide(m.when, (ec ??= evalContext(data, build, panel, "", options.modifierSituation ?? options.situation)), options.assumeUnknown, m.source)) return;
+    if (applies(m, hit)) out.push(m);
+  };
+  for (const m of panelModifiers(data, panel)) take(m);
+  for (const m of options.modifiers ?? []) take(m);
+  if (options.staggered) take(staggerModifier(data));
+  return out;
+}
+
+/**
  * ATK's attribute bonus with the attributes a hit's modifiers of zone
  * `attribute` add (points, or a percentage of the panel line: buffs'
  * Strength, Agility, Intellect, Will) to the panel's, as the stat panel
@@ -287,7 +316,8 @@ export function computeDamage(
   if (!enemyLevel) throw new EngineError(`${enemy.id} has no level ${target.level}`);
 
   const ctx: HitContext = { element: spec.element, skillType: spec.skillType, staggered: options.staggered, kind: spec.kind, ...(spec.decorations?.length ? { decorations: spec.decorations } : {}) };
-  const mods = scaleZones(activeModifiers(data, build, panel, options).filter((m) => applies(m, ctx)), spec.zoneScale);
+  const reaching = hitModifiers(data, build, panel, options, ctx);
+  const mods = spec.zoneScale?.length ? scaleZones(reaching, spec.zoneScale) : reaching;
   const sum = (zone: Zone) => zoneSum(mods, zone, ctx);
 
   const scale = spec.scaleParts.reduce((p, s) => p * s.value, 1);

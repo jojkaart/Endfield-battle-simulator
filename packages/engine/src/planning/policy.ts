@@ -576,6 +576,11 @@ interface CueEnv {
   readonly lastPress: ReadonlyMap<string, number>;
   /** The `combo` cue as seen: its icon up, whatever its place in the queue (the onset a rule's reaction delay runs from). */
   readonly iconUp?: true;
+  /**
+   * Each operator's comboIcon on this state and frame, kept while the driver reads one frame's cues (round 65: an icon
+   * rule's cue is read twice, with the icon up and with the queue, and several rules read one operator's icon).
+   */
+  readonly icons?: Map<string, ReturnType<typeof comboIcon>>;
 }
 
 const inRange = (x: number, r: { readonly atLeast?: number; readonly below?: number }) => (r.atLeast === undefined || x >= r.atLeast) && (r.below === undefined || x < r.below);
@@ -604,7 +609,11 @@ export function comboIcon(ctx: TimelineContext, st: TimelineState, op: string, f
  * queue (docs/design/rules.md "The combo cue under the queue").
  */
 function comboNext(env: CueEnv, op: string): boolean {
-  const icon = comboIcon(env.ctx, env.st, op, env.frame);
+  let icon = env.icons?.get(op);
+  if (icon === undefined) {
+    icon = comboIcon(env.ctx, env.st, op, env.frame);
+    env.icons?.set(op, icon);
+  }
   return icon !== null && (env.iconUp === true || icon.ahead.length === 0);
 }
 
@@ -898,8 +907,9 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     // `combo` cue's onset is its icon's coming up, wherever it stands in the queue: the player has seen it; the rule
     // fires once its combo is also the one the key fires next (`next`; round 59: no second reaction delay after the
     // older icon's press, which the player sees coming).
+    const icons: Map<string, ReturnType<typeof comboIcon>> = new Map();
     for (let i = 0; i < list.rules.length; i++) {
-      const env: CueEnv = { ctx, st, frame, strikes: strikesSince[i] as number, lastPress };
+      const env: CueEnv = { ctx, st, frame, strikes: strikesSince[i] as number, lastPress, icons };
       const when = (list.rules[i] as PolicyRule).when;
       const icon = iconCue[i] === true;
       if (cueHolds(icon ? { ...env, iconUp: true } : env, when)) {

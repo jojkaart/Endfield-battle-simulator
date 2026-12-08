@@ -192,7 +192,8 @@ export interface EvalContext {
   /** Modifiers of the buffs from anyone that reach the operator. */
   readonly operatorModifiers?: readonly Modifier[];
   /** The buffs from anyone that reach the operator: their categories and the BuffData buffs they stand for. */
-  readonly operatorBuffs?: readonly { readonly categories: readonly BuffCategory[]; readonly gameBuff?: string }[];
+  /** The operator's own active buffs (no categories: none; the ActiveBuffs themselves, round 65). */
+  readonly operatorBuffs?: readonly { readonly categories?: readonly BuffCategory[] | undefined; readonly gameBuff?: string | undefined }[];
   /** Link stacks the hit's (or the event's) cast used; 0 for one of no cast. */
   readonly castLink?: number;
   /** The operator's running action (null: none): its kind (`none` for one that isn't a kit skill) and whether it's before its exclusive frame. */
@@ -281,7 +282,7 @@ export function test(p: Predicate, c: EvalContext): boolean | undefined {
   if ("operatorBuff" in p) {
     if (!c.operatorBuffs) return undefined;
     const want = p.operatorBuff;
-    return c.operatorBuffs.some((b) => (typeof want === "string" ? b.gameBuff === want : b.categories.some((x) => want.categories.includes(x))));
+    return c.operatorBuffs.some((b) => (typeof want === "string" ? b.gameBuff === want : (b.categories?.some((x) => want.categories.includes(x)) ?? false)));
   }
   if ("castLink" in p) return c.castLink === undefined ? undefined : c.castLink >= (p.castLink.atLeast ?? 1);
   if ("currentAction" in p) {

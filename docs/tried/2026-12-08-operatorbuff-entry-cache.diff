@@ -1,0 +1,97 @@
+operatorbuff entry cache (2026-12-08): round 65 (speed): a situation's operatorBuffs entries kept per ActiveBuff in a WeakMap.
+
+Base: 7c0d6cd105176d0fdd1ca02a46801e94dc00a792
+
+What it does: situationAt's `{categories, gameBuff}` entry for each of the operator's active buffs, built once per
+situation before, is kept per buff (an ActiveBuff is never changed in place) in a WeakMap and shared.
+
+Measured: no result moves (a speed change; both example teams' totals over 4 seeds the same). The allocation went, but
+the lookup did not pay: operatorBuffOf 0.13 s self of 11.06 s sampled (the Kay team, `efsim rules --seeds 4`, one
+worker), about what the allocation had cost: a WeakMap get per buff per situation.
+
+Why dropped: replaced by the kept change (7c0d6cd): the one reader (expr.ts `operatorBuff`) reads only gameBuff and
+categories, which an ActiveBuff carries, so the situation lists the ActiveBuffs themselves, no entry and no lookup.
+What would make it work: nothing; a WeakMap is the wrong tool where the record itself already has the fields.
+
+diff --git a/packages/engine/src/expr.ts b/packages/engine/src/expr.ts
+index fc03cfa..7a92c20 100644
+--- a/packages/engine/src/expr.ts
++++ b/packages/engine/src/expr.ts
+@@ -192,8 +192,7 @@ export interface EvalContext {
+   /** Modifiers of the buffs from anyone that reach the operator. */
+   readonly operatorModifiers?: readonly Modifier[];
+   /** The buffs from anyone that reach the operator: their categories and the BuffData buffs they stand for. */
+-  /** The operator's own active buffs (no categories: none; the ActiveBuffs themselves, round 65). */
+-  readonly operatorBuffs?: readonly { readonly categories?: readonly BuffCategory[] | undefined; readonly gameBuff?: string | undefined }[];
++  readonly operatorBuffs?: readonly { readonly categories: readonly BuffCategory[]; readonly gameBuff?: string }[];
+   /** Link stacks the hit's (or the event's) cast used; 0 for one of no cast. */
+   readonly castLink?: number;
+   /** The operator's running action (null: none): its kind (`none` for one that isn't a kit skill) and whether it's before its exclusive frame. */
+@@ -282,7 +281,7 @@ export function test(p: Predicate, c: EvalContext): boolean | undefined {
+   if ("operatorBuff" in p) {
+     if (!c.operatorBuffs) return undefined;
+     const want = p.operatorBuff;
+-    return c.operatorBuffs.some((b) => (typeof want === "string" ? b.gameBuff === want : (b.categories?.some((x) => want.categories.includes(x)) ?? false)));
++    return c.operatorBuffs.some((b) => (typeof want === "string" ? b.gameBuff === want : b.categories.some((x) => want.categories.includes(x))));
+   }
+   if ("castLink" in p) return c.castLink === undefined ? undefined : c.castLink >= (p.castLink.atLeast ?? 1);
+   if ("currentAction" in p) {
+diff --git a/packages/engine/src/timeline/situation.ts b/packages/engine/src/timeline/situation.ts
+index 81bbb77..e1203e3 100644
+--- a/packages/engine/src/timeline/situation.ts
++++ b/packages/engine/src/timeline/situation.ts
+@@ -5,7 +5,7 @@ import type { Build } from "../build.ts";
+ import { activeModifiers, decide, evalContext, type Situation, skillValue } from "../damage.ts";
+ import { type Modifier, SNAPSHOT_ZONES, type Zone, zoneSum } from "../effects.ts";
+ import type { EventSource, GameData } from "../model.ts";
+-import type { BattleEvent } from "../events.ts";
++import type { BattleEvent, BuffCategory } from "../events.ts";
+ import { type EvalContext, evaluate, type Predicate } from "../expr.ts";
+ import type { StatPanel } from "../stats.ts";
+ import { activeAt, type ActiveBuff, buffAttr, buffModifiers, reaches } from "../buffs.ts";
+@@ -95,7 +95,7 @@ export function situationAt(ctx: TimelineContext, operator: string, st: Timeline
+   const enemyModifiers: Modifier[] = [];
+   const enemyGameBuffs = new Set<string>();
+   const operatorModifiers: Modifier[] = [];
+-  const operatorBuffs: ActiveBuff[] = [];
++  const operatorBuffs: { readonly categories: readonly BuffCategory[]; readonly gameBuff?: string }[] = [];
+   for (const b of st.buffs) {
+     if (!activeAt(b, frame)) continue;
+     if (b.target === "enemy") {
+@@ -103,7 +103,7 @@ export function situationAt(ctx: TimelineContext, operator: string, st: Timeline
+       if (b.gameBuff) enemyGameBuffs.add(b.gameBuff);
+     } else if (b.cast === undefined && reaches(b, operator)) {
+       for (const m of b.modifiers) operatorModifiers.push(m);
+-      operatorBuffs.push(b);
++      operatorBuffs.push(operatorBuffOf(b));
+     }
+   }
+   const staggered = isStaggered(st, frame);
+@@ -127,6 +127,16 @@ export function situationAt(ctx: TimelineContext, operator: string, st: Timeline
+   };
+ }
+ 
++type OperatorBuff = NonNullable<Situation["operatorBuffs"]>[number];
++
++/** A buff's entry in a situation's operatorBuffs, kept per buff (an ActiveBuff is never changed in place; round 65: one per situation). */
++const operatorBuffCache = new WeakMap<ActiveBuff, OperatorBuff>();
++
++function operatorBuffOf(b: ActiveBuff): OperatorBuff {
++  let entry = operatorBuffCache.get(b);
++  if (entry === undefined) operatorBuffCache.set(b, (entry = { categories: b.categories ?? [], ...(b.gameBuff ? { gameBuff: b.gameBuff } : {}) }));
++  return entry;
++}
+ 
+ /** The `buffActive` predicate: one of the operator's own kit buffs (not one a cast holds) is active. */
+ function ownBuffActive(st: TimelineState, operator: string, frame: number, id: string): boolean {
+@@ -235,8 +245,8 @@ class LazyContext implements EvalContext {
+     return this.buffsReaching().flatMap((b) => b.modifiers);
+   }
+ 
+-  get operatorBuffs(): readonly ActiveBuff[] {
+-    return this.buffsReaching();
++  get operatorBuffs(): readonly { readonly categories: readonly BuffCategory[]; readonly gameBuff?: string }[] {
++    return this.buffsReaching().map((b) => ({ categories: b.categories ?? [], ...(b.gameBuff ? { gameBuff: b.gameBuff } : {}) }));
+   }
+ 
+   get currentAction(): { readonly kind: SkillType | "none"; readonly beforeExclusive: boolean } | null {

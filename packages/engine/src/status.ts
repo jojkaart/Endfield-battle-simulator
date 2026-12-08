@@ -392,6 +392,10 @@ export function isStatusEventKey(key: string): boolean {
 
 /** Drops what has expired by a frame. Doesn't emit ticks; use tickStatus for those. */
 export function expireStatus(s: EnemyStatus, frame: number): EnemyStatus {
+  // Nothing ended: the same status, without the three filtered copies (round 65: read for every situation and landing).
+  const ended = (x: { readonly expiresAt: number }) => !(x.expiresAt > frame);
+  const kept = (x: { readonly expiresAt: number } | null) => x === null || (!!x && x.expiresAt > frame);
+  if (kept(s.infliction) && kept(s.vulnerable) && !s.statuses.some(ended) && !s.physical.some(ended) && !s.controls.some(ended)) return s;
   const infliction = s.infliction && s.infliction.expiresAt > frame ? s.infliction : null;
   const statuses = s.statuses.filter((x) => x.expiresAt > frame);
   const vulnerable = s.vulnerable && s.vulnerable.expiresAt > frame ? s.vulnerable : null;

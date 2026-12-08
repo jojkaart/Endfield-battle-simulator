@@ -17,7 +17,7 @@ import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, sp
 import { engineReading } from "../assumptions.ts";
 import { cooldownEnd, gainEnergy, gainSp, maxEnergy, rateProgress, rateReady, readySettings, rebaseCooldowns, spGrantOf } from "./resources.ts";
 import { actionFrame, ownWindowSkills, playheadOf } from "./timing.ts";
-import { artsIntensity, attackerSide, eventCountOf, eventSourceOf, healEvents, retakeCombustionSnapshots, situationAt, statusTweaks, triggerSituation } from "./situation.ts";
+import { artsIntensity, attackerSide, eventCountOf, eventSourceOf, healEvents, retakeCombustionSnapshots, situationAt, statusTweaks, triggerCheckContext, triggerSituation } from "./situation.ts";
 import { asEvents, delayBursts, draw, landHit, recordStatus, type StatusCrits, withLoggedReactionLevel } from "./landing.ts";
 import { castSkill, endCurrentSkill, takeJump } from "./casting.ts";
 import { schedule } from "./schedule.ts";
@@ -117,6 +117,11 @@ function triggersOn(ctx: TimelineContext, owner: string, type: BattleEvent["type
 
 const NO_TRIGGERS: readonly KitTrigger[] = [];
 
+/** The state with a watched trigger's refusal of an event recorded (TimelineState.triggerRefusals). */
+function withRefusal(st: TimelineState, e: BattleEvent, owner: string, t: KitTrigger, reason: TriggerRefusal["reason"], detail: string): TimelineState {
+  return { ...st, triggerRefusals: [...(st.triggerRefusals ?? []), { frame: e.frame, owner, trigger: t.id, event: firingLabel(e), reason, detail }] };
+}
+
 /** At most this many events in one chain of triggers (a loop in kit data is an error, not a hang). */
 const MAX_CHAIN = 500;
 
@@ -131,6 +136,7 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
   let st = state;
   const queue = [...initial];
   const first = new Set(initial);
+  const watching = ctx.scenario.watchTriggers;
   for (let n = 0; queue.length > 0; n++) {
     if (n > MAX_CHAIN) throw new EngineError(`more than ${MAX_CHAIN} chained events at frame ${queue[0]?.frame}: a trigger loop in the kits?`);
     const e = queue.shift() as BattleEvent;
@@ -165,37 +171,38 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
       for (const t of triggersOn(ctx, owner, e.type)) {
         if (only && first.has(e) && !only(t)) continue;
         if (!eventMatches(t.on, e, owner, st.stacks[owner] ?? {})) continue;
-        // A watched trigger's refusal of an event its `on` matched (TimelineScenario.watchTriggers: a probe's record).
-        const watched = ctx.scenario.watchTriggers?.some((w) => w === `${owner}:${t.id}` || w === `${owner}:*`) === true;
-        const refuse = (reason: TriggerRefusal["reason"], detail: string) => {
-          if (watched) st = { ...st, triggerRefusals: [...(st.triggerRefusals ?? []), { frame: e.frame, owner, trigger: t.id, event: firingLabel(e), reason, detail }] };
-        };
+        // A watched trigger's refusal of an event its `on` matched (TimelineScenario.watchTriggers: a probe's record);
+        // its detail is worked out only for a watched trigger (round 65: a refused `if`'s failingLeaf and JSON for every
+        // refusal of a simulation that watches none).
+        const watched = watching !== undefined && watching.some((w) => w === `${owner}:${t.id}` || w === `${owner}:*`);
         if (!causeMatches(t.by, e, owner, t.on)) {
-          const who = t.by === "self" ? `the event is ${e.operator}'s, not ${owner}'s` : t.by === "teammate" ? `the event is ${owner}'s own` : "controlled" in e ? `${e.operator} wasn't the controlled one (${st.controlled} was)` : `a ${e.type} event has no controlled operator`;
-          refuse("by", `by ${t.by ?? "controlled"}: ${who}`);
+          if (watched) {
+            const who = t.by === "self" ? `the event is ${e.operator}'s, not ${owner}'s` : t.by === "teammate" ? `the event is ${owner}'s own` : "controlled" in e ? `${e.operator} wasn't the controlled one (${st.controlled} was)` : `a ${e.type} event has no controlled operator`;
+            st = withRefusal(st, e, owner, t, "by", `by ${t.by ?? "controlled"}: ${who}`);
+          }
           continue;
         }
         const subject = e.type === "heal" ? e.target : e.operator;
         const key = t.cooldownPer === "eventSubject" ? `${owner}:${t.id}:${subject}` : `${owner}:${t.id}`;
         const ts = st.triggerState[key];
         if (ts && ((ts.readyAt ?? 0) > e.frame || (t.maxCount !== undefined && ts.count >= t.maxCount))) {
-          if ((ts.readyAt ?? 0) > e.frame) refuse("cooldown", `ready at frame ${ts.readyAt}`);
-          else refuse("count", `${ts.count} of at most ${t.maxCount}`);
+          if (watched) st = (ts.readyAt ?? 0) > e.frame ? withRefusal(st, e, owner, t, "cooldown", `ready at frame ${ts.readyAt}`) : withRefusal(st, e, owner, t, "count", `${ts.count} of at most ${t.maxCount}`);
           continue;
         }
         // Per cast: counted for the cast whose hit caused the event.
         const cast = e.type === "hit" || e.type === "status" ? e.cast : undefined;
         const castKey = t.maxPerCast !== undefined && cast !== undefined ? `${owner}:${t.id}@${cast}` : undefined;
         if (castKey && (st.triggerState[castKey]?.count ?? 0) >= (t.maxPerCast as number)) {
-          refuse("perCast", `${st.triggerState[castKey]?.count ?? 0} of at most ${t.maxPerCast} for cast ${cast}`);
+          if (watched) st = withRefusal(st, e, owner, t, "perCast", `${st.triggerState[castKey]?.count ?? 0} of at most ${t.maxPerCast} for cast ${cast}`);
           continue;
         }
         // Its condition, chance and cooldown read the situation at the event; a trigger with none of them doesn't
         // work it out (round 57: most don't, and two situations per firing were a tenth of this function).
         let atEventEc: EvalContext | undefined;
-        const ec = () => (atEventEc ??= evalContext(ctx.data, b, panelAt(ctx, owner, e.frame), triggerSkillId(owner, t), triggerSituation(ctx, owner, atEvent, e)));
+        // Its fields computed as the condition reads them (triggerCheckContext: it never leaves this loop).
+        const ec = () => (atEventEc ??= triggerCheckContext(ctx, owner, atEvent, e, triggerSkillId(owner, t)));
         if (t.if && !decide(t.if, ec())) {
-          refuse("if", JSON.stringify(failingLeaf(t.if, ec())));
+          if (watched) st = withRefusal(st, e, owner, t, "if", JSON.stringify(failingLeaf(t.if, ec())));
           continue;
         }
         if (t.chance !== undefined) {
@@ -204,7 +211,7 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
           const passed = roll.value < evaluate(t.chance, ec());
           if (ctx.replayed) st = { ...st, rolls: [...(st.rolls ?? []), { frame: e.frame, owner, trigger: t.id, kind: "chance", outcome: passed ? 1 : 0 }] };
           if (!passed) {
-            refuse("chance", `rolled ${roll.value.toFixed(3)}`);
+            if (watched) st = withRefusal(st, e, owner, t, "chance", `rolled ${roll.value.toFixed(3)}`);
             continue;
           }
         }
@@ -251,7 +258,12 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
   const build = ctx.builds.get(owner) as Build;
   const panel = panelAt(ctx, owner, frame);
   let consumed = 0;
-  const ec = () => evalContext(ctx.data, build, panel, triggerSkillId(owner, t), triggerSituation(ctx, owner, st, e, consumed));
+  // Worked out again only once an action has changed the state or what was consumed (round 65: once per read before).
+  let ecOf: { readonly st: TimelineState; readonly consumed: number; readonly ec: EvalContext } | undefined;
+  const ec = (): EvalContext => {
+    if (ecOf === undefined || ecOf.st !== st || ecOf.consumed !== consumed) ecOf = { st, consumed, ec: evalContext(ctx.data, build, panel, triggerSkillId(owner, t), triggerSituation(ctx, owner, st, e, consumed)) };
+    return ecOf.ec;
+  };
   // Each action with its place in the trigger (triggerActionAt): a chosen option's actions run next, in place.
   const work = t.do.map((a, i) => ({ a, place: [i] }));
   for (let next = work.shift(); next; next = work.shift()) {

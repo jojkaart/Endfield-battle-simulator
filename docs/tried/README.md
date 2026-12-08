@@ -305,3 +305,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   combo window not opened in Cosmovoice (kit assumption liino-combo-cosmovoice `vocalist-only` as the default); no
   verdict or shut press moved, presses with an older icon up 228 → 215, the Typhoeus teams −1.8 to −2.6% sustained
   DPS; held back: the Perlica team's example stops playing (in-game test 129 decides).
+- [2026-12-08-operatorbuff-entry-cache.diff](2026-12-08-operatorbuff-entry-cache.diff): round 65 agent B (speed): a
+  situation's operatorBuffs entries kept per ActiveBuff in a WeakMap; the lookup cost what the allocation had, replaced
+  by listing the ActiveBuffs themselves.
