@@ -60,6 +60,20 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   reader takes, a stage enemy: the error may be the stage's), decided from
   the fixture's stage and enemy only (packages/logs fightcategory.ts, the
   entries' describing `category stage` key), never from an error.
+- **A kit test and the examples** (round 62, the round-61-teams report
+  point 6: replacing the Perlica team's searched rotation broke
+  tests/kit-camille.test.ts, whose Golden Age test read Liino's buff at
+  `30 * 20` frames, a moment the old rotation happened to give): a kit's
+  timing belongs to the kit, so a kit test plays a rotation of its own
+  (tests/helpers/rotation.ts `playRotation`, which also names the step
+  that can't start and the readings it plays under) or reads an example
+  relative to the cast it checks (`sc.rotation[first].at + 30 * 6`), or
+  takes only the example's team (`rotation: []`, as kit-kay and
+  kit-liino do). The team examples with a rules list are re-searched
+  and repaired; a fixed frame of their rotation is a test of the
+  rotation, not of the kit. Round 62's check found the other reads at a
+  fixed frame on kit-specific solo examples only, after a slice of their
+  first casts (kit-antal now reads relative to the cast).
 - **`npm test`** runs everything but the slow checks; **`npm run
   test:logs`** (`tests/slow/`, a few minutes: the pending fixtures in four
   shards, the negative control, the search's beam ratchets, and single

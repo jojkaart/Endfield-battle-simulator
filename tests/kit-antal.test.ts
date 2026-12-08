@@ -101,8 +101,9 @@ describe("Pulser Labs (suit_pulse_cryst01) on other wearers", () => {
     const sc = readScenario(new URL("../examples/estella-solidification.scenario.json", import.meta.url).pathname);
     const E = "chr_0021_whiten";
     const worn = { ...sc, team: sc.team.map((m) => (m.operator === E ? { ...m, gear: pulser } : m)) };
-    // Her battle skill (at 3.7 s) Solidifies the Nature-inflicted enemy at its hit; her only Cryo hit is that one, so look at the buff.
-    const st = run(worn, sc.rotation.slice(0, 2), 150);
+    // Her battle skill (at 3.7 s) Solidifies the Nature-inflicted enemy at its hit; her only Cryo hit is that one, so look at
+    // the buff 1.3 s after the cast (read relative to it: an example's rotation may move, docs/design/tests.md).
+    const st = run(worn, sc.rotation.slice(0, 2), (sc.rotation[1]?.at ?? 0) + 39);
     const solid = st.reactions.find((r) => r.kind === "reaction" && r.status === "solidification" && r.operator === E);
     expect(solid).toBeDefined();
     const buff = st.buffs.find((b) => b.owner === E && b.id === "suit_pulse_cryst01.cryo_dmg");
