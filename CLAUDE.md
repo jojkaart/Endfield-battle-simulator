@@ -979,6 +979,15 @@ A log-only correction a kit applies from a hit gets a kit buff of its own
 category from a new hit changes the listing's cast inference, the hold
 clocks and category triggers (round 31: Liino's `cosmovoice_at_finale`).
 
+A kit buff the replay can't judge (replaycrits.ts buffDecidability:
+unjudgedKitBuffs) is read at a hit from the log's listing; a boundary
+entry that ends at the hit's ms counts once per entry of the same buff,
+source and value that starts there, a layer replaced at its cap
+(enginecheck.ts replacedAtTheHit; round 63: Camille's Bloodfount
+Revival at five, her heal after her combo's damage; her combo's bias
+−1.16 → −0.06%). Before calling a layered kit buff's count wrong, read
+`hits --layers <owner:id> --by-cast`'s "kit n" against the listing.
+
 A kit trigger on the `pickup` event (`{ "event": "pickup", "entity":
 <aura skill or entity id> }`: Kay's touch salvage) fires only in the log
 check's replay, where the log shows what it gives (choices.ts

@@ -217,6 +217,13 @@ describe("Camille's logs", () => {
     const quantified = { ...fx, hits: fx.hits.map((h) => (h.t >= 49418 && !h.effects.some((e) => e.buff === atk.buff) ? { ...h, effects: [...h.effects, atk] } : h)) };
     expect(kinds(quantified)).toEqual({ match: 85 });
   });
+
+  it("4e5e 58.88 s: Hunter Pursuit's last hit reads the Bloodfount layer its heal replaces at the cap (one ends, two start at that ms): plain, not a fallback (enginecheck.ts replacedAtTheHit, round 63)", () => {
+    const fx = fixture("4e5e1390085e");
+    const v = checkLog(data, fx).find((x) => x.hit.t === 58883 && x.hit.operator === C);
+    expect(v?.hit.boundaryEffects.filter((e) => e.buff === "buff_chr_0033_camille_talent1_atkup").map((e) => e.since)).toEqual([30769, 58883, 58883]);
+    expect(v?.kind === "match" ? v.class : v?.kind).toBe("plain");
+  });
 });
 
 describe("Blessing of Lustrous Carmine (wpn_lance_0015)", () => {
