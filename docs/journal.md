@@ -4,9 +4,72 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 349 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 350 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-08: Round 66 D: the hits list, crit mode, attack input, data cache, profiling
+
+Goal: friction round 66, agent D's five engine points, all
+behaviour-preserving (base 62742bc).
+
+Done:
+- TimelineState.hits is a persistent append-only HitLog
+  (packages/engine/src/timeline/hitlog.ts; the round-65-speed-friction
+  report point 3). An append to the tip pushes onto a shared buffer, an
+  append to an older log (a search's sibling) copies its prefix; readers
+  go through `landedHits` / `hitCount` / `hitAt` / `hitsExact`, and
+  tests/hit-log-readers.test.ts lists the direct uses. `efsim rules
+  --seeds 32`, one worker, CPU: the Kay team 49.09 → 44.83 s (×1.10),
+  the owner's team 28.71 → 23.94 s (×1.20) (docs/design/rules.md "Speed,
+  round 66").
+- packages/data/src/cache.ts keys the game-data cache on the engine
+  modules data's imports reach through the barrels' re-exports (15
+  files, was 42): a timeline-only change no longer rebuilds the data
+  (the round-65-speed-friction report point 4).
+- simulationCritMode and critTriggers moved to the core
+  (timeline/context.ts). searchCritMode is now an alias for
+  simulationCritMode. An expected-crits fight lists the crit triggers it
+  mutes in TimelineContext.mutedCritTriggers and
+  TimelineResult.mutedCritTriggers (the round-65-unaided-friction report
+  point 2).
+- timeline/buttons.ts attackInputSkill and chainSteps, read by
+  search.ts nextBasicAttack, unaided.ts judge and replayrun.ts
+  replayedSkill (the round-65-unaided-friction report point 3).
+- profile.ts `--alloc` (the inspector's sampling heap profiler,
+  preloaded in every thread) and `--lines <function>` (self ticks by
+  line), folded in from scripts/probes/planning/allocations.ts.
+  `zmdlogs which` now stems -ation and a final -e (the
+  round-65-speed-friction report point 2).
+
+Proof: `npm run measure -- --base 62742bc --with-smoke --with-team-ab
+62742bc --with-identity 62742bc --with-rule-runs 62742bc`. No log's
+verdicts moved. Identity found every replay record and the compiled data
+the same. Smoke passed. Team-ab found every team's own fight the same.
+Rule-runs found every digest the same, CPU 23.61 → 20.70 s.
+
+Decisions:
+- HitLog keeps its buffer in private fields, so the replay memo's
+  deepFreeze and fingerprint see only `count`, and a frozen log still
+  appends.
+- It has no array methods, so the typecheck found every reader. A
+  structuredClone'd state loses the class, so tests rebuild it with
+  `withHits`.
+- search.ts committedDamage sums by index in the old order, which keeps
+  the result bit-exact.
+- The muted-crit note is a result field, not an assumptions line,
+  because `efsim simulate` already prints its own line for it.
+
+Problems:
+- tsc-driven codemod: a first name for the reader, `hitsOf`, clashed
+  with tests' and packages/logs' own hitsOf helpers, so I renamed it to
+  `landedHits`.
+- The data cache's import scan reads cache.ts's own text. A comment
+  quoting a relative path turned the trace off, so the comments name no
+  paths.
+- Splitting the commits by point took a verify-at snapshot and a
+  save/restore script, because the edits for points 1, 3 and 4 shared
+  files.
 
 ## 2026-12-08: Round 65 C: the suites' time
 
@@ -362,61 +425,3 @@ fights; 8056's flares at full SP stay with in-game test 112.
 
 Process: status.ts is outside the brief's file list (one table row, committed alone and named in its message); the
 landing.ts edits are two commits (recordStatus, landHit), each naming agents A and C.
-
-## 2026-12-08: Friction round 62 agent D: guards, lead-files and the paperwork
-
-Goal: eight tooling points on the bash guard, lead-files and the
-paperwork's tools, behaviour-preserving (base 75a0885), then the round's
-paperwork for all four agents.
-
-- **The guard's copy** (the round-60-test-reach report point 4): the
-  hook runs the main checkout's scripts/bash-guard.ts; `--check` and
-  `--check-file` now say on stderr which copy judged (guardCopy), and
-  the header says how to try an edited guard from a worktree.
-- **Kept-records views** (the round-61-arcane report point 3): the
-  guard asks the view module's own `replays` for the logs it would
-  still replay (viewLogsLeft), as the CLI does, so `resources|decisions|
-  gates --all --kept-from <ref>` runs in the foreground; viewlock.ts
-  viewLockKind takes that count (`left`).
-- **`git merge` with its diffstat** (the round-61-teams report point
-  5): refused unless `--no-stat` (`-n`), `--abort`, `--continue` or
-  `--quit`; setup-worktree's note says `--no-stat --ff-only`.
-- **Files lines** (the round-60-lock-team-ab-rules report point 2):
-  `lead-files --files-line "<line>"` and `friction.ts size --files`
-  flag a missing path, a package named alone, and a mixed-case name its
-  file never mentions while another file declares it.
-- **`--record`'s writers** (the round-60-records-paperwork report point
-  1): a state field's assignments in timeline/ and packages/logs/src
-  come first, STATE_KEY's rule lines left out.
-- **windowOf** (the round-60-records-paperwork report point 2):
-  statekey.ts windowKeyPart (the comboWindow rule's own map) and
-  tests/helpers/state.ts windowOf; kit-arclight compares a window
-  through it, so a new record field on the window breaks no exact test.
-- **carry's From flags** (the round-60-records-paperwork report point
-  3): a From entry naming docs/friction/ or a parenthesis that reads as
-  history is printed on stderr before outcomes misreads it.
-- **One definition of "an icon up"** (the round-60-measure-records
-  report point 2): combo-order's `--fresh` counts through gatesview.ts
-  pressIcons, the engine's iconQueue, as the kept rows do; on 4bfc, 79cc
-  and 1d91 `--fresh` and the kept rows agree (79 presses, 26 with an
-  older icon up), where the old `--fresh` gave 82 and 21.
-
-Checks: `node scripts/identity.ts --base 75a0885` said "Everything
-hashed is the same: a move"; smoke passed once friction.test's fake
-stopped naming a packages/ folder (the source-scan registry took it for
-a scan, ecfda8a); the named related test files passed. After merging main (A, B and C):
-the final `npm run snapshots:update` changed no file ("No log's verdicts
-moved"), and premerge passed (1669 s).
-
-Paperwork: the eight processed reports (seven and round 60's backlog)
-moved to docs/friction-done/ with their outcomes; every point done but
-two, carried in docs/friction/2026-12-08-backlog-after-round-62.md:
-`measure --enemy`'s hold-out count (the owner's decision) and A's
-queue-time estimates of a totals-routed variant. measure's offsetLines
-keeps its positional arguments (scripts/snapshots.ts calls it), noted
-in the outcome, not carried. The round summary is
-docs/friction-done/2026-12-08-round-62.md; the round's three reports of
-A, B and C stay in docs/friction/ for the next round. The tests.md
-counters table now says the two counts share one definition.
-
-The CLAUDE.md lines are in docs/for-the-lead/round-62-d.md.
