@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VitestReport } from "../scripts/premerge.ts";
 import { describe, expect, it } from "vitest";
+import { changedLines, keyReach, keyReasons, snapshotListing, snapshotReads, type InputKey } from "../scripts/test-inputs.ts";
 import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namesWord, pathReaders, relatedTests, runCommands, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, type Tree } from "../scripts/test-inputs.ts";
 import { REGISTRY_CHECKS, registryChecks } from "../scripts/lint-changed.ts";
 import { exampleReadersOf, failedFiles, inSmoke, keptMovedLines, keptMoves, movedFromLines, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
@@ -79,6 +80,62 @@ describe("test-inputs: the folders and the key", () => {
     expect(key(base, { docs: "d2" })).not.toBe(k);
     expect(key({ ...base, "package-lock.json": "{ }" })).not.toBe(k);
     expect(inputKeys(tree(base, { docs: "d2" }), ["tests/one.test.ts"], undefined, ["docs"])[0]?.key).toBe(inputKeys(tree(base, { docs: "d1" }), ["tests/one.test.ts"], undefined, ["docs"])[0]?.key);
+  });
+
+  // Round 62 (the round-60-test-reach report point 2): an example's total moved every snapshot reader's key.
+  it("reads tests/snapshots as the files a closure names, the folder whole when it lists or builds a path there", () => {
+    const snaps = { "tests/snapshots/examples.json": "{}", "tests/snapshots/log-verdicts.json": "{}", "tests/snapshots/log-verdicts-holdout.json": "{}" };
+    const reader = 'export class Snapshot { constructor(name) { this.file = join(DIR, name); } }\nconst DIR = join(ROOT, "tests", "snapshots");\n';
+    const t = tree({
+      ...snaps,
+      "tests/snapshot.ts": reader,
+      "tests/ex.test.ts": 'import { Snapshot } from "./snapshot.ts";\nconst s = new Snapshot("examples.json");\n',
+      "tests/joined.test.ts": 'import { Snapshot } from "./snapshot.ts";\nconst f = ["tests/snapshots/log-verdicts", "holdout.json"].join("-");\n',
+      "tests/lists.test.ts": 'import { Snapshot } from "./snapshot.ts";\nconst s = new Snapshot("examples.json");\nconst all = readdirSync(join(ROOT, "tests", "snapshots"));\n',
+      "tests/built.test.ts": "const f = `tests/snapshots/${name}`;\n",
+      "tests/variable.test.ts": 'import { Snapshot } from "./snapshot.ts";\nconst s = new Snapshot(nameOf(kind));\n',
+      "tests/none.test.ts": 'import { Snapshot } from "./snapshot.ts";\n',
+    });
+    const g = new ImportGraph(t);
+    const reads = (f: string) => snapshotReads(g, g.closure(f));
+    expect(reads("tests/ex.test.ts")).toEqual(["tests/snapshots/examples.json"]);
+    expect(reads("tests/joined.test.ts")).toEqual(["tests/snapshots/log-verdicts-holdout.json", "tests/snapshots/log-verdicts.json"]);
+    for (const f of ["tests/lists.test.ts", "tests/built.test.ts", "tests/variable.test.ts", "tests/none.test.ts"]) expect(reads(f), f).toBe("folder");
+    expect(snapshotListing('const SNAPSHOTS = join(ROOT, "tests", "snapshots");\nconst x = 1;\nfor (const f of readdirSync(SNAPSHOTS)) {}\n')).toBe(true);
+    expect(snapshotListing('if (e.name !== "snapshots") walk(p);\nfor (const f of readdirSync(dir)) {}\n')).toBe(false);
+    // The key moves with a named file only; a folder reader's with any.
+    const moved = (p: string) => ({ ...t, blobs: new Map([...t.blobs, [p, "edited"]]), blobOf: (x: string) => (x === p ? "edited" : t.blobOf(x)), folders: new Map([["tests/snapshots", `tree-${p}`]]) });
+    const keys = (tr: Tree) => new Map(inputKeys(tr, ["tests/ex.test.ts", "tests/lists.test.ts"]).map((k) => [k.file, k]));
+    const [k0, k1] = [keys(t), keys(moved("tests/snapshots/log-verdicts.json"))];
+    expect(k1.get("tests/ex.test.ts")?.key).toBe(k0.get("tests/ex.test.ts")?.key);
+    expect(k1.get("tests/lists.test.ts")?.key).not.toBe(k0.get("tests/lists.test.ts")?.key);
+    expect(k0.get("tests/ex.test.ts")?.snapshots).toEqual(["tests/snapshots/examples.json"]);
+    const k2 = keys(moved("tests/snapshots/examples.json"));
+    expect(keyReasons(k0.get("tests/ex.test.ts") as InputKey, k2.get("tests/ex.test.ts") as InputKey, t, moved("tests/snapshots/examples.json"))).toEqual(["snapshot tests/snapshots/examples.json"]);
+  });
+
+  // Round 62 (the round-60-test-reach report point 1): why premerge runs a file again, per file (--changed --why).
+  it("says per file why its key moved: closure files, shared inputs by path, folders, scanned trees", () => {
+    const base = { ...LIB, "tests/one.test.ts": 'import { x } from "../packages/x/src/index.ts";\nconst d = "docs";\n', "tests/two.test.ts": 'import { y } from "../packages/x/src/index.ts";\n', "package-lock.json": "{}" };
+    const files = ["tests/one.test.ts", "tests/two.test.ts"];
+    const [ta, tb] = [tree(base, { docs: "d1" }), tree({ ...base, "packages/x/src/c.ts": "export const z = 22;\n", "package-lock.json": "{ }" }, { docs: "d2" })];
+    const scans = new Map([["tests/two.test.ts", ["packages/x/src/"]]]);
+    const r = keyReach(ta, tb, inputKeys(ta, files, undefined, [], scans), inputKeys(tb, files, undefined, [], scans));
+    expect(Object.fromEntries(r.byFile)).toEqual({
+      "tests/one.test.ts": ["shared package-lock.json", "folder docs"],
+      "tests/two.test.ts": ["closure packages/x/src/c.ts", "shared package-lock.json"],
+    });
+    expect(changedLines(r.byFile, 2, "a", "b", { why: true })).toEqual([
+      "2 of 2 test files' inputs differ between a and b",
+      "     2  shared package-lock.json",
+      "     1  closure packages/x",
+      "     1  folder docs",
+      "  tests/one.test.ts: shared package-lock.json, folder docs",
+      "  tests/two.test.ts: closure packages/x/src/c.ts, shared package-lock.json",
+    ]);
+    // The scanned tree's own id moves the scan test's key (its git id: a tree here is one blob path).
+    const tc = { ...tb, blobOf: (p: string) => (p === "packages/x/src" ? "moved" : tb.blobOf(p)) };
+    expect(keyReach(tb, tc, inputKeys(tb, files, undefined, [], scans), inputKeys(tc, files, undefined, [], scans)).byFile.get("tests/two.test.ts")).toEqual(["scan packages/x/src/"]);
   });
 
   // Round 40 (the round-36-agent-a report point 3): a merge's re-run, and why.
@@ -390,19 +447,12 @@ describe("the log check's reach (logReach, --log-reach)", () => {
   // premerge's narrow key for these files reads tests/snapshots by LOG_CHECK_READS' files, not the folder: true only
   // while their closure names no other snapshot file and lists no snapshots folder.
   it("names no other snapshot file in the pending logs' check, and lists no snapshots folder (LOG_CHECK_READS)", () => {
+    // The key's own rule (test-inputs.ts snapshotReads, round 62): the files the closures name, or the folder whole.
     const graph = new ImportGraph(head);
-    const closure = new Set(logCheckTests(head).flatMap((t) => [...graph.closure(t)]));
-    const snapshotFiles = [...head.blobs.keys()].filter((p) => p.startsWith("tests/snapshots/")).map((p) => p.slice("tests/snapshots/".length));
-    const reads = new Set<string>(LOG_CHECK_READS.map((p) => p.split("/").pop() as string));
-    const named = new Set<string>();
-    const listers: string[] = [];
-    for (const f of closure) {
-      const text = head.text(f);
-      for (const s of snapshotFiles) if (new RegExp(`["'\`/]${s.replace(/[.]/g, "\\.")}["'\`]`).test(text)) named.add(s);
-      if (/\breaddirSync\(/.test(text) && /["'`](?:tests\/)?snapshots\/?["'`]/.test(text)) listers.push(f);
-    }
-    expect([...named].filter((s) => !reads.has(s)), "a file of the pending logs' check names another snapshot file: add it to test-inputs.ts LOG_CHECK_READS").toEqual([]);
-    expect(listers, "a file of the pending logs' check lists a snapshots folder: premerge's narrow key (logCheckFileKeys) must read the folder whole").toEqual([]);
+    const reads = logCheckTests(head).map((t) => snapshotReads(graph, graph.closure(t)));
+    expect(reads.filter((r) => r === "folder"), "a file of the pending logs' check lists a snapshots folder or builds a path there: premerge's narrow key (logCheckFileKeys) must read the folder whole").toEqual([]);
+    const named = new Set(reads.flatMap((r) => (r === "folder" ? [] : r)));
+    expect([...named].filter((s) => !(LOG_CHECK_READS as readonly string[]).includes(s)), "a file of the pending logs' check names another snapshot file: add it to test-inputs.ts LOG_CHECK_READS").toEqual([]);
     expect(named.size).toBeGreaterThan(0);
     // The narrow key moves with a file it reads, not with examples.json.
     const keys = logCheckFileKeys(head);
