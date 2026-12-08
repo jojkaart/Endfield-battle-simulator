@@ -3,7 +3,7 @@
 // counterfactualTally). `zmdlogs offsets --all` prints the top three under each factor stretch.
 
 import { basename } from "node:path";
-import { counterfactualTally, counterfactualTallyLines, selectedRecords, shortId, type HitRecord } from "@efsim/logs";
+import { counterfactualPairLines, counterfactualPairs, counterfactualTally, counterfactualTallyLines, selectedRecords, shortId, type HitRecord } from "@efsim/logs";
 import { subcommand } from "./subcommand.ts";
 
 export default subcommand({
@@ -15,9 +15,15 @@ export default subcommand({
                                           on their logged value, most hits first: what explains a stretch. From the
                                           hit records' cache (--workers n, --no-cache)
                 [--from s] [--to s] [--operator <op>] [--top n]  Only this window / these operators; n lines (15)
+                [--pairs]                 Also, after the singles: per off hit no single explains, every pair of
+                                          its singles composed from their two readings (two zones multiplied, one
+                                          additive zone added), the pairs ranked by the off hits they put on their
+                                          logged value together, with their times: a timing rule that moves two
+                                          modifiers at once (one buff on, another off)
 `,
   options: {
     from: { type: "string" },
+    pairs: { type: "boolean", default: false },
     to: { type: "string" },
     top: { type: "string" },
   },
@@ -35,7 +41,10 @@ export default subcommand({
     for (const r of records) if (!operators.length || operators.includes(r.operator)) byFixture.set(r.fixture, [...(byFixture.get(r.fixture) ?? []), r]);
     const window = `${from !== undefined ? `from ${from / 1000} s` : ""}${to !== undefined ? ` to ${to / 1000} s` : ""}`.trim();
     return [...byFixture]
-      .flatMap(([f, rs]) => [`${shortId(basename(f, ".json"))}${window ? ` ${window}` : ""}:`, ...counterfactualTallyLines(data(), counterfactualTally(rs, { ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}) }), top)])
+      .flatMap(([f, rs]) => {
+        const span = { ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}) };
+        return [`${shortId(basename(f, ".json"))}${window ? ` ${window}` : ""}:`, ...counterfactualTallyLines(data(), counterfactualTally(rs, span), top), ...(values.pairs ? counterfactualPairLines(data(), counterfactualPairs(rs, span), top) : [])];
+      })
       .join("\n");
   },
 });
