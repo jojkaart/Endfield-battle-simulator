@@ -200,7 +200,10 @@ any read state since the last press had been advanced to (the memo), 2%;
 (advance's hits, about 40% of a run) and the cues' buttons
 (`skillAvailable` through `situationAt`). The probe
 scripts/probes/planning/rule-runs.ts prints each list's runs as digests
-and their CPU seconds.
+and their CPU seconds; the check per step of a behaviour-preserving
+change is its `--team <name> --seeds 4 --quiet` outside the lock,
+seconds per team, its digests against the base's (round 66, the
+round-65-speed report point 5), the locked `--base` the final proof.
 
 **Speed, round 57** (2026-12-07; behaviour-preserving: the same digests
 on the example lists, team-ab's identity check, the logs unmoved).

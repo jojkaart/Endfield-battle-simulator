@@ -21,3 +21,20 @@ report point 7, the round-64-paperwork report point 6: a Monitor ends at 30 min,
   with the job's own name (snapshots, premerge, measure, verify-at, bench end with
 >>>>>>>
 ```
+
+"Long runs", the rule driver's proof: the quick check per step (round 66, the round-65-speed report point 5: each
+speed agent wrote its own playRules sum).
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+  behaviour-preserving change to the rule driver or the timeline: `node
+  scripts/with-lock.ts --kind single --at worktree node
+=======
+  behaviour-preserving change to the rule driver or the timeline: per
+  step `node scripts/probes/planning/rule-runs.ts --team <name> --seeds 4
+  --quiet` outside the lock (seconds a team, the digests against the
+  base's), and at the end `node
+  scripts/with-lock.ts --kind single --at worktree node
+>>>>>>>
+```
