@@ -1,9 +1,9 @@
 {
-  "reviewed": "2026-12-07",
-  "at": 1796621644818,
+  "reviewed": "2026-12-08",
+  "at": 1796752388951,
   "medianMinutes": {
-    "test": 12.8,
-    "logs": 13.8
+    "test": 10.5,
+    "logs": 14.3
   },
-  "note": "round 57 (agent D): the replay memo; the minutes are premerge's medians before (18.6, 13.3 min) times the paired runs' wall ratios (x0.69, x1.01), check-crits' d572 cases moved to the logs suite"
+  "note": "round 65 (agent C): the searches' checks beside the CLI tests' search, the memo keeping a replay's placement, the files over 40 s split; the minutes are premerge's medians before (13.3, 13.4 min) times the paired runs' wall ratios (x0.79, x1.07), 10 tests moved to the logs suite"
 }

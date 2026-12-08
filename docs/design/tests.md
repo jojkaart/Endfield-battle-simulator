@@ -170,6 +170,39 @@ while the files were only split when one timed out.
   - *Left:* search-loop.test.ts (one searchLoop of ~170 s at its top level; round 57's agent C worked on the
     planning's speed) and the logs suite's two search CLI tests; the pending shards are one check per log (measure's
     work, its answer cache not trusted by a test).
+- **Round 65, the second review** (base 81f32e6; scratch tools: a diagnostic reporter per file and the replay log):
+  - *Where the time went.* The default suite (337 files, 3778 tests, 3 workers, alone under the lock at load 6.4):
+    3327 file-seconds, collect 573 (search-loop.test.ts's two top-level searches 169, arcane-int-logs' c77c replay
+    101), tests 2742; its 870 replays made 2211 s, of which only 51 s repeated a key the memo had kept (same fixture,
+    readings and placement in one worker). By fixture alone the rest showed: 818 s re-made a fixture already replayed
+    in the same worker under other readings, another placement or a copied fixture (271 placements made again: a
+    replay's key holds its placement's identity, and the LRU had dropped the placement while keeping the replay), and
+    524 s were a fixture's first replay made again in another worker. The slowest files: search-loop 174 s,
+    buffreplay-typhoeus 114, arcane-int-logs 101, control-path-and-crits 78, gates-view 75, logcasts 66, views 66,
+    policy-startcheck 65, buildfit-fit 64. The logs suite (17 files, 412 tests): 2356 file-seconds at load 5.1,
+    log-cases 357, the pending shards 966, payoffs-chains' top-level search 205, the two search CLI tests 284 (each
+    made the in-process searchLoop the default suite's search-loop.test.ts made again).
+  - *Cut.* The whole searches' checks moved beside the CLI tests that make the same searchLoop
+    (tests/slow/search-loop-cli*.test.ts: one search each instead of two; a plain smoke runs them, the CLI's own test
+    left out, smoke.ts SMOKE_SLOW_PLAIN); c77c's INT checks beside log-cases' c77c case (one replay); the memo keeps
+    a kept replay's placement with it (replaymemo.ts: an entry another kept entry's key names isn't evicted, the
+    capacity counting only the loose ones) and keys none and `{}` readings alike (readingsPart: placeHits,
+    logBuffReplay); tests that copied a fixture for no change read the plain one (logcasts-offsets' unset builds,
+    buildfit-fit's 04d4 read once); the files over 40 s split (buffreplay-typhoeus in three, 9090's tests together;
+    gates-view, logcasts, views, onesided, buffreplay-listing, logcasts-offsets' Ardelia, policy-startcheck's
+    Typhoeus team), each half reading its own fixtures. `test-times --replays` sums the replays by fixture alone (made
+    again in the same worker; a first replay made in several workers): the share no memo key shares. The default
+    suite, paired by `npm run bench --lock` (one exclusive ticket, load 3.6–3.9): wall 868 → 687 s, CPU 2603 → 2169 s
+    (×0.79, ×0.83), 3769 tests in 346 files (10 moved to the logs suite, one added: the memo's pinning); unpaired, its
+    file-seconds 3327 → 2140 and its replays 2211 → 1439 s. The logs suite (paired the same): wall 722 → 769 s, CPU
+    2153 → 2139 s (×1.07, ×0.99), 422 tests (the 10 moved in): the moved checks share its own search and c77c replay,
+    so its CPU kept still; its wall is its busiest worker's chain, about a third of its CPU, which no cut here
+    shortened. A worker's heap with the pinning: p50 1.08, p90 2.08, max 2.51 GB.
+  - *Left:* a fixture's first replay in each worker (350 s after the cut: a fixture's tests spread over workers;
+    Vitest's pool hands the next file to whichever worker frees first, so no config pins them: a premerge-level
+    sharding by fixture would); the re-made replays under other readings (561 s, distinct work); c77c's replay (60–69
+    s, its own cost in resources.ts and replayrecord.ts: the engine's speed); payoffs-chains' top-level search; the
+    pending shards.
 
 ## Measuring a change
 
