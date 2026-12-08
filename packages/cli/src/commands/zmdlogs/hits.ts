@@ -47,9 +47,9 @@ const hits = subcommand({
                                           operator, each with what applied it and its age, and those that ended
                                           since the previous consuming cast (expired, replaced, consumed or
                                           cleared); a replay per fight read
-                [--kept-from <ref>]       With --layers: the kit's own count ("kit n") from that commit's kept
-                                          records (by default this code's, \`npm run measure\` keeps them: a fight
-                                          without them is replayed)
+                [--kept-from <ref>] [--fresh]  With --layers: the kit's own count ("kit n") from that commit's
+                                          kept records (by default this code's, \`npm run measure\` keeps them: a
+                                          fight without them is replayed; --fresh replays every one)
                 [--targets]               Instead: per fight read per target, how many replays it took and the hits
                                           whose check target, the replay's own (the assignment it was made on: ≠
                                           replay) and the landing's (≠ landing) disagree
@@ -90,7 +90,7 @@ const hits = subcommand({
                                           the logs whose team has one are read (an uncached --all takes ~8 s a log)
 `,
   // --event, --from, --json, --kind, --no-cache, --targets, --to, --workers as zmdlogs' shared ones (other views read them too).
-  options: { against: { type: "string", multiple: true, default: [] }, "against-hit": { type: "string" }, "at-breaks": { type: "string" }, "by-cast": { type: "boolean", default: false }, "cache-dir": { type: "boolean", default: false }, event: { type: "string" }, from: { type: "string" }, json: { type: "boolean", default: false }, kind: { type: "string" }, layers: { type: "string" }, listed: { type: "string" }, "kept-from": { type: "string" }, "no-cache": { type: "boolean", default: false }, reading: { type: "string" }, "same-listing": { type: "string" }, sources: { type: "boolean", default: false }, targets: { type: "boolean", default: false }, to: { type: "string" }, workers: { type: "string" }, zones: { type: "boolean", default: false } },
+  options: { against: { type: "string", multiple: true, default: [] }, "against-hit": { type: "string" }, "at-breaks": { type: "string" }, "by-cast": { type: "boolean", default: false }, "cache-dir": { type: "boolean", default: false }, event: { type: "string" }, from: { type: "string" }, json: { type: "boolean", default: false }, kind: { type: "string" }, layers: { type: "string" }, listed: { type: "string" }, fresh: { type: "boolean", default: false }, "kept-from": { type: "string" }, "no-cache": { type: "boolean", default: false }, reading: { type: "string" }, "same-listing": { type: "string" }, sources: { type: "boolean", default: false }, targets: { type: "boolean", default: false }, to: { type: "string" }, workers: { type: "string" }, zones: { type: "boolean", default: false } },
   run: async ({ values, data, assume, operators, selection, progress }) => {
     const event = values.event !== undefined ? { event: new RegExp(values.event) } : {};
     const seconds = (v: string | undefined, name: "from" | "to") => {
@@ -120,11 +120,11 @@ const hits = subcommand({
     if (values.targets && (values.json || values.against.length || sameAt !== undefined || againstHit !== undefined || values.layers !== undefined)) throw new Error("zmdlogs hits --targets prints text lines alone (no --json, --against, --same-listing, --against-hit or --layers)");
     if (values["by-cast"] && values.layers === undefined) throw new Error("zmdlogs hits --by-cast goes with --layers <owner:id>");
     if (values.sources && !values["by-cast"]) throw new Error("zmdlogs hits --sources goes with --layers <owner:id> --by-cast");
-    if (values["kept-from"] !== undefined && (values.layers === undefined || values.sources)) throw new Error("zmdlogs hits --kept-from goes with --layers <owner:id> (not --sources, which traces a replay)");
+    if ((values["kept-from"] !== undefined || values.fresh) && (values.layers === undefined || values.sources)) throw new Error("zmdlogs hits --kept-from and --fresh go with --layers <owner:id> (not --sources, which traces a replay)");
     // --layers: the kit's own count from measure's kept kitWindows records (MeasuredRecords.kitWindows), this code's or --kept-from's.
     const keptKitWindows = (files: readonly string[]) => {
       if (!files.length) return new Map();
-      const { kept, line } = measuredRecords("kitWindows", files, assume, { keptFrom: values["kept-from"] });
+      const { kept, line } = measuredRecords("kitWindows", files, assume, { keptFrom: values["kept-from"], fresh: values.fresh });
       if (line) progress(line);
       return kept;
     };
