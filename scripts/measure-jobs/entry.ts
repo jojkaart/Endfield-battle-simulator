@@ -128,6 +128,8 @@ export interface GateSummary {
   readonly lock: Readonly<Record<string, { readonly n: number; readonly early: number }>>;
   readonly cooldown: { readonly n: number; readonly early: number };
   readonly windowShut: { readonly n: number; readonly shut: number };
+  /** The combo presses with an older icon up and their least explained older icon's class (round 60; absent in a summary kept before). */
+  readonly older?: { readonly n: number } & Readonly<Record<string, number>>;
 }
 /** One kind of one-sided landings' share of a fight's logged total (packages/logs onesided.ts KindShare, as measure reads it). */
 export interface ShareKind {

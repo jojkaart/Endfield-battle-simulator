@@ -4,7 +4,7 @@ import { allAssumptions, simulate, traceReadings, type GameData, type TimelineSc
 import { parseAssume, underAssume } from "../assume.ts";
 import { command } from "../command.ts";
 import { num } from "../format.ts";
-import { formatRuns, formatSimulation, readScenario } from "../simulate.ts";
+import { formatRuns, formatSimulation, readScenario, scenarioFile } from "../simulate.ts";
 import { BATTLE_OPTIONS, withBattleOptions, withDuration } from "./shared.ts";
 
 /**
@@ -41,7 +41,8 @@ export default command({
   name: "simulate",
   usage: `  efsim simulate <scenario.json>          Run a team rotation on the timeline (--verbose: every hit); with
                                           expected crits also the total's distribution (mean, standard
-                                          deviation, 5–95%, bounds)
+                                          deviation, 5–95%, bounds); <ref>:<path> (as git show names it): the
+                                          scenario at a commit, its builds read there too (under scratch/at-files/)
                 [--duration s]            Fight length instead of the scenario's (also for search)
                 [--seed n]                Seed of the battle's rolls (scenario crit "rolled")
                 [--battles k]             Seeded battles for the distribution when random outcomes change
@@ -62,7 +63,7 @@ export default command({
   run: (ctx) => {
     ctx.need(1);
     const { values } = ctx;
-    const seeded = underAssume(withDuration(values, withBattleOptions(values, readScenario(ctx.args[0] as string))), parseAssume(ctx.data(), values.assume as string[]));
+    const seeded = underAssume(withDuration(values, withBattleOptions(values, readScenario(scenarioFile(ctx.args[0] as string)))), parseAssume(ctx.data(), values.assume as string[]));
     if (values.readings) return readingsView(ctx.data(), seeded);
     const runs = values.runs === undefined ? undefined : Number(values.runs);
     if (runs !== undefined && !(Number.isInteger(runs) && runs >= 1)) throw new Error(`--runs must be a whole number ≥ 1`);

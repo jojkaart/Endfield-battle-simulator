@@ -427,7 +427,8 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    chain step (4 of 9, mode −10), Purrchena combo → battle (3 of 10, mode −11). Si battle → battle (10 of 42) went
    with item 2 (round 45: Final Stroke runs beside her action, so the press after it meets no lock of its own;
    `zmdlogs gates --all --operator Si` lists none early).
-4. **Casts before their cooldown** (measure: development 33 of 1048 judged): the causes in "Casts made before their
+4. **Casts before their cooldown** (measure's "cooldown early", development 33 of 1048 judged; which counter counts
+   what: docs/design/tests.md "The time-gate counters"): the causes in "Casts made before their
    cooldown" above. **Kay's combo cooldown cut traced (round 47,
    docs/journal/2026-12-05-04-round-47-combo-windows-kept-through-the-cooldown.md):** in c77c and 6271 it is Tower
    25's stage team buff (buff_tower_025_combo_cd_down_on_combo: each combo cast adds a team layer of
@@ -652,7 +653,9 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    now names the rate buff (a6fa4ea; 134 "at others' stops" pairs at the base, all in Tower 25 logs).
 
 9. **The order of several combo icons** (round 51; engine assumption combo-queue, docs/design/assumptions.md;
-   scripts/probes/timing/combo-order.ts; `zmdlogs gates` order lines). **Decided by the game (round 55,
+   scripts/probes/timing/combo-order.ts, from measure's kept gate rows since round 60, `--fresh` replays; measure's
+   "older icon up"; `zmdlogs gates` order lines; the counters this item quotes side by side: docs/design/tests.md
+   "The time-gate counters"). **Decided by the game (round 55,
    [test 126](in-game-tests.md#test-126), the owner 2026-12-06):** one press fires the oldest icon up, first in,
    first out; icons that come up together by team order or the game's combo priority setting. `queue` is the
    default, a tie by TimelineScenario.comboPriority, else slot order (docs/journal/2026-12-06-14-round-55-combo-order-oldest-icon-first.md).

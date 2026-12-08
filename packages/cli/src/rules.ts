@@ -22,6 +22,7 @@ import {
   learnability,
   policyDistribution,
   resolveRuleList,
+  rulesFight,
   searchRules,
   simulate,
   startsObjective,
@@ -39,7 +40,14 @@ import { paired } from "./diagnose.ts";
 import { defaultWorkers, runRulesJobs, type RulesJob, type RulesResult } from "./rulespool.ts";
 import { codeProvenance } from "./provenance.ts";
 
-const verdictWords = (m: { readonly gain: number; readonly se: number }) => ({ gain: "a gain beyond twice its standard error", loss: "a loss beyond twice its standard error", noise: "within the noise" })[verdict(m)];
+export const verdictWords = (m: { readonly gain: number; readonly se: number }) => ({ gain: "a gain beyond twice its standard error", loss: "a loss beyond twice its standard error", noise: "within the noise" })[verdict(m)];
+/**
+ * A paired change in `--compare`'s words, "+1.20% ± 0.40 (a gain beyond twice its standard error)": scripts/team-ab.ts's
+ * paired rows read the same (round 60, the round-59-rule-driver report point 1).
+ */
+export const pairedText = (m: { readonly gain: number; readonly se: number }) => `${gainText(m)} (${verdictWords(m)})`;
+/** The `--per-seed` line's head: each seed's sustained DPS, which scripts/team-ab.ts pairs across two trees. */
+export const PER_SEED_HEAD = "Per seed (sustained DPS";
 const describeLearn = (l: Learnability) => `complexity ${l.complexity}`;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -60,6 +68,39 @@ export function readRuleList(file: string): RuleList {
  */
 export function readRules(file: string, data: GameData, team: readonly (string | { readonly operator: string })[]): RuleList {
   return resolveRuleList(data, team.map((b) => (typeof b === "string" ? b : b.operator)), readRuleList(file));
+}
+
+/** A JSON value on one line, as the examples write it: `{"a": 1, "b": [2, 3]}`. */
+const oneLine = (v: unknown): string =>
+  Array.isArray(v) ? `[${v.map(oneLine).join(", ")}]` : v !== null && typeof v === "object" ? `{${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${oneLine(x)}`).join(", ")}}` : JSON.stringify(v);
+
+/**
+ * A rules list as the examples write it (round 60, the round-57-teams report point 2: the searches' `--out` wrote
+ * operator ids, a `do` array for every rule and one line per JSON token, and each example was translated by hand):
+ * operators by name, a bare `do` for one press, the opener on one line, one rule (and one set) per line. `description`
+ * replaces the list's own. It reads back (readRuleList, resolveRuleList) to the same list.
+ */
+export function ruleListText(data: GameData, list: RuleList, description = list.description): string {
+  const named = (v: unknown): unknown => {
+    if (typeof v === "string") return data.operators[v]?.name ?? v;
+    if (Array.isArray(v)) return v.map(named);
+    if (v !== null && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, named(x)]));
+    return v;
+  };
+  const rule = (r: RuleList["rules"][number]) => {
+    const steps = Array.isArray(r.do) ? r.do : [r.do];
+    return oneLine(named({ when: r.when, do: steps.length === 1 ? steps[0] : steps, ...(r.note !== undefined ? { note: r.note } : {}), ...(r.set !== undefined ? { set: r.set } : {}) }));
+  };
+  const fields = [
+    `  "$schema": "../schemas/rules.schema.json"`,
+    ...(description !== undefined ? [`  "description": ${JSON.stringify(description)}`] : []),
+    ...(list.filler !== undefined ? [`  "filler": ${JSON.stringify(list.filler)}`] : []),
+    // The sets before the opener, on one line while they fit, as the examples write them.
+    ...(list.sets?.length ? [oneLine(named(list.sets)).length <= 110 ? `  "sets": ${oneLine(named(list.sets))}` : `  "sets": [\n${list.sets.map((s) => `    ${oneLine(named(s))}`).join(",\n")}\n  ]`] : []),
+    `  "opener": ${oneLine(named(list.opener))}`,
+    `  "rules": [\n${list.rules.map((r) => `    ${rule(r)}`).join(",\n")}\n  ]`,
+  ];
+  return `{\n${fields.join(",\n")}\n}\n`;
 }
 
 export interface RulesOptions {
@@ -90,6 +131,8 @@ export interface RulesOptions {
   readonly also?: { readonly scenario: TimelineScenario; readonly label: string };
   /** Whether the result holds under each other reading of the team's kits' open assumptions (assume.ts). */
   readonly assumptions?: boolean;
+  /** A line of each seed's sustained DPS (PER_SEED_HEAD), for a paired comparison across trees (scripts/team-ab.ts). */
+  readonly perSeed?: boolean;
   /** Worker threads (default: cores less one; 1: none). */
   readonly workers?: number;
   readonly progress?: (line: string) => void;
@@ -226,7 +269,7 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
   const workers = options.workers ?? defaultWorkers();
   const team = scenario.team.map((b) => b.operator);
   const list = resolveRuleList(data, team, rawList);
-  const fight: TimelineScenario = { ...withSeconds(scenario, seconds), rotation: [] };
+  const fight: TimelineScenario = rulesFight(scenario, seconds);
   // The scenario's own rotation as the reference, when it can be played (other gear may not play a timeline made for the old: Si without her Ultimate Gain gloves).
   let reference: { total: number; seconds: number } | null = null;
   let noReference = "";
@@ -248,6 +291,7 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
   const start = await evaluate(data, fight, list, reaction, seeds, workers, firstSeed);
   lines.push(...formatEvaluation(data, start, reaction, reference));
   if (noReference) lines.push(noReference);
+  if (options.perSeed) lines.push(`${PER_SEED_HEAD}, seeds ${firstSeed}–${firstSeed + seeds - 1}): ${start.dps.map((x) => Math.round(x)).join(" ")}`);
 
   // Another list on common seeds: the usual ones and fresh ones (a list found or judged on seeds 1…k is biased up there).
   const fresh = options.fresh ?? 32;
@@ -267,7 +311,7 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
     let freshGain = fresh0;
     const second: string[] = [];
     if (options.also) {
-      const alsoFight: TimelineScenario = { ...withSeconds(options.also.scenario, seconds), rotation: [] };
+      const alsoFight: TimelineScenario = rulesFight(options.also.scenario, seconds);
       options.progress?.(`compare: the same on ${options.also.label}`);
       const ua = await dpsOf(list, alsoFight, seeds, 1);
       const ub = await dpsOf(other, alsoFight, seeds, 1);
@@ -282,8 +326,8 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
     }
     comparison = { usual, fresh: freshGain };
     lines.push("", `Compared with ${options.compare.file} (its sustained DPS against this list's, paired on common seeds${options.also ? `; the objective across starts: the mean of the given start and ${options.also.label} per seed` : ""}):`);
-    lines.push(`  seeds 1–${seeds}: ${gainText(usual)} (${verdictWords(usual)})`);
-    if (freshGain) lines.push(`  fresh seeds ${FRESH_SEED}–${FRESH_SEED + fresh - 1}: ${gainText(freshGain)} (${verdictWords(freshGain)})`);
+    lines.push(`  seeds 1–${seeds}: ${pairedText(usual)}`);
+    if (freshGain) lines.push(`  fresh seeds ${FRESH_SEED}–${FRESH_SEED + fresh - 1}: ${pairedText(freshGain)}`);
     lines.push(...second);
     lines.push(`  ${describeLearn(start.learn)} → ${describeLearn(learnability(other))}`);
   }
@@ -348,8 +392,79 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
   });
   lines.push("", `Best (DPS less ${penalty * 100}% a complexity point, over ${seconds} s): #${full.indexOf(best) + 1}`, ...formatEvaluation(data, best.e, reaction, reference));
   if (options.out) {
-    writeFileSync(options.out, JSON.stringify({ ...best.e.list, description: `Found by efsim rules --search from ${file} (${result.evaluated} lists): ${n0(mean(best.e.dps))} sustained DPS over ${seconds} s at a ${reaction} s reaction delay; complexity ${best.e.learn.complexity}.` }, null, 2) + "\n");
+    const found = `Found by efsim rules --search from ${file} (${result.evaluated} lists): ${n0(mean(best.e.dps))} sustained DPS over ${seconds} s at a ${reaction} s reaction delay; complexity ${best.e.learn.complexity}.`;
+    writeFileSync(options.out, ruleListText(data, best.e.list, [rawList.description, found].filter(Boolean).join(" ")));
     lines.push("", `Wrote ${options.out} (the best list).`);
+  }
+  return lines.join("\n");
+}
+
+/** One row of `efsim rules` with several lists (rulesTable): a list, the scenario's comboPriority it plays under. */
+export interface TableRow {
+  readonly label: string;
+  readonly list: RuleList;
+  /** `--priorities`: the team's combo priority order this row plays (TimelineScenario.comboPriority). */
+  readonly comboPriority?: readonly string[];
+}
+
+export interface TableOptions {
+  readonly seconds?: number;
+  readonly reactionSeconds?: number;
+  /** Seeds per list and start (default 32). */
+  readonly seeds?: number;
+  /** The first seed (default 1001: fresh seeds, numbers to write down). */
+  readonly firstSeed?: number;
+  /** A second start (the zero-energy companion): the objective across starts is then each row's verdict. */
+  readonly also?: { readonly scenario: TimelineScenario; readonly label: string };
+  readonly workers?: number;
+  readonly progress?: (line: string) => void;
+}
+
+/** Every order of a team (`--priorities`: n! combo priority orders). */
+export const orders = (xs: readonly string[]): string[][] => (xs.length <= 1 ? [[...xs]] : xs.flatMap((x, i) => orders([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p])));
+
+/**
+ * `efsim rules <scenario> <rules.json> <rules.json>…` (or a folder, or `--priorities`): several lists played on common
+ * seeds, on the given start and the second one, in one batch (round 60, the round-57-teams report point 1: every team
+ * decision was "is list B better than A under the objective across starts?", each a hand-written scorer and a lock
+ * ticket): per list and start the mean (sd), the objective across starts (the mean of the starts per seed), and the
+ * paired change ± standard error against the first row, by start and on the objective, in `--compare`'s words.
+ */
+export async function rulesTable(data: GameData, scenario: TimelineScenario, rows: readonly TableRow[], options: TableOptions = {}): Promise<string> {
+  if (rows.length < 2) throw new Error("rules with several lists: give at least two (or one with --priorities)");
+  const seconds = options.seconds ?? RULES_SECONDS;
+  const reaction = options.reactionSeconds ?? POLICY_REACTION_SECONDS;
+  const seeds = options.seeds ?? 32;
+  const first = options.firstSeed ?? FRESH_SEED;
+  const workers = options.workers ?? defaultWorkers();
+  const team = scenario.team.map((b) => b.operator);
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const starts = [{ label: "the given start", scenario }, ...(options.also ? [{ label: options.also.label, scenario: options.also.scenario }] : [])];
+  // Columns and paired lines name a start by its number; the header line says which is which.
+  const startName = (s: number) => (starts.length > 1 ? `start ${s + 1}` : "");
+  const resolved = rows.map((r) => ({ ...r, list: resolveRuleList(data, team, r.list) }));
+  const jobs = resolved.flatMap((r) => starts.flatMap((st) => seedRuns(data, rulesFight({ ...st.scenario, ...(r.comboPriority ? { comboPriority: [...r.comboPriority] } : {}) }, seconds), r.list, reaction, seeds, first)));
+  options.progress?.(`rules: ${rows.length} lists × ${starts.length} start${starts.length === 1 ? "" : "s"} × ${seeds} seeds = ${jobs.length} runs on ${workers} worker${workers === 1 ? "" : "s"}`);
+  const res = await runRulesJobs(data, jobs, workers);
+  // Per row, per start: each seed's sustained DPS.
+  const dps = resolved.map((_, i) => starts.map((_s, s) => res.slice((i * starts.length + s) * seeds, (i * starts.length + s + 1) * seeds).map((x) => x.sustainedDps)));
+  const objective = dps.map((per) => startsObjective(per));
+  const assumed = Object.entries(scenario.options.assume ?? {});
+  const lines = [
+    `Rules lists compared: ${team.map(name).join(", ")}; ${seconds} s fight; reaction ${reaction} s ± ${POLICY_JITTER * 100}%; seeds ${first}–${first + seeds - 1} common to every list${starts.length > 1 ? `; ${starts.map((s, i) => `start ${i + 1}: ${s.label}`).join(", ")}; the objective: their mean per seed` : ""}; ${codeProvenance()}${assumed.length ? `; assuming ${assumed.map(([k, v]) => `${k}=${v}`).join(", ")}` : ""}`,
+    "",
+    table(
+      ["#", "list", ...starts.map((_s, i) => `${starts.length > 1 ? `${startName(i)}: ` : ""}mean (sd)`), ...(starts.length > 1 ? ["objective"] : []), "complexity"],
+      resolved.map((r, i) => [String(i + 1), r.label, ...starts.map((_s, s) => `${n0(mean(dps[i]?.[s] ?? []))} (${n0(sd(dps[i]?.[s] ?? []))})`), ...(starts.length > 1 ? [n0(mean(objective[i] ?? []))] : []), String(learnability(r.list).complexity)]),
+      ["r", "l", ...starts.map(() => "r" as const), ...(starts.length > 1 ? ["r" as const] : []), "r"],
+    ),
+    "",
+    `Paired against #1 (${resolved[0]?.label}), on the same seeds:`,
+  ];
+  for (const [i, r] of resolved.entries()) {
+    if (i === 0) continue;
+    const byStart = starts.map((_st, s) => `${pairedText(paired(dps[0]?.[s] ?? [], dps[i]?.[s] ?? []))}${starts.length > 1 ? ` on ${startName(s)}` : ""}`);
+    lines.push(starts.length > 1 ? `  #${i + 1} ${r.label}: the objective ${pairedText(paired(objective[0] ?? [], objective[i] ?? []))}; ${byStart.join("; ")}` : `  #${i + 1} ${r.label}: ${byStart[0]}`);
   }
   return lines.join("\n");
 }

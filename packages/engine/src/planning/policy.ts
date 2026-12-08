@@ -5,7 +5,7 @@
 // (an operator's battle skill, combo or ultimate, resolved to the skill the button casts then; the controlled
 // operator's dive). The default action is the controlled operator's basic attack.
 
-import { EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, windowsAhead, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState } from "../core.ts";
+import { EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState } from "../core.ts";
 
 // --- The format ----------------------------------------------------------------
 
@@ -391,6 +391,15 @@ export function resolveRuleList(data: GameData, team: readonly string[], list: R
     }),
     ...(sets.length ? { sets } : {}),
   };
+}
+
+/**
+ * The fight a rules list plays (round 60, the round-57-teams report point 1: a scratch scorer played the examples' 60 s
+ * fights, their scenarios' `durationSeconds` being their timelines', and three screens ran again at 300 s): the scenario
+ * at `seconds` (`efsim rules`' 300 by default) with its rotation emptied, as `efsim rules` plays it.
+ */
+export function rulesFight<S extends TimelineScenario>(scenario: S, seconds = 300): S {
+  return { ...withSeconds(scenario, seconds), rotation: [] };
 }
 
 // --- The driver ----------------------------------------------------------------

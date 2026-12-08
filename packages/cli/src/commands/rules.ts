@@ -1,9 +1,12 @@
 // efsim rules: a rule-based rotation played by a simulated player (and its local or guided search).
 
+import { readdirSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { resolveRuleList } from "@efsim/engine";
 import { command } from "../command.ts";
 import { parseAssume, underAssume, zeroCompanion } from "../assume.ts";
 import { formatGuided, guidedSearch, writeGuided } from "../guided.ts";
-import { readRuleList, rulesCommand } from "../rules.ts";
+import { orders, readRuleList, ruleListText, rulesCommand, rulesTable, type TableRow } from "../rules.ts";
 import { readScenario } from "../simulate.ts";
 import { BATTLE_OPTIONS, opt, wholeAtLeast, withBattleOptions } from "./shared.ts";
 
@@ -14,6 +17,13 @@ export default command({
                                           reaction delay over a long fight: sustained DPS after the opener,
                                           its spread over seeds, robustness to the delay, rules fired,
                                           learnability; the scenario's own rotation as the 60 s reference
+  efsim rules <scenario.json> <rules.json|dir> <rules.json|dir>…   Several lists (a folder: its *.rules.json) on
+                                          common seeds (default 32 from 1001: --seeds, --first-seed) and both starts
+                                          (--also, default the zero-energy companion; "none"), in one batch: per list
+                                          and start the mean (sd), the objective across starts, and the paired change
+                                          ± standard error against the first list, by start and on the objective
+                [--priorities]            With one list: it under every combo priority order of the team
+                                          (comboPriority; n! rows, the scenario's own first)
                 [--duration s]            Fight length (default 300)
                 [--reaction s]            Reaction delay (default 0.3, jittered ±50%, seeded; 0: a bot)
                 [--seeds k]               Delay seeds (default 5)
@@ -34,6 +44,11 @@ export default command({
                 [--assumptions]           Also under each other reading of the team's kits' open assumptions: the
                                           list's DPS and whether --compare's verdict holds or flips there
                 [--workers n]             Worker threads (default: cores less one; 1: none)
+                [--per-seed]              Also a line of each seed's sustained DPS (scripts/team-ab.ts pairs two
+                                          trees' runs by it)
+                [--format] [--out file]   Only the list rewritten in the examples' form (operators by name, a bare
+                                          do for one press, one rule a line; checked against the team), to stdout or
+                                          --out; --search's and --guided's --out write it so too
                 [--guided] [--out file]   The payoff-guided search instead: each damage window's ideal combo (every
                                           multiplier the team puts on it, on every hit) and what each missing one
                                           costs; edits aimed at the biggest losses (hold the giver for the window's
@@ -74,7 +89,10 @@ export default command({
     fresh: { type: "string" },
     assume: { type: "string", multiple: true, default: [] },
     assumptions: { type: "boolean", default: false },
+    "per-seed": { type: "boolean", default: false },
+    format: { type: "boolean", default: false },
     workers: { type: "string" },
+    priorities: { type: "boolean", default: false },
     guided: { type: "boolean", default: false },
     rounds: { type: "string" },
     edits: { type: "string" },
@@ -88,7 +106,7 @@ export default command({
     "check-seeds": { type: "string" },
   },
   run: async (ctx) => {
-    ctx.need(2);
+    if (ctx.args.length < 2) ctx.need(2);
     const { values, args, data } = ctx;
     const positive = (v: string | undefined, name: string, whole = false) => {
       if (v === undefined) return undefined;
@@ -105,6 +123,43 @@ export default command({
     // The second start: --also, else the zero-energy companion; "none" for none.
     const also = values.also === "none" ? undefined : (values.also ?? zeroCompanion(args[0] as string));
     const alsoScenario = () => underAssume(withBattleOptions(values, readScenario(also as string)), parseAssume(data(), values.assume));
+    // Several lists (or a folder, or --priorities): the table of them on common seeds and both starts (rulesTable).
+    const isDir = (p: string) => {
+      try {
+        return statSync(p).isDirectory();
+      } catch {
+        return false;
+      }
+    };
+    if (args.length > 2 || isDir(args[1] as string) || values.priorities) {
+      for (const o of ["guided", "search", "compare", "out", "format", "per-seed", "assumptions"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists or --priorities`);
+      const files = args.slice(1).flatMap((a) => (isDir(a) ? readdirSync(a).filter((f) => f.endsWith(".rules.json")).sort().map((f) => join(a, f)) : [a]));
+      const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
+      let rows: TableRow[] = files.map((f) => ({ label: f, list: readRuleList(f) }));
+      if (values.priorities) {
+        if (files.length !== 1) throw new Error("--priorities plays one list under every combo priority order");
+        const name = (op: string) => data().operators[op]?.name ?? op;
+        const own = scenario.comboPriority ?? scenario.team.map((b) => b.operator);
+        const all = [own, ...orders(scenario.team.map((b) => b.operator)).filter((o) => o.join() !== own.join())];
+        rows = all.map((order, i) => ({ label: `${i === 0 ? "its own: " : ""}${order.map(name).join(" > ")}`, list: rows[0]?.list as TableRow["list"], comboPriority: order }));
+      }
+      return rulesTable(data(), scenario, rows, {
+        ...opt("seconds", positive(values.duration, "duration")),
+        ...opt("reactionSeconds", reaction),
+        ...opt("seeds", positive(values.seeds, "seeds", true)),
+        ...opt("firstSeed", positive(values["first-seed"], "first-seed", true)),
+        ...(also ? { also: { scenario: alsoScenario(), label: also } } : {}),
+        ...opt("workers", positive(values.workers, "workers", true)),
+        progress: (line) => process.stderr.write(line + "\n"),
+      });
+    }
+    if (values.format) {
+      const team = readScenario(args[0] as string).team.map((b) => b.operator);
+      const text = ruleListText(data(), resolveRuleList(data(), team, readRuleList(args[1] as string)));
+      if (!values.out) return text.trimEnd();
+      writeFileSync(values.out, text);
+      return `Wrote ${values.out} (the list in the examples' form).`;
+    }
     if (values.guided) {
       const count = wholeAtLeast;
       const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
@@ -131,7 +186,7 @@ export default command({
       });
       let text = formatGuided(data(), g, `Guided rule search: ${team.map((op) => data().operators[op]?.name ?? op).join(", ")}`, args[1] as string);
       if (values.out) {
-        writeGuided(g, values.out, args[1] as string);
+        writeGuided(data(), g, values.out, args[1] as string);
         text += `\n\nWrote ${values.out} (the final list).`;
       }
       return text;
@@ -153,6 +208,7 @@ export default command({
       ...opt("firstSeed", positive(values["first-seed"], "first-seed", true)),
       ...opt("workers", positive(values.workers, "workers", true)),
       assumptions: values.assumptions,
+      perSeed: values["per-seed"],
       progress: (line) => process.stderr.write(line + "\n"),
     });
   },

@@ -4,23 +4,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { typecheckTargets } from "../scripts/lint-changed.ts";
-import { exampleReaders, examplesLines } from "../scripts/smoke.ts";
 import { importersOf, typeErrors } from "../scripts/typecheck-scratch.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
-
-// Round 54 (the round-53-combo-windows report point 1): the examples played outside the lock when a kit file changed.
-describe("smoke --examples", () => {
-  it("names each example that stops playing, its error and the tests reading it", () => {
-    expect(examplesLines([{ file: "a.scenario.json", error: null }], () => [])).toEqual(["smoke --examples: all 1 examples play (their totals are tests/examples.test.ts's, in smoke and snapshots:update)"]);
-    const lines = examplesLines([{ file: "a.scenario.json", error: null }, { file: "b.scenario.json", error: "step 4: Liino's combo window is shut" }], (f) => (f === "b.scenario.json" ? ["tests/kit-x.test.ts"] : []));
-    expect(lines[0]).toMatch(/^smoke --examples: 1 of 2 examples stop playing/);
-    expect(lines.slice(1)).toEqual(["  b.scenario.json: step 4: Liino's combo window is shut", "    read by tests/kit-x.test.ts"]);
-  });
-  it("finds the test files naming an example", () => {
-    expect(exampleReaders("liino-laevatain.scenario.json")).toEqual(expect.arrayContaining(["tests/kit-antal.test.ts", "tests/kit-camille.test.ts"]));
-  });
-});
 
 describe("lint:changed's typecheck", () => {
   it("checks the changed project files, not scratch/ or a doc", () => {

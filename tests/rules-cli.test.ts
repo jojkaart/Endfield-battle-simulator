@@ -1,13 +1,16 @@
 // The rule tooling around the driver (cli rules.ts, assume.ts; docs/design/rules.md "Rule-based rotations"): comparing two
 // lists on common and fresh seeds, the kits' assumption switches (in-game test 109's alternative for Si's Haste), and
 // the zero-energy companion scenario the guided search and gear on rules judge by default.
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { advance, apply, createContext, init, kitAssumptions, type TimelineScenario } from "@efsim/engine";
+import { advance, apply, createContext, init, kitAssumptions, resolveRuleList, rulesFight, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
-import { readRuleList, rulesCommand } from "../packages/cli/src/rules.ts";
+import { orders, readRuleList, ruleListText, rulesCommand, rulesTable } from "../packages/cli/src/rules.ts";
+import { guidedOutList, guidedSearch, writeGuided } from "../packages/cli/src/guided.ts";
 import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
 
 const data = loadGameData();
@@ -75,6 +78,76 @@ describe("efsim rules --compare and --assumptions", () => {
     expect(text).toMatch(/In short: the comparison (holds|flips|is unclear) under test 109/);
     expect(text.split("\n")[0]).toMatch(/code /);
   });
+});
+
+// Round 60 (the round-57-teams report point 1): several lists on common seeds and both starts, one table.
+describe("efsim rules with several lists", () => {
+  it("tables each list's mean per start and the objective, and the paired change against the first", async () => {
+    const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+    const zero = readScenario(join(ROOT, "examples/estella-si-akekuri-arcane-zero.scenario.json"));
+    const other = { ...l, rules: l.rules.slice(0, -1) };
+    const text = await rulesTable(data, owner, [{ label: "a", list: l }, { label: "a again", list: l }, { label: "b", list: other }], { seconds: 20, seeds: 2, workers: 1, also: { scenario: zero, label: "zero" } });
+    expect(text.split("\n")[0]).toMatch(/seeds 1001–1002 common to every list; start 1: the given start, start 2: zero; the objective: their mean per seed; code /);
+    expect(text).toMatch(/^ {2}#2 a again: the objective \+0\.00% ± 0\.00 \(within the noise\); \+0\.00% ± 0\.00 \(within the noise\) on start 1; \+0\.00% ± 0\.00 \(within the noise\) on start 2$/m);
+    expect(text).toMatch(/^ {2}#3 b: the objective [+-]\d+\.\d\d% ± \d+\.\d\d \(/m);
+    // The first row's mean is `efsim rules`' sustained DPS on the same seeds.
+    const plain = await rulesCommand(data, owner, l, "a", { seconds: 20, seeds: 2, firstSeed: 1001, workers: 1 });
+    const mean = /Sustained DPS after the opener[^:]*: ([\d,]+)/.exec(plain)?.[1] as string;
+    expect(text).toMatch(new RegExp(`^1 +a +${mean} \\(`, "m"));
+    // --priorities' rows: one list under each combo priority order.
+    expect(orders(["a", "b", "c"])).toHaveLength(6);
+    const team = owner.team.map((b) => b.operator);
+    const p = await rulesTable(data, owner, [{ label: "own", list: l, comboPriority: team }, { label: "reversed", list: l, comboPriority: [...team].reverse() }], { seconds: 20, seeds: 1, workers: 1 });
+    expect(p).toMatch(/^ {2}#2 reversed: [+-]\d/m);
+    // The fight a list plays: 300 s, no rotation (an example scenario's 60 s is its timeline's).
+    expect([rulesFight(owner).durationFrames, rulesFight(owner).rotation, rulesFight(owner, 20).durationFrames]).toEqual([300 * 30, [], 20 * 30]);
+  }, 120_000);
+});
+
+// Round 60 (the round-57-teams report point 2): the searches' --out in the examples' form, and a never-fired rule.
+describe("the rules searches' --out", () => {
+  it("writes a list in the examples' form (names, a bare do for one press, one rule a line) that reads back the same", () => {
+    const dir = mkdtempSync(join(tmpdir(), "efsim-rules-text-"));
+    try {
+      for (const f of readdirSync(join(ROOT, "examples")).filter((x) => x.endsWith(".rules.json"))) {
+        const team = readScenario(join(ROOT, "examples", f.replace(".rules.json", ".scenario.json"))).team.map((b) => b.operator);
+        const resolved = resolveRuleList(data, team, readRuleList(join(ROOT, "examples", f)));
+        const text = ruleListText(data, resolved);
+        const file = join(dir, f);
+        writeFileSync(file, text);
+        expect(resolveRuleList(data, team, readRuleList(file))).toEqual(resolved);
+        expect(text).not.toMatch(/chr_\d/);
+        expect(text.split("\n").filter((l) => l.startsWith('    {"when"')).length).toBe(resolved.rules.length);
+      }
+      const kay = readFileSync(join(ROOT, "examples/typhoeus-arcane-liino-kay.rules.json"), "utf8");
+      const team = readScenario(join(ROOT, "examples/typhoeus-arcane-liino-kay.scenario.json")).team.map((b) => b.operator);
+      expect(ruleListText(data, resolveRuleList(data, team, readRuleList(join(ROOT, "examples/typhoeus-arcane-liino-kay.rules.json"))))).toBe(kay);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("the guided search flags a rule that never fired and leaves it out of --out when the runs are the same without it", async () => {
+    const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+    // A cue that never holds (five ultimates ready in a team of four): the rule can't fire, and changes no run.
+    const never = { when: { ultimates: { atLeast: 5 } }, do: { operator: "Si", cast: "battle" as const } };
+    const progress: string[] = [];
+    const g = await guidedSearch(data, { ...owner, durationFrames: 20 * 30 }, { ...l, rules: [never, ...l.rules] }, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, candidates: 1, random: 0, extend: 1, checkSeeds: 0, workers: 1, progress: (x) => progress.push(x) });
+    expect(progress.some((x) => /^estimate: .* a round of about \d+ runs/.test(x))).toBe(true);
+    const i = g.final.list.rules.findIndex((r) => JSON.stringify(r.when) === JSON.stringify(never.when));
+    expect(g.final.fired[i]).toBe(0);
+    expect(g.unfired).toContainEqual({ index: i, same: true });
+    expect(guidedOutList(g).rules).toHaveLength(g.final.list.rules.length - g.unfired.filter((u) => u.same).length);
+    const dir = mkdtempSync(join(tmpdir(), "efsim-guided-out-"));
+    try {
+      writeGuided(data, g, join(dir, "out.rules.json"), "owner");
+      const back = readRuleList(join(dir, "out.rules.json"));
+      expect(back.description).toMatch(/^.*Found by efsim rules --guided from owner: .*left out \(the same runs without\)\.$/);
+      expect(back.rules.some((r) => JSON.stringify(r.when) === JSON.stringify(never.when))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 120_000);
 });
 
 describe("the zero-energy companion", () => {

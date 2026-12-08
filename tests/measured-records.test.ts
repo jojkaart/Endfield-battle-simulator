@@ -9,7 +9,8 @@ import { describe, expect, it } from "vitest";
 import * as engine from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import * as logs from "@efsim/logs";
-import { biasPct, gateRows, gateWindowTrace, keptFromCache, readDevFixture, resourceRecord, snapshotEntry } from "@efsim/logs";
+import { biasPct, composeCheck, entryOfCheck, gateRows, gateWindowTrace, keptElsewhere, keptElsewhereHint, keptFromCache, readDevFixture, resourceRecord, snapshotEntry, type DecisionLine } from "@efsim/logs";
+import { withCurveReading } from "@efsim/engine";
 import { commitBlobs, type AnswerCache } from "../scripts/answer-cache.ts";
 import { fixtureKey, keptLine, keptRecords, recordsOf, recordsWanted } from "../scripts/measured-records.ts";
 import { ROOT } from "./logverdicts.ts";
@@ -20,12 +21,21 @@ describe("measure's view records", () => {
   it("are what each view computes from its own replay (40d9: resources, gates' rows, the bias rows against the snapshot's keys)", () => {
     const fx = readDevFixture("40d9");
     const own = snapshotEntry(data, fx, {});
+    // Round 60 (the backlog-after-round-58 point 2): the entry is entryOfCheck over composeCheck's check, so a check made
+    // once (memoised, or another tree's) gives the same entry.
+    const again = entryOfCheck(data, fx, composeCheck(logs.fixtureData(data, fx), fx));
+    expect(again.entry).toEqual(own.entry);
+    expect(again.leftOut).toEqual(own.leftOut);
     const records = recordsOf({ logs, engine }, data, fx, own);
     const short = logs.shortId(fx.id);
     expect(records.resources).toEqual(resourceRecord(data, short, fx));
     // The view's rows come from a replay traced for the combo windows: the trace changes no row.
     expect(records.gates).toEqual(gateRows(data, short, fx, { windows: true }).rows);
     expect(records.gates?.length).toBeGreaterThan(0);
+    // Round 60 (the round-59-cooldowns report point 3): the decision lines as `zmdlogs decisions` makes them.
+    const plain = withCurveReading(logs.fixtureData(data, fx), {});
+    expect(records.decisions).toEqual(logs.replayDecisions(plain, logs.logBuffReplay(plain, fx).replay, fx).map((d: DecisionLine) => ({ ...d })));
+    expect(records.decisions?.length).toBeGreaterThan(0);
     // The bias rows are the snapshot's `bias operator <id>` keys before rounding.
     const keys = Object.entries(own.totals).filter(([k]) => k.startsWith("bias operator "));
     expect(keys.length).toBeGreaterThan(0);
@@ -87,6 +97,9 @@ describe("measure's view records", () => {
     expect(keptLine("resources", 2, 2)).toMatch(/every log's records \(2\)/);
     expect(keptLine("resources", 0, 3)).toMatch(/0 of 3 .* 3 replayed .*npm run measure/);
     expect(keptLine("gates", 2, 3, "85b8119")).toMatch(/at 85b8119's code \(--kept-from\), 2 of 3 logs; 1 left out, .*--at 85b8119.*; nothing replayed$/);
+    // Round 60 (the round-59-combo-windows report point 7): an --all selection says what it left out.
+    expect(keptLine("gates", 31, 31, undefined, { severalLeftOut: 5 })).toMatch(/every log's records \(31 \(--all: the verified and pending logs; the 5 several-targets log\(s\) left out\)\)/);
+    expect(keptLine("gates", 31, 31, undefined, { severalLeftOut: 0 })).not.toMatch(/several-targets/);
   });
 
   // Round 50 (the round-48-views-and-records report point 3): `zmdlogs list --costs`, a unit test's cheap fixture.
@@ -116,6 +129,13 @@ describe("measure's view records", () => {
       keptFromCache("HEAD", {})?.put({ key: key as string, what: "entry" }, { key, records: { resources: { log: "kept" } } });
       expect([...keptRecords("resources", [f], {}, { from: "HEAD" }).kept.values()]).toEqual([{ log: "kept" }]);
       expect(keptRecords("resources", [f], { "a-b": "c" }, { from: "HEAD" }).kept.size).toBe(0);
+      // Round 60 (the round-58-records-views report point 1): the newest commit whose code kept them, named for a view
+      // at a later tree.
+      const at = keptElsewhere("resources", [f], {});
+      expect(at).toMatchObject({ back: 0, kept: 1 });
+      expect(keptElsewhereHint("resources", at, 1)).toMatch(/^resources: measure kept 1 of these 1 logs' records at [0-9a-f]{9} \(HEAD, .*\): --kept-from [0-9a-f]{9} reads them, nothing replayed/);
+      expect(keptElsewhere("gates", [f], {})).toBeNull();
+      expect(keptElsewhereHint("gates", null, 1)).toBe("");
     } finally {
       if (was === undefined) delete process.env["EFSIM_CACHE_DIR"];
       else process.env["EFSIM_CACHE_DIR"] = was;

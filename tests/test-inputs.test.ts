@@ -1,9 +1,11 @@
 // scripts/test-inputs.ts: a test file's inputs (its closure name by name through barrels, the folders it names) and
 // the key premerge reuses a file's pass by (round 36, the lead's lock theme).
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, logIdsOf, mergeLine, mergeRerunOf, namedSplit, namesWord, pathReaders, relatedTests, runCommands, suiteFiles, SUITES, type Tree } from "../scripts/test-inputs.ts";
-import { exampleReadersOf, inSmoke, keptMovedLines, keptMoves, queueLines, relatedLines } from "../scripts/smoke.ts";
+import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namesWord, pathReaders, relatedTests, runCommands, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, type Tree } from "../scripts/test-inputs.ts";
+import { REGISTRY_CHECKS, registryChecks } from "../scripts/lint-changed.ts";
+import { exampleReadersOf, inSmoke, keptMovedLines, keptMoves, nearestKept, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
 
 function tree(files: Record<string, string>, folders: Record<string, string> = {}): Tree {
   const blobs = new Map(Object.entries(files).map(([p, t]) => [p, `blob-${p}-${t.length}-${t.charCodeAt(t.length - 1) || 0}`]));
@@ -237,6 +239,29 @@ describe("test-inputs --fixtures: the tests that replay a log", () => {
 });
 
 // Round 58 (the backlog-after-round-56 point 3): smoke replays no log, so it reads which logs moved from a kept measure.
+// Round 60 (the round-58-splitting-and-smoke report point 2): an edit under packages/ moved smoke's code key, so on a
+// branch it found no kept answers; it reads the newest ancestor whose code has them.
+describe("smoke: an older code's kept answers (nearestKept)", () => {
+  const codes: Record<string, string> = { c0: "k-work", c1: "k-mid", c2: "k-mid", c3: "k-kept", c4: "k-base", c5: "k-old" };
+  it("takes the newest commit whose code has kept answers, each code asked once, never at or past the base's code", () => {
+    const asked: string[] = [];
+    const kept = (have: readonly string[]) => (c: string, code: string) => {
+      asked.push(code);
+      return have.includes(code) ? `cache of ${c}` : undefined;
+    };
+    expect(nearestKept(["c0", "c1", "c2", "c3", "c4", "c5"], "k-base", (c) => codes[c] as string, kept(["k-kept", "k-old"]))).toEqual({ commit: "c3", back: 3, found: "cache of c3" });
+    expect(asked).toEqual(["k-work", "k-mid", "k-kept"]);
+    // The base's own code or older: none, even where an older code is kept.
+    expect(nearestKept(["c0", "c1", "c4", "c5"], "k-base", (c) => codes[c] as string, kept(["k-old"]))).toBeNull();
+    // A commit whose key fails (not in this clone) is skipped.
+    expect(nearestKept(["c0", "gone", "c3"], "k-base", (c) => { if (!(c in codes)) throw new Error("no such commit"); return codes[c] as string; }, kept(["k-kept"]))?.commit).toBe("c3");
+  });
+
+  it("flags the moved logs as the older code's, with the files changed since", () => {
+    expect(olderCodeLine("1ce3b19dfabc", 8, 15)).toMatch(/^smoke: no measure of this code is kept; the moved logs below are an older code's, kept at 1ce3b19df \(8 commit\(s\) back, 15 code file\(s\) changed since\)/);
+  });
+});
+
 describe("smoke: the logs a kept measure of its code moved (keptMoves)", () => {
   it("compares the kept entry answers' verdicts, decisions and records, never the seconds, on the logs kept on both sides", () => {
     const at: Record<string, unknown> = {
@@ -262,5 +287,93 @@ describe("smoke: the logs a kept measure of its code moved (keptMoves)", () => {
 
   it("says nothing where the code is the merge base's own", () => {
     expect(keptMovedLines("HEAD", "HEAD")).toEqual({ lines: [], tests: [] });
+  });
+});
+
+// Round 60 (the round-59-cooldowns report point 1): tests/stops-source.test.ts lists packages/logs/src and counts
+// `.slowdowns` reads as text, so no import reached it from a changed file, and it failed only in premerge.
+describe("the source-scan tests' registry (lint-changed.ts REGISTRY_CHECKS, test-inputs.ts SOURCE_SCANS)", () => {
+  /** A test that lists a folder: readdirSync or globSync. */
+  const LISTS = /\b(?:readdirSync|globSync)\(/;
+  /** A string literal naming packages/ or a folder under it (no file extension): what a scan lists. */
+  const PACKAGES_FOLDER = /["'`](?:\.\.\/|\.\/)*packages(?:\/[\w-]+)*\/?["'`]/;
+  /** Tests that list a packages/ folder without reading the repository's own sources, each with why. */
+  const NOT_SCANS: Record<string, string> = {
+    "tests/test-inputs.test.ts": "the registry's own check: its packages/ paths are synthetic trees' and REGISTRY_CHECKS' (this test)",
+  };
+
+  it("registers every test that lists a packages/ folder and reads it as text, with the tree it reads", () => {
+    const root = join(import.meta.dirname, "..");
+    const tests = [...readdirSync(join(root, "tests")).map((f) => `tests/${f}`), ...readdirSync(join(root, "tests/slow")).map((f) => `tests/slow/${f}`)].filter((f) => f.endsWith(".test.ts")).sort();
+    const scans = tests.filter((f) => {
+      const text = readFileSync(join(root, f), "utf8");
+      return LISTS.test(text) && PACKAGES_FOLDER.test(text);
+    });
+    expect(scans.length).toBeGreaterThan(8);
+    // A whole-file or `scan` entry (SOURCE_SCANS), or one run for a file added there (lead-files' family check).
+    const unregistered = scans.filter((f) => !NOT_SCANS[f] && !REGISTRY_CHECKS.some((c) => c.test === f && (c.added || SOURCE_SCANS.has(f)) && c.files.some((p) => p.startsWith("packages/"))));
+    expect(unregistered, "a test that lists a packages/ folder and reads its files: add it to scripts/lint-changed.ts REGISTRY_CHECKS with the trees it reads (names \".\", or `scan: true` beside a test name), so lint:changed and test-inputs.ts --related run it on a change there; or to NOT_SCANS here with why").toEqual([]);
+    expect(Object.keys(NOT_SCANS).filter((f) => !scans.includes(f)), "a NOT_SCANS entry that no longer lists a packages/ folder").toEqual([]);
+  });
+
+  it("runs the scan of a changed tree, and keys the scan test by it", () => {
+    expect(registryChecks(["packages/logs/src/replayrun.ts"]).map((c) => c.test)).toEqual(expect.arrayContaining(["tests/stops-source.test.ts", "tests/cast-event-readers.test.ts", "tests/enemy-readers.test.ts", "tests/stage-factor-readers.test.ts", "tests/answer-cache.test.ts"]));
+    expect(registryChecks(["packages/data/kits/operators/chr_0035_liino.json"]).map((c) => c.test)).toContain("tests/kit-edit.test.ts");
+    expect(SOURCE_SCANS.get("tests/zmdlogs-move.test.ts")).toEqual(["packages/cli/src/commands/zmdlogs/"]);
+    // A test of several scan entries reads every one's trees; an entry with a test name, unmarked, isn't a scan.
+    const merged = sourceScans([...REGISTRY_CHECKS, { files: ["docs/x.md"], test: "tests/stops-source.test.ts", names: "." }]);
+    expect(merged.get("tests/stops-source.test.ts")).toEqual(["packages/logs/src/", "docs/x.md"]);
+    expect(SOURCE_SCANS.get("tests/answer-cache.test.ts")).toEqual(["packages/logs/src/", "packages/engine/src/", "packages/data/src/"]);
+    expect(SOURCE_SCANS.has("tests/engine-assumptions.test.ts")).toBe(false);
+  });
+});
+
+// Round 60 (the round-59-rule-driver report point 3): a change the pending logs' check doesn't read skips snapshots'
+// pending step. The real tree: planning/ is behind @efsim/engine's barrel, which the log check imports name by name.
+describe("the log check's reach (logReach, --log-reach)", () => {
+  const head = treeAt("HEAD");
+  const edited = (paths: readonly string[]): Tree => {
+    const blobs = new Map(head.blobs);
+    for (const p of paths) blobs.set(p, `edited-${p}`);
+    return { ...head, blobs, blobOf: (p) => blobs.get(p) ?? head.blobOf(p) };
+  };
+
+  it("finds no reach for a change to planning/, the CLI, a probe, a doc or an example; a log module, a kit or a fixture reaches it", () => {
+    expect(logCheckTests(head).length).toBeGreaterThanOrEqual(4);
+    const none = logReach(head, edited(["packages/engine/src/planning/policy.ts", "packages/engine/src/planning/policydiag.ts", "packages/cli/src/diagnose.ts", "scripts/probes/README.md", "scripts/smoke.ts"]));
+    expect(none).toEqual({ same: true, reasons: [] });
+    expect(logReachLines(none, "base", "HEAD")[0]).toMatch(/^log reach: none/);
+    const logs = logReach(head, edited(["packages/logs/src/logcheck.ts", "packages/engine/src/timeline/drivers.ts"]));
+    expect(logs.same).toBe(false);
+    expect(logs.reasons).toEqual(expect.arrayContaining(["closure packages/logs/src/logcheck.ts", "closure packages/engine/src/timeline/drivers.ts"]));
+    const kit = [...head.blobs.keys()].find((p) => p.startsWith("packages/data/kits/operators/")) as string;
+    expect(logReach(head, edited([kit])).reasons).toEqual([`shared ${kit}`]);
+    const fixtures: Tree = { ...head, folders: new Map([...head.folders, ["fixtures", "another-tree"]]) };
+    expect(logReach(head, fixtures).reasons).toEqual(["folder fixtures"]);
+  });
+
+  // premerge's narrow key for these files reads tests/snapshots by LOG_CHECK_READS' files, not the folder: true only
+  // while their closure names no other snapshot file and lists no snapshots folder.
+  it("names no other snapshot file in the pending logs' check, and lists no snapshots folder (LOG_CHECK_READS)", () => {
+    const graph = new ImportGraph(head);
+    const closure = new Set(logCheckTests(head).flatMap((t) => [...graph.closure(t)]));
+    const snapshotFiles = [...head.blobs.keys()].filter((p) => p.startsWith("tests/snapshots/")).map((p) => p.slice("tests/snapshots/".length));
+    const reads = new Set<string>(LOG_CHECK_READS.map((p) => p.split("/").pop() as string));
+    const named = new Set<string>();
+    const listers: string[] = [];
+    for (const f of closure) {
+      const text = head.text(f);
+      for (const s of snapshotFiles) if (new RegExp(`["'\`/]${s.replace(/[.]/g, "\\.")}["'\`]`).test(text)) named.add(s);
+      if (/\breaddirSync\(/.test(text) && /["'`](?:tests\/)?snapshots\/?["'`]/.test(text)) listers.push(f);
+    }
+    expect([...named].filter((s) => !reads.has(s)), "a file of the pending logs' check names another snapshot file: add it to test-inputs.ts LOG_CHECK_READS").toEqual([]);
+    expect(listers, "a file of the pending logs' check lists a snapshots folder: premerge's narrow key (logCheckFileKeys) must read the folder whole").toEqual([]);
+    expect(named.size).toBeGreaterThan(0);
+    // The narrow key moves with a file it reads, not with examples.json.
+    const keys = logCheckFileKeys(head);
+    expect([...keys.values()].every((k) => k.startsWith("logcheck:"))).toBe(true);
+    const moved = (p: string) => logCheckFileKeys(edited([p]));
+    expect([...moved("tests/snapshots/examples.json").values()]).toEqual([...keys.values()]);
+    expect([...moved("tests/snapshots/log-verdicts-pending.json").values()]).not.toEqual([...keys.values()]);
   });
 });

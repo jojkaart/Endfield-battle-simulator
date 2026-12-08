@@ -52,7 +52,9 @@
 // Simulated fights (rule runs, examples): `replayStates(data, { ...scenario, rotation }, { every: 6 })` (@efsim/engine)
 // gives the final state, each press's before and after and a grid of states (stacks, readyAt, SP, spGained), in place
 // of a hand-written init / apply / advance loop; `readRules(file, data, scenario.team)` (@efsim/cli) reads, checks and
-// resolves a rule list for playRules.
+// resolves a rule list for playRules; `rulesFight(scenario)` (@efsim/engine) is the fight a list plays (300 s, the
+// rotation emptied: an example's own 60 s is its timeline's). Several lists on common seeds and both starts, without a
+// script: `efsim rules <scenario> <a.rules.json> <b.rules.json>…` (or a folder; `--priorities`).
 //
 // Types: scratch/ isn't typechecked by `npm run typecheck`, so a call with the wrong shape runs (away-and-presses
 // report point 5): `node scripts/typecheck-scratch.ts scratch/x.ts` (the repository's compiler options, the file's own
@@ -62,19 +64,43 @@
 // windowTraces) are empty unless asked for: `trace: ["window:<operator>", "buff:<owner:id>", …]` (round 33, the
 // round-34-kay report point 2). `replay.landing(hit)` covers placed hits only: a status hit's landing (its stacks
 // consumed) is in `hitsOf`'s records (round 33, the round-35-freezes report point 2).
+//
+// Shape: pure helpers (exported), a `main`, and the entry guard at the end (round 60, the round-58-lock-and-test-tools
+// report point 3: a probe written top-level ran every rule list when a test imported it, so it was restructured before
+// its new mode could be tested). Keep the work inside `main`: a probe moved from scratch/ is then importable by a test
+// as it is (`import { countLine } from "../scripts/probes/<topic>/<file>.ts"`). On the move, the usage import becomes
+// "../../usage.ts".
+//
+// Usage: node scratch/my-question.ts [operator id]      (the template: each development log's hits and casts of one operator)
 
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { loadGameData } from "@efsim/data";
 import { checkLog, devFixtures, engineHits, logBuffReplay, loggedSkillInstances } from "@efsim/logs";
+import { printHelp } from "../scripts/usage.ts";
 
-const data = loadGameData();
-const operator = process.argv[2] ?? "chr_0036_jsspsi";
+/** A pure helper (no data, no replay): what a test of the probe imports and calls. */
+export function countLine(short: string, hits: number, casts: number, name: string): string {
+  return `${short}: ${hits} hits and ${casts} casts of ${name}`;
+}
 
-// The development logs with this operator (verified and pending; multi-target logs aren't checked by the engine).
-for (const { short, fx } of devFixtures({ withAllOperators: [operator] })) {
-  // Under another reading: logBuffReplay(data, fx, { assume: { "enemy-away": "absent" } }).
-  const replay = logBuffReplay(data, fx);
-  const verdicts = checkLog(data, fx, { replay, engineHits: engineHits(data, fx, replay) });
-  const mine = verdicts.filter((v) => v.hit.operator === operator);
-  const casts = loggedSkillInstances(data, fx, { operator }).filter((i) => i.from === "hits");
-  process.stdout.write(`${short}: ${mine.length} hits and ${casts.length} casts of ${data.operators[operator]?.name ?? operator}\n`);
+function main(argv: readonly string[]): number {
+  const data = loadGameData();
+  const operator = argv[0] ?? "chr_0036_jsspsi";
+  // The development logs with this operator (verified and pending; multi-target logs aren't checked by the engine).
+  for (const { short, fx } of devFixtures({ withAllOperators: [operator] })) {
+    // Under another reading: logBuffReplay(data, fx, { assume: { "enemy-away": "absent" } }).
+    const replay = logBuffReplay(data, fx);
+    const verdicts = checkLog(data, fx, { replay, engineHits: engineHits(data, fx, replay) });
+    const mine = verdicts.filter((v) => v.hit.operator === operator);
+    const casts = loggedSkillInstances(data, fx, { operator }).filter((i) => i.from === "hits");
+    process.stdout.write(`${countLine(short, mine.length, casts.length, data.operators[operator]?.name ?? operator)}\n`);
+  }
+  return 0;
+}
+
+// The entry guard: run as a script, it answers --help and runs main; imported, it runs nothing.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
+  process.exitCode = main(process.argv.slice(2));
 }

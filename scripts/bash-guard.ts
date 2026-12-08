@@ -16,7 +16,12 @@
 //
 // It also refuses `git commit -F <file>` while the file still holds HEAD's own message (round 18, round 17's own report
 // point 1: the file-based commit form committed a change under the previous commit's message, the next one written
-// only in the agent's head). One `git log -1` per commit; nothing else runs git.
+// only in the agent's head). One `git log -1` per commit. Round 60 (the round-58-lock-and-test-tools report points 1
+// and 2): a lone `git commit … -- <paths>` naming a path neither the index nor HEAD has is refused with the `git add`
+// it needs (git's own refusal came after the message file had been rewritten for the next commit), and one whose
+// TypeScript files no passing `npm run lint:changed` checked as they stand (its record, scratch/lint-changed.json:
+// each file's content hash) is refused with that command (vitest strips types: a commit passed its tests with three
+// type errors); `--no-verify` lets such a commit through. Two or three `git` calls per commit command.
 //
 // And a foreground zmdlogs view that takes the test lock (round 48, the round-46-structure report point 4: `zmdlogs
 // decisions --all` waited in the lock's queue behind an identity run until the Bash call timed out at 120 s): a
@@ -36,6 +41,7 @@
 // prints no line and passes.
 
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -134,15 +140,33 @@ export function holdoutRefusal(command: string): string | undefined {
   const quietGit = /^\s*git\s+(?:add\b|checkout\b|restore\b|commit\b(?=[^\n]*\s(?:-q|--quiet)\b))/.test(command) && !chained(command);
   const searched = sourceSearchPattern(command);
   for (const m of command.matchAll(HOLDOUT_PATHS)) {
-    const before = command.slice(Math.max(0, m.index - 12), m.index);
-    // An excluding pathspec (':!fixtures/holdout', ':(exclude)fixtures/holdout') or an exclude option names it to leave it out.
-    if (/(?::!|:\(exclude\)|--exclude(?:-dir)?=)['"]?$/.test(before)) continue;
+    // An excluding pathspec (':!fixtures/holdout', ':(exclude)tests/snapshots/log-verdicts-holdout.json') or an exclude
+    // option names it to leave it out: the whole shell word holding the name is one (round 60, the round-59-rule-driver
+    // report point 4: ':!tests/snapshots/log-verdicts-holdout.json' was refused, its `:!` 18 characters before the name).
+    if (excludingWord(command, m.index)) continue;
     if (quietGit) continue;
     // The pattern of a search over source files only: the name is searched for, the folder never read.
     if (searched && m.index >= searched[0] && m.index < searched[1]) continue;
-    return `a command naming a hold-out path (${m[0]}): hold-out logs are never opened, listed or grepped, nor their verdicts diffed or opened (CLAUDE.md, the hold-out paragraph). Leave it out with an excluding pathspec (-- . ':!fixtures/holdout'), read aggregates through scripts/accuracy.ts --compare, and stage or commit such a path only with git add or git commit -q (its own call). A search of source files for the name is allowed: grep or rg with only source files named (no folder, alone in its call), or the Grep tool on a file.`;
+    return `a command naming a hold-out path (${m[0]}): hold-out logs are never opened, listed or grepped, nor their verdicts diffed or opened (CLAUDE.md, the hold-out paragraph). Leave it out with an excluding pathspec (-- . ':!fixtures/holdout' ':!tests/snapshots/log-verdicts-holdout.json'), read aggregates through scripts/accuracy.ts --compare, and stage or commit such a path only with git add or git commit -q (its own call). A search of source files for the name is allowed: grep or rg with only source files named (no folder, alone in its call), or the Grep tool on a file.`;
   }
   return undefined;
+}
+
+/** A shell word, its quoted parts joined (`':!a'`, `--exclude='*x*'`, `:!"a b"`). */
+const SHELL_WORD = /(?:'[^']*'|"(?:[^"\\]|\\.)*"|[^\s'";&|<>])+/g;
+
+/**
+ * Whether the shell word holding `index` leaves a path out: an excluding pathspec (`:!x`, `:^x`, `:(exclude)x`, magic
+ * words beside exclude) or an exclude option's value (`--exclude=x`, `--exclude-dir=x`), its quotes removed.
+ */
+export function excludingWord(command: string, index: number): boolean {
+  for (const w of command.matchAll(SHELL_WORD)) {
+    if (w.index > index) return false;
+    if (index >= w.index + w[0].length) continue;
+    const text = w[0].replace(/'([^']*)'|"((?:[^"\\]|\\.)*)"/g, (_, a: string | undefined, b: string | undefined) => a ?? b ?? "");
+    return /^(?::(?:!|\^|\([^)]*\bexclude\b[^)]*\))|--exclude(?:-dir)?=)/.test(text);
+  }
+  return false;
 }
 
 /** The file whose history names hold-outs, and the commit from which its versions key them by hash (round 50, 12a7f86). */
@@ -351,6 +375,82 @@ function staleCommit(command: string, cwd: string): string | undefined {
   return head.status === 0 ? staleMessage(file, readFileSync(path, "utf8"), head.stdout) : undefined;
 }
 
+/**
+ * The pathspecs of a lone `git commit … -- <paths>` (the commit recipe's form), and whether it skips the checks
+ * (`--no-verify` / `-n`), or undefined: another command, a chained one, no `--`.
+ */
+export function commitPathspecs(command: string): { readonly paths: readonly string[]; readonly noVerify: boolean } | undefined {
+  if (chained(command) || !/^\s*git\s+commit\b/.test(command)) return undefined;
+  const words = [...command.matchAll(SHELL_WORD)].map((w) => w[0].replace(/'([^']*)'|"((?:[^"\\]|\\.)*)"/g, (_, a: string | undefined, b: string | undefined) => a ?? b ?? ""));
+  const dash = words.indexOf("--");
+  if (dash < 0) return undefined;
+  const head = words.slice(2, dash);
+  return { paths: words.slice(dash + 1).filter(Boolean), noVerify: head.some((w) => w === "--no-verify" || w === "-n") };
+}
+
+/**
+ * Why a commit names a path git doesn't know (round 60, the round-58-lock-and-test-tools report point 2: `git commit
+ * -- <paths>` of a new file failed "did not match any file(s) known to git", and the message file had been rewritten
+ * by the retry). `unknown`: the pathspecs neither the index nor HEAD has.
+ */
+export function unknownPathRefusal(unknown: readonly string[], messageFile: string | undefined): string | undefined {
+  if (!unknown.length) return undefined;
+  return `git commit -- <paths> naming ${unknown.length === 1 ? "a path" : "paths"} git doesn't know (${unknown.join(", ")}): a commit by pathspec takes tracked files only. Stage ${unknown.length === 1 ? "it" : "them"} first, in a call of its own: git add ${unknown.join(" ")}; then run the same commit again${messageFile ? ` (${messageFile} is as you left it: keep it until the commit has gone in)` : ""}.`;
+}
+
+/** Where lint:changed keeps the files it passed on (scripts/lint-changed.ts writes it): repository-relative path → content hash. */
+export const LINT_PASS_FILE = "scratch/lint-changed.json";
+
+/** A file's content hash as the lint pass records it. */
+export const contentHash = (text: string | Buffer) => createHash("sha1").update(text).digest("hex");
+
+/** The pass record lint:changed writes (LINT_PASS_FILE) and the guard reads: each checked file's content hash as it was read. */
+export function passRecord(files: readonly string[], read: (file: string) => Buffer | undefined): { readonly files: Record<string, string> } {
+  const out: Record<string, string> = {};
+  for (const f of files) {
+    const text = read(f);
+    if (text !== undefined) out[f] = contentHash(text);
+  }
+  return { files: out };
+}
+
+/** Whether a committed file is one lint:changed typechecks (a TypeScript source outside scratch/). */
+export const typedSource = (path: string) => /\.(?:ts|mts|cts)$/.test(path) && !path.startsWith("scratch/");
+
+/**
+ * Why a commit's TypeScript files go in unchecked (round 60, the round-58-lock-and-test-tools report point 1: vitest
+ * strips types, eslint here doesn't typecheck, and a commit passed both with three type errors that a later
+ * `lint:changed` found): `files`, the TypeScript files the commit changes with their hashes as they stand; `passed`,
+ * the last passing lint:changed's record (LINT_PASS_FILE), or undefined.
+ */
+export function uncheckedCommitRefusal(files: readonly { readonly path: string; readonly hash: string }[], passed: Readonly<Record<string, string>> | undefined): string | undefined {
+  const stale = files.filter((f) => passed?.[f.path] !== f.hash).map((f) => f.path);
+  if (!stale.length) return undefined;
+  return `git commit of TypeScript ${stale.length === 1 ? "a file" : "files"} no passing lint:changed checked as ${stale.length === 1 ? "it stands" : "they stand"} (${stale.slice(0, 4).join(", ")}${stale.length > 4 ? `, ${stale.length - 4} more` : ""}): vitest strips types, so a test run passes a type error. Run npm run -s lint:changed first (ESLint and the typecheck of the changed files, seconds; a pass records them in ${LINT_PASS_FILE}), then the same commit again. A commit that must go in as it is: add --no-verify.`;
+}
+
+/** The commit-path refusals of a command run in `cwd` (untracked pathspecs, then unchecked TypeScript), or undefined. */
+function commitPathsRefusal(command: string, cwd: string): string | undefined {
+  const spec = commitPathspecs(command);
+  if (!spec || !spec.paths.length) return undefined;
+  const run = (args: readonly string[]) => spawnSync("git", args, { cwd, encoding: "utf8" });
+  const root = run(["rev-parse", "--show-toplevel"]).stdout?.trim();
+  if (!root) return undefined;
+  const plain = spec.paths.filter((p) => !p.startsWith(":") && !/[*?[]/.test(p));
+  if (plain.length && run(["ls-files", "--error-unmatch", "--with-tree=HEAD", "--", ...plain]).status !== 0)
+    return unknownPathRefusal(plain.filter((p) => run(["ls-files", "--error-unmatch", "--with-tree=HEAD", "--", p]).status !== 0), commitMessageFile(command));
+  if (spec.noVerify) return undefined;
+  const changed = (run(["diff", "--name-only", "HEAD", "--", ...spec.paths]).stdout ?? "").split("\n").filter((p) => typedSource(p) && existsSync(join(root, p)));
+  if (!changed.length) return undefined;
+  let passed: Record<string, string> | undefined;
+  try {
+    passed = (JSON.parse(readFileSync(join(root, LINT_PASS_FILE), "utf8")) as { files?: Record<string, string> }).files;
+  } catch {
+    passed = undefined;
+  }
+  return uncheckedCommitRefusal(changed.map((path) => ({ path, hash: contentHash(readFileSync(join(root, path))) })), passed);
+}
+
 /** A command of several (`&&`, `||`, `;`, a pipe or a newline outside quotes, roughly): its refusal says none of them ran. */
 export function chained(command: string): boolean {
   return /&&|\|\||;|\n|(?:^|[^|])\|(?!\|)/.test(command.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, "''"));
@@ -365,7 +465,7 @@ async function main(argv: readonly string[]): Promise<number> {
   if (argv[0] === "--check" || argv[0] === "--check-file") {
     const command = argv[0] === "--check-file" ? readFileSync(argv[1] ?? "", "utf8").replace(/\n$/, "") : argv.slice(1).join(" ");
     // A command checked by hand is judged as a foreground call.
-    const why = refusal(command) ?? staleCommit(command, process.cwd()) ?? pendingCostsRefusal(command, gitHistory(process.cwd())) ?? (await lockedView(command, false));
+    const why = refusal(command) ?? staleCommit(command, process.cwd()) ?? commitPathsRefusal(command, process.cwd()) ?? pendingCostsRefusal(command, gitHistory(process.cwd())) ?? (await lockedView(command, false));
     process.stdout.write(why ? `refused: ${why}\n` : "ok\n");
     return why ? 1 : 0;
   }
@@ -380,6 +480,11 @@ async function main(argv: readonly string[]): Promise<number> {
   let why = refusal(command);
   try {
     why ??= staleCommit(command, typeof input.cwd === "string" ? input.cwd : process.cwd());
+  } catch {
+    // never block on the guard's own failure
+  }
+  try {
+    why ??= commitPathsRefusal(command, typeof input.cwd === "string" ? input.cwd : process.cwd());
   } catch {
     // never block on the guard's own failure
   }
