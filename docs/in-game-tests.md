@@ -3623,7 +3623,10 @@ Stance (or don't start it), let her combo icon go dark, then cast her ultimate. 
 the big Electric burst, which is hers and doesn't count), have the teammate cause a reaction (Electrification,
 Corrosion, Combustion…) or consume one. Does Liino's combo icon light up?
 **Predictions:** `opens` (the engine now): it lights. `vocalist-only` (the text, the trial's listener, the logs):
-it stays dark until her next Vocalist Stance.
+it stays dark until her next Vocalist Stance. What rides on it (round 61): the two Typhoeus teams' rule lists play
+0.8–2.0% lower under `vocalist-only` (docs/teams/typhoeus-arcane-liino-kay.md and
+typhoeus-arcane-liino-perlica.md, "Under liino-combo-cosmovoice=vocalist-only"); every example plays under both
+readings, so the flip is the kit default's alone.
 **Reply, e.g.:** `129: lights in Cosmovoice` / `129: stays dark`.
 
 ## Results
