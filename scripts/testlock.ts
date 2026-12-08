@@ -121,6 +121,21 @@ export interface Ticket {
   readonly workers?: number;
   /** The command as its words (the waiter's own; `command` is them joined): what a re-point (repointTicket) rewrites. */
   readonly argv?: readonly string[];
+  /**
+   * What the job computes, written by the job itself (round 66, the round-64-measure-identity report point 5: a peer
+   * measure was found by parsing each ticket's command back into its code, base and readings): a measure's plain
+   * entries of every log at `code` under `assume`, and at `base` under none, its commits full; null for a job that
+   * computes no such whole set (a measure of some logs, a patched one). Absent on a ticket of older scripts: measure.ts
+   * coveringPeers then reads its command.
+   */
+  readonly answers?: TicketAnswers | null;
+}
+
+/** A ticket's whole set of plain measure entries (Ticket.answers). */
+export interface TicketAnswers {
+  readonly code: string;
+  readonly assume: Readonly<Record<string, string>>;
+  readonly base?: string;
 }
 
 /** The SINGLE_SLOTS a single-threaded job takes: its workers, one at least, every slot at most. */
@@ -845,6 +860,8 @@ export interface LockOptions {
   readonly expected?: number;
   /** `expected` is the estimate whatever the history says (Ticket.declared: with-lock --expect, bench's sum). */
   readonly declared?: boolean;
+  /** What the job computes (Ticket.answers: a measure's whole plain entries, or null). */
+  readonly answers?: TicketAnswers | null;
   /** How often holdLock runs `check` (ms; CHECK_MS by default; a test's shorter one). */
   readonly checkEveryMs?: number;
 }
@@ -878,7 +895,7 @@ class Waiter {
     const arrival = Date.now();
     this.history = readHistory(lock);
     const workers = opts.kind === "single" && opts.workers !== undefined && opts.workers > 1 ? { workers: Math.floor(opts.workers) } : {};
-    const base = { pid: process.pid, boot: bootId(), kind: opts.kind, worktree: basename(ROOT), command: command.join(" "), argv: [...command], arrival, label: opts.label ?? jobLabel(command), ...(opts.exclusive ? { exclusive: true as const } : {}), ...workers, ...(opts.expected !== undefined ? { expected: opts.expected, ...(opts.declared ? { declared: true as const } : {}) } : {}) };
+    const base = { pid: process.pid, boot: bootId(), kind: opts.kind, worktree: basename(ROOT), command: command.join(" "), argv: [...command], arrival, label: opts.label ?? jobLabel(command), ...(opts.exclusive ? { exclusive: true as const } : {}), ...workers, ...(opts.expected !== undefined ? { expected: opts.expected, ...(opts.declared ? { declared: true as const } : {}) } : {}), ...(opts.answers !== undefined ? { answers: opts.answers } : {}) };
     this.mine = { ...base, expected: expectedMs(this.history, base) };
     this.file = join(this.dir, `${arrival}-${process.pid}.json`);
     writeFileSync(this.file, JSON.stringify(this.mine));
