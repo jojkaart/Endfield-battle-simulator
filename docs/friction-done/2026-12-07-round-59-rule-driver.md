@@ -116,3 +116,10 @@ simulation only: no log check moved.
 - `verify-at` showed the new delay test fails at the first version's code.
 - smoke's "test files outside smoke name a declaration they changed" line listed exactly the files to run.
 - docs/for-the-lead's edit block, checked by `edit.ts --dry-run`, went in on the merge as written.
+
+## Outcome (round 60)
+
+- 1 (team-ab has no paired error for a code change, so I built one in scratch): done (1e5ed9b): agent B: team-ab: the paired change ± se per start and across starts
+- 2 (`with-lock --at` copies leave out the scratch script the command runs): done (31a3ae8): agent B: with-lock --at: the command's own files checked at queue time
+- 3 (A change only to packages/engine/src/planning/ still pays the full log suites twice): done (4688f0c): agent C: snapshots, premerge: a change the pending logs' check doesn't read skips it
+- 4 (bash-guard refuses an excluding pathspec that names the verdict snapshot): done (8d50c5f): agent C: bash-guard: an excluding pathspec may name the verdict file

@@ -165,3 +165,14 @@ test 129. Branch `worktree-agent-acda5c5baeb7b205c`, merged as 2dbe50d.
   feature. `node scripts/tried.ts new --kit-edit` kept the held-back flip as a diff in one command.
 - team-ab --variant reported an example that stops playing as a table row, not a failure. smoke `--examples` ran
   in seconds. lead-status.ts placed the round's leads in open-problems at once.
+
+## Outcome (round 60)
+
+- 1 (Two whole-log replays behind the lock to count presses that measure's kept records already describe): done (6a48d29, 337d566): agent A: measure and combo-order: presses with an older icon up from the kept gate rows; combo-order's two counts
+- 2 (team-ab --variant queues twice: 37 minutes of waits for a few minutes of runs): done (aafdcab): agent B: team-ab: identity and seeds in one short ticket for the default teams
+- 3 (`zmdlogs which` doesn't search scripts/probes/, where the window tools are): done (bc3d38c): agent C: zmdlogs which: search the probes under scripts/probes/ too
+- 4 (The window history doesn't record what event opened a window, or whose): done (41eacc7, 7ded89f) but the views' part: replay --windows and gates print the opener (carried: 2026-12-08-backlog-after-round-60.md point 4): agent D: engine: a combo window and its events record the battle event that ran the openCombo (WindowOpener: type, kind, what, operator, forced; the state key leaves it out); windowhistory.ts openerWords; window-openers.ts reads it instead of matching reaction records at the frame
+- 5 (smoke --examples can't run under a reading, so a default flip's example breakage was found by editing the kit): done (e01687f): agent C: smoke --examples --assume: the examples under readings, against the defaults
+- 6 (`efsim gamedata who` misses a numeric id such as a tag): done (2c2ca33): agent D: gamedata who: an integer id (a tag) is matched as a JSON number too
+- 7 (`--all` reads "every log" but leaves out the several-targets logs without saying so): done (fd699ba): agent A: kept records: name the commit that kept them, and what --all left out
+- 8 (In a variant run, measure's "→ measured" means the variant, which the label doesn't say): done (a48c9ba): agent A: measure: a variant section's headings name the variant, not "measured"

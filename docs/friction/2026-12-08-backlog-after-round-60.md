@@ -1,29 +1,23 @@
-# Backlog after improvement round 58 (2026-12-07)
+# Backlog after improvement round 60 (2026-12-08)
 
-Task: the points of the reports round 58 read (docs/friction-done/2026-12-07-round-58.md lists them) that round 58
-didn't do. Round 58 ran as three agents on 37962eb. Agent A did the lock and the test tools: with-lock `--at` and
-bench `--at` (a locked job's code fixed at queue time), `measure --with-identity` and `--with-rule-runs`, rule-runs
-`--base`, profile.ts's kept base, premerge's short holds and its step rows, test-times' trend, vitest-progress's
-slowest test and EFSIM_REPLAY_LOG with `test-times --replays`. Agent B did the records and views: engine
-windowCombos, `gates --windows-in-cooldown`, replayclock.ts worldFramesBetween, `efsim assumptions`' evidence line
-and `--cheapest`, GateRow.key, the engine's landedTotal / totalAt and open-problems' "Time gates" item 9. Agent C did
-the splitting, smoke and the paperwork: friction.ts's Weight lines, scripts/split-tests.ts, split-module's moves into
-another folder (`--via` a barrel, cited folders, CLAUDE.md as a proposal), docs/for-the-lead/ and check-links
-`--propose`, the target-statuses split, docs/design/rules.md's Hot-path shapes and smoke's kept moved logs. The lead
-had done the round-57-speed report point 4 (8091a90) and the round-57-test-time report point 5 (37962eb) before the
-round. Together they closed every numbered point of the seven reports but two parts.
+Task: the points of the reports round 60 read (docs/friction-done/2026-12-08-round-60.md lists them) that round 60
+didn't do. Round 60 ran as four agents on b4e3b2b with no network. Agent A did measure's kept records: the nearest
+kept code for smoke's moved logs and the records' readers, entryOfCheck (the totals-only seam), combo-order's counts.
+Agent B did the lock, team-ab and the rules lists: `efsim rules` over several lists and both starts, rulesFight, the
+lock's waits. Agent C did test reach, guards and smoke. Agent D did the records, small tools and the paperwork:
+friction.ts's drafted outcomes and `summary`, check-links' example marker, `gamedata who` with a number, shut-presses'
+measure line, and the combo window's opener event (WindowOpener). The lead had done the CLAUDE.md half of the
+round-59-cooldowns report point 4 (b4e3b2b); round 59's agent C had done the round-57-teams report points 3 and 4
+(83e9d84, 89afe0f).
 
-Points 1 and 2 are carried whole: point 1 waits on the owner's decision, point 2 is still larger than a point. Round
-58's agent B read the worker for point 2 and found its seam (below, and its report's point 2). Point 3 (smoke naming
-the logs a timing change moved) is closed: smoke reads the kept answers of a measure of its code (c3ee563). The
-round-56-engine-records report point 3's `--patch` part (`assumptions --cheapest` against a patched tree) wasn't
-done and isn't carried: a reading a guard hides needs a run of the patched tree first (a measure
-`--variant-patch` of the guard's removal), a case seen once (round 56).
-The parked list, the Declined section and the accuracy list are round 56's; no report brought a parked entry back.
+Point 1 is carried whole: it waits on the owner's decision. Point 2 is carried with round 60's seam done (its findings
+below): the job, the safety check and the routing are still more than a point, and A's own report point 1 (the next
+round's) carries the plan. Points 3 and 4 are this round's remainders. The parked list, the Declined section and the
+accuracy list are round 58's; no report brought a parked entry back.
 
-The round's own reports are the next round's: docs/friction/2026-12-07-round-58-lock-and-test-tools.md (A),
-docs/friction/2026-12-07-round-58-records-views.md (B), docs/friction/2026-12-07-round-58-splitting-and-smoke.md (C)
-and docs/friction/2026-12-07-round-57-teams.md (round 57's agent B, written after round 57's paperwork).
+The round's own reports are the next round's: docs/friction/2026-12-07-round-60-measure-records.md (A),
+docs/friction/2026-12-07-round-60-lock-team-ab-rules.md (B), docs/friction/2026-12-07-round-60-test-reach.md (C) and
+D's own.
 
 A branch that closes a point adds a line under it: "Closed by <branch>, <commit>: how".
 
@@ -40,7 +34,7 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
   output may say", tests/holdout-blindness.test.ts.
 - **Why it helps:** the hold-out rule gets one answer for every selection, not a different one per option.
 - **From:** docs/friction-done/2026-12-05-round-46-measure.md point 3 (the part about other reaches: `--enemy`'s count,
-  found by round 48's agent A); docs/friction-done/2026-12-05-backlog-after-round-48.md point 1; backlog after round 50, point 1; 2026-12-06-backlog-after-round-52.md, point 1; the backlog after round 54 point 1; the backlog after round 56 point 1.
+  found by round 48's agent A); docs/friction-done/2026-12-05-backlog-after-round-48.md point 1; backlog after round 50, point 1; 2026-12-06-backlog-after-round-52.md, point 1; the backlog after round 54 point 1; the backlog after round 56 point 1; the backlog after round 58 point 1.
 
 ## 2. A totals-only change waits for and pays a whole replay per variant
 
@@ -65,6 +59,13 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
   by path, `data` loaded once). The safety check is a lead-files style function-level diff: the variant touches only
   functions entryOfCheck reaches and the replay doesn't (enginecheck.ts, logcheck.ts). A JOB_FORMATS kind and
   measure.ts's routing as above.
+- **Found (round 60, agent A, the seam done):** snapshotentry.ts `entryOfCheck` takes an EntryCheck (825a5af), and
+  scripts/probes/totals/cross-tree-entry.ts (8107d27) shows a variant tree's entryOfCheck on the plain tree's check
+  gives the variant's own entry (3aa6, 9c6e, e82d, 40d9; 0.01–1.0 s against 0.3–18 s for the variant's full entry).
+  Two module instances need the variant tree's own `loadGameData()` as `raw` (fixtureData's registry is per
+  instance). The plan for the rest (the `totals` job kind with its JOB_FORMATS entry keyed by both trees' code, the
+  function-diff safety check, measure.ts's routing of `--set` / `--variant-patch`) is A's report,
+  docs/friction/2026-12-07-round-60-measure-records.md point 1 (Weight 6), the next round's.
 - **Suggestion:** a `--totals-only` measure mode (or automatic from (1)): the variants' totals computed in the plain
   tree's worker pass per log, one replay per log for every variant; outside the lock where the plain tree's answers
   are kept.
@@ -73,7 +74,38 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
   seam), tests/measure.test.ts, tests/answer-cache.test.ts.
 - **Why it helps:** a totals rule's answer in minutes instead of an hour.
 - **From:** docs/friction-done/2026-12-06-round-53-stage.md point 1 (carried whole: more than a point; round 54's
-  findings above); the backlog after round 54 point 2; docs/friction/2026-12-07-round-58-records-views.md point 2 (round 58's findings above); the backlog after round 56 point 2.
+  findings above); the backlog after round 54 point 2; the backlog after round 56 point 2; the backlog after round 58 point 2 (the
+  totals job, its safety check and measure's routing); docs/friction-done/2026-12-07-round-58-records-views.md point
+  2 (the totals job, its safety check and measure's routing).
+
+
+## 3. A single-threaded job of minutes waits in the main lane behind long suites
+
+- **What happened:** round 57's team agent queued about a dozen scoring tickets of a few minutes' CPU each; most of
+  their time was the queue's wait behind premerges and half-hour suites. Round 60's agent B built the comparison
+  (`efsim rules` over several lists and both starts, one ticket) and left the lane: `with-lock --kind short` already
+  runs beside a long job, and changing which kinds share that lane is a scheduling decision.
+- **Suggestion:** with-lock `--kind single` jobs whose estimate is under about 10 minutes run in the side lane as
+  `short` jobs do; or the doc says to queue such a job as `--kind short` with its estimate.
+- **Needs:** the lead's decision on the lanes; then scripts/with-lock.ts (the side lane's kinds), scripts/testlock.ts,
+  tests/testlock.test.ts, docs/design/tests.md.
+- **Why it helps:** a series of small comparisons takes minutes each instead of an hour's queue.
+- **From:** docs/friction-done/2026-12-07-round-57-teams.md point 1 (its suggestion 3: single jobs in the side lane).
+
+## 4. The views don't print a combo window's opener event
+
+- **What happened:** round 60 recorded the battle event behind each window opening (TimelineState.comboWindow and
+  WindowEvent `event`, engine WindowOpener; windowhistory.ts openerWords puts it in words; window-openers.ts reads it).
+  `zmdlogs replay --windows` (windowsview.ts) and `zmdlogs gates` (gatesview.ts) still print only the element source
+  and the trigger, and replayrun.ts openerAhead's `ahead` event doesn't copy the window's `event`.
+- **Suggestion:** windowsview.ts's WINDOW lines and gatesview.ts's stretch openings add "by <operator>'s <kind what>"
+  from openerWords with the operator names; openerAhead spreads `w.event` as it does `w.by` and `w.source`. View
+  tests pin the new words; no number moves (identity, then snapshots:update with no verdict moved).
+- **Needs:** packages/logs/src/windowsview.ts, packages/logs/src/gatesview.ts, packages/logs/src/replayrun.ts
+  (openerAhead), tests/gates-view.test.ts, tests/combo-windows-log.test.ts.
+- **Why it helps:** "whose reaction lit the combo" reads from the views, without a probe.
+- **From:** docs/friction-done/2026-12-07-round-59-combo-windows.md point 4 (the views' part: replay --windows and
+  gates print the opener).
 
 ## Parked
 
