@@ -52,7 +52,7 @@ import { doneLine } from "./done-line.ts";
 import { kitApplierReport } from "./kit-appliers.ts";
 import { missingJournal } from "./premerge.ts";
 import { registryChecks } from "./registry-checks.ts";
-import { namedTestsOf, unregisteredScan } from "./test-inputs.ts";
+import { namedTestsOf, tooCommonLine, unregisteredScan } from "./test-inputs.ts";
 import { latestTimes, readTimes, timesFile } from "./test-times.ts";
 import { importersOf, projectConfig, typeErrors } from "./typecheck-scratch.ts";
 import { printHelp } from "./usage.ts";
@@ -239,7 +239,9 @@ async function main(argv: string[]): Promise<number> {
     const since = git("merge-base", base, "HEAD").trim();
     const disk = (f: string) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : "");
     const wholeRun = new Set(checks.filter((c) => c.names === ".").map((c) => c.test));
-    const { names, named } = namedTestsOf(sources, since, disk, disk);
+    const { names, named, common } = namedTestsOf(sources, since, disk, disk);
+    const commonLine = tooCommonLine(common);
+    if (commonLine) process.stdout.write(`lint:changed: ${commonLine}\n`);
     const todo = named.filter((t) => !wholeRun.has(t));
     if (todo.length) {
       const times = new Map(latestTimes(readTimes(timesFile()), "test", "files").map((t) => [t.name, t.s]));

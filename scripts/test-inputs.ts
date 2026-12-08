@@ -682,9 +682,55 @@ export function changedNames(path: string, before: string, after: string): strin
   return [...changed].filter((n) => b.get(n)?.exported ?? a.get(n)?.exported).sort();
 }
 
-/** Of `tests`, those whose text names one of `names` as a word. */
+/** A source's identifiers, and its string and template literals' texts, comments left out (namesInCode's reading). */
+function codeWords(path: string, text: string): { readonly identifiers: ReadonlySet<string>; readonly strings: readonly string[] } {
+  const src = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, false);
+  const identifiers = new Set<string>();
+  const strings: string[] = [];
+  const walk = (n: ts.Node): void => {
+    if (ts.isIdentifier(n) || ts.isPrivateIdentifier(n)) identifiers.add(n.text);
+    else if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) strings.push(n.text);
+    n.forEachChild(walk);
+  };
+  walk(src);
+  return { identifiers, strings };
+}
+
+/**
+ * Whether a source uses `name` (round 66, the round-64-lint-premerge-friction report point 2: a changed `where` named 21
+ * test files by their comments and titles): as an identifier, comments left out; a name that is no plain lowercase
+ * word (`castCooldowns`, an id `combo-window-cooldown`) also as a word of a string or template literal, where a test
+ * names an id or a field. `words` reads the source once (codeWords).
+ */
+export function namesInCode(text: string, name: string, words: () => ReturnType<typeof codeWords> = () => codeWords("x.ts", text)): boolean {
+  if (!namesWord(text, name)) return false;
+  const w = words();
+  if (w.identifiers.has(name)) return true;
+  return !/^[a-z]+$/.test(name) && w.strings.some((s) => namesWord(s, name));
+}
+
+/** Of `tests`, those whose code names one of `names` (namesInCode). */
 export function namingTests(tests: readonly string[], names: readonly string[], textOf: (test: string) => string): string[] {
-  return names.length ? tests.filter((t) => names.some((n) => namesWord(textOf(t), n))) : [];
+  if (!names.length) return [];
+  return tests.filter((t) => {
+    const text = textOf(t);
+    let w: ReturnType<typeof codeWords> | undefined;
+    const words = () => (w ??= codeWords(t, text));
+    return names.some((n) => namesInCode(text, n, words));
+  });
+}
+
+/** More test files than this naming one changed name (that don't import it) make it too common to pick tests by (namedTestsOf). */
+export const TOO_COMMON_TESTS = 8;
+
+/** Whether test `t` imports `name` as `file` declares it (a binding resolved through barrels: ImportGraph.declaring). */
+function importsName(graph: ImportGraph, t: string, name: string, file: string): boolean {
+  for (const b of graph.info(t).bindings.values()) {
+    if (b.name !== name) continue;
+    const from = graph.resolve(t, b.from);
+    if (from && graph.declaring(from, name).includes(file)) return true;
+  }
+  return false;
 }
 
 /**
@@ -700,17 +746,36 @@ export function namedSplit(related: readonly string[], files: readonly string[],
 /**
  * --related --named's test files, the quick way (round 64, the round-62-measure-reach report point 1: lint:changed
  * names them for the changed scripts and packages): the declarations `files` changed since `since` (their text there
- * against `now`), the test files of both suites at HEAD whose text names one, and of those the ones whose closure
- * reaches a changed file (the import graph only for those, not every test: seconds, where --related takes about 15).
+ * against `now`), the test files of both suites at HEAD whose code names one (namingTests), and of those the ones whose
+ * closure reaches a changed file (the import graph only for those, not every test: seconds, where --related takes about
+ * 15). A name more than TOO_COMMON_TESTS such files name without importing it is `common` (round 66, the
+ * round-64-lint-premerge-friction report point 2): its tests are only those importing it.
  */
-export function namedTestsOf(files: readonly string[], since: string, now: (f: string) => string, textOf: (test: string) => string): { readonly names: readonly string[]; readonly named: readonly string[] } {
+export function namedTestsOf(files: readonly string[], since: string, now: (f: string) => string, textOf: (test: string) => string, tree: Tree = treeAt("HEAD")): { readonly names: readonly string[]; readonly named: readonly string[]; readonly common: readonly { readonly name: string; readonly files: number }[] } {
   const ts = files.filter((f) => f.endsWith(".ts"));
-  const names = [...new Set(ts.flatMap((f) => changedNames(f, textAt(since, f), now(f))))].sort();
-  if (!names.length) return { names, named: [] };
-  const tree = treeAt("HEAD");
-  const candidates = namingTests(suiteFiles(tree), names, textOf);
-  if (!candidates.length) return { names, named: [] };
-  return { names, named: relatedTests(new ImportGraph(tree), candidates, ts) };
+  const byName = new Map<string, string[]>();
+  for (const f of ts) for (const n of changedNames(f, textAt(since, f), now(f))) byName.set(n, [...(byName.get(n) ?? []), f]);
+  const names = [...byName.keys()].sort();
+  if (!names.length) return { names, named: [], common: [] };
+  const tests = suiteFiles(tree);
+  const graph = new ImportGraph(tree);
+  const candidates = new Set<string>();
+  const common: { name: string; files: number }[] = [];
+  for (const n of names) {
+    const naming = namingTests(tests, [n], textOf);
+    const importing = naming.filter((t) => (byName.get(n) ?? []).some((f) => importsName(graph, t, n, f)));
+    const loose = naming.length - importing.length;
+    if (loose > TOO_COMMON_TESTS) common.push({ name: n, files: loose });
+    for (const t of loose > TOO_COMMON_TESTS ? importing : naming) candidates.add(t);
+  }
+  if (!candidates.size) return { names, named: [], common };
+  return { names, named: relatedTests(graph, [...candidates].sort(), ts), common };
+}
+
+/** namedTestsOf's line for its `common` names, or undefined. */
+export function tooCommonLine(common: readonly { readonly name: string; readonly files: number }[]): string | undefined {
+  if (!common.length) return undefined;
+  return `too common: ${common.map((c) => `${c.name} (${c.files} files)`).join(", ")}: left to the test files importing it`;
 }
 
 /** The commands that run test files, the default suite's and the logs suite's apart. */

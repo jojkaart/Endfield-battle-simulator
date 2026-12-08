@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { VitestReport } from "../scripts/premerge.ts";
 import { describe, expect, it } from "vitest";
 import { changedLines, keyReach, keyReasons, NOT_SCANS, registeredScan, SCAN_FOLDER_LITERALS, SCAN_LISTS, snapshotListing, snapshotReads, unregisteredScan, type InputKey } from "../scripts/test-inputs.ts";
-import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namesWord, pathReaders, relatedTests, runCommands, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, type Tree } from "../scripts/test-inputs.ts";
+import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namedTestsOf, namesInCode, namesWord, tooCommonLine, pathReaders, relatedTests, runCommands, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, type Tree } from "../scripts/test-inputs.ts";
 import { REGISTRY_CHECKS, registryChecks } from "../scripts/registry-checks.ts";
 import { exampleReadersOf, failedFiles, inSmoke, keptMovedLines, keptMoves, movedFromLines, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
 import { nearestKept, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
@@ -217,6 +217,27 @@ describe("the tests that name a change", () => {
     expect(namesWord("castCooldownsOf(x)", "castCooldowns")).toBe(false);
     expect(namesWord('assume: { "combo-window-cooldown": "open" }', "combo-window-cooldown")).toBe(true);
     expect(namesWord('"combo-window-cooldown-2"', "combo-window-cooldown")).toBe(false);
+    // Round 66 (the round-64-lint-premerge-friction report point 2): code uses only, a plain word never in prose.
+    expect(namesInCode("// where it goes\nit(\"says where\", () => {});", "where")).toBe(false);
+    expect(namesInCode("const w = where(x);", "where")).toBe(true);
+    expect(namesInCode("// castCooldowns\nconst s = `castCooldowns: ${x}`;", "castCooldowns")).toBe(true);
+    expect(namesInCode("// castCooldowns only here", "castCooldowns")).toBe(false);
+    expect(namesInCode('assume: { "combo-window-cooldown": "open" }', "combo-window-cooldown")).toBe(true);
+  });
+
+  it("leaves a name more than TOO_COMMON_TESTS test files use without importing it to those importing it", () => {
+    const zz = "export function where() { return 1; }\n";
+    const loose = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`tests/t${i}.test.ts`, 'import { y } from "../scripts/yy-r66.ts";\nconst where = y;\n']));
+    const files: Record<string, string> = { "scripts/zz-r66.ts": zz, "scripts/yy-r66.ts": 'import { where } from "./zz-r66.ts";\nexport const y = where;\n', ...loose, "tests/imp.test.ts": 'import { where } from "../scripts/zz-r66.ts";\nwhere();\n' };
+    const t = tree(files);
+    const r = namedTestsOf(["scripts/zz-r66.ts"], "HEAD", (f) => files[f] ?? "", (f) => files[f] ?? "", t);
+    expect(r.names).toEqual(["where"]);
+    expect(r.common).toEqual([{ name: "where", files: 10 }]);
+    expect(r.named).toEqual(["tests/imp.test.ts"]);
+    expect(tooCommonLine(r.common)).toBe("too common: where (10 files): left to the test files importing it");
+    // At the limit a name still picks every file using it.
+    const few = Object.fromEntries(Object.entries(files).filter(([p]) => !/t[89]\.test/.test(p)));
+    expect(namedTestsOf(["scripts/zz-r66.ts"], "HEAD", (f) => few[f] ?? "", (f) => few[f] ?? "", tree(few)).named).toHaveLength(9);
   });
 
   it("splits the related tests into the named ones and the rest, and says the suites' commands apart", () => {
