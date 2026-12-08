@@ -58,6 +58,7 @@ import stops from "./stops.ts";
 import targets from "./targets.ts";
 import timing from "./timing.ts";
 import totals from "./totals.ts";
+import unaided from "./unaided.ts";
 import which from "./which.ts";
 import worldtime from "./worldtime.ts";
 
@@ -117,6 +118,7 @@ export const SUBCOMMANDS: readonly Subcommand[] = [
   targets,
   timing,
   totals,
+  unaided,
   which,
   worldtime,
 ];
