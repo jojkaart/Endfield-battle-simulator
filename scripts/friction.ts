@@ -19,10 +19,13 @@
 //     the range's merges name it ("Merge round 60 A: …" is agent A; "Merge branch '<b>'" is <b>, or its letter with
 //     --agents <b>=A,…; a merge of main names nobody, the merges inside it do), and the commits on the checked-out
 //     branch's own line are that branch's (round 60, the round-58-splitting-and-smoke report point 1: 23 subjects
-//     reworded by hand). Edit the draft; it is no outcome yet.
+//     reworded by hand). Edit the draft; it is no outcome yet. A paperwork commit (one that changes only
+//     docs/for-the-lead/, the journal, the roadmap or docs/friction*/: isPaperwork) is left out of a point another
+//     commit names (round 64, the round-62-guards-paperwork report point 3).
 //   node scripts/friction.ts summary <report.md…> --commits <base>..HEAD [--agents <branch>=<letter>,…]
-//     the round summary's "What changed" first draft from the same rows: per agent, a line per report point the
-//     range's commits name, "<hashes>: <subjects> (<report slug> point n)" (round 60, the same report point).
+//     the round summary's "What changed" first draft from the same rows: per agent (by letter), a line per commit
+//     that names a point, "<hash>: <subject> (<report slug> point n, …)" (round 60, the same report point; round 64,
+//     the round-62-guards-paperwork report point 3: one line per commit, the paperwork left out as above).
 //   node scripts/friction.ts carry <backlog.md> <n,…> [--start <k>] [--label "<this backlog's name>"]
 //                                  [--from-add <n>="<file> point k (…)"]…
 //                                  [--lists [--park <n,…>] [--drop <words>]… [--close-part "<words>"="<sentence>"]…]
@@ -218,10 +221,28 @@ export interface CommitRow {
   readonly hash: string;
   readonly message: string;
   readonly agent?: string;
+  /** The paths it changed (`git log --name-only`; none for a merge), where known: isPaperwork reads them. */
+  readonly files?: readonly string[];
 }
 
-/** Per point number, the commits (in order) whose messages name the report's point (reportMention), quotes aside (unquoted). */
-export function commitRowsNaming<C extends { readonly hash: string; readonly message: string }>(report: string, log: readonly C[]): Map<number, C[]> {
+/** The paths a paperwork commit changes and nothing else: the lead's proposals, the journal, the roadmap, the friction folders. */
+const PAPERWORK_PATH = /^docs\/(?:for-the-lead\/|journal\/|journal\.md$|roadmap(?:-details)?\.md$|friction(?:-done)?\/)/;
+
+/**
+ * Whether a commit is paperwork (round 64, the round-62-guards-paperwork report point 3: a for-the-lead file or a
+ * journal entry named six points because every message names its points, and each outcome draft listed it): it changed
+ * files, and only PAPERWORK_PATH ones.
+ */
+export function isPaperwork(c: { readonly files?: readonly string[] }): boolean {
+  return c.files !== undefined && c.files.length > 0 && c.files.every((f) => PAPERWORK_PATH.test(f));
+}
+
+/**
+ * Per point number, the commits (in order) whose messages name the report's point (reportMention), quotes aside
+ * (unquoted); a paperwork commit (isPaperwork) is left out of a point another commit names (round 64), kept where it
+ * is the point's only work (a process change in docs/friction/README.md).
+ */
+export function commitRowsNaming<C extends { readonly hash: string; readonly message: string; readonly files?: readonly string[] }>(report: string, log: readonly C[]): Map<number, C[]> {
   const out = new Map<number, C[]>();
   const re = reportMention(report);
   for (const c of log) {
@@ -232,6 +253,7 @@ export function commitRowsNaming<C extends { readonly hash: string; readonly mes
       }
     }
   }
+  for (const [n, cs] of out) if (cs.some((c) => !isPaperwork(c))) out.set(n, cs.filter((c) => !isPaperwork(c)));
   return out;
 }
 
@@ -345,31 +367,40 @@ function commitLog(range: string, agents: ReadonlyMap<string, string> = new Map(
     agents,
     own,
   );
-  return rows.map((r) => ({ hash: r.hash, message: r.message, ...(by.has(r.full) ? { agent: by.get(r.full) as string } : {}) }));
+  const files = new Map<string, string[]>();
+  let at: string[] = [];
+  for (const line of git(["log", "--format=%x02%H", "--name-only", range]).split("\n")) {
+    if (line.startsWith("\x02")) files.set(line.slice(1), (at = []));
+    else if (line.trim()) at.push(line.trim());
+  }
+  return rows.map((r) => ({ hash: r.hash, message: r.message, files: files.get(r.full) ?? [], ...(by.has(r.full) ? { agent: by.get(r.full) as string } : {}) }));
+}
+
+/** The order of the summary's agents: "agent A", "agent B", … by letter, then other branch names by name, nobody's last. */
+export function agentOrder(a: string | undefined, b: string | undefined): number {
+  const key = (x: string | undefined) => (x === undefined ? "2" : /^agent [A-Z]$/.test(x) ? `0${x}` : `1${x}`);
+  return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
 }
 
 /**
  * The round summary's "What changed" first draft (round 60, the round-58-splitting-and-smoke report point 1): per
- * agent (in the order their first commit comes; commits no merge names last), a line per report point the range's
- * commits name, "<hashes>: <subjects> (<report slug> point n)".
+ * agent (agentOrder: by letter; commits no merge names last), a line per commit that names a point of the reports, in
+ * the range's order, "<hash>: <subject> (<report slug> point n, <report slug> point m)" (round 64, the
+ * round-62-guards-paperwork report point 3: a commit naming two points came twice, the agents by first commit); a
+ * paperwork commit only where it is a point's only work (commitRowsNaming).
  */
 export function changeSummary(reports: readonly { readonly name: string; readonly text: string }[], log: readonly CommitRow[]): string {
-  const rows: { agent: string | undefined; line: string; first: number }[] = [];
+  const refs = new Map<CommitRow, string[]>();
   for (const r of reports) {
     const slug = basename(r.name).replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/\.md$/, "");
     const named = commitRowsNaming(r.name, log);
-    for (const p of points(r.text)) {
-      const cs = named.get(p.n) ?? [];
-      for (const agent of [...new Set(cs.map((c) => c.agent))]) {
-        const mine = cs.filter((c) => c.agent === agent);
-        rows.push({ agent, first: Math.min(...mine.map((c) => log.indexOf(c))), line: `${mine.map((c) => c.hash).join(", ")}: ${doneText(mine.map(({ hash, message }) => ({ hash, message })))} (${slug} point ${p.n})` });
-      }
-    }
+    for (const p of points(r.text)) for (const c of named.get(p.n) ?? []) refs.set(c, [...(refs.get(c) ?? []), `${slug} point ${p.n}`]);
   }
-  const agents = [...new Set([...rows].sort((a, b) => a.first - b.first).map((r) => r.agent))].sort((a, b) => Number(a === undefined) - Number(b === undefined));
-  if (!rows.length) return "(no commit of the range names a point of these reports)";
+  if (!refs.size) return "(no commit of the range names a point of these reports)";
+  const commits = log.filter((c) => refs.has(c));
+  const agents = [...new Set(commits.map((c) => c.agent))].sort(agentOrder);
   return agents
-    .flatMap((a) => [`- **${a ?? "(no agent's merge)"}**:`, ...rows.filter((r) => r.agent === a).sort((x, y) => x.first - y.first).map((r) => `  - ${r.line}`)])
+    .flatMap((a) => [`- **${a ?? "(no agent's merge)"}**:`, ...commits.filter((c) => c.agent === a).map((c) => `  - ${c.hash}: ${doneText([{ hash: c.hash, message: c.message }])} (${(refs.get(c) as string[]).join(", ")})`)])
     .join("\n");
 }
 
