@@ -256,10 +256,20 @@ export function chainAfter(ctx: TimelineContext, st: TimelineState, operator: st
   return rest;
 }
 
+/**
+ * ownHitsLanded's answers per state and operator: a state is never changed, so its answer is fixed (round 65: the rule
+ * driver asks it about every basic attack its attack input may be, on one state, at every frame it visits).
+ */
+const ownHitsLandedCache = new WeakMap<TimelineState, Map<string, number>>();
+
 /** The frame by which an operator's current cast has landed its hits, and run its awaited delayed actions, that an interrupt would cancel. */
 export function ownHitsLanded(st: TimelineState, operator: string): number {
   // A teammate's own attack is cut at once (teammates.ts).
   if (st.acting[operator]?.auto) return 0;
+  let byOperator = ownHitsLandedCache.get(st);
+  if (byOperator === undefined) ownHitsLandedCache.set(st, (byOperator = new Map()));
+  const kept = byOperator.get(operator);
+  if (kept !== undefined) return kept;
   const cast = st.acting[operator]?.cast ?? st.casts.findLastIndex((c) => c.operator === operator);
   // An end on its timeline that comes before any jump (InterruptCurSkillAction) drops what lies past it: nothing there to
   // wait for on this path (Snowshine's bash, reached only through her counter's jump; a jump an attack sets off is judged again).
@@ -279,6 +289,7 @@ export function ownHitsLanded(st: TimelineState, operator: string): number {
     if (x.kind === "hit" && bound !== null) wait(bound);
     if (x.kind === "action" && (x.awaited || x.launchAt !== undefined)) wait(x.launchAt ?? x.frame);
   }
+  byOperator.set(operator, last);
   return last;
 }
 
