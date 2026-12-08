@@ -517,6 +517,10 @@ instead of chained measures (each also against the same code without it;
 `--only-decided <KIND[:detail]>,…`: the variant only on the logs whose
 plain run has those decisions; an order rule inside a frame:
 `ORDER:tiered`, scripts/order-meets.ts),
+(a totals-only rule's variant still replays every log: snapshotentry.ts
+entryOfCheck takes a check, and scripts/probes/totals/cross-tree-entry.ts
+showed a variant tree's entryOfCheck on the plain tree's check gives the
+variant's own entry; the worker job is carried),
 `--split files|commits|hunks` for which part of a batch moved which log
 (no `--base`: HEAD for a working tree with changes, the merge base with
 main for a clean one, refused on main's commit; a variant run prints the logs whose hidden holds it placed again, with the dropped bounds inside a Stagger
@@ -615,9 +619,11 @@ gain's upper bound; `--json` a record per fight; `--by-stage`: each
 operator's first ultimate by stage kind and stage, short at a start at
 0, the start the stage gives, and the TOPUP casts and SP by stage kind
 and stage; a short ultimate's line names the logged keys its cast was
-placed from, flagged when not its own hits'; `--kept-from <ref>` here and in `gates`:
-that commit's kept records, nothing replayed, no lock, after `npm run
-measure -- --at <ref>`;
+placed from, flagged when not its own hits'; `--kept-from <ref>` here, in `gates`
+and in `decisions` (round 60): that commit's kept records, nothing replayed, no
+lock, after `npm run measure -- --at <ref>`; a view at a tree whose code kept
+none names the newest commit among HEAD and its 29 ancestors whose code did
+(measuredrecords.ts keptElsewhere), before the lock's queue too;
 `scripts/probes/resources/ultimates.ts` one log's detail; this view,
 `gates` and the bias probe read a log's record from measure's answers
 at this code and readings, no replay: after `npm run measure`, `--all`
@@ -625,13 +631,18 @@ takes seconds and no lock; `--fresh` replays every log; gates' combo
 windows from the replayed logs only; scripts/measured-records.ts),
 `zmdlogs gates` order lines (per operator and All operators: presses
 with an older or newer icon up; GateRow.icons) and `node
-scripts/probes/timing/combo-order.ts [--first] [--assume …]` (each press
-against the icons up, oldest-first and newest-first; each press with an
-older icon up classed: inside this press's slow-down (the placement's
-order inside one stop, which the log's cast events decide, never a
-window: round 57, 27 of 28 pairs put the older press first or
-together), opened inside its cooldown, or other; a combo-window rule is
-judged on the second class only),
+scripts/probes/timing/combo-order.ts [--kept-from <ref>] [--fresh
+[--first]] [--assume …]` (each press with an older icon up classed:
+inside this press's slow-down (the placement's order inside one stop,
+which the log's cast events decide, never a window: round 57, 27 of 28
+pairs put the older press first or together), opened inside its
+cooldown, or other, each class by the older icon's operator; from
+measure's kept gate rows (GateRow.icons `why`, gatesview.ts OLDER_WHY,
+which adds `pressed`: an older window a press ran in, no icon in
+`--fresh`'s count), `--fresh` replays every log with the full tally; a
+combo-window rule is judged on the second class only; measure's Time
+gates line sums the classes per group, "older icon up", and lists the
+development older icons by class and operator that moved),
 BuffReplay.windowHistory / windowEvents (packages/logs
 windowhistory.ts: a combo window's whole history), `node
 scripts/probes/timing/window-openers.ts --operator <op> [--state
@@ -718,7 +729,11 @@ TimelineState.comboWindow.forced, a mark STATE_KEY leaves out) and used, judged 
 scripts/probes/timing/unused-windows.ts lists the stretches: does
 an operator act as soon as the game lets it? measure's "Time gates"
 line sums it per group, and the development combo presses whose window
-turned shut or open follow it, from the kept gates records;
+turned shut or open follow it, from the kept gates records; which
+counter counts what (cooldown early, window shut, older icon up,
+stretches opened inside the cooldown, presses `shut` turns, COOLDOWN
+lines): docs/design/tests.md "The time-gate counters", and a brief
+that quotes one names its command;
 scripts/probes/timing/chain-slack.ts per pair
 of skills), `decisions --kind K,…` /
 `--counts` (a MADE line names the replayedSkill rule that chose the
