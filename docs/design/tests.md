@@ -800,6 +800,19 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   which code, finished or interrupted by a restart). Wait for your job's
   own name, since a script around several jobs prints several lines:
   `until grep -qE '^EFSIM-DONE measure ' <log>; do sleep 15; done`.
+  **The waiting rule** (round 66, the round-64-lint-premerge report
+  point 3, the round-64-measure-identity report point 7, the
+  round-64-paperwork report point 6: a premerge or snapshots:update in
+  the lock's queue outlived Monitor's 30 minutes, re-armed by hand each
+  time): a job started in the Bash tool's background mode wakes you with
+  its own completion notice, so waiting on it needs nothing more. A run
+  whose notice you won't get (started before a summary, or a with-lock
+  job inside another), or a done line you want before the process ends:
+  `node scripts/runstate.ts wait <output file> <job>` in background mode
+  with the 2 h limit, its own end the wake-up (exit 0 pass, 1 another
+  done line, 3 a STOPPED run or no file, 75 its limit, 115 min: start it
+  again); in the foreground `--limit 9`. Monitor only for a wait sure to
+  end within 30 minutes (no lock queue ahead).
 - **A test that a child is gone** reads `/proc/<pid>/status`'s `State`
   (`Z`, a zombie, counts as gone), not `process.kill(pid, 0)`, which a
   zombie passes: this container's init reaps orphans about a second late,
