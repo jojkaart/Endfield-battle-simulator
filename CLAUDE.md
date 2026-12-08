@@ -161,7 +161,10 @@ SP it applies): absent from the log at its time → whiff, present →
 landed (a model error), no effect of its own → undecided, never a
 whiff; another hit's effects prove nothing (the owner, round 38);
 `zmdlogs totals <fixture> --whiffs` (or `--all`) gives each replay-only
-landing's own effects and the verdict (onesided.ts ownEffects). The
+landing's own effects and the verdict (onesided.ts ownEffects), and the
+same hit in the skill's other casts of the fight (OneSided.siblings,
+`--json`'s `siblings`: "other casts: 3 of 5 land it" tells a miss of
+this cast from a kit or path error). The
 totals leave out a whiff's damage under totals-whiffs `left-out` (the
 default; onesided.ts whiffsLeftOut keeps counted a twin, a trigger's, an
 unlogged cast's, one a logged hit fits better than its match, one an
@@ -451,7 +454,9 @@ single test of tens of seconds goes
 to `tests/slow/` (one file alone: `npx vitest run --config
 vitest.logs.config.ts tests/slow/<file>`; round 56: replay-only-cases,
 replayrecord-cases, several-targets-cases, arcane-window-cases). Shared test builders live in `tests/helpers/` (synthetic
-kits and logs, buff history; a combo window's timing without its record
+kits and logs, buff history; a landing's kit-buff modifier by kitBuffKey's
+spec, its owner checked: tests/helpers/landings.ts hasKitBuff / kitBuffValue,
+never `kitBuff?.id` alone; a combo window's timing without its record
 fields, tests/helpers/state.ts windowOf (statekey.ts windowKeyPart): never an exact
 `toEqual` on a `comboWindow` entry; a rules list of a fixed shape:
 rule-lists.ts fixedRules, never an example's list, which the searches
@@ -661,8 +666,10 @@ gain's upper bound; `--json` a record per fight; `--by-stage`: each
 operator's first ultimate by stage kind and stage, short at a start at
 0, the start the stage gives, and the TOPUP casts and SP by stage kind
 and stage; a short ultimate's line names the logged keys its cast was
-placed from, flagged when not its own hits'; `--kept-from <ref>` here, in `gates`
-and in `decisions` (round 60): that commit's kept records, nothing replayed, no
+placed from, flagged when not its own hits'; `--kept-from <ref>` here, in `gates`,
+in `decisions` (round 60), in `totals --all --by event` (its matched error,
+MeasuredRecords.matched) and in `hits --layers` (its "kit k", MeasuredRecords.kitWindows;
+round 64): that commit's kept records, nothing replayed, no
 lock, after `npm run measure -- --at <ref>`; a view at a tree whose code kept
 none names the newest commit among HEAD and its 29 ancestors whose code did
 (measuredrecords.ts keptElsewhere; smoke's moved logs walk the same
@@ -752,7 +759,8 @@ development log lists each stack's game buff), `efsim assumptions
 run read a reading: a reading's first measure), `landings <fixture…|--all>` (the
 replay's landings against their logged hits by kind, `--firings
 <trigger>` per firing), `counterfactuals <fixture> --from s --to s` (which
-counterfactual explains a window's off hits), `record <fixture>` (a
+counterfactual explains a window's off hits; `--pairs`: two singles composed,
+for a residual of one buff on and another off, round 64), `record <fixture>` (a
 recording buff's bursts hit by hit, each burst's totals value beside
 its landings' own; `record <fixture…|--all> --summary`: every recorded
 burst, a row each, `--json`), `cooldowns <fixture…|--all>` (each
@@ -818,7 +826,8 @@ close and its failed conditions: packages/logs/src/twins.ts `TWIN_RULES`),
 --why-kept` (per kept tail, the replay with it cut: which logged hits
 lose their landing, those first, LOST; `--top n`, 0 all), `hits <fixture…> --layers <owner:id>` (a layered kit
 buff: the log's count, the replay's, the value's; `--by-cast`: per
-consuming cast; "listing n": read from the listing, "kit k": the
+consuming cast, `--sources` each layer's applying step, age and end;
+"listing n": read from the listing, "kit k": the
 replay's kit windows of the buff at the hit, hitexport.ts
 withKitLayers), `statuses <fixture>
 --inflictions` (a stack's arrival per target), `statuses --controls
