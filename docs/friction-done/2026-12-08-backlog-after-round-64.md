@@ -410,3 +410,9 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   consumption), Stagger and the triggers on the hit event read the first target only, where "each target" may be the
   game's. Each phase changed to each target moves verdicts on the several-targets logs: one measure per phase
   (`--several-targets` first), then snapshots:update.
+
+## Outcome (round 66)
+
+- 1 (`measure --enemy` counts the hold-outs it selects by the enemy fought): done (da71c82): agent B, on the lead's decision: `measure --enemy` measures every hold-out whatever its enemy and reads none's enemy, as a kit's reach does
+- 2 (`clock --kit-buff --by-damage` and `kit-lanes` still replay each fight in full): done (e3f4983): agent C: `zmdlogs clock --by-damage` and `kit-lanes` read measure's kept damage sides
+- 3 (runstate.ts's subcommands don't answer `--help`): done (a2a4270): agent A: every runstate.ts subcommand answers `--help` (its SUBCOMMANDS_UNANSWERED line gone)

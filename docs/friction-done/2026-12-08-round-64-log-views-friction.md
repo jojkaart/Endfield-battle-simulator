@@ -199,3 +199,11 @@ Branch worktree-agent-a36c059b4f4ba717d (merged as of c2850f1).
   apply before hand-back.
 - **snapshots:update's "No log's verdicts moved"** line and premerge's
   reuse made the final checks one background run each.
+
+## Outcome (round 66)
+
+- 1 (The kept kit windows serve only `hits --layers`: the damage clocks still replay): done (e3f4983): agent C: measure keeps each fight's damage sides, and `clock --by-damage` and `kit-lanes` read them
+- 2 (A kept record kind is spread over five files and three owners, and no tool lists them): done (fffd53f) but one declaration carrying each kept kind's module, measuredRecords' `rest` option and the header lines (carried: 2026-12-08-backlog-after-round-66.md point 5): agent E: `lead-files --record kept[:<kind>]` prints a kept record kind's files; its header lines in measuredrecords.ts (151aaa2) were reverted (73f2d7a), since a comment there reaches the pending logs' check
+- 3 (tests/onesided.test.ts runs over the split threshold): already so: round 65's agent C split it (eca5f7e)
+- 4 (A kit window's frames and a landing's cast frame are undocumented: `--sources` took three attempts): done (e1fa8fe): agent C: a kit window's three ends and a landing's press frame documented
+- 5 (`npm run journal:new` was refused by the session's permission check): done (0bc529e): agent E: `node scripts/journal.ts new <title> --print-path` gives the entry's path without writing it, for the Write tool; the refusal was the session's permission check, not the repository's guard

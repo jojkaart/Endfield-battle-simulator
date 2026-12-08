@@ -194,3 +194,13 @@ passed.
   whether it prints logs.
 - `node scripts/edit.ts --dry-run` on the for-the-lead file confirmed the
   blocks still applied after the merge.
+
+## Outcome (round 66)
+
+- 1 (The journal check fails premerge only after a full snapshots:update, and main moved meanwhile): done (fea4598) but part (a), the friction README's line on the branch's own journal entry (carried: 2026-12-08-backlog-after-round-66.md point 3): agent B: snapshots:update runs premerge's preflight before it queues, each problem a "FIX FIRST" line, `--no-preflight` to run anyway
+- 2 (edit.ts's block markers are git's conflict markers): done (fb7275c): agent B: edit.ts takes `@@` markers beside git's; resolve-conflict.ts wasn't built, the `@@` markers cover it
+- 3 (tests/measure-importers.test.ts reads scripts/ as text but isn't in REGISTRY_CHECKS): done (346d39f) but option (c), a test registering itself by a header line (carried: 2026-12-08-backlog-after-round-66.md point 4): agent B: measure-importers registered over scripts/, and unregisteredScan flags a scripts/ scanner as it did a packages/ one
+- 4 (measure's queue-time routing duplicates the run's routing): done (f3970dd): agent B: measure.ts variantRoute, one routing list for the queue's estimate and the run
+- 5 (Lock tickets carry only a command string): done (b4b09b9, 573340c): agent A: a ticket carries what its job computes (Ticket.answers), and measure's peer wait reads them
+- 6 (split-module left a type declared in both files): done (11801f6): agent E: split-module keeps a statement among the imports out of the import block
+- 7 (A Monitor watch ends at 30 min, but lock waits are longer): done (a2a4270): agent A: `runstate.ts wait`, called again on exit 75

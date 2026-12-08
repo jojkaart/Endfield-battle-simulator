@@ -70,3 +70,9 @@ Branch of worktree agent-abccad66493e77399, base d91f283.
   run.
 - Each point's commit message naming its report point made the hand-back's per-point list a copy of
   `git log --oneline`.
+
+## Outcome (round 66)
+
+- 1 (A two-function edit to scripts/usage.ts reran both suites in full): done (0faf7c0) but cutting setup-worktree.ts's static import of usage.ts (carried: 2026-12-08-backlog-after-round-66.md point 1): agent B: `test-inputs.ts --chain <test> <source>` prints the shortest import path, and `--related` names a changed file every test reaches with its chain (vitest.shared.ts → scripts/setup-worktree.ts → scripts/usage.ts: a real import, not the folder taken whole)
+- 2 (Running a subcommand with `--help` can act: journal.ts wrote an entry, runstate.ts recorded a run): done (a2a4270): agent A: every runstate.ts subcommand answers `--help`, so `start --help` records no run
+- 3 (docs/lead-families.json's JSON format is load-bearing but written down nowhere): done (9052a3c): agent E: lead-families.json's JSON.stringify shape written down and tested
