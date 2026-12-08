@@ -3,7 +3,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { changedKitIds, typecheckTargets } from "../scripts/lint-changed.ts";
+import { changedKitIds, closingLines, eslintSummary, typecheckTargets } from "../scripts/lint-changed.ts";
 import { importersOf, typeErrors } from "../scripts/typecheck-scratch.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -12,6 +12,21 @@ const ROOT = resolve(import.meta.dirname, "..");
 describe("lint:changed's kit chooses", () => {
   it("reads the ids of the changed operator and equipment kit files", () => {
     expect(changedKitIds(["packages/data/kits/operators/chr_0035_liino.json", "packages/data/kits/equipment/suit_agi01.json", "packages/data/kits/README.md", "packages/data/kits/operators/chr_9999_gone.json", "scripts/x.ts"])).toEqual(["chr_0035_liino", "suit_agi01"]);
+  });
+});
+
+// Round 64 (the round-62-views-kit-checks report point 1): a failed ESLint step sat at line 4, a dozen passing steps
+// after it, and the output's tail read the same on a pass and a fail.
+describe("lint:changed's closing lines", () => {
+  it("ends with a line per failed step and the verdict", () => {
+    expect(closingLines([])).toEqual(["EFSIM-DONE lint-changed pass"]);
+    expect(closingLines([{ step: "eslint", detail: "1 error: tests/a.test.ts:155 no-regex-spaces" }, { step: "npx tsc --noEmit" }])).toEqual(["lint:changed: FAIL: eslint (1 error: tests/a.test.ts:155 no-regex-spaces)", "lint:changed: FAIL: npx tsc --noEmit", "EFSIM-DONE lint-changed fail"]);
+  });
+
+  it("reads ESLint's stylish report as its errors' files, lines and rules", () => {
+    const text = ["", "/r/tests/a.test.ts", "  155:10  error    Spaces are hard to count. Use {2}  no-regex-spaces", "  160:1   warning  Unused directive                   ", "", "/r/scripts/b.ts", "  3:7  error  'x' is assigned a value but never used  @typescript-eslint/no-unused-vars", "", "✖ 3 problems (2 errors, 1 warning)", ""].join("\n");
+    expect(eslintSummary(text, "/r")).toBe("2 errors: tests/a.test.ts:155 no-regex-spaces, scripts/b.ts:3 @typescript-eslint/no-unused-vars");
+    expect(eslintSummary("", "/r")).toBeUndefined();
   });
 });
 

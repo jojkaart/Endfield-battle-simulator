@@ -68,6 +68,8 @@ describe("the EFSIM-DONE line (scripts/done-line.ts)", () => {
 
   it("is what premerge, snapshots and bench use (bench: round 58, the round-57-test-time report point 3)", () => {
     for (const f of ["premerge.ts", "snapshots.ts", "bench.ts"]) expect(readFileSync(resolve(import.meta.dirname, `../scripts/${f}`), "utf8")).toMatch(/doneJob\("(premerge|snapshots|bench)"/);
+    // Round 64 (the round-62-views-kit-checks report point 1): lint:changed's verdict line, its steps synchronous.
+    expect(readFileSync(resolve(import.meta.dirname, "../scripts/lint-changed.ts"), "utf8")).toMatch(/doneLine\("lint-changed"/);
   });
 
   it("leaves no logic in a shell file: each tracked .sh is one `exec node <script>.ts` line (round 10, the owner)", () => {

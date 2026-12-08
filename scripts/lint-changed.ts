@@ -29,14 +29,18 @@
 // which the guard reads before a `git commit -- <paths>` of TypeScript files: a file changed since is refused there.
 // Round 62 (the round-61-liino report point 1): a changed kit file's chooses that roll in the log check are printed
 // (`efsim kit <id> --chooses`, choices.ts chooseDecisions: their outcomes' buffs are clocks of the hidden holds).
+// Round 64 (the round-62-views-kit-checks report point 1): it ends with a line per failed step (`lint:changed: FAIL:
+// eslint (1 error: tests/x.test.ts:155 no-regex-spaces)`) and `EFSIM-DONE lint-changed pass|fail`, so a tail says it.
 //
-// Usage: npm run lint:changed [-- <base-ref>]      (exit code: ESLint's, else the registry tests'; 0 when nothing changed)
+// Usage: npm run lint:changed [-- <base-ref>]      (exit code: ESLint's, else the registry tests'; 0 when nothing changed;
+//                                                  the last line EFSIM-DONE lint-changed pass|fail)
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LINT_PASS_FILE, passRecord } from "./bash-guard.ts";
+import { doneLine } from "./done-line.ts";
 import { kitApplierReport } from "./kit-appliers.ts";
 import { importersOf, projectConfig, typeErrors } from "./typecheck-scratch.ts";
 import { FAMILY_DIRS } from "./lead-files.ts";
@@ -247,14 +251,47 @@ export function rollingChooses(changed: readonly string[]): string[] {
   return out.length || decided ? [...out, ...(decided ? [`lint:changed: ${decided} choose(s) of the changed kits the log decides (efsim kit <id> --chooses)`] : [])] : [];
 }
 
+/** A step lint:changed ran that failed: its name and what it found, for the closing lines. */
+export interface FailedStep {
+  readonly step: string;
+  readonly detail?: string;
+}
+
+/**
+ * The closing lines (round 64, the round-62-views-kit-checks report point 1: an ESLint error was line 4 of the output,
+ * a dozen passing steps after it, and the tail of a fail read as a pass): a line per failed step, then the verdict,
+ * `EFSIM-DONE lint-changed pass|fail` (done-line.ts doneLine), so a tail or a Monitor reads it.
+ */
+export function closingLines(failed: readonly FailedStep[]): string[] {
+  return [...failed.map((f) => `lint:changed: FAIL: ${f.step}${f.detail ? ` (${f.detail})` : ""}`), doneLine("lint-changed", failed.length ? "fail" : "pass")];
+}
+
+/**
+ * ESLint's stylish report in a few words: the error count and the first errors as `file:line rule` (files relative to
+ * `root`), e.g. "1 error: tests/onesided.test.ts:155 no-regex-spaces"; undefined when it lists none.
+ */
+export function eslintSummary(text: string, root = ROOT): string | undefined {
+  const errors: string[] = [];
+  let file = "";
+  for (const line of text.split("\n")) {
+    if (/^\S/.test(line) && !/^✖/.test(line)) file = line.trim().startsWith(`${root}/`) ? line.trim().slice(root.length + 1) : line.trim();
+    const m = /^\s+(\d+):\d+\s+error\s+.*?\s{2,}(\S+)\s*$/.exec(line);
+    if (m) errors.push(`${file}:${m[1]} ${m[2]}`);
+  }
+  if (!errors.length) return undefined;
+  return `${errors.length} error${errors.length === 1 ? "" : "s"}: ${errors.slice(0, 3).join(", ")}${errors.length > 3 ? `, … ${errors.length - 3} more` : ""}`;
+}
+
 function main(argv: string[]): number {
   // Hashed before the checks run: a file edited meanwhile no longer matches its record (round 60, the
   // round-58-lock-and-test-tools report point 1).
   const record = passRecord(changedFiles(argv[0] ?? "main"), (f) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f)) : undefined));
+  const failed: FailedStep[] = [];
   const lint = lintMain(argv);
+  if (lint.status !== 0) failed.push({ step: "eslint", ...(lint.detail ? { detail: lint.detail } : {}) });
   const changed = changedAny(argv[0] ?? "main");
   const checks = registryChecks(changed, addedFiles(argv[0] ?? "main"), (f) => linesAdded(argv[0] ?? "main", f));
-  let status = lint;
+  let status = lint.status;
   // Round 30 (the round-31 Liino report point 1): a kit file's game buffs that gained or lost an applier (a note: the
   // log check reads a game buff's appliers, so a log-only correction takes a kit buff of its own).
   if (changed.some((f) => f.startsWith("packages/data/kits/") && f.endsWith(".json"))) {
@@ -268,28 +305,41 @@ function main(argv: string[]): number {
     // only smoke played, an hour into the lock's queue: they play here, in seconds.
     process.stdout.write("lint:changed: kit files changed: node scripts/smoke.ts --examples (every example played, seconds)\n");
     const r = spawnSync(process.execPath, [join(ROOT, "scripts/smoke.ts"), "--examples"], { cwd: ROOT, stdio: "inherit" });
-    if (r.status !== 0 && status === 0) status = r.status ?? 1;
+    if (r.status !== 0) {
+      failed.push({ step: "node scripts/smoke.ts --examples", detail: "an example stopped playing: npm run -s efsim -- repair examples/<file>" });
+      if (status === 0) status = r.status ?? 1;
+    }
   }
   for (const c of checks) {
     process.stdout.write(`lint:changed: ${c.files.join(", ")} changed: ${c.test} -t "${c.names}"\n`);
     const r = spawnSync("npx", ["vitest", "run", c.test, "-t", c.names], { cwd: ROOT, stdio: "inherit" });
-    if (r.status !== 0 && status === 0) status = r.status ?? 1;
+    if (r.status !== 0) {
+      failed.push({ step: `${c.test} -t "${c.names}"`, detail: "a registry check" });
+      if (status === 0) status = r.status ?? 1;
+    }
   }
   // The typecheck once, where a check asks for it (a faked record's fields are checked at compile time only).
   if (checks.some((c) => c.typecheck) || changed.some(isProbe)) {
     process.stdout.write(`lint:changed: ${checks.some((c) => c.typecheck) ? "a faked record's home" : "a probe"} changed: npx tsc --noEmit (about 15 s)\n`);
     const r = spawnSync("npx", ["tsc", "--noEmit"], { cwd: ROOT, stdio: "inherit" });
-    if (r.status !== 0 && status === 0) status = r.status ?? 1;
+    if (r.status !== 0) {
+      failed.push({ step: "npx tsc --noEmit" });
+      if (status === 0) status = r.status ?? 1;
+    }
   } else {
     // Round 54 (the round-52-tools report point 1): vitest strips types, so a test file's type error passed it and
     // this check, and only premerge's typecheck found it. The changed files and the project files importing them.
     const s = typecheckChanged(changedFiles(argv[0] ?? "main"));
-    if (s !== 0 && status === 0) status = s;
+    if (s.status !== 0) {
+      failed.push({ step: "the typecheck of the changed files", ...(s.detail ? { detail: s.detail } : {}) });
+      if (status === 0) status = s.status;
+    }
   }
   if (status === 0) {
     mkdirSync(join(ROOT, dirname(LINT_PASS_FILE)), { recursive: true });
     writeFileSync(join(ROOT, LINT_PASS_FILE), `${JSON.stringify(record, null, 1)}\n`);
   }
+  for (const l of closingLines(failed)) process.stdout.write(`${l}\n`);
   return status;
 }
 
@@ -298,32 +348,36 @@ export function typecheckTargets(changed: readonly string[], project: ReadonlySe
   return changed.filter((f) => /\.ts$/.test(f) && project.has(resolve(ROOT, f)));
 }
 
-/** Typechecks the changed project files and their direct importers (typecheck-scratch.ts typeErrors); its exit status. */
-function typecheckChanged(changed: readonly string[]): number {
+/** Typechecks the changed project files and their direct importers (typecheck-scratch.ts typeErrors); its exit status and the errors' count. */
+function typecheckChanged(changed: readonly string[]): { readonly status: number; readonly detail?: string } {
   const config = projectConfig(ROOT);
   const project = new Set(config.fileNames.map((f) => resolve(f)));
   const own = typecheckTargets(changed, project);
-  if (!own.length) return 0;
+  if (!own.length) return { status: 0 };
   const importers = importersOf(own.map((f) => resolve(ROOT, f)), [...project]);
   const files = [...own.map((f) => resolve(ROOT, f)), ...importers];
   process.stdout.write(`lint:changed: typecheck of ${own.length} changed file(s) and ${importers.length} importing them\n`);
   const got = typeErrors(files, ROOT);
-  if (!got.count) return 0;
+  if (!got.count) return { status: 0 };
   process.stdout.write(got.text);
   process.stdout.write(`lint:changed: ${got.count} type error(s) (vitest strips types: premerge's typecheck would fail)\n`);
-  return 1;
+  return { status: 1, detail: `${got.count} type error(s)` };
 }
 
-function lintMain(argv: string[]): number {
+/** ESLint on the changed files: its exit status, and its errors in a few words (eslintSummary) for the closing lines. */
+function lintMain(argv: string[]): { readonly status: number; readonly detail?: string } {
   const base = argv[0] ?? "main";
   const files = changedFiles(base);
   if (!files.length) {
     process.stdout.write(`lint:changed: no .ts / .js file changed since the merge base with ${base}\n`);
-    return 0;
+    return { status: 0 };
   }
   process.stdout.write(`lint:changed: ${files.length} file${files.length === 1 ? "" : "s"} changed since the merge base with ${base}\n`);
-  const r = spawnSync("npx", ["eslint", "--no-warn-ignored", ...files], { cwd: ROOT, stdio: "inherit" });
-  return r.status ?? 1;
+  const r = spawnSync("npx", ["eslint", "--no-warn-ignored", ...files], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 });
+  process.stdout.write(r.stdout ?? "");
+  process.stderr.write(r.stderr ?? "");
+  const detail = eslintSummary(r.stdout ?? "");
+  return { status: r.status ?? 1, ...(detail ? { detail } : {}) };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
