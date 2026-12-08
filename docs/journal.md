@@ -57,8 +57,10 @@ Problems: `friction.ts outcomes` and `summary` drafted every line right
 edit was wording, and ee16727's subject naming C's CLAUDE.md proposals.
 B and D wrote no journal entries of their own; this entry covers them.
 
-Checks: E's final `npm run snapshots:update` after merging main and its
-premerge, below.
+Checks: after merging main (already up to date at 81f32e6), `premerge
+--preflight` found nothing to fix; the final `npm run snapshots:update`
+changed no file (every group "unchanged", "No log's verdicts moved");
+premerge runs at the commit of this entry.
 
 ## 2026-12-08: Round 64 A: measure, identity and team-ab
 
