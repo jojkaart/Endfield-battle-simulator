@@ -458,7 +458,8 @@ prints once five runs after the last review grew a quarter past it; a
 review measures before it cuts (docs/design/tests.md "The suites' time":
 round 57's tables, the replay half the default suite) and ends with
 `node scripts/test-times.ts --reviewed [--minutes test=<m>,logs=<m>]`,
-docs/test-times.json committed; round 57: the default suite ×0.69; the
+docs/test-times.json committed; round 57: the default suite ×0.69; round
+65: ×0.79 (CPU ×0.83), `--replays`' "by fixture alone" sums the next lead; the
 replays per test file: `EFSIM_REPLAY_LOG=<absolute file> npx vitest run
 …`, then `node scripts/test-times.ts --replays <file>`). A
 single test of tens of seconds goes
@@ -485,7 +486,8 @@ pruned, the test count kept; round 58); after a hand split, `npm run
 prune-unused -- <files>` drops the imports and helpers each half no
 longer uses. Both
 suites share a worker's fixtures, plain placements and replays
-(packages/logs replaymemo.ts, turned on by tests/setup-shared-data.ts,
+(packages/logs replaymemo.ts, turned on by tests/setup-shared-data.ts; a
+kept replay keeps its placement, round 65;
 off in the CLI and measure): a test never changes a fixture
 (deep-frozen: it throws), placement, replay or check it didn't make
 itself; it copies first, and a replay wanted afresh takes a copy of the
