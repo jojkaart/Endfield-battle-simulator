@@ -15,7 +15,7 @@ import { fixtureData } from "./fixturedata.ts";
 import { triggerValueHits, valueFirings } from "./valuefirings.ts";
 import { alikeValue, critFree, twinMiss, twinRule, usedUp, type BatchPlace, type TwinContext, type TwinMiss } from "./twins.ts";
 import { channelRule, joinFailed, joinMiss, joinRule, type JoinContext, type JoinRuleId } from "./joins.ts";
-import { memoized } from "./replaymemo.ts";
+import { memoized, readingsPart } from "./replaymemo.ts";
 
 /**
  * A logged cast whose next landing comes later than the key's landings span
@@ -1193,8 +1193,9 @@ function exactSlots(g: Group, key: string): boolean {
  */
 export function placeHits(data: GameData, fx: LogFixture, assume?: Readings, options: PlacementOptions = {}): Placement {
   data = fixtureData(data, fx);
-  // The test suites' memo (replaymemo.ts, round 57; off elsewhere): the plain placement under the same readings.
-  if (Object.keys(options).length === 0) return memoized("placeHits", data, fx, [assume ?? null], [], () => placementPasses(data, fx, assume, options).placed);
+  // The test suites' memo (replaymemo.ts, round 57; off elsewhere): the plain placement under the same readings (none
+  // and `{}` alike, round 65: readingsPart).
+  if (Object.keys(options).length === 0) return memoized("placeHits", data, fx, [readingsPart(assume)], [], () => placementPasses(data, fx, assume, options).placed);
   return placementPasses(data, fx, assume, options).placed;
 }
 

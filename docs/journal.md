@@ -4,9 +4,52 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 347 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 348 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-08: Round 65 C: the suites' time
+
+**Goal.** The second review of the test suites' time (CLAUDE.md "Tests:", the owner 2026-12-07), behaviour-preserving:
+measure first, cut the shared costs, split the files over 40 s. Base 81f32e6. The numbers and what is left:
+[docs/design/tests.md](design/tests.md#the-suites-time) "Round 65, the second review".
+
+**Measured.** A per-file diagnostic reporter and `EFSIM_REPLAY_LOG` over both suites, each alone under the lock. The
+memo's own repeats were small (51 s); counted by fixture alone, a fixture replayed again in the same worker took 818 s
+(other readings, a copied fixture, or a placement the LRU had dropped while it kept the replay keyed by it: 271
+placements re-made) and a fixture's first replay made again in another worker 524 s. Collect was 573 s, 270 of it two
+files' top-level work (search-loop's two searches, arcane-int-logs' c77c replay), each made again in the logs suite.
+
+**Done.**
+- The searches' checks beside the CLI tests that make the same searchLoop (tests/slow/search-loop-cli*.test.ts): one
+  search each instead of two. smoke still runs them without `--full`, leaving out only the CLI tests
+  (smoke.ts SMOKE_SLOW_PLAIN); `--full` adds the --sync file too.
+- c77c's INT checks beside log-cases' c77c case (one replay of c77c's 60–69 s).
+- replaymemo.ts: a kept replay keeps its placement (an entry another kept entry's key names isn't evicted; the
+  capacity counts the loose ones), and none and `{}` readings are one key (`readingsPart`, placeHits and
+  logBuffReplay, one commit each with a note).
+- Tests that copied a fixture for no change read the plain one (logcasts-offsets, buildfit-fit's 04d4).
+- Splits of the files over 40 s: buffreplay-typhoeus (three files; 9090's tests together, buffreplay's 9090 Stagger
+  test with them), gates-view, logcasts, views, onesided, buffreplay-listing, logcasts-offsets' Ardelia test,
+  policy-startcheck's Typhoeus team.
+- `test-times --replays` prints the by-fixture sums (the share no memo key shares).
+- Paired by `npm run bench --lock`: the default suite wall 868 → 687 s, CPU 2603 → 2169 s (×0.79, ×0.83). The logs
+  suite wall 722 → 769 s, CPU 2153 → 2139 s: its wall is its busiest worker's chain.
+- Proof:
+  - identity against 81f32e6: "the same".
+  - `EFSIM_REPLAY_MEMO_CHECK=1` over the default suite passes.
+  - Tests: 3778 + 412 → 3769 + 422. Ten moved to the logs suite, and one test was added (the memo's pinning).
+
+**Problems.** tests/engine-assumptions.test.ts failed after the Typhoeus split: docs/design/assumptions.md's kit
+assumptions index cites each assumption's test file, and that file must name the assumption. Its two Typhoeus lines
+now cite the -signs file. A split checks the registries citing the old file first (`rg -l <old file> docs packages
+scripts`).
+
+**Left.**
+- A fixture's first replay in each worker (350 s): Vitest's pool hands the next file to whichever worker frees
+  first, so only a premerge-level sharding by fixture would share it.
+- c77c's replay cost (resources.ts and replayrecord.ts: the engine's speed).
+- payoffs-chains' top-level search.
 
 ## 2026-12-08: Round 65 agent B: the simulation's speed
 
@@ -370,35 +413,3 @@ docs/for-the-lead/round-62-c.md.
 Decision: `--by event` over many fights reads only the caches (no
 replay), so it gives matched counts and logged damage, not a matched
 hit's damage error; that stays the one-fight `--by event`'s.
-
-## 2026-12-08: Round 62 agent B: rules variants, guided confirmation, the lock's side lane
-
-Goal: friction round 62's agent B (base 75a0885): the rules lists, team-ab and the lock, nine points (11 weighted),
-behaviour-preserving.
-
-Done:
-- `efsim rules` takes `--variant <id>=<r>[,…]` and `--scenario-variant <file>` (repeatable): a case grid of lists ×
-  scenarios × readings, each case paired against the first on the common seeds and both starts (a scenario variant's
-  second start is its zero companion when it has one, else the variant with the second's start energy); `--json`
-  writes per-seed rows (the round-61-teams report point 1).
-- `rules --json` with one list writes the report as a RulesRecord (rules.ts RULES_RECORD_KIND); team-ab reads it on a
-  tree whose rules.ts has it and the prose `--per-seed` only for an older base (the round-60-lock-team-ab-rules report
-  point 1); team-ab's queue path takes its lock, snapshot and stdout as LockedDeps, a test seam (point 4).
-- A guided search ends with what `--out` carries against the input list (opener, filler, sets, rules removed and
-  added), naming a kept edit whose rule `--out` left out as never fired as a deletion (the round-61-teams report
-  point 2), and plays the out list against the input on 48 seeds from 2001 (`--verify-seeds`): `--out` is written
-  only when the gain clears 2 se, else `<out>.unconfirmed`; the rounds' partial lists go to `<out>.partial` (point 3).
-- command.ts `need(n, { atLeast: true })`: "takes at least n arguments" (the round-60-lock-team-ab-rules report
-  point 3).
-- with-lock `--at` copies the git-ignored folders a command names (up to 64 MB, else a warning) and the git-ignored
-  paths a git-ignored JSON file it names lists (the round-61-teams report point 4).
-- A `--kind single` job of one thread expected under 10 min (`--expect <min>`, else its recorded runs) runs as a short
-  job in the side lane (testlock.ts singleLane; the backlog-after-round-60 point 3, the lead's decision).
-- docs/design/tests.md "A kit test and the examples": the four team examples' kit tests read them relative to their
-  casts already; kit-antal's fixed frame made relative (the round-61-teams report point 6).
-- CLAUDE.md lines in docs/for-the-lead/round-62-b.md.
-
-Checks: team-ab `--force` against 75a0885: every team +0.00% ± 0.00 (the base read through prose, this tree through
-`--json`); snapshots:update: no change.
-
-Problems: the first form of the over-cap folder refusal refused a command's own output folder; now a warning.

@@ -57,6 +57,25 @@ describe("the replay memo", () => {
     expect(replayMemoStats().kept).toBe(2);
   });
 
+  // Round 65 (the suites' time): a file making many placements evicted the placements kept replays were keyed by, so
+  // the replays were made again under the re-made placement.
+  it("keeps an answer a kept answer was keyed by (a replay's placement) with it, outside its capacity", () => {
+    memoizeReplays(true, { capacity: 2 });
+    const fx = fixture(1);
+    const placement = memoized("p", frozen, fx, [null], [], make);
+    const replay = memoized("r", frozen, fx, [null], [placement], make);
+    // A second loose answer: with the replay, two; the pinned placement isn't counted.
+    memoized("p", frozen, fixture(2), [null], [], make);
+    expect(memoized("p", frozen, fx, [null], [], make)).toBe(placement);
+    expect(memoized("r", frozen, fx, [null], [placement], make)).toBe(replay);
+    // Fixture 3's answer evicts fixture 2's (the least recently used loose one), fixture 4's the replay, and then its
+    // placement, no longer pinned: fixtures 3 and 4 are kept.
+    memoized("p", frozen, fixture(3), [null], [], make);
+    memoized("p", frozen, fixture(4), [null], [], make);
+    expect(replayMemoStats().kept).toBe(2);
+    expect(memoized("p", frozen, fx, [null], [], make)).not.toBe(placement);
+  });
+
   it("reads a fixture file once while it is unchanged, deep-frozen, and never names a hold-out's", () => {
     const dir = mkdtempSync(join(tmpdir(), "efsim-memo-"));
     try {
@@ -117,6 +136,11 @@ describe("the replay memo", () => {
       expect(text).toMatch(/tests\/replay-memo\.test\.ts: 5 call\(s\), 4 made, 1 hit\(s\), 1 repeat\(s\) \(2\.0 s\)/);
       expect(text).toContain("(the hold-out logs, summed): 2 made");
       expect(text).not.toContain("zmdlogs-other");
+      // Round 65: logBuffReplay by fixture alone, its parts aside (a re-made placement's id): again in a worker, across.
+      const replay = (pid: number, parts: string, ms: number): ReplayCall => ({ pid, file: "tests/a.test.ts", kind: "logBuffReplay", fixture: "zmdlogs-test", parts, outcome: "miss", ms });
+      expect(replaysReport([replay(1, "a", 3000), replay(1, "b", 2000), replay(2, "c", 4000)], new Set())).toContain(
+        "made again in the same worker 2.0 s; its first replay made in more than one worker, all but the longest 3.0 s",
+      );
     } finally {
       if (before === undefined) delete process.env["EFSIM_REPLAY_LOG"];
       else process.env["EFSIM_REPLAY_LOG"] = before;

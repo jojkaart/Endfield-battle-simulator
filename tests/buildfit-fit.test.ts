@@ -9,11 +9,19 @@ import { buildChanges, fitBuild, readLogFixtureRaw } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
 
 const data = loadGameData();
-const exported = (id: string) => {
+// One object per log (round 65, the suites' time): the replay memo keys a fixture by identity, so 04d4's two fits read
+// one placement and replay of its exported builds (fitBuild changes no fixture).
+const exportedOnce = new Map<string, ReturnType<typeof exportedOf>>();
+const exportedOf = (id: string) => {
   const fx = readLogFixtureRaw(join(ROOT, `fixtures/pending/zmdlogs-${id}.json`));
   const { buildOverrides: _overrides, ...rest } = fx;
   void _overrides;
   return rest;
+};
+const exported = (id: string) => {
+  let fx = exportedOnce.get(id);
+  if (!fx) exportedOnce.set(id, (fx = exportedOf(id)));
+  return fx;
 };
 
 describe("the build fitter", () => {

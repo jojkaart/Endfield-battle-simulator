@@ -1,8 +1,12 @@
 // Opener and loop (searchLoop, efsim search --loop; owner, 2026-11-14): rounds from a cast of the slowest ultimate to
 // its next, each the best closing plan from where the last ended or the last one replayed exactly, until one plays
 // `repeats` more times; the whole replays with simulate.
+//
+// Round 65 (the suites' time): the checks of the two whole searches (opener and loop, and --sync's rounds) moved to
+// tests/slow/search-loop-cli.test.ts and search-loop-cli-sync.test.ts, which read the same searchLoop for the CLI's
+// text: each search was a top-level call here of over a minute. Here: the closing rounds' hooks and the leads.
 import { describe, expect, it } from "vitest";
-import { FPS, LOOP_MAX_FRAMES, SP, STACK_MISMATCH, advance, closingScore, createContext, energyLostIn, init, apply, leadUltimates, searchLoop, searchRotation, simulate, ultimatesUnready, type RotationAction } from "@efsim/engine";
+import { FPS, SP, STACK_MISMATCH, advance, closingScore, createContext, init, apply, leadUltimates, searchLoop, searchRotation, ultimatesUnready, type RotationAction } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "../packages/cli/src/simulate.ts";
 
@@ -17,60 +21,6 @@ const open = { ...plain, options: { ...plain.options, assume: { "stagger-recover
 const options = { beamWidth: 6, plays: 5 };
 const LAEV = "chr_0016_laevat";
 const ULT = "chr_0016_laevat_ultimate_skill";
-
-describe("opener and loop", () => {
-  const r = searchLoop(data, open, options);
-
-  it("cuts the fight at the slowest ultimate's casts, each round from one to the next", () => {
-    expect(r.boundary).toEqual({ operator: LAEV, skill: ULT });
-    expect(r.repetitions.length).toBeGreaterThanOrEqual(2);
-    r.repetitions.forEach((c, i) => {
-      expect(c.actions[0]).toEqual({ ...r.boundary, at: 0 });
-      expect(c.frames).toBeGreaterThan(0);
-      expect(c.frames).toBeLessThanOrEqual(LOOP_MAX_FRAMES);
-      // The boundary ultimate only at the round's start; the next starts where this one ends.
-      expect(c.actions.slice(1).some((a) => a.operator === r.boundary?.operator && a.skill === r.boundary?.skill)).toBe(false);
-      expect(r.repetitions[i + 1]?.start ?? r.frames).toBe(c.start + c.frames);
-      // A replayed round plays the round before it exactly.
-      if (c.replayed) expect(c.actions).toEqual(r.repetitions[i - 1]?.actions);
-    });
-  });
-
-  it("replays with simulate: opener and rounds, their total and each round's damage", () => {
-    const sim = simulate(data, { ...open, durationFrames: r.frames, rotation: r.rotation });
-    expect(sim.total).toBe(r.total);
-    for (const c of r.repetitions) {
-      expect(c.damage).toBe(sim.hits.filter((h) => h.frame >= c.start && h.frame < c.start + c.frames).reduce((a, h) => a + h.exact, 0));
-    }
-    // The rounds' actions are the rotation's last ones, in order (an action may share the next round's first frame).
-    const played = r.repetitions.flatMap((c) => c.actions.map((a) => ({ ...a, at: (a.at as number) + c.start })));
-    expect(r.rotation.slice(r.rotation.length - played.length)).toEqual(played);
-    expect(r.rotation[r.rotation.length - played.length]?.at).toBe(r.repetitions[0]?.start);
-    expect(r.dps).toBeCloseTo(r.total / (r.frames / FPS), 6);
-  });
-
-  it("finds a loop for Laevatain alone: one plan played 5 times exactly, after an opener", () => {
-    // 2026-11-14, beam 6: the first rounds still spend the opener's SP (200 at the start) and change her Melting Flame
-    // stacks; then a plan that leaves both as it found them repeats. Its plays' damage differs by the enemy's Stagger.
-    const l = r.loop;
-    expect(l, r.reason).toBeDefined();
-    if (!l) return;
-    expect(l.plays).toBe(5);
-    expect(l.first + l.plays).toBe(r.repetitions.length);
-    const plays = r.repetitions.slice(l.first);
-    expect(plays.slice(1).every((c) => c.replayed)).toBe(true);
-    for (const c of plays) {
-      expect(c.actions).toEqual(l.actions);
-      expect(c.frames).toBe(l.frames);
-    }
-    expect(l.openerFrames).toBe(plays[0]?.start);
-    expect([...l.opener, ...plays.flatMap((c) => c.actions.map((a) => ({ ...a, at: (a.at as number) + c.start })))]).toEqual(r.rotation);
-    expect(l.dps).toBeCloseTo(plays.reduce((a, c) => a + c.damage, 0) / ((l.frames * l.plays) / FPS), 6);
-    expect(l.agrees).toBe(l.damageApart <= r.tolerance);
-  });
-
-  // efsim search --loop as printed (loopCommand, ~50 s): tests/slow/search-loop-cli.test.ts.
-});
 
 describe("closing rounds", () => {
   it("SearchHooks.stopAt ends a rotation at the chosen step and returns it with its state", () => {
@@ -166,60 +116,5 @@ describe("synchronized burst rounds (--sync)", () => {
     expect(ultimatesUnready(ctx, leads, advance(ctx, s, 60))).toMatch(/isn't available|cooldown/);
   });
 
-  const r = searchLoop(data, open, { ...options, sync: true });
-
-  it("cuts the fight at moments every ultimate is ready: each round casts every lead ultimate once and ends with all ready", () => {
-    expect(r.boundary).toBeUndefined();
-    expect(r.ultimates).toEqual([{ operator: LAEV, skills: [ULT], bar: expect.any(Number) }]);
-    // Full energy at the start: no opener search.
-    expect(r.opener).toBeUndefined();
-    expect(r.repetitions[0]?.start).toBe(0);
-    const ctx = createContext(data, { ...open, durationFrames: r.frames, rotation: [] });
-    const leads = leadUltimates(ctx);
-    // The rotation: the opener's actions (none here), then each round's.
-    const played = r.repetitions.flatMap((c) => c.actions.map((a) => ({ ...a, at: (a.at as number) + c.start })));
-    expect(r.rotation.slice(r.rotation.length - played.length)).toEqual(played);
-    let s = r.rotation.slice(0, r.rotation.length - played.length).reduce((st, a) => apply(ctx, st, a), init(ctx));
-    r.repetitions.forEach((c, k) => {
-      expect(c.actions.filter((a) => a.skill === ULT)).toHaveLength(1);
-      expect(c.frames).toBeLessThanOrEqual(LOOP_MAX_FRAMES);
-      expect(c.actions.at(-1)?.at).toBe(c.frames);
-      expect(r.repetitions[k + 1]?.start ?? r.frames).toBe(c.start + c.frames);
-      // Every ultimate ready after the round's last step.
-      s = c.actions.reduce((st, a) => apply(ctx, st, { ...a, at: (a.at as number) + c.start }), s);
-      expect(s.frame).toBe(c.start + c.frames);
-      expect(ultimatesUnready(ctx, leads, s)).toBeUndefined();
-    });
-  });
-
-  it("replays with simulate; the energy lost to full bars is the overflow between the rounds' starts", () => {
-    const sim = simulate(data, { ...open, durationFrames: r.frames, rotation: r.rotation });
-    expect(sim.total).toBe(r.total);
-    for (const c of r.repetitions) expect(c.damage).toBe(sim.hits.filter((h) => h.frame >= c.start && h.frame < c.start + c.frames).reduce((a, h) => a + h.exact, 0));
-    const lost = energyLostIn(data, open, r.rotation, [...r.repetitions.map((c) => c.start), r.frames]);
-    expect(r.repetitions.map((c) => c.energyLost)).toEqual(lost);
-    // Held: lost while her ultimate was ready (a part of all that's lost); here most of it, at the round's start before she casts it.
-    for (const c of r.repetitions) for (const [op, held] of Object.entries(c.energyLost.held)) expect(held).toBeLessThanOrEqual((c.energyLost.lost[op] ?? 0) + 1e-9);
-    expect(r.repetitions.some((c) => (c.energyLost.held[LAEV] ?? 0) > 0)).toBe(true);
-  });
-
-  it("finds a loop for Laevatain alone, every play the same actions and the same energy lost", () => {
-    // 2026-11-14, beam 6: round 1 spends the start's SP; round 2's plan replays 3 more times (53.3 s, 31,247 DPS).
-    const l = r.loop;
-    expect(l, r.reason).toBeDefined();
-    if (!l) return;
-    expect(l.plays).toBe(5);
-    const plays = r.repetitions.slice(l.first);
-    for (const c of plays) {
-      expect(c.actions).toEqual(l.actions);
-      for (const part of ["lost", "held"] as const) {
-        expect(Object.keys(c.energyLost[part])).toEqual(Object.keys(plays[0]?.energyLost[part] ?? {}));
-        for (const [op, v] of Object.entries(c.energyLost[part])) expect(v).toBeCloseTo(plays[0]?.energyLost[part][op] ?? 0, 6);
-      }
-    }
-    expect(l.energyLost.held[LAEV]).toBeCloseTo(plays[0]?.energyLost.held[LAEV] ?? 0, 6);
-    expect([...l.opener, ...plays.flatMap((c) => c.actions.map((a) => ({ ...a, at: (a.at as number) + c.start })))]).toEqual(r.rotation);
-  });
-
-  // efsim search --loop --sync as printed (loopCommand, ~50 s): tests/slow/search-loop-cli.test.ts.
+  // The synchronized search's rounds, loop and its text as printed (loopCommand): tests/slow/search-loop-cli-sync.test.ts.
 });

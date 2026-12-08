@@ -41,6 +41,8 @@ interface Kept {
   readonly value: unknown;
   readonly what: string;
   readonly print?: string;
+  /** The memo's answers this one was keyed by (a replay's placement): kept while this one is (memoizedCall). */
+  readonly refs: readonly object[];
 }
 const kept = new Map<string, Kept>();
 const madeHere = new WeakSet<object>();
@@ -51,7 +53,10 @@ let nextId = 1;
 let hits = 0;
 let misses = 0;
 
-/** Turns the memo on or off (off empties it); `capacity`: how many answers it keeps (the least recently used goes). */
+/**
+ * Turns the memo on or off (off empties it); `capacity`: how many answers it keeps (the least recently used goes)
+ * besides those a kept answer was keyed by (a kept replay's placement, round 65).
+ */
 export function memoizeReplays(on: boolean, opts: { readonly capacity?: number } = {}): void {
   enabled = on;
   capacity = opts.capacity ?? capacity;
@@ -83,6 +88,12 @@ export function memoized<T extends object>(kind: string, game: GameData, fx: Log
   if (log) return logged(log, kind, fx, parts, refs, () => memoizedCall(kind, game, fx, parts, refs, make));
   return memoizedCall(kind, game, fx, parts, refs, make).value;
 }
+
+/**
+ * The readings as a memo key's part: none and `{}` alike (null), as the replay and the placement read them (round 65,
+ * the suites' time: tests/slow/log-cases.test.ts's d572 cases replayed the log under `{}` and under none, 45 s each).
+ */
+export const readingsPart = (assume: Readonly<Record<string, string>> | undefined): Readonly<Record<string, string>> | null => (assume && Object.keys(assume).length ? assume : null);
 
 /** One line of EFSIM_REPLAY_LOG (round 58): a call through `memoized`. */
 export interface ReplayLogLine {
@@ -144,11 +155,25 @@ function memoizedCall<T extends object>(kind: string, game: GameData, fx: LogFix
   misses++;
   const value = make();
   madeHere.add(value);
-  kept.set(key, { value, what, ...(checking() ? { print: fingerprint(value) } : {}) });
-  while (kept.size > capacity) {
-    const [oldest, gone] = kept.entries().next().value as [string, Kept];
-    if (gone.print !== undefined) checkUnchanged(gone);
-    kept.delete(oldest);
+  kept.set(key, { value, what, refs, ...(checking() ? { print: fingerprint(value) } : {}) });
+  // Round 65 (the suites' time): an answer another kept answer was keyed by (a replay's placement) is kept with it and
+  // doesn't count towards the capacity (the replay holds it all the same). Before, the least recently used went
+  // whatever it was: a file making many placements (logcasts-stops, 109) evicted the placements the kept replays were
+  // keyed by, so the next call re-made the placement and, with it as a new key, the replay (818 s of replays made
+  // again for a fixture in the same worker in one default-suite run, 271 placements).
+  for (;;) {
+    const pinned = new Set<unknown>();
+    for (const k of kept.values()) for (const r of k.refs) pinned.add(r);
+    let loose = 0;
+    let oldest: [string, Kept] | undefined;
+    for (const entry of kept) {
+      if (pinned.has(entry[1].value)) continue;
+      loose++;
+      oldest ??= entry;
+    }
+    if (loose <= capacity || !oldest) break;
+    if (oldest[1].print !== undefined) checkUnchanged(oldest[1]);
+    kept.delete(oldest[0]);
   }
   return { value, outcome: "miss" };
 }
