@@ -75,6 +75,19 @@ describe("split-module", () => {
     expect(rewriteImporter("/r/src/other.ts", 'import { replay } from "./buffreplay.ts";\n', "/r/src/buffreplay.ts", plan.home, ["replaycrits.ts"])).toBe('import { replay } from "./buffreplay.ts";\n');
   });
 
+  it("keeps a statement among the imports out of the copied import block (round 66, the round-64-measure-identity report point 6)", () => {
+    // measure.ts's `type DecisionCounts` sat between two imports: the block went whole into the new file and stayed in
+    // the original beside the body's own copy, declared twice there.
+    const among = SOURCE.replace('import type { LogHit } from "./zmdlogs.ts";', 'type Counts = Readonly<Record<string, number>>;\nimport type { LogHit } from "./zmdlogs.ts";');
+    const p = splitPlan("buffreplay.ts", among, { "replaycrits.ts": ["Crit", "shownCrits"] });
+    const crits = p.texts.get("replaycrits.ts") as string;
+    const main = p.texts.get("buffreplay.ts") as string;
+    expect(crits).not.toContain("type Counts");
+    expect(crits).toContain('import type { LogHit } from "./zmdlogs.ts";');
+    expect(main.match(/type Counts/g)).toHaveLength(1);
+    expect(statementTexts(p.texts)).toEqual(statementTexts([["buffreplay.ts", among]]));
+  });
+
   it("rewrites the citations of a moved name", () => {
     expect(rewriteCitations("buffreplay.ts shownCrits and buffreplay.ts `Crit`, buffreplay.ts replay", "buffreplay.ts", plan.home)).toBe("replaycrits.ts shownCrits and replaycrits.ts `Crit`, buffreplay.ts replay");
   });
