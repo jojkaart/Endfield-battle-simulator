@@ -57,6 +57,25 @@ describe("the replay memo", () => {
     expect(replayMemoStats().kept).toBe(2);
   });
 
+  // Round 65 (the suites' time): a file making many placements evicted the placements kept replays were keyed by, so
+  // the replays were made again under the re-made placement.
+  it("keeps an answer a kept answer was keyed by (a replay's placement) with it, outside its capacity", () => {
+    memoizeReplays(true, { capacity: 2 });
+    const fx = fixture(1);
+    const placement = memoized("p", frozen, fx, [null], [], make);
+    const replay = memoized("r", frozen, fx, [null], [placement], make);
+    // A second loose answer: with the replay, two; the pinned placement isn't counted.
+    memoized("p", frozen, fixture(2), [null], [], make);
+    expect(memoized("p", frozen, fx, [null], [], make)).toBe(placement);
+    expect(memoized("r", frozen, fx, [null], [placement], make)).toBe(replay);
+    // Fixture 3's answer evicts fixture 2's (the least recently used loose one), fixture 4's the replay, and then its
+    // placement, no longer pinned: fixtures 3 and 4 are kept.
+    memoized("p", frozen, fixture(3), [null], [], make);
+    memoized("p", frozen, fixture(4), [null], [], make);
+    expect(replayMemoStats().kept).toBe(2);
+    expect(memoized("p", frozen, fx, [null], [], make)).not.toBe(placement);
+  });
+
   it("reads a fixture file once while it is unchanged, deep-frozen, and never names a hold-out's", () => {
     const dir = mkdtempSync(join(tmpdir(), "efsim-memo-"));
     try {
