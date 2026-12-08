@@ -4,9 +4,39 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 332 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 333 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-08: Friction round 60 agent D: records, small tools and the paperwork
+
+Goal: friction round 60's agent D (base b4e3b2b, beside agents A, B and C): five report points and the round's
+paperwork for all four agents.
+
+Done:
+- `friction.ts outcomes --commits` drafts each done point's text from its commits' subjects, each after the agent
+  whose merge brought it (agentsOf: the innermost merge naming one; `--agents <branch>=<letter>`; the checked-out
+  branch's own line is its own), and `friction.ts summary` drafts the round summary's "What changed". This round's
+  outcomes and summary were drafted with it; only the two "already so" points, the partial ones' commits and the
+  noise of CLAUDE.md-proposal commits needed hand edits (the round-58-splitting-and-smoke report point 1).
+- check-links skips an example citation: right after "e.g." or on a `cite-example:` line (that report's point 3).
+- `gamedata who` matches an integer id as a JSON number: `who -- -438154626` names Liino's Vocalist tag's applier
+  and its two checkers (the round-59-combo-windows report point 6).
+- shut-presses.ts prints the measure that keeps the answers a side lacks (the round-59-cooldowns report point 4).
+- An engine record: TimelineState.comboWindow and its WindowEvents carry `event` (WindowOpener: type, kind, what,
+  operator, forced), made in actions.ts windowOpenerOf (the openCombo action is there, not in landing.ts as the
+  brief said); the state key leaves it out; windowhistory.ts openerWords; window-openers.ts drops RECORD_KINDS and
+  its frame match (Kay's "no record at its frame" openings now read "inflicted nature by Arcane" and the like). The
+  views' part (`replay --windows`, gates, openerAhead's copy) is the new backlog's point 4 (the round-59-combo-windows
+  report point 4).
+- The paperwork: docs/friction/2026-12-08-backlog-after-round-60.md (four points), the outcomes of the seven reports
+  and the old backlog, moved to docs/friction-done/, docs/friction-done/2026-12-08-round-60.md, the roadmap line.
+
+Checks: one measure ticket with `--with-smoke --with-team-ab b4e3b2b --with-identity b4e3b2b`: identity the same
+(0 of 100 development replay records, hold-outs a count), team-ab unchanged, every measure line the same. The smoke
+in that ticket failed on kit-arclight's exact comparison of a window entry (now with `event`); fixed, smoke passed.
+
+Problems: the first `who` usage edit put backticks inside the usage template literal (a parse error lint caught).
 
 ## 2026-12-07: Round 60 agent A: measure's kept records
 
@@ -326,37 +356,3 @@ Done:
 Decisions: a pinned copy gets its own directory rather than scratch/at/<hash>, so removing it never pulls smoke's or
 another ticket's copy from under it. rule-runs imports at-commit by namespace: it runs in an older base's copy too.
 premerge's `--slowest` was already test-times' slowest tests (round 57): not built again.
-
-## 2026-12-07: Round 57 agent D: the test suites' time
-
-Goal: the first periodic review of the suites' time (the owner, 2026-12-07): premerge's default suite had grown to a
-median of 18.6 min, the logs suite to 12.7 min (12-06), and only timeouts had ever split a file. Behaviour-preserving.
-
-Measured (base 525a2a9, each suite alone under the lock; docs/design/tests.md "The suites' time" has the tables): a
-replay (logBuffReplay) was 3036 of the default suite's 3960 file-seconds, and 917 s of it repeated a replay of the same
-fixture and readings made earlier in the same worker (408 s inside one file). The logs suite is the pending shards
-(one check per log, 1878 of 3941 s), log-cases and three planning searches.
-
-Done:
-- packages/logs replaymemo.ts, on in both suites (tests/setup-shared-data.ts; the logs suite now shares a worker's
-  modules as the default suite does): readLogFixture keeps one deep-frozen fixture per unchanged file, placeHits' plain
-  form and logBuffReplay without a trace or probe answer the same object for the same frozen data, fixture object and
-  readings (16 kept). Off in the CLI and measure's workers. `EFSIM_REPLAY_MEMO_CHECK=1` fingerprints each kept answer;
-  both suites passed under it, nothing changed a shared answer. The default suite: wall 1142 → 784 s, CPU 3624 → 2505 s
-  (×0.69, a paired bench at load 3.8); the logs suite: wall 869 → 877 s, CPU ×0.94 (its busiest worker's chain is a
-  shard and log-cases). identity --base 525a2a9: the same.
-- check-crits' two d572 cases (~45 s each; one timed out at 66 s at the base) to tests/slow/check-crits-cases.test.ts.
-- scripts/test-times.ts: premerge's whole runs' median per day per suite, each file's and test's latest premerge time
-  (vitest-progress.ts writes efsim-test-times.jsonl when EFSIM_TEST_TIMES names the run; premerge sets it; a hold-out
-  log's tests only summed), and a flag when a suite's last five runs after the review grew by a quarter over the review
-  (docs/test-times.json, `--reviewed`); premerge prints the flag after its table.
-
-Decisions: the memo keys a fixture by identity, not content: a replay's maps key LogHit objects, so a replay made from
-one read of a log answered another read's hits wrongly (bdf2's Corrosion test lost its matches); sharing the read
-fixture (frozen) gave the identity back. A disk cache shared across workers was ruled out (a replay holds closures);
-measure's answer cache in the pending shards too (a test trusting a cached answer of its own code). The logs suite's
-wall needs less work in its longest chain, not a memo.
-
-Left: search-loop.test.ts (one ~170 s searchLoop at its top level: the default suite's slowest file, planning's speed),
-the logs suite's search CLI tests; the review's minutes in docs/test-times.json are premerge's medians before times the
-paired ratios (12.8, 13.8 min), to be read again against premerge's runs after the merge.
