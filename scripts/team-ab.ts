@@ -43,7 +43,7 @@
 // Round 36 (the round-38-window-element report point 4: the seeds waited 72 min as a long job, behind premerges and
 // test suites, for a 3-minute run): the seeds of at most SHORT_SEED_TEAMS teams (the default teams, SHORT_SEED_TEAMS = 4 since round 56) run as a short job,
 // which goes ahead of a premerge or test suite that hasn't started; more teams (--team, --force over many) stay a long
-// job. (A `single` job would still queue behind them: single jobs share only the main lane.)
+// job. (A `single` job of 10 min or more would still queue behind them: since round 62 only a shorter one takes the side lane.)
 // Round 60 (the round-59-combo-windows report point 2: a --variant waited 19 min for its identity ticket and 18 more
 // for its seeds'): when the seeds of every team the call names would be a short job (the default teams), the identity
 // check and the seeds run in one short ticket (ticketPlan "one"), the seeds still only for the moved teams; two

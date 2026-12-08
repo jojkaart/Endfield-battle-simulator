@@ -531,7 +531,17 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   single jobs run on the cores left beside it (declare the real count); a
   holder past its expected time reads "overdue by m min" in `--status`,
   and each ticket waiting for it says so (its estimate is then a floor:
-  stop it and requeue narrower, or wait). A queued measure whose code a
+  stop it and requeue narrower, or wait). Round 62 (the
+  backlog-after-round-60 point 3, the lead's decision: round 57's dozen
+  scoring tickets of a few minutes each spent most of their time behind
+  premerges and half-hour suites): a `with-lock --kind single` job of one
+  thread expected under 10 minutes (its `--expect <min>`, else the median
+  of its label's recorded runs; testlock.ts `singleLane`) runs as a short
+  job, in the side lane beside a long job; a first run with no record, a
+  longer one or one of several threads stays a single job. Short jobs
+  take turns in the side lane, so a batch of such jobs queued at once
+  runs one after another there (`--expect 15` keeps them side by side in
+  the main lane). A queued measure whose code a
   fix overtook keeps its place: `npm run measure -- --repoint [<pid>]`
   points it at a new snapshot of the tree before its run starts
   (refused after; the round-41-tangtang report point 1).

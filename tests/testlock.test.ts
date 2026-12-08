@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { claimSlot, describeTicket, estimateWait, lockChain, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, repointFile, repointTicket, runSchedule, SINGLE_SLOTS, statusLines, takeRepoint, waitingFor, waitOverlaps, weightOf, type LockKind, type Ticket } from "../scripts/testlock.ts";
+import { claimSlot, describeTicket, estimateWait, lockChain, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, repointFile, repointTicket, runSchedule, SIDE_SINGLE_MS, SINGLE_SLOTS, singleLane, statusLines, takeRepoint, waitingFor, waitOverlaps, weightOf, type LockKind, type Ticket } from "../scripts/testlock.ts";
 import { batchWarning, commandFiles, copyIntoCopy, type FileFacts, jsonPaths, parseOptions, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
@@ -183,6 +183,21 @@ describe("the single-threaded jobs", () => {
     const ts = Array.from({ length: SINGLE_SLOTS + 1 }, (_, i) => ticket(i + 1, "single", i * MIN, i < SINGLE_SLOTS ? 30 * MIN + i : undefined));
     const order = queueOrder(ts);
     expect(waitingFor(order, order[SINGLE_SLOTS] as Ticket).map((t) => t.pid)).toEqual([1]);
+  });
+
+  // Round 62 (the backlog-after-round-60 point 3, the lead's decision): one of a few minutes goes in the side lane.
+  it("run as a short job in the side lane when expected under 10 min (declared, else their recorded runs), one thread only", () => {
+    const history = [{ key: "single:efsim rules", ms: 4 * MIN }, { key: "single:efsim rules", ms: 6 * MIN }, { key: "single:efsim rules", ms: 5 * MIN }, { key: "short:grid.ts", ms: 3 * MIN }, { key: "single:search.ts", ms: 30 * MIN }];
+    expect(singleLane(history, "efsim rules", undefined)).toMatchObject({ kind: "short", expected: 5 * MIN });
+    expect(singleLane(history, "grid.ts", 1).kind).toBe("short");
+    expect(singleLane(history, "search.ts", undefined)).toMatchObject({ kind: "single", expected: 30 * MIN });
+    expect(singleLane(history, "new.ts", undefined)).toMatchObject({ kind: "single", why: expect.stringMatching(/no recorded run/) });
+    expect(singleLane(history, "new.ts", undefined, 2 * MIN).kind).toBe("short");
+    expect(singleLane(history, "efsim rules", undefined, 15 * MIN).kind).toBe("single");
+    expect(singleLane(history, "efsim rules", 3).kind).toBe("single");
+    expect(SIDE_SINGLE_MS).toBe(10 * MIN);
+    expect(parseOptions(["--expect", "4", "node", "x.ts"]).expect).toBe(4 * MIN);
+    expect(() => parseOptions(["--expect", "x", "node"])).toThrow(/--expect takes/);
   });
 });
 

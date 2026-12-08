@@ -17,7 +17,7 @@
 // 58, the round-57-test-time report point 1 and the round-57-speed report point 1: whole-suite A/Bs and a speed
 // change's base side read edits made while they waited, 40 and 90 minutes of queue lost).
 //
-// Usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--exclusive] [--name <job>] [--batch] [--at <ref>|worktree [--patch <diff>]… [--keep]] <command> [args…]
+// Usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--expect <min>] [--exclusive] [--name <job>] [--batch] [--at <ref>|worktree [--patch <diff>]… [--keep]] <command> [args…]
 //          e.g. node scripts/with-lock.ts --name rules-a node packages/cli/src/main.ts rules examples/x.scenario.json x.rules.json
 //               node scripts/with-lock.ts --kind tests --name suite-base --at 37962eb npx vitest run --reporter=./scripts/vitest-progress.ts
 //        --at <ref>      run the command in an at-commit copy of <ref> made now (scripts/at-commit.ts pinCopy: its own
@@ -43,7 +43,13 @@
 //                        a second side-lane slot); a probe of unknown length is --kind single or a plain job
 //        --kind single   a single-threaded job (a probe, a seed loop, `efsim rules`/`search` without workers): runs
 //                        beside other single-threaded jobs, up to the cores but one at once (round 26: one agent's
-//                        independent probes queued one behind another); not beside a premerge, a test suite or a long job
+//                        independent probes queued one behind another); not beside a premerge, a test suite or a long job.
+//                        Round 62 (the backlog-after-round-60 point 3, the lead's decision): one of one thread expected
+//                        under 10 min (its --expect, else the median of its recorded runs; testlock.ts singleLane) runs
+//                        as a short job in the side lane, beside a long job; a first run (no record) or a longer one
+//                        stays a single job. Several such jobs at once then take turns in the side lane: --expect 15
+//                        keeps a batch of them side by side in the main lane
+//        --expect <min>  the job's expected minutes: its ticket's estimate, and a single job's lane (above)
 //        --workers <n>   a job of n threads (a probe's --workers n, a search with workers): a single-threaded job that
 //                        takes n of the single slots, so other single-threaded jobs fill the cores left beside it (round
 //                        42, the round-41-si-record report point 2: a `--workers 3` probe wrapped as a plain job held
@@ -75,7 +81,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { pinCopy, removeAtCommit, type PinnedCopy } from "./at-commit.ts";
-import { historyStatus, jobLabel, liveTickets, LOCK_KINDS, queueDir, queueEstimate, queueStatus, runLockedAsync, testLockFile, type LockKind } from "./testlock.ts";
+import { historyStatus, jobLabel, liveTickets, LOCK_KINDS, lockHistory, queueDir, queueEstimate, queueStatus, runLockedAsync, singleLane, testLockFile, type LockKind } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -258,11 +264,13 @@ export interface WithLockOptions {
   at: string | undefined;
   patches: string[];
   keep: boolean;
+  /** `--expect <minutes>`: the job's expected run time (ms), for its estimate and a single job's lane (singleLane). */
+  expect: number | undefined;
 }
 
 /** Parses with-lock's options off the front of `argv` (mutated: the command is what is left). */
 export function parseOptions(argv: string[]): WithLockOptions {
-  const o: WithLockOptions = { kind: undefined, workers: undefined, batch: false, exclusive: false, name: "with-lock", at: undefined, patches: [], keep: false };
+  const o: WithLockOptions = { kind: undefined, workers: undefined, batch: false, exclusive: false, name: "with-lock", at: undefined, patches: [], keep: false, expect: undefined };
   while (argv[0]?.startsWith("--")) {
     const flag = argv.shift() as string;
     if (flag === "--kind") {
@@ -272,6 +280,10 @@ export function parseOptions(argv: string[]): WithLockOptions {
     } else if (flag === "--workers") {
       o.workers = Number(argv.shift());
       if (!Number.isInteger(o.workers) || o.workers < 1) throw new Error("--workers takes a whole number of threads, 1 or more");
+    } else if (flag === "--expect") {
+      const m = Number(argv.shift());
+      if (!(m > 0)) throw new Error("--expect takes the job's expected minutes, a number > 0");
+      o.expect = m * 60_000;
     } else if (flag === "--batch") o.batch = true;
     else if (flag === "--exclusive") o.exclusive = true;
     else if (flag === "--name") o.name = argv.shift() ?? o.name;
@@ -364,14 +376,23 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(historyStatus(hours, Date.now(), { byKind: argv.includes("--by-kind") }) + "\n");
     return 0;
   }
-  const { kind, workers, batch, exclusive, name, at, patches, keep } = parseOptions(argv);
+  const { kind, workers, batch, exclusive, name, at, patches, keep, expect } = parseOptions(argv);
   if (!argv.length) {
-    process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--exclusive] [--name <job>] [--batch] [--at <ref>|worktree [--patch <diff>]… [--keep]] <command> [args…] | --status | --history [hours]\n");
+    process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--expect <min>] [--exclusive] [--name <job>] [--batch] [--at <ref>|worktree [--patch <diff>]… [--keep]] <command> [args…] | --status | --history [hours]\n");
     return 2;
   }
   if (workers !== undefined && kind !== undefined && kind !== "single") throw new Error(`--workers declares a single-threaded job's threads: not with --kind ${kind}`);
   if (workers !== undefined && exclusive) throw new Error("--workers runs beside other single-threaded jobs: not with --exclusive");
-  const lockKind: LockKind = kind ?? (workers !== undefined ? "single" : "job");
+  let lockKind: LockKind = kind ?? (workers !== undefined ? "single" : "job");
+  // Round 62 (the backlog-after-round-60 point 3): a single-threaded job of one thread expected under 10 min runs in
+  // the side lane as a short job (testlock.ts singleLane).
+  let expected = expect;
+  if (lockKind === "single" && !exclusive) {
+    const lane = singleLane(lockHistory(), jobLabel(argv), workers, expect);
+    process.stderr.write(`with-lock: --kind single: ${lane.why}\n`);
+    lockKind = lane.kind;
+    expected = lane.expected;
+  }
   const warning = batch ? "" : batchWarning(argv);
   if (warning) process.stderr.write(warning + "\n");
   // The code: a copy made now (--at), or the tree when the turn comes (said when a wait is expected).
@@ -406,7 +427,7 @@ async function main(argv: string[]): Promise<number> {
   }
   const start = performance.now();
   const before = load();
-  const status = await runLockedAsync(argv, { kind: lockKind, who: `with-lock ${name}`, cwd: copy?.dir ?? process.cwd(), exclusive, done: name, doneTo: "stderr", ...(workers !== undefined ? { workers } : {}) });
+  const status = await runLockedAsync(argv, { kind: lockKind, who: `with-lock ${name}`, cwd: copy?.dir ?? process.cwd(), exclusive, done: name, doneTo: "stderr", ...(workers !== undefined && lockKind === "single" ? { workers } : {}), ...(expected !== undefined ? { expected } : {}) });
   process.stderr.write(`with-lock: ${argv.join(" ")}: exit ${status} after ${((performance.now() - start) / 1000).toFixed(0)} s (load ${before} → ${load()})\n`);
   process.stderr.write(`EFSIM-DONE ${name} exit ${status}\n`);
   return status;
