@@ -102,7 +102,10 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   `docs/design/<topic>.md`. `node scripts/check-links.ts` (a test runs it)
   checks that relative doc links resolve (a "<file>.ts <identifier>"
   right after "e.g." or on a line holding `cite-example:` is an example,
-  not a citation it checks).
+  not a citation it checks; a docs/for-the-lead/ block's new text is
+  checked as CLAUDE.md, round 64), and that a quoted item name
+  docs/open-problems.md cites ("…" below, above, in "…") opens a
+  heading or bold item there (check-links.ts danglingNames, round 64).
 - A module split is a move: `node scripts/split-module.ts <file.ts> --to
   <new.ts>=<name>,… [--dry-run]` (<new.ts> another folder's too,
   `../timeline/statekey.ts`, `--via <barrel.ts>`: the original and its
@@ -1451,7 +1454,11 @@ a friction brief adds beyond the reports names its episode), and
 the files each parallel agent is expected to edit (`node scripts/runstate.ts
 --touching` lists what other worktrees' branches changed so far; `node
 scripts/lead-files.ts <fixture id|operator|word>…` the code files earlier
-commits naming a lead changed (`--command <name>`: a CLI command's
+commits naming a lead changed, and first the file and declaration that
+own each kind of rule its words name ("a status's own hit" → status.ts
+OWN_HIT_SEES: docs/lead-families.json `kinds`, a test keeps each
+declaration its file's; round 64), in `--split`'s may-touch line when
+no agent holds it (`--command <name>`: a CLI command's
 module and the sources it imports, by family; `--split` ends with the
 may-touch line every brief pastes as it is; `--functions`: the functions;
 `--record state[:<field>]|probe[:<field>]`: the files an engine record
@@ -1513,12 +1520,13 @@ sub-agent to read them, deduce the overall improvements and implement them,
 then move the reports to [docs/friction-done/](docs/friction-done/README.md)
 (docs/friction/ only holds what still needs doing). More than about 15
 numbered points, the reports' and the backlog's (`node scripts/friction.ts
-size`; an engine state or record point counts as two), are two rounds (at most 12 weighted points an agent, 10 for the
-backlog's: `node scripts/friction.ts size --split <agent>=<refs>
---paperwork <agent>`): split them by the reports' Files
-lines (`node scripts/lead-files.ts --split`), one agent each, one of
-them writing the backlog (that one takes about two points fewer: the
-paperwork; every agent commits each point before the next). A tooling round may add
+size`; an engine state or record point counts as two), are two rounds (at most 12 weighted points an agent:
+`node scripts/friction.ts size --split <agent>=<refs>`): split them by the reports' Files
+lines (`node scripts/lead-files.ts --split`), one agent each, every
+agent committing each point before the next; the paperwork (the new
+backlog, the outcomes, the summary, the journal) is a fresh agent's once
+the round's branches have merged (docs/friction/README.md step 5; round
+64: round 62's paperwork agent ran its context out right before it). A tooling round may add
 a snapshot key that only describes, when snapshots:update says "keys added
 only" and "No log's verdicts moved"; its summary names the keys. The new
 backlog: `node scripts/friction.ts carry <backlog> <n,…|none> --lists
