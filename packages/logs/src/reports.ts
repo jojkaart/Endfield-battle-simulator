@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync,
 import { basename, dirname, join, resolve } from "node:path";
 import { effectiveKit, FPS, type GameData } from "@efsim/engine";
 import { fixtureTiming, formatTimingReport } from "./bufftiming.ts";
-import { exportHits, exportHitsParallel, filterRecords, formatRecord, layerCastLines, layerLines, layerRows, layerSourceLines, layerTraceWords, recordChanges, targetDisagreements, withKitLayers, zoneDifference, type HitRecord } from "./hitexport.ts";
+import { exportHits, exportHitsParallel, filterRecords, formatRecord, keptKitWindows, layerCastLines, layerLines, layerRows, layerSourceLines, layerTraceWords, recordChanges, targetDisagreements, withKitLayers, zoneDifference, type HitRecord, type KitWindowsRecord } from "./hitexport.ts";
 import type { BuffReplay } from "./buffreplay.ts";
 import { checkLog, engineHits, engineReport, findScales, formatLogCheck, formatSimulatedLog, impliedScales, logBuffReplay, offsetExplanations, simulateLog } from "./logcheck.ts";
 import { allVersionsCacheKey, mainCheckoutOf, operatorId, REPO_ROOT } from "@efsim/data";
@@ -98,7 +98,7 @@ export interface RecordFilter {
  * `listed`: only the hits listing a matching buff (effects or boundary), each text line with those entries' sources,
  * sinces and values (round 16, arcane-will report point 1).
  */
-export async function hitsReport(data: () => GameData, sel: LogSelection, opts: RecordFilter & { readonly workers: string | undefined; readonly json: boolean; readonly reading?: "primary" | "log"; readonly zones?: boolean; readonly cache?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly against?: Readonly<Record<string, string>>; readonly sameListing?: number; readonly againstHit?: number; readonly listed?: RegExp; readonly layers?: string; readonly byCast?: boolean; readonly sources?: boolean; readonly targets?: boolean; readonly atBreaks?: number; readonly progress: (line: string) => void }): Promise<string> {
+export async function hitsReport(data: () => GameData, sel: LogSelection, opts: RecordFilter & { readonly workers: string | undefined; readonly json: boolean; readonly reading?: "primary" | "log"; readonly zones?: boolean; readonly cache?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly against?: Readonly<Record<string, string>>; readonly sameListing?: number; readonly againstHit?: number; readonly listed?: RegExp; readonly layers?: string; readonly byCast?: boolean; readonly sources?: boolean; readonly keptKitWindows?: (files: readonly string[]) => ReadonlyMap<string, readonly KitWindowsRecord[]>; readonly targets?: boolean; readonly atBreaks?: number; readonly progress: (line: string) => void }): Promise<string> {
   // Another reading than the defaults: not from the cache (keyed by code and fixture only), nor into it.
   const assume = opts.assume ?? {};
   const under = Object.keys(assume).length > 0;
@@ -166,8 +166,17 @@ export async function hitsReport(data: () => GameData, sel: LogSelection, opts: 
     // --sources: every fight with a row is replayed (each instance's applier), its replay kept for the cast lines.
     const replays = new Map<string, BuffReplay>();
     const rowFights = new Set(read.map((x) => basename(x.record.fixture)));
+    const isListing = (file: string) => [...listingFights].some((f) => basename(f) === basename(file));
+    // The kit's own count from measure's kept kitWindows records where it has them (the CLI reads them: this module
+    // never reads the answer cache; the round-62-views-kit-checks report point 4), a replay for the rest.
+    const kept = opts.keptKitWindows && !opts.sources ? opts.keptKitWindows(files.filter(isListing)) : new Map<string, readonly KitWindowsRecord[]>();
     for (const file of files) {
-      const listing = [...listingFights].some((f) => basename(f) === basename(file));
+      const listing = isListing(file);
+      const records = kept.get(file);
+      if (listing && records) {
+        for (const b of readLogFixture(file).team) windows.set(`${basename(file)}\u0000${b.operator}`, keptKitWindows(records, opts.layers, b.operator));
+        continue;
+      }
       if (!listing && !(opts.sources && rowFights.has(basename(file)))) continue;
       opts.progress(`zmdlogs hits --layers: ${opts.sources ? "each instance's applier" : "the kit's own count"} in ${basename(file)} (a replay)`);
       const fx = readLogFixture(file);

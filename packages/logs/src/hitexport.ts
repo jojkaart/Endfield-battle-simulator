@@ -10,13 +10,13 @@
 // primary with one disagreement taken the log's way (hitCounterfactuals).
 
 import { basename } from "node:path";
-import { activeAt, FPS, landingDamage, parseReactionEvent, readingDoesNotApply, reaches, roundDamage, type ActiveBuff, type AttrType, type GameData, type KitHit, type LandedHit, type LandingInputs, type Situation, type StatPanel, type Zones } from "@efsim/engine";
+import { activeAt, effectiveKit, FPS, landingDamage, parseReactionEvent, readingDoesNotApply, reaches, roundDamage, type ActiveBuff, type AttrType, type GameData, type KitHit, type LandedHit, type LandingInputs, type Situation, type StatPanel, type Zones } from "@efsim/engine";
 import type { LogFixture } from "./zmdlogs.ts";
 import { fightTargets, logDifferences, loggedEntries, type EngineCheck, type LogDifference, type ReadingBasis, type TotalsCrit } from "./enginecheck.ts";
 import type { LogHit } from "./zmdlogs.ts";
 import { verdictCount, type HitVerdict, type LogBuffReplay, type VerdictCount } from "./logcheck.ts";
 import type { Assumption } from "./assumptions.ts";
-import { unknownFacts } from "./buffreplay.ts";
+import { unknownFacts, type BuffReplay } from "./buffreplay.ts";
 import type { BuffTrace } from "./replayrecord.ts";
 import { composeCheck } from "./snapshotentry.ts";
 import { landingMoveCounts, landingMoves } from "./landingmoves.ts";
@@ -859,6 +859,43 @@ export function layerSourceLines(windows: readonly LayerWindow[], castAt: number
     ...(ended.length ? [`    ended since ${s(since)} s: ${ended.length}`] : []),
     ...ended.map((w) => `      ${s(w.start)}–${s(w.end)} s: ${how(w)}`),
   ];
+}
+
+/**
+ * A fight's kit-buff windows as measure keeps them (MeasuredRecords.kitWindows; the round-62-views-kit-checks report
+ * point 4: `hits --layers`' kit column replayed every fight it read): per kit buff with a game buff (KitBuff.gameBuff:
+ * the ones a view compares with the log's listing) of a team member's effective kit, and per operator it reached, the
+ * replay's instances (BuffReplay.kitWindows) in ms rounded, an open end as null (JSON has no Infinity).
+ */
+export interface KitWindowsRecord {
+  /** `owner:id` (KitBuffKey). */
+  readonly buff: string;
+  readonly operator: string;
+  readonly windows: readonly { readonly start: number; readonly end: number | null; readonly expired: boolean; readonly appliedAt?: number; readonly replaces?: number }[];
+}
+
+/** A fight's KitWindowsRecords from its replay (the worker's `kitWindows` record: scripts/measured-records.ts recordsOf). */
+export function kitWindowsRecords(data: GameData, fx: LogFixture, replay: Pick<BuffReplay, "kitWindows">): KitWindowsRecord[] {
+  data = fixtureData(data, fx);
+  const out: KitWindowsRecord[] = [];
+  const r = (x: number) => Math.round(x);
+  for (const b of fx.team) {
+    const kit = effectiveKit(data, b);
+    for (const def of kit?.buffs ?? []) {
+      if (!def.gameBuff) continue;
+      const buff = `${b.operator}:${def.id}`;
+      for (const m of fx.team) {
+        const ws = replay.kitWindows(buff, m.operator);
+        if (ws.length) out.push({ buff, operator: m.operator, windows: ws.map((w) => ({ start: r(w.start), end: Number.isFinite(w.end) ? r(w.end) : null, expired: w.expired, ...(w.appliedAt !== undefined ? { appliedAt: w.appliedAt } : {}), ...(w.replaces !== undefined ? { replaces: r(w.replaces) } : {}) })) });
+      }
+    }
+  }
+  return out;
+}
+
+/** A kept KitWindowsRecord's windows as KitWindows (ms; an open end back to Infinity), or none where the record has no such buff and operator. */
+export function keptKitWindows(records: readonly KitWindowsRecord[], buff: string, operator: string): LayerWindow[] {
+  return (records.find((x) => x.buff === buff && x.operator === operator)?.windows ?? []).map((w) => ({ ...w, end: w.end ?? Infinity }));
 }
 
 /** layerRows as lines: one per hit, then per listed count the hits, the replay's layers and the implied ones (rounded, ×hits). */

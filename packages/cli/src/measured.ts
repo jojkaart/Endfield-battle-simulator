@@ -23,6 +23,7 @@ const RECORD_MODULES: Readonly<Record<MeasuredView, string>> = {
   bias: "packages/logs/src/bias.ts",
   decisions: "packages/logs/src/decisionsview.ts",
   matched: "packages/logs/src/onesided.ts",
+  kitWindows: "packages/logs/src/hitexport.ts",
 };
 
 /**
