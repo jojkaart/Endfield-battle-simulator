@@ -34,11 +34,18 @@
 // Round 58 (the round-56-tests-lock report point 2: which test to move to tests/slow/ was read off a JSON report by
 // hand): a file over SLOW_FILE_S (CLAUDE.md's ~40 s split limit) names its slowest test on its line,
 // `… 185.3 s (at …); slowest: "<full name>" 30.2 s` (a hold-out log's test as "a hold-out log's test").
+//
+// Round 66 (the round-65-test-time report point 5: each suites' time review wrote its own scratch reporter for the
+// per-file table): with EFSIM_TEST_DIAG=<an absolute file>, each finished file appends one JSON line there
+// (test-times.ts DiagRecord: its collect, setup, prepare and tests seconds, its test count, its worker, the heap with
+// `--logHeapUsage`, the load), which `node scripts/test-times.ts --diag <file> [--against <other>]` tabulates:
+//
+//   EFSIM_TEST_DIAG=$PWD/scratch/diag-a.jsonl npx vitest run --logHeapUsage --reporter=./scripts/vitest-progress.ts
 
 import { appendFileSync } from "node:fs";
 import { loadavg } from "node:os";
 import type { Reporter, TestModule, TestRunEndReason, TestSpecification } from "vitest/node";
-import { timesFile, type TimesRecord } from "./test-times.ts";
+import { timesFile, type DiagRecord, type TimesRecord } from "./test-times.ts";
 
 /** The first line of an error's message, at most 300 characters. */
 const firstLine = (e: { readonly message?: string } | undefined) => (e?.message ?? "(no message)").split("\n").find((l) => l.trim())?.slice(0, 300) ?? "(no message)";
@@ -126,6 +133,31 @@ export function timesRecord(modules: readonly Pick<TestModule, "diagnostic" | "r
   return { at, label, suite, wallMs: Math.round(wallMs), files, tests };
 }
 
+/** A finished file's DiagRecord (EFSIM_TEST_DIAG): its diagnostic in seconds, its tests, its worker and the load. */
+export function diagRecord(module: Pick<TestModule, "diagnostic" | "relativeModuleId" | "children" | "state">, load: number, at: number): DiagRecord {
+  const d = module.diagnostic();
+  const s = (ms: number) => Math.round(ms) / 1000;
+  const tests = [...module.children.allTests()];
+  return {
+    file: module.relativeModuleId,
+    state: module.state(),
+    tests: tests.length,
+    passed: tests.filter((t) => t.result().state === "passed").length,
+    collect: s(d.collectDuration),
+    setup: s(d.setupDuration),
+    prepare: s(d.prepareDuration),
+    environment: s(d.environmentSetupDuration),
+    duration: s(d.duration),
+    seconds: Math.round(moduleSeconds(module) * 1000) / 1000,
+    ...(d.heap !== undefined ? { heap: Math.round(d.heap / 1e5) / 10 } : {}),
+    worker: d.workerId,
+    slot: d.concurrencyId,
+    run: process.pid,
+    load: Math.round(load * 10) / 10,
+    at,
+  };
+}
+
 /** Appends a record to efsim-test-times.jsonl beside the test lock (scripts/test-times.ts timesFile); only a statistic. */
 function keepTimes(record: TimesRecord): void {
   try {
@@ -154,6 +186,14 @@ export default class ProgressReporter implements Reporter {
     const elapsed = ((performance.now() - this.start) / 1000).toFixed(0);
     const lines = [`[${this.done}/${this.total || "?"}] ${verdict} ${module.relativeModuleId} ${seconds.toFixed(1)} s (at ${elapsed} s, load ${loadavg()[0]?.toFixed(1)})${slowestNote(module)}`, ...(state === "failed" ? failureLines(module) : [])];
     process.stdout.write(`${lines.join("\n")}\n`);
+    const diag = process.env["EFSIM_TEST_DIAG"];
+    if (diag) {
+      try {
+        appendFileSync(diag, JSON.stringify(diagRecord(module, loadavg()[0] ?? 0, Date.now())) + "\n");
+      } catch {
+        // only for the review's table
+      }
+    }
   }
 
   onTestRunEnd(modules: readonly TestModule[], unhandledErrors: readonly unknown[], reason: TestRunEndReason): void {

@@ -308,3 +308,7 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-08-operatorbuff-entry-cache.diff](2026-12-08-operatorbuff-entry-cache.diff): round 65 agent B (speed): a
   situation's operatorBuffs entries kept per ActiveBuff in a WeakMap; the lookup cost what the allocation had, replaced
   by listing the ActiveBuffs themselves.
+- [2026-12-08-fixture-packed-shards.diff](2026-12-08-fixture-packed-shards.diff): round 66 agent C (the suites'
+  time): the default suite as three single-worker vitest processes with their files packed by fixture
+  (scripts/packed-shards.ts); one paired bench: wall 595 → 585 s, CPU 1885 → 1840 s (×0.98), 3785 tests both sides:
+  no win beyond noise for a second way to run the suite.

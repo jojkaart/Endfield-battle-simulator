@@ -17,7 +17,7 @@
 // (the engine's own teammate attacks stand for them), nor a follow-up the engine casts itself.
 
 import {
-  advance, allActions, applyNow, FPS, createContext, earliestStart, init, kitSkill, landedTotal, needsWindow, nextBasics, readingOf, searchCritMode, skillCosts, spAt, spCostAt, startGateWords, windowKey, windowOpen, windowsAhead,
+  advance, allActions, applyNow, FPS, createContext, earliestStart, init, kitSkill, landedTotal, needsWindow, nextBasics, parseReactionEvent, readingOf, searchCritMode, skillCosts, spAt, spCostAt, startGateWords, windowKey, windowOpen, windowsAhead,
   type GameData, type LandedHit, type RotationAction, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogBuffReplay } from "./logcheck.ts";
@@ -26,7 +26,7 @@ import type { LogFixture } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { fixtureRevivals, fixtureStageSp, fixtureStartEnergy } from "./stage.ts";
 import { loggedEnemyHp } from "./replayrun.ts";
-import { enemyAwaySpans, killGaps, KILL_EDGE_MS, openingAway } from "./enginecheck.ts";
+import { enemyAwaySpans, engineCheck, killGaps, KILL_EDGE_MS, landingCheckValue, openingAway } from "./enginecheck.ts";
 import { frameOf } from "./castassembly.ts";
 import { BIAS_KINDS, biasKindOf, type BiasKind } from "./bias.ts";
 import { openerWords, stretchAt } from "./windowhistory.ts";
@@ -678,5 +678,127 @@ export function unaidedOperatorLines(data: GameData, runs: readonly UnaidedRun[]
     const t = row.teammates;
     if (t.simulated.casts || t.logged.casts) out.push(`      own attacks while not controlled: ${t.simulated.casts} chain steps (${Math.round(t.simulated.damage)} damage) simulated against ${t.logged.casts} (${Math.round(t.logged.damage)}) logged`);
   }
+  return out;
+}
+
+/**
+ * A logged hit's two engine landings (unaidedHitRows; the round-65-unaided report point 4: lining the check's landing
+ * and the simulation's up took three scratch scripts and an eye): the log check's (its replay's landing: frame, its
+ * value as the check counts it, landingCheckValue) and the unaided run's nearest landing of the same operator, skill
+ * and hit (its own value: expected crits), with what differs between the two: the zones and the modifiers (by kit
+ * buff, else source, and zone) only one side has or has at another value.
+ */
+export interface UnaidedHitRow {
+  /** The logged hit's index in LogFixture.hits, ms, operator, event and value (uncapped). */
+  readonly i: number;
+  readonly t: number;
+  readonly operator: string;
+  readonly event: string;
+  readonly logged: number;
+  /** The check's landing: frame and value; null with why there is none. */
+  readonly check: { readonly frame: number; readonly value: number } | { readonly unknown: string };
+  /** The unaided run's landing: frame and value; null where it has no landing of that skill and hit. */
+  readonly unaided: { readonly frame: number; readonly value: number } | null;
+  /** The zones whose value differs (check's, unaided's; null: absent on that side). */
+  readonly zones: readonly { readonly zone: string; readonly check: number | null; readonly unaided: number | null }[];
+  /** The modifiers (key: `owner:id` or source, and zone) whose values differ: each side's values (empty: none). */
+  readonly modifiers: readonly { readonly key: string; readonly check: readonly number[]; readonly unaided: readonly number[] }[];
+}
+
+/** A modifier's key in UnaidedHitRow.modifiers: its kit buff (`owner:id`), else its source, and its zone. */
+const modifierKey = (m: Pick<LandedHit["modifiers"][number], "kitBuff" | "source" | "zone">) => `${m.kitBuff ? `${m.kitBuff.owner}:${m.kitBuff.id}` : m.source}:${m.zone}`;
+
+/** A number as the rows compare it (four significant digits). */
+const four = (x: number) => Number(x.toPrecision(4));
+
+/**
+ * Per logged hit of a fight (`operators`, `from`/`to` in ms narrow them), the check's landing and the unaided run's
+ * nearest landing of the same operator, skill and hit (by frame, from the check's landing, else the logged ms), and the
+ * zones and modifiers only one side has (UnaidedHitRow). One replay and one unaided run.
+ */
+export function unaidedHitRows(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly operators?: readonly string[]; readonly from?: number; readonly to?: number; readonly topUp?: boolean } = {}): UnaidedHitRow[] {
+  data = fixtureData(data, fx);
+  const replay = logBuffReplay(data, fx, opts.assume ? { assume: opts.assume } : {});
+  const run = unaidedRun(data, short, fx, { ...(opts.assume ? { assume: opts.assume } : {}), replay, landings: true, ...(opts.topUp !== undefined ? { topUp: opts.topUp } : {}) });
+  const c = engineCheck(data, fx, replay.replay);
+  const sims = new Map<string, LandedHit[]>();
+  for (const l of run.landings ?? []) {
+    const k = `${l.operator}|${l.skillId}|${l.hitId}`;
+    sims.set(k, [...(sims.get(k) ?? []), l]);
+  }
+  const rows: UnaidedHitRow[] = [];
+  fx.hits.forEach((hit, i) => {
+    if (opts.operators?.length && !opts.operators.includes(hit.operator)) return;
+    if (hit.t < (opts.from ?? -Infinity) || hit.t > (opts.to ?? Infinity)) return;
+    const l = parseReactionEvent(hit.event) ? replay.replay.statusLanding(hit) : replay.replay.landing(hit);
+    const at = "unknown" in l ? frameOf(hit.t) : l.frame;
+    const near = "unknown" in l ? undefined : [...(sims.get(`${l.operator}|${l.skillId}|${l.hitId}`) ?? [])].sort((a, b) => Math.abs(a.frame - at) - Math.abs(b.frame - at))[0];
+    const zones: { zone: string; check: number | null; unaided: number | null }[] = [];
+    const modifiers: { key: string; check: number[]; unaided: number[] }[] = [];
+    if (!("unknown" in l) && near) {
+      const za: Readonly<Record<string, number>> = { ...l.zones };
+      const zb: Readonly<Record<string, number>> = { ...near.zones };
+      for (const z of [...new Set([...Object.keys(za), ...Object.keys(zb)])].sort()) {
+        const [a, b] = [za[z], zb[z]];
+        if ((a === undefined ? null : four(a)) !== (b === undefined ? null : four(b))) zones.push({ zone: z, check: a ?? null, unaided: b ?? null });
+      }
+      const byKey = (ms: readonly LandedHit["modifiers"][number][]) => {
+        const m = new Map<string, number[]>();
+        for (const x of ms) m.set(modifierKey(x), [...(m.get(modifierKey(x)) ?? []), x.value]);
+        return m;
+      };
+      const [ma, mb] = [byKey(l.modifiers), byKey(near.modifiers)];
+      for (const k of [...new Set([...ma.keys(), ...mb.keys()])].sort()) {
+        const [a, b] = [(ma.get(k) ?? []).map(four).sort((x, y) => x - y), (mb.get(k) ?? []).map(four).sort((x, y) => x - y)];
+        if (a.join("+") !== b.join("+")) modifiers.push({ key: k, check: a, unaided: b });
+      }
+    }
+    rows.push({
+      i,
+      t: hit.t,
+      operator: hit.operator,
+      event: hit.event,
+      logged: hit.uncapped ?? hit.value,
+      check: "unknown" in l ? { unknown: l.unknown } : { frame: l.frame, value: landingCheckValue(c, l) },
+      unaided: near ? { frame: near.frame, value: landedTotal([near]) } : null,
+      zones,
+      modifiers,
+    });
+  });
+  return rows;
+}
+
+/**
+ * unaidedHitRows as lines (`zmdlogs unaided <fixture> --hits`): per hit both landings (s, value) and what differs, the
+ * check's side first; then per modifier key how many hits only the check has it at (the simulation lacks it: a team
+ * buff or status the unaided run doesn't make), only the unaided run has it at, or both at other values, most first.
+ */
+export function unaidedHitLines(data: GameData, rows: readonly UnaidedHitRow[]): string[] {
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const n = (x: number) => String(four(x));
+  const out = [
+    `${rows.length} logged hit(s): each with the log check's landing (s, its value as the check counts it) and the unaided run's nearest landing of the same skill and hit (s, its own value: expected crits; the error against the check's), then the zones and the modifiers (kit buff or source : zone) whose values differ, check vs unaided ("none": that side lacks it)`,
+  ];
+  const tally = new Map<string, { onlyCheck: number; onlyUnaided: number; both: number }>();
+  let missing = 0;
+  for (const r of rows) {
+    const check = "unknown" in r.check ? `check: none (${r.check.unknown})` : `check ${sec(r.check.frame)} s ${Math.round(r.check.value)}`;
+    const err = !("unknown" in r.check) && r.unaided ? ` (${pctWords(unaidedPct(r.unaided.value, r.check.value))})` : "";
+    const sim = r.unaided ? `unaided ${sec(r.unaided.frame)} s ${Math.round(r.unaided.value)}${err}` : "unaided: no landing of that skill and hit";
+    if (!r.unaided) missing++;
+    const diffs = [...r.zones.map((z) => `${z.zone} ${z.check === null ? "none" : n(z.check)} vs ${z.unaided === null ? "none" : n(z.unaided)}`), ...r.modifiers.map((m) => `${m.key} ${m.check.join("+") || "none"} vs ${m.unaided.join("+") || "none"}`)];
+    out.push(`  ${(r.t / 1000).toFixed(2).padStart(7)}  ${name(r.operator)}  ${r.event}  logged ${Math.round(r.logged)}  ${check}  ${sim}${diffs.length ? `  | ${diffs.join("; ")}` : ""}`);
+    for (const m of r.modifiers) {
+      const t = tally.get(m.key) ?? { onlyCheck: 0, onlyUnaided: 0, both: 0 };
+      if (!m.unaided.length) t.onlyCheck++;
+      else if (!m.check.length) t.onlyUnaided++;
+      else t.both++;
+      tally.set(m.key, t);
+    }
+  }
+  out.push(`Modifiers by the hits where they differ (only the check's landing has it / only the unaided run's / both, at other values)${missing ? `; ${missing} hit(s) without an unaided landing of their skill and hit` : ""}:`);
+  const ranked = [...tally].sort((a, b) => b[1].onlyCheck + b[1].onlyUnaided + b[1].both - (a[1].onlyCheck + a[1].onlyUnaided + a[1].both) || a[0].localeCompare(b[0]));
+  for (const [k, t] of ranked) out.push(`  ${k}: ${t.onlyCheck} / ${t.onlyUnaided} / ${t.both}`);
+  if (!ranked.length) out.push("  none");
   return out;
 }

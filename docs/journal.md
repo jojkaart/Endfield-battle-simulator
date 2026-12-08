@@ -4,9 +4,49 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 352 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 353 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-08: Round 66 agent C: kept damage sides, unaided hits, test diagnostics
+
+Goal: friction round 66's agent C (base 62742bc, beside agents A, B, D and E): the log views, kept records and the
+test-time tools, six points.
+
+Done:
+- `clock --kit-buff owner:id --by-damage` and `kit-lanes` read a kept record (`--kept-from <ref>`, `--fresh`): measure's
+  records job keeps `damageSides` per development log (damageclock.ts damageSidesRecord: every effective kit buff's
+  windows per team operator in frames, each read pair's hits with their sides and cast, as tuples, 60–110 KB a fight,
+  ~0.2 s beside a 3–5 s check); keptDamage rebuilds the windows and sides, and the views print byte for byte what the
+  replay prints (tests/clockview.test.ts on 9a80, listing-gaps on d7fb; measured-records on 40d9). A describing record:
+  no format bump, the worker blob set (the backlog-after-round-64 point 2, the round-64-log-views-friction point 1).
+- Doc comments on a kit window's three ends (KitWindow: `end` is the expiry, else the first sample without it, a
+  use-up at the press) and on a landing's cast frame (BuffReplay.hits: `stateAt(…).casts[landing.cast].frame`), and on
+  hitexport's LayerWindow (that report's point 4).
+- `zmdlogs unaided <fixture> --hits [--operator] [--from s --to s]`: per logged hit the check's landing (its
+  landingCheckValue) and the unaided simulation's nearest one of the same skill and hit, the zones and modifiers only
+  one side has, then a tally of the modifiers by side (unaided.ts unaidedHitRows / unaidedHitLines; the
+  round-65-unaided-friction point 4).
+- `EFSIM_TEST_DIAG=<file>` makes the progress reporter append each file's diagnostic (collect, setup, prepare, tests,
+  test count, worker, heap); `test-times --diag <file> [--against <other>]` tabulates it and proves a move's test count
+  (the round-65-test-time-friction point 5). Its first bench showed vitest 5's workerId is one per file, not per
+  process: the workers' balance groups by the slot (concurrencyId) within each vitest run (`run`, the reporter's pid).
+- Fixture-packed shards (that report's point 6): tried and dropped, docs/tried/2026-12-08-fixture-packed-shards.diff.
+  Three single-worker vitest processes, the files naming one development log packed together (extra first replays
+  100 → 52 of 86 fixtures; 47 still in more than one list: a file names 2.6 fixtures on average, 6339 is named by 25
+  files). One paired bench in one exclusive ticket: wall 595.4 → 585.2 s, CPU 1885 → 1840 s (×0.98), 3785 tests in
+  347 files both sides (`test-times --diag --against`): inside one pair's noise, for a second way to run the suite.
+- Already so: the round-64-log-views-friction point 3 (tests/onesided.test.ts split, round 65 C's eca5f7e).
+
+Checks: identity against 62742bc the same (0 of 100 development replay records, hold-outs 0 of 29, a count; the
+compiled data the same); a measure of 9a80 and d7fb with the record kept every line the same.
+
+Decisions: the record stores frames, not ms (rounded ms moved hits across a window's edge), and the windows of every
+effective kit buff rather than only the pairs the log reads, so `--kit-buff` takes any buff. The kit-lanes lock count
+counts the logs without the buff's holder too (a slight overcount, said in the code).
+
+Problems: the first record was 224 KB a fight as objects; tuples and a cast table brought it to 60–110 KB. The test
+lock's queue was 70–80 min behind three premerges for each locked run.
 
 ## 2026-12-08: Round 66 B: tests' reach, lint, premerge, edit.ts and measure
 
@@ -363,42 +403,3 @@ the CLI, since packages/logs' views never import the answer cache.
 Carried: `clock --kit-buff --by-damage` and `kit-lanes` read a damage side of
 the replay beyond the windows (damageSides, hit places), so the kitWindows
 record alone doesn't spare their replay.
-
-## 2026-12-08: Round 63 agent C: Gilberta and Camille, the widest bias spreads
-
-Goal: the two widest bias spreads of any operator with more than ten fights (Gilberta 3.5%, Camille 3.6%,
-base 2737b5a): each one's bias by skill kind and fight, Gilberta's statuses as her teammates read them, Camille's
-one-sided landings; fix what a simulation reads.
-
-- **Camille's combo, the one kind off one way** (pooled −1.16%, negative in 11 of 14 fights): its last hit (hit 3,
-  Hunter Pursuit's hit 4) read +2% or +4% above the check's primary reading wherever her Bloodfount Revival was at
-  its cap. Her heal after that hit's damage adds two layers; at five the two oldest lanes end at the same ms. The
-  check read the layers from the listing (the buff is unjudged: a heal by anyone) and counted only the entries
-  spanning the hit, so it lost the replaced ones; the damage reads all five. The kit's own count was right (`hits
-  --layers chr_0033_camille:bloodfount --by-cast`: kit 5), so no simulation number moves: a log-check reading
-  that hid her combo's real bias. Fixed in enginecheck.ts primaryParts (replacedAtTheHit: a boundary entry that
-  ends at the hit's ms counts once per entry of the same buff, source and value starting there; one function of a
-  may-touch file, noted for A and B). Her combo's pooled bias −1.16 → −0.06%, her median −0.28 → +0.01%, sd
-  3.58 → 3.45; development 7 better, 1 mixed (f4d7, totals 0.1 → 0.2%: an offset undone), verified 4e5e better, the
-  hold-outs one mixed (plain +5, fallback −4, mismatch −1). Test: tests/kit-camille.test.ts (4e5e 58.88 s).
-- **Gilberta: scatter, no kind off one way.** Each fight beyond ±2% is one hit: Link assignment (40d9, 4e5e),
-  Liino's Medicant listing (9847), a Stagger edge (25db), a teammate's buff at the boundary (9a80, 00ae). Her
-  Susceptibility as teammates read it is right: vulnerable-reads 34 of 35 fields agree (9847 126.09 s, the open
-  item); its clock over 26 bracketed windows median 0.00 s (quartiles −0.26 / +0.21). 6a02 37.67 s one window 3 s
-  long, left as still possible.
-- **Camille's one-sided 1.6%** is the several-target fights': 6339 29.73 s and 7b54 33.90 s, an explosion on a
-  dead target or one without the Vesperwings. A simulation's one enemy never dies: to open-problems, not fixed.
-- **Her remaining spread** is 40d9's explosion (the order inside one ms, +89% on one hit), f4d7's ×0.2 stage factor
-  still on at an explosion, and the check's hidden holds keeping the Vesperwings 2.4–2.9 s past the log's end (f00d,
-  f879; the replay's own clock −0.4 and +2.0 s).
-
-team-ab against 2737b5a: every team unchanged (each example timeline and a 300 s rules seed, full and zero, the
-same). No default team has Gilberta or Camille, and the change is the log check's alone.
-
-Scoreboard (snapshots:update): verified plain 79.2 → 79.4%; development plain 87.2 → 87.3% (mismatch 2.7%, mean
-|damage error| 0.8%, unchanged); all but the hold-outs, hits matched 95.5 → 95.6%; hold-outs plain 76.1% and mean
-|damage error| 2.5% unchanged (their kit fights plain 88.9 → 89.0%). Camille's row: plain 94.3 → 95.8%, mismatch
-1.2 → 0.9%, own matched 1.4 → 1.2%, bias median −0.3 → +0.0%, spread 3.6 → 3.4% (mean +0.5 → +0.8%: 40d9's one
-explosion now weighs more); Gilberta's unchanged (spread 3.5%).
-
-Details: docs/open-problems.md "Gilberta and Camille, round 63".

@@ -24,6 +24,7 @@ const RECORD_MODULES: Readonly<Record<MeasuredView, string>> = {
   decisions: "packages/logs/src/decisionsview.ts",
   matched: "packages/logs/src/onesided.ts",
   kitWindows: "packages/logs/src/hitexport.ts",
+  damageSides: "packages/logs/src/damageclock.ts",
 };
 
 /**

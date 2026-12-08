@@ -140,8 +140,12 @@ while the files were only split when one timed out.
   by a quarter since the review, it and premerge (after its table) print one `test-times:` line: time for the next
   review. A review ends with `node scripts/test-times.ts --reviewed [--minutes test=<m>,logs=<m>]` (a review that cut
   the suites gives the minutes its own runs after the cut took) and the file committed.
-- **A review** reads where the time goes before cutting: a per-file table (vitest's JSON reporter, or a reporter
-  writing `TestModule.diagnostic()`: collect, setup and tests per file, the worker it ran in), a per-call count of the
+- **A review** reads where the time goes before cutting: a per-file table (since round 66, the round-65-test-time
+  report point 5: `EFSIM_TEST_DIAG=<an absolute file> npx vitest run --logHeapUsage
+  --reporter=./scripts/vitest-progress.ts …` appends a line per file, `TestModule.diagnostic()`'s collect, setup and
+  tests, its test count, worker and heap, and `node scripts/test-times.ts --diag <file>` prints the table: each
+  suite's sums, the heap's p50/p90/max, the workers' balance and the slowest files; `--diag <after> --against
+  <before>` is the test-count proof of a review's moves, per suite and over both), a per-call count of the
   shared work (round 57 counted every logBuffReplay call by fixture, readings and test file), then the biggest shared
   cost first. Since round 58 (the round-57-test-time report point 2: round 57 counted the replays by a temporary edit
   of logcheck.ts, which broke two source-scan tests meanwhile) the count needs no edit: `EFSIM_REPLAY_LOG=<an absolute
@@ -200,7 +204,8 @@ while the files were only split when one timed out.
     shortened. A worker's heap with the pinning: p50 1.08, p90 2.08, max 2.51 GB.
   - *Left:* a fixture's first replay in each worker (350 s after the cut: a fixture's tests spread over workers;
     Vitest's pool hands the next file to whichever worker frees first, so no config pins them: a premerge-level
-    sharding by fixture would); the re-made replays under other readings (561 s, distinct work); c77c's replay (60–69
+    sharding by fixture would; round 66 tried it, three single-worker processes packed by fixture, wall 595 → 585
+    s and CPU ×0.98 on one paired bench, no win beyond noise: docs/tried/2026-12-08-fixture-packed-shards.diff); the re-made replays under other readings (561 s, distinct work); c77c's replay (60–69
     s, its own cost in resources.ts and replayrecord.ts: the engine's speed); payoffs-chains' top-level search; the
     pending shards.
 
@@ -779,6 +784,13 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   the round-58-records-views report point 1: an agent commits while its
   measure waits in the queue, and the kept answers sit under the queued
   commit's code key), before the lock's queue too (keptMissingLine).
+  Round 66 (the backlog-after-round-64 point 2): `damageSides`
+  (damageclock.ts damageSidesRecord: every kit buff's windows in
+  frames, and per kit buff and holder the hits whose damage decides it,
+  packed as tuples, about 60–110 KB a fight), which `clock --kit-buff
+  --by-damage` and `kit-lanes` read (`--kept-from`, `--fresh`); a test
+  pins each view's lines from the record, through JSON, against its own
+  replay (tests/clockview.test.ts, tests/listing-gaps.test.ts).
 - **The time-gate counters** (round 60, the round-59-cooldowns report
   point 2: round 59's brief quoted four counters as if one, and an hour
   went to telling them apart). Each counts its own unit; a view's false

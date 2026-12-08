@@ -1,0 +1,264 @@
+fixture packed shards (2026-12-08): the default suite as three single-worker vitest processes, files packed by fixture.
+
+Base: 02c3b270feb5a48c026c552045d254db26337668
+
+What it does: round 66 agent C, the round-65-test-time-friction report point 6 (round 65's review left "a fixture's
+first replay in each worker", 350 s of CPU). scripts/packed-shards.ts packShards puts the files naming a development
+log (test-inputs.ts fixtureTests) into the list holding most of their fixtures, under an even share of the latest
+premerge times, then a local search that spreads each file's fixtures over fewer lists, then the 187 files naming
+none slowest first into the least loaded list; each list ordered by its shared fixtures, run by vitest's Node API
+(startVitest, maxWorkers 1, a sequencer keeping the order). Of 86 fixtures named, the "extra first replays" (lists a
+fixture is in, less one, summed) went 100 (plain LPT) → 52; 47 fixtures stayed in more than one list (a file names
+2.6 fixtures on average, up to 17; 6339 is named by 25 files).
+
+Measured: one paired `npm run bench -- --lock -n 1` (one exclusive ticket, at the tree 5b90020/101752a = cb18030 plus
+this file; load 3.6 → 3.8): plain `npx vitest run` wall 595.4 s, CPU 1885.0 s; packed wall 585.2 s, CPU 1840.2 s
+(×0.98 both). The test count kept: 3785 tests in 347 files on both sides (`test-times --diag --against`); the
+file-seconds 1756.5 → 1703.1 (collect 184.1 → 148.4).
+
+Why dropped: −10 s of 595 on one pair is inside a run's noise, so no win shown, for a second way to run the suite
+that premerge, the lock's estimates, the timeout re-runs and the per-file times would all need to learn (each
+process's own EFSIM-DONE and reporter lines). What would make it work: a fixture-heavy suite where the first replays
+are a larger share (they are ~170 s of 1885 s CPU at most here, and the packing removes about half), or a packing
+that keeps every fixture in one list (files naming many fixtures, the views' and buildfit's, would have to be split
+by fixture first); measure it with -n 3 at least.
+
+diff --git a/scripts/packed-shards.ts b/scripts/packed-shards.ts
+new file mode 100644
+index 0000000..845d298
+--- /dev/null
++++ b/scripts/packed-shards.ts
+@@ -0,0 +1,192 @@
++// Fixture-packed shards of the default suite (round 66, the round-65-test-time report point 6: round 65's review left
++// "a fixture's first replay in each worker", 350 s of the default suite's CPU, because Vitest's pool hands the next
++// file to whichever worker frees first, so a fixture's tests spread over the workers and each one replays it once).
++// This runs the suite as a few single-worker Vitest processes, each given a fixed list of files packed so that the
++// files naming the same development logs (test-inputs.ts fixtureTests: a full id, or a quoted prefix of four
++// characters or more) share a process, ordered by fixture inside it (the replay memo, packages/logs replaymemo.ts,
++// keeps 16 loose answers), the lists balanced by each file's latest premerge time (test-times.ts latestTimes).
++//
++//   node scripts/packed-shards.ts [--suite test|logs] [--shards n] [--replay-s s] [--dry-run]
++//
++//   --shards n    the processes (default: the CPUs but one, Vitest's own default worker count)
++//   --replay-s s  a shared fixture's first replay, the seconds a file is credited in a process that already made it
++//                 (default 4)
++//   --dry-run     print the lists, their estimated seconds and the fixtures each list shares, and run nothing
++//
++// Each process prints the progress reporter's lines (scripts/vitest-progress.ts) prefixed `[s<k>]`; the run ends
++// with `EFSIM-DONE packed-shards pass|fail <passed>/<files>`. EFSIM_TEST_DIAG and EFSIM_TEST_TIMES reach the processes
++// as they are. A fixture is named by its id only: fixtures/pending/'s file names, never a hold-out's.
++
++import { spawn } from "node:child_process";
++import { readdirSync, writeFileSync, mkdirSync, readFileSync } from "node:fs";
++import { availableParallelism } from "node:os";
++import { dirname, join, resolve } from "node:path";
++import { createInterface } from "node:readline";
++import { fixtureTests, logIdsOf, suiteFiles, treeAt, type SuiteName } from "./test-inputs.ts";
++import { latestTimes, readTimes, timesFile } from "./test-times.ts";
++
++const ROOT = resolve(dirname(new URL(import.meta.url).pathname), "..");
++
++export interface Shard {
++  readonly files: string[];
++  /** The estimated seconds: each file's time, less the replays the files before it in this list already made. */
++  seconds: number;
++  readonly fixtures: Set<string>;
++}
++
++/**
++ * Packs the files into `n` lists: the slowest file first, each into the list where it ends earliest, a fixture it
++ * names that the list already holds crediting `replayS` seconds (at most half the file's time); then each list ordered
++ * by the first fixture its files share with another file of the list, the files sharing none last.
++ */
++export function packShards(files: readonly string[], seconds: ReadonlyMap<string, number>, fixturesOf: ReadonlyMap<string, readonly string[]>, n: number, replayS = 4): Shard[] {
++  const known = [...seconds.values()].sort((a, b) => a - b);
++  const median = known.length ? (known[Math.floor(known.length / 2)] as number) : 5;
++  const timeOf = (f: string) => seconds.get(f) ?? median;
++  const fxOf = (f: string) => fixturesOf.get(f) ?? [];
++  const total = files.reduce((a, f) => a + timeOf(f), 0);
++  // The files naming a fixture first, by affinity: into the list holding most of their fixtures among those with room
++  // under an even share; the rest after, slowest first into the least loaded list, to even the lists out.
++  const cap = total / n;
++  const owner = new Map<string, number>();
++  const holds = Array.from({ length: n }, () => new Map<string, number>());
++  const load = Array.from({ length: n }, () => 0);
++  const named = files.filter((f) => fxOf(f).length).sort((a, b) => fxOf(b).length - fxOf(a).length || timeOf(b) - timeOf(a) || a.localeCompare(b));
++  const place = (f: string, k: number) => {
++    owner.set(f, k);
++    load[k] = (load[k] as number) + timeOf(f);
++    for (const x of fxOf(f)) holds[k]?.set(x, (holds[k]?.get(x) ?? 0) + 1);
++  };
++  const unplace = (f: string) => {
++    const k = owner.get(f) as number;
++    owner.delete(f);
++    load[k] = (load[k] as number) - timeOf(f);
++    for (const x of fxOf(f)) holds[k]?.set(x, (holds[k]?.get(x) ?? 0) - 1);
++  };
++  const shared = (f: string, k: number) => fxOf(f).filter((x) => (holds[k]?.get(x) ?? 0) > 0).length;
++  for (const f of named) {
++    const ks = [...load.keys()];
++    const room = ks.filter((k) => (load[k] as number) + timeOf(f) <= cap);
++    const best = (room.length ? room : ks).reduce((a, b) => (shared(f, b) > shared(f, a) || (shared(f, b) === shared(f, a) && (load[b] as number) < (load[a] as number)) ? b : a));
++    place(f, best);
++  }
++  // A local search: a file moves to another list when that spreads its fixtures over fewer lists, within the share.
++  const spreadOf = (f: string) => fxOf(f).reduce((a, x) => a + holds.filter((h) => (h.get(x) ?? 0) > 0).length, 0);
++  for (let round = 0, moved = true; moved && round < 20; round++) {
++    moved = false;
++    for (const f of named) {
++      const from = owner.get(f) as number;
++      const before = spreadOf(f);
++      unplace(f);
++      let best = from;
++      let bestSpread = before;
++      for (const k of load.keys()) {
++        if (k === from || (load[k] as number) + timeOf(f) > cap) continue;
++        place(f, k);
++        const s = spreadOf(f);
++        unplace(f);
++        if (s < bestSpread) [best, bestSpread] = [k, s];
++      }
++      place(f, best);
++      if (best !== from) moved = true;
++    }
++  }
++  for (const f of files.filter((f) => !fxOf(f).length).sort((a, b) => timeOf(b) - timeOf(a) || a.localeCompare(b))) place(f, load.indexOf(Math.min(...load)));
++  const shards: Shard[] = Array.from({ length: n }, () => ({ files: [], seconds: 0, fixtures: new Set<string>() }));
++  for (const f of files) {
++    const s = shards[owner.get(f) as number] as Shard;
++    s.seconds += Math.max(timeOf(f) / 2, timeOf(f) - replayS * fxOf(f).filter((x) => s.fixtures.has(x)).length);
++    s.files.push(f);
++    for (const x of fxOf(f)) s.fixtures.add(x);
++  }
++  for (const s of shards) {
++    const count = new Map<string, number>();
++    for (const f of s.files) for (const x of fixturesOf.get(f) ?? []) count.set(x, (count.get(x) ?? 0) + 1);
++    const keyOf = (f: string) => [...(fixturesOf.get(f) ?? [])].filter((x) => (count.get(x) ?? 0) > 1).sort()[0];
++    const byKey = (a: string, b: string) => (a === b ? 0 : a < b ? -1 : 1);
++    s.files.sort((a, b) => byKey(keyOf(a) ?? "￿", keyOf(b) ?? "￿") || byKey(a, b));
++  }
++  return shards;
++}
++
++/** The suite's files, their latest premerge seconds and the development logs each names. */
++export function suiteInputs(suite: SuiteName, root = ROOT): { files: string[]; seconds: Map<string, number>; fixturesOf: Map<string, string[]> } {
++  const files = suiteFiles(treeAt("HEAD", root), suite);
++  const ids = logIdsOf(readdirSync(join(root, "fixtures", "pending")).filter((f) => f.endsWith(".json")));
++  const byId = fixtureTests(files, ids, (t) => readFileSync(join(root, t), "utf8"));
++  const fixturesOf = new Map<string, string[]>(files.map((f) => [f, []]));
++  for (const [id, ts] of byId) for (const t of ts) fixturesOf.get(t)?.push(id);
++  const seconds = new Map(latestTimes(readTimes(timesFile(root)), suite, "files").map((r) => [r.name, r.s]));
++  return { files, seconds, fixturesOf };
++}
++
++/** One shard's process: Vitest's Node API over the list in its order, one worker. */
++async function runShard(listFile: string, config: string): Promise<void> {
++  const order = (readFileSync(listFile, "utf8").split("\n").filter(Boolean)).map((f) => resolve(ROOT, f));
++  const rank = new Map(order.map((f, i) => [f, i]));
++  const { startVitest } = await import("vitest/node");
++  class Ordered {
++    shard<T>(files: T[]): T[] {
++      return files;
++    }
++    sort<T extends { moduleId: string }>(files: T[]): T[] {
++      return [...files].sort((a, b) => (rank.get(a.moduleId) ?? 1e9) - (rank.get(b.moduleId) ?? 1e9));
++    }
++  }
++  const vitest = await startVitest(order, { run: true, watch: false, config: resolve(ROOT, config), maxWorkers: 1, reporters: ["./scripts/vitest-progress.ts"] }, { test: { sequence: { sequencer: Ordered as never } } });
++  await vitest.close();
++}
++
++async function main(argv: readonly string[]): Promise<void> {
++  const opt = (name: string) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
++  if (argv.includes("--help")) {
++    process.stdout.write(`${readFileSync(new URL(import.meta.url), "utf8").split("\n").filter((l) => l.startsWith("//")).map((l) => l.replace(/^\/\/ ?/, "")).join("\n")}\n`);
++    return;
++  }
++  const suite = (opt("--suite") ?? "test") as SuiteName;
++  const config = suite === "logs" ? "vitest.logs.config.ts" : "vitest.config.ts";
++  if (opt("--run-shard")) return runShard(opt("--run-shard") as string, config);
++  const n = Number(opt("--shards") ?? Math.max(1, availableParallelism() - 1));
++  const { files, seconds, fixturesOf } = suiteInputs(suite);
++  const shards = packShards(files, seconds, fixturesOf, n, Number(opt("--replay-s") ?? 4));
++  if (argv.includes("--dry-run")) {
++    for (const [k, s] of shards.entries()) {
++      const shared = [...s.fixtures].filter((x) => s.files.filter((f) => fixturesOf.get(f)?.includes(x)).length > 1);
++      process.stdout.write(`s${k + 1}: ${s.files.length} files, ~${s.seconds.toFixed(0)} s, ${s.fixtures.size} fixtures (${shared.length} shared by two files or more)\n`);
++    }
++    const spread = new Map<string, number>();
++    for (const s of shards) for (const x of s.fixtures) spread.set(x, (spread.get(x) ?? 0) + 1);
++    const multi = [...spread.values()].filter((v) => v > 1).length;
++    process.stdout.write(`fixtures in more than one list: ${multi} of ${spread.size}\n`);
++    return;
++  }
++  const dir = join(ROOT, "scratch", "packed-shards");
++  mkdirSync(dir, { recursive: true });
++  const results = await Promise.all(
++    shards.map(
++      (s, k) =>
++        new Promise<{ code: number; passed: number; files: number }>((done) => {
++          const list = join(dir, `s${k + 1}-${process.pid}.txt`);
++          writeFileSync(list, s.files.join("\n") + "\n");
++          const child = spawn(process.execPath, [new URL(import.meta.url).pathname, "--suite", suite, "--run-shard", list], { cwd: ROOT, stdio: ["ignore", "pipe", "inherit"] });
++          let passed = 0;
++          let total = s.files.length;
++          createInterface({ input: child.stdout }).on("line", (line) => {
++            const m = /^EFSIM-DONE vitest \w+ (\d+)\/(\d+)/.exec(line);
++            if (m) {
++              passed = Number(m[1]);
++              total = Number(m[2]);
++            } else process.stdout.write(`[s${k + 1}] ${line}\n`);
++          });
++          child.on("close", (code) => done({ code: code ?? 1, passed, files: total }));
++        }),
++    ),
++  );
++  const passed = results.reduce((a, r) => a + r.passed, 0);
++  const total = results.reduce((a, r) => a + r.files, 0);
++  const ok = results.every((r) => r.code === 0) && passed === files.length;
++  process.stdout.write(`EFSIM-DONE packed-shards ${ok ? "pass" : "fail"} ${passed}/${total}\n`);
++  process.exitCode = ok ? 0 : 1;
++}
++
++if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) await main(process.argv.slice(2));
+diff --git a/tests/packed-shards.test.ts b/tests/packed-shards.test.ts
+new file mode 100644
+index 0000000..bfc6963
+--- /dev/null
++++ b/tests/packed-shards.test.ts
+@@ -0,0 +1,35 @@
++import { describe, expect, it } from "vitest";
++import { packShards } from "../scripts/packed-shards.ts";
++
++// Round 66 (the round-65-test-time report point 6): the default suite as single-worker processes packed by fixture.
++describe("fixture-packed shards (scripts/packed-shards.ts)", () => {
++  const seconds = new Map([
++    ["a1", 10],
++    ["a2", 10],
++    ["b1", 10],
++    ["b2", 10],
++    ["free1", 10],
++    ["free2", 10],
++  ]);
++  const fixturesOf = new Map<string, string[]>([
++    ["a1", ["aaaa"]],
++    ["a2", ["aaaa"]],
++    ["b1", ["bbbb"]],
++    ["b2", ["bbbb"]],
++  ]);
++
++  it("keeps the files naming one fixture in one list and evens the lists out with the files naming none", () => {
++    const shards = packShards([...seconds.keys()], seconds, fixturesOf, 2);
++    const listOf = (f: string) => shards.findIndex((s) => s.files.includes(f));
++    expect(listOf("a1")).toBe(listOf("a2"));
++    expect(listOf("b1")).toBe(listOf("b2"));
++    expect(listOf("a1")).not.toBe(listOf("b1"));
++    expect(shards.map((s) => s.files.length)).toEqual([3, 3]);
++    expect(shards.flatMap((s) => s.files).sort()).toEqual([...seconds.keys()].sort());
++  });
++
++  it("orders a list by the fixture its files share, the files sharing none last", () => {
++    const shards = packShards([...seconds.keys()], seconds, fixturesOf, 1);
++    expect(shards[0]?.files).toEqual(["a1", "a2", "b1", "b2", "free1", "free2"]);
++  });
++});
