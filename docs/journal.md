@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 341 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 342 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -41,6 +41,31 @@ team-ab against 2737b5a: every team unchanged (each example timeline and a 300 s
 Scoreboard (snapshots:update): SCOREBOARD.
 
 Details: docs/open-problems.md "Gilberta and Camille, round 63".
+
+## 2026-12-08: Round 63 agent A: Laevatain's and Wulfgard's error classes, no kit change
+
+**Goal** (base 2737b5a): the Ink Melt team's kits. Laevatain's bias by skill kind (6 of 18 fights beyond ±2%), her
+matched and one-sided error, Wulfgard's one-sided landings; fix what a simulation reads, a log-only class to
+open-problems.
+
+**Found** (docs/open-problems.md "Laevatain and Wulfgard, round 63"): no kind of Laevatain's is off one way (basic
++0.34%, battle +0.43%, combo +0.08% mean, medians 0.00–0.27%; status +14.6% is 7b54's one tick). The six fights
+beyond ±2% are one or three hits each, every one log-only or already an item: db87's ×1.435, 1a77's lost Melting
+Flame use-up (the held-back JUMPDROP / tail-whiff diffs), c779's combo hit read with the Scorching Heart it starts (1
+fight of 3), 8555's edges (a Stagger edge in one ms, Si's Amp, Forgeborn's start), and the two several-target
+fights. Her one-sided dots and attack-4 projectiles are cast-gap landings with no own effect (f879 87.13 s's
+empowered cast loses 7 dots while 93.97 s's keeps all: no path rule). Wulfgard's one-sided landings pair up as
+Combustion ticks and bursts displaced by the enemy's clock (c703, c779, a7a7); Scorching Fangs missing on c703's last
+ticks is the hidden holds moving the buff's end and not the tick. His P5 combos and his gain: unchanged items (Ink
+Melt's Wulfgard is P0).
+
+**Decided:** no kit or engine change, so no measure, smoke or team-ab: nothing found moves a simulation the same way
+across fights. One question only the game answers: in-game test 130, whether a combo hit at 4 Melting Flame restarts
+Scorching Heart (c83c 70.06 s yes, 458b 162.24 s no, both in Twilight; test 22's battle-skill gain at 4 never does).
+
+**Dead ends:** the data gives no difference between the combo's and the explosion's gain (both CreateBuff
+buff_chr_0016_laevat_energy; its stack-change handler re-creates the icon buff at count 4), so test 130 can't be
+answered from the tables.
 
 ## 2026-12-08: Friction round 62 agent D: guards, lead-files and the paperwork
 
@@ -377,39 +402,3 @@ Checks: one measure ticket with `--with-smoke --with-team-ab b4e3b2b --with-iden
 in that ticket failed on kit-arclight's exact comparison of a window entry (now with `event`); fixed, smoke passed.
 
 Problems: the first `who` usage edit put backticks inside the usage template literal (a parse error lint caught).
-
-## 2026-12-07: Round 60 agent A: measure's kept records
-
-**Goal:** friction improvement round 60, agent A (base b4e3b2b): what measure keeps and what the views read back
-without a replay, and the totals-only measure's seam (the backlog-after-round-58 point 2; the round-58-records-views
-report points 1–2; the round-59-combo-windows report points 1, 7, 8; the round-59-cooldowns report points 2–3).
-
-**Done:**
-
-- measure's section headings name a variant's after side ("→ variant 1 (…)"), not "measured" (a48c9ba).
-- A view at a tree whose code kept no records names the newest commit among HEAD and its 29 ancestors whose code
-  did (measuredrecords.ts keptElsewhere; keptMissingLine says it before the lock's queue), and `--all` says it leaves
-  out the several-targets logs (fd699ba).
-- `zmdlogs decisions` reads measure's kept decision lines (a new view record, `decisions`; `--kept-from`, `--fresh`);
-  checked equal to a fresh replay's lines on 3f78, 79cc, 4bfc, 40d9 and 1d91; `--all --kind COOLDOWN` gives round
-  59's 31 in seconds (feebb4a).
-- The gate rows' older icons carry their class (PressIcons.why: `pressed`, `slow-down`, `cooldown`, `other`);
-  measure's Time gates line sums them per group ("older icon up") and lists the development classes by operator
-  that moved; combo-order.ts reads the kept rows (`--fresh` replays). At 18b8eb0 over the 100 development logs: 240
-  presses with an older icon up, 37 of them only behind windows a press already ran in (combo-order's replay counts
-  those as no icon), 73 inside one slow-down, 73 opened inside the cooldown, 57 other (6a48d29). combo-order
-  `--fresh` (its own replay) at the same code: 230 (80, 85, 65): the two agree press for press on 79cc, 4bfc and
-  1d91 but not over every log (the engine's icon queue reads an operator's own-skill windows by their own skill,
-  the probe by every combo of the operator: Rossi's 9 "opened inside its cooldown" are the probe's alone).
-- docs/design/tests.md "The time-gate counters": the six counters side by side (0b7c546).
-- snapshotentry.ts entryOfCheck (825a5af) and scripts/probes/totals/cross-tree-entry.ts (8107d27): a variant
-  tree's entryOfCheck on this tree's check gives the variant's own entry (LEAVING_EDGE_MS ×4 on 3aa6, 9c6e, e82d,
-  40d9), 0.01–1.0 s against 0.3–18 s.
-
-**Decisions:** the decision lines are a describing record (no JOB_FORMATS bump: an answer kept without it reads as
-missing). The `pressed` class keeps the engine's icon queue (GateRow.icons) and combo-order's count reconcilable
-instead of changing either. The totals-only worker job, its safety check and measure's routing are carried (a
-round's work); the variant tree needs its own GameData (its fixtureData refuses another module instance's).
-
-**Checks:** identity against b4e3b2b the same (every replay record, the data); measure against b4e3b2b: no log's
-verdicts moved; snapshots:update unchanged.

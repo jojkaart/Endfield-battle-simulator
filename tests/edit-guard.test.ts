@@ -305,8 +305,10 @@ describe("scripts/bash-guard.ts", () => {
     expect(lockedViewRefusal("efsim zmdlogs totals --all --no-cache", false, kind)).toMatch(/foreground zmdlogs totals/);
     expect(lockedViewRefusal("efsim zmdlogs decisions --all --help", false, kind)).toBeUndefined();
     expect(lockedViewRefusal("EFSIM_NO_TEST_LOCK=1 efsim zmdlogs decisions --all", false, kind)).toBeUndefined();
-    // As the hook: the tool call's run_in_background decides.
-    const hook = (background: boolean) => spawnSync(process.execPath, [join(import.meta.dirname, "..", "scripts", "bash-guard.ts")], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command: "npm run -s efsim -- zmdlogs decisions --all", run_in_background: background } }), encoding: "utf8", env: { ...process.env, EFSIM_TEST_LOCK_HELD: "", EFSIM_NO_TEST_LOCK: "" } });
+    // As the hook: the tool call's run_in_background decides. `--fresh`: without it the hook asks the view's `replays`,
+    // which replays nothing (no lock, no refusal) where measure kept this code's records (round 63: the lead's base
+    // measure made the test fail at the base).
+    const hook = (background: boolean) => spawnSync(process.execPath, [join(import.meta.dirname, "..", "scripts", "bash-guard.ts")], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command: "npm run -s efsim -- zmdlogs decisions --all --fresh", run_in_background: background } }), encoding: "utf8", env: { ...process.env, EFSIM_TEST_LOCK_HELD: "", EFSIM_NO_TEST_LOCK: "" } });
     expect(hook(false).status).toBe(2);
     expect(hook(false).stderr).toMatch(/^bash-guard: refused a foreground zmdlogs decisions/);
     expect(hook(true).status).toBe(0);

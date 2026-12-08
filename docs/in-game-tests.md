@@ -81,6 +81,7 @@ suggestions.
 | 15 | [121](#test-121) Laevatain's attack after her combo | Laevatain; a ZMDLogs upload | dodges and jumps aren't logged | `121: uploaded, no dodges; 3 outside, 3 in Twilight` |
 | 16 | [122](#test-122) the Si boss's return: combo cooldowns | anyone, in the Si boss rush | the log records no cooldowns, and every stretch outlasts them | `122: the combo icons ready at once after the cutscene` |
 | 17 | [123](#test-123) a boss rush's starting SP | anyone, in any boss rush | the log records no SP | `123: three segments at the start` |
+| 18 | [130](#test-130) Laevatain's combo at 4 Melting Flame: Scorching Heart again? | Laevatain and a Heat teammate (Wulfgard) | the logs disagree (c83c restarts it, 458b doesn't); the stack isn't listed | `130: restarts in Twilight, not outside` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -3631,6 +3632,25 @@ the round-57 lists about 2% lower (docs/teams/typhoeus-arcane-liino-kay.md and
 typhoeus-arcane-liino-perlica.md, "Under liino-combo-cosmovoice=vocalist-only"); every example plays under both
 readings, so the flip is the kit default's alone.
 **Reply, e.g.:** `129: lights in Cosmovoice` / `129: stays dark`.
+
+### <a id="test-130"></a>130. Laevatain's combo at 4 Melting Flame: does Scorching Heart start again? (ready, if you have Laevatain; lower priority: the Ink Melt team's Heat RES ignore, one operator)
+
+**Why:** [test 22](#test-22) (decided by the logs) found that her empowered battle skill's own Melting Flame, gained
+while she is already at 4, doesn't restart Scorching Heart's 20 s; the engine treats every gain at 4 that way. Her
+combo hit also gives a Melting Flame (the same buff, created by combo_skill_hit_self), and the logs disagree on it:
+in c83c at 70.06 s her combo hit at 4 (inside Twilight, 18 s into Scorching Heart) restarts it, the listing's
+`since` moving to the hit, while in 458b at 162.24 s (inside Twilight, 12 s in) it stays at the earlier start;
+1a77's 82.04 s restart is no evidence (the replay's 4 there is a use-up it lost, open-problems "Laevatain and
+Wulfgard, round 63"). The log doesn't list Melting Flame itself, so it can't say whether c83c's count had dropped.
+**How:** on a dummy with a Heat teammate (Wulfgard's combo or battle skill leaves Combustion for her combo to hit).
+Bring Laevatain to 4 Melting Flame (basic attacks to the Final Strike after Heat Infliction), note the Scorching
+Heart icon's timer, wait about 10 s without her battle skill, then land her combo. Does the icon's timer go back to
+20 s, or does it run out as before? Once outside Twilight and once inside it (cast her ultimate first; don't use
+her battle skill in it, which spends the 4).
+**Predictions:** `no restart` (the engine, test 22's battle-skill case, 458b): the timer runs on. `restart` (c83c):
+it goes back to 20 s. Either may hold only inside Twilight. What rides on it: up to 20 s more of her 20 Heat RES
+ignore after each combo she lands at 4, in the Ink Melt team's rotations.
+**Reply, e.g.:** `130: restarts both times` / `130: never restarts` / `130: restarts in Twilight only`.
 
 ## Results
 

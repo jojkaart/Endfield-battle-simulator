@@ -142,6 +142,76 @@ holds holding an enemy-side debuff (the Vesperwings' entity) more than the game:
 clock −0.4 and +2.0 s (no simulation bias), the check's +2.4 and +2.9 s; the f4d7 stage factor's end at the combo's
 last hit rather than its span.
 
+## Laevatain and Wulfgard, round 63: the Ink Melt team's kits (2026-12-08)
+
+Base 2737b5a; Laevatain's 18 development fights (2476 hits), Wulfgard's 10 (1244). The commands: `node
+scripts/probes/bias/operator-bias.ts --fights --operator Laevatain`, `node scripts/probes/kits/mismatch-causes.ts
+Laevatain` (and Wulfgard), `zmdlogs totals --all --by event` and `--json` (the one-sided rows by key), `zmdlogs stack
+chr_0016_laevat:melting_flame --all`, `zmdlogs kit-lanes --kit-buff chr_0016_laevat:scorching_heart --all` (and
+`wpn_sword_0006.valid`), `zmdlogs decisions|resources --all --operator Wulfgard`, `zmdlogs hits <fixture> --from s --to
+s --json` per hit. **No kit change: every class below is a log-only reconstruction, one fight's, or already an open
+item.**
+
+**Laevatain's bias by kind is scatter by fight.** Mean +0.20%, median +0.12%, sd 1.68; by kind basic +0.34% (median
++0.27%), battle +0.43% (−0.00%), combo +0.08% (+0.00%), status +14.63% (+0.18%: 7b54's one 37.75 s tick ×3.26, several
+targets). No kind is off one way across fights. The six beyond ±2%, each its own cause:
+
+- db87 −2.89%: the 55.31 s battle skill in Twilight ×1.435 ("db87: ×1.3 on Laevatain's hits under her sword buff").
+- 1a77 −2.70%: her 82.94, 84.17 and 86.00 s hits ÷1.2, Scorching Heart missing from the 82.04 s restart. The 60.47 s
+  empowered battle skill's use-up never ran in the replay (its 30 → 80 jump dropped for a logged fragment tick at
+  frame 33, and the extra hit that consumes found no enemy: Time gates' item at 1a77's Si 72.50 s, held back in
+  [docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff](tried/2026-12-06-launched-landing-no-jumpdrop.diff) and
+  [docs/tried/2026-12-06-tail-whiff-cast-bound.diff](tried/2026-12-06-tail-whiff-cast-bound.diff)). Log-only: a
+  simulation's extra hit always lands.
+- c779 −2.58%: one hit, the 66.31 s combo hit (×1.2 the replay's) that brings Melting Flame to 4. It reads with the
+  Scorching Heart that hit starts (the counterfactual "scorching_heart boundary on" fits exactly); f978 9.43 s and
+  79cc 9.76 s, combo hits that also bring 4 and list the new run, read without it. A same-frame order between the
+  stack gain (combo_skill_hit_self) and the damage (combo_skill_hit, both frame 41 of the combo's buff), one fight of
+  three: not modelled.
+- 8555 +2.05%: three hits. 47.73 s extra hit ÷1.3 (the replay Staggered, the log not; Arcane's combo end in the same
+  ms ×1.3 the other way: a Stagger edge in one ms); 104.01 s ult_attack3 (Si's ultimate_amp at its edge); 34.51 s
+  ult_attack4 ×0.584 (Forgeborn's edge at its start: the log's `since` is the ultimate's stop end, +2.02 s, in most
+  fights, its ends agree with the replay's). Boundaries, log-only.
+- 6339 +2.20%, 7b54 +3.44%: several targets (the slugs: "Hard 33's Woodcraft Slugs").
+
+**Laevatain's matched error (0.8% mismatches)** is 7b54's (14 of 19, several targets) and db87's 55.31 s. **Her
+one-sided landings** outside the several-target fights: +0.13% replay-only Combustion ticks (8; the ticks' hold
+offsets: "Trigger-made landings off their logged hits by a shared offset"), +0.10% battle-skill dots (22 in 5 fights),
++0.05% attack-4 projectiles (8 in 7 fights), −0.07% log-only ticks (5). The dots and projectiles are "cast gap"
+landings with no own effect (verdict undecided): f879 87.13 s's empowered cast has 7 replay-only dots while her
+93.97 s one there lands every dot the replay makes (the empowered path keeps its fragment's ticks, so no mechanism
+removes them: a whiff by position), 8056 74.67, 8555 47.47, f00d 24.03, 458b 134.13 s a few ticks each at a cast's
+end. **Ruled out:** a kind or skill off the same way across fights; the empowered path dropping the fragment's dots.
+
+**Still possible (Laevatain):**
+
+1. **A capped Melting Flame gain from her combo restarting Scorching Heart.** In-game test 22 (decided by the logs)
+   covers the battle skill's explosion gain at 4: no restart. The combo hit at 4 (both inside Twilight, both
+   `combo_skill_hit` logged): c83c 70.06 s restarts it (the log's run since 70.06 s, the replay's 51.90 s run kept),
+   458b 162.24 s doesn't (since 150.25 s stays to 174.21 s); 1a77 82.04 s restarts it, but the replay's 4 there is
+   the lost use-up above. No consumer of Melting Flame in c83c's log between (one cast, the combo). The damage
+   moved: c83c's 80.50–81.23 s, none counted. In-game test [130](in-game-tests.md#test-130) (ready, lower priority).
+2. **The combo hit's order against its own gain** (c779 above): one of three fights.
+3. **db87's ×1.435** (its own entry).
+
+**Wulfgard's one-sided landings are Combustion ticks and bursts displaced in time.** Over the 94 single-target fights:
+replay-only ticks +0.82% (9), bursts +0.40% (2), basic projectiles +0.05% (3); log-only ticks −0.51% (7), a burst
+−0.23% (1). They come in pairs of like size a few seconds apart: c703 68.90 against 70.63 s, c779 64.70 against
+65.72 s (the burst), a7a7 37.43 against 40.87 s; the net per fight is within ±0.4% (1a77 +0.35%, c779 +0.41%). The
+enemy's clock (its status ticks) held by stops the replay places elsewhere ("The enemy's clock"): log-only.
+**Scorching Fangs at c703's last ticks:** six Combustion ticks ×0.669, read without Scorching Fangs and
+suit_fire_natr01.heat; `replay --trace-buff chr_0006_wolfgd:scorching_fangs` shows the buff's expiry moved 61.30 →
+61.57 s by hidden holds while the 61.33 s tick isn't held (the holds move the hitter's buff clocks, not the enemy's
+ticks). In a simulation the 10 s run ends before that tick either way: log-only (Tower 24). **Mismatches (2.5%):**
+8056's ×0.86 run at 19.8–23.4 s (attack projectiles and a tick: Akekuri's squad_atk, mismatch-causes' teammate),
+c703's two ×0.200 ticks (Tower 24), the rest teammates' (Karin's weapon, Liino's lance, Si's Amp). **His gain**
+(least bar/cost 1.18 over six later presses; 1a77 77.80 s with 66.8 energy lost to a full bar) and **his P5 combos
+inside his own ultimate** (1a77 13.57 and 81.63 s, 8056 8.40 and 114.77 s: COOLDOWN records, each 26–41 frames
+before AllowNextSkill's frame 75; 8056 49.58 s's ultimate has the same ComboCacheAction and no second combo, a
+player's choice) are unchanged ("Casts made before their cooldown", "Wulfgard's gain up to 18% high"). Ink Melt's
+Wulfgard is P0: neither reaches the example team. **Ruled out:** Scorching Fangs' 10 s and its beforeDamage start
+(every other tick under it reads plain); a tick count or burst count off one way.
+
 ## Arcane, round 61: her one-sided landings by kind, her bias spread (2026-12-08)
 
 Base 9ddd7e3; her 71 development fights, 10746 hits, 47.96 M logged. The commands: `zmdlogs totals --all --operator
@@ -431,7 +501,8 @@ unread: it is one aggregate by rule, and no development kind of the round explai
   **Still possible:** d4fb 173.67 s now reads ×1.045 without Pogranichnik's Fervent Morale from the same ms (the
   team buff's order against the proc); 25db 46.81 s Gilberta's combo and proc swapped.
 - **No consistent bias** (median within ±0.5%, the mean from one or two fights): Laevatain +0.22% (status mean
-  +14.6% from 7b54 alone; basic median +0.27%), Perlica −0.49% (d774), Estella +0.64% (median −0.43%), Yvonne −0.33%,
+  +14.6% from 7b54 alone; basic median +0.27%; round 63: her six fights beyond ±2% each its own cause, "Laevatain and
+  Wulfgard, round 63"), Perlica −0.49% (d774), Estella +0.64% (median −0.43%), Yvonne −0.33%,
   Ardelia +1.33% (median +0.23%; 7910 and 5082), Zhuang Fangyi −0.17% (basic −0.30 / battle −0.31%, per fight
   −1.5 to +1.5%), Si +0.40% (median +0.06%). The brief's candidates came from the share key `share own matched`,
   which counts crit-expected hits and mismatches.
@@ -1019,6 +1090,7 @@ ultimate isn't a gain the kits miss).
   unknown): weak evidence, not changed.
 - **Wulfgard's gain up to 18% high** (`zmdlogs resources`' "Full long before every press"): his six later presses
   (1a77, 458b, 8056) at 1.18–1.88, on a cadence of 60–77 s; players holding it is as likely. More logs decide it.
+  Round 63: unchanged (1a77's 77.80 s press after 66.8 energy lost to a full bar; "Laevatain and Wulfgard, round 63").
 - **The first ultimates left short at a start at 0** (round 45): 2ffa's and c703's Endministrators at Tower 24
   (placement, round 47: above), c4f3's Whiten at 5.23 s (45.2 of 63), the rest at 0.70–0.99 of the cost after 30 s or
   more. **indie_hard032_s's two** (round 47; `resources --by-stage`'s only high-difficulty shorts): 1cd1's Liino at
@@ -2462,8 +2534,9 @@ the others' stops between; `zmdlogs replay <fixture> --windows <operator>`, `zmd
   combo was pressed before or right as the ultimate started (8056 111.05 s: its event 0.72 s before the 111.77 s
   ultimate), its cooldown from the press, which the ultimate's reset then clears; the ultimate's ComboCacheAction
   (frames 0–89) held the press, and the combo played inside the ultimate. 1a77 and 8056's other three events are at the
-  ultimate's stop's end (a press inside the stop, logged there), which leaves the press's time open. Neither the owner's
-  teams nor Typhoeus's have Wulfgard; the replay makes the casts either way (COOLDOWN is a record).
+  ultimate's stop's end (a press inside the stop, logged there), which leaves the press's time open. The Ink Melt
+  example's Wulfgard is P0 (no reset), and the replay makes the casts either way (COOLDOWN is a record); round 63
+  found no other case (8056 49.58 s: the same held press, no second combo).
 - **Zhuang Fangyi's plain combo after her Empyrean (4bfc 98.23 s): fixed**, a one-way cooldown group
   (KitSkill.cooldownGroupSets false on combo_skill_ult;
   docs/journal/2026-12-07-11-round-59-agent-a-cooldowns-that-end-late.md, "Time gates" item 4).
