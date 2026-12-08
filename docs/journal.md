@@ -67,7 +67,9 @@ without nested parentheses. Both drafts listed D's journal-and-rules.md
 commit 587a97d and its merge of main 0a412e8 under the round-65-speed
 point 3; edited out.
 
-Checks: the final `npm run snapshots:update`: (filled after the run).
+Checks: main was still at 174b7ec; `premerge --preflight` found nothing
+to fix; the final `npm run snapshots:update` changed no file ("current":
+every snapshot suite's inputs as at D's last run, its files that run's).
 
 ## 2026-12-08: Round 66 D: the hits list, crit mode, attack input, data cache, profiling
 
