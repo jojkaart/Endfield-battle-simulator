@@ -14,6 +14,12 @@
 // forbidden form passed to --check as an argument gets the whole call refused by the harness before the guard runs).
 // A refused call runs nothing, its other commands included: the refusal says so for a chained one.
 //
+// The hook runs the main checkout's copy ("$CLAUDE_PROJECT_DIR/scripts/bash-guard.ts"), never a worktree's: a guard
+// change made in a worktree reaches the hook only from its merge into main (round 62, the round-60-test-reach report
+// point 4: a worktree's fix was still refused by the hook around its own `--check`). Try a form against the edited
+// guard with `node scripts/bash-guard.ts --check-file <file>` from the worktree (and tests/edit-guard.test.ts): a
+// `--check` or `--check-file` names on stderr which copy judged it, this worktree's or the main checkout's.
+//
 // It also refuses `git commit -F <file>` while the file still holds HEAD's own message (round 18, round 17's own report
 // point 1: the file-based commit form committed a change under the previous commit's message, the next one written
 // only in the agent's head). One `git log -1` per commit. Round 60 (the round-58-lock-and-test-tools report points 1
@@ -43,7 +49,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { printHelp } from "./usage.ts";
 
@@ -461,12 +467,26 @@ export function refusalText(command: string, why: string): string {
   return `bash-guard: refused ${why}${chained(command) ? " Nothing in this call ran, its other commands included: run them again, each in a call of its own." : ""}\n`;
 }
 
+/**
+ * Which copy of the guard judged a `--check` (round 62, the round-60-test-reach report point 4): `self`, this file;
+ * `mainRoot`, the main checkout's root (the git common dir's parent), whose copy the hook runs.
+ */
+export function guardCopy(self: string, mainRoot: string | undefined): string {
+  const root = resolve(dirname(self), "..");
+  if (mainRoot === undefined) return `bash-guard: judged by ${self}`;
+  if (resolve(mainRoot) === root) return `bash-guard: judged by the main checkout's copy (${self}), the one the hook runs`;
+  return `bash-guard: judged by this worktree's copy (${self}); the hook runs the main checkout's (${join(mainRoot, "scripts", "bash-guard.ts")}), so a guard edit here reaches the hook only from its merge into main`;
+}
+
 async function main(argv: readonly string[]): Promise<number> {
   if (argv[0] === "--check" || argv[0] === "--check-file") {
     const command = argv[0] === "--check-file" ? readFileSync(argv[1] ?? "", "utf8").replace(/\n$/, "") : argv.slice(1).join(" ");
     // A command checked by hand is judged as a foreground call.
     const why = refusal(command) ?? staleCommit(command, process.cwd()) ?? commitPathsRefusal(command, process.cwd()) ?? pendingCostsRefusal(command, gitHistory(process.cwd())) ?? (await lockedView(command, false));
     process.stdout.write(why ? `refused: ${why}\n` : "ok\n");
+    const self = fileURLToPath(import.meta.url);
+    const common = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: dirname(self), encoding: "utf8" });
+    process.stderr.write(`${guardCopy(self, common.status === 0 ? dirname(common.stdout.trim()) : undefined)}\n`);
     return why ? 1 : 0;
   }
   let input: { tool_name?: string; cwd?: string; tool_input?: { command?: unknown; run_in_background?: unknown } };

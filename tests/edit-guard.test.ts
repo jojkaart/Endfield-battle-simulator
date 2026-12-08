@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chained, commitMessageFile, commitPathspecs, contentHash, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, zmdlogsView } from "../scripts/bash-guard.ts";
+import { chained, commitMessageFile, commitPathspecs, contentHash, guardCopy, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, zmdlogsView } from "../scripts/bash-guard.ts";
 import { cachedWork, cachedWorkLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
 import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
@@ -335,5 +335,9 @@ describe("scripts/bash-guard.ts", () => {
     const r = spawnSync(process.execPath, [join(import.meta.dirname, "..", "scripts", "bash-guard.ts"), "--check-file", file], { encoding: "utf8" });
     expect(r.status).toBe(1);
     expect(r.stdout).toMatch(/^refused: a sed insertion/);
+    // Round 62 (the round-60-test-reach report point 4): it names the copy that judged it (the hook runs main's).
+    expect(r.stderr).toMatch(/^bash-guard: judged by (?:this worktree's|the main checkout's) copy/);
+    expect(guardCopy("/repo/scripts/bash-guard.ts", "/repo")).toMatch(/the main checkout's copy .*the one the hook runs/);
+    expect(guardCopy("/repo/.claude/worktrees/a/scripts/bash-guard.ts", "/repo")).toMatch(/this worktree's copy .*the hook runs the main checkout's \(\/repo\/scripts\/bash-guard\.ts\).*from its merge into main/);
   });
 });
