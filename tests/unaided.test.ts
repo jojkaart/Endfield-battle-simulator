@@ -43,6 +43,10 @@ describe("unaidedRun", () => {
     const p = r.presses.find((x) => x.skillId === "chr_0017_yvonne_attack1" && Math.abs(x.logged - 415) < 3);
     expect(p?.as).toBe("chr_0017_yvonne_attack5");
     expect(p?.start).toBe(p?.logged);
+    // Her combo at 12.60 s: the check's window opened by her own Final Strike, which the simulation cast as attack1.
+    const combo = r.presses.find((x) => x.skillId === "chr_0017_yvonne_combo_skill");
+    expect(combo?.gate).toBe("window");
+    expect(combo?.opener).toBe("hit basic chr_0017_yvonne_attack5 by self");
   });
 
   it("leaves the logged teammates' own attacks to the engine's, and compares both sides' damage per operator and kind", () => {
