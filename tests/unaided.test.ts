@@ -82,6 +82,13 @@ describe("unaidedRun", () => {
     expect(laev?.start).not.toBeNull();
   });
 
+  it("opens a window only an enemy's attack opens at its logged combo, as the check forces it (99fb: Purrchena, Ember)", () => {
+    const r = unaidedRun(data, "99fb", { ...devFixture("99fb") });
+    const combos = r.presses.filter((x) => x.kind === "combo" && (x.operator === "chr_0038_purrche" || x.operator === "chr_0009_azrila"));
+    expect(combos.length).toBeGreaterThan(3);
+    for (const c of combos) expect(c.start).toBe(c.logged);
+  });
+
   it("prints a fight's lines and an operator table", () => {
     const lines = unaidedFightLines(data, run, { presses: true });
     expect(lines[0]).toMatch(/^40d9: 18\.87 s, \d+ presses/);

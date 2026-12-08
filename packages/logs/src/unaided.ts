@@ -17,7 +17,7 @@
 // (the engine's own teammate attacks stand for them), nor a follow-up the engine casts itself.
 
 import {
-  advance, allActions, attackInputSkill, applyNow, FPS, createContext, earliestStart, init, kitSkill, landedTotal, needsWindow, parseReactionEvent, readingOf, simulationCritMode, skillCosts, spAt, spCostAt, startGateWords, windowKey, windowOpen, windowsAhead,
+  advance, allActions, attackInputSkill, applyNow, COMBO_WINDOW_FRAMES, FPS, createContext, earliestStart, init, kitSkill, landedTotal, needsWindow, parseReactionEvent, readingOf, simulationCritMode, skillCosts, spAt, spCostAt, startGateWords, windowKey, windowOpen, windowsAhead,
   type GameData, type LandedHit, type RotationAction, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogBuffReplay } from "./logcheck.ts";
@@ -400,9 +400,26 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   const presses: UnaidedPress[] = [];
   const firstJudged = new Map<Pending, { base: number; j: Judged }>();
   const end = scenario.durationFrames;
+  // The enemy's attacks and charges no log records, where a logged combo is the evidence: an operator whose kit opens
+  // its combo window only on one (Ember's, Purrchena's, Snowshine's `attacked`, Catcher's `enemyCharge`) has her window
+  // opened at each logged combo of hers, as the log check forces it there (drivers.ts replayCast; round 67, 04d4's 37
+  // combos). Not as an enemy attack: one would open every such window, Snowshine's too (her kit's interim reading takes
+  // any attack for her HP threshold), whose unpressed icon then holds the newer ones in the queue.
+  const enemyOnly = new Set(fx.team.map((b) => b.operator).filter((op) => {
+    const openers = (ctx.kits.get(op)?.triggers ?? []).filter((t) => allActions(t.do).some((a) => a.kind === "openCombo"));
+    return openers.length > 0 && openers.every((t) => t.on.event === "attacked" || t.on.event === "enemyCharge");
+  }));
+  const evidenced = new Set<Pending>();
   for (;;) {
     const heads = [...queues.values()].filter((q) => q.length).map((q) => q[0] as Pending).sort((a, b) => a.logged - b.logged || a.index - b.index);
     if (!heads.length) break;
+    for (const h of heads) {
+      if (h.kind !== "combo" || !enemyOnly.has(h.operator) || evidenced.has(h)) continue;
+      evidenced.add(h);
+      const key = windowKey(ctx, h.operator, h.skillId);
+      const from = Math.max(state.frame, h.logged);
+      if (!windowOpen(advance(ctx, state, from), h.operator, key, from)) state = { ...state, comboWindow: { ...state.comboWindow, [key]: { from, until: from + COMBO_WINDOW_FRAMES, count: 1, forced: true } } };
+    }
     // The operator's next logged press after this one: a press held past it is dropped (unless its own action holds it).
     const until = (p: Pending) => (queues.get(p.operator) as Pending[])[1]?.logged ?? end;
     const judged = new Map<Pending, Judged>();
