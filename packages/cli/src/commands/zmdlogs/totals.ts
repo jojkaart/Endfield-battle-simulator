@@ -1,6 +1,6 @@
 // `efsim zmdlogs totals`: moved from commands/zmdlogs.ts by scripts/zmdlogs-move.ts (the backlog-after-round-36 point 1), its usage and output the same.
 
-import { readDevFixture, totalsAllReport, totalsView, whiffsAllView } from "@efsim/logs";
+import { parseEventClasses, readDevFixture, totalsAllReport, totalsView, whiffsAllView } from "@efsim/logs";
 import { subcommand } from "./subcommand.ts";
 
 const totals = subcommand({
@@ -46,11 +46,18 @@ const totals = subcommand({
                                           share of the fight's logged total (--top n, default 20; several-target
                                           fights left out): what is still log-only (or replay-only) today
                 [--several]               With --side: the several-target fights' own ranking instead (their row)
+                [--by event [--match <regex>=<label>,…]]  Instead: per operator and logged event, summed over the
+                                          fights (several-target and multi-target ones left out): the matched hits,
+                                          the replay-only landings (by skill and hit) and the log-only hits, their
+                                          damage as % of the operator's summed logged total, largest |net| first;
+                                          --match sums the keys a regex matches (a logged event, or "[replay only]
+                                          <skillId> <hitId>") into a labelled class of the kit's own (repeatable);
+                                          --json: a line per row (onesided.ts EventClassRow); from the cache
                 [--skip <id|stage|several>,…]  Leave these fights out of the table, --kinds and --json: short ids,
                                           every stage fight, every fight against several targets under one id
 `,
   // --all, --fixtures-from, --no-cache, --workers as zmdlogs' shared ones (other views read them too).
-  options: { all: { type: "boolean", default: false }, by: { type: "string" }, "fixtures-from": { type: "string" }, json: { type: "boolean", default: false }, kinds: { type: "boolean", default: false }, parts: { type: "boolean", default: false }, "no-cache": { type: "boolean", default: false }, several: { type: "boolean", default: false }, side: { type: "string" }, skip: { type: "string", multiple: true, default: [] }, top: { type: "string" }, whiffs: { type: "boolean", default: false }, workers: { type: "string" } },
+  options: { all: { type: "boolean", default: false }, by: { type: "string" }, "fixtures-from": { type: "string" }, json: { type: "boolean", default: false }, kinds: { type: "boolean", default: false }, match: { type: "string", multiple: true, default: [] }, parts: { type: "boolean", default: false }, "no-cache": { type: "boolean", default: false }, several: { type: "boolean", default: false }, side: { type: "string" }, skip: { type: "string", multiple: true, default: [] }, top: { type: "string" }, whiffs: { type: "boolean", default: false }, workers: { type: "string" } },
   run: async ({ values, args, data, assume, operators, selection, progress }) => {
     const [arg] = args;
     const top = values.top !== undefined ? { top: Number(values.top) } : {};
@@ -69,6 +76,14 @@ const totals = subcommand({
       return whiffsAllView(data(), [...fights.values()]);
     }
     if (values.parts && (values.all || args.length > 1 || values["fixtures-from"] !== undefined)) throw new Error("zmdlogs totals --parts takes one fixture (scripts/measure.ts records every log's parts)");
+    if (values.match.length && values.by !== "event") throw new Error("zmdlogs totals --match goes with --by event over several fixtures or --all");
+    const many = values.all || args.length > 1 || values["fixtures-from"] !== undefined;
+    if (many && values.by !== undefined) {
+      if (values.by !== "event") throw new Error("zmdlogs totals --by crit takes one fixture; over several fixtures or --all, --by event");
+      if (values.kinds || values.side !== undefined) throw new Error("zmdlogs totals --by event: not with --kinds or --side");
+      return totalsAllReport(data, selection, { workers: values.workers, operators, ...top, cache: !values["no-cache"], assume, json: values.json, skip: values.skip, byEvent: true, classes: parseEventClasses(values.match), progress });
+    }
+    if (values.match.length) throw new Error("zmdlogs totals --match goes with --by event over several fixtures or --all");
     if (values.all || args.length > 1 || values["fixtures-from"] !== undefined) return totalsAllReport(data, selection, { workers: values.workers, operators, ...top, cache: !values["no-cache"], assume, kinds: values.kinds, json: values.json, ...(values.side !== undefined ? { side: values.side as "log" | "replay" } : {}), several: values.several, skip: values.skip, progress });
     if (values.skip.length) throw new Error("zmdlogs totals --skip goes with several fixtures or --all");
     if (args.length !== 1 || !arg) throw new Error("zmdlogs totals takes one fixture file (--operator op, --top n, --by event|crit, --kinds, --assume id=reading), or several / --all for the table of every fight (--workers n, --kinds)");
