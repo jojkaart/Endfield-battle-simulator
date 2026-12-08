@@ -27,7 +27,10 @@ report points 1–2; the round-59-combo-windows report points 1, 7, 8; the round
   measure's Time gates line sums them per group ("older icon up") and lists the development classes by operator
   that moved; combo-order.ts reads the kept rows (`--fresh` replays). At 18b8eb0 over the 100 development logs: 240
   presses with an older icon up, 37 of them only behind windows a press already ran in (combo-order's replay counts
-  those as no icon), 73 inside one slow-down, 73 opened inside the cooldown, 57 other (6a48d29).
+  those as no icon), 73 inside one slow-down, 73 opened inside the cooldown, 57 other (6a48d29). combo-order
+  `--fresh` (its own replay) at the same code: 230 (80, 85, 65): the two agree press for press on 79cc, 4bfc and
+  1d91 but not over every log (the engine's icon queue reads an operator's own-skill windows by their own skill,
+  the probe by every combo of the operator: Rossi's 9 "opened inside its cooldown" are the probe's alone).
 - docs/design/tests.md "The time-gate counters": the six counters side by side (0b7c546).
 - snapshotentry.ts entryOfCheck (825a5af) and scripts/probes/totals/cross-tree-entry.ts (8107d27): a variant
   tree's entryOfCheck on this tree's check gives the variant's own entry (LEAVING_EDGE_MS ×4 on 3aa6, 9c6e, e82d,

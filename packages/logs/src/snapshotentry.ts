@@ -177,7 +177,8 @@ export interface SnapshotEntry {
 
 /** A log's snapshot entry: the replay of its casts (under `assume`'s readings), the engine's readings, the check's verdicts, their counts and the totals' errors. */
 export function snapshotEntry(raw: GameData, fx: LogFixture, opts: Pick<ReplayOptions, "assume" | "trace"> = {}): SnapshotEntry {
-  return entryOfCheck(raw, fx, composeCheck(fixtureData(raw, fx), fx, opts));
+  raw = fixtureData(raw, fx);
+  return entryOfCheck(raw, fx, composeCheck(raw, fx, opts));
 }
 
 /** What entryOfCheck reads of a fight's check (CheckComposition): the data under the readings, the replay, the readings per hit and the verdicts. */

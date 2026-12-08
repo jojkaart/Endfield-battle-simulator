@@ -35,13 +35,16 @@ clause, the variant label, the time-gate counters' table) and the totals-only me
   GateRow.icons with combo-order.ts on 4bfc: 20 presses against 15. The 5 extra were older windows a press had
   already run in (combo-window-press `kept`): engine queueFrame counts such a window as an icon once its combo is
   ready, while combo-order.ts filters it out (`!pressedBefore`). I added the class `pressed` so the two counts
-  reconcile (kept n − pressed = combo-order's), checked on 79cc, 4bfc and 1d91.
+  reconcile (kept n − pressed = combo-order's), checked on 79cc, 4bfc and 1d91. Over every development log they
+  still differ: the kept rows give 240, 37 `pressed`, 203 classed (73 slow-down, 73 cooldown, 57 other); the probe's
+  `--fresh` gives 230 (80, 85, 65). Rossi's 9 "opened inside its cooldown" are the probe's alone: it reads an
+  operator's ready frame as the least of all its combos', the engine's queueFrame by the window's own skills.
 - **Cause:** combo-order.ts (round 51) and the engine's iconQueue (round 55) each define the queue; nothing says
   which is the game's for a window a press left open. open-problems "Time gates" item 9 quotes combo-order's 235.
 - **Suggestion:** decide whether an older window a press already ran in is an icon the game shows (in-game test or
   the logs: a press with only such an older icon up, under `queue`, would have fired the older combo), write it in
   docs/design/assumptions.md under combo-window-press, and make combo-order.ts and the engine agree (or name the
-  difference in the counters table).
+  difference in the counters table); likewise the ready frame of an own-skill window (Rossi's combo 3).
 - **Files:** docs/design/assumptions.md, docs/open-problems.md ("Time gates" item 9), docs/in-game-tests.md,
   packages/engine/src/timeline/timing.ts (queueFrame) or scripts/probes/timing/combo-order.ts.
 - **Why it helps:** the order counters stop disagreeing by a class nobody chose.
