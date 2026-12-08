@@ -4,7 +4,7 @@
 
 import { ENERGY, FPS, priorityOf, type GameData, type KitApplication, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type TriggerAction } from "@efsim/engine";
 import { isSkillFileListed, readSkillFile } from "@efsim/data";
-import { devFixtures, landingFrames, operatorNamed, stackListingLine, stackListings } from "@efsim/logs";
+import { chooseDecisionLine, chooseDecisions, type ChooseDecision, devFixtures, landingFrames, operatorNamed, stackListingLine, stackListings } from "@efsim/logs";
 import { command } from "../command.ts";
 import { heldFrames } from "../gamedata.ts";
 
@@ -115,10 +115,40 @@ function actionLines(actions: readonly TriggerAction[], indent: string): string[
   });
 }
 
-/** A trigger: its event and settings on one line, its cooldown's clock and the game's mechanism behind it, then its actions. */
-function triggerLines(t: KitTrigger, kit?: OperatorKit): string[] {
+/**
+ * A trigger: its event and settings on one line, its cooldown's clock and the game's mechanism behind it, then its
+ * actions, then per `choose` whether the log check decides it or it rolls (choices.ts chooseDecisions; the
+ * round-61-liino report point 1). `owner`: the kit its chooses are judged in (the operator's, or the equipment's).
+ */
+function triggerLines(t: KitTrigger, kit?: OperatorKit, owner: Pick<OperatorKit, "buffs" | "triggers"> | undefined = kit, data?: GameData): string[] {
   const settings = fields(t, ["id", "on", "do", "label", "note", "notes", "cooldownFrom"]);
-  return [`  ${t.id}: on ${JSON.stringify(t.on)}${settings ? `; ${settings}` : ""}${t.if !== undefined ? `; if ${pred(t.if)}` : ""}`, ...(kit ? hitTriggerLines(t, kit) : []), ...cooldownLines(t), ...actionLines(t.do, "      ")];
+  const chooses = owner ? kitChooses(data, owner, t).map((d) => `      choose ${chooseDecisionLine(d).slice(t.id.length + 1)}`) : [];
+  return [`  ${t.id}: on ${JSON.stringify(t.on)}${settings ? `; ${settings}` : ""}${t.if !== undefined ? `; if ${pred(t.if)}` : ""}`, ...(kit ? hitTriggerLines(t, kit) : []), ...cooldownLines(t), ...actionLines(t.do, "      "), ...chooses];
+}
+
+/** Every `choose` of a kit (an operator's, a weapon's or a gear set's) with whether the log check decides it (`efsim kit <id> --chooses`; lint:changed reads it for a changed kit file). */
+export function chooseLines(data: GameData, operator: string): string[] {
+  const id = data.kits.equipment[operator] ? operator : operatorNamed(data, operator);
+  const kit = data.kits.equipment[id] ?? data.kits.operators[id];
+  if (!kit) throw new Error(`${id}: no kit`);
+  return kit.triggers.flatMap((t) => kitChooses(data, kit, t).map((d) => `${id} ${chooseDecisionLine(d)}`));
+}
+
+/**
+ * chooseDecisions of an operator's trigger, and where a choose rolls with the operator's kit alone but the log decides
+ * it with some equipment worn (the log check judges the worn kit, effectiveKit: Liino's reach is read from Medicant, her
+ * weapon's heal buff), the equipment named: "log-decided (tick) with wpn_… worn; rolls otherwise".
+ */
+function kitChooses(data: GameData | undefined, kit: Pick<OperatorKit, "buffs" | "triggers">, t: KitTrigger): ChooseDecision[] {
+  const own = chooseDecisions(kit, t);
+  if (!data || !own.some((d) => d.decided === "rolls")) return own;
+  const worn = Object.entries(data.kits.equipment).map(([id, eq]) => ({ id, ds: chooseDecisions({ buffs: [...kit.buffs, ...eq.buffs], triggers: [...kit.triggers, ...eq.triggers] }, t) }));
+  return own.map((d, i) => {
+    if (d.decided !== "rolls") return d;
+    const by = worn.filter((w) => w.ds[i] && w.ds[i].decided !== "rolls");
+    const first = by[0]?.ds[i];
+    return first ? { ...first, why: `with ${by.map((w) => w.id).join(", ")} worn: ${first.why}; without, it rolls (${d.why})` } : d;
+  });
 }
 
 /**
@@ -238,7 +268,7 @@ export function kitView(data: GameData, operator: string, skill?: RegExp, levels
   // A weapon's or gear set's kit by its id (wpn_…, suit_…): its buffs and triggers (cooldown-clock report point 3:
   // Swordmancer's CD timer is a gear set's).
   const equipment = data.kits.equipment[operator];
-  if (equipment) return [`${operator}: the compiled equipment kit`, "Buffs:", ...equipment.buffs.map(buffLine), "Triggers:", ...equipment.triggers.flatMap((t) => triggerLines(t))].join("\n");
+  if (equipment) return [`${operator}: the compiled equipment kit`, "Buffs:", ...equipment.buffs.map(buffLine), "Triggers:", ...equipment.triggers.flatMap((t) => triggerLines(t, undefined, equipment))].join("\n");
   const id = operatorNamed(data, operator);
   const kit: OperatorKit | undefined = data.kits.operators[id];
   if (!kit) throw new Error(`${id}: no kit`);
@@ -247,7 +277,7 @@ export function kitView(data: GameData, operator: string, skill?: RegExp, levels
   if (!skill) {
     if (kit.stacks.length) out.push("Stacks (each one's game buff, StackDef.gameBuff; does a development log list it?):", ...stackLines(id, kit));
     out.push("Buffs:", ...kit.buffs.map(buffLine));
-    out.push("Triggers:", ...kit.triggers.flatMap((t) => triggerLines(t, kit)));
+    out.push("Triggers:", ...kit.triggers.flatMap((t) => triggerLines(t, kit, kit, data)));
   }
   return out.join("\n");
 }
@@ -288,13 +318,23 @@ export default command({
                 [--skill <regex>]         Only skills matching (no buffs or triggers)
                 [--levels]                Each skill's cooldown and cost at every level (default: level 12, and the
                                           levels that differ from it)
+                [--chooses]               Only each kit \`choose\` (the triggers list them too), and whether the log
+                                          check decides it (log-decided: a cast trigger's from the logged hits, a
+                                          logged tick's reach from the listing) or it rolls on the replay's chance
+                                          stream, its outcomes' buffs clocks of the hidden holds (choices.ts
+                                          chooseDecisions; npm run lint:changed prints it for a changed kit file)
 `,
   options: {
     skill: { type: "string" },
     levels: { type: "boolean", default: false },
+    chooses: { type: "boolean", default: false },
   },
   run: (ctx) => {
     ctx.need(1);
+    if (ctx.values.chooses === true) {
+      const lines = chooseLines(ctx.data(), ctx.args[0] as string);
+      return lines.length ? lines.join("\n") : `${ctx.args[0] as string}: no choose in its kit`;
+    }
     const skill = ctx.values.skill as string | undefined;
     return kitView(ctx.data(), ctx.args[0] as string, skill !== undefined ? new RegExp(skill) : undefined, ctx.values.levels === true);
   },
