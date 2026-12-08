@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { createContext, init } from "@efsim/engine";
-import { chainPresses, gateCounts, gateWords, unaidedFightLines, unaidedOperatorLines, unaidedRun, unaidedScenario, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
+import { chainPresses, gateCounts, gateWords, unaidedFightLines, unaidedOperatorLines, unaidedRun, unaidedScenario, UNAIDED_SEED, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -79,6 +79,13 @@ describe("unaidedScenario", () => {
     expect(s.options.teammateAttacks).toBe(true);
     expect(s.controlled).toBe(LAEVATAIN);
     expect(s.durationFrames).toBe(Math.round((Math.max(...fx.hits.map((h) => h.t)) * 30) / 1000) + 1);
+  });
+
+  it("rolls crits where a crit-triggered effect is in the team, as a search does", () => {
+    // 5082: Yvonne's MI Security layers come from her crits.
+    const s = unaidedScenario(data, devFixture("5082"), "chr_0017_yvonne");
+    expect(s.options.crit).toBe("rolled");
+    expect(s.options.seed).toBe(UNAIDED_SEED);
   });
 });
 
