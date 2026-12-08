@@ -43,7 +43,8 @@
 //          top-level declarations whose text differs from --since's (default: the merge base with main), an unexported
 //          one through the exported declarations of its file that mention it, and the ids of an array of records
 //          whose element changed (an assumption's entry in assumptions.ts), each searched as a word in the test
-//          files; the rest "imports only". --named prints the named ones alone (`npm run smoke` prints them too).
+//          files; the rest "imports only". --named prints the named ones alone (`npm run smoke` prints them too;
+//          lint:changed runs them within a budget, namedTestsOf: round 64).
 //          A changed example, schema or doc (a file under examples/, schemas/, docs/, …) adds "by path" the tests
 //          whose text names its base name or that list its folder (round 56, the round-55-combo-order report point
 //          4: tests/team-order.test.ts lists examples/, tests/repair.test.ts names one example; pathReaders), run
@@ -113,6 +114,36 @@ async function coveredLines(files: readonly string[], since: string, at: string 
  * that run a whole test file for any change under them): their key and --related read the trees, not only imports.
  */
 export const SOURCE_SCANS: ReadonlyMap<string, readonly string[]> = sourceScans(REGISTRY_CHECKS);
+
+/** A test that lists a folder: readdirSync or globSync (the registry's text match, with SCAN_PACKAGES_FOLDER). */
+export const SCAN_LISTS = /\b(?:readdirSync|globSync)\(/;
+/** A string literal naming packages/ or a folder under it (no file extension): what a scan lists. */
+export const SCAN_PACKAGES_FOLDER = /["'`](?:\.\.\/|\.\/)*packages(?:\/[\w-]+)*\/?["'`]/;
+/** Tests that list a packages/ folder without reading the repository's own sources, each with why. */
+export const NOT_SCANS: Readonly<Record<string, string>> = {
+  "tests/test-inputs.test.ts": "the registry's own check: its packages/ paths are synthetic trees' and REGISTRY_CHECKS' (this test)",
+};
+
+/** Whether a test registers as a source scan of a packages/ tree: a whole-file or `scan` entry (SOURCE_SCANS), or one run for a file added there. */
+export function registeredScan(test: string, checks: typeof REGISTRY_CHECKS = REGISTRY_CHECKS, scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS): boolean {
+  return checks.some((c) => c.test === test && (c.added || scans.has(test)) && c.files.some((p) => p.startsWith("packages/")));
+}
+
+/**
+ * The registry's text match on one test file (round 60's check in tests/test-inputs.test.ts; round 64, the
+ * round-62-guards-paperwork report point 2: a test's fake checkout matched it and only smoke ran the check, so
+ * lint:changed runs this on each changed test file): undefined when the text lists no packages/ folder, the test is
+ * registered or NOT_SCANS has it; else the message with the line of the literal and of the listing.
+ */
+export function unregisteredScan(test: string, text: string, checks: typeof REGISTRY_CHECKS = REGISTRY_CHECKS, scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS): string | undefined {
+  if (NOT_SCANS[test] !== undefined || !SCAN_LISTS.test(text) || !SCAN_PACKAGES_FOLDER.test(text) || registeredScan(test, checks, scans)) return undefined;
+  const lines = text.split("\n");
+  const at = (re: RegExp) => {
+    const i = lines.findIndex((l) => re.test(l));
+    return i < 0 ? "" : `${test}:${i + 1}: ${(lines[i] as string).trim().slice(0, 160)}`;
+  };
+  return `${test} lists a folder (${at(SCAN_LISTS)}) and names a packages/ folder (${at(SCAN_PACKAGES_FOLDER)}): tests/test-inputs.test.ts reads it as a source scan. Add it to scripts/lint-changed.ts REGISTRY_CHECKS with the trees it reads (names ".", or \`scan: true\` beside a test name), or to scripts/test-inputs.ts NOT_SCANS with why (a fake checkout's paths: name files, "packages/logs/x.ts", not folders)`;
+}
 
 /**
  * The trees each source-scan test reads (lint-changed.ts REGISTRY_CHECKS: an entry of the whole file, or one marked
@@ -652,6 +683,22 @@ export function namedSplit(related: readonly string[], files: readonly string[],
   return { names, named, rest: related.filter((t) => !named.includes(t)) };
 }
 
+/**
+ * --related --named's test files, the quick way (round 64, the round-62-measure-reach report point 1: lint:changed
+ * names them for the changed scripts and packages): the declarations `files` changed since `since` (their text there
+ * against `now`), the test files of both suites at HEAD whose text names one, and of those the ones whose closure
+ * reaches a changed file (the import graph only for those, not every test: seconds, where --related takes about 15).
+ */
+export function namedTestsOf(files: readonly string[], since: string, now: (f: string) => string, textOf: (test: string) => string): { readonly names: readonly string[]; readonly named: readonly string[] } {
+  const ts = files.filter((f) => f.endsWith(".ts"));
+  const names = [...new Set(ts.flatMap((f) => changedNames(f, textAt(since, f), now(f))))].sort();
+  if (!names.length) return { names, named: [] };
+  const tree = treeAt("HEAD");
+  const candidates = namingTests(suiteFiles(tree), names, textOf);
+  if (!candidates.length) return { names, named: [] };
+  return { names, named: relatedTests(new ImportGraph(tree), candidates, ts) };
+}
+
 /** The commands that run test files, the default suite's and the logs suite's apart. */
 export function runCommands(tests: readonly string[], lead = "run"): string[] {
   const fast = tests.filter((t) => !t.startsWith("tests/slow/"));
@@ -663,6 +710,31 @@ export function runCommands(tests: readonly string[], lead = "run"): string[] {
 export function mainMergeBase(cwd = ROOT): string {
   const r = spawnSync("git", ["merge-base", "HEAD", "main"], { cwd, encoding: "utf8" });
   return r.status === 0 && r.stdout.trim() ? r.stdout.trim() : git(["rev-parse", "HEAD"], cwd).trim();
+}
+
+/** The paths whose change in main makes a merge of main due before premerge or snapshots:update counts: code, data, tests and the snapshots. */
+export const MAIN_CODE_PATHS = ["packages", "scripts", "tests", "examples", "schemas", "data", "package.json", "package-lock.json", "tsconfig.json", "vitest.config.ts", "vitest.logs.config.ts", "vitest.shared.ts", "docs/accuracy.md"] as const;
+
+/**
+ * How far `ref` (main) is ahead of HEAD (round 64, the round-62-views-kit-checks report point 3 and the
+ * round-63-gilberta-camille report point 3: a merge of main said "Already up to date" before main moved, and a
+ * snapshots:update queued before main moved was run again): its commits HEAD lacks, and those of them that change
+ * MAIN_CODE_PATHS (docs-only commits don't call for a merge before a run); undefined without such a ref.
+ */
+export function mainMoved(cwd = ROOT, ref = "main"): { readonly behind: number; readonly code: number } | undefined {
+  const count = (paths: readonly string[]) => {
+    const r = spawnSync("git", ["rev-list", "--count", `HEAD..${ref}`, ...(paths.length ? ["--", ...paths] : [])], { cwd, encoding: "utf8" });
+    return r.status === 0 ? Number(r.stdout.trim()) : undefined;
+  };
+  const behind = count([]);
+  if (behind === undefined) return undefined;
+  return { behind, code: behind ? (count(MAIN_CODE_PATHS) ?? 0) : 0 };
+}
+
+/** mainMoved's line for a run's start, or undefined when no code or snapshot commit of main is missing. */
+export function mainMovedLine(who: string, m: ReturnType<typeof mainMoved>, ref = "main"): string | undefined {
+  if (!m?.code) return undefined;
+  return `${who}: ${ref} has ${m.code} commit(s) changing code or snapshots that this branch lacks (${m.behind} in all): a merge of ${ref} is due before this run counts (git merge --no-stat ${ref}; --stop-if-main-moved stops a run here)`;
 }
 
 /** A file's text at a commit, "" where it has none. */

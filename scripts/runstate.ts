@@ -14,8 +14,10 @@
 //                                                its branch and HEAD, the commits beyond base (main by default), the
 //                                                uncommitted files (hold-outs as a count), each job's last run with
 //                                                the last lines of the file its output went to (recorded at its start
-//                                                where stdout was a file) and its EFSIM-DONE line, and how many other
-//                                                worktrees have work (--touching names their files)
+//                                                where stdout was a file) and its EFSIM-DONE line (STOPPED where its
+//                                                process is gone without one: a Monitor on it waits forever, round
+//                                                64), and how many other worktrees have work (--touching names their
+//                                                files)
 //        node scripts/runstate.ts --touching [base]   per other worktree (agents' .claude/worktrees/…, not scratch/at/),
 //                                                the files its branch changed since its merge base with base (main
 //                                                by default) and its uncommitted ones: what a parallel agent is in
@@ -163,6 +165,18 @@ export function tailOf(text: string, n = 3): { readonly last: readonly string[];
   return { last: lines.filter((l) => !/^EFSIM-DONE /.test(l)).slice(-n), done };
 }
 
+/**
+ * A run's output state for `--where`: its EFSIM-DONE line where it has one; else "STOPPED" when its process is gone
+ * and it never finished (round 64, the round-63-gilberta-camille report point 2: Monitors were started again after a
+ * summary on the files of runs already stopped), so a wait on it is plainly pointless.
+ */
+export function outputState(done: string | null, finished: string | undefined, live: boolean): string {
+  if (done) return done;
+  if (finished) return `no EFSIM-DONE line, finished (${finished})`;
+  if (live) return "no EFSIM-DONE line yet (still running)";
+  return "STOPPED: its process is gone and its output has no EFSIM-DONE line: a wait on this file never ends; stop its Monitor and start the run again (--rerun)";
+}
+
 /** `--where`: branch, HEAD, commits beyond `base`, uncommitted files, each run's state and tail, other worktrees with work. */
 export function where(base = "main"): string[] {
   const branch = git(["rev-parse", "--abbrev-ref", "HEAD"]).trim();
@@ -178,7 +192,7 @@ export function where(base = "main"): string[] {
       const s = JSON.parse(readFileSync(join(RUNS_DIR, f), "utf8")) as RunState;
       if (!s.out || !existsSync(s.out)) continue;
       const t = tailOf(readFileSync(s.out, "utf8"));
-      out.push(`  ${s.job}'s output ${s.out}: ${t.done ?? "no EFSIM-DONE line yet"}`, ...t.last.map((l) => `    ${l.slice(0, 200)}`));
+      out.push(`  ${s.job}'s output ${s.out}: ${outputState(t.done, s.result, !s.finished && running(s))}`, ...t.last.map((l) => `    ${l.slice(0, 200)}`));
     }
   }
   const again = rerunLines();

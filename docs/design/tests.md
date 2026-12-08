@@ -93,6 +93,12 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   belongs to the fixture object it was made from: its maps key that object's `LogHit`s by identity (buffreplay.ts
   BuffReplay), so a cache keys fixtures by identity (replaymemo.ts), never by content alone, and a copy is replayed
   again (round 58, the round-57-test-time report point 6: a content key lost a bdf2 test's matches).
+- **A test that spawns the CLI or a guard** pins every cache the spawn can read (the answer cache, measure's kept
+  records, the hit-record cache) by its environment or arguments, never by the machine's state, as it pins the test
+  lock's variables (round 64, the round-63-laevatain-wulfgard report point 1: tests/edit-guard.test.ts's hook spawn
+  read the kept records the lead's base measure made, and failed at every round's base; its premerge key, test-inputs.ts,
+  can't see such state). The guard's switch: `EFSIM_GUARD_KEPT_RECORDS=off` (bash-guard.ts viewLogsLeft judges a
+  kept-records view by `--all` alone); a test of a cache's answer stubs it (viewLogsLeft's `subcommands`).
 - **Test output:** vitest 5 shows a file's `console.*` output only when
   the file fails (unless `--silent=false`). A line meant for every run (a
   shard's summary, a "keep the gain" hint) goes through

@@ -60,18 +60,31 @@
 //                                                                   typecheck, lint, test, logs, tools): no
 //                                                                   preconditions, no accuracy compare; its line
 //                                                                   `EFSIM-DONE premerge-only …`
+//        node scripts/premerge.ts --preflight [base]   the checks that cost nothing, before anything queues (round 64,
+//                                                                   the round-62-views-kit-checks report point 3): a
+//                                                                   clean tree, a journal entry, main's code or snapshot
+//                                                                   commits merged, the docs/for-the-lead/ files still
+//                                                                   applying (edit.ts --dry-run); each one missing a
+//                                                                   "FIX FIRST" line; `EFSIM-DONE premerge-preflight
+//                                                                   pass|fail`, seconds, no lock
+//        --stop-if-main-moved   (round 64, the round-63-gilberta-camille report point 3) premerge says at its start
+//                                                                   when main has code or snapshot commits the branch
+//                                                                   lacks (always); with this it stops there, and gives
+//                                                                   up the lock's wait when main moves meanwhile:
+//                                                                   `EFSIM-DONE premerge partial`, merge main, run it
+//                                                                   again
 // Exit code 0 only when every precondition and step passed; 75 (done-line.ts PARTIAL) when the budget stopped it.
 
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { loadavg, tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
 import { printHelp } from "./usage.ts";
-import { doneJob, PARTIAL, type Runner } from "./done-line.ts";
+import { doneJob, doneLine, PARTIAL, type Runner } from "./done-line.ts";
 import { holdLock, lockHistory, queueEstimate, recordedMs, type LockHold, type Past } from "./testlock.ts";
-import { inputKeys, logCheckFileKeys, readFilePasses, recordFilePasses, suiteFiles, testFilePassesFile, treeAt, type FilePass, type InputKey, type SuiteName } from "./test-inputs.ts";
+import { inputKeys, logCheckFileKeys, mainMoved, mainMovedLine, readFilePasses, recordFilePasses, suiteFiles, testFilePassesFile, treeAt, type FilePass, type InputKey, type SuiteName } from "./test-inputs.ts";
 import { latestTimes, premergeFlag, readTimes, timesFile, type Suite, type TimesRecord } from "./test-times.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -368,6 +381,8 @@ interface StepContext {
   readonly reuse: boolean;
   readonly budget: Budget;
   readonly onKill: (cleanup: () => void) => void;
+  /** --stop-if-main-moved: the lock's wait is given up once main has code or snapshot commits the branch lacks. */
+  readonly stopIfMainMoved?: boolean;
 }
 
 async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepContext): Promise<Outcome> {
@@ -497,9 +512,9 @@ export function verdictOf(outcomes: readonly Outcome[]): number {
  * lock (round 56, the reports' point 1: each suite, and the timeout re-run, queued on its own and went to the back of
  * the queue): their plans first (what reuse leaves to run), one ticket for what is left, released after the last.
  */
-async function runSteps(steps: readonly Step[], keepGoing: boolean, run: Runner, reuse: boolean, budget: Budget, onKill: (cleanup: () => void) => void): Promise<number> {
+async function runSteps(steps: readonly Step[], keepGoing: boolean, run: Runner, reuse: boolean, budget: Budget, onKill: (cleanup: () => void) => void, stopIfMainMoved = false): Promise<number> {
   const scratch = mkdtempSync(join(tmpdir(), "efsim-premerge-"));
-  const ctx: StepContext = { scratch, run, reuse, budget, onKill };
+  const ctx: StepContext = { scratch, run, reuse, budget, onKill, stopIfMainMoved };
   let hold: LockHold | null = null;
   try {
     const outcomes: Outcome[] = [];
@@ -589,7 +604,10 @@ async function takeSuitesLock(plans: readonly StepPlan[], ctx: StepContext): Pro
     register: ctx.onKill,
     check: () => {
       const expected = queued?.runMs ?? runMs;
-      return budgetLeft(ctx.budget) < expected ? `the suites' ~${min(expected)} no longer fit the ${min(Math.max(0, budgetLeft(ctx.budget)))} left of premerge's ${min(ctx.budget.ms)} budget (--budget)` : null;
+      if (budgetLeft(ctx.budget) < expected) return `the suites' ~${min(expected)} no longer fit the ${min(Math.max(0, budgetLeft(ctx.budget)))} left of premerge's ${min(ctx.budget.ms)} budget (--budget)`;
+      // Round 64 (the round-63-gilberta-camille report point 3): main moved while it waited, a merge is due first.
+      const moved = ctx.stopIfMainMoved ? mainMovedLine("premerge", mainMoved(ROOT)) : undefined;
+      return moved ? `${moved.replace(/^premerge: /, "")}: merge it, then run premerge again` : null;
     },
   });
 }
@@ -613,12 +631,55 @@ function dirtyTree(): string | undefined {
   return ["premerge: the tree has uncommitted changes:", ...(shown ? [shown] : []), ...(held ? [`  and ${held} file(s) under fixtures/holdout/ (not named)`] : [])].join("\n");
 }
 
+/**
+ * The for-the-lead proposal files (docs/for-the-lead/*.md, its README aside) whose blocks no longer apply to the tree
+ * (`node scripts/edit.ts <file> --dry-run` fails), each with the dry run's first lines.
+ */
+function staleProposals(run: (file: string) => { readonly status: number | null; readonly out: string } = (file) => {
+  const r = spawnSync(process.execPath, [join(ROOT, "scripts", "edit.ts"), file, "--dry-run"], { cwd: ROOT, encoding: "utf8" });
+  return { status: r.status, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
+}): string[] {
+  const dir = join(ROOT, "docs", "for-the-lead");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".md") && f !== "README.md")
+    .sort()
+    .flatMap((f) => {
+      const r = run(join("docs", "for-the-lead", f));
+      return r.status === 0 ? [] : [`docs/for-the-lead/${f} no longer applies (node scripts/edit.ts docs/for-the-lead/${f} --dry-run): ${r.out.trim().split("\n").slice(0, 3).join(" | ")}`];
+    });
+}
+
+/**
+ * `--preflight` (round 64, the round-62-views-kit-checks report point 3: a premerge queued behind snapshots:update
+ * failed in its first second for a missing journal entry, with main moved meanwhile): the checks that cost nothing,
+ * before anything queues, each a refusal to fix first: uncommitted changes, a missing journal entry, main's code or
+ * snapshot commits the branch lacks, and the for-the-lead files that no longer apply.
+ */
+export function preflightProblems(base: string, o: { readonly dirty?: string | undefined; readonly changed: readonly string[]; readonly moved?: string | undefined; readonly stale: readonly string[] }): string[] {
+  return [
+    ...(o.dirty ? [`the tree has uncommitted changes (${o.dirty.split("\n").slice(1).map((l) => l.trim()).filter(Boolean).slice(0, 6).join(", ")}): commit them first (premerge refuses a dirty tree)`] : []),
+    ...(missingJournal(o.changed) ? [`the branch changes code, kits or examples but adds no journal entry since its merge base with ${base}: npm run journal:new -- "Title", then npm run journal, and commit`] : []),
+    ...(o.moved ? [o.moved.replace(/^premerge: /, "")] : []),
+    ...o.stale,
+  ];
+}
+
 /** The preconditions, the steps and the accuracy compare: premerge's exit status. */
-async function premerge(base: string, keepGoing: boolean, run: Runner, reuse: boolean, budget: Budget, onKill: (cleanup: () => void) => void): Promise<number> {
+async function premerge(base: string, keepGoing: boolean, run: Runner, reuse: boolean, budget: Budget, onKill: (cleanup: () => void) => void, stopIfMainMoved = false): Promise<number> {
   const fail = (message: string) => {
     process.stderr.write(message + "\n");
     return 1;
   };
+  // Round 64 (the round-63-gilberta-camille report point 3): main's code or snapshot commits the branch lacks.
+  const moved = mainMovedLine("premerge", mainMoved(ROOT, base), base);
+  if (moved) {
+    process.stderr.write(`${moved}\n`);
+    if (stopIfMainMoved) {
+      process.stderr.write("premerge: stopped before any work (--stop-if-main-moved): merge main, then run it again\n");
+      return PARTIAL;
+    }
+  }
   const dirty = dirtyTree();
   if (dirty) return fail(dirty);
   if ((await run(["node", "scripts/setup-worktree.ts"])) !== 0) return fail("premerge: scripts/setup-worktree.ts failed");
@@ -635,7 +696,7 @@ async function premerge(base: string, keepGoing: boolean, run: Runner, reuse: bo
   if (missingJournal(git(["diff", "--name-only", mergeBase, "HEAD"]).split("\n").filter(Boolean))) {
     return fail('premerge: the branch changes code, kits or examples but adds no journal entry (npm run journal:new -- "Title")');
   }
-  const status = await runSteps(STEPS, keepGoing, run, reuse, budget, onKill);
+  const status = await runSteps(STEPS, keepGoing, run, reuse, budget, onKill, stopIfMainMoved);
   // The branch's accuracy change (docs/accuracy.md, from the verdict snapshots) for the reviewer.
   await run(["node", "scripts/accuracy.ts", "--compare", mergeBase]);
   if (status === PARTIAL) {
@@ -651,6 +712,17 @@ async function main(argv: string[]): Promise<number> {
   const start = performance.now();
   const keepGoing = argv.includes("--keep-going");
   const reuse = !argv.includes("--no-reuse");
+  const stopIfMainMoved = argv.includes("--stop-if-main-moved");
+  argv = argv.filter((a) => a !== "--stop-if-main-moved");
+  if (argv.includes("--preflight")) {
+    const base = argv.find((a) => !a.startsWith("--")) ?? "main";
+    const mergeBase = git(["merge-base", base, "HEAD"]).trim();
+    const problems = preflightProblems(base, { dirty: dirtyTree(), changed: git(["diff", "--name-only", mergeBase, "HEAD"]).split("\n").filter(Boolean), moved: mainMovedLine("premerge", mainMoved(ROOT, base), base), stale: staleProposals() });
+    for (const p of problems) process.stdout.write(`premerge --preflight: FIX FIRST: ${p}\n`);
+    process.stdout.write(problems.length ? `premerge --preflight: ${problems.length} thing(s) to fix before premerge or snapshots:update queue\n` : "premerge --preflight: nothing to fix first (clean tree, journal entry, main merged, for-the-lead files apply)\n");
+    process.stdout.write(`${doneLine("premerge-preflight", problems.length ? "fail" : "pass")}\n`);
+    return problems.length ? 1 : 0;
+  }
   const b = argv.indexOf("--budget");
   const budgetMin = b >= 0 ? Number(argv[b + 1]) : BUDGET_MIN;
   if (!(budgetMin > 0)) throw new Error("--budget takes a number of minutes");
@@ -666,11 +738,11 @@ async function main(argv: string[]): Promise<number> {
   const positional = rest.filter((a) => !a.startsWith("--"));
   const unknown = rest.filter((a) => a.startsWith("--") && a !== "--keep-going" && a !== "--no-reuse");
   if (unknown.length || positional.length > 1) {
-    process.stderr.write("usage: node scripts/premerge.ts [base] [--keep-going] [--no-reuse] [--budget <min>] | --only step,step [--keep-going] [--no-reuse] [--budget <min>]\n");
+    process.stderr.write("usage: node scripts/premerge.ts [base] [--keep-going] [--no-reuse] [--budget <min>] [--stop-if-main-moved] | --only step,step [--keep-going] [--no-reuse] [--budget <min>] | --preflight [base]\n");
     return 2;
   }
   const base = positional[0] ?? "main";
-  return doneJob("premerge", `against ${base}`, (run, onKill) => premerge(base, keepGoing, run, reuse, budget, onKill));
+  return doneJob("premerge", `against ${base}`, (run, onKill) => premerge(base, keepGoing, run, reuse, budget, onKill, stopIfMainMoved));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
