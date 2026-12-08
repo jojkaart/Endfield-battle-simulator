@@ -3,7 +3,7 @@
 // hardly changes), with the load average at the start and the end. Quote CPU seconds, or a paired run like this, in
 // timing claims (CLAUDE.md "Correctness").
 //
-// Usage: node scripts/bench.ts [-n runs] [--names a,b] [--keep-output <dir>] [--lock] [--keep]
+// Usage: node scripts/bench.ts [-n runs] [--names a,b] [--keep-output <dir>] [--lock [--expect <min>]] [--keep]
 //                              [--at <ref>|worktree [--patch <diff>]…] "<command A>" [[--at …] "<command B>" …]   (npm run bench -- …)
 //   e.g. node scripts/bench.ts -n 3 --names cached,fresh "node packages/cli/src/main.ts find si" \
 //          "EFSIM_NO_CACHE=1 node packages/cli/src/main.ts find si"
@@ -14,7 +14,15 @@
 //                       A/B of two commits' code in one run (round 58, the round-57-test-time report point 1)
 //   --lock              take the test lock as one exclusive ticket (scripts/testlock.ts holdLock: no short job beside a
 //                       timing run) after the copies are made, so the code is the code of the moment it was queued; a
-//                       bench wrapped in `with-lock --exclusive` makes its copies when its turn comes instead
+//                       bench wrapped in `with-lock --exclusive` makes its copies when its turn comes instead. Its
+//                       ticket's estimate (round 66, the round-65-speed report point 1 and the round-65-test-time report
+//                       point 1: a bench of five suite runs, 74 min, was estimated at other benches' 7 min, and every
+//                       worktree waited behind it): runs × the sum of its commands' recorded runs (testlock.ts
+//                       commandMs: `npx vitest run` the suites' medians, `efsim rules` with-lock's runs of it), a
+//                       command never recorded counted UNKNOWN_COMMAND_MIN minutes, said at queue time; its label
+//                       `bench <names>`; `--status` shows which run it is at (`at [tree-test 1/2]`). An exclusive
+//                       ticket stops the side lane too: a bench of whole suites is better one ticket per pair
+//   --expect <min>      (with --lock) the bench's expected minutes, declared: the estimate instead of the sum
 //   --keep-output <dir> each run's stdout and stderr in <dir>/<name>-<k>.log (k from 1), to follow a long run (a
 //                       vitest-progress reporter inside the command); otherwise a command's output is discarded, a
 //                       failing run's last stderr lines printed
@@ -28,7 +36,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pinCopy, removeAtCommit } from "./at-commit.ts";
 import { doneJob } from "./done-line.ts";
-import { holdLock } from "./testlock.ts";
+import { commandMs, holdLock, lockHistory, type Past } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
 /** CPU seconds this process's waited-for children have used (/proc/self/stat cutime + cstime; Linux). */
@@ -65,9 +73,32 @@ export interface BenchArgs {
   readonly keepOutput: string | undefined;
   readonly lock: boolean;
   readonly keep: boolean;
+  /** `--expect <min>`: the bench's declared expected time (ms). */
+  readonly expect?: number;
 }
 
-const USAGE = 'usage: node scripts/bench.ts [-n runs] [--names a,b] [--keep-output <dir>] [--lock] [--keep] [--at <ref>|worktree [--patch <diff>]…] "<command A>" [[--at …] "<command B>" …]';
+const shortCommand = (c: string) => (c.length > 40 ? `${c.slice(0, 37)}…` : c);
+
+/** A command bench has no recorded run of counts this many minutes a run in its ticket's estimate (round 66). */
+export const UNKNOWN_COMMAND_MIN = 10;
+
+/**
+ * A locked bench's expected time (round 66): runs × the sum over its commands of each one's recorded median
+ * (testlock.ts commandMs), UNKNOWN_COMMAND_MIN for a command never recorded, and a line per command saying which.
+ */
+export function benchExpected(variants: readonly Pick<Variant, "name" | "command">[], runs: number, history: readonly Past[]): { readonly ms: number; readonly lines: readonly string[] } {
+  let sum = 0;
+  const lines: string[] = [];
+  for (const v of variants) {
+    const r = commandMs(history, v.command);
+    const ms = r?.ms ?? UNKNOWN_COMMAND_MIN * 60_000;
+    sum += ms;
+    lines.push(`${v.name} ~${Math.max(1, Math.round(ms / 60_000))} min (${r ? `the median of ${r.keys.join(", ")}` : `${shortCommand(v.command)} never recorded under the lock: counted ${UNKNOWN_COMMAND_MIN} min`})`);
+  }
+  return { ms: sum * runs, lines };
+}
+
+const USAGE = 'usage: node scripts/bench.ts [-n runs] [--names a,b] [--keep-output <dir>] [--lock [--expect <min>]] [--keep] [--at <ref>|worktree [--patch <diff>]…] "<command A>" [[--at …] "<command B>" …]';
 
 export function parseArgs(argv: readonly string[]): BenchArgs {
   let runs = 3;
@@ -75,6 +106,7 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
   let keepOutput: string | undefined;
   let lock = false;
   let keep = false;
+  let expect: number | undefined;
   let at: string | undefined;
   let patches: string[] = [];
   const commands: { command: string; at?: string; patches: string[] }[] = [];
@@ -85,6 +117,10 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
     else if (a === "--keep-output") keepOutput = argv[++i];
     else if (a === "--lock") lock = true;
     else if (a === "--keep") keep = true;
+    else if (a === "--expect") {
+      expect = Number(argv[++i]) * 60_000;
+      if (!(expect > 0)) throw new Error("bench: --expect takes the bench's expected minutes, a number > 0");
+    }
     else if (a === "--at") at = argv[++i];
     else if (a === "--patch") patches.push(argv[++i] ?? "");
     else {
@@ -96,8 +132,9 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
   if (!commands.length || !(Number.isInteger(runs) && runs >= 1) || keepOutput === "") throw new Error(USAGE);
   if (at !== undefined || patches.length) throw new Error(`bench: --at and --patch go before the command they pin. ${USAGE}`);
   if (commands.some((c) => c.patches.length && c.at === undefined)) throw new Error("bench: --patch goes with --at <ref> before the same command");
+  if (expect !== undefined && !lock) throw new Error("bench: --expect sizes the lock's ticket: it goes with --lock");
   const variants = commands.map((c, i): Variant => ({ name: names[i] ?? String.fromCharCode(65 + i), command: c.command, wall: [], cpu: [], failed: 0, ...(c.at !== undefined ? { at: c.at, patches: c.patches } : {}) }));
-  return { runs, variants, keepOutput, lock, keep };
+  return { runs, variants, keepOutput, lock, keep, ...(expect !== undefined ? { expect } : {}) };
 }
 
 export function report(variants: readonly Variant[], loadStart: string, loadEnd: string): string {
@@ -126,7 +163,7 @@ function tail(file: string, n = 3): string {
 }
 
 async function main(argv: readonly string[]): Promise<number> {
-  const { runs, variants, keepOutput, lock, keep } = parseArgs(argv);
+  const { runs, variants, keepOutput, lock, keep, expect } = parseArgs(argv);
   return doneJob("bench", undefined, async (run, onKill) => {
     // The copies first, so a locked bench's code is the code of the moment it was queued.
     const copies: string[] = [];
@@ -152,13 +189,20 @@ async function main(argv: readonly string[]): Promise<number> {
     const outDir = keepOutput !== undefined ? resolve(keepOutput) : mkdtempSync(join(tmpdir(), "efsim-bench-"));
     mkdirSync(outDir, { recursive: true });
     let release: (() => Promise<void>) | undefined;
+    let progress: ((text: string) => void) | undefined;
     try {
       if (lock) {
         let stop: (() => void) | undefined;
         onKill(() => stop?.());
-        const held = await holdLock(["bench", ...variants.map((v) => v.name)], { kind: "job", exclusive: true, who: "bench", label: "bench", register: (s) => (stop = s) });
+        const est = benchExpected(variants, runs, lockHistory());
+        const expected = expect ?? est.ms;
+        process.stderr.write(`bench: its ticket expects ~${Math.max(1, Math.round(expected / 60_000))} min${expect !== undefined ? " (--expect)" : `: ${runs} run(s) × (${est.lines.join(" + ")}); --expect <min> declares another`}\n`);
+        const held = await holdLock(["bench", ...variants.map((v) => v.name)], { kind: "job", exclusive: true, who: "bench", label: `bench ${variants.map((v) => v.name).join(",")}`, expected, declared: true, register: (s) => (stop = s) });
         if (held && "gaveUp" in held) return 1;
-        if (held) release = held.release;
+        if (held) {
+          release = held.release;
+          progress = held.progress;
+        }
       }
       const loadNow = () => loadavg().map((x) => x.toFixed(1)).join(" ");
       const start = loadNow();
@@ -166,6 +210,7 @@ async function main(argv: readonly string[]): Promise<number> {
         for (const v of variants) {
           const file = join(outDir, `${v.name}-${r + 1}.log`);
           process.stderr.write(`bench: [${v.name} ${r + 1}/${runs}] start${keepOutput !== undefined ? `, output in ${file}` : ""}\n`);
+          progress?.(`[${v.name} ${r + 1}/${runs}]`);
           const fd = openSync(file, "w");
           const cpu0 = childCpu();
           const t0 = performance.now();

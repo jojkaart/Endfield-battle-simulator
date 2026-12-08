@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ticketEndsIn, claimSlot, describeTicket, estimateWait, lockChain, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, repointFile, repointTicket, runSchedule, SIDE_SINGLE_MS, SINGLE_SLOTS, singleLane, statusLines, takeRepoint, waitingFor, waitOverlaps, weightOf, type LockKind, type Ticket } from "../scripts/testlock.ts";
+import { sideLaneHolders, startedAt, ticketEndsIn, claimSlot, describeTicket, estimateWait, lockChain, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, repointFile, repointTicket, runSchedule, SIDE_SINGLE_MS, SINGLE_SLOTS, singleLane, statusLines, takeRepoint, waitingFor, waitOverlaps, weightOf, type LockKind, type Ticket } from "../scripts/testlock.ts";
+import { coveringPeers } from "../scripts/measure.ts";
 import { batchWarning, commandFiles, copyIntoCopy, type FileFacts, jsonPaths, parseOptions, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
@@ -441,6 +442,36 @@ describe("with-lock --at and the tree note", () => {
   });
 });
 
+// Round 66 (the round-65-test-time report point 2): a tests ticket read "holding" while it waited for an overdue
+// side-lane measure.
+describe("a claimed ticket waiting for the side lane", () => {
+  it("isn't running until the side lane's short job ends: --status names the job, the schedule starts it after", () => {
+    const now = 100 * MIN;
+    const measure = ticket(1, "short", 0, now - 21 * MIN, { label: "measure.ts", expected: 8 * MIN });
+    const suite = ticket(2, "tests", now - 30 * MIN, now - 16 * MIN, { label: "vitest", expected: 20 * MIN });
+    const history = [{ key: "short:measure.ts", ms: 8 * MIN }, { key: "tests:vitest", ms: 20 * MIN }];
+    const order = queueOrder([measure, suite]);
+    expect(sideLaneHolders(order, suite).map((t) => t.pid)).toEqual([1]);
+    expect(sideLaneHolders(order, measure)).toEqual([]);
+    expect(startedAt(order, suite)).toBeUndefined();
+    expect(startedAt(order, measure)).toBe(now - 21 * MIN);
+    // Running from its mark, or from its claim once the side lane is free (a ticket of older scripts).
+    expect(startedAt(order, { ...suite, running: now - MIN })).toBe(now - MIN);
+    expect(startedAt(queueOrder([suite]), suite)).toBe(now - 16 * MIN);
+    const lines = statusLines(order, history, now);
+    const line = lines.find((l) => l.includes("pid 2")) as string;
+    expect(line).toMatch(/claimed 16 min ago, not running yet: waiting for the side lane: w1 \(short: x\) overdue by 13 min, starts in ~1 min/);
+    expect(line).not.toContain("holding");
+    // The overdue measure is expected to end in 30 s at least: the suite starts then and runs its whole estimate.
+    expect(runSchedule(order, history, now).get(suite)).toBe(30_000);
+    expect(ticketEndsIn(order, suite, history, now)).toBe(30_000 + 20 * MIN);
+    // Running: holding from its start, with its progress.
+    const started = { ...suite, running: now - 4 * MIN, progress: "[tree-test 1/2]" };
+    expect(statusLines(queueOrder([started]), history, now)[0]).toMatch(/holding for 4 min \(expected ~20 min\), at \[tree-test 1\/2\]/);
+    expect(overdueMs({ ...started, running: now - 25 * MIN }, history, now)).toBe(5 * MIN);
+  });
+});
+
 // Round 64 (the round-63-estella-akekuri report point 4): a measure waiting for a peer ticket says when it ends.
 describe("a ticket's expected end", () => {
   it("is a running ticket's expected time less what it has run, a waiting one's start plus its expected time", () => {
@@ -450,5 +481,23 @@ describe("a ticket's expected end", () => {
     expect(ticketEndsIn([running], running, [], now)).toBe(8 * MIN);
     expect(ticketEndsIn([running], { ...running, claimed: now - 20 * MIN }, [], now)).toBe(30_000);
     expect(ticketEndsIn([running, waiting], waiting, [], now)).toBe(18 * MIN);
+  });
+});
+
+// Round 66 (the round-64-measure-identity report point 5): a measure's ticket says what it computes, and the peer wait
+// reads that instead of parsing its command (measure.ts coveringPeers; a ticket of older scripts by its command still).
+describe("a ticket's answers", () => {
+  it("is what coveringPeers reads, its command only for a ticket without the field", () => {
+    const C = "C".repeat(40);
+    const D = "D".repeat(40);
+    const sha = (ref: string) => ({ c1: C, d1: D })[ref] ?? (ref.length === 40 ? ref : null);
+    const sides = [{ sha: C, assume: { a: "x" }, lacking: 10 }, { sha: D, assume: {}, lacking: 5 }];
+    const t = (command: string, answers?: Ticket["answers"]): Ticket => ({ pid: 7, boot: "b", kind: "short", worktree: "lead", command, arrival: 1, ...(answers !== undefined ? { answers } : {}) });
+    // A measure queued under an alias (its command words unknown to the parser): its own answers say it all.
+    expect(coveringPeers([t("/n scripts/measure-alias.ts --whatever", { code: C, assume: { a: "x" }, base: D })], sides, sha)[0]?.covers).toBe(15);
+    // null: a measure that computes no whole set, whatever its command reads as.
+    expect(coveringPeers([t("/n scripts/measure.ts --at c1 --assume a=x", null)], sides, sha)).toEqual([]);
+    // An older ticket: its command.
+    expect(coveringPeers([t("/n scripts/measure.ts --at c1 --assume a=x")], sides, sha)[0]?.covers).toBe(10);
   });
 });

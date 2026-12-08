@@ -4,7 +4,8 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { median, parseArgs, report, runLine } from "../scripts/bench.ts";
+import { benchExpected, median, parseArgs, report, runLine, UNKNOWN_COMMAND_MIN } from "../scripts/bench.ts";
+import { commandMs, expectedMs, shellLabel } from "../scripts/testlock.ts";
 
 describe("bench", () => {
   it("takes runs, names and commands", () => {
@@ -53,5 +54,32 @@ describe("bench", () => {
     expect(text).toContain("A: wall 2.00 s");
     expect(text).toContain("1 FAILED");
     expect(text).toContain("B / A: wall ×2.00, CPU ×3.00");
+  });
+
+  // Round 66 (the round-65-speed report point 1, the round-65-test-time report point 1): a bench of five suite runs,
+  // 74 min, was estimated from other benches' 7 min.
+  it("estimates its ticket from its own commands' recorded runs, an unknown one counted generously", () => {
+    const MIN = 60_000;
+    const history = [
+      { key: "tests:vitest", ms: 20 * MIN },
+      { key: "premerge:vitest", ms: 18 * MIN },
+      { key: "premerge:vitest logs", ms: 11 * MIN },
+      { key: "single:efsim rules", ms: 2 * MIN },
+      { key: "job:bench", ms: 7 * MIN },
+    ];
+    const v = (name: string, command: string) => ({ name, command });
+    const est = benchExpected([v("base-test", "npx vitest run --reporter=./scripts/vitest-progress.ts"), v("base-logs", "cd scratch/at/x && npx vitest run --config vitest.logs.config.ts"), v("kay", "EFSIM_NO_CACHE=1 npm run -s efsim -- rules a b"), v("new", "node scratch/probe.ts")], 2, history);
+    // The lower median of 20 and 18 (testlock.ts median), 11, 2 and the unknown command's 10, twice.
+    expect(est.ms).toBe(2 * (18 + 11 + 2 + UNKNOWN_COMMAND_MIN) * MIN);
+    expect(est.lines[0]).toBe("base-test ~18 min (the median of tests:vitest, premerge:vitest)");
+    expect(est.lines[3]).toMatch(/^new ~10 min \(node scratch\/probe\.ts never recorded under the lock: counted 10 min\)$/);
+    expect(shellLabel("cd scratch/at/x && FOO=1 npx vitest run --config vitest.logs.config.ts")).toBe("vitest logs");
+    expect(commandMs(history, "npx vitest run")?.keys).toEqual(["tests:vitest", "premerge:vitest"]);
+    expect(parseArgs(["--lock", "--expect", "30", "x"]).expect).toBe(30 * MIN);
+    expect(() => parseArgs(["--expect", "30", "x"])).toThrow(/goes with --lock/);
+    // A declared expectation is the estimate, whatever the label's history says (with-lock --expect too).
+    const t = { kind: "job" as const, label: "bench", command: "bench", expected: 50 * MIN };
+    expect(expectedMs(history, t)).toBe(7 * MIN);
+    expect(expectedMs(history, { ...t, declared: true })).toBe(50 * MIN);
   });
 });

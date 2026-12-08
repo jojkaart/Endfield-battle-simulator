@@ -39,13 +39,27 @@
 //                                                its end wakes the agent (round 52, the round-50-tools report point 4:
 //                                                the paperwork agent's wait for the lead's merge of the other agent's
 //                                                branch was a scratch polling script each round)
+//        node scripts/runstate.ts wait <output file> [job] [--limit <minutes>]   blocks until the file holds
+//                                                `EFSIM-DONE <job> ` (any EFSIM-DONE line without a job), the run
+//                                                that writes it is STOPPED (its recorded process gone, the file quiet
+//                                                a minute), or the limit (115 min) passes; checked every 15 s. It
+//                                                prints the done line, then `EFSIM-DONE wait done|stopped|limit|
+//                                                missing`; exit 0 a done line saying pass (or `exit 0`), 1 another
+//                                                done line, 75 the limit (still running: call it again), 3 stopped or
+//                                                no such file after 2 min. Start it in the Bash tool's background mode
+//                                                with the 2 h limit: its own completion notice is the wake-up, past
+//                                                Monitor's 30 min (round 66, the round-64-lint-premerge report point
+//                                                3: a premerge 50 min in the queue outlived its Monitor; a foreground
+//                                                call takes `--limit 9`)
+//        Every subcommand answers `<sub> --help` with its lines here and runs nothing (round 66, the
+//        backlog-after-round-64 point 3: `start --help` recorded a run named --help).
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { printHelp } from "./usage.ts";
+import { headerUsage, printSubcommandHelp, wantsHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const RUNS_DIR = join(ROOT, "scratch", "runs");
@@ -297,8 +311,122 @@ export function waitOptions(args: readonly string[]): { readonly ref: string; re
   return { ref, ...(from ? { from } : {}), limitMs: minutes * 60_000 };
 }
 
+/** What `wait` needs from the world: the file's text and age, the run recorded as writing it, a pause, the clock. */
+export interface DoneWorld {
+  readonly read: (file: string) => string | null;
+  /** Milliseconds since the file last changed, null when it doesn't exist. */
+  readonly age: (file: string) => number | null;
+  /** The newest run recorded as writing its stdout to the file: whether its process lives, and its result. */
+  readonly runOf: (file: string) => { readonly live: boolean; readonly finished?: string; readonly job: string } | undefined;
+  readonly sleep: (ms: number) => Promise<void>;
+  readonly now: () => number;
+}
+
+const doneWorld: DoneWorld = {
+  read: (file) => (existsSync(file) ? readFileSync(file, "utf8") : null),
+  age: (file) => (existsSync(file) ? Date.now() - statSync(file).mtimeMs : null),
+  runOf: (file) => {
+    if (!existsSync(RUNS_DIR)) return undefined;
+    const want = resolve(file);
+    const runs = readdirSync(RUNS_DIR)
+      .filter((f) => f.endsWith(".json"))
+      .map((f) => JSON.parse(readFileSync(join(RUNS_DIR, f), "utf8")) as RunState)
+      .filter((s) => s.out && resolve(s.out) === want)
+      .sort((a, b) => a.started.localeCompare(b.started));
+    const s = runs.at(-1);
+    return s ? { job: s.job, live: !s.finished && running(s), ...(s.finished ? { finished: s.result ?? "?" } : {}) } : undefined;
+  },
+  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  now: () => Date.now(),
+};
+
+/** The last `EFSIM-DONE <job> …` line of a text (any EFSIM-DONE line without a job), else null. */
+export function doneLineOf(text: string, job?: string): string | null {
+  const re = job ? new RegExp(`^EFSIM-DONE ${job.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\s|$)`) : /^EFSIM-DONE \S/;
+  return text.split("\n").findLast((l) => re.test(l)) ?? null;
+}
+
+/** A done line's verdict as an exit code: 0 for `pass` or with-lock's `exit 0`, 1 for anything else. */
+export function doneExit(line: string): number {
+  const words = line.trim().split(/\s+/).slice(2);
+  return words[0] === "pass" || (words[0] === "exit" && words[1] === "0") ? 0 : 1;
+}
+
+export interface WaitDone {
+  readonly result: "done" | "stopped" | "limit" | "missing";
+  /** The done line (done), why it stopped, or the file's last line (limit). */
+  readonly line: string;
+}
+
+/**
+ * `wait`: blocks until `file` holds `EFSIM-DONE <job> ` (round 66, the round-64-lint-premerge report point 3: a run
+ * waiting 50 min in the lock's queue outlived Monitor's 30 min), the run recorded as writing it is gone without one
+ * (its process dead, or finished, and the file quiet `quietMs`: a run that just started may not have recorded itself
+ * yet), the file is still missing after `missingMs`, or `limitMs` passes.
+ */
+export async function waitDone(file: string, job: string | undefined, o: { readonly limitMs?: number; readonly everyMs?: number; readonly quietMs?: number; readonly missingMs?: number } = {}, world: DoneWorld = doneWorld): Promise<WaitDone> {
+  const limit = o.limitMs ?? 115 * 60_000;
+  const every = o.everyMs ?? 15_000;
+  const quiet = o.quietMs ?? 60_000;
+  const missing = o.missingMs ?? 2 * 60_000;
+  const t0 = world.now();
+  for (;;) {
+    const text = world.read(file);
+    const waited = world.now() - t0;
+    if (text !== null) {
+      const done = doneLineOf(text, job);
+      if (done) return { result: "done", line: done };
+      const run = world.runOf(file);
+      const age = world.age(file) ?? 0;
+      if (run && !run.live && age >= quiet)
+        return { result: "stopped", line: run.finished ? `its run ${run.job} finished (${run.finished}) without an EFSIM-DONE ${job ?? ""} line` : `STOPPED: its run ${run.job}'s process is gone and the file has no EFSIM-DONE ${job ?? ""} line: start the run again (node scripts/runstate.ts --rerun)` };
+    } else if (waited >= missing) return { result: "missing", line: `no file ${file} after ${Math.round(waited / 1000)} s` };
+    const left = limit - waited;
+    if (left <= 0) {
+      const last = (text ?? "").split("\n").filter((l) => l.trim()).at(-1) ?? "";
+      return { result: "limit", line: last };
+    }
+    await world.sleep(Math.min(every, left));
+  }
+}
+
+/** `wait`'s arguments: the file, the job (optional), --limit (minutes). */
+export function waitDoneOptions(args: readonly string[]): { readonly file: string; readonly job?: string; readonly limitMs: number } {
+  const i = args.indexOf("--limit");
+  const limit = i >= 0 ? args[i + 1] : undefined;
+  const plain = args.filter((a, k) => !(i >= 0 && (k === i || k === i + 1)));
+  const unknown = plain.find((a) => a.startsWith("--"));
+  if (unknown) throw new Error(`wait: unknown option ${unknown}`);
+  const [file, job, extra] = plain;
+  if (!file || extra !== undefined) throw new Error("usage: node scripts/runstate.ts wait <output file> [job] [--limit <minutes>]");
+  const minutes = limit === undefined ? 115 : Number(limit);
+  if (!(minutes > 0)) throw new Error(`--limit ${limit}: minutes, a positive number`);
+  return { file, ...(job ? { job } : {}), limitMs: minutes * 60_000 };
+}
+
+const WAIT_EXIT = { stopped: 3, missing: 3, limit: 75 } as const;
+
 async function main(argv: string[]): Promise<number> {
   const [cmd, job, ...rest] = argv;
+  if (wantsHelp(argv)) {
+    // printSubcommandHelp answered every subcommand the header names; anything else with --help acts on nothing.
+    process.stdout.write(headerUsage(import.meta.url) + "\n");
+    return 0;
+  }
+  if (cmd === "wait") {
+    let o: ReturnType<typeof waitDoneOptions>;
+    try {
+      o = waitDoneOptions(argv.slice(1));
+    } catch (e) {
+      process.stderr.write(`runstate: ${(e as Error).message}\n`);
+      return 2;
+    }
+    process.stdout.write(`runstate: waiting for EFSIM-DONE ${o.job ?? "<any job>"} in ${o.file} (at most ${o.limitMs / 60_000} min, checked every 15 s)\n`);
+    const r = await waitDone(o.file, o.job, o);
+    process.stdout.write(`${r.result === "limit" ? `runstate: no done line after ${o.limitMs / 60_000} min; still running: call it again${r.line ? `; its last line: ${r.line.slice(0, 200)}` : ""}` : r.line}\n`);
+    process.stdout.write(`EFSIM-DONE wait ${r.result}\n`);
+    return r.result === "done" ? doneExit(r.line) : WAIT_EXIT[r.result];
+  }
   if (cmd === "--wait-ref") {
     const o = waitOptions(argv.slice(1));
     process.stdout.write(`runstate: waiting for ${o.ref} to move${o.from ? ` off ${o.from}` : ""} (at most ${o.limitMs / 60_000} min, checked every 15 s)\n`);
@@ -328,13 +456,13 @@ async function main(argv: string[]): Promise<number> {
   else if (cmd === "end" && job && rest[0]) endRun(job, rest[0]);
   else if (cmd === undefined) process.stdout.write(describeRuns().join("\n") + "\n");
   else {
-    process.stderr.write("usage: node scripts/runstate.ts [start <job> [note…] | end <job> <result> | --where [base] | --rerun | --touching [base] | --holdout-reach <ref> [base] | --wait-ref [ref] [--from <commit>] [--limit <minutes>]]\n");
+    process.stderr.write("usage: node scripts/runstate.ts [start <job> [note…] | end <job> <result> | wait <output file> [job] [--limit <minutes>] | --where [base] | --rerun | --touching [base] | --holdout-reach <ref> [base] | --wait-ref [ref] [--from <commit>] [--limit <minutes>]]\n");
     return 2;
   }
   return 0;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
+  if (printSubcommandHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
   void main(process.argv.slice(2)).then((c) => (process.exitCode = c));
 }

@@ -236,7 +236,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   log's direction against the snapshots committed at HEAD. Nothing tracked
   is written; hold-outs only count. `--with <op>` / `--enemy <id>` (the
   logs against an enemy, its id or part of it: a stage or enemy change's
-  first answer, round 31) / `--logs <ids>` measure
+  first answer, round 31; every hold-out too, round 66) / `--logs <ids>` measure
   a selection (the rest keep the reference's entries; an id part matches
   an id's start first, as the docs' four-digit ids mean), `--changed
   placement` only the logs whose placed casts differ from the reference
@@ -291,7 +291,15 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   two commits' code in one exclusive ticket (its copies made before it
   queues); `--keep-output <dir>` keeps each run's output
   (`<name>-<k>.log`), a stderr line marks each run's start and end, and
-  it ends `EFSIM-DONE bench pass|fail|killed`.
+  it ends `EFSIM-DONE bench pass|fail|killed`. Its ticket expects runs ×
+  the sum of its commands' recorded runs (testlock.ts commandMs: `npx
+  vitest run` the suites' medians), 10 min a run for a command never
+  recorded, said at queue time, `--expect <min>` declaring another (round
+  66, the round-65-speed report point 1 and the round-65-test-time report
+  point 1: a 74-minute bench of five suite runs was estimated at 7 min,
+  every bench's shared median); `--status` shows its run (`at [tree-test
+  1/2]`). An exclusive ticket stops the side lane too: a bench of whole
+  suites is better one ticket per pair.
 - **Which hits moved:** `--hits` lists, for each development log whose
   entry moved, the hits whose verdict changed (time, operator, event,
   verdict and logged ÷ primary before and after): a few per kind of
@@ -630,9 +638,22 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   measure queued now would wait and run, and this worktree's own tickets
   (round 31, the round-32-kay report point 4: four measures queued at once
   each waited for all the others; one `--split commits` or one `--variant`
-  run of several variants waits once). Wrap each job on
+  run of several variants waits once). A premerge, test suite or
+  exclusive job that claims the main lane while a short job runs in the
+  side lane is "claimed …, not running yet: waiting for the side lane:
+  <that job>" until it ends; its run time counts from its start
+  (Ticket.running), and the queue's play-forward starts it at the short
+  job's expected end (round 66, the round-65-test-time report point 2: a
+  suite read "holding for 16 min" behind an overdue measure, and looked
+  hung). Wrap each job on
   its own, never a batch script, and never in `timeout` (the wait counts
-  against it): background mode with the Bash tool's own limit.
+  against it): background mode with the Bash tool's own limit. A zmdlogs
+  view that takes the lock itself (packages/cli/src/viewlock.ts) runs as
+  a new CLI process when its turn comes, so it reads the tree then: a fix
+  made while it waits needs no requeue (round 66, the round-65-unaided
+  report point 1: three requeues, an hour of queue each, on the belief
+  that it kept its queue-time code); under with-lock it takes no ticket
+  of its own.
 - **Limits** (round 5: runs killed in the queue before doing any work):
   the Bash tool's background limit starts with the command, so the queue's
   wait counts. Start every locked job (measure, smoke, snapshots, team-ab,
@@ -812,6 +833,19 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   which code, finished or interrupted by a restart). Wait for your job's
   own name, since a script around several jobs prints several lines:
   `until grep -qE '^EFSIM-DONE measure ' <log>; do sleep 15; done`.
+  **The waiting rule** (round 66, the round-64-lint-premerge report
+  point 3, the round-64-measure-identity report point 7, the
+  round-64-paperwork report point 6: a premerge or snapshots:update in
+  the lock's queue outlived Monitor's 30 minutes, re-armed by hand each
+  time): a job started in the Bash tool's background mode wakes you with
+  its own completion notice, so waiting on it needs nothing more. A run
+  whose notice you won't get (started before a summary, or a with-lock
+  job inside another), or a done line you want before the process ends:
+  `node scripts/runstate.ts wait <output file> <job>` in background mode
+  with the 2 h limit, its own end the wake-up (exit 0 pass, 1 another
+  done line, 3 a STOPPED run or no file, 75 its limit, 115 min: start it
+  again); in the foreground `--limit 9`. Monitor only for a wait sure to
+  end within 30 minutes (no lock queue ahead).
 - **A test that a child is gone** reads `/proc/<pid>/status`'s `State`
   (`Z`, a zombie, counts as gone), not `process.kill(pid, 0)`, which a
   zombie passes: this container's init reaps orphans about a second late,
@@ -985,8 +1019,12 @@ never reads a hold-out's fixture for it (measure.ts `kitReachKeys`, for a
 kit-only `--base` run and a kit `--variant-patch`; tests/holdout-blindness.test.ts
 "no reach reads a hold-out's team"); measure's `--with <operator>` count of
 the hold-outs it selects is round 9's exception above, no model for a new
-one (`--enemy <id>`'s count, round 31, has its shape by the enemy fought:
-left to the lead, docs/friction-done/2026-12-05-round-48.md).
+one. `--enemy <id>` takes every hold-out whatever its enemy in the same way,
+never reading a hold-out's enemy, and prints no count of the hold-outs by
+the enemy fought (round 66, the lead's decision on the backlog-after-round-64
+point 1: round 31's count told how many hold-outs face a boss; measure.ts
+`enemyKeys`, tests/holdout-blindness.test.ts "no selection reads a hold-out's
+enemy").
 
 How a tool tells a hold-out (round 19, round 18's own report point 1): a
 hold-out has two key forms, `holdout/…` (the snapshot files, measure's

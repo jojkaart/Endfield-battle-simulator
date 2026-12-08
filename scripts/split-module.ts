@@ -1,6 +1,7 @@
 // Splits a TypeScript module by top-level statement into several (a move only; round 14's own report point 1: the
 // buffreplay.ts split took about forty minutes of scratch tooling, the move itself one run). Each new file gets the
-// original's import block, imports of the sibling names it references (types as `import type`), and its statements in
+// original's import declarations (a statement among them stays a body statement; a file that would declare a name more
+// often than the original is refused: round 66), imports of the sibling names it references (types as `import type`), and its statements in
 // their original order; a name another file reads gets `export`. The original keeps the rest and imports what it reads
 // from the new files. Then every importer of the original in packages/, scripts/ and tests/ imports each name from
 // where it went (an `export * from` of the original in an index gains one of each new file), unused imports are pruned
@@ -149,7 +150,10 @@ export function splitPlan(sourceName: string, source: string, targets: Readonly<
   const sf = ts.createSourceFile(sourceName, source, ts.ScriptTarget.Latest, true);
   const imports = sf.statements.filter(ts.isImportDeclaration);
   const stmts = sf.statements.filter((s) => !ts.isImportDeclaration(s));
-  const importText = imports.length ? source.slice((imports[0] as ts.Statement).getStart(), (imports.at(-1) as ts.Statement).getEnd()) : "";
+  // The import declarations alone: a statement between two of them (measure.ts's `type DecisionCounts` among its
+  // imports) is a statement of the body, never copied with the block into every new file (round 66, the
+  // round-64-measure-identity report point 6: the split declared it twice in the original and once in the new file).
+  const importText = imports.map((d, i) => source.slice(i === 0 ? d.getStart() : d.getFullStart(), d.getEnd())).join("");
   const head = imports.length ? source.slice(0, (imports[0] as ts.Statement).getStart()).trimEnd() : "";
   const wanted = new Map<string, string>();
   for (const [f, ns] of Object.entries(targets)) for (const n of ns) wanted.set(n, f);
@@ -263,6 +267,15 @@ export function splitPlan(sourceName: string, source: string, targets: Readonly<
     const block = [imported, ...own].filter(Boolean).join("\n");
     texts.set(f, `${top ? `${top}\n\n` : ""}${block ? `${block}\n\n` : ""}${(body.get(f) as string[]).join("").replace(/^\n+/, "")}\n`);
   }
+  // No file may declare a name more often than the original did (overloads and a value beside its type are counted
+  // in both): the move would no longer typecheck (round 66, the round-64-measure-identity report point 6).
+  const declCount = (name: string, text: string) => {
+    const counts = new Map<string, number>();
+    for (const s of ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true).statements) if (!ts.isImportDeclaration(s)) for (const n of namesOf(s)) counts.set(n, (counts.get(n) ?? 0) + 1);
+    return counts;
+  };
+  const inSource = declCount(sourceName, source);
+  for (const [f, t] of texts) for (const [n, k] of declCount(f, t)) if (k > (inSource.get(n) ?? 0)) throw new Error(`split-module: ${f} would declare ${n} ${k} times (the original ${inSource.get(n) ?? 0}): a statement among the imports? Move it below them first, or name it in --copy`);
   const planFiles = new Map(files.map((f) => [f, { names: [...home].filter(([, g]) => g === f).map(([n]) => n), imports: new Map([...(sibling.get(f) as Map<string, Set<string>>)].map(([g, s]) => [g, [...s].sort()])) }]));
   const cycles: string[] = [];
   for (const [f, p] of planFiles) for (const g of p.imports.keys()) if (f < g && planFiles.get(g)?.imports.has(f)) cycles.push(`${f} and ${g} import each other (${p.imports.get(g)?.join(", ")} / ${planFiles.get(g)?.imports.get(f)?.join(", ")})`);

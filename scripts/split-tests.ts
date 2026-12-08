@@ -16,6 +16,14 @@
 //   (test-inputs, lead-files) see it before the commit. A destination under tests/slow/ runs under `npm run
 //   test:logs` (vitest.logs.config.ts), not `npm test`. Afterwards: `npx tsc --noEmit`, `npm run lint:changed` and
 //   the two files' tests (`npx vitest run <src> <dest>`, `--config vitest.logs.config.ts` for tests/slow/).
+//
+// It ends by listing every line outside the two files that cites the source by its file name (docs, packages, scripts,
+// tests, CLAUDE.md, README.md; the journal, the friction reports, docs/tried/, fixtures and snapshots left out), each
+// with the registry test that reads that file where scripts/registry-checks.ts names one (round 66, the
+// round-65-test-time-friction report point 3: docs/design/assumptions.md's kit assumptions index cited a split file and
+// tests/engine-assumptions.test.ts failed 20 minutes on). And it warns when the moved tests leave smoke's set
+// (scripts/smoke.ts inSmoke: SMOKE_FILES, SMOKE_SLOW; the round-65-test-time-friction report point 4: the loop
+// searches' checks moved into tests/slow/ left a plain smoke with no signal).
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -23,6 +31,8 @@ import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { pruneUnused } from "./prune-unused.ts";
+import { registryChecks } from "./registry-checks.ts";
+import { inSmoke, SMOKE_SLOW } from "./smoke.ts";
 import { dirtyAgainstHead, dirtyRefusal, rewritePaths } from "./split-module.ts";
 import { printHelp } from "./usage.ts";
 
@@ -178,6 +188,43 @@ export function splitTests(srcPath: string, source: string, destPath: string, ti
   return { source: src, dest, moved, unmatched: titles.filter((t) => !matched.has(t)), locationReads };
 }
 
+/** A line citing a file (citationsOf), with the registry tests that read the citing file. */
+export interface Citation {
+  readonly file: string;
+  readonly line: number;
+  readonly text: string;
+  readonly checkedBy: readonly string[];
+}
+
+/** Where a citation of a moved test file is history or data, not a registry: never searched. */
+export const CITATION_SKIPS = [":!docs/journal", ":!docs/journal.md", ":!docs/friction", ":!docs/friction-done", ":!docs/tried", ":!fixtures", ":!tests/snapshots", ":!tests/slow/pending-costs.json", ":!*holdout*"] as const;
+
+/**
+ * The lines citing `src` (a repository path) by its file name outside it and `others`, from `grepLines` (`git grep -n`'s
+ * `<file>:<line>:<text>` lines), each with the registry tests naming the citing file itself (registryChecks; `read`
+ * gives a file's text for a `citedIn` check).
+ */
+export function citationsOf(src: string, others: readonly string[], grepLines: readonly string[], read: (file: string) => string | undefined): Citation[] {
+  const name = src.slice(src.lastIndexOf("/") + 1);
+  const out: Citation[] = [];
+  for (const l of grepLines) {
+    const m = /^([^:]+):(\d+):(.*)$/.exec(l);
+    if (!m || m[1] === src || others.includes(m[1] as string) || !(m[3] as string).includes(name)) continue;
+    const file = m[1] as string;
+    // The registries that name the file itself (a folder's scans read it for other reasons).
+    const checkedBy = registryChecks([file], [], () => [], read).filter((c) => c.files.includes(file)).map((c) => (c.names === "." ? c.test : `${c.test} -t ${JSON.stringify(c.names)}`));
+    out.push({ file, line: Number(m[2]), text: (m[3] as string).trim(), checkedBy });
+  }
+  return out;
+}
+
+/** The warning when the moved tests leave smoke's set (smoke.ts inSmoke and SMOKE_SLOW), else null. */
+export function smokeWarning(src: string, dest: string): string | null {
+  if (!inSmoke(src) || inSmoke(dest)) return null;
+  if ((SMOKE_SLOW as readonly string[]).includes(dest)) return `smoke: ${dest} is in SMOKE_SLOW, which a plain smoke runs under SMOKE_SLOW_PLAIN's -t filter: check that the moved titles pass it (scripts/smoke.ts)`;
+  return `smoke: the moved tests leave a plain smoke (${src} is in its set, ${dest} isn't): add ${dest} to scripts/smoke.ts SMOKE_FILES, or SMOKE_SLOW with SMOKE_SLOW_PLAIN, if smoke should keep them`;
+}
+
 function main(argv: readonly string[]): number {
   const src = argv[0];
   const at = argv.indexOf("--to");
@@ -212,6 +259,14 @@ function main(argv: readonly string[]): number {
   }
   for (const l of plan.locationReads) say(`look: the new file reads its own location: ${l}`);
   if (relative(ROOT, destPath).startsWith("tests/slow/")) say("note: tests/slow/ runs under npm run test:logs (vitest.logs.config.ts), not npm test");
+  const smoke = smokeWarning(relative(ROOT, srcPath), relative(ROOT, destPath));
+  if (smoke) say(`warning: ${smoke}`);
+  const srcRel = relative(ROOT, srcPath);
+  const grep = spawnSync("git", ["grep", "-n", "-F", "-e", srcRel.slice(srcRel.lastIndexOf("/") + 1), "--", ".", ...CITATION_SKIPS], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 });
+  const read = (f: string) => (existsSync(resolve(ROOT, f)) ? readFileSync(resolve(ROOT, f), "utf8") : undefined);
+  const cites = citationsOf(srcRel, [relative(ROOT, destPath)], grep.stdout.split("\n"), read);
+  for (const c of cites) say(`cites: ${c.file}:${c.line}: ${c.text.slice(0, 140)}${c.checkedBy.length ? `   (checked by ${c.checkedBy.join(", ")})` : ""}`);
+  if (cites.length) say(`split-tests: ${cites.length} line(s) cite ${srcRel} by name: point each at the file that now holds what it cites, and run the tests named`);
   if (argv.includes("--dry-run")) return 0;
   const refusal = argv.includes("--dirty") ? null : dirtyRefusal("split-tests", dirtyAgainstHead(ROOT, [relative(ROOT, srcPath)]));
   if (refusal) {

@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VitestReport } from "../scripts/premerge.ts";
 import { describe, expect, it } from "vitest";
-import { changedLines, keyReach, keyReasons, NOT_SCANS, registeredScan, SCAN_LISTS, SCAN_PACKAGES_FOLDER, snapshotListing, snapshotReads, unregisteredScan, type InputKey } from "../scripts/test-inputs.ts";
-import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namesWord, pathReaders, relatedTests, runCommands, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, type Tree } from "../scripts/test-inputs.ts";
-import { REGISTRY_CHECKS, registryChecks } from "../scripts/lint-changed.ts";
+import { changedLines, keyReach, keyReasons, NOT_SCANS, registeredScan, SCAN_FOLDER_LITERALS, SCAN_LISTS, snapshotListing, snapshotReads, unregisteredScan, type InputKey } from "../scripts/test-inputs.ts";
+import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namedTestsOf, namesInCode, namesWord, reachesAllLines, tooCommonLine, pathReaders, relatedTests, runCommands, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, type Tree } from "../scripts/test-inputs.ts";
+import { REGISTRY_CHECKS, registryChecks } from "../scripts/registry-checks.ts";
 import { exampleReadersOf, failedFiles, inSmoke, keptMovedLines, keptMoves, movedFromLines, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
 import { nearestKept, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
 
@@ -25,6 +25,24 @@ const LIB = {
 };
 
 describe("test-inputs: the closure", () => {
+  // Round 66 (the round-64-check-links-friction report point 1): through which files a test reaches a source.
+  it("gives the shortest import path to a source, from the test or from a file every test loads, and the sources every test reaches", () => {
+    const t = tree({
+      ...LIB,
+      "vitest.shared.ts": 'import { setup } from "./scripts/setup.ts";\nsetup();\n',
+      "scripts/setup.ts": 'import { help } from "./usage.ts";\nexport function setup() {}\nif (0) help();\n',
+      "scripts/usage.ts": "export function help() {}\n",
+      "tests/one.test.ts": 'import { x } from "../packages/x/src/index.ts";\n',
+      "tests/two.test.ts": 'import { y } from "../packages/x/src/index.ts";\n',
+    });
+    const g = new ImportGraph(t);
+    expect(g.chain("tests/one.test.ts", "packages/x/src/a.ts")).toEqual(["tests/one.test.ts", "packages/x/src/a.ts"]);
+    expect(g.chain("tests/one.test.ts", "scripts/usage.ts")).toEqual(["vitest.shared.ts", "scripts/setup.ts", "scripts/usage.ts"]);
+    expect(g.chain("tests/one.test.ts", "packages/x/src/c.ts")).toBeUndefined();
+    const tests = ["tests/one.test.ts", "tests/two.test.ts"];
+    expect(reachesAllLines(g, tests, ["scripts/usage.ts", "packages/x/src/a.ts"])).toEqual(["reaches all 2: scripts/usage.ts: the whole suite reruns for it; chain: vitest.shared.ts → scripts/setup.ts → scripts/usage.ts"]);
+  });
+
   it("follows a named import through a barrel to the declaring file alone", () => {
     const t = tree({ ...LIB, "tests/one.test.ts": 'import { x } from "../packages/x/src/index.ts";\n' });
     const c = new ImportGraph(t).closure("tests/one.test.ts");
@@ -217,6 +235,27 @@ describe("the tests that name a change", () => {
     expect(namesWord("castCooldownsOf(x)", "castCooldowns")).toBe(false);
     expect(namesWord('assume: { "combo-window-cooldown": "open" }', "combo-window-cooldown")).toBe(true);
     expect(namesWord('"combo-window-cooldown-2"', "combo-window-cooldown")).toBe(false);
+    // Round 66 (the round-64-lint-premerge-friction report point 2): code uses only, a plain word never in prose.
+    expect(namesInCode("// where it goes\nit(\"says where\", () => {});", "where")).toBe(false);
+    expect(namesInCode("const w = where(x);", "where")).toBe(true);
+    expect(namesInCode("// castCooldowns\nconst s = `castCooldowns: ${x}`;", "castCooldowns")).toBe(true);
+    expect(namesInCode("// castCooldowns only here", "castCooldowns")).toBe(false);
+    expect(namesInCode('assume: { "combo-window-cooldown": "open" }', "combo-window-cooldown")).toBe(true);
+  });
+
+  it("leaves a name more than TOO_COMMON_TESTS test files use without importing it to those importing it", () => {
+    const zz = "export function where() { return 1; }\n";
+    const loose = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`tests/t${i}.test.ts`, 'import { y } from "../scripts/yy-r66.ts";\nconst where = y;\n']));
+    const files: Record<string, string> = { "scripts/zz-r66.ts": zz, "scripts/yy-r66.ts": 'import { where } from "./zz-r66.ts";\nexport const y = where;\n', ...loose, "tests/imp.test.ts": 'import { where } from "../scripts/zz-r66.ts";\nwhere();\n' };
+    const t = tree(files);
+    const r = namedTestsOf(["scripts/zz-r66.ts"], "HEAD", (f) => files[f] ?? "", (f) => files[f] ?? "", t);
+    expect(r.names).toEqual(["where"]);
+    expect(r.common).toEqual([{ name: "where", files: 10 }]);
+    expect(r.named).toEqual(["tests/imp.test.ts"]);
+    expect(tooCommonLine(r.common)).toBe("too common: where (10 files): left to the test files importing it");
+    // At the limit a name still picks every file using it.
+    const few = Object.fromEntries(Object.entries(files).filter(([p]) => !/t[89]\.test/.test(p)));
+    expect(namedTestsOf(["scripts/zz-r66.ts"], "HEAD", (f) => few[f] ?? "", (f) => few[f] ?? "", tree(few)).named).toHaveLength(9);
   });
 
   it("splits the related tests into the named ones and the rest, and says the suites' commands apart", () => {
@@ -384,21 +423,22 @@ describe("smoke: the logs a kept measure of its code moved (keptMoves)", () => {
 
 // Round 60 (the round-59-cooldowns report point 1): tests/stops-source.test.ts lists packages/logs/src and counts
 // `.slowdowns` reads as text, so no import reached it from a changed file, and it failed only in premerge.
-describe("the source-scan tests' registry (lint-changed.ts REGISTRY_CHECKS, test-inputs.ts SOURCE_SCANS)", () => {
+describe("the source-scan tests' registry (registry-checks.ts REGISTRY_CHECKS, test-inputs.ts SOURCE_SCANS)", () => {
   // The match itself (SCAN_LISTS, SCAN_PACKAGES_FOLDER, NOT_SCANS) is scripts/test-inputs.ts's since round 64 (the
   // round-62-guards-paperwork report point 2): lint:changed runs it on each changed test file (unregisteredScan).
-  it("registers every test that lists a packages/ folder and reads it as text, with the tree it reads", () => {
+  it("registers every test that lists a packages/ or scripts/ folder and reads it as text, with the tree it reads", () => {
     const root = join(import.meta.dirname, "..");
     const tests = [...readdirSync(join(root, "tests")).map((f) => `tests/${f}`), ...readdirSync(join(root, "tests/slow")).map((f) => `tests/slow/${f}`)].filter((f) => f.endsWith(".test.ts")).sort();
-    const scans = tests.filter((f) => {
-      const text = readFileSync(join(root, f), "utf8");
-      return SCAN_LISTS.test(text) && SCAN_PACKAGES_FOLDER.test(text);
-    });
-    expect(scans.length).toBeGreaterThan(8);
+    const texts = new Map(tests.map((f) => [f, readFileSync(join(root, f), "utf8")]));
+    const scansOf = (re: RegExp) => tests.filter((f) => SCAN_LISTS.test(texts.get(f) as string) && re.test(texts.get(f) as string));
+    const [packages, scripts] = SCAN_FOLDER_LITERALS.map((s) => scansOf(s.re));
+    expect(packages?.length).toBeGreaterThan(8);
+    expect(scripts).toEqual(expect.arrayContaining(["tests/measure-importers.test.ts", "tests/script-help.test.ts"]));
     // A whole-file or `scan` entry (SOURCE_SCANS), or one run for a file added there (lead-files' family check).
-    const unregistered = scans.filter((f) => !NOT_SCANS[f] && !registeredScan(f));
-    expect(unregistered, "a test that lists a packages/ folder and reads its files: add it to scripts/lint-changed.ts REGISTRY_CHECKS with the trees it reads (names \".\", or `scan: true` beside a test name), so lint:changed and test-inputs.ts --related run it on a change there; or to scripts/test-inputs.ts NOT_SCANS with why").toEqual([]);
-    expect(Object.keys(NOT_SCANS).filter((f) => !scans.includes(f)), "a NOT_SCANS entry that no longer lists a packages/ folder").toEqual([]);
+    const unregistered = SCAN_FOLDER_LITERALS.flatMap((s) => scansOf(s.re).filter((f) => !NOT_SCANS[f] && !registeredScan(f, undefined, undefined, s.top)).map((f) => `${f} (${s.top}/)`));
+    expect(unregistered, "a test that lists a packages/ or scripts/ folder and reads its files: add it to scripts/registry-checks.ts REGISTRY_CHECKS with the trees it reads (names \".\", or `scan: true` beside a test name), so lint:changed and test-inputs.ts --related run it on a change there; or to scripts/test-inputs.ts NOT_SCANS with why").toEqual([]);
+    const all = new Set(SCAN_FOLDER_LITERALS.flatMap((s) => scansOf(s.re)));
+    expect(Object.keys(NOT_SCANS).filter((f) => !all.has(f)), "a NOT_SCANS entry that no longer lists a packages/ or scripts/ folder").toEqual([]);
   });
 
   it("names the lines of an unregistered scan in a changed test file, as lint:changed prints it", () => {
@@ -407,6 +447,11 @@ describe("the source-scan tests' registry (lint-changed.ts REGISTRY_CHECKS, test
     expect(unregisteredScan("tests/new.test.ts", fake.replace("\"packages/logs\"", "\"packages/logs/x.ts\""))).toBeUndefined();
     expect(unregisteredScan("tests/stops-source.test.ts", fake)).toBeUndefined();
     expect(unregisteredScan("tests/test-inputs.test.ts", fake)).toBeUndefined();
+    // A scripts/ folder too (round 66): registered for packages/ only isn't registered for it.
+    const scripts = fake.replace("\"packages/logs\"", "\"scripts\"");
+    expect(unregisteredScan("tests/new.test.ts", scripts)).toMatch(/names a scripts\/ folder \(tests\/new\.test\.ts:3: /);
+    expect(unregisteredScan("tests/stops-source.test.ts", scripts)).toMatch(/names a scripts\/ folder/);
+    expect(unregisteredScan("tests/measure-importers.test.ts", scripts)).toBeUndefined();
   });
 
   it("runs the scan of a changed tree, and keys the scan test by it", () => {

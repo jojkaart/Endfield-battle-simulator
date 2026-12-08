@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { agentMap, agentOrder, agentsOf, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, fromFlags, isPaperwork, mergeAgent, subjectOf, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
+import { agentMap, agentOrder, agentsOf, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, fromFlags, isPaperwork, mergeAgent, movedLinks, reportSlug, subjectOf, summaryDraft, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
 
 const report = ["# A report (2026-11-23)", "", "Task: x.", "", "## 1. First thing.", "", "- **What happened:** a.", "- **From:** round 4.", "", "## 2. Second", "- **What happened:** b.", "", "## What worked well", "", "Fine."].join("\n");
 
@@ -139,6 +139,46 @@ describe("friction.ts outcomes --backlog (round 10's own report point 2)", () =>
     expect([...commitsNaming("docs/friction/2026-12-02-round-31-arcane.md", log)]).toEqual([]);
     expect([...commitsNaming("docs/friction/2026-12-02-round-29-friction.md", log)]).toEqual([]);
     expect([...commitsNaming("docs/friction/2026-12-02-round-30-friction.md", log)]).toEqual([[3, ["ddd4444"]]]);
+  });
+});
+
+// Round 66 (the round-64-paperwork report points 1, 2 and 5): the summary's mechanical half drafted, and the links the
+// reports' move breaks named before the git mv.
+describe("friction.ts summary's whole draft and move-links (round 66)", () => {
+  const report = "docs/friction/2026-12-08-round-64-paperwork-friction.md";
+  const log: CommitRow[] = [{ hash: "eee0001", message: "friction.ts: x (the round-64-paperwork report point 5)", agent: "agent E", files: ["scripts/friction.ts"] }];
+  const backlog = ["# Backlog", "", "## 1. Old one", "", "- **From:** backlog after round 62, point 2.", "", "## 2. New one", "", "- **From:** 2026-12-08-round-64-paperwork-friction.md point 6 (the waiting rule); round-65-x.md point 1."].join("\n");
+
+  it("drafts the reports read, every point to group, a check line per agent and what's left", () => {
+    const out = summaryDraft([{ name: report, text: "## 1. One\n## 5. Five." }], log, { agents: agentMap("wt-e=E"), backlog: { name: "docs/friction/2026-12-09-backlog-after-round-66.md", text: backlog } });
+    expect(out).toContain("## Reports read\n\n- 2026-12-08-round-64-paperwork-friction.md (2 points)");
+    expect(out).toContain("- the round-64-paperwork point 1: One\n- the round-64-paperwork point 5: Five\n");
+    expect(out).toContain("  - eee0001: friction.ts: x (round-64-paperwork point 5)");
+    expect(out).toMatch(/## How behaviour was checked\n\n- agent E \(wt-e\): snapshots:update: .*premerge: .*identity: /);
+    expect(out).toContain("## What's left (2026-12-09-backlog-after-round-66.md)\n\n- point 1: Old one (carried from an earlier backlog)\n- point 2: New one (from 2026-12-08-round-64-paperwork-friction.md point 6 (the waiting rule))");
+    // Without --agents, the agents the range's merges name.
+    expect(summaryDraft([{ name: report, text: "## 5. Five" }], log)).toMatch(/- agent E: snapshots:update/);
+  });
+
+  it("names a `…-friction.md` report by its short slug too, a round's own report keeping its name", () => {
+    expect(reportSlug(report)).toBe("round-64-paperwork");
+    expect(reportSlug("docs/friction/2026-12-02-round-29-friction.md")).toBe("round-29-friction");
+    const msgs = [{ hash: "f1", message: "x (the round-64-paperwork report point 2)" }, { hash: "f2", message: "y (the round-64-paperwork-friction report points 3 and 4)" }];
+    expect([...commitsNaming(report, msgs)]).toEqual([[2, ["f1"]], [3, ["f2"]], [4, ["f2"]]]);
+  });
+
+  it("names the links a move breaks: into a moved file, and a moved file's own link to one left behind", () => {
+    const moves = new Map([["docs/friction/a.md", "docs/friction-done/a.md"]]);
+    const files = [
+      { path: "docs/roadmap.md", text: "See [the backlog](friction/a.md#2-x) and [the README](friction/README.md).\n```\n[code](friction/a.md)\n```\nAnd `[inline](friction/a.md)`." },
+      { path: "docs/friction/a.md", text: "Per [the README](README.md); [done](../friction-done/README.md); [web](https://x.y/a.md)." },
+      { path: "docs/journal/e.md", text: "[a](../friction/a.md)" },
+    ];
+    expect(movedLinks(files, moves)).toEqual([
+      { file: "docs/roadmap.md", line: 1, target: "friction/a.md#2-x", after: "friction-done/a.md#2-x" },
+      { file: "docs/friction/a.md", line: 1, target: "README.md", after: "../friction/README.md" },
+      { file: "docs/journal/e.md", line: 1, target: "../friction/a.md", after: "../friction-done/a.md" },
+    ]);
   });
 });
 

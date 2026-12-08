@@ -22,10 +22,19 @@
 //     reworded by hand). Edit the draft; it is no outcome yet. A paperwork commit (one that changes only
 //     docs/for-the-lead/, the journal, the roadmap or docs/friction*/: isPaperwork) is left out of a point another
 //     commit names (round 64, the round-62-guards-paperwork report point 3).
-//   node scripts/friction.ts summary <report.md…> --commits <base>..HEAD [--agents <branch>=<letter>,…]
-//     the round summary's "What changed" first draft from the same rows: per agent (by letter), a line per commit
-//     that names a point, "<hash>: <subject> (<report slug> point n, …)" (round 60, the same report point; round 64,
-//     the round-62-guards-paperwork report point 3: one line per commit, the paperwork left out as above).
+//   node scripts/friction.ts summary <report.md…> --commits <base>..HEAD [--agents <branch>=<letter>,…] [--backlog <new backlog.md>]
+//     the round summary's first draft (summaryDraft): "Reports read" from the reports given; every point as "the <slug>
+//     point n: <title>" under "Common causes", to group into causes (round 66, the round-64-paperwork report point 5);
+//     "What changed" from the same rows as outcomes: per agent (by letter), a line per commit that names a point,
+//     "<hash>: <subject> (<report slug> point n, …)" (round 60, the same report point; round 64, the
+//     round-62-guards-paperwork report point 3: one line per commit, the paperwork left out as above); "How behaviour
+//     was checked", a line per --agents letter to fill from its hand-back's final checks (round 66, the
+//     round-64-paperwork report point 1); with --backlog, "What's left": each of its points, with the From entries
+//     naming this round's reports.
+//   node scripts/friction.ts move-links <report.md…> [--to <dir>]
+//     the relative links that moving the reports to <dir> (default docs/friction-done) breaks, each with the target
+//     that resolves after the move: run it before the git mv, and fix them in the move's commit (round 66, the
+//     round-64-paperwork report point 2: docs/roadmap.md links the open backlog, found by check-links after the move).
 //   node scripts/friction.ts carry <backlog.md> <n,…> [--start <k>] [--label "<this backlog's name>"]
 //                                  [--from-add <n>="<file> point k (…)"]…
 //                                  [--lists [--park <n,…>] [--drop <words>]… [--close-part "<words>"="<sentence>"]…]
@@ -74,9 +83,10 @@
 
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { markdownFiles } from "./check-links.ts";
 import { checkFilesLine } from "./lead-files.ts";
 import { printSubcommandHelp } from "./usage.ts";
 
@@ -191,17 +201,32 @@ export function outcomeSkeleton(text: string, round: number, backlog?: { readonl
 }
 
 /**
+ * A report's slug, as briefs, commits and summaries name it: its file name without the date and `.md`, and without a
+ * trailing "-friction" unless that is all after the round ("round-64-paperwork" for
+ * 2026-12-08-round-64-paperwork-friction.md; a round's own report `round-29-friction` keeps it).
+ */
+export function reportSlug(name: string): string {
+  const slug = basename(name).replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/\.md$/, "");
+  return /^round-\d+-friction$/.test(slug) ? slug : slug.replace(/-friction$/, "");
+}
+
+/**
  * How commit messages name a report (round 30, round 29's own report point 3: every "done (<commit>)" of an outcome
  * was a hash looked up by hand): by its file name, or by its slug, the file name without the date and `.md`, hyphens
  * or spaces between its words ("the round-31-arcane report point 2", "round 31 arcane point 2"); a round's own report
  * (`…-round-N-friction.md`) also as "round N's own report"; a backlog (`…-backlog-after-round-N.md`) also as "backlog
- * after round N". Then "point(s)" and its numbers ("points 1 and 3", "points 2, 4").
+ * after round N". Then "point(s)" and its numbers ("points 1 and 3", "points 2, 4"). A report named
+ * `…-<words>-friction.md` is also named by its short slug (reportSlug: "the round-64-paperwork report point 2" for
+ * 2026-12-08-round-64-paperwork-friction.md; round 66, whose briefs named round 64's reports so).
  */
 export function reportMention(report: string): RegExp {
   const file = basename(report);
   const slug = file.replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/\.md$/, "");
   const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const names = [esc(file), slug.split("-").map(esc).join("[- ]")];
+  const words = (s: string) => s.split("-").map(esc).join("[- ]");
+  const short = reportSlug(report);
+  // The longer name first: the regex's alternation takes the first that matches.
+  const names = [esc(file), words(slug), ...(short !== slug ? [words(short)] : [])];
   const own = /^round-(\d+)-friction$/.exec(slug);
   if (own) names.push(`round[- ]${own[1]}'s own`);
   return new RegExp(`(?:${names.join("|")})(?:'s)?(?:\\s+report)?,?\\s+points?\\s+(\\d+(?:\\s*(?:,|and|&)\\s*\\d+)*)`, "gi");
@@ -392,7 +417,7 @@ export function agentOrder(a: string | undefined, b: string | undefined): number
 export function changeSummary(reports: readonly { readonly name: string; readonly text: string }[], log: readonly CommitRow[]): string {
   const refs = new Map<CommitRow, string[]>();
   for (const r of reports) {
-    const slug = basename(r.name).replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/\.md$/, "");
+    const slug = reportSlug(r.name);
     const named = commitRowsNaming(r.name, log);
     for (const p of points(r.text)) for (const c of named.get(p.n) ?? []) refs.set(c, [...(refs.get(c) ?? []), `${slug} point ${p.n}`]);
   }
@@ -402,6 +427,93 @@ export function changeSummary(reports: readonly { readonly name: string; readonl
   return agents
     .flatMap((a) => [`- **${a ?? "(no agent's merge)"}**:`, ...commits.filter((c) => c.agent === a).map((c) => `  - ${c.hash}: ${doneText([{ hash: c.hash, message: c.message }])} (${(refs.get(c) as string[]).join(", ")})`)])
     .join("\n");
+}
+
+/** A point's **From:** paragraph as one line (its continuation lines joined), or null where it has none. */
+export function fromLine(p: Point): string | null {
+  const at = p.body.findIndex((l) => /^- \*\*From:\*\* /.test(l));
+  if (at < 0) return null;
+  let text = (p.body[at] as string).replace(/^- \*\*From:\*\* /, "");
+  for (let i = at + 1; i < p.body.length && /^ {2}\S/.test(p.body[i] as string); i++) text += ` ${(p.body[i] as string).trim()}`;
+  return text;
+}
+
+/**
+ * The whole round summary's first draft (round 66, the round-64-paperwork report points 1 and 5: "Reports read", the
+ * grouping of causes and "What's left" were by hand from the report titles and the new backlog's From lines, and "How
+ * behaviour was checked" was pieced together from four places): "Reports read" from the reports given; every point as
+ * "<slug> point n: <title>" under "Common causes", to group (the grouping stays the agent's); "What changed"
+ * (changeSummary); a "How behaviour was checked" line per agent to fill from its hand-back's final checks; with
+ * `backlog`, "What's left": each of its points with the From entries naming this round's reports.
+ */
+export function summaryDraft(reports: readonly { readonly name: string; readonly text: string }[], log: readonly CommitRow[], opts: { readonly agents?: ReadonlyMap<string, string>; readonly backlog?: { readonly name: string; readonly text: string } } = {}): string {
+  const out: string[] = ["## Reports read", ""];
+  for (const r of reports) out.push(`- ${basename(r.name)} (${points(r.text).length} points)`);
+  out.push("", "## Common causes, ranked by what they cost", "", "(Group these into causes, each with its points; the points as the reports title them:)", "");
+  for (const r of reports) for (const p of points(r.text)) out.push(`- the ${reportSlug(r.name)} point ${p.n}: ${p.title.replace(/\.$/, "")}`);
+  out.push("", "## What changed (commits on the round's branches)", "", changeSummary(reports, log), "", "## How behaviour was checked", "");
+  const fromMap = [...new Set([...(opts.agents ?? new Map<string, string>()).entries()].map(([b, l]) => `agent ${l} (${b})`))];
+  const named = fromMap.length ? fromMap : [...new Set(log.flatMap((c) => (c.agent !== undefined ? [c.agent] : [])))].sort(agentOrder);
+  for (const a of named) out.push(`- ${a}: snapshots:update: (its last lines); premerge: (pass, its time); identity: (verdict, or not run) (from its hand-back's final checks)`);
+  out.push("- The lead's merge tests: (n of n files)", "- The paperwork's final snapshots:update: (its last lines); its premerge: in the hand-back (it runs at the commit that holds the journal entry)");
+  if (opts.backlog) {
+    out.push("", `## What's left (${basename(opts.backlog.name)})`, "");
+    const names = reports.flatMap((r) => reportNames(r.name));
+    for (const p of points(opts.backlog.text)) {
+      const from = fromLine(p);
+      const ours = (from ?? "").split(";").map((x) => x.trim().replace(/\.$/, "")).filter((x) => names.some((n) => x.includes(n)));
+      out.push(`- point ${p.n}: ${p.title.replace(/\.$/, "")}${ours.length ? ` (from ${ours.join("; ")})` : " (carried from an earlier backlog)"}`);
+    }
+  }
+  return out.join("\n");
+}
+
+/** A Markdown file's lines with fenced code blocks blanked and inline code cut (links there are no links). */
+function proseLines(text: string): string[] {
+  let fenced = false;
+  return text.split("\n").map((l) => {
+    if (/^\s*(```|~~~)/.test(l)) {
+      fenced = !fenced;
+      return "";
+    }
+    return fenced ? "" : l.replace(/`[^`]*`/g, "");
+  });
+}
+
+/** A relative link that a move breaks: where it is, its target now, and the target that resolves after the move. */
+export interface MovedLink {
+  readonly file: string;
+  readonly line: number;
+  readonly target: string;
+  readonly after: string;
+}
+
+/**
+ * The relative links that moving `moves` (repository path → new path) breaks (round 66, the round-64-paperwork report
+ * point 2: moving the reports broke docs/roadmap.md's link to the old backlog, found by check-links after the git mv):
+ * a link anywhere to a moved file, and a moved file's link that no longer resolves from its new folder. Each with the
+ * target that resolves after the move (an anchor kept). `files`: repository paths and their texts.
+ */
+export function movedLinks(files: readonly { readonly path: string; readonly text: string }[], moves: ReadonlyMap<string, string>): MovedLink[] {
+  const out: MovedLink[] = [];
+  const norm = (p: string) => posix.normalize(p);
+  for (const f of files) {
+    const dir = posix.dirname(f.path);
+    const newDir = posix.dirname(moves.get(f.path) ?? f.path);
+    proseLines(f.text).forEach((line, i) => {
+      for (const m of line.matchAll(/\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) {
+        const target = m[1] as string;
+        if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("#") || target.startsWith("/")) continue;
+        const [path, anchor] = target.split("#", 2) as [string, string | undefined];
+        const dest = norm(posix.join(dir, decodeURIComponent(path)));
+        const wanted = moves.get(dest) ?? dest;
+        if (norm(posix.join(newDir, decodeURIComponent(path))) === wanted) continue;
+        const rel = posix.relative(newDir, wanted) || posix.basename(wanted);
+        out.push({ file: f.path, line: i + 1, target, after: `${rel}${anchor !== undefined ? `#${anchor}` : ""}` });
+      }
+    });
+  }
+  return out;
 }
 
 /** A `## ` section's lines after its heading, up to the next `## ` heading (trailing blank lines dropped), or null. */
@@ -808,7 +920,7 @@ function main(argv: readonly string[]): number {
   const { values, positionals } = parseArgs({
     args: [...argv],
     allowPositionals: true,
-    options: { files: { type: "boolean" }, agents: { type: "string" }, split: { type: "string", multiple: true }, paperwork: { type: "string" }, commits: { type: "string" }, round: { type: "string" }, start: { type: "string" }, label: { type: "string" }, backlog: { type: "string" }, lists: { type: "boolean" }, park: { type: "string" }, drop: { type: "string", multiple: true }, unpark: { type: "string", multiple: true }, "from-add": { type: "string", multiple: true }, "close-part": { type: "string", multiple: true } },
+    options: { to: { type: "string" }, files: { type: "boolean" }, agents: { type: "string" }, split: { type: "string", multiple: true }, paperwork: { type: "string" }, commits: { type: "string" }, round: { type: "string" }, start: { type: "string" }, label: { type: "string" }, backlog: { type: "string" }, lists: { type: "boolean" }, park: { type: "string" }, drop: { type: "string", multiple: true }, unpark: { type: "string", multiple: true }, "from-add": { type: "string", multiple: true }, "close-part": { type: "string", multiple: true } },
   });
   const [cmd, ...rest] = positionals;
   if (cmd === "outcomes" && rest.length) {
@@ -824,8 +936,22 @@ function main(argv: readonly string[]): number {
   }
   if (cmd === "summary" && rest.length) {
     if (values.commits === undefined) throw new Error("summary takes --commits <base>..HEAD");
-    const log = commitLog(values.commits, agentMap(values.agents));
-    process.stdout.write(`${changeSummary(rest.map((f) => ({ name: f, text: readFileSync(f, "utf8") })), log)}\n`);
+    const agents = agentMap(values.agents);
+    const log = commitLog(values.commits, agents);
+    const backlog = values.backlog !== undefined ? { name: values.backlog, text: readFileSync(values.backlog, "utf8") } : undefined;
+    process.stdout.write(`${summaryDraft(rest.map((f) => ({ name: f, text: readFileSync(f, "utf8") })), log, { agents, ...(backlog ? { backlog } : {}) })}\n`);
+    return 0;
+  }
+  if (cmd === "move-links" && rest.length) {
+    const to = (values.to ?? "docs/friction-done").replace(/\/+$/, "");
+    const moves = new Map(rest.map((f) => {
+      const path = relative(ROOT, resolve(f)).split("\\").join("/");
+      return [path, `${to}/${basename(path)}`] as const;
+    }));
+    const files = markdownFiles(ROOT).map((path) => ({ path, text: readFileSync(join(ROOT, path), "utf8") }));
+    const broken = movedLinks(files, moves);
+    for (const b of broken) process.stdout.write(`${b.file}:${b.line}: ${b.target} → ${b.after}\n`);
+    process.stdout.write(broken.length ? `${broken.length} link(s) the move breaks: fix them in the move's commit (docs/roadmap.md's friction line links the new backlog instead; docs/friction/README.md step 5)\n` : `no link breaks by moving ${moves.size} file(s) to ${to}/\n`);
     return 0;
   }
   if (cmd === "carry" && rest.length === 2) {
@@ -879,7 +1005,7 @@ function main(argv: readonly string[]): number {
     }
     return 0;
   }
-  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] [--commits <range> [--agents <branch>=<letter>,…]] | summary <report.md…> --commits <range> [--agents …] | carry <backlog.md> <n,…> [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…> | size [<report.md…>] [--files] [--split <agent>=<report words>.<n>,…]…\n");
+  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] [--commits <range> [--agents <branch>=<letter>,…]] | summary <report.md…> --commits <range> [--agents …] [--backlog <new backlog.md>] | move-links <report.md…> [--to <dir>] | carry <backlog.md> <n,…> [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…> | size [<report.md…>] [--files] [--split <agent>=<report words>.<n>,…]…\n");
   return 2;
 }
 

@@ -90,12 +90,28 @@ export interface Ticket {
   readonly arrival: number;
   /** When it became the head and went on to take the flock (the holder from then on). */
   readonly claimed?: number;
+  /**
+   * When its run started: a premerge, test suite or exclusive job claims the main lane and then waits for the side
+   * lane's running short job (sideLaneHolders); absent before (round 66, the round-65-test-time report point 2: a
+   * tests ticket read "holding for 16 min" while vitest hadn't started behind an overdue side-lane measure). A ticket
+   * of older scripts never sets it: its claim stands for its start (startedAt).
+   */
+  readonly running?: number;
+  /** A running job's progress as it says it (bench's `[A 1/2]`: LockHold.progress), for `--status`. */
+  readonly progress?: string;
   /** The job's name for the duration history (jobLabel). */
   readonly label?: string;
   /** A long job that no short job may run beside (a timing run: with-lock --exclusive). */
   readonly exclusive?: true;
   /** Its expected run time when queued (expectedMs, ms): a quick short job goes ahead of longer ones (QUICK_MS). */
   readonly expected?: number;
+  /**
+   * `expected` is declared (with-lock --expect, bench's sum of its commands' runs): it is the estimate, not the
+   * history's median of the label (round 66, the round-65-speed report point 1 and the round-65-test-time report point
+   * 1: every bench shared the key `job:bench`, so a 74-minute bench of five suite runs was estimated at other benches'
+   * 7 min, and everything queued behind it).
+   */
+  readonly declared?: true;
   /** A short job's side-lane slot once claimed: 2 beside an overrunning short job (shortLock2), else absent (the first). */
   readonly slot?: 2;
   /**
@@ -105,6 +121,21 @@ export interface Ticket {
   readonly workers?: number;
   /** The command as its words (the waiter's own; `command` is them joined): what a re-point (repointTicket) rewrites. */
   readonly argv?: readonly string[];
+  /**
+   * What the job computes, written by the job itself (round 66, the round-64-measure-identity report point 5: a peer
+   * measure was found by parsing each ticket's command back into its code, base and readings): a measure's plain
+   * entries of every log at `code` under `assume`, and at `base` under none, its commits full; null for a job that
+   * computes no such whole set (a measure of some logs, a patched one). Absent on a ticket of older scripts: measure.ts
+   * coveringPeers then reads its command.
+   */
+  readonly answers?: TicketAnswers | null;
+}
+
+/** A ticket's whole set of plain measure entries (Ticket.answers). */
+export interface TicketAnswers {
+  readonly code: string;
+  readonly assume: Readonly<Record<string, string>>;
+  readonly base?: string;
 }
 
 /** The SINGLE_SLOTS a single-threaded job takes: its workers, one at least, every slot at most. */
@@ -228,6 +259,26 @@ export function mayGo(order: readonly Ticket[], mine: Ticket, now?: number): boo
 const takesSideLane = (t: Ticket) => t.kind === "premerge" || t.kind === "tests" || (t.kind === "job" && t.exclusive === true);
 
 /**
+ * The running short jobs a claimed ticket that takes the side lane too (a premerge, a test suite, an exclusive job)
+ * waits for before its run starts (round 66, the round-65-test-time report point 2); none for another ticket.
+ */
+export function sideLaneHolders(order: readonly Ticket[], mine: Ticket): Ticket[] {
+  if (!takesSideLane(mine)) return [];
+  return order.filter((t) => t.kind === "short" && t.claimed !== undefined && !same(t, mine));
+}
+
+/**
+ * When a ticket's run started (ms since the epoch): its `running`; a claimed ticket without one (older scripts, or the
+ * moment between its claim and its mark) its claim, unless it still waits for the side lane (sideLaneHolders): then,
+ * like a waiting ticket, undefined.
+ */
+export function startedAt(order: readonly Ticket[], t: Ticket): number | undefined {
+  if (t.running !== undefined) return t.running;
+  if (t.claimed === undefined) return undefined;
+  return sideLaneHolders(order, t).length ? undefined : t.claimed;
+}
+
+/**
  * The tickets a ticket waits for (each until it ends): those ahead of it in its lane (a single-threaded job: the
  * others ahead, and the single-threaded ones ahead past its slots; a premerge, test suite or exclusive job: the short
  * jobs ahead too), and for a short job the main-lane tickets ahead of it it can't run beside.
@@ -260,10 +311,17 @@ export function runSchedule(order: readonly Ticket[], history: readonly Past[], 
     return copy;
   });
   const ends = new Map<Ticket, number>();
+  // A claimed ticket still waiting for the side lane (round 66) starts when the running short jobs are expected to end.
+  const claimedWaiting = (t: Ticket) => t.claimed !== undefined && startedAt(tickets, t) === undefined;
   for (const t of tickets) {
-    if (t.claimed === undefined) continue;
+    if (t.claimed === undefined || claimedWaiting(t)) continue;
     starts.set(original.get(t) as Ticket, 0);
-    ends.set(t, Math.max(30_000, expectedMs(history, t) - (now - t.claimed)));
+    ends.set(t, Math.max(30_000, expectedMs(history, t) - (now - (startedAt(tickets, t) as number))));
+  }
+  for (const t of tickets.filter(claimedWaiting)) {
+    const start = Math.max(0, ...sideLaneHolders(tickets, t).map((x) => ends.get(x) ?? 0));
+    starts.set(original.get(t) as Ticket, start);
+    ends.set(t, start + expectedMs(history, t));
   }
   let clock = 0;
   for (let guard = 0; guard < 4 * order.length + 4; guard++) {
@@ -445,7 +503,8 @@ function readHistory(lock: string): Past[] {
  * A ticket's expected run time: the median of its job's last five recorded runs, else the expectation it was queued
  * with (Ticket.expected: a premerge hold's sum of its suites, LockOptions.expected), else its kind's default (ms).
  */
-export function expectedMs(history: readonly Past[], t: Pick<Ticket, "kind" | "label" | "command" | "expected">): number {
+export function expectedMs(history: readonly Past[], t: Pick<Ticket, "kind" | "label" | "command" | "expected" | "declared">): number {
+  if (t.declared && t.expected !== undefined) return t.expected;
   const key = keyOf(t);
   const runs = history.filter((p) => p.key === key).slice(-5).map((p) => p.ms).sort((a, b) => a - b);
   return runs.length ? (runs[Math.floor((runs.length - 1) / 2)] as number) : (t.expected ?? DEFAULT_MS[t.kind]);
@@ -455,6 +514,30 @@ export function expectedMs(history: readonly Past[], t: Pick<Ticket, "kind" | "l
 export function recordedMs(history: readonly Past[], key: string): number | undefined {
   const runs = history.filter((p) => p.key === key).slice(-5).map((p) => p.ms).sort((a, b) => a - b);
   return runs.length ? (runs[Math.floor((runs.length - 1) / 2)] as number) : undefined;
+}
+
+/**
+ * A shell command's job label (jobLabel) as the history keys it: its last `&&` / `;` part (after a `cd <copy> &&`),
+ * without leading `NAME=value` environment words.
+ */
+export function shellLabel(command: string): string {
+  const part = command.split(/&&|;/).at(-1) ?? command;
+  const words = part.trim().split(/\s+/).filter(Boolean);
+  while (words.length && /^[A-Za-z_]\w*=/.test(words[0] as string)) words.shift();
+  return jobLabel(words);
+}
+
+/**
+ * The median of a command's last five recorded runs under any lock kind (ms), by its shell label (shellLabel: the
+ * history's `<kind>:<label>` keys, e.g. `npx vitest run` → tests:vitest and premerge:vitest), with the keys read; null
+ * when none is recorded. bench.ts sums these for its ticket (round 66).
+ */
+export function commandMs(history: readonly Past[], command: string): { readonly ms: number; readonly keys: readonly string[]; readonly label: string } | null {
+  const label = shellLabel(command);
+  const keys = LOCK_KINDS.map((k) => `${k}:${label}`);
+  const runs = history.filter((p) => keys.includes(p.key)).slice(-5);
+  if (!runs.length) return null;
+  return { ms: median(runs.map((p) => p.ms)), keys: [...new Set(runs.map((p) => p.key))], label };
 }
 
 /** A single-threaded job expected to run less than this goes in the side lane as a short job (singleLane). */
@@ -618,9 +701,10 @@ export function describeTicket(t: Ticket): string {
   return `${t.worktree} (${t.kind}${t.kind === "single" && weightOf(t) > 1 ? ` ×${weightOf(t)} workers` : ""}${t.exclusive ? ", exclusive" : ""}: ${cmd}${commits ? `; ${commits}` : ""})`;
 }
 
-/** How long a running ticket has run past its expected time (ms; 0 while within it or not running). */
+/** How long a running ticket has run past its expected time (ms; 0 while within it or not running), from its start (Ticket.running, else its claim). */
 export function overdueMs(t: Ticket, history: readonly Past[], now: number): number {
-  return t.claimed === undefined ? 0 : Math.max(0, now - t.claimed - expectedMs(history, t));
+  const start = t.running ?? t.claimed;
+  return start === undefined ? 0 : Math.max(0, now - start - expectedMs(history, t));
 }
 
 /**
@@ -672,7 +756,8 @@ export function queueEstimate(kind: LockKind, label: string, now = Date.now(), e
  * round-63-estella-akekuri report point 4: a measure waits for a peer ticket computing its answers, and says how long).
  */
 export function ticketEndsIn(order: readonly Ticket[], t: Ticket, history: readonly Past[], now = Date.now()): number {
-  if (t.claimed !== undefined) return Math.max(30_000, expectedMs(history, t) - (now - t.claimed));
+  const began = startedAt(order, t);
+  if (began !== undefined) return Math.max(30_000, expectedMs(history, t) - (now - began));
   const start = runSchedule(order, history, now).get(t);
   return (start ?? estimateWait(order, t, history, now)) + expectedMs(history, t);
 }
@@ -737,10 +822,14 @@ export function statusLines(order: readonly Ticket[], history: readonly Past[], 
     .map((t, i) => {
       const lane = t.kind === "short" ? "side lane" : "main lane";
       const start = at(t);
+      const began = startedAt(order, t);
+      const side = sideLaneHolders(order, t);
       const state =
-        t.claimed !== undefined
-          ? `holding for ${minutes(now - t.claimed)} (expected ~${minutes(expectedMs(history, t))})${overdueMs(t, history, now) >= 60_000 ? `, overdue by ${minutes(overdueMs(t, history, now))}` : ""}${t.slot === 2 ? ", in the second side-lane slot" : ""}${overrunning(t, now) ? `; overrunning (past ${OVERRUN_FACTOR}× its expected time): the next short job may start beside it` : ""}`
-          : `waiting for ${minutes(now - t.arrival)}, ${start === Infinity ? "start not foreseen" : `starts in ~${minutes(start)}`}${overdueNote(order, t, history, now)}`;
+        t.claimed !== undefined && began === undefined
+          ? `claimed ${minutes(now - t.claimed)} ago, not running yet: waiting for the side lane: ${side.map((x) => `${describeTicket(x)}${overdueMs(x, history, now) >= 60_000 ? ` overdue by ${minutes(overdueMs(x, history, now))}` : ""}`).join(", ")}, starts in ~${minutes(start === Infinity ? 0 : start)}`
+          : t.claimed !== undefined
+            ? `holding for ${minutes(now - (began as number))} (expected ~${minutes(expectedMs(history, t))})${t.progress ? `, at ${t.progress}` : ""}${overdueMs(t, history, now) >= 60_000 ? `, overdue by ${minutes(overdueMs(t, history, now))}` : ""}${t.slot === 2 ? ", in the second side-lane slot" : ""}${overrunning(t, now) ? `; overrunning (past ${OVERRUN_FACTOR}× its expected time): the next short job may start beside it` : ""}`
+            : `waiting for ${minutes(now - t.arrival)}, ${start === Infinity ? "start not foreseen" : `starts in ~${minutes(start)}`}${overdueNote(order, t, history, now)}`;
       return `  ${i + 1}. ${describeTicket(t)}, ${lane}, ${state}, pid ${t.pid}`;
     });
 }
@@ -769,6 +858,10 @@ export interface LockOptions {
   readonly check?: () => string | null;
   /** The run's expected time when the history has none of this job (ms; Ticket.expected), e.g. a premerge hold's suites. */
   readonly expected?: number;
+  /** `expected` is the estimate whatever the history says (Ticket.declared: with-lock --expect, bench's sum). */
+  readonly declared?: boolean;
+  /** What the job computes (Ticket.answers: a measure's whole plain entries, or null). */
+  readonly answers?: TicketAnswers | null;
   /** How often holdLock runs `check` (ms; CHECK_MS by default; a test's shorter one). */
   readonly checkEveryMs?: number;
 }
@@ -802,7 +895,7 @@ class Waiter {
     const arrival = Date.now();
     this.history = readHistory(lock);
     const workers = opts.kind === "single" && opts.workers !== undefined && opts.workers > 1 ? { workers: Math.floor(opts.workers) } : {};
-    const base = { pid: process.pid, boot: bootId(), kind: opts.kind, worktree: basename(ROOT), command: command.join(" "), argv: [...command], arrival, label: opts.label ?? jobLabel(command), ...(opts.exclusive ? { exclusive: true as const } : {}), ...workers, ...(opts.expected !== undefined ? { expected: opts.expected } : {}) };
+    const base = { pid: process.pid, boot: bootId(), kind: opts.kind, worktree: basename(ROOT), command: command.join(" "), argv: [...command], arrival, label: opts.label ?? jobLabel(command), ...(opts.exclusive ? { exclusive: true as const } : {}), ...workers, ...(opts.expected !== undefined ? { expected: opts.expected, ...(opts.declared ? { declared: true as const } : {}) } : {}), ...(opts.answers !== undefined ? { answers: opts.answers } : {}) };
     this.mine = { ...base, expected: expectedMs(this.history, base) };
     this.file = join(this.dir, `${arrival}-${process.pid}.json`);
     writeFileSync(this.file, JSON.stringify(this.mine));
@@ -828,7 +921,8 @@ class Waiter {
     if (mayGo(order, this.mine, now)) {
       const slot = this.opts.kind === "short" ? claimSlot(order, this.mine) : undefined;
       this.slot = slot;
-      writeFileSync(this.file, JSON.stringify({ ...this.mine, claimed: now, ...(slot !== undefined ? { slot } : {}) }));
+      this.held = { ...this.mine, claimed: now, ...(slot !== undefined ? { slot } : {}) };
+      writeFileSync(this.file, JSON.stringify(this.held));
       if (this.announced) say(`${this.opts.who}: the test lock's turn came after ${minutes(now - this.mine.arrival)}`);
       return true;
     }
@@ -851,13 +945,51 @@ class Waiter {
 
   /** The side-lane slot it claimed (claimSlot): 2 beside an overrunning short job. */
   slot: 2 | undefined;
+  /** The ticket as written once claimed (its claim, slot, start and progress), rewritten by markRunning and setProgress. */
+  private held: Ticket | undefined;
+
+  /**
+   * After the claim, for a premerge, test suite or exclusive job: waits until no short job runs in the side lane
+   * (sideLaneHolders), a line when it must and once a minute naming the holder (round 66, the round-65-test-time report
+   * point 2); the flock chain then takes the side lane at once.
+   */
+  async awaitSideLane(): Promise<void> {
+    const say = this.opts.say ?? ((l: string) => process.stderr.write(l + "\n"));
+    let last = 0;
+    for (;;) {
+      const order = queueOrder(liveTickets(this.dir).map((x) => x.ticket));
+      const holders = sideLaneHolders(order, this.held ?? this.mine);
+      if (!holders.length) return;
+      const now = Date.now();
+      if (now - last >= HEARTBEAT_MS) {
+        last = now;
+        say(`${this.opts.who}: claimed the main lane; not running yet: waiting for the side lane: ${holders.map((h) => `${describeTicket(h)} running ${minutes(now - (h.claimed as number))}${overdueMs(h, this.history, now) >= 60_000 ? `, overdue by ${minutes(overdueMs(h, this.history, now))}` : ""}`).join("; ")}`);
+      }
+      await sleepAsync(POLL_MS);
+    }
+  }
+
+  /** Marks the run started (Ticket.running) and returns when: the history's run time counts from it. */
+  markRunning(): number {
+    const running = Date.now();
+    this.held = { ...(this.held ?? this.mine), running };
+    writeFileSync(this.file, JSON.stringify(this.held));
+    return running;
+  }
+
+  /** A running job's progress for `--status` (Ticket.progress). */
+  setProgress(progress: string): void {
+    if (!this.held || this.finished) return;
+    this.held = { ...this.held, progress };
+    writeFileSync(this.file, JSON.stringify(this.held));
+  }
 
   /** The flock chain for this ticket's lane: short jobs their side-lane slot's; single-threaded jobs the main lane's, shared; premerge, test suites and exclusive jobs all three. */
   chain(command: readonly string[]): string[] {
     return lockChain(this.lock, this.opts.kind, this.opts.exclusive === true, this.slot, command);
   }
 
-  /** Records the run's duration (from its claim) and removes the ticket. */
+  /** Records the run's duration (from its start: markRunning's time) and removes the ticket. */
   finish(claimed: number | undefined): void {
     if (this.finished) return; // a signal's cleanup after a release, or the other way round: one history line
     this.finished = true;
@@ -922,7 +1054,9 @@ export async function runLockedAsync(command: readonly string[], opts: LockOptio
         }
         await sleepAsync(POLL_MS);
       }
-    claimed = Date.now();
+    // A premerge, test suite or exclusive job waits for the side lane's running short job before it counts as running.
+    if (w) await w.awaitSideLane();
+    claimed = w ? w.markRunning() : Date.now();
     const [cmd, ...args] = (w ? w.chain(w.command) : [...command]) as [string, ...string[]];
     return await new Promise<number>((done) => {
       child = spawn(cmd, args, { cwd: opts.cwd ?? ROOT, stdio: "inherit", env });
@@ -943,8 +1077,10 @@ export interface LockHold {
   /** When the turn came (ms since the epoch), and how long the wait was. */
   readonly claimed: number;
   readonly waitedMs: number;
-  /** Ends the hold: the flock holder stops, the ticket goes, the run (from the claim) joins the history. */
+  /** Ends the hold: the flock holder stops, the ticket goes, the run (from its start) joins the history. */
   release(): Promise<void>;
+  /** The job's progress for `--status` (Ticket.progress: bench's `[A 1/2]`). */
+  progress(text: string): void;
 }
 
 /** The process that holds a lane's flocks for a LockHold: says "held" once it runs (the flocks taken), ends when its stdin closes (the release, or its parent's death). */
@@ -986,6 +1122,7 @@ export async function holdLock(description: readonly string[], opts: LockOptions
     }
     await sleepAsync(POLL_MS);
   }
+  await w.awaitSideLane();
   const [cmd, ...args] = w.chain([process.execPath, "-e", HOLDER]) as [string, ...string[]];
   const child = spawn(cmd, args, { cwd: ROOT, stdio: ["pipe", "pipe", "inherit"] });
   state.holder = child;
@@ -1002,7 +1139,7 @@ export async function holdLock(description: readonly string[], opts: LockOptions
     w.finish(undefined);
     throw new Error(`${opts.who}: the lock's holder process ended before it held the lock (${[cmd, ...args].slice(0, 6).join(" ")} …)`);
   }
-  const claimed = Date.now();
+  const claimed = w.markRunning();
   state.claimed = claimed;
   process.env.EFSIM_TEST_LOCK_HELD = "1";
   const waitedMs = claimed - w.mine.arrival;
@@ -1019,6 +1156,7 @@ export async function holdLock(description: readonly string[], opts: LockOptions
       delete process.env.EFSIM_TEST_LOCK_HELD;
       w.finish(claimed);
     },
+    progress: (text) => w.setProgress(text),
   };
 }
 

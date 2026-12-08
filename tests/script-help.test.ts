@@ -11,9 +11,8 @@ const DIR = join(import.meta.dirname, "../scripts");
 const ENTRY = "resolve(process.argv[1]) === fileURLToPath(import.meta.url)";
 
 /** Scripts whose header names subcommands but whose entry doesn't answer `<sub> --help` yet, with why. */
-const SUBCOMMANDS_UNANSWERED: Readonly<Record<string, string>> = {
-  "runstate.ts": "round 64: another agent's file that round; `start --help` records a run named --help (the round-62-guards-paperwork report point 5's rest)",
-};
+// Round 66 (the backlog-after-round-64 point 3): runstate.ts, the last one, answers now.
+const SUBCOMMANDS_UNANSWERED: Readonly<Record<string, string>> = {};
 
 describe("scripts' --help", () => {
   it("is answered by every script with an entry point, from a header that says how to run it", () => {

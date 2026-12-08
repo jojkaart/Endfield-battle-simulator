@@ -84,7 +84,7 @@ import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
 import { printHelp } from "./usage.ts";
 import { doneJob, doneLine, PARTIAL, type Runner } from "./done-line.ts";
 import { holdLock, lockHistory, queueEstimate, recordedMs, type LockHold, type Past } from "./testlock.ts";
-import { inputKeys, logCheckFileKeys, mainMoved, mainMovedLine, readFilePasses, recordFilePasses, suiteFiles, testFilePassesFile, treeAt, type FilePass, type InputKey, type SuiteName } from "./test-inputs.ts";
+import { inputKeys, logCheckFileKeys, mainMoved, mainMovedLine, readFilePasses, recordFilePasses, stopForMain, suiteFiles, testFilePassesFile, treeAt, type FilePass, type InputKey, type SuiteName } from "./test-inputs.ts";
 import { latestTimes, premergeFlag, readTimes, timesFile, type Suite, type TimesRecord } from "./test-times.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -606,8 +606,9 @@ async function takeSuitesLock(plans: readonly StepPlan[], ctx: StepContext): Pro
       const expected = queued?.runMs ?? runMs;
       if (budgetLeft(ctx.budget) < expected) return `the suites' ~${min(expected)} no longer fit the ${min(Math.max(0, budgetLeft(ctx.budget)))} left of premerge's ${min(ctx.budget.ms)} budget (--budget)`;
       // Round 64 (the round-63-gilberta-camille report point 3): main moved while it waited, a merge is due first.
-      const moved = ctx.stopIfMainMoved ? mainMovedLine("premerge", mainMoved(ROOT)) : undefined;
-      return moved ? `${moved.replace(/^premerge: /, "")}: merge it, then run premerge again` : null;
+      if (!ctx.stopIfMainMoved) return null;
+      const s = stopForMain("premerge", "waiting", mainMoved(ROOT), true);
+      return s.stop ? s.why : null;
     },
   });
 }
@@ -624,9 +625,11 @@ export function missingJournal(changed: readonly string[]): boolean {
 }
 
 /** The uncommitted changes, for the refusal: named, but a hold-out fixture's only as a count (CLAUDE.md, hold-out logs). */
-function dirtyTree(): string | undefined {
-  if (!git(["status", "--porcelain"]).trim()) return undefined;
-  const shown = git(["status", "--short", "--", ".", ":!fixtures/holdout"]).trimEnd();
+/** The tree's uncommitted changes as premerge refuses them, or undefined; `counts(path)` false: a path that doesn't count. */
+function dirtyTree(counts: (path: string) => boolean = () => true): string | undefined {
+  const pathOf = (l: string) => l.slice(3).replace(/^.* -> /, "");
+  if (!git(["status", "--porcelain"]).split("\n").filter(Boolean).some((l) => counts(pathOf(l)))) return undefined;
+  const shown = git(["status", "--short", "--", ".", ":!fixtures/holdout"]).split("\n").filter((l) => l.trim() && counts(pathOf(l))).join("\n");
   const held = git(["status", "--porcelain", "--", "fixtures/holdout"]).split("\n").filter(Boolean).length;
   return ["premerge: the tree has uncommitted changes:", ...(shown ? [shown] : []), ...(held ? [`  and ${held} file(s) under fixtures/holdout/ (not named)`] : [])].join("\n");
 }
@@ -665,6 +668,17 @@ export function preflightProblems(base: string, o: { readonly dirty?: string | u
   ];
 }
 
+/**
+ * --preflight's problems for this tree against `base` (preflightProblems over git's answers). `counts(path)` false: an
+ * uncommitted path that doesn't count (snapshots:update's own outputs). Also imported by scripts/snapshots.ts (round
+ * 66, the round-64-measure-identity-friction report point 1: a snapshots:update ran an hour before a premerge that
+ * refused the branch in its first second for a missing journal entry).
+ */
+export function preflight(base = "main", counts: (path: string) => boolean = () => true): string[] {
+  const mergeBase = git(["merge-base", base, "HEAD"]).trim();
+  return preflightProblems(base, { dirty: dirtyTree(counts), changed: git(["diff", "--name-only", mergeBase, "HEAD"]).split("\n").filter(Boolean), moved: mainMovedLine("premerge", mainMoved(ROOT, base), base), stale: staleProposals() });
+}
+
 /** The preconditions, the steps and the accuracy compare: premerge's exit status. */
 async function premerge(base: string, keepGoing: boolean, run: Runner, reuse: boolean, budget: Budget, onKill: (cleanup: () => void) => void, stopIfMainMoved = false): Promise<number> {
   const fail = (message: string) => {
@@ -672,13 +686,11 @@ async function premerge(base: string, keepGoing: boolean, run: Runner, reuse: bo
     return 1;
   };
   // Round 64 (the round-63-gilberta-camille report point 3): main's code or snapshot commits the branch lacks.
-  const moved = mainMovedLine("premerge", mainMoved(ROOT, base), base);
-  if (moved) {
-    process.stderr.write(`${moved}\n`);
-    if (stopIfMainMoved) {
-      process.stderr.write("premerge: stopped before any work (--stop-if-main-moved): merge main, then run it again\n");
-      return PARTIAL;
-    }
+  const start = stopForMain("premerge", "start", mainMoved(ROOT, base), stopIfMainMoved, base);
+  if (start.say) process.stderr.write(`${start.say}\n`);
+  if (start.stop) {
+    process.stderr.write(`${start.why}\n`);
+    return PARTIAL;
   }
   const dirty = dirtyTree();
   if (dirty) return fail(dirty);
@@ -716,8 +728,7 @@ async function main(argv: string[]): Promise<number> {
   argv = argv.filter((a) => a !== "--stop-if-main-moved");
   if (argv.includes("--preflight")) {
     const base = argv.find((a) => !a.startsWith("--")) ?? "main";
-    const mergeBase = git(["merge-base", base, "HEAD"]).trim();
-    const problems = preflightProblems(base, { dirty: dirtyTree(), changed: git(["diff", "--name-only", mergeBase, "HEAD"]).split("\n").filter(Boolean), moved: mainMovedLine("premerge", mainMoved(ROOT, base), base), stale: staleProposals() });
+    const problems = preflight(base);
     for (const p of problems) process.stdout.write(`premerge --preflight: FIX FIRST: ${p}\n`);
     process.stdout.write(problems.length ? `premerge --preflight: ${problems.length} thing(s) to fix before premerge or snapshots:update queue\n` : "premerge --preflight: nothing to fix first (clean tree, journal entry, main merged, for-the-lead files apply)\n");
     process.stdout.write(`${doneLine("premerge-preflight", problems.length ? "fail" : "pass")}\n`);

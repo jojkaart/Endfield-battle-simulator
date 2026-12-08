@@ -50,8 +50,11 @@ import { fileURLToPath } from "node:url";
 import { LINT_PASS_FILE, passRecord } from "./bash-guard.ts";
 import { doneLine } from "./done-line.ts";
 import { kitApplierReport } from "./kit-appliers.ts";
+import { missingJournal } from "./premerge.ts";
+import { registryChecks } from "./registry-checks.ts";
+import { namedTestsOf, tooCommonLine, unregisteredScan } from "./test-inputs.ts";
+import { latestTimes, readTimes, timesFile } from "./test-times.ts";
 import { importersOf, projectConfig, typeErrors } from "./typecheck-scratch.ts";
-import { FAMILY_DIRS } from "./lead-files.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -69,150 +72,8 @@ export function changedFiles(base: string): string[] {
   return [...new Set(lines.map((l) => l.trim()).filter((f) => /\.(ts|js|mjs|cjs)$/.test(f) && existsSync(join(ROOT, f))))].sort();
 }
 
-/**
- * Registry checks a change to one of these files must pass, run by lint:changed: the files (repository-relative
- * prefixes), the test file and the tests' names (vitest -t, a regular expression). `added`: only for a file added;
- * `adding`: only when a line the diff adds to one of the files matches it (an untracked file's every line).
- */
-export const REGISTRY_CHECKS: readonly { readonly files: readonly string[]; readonly test: string; readonly names: string; readonly typecheck?: true; readonly added?: true; readonly adding?: RegExp; readonly scan?: true }[] = [
-  {
-    files: ["packages/engine/src/assumptions.ts", "packages/engine/src/replay-assumptions.ts", "docs/design/assumptions.md"],
-    test: "tests/engine-assumptions.test.ts",
-    names: "have IDs no kit assumption uses|have their evidence in docs/design/assumptions.md",
-  },
-  // Round 25 (the stage-SP report point 6): the doc's form is read by `efsim assumptions` too, whose test failed at
-  // premerge beside the registry's after a note in the wrong place.
-  {
-    files: ["docs/design/assumptions.md", "packages/cli/src/commands/assumptions.ts"],
-    test: "tests/kit-view.test.ts",
-    names: "assumptions",
-  },
-  // Round 54 (the round-53-combo-windows report point 4): a kit assumption's line in the doc's index.
-  {
-    files: ["packages/data/kits/", "docs/design/assumptions.md"],
-    test: "tests/engine-assumptions.test.ts",
-    names: "index every kit assumption",
-  },
-  {
-    files: ["packages/logs/src/buffreplay.ts", "packages/logs/src/decisionsview.ts", "tests/helpers/replay.ts"],
-    test: "tests/decisions.test.ts",
-    names: "both paths land|BATCH decision",
-    typecheck: true,
-  },
-  // Round 28 (round 27's own report point 3): the source-scan tests import no changed module, so `vitest related`
-  // never finds them; a one-line move before `data = fixtureData(data, fx)` failed only premerge, 20 minutes on.
-  {
-    files: ["packages/logs/src/"],
-    test: "tests/fixture-data.test.ts",
-    names: ".",
-  },
-  {
-    files: ["packages/engine/src/", "packages/logs/src/", "packages/cli/src/", "packages/data/src/"],
-    test: "tests/assumption-readers.test.ts",
-    names: ".",
-  },
-  // Every relative link of the Markdown and every "<file>.ts <identifier>" in docs and sources (a second).
-  {
-    files: ["docs/", "packages/", "scripts/", "README.md", "CLAUDE.md", "data/README.md", "reference/README.md"],
-    test: "tests/doc-links.test.ts",
-    names: ".",
-  },
-  // Round 35 (the round-34-friction report point 4): a new file under a lead-files family directory (FAMILY_DIRS)
-  // must join a family; the test scans the directories, so `vitest related` never finds it (a 25-minute premerge).
-  {
-    files: FAMILY_DIRS.map((d) => `${d}/`),
-    test: "tests/lead-files.test.ts",
-    names: "puts every file of the family directories",
-    added: true,
-  },
-  // Round 42 (the round-41-several-targets report point 3): every script and probe answers --help before its work; the
-  // test reads scripts/ as text (test-inputs.ts SOURCE_SCANS takes it from here).
-  {
-    files: ["scripts/"],
-    test: "tests/script-help.test.ts",
-    names: ".",
-  },
-  // Round 44 (the round-42-tools report point 1): every export of these three is classified as a printer the test runs
-  // or with why it prints no log; a new export failed only the related run.
-  {
-    files: ["scripts/accuracy.ts", "scripts/measure.ts", "scripts/identity.ts"],
-    test: "tests/holdout-blindness.test.ts",
-    names: ".",
-  },
-  // The test reads packages/logs/src and packages/cli/src as text: a new `.exact` reader must be listed there.
-  {
-    files: ["packages/logs/src/", "packages/cli/src/"],
-    test: "tests/landing-value-readers.test.ts",
-    names: ".",
-    adding: /\.exact\b/,
-  },
-  // Round 44 (the round-43-time-gates report point 4): WORKER_BLOB names the worker's text (`node
-  // scripts/answer-cache.ts --worker-blob --write` sets it); the bump decision is the change's. Round 46 (the
-  // round-44-structure report point 1): every script of measure-format.ts WORKER_FILES, the job modules among them.
-  {
-    files: ["scripts/measure-worker.ts", "scripts/measure-format.ts", "scripts/measure-jobs/", "scripts/measured-records.ts", "scripts/order-meets.ts"],
-    test: "tests/answer-cache.test.ts",
-    names: "knows the measure worker's text",
-  },
-  // Round 60 (the round-59-cooldowns report point 1: a new `.slowdowns` read in replayrun.ts failed
-  // tests/stops-source.test.ts only in premerge, 12 minutes into its suite): every test that lists a packages/ folder
-  // and reads its files as text, with the trees it reads. tests/test-inputs.test.ts "registers every test that scans a
-  // packages/ folder" fails for a new one left out.
-  {
-    files: ["packages/logs/src/"],
-    test: "tests/stops-source.test.ts",
-    names: ".",
-  },
-  {
-    files: ["packages/logs/src/"],
-    test: "tests/cast-event-readers.test.ts",
-    names: ".",
-  },
-  {
-    files: ["packages/engine/src/", "packages/logs/src/", "packages/data/src/", "packages/cli/src/"],
-    test: "tests/enemy-readers.test.ts",
-    names: ".",
-  },
-  {
-    files: ["packages/engine/src/", "packages/logs/src/", "packages/cli/src/", "packages/data/src/", "scripts/", "tests/"],
-    test: "tests/stage-factor-readers.test.ts",
-    names: ".",
-  },
-  {
-    files: ["packages/data/kits/"],
-    test: "tests/kit-edit.test.ts",
-    names: ".",
-  },
-  {
-    files: ["packages/cli/src/commands/zmdlogs/"],
-    test: "tests/zmdlogs-move.test.ts",
-    names: "lists every module of commands/zmdlogs/",
-    scan: true,
-  },
-  {
-    files: ["packages/logs/src/", "packages/engine/src/", "packages/data/src/"],
-    test: "tests/answer-cache.test.ts",
-    names: "leaves the answer cache's own modules out",
-    scan: true,
-  },
-];
-
 /** Whether a changed file is a probe (round 42, the backlog-after-round-40 point 6: its types are checked with the rest's, tsconfig.json's include). */
 export const isProbe = (f: string) => f.startsWith("scripts/probes/") && f.endsWith(".ts");
-
-/**
- * The registry checks the changed files call for (REGISTRY_CHECKS), each once; a check marked `added` only for a file
- * added (`added`: the files new since the merge base, untracked ones included), one with `adding` only for a changed
- * file of its own whose added lines (`addedLines(file)`: the diff's `+` lines) match it.
- */
-export function registryChecks(changed: readonly string[], added: readonly string[] = [], addedLines: (file: string) => readonly string[] = () => []): (typeof REGISTRY_CHECKS)[number][] {
-  const under = (c: (typeof REGISTRY_CHECKS)[number], f: string) => c.files.some((p) => f === p || f.startsWith(p));
-  return REGISTRY_CHECKS.filter((c) => {
-    const files = (c.added ? added : changed).filter((f) => under(c, f));
-    const adding = c.adding;
-    return adding ? files.some((f) => addedLines(f).some((l) => adding.test(l))) : files.length > 0;
-  });
-}
 
 /** Every file changed since the merge base with `base` (any kind), and the untracked ones. */
 function changedAny(base: string): string[] {
@@ -333,11 +194,10 @@ async function main(argv: string[]): Promise<number> {
   const lint = lintMain(base);
   if (lint.status !== 0) failed.push({ step: "eslint", ...(lint.detail ? { detail: lint.detail } : {}) });
   const changed = changedAny(base);
-  const checks = registryChecks(changed, addedFiles(base), (f) => linesAdded(base, f));
+  const checks = registryChecks(changed, addedFiles(base), (f) => linesAdded(base, f), (f) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : undefined));
   let status = lint.status;
   // Round 64 (the round-62-guards-paperwork report point 2): the source-scan registry's text match on each changed test
-  // file (milliseconds), where only tests/test-inputs.test.ts ran it. test-inputs.ts imports this file: loaded here.
-  const { namedTestsOf, unregisteredScan } = await import("./test-inputs.ts");
+  // file (milliseconds), where only tests/test-inputs.test.ts ran it.
   for (const f of changed.filter((x) => isTestFile(x) && existsSync(join(ROOT, x)))) {
     const why = unregisteredScan(f, readFileSync(join(ROOT, f), "utf8"));
     if (!why) continue;
@@ -379,10 +239,11 @@ async function main(argv: string[]): Promise<number> {
     const since = git("merge-base", base, "HEAD").trim();
     const disk = (f: string) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : "");
     const wholeRun = new Set(checks.filter((c) => c.names === ".").map((c) => c.test));
-    const { names, named } = namedTestsOf(sources, since, disk, disk);
+    const { names, named, common } = namedTestsOf(sources, since, disk, disk);
+    const commonLine = tooCommonLine(common);
+    if (commonLine) process.stdout.write(`lint:changed: ${commonLine}\n`);
     const todo = named.filter((t) => !wholeRun.has(t));
     if (todo.length) {
-      const { latestTimes, readTimes, timesFile } = await import("./test-times.ts");
       const times = new Map(latestTimes(readTimes(timesFile()), "test", "files").map((t) => [t.name, t.s]));
       const { run, left } = budgetedTests(todo, times, budgetS);
       process.stdout.write(`lint:changed: ${todo.length} test file(s) name a declaration the changed scripts and packages changed since ${since.slice(0, 9)} (${names.slice(0, 8).join(", ")}${names.length > 8 ? `, … ${names.length - 8} more` : ""}; node scripts/test-inputs.ts --related <files> --named)${run.length ? `: running ${run.length} within the ${budgetS} s budget of their premerge times` : ""}\n`);
@@ -418,7 +279,6 @@ async function main(argv: string[]): Promise<number> {
     writeFileSync(join(ROOT, LINT_PASS_FILE), `${JSON.stringify(record, null, 1)}\n`);
   }
   // Round 64 (the round-62-rules-lock report point 3): premerge's journal refusal, as a note while there is time.
-  const { missingJournal } = await import("./premerge.ts");
   const note = journalNote(changed, missingJournal);
   if (note) process.stdout.write(`${note}\n`);
   for (const l of closingLines(failed)) process.stdout.write(`${l}\n`);

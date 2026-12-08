@@ -21,7 +21,7 @@
 //   files (snapshotReads: "examples.json", a piece a name is joined from), the folder whole where a closure file lists
 //   it, builds a path under it or hands a snapshot reader a name that isn't a literal (round 62, the round-60-test-reach
 //   report point 2: an example's total moved the key of every test reading log-verdicts.json alone).
-// - Trees a source-scan test reads as text (SOURCE_SCANS: lint-changed.ts REGISTRY_CHECKS' whole-file entries and those
+// - Trees a source-scan test reads as text (SOURCE_SCANS: registry-checks.ts REGISTRY_CHECKS' whole-file entries and those
 //   marked `scan`, round 60; tests/test-inputs.test.ts fails for a test listing a packages/ folder unregistered; such as
 //   tests/fixture-data.test.ts over packages/logs/src/): each prefix's git id joins that test's key, and a file under
 //   one relates it in --related (round 40, the round-36-friction-b report point 2: four new functions failed
@@ -45,6 +45,12 @@
 //          whose element changed (an assumption's entry in assumptions.ts), each searched as a word in the test
 //          files; the rest "imports only". --named prints the named ones alone (`npm run smoke` prints them too;
 //          lint:changed runs them within a budget, namedTestsOf: round 64).
+//          A changed file every test file of the suites reaches gets a line with the import path from one of them
+//          (round 66, the round-64-check-links-friction report point 1: two helpers added to scripts/usage.ts reran
+//          both suites in full, every test reaching it through vitest.shared.ts → scripts/setup-worktree.ts).
+//        node scripts/test-inputs.ts --chain <test file> <source file> [--at <ref>]
+//          the shortest import path from the test file, or from the files every test loads (the setup file, the
+//          vitest configs), to the source, one file per line (ImportGraph.chain, name by name; "unreached").
 //          A changed example, schema or doc (a file under examples/, schemas/, docs/, …) adds "by path" the tests
 //          whose text names its base name or that list its folder (round 56, the round-55-combo-order report point
 //          4: tests/team-order.test.ts lists examples/, tests/repair.test.ts names one example; pathReaders), run
@@ -84,7 +90,7 @@ import { existsSync, readFileSync, appendFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { REGISTRY_CHECKS } from "./lint-changed.ts";
+import { REGISTRY_CHECKS } from "./registry-checks.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -110,43 +116,57 @@ async function coveredLines(files: readonly string[], since: string, at: string 
 }
 
 /**
- * The tests that read source text under some trees, test → the prefixes (lint-changed.ts REGISTRY_CHECKS' entries
+ * The tests that read source text under some trees, test → the prefixes (registry-checks.ts REGISTRY_CHECKS' entries
  * that run a whole test file for any change under them): their key and --related read the trees, not only imports.
  */
 export const SOURCE_SCANS: ReadonlyMap<string, readonly string[]> = sourceScans(REGISTRY_CHECKS);
 
-/** A test that lists a folder: readdirSync or globSync (the registry's text match, with SCAN_PACKAGES_FOLDER). */
+/** A test that lists a folder: readdirSync or globSync (the registry's text match, with SCAN_FOLDER_LITERALS). */
 export const SCAN_LISTS = /\b(?:readdirSync|globSync)\(/;
 /** A string literal naming packages/ or a folder under it (no file extension): what a scan lists. */
 export const SCAN_PACKAGES_FOLDER = /["'`](?:\.\.\/|\.\/)*packages(?:\/[\w-]+)*\/?["'`]/;
-/** Tests that list a packages/ folder without reading the repository's own sources, each with why. */
+/** The same for scripts/ (round 66, the round-64-measure-identity-friction report point 3: tests/measure-importers.test.ts read scripts/ unregistered). */
+export const SCAN_SCRIPTS_FOLDER = /["'`](?:\.\.\/|\.\/)*scripts(?:\/[\w-]+)*\/?["'`]/;
+/** The source trees a scan must register for, each with its literal's match. */
+export const SCAN_FOLDER_LITERALS: readonly { readonly top: "packages" | "scripts"; readonly re: RegExp }[] = [
+  { top: "packages", re: SCAN_PACKAGES_FOLDER },
+  { top: "scripts", re: SCAN_SCRIPTS_FOLDER },
+];
+/** Tests that list a packages/ or scripts/ folder without reading the repository's own sources, each with why. */
 export const NOT_SCANS: Readonly<Record<string, string>> = {
   "tests/test-inputs.test.ts": "the registry's own check: its packages/ paths are synthetic trees' and REGISTRY_CHECKS' (this test)",
+  "tests/premerge.test.ts": "a fake checkout's scripts/probes/ in a temporary folder (the journal check's paths), not the repository's",
 };
 
-/** Whether a test registers as a source scan of a packages/ tree: a whole-file or `scan` entry (SOURCE_SCANS), or one run for a file added there. */
-export function registeredScan(test: string, checks: typeof REGISTRY_CHECKS = REGISTRY_CHECKS, scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS): boolean {
-  return checks.some((c) => c.test === test && (c.added || scans.has(test)) && c.files.some((p) => p.startsWith("packages/")));
+/**
+ * Whether a test registers as a source scan of a packages/ tree (`top`: of a scripts/ one): a whole-file or `scan`
+ * entry (SOURCE_SCANS), or one run for a file added there.
+ */
+export function registeredScan(test: string, checks: typeof REGISTRY_CHECKS = REGISTRY_CHECKS, scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS, top: "packages" | "scripts" = "packages"): boolean {
+  return checks.some((c) => c.test === test && (c.added || scans.has(test)) && c.files.some((p) => p.startsWith(`${top}/`)));
 }
 
 /**
  * The registry's text match on one test file (round 60's check in tests/test-inputs.test.ts; round 64, the
  * round-62-guards-paperwork report point 2: a test's fake checkout matched it and only smoke ran the check, so
- * lint:changed runs this on each changed test file): undefined when the text lists no packages/ folder, the test is
- * registered or NOT_SCANS has it; else the message with the line of the literal and of the listing.
+ * lint:changed runs this on each changed test file): undefined when the text lists no packages/ or scripts/ folder
+ * (round 66: scripts/ too), the test is registered for each tree it names or NOT_SCANS has it; else the message with
+ * the line of the literal and of the listing.
  */
 export function unregisteredScan(test: string, text: string, checks: typeof REGISTRY_CHECKS = REGISTRY_CHECKS, scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS): string | undefined {
-  if (NOT_SCANS[test] !== undefined || !SCAN_LISTS.test(text) || !SCAN_PACKAGES_FOLDER.test(text) || registeredScan(test, checks, scans)) return undefined;
+  if (NOT_SCANS[test] !== undefined || !SCAN_LISTS.test(text)) return undefined;
+  const missed = SCAN_FOLDER_LITERALS.find((s) => s.re.test(text) && !registeredScan(test, checks, scans, s.top));
+  if (!missed) return undefined;
   const lines = text.split("\n");
   const at = (re: RegExp) => {
     const i = lines.findIndex((l) => re.test(l));
     return i < 0 ? "" : `${test}:${i + 1}: ${(lines[i] as string).trim().slice(0, 160)}`;
   };
-  return `${test} lists a folder (${at(SCAN_LISTS)}) and names a packages/ folder (${at(SCAN_PACKAGES_FOLDER)}): tests/test-inputs.test.ts reads it as a source scan. Add it to scripts/lint-changed.ts REGISTRY_CHECKS with the trees it reads (names ".", or \`scan: true\` beside a test name), or to scripts/test-inputs.ts NOT_SCANS with why (a fake checkout's paths: name files, "packages/logs/x.ts", not folders)`;
+  return `${test} lists a folder (${at(SCAN_LISTS)}) and names a ${missed.top}/ folder (${at(missed.re)}): tests/test-inputs.test.ts reads it as a source scan. Add it to scripts/registry-checks.ts REGISTRY_CHECKS with the trees it reads (names ".", or \`scan: true\` beside a test name), or to scripts/test-inputs.ts NOT_SCANS with why (a fake checkout's paths: name files, "${missed.top}/x/y.ts", not folders)`;
 }
 
 /**
- * The trees each source-scan test reads (lint-changed.ts REGISTRY_CHECKS: an entry of the whole file, or one marked
+ * The trees each source-scan test reads (registry-checks.ts REGISTRY_CHECKS: an entry of the whole file, or one marked
  * `scan`, round 60), a test of several entries their prefixes joined.
  */
 export function sourceScans(checks: typeof REGISTRY_CHECKS): ReadonlyMap<string, readonly string[]> {
@@ -426,6 +446,29 @@ export class ImportGraph {
     }
     return [...out];
   }
+  /**
+   * The shortest import path from `file` (or from an ALWAYS file, which every test loads) to `target`, both ends
+   * included, or undefined when the closure doesn't reach it (round 66, the round-64-check-links-friction report point
+   * 1: "closure scripts/usage.ts" said why a test reran, not through which files).
+   */
+  chain(file: string, target: string, named = true): string[] | undefined {
+    const start = [file, ...ALWAYS.filter((f) => this.tree.blobs.has(f) && f !== file)];
+    const parent = new Map<string, string | null>(start.map((s) => [s, null]));
+    const queue = [...start];
+    for (let at = 0; at < queue.length; at++) {
+      const f = queue[at] as string;
+      if (f === target) break;
+      for (const d of this.deps(f, named))
+        if (!parent.has(d)) {
+          parent.set(d, f);
+          queue.push(d);
+        }
+    }
+    if (!parent.has(target)) return undefined;
+    const path: string[] = [];
+    for (let f: string | null | undefined = target; f; f = parent.get(f)) path.unshift(f);
+    return path;
+  }
   /** Every file a test file reaches (itself and ALWAYS included); `named` false: barrels as whole files (vitest's view). */
   closure(file: string, named = true): Set<string> {
     const seen = new Set<string>();
@@ -668,9 +711,55 @@ export function changedNames(path: string, before: string, after: string): strin
   return [...changed].filter((n) => b.get(n)?.exported ?? a.get(n)?.exported).sort();
 }
 
-/** Of `tests`, those whose text names one of `names` as a word. */
+/** A source's identifiers, and its string and template literals' texts, comments left out (namesInCode's reading). */
+function codeWords(path: string, text: string): { readonly identifiers: ReadonlySet<string>; readonly strings: readonly string[] } {
+  const src = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, false);
+  const identifiers = new Set<string>();
+  const strings: string[] = [];
+  const walk = (n: ts.Node): void => {
+    if (ts.isIdentifier(n) || ts.isPrivateIdentifier(n)) identifiers.add(n.text);
+    else if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) strings.push(n.text);
+    n.forEachChild(walk);
+  };
+  walk(src);
+  return { identifiers, strings };
+}
+
+/**
+ * Whether a source uses `name` (round 66, the round-64-lint-premerge-friction report point 2: a changed `where` named 21
+ * test files by their comments and titles): as an identifier, comments left out; a name that is no plain lowercase
+ * word (`castCooldowns`, an id `combo-window-cooldown`) also as a word of a string or template literal, where a test
+ * names an id or a field. `words` reads the source once (codeWords).
+ */
+export function namesInCode(text: string, name: string, words: () => ReturnType<typeof codeWords> = () => codeWords("x.ts", text)): boolean {
+  if (!namesWord(text, name)) return false;
+  const w = words();
+  if (w.identifiers.has(name)) return true;
+  return !/^[a-z]+$/.test(name) && w.strings.some((s) => namesWord(s, name));
+}
+
+/** Of `tests`, those whose code names one of `names` (namesInCode). */
 export function namingTests(tests: readonly string[], names: readonly string[], textOf: (test: string) => string): string[] {
-  return names.length ? tests.filter((t) => names.some((n) => namesWord(textOf(t), n))) : [];
+  if (!names.length) return [];
+  return tests.filter((t) => {
+    const text = textOf(t);
+    let w: ReturnType<typeof codeWords> | undefined;
+    const words = () => (w ??= codeWords(t, text));
+    return names.some((n) => namesInCode(text, n, words));
+  });
+}
+
+/** More test files than this naming one changed name (that don't import it) make it too common to pick tests by (namedTestsOf). */
+export const TOO_COMMON_TESTS = 8;
+
+/** Whether test `t` imports `name` as `file` declares it (a binding resolved through barrels: ImportGraph.declaring). */
+function importsName(graph: ImportGraph, t: string, name: string, file: string): boolean {
+  for (const b of graph.info(t).bindings.values()) {
+    if (b.name !== name) continue;
+    const from = graph.resolve(t, b.from);
+    if (from && graph.declaring(from, name).includes(file)) return true;
+  }
+  return false;
 }
 
 /**
@@ -686,17 +775,52 @@ export function namedSplit(related: readonly string[], files: readonly string[],
 /**
  * --related --named's test files, the quick way (round 64, the round-62-measure-reach report point 1: lint:changed
  * names them for the changed scripts and packages): the declarations `files` changed since `since` (their text there
- * against `now`), the test files of both suites at HEAD whose text names one, and of those the ones whose closure
- * reaches a changed file (the import graph only for those, not every test: seconds, where --related takes about 15).
+ * against `now`), the test files of both suites at HEAD whose code names one (namingTests), and of those the ones whose
+ * closure reaches a changed file (the import graph only for those, not every test: seconds, where --related takes about
+ * 15). A name more than TOO_COMMON_TESTS such files name without importing it is `common` (round 66, the
+ * round-64-lint-premerge-friction report point 2): its tests are only those importing it.
  */
-export function namedTestsOf(files: readonly string[], since: string, now: (f: string) => string, textOf: (test: string) => string): { readonly names: readonly string[]; readonly named: readonly string[] } {
+export function namedTestsOf(files: readonly string[], since: string, now: (f: string) => string, textOf: (test: string) => string, tree: Tree = treeAt("HEAD")): { readonly names: readonly string[]; readonly named: readonly string[]; readonly common: readonly { readonly name: string; readonly files: number }[] } {
   const ts = files.filter((f) => f.endsWith(".ts"));
-  const names = [...new Set(ts.flatMap((f) => changedNames(f, textAt(since, f), now(f))))].sort();
-  if (!names.length) return { names, named: [] };
-  const tree = treeAt("HEAD");
-  const candidates = namingTests(suiteFiles(tree), names, textOf);
-  if (!candidates.length) return { names, named: [] };
-  return { names, named: relatedTests(new ImportGraph(tree), candidates, ts) };
+  const byName = new Map<string, string[]>();
+  for (const f of ts) for (const n of changedNames(f, textAt(since, f), now(f))) byName.set(n, [...(byName.get(n) ?? []), f]);
+  const names = [...byName.keys()].sort();
+  if (!names.length) return { names, named: [], common: [] };
+  const tests = suiteFiles(tree);
+  const graph = new ImportGraph(tree);
+  const candidates = new Set<string>();
+  const common: { name: string; files: number }[] = [];
+  for (const n of names) {
+    const naming = namingTests(tests, [n], textOf);
+    const importing = naming.filter((t) => (byName.get(n) ?? []).some((f) => importsName(graph, t, n, f)));
+    const loose = naming.length - importing.length;
+    if (loose > TOO_COMMON_TESTS) common.push({ name: n, files: loose });
+    for (const t of loose > TOO_COMMON_TESTS ? importing : naming) candidates.add(t);
+  }
+  if (!candidates.size) return { names, named: [], common };
+  return { names, named: relatedTests(graph, [...candidates].sort(), ts), common };
+}
+
+/** namedTestsOf's line for its `common` names, or undefined. */
+export function tooCommonLine(common: readonly { readonly name: string; readonly files: number }[]): string | undefined {
+  if (!common.length) return undefined;
+  return `too common: ${common.map((c) => `${c.name} (${c.files} files)`).join(", ")}: left to the test files importing it`;
+}
+
+/**
+ * --related's line for each changed file that every one of `tests` reaches (round 66, the round-64-check-links-friction
+ * report point 1): the whole suite reruns for it, with the chain from the first test, so a helper finds another home
+ * before its commit.
+ */
+export function reachesAllLines(graph: ImportGraph, tests: readonly string[], files: readonly string[]): string[] {
+  if (!tests.length) return [];
+  const out: string[] = [];
+  for (const f of files) {
+    if (relatedTests(graph, tests, [f]).length < tests.length) continue;
+    const chain = graph.chain(tests[0] as string, f);
+    out.push(`reaches all ${tests.length}: ${f}: the whole suite reruns for it${chain ? `; chain: ${chain.join(" → ")}` : " (scanned as text)"}`);
+  }
+  return out;
 }
 
 /** The commands that run test files, the default suite's and the logs suite's apart. */
@@ -735,6 +859,27 @@ export function mainMoved(cwd = ROOT, ref = "main"): { readonly behind: number; 
 export function mainMovedLine(who: string, m: ReturnType<typeof mainMoved>, ref = "main"): string | undefined {
   if (!m?.code) return undefined;
   return `${who}: ${ref} has ${m.code} commit(s) changing code or snapshots that this branch lacks (${m.behind} in all): a merge of ${ref} is due before this run counts (git merge --no-stat ${ref}; --stop-if-main-moved stops a run here)`;
+}
+
+/** Where a run asks whether main moved (stopForMain): at its start (before the queue, or before its work), or while it waits for the lock. */
+export type MainPhase = "start" | "waiting";
+
+/** stopForMain's answer: the line to say (undefined: nothing), and whether the run stops there, why and its exit (PARTIAL, done word "partial"). */
+export type MainStop = { readonly say?: string; readonly stop: false } | { readonly say?: string; readonly stop: true; readonly why: string; readonly exit: 75 };
+
+/**
+ * What premerge or snapshots:update does about main's code or snapshot commits the branch lacks (`moved`: mainMoved's
+ * answer) at a phase (round 66, the round-64-lint-premerge-friction report point 5: each main held the decision inline,
+ * tested only by reading). At the start the line is said, and the run stops with --stop-if-main-moved (`stop`); while
+ * it waits for the lock only a run with it asks, and gives the wait up with `why` as the lock's reason. `when` follows
+ * the said line (" (at queue time)").
+ */
+export function stopForMain(who: "premerge" | "snapshots", phase: MainPhase, moved: ReturnType<typeof mainMoved>, stop: boolean, ref = "main", when = ""): MainStop {
+  const line = mainMovedLine(who, moved, ref);
+  if (!line || (phase === "waiting" && !stop)) return { stop: false };
+  if (phase === "waiting") return { stop: true, why: `${line.slice(`${who}: `.length)}: merge it, then ${who === "premerge" ? "run premerge again" : "queue the run again"}`, exit: 75 };
+  const say = `${line}${when}`;
+  return stop ? { say, stop: true, why: `${who}: stopped before any work (--stop-if-main-moved): merge ${ref}, then run it again`, exit: 75 } : { say, stop: false };
 }
 
 /** A file's text at a commit, "" where it has none. */
@@ -1030,7 +1175,15 @@ async function main(argv: readonly string[]): Promise<number> {
     for (const l of runCommands(named, "run the named first")) process.stdout.write(l + "\n");
     if (!onlyNamed) for (const l of runCommands(rest, named.length ? "then the rest" : "run")) process.stdout.write(l + "\n");
     if (argv.includes("--covered")) for (const l of await coveredLines(files, since, at)) process.stdout.write(l + "\n");
+    for (const l of reachesAllLines(graph, tests, files)) process.stdout.write(l + "\n");
     return 0;
+  }
+  if (argv.includes("--chain")) {
+    const [test, source] = argv.slice(argv.indexOf("--chain") + 1).filter((a) => !a.startsWith("--") && a !== opt("at"));
+    if (!test || !source) throw new Error("--chain takes a test file and a source file (paths from the repository's root)");
+    const chain = new ImportGraph(treeAt(opt("at") ?? "HEAD")).chain(test, source);
+    process.stdout.write(chain ? `${chain.join("\n")}\n` : `unreached: ${test}'s closure doesn't reach ${source}\n`);
+    return chain ? 0 : 1;
   }
   if (argv.includes("--fixtures")) {
     const names = argv.slice(argv.indexOf("--fixtures") + 1).filter((a) => !a.startsWith("--") && a !== opt("suite"));
