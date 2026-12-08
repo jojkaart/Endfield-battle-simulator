@@ -390,6 +390,13 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   });
   for (const q of queues.values()) q.sort((a, b) => a.logged - b.logged || a.index - b.index);
   let state = init(ctx);
+  // The casts the log check's replay made before the log began (BuffReplay.beforeLog, replayrun.ts withCastBeforeLog:
+  // Liino's Vocalist Stance in ten development fights, Xaihi's battle skill in three): made at frame 0, their SP and
+  // energy not kept, as there (round 67: without it Liino's stance-gated combo windows never opened in those fights).
+  for (const b of replay.replay.beforeLog ?? []) {
+    const made = applyNow(ctx, state, { operator: b.operator, skill: b.skillId });
+    state = { ...made, sp: state.sp, spReturned: state.spReturned, energy: state.energy };
+  }
   const presses: UnaidedPress[] = [];
   const firstJudged = new Map<Pending, { base: number; j: Judged }>();
   const end = scenario.durationFrames;
@@ -409,8 +416,18 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     // The earliest logged head dropped is dropped for good: what its teammates press later in the log can't be what let
     // the player press it (a press that waits on a teammate's earlier press held past it is judged again below).
     let best = of(heads[0] as Pending);
+    // A combo the icon queue holds behind an older icon whose combo is its operator's next press by this one's next
+    // (two combos pressed inside one slow-down, the check's placement putting the newer first: open-problems "Time gates"
+    // item 9's 90; round 67, f978 5.17 s Ardelia behind Si): the older goes first, as the shared key fires it.
+    if (best.gate === "queue" && best.start === null) {
+      const from = Math.max(state.frame, best.p.logged);
+      const older = new Set(windowsAhead(ctx, advance(ctx, state, from), best.p.operator, best.p.skillId, from).map((k) => k.split(">")[0]));
+      const first = heads.find((h) => h !== best.p && h.kind === "combo" && older.has(h.operator) && h.logged <= until(best.p));
+      const j = first && of(first);
+      if (j && j.start !== null) best = j;
+    }
     const next = heads[1];
-    if (next && best.start !== null && best.start > next.logged) {
+    if (best.p === heads[0] && next && best.start !== null && best.start > next.logged) {
       for (const h of heads.slice(1)) {
         const j = of(h);
         const [a, b] = [j.start ?? Infinity, best.start ?? Infinity];
