@@ -71,38 +71,38 @@ const PRINTERS: Record<string, (c: { before: Snapshots; after: Snapshots }) => u
       measure.splitLines([{ label: "dev part", from: c.before, to: devOnly }, { label: "nothing", from: c.before, to: c.before }], c.before, c.after),
     ];
   },
-  sharesLines: (c) => measure.sharesLines(shares(c.after), split, shares(c.before)),
-  kindLines: (c) => [measure.kindLines(shares(c.after), split, shares(c.before)), measure.kindLines(shares(c.after), split, shares(c.before), "base", new Set([DK, HK]))],
+  sharesLines: (c) => measure.sharesLines({ after: shares(c.after), split, before: shares(c.before) }),
+  kindLines: (c) => [measure.kindLines({ after: shares(c.after), split, before: shares(c.before) }), measure.kindLines({ after: shares(c.after), split, before: shares(c.before), beforeLabel: "base" }, new Set([DK, HK]))],
   // Round 40 (the backlog-after-round-36 points 2 and 3): the whiff verdicts and the leave-outs, every fight with them.
   whiffLines: (c) => {
     const w = (s: Snapshots, n: number) => new Map([...shares(s)].map(([k, x]) => [k, { ...x, whiff: { landed: { n, share: n / 2 }, whiff: { n: 1, share: JSON.stringify(s.pending[k]).length / 100 }, undecided: { n: 0, share: 0 } } }]));
-    return measure.whiffLines(w(c.after, 3), split, w(c.before, 2), "base");
+    return measure.whiffLines({ after: w(c.after, 3), split, before: w(c.before, 2), beforeLabel: "base" });
   },
   // Round 43: the time gates, counts summed per group (a fight's early count from its entry, so the hold-out's moves).
   gatesLines: (c) => {
     const g = (s: Snapshots) => new Map([...shares(s)].map(([k, x]) => [k, { ...x, gates: { lock: { basic: { n: 9, early: JSON.stringify(s.pending[k]).length % 7 } }, cooldown: { n: 3, early: 1 }, windowShut: { n: 2, shut: 0 }, older: { n: 2, other: JSON.stringify(s.pending[k]).length % 3 } } }]));
-    return measure.gatesLines(g(c.after), split, g(c.before), "base");
+    return measure.gatesLines({ after: g(c.after), split, before: g(c.before), beforeLabel: "base" });
   },
   // Round 60 (the round-59-combo-windows report point 1): the older icons by class and operator, every log with one
   // moved (a hold-out's too: never named, nor counted).
   olderIconLines: (c) => {
     const p = (s: Snapshots, op: string) => new Map(Object.keys(s.pending).map((k) => [k, Array.from({ length: 1 + (JSON.stringify(s.pending[k]).length % 4) }, () => `other:${k.includes(HOLD) ? `chr_${HOLD}` : op}`)]));
-    return measure.olderIconLines(p(c.after, "chr_0001_x"), undefined, split).concat(measure.olderIconLines(p(c.after, "chr_0001_x"), p(c.before, "chr_0002_y"), split, new Map([["chr_0001_x", "X"]]), "base"));
+    return measure.olderIconLines({ after: p(c.after, "chr_0001_x"), split }).concat(measure.olderIconLines({ after: p(c.after, "chr_0001_x"), before: p(c.before, "chr_0002_y"), split, beforeLabel: "base" }, new Map([["chr_0001_x", "X"]])));
   },
   // Round 56 (the round-55-typhoeus-team report point 6): the presses whose window turned, every log with one moved
   // (a hold-out's too: never named).
   shutPressLines: (c) => {
     const p = (s: Snapshots, f: number) => new Map(Object.keys(s.pending).map((k) => [k, [`chr_0001_x@${f + (JSON.stringify(s.pending[k]).length % 5)}`]]));
-    return measure.shutPressLines(p(c.after, 300), undefined, split).concat(measure.shutPressLines(p(c.after, 300), p(c.before, 600), split, new Map([["chr_0001_x", "X"]]), "base"));
+    return measure.shutPressLines({ after: p(c.after, 300), split }).concat(measure.shutPressLines({ after: p(c.after, 300), before: p(c.before, 600), split, beforeLabel: "base" }, new Map([["chr_0001_x", "X"]])));
   },
   leftOutLines: (c) => {
     const l = (s: Snapshots) => new Map([...shares(s)].map(([k, x]) => [k, { ...x, leftOut: [{ reason: "opening", landings: 2, share: JSON.stringify(s.pending[k]).length / 100 }] }]));
-    return measure.leftOutLines(l(c.after), split, l(c.before), "base");
+    return measure.leftOutLines({ after: l(c.after), split, before: l(c.before), beforeLabel: "base" });
   },
   // Round 43: the operators' bias, the hold-out's as the group's aggregate, the development operators by name.
   biasLines: (c) => {
     const b = (s: Snapshots) => new Map([...shares(s)].map(([k, x]) => [k, { ...x, bias: { n: 2, sum: JSON.stringify(s.pending[k]).length / 100, abs: 3, beyond: 1 } }]));
-    return measure.biasLines(b(c.after), split, b(c.before), "base", { before: withBias(c.before, 1), after: withBias(c.after, 2) });
+    return measure.biasLines({ after: b(c.after), split, before: b(c.before), beforeLabel: "base" }, { before: withBias(c.before, 1), after: withBias(c.after, 2) });
   },
   // Round 23: the SP shortfall's keys, each log short by its plain count (the hold-out's moves with it); round 43 the
   // energy shortfall's the same way.
@@ -117,7 +117,7 @@ const PRINTERS: Record<string, (c: { before: Snapshots; after: Snapshots }) => u
   rerolledLines: (c) => {
     const keys = Object.keys(c.after.pending);
     const sides = (k: string) => ({ key: k, ref: { n: 2, hash: "a" }, now: { n: 2, hash: JSON.stringify(c.before.pending[k]) === JSON.stringify(c.after.pending[k]) ? "a" : "b" } });
-    return measure.rerolledLines(keys.filter((k) => !accuracy.isHoldoutKey(k, split)).map(sides), keys.filter((k) => accuracy.isHoldoutKey(k, split)).map(sides), "base");
+    return measure.rerolledLines(keys.filter((k) => !accuracy.isHoldoutKey(k, split)).map(sides), keys.filter((k) => accuracy.isHoldoutKey(k, split)).map(sides), { beforeLabel: "base" });
   },
 };
 

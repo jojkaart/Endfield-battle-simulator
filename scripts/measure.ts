@@ -1081,7 +1081,12 @@ async function main(argv: string[]): Promise<number> {
     // The after side's name in the sections' "before → after" headings (round 60, the round-59-combo-windows report
     // point 8: in a variant section "measured" read as the plain tree; it is the variant).
     const afterLabel = v.text ? `variant ${vi + 1} (${v.text})` : "measured";
-    const rerolled = rerolledLines(keys.filter((k) => !isHoldout(k) && movedNow(k)).map(rollSides), holdMoved.map(rollSides), plain ? "the plain tree" : baseTree ? `base ${values.base}` : `${refLabel}'s code`, afterLabel);
+    const rerolled = rerolledLines(keys.filter((k) => !isHoldout(k) && movedNow(k)).map(rollSides), holdMoved.map(rollSides), { beforeLabel: plain ? "the plain tree" : baseTree ? `base ${values.base}` : `${refLabel}'s code`, afterLabel });
+    // Each section's sides (Sides): this variant's slot against --base's, or against the plain tree's where the
+    // section compares a variant's own effect (plainOrBase).
+    const baseSide = baseTree ? { slot: baseTree, label: `base ${values.base}` } : undefined;
+    const plainOrBase = plain ? { slot: `${tree}#plain`, label: "the plain tree" } : baseSide;
+    const sidesOf = <F extends keyof SlotAnswers>(f: F, ref: { readonly slot: string; readonly label: string } | undefined): Sides<Exclude<SlotAnswers[F], undefined>> => ({ after: field(`${tree}#${vi}`, f) ?? new Map(), split: after.split, afterLabel, ...(ref ? { before: field(ref.slot, f), beforeLabel: ref.label } : {}) });
     const mixedLines = mixedPerHit(mixed, (refTree && field(refTree, "perHit")) || new Map(), field(`${tree}#${vi}`, "perHit") ?? new Map());
     // The hidden holds a variant (against the plain tree) or the tree (against --base) moved: every clock of a fight
     // is coupled through them, so a rule on one clock moves others' hits (round 29, the own-buff holds report point 1).
@@ -1133,16 +1138,16 @@ async function main(argv: string[]): Promise<number> {
       ...(partLines?.summary ?? []),
       ...worseLines,
       ...(ownLines ? [`Variant ${vi + 1}'s own hits, against the plain tree:`, ...ownLines.summary.map((l) => `  ${l}`)] : []),
-      ...sharesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined, afterLabel),
-      ...kindLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined, new Set(keys.filter((k) => ((e) => e !== undefined && categoryOf(e) === "stage")(entryOf(after, k)))), afterLabel),
+      ...sharesLines(sidesOf("shares", baseSide)),
+      ...kindLines(sidesOf("shares", baseSide), new Set(keys.filter((k) => ((e) => e !== undefined && categoryOf(e) === "stage")(entryOf(after, k))))),
       // Against the plain tree for a variant (its own leave-outs), else --base.
-      ...leftOutLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, afterLabel),
-      ...whiffLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined, afterLabel),
+      ...leftOutLines(sidesOf("shares", plainOrBase)),
+      ...whiffLines(sidesOf("shares", baseSide)),
       // A variant's own bias against the plain tree, else against --base; the development operators by name (round 43).
-      ...biasLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, { before: (plain ?? before) as Snapshots, after, names: biasNames }, afterLabel),
-      ...gatesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, afterLabel),
-      ...shutPressLines(field(`${tree}#${vi}`, "shutPresses") ?? new Map(), plain ? field(`${tree}#plain`, "shutPresses") : baseTree ? field(baseTree, "shutPresses") : undefined, after.split, biasNames, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, afterLabel),
-      ...olderIconLines(field(`${tree}#${vi}`, "olderIcons") ?? new Map(), plain ? field(`${tree}#plain`, "olderIcons") : baseTree ? field(baseTree, "olderIcons") : undefined, after.split, biasNames, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, afterLabel),
+      ...biasLines(sidesOf("shares", plainOrBase), { before: (plain ?? before) as Snapshots, after, names: biasNames }),
+      ...gatesLines(sidesOf("shares", plainOrBase)),
+      ...shutPressLines(sidesOf("shutPresses", plainOrBase), biasNames),
+      ...olderIconLines(sidesOf("olderIcons", plainOrBase), biasNames),
       // Kept answers from a worker before an extra (round 42, the backlog-after-round-40 point 2): counted, not silent.
       ...predatesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), field(`${tree}#${vi}`, "extras") ?? new Map(), { leaveOuts: Object.keys(v.readings).length > 0 }),
       ...(baseTree ? offsetLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, field(baseTree, "shares") ?? new Map()) : []),
@@ -1249,11 +1254,28 @@ export function summaryIndex(lines: readonly string[], file: string): string[] {
 }
 
 /**
+ * One summary section's two sides (round 62, the round-60-measure-records report point 3: each printer took them as
+ * a growing list of optional positional parameters, one more per round): the measured slot's per-log answers, the
+ * reference's when there is one (--base, or the plain tree for a variant), their names in the "before → after"
+ * headings, and the run's split. measure's report loop builds one per section (sidesOf); a new label is one field.
+ */
+export interface Sides<T> {
+  readonly after: ReadonlyMap<string, T>;
+  readonly split: Split;
+  readonly before?: ReadonlyMap<string, T> | undefined;
+  /** The reference's name ("base x", "the plain tree"). */
+  readonly beforeLabel?: string | undefined;
+  /** The measured side's name: "measured" when absent, the variant's in a variant section. */
+  readonly afterLabel?: string | undefined;
+}
+
+/**
  * The measured fights' totals by where the error lives (TotalsShares: matched scale, replay-only and log-only landings,
  * as % of each fight's logged total), averaged per scoreboard group: the hold-outs' only view of it (never per log).
  * With `before` (a --base measurement) each mean as before → after. `zmdlogs totals --all` gives the development rows.
  */
-export function sharesLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, afterLabel?: string): string[] {
+export function sharesLines(s: Sides<Shares>): string[] {
+  const { after, split, before, beforeLabel, afterLabel } = s;
   if (!after.size) return [];
   const agg = (m: ReadonlyMap<string, Shares>, g: string) => {
     const xs = [...m].filter(([k]) => groupOf(k, split) === g).map(([, x]) => x);
@@ -1939,7 +1961,8 @@ const KIND_LINES = 8;
  * the hold-outs' stage fights err 5.6% against their kit fights' 1.5%, and hold their cast tails; a fight category is
  * an aggregate docs/accuracy.md prints).
  */
-export function kindLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, stage?: ReadonlySet<string>, afterLabel?: string): string[] {
+export function kindLines(s: Sides<Shares>, stage?: ReadonlySet<string>): string[] {
+  const { after, split, before, beforeLabel, afterLabel } = s;
   if (![...after.values()].some((x) => x.kinds)) return [];
   type Rows = (k: ShareKind) => readonly (readonly [label: string, replay: number, log: number])[];
   const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string, by: Rows, only?: ReadonlySet<string>) => {
@@ -2013,7 +2036,8 @@ const BIAS_MOVED_POINTS = 0.05;
  * moved (accuracy.ts perOperator), by name. The hold-outs as the group's one aggregate (docs/design/tests.md "What a
  * hold-out output may say": never per operator). Nothing when no fight has them (older code).
  */
-export function biasLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, snaps?: { readonly before: Snapshots; readonly after: Snapshots; readonly names?: ReadonlyMap<string, string> }, afterLabel?: string): string[] {
+export function biasLines(s: Sides<Shares>, snaps?: { readonly before: Snapshots; readonly after: Snapshots; readonly names?: ReadonlyMap<string, string> }): string[] {
+  const { after, split, before, beforeLabel, afterLabel } = s;
   if (![...after.values()].some((x) => x.bias)) return [];
   const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string) => {
     const xs = [...(m ?? new Map<string, Shares>())].filter(([k, x]) => groupOf(k, split) === g && x.bias).map(([, x]) => x.bias as NonNullable<Shares["bias"]>);
@@ -2053,7 +2077,8 @@ const WHIFF_MOVED_POINTS = 0.05;
  * shares moved, by their short ids. The hold-outs as the group's means and counts only (docs/design/tests.md "What a
  * hold-out output may say"). Nothing when no fight has them (older code).
  */
-export function whiffLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, afterLabel?: string): string[] {
+export function whiffLines(s: Sides<Shares>): string[] {
+  const { after, split, before, beforeLabel, afterLabel } = s;
   if (![...after.values()].some((x) => x.whiff)) return [];
   const verdicts = ["landed", "whiff", "undecided"] as const;
   const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string) => {
@@ -2094,7 +2119,8 @@ export function whiffLines(after: ReadonlyMap<string, Shares>, split: Split, bef
  * before → after where `before` has them. Counts summed over the group's fights, the hold-outs' too (never per fight
  * or operator: `zmdlogs gates --all` gives the development logs per operator). Nothing when no fight has them.
  */
-export function gatesLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, afterLabel?: string): string[] {
+export function gatesLines(s: Sides<Shares>): string[] {
+  const { after, split, before, beforeLabel, afterLabel } = s;
   if (![...after.values()].some((x) => x.gates)) return [];
   const kinds = ["basic", "battle", "combo", "ultimate"];
   const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string) => {
@@ -2150,7 +2176,8 @@ export function olderIconsOf(records: { readonly gates?: readonly Pick<GateRow, 
  * took a scratch parser of combo-order.ts --list); the hold-outs never (their records aren't kept). Nothing where
  * neither side kept them or none moved.
  */
-export function olderIconLines(after: ReadonlyMap<string, readonly string[]>, before: ReadonlyMap<string, readonly string[]> | undefined, split: Split, names: ReadonlyMap<string, string> = new Map(), beforeLabel?: string, afterLabel?: string): string[] {
+export function olderIconLines(s: Sides<readonly string[]>, names: ReadonlyMap<string, string> = new Map()): string[] {
+  const { after, split, before, beforeLabel, afterLabel } = s;
   if (!before) return [];
   const tally = (m: ReadonlyMap<string, readonly string[]>) => {
     const t = new Map<string, number>();
@@ -2187,7 +2214,8 @@ export const SHUT_PRESSES_LISTED = 20;
  * the answers keep for the development logs only; a hold-out is never named (isHoldoutKey; it has no records anyway),
  * its group stays the counts of gatesLines. Nothing where neither side kept records or no press moved.
  */
-export function shutPressLines(after: ReadonlyMap<string, readonly string[]>, before: ReadonlyMap<string, readonly string[]> | undefined, split: Split, names: ReadonlyMap<string, string> = new Map(), beforeLabel?: string, afterLabel?: string): string[] {
+export function shutPressLines(s: Sides<readonly string[]>, names: ReadonlyMap<string, string> = new Map()): string[] {
+  const { after, split, before, beforeLabel, afterLabel } = s;
   if (!before) return [];
   const moved: { key: string; press: string; to: "shut" | "open" }[] = [];
   for (const [k, now] of [...after].sort(([a], [b]) => a.localeCompare(b))) {
@@ -2219,7 +2247,8 @@ export function shutPressLines(after: ReadonlyMap<string, readonly string[]>, be
  * any, before → after; the development fights by their short ids, the hold-outs as the group's means and counts only.
  * Nothing when neither side left anything out (every run under the default readings).
  */
-export function leftOutLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, afterLabel?: string): string[] {
+export function leftOutLines(s: Sides<Shares>): string[] {
+  const { after, split, before, beforeLabel, afterLabel } = s;
   const any = (m: ReadonlyMap<string, Shares> | undefined) => [...(m ?? new Map<string, Shares>()).values()].some((x) => x.leftOut?.length);
   if (!any(after) && !any(before)) return [];
   const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string) => {
@@ -2336,7 +2365,9 @@ export interface RollSides {
  * whose undecided rolls' sequence differs between the two codes, those with rolls but no reference side apart, and the
  * moved hold-outs as a count only. Nothing where no moved log has an undecided roll.
  */
-export function rerolledLines(dev: readonly RollSides[], hold: readonly RollSides[], against: string, afterLabel = "measured"): string[] {
+export function rerolledLines(dev: readonly RollSides[], hold: readonly RollSides[], labels: Pick<Sides<Rolls>, "beforeLabel" | "afterLabel">): string[] {
+  const against = labels.beforeLabel ?? "the reference";
+  const afterLabel = labels.afterLabel ?? "measured";
   const rolls = (s: RollSides) => (s.ref?.n ?? 0) + (s.now?.n ?? 0) > 0;
   const differs = (s: RollSides) => s.ref !== undefined && s.now !== undefined && s.ref.hash !== s.now.hash;
   const devRolled = dev.filter(rolls);
