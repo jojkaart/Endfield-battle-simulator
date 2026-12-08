@@ -107,7 +107,10 @@ takes each tick's outcome from the listing (choices.ts reachChoices).
   kit was wrong: every tick healed every teammate, so the replay had 3.76 layers on the others' hits in Vocalist
   where the damage has 2.25 (controlled 3.74 against 3.53). The log's sinces (scripts/probes/liino/soundwave-reach.ts):
   the controlled operator gains at 312 of 429 ticks (0.73), the others at 325 of 845 (0.38), every fight but aff7
-  the controlled more; Cosmovoice: 7.9 sinces in 18 s controlled, 5.5 otherwise, of the 12 heals. **Ruled out:** the
+  the controlled more; Cosmovoice: 7.9 sinces in 18 s controlled, 5.5 otherwise, of the 12 heals. The `logged`
+  reading's rolls alone (296e313, no log decision, the probe's tables): Vocalist controlled 3.53 against the damage's
+  3.53, the others 2.07 against 2.23; Cosmovoice controlled 3.88 against 3.82, the others 3.69 against 3.30 (the
+  beats reach the others less often than the ticks' 0.39). **Ruled out:** the
   listing short (above); a 0.1 s per-subject cooldown or the 4-layer cap as the cause (the misses are whole ticks,
   53 of 439 ticks reaching nobody who would show it). **Still possible:** the reach's real rule is positional (the
   soundwave's path from Liino, who follows the controlled operator): the shares by teammate class (behind Perlica

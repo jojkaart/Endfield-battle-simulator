@@ -16,7 +16,8 @@ is follower-reach already. docs/open-problems.md "Liino: her one-sided landings 
 **Done.** Kit assumption liino-soundwave-reach (default `logged`: one roll per soundwave, everyone 0.39, the
 controlled operator alone 0.34, nobody 0.27; `team` the old kit). The beats' heals moved from their hits to trigger
 actions (first_beat_heal for the first). The log check takes each tick's outcome from the listing (choices.ts
-reachChoices; a log listing no Medicant, 1d91, rolls). tests/kit-liino.test.ts (the shares over 100 seeds) and
+reachChoices; a log listing no Medicant, 1d91, rolls). The rolls alone give the damage's layer means (Vocalist:
+controlled 3.53 against 3.53, the others 2.07 against 2.23; Cosmovoice others 3.69 against 3.30). tests/kit-liino.test.ts (the shares over 100 seeds) and
 tests/kit-liino-reach.test.ts.
 
 **Measured** (measure --base 9ddd7e3): development plain 87.4% → 87.2%, mismatch 2.5% → 2.7%, |damage error| 0.8%
