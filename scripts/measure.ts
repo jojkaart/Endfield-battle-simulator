@@ -260,7 +260,7 @@ import { threwNote } from "./code-errors.ts";
 import { editsDiff } from "./edit.ts";
 import type { EntryAnswer, HitRow, HoldsSig, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
 import { endRun, startRun } from "./runstate.ts";
-import { liveQueue, liveTickets, measuredCommits, queueDir, queueEstimate, repointTicket, runLockedAsync, testLockFile, ticketEndsIn, waitForTickets, type Ticket } from "./testlock.ts";
+import { liveQueue, liveTickets, measuredCommits, queueDir, queueEstimate, repointTicket, runLockedAsync, testLockFile, ticketEndsIn, waitForTickets, type Ticket, type TicketAnswers } from "./testlock.ts";
 import { movedLogTestLines } from "./test-inputs.ts";
 import { answerCache, commitAnswerCache, commitBlobs, treeCodeKey, type AnswerCache } from "./answer-cache.ts";
 import { applyFileHunks, diffSections, totalsOnly, totalsOnlyOf, treeSources, workerCallerTexts } from "./measure-totals.ts";
@@ -1841,6 +1841,17 @@ export function ticketAnswers(command: string): { readonly code: string; readonl
   return { code, assume, ...(base !== undefined ? { base } : {}) };
 }
 
+/**
+ * The answers a measure writes on its own ticket (Ticket.answers; round 66, the round-64-measure-identity report point
+ * 5): ticketAnswers of its own command, its code and base resolved to full commits here, where its refs mean what it
+ * meant (another worktree's HEAD doesn't); null for a measure that computes no whole set.
+ */
+function ownTicketAnswers(command: string, sha: (ref: string) => string | null): TicketAnswers | null {
+  const a = ticketAnswers(command);
+  if (!a) return null;
+  return { ...a, code: sha(a.code) ?? a.code, ...(a.base !== undefined ? { base: sha(a.base) ?? a.base } : {}) };
+}
+
 /** One side of a run's plain entries the answer cache lacks: its commit, readings and how many entries. */
 export interface LackingSide {
   readonly sha: string;
@@ -1849,13 +1860,14 @@ export interface LackingSide {
 }
 
 /**
- * The live measure tickets computing entries this run lacks (ticketAnswers against `sides`; `sha` resolves a ticket's
- * ref to a full commit, null when git doesn't know it), each with how many of the lacking entries it computes.
+ * The live measure tickets computing entries this run lacks (each ticket's own Ticket.answers, round 66; a ticket of
+ * older scripts without the field by ticketAnswers of its command; against `sides`; `sha` resolves a ticket's ref to a
+ * full commit, null when git doesn't know it), each with how many of the lacking entries it computes.
  */
 export function coveringPeers(tickets: readonly Ticket[], sides: readonly LackingSide[], sha: (ref: string) => string | null): { readonly ticket: Ticket; readonly covers: number }[] {
   const same = (a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
   return tickets.flatMap((ticket) => {
-    const a = ticketAnswers(ticket.command);
+    const a = ticket.answers !== undefined ? ticket.answers : ticketAnswers(ticket.command);
     if (!a) return [];
     const theirs = [{ sha: sha(a.code), assume: a.assume }, ...(a.base !== undefined ? [{ sha: sha(a.base), assume: {} }] : [])];
     const covers = sides.filter((s) => s.lacking > 0 && theirs.some((t) => t.sha === s.sha && same(t.assume, s.assume))).reduce((n, s) => n + s.lacking, 0);
@@ -3850,7 +3862,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         // only a hint
       }
     }
-    void runLockedAsync([process.execPath, fileURLToPath(import.meta.url), ...args], { kind: "short", who: "measure", done: "measure", label: measureLabel(args) }).then((c) => (process.exitCode = c));
+    const queued = [process.execPath, fileURLToPath(import.meta.url), ...args];
+    const sha = (ref: string) => spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" }).stdout?.trim() || null;
+    void runLockedAsync(queued, { kind: "short", who: "measure", done: "measure", label: measureLabel(args), answers: ownTicketAnswers(queued.join(" "), sha) }).then((c) => (process.exitCode = c));
   } else {
     startRun("measure", argv.join(" "));
     main(argv).then(

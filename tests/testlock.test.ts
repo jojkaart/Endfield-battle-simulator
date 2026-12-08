@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sideLaneHolders, startedAt, ticketEndsIn, claimSlot, describeTicket, estimateWait, lockChain, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, repointFile, repointTicket, runSchedule, SIDE_SINGLE_MS, SINGLE_SLOTS, singleLane, statusLines, takeRepoint, waitingFor, waitOverlaps, weightOf, type LockKind, type Ticket } from "../scripts/testlock.ts";
+import { coveringPeers } from "../scripts/measure.ts";
 import { batchWarning, commandFiles, copyIntoCopy, type FileFacts, jsonPaths, parseOptions, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
@@ -480,5 +481,23 @@ describe("a ticket's expected end", () => {
     expect(ticketEndsIn([running], running, [], now)).toBe(8 * MIN);
     expect(ticketEndsIn([running], { ...running, claimed: now - 20 * MIN }, [], now)).toBe(30_000);
     expect(ticketEndsIn([running, waiting], waiting, [], now)).toBe(18 * MIN);
+  });
+});
+
+// Round 66 (the round-64-measure-identity report point 5): a measure's ticket says what it computes, and the peer wait
+// reads that instead of parsing its command (measure.ts coveringPeers; a ticket of older scripts by its command still).
+describe("a ticket's answers", () => {
+  it("is what coveringPeers reads, its command only for a ticket without the field", () => {
+    const C = "C".repeat(40);
+    const D = "D".repeat(40);
+    const sha = (ref: string) => ({ c1: C, d1: D })[ref] ?? (ref.length === 40 ? ref : null);
+    const sides = [{ sha: C, assume: { a: "x" }, lacking: 10 }, { sha: D, assume: {}, lacking: 5 }];
+    const t = (command: string, answers?: Ticket["answers"]): Ticket => ({ pid: 7, boot: "b", kind: "short", worktree: "lead", command, arrival: 1, ...(answers !== undefined ? { answers } : {}) });
+    // A measure queued under an alias (its command words unknown to the parser): its own answers say it all.
+    expect(coveringPeers([t("/n scripts/measure-alias.ts --whatever", { code: C, assume: { a: "x" }, base: D })], sides, sha)[0]?.covers).toBe(15);
+    // null: a measure that computes no whole set, whatever its command reads as.
+    expect(coveringPeers([t("/n scripts/measure.ts --at c1 --assume a=x", null)], sides, sha)).toEqual([]);
+    // An older ticket: its command.
+    expect(coveringPeers([t("/n scripts/measure.ts --at c1 --assume a=x")], sides, sha)[0]?.covers).toBe(10);
   });
 });
