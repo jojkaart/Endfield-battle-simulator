@@ -39,6 +39,18 @@ describe("the kit compiler's messages", () => {
   });
 });
 
+describe("a stale buff duration mark says why the buff isn't compared (the round-61-liino report point 3)", () => {
+  it("names the cast trigger whose `choose` left it out of the SkillData checks, and the fix", () => {
+    const dir = mkdtempSync(join(tmpdir(), "efsim-kits-"));
+    mkdirSync(join(dir, "operators"));
+    const raw = JSON.parse(readFileSync(join(ROOT, "packages/data/kits/operators/chr_0035_liino.json"), "utf8")) as { triggers: { id: string; do: unknown[] }[] };
+    const start = raw.triggers.find((t) => t.id === "cosmovoice_start") as { do: unknown[] };
+    start.do.push({ kind: "choose", options: [{ weight: 1, do: [] }, { weight: 1, do: [] }] });
+    writeFileSync(join(dir, "operators", "chr_0035_liino.json"), JSON.stringify(raw));
+    expect(() => loadKits(data, dir)).toThrow(/buff cosmovoice_atk duration: marked as differing from the data \(dataOverride\), but it isn't compared: its trigger cosmovoice_start has a `choose` .*move the choose to a trigger of its own/);
+  });
+});
+
 describe("a hit's frames written off the data's path (round 27, the Typhoeus ranking report point 2)", () => {
   it("say that the loader filled no field from the data, with the data's factor, where the factor is left out", async () => {
     const T = "chr_0034_typhoea";
