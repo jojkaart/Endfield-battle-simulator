@@ -627,7 +627,13 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   each waited for all the others; one `--split commits` or one `--variant`
   run of several variants waits once). Wrap each job on
   its own, never a batch script, and never in `timeout` (the wait counts
-  against it): background mode with the Bash tool's own limit.
+  against it): background mode with the Bash tool's own limit. A zmdlogs
+  view that takes the lock itself (packages/cli/src/viewlock.ts) runs as
+  a new CLI process when its turn comes, so it reads the tree then: a fix
+  made while it waits needs no requeue (round 66, the round-65-unaided
+  report point 1: three requeues, an hour of queue each, on the belief
+  that it kept its queue-time code); under with-lock it takes no ticket
+  of its own.
 - **Limits** (round 5: runs killed in the queue before doing any work):
   the Bash tool's background limit starts with the command, so the queue's
   wait counts. Start every locked job (measure, smoke, snapshots, team-ab,

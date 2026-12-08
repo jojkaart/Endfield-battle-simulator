@@ -22,6 +22,20 @@ report point 7, the round-64-paperwork report point 6: a Monitor ends at 30 min,
 >>>>>>>
 ```
 
+"Long runs": a locked zmdlogs view reads the tree when its turn comes (round 66, the round-65-unaided report point
+1: three requeues of an hour each, on the belief that it kept its queue-time code).
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+  lock itself (viewlock.ts): the same background mode; a cached view
+=======
+  lock itself (viewlock.ts): the same background mode, the view a new
+  process when its turn comes, so a fix made meanwhile reaches it with
+  no requeue (with-lock around it: one ticket); a cached view
+>>>>>>>
+```
+
 "Long runs", the rule driver's proof: the quick check per step (round 66, the round-65-speed report point 5: each
 speed agent wrote its own playRules sum).
 
