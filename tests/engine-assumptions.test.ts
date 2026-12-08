@@ -7,7 +7,7 @@ import { advance, allAssumptions, apply, COMBO_CURVE, COMBO_CURVES, createContex
 import { loadGameData } from "@efsim/data";
 import { parseAssume } from "../packages/cli/src/assume.ts";
 import { assumptionNotes, assumptionSection, cheapestReaders } from "../packages/cli/src/commands/assumptions.ts";
-import { registryChecks } from "../scripts/lint-changed.ts";
+import { registryChecks } from "../scripts/registry-checks.ts";
 
 const data = loadGameData();
 const read = (f: string) => JSON.parse(readFileSync(new URL(`../examples/${f}`, import.meta.url), "utf8")) as Build;

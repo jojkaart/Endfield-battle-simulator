@@ -39,7 +39,7 @@ In short, for a new reading (round 23, the combo-hold report point 4: both rules
   the round-35-several-targets report point 1: vesperwings-move-cast `battle` kept by a claim a later commit broke).
 
 Check this file in seconds, before a premerge: `npm run lint:changed` runs the form's tests whenever this file
-changed (scripts/lint-changed.ts REGISTRY_CHECKS: tests/engine-assumptions.test.ts and `efsim assumptions`' view in
+changed (scripts/registry-checks.ts REGISTRY_CHECKS: tests/engine-assumptions.test.ts and `efsim assumptions`' view in
 tests/kit-view.test.ts), or `npx vitest run tests/engine-assumptions.test.ts tests/kit-view.test.ts`.
 
 Kit assumptions (a kit file's `assumptions` entry) keep their evidence in the kit file and their index in the

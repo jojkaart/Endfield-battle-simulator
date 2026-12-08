@@ -7,7 +7,7 @@ import type { VitestReport } from "../scripts/premerge.ts";
 import { describe, expect, it } from "vitest";
 import { changedLines, keyReach, keyReasons, NOT_SCANS, registeredScan, SCAN_LISTS, SCAN_PACKAGES_FOLDER, snapshotListing, snapshotReads, unregisteredScan, type InputKey } from "../scripts/test-inputs.ts";
 import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namesWord, pathReaders, relatedTests, runCommands, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, type Tree } from "../scripts/test-inputs.ts";
-import { REGISTRY_CHECKS, registryChecks } from "../scripts/lint-changed.ts";
+import { REGISTRY_CHECKS, registryChecks } from "../scripts/registry-checks.ts";
 import { exampleReadersOf, failedFiles, inSmoke, keptMovedLines, keptMoves, movedFromLines, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
 import { nearestKept, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
 
@@ -384,7 +384,7 @@ describe("smoke: the logs a kept measure of its code moved (keptMoves)", () => {
 
 // Round 60 (the round-59-cooldowns report point 1): tests/stops-source.test.ts lists packages/logs/src and counts
 // `.slowdowns` reads as text, so no import reached it from a changed file, and it failed only in premerge.
-describe("the source-scan tests' registry (lint-changed.ts REGISTRY_CHECKS, test-inputs.ts SOURCE_SCANS)", () => {
+describe("the source-scan tests' registry (registry-checks.ts REGISTRY_CHECKS, test-inputs.ts SOURCE_SCANS)", () => {
   // The match itself (SCAN_LISTS, SCAN_PACKAGES_FOLDER, NOT_SCANS) is scripts/test-inputs.ts's since round 64 (the
   // round-62-guards-paperwork report point 2): lint:changed runs it on each changed test file (unregisteredScan).
   it("registers every test that lists a packages/ folder and reads it as text, with the tree it reads", () => {
@@ -397,7 +397,7 @@ describe("the source-scan tests' registry (lint-changed.ts REGISTRY_CHECKS, test
     expect(scans.length).toBeGreaterThan(8);
     // A whole-file or `scan` entry (SOURCE_SCANS), or one run for a file added there (lead-files' family check).
     const unregistered = scans.filter((f) => !NOT_SCANS[f] && !registeredScan(f));
-    expect(unregistered, "a test that lists a packages/ folder and reads its files: add it to scripts/lint-changed.ts REGISTRY_CHECKS with the trees it reads (names \".\", or `scan: true` beside a test name), so lint:changed and test-inputs.ts --related run it on a change there; or to scripts/test-inputs.ts NOT_SCANS with why").toEqual([]);
+    expect(unregistered, "a test that lists a packages/ folder and reads its files: add it to scripts/registry-checks.ts REGISTRY_CHECKS with the trees it reads (names \".\", or `scan: true` beside a test name), so lint:changed and test-inputs.ts --related run it on a change there; or to scripts/test-inputs.ts NOT_SCANS with why").toEqual([]);
     expect(Object.keys(NOT_SCANS).filter((f) => !scans.includes(f)), "a NOT_SCANS entry that no longer lists a packages/ folder").toEqual([]);
   });
 

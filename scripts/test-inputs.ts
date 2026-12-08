@@ -21,7 +21,7 @@
 //   files (snapshotReads: "examples.json", a piece a name is joined from), the folder whole where a closure file lists
 //   it, builds a path under it or hands a snapshot reader a name that isn't a literal (round 62, the round-60-test-reach
 //   report point 2: an example's total moved the key of every test reading log-verdicts.json alone).
-// - Trees a source-scan test reads as text (SOURCE_SCANS: lint-changed.ts REGISTRY_CHECKS' whole-file entries and those
+// - Trees a source-scan test reads as text (SOURCE_SCANS: registry-checks.ts REGISTRY_CHECKS' whole-file entries and those
 //   marked `scan`, round 60; tests/test-inputs.test.ts fails for a test listing a packages/ folder unregistered; such as
 //   tests/fixture-data.test.ts over packages/logs/src/): each prefix's git id joins that test's key, and a file under
 //   one relates it in --related (round 40, the round-36-friction-b report point 2: four new functions failed
@@ -84,7 +84,7 @@ import { existsSync, readFileSync, appendFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { REGISTRY_CHECKS } from "./lint-changed.ts";
+import { REGISTRY_CHECKS } from "./registry-checks.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -110,7 +110,7 @@ async function coveredLines(files: readonly string[], since: string, at: string 
 }
 
 /**
- * The tests that read source text under some trees, test → the prefixes (lint-changed.ts REGISTRY_CHECKS' entries
+ * The tests that read source text under some trees, test → the prefixes (registry-checks.ts REGISTRY_CHECKS' entries
  * that run a whole test file for any change under them): their key and --related read the trees, not only imports.
  */
 export const SOURCE_SCANS: ReadonlyMap<string, readonly string[]> = sourceScans(REGISTRY_CHECKS);
@@ -142,11 +142,11 @@ export function unregisteredScan(test: string, text: string, checks: typeof REGI
     const i = lines.findIndex((l) => re.test(l));
     return i < 0 ? "" : `${test}:${i + 1}: ${(lines[i] as string).trim().slice(0, 160)}`;
   };
-  return `${test} lists a folder (${at(SCAN_LISTS)}) and names a packages/ folder (${at(SCAN_PACKAGES_FOLDER)}): tests/test-inputs.test.ts reads it as a source scan. Add it to scripts/lint-changed.ts REGISTRY_CHECKS with the trees it reads (names ".", or \`scan: true\` beside a test name), or to scripts/test-inputs.ts NOT_SCANS with why (a fake checkout's paths: name files, "packages/logs/x.ts", not folders)`;
+  return `${test} lists a folder (${at(SCAN_LISTS)}) and names a packages/ folder (${at(SCAN_PACKAGES_FOLDER)}): tests/test-inputs.test.ts reads it as a source scan. Add it to scripts/registry-checks.ts REGISTRY_CHECKS with the trees it reads (names ".", or \`scan: true\` beside a test name), or to scripts/test-inputs.ts NOT_SCANS with why (a fake checkout's paths: name files, "packages/logs/x.ts", not folders)`;
 }
 
 /**
- * The trees each source-scan test reads (lint-changed.ts REGISTRY_CHECKS: an entry of the whole file, or one marked
+ * The trees each source-scan test reads (registry-checks.ts REGISTRY_CHECKS: an entry of the whole file, or one marked
  * `scan`, round 60), a test of several entries their prefixes joined.
  */
 export function sourceScans(checks: typeof REGISTRY_CHECKS): ReadonlyMap<string, readonly string[]> {
