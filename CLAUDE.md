@@ -64,7 +64,9 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   `fixtureData` (tests/fixture-data.test.ts: it reads source text, so
   `vitest related` misses it; run it after adding one; a view taking a
   list hands `data` on to a function that starts with fixtureData, or
-  calls it per fixture; a view needing
+  calls it per fixture; the registry is one module instance's: a job
+  loading two trees passes each tree's own loadGameData(), its error
+  says so; a view needing
   only the log's id takes `id: string`, one needing only names a
   `name(op)` function, eventsview.ts). Adding or retiring a version
   (the owner, 2026-11-30: few versions, the logs refreshed each patch):
@@ -122,6 +124,9 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   `node scripts/identity.ts --base HEAD` (the compiled data and every
   log's replay record (its landings' other targets and the check's
   verdicts too, round 44) hashed at both, about 4 min, the hold-outs a count;
+  a change the pending logs' check doesn't read (test-inputs.ts logReach)
+  hashes the compiled data alone, no lock, or nothing ("same") where no
+  data input changed either, round 64; `--full`: every log anyway;
   `--assume <id>=<r>`: both sides under a reading; `--kit-readings
   changed`: each changed kit's other readings on its logs; a differing
   data line names the sections and kits, "notes only" where only notes
@@ -276,7 +281,11 @@ without replaying); a kit change for a bias names the kind it moves
 operator's Mismatch share ranks its kit only after `node
 scripts/probes/kits/mismatch-causes.ts <op>` splits it (own buff, a
 teammate's, listing layers, one fight; round 49: Avywenna's "own" runs
-were Gilberta's field and Liino's listing). A fight's scoreboard
+were Gilberta's field and Liino's listing); `--class mismatch,fallback`
+reads the hits a counterfactual passed too, each cause with the counted
+÷ logged of the hits it rescued, and the bias probe's kind lines give
+the fallback share of their |counted − logged| (OperatorBias.fallback;
+round 64: Camille's combo bias hid there). A fight's scoreboard
 category (kit or stage) is packages/logs fightcategory.ts
 `fightCategory`, from the fixture's stage and enemy only (a
 high-difficulty stage, a stage rule compiled onto the enemy, a stage
@@ -388,7 +397,9 @@ against one enemy for a stage or enemy test: `efsim examples --against
 engine change's team numbers: `node scripts/team-ab.ts --base <ref>`
 (`--identity-only`: the identity step's moved teams alone;
 `--variant <id>=<r>[,…]` instead: a reading's team numbers on one tree;
-an example that stops playing is a row, not a failure) (an
+an example that stops playing is a row, not a failure; a change to
+team-ab.ts or the rules command's files, team-ab.ts READER_FILES, runs
+the smallest team's seeds even where no fight moved, round 64) (an
 identity check first: the 32-seed runs only when a team's own fight
 changed, identity and seeds in one short ticket for the default teams;
 it prints the table, with each start's paired change ± se and the
@@ -507,7 +518,9 @@ A reclassification apart from a change: `node scripts/accuracy.ts
 --compare <ref> --regroup`. A tool that prints log keys tells a hold-out
 by `isHoldoutKey` (scripts/accuracy.ts), never by a key's prefix;
 tests/holdout-blindness.test.ts lists every export of accuracy.ts and
-measure.ts as a printer it runs or with why it prints no log.
+measure.ts as a printer it runs or with why it prints no log; an export
+of measure.ts another script imports says "Also imported by <files>" in
+its doc comment (tests/measure-importers.test.ts, round 64).
 To try an idea, measure instead (the touched test files first: a queued
 run keeps its code, a later fix means stopping it and queueing again):
 `npm run measure [-- --with <op>]`
@@ -564,7 +577,11 @@ leave-outs and bias on it (scripts/measure-jobs/totals.ts, round 62);
 measure says which variants it routed and why the others weren't, and
 `--no-totals-job` replays each; `node scripts/measure-totals.ts <plain>
 <variant>` gives the verdict alone; identity's `--worker` checks a
-totals answer against the entry job's),
+totals answer against the entry job's; `node
+scripts/probes/totals/totals-route.ts --variant <file>:<CONST>=<v>
+[--logs …]` checks one routed variant's totals answers against its own
+replay's; measure's queue-time minutes price a routed variant as part
+of one shared replay, round 64),
 `--split files|commits|hunks` for which part of a batch moved which log
 (no `--base`: HEAD for a working tree with changes, the merge base with
 main for a clean one, refused on main's commit; a variant run prints the logs whose hidden holds it placed again, with the dropped bounds inside a Stagger
@@ -1333,10 +1350,15 @@ complex to verify"):
   the guard refuses one over 2 min in the foreground.
   measure and team-ab fix the code when queued: keep editing meanwhile;
   a fix found while a measure waits: `npm run measure -- --repoint`
-  points the waiting ticket at the tree now, its place kept. Minutes of CPU (seed
+  points the waiting ticket at the tree now, its place kept; a measure
+  whose plain entries a live ticket's whole measure of the same commit
+  and readings is computing waits for it, then reads the answer cache
+  (measure.ts coveringPeers, at most PEER_WAIT_MAX_MS; `--no-wait-peer`
+  replays at once; round 64). Minutes of CPU (seed
   tables, `gear --rules`): `node scripts/with-lock.ts --name <job>
   <command>` (it reads the tree when its turn comes: `--at
-  HEAD|worktree|<ref> [--patch f]` runs the command in an at-commit copy
+  HEAD|worktree|<ref> [--patch f] [--set <file>:<CONST>=<value>]` runs
+  the command in an at-commit copy
   made at queue time, removed after; relative paths in the command are
   the copy's: a git-ignored file or folder it names (a scratch/ script,
   scratch/r61/), and the git-ignored paths a git-ignored JSON file of it
@@ -1368,7 +1390,9 @@ complex to verify"):
   commits' code in one exclusive ticket; `--keep-output <dir>`), never
   two runs at different times. Another
   commit's code beside this one: `node scripts/at-commit.ts <ref>
-  [--patch f]` (a worktree under scratch/at/ with its own packages linked;
+  [--patch f] [--set <file>:<CONST>=<value>]` (a worktree under
+  scratch/at/ with its own packages linked; `--set` as measure's,
+  scripts/set-constants.ts, written as one more patch;
   a patched copy is `scratch/at/<hash>-p<patches' hash>`, never the
   plain copy smoke and verify-at use;
   `--remove <dir>` after), then bench both CLIs or both test runs
