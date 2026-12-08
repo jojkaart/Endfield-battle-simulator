@@ -10,7 +10,7 @@
 // move of a several-targets fight's per-target facts or of a verdict no longer reads "a move".
 //
 //   node scripts/identity.ts --base <ref> [--data] [--replay] [--logs <id,…>] [--workers n] [--assume <id>=<r>]…
-//                            [--kit-readings changed|all|<operator,…>]
+//                            [--kit-readings changed|all|<operator,…>] [--full]
 //   node scripts/identity.ts --base <ref> --worker [--logs <id,…>] [--workers n] [--assume <id>=<r>]…
 //
 // --data: the compiled data only (seconds); --replay: the logs only; neither: both. --logs: these development logs
@@ -41,6 +41,12 @@
 // tree side's totals jobs take a second checkout of the tree's own code as their variant (another module instance,
 // as a measure's variant tree is), the base side answers entry jobs, so the same answer says a totals job gives what
 // the variant's own replay would.
+// Before it queues (round 64, the round-62-rules-lock report point 1: a CLI and scripts change waited 25 min in the
+// queue, then hashed 131 logs that couldn't differ), it asks test-inputs' log reach (logReach: whether the pending logs'
+// check reads the same inputs at --base and the tree): when it does, the replay can't move and only the compiled data is
+// hashed (seconds, outside the lock) if its inputs changed (packages/data, packages/engine/src, data/, schemas/), else
+// nothing is: "nothing hashed can move", `EFSIM-DONE identity same`. --full hashes every log anyway; --worker and
+// --kit-readings always run in full (a worker change is what --worker checks, and no log reach sees it).
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -60,6 +66,7 @@ import { answerCache } from "./answer-cache.ts";
 import type { MeasureAnswer, MeasureJob } from "./measure-worker.ts";
 import { JOB_KINDS, type JobKind } from "./measure-jobs/context.ts";
 import { runLockedAsync, testLockFile } from "./testlock.ts";
+import { logReach, treeAt } from "./test-inputs.ts";
 import { endRun, startRun } from "./runstate.ts";
 import { printHelp } from "./usage.ts";
 
@@ -261,6 +268,7 @@ async function main(argv: string[]): Promise<number> {
       assume: { type: "string", multiple: true, default: [] },
       "kit-readings": { type: "string" },
       worker: { type: "boolean", default: false },
+      full: { type: "boolean", default: false },
     },
   });
   if (values.worker && (values.data || values.replay || values["kit-readings"] !== undefined)) throw new Error("identity: --worker compares the workers' answers alone (no --data, --replay or --kit-readings with it)");
@@ -375,6 +383,36 @@ export function engineSourcesLine(files: readonly string[]): string | null {
   return files.length ? `engine sources changed (${files.length}): unit tests pin event and state shapes identity doesn't hash; run node scripts/test-inputs.ts --related ${files.join(" ")}` : null;
 }
 
+/** The paths whose change can move the compiled data (the "data" job's inputs): the compiler and kits, the engine core it imports, the game data, the schemas. */
+export const DATA_INPUTS = ["packages/data", "packages/engine/src", "data", "schemas"] as const;
+
+/**
+ * What identity hashes, decided before it queues (round 64, the round-62-rules-lock report point 1): `full`, as asked;
+ * `data`, the compiled data alone (the log check reads the same inputs at both trees: logReach); `none`, nothing (and
+ * the data's inputs, DATA_INPUTS, unchanged too). `logSame`/`reasons`: test-inputs.ts logReach's; `dataFiles`: the
+ * DATA_INPUTS files that differ; `changed`: how many files differ in all.
+ */
+export function reachPlan(o: { readonly full: boolean; readonly worker: boolean; readonly kitReadings: boolean; readonly data: boolean; readonly replay: boolean; readonly logSame: boolean; readonly changed: number; readonly dataFiles: readonly string[] }): { readonly kind: "full" | "data" | "none"; readonly lines: readonly string[] } {
+  if (o.full || o.worker || o.kitReadings || !o.logSame) return { kind: "full", lines: [] };
+  const wantData = o.data || !o.replay;
+  const replay = `the replay can't move: ${o.changed} changed file(s), none of them read by the log check (node scripts/test-inputs.ts --log-reach)`;
+  if (wantData && o.dataFiles.length) return { kind: "data", lines: [`identity: ${replay}: only the compiled data hashed (${o.dataFiles.length} of its inputs changed), outside the lock; --full hashes every log too`] };
+  return { kind: "none", lines: [`identity: ${replay}${wantData ? `, and the compiled data's inputs (${DATA_INPUTS.join(", ")}) are unchanged` : ""}: nothing hashed can move (--full hashes anyway)`] };
+}
+
+/** reachPlan for a run of `argv` comparing --base with `commit` (the tree as queued): git's differences and logReach. */
+export function reachPlanOf(argv: readonly string[], commit: string): ReturnType<typeof reachPlan> {
+  const has = (f: string) => argv.includes(f);
+  const at = argv.indexOf("--base");
+  const base = at >= 0 ? argv[at + 1] : undefined;
+  if (!base || has("--full") || has("--worker") || argv.some((a) => a.startsWith("--kit-readings"))) return { kind: "full", lines: [] };
+  const diff = (paths: readonly string[] = []) => spawnSync("git", ["diff", "--name-only", base, commit, "--", ...paths], { cwd: ROOT, encoding: "utf8" });
+  const all = diff();
+  if (all.status !== 0) return { kind: "full", lines: [] };
+  const r = logReach(treeAt(base), treeAt(commit));
+  return reachPlan({ full: false, worker: false, kitReadings: false, data: has("--data"), replay: has("--replay"), logSame: r.same, changed: all.stdout.split("\n").filter(Boolean).length, dataFiles: diff(DATA_INPUTS).stdout.split("\n").filter(Boolean) });
+}
+
 /** `--assume id=reading` (repeatable) as a record; a malformed one throws. */
 export function parseReadings(xs: readonly string[]): Record<string, string> {
   const out: Record<string, string> = {};
@@ -408,7 +446,37 @@ function kitReadingCombos(spec: string, base: string, treeDir: string): { id: st
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2);
   if (printHelp(argv, import.meta.url)) process.exit(0);
-  if (testLockFile() && !argv.includes("--tree")) {
+  // Whether anything hashed can move (reachPlanOf), before the queue: the tree as queued against --base.
+  let plan: ReturnType<typeof reachPlan> = { kind: "full", lines: [] };
+  let snapCommit: string | undefined;
+  if (!argv.includes("--tree")) {
+    try {
+      const snap = snapshotCommit(ROOT);
+      snapCommit = snap.commit.slice(0, 12);
+      plan = reachPlanOf(argv, snap.commit);
+    } catch (e) {
+      process.stderr.write(`identity: the log reach wasn't worked out (${e instanceof Error ? e.message.split("\n")[0] : String(e)}): every part hashed\n`);
+    }
+  }
+  if (plan.kind === "none") {
+    process.stdout.write(`${plan.lines.join("\n")}\nNothing hashed can move: a move.\nEFSIM-DONE identity same\n`);
+  } else if (plan.kind === "data" && snapCommit) {
+    // The compiled data alone, at once (seconds): no lock.
+    startRun("identity", argv.join(" "));
+    main([...argv, "--data", "--tree", snapCommit]).then(
+      (code) => {
+        process.stdout.write(`${plan.lines.join("\n")}\nEFSIM-DONE identity ${code === 0 ? "same" : "differ"}\n`);
+        endRun("identity", code === 0 ? "same" : "differ");
+        process.exitCode = code;
+      },
+      (e: unknown) => {
+        process.stderr.write(`identity: ${e instanceof Error ? e.message : String(e)}\n`);
+        process.stdout.write("EFSIM-DONE identity fail\n");
+        endRun("identity", "fail");
+        process.exitCode = 2;
+      },
+    );
+  } else if (testLockFile() && !argv.includes("--tree")) {
     // The tree fixed now (at-commit.ts snapshotCommit), then this script again under the lock (a short job).
     const snap = snapshotCommit(ROOT);
     process.stderr.write(`identity: the tree is fixed at queue time (${snap.dirty ? `a snapshot, ${snap.commit.slice(0, 9)}` : `HEAD ${snap.head.slice(0, 9)}`}): keep editing while it waits\n`);

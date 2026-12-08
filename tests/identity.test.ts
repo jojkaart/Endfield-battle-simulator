@@ -1,7 +1,7 @@
 // scripts/identity.ts' words (round 32, round 31's own report point 1): which part of the compiled data differs, and
 // the readings both sides replay under. The hold-outs' side is tests/holdout-blindness.test.ts'.
 import { describe, expect, it } from "vitest";
-import { comparable, dataPartsLine, engineSourcesLine, firstDifference, parseReadings, workerChecks, workerLines } from "../scripts/identity.ts";
+import { comparable, dataPartsLine, engineSourcesLine, firstDifference, parseReadings, reachPlan, workerChecks, workerLines } from "../scripts/identity.ts";
 import { JOB_KINDS } from "../scripts/measure-jobs/context.ts";
 
 describe("identity's data parts", () => {
@@ -82,5 +82,24 @@ describe("identity --worker", () => {
     const r = workerLines("x", [{ label: "entry", before: new Map([["zmdlogs-a.json", { holdsSig: { n: 1 } }]]), after: new Map([["zmdlogs-a.json", { holdsSig: { n: 1, stills: 0 } }]]) }]);
     expect(r.same).toBe(true);
     expect(r.lines[1]).toBe("  entry: the same on 1 log(s), but for field(s) only the tree's answers have: holdsSig.stills (a new describing field needs no format bump: scripts/measure-format.ts)");
+  });
+});
+
+// Round 64 (the round-62-rules-lock report point 1): a change the log check doesn't read hashes no log; one that leaves
+// the compiled data's inputs alone too hashes nothing.
+describe("identity's reach before the queue", () => {
+  const plain = { full: false, worker: false, kitReadings: false, data: false, replay: false, logSame: true, changed: 8, dataFiles: [] as string[] };
+  it("hashes everything when asked (--full, --worker, --kit-readings) or when the log check reads a changed file", () => {
+    for (const o of [{ full: true }, { worker: true }, { kitReadings: true }, { logSame: false }]) expect(reachPlan({ ...plain, ...o }).kind).toBe("full");
+  });
+  it("hashes only the compiled data when its inputs changed, nothing when they didn't", () => {
+    const data = reachPlan({ ...plain, dataFiles: ["packages/data/src/compile.ts"] });
+    expect(data.kind).toBe("data");
+    expect(data.lines[0]).toMatch(/the replay can't move: 8 changed file\(s\), none of them read by the log check .*only the compiled data hashed \(1 of its inputs changed\), outside the lock; --full/);
+    const none = reachPlan(plain);
+    expect(none.kind).toBe("none");
+    expect(none.lines[0]).toMatch(/the compiled data's inputs \(packages\/data, packages\/engine\/src, data, schemas\) are unchanged: nothing hashed can move/);
+    // --replay alone: the data isn't asked for, so a data change hashes nothing either.
+    expect(reachPlan({ ...plain, replay: true, dataFiles: ["packages/data/src/compile.ts"] }).kind).toBe("none");
   });
 });
