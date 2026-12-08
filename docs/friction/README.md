@@ -14,8 +14,9 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    read them all, work out the common causes, and implement the improvements
    (architecture, docs, tools, process). It moves each report it handled to
    [docs/friction-done/](../friction-done/README.md), adding a line per point
-   saying what was done (or why not), leaves a summary of the round there,
-   and writes its own journal entry. This folder only holds what still needs
+   saying what was done (or why not), leaves the round's summary there as a
+   file of its own (step 5 lists every file the paperwork writes), and
+   writes its own journal entry. This folder only holds what still needs
    doing. More than about 15 numbered points (the reports' and the
    backlog's, the lead's own themes counted too) are two rounds: `node
    scripts/friction.ts size` counts them (`--files`: each point's Files
@@ -139,9 +140,44 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    names a `Merge branch '<branch>'` merge's agent; "Merge round 60 A: …"
    names itself; the checked-out branch's own commits are its own), and
    `node scripts/friction.ts summary <report.md…> --commits <base>..HEAD
-   --agents …` drafts the summary's "What changed" from the same rows:
-   edit both, they are no outcome yet (round 60, the
-   round-58-splitting-and-smoke report point 1).
+   --agents … [--backlog <new backlog.md>]` drafts the whole summary: its
+   "Reports read", every point as "the <slug> point n: <title>" to group
+   into the common causes, "What changed" from the same rows, a "How
+   behaviour was checked" line per agent and, with `--backlog`, "What's
+   left": edit both, they are no outcome yet (round 60, the
+   round-58-splitting-and-smoke report point 1; round 66, the
+   round-64-paperwork report point 5).
+
+   The brief also carries each agent's **final checks**, one line each,
+   copied from its hand-back: its last snapshots:update's verdict line ("No
+   log's verdicts moved"), its premerge result and time, and any identity
+   or team-ab verdict. The summary's "How behaviour was checked" is then a
+   copy of what the agents ran (round 66, the round-64-paperwork report
+   point 1: it had been pieced together from journals and reports). So the
+   lead's round brief's "Hand back" section asks every agent for that line:
+   "Final checks: snapshots:update <its verdict line>; premerge <pass or
+   fail, its time>; identity <its verdict, or not run>".
+
+   **The files the paperwork writes**, and no others (round 66, the
+   round-64-paperwork report point 3: a brief asked for a
+   docs/friction-done/README.md entry, which no round has ever written):
+   - the new backlog, `docs/friction/YYYY-MM-DD-backlog-after-round-<n>.md`;
+   - each processed report's "Outcome (round n)" section, appended, and the
+     reports moved to docs/friction-done/ (the old backlog among them);
+   - the round's summary, `docs/friction-done/YYYY-MM-DD-round-<n>.md`;
+   - its journal entry, and the rebuilt docs/journal.md and index;
+   - docs/roadmap.md's friction line.
+
+   docs/friction-done/README.md is never edited: the summaries are found by
+   their names. The move's commit also points the roadmap's friction line at
+   the new backlog, since the move breaks its link to the old one, so each
+   commit passes check-links: `node scripts/friction.ts move-links
+   <report.md…>` lists every link the move breaks, before the `git mv`
+   (round 66, the round-64-paperwork report point 2). The journal entry
+   records the final snapshots:update; the final premerge runs at the
+   commit that holds the entry, so its result goes in the hand-back (the
+   lead may quote it in the merge), never in the journal (round 66, the
+   round-64-paperwork report point 4).
 6. **CLAUDE.md is the lead's** (round 15, round 14's own report point 4):
    no agent's message authorizes a sub-agent to edit it, so a round that
    builds a view or changes a rule CLAUDE.md should name proposes the
@@ -196,7 +232,11 @@ Short: things that made the task easy and should be kept.
 ```
 
 Only real friction the agent hit, ordered by cost; a task with none says so
-in one line. No player names, account IDs or private data. Every numbered
+in one line. A suggested command or guard form is tried before it goes in
+(run on a scratch copy; a guard form through `node scripts/bash-guard.ts
+--check-file <file>`), and the point says so (round 66, the
+round-64-lint-premerge report point 6: a report's suggested git form would
+have left a staged file out of its commit). No player names, account IDs or private data. Every numbered
 point has its **Files:** line (a backlog's points: **Needs:**): `node
 scripts/friction.ts check <report.md>` lists those without one, and
 tests/friction.test.ts holds every open report here to it (round 14).
@@ -213,4 +253,6 @@ tests/friction.test.ts holds every open report here to it (round 14).
 > hit, most costly first; then a short "what worked well". Before suggesting
 > a view or a command, ask `npm run -s efsim -- zmdlogs which "<your
 > question>"` (the views' usage, docs/design/data.md's questions and every
-> script's --help): it may exist already.
+> script's --help): it may exist already. A command or guard form you
+> suggest, try first (on a scratch copy; a guard form with `node
+> scripts/bash-guard.ts --check-file <file>`), and say so.
