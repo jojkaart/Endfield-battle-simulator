@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-08: Round 64 A: measure, identity and team-ab](2026-12-08-13-round-64-a-measure-identity-and-team-ab.md)
 - [2026-12-08: Round 63 agent C: Gilberta and Camille, the widest bias spreads](2026-12-08-11-round-63-agent-c-gilberta-and-camille-the-widest-bias.md)
 - [2026-12-08: Round 63 agent A: Laevatain's and Wulfgard's error classes, no kit change](2026-12-08-10-round-63-agent-a-laevatain-s-and-wulfgard-s-error-classes-no.md)
 - [2026-12-08: Round 63 B: Estella's Solidification and shattering Lift, Akekuri](2026-12-08-09-round-63-b-estella-s-solidification-and-shattering-lift.md)
