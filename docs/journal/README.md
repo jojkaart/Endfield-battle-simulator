@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-08: Round 61 agent C: the owner's teams under the new combo cue](2026-12-08-04-round-61-agent-c-the-owner-s-teams-under-the-new-combo-cue.md)
 - [2026-12-08: Round 61 A: Liino's soundwave reach and her Medicant layers](2026-12-08-03-round-61-a-liino-s-soundwave-reach-and-her-medicant-layers.md)
 - [2026-12-08: Round 61 agent B: Arcane's one-sided landings by class, her bias spread, ultimate 2's Amp](2026-12-08-02-round-61-agent-b-arcane-s-one-sided-landings-by-class-her.md)
 - [2026-12-08: Friction round 60 agent D: records, small tools and the paperwork](2026-12-08-01-friction-round-60-agent-d-records-small-tools-and-the.md)
