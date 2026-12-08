@@ -4,9 +4,49 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 349 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 350 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-08: Round 66 agent C: kept damage sides, unaided hits, test diagnostics
+
+Goal: friction round 66's agent C (base 62742bc, beside agents A, B, D and E): the log views, kept records and the
+test-time tools, six points.
+
+Done:
+- `clock --kit-buff owner:id --by-damage` and `kit-lanes` read a kept record (`--kept-from <ref>`, `--fresh`): measure's
+  records job keeps `damageSides` per development log (damageclock.ts damageSidesRecord: every effective kit buff's
+  windows per team operator in frames, each read pair's hits with their sides and cast, as tuples, 60–110 KB a fight,
+  ~0.2 s beside a 3–5 s check); keptDamage rebuilds the windows and sides, and the views print byte for byte what the
+  replay prints (tests/clockview.test.ts on 9a80, listing-gaps on d7fb; measured-records on 40d9). A describing record:
+  no format bump, the worker blob set (the backlog-after-round-64 point 2, the round-64-log-views-friction point 1).
+- Doc comments on a kit window's three ends (KitWindow: `end` is the expiry, else the first sample without it, a
+  use-up at the press) and on a landing's cast frame (BuffReplay.hits: `stateAt(…).casts[landing.cast].frame`), and on
+  hitexport's LayerWindow (that report's point 4).
+- `zmdlogs unaided <fixture> --hits [--operator] [--from s --to s]`: per logged hit the check's landing (its
+  landingCheckValue) and the unaided simulation's nearest one of the same skill and hit, the zones and modifiers only
+  one side has, then a tally of the modifiers by side (unaided.ts unaidedHitRows / unaidedHitLines; the
+  round-65-unaided-friction point 4).
+- `EFSIM_TEST_DIAG=<file>` makes the progress reporter append each file's diagnostic (collect, setup, prepare, tests,
+  test count, worker, heap); `test-times --diag <file> [--against <other>]` tabulates it and proves a move's test count
+  (the round-65-test-time-friction point 5). Its first bench showed vitest 5's workerId is one per file, not per
+  process: the workers' balance groups by the slot (concurrencyId) within each vitest run (`run`, the reporter's pid).
+- Fixture-packed shards (that report's point 6): tried and dropped, docs/tried/2026-12-08-fixture-packed-shards.diff.
+  Three single-worker vitest processes, the files naming one development log packed together (extra first replays
+  100 → 52 of 86 fixtures; 47 still in more than one list: a file names 2.6 fixtures on average, 6339 is named by 25
+  files). One paired bench in one exclusive ticket: wall 595.4 → 585.2 s, CPU 1885 → 1840 s (×0.98), 3785 tests in
+  347 files both sides (`test-times --diag --against`): inside one pair's noise, for a second way to run the suite.
+- Already so: the round-64-log-views-friction point 3 (tests/onesided.test.ts split, round 65 C's eca5f7e).
+
+Checks: identity against 62742bc the same (0 of 100 development replay records, hold-outs 0 of 29, a count; the
+compiled data the same); a measure of 9a80 and d7fb with the record kept every line the same.
+
+Decisions: the record stores frames, not ms (rounded ms moved hits across a window's edge), and the windows of every
+effective kit buff rather than only the pairs the log reads, so `--kit-buff` takes any buff. The kit-lanes lock count
+counts the logs without the buff's holder too (a slight overcount, said in the code).
+
+Problems: the first record was 224 KB a fight as objects; tuples and a cast table brought it to 60–110 KB. The test
+lock's queue was 70–80 min behind three premerges for each locked run.
 
 ## 2026-12-08: Round 65 C: the suites' time
 
@@ -362,61 +402,3 @@ fights; 8056's flares at full SP stay with in-game test 112.
 
 Process: status.ts is outside the brief's file list (one table row, committed alone and named in its message); the
 landing.ts edits are two commits (recordStatus, landHit), each naming agents A and C.
-
-## 2026-12-08: Friction round 62 agent D: guards, lead-files and the paperwork
-
-Goal: eight tooling points on the bash guard, lead-files and the
-paperwork's tools, behaviour-preserving (base 75a0885), then the round's
-paperwork for all four agents.
-
-- **The guard's copy** (the round-60-test-reach report point 4): the
-  hook runs the main checkout's scripts/bash-guard.ts; `--check` and
-  `--check-file` now say on stderr which copy judged (guardCopy), and
-  the header says how to try an edited guard from a worktree.
-- **Kept-records views** (the round-61-arcane report point 3): the
-  guard asks the view module's own `replays` for the logs it would
-  still replay (viewLogsLeft), as the CLI does, so `resources|decisions|
-  gates --all --kept-from <ref>` runs in the foreground; viewlock.ts
-  viewLockKind takes that count (`left`).
-- **`git merge` with its diffstat** (the round-61-teams report point
-  5): refused unless `--no-stat` (`-n`), `--abort`, `--continue` or
-  `--quit`; setup-worktree's note says `--no-stat --ff-only`.
-- **Files lines** (the round-60-lock-team-ab-rules report point 2):
-  `lead-files --files-line "<line>"` and `friction.ts size --files`
-  flag a missing path, a package named alone, and a mixed-case name its
-  file never mentions while another file declares it.
-- **`--record`'s writers** (the round-60-records-paperwork report point
-  1): a state field's assignments in timeline/ and packages/logs/src
-  come first, STATE_KEY's rule lines left out.
-- **windowOf** (the round-60-records-paperwork report point 2):
-  statekey.ts windowKeyPart (the comboWindow rule's own map) and
-  tests/helpers/state.ts windowOf; kit-arclight compares a window
-  through it, so a new record field on the window breaks no exact test.
-- **carry's From flags** (the round-60-records-paperwork report point
-  3): a From entry naming docs/friction/ or a parenthesis that reads as
-  history is printed on stderr before outcomes misreads it.
-- **One definition of "an icon up"** (the round-60-measure-records
-  report point 2): combo-order's `--fresh` counts through gatesview.ts
-  pressIcons, the engine's iconQueue, as the kept rows do; on 4bfc, 79cc
-  and 1d91 `--fresh` and the kept rows agree (79 presses, 26 with an
-  older icon up), where the old `--fresh` gave 82 and 21.
-
-Checks: `node scripts/identity.ts --base 75a0885` said "Everything
-hashed is the same: a move"; smoke passed once friction.test's fake
-stopped naming a packages/ folder (the source-scan registry took it for
-a scan, ecfda8a); the named related test files passed. After merging main (A, B and C):
-the final `npm run snapshots:update` changed no file ("No log's verdicts
-moved"), and premerge passed (1669 s).
-
-Paperwork: the eight processed reports (seven and round 60's backlog)
-moved to docs/friction-done/ with their outcomes; every point done but
-two, carried in docs/friction/2026-12-08-backlog-after-round-62.md:
-`measure --enemy`'s hold-out count (the owner's decision) and A's
-queue-time estimates of a totals-routed variant. measure's offsetLines
-keeps its positional arguments (scripts/snapshots.ts calls it), noted
-in the outcome, not carried. The round summary is
-docs/friction-done/2026-12-08-round-62.md; the round's three reports of
-A, B and C stay in docs/friction/ for the next round. The tests.md
-counters table now says the two counts share one definition.
-
-The CLAUDE.md lines are in docs/for-the-lead/round-62-d.md.
