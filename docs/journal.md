@@ -4,9 +4,41 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 333 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 334 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-08: Round 61 A: Liino's soundwave reach and her Medicant layers
+
+**Goal.** Liino's row (31 fights, |damage error| 8.1%, own one-sided 14.4%, bias −0.0%): split her one-sided
+landings by kind, decide whether her weapon's Medicant layers are an export gap or a kit error, fix what a
+simulation reads.
+
+**Found.** The layers are a kit error, not a gap: the listing's count is the damage's on 10,474 of 10,573 clean
+teammate hits (scripts/probes/liino/medicant-layers.ts). Each Vocalist tick and Cosmovoice beat is a soundwave
+projectile whose SkillData heals the operator it hits, and the kit healed every teammate at every tick: the replay
+gave the other teammates 3.76 layers in Vocalist where the damage has 2.25. The log's sinces
+(scripts/probes/liino/soundwave-reach.ts) show the controlled operator reached at 0.73 of the ticks, the others at
+0.38. Her one-sided landings are the beats' and volleys' reach and placement (beats no cast 4.28, volleys no cast
+1.58, twins, the opening's unlogged projectiles, finale tails): positions and placement, log-only; the beats' reach
+is follower-reach already. docs/open-problems.md "Liino: her one-sided landings and her Medicant layers".
+
+**Done.** Kit assumption liino-soundwave-reach (default `logged`: one roll per soundwave, everyone 0.39, the
+controlled operator alone 0.34, nobody 0.27; `team` the old kit). The beats' heals moved from their hits to trigger
+actions (first_beat_heal for the first). The log check takes each tick's outcome from the listing (choices.ts
+reachChoices; a log listing no Medicant, 1d91, rolls). tests/kit-liino.test.ts (the shares over 100 seeds) and
+tests/kit-liino-reach.test.ts.
+
+**Measured** (measure --base 9ddd7e3): development plain 87.4% → 87.2%, mismatch 2.5% → 2.7%, |damage error| 0.8%
+unchanged, bias beyond ±2% 30 → 28 (Ardelia +0.85% → +0.38%); hold-outs unchanged (one worse, aggregates). Most of
+the plain loss is 1d91 (354 → 295 plain, its damage error 2.4% → 1.0%): with no listing its layers roll and can't
+match hit by hit. af7c and 9c6e moved through the hidden holds and the beats' placement, log-only. Kept: the
+simulation read about 1.5 layers too many on every teammate. team-ab: typhoeus-arcane-liino-kay −0.65% ± 0.03,
+typhoeus-arcane-liino-perlica −0.61% ± 0.03 on the objective; four example snapshots moved (snapshots:update).
+
+**Dead ends.** The choose in the ultimate's cast trigger broke the kit's SkillData duration check (a cast trigger
+with a choose is left out of it), so the first beat's heal is a trigger of its own. Rolls alone (no log decision)
+measured development plain 87.1%.
 
 ## 2026-12-08: Friction round 60 agent D: records, small tools and the paperwork
 
@@ -330,29 +362,3 @@ docs/friction/2026-12-07-round-58-records-views.md point 2.
 
 Problems: every edit under packages/ moves the answer cache's code key, so a view over kept answers reads a
 measured commit (`--kept-from`) while one works; the report's point 1 asks keptLine to name the newest one.
-
-## 2026-12-07: Friction round 58, agent A: the lock, bench and the test-time tools
-
-Goal: the round-57 speed and test-time agents lost about 90 and 40 minutes of queue to locked jobs that read the
-tree when their turn came; the rest of agent A's points were the test-time tools (bench, premerge's records, the
-replay memo's trace). Base 37962eb, tooling only: no verdict moves.
-
-Done:
-- `with-lock --at <ref>|worktree [--patch f]… [--keep]`: an at-commit copy made at queue time (at-commit.ts
-  `pinCopy`, a directory of its own per job, removed after, a signal included), the command run there; a plain
-  with-lock command says at queue time, when a wait is expected, that it reads the tree at its turn. bench takes
-  `--at` / `--patch` per command, `--lock` (one exclusive ticket after its copies), `--keep-output <dir>`, a stderr
-  line per run and `EFSIM-DONE bench pass|fail|killed` (done-line.ts).
-- rule-runs.ts `--base <ref>` (both sides, digests side by side); measure `--with-identity <ref>` and
-  `--with-rule-runs <ref>` in measure's ticket (a note to agent B: measure.ts's --with-* options only).
-- profile.ts keeps base profiles by the base's tree and the command (`--fresh`, `--base-from`).
-- premerge's step rows carry the commit, the verdict, the timeouts and a re-run mark; test-times reads the trend
-  from them (a crashed run left out). A hold expected in two minutes or less queues as a short job, named files
-  estimated from their own latest times.
-- vitest-progress names a file's slowest test past 40 s; `EFSIM_REPLAY_LOG` (replaymemo.ts) and `test-times
-  --replays` count the replays per test file and fixture, hold-outs summed; BuffReplay's doc comment says a replay
-  belongs to its fixture object.
-
-Decisions: a pinned copy gets its own directory rather than scratch/at/<hash>, so removing it never pulls smoke's or
-another ticket's copy from under it. rule-runs imports at-commit by namespace: it runs in an older base's copy too.
-premerge's `--slowest` was already test-times' slowest tests (round 57): not built again.
