@@ -167,6 +167,22 @@ Labs, and Qingbo loses 5% here.
 
 ## Results (2026-11-15; lower bounds)
 
+**The full-energy example since round 61 (2026-12-08):** the 60 s
+timeline was repaired on 2026-12-06 for the combo queue (5,447,772 →
+5,584,023), but under kit assumption `liino-combo-cosmovoice`
+`vocalist-only` (no Liino combo window opens in Cosmovoice; in-game test
+[129](../in-game-tests.md#test-129), the likely reading) its Liino combo
+at 14.23 s, in the Cosmovoice of her 0 s ultimate, can't start. Re-searched
+under that reading (`efsim search --single --no-macros --beam 24
+--assume liino-combo-cosmovoice=vocalist-only`, `--assume` new in round
+61), the new
+timeline plays **5,460,193** under both readings (−2.2% against the old
+one under `opens`; `efsim repair --reorder` under `vocalist-only`,
+dropping that combo, gave 5,319,334), so the default's flip needs no
+example work. Its first Liino combo is at 25.33 s, after her battle
+skill at 21.8 s. The zero-energy example plays the same under both
+readings. The tables below are the 2026-11-15 rotations.
+
 | | Full energy | From zero |
 |---|---|---|
 | Total (60 s) | **5,757,797** (96,933 DPS to the last hit at 59.4 s); 5,774,076 with Perlica's 2026-11-16 gear (the same rotation) | **4,989,348** (83,156 DPS); 5,019,331 with Perlica's 2026-11-16 gear |
@@ -256,7 +272,32 @@ up for it. The list is harder to learn (complexity 62 → 78).
 | With Liino's combo (rule 10 below) | 66,972 (2,554) | 65,671 (3,280) |
 | The round-57 list (below) | **68,774** (2,515) | **69,950** (3,431) |
 
-### Rules: what to play (2026-11-16; re-found 2026-11-22 and 2026-12-07)
+### Re-searched under the new cue (round 61, 2026-12-08)
+
+`efsim rules --guided` from the round-57 list (under round 59's cue)
+under the objective across starts (2 rounds, 10 min on 3 workers) kept
+nothing: the closest, Perlica's ultimate waiting for the Stagger bar at
+70%, +0.66% ± 0.45 on 64 screening seeds (−0.64% / +1.99% by start).
+The Kay team's rule 4 (her ultimate on a Stagger, round 57) carries over
+by hand: **"When Perlica's ultimate is ready and the enemy is Staggered:
+Perlica's ultimate"** (rule 4 below; her ultimate still goes before
+Typhoeus's grounded combo too, rule 9). Her Stanza ATK and
+Electrification on the Staggered enemy's ×1.3: a player saves the
+ultimate for the Stagger when one comes before the combo. On 32 fresh
+seeds (1001–1032): **+2.62% ± 0.72** under the objective (full energy
+68,779 → 70,352, +2.29% ± 1.06; from zero 69,863 → 71,917, +2.94% ±
+1.08); on 48 other seeds (2001–2048) **+2.58% ± 0.62** (+1.63% ± 1.09 /
++3.52% ± 0.78). With rule 9 reduced to the bare combo (Perlica's
+ultimate only on a Stagger, as in the Kay team's list since round 61):
++1.70% ± 0.74 (fresh seeds), so the list keeps both presses. Complexity
+78 → 87 (15 rules, 17 presses, cue cost 69).
+
+| Simulated player, 0.3 s reaction ± 50%, 32 fresh seeds (1001–1032) | Full energy | From zero |
+|---|---|---|
+| The round-57 list under round 59's cue | 68,779 (2,490) | 69,863 (3,133) |
+| The round-61 list (rule 4) | **70,352** (3,058) | **71,917** (2,833) |
+
+### Rules: what to play (2026-11-16; re-found 2026-11-22, 2026-12-07 and 2026-12-08)
 
 A rotation to learn rather than a timeline (docs/design/rules.md "Rule-based
 rotations"; [examples/typhoeus-arcane-liino-perlica.rules.json](../../examples/typhoeus-arcane-liino-perlica.rules.json),
@@ -270,31 +311,36 @@ that applies:
    ultimate (her second part too, when its button lights up).
 3. When Typhoeus's ultimate is ready and she's hovering: Typhoeus's
    ultimate.
-4. While the enemy's Corrosion is below level 4 (the setup), when it has
+4. When Perlica's ultimate is ready and the enemy is Staggered:
+   Perlica's ultimate (round 61).
+5. While the enemy's Corrosion is below level 4 (the setup), when it has
    4 Electric stacks: Arcane's battle skill (round 57).
-5. While the enemy's Corrosion is below level 4, when it has fewer than
+6. While the enemy's Corrosion is below level 4, when it has fewer than
    4 Electric stacks and the SP bar is at 200: Perlica's battle skill
    (round 57).
-6. When Typhoeus's combo lights up and she's hovering: Typhoeus's combo
+7. When Typhoeus's combo lights up and she's hovering: Typhoeus's combo
    (both restart her five shots).
-7. When Arcane's ultimate gauge is below half: Typhoeus's ultimate (if
+8. When Arcane's ultimate gauge is below half: Typhoeus's ultimate (if
    it's ready).
-8. When Typhoeus's combo lights up (she's on the ground): Perlica's
+9. When Typhoeus's combo lights up (she's on the ground): Perlica's
    ultimate, then Typhoeus's combo.
-9. When Perlica's combo lights up: Perlica's combo.
-10. When Liino's combo lights up: Liino's combo (round 57).
-11. When the enemy's Stagger bar is below half: Arcane's battle skill,
+10. When Perlica's combo lights up: Perlica's combo.
+11. When Liino's combo lights up: Liino's combo (round 57).
+12. When the enemy's Stagger bar is below half: Arcane's battle skill,
     then Liino's battle skill, but only if her button shows it. Never
     press End Stance: her ultimate goes straight on from Vocalist Stance
     (the owner, 2026-11-16).
-12. When Arcane's combo lights up: Arcane's combo.
-13. When Typhoeus is on the ground and the enemy has Electrification:
+13. When Arcane's combo lights up: Arcane's combo.
+14. When Typhoeus is on the ground and the enemy has Electrification:
     Typhoeus's battle skill (take flight; round 57).
-14. When Typhoeus is on the ground: Typhoeus's combo (if it's ready).
+15. When Typhoeus is on the ground: Typhoeus's combo (if it's ready).
 
 Otherwise Typhoeus's basic attacks (her aerial shots while she hovers).
-Learnability: 1 opener press, 14 rules (16 presses), cue cost 61,
-complexity 78 (before round 57: 11 rules, 13 presses, complexity 60);
+Learnability: 1 opener press, 15 rules (17 presses), cue cost 69,
+complexity 87 (round 57: 14 rules, 16 presses, cue cost 61, complexity
+78; before round 57: 11 rules, 13 presses, complexity 60); rule numbers
+in the paragraphs below are the round-57 list's (one less from its
+rule 4 on);
 the hardest cue is Arcane's gauge (rank 5: a partial fill), then the
 "ultimate ready" ones (rank 4); "hovering", the Stagger bar, the
 statuses and the Electric stacks are rank 3. At seed 1001 Typhoeus deals
