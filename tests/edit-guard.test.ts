@@ -263,6 +263,8 @@ describe("scripts/bash-guard.ts", () => {
     expect(commitMessageFile("git commit -m title -- a")).toBeUndefined();
     const head = "Totals: share per line\n\nbody\n\nCo-Authored-By: x\n";
     expect(staleMessage("scratch/msg.txt", head.trim() + "\n", head)).toMatch(/still holds the last commit's message/);
+    // Round 64 (the round-63-estella-akekuri report point 6): the Write tool needs a Read first; or a new file.
+    expect(staleMessage("scratch/msg.txt", head, head)).toMatch(/Read it, then Write this commit's message into it .*or write a new file \(scratch\/msg-2\.txt\) and commit with -F that/);
     expect(staleMessage("scratch/msg.txt", "Another change\n", head)).toBeUndefined();
     expect(staleMessage("scratch/msg.txt", "  \n", head)).toBeUndefined();
   });

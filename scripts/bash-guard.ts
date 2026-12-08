@@ -425,7 +425,9 @@ export function commitMessageFile(command: string): string | undefined {
 /** Why a commit's message file is refused: its text is the last commit's message (both trimmed), or undefined. */
 export function staleMessage(file: string, text: string, head: string): string | undefined {
   const norm = (x: string) => x.replace(/\r/g, "").trim();
-  return norm(text) && norm(text) === norm(head) ? `git commit -F ${file}: ${file} still holds the last commit's message (git log -1): write this commit's message into it first (the Write tool), then commit again.` : undefined;
+  // Round 64 (the round-63-estella-akekuri report point 6): the Write tool refuses a file changed on disk since this
+  // context last read it (the last commit's own Write), so the advice names the Read first, or a new file.
+  return norm(text) && norm(text) === norm(head) ? `git commit -F ${file}: ${file} still holds the last commit's message (git log -1): Read it, then Write this commit's message into it (the Write tool refuses a file changed since it was last read), or write a new file (${file.replace(/(\.[^./]+)?$/, "-2$1")}) and commit with -F that; then commit again.` : undefined;
 }
 
 /** The stale-message refusal of a command run in `cwd`: reads the message file and HEAD's message there (none: undefined). */
