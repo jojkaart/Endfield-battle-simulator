@@ -28,11 +28,11 @@ commit, and how many logs got better or worse.
 | Logs | Fights | Hits | Plain | Matched | Mismatch | Mean \|damage error\| | Within 5% | As other kit hit |
 |---|---|---|---|---|---|---|---|---|
 | Verified (fixtures/) | 6 | 804 | 79.2% | 99.3% | 0.0% | 1.4% | 6 | 1 |
-| Development (fixtures/pending, holdout.json `development`) | 65 | 35714 | 87.4% | 94.8% | 2.5% | 0.8% | 65 | 76 |
+| Development (fixtures/pending, holdout.json `development`) | 65 | 35714 | 87.2% | 94.6% | 2.7% | 0.8% | 65 | 76 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 29 | 16851 | 76.1% | 88.4% | 8.7% | 2.5% | 25 | 63 |
-| Earlier pending (imported before the hold-out split) | 23 | 11736 | 89.4% | 98.4% | 1.4% | 1.1% | 22 | 44 |
-| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 1430 | 85.9% | 92.9% | 6.6% | 3.5% | 4 | 14 |
-| All but the hold-outs | 100 | 49684 | 87.7% | 95.7% | 2.4% | 1.1% | 97 | 135 |
+| Earlier pending (imported before the hold-out split) | 23 | 11736 | 89.5% | 98.4% | 1.4% | 1.1% | 22 | 44 |
+| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 1430 | 85.8% | 92.9% | 6.7% | 3.8% | 4 | 14 |
+| All but the hold-outs | 100 | 49684 | 87.5% | 95.5% | 2.5% | 1.1% | 97 | 135 |
 
 ## By fight category
 
@@ -49,14 +49,14 @@ their own group (log reconstruction); the By group rows above are unchanged.
 |---|---|---|---|---|---|---|---|---|
 | Verified: kit fights | 4 | 568 | 75.9% | 100.0% | 0.0% | 1.6% | 4 | 1 |
 | Verified: stage fights | 2 | 236 | 87.3% | 97.5% | 0.0% | 1.1% | 2 | 0 |
-| Development: kit fights | 36 | 19271 | 88.9% | 96.0% | 2.2% | 0.7% | 36 | 49 |
-| Development: stage fights | 29 | 16443 | 85.6% | 93.4% | 2.9% | 0.9% | 29 | 27 |
+| Development: kit fights | 36 | 19271 | 88.5% | 95.6% | 2.5% | 0.7% | 36 | 49 |
+| Development: stage fights | 29 | 16443 | 85.6% | 93.4% | 2.8% | 0.9% | 29 | 27 |
 | Hold-out (aggregates only): kit fights | 15 | 6805 | 88.9% | 95.4% | 1.7% | 1.5% | 14 | 16 |
 | Hold-out (aggregates only): stage fights | 14 | 10046 | 67.4% | 83.7% | 13.5% | 3.5% | 11 | 47 |
-| Earlier pending: kit fights | 12 | 7238 | 89.9% | 98.9% | 0.9% | 1.6% | 11 | 31 |
+| Earlier pending: kit fights | 12 | 7238 | 90.0% | 98.9% | 0.9% | 1.6% | 11 | 31 |
 | Earlier pending: stage fights | 11 | 4498 | 88.6% | 97.7% | 2.3% | 0.6% | 11 | 13 |
-| All but the hold-outs and several targets: kit fights | 52 | 27077 | 88.9% | 96.8% | 1.8% | 1.0% | 51 | 81 |
-| All but the hold-outs and several targets: stage fights | 42 | 21177 | 86.3% | 94.3% | 2.7% | 0.9% | 42 | 40 |
+| All but the hold-outs and several targets: kit fights | 52 | 27077 | 88.6% | 96.6% | 2.0% | 1.0% | 51 | 81 |
+| All but the hold-outs and several targets: stage fights | 42 | 21177 | 86.3% | 94.4% | 2.7% | 0.9% | 42 | 40 |
 
 The hold-outs' two rows are aggregates only, each of at least 8 fights.
 
@@ -70,10 +70,10 @@ over |matched|, so the error is in what lands, not in its scale.
 | Logs | Fights | \|Matched\| | Replay-only | Log-only | One-sided |
 |---|---|---|---|---|---|
 | Verified (fixtures/) | 6 | 1.5% | 0.1% | 0.0% | 0 |
-| Development (fixtures/pending, holdout.json `development`) | 65 | 0.7% | 0.9% | 0.6% | 46 |
+| Development (fixtures/pending, holdout.json `development`) | 65 | 0.7% | 0.9% | 0.6% | 48 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 29 | 1.7% | 2.0% | 1.7% | 21 |
 | Earlier pending (imported before the hold-out split) | 23 | 1.0% | 0.5% | 0.3% | 8 |
-| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 2.3% | 2.6% | 1.0% | 3 |
+| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 2.5% | 2.6% | 0.9% | 3 |
 
 ## By operator (every log but the hold-outs)
 
@@ -95,14 +95,14 @@ the same way in every fight skews a team comparison; per skill kind: scripts/pro
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | chr_0002_endminm (Endministrator) | 3 | 590 | 90.8% | 0.3% | 0 | 1.0% | 0.1% | 1.3% | 1.0% | 36.3% | c703 1.0 | 1.4% | 0.3% | −1.4% | −0.2% | 2.3% | 1 of 3 |
 | chr_0003_endminf (Endministrator) | 5 | 392 | 87.8% | 1.8% | 0 | 1.5% | 1.2% | 1.9% | 1.5% | 36.3% | 2ffa 0.8 | 1.0% | 0.5% | +0.1% | +0.0% | 1.5% | 1 of 5 |
-| chr_0004_pelica (Perlica) | 14 | 1385 | 90.3% | 4.0% | 0 | 2.0% | 0.9% | 2.1% | 2.2% | 7.6% | d774 0.9 | 2.0% | 0.0% | −0.2% | +0.1% | 1.9% | 3 of 14 |
+| chr_0004_pelica (Perlica) | 14 | 1385 | 89.8% | 4.0% | 0 | 2.0% | 0.9% | 2.1% | 2.2% | 7.6% | d774 0.8 | 2.0% | 0.0% | +0.0% | +0.3% | 2.0% | 3 of 14 |
 | chr_0005_chen (Chen Qianyu) | 7 | 836 | 80.4% | 3.5% | 0 | 1.2% | 0.2% | 1.4% | 0.3% | 37.0% | f574 0.9 | 1.2% | 0.4% | −1.0% | −0.3% | 2.0% | 1 of 7 |
-| chr_0006_wolfgd (Wulfgard) | 10 | 1244 | 91.6% | 2.4% | 0 | 1.4% | 0.9% | 1.0% | 1.6% | 14.0% | 1a77 0.6 | 0.6% | 3.7% | +0.3% | +0.1% | 0.7% | 0 of 10 |
-| chr_0007_ikut (Arclight) | 3 | 339 | 94.4% | 0.0% | 0 | 0.1% | 0.2% | 0.1% | 0.1% | 3.0% | 3aa6 0.1 | 0.1% | 0.0% | −0.1% | −0.2% | 0.1% | 0 of 3 |
+| chr_0006_wolfgd (Wulfgard) | 10 | 1244 | 91.5% | 2.5% | 0 | 1.4% | 0.9% | 1.0% | 1.6% | 14.0% | 1a77 0.6 | 0.6% | 3.7% | +0.3% | +0.1% | 0.7% | 0 of 10 |
+| chr_0007_ikut (Arclight) | 3 | 339 | 94.1% | 0.0% | 0 | 0.2% | 0.2% | 0.2% | 0.2% | 3.0% | 3aa6 0.1 | 0.2% | 0.0% | −0.1% | −0.2% | 0.2% | 0 of 3 |
 | chr_0009_azrila (Ember) | 4 | 388 | 74.2% | 0.8% | 1 | 1.2% | 0.1% | 1.2% | 2.4% | 27.6% | 7e19 1.2 | 1.2% | 0.2% | −1.2% | +0.0% | 2.4% | 1 of 4 |
 | chr_0011_seraph (Xaihi) | 13 | 536 | 89.4% | 0.0% | 0 | 0.8% | 0.5% | 0.6% | 0.9% | 1.3% | bb80 0.3 | 0.8% | 0.0% | +0.3% | +0.2% | 1.7% | 2 of 12 |
 | chr_0012_avywen (Avywenna) | 2 | 186 | 79.6% | 19.9% | 0 | 0.5% | 0.5% | 0.5% | 0.5% | 62.3% | 9847 0.5 | 1.6% | 1.1% | −1.5% | −1.5% | 2.3% | 1 of 2 |
-| chr_0013_aglina (Gilberta) | 22 | 1631 | 92.0% | 1.8% | 0 | 1.6% | 0.9% | 1.4% | 1.7% | 4.2% | 40d9 0.7 | 1.5% | 0.2% | −0.3% | +0.0% | 3.5% | 5 of 22 |
+| chr_0013_aglina (Gilberta) | 22 | 1631 | 91.9% | 1.8% | 0 | 1.6% | 0.9% | 1.4% | 1.7% | 4.2% | 40d9 0.7 | 1.5% | 0.2% | −0.3% | +0.0% | 3.5% | 5 of 22 |
 | chr_0014_aurora (Snowshine) | 2 | 250 | 95.6% | 0.0% | 0 | 0.6% | 0.6% | 0.8% | 0.8% | 3.3% | 04d4 0.4 | 0.3% | 0.2% | +0.3% | +0.3% | 0.1% | 0 of 2 |
 | chr_0015_lifeng (Lifeng) | 3 | 287 | 93.4% | 0.3% | 0 | 1.5% | 0.3% | 1.4% | 0.2% | 11.8% | f574 1.3 | 1.5% | 0.0% | −2.6% | −0.3% | 4.2% | 1 of 3 |
 | chr_0016_laevat (Laevatain) | 18 | 2476 | 89.3% | 0.8% | 1 | 3.2% | 1.3% | 2.0% | 1.2% | 55.4% | 7b54 1.6 | 2.0% | 2.1% | +0.2% | +0.1% | 1.7% | 6 of 18 |
@@ -112,22 +112,22 @@ the same way in every fight skews a team comparison; per skill kind: scripts/pro
 | chr_0021_whiten (Estella) | 6 | 352 | 85.8% | 1.7% | 1 | 2.0% | 1.6% | 2.0% | 2.0% | 19.6% | ad7f 0.8 | 2.0% | 0.0% | +0.6% | −0.5% | 2.8% | 3 of 6 |
 | chr_0022_bounda (Fluorite) | 1 | 56 | 91.1% | 0.0% | 0 | 0.5% | 0.5% | 0.5% | 0.5% | 2.0% | abfd 0.5 | 0.5% | 0.0% | +0.5% | +0.5% | - | 0 of 1 |
 | chr_0024_deepfin (Alesh) | 5 | 234 | 94.0% | 0.0% | 0 | 2.7% | 0.6% | 2.2% | 2.7% | 5.4% | ad7f 1.9 | 0.9% | 2.0% | +0.3% | −0.4% | 1.5% | 1 of 5 |
-| chr_0025_ardelia (Ardelia) | 11 | 1470 | 84.2% | 9.8% | 2 | 2.3% | 0.9% | 2.6% | 2.3% | 8.0% | 1d91 0.8 | 1.7% | 0.7% | +0.8% | +0.2% | 2.2% | 1 of 11 |
+| chr_0025_ardelia (Ardelia) | 11 | 1470 | 84.3% | 9.0% | 2 | 1.8% | 0.9% | 1.8% | 1.8% | 8.0% | 9c6e 0.7 | 1.1% | 0.7% | +0.4% | +0.2% | 0.8% | 1 of 11 |
 | chr_0026_lastrite (Last Rite) | 10 | 456 | 77.2% | 1.1% | 5 | 0.9% | 0.5% | 1.1% | 1.0% | 34.6% | 9555 0.3 | 0.8% | 0.7% | −0.3% | −0.2% | 0.8% | 0 of 10 |
-| chr_0027_tangtang (Tangtang) | 10 | 2576 | 83.8% | 3.1% | 6 | 3.2% | 1.6% | 2.7% | 2.8% | 33.5% | c703 1.1 | 1.6% | 3.8% | +0.0% | −0.1% | 1.9% | 1 of 10 |
+| chr_0027_tangtang (Tangtang) | 10 | 2576 | 83.7% | 3.1% | 6 | 3.2% | 1.6% | 2.7% | 2.8% | 33.5% | c703 1.1 | 1.6% | 3.8% | +0.0% | −0.1% | 1.9% | 1 of 10 |
 | chr_0028_wulfa (Rossi) | 16 | 3658 | 83.4% | 2.7% | 1 | 0.8% | 0.5% | 0.8% | 0.8% | 61.6% | 4e5e 0.4 | 0.8% | 0.8% | −0.3% | +0.0% | 1.6% | 2 of 16 |
 | chr_0029_pograni (Pogranichnik) | 8 | 975 | 89.2% | 0.8% | 13 | 0.8% | 0.7% | 1.0% | 0.8% | 12.0% | a8fc 0.3 | 0.5% | 7.9% | −0.1% | −0.1% | 0.7% | 0 of 8 |
-| chr_0030_zhuangfy (Zhuang Fangyi) | 7 | 1817 | 88.1% | 4.6% | 3 | 0.7% | 0.3% | 0.7% | 0.8% | 87.4% | 2de9 0.3 | 0.7% | 0.6% | +0.0% | −0.2% | 0.8% | 0 of 7 |
+| chr_0030_zhuangfy (Zhuang Fangyi) | 7 | 1817 | 88.3% | 4.7% | 3 | 0.7% | 0.3% | 0.8% | 0.8% | 87.4% | 2de9 0.3 | 0.7% | 0.6% | +0.1% | −0.2% | 0.8% | 0 of 7 |
 | chr_0031_mifu (Mi Fu) | 6 | 531 | 93.4% | 0.8% | 11 | 0.8% | 0.4% | 0.8% | 1.3% | 47.7% | d572 0.3 | 0.5% | 0.3% | +0.3% | +0.1% | 0.8% | 0 of 6 |
-| chr_0032_lizhiyan (Arcane) | 71 | 10746 | 89.3% | 2.1% | 32 | 1.7% | 0.7% | 1.6% | 1.8% | 11.0% | 2495 0.3 | 1.0% | 4.9% | −0.4% | +0.0% | 2.6% | 7 of 71 |
+| chr_0032_lizhiyan (Arcane) | 71 | 10746 | 88.8% | 2.7% | 32 | 1.7% | 0.7% | 1.6% | 1.7% | 11.0% | 2495 0.3 | 1.0% | 5.0% | −0.4% | +0.0% | 2.5% | 6 of 71 |
 | chr_0033_camille (Camille) | 14 | 1628 | 94.3% | 1.2% | 1 | 2.5% | 0.8% | 2.0% | 1.7% | 6.2% | 40d9 0.9 | 1.4% | 1.6% | +0.5% | −0.3% | 3.6% | 1 of 14 |
-| chr_0034_typhoea (Typhoeus) | 25 | 4368 | 89.4% | 1.8% | 24 | 0.8% | 0.5% | 0.8% | 0.8% | 74.4% | dbae 0.1 | 0.7% | 0.5% | −0.2% | +0.0% | 1.2% | 3 of 25 |
-| chr_0035_liino (Liino) | 31 | 2187 | 84.9% | 3.7% | 11 | 8.1% | 2.6% | 5.5% | 4.3% | 3.7% | 8bca 3.8 | 0.8% | 14.4% | −0.0% | +0.0% | 1.4% | 4 of 31 |
-| chr_0036_jsspsi (Si) | 48 | 5826 | 84.2% | 1.7% | 0 | 1.4% | 0.6% | 1.6% | 1.4% | 35.9% | e82d 0.2 | 1.2% | 0.7% | +0.3% | +0.1% | 1.4% | 6 of 48 |
+| chr_0034_typhoea (Typhoeus) | 25 | 4368 | 89.0% | 2.1% | 24 | 0.9% | 0.5% | 0.9% | 0.9% | 74.4% | dbae 0.1 | 0.8% | 0.5% | −0.2% | +0.0% | 1.2% | 3 of 25 |
+| chr_0035_liino (Liino) | 31 | 2187 | 85.1% | 3.4% | 11 | 8.4% | 2.6% | 5.8% | 4.4% | 3.7% | 8bca 3.8 | 0.8% | 14.0% | +0.1% | +0.0% | 1.6% | 4 of 31 |
+| chr_0036_jsspsi (Si) | 48 | 5826 | 84.2% | 1.6% | 0 | 1.4% | 0.6% | 1.6% | 1.4% | 35.9% | e82d 0.2 | 1.2% | 0.7% | +0.3% | +0.1% | 1.4% | 6 of 48 |
 | chr_0038_purrche (Purrchena) | 3 | 290 | 90.0% | 0.0% | 22 | 0.9% | 0.9% | 1.3% | 1.4% | 3.5% | 04d4 0.7 | 3.9% | 28.6% | −1.0% | −1.0% | 1.8% | 1 of 2 |
-| chr_0040_sweetpie (Kay) | 14 | 1070 | 91.8% | 1.3% | 0 | 1.8% | 0.9% | 2.5% | 2.1% | 15.0% | 2495 0.7 | 0.8% | 1.9% | −0.3% | −0.3% | 1.2% | 1 of 14 |
+| chr_0040_sweetpie (Kay) | 14 | 1070 | 91.6% | 1.3% | 0 | 1.6% | 0.8% | 2.4% | 1.8% | 15.0% | 2495 0.7 | 0.6% | 1.9% | −0.1% | −0.3% | 0.8% | 0 of 14 |
 
-Every operator-fight's bias together: 398 operator-fights, mean −0.1%, median +0.0%, mean |bias| 1.0%, beyond ±2%: 54.
+Every operator-fight's bias together: 398 operator-fights, mean −0.1%, median +0.0%, mean |bias| 0.9%, beyond ±2%: 52.
 
 ## By stage (every log but the hold-outs)
 
@@ -140,26 +140,26 @@ stages --census`), largest mean first.
 |---|---|---|---|---|---|
 | indie_hard033_s | 3 | 5.3% | +3.3% | 7b54 +6.8% | - |
 | dung02_minibossrush01_02 | 2 | 3.0% | +0.2% | 2ca3 +3.2% | - |
+| indie_hard031_s | 1 | 2.6% | +2.6% | 9c6e +2.6% | - |
 | indie_hard032_s | 2 | 2.3% | +2.3% | 9555 +3.8% | - |
-| indie_hard001_s | 2 | 2.2% | -0.3% | e2db -2.5% | - |
 | indie_hard021_s | 1 | 2.2% | +2.2% | 0eef +2.2% | - |
 | dung02_bossrush01_03 | 1 | 2.1% | +2.1% | 94e2 +2.1% | - |
 | dung02_bossrush03_02 | 1 | 2.1% | +2.1% | c3c7 +2.1% | - |
+| indie_hard001_s | 2 | 2.1% | -0.2% | e2db -2.3% | - |
 | dung01_bossrush01_04 | 11 | 1.9% | -0.5% | e82d -8.7% | - |
 | indie_battletower024_ex | 7 | 1.5% | -0.3% | 2495 -2.2% | - |
+| indie_hard018_s | 1 | 1.3% | +1.3% | 8915 +1.3% | - |
 | indie_battletower004_ex | 1 | 1.2% | +1.2% | ad7f +1.2% | - |
-| indie_hard018_s | 1 | 1.1% | +1.1% | 8915 +1.1% | - |
+| indie_hard011_s | 3 | 1.0% | +0.6% | 8bca +1.3% | - |
 | dung02_bossrush03_03 | 2 | 0.9% | +0.9% | 8555 +1.7% | - |
-| indie_hard011_s | 3 | 0.9% | +0.4% | 8bca +1.3% | - |
-| indie_battletower016_ex | 4 | 0.8% | +0.8% | 1d91 +2.4% | - |
-| indie_battletower019_ex | 4 | 0.8% | -0.8% | db87 -2.2% | - |
-| indie_hard031_s | 1 | 0.8% | +0.8% | 9c6e +0.8% | - |
 | indie_battletower025_ex | 6 | 0.8% | +0.2% | 6a02 +1.7% | - |
-| indie_battletower015_ex | 17 | 0.8% | +0.5% | 7910 +2.0% | - |
+| indie_battletower015_ex | 17 | 0.8% | +0.5% | 7910 +1.9% | - |
+| indie_battletower019_ex | 4 | 0.7% | -0.7% | db87 -2.2% | - |
 | indie_hard027_s | 3 | 0.6% | -0.0% | 2fd9 -0.9% | - |
+| indie_battletower016_ex | 4 | 0.5% | +0.4% | 1d91 +1.0% | - |
 | dung02_bossrush04_03 | 9 | 0.4% | -0.1% | a9d7 -1.2% | - |
+| indie_battletower021_ex | 13 | 0.3% | -0.1% | af7c -0.7% | - |
 | dung02_minibossrush03_02 | 1 | 0.3% | +0.3% | b657 +0.3% | - |
-| indie_battletower021_ex | 13 | 0.3% | -0.0% | d7fb +0.6% | - |
 | indie_battletower007_ex | 1 | 0.2% | -0.2% | 8f32 -0.2% | - |
 | indie_hard015_s | 2 | 0.1% | +0.1% | 4e36 +0.2% | - |
 | indie_hard002_s | 1 | 0.0% | +0.0% | 92b4 +0.0% | - |
