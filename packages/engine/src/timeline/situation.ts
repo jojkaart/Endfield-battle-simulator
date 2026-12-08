@@ -5,7 +5,7 @@ import type { Build } from "../build.ts";
 import { activeModifiers, decide, evalContext, type Situation, skillValue } from "../damage.ts";
 import { type Modifier, SNAPSHOT_ZONES, type Zone, zoneSum } from "../effects.ts";
 import type { EventSource, GameData } from "../model.ts";
-import type { BattleEvent, BuffCategory } from "../events.ts";
+import type { BattleEvent } from "../events.ts";
 import { type EvalContext, evaluate, type Predicate } from "../expr.ts";
 import type { StatPanel } from "../stats.ts";
 import { activeAt, type ActiveBuff, buffAttr, buffModifiers, reaches } from "../buffs.ts";
@@ -95,7 +95,7 @@ export function situationAt(ctx: TimelineContext, operator: string, st: Timeline
   const enemyModifiers: Modifier[] = [];
   const enemyGameBuffs = new Set<string>();
   const operatorModifiers: Modifier[] = [];
-  const operatorBuffs: { readonly categories: readonly BuffCategory[]; readonly gameBuff?: string }[] = [];
+  const operatorBuffs: ActiveBuff[] = [];
   for (const b of st.buffs) {
     if (!activeAt(b, frame)) continue;
     if (b.target === "enemy") {
@@ -103,7 +103,7 @@ export function situationAt(ctx: TimelineContext, operator: string, st: Timeline
       if (b.gameBuff) enemyGameBuffs.add(b.gameBuff);
     } else if (b.cast === undefined && reaches(b, operator)) {
       for (const m of b.modifiers) operatorModifiers.push(m);
-      operatorBuffs.push(operatorBuffOf(b));
+      operatorBuffs.push(b);
     }
   }
   const staggered = isStaggered(st, frame);
@@ -127,16 +127,6 @@ export function situationAt(ctx: TimelineContext, operator: string, st: Timeline
   };
 }
 
-type OperatorBuff = NonNullable<Situation["operatorBuffs"]>[number];
-
-/** A buff's entry in a situation's operatorBuffs, kept per buff (an ActiveBuff is never changed in place; round 65: one per situation). */
-const operatorBuffCache = new WeakMap<ActiveBuff, OperatorBuff>();
-
-function operatorBuffOf(b: ActiveBuff): OperatorBuff {
-  let entry = operatorBuffCache.get(b);
-  if (entry === undefined) operatorBuffCache.set(b, (entry = { categories: b.categories ?? [], ...(b.gameBuff ? { gameBuff: b.gameBuff } : {}) }));
-  return entry;
-}
 
 /** The `buffActive` predicate: one of the operator's own kit buffs (not one a cast holds) is active. */
 function ownBuffActive(st: TimelineState, operator: string, frame: number, id: string): boolean {
@@ -245,8 +235,8 @@ class LazyContext implements EvalContext {
     return this.buffsReaching().flatMap((b) => b.modifiers);
   }
 
-  get operatorBuffs(): readonly { readonly categories: readonly BuffCategory[]; readonly gameBuff?: string }[] {
-    return this.buffsReaching().map((b) => ({ categories: b.categories ?? [], ...(b.gameBuff ? { gameBuff: b.gameBuff } : {}) }));
+  get operatorBuffs(): readonly ActiveBuff[] {
+    return this.buffsReaching();
   }
 
   get currentAction(): { readonly kind: SkillType | "none"; readonly beforeExclusive: boolean } | null {
