@@ -204,7 +204,8 @@ while the files were only split when one timed out.
     shortened. A worker's heap with the pinning: p50 1.08, p90 2.08, max 2.51 GB.
   - *Left:* a fixture's first replay in each worker (350 s after the cut: a fixture's tests spread over workers;
     Vitest's pool hands the next file to whichever worker frees first, so no config pins them: a premerge-level
-    sharding by fixture would); the re-made replays under other readings (561 s, distinct work); c77c's replay (60–69
+    sharding by fixture would; round 66 tried it, three single-worker processes packed by fixture, wall 595 → 585
+    s and CPU ×0.98 on one paired bench, no win beyond noise: docs/tried/2026-12-08-fixture-packed-shards.diff); the re-made replays under other readings (561 s, distinct work); c77c's replay (60–69
     s, its own cost in resources.ts and replayrecord.ts: the engine's speed); payoffs-chains' top-level search; the
     pending shards.
 
