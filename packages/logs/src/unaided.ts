@@ -17,7 +17,7 @@
 // (the engine's own teammate attacks stand for them), nor a follow-up the engine casts itself.
 
 import {
-  advance, allActions, applyNow, FPS, createContext, earliestStart, init, kitSkill, landedTotal, needsWindow, nextBasics, readingOf, searchCritMode, skillCosts, spAt, spCostAt, startGateWords, windowKey, windowOpen, windowsAhead,
+  advance, allActions, attackInputSkill, applyNow, FPS, createContext, earliestStart, init, kitSkill, landedTotal, needsWindow, readingOf, searchCritMode, skillCosts, spAt, spCostAt, startGateWords, windowKey, windowOpen, windowsAhead,
   type GameData, type LandedHit, type RotationAction, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogBuffReplay } from "./logcheck.ts";
@@ -281,8 +281,8 @@ export function chainPresses(ctx: TimelineContext, state: TimelineState, operato
 /**
  * A press judged on the state: a swap first where it needs its operator controlled, then its earliest start, waiting for
  * energy up to `until` (`topUp`: then topped up). A basic attack the engine refuses there (its chain isn't at the step, a
- * buff maps the input elsewhere) is the attack input: the step the input casts (buttons.ts nextBasics) that starts
- * first by `until`, as the log check's replay makes it (replayrun.ts replayedSkill).
+ * buff maps the input elsewhere) is the attack input: the step the input casts that starts first by `until`
+ * (buttons.ts attackInputSkill, round 66), as the log check's replay makes it (replayrun.ts replayedSkill).
  */
 function judge(ctx: TimelineContext, state: TimelineState, p: Pending, until: number, topUp: boolean): Judged {
   const base = Math.max(p.logged, state.frame);
@@ -305,13 +305,7 @@ function judge(ctx: TimelineContext, state: TimelineState, p: Pending, until: nu
   }
   const j = judgeFrom(ctx, pre, p, base, until, topUp);
   if (j.start === null && j.gate !== "energy" && p.kind === "basic" && ctx.data.skills[p.skillId]?.timing?.specification === 1) {
-    const from = Math.max(unfilled.frame, base);
-    let input: { skill: string; frame: number } | undefined;
-    for (const skill of nextBasics(ctx.data, advance(ctx, unfilled, from), p.operator)) {
-      if (skill === p.skillId || ctx.data.skills[skill]?.timing?.specification !== 1) continue;
-      const r = earliestStart(ctx, unfilled, { operator: p.operator, skill, at: from });
-      if (!("error" in r) && r.frame <= until && (!input || r.frame < input.frame)) input = { skill, frame: r.frame };
-    }
+    const input = attackInputSkill(ctx, unfilled, p.operator, { at: Math.max(unfilled.frame, base), by: until, except: p.skillId });
     if (input) {
       const h = held(ctx, unfilled, { ...p, skillId: input.skill }, base, input.frame, until, topUp);
       return { ...h, p, as: input.skill, gate: h.gate ?? (j.gate as UnaidedGate), words: `${h.words ? `${h.words}; ` : ""}${j.words ?? ""}` };
