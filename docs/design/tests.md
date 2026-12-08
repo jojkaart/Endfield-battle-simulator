@@ -177,6 +177,14 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   change; the summaries' `data …` lines name the versions each side read
   ([data.md](data.md#game-versions)).
 
+- **A job that loads two trees in one process** (a measure worker's totals
+  job, identity `--worker`, a view at two trees): each tree's packages are
+  a module instance of their own, and @efsim/logs fixtureData knows only
+  the GameData its own instance's @efsim/data loaded, so a function of one
+  tree takes that tree's own `loadGameData()`, never the other's (round 64:
+  fixtureData's error names both causes, a hand-made copy and another
+  instance's data).
+
 - **`npm run measure`** (scripts/measure.ts) runs the log checks the
   verdict snapshots record on worker threads (all 73 logs in about a
   minute), writes what the snapshot files and the scoreboard would become

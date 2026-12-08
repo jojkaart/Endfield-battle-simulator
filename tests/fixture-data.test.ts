@@ -158,6 +158,9 @@ describe("replays read their fixture's game version", () => {
     const own = snapshotEntry(loadGameData("1.6"), fx);
     // A hand-made copy isn't the loader's: fixtureData refuses to move it rather than lose what was changed in it.
     expect(() => fixtureData({ ...loadGameData(newestVersion()) }, fx)).toThrow(/derived by hand/);
+    // Its error names the other cause too: another module instance's GameData (a second tree loaded in the process;
+    // round 64, the round-62-measure-reach report point 2).
+    expect(() => fixtureData({ ...loadGameData(newestVersion()) }, fx)).toThrow(/another module instance \(another tree's @efsim\/data.*pass this instance's own loadGameData\(\)/);
     const poison = poisonedNewest();
     expect(() => poison.kits).toThrow(/a replay path read/);
     forbidDefaultVersion(true);

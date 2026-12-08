@@ -18,7 +18,8 @@ export interface DataFixture extends VersionedFixture {
  * with the same --kit files (@efsim/data kitFilesOf) and the same combo-curve reading. A test's data built without a
  * version, or a fixture without a battle date or a named version (a synthetic one), keeps `data`. A GameData derived
  * by hand from another version's (a test's kit variant) is an error, not replaced: its changes would be lost; derive
- * it from gameDataFor(fx). A team member the version's tables lack (an operator a later patch added) is an error: a
+ * it from gameDataFor(fx). So is a GameData another module instance loaded (another tree's packages in the same
+ * process: a measure worker's variant tree): the registry of what was loaded is per instance. A team member the version's tables lack (an operator a later patch added) is an error: a
  * log only replays in a version that has its team.
  */
 export function fixtureData(data: GameData, fx: DataFixture): GameData {
@@ -30,7 +31,10 @@ export function fixtureData(data: GameData, fx: DataFixture): GameData {
     const curve = curveReadingOf(data);
     const raw = curve?.raw ?? data;
     const files = kitFilesOf(raw);
-    if (files === undefined) throw new Error(`${fx.id ?? "a fixture"} is a game ${want} log, but the data given is derived by hand from game ${have}'s: derive it from gameDataFor(fx) (loadGameData("${want}"), @efsim/data)`);
+    // kitFilesOf reads a registry of the GameData this module instance's @efsim/data loaded: an object it didn't make is
+    // a hand-made copy, or another instance's (round 64, the round-62-measure-reach report point 2: a measure worker's
+    // totals job runs a variant tree's packages beside its own, and the plain tree's data read as "derived by hand").
+    if (files === undefined) throw new Error(`${fx.id ?? "a fixture"} is a game ${want} log, but the data given (game ${have}'s) isn't one this module instance's @efsim/data loaded: either it is derived by hand (derive it from gameDataFor(fx): loadGameData("${want}"), @efsim/data), or it is a GameData from another module instance (another tree's @efsim/data, a second checkout loaded beside this one): pass this instance's own loadGameData()`);
     out = versionWithKits(want, files);
     if (curve) out = withCurveReading(out, { "combo-curve": curve.reading });
   }
