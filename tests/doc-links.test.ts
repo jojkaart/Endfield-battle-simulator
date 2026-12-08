@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { brokenLinks, declaredNames, fixLinks, leadProposals, proposedLine, slug, staleCitations, writeProposals } from "../scripts/check-links.ts";
+import { brokenLinks, danglingDocs, danglingNames, declaredNames, fixLinks, leadProposals, proposedLine, slug, staleCitations, writeProposals } from "../scripts/check-links.ts";
 
 describe("documentation links", () => {
   it("every relative link and anchor in the repository's Markdown resolves", () => {
@@ -57,6 +57,31 @@ describe("documentation links", () => {
       "[c](t.md#test-7) [d](t.md#8-plain-heading-done)",
     ]);
     expect(brokenLinks(["docs/r.md"], root).map((b) => b.target)).toEqual(["t.md#other-note"]);
+  });
+});
+
+// Round 64 (the round-63-laevatain-wulfgard report point 2): open-problems cited "Laevatain's Scorching Heart" below,
+// an item no heading or bold text of the file names.
+describe("quoted item names (docs/open-problems.md)", () => {
+  it("every quoted name cited below, above or in names a heading or bold item of its file", () => {
+    expect(danglingDocs().map((d) => `${d.file}:${d.line}: "${d.name}"`)).toEqual([]);
+  });
+
+  it("checks a quoted name before below or above, or after in, see or under, against headings and bold items", () => {
+    const text = [
+      "## The enemy's clock: a combo holds every clock (2026-11-26)",
+      "",
+      "- **Casts made before",
+      "  their cooldown (2026-11-28):** text.",
+      'One ("The enemy\'s clock", below), "Casts made before their cooldown" above, see "The Enemy’s Clock".',
+      'Gone: "Laevatain\'s Scorching',
+      '  Heart" below; in "Nothing here at all".',
+      'Not cited: "Pierced File: Ballista-B" and ("Fits need a mechanism"); `in "Code Name"`; docs/x.md "Other Heading".',
+    ].join("\n");
+    expect(danglingNames(text)).toEqual([
+      { line: 6, name: "Laevatain's Scorching Heart" },
+      { line: 7, name: "Nothing here at all" },
+    ]);
   });
 });
 

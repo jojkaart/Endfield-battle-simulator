@@ -24,3 +24,20 @@ the round's branches have merged (docs/friction/README.md step 5; round
 64: round 62's paperwork agent ran its context out right before it). A tooling round may add
 >>>>>>>
 ```
+
+"Code layout", the check-links line: open-problems' quoted item names are checked, and a proposal's new citations
+(the round-63-laevatain-wulfgard report point 2, the round-62-guards-paperwork report point 4).
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+  right after "e.g." or on a line holding `cite-example:` is an example,
+  not a citation it checks).
+=======
+  right after "e.g." or on a line holding `cite-example:` is an example,
+  not a citation it checks; a docs/for-the-lead/ block's new text is
+  checked as CLAUDE.md, round 64), and that a quoted item name
+  docs/open-problems.md cites ("…" below, above, in "…") opens a
+  heading or bold item there (check-links.ts danglingNames, round 64).
+>>>>>>>
+```

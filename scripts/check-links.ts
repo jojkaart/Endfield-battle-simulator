@@ -30,6 +30,11 @@
 // table's link, a 200-character slug rebuilt by hand). A missing anchor's line names the nearest one there (the anchor
 // sharing the longest start, a heading's id first).
 //
+// docs/open-problems.md's items cite each other by quoted name ("The enemy's clock", below): such a name (before
+// "below" or "above", after "in", "see" or "under") must open a heading or a bold item of its file (danglingNames,
+// QUOTED_NAME_FILES; round 64, the round-63-laevatain-wulfgard report point 2: a cited item that was never written).
+// Printed as warnings; tests/doc-links.test.ts holds the tree to none.
+//
 // Usage: node scripts/check-links.ts      (prints each broken link as file:line: target — why; exit 1 if any)
 //        node scripts/check-links.ts --fix   rewrites the links it can: a heading's slug to its own id, and a missing
 //                                           anchor that starts with a number ("#100-…") to the one heading of that
@@ -220,6 +225,53 @@ export function damagedText(text: string): DamagedLine[] {
 /** damagedText over the docs: file, line and why. */
 export function damagedDocs(files: readonly string[] = markdownFiles(), root: string = ROOT): (DamagedLine & { readonly file: string })[] {
   return files.flatMap((rel) => damagedText(readFileSync(join(root, rel), "utf8")).map((d) => ({ file: rel, ...d })));
+}
+
+/** The docs whose items cite each other by quoted name (danglingNames; round 64). */
+export const QUOTED_NAME_FILES: readonly string[] = ["docs/open-problems.md"];
+
+/** A quoted item name no heading or bold item of its file starts with (danglingNames). */
+export interface DanglingName {
+  readonly line: number;
+  readonly name: string;
+}
+
+/** A name as danglingNames compares it: lower case, markup and punctuation dropped (apostrophes kept), spaces collapsed. */
+const nameKey = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[`*_]/g, "")
+    .replace(/’/g, "'")
+    .replace(/[^\p{L}\p{N}' ]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/**
+ * The quoted names that cite an item of the same file but match none (round 64, the round-63-laevatain-wulfgard report
+ * point 2: open-problems cited "Laevatain's Scorching Heart" below, an item never written): a `"Name"` (a capital
+ * first, outside code) right before "below" or "above", or right after "in", "see" or "under" (another file's heading
+ * comes after its path, "docs/x.md "Heading"", and is the links' business), must be the opening words of a heading or
+ * of a `**bold**` item (over lines too) of the text. A quoted game text or example stands in no such place.
+ */
+export function danglingNames(text: string): DanglingName[] {
+  const plain = withoutCode(text);
+  const targets = [...plain.split("\n").flatMap((l) => /^#{1,6}\s+(.*)$/.exec(l)?.slice(1) ?? []), ...[...plain.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1] as string)].map(nameKey);
+  const out: DanglingName[] = [];
+  for (const m of plain.matchAll(/"([A-Z][^"]{3,100})"/g)) {
+    const at = m.index ?? 0;
+    const before = plain.slice(Math.max(0, at - 40), at).replace(/\s+/g, " ");
+    const after = plain.slice(at + m[0].length, at + m[0].length + 12).replace(/\s+/g, " ");
+    const cites = /^[,)]?\s*(below|above)\b/.test(after) || /(^|\s)(in|see|under)\s$/i.test(before);
+    if (!cites) continue;
+    const key = nameKey(m[1] as string);
+    if (!targets.some((t) => t.startsWith(key))) out.push({ line: plain.slice(0, at).split("\n").length, name: (m[1] as string).replace(/\s+/g, " ") });
+  }
+  return out;
+}
+
+/** danglingNames over QUOTED_NAME_FILES: file, line and name. */
+export function danglingDocs(files: readonly string[] = QUOTED_NAME_FILES, root: string = ROOT): (DanglingName & { readonly file: string })[] {
+  return files.filter((f) => existsSync(join(root, f))).flatMap((rel) => danglingNames(readFileSync(join(root, rel), "utf8")).map((d) => ({ file: rel, ...d })));
 }
 
 /** Docs whose citations are history (an entry or report cites the code as it was then). */
@@ -447,6 +499,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   for (const c of stale) process.stdout.write(`${c.file}:${c.line}: ${c.proposed ? `proposed for the lead in ${c.proposed}` : "warning"}: "${c.cited}": ${c.why}\n`);
   const failing = stale.filter((c) => !c.proposed);
   if (failing.length) process.stdout.write(`check-links: ${failing.length} stale citation(s) of a source file's identifier (warnings; tests/doc-links.test.ts fails on them${failing.some((c) => c.file === "CLAUDE.md") ? "; one in CLAUDE.md, the lead's: --propose <slug> writes its proposal" : ""})\n`);
+  const dangling = danglingDocs();
+  for (const d of dangling) process.stdout.write(`${d.file}:${d.line}: warning: "${d.name}" cites an item no heading or bold item of the file starts with (tests/doc-links.test.ts fails on it)\n`);
   const damaged = damagedDocs();
   for (const d of damaged) process.stdout.write(`${d.file}:${d.line}: ${d.why} (a shell substitution's damage?): ${d.text}\n`);
   process.stdout.write(`check-links: ${broken.length} broken relative link${broken.length === 1 ? "" : "s"}, ${damaged.length} damaged-looking line${damaged.length === 1 ? "" : "s"} in ${markdownFiles().length} Markdown files\n`);

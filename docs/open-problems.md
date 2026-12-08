@@ -767,7 +767,8 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    no hit by anyone 61.98–65.49 s), and the data's use-up (FinishBuffAction, frame 104) runs without a hit: the
    82.04 s combo hit restarts Scorching Heart, so it was below 4. The replay's tail cut at 61.53 s, its last logged
    tick, drops the use-up the kit ties to the extra hit (`consumeAt: "hit"`; replayrun.ts tailCuts; at the base its
-   30 → 80 jump is dropped too, for a fragment tick: "Laevatain's Scorching Heart" below). The replay then has no
+   30 → 80 jump is dropped too, for a fragment tick: Laevatain's Scorching Heart in "Next on the list, not kit values"
+   below). The replay then has no
    Scorching Heart from 82.10 s (the log 82.04–87.08 s): her 82.94, 84.17 and 86.00 s hits counted ÷1.2, her −2.70%
    bias in 1a77 (`node scripts/probes/bias/operator-bias.ts --operator Laevatain --fights`). Log-only: a
    simulation's extra hit always lands. A fix: a cut tail's landings whiff while the cast's own actions run on (a
@@ -3948,7 +3949,7 @@ shares of the off error at that code):**
   d4fb; Chen's proc at 196.89 s comes 7.5 s after Lifeng's at 189.37 s); a cooldown restarted by every Physical status
   in it, proc or not (106.13 s procs 9 s after the 97.05 s Lift). The combos' extra hold ("The enemy's clock", below)
   gives at most 0.2 s a combo, 0.6–0.8 s over the three between 78.33 and 97.05 s, not 2.18 s. Open.
-  **2026-11-26 (bursts and cooldowns):** the "Staggered 86.50–109.93 s" above was the replay's window record, not
+  **2026-11-26 (bursts and cooldowns):** the "86.50–109.93 s is Staggered" above was the replay's window record, not
   its state: the log's Stagger begins at 97.05 s, **the Lift itself is the breaking hit** (bar 3.56 → 0, the next
   hit lists Stagger), and the replay's enemy isn't Staggered before 97.26 s (its hits there plain); the record read
   its start as its end less the Stagger's length (fixed, above). Across every wearer (scripts/probes/cooldowns/lifts.ts,
