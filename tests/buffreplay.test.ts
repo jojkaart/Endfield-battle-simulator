@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { advance, computeHit, computeStats, createContext, effectiveKit, FPS, init, parseReactionEvent, replayCast, replayWindowCount, roundDamage, type ActiveBuff, type Build, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type Modifier, type OperatorKit, type TimelineState } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { type LogEffect, type LogFixture, type LogHit } from "@efsim/logs";
+import { hasKitBuff } from "./helpers/landings.ts";
 import { castsFromBuffLanes, checkLog, controlledFromLog, formatBuffReplay, LOG_LISTING, logBuffReplay, loggedRecoveries, loggedStaggerSteps, readLogFixture, replayedCasts, withLoggedCasts, type HitVerdict } from "@efsim/cli";
 import { placeHits } from "../packages/logs/src/logcasts.ts";
 
@@ -257,7 +258,7 @@ describe("dbaee23b801d: a cast the log shows only by the buff it applies", () =>
     const amped = (t: number) => {
       const l = r.replay.landing(fx.hits.find((h) => h.operator === "chr_0011_seraph" && h.t === t) as LogHit);
       if ("unknown" in l || l.inputs?.kind !== "hit") throw new Error(`no landing at ${t}`);
-      return (l.inputs.options.modifiers ?? []).some((m) => m.kitBuff?.id === "stack_overflow");
+      return hasKitBuff(l.inputs.options.modifiers, "chr_0011_seraph:stack_overflow");
     };
     // Frame 58 of the ultimate (the 1.5 s time stop doesn't hold its caster) is after the first hit, before the second.
     expect([amped(8391), amped(10692)]).toEqual([false, true]);

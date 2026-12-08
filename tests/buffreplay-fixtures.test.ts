@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { effectiveKit, FPS, type OperatorKit } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { type LogHit } from "@efsim/logs";
+import { kitBuffValue } from "./helpers/landings.ts";
 import { castsFromTriggerHits, checkLog, LOG_LISTING, logBuffReplay, readLogFixture, replayedCasts, simulateLog } from "@efsim/cli";
 import { placeHits } from "../packages/logs/src/logcasts.ts";
 
@@ -156,7 +157,7 @@ describe("Si's strokes from the log (c83c): Initial Stroke at the first press, n
     const layers = (from: number) => {
       const h = fx.hits.find((x) => x.operator === S && x.event === `${S}_combo_skill_abilityrange` && x.t >= from) as LogHit;
       const l = r.landing(h);
-      return "unknown" in l ? null : Math.round(l.modifiers.filter((m) => m.kitBuff?.id === "suit_atk02.edge").reduce((s, m) => s + m.value, 0) / 0.2);
+      return "unknown" in l ? null : Math.round(kitBuffValue(l.modifiers, `${S}:suit_atk02.edge`) / 0.2);
     };
     // 55.6 s: one layer (before: two, a press at 51.8 s made Initial Stroke); 82.8 s: three (Initial Stroke at 68.6 s);
     // 98.4 s: two (before: three, a Final Stroke inferred from the Inksoul's own burst at 87.9 s).

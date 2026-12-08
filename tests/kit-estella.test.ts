@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { advance, apply, createContext, init, type Build, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
+import { hasKitBuff } from "./helpers/landings.ts";
 
 const data = loadGameData();
 const E = "chr_0021_whiten";
@@ -97,7 +98,7 @@ describe("Estella's kit", () => {
     // ad7f5ee2c91c (12.17 / 38.17 s Lifts) exactly so (status.ts OWN_HIT_SEES solidification; landing.ts landHit's shattering).
     const sc = scenario({ potential: 0, weapon: { id: "wpn_lance_0013", level: 90, skillLevels: [9, 9, 9] } });
     const s = run(sc, [...opening, op("combo_skill")], 160);
-    const has = (h: TimelineState["hits"][number], id: string) => h.modifiers.some((m) => m.kitBuff?.owner === E && m.kitBuff.id === id);
+    const has = (h: TimelineState["hits"][number], id: string) => hasKitBuff(h.modifiers, `${E}:${id}`);
     const solid = mine(s).find((h) => h.skillId === "reaction:reaction" && h.hitId.startsWith("cryst"));
     expect(solid).toBeDefined();
     expect(has(solid as TimelineState["hits"][number], "wpn_lance_0013.dmg")).toBe(false);
