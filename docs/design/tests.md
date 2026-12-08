@@ -231,7 +231,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   log's direction against the snapshots committed at HEAD. Nothing tracked
   is written; hold-outs only count. `--with <op>` / `--enemy <id>` (the
   logs against an enemy, its id or part of it: a stage or enemy change's
-  first answer, round 31) / `--logs <ids>` measure
+  first answer, round 31; every hold-out too, round 66) / `--logs <ids>` measure
   a selection (the rest keep the reference's entries; an id part matches
   an id's start first, as the docs' four-digit ids mean), `--changed
   placement` only the logs whose placed casts differ from the reference
@@ -973,8 +973,12 @@ never reads a hold-out's fixture for it (measure.ts `kitReachKeys`, for a
 kit-only `--base` run and a kit `--variant-patch`; tests/holdout-blindness.test.ts
 "no reach reads a hold-out's team"); measure's `--with <operator>` count of
 the hold-outs it selects is round 9's exception above, no model for a new
-one (`--enemy <id>`'s count, round 31, has its shape by the enemy fought:
-left to the lead, docs/friction-done/2026-12-05-round-48.md).
+one. `--enemy <id>` takes every hold-out whatever its enemy in the same way,
+never reading a hold-out's enemy, and prints no count of the hold-outs by
+the enemy fought (round 66, the lead's decision on the backlog-after-round-64
+point 1: round 31's count told how many hold-outs face a boss; measure.ts
+`enemyKeys`, tests/holdout-blindness.test.ts "no selection reads a hold-out's
+enemy").
 
 How a tool tells a hold-out (round 19, round 18's own report point 1): a
 hold-out has two key forms, `holdout/…` (the snapshot files, measure's

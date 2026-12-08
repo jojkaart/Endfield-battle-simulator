@@ -23,9 +23,10 @@
 //   --base <ref>        measure <ref>'s code too, on the same logs, and compare the two measurements (A/B of two
 //                       commits' code, whatever their committed snapshots say)
 //   --with <operator>   only logs whose team has it (operator id, or part of the id or name; repeatable: any of them)
-//   --enemy <id>        only logs against that enemy (its id or part of it, e.g. hdg011 or eny_0090; repeatable: any
-//                       of them): a stage or enemy change's first answer (round 31, the round-32-stages report point
-//                       4); a long queue names it for a diff that names enemy ids (narrowerLines)
+//   --enemy <id>        only the development logs against that enemy (its id or part of it, e.g. hdg011 or eny_0090;
+//                       repeatable: any of them), and every hold-out whatever its enemy (enemyKeys: no hold-out's enemy
+//                       is read, round 66): a stage or enemy change's first answer (round 31, the round-32-stages report
+//                       point 4); a long queue names it for a diff that names enemy ids (narrowerLines)
 //   --logs <id,…>       only these logs (ids or unique parts of them; never a hold-out)
 //   --several-targets   only the logs whose fixture is marked severalTargets (the several-targets row: 6339, 7b54,
 //                       9c6e at round 20), for a change gated on the mark; the final measure stays full (round 20,
@@ -707,7 +708,7 @@ async function main(argv: string[]): Promise<number> {
     const matches = (op: string) => values.with.some((w) => op === w || op.includes(w) || (ops[op]?.name ?? "").toLowerCase().includes(w.toLowerCase()));
     keys = keys.filter((k) => teamOf(tree, k).some(matches));
   }
-  if (values.enemy.length) keys = keys.filter((k) => enemyMatches(enemyOf(tree, k), values.enemy));
+  if (values.enemy.length) keys = enemyKeys(keys, values.enemy, isHoldout, (k) => enemyOf(tree, k));
   if (values.changed === "placement") {
     const other = baseTree ?? resolve(ROOT, "scratch/at", git(["rev-parse", "--short=9", "--verify", `${against}^{commit}`]));
     if (!baseTree) atCommit(against, other);
@@ -1623,8 +1624,7 @@ export function narrowerLines(waitMs: number, argv: readonly string[], diff: str
   if (enemies.length && !kitReach(diff)) {
     const reached = logs.filter((l) => enemyMatches((JSON.parse(l.text) as { enemy?: { id?: string } }).enemy?.id ?? "", enemies)).map((l) => idOf(l.key).replace(/^zmdlogs-/, "").slice(0, 4));
     if (reached.length) {
-      const now = reached.length <= SMALL_MEASURE_LOGS ? "runs at once, outside the lock" : `${reached.length} logs: still queued, but a fraction of the run`;
-      return [`${wait}; the change names the enemies ${enemies.join(", ")}, fought in ${reached.length} development log(s): \`npm run measure -- --enemy ${enemies.join(" --enemy ")}\` (${now}; \`--logs ${reached.join(",")}\` for the development logs alone), then the full measure once at the end (the hold-outs)`];
+      return [`${wait}; the change names the enemies ${enemies.join(", ")}, fought in ${reached.length} development log(s): \`npm run measure -- --enemy ${enemies.join(" --enemy ")}\` (those and every hold-out: still queued, but a fraction of the run; \`--logs ${reached.join(",")}\` for the development logs alone${reached.length <= SMALL_MEASURE_LOGS ? ", at once outside the lock" : ""}), then the full measure once at the end`];
     }
   }
   const kits = kitReach(diff);
@@ -1660,6 +1660,16 @@ export function stackedLines(tickets: readonly { readonly worktree: string; read
     out.push(`measure: this worktree's measure of ${theirs.slice(0, 9)} (queued ${Math.round((now - t.arrival) / 60_000)} min ago${base ? `, --base ${base.slice(0, 9)}` : ""}) is still waiting, and its code is under this one's: \`npm run measure -- --split commits${base ? ` --base ${base.slice(0, 9)}` : ""}\` measures both commits in one run (one wait); this one queues behind it`);
   }
   return out;
+}
+
+/**
+ * `--enemy`'s selection (round 66, the backlog-after-round-64 point 1, the lead's decision): the development logs
+ * against one of `wanted`, and every hold-out whatever its enemy, its fixture never read (`enemy(key)` is asked of
+ * development logs only), as kitReachKeys takes every hold-out for a kit: a count of the hold-outs selected by the enemy
+ * fought would say how many hold-outs face a boss.
+ */
+export function enemyKeys(keys: readonly string[], wanted: readonly string[], holdout: (key: string) => boolean, enemy: (key: string) => string): string[] {
+  return keys.filter((k) => holdout(k) || enemyMatches(enemy(k), wanted));
 }
 
 /** Whether an enemy id matches one of `wanted` (an id or part of one). */
