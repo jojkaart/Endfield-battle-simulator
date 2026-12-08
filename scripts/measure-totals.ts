@@ -16,6 +16,11 @@
 //     (TOTALS_SIDE). A name reaches every top-level declaration of that name anywhere in the packages (a local or a
 //     property of the same name counts too: more reach, never less), through import aliases and namespace imports.
 //
+// A change to these rules, to TOTALS_SIDE or to a function on the totals' side: `node
+// scripts/probes/totals/totals-route.ts --variant <file>:<CONST>=<value> --logs <ids>` compares a routed variant's totals
+// answers with its own replay's on real logs (round 64, the round-62-measure-reach report point 4); identity --worker
+// checks the job with a copy of the same code only.
+//
 // Usage: a module (scripts/measure.ts); `node scripts/measure-totals.ts <plain tree> <variant tree>` prints the
 // verdict for two checkouts.
 
