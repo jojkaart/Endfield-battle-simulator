@@ -162,7 +162,15 @@ landingCheckValue; tests/landing-value-readers.test.ts lists each
 `.exact` reader), not `LandedHit.exact`, wherever the check adds
 stageFactors or log-only buffs (round 38: 8915's bursts); a
 simulation's own total is engine `landedTotal(hits)` / `totalAt(ctx,
-state, frame)`, never a `.exact` sum of its own. A replay-only hit is a whiff (the enemy moved, out of
+state, frame)`, never a `.exact` sum of its own; a state's landings
+(`TimelineState.hits`, a persistent append-only HitLog) are read through
+hitlog.ts `landedHits(st)`, `hitCount`, `hitAt` or `hitsExact`, never
+copied (tests/hit-log-readers.test.ts lists a log's direct uses; round
+66). A simulation's crit mode is engine `simulationCritMode(data,
+scenario)`: expected crits build no crit-triggered layer (MI Security's
+ATK, Wolven Blood), so a scenario meaning the fight's expected value
+plays rolled crits where the team has a crit trigger
+(TimelineContext.mutedCritTriggers names the muted ones; round 66). A replay-only hit is a whiff (the enemy moved, out of
 reach) only by its own kit effects (a buff, Stagger, status, debuff or
 SP it applies): absent from the log at its time → whiff, present →
 landed (a model error), no effect of its own → undecided, never a
@@ -189,7 +197,10 @@ judges every press, the basic attack included, with startsNow on the
 state it reads, and applies a press to that state (`stepping: "frames"`
 is the reference that applies it to the last press's state; after
 startsNow said yes the press goes through drivers.ts `applyNow`, without
-earliestStart, the frame stepping keeping `apply`). A predicate decided
+earliestStart, the frame stepping keeping `apply`). The step the
+basic-attack input casts is buttons.ts `attackInputSkill` (the
+search's filler and the unaided check; the log replay's chain steps are
+its `chainSteps`), never a nextBasics loop of its own (round 66). A predicate decided
 where its context never leaves the call goes through situation.ts
 `decideAt` (a LazyContext: prototype getters, computed when read; never
 spread or stored: a spread drops them; an object literal with getters
@@ -1525,8 +1536,9 @@ brief's file list comes from a base profile (`node scripts/profile.ts`,
 then `node scripts/lead-files.ts --profile <dir> --split …`; round 57:
 the profile led into landing.ts, events.ts, buffs.ts and actions.ts,
 none of them the brief's; GC's feeders by allocating function, and a
-function's self time by line: scripts/probes/planning/allocations.ts,
-round 65; it cites docs/design/rules.md "Hot-path
+function's self time by line: `node scripts/profile.ts --alloc` and
+`--lines <function>` (round 66; a rule run alone in-process:
+scripts/probes/planning/allocations.ts); it cites docs/design/rules.md "Hot-path
 shapes" before a record's shape is proposed, round 58); a brief
 quoting measure's tables quotes that run's (round 36: a brief's kind
 shares were older code's). Check a worktree's first commit is the
