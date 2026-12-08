@@ -758,6 +758,13 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   the round-58-records-views report point 1: an agent commits while its
   measure waits in the queue, and the kept answers sit under the queued
   commit's code key), before the lock's queue too (keptMissingLine).
+  Round 66 (the backlog-after-round-64 point 2): `damageSides`
+  (damageclock.ts damageSidesRecord: every kit buff's windows in
+  frames, and per kit buff and holder the hits whose damage decides it,
+  packed as tuples, about 60–110 KB a fight), which `clock --kit-buff
+  --by-damage` and `kit-lanes` read (`--kept-from`, `--fresh`); a test
+  pins each view's lines from the record, through JSON, against its own
+  replay (tests/clockview.test.ts, tests/listing-gaps.test.ts).
 - **The time-gate counters** (round 60, the round-59-cooldowns report
   point 2: round 59's brief quoted four counters as if one, and an hour
   went to telling them apart). Each counts its own unit; a view's false

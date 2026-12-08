@@ -3,7 +3,8 @@
 // out (listinggaps.ts), and a cast's landings against the operator's previous cast (gapsview.ts).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { breakHitLines, breakHits, castGaps, devFixtures, errorShape, kitLanesView, listingGapLines, listingGaps, loggedBreakMs, spanDamage, spanDamageWords, type HitRecord, type LogHit } from "@efsim/logs";
+import { withCurveReading } from "@efsim/engine";
+import { breakHitLines, breakHits, castGaps, composeCheck, damageSidesRecord, devFixtures, errorShape, fixtureData, kitLanesView, listingGapLines, listingGaps, loggedBreakMs, spanDamage, spanDamageWords, type DamageSidesRecord, type HitRecord, type LogHit } from "@efsim/logs";
 
 const data = loadGameData();
 const INT_ARTS = "chr_0032_lizhiyan:wpn_funnel_0016.int_arts";
@@ -23,6 +24,13 @@ describe("a lane's disputed span by damage (kitlanes.ts)", () => {
     const text = kitLanesView(data, devFixtures({ ids: ["d7fb"] }), [INT_ARTS]);
     expect(text).toMatch(/^chr_0032_lizhiyan:wpn_funnel_0016\.int_arts at Arcane: 1 fight\(s\); 1 paired, 0 log only, 0 replay only; 1 pair\(s\) whose ends differ, by damage over their spans 1 on, 0 off/m);
     expect(text).toMatch(/ENDS DIFFER: the replay keeps it [\d.]+ s past the log's next hit without it; damage over that span: [1-9]\d* on, 0 off: on in the game/);
+    // Round 66 (the backlog-after-round-64 point 2): from measure's kept damage sides (through JSON, as the worker's
+    // answer), the same lines and no replay.
+    const d = devFixtures({ ids: ["d7fb"] })[0] as ReturnType<typeof devFixtures>[number];
+    const record = JSON.parse(JSON.stringify(damageSidesRecord(withCurveReading(fixtureData(data, d.fx), {}), d.fx, composeCheck(data, d.fx).replay))) as DamageSidesRecord;
+    let replayed = 0;
+    expect(kitLanesView(data, [d], [INT_ARTS], { verbose: true, kept: () => record, progress: () => replayed++ })).toBe(kitLanesView(data, [d], [INT_ARTS], { verbose: true }));
+    expect(replayed).toBe(0);
   });
 });
 
