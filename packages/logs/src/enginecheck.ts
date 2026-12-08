@@ -447,13 +447,38 @@ export function primaryParts(c: CheckSide, unjudgedKitBuffs: ReadonlyMap<string,
   const unjudgedNames = new Set([...unjudgedKitBuffs.keys()].flatMap((k) => c.names.ofKitBuff.get(k) ?? []));
   // The listed entries of kit buffs the replay can't judge: a Combustion tick's attacker side from its snapshot's listing too.
   const entries = (cat: HitCategory) => {
-    const at = loggedEntries(c, withoutOwnFood(c.data, c.fx, hit).effects, unjudgedNames, judged, cat);
+    const listed = withoutOwnFood(c.data, c.fx, hit);
+    const at = loggedEntries(c, [...listed.effects, ...replacedAtTheHit(listed, unjudgedNames)], unjudgedNames, judged, cat);
     if (!snapshotOf) return at;
     const then = loggedEntries(c, withoutOwnFood(c.data, c.fx, snapshotOf).effects, unjudgedNames, judged, cat);
     return [...at.filter((m) => !zones.has(m.zone)), ...then.filter((m) => zones.has(m.zone))];
   };
   const withLog = (mods: readonly Modifier[], cat: HitCategory) => [...mods, ...logMods(own.effects, cat), ...entries(cat)];
   return { category, own, logMods, engine, judged, unjudgedNames, withLog, modifiers: withLog(judged, category) };
+}
+
+/**
+ * The boundary entries of these game buffs that end at the hit's ms while as many entries of the same buff, source and
+ * value start there (round 63): a layer replaced at its cap, on through the hit. Camille's Bloodfount Revival at five
+ * layers (stackingType 2: a layer each, its own lane): her combo's heal after its last hit's damage adds two, the two
+ * oldest lanes end at that ms, and the hit reads all five (pending/zmdlogs-f4d7fbdda14a.json 83.22 s: 13,483 is
+ * ×1.043 over the three entries inside the hit, ×1.000 with the two that end; 97.88 and 102.42 s the same; f00d, f879,
+ * 9c0b, 8555, d572, 012a, e989 and 4e5e ×1.02 or ×1.04 alike). Each ended entry counts once per entry starting at
+ * the ms (the rest end there for another reason, which the log can't say applied).
+ */
+export function replacedAtTheHit(hit: Pick<LogHit, "t" | "boundaryEffects">, gameBuffs: ReadonlySet<string>): LogEffect[] {
+  const key = (e: LogEffect) => `${e.buff}|${e.source ?? ""}|${e.zone}|${e.element ?? ""}|${+e.value.toFixed(6)}`;
+  const started = new Map<string, number>();
+  for (const e of hit.boundaryEffects) if (gameBuffs.has(e.buff) && e.since === hit.t) started.set(key(e), (started.get(key(e)) ?? 0) + 1);
+  const out: LogEffect[] = [];
+  for (const e of hit.boundaryEffects) {
+    if (!gameBuffs.has(e.buff) || e.since === undefined || e.since >= hit.t) continue;
+    const left = started.get(key(e)) ?? 0;
+    if (left === 0) continue;
+    started.set(key(e), left - 1);
+    out.push(e);
+  }
+  return out;
 }
 
 /** The team's kit buffs that sit on the enemy (`owner:id`, their def's target "enemy"): targets.ts enemyUnit's kit units. */
