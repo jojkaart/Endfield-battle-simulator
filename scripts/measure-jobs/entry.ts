@@ -203,8 +203,41 @@ export interface EntryAnswer {
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the tree's own modules, of whatever commit: typed loosely */
+/**
+ * The modules a fight's totals are computed with (round 62, the backlog-after-round-60 point 2): the entry's own tree's,
+ * or a totals job's variant tree's (scripts/measure-jobs/totals.ts): its @efsim/logs (entryOfCheck, engineReport,
+ * whiffShares, totalsLeaveOuts, operatorBias), its @efsim/engine (traceReadings) and its own game data (its
+ * fixtureData knows only the GameData its own @efsim/data made: snapshotentry.ts entryOfCheck).
+ */
+export interface TotalsSide {
+  readonly logs: any;
+  readonly engine: any;
+  readonly data: any;
+}
+
+/**
+ * A fight's check made once for several answers (entryJobs' `check`): composeCheck's, traced as an answer's (a
+ * development log's combo windows), with the readings it read and whether the answer keeps view records.
+ */
+export interface SharedCheck {
+  readonly check: { readonly data: unknown; readonly replay: unknown; readonly byHit: unknown; readonly verdicts: unknown };
+  readonly read: ReadonlySet<string>;
+  readonly trace: readonly string[] | undefined;
+  readonly keep: boolean;
+}
+
 /** The entry job on one checkout's code (`ctx`): its answer to a fixture, the time aside. */
-export function entryJobs(ctx: JobContext): { answer(fx: any, job: MeasureJob): Omit<EntryAnswer, "seconds"> } {
+export function entryJobs(ctx: JobContext): {
+  answer(fx: any, job: MeasureJob): Omit<EntryAnswer, "seconds">;
+  /** The fight's check under the run's readings, for answerOfCheck (a totals job: one replay for every variant). */
+  check(fx: any, job: MeasureJob): SharedCheck;
+  /**
+   * The answer `answer` gives, from a check made once (`check`) and with the totals computed by `side`'s modules (a
+   * variant tree's: entryOfCheck on this tree's check); everything else (the decisions, rolls, holds, gates, the view
+   * records but their bias) is this tree's, which a totals-only variant can't change (scripts/measure-totals.ts).
+   */
+  answerOfCheck(fx: any, job: MeasureJob, shared: SharedCheck, side: TotalsSide): Omit<EntryAnswer, "seconds">;
+} {
   const { tree, logs, engine, data, under } = ctx;
   /** The replay's decision lines by kind (MeasureAnswer.decisions), or undefined where the commit's code lacks them. */
   function decisionsOf(fx: any, replay: any): { decisions: Record<string, number>; details: Record<string, number> } | undefined {
@@ -264,22 +297,23 @@ export function entryJobs(ctx: JobContext): { answer(fx: any, job: MeasureJob): 
   /** The check an entry was computed from (entryOf's), for the view records computed after it (recordsOf). */
   type CheckOf = { readonly replay: unknown; readonly byHit: unknown; readonly verdicts: unknown };
 
-  function entryOf(fx: any, withHits = false, keepCheck?: (c: CheckOf) => void, trace?: readonly string[]): { entry: Record<string, Record<string, number | null>>; perHit: PerHit; hits?: HitRow[]; holds?: HoldUnit[]; parts?: PartRow[]; shares?: Shares; decisions?: Record<string, number>; decisionDetails?: Record<string, number>; rolls?: Rolls; holdsSig?: HoldsSig } {
+  function entryOf(fx: any, withHits = false, keepCheck?: (c: CheckOf) => void, trace?: readonly string[], ownOf?: () => any, side: TotalsSide = ctx): { entry: Record<string, Record<string, number | null>>; perHit: PerHit; hits?: HitRow[]; holds?: HoldUnit[]; parts?: PartRow[]; shares?: Shares; decisions?: Record<string, number>; decisionDetails?: Record<string, number>; rolls?: Rolls; holdsSig?: HoldsSig } {
     // The snapshots' own computation (packages/logs/src/snapshotentry.ts) where the commit has it; before it, its five
-    // calls. `trace` only records (the combo windows of a development log's records, round 46).
-    const own = typeof logs.snapshotEntry === "function" ? logs.snapshotEntry(data, fx, trace ? { ...(under ?? {}), trace } : (under ?? {})) : undefined;
+    // calls. `trace` only records (the combo windows of a development log's records, round 46). `ownOf`: the entry
+    // from a check made once (answerOfCheck: side's entryOfCheck), `side` the modules computing the totals' parts.
+    const own = ownOf ? ownOf() : typeof logs.snapshotEntry === "function" ? logs.snapshotEntry(data, fx, trace ? { ...(under ?? {}), trace } : (under ?? {})) : undefined;
     const replay = own?.replay ?? (under ? logs.logBuffReplay(data, fx, logs.placeHits(data, fx), under) : logs.logBuffReplay(data, fx));
     const byHit = own?.byHit ?? logs.engineHits(data, fx, replay);
     const verdicts = own?.verdicts ?? logs.checkLog(data, fx, { replay, engineHits: byHit });
     const counts = own?.counts ?? logs.verdictCounts(fx, verdicts);
-    const totals = own?.totals ?? logs.engineReport(data, fx, replay, byHit, verdicts).errors;
+    const totals = own?.totals ?? side.logs.engineReport(side.data, fx, replay, byHit, verdicts).errors;
     // Not in the snapshots: what measure's "mixed" lines add (did the hits get closer while a signed total drifted?).
     const errors = (fx.hits as any[]).flatMap((h) => {
       const p = byHit.get(h)?.primary;
       return typeof p === "number" && p > 0 ? [Math.abs(h.value / p - 1)] : [];
     });
     const perHit = { n: errors.length, meanAbs: errors.length ? errors.reduce((s, x) => s + x, 0) / errors.length : 0 };
-    const shares = ((x) => (x ? { ...x, ...gatesOf(fx, replay) } : x))(sharesOf(fx, own, replay, byHit, verdicts));
+    const shares = ((x) => (x ? { ...x, ...gatesOf(fx, replay) } : x))(sharesOf(fx, own, replay, byHit, verdicts, side));
     const decided = decisionsOf(fx, replay);
     const threw = codeErrors(((replay?.replay?.failed ?? []) as { error?: unknown }[]).map((f) => String(f.error ?? "")));
     const rolls = rollsOf(replay);
@@ -300,14 +334,14 @@ export function entryJobs(ctx: JobContext): { answer(fx: any, job: MeasureJob): 
       return mods ? [t, op, event, verdict, ratio, mods] : [t, op, event, verdict, ratio];
     });
     const holds = holdUnits(replay.replay?.hiddenHolds);
-    const parts = partRows(fx, replay, byHit, verdicts);
+    const parts = partRows(fx, replay, byHit, verdicts, side);
     return { entry: { ...counts, totals }, perHit, hits, ...(holds ? { holds } : {}), ...(parts ? { parts } : {}), ...extra };
   }
 
   /** The totals' counted landings (PartRow), or undefined where the commit's code has no engineReport totals parts. */
-  function partRows(fx: any, replay: any, byHit: any, verdicts: any): PartRow[] | undefined {
+  function partRows(fx: any, replay: any, byHit: any, verdicts: any, side: TotalsSide): PartRow[] | undefined {
     try {
-      const t = logs.engineReport(data, fx, replay, byHit, verdicts).totals;
+      const t = side.logs.engineReport(side.data, fx, replay, byHit, verdicts).totals;
       if (!Array.isArray(t?.parts)) return undefined;
       return (t.parts as any[]).map((p): PartRow => [String(p.operator), `${p.skillId}/${p.hitId}`, Number(p.frame), Math.round(Number(p.damage)), p.logged ? Number(p.logged.t) : null, p.logged ? Number(p.logged.value) : null, typeof p.target === "number" ? p.target : null]);
     } catch {
@@ -368,18 +402,18 @@ export function entryJobs(ctx: JobContext): { answer(fx: any, job: MeasureJob): 
    * A fight's Shares: snapshotEntry's where the commit has them, else from its engine report's parts (fightTotals'
    * TotalPart, 2026-11-23 on; the same sums as enginecheck.ts totalsShares), so a --base before them has a side too.
    */
-  function sharesOf(fx: any, own: any, replay: any, byHit: any, verdicts: any): Shares | undefined {
+  function sharesOf(fx: any, own: any, replay: any, byHit: any, verdicts: any, side: TotalsSide): Shares | undefined {
     const pick = (x: any): Shares => ({
       error: x.error, matched: x.matched, replayOnly: x.replayOnly, logOnly: x.logOnly,
       ...(Array.isArray(x.kinds) ? { kinds: (x.kinds as any[]).map((k): ShareKind => ({ context: k.context, nature: k.nature, skill: k.skill, replay: k.replay, log: k.log, ...(k.flagged && Object.keys(k.flagged).length ? { flagged: k.flagged } : {}) })) } : {}),
     });
     if (own?.shares) {
-      const whiff = typeof logs.whiffShares === "function" && Array.isArray(own.oneSided) ? logs.whiffShares(own.oneSided, own.shares.logged) : undefined;
-      const leftOut = leftOutOf(fx, own, replay, byHit, verdicts);
+      const whiff = typeof side.logs.whiffShares === "function" && Array.isArray(own.oneSided) ? side.logs.whiffShares(own.oneSided, own.shares.logged) : undefined;
+      const leftOut = leftOutOf(fx, own, replay, byHit, verdicts, side);
       const bias = biasOf(own.totals);
       return { ...pick(own.shares), ...(whiff ? { whiff: { landed: { ...whiff.landed }, whiff: { ...whiff.whiff }, undecided: { ...whiff.undecided } } } : {}), ...(leftOut?.length ? { leftOut } : {}), ...(bias ? { bias } : {}) };
     }
-    const t = logs.engineReport(data, fx, replay, byHit, verdicts).totals;
+    const t = side.logs.engineReport(side.data, fx, replay, byHit, verdicts).totals;
     if (!t?.parts) return undefined;
     const L = t.logged.damage as number;
     let matched = 0;
@@ -414,12 +448,12 @@ export function entryJobs(ctx: JobContext): { answer(fx: any, job: MeasureJob): 
    * round-49-missed-hits report point 2), else, at a commit before it, read from a second engine report only where the
    * readings make any (totalsLeaveOuts); undefined where the commit's code has none.
    */
-  function leftOutOf(fx: any, own: any, replay: any, byHit: any, verdicts: any): Shares["leftOut"] {
+  function leftOutOf(fx: any, own: any, replay: any, byHit: any, verdicts: any, side: TotalsSide): Shares["leftOut"] {
     const L = own.shares.logged as number;
     const asShares = (xs: { reason: string; landings: number; damage: number }[]) => xs.map((x) => ({ reason: x.reason, landings: x.landings, share: L ? (100 * x.damage) / L : 0 }));
     if (Array.isArray(own.leftOut)) return asShares(own.leftOut);
-    if (typeof logs.totalsLeaveOuts !== "function" || !logs.totalsLeaveOuts(fx, under?.assume).length) return undefined;
-    const t = logs.engineReport(data, fx, replay, byHit, verdicts).totals;
+    if (typeof side.logs.totalsLeaveOuts !== "function" || !side.logs.totalsLeaveOuts(fx, under?.assume).length) return undefined;
+    const t = side.logs.engineReport(side.data, fx, replay, byHit, verdicts).totals;
     return asShares(t?.leftOut ?? []);
   }
 
@@ -478,6 +512,28 @@ export function entryJobs(ctx: JobContext): { answer(fx: any, job: MeasureJob): 
       // A development log's view records from that very check (scripts/measured-records.ts), after the traced run, so
       // what they read stays out of `read`; never a hold-out's (wantsRecords).
       const records: MeasuredRecords | undefined = check ? recordsOf({ logs, engine }, data, fx, check, under?.assume, { traced: trace !== undefined }) : undefined;
+      return { key: job.key, ...entry, ...(untimed(fx) ? { untimed: true } : {}), ...(typeof engine.traceReadings === "function" ? { read: [...read].sort() } : {}), extras: WORKER_EXTRAS, ...(records ? { records } : {}) };
+    },
+    check(fx, job) {
+      if (typeof logs.composeCheck !== "function") throw new Error(`${tree}: this commit's @efsim/logs has no composeCheck (a totals job needs packages/logs snapshotentry.ts, round 58 on)`);
+      // As `answer` does: the readings read (MeasureAnswer.read) and a development log's traced combo windows.
+      const read = new Set<string>();
+      const keep = wantsRecords(job.key);
+      const trace = keep && typeof logs.gateWindowTrace === "function" ? (logs.gateWindowTrace(fx) as string[]) : undefined;
+      const run = () => logs.composeCheck(data, fx, trace ? { ...(under ?? {}), trace } : (under ?? {}));
+      const check = typeof engine.traceReadings === "function" ? engine.traceReadings((r: { id: string }) => read.add(r.id), run) : run();
+      return { check, read, trace, keep };
+    },
+    answerOfCheck(fx, job, shared, side) {
+      // The readings this tree's modules and the side's read, beside the check's: `answer`'s set when side is this tree.
+      const read = new Set(shared.read);
+      const traced = <T,>(eng: any, f: () => T): T => (typeof eng.traceReadings === "function" ? eng.traceReadings((r: { id: string }) => read.add(r.id), f) : f());
+      let check: CheckOf | undefined;
+      const keep = shared.keep ? (c: CheckOf) => void (check = c) : undefined;
+      const run = () => entryOf(fx, job.hits === true, keep, shared.trace, () => side.logs.entryOfCheck(side.data, fx, shared.check), side);
+      const entry = side.engine === engine ? traced(engine, run) : traced(engine, () => traced(side.engine, run));
+      // The view records from this tree's modules, their bias (the totals' parts) from the side's.
+      const records: MeasuredRecords | undefined = check ? recordsOf({ logs, engine }, data, fx, check, under?.assume, { traced: shared.trace !== undefined, ...(side.logs !== logs ? { bias: side } : {}) }) : undefined;
       return { key: job.key, ...entry, ...(untimed(fx) ? { untimed: true } : {}), ...(typeof engine.traceReadings === "function" ? { read: [...read].sort() } : {}), extras: WORKER_EXTRAS, ...(records ? { records } : {}) };
     },
   };

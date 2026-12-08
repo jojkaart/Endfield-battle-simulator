@@ -3,12 +3,16 @@
 // kind's owner, blob and format file). scripts/measure-worker.ts loads one checkout's code into a JobContext and
 // dispatches each job to its kind's module here: entry.ts (a log's snapshot entry and its describing extras),
 // placement.ts (the placed casts' signature), negative.ts (the negative control), identity.ts (scripts/identity.ts's
-// hashed parts, the compiled data's too). A module's text is checked against scripts/measure-format.ts WORKER_FILES,
+// hashed parts, the compiled data's too), totals.ts (variant trees' entries on this tree's one check, round 62). A
+// module's text is checked against scripts/measure-format.ts WORKER_FILES,
 // which names the kinds whose answers it computes, so its change decides those kinds' formats alone.
 //
 // Usage: a module (scripts/measure-worker.ts and the job modules); no entry point.
 
 import { createHash } from "node:crypto";
+import { existsSync, realpathSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { EntryAnswer } from "./entry.ts";
 import type { NegativeCount } from "./negative.ts";
 
@@ -17,7 +21,7 @@ import type { NegativeCount } from "./negative.ts";
  * (tests/answer-cache.test.ts), and `node scripts/identity.ts --base <ref> --worker` compares each kind's answers at
  * two trees' own workers (round 48, the round-46-measure report point 2).
  */
-export const JOB_KINDS = ["entry", "placement", "negative", "identity", "data", "data-parts"] as const;
+export const JOB_KINDS = ["entry", "placement", "negative", "identity", "data", "data-parts", "totals"] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
 export interface MeasureJob {
@@ -33,6 +37,13 @@ export interface MeasureJob {
    * reference (or --base) commit is read from the measured tree, so the older code measures the same file.
    */
   readonly fixtures?: string;
+  /**
+   * With a totals job (totals.ts): the variant trees (absolute checkouts) whose entries it computes on this tree's one
+   * check, and their code keys (packages/logs answercache.ts treeCodeKey), which the answer cache keys instead of the
+   * paths (a variant's worktree is named by the run's pid).
+   */
+  readonly variants?: readonly string[];
+  readonly variantCodes?: readonly string[];
 }
 
 export type MeasureAnswer =
@@ -41,6 +52,8 @@ export type MeasureAnswer =
   | { readonly key: string; readonly negative: readonly NegativeCount[]; readonly seconds: number }
   /** scripts/identity.ts: a hash per part of the log's replay record and placement (or of the compiled data: key "data"). */
   | { readonly key: string; readonly identity: Readonly<Record<string, string>>; readonly seconds: number }
+  /** A totals job: each variant tree's entry answer (MeasureJob.variants' order), from this tree's one check. */
+  | { readonly key: string; readonly totals: readonly Omit<EntryAnswer, "seconds">[]; readonly seconds: number }
   | { readonly key: string; readonly error: string };
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the tree's own modules, of whatever commit: typed loosely */
@@ -59,6 +72,32 @@ export interface JobContext {
   readonly data: any;
   /** The run's readings (--assume, a variant's), or undefined for the defaults. */
   readonly under: { readonly assume: Readonly<Record<string, string>> } | undefined;
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/**
+ * Throws unless a tree's packages resolve to its own code: they import each other through its node_modules/@efsim
+ * links, and one missing or pointing elsewhere reads another checkout's code (round 31, the round-32-control-end report
+ * point 2: a variant run was suspected of reading the live tree; this makes that impossible to happen silently).
+ */
+export function checkTreeLinks(tree: string): void {
+  for (const p of ["engine", "data", "logs"]) {
+    if (!existsSync(join(tree, "packages", p))) continue;
+    const link = join(tree, "node_modules", "@efsim", p);
+    const to = existsSync(link) ? realpathSync(link) : null;
+    if (to !== realpathSync(join(tree, "packages", p))) throw new Error(`${tree}: @efsim/${p} ${to ? `resolves to ${to}, another checkout's code` : "isn't linked, so it resolves to a parent checkout's code"}: run node scripts/setup-worktree.ts there (scripts/at-commit.ts does)`);
+  }
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- the tree's own modules, of whatever commit: typed loosely */
+/** A tree's @efsim/logs, @efsim/engine and @efsim/data, imported by path, and its game data (dataPkg.loadGameData()). */
+export async function loadTree(tree: string): Promise<{ readonly logs: any; readonly engine: any; readonly dataPkg: any; readonly data: any }> {
+  checkTreeLinks(tree);
+  const logs: any = await import(pathToFileURL(join(tree, "packages/logs/src/index.ts")).href);
+  const dataPkg: any = await import(pathToFileURL(join(tree, "packages/data/src/index.ts")).href);
+  const data = dataPkg.loadGameData();
+  const engine: any = await import(pathToFileURL(join(tree, "packages/engine/src/index.ts")).href);
+  return { logs, engine, dataPkg, data };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 

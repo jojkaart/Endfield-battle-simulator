@@ -43,7 +43,7 @@ export const ANSWER_FORMAT = 1;
  * Each job kind's own format (MeasureJob.what): bumped when only that kind's answer is computed differently. A kind at
  * 1 keys as it did before the field existed (cacheAt's jobKey), so adding a kind here invalidates nothing.
  */
-export const JOB_FORMATS: Readonly<Record<string, number>> = { entry: 1, placement: 1, negative: 1, identity: 2, data: 1, "data-parts": 1 };
+export const JOB_FORMATS: Readonly<Record<string, number>> = { entry: 1, placement: 1, negative: 1, identity: 2, data: 1, "data-parts": 1, totals: 1 };
 
 /** Code keys kept (the most recently used first). */
 export const CACHE_KEEP = 24;
@@ -135,13 +135,15 @@ export function commitCodeKey(commit: string, root = ROOT): string {
 }
 
 /**
- * What a job's key reads: the job without its fixtures folder (the fixture's content instead), every other field of
- * it (its options: hits, factors), and the readings.
+ * What a job's key reads: the job without its fixtures folder (the fixture's content instead) and without a totals
+ * job's variant trees' paths (their code keys, `variantCodes`, instead: round 62), every other field of it (its
+ * options: hits, factors), and the readings.
  */
 export interface CacheableJob {
   readonly key: string;
   readonly what: string;
   readonly fixtures?: string | undefined;
+  readonly variants?: readonly string[] | undefined;
 }
 
 export interface AnswerCache {
@@ -191,7 +193,7 @@ function cacheAt(code: string, assume: Readonly<Record<string, string>>, fixture
   const readings = Object.entries(assume).sort(([a], [b]) => (a < b ? -1 : 1));
   const jobKey = (job: CacheableJob): string => {
     const fx = fixtureOf(job);
-    const { fixtures: _f, ...rest } = job;
+    const { fixtures: _f, variants: _v, ...rest } = job;
     const options = Object.entries(rest).sort(([a], [b]) => (a < b ? -1 : 1));
     // The kind's own format (JOB_FORMATS, round 33): at 1 the key is the one before it existed.
     const format = jobFormat(job.what);

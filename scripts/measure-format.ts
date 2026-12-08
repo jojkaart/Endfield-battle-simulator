@@ -30,14 +30,15 @@ export { ANSWER_FORMAT, JOB_FORMATS } from "../packages/logs/src/answercache.ts"
  * (tests/answer-cache.test.ts), and those kinds (MeasureJob.what; "*": every kind, the decision is ANSWER_FORMAT).
  */
 export const WORKER_FILES: Readonly<Record<string, { readonly blob: string; readonly kinds: readonly string[] }>> = {
-  "scripts/measure-worker.ts": { blob: "cb98ac3381502cbbb272bbc4af7a60948cb0b110", kinds: ["*"] },
-  "scripts/measure-jobs/context.ts": { blob: "1606341108ec583e178cc1d61729a80b98e5f0d6", kinds: ["*"] },
-  "scripts/measure-jobs/entry.ts": { blob: "c2853471de689abe04d8d8caa0cdbf1745ee6a57", kinds: ["entry"] },
+  "scripts/measure-worker.ts": { blob: "9988632417a43ecc8dbe0316833d207ed7129aea", kinds: ["*"] },
+  "scripts/measure-jobs/context.ts": { blob: "2319eea512d7f90d6dcfbb721f11049c14651fe9", kinds: ["*"] },
+  "scripts/measure-jobs/entry.ts": { blob: "c33720cadd404d02823cbdb78b9e752e47cdd934", kinds: ["entry", "totals"] },
+  "scripts/measure-jobs/totals.ts": { blob: "166ca3b165ef02747a958f5fcec49c8f0fe30812", kinds: ["totals"] },
   "scripts/measure-jobs/placement.ts": { blob: "d5ee7457ff384be0c427e08182b018db37e73e07", kinds: ["placement", "identity"] },
   "scripts/measure-jobs/negative.ts": { blob: "60e28e0d44b95d87ad49d552565cbc096731d1fb", kinds: ["negative"] },
   "scripts/measure-jobs/identity.ts": { blob: "4e83e6753439fbbf725ce08bfe632c303ba17db9", kinds: ["identity", "data", "data-parts"] },
-  "scripts/measured-records.ts": { blob: "2f48a0645138ef5d33b83f45ee6e5f2bb838453e", kinds: ["entry"] },
-  "scripts/order-meets.ts": { blob: "21e1545be8e93cf2eb7624f5b63777bc91588a8b", kinds: ["entry"] },
+  "scripts/measured-records.ts": { blob: "f9b069d2d9f8ec4bf58cc0c020815efd4347d59f", kinds: ["entry", "totals"] },
+  "scripts/order-meets.ts": { blob: "21e1545be8e93cf2eb7624f5b63777bc91588a8b", kinds: ["entry", "totals"] },
 };
 
 if (process.argv[1]?.endsWith("measure-format.ts")) printHelp(process.argv.slice(2), import.meta.url);

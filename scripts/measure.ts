@@ -82,6 +82,12 @@
 //                       a weapon's or a gear set's JSON under packages/data/kits/) is measured on the logs whose team
 //                       has one of those kits, the rest taken from the plain tree (round 25: a kit variant replayed
 //                       every log; the summary says how many)
+//   --no-totals-job     replay every code variant on its own tree. By default a --variant-patch's or a --set
+//                       variant's (no reading) whose change reaches only the totals' rules (which landings the totals
+//                       count: scripts/measure-totals.ts decides it, a line per variant says how) takes its entries
+//                       from the plain tree's check: one totals job per log for every such variant
+//                       (scripts/measure-jobs/totals.ts; round 62, the backlog-after-round-60 point 2: three --set
+//                       values of LEAVING_EDGE_MS replayed every log three times)
 //   --set <file>:<CONST>=<value>  measure the code with the constant's one-line declaration (`[export] const CONST
 //                       = …;`, exactly one in the file) set to the value (repeatable; round 18, the status-pairing
 //                       report point 2: a constant's value took a commit, an edit, a diff and a revert each): a
@@ -243,7 +249,8 @@ type DecisionCounts = Readonly<Record<string, number>>;
 import { endRun, startRun } from "./runstate.ts";
 import { liveTickets, measuredCommits, queueDir, queueEstimate, repointTicket, runLockedAsync, testLockFile, type Ticket } from "./testlock.ts";
 import { movedLogTestLines } from "./test-inputs.ts";
-import { answerCache, commitAnswerCache, commitBlobs, type AnswerCache } from "./answer-cache.ts";
+import { answerCache, commitAnswerCache, commitBlobs, treeCodeKey, type AnswerCache } from "./answer-cache.ts";
+import { totalsOnly } from "./measure-totals.ts";
 import { codeKey, codeKeyAt, MEASURED_CODE } from "./snapshots.ts";
 import { printHelp } from "./usage.ts";
 import { FPS } from "../packages/engine/src/units.ts";
@@ -456,6 +463,7 @@ export function measureOptions(argv: readonly string[]) {
       "with-rule-runs": { type: "string" },
       "logs-moved-by": { type: "string" },
       "moved-logs": { type: "string" },
+      "totals-job": { type: "boolean", default: true },
     },
     allowNegative: true,
   });
@@ -742,7 +750,8 @@ async function main(argv: string[]): Promise<number> {
   // Per tree and readings (`slot`: a --variant's measurements of the same tree apart). Plain entries only: --hits' rows
   // are a second pass over the logs that moved (hitsPass; round 40, the round-39-combo-hold report point 1: a hits job
   // keyed apart from the plain one, so the lead's plain base measure served no --hits or --explain-worse run).
-  const measureTree = async (t: string, label: string, which: readonly string[] = order, readings: Readonly<Record<string, string>> = t === tree ? assume : {}, slot = t) => {
+  // `given`: the answers already computed for the slot (a totals job's, from the plain tree's check), no worker run.
+  const measureTree = async (t: string, label: string, which: readonly string[] = order, readings: Readonly<Record<string, string>> = t === tree ? assume : {}, slot = t, given?: ReadonlyMap<string, EntryAnswer>) => {
     const got = new Map<string, Entry>();
     const logsAt = answers.get(slot)?.logs ?? new Map<string, SlotAnswers>();
     answers.set(slot, { logs: logsAt });
@@ -752,7 +761,7 @@ async function main(argv: string[]): Promise<number> {
     // A log new since that commit (an import on this branch): its code reads the measured tree's copy of the fixture.
     const fresh = new Set(t === tree ? [] : which.filter((k) => !existsSync(join(t, "fixtures", k))));
     if (fresh.size) say(`measure: ${label}${fresh.size} log(s) new since that commit, read from the measured tree: ${[...fresh].map((k) => (isHoldout(k) ? "a hold-out log" : k)).join(", ")}`);
-    await pool(t, which.map((key) => entryJob(t, key, false)), workers, (a) => {
+    const take = (a: MeasureAnswer) => {
       if ("error" in a && fresh.has(a.key)) {
         // The older code can't read a newer fixture (its schema, say): the log stays "new" on that side.
         say(`measure: ${label}${isHoldout(a.key) ? "a hold-out log" : a.key} not measured (new since that commit and its code can't read it: ${a.error.split("\n")[0]})`);
@@ -766,8 +775,17 @@ async function main(argv: string[]): Promise<number> {
       if (a.untimed) untimed.add(a.key);
       // An answer's fields over what the slot had for the log (a reference slot measured twice keeps the first's).
       logsAt.set(a.key, { ...logsAt.get(a.key), ...slotAnswersOf(a) });
-      say(`[${got.size}/${which.length}] ${label}${isHoldout(a.key) ? "a hold-out log" : `${a.key} ${a.seconds.toFixed(1)} s`}`);
-    }, readings, cacheOf(t, readings));
+      if (!given) say(`[${got.size}/${which.length}] ${label}${isHoldout(a.key) ? "a hold-out log" : `${a.key} ${a.seconds.toFixed(1)} s`}`);
+    };
+    if (given) {
+      for (const k of which) {
+        const a = given.get(k);
+        if (a) take(a);
+      }
+      say(`measure: ${label || "measured "}${got.size} logs from the totals job (the plain tree's replay and check)`);
+      return got;
+    }
+    await pool(t, which.map((key) => entryJob(t, key, false)), workers, take, readings, cacheOf(t, readings));
     const kept = cacheOf(t, readings)?.stats;
     say(`measure: ${label || "measured "}${got.size} logs in ${((performance.now() - start) / 1000).toFixed(0)} s${kept?.hits ? ` (${kept.hits} answer(s) so far from the answer cache: this code, fixture and readings measured before; --fresh measures them again)` : ""}`);
     return got;
@@ -807,9 +825,13 @@ async function main(argv: string[]): Promise<number> {
   let variants = variantsOf(values.variant);
   // A variant with --set entries or a --variant-patch: the measured code with them, in a worktree of its own (removed after).
   const variantPatches = new Map<number, string>();
+  const variantTrees = new Map<number, string>();
   const variantTree = (sets: readonly string[], vi: number, diff?: string): string => {
     if (!sets.length && diff === undefined) return tree;
+    const made = variantTrees.get(vi);
+    if (made !== undefined) return made;
     const dir = resolve(ROOT, "scratch/at", `measure-${short(codeRef)}-set${vi + 1}-${process.pid}`);
+    variantTrees.set(vi, dir);
     const patch = diff === undefined ? setsPatch([...values.set, ...sets], `variant-${vi + 1}`) : variantDiff(diff, [...values.set, ...sets], vi);
     variantPatches.set(vi, patch);
     atCommit(codeRef, dir, patch);
@@ -872,6 +894,34 @@ async function main(argv: string[]): Promise<number> {
     say(`measure: --variants-read-by: the plain run of ${keys.length} log(s) read ${made.ids.length} assumption(s)${made.ids.length ? ` (${made.ids.join(", ")})` : ""}: ${made.variants.length} other reading(s) measured as variants${made.unregistered.length ? `; read but not registered here: ${made.unregistered.join(", ")}` : ""}`);
     values.variant.push(...made.variants);
     variants = variantsOf(values.variant);
+  }
+  // A variant of code whose change reaches only the totals' rules (round 62, the backlog-after-round-60 point 2:
+  // scripts/measure-totals.ts decides it): no replay of its own; one totals job per log on the plain tree's code gives
+  // every such variant's entry from that one check (scripts/measure-jobs/totals.ts). The others replay their own tree.
+  const totalsGot = new Map<number, Map<string, EntryAnswer>>();
+  if (values["totals-job"] && !values.live) {
+    const routed: { vi: number; vtree: string }[] = [];
+    for (const [vi, v] of variants.entries()) {
+      if ((!v.sets.length && v.patch === undefined) || JSON.stringify(v.readings) !== JSON.stringify(assume)) continue;
+      const vtree = variantTree(v.sets, vi, v.patch);
+      const verdict = totalsOnly(tree, vtree);
+      say(`measure: variant ${vi + 1} (${v.text}): ${verdict.ok ? `its change reaches only the totals' rules (${verdict.changed.join(", ")}): its entries from the plain tree's check (a totals job)` : `replayed on its own tree: ${verdict.why} (scripts/measure-totals.ts)`}`);
+      if (verdict.ok) routed.push({ vi, vtree });
+    }
+    if (routed.length) {
+      for (const r of routed) totalsGot.set(r.vi, new Map());
+      const start = performance.now();
+      const trees = routed.map((r) => r.vtree);
+      const codes = trees.map((t) => treeCodeKey(t));
+      let n = 0;
+      await pool(tree, order.map((key): MeasureJob => ({ key, what: "totals", variants: trees, variantCodes: codes })), workers, (a) => {
+        if ("error" in a) throw new Error(`${isHoldout(a.key) ? "a hold-out log" : a.key} (the totals job): ${a.error}`);
+        if (!("totals" in a)) return;
+        for (const [i, r] of routed.entries()) totalsGot.get(r.vi)?.set(a.key, { ...(a.totals[i] as Omit<EntryAnswer, "seconds">), seconds: a.seconds });
+        say(`[${++n}/${order.length}] totals job (${routed.length} variant(s)): ${isHoldout(a.key) ? "a hold-out log" : `${a.key} ${a.seconds.toFixed(1)} s`}`);
+      }, assume, cacheOf(tree, assume));
+      say(`measure: the totals job: ${routed.length} variant(s) on ${order.length} logs in ${((performance.now() - start) / 1000).toFixed(0)} s, one replay per log (--no-totals-job replays each variant's own tree)`);
+    }
   }
   for (const [vi, v] of variants.entries()) {
     const label = variants.length > 1 || values.variant.length ? `variant ${vi + 1} (${v.text}): ` : "";
@@ -936,7 +986,7 @@ async function main(argv: string[]): Promise<number> {
     }
     const slot = `${tree}#${vi}`;
     const vtree = variantTree(v.sets, vi, v.patch);
-    const measured = await measureTree(vtree, label, which, v.readings, slot);
+    const measured = await measureTree(vtree, label, which, v.readings, slot, totalsGot.get(vi));
     if ((reach || readingReach || decidedReach || gateReach) && plainGot) {
       const plainSlot = `${tree}#plain`;
       for (const k of order) {
