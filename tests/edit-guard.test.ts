@@ -198,6 +198,12 @@ describe("scripts/bash-guard.ts", () => {
     for (const c of [`git diff -- ':!${ho}' ${verdicts}`, `git status -- ':!x' ${ho}`, `cat ':!a' ${verdicts}`, `git diff -- ':(glob)${verdicts}'`])
       expect(refusal(c), c).toMatch(/hold-out path/);
     expect(refusal(`cat ${verdicts}`)).toMatch(/':!tests\/snapshots\/log-verdicts-holdout\.json'/);
+    // Round 64 (the round-63-gilberta-camille report point 4): a lone commit naming it is told the form that passes.
+    const commit = `git commit -F scratch/msg.txt -- ${verdicts} docs/accuracy.md`;
+    const quiet = `git commit -q -F scratch/msg.txt -- ${verdicts} docs/accuracy.md`;
+    expect(refusal(commit)).toBe(`a git commit naming a hold-out path (log-verdicts-holdout.json) that prints its file list (CLAUDE.md, the hold-out paragraph). The same commit passes quiet, in a call of its own: ${quiet}`);
+    expect(refusal(quiet)).toBeUndefined();
+    expect(refusal(`git add x && ${commit}`)).toMatch(/^a command naming a hold-out path/);
   });
 
   // Round 54 (the round-52-tools report point 4): a search of source files for the folder's name reads no hold-out.

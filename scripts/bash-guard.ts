@@ -179,6 +179,9 @@ export function holdoutRefusal(command: string): string | undefined {
     if (quietGit) continue;
     // The pattern of a search over source files only: the name is searched for, the folder never read.
     if (searched && m.index >= searched[0] && m.index < searched[1]) continue;
+    // Round 64 (the round-63-gilberta-camille report point 4): a lone commit naming it passes quiet; say that form.
+    if (/^\s*git\s+commit\b/.test(command) && !chained(command))
+      return `a git commit naming a hold-out path (${m[0]}) that prints its file list (CLAUDE.md, the hold-out paragraph). The same commit passes quiet, in a call of its own: ${command.trim().replace(/^git\s+commit\b/, "git commit -q")}`;
     return `a command naming a hold-out path (${m[0]}): hold-out logs are never opened, listed or grepped, nor their verdicts diffed or opened (CLAUDE.md, the hold-out paragraph). Leave it out with an excluding pathspec (-- . ':!fixtures/holdout' ':!tests/snapshots/log-verdicts-holdout.json'), read aggregates through scripts/accuracy.ts --compare, and stage or commit such a path only with git add or git commit -q (its own call). A search of source files for the name is allowed: grep or rg with only source files named (no folder, alone in its call), or the Grep tool on a file.`;
   }
   return undefined;
