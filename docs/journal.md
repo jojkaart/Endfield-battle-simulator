@@ -4,9 +4,43 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 340 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 341 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-08: Round 63 agent C: Gilberta and Camille, the widest bias spreads
+
+Goal: the two widest bias spreads of any operator with more than ten fights (Gilberta 3.5%, Camille 3.6%,
+base 2737b5a): each one's bias by skill kind and fight, Gilberta's statuses as her teammates read them, Camille's
+one-sided landings; fix what a simulation reads.
+
+- **Camille's combo, the one kind off one way** (pooled −1.16%, negative in 11 of 14 fights): its last hit (hit 3,
+  Hunter Pursuit's hit 4) read +2% or +4% above the check's primary reading wherever her Bloodfount Revival was at
+  its cap. Her heal after that hit's damage adds two layers; at five the two oldest lanes end at the same ms. The
+  check read the layers from the listing (the buff is unjudged: a heal by anyone) and counted only the entries
+  spanning the hit, so it lost the replaced ones; the damage reads all five. The kit's own count was right (`hits
+  --layers chr_0033_camille:bloodfount --by-cast`: kit 5), so no simulation number moves: a log-check reading
+  that hid her combo's real bias. Fixed in enginecheck.ts primaryParts (replacedAtTheHit: a boundary entry that
+  ends at the hit's ms counts once per entry of the same buff, source and value starting there; one function of a
+  may-touch file, noted for A and B). Her combo's pooled bias −1.16 → −0.06%, her median −0.28 → +0.01%, sd
+  3.58 → 3.45; development 7 better, 1 mixed (f4d7, totals 0.1 → 0.2%: an offset undone), verified 4e5e better, the
+  hold-outs one mixed (plain +5, fallback −4, mismatch −1). Test: tests/kit-camille.test.ts (4e5e 58.88 s).
+- **Gilberta: scatter, no kind off one way.** Each fight beyond ±2% is one hit: Link assignment (40d9, 4e5e),
+  Liino's Medicant listing (9847), a Stagger edge (25db), a teammate's buff at the boundary (9a80, 00ae). Her
+  Susceptibility as teammates read it is right: vulnerable-reads 34 of 35 fields agree (9847 126.09 s, the open
+  item); its clock over 26 bracketed windows median 0.00 s (quartiles −0.26 / +0.21). 6a02 37.67 s one window 3 s
+  long, left as still possible.
+- **Camille's one-sided 1.6%** is the several-target fights': 6339 29.73 s and 7b54 33.90 s, an explosion on a
+  dead target or one without the Vesperwings. A simulation's one enemy never dies: to open-problems, not fixed.
+- **Her remaining spread** is 40d9's explosion (the order inside one ms, +89% on one hit), f4d7's ×0.2 stage factor
+  still on at an explosion, and the check's hidden holds keeping the Vesperwings 2.4–2.9 s past the log's end (f00d,
+  f879; the replay's own clock −0.4 and +2.0 s).
+
+team-ab against 2737b5a: every team unchanged (each example timeline and a 300 s rules seed, full and zero, the same). No default team has Gilberta or Camille, and the change is the log check's alone.
+
+Scoreboard (snapshots:update): SCOREBOARD.
+
+Details: docs/open-problems.md "Gilberta and Camille, round 63".
 
 ## 2026-12-08: Friction round 62 agent D: guards, lead-files and the paperwork
 
@@ -379,42 +413,3 @@ round's work); the variant tree needs its own GameData (its fixtureData refuses 
 
 **Checks:** identity against b4e3b2b the same (every replay record, the data); measure against b4e3b2b: no log's
 verdicts moved; snapshots:update unchanged.
-
-## 2026-12-07: Round 60 C: test reach, guards and smoke
-
-Goal: friction round 60's agent C, nine points on which tests a change
-pays for, the bash guard, smoke and the finding tools. Base b4e3b2b.
-
-Done:
-- bash-guard: an excluding pathspec (`':!…'`, `--exclude=`) may name the
-  verdict file. A commit by pathspec is refused for a path git doesn't
-  know (`git add` it first), and for TypeScript that lint:changed didn't
-  pass at those contents. lint:changed writes the pass record,
-  scratch/lint-changed.json; `--no-verify` overrides.
-- lint:changed REGISTRY_CHECKS registers every test that scans a
-  packages/ folder (`scan: true` beside a test name). test-inputs.ts
-  SOURCE_SCANS reads the same list, and tests/test-inputs.test.ts fails
-  for an unregistered scanner.
-- smoke: `--examples --assume <id>=<r>` gives each example's total under
-  the readings beside its default. Its moved logs come from the nearest
-  first-parent ancestor whose code has kept answers (30 commits, stopping
-  at the base's code), and it says so.
-- `zmdlogs which` searches scripts/probes/. scratch-template.ts keeps its
-  work in `main` behind an entry guard, with its helpers exported.
-- The pending logs' check's reach: test-inputs.ts logCheckKey and
-  `--log-reach`. snapshots:update copies the pending and hold-out files
-  from a kept run of the same check inputs. premerge reuses the pending
-  log test files' passes at a narrow key that an examples.json move
-  leaves as it was.
-
-Decisions: the reach is file-level inside the named closure (the
-per-file reuse premerge already trusts), not function-level: safe for
-any file the check imports. The copy moves the hold-out verdict file as
-bytes from git's object store, never read.
-
-Checks: identity against b4e3b2b came back the same (0 of 100
-development logs, hold-outs 0 differ). snapshots:update: no log's
-verdicts moved.
-
-CLAUDE.md lines: docs/for-the-lead/round-60-c.md. Report:
-docs/friction/2026-12-07-round-60-test-reach.md.

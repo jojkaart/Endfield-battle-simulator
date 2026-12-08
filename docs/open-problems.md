@@ -94,6 +94,54 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
+## Gilberta and Camille, round 63: the widest bias spreads (2026-12-08)
+
+Base 2737b5a; Gilberta's 22 development fights (spread 3.48 at the base), Camille's 14 (3.58). The commands:
+`scripts/probes/bias/operator-bias.ts --fights --operator Gilberta --operator Camille`,
+`scripts/probes/kits/mismatch-causes.ts Gilberta Camille`, `scripts/probes/statuses/vulnerable-reads.ts`, `zmdlogs
+clock --kit-buff chr_0013_aglina:arts_susceptibility` and `chr_0033_camille:vesperwings` over their fights, `zmdlogs
+totals <her 14> --operator Camille --by event`, `totals 6339|7b54 --whiffs`.
+
+**Fixed: Camille's combo read her Bloodfount layers short where her heal replaced them at the cap** —
+docs/journal/2026-12-08-11-round-63-agent-c-gilberta-and-camille-the-widest-bias.md. Her combo's pooled bias
+−1.16% → −0.06% (mean −0.74 → −0.01%), her median −0.28 → +0.01%, sd 3.58 → 3.45: a log-check reading (enginecheck.ts
+replacedAtTheHit), the kit's own count was right (`hits --layers chr_0033_camille:bloodfount --by-cast`: kit 5).
+
+**Gilberta: scatter by fight, no kind off one way; her statuses read right.** Pooled by kind within ±0.8% but the
+trigger kind (23 hits, −2.41%: 9847's two airborne/physuit hits), medians +0.00% in every kind. The fights beyond ±2%
+are single hits: 40d9 12.95 s ultimate ×1.200 (Link: the log gives Camille's stack to Gilberta's ultimate, the replay
+to Si's 86 ms away, undecided by design: tests/batch4-logs.test.ts), 4e5e 63.11 s ultimate (the replay's Link the log
+doesn't give), 9847 80.98 s (Liino's Medicant listing, +9 layers: mismatch-causes' "listing layers", round 49's
+class), 25db 46.81 s combo (Stagger ending within 500 ms), 9a80 31.60 / 32.51 s (Arcane's Will burst at the
+boundary, a teammate's), 00ae 60.10 s ultimate (Perlica's wpn_funnel_0005 ATK starting at the hit's ms). Her
+Susceptibility as her teammates read it: **values** 34 of 35 fields agree with the replay's Vulnerable count
+(vulnerable-reads; the one is 9847 126.09 s, the open item of "Gilberta's Susceptibility" below); **durations** 26
+bracketed windows, the last listed hit less the replay's own expiry median 0.00 s (quartiles −0.26 / +0.21 s, max
++1.29 s 9847 126.10 s, the same open item). **Still possible:** 6a02 37.67 s, the replay's own clock holds the field
+8.1 s (its end 51.13 s) where the log's ends 47.41–47.54 s (3.0 s of world time shorter; Gilberta's hits at
+49.3–51.3 s ×0.74 read it off): one window, Arcane's imprisonment inside it; her Delivery Guaranteed (wpn_funnel_0011)
+ends −0.12 to +0.34 s from the replay's own expiry in 4360's four bracketed instances, −0.71 and −0.79 s in 4e5e's
+two (4e5e 23.69 s: Camille's attack 3 reads it off on its non-crit hit and on at its crit of the same ms).
+
+**Camille's one-sided landings (her 1.6%): the several-target fights'.** Over her 12 single-target fights her
+one-sided rows sum to +0.17 / −0.12% of her logged total (`totals … --by event`: one replay-only explosion, one
+log-only delay_damage). The rest are 6339 29.73 s and 7b54 33.90 s, a Vesperwings explosion the log lacks (+0.50 and
++0.42% of the fight, "[no cast]: undecided", no own effect): in 6339 her combo's hit 3 killed the slug at 29.26 s, so
+the explosion's buff sat on a dead target; in 7b54 target 9 died at 32.93 s and the Vesperwings didn't move
+(`vesperwings_move` not run), so her 33.46 s combo hit a target without them. **Still possible:** the replay's
+explosion condition reading the enemy state of the dead target (the trigger fires at frame 47, the death the same
+frame); a simulation's one enemy never dies, so no team number moves.
+
+**Camille's remaining spread is 40d9 and two stage factor ends.** 40d9 12.95 s: the explosion (+89%) reads without
+Gilberta's Susceptibility and Si's Amp, both from ultimates at that ms (the order inside one ms, round 35: no static
+order). f4d7 6.84 s (logged ×5.0 the replay's): the fixture's ×0.2 stage factor still on at the explosion 0.41 s after
+the combo hit it covers; db87 54.75 s ×1.52, one hit. Her basic kind (+0.31% mean): f00d 106.78–109.14 s her hits
+read the Vesperwings off where the check's hidden holds keep them 2.4 s past the log's end (own clock 107.20 s, the
+log's ≤ 106.78 s); f879 34.67 s the check's end 114.83 s against the log's ≤ 111.97 s. **Still possible:** the hidden
+holds holding an enemy-side debuff (the Vesperwings' entity) more than the game: two bracketed natural ends, own
+clock −0.4 and +2.0 s (no simulation bias), the check's +2.4 and +2.9 s; the f4d7 stage factor's end at the combo's
+last hit rather than its span.
+
 ## Arcane, round 61: her one-sided landings by kind, her bias spread (2026-12-08)
 
 Base 9ddd7e3; her 71 development fights, 10746 hits, 47.96 M logged. The commands: `zmdlogs totals --all --operator
