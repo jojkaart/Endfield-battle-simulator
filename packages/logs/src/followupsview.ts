@@ -28,6 +28,8 @@ export interface FollowUp {
   readonly trigger: string;
   readonly operator: string;
   readonly hitId: string;
+  /** The landing's skill (LandedHit.skillId). */
+  readonly skillId: string;
   /** The landing's time, the firing event's time and what it was (TriggerFiring). */
   readonly t: number;
   readonly firedAt: number;
@@ -81,6 +83,7 @@ export function followUps(data: GameData, fx: LogFixture, operator: string, opts
       trigger: l.fired.trigger,
       operator: l.operator,
       hitId: l.hitId,
+      skillId: l.skillId,
       t: msOf(l.frame),
       firedAt: msOf(l.fired.frame),
       event: l.fired.event,
@@ -110,6 +113,31 @@ export function followUps(data: GameData, fx: LogFixture, operator: string, opts
     }
   }
   return { landings, logOnly: logOnly.sort((a, b) => a.hit.t - b.hit.t) };
+}
+
+/**
+ * One `zmdlogs followups --json` line (the round-61-arcane report point 2: per-fight counts of a trigger's unpaired
+ * landings took five awk scripts over the text): a triggered landing (`paired` or `replay-only`) or a trigger's
+ * log-only hit (`log-only`), with its fight; times in ms. A landing's `offset`: its logged hit's time less its own.
+ */
+export type FollowUpRecord =
+  | ({ readonly fight: string; readonly dir: string; readonly side: "paired" | "replay-only"; readonly offset: number | null } & FollowUp)
+  | ({ readonly fight: string; readonly dir: string; readonly side: "log-only"; readonly operator: string; readonly t: number; readonly event: string; readonly value: number } & Omit<LogOnlyFollowUp, "hit">);
+
+/** followUps over development logs as records (FollowUpRecord), in each fight's time order; a hold-out never (DevFixture). */
+export function followUpRecords(data: GameData, logs: readonly DevFixture[], operator: string, opts: { readonly trigger?: RegExp; readonly assume?: Readonly<Record<string, string>>; readonly progress?: (line: string) => void } = {}): FollowUpRecord[] {
+  const out: FollowUpRecord[] = [];
+  for (const d of logs) {
+    if (!d.fx.team.some((b) => b.operator === operator)) continue;
+    opts.progress?.(`followups ${d.short}`);
+    const { landings, logOnly } = followUps(fixtureData(data, d.fx), d.fx, operator, opts);
+    const rows: FollowUpRecord[] = [
+      ...landings.map((x): FollowUpRecord => ({ fight: d.short, dir: d.dir, side: x.logged ? "paired" : "replay-only", offset: x.logged ? x.logged.t - x.t : null, ...x })),
+      ...logOnly.map(({ hit, ...x }): FollowUpRecord => ({ fight: d.short, dir: d.dir, side: "log-only", operator, t: hit.t, event: hit.event, value: hit.value, ...x })),
+    ];
+    out.push(...rows.sort((a, b) => a.t - b.t));
+  }
+  return out;
 }
 
 const median = (xs: readonly number[]): number | null => {

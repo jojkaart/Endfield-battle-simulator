@@ -669,6 +669,13 @@ export interface LayerRow {
    */
   readonly listing: number;
   /**
+   * The kit's own count where the check read the listing (`listing` > 0): the replay's instances of the kit buff
+   * reaching the hit's operator at its landing (BuffReplay.kitWindows, capped at a literal maxStacks), its gain rule
+   * whatever the listing says (the round-61-liino report point 2: Medicant's kit layers hid behind "listing n" for
+   * months; scripts/probes/liino/medicant-layers.ts). Absent where not read (`replay` is the kit's then).
+   */
+  readonly kit?: number;
+  /**
    * The layers the logged value implies with every other input as the primary reading has them: the replay's plus (logged
    * ÷ reading − 1) × the zone ÷ one layer's part of it (ATK: base ATK × its value, flat ATK ignored; an additive zone:
    * its value). Null: no reading, a zone that isn't additive, or no layer's value known in the fight.
@@ -752,8 +759,20 @@ export function atkSteps(records: readonly HitRecord[]): Map<string, number> {
   return out;
 }
 
-/** A row's read layers as the line prints them: the replay's, or the listing's where the check read them there. */
-const readWords = (x: Pick<LayerRow, "replay" | "listing">) => (x.replay === 0 && x.listing > 0 ? `listing ${x.listing}` : `replay ${x.replay}`);
+/**
+ * layerRows with the kit's own count (LayerRow.kit) on each row whose layers the check read from the listing, from
+ * `count` (the replay's instances at the hit; undefined: not read).
+ */
+export function withKitLayers(rows: readonly LayerRow[], count: (r: HitRecord) => number | undefined): LayerRow[] {
+  return rows.map((x) => {
+    if (!(x.replay === 0 && x.listing > 0)) return x;
+    const kit = count(x.record);
+    return kit === undefined ? x : { ...x, kit };
+  });
+}
+
+/** A row's read layers as the line prints them: the replay's, or the listing's where the check read them there (and the kit's own count beside it). */
+const readWords = (x: Pick<LayerRow, "replay" | "listing" | "kit">) => (x.replay === 0 && x.listing > 0 ? `listing ${x.listing}${x.kit !== undefined ? ` kit ${x.kit}` : ""}` : `replay ${x.replay}`);
 
 /**
  * layerRows per consuming cast (`zmdlogs hits --layers <owner:id> --by-cast`; round 33, the round-34-several-targets
@@ -771,18 +790,19 @@ export function layerCastLines(rows: readonly LayerRow[], kitBuff: string): stri
   const lines = [...groups.values()].map((xs) => {
     const r = (xs[0] as LayerRow).record;
     const implied = xs.flatMap((x) => (x.implied !== null && Number.isFinite(x.implied) ? [x.implied] : []));
-    const read = xs.some((x) => x.replay === 0 && x.listing > 0) ? `listing ${median(xs.map((x) => x.listing))}` : `replay ${median(xs.map((x) => x.replay))}`;
+    const kits = xs.flatMap((x) => (x.kit !== undefined ? [x.kit] : []));
+    const read = xs.some((x) => x.replay === 0 && x.listing > 0) ? `listing ${median(xs.map((x) => x.listing))}${kits.length ? ` kit ${median(kits)}` : ""}` : `replay ${median(xs.map((x) => x.replay))}`;
     return `${basename(r.fixture).replace(/\.json$/, "")}  t=${r.t}  ${r.operator}  ${r.landing?.skillId ?? r.event}${r.landing?.cast !== undefined ? ` (cast ${r.landing.cast})` : ""}  ${xs.length} hit(s)  listed ${median(xs.map((x) => x.listed))}  ${read}  implied ${implied.length ? (median(implied) as number).toFixed(2) : "-"}  ${xs.filter((x) => x.record.class === "plain").length} plain`;
   });
-  return [`${kitBuff}: per consuming cast (its hits' medians): the log's count, the layers read (the replay's, or the listing's for a kit buff the replay can't judge) and the layers the logged value implies; another reading: --assume, or scripts/cli-ab.ts for another commit`, ...lines];
+  return [`${kitBuff}: per consuming cast (its hits' medians): the log's count, the layers read (the replay's, or the listing's for a kit buff the replay can't judge, with the kit's own count: "kit n") and the layers the logged value implies; another reading: --assume, or scripts/cli-ab.ts for another commit`, ...lines];
 }
 
 /** layerRows as lines: one per hit, then per listed count the hits, the replay's layers and the implied ones (rounded, ×hits). */
 export function layerLines(rows: readonly LayerRow[], kitBuff: string, gameBuff: string | null): string[] {
   const n = (x: number | null) => (x === null ? "-" : x.toFixed(2));
-  const lines = rows.map(({ record: r, listed, sinces, replay, listing, implied }) => {
+  const lines = rows.map(({ record: r, listed, sinces, replay, listing, kit, implied }) => {
     const since = sinces.length ? ` (since ${sinces.map((x) => (x === null ? "?" : (x / 1000).toFixed(1))).join(", ")})` : "";
-    return `${basename(r.fixture).replace(/\.json$/, "")}  t=${r.t}  ${r.operator}  ${r.event}  ${r.class}  listed ${listed}${since}  ${readWords({ replay, listing })}  implied ${n(implied)}`;
+    return `${basename(r.fixture).replace(/\.json$/, "")}  t=${r.t}  ${r.operator}  ${r.event}  ${r.class}  listed ${listed}${since}  ${readWords({ replay, listing, ...(kit !== undefined ? { kit } : {}) })}  implied ${n(implied)}`;
   });
   const by = new Map<number, LayerRow[]>();
   for (const x of rows) by.set(x.listed, [...(by.get(x.listed) ?? []), x]);
@@ -790,8 +810,9 @@ export function layerLines(rows: readonly LayerRow[], kitBuff: string, gameBuff:
   const summary = [...by].sort((a, b) => a[0] - b[0]).map(([k, xs]) => {
     const hist = new Map<number, number>();
     for (const x of xs) if (x.implied !== null && Number.isFinite(x.implied)) hist.set(Math.round(x.implied), (hist.get(Math.round(x.implied)) ?? 0) + 1);
-    return `  listed ${String(k).padStart(2)}: ${String(xs.length).padStart(5)} hit(s), the replay's layers median ${median(xs.map((x) => x.replay))}, implied ${[...hist].sort((a, b) => a[0] - b[0]).map(([v, c]) => `${v}:${c}`).join(" ") || "-"}`;
+    const kits = xs.flatMap((x) => (x.kit !== undefined ? [x.kit] : []));
+    return `  listed ${String(k).padStart(2)}: ${String(xs.length).padStart(5)} hit(s), the replay's layers median ${median(xs.map((x) => x.replay))}${kits.length ? `, the kit's own median ${median(kits)} (${kits.length} hit(s) read from the listing)` : ""}, implied ${[...hist].sort((a, b) => a[0] - b[0]).map(([v, c]) => `${v}:${c}`).join(" ") || "-"}`;
   });
-  const fromListing = rows.some((x) => x.replay === 0 && x.listing > 0) ? [`("listing n": the check read the layers from the log's listing, a kit buff the replay can't judge there: BuffReplay.unjudgedKitBuffs)`] : [];
+  const fromListing = rows.some((x) => x.replay === 0 && x.listing > 0) ? [`("listing n": the check read the layers from the log's listing, a kit buff the replay can't judge there: BuffReplay.unjudgedKitBuffs; "kit n" beside it: the replay's own instances reaching the operator at the landing, BuffReplay.kitWindows, the kit's gain rule the check doesn't read there)`] : [];
   return [`${kitBuff}${gameBuff ? ` (the log's ${gameBuff})` : " (no game buff: the log's count is 0)"}: per hit the log's entries, the replay's layers (its modifiers in the primary reading) and the layers the logged value implies with the rest as read`, ...fromListing, ...lines, `By the log's count:`, ...summary];
 }

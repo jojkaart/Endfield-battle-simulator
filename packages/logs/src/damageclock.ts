@@ -10,7 +10,7 @@
 // view, which moves nothing).
 
 import { FPS, landingDamage, readingDoesNotApply, roundDamage, type GameData, type Modifier } from "@efsim/engine";
-import { engineCheck, readingBasis, type EngineCheck, type HitPlace, type Reading } from "./enginecheck.ts";
+import { engineCheck, landingOf, readingBasis, type EngineCheck, type HitPlace, type Reading } from "./enginecheck.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { placeHits, type Placement } from "./logcasts.ts";
 import { hitPlace, logBuffReplay } from "./logcheck.ts";
@@ -34,7 +34,24 @@ export interface DamageClock {
   readonly expired: boolean;
   readonly lastOn: number | null;
   readonly firstOff: number | null;
+  /** The holder's cast the last-on and the first-off hit belong to, in words (castOfHit), where there is such a hit. */
+  readonly lastOnCast: string | null;
+  readonly firstOffCast: string | null;
   readonly sides: readonly DamageSide[];
+}
+
+/**
+ * The cast a logged hit of the holder belongs to, in words (the round-61-arcane report point 4: c77c's bracket 71.15 →
+ * 72.64 was a battle-skill hit and the combo's touch, the combo ending the buff): `trigger <id>` for a trigger's
+ * landing, else the placement's cast kind and skill (the operator's prefix left out), which a hit has whether or not
+ * the log lists its cast event; `no cast` for a status hit or one the placement didn't place.
+ */
+export function castOfHit(c: EngineCheck, place: HitPlace, hit: LogHit): string {
+  const l = landingOf(c, hit);
+  if (!("unknown" in l) && l.fired) return `trigger ${l.fired.trigger}`;
+  const skill = place.found[0]?.[0].skillId;
+  if (!skill || !place.kind) return "no cast";
+  return `${place.kind} ${skill.startsWith(`${hit.operator}_`) ? skill.slice(hit.operator.length + 1) : skill}`;
 }
 
 /** How far past an instance's end (a share of its life) its holder's hits are read. */
@@ -119,7 +136,12 @@ export function damageClocks(c: EngineCheck, place: (hit: LogHit) => HitPlace, k
     const ons = sides.filter((x) => x.on).map((x) => x.hit.t);
     const lastOn = ons.length ? Math.max(...ons) : null;
     const offs = sides.filter((x) => !x.on && (lastOn === null || x.hit.t > lastOn)).map((x) => x.hit.t);
-    return { start: w.start, end: w.end, expired: w.expired, lastOn, firstOff: offs.length ? Math.min(...offs) : null, sides };
+    const firstOff = offs.length ? Math.min(...offs) : null;
+    const castAt = (t: number | null) => {
+      const side = t === null ? undefined : sides.find((x) => x.hit.t === t && x.on === (t === lastOn));
+      return side ? castOfHit(c, place(side.hit), side.hit) : null;
+    };
+    return { start: w.start, end: w.end, expired: w.expired, lastOn, firstOff, lastOnCast: castAt(lastOn), firstOffCast: castAt(firstOff), sides };
   });
 }
 
@@ -132,6 +154,7 @@ export function damageClockView(data: GameData, logs: readonly DevFixture[], kit
     `${kitBuff}: each replayed instance's end read from its holder's hits' damage (a hit that fits ±1 with the buff one way and not the other; read from its start to the next instance's, at most ${DAMAGE_REACH_SHARE} of its life past its end): the last hit on and the first hit off after it, against the end the check's replay gave it (its hidden holds in; times in s; late: the last hit on less the replay's end, early: the first hit off less it)${Object.keys(assume).length ? ` (under ${Object.entries(assume).map(([k, v]) => `${k}=${v}`).join(", ")})` : ""}`,
   ];
   let rows = 0;
+  const firstOffBy = new Map<string, number>();
   for (const d of logs) {
     opts.progress?.(`clock --by-damage ${d.short}`);
     const fd = fixtureData(data, d.fx);
@@ -145,11 +168,14 @@ export function damageClockView(data: GameData, logs: readonly DevFixture[], kit
       rows++;
       const late = k.lastOn !== null && Number.isFinite(k.end) ? `, late ${k.lastOn - k.end >= 0 ? "+" : ""}${s(k.lastOn - k.end)}` : "";
       const early = k.firstOff !== null && Number.isFinite(k.end) ? `, early ${k.firstOff - k.end >= 0 ? "+" : ""}${s(k.firstOff - k.end)}` : "";
-      const read = k.sides.length ? `last on ${s(k.lastOn)}, first off ${s(k.firstOff)}${late}${early} (${k.sides.filter((x) => x.on).length} on, ${k.sides.filter((x) => !x.on).length} off)` : "no hit decides it";
+      const cast = (w: string | null) => (w === null ? "" : ` (${w})`);
+      if (k.firstOffCast !== null) firstOffBy.set(k.firstOffCast.split(" ")[0] as string, (firstOffBy.get(k.firstOffCast.split(" ")[0] as string) ?? 0) + 1);
+      const read = k.sides.length ? `last on ${s(k.lastOn)}${cast(k.lastOnCast)}, first off ${s(k.firstOff)}${cast(k.firstOffCast)}${late}${early} (${k.sides.filter((x) => x.on).length} on, ${k.sides.filter((x) => !x.on).length} off)` : "no hit decides it";
       out.push(`    ${s(k.start).padStart(7)}–${s(k.end)}${k.expired ? "" : " (cut)"}: ${read}`);
       if (opts.verbose) for (const x of k.sides) out.push(`      ${s(x.hit.t)} ${x.hit.event} logged ${x.hit.uncapped ?? x.hit.value}: with it ${x.withIt}, without ${x.without} → ${x.on ? "on" : "off"}`);
     }
   }
   if (!rows) out.push("  no instance in these logs");
+  else if (firstOffBy.size) out.push(`  first off by the holder's cast kind: ${[...firstOffBy].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, n]) => `${k} ${n}`).join(", ")} (a kind ending most instances reads a "next skill ends it" rule)`);
   return out.join("\n");
 }

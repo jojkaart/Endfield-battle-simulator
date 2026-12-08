@@ -109,7 +109,9 @@ describe("time gates", () => {
     const pressed = arcane.filter((x) => x.pressed !== undefined);
     expect(pressed.map((x) => [sec(x.from), sec(x.last), sec(x.ready), sec(x.pressed)])).toEqual([[85.33, 96.17, 98.03, 97]]);
     const text = windowsInCooldownView(data, [log], { operator: ["chr_0032_lizhiyan"] });
-    expect(text).toContain("4d60 85.33: opened 96.17 (first 85.33) by pulse infliction, ready 98.03 (1.87 s later), pressed 97.00 (-1.03 s against the ready frame)");
+    expect(text).toContain("4d60 85.33: opened 96.17 (first 85.33) by pulse infliction (event: inflicted pulse by Zhuang Fangyi), ready 98.03 (1.87 s later), pressed 97.00 (-1.03 s against the ready frame)");
+    // The per-operator stretches by their opening's battle event (the backlog-after-round-60 point 4).
+    expect(gatesView(data, [log], { operator: ["chr_0032_lizhiyan"] })).toMatch(/^ {2}windows by opening event \(used\/stretches\): .*inflicted pulse by Zhuang Fangyi \d+\/\d+/m);
     // Every opening of a used stretch carries its press, the same frame.
     for (const w of log.windows) expect(w.used).toBe(w.pressed !== undefined);
   });

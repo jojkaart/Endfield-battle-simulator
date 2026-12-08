@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { checkLog, engineHits, logBuffReplay, readLogFixture, verdictCounts } from "@efsim/cli";
-import { atkSteps, baseBreakdown, filterRecords, formatRecord, hitRecords, layerCastLines, layerLines, layerRows, listedSincesOf, zoneDifference, type HitRecord } from "../packages/logs/src/hitexport.ts";
+import { atkSteps, baseBreakdown, filterRecords, formatRecord, hitRecords, layerCastLines, layerLines, layerRows, listedSincesOf, withKitLayers, zoneDifference, type HitRecord } from "../packages/logs/src/hitexport.ts";
 import type { ActiveBuff, KitHit, LandingInputs } from "@efsim/engine";
 import { devFixtures, readDevFixture, resolveFixture, shortId } from "../packages/logs/src/logs.ts";
 import { ROOT } from "./logverdicts.ts";
@@ -239,5 +239,13 @@ describe("layerRows", () => {
     expect(rows.map((r) => [r.replay, r.listing])).toEqual([[0, 4], [0, 4]]);
     expect(layerLines(rows, "o:w", "g")[2]).toContain("listing 4  implied 4.00");
     expect(layerCastLines(rows, "o:w")[1]).toBe("zmdlogs-0eef2474a26f  t=1000  a  a_attack1 (cast 7)  2 hit(s)  listed 4  listing 4  implied 4.00  2 plain");
+    // The kit's own count beside the listing's (the round-61-liino report point 2: withKitLayers, from the replay's
+    // kitWindows in the hits view), where read; a row of the replay's layers keeps none.
+    const kit = withKitLayers(rows, () => 6);
+    expect(kit.map((r) => r.kit)).toEqual([6, 6]);
+    expect(layerLines(kit, "o:w", "g")[2]).toContain("listing 4 kit 6  implied 4.00");
+    expect(layerLines(kit, "o:w", "g").at(-1)).toContain("the kit's own median 6 (2 hit(s) read from the listing)");
+    expect(layerCastLines(kit, "o:w")[1]).toContain("listing 4 kit 6  implied");
+    expect(withKitLayers(layerRows([record(1250, 1200, 4, ["g ×9"])], "o:w", "g"), () => 6)[0]?.kit).toBeUndefined();
   });
 });

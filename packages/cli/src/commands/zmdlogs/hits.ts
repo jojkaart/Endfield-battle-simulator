@@ -36,7 +36,8 @@ const hits = subcommand({
                 [--layers <owner:id>]     Instead: a layered kit buff per hit, the log's entries of its game buff
                                           (their lane starts), the replay's layers (its modifiers in the primary
                                           reading; "listing n" where the check read them from the log's listing, a
-                                          kit buff the replay can't judge) and the layers the logged value implies,
+                                          kit buff the replay can't judge, with "kit n" beside it: the replay's own
+                                          instances there, a replay per such fight) and the layers the value implies,
                                           then by the log's count; reads only the fights whose team has the owner
                                           (--operator narrows the fights read further)
                 [--by-cast]               With --layers: one line per consuming cast instead (its hits' medians:

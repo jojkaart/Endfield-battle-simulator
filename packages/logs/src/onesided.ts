@@ -702,3 +702,127 @@ export function whiffShares(rows: readonly { readonly side: string; readonly dam
   }
   return out;
 }
+
+/**
+ * One row of `zmdlogs totals --all --by event` (the round-61-arcane report point 1: an operator's one-sided landings by
+ * her own kit's classes took six jq pipelines over `totals --json`): an operator's logged event (matched and log-only
+ * hits), a replay-only key (`skillId hitId`, `[replay only]`), or a class (`--match <regex>=<label>`) that sums the keys
+ * its regex matches, over the fights. Damage is summed per side; `share` is the net (replay-only less log-only) as % of
+ * the operator's summed logged total over the fights read (`logged`).
+ */
+export interface EventClassRow {
+  readonly operator: string;
+  readonly key: string;
+  /** A class's label (EventClass), else absent: one key. */
+  readonly label?: string;
+  /** The keys a class summed (matched / log-only events and replay-only keys). */
+  readonly keys?: readonly string[];
+  readonly fights: number;
+  readonly matched: number;
+  /** The matched hits' logged damage. */
+  readonly matchedLogged: number;
+  readonly replayOnly: number;
+  readonly replayDamage: number;
+  readonly logOnly: number;
+  /** The log-only hits' logged damage (positive). */
+  readonly logDamage: number;
+  /** The operator's logged total over the fights read, and the net as % of it. */
+  readonly logged: number;
+  readonly share: number;
+}
+
+/** A class of keys (`--match <regex>=<label>`): the logged events and replay-only keys (`skillId hitId`) its regex matches. */
+export interface EventClass {
+  readonly re: RegExp;
+  readonly label: string;
+}
+
+/** `<regex>=<label>,…` as EventClasses (a label after the last `=`). */
+export function parseEventClasses(spec: readonly string[]): EventClass[] {
+  return spec.flatMap((s) => s.split(",")).filter(Boolean).map((p) => {
+    const at = p.lastIndexOf("=");
+    if (at <= 0 || at === p.length - 1) throw new Error(`--match takes <regex>=<label>[,…] (got ${p})`);
+    return { re: new RegExp(p.slice(0, at)), label: p.slice(at + 1) };
+  });
+}
+
+/**
+ * The one-sided landings and matched hits of each fight by operator and key (EventClassRow), summed over the fights:
+ * matched and log-only by the logged event (a fight's logged hits of the event less its counted log-only rows), replay
+ * only by `skillId hitId`; a key a class's regex matches (the first class) is summed into it. Largest |share| first.
+ * Fights against several targets under one id or multi-target ones are the caller's to leave out (as the by-key ranking).
+ */
+export function oneSidedByEvent(fights: readonly { readonly hits: readonly Pick<LogHit, "operator" | "event" | "value">[]; readonly oneSided: readonly OneSided[] }[], opts: { readonly operators?: readonly string[]; readonly classes?: readonly EventClass[] } = {}): EventClassRow[] {
+  const mine = (op: string) => !opts.operators?.length || opts.operators.includes(op);
+  const classOf = (key: string) => opts.classes?.find((c) => c.re.test(key));
+  type Acc = { operator: string; key: string; label?: string; keys: Set<string>; fights: Set<number>; matched: number; matchedLogged: number; replayOnly: number; replayDamage: number; logOnly: number; logDamage: number };
+  const rows = new Map<string, Acc>();
+  const logged = new Map<string, number>();
+  const acc = (op: string, key: string, i: number): Acc => {
+    const c = classOf(key);
+    const k = `${op}\u0000${c ? `class ${c.label}` : key}`;
+    const a = rows.get(k) ?? { operator: op, key: c ? c.label : key, ...(c ? { label: c.label } : {}), keys: new Set<string>(), fights: new Set<number>(), matched: 0, matchedLogged: 0, replayOnly: 0, replayDamage: 0, logOnly: 0, logDamage: 0 };
+    rows.set(k, a);
+    a.keys.add(key);
+    a.fights.add(i);
+    return a;
+  };
+  fights.forEach((f, i) => {
+    const logOnly = new Map<string, { n: number; d: number }>();
+    for (const x of countedOneSided(f.oneSided)) {
+      if (!mine(x.operator)) continue;
+      if (x.side === "replay") {
+        const a = acc(x.operator, `[replay only] ${x.key}`, i);
+        a.replayOnly++;
+        a.replayDamage += x.damage;
+      } else {
+        const k = `${x.operator}\u0000${x.key}`;
+        const l = logOnly.get(k) ?? { n: 0, d: 0 };
+        logOnly.set(k, l);
+        l.n++;
+        l.d += Math.abs(x.damage);
+      }
+    }
+    const byEvent = new Map<string, { op: string; event: string; n: number; d: number }>();
+    for (const h of f.hits) {
+      if (!mine(h.operator)) continue;
+      logged.set(h.operator, (logged.get(h.operator) ?? 0) + h.value);
+      const k = `${h.operator}\u0000${h.event}`;
+      const e = byEvent.get(k) ?? { op: h.operator, event: h.event, n: 0, d: 0 };
+      byEvent.set(k, e);
+      e.n++;
+      e.d += h.value;
+    }
+    for (const [k, e] of byEvent) {
+      const l = logOnly.get(k) ?? { n: 0, d: 0 };
+      const a = acc(e.op, e.event, i);
+      a.matched += Math.max(0, e.n - l.n);
+      a.matchedLogged += Math.max(0, e.d - l.d);
+      a.logOnly += l.n;
+      a.logDamage += l.d;
+    }
+  });
+  return [...rows.values()]
+    .map((a): EventClassRow => {
+      const L = logged.get(a.operator) ?? 0;
+      const net = a.replayDamage - a.logDamage;
+      return { operator: a.operator, key: a.key, ...(a.label !== undefined ? { label: a.label, keys: [...a.keys].sort() } : {}), fights: a.fights.size, matched: a.matched, matchedLogged: a.matchedLogged, replayOnly: a.replayOnly, replayDamage: a.replayDamage, logOnly: a.logOnly, logDamage: a.logDamage, logged: L, share: L === 0 ? 0 : (100 * net) / L };
+    })
+    .sort((x, y) => Math.abs(y.share) - Math.abs(x.share) || x.key.localeCompare(y.key));
+}
+
+/** oneSidedByEvent's rows as lines (`name`: an operator's label; `short`: a key's short form), the first `top`. */
+export function oneSidedByEventLines(rows: readonly EventClassRow[], fights: number, name: (op: string) => string, short: (key: string) => string, top = 25): string[] {
+  const pct = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}%`;
+  const ofL = (r: EventClassRow, d: number) => (r.logged ? (100 * d) / r.logged : 0);
+  const out = [
+    `The one-sided landings by operator and logged event over ${fights} fight(s) (development logs; several-target and multi-target fights left out): per key the matched hits, the replay-only landings (+, by skill and hit) and the log-only hits (−), with their damage as % of the operator's summed logged total over these fights; largest |net| first. A class (--match <regex>=<label>) sums the keys its regex matches.`,
+  ];
+  for (const r of rows.slice(0, top)) {
+    const parts = [r.matched ? `matched ${r.matched}` : "", r.replayOnly ? `replay only ${pct(ofL(r, r.replayDamage))} (${r.replayOnly})` : "", r.logOnly ? `log only ${pct(-ofL(r, r.logDamage))} (${r.logOnly})` : ""].filter(Boolean);
+    out.push(`  ${pct(r.share).padStart(8)}  ${name(r.operator)} ${r.label !== undefined ? `[${r.label}]` : short(r.key)}: ${parts.join(", ") || "nothing"}; ${r.fights} fight(s)${r.keys ? `; keys: ${r.keys.map(short).join(", ")}` : ""}`);
+  }
+  if (rows.length > top) out.push(`  … and ${rows.length - top} more (--top n)`);
+  if (!rows.length) out.push("  none");
+  return out;
+}

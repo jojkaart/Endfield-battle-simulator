@@ -14,7 +14,9 @@ const clock = subcommand({
                                           every development log with the owner, then the lateness's spread
                 [--by-damage]             Instead, for a buff no log lists: each instance's end read from its
                                           holder's hits' damage (the last hit that fits only with it, the first
-                                          after that only without it) against the replay's end; --verbose each hit
+                                          after that only without it) against the replay's end, each named by the
+                                          holder's cast it belongs to (kind and skill, or its trigger), then the
+                                          first-off hits by cast kind ("next skill ends it"); --verbose each hit
                 [--assume <id>=<reading>] The check's replay under another reading
 `,
   // --kit-buff, --verbose as zmdlogs' shared ones (other views read them too).

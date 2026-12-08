@@ -27,6 +27,8 @@
 // (the round-58-lock-and-test-tools report point 1): a pass writes
 // scratch/lint-changed.json (bash-guard.ts LINT_PASS_FILE: each changed file's content hash, read before the checks),
 // which the guard reads before a `git commit -- <paths>` of TypeScript files: a file changed since is refused there.
+// Round 62 (the round-61-liino report point 1): a changed kit file's chooses that roll in the log check are printed
+// (`efsim kit <id> --chooses`, choices.ts chooseDecisions: their outcomes' buffs are clocks of the hidden holds).
 //
 // Usage: npm run lint:changed [-- <base-ref>]      (exit code: ESLint's, else the registry tests'; 0 when nothing changed)
 
@@ -222,6 +224,29 @@ function linesAdded(base: string, file: string): string[] {
     .map((l) => l.slice(1));
 }
 
+/** The changed kit files' ids (an operator's or an equipment kit's: the file's name). */
+export function changedKitIds(changed: readonly string[]): string[] {
+  return changed.filter((f) => /^packages\/data\/kits\/(operators|equipment)\/[^/]+\.json$/.test(f) && existsSync(join(ROOT, f))).map((f) => f.slice(f.lastIndexOf("/") + 1, -".json".length));
+}
+
+/** The changed kits' chooses that roll in the log check (`efsim kit <id> --chooses` lines with "rolls"), and how many the log decides. */
+export function rollingChooses(changed: readonly string[]): string[] {
+  const out: string[] = [];
+  let decided = 0;
+  for (const id of changedKitIds(changed)) {
+    const r = spawnSync(process.execPath, [join(ROOT, "packages/cli/src/main.ts"), "kit", id, "--chooses"], { cwd: ROOT, encoding: "utf8" });
+    if (r.status !== 0) {
+      out.push(`lint:changed: efsim kit ${id} --chooses failed: ${(r.stderr || r.stdout).trim().split("\n")[0] ?? ""}`);
+      continue;
+    }
+    for (const line of r.stdout.split("\n").filter((l) => l.startsWith(`${id} `))) {
+      if (line.includes(": rolls in the log check")) out.push(`lint:changed: a choose that rolls: ${line}`);
+      else decided++;
+    }
+  }
+  return out.length || decided ? [...out, ...(decided ? [`lint:changed: ${decided} choose(s) of the changed kits the log decides (efsim kit <id> --chooses)`] : [])] : [];
+}
+
 function main(argv: string[]): number {
   // Hashed before the checks run: a file edited meanwhile no longer matches its record (round 60, the
   // round-58-lock-and-test-tools report point 1).
@@ -235,6 +260,10 @@ function main(argv: string[]): number {
   if (changed.some((f) => f.startsWith("packages/data/kits/") && f.endsWith(".json"))) {
     const report = kitApplierReport(argv[0] ?? "main");
     process.stdout.write(report.length ? `${report.join("\n")}\n` : "lint:changed: kit files changed; no game buff's appliers did (scripts/kit-appliers.ts)\n");
+    // Round 62 (the round-61-liino report point 1): a changed kit's chooses that roll in the log check (its outcomes'
+    // buffs clocks of the hidden holds: 22 logs moved by a new tick choose before a word said so), from `efsim kit
+    // <id> --chooses` (choices.ts chooseDecisions).
+    for (const line of rollingChooses(changed)) process.stdout.write(`${line}\n`);
     // Round 54 (the round-53-combo-windows report point 1): a kit trigger's window or event feeds the examples, which
     // only smoke played, an hour into the lock's queue: they play here, in seconds.
     process.stdout.write("lint:changed: kit files changed: node scripts/smoke.ts --examples (every example played, seconds)\n");

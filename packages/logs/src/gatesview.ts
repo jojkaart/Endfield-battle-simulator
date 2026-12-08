@@ -14,11 +14,11 @@
 // The view adds the combo windows the replay opened that no logged press of the operator's combo used (the window
 // history, BuffReplay.windowHistory: round 54, the backlog-after-round-52 point 2, in place of the window traces).
 
-import { allActions, FPS, iconQueue, secondsOf, windowCombos, windowKey, type GameData, type QueueContext, type TriggerRefusal, type WatchedFiring } from "@efsim/engine";
+import { allActions, FPS, iconQueue, secondsOf, windowCombos, windowKey, type GameData, type QueueContext, type TriggerRefusal, type WatchedFiring, type WindowEvent, type WindowOpener } from "@efsim/engine";
 import type { BuffReplay, MadeCast } from "./buffreplay.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
-import { windowOperator } from "./windowhistory.ts";
+import { openerWords, windowOperator } from "./windowhistory.ts";
 import { sourceWords } from "./replayrecord.ts";
 import { loggedOnHits } from "./loggedevents.ts";
 import { fixtureData } from "./fixturedata.ts";
@@ -99,6 +99,12 @@ export interface GateWindow {
   readonly ready?: number;
   /** The frame of the logged press that used its stretch (`used`), where one did (round 58; absent in a record kept before). */
   readonly pressed?: number;
+  /**
+   * The battle event behind the opening (WindowEvent.event: type, kind, what, operator, forced; round 60), where the
+   * engine recorded one (absent in a record kept before round 62): the views name it (windowhistory.ts openerWords;
+   * the backlog-after-round-60 point 4).
+   */
+  readonly event?: WindowOpener;
 }
 
 /** The other operators' combo icons up at a press, older and newer than its own (GateRow.icons). */
@@ -272,7 +278,7 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
         const source = e.source ? sourceWords(e.source) : e.by !== undefined ? `trigger ${e.by}` : forced ? "forced" : "?";
         const readyAt = combos.length ? replay.stateAt(e.frame - 1)?.readyAt : undefined;
         const ready = readyAt ? Math.min(...combos.map((id) => readyAt[id] ?? 0)) : undefined;
-        windows.push({ log, operator: op, from: e.frame, until: end, source, ...(e.by !== undefined ? { trigger: e.by } : {}), used, ...(w.key !== op ? { key: w.key } : {}), stretch: from, ...(ready !== undefined ? { ready: Math.ceil(ready) } : {}), ...(press ? { pressed: press.frame } : {}) });
+        windows.push({ log, operator: op, from: e.frame, until: end, source, ...(e.by !== undefined ? { trigger: e.by } : {}), used, ...(w.key !== op ? { key: w.key } : {}), stretch: from, ...(ready !== undefined ? { ready: Math.ceil(ready) } : {}), ...(press ? { pressed: press.frame } : {}), ...(e.event ? { event: e.event } : {}) });
       }
     }
   }
@@ -294,6 +300,8 @@ export interface WindowStretch {
   readonly from: number;
   readonly until: number;
   readonly source: string;
+  /** Its first opening's battle event (GateWindow.event), where recorded. */
+  readonly event?: WindowOpener;
   /** Its openings and refreshes (GateWindow each). */
   readonly windows: number;
   readonly used: boolean;
@@ -312,7 +320,7 @@ export function windowStretches(log: GateRows): WindowStretch[] {
     return [...groups.values()]
       .map((ws) => {
         const first = ws.reduce((a, b) => (b.from < a.from ? b : a));
-        return { log: first.log, operator: first.operator, key: first.key ?? first.operator, from: first.from, until: Math.max(...ws.map((w) => w.until)), source: first.source, windows: ws.length, used: ws.some((w) => w.used) };
+        return { log: first.log, operator: first.operator, key: first.key ?? first.operator, from: first.from, until: Math.max(...ws.map((w) => w.until)), source: first.source, ...(first.event ? { event: first.event } : {}), windows: ws.length, used: ws.some((w) => w.used) };
       })
       .sort((a, b) => a.from - b.from);
   }
@@ -331,7 +339,7 @@ export function windowStretches(log: GateRows): WindowStretch[] {
         continue;
       }
       if (cur) out.push({ ...cur, used: pressedIn(cur.from, cur.until) });
-      cur = { log: w.log, operator: op, key, from: w.from, until: w.until, source: w.source, windows: 1 };
+      cur = { log: w.log, operator: op, key, from: w.from, until: w.until, source: w.source, ...(w.event ? { event: w.event } : {}), windows: 1 };
     }
     if (cur) out.push({ ...cur, used: pressedIn(cur.from, cur.until) });
   }
@@ -365,6 +373,7 @@ export function pressOpeners(data: GameData, log: string, fx: LogFixture, operat
   const { replay } = logBuffReplay(data, fx, { ...(assume ? { assume } : {}), ...(refusals.length ? { probe: { refusals } } : {}) });
   const span = Math.round((opts.seconds ?? OPENERS_SECONDS) * FPS);
   const name = (op: string) => data.operators[op]?.name ?? op;
+  const eventOf = (e: Pick<WindowEvent, "event">, op: string) => (e.event ? `, event: ${openerWords(e, name, op)}` : "");
   const out: string[] = [];
   for (const m of replay.made) {
     if (m.cast.unlogged || m.cast.kind !== "combo" || m.window !== null || !ops.includes(m.cast.operator) || m.skillId === null || noWindow(data, m.cast.operator, m.skillId)) continue;
@@ -374,12 +383,12 @@ export function pressOpeners(data: GameData, log: string, fx: LogFixture, operat
     const lines: string[] = [];
     for (const w of replay.windowHistory ?? []) {
       if (w.operator !== op || w.first.kind === "forced") continue;
-      if (inSpan(w.first.frame)) lines.push(`      window: opened at ${s(w.first.frame)} (${w.first.kind}${w.first.by !== undefined ? `, trigger ${w.first.by}` : ""})`);
-      for (const e of w.refreshes) if (inSpan(e.frame)) lines.push(`      window: refreshed at ${s(e.frame)}${e.by !== undefined ? ` (trigger ${e.by})` : ""}`);
+      if (inSpan(w.first.frame)) lines.push(`      window: opened at ${s(w.first.frame)} (${w.first.kind}${w.first.by !== undefined ? `, trigger ${w.first.by}` : ""}${eventOf(w.first, op)})`);
+      for (const e of w.refreshes) if (inSpan(e.frame)) lines.push(`      window: refreshed at ${s(e.frame)}${e.by !== undefined || e.event ? ` (${[...(e.by !== undefined ? [`trigger ${e.by}`] : []), ...(e.event ? [`event: ${openerWords(e, name, op)}`] : [])].join(", ")})` : ""}`);
       for (const e of w.presses) if (inSpan(e.frame)) lines.push(`      window: pressed at ${s(e.frame)} (${short(e.skillId ?? "?")})`);
       if (inSpan(w.end.frame) || (w.end.frame >= m.frame && w.first.frame < m.frame)) lines.push(`      window: the one from ${s(w.end.from)} ${w.end.how === "open" ? "still open" : w.end.how} at ${s(w.end.frame)}`);
     }
-    for (const e of replay.windowEvents ?? []) if (e.kind === "shut" && windowOperator(e.key) === op && inSpan(e.frame)) lines.push(`      window: an event at ${s(e.frame)} kept shut by the cooldown (ready at ${s(e.ready ?? e.frame)}; trigger ${e.by ?? "?"})`);
+    for (const e of replay.windowEvents ?? []) if (e.kind === "shut" && windowOperator(e.key) === op && inSpan(e.frame)) lines.push(`      window: an event at ${s(e.frame)} kept shut by the cooldown (ready at ${s(e.ready ?? e.frame)}; trigger ${e.by ?? "?"}${eventOf(e, op)})`);
     for (const r of replay.triggerRefusals ?? []) {
       if (r.owner !== op || !inSpan(r.frame)) continue;
       lines.push(refusalLine(r, replay.triggerFirings ?? []));
@@ -556,6 +565,22 @@ export function gatesView(data: GameData, logs: readonly GateRows[], opts: { rea
       // Every shut press where operators are named (round 49: the remaining shut presses by opener took a probe), else four.
       const shown = opts.operator?.length ? shut.length : 4;
       lines.push(`  combo: ${combos.length} press(es), ${shut.length} with the window shut${shut.length ? ` (${shut.map((r) => `${r.log} ${s(r.frame)}`).slice(0, shown).join(", ")}${shut.length > shown ? ", …" : ""})` : ""}${ws.length ? `; windows ${runs.length} (stretches; ${ws.length} openings and refreshes), used ${runs.filter((w) => w.used).length}: ${[...bySource].sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `${k} ${v.used}/${v.n}`).join(", ")}` : ""}`);
+      // By the battle event behind each stretch's first opening (who lit it: self or a teammate, and what), where the
+      // records carry it (the backlog-after-round-60 point 4).
+      const byEvent = new Map<string, { n: number; used: number }>();
+      for (const w of runs) {
+        const k = w.event ? (openerWords({ event: w.event }, name, op) as string) : null;
+        if (k === null) continue;
+        const v = byEvent.get(k) ?? { n: 0, used: 0 };
+        v.n++;
+        if (w.used) v.used++;
+        byEvent.set(k, v);
+      }
+      if (byEvent.size) {
+        const shownEvents = opts.operator?.length ? Infinity : 6;
+        const sorted = [...byEvent].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0]));
+        lines.push(`  windows by opening event (used/stretches): ${sorted.slice(0, shownEvents).map(([k, v]) => `${k} ${v.used}/${v.n}`).join(", ")}${sorted.length > shownEvents ? `, … (${sorted.length - shownEvents} more: --operator lists all)` : ""}`);
+      }
       const order = orderLine(combos, name, opts.operator?.length ? Infinity : 4);
       if (order) lines.push(`  ${order}`);
     }
@@ -590,6 +615,8 @@ export interface CooldownStretch {
   readonly last: number;
   readonly ready: number;
   readonly source: string;
+  /** Its last opening's battle event (GateWindow.event), where recorded. */
+  readonly event?: WindowOpener;
   /** The logged press that used it, where one did. */
   readonly pressed?: number;
 }
@@ -627,7 +654,7 @@ export function cooldownStretches(log: GateRows): { readonly stretches: Cooldown
       continue;
     }
     const last = upTo.at(-1) as GateWindow;
-    stretches.push({ log: first.log, operator: first.operator, key: first.key ?? first.operator, from: first.from, last: last.from, ready: last.ready as number, source: first.source, ...(pressed !== undefined ? { pressed } : {}) });
+    stretches.push({ log: first.log, operator: first.operator, key: first.key ?? first.operator, from: first.from, last: last.from, ready: last.ready as number, source: first.source, ...(last.event ? { event: last.event } : {}), ...(pressed !== undefined ? { pressed } : {}) });
   }
   return { stretches: stretches.sort((a, b) => a.from - b.from), after, unread };
 }
@@ -667,7 +694,7 @@ export function windowsInCooldownView(data: Pick<GameData, "operators">, logs: r
     const mine = stretches.filter((x) => x.operator === op);
     lines.push("", `${name(op)}: ${summary(mine)}`);
     if (opts.operator?.length) {
-      for (const x of mine) lines.push(`  ${x.log} ${s(x.from)}${x.key !== op ? ` (${short(x.key.split(">")[1] ?? x.key)})` : ""}: opened ${s(x.last)}${x.last !== x.from ? ` (first ${s(x.from)})` : ""} by ${x.source}, ready ${s(x.ready)} (${s(x.ready - x.last)} s later), ${x.pressed !== undefined ? `pressed ${s(x.pressed)} (${x.pressed < x.ready ? "" : "+"}${s(x.pressed - x.ready)} s against the ready frame)` : "never pressed"}`);
+      for (const x of mine) lines.push(`  ${x.log} ${s(x.from)}${x.key !== op ? ` (${short(x.key.split(">")[1] ?? x.key)})` : ""}: opened ${s(x.last)}${x.last !== x.from ? ` (first ${s(x.from)})` : ""} by ${x.source}${x.event ? ` (event: ${openerWords({ event: x.event }, name, op)})` : ""}, ready ${s(x.ready)} (${s(x.ready - x.last)} s later), ${x.pressed !== undefined ? `pressed ${s(x.pressed)} (${x.pressed < x.ready ? "" : "+"}${s(x.pressed - x.ready)} s against the ready frame)` : "never pressed"}`);
     }
   }
   if (unread) lines.push("", `${unread} stretch(es) kept without a ready frame (records before round 58; --fresh replays their logs) left out.`);
