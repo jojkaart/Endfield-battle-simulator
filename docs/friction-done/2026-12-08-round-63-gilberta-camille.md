@@ -89,3 +89,10 @@ pooled bias −1.16% → −0.06%, development plain 87.2 → 87.3%), plus an op
 - `zmdlogs hits --listed <re>` with its sinces made the cap replacement visible once I knew where to look.
 - `npm run snapshots:update -- --from-measure <dir>` skipped the pending logs' step after a complete measure.
 - team-ab's identity step: a change to the log check alone came back "all teams unchanged" without the seed runs.
+
+## Outcome (round 64)
+
+- 1 (A bias the totals count hid in hits whose verdict was "fallback", which the mismatch probe never reads): done (0001f1d): agent A: the bias's fallback share per kind, and `mismatch-causes --class fallback`
+- 2 (Waiting on locked jobs from a sub-agent: foreground loops time out, and Monitors pile up): done (6b3eea0): agent B: `runstate --where` marks a run gone without an EFSIM-DONE line as STOPPED
+- 3 (A snapshots:update queued before main moved had to be stopped and run again): done (2dd7dae): agent B: premerge and snapshots:update say when main moved; `--stop-if-main-moved`; `premerge --preflight`
+- 4 (The guard's refusal of a commit naming the hold-out verdicts did not say the accepted form): done (2bbcedd): agent B: the guard's refusal of a commit naming a hold-out path gives the quiet form that passes
