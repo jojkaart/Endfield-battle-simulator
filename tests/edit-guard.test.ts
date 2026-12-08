@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chained, commitMessageFile, commitPathspecs, contentHash, guardCopy, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, zmdlogsView } from "../scripts/bash-guard.ts";
+import { chained, commitMessageFile, commitPathspecs, contentHash, guardCopy, KEPT_RECORDS_ENV, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, zmdlogsView } from "../scripts/bash-guard.ts";
 import { cachedWork, cachedWorkLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
 import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
@@ -313,10 +313,10 @@ describe("scripts/bash-guard.ts", () => {
     expect(lockedViewRefusal("efsim zmdlogs totals --all --no-cache", false, kind)).toMatch(/foreground zmdlogs totals/);
     expect(lockedViewRefusal("efsim zmdlogs decisions --all --help", false, kind)).toBeUndefined();
     expect(lockedViewRefusal("EFSIM_NO_TEST_LOCK=1 efsim zmdlogs decisions --all", false, kind)).toBeUndefined();
-    // As the hook: the tool call's run_in_background decides. `--fresh`: without it the hook asks the view's `replays`,
-    // which replays nothing (no lock, no refusal) where measure kept this code's records (round 63: the lead's base
-    // measure made the test fail at the base).
-    const hook = (background: boolean) => spawnSync(process.execPath, [join(import.meta.dirname, "..", "scripts", "bash-guard.ts")], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command: "npm run -s efsim -- zmdlogs decisions --all --fresh", run_in_background: background } }), encoding: "utf8", env: { ...process.env, EFSIM_TEST_LOCK_HELD: "", EFSIM_NO_TEST_LOCK: "" } });
+    // As the hook: the tool call's run_in_background decides. The kept-records question is off (EFSIM_GUARD_KEPT_RECORDS,
+    // round 64): the view's `replays` replays nothing where measure kept this code's records (round 63: the lead's base
+    // measure made the test fail at the base), so a spawn pins it, as it pins the lock's variables.
+    const hook = (background: boolean) => spawnSync(process.execPath, [join(import.meta.dirname, "..", "scripts", "bash-guard.ts")], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command: "npm run -s efsim -- zmdlogs decisions --all", run_in_background: background } }), encoding: "utf8", env: { ...process.env, EFSIM_TEST_LOCK_HELD: "", EFSIM_NO_TEST_LOCK: "", [KEPT_RECORDS_ENV]: "off" } });
     expect(hook(false).status).toBe(2);
     expect(hook(false).stderr).toMatch(/^bash-guard: refused a foreground zmdlogs decisions/);
     expect(hook(true).status).toBe(0);
@@ -353,8 +353,32 @@ describe("scripts/bash-guard.ts", () => {
     expect(await viewLogsLeft("replay", ["--all"])).toBeUndefined();
     expect(await viewLogsLeft("resources", ["--all", "--no-such-option"])).toBeUndefined();
     const hook = (command: string) => spawnSync(process.execPath, [join(import.meta.dirname, "..", "scripts", "bash-guard.ts")], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command } }), encoding: "utf8", env: { ...process.env, EFSIM_TEST_LOCK_HELD: "", EFSIM_NO_TEST_LOCK: "" } });
+    // --kept-from reads no kept record (measured.ts replaysLeft answers 0 for it), so these spawns read no cache.
     expect(hook("npm run -s efsim -- zmdlogs resources --all --operator Arcane --kept-from HEAD").status).toBe(0);
     expect(hook("npm run -s efsim -- zmdlogs decisions --all --kept-from HEAD > scratch/x.log").status).toBe(0);
+  });
+
+  // Round 64 (the round-63-laevatain-wulfgard report point 1): both answers of the kept-records question, from a stubbed
+  // `replays` rather than the machine's kept records, and the switch that leaves the question out.
+  it("judges a kept-records view by a stubbed replays answer, and by --all alone with the switch off", async () => {
+    const kind: Parameters<typeof lockedViewRefusal>[2] = (o) => viewLockKind({ ...o, replaying: REPLAYING.has(o.sub), env: { ...o.env, EFSIM_NO_TEST_LOCK: "", EFSIM_TEST_LOCK_HELD: "" } });
+    const command = "npm run -s efsim -- zmdlogs decisions --all";
+    const judged = async (left: number) => {
+      const got = await viewLogsLeft("decisions", ["--all"], [{ name: "decisions", replays: async () => left }]);
+      expect(got).toBe(left);
+      return lockedViewRefusal(command, false, (o) => viewLockKind({ ...o, replaying: REPLAYING.has(o.sub), left: got, env: { ...o.env, EFSIM_NO_TEST_LOCK: "", EFSIM_TEST_LOCK_HELD: "" } }));
+    };
+    expect(await judged(0)).toBeUndefined();
+    expect(await judged(40)).toMatch(/^a foreground zmdlogs decisions that takes the test lock/);
+    expect(lockedViewRefusal(command, false, kind)).toMatch(/^a foreground zmdlogs decisions that takes the test lock/);
+    const was = process.env[KEPT_RECORDS_ENV];
+    process.env[KEPT_RECORDS_ENV] = "off";
+    try {
+      expect(await viewLogsLeft("decisions", ["--all"], [{ name: "decisions", replays: async () => 0 }])).toBeUndefined();
+    } finally {
+      if (was === undefined) Reflect.deleteProperty(process.env, KEPT_RECORDS_ENV);
+      else process.env[KEPT_RECORDS_ENV] = was;
+    }
   });
 
   // Round 50 (the round-49-mismatched-kits report point 4): a cached view's replays past 2 min, refused in the foreground.

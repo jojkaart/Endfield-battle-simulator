@@ -43,7 +43,8 @@
 // CACHED_FOREGROUND_MINUTES to replay (cachedWork), the estimate in the message. Round 62 (the round-61-arcane report
 // point 3): a view reading measure's kept records (resources, decisions, gates: its module's `replays`) is judged by
 // the logs `replays` says it still replays, as zmdlogs.ts judges it (viewLogsLeft, viewLockKind's `left`), so
-// `--all --kept-from <ref>` or records kept at this code run in the foreground.
+// `--all --kept-from <ref>` or records kept at this code run in the foreground. Round 64 (the round-63-laevatain-wulfgard
+// report point 1): EFSIM_GUARD_KEPT_RECORDS=off leaves that question out (judged by --all alone), for a test's spawn.
 //
 // And the history of tests/slow/pending-costs.json (round 52, the round-50-tools report point 1): the file keys a
 // hold-out by a hash since 12a7f86, but that commit's removed lines and every earlier version name hold-outs beside
@@ -60,6 +61,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { printHelp } from "./usage.ts";
+import type { Subcommand } from "../packages/cli/src/commands/zmdlogs/subcommand.ts";
 
 const SAFE = "Write the text with the Write tool into scratch/ and run that file with one plain command (node scratch/x.ts, python3 -I scratch/x.py); text replacements: node scripts/edit.ts <edits file> (its header has the format). CLAUDE.md, \"Worktrees and sub-agents\".";
 
@@ -370,6 +372,9 @@ export function lockedViewRefusal(command: string, background: boolean, lockKind
   return `a foreground zmdlogs ${v.sub} that takes the test lock (a replay per log over --all or more than ten fixtures: packages/cli viewlock.ts): it waits in the lock's queue, and the Bash call times out at 2 min. Run the same command with the Bash tool's run_in_background, its output to a new file under scratch/ (CLAUDE.md, "Long runs"), or name at most ten fixtures.`;
 }
 
+/** The environment switch that turns viewLogsLeft's kept-records question off (`off`): a test's guard spawn sets it. */
+export const KEPT_RECORDS_ENV = "EFSIM_GUARD_KEPT_RECORDS";
+
 /** viewlock.ts CACHED_FOREGROUND_MINUTES (not imported: the guard loads the CLI only for a view with --all or many fixtures). */
 const CACHED_MINUTES = 2;
 
@@ -379,9 +384,13 @@ const CACHED_MINUTES = 2;
  * no lock, yet the guard refused it by --all); undefined for a view without `replays` or arguments the CLI's parse
  * refuses (the CLI then fails on its own, and the guard judges by --all).
  */
-export async function viewLogsLeft(sub: string, args: readonly string[]): Promise<number | undefined> {
+export async function viewLogsLeft(sub: string, args: readonly string[], subcommands?: readonly Pick<Subcommand, "name" | "replays">[]): Promise<number | undefined> {
+  // Round 64 (the round-63-laevatain-wulfgard report point 1): EFSIM_GUARD_KEPT_RECORDS=off leaves the question out,
+  // the view judged by --all alone, so a test spawning the guard doesn't read the machine's kept records (a round's
+  // base measure kept them and the test failed at the base). A test of the question stubs `subcommands`' replays.
+  if (process.env[KEPT_RECORDS_ENV] === "off") return undefined;
   const [{ default: zmdlogs }, { SUBCOMMANDS }, { commandOptions, withDeclaredNegatives }, { GLOBAL_OPTIONS }] = await Promise.all([import("../packages/cli/src/commands/zmdlogs.ts"), import("../packages/cli/src/commands/zmdlogs/index.ts"), import("../packages/cli/src/command.ts"), import("../packages/cli/src/commands/shared.ts")]);
-  const own = SUBCOMMANDS.find((s) => s.name === sub);
+  const own = (subcommands ?? SUBCOMMANDS).find((s) => s.name === sub);
   if (!own?.replays) return undefined;
   try {
     const options = commandOptions(zmdlogs, GLOBAL_OPTIONS, sub);
