@@ -858,7 +858,15 @@ operator's stops out), `clocks --breaks`, `casts --event-lags --all`
 (each operator's event lag by skill kind: check before calling a press
 late), `replay <fixture> --trace-trigger <spec> --against-starts <buff>`
 (a trigger's firings against the log's starts of its buff; a replay-only
-firing inside a logged run: "refresh fits" or "not kept"); which view
+firing inside a logged run: "refresh fits" or "not kept"), `zmdlogs
+unaided <fixture…|--all>` (the check's replay's presses played as a
+simulation, each no earlier than its logged frame, everything else the
+engine's: per press the gate that held or dropped it, a held combo's
+opener on the check's side, per fight and operator the damage against
+the log's beside the check's bias; `--strict` drops a short ultimate
+the default tops up; round 65: −35% a fight where the check's bias is
+within ±2.3%, docs/open-problems.md "The unaided simulation of the
+logs"); which view
 answers a question: `zmdlogs which "<question>"` (the views, scripts/
 and scripts/probes/); `zmdlogs events
 <regex> [fixture…] [--gap ms] [--listed <re>]` (a logged event's hits
