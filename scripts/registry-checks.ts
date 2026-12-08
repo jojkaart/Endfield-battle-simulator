@@ -132,6 +132,13 @@ export const REGISTRY_CHECKS: readonly RegistryCheck[] = [
     test: "tests/kit-edit.test.ts",
     names: ".",
   },
+  // Round 66 (the round-64-measure-identity-friction report point 3): measure.ts's importers' "Also imported by"
+  // comments, read from every script's text; test-inputs.ts unregisteredScan names a test listing scripts/ since.
+  {
+    files: ["scripts/"],
+    test: "tests/measure-importers.test.ts",
+    names: ".",
+  },
   {
     files: ["packages/cli/src/commands/zmdlogs/"],
     test: "tests/zmdlogs-move.test.ts",

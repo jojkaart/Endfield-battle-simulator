@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VitestReport } from "../scripts/premerge.ts";
 import { describe, expect, it } from "vitest";
-import { changedLines, keyReach, keyReasons, NOT_SCANS, registeredScan, SCAN_LISTS, SCAN_PACKAGES_FOLDER, snapshotListing, snapshotReads, unregisteredScan, type InputKey } from "../scripts/test-inputs.ts";
+import { changedLines, keyReach, keyReasons, NOT_SCANS, registeredScan, SCAN_FOLDER_LITERALS, SCAN_LISTS, snapshotListing, snapshotReads, unregisteredScan, type InputKey } from "../scripts/test-inputs.ts";
 import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namesWord, pathReaders, relatedTests, runCommands, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, type Tree } from "../scripts/test-inputs.ts";
 import { REGISTRY_CHECKS, registryChecks } from "../scripts/registry-checks.ts";
 import { exampleReadersOf, failedFiles, inSmoke, keptMovedLines, keptMoves, movedFromLines, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
@@ -387,18 +387,19 @@ describe("smoke: the logs a kept measure of its code moved (keptMoves)", () => {
 describe("the source-scan tests' registry (registry-checks.ts REGISTRY_CHECKS, test-inputs.ts SOURCE_SCANS)", () => {
   // The match itself (SCAN_LISTS, SCAN_PACKAGES_FOLDER, NOT_SCANS) is scripts/test-inputs.ts's since round 64 (the
   // round-62-guards-paperwork report point 2): lint:changed runs it on each changed test file (unregisteredScan).
-  it("registers every test that lists a packages/ folder and reads it as text, with the tree it reads", () => {
+  it("registers every test that lists a packages/ or scripts/ folder and reads it as text, with the tree it reads", () => {
     const root = join(import.meta.dirname, "..");
     const tests = [...readdirSync(join(root, "tests")).map((f) => `tests/${f}`), ...readdirSync(join(root, "tests/slow")).map((f) => `tests/slow/${f}`)].filter((f) => f.endsWith(".test.ts")).sort();
-    const scans = tests.filter((f) => {
-      const text = readFileSync(join(root, f), "utf8");
-      return SCAN_LISTS.test(text) && SCAN_PACKAGES_FOLDER.test(text);
-    });
-    expect(scans.length).toBeGreaterThan(8);
+    const texts = new Map(tests.map((f) => [f, readFileSync(join(root, f), "utf8")]));
+    const scansOf = (re: RegExp) => tests.filter((f) => SCAN_LISTS.test(texts.get(f) as string) && re.test(texts.get(f) as string));
+    const [packages, scripts] = SCAN_FOLDER_LITERALS.map((s) => scansOf(s.re));
+    expect(packages?.length).toBeGreaterThan(8);
+    expect(scripts).toEqual(expect.arrayContaining(["tests/measure-importers.test.ts", "tests/script-help.test.ts"]));
     // A whole-file or `scan` entry (SOURCE_SCANS), or one run for a file added there (lead-files' family check).
-    const unregistered = scans.filter((f) => !NOT_SCANS[f] && !registeredScan(f));
-    expect(unregistered, "a test that lists a packages/ folder and reads its files: add it to scripts/registry-checks.ts REGISTRY_CHECKS with the trees it reads (names \".\", or `scan: true` beside a test name), so lint:changed and test-inputs.ts --related run it on a change there; or to scripts/test-inputs.ts NOT_SCANS with why").toEqual([]);
-    expect(Object.keys(NOT_SCANS).filter((f) => !scans.includes(f)), "a NOT_SCANS entry that no longer lists a packages/ folder").toEqual([]);
+    const unregistered = SCAN_FOLDER_LITERALS.flatMap((s) => scansOf(s.re).filter((f) => !NOT_SCANS[f] && !registeredScan(f, undefined, undefined, s.top)).map((f) => `${f} (${s.top}/)`));
+    expect(unregistered, "a test that lists a packages/ or scripts/ folder and reads its files: add it to scripts/registry-checks.ts REGISTRY_CHECKS with the trees it reads (names \".\", or `scan: true` beside a test name), so lint:changed and test-inputs.ts --related run it on a change there; or to scripts/test-inputs.ts NOT_SCANS with why").toEqual([]);
+    const all = new Set(SCAN_FOLDER_LITERALS.flatMap((s) => scansOf(s.re)));
+    expect(Object.keys(NOT_SCANS).filter((f) => !all.has(f)), "a NOT_SCANS entry that no longer lists a packages/ or scripts/ folder").toEqual([]);
   });
 
   it("names the lines of an unregistered scan in a changed test file, as lint:changed prints it", () => {
@@ -407,6 +408,11 @@ describe("the source-scan tests' registry (registry-checks.ts REGISTRY_CHECKS, t
     expect(unregisteredScan("tests/new.test.ts", fake.replace("\"packages/logs\"", "\"packages/logs/x.ts\""))).toBeUndefined();
     expect(unregisteredScan("tests/stops-source.test.ts", fake)).toBeUndefined();
     expect(unregisteredScan("tests/test-inputs.test.ts", fake)).toBeUndefined();
+    // A scripts/ folder too (round 66): registered for packages/ only isn't registered for it.
+    const scripts = fake.replace("\"packages/logs\"", "\"scripts\"");
+    expect(unregisteredScan("tests/new.test.ts", scripts)).toMatch(/names a scripts\/ folder \(tests\/new\.test\.ts:3: /);
+    expect(unregisteredScan("tests/stops-source.test.ts", scripts)).toMatch(/names a scripts\/ folder/);
+    expect(unregisteredScan("tests/measure-importers.test.ts", scripts)).toBeUndefined();
   });
 
   it("runs the scan of a changed tree, and keys the scan test by it", () => {
