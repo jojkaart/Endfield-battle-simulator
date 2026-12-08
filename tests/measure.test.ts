@@ -9,9 +9,9 @@ import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
 import { errorText, folderRecords, holdsMovedLines, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, variantWorkLine } from "../scripts/measure.ts";
 import type { EntryAnswer } from "../scripts/measure-worker.ts";
-import { defaultReference, exportedNames, extraJobsOf, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, shutPressesOf, shutPressLines, SHUT_PRESSES_LISTED, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
+import { defaultReference, exportedNames, extraJobsOf, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, olderIconLines, olderIconsOf, shutPressesOf, shutPressLines, SHUT_PRESSES_LISTED, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
-import { gateRowKey } from "@efsim/logs";
+import { gateRowKey, type OlderWhy } from "@efsim/logs";
 
 const keys = ["zmdlogs-aaaa11112222.json", "pending/zmdlogs-bbbb11112222.json", "pending/zmdlogs-bbbc11112222.json", "holdout/zmdlogs-cccc11112222.json"];
 const holdouts = new Set(["zmdlogs-cccc11112222"]);
@@ -176,10 +176,20 @@ describe("measure's totals by where the error lives", () => {
     const after = new Map([["pending/zmdlogs-bbbb11112222.json", g(1)], ["holdout/zmdlogs-cccc11112222.json", g(2)], ["holdout/zmdlogs-cccd11112222.json", g(0)]]);
     const before = new Map([["pending/zmdlogs-bbbb11112222.json", g(3)], ["holdout/zmdlogs-cccc11112222.json", g(2)], ["holdout/zmdlogs-cccd11112222.json", g(2)]]);
     const lines = gatesLines(after, split, before, "base x");
-    expect(lines[1]).toBe("  development (1 fight(s)): lock basic 3/10 → 1/10, combo 0/2 → 0/2; cooldown 1/4 → 1/4; combo window shut 1/2 → 0/2");
-    expect(lines[2]).toBe("  holdout (2 fight(s)): lock basic 4/20 → 2/20, combo 0/4 → 0/4; cooldown 2/8 → 2/8; combo window shut 2/4 → 1/4");
+    expect(lines[1]).toBe("  development (1 fight(s)): lock basic 3/10 → 1/10, combo 0/2 → 0/2; cooldown early 1/4 → 1/4; combo window shut 1/2 → 0/2");
+    expect(lines[2]).toBe("  holdout (2 fight(s)): lock basic 4/20 → 2/20, combo 0/4 → 0/4; cooldown early 2/8 → 2/8; combo window shut 2/4 → 1/4");
+    // Round 60 (the round-59-combo-windows report point 1): the presses with an older icon up by class, summed.
+    const o = (x: ReturnType<typeof g>, older: { n: number } & Record<string, number>) => ({ ...x, gates: { ...x.gates, older } });
+    const withOlder = new Map([["pending/zmdlogs-bbbb11112222.json", o(g(1), { n: 3, "slow-down": 1, other: 2 })], ["holdout/zmdlogs-cccc11112222.json", o(g(2), { n: 2, cooldown: 2 })], ["holdout/zmdlogs-cccd11112222.json", o(g(0), { n: 1, pressed: 1 })]]);
+    const olderLines = gatesLines(withOlder, split, withOlder, "base x");
+    expect(olderLines[1]).toMatch(/; older icon up 3 → 3 \(inside one slow-down 1 → 1, other 2 → 2\)$/);
+    expect(olderLines[2]).toMatch(/; older icon up 3 → 3 \(a pressed window's 1 → 1, opened inside its cooldown 2 → 2\)$/);
     expect(lines.join("\n")).not.toMatch(/cccc|cccd/);
     expect(gatesLines(new Map([["pending/zmdlogs-bbbb11112222.json", { error: 0, matched: 0, replayOnly: 0, logOnly: 0 }]]), split)).toEqual([]);
+    // Round 60 (the round-59-combo-windows report point 8): a variant section names its after side, not "measured".
+    expect(lines[0]).toMatch(/, base x → measured:$/);
+    expect(gatesLines(after, split, before, "the plain tree", "variant 1 (a=b)")[0]).toMatch(/, the plain tree → variant 1 \(a=b\):$/);
+    expect(rerolledLines([{ key: "pending/zmdlogs-bbbb11112222.json", ref: { n: 1, hash: "a" }, now: { n: 1, hash: "b" } }], [], "the plain tree", "variant 2 (c=d)")[0]).toMatch(/the plain tree → variant 2 \(c=d\):$/);
   });
 
   // Round 56 (the round-55-typhoeus-team report point 6): which development presses a change turned shut or open, from
@@ -208,6 +218,14 @@ describe("measure's totals by where the error lives", () => {
     ]);
     expect(shutPressLines(after, undefined, split)).toEqual([]);
     expect(shutPressLines(before, before, split)).toEqual([]);
+    // Round 60 (the round-59-combo-windows report point 1): the older icons by class and operator, from the rows' why.
+    const icons = (older: string[], why: OlderWhy[]) => ({ icons: { older, newer: [], why } });
+    expect(olderIconsOf({ gates: [icons(["chr_0035_liino", "chr_0034_typhoea"], ["other", "cooldown"]), icons(["chr_0035_liino"], ["slow-down"]), {}] })).toEqual(["other:chr_0035_liino", "slow-down:chr_0035_liino"]);
+    expect(olderIconsOf({ gates: [{ icons: { older: ["chr_0035_liino"], newer: [] } }] })).toBeUndefined();
+    const was = new Map([[D, ["other:chr_0035_liino", "other:chr_0035_liino", "cooldown:chr_0034_typhoea"]], [H, ["other:chr_0035_liino"]]]);
+    const now = new Map([[D, ["other:chr_0035_liino", "cooldown:chr_0034_typhoea"]], [H, []]]);
+    expect(olderIconLines(now, was, split, new Map([["chr_0035_liino", "Liino"]]), "the plain tree", "variant 1 (x=y)")).toEqual(["  development older icons up at a press, by class and the older icon's operator (the plain tree → variant 1 (x=y), the ones that moved, from the logs' kept gates records): other Liino 2 → 1"]);
+    expect(olderIconLines(was, was, split)).toEqual([]);
     const many = new Map([[D, Array.from({ length: SHUT_PRESSES_LISTED + 3 }, (_, i) => `chr_0034_typhoea@${i * 30}`)]]);
     const lines = shutPressLines(many, new Map([[D, []]]), split, names);
     expect(lines[0]).toMatch(/: 23 shut, 0 open; the first 20:$/);

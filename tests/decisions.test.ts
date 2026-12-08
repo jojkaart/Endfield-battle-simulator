@@ -193,5 +193,13 @@ describe("zmdlogs decisions --kind / --counts", () => {
     const counts = decisionsView(data, logs, { counts: true });
     expect(counts.split("\n").filter((l) => /^ {4}\d/.test(l))).toEqual([]);
     expect(table(counts)).toBe(table(all));
+    // Round 60 (the round-59-cooldowns report point 3): a log's kept lines (measure's MeasuredRecords.decisions) are
+    // read instead of a replay, under the default readings only.
+    const kept: DecisionLine[] = [{ t: 1000, kind: "COOLDOWN", operator: "chr_0016_laevat", text: "kept line" }];
+    const progress: string[] = [];
+    const read = decisionsView(data, logs, { kept: new Map([["3f78", kept]]), progress: (l) => progress.push(l) });
+    expect(read).toMatch(/^ {5}1\.00 {2}COOLDOWN kept line$/m);
+    expect(table(read)).toBe("Per kind:\n  COOLDOWN 1 in 1 log(s)");
+    expect(progress).toEqual([]);
   });
 });

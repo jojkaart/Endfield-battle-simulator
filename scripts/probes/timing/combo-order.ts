@@ -15,12 +15,20 @@
 // inside one combo's slow-down, and the log's cast events put the older first in 27 of 28 such pairs that have both),
 // "opened inside its cooldown" (its latest opening came while its combo was on cooldown: combo-window-cooldown
 // `trigger`), or "other". A windowless combo (Camille's Hunter Pursuit: KitSkill.comboWindow false) sets no ready frame.
-// Run: node scripts/probes/timing/combo-order.ts [--first] [--list] [--assume <id>=<reading>…] [ids…]
-//   (--list: each out-of-order press and each press again from a pressed window; --assume: the replays' readings)
-// Every development log: node scripts/with-lock.ts --name combo-order --kind single node scripts/probes/timing/combo-order.ts
+// Round 60 (the round-59-combo-windows report point 1: two runs of this probe held the lock 819 s and 873 s for counts
+// measure's kept records describe): by default it reads measure's kept gate rows at this code and readings (GateRow.icons
+// and its `why`, gatesview.ts pressIcons: the same classes, plus `pressed`, an older icon that is a window a press ran
+// in, which this probe's replay counts as no icon), or a commit's with --kept-from, and replays only the logs measure
+// kept none for (gateRows); --fresh replays every log with the full tally below. Both end with each class split by the
+// older icon's operator.
+// Run: node scripts/probes/timing/combo-order.ts [--fresh [--first]] [--kept-from <ref>] [--list] [--assume <id>=<reading>…] [ids…]
+//   (--list: each out-of-order press (and with --fresh each press again from a pressed window); --assume: the
+//   readings; --first (--fresh only): icons by their stretch's first opening)
+// Every development log after `npm run measure`: seconds, no lock. Replaying them (--fresh, or no measure at this code):
+//   node scripts/with-lock.ts --name combo-order --kind single node scripts/probes/timing/combo-order.ts --fresh
 // The hold-outs aren't read.
 import { loadGameData } from "@efsim/data";
-import { devFixtures, fixtureData, logBuffReplay, worldFramesBetween, type WindowStretchRecord } from "@efsim/logs";
+import { devFixtures, fixtureData, gateRows, keptElsewhere, keptElsewhereHint, keptLine, keptRecords, leastExplained, logBuffReplay, OLDER_WHY, SAME_SLOWDOWN, worldFramesBetween, type GateRow, type WindowStretchRecord } from "@efsim/logs";
 import { secondsOf, windowCombos, windowKey } from "@efsim/engine";
 import { printHelp } from "../../usage.ts";
 
@@ -29,12 +37,77 @@ if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 const args = process.argv.slice(2);
 const first = args.includes("--first");
 const list = args.includes("--list");
+const fresh = args.includes("--fresh");
+const keptFrom = args.includes("--kept-from") ? args[args.indexOf("--kept-from") + 1] : undefined;
 const assume = Object.fromEntries(args.flatMap((a, i) => (args[i - 1] === "--assume" ? [a.split("=") as [string, string]] : [])));
-const ids = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--assume");
+const ids = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--assume" && args[i - 1] !== "--kept-from");
+if (first && !fresh) throw new Error("combo-order: --first orders the icons by their stretch's first opening, which the kept rows don't: add --fresh");
+if (fresh && keptFrom !== undefined) throw new Error("combo-order: --fresh replays at this code, --kept-from reads a commit's kept rows: one or the other");
 const data = loadGameData();
 const s = (f: number) => secondsOf(f).toFixed(2);
-/** Two presses at most this many world frames apart are inside one combo's slow-down (its plateau runs at 0.01). */
-const SAME_SLOWDOWN = 3;
+const nameOf = (op: string) => data.operators[op]?.name ?? op;
+/** The words of a class (gatesview.ts OlderWhy) as this probe has always printed them. */
+const WHY_WORDS: Readonly<Record<string, string>> = { pressed: "a window a press ran in (no icon in --fresh's count)", "slow-down": "inside this press's slow-down", cooldown: "opened inside its cooldown", other: "other" };
+/** Each class's older icons by operator (a press counts each older icon of its least explained class). */
+const byOperator = new Map<string, Map<string, number>>();
+const countOlder = (why: string, ops: readonly string[]) => {
+  const m = byOperator.get(why) ?? new Map<string, number>();
+  for (const op of ops) m.set(op, (m.get(op) ?? 0) + 1);
+  byOperator.set(why, m);
+};
+const operatorLines = () => [
+  "By class, the older icons' operators (each older icon of a press's least explained class):",
+  ...[...byOperator].map(([why, m]) => `  ${WHY_WORDS[why] ?? why}: ${[...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([op, n]) => `${nameOf(op)} ${n}`).join(", ")}`),
+];
+
+if (!fresh) {
+  // The kept gate rows (measure's records), the logs measure kept none for replayed (none with --kept-from).
+  const logs = devFixtures(ids.length ? { ids } : {});
+  const files = logs.map((d) => d.file);
+  const { kept } = keptRecords("gates", files, assume, keptFrom !== undefined ? { from: keptFrom } : {});
+  process.stderr.write(`${keptLine("combo-order", kept.size, files.length, keptFrom)}\n`);
+  if (keptFrom === undefined && kept.size < files.length) {
+    const hint = keptElsewhereHint("combo-order", keptElsewhere("gates", files, assume), files.length);
+    if (hint) process.stderr.write(`${hint}\n`);
+  }
+  const tally = { presses: 0, older: 0, unclassed: 0, ...Object.fromEntries(OLDER_WHY.map((w) => [w, 0])) } as Record<string, number>;
+  const lines: string[] = [];
+  for (const { file, short, fx } of logs) {
+    let rows: readonly GateRow[] | undefined = kept.get(file);
+    if (!rows) {
+      if (keptFrom !== undefined) continue;
+      process.stderr.write(`combo-order ${short}: replayed (no kept rows)\n`);
+      rows = gateRows(data, short, fx, Object.keys(assume).length ? { assume } : {}).rows;
+    }
+    for (const r of rows) {
+      if (r.kind !== "combo" || r.window !== true) continue;
+      tally["presses"] = (tally["presses"] ?? 0) + 1;
+      if (!r.icons?.older.length) continue;
+      tally["older"] = (tally["older"] ?? 0) + 1;
+      const why = leastExplained(r.icons);
+      if (!why) {
+        tally["unclassed"] = (tally["unclassed"] ?? 0) + 1;
+        continue;
+      }
+      tally[why] = (tally[why] ?? 0) + 1;
+      countOlder(why, r.icons.older.filter((_, i) => r.icons?.why?.[i] === why));
+      if (list) lines.push(`${short} ${s(r.frame)} ${nameOf(r.operator)}; older: ${r.icons.older.map((op, i) => `${nameOf(op)} (${WHY_WORDS[r.icons?.why?.[i] ?? ""] ?? "unclassed"})`).join(", ")}${r.icons.newer.length ? `; newer: ${r.icons.newer.map(nameOf).join(", ")}` : ""}`);
+    }
+  }
+  if (list) process.stdout.write(`${lines.join("\n")}\n`);
+  const counted = (tally["older"] ?? 0) - (tally["pressed"] ?? 0);
+  process.stdout.write(
+    [
+      `Combo presses with their window open over the development logs, from measure's kept gate rows (GateRow.icons: the engine's icon queue, latest opening or refresh, no earlier than the cooldown's end${Object.keys(assume).length ? `; under ${JSON.stringify(assume)}` : ""}):`,
+      `  presses: ${tally["presses"]}`,
+      `  with an older icon up: ${tally["older"]} (${counted} without the presses whose older icons are all windows a press ran in: --fresh's "with an older icon up")`,
+      ...OLDER_WHY.map((w) => `    by the least explained older icon: ${WHY_WORDS[w]}: ${tally[w]}`),
+      ...(tally["unclassed"] ? [`    unclassed (rows kept before round 60: --fresh, or measure again): ${tally["unclassed"]}`] : []),
+      ...operatorLines(),
+    ].join("\n") + "\n",
+  );
+  process.exit(0);
+}
 
 /** A window at a press: its latest opening at or before it, its stretch's first opening, and its stretch. */
 interface Win {
@@ -110,7 +183,9 @@ for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
       return { k, w, later, fate, why, world };
     });
     const whyOrder = ["inside this press's slow-down", "opened inside its cooldown", "other"];
-    if (fates.length) bump(`  by the least explained older icon: ${fates.map((f) => f.why).sort((a, b) => whyOrder.indexOf(a) - whyOrder.indexOf(b)).at(-1)}`);
+    const least = fates.map((f) => f.why).sort((a, b) => whyOrder.indexOf(a) - whyOrder.indexOf(b)).at(-1);
+    if (fates.length) bump(`  by the least explained older icon: ${least}`);
+    if (least !== undefined) countOlder(OLDER_WHY[whyOrder.indexOf(least) + 1] as string, fates.filter((f) => f.why === least).map((f) => opOf(f.k)));
     if (fates.some((f) => f.fate === "pressed later, no refresh between")) bump("  older one pressed later, no refresh between");
     else if (fates.some((f) => f.fate === "pressed later after a refresh")) bump("  older one pressed later after a refresh");
     else if (fates.length) bump("  older ones never pressed");
@@ -125,3 +200,4 @@ for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
 if (list) process.stdout.write(`${lines.join("\n")}\n`);
 process.stdout.write(`Combo presses over the development logs (icons ordered by ${first ? "their stretch's first opening" : "their latest opening or refresh"}, no earlier than the cooldown's end${Object.keys(assume).length ? `; under ${JSON.stringify(assume)}` : ""}):\n`);
 for (const [k, v] of Object.entries(tally)) process.stdout.write(`  ${k}: ${v}\n`);
+process.stdout.write(`${operatorLines().join("\n")}\n`);

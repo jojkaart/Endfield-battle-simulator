@@ -22,6 +22,7 @@ import { windowOperator } from "./windowhistory.ts";
 import { sourceWords } from "./replayrecord.ts";
 import { loggedOnHits } from "./loggedevents.ts";
 import { fixtureData } from "./fixturedata.ts";
+import { worldFramesBetween } from "./replayclock.ts";
 
 /**
  * A gate row's identity between two trees' records (GateRow.key): its operator and logged frame, which the placement
@@ -104,6 +105,33 @@ export interface GateWindow {
 export interface PressIcons {
   readonly older: readonly string[];
   readonly newer: readonly string[];
+  /**
+   * Why each older icon was up, in `older`'s order (round 60, the round-59-combo-windows report point 1: the classes of
+   * scripts/probes/timing/combo-order.ts, which replayed every log to count them): OLDER_WHY. Absent in a row kept
+   * before round 60, or from a replay without a window history.
+   */
+  readonly why?: readonly OlderWhy[];
+}
+
+/**
+ * Why an older icon was up at a press (PressIcons.why; combo-order.ts's round-57 classes): `pressed`, its window is one
+ * a press already ran in (combo-window-press `kept`: the engine's queue counts it once its combo is ready) or a forced
+ * one, or no stretch of the window history is open there: combo-order.ts counts no icon there; `slow-down`, its combo
+ * pressed within SAME_SLOWDOWN world frames after this press (both presses inside one combo's slow-down, which the
+ * placement can't order); `cooldown`, its window's latest opening came while its combo was on cooldown (its icon placed
+ * at the cooldown's end: combo-window-cooldown `trigger`); `other`, none of these. The order is "least explained" last,
+ * so a press whose older icons are all `pressed` is one combo-order.ts doesn't count.
+ */
+export const OLDER_WHY = ["pressed", "slow-down", "cooldown", "other"] as const;
+export type OlderWhy = (typeof OLDER_WHY)[number];
+
+/** Two presses at most this many world frames apart are inside one combo's slow-down (its plateau runs at 0.01). */
+export const SAME_SLOWDOWN = 3;
+
+/** A press's least explained older icon's class (OLDER_WHY's last of its `why`), or undefined where it has none. */
+export function leastExplained(icons: PressIcons | undefined): OlderWhy | undefined {
+  if (!icons?.why?.length) return undefined;
+  return icons.why.reduce((a, b) => (OLDER_WHY.indexOf(b) > OLDER_WHY.indexOf(a) ? b : a));
 }
 
 /**
@@ -121,16 +149,30 @@ export function queueContextOf(data: Pick<GameData, "kits">, team: readonly stri
  * and cooldowns, engine iconQueue), its own window's availability against the other operators' (a tie in neither
  * list); undefined where its own window was shut or no other icon was up.
  */
-export function pressIcons(qc: QueueContext, replay: Pick<BuffReplay, "stateAt">, operator: string, skillId: string, frame: number): PressIcons | undefined {
+export function pressIcons(qc: QueueContext, replay: Pick<BuffReplay, "stateAt"> & Partial<Pick<BuffReplay, "windowHistory" | "appliedStops">>, operator: string, skillId: string, frame: number): PressIcons | undefined {
   const st = replay.stateAt(frame - 1);
   if (!st) return undefined;
   const icons = iconQueue(qc, st, frame - 1);
   const mine = icons.find((x) => x.key === windowKey(qc, operator, skillId));
   if (!mine) return undefined;
   const others = icons.filter((x) => x.key.split(">")[0] !== operator);
-  const older = others.filter((x) => x.at < mine.at).map((x) => x.key.split(">")[0] as string);
+  const olderIcons = others.filter((x) => x.at < mine.at);
+  const older = olderIcons.map((x) => x.key.split(">")[0] as string);
   const newer = others.filter((x) => x.at > mine.at).map((x) => x.key.split(">")[0] as string);
-  return older.length || newer.length ? { older, newer } : undefined;
+  if (!older.length && !newer.length) return undefined;
+  // Why each older icon was up (OlderWhy), where the replay keeps its window history and its applied stops.
+  const history = replay.windowHistory;
+  const stops = replay.appliedStops;
+  const why = older.length && history && stops ? olderIcons.map((x): OlderWhy => {
+    const stretch = history.find((w) => w.key === x.key && w.first.frame <= frame - 1 && w.end.frame >= frame - 1);
+    if (!stretch || stretch.first.kind === "forced" || stretch.presses.some((p) => p.frame < frame)) return "pressed";
+    const later = stretch.presses.find((p) => p.frame >= frame)?.frame;
+    if (later !== undefined && worldFramesBetween({ appliedStops: stops }, frame, later) <= SAME_SLOWDOWN) return "slow-down";
+    // Its icon's availability (engine queueFrame) past its latest opening: the opening came inside the cooldown.
+    const from = st.comboWindow[x.key]?.from;
+    return from !== undefined && x.at > from ? "cooldown" : "other";
+  }) : undefined;
+  return { older, newer, ...(why ? { why } : {}) };
 }
 
 /**
@@ -412,6 +454,12 @@ export interface GateSummary {
   readonly lock: Readonly<Record<string, { readonly n: number; readonly early: number }>>;
   readonly cooldown: { readonly n: number; readonly early: number };
   readonly windowShut: { readonly n: number; readonly shut: number };
+  /**
+   * The combo presses with an older icon up (GateRow.icons.older), and of them by their least explained older icon's
+   * class (leastExplained: OLDER_WHY, `unknown` a row without `why`); round 60, the round-59-combo-windows report point
+   * 1. Absent in a summary kept before round 60.
+   */
+  readonly older?: { readonly n: number } & Readonly<Record<OlderWhy | "unknown", number>>;
 }
 
 /** The summary of a log's rows (GateSummary). */
@@ -425,10 +473,17 @@ export function gateSummary(rows: readonly GateRow[]): GateSummary {
   }
   const cds = rows.filter((r) => r.cooldown);
   const combos = rows.filter((r) => r.window !== undefined);
+  const older = { n: 0, pressed: 0, "slow-down": 0, cooldown: 0, other: 0, unknown: 0 };
+  for (const r of rows) {
+    if (!r.icons?.older.length) continue;
+    older.n++;
+    older[leastExplained(r.icons) ?? "unknown"]++;
+  }
   return {
     lock,
     cooldown: { n: cds.length, early: cds.filter((r) => (r.cooldown?.slack ?? 0) < EARLY_FRAMES).length },
     windowShut: { n: combos.length, shut: combos.filter((r) => r.window === false).length },
+    older,
   };
 }
 

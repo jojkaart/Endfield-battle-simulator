@@ -6,7 +6,7 @@
 // from the replayed logs only (--fresh: every log's).
 
 import { devFixtures, gateRows, gatesView, OPENERS_SECONDS, pressOpeners, windowsInCooldownView, type GateRows } from "@efsim/logs";
-import { measuredRecords, replaysLeft } from "../../measured.ts";
+import { allSelection, measuredRecords, replaysLeft } from "../../measured.ts";
 import { subcommand } from "./subcommand.ts";
 
 /** The development logs a run reads: the fixtures named or --all, those with every --operator. */
@@ -68,11 +68,11 @@ export default subcommand({
       });
       return [`Shut combo presses and what could have opened their window in the ${seconds} s before (the replay's window history and its openCombo triggers' refusals):`, ...(lines.length ? lines : ["  none: no press of theirs found its window shut"])].join("\n");
     }
-    const from = { fresh: values.fresh, keptFrom };
+    const from = { fresh: values.fresh, keptFrom, all: allSelection(selection.all === true, operators) };
     const { kept, line } = measuredRecords("gates", all.map((d) => d.file), assume, from);
     if (line) progress(line);
     // Each kept log's combo windows (measuredrecords.ts gateWindows: a worker from round 46 on keeps them).
-    const keptWindows = measuredRecords("gateWindows", all.map((d) => d.file), assume, from).kept;
+    const keptWindows = measuredRecords("gateWindows", all.map((d) => d.file), assume, { ...from, quiet: true }).kept;
     // With --kept-from a log that commit's code kept no rows for is left out (keptLine says how many).
     const logs = keptFrom !== undefined ? all.filter((d) => kept.has(d.file)) : all;
     const left = logs.filter((d) => !kept.has(d.file)).length;
