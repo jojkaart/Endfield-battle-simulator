@@ -133,6 +133,8 @@ export interface RulesOptions {
   readonly assumptions?: boolean;
   /** A line of each seed's sustained DPS (PER_SEED_HEAD), for a paired comparison across trees (scripts/team-ab.ts). */
   readonly perSeed?: boolean;
+  /** The report as one JSON line, a RulesRecord, in place of the text (the plain report only: no search or comparison). */
+  readonly json?: boolean;
   /** Worker threads (default: cores less one; 1: none). */
   readonly workers?: number;
   readonly progress?: (line: string) => void;
@@ -261,12 +263,78 @@ function formatEvaluation(data: GameData, e: Evaluation, reaction: number, refer
   return lines;
 }
 
+/** RulesRecord.kind (scripts/team-ab.ts looks for this name in a tree's source: a tree that has it takes `--json`). */
+export const RULES_RECORD_KIND = "rules";
+
+/**
+ * `efsim rules <scenario> <rules.json> --json`: the plain report's numbers as one record (round 62, the
+ * round-60-lock-team-ab-rules report point 1: scripts/team-ab.ts read them from the text with regexes, so each new
+ * number was a new line and a new regex an older tree lacked). Unrounded; the text rounds them.
+ */
+export interface RulesRecord {
+  readonly kind: typeof RULES_RECORD_KIND;
+  readonly file: string;
+  readonly team: readonly string[];
+  readonly controlled: string;
+  readonly seconds: number;
+  readonly reaction: number;
+  readonly firstSeed: number;
+  /** The readings the run plays under (the scenario's `--assume`). */
+  readonly assume: Readonly<Record<string, string>>;
+  readonly code: string;
+  /** Each seed's sustained DPS after the opener at the default delay (expected crits), seeds firstSeed…. */
+  readonly perSeed: readonly number[];
+  readonly sustained: { readonly mean: number; readonly sd: number; readonly min: number; readonly max: number };
+  readonly distribution: Pick<SustainedDistribution, "sd" | "sdDelays" | "sdCrits" | "p5" | "p95">;
+  /** Mean sustained DPS at delay 0 (a bot), the default delay and twice it. */
+  readonly robust: { readonly bot: number; readonly normal: number; readonly slow: number };
+  /** The whole fight's mean damage, its length (s), and the opener's end (s, seed 1). */
+  readonly whole: { readonly total: number; readonly seconds: number; readonly openerEnd: number };
+  /** The first seed's run: damage per minute, presses given up, each rule's fired count, each operator's share. */
+  readonly byMinute: readonly number[];
+  readonly givenUp: number;
+  readonly fired: readonly number[];
+  readonly shares: readonly { readonly operator: string; readonly name: string; readonly share: number }[];
+  /** The scenario's own rotation on the timeline (null: none, or it can't be played) and the rules' mean first 60 s. */
+  readonly reference: { readonly total: number; readonly seconds: number } | null;
+  readonly first60: number;
+  readonly learnability: Learnability;
+}
+
+function rulesRecord(data: GameData, e: Evaluation, o: { file: string; team: readonly string[]; controlled: string; seconds: number; reaction: number; assume: Readonly<Record<string, string>>; reference: { total: number; seconds: number } | null }): RulesRecord {
+  const d = e.distribution;
+  return {
+    kind: RULES_RECORD_KIND,
+    file: o.file,
+    team: o.team,
+    controlled: o.controlled,
+    seconds: o.seconds,
+    reaction: o.reaction,
+    firstSeed: e.firstSeed,
+    assume: o.assume,
+    code: codeProvenance(),
+    perSeed: e.dps,
+    sustained: { mean: mean(e.dps), sd: sd(e.dps), min: Math.min(...e.dps), max: Math.max(...e.dps) },
+    distribution: { sd: d.sd, sdDelays: d.sdDelays, sdCrits: d.sdCrits, p5: d.p5, p95: d.p95 },
+    robust: e.robust,
+    whole: { total: mean(e.totals), seconds: e.run.durationFrames / FPS, openerEnd: e.run.openerEnd / FPS },
+    byMinute: e.run.byMinute,
+    givenUp: e.run.givenUp.length,
+    fired: e.run.fired,
+    shares: Object.entries(e.run.perOperator).sort((a, b) => b[1] - a[1]).map(([operator, dmg]) => ({ operator, name: data.operators[operator]?.name ?? operator, share: dmg / e.run.total })),
+    reference: o.reference,
+    first60: mean(e.first60),
+    learnability: e.learn,
+  };
+}
+
 /** `efsim rules <scenario> <rules.json>`: the list's report; with `compare`, the paired gain of another list; with `assumptions`, whether it holds under the kits' other readings; with `search`, the rule search's Pareto front and best list too. */
 export async function rulesCommand(data: GameData, scenario: TimelineScenario, rawList: RuleList, file: string, options: RulesOptions = {}): Promise<string> {
   const seconds = options.seconds ?? RULES_SECONDS;
   const reaction = options.reactionSeconds ?? POLICY_REACTION_SECONDS;
   const seeds = options.seeds ?? 5;
   const workers = options.workers ?? defaultWorkers();
+  if (options.json && (options.search || options.compare || options.assumptions)) throw new Error("rules --json is the plain report's record: not with --search, --compare or --assumptions");
   const team = scenario.team.map((b) => b.operator);
   const list = resolveRuleList(data, team, rawList);
   const fight: TimelineScenario = rulesFight(scenario, seconds);
@@ -289,6 +357,9 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
   ];
   const firstSeed = options.firstSeed ?? 1;
   const start = await evaluate(data, fight, list, reaction, seeds, workers, firstSeed);
+  if (options.json) {
+    return JSON.stringify(rulesRecord(data, start, { file, team, controlled, seconds, reaction, assume: Object.fromEntries(assumed), reference }));
+  }
   lines.push(...formatEvaluation(data, start, reaction, reference));
   if (noReference) lines.push(noReference);
   if (options.perSeed) lines.push(`${PER_SEED_HEAD}, seeds ${firstSeed}–${firstSeed + seeds - 1}): ${start.dps.map((x) => Math.round(x)).join(" ")}`);

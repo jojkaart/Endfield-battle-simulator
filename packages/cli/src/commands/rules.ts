@@ -44,8 +44,12 @@ export default command({
                 [--assumptions]           Also under each other reading of the team's kits' open assumptions: the
                                           list's DPS and whether --compare's verdict holds or flips there
                 [--workers n]             Worker threads (default: cores less one; 1: none)
-                [--per-seed]              Also a line of each seed's sustained DPS (scripts/team-ab.ts pairs two
-                                          trees' runs by it)
+                [--per-seed]              Also a line of each seed's sustained DPS (an older tree's form; team-ab
+                                          reads --json where a tree has it)
+                [--json]                  The plain report as one JSON line (rules.ts RulesRecord: each seed's
+                                          sustained DPS, the bot and slow runs, the shares, the fired counts, the
+                                          reference); with several lists, a JSON line per case (each start's per-seed
+                                          sustained DPS and the paired change against the first)
                 [--format] [--out file]   Only the list rewritten in the examples' form (operators by name, a bare
                                           do for one press, one rule a line; checked against the team), to stdout or
                                           --out; --search's and --guided's --out write it so too
@@ -90,6 +94,7 @@ export default command({
     assume: { type: "string", multiple: true, default: [] },
     assumptions: { type: "boolean", default: false },
     "per-seed": { type: "boolean", default: false },
+    json: { type: "boolean", default: false },
     format: { type: "boolean", default: false },
     workers: { type: "string" },
     priorities: { type: "boolean", default: false },
@@ -153,6 +158,7 @@ export default command({
         progress: (line) => process.stderr.write(line + "\n"),
       });
     }
+    if (values.json && (values.format || values.guided)) throw new Error(`--json is the report's record: not with --${values.format ? "format" : "guided"}`);
     if (values.format) {
       const team = readScenario(args[0] as string).team.map((b) => b.operator);
       const text = ruleListText(data(), resolveRuleList(data(), team, readRuleList(args[1] as string)));
@@ -209,6 +215,7 @@ export default command({
       ...opt("workers", positive(values.workers, "workers", true)),
       assumptions: values.assumptions,
       perSeed: values["per-seed"],
+      json: values.json,
       progress: (line) => process.stderr.write(line + "\n"),
     });
   },

@@ -9,7 +9,8 @@ import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { advance, apply, createContext, init, kitAssumptions, resolveRuleList, rulesFight, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
-import { orders, readRuleList, ruleListText, rulesCommand, rulesTable } from "../packages/cli/src/rules.ts";
+import { orders, readRuleList, ruleListText, rulesCommand, rulesTable, type RulesRecord } from "../packages/cli/src/rules.ts";
+import { readRules } from "../scripts/team-ab.ts";
 import { guidedOutList, guidedSearch, writeGuided } from "../packages/cli/src/guided.ts";
 import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
 
@@ -78,6 +79,22 @@ describe("efsim rules --compare and --assumptions", () => {
     expect(text).toMatch(/In short: the comparison (holds|flips|is unclear) under test 109/);
     expect(text.split("\n")[0]).toMatch(/code /);
   });
+});
+
+// Round 62 (the round-60-lock-team-ab-rules report point 1): the plain report as a record, which team-ab reads.
+describe("efsim rules --json", () => {
+  it("gives the report's numbers as one record, read by team-ab as its text reads", async () => {
+    const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+    const o = { seconds: 20, seeds: 2, firstSeed: 1001, workers: 1 };
+    const json = await rulesCommand(data, owner, l, "owner", { ...o, json: true });
+    expect(json.split("\n")).toHaveLength(1);
+    const r = JSON.parse(json) as RulesRecord;
+    expect([r.kind, r.file, r.firstSeed, r.perSeed.length, r.team]).toEqual(["rules", "owner", 1001, 2, owner.team.map((b) => b.operator)]);
+    const text = await rulesCommand(data, owner, l, "owner", { ...o, perSeed: true });
+    expect(readRules(json)).toEqual(readRules(text));
+    expect(readRules(json).perSeed).toHaveLength(2);
+    await expect(rulesCommand(data, owner, l, "owner", { ...o, json: true, compare: { list: l, file: "x" } })).rejects.toThrow(/--json is the plain report's record/);
+  }, 60_000);
 });
 
 // Round 60 (the round-57-teams report point 1): several lists on common seeds and both starts, one table.

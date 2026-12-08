@@ -10,7 +10,8 @@
 // and a table: sustained DPS (sd), as a bot, at 0.6 s, the scenario's 60 s timeline, the shares, and (round 60, the
 // round-59-rule-driver report point 1) the paired change ± its standard error per start and the objective across
 // starts (the mean of both starts per seed), in `efsim rules --compare`'s words: each side's rules run gives its seeds
-// (`--per-seed`; a base whose rules command predates it gets no paired rows, said on stderr).
+// (round 62: its `--json` record, rules.ts RulesRecord, where the tree has it; else `--per-seed`'s line of its text; a
+// base whose rules command predates both gets no paired rows, said on stderr).
 //
 // Usage: node scripts/team-ab.ts --base <ref> [--team <name>]… [--seeds n] [--first-seed n] [--force] [--identity-only]
 //        node scripts/team-ab.ts --variant <id>=<r>[,<id>=<r>…]… [--team <name>]… [--seeds n] [--first-seed n] [--force] [--identity-only]
@@ -57,7 +58,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { startsObjective } from "@efsim/engine";
 import { paired } from "../packages/cli/src/diagnose.ts";
-import { pairedText, PER_SEED_HEAD } from "../packages/cli/src/rules.ts";
+import { pct as formatPct } from "../packages/cli/src/format.ts";
+import { pairedText, PER_SEED_HEAD, type RulesRecord } from "../packages/cli/src/rules.ts";
 import { atCommit, dataLine, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { lockHistory, recordedMs, runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
@@ -128,6 +130,39 @@ export function parseRules(text: string): RulesNumbers {
   const perSeed = seeds === undefined ? null : (seeds.slice(seeds.indexOf("): ") + 3).trim().split(/\s+/).map(Number));
   return { sustained: n(sus?.[1]), sd: n(sus?.[2]), bot: n(rob?.[1]), slow: n(rob?.[2]), timeline60: n(ref?.[1]), shares: shares?.[1] ?? null, perSeed };
 }
+
+/**
+ * The numbers of a rules run's `--json` record (round 62, the round-60-lock-team-ab-rules report point 1: the prose
+ * read by regexes, each new number a new regex an older tree lacked), rounded as the text rounds them, so a table read
+ * from records and one read from the text are the same.
+ */
+export function numbersOfRecord(r: RulesRecord): RulesNumbers {
+  const ref = r.reference && r.reference.seconds === 60 ? Math.round(r.reference.total / r.reference.seconds) : null;
+  return {
+    sustained: Math.round(r.sustained.mean),
+    sd: Math.round(r.sustained.sd),
+    bot: Math.round(r.robust.bot),
+    slow: Math.round(r.robust.slow),
+    timeline60: ref,
+    shares: r.shares.map((s) => `${s.name} ${formatPct(s.share)}`).join(", "),
+    perSeed: r.perSeed.map((x) => Math.round(x)),
+  };
+}
+
+/** A rules run's numbers: from its `--json` record (a line starting `{`), else from its text (an older tree: parseRules). */
+export function readRules(text: string): RulesNumbers {
+  const t = text.trim();
+  return t.startsWith("{") ? numbersOfRecord(JSON.parse(t) as RulesRecord) : parseRules(text);
+}
+
+/** Whether a tree's `efsim rules` takes `--json` (round 62): its rules.ts names RULES_RECORD_KIND. */
+export const takesRulesJson = (tree: string): boolean => {
+  try {
+    return readFileSync(join(tree, "packages/cli/src/rules.ts"), "utf8").includes("RULES_RECORD_KIND");
+  } catch {
+    return false;
+  }
+};
 
 /** Whether a tree's `efsim rules` takes `--per-seed` (round 60): an older base's doesn't, and its runs then get no paired rows. */
 export const takesPerSeed = (tree: string): boolean => {
@@ -289,7 +324,7 @@ export function seedsRows(sides: readonly Side[], runs: readonly Run[], ran: Rea
       continue;
     }
     const outs = sides.map((s) => results(r, s));
-    const nums = outs.map((o) => (o.ok ? parseRules(o.text) : null));
+    const nums = outs.map((o) => (o.ok ? readRules(o.text) : null));
     const cell = (i: number, f: (x: RulesNumbers) => string) => (nums[i] ? f(nums[i] as RulesNumbers) : `fails: ${(outs[i] as { error: string }).error}`);
     const line = (label: string, f: (x: RulesNumbers) => string, d: (a: RulesNumbers, b: RulesNumbers) => string) =>
       `| ${label} | ${sides.map((_s, i) => (i ? `${cell(i, f)} | ${nums[0] && nums[i] ? d(nums[0], nums[i] as RulesNumbers) : "-"}` : cell(0, f))).join(" | ")} |`;
@@ -318,13 +353,14 @@ export function seedsRows(sides: readonly Side[], runs: readonly Run[], ran: Rea
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 function seedsTable(sides: readonly Side[], runs: readonly Run[], ran: ReadonlySet<string>, values: Values): string {
+  // Each side's record (`--json`, round 62) where its tree has it, else its text with each seed's line (`--per-seed`,
+  // round 60); a side with neither (an older base): no paired rows, said once.
+  const rulesForm = (tree: string) => (takesRulesJson(tree) ? ["--json"] : takesPerSeed(tree) ? ["--per-seed"] : []);
   const results = (r: Run, side: Side) => {
     process.stderr.write(`team-ab: ${r.team} (${r.energy}): rules, ${side.label}…\n`);
-    return cli(side.tree, ["rules", r.scenario, r.rules, "--seeds", values.seeds, "--first-seed", values["first-seed"], ...(perSeed ? ["--per-seed"] : []), ...side.assume]);
+    return cli(side.tree, ["rules", r.scenario, r.rules, "--seeds", values.seeds, "--first-seed", values["first-seed"], ...rulesForm(side.tree), ...side.assume]);
   };
-  // Every side's tree takes --per-seed, or none is asked for it (an older base: no paired rows, said once).
-  const perSeed = sides.every((s) => takesPerSeed(s.tree));
-  if (!perSeed) process.stderr.write("team-ab: a side's `efsim rules` predates --per-seed (round 60): no paired change ± se rows\n");
+  if (!sides.every((s) => takesRulesJson(s.tree) || takesPerSeed(s.tree))) process.stderr.write("team-ab: a side's `efsim rules` predates --per-seed (round 60): no paired change ± se rows\n");
   return seedsRows(sides, runs, ran, values["first-seed"], results).join("\n") + "\n";
 }
 

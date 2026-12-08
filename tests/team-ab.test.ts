@@ -1,6 +1,8 @@
 // scripts/team-ab.ts: the identity check's normalisation and the numbers read from an `efsim rules` run.
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { assumeArgs, checkMode, compareSides, type CliResult, identity, identityOnlyLines, leftOutTeams, movedTeams, normalized, parseRules, seedsKind, seedsRows, type Side, TEAMS, teamOperators, ticketPlan } from "../scripts/team-ab.ts";
+import { assumeArgs, checkMode, compareSides, type CliResult, identity, identityOnlyLines, leftOutTeams, movedTeams, normalized, parseRules, readRules, seedsKind, seedsRows, type Side, takesRulesJson, TEAMS, teamOperators, ticketPlan } from "../scripts/team-ab.ts";
 import { SMOKE_FILES } from "../scripts/smoke.ts";
 
 const sample = `Rules examples/x.rules.json: Akekuri, Si; Estella controlled; 60 s fight; reaction 0.3 s ± 50%; code at 70dc452 with uncommitted changes
@@ -16,6 +18,16 @@ describe("team-ab", () => {
     expect(parseRules(sample)).toEqual({ sustained: 61837, sd: 720, bot: 62841, slow: 61208, timeline60: 57900, shares: "Si 44.9%, Estella 40.1%", perSeed: null });
     expect(parseRules(`${sample}Per seed (sustained DPS, seeds 1001–1002): 61117 62558\n`).perSeed).toEqual([61117, 62558]);
     expect(parseRules("nothing").sustained).toBeNull();
+  });
+
+  // Round 62 (the round-60-lock-team-ab-rules report point 1): a tree's `--json` record read as its text would be.
+  it("reads a rules run's record, rounded as the text rounds it, and a text run by parseRules", () => {
+    const record = { kind: "rules", sustained: { mean: 61837.4, sd: 719.6, min: 0, max: 0 }, robust: { bot: 62840.5, normal: 0, slow: 61208.2 }, reference: { total: 3473974, seconds: 60 }, shares: [{ operator: "a", name: "Si", share: 0.4491 }, { operator: "b", name: "Estella", share: 0.401 }], perSeed: [61116.6, 62558.4] };
+    expect(readRules(JSON.stringify(record))).toEqual({ ...parseRules(sample), perSeed: [61117, 62558] });
+    expect(readRules(JSON.stringify({ ...record, reference: { total: 1, seconds: 300 } })).timeline60).toBeNull();
+    expect(readRules(sample)).toEqual(parseRules(sample));
+    expect(takesRulesJson(join(dirname(fileURLToPath(import.meta.url)), ".."))).toBe(true);
+    expect(takesRulesJson("/nonexistent")).toBe(false);
   });
 
   it("compares two checkouts' outputs without their provenance", () => {
