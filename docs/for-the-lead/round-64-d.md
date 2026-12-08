@@ -1,0 +1,26 @@
+# For the lead: round-64-d
+
+Round 64's agent D (check-links, lead-files and friction.ts).
+
+"Friction reports": the paperwork is a fresh agent's after the merges, and `friction.ts size --paperwork` is gone
+(the round-62-guards-paperwork report point 1).
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+size`; an engine state or record point counts as two), are two rounds (at most 12 weighted points an agent, 10 for the
+backlog's: `node scripts/friction.ts size --split <agent>=<refs>
+--paperwork <agent>`): split them by the reports' Files
+lines (`node scripts/lead-files.ts --split`), one agent each, one of
+them writing the backlog (that one takes about two points fewer: the
+paperwork; every agent commits each point before the next). A tooling round may add
+=======
+size`; an engine state or record point counts as two), are two rounds (at most 12 weighted points an agent:
+`node scripts/friction.ts size --split <agent>=<refs>`): split them by the reports' Files
+lines (`node scripts/lead-files.ts --split`), one agent each, every
+agent committing each point before the next; the paperwork (the new
+backlog, the outcomes, the summary, the journal) is a fresh agent's once
+the round's branches have merged (docs/friction/README.md step 5; round
+64: round 62's paperwork agent ran its context out right before it). A tooling round may add
+>>>>>>>
+```

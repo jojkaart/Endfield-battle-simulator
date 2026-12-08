@@ -271,9 +271,11 @@ describe("friction.ts size", () => {
   it("weighs a split per agent and refuses one over its ceiling", () => {
     const tools = { name: "2026-12-06-round-9-tools.md", text: Array.from({ length: 6 }, (_, i) => `## ${i + 1}. P\n- **Files:** scripts/x.ts.`).join("\n") };
     const views = { name: "2026-12-06-round-9-views.md", text: ["## 1. A record", "- **Files:** packages/engine/src/timeline/state.ts.", "## 2. B", "- **Files:** packages/logs/src/y.ts."].join("\n") };
-    const ok = splitReport([tools, views], [["A", ["tools.1", "tools.2+views.2", "tools.3"]], ["B", ["views.1", "tools.4"]]], "A");
+    const ok = splitReport([tools, views], [["A", ["tools.1", "tools.2+views.2", "tools.3"]], ["B", ["views.1", "tools.4"]]]);
     expect(ok.ok).toBe(true);
-    expect(ok.text).toContain("A: 3 weighted point(s) and the paperwork (at most 10): round-9-tools 1, round-9-tools 2 + round-9-views 2, round-9-tools 3");
+    // Round 64 (the round-62-guards-paperwork report point 1): the paperwork is a fresh agent's, no split's.
+    expect(ok.text).toContain("A: 3 weighted point(s) (at most 12): round-9-tools 1, round-9-tools 2 + round-9-views 2, round-9-tools 3");
+    expect(ok.text).not.toContain("paperwork");
     expect(ok.text).toContain("B: 3 weighted point(s) (at most 12): round-9-views 1 (×2), round-9-tools 4");
     expect(ok.text).toContain("no agent takes 2 point(s) (carried: the backlog): 2026-12-06-round-9-tools 5, 2026-12-06-round-9-tools 6");
     const heavy = { name: "h.md", text: Array.from({ length: 7 }, (_, i) => `## ${i + 1}. P\n- **Files:** packages/engine/src/model.ts.`).join("\n") };

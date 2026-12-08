@@ -56,13 +56,15 @@
 //     its agent's context ran out after the eighth of nine points); the decision reads the weighted total. A point's
 //     own `- **Weight:** n` line (its author's estimate: a search, a new rule, anything measured on examples or logs)
 //     wins over both (round 58, the round-56-cli-paperwork report point 2: a search-sized point weighed 1).
-//   node scripts/friction.ts size [<report.md…>] --split <agent>=<report words>.<n>,… [--split …] [--paperwork <agent>]
+//   node scripts/friction.ts size [<report.md…>] --split <agent>=<report words>.<n>,… [--split …]
 //     a split's weighted total per agent (round 54, the round-52-views-records report point 4: about 15 weighted
 //     points ran an agent's context out after its third engine record), each point named by a unique part of its
 //     report's file name and its number (`round-53-stage.1`, `backlog-after-round-52.4`; joined by "+", one theme
 //     several reports name, weighed once: `round-53-stage.2+round-53-laevatain.2`); exit 1 where an agent takes
-//     more than AGENT_POINTS (12) weighted points, the paperwork agent more than PAPERWORK_POINTS (10), a point goes
-//     to two agents or a name matches none; the points no agent takes are listed (the backlog's).
+//     more than AGENT_POINTS (12) weighted points, a point goes to two agents or a name matches none; the points no
+//     agent takes are listed (the backlog's). The paperwork is a fresh agent's after the round's merges, no split's
+//     (round 64, the round-62-guards-paperwork report point 1: the paperwork agent's context ran out right before it,
+//     after a share of points two lighter); `--paperwork` is refused saying so.
 //
 // All print to stdout and write nothing. `<subcommand> --help` prints that subcommand's lines above (scripts/usage.ts
 // printSubcommandHelp; round 64, the round-62-guards-paperwork report point 5).
@@ -709,22 +711,21 @@ export function sizeReport(reports: readonly { readonly name: string; readonly t
       }
   }
   const weighted = total !== count ? ` (${total} weighted: an engine state or record point counts twice, a **Weight:** line its own)` : "";
-  lines.push(`${String(count).padStart(3)} points in all${weighted}: ${total > SPLIT_POINTS ? `more than ${SPLIT_POINTS}, two rounds: split them by the Files lines (node scripts/lead-files.ts --split; --files lists them), one agent each, one writing the backlog and taking about two points fewer (the paperwork), each point committed before the next` : `at most ${SPLIT_POINTS}, one round`} (docs/friction/README.md step 2)`);
+  lines.push(`${String(count).padStart(3)} points in all${weighted}: ${total > SPLIT_POINTS ? `more than ${SPLIT_POINTS}, two rounds: split them by the Files lines (node scripts/lead-files.ts --split; --files lists them), one agent each, each point committed before the next, the paperwork a fresh agent's after the merges` : `at most ${SPLIT_POINTS}, one round`} (docs/friction/README.md step 2)`);
   return lines.join("\n");
 }
 
-/** The most weighted points one agent of a split round takes, and the paperwork agent's (about two points fewer). */
+/** The most weighted points one agent of a split round takes (the paperwork is a fresh agent's after the merges: round 64). */
 export const AGENT_POINTS = 12;
-export const PAPERWORK_POINTS = 10;
 
 /**
  * `size --split <agent>=<ref>,…` (round 54, the round-52-views-records report point 4: twelve points with three engine
  * records, about 15 weighted, ran an agent's context out after the third): each agent's weighted total from its points
  * (`<report words>.<n>`: a part of the report's file name, unique, and the point's number), refused (ok false) where
- * one exceeds AGENT_POINTS (the `paperwork` agent's PAPERWORK_POINTS), a ref names no point, or a point goes to two
+ * one exceeds AGENT_POINTS, a ref names no point, or a point goes to two
  * agents; the points no agent took are listed.
  */
-export function splitReport(reports: readonly { readonly name: string; readonly text: string }[], split: readonly (readonly [string, readonly string[]])[], paperwork?: string): { readonly ok: boolean; readonly text: string } {
+export function splitReport(reports: readonly { readonly name: string; readonly text: string }[], split: readonly (readonly [string, readonly string[]])[]): { readonly ok: boolean; readonly text: string } {
   const all = reports.flatMap((r) => points(r.text).map((p) => ({ report: r.name, p, key: `${r.name}#${p.n}` })));
   const lines: string[] = [];
   const problems: string[] = [];
@@ -752,9 +753,8 @@ export function splitReport(reports: readonly { readonly name: string; readonly 
       total += w;
       taken.push(`${hits.map((h) => `${h.report.replace(/^\d{4}-\d\d-\d\d-/, "").replace(/\.md$/, "")} ${h.p.n}`).join(" + ")}${w === 1 ? "" : ` (×${w})`}`);
     }
-    const ceiling = agent === paperwork ? PAPERWORK_POINTS : AGENT_POINTS;
-    lines.push(`${agent}: ${total} weighted point(s)${agent === paperwork ? " and the paperwork" : ""} (at most ${ceiling}): ${taken.join(", ") || "none"}`);
-    if (total > ceiling) problems.push(`${agent} takes ${total} weighted points, more than ${ceiling}${agent === paperwork ? " (the paperwork agent's)" : ""}: move points to the other agent or to the next round's backlog`);
+    lines.push(`${agent}: ${total} weighted point(s) (at most ${AGENT_POINTS}): ${taken.join(", ") || "none"}`);
+    if (total > AGENT_POINTS) problems.push(`${agent} takes ${total} weighted points, more than ${AGENT_POINTS}: move points to another agent or to the next round's backlog`);
   }
   const left = all.filter((x) => !owner.has(x.key));
   if (left.length) lines.push(`no agent takes ${left.length} point(s) (carried: the backlog): ${left.map((x) => `${x.report.replace(/\.md$/, "")} ${x.p.n}${weightMark(x.p)}`).join(", ")}`);
@@ -830,6 +830,7 @@ function main(argv: readonly string[]): number {
     }
     return bad ? 1 : 0;
   }
+  if (values.paperwork !== undefined) throw new Error("--paperwork is gone (round 64, the round-62-guards-paperwork report point 1): the paperwork is a fresh agent's after the round's merges, and every agent of a split takes up to AGENT_POINTS (docs/friction/README.md steps 2 and 5)");
   if (cmd === "size") {
     const dir = resolve(ROOT, "docs/friction");
     const files = rest.length ? rest : readdirSync(dir).filter((f) => f.endsWith(".md") && f !== "README.md").sort().map((f) => join(dir, f));
@@ -841,14 +842,13 @@ function main(argv: readonly string[]): number {
         if (at <= 0) throw new Error(`--split takes <agent>=<report words>.<n>,… (got ${s})`);
         return [s.slice(0, at), s.slice(at + 1).split(",").filter(Boolean)];
       });
-      const r = splitReport(reports, split, values.paperwork);
+      const r = splitReport(reports, split);
       process.stdout.write(`\n${r.text}\n`);
       return r.ok ? 0 : 1;
     }
-    if (values.paperwork !== undefined) throw new Error("--paperwork goes with --split");
     return 0;
   }
-  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] [--commits <range> [--agents <branch>=<letter>,…]] | summary <report.md…> --commits <range> [--agents …] | carry <backlog.md> <n,…> [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…> | size [<report.md…>] [--files] [--split <agent>=<report words>.<n>,…]… [--paperwork <agent>]\n");
+  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] [--commits <range> [--agents <branch>=<letter>,…]] | summary <report.md…> --commits <range> [--agents …] | carry <backlog.md> <n,…> [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…> | size [<report.md…>] [--files] [--split <agent>=<report words>.<n>,…]…\n");
   return 2;
 }
 
