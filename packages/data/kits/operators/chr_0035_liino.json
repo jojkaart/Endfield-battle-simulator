@@ -19,6 +19,15 @@
         "opens": "either stance (the kit until round 59, from d774's one Cosmovoice combo at 21.37 s, in-game test 27)",
         "vocalist-only": "only Vocalist Stance: a window open when the ultimate starts runs on, none opens in Cosmovoice. The logs (round 59, scripts/probes/timing/window-openers.ts over her 36 development logs): of the 58 window segments Cosmovoice's reactions and consumptions open, 1 was pressed (d774 21.37 s, the only Cosmovoice combo in the logs: its window opened at 8.90 s in Vocalist, and held by the stops since (both ultimates, Perlica's and Arcane's combos) it is still open at the press under either reading) and 12 were passed over (another operator's newer icon pressed while hers was up: under the oldest-first queue, test 126, the game can't do that with her icon up), against Vocalist's 153 segments, 90 pressed (20 more ran out inside the cooldown), 5 passed over"
       }
+    },
+    {
+      "id": "liino-soundwave-reach",
+      "question": "Whom does each soundwave of Vocalist Stance heal (and so give a Medicant layer, wpn_lance_0014, on a teammate)? The soundwave is a projectile buff normalskill_music_damage launches from Liino, whose SkillData (normal_skill_soundwave_projhit) heals the operator it hits; she follows the controlled operator off the field, and positions aren't logged. (Her ultimate's two heals are CharacterTeamFinder: the whole team, every time; her combo heals the controlled operator.)",
+      "default": "logged",
+      "readings": {
+        "logged": "the logs' shares: the controlled operator at 0.73 of the ticks, each other teammate at 0.39, one roll per tick (everyone 0.39, the controlled operator alone 0.34, nobody 0.27). Round 61 (scripts/probes/liino/soundwave-reach.ts over the 30 development logs that list her Medicant entries): each Vocalist tick is a logged battle-skill cast event and each layer a listed entry with its own since (0.21 s median after the tick, 95% within 1 s); of 1,282 tick-teammate pairs where a gain would show, the controlled operator (query.ts controlSpans) gained 312 of 429, the others 330 of 853, in every fight but aff7 the controlled more; 47 ticks reached nobody, mid-fight. The listing's count is the damage's (the layers each logged value implies with every other input as the check reads them, scripts/probes/liino/medicant-layers.ts: listed = implied on nearly every clean hit), and the replay under `team` had more layers than the damage on most teammates' hits (Arcane in 9090: 1 where the replay had 4 for 30 s)",
+        "team": "every tick heals every teammate (the kit until round 61)"
+      }
     }
   ],
   "element": "pulse",
@@ -396,10 +405,20 @@
         {
           "kind": "heal",
           "target": "team",
-          "healKind": "battle"
+          "healKind": "battle",
+          "reading": { "assumption": "liino-soundwave-reach", "reading": "team" }
+        },
+        {
+          "kind": "choose",
+          "reading": { "assumption": "liino-soundwave-reach", "reading": "logged" },
+          "options": [
+            { "weight": 0.39, "do": [{ "kind": "heal", "target": "team", "healKind": "battle" }] },
+            { "weight": 0.34, "do": [{ "kind": "heal", "target": "controlled", "healKind": "battle" }] },
+            { "weight": 0.27, "do": [] }
+          ]
         }
       ],
-      "note": "normal_skill_soundwave_projhit: HealAction (AOE; battle heal tag −320297214) every music_trigger, first at once. No damage."
+      "note": "normal_skill_soundwave_projhit: HealAction (battle heal tag −320297214) every music_trigger, first at once. No damage. The soundwave is a projectile buff normalskill_music_damage launches from Liino (LaunchProjectile from the buff's owner, CheckSquadInFight first); its SkillData heals the operator it hits (CheckObjectTypeMatch 8, then HealAction on that target), so it reaches the teammates near her, and off the field she follows the controlled operator. Whom it reaches: kit assumption liino-soundwave-reach (default `logged`: the controlled operator at 0.73 of the ticks, each other teammate at 0.39, one roll on the battle's chance stream per tick: everyone 0.39, the controlled operator alone 0.34, nobody 0.27; round 61, scripts/probes/liino/soundwave-reach.ts)."
     },
     {
       "id": "stance_end",
@@ -471,7 +490,6 @@
               "events": [
                 "chr_0035_liino_ultimate_skill_soundwave_projhit"
               ],
-              "heals": "team",
               "if": {
                 "buffActive": "cosmovoice_amp"
               },
@@ -509,14 +527,28 @@
               "events": [
                 "chr_0035_liino_ultimate_skill_soundwave_projhit"
               ],
-              "heals": "team",
               "dataOverride": { "count": "Each beat launches two soundwave projectiles (two LaunchProjectileActions in buff ultskill_music_damage's event); the logs show one hit per beat on one enemy (zmdlogs-dbaee23b801d: 4 of 4), so the kit has one." },
-              "note": "A soundwave at each tick of cosmovoice_song (buff ultskill_music_damage's buffEvent 1) from the second beat on (frame 122; the first is ult_song's first_beat). Each also heals (ultimate heal tag). Only enemies in the AOE are hit: the logs have 4 beats in ~7.4 s (dbaee23) and 3 (d9e59). Verified per beat: zmdlogs-dbaee23b801d 4/4. Until 2026-11-22 fixed frames of the ultimate (122–482, 45 apart). followsControlled (the first beat's and the finale's too: the same soundwave): buff ultskill_music_damage launches it from Liino (LaunchProjectile from the buff's owner), who off the field follows the controlled operator; scripts/probes/liino/reach.ts, 2026-11-28, over 22 development logs (the song's slots from the ultimate's cast events the log has about every 3.3 s, a beat or not): behind a ranged operator 76 of 90 landed (Arcane 16/19, Zhuang Fangyi 45/52, Perlica 15/19; per log 0.70–1.00), behind Typhoeus (castDistance 15: far) 22 of 43 (per log 0.40–0.86, median 0.56); close play, the best logs (4bfc, 4d60, 7910 and Typhoeus's 7b4e), 42 of 46; no log has a melee operator controlled: taken as close play."
+              "note": "A soundwave at each tick of cosmovoice_song (buff ultskill_music_damage's buffEvent 1) from the second beat on (frame 122; the first is ult_song's first_beat). Each also heals the operators it reaches (ultimate heal tag): the trigger's heal actions, kit assumption liino-soundwave-reach. Only enemies in the AOE are hit: the logs have 4 beats in ~7.4 s (dbaee23) and 3 (d9e59). Verified per beat: zmdlogs-dbaee23b801d 4/4. Until 2026-11-22 fixed frames of the ultimate (122–482, 45 apart). followsControlled (the first beat's and the finale's too: the same soundwave): buff ultskill_music_damage launches it from Liino (LaunchProjectile from the buff's owner), who off the field follows the controlled operator; scripts/probes/liino/reach.ts, 2026-11-28, over 22 development logs (the song's slots from the ultimate's cast events the log has about every 3.3 s, a beat or not): behind a ranged operator 76 of 90 landed (Arcane 16/19, Zhuang Fangyi 45/52, Perlica 15/19; per log 0.70–1.00), behind Typhoeus (castDistance 15: far) 22 of 43 (per log 0.40–0.86, median 0.56); close play, the best logs (4bfc, 4d60, 7910 and Typhoeus's 7b4e), 42 of 46; no log has a melee operator controlled: taken as close play."
             }
+          ]
+        },
+        {
+          "kind": "heal",
+          "target": "team",
+          "healKind": "ultimate",
+          "reading": { "assumption": "liino-soundwave-reach", "reading": "team" }
+        },
+        {
+          "kind": "choose",
+          "reading": { "assumption": "liino-soundwave-reach", "reading": "logged" },
+          "options": [
+            { "weight": 0.39, "do": [{ "kind": "heal", "target": "team", "healKind": "ultimate" }] },
+            { "weight": 0.34, "do": [{ "kind": "heal", "target": "controlled", "healKind": "ultimate" }] },
+            { "weight": 0.27, "do": [] }
           ]
         }
       ],
-      "note": "Each tick of cosmovoice_song launches a beat (9: frames 122–482). End Stance ends the song with Cosmovoice (trigger end_stance), so no beat comes after it."
+      "note": "Each tick of cosmovoice_song launches a beat (9: frames 122–482) and heals the operators the soundwave reaches (kit assumption liino-soundwave-reach; the heal was the beat hit's own `heals` until round 61: a heal action of its own so that a reading can choose its targets). End Stance ends the song with Cosmovoice (trigger end_stance), so no beat comes after it."
     },
     {
       "id": "cosmovoice_start",
@@ -548,6 +580,35 @@
         }
       ],
       "note": "Ultimate frame 77: the music_tag aura (team ATK, Amp) and the energy block's CreateBuffAction (77–527) and the song (cosmovoice_song, 77–477) start; the song's first tick comes after them in the frame, so the first beat lands under Cosmovoice. Until 2026-10-31 on the first projectiles' landing, which the log check pins to its logged time: dbaee23b801d's Arcane at 8258 / 8501 ms had none of it (×1.5)."
+    },
+    {
+      "id": "first_beat_heal",
+      "on": {
+        "event": "cast",
+        "skills": [
+          "chr_0035_liino_ultimate_skill"
+        ]
+      },
+      "by": "self",
+      "delay": 77,
+      "do": [
+        {
+          "kind": "heal",
+          "target": "team",
+          "healKind": "ultimate",
+          "reading": { "assumption": "liino-soundwave-reach", "reading": "team" }
+        },
+        {
+          "kind": "choose",
+          "reading": { "assumption": "liino-soundwave-reach", "reading": "logged" },
+          "options": [
+            { "weight": 0.39, "do": [{ "kind": "heal", "target": "team", "healKind": "ultimate" }] },
+            { "weight": 0.34, "do": [{ "kind": "heal", "target": "controlled", "healKind": "ultimate" }] },
+            { "weight": 0.27, "do": [] }
+          ]
+        }
+      ],
+      "note": "The first beat's heal (ult_song's first_beat, at the song's creation at frame 77; the beat hit's own `heals` until round 61): the operators its soundwave reaches, kit assumption liino-soundwave-reach (a trigger of its own: a cast trigger with a choose is left out of the SkillData comparison, kits.ts castTriggers)."
     },
     {
       "id": "ult_heal_start",

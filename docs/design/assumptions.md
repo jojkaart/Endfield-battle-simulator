@@ -1084,6 +1084,7 @@ narrows, if any.
 - `typhoeus-combo-kept`: chr_0034_typhoea.json; tests/buffreplay-typhoeus.test.ts; narrows combo-window-cooldown
   (its measures under that heading's readings, above).
 - `liino-combo-cosmovoice`: chr_0035_liino.json; tests/kit-liino-log.test.ts.
+- `liino-soundwave-reach`: chr_0035_liino.json; tests/kit-liino.test.ts.
 - `si-haste-every-end`: chr_0036_jsspsi.json; tests/rules-cli.test.ts.
 - `kay-pickups`: chr_0040_sweetpie.json; tests/kit-kay.test.ts.
 - `kay-combo-path`: chr_0040_sweetpie.json; tests/kit-kay.test.ts.
