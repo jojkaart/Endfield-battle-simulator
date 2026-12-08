@@ -52,3 +52,8 @@ totals-only measure. Branch `worktree-agent-a627a455740a31ebb`.
 - scripts/edit.ts edits files made each multi-file point one call; test-inputs.ts `--related` named the two test files
   to run first.
 - BuffReplay.appliedStops already held the slow-down history worldFramesBetween needed: no engine record was added.
+
+## Outcome (round 60)
+
+- 1 (A view's kept answers are lost to any later edit of packages/, and the view doesn't say where they are): done (fd699ba, d0786c0): agent A: kept records: name the commit that kept them, and what --all left out; agent C: smoke: the moved logs of the nearest ancestor whose code has kept answers
+- 2 (The totals-only measure is a round's work, and the seam it needs isn't where the backlog says): done (825a5af, 8107d27) but the totals job, its safety check and measure's routing (carried: 2026-12-08-backlog-after-round-60.md point 2): agent A: snapshotentry: split the entry from the check (entryOfCheck); probe: a variant tree's entryOfCheck on this tree's check gives the variant's own entry

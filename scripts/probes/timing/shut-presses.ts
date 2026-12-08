@@ -4,6 +4,7 @@
 // run's window stretch (gatesview.ts cooldownStretches, GateWindow.ready): the last opening before the press against
 // the replay's ready frame, and the press against that frame (negative: pressed before the replay's cooldown ended).
 // Needs both measures kept: `npm run measure -- --at <ref> --variant <id>=<r>` first; nothing is replayed, no lock.
+// A side short of answers prints that command (round 60, the round-59-cooldowns report point 4).
 // Run: node scripts/probes/timing/shut-presses.ts --from <ref> [--assume <id>=<r>] [--list]
 //   --from    the measured commit whose kept answers it reads (required: any edit of packages/ moves the code key)
 //   --assume  the reading to compare against the plain run (default combo-window-cooldown=shut)
@@ -41,6 +42,17 @@ const plainRows = keptRecords("gates", files, {}, { from }).kept;
 const plainWin = keptRecords("gateWindows", files, {}, { from }).kept;
 const varRows = keptRecords("gates", files, { [id]: reading }, { from }).kept;
 process.stdout.write(`kept at ${from}: plain gates ${plainRows.size}, plain windows ${plainWin.size}, ${id}=${reading} gates ${varRows.size} of ${files.length} development logs\n`);
+// Round 60 (the round-59-cooldowns report point 4): a side short of answers names the measure that keeps them (a
+// variant run measures the plain code too).
+const keepCommand = keptCommand(from, id, reading, { plain: Math.min(plainRows.size, plainWin.size), variant: varRows.size }, files.length);
+if (keepCommand) process.stdout.write(`${keepCommand}\n`);
+
+/** The measure that keeps the answers a side lacks (the variant's measures the plain code too), or null when both are whole. */
+function keptCommand(ref: string, reading: string, value: string, kept: { readonly plain: number; readonly variant: number }, total: number): string | null {
+  if (kept.plain >= total && kept.variant >= total) return null;
+  const variant = kept.variant < total ? ` --variant ${reading}=${value}` : "";
+  return `missing answers: \`npm run measure -- --at ${ref}${variant}\` keeps them (background mode, the lock; a round's start measure can carry the variant)`;
+}
 
 const s = (f: number) => secondsOf(f).toFixed(2);
 const q = (xs: readonly number[], f: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.max(0, Math.ceil(f * xs.length) - 1))] ?? NaN;

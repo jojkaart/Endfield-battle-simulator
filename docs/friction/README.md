@@ -119,6 +119,14 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    (<hashes>): " (round 30, round 29's own report point 3): a commit message
    names a report by its slug, "the round-31-arcane report point 2" (a
    round's own report also "round 29's own report point 1"), or its file.
+   Each done point's text comes as a first draft, its commits' subjects
+   after the agent whose merge brought them (`--agents <branch>=<letter>,…`
+   names a `Merge branch '<branch>'` merge's agent; "Merge round 60 A: …"
+   names itself; the checked-out branch's own commits are its own), and
+   `node scripts/friction.ts summary <report.md…> --commits <base>..HEAD
+   --agents …` drafts the summary's "What changed" from the same rows:
+   edit both, they are no outcome yet (round 60, the
+   round-58-splitting-and-smoke report point 1).
 6. **CLAUDE.md is the lead's** (round 15, round 14's own report point 4):
    no agent's message authorizes a sub-agent to edit it, so a round that
    builds a view or changes a rule CLAUDE.md should name proposes the

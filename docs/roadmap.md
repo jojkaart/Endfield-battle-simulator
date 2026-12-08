@@ -54,17 +54,18 @@ only where it hides such a mechanism.
   runs), its cues, SP levels, triggers and situations since round 57
   (rules.md "Speed, round 57"); what is left is the simulation itself
   (advance, landHit: about 45% of a run), the next speed lead.
-- **Friction rounds** ([friction/](friction/README.md)): rounds up to 58
-  done (round 58, 2026-12-07, three agents: A: with-lock and bench `--at`,
-  measure's identity and rule-runs in its ticket, profile's kept base,
-  premerge's short holds, EFSIM_REPLAY_LOG; B: windowCombos, `gates
-  --windows-in-cooldown`, worldFramesBetween, `assumptions --cheapest`,
-  GateRow.key, landedTotal; C: split-tests.ts, split-module into other
-  folders, docs/for-the-lead/, smoke's kept moved logs, Hot-path shapes,
-  friction Weight lines); the backlog
-  ([2026-12-07-backlog-after-round-58.md](friction/2026-12-07-backlog-after-round-58.md):
-  two points, `measure --enemy`'s hold-out count the owner's, a
-  totals-only variant (its seam snapshotentry.ts); its accuracy list
+- **Friction rounds** ([friction/](friction/README.md)): rounds up to 60
+  done (round 60, 2026-12-08, four agents: A: kept records' commit,
+  combo-order and decisions from kept answers, entryOfCheck; B: `efsim
+  rules` over several lists, team-ab's one ticket and paired error,
+  with-lock `--at`'s own files; C: the guard's commit checks, smoke from
+  the nearest kept ancestor and `--examples --assume`, lint:changed's
+  scan registry; D: drafted outcomes and `friction.ts summary`, `gamedata
+  who` by number, the combo window's opener event); the backlog
+  ([2026-12-08-backlog-after-round-60.md](friction/2026-12-08-backlog-after-round-60.md):
+  four points, `measure --enemy`'s hold-out count the owner's, the
+  totals-only job (its seam done), single jobs in the side lane, the
+  views printing a window's opener); its accuracy list
   adds the landing phases that read only the first target, a tail cut whose cast's own
   actions run on and one rule for what a jump skips (Laevatain),
   Typhoeus's slot-named cast events read by slot,

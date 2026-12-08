@@ -8,7 +8,10 @@
 // in other files, three of them wrong before the split): in the docs (the journal's, friction's and tried diffs'
 // history aside) and the packages' and scripts' sources, each code-shaped identifier (camelCase, PascalCase,
 // UPPER_CASE, or in backticks) must be declared in a file of that name. Printed as warnings; tests/doc-links.test.ts
-// holds the tree to none. Each names the source files that declare the identifier now.
+// holds the tree to none. Each names the source files that declare the identifier now. An example of the form is no
+// citation: one right after "e.g." ("e.g. `planning/search.ts STATE_KEY`"), or any on a line holding the marker
+// "cite-example:" (a comment's prefix); round 60, the round-58-splitting-and-smoke report point 3: a tool about
+// citations documents itself without a reworded example.
 //
 // CLAUDE.md is the lead's (docs/friction/README.md point 6), so a branch that moves a declaration CLAUDE.md cites can't
 // fix the citation (round 58, the round-56-engine-records report point 2: a branch's premerge carried a known red
@@ -290,6 +293,14 @@ export function declaredNames(text: string): Set<string> {
 /** Whether a cited word is code-shaped: camelCase, PascalCase with two parts, UPPER_CASE, or with a digit or underscore inside. */
 const codeShaped = (w: string, quoted: boolean) => quoted || /[a-z][A-Z]/.test(w) || /^[A-Z][a-z0-9]+[A-Z]/.test(w) || /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/.test(w) || /^[a-z]+_[a-z_]+$/.test(w);
 
+/**
+ * An example of a citation, not a citation (round 60, the round-58-splitting-and-smoke report point 3: split-module.ts's
+ * comment explaining citations failed doc-links on its own example): one right after "e.g." (in backticks or not), or
+ * any on a line holding the marker CITE_EXAMPLE.
+ */
+const EXAMPLE_BEFORE = /\be\.g\.,?\s*`?$/;
+export const CITE_EXAMPLE = "cite-example:";
+
 /** Every "<file>.ts <identifier>" citation in the docs and sources whose file of that name declares no such identifier. */
 export function staleCitations(root: string = ROOT): StaleCitation[] {
   const ls = (pattern: string) => spawnSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", pattern], { cwd: root, encoding: "utf8" }).stdout.split("\n").filter((f) => f && !SKIP.test(f) && existsSync(join(root, f)));
@@ -315,9 +326,11 @@ export function staleCitations(root: string = ROOT): StaleCitation[] {
   for (const rel of files) {
     const text = texts.get(rel) ?? readFileSync(join(root, rel), "utf8");
     for (const [i, line] of text.split("\n").entries()) {
+      if (line.includes(CITE_EXAMPLE)) continue;
       for (const m of line.matchAll(/([\w./-]*\/)?\b([a-z][\w-]*\.ts) (`?)([A-Za-z_$][\w$]*)((?:\.[\w$]+)*)(\*?)/g)) {
         const [, dir, file, tick, id, , star] = m as unknown as [string, string | undefined, string, string, string, string, string];
         if (star || KEYWORDS.has(id) || !codeShaped(id, tick === "`")) continue;
+        if (EXAMPLE_BEFORE.test(line.slice(0, m.index))) continue;
         // A path cites that file (tests/helpers/buffs.ts buffHistory); a bare name any file of that name.
         const path = dir ? join(dir, file) : undefined;
         const names = path && !path.startsWith("packages/") && !path.startsWith("scripts/") && existsSync(join(root, path)) ? declaredNames(readFileSync(join(root, path), "utf8")) : byName.get(file);

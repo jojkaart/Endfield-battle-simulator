@@ -57,3 +57,9 @@ friction.ts's Weight lines, a hot-path doc; then the round's paperwork for all t
 - `friction.ts carry --lists --from-add` built the new backlog's body in one call; only the intro and B's findings
   were hand-written.
 - `test-inputs.ts --related` and lint:changed caught both of the round's slips before premerge.
+
+## Outcome (round 60)
+
+- 1 (The outcome lines are written by hand from the commit subjects the tool already read): done (1a87155): agent D: friction.ts: outcomes draft each done point's text from its commits' subjects and agents; a summary subcommand
+- 2 (smoke's moved logs need a measure of exactly its code, which a branch rarely has): done (d0786c0): agent C: smoke: the moved logs of the nearest ancestor whose code has kept answers
+- 3 (A source comment's example of a citation reads as a stale citation): done (f141649): agent D: check-links: a citation right after "e.g." or on a cite-example: line is an example, not a stale citation

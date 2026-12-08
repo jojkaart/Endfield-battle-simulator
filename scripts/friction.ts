@@ -14,6 +14,15 @@
 //     commit of the range names comes with "done (<hashes>): " (round 30, round 29's own report point 3): a commit
 //     names a report by its file name or its slug ("the round-31-arcane report point 2"; a round's own report also
 //     "round N's own report point k"), then "point(s)" and the numbers; write the round's commit messages so.
+//     Each done point's text is a first draft from its commits' subjects (subjectOf: the parenthesised report or agent
+//     reference cut, several joined by "; "), each after the agent whose branch's merge brought it ("agent A: …"):
+//     the range's merges name it ("Merge round 60 A: …" is agent A; "Merge branch '<b>'" is <b>, or its letter with
+//     --agents <b>=A,…; a merge of main names nobody, the merges inside it do), and the commits on the checked-out
+//     branch's own line are that branch's (round 60, the round-58-splitting-and-smoke report point 1: 23 subjects
+//     reworded by hand). Edit the draft; it is no outcome yet.
+//   node scripts/friction.ts summary <report.md…> --commits <base>..HEAD [--agents <branch>=<letter>,…]
+//     the round summary's "What changed" first draft from the same rows: per agent, a line per report point the
+//     range's commits name, "<hashes>: <subjects> (<report slug> point n)" (round 60, the same report point).
 //   node scripts/friction.ts carry <backlog.md> <n,…> [--start <k>] [--label "<this backlog's name>"]
 //                                  [--from-add <n>="<file> point k (…)"]…
 //                                  [--lists [--park <n,…>] [--drop <words>]… [--close-part "<words>"="<sentence>"]…]
@@ -148,17 +157,20 @@ export function carriedFrom(backlog: string, report: string): Map<number, Carrie
   return out;
 }
 
-export function outcomeSkeleton(text: string, round: number, backlog?: { readonly name: string; readonly carried: ReadonlyMap<number, readonly Carried[]> }, commits?: ReadonlyMap<number, readonly string[]>): string {
+export function outcomeSkeleton(text: string, round: number, backlog?: { readonly name: string; readonly carried: ReadonlyMap<number, readonly Carried[]> }, commits?: ReadonlyMap<number, readonly (string | CommitRow)[]>): string {
   const ps = points(text);
   const lines = ps.map((p) => {
     const cs = backlog?.carried.get(p.n) ?? [];
     const whole = cs.filter((c) => c.part === undefined).map((c) => c.k);
-    const done = commits?.get(p.n) ?? [];
+    const named = commits?.get(p.n) ?? [];
+    const done = named.map((c) => (typeof c === "string" ? c : c.hash));
+    // Round 60 (the round-58-splitting-and-smoke report point 1): a commit row's subject drafts the point's "how".
+    const how = doneText(named.filter((c): c is CommitRow => typeof c !== "string"));
     const butParts = cs.filter((c) => c.part !== undefined && !c.whole).map((c) => `${c.part} (carried: ${backlog?.name} point ${c.k})`);
     // Round 34 (round 33's own report point 2): a point done by commits with a part carried reads as one sentence,
     // "done (<hashes>) but <part> (carried: …): ", not "done (…): ; done but …".
     const parts = [
-      ...(done.length ? [`done (${done.join(", ")})${butParts.length ? ` but ${butParts.join(" and ")}` : ""}: `] : []),
+      ...(done.length ? [`done (${done.join(", ")})${butParts.length ? ` but ${butParts.join(" and ")}` : ""}: ${how}`] : []),
       ...(whole.length ? [`carried (${backlog?.name} point${whole.length > 1 ? "s" : ""} ${whole.join(", ")})`] : []),
       ...cs.flatMap((c) => (c.part !== undefined && c.whole ? [`carried (${backlog?.name} point ${c.k}; ${c.part})`] : [])),
       ...(done.length ? [] : butParts.map((b) => `done but ${b}`)),
@@ -194,29 +206,164 @@ export function unquoted(message: string): string {
   return message.replace(/\s+/g, " ").replace(/`[^`]*`|"[^"]*"|“[^”]*”/g, " ");
 }
 
-/** Per point number, the commits (short hashes, in order) whose messages name the report's point (reportMention), quotes aside (unquoted). */
-export function commitsNaming(report: string, log: readonly { readonly hash: string; readonly message: string }[]): Map<number, string[]> {
-  const out = new Map<number, string[]>();
+/** A commit of the range: its short hash, its message and, where known, the agent whose branch brought it (agentsOf). */
+export interface CommitRow {
+  readonly hash: string;
+  readonly message: string;
+  readonly agent?: string;
+}
+
+/** Per point number, the commits (in order) whose messages name the report's point (reportMention), quotes aside (unquoted). */
+export function commitRowsNaming<C extends { readonly hash: string; readonly message: string }>(report: string, log: readonly C[]): Map<number, C[]> {
+  const out = new Map<number, C[]>();
   const re = reportMention(report);
   for (const c of log) {
     for (const m of unquoted(c.message).matchAll(re)) {
       for (const n of (m[1] as string).match(/\d+/g) ?? []) {
         const list = out.get(Number(n)) ?? [];
-        if (!list.includes(c.hash)) out.set(Number(n), [...list, c.hash]);
+        if (!list.includes(c)) out.set(Number(n), [...list, c]);
       }
     }
   }
   return out;
 }
 
-/** The commits of a range (`git log <range>`), oldest first: short hash and message. */
-function commitLog(range: string): { hash: string; message: string }[] {
-  const r = spawnSync("git", ["log", "--reverse", "--format=%h%x00%B%x01", range], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 });
-  if (r.status !== 0) throw new Error(`git log ${range}: ${r.stderr.trim()}`);
-  return r.stdout.split("\x01").flatMap((x) => {
-    const [hash, message] = x.replace(/^\n/, "").split("\0");
-    return hash && message !== undefined ? [{ hash, message }] : [];
-  });
+/** Per point number, the short hashes of the commits that name it (commitRowsNaming). */
+export function commitsNaming(report: string, log: readonly { readonly hash: string; readonly message: string }[]): Map<number, string[]> {
+  return new Map([...commitRowsNaming(report, log)].map(([n, cs]) => [n, cs.map((c) => c.hash)]));
+}
+
+/**
+ * A commit's subject as an outcome's first draft (round 60, the round-58-splitting-and-smoke report point 1: the
+ * paperwork agent reworded 23 subjects by hand): the message's first line without a parenthesis that names a report's
+ * point ("(the round-31-arcane report point 2)", "(round 29's own report point 1)") or an agent ("(round 59 agent
+ * A)", which the outcome names apart), and without a closing full stop.
+ */
+export function subjectOf(message: string): string {
+  const first = message.split("\n")[0] ?? "";
+  return first
+    .replace(/\s*\([^()]*(?:\bpoints?\s+\d|\bagent\s+[A-Z]\b)[^()]*\)/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.;,]$/, "");
+}
+
+/** The "how" of a done point from its commits: their subjects (subjectOf, each once), joined by "; ", each agent's after its name ("agent A: x; y; agent B: z"). */
+export function doneText(rows: readonly CommitRow[]): string {
+  const groups: { agent: string | undefined; subjects: string[] }[] = [];
+  for (const r of rows) {
+    const s = subjectOf(r.message);
+    if (!s) continue;
+    let g = groups.find((x) => x.agent === r.agent);
+    if (!g) groups.push((g = { agent: r.agent, subjects: [] }));
+    if (!g.subjects.includes(s)) g.subjects.push(s);
+  }
+  return groups.map((g) => `${g.agent !== undefined ? `${g.agent}: ` : ""}${g.subjects.join("; ")}`).join("; ");
+}
+
+/**
+ * The agent a merge's subject names: "Merge round 59 A: …" is agent A; "Merge branch '<name>' …" is the branch, its
+ * `--agents <branch>=<letter>` letter as "agent <letter>"; a merge of main (or master) names nobody (the commits it
+ * brought are named by the merges inside it). Null when the subject is no merge of these shapes.
+ */
+export function mergeAgent(subject: string, agents: ReadonlyMap<string, string> = new Map()): string | null {
+  const round = /^Merge round \d+ ([A-Z])\b/.exec(subject);
+  if (round) return `agent ${round[1]}`;
+  const branch = /^Merge (?:remote-tracking )?branch '([^']+)'/.exec(subject);
+  if (!branch || /^(?:origin\/)?(?:main|master)$/.test(branch[1] as string)) return null;
+  return branchAgent(branch[1] as string, agents);
+}
+
+/** A branch's name as an outcome names its agent: its `--agents` letter as "agent <letter>", else the name itself. */
+export function branchAgent(branch: string, agents: ReadonlyMap<string, string>): string {
+  const letter = agents.get(branch);
+  return letter !== undefined ? `agent ${letter}` : branch;
+}
+
+/**
+ * Which agent brought each commit, from the merges a range holds (round 60, the round-58-splitting-and-smoke report
+ * point 1): a merge's second parent brings `<first>..<second>`; a commit several merges brought is the innermost's
+ * (the smallest set whose merge names an agent: mergeAgent); a commit no such merge brought is on the range's tip's
+ * own line, the branch checked out (`ownBranch`, named through `agents` too). `merges` are the range's merges (full
+ * parents and subject); `brought(first, second)` lists the full hashes `git rev-list first..second` prints.
+ */
+export function agentsOf(commits: readonly string[], merges: readonly { readonly parents: readonly string[]; readonly subject: string }[], brought: (first: string, second: string) => readonly string[], agents: ReadonlyMap<string, string>, ownBranch: string | null): Map<string, string> {
+  const sets: { agent: string; hashes: Set<string> }[] = [];
+  const inMerge = new Set<string>();
+  for (const m of merges) {
+    const [first, second] = m.parents;
+    if (first === undefined || second === undefined) continue;
+    const hashes = new Set(brought(first, second));
+    for (const h of hashes) inMerge.add(h);
+    const agent = mergeAgent(m.subject, agents);
+    if (agent !== null) sets.push({ agent, hashes });
+  }
+  sets.sort((a, b) => a.hashes.size - b.hashes.size);
+  const out = new Map<string, string>();
+  for (const c of commits) {
+    const set = sets.find((s) => s.hashes.has(c));
+    if (set) out.set(c, set.agent);
+    else if (!inMerge.has(c) && ownBranch !== null) out.set(c, branchAgent(ownBranch, agents));
+  }
+  return out;
+}
+
+/** git's output for a command, or an error naming it. */
+function git(args: readonly string[]): string {
+  const r = spawnSync("git", [...args], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 });
+  if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr.trim()}`);
+  return r.stdout;
+}
+
+/** The commits of a range (`git log <range>`), oldest first: short hash, message and the agent that brought it (agentsOf). */
+function commitLog(range: string, agents: ReadonlyMap<string, string> = new Map()): CommitRow[] {
+  const rows = git(["log", "--reverse", "--format=%H%x00%h%x00%P%x00%B%x01", range])
+    .split("\x01")
+    .flatMap((x) => {
+      const [full, hash, parents, message] = x.replace(/^\n/, "").split("\0");
+      return full && hash && parents !== undefined && message !== undefined ? [{ full, hash, parents: parents.split(" ").filter(Boolean), message }] : [];
+    });
+  const merges = rows.filter((r) => r.parents.length > 1).map((r) => ({ parents: r.parents, subject: r.message.split("\n")[0] ?? "" }));
+  // The tip's own line belongs to the branch checked out when the range ends at HEAD, to the tip when it names a
+  // branch, otherwise to nobody.
+  const tip = range.includes("..") ? range.slice(range.lastIndexOf("..") + 2) || "HEAD" : range;
+  const head = git(["rev-parse", "--abbrev-ref", "HEAD"]).trim();
+  const atHead = git(["rev-parse", tip]).trim() === git(["rev-parse", "HEAD"]).trim();
+  const named = spawnSync("git", ["show-ref", "--verify", "--quiet", `refs/heads/${tip}`], { cwd: ROOT }).status === 0;
+  const own = atHead && head !== "HEAD" ? head : named ? tip : null;
+  const by = agentsOf(
+    rows.map((r) => r.full),
+    merges,
+    (a, b) => git(["rev-list", `${a}..${b}`]).split("\n").filter(Boolean),
+    agents,
+    own,
+  );
+  return rows.map((r) => ({ hash: r.hash, message: r.message, ...(by.has(r.full) ? { agent: by.get(r.full) as string } : {}) }));
+}
+
+/**
+ * The round summary's "What changed" first draft (round 60, the round-58-splitting-and-smoke report point 1): per
+ * agent (in the order their first commit comes; commits no merge names last), a line per report point the range's
+ * commits name, "<hashes>: <subjects> (<report slug> point n)".
+ */
+export function changeSummary(reports: readonly { readonly name: string; readonly text: string }[], log: readonly CommitRow[]): string {
+  const rows: { agent: string | undefined; line: string; first: number }[] = [];
+  for (const r of reports) {
+    const slug = basename(r.name).replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/\.md$/, "");
+    const named = commitRowsNaming(r.name, log);
+    for (const p of points(r.text)) {
+      const cs = named.get(p.n) ?? [];
+      for (const agent of [...new Set(cs.map((c) => c.agent))]) {
+        const mine = cs.filter((c) => c.agent === agent);
+        rows.push({ agent, first: Math.min(...mine.map((c) => log.indexOf(c))), line: `${mine.map((c) => c.hash).join(", ")}: ${doneText(mine.map(({ hash, message }) => ({ hash, message })))} (${slug} point ${p.n})` });
+      }
+    }
+  }
+  const agents = [...new Set([...rows].sort((a, b) => a.first - b.first).map((r) => r.agent))].sort((a, b) => Number(a === undefined) - Number(b === undefined));
+  if (!rows.length) return "(no commit of the range names a point of these reports)";
+  return agents
+    .flatMap((a) => [`- **${a ?? "(no agent's merge)"}**:`, ...rows.filter((r) => r.agent === a).sort((x, y) => x.first - y.first).map((r) => `  - ${r.line}`)])
+    .join("\n");
 }
 
 /** A `## ` section's lines after its heading, up to the next `## ` heading (trailing blank lines dropped), or null. */
@@ -575,21 +722,39 @@ export function splitReport(reports: readonly { readonly name: string; readonly 
   return { ok: !problems.length, text: lines.join("\n") };
 }
 
+/** `--agents <branch>=<letter>,…` as a map (round 60). */
+export function agentMap(spec: string | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const pair of (spec ?? "").split(",").filter(Boolean)) {
+    const at = pair.lastIndexOf("=");
+    if (at <= 0 || at === pair.length - 1) throw new Error(`--agents takes <branch>=<letter>,… (got ${pair})`);
+    out.set(pair.slice(0, at), pair.slice(at + 1));
+  }
+  return out;
+}
+
 function main(argv: readonly string[]): number {
   const { values, positionals } = parseArgs({
     args: [...argv],
     allowPositionals: true,
-    options: { files: { type: "boolean" }, split: { type: "string", multiple: true }, paperwork: { type: "string" }, commits: { type: "string" }, round: { type: "string" }, start: { type: "string" }, label: { type: "string" }, backlog: { type: "string" }, lists: { type: "boolean" }, park: { type: "string" }, drop: { type: "string", multiple: true }, unpark: { type: "string", multiple: true }, "from-add": { type: "string", multiple: true }, "close-part": { type: "string", multiple: true } },
+    options: { files: { type: "boolean" }, agents: { type: "string" }, split: { type: "string", multiple: true }, paperwork: { type: "string" }, commits: { type: "string" }, round: { type: "string" }, start: { type: "string" }, label: { type: "string" }, backlog: { type: "string" }, lists: { type: "boolean" }, park: { type: "string" }, drop: { type: "string", multiple: true }, unpark: { type: "string", multiple: true }, "from-add": { type: "string", multiple: true }, "close-part": { type: "string", multiple: true } },
   });
   const [cmd, ...rest] = positionals;
   if (cmd === "outcomes" && rest.length) {
     const round = Number(values.round ?? NaN);
     const backlog = values.backlog !== undefined ? readFileSync(values.backlog, "utf8") : undefined;
-    const log = values.commits !== undefined ? commitLog(values.commits) : undefined;
+    const log = values.commits !== undefined ? commitLog(values.commits, agentMap(values.agents)) : undefined;
+    if (log === undefined && values.agents !== undefined) throw new Error("--agents goes with --commits");
     for (const f of rest) {
       const carried = backlog !== undefined ? { name: basename(values.backlog as string), carried: carriedFrom(backlog, f) } : undefined;
-      process.stdout.write(`${f}:\n\n${outcomeSkeleton(readFileSync(f, "utf8"), Number.isFinite(round) ? round : 0, carried, log ? commitsNaming(f, log) : undefined)}\n\n`);
+      process.stdout.write(`${f}:\n\n${outcomeSkeleton(readFileSync(f, "utf8"), Number.isFinite(round) ? round : 0, carried, log ? commitRowsNaming(f, log) : undefined)}\n\n`);
     }
+    return 0;
+  }
+  if (cmd === "summary" && rest.length) {
+    if (values.commits === undefined) throw new Error("summary takes --commits <base>..HEAD");
+    const log = commitLog(values.commits, agentMap(values.agents));
+    process.stdout.write(`${changeSummary(rest.map((f) => ({ name: f, text: readFileSync(f, "utf8") })), log)}\n`);
     return 0;
   }
   if (cmd === "carry" && rest.length === 2) {
@@ -641,7 +806,7 @@ function main(argv: readonly string[]): number {
     if (values.paperwork !== undefined) throw new Error("--paperwork goes with --split");
     return 0;
   }
-  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] [--commits <range>] | carry <backlog.md> <n,…> [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…> | size [<report.md…>] [--files] [--split <agent>=<report words>.<n>,…]… [--paperwork <agent>]\n");
+  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] [--commits <range> [--agents <branch>=<letter>,…]] | summary <report.md…> --commits <range> [--agents …] | carry <backlog.md> <n,…> [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…> | size [<report.md…>] [--files] [--split <agent>=<report words>.<n>,…]… [--paperwork <agent>]\n");
   return 2;
 }
 

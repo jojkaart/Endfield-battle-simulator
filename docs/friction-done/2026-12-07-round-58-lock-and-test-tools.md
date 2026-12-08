@@ -59,3 +59,9 @@ replay memo's trace and the replay-identity comment. The branch is in worktree a
 - at-commit's `atCommit` and `outputInTree` made `with-lock --at`, `bench --at` and `rule-runs --base` a few lines
   each. The note in at-commit's comment about importing by namespace saved the base-copy link error.
 - The bash guard's refusals name the safe form at once (heredocs, `node -e` over several lines, backticks in a sed).
+
+## Outcome (round 60)
+
+- 1 (A commit's typecheck error went in because lint:changed wasn't run before that commit): done (0f6d0e9): agent C: bash-guard: a commit by pathspec of an unknown path or of unchecked TypeScript
+- 2 (`git commit -- <paths>` of a new file fails, and the message file is gone by the retry): done (0f6d0e9): agent C: bash-guard: a commit by pathspec of an unknown path or of unchecked TypeScript
+- 3 (A probe's pure helpers can't be unit-tested without guarding its main): done (5cd0e9e): agent C: scratch-template: a main behind the entry guard, the helpers exported

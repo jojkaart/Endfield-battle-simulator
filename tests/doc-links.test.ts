@@ -72,7 +72,8 @@ describe("citations of a source file's identifier (round 15: round 14's own repo
     mkdirSync(join(root, "packages", "logs"), { recursive: true });
     mkdirSync(join(root, "docs", "journal"), { recursive: true });
     writeFileSync(join(root, "packages", "logs", "query.ts"), "export function replayTimeStops() {}\nexport interface ReplayTimeStop {\n  readonly tickRead?: true;\n}\n");
-    writeFileSync(join(root, "docs", "a.md"), ["query.ts replayTimeStops and query.ts `ReplayTimeStop.tickRead`", "query.ts chainStepFor; query.ts and more; query.ts `POLICY_*`", "other.ts movedAway"].join("\n"));
+    // Round 60 (the round-58-splitting-and-smoke report point 3): an example after "e.g." or on a cite-example: line is no citation.
+    writeFileSync(join(root, "docs", "a.md"), ["query.ts replayTimeStops and query.ts `ReplayTimeStop.tickRead`", "query.ts chainStepFor; query.ts and more; query.ts `POLICY_*`", "other.ts movedAway", "a citation, e.g. `logs/query.ts STATE_KEY`, e.g. query.ts oldName", "cite-example: query.ts oneMore"].join("\n"));
     writeFileSync(join(root, "docs", "journal", "x.md"), "query.ts chainStepFor\n");
     spawnSync("git", ["init", "-q"], { cwd: root });
     expect(staleCitations(root).map((c) => [c.file, c.line, c.identifier])).toEqual([["docs/a.md", 2, "chainStepFor"]]);

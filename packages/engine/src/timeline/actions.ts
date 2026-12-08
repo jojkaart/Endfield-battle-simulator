@@ -10,7 +10,7 @@ import { type EvalContext, evaluate, failingLeaf } from "../expr.ts";
 import { type ActiveBuff, applyBuff, buffEndedEvent, buffReach, endBuff, endBuffFor, extendBuff, reaches, withBuff } from "../buffs.ts";
 import { applyToEnemy, expireStatus } from "../status.ts";
 import { FPS } from "../units.ts";
-import { type Clock, type Origin, type PendingHit, type Stacks, type TimelineContext, type TimelineState, type TriggerRefusal, windowBefore, withWindowEvent } from "./state.ts";
+import { type Clock, type Origin, type PendingHit, type Stacks, type TimelineContext, type TimelineState, type TriggerRefusal, type WindowOpener, windowBefore, withWindowEvent } from "./state.ts";
 import { COMBO_WINDOW_FRAMES, LINK_FRAMES } from "./rules.ts";
 import { panelAt, skillCosts, timingOf } from "./context.ts";
 import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, spareOf } from "./clock.ts";
@@ -277,13 +277,15 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         // What the trigger saw, and when, whether the window opens or the cooldown keeps it shut (element "window").
         // A reaction's element for the window: the infliction it consumed, or (engine assumption window-reaction) its own.
         const seen = windowSourceOf(ctx, e);
+        // …and the battle event itself (WindowOpener: a record for the views, round 60).
+        const event = windowOpenerOf(e);
         if (seen) for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) st = { ...st, comboTrigger: { ...st.comboTrigger, [key]: { source: seen, frame } } };
         const ready = combos.length > 0 ? Math.min(...combos.map((s) => st.readyAt[s.skillId] ?? 0)) : 0;
         const blocked = ready > frame;
         // …or the action's own (TriggerAction openCombo `onCooldown`: a kit reading, round 53's typhoeus-combo-kept).
         const onCooldown = a.onCooldown ?? engineReading(ctx.scenario, "combo-window-cooldown");
         if (blocked && onCooldown === "shut") {
-          for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) st = withWindowEvent(ctx, st, { frame, key, kind: "shut", by: t.id, ready, ...(seen ? { source: seen } : {}), ...windowBefore(st.comboWindow[key]) });
+          for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) st = withWindowEvent(ctx, st, { frame, key, kind: "shut", by: t.id, ready, ...(seen ? { source: seen } : {}), event, ...windowBefore(st.comboWindow[key]) });
           break;
         }
         const until = (blocked && onCooldown === "ready" ? ready : frame) + (a.seconds === undefined ? (a.whileBuff ? Infinity : COMBO_WINDOW_FRAMES) : Math.round(evaluate(a.seconds, ec()) * FPS));
@@ -302,11 +304,11 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
           // press at the reaction's instant reads that one).
           const consumedSource = seen ? eventSourceOf(e) : undefined;
           const differs = consumedSource !== undefined && JSON.stringify(consumedSource) !== JSON.stringify(seen);
-          st = { ...st, comboWindow: { ...st.comboWindow, [key]: { from: frame, until, count, ...(source ? { source } : {}), ...(differs ? { consumedSource } : {}), ...(a.whileBuff ? { whileBuff: a.whileBuff } : {}), by: t.id } } };
+          st = { ...st, comboWindow: { ...st.comboWindow, [key]: { from: frame, until, count, ...(source ? { source } : {}), ...(differs ? { consumedSource } : {}), ...(a.whileBuff ? { whileBuff: a.whileBuff } : {}), by: t.id, event } } };
           // Its history (TimelineState.windowEvents): opened where none was open, refreshed where it merged with the open
           // one, replaced where it took the place of an open one it doesn't merge with.
           const kind = !kept || kept.until < frame ? "opened" : open === kept ? "refreshed" : "replaced";
-          st = withWindowEvent(ctx, st, { frame, key, kind, until, count, by: t.id, ...(seen ? { source: seen } : {}), ...(a.whileBuff ? { whileBuff: a.whileBuff } : {}), ...windowBefore(kept) });
+          st = withWindowEvent(ctx, st, { frame, key, kind, until, count, by: t.id, ...(seen ? { source: seen } : {}), event, ...(a.whileBuff ? { whileBuff: a.whileBuff } : {}), ...windowBefore(kept) });
         }
         break;
       }
@@ -533,6 +535,22 @@ export function firingLabel(e: BattleEvent): string {
   if (e.type === "hit" || e.type === "cast") return `${e.type} ${e.operator} ${e.skillId}`;
   if (e.type === "status") return `status ${e.operator} ${e.event.kind}${"element" in e.event ? ` ${e.event.element}` : ""}`;
   return "operator" in e && typeof e.operator === "string" ? `${e.type} ${e.operator}` : e.type;
+}
+
+/**
+ * The battle event that ran a window's openCombo, as TimelineState.comboWindow and its WindowEvent keep it
+ * (WindowOpener; round 60, the round-59-combo-windows report point 4).
+ */
+function windowOpenerOf(e: BattleEvent): WindowOpener {
+  if (e.type === "status") {
+    const s = e.event;
+    const what = "status" in s ? s.status : "element" in s ? s.element : undefined;
+    const forced = (s.kind === "reaction" && s.consumed === null) || (s.kind === "physical" && s.forced);
+    return { type: e.type, kind: s.kind, ...(what !== undefined ? { what } : {}), operator: e.operator, ...(forced ? { forced: true as const } : {}) };
+  }
+  if (e.type === "hit" || e.type === "cast") return { type: e.type, kind: e.kind, what: e.skillId, operator: e.operator };
+  if (e.type === "buffApplied" || e.type === "buffEnded" || e.type === "buffTick") return { type: e.type, what: e.buff, operator: e.operator };
+  return { type: e.type, operator: e.operator };
 }
 
 /**

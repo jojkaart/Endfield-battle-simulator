@@ -69,7 +69,8 @@ const gamedataCommand: Command = command({
                                           starting with it) or naming it, each text resolved to English
                                           (I18nTextTable_EN: skill, talent and potential descriptions; round 26)
   efsim gamedata who <id>                 Every BuffData / SkillData file that names a buff or skill id: the action
-                                          around it (who creates, finishes or checks it), its buff event or frame
+                                          around it (who creates, finishes or checks it), its buff event or frame; a
+                                          number (a tag: who -- -438154626) its applyTags and tagQuery places
   efsim gamedata find <type>              Every action of a type (regex on the short $type: HitStop, TimeDilation,
                                           Slow|Seal) in the BuffData / SkillData files: file, buff / ability event
                                           or frame, its own fields (no selectors), JSON path

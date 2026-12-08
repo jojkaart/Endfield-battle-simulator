@@ -113,3 +113,11 @@ why; a fix as the simulation reads it; then how many presses combo-window-cooldo
   variant's count, smoke and the team numbers in one wait.
 - CastSkillOptions (replay-only options through drivers.ts replayCast) made a log-only cooldown start a three-line
   change, with the simulation untouched by construction.
+
+## Outcome (round 60)
+
+- 1 (Five source-scan tests aren't in lint-changed's registry, so a new `.slowdowns` read failed only in premerge): done (45e3c68): agent C: lint:changed: register every test that scans a packages/ folder
+- 2 (The round's counts were four different counters, and the brief's 41 included a view error): done (0b7c546): agent A: docs: the time-gate counters side by side
+- 3 (COOLDOWN decisions over every log replay behind the lock right after a measure replayed them all): done (feebb4a): agent A: zmdlogs decisions: read measure's kept decision lines (--kept-from, --fresh)
+- 4 (The brief's "before" number needed a variant measure of the base that the round's start measure hadn't run): done (542dcd2, the lead's b4e3b2b for the CLAUDE.md half: the round-start measure carries a brief's variants): agent D: shut-presses: a side short of kept answers prints the measure that keeps them
+- 5 (A `with-lock --at HEAD` job ran a probe the commit didn't have yet): done (31a3ae8): agent B: with-lock --at: the command's own files checked at queue time

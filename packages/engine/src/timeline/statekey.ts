@@ -171,8 +171,9 @@ const STATE_KEY: KeyRules<TimelineState> = {
   readySets: "a statistic (what set each ready frame, for the log replay's views): nothing in the fight reads it",
   rolls: "a statistic (a replayed fight's chance draws, for the log replay's views; absent in a simulation): nothing in the fight reads it",
   // Read through windowOpen (`until < frame`: closed) or with `until >= frame`, but a follow-up combo's count (endedWindowsRead).
-  // Its `by` (the opening trigger's id) is a record for the views: nothing in the fight reads it.
-  comboWindow: (w, env) => Object.fromEntries(Object.entries(entries(w, (x, k) => x.until >= env.frame || env.scenario.endedWindowsRead.has(k))).map(([k, { by: _by, forced: _forced, ...x }]) => [k, x])),
+  // Its `by` (the opening trigger's id), `event` (the battle event behind it, WindowOpener) and `forced` are records
+  // for the views: nothing in the fight reads them.
+  comboWindow: (w, env) => Object.fromEntries(Object.entries(entries(w, (x, k) => x.until >= env.frame || env.scenario.endedWindowsRead.has(k))).map(([k, { by: _by, event: _event, forced: _forced, ...x }]) => [k, x])),
   // Read by any later `element: "window"` application, however long ago it was set.
   comboTrigger: true,
   windowEvents: "a statistic (a replayed fight's combo window events, for the log replay's views; absent in a simulation): nothing in the fight reads it",

@@ -113,6 +113,19 @@ export interface WindowOpening {
   readonly event: WindowEvent;
 }
 
+/**
+ * The battle event behind an opening in words (WindowEvent.event, WindowOpener; round 60, the round-59-combo-windows
+ * report point 4): its kind and what ("reaction corrosion", "inflicted heat", "burst nature", "hit combo <skill>"),
+ * " forced" for a forced one, and with `name` whose ("by Arcane", "by self" for `self`'s own). Undefined for an event
+ * the engine recorded none for (a forced or ahead window, a run older than the record).
+ */
+export function openerWords(e: Pick<WindowEvent, "event">, name?: (operator: string) => string, self?: string): string | undefined {
+  const ev = e.event;
+  if (!ev) return undefined;
+  const what = [ev.type === "status" ? undefined : ev.type, ev.kind, ev.what].filter((x) => x !== undefined).join(" ");
+  return `${what}${ev.forced ? " forced" : ""}${name ? ` by ${ev.operator === self ? "self" : name(ev.operator)}` : ""}`;
+}
+
 /** Every opening and refresh in a history (each stretch's first and refreshes), in frame order. */
 export function windowOpenings(history: readonly WindowStretchRecord[] | undefined): WindowOpening[] {
   const out: WindowOpening[] = [];

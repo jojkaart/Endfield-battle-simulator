@@ -1,8 +1,10 @@
 // Round 59 (agent B): does the game show an icon for each kind of combo window the replay opens? An operator's
 // combo window openings (BuffReplay.windowHistory) by kind: the kit trigger that opened each (WindowEvent.by), the
-// operator's own state buffs active then (--state: Liino's vocalist_stance or cosmovoice_amp), and the replay's event
-// at the opening's frame that the trigger's `on` matches (a reaction, a consumption, a burst: its status or element,
-// forced or not, and who made it; ReactionRecord). Each opening holds the icon from its frame (or the combo's ready
+// operator's own state buffs active then (--state: Liino's vocalist_stance or cosmovoice_amp), and the battle event
+// that ran the trigger's openCombo (a reaction, an infliction, a consumption, a burst: its status or element, forced
+// or not, and who made it; WindowEvent.event, windowhistory.ts openerWords; round 60, the round-59-combo-windows
+// report point 4: until then matched with the replay's reaction records at the frame, and an infliction or a burst
+// left none). Each opening holds the icon from its frame (or the combo's ready
 // frame, later) to the next opening, the first press or the stretch's end: a segment. Per kind, the segments a press
 // of the operator ended (and of those, the ones pressed with no other operator's icon up), and the segments in which
 // another operator's combo was pressed with a newer icon than this one: under the oldest-first queue (in-game test
@@ -17,7 +19,7 @@
 //   logs: node scripts/with-lock.ts --name window-openers --kind single node scripts/probes/timing/window-openers.ts
 //   …). The hold-outs aren't read.
 import { loadGameData, operatorId } from "@efsim/data";
-import { devFixtures, fixtureData, logBuffReplay, worldFramesBetween, type WindowStretchRecord } from "@efsim/logs";
+import { devFixtures, fixtureData, logBuffReplay, openerWords, worldFramesBetween, type WindowStretchRecord } from "@efsim/logs";
 import { secondsOf, windowCombos, type WindowEvent } from "@efsim/engine";
 import { printHelp } from "../../usage.ts";
 
@@ -43,8 +45,6 @@ const raw = loadGameData();
 const op = raw.operators[opName] ? opName : operatorId(raw, opName);
 const s = (f: number) => secondsOf(f).toFixed(2);
 const OPENS = new Set<WindowEvent["kind"]>(["opened", "refreshed", "replaced", "forced", "ahead"]);
-/** The trigger `on` event kinds and the ReactionRecord kinds they match. */
-const RECORD_KINDS: Record<string, readonly string[]> = { reaction: ["reaction"], statusConsumed: ["statusConsumed"], consumed: ["consumed"], burst: ["burst"], physical: ["physical"], shatter: ["shatter"] };
 
 interface Tally {
   segments: number;
@@ -63,7 +63,6 @@ for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
   if (!fx.team.some((b) => b.operator === op)) continue;
   const d = fixtureData(raw, fx);
   const name = (o: string) => d.operators[o]?.name ?? o;
-  const kit = d.kits.operators[op];
   const { replay } = logBuffReplay(d, fx, Object.keys(assume).length ? { assume } : {});
   const history = replay.windowHistory ?? [];
   const ops = fx.team.map((b) => b.operator);
@@ -92,15 +91,10 @@ for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
     const on = (replay.stateAt(f)?.buffs ?? []).filter((b) => b.owner === op && stateBuffs.includes(b.id)).map((b) => b.id);
     return on.length ? [...new Set(on)].sort().join("+") : "none of --state";
   };
-  // An opening's kind: its trigger, the state, the event at its frame its trigger's `on` matches.
+  // An opening's kind: its trigger, the state, the battle event that ran its openCombo (WindowEvent.event).
   const kindOf = (e: WindowEvent): string => {
     if (e.kind === "forced" || e.kind === "ahead") return e.kind;
-    const trigger = kit?.triggers?.find((t) => t.id === e.by);
-    const on = (trigger?.on as { event?: string } | undefined)?.event ?? "";
-    const want = RECORD_KINDS[on];
-    const rec = replay.reactions.find((r) => r.frame === e.frame && (!want || want.includes(r.kind))) as { kind: string; operator?: string; status?: string; element?: string; forced?: boolean; consumed?: unknown } | undefined;
-    const forced = rec && ((rec.kind === "reaction" && rec.consumed === null) || rec.forced) ? " forced" : "";
-    const what = rec ? (byOperator ? `by ${rec.operator === op ? "self" : name(rec.operator ?? "?")}${forced}` : `${rec.kind} ${rec.status ?? rec.element ?? ""}${forced}`) : `${on || "?"} (no record at its frame)`;
+    const what = !e.event ? "? (no event recorded)" : byOperator ? `by ${e.event.operator === op ? "self" : name(e.event.operator)}${e.event.forced ? " forced" : ""}` : (openerWords(e) as string);
     const state = stateWords(e.frame);
     return `${e.by ?? "?"}${state ? ` | ${state}` : ""} | ${what.replace(/ {2,}/g, " ").trim()}`;
   };
