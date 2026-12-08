@@ -968,7 +968,7 @@
           }
         }
       ],
-      "note": "inaura abilityEvent 101, Finisher path (mask 4, is_power_attacked: once per finisher, no 0.4 s marker). Test 31. Lasers on the world's clock, as the Final Strike path's."
+      "note": "inaura abilityEvent 101, Finisher path (mask 4, is_power_attacked). Test 31. Round 61, read again: the path checks and sets the Final Strike path's own 0.4 s marker (chr_0032_lizhiyan_ultimate_count, which target_mark checks too), and is_power_attacked, set here, goes back to 0 only at the holder's Stagger break (abilityEvent 21): one finisher strike per Stagger break, none within 0.4 s of a strike. Neither is modelled (no shared trigger cooldown in the kit model; maxPerCast 1 stands for one finisher a break): no development log shows a finisher strike the replay grants and the game refuses (`zmdlogs followups --all --operator Arcane`: every replay-only finisher laser beside a logged first laser of its strike). Lasers on the world's clock, as the Final Strike path's."
     },
     {
       "id": "array_end",

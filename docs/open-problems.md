@@ -94,6 +94,68 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
+## Arcane, round 61: her one-sided landings by kind, her bias spread (2026-12-08)
+
+Base 9ddd7e3; her 71 development fights, 10746 hits, 47.96 M logged. The commands: `zmdlogs totals --all --operator
+Arcane --json` (her one-sided rows, classed by key), `zmdlogs followups --all --operator Arcane` (each trigger's
+landings against its event and the logged hit), `scripts/probes/bias/operator-bias.ts --fights --operator Arcane`,
+`scripts/probes/kits/mismatch-causes.ts Arcane`, `zmdlogs resources|decisions|gates --all --operator Arcane
+--kept-from 9ddd7e3`.
+
+**Fixed: ultimate 2's INT Amp outlived her next combo** (c77c 72.64 and 130.44 s, ×0.856) — the round-61 journal
+entry. A combo ends it as a basic attack does; a battle skill right after doesn't.
+
+**Her one-sided landings by class** (replay-only / log-only summed over the 71 fights, % of her logged total): bursts
++0.91 / −0.98% (8 / 6 rows), INT lasers +0.44 / −0.92% (4 / 4), Cluster Strike lasers +0.49 / −0.58% (62 / 69),
+explosions +0.46 / −0.48% (22 / 20), basic attacks +0.02 / −0.03%. Every class nets out within 0.1% of her total
+but the INT lasers (−0.48%: 00ae 68.82 s and a7a7 50.01 s, the final laser held by a stop the replay places after
+it, round 49's item). Per class, the mechanism a simulation reads against the reconstruction:
+
+- **Cluster Strike lasers: the count and the pace are right; the misses are holds and the fight's end.** 349
+  cluster_strike landings, 283 paired (median Δ +0.01 s, |Δ| 0.06 s); 97 finisher landings, 82 paired (Δ +0.01 s).
+  Per fight the replay-only and log-only lasers pair in number (2ffa, 4d60, 543f, 7910, 79cc, 8915, 9090, 9c0b, c28e,
+  c7dd, cb92, f978: a shifted series, the log's 1–9 s later behind a stop the placement puts after the replay's
+  lasers). The replay's strikes the log lacks altogether: bb80 29.13, d469 30.38, e30b 46.21 s, each a Final Strike
+  (Typhoeus's floating attack 5) 0.4–0.7 s before the fight's last logged hit, the kill (the lasers after it are
+  left out already; bb80's first at 29.70 s, 0.06%, counted), and c77c 116.20 s (round 49: a replay-only floating
+  attack 5). A finisher strike's later lasers held after a logged first one (c7dd 40.27, 2ffa 48.40, cb92 50.97,
+  5082 50.73 s): the same holds. **Ruled out:** an extra or missing strike outside the fight's end (every replay-only
+  finisher laser belongs to a strike the log shows lasers of), the laser frames 12/16/20/24 (the 2026-11-28 fit
+  stands).
+  **Not modelled, no log case:** the finisher path shares the Final Strike path's 0.4 s marker and, by
+  is_power_attacked, gives one strike per Stagger break (the kit's cluster_strike_finisher note).
+- **Explosions: holds.** 169 explosion landings, 148 paired (Δ −0.01 s). The others: the replay's boom 0.7–0.9 s
+  before the log's (2ffa 14.63, 4a64 13.30, 5082 17.77, 9555 38.93, ad7f 10.77, c28e 10.67, 9090 96.0 s: round
+  49's team-wide gap), and 3–9 s before it behind a teammate's ultimate stop the placement starts after the boom
+  (cb92 54.57 s against 59.43 s, the boom one frame before Last Rite's stop at 54.60 s; c28e 52.70 s, 94e2 39.70 s).
+  6271 67.47, 74.86 and 101.91 s: logged explosions with no Imprisonment tick in the replay (touches at 52.34,
+  63.88, 88.80 s with no explosion of their own in either). **Still possible:** Imprisonment's slow-down of the
+  enemy's clock (not modelled, test 37) behind 6271's long seals; a new touch ending the running seal (74.86 s,
+  0.34 s after the 74.52 s touch: the end cast by abilityEvent 1403/1601).
+- **Bursts: round 31's items** (2495 Tower 24; 9a80, c28e 119.27 s, d469 23 s: a second burst from the ultimate's
+  or the touch's WILL infliction, test 33's `window-reaction` territory; 7b54 and cb92 twins).
+- **INT lasers:** the held final lasers above; 7 of 150 int_lasers landings replay-only.
+
+**Her bias spread** (mean −0.36%, median −0.00%, sd 2.57, 7 of 71 beyond ±2% at the base): scatter by fight, no kind
+off one way. Pooled by kind all within ±0.9%, and the basic kind's −0.87% is 2495's (−17.45% on 126 hits, Tower 24's
+×1.325 stretch); medians +0.00% in every kind. The fights beyond ±2%: 2495 (stage), 1cd1 37.97 s (Liino's listing
+layers: mismatch-causes), bb80 (wpn_funnel_0016 will_burst at the boundary, round 55), 92b4 (Liino's listing), 2ca3
+(one burst cluster, the pause fixture), 1d91 (Liino's Medicant layers and Ardelia's replay-only Susceptibility: 60 of
+its 63 mismatches) and c77c (+2.44%, the Amp fixed above). mismatch-causes: 227 mismatches, 181 "none", each "none"
+run one fight's (1d91, 2495 and 2ffa ×0.200, 8bca attack 1 ×1.430 six hits).
+
+**Her resources and gates read right:** 53 later ultimates, 1 short by 1 energy (9090, a misplaced cast), least
+bar/cost 0.99, median 1.62; one TOPUP (9c6e, 35 SP); 6 COOLDOWN lines, 4 Tower 25's rate, 1 Zhuang Fangyi's
+Empyrean rate.
+
+**Still possible (gates):** her INT battle skill pressed during ultimate 2 before its window: c77c 70.37 and 127.67 s,
+a7a7 55.67 s, slack −0.70 to −1.27 s against the window at frame 60 (AllowNextSkillAction 60–91, the
+ChannelingCastingAction cantCastSkill to 63); the battle skill's hit lands within 0.13 s of ultimate 2's own (frame
+58) in all three, where a press at frame 60 would land it 0.73 s after. The ComboCacheAction 0–91 caches a press
+(it names Gilberta's skills, a copy) but releases it no sooner than the window. Candidates: ultimate 2's hit later
+than its frame 58 (its placement from that hit would then start the cast late), or a release inside the stop. INT
+only (the owner's teams play WILL); 3 cases. Also c77c 78.04 s: the final INT laser ×1.62 the replay's, one hit.
+
 ## Missed hits: which whiffs the totals leave out (round 49, 2026-12-05)
 
 The owner (2026-12-05): "do we still count missed hits as errors? I think that's one aspect that we should probably
@@ -1365,7 +1427,8 @@ log|replay` and `groups --operator Arcane --runs` (1197 non-plain hits in 289 ru
    stack before her 4.28 s battle skill that the replay lacks (Kay's 3.28 s combo is a forced burst, no stack in the
    data: buff_common_natural_natural_triggered has no SpellInfliction).
 5. **Her INT lasers** (a7a7 50.01, 00ae 68.82, d7fb 21.62 s, 8915, c627): unchanged, "Log-only landings" below.
-6. **Round 49: her one-sided landings by kind** (base 742795d, `zmdlogs totals --all --json`, her rows outside the
+6. Round 61 split them again by class, with her bias spread: "Arcane, round 61" above.
+   **Round 49: her one-sided landings by kind** (base 742795d, `zmdlogs totals --all --json`, her rows outside the
    several-targets fights; shares of her own total). They are 5.4% of her total over 71 fights. Nearly all are
    timing pairs: a replay-only landing beside a log-only one of the same key and value. Only two cases are a rule of
    hers, and neither is a status or a trigger value.
