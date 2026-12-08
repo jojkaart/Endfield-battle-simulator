@@ -734,9 +734,10 @@ and round 59 (the `combo` cue reads the queue, checkRuleRun's false cut of Arcan
 docs/journal/2026-12-07-09-round-59-agent-c-the-rule-driver-under-the-oldest-first.md). **Still possible
 (simulation only):** a sequence whose cue isn't its combo can still start behind an older icon (`efsim diagnose`
 names it); whether the HUD shows which icon the key fires next is no log's question (a player who knows the
-order sees it from when the icons came up); Ink Melt from zero plays 3.0% ± 1.2 below its round-57 number under
-the new cue (full energy +9.6%): its list was searched under the old one, and bare Wulfgard and Ardelia combos
-don't recover it (docs/tried/2026-12-07-ink-melt-bare-combos.diff).
+order sees it from when the icons came up). Ink Melt's zero-start loss under the new cue: fixed in round 61 (the
+guided search's Ardelia battle skill first in the opener, from zero 64,285 → 68,159;
+docs/journal/2026-12-08-*-round-61-agent-c-*.md); bare Wulfgard and Ardelia combos lose 5–10% there
+(docs/tried/2026-12-07-ink-melt-bare-combos.diff; round 61: gated on SP below 100, −7.0% to −7.9%).
 
 ## Resources: do the replay's SP and ultimate energy allow the logged casts? (round 43, 2026-12-04; round 45)
 

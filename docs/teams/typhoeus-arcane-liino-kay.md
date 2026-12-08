@@ -44,6 +44,33 @@ below) and lost 40% of her energy at a full bar, so her Ultimate Gain
 Efficiency was worth nothing (−0.63% ± 0.72 a line); rule 4 now presses
 it on every Stagger, which may change that (not re-run).
 
+**Gear to farm, on the round-61 list** (`efsim gear --rules`, every
+operator varied, both starts; 2 passes, 1,442 runs, 10 min on 3 workers;
+each change then measured alone on 32 fresh seeds, 1001–1032, both
+starts, the objective across starts):
+
+| Change | Gain (objective) | Full energy | From zero |
+|---|---|---|---|
+| **Typhoeus:** Deep Rampart Gauntlets + Qingbo Bamboo Cutter → a second Deep Rampart Comms + Rift Trekker HVY Gauntlets (Deep Rampart Armor, Comms ×2 + Rift Trekker HVY Gauntlets, a loadout of 6 logs) | **+2.43% ± 0.00** | 96,813 → 99,190 | 97,320 → 99,665 |
+| **Kay:** Grizzled Edge Gauntlets T1 → Bonekrusha Wristband | +0.23% ± 0.00 | 96,813 → 97,027 | 97,320 → 97,552 |
+| Arcane (the owner's own): one Auxiliary Arm → an Eternal Xiranite Bracing Slab (Will 473 → 616, still WILL mode) | +0.49% ± 0.65 (noise) | +1.10% ± 0.72 | +0.01% ± 0.93 |
+| Typhoeus's and Kay's together | **+2.66% ± 0.00** | 96,813 → 99,404 | 97,320 → 99,898 |
+| All three | +3.15% ± 0.67 | 96,813 → 100,360 | 97,320 → 99,767 |
+
+The ± 0.00 changes keep every press where it was (a stat change without
+a timing change), so their seeds agree to the hundredth; Arcane's moves
+her ultimate's timing and with it the fight. **Only gear to farm:**
+Typhoeus's second Deep Rampart Comms and the Rift Trekker HVY Gauntlets
+(+2.4%, both starts), then Kay's Bonekrusha Wristband (+0.2%: a
+placeholder's). Liino keeps hers (the best alternative −0.06% ± 0.95).
+The examples keep their gear: Typhoeus's is also the Perlica team's,
+whose list hasn't been played with it. Marginal values on the list:
+Typhoeus's main attribute +13.2% a line, DMG to Staggered +7.9%, Nature
+DMG +7.3%; Arcane's Ultimate Gain Efficiency +3.76% ± 0.88 (her ultimate
+energy is a bottleneck; 36% of it is lost at a full bar), then her
+Will +2.5%; Liino's and Kay's efficiency lines are worth nothing (their
+ultimates wait for their rules' Stagger conditions).
+
 Kay's Picnic Snacks and talent 2's waffles aren't eaten (kit assumption
 `kay-pickups` `none`, the owner 2026-12-01: a pickup is a rare detour);
 `all`, eating each as it lands, is the upper bound.
