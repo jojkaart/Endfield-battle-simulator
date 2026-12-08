@@ -325,19 +325,21 @@ export const PHYSICAL_KEYS: Readonly<Record<PhysicalStatus, string>> = {
  * What a status event's own hit sees of the status it applies (docs/combat-mechanics.md §3.8, one row per status that
  * changes damage): `own`, the enemy after the event (its own new status); `prior`, the status as it was before the
  * event (not its own); `none`, neither. The general rule is `own` (what a hit applies acts before its own damage,
- * §3.2); the exceptions are measured. Statuses without a damage modifier of their own (Combustion, Solidification,
- * Lift, Knock Down, Crush) have no row: their own hit sees nothing of them either way. (What a Crush's hit sees of the
- * Vulnerable stacks it consumes, or a Shatter's of a Breach, are other questions: §3.8.)
+ * §3.2); the exceptions are measured. Statuses without a damage modifier of their own (Combustion, Lift, Knock Down,
+ * Crush) have no row: their own hit sees nothing of them either way. Solidification changes no damage itself, but kit
+ * modifiers ask for it (`enemyStatus: solidification`: OBJ Razorhorn's DMG, Yvonne's Freezing Point), so it has one.
+ * (What a Crush's hit sees of the Vulnerable stacks it consumes, or a Shatter's of a Breach, are other questions: §3.8.)
  */
-export const OWN_HIT_SEES: Readonly<Record<"corrosion" | "electrification" | "breach", { readonly sees: "own" | "prior" | "none"; readonly tag: "SETTLED" | "ASSUMED"; readonly evidence: string }>> = {
+export const OWN_HIT_SEES: Readonly<Record<"corrosion" | "electrification" | "breach" | "solidification", { readonly sees: "own" | "prior" | "none"; readonly tag: "SETTLED" | "ASSUMED"; readonly evidence: string }>> = {
   corrosion: { sees: "prior", tag: "SETTLED", evidence: "accuracy plan B7 (2026-10-28): logged ×0.91–0.94 of the prediction with its own shred, matched without it" },
   breach: { sees: "none", tag: "SETTLED", evidence: "2026-11-16 Arts Intensity review: 7e19489ae503, d4fb69b036fe exactly ÷ (1 + its own DMG Taken); c4f307cd039a without the earlier Breach the log lists" },
   electrification: { sees: "prior", tag: "ASSUMED", evidence: "one hit (2026-11-22): e82d45c46040 at 7544 ms, Perlica's Electrification (level 3) on a Cryo infliction, logged ×0.78 of the prediction with its own Electrification, ×1.008 without it (and without Pulser Labs' DMG: landing.ts reactionHitSide); the only reaction Electrification in the development logs" },
+  solidification: { sees: "none", tag: "ASSUMED", evidence: "round 63: a27bc3527682 at 13187 / 43492 / 62229 ms, Estella's Solidification hits (buff_common_cryst_natural_triggered) logged exactly without OBJ Razorhorn's DMG vs Cryo / Solidified (+0.224), ×0.84 of the prediction with it; the status buff's DamageAction runs in its own on-start, before its tag counts (as Breach's, which replaces an earlier one: `none`)" },
 };
 
 /** The OWN_HIT_SEES row a status event falls under, if any (a forced reaction has no initial hit to see anything). */
 export function ownHitRow(e: StatusEvent): keyof typeof OWN_HIT_SEES | null {
-  if (e.kind === "reaction" && e.initialHit && (e.status === "corrosion" || e.status === "electrification")) return e.status;
+  if (e.kind === "reaction" && e.initialHit && (e.status === "corrosion" || e.status === "electrification" || e.status === "solidification")) return e.status;
   if (e.kind === "physical" && e.status === "breach") return "breach";
   return null;
 }
