@@ -321,7 +321,10 @@ with their commands; `--covered` the test files that ran a changed
 function, from `node scripts/test-coverage.ts record` (background mode,
 the lock: every test file's functions, CPU ×1.40)), name by
 name through the barrels, the source-scan tests (fixture-data,
-assumption-readers, doc-links) by the trees they scan, and `--changed
+assumption-readers, doc-links) by the trees they scan, and `--chain <test> <source>`: the import path that brings a source into a
+test's closure, and --related's "reaches all" line names it for a
+changed file every test reaches (round 66: scripts/usage.ts, through
+vitest.shared.ts and setup-worktree.ts); `--changed
 <a> <b>` names the test files
 premerge at b runs again after a pass at a (`--why`: each file's
 reasons, test-inputs.ts keyReach; a key reads tests/snapshots as the
@@ -340,18 +343,20 @@ last line `EFSIM-DONE lint-changed pass|fail` after a `FAIL:` line per
 failed step, the
 typecheck of the changed files and their direct importers when the
 whole one doesn't run, the test files naming a declaration a changed
-script or package changed (test-inputs.ts namedTestsOf) within 30 s of
+script or package changed (test-inputs.ts namedTestsOf: by its code
+uses, comments and prose left out; a name more than eight files use
+without importing it, "too common", by its importers) within 30 s of
 their premerge times, the rest named (`--named-budget <s>`, 0 names
 them only), the source-scan registry's text match on each changed test
 file, a note when the branch changes code and adds no journal entry,
 `smoke --examples` for a changed kit file, the
-source-scan tests by the folders they scan (lint-changed.ts
+source-scan tests by the folders they scan (registry-checks.ts
 REGISTRY_CHECKS: a new test that scans a packages/ folder registers
 there, tests/test-inputs.test.ts fails otherwise; premerge's reuse reads
 the same list), and the
 assumption registries' tests when a registry changed
-(tests/engine-assumptions.test.ts for a kit file or
-docs/design/assumptions.md), holdout-blindness
+(tests/engine-assumptions.test.ts for a kit file,
+docs/design/assumptions.md or a test file it cites), holdout-blindness
 for a change to accuracy.ts, measure.ts or identity.ts,
 landing-value-readers for an added `.exact` line, the WORKER_FILES check
 for a change to a worker module (scripts/measure-worker.ts,
@@ -484,7 +489,9 @@ never at a fixed frame of a rotation a search may replace, round 61's
 kit-camille); a test file's split: `node scripts/split-tests.ts <src>
 --to <dest> <title substring>… [--dry-run]` (the describes' statements
 go along, relative paths are rewritten for the new folder, both halves
-pruned, the test count kept; round 58); after a hand split, `npm run
+pruned, the test count kept; round 58; it ends with every line citing
+the source by name, each with the registry test reading that file, and
+warns when the moved tests leave smoke's set, round 66); after a hand split, `npm run
 prune-unused -- <files>` drops the imports and helpers each half no
 longer uses. Both
 suites share a worker's fixtures, plain placements and replays
@@ -551,8 +558,9 @@ development logs and every hold-out, the base's entries for the rest
 (`--no-kit-reach`: every log); queued, a measure says its own work and
 minutes first; a summary of several sections ends with their index
 (headings and line numbers in summary.txt); `--enemy <id>`
-measures the logs against an enemy (a stage or enemy change's first
-answer; a long queue names it for a diff naming enemy ids); `--at
+measures the development logs against an enemy and every hold-out
+whatever its enemy (a stage or enemy change's first answer; a long
+queue names it for a diff naming enemy ids); `--at
 <ref>` / `--base <ref>` for other commits' code, `--assume <id>=<r>` for
 an open reading, `--variant <id>=<r>` (repeatable; `--variant-patch
 <diff>`, repeatable, for several patches on one base, one base run;
@@ -1246,7 +1254,8 @@ partial` (exit 75): the passed steps are reused, so run it again rather
 than raising the limit. Before the final snapshots:update and premerge
 queue: `node scripts/premerge.ts --preflight` (seconds, no lock: a clean
 tree, the journal entry, main's code or snapshot commits merged, the
-docs/for-the-lead/ files still applying); premerge and snapshots:update
+docs/for-the-lead/ files still applying; snapshots:update asks the same
+before it queues and stops, `--no-preflight` runs anyway); premerge and snapshots:update
 say at their start when main has code or snapshot commits the branch
 lacks, and with `--stop-if-main-moved` stop there or give up the lock's
 wait when main moves meanwhile (`partial`: merge main, run it again). A game-data
@@ -1295,7 +1304,9 @@ complex to verify"):
   Write tool, then `node scripts/edit.ts scratch/edits-<n>.txt` (exact,
   all or nothing, the format in its header: `@@@ <path>`, then
   `<<<<<<<` old `=======` new `>>>>>>>` blocks; `<<<<<<< end` appends,
-  closing at the next `@@@` line or the file's end; `node
+  closing at the next `@@@` line or the file's end, a ``` fence's
+  lines inside it text; a block holding git's conflict markers (a
+  merge's region as the old text) takes `@@<` / `@@=` / `@@>`; `node
   scripts/edit.ts <file> --status`: each block applied, pending or
   neither, after a summary-continued session). A kit's structure
   (a trigger's action moved or merged, a member set or deleted): `node
