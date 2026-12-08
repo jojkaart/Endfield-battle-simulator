@@ -30,6 +30,7 @@ import { enemyAwaySpans, killGaps, KILL_EDGE_MS, openingAway } from "./engineche
 import { frameOf } from "./castassembly.ts";
 import { BIAS_KINDS, biasKindOf, type BiasKind } from "./bias.ts";
 import { openerWords, stretchAt } from "./windowhistory.ts";
+import { landedHits } from "@efsim/engine/core";
 
 /** The gate that held a press past its logged frame (or past its operator's previous press). */
 export type UnaidedGate = "cooldown" | "lock" | "sp" | "energy" | "window" | "queue" | "control" | "other";
@@ -437,7 +438,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   }
   const final = advance(ctx, state, Math.max(state.frame, end));
   const team = fx.team.map((b) => b.operator);
-  const landed = final.hits.filter((h) => h.frame <= end);
+  const landed = landedHits(final).filter((h) => h.frame <= end);
   const simulated = Object.fromEntries(team.map((op) => [op, landedTotal(landed.filter((h) => h.operator === op))]));
   const simKinds: Record<string, number> = {};
   const byKind = new Map<string, LandedHit[]>();

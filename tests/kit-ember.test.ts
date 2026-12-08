@@ -2,7 +2,7 @@
 // wpn_claym_0007 Thunderberge): the mechanics the kit plan (docs/kit-batches/batch-4/chr_0009_azrila.md, § Kit plan
 // and § Kit) says must fire, on the example's build (P5, Thunderberge, Æthertech ×4) with Catcher.
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, earliestStart, init, type Build, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, earliestStart, init, type Build, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -32,7 +32,7 @@ const run = (sc: TimelineScenario, rotation: RotationAction[], until = sc.durati
 };
 /** Enemy attacks on the controlled operator at frames. */
 const attackAtFrames = (...frames: number[]): TimelineScenario["enemyActions"] => [{ kind: "attack", at: frames }];
-const hitsOf = (s: TimelineState, skill: string, hit?: string) => s.hits.filter((h) => h.skillId === P + skill && (hit === undefined || h.hitId === hit));
+const hitsOf = (s: TimelineState, skill: string, hit?: string) => landedHits(s).filter((h) => h.skillId === P + skill && (hit === undefined || h.hitId === hit));
 const buff = (s: TimelineState, id: string) => s.buffs.filter((b) => b.id === id && b.owner === C);
 const castAt = (s: TimelineState, skill: string, n = 0) => s.casts.filter((c) => c.skill === P + skill)[n]?.frame ?? NaN;
 const kit = data.kits.operators[C];

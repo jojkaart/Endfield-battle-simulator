@@ -1,7 +1,7 @@
 // Liino's kit (chr_0035_liino): what the data says her stances leave behind, on the example scenario's builds
 // (examples/liino-laevatain.scenario.json).
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, init, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -22,7 +22,7 @@ const from = (h: LandedHit | undefined, text: string) => (h?.modifiers ?? []).fi
 
 describe("Liino: Vocalist Stance's team ATK ends with the stance", () => {
   const STANCE = "Vocalist Stance (battle skill): team ATK";
-  const attacks = (s: TimelineState) => s.hits.filter((h) => h.operator === LA && h.skillId === `${LA}_attack1`);
+  const attacks = (s: TimelineState) => landedHits(s).filter((h) => h.operator === LA && h.skillId === `${LA}_attack1`);
 
   it("at End Stance, with no linger (normalskill_buff_atkup's on-finish buff_chr_0035_liino_atkup_finishtime is disabled)", () => {
     // Battle skill at 0, Laevatain's attack 1 at 2 s, End Stance at 4 s, her attack 1 at 6 s (each lands a few frames later).
@@ -52,7 +52,7 @@ describe("Liino: Vocalist Stance's volley is a 10 s timer, not a reaction's (in-
   it("fires at the battle skill's frame 45 and every 10 s after, with no reaction in the fight", () => {
     const s = run([act(LI, "normal_skill", 0)], 34 * 30);
     expect(s.reactions).toHaveLength(0);
-    const volleys = s.hits.filter((h) => h.operator === LI && h.hitId === "volley");
+    const volleys = landedHits(s).filter((h) => h.operator === LI && h.hitId === "volley");
     const firsts = volleys.filter((h, i) => i % 6 === 0).map((h) => h.frame);
     expect(volleys).toHaveLength(24);
     expect(firsts).toEqual([45 + 24, 345 + 24, 645 + 24, 945 + 24]);
@@ -106,7 +106,7 @@ describe("Liino: Cosmovoice's beats are its song's ticks (buff ultskill_music_da
   // Ticks every ultmusic_trigger (1.5 s) from frame 77, first at once; ten (the logs': 4bfc6f3e84b8, 4d60e7fe92c2,
   // 984748cfa662), none at Cosmovoice's end (527); the finale at the ultimate's frame 508.
   // The first beat is the ultimate's own (trigger ult_song at frame 77, first_beat), the rest the song buff's ticks.
-  const of = (s: TimelineState, ...hitIds: string[]) => s.hits.filter((h) => h.operator === LI && hitIds.includes(h.hitId)).map((h) => h.frame);
+  const of = (s: TimelineState, ...hitIds: string[]) => landedHits(s).filter((h) => h.operator === LI && hitIds.includes(h.hitId)).map((h) => h.frame);
 
   it("ten beats 45 frames apart from frame 77, then the finale at 508", () => {
     const s = run([act(LI, "ultimate_skill", 0)], 20 * 30);

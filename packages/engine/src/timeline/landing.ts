@@ -18,6 +18,7 @@ import { dealPoise, gainEnergy, gainSp, isStaggered, spGrantOf } from "./resourc
 import { artsIntensity, attackerSide, buffSituation, damageOptions, healEvents, retakeCombustionSnapshots, situationAt, statusTweaks } from "./situation.ts";
 import { addBuff, buffAppliedEvent, changedStacks, gainStacks, runTriggers } from "./actions.ts";
 import { ofKind, schedule } from "./schedule.ts";
+import { hitAt, hitCount } from "./hitlog.ts";
 import { breakHold, holdNewStatuses, operatorClockDue } from "./clock.ts";
 import { landingTargetsOf, onTarget, targetEnemy, withTarget } from "./targets.ts";
 import { followerModifiers } from "./reach.ts";
@@ -59,8 +60,8 @@ function loggedCritAt(ctx: TimelineContext, operator: string, events: readonly s
 /** How many unpinned landings of this hit's operator, skill and hit id landed at its frame before it (TimelineScenario.pairedCrits `nth`). */
 function twinsBefore(st: TimelineState, hit: PendingHit): number {
   let n = 0;
-  for (let i = st.hits.length - 1; i >= 0; i--) {
-    const x = st.hits[i] as LandedHit;
+  for (let i = hitCount(st) - 1; i >= 0; i--) {
+    const x = hitAt(st, i) as LandedHit;
     if (x.frame < hit.frame) break;
     if (x.frame === hit.frame && x.ref === undefined && x.operator === hit.operator && x.skillId === hit.skillId && x.hitId === hit.hitId) n++;
   }
@@ -207,7 +208,7 @@ function addHits(st: TimelineState, landed: readonly LandedHit[]): TimelineState
         return total === b.records.total ? b : { ...b, records: { ...b.records, total } };
       })
     : st.buffs;
-  return { ...st, buffs, hits: [...st.hits, ...landed] };
+  return { ...st, buffs, hits: st.hits.append(landed) };
 }
 
 /**
@@ -215,11 +216,9 @@ function addHits(st: TimelineState, landed: readonly LandedHit[]): TimelineState
  * which are known only once its applications ran there (landHit's landOnOthers, after its first target's late phase).
  */
 function withOtherTargets(st: TimelineState, slot: number, landings: readonly TargetLanding[]): TimelineState {
-  const own = st.hits[slot];
+  const own = hitAt(st, slot);
   if (!own) throw new EngineError(`no landing recorded at ${slot} for its other targets`);
-  const hits = [...st.hits];
-  hits[slot] = { ...own, otherTargets: landings };
-  return { ...st, hits };
+  return { ...st, hits: st.hits.withAt(slot, { ...own, otherTargets: landings }) };
 }
 
 /**
@@ -779,7 +778,7 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
     ...(landedCounts && castIndex !== undefined ? { landed: { cast: castIndex, of: hit.landedOf as number, counts: landedCounts, scale: landedScale } } : {}) };
   // Its record is in TimelineState.hits from its damage on (the recording buffs count it now, and a hit a trigger lands
   // meanwhile sees it: twinsBefore); its other targets' facts join it at this index once they are known (withOtherTargets).
-  const slot = st.hits.length;
+  const slot = hitCount(st);
   if (ownLanding) st = addHits(st, [ownLanding]);
   // The enemy the damage saw: the reactions of the applications before it see it too.
   const enemyAtDamage = st.enemy;

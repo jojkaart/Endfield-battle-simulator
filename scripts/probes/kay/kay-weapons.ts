@@ -4,7 +4,7 @@
 // hits and the forced Combustion after) by weapons salvaged. 300 s.
 // Usage: node scripts/probes/kay/kay-weapons.ts [scenario] [rules] [seeds] [first seed] [--assume=id=r] (prints)
 import { loadGameData } from "@efsim/data";
-import { advance, apply, createContext, init, memoised, playRules, resolveRuleList, withSeconds, FPS, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, init, memoised, playRules, resolveRuleList, withSeconds, FPS, type TimelineState, landedHits } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { readRuleList } from "../../../packages/cli/src/rules.ts";
 import { printHelp } from "../../usage.ts";
@@ -77,8 +77,8 @@ for (let seed = first; seed < first + seeds; seed++) {
     const idx = st.casts.findIndex((c) => c.operator === KAY && c.skill === `${KAY}_normal_skill` && c.frame >= ci.frame && c.frame <= ci.frame + 90);
     const salv = ci.salvaged;
     salvHist[salv] = (salvHist[salv] ?? 0) + 1;
-    const own = st.hits.filter((h) => h.cast === idx).reduce((t, h) => t + h.exact * h.count, 0);
-    const burn = st.hits.filter((h) => h.operator === KAY && h.cast === undefined && /combust|burning|fire/i.test(h.skillId + h.hitId + h.label) && h.frame >= (st.casts[idx]?.frame ?? 0) + 40 && h.frame <= (st.casts[idx]?.frame ?? 0) + 48 + 6 * FPS).reduce((t, h) => t + h.exact * h.count, 0);
+    const own = landedHits(st).filter((h) => h.cast === idx).reduce((t, h) => t + h.exact * h.count, 0);
+    const burn = landedHits(st).filter((h) => h.operator === KAY && h.cast === undefined && /combust|burning|fire/i.test(h.skillId + h.hitId + h.label) && h.frame >= (st.casts[idx]?.frame ?? 0) + 40 && h.frame <= (st.casts[idx]?.frame ?? 0) + 48 + 6 * FPS).reduce((t, h) => t + h.exact * h.count, 0);
     (dmgBySalv[salv] ??= []).push(own + burn);
     if (seed === first) notes.push(`  seed ${seed}: battle skill at ${(ci.frame / FPS).toFixed(1)} s: weapons ${ci.weaponsBefore}, naives ${ci.naivesBefore} before, ${ci.salvaged} salvaged; its hits ${Math.round(own)}, Combustion after ${Math.round(burn)}`);
   }

@@ -5,7 +5,7 @@
 // Laevatain's kit with a small hand-made change.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advance, apply, applyBuff, applyToEnemy, Attr, buffAttr, buffModifiers, computeStats, corrosionShred, createContext, EngineError, init, NO_STATUS, simulate, skillValue, statusModifiers, withBuff, type ActiveBuff, type Build, type GameData, type KitApplication, type KitBuff, type KitHit, type KitTrigger, type OperatorKit, type RotationAction, type TimelineScenario } from "@efsim/engine";
+import { advance, apply, applyBuff, applyToEnemy, Attr, buffAttr, buffModifiers, computeStats, corrosionShred, createContext, EngineError, init, NO_STATUS, simulate, skillValue, statusModifiers, withBuff, type ActiveBuff, type Build, type GameData, type KitApplication, type KitBuff, type KitHit, type KitTrigger, type OperatorKit, type RotationAction, type TimelineScenario, landedHits } from "@efsim/engine";
 import { loadGameData, withGameBuff } from "@efsim/data";
 
 const data = loadGameData();
@@ -44,7 +44,7 @@ const applying = (applies: KitApplication[]) => withKit({ hit: { applies } });
 const afterAttack1 = (d: GameData) => {
   const ctx = createContext(d, scenario([skill("attack1")]));
   const s = advance(ctx, apply(ctx, init(ctx), skill("attack1")), 7);
-  const hit = s.hits.find((h) => h.skillId === L + "attack1");
+  const hit = landedHits(s).find((h) => h.skillId === L + "attack1");
   if (!hit) throw new Error("attack1 didn't land");
   return { state: s, hit };
 };

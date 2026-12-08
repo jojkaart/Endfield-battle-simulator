@@ -3,7 +3,7 @@
 // and the interims' behaviour (Shatter opens his combo, A7; the Rare Fin as a chance trigger).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advance, apply, Attr, chanceJumpsOf, computeStats, pathLandings, pathTwin, skippedHits, createContext, evalContext, evaluate, init, type Build, type GameData, type KitBuff, type KitHit, type KitTrigger, type LandedHit, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, Attr, chanceJumpsOf, computeStats, pathLandings, pathTwin, skippedHits, createContext, evalContext, evaluate, init, type Build, type GameData, type KitBuff, type KitHit, type KitTrigger, type LandedHit, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -53,7 +53,7 @@ const withKit = (k: { buffs?: KitBuff[]; triggers?: KitTrigger[] }, op = A, d: G
 /** Test-only: n Cryo Infliction stacks on the enemy at the start of the fight (applied by Alesh). */
 const cryo = (n: number): KitTrigger => ({ id: "test_cryo", on: { event: "fightStart" }, by: "self", do: [{ kind: "apply", applies: [{ kind: "infliction", element: "cryst", stacks: n }] }] });
 const count = (id: string, on: KitTrigger["on"], stack: string, by: KitTrigger["by"] = "self"): KitTrigger => ({ id, on, by, do: [{ kind: "gain", gains: [{ stack, amount: 1 }] }] });
-const mine = (s: TimelineState) => s.hits.filter((h) => h.operator === A);
+const mine = (s: TimelineState) => landedHits(s).filter((h) => h.operator === A);
 const castAt = (s: TimelineState, skill: string, operator = A) => s.casts.find((c) => c.operator === operator && c.skill === operator + "_" + skill)?.frame ?? NaN;
 const fired = (s: TimelineState, trigger: string, owner = A) => s.triggerState[`${owner}:${trigger}`]?.count ?? 0;
 const mod = (h: LandedHit | undefined, source: string) => h?.modifiers.filter((x) => x.source.includes(source)).reduce((t, x) => t + x.value, 0) ?? 0;

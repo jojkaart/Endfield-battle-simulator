@@ -2,7 +2,7 @@
 // fields (LandedHit.facts, inputs) read it, not TimelineScenario.loggedCrits as a stand-in, so a replay without logged
 // crits keeps them, and a simulation has none of them.
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, init, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -27,11 +27,11 @@ describe("TimelineContext.replayed", () => {
   it("gives a replay's landings their records without logged crits, and a simulation's none", () => {
     const plain = run(example);
     const replayed = run({ ...example, replayed: true });
-    expect(plain.hits.length).toBeGreaterThan(0);
-    expect(plain.hits.some((h) => h.facts !== undefined || h.inputs !== undefined)).toBe(false);
-    expect(replayed.hits.some((h) => h.facts !== undefined)).toBe(true);
-    expect(replayed.hits.every((h) => h.inputs !== undefined)).toBe(true);
+    expect(landedHits(plain).length).toBeGreaterThan(0);
+    expect(landedHits(plain).some((h) => h.facts !== undefined || h.inputs !== undefined)).toBe(false);
+    expect(landedHits(replayed).some((h) => h.facts !== undefined)).toBe(true);
+    expect(landedHits(replayed).every((h) => h.inputs !== undefined)).toBe(true);
     // The damage is the same: the flag only records.
-    expect(replayed.hits.map((h) => h.damage)).toEqual(plain.hits.map((h) => h.damage));
+    expect(landedHits(replayed).map((h) => h.damage)).toEqual(landedHits(plain).map((h) => h.damage));
   });
 });

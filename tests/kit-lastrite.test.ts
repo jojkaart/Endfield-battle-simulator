@@ -2,7 +2,7 @@
 // Phantom Pain): the mechanics the kit plan (docs/kit-batches/batch-4/chr_0026_lastrite.md, § Kit plan and § Kit)
 // says must fire, on the example's builds.
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, type Build, type GameData, type KitTrigger, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, init, type Build, type GameData, type KitTrigger, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -34,10 +34,10 @@ const run = (sc: TimelineScenario, rotation: RotationAction[], until = sc.durati
   for (const a of rotation) s = apply(ctx, s, a);
   return advance(ctx, s, until);
 };
-const mine = (s: TimelineState, skill?: string) => s.hits.filter((h) => h.operator === L && (skill === undefined || h.skillId === P + skill));
+const mine = (s: TimelineState, skill?: string) => landedHits(s).filter((h) => h.operator === L && (skill === undefined || h.skillId === P + skill));
 const castAt = (s: TimelineState, operator: string, skill: string, n = 0) => s.casts.filter((c) => c.operator === operator && c.skill === skill)[n]?.frame ?? NaN;
 const ownCast = (s: TimelineState, skill: string, n = 0) => castAt(s, L, P + skill, n);
-const finalStrikes = (s: TimelineState, operator: string, skill: string) => s.hits.filter((h) => h.operator === operator && h.skillId === skill).map((h) => h.frame);
+const finalStrikes = (s: TimelineState, operator: string, skill: string) => landedHits(s).filter((h) => h.operator === operator && h.skillId === skill).map((h) => h.frame);
 const from = (h: { modifiers: readonly { source: string; zone: string; value: number }[] } | undefined, label: string) => (h?.modifiers ?? []).filter((m) => m.source.includes(label));
 const mirages = (s: TimelineState) => mine(s, "normal_skill").map((h) => [h.hitId, h.frame] as const);
 // Three Mirage pairs (three Cryo stacks) from three off-field casts and Si's Final Strikes; then Last Rite controlled.

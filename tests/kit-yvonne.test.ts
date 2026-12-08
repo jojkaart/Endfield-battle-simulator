@@ -3,7 +3,7 @@
 // scenario's builds (examples/yvonne-fluorite.scenario.json).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, earliestStart, init, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, earliestStart, init, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { playRotation } from "./helpers/rotation.ts";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
@@ -32,7 +32,7 @@ const full = (b: Partial<Build> = {}, extra: Partial<TimelineScenario> = {}) => 
 /** A rotation played (tests/helpers/rotation.ts: a step that can't start names itself and the readings it plays under). */
 const run = (sc: TimelineScenario, rotation: readonly RotationAction[], until = sc.durationFrames): TimelineState => playRotation(data, sc, rotation, until);
 const castAt = (s: TimelineState, skill: string, n = 0) => s.casts.filter((c) => c.operator === Y && c.skill === `${Y}_${skill}`)[n]?.frame ?? NaN;
-const hitsOf = (s: TimelineState, skill: string) => s.hits.filter((h) => h.operator === Y && h.skillId === `${Y}_${skill}`);
+const hitsOf = (s: TimelineState, skill: string) => landedHits(s).filter((h) => h.operator === Y && h.skillId === `${Y}_${skill}`);
 const from = (h: LandedHit | undefined, label: string, zone?: string) => (h?.modifiers ?? []).filter((m) => m.source.includes(label) && (zone === undefined || m.zone === zone)).map((m) => m.value);
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 const scale = (h: LandedHit | undefined) => (h?.scaleParts ?? []).reduce((a, p) => a + p.value, 0);

@@ -14,6 +14,7 @@
 
 export type { RotationAction, TimelineOptions, TimelineScenario, EnemyActionSpec, EnemyAction, Cast, LandedHit, LandingFacts, LandingInputs, ReactionRecord, TimelineState, TimelineContext, Acting, ChainStep, PendingBurst, LandingTarget, ReadySet, RollRecord, TargetLanding, TriggerRefusal, WatchedFiring, WindowEvent, WindowOpener } from "./timeline/state.ts";
 export { windowBefore, withSeconds, withWindowEvent } from "./timeline/state.ts";
+export { HitLog, hitAt, hitCount, hitsExact, landedHits, withHits } from "./timeline/hitlog.ts";
 export { SP, ENERGY, COMBO_WINDOW_FRAMES, TIMELINE_ASSUMPTIONS, DODGE, JUMP, diveFrames, linkValue, priorityOf } from "./timeline/rules.ts";
 export { createContext, kitAssumptions, allAssumptions, panelAt, enemyActionsOf, enemyHpAt } from "./timeline/context.ts";
 export type { EnergyGrantOptions } from "./timeline/resources.ts";

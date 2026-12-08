@@ -9,7 +9,7 @@
 // REPLAY_EDGE_MS of a change (instancesWhy says so; round 32, the round-33-typhoeus report point 4).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advance, computeHit, computeStats, createContext, effectiveKit, FPS, init, parseReactionEvent, replayCast, replayWindowCount, roundDamage, type ActiveBuff, type Build, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type Modifier, type OperatorKit, type TimelineState } from "@efsim/engine";
+import { advance, computeHit, computeStats, createContext, effectiveKit, FPS, init, parseReactionEvent, replayCast, replayWindowCount, roundDamage, type ActiveBuff, type Build, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type Modifier, type OperatorKit, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { type LogEffect, type LogFixture, type LogHit } from "@efsim/logs";
 import { hasKitBuff } from "./helpers/landings.ts";
@@ -146,7 +146,7 @@ describe("replayCast: a logged cast at its logged frame", () => {
   const h2 = hit("h2", ["k2"], { frames: [20] });
   const g = withKit({ skills: [battle([h1, h2])] });
   const ctx = createContext(g, { team: [build], target, durationFrames: 10 * FPS, rotation: [], options: { crit: "never" } });
-  const landed = (st: TimelineState) => st.hits.filter((x) => x.skillId === BATTLE).map((x) => [x.hitId, x.frame]);
+  const landed = (st: TimelineState) => landedHits(st).filter((x) => x.skillId === BATTLE).map((x) => [x.hitId, x.frame]);
 
   it("lands a logged landing at its logged frame instead of the kit's", () => {
     expect(landed(advance(ctx, replayCast(ctx, init(ctx), op, BATTLE, 30, { landings: [{ hitId: "h1", nth: 0, frame: 45 }] }), 200))).toEqual([["h1", 45], ["h2", 50]]);
@@ -182,9 +182,9 @@ describe("replayCast: a logged cast at its logged frame", () => {
     const st = run([{ hitId: "late", nth: 0, frame: 60, ref: "a" }, { hitId: "wolf", nth: 0, frame: 120, ref: "b" }]);
     expect(landed(st)).toEqual([["h1", 10], ["late", 60], ["wolf", 120]]);
     // A landing with a reference carries it, with what its values read (LandingFacts).
-    const wolfHit = st.hits.find((x) => x.hitId === "wolf");
+    const wolfHit = landedHits(st).find((x) => x.hitId === "wolf");
     expect([wolfHit?.ref, wolfHit?.facts?.castLink, wolfHit?.facts?.consumed]).toEqual(["b", 0, 0]);
-    expect(st.hits.find((x) => x.hitId === "h1")?.ref).toBeUndefined();
+    expect(landedHits(st).find((x) => x.hitId === "h1")?.ref).toBeUndefined();
   });
 
   it("gives the buffs a cast uses up to every hit of the cast, however late the log lands it (2026-11-14)", () => {
@@ -194,7 +194,7 @@ describe("replayCast: a logged cast at its logged frame", () => {
     // A Link stack (its expiry frame) too.
     const st: TimelineState = { ...init(ctx), buffs: [ready], link: [1000] };
     const r = advance(ctx, replayCast(ctx, st, op, BATTLE, 30, { landings: [{ hitId: "h2", nth: 0, frame: 120 }] }), 200);
-    const late = r.hits.find((x) => x.hitId === "h2");
+    const late = landedHits(r).find((x) => x.hitId === "h2");
     expect(late?.frame).toBe(120);
     expect(late?.modifiers.filter((m) => m.source === "ready" || m.source.startsWith("Link")).map((m) => m.source).sort()).toEqual(["Link (1)", "ready"]);
     // Used up, they end on the frame after the cast's last hit has landed.

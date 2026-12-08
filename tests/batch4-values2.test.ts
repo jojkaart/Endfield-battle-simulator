@@ -12,6 +12,7 @@ import {
 } from "@efsim/engine";
 import { loadGameData, loadKits, withGameBuff } from "@efsim/data";
 import { calc, readScenario } from "@efsim/cli";
+import { landedHits } from "@efsim/engine/core";
 
 const data = loadGameData();
 const readBuild = (f: string) => JSON.parse(readFileSync(new URL(`../examples/${f}`, import.meta.url), "utf8")) as Build;
@@ -86,9 +87,9 @@ describe("a buff's Strength, Agility, Intellect and Will raise ATK through its a
   it("the timeline: after her battle skill's slam (both All Attributes buffs), her next hits' ATK is ×1.35; before it, the panel's", () => {
     const example = readScenario(new URL("../examples/lifeng-solo.scenario.json", import.meta.url).pathname);
     const s = run(example, [{ operator: "chr_0015_lifeng", skill: LF + "normal_skill" }, { operator: "chr_0015_lifeng", skill: LF + "attack1" }], 30 * 6);
-    const ns = s.hits.filter((h) => h.skillId === LF + "normal_skill");
+    const ns = landedHits(s).filter((h) => h.skillId === LF + "normal_skill");
     expect(ns[0]?.zones.atk).toBe(lifengPanel.atk.total);
-    const a1 = s.hits.find((h) => h.skillId === LF + "attack1");
+    const a1 = landedHits(s).find((h) => h.skillId === LF + "attack1");
     expect((a1?.zones.atk ?? 0) / lifengPanel.atk.total).toBeCloseTo(1.35, 2);
     expect(a1?.modifiers.filter((m) => m.zone === "attribute")).toHaveLength(8);
   });

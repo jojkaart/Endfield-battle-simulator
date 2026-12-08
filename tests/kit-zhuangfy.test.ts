@@ -3,7 +3,7 @@
 // says must fire, on the example scenario's build; the Nature weapons on Arcane, a natural wielder.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { apply, advance, createContext, init, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { apply, advance, createContext, init, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -47,7 +47,7 @@ const run = (sc: TimelineScenario, rotation: readonly RotationAction[] = sc.rota
   return advance(ctx, s, Math.max(until, s.frame));
 };
 const castsOf = (s: TimelineState, skill: string, operator = Z) => s.casts.filter((c) => c.operator === operator && c.skill === `${operator}_${skill}`).map((c) => c.frame);
-const hitsOf = (s: TimelineState, skill: string, operator = Z) => s.hits.filter((h) => h.operator === operator && h.skillId === `${operator}_${skill}`);
+const hitsOf = (s: TimelineState, skill: string, operator = Z) => landedHits(s).filter((h) => h.operator === operator && h.skillId === `${operator}_${skill}`);
 /** Hits of a skill per cast (landings between one cast and the next of the same skill). */
 const perCast = (s: TimelineState, skill: string): LandedHit[][] => {
   const casts = castsOf(s, skill);

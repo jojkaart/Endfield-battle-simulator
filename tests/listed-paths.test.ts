@@ -6,7 +6,7 @@
 //   about 12.0 s, no hit or cast event of it, its P3 listed from 13.25 s and its hook's natural SP the second Thermite
 //   Cutter layer from 12.71 s.
 import { describe, expect, it } from "vitest";
-import { advance, createContext, init, replayCast, type TimelineScenario } from "@efsim/engine";
+import { advance, createContext, init, replayCast, type TimelineScenario, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 import { checkLog, engineHits, engineReport, logBuffReplay } from "@efsim/logs";
@@ -23,7 +23,7 @@ describe("a chance jump the log decides (replayCast chanceJumps)", () => {
   const combo = (taken: boolean, seed: number, landings: { hitId: string; nth: number; frame: number }[] = []) => {
     const ctx = createContext(data, { ...sc, options: { ...sc.options, seed } });
     const st = advance(ctx, replayCast(ctx, init(ctx), A, COMBO, 30, { chanceJumps: { rare_fin: taken }, landings }), 10 * 30);
-    return st.hits.filter((h) => h.operator === A).map((h) => [h.hitId, h.frame - 30]);
+    return landedHits(st).filter((h) => h.operator === A).map((h) => [h.hitId, h.frame - 30]);
   };
   it("takes the Rare Fin path when the log says so, whatever the battle's seed: hook_ex and slam_ex at 22 and 38 from the cast", () => {
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) expect(combo(true, seed)).toEqual([["hook_ex", 22], ["slam_ex", 38]]);

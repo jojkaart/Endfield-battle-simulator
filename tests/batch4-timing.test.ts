@@ -12,6 +12,7 @@ import {
   type Build, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type LandedHit, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import { loadGameData, readSkillFile } from "@efsim/data";
+import { landedHits } from "@efsim/engine/core";
 
 const data = loadGameData();
 const build = JSON.parse(readFileSync(new URL("../examples/laevatain-forgeborn.json", import.meta.url), "utf8")) as Build;
@@ -58,7 +59,7 @@ const n = (s: TimelineState, stack: string) => s.stacks[op]?.[stack] ?? 0;
 const buff = (id: string, modifiers: KitBuff["modifiers"], extra: Partial<KitBuff> = {}): KitBuff => ({ id, label: id, target: "self", duration: 5, modifiers, ...extra });
 const count = (id: string, on: KitTrigger["on"], stack: string): KitTrigger => ({ id, on, by: "self", do: [{ kind: "gain", gains: [{ stack, amount: 1 }] }] });
 const onCast = (id: string, skill: string, extra: Partial<KitTrigger>, ...actions: KitTrigger["do"]): KitTrigger => ({ id, on: { event: "cast", skills: [L + skill] }, by: "self", ...extra, do: actions });
-const hitsOf = (s: TimelineState, skill: string): LandedHit[] => s.hits.filter((h) => h.operator === op && h.skillId === L + skill);
+const hitsOf = (s: TimelineState, skill: string): LandedHit[] => landedHits(s).filter((h) => h.operator === op && h.skillId === L + skill);
 const from = (h: LandedHit | undefined, source: string) => (h?.modifiers ?? []).filter((m) => m.source.endsWith(` ${source}`));
 const castFrame = (s: TimelineState, skill: string) => s.casts.find((c) => c.skill === L + skill)?.frame ?? NaN;
 

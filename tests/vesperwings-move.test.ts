@@ -4,7 +4,7 @@
 // next target: the battle skill's damage, Heat infliction and the debuff with the time it had left (keepEnd).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { advance, createContext, effectiveKit, init, replayCast, targetDies, type OperatorKit, type TimelineScenario } from "@efsim/engine";
+import { advance, createContext, effectiveKit, init, replayCast, targetDies, type OperatorKit, type TimelineScenario, landedHits } from "@efsim/engine";
 import { deathMoves, logBuffReplay, loggedCastFates, moveEvent, type LogFixture } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
@@ -28,9 +28,9 @@ describe("engine targetDies: Camille's Vesperwings move", () => {
     const [before] = debuff(cast);
     expect(before).toBeDefined();
     const st = advance(ctx, targetDies(ctx, cast, 300), 310);
-    const moves = st.hits.filter((h) => h.operator === CAMILLE && h.hitId === "move");
+    const moves = landedHits(st).filter((h) => h.operator === CAMILLE && h.hitId === "move");
     expect(moves.map((h) => h.frame)).toEqual([303]);
-    expect(moves[0]?.damage).toBe(st.hits.find((h) => h.hitId === "abilityrange_first")?.damage);
+    expect(moves[0]?.damage).toBe(landedHits(st).find((h) => h.hitId === "abilityrange_first")?.damage);
     const after = debuff(st);
     expect(after).toHaveLength(1);
     expect(after[0]?.appliedAt).toBe(303);
@@ -55,9 +55,9 @@ describe("engine targetDies: Camille's Vesperwings move", () => {
 
   it("pins the landing at a logged frame, and does nothing without the debuff", () => {
     const st = advance(ctx, targetDies(ctx, cast, 300, [{ trigger: "vesperwings_move", hitId: "move", frame: 312, ref: "7" }]), 320);
-    expect(st.hits.filter((h) => h.hitId === "move").map((h) => [h.frame, h.ref])).toEqual([[312, "7"]]);
+    expect(landedHits(st).filter((h) => h.hitId === "move").map((h) => [h.frame, h.ref])).toEqual([[312, "7"]]);
     const none = advance(ctx, targetDies(ctx, init(ctx), 30), 60);
-    expect(none.hits.some((h) => h.hitId === "move")).toBe(false);
+    expect(landedHits(none).some((h) => h.hitId === "move")).toBe(false);
   });
 });
 

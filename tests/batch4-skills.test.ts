@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { advance, apply, createContext, earliestStart, init, legalActions, simulate, SP, type Build, type GameData, type KitBuff, type KitSkill, type KitTrigger, type OperatorKit, type RotationAction, type SkillTiming, type SkillType, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, earliestStart, init, legalActions, simulate, SP, type Build, type GameData, type KitBuff, type KitSkill, type KitTrigger, type OperatorKit, type RotationAction, type SkillTiming, type SkillType, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { castHelpers, loadGameData, withGameBuff } from "@efsim/data";
 
 const data = loadGameData();
@@ -352,11 +352,11 @@ describe("S12: no dodge in a skill's guard frames (noDodge)", () => {
     const guarded = run([0, 25]);
     expect(guarded.stacks[op]).toMatchObject({ a: 1 });
     expect(guarded.stacks[op]?.b ?? 0).toBe(0);
-    expect(guarded.hits.some((h) => h.hitId === "empowered_extra")).toBe(true);
+    expect(landedHits(guarded).some((h) => h.hitId === "empowered_extra")).toBe(true);
     for (const outside of [undefined, [0, 20] as const]) {
       const s = run(outside);
       expect(s.stacks[op]?.b).toBe(1);
-      expect(s.hits.some((h) => h.hitId === "empowered_extra")).toBe(false);
+      expect(landedHits(s).some((h) => h.hitId === "empowered_extra")).toBe(false);
     }
   });
 });

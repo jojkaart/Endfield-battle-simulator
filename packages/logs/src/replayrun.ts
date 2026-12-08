@@ -25,6 +25,7 @@ import { fixtureRevivals, fixtureStageSp, fixtureStartEnergy } from "./stage.ts"
 import { fixtureData } from "./fixturedata.ts";
 import { loggedChoices, loggedPickupEvents } from "./choices.ts";
 import { valueFiringEvents } from "./valuefirings.ts";
+import { hitAt, hitCount, landedHits } from "@efsim/engine/core";
 
 /** A logged cast the replay made against its kit (BuffReplay.castFlags). */
 export interface CastFlag {
@@ -594,12 +595,12 @@ export function tailCuts(run: ReplayRun, fx: LogFixture, placement: Placement, r
     // Every logged landing of the cast landed as its own (not a cast made as another variant, whose path the log's keys don't follow).
     const refs = new Set(c.landings.map((l) => l.ref));
     const lastLogged = Math.max(...c.landings.map((l) => l.frame));
-    const tail = run.st.hits.filter((h) => h.cast === m.index && h.ref === undefined && h.frame > lastLogged).sort((a, b) => a.frame - b.frame);
+    const tail = landedHits(run.st).filter((h) => h.cast === m.index && h.ref === undefined && h.frame > lastLogged).sort((a, b) => a.frame - b.frame);
     const first = tail[0];
     const keep = (guard: TailGuard, why: string, cites?: TailKept["cites"]) => {
       if (first) kept?.push({ cast: c, frame: first.frame, why, guard, ...(cites ? { cites } : {}) });
     };
-    if (run.st.hits.filter((h) => h.ref !== undefined && refs.has(h.ref) && h.cast === m.index).length !== refs.size) {
+    if (landedHits(run.st).filter((h) => h.ref !== undefined && refs.has(h.ref) && h.cast === m.index).length !== refs.size) {
       keep("variant", "a logged landing of it landed as another cast's or not at all (a cast made as another variant: the log's keys don't follow its path)");
       continue;
     }
@@ -652,7 +653,7 @@ export function tailCuts(run: ReplayRun, fx: LogFixture, placement: Placement, r
     // A logged status hit of its operator whose nearest status landing of its kind and element the tail set off (at one
     // of its landings): the tail's effect is in the log (c4f3: Pogranichnik's battle skill at 108.08 s, its hit_2 at
     // 109.33 s the Breach the log has at 109.01 s, with its Fervent Morale and weapon's team ATK that 78 later hits read).
-    const statuses = run.st.hits.filter((x) => x.skillId.startsWith("reaction:") && x.operator === c.operator);
+    const statuses = landedHits(run.st).filter((x) => x.skillId.startsWith("reaction:") && x.operator === c.operator);
     const statusAt = fx.hits.findIndex((h) => {
       const r = h.operator === c.operator && h.t > ms(lastLogged) ? parseReactionEvent(h.event) : null;
       if (!r) return false;
@@ -729,9 +730,9 @@ export function loggedShown(run: ReplayRun, fx: LogFixture, casts: readonly Repl
 export function loggedShownLandings(run: ReplayRun, fx: LogFixture, casts: readonly ReplayedCast[]): Map<number, LandedHit | null> {
   const out = new Map<number, LandedHit | null>();
   const before = (i: number) => run.brokenAt === null || frameOf((fx.hits[i] as LogHit).t) < run.brokenAt;
-  for (const [i, x] of pairKitLandings(run.st.hits, fx, [...run.ctx.kits.values()], casts)) if (x.ref !== undefined || before(i)) out.set(i, x);
+  for (const [i, x] of pairKitLandings(landedHits(run.st), fx, [...run.ctx.kits.values()], casts)) if (x.ref !== undefined || before(i)) out.set(i, x);
   const near = new Map<string, number[]>();
-  for (const x of run.st.hits) {
+  for (const x of landedHits(run.st)) {
     if (!x.skillId.startsWith("reaction:")) continue;
     const key = `${x.operator}|${x.skillId}|${x.element}`;
     near.set(key, [...(near.get(key) ?? []), x.frame]);
@@ -758,7 +759,7 @@ function neededLoss(fx: LogFixture, i: number, main: ReplayRun, mainShown: Reado
   const had = mainShown.get(i) ?? null;
   const events = new Map([...run.ctx.kits.values()].flatMap((k) => kitHitEntries(k).map((e) => [`${k.operator}|${e.skillId}|${e.hit.id}`, e.hit.events] as const)));
   const f = frameOf(hit.t);
-  const near = run.st.hits
+  const near = landedHits(run.st)
     .filter((x) => x.operator === hit.operator && Math.abs(x.frame - f) <= LANDING_NEAR_FRAMES && (events.get(`${x.operator}|${x.skillId}|${x.hitId}`) ?? []).includes(hit.event))
     .sort((a, b) => Math.abs(a.frame - f) - Math.abs(b.frame - f))[0];
   return { hit, index: i, before: had ? landingNote(main, had, tail, mainShown) : null, after: near ? landingNote(run, near, tail, shown) : null };
@@ -1561,11 +1562,11 @@ function landingWatch(ctx: TimelineContext) {
     dropped: dropped as ReadonlyMap<string, string>,
     /** After a step (`made`/`why`: a cast step's skill, or null and why it wasn't made). */
     after(prev: TimelineState, now: TimelineState, s: ReplayStep, made?: string | null, why?: string): void {
-      for (; seen < now.hits.length; seen++) {
-        const r = now.hits[seen]?.ref;
+      for (; seen < hitCount(now); seen++) {
+        const r = hitAt(now, seen)?.ref;
         if (r !== undefined) landed.add(r);
       }
-      if (seen > now.hits.length) seen = now.hits.length;
+      if (seen > hitCount(now)) seen = hitCount(now);
       const next = new Map<string, Sched>();
       for (const x of now.scheduled) if (x.kind === "hit" && x.ref !== undefined) next.set(x.ref, x);
       for (const [ref, x] of live) if (!next.has(ref) && !landed.has(ref) && !dropped.has(ref)) dropped.set(ref, cause(prev, x, s, now, made));

@@ -4,7 +4,7 @@
 // three snacks with a waffle). Minutes of CPU at 32 seeds: under scripts/with-lock.ts.
 // Usage: node scripts/probes/kay/pickup-value.ts [scenario] [rules] [seeds] [first seed] (prints; writes nothing)
 import { loadGameData } from "@efsim/data";
-import { advance, apply, createContext, init, memoised, playRules, resolveRuleList, withSeconds, FPS, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, init, memoised, playRules, resolveRuleList, withSeconds, FPS, type TimelineState, landedHits } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { readRuleList } from "../../../packages/cli/src/rules.ts";
 import { printHelp } from "../../usage.ts";
@@ -46,7 +46,7 @@ for (let seed = first; seed < first + seeds; seed++) {
     const next = ctl[i + 1]?.frame ?? base.durationFrames;
     basicSec += Math.min(next - c.frame, 3 * FPS) / FPS;
     const idx = st.casts.indexOf(c);
-    basicDmg += st.hits.filter((h) => h.cast === idx).reduce((t, h) => t + h.exact * h.count, 0);
+    basicDmg += landedHits(st).filter((h) => h.cast === idx).reduce((t, h) => t + h.exact * h.count, 0);
   }
 }
 const perPickup = (dAll - dNone) / pickups;

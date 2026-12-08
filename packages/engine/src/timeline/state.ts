@@ -12,6 +12,7 @@ import type { StatPanel } from "../stats.ts";
 import type { EnemyStatus, StatusEvent } from "../status.ts";
 import type { ArtsElement, ReactionKind } from "../reactions.ts";
 import { framesOf } from "../units.ts";
+import type { HitLog } from "./hitlog.ts";
 
 export interface RotationAction {
   readonly operator: string;
@@ -837,7 +838,11 @@ export interface TimelineState {
   /** Per operator: its kit's stacks (e.g. Melting Flame). */
   readonly stacks: Readonly<Record<string, Readonly<Record<string, number>>>>;
   readonly casts: readonly Cast[];
-  readonly hits: readonly LandedHit[];
+  /**
+   * Every landing so far, in order: a persistent append-only list shared between a run's states (hitlog.ts HitLog;
+   * round 66). Read it through hitlog.ts landedHits(st), hitCount, hitAt or hitsExact, never as an array (tests/hit-log-readers.test.ts).
+   */
+  readonly hits: HitLog;
   /** Bursts, reactions, consumptions and Combustion ticks, in order. */
   readonly reactions: readonly ReactionRecord[];
 }

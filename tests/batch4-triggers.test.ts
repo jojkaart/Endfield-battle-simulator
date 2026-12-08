@@ -15,6 +15,7 @@ import {
 import { buffTagFilter, loadGameData, triggerOn, withCategories } from "@efsim/data";
 import { formatSimulation } from "../packages/cli/src/simulate.ts";
 import { evalContextFor } from "./helpers/synthetic.ts";
+import { landedHits } from "@efsim/engine/core";
 
 const data = loadGameData();
 const build = JSON.parse(readFileSync(new URL("../examples/laevatain-forgeborn.json", import.meta.url), "utf8")) as Build;
@@ -188,17 +189,17 @@ describe("C1: castLink", () => {
 
   it("a hit of a cast that used Link stacks: at least one by default, or atLeast", () => {
     const s = run(withKit({ skills, triggers: [give] }), scenario([act("attack1"), act("normal_skill")]));
-    expect(s.hits.filter((h) => h.hitId === "one")).toHaveLength(1);
-    expect(s.hits.some((h) => h.hitId === "three")).toBe(false);
+    expect(landedHits(s).filter((h) => h.hitId === "one")).toHaveLength(1);
+    expect(landedHits(s).some((h) => h.hitId === "three")).toBe(false);
     expect(s.casts.find((c) => c.skill === L + "normal_skill")?.link).toBe(2);
     const none = run(withKit({ skills }), scenario([act("attack1"), act("normal_skill")]));
-    expect(none.hits.some((h) => h.hitId === "one")).toBe(false);
+    expect(landedHits(none).some((h) => h.hitId === "one")).toBe(false);
   });
 
   it("is false for a triggered hit of no cast", () => {
     const shot: KitTrigger = { id: "shot", on: { event: "cast", skills: [L + "normal_skill"] }, by: "self", skill: L + "attack1", do: [{ kind: "hits", hits: [{ ...attack1Hit, id: "shot", damageType: "none", frames: [3], if: { castLink: {} } }] }] };
     const s = run(withKit({ triggers: [give, shot] }), scenario([act("attack1"), act("normal_skill")]));
-    expect(s.hits.some((h) => h.hitId === "shot")).toBe(false);
+    expect(landedHits(s).some((h) => h.hitId === "shot")).toBe(false);
   });
 });
 
@@ -230,7 +231,7 @@ describe("C2: operatorBuff", () => {
 });
 
 describe("C3: decorations on buff modifiers; Stagger efficiency from buffs", () => {
-  const attack5 = (g: GameData) => run(g, scenario(chain)).hits.filter((h) => h.skillId === L + "attack5");
+  const attack5 = (g: GameData) => landedHits(run(g, scenario(chain))).filter((h) => h.skillId === L + "attack5");
   const base = attack5(data);
 
   it("a damage bonus only on Final Strikes reaches attack5's Final Strike only", () => {
@@ -274,7 +275,7 @@ describe("C4: currentAction and casts beside the current action", () => {
 
   it("before a basic attack's exclusive frame the battle skill runs beside it: attack1's hit still lands, the cast says beside", () => {
     const s = run(g, scenario([act("attack1"), act("normal_skill", 3)]));
-    expect(s.hits.some((h) => h.skillId === L + "attack1")).toBe(true);
+    expect(landedHits(s).some((h) => h.skillId === L + "attack1")).toBe(true);
     expect([n(s, "a"), n(s, "b")]).toEqual([1, 0]);
   });
 

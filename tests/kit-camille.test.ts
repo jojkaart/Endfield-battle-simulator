@@ -2,7 +2,7 @@
 // Duty, Golden Age): what the kit plan (docs/kit-batches/batch-4/chr_0033_camille.md, § Kit) says must fire, on the
 // example scenario's builds (examples/camille-gilberta.scenario.json; Golden Age on Liino's).
 import { describe, expect, it } from "vitest";
-import { advance, apply, computeStats, createContext, earliestStart, init, skillParam, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, computeStats, createContext, earliestStart, init, skillParam, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { type LogFixture } from "@efsim/logs";
 import { checkLog, readScenario } from "@efsim/cli";
@@ -34,7 +34,7 @@ const run = (sc: TimelineScenario, rotation: readonly RotationAction[] = sc.rota
 };
 /** The buffs active at the state's frame. */
 const active = (s: TimelineState, id: string) => s.buffs.filter((b) => b.id === id && b.cast === undefined && b.appliedAt <= s.frame && b.expiresAt > s.frame);
-const hitsOf = (s: TimelineState, skill: string, hitId?: string) => s.hits.filter((h) => h.operator === C && h.skillId === `${C}_${skill}` && (hitId === undefined || h.hitId === hitId));
+const hitsOf = (s: TimelineState, skill: string, hitId?: string) => landedHits(s).filter((h) => h.operator === C && h.skillId === `${C}_${skill}` && (hitId === undefined || h.hitId === hitId));
 const castOf = (s: TimelineState, skill: string, op = C) => s.casts.filter((c) => c.operator === op && c.skill === `${op}_${skill}`);
 const from = (h: LandedHit | undefined, text: string) => (h?.modifiers ?? []).filter((m) => m.source.includes(text));
 const fired = (s: TimelineState, owner: string, trigger: string) =>
@@ -68,7 +68,7 @@ describe("Camille's kit", () => {
     expect(hitsOf(st, "combo_skill").map((h) => h.frame - c)).toEqual([19, 27, 47]);
     // P3: ×1.3 on each multiplier.
     expect(hitsOf(st, "combo_skill", "hit_3")[0]?.zones.scale).toBeCloseTo(2.34, 5);
-    const boom = st.hits.filter((h) => h.operator === C && h.hitId === "explosion");
+    const boom = landedHits(st).filter((h) => h.operator === C && h.hitId === "explosion");
     expect(boom.map((h) => [h.frame - c, h.skillId, h.element])).toEqual([[59, `${C}_normal_skill`, "fire"]]);
     expect(boom[0]?.zones.scale).toBeCloseTo(1, 6);
   });
@@ -82,7 +82,7 @@ describe("Camille's kit", () => {
     expect(castOf(st, "combo_skill")).toHaveLength(1);
     expect(hitsOf(st, "combo_skill")).toHaveLength(3);
     expect(st.link).toHaveLength(0);
-    expect(st.hits.filter((h) => h.operator === C && h.hitId === "explosion")).toHaveLength(0);
+    expect(landedHits(st).filter((h) => h.operator === C && h.hitId === "explosion")).toHaveLength(0);
     expect(fired(st, C, "bloodfount")).toBe(0);
     expect(active(st, "bloodfount")).toHaveLength(0);
   });
@@ -91,7 +91,7 @@ describe("Camille's kit", () => {
     const st = run(example, [...opener, gil("ultimate_skill", 7)], 900);
     const [ult] = castOf(st, "ultimate_skill", G);
     expect(ult?.link).toBe(1);
-    const gHit = st.hits.find((h) => h.operator === G && h.skillId === `${G}_ultimate_skill`);
+    const gHit = landedHits(st).find((h) => h.operator === G && h.skillId === `${G}_ultimate_skill`);
     expect(gHit?.zones.multiplicative).toBeCloseTo(1.2, 6);
     const noTalent = run(scenario({ talents: [0, 2] }), [...opener, gil("ultimate_skill", 7)], 900);
     expect(castOf(noTalent, "ultimate_skill", G)[0]?.link).toBeUndefined();
@@ -108,7 +108,7 @@ describe("Camille's kit", () => {
     expect(team).toHaveLength(2);
     expect(team[0]?.modifiers[0]?.value).toBeCloseTo(0.01, 6);
     expect(from(hitsOf(st, "combo_skill", "hit_3")[0], "Bloodfount Revival")).toHaveLength(0);
-    expect(from(st.hits.find((h) => h.operator === C && h.hitId === "explosion"), "Bloodfount Revival").length).toBeGreaterThan(0);
+    expect(from(landedHits(st).find((h) => h.operator === C && h.hitId === "explosion"), "Bloodfount Revival").length).toBeGreaterThan(0);
     // P5: atk_up 0.04 + 0.06.
     const p5 = run(scenario({ potential: 5 }), opener, 400);
     expect(active(p5, "bloodfount")[0]?.modifiers[0]?.value).toBeCloseTo(0.1, 6);
@@ -160,10 +160,10 @@ describe("Camille's kit", () => {
     const p = castOf(st, "combo_skill_2")[0]?.frame ?? 0;
     expect(st.link).toHaveLength(1);
     expect(active(st, "bloodfount").map((b) => b.appliedAt)).toEqual([p + 71, p + 71]);
-    expect(st.hits.filter((h) => h.operator === C && h.hitId === "explosion")).toHaveLength(0);
+    expect(landedHits(st).filter((h) => h.operator === C && h.hitId === "explosion")).toHaveLength(0);
     const hovering = run(example, [cam("normal_skill"), cam("ultimate_skill"), cam("combo_skill_2")], 500);
     const p2 = castOf(hovering, "combo_skill_2")[0]?.frame ?? 0;
-    expect(hovering.hits.filter((h) => h.operator === C && h.hitId === "explosion").map((h) => h.frame - p2)).toEqual([82]);
+    expect(landedHits(hovering).filter((h) => h.operator === C && h.hitId === "explosion").map((h) => h.frame - p2)).toEqual([82]);
     expect(run(scenario({ talents: [0, 2] }), [cam("ultimate_skill"), cam("combo_skill_2")], 400).link).toHaveLength(0);
   });
 
@@ -189,7 +189,7 @@ describe("Camille's kit", () => {
     expect(s.casts.filter((c) => c.operator === C).map((c) => c.skill.replace(`${C}_`, ""))).toEqual([
       "normal_skill", "combo_skill", "ultimate_skill", "combo_skill_2", "attack1", "attack2", "attack3", "attack4", "attack5",
     ]);
-    expect(s.hits.filter((h) => h.operator === C && h.hitId === "explosion")).toHaveLength(2);
+    expect(landedHits(s).filter((h) => h.operator === C && h.hitId === "explosion")).toHaveLength(2);
   });
 });
 

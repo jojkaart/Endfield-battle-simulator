@@ -2,7 +2,7 @@
 // wpn_lance_0006 Cohesive Traction, wpn_lance_0013 OBJ Razorhorn): the mechanics the kit plan
 // (docs/kit-batches/batch-3/chr_0012_avywen.md) says must fire, on the example scenario's build.
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, type Build, type GameData, type LandedHit, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, init, type Build, type GameData, type LandedHit, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -25,7 +25,7 @@ const withBuild = (b: Partial<Build>, extra: Partial<TimelineScenario> = {}): Ti
   team: example.team.map((m) => (m.operator === A ? { ...m, ...b } : m)),
   ...extra,
 });
-const mine = (s: TimelineState) => s.hits.filter((h) => h.operator === A);
+const mine = (s: TimelineState) => landedHits(s).filter((h) => h.operator === A);
 const named = (s: TimelineState, hitId: string) => mine(s).filter((h) => h.skillId === P + "normal_skill" && h.hitId === hitId);
 const fromSource = (h: LandedHit | undefined, text: string) => (h ? h.modifiers.filter((m) => m.source.includes(text)).map((m) => m.value) : []);
 const castAt = (s: TimelineState, skill: string, n = 0) => s.casts.filter((c) => c.operator === A && c.skill === P + skill)[n]?.frame ?? NaN;
@@ -176,7 +176,7 @@ describe("Chimeric Justice (wpn_lance_0004) and OBJ Razorhorn (wpn_lance_0013) o
   const E = "chr_0021_whiten";
   const sc = readScenario(new URL("../examples/estella-solidification.scenario.json", import.meta.url).pathname);
   const wielding = (weapon: string): TimelineScenario => ({ ...sc, team: sc.team.map((m) => (m.operator === E ? { ...m, weapon: { id: weapon, level: 90, skillLevels: [9, 9, 9] } } : m)) });
-  const hers = (s: TimelineState) => s.hits.filter((h) => h.operator === E);
+  const hers = (s: TimelineState) => landedHits(s).filter((h) => h.operator === E);
 
   it("Chimeric Justice: ATK +42% for 15 s when she adds Vulnerable to an enemy with none (her combo's Lift), not at 1 → 2 (her ultimate's)", () => {
     const s = run(wielding("wpn_lance_0004"));

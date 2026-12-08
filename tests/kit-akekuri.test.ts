@@ -2,7 +2,7 @@
 // Aggeloslayer and Pathfinder's Beacon, Frontiers, Qingbo, Roving MSGR): what the kit
 // (docs/kit-batches/batch-2/chr_0019_karin.md, § Kit) says must fire, on the example scenario's builds.
 import { describe, expect, it } from "vitest";
-import { advance, apply, SP, Attr, computeStats, createContext, init, type Build, type GearPiece, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, SP, Attr, computeStats, createContext, init, type Build, type GearPiece, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -55,7 +55,7 @@ describe("Akekuri's kit", () => {
 
   it("P3 and talent 2: a teammate's battle skill during the ultimate has ATK +10% and uses its Link stack (+30%)", () => {
     const rotation = [...ult, L("normal_skill", 2.5)];
-    const explosion = (s: TimelineState) => s.hits.find((h) => h.operator === LV && h.hitId === "explosion");
+    const explosion = (s: TimelineState) => landedHits(s).find((h) => h.operator === LV && h.hitId === "explosion");
     const p5 = run(example, rotation, 120);
     expect(explosion(p5)?.zones.multiplicative).toBeCloseTo(1.3, 6);
     expect(active(p5, "zone_link")).toHaveLength(0);
@@ -90,14 +90,14 @@ describe("Akekuri's kit", () => {
   it("her own battle skill that cuts the ultimate uses the Link (+30%) before the Link ends with the ultimate", () => {
     for (const potential of [5, 4]) {
       const s = run(scenario({ potential }), [...ult, K("normal_skill")], 160);
-      expect(s.hits.find((h) => h.skillId === `${A}_normal_skill`)?.zones.multiplicative).toBeCloseTo(1.3, 6);
+      expect(landedHits(s).find((h) => h.skillId === `${A}_normal_skill`)?.zones.multiplicative).toBeCloseTo(1.3, 6);
       expect(active(s, "zone_link")).toHaveLength(0);
     }
   });
 
   it("P5: a teammate's battle skill 4 s after the ultimate was cut short still uses the Link; at P4 it doesn't", () => {
     const rotation = [...ult, K("attack1"), L("normal_skill", 8)];
-    const link = (s: TimelineState) => s.hits.find((h) => h.operator === LV && h.hitId === "explosion")?.zones.multiplicative;
+    const link = (s: TimelineState) => landedHits(s).find((h) => h.operator === LV && h.hitId === "explosion")?.zones.multiplicative;
     expect(link(run(example, rotation, 300))).toBeCloseTo(1.3, 6);
     expect(link(run(scenario({ potential: 4 }), rotation, 300))).toBe(1);
   });
@@ -195,7 +195,7 @@ describe("Akekuri's equipment", () => {
 
   it("Aggeloslayer: the wielder's battle-skill hit gives ATK +33.6% for 20 s", () => {
     const s = run(withLance("wpn_lance_0008"), estellaBattle, 200);
-    const hit = s.hits.find((h) => h.operator === E && h.skillId === `${E}_normal_skill`)?.frame ?? NaN;
+    const hit = landedHits(s).find((h) => h.operator === E && h.skillId === `${E}_normal_skill`)?.frame ?? NaN;
     const buff = active(s, "wpn_lance_0008.atk");
     expect(buff.map((b) => [b.owner, b.appliedAt, b.expiresAt])).toEqual([[E, hit, hit + 600]]);
     expect(buff[0]?.modifiers[0]?.value).toBeCloseTo(0.336, 6);

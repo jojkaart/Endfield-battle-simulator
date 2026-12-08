@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, replayCast, activeAt, FPS, type Build, type GameData, type KitHit, type KitTrigger, type OperatorKit, type RotationAction, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, init, replayCast, activeAt, FPS, type Build, type GameData, type KitHit, type KitTrigger, type OperatorKit, type RotationAction, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData, withKitFiles } from "@efsim/data";
 
 const data = loadGameData();
@@ -27,7 +27,7 @@ function variant(change: Partial<KitHit>, triggers: KitTrigger[]): GameData {
   return { ...data, kits: { ...data.kits, operators: { ...data.kits.operators, [op]: { ...kit, skills, triggers: [...kit.triggers, ...triggers] } } } };
 }
 const ctxOf = (g: GameData) => createContext(g, { team: [build], target, durationFrames: 30 * 20, rotation: [], options: { crit: "never" }, startEnergy: { [op]: "full" } });
-const landing = (st: TimelineState) => st.hits.filter((h) => h.skillId === `${L}attack1`).map((h) => h.frame);
+const landing = (st: TimelineState) => landedHits(st).filter((h) => h.skillId === `${L}attack1`).map((h) => h.frame);
 
 describe("a hit-stop holds its hitter's clock and its target's (TriggerAction timeDilation)", () => {
   const plain = variant({ applies: [{ kind: "infliction", element: "fire" }] }, []);
@@ -104,7 +104,7 @@ describe("Typhoeus's 5th arrow's hit-stop from its BuffData (round 34)", () => {
     const on = shots(true);
     expect(hovering(advance(on.ctx, on.st, on.fifth + 22))).toBe(true);
     expect(hovering(advance(on.ctx, on.st, on.fifth + 24))).toBe(false);
-    const burst = advance(on.ctx, on.st, on.fifth + 40).hits.find((h) => h.skillId === `${T}_floating_attack5` && h.frame > on.fifth);
+    const burst = landedHits(advance(on.ctx, on.st, on.fifth + 40)).find((h) => h.skillId === `${T}_floating_attack5` && h.frame > on.fifth);
     expect(burst?.frame).toBe(on.fifth + 18);
     const off = shots(false);
     expect(hovering(advance(off.ctx, off.st, off.fifth + 14))).toBe(true);

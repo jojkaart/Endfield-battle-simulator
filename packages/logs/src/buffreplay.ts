@@ -42,6 +42,7 @@ import { pairStatusLandings, statusValueFits } from "./statuspairs.ts";
 import { LANDING_NEAR_FRAMES, pairKitLandings, recordedTwins } from "./landingpairs.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { windowHistoryOf, type WindowStretchRecord } from "./windowhistory.ts";
+import { landedHits } from "@efsim/engine/core";
 
 
 
@@ -697,7 +698,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     const text = (l: LandedHit) => `${l.operator}|${l.skillId}|${l.skillId.startsWith("reaction:") ? l.element : l.hitId}|${l.frame}`;
     const landings = new Map<string, number>();
     const nth = new Map<LandedHit, number>();
-    for (const l of r.st.hits) {
+    for (const l of landedHits(r.st)) {
       if (l.ref !== undefined) continue;
       const n = landings.get(text(l)) ?? 0;
       nth.set(l, n);
@@ -800,7 +801,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
       const r = parseReactionEvent(h.event);
       return r ? [{ hit: h, frame: batchedFrame(casts, h) ?? frameOf(h.t), key: `${h.operator}|reaction:${r.kind}|${r.element}` }] : [];
     });
-    const free = r.st.hits.filter((h) => h.skillId.startsWith("reaction:"));
+    const free = landedHits(r.st).filter((h) => h.skillId.startsWith("reaction:"));
     const pairing = readingOf(opts.assume, "status-pairing");
     const reading = pairing === "nearest" ? "nearest" : "assignment";
 
@@ -859,13 +860,13 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
   // placed as twins, are her cast's 23.00 / 23.10 s landings).
   const twinHits = readsTargets(fx, opts.assume) ? new Set(fx.hits.flatMap((h, i) => (placement.hits.get(h)?.sameAs ? [i] : []))) : new Set<number>();
   if (main) {
-    pairedCrits = critPairs(main, pairKitLandings(main.st.hits, fx, kits, casts, twinHits), pairStatuses(main).landed);
+    pairedCrits = critPairs(main, pairKitLandings(landedHits(main.st), fx, kits, casts, twinHits), pairStatuses(main).landed);
     if (pairedCrits.length) main = run("never");
   }
   // The bound for buffs a trigger on crits is behind: only needed where some landing's crit isn't logged.
   // …and for every kit buff a trigger on crits is behind (BuffReplay.kitBuffNearChange: the log check's engine readings).
   const anyCritTrigger = kits.some((k) => k.triggers.some((t) => t.on.event === "hit" && t.on.crit !== undefined));
-  const bound = main && (critDependent.size > 0 || anyCritTrigger) && main.st.hits.some((h) => h.loggedCrit === null) ? run("always") : null;
+  const bound = main && (critDependent.size > 0 || anyCritTrigger) && landedHits(main.st).some((h) => h.loggedCrit === null) ? run("always") : null;
   const brokenAt = main ? (bound?.brokenAt !== null && bound?.brokenAt !== undefined ? Math.min(main.brokenAt ?? Infinity, bound.brokenAt) : main.brokenAt) : null;
   if (main) {
     const { ctx, st, made, checkpoints } = main;
@@ -875,7 +876,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     }
     // Pinned landings by ref, then each logged hit without one takes the nearest free landing of its operator's with
     // its event (landingpairs.ts: one home for the rule, which a counterfactual replay reads too).
-    landed = pairKitLandings(st.hits, fx, kits, casts, twinHits);
+    landed = pairKitLandings(landedHits(st), fx, kits, casts, twinHits);
     // In a fight read per target, a recorded burst logged twice at one ms with one value: one landing (recordedTwins).
     if (readsTargets(fx, opts.assume)) recordedTwins(landed, fx, kits);
     ({ landed: statusLanded, read: statusRead } = pairStatuses(main));
@@ -962,7 +963,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     unjudgedKitBuffs,
     unlogged: (main?.made ?? []).flatMap((m) => (m.c.unlogged ? [{ operator: m.c.operator, skillId: m.skillId, start: m.c.start, need: { skillId: m.c.unlogged.skill, start: m.c.unlogged.at }, hits: m.c.unlogged.hits }] : [])),
     ...(unloggedUnsearched.length ? { unloggedUnsearched } : {}),
-    hits: main?.st.hits ?? [],
+    hits: main ? landedHits(main.st) : [],
     reactions: main?.st.reactions ?? [],
     staggers: main ? main.staggerWindows.map((w) => w.start) : [],
     staggerSpans: main ? main.staggerWindows.map((w) => ({ start: w.start, end: w.end })) : [],

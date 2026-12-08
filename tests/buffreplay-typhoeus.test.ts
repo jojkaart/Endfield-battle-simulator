@@ -4,7 +4,7 @@
 // Signs, bdf2's hover and Corrosion and d9e5's window tests/buffreplay-typhoeus-signs.test.ts.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { activeAt, advance, createContext, FPS, init, replayCast, type Build, type TimelineState } from "@efsim/engine";
+import { activeAt, advance, createContext, FPS, init, replayCast, type Build, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { type LogHit } from "@efsim/logs";
 import { logBuffReplay, readLogFixture } from "@efsim/cli";
@@ -27,7 +27,7 @@ describe("Typhoeus's shots that hit nothing (2026-11-15)", () => {
     // floating_attack1 timeline action 33, frame 1: FinishBuffAdvanced of arrow_num (1 layer) before the projectile
     // launches, so a shot that hits nothing still uses its arrow; the Sign and team energy come from the projectile's
     // hit (floating_attack1_01_projhit), so none.
-    expect(st.hits.filter((h) => h.skillId === `${T}_floating_attack1`)).toEqual([]);
+    expect(landedHits(st).filter((h) => h.skillId === `${T}_floating_attack1`)).toEqual([]);
     expect(st.stacks[T]?.arrows).toBe((before.arrows as number) - 1);
     expect(st.stacks[T]?.signs).toBe(before.signs);
     expect(st.stacks[T]?.abatk).toBe(1);

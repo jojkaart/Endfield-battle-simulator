@@ -2,7 +2,7 @@
 // it owns (Prominent Edge, Tarr 11, Grizzled Edge, Bonekrusha, Armored MSGR): every trigger and buff the kit
 // plan (docs/kit-batches/batch-2/chr_0003_endminf.md) says must fire, on the example scenario's team.
 import { describe, expect, it } from "vitest";
-import { computeStats, type Build, type GameData, type LandedHit, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { computeStats, type Build, type GameData, type LandedHit, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { playRotation } from "./helpers/rotation.ts";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
@@ -35,7 +35,7 @@ const run = (sc: TimelineScenario, rotation: readonly RotationAction[], g0: Game
 // Gilberta's ultimate (Nature), Estella's battle skill (Cryo → Solidification), Gilberta's combo (its hit opens the
 // Endministrator's window; its Lift adds a Vulnerable stack), then her combo: the enemy is sealed.
 const sealed: RotationAction[] = [g("ultimate_skill"), e("normal_skill", 2.1), g("combo_skill"), m("combo_skill")];
-const mine = (s: TimelineState) => s.hits.filter((h) => h.operator === M);
+const mine = (s: TimelineState) => landedHits(s).filter((h) => h.operator === M);
 const fired = (s: TimelineState, owner: string, trigger: string) => s.triggerState[`${owner}:${trigger}`]?.count ?? 0;
 const mod = (h: LandedHit | undefined, source: string) => h?.modifiers.filter((x) => x.source.includes(source)).reduce((t, x) => t + x.value, 0) ?? 0;
 const TALENT_2 = "Realspace Stasis";
@@ -60,7 +60,7 @@ describe("the Endministrator's kit", () => {
     const swap = <T>(x: T): T => JSON.parse(JSON.stringify(x).replaceAll(P, "chr_0002_endminm_").replaceAll(M, "chr_0002_endminm")) as T;
     const male0 = run(swap(example), swap(example.rotation));
     const female0 = run(example, example.rotation);
-    const summary = (st: TimelineState, op: string) => st.hits.filter((h) => h.operator === op).map((h) => `${h.skillId.replace(op + "_", "").replace("power_attack2", "power_attack")} ${h.hitId} ${h.damage}`);
+    const summary = (st: TimelineState, op: string) => landedHits(st).filter((h) => h.operator === op).map((h) => `${h.skillId.replace(op + "_", "").replace("power_attack2", "power_attack")} ${h.hitId} ${h.damage}`);
     expect(summary(male0, "chr_0002_endminm")).toEqual(summary(female0, M));
   });
 
@@ -89,8 +89,8 @@ describe("the Endministrator's kit", () => {
     // Afterwards: talent 1 on her, P2's half on the teammates, the crystals gone.
     expect(mod(mine(s).find((h) => h.skillId === P + "ultimate_skill"), TALENT_1)).toBeCloseTo(0.3, 6);
     // (Estella's combo comes before the battle skill since round 55's combo-queue `queue`: her next basic attack.)
-    expect(mod(s.hits.find((h) => h.operator === E && h.frame > at), P2)).toBeCloseTo(0.15, 6);
-    expect(mod(s.hits.find((h) => h.operator === E && h.skillId === E + "_combo_skill"), P2)).toBe(0);
+    expect(mod(landedHits(s).find((h) => h.operator === E && h.frame > at), P2)).toBeCloseTo(0.15, 6);
+    expect(mod(landedHits(s).find((h) => h.operator === E && h.skillId === E + "_combo_skill"), P2)).toBe(0);
     expect(s.buffs.some((b) => b.id === "originium_crystals")).toBe(false);
     // P5: the battle skill and the ultimate each cut the combo's 15 s cooldown by 2 s.
     const combo = s.casts.find((c) => c.skill === P + "combo_skill")?.frame ?? NaN;
@@ -158,7 +158,7 @@ describe("the Endministrator's kit", () => {
     const p0 = run(scenario({ potential: 0 }), rotation);
     expect(p0.spReturned).toBe(0);
     expect(fired(p0, M, "p5_cooldown")).toBe(0);
-    expect(mod(p0.hits.find((h) => h.operator === E && h.skillId === E + "_combo_skill"), P2)).toBe(0);
+    expect(mod(landedHits(p0).find((h) => h.operator === E && h.skillId === E + "_combo_skill"), P2)).toBe(0);
     const combo = p0.casts.find((c) => c.skill === P + "combo_skill")?.frame ?? NaN;
     expect(p0.readyAt[P + "combo_skill"]).toBe(combo + 15 * 30);
     const noTalent = run(scenario({ talents: [0, 2] }), rotation);

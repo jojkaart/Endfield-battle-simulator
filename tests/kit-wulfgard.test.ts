@@ -2,7 +2,7 @@
 // OBJ Velocitous): the mechanics the kit plan (docs/kit-batches/batch-3/chr_0006_wolfgd.md, § Kit plan and § Kit)
 // says must fire, on the example's builds.
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, type Build, type GameData, type KitTrigger, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, init, type Build, type GameData, type KitTrigger, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -31,7 +31,7 @@ const run = (sc: TimelineScenario, rotation: RotationAction[], until = sc.durati
   for (const a of rotation) s = apply(ctx, s, a);
   return advance(ctx, s, until);
 };
-const mine = (s: TimelineState, skill?: string) => s.hits.filter((h) => h.operator === W && (skill === undefined || h.skillId === P + skill));
+const mine = (s: TimelineState, skill?: string) => landedHits(s).filter((h) => h.operator === W && (skill === undefined || h.skillId === P + skill));
 const castAt = (s: TimelineState, skill: string, n = 0) => s.casts.filter((c) => c.operator === W && c.skill === P + skill)[n]?.frame ?? NaN;
 const from = (h: { modifiers: readonly { source: string; zone: string; value: number }[] } | undefined, label: string) => (h?.modifiers ?? []).filter((m) => m.source.includes(label));
 const kit = data.kits.operators[W] as OperatorKit;
@@ -232,7 +232,7 @@ describe("Wulfgard's equipment kits", () => {
 
   it("a Combustion's ticks keep the buffs its own application gives (Rational Farewell's ATK, Scorching Fangs), a hit's and a trigger's alike", () => {
     // pending/zmdlogs-c7790d76a4f0.json: ticks ×2.2223 the snapshot taken before them (Combustions at 9882 and 63651 ms).
-    const ticks = (s: TimelineState) => s.hits.filter((h) => h.operator === W && h.skillId === "reaction:combustionTick");
+    const ticks = (s: TimelineState) => landedHits(s).filter((h) => h.operator === W && h.skillId === "reaction:combustionTick");
     const s = run(scenario({}, {}, true), [fluorite("normal_skill"), op("combo_skill")]);
     expect(ticks(s).length).toBeGreaterThan(0);
     for (const t of ticks(s)) expect(from(t, "Rational Farewell").map((m) => m.value)).toEqual([expect.closeTo(0.448, 6)]);
@@ -251,7 +251,7 @@ describe("Wulfgard's equipment kits", () => {
 
   it("a Combustion's own hit takes the ATK its application gives (Rational Farewell), not the Heat DMG (Scorching Fangs) unless already active", () => {
     // pending/zmdlogs-c7790d76a4f0.json at 9882, 42593, 63651 ms; pending/zmdlogs-4e3651100056.json at 10580, 37063, 60764 ms.
-    const reactionHit = (s: TimelineState) => s.hits.filter((h) => h.operator === W && h.skillId === "reaction:reaction").at(-1);
+    const reactionHit = (s: TimelineState) => landedHits(s).filter((h) => h.operator === W && h.skillId === "reaction:reaction").at(-1);
     const s = run(scenario({}, {}, true), [fluorite("normal_skill"), op("combo_skill")]);
     expect(from(reactionHit(s), "Rational Farewell").map((m) => m.value)).toEqual([expect.closeTo(0.448, 6)]);
     expect(from(reactionHit(s), "Scorching Fangs")).toEqual([]);

@@ -1,7 +1,7 @@
 // Purrchena's kit (chr_0038_purrche) and her weapon's (wpn_sword_0023 Dessert Moment): the mechanics the kit
 // plan (docs/kit-batches/batch-3/chr_0038_purrche.md, § Kit plan and § Kit) says must fire, on the example's build.
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, earliestStart, init, type Build, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, earliestStart, init, type Build, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -32,11 +32,11 @@ const run = (sc: TimelineScenario, rotation: RotationAction[], until = sc.durati
 const attackAt = (...seconds: number[]): TimelineScenario["enemyActions"] => [{ kind: "attack", at: seconds.map((t) => Math.round(t * 30)) }];
 const castsOf = (s: TimelineState, skill: string) => s.casts.filter((c) => c.skill === P + skill).map((c) => c.frame);
 const castAt = (s: TimelineState, skill: string, n = 0) => castsOf(s, skill)[n] ?? NaN;
-const hitsOf = (s: TimelineState, skill: string, hit?: string) => s.hits.filter((h) => h.skillId === P + skill && (hit === undefined || h.hitId === hit));
+const hitsOf = (s: TimelineState, skill: string, hit?: string) => landedHits(s).filter((h) => h.skillId === P + skill && (hit === undefined || h.hitId === hit));
 const buff = (s: TimelineState, id: string) => s.buffs.filter((b) => b.id === id && b.owner === C);
 /** The giftbox's item of the combo cast at `from`, from its hits (the Dessert deals none). */
 const itemOf = (s: TimelineState, from: number): string => {
-  const h = s.hits.find((x) => x.skillId === P + "combo_skill" && x.frame > from && x.frame <= from + 120);
+  const h = landedHits(s).find((x) => x.skillId === P + "combo_skill" && x.frame > from && x.frame <= from + 120);
   return h === undefined ? "dessert" : h.hitId.startsWith("handicraft") ? "handicraft" : h.hitId;
 };
 /** The first seed whose battle `pick` likes, and what it picked. */
@@ -144,7 +144,7 @@ describe("Purrchena's combo: the giftbox", () => {
     expect(earliestStart(ctx, init(ctx), op("combo_skill"))).toEqual({ frame: 30 });
     const s = run(sc, [op("combo_skill", 1.5), op("attack1")], 300);
     expect(castAt(s, "attack1") - 45).toBe(28);
-    const at = firstSeed((seed) => run(withSeed(sc, seed), [op("combo_skill", 1.5)], 300), (x) => x.hits.find((h) => h.skillId === P + "combo_skill")?.frame);
+    const at = firstSeed((seed) => run(withSeed(sc, seed), [op("combo_skill", 1.5)], 300), (x) => landedHits(x).find((h) => h.skillId === P + "combo_skill")?.frame);
     expect((at ?? NaN) - 45).toBe(62);
     const energy = (until: number) => run(sc, [op("combo_skill", 1.5)], until).energy[C] ?? 0;
     expect(energy(45 + 61) - energy(45 + 60)).toBeCloseTo(10, 6);
@@ -156,7 +156,7 @@ describe("Purrchena's combo: the giftbox", () => {
     expect(castsOf(s, "normal_skill_loop_2")).toEqual([45 + 39]);
     expect(buff(run(sc, [op("normal_skill"), op("combo_skill", 1.5)], 46), "shield_up").map((b) => b.expiresAt)).toEqual([129 + 40]);
     expect(castAt(s, "attack1")).toBe(129 + 40 + 1);
-    const at = firstSeed((seed) => run(withSeed(sc, seed), [op("normal_skill"), op("combo_skill", 1.5)], 300), (x) => x.hits.find((h) => h.skillId === P + "combo_skill")?.frame);
+    const at = firstSeed((seed) => run(withSeed(sc, seed), [op("normal_skill"), op("combo_skill", 1.5)], 300), (x) => landedHits(x).find((h) => h.skillId === P + "combo_skill")?.frame);
     expect((at ?? NaN) - 45).toBe(56);
   });
 
@@ -167,7 +167,7 @@ describe("Purrchena's combo: the giftbox", () => {
     const s = run(sc(), [...rotation, op("attack1")], 300);
     expect(castsOf(s, "normal_skill_loop_1")).toEqual([60 + 40]);
     expect(castAt(s, "attack1")).toBe(30 + 90 + 41 + 1);
-    const at = firstSeed((seed) => run(withSeed(sc(), seed), rotation, 300), (x) => x.hits.find((h) => h.skillId === P + "combo_skill")?.frame);
+    const at = firstSeed((seed) => run(withSeed(sc(), seed), rotation, 300), (x) => landedHits(x).find((h) => h.skillId === P + "combo_skill")?.frame);
     expect((at ?? NaN) - 60).toBe(56);
     // No listener before the combo's frame 221 (11 frames after the cast): an attack then isn't blocked. (Its slow-down nearly
     // stops the enemy then: an attack a world frame after the cast lands 14 frames after it, and is blocked.)

@@ -5,7 +5,7 @@
 // and whose ticks wait out her own ultimate's stop (fc63 90.53–92.87 s).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, type Build, type GameData, type OperatorKit, type RotationAction, type TimelineScenario } from "@efsim/engine";
+import { advance, apply, createContext, init, type Build, type GameData, type OperatorKit, type RotationAction, type TimelineScenario, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 
 const raw = loadGameData();
@@ -24,13 +24,13 @@ const run = (rotation: RotationAction[]) => {
   for (const a of rotation) s = apply(ctx, s, a);
   return advance(ctx, s, 900);
 };
-const ticks = (rotation: RotationAction[]) => run(rotation).hits.filter((h) => h.skillId === `${T}combo_skill` && h.hitId === "area").map((h) => h.frame);
+const ticks = (rotation: RotationAction[]) => landedHits(run(rotation)).filter((h) => h.skillId === `${T}combo_skill` && h.hitId === "area").map((h) => h.frame);
 const combo: RotationAction = { operator: op, skill: `${T}combo_skill` };
 
 describe("a hit on the world's clock from its launch (Typhoeus's Barrage Array)", () => {
   it("is not held by the caster's own slow-down before its launch: the first tick with the first arrow", () => {
     const r = run([combo]);
-    const arrow = r.hits.find((h) => h.hitId === "first_arrow")?.frame;
+    const arrow = landedHits(r).find((h) => h.hitId === "first_arrow")?.frame;
     expect(arrow).toBe(35);
     expect(ticks([combo])).toEqual([35, 45, 55, 65, 75, 85, 95, 105, 115, 125, 135, 145, 155, 165, 175, 185, 195, 205]);
   });

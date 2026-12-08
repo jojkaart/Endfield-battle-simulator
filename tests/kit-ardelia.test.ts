@@ -3,7 +3,7 @@
 // (docs/kit-batches/batch-4/chr_0025_ardelia.md) says must fire, on the example scenario's build and, for the weapons
 // that never fire on her, on their natural wielders' examples (Gilberta, Arcane, Xaihi).
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, init, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { affixesAsChild, loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 import { loggedNames } from "../packages/logs/src/enginecheck.ts";
@@ -35,7 +35,7 @@ const solo = (b: Partial<Build> = {}, extra: Partial<TimelineScenario> = {}): Ti
   ...extra,
 });
 const castAt = (s: TimelineState, operator: string, skill: string, n = 0) => s.casts.filter((c) => c.operator === operator && c.skill === `${operator}_${skill}`)[n]?.frame ?? NaN;
-const hitsOf = (s: TimelineState, operator: string, skill: string) => s.hits.filter((h) => h.operator === operator && h.skillId === `${operator}_${skill}`);
+const hitsOf = (s: TimelineState, operator: string, skill: string) => landedHits(s).filter((h) => h.operator === operator && h.skillId === `${operator}_${skill}`);
 const from = (h: LandedHit | undefined, label: string) => (h?.modifiers ?? []).filter((m) => m.source.includes(label)).map((m) => m.value);
 const buffOf = (s: TimelineState, owner: string, id: string) => s.buffs.filter((b) => b.owner === owner && b.id === id);
 /** The chain, then the combo its Final Strike opens. */
@@ -170,7 +170,7 @@ describe("Ardelia's arts units on their wielders", () => {
   it("Dreams of the Starry Beach: nothing without a Corrosion consumed", () => {
     const s = run(solo(), [op("normal_skill"), ...chain()]);
     expect(s.triggerState[`${A}:wpn_funnel_0013.corrosion_consumed`]).toBeUndefined();
-    expect(s.hits.filter((h) => from(h, "Tidal Murmurs").length > 0)).toEqual([]);
+    expect(landedHits(s).filter((h) => from(h, "Tidal Murmurs").length > 0)).toEqual([]);
   });
 
   it("Oblivion: Arts DMG +0.336 for 15 s from her combo's cast, +0.672 from her ultimate's (L9), the two separate", () => {
@@ -198,10 +198,10 @@ describe("Ardelia's arts units on their wielders", () => {
     expect(explosion?.frame).toBe(108);
     const buff = s.buffs.find((b) => b.owner === G && b.id === "wpn_funnel_0006.arts_dmg");
     expect(buff && [buff.appliedAt, buff.expiresAt - buff.appliedAt, buff.recipients]).toEqual([108, 15 * 30, [L]]);
-    const lae = s.hits.filter((h) => h.operator === L && h.skillId.includes("attack"));
+    const lae = landedHits(s).filter((h) => h.operator === L && h.skillId.includes("attack"));
     expect(lae.length).toBeGreaterThan(0);
     for (const h of lae) expect(from(h, "Tillite Etchings")).toEqual([expect.closeTo(0.196, 6)]);
-    for (const h of s.hits.filter((x) => x.operator === G)) expect(from(h, "Tillite Etchings")).toEqual([]);
+    for (const h of landedHits(s).filter((x) => x.operator === G)) expect(from(h, "Tillite Etchings")).toEqual([]);
     // Ardelia's own battle skill inflicts nothing: never on her.
     const own = run(solo({ weapon: { id: "wpn_funnel_0006", level: 90, skillLevels: [9, 9, 9] } }), [op("normal_skill")]);
     expect(own.triggerState[`${A}:wpn_funnel_0006.nature`]).toBeUndefined();
@@ -214,8 +214,8 @@ describe("Ardelia's arts units on their wielders", () => {
     const bursts = s.reactions.filter((r) => r.kind === "burst" && r.operator === W);
     expect(bursts.length).toBeGreaterThan(0);
     const first = bursts[0]?.frame ?? NaN;
-    expect(s.hits.filter((h) => h.operator === W && h.frame < first && from(h, "Imposing Champion").length > 0)).toEqual([]);
-    const after = s.hits.filter((h) => h.operator === W && h.frame > first && h.frame < first + 15 * 30 && h.element !== "physical");
+    expect(landedHits(s).filter((h) => h.operator === W && h.frame < first && from(h, "Imposing Champion").length > 0)).toEqual([]);
+    const after = landedHits(s).filter((h) => h.operator === W && h.frame > first && h.frame < first + 15 * 30 && h.element !== "physical");
     expect(after.length).toBeGreaterThan(0);
     for (const h of after) expect(from(h, "Imposing Champion")).toEqual([expect.closeTo(0.252, 6)]);
     // Ardelia never bursts.
@@ -231,8 +231,8 @@ describe("Ardelia's arts units on their wielders", () => {
     const fs = hitsOf(s, X, "attack5")[0];
     const f = fs?.frame ?? NaN;
     expect(from(fs, "Blight Fervor")).toEqual([]);
-    expect(s.hits.filter((h) => h.frame < f && from(h, "Blight Fervor").length > 0)).toEqual([]);
-    const window = s.hits.filter((h) => h.frame > f && h.frame < f + 15 * 30);
+    expect(landedHits(s).filter((h) => h.frame < f && from(h, "Blight Fervor").length > 0)).toEqual([]);
+    const window = landedHits(s).filter((h) => h.frame > f && h.frame < f + 15 * 30);
     expect(window.filter((h) => h.operator === S).length).toBeGreaterThan(0);
     for (const h of window) expect(from(h, "Blight Fervor")).toEqual([expect.closeTo(0.252, 6)]);
     // Ardelia's Shadows heal untagged (and aren't simulated): never on her.

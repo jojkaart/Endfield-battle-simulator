@@ -10,7 +10,7 @@
 // ranks it by a statistic of their damage, and reports the found rotation's
 // distribution over many more (docs/design/search.md#rotation-search).
 
-import { diveOf, nextBasics, EngineError, engineReading, allActions, predicateRefs, advance, apply, createContext, earliestStart, exclusiveUntil, enemyActionsOf, init, memoised, simulate, startsNow, ofKind, maxPoise, skillCosts, maxEnergy, SP, FPS, windowKey, stateKeyText, type GameData, type CritMode, type RotationAction, type RunSpread, type TimelineContext, type TimelineResult, type TimelineScenario, type TimelineState, type ScenarioKeyFacts } from "../core.ts";
+import { diveOf, nextBasics, EngineError, engineReading, allActions, predicateRefs, advance, apply, createContext, earliestStart, exclusiveUntil, enemyActionsOf, init, memoised, simulate, startsNow, ofKind, maxPoise, skillCosts, maxEnergy, SP, FPS, windowKey, stateKeyText, type GameData, type CritMode, type RotationAction, type RunSpread, type TimelineContext, type TimelineResult, type TimelineScenario, type TimelineState, type ScenarioKeyFacts, type LandedHit, hitAt, hitCount, withHits, landedHits } from "../core.ts";
 import { remainingBound, type UpperBound } from "./bound.ts";
 import { playMacros, type MacroNode } from "./macros.ts";
 import { setupValue, type SetupTable } from "./setupvalue.ts";
@@ -177,7 +177,7 @@ export function committedDamage(ctx: TimelineContext, state: TimelineState, land
   // Advanced from a copy, so a memoised context doesn't keep the fight's end (every hit to come) for as long as the state lives.
   const end = advance(ctx, { ...state }, ctx.scenario.durationFrames);
   let total = landedBefore;
-  for (const h of end.hits) total += h.exact;
+  for (let i = 0, n = hitCount(end); i < n; i++) total += (hitAt(end, i) as LandedHit).exact;
   ctx.committedMemo?.set(state, total);
   return total;
 }
@@ -236,7 +236,7 @@ export function resourcePrices(data: GameData, scenario: Omit<TimelineScenario, 
   // Damage committed (within the probe) at each step after `from`: by the last state of the attacks started by then.
   const curve = (s: TimelineState, from: number): number[] => {
     const path = attackUntil(ctx, s, until);
-    const committed = path.map((x) => advance(ctx, { ...x }, until).hits.reduce((a, h) => a + h.exact, 0));
+    const committed = path.map((x) => landedHits(advance(ctx, { ...x }, until)).reduce((a, h) => a + h.exact, 0));
     return Array.from({ length: steps + 1 }, (_, i) => {
       let j = 0;
       while (j + 1 < path.length && (path[j + 1] as TimelineState).frame <= from + i * PROBE_STEP) j++;
@@ -889,13 +889,13 @@ function search(data: GameData, given: Omit<TimelineScenario, "rotation">, optio
   // root: nothing in the fight reads landed hits, and every node would otherwise carry its own copy of them all (a
   // loop's late rounds ran out of memory). Their sum, in the same order, starts each node's (committedDamage).
   const starts = ctxs.map((c) => prefix.reduce((st, a) => apply(c, st, a), init(c)));
-  const cuts = starts.map((st) => (hooks.hitsFrom === undefined ? 0 : ((i) => (i < 0 ? st.hits.length : i))(st.hits.findIndex((h) => h.frame >= (hooks.hitsFrom as number)))));
+  const cuts = starts.map((st) => (hooks.hitsFrom === undefined ? 0 : ((i) => (i < 0 ? landedHits(st).length : i))(landedHits(st).findIndex((h) => h.frame >= (hooks.hitsFrom as number)))));
   const landedBefore = starts.map((st, i) => {
     let sum = 0;
-    for (let j = 0; j < (cuts[i] as number); j++) sum += (st.hits[j] as TimelineState["hits"][number]).exact;
+    for (let j = 0; j < (cuts[i] as number); j++) sum += (hitAt(st, j) as LandedHit).exact;
     return sum;
   });
-  const root = { ...node(starts.map((st, i) => (cuts[i] ? { ...st, hits: st.hits.slice(cuts[i]) } : st)), prefix), ...(Object.keys(rootGuides).length ? { guides: rootGuides } : {}) };
+  const root = { ...node(starts.map((st, i) => (cuts[i] ? withHits(st, landedHits(st).slice(cuts[i])) : st)), prefix), ...(Object.keys(rootGuides).length ? { guides: rootGuides } : {}) };
   push(root);
   let best: Node = root;
   let expanded = 0;

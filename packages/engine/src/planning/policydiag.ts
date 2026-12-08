@@ -6,7 +6,7 @@
 // the enemy's statuses) and how much of its damage, and of its ultimate's, they cover; damage shares. Plus the
 // distribution of sustained DPS over reaction-delay seeds and crits (policyDistribution).
 
-import { attrTotal, advance, apply, buttonSkill, createContext, init, isStaggered, kitSkill, maxEnergy, memoised, panelAt, simulate, SP, spAt, Attr, activeAt, reaches, EngineError, allActions, Z_95, FPS, type RotationAction, type TimelineScenario, type TimelineState, type GameData, type OperatorKit, type DamageMoments, type Predicate } from "../core.ts";
+import { attrTotal, advance, apply, buttonSkill, createContext, init, isStaggered, kitSkill, maxEnergy, memoised, panelAt, simulate, SP, spAt, Attr, activeAt, reaches, EngineError, allActions, Z_95, FPS, type RotationAction, type TimelineScenario, type TimelineState, type GameData, type OperatorKit, type DamageMoments, type Predicate, landedHits } from "../core.ts";
 import { comboIcon, playRules, stepsOf, type PolicyFrameView, type PolicyPressView, type PolicyOptions, type PolicyRun, type RuleList } from "./policy.ts";
 
 /** Seconds an operator's ultimate was ready but not cast, by why. */
@@ -196,7 +196,7 @@ export function diagnoseRules(data: GameData, scenario: Omit<TimelineScenario, "
   const totalDamage = Object.values(run.perOperator).reduce((a, b) => a + b, 0);
   const staggered = enemyFrames.get("Staggered");
   const split = new Map(team.map((op) => [op, { byElement: {} as Record<string, number>, byKind: {} as Record<string, number>, whileStaggered: 0 }]));
-  for (const h of st.hits) {
+  for (const h of landedHits(st)) {
     const e = split.get(h.operator);
     if (!e) continue;
     e.byElement[h.element] = (e.byElement[h.element] ?? 0) + h.exact;
@@ -246,7 +246,7 @@ export function diagnoseRules(data: GameData, scenario: Omit<TimelineScenario, "
     };
   });
   const main = [...operators].sort((a, b) => b.damage - a.damage)[0]?.operator as string;
-  const mainHits = st.hits.filter((h) => h.operator === main);
+  const mainHits = landedHits(st).filter((h) => h.operator === main);
   const mainTotal = mainHits.reduce((a, h) => a + h.exact, 0);
   const isUlt = (skill: string) => kindOf(main, skill) === "ultimate";
   const mainUltTotal = mainHits.filter((h) => isUlt(h.skillId)).reduce((a, h) => a + h.exact, 0);
@@ -462,7 +462,7 @@ export function checkRuleRun(data: GameData, scenario: Omit<TimelineScenario, "r
   });
   const end = advance(ctx, st, scenario.durationFrames);
   const replay = simulate(data, fight);
-  const replays = replay.hits.length === end.hits.length && replay.total === run.total;
+  const replays = replay.hits.length === landedHits(end).length && replay.total === run.total;
   // The presser's own ultimate state: its buffs applied since its last ultimate cast, within that cast's duration.
   const cutsOwnUltimate: RuleRunChecks["cutsOwnUltimate"][number][] = [];
   const replayTo = (from: TimelineState, skip: number, until: number): TimelineState => {

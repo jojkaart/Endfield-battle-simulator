@@ -2,7 +2,7 @@
 // Aburrey's Legacy, Xiranflow): the mechanics the kit plan (docs/kit-batches/batch-2/chr_0022_bounda.md) says
 // must fire, on the example scenario's builds.
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, type Build, type GameData, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, init, type Build, type GameData, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -25,7 +25,7 @@ const run = (sc: TimelineScenario, rotation: RotationAction[], until = sc.durati
   for (const a of rotation) s = apply(ctx, s, a);
   return advance(ctx, s, until);
 };
-const mine = (s: TimelineState) => s.hits.filter((h) => h.operator === F);
+const mine = (s: TimelineState) => landedHits(s).filter((h) => h.operator === F);
 const castAt = (s: TimelineState, skill: string, n = 0) => s.casts.filter((c) => c.operator === F && c.skill === P + skill)[n]?.frame ?? NaN;
 const from = (h: { modifiers: readonly { source: string; zone: string; value: number }[] }, label: string) => h.modifiers.filter((m) => m.source.includes(label));
 

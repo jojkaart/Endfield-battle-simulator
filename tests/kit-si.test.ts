@@ -4,7 +4,7 @@
 // (xianjing_inkhurteffect buffEvent 2, the inkmark projectile when no Inksoul is present) creates none.
 // ZMDLogs doesn't record the Haste; in-game test 109 checks the no-Inksoul burst.
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, FPS, init, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, FPS, init, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -20,7 +20,7 @@ const run = (rotation: readonly RotationAction[], until = scenario.durationFrame
   for (const a of rotation) s = apply(ctx, s, a);
   return advance(ctx, s, until);
 };
-const burst = (s: TimelineState, id: string) => s.hits.filter((h) => h.operator === S && h.hitId === id);
+const burst = (s: TimelineState, id: string) => landedHits(s).filter((h) => h.operator === S && h.hitId === id);
 const fired = (s: TimelineState, trigger: string) => s.triggerState[`${S}:${trigger}`]?.count ?? 0;
 /** The rotation's Artful Intent burst (one) and the state at its frame, with the Haste instances active then. */
 const atBurst = (rotation: readonly RotationAction[], id: string) => {

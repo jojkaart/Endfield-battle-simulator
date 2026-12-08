@@ -1,7 +1,7 @@
 // Timeline engine invariants on real data (Laevatain's kit).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { activeAt, advance, apply, breakHold, buffEndedEvent, buffEndedEvents, buffModifiers, causeMatches, eventMatches, kitBuffModifiers, parseReactionEvent, evalContext, evaluate, test, withBuff, computeStats, createContext, earliestStart, EngineError, init, landedTotal, replayCast, simulate, simulateRuns, startsNow, totalAt, enemyActionsOf, enemyHpAt, nextRandom, skillValue, SP, type Build, type EquipmentKit, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type Modifier, type OperatorKit, type Predicate, type RotationAction, type TimelineScenario, type TimelineState, wornEquipment } from "@efsim/engine";
+import { activeAt, advance, apply, breakHold, buffEndedEvent, buffEndedEvents, buffModifiers, causeMatches, eventMatches, kitBuffModifiers, parseReactionEvent, evalContext, evaluate, test, withBuff, computeStats, createContext, earliestStart, EngineError, init, landedTotal, replayCast, simulate, simulateRuns, startsNow, totalAt, enemyActionsOf, enemyHpAt, nextRandom, skillValue, SP, type Build, type EquipmentKit, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type Modifier, type OperatorKit, type Predicate, type RotationAction, type TimelineScenario, type TimelineState, wornEquipment, landedHits, withHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 
 const data = loadGameData();
@@ -68,7 +68,7 @@ describe("timeline", () => {
     const ctx = createContext(data, scenario(rotation));
     let s = init(ctx);
     for (const a of rotation.slice(0, 7)) s = apply(ctx, s, a);
-    const fork = structuredClone(s);
+    const fork = withHits(structuredClone(s), landedHits(s));
     let x = s;
     let y = fork;
     for (const a of rotation.slice(7)) {
@@ -78,7 +78,7 @@ describe("timeline", () => {
     x = advance(ctx, x, ctx.scenario.durationFrames);
     y = advance(ctx, y, ctx.scenario.durationFrames);
     expect(y).toEqual(x);
-    expect(x.hits.reduce((t, h) => t + h.exact, 0)).toBe(result.total);
+    expect(landedHits(x).reduce((t, h) => t + h.exact, 0)).toBe(result.total);
   });
 
   it("illegal actions are errors", () => {
@@ -387,9 +387,9 @@ describe("timeline: kit triggers", () => {
     const d = withTriggers([{ id: "echo", on: { event: "cast", kinds: ["battle"] }, by: "self", skill: L + "normal_skill", do: [{ kind: "hits", hits: [echo] }] }]);
     const { s } = run(d, [skill("normal_skill")], 30 * 30, [{ zone: "damageBonus", value: 0.5, skillType: "battle", source: "test battle bonus" }]);
     const cast = s.casts[0]?.frame ?? NaN;
-    const echoes = s.hits.filter((h) => h.hitId === "echo");
+    const echoes = landedHits(s).filter((h) => h.hitId === "echo");
     expect(echoes.map((h) => h.frame)).toEqual([cast + 10, cast + 40]);
-    const explosion = s.hits.find((h) => h.hitId === "explosion");
+    const explosion = landedHits(s).find((h) => h.hitId === "explosion");
     // Same scale as the explosion, but no battle-skill DMG bonus: a hit of no skill type.
     expect(echoes[0]?.scaleParts).toEqual(explosion?.scaleParts);
     expect(explosion?.modifiers.some((m) => m.source === "test battle bonus")).toBe(true);
@@ -652,7 +652,7 @@ describe("timeline: skills", () => {
     });
     const before = run(d, scenario([skill("normal_skill")]), 9);
     expect(before.buffs.some((b) => b.id === "state")).toBe(false);
-    expect(before.hits).toEqual([]);
+    expect(landedHits(before)).toEqual([]);
     expect(run(d, scenario([skill("normal_skill")]), 10).buffs.find((b) => b.id === "state")?.appliedAt).toBe(10);
   });
 
@@ -802,8 +802,8 @@ describe("timeline: stack requirements", () => {
     expect(mf(run(withRequire({ stack: "melting_flame", atLeast: 2, consume: 1, consumeAt: "hit" }), 3, 6))).toBe(2);
     expect(mf(run(withRequire({ stack: "melting_flame", atLeast: 2, consume: true }), 3, 1))).toBe(0);
     // below: the hit happens only with fewer stacks.
-    expect(run(withRequire({ stack: "melting_flame", below: 1 }), 3, 10).hits.filter((h) => h.skillId === L + "attack1")).toEqual([]);
-    expect(run(withRequire({ stack: "melting_flame", below: 1 }), 0, 10).hits.filter((h) => h.skillId === L + "attack1").length).toBe(1);
+    expect(landedHits(run(withRequire({ stack: "melting_flame", below: 1 }), 3, 10)).filter((h) => h.skillId === L + "attack1")).toEqual([]);
+    expect(landedHits(run(withRequire({ stack: "melting_flame", below: 1 }), 0, 10)).filter((h) => h.skillId === L + "attack1").length).toBe(1);
   });
 });
 
@@ -824,7 +824,7 @@ describe("timeline: arts state for kits", () => {
     });
     expect(run(d, [{ operator: op, skill: L + "attack1" }], 10).stacks[op]?.["melting_flame"]).toBe(1);
     // Its damage is the hit's own: no second burst hit.
-    expect(run(d, [{ operator: op, skill: L + "attack1" }], 10).hits.filter((h) => h.skillId.startsWith("reaction")).length).toBe(0);
+    expect(landedHits(run(d, [{ operator: op, skill: L + "attack1" }], 10)).filter((h) => h.skillId.startsWith("reaction")).length).toBe(0);
   });
 
   it("absorption up to the room left in a stack (Laevatain's talent at 3 of 4 Melting Flame)", () => {
@@ -854,8 +854,8 @@ describe("timeline: an ultimate's time stop", () => {
   it("freezes everyone but the caster for its frames (Laevatain's: 0–61): others' hits on the way land later, the caster's don't", () => {
     const gil = { operator: g, skill: "chr_0013_aglina_normal_skill" };
     const ult = { operator: op, skill: L + "ultimate_skill", at: 10 };
-    const plain = runTo([gil], 30 * 20).end.hits.filter((h) => h.operator === g).map((h) => h.frame);
-    const stopped = runTo([gil, ult], 30 * 20).end.hits.filter((h) => h.operator === g).map((h) => h.frame);
+    const plain = landedHits(runTo([gil], 30 * 20).end).filter((h) => h.operator === g).map((h) => h.frame);
+    const stopped = landedHits(runTo([gil, ult], 30 * 20).end).filter((h) => h.operator === g).map((h) => h.frame);
     expect(stopped).toEqual(plain.map((f) => (f > 10 ? f + 61 : f)));
   });
 
@@ -864,8 +864,8 @@ describe("timeline: an ultimate's time stop", () => {
     const own = (data.skills["chr_0013_aglina_ultimate_skill"]?.timing?.slowdowns ?? [])[0];
     const ownEnd = (own?.from ?? 0) + (own?.scales.length ?? 0);
     const lUlt = { operator: op, skill: L + "ultimate_skill", at: 10 };
-    const plain = runTo([gilUlt], 30 * 20).end.hits.filter((h) => h.operator === g).map((h) => h.frame);
-    const both = runTo([gilUlt, lUlt], 30 * 20).end.hits.filter((h) => h.operator === g).map((h) => h.frame);
+    const plain = landedHits(runTo([gilUlt], 30 * 20).end).filter((h) => h.operator === g).map((h) => h.frame);
+    const both = landedHits(runTo([gilUlt, lUlt], 30 * 20).end).filter((h) => h.operator === g).map((h) => h.frame);
     // Laevatain's 61 frames from 10: Gilberta loses only those after her own stop ends.
     const held = Math.max(0, 10 + 61 - Math.max(10, ownEnd));
     expect(held).toBeLessThan(61);
@@ -1057,7 +1057,7 @@ describe("timeline: stagger and finishers", () => {
     expect(s2.stagger.finisherUsed).toBe(true);
     expect(earliestStart(c2, s2, { operator: op, skill: L + "power_attack", at: 200 })).toHaveProperty("error");
     const end = advance(c2, s2, 60);
-    const hit = end.hits.find((h) => h.skillId === L + "power_attack");
+    const hit = landedHits(end).find((h) => h.skillId === L + "power_attack");
     expect(hit?.modifiers.find((m) => m.source === "Finisher")).toMatchObject({ zone: "multiplicative", value: 0.75 });
     // Rhodagn gives 100 SP for a finisher (breakingAttackedAtbObtain).
     expect(end.sp).toBeGreaterThanOrEqual(Math.min(SP.max, advance(c2, s2, 49).sp + 100) - 1e-9);
@@ -1157,7 +1157,7 @@ describe("timeline: Link and fight start", () => {
   const linking: GameData = { ...data, kits: { ...data.kits, operators: { ...data.kits.operators, [op]: { ...kitL, triggers: [...kitL.triggers, { id: "combo_link", on: { event: "cast", kinds: ["combo"] }, by: "self", do: [{ kind: "link" }] }] } } } };
   const linked = (s: TimelineState) => {
     const bs = s.casts.length - 1;
-    const last = s.hits.filter((h) => h.skillId === L + "normal_skill" && h.frame >= (s.casts[bs]?.frame ?? Infinity));
+    const last = landedHits(s).filter((h) => h.skillId === L + "normal_skill" && h.frame >= (s.casts[bs]?.frame ?? Infinity));
     expect(last.length).toBeGreaterThan(0);
     return last.every((h) => h.modifiers.some((m) => m.source === "Link (1)" && m.zone === "multiplicative" && Math.abs(m.value - 0.3) < 1e-12));
   };
@@ -1225,7 +1225,7 @@ describe("timeline: trigger filters, before-damage triggers and alternatives", (
   it("maxPerCast limits a trigger per cast, not per fight", () => {
     const every = run(withKit({ triggers: [...kit.triggers, count({ on: { event: "hit", skills: [L + "normal_skill"] } })] }), [bs, bs]);
     const once = run(withKit({ triggers: [...kit.triggers, count({ on: { event: "hit", skills: [L + "normal_skill"] }, maxPerCast: 1 })] }), [bs, bs]);
-    const landed = every.hits.filter((h) => h.skillId === L + "normal_skill").length;
+    const landed = landedHits(every).filter((h) => h.skillId === L + "normal_skill").length;
     expect(landed).toBeGreaterThan(2);
     expect(every.stacks[op]?.n).toBe(landed);
     expect(once.stacks[op]?.n).toBe(2);
@@ -1236,7 +1236,7 @@ describe("timeline: trigger filters, before-damage triggers and alternatives", (
     const trigger = (beforeDamage: boolean): KitTrigger => ({ id: "amp", on: { event: "inflictionApplied" }, by: "self", maxCount: 1, ...(beforeDamage ? { beforeDamage } : {}), do: [{ kind: "buff", buff: "amp" }] });
     // attack1's hit inflicts Heat.
     const skills = kit.skills.map((s) => (s.skillId === L + "attack1" ? { ...s, hits: s.hits.map((h) => ({ ...h, applies: [{ kind: "infliction" as const, element: "fire" as const }] })) } : s));
-    const first = (beforeDamage: boolean) => run(withKit({ skills, buffs: [...kit.buffs, amp], triggers: [...kit.triggers, trigger(beforeDamage)] }), [{ operator: op, skill: L + "attack1" }]).hits.find((h) => h.skillId === L + "attack1");
+    const first = (beforeDamage: boolean) => landedHits(run(withKit({ skills, buffs: [...kit.buffs, amp], triggers: [...kit.triggers, trigger(beforeDamage)] }), [{ operator: op, skill: L + "attack1" }])).find((h) => h.skillId === L + "attack1");
     const ampOf = (h: ReturnType<typeof first>) => h?.modifiers.some((m) => m.zone === "amp" && m.value === 0.5);
     expect(ampOf(first(false))).toBe(false);
     expect(ampOf(first(true))).toBe(true);
@@ -1249,7 +1249,7 @@ describe("timeline: trigger filters, before-damage triggers and alternatives", (
       { ...h, id: "a", if: { not: { enemyInfliction: "fire" } }, applies: [{ kind: "infliction", element: "fire" }], ...(branch ? { branch } : {}) },
       { ...h, id: "b", if: { enemyInfliction: "fire" }, ...(branch ? { branch } : {}) },
     ];
-    const landed = (branch?: string) => run(withKit({ skills: kit.skills.map((s) => (s === a1 ? { ...s, hits: hits(branch) } : s)) }), [{ operator: op, skill: L + "attack1" }]).hits.filter((x) => x.skillId === L + "attack1").map((x) => x.hitId);
+    const landed = (branch?: string) => landedHits(run(withKit({ skills: kit.skills.map((s) => (s === a1 ? { ...s, hits: hits(branch) } : s)) }), [{ operator: op, skill: L + "attack1" }])).filter((x) => x.skillId === L + "attack1").map((x) => x.hitId);
     expect(landed()).toEqual(["a", "b"]);
     expect(landed("x")).toEqual(["a"]);
   });
@@ -1280,7 +1280,7 @@ describe("timeline: trigger filters, before-damage triggers and alternatives", (
   it("a hit's scaleValue multiplies its scale", () => {
     const a1 = kit.skills.find((s) => s.skillId === L + "attack1") as KitSkill;
     const g = withKit({ skills: kit.skills.map((s) => (s === a1 ? { ...s, hits: s.hits.map((x) => ({ ...x, scaleValue: { sum: [1, 1] } })) } : s)) });
-    const dmg = (d: GameData) => run(d, [{ operator: op, skill: L + "attack1" }]).hits.find((x) => x.skillId === L + "attack1")?.exact ?? NaN;
+    const dmg = (d: GameData) => landedHits(run(d, [{ operator: op, skill: L + "attack1" }])).find((x) => x.skillId === L + "attack1")?.exact ?? NaN;
     expect(dmg(g)).toBeCloseTo(2 * dmg(data), 6);
   });
 });
@@ -1310,7 +1310,7 @@ describe("timeline: what ends with a cast, cast blocks, mid-air, control immunit
     const a1 = (kit.skills.find((s) => s.skillId === L + "attack1") as KitSkill).hits[0] as KitHit;
     const volley: KitTrigger = { id: "volley", on: { event: "cast", skills: [L + "attack1"] }, by: "self", skill: L + "attack1", do: [{ kind: "hits", hits: [{ ...a1, id: "v", damageType: "basic", frames: [30], detached: true }] }] };
     const stop: KitTrigger = { id: "stop", on: { event: "cast", kinds: ["battle"] }, by: "self", do: [{ kind: "cancelHits", trigger: "volley" }] };
-    const volleys = (triggers: KitTrigger[]) => run(withKit({ triggers: [...kit.triggers, ...triggers] }), [a("attack1"), a("normal_skill", 12)], 60).hits.filter((h) => h.hitId === "v").length;
+    const volleys = (triggers: KitTrigger[]) => landedHits(run(withKit({ triggers: [...kit.triggers, ...triggers] }), [a("attack1"), a("normal_skill", 12)], 60)).filter((h) => h.hitId === "v").length;
     expect(volleys([volley])).toBe(1);
     expect(volleys([volley, stop])).toBe(0);
   });
@@ -1357,7 +1357,7 @@ describe("timeline: what ends with a cast, cast blocks, mid-air, control immunit
       const ult = earliestStart(ctx, s, { operator: op, skill: L + "ultimate_skill", at: 10 });
       const battle = earliestStart(ctx, s, { operator: op, skill: L + "normal_skill", at: 10 });
       // The ultimate replayed at frame 10: the finisher's hit_2 (frame 42) lands only if the finisher can't be cut there.
-      const finisherHits = advance(ctx, replayCast(ctx, s, op, L + "ultimate_skill", 10), 400).hits.filter((h) => h.skillId === P).map((h) => h.hitId);
+      const finisherHits = landedHits(advance(ctx, replayCast(ctx, s, op, L + "ultimate_skill", 10), 400)).filter((h) => h.skillId === P).map((h) => h.hitId);
       return { ult, battle, finisherHits };
     };
     expect(run()).toEqual({ ult: { frame: 10 }, battle: { frame: 42 }, finisherHits: ["hit"] });
@@ -1421,9 +1421,9 @@ describe("timeline: recording buffs and Fixed DMG; talent values", () => {
     // Hits up to the battle skill's cast frame land before it ends the record.
     const endFrame = s.casts[3]?.frame ?? NaN;
     const end2 = advance(ctx, s, ctx.scenario.durationFrames);
-    const fixed = end2.hits.filter((h) => h.hitId === "burst" && h.skillId === `${op}.burst`);
+    const fixed = landedHits(end2).filter((h) => h.hitId === "burst" && h.skillId === `${op}.burst`);
     expect(fixed.length).toBe(1);
-    const recorded = end2.hits.filter((h) => !h.fixed && h.frame >= (s.casts[0]?.frame ?? 0) && h.frame <= endFrame).reduce((t, h) => t + h.exact, 0);
+    const recorded = landedHits(end2).filter((h) => !h.fixed && h.frame >= (s.casts[0]?.frame ?? 0) && h.frame <= endFrame).reduce((t, h) => t + h.exact, 0);
     expect(recorded).toBeGreaterThan(0);
     expect(fixed[0]?.exact).toBeCloseTo(0.5 * recorded, 6);
     expect(fixed[0]?.frame).toBe(endFrame + 13);
@@ -1556,7 +1556,7 @@ describe("timeline: pass-3 gaps (set cooldowns, heal kinds, follow-ups, buffs be
     const amp: KitBuff = { id: "amp", label: "amp", target: "self", duration: 5, modifiers: [{ zone: "amp", value: 0.5 }] };
     const skills = kit.skills.map((s) => (s.skillId === L + "attack1" ? { ...s, hits: s.hits.map((h) => ({ ...h, buffs: [{ buff: "mark", beforeDamage: true }] })) } : s));
     const onMark = (on: KitTrigger["on"]): KitTrigger => ({ id: "on_mark", on, by: "self", do: [{ kind: "buff", buff: "amp" }] });
-    const ampOn = (t: KitTrigger) => run(withKit({ skills, buffs: [...kit.buffs, mark, amp], triggers: [...kit.triggers, t] }), [a("attack1")]).hits.find((h) => h.skillId === L + "attack1")?.modifiers.some((m) => m.zone === "amp" && m.value === 0.5);
+    const ampOn = (t: KitTrigger) => landedHits(run(withKit({ skills, buffs: [...kit.buffs, mark, amp], triggers: [...kit.triggers, t] }), [a("attack1")])).find((h) => h.skillId === L + "attack1")?.modifiers.some((m) => m.zone === "amp" && m.value === 0.5);
     expect(ampOn(onMark({ event: "buffApplied", buff: "mark" }))).toBe(true);
     expect(ampOn(onMark({ event: "buffApplied", categories: ["susceptibility"], fromKinds: ["basic"] }))).toBe(true);
     expect(ampOn(onMark({ event: "buffApplied", categories: ["susceptibility"], fromKinds: ["combo"] }))).toBe(false);
@@ -1675,7 +1675,7 @@ describe("timeline: cast-consumed buffs, stack changes, hit conditions at landin
   it("a buff a cast consumes doesn't act on other hits before it's consumed", () => {
     const ready: KitBuff = { id: "ready", label: "ready", target: "self", duration: 20, consumedBy: ["ultimate"], modifiers: [{ zone: "amp", value: 0.5 }] };
     const g = withKit({ buffs: [...kit.buffs, ready], triggers: [...kit.triggers, { id: "r", on: { event: "fightStart" }, by: "self", do: [{ kind: "buff", buff: "ready" }] }] });
-    const hit = run(g, [a1]).hits.find((h) => h.skillId === L + "attack1");
+    const hit = landedHits(run(g, [a1])).find((h) => h.skillId === L + "attack1");
     expect(hit?.modifiers.some((m) => m.zone === "amp" && m.value === 0.5)).toBe(false);
   });
 
@@ -1697,7 +1697,7 @@ describe("timeline: cast-consumed buffs, stack changes, hit conditions at landin
     const mark: KitBuff = { id: "mark", label: "mark", target: "self", duration: 5, modifiers: [] };
     const skills = kit.skills.map((s) => (s.skillId === L + "attack1" ? { ...s, hits: s.hits.map((h) => ({ ...h, if: { buffActive: "mark" } })) } : s));
     const g = withKit({ skills, buffs: [...kit.buffs, mark], triggers: [...kit.triggers, { id: "m", on: { event: "cast", skills: [L + "attack1"] }, by: "self", do: [{ kind: "buff", buff: "mark" }] }] });
-    expect(run(g, [a1]).hits.some((h) => h.skillId === L + "attack1")).toBe(true);
+    expect(landedHits(run(g, [a1])).some((h) => h.skillId === L + "attack1")).toBe(true);
   });
 });
 
@@ -1828,7 +1828,7 @@ describe("batch 2 group 2: triggers on one event, hits now, enemy buffs by game 
       do: [{ kind: "hits", ...(now ? { now } : {}), hits: [{ ...withoutIf(h), id: "x", damageType: "basic", frames: [0], if: { buffActive: "mark" } }] }, { kind: "endBuff", buff: "mark" }],
     });
     const g = (now: boolean) => withKit({ buffs: [...kit.buffs, { ...mark, target: "self" }], triggers: [{ id: "m", on: { event: "fightStart" }, by: "self", do: [{ kind: "buff", buff: "mark" }] }, ...kit.triggers, t(now)] });
-    const landed = (now: boolean) => run(g(now), [a1]).hits.some((x) => x.hitId === "x");
+    const landed = (now: boolean) => landedHits(run(g(now), [a1])).some((x) => x.hitId === "x");
     expect(landed(true)).toBe(true);
     expect(landed(false)).toBe(false);
   });
@@ -1844,11 +1844,11 @@ describe("batch 2 group 2: triggers on one event, hits now, enemy buffs by game 
   it("a buff modifier with `if` holds only for hits where it's true; operatorModifier sees buffs reaching the operator", () => {
     const amp: KitBuff = { id: "a", label: "a", target: "self", modifiers: [{ zone: "amp", value: 0.5, if: { enemyControl: "slow" } }] };
     const g = withKit({ buffs: [...kit.buffs, amp], triggers: [...kit.triggers, { id: "a", on: { event: "fightStart" }, by: "self", do: [{ kind: "buff", buff: "a" }] }] });
-    const plain = run(g, [a1]).hits.find((x) => x.skillId === L + "attack1");
+    const plain = landedHits(run(g, [a1])).find((x) => x.skillId === L + "attack1");
     expect(plain?.modifiers.some((m) => m.zone === "amp" && m.value === 0.5)).toBe(false);
     const slowed: KitTrigger = { id: "slow", on: { event: "cast", skills: [L + "attack1"] }, by: "self", do: [{ kind: "apply", applies: [{ kind: "control", status: "slow", seconds: 3 }] }] };
     const g2 = withKit({ buffs: [...kit.buffs, amp], triggers: [...kit.triggers, { id: "a", on: { event: "fightStart" }, by: "self", do: [{ kind: "buff", buff: "a" }] }, slowed] });
-    expect(run(g2, [a1]).hits.find((x) => x.skillId === L + "attack1")?.modifiers.some((m) => m.zone === "amp" && m.value === 0.5)).toBe(true);
+    expect(landedHits(run(g2, [a1])).find((x) => x.skillId === L + "attack1")?.modifiers.some((m) => m.zone === "amp" && m.value === 0.5)).toBe(true);
     const ec = evalContext(data, build, computeStats(data, build), "", { operatorModifiers: [{ zone: "amp", value: 0.1, source: "x" }] });
     expect(test({ operatorModifier: { zone: "amp" } }, ec)).toBe(true);
   });
@@ -1867,7 +1867,7 @@ describe("batch 2 group 3: hit base values, shared timers, Link buffs", () => {
 
   it("a hit with a base multiplies it in place of ATK", () => {
     const withBase = (base: number) => withKit({ skills: kit.skills.map((s) => (s.skillId === L + "attack1" ? { ...s, hits: s.hits.map((h) => ({ ...h, base })) } : s)) });
-    const exact = (g: GameData) => run(g, [a1]).hits.filter((h) => h.skillId === L + "attack1").reduce((t, h) => t + h.exact, 0);
+    const exact = (g: GameData) => landedHits(run(g, [a1])).filter((h) => h.skillId === L + "attack1").reduce((t, h) => t + h.exact, 0);
     expect(exact(withBase(2000)) / exact(withBase(1000))).toBeCloseTo(2, 9);
   });
 
@@ -1887,7 +1887,7 @@ describe("batch 2 group 3: hit base values, shared timers, Link buffs", () => {
     const link: KitBuff = { id: "lk", label: "lk", target: "team", duration: 15, modifiers: [], link: true };
     const g = withKit({ buffs: [...kit.buffs, link], triggers: [...kit.triggers, { id: "lk", on: { event: "fightStart" }, by: "self", do: [{ kind: "buff", buff: "lk" }] }] });
     const s = run(g, [{ operator: op, skill: L + "normal_skill" }]);
-    expect(s.hits.filter((h) => h.skillId === L + "normal_skill").every((h) => h.modifiers.some((m) => m.source === "Link (1)"))).toBe(true);
+    expect(landedHits(s).filter((h) => h.skillId === L + "normal_skill").every((h) => h.modifiers.some((m) => m.source === "Link (1)"))).toBe(true);
     expect(s.buffs.some((b) => b.id === "lk")).toBe(false);
   });
 });
@@ -1957,7 +1957,7 @@ describe("rolled crits", () => {
       let s = init(ctx);
       for (const a of chain) s = apply(ctx, s, a);
       s = advance(ctx, s, 300);
-      return { n: s.stacks[op]?.n ?? 0, crits: s.hits.filter((h) => h.crit).length };
+      return { n: s.stacks[op]?.n ?? 0, crits: landedHits(s).filter((h) => h.crit).length };
     };
     expect(stacks("expected").n).toBe(0);
     const rolled = stacks("rolled", sure(0.5));
@@ -2021,7 +2021,7 @@ describe("jumps in a skill's timeline", () => {
   const kit = data.kits.operators[op] as OperatorKit;
   const extraAt = (g: GameData) => {
     const ctx = createContext(g, { ...scenario([]), startStacks: { [op]: { melting_flame: 4 } } });
-    return advance(ctx, apply(ctx, init(ctx), { operator: op, skill: L + "normal_skill" }), 200).hits.find((h) => h.hitId === "empowered_extra")?.frame;
+    return landedHits(advance(ctx, apply(ctx, init(ctx), { operator: op, skill: L + "normal_skill" }), 200)).find((h) => h.hitId === "empowered_extra")?.frame;
   };
 
   it("a taken jump skips its frames: the empowered battle skill jumps 30 → 80, so its extra hit (frame 104) lands at 54", () => {
@@ -2192,7 +2192,7 @@ describe("trigger chances", () => {
     let s = init(ctx);
     for (const a of rotation) s = apply(ctx, s, a);
     s = advance(ctx, s, ctx.scenario.durationFrames);
-    return { n: s.stacks[op]?.n ?? 0, hits: s.hits.filter((h) => h.skillId === L + "attack1").length };
+    return { n: s.stacks[op]?.n ?? 0, hits: landedHits(s).filter((h) => h.skillId === L + "attack1").length };
   };
 
   it("fires with its chance, rolled per seed: never at 0, every time at 1, some of the time between", () => {
@@ -2227,23 +2227,23 @@ describe("the enemy away (TimelineScenario.enemyAway)", () => {
     expect(here.hits.length).toBeGreaterThan(0);
     const ctx = createContext(data, { ...scenario(rotation), enemyAway: [{ from: 0, to: 300 }] });
     const st = advance(ctx, replayCast(ctx, init(ctx), op, L + "normal_skill", 0), 300);
-    expect(st.hits).toEqual([]);
+    expect(landedHits(st)).toEqual([]);
     expect(st.enemy).toEqual(advance(ctx, init(ctx), 300).enemy);
     const later = createContext(data, { ...scenario(rotation), enemyAway: [{ from: 600, to: 900 }] });
-    expect(advance(later, replayCast(later, init(later), op, L + "normal_skill", 0), 300).hits.length).toBe(here.hits.filter((h) => h.frame <= 300).length);
+    expect(landedHits(advance(later, replayCast(later, init(later), op, L + "normal_skill", 0), 300)).length).toBe(here.hits.filter((h) => h.frame <= 300).length);
   });
 });
 
 describe("a replayed cast's end the log shows (ReplayCastOptions.endsAt, engine assumption unlogged-tails)", () => {
   it("ends at its frame: its own hits after it don't land, those before do; a frame past its action changes nothing", () => {
     const ctx = createContext(data, scenario([]));
-    const full = advance(ctx, replayCast(ctx, init(ctx), op, L + "attack5", 0), 300).hits.filter((h) => h.skillId === L + "attack5");
+    const full = landedHits(advance(ctx, replayCast(ctx, init(ctx), op, L + "attack5", 0), 300)).filter((h) => h.skillId === L + "attack5");
     const frames = [...new Set(full.map((h) => h.frame))].sort((a, b) => a - b);
     expect(frames.length).toBeGreaterThan(1);
     const cut = (frames[0] as number) + 1;
-    const ended = advance(ctx, replayCast(ctx, init(ctx), op, L + "attack5", 0, { endsAt: cut }), 300).hits.filter((h) => h.skillId === L + "attack5");
+    const ended = landedHits(advance(ctx, replayCast(ctx, init(ctx), op, L + "attack5", 0, { endsAt: cut }), 300)).filter((h) => h.skillId === L + "attack5");
     expect(ended.map((h) => h.frame)).toEqual(full.filter((h) => h.frame < cut).map((h) => h.frame));
-    expect(advance(ctx, replayCast(ctx, init(ctx), op, L + "attack5", 0, { endsAt: 10_000 }), 300).hits.length).toBe(advance(ctx, replayCast(ctx, init(ctx), op, L + "attack5", 0), 300).hits.length);
+    expect(landedHits(advance(ctx, replayCast(ctx, init(ctx), op, L + "attack5", 0, { endsAt: 10_000 }), 300)).length).toBe(landedHits(advance(ctx, replayCast(ctx, init(ctx), op, L + "attack5", 0), 300)).length);
   });
 });
 
@@ -2256,15 +2256,15 @@ describe("a replayed cast's landings that find no target (ReplayCastOptions.whif
     const full4 = { ...s0, stacks: { ...s0.stacks, [op]: { ...(s0.stacks[op] ?? {}), melting_flame: 4 } } };
     const run = (opts: Parameters<typeof replayCast>[5]) => advance(ctx, replayCast(ctx, full4, op, L + "normal_skill", 0, opts), 300);
     const full = run({});
-    const extra = full.hits.find((h) => h.hitId === "empowered_extra");
-    const explosion = full.hits.find((h) => h.hitId === "explosion");
+    const extra = landedHits(full).find((h) => h.hitId === "empowered_extra");
+    const explosion = landedHits(full).find((h) => h.hitId === "explosion");
     expect(extra && explosion).toBeTruthy();
     expect(full.stacks[op]?.melting_flame ?? 0).toBe(0);
     const from = (explosion?.frame as number) + 1;
     const whiffed = run({ whiffFrom: from });
     // Only the landings before the frame: the explosion; no burn tick, no extra hit, and no Combustion from it.
-    expect(whiffed.hits.filter((h) => h.skillId === L + "normal_skill").map((h) => h.hitId)).toEqual(["explosion"]);
-    expect(whiffed.hits.some((h) => h.skillId.startsWith("reaction:"))).toBe(false);
+    expect(landedHits(whiffed).filter((h) => h.skillId === L + "normal_skill").map((h) => h.hitId)).toEqual(["explosion"]);
+    expect(landedHits(whiffed).some((h) => h.skillId.startsWith("reaction:"))).toBe(false);
     expect(whiffed.stacks[op]?.melting_flame ?? 0).toBe(0);
     // Ended there instead, the use-up goes with the extra hit.
     expect(run({ endsAt: from - 1 }).stacks[op]?.melting_flame).toBe(4);
