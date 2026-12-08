@@ -312,6 +312,23 @@ describe("scripts/bash-guard.ts", () => {
     expect(hook(true).status).toBe(0);
   });
 
+  // Round 62 (the round-61-teams report point 5): a plain `git merge main` names no hold-out path but its diffstat may.
+  it("refuses a git merge that prints its diffstat, naming --no-stat", () => {
+    expect(refusal("git merge main")).toMatch(/^a git merge that prints its diffstat.*git merge --no-stat/);
+    expect(refusal("git merge --ff-only 75a0885")).toMatch(/git merge that prints its diffstat/);
+    expect(refusal("git status && git merge --stat main")).toMatch(/git merge that prints its diffstat/);
+    expect(refusalText("git status && git merge main", refusal("git status && git merge main") ?? "")).toMatch(/Nothing in this call ran/);
+    expect(refusal("git merge --no-stat main")).toBeUndefined();
+    expect(refusal("git merge -n --ff-only 75a0885")).toBeUndefined();
+    expect(refusal("git merge -qn main")).toBeUndefined();
+    expect(refusal("git merge --abort")).toBeUndefined();
+    expect(refusal("git merge --continue")).toBeUndefined();
+    expect(refusal("git merge-base --is-ancestor a b")).toBeUndefined();
+    // Quoted text is no merge: a commit message or a search pattern.
+    expect(refusal("git commit -m 'refuse a git merge with its stat' -- a.ts")).toBeUndefined();
+    expect(refusal("rg 'git merge main' docs")).toBeUndefined();
+  });
+
   // Round 62 (the round-61-arcane report point 3): a view reading measure's kept records goes by the logs its module's
   // `replays` says it still replays, as zmdlogs.ts does: `--all --kept-from <ref>` replays nothing.
   it("judges a kept-records view by the logs its replays leaves, as the CLI does", async () => {

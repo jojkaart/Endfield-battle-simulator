@@ -29,6 +29,10 @@
 // each file's content hash) is refused with that command (vitest strips types: a commit passed its tests with three
 // type errors); `--no-verify` lets such a commit through. Two or three `git` calls per commit command.
 //
+// And a `git merge` that prints its diffstat (round 62, the round-61-teams report point 5): the stat lists every file
+// the merge changed, hold-out fixtures among them when the other side touched them, though the command names none. A
+// merge with --no-stat (-n) passes, as do --abort, --continue and --quit (mergeStatRefusal).
+//
 // And a foreground zmdlogs view that takes the test lock (round 48, the round-46-structure report point 4: `zmdlogs
 // decisions --all` waited in the lock's queue behind an identity run until the Bash call timed out at 120 s): a
 // replaying view given --all or more than ten fixtures (packages/cli viewlock.ts viewLockKind) outside the Bash
@@ -101,7 +105,25 @@ export function refusal(command: string): string | undefined {
   if (sedInsertion(command)) return `a sed insertion (a, i or c with a backslash: the harness refuses it as too complex to verify). A line inserted or changed in a file: the Edit tool, or several at once: node scripts/edit.ts <edits file> (its header has the format)`;
   // Backtick substitution anywhere outside single quotes: in a message or a doc's text it runs the span as a command.
   if (liveBacktick(command)) return `a backtick the shell would run as a command (outside single quotes): Markdown code spans in an argument become their command's output. ${SAFE}`;
-  return holdoutRefusal(command);
+  return mergeStatRefusal(command) ?? holdoutRefusal(command);
+}
+
+/**
+ * Why a `git merge` that prints its diffstat is refused, or undefined (round 62, the round-61-teams report point 5: a
+ * plain `git merge main` names no hold-out path, yet its stat lists every file the merge changed, fixtures/holdout/
+ * among them when the other side touched it). A merge with --no-stat (-n) passes, as do --abort, --continue and
+ * --quit, which merge nothing new.
+ */
+export function mergeStatRefusal(command: string): string | undefined {
+  // Quoted text (a commit message, a search pattern) is no merge: each quoted part becomes one placeholder word.
+  const unquoted = command.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, "''");
+  for (const m of unquoted.matchAll(/(?:^|[\s;&|(])git\s+merge(?=\s|$)([^;&|\n]*)/g)) {
+    const words = (m[1] ?? "").trim().split(/\s+/).filter(Boolean);
+    // -n alone or among short flags (-qn).
+    if (words.some((w) => w === "--no-stat" || w === "--abort" || w === "--continue" || w === "--quit" || /^-[a-zA-Z]*n[a-zA-Z]*$/.test(w))) continue;
+    return `a git merge that prints its diffstat (every file the merge changed: fixtures/holdout/ paths too when the other side touched them; CLAUDE.md, the hold-out paragraph). Run it with --no-stat: git merge --no-stat <its other arguments> (git merge --no-stat --ff-only <base>, git merge --no-stat main; or the lead's npm run merge -- <branch>, which prints hold-out paths as a count).`;
+  }
+  return undefined;
 }
 
 /**

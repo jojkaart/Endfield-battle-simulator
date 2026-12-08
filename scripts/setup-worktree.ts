@@ -64,7 +64,7 @@ export function setupWorktree(root: string = resolve(dirname(fileURLToPath(impor
 export function baseNote(head: string, main: string | null, behind: number, ahead: number): string {
   if (main === null) return `setup-worktree: at ${head} (no main branch to compare with)`;
   if (behind === 0) return `setup-worktree: at ${head}${ahead ? `, ${ahead} commit(s) beyond main ${main}` : ` (main's commit)`}`;
-  return `setup-worktree: at ${head}, ${behind} commit(s) behind main ${main}${ahead ? ` and ${ahead} beyond it` : ""}: if the brief's base is newer than ${head}, \`git merge --ff-only <base>\` before anything else`;
+  return `setup-worktree: at ${head}, ${behind} commit(s) behind main ${main}${ahead ? ` and ${ahead} beyond it` : ""}: if the brief's base is newer than ${head}, \`git merge --no-stat --ff-only <base>\` before anything else`;
 }
 
 /** baseNote for the checkout at `root`, from git (null where git can't say). */
