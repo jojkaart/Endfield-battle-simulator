@@ -7,7 +7,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync,
 import { basename, dirname, join, resolve } from "node:path";
 import { effectiveKit, FPS, type GameData } from "@efsim/engine";
 import { fixtureTiming, formatTimingReport } from "./bufftiming.ts";
-import { exportHits, exportHitsParallel, filterRecords, formatRecord, layerCastLines, layerLines, layerRows, recordChanges, targetDisagreements, withKitLayers, zoneDifference, type HitRecord } from "./hitexport.ts";
+import { exportHits, exportHitsParallel, filterRecords, formatRecord, layerCastLines, layerLines, layerRows, layerSourceLines, layerTraceWords, recordChanges, targetDisagreements, withKitLayers, zoneDifference, type HitRecord } from "./hitexport.ts";
+import type { BuffReplay } from "./buffreplay.ts";
 import { checkLog, engineHits, engineReport, findScales, formatLogCheck, formatSimulatedLog, impliedScales, logBuffReplay, offsetExplanations, simulateLog } from "./logcheck.ts";
 import { allVersionsCacheKey, mainCheckoutOf, operatorId, REPO_ROOT } from "@efsim/data";
 import { fixtureData } from "./fixturedata.ts";
@@ -97,7 +98,7 @@ export interface RecordFilter {
  * `listed`: only the hits listing a matching buff (effects or boundary), each text line with those entries' sources,
  * sinces and values (round 16, arcane-will report point 1).
  */
-export async function hitsReport(data: () => GameData, sel: LogSelection, opts: RecordFilter & { readonly workers: string | undefined; readonly json: boolean; readonly reading?: "primary" | "log"; readonly zones?: boolean; readonly cache?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly against?: Readonly<Record<string, string>>; readonly sameListing?: number; readonly againstHit?: number; readonly listed?: RegExp; readonly layers?: string; readonly byCast?: boolean; readonly targets?: boolean; readonly atBreaks?: number; readonly progress: (line: string) => void }): Promise<string> {
+export async function hitsReport(data: () => GameData, sel: LogSelection, opts: RecordFilter & { readonly workers: string | undefined; readonly json: boolean; readonly reading?: "primary" | "log"; readonly zones?: boolean; readonly cache?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly against?: Readonly<Record<string, string>>; readonly sameListing?: number; readonly againstHit?: number; readonly listed?: RegExp; readonly layers?: string; readonly byCast?: boolean; readonly sources?: boolean; readonly targets?: boolean; readonly atBreaks?: number; readonly progress: (line: string) => void }): Promise<string> {
   // Another reading than the defaults: not from the cache (keyed by code and fixture only), nor into it.
   const assume = opts.assume ?? {};
   const under = Object.keys(assume).length > 0;
@@ -162,12 +163,18 @@ export async function hitsReport(data: () => GameData, sel: LogSelection, opts: 
     const listingFights = new Set(read.filter((x) => x.replay === 0 && x.listing > 0).map((x) => x.record.fixture));
     const cap = typeof def.maxStacks === "number" ? def.maxStacks : Infinity;
     const windows = new Map<string, readonly { start: number; end: number }[]>();
+    // --sources: every fight with a row is replayed (each instance's applier), its replay kept for the cast lines.
+    const replays = new Map<string, BuffReplay>();
+    const rowFights = new Set(read.map((x) => basename(x.record.fixture)));
     for (const file of files) {
-      if (![...listingFights].some((f) => basename(f) === basename(file))) continue;
-      opts.progress(`zmdlogs hits --layers: the kit's own count in ${basename(file)} (a replay)`);
+      const listing = [...listingFights].some((f) => basename(f) === basename(file));
+      if (!listing && !(opts.sources && rowFights.has(basename(file)))) continue;
+      opts.progress(`zmdlogs hits --layers: ${opts.sources ? "each instance's applier" : "the kit's own count"} in ${basename(file)} (a replay)`);
       const fx = readLogFixture(file);
-      const { replay } = logBuffReplay(data(), fx, { assume });
-      for (const b of fx.team) windows.set(`${basename(file)}\u0000${b.operator}`, replay.kitWindows(opts.layers, b.operator));
+      // --sources traces the kit buff (BuffReplay.traces: the step that applied and ended each instance).
+      const { replay } = opts.sources ? logBuffReplay(data(), fx, undefined, { ...(Object.keys(assume).length ? { assume } : {}), trace: [opts.layers] }) : logBuffReplay(data(), fx, { assume });
+      if (opts.sources) replays.set(basename(file), replay);
+      if (listing) for (const b of fx.team) windows.set(`${basename(file)}\u0000${b.operator}`, replay.kitWindows(opts.layers, b.operator));
     }
     const rows = withKitLayers(read, (r) => {
       const ws = windows.get(`${basename(r.fixture)}\u0000${r.operator}`);
@@ -175,7 +182,25 @@ export async function hitsReport(data: () => GameData, sel: LogSelection, opts: 
       const ms = r.landing ? (r.landing.frame * 1000) / FPS : r.t;
       return Math.min(cap, ws.filter((w) => w.start <= ms && ms < w.end).length);
     });
-    return (opts.byCast ? layerCastLines(rows, opts.layers) : layerLines(rows, opts.layers, gameBuff)).join("\n");
+    const kitBuff = opts.layers;
+    const castsOf = new Map<BuffReplay, readonly { readonly frame: number }[]>();
+    const sources = opts.sources
+      ? (first: HitRecord, previous: HitRecord | undefined): readonly string[] => {
+          const replay = replays.get(basename(first.fixture));
+          if (!replay) return ["    (no replay of this fight)"];
+          const ms = (f: number) => (f * 1000) / FPS;
+          const landAt = (r: HitRecord) => (r.landing ? ms(r.landing.frame) : r.t);
+          // The consuming cast's press: the replay's cast (TimelineState.casts) its first hit's landing belongs to.
+          const casts = castsOf.get(replay) ?? replay.stateAt(Math.max(0, ...replay.hits.map((h) => h.frame)))?.casts ?? [];
+          castsOf.set(replay, casts);
+          const castAt = (r: HitRecord) => {
+            const c = r.landing?.cast !== undefined ? casts[r.landing.cast] : undefined;
+            return c ? ms(c.frame) : landAt(r);
+          };
+          return layerSourceLines(replay.kitWindows(kitBuff, first.operator), castAt(first), landAt(first), previous ? landAt(previous) : 0, (w) => layerTraceWords(replay.traces, kitBuff, w.appliedAt));
+        }
+      : undefined;
+    return (opts.byCast ? layerCastLines(rows, opts.layers, sources) : layerLines(rows, opts.layers, gameBuff)).join("\n");
   }
   // --targets: the hits whose check target, replay target and landing disagree, with each fight's replay count.
   if (opts.targets) {

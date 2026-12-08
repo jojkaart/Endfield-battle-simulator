@@ -42,6 +42,10 @@ const hits = subcommand({
                                           (--operator narrows the fights read further)
                 [--by-cast]               With --layers: one line per consuming cast instead (its hits' medians:
                                           the log's count, the layers read, the implied ones, the plain hits)
+                [--sources]               With --by-cast: under each cast the replay's instances reaching its
+                                          operator, each with what applied it and its age, and those that ended
+                                          since the previous consuming cast (expired, replaced, consumed or
+                                          cleared); a replay per fight read
                 [--targets]               Instead: per fight read per target, how many replays it took and the hits
                                           whose check target, the replay's own (the assignment it was made on: ≠
                                           replay) and the landing's (≠ landing) disagree
@@ -82,7 +86,7 @@ const hits = subcommand({
                                           the logs whose team has one are read (an uncached --all takes ~8 s a log)
 `,
   // --event, --from, --json, --kind, --no-cache, --targets, --to, --workers as zmdlogs' shared ones (other views read them too).
-  options: { against: { type: "string", multiple: true, default: [] }, "against-hit": { type: "string" }, "at-breaks": { type: "string" }, "by-cast": { type: "boolean", default: false }, "cache-dir": { type: "boolean", default: false }, event: { type: "string" }, from: { type: "string" }, json: { type: "boolean", default: false }, kind: { type: "string" }, layers: { type: "string" }, listed: { type: "string" }, "no-cache": { type: "boolean", default: false }, reading: { type: "string" }, "same-listing": { type: "string" }, targets: { type: "boolean", default: false }, to: { type: "string" }, workers: { type: "string" }, zones: { type: "boolean", default: false } },
+  options: { against: { type: "string", multiple: true, default: [] }, "against-hit": { type: "string" }, "at-breaks": { type: "string" }, "by-cast": { type: "boolean", default: false }, "cache-dir": { type: "boolean", default: false }, event: { type: "string" }, from: { type: "string" }, json: { type: "boolean", default: false }, kind: { type: "string" }, layers: { type: "string" }, listed: { type: "string" }, "no-cache": { type: "boolean", default: false }, reading: { type: "string" }, "same-listing": { type: "string" }, sources: { type: "boolean", default: false }, targets: { type: "boolean", default: false }, to: { type: "string" }, workers: { type: "string" }, zones: { type: "boolean", default: false } },
   run: async ({ values, data, assume, operators, selection, progress }) => {
     const event = values.event !== undefined ? { event: new RegExp(values.event) } : {};
     const seconds = (v: string | undefined, name: "from" | "to") => {
@@ -111,7 +115,8 @@ const hits = subcommand({
     if (values.layers !== undefined && (values.json || values.against.length || sameAt !== undefined || againstHit !== undefined)) throw new Error("zmdlogs hits --layers prints text lines alone (no --json, --against, --same-listing or --against-hit)");
     if (values.targets && (values.json || values.against.length || sameAt !== undefined || againstHit !== undefined || values.layers !== undefined)) throw new Error("zmdlogs hits --targets prints text lines alone (no --json, --against, --same-listing, --against-hit or --layers)");
     if (values["by-cast"] && values.layers === undefined) throw new Error("zmdlogs hits --by-cast goes with --layers <owner:id>");
-    const report = hitsReport(data, selection, { targets: values.targets, ...layers, byCast: values["by-cast"] === true, workers: values.workers, ...(values.kind !== undefined ? { kind: values.kind } : {}), operators, ...event, ...window, json: values.json, reading, zones: values.zones, cache: !values["no-cache"], assume, against, ...(sameAt !== undefined ? { sameListing: sameAt } : {}), ...(againstHit !== undefined ? { againstHit } : {}), ...(values.listed !== undefined ? { listed: new RegExp(values.listed) } : {}), ...(atBreaks !== undefined ? { atBreaks } : {}), progress });
+    if (values.sources && !values["by-cast"]) throw new Error("zmdlogs hits --sources goes with --layers <owner:id> --by-cast");
+    const report = hitsReport(data, selection, { targets: values.targets, ...layers, byCast: values["by-cast"] === true, sources: values.sources === true, workers: values.workers, ...(values.kind !== undefined ? { kind: values.kind } : {}), operators, ...event, ...window, json: values.json, reading, zones: values.zones, cache: !values["no-cache"], assume, against, ...(sameAt !== undefined ? { sameListing: sameAt } : {}), ...(againstHit !== undefined ? { againstHit } : {}), ...(values.listed !== undefined ? { listed: new RegExp(values.listed) } : {}), ...(atBreaks !== undefined ? { atBreaks } : {}), progress });
     if (!values.against.length) return report;
     return [await report, ...replayOnlySection(data(), selection, assume, { ...assume, ...against }, { operators, ...window })].join("\n");
   },
