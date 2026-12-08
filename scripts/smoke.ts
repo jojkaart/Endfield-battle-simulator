@@ -64,7 +64,7 @@ import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
 import { doneJob, type Runner } from "./done-line.ts";
 import { timeoutOnlyFiles, type VitestReport } from "./premerge.ts";
 import { fixtureTestLines, fixtureTests, ImportGraph, logIdsOf, mainMergeBase, namedSplit, pathReaders, relatedTests, runCommands, suiteFiles, textAt, treeAt } from "./test-inputs.ts";
-import { answerCacheDir, commitCodeKey } from "../packages/logs/src/answercache.ts";
+import { commitCodeKey, commitsBackWords, KEPT_ANCESTOR_DEPTH, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
 import { fixtureKey, keptFromCache } from "../packages/logs/src/measuredrecords.ts";
 import { logFixtureFiles } from "../packages/logs/src/logs.ts";
 import { holdLock, lockHistory, recordedMs } from "./testlock.ts";
@@ -191,38 +191,16 @@ export function keptMoves(keys: readonly string[], at: (key: string) => unknown,
   return { moved, verdicts, compared, keptAt };
 }
 
-/** How many commits back smoke looks for an older code's kept answers (smoke's commit itself included). */
-export const NEAREST_KEPT_DEPTH = 30;
-
 /**
- * The newest of `commits` (smoke's commit first, then its first-parent ancestors) whose code has kept answers
- * (`kept(commit, code)`), its index (how many back) and that answer, or null: the walk stops at the first commit whose
- * code is the base's (`baseCode`: older code than that is the base's or the base's own ancestors'), a code met before
- * is asked once, and a commit whose code key fails is skipped (round 60, the round-58-splitting-and-smoke report point
- * 2: every edit under packages/ moves smoke's code key, so on a branch the kept section mostly said "no kept answers").
+ * How many commits back smoke looks for an older code's kept answers (smoke's commit itself included; round 60, the
+ * round-58-splitting-and-smoke report point 2: every edit under packages/ moves smoke's code key, so on a branch the
+ * kept section mostly said "no kept answers"): the walk is answercache.ts nearestKeptCommit, the views' too (round 62).
  */
-export function nearestKept<T>(commits: readonly string[], baseCode: string, codeOf: (commit: string) => string, kept: (commit: string, code: string) => T | undefined): { readonly commit: string; readonly back: number; readonly found: T } | null {
-  const seen = new Set<string>();
-  for (let back = 0; back < commits.length; back++) {
-    const commit = commits[back] as string;
-    let code: string;
-    try {
-      code = codeOf(commit);
-    } catch {
-      continue;
-    }
-    if (code === baseCode) return null;
-    if (seen.has(code)) continue;
-    seen.add(code);
-    const found = kept(commit, code);
-    if (found !== undefined) return { commit, back, found };
-  }
-  return null;
-}
+export const NEAREST_KEPT_DEPTH = KEPT_ANCESTOR_DEPTH;
 
-/** The line that flags smoke's moved logs as an older code's (nearestKept): which commit, how far back, the code files changed since. */
+/** The line that flags smoke's moved logs as an older code's (nearestKeptCommit): which commit, how far back, the code files changed since. */
 export function olderCodeLine(commit: string, back: number, files: number): string {
-  return `smoke: no measure of this code is kept; the moved logs below are an older code's, kept at ${commit.slice(0, 9)} (${back} commit(s) back, ${files} code file(s) changed since): what changed after it isn't in them (\`npm run measure -- --base <merge base>\` at this code names its own)`;
+  return `smoke: no measure of this code is kept; the moved logs below are an older code's, kept at ${commit.slice(0, 9)} (${commitsBackWords(back)}, ${files} code file(s) changed since): what changed after it isn't in them (\`npm run measure -- --base <merge base>\` at this code names its own)`;
 }
 
 /**
@@ -242,13 +220,14 @@ export function keptMovedLines(commit: string, base: string, root = ROOT, depth 
   const older: string[] = [];
   let at = "this code";
   if (!r.keptAt) {
-    const log = spawnSync("git", ["rev-list", "--first-parent", `--max-count=${depth}`, commit], { cwd: root, encoding: "utf8" });
-    const dir = answerCacheDir(root);
-    const near = nearestKept(log.status === 0 ? log.stdout.split("\n").filter(Boolean) : [], baseCode, (c) => commitCodeKey(c, root), (c, code) => {
-      if (!existsSync(join(dir, code))) return undefined;
-      const cache = keptFromCache(c, {}, root);
-      return cache && keys.some((key) => cache.has({ key, what: "entry" })) ? cache : undefined;
-    });
+    const near = nearestKeptCommit(
+      commit,
+      (c) => {
+        const cache = keptFromCache(c, {}, root);
+        return cache && keys.some((key) => cache.has({ key, what: "entry" })) ? cache : undefined;
+      },
+      { root, depth, stopAtCode: baseCode },
+    );
     if (near) {
       r = keptMoves(keys, (key) => near.found.get({ key, what: "entry" }), (key) => there.get({ key, what: "entry" }));
       const diff = spawnSync("git", ["diff", "--name-only", near.commit, commit, "--", "packages", "schemas"], { cwd: root, encoding: "utf8" });

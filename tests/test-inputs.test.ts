@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namesWord, pathReaders, relatedTests, runCommands, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, type Tree } from "../scripts/test-inputs.ts";
 import { REGISTRY_CHECKS, registryChecks } from "../scripts/lint-changed.ts";
-import { exampleReadersOf, inSmoke, keptMovedLines, keptMoves, nearestKept, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
+import { exampleReadersOf, inSmoke, keptMovedLines, keptMoves, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
+import { nearestKept, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
 
 function tree(files: Record<string, string>, folders: Record<string, string> = {}): Tree {
   const blobs = new Map(Object.entries(files).map(([p, t]) => [p, `blob-${p}-${t.length}-${t.charCodeAt(t.length - 1) || 0}`]));
@@ -255,6 +256,17 @@ describe("smoke: an older code's kept answers (nearestKept)", () => {
     expect(nearestKept(["c0", "c1", "c4", "c5"], "k-base", (c) => codes[c] as string, kept(["k-old"]))).toBeNull();
     // A commit whose key fails (not in this clone) is skipped.
     expect(nearestKept(["c0", "gone", "c3"], "k-base", (c) => { if (!(c in codes)) throw new Error("no such commit"); return codes[c] as string; }, kept(["k-kept"]))?.commit).toBe("c3");
+    // No base to stop at (the views' keptElsewhere): the walk goes on to an older code.
+    expect(nearestKept(["c0", "c4", "c5"], undefined, (c) => codes[c] as string, kept(["k-old"]))?.commit).toBe("c5");
+  });
+
+  // Round 62 (the round-60-test-reach report point 3): smoke and the views' keptElsewhere share one walk.
+  it("walks a ref's first parents, asking only the codes the answer cache has a folder for", () => {
+    const asked: string[] = [];
+    // An empty cache folder: no code is asked, none found.
+    expect(nearestKeptCommit("HEAD", (c) => void asked.push(c), { depth: 3, dir: "/nonexistent-efsim-cache" })).toBeNull();
+    expect(asked).toEqual([]);
+    expect(nearestKeptCommit("no-such-ref-efsim", () => 1)).toBeNull();
   });
 
   it("flags the moved logs as the older code's, with the files changed since", () => {
