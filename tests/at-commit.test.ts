@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
 import { applyPatch, atDir, patchesHash, pinnedDir, runInTree, snapshotLines } from "../scripts/at-commit.ts";
+import { setsPatchFile } from "../scripts/set-constants.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "efsim-at-commit-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -45,6 +46,32 @@ describe("at-commit --patch", () => {
     writeFileSync(diff, ["diff --git a/src/view.ts b/src/view.ts", "--- a/src/view.ts", "+++ b/src/view.ts", "@@ -1,3 +1,3 @@", " one", "-TWO", "+2", " three", ""].join("\n"));
     expect(() => applyPatch(diff, repo, "HEAD", "0123456789abcdef")).toThrow(/the hunk\(s\) at src\/view\.ts at line 1 failed.*The diff touches src\/view\.ts/s);
     expect(readFileSync(join(repo, "src/view.ts"), "utf8")).toBe("one\ntwo\nthree\n");
+  });
+});
+
+// Round 64 (the round-62-measure-reach report point 3): a copy with a constant set took a hand-made diff; --set makes
+// the patch from measure's rewrite, at the commit, as a file at-commit's patch list takes (its hash names the copy).
+describe("at-commit --set", () => {
+  it("writes the constants' patch at a commit, which applies there; the same sets give the same file; a --patch's file is refused", () => {
+    const repo = join(dir, "sets");
+    mkdirSync(join(repo, "src"), { recursive: true });
+    const git = (...args: string[]) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repo, encoding: "utf8" });
+    git("init", "-q");
+    writeFileSync(join(repo, "src/rule.ts"), ["// a rule", "export const END_MS = 500;", "const STEP = 2; // frames", "export function f() {", "  return END_MS + STEP;", "}", ""].join("\n"));
+    git("add", ".");
+    git("commit", "-qm", "base");
+    const commit = git("rev-parse", "HEAD").stdout.trim();
+    const file = setsPatchFile(commit, ["src/rule.ts:END_MS=800", "src/rule.ts:STEP=3"], [], undefined, repo);
+    expect(file.startsWith(join(repo, "scratch", "at-sets"))).toBe(true);
+    expect(readFileSync(file, "utf8")).toContain("-export const END_MS = 500;\n+export const END_MS = 800;\n");
+    expect(readFileSync(file, "utf8")).toContain("+const STEP = 3; // frames\n");
+    expect(git("apply", "--check", file).status).toBe(0);
+    expect(setsPatchFile(commit, ["src/rule.ts:END_MS=800", "src/rule.ts:STEP=3"], [], undefined, repo)).toBe(file);
+    expect(() => setsPatchFile(commit, ["src/rule.ts:NONE=1"], [], undefined, repo)).toThrow(/no one-line declaration `const NONE = …;`/);
+    expect(() => setsPatchFile(commit, ["src/rule.ts:END_MS=500"], [], undefined, repo)).toThrow(/already has that value/);
+    const patch = join(dir, "rule.diff");
+    writeFileSync(patch, ["diff --git a/src/rule.ts b/src/rule.ts", "--- a/src/rule.ts", "+++ b/src/rule.ts", ""].join("\n"));
+    expect(() => setsPatchFile(commit, ["src/rule.ts:END_MS=800"], [patch], undefined, repo)).toThrow(/a --patch changes src\/rule\.ts too/);
   });
 });
 

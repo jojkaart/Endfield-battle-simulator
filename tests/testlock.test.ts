@@ -370,6 +370,10 @@ describe("with-lock --at and the tree note", () => {
     expect([o.kind, o.name, o.at, o.patches, o.keep]).toEqual(["tests", "suite", "37962eb", ["a.diff", "b.diff"], true]);
     expect(argv).toEqual(["npx", "vitest", "run", "--reporter=x"]);
     expect(() => parseOptions(["--patch", "a.diff", "node", "x.ts"])).toThrow(/goes with --at/);
+    // --set (round 64, the round-62-measure-reach report point 3): a constant on the copy, with --at only.
+    expect(parseOptions(["--at", "HEAD", "--set", "packages/logs/src/onesided.ts:END_MS=800", "node", "x.ts"]).sets).toEqual(["packages/logs/src/onesided.ts:END_MS=800"]);
+    expect(() => parseOptions(["--set", "a.ts:X=1", "node", "x.ts"])).toThrow(/--set goes with --at/);
+    expect(() => parseOptions(["--at", "HEAD", "--set", "a.ts", "node"])).toThrow(/--set takes <file>:<CONST>=<value>/);
     expect(() => parseOptions(["--at", "--keep", "node"])).toThrow(/--at takes a ref/);
   });
   it("says a plain command reads the tree at its turn when a wait is expected, not for a job that fixes its own code", () => {

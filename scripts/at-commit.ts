@@ -9,6 +9,13 @@
 //                                                                    round 24's own report point 2: a tried diff and
 //                                                                    a view's diff on one base), applied in order, a
 //                                                                    conflict naming the diff
+//   node scripts/at-commit.ts <ref> --set <file>:<CONST>=<value>     a constant's one-line declaration set to a value
+//                                                                    (repeatable; with --patch too, on other files):
+//                                                                    measure's --set rewrite (set-constants.ts) as a
+//                                                                    patch made now, scratch/at-sets/<hash>.diff,
+//                                                                    applied after the --patch diffs (round 64, the
+//                                                                    round-62-measure-reach report point 3: a copy with
+//                                                                    a constant set took a hand-made diff)
 //   node scripts/at-commit.ts <ref> --run <script> [-- args…]        run a script of this checkout (a probe being
 //                                                                    edited, a scratch script) against that commit's
 //                                                                    code: copied to the same path in the tree, run
@@ -20,6 +27,7 @@
 //
 // The default directory is scratch/at/<the commit's short hash>; with --patch, scratch/at/<short hash>-p<the patches'
 // hash> (round 56, the round-55-rule-driver report point 3: a patched copy took the commit's own directory, and smoke
+// (a --set's patch counts as one of its patches, so its sets are in that hash)
 // and verify-at, which run there at that commit, threw on its local changes after a queue wait). A patched copy keeps
 // its patches' hash in its git directory (efsim-patches), so making it again with the same patches reuses it. Then, e.g.:
 //   npm run bench -- "node scratch/at/<hash>/packages/cli/src/main.ts simulate x.json" \
@@ -41,6 +49,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseRegistry, type Pins } from "../packages/data/src/versions.ts";
 import { ensurePins, gitlinkPins, SUBMODULES } from "./fetch-data.ts";
+import { setsPatchFile } from "./set-constants.ts";
 import { setupWorktree } from "./setup-worktree.ts";
 import { printHelp } from "./usage.ts";
 
@@ -299,10 +308,11 @@ export function pinnedDir(tag: string, short: string, patches: readonly string[]
  * The code of a locked job, fixed when it is queued (round 58, the round-57-test-time report point 1 and the
  * round-57-speed report point 1: a with-lock command read the working tree when its turn came, 40 and 90 minutes of
  * queue lost to edits made meanwhile): an atCommit copy of `ref` (`worktree`: snapshotCommit of the tree now, its
- * uncommitted changes included) with `patches` applied, in a directory of its own (pinnedDir). A ref naming HEAD's commit
+ * uncommitted changes included) with `patches` applied, then `sets` (`<file>:<CONST>=<value>`, set-constants.ts
+ * setsPatchFile: a patch made at that commit), in a directory of its own (pinnedDir). A ref naming HEAD's commit
  * while the tree has uncommitted changes says the copy leaves them out. The caller removes it (removeAtCommit) after.
  */
-export function pinCopy(ref: string, patches: readonly string[], tag: string, n = 0, root = ROOT): PinnedCopy {
+export function pinCopy(ref: string, given: readonly string[], tag: string, n = 0, root = ROOT, sets: readonly string[] = []): PinnedCopy {
   const lines: string[] = [];
   let commit: string;
   if (ref === "worktree") {
@@ -316,9 +326,11 @@ export function pinCopy(ref: string, patches: readonly string[], tag: string, n 
       if (dirty) lines.push(`${ref === "HEAD" ? "HEAD" : `${ref} is HEAD`} (${commit.slice(0, 9)}): the copy leaves out the tree's ${dirty} uncommitted path(s): --at worktree takes them`);
     }
   }
+  const patches = sets.length ? [...given, setsPatchFile(commit, sets, given, undefined, root)] : [...given];
   const dir = pinnedDir(tag, commit.slice(0, 9), patches, process.pid, n, root);
   atCommit(commit, dir, patches);
-  lines.unshift(`the code is fixed now: ${ref === "worktree" ? "the tree" : ref} (${commit.slice(0, 9)})${patches.length ? ` with ${patches.join(", then ")}` : ""}, in ${relative(root, dir)}`);
+  const what = [...given, ...sets.map((s) => `--set ${s}`)];
+  lines.unshift(`the code is fixed now: ${ref === "worktree" ? "the tree" : ref} (${commit.slice(0, 9)})${what.length ? ` with ${what.join(", then ")}` : ""}, in ${relative(root, dir)}`);
   return { dir, commit, ref, patches, lines };
 }
 
@@ -337,7 +349,7 @@ function main(argv: string[]): number {
   }
   const ref = argv[0];
   if (!ref || ref.startsWith("--")) {
-    process.stderr.write("usage: node scripts/at-commit.ts <ref> [--dir <dir>] [--patch <file>] [--run <script> [-- args…]] | --remove <dir>\n");
+    process.stderr.write("usage: node scripts/at-commit.ts <ref> [--dir <dir>] [--patch <file>]… [--set <file>:<CONST>=<value>]… [--run <script> [-- args…]] | --remove <dir>\n");
     return 2;
   }
   const opt = (name: string) => {
@@ -345,7 +357,10 @@ function main(argv: string[]): number {
     return i >= 0 ? argv[i + 1] : undefined;
   };
   const sepAt = argv.indexOf("--");
-  const patches = argv.flatMap((a, i) => (a === "--patch" && (sepAt < 0 || i < sepAt) && argv[i + 1] !== undefined ? [argv[i + 1] as string] : []));
+  const given = argv.flatMap((a, i) => (a === "--patch" && (sepAt < 0 || i < sepAt) && argv[i + 1] !== undefined ? [argv[i + 1] as string] : []));
+  const sets = argv.flatMap((a, i) => (a === "--set" && (sepAt < 0 || i < sepAt) && argv[i + 1] !== undefined ? [argv[i + 1] as string] : []));
+  // --set: the constants' patch at the commit, after the given diffs (set-constants.ts setsPatchFile).
+  const patches = sets.length ? [...given, setsPatchFile(git(["rev-parse", "--verify", `${ref}^{commit}`]), sets, given)] : given;
   const short = git(["rev-parse", "--short=9", "--verify", `${ref}^{commit}`]);
   const dir = resolve(opt("--dir") ?? atDir(short, patches));
   const commit = atCommit(ref, dir, patches);
@@ -358,7 +373,7 @@ function main(argv: string[]): number {
   const rel = relative(process.cwd(), dir) || ".";
   process.stdout.write(
     [
-      `at-commit: ${ref} (${commit.slice(0, 9)}) in ${dir}${patches.length ? `, with ${patches.join(", then ")} applied` : ""}`,
+      `at-commit: ${ref} (${commit.slice(0, 9)}) in ${dir}${patches.length ? `, with ${patches.join(", then ")} applied` : ""}${sets.length ? ` (the last: --set ${sets.join(", --set ")})` : ""}`,
       `  ${dataLine("it reads", commit)}`,
       `  its CLI:   node ${join(rel, "packages/cli/src/main.ts")} <command> …`,
       `  its tests: run npx vitest from ${dir}`,

@@ -251,7 +251,6 @@ import { costOf } from "./pending-costs.ts";
 import { threwNote } from "./code-errors.ts";
 import { editsDiff } from "./edit.ts";
 import type { EntryAnswer, HitRow, HoldsSig, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
-type DecisionCounts = Readonly<Record<string, number>>;
 import { endRun, startRun } from "./runstate.ts";
 import { liveTickets, measuredCommits, queueDir, queueEstimate, repointTicket, runLockedAsync, testLockFile, type Ticket } from "./testlock.ts";
 import { movedLogTestLines } from "./test-inputs.ts";
@@ -264,6 +263,8 @@ import { pairCasts } from "../packages/logs/src/castpairs.ts";
 import { gateRowKey, leastExplained, type GateRow } from "../packages/logs/src/gatesview.ts";
 import { landingMoveCounts, landingMoves } from "../packages/logs/src/landingmoves.ts";
 import { formatSnapshot } from "../tests/snapshot.ts";
+import { applySets, combinedPatch, isSetEntry, parseSet } from "./set-constants.ts";
+type DecisionCounts = Readonly<Record<string, number>>;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** An entry's totals record (packages/logs SNAPSHOT_TOTALS_KEY). */
@@ -2416,80 +2417,8 @@ export function rerolledLines(dev: readonly RollSides[], hold: readonly RollSide
   return out;
 }
 
-/** A --set entry: a constant's one-line declaration in a file, set to a value. */
-export interface SetEntry {
-  readonly file: string;
-  readonly name: string;
-  readonly value: string;
-}
-
-/** Whether a --variant entry is a --set's `<file>:<CONST>=<value>` (not an assumption's `<id>=<reading>`). */
-export const isSetEntry = (x: string) => /^[^=:]+:[A-Za-z_$][\w$]*=/.test(x);
-
 /** Whether a --variant entry is a --variant-patch's `patch:<file>` (measureOptions adds them). */
 export const isPatchEntry = (x: string) => x.startsWith("patch:");
-
-export function parseSet(x: string): SetEntry {
-  const m = /^([^=:]+):([A-Za-z_$][\w$]*)=(.+)$/.exec(x);
-  if (!m) throw new Error(`--set takes <file>:<CONST>=<value> (got ${x})`);
-  return { file: (m[1] as string).replace(/^\.\//, ""), name: m[2] as string, value: m[3] as string };
-}
-
-/** A file's text with the --set entries on it applied (each one-line declaration `[export] const NAME[: T] = …;`, exactly one per name). */
-export function applySets(file: string, text: string, sets: readonly SetEntry[]): string {
-  const lines = text.split("\n");
-  for (const e of sets) {
-    const re = new RegExp(`^(\\s*(?:export\\s+)?const\\s+${e.name}\\s*(?::[^=]+)?=\\s*)(.*?)(;\\s*(?://.*)?)$`);
-    const at = lines.flatMap((l, i) => (re.test(l) ? [i] : []));
-    if (at.length !== 1) throw new Error(`--set ${file}:${e.name}: ${at.length ? `${at.length} one-line declarations of it` : `no one-line declaration \`const ${e.name} = …;\``} in ${file}`);
-    const i = at[0] as number;
-    const m = re.exec(lines[i] as string) as RegExpExecArray;
-    lines[i] = `${m[1]}${e.value}${m[3]}`;
-  }
-  return lines.join("\n");
-}
-
-/** A unified diff of a file whose lines were replaced one for one (applySets): a hunk per run of changes, 3 lines of context. */
-export function replacementDiff(file: string, was: string, now: string): string {
-  const [a, b] = [was.split("\n"), now.split("\n")];
-  // The lines a diff counts: without the empty string after a final newline.
-  const n = was.endsWith("\n") ? a.length - 1 : a.length;
-  const changed = a.slice(0, n).flatMap((l, i) => (l !== b[i] ? [i] : []));
-  if (!changed.length) return "";
-  const hunks: [number, number][] = [];
-  for (const i of changed) {
-    const [from, to] = [Math.max(0, i - 3), Math.min(n, i + 4)];
-    const last = hunks.at(-1);
-    if (last && from <= last[1]) last[1] = to;
-    else hunks.push([from, to]);
-  }
-  const out = [`diff --git a/${file} b/${file}`, `--- a/${file}`, `+++ b/${file}`];
-  for (const [from, to] of hunks) {
-    out.push(`@@ -${from + 1},${to - from} +${from + 1},${to - from} @@`);
-    for (let i = from; i < to; i++) out.push(...(a[i] === b[i] ? [` ${a[i]}`] : [`-${a[i]}`, `+${b[i]}`]));
-  }
-  return out.join("\n") + "\n";
-}
-
-/** The files a unified diff changes (its `+++ b/…` lines). */
-const diffFiles = (diff: string) => new Set([...diff.matchAll(/^\+\+\+ b\/(.+)$/gm)].map((m) => m[1] as string));
-
-/**
- * --set's patch: `patch` (a --patch's diff, or empty) and the constants set, each file's text read by `show` (the code
- * measured). A constant in a file the --patch changes is refused: set it in the diff itself.
- */
-export function combinedPatch(patch: string, sets: readonly SetEntry[], show: (file: string) => string): string {
-  const byFile = new Map<string, SetEntry[]>();
-  for (const s of sets) byFile.set(s.file, [...(byFile.get(s.file) ?? []), s]);
-  const touched = diffFiles(patch);
-  let out = patch && !patch.endsWith("\n") ? `${patch}\n` : patch;
-  for (const [file, es] of byFile) {
-    if (touched.has(file)) throw new Error(`--set ${file}: the --patch changes that file too: set the constant in the diff itself`);
-    const text = show(file);
-    out += replacementDiff(file, text, applySets(file, text, es));
-  }
-  return out;
-}
 
 /** The checks of --set (and a --variant's sets) on the working tree, before the run queues: each declaration found once. */
 export function setsProblem(values: { readonly set: readonly string[]; readonly variant: readonly string[] }, root = ROOT): string | null {

@@ -76,7 +76,7 @@ import { fileURLToPath } from "node:url";
 import { atCommit, removeAtCommit } from "./at-commit.ts";
 import { editsDiff } from "./edit.ts";
 import { editAll, parseEditSpec, textDiff } from "./kit-edit.ts";
-import { combinedPatch, parseSet } from "./measure.ts";
+import { combinedPatch, parseSet } from "./set-constants.ts";
 import { headerUsage } from "./usage.ts";
 import { printHelp } from "./usage.ts";
 

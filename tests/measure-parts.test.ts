@@ -9,7 +9,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Snapshots } from "../scripts/accuracy.ts";
 import { codeErrors, threwNote } from "../scripts/code-errors.ts";
-import { applySets, combinedPatch, crossHunkNames, decisionLines, diffHunks, explainWorse, hunkParts, isSetEntry, kitPatchProblem, measureOptions, MAX_HUNK_PARTS, overlay, parseSet, pinRefs, predatesLines, replacementDiff, repointArgs, setsProblem, splitBaseDefault, splitLines, stackedLines, topPartLines } from "../scripts/measure.ts";
+import { crossHunkNames, decisionLines, diffHunks, explainWorse, hunkParts, kitPatchProblem, measureOptions, MAX_HUNK_PARTS, overlay, pinRefs, predatesLines, repointArgs, setsProblem, splitBaseDefault, splitLines, stackedLines, topPartLines } from "../scripts/measure.ts";
+import { applySets, combinedPatch, isSetEntry, parseSet, replacementDiff } from "../scripts/set-constants.ts";
 import type { PartRow, Shares } from "../scripts/measure-worker.ts";
 import { orderMeets, type MeetLanding } from "../scripts/order-meets.ts";
 

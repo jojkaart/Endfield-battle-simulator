@@ -17,7 +17,7 @@
 // 58, the round-57-test-time report point 1 and the round-57-speed report point 1: whole-suite A/Bs and a speed
 // change's base side read edits made while they waited, 40 and 90 minutes of queue lost).
 //
-// Usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--expect <min>] [--exclusive] [--name <job>] [--batch] [--at <ref>|worktree [--patch <diff>]… [--keep]] <command> [args…]
+// Usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--expect <min>] [--exclusive] [--name <job>] [--batch] [--at <ref>|worktree [--patch <diff>]… [--set <file>:<CONST>=<value>]… [--keep]] <command> [args…]
 //          e.g. node scripts/with-lock.ts --name rules-a node packages/cli/src/main.ts rules examples/x.scenario.json x.rules.json
 //               node scripts/with-lock.ts --kind tests --name suite-base --at 37962eb npx vitest run --reporter=./scripts/vitest-progress.ts
 //        --at <ref>      run the command in an at-commit copy of <ref> made now (scripts/at-commit.ts pinCopy: its own
@@ -37,6 +37,9 @@
 //                        path (a spec's lists). A file a script reads by a path in its own code, or one a data file
 //                        names in another format, is not copied: give it an absolute path, or name its folder
 //        --patch <diff>  (with --at, repeatable) the diffs applied on the copy in order (a patched copy's own directory)
+//        --set <file>:<CONST>=<value>  (with --at, repeatable) a constant's one-line declaration set on the copy, after
+//                        the --patch diffs (at-commit.ts --set, measure's rewrite; round 64, the round-62-measure-reach
+//                        report point 3)
 //        --keep          (with --at) keep the copy after the run (it prints the directory; at-commit --remove it after)
 //        --kind short    a job of a few minutes at most: runs in the side lane, beside a long job (not beside a premerge,
 //                        a test suite or another short job, unless that one runs past 3× its expected time: round 33,
@@ -263,6 +266,8 @@ export interface WithLockOptions {
   name: string;
   at: string | undefined;
   patches: string[];
+  /** `--set <file>:<CONST>=<value>` entries (with --at): the copy's constants (at-commit.ts pinCopy's sets). */
+  sets: string[];
   keep: boolean;
   /** `--expect <minutes>`: the job's expected run time (ms), for its estimate and a single job's lane (singleLane). */
   expect: number | undefined;
@@ -270,7 +275,7 @@ export interface WithLockOptions {
 
 /** Parses with-lock's options off the front of `argv` (mutated: the command is what is left). */
 export function parseOptions(argv: string[]): WithLockOptions {
-  const o: WithLockOptions = { kind: undefined, workers: undefined, batch: false, exclusive: false, name: "with-lock", at: undefined, patches: [], keep: false, expect: undefined };
+  const o: WithLockOptions = { kind: undefined, workers: undefined, batch: false, exclusive: false, name: "with-lock", at: undefined, patches: [], sets: [], keep: false, expect: undefined };
   while (argv[0]?.startsWith("--")) {
     const flag = argv.shift() as string;
     if (flag === "--kind") {
@@ -294,11 +299,15 @@ export function parseOptions(argv: string[]): WithLockOptions {
       const p = argv.shift();
       if (!p) throw new Error("--patch takes a diff file");
       o.patches.push(p);
+    } else if (flag === "--set") {
+      const s = argv.shift();
+      if (!s || !/^[^=:]+:[A-Za-z_$][\w$]*=/.test(s)) throw new Error("--set takes <file>:<CONST>=<value>");
+      o.sets.push(s);
     } else if (flag === "--keep") o.keep = true;
     else if (flag === "--") break;
     else throw new Error(`with-lock: unknown option ${flag}`);
   }
-  if (o.at === undefined && (o.patches.length || o.keep)) throw new Error(`with-lock: ${o.patches.length ? "--patch" : "--keep"} goes with --at <ref>`);
+  if (o.at === undefined && (o.patches.length || o.sets.length || o.keep)) throw new Error(`with-lock: ${o.patches.length ? "--patch" : o.sets.length ? "--set" : "--keep"} goes with --at <ref>`);
   return o;
 }
 
@@ -376,9 +385,9 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(historyStatus(hours, Date.now(), { byKind: argv.includes("--by-kind") }) + "\n");
     return 0;
   }
-  const { kind, workers, batch, exclusive, name, at, patches, keep, expect } = parseOptions(argv);
+  const { kind, workers, batch, exclusive, name, at, patches, sets, keep, expect } = parseOptions(argv);
   if (!argv.length) {
-    process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--expect <min>] [--exclusive] [--name <job>] [--batch] [--at <ref>|worktree [--patch <diff>]… [--keep]] <command> [args…] | --status | --history [hours]\n");
+    process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--expect <min>] [--exclusive] [--name <job>] [--batch] [--at <ref>|worktree [--patch <diff>]… [--set <file>:<CONST>=<value>]… [--keep]] <command> [args…] | --status | --history [hours]\n");
     return 2;
   }
   if (workers !== undefined && kind !== undefined && kind !== "single") throw new Error(`--workers declares a single-threaded job's threads: not with --kind ${kind}`);
@@ -398,7 +407,7 @@ async function main(argv: string[]): Promise<number> {
   // The code: a copy made now (--at), or the tree when the turn comes (said when a wait is expected).
   let copy: PinnedCopy | undefined;
   if (at !== undefined) {
-    copy = pinCopy(at, patches, "lock");
+    copy = pinCopy(at, patches, "lock", 0, undefined, sets);
     for (const l of copy.lines) process.stderr.write(`with-lock: ${l}\n`);
     const dir = copy.dir;
     // The command's own files against the copy (round 60): a git-ignored script copied in now, one the commit lacks refused.
