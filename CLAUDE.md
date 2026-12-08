@@ -388,7 +388,10 @@ combo priority order): 32 common seeds from 1001 and both starts in
 one batch, the paired change ± se against the first list by start and
 on the objective; the fight a list plays is engine `rulesFight` (300 s,
 no rotation), never an example's 60 s; `rules --format` (and the
-searches' `--out`) writes a list in the examples' form. team-ab's default teams are every examples/ team
+searches' `--out`) writes a list in the examples' form (a guided `--out` leaves out a rule that never fired:
+a kept set move can be a deletion, round 61's Kay team rule 7; a kept edit goes into examples/ only after
+`efsim rules <scenario> <old> <new> --first-seed 2001 --seeds 48` agrees: round 61's Estella edit lost on
+fresh seeds; `efsim search --assume <id>=<r>` searches a timeline under a reading). team-ab's default teams are every examples/ team
 with a rules file (four: Estella, Ink Melt, Typhoeus-Kay,
 Typhoeus-Perlica; a `--team` that leaves out one whose kits changed says
 so). A
