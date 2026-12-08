@@ -131,3 +131,11 @@ behaviour-preserving:
 - The summary-continued context picked up cleanly, because each point was committed before the next. The context
   was summarized after the seventh point.
 - `zmdlogs which` found operator-bias.ts for point 2's question in one call.
+
+## Outcome (round 64)
+
+- 1 (lint:changed hides a failure among its later steps and ends with no verdict): done (43da578): agent B: lint:changed ends with a line per failed step and `EFSIM-DONE lint-changed pass|fail`
+- 2 (`totals --all --by event` can't give the matched hits' damage error without a replay per fight): done (3a236ae): agent C: `totals --all --by event` gives the matched hits' counted − logged error from measure's kept `matched` records
+- 3 (A main merge that said "Already up to date" was not the round's one merge): done (2dd7dae): agent B: premerge and snapshots:update say when main moved; `--stop-if-main-moved`; `premerge --preflight`
+- 4 (A view that needs a kit window over many fights replays each fight in full): done (3c07cea, ee16727) but the damage side of `clock --kit-buff --by-damage` and `kit-lanes` (carried: 2026-12-08-backlog-after-round-64.md point 2): agent C: measure keeps the replay's kit-buff windows (`kitWindows`); `hits --layers`' kit column reads them (`--kept-from`, `--fresh`)
+- 5 (What a choose decides depends on the build, but `efsim kit` has none): done (f7ef6c5): agent C: choices.ts reachSetup and chooseDecisions say to pass the effective kit

@@ -388,3 +388,8 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   consumption), Stagger and the triggers on the hit event read the first target only, where "each target" may be the
   game's. Each phase changed to each target moves verdicts on the several-targets logs: one measure per phase
   (`--several-targets` first), then snapshots:update.
+
+## Outcome (round 64)
+
+- 1 (`measure --enemy` counts the hold-outs it selects by the enemy fought): carried (2026-12-08-backlog-after-round-64.md point 1)
+- 2 (measure's queue-time estimates count a totals-routed variant as a full replay): done (b336d04): agent A: measure's queue-time estimates price a variant routed to the totals job at the totals job's cost

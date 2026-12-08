@@ -4,9 +4,63 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 345 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 346 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-08: Round 64: friction improvements
+
+Goal: friction round 64, seven open reports and round 62's backlog, split
+between four agents on d91f283 (tooling only, behaviour-preserving), then
+the paperwork by a fifth agent, E, once the four had merged: the first
+round to run docs/friction/README.md step 5 that way (the
+round-62-guards-paperwork report point 1).
+
+- **A** (measure, identity, team-ab): identity's log reach first, team-ab
+  runs one team's seeds when its own reader changed, measure waits for a
+  peer ticket computing the answers it lacks, the totals job's queue-time
+  estimates and a probe against its own replay, `--set` for at-commit and
+  with-lock `--at`, the bias's fallback share per kind
+  (docs/journal/2026-12-08-13-round-64-a-measure-identity-and-team-ab.md).
+- **B** (lint, tests' reach, premerge, the guard): lint:changed's verdict
+  line, the tests naming a changed declaration, the source-scan registry's
+  match on a changed test file, the journal note; premerge `--preflight`
+  and `--stop-if-main-moved` (snapshots too); runstate's STOPPED; the
+  guard's stale-message and hold-out-commit refusals give the form that
+  passes.
+- **C** (the log views): `totals --all --by event`'s error and `hits
+  --layers`' kit column from measure's kept records (`matched`,
+  `kitWindows`), `hits --layers --by-cast --sources`, `counterfactuals
+  --pairs`, a replay-only row's siblings, hasKitBuff
+  (docs/journal/2026-12-08-12-round-64-agent-c-the-log-views.md).
+- **D** (check-links, lead-files, friction.ts): the fresh paperwork agent,
+  the outcome and summary drafts without paperwork commits, a proposal's
+  and open-problems' citations checked, `<sub> --help`, the rule kinds a
+  lead's words name.
+- **E** (the paperwork): the eight processed reports moved to
+  docs/friction-done/ with their outcomes; the summary is
+  docs/friction-done/2026-12-08-round-64.md; the new backlog,
+  docs/friction/2026-12-08-backlog-after-round-64.md, has three points:
+  `measure --enemy`'s hold-out count (the owner's decision), the damage
+  side of `clock --kit-buff --by-damage` and `kit-lanes` (C's kept
+  windows don't spare their replay), runstate.ts's `<sub> --help` (D's
+  rest, another agent's file that round). Every other point of the seven
+  reports is done.
+
+Decisions: the paperwork agent proposes no CLAUDE.md lines; the four
+agents' were applied at their merges. README.md is unchanged: no number
+moved and no capability a passerby would weigh. roadmap-details.md keeps
+no friction section, so only the roadmap's friction line moved.
+
+Problems: `friction.ts outcomes` and `summary` drafted every line right
+(paperwork commits left out, a commit once, agents by letter); the only
+edit was wording, and ee16727's subject naming C's CLAUDE.md proposals.
+B and D wrote no journal entries of their own; this entry covers them.
+
+Checks: after merging main (already up to date at 81f32e6), `premerge
+--preflight` found nothing to fix; the final `npm run snapshots:update`
+changed no file (every group "unchanged", "No log's verdicts moved");
+premerge runs at the commit of this entry.
 
 ## 2026-12-08: Round 64 A: measure, identity and team-ab
 
@@ -345,71 +399,3 @@ Goal: five tooling points on measure and test reach, behaviour-preserving
   snapshot, so the log check's keys keep their kept runs.
 
 The CLAUDE.md lines are in docs/for-the-lead/round-62-a.md.
-
-## 2026-12-08: Round 61 agent C: the owner's teams under the new combo cue
-
-**Goal.** Re-search the four example teams' rules lists under round 59's
-combo cue (it holds only for the combo the shared key fires next), re-run
-the gear ascent on the owner's team, and decide what
-`liino-combo-cosmovoice=vocalist-only` (in-game test 129) costs the two
-Typhoeus teams.
-
-**Done.** Each change is kept only where its paired gain across starts
-exceeded twice its error on fresh seeds (2001–2048), not only on the
-search's own seeds:
-
-- Ink Melt: the opener starts with Ardelia's battle skill. +3.33% ± 0.91,
-  and +6.03% ± 1.19 from zero, which wins back round 59's zero-start loss.
-  Laevatain's ultimate, which waits for Corrosion, now waits 10 s instead
-  of 21 s.
-- The owner's team (Typhoeus-Arcane-Liino-Kay): rule 7 is gone ("Kay's
-  ultimate, then Typhoeus's combo"). +0.84% ± 0.38 and +1.18% ± 0.33.
-  Typhoeus's ultimate now meets a Staggered enemy for 57% of its damage
-  instead of 20%.
-- Typhoeus-Arcane-Liino-Perlica: one hand rule, "Perlica's ultimate on a
-  Stagger". +2.62% ± 0.72. The guided search kept nothing for this team.
-- Estella: the list stays. The guided search's one edit lost −0.48% ± 0.19
-  on fresh seeds.
-- Gear on the owner's team, from `efsim gear --rules` on its new list:
-  - Typhoeus: a second Deep Rampart Comms and Rift Trekker HVY Gauntlets,
-    +2.45%.
-  - Kay: a Bonekrusha Wristband, +0.23%.
-  - Arcane: a Bracing Slab, +0.45% ± 0.66 (noise).
-  - The examples keep their gear: the page is the farming list.
-- `efsim search` takes `--assume`. The Perlica team's 60 s example is a
-  new search under `vocalist-only` and plays 5,460,193 under both
-  readings. The old rotation can't start its 14.23 s Liino combo under
-  `vocalist-only`, and `repair --reorder` gave only 5,319,334.
-
-**On the merged code** (round 61 A's `liino-soundwave-reach`), all of
-this was re-run:
-
-- Both Typhoeus lists still win: Kay +0.89% ± 0.40, Perlica +2.65% ± 0.75.
-  No kept list depends on the old reach.
-- The gear ascent picks the same three changes.
-
-Under `vocalist-only` on the merged code (seeds 1001–1032):
-
-| Team | Round-57 list | Round-61 list |
-|---|---|---|
-| Kay | −2.41% ± 0.63 | −0.78% ± 0.67 (noise; +0.09% on 2001–2048) |
-| Perlica | −2.12% ± 0.69 | −1.78% ± 0.70 (−2.84% on 2001–2048) |
-
-The Kay team's new list recovers most of round 59's loss under that
-reading. Guided searches under `vocalist-only` kept nothing for either
-team. The numbers are in docs/teams/*.md and test 129's stakes.
-
-**Dead ends and problems.**
-
-- Hand variants for Ink Melt all lost:
-  - a bare Wulfgard combo below 100 SP, −7.9%;
-  - Ardelia's ultimate moved, −0.8%.
-- A guided `--out` drops rules that never fired. The Kay result's "move
-  into set 1" was really deleting rule 7. The lead's proposal is in
-  docs/for-the-lead/round-61-c.md.
-- `rules --per-seed` plays one list and one start. Three tickets were
-  wasted before scratch/r61/teamgrid.ts ran every case through
-  rulespool.ts in one ticket.
-- tests/kit-camille.test.ts read Golden Age at a fixed 20 s. The new
-  Perlica example's first Liino combo is at 25.33 s, so the test now reads
-  relative to that combo.
