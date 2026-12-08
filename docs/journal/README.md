@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-08: Round 65 A: the unaided simulation of the logs](2026-12-08-16-round-65-a-the-unaided-simulation-of-the-logs.md)
 - [2026-12-08: Round 64 A: measure, identity and team-ab](2026-12-08-13-round-64-a-measure-identity-and-team-ab.md)
 - [2026-12-08: Round 64 agent C: the log views](2026-12-08-12-round-64-agent-c-the-log-views.md)
 - [2026-12-08: Round 63 agent C: Gilberta and Camille, the widest bias spreads](2026-12-08-11-round-63-agent-c-gilberta-and-camille-the-widest-bias.md)

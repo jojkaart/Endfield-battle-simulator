@@ -4,9 +4,55 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 345 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 346 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-08: Round 65 A: the unaided simulation of the logs
+
+**Goal:** measure the simulation's own error on the development logs, which
+the log check hides (it places every cast at the log's frame, holds the
+clocks the log shows held and reads unjudged buffs from the listing), rank
+it by cause and fix what can be proven.
+
+**Done:** `efsim zmdlogs unaided <fixture…|--all>` (packages/logs/src/unaided.ts,
+its CLI module, tests/unaided.test.ts; docs/design/tests.md "The unaided
+simulation of the logs"). The presses the check's replay made are played as
+a rotation, each no earlier than its logged frame, per operator in order
+(across operators the head that starts first goes first), the attack input's
+chain presses before a logged step; everything else the engine's. Per press
+the gate that held or dropped it and its own hold; a short ultimate (or SP)
+topped up at its logged frame (`--strict` drops it); a basic attack the
+engine refuses cast as the input's step; a held combo names what opened the
+check's window; crits rolled where a crit trigger is in the team, as a search
+plays (searchCritMode). Per fight and operator the damage against the log's
+by bias.ts kind; over fights per operator beside the check's mean bias from
+measure's kept records. Development logs only: no hold-out is run.
+
+**Found** (94 fights against one target): a fight's total −35.0% on average
+where the check's per-operator bias stays within ±2.3%. Ranked in
+docs/open-problems.md "The unaided simulation of the logs, round 65": the
+team's buffs and statuses the simulation doesn't reach (per hit, not per
+count: ten fights' controlled basics 3669 a hit against 11948, with more
+hits), the log's own holds (2ca3: Typhoeus's ultimate spans 7.23 s of log
+time for 2.31 s of world time; her hover ends in the simulation), combo
+windows (786 of 1669 combo presses held or dropped; the check had the
+opening event for 593, neither side for 193), energy (later ultimates short
+95 of 221 against the check's 6 of 222: the simulation's hits, not the kits'
+values), cast locks (drift and the placement's grain) and teammates' own
+attacks (+54% steps, +31% damage).
+
+**Decisions:** no engine or kit change: none of the causes is a single
+mechanism the logs prove; each is a cascade or a calibrated reading
+(teammate-pause, in-game test 101) that needs its own check first. The
+measure's own defaults were chosen so one gap doesn't hide the rest: a short
+ultimate topped up (otherwise its damage and what it enables go), the input's
+step for a refused basic (as the check's replay makes it), rolled crits
+(expected crits never build crit-triggered layers).
+
+**Dead ends:** the first runs, with dropped ultimates and expected crits,
+read −64% on ten fights; most of that was the measure (5082: Yvonne's whole
+ultimate chain dropped for 78 energy).
 
 ## 2026-12-08: Round 64 A: measure, identity and team-ab
 
@@ -345,71 +391,3 @@ Goal: five tooling points on measure and test reach, behaviour-preserving
   snapshot, so the log check's keys keep their kept runs.
 
 The CLAUDE.md lines are in docs/for-the-lead/round-62-a.md.
-
-## 2026-12-08: Round 61 agent C: the owner's teams under the new combo cue
-
-**Goal.** Re-search the four example teams' rules lists under round 59's
-combo cue (it holds only for the combo the shared key fires next), re-run
-the gear ascent on the owner's team, and decide what
-`liino-combo-cosmovoice=vocalist-only` (in-game test 129) costs the two
-Typhoeus teams.
-
-**Done.** Each change is kept only where its paired gain across starts
-exceeded twice its error on fresh seeds (2001–2048), not only on the
-search's own seeds:
-
-- Ink Melt: the opener starts with Ardelia's battle skill. +3.33% ± 0.91,
-  and +6.03% ± 1.19 from zero, which wins back round 59's zero-start loss.
-  Laevatain's ultimate, which waits for Corrosion, now waits 10 s instead
-  of 21 s.
-- The owner's team (Typhoeus-Arcane-Liino-Kay): rule 7 is gone ("Kay's
-  ultimate, then Typhoeus's combo"). +0.84% ± 0.38 and +1.18% ± 0.33.
-  Typhoeus's ultimate now meets a Staggered enemy for 57% of its damage
-  instead of 20%.
-- Typhoeus-Arcane-Liino-Perlica: one hand rule, "Perlica's ultimate on a
-  Stagger". +2.62% ± 0.72. The guided search kept nothing for this team.
-- Estella: the list stays. The guided search's one edit lost −0.48% ± 0.19
-  on fresh seeds.
-- Gear on the owner's team, from `efsim gear --rules` on its new list:
-  - Typhoeus: a second Deep Rampart Comms and Rift Trekker HVY Gauntlets,
-    +2.45%.
-  - Kay: a Bonekrusha Wristband, +0.23%.
-  - Arcane: a Bracing Slab, +0.45% ± 0.66 (noise).
-  - The examples keep their gear: the page is the farming list.
-- `efsim search` takes `--assume`. The Perlica team's 60 s example is a
-  new search under `vocalist-only` and plays 5,460,193 under both
-  readings. The old rotation can't start its 14.23 s Liino combo under
-  `vocalist-only`, and `repair --reorder` gave only 5,319,334.
-
-**On the merged code** (round 61 A's `liino-soundwave-reach`), all of
-this was re-run:
-
-- Both Typhoeus lists still win: Kay +0.89% ± 0.40, Perlica +2.65% ± 0.75.
-  No kept list depends on the old reach.
-- The gear ascent picks the same three changes.
-
-Under `vocalist-only` on the merged code (seeds 1001–1032):
-
-| Team | Round-57 list | Round-61 list |
-|---|---|---|
-| Kay | −2.41% ± 0.63 | −0.78% ± 0.67 (noise; +0.09% on 2001–2048) |
-| Perlica | −2.12% ± 0.69 | −1.78% ± 0.70 (−2.84% on 2001–2048) |
-
-The Kay team's new list recovers most of round 59's loss under that
-reading. Guided searches under `vocalist-only` kept nothing for either
-team. The numbers are in docs/teams/*.md and test 129's stakes.
-
-**Dead ends and problems.**
-
-- Hand variants for Ink Melt all lost:
-  - a bare Wulfgard combo below 100 SP, −7.9%;
-  - Ardelia's ultimate moved, −0.8%.
-- A guided `--out` drops rules that never fired. The Kay result's "move
-  into set 1" was really deleting rule 7. The lead's proposal is in
-  docs/for-the-lead/round-61-c.md.
-- `rules --per-seed` plays one list and one start. Three tickets were
-  wasted before scratch/r61/teamgrid.ts ran every case through
-  rulespool.ts in one ticket.
-- tests/kit-camille.test.ts read Golden Age at a fixed 20 s. The new
-  Perlica example's first Liino combo is at 25.33 s, so the test now reads
-  relative to that combo.
