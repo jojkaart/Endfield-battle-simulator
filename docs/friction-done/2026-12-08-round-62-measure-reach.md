@@ -96,3 +96,11 @@ test-inputs' key reasons and per-file snapshot reads. Branch of worktree agent-a
 - scripts/edit.ts blocks were reliable for multi-site TypeScript edits with backticks and template literals.
 - test-inputs.ts's ImportGraph (named closures, literals per module) was a good base: the snapshot reads and
   key reasons were small additions.
+
+## Outcome (round 64)
+
+- 1 (A test of a script outside the brief's list failed only at premerge): done (3d70bcd): agent B: lint:changed runs the tests naming a changed script's or package's declaration, within a budget
+- 2 (The fixture registry belongs to each module instance: a check from another tree read as wrong data): done (67b08d7): agent A: fixtureData's error names another module instance's GameData as a cause
+- 3 (An at-commit copy with a constant set needed a scratch script for its diff): done (2ee7e30): agent A: at-commit and with-lock --at take --set <file>:<CONST>=<value>
+- 4 (Whether a routed variant answers as its own replay has no check at real variants): done (82c3364): agent A: a probe checks a totals-routed variant against its own replay
+- 5 (measure.ts's exports have callers outside it that its own tests don't show): done (8a8aade): agent A: measure.ts's exports that other scripts import name them where declared

@@ -111,3 +111,11 @@ agent-ac35c449c50ecea1f, base 75a0885.
   tests to run.
 - The lead's message carried each branch's letter, its carried part and the decision on the round-62 reports, so
   the paperwork needed no questions.
+
+## Outcome (round 64)
+
+- 1 (The paperwork comes last, after a full share of points, and the context ran out right before it): done (e822a2b): agent D: the paperwork is a fresh agent's, launched after the round's merges (docs/friction/README.md steps 2 and 5; `friction.ts size --paperwork` refused saying so)
+- 2 (A test's fake checkout tripped the source-scan registry, and only smoke caught it): done (0de0f33): agent B: lint:changed runs the source-scan registry's text match on each changed test file
+- 3 (The outcome and summary drafts list the paperwork commits under every point they name): done (f84864d): agent D: friction.ts outcomes and summary leave a paperwork commit out of a point another commit names, list a commit once, and order the agents by letter
+- 4 (A for-the-lead block's new citations aren't checked, so the lead fixed one by hand): done (feadb40): agent D: check-links checks a for-the-lead block's new citations as CLAUDE.md's
+- 5 (friction.ts's subcommands don't answer `--help`): done (7dcd2e8) but runstate.ts's subcommands (carried: 2026-12-08-backlog-after-round-64.md point 3): agent D: `<sub> --help` prints a subcommand's usage lines (scripts/usage.ts printSubcommandHelp), and script-help runs it for each subcommand a header names

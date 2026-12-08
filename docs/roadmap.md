@@ -56,18 +56,17 @@ only where it hides such a mechanism.
   modifiers since round 65 (×1.15–1.27, rules.md "Speed, round 65");
   what is left is structural: TimelineState.hits copied at every landing
   (a type change packages/logs reads), the triggerState spread, GC 11%.
-- **Friction rounds** ([friction/](friction/README.md)): rounds up to 62
-  done (round 62, 2026-12-08, four agents: A: the totals job,
-  `--with-named-tests`, test-inputs `--changed --why`; B: `rules
-  --variant` and `--json`, the guided search's confirmation, single jobs
-  in the side lane; C: `totals --by event`, `followups --json`, the
-  views' opener event; D: the guard's copy, kept-records views and `git
-  merge --no-stat`, `lead-files --files-line`, one definition of "an
-  icon up"); the backlog
-  ([2026-12-08-backlog-after-round-62.md](friction/2026-12-08-backlog-after-round-62.md):
-  two points, `measure --enemy`'s hold-out count the owner's, the
-  queue-time estimates of a totals-routed variant) and round 62's three
-  reports are the next round's; its accuracy list
+- **Friction rounds** ([friction/](friction/README.md)): rounds up to 64
+  done (round 64, 2026-12-08, four agents and a fresh paperwork agent:
+  A: identity's log reach, team-ab's one team, a peer ticket's answers;
+  B: lint:changed's verdict and the tests naming a changed declaration,
+  premerge `--preflight`; C: the kept kit-buff windows, `counterfactuals
+  --pairs`, `hits --layers --sources`; D: the drafts without paperwork
+  commits, a proposal's citations checked, `<sub> --help`); the backlog
+  ([2026-12-08-backlog-after-round-64.md](friction/2026-12-08-backlog-after-round-64.md):
+  three points, `measure --enemy`'s hold-out count the owner's, the
+  damage side of `clock --by-damage` and `kit-lanes`, runstate.ts's
+  `<sub> --help`) and round 64's four reports are the next round's; its accuracy list
   adds the landing phases that read only the first target, a tail cut whose cast's own
   actions run on and one rule for what a jump skips (Laevatain),
   Typhoeus's slot-named cast events read by slot,

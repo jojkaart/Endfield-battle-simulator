@@ -128,3 +128,12 @@ comes before its Shatter). Development 2 better, 0 worse.
 - `node scripts/commit-hunks.ts <file> --function <name>`: each landing.ts change was one commit naming agents A and
   C, as the brief required.
 - `node scripts/lead-status.ts` at the start: the Razorhorn and Edge leads' state at once.
+
+## Outcome (round 64)
+
+- 1 (A two-buff residual read as "half of one buff" for weeks): done (0a896ba): agent C: `counterfactuals --pairs`: pairs of singles that explain off hits together
+- 2 (The brief's file list missed the table that carried the rule): done (4aec8e2): agent D: lead-files names the rule kinds a lead's words name, with their homes
+- 3 (A layered buff's per-cast counts, but not the casts that fed them): done (5a949ea): agent C: `hits --layers --by-cast --sources`: each layer's applying step, age and end
+- 4 (A measure replayed 55 base logs the lead's base measure was meant to cover): done (089a8ba): agent A: measure waits for a peer ticket computing the answers it lacks
+- 5 (A kit-buff modifier is matched differently in tests and in views): done (e7aa717): agent C: tests/helpers/landings.ts hasKitBuff / kitBuffValue by kitBuffKey's spec
+- 6 (The stale-message refusal's advice fails the first time): done (ba9b4b2): agent B: the stale-message refusal names the Read the Write tool needs, or a new message file

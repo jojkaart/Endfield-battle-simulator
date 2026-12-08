@@ -88,3 +88,9 @@ open-problems section, in-game test 130, and a test fix.
   notes. 1a77's lost use-up was named outright, with no `decisions --kind JUMPDROP` search.
 - `zmdlogs hits <fixture> --from s --to s --json`: each hit's `differences` and `assumptions` read the 8555 hits'
   causes (a Stagger edge, Si's Amp edge) without a counterfactual run.
+
+## Outcome (round 64)
+
+- 1 (A guard test failed at the base because the lead's measure kept records for its code): done (f21f858): agent B: the guard's kept-records question has an environment switch; its test pins both answers by a stub
+- 2 (Open-problems cites items by quoted names that don't exist): done (0220d12): agent D: check-links checks open-problems' quoted item names
+- 3 (A replay-only "cast gap" landing says nothing about the same skill's other casts): done (86c1778): agent C: `totals --whiffs`: a replay-only row's siblings, its hit in the skill's other casts
