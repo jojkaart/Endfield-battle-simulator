@@ -73,3 +73,9 @@ jobs' side lane, all behaviour-preserving.
   to CLAUDE.md.
 - The bash guard's refusals (one heredoc, one inline script with a backtick) named the safe form, and the retry
   took seconds.
+
+## Outcome (round 64)
+
+- 1 (identity replays every log for a change no replay reads): done (b0e8cd4): agent A: identity hashes only what a change can move, the log reach first
+- 2 (team-ab's default run skips the code path a team-ab change touches): done (3ccee46): agent A: team-ab runs one team's seeds when its own reader changed
+- 3 (The journal requirement surfaces only at premerge): done (ad11e02): agent B: lint:changed notes a branch that changes code and adds no journal entry
