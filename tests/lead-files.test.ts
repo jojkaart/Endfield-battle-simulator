@@ -145,6 +145,13 @@ describe("lead-files", () => {
     expect(withFamilyMembers(JSON.stringify(data), "x/none.ts", ["x/new.ts"])).toBeNull();
   });
 
+  // Round 66 (the round-64-check-links report point 3): withFamilyMembers rewrites the file whole, so a hand-formatted
+  // line would be reflowed in the next split's commit.
+  it("keeps docs/lead-families.json in the shape withFamilyMembers writes", () => {
+    const text = readFileSync(join(ROOT, "docs/lead-families.json"), "utf8");
+    expect(text, "write docs/lead-families.json with JSON.stringify(data, null, 2) and a newline: split-module.ts rewrites it so (lead-files.ts withFamilyMembers)").toBe(`${JSON.stringify(JSON.parse(text), null, 2)}\n`);
+  });
+
   // Round 19 (the break follow-ups report point 1): a lead whose earlier fixes touched two agents' files is SHARED.
   it("says which agents of a split a lead's files fall to (--split)", () => {
     const split = [parseSplit("a=family:holds"), parseSplit("b=packages/logs/src/logcasts.ts,packages/logs/src/castpairs.ts")];
