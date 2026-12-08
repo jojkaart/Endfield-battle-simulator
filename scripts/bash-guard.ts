@@ -36,7 +36,10 @@
 // `efsim … zmdlogs <view>` (or the CLI's main.ts) with --all or many fixture ids loads the CLI's view list. Round 50
 // (the round-49-mismatched-kits report point 4: a foreground `zmdlogs hits --all --json` ran past 600 s): a view that
 // reads the hit-record cache (no lock) is refused too when the logs the cache lacks would take more than viewlock.ts
-// CACHED_FOREGROUND_MINUTES to replay (cachedWork), the estimate in the message.
+// CACHED_FOREGROUND_MINUTES to replay (cachedWork), the estimate in the message. Round 62 (the round-61-arcane report
+// point 3): a view reading measure's kept records (resources, decisions, gates: its module's `replays`) is judged by
+// the logs `replays` says it still replays, as zmdlogs.ts judges it (viewLogsLeft, viewLockKind's `left`), so
+// `--all --kept-from <ref>` or records kept at this code run in the foreground.
 //
 // And the history of tests/slow/pending-costs.json (round 52, the round-50-tools report point 1): the file keys a
 // hold-out by a hash since 12a7f86, but that commit's removed lines and every earlier version name hold-outs beside
@@ -51,6 +54,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import { printHelp } from "./usage.ts";
 
 const SAFE = "Write the text with the Write tool into scratch/ and run that file with one plain command (node scratch/x.ts, python3 -I scratch/x.py); text replacements: node scripts/edit.ts <edits file> (its header has the format). CLAUDE.md, \"Worktrees and sub-agents\".";
@@ -344,17 +348,48 @@ export function lockedViewRefusal(command: string, background: boolean, lockKind
 /** viewlock.ts CACHED_FOREGROUND_MINUTES (not imported: the guard loads the CLI only for a view with --all or many fixtures). */
 const CACHED_MINUTES = 2;
 
-/** The lock a view's run would take, by the CLI's own rule (viewlock.ts viewLockKind, zmdlogs.ts REPLAYING), and a cached view's work: loaded on demand. */
-async function cliLockKind(): Promise<[Parameters<typeof lockedViewRefusal>[2], NonNullable<Parameters<typeof lockedViewRefusal>[3]>]> {
+/**
+ * The logs a view reading measure's kept records would still replay, asked of its module's `replays` as zmdlogs.ts
+ * asks it (round 62, the round-61-arcane report point 3: `resources --all --kept-from <ref>` replays nothing and takes
+ * no lock, yet the guard refused it by --all); undefined for a view without `replays` or arguments the CLI's parse
+ * refuses (the CLI then fails on its own, and the guard judges by --all).
+ */
+export async function viewLogsLeft(sub: string, args: readonly string[]): Promise<number | undefined> {
+  const [{ default: zmdlogs }, { SUBCOMMANDS }, { commandOptions, withDeclaredNegatives }, { GLOBAL_OPTIONS }] = await Promise.all([import("../packages/cli/src/commands/zmdlogs.ts"), import("../packages/cli/src/commands/zmdlogs/index.ts"), import("../packages/cli/src/command.ts"), import("../packages/cli/src/commands/shared.ts")]);
+  const own = SUBCOMMANDS.find((s) => s.name === sub);
+  if (!own?.replays) return undefined;
+  try {
+    const options = commandOptions(zmdlogs, GLOBAL_OPTIONS, sub);
+    const parsed = parseArgs({ args: ["zmdlogs", sub, ...args], allowPositionals: true, allowNegative: true, options, tokens: true });
+    const values = withDeclaredNegatives(parsed.values as Record<string, unknown>, parsed.tokens, options);
+    const named = parsed.positionals.slice(2);
+    // --assume as given (any reading makes these views replay every selected log; its id isn't checked here).
+    const assume = Object.fromEntries(((values["assume"] as string[] | undefined) ?? []).map((a) => [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)]));
+    const given = (values["operator"] as string[] | undefined) ?? [];
+    let operators: string[] = [];
+    if (given.length) {
+      const [{ loadGameData }, { operatorNamed }] = await Promise.all([import("@efsim/data"), import("@efsim/logs")]);
+      const data = loadGameData();
+      operators = given.map((o) => operatorNamed(data, o));
+    }
+    const fixturesFrom = values["fixtures-from"] as string | undefined;
+    return await own.replays({ values, args: named, assume, operators, selection: { named, all: values["all"] === true, ...(fixturesFrom !== undefined ? { fixturesFrom } : {}) } });
+  } catch {
+    return undefined;
+  }
+}
+
+/** The lock a view's run would take, by the CLI's own rule (viewlock.ts viewLockKind with the logs `left` to replay, zmdlogs.ts REPLAYING), and a cached view's work: loaded on demand. */
+async function cliLockKind(left: number | undefined): Promise<[Parameters<typeof lockedViewRefusal>[2], NonNullable<Parameters<typeof lockedViewRefusal>[3]>]> {
   const [{ viewLockKind, cachedWork }, { REPLAYING }] = await Promise.all([import("../packages/cli/src/viewlock.ts"), import("../packages/cli/src/commands/zmdlogs.ts")]);
-  return [(o) => viewLockKind({ ...o, replaying: REPLAYING.has(o.sub) }), (o) => cachedWork(o)];
+  return [(o) => viewLockKind({ ...o, replaying: REPLAYING.has(o.sub), left }), (o) => cachedWork(o)];
 }
 
 /** The locked-view refusal of a command (none when it names no zmdlogs view with --all or many fixtures: the CLI isn't loaded). */
 async function lockedView(command: string, background: boolean): Promise<string | undefined> {
   const v = background ? undefined : zmdlogsView(command);
   if (!v || !(v.args.includes("--all") || namedFixtures(v.args) > 10)) return undefined;
-  const [kind, cached] = await cliLockKind();
+  const [kind, cached] = await cliLockKind(v.args.includes("--help") || v.args.includes("-h") ? undefined : await viewLogsLeft(v.sub, v.args));
   return lockedViewRefusal(command, background, kind, cached);
 }
 

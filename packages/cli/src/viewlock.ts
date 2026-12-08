@@ -26,11 +26,18 @@ export const LOCK_FIXTURES = 10;
 /** The views whose --all reads the hit-record cache (scratch/hits-cache/): no lock unless --no-cache. */
 export const CACHED_VIEWS: ReadonlySet<string> = new Set(["hits", "totals", "differences", "groups", "assumed", "boundaries", "offsets"]);
 
-/** How a zmdlogs view's run takes the lock: the lock kind, or null (none). */
-export function viewLockKind(o: { readonly sub: string; readonly replaying: boolean; readonly all: boolean; readonly named: number; readonly cache: boolean; readonly workers: string | undefined; readonly env?: NodeJS.ProcessEnv }): "single" | "job" | null {
+/**
+ * How a zmdlogs view's run takes the lock: the lock kind, or null (none). `left`: for a view reading measure's kept
+ * records, the logs its module's `replays` says it still replays (round 44): the lock goes by those, not by --all or
+ * the fixtures named. zmdlogs.ts and scripts/bash-guard.ts both pass it (round 62, the round-61-arcane report point 3:
+ * the guard refused a foreground `resources --all --kept-from <ref>`, which replays nothing).
+ */
+export function viewLockKind(o: { readonly sub: string; readonly replaying: boolean; readonly all: boolean; readonly named: number; readonly left?: number | undefined; readonly cache: boolean; readonly workers: string | undefined; readonly env?: NodeJS.ProcessEnv }): "single" | "job" | null {
   const env = o.env ?? process.env;
   if (env["EFSIM_NO_TEST_LOCK"] === "1" || env["EFSIM_TEST_LOCK_HELD"] === "1") return null;
-  if (!o.replaying || !(o.all || o.named > LOCK_FIXTURES)) return null;
+  const all = o.left === undefined && o.all;
+  const named = o.left ?? o.named;
+  if (!o.replaying || !(all || named > LOCK_FIXTURES)) return null;
   if (CACHED_VIEWS.has(o.sub) && o.cache) return null;
   return o.workers !== undefined && Number(o.workers) > 1 ? "job" : "single";
 }

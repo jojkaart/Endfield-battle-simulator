@@ -93,7 +93,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     const left = own?.replays ? await own.replays({ values: values as Record<string, unknown>, args: args.slice(1), assume, operators, selection }) : undefined;
 
     // A replay per log over --all or many fixtures: the run again under the test lock (viewlock.ts, round 35).
-    const lockKind = sub !== undefined ? viewLockKind({ sub, replaying: REPLAYING.has(sub), all: left === undefined && values.all, named: left ?? args.length - 1, cache: !values["no-cache"], workers: values.workers }) : null;
+    const lockKind = sub !== undefined ? viewLockKind({ sub, replaying: REPLAYING.has(sub), all: values.all, named: args.length - 1, left, cache: !values["no-cache"], workers: values.workers }) : null;
     // Said before it queues for the lock (round 52): the kept records it lacks, and how not to queue.
     const missing = sub !== undefined && lockKind && left !== undefined ? keptMissingLine(sub, left, (values as Record<string, unknown>)["fresh"] === true) : null;
     if (missing) progress(missing);

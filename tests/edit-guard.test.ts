@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chained, commitMessageFile, commitPathspecs, contentHash, guardCopy, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, zmdlogsView } from "../scripts/bash-guard.ts";
+import { chained, commitMessageFile, commitPathspecs, contentHash, guardCopy, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, zmdlogsView } from "../scripts/bash-guard.ts";
 import { cachedWork, cachedWorkLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
 import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
@@ -310,6 +310,24 @@ describe("scripts/bash-guard.ts", () => {
     expect(hook(false).status).toBe(2);
     expect(hook(false).stderr).toMatch(/^bash-guard: refused a foreground zmdlogs decisions/);
     expect(hook(true).status).toBe(0);
+  });
+
+  // Round 62 (the round-61-arcane report point 3): a view reading measure's kept records goes by the logs its module's
+  // `replays` says it still replays, as zmdlogs.ts does: `--all --kept-from <ref>` replays nothing.
+  it("judges a kept-records view by the logs its replays leaves, as the CLI does", async () => {
+    const o = { sub: "resources", replaying: true, all: true, named: 0, cache: true, workers: undefined, env: { EFSIM_NO_TEST_LOCK: "", EFSIM_TEST_LOCK_HELD: "" } };
+    expect(viewLockKind(o)).toBe("single");
+    expect(viewLockKind({ ...o, left: 0 })).toBeNull();
+    expect(viewLockKind({ ...o, left: 10 })).toBeNull();
+    expect(viewLockKind({ ...o, left: 11 })).toBe("single");
+    expect(await viewLogsLeft("resources", ["--all", "--kept-from", "HEAD"])).toBe(0);
+    expect(await viewLogsLeft("gates", ["--all", "--kept-from", "HEAD", "--operator", "Arcane"])).toBe(0);
+    // A view without `replays`, or arguments the CLI's parse refuses: judged by --all.
+    expect(await viewLogsLeft("replay", ["--all"])).toBeUndefined();
+    expect(await viewLogsLeft("resources", ["--all", "--no-such-option"])).toBeUndefined();
+    const hook = (command: string) => spawnSync(process.execPath, [join(import.meta.dirname, "..", "scripts", "bash-guard.ts")], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command } }), encoding: "utf8", env: { ...process.env, EFSIM_TEST_LOCK_HELD: "", EFSIM_NO_TEST_LOCK: "" } });
+    expect(hook("npm run -s efsim -- zmdlogs resources --all --operator Arcane --kept-from HEAD").status).toBe(0);
+    expect(hook("npm run -s efsim -- zmdlogs decisions --all --kept-from HEAD > scratch/x.log").status).toBe(0);
   });
 
   // Round 50 (the round-49-mismatched-kits report point 4): a cached view's replays past 2 min, refused in the foreground.
