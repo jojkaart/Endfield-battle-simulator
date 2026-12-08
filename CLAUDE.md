@@ -1093,7 +1093,12 @@ its note (wpn_funnel_0014, wpn_lance_0017, 0018 left as they were: no
 log decides them). A gear's or weapon's damage proc whose DamageAction
 runs inside its event's handler (a physical status's abilityEvent 102)
 is a `hits` action with `now: true`, so it lands before the applying
-skill's damage (round 45: suit_phy01).
+skill's damage (round 45: suit_phy01). What a status's own hit sees of
+its status is status.ts OWN_HIT_SEES (a Solidification's own hit: none,
+so OBJ Razorhorn's DMG vs Solidified skips it; round 63), and a forced
+Lift that Shatters deals its damage before the Shatter (landing.ts
+landHit `shattering`: it sees the Solidification and not the Shatter's
+beforeDamage triggers; round 63, 5 of 5 Estella combo Lifts).
 
 An event the log times (a boss's revival, a shield break) is a
 replaysteps.ts ReplayEventStep at the log's frame; an enemy action runs
