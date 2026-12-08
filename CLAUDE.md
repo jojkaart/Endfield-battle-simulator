@@ -30,7 +30,9 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   journal entry: goal, what was done, decisions and why, dead ends or
   problems. Each entry is its own file: `npm run journal:new -- "Title"`
   writes `docs/journal/YYYY-MM-DD-NN-slug.md` (first line
-  `## YYYY-MM-DD: Title`); write it, then `npm run journal` rebuilds
+  `## YYYY-MM-DD: Title`; where a session's permission check refuses
+  it, `node scripts/journal.ts new "Title" --print-path` prints that
+  path and line, for the Write tool); write it, then `npm run journal` rebuilds
   docs/journal.md and the index (`npm run check` fails if they're stale).
   Never edit docs/journal.md by hand; `npm run journal` renumbers two
   entries of one day sharing a number (the merged-into side's keep theirs)
@@ -1523,7 +1525,8 @@ no agent holds it (`--command <name>`: a CLI command's
 module and the sources it imports, by family; `--split` ends with the
 may-touch line every brief pastes as it is; `--functions`: the functions;
 `--record state[:<field>]|probe[:<field>]`: the files an engine record
-passes through, for an engine-record point, a field's writers first (the
+passes through, for an engine-record point, `kept[:<kind>]` those of a
+record kind measure keeps for a view, a field's writers first (the
 brief pastes it, not the report's Files line); `--files-line "<line>"`: a
 report's Files line against the checkout, a package named alone or a name
 declared elsewhere flagged, as `friction.ts size --files` prints; a brief
@@ -1598,8 +1601,13 @@ report's point by its slug ("the round-31-arcane report point 2", "round
 <base>..HEAD` fills the outcomes' "done (<hashes>): <subjects>" from
 them, each after the agent whose merge brought it (`--agents
 <branch>=<letter>,…`), and `friction.ts summary <reports…> --commits
-<base>..HEAD --agents …` drafts the round summary's "What changed":
-both drafts to edit.
+<base>..HEAD --agents … [--backlog <new backlog>]` drafts the whole
+round summary (the reports read, every point to group into causes,
+"What changed", a checks line per agent to fill from its hand-back's
+final checks, what's left): both drafts to edit; `friction.ts
+move-links <reports…>` names the links their move breaks (the roadmap's
+friction line), fixed in the move's commit. Every agent's hand-back
+ends with its final checks' line (docs/friction/README.md step 5).
 
 ## Data and reference code
 
