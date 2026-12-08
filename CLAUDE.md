@@ -100,7 +100,9 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   module falls into its directory's default family: `defaults`).
 - `docs/design.md`: the principles and an index; each subsystem is in
   `docs/design/<topic>.md`. `node scripts/check-links.ts` (a test runs it)
-  checks that relative doc links resolve.
+  checks that relative doc links resolve (a "<file>.ts <identifier>"
+  right after "e.g." or on a line holding `cite-example:` is an example,
+  not a citation it checks).
 - A module split is a move: `node scripts/split-module.ts <file.ts> --to
   <new.ts>=<name>,… [--dry-run]` (<new.ts> another folder's too,
   `../timeline/statekey.ts`, `--via <barrel.ts>`: the original and its
@@ -722,7 +724,10 @@ followed through its holds and jumps, the slack, the cooldown's slack
 and the combo's window; per operator the windows as stretches between
 presses (gatesview.ts windowStretches, from BuffReplay.windowHistory:
 GateWindow.stretch, a source-less opening named `forced` or by its
-trigger; each opening's trigger is TimelineState.comboWindow `by`;
+trigger; each opening's trigger is TimelineState.comboWindow `by`, and
+the battle event behind it `event` (WindowOpener: type, kind, what,
+operator, forced; on its WindowEvent too; windowhistory.ts openerWords;
+STATE_KEY leaves it out);
 a window replayCast opened for a press that found it shut carries
 TimelineState.comboWindow.forced, a mark STATE_KEY leaves out) and used, judged at print time;
 `--kept-from` says when a record module differs from the tree;
@@ -1284,7 +1289,8 @@ complex to verify"):
   --with-rule-runs <ref>`.
   Game-data questions: `efsim gamedata tree <id>` (`--path` for one
   subtree, `--version <v>` / `--against <v>`: a kept version's file, the
-  lines two versions' trees differ by), `who <id>`, `find <type>`; whether the source has a file at
+  lines two versions' trees differ by), `who <id>` (a tag's number too,
+  `who -- -438154626`: its applyTags and tagQuery places), `find <type>`; whether the source has a file at
   all, fetched or not: `node scripts/data-ls.ts <text|glob>` (`--show
   <path>` prints one; never `git -C data/…`). A file not fetched, without
   network rights (`efsim gamedata enemy` counts an enemy's unfetched
@@ -1444,7 +1450,11 @@ backlog: `node scripts/friction.ts carry <backlog> <n,…|none> --lists
 hits, its full text on stderr). A round's commit messages name the
 report's point by its slug ("the round-31-arcane report point 2", "round
 29's own report point 1"): `friction.ts outcomes … --commits
-<base>..HEAD` fills the outcomes' "done (<hashes>)" from them.
+<base>..HEAD` fills the outcomes' "done (<hashes>): <subjects>" from
+them, each after the agent whose merge brought it (`--agents
+<branch>=<letter>,…`), and `friction.ts summary <reports…> --commits
+<base>..HEAD --agents …` drafts the round summary's "What changed":
+both drafts to edit.
 
 ## Data and reference code
 
