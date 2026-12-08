@@ -49,7 +49,9 @@ paperwork for all four agents.
 Checks: `node scripts/identity.ts --base 75a0885` said "Everything
 hashed is the same: a move"; smoke passed once friction.test's fake
 stopped naming a packages/ folder (the source-scan registry took it for
-a scan, ecfda8a); the named related test files passed.
+a scan, ecfda8a); the named related test files passed. After merging main (A, B and C):
+the final `npm run snapshots:update` changed no file ("No log's verdicts
+moved"), and premerge passed (1669 s).
 
 Paperwork: the eight processed reports (seven and round 60's backlog)
 moved to docs/friction-done/ with their outcomes; every point done but
