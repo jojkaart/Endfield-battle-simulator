@@ -856,6 +856,18 @@ window and nothing resets it (most combos) the two readings are the same.
   development 23 → 12 of 1202, hold-outs 22 → 9 of 566, earlier 45 → 43. A first form that kept the window's count
   and source too read stale counts (the opener's window not taken): hold-outs plain 76.0 → 75.8%, mismatch 8.8 →
   8.9%.
+  Under `kept` a window a press ran in stays in the combo key's queue (combo-queue): timing.ts queueFrame makes it
+  an icon again once its combo is ready, at the later of its latest opening and that ready frame. Since round 62
+  (the round-60-measure-records report point 2) this is the one definition of "an icon up": the engine's iconQueue,
+  which gatesview.ts pressIcons reads for measure's kept gate rows (GateRow.icons) and
+  scripts/probes/timing/combo-order.ts reads for `--fresh` too. Before, the probe left such a window out (no icon)
+  and took an operator's ready frame as the least of all its combos', where queueFrame takes the window's own
+  combos (an own-skill window, Rossi's combo 3, by its own skill). On 4bfc, 79cc and 1d91 both paths now count 79
+  presses, 26 with an older icon up, 5 of them behind a window a press ran in (class `pressed`). Whether the game
+  shows such an icon is open: a press with only `pressed` older icons up would, under `queue`, have fired the older
+  combo. Round 60 counted 37 such presses over the development logs at 18b8eb0 (open-problems "Time gates" item 9).
+  Kay's and Wulfgard's second presses from one window show that a used icon comes back; they don't show where it
+  then stands in the queue.
 
 ## combo-queue
 

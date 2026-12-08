@@ -3589,7 +3589,9 @@ decided by the logs in rounds 47 and 49: [test 60](#test-60)). [Test 126](#test-
 the oldest icon up. Read that way, the development logs disagree with the engine in 87 presses (round 57,
 scripts/probes/timing/combo-order.ts). In each, the player pressed a newer combo while an older icon was up by
 `trigger`. That older icon came from a trigger inside its combo's cooldown, a median 2.1 s before the cooldown's end.
-These presses are spread over 19 operators and 37 fights. Under FIFO the older icon wasn't there, which is
+These presses are spread over 19 operators and 37 fights. (Round 60 counted 73 from measure's kept gate rows at
+18b8eb0, the engine's own icon queue; since round 62 the probe counts icons the same way, so the 87 and 73 differ
+by code and definition, not by the question.) Under FIFO the older icon wasn't there, which is
 `shut`: a trigger during the cooldown is dropped. But under `shut` the replay finds 47 more logged presses with no
 window. Their trigger came in the cooldown's last seconds (in eight logs scanned, 12 presses: 0.03–2.0 s before
 the replay's cooldown end, 6 of them pressed before that end). Typhoeus has nine such presses, each with a Sign at 8 in her cooldown's last 0.2–7 s and no new

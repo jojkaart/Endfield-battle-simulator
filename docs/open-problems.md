@@ -828,6 +828,14 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    3f78's Arcane 0.83 s, 8bca's Typhoeus 0.80 s, c4f3's Estella 0.63 s). The other 33 come after the replay's ready
    frame (a median 0.5 s), their window opened only inside the cooldown: no cooldown error explains them, so the
    87-against-41 disagreement is a window question and [test 128](in-game-tests.md#test-128) still decides it.
+   **Round 62: one definition of "an icon up".** combo-order.ts's `--fresh` replay now reads the engine's icon queue
+   (timing.ts iconQueue through gatesview.ts pressIcons), as measure's kept gate rows do. Round 60's two counts at
+   18b8eb0 differed by the definitions alone: `--fresh` 230 (80 slow-down, 85 cooldown, 65 other), the kept rows 240
+   (37 `pressed`, 73, 73, 57). The probe had left out an older window a press had already run in, and it took an
+   operator's ready frame as the least of all its combos' (Rossi's 9 "cooldown" presses were the probe's alone).
+   The kept rows' counts are the ones to quote; on 4bfc, 79cc and 1d91 the two paths now agree (26 presses, 5 of
+   them `pressed`). **Still possible:** a window a press ran in shows no icon in the game (the 37 `pressed` presses
+   would then be no disagreement; docs/design/assumptions.md combo-window-press).
 
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).
