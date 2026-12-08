@@ -1,10 +1,10 @@
 {
  "holdout/zmdlogs-04ac7e501201.json": {
-  "chr_0016_laevat": {"plain":172,"assumed":5,"fallback":2,"mismatch":0,"unvalued":0,"unquantified":0,"uncovered":0},
-  "chr_0006_wolfgd": {"plain":93,"assumed":4,"fallback":0,"mismatch":4,"unvalued":0,"unquantified":0,"uncovered":0},
-  "chr_0033_camille": {"plain":155,"assumed":1,"fallback":3,"mismatch":0,"unvalued":0,"unquantified":0,"uncovered":0},
+  "chr_0016_laevat": {"plain":173,"assumed":5,"fallback":1,"mismatch":0,"unvalued":0,"unquantified":0,"uncovered":0},
+  "chr_0006_wolfgd": {"plain":94,"assumed":4,"fallback":0,"mismatch":3,"unvalued":0,"unquantified":0,"uncovered":0},
+  "chr_0033_camille": {"plain":158,"assumed":1,"fallback":0,"mismatch":0,"unvalued":0,"unquantified":0,"uncovered":0},
   "chr_0032_lizhiyan": {"plain":182,"assumed":10,"fallback":0,"mismatch":0,"unvalued":0,"unquantified":0,"uncovered":0},
-  "totals": {"damage":0,"operator chr_0006_wolfgd":0.5,"operator chr_0033_camille":-0.4,"operator chr_0016_laevat":0,"operator chr_0032_lizhiyan":0.2,"kind basic":0.1,"kind battle":0,"kind combo":-0.3,"kind status":0.1,"kind ultimate":1.4,"hits":0,"status hits":0,"staggered hits":0,"last hit":0,"time to kill":0,"crit share (points)":0,"share matched":0,"share replay-only":0,"share log-only":0,"share operator chr_0006_wolfgd":11.3,"share operator chr_0033_camille":8.2,"share operator chr_0016_laevat":75.1,"share operator chr_0032_lizhiyan":5.5}
+  "totals": {"damage":0.1,"operator chr_0006_wolfgd":0.5,"operator chr_0033_camille":0,"operator chr_0016_laevat":0,"operator chr_0032_lizhiyan":0.2,"kind basic":0.1,"kind battle":0,"kind combo":0,"kind status":0.1,"kind ultimate":1.4,"hits":0,"status hits":0,"staggered hits":0,"last hit":0,"time to kill":0,"crit share (points)":0,"share matched":0.1,"share replay-only":0,"share log-only":0,"share operator chr_0006_wolfgd":11.3,"share operator chr_0033_camille":8.2,"share operator chr_0016_laevat":75.1,"share operator chr_0032_lizhiyan":5.5}
  },
  "holdout/zmdlogs-0a35d0ad00b4.json": {
   "chr_0016_laevat": {"plain":158,"assumed":14,"fallback":0,"mismatch":0,"unvalued":0,"unquantified":1,"uncovered":0},

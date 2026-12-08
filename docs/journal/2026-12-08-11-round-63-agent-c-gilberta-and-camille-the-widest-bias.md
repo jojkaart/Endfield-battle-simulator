@@ -26,8 +26,13 @@ one-sided landings; fix what a simulation reads.
   still on at an explosion, and the check's hidden holds keeping the Vesperwings 2.4–2.9 s past the log's end (f00d,
   f879; the replay's own clock −0.4 and +2.0 s).
 
-team-ab against 2737b5a: every team unchanged (each example timeline and a 300 s rules seed, full and zero, the same). No default team has Gilberta or Camille, and the change is the log check's alone.
+team-ab against 2737b5a: every team unchanged (each example timeline and a 300 s rules seed, full and zero, the
+same). No default team has Gilberta or Camille, and the change is the log check's alone.
 
-Scoreboard (snapshots:update): SCOREBOARD.
+Scoreboard (snapshots:update): verified plain 79.2 → 79.4%; development plain 87.2 → 87.3% (mismatch 2.7%, mean
+|damage error| 0.8%, unchanged); all but the hold-outs, hits matched 95.5 → 95.6%; hold-outs plain 76.1% and mean
+|damage error| 2.5% unchanged (their kit fights plain 88.9 → 89.0%). Camille's row: plain 94.3 → 95.8%, mismatch
+1.2 → 0.9%, own matched 1.4 → 1.2%, bias median −0.3 → +0.0%, spread 3.6 → 3.4% (mean +0.5 → +0.8%: 40d9's one
+explosion now weighs more); Gilberta's unchanged (spread 3.5%).
 
 Details: docs/open-problems.md "Gilberta and Camille, round 63".
