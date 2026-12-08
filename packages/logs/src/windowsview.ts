@@ -7,11 +7,11 @@
 // did, each window's end (used by a cast, ran out, its buff's end), and each combo skill's ready frame as casts and
 // holds set it.
 
-import { FPS, type GameData, type QueueContext, type WindowEvent } from "@efsim/engine";
+import { FPS, type GameData, type QueueContext, type WindowEvent, type WindowOpener } from "@efsim/engine";
 import type { BuffReplay, ReplayOptions } from "./buffreplay.ts";
 import { operatorLabel, shortSkill, secondsText as s } from "./labels.ts";
 import { sourceWords } from "./replayrecord.ts";
-import { operatorWindows, windowOpenings, windowOperator } from "./windowhistory.ts";
+import { openerWords, operatorWindows, windowOpenings, windowOperator } from "./windowhistory.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { logBuffReplay } from "./logcheck.ts";
@@ -70,6 +70,8 @@ export interface TracedOpener {
   readonly frame: number;
   readonly source: string;
   readonly how: "opened" | "refreshed";
+  /** The battle event behind it (WindowEvent.event, round 60), where the engine recorded one. */
+  readonly event?: WindowOpener;
 }
 
 /**
@@ -79,7 +81,7 @@ export interface TracedOpener {
  * with the event that made it, else the window's source before, else the kit trigger that opened it.
  */
 export function windowOpeners(replay: Pick<BuffReplay, "windowHistory">, operator: string): TracedOpener[] {
-  return windowOpenings(operatorWindows(replay.windowHistory, operator)).map((o) => ({ frame: o.frame, source: o.source, how: o.how }));
+  return windowOpenings(operatorWindows(replay.windowHistory, operator)).map((o) => ({ frame: o.frame, source: o.source, how: o.how, ...(o.event.event ? { event: o.event.event } : {}) }));
 }
 
 /**
@@ -100,6 +102,8 @@ export interface WindowPress {
   readonly sourceKind?: "reaction" | "infliction" | "status";
   readonly source?: string;
   readonly framesSinceSource?: number;
+  /** The battle event behind that opening (WindowEvent.event: type, kind, what, operator, forced), where recorded. */
+  readonly openerEvent?: WindowOpener;
   /** The infliction a reaction there consumed (sourceKind `reaction`). */
   readonly consumedSource?: string;
   /** The element the replay's press applied: its first infliction or reaction record at one of the cast's landings. */
@@ -147,7 +151,7 @@ export function windowPresses(replay: Pick<BuffReplay, "windowHistory" | "made" 
         skillId: m.skillId,
         pressFrame: m.frame,
         window: m.window ?? null,
-        ...(o ? { windowFrom: o.frame, opened: o.how, sourceKind: reaction ? ("reaction" as const) : /infliction/.test(o.source) ? ("infliction" as const) : ("status" as const), source: o.source, framesSinceSource: m.frame - o.frame } : {}),
+        ...(o ? { windowFrom: o.frame, opened: o.how, sourceKind: reaction ? ("reaction" as const) : /infliction/.test(o.source) ? ("infliction" as const) : ("status" as const), source: o.source, framesSinceSource: m.frame - o.frame, ...(o.event ? { openerEvent: o.event } : {}) } : {}),
         ...(reaction && reaction.kind === "reaction" && reaction.consumed !== null ? { consumedSource: `${reaction.consumed} infliction` } : {}),
         ...(took && "element" in took ? { elementTaken: took.element } : {}),
         ...(first ? { landingElement: first.element, loggedElement: hit ? hit.element : null } : {}),
@@ -190,6 +194,11 @@ export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTrac
   const out: WindowLine[] = [];
   const name = data.operators[operator]?.name ?? operator;
   const keyWords = (key: string) => (key === operator ? name : `${name}'s ${shortSkill(key.slice(operator.length + 1))}`);
+  // The battle event behind an opening (WindowEvent.event, round 60) in words, by whom (the backlog-after-round-60 point 4).
+  const eventWords = (e: WindowEvent) => {
+    const w = openerWords(e, (op) => data.operators[op]?.name ?? op, operator);
+    return w ? `; event: ${w}` : "";
+  };
   const casts = replay.made.filter((m) => m.cast.operator === operator && !m.cast.unlogged && m.window !== undefined);
   // Each opening or refresh (frame, source), for the press lines' logged side.
   const openers = windowOpeners(replay, operator);
@@ -215,7 +224,7 @@ export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTrac
         : e.kind === "replaced" && e.before ? `opened (in place of the one from ${at(e.before.from)}, ${e.before.pressed ? "a press ran in it" : "kept by the cooldown"})`
         : "opened";
       const until = e.whileBuff ? `its buff ${e.whileBuff} ends` : at(e.until ?? e.frame);
-      out.push({ t: msOf(e.frame), text: `WINDOW ${keyWords(w.key)}: ${how} at ${at(e.frame)} (count ${e.count ?? 1}, ${source ?? "no source"}, until ${until})${e.source ? `, by ${sourceWords(e.source)}` : ""}${e.by !== undefined ? `, its trigger ${e.by}` : ""}` });
+      out.push({ t: msOf(e.frame), text: `WINDOW ${keyWords(w.key)}: ${how} at ${at(e.frame)} (count ${e.count ?? 1}, ${source ?? "no source"}, until ${until})${e.source ? `, by ${sourceWords(e.source)}` : ""}${e.by !== undefined ? `, its trigger ${e.by}` : ""}${eventWords(e)}` });
       from = e.frame;
     }
     for (const e of w.presses) {
@@ -234,7 +243,7 @@ export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTrac
   // An event the cooldown kept out (combo-window-cooldown `shut`: actions.ts openCombo).
   for (const e of replay.windowEvents ?? []) {
     if (e.kind !== "shut" || windowOperator(e.key) !== operator) continue;
-    out.push({ t: msOf(e.frame), text: `WINDOW ${keyWords(e.key)}: an event at ${at(e.frame)} (${e.source ? sourceWords(e.source) : e.by !== undefined ? `trigger ${e.by}` : "no source"}) kept shut by the cooldown (${combos.map(shortSkill).join(", ")} ready at ${at(e.ready ?? e.frame)})` });
+    out.push({ t: msOf(e.frame), text: `WINDOW ${keyWords(e.key)}: an event at ${at(e.frame)} (${e.source ? sourceWords(e.source) : e.by !== undefined ? `trigger ${e.by}` : "no source"}) kept shut by the cooldown (${combos.map(shortSkill).join(", ")} ready at ${at(e.ready ?? e.frame)})${eventWords(e)}` });
   }
   // Each press with the window it found (MadeCast.window: null, shut; replayCast then opens one counting 1), and for an
   // open one its last opening's distance and event.
@@ -243,7 +252,8 @@ export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTrac
     if (!o) return "";
     const reactions = (replay.reactions ?? []).filter((r) => r.kind === "reaction" && r.frame === o.frame && r.consumed !== null);
     const consumed = reactions.map((r) => (r.kind === "reaction" ? `a ${r.status} reaction there consumed ${r.consumed} infliction, its own element ${r.element}` : "")).join("; ");
-    return `; opened ${frame - o.frame} frames before the press by ${o.source}${consumed ? ` (${consumed})` : ""}`;
+    const event = o.event ? openerWords({ event: o.event }, (op) => data.operators[op]?.name ?? op, operator) : undefined;
+    return `; opened ${frame - o.frame} frames before the press by ${o.source}${consumed ? ` (${consumed})` : ""}${event ? ` (event: ${event})` : ""}`;
   };
   // The other operators' icons up at each press (engine assumption combo-queue, round 51): a press under `queue` fires
   // the oldest, under `stack` the newest. The run's own kits and windows (BuffReplay.context), else every kit's from the data.

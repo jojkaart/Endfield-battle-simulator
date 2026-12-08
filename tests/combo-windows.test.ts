@@ -17,13 +17,14 @@ describe("an operator's combo windows and cooldowns in the replay", () => {
 
   it("3f78's first Arcane combo: the window a Cryst infliction opened, refreshed, used by the press at 2.13 s, the cooldown it set", () => {
     expect(lines.slice(0, 5)).toEqual([
-      expect.stringMatching(/^WINDOW Arcane: opened at 0\.93 s \(count 1, cryst infliction, until 6\.93 s\), by cryst infliction/),
+      // Its battle event too (the backlog-after-round-60 point 4: WindowEvent.event in words, by whom).
+      expect.stringMatching(/^WINDOW Arcane: opened at 0\.93 s \(count 1, cryst infliction, until 6\.93 s\), by cryst infliction.*; event: inflicted cryst by Si$/),
       expect.stringMatching(/^WINDOW Arcane: refreshed \(the one from 0\.93 s still open\) at 1\.33 s/),
       "WINDOW combo_skill ready at 20.13 s: its cast at 2.13 s set its cooldown (18.00 s)",
       "WINDOW Arcane: the window from 1.33 s used by combo_skill made at 2.13 s, open on to 8.10 s for another press (combo-window-press)",
       // Round 35 (the round-37-stage report point 4): the opening's distance from the press and its event (under
       // `window-reaction` `press`, the default from round 38, a reaction's window source is the element it applied).
-      "WINDOW combo_skill pressed at 2.13 s: its window open, count 1; opened 24 frames before the press by natural infliction (a corrosion reaction there consumed cryst infliction, its own element natural)",
+      "WINDOW combo_skill pressed at 2.13 s: its window open, count 1; opened 24 frames before the press by natural infliction (a corrosion reaction there consumed cryst infliction, its own element natural) (event: reaction corrosion by self)",
     ]);
   });
 
@@ -31,7 +32,7 @@ describe("an operator's combo windows and cooldowns in the replay", () => {
     const e30b = fixture("pending/zmdlogs-e30ba5d3b63a.json");
     const r = logBuffReplay(data, e30b, undefined, { trace: [`window:${ARCANE}`] }).replay;
     const text = windowLines(data, r, ARCANE, [`${ARCANE}_combo_skill`]).map((l) => l.text);
-    expect(text).toContain("WINDOW combo_skill pressed at 11.40 s: its window open, count 1; opened 5 frames before the press by natural infliction (a corrosion reaction there consumed cryst infliction, its own element natural)");
+    expect(text).toContain("WINDOW combo_skill pressed at 11.40 s: its window open, count 1; opened 5 frames before the press by natural infliction (a corrosion reaction there consumed cryst infliction, its own element natural) (event: reaction corrosion by self)");
   });
 
   it("3f78's Arcane combo at 19.30 s: the window the 19.17 s event opened in the cooldown, the press 0.83 s early (a live lead: fails when it is fixed)", () => {
@@ -47,7 +48,7 @@ describe("an operator's combo windows and cooldowns in the replay", () => {
   it("under combo-window-cooldown `shut`, names the 19.17 s event the cooldown kept out and the press inside a shut window", () => {
     const shut = logBuffReplay(data, fx, { assume: { "combo-window-cooldown": "shut" }, trace: [`window:${ARCANE}`] }).replay;
     const text = windowLines(data, shut, ARCANE, [`${ARCANE}_combo_skill`]).map((l) => l.text);
-    expect(text).toContain("WINDOW Arcane: an event at 19.17 s (natural infliction) kept shut by the cooldown (combo_skill ready at 20.13 s)");
+    expect(text).toContain("WINDOW Arcane: an event at 19.17 s (natural infliction) kept shut by the cooldown (combo_skill ready at 20.13 s); event: inflicted natural by Gilberta");
     expect(text).toContainEqual(expect.stringMatching(/^WINDOW combo_skill pressed at 19\.30 s: its window shut at the press .*; 0\.83 s before its cooldown \(COOLDOWN\)$/));
   });
 
@@ -56,7 +57,7 @@ describe("an operator's combo windows and cooldowns in the replay", () => {
   it("gives each press as a record: 3f78's 2.13 s press, its window refreshed 24 frames before by a Corrosion that consumed Cryst", () => {
     const presses = windowPresses(replay, fx, ARCANE);
     const first = presses.find((p) => p.pressFrame === 64);
-    expect(first).toMatchObject({ operator: ARCANE, skillId: `${ARCANE}_combo_skill`, window: 1, windowFrom: 40, opened: "refreshed", sourceKind: "reaction", source: "natural infliction", framesSinceSource: 24, consumedSource: "cryst infliction" });
+    expect(first).toMatchObject({ operator: ARCANE, skillId: `${ARCANE}_combo_skill`, window: 1, windowFrom: 40, opened: "refreshed", sourceKind: "reaction", source: "natural infliction", framesSinceSource: 24, openerEvent: { type: "status", kind: "reaction", operator: ARCANE }, consumedSource: "cryst infliction" });
     expect(first?.loggedPress).toBeTypeOf("number");
     expect(Math.abs(first?.placedFromPress ?? Infinity)).toBeLessThanOrEqual(1500);
     expect(presses.find((p) => Math.abs(p.pressFrame - 579) <= 1)?.earlyFrames).toBe(25);
