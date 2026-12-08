@@ -140,3 +140,11 @@ mechanisms among them. The fix: ultimate 2's INT Amp now ends at her next combo 
   both quick, and they said plainly what moved (one log, no team).
 - `node scripts/lead-status.ts Arcane` and the per-round sections in docs/open-problems.md gave the earlier rounds'
   ruled-out list at once.
+
+## Outcome (round 62)
+
+- 1 (An operator's one-sided landings by her own kit's classes: six jq pipelines over `totals --json`): done (9d772af): agent C: totals --all --by event: an operator's hits by event or class over fights
+- 2 (`followups --all` has no machine-readable form: per-fight counts by awk over its text): done (cc76336): agent C: zmdlogs followups --json: a record per landing and log-only hit
+- 3 (The bash guard refuses `resources|decisions|gates --all --kept-from <ref>`, which replay nothing): done (d9ecb4f): agent D: bash-guard: judge a kept-records view by the logs its replays leaves, as the CLI does
+- 4 (`clock --kit-buff … --by-damage` brackets a buff's end but doesn't name the cast at the bracket): done (0b5f599): agent C: clock --by-damage names the holder's cast at each bracket
+- 5 (A fixture's record field names: three `--jq` guesses that returned nulls): done (7ad43ea): agent C: zmdlogs fixture --help names the record fields for --jq

@@ -27,7 +27,10 @@
 //                                  [--from-add <n>="<file> point k (…)"]…
 //                                  [--lists [--park <n,…>] [--drop <words>]… [--close-part "<words>"="<sentence>"]…]
 //     the backlog's points n,… renumbered from k (default 1), each `**From:**` line extended with where it was
-//     carried from ("<label> point n"; default the backlog's file name), printed for the next backlog. With --lists
+//     carried from ("<label> point n"; default the backlog's file name), printed for the next backlog; on stderr the
+//     carried From entries `outcomes` would misread (fromFlags: a report path under docs/friction/, which moves this
+//     round; a parenthesis after a number that reads as history, "findings above", which outcomes takes as the part
+//     carried; round 62, the round-60-records-paperwork report point 3), each with what to write. With --lists
 //     also its "Parked" section, the points --park names added at its top as one-line entries (title, where the full
 //     text is), and its "Needs an accuracy or search task" list without the entries that carry a "Closed by" line or
 //     whose first line holds a --drop text (round 16's own report point 1: both were copied by hand); the round adds
@@ -68,6 +71,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { checkFilesLine } from "./lead-files.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -601,6 +605,36 @@ export function carry(text: string, wanted: readonly number[], start: number, la
   return out.join("\n");
 }
 
+/** A From parenthesis that reads as history, not as a part of the point (round 62). */
+const HISTORY = /\b(?:above|below|findings|earlier|see)\b/i;
+
+/**
+ * The carried points' From entries that `outcomes` would misread (round 62, the round-60-records-paperwork report
+ * point 3: "docs/friction/2026-12-07-round-58-records-views.md point 2 (round 58's findings above)" came out as the
+ * carried part of a point done in part): an entry naming a report under docs/friction/ (moved to docs/friction-done/
+ * by the round's end: name the file alone), and a parenthesis after a point number that reads as history rather
+ * than a part ("findings above", "round N's"; "carried whole: …" and "the rest: …" are fine). Each line names the old
+ * point, the entry and what to write.
+ */
+export function fromFlags(text: string, wanted: readonly number[]): string[] {
+  const out: string[] = [];
+  for (const p of points(text).filter((x) => wanted.includes(x.n))) {
+    const from = p.body.findIndex((l) => /^- \*\*From:\*\* /.test(l));
+    if (from < 0) continue;
+    let line = (p.body[from] as string).replace(/^- \*\*From:\*\* /, "");
+    for (let i = from + 1; i < p.body.length && /^ {2}\S/.test(p.body[i] as string); i++) line += ` ${(p.body[i] as string).trim()}`;
+    for (const part of line.split(";").map((x) => x.trim()).filter(Boolean)) {
+      if (/(?:^|[\s(])docs\/friction\/[\w.-]+\.md/.test(part)) out.push(`point ${p.n}: "${part}" names a report under docs/friction/, which moves to docs/friction-done/ this round: write its file name alone (outcomes matches the name)`);
+      const at = /\bpoints?\s+\d/.exec(part);
+      for (const m of at ? part.slice(at.index).matchAll(/(\d+)\s*\(([^)]*)\)/g) : []) {
+        const words = (m[2] as string).trim();
+        if (!WHOLE.test(words) && HISTORY.test(words)) out.push(`point ${p.n}: "(${words})" after point ${m[1]} reads as history, yet outcomes takes a parenthesis as the part carried ("done but ${words} …"): drop it, or write the part ("(its count)") or "(carried whole: …)"`);
+      }
+    }
+  }
+  return out;
+}
+
 /** `--from-add n=text` and `--close-part words=sentence` values as pairs (split at the first "="). */
 export function pairsOf(values: readonly string[], flag: string): [string, string][] {
   return values.map((v) => {
@@ -654,7 +688,7 @@ export function pointWeight(p: Point): number {
 const weightMark = (p: Point) => (pointWeight(p) === 1 ? "" : ` (×${pointWeight(p)})`);
 
 /** `size`: each file's point count, the total, and one round or two (more than SPLIT_POINTS); `files`: each point's Files line. */
-export function sizeReport(reports: readonly { readonly name: string; readonly text: string }[], files = false): string {
+export function sizeReport(reports: readonly { readonly name: string; readonly text: string }[], files = false, flagsOf?: (filesLine: string) => readonly string[]): string {
   const lines: string[] = [];
   let count = 0;
   let total = 0;
@@ -666,7 +700,12 @@ export function sizeReport(reports: readonly { readonly name: string; readonly t
     total += ps.reduce((s, p) => s + pointWeight(p), 0);
     const notes = [...(heavy ? [`${heavy} touching the engine's state or records: ×2`] : []), ...(stated ? [`${stated} with a Weight line`] : [])];
     lines.push(`${String(ps.length).padStart(3)} point${ps.length === 1 ? " " : "s"}  ${r.name}${notes.length ? ` (${notes.join("; ")})` : ""}`);
-    if (files) for (const p of ps) lines.push(`      ${p.n}. ${p.title}${weightMark(p) ? ` ${weightMark(p)}` : ""}\n         Files: ${filesOf(p) || "(none)"}`);
+    if (files)
+      for (const p of ps) {
+        lines.push(`      ${p.n}. ${p.title}${weightMark(p) ? ` ${weightMark(p)}` : ""}\n         Files: ${filesOf(p) || "(none)"}`);
+        // Round 62 (the round-60-lock-team-ab-rules report point 2): a path that isn't there, a package alone, a name declared elsewhere.
+        for (const f of filesOf(p) && flagsOf ? flagsOf(filesOf(p)) : []) lines.push(`         ! ${f}`);
+      }
   }
   const weighted = total !== count ? ` (${total} weighted: an engine state or record point counts twice, a **Weight:** line its own)` : "";
   lines.push(`${String(count).padStart(3)} points in all${weighted}: ${total > SPLIT_POINTS ? `more than ${SPLIT_POINTS}, two rounds: split them by the Files lines (node scripts/lead-files.ts --split; --files lists them), one agent each, one writing the backlog and taking about two points fewer (the paperwork), each point committed before the next` : `at most ${SPLIT_POINTS}, one round`} (docs/friction/README.md step 2)`);
@@ -769,6 +808,8 @@ function main(argv: readonly string[]): number {
       fromAdd.set(Number(k), [...(fromAdd.get(Number(k)) ?? []), t]);
     }
     process.stdout.write(carry(text, wanted, Number(values.start ?? 1), values.label ?? basename(file), fromAdd));
+    const flags = fromFlags(text, wanted);
+    if (flags.length) process.stderr.write(`\nFrom lines to fix before outcomes reads them (round 62: a parenthesis is the part carried):\n${flags.map((f) => `  ${f}\n`).join("")}`);
     if (values.lists) {
       const park = values.park !== undefined ? values.park.split(",").map(Number) : [];
       if (park.some((n) => !Number.isInteger(n))) throw new Error("--park takes point numbers: 1,4");
@@ -792,7 +833,7 @@ function main(argv: readonly string[]): number {
     const dir = resolve(ROOT, "docs/friction");
     const files = rest.length ? rest : readdirSync(dir).filter((f) => f.endsWith(".md") && f !== "README.md").sort().map((f) => join(dir, f));
     const reports = files.map((f) => ({ name: basename(f), text: readFileSync(f, "utf8") }));
-    process.stdout.write(`${sizeReport(reports, values.files === true)}\n`);
+    process.stdout.write(`${sizeReport(reports, values.files === true, checkFilesLine)}\n`);
     if (values.split?.length) {
       const split = values.split.map((s): [string, string[]] => {
         const at = s.indexOf("=");

@@ -443,3 +443,10 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   consumption), Stagger and the triggers on the hit event read the first target only, where "each target" may be the
   game's. Each phase changed to each target moves verdicts on the several-targets logs: one measure per phase
   (`--several-targets` first), then snapshots:update.
+
+## Outcome (round 62)
+
+- 1 (`measure --enemy` counts the hold-outs it selects by the enemy fought): carried (2026-12-08-backlog-after-round-62.md point 1)
+- 2 (A totals-only change waits for and pays a whole replay per variant): done (71af6ce, f91b463) but the queue-time estimates of a totals-routed variant (carried: 2026-12-08-backlog-after-round-62.md point 2): agent A: measure: a totals-only variant's entries from the plain tree's check (the totals job); identity test: the two totals checks in --worker's list
+- 3 (A single-threaded job of minutes waits in the main lane behind long suites): done (f74be85): agent B: with-lock: a single job of one thread expected under 10 min runs in the side lane
+- 4 (The views don't print a combo window's opener event): done (19745c0): agent C: The views name a combo window's opening event

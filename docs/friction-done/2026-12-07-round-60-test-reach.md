@@ -99,3 +99,10 @@ base b4e3b2b.
 - ImportGraph's named closure through the barrels answered the reach
   question exactly: planning/ is in no pending log test's closure, though
   @efsim/engine re-exports it.
+
+## Outcome (round 62)
+
+- 1 (Why a test file's key moved is nowhere but in the code): done (f7ffc89): agent A: test-inputs: why each key moved (--changed --why), tests/snapshots read file by file
+- 2 (tests/snapshots is read whole by every test that reads it): done (f7ffc89): agent A: test-inputs: why each key moved (--changed --why), tests/snapshots read file by file
+- 3 (Two walks over the ancestors for kept measure answers): done (50eb276): agent A: answer cache: one walk over the ancestors for kept answers (nearestKeptCommit)
+- 4 (A guard change can't be tried live from its worktree): done (f571b98): agent D: bash-guard: say which copy judged a --check; the header says the hook runs main's

@@ -71,3 +71,9 @@ clause, the variant label, the time-gate counters' table) and the totals-only me
 - test-inputs.ts `--related` named the two test files to run first for each change; holdout-blindness.test.ts
   caught both new measure exports.
 - at-commit `--patch` made the cross-tree probe a two-command experiment.
+
+## Outcome (round 62)
+
+- 1 (Two module instances of @efsim/logs can't share a GameData, which the totals-only worker needs): done (71af6ce) but the queue-time estimates of a totals-routed variant (carried: 2026-12-08-backlog-after-round-62.md point 2): agent A: measure: a totals-only variant's entries from the plain tree's check (the totals job)
+- 2 (Two definitions of "an icon up": the engine's queue and combo-order.ts's): done (5087fd9): agent D: combo-order: count icons by the engine's queue in --fresh too
+- 3 (measure's section printers take their labels as a growing list of optional positional parameters): done (152d000): agent A: measure: each summary section's sides as one record (Sides); offsetLines keeps its positional arguments, since scripts/snapshots.ts calls it

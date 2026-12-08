@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chained, commitMessageFile, commitPathspecs, contentHash, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, zmdlogsView } from "../scripts/bash-guard.ts";
+import { chained, commitMessageFile, commitPathspecs, contentHash, guardCopy, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, zmdlogsView } from "../scripts/bash-guard.ts";
 import { cachedWork, cachedWorkLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
 import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
@@ -312,6 +312,41 @@ describe("scripts/bash-guard.ts", () => {
     expect(hook(true).status).toBe(0);
   });
 
+  // Round 62 (the round-61-teams report point 5): a plain `git merge main` names no hold-out path but its diffstat may.
+  it("refuses a git merge that prints its diffstat, naming --no-stat", () => {
+    expect(refusal("git merge main")).toMatch(/^a git merge that prints its diffstat.*git merge --no-stat/);
+    expect(refusal("git merge --ff-only 75a0885")).toMatch(/git merge that prints its diffstat/);
+    expect(refusal("git status && git merge --stat main")).toMatch(/git merge that prints its diffstat/);
+    expect(refusalText("git status && git merge main", refusal("git status && git merge main") ?? "")).toMatch(/Nothing in this call ran/);
+    expect(refusal("git merge --no-stat main")).toBeUndefined();
+    expect(refusal("git merge -n --ff-only 75a0885")).toBeUndefined();
+    expect(refusal("git merge -qn main")).toBeUndefined();
+    expect(refusal("git merge --abort")).toBeUndefined();
+    expect(refusal("git merge --continue")).toBeUndefined();
+    expect(refusal("git merge-base --is-ancestor a b")).toBeUndefined();
+    // Quoted text is no merge: a commit message or a search pattern.
+    expect(refusal("git commit -m 'refuse a git merge with its stat' -- a.ts")).toBeUndefined();
+    expect(refusal("rg 'git merge main' docs")).toBeUndefined();
+  });
+
+  // Round 62 (the round-61-arcane report point 3): a view reading measure's kept records goes by the logs its module's
+  // `replays` says it still replays, as zmdlogs.ts does: `--all --kept-from <ref>` replays nothing.
+  it("judges a kept-records view by the logs its replays leaves, as the CLI does", async () => {
+    const o = { sub: "resources", replaying: true, all: true, named: 0, cache: true, workers: undefined, env: { EFSIM_NO_TEST_LOCK: "", EFSIM_TEST_LOCK_HELD: "" } };
+    expect(viewLockKind(o)).toBe("single");
+    expect(viewLockKind({ ...o, left: 0 })).toBeNull();
+    expect(viewLockKind({ ...o, left: 10 })).toBeNull();
+    expect(viewLockKind({ ...o, left: 11 })).toBe("single");
+    expect(await viewLogsLeft("resources", ["--all", "--kept-from", "HEAD"])).toBe(0);
+    expect(await viewLogsLeft("gates", ["--all", "--kept-from", "HEAD", "--operator", "Arcane"])).toBe(0);
+    // A view without `replays`, or arguments the CLI's parse refuses: judged by --all.
+    expect(await viewLogsLeft("replay", ["--all"])).toBeUndefined();
+    expect(await viewLogsLeft("resources", ["--all", "--no-such-option"])).toBeUndefined();
+    const hook = (command: string) => spawnSync(process.execPath, [join(import.meta.dirname, "..", "scripts", "bash-guard.ts")], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command } }), encoding: "utf8", env: { ...process.env, EFSIM_TEST_LOCK_HELD: "", EFSIM_NO_TEST_LOCK: "" } });
+    expect(hook("npm run -s efsim -- zmdlogs resources --all --operator Arcane --kept-from HEAD").status).toBe(0);
+    expect(hook("npm run -s efsim -- zmdlogs decisions --all --kept-from HEAD > scratch/x.log").status).toBe(0);
+  });
+
   // Round 50 (the round-49-mismatched-kits report point 4): a cached view's replays past 2 min, refused in the foreground.
   it("refuses a foreground cached view whose uncached logs take more than two minutes, and says its work", () => {
     const kind: Parameters<typeof lockedViewRefusal>[2] = () => null;
@@ -335,5 +370,9 @@ describe("scripts/bash-guard.ts", () => {
     const r = spawnSync(process.execPath, [join(import.meta.dirname, "..", "scripts", "bash-guard.ts"), "--check-file", file], { encoding: "utf8" });
     expect(r.status).toBe(1);
     expect(r.stdout).toMatch(/^refused: a sed insertion/);
+    // Round 62 (the round-60-test-reach report point 4): it names the copy that judged it (the hook runs main's).
+    expect(r.stderr).toMatch(/^bash-guard: judged by (?:this worktree's|the main checkout's) copy/);
+    expect(guardCopy("/repo/scripts/bash-guard.ts", "/repo")).toMatch(/the main checkout's copy .*the one the hook runs/);
+    expect(guardCopy("/repo/.claude/worktrees/a/scripts/bash-guard.ts", "/repo")).toMatch(/this worktree's copy .*the hook runs the main checkout's \(\/repo\/scripts\/bash-guard\.ts\).*from its merge into main/);
   });
 });

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { commandModule, commandSources, exportedDeclarations, mayTouchLine, namedImports, profileSourceFiles, RECORD_PATHS, recordPath } from "../scripts/lead-files.ts";
+import { checkFilesLine, commandModule, commandSources, exportedDeclarations, filesLineFlags, mayTouchLine, namedImports, profileSourceFiles, RECORD_PATHS, recordPath, writerPattern } from "../scripts/lead-files.ts";
 import { execFileSync } from "node:child_process";
 import { changedFunctions, declaredIn, FAMILIES, FAMILY_DIRS, NO_FAMILY, withDefaults, withFamilyMembers, familyCounts, isCode, leadFiles, parseSplit, splitSpans, unclaimedFiles, unheldFamilyFiles } from "../scripts/lead-files.ts";
 import { ROOT } from "./logverdicts.ts";
@@ -17,6 +17,23 @@ describe("lead-files --profile (round 56)", () => {
       { file: "packages/cli/src/cli.ts", ms: 90, functions: ["main"] },
       { file: "packages/engine/src/timeline/situation.ts", ms: 60, functions: ["situationAt", "earliest"] },
     ]);
+  });
+});
+
+// Round 62 (the round-60-lock-team-ab-rules report point 2): "packages/data (the scenario reader)" lived in packages/cli.
+describe("lead-files --files-line", () => {
+  const checkout = {
+    exists: (p: string) => (["packages/data", "packages/logs/src"].includes(p) ? ("dir" as const) : ["scripts/team-ab.ts", "packages/engine/src/timeline/landing.ts", "packages/engine/src/timeline/state.ts", "tests/team-ab.test.ts"].includes(p) ? ("file" as const) : null),
+    declaring: (n: string) => ({ readScenario: ["packages/cli/src/simulate.ts"], runActions: ["packages/engine/src/timeline/actions.ts"], comboWindow: ["packages/engine/src/timeline/resources.ts"], parseRules: ["scripts/team-ab.ts"] })[n] ?? [],
+    mentions: (p: string, n: string) => (p === "scripts/team-ab.ts" && n === "parseRules") || (p.endsWith("state.ts") && n === "comboWindow"),
+  };
+  it("flags a package named alone, a missing path and a name its file never mentions, with the declaring files", () => {
+    expect(filesLineFlags("- **Files:** packages/data (the scenario reader's readScenario), scripts/team-ab.ts (parseRules beside a JSON reader), tests/team-ab.test.ts.", checkout)).toEqual(["packages/data: a package named alone, no file; readScenario is declared in packages/cli/src/simulate.ts"]);
+    expect(filesLineFlags("packages/engine/src/timeline/landing.ts (openCombo's runActions), packages/engine/src/timeline/state.ts (comboWindow), scripts/nope.ts", checkout)).toEqual(["packages/engine/src/timeline/landing.ts: runActions is declared in packages/engine/src/timeline/actions.ts", "scripts/nope.ts: no such file or folder (a new one? say so)"]);
+    // A glob, a folder that isn't a package, a plain lowercase word: no flag.
+    expect(filesLineFlags("packages/logs/src/*.ts (views.ts first), tests/helpers/ (a comparer), scripts/team-ab.ts (the `replays`)", { ...checkout, exists: (p) => (p === "tests/helpers" ? "dir" : checkout.exists(p)) })).toEqual([]);
+    // This checkout: the report's own episode.
+    expect(checkFilesLine("packages/data (readScenario)")).toEqual(["packages/data: a package named alone, no file; readScenario is declared in packages/cli/src/simulate.ts"]);
   });
 });
 
@@ -38,9 +55,21 @@ describe("lead-files --record", () => {
     expect(probe.filter((f) => f.startsWith("packages/cli/"))).toEqual([]);
   });
 
+  // Round 62 (the round-60-records-paperwork report point 1): a brief named landing.ts where actions.ts opens a window.
+  it("lists a state field's writers first, by an assignment's grep", () => {
+    const state = recordPath("state:comboWindow", grep);
+    expect(state.field?.writers).toEqual(expect.arrayContaining(["packages/engine/src/timeline/actions.ts", "packages/engine/src/timeline/casting.ts"]));
+    expect(state.field?.writers).not.toContain("packages/engine/src/timeline/statekey.ts");
+    expect(state.files[0]).toBe(state.field?.writers?.[0]);
+    const re = new RegExp(writerPattern("comboWindow"));
+    for (const w of ["st = { ...st, comboWindow: { ...st.comboWindow } };", "    comboWindow: {},", "return { ...out, comboWindow };", "s.comboWindow[k] = w;"]) expect(re.test(w), w).toBe(true);
+    for (const r of ["  readonly comboWindow: Readonly<Record<string, number>>;", "  comboWindow: (w, env) => w,", "const w = st.comboWindow[key];", "if (s.comboWindow === false) x();"]) expect(re.test(r), r).toBe(false);
+  });
+
   it("adds the files naming a field, and refuses an unknown kind", () => {
     const fake = (p: string, word: boolean) => (word ? [`named:${p}`] : [`decl:${p.slice(0, 12)}`]);
     expect(recordPath("probe:orderAt", fake).field).toEqual({ name: "orderAt", files: ["named:orderAt"] });
+    expect(recordPath("state:comboWindow", fake).field?.writers).toEqual([`decl:${writerPattern("comboWindow").slice(0, 12)}`]);
     expect(() => recordPath("window", fake)).toThrow(/state, probe/);
   });
 });

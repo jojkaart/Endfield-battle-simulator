@@ -14,6 +14,12 @@
 // forbidden form passed to --check as an argument gets the whole call refused by the harness before the guard runs).
 // A refused call runs nothing, its other commands included: the refusal says so for a chained one.
 //
+// The hook runs the main checkout's copy ("$CLAUDE_PROJECT_DIR/scripts/bash-guard.ts"), never a worktree's: a guard
+// change made in a worktree reaches the hook only from its merge into main (round 62, the round-60-test-reach report
+// point 4: a worktree's fix was still refused by the hook around its own `--check`). Try a form against the edited
+// guard with `node scripts/bash-guard.ts --check-file <file>` from the worktree (and tests/edit-guard.test.ts): a
+// `--check` or `--check-file` names on stderr which copy judged it, this worktree's or the main checkout's.
+//
 // It also refuses `git commit -F <file>` while the file still holds HEAD's own message (round 18, round 17's own report
 // point 1: the file-based commit form committed a change under the previous commit's message, the next one written
 // only in the agent's head). One `git log -1` per commit. Round 60 (the round-58-lock-and-test-tools report points 1
@@ -23,6 +29,10 @@
 // each file's content hash) is refused with that command (vitest strips types: a commit passed its tests with three
 // type errors); `--no-verify` lets such a commit through. Two or three `git` calls per commit command.
 //
+// And a `git merge` that prints its diffstat (round 62, the round-61-teams report point 5): the stat lists every file
+// the merge changed, hold-out fixtures among them when the other side touched them, though the command names none. A
+// merge with --no-stat (-n) passes, as do --abort, --continue and --quit (mergeStatRefusal).
+//
 // And a foreground zmdlogs view that takes the test lock (round 48, the round-46-structure report point 4: `zmdlogs
 // decisions --all` waited in the lock's queue behind an identity run until the Bash call timed out at 120 s): a
 // replaying view given --all or more than ten fixtures (packages/cli viewlock.ts viewLockKind) outside the Bash
@@ -30,7 +40,10 @@
 // `efsim … zmdlogs <view>` (or the CLI's main.ts) with --all or many fixture ids loads the CLI's view list. Round 50
 // (the round-49-mismatched-kits report point 4: a foreground `zmdlogs hits --all --json` ran past 600 s): a view that
 // reads the hit-record cache (no lock) is refused too when the logs the cache lacks would take more than viewlock.ts
-// CACHED_FOREGROUND_MINUTES to replay (cachedWork), the estimate in the message.
+// CACHED_FOREGROUND_MINUTES to replay (cachedWork), the estimate in the message. Round 62 (the round-61-arcane report
+// point 3): a view reading measure's kept records (resources, decisions, gates: its module's `replays`) is judged by
+// the logs `replays` says it still replays, as zmdlogs.ts judges it (viewLogsLeft, viewLockKind's `left`), so
+// `--all --kept-from <ref>` or records kept at this code run in the foreground.
 //
 // And the history of tests/slow/pending-costs.json (round 52, the round-50-tools report point 1): the file keys a
 // hold-out by a hash since 12a7f86, but that commit's removed lines and every earlier version name hold-outs beside
@@ -43,8 +56,9 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import { printHelp } from "./usage.ts";
 
 const SAFE = "Write the text with the Write tool into scratch/ and run that file with one plain command (node scratch/x.ts, python3 -I scratch/x.py); text replacements: node scripts/edit.ts <edits file> (its header has the format). CLAUDE.md, \"Worktrees and sub-agents\".";
@@ -91,7 +105,25 @@ export function refusal(command: string): string | undefined {
   if (sedInsertion(command)) return `a sed insertion (a, i or c with a backslash: the harness refuses it as too complex to verify). A line inserted or changed in a file: the Edit tool, or several at once: node scripts/edit.ts <edits file> (its header has the format)`;
   // Backtick substitution anywhere outside single quotes: in a message or a doc's text it runs the span as a command.
   if (liveBacktick(command)) return `a backtick the shell would run as a command (outside single quotes): Markdown code spans in an argument become their command's output. ${SAFE}`;
-  return holdoutRefusal(command);
+  return mergeStatRefusal(command) ?? holdoutRefusal(command);
+}
+
+/**
+ * Why a `git merge` that prints its diffstat is refused, or undefined (round 62, the round-61-teams report point 5: a
+ * plain `git merge main` names no hold-out path, yet its stat lists every file the merge changed, fixtures/holdout/
+ * among them when the other side touched it). A merge with --no-stat (-n) passes, as do --abort, --continue and
+ * --quit, which merge nothing new.
+ */
+export function mergeStatRefusal(command: string): string | undefined {
+  // Quoted text (a commit message, a search pattern) is no merge: each quoted part becomes one placeholder word.
+  const unquoted = command.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, "''");
+  for (const m of unquoted.matchAll(/(?:^|[\s;&|(])git\s+merge(?=\s|$)([^;&|\n]*)/g)) {
+    const words = (m[1] ?? "").trim().split(/\s+/).filter(Boolean);
+    // -n alone or among short flags (-qn).
+    if (words.some((w) => w === "--no-stat" || w === "--abort" || w === "--continue" || w === "--quit" || /^-[a-zA-Z]*n[a-zA-Z]*$/.test(w))) continue;
+    return `a git merge that prints its diffstat (every file the merge changed: fixtures/holdout/ paths too when the other side touched them; CLAUDE.md, the hold-out paragraph). Run it with --no-stat: git merge --no-stat <its other arguments> (git merge --no-stat --ff-only <base>, git merge --no-stat main; or the lead's npm run merge -- <branch>, which prints hold-out paths as a count).`;
+  }
+  return undefined;
 }
 
 /**
@@ -338,17 +370,48 @@ export function lockedViewRefusal(command: string, background: boolean, lockKind
 /** viewlock.ts CACHED_FOREGROUND_MINUTES (not imported: the guard loads the CLI only for a view with --all or many fixtures). */
 const CACHED_MINUTES = 2;
 
-/** The lock a view's run would take, by the CLI's own rule (viewlock.ts viewLockKind, zmdlogs.ts REPLAYING), and a cached view's work: loaded on demand. */
-async function cliLockKind(): Promise<[Parameters<typeof lockedViewRefusal>[2], NonNullable<Parameters<typeof lockedViewRefusal>[3]>]> {
+/**
+ * The logs a view reading measure's kept records would still replay, asked of its module's `replays` as zmdlogs.ts
+ * asks it (round 62, the round-61-arcane report point 3: `resources --all --kept-from <ref>` replays nothing and takes
+ * no lock, yet the guard refused it by --all); undefined for a view without `replays` or arguments the CLI's parse
+ * refuses (the CLI then fails on its own, and the guard judges by --all).
+ */
+export async function viewLogsLeft(sub: string, args: readonly string[]): Promise<number | undefined> {
+  const [{ default: zmdlogs }, { SUBCOMMANDS }, { commandOptions, withDeclaredNegatives }, { GLOBAL_OPTIONS }] = await Promise.all([import("../packages/cli/src/commands/zmdlogs.ts"), import("../packages/cli/src/commands/zmdlogs/index.ts"), import("../packages/cli/src/command.ts"), import("../packages/cli/src/commands/shared.ts")]);
+  const own = SUBCOMMANDS.find((s) => s.name === sub);
+  if (!own?.replays) return undefined;
+  try {
+    const options = commandOptions(zmdlogs, GLOBAL_OPTIONS, sub);
+    const parsed = parseArgs({ args: ["zmdlogs", sub, ...args], allowPositionals: true, allowNegative: true, options, tokens: true });
+    const values = withDeclaredNegatives(parsed.values as Record<string, unknown>, parsed.tokens, options);
+    const named = parsed.positionals.slice(2);
+    // --assume as given (any reading makes these views replay every selected log; its id isn't checked here).
+    const assume = Object.fromEntries(((values["assume"] as string[] | undefined) ?? []).map((a) => [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)]));
+    const given = (values["operator"] as string[] | undefined) ?? [];
+    let operators: string[] = [];
+    if (given.length) {
+      const [{ loadGameData }, { operatorNamed }] = await Promise.all([import("@efsim/data"), import("@efsim/logs")]);
+      const data = loadGameData();
+      operators = given.map((o) => operatorNamed(data, o));
+    }
+    const fixturesFrom = values["fixtures-from"] as string | undefined;
+    return await own.replays({ values, args: named, assume, operators, selection: { named, all: values["all"] === true, ...(fixturesFrom !== undefined ? { fixturesFrom } : {}) } });
+  } catch {
+    return undefined;
+  }
+}
+
+/** The lock a view's run would take, by the CLI's own rule (viewlock.ts viewLockKind with the logs `left` to replay, zmdlogs.ts REPLAYING), and a cached view's work: loaded on demand. */
+async function cliLockKind(left: number | undefined): Promise<[Parameters<typeof lockedViewRefusal>[2], NonNullable<Parameters<typeof lockedViewRefusal>[3]>]> {
   const [{ viewLockKind, cachedWork }, { REPLAYING }] = await Promise.all([import("../packages/cli/src/viewlock.ts"), import("../packages/cli/src/commands/zmdlogs.ts")]);
-  return [(o) => viewLockKind({ ...o, replaying: REPLAYING.has(o.sub) }), (o) => cachedWork(o)];
+  return [(o) => viewLockKind({ ...o, replaying: REPLAYING.has(o.sub), left }), (o) => cachedWork(o)];
 }
 
 /** The locked-view refusal of a command (none when it names no zmdlogs view with --all or many fixtures: the CLI isn't loaded). */
 async function lockedView(command: string, background: boolean): Promise<string | undefined> {
   const v = background ? undefined : zmdlogsView(command);
   if (!v || !(v.args.includes("--all") || namedFixtures(v.args) > 10)) return undefined;
-  const [kind, cached] = await cliLockKind();
+  const [kind, cached] = await cliLockKind(v.args.includes("--help") || v.args.includes("-h") ? undefined : await viewLogsLeft(v.sub, v.args));
   return lockedViewRefusal(command, background, kind, cached);
 }
 
@@ -461,12 +524,26 @@ export function refusalText(command: string, why: string): string {
   return `bash-guard: refused ${why}${chained(command) ? " Nothing in this call ran, its other commands included: run them again, each in a call of its own." : ""}\n`;
 }
 
+/**
+ * Which copy of the guard judged a `--check` (round 62, the round-60-test-reach report point 4): `self`, this file;
+ * `mainRoot`, the main checkout's root (the git common dir's parent), whose copy the hook runs.
+ */
+export function guardCopy(self: string, mainRoot: string | undefined): string {
+  const root = resolve(dirname(self), "..");
+  if (mainRoot === undefined) return `bash-guard: judged by ${self}`;
+  if (resolve(mainRoot) === root) return `bash-guard: judged by the main checkout's copy (${self}), the one the hook runs`;
+  return `bash-guard: judged by this worktree's copy (${self}); the hook runs the main checkout's (${join(mainRoot, "scripts", "bash-guard.ts")}), so a guard edit here reaches the hook only from its merge into main`;
+}
+
 async function main(argv: readonly string[]): Promise<number> {
   if (argv[0] === "--check" || argv[0] === "--check-file") {
     const command = argv[0] === "--check-file" ? readFileSync(argv[1] ?? "", "utf8").replace(/\n$/, "") : argv.slice(1).join(" ");
     // A command checked by hand is judged as a foreground call.
     const why = refusal(command) ?? staleCommit(command, process.cwd()) ?? commitPathsRefusal(command, process.cwd()) ?? pendingCostsRefusal(command, gitHistory(process.cwd())) ?? (await lockedView(command, false));
     process.stdout.write(why ? `refused: ${why}\n` : "ok\n");
+    const self = fileURLToPath(import.meta.url);
+    const common = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: dirname(self), encoding: "utf8" });
+    process.stderr.write(`${guardCopy(self, common.status === 0 ? dirname(common.stdout.trim()) : undefined)}\n`);
     return why ? 1 : 0;
   }
   let input: { tool_name?: string; cwd?: string; tool_input?: { command?: unknown; run_in_background?: unknown } };

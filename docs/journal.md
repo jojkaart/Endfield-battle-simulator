@@ -4,9 +4,67 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 339 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 340 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-08: Friction round 62 agent D: guards, lead-files and the paperwork
+
+Goal: eight tooling points on the bash guard, lead-files and the
+paperwork's tools, behaviour-preserving (base 75a0885), then the round's
+paperwork for all four agents.
+
+- **The guard's copy** (the round-60-test-reach report point 4): the
+  hook runs the main checkout's scripts/bash-guard.ts; `--check` and
+  `--check-file` now say on stderr which copy judged (guardCopy), and
+  the header says how to try an edited guard from a worktree.
+- **Kept-records views** (the round-61-arcane report point 3): the
+  guard asks the view module's own `replays` for the logs it would
+  still replay (viewLogsLeft), as the CLI does, so `resources|decisions|
+  gates --all --kept-from <ref>` runs in the foreground; viewlock.ts
+  viewLockKind takes that count (`left`).
+- **`git merge` with its diffstat** (the round-61-teams report point
+  5): refused unless `--no-stat` (`-n`), `--abort`, `--continue` or
+  `--quit`; setup-worktree's note says `--no-stat --ff-only`.
+- **Files lines** (the round-60-lock-team-ab-rules report point 2):
+  `lead-files --files-line "<line>"` and `friction.ts size --files`
+  flag a missing path, a package named alone, and a mixed-case name its
+  file never mentions while another file declares it.
+- **`--record`'s writers** (the round-60-records-paperwork report point
+  1): a state field's assignments in timeline/ and packages/logs/src
+  come first, STATE_KEY's rule lines left out.
+- **windowOf** (the round-60-records-paperwork report point 2):
+  statekey.ts windowKeyPart (the comboWindow rule's own map) and
+  tests/helpers/state.ts windowOf; kit-arclight compares a window
+  through it, so a new record field on the window breaks no exact test.
+- **carry's From flags** (the round-60-records-paperwork report point
+  3): a From entry naming docs/friction/ or a parenthesis that reads as
+  history is printed on stderr before outcomes misreads it.
+- **One definition of "an icon up"** (the round-60-measure-records
+  report point 2): combo-order's `--fresh` counts through gatesview.ts
+  pressIcons, the engine's iconQueue, as the kept rows do; on 4bfc, 79cc
+  and 1d91 `--fresh` and the kept rows agree (79 presses, 26 with an
+  older icon up), where the old `--fresh` gave 82 and 21.
+
+Checks: `node scripts/identity.ts --base 75a0885` said "Everything
+hashed is the same: a move"; smoke passed once friction.test's fake
+stopped naming a packages/ folder (the source-scan registry took it for
+a scan, ecfda8a); the named related test files passed. After merging main (A, B and C):
+the final `npm run snapshots:update` changed no file ("No log's verdicts
+moved"), and premerge passed (1669 s).
+
+Paperwork: the eight processed reports (seven and round 60's backlog)
+moved to docs/friction-done/ with their outcomes; every point done but
+two, carried in docs/friction/2026-12-08-backlog-after-round-62.md:
+`measure --enemy`'s hold-out count (the owner's decision) and A's
+queue-time estimates of a totals-routed variant. measure's offsetLines
+keeps its positional arguments (scripts/snapshots.ts calls it), noted
+in the outcome, not carried. The round summary is
+docs/friction-done/2026-12-08-round-62.md; the round's three reports of
+A, B and C stay in docs/friction/ for the next round. The tests.md
+counters table now says the two counts share one definition.
+
+The CLAUDE.md lines are in docs/for-the-lead/round-62-d.md.
 
 ## 2026-12-08: Round 62 agent C: the log views and kit checks
 
@@ -360,30 +418,3 @@ verdicts moved.
 
 CLAUDE.md lines: docs/for-the-lead/round-60-c.md. Report:
 docs/friction/2026-12-07-round-60-test-reach.md.
-
-## 2026-12-07: Round 60 agent B: the lock, team-ab and rules lists
-
-Goal: friction round 60's theme of comparing teams and rules lists and of jobs at fixed code (base b4e3b2b).
-
-Done, a commit each:
-- team-ab: identity and seeds in one short ticket for the default teams (the round-59-combo-windows report point 2),
-  and a paired change ± se row per start plus the objective across starts (the round-59-rule-driver report point 1),
-  from `efsim rules --per-seed`; a base without that option gets no paired rows, said on stderr.
-- with-lock `--at`: the command's files checked at queue time: a git-ignored one copied into the copy, one the commit
-  lacks refused before the queue, one that differs said, an absolute script path refused (the round-59-rule-driver
-  report point 2 and the round-59-cooldowns report point 5, one fix).
-- `efsim simulate|repair <ref>:<path>`: a scenario at a commit, its builds from the same commit under
-  scratch/at-files/ (the round-57-teams report point 6).
-- Fixed-shape rules lists for tests, tests/helpers/rule-lists.ts (the round-57-teams report point 5).
-- The searches' `--out` and `efsim rules --format` in the examples' form; the guided search flags a never-fired rule
-  and leaves it out of `--out` when every run is the same without it; a round's estimate on stderr (the
-  round-57-teams report point 2).
-- `efsim rules <scenario> <a> <b>…` (or a folder, `--priorities`): several lists on common seeds and both starts in
-  one table, with the engine's rulesFight (the round-57-teams report point 1).
-
-Decisions: the per-seed numbers go through a prose line, not a JSON output, to keep the change small; my own report's
-point 1 asks for `efsim rules --json`. Point 1's third suggestion (single-threaded jobs of minutes in the side lane)
-is left: `--kind short` already is that lane, and changing which kinds share it is a scheduling decision of its own.
-
-Checks: identity against b4e3b2b the same (0 of 100 development logs, 0 of 29 hold-outs), team-ab unchanged,
-snapshots:update "No log's verdicts moved", nothing written. CLAUDE.md lines: docs/for-the-lead/round-60-b.md.

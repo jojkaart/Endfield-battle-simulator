@@ -46,6 +46,19 @@ interface KeyEnv {
   readonly amounts?: boolean;
 }
 
+/** A combo window's record fields: for the views, never read by the fight (by: the opening trigger, event: the battle event behind it, forced: opened for a press that found it shut). */
+export const WINDOW_RECORD_FIELDS = ["by", "event", "forced"] as const;
+
+/**
+ * A combo window's entry without its record fields (WINDOW_RECORD_FIELDS): the part STATE_KEY's comboWindow rule keys,
+ * and the part a test compares (tests/helpers/state.ts windowOf; round 62, the round-60-records-paperwork report
+ * point 2: an exact `toEqual` on a window broke when `event` was added, found only by smoke).
+ */
+export function windowKeyPart<W extends TimelineState["comboWindow"][string]>(w: W): Omit<W, (typeof WINDOW_RECORD_FIELDS)[number]> {
+  const { by: _by, event: _event, forced: _forced, ...x } = w;
+  return x;
+}
+
 /** What the key needs of the scenario (stateKeyer: once per search). */
 export interface ScenarioKeyFacts {
   /** Combo window keys a follow-up combo reads even after the window ended (castSkill reads a follow-up's window count unchecked). */
@@ -173,7 +186,7 @@ const STATE_KEY: KeyRules<TimelineState> = {
   // Read through windowOpen (`until < frame`: closed) or with `until >= frame`, but a follow-up combo's count (endedWindowsRead).
   // Its `by` (the opening trigger's id), `event` (the battle event behind it, WindowOpener) and `forced` are records
   // for the views: nothing in the fight reads them.
-  comboWindow: (w, env) => Object.fromEntries(Object.entries(entries(w, (x, k) => x.until >= env.frame || env.scenario.endedWindowsRead.has(k))).map(([k, { by: _by, event: _event, forced: _forced, ...x }]) => [k, x])),
+  comboWindow: (w, env) => Object.fromEntries(Object.entries(entries(w, (x, k) => x.until >= env.frame || env.scenario.endedWindowsRead.has(k))).map(([k, x]) => [k, windowKeyPart(x)])),
   // Read by any later `element: "window"` application, however long ago it was set.
   comboTrigger: true,
   windowEvents: "a statistic (a replayed fight's combo window events, for the log replay's views; absent in a simulation): nothing in the fight reads it",

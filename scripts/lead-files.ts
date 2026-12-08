@@ -53,14 +53,22 @@
 //              declaration, its readers, TimelineScenario); `scheduled`, a field of a scheduled item (PendingHit, …)
 //              or of ActiveBuff (its record, its SCHEDULED_KEY or BUFF_KEY rule in timeline/statekey.ts, round 56:
 //              the round-55-laevatain report point 2); each step's file found by its declaration, so a module
-//              move keeps it right. With `:<field>`, the files that name the field now too. Ends with the line a brief
-//              lists whole (or as "may touch with a note")
+//              move keeps it right. With `:<field>`, the files that name the field now too, and for `state` and
+//              `scheduled` first the files that write it (an assignment's grep, writerPattern, under the timeline and
+//              packages/logs/src; round 62, the round-60-records-paperwork report point 1: a brief named landing.ts
+//              where actions.ts runActions opens a window). Ends with the line a brief lists whole (or as "may touch
+//              with a note"), the writers first
 //   --profile <file.cpuprofile|dir>   (no terms needed) a speed lead's files: the source files of the profile's top
 //              --top inclusive functions (scripts/profile.ts summarize: node --cpu-prof's output, or profile.ts's own
 //              scratch/profile/<time>/tree), each with its family, its seconds and its functions; with --split, whose
 //              file each is or that no agent holds it, and the brief's line (round 56, the round-55-rule-driver report
 //              point 4: the profile's next cost, situationAt, sat in timeline/situation.ts, which neither the brief's
 //              files nor its "may touch" list named: a speed brief's files are its profile's, not its words' history)
+//   --files-line <text>   (repeatable; no terms needed) a report point's Files line checked against the checkout: a
+//              path that doesn't exist, a package named alone, an identifier of an entry's parenthesis its file doesn't
+//              declare, each with the files that declare it (filesLineFlags; round 62, the round-60-lock-team-ab-rules
+//              report point 2: "packages/data (the scenario reader)" lives in packages/cli/src/simulate.ts);
+//              `node scripts/friction.ts size --files` prints the same flags under each point's Files line
 // Each term also gets a line by family (FAMILIES: the replay's facts, the placement, the check, the holds, the views,
 // the timeline): how many of its earlier commits touched each (round 24, the combo-openers report point 3: a lead
 // briefed as a placement lead was fixed in the replay's makeCast, and the brief's files missed it).
@@ -430,16 +438,107 @@ export const RECORD_PATHS: Readonly<Record<string, { readonly about: string; rea
 
 /**
  * `--record <kind>[:<field>]`'s steps with their files: `grep(pattern, words)` lists the packages files matching a
- * git grep -E pattern (or naming a word, `words`). Unknown kinds throw with the known ones.
+ * git grep -E pattern (or naming a word, `words`). Unknown kinds throw with the known ones. A `state` or `scheduled`
+ * field's writers come first (round 62, the round-60-records-paperwork report point 1: a brief named landing.ts as
+ * where a window opens, and actions.ts runActions writes comboWindow): the engine's and the logs' files that assign it
+ * (writerPattern), then the steps, then the files naming it.
  */
-export function recordPath(spec: string, grep: (pattern: string, word: boolean, under?: readonly string[]) => readonly string[]): { readonly about: string; readonly steps: readonly { readonly what: string; readonly files: readonly string[] }[]; readonly field?: { readonly name: string; readonly files: readonly string[] }; readonly files: readonly string[] } {
+export function recordPath(spec: string, grep: (pattern: string, word: boolean, under?: readonly string[]) => readonly string[]): { readonly about: string; readonly steps: readonly { readonly what: string; readonly files: readonly string[] }[]; readonly field?: { readonly name: string; readonly files: readonly string[]; readonly writers?: readonly string[] }; readonly files: readonly string[] } {
   const [kind, name] = spec.split(":", 2) as [string, string | undefined];
   const path = RECORD_PATHS[kind];
   if (!path) throw new Error(`lead-files --record ${spec}: no record kind ${kind} (${Object.keys(RECORD_PATHS).join(", ")})`);
   const steps = path.steps.map((s) => ({ what: s.what, files: s.test ? [s.test] : s.decl ? grep(s.decl, false) : s.readers ? grep(s.readers, false, s.under) : [] }));
-  const field = name ? { name, files: grep(name, true) } : undefined;
-  const files = [...new Set([...steps.flatMap((s) => s.files), ...(field?.files ?? [])])];
+  const writers = name && kind !== "probe" ? grep(writerPattern(name), false, WRITER_DIRS) : undefined;
+  const field = name ? { name, files: grep(name, true), ...(writers ? { writers } : {}) } : undefined;
+  const files = [...new Set([...(writers ?? []), ...steps.flatMap((s) => s.files), ...(field?.files ?? [])])];
   return { about: path.about, steps, ...(field ? { field } : {}), files };
+}
+
+/** Where a state or scheduled field's writers are looked for: the timeline and the log replay (planning's probes write copies). */
+export const WRITER_DIRS = ["packages/engine/src/timeline", "packages/logs/src"] as const;
+
+/**
+ * A git grep -E pattern for the lines that write a record field: a spread with it (`{ ...st, field: …}`, its
+ * shorthand `{ ...out, field }`), an initial record's line (`  field: {},`), an assignment (`.field =`, `.field[k] =`).
+ */
+export function writerPattern(field: string): string {
+  const f = field.replace(/\$/g, "\\$");
+  return [`\\.\\.\\.[A-Za-z_$][A-Za-z0-9_$.]*,[^}]*\\b${f}\\s*[:,}]`, `^\\s*${f}\\s*:\\s*[^ (]`, `\\.${f}(\\[[^]]*\\])?\\s*=[^=>]`].join("|");
+}
+
+/**
+ * A report's Files line checked against the checkout (round 62, the round-60-lock-team-ab-rules report point 2: a
+ * Files line put "the scenario reader" in packages/data, and it lives in packages/cli/src/simulate.ts): per entry (a
+ * path, then its parenthesis), a path that doesn't exist (a glob aside), a package named alone, and each name of its
+ * parenthesis the named file never mentions while another file declares it, with the files that do (a field the
+ * file holds is mentioned there: no flag). `exists(path)` says "file", "dir" or null; `declaring(name)` lists the code
+ * files declaring a name; `mentions(path, name)` whether a file names it at all.
+ */
+export interface FilesLineCheckout {
+  readonly exists: (path: string) => "file" | "dir" | null;
+  readonly declaring: (name: string) => readonly string[];
+  readonly mentions: (path: string, name: string) => boolean;
+}
+
+export function filesLineFlags(line: string, { exists, declaring, mentions }: FilesLineCheckout): string[] {
+  const entries: string[] = [];
+  let depth = 0;
+  let cur = "";
+  for (const c of line.replace(/^\s*-?\s*\*\*(?:Files|Needs):\*\*\s*/, "")) {
+    if (c === "(") depth++;
+    else if (c === ")") depth = Math.max(0, depth - 1);
+    if ((c === "," || c === ";") && depth === 0) {
+      entries.push(cur);
+      cur = "";
+    } else cur += c;
+  }
+  entries.push(cur);
+  const flags: string[] = [];
+  for (const raw of entries) {
+    const entry = raw.trim().replace(/\.$/, "");
+    const path = /^`?((?:packages|scripts|tests|docs)\/[\w./@-]*)`?/.exec(entry)?.[1]?.replace(/\/$/, "");
+    if (!path || /^\/?[*?[]/.test(entry.slice(entry.indexOf(path) + path.length))) continue;
+    const kind = exists(path);
+    // A name: a camelCase, PascalCase or CONST_CASE word (a plain lowercase word, `replays`, is too common to place).
+    const words = [...new Set([...entry.slice(entry.indexOf(path) + path.length).matchAll(/\b([a-z]+[A-Z][\w$]*|[A-Z][a-z]+[A-Z][\w$]*|[A-Z]{2,}_[A-Z_]+)\b/g)].map((m) => m[1] as string))];
+    const where = (w: string) => {
+      const d = declaring(w);
+      return `${w} is declared in ${d.length ? d.slice(0, 3).join(", ") + (d.length > 3 ? `, … ${d.length - 3} more` : "") : "no code file (a new name?)"}`;
+    };
+    if (kind === null) flags.push(`${path}: no such file or folder (a new one? say so)${words.length ? `; ${words.map(where).join("; ")}` : ""}`);
+    else if (kind === "dir") {
+      // A folder of a package names no file (scripts/measure-jobs/, tests/helpers/ are fine: their files are few and alike).
+      if (!/^packages\/[^/]+(?:\/src)?$/.test(path)) continue;
+      flags.push(`${path}: a package named alone, no file${words.length ? `; ${words.map(where).join("; ")}` : ": name the files (lead-files --command, --record, or a grep for the function)"}`);
+    } else if (path.endsWith(".ts")) {
+      const elsewhere = words.filter((w) => !mentions(path, w) && declaring(w).length > 0);
+      if (elsewhere.length) flags.push(`${path}: ${elsewhere.map(where).join("; ")}`);
+    }
+  }
+  return flags;
+}
+
+/** The code files (packages/, scripts/) declaring a name at their top level or as an exported member: git grep -E. */
+export function declaringFiles(name: string): string[] {
+  if (!/^[A-Za-z_$][\w$]*$/.test(name)) return [];
+  const pattern = `^\\s*(export\\s+)?(declare\\s+)?(default\\s+)?(async\\s+)?(function\\*?|const|let|class|interface|type|enum)\\s+${name.replace(/\$/g, "\\$")}\\b`;
+  const r = spawnSync("git", ["grep", "-l", "-E", "-e", pattern, "--", "packages", "scripts"], { cwd: ROOT, encoding: "utf8" });
+  return (r.stdout ?? "").split("\n").filter((f) => f.endsWith(".ts")).sort();
+}
+
+/** filesLineFlags over this checkout. */
+export function checkFilesLine(line: string): string[] {
+  const exists = (p: string): "file" | "dir" | null => {
+    if (!existsSync(join(ROOT, p))) return null;
+    try {
+      readdirSync(join(ROOT, p));
+      return "dir";
+    } catch {
+      return "file";
+    }
+  };
+  const mentions = (p: string, name: string) => new RegExp(`\\b${name.replace(/\$/g, "\\$")}\\b`).test(readFileSync(join(ROOT, p), "utf8"));
+  return filesLineFlags(line, { exists, declaring: declaringFiles, mentions });
 }
 
 /** recordPath's grep over this checkout's packages (git grep -l, -E or -w). */
@@ -450,8 +549,17 @@ function packagesGrep(pattern: string, word: boolean, under: readonly string[] =
 
 function main(argv: string[]): number {
   if (printHelp(argv, import.meta.url)) return 0;
-  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { ref: { type: "string", default: "main" }, commits: { type: "string", default: "400" }, top: { type: "string", default: "12" }, family: { type: "string" }, split: { type: "string", multiple: true, default: [] }, functions: { type: "boolean", default: false }, command: { type: "string", multiple: true, default: [] }, record: { type: "string", multiple: true, default: [] }, profile: { type: "string" } } });
+  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { ref: { type: "string", default: "main" }, commits: { type: "string", default: "400" }, top: { type: "string", default: "12" }, family: { type: "string" }, split: { type: "string", multiple: true, default: [] }, functions: { type: "boolean", default: false }, command: { type: "string", multiple: true, default: [] }, record: { type: "string", multiple: true, default: [] }, profile: { type: "string" }, "files-line": { type: "string", multiple: true, default: [] } } });
   const split = values.split.map(parseSplit);
+  if (values["files-line"].length) {
+    for (const line of values["files-line"]) {
+      const flags = checkFilesLine(line);
+      process.stdout.write(`--files-line ${line}\n${flags.length ? flags.map((f) => `  ! ${f}\n`).join("") : "  every path exists, and every named identifier is its file's\n"}`);
+    }
+    if (!positionals.length && !values.command.length && !values.record.length && values.profile === undefined) return 0;
+  }
+  // A package named alone in a split holds no file: the agent's list matches nothing (round 62).
+  for (const s of split) for (const f of s.files) if (/^packages\/[^/]+(?:\/src)?\/?$/.test(f)) process.stderr.write(`lead-files: --split ${s.agent}=${f}: a package named alone holds no file of the split; name its files\n`);
   if (values.profile !== undefined) {
     const files = profileFiles(values.profile);
     const s = summarize(files.map(readProfile));
@@ -468,6 +576,7 @@ function main(argv: string[]): number {
     for (const spec of values.record) {
       const r = recordPath(spec, packagesGrep);
       process.stdout.write(`--record ${spec}: ${r.about}; the files it passes through on its way to a view:\n`);
+      if (r.field?.writers) process.stdout.write(`  the files that write ${r.field.name} (first: where the record is made; an assignment's grep under ${WRITER_DIRS.join(", ")}): ${r.field.writers.length ? r.field.writers.join(", ") : "none (a new field: the point names its writer)"}\n`);
       for (const s of r.steps) process.stdout.write(`  ${s.what}: ${s.files.length ? s.files.join(", ") : "(none found: its declaration moved? see RECORD_PATHS)"}\n`);
       if (r.field) process.stdout.write(`  the files naming ${r.field.name} now: ${r.field.files.length ? r.field.files.join(", ") : "none (a new field)"}\n`);
       process.stdout.write(`For the brief (the agent building the record holds these, or each is "may touch with a note"; the view's own module beside them): ${r.files.map((f) => f.replace(/^packages\//, "")).join(", ")}\n`);

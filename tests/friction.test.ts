@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { agentMap, agentsOf, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, mergeAgent, subjectOf, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
+import { agentMap, agentsOf, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, fromFlags, mergeAgent, subjectOf, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
 
 const report = ["# A report (2026-11-23)", "", "Task: x.", "", "## 1. First thing.", "", "- **What happened:** a.", "- **From:** round 4.", "", "## 2. Second", "- **What happened:** b.", "", "## What worked well", "", "Fine."].join("\n");
 
@@ -134,6 +134,17 @@ describe("friction.ts: a point carried whole, a source added, an entry closed in
     expect(() => pairsOf(["nothing"], "--close-part")).toThrow(/takes <key>=<text>/);
   });
 
+  // Round 62 (the round-60-records-paperwork report point 3): "(round 58's findings above)" read as a carried part.
+  it("flags a carried From entry naming docs/friction/ or a parenthesis that reads as history", () => {
+    const backlog = ["## 1. A", "- **From:** docs/friction/2026-12-07-round-58-records-views.md point 2 (round 58's findings", "  above); backlog after round 58, point 3.", "## 2. B", "- **From:** 2026-12-05-round-46-measure.md points 1 (its count) and 3 (see the journal); x.md point 4 (carried whole: the view).", "## 3. C", "- **From:** docs/friction/y.md point 1."].join("\n");
+    const flags = fromFlags(backlog, [1, 2]);
+    expect(flags).toHaveLength(3);
+    expect(flags[0]).toMatch(/^point 1: "docs\/friction\/2026-12-07-round-58-records-views\.md point 2 \(round 58's findings above\)" names a report under docs\/friction\//);
+    expect(flags[1]).toMatch(/^point 1: "\(round 58's findings above\)" after point 2 reads as history/);
+    expect(flags[2]).toMatch(/^point 2: "\(see the journal\)" after point 3 reads as history/);
+    expect(fromFlags(backlog, [])).toEqual([]);
+  });
+
   it("--close-part appends a wrapped sentence to one accuracy entry, which stays", () => {
     const backlog = ["## Needs an accuracy or search task (not friction work)", "", "- **Holds per stretch** (round 12): one problem", "  over the fight.", "- **Arcane's bursts** (kit-buff leads): the table.", ""].join("\n");
     const sentence = `Closed in part by round 27, abc123: ${"word ".repeat(40).trim()}.`;
@@ -250,6 +261,10 @@ describe("friction.ts size", () => {
     expect(out3).toContain("  3 points in all (5 weighted: an engine state or record point counts twice, a **Weight:** line its own)");
     const split = splitReport([{ name: "2026-12-06-round-9-w.md", text: stated }], [["A", ["w.1"]]]);
     expect(split.text).toContain("A: 3 weighted point(s) (at most 12): round-9-w 1 (×3)");
+    // Round 62 (the round-60-lock-team-ab-rules report point 2): --files prints each Files line's flags under it.
+    const flagged = sizeReport([{ name: "r.md", text: wrapped }], true, (l) => (l.startsWith("packages/logs.") ? ["packages/logs: a package named alone"] : []));
+    expect(flagged).toContain("      2. B\n         Files: packages/logs.\n         ! packages/logs: a package named alone");
+    expect(flagged).not.toContain("1. A\n         Files: scripts/a.ts, scripts/b.ts.\n         !");
   });
 
   // Round 54 (the round-52-views-records report point 4): a split's weighted total per agent, refused over the ceiling.

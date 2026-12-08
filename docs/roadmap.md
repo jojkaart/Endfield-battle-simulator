@@ -54,18 +54,18 @@ only where it hides such a mechanism.
   runs), its cues, SP levels, triggers and situations since round 57
   (rules.md "Speed, round 57"); what is left is the simulation itself
   (advance, landHit: about 45% of a run), the next speed lead.
-- **Friction rounds** ([friction/](friction/README.md)): rounds up to 60
-  done (round 60, 2026-12-08, four agents: A: kept records' commit,
-  combo-order and decisions from kept answers, entryOfCheck; B: `efsim
-  rules` over several lists, team-ab's one ticket and paired error,
-  with-lock `--at`'s own files; C: the guard's commit checks, smoke from
-  the nearest kept ancestor and `--examples --assume`, lint:changed's
-  scan registry; D: drafted outcomes and `friction.ts summary`, `gamedata
-  who` by number, the combo window's opener event); the backlog
-  ([2026-12-08-backlog-after-round-60.md](friction/2026-12-08-backlog-after-round-60.md):
-  four points, `measure --enemy`'s hold-out count the owner's, the
-  totals-only job (its seam done), single jobs in the side lane, the
-  views printing a window's opener); its accuracy list
+- **Friction rounds** ([friction/](friction/README.md)): rounds up to 62
+  done (round 62, 2026-12-08, four agents: A: the totals job,
+  `--with-named-tests`, test-inputs `--changed --why`; B: `rules
+  --variant` and `--json`, the guided search's confirmation, single jobs
+  in the side lane; C: `totals --by event`, `followups --json`, the
+  views' opener event; D: the guard's copy, kept-records views and `git
+  merge --no-stat`, `lead-files --files-line`, one definition of "an
+  icon up"); the backlog
+  ([2026-12-08-backlog-after-round-62.md](friction/2026-12-08-backlog-after-round-62.md):
+  two points, `measure --enemy`'s hold-out count the owner's, the
+  queue-time estimates of a totals-routed variant) and round 62's three
+  reports are the next round's; its accuracy list
   adds the landing phases that read only the first target, a tail cut whose cast's own
   actions run on and one rule for what a jump skips (Laevatain),
   Typhoeus's slot-named cast events read by slot,

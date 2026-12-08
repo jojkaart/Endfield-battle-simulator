@@ -62,3 +62,10 @@ the command's files.
 - `efsim rules --format` turned out to reproduce three of the four example files byte for byte, which made the
   writer's test a plain equality on the Kay file.
 - `npm run lint:changed` caught a no-useless-assignment before commit.
+
+## Outcome (round 62)
+
+- 1 (team-ab pairs two trees by parsing `efsim rules`' prose, so a base before this round gets no paired rows): done (0158dc5): agent B: rules --json: the report as a record; team-ab reads it where a tree has it
+- 2 (The point's Files line named a scenario reader in packages/data that lives in packages/cli): done (3bb1968): agent D: lead-files: check a report's Files line against the checkout
+- 3 (A command can't say "at least n arguments"): done (4739d68): agent B: CLI: need(n, { atLeast: true }) for a command taking n or more arguments
+- 4 (A locked script's queue path has no test seam): done (8e71d8f): agent B: team-ab: the queue path's lock, snapshot and stdout as a parameter (LockedDeps)

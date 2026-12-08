@@ -19,7 +19,12 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    doing. More than about 15 numbered points (the reports' and the
    backlog's, the lead's own themes counted too) are two rounds: `node
    scripts/friction.ts size` counts them (`--files`: each point's Files
-   line), and the lead splits them by the reports' **Files:** lines (`node
+   line, with a `!` line under it where a path isn't there, a package is
+   named alone, or a name of its parenthesis lives in another file, with
+   the file that declares it: round 62, the round-60-lock-team-ab-rules
+   report point 2, a scenario reader put in packages/data; `node
+   scripts/lead-files.ts --files-line "<line>"` checks one), and the lead
+   checks each flag before a brief copies the line, then splits them by the reports' **Files:** lines (`node
    scripts/lead-files.ts --split`), one agent each, one of them writing the
    backlog and the other's carried points going into it on merge (round
    34, round 33's own report point 1: seven reports and a backlog ran one
@@ -37,7 +42,12 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    --record state[:<field>]` (a TimelineState field) or `--record
    probe[:<field>]` (a ReplayProbe field) prints them (round 52, the
    round-50-views-records report point 1: two such points were carried
-   after reading the code, their files given to nobody). The agent writing the
+   after reading the code, their files given to nobody). The brief pastes
+   that output as its file list, not the report's Files line, so the
+   record's writers are in it too: with a field, `--record` names the
+   files that write it first (round 62, the round-60-records-paperwork
+   report point 1: a brief named landing.ts as where a window opens, and
+   actions.ts runActions writes comboWindow). The agent writing the
    backlog takes about two points fewer than the other: the paperwork
    (carry, both agents' outcomes, the summary, the journal, the roadmap,
    the final snapshots and premerge) costs about two points of its own
@@ -93,7 +103,10 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    then merges main once. The new backlog first,
    `node scripts/friction.ts carry <backlog.md> <n,…> --start <k> --label
    "<name>,"` (the points carried into it, renumbered, their **From:**
-   lines extended; `--lists [--park <n,…>] [--drop <text>]…` also prints
+   lines extended; on stderr each carried From entry `outcomes` would
+   misread, a report path under docs/friction/ or a parenthesis that reads
+   as history, which is fixed in the new backlog before outcomes runs,
+   round 62; `--lists [--park <n,…>] [--drop <text>]…` also prints
    its Parked section with the newly parked points on top and its
    accuracy list without the closed or dropped entries, round 17; an
    accuracy entry whose case a test pins names that test, so its fix
