@@ -83,7 +83,10 @@ describe("zmdlogs clock --by-damage", () => {
     const text = damageClockView(data, devFixtures({ ids: ["9a80"] }), "chr_0028_wulfa:combo_crit", { verbose: true });
     // From 7.30 s: the 7.81 s sequence 2's late path (logcasts.ts skipNeeds, round 49: its perfect start 6.84 s came
     // before sequence 1's ring).
-    expect(text).toMatch(/^ +7\.30–[\d.]+: last on 24\.99, first off 25\.37, late \+[\d.]+, early \+[\d.]+ \(\d+ on, \d+ off\)$/m);
+    // Each bracket names the holder's cast it belongs to (the round-61-arcane report point 4): the claw mark tick's
+    // trigger last on, her next combo first off.
+    expect(text).toMatch(/^ +7\.30–[\d.]+: last on 24\.99 \(trigger razor_clawmark_tick\), first off 25\.37 \(combo combo_2_skill\), late \+[\d.]+, early \+[\d.]+ \(\d+ on, \d+ off\)$/m);
     expect(text).toMatch(/^ {6}24\.99 \S+ logged \d+: with it \d+, without \d+ → on$/m);
+    expect(text).toMatch(/^ {2}first off by the holder's cast kind: combo 1 /m);
   });
 });
