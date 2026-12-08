@@ -126,7 +126,8 @@ export type TriggerOn =
    * `skills`: only these skills' hits; `decorations`: only landings with any
    * of these; `reaction`: only hits computed as a reaction or burst, or only
    * others; `crit`: only hits that crit, or only others (with expected crits
-   * no hit counts as one: crit effects need rolled crits).
+   * no hit counts as one: crit effects need rolled crits, which a simulation
+   * of the expected value plays: timeline/context.ts simulationCritMode).
    */
   | { readonly event: "hit"; readonly kinds?: readonly (SkillType | "none")[]; readonly elements?: readonly Element[]; readonly finalStrike?: boolean; readonly skills?: readonly string[]; readonly decorations?: readonly HitDecoration[]; readonly reaction?: boolean; readonly crit?: boolean }
   /**

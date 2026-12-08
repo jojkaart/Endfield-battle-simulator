@@ -10,6 +10,7 @@ import { computeStats, DEFAULT_STAT_OPTIONS, foodOf, skillLevel, skillParam, typ
 import { ARTS_ELEMENTS } from "../status.ts";
 import { fightModifiers } from "../stage.ts";
 import type { ArtsElement } from "../reactions.ts";
+import type { CritMode } from "../damage.ts";
 import { FPS } from "../units.ts";
 import type { EnemyAction, TimelineContext, TimelineScenario } from "./state.ts";
 import { DIVE, DODGE, JUMP } from "./rules.ts";
@@ -96,6 +97,34 @@ function underReadings(data: GameData, kit: OperatorKit, assume: Readonly<Record
   return { ...kit, skills, triggers };
 }
 
+/**
+ * The team's kit triggers (own or worn) that listen to crits (`on: {event: hit, crit}`), as "operator: trigger IDs"
+ * per operator. With expected crits no hit counts as a crit (design/damage.md "Crit modes"), so they never fire.
+ * Round 66 (the round-65-unaided-friction report point 2): moved here from planning/search.ts with simulationCritMode.
+ */
+export function critTriggers(data: GameData, scenario: Omit<TimelineScenario, "rotation">): string[] {
+  const ctx = createContext(data, { ...scenario, rotation: [] });
+  return scenario.team.flatMap((b) => {
+    const ids = (ctx.kits.get(b.operator)?.triggers ?? []).filter((t) => t.on.event === "hit" && t.on.crit !== undefined).map((t) => t.id);
+    return ids.length ? [`${data.operators[b.operator]?.name ?? b.operator}: ${ids.join(", ")}`] : [];
+  });
+}
+
+/**
+ * The crit mode a simulation plays a scenario in: its own, except `expected` with crit-triggered effects in the team
+ * (critTriggers), which never fire with expected crits (no hit counts as one: a crit-triggered gear set's layers, MI
+ * Security's ATK, are never built): then rolled, so its battles are seeded ones in which they do (batch 4 T3). Every
+ * search plays it (planning/search.ts searchCritMode, the same function), and so does a scenario built outside planning/
+ * that means "the expected value of the fight" (the unaided check, packages/logs unaided.ts). Round 66, the
+ * round-65-unaided-friction report point 2: the rule lived in planning/ only, and a new view's `crit: "expected"`
+ * lost Yvonne's five MI Security layers without a word; createContext now notes it (TimelineContext.mutedCritTriggers,
+ * TimelineResult.mutedCritTriggers).
+ */
+export function simulationCritMode(data: GameData, scenario: Omit<TimelineScenario, "rotation">): CritMode {
+  const crit = scenario.options.crit;
+  return crit === "expected" && critTriggers(data, scenario).length > 0 ? "rolled" : crit;
+}
+
 export function createContext(raw: GameData, scenario: TimelineScenario): TimelineContext {
   if (scenario.team.length === 0 || scenario.team.length > 4) throw new EngineError("a team has 1–4 operators");
   checkReadings(raw, scenario.options.assume);
@@ -137,6 +166,7 @@ export function createContext(raw: GameData, scenario: TimelineScenario): Timeli
     data, scenario, builds, panels, modifiers, kits, beforeDamage, enemy, burstDelayFrames: delays as Record<ArtsElement, number>, ownWindows,
     ...(foodEnds.size ? { foodEnds } : {}),
     ...(critListeners.length ? { critListeners } : {}),
+    ...(critListeners.length && scenario.options.crit === "expected" && !scenario.loggedCrits && !scenario.replayed ? { mutedCritTriggers: critListeners.map(({ owner, trigger }) => `${owner}:${trigger.id}`) } : {}),
     ...(scenario.loggedCrits ? { loggedCrits: loggedCritsByKey(scenario.loggedCrits), loggedCritRefs: new Map(scenario.loggedCrits.flatMap((x) => (x.ref !== undefined ? [[x.ref, x.crit] as const] : []))) } : {}),
     ...(scenario.pairedCrits?.length ? { pairedCrits: pairedCritsByKey(scenario.pairedCrits) } : {}),
     ...(scenario.loggedCrits || scenario.replayed ? { replayed: true as const } : {}),

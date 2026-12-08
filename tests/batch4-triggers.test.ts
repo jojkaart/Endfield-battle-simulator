@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import {
-  advance, apply, buffReach, computeStats, createContext, critTriggers, eventMatches, FPS, init, randomOutcomes, searchCritMode, searchRotation, test as judge,
+  advance, apply, buffReach, computeStats, createContext, critTriggers, eventMatches, FPS, init, randomOutcomes, searchCritMode, searchRotation, simulate, simulationCritMode, test as judge,
   type BattleEvent, type Build, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import { buffTagFilter, loadGameData, triggerOn, withCategories } from "@efsim/data";
@@ -161,6 +161,21 @@ describe("T3: crit-triggered effects are random outcomes", () => {
     expect(searchCritMode(g, sc("expected"))).toBe("rolled");
     expect(searchCritMode(data, sc("expected"))).toBe("expected");
     expect(searchCritMode(g, sc("always"))).toBe("always");
+  });
+
+  // Round 66 (the round-65-unaided-friction report point 2): the rule is the core's, and a fight in which expected crits
+  // mute a crit trigger says so.
+  it("simulationCritMode is the core's rule, and an expected-crits battle names the crit triggers it muted", () => {
+    for (const crit of ["expected", "rolled", "always", "never", "distribution"] as const) {
+      expect(simulationCritMode(g, sc(crit)), crit).toBe(searchCritMode(g, sc(crit)));
+      expect(simulationCritMode(data, sc(crit)), crit).toBe(searchCritMode(data, sc(crit)));
+    }
+    expect(createContext(g, sc("expected")).mutedCritTriggers).toEqual([`${build.operator}:critT`]);
+    expect(createContext(g, sc("rolled")).mutedCritTriggers).toBeUndefined();
+    expect(createContext(data, sc("expected")).mutedCritTriggers).toBeUndefined();
+    expect(createContext(g, { ...sc("expected"), replayed: true }).mutedCritTriggers).toBeUndefined();
+    expect(simulate(g, sc("expected")).mutedCritTriggers).toEqual([`${build.operator}:critT`]);
+    expect(simulate(g, sc("rolled")).mutedCritTriggers).toBeUndefined();
   });
 
   it("simulate with expected crits says its one battle never fires them, and its distribution plays them over seeded battles", () => {

@@ -899,6 +899,13 @@ export interface TimelineContext {
   readonly replayed?: true;
   /** The team's kit triggers on crits (`on: {event: hit, crit}`) with their owners: with crit `distribution`, the hits they could fire on roll their crit (landing.ts). */
   readonly critListeners?: readonly { readonly owner: string; readonly trigger: KitTrigger }[];
+  /**
+   * The crit listeners (as `owner:trigger`) that never fire in this fight: crit `expected`, in which no hit counts as a
+   * crit, outside a replayed fight. A simulation meaning the fight's expected value plays context.ts
+   * simulationCritMode's mode instead (rolled where this would be set); simulate's result names them. Round 66, the
+   * round-65-unaided-friction report point 2.
+   */
+  readonly mutedCritTriggers?: readonly string[];
 }
 
 /** An operator's current action. */

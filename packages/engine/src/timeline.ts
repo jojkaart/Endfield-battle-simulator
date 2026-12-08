@@ -16,7 +16,7 @@ export type { RotationAction, TimelineOptions, TimelineScenario, EnemyActionSpec
 export { windowBefore, withSeconds, withWindowEvent } from "./timeline/state.ts";
 export { HitLog, hitAt, hitCount, hitsExact, landedHits, withHits } from "./timeline/hitlog.ts";
 export { SP, ENERGY, COMBO_WINDOW_FRAMES, TIMELINE_ASSUMPTIONS, DODGE, JUMP, diveFrames, linkValue, priorityOf } from "./timeline/rules.ts";
-export { createContext, kitAssumptions, allAssumptions, panelAt, enemyActionsOf, enemyHpAt } from "./timeline/context.ts";
+export { createContext, critTriggers, simulationCritMode, kitAssumptions, allAssumptions, panelAt, enemyActionsOf, enemyHpAt } from "./timeline/context.ts";
 export type { EnergyGrantOptions } from "./timeline/resources.ts";
 export { setPoise, refillPoise, holdStagger, staggerFrames } from "./timeline/resources.ts";
 export { breakHold, breakHoldFrames, comboExtraHold, comboOperatorCurveOf, comboOperatorHoldOf, cutAtResets, holdWorld, operatorHeldStops, pathSlowdowns, pauseHold } from "./timeline/clock.ts";

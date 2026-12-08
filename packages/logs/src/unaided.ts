@@ -17,7 +17,7 @@
 // (the engine's own teammate attacks stand for them), nor a follow-up the engine casts itself.
 
 import {
-  advance, allActions, attackInputSkill, applyNow, FPS, createContext, earliestStart, init, kitSkill, landedTotal, needsWindow, readingOf, searchCritMode, skillCosts, spAt, spCostAt, startGateWords, windowKey, windowOpen, windowsAhead,
+  advance, allActions, attackInputSkill, applyNow, FPS, createContext, earliestStart, init, kitSkill, landedTotal, needsWindow, readingOf, simulationCritMode, skillCosts, spAt, spCostAt, startGateWords, windowKey, windowOpen, windowsAhead,
   type GameData, type LandedHit, type RotationAction, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogBuffReplay } from "./logcheck.ts";
@@ -135,7 +135,7 @@ export interface UnaidedGateCount {
 
 /**
  * The unaided simulation's scenario for a fixture (no rotation: unaidedRun presses step by step): the fixture's team and
- * enemy, the log's length, expected crits (rolled where a crit-triggered effect is in the team: searchCritMode), teammates' own attacks, the stage's start energy and team SP, the enemy's
+ * enemy, the log's length, expected crits (rolled where a crit-triggered effect is in the team: simulationCritMode), teammates' own attacks, the stage's start energy and team SP, the enemy's
  * HP and the stretches it was away as the log shows them (the replay's readings: enemy-hp, enemy-away, kill-gaps,
  * fight-opening), a revival's refill at the log's life's end (stage.ts fixtureRevivals, as a simulation's enemy action).
  */
@@ -167,9 +167,9 @@ export function unaidedScenario(data: GameData, fx: LogFixture, controlled: stri
     ...(sp ? { stageSp: sp } : {}),
     ...(energy ? { startEnergy: energy } : {}),
   };
-  // Rolled crits where a crit-triggered effect is in the team, as a search plays it (searchCritMode: with expected crits
+  // Rolled crits where a crit-triggered effect is in the team, as a search plays it (simulationCritMode: with expected crits
   // no hit counts as a crit, and MI Security's layers or Wolven Blood's never build), from the rules' first seed.
-  const crit = searchCritMode(data, scenario);
+  const crit = simulationCritMode(data, scenario);
   return crit === "expected" ? scenario : { ...scenario, options: { ...scenario.options, crit, seed: UNAIDED_SEED } };
 }
 

@@ -10,7 +10,7 @@
 // ranks it by a statistic of their damage, and reports the found rotation's
 // distribution over many more (docs/design/search.md#rotation-search).
 
-import { attackInputSkill, diveOf, nextBasics, EngineError, engineReading, allActions, predicateRefs, advance, apply, createContext, earliestStart, exclusiveUntil, enemyActionsOf, init, memoised, simulate, startsNow, ofKind, maxPoise, skillCosts, maxEnergy, SP, FPS, windowKey, stateKeyText, type GameData, type CritMode, type RotationAction, type RunSpread, type TimelineContext, type TimelineResult, type TimelineScenario, type TimelineState, type ScenarioKeyFacts, type LandedHit, hitAt, hitCount, withHits, landedHits } from "../core.ts";
+import { attackInputSkill, critTriggers, simulationCritMode, diveOf, nextBasics, EngineError, engineReading, allActions, predicateRefs, advance, apply, createContext, earliestStart, exclusiveUntil, enemyActionsOf, init, memoised, simulate, startsNow, ofKind, maxPoise, skillCosts, maxEnergy, SP, FPS, windowKey, stateKeyText, type GameData, type CritMode, type RotationAction, type RunSpread, type TimelineContext, type TimelineResult, type TimelineScenario, type TimelineState, type ScenarioKeyFacts, type LandedHit, hitAt, hitCount, withHits, landedHits } from "../core.ts";
 import { remainingBound, type UpperBound } from "./bound.ts";
 import { playMacros, type MacroNode } from "./macros.ts";
 import { setupValue, type SetupTable } from "./setupvalue.ts";
@@ -331,26 +331,12 @@ export function randomOutcomes(data: GameData, scenario: Omit<TimelineScenario, 
 }
 
 /**
- * The team's kit triggers (own or worn) that listen to crits (`on: {event: hit, crit}`), as "operator: trigger IDs"
- * per operator. With expected crits no hit counts as a crit (design/damage.md "Crit modes"), so they never fire.
+ * The crit mode a search plays a scenario's battles in: the core's timeline/context.ts simulationCritMode (its own,
+ * except `expected` with crit-triggered effects in the team: then rolled, so the candidates are ranked over seeded
+ * battles in which they fire; batch 4 T3). Round 66 (the round-65-unaided-friction report point 2): the rule moved to
+ * the core, with critTriggers, so a scenario built outside planning/ reads the same one.
  */
-export function critTriggers(data: GameData, scenario: Omit<TimelineScenario, "rotation">): string[] {
-  const ctx = createContext(data, { ...scenario, rotation: [] });
-  return scenario.team.flatMap((b) => {
-    const ids = (ctx.kits.get(b.operator)?.triggers ?? []).filter((t) => t.on.event === "hit" && t.on.crit !== undefined).map((t) => t.id);
-    return ids.length ? [`${data.operators[b.operator]?.name ?? b.operator}: ${ids.join(", ")}`] : [];
-  });
-}
-
-/**
- * The crit mode a search plays a scenario's battles in: its own, except `expected` with crit-triggered effects in
- * the team (critTriggers), which never fire with expected crits: then rolled, so the candidates are ranked over
- * seeded battles in which they do (batch 4 T3).
- */
-export function searchCritMode(data: GameData, scenario: Omit<TimelineScenario, "rotation">): CritMode {
-  const crit = scenario.options.crit;
-  return crit === "expected" && critTriggers(data, scenario).length > 0 ? "rolled" : crit;
-}
+export const searchCritMode: (data: GameData, scenario: Omit<TimelineScenario, "rotation">) => CritMode = simulationCritMode;
 
 export interface SearchOptions {
   /** Nodes kept per time bucket (default 24). */

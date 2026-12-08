@@ -559,6 +559,13 @@ export interface TimelineResult {
    * what changes later too (dodges, chances, crit-triggered effects) and its true bounds: simulateDistribution.
    */
   readonly moments: DamageMoments;
+  /**
+   * The crit-triggered effects (`owner:trigger`) this battle never fired: crit `expected`, in which no hit counts as a
+   * crit (TimelineContext.mutedCritTriggers). A scenario meaning the fight's expected value plays context.ts
+   * simulationCritMode's mode instead; `efsim simulate` prints its own line for it. Round 66, the
+   * round-65-unaided-friction report point 2.
+   */
+  readonly mutedCritTriggers?: readonly string[];
 }
 
 /**
@@ -605,6 +612,7 @@ export function simulate(data: GameData, scenario: TimelineScenario): TimelineRe
     reactions: state.reactions,
     assumptions: [...TIMELINE_ASSUMPTIONS, ...(missingFrames ? ["Some hits have no frames in their kit and land at the skill's start."] : [])],
     moments: { ...hitsMoments(landedHits(state)), mean: total },
+    ...(ctx.mutedCritTriggers ? { mutedCritTriggers: ctx.mutedCritTriggers } : {}),
   };
 }
 
