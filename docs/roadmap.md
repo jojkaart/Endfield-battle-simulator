@@ -53,20 +53,24 @@ only where it hides such a mechanism.
   the rule driver's start checks are cheap since round 55 (2.1×, the same
   runs), its cues, SP levels, triggers and situations since round 57
   (rules.md "Speed, round 57"), the simulation's landings, triggers and
-  modifiers since round 65 (×1.15–1.27, rules.md "Speed, round 65");
-  what is left is structural: TimelineState.hits copied at every landing
-  (a type change packages/logs reads), the triggerState spread, GC 11%.
-- **Friction rounds** ([friction/](friction/README.md)): rounds up to 64
-  done (round 64, 2026-12-08, four agents and a fresh paperwork agent:
-  A: identity's log reach, team-ab's one team, a peer ticket's answers;
-  B: lint:changed's verdict and the tests naming a changed declaration,
-  premerge `--preflight`; C: the kept kit-buff windows, `counterfactuals
-  --pairs`, `hits --layers --sources`; D: the drafts without paperwork
-  commits, a proposal's citations checked, `<sub> --help`); the backlog
-  ([2026-12-08-backlog-after-round-64.md](friction/2026-12-08-backlog-after-round-64.md):
-  three points, `measure --enemy`'s hold-out count the owner's, the
-  damage side of `clock --by-damage` and `kit-lanes`, runstate.ts's
-  `<sub> --help`) and round 64's four reports are the next round's; its accuracy list
+  modifiers since round 65 (×1.15–1.27, rules.md "Speed, round 65"),
+  the hits list since round 66 (a persistent append-only list: rules
+  ×1.10–1.20, rules.md "Speed, round 66"); what is left: the
+  triggerState spread, GC.
+- **Friction rounds** ([friction/](friction/README.md)): rounds up to 66
+  done (round 66, 2026-12-08, five agents and a fresh paperwork agent:
+  A: `runstate wait`, a locked bench's own estimate, a ticket's answers;
+  B: `measure --enemy` over every hold-out, `test-inputs --chain`, named
+  tests by code uses, snapshots:update's preflight; C: the kept damage
+  sides for `clock --by-damage` and `kit-lanes`, `unaided --hits`,
+  `test-times --diag`; D: the hits list, the data cache kept, expected
+  crits named, the attack input's skill; E: `friction.ts summary`'s whole
+  draft, `move-links`, `lead-files --record kept`); the backlog
+  ([2026-12-08-backlog-after-round-66.md](friction/2026-12-08-backlog-after-round-66.md):
+  five parts left, setup-worktree's import of usage.ts, `--related
+  --named`'s too-common rule, the README's journal line, a scanner's
+  header line, one declaration per kept record kind) and round 66's five
+  reports are the next round's; its accuracy list
   adds the landing phases that read only the first target, a tail cut whose cast's own
   actions run on and one rule for what a jump skips (Laevatain),
   Typhoeus's slot-named cast events read by slot,
