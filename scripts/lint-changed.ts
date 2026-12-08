@@ -194,7 +194,7 @@ async function main(argv: string[]): Promise<number> {
   const lint = lintMain(base);
   if (lint.status !== 0) failed.push({ step: "eslint", ...(lint.detail ? { detail: lint.detail } : {}) });
   const changed = changedAny(base);
-  const checks = registryChecks(changed, addedFiles(base), (f) => linesAdded(base, f));
+  const checks = registryChecks(changed, addedFiles(base), (f) => linesAdded(base, f), (f) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : undefined));
   let status = lint.status;
   // Round 64 (the round-62-guards-paperwork report point 2): the source-scan registry's text match on each changed test
   // file (milliseconds), where only tests/test-inputs.test.ts ran it.

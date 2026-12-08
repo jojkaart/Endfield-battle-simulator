@@ -21,6 +21,8 @@ export interface RegistryCheck {
   readonly added?: true;
   readonly adding?: RegExp;
   readonly scan?: true;
+  /** Only for a changed file this file cites (its base name in this file's text): a registry that cites tests by path. */
+  readonly citedIn?: string;
 }
 
 export const REGISTRY_CHECKS: readonly RegistryCheck[] = [
@@ -39,6 +41,14 @@ export const REGISTRY_CHECKS: readonly RegistryCheck[] = [
   // Round 54 (the round-53-combo-windows report point 4): a kit assumption's line in the doc's index.
   {
     files: ["packages/data/kits/", "docs/design/assumptions.md"],
+    test: "tests/engine-assumptions.test.ts",
+    names: "index every kit assumption",
+  },
+  // Round 66 (the round-65-test-time-friction report point 3): the index cites each kit assumption's test file, which
+  // must name it; a split moved two assumptions' tests out of a cited file, found 20 minutes on by a whole suite.
+  {
+    files: ["tests/"],
+    citedIn: "docs/design/assumptions.md",
     test: "tests/engine-assumptions.test.ts",
     names: "index every kit assumption",
   },
@@ -156,13 +166,22 @@ export const REGISTRY_CHECKS: readonly RegistryCheck[] = [
 /**
  * The registry checks the changed files call for (REGISTRY_CHECKS), each once; a check marked `added` only for a file
  * added (`added`: the files new since the merge base, untracked ones included), one with `adding` only for a changed
- * file of its own whose added lines (`addedLines(file)`: the diff's `+` lines) match it.
+ * file of its own whose added lines (`addedLines(file)`: the diff's `+` lines) match it, one with `citedIn` only for a
+ * changed file of its own whose base name that file's text (`read(file)`, undefined: none) holds.
  */
-export function registryChecks(changed: readonly string[], added: readonly string[] = [], addedLines: (file: string) => readonly string[] = () => []): (typeof REGISTRY_CHECKS)[number][] {
+export function registryChecks(changed: readonly string[], added: readonly string[] = [], addedLines: (file: string) => readonly string[] = () => [], read: (file: string) => string | undefined = () => undefined): (typeof REGISTRY_CHECKS)[number][] {
   const under = (c: (typeof REGISTRY_CHECKS)[number], f: string) => c.files.some((p) => f === p || f.startsWith(p));
+  const cites = (doc: string, f: string) => read(doc)?.includes(f.slice(f.lastIndexOf("/") + 1)) ?? false;
+  const seen = new Set<string>();
   return REGISTRY_CHECKS.filter((c) => {
-    const files = (c.added ? added : changed).filter((f) => under(c, f));
+    const doc = c.citedIn;
+    const files = (c.added ? added : changed).filter((f) => under(c, f) && (doc === undefined || cites(doc, f)));
     const adding = c.adding;
-    return adding ? files.some((f) => addedLines(f).some((l) => adding.test(l))) : files.length > 0;
+    const due = adding ? files.some((f) => addedLines(f).some((l) => adding.test(l))) : files.length > 0;
+    // The same test and names by two entries run once.
+    const key = `${c.test}\0${c.names}`;
+    if (!due || seen.has(key)) return false;
+    seen.add(key);
+    return true;
   });
 }
