@@ -15,6 +15,10 @@
 // commit's: round 46, the round-45-time-gates report point 1), the fixture's content and the run's readings, and
 // replays only the logs it lacks. Round 46 (the round-44-tools report point 1): a module of @efsim/logs, so the views
 // (packages/cli/src/measured.ts) import it; scripts/measured-records.ts re-exports it beside the worker's recordsOf.
+//
+// A new kind: `node scripts/lead-files.ts --record kept` lists the files it passes through (round 66, the
+// round-64-log-views report point 2): RECORD_VIEWS here, measured.ts RECORD_MODULES, recordsOf and the entry job,
+// WORKER_FILES' blobs. Its builder, taking the data and a fixture, starts with fixtureData (tests/fixture-data.test.ts).
 
 import { dirname, join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
