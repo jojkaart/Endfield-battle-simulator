@@ -441,7 +441,9 @@ single test of tens of seconds goes
 to `tests/slow/` (one file alone: `npx vitest run --config
 vitest.logs.config.ts tests/slow/<file>`; round 56: replay-only-cases,
 replayrecord-cases, several-targets-cases, arcane-window-cases). Shared test builders live in `tests/helpers/` (synthetic
-kits and logs, buff history; a rules list of a fixed shape:
+kits and logs, buff history; a combo window's timing without its record
+fields, tests/helpers/state.ts windowOf (statekey.ts windowKeyPart): never an exact
+`toEqual` on a `comboWindow` entry; a rules list of a fixed shape:
 rule-lists.ts fixedRules, never an example's list, which the searches
 keep improving; `evalContextFor(data, build, {skill,
 situation})`: a build's EvalContext; a test's development fixture by its
@@ -1150,7 +1152,7 @@ SKIP of a hitless press names the condition that refused its inference
 In a git worktree (sub-agents' `.claude/worktrees/…`), run
 `node scripts/setup-worktree.ts` once (no `source`, no `EFSIM_DATA_DIR`;
 it prints the worktree's commit against main's: a worktree behind its
-brief's base merges `--ff-only <base>` first): it
+brief's base merges `--no-stat --ff-only <base>` first): it
 links the worktree's own packages, which the CLI refuses to run without.
 Vitest does it itself; the game data is found in the main checkout. After
 a merge that changes the data gitlinks or `packages/data/versions.json`,
@@ -1237,7 +1239,9 @@ complex to verify"):
   damagedText); `node scripts/bash-guard.ts --check '<cmd>'` says whether
   a command is one of the forbidden forms, and the same script runs as a
   PreToolUse hook on every Bash call (.claude/settings.json, the owner
-  2026-11-24): a refused command comes back with the reason and the safe form;
+  2026-11-24; the main checkout's copy: a guard edit in a worktree reaches
+  the hook from its merge, and `--check-file` from the worktree, which
+  names on stderr the copy that judged, tries the edited one): a refused command comes back with the reason and the safe form;
   it ran nothing, its other commands included: run them again (`node
   scripts/bash-guard.ts --check-file <file>` tries a form). No code formatter
   (`.prettierignore` keeps `npx prettier` off): format by hand.
@@ -1266,7 +1270,10 @@ complex to verify"):
 - Long runs: start them with the Bash tool's background mode (never `&` or
   `nohup`: such a job can't be stopped, and `pkill` is off limits; the
   bash guard refuses a foreground zmdlogs view that takes the lock,
-  `--all` or more than ten fixtures, naming the background form), with
+  `--all` or more than ten fixtures, naming the background form; a view
+  reading measure's kept records, `resources|decisions|gates --all
+  --kept-from <ref>`, goes by the logs it would still replay, as the CLI:
+  viewlock.ts viewLockKind `left`), with
   progress to a new file per run, then wait with Monitor on
   `until grep -q '^EFSIM-DONE <job> ' scratch/x.log; do sleep 15; done`
   with the job's own name (snapshots, premerge, measure, verify-at, bench end with
@@ -1370,7 +1377,8 @@ files are all source files, the name in its pattern), but an excluding pathspec
 after a commit that touched `fixtures/holdout/`, no `git status`, `git
 diff --stat|--name-only`, `git show --stat`, `git log --stat` or `git
 merge` with its diffstat over it without `-- . ':!fixtures/holdout'` (or
-`--no-stat`; tests/slow/pending-costs.json keys a hold-out by a hash,
+`--no-stat`, which the bash guard requires of every `git merge`;
+tests/slow/pending-costs.json keys a hold-out by a hash,
 `node scripts/pending-costs.ts --rekey` after a merge conflict there,
 but its git history names hold-outs: never `git diff`, `show` or `log
 -p` over it, which the bash guard refuses before its rekeying); `npm
@@ -1433,7 +1441,10 @@ commits naming a lead changed (`--command <name>`: a CLI command's
 module and the sources it imports, by family; `--split` ends with the
 may-touch line every brief pastes as it is; `--functions`: the functions;
 `--record state[:<field>]|probe[:<field>]`: the files an engine record
-passes through, for an engine-record point; a brief
+passes through, for an engine-record point, a field's writers first (the
+brief pastes it, not the report's Files line); `--files-line "<line>"`: a
+report's Files line against the checkout, a package named alone or a name
+declared elsewhere flagged, as `friction.ts size --files` prints; a brief
 shares one function as "may touch with a note", as it does logcasts.ts
 and buffreplay.ts) (and by family: replay, placement, check,
 holds, views, timeline), so a split by files sees where the causes
