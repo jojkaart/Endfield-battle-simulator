@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-08: Round 63 agent A: Laevatain's and Wulfgard's error classes, no kit change](2026-12-08-10-round-63-agent-a-laevatain-s-and-wulfgard-s-error-classes-no.md)
 - [2026-12-08: Round 63 B: Estella's Solidification and shattering Lift, Akekuri](2026-12-08-09-round-63-b-estella-s-solidification-and-shattering-lift.md)
 - [2026-12-08: Friction round 62 agent D: guards, lead-files and the paperwork](2026-12-08-08-friction-round-62-agent-d-guards-lead-files-and-the.md)
 - [2026-12-08: Round 62 agent C: the log views and kit checks](2026-12-08-07-round-62-agent-c-the-log-views-and-kit-checks.md)
