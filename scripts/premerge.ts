@@ -625,9 +625,11 @@ export function missingJournal(changed: readonly string[]): boolean {
 }
 
 /** The uncommitted changes, for the refusal: named, but a hold-out fixture's only as a count (CLAUDE.md, hold-out logs). */
-function dirtyTree(): string | undefined {
-  if (!git(["status", "--porcelain"]).trim()) return undefined;
-  const shown = git(["status", "--short", "--", ".", ":!fixtures/holdout"]).trimEnd();
+/** The tree's uncommitted changes as premerge refuses them, or undefined; `counts(path)` false: a path that doesn't count. */
+function dirtyTree(counts: (path: string) => boolean = () => true): string | undefined {
+  const pathOf = (l: string) => l.slice(3).replace(/^.* -> /, "");
+  if (!git(["status", "--porcelain"]).split("\n").filter(Boolean).some((l) => counts(pathOf(l)))) return undefined;
+  const shown = git(["status", "--short", "--", ".", ":!fixtures/holdout"]).split("\n").filter((l) => l.trim() && counts(pathOf(l))).join("\n");
   const held = git(["status", "--porcelain", "--", "fixtures/holdout"]).split("\n").filter(Boolean).length;
   return ["premerge: the tree has uncommitted changes:", ...(shown ? [shown] : []), ...(held ? [`  and ${held} file(s) under fixtures/holdout/ (not named)`] : [])].join("\n");
 }
@@ -664,6 +666,17 @@ export function preflightProblems(base: string, o: { readonly dirty?: string | u
     ...(o.moved ? [o.moved.replace(/^premerge: /, "")] : []),
     ...o.stale,
   ];
+}
+
+/**
+ * --preflight's problems for this tree against `base` (preflightProblems over git's answers). `counts(path)` false: an
+ * uncommitted path that doesn't count (snapshots:update's own outputs). Also imported by scripts/snapshots.ts (round
+ * 66, the round-64-measure-identity-friction report point 1: a snapshots:update ran an hour before a premerge that
+ * refused the branch in its first second for a missing journal entry).
+ */
+export function preflight(base = "main", counts: (path: string) => boolean = () => true): string[] {
+  const mergeBase = git(["merge-base", base, "HEAD"]).trim();
+  return preflightProblems(base, { dirty: dirtyTree(counts), changed: git(["diff", "--name-only", mergeBase, "HEAD"]).split("\n").filter(Boolean), moved: mainMovedLine("premerge", mainMoved(ROOT, base), base), stale: staleProposals() });
 }
 
 /** The preconditions, the steps and the accuracy compare: premerge's exit status. */
@@ -715,8 +728,7 @@ async function main(argv: string[]): Promise<number> {
   argv = argv.filter((a) => a !== "--stop-if-main-moved");
   if (argv.includes("--preflight")) {
     const base = argv.find((a) => !a.startsWith("--")) ?? "main";
-    const mergeBase = git(["merge-base", base, "HEAD"]).trim();
-    const problems = preflightProblems(base, { dirty: dirtyTree(), changed: git(["diff", "--name-only", mergeBase, "HEAD"]).split("\n").filter(Boolean), moved: mainMovedLine("premerge", mainMoved(ROOT, base), base), stale: staleProposals() });
+    const problems = preflight(base);
     for (const p of problems) process.stdout.write(`premerge --preflight: FIX FIRST: ${p}\n`);
     process.stdout.write(problems.length ? `premerge --preflight: ${problems.length} thing(s) to fix before premerge or snapshots:update queue\n` : "premerge --preflight: nothing to fix first (clean tree, journal entry, main merged, for-the-lead files apply)\n");
     process.stdout.write(`${doneLine("premerge-preflight", problems.length ? "fail" : "pass")}\n`);

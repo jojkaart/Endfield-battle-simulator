@@ -51,7 +51,7 @@
 // doesn't read pays seconds there. `node scripts/test-inputs.ts --log-reach` says whether a change reaches it and why.
 // --fresh runs the step.
 //
-// Usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [--fresh] [--stop-if-main-moved] [ref]     (several minutes: the pending logs' checks run in full)
+// Usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [--fresh] [--stop-if-main-moved] [--no-preflight] [ref]     (several minutes: the pending logs' checks run in full)
 //   --costs   also rewrite tests/slow/pending-costs.json (the pending logs' check times that balance the test:logs
 //             shards): machine- and load-dependent, so only when rebalancing, on a quiet machine
 //   --from-measure <dir>  take the pending and hold-out logs' files from a complete measure of this very code
@@ -65,6 +65,11 @@
 //             main has code or snapshot commits the branch lacks (test-inputs.ts mainMoved: a merge is due); with this
 //             flag it stops there, or gives up the lock's wait when main moves meanwhile, `EFSIM-DONE snapshots
 //             partial`: merge main, run it again. `node scripts/premerge.ts --preflight` asks the same before queueing
+//   --no-preflight  (round 66, the round-64-measure-identity-friction report point 1: a snapshots:update of an hour
+//             came before a premerge that refused the branch in its first second, for a missing journal entry) before
+//             it queues, the run asks premerge.ts preflight's questions (uncommitted changes but the snapshots' own
+//             files, a missing journal entry, main's code commits the branch lacks, for-the-lead files that no longer
+//             apply), says each as a `FIX FIRST` line and stops (`EFSIM-DONE snapshots fail`); this flag runs anyway
 
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -74,6 +79,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addedKeysOnly, allLogs, changedLogs, readSnapshots, snapshotShares, snapshotsAt } from "./accuracy.ts";
 import { doneJob, doneLine, PARTIAL, type Runner } from "./done-line.ts";
+import { preflight } from "./premerge.ts";
 import { GAVE_UP, runLockedAsync, testLockFile } from "./testlock.ts";
 import { ImportGraph, inputKeys, logCheckKey, mainMoved, SNAPSHOT_OUTPUTS, stopForMain, treeAt } from "./test-inputs.ts";
 import { printHelp } from "./usage.ts";
@@ -434,6 +440,9 @@ function mainMovedStop(when: string): boolean {
   if (s.stop) process.stderr.write(`${s.why}\n`);
   return s.stop;
 }
+/** An uncommitted path that counts against a run before it queues: not the snapshots, the scoreboard or pending-costs.json the runs write. */
+export const snapshotsCount = (path: string): boolean => !path.startsWith("tests/snapshots/") && path !== "docs/accuracy.md" && path !== "tests/slow/pending-costs.json";
+
 /** The test files a run regenerates the snapshots with: the suites and the pending logs' step. */
 const inputFiles = (blobs: ReadonlyMap<string, string>) => [...SUITES, ...[...blobs.keys()].filter((p) => p.startsWith("tests/slow/logs-pending") && p.endsWith(".test.ts")).sort()];
 
@@ -565,16 +574,27 @@ async function reuseKept(ref: string): Promise<number | undefined> {
 
 async function main(argv: string[]): Promise<number> {
   const fresh = argv.includes("--fresh");
+  const noPreflight = argv.includes("--no-preflight");
   if (argv.includes("--stop-if-main-moved")) process.env[STOP_ENV] = "1";
-  argv = argv.filter((a) => a !== "--fresh" && a !== "--stop-if-main-moved");
+  argv = argv.filter((a) => a !== "--fresh" && a !== "--stop-if-main-moved" && a !== "--no-preflight");
   const fi = argv.indexOf("--from-measure");
   const fromMeasure = fi >= 0 ? argv[fi + 1] : undefined;
   const others = fi >= 0 ? [...argv.slice(0, fi), ...argv.slice(fi + 2)] : argv;
   const costs = others[0] === "--costs";
   const rest = costs ? others.slice(1) : others;
   if (rest.length > 1 || rest.some((a) => a.startsWith("-")) || (fi >= 0 && (fromMeasure === undefined || fromMeasure.startsWith("-"))) || (costs && fromMeasure !== undefined)) {
-    process.stderr.write("usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [--fresh] [--stop-if-main-moved] [ref]\n");
+    process.stderr.write("usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [--fresh] [--stop-if-main-moved] [--no-preflight] [ref]\n");
     return 2;
+  }
+  // Before the queue (round 66): what would make the premerge after it refuse, or the run count for nothing.
+  if (testLockFile() && !noPreflight) {
+    const problems = preflight("main", snapshotsCount);
+    if (problems.length) {
+      for (const p of problems) process.stderr.write(`snapshots: FIX FIRST: ${p}\n`);
+      process.stderr.write(`snapshots: ${problems.length} thing(s) to fix before the run counts (--no-preflight runs anyway)\n`);
+      process.stdout.write(`${doneLine("snapshots", "fail")}\n`);
+      return 1;
+    }
   }
   const ref = rest[0] ?? "HEAD";
   if (spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT }).status !== 0) {
