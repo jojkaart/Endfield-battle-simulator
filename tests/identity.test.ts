@@ -39,7 +39,9 @@ describe("identity --worker", () => {
   it("checks every job kind, an entry and a placement with their rows too, the negative control on the verified logs", () => {
     const checks = workerChecks(["zmdlogs-a.json", "pending/zmdlogs-b.json"], (k) => !k.includes("/"));
     expect(new Set(checks.map((c) => c.kind))).toEqual(new Set(JOB_KINDS));
-    expect(checks.map((c) => c.label)).toEqual(["entry", "entry with --hits rows", "placement", "placement with its casts", "negative control", "identity", "data", "data-parts"]);
+    // Round 62 (the backlog-after-round-60 point 2): the totals job against the entry job, with a copy of the tree as its variant.
+    expect(checks.map((c) => c.label)).toEqual(["entry", "entry with --hits rows", "placement", "placement with its casts", "negative control", "identity", "data", "data-parts", "totals (the tree's copy as its variant) against entry", "totals with --hits rows against entry with them"]);
+    expect(checks.find((c) => c.label.startsWith("totals ("))?.baseJobs?.map((j) => j.what)).toEqual(["entry", "entry"]);
     expect(checks.find((c) => c.label === "negative control")?.jobs.map((j) => j.key)).toEqual(["zmdlogs-a.json"]);
     expect(checks.find((c) => c.label === "entry with --hits rows")?.jobs).toEqual([{ key: "zmdlogs-a.json", what: "entry", hits: true }, { key: "pending/zmdlogs-b.json", what: "entry", hits: true }]);
     // No verified log: no negative control check.
