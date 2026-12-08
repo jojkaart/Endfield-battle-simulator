@@ -89,6 +89,12 @@ export function memoized<T extends object>(kind: string, game: GameData, fx: Log
   return memoizedCall(kind, game, fx, parts, refs, make).value;
 }
 
+/**
+ * The readings as a memo key's part: none and `{}` alike (null), as the replay and the placement read them (round 65,
+ * the suites' time: tests/slow/log-cases.test.ts's d572 cases replayed the log under `{}` and under none, 45 s each).
+ */
+export const readingsPart = (assume: Readonly<Record<string, string>> | undefined): Readonly<Record<string, string>> | null => (assume && Object.keys(assume).length ? assume : null);
+
 /** One line of EFSIM_REPLAY_LOG (round 58): a call through `memoized`. */
 export interface ReplayLogLine {
   readonly at: number;
