@@ -1,5 +1,5 @@
 {
-  "about": "The families of files a brief names by a word (scripts/lead-files.ts --family <name>), and the files of its FAMILY_DIRS in none, with why. Data, not code (round 36, the round-35-friction-b report point 2): scripts/split-module.ts adds a split's new files to their source's families here, so a split outside scripts/ stays outside it; tests/lead-files.test.ts checks every file exists and every file of FAMILY_DIRS is in a family. A file no family lists falls into its directory's first matching `defaults` entry (round 40, the round-36-friction-b report point 1: a new module needs no line here; lead-files --family says which came by default). A speed lead names no family: its files are its profile's (round 56, the round-55-rule-driver report point 4: `node scripts/lead-files.ts --profile <dir> --split …` over scripts/profile.ts's output).",
+  "about": "The families of files a brief names by a word (scripts/lead-files.ts --family <name>), and the files of its FAMILY_DIRS in none, with why. Data, not code (round 36, the round-35-friction-b report point 2): scripts/split-module.ts adds a split's new files to their source's families here, so a split outside scripts/ stays outside it; tests/lead-files.test.ts checks every file exists and every file of FAMILY_DIRS is in a family. A file no family lists falls into its directory's first matching `defaults` entry (round 40, the round-36-friction-b report point 1: a new module needs no line here; lead-files --family says which came by default). A speed lead names no family: its files are its profile's (round 56, the round-55-rule-driver report point 4: `node scripts/lead-files.ts --profile <dir> --split …` over scripts/profile.ts's output). A rule's kind has one home whatever the lead's history (round 64, the round-63-estella-akekuri report point 2: Estella's own-hit fix belonged in status.ts OWN_HIT_SEES, which no earlier Estella commit touched): `kinds` maps a kind of rule to the file and declaration that own it, and lead-files prints the kinds a term's words match (`words`, each the start of a word in the term, case aside); tests/lead-files.test.ts checks each declaration is still its file's.",
   "notes": {
     "replay": "Round 26 (the several-targets report point 2): the pairings, the logged choices and entity events, the targets.",
     "placement": "Round 32 (the round-33-typhoeus report point 3): ultimateevent.ts, split from castassembly.ts for logcasts.ts to read, sat in no family, so a brief's list missed it; placementwords.ts holds the placement records' lines.",
@@ -208,6 +208,437 @@
     {
       "dir": "packages/engine/src/timeline",
       "family": "timeline"
+    }
+  ],
+  "kinds": [
+    {
+      "kind": "what a status event's own hit sees (its own status, Breach's row)",
+      "words": [
+        "own hit",
+        "own-hit",
+        "status's own hit"
+      ],
+      "file": "packages/engine/src/status.ts",
+      "declaration": "OWN_HIT_SEES"
+    },
+    {
+      "kind": "the order of a status and a hit on one frame",
+      "words": [
+        "status-hit order",
+        "status hit order",
+        "status before the hit"
+      ],
+      "file": "packages/engine/src/assumptions.ts",
+      "declaration": "status-hit-order"
+    },
+    {
+      "kind": "the order of due items inside one frame or ms (a tie by operator)",
+      "words": [
+        "same-ms",
+        "same ms",
+        "same frame",
+        "tie order",
+        "due order",
+        "dueBefore"
+      ],
+      "file": "packages/engine/src/timeline/schedule.ts",
+      "declaration": "dueBefore"
+    },
+    {
+      "kind": "what a jump skips (a cast's skipped part)",
+      "words": [
+        "jump",
+        "skipped part",
+        "skippedBy"
+      ],
+      "file": "packages/engine/src/timeline/schedule.ts",
+      "declaration": "skippedBy"
+    },
+    {
+      "kind": "a replayed landing on a jump's skipped part (JUMPDROP)",
+      "words": [
+        "jumpdrop",
+        "jump drop"
+      ],
+      "file": "packages/engine/src/timeline/drivers.ts",
+      "declaration": "replayCast"
+    },
+    {
+      "kind": "the combo queue: which lit combo the shared key fires next",
+      "words": [
+        "combo queue",
+        "combo-queue",
+        "older icon",
+        "icon order",
+        "windowsAhead"
+      ],
+      "file": "packages/engine/src/timeline/timing.ts",
+      "declaration": "windowsAhead"
+    },
+    {
+      "kind": "the combo priority setting's tie order",
+      "words": [
+        "combo priority",
+        "comboPriority",
+        "comboRank"
+      ],
+      "file": "packages/engine/src/timeline/timing.ts",
+      "declaration": "comboRank"
+    },
+    {
+      "kind": "the event types a trigger's `on` can match",
+      "words": [
+        "trigger on",
+        "TriggerOn",
+        "eventMatches",
+        "trigger index"
+      ],
+      "file": "packages/engine/src/events.ts",
+      "declaration": "onEventTypes"
+    },
+    {
+      "kind": "a TimelineState field's state-key rule",
+      "words": [
+        "state key",
+        "STATE_KEY",
+        "TimelineState field"
+      ],
+      "file": "packages/engine/src/timeline/statekey.ts",
+      "declaration": "STATE_KEY"
+    },
+    {
+      "kind": "a scheduled item's or ActiveBuff's key rule",
+      "words": [
+        "SCHEDULED_KEY",
+        "BUFF_KEY",
+        "PendingHit field",
+        "ActiveBuff field"
+      ],
+      "file": "packages/engine/src/timeline/statekey.ts",
+      "declaration": "SCHEDULED_KEY"
+    },
+    {
+      "kind": "a cooldown's start (startCdFrame) and its setters",
+      "words": [
+        "startCdFrame",
+        "cooldown start",
+        "castCooldowns"
+      ],
+      "file": "packages/engine/src/timeline/resources.ts",
+      "declaration": "castCooldowns"
+    },
+    {
+      "kind": "a boss revival's team effect (SP and combo reset)",
+      "words": [
+        "revival",
+        "levelRevivalAnswer"
+      ],
+      "file": "packages/engine/src/timeline/resources.ts",
+      "declaration": "levelRevivalAnswer"
+    },
+    {
+      "kind": "the timeline's own-stop rule",
+      "words": [
+        "own stop",
+        "own-stop",
+        "ownStop"
+      ],
+      "file": "packages/engine/src/timeline/clock.ts",
+      "declaration": "slowDown"
+    },
+    {
+      "kind": "a kit's hit-stop (a time dilation on the clocks)",
+      "words": [
+        "hit-stop",
+        "hit stop",
+        "dilation",
+        "dilateClocks"
+      ],
+      "file": "packages/engine/src/timeline/clock.ts",
+      "declaration": "dilateClocks"
+    },
+    {
+      "kind": "a predicate decided on a lazy context",
+      "words": [
+        "decideAt",
+        "LazyContext",
+        "situation getter"
+      ],
+      "file": "packages/engine/src/timeline/situation.ts",
+      "declaration": "decideAt"
+    },
+    {
+      "kind": "a several-targets landing's stack gains (consumption per target)",
+      "words": [
+        "consumption per target",
+        "gainsOnOthers",
+        "stack gain"
+      ],
+      "file": "packages/engine/src/timeline/landing.ts",
+      "declaration": "gainsOnOthers"
+    },
+    {
+      "kind": "the rule driver's combo cue (the icon the shared key fires)",
+      "words": [
+        "combo cue",
+        "comboIcon"
+      ],
+      "file": "packages/engine/src/planning/policy.ts",
+      "declaration": "comboIcon"
+    },
+    {
+      "kind": "a join to a running cast",
+      "words": [
+        "join",
+        "running cast",
+        "JOIN_RULES"
+      ],
+      "file": "packages/logs/src/joins.ts",
+      "declaration": "JOIN_RULES"
+    },
+    {
+      "kind": "a twin landing (several targets, status twins)",
+      "words": [
+        "twin",
+        "TWIN_RULES"
+      ],
+      "file": "packages/logs/src/twins.ts",
+      "declaration": "TWIN_RULES"
+    },
+    {
+      "kind": "which whiffs the totals leave out",
+      "words": [
+        "whiff",
+        "leave-out",
+        "left out",
+        "whiffsLeftOut"
+      ],
+      "file": "packages/logs/src/onesided.ts",
+      "declaration": "whiffsLeftOut"
+    },
+    {
+      "kind": "a replay-only landing's own effects (the whiff verdict)",
+      "words": [
+        "own effects",
+        "ownEffects",
+        "whiff verdict"
+      ],
+      "file": "packages/logs/src/onesided.ts",
+      "declaration": "ownEffects"
+    },
+    {
+      "kind": "a cut tail that whiffs instead of ending its cast",
+      "words": [
+        "tail whiff",
+        "TAIL_WHIFF",
+        "cut tail"
+      ],
+      "file": "packages/logs/src/replayrun.ts",
+      "declaration": "TAIL_WHIFF"
+    },
+    {
+      "kind": "a hitless press inferred from the hits after it",
+      "words": [
+        "hitless press",
+        "inferredPress"
+      ],
+      "file": "packages/logs/src/replayrun.ts",
+      "declaration": "inferredPress"
+    },
+    {
+      "kind": "a missed cast searched for a spent stack",
+      "words": [
+        "spent stack",
+        "spentNeed",
+        "missed cast"
+      ],
+      "file": "packages/logs/src/replayrun.ts",
+      "declaration": "spentNeed"
+    },
+    {
+      "kind": "a combo pressed inside a teammate's stop (its cooldown's start)",
+      "words": [
+        "combo-press-in-stop",
+        "heldPress",
+        "press in stop"
+      ],
+      "file": "packages/logs/src/replayrun.ts",
+      "declaration": "heldPress"
+    },
+    {
+      "kind": "a placement rule (where a cast is placed from its hits)",
+      "words": [
+        "placement rule",
+        "placeWith"
+      ],
+      "file": "packages/logs/src/logcasts.ts",
+      "declaration": "placeWith"
+    },
+    {
+      "kind": "a cast's no-jump path waiting for a delayed own buff",
+      "words": [
+        "no-jump path",
+        "skipNeeds"
+      ],
+      "file": "packages/logs/src/logcasts.ts",
+      "declaration": "skipNeeds"
+    },
+    {
+      "kind": "a logged cast event naming its slot, not a kit skill",
+      "words": [
+        "cast event",
+        "kitSkillOfEvent",
+        "normal_skill",
+        "ultimate_skill"
+      ],
+      "file": "packages/logs/src/logcasts.ts",
+      "declaration": "kitSkillOfEvent"
+    },
+    {
+      "kind": "a finisher's control evidence (whose controlled operator)",
+      "words": [
+        "finisher",
+        "control swap",
+        "controlSwaps"
+      ],
+      "file": "packages/logs/src/castassembly.ts",
+      "declaration": "controlSwaps"
+    },
+    {
+      "kind": "the log check's value of a landing (recorded bursts, HP thresholds)",
+      "words": [
+        "landing value",
+        "landingCheckValue",
+        "recorded burst",
+        "hp threshold"
+      ],
+      "file": "packages/logs/src/enginecheck.ts",
+      "declaration": "landingCheckValue"
+    },
+    {
+      "kind": "the edge before an away stretch's last logged hit",
+      "words": [
+        "leaving edge",
+        "LEAVING_EDGE_MS",
+        "away edge"
+      ],
+      "file": "packages/logs/src/enginecheck.ts",
+      "declaration": "LEAVING_EDGE_MS"
+    },
+    {
+      "kind": "a kill gap a several-targets assignment spans",
+      "words": [
+        "kill gap",
+        "gapsWithTargetsLeft"
+      ],
+      "file": "packages/logs/src/targets.ts",
+      "declaration": "gapsWithTargetsLeft"
+    },
+    {
+      "kind": "a layered kit buff on one shared timer",
+      "words": [
+        "shared timer",
+        "sharedTimer",
+        "sharedTimerEnd"
+      ],
+      "file": "packages/logs/src/holdinputs.ts",
+      "declaration": "sharedTimerEnd"
+    },
+    {
+      "kind": "the chance draws and choices the log decides",
+      "words": [
+        "choice",
+        "loggedChoices",
+        "chance roll"
+      ],
+      "file": "packages/logs/src/choices.ts",
+      "declaration": "loggedChoices"
+    },
+    {
+      "kind": "a pickup trigger's logged gains (Kay's touch salvage)",
+      "words": [
+        "pickup",
+        "loggedPickups"
+      ],
+      "file": "packages/logs/src/choices.ts",
+      "declaration": "loggedPickups"
+    },
+    {
+      "kind": "a fight's scoreboard category (kit or stage)",
+      "words": [
+        "fight category",
+        "scoreboard category",
+        "fightCategory",
+        "stage fight"
+      ],
+      "file": "packages/logs/src/fightcategory.ts",
+      "declaration": "fightCategory"
+    },
+    {
+      "kind": "an EnemyData stage field read as a stage rule",
+      "words": [
+        "stage rule field",
+        "STAGE_RULE_FIELDS"
+      ],
+      "file": "packages/logs/src/fightcategory.ts",
+      "declaration": "STAGE_RULE_FIELDS"
+    },
+    {
+      "kind": "a boss mechanic a fixture's stageFactors found",
+      "words": [
+        "scripted enemy",
+        "SCRIPTED_ENEMIES",
+        "boss mechanic"
+      ],
+      "file": "packages/logs/src/fightcategory.ts",
+      "declaration": "SCRIPTED_ENEMIES"
+    },
+    {
+      "kind": "a fixture's stageFactors read",
+      "words": [
+        "stage factor",
+        "stageFactors",
+        "stageFactorAt"
+      ],
+      "file": "packages/logs/src/stage.ts",
+      "declaration": "stageFactorAt"
+    },
+    {
+      "kind": "an operator's signed bias on its matched hits",
+      "words": [
+        "bias",
+        "operatorBias"
+      ],
+      "file": "packages/logs/src/bias.ts",
+      "declaration": "operatorBias"
+    },
+    {
+      "kind": "a stage buff no table links to its stage",
+      "words": [
+        "stage buff",
+        "STAGE_TEAM_BUFFS",
+        "stage team buff"
+      ],
+      "file": "packages/data/src/stageRules.ts",
+      "declaration": "STAGE_TEAM_BUFFS"
+    },
+    {
+      "kind": "a SkillData skill's own dilation",
+      "words": [
+        "skill dilation",
+        "skillDilationOf"
+      ],
+      "file": "packages/data/src/kits.ts",
+      "declaration": "skillDilationOf"
+    },
+    {
+      "kind": "a describing snapshot key",
+      "words": [
+        "describing key",
+        "isDescribingKey"
+      ],
+      "file": "scripts/accuracy.ts",
+      "declaration": "isDescribingKey"
     }
   ]
 }

@@ -1,12 +1,39 @@
 // scripts/lead-files.ts (round 13, damage-factors report point 1): the code files of the commits naming a lead, for the
 // lead's file split. Pure: a synthetic history.
 import { describe, expect, it } from "vitest";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkFilesLine, commandModule, commandSources, exportedDeclarations, filesLineFlags, mayTouchLine, namedImports, profileSourceFiles, RECORD_PATHS, recordPath, writerPattern } from "../scripts/lead-files.ts";
+import { checkFilesLine, commandModule, commandSources, exportedDeclarations, filesLineFlags, KINDS, kindsFor, mayTouchLine, namedImports, profileSourceFiles, RECORD_PATHS, recordPath, writerPattern } from "../scripts/lead-files.ts";
 import { execFileSync } from "node:child_process";
 import { changedFunctions, declaredIn, FAMILIES, FAMILY_DIRS, NO_FAMILY, withDefaults, withFamilyMembers, familyCounts, isCode, leadFiles, parseSplit, splitSpans, unclaimedFiles, unheldFamilyFiles } from "../scripts/lead-files.ts";
 import { ROOT } from "./logverdicts.ts";
+import { declaredNames } from "../scripts/check-links.ts";
+
+// Round 64 (the round-63-estella-akekuri report point 2): Estella's own-hit fix belonged in status.ts OWN_HIT_SEES,
+// a file no earlier Estella commit touched.
+describe("lead-files' rule kinds", () => {
+  it("keeps each kind's declaration in its file", () => {
+    expect(KINDS.length).toBeGreaterThan(20);
+    const gone = KINDS.filter((k) => {
+      if (!existsSync(join(ROOT, k.file))) return true;
+      const text = readFileSync(join(ROOT, k.file), "utf8");
+      return /^[A-Za-z_$][\w$]*$/.test(k.declaration) ? !declaredNames(text).has(k.declaration) : !text.includes(`"${k.declaration}"`);
+    });
+    expect(gone.map((k) => `${k.kind}: ${k.file} ${k.declaration}`), "a kind whose file or declaration moved: update docs/lead-families.json `kinds`").toEqual([]);
+    expect(KINDS.filter((k) => !k.words.length).map((k) => k.kind)).toEqual([]);
+  });
+
+  it("names the kinds a term's words start, case aside", () => {
+    const kinds = [
+      { kind: "own hit", words: ["own hit"], file: "packages/engine/src/status.ts", declaration: "OWN_HIT_SEES" },
+      { kind: "twins", words: ["twin"], file: "packages/logs/src/twins.ts", declaration: "TWIN_RULES" },
+    ];
+    expect(kindsFor(["a status's Own Hit", "Estella"], kinds).map((k) => k.declaration)).toEqual(["OWN_HIT_SEES"]);
+    expect(kindsFor(["status twins"], kinds).map((k) => k.declaration)).toEqual(["TWIN_RULES"]);
+    expect(kindsFor(["entwined", "0c14"], kinds)).toEqual([]);
+    expect(kindsFor(["a status's own hit"]).map((k) => `${k.file} ${k.declaration}`)).toContain("packages/engine/src/status.ts OWN_HIT_SEES");
+  });
+});
 
 // Round 52 (the round-50-views-records report point 1): an engine record's path, each step found by its declaration.
 describe("lead-files --profile (round 56)", () => {

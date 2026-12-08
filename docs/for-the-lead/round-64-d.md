@@ -41,3 +41,21 @@ the round's branches have merged (docs/friction/README.md step 5; round
   heading or bold item there (check-links.ts danglingNames, round 64).
 >>>>>>>
 ```
+
+"Worktrees and sub-agents", the lead's paragraph: lead-files prints the homes of the rule kinds a lead's words name (the
+round-63-estella-akekuri report point 2).
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+scripts/lead-files.ts <fixture id|operator|word>…` the code files earlier
+commits naming a lead changed (`--command <name>`: a CLI command's
+=======
+scripts/lead-files.ts <fixture id|operator|word>…` the code files earlier
+commits naming a lead changed, and first the file and declaration that
+own each kind of rule its words name ("a status's own hit" → status.ts
+OWN_HIT_SEES: docs/lead-families.json `kinds`, a test keeps each
+declaration its file's; round 64), in `--split`'s may-touch line when
+no agent holds it (`--command <name>`: a CLI command's
+>>>>>>>
+```
