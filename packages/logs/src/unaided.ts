@@ -472,6 +472,29 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   };
 }
 
+/**
+ * The ultimates over the runs, each operator's first in its fight apart from its later ones (the start bar isn't in
+ * the log, fixtureStartEnergy aside): how many, how many its energy couldn't pay at the logged frame (topped up or
+ * dropped for energy), and the energy short summed.
+ */
+export function ultimateShorts(runs: readonly UnaidedRun[]): Record<"first" | "later", { of: number; short: number; energy: number }> {
+  const out = { first: { of: 0, short: 0, energy: 0 }, later: { of: 0, short: 0, energy: 0 } };
+  for (const r of runs) {
+    const seen = new Set<string>();
+    for (const p of r.presses) {
+      if (p.kind !== "ultimate") continue;
+      const c = seen.has(p.operator) ? out.later : out.first;
+      seen.add(p.operator);
+      c.of++;
+      if (p.gate === "energy" && (p.short !== undefined || p.start === null)) {
+        c.short++;
+        c.energy += p.short ?? 0;
+      }
+    }
+  }
+  return out;
+}
+
 /** What opened the log check's replay's window for a combo press (UnaidedPress.opener). */
 function replayOpener(ctx: TimelineContext, replay: LogBuffReplay, p: Pending): string {
   const s = stretchAt(replay.replay.windowHistory, windowKey(ctx, p.operator, p.skillId), p.logged);
@@ -633,6 +656,7 @@ export function unaidedOperatorLines(data: GameData, runs: readonly UnaidedRun[]
   const all = one.flatMap((r) => r.presses);
   const out = [
     `${one.length} fights against one target${runs.length > one.length ? ` (${runs.length - one.length} several-targets fights left out)` : ""}: the fight's total simulated ÷ logged − 1, mean ${pctWords(errs.reduce((a, b) => a + b, 0) / Math.max(1, errs.length))}, mean |·| ${(errs.reduce((a, b) => a + Math.abs(b), 0) / Math.max(1, errs.length)).toFixed(1)}%; ${all.length} presses, ${gateWords(gateCounts(all))}`,
+    ((u) => `Ultimates the simulation's energy couldn't pay at their logged frame (topped up, or dropped under --strict): first of their operator in the fight ${u.first.short} of ${u.first.of} (${Math.round(u.first.energy)} energy; the start bar is unknown), later ${u.later.short} of ${u.later.of} (${Math.round(u.later.energy)})`)(ultimateShorts(one)),
     ((t) => `Teammates' own attacks (an operator's basic attacks while not controlled): ${t.sc} chain steps, ${Math.round(t.sd)} damage simulated, against ${t.lc} steps, ${Math.round(t.ld)} damage logged (${pctWords(unaidedPct(t.sd, t.ld))} of the logged damage)`)(
       one.flatMap((r) => Object.values(r.teammates ?? {})).reduce((a, t) => ({ sc: a.sc + t.simulated.casts, sd: a.sd + t.simulated.damage, lc: a.lc + t.logged.casts, ld: a.ld + t.logged.damage }), { sc: 0, sd: 0, lc: 0, ld: 0 }),
     ),

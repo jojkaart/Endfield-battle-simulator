@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { createContext, init } from "@efsim/engine";
-import { chainPresses, gateCounts, gateWords, unaidedFightLines, unaidedOperatorLines, unaidedRun, unaidedScenario, UNAIDED_SEED, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
+import { chainPresses, gateCounts, gateWords, unaidedFightLines, unaidedOperatorLines, unaidedRun, unaidedScenario, UNAIDED_SEED, ultimateShorts, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -108,6 +108,12 @@ describe("gateCounts", () => {
     expect(c.sp).toEqual({ held: 2, frames: 45, dropped: 0, toppedUp: 1, short: 12, as: 0 });
     expect(c.window).toEqual({ held: 0, frames: 0, dropped: 1, toppedUp: 0, short: 0, as: 1 });
     expect(gateWords(c)).toBe("sp 2 held (1.50 s), 1 topped up (12 short); window 1 dropped, 1 cast as the input's step");
+  });
+
+  it("counts short ultimates, each operator's first in its fight apart", () => {
+    const p = (x: Partial<UnaidedPress>): UnaidedPress => ({ operator: "a", skillId: "u", kind: "ultimate", logged: 0, start: 0, own: 0, ...x });
+    const run = { presses: [p({ gate: "energy", short: 40 }), p({}), p({ operator: "b" }), p({ gate: "energy", start: null, dropped: "x" })] } as unknown as UnaidedRun;
+    expect(ultimateShorts([run])).toEqual({ first: { of: 2, short: 1, energy: 40 }, later: { of: 2, short: 1, energy: 0 } });
   });
 
   it("is what the operator table sums (a run without presses: none held)", () => {
