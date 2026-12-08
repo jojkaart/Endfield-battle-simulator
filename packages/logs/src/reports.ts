@@ -5,9 +5,9 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { effectiveKit, type GameData } from "@efsim/engine";
+import { effectiveKit, FPS, type GameData } from "@efsim/engine";
 import { fixtureTiming, formatTimingReport } from "./bufftiming.ts";
-import { exportHits, exportHitsParallel, filterRecords, formatRecord, layerCastLines, layerLines, layerRows, recordChanges, targetDisagreements, zoneDifference, type HitRecord } from "./hitexport.ts";
+import { exportHits, exportHitsParallel, filterRecords, formatRecord, layerCastLines, layerLines, layerRows, recordChanges, targetDisagreements, withKitLayers, zoneDifference, type HitRecord } from "./hitexport.ts";
 import { checkLog, engineHits, engineReport, findScales, formatLogCheck, formatSimulatedLog, impliedScales, logBuffReplay, offsetExplanations, simulateLog } from "./logcheck.ts";
 import { allVersionsCacheKey, mainCheckoutOf, operatorId, REPO_ROOT } from "@efsim/data";
 import { fixtureData } from "./fixturedata.ts";
@@ -155,7 +155,25 @@ export async function hitsReport(data: () => GameData, sel: LogSelection, opts: 
     const def = builds.length ? effectiveKit(data(), builds[0] as (typeof builds)[number])?.buffs.find((d) => d.id === id) : undefined;
     if (!def) throw new Error(`zmdlogs hits --layers ${opts.layers}: no kit buff ${id} of ${owner} in the selected fights' teams (owner:id, efsim kit <operator>)`);
     const gameBuff = def.gameBuff ?? null;
-    const rows = layerRows(filterRecords(records, opts), opts.layers, gameBuff);
+    const read = layerRows(filterRecords(records, opts), opts.layers, gameBuff);
+    // The kit's own count where the check read the listing (the round-61-liino report point 2): one replay per fight
+    // with such a row, its instances of the kit buff at each hit's landing (hitexport.ts withKitLayers).
+    const listingFights = new Set(read.filter((x) => x.replay === 0 && x.listing > 0).map((x) => x.record.fixture));
+    const cap = typeof def.maxStacks === "number" ? def.maxStacks : Infinity;
+    const windows = new Map<string, readonly { start: number; end: number }[]>();
+    for (const file of files) {
+      if (![...listingFights].some((f) => basename(f) === basename(file))) continue;
+      opts.progress(`zmdlogs hits --layers: the kit's own count in ${basename(file)} (a replay)`);
+      const fx = readLogFixture(file);
+      const { replay } = logBuffReplay(data(), fx, { assume });
+      for (const b of fx.team) windows.set(`${basename(file)}\u0000${b.operator}`, replay.kitWindows(opts.layers, b.operator));
+    }
+    const rows = withKitLayers(read, (r) => {
+      const ws = windows.get(`${basename(r.fixture)}\u0000${r.operator}`);
+      if (!ws) return undefined;
+      const ms = r.landing ? (r.landing.frame * 1000) / FPS : r.t;
+      return Math.min(cap, ws.filter((w) => w.start <= ms && ms < w.end).length);
+    });
     return (opts.byCast ? layerCastLines(rows, opts.layers) : layerLines(rows, opts.layers, gameBuff)).join("\n");
   }
   // --targets: the hits whose check target, replay target and landing disagree, with each fight's replay count.
