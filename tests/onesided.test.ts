@@ -1,7 +1,8 @@
 // The fight totals' one-sided landings (packages/logs/src/onesided.ts: `zmdlogs totals --kinds`, measure's hold-out
 // means by kind) and the placement and landing rules they led to (2026-11-23, one-sided round): Zhuang Fangyi's
 // Sunderblade variants in turn, a trigger's alternative paths as one landing (Si's Artful Intent burst), a detached
-// series at its own pace (Typhoeus's Barrage Array).
+// series at its own pace (Typhoeus's Barrage Array). Round 65 (the suites' time): the 3aa6, c779 and 4e36 rules and the
+// leaving edge are tests/onesided-rules.test.ts.
 
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
@@ -111,25 +112,6 @@ describe("one-sided landings by kind", () => {
 });
 
 describe("the rules the kinds led to", () => {
-  it("a variant's landings take the slots in turn: Zhuang Fangyi's 8-Sunderblade cast in 3aa6 lands its final on the logged final (87.52 s), not a strike", () => {
-    const fx = fixture("3aa6ab93bad4");
-    const replay = logBuffReplay(data, fx).replay;
-    const final = fx.hits.find((h) => h.event === "buff_chr_0030_zhuangfy_sword_triggerd" && h.t > 87500 && h.t < 87600) as LogHit;
-    const l = replay.landing(final);
-    expect("unknown" in l ? l.unknown : l.hitId).toBe("final_8");
-    expect(placeHits(data, fx).hits.get(final)?.at?.size).toBeGreaterThan(0);
-  });
-
-  it("a trigger's alternative paths are one landing: Si's Artful Intent burst logged through the Inksoul takes the replay's mark burst (c779 60.37 s), and a recorded burst looks further (4e36: the log's 0.9 s after the replay's)", () => {
-    for (const [id, t] of [["c7790d76a4f0", 60366], ["4e3651100056", 36813]] as const) {
-      const fx = fixture(id);
-      const replay = logBuffReplay(data, fx).replay;
-      const burst = fx.hits.find((h) => h.operator === "chr_0036_jsspsi" && h.t === t) as LogHit;
-      const l = replay.landing(burst);
-      expect("unknown" in l ? l.unknown : l.hitId).toMatch(/^burst_/);
-    }
-  });
-
   it("a detached series goes on at its own pace: Typhoeus's 18th Barrage Array tick at 94.26 s (fc63), after her ultimate's stop, is her 80.3 s combo's, not a combo of its own", () => {
     const fx = fixture("fc63a2001251");
     const p = placeHits(data, fx);
@@ -137,14 +119,6 @@ describe("the rules the kinds led to", () => {
     const placed = p.hits.get(tick);
     expect(placed?.index).toBe(17);
     expect(Math.round((placed?.cast.start ?? 0) / 100)).toBe(803);
-  });
-});
-
-describe("the away stretch's leaving edge (enginecheck.ts LEAVING_EDGE_MS, round 53)", () => {
-  it("leaves out a landing no logged hit stands for a frame before the stretch's last logged hit: 3aa6 45.53 s, Zhuang Fangyi's ninth strike before the Si boss's life-ending hits at 45.568 s", () => {
-    const { totals } = totalsOf(fixture("3aa6ab93bad4"));
-    expect(totals.oneSided.some((x) => x.key === "chr_0030_zhuangfy_normal_skill_ult strike_9" && Math.abs(x.t - 45533) < 50)).toBe(false);
-    expect(totals.away.leftOut).toBeGreaterThan(0);
   });
 });
 
