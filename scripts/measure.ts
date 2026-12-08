@@ -3,7 +3,8 @@
 // scoreboard would become into a scratch directory, and prints the scoreboard's change and each log's direction
 // (better / worse by the fit measure) against the snapshots committed at a ref, as `npm run snapshots:update` does at
 // its end. Nothing tracked is written: run it as often as an idea needs, then `npm run snapshots:update` once for the
-// final commit.
+// final commit. A library too: an export another script imports says so in its doc comment ("Also imported by …",
+// tests/measure-importers.test.ts; round 64, the round-62-measure-reach report point 5).
 //
 // Logs not measured (with a selection) keep the reference snapshot's entry on both sides, so the comparison shows
 // only the measured logs' moves; the scoreboard written is then an estimate (exact when every log is measured).
@@ -273,7 +274,10 @@ const VERIFIED = "log-verdicts.json";
 const PENDING = "log-verdicts-pending.json";
 const HOLDOUT = "log-verdicts-holdout.json";
 
-/** The logs a checkout's verdict snapshots cover, as keys under fixtures/: verified, pending, hold-out. */
+/**
+ * The logs a checkout's verdict snapshots cover, as keys under fixtures/: verified, pending, hold-out.
+ * Also imported by scripts/identity.ts, scripts/probes/totals/totals-route.ts (tests/measure-importers.test.ts).
+ */
 export function logKeys(tree: string): string[] {
   const dir = (sub: string) => {
     const d = join(tree, "fixtures", sub);
@@ -367,6 +371,7 @@ export function overlay(base: Snapshots, measured: ReadonlyMap<string, Entry>, s
  * (scripts/answer-cache.ts: the tree's code, the job and its fixture, the readings), a kept answer is passed on without
  * a worker and each new one (not an error) is kept. The worker script is this checkout's scripts/measure-worker.ts
  * unless `worker` names another (identity.ts --worker: each tree's own, to compare a worker change's answers).
+ * Also imported by scripts/identity.ts, scripts/probes/totals/totals-route.ts (tests/measure-importers.test.ts).
  */
 export async function pool(tree: string, jobs: readonly MeasureJob[], workers: number, done: (a: MeasureAnswer) => void, assume: Readonly<Record<string, string>> = {}, cache?: AnswerCache, worker?: URL): Promise<void> {
   const byKey = new Map(jobs.map((j) => [j.key, j]));
@@ -2418,6 +2423,7 @@ export const OFFSET_UNDONE_POINTS = 0.1;
  * side has none, the snapshots' share keys: the replay-only and log-only totals, snapshots.ts's caller). A rule
  * that is right but exposes another error reads as "worse" otherwise. Development logs only: a hold-out's kinds are a
  * split of its change by mechanism (docs/design/tests.md "What a hold-out output may say"), so none is printed.
+ * Also imported by scripts/snapshots.ts (tests/measure-importers.test.ts).
  */
 export function offsetLines(after: ReadonlyMap<string, Shares>, split: Split, before: ReadonlyMap<string, Shares>): string[] {
   const kindOf = (k: ShareKind) => `${k.context} · ${k.nature}`;
