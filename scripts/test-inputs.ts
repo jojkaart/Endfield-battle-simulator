@@ -45,6 +45,12 @@
 //          whose element changed (an assumption's entry in assumptions.ts), each searched as a word in the test
 //          files; the rest "imports only". --named prints the named ones alone (`npm run smoke` prints them too;
 //          lint:changed runs them within a budget, namedTestsOf: round 64).
+//          A changed file every test file of the suites reaches gets a line with the import path from one of them
+//          (round 66, the round-64-check-links-friction report point 1: two helpers added to scripts/usage.ts reran
+//          both suites in full, every test reaching it through vitest.shared.ts → scripts/setup-worktree.ts).
+//        node scripts/test-inputs.ts --chain <test file> <source file> [--at <ref>]
+//          the shortest import path from the test file, or from the files every test loads (the setup file, the
+//          vitest configs), to the source, one file per line (ImportGraph.chain, name by name; "unreached").
 //          A changed example, schema or doc (a file under examples/, schemas/, docs/, …) adds "by path" the tests
 //          whose text names its base name or that list its folder (round 56, the round-55-combo-order report point
 //          4: tests/team-order.test.ts lists examples/, tests/repair.test.ts names one example; pathReaders), run
@@ -440,6 +446,29 @@ export class ImportGraph {
     }
     return [...out];
   }
+  /**
+   * The shortest import path from `file` (or from an ALWAYS file, which every test loads) to `target`, both ends
+   * included, or undefined when the closure doesn't reach it (round 66, the round-64-check-links-friction report point
+   * 1: "closure scripts/usage.ts" said why a test reran, not through which files).
+   */
+  chain(file: string, target: string, named = true): string[] | undefined {
+    const start = [file, ...ALWAYS.filter((f) => this.tree.blobs.has(f) && f !== file)];
+    const parent = new Map<string, string | null>(start.map((s) => [s, null]));
+    const queue = [...start];
+    for (let at = 0; at < queue.length; at++) {
+      const f = queue[at] as string;
+      if (f === target) break;
+      for (const d of this.deps(f, named))
+        if (!parent.has(d)) {
+          parent.set(d, f);
+          queue.push(d);
+        }
+    }
+    if (!parent.has(target)) return undefined;
+    const path: string[] = [];
+    for (let f: string | null | undefined = target; f; f = parent.get(f)) path.unshift(f);
+    return path;
+  }
   /** Every file a test file reaches (itself and ALWAYS included); `named` false: barrels as whole files (vitest's view). */
   closure(file: string, named = true): Set<string> {
     const seen = new Set<string>();
@@ -778,6 +807,22 @@ export function tooCommonLine(common: readonly { readonly name: string; readonly
   return `too common: ${common.map((c) => `${c.name} (${c.files} files)`).join(", ")}: left to the test files importing it`;
 }
 
+/**
+ * --related's line for each changed file that every one of `tests` reaches (round 66, the round-64-check-links-friction
+ * report point 1): the whole suite reruns for it, with the chain from the first test, so a helper finds another home
+ * before its commit.
+ */
+export function reachesAllLines(graph: ImportGraph, tests: readonly string[], files: readonly string[]): string[] {
+  if (!tests.length) return [];
+  const out: string[] = [];
+  for (const f of files) {
+    if (relatedTests(graph, tests, [f]).length < tests.length) continue;
+    const chain = graph.chain(tests[0] as string, f);
+    out.push(`reaches all ${tests.length}: ${f}: the whole suite reruns for it${chain ? `; chain: ${chain.join(" → ")}` : " (scanned as text)"}`);
+  }
+  return out;
+}
+
 /** The commands that run test files, the default suite's and the logs suite's apart. */
 export function runCommands(tests: readonly string[], lead = "run"): string[] {
   const fast = tests.filter((t) => !t.startsWith("tests/slow/"));
@@ -1109,7 +1154,15 @@ async function main(argv: readonly string[]): Promise<number> {
     for (const l of runCommands(named, "run the named first")) process.stdout.write(l + "\n");
     if (!onlyNamed) for (const l of runCommands(rest, named.length ? "then the rest" : "run")) process.stdout.write(l + "\n");
     if (argv.includes("--covered")) for (const l of await coveredLines(files, since, at)) process.stdout.write(l + "\n");
+    for (const l of reachesAllLines(graph, tests, files)) process.stdout.write(l + "\n");
     return 0;
+  }
+  if (argv.includes("--chain")) {
+    const [test, source] = argv.slice(argv.indexOf("--chain") + 1).filter((a) => !a.startsWith("--") && a !== opt("at"));
+    if (!test || !source) throw new Error("--chain takes a test file and a source file (paths from the repository's root)");
+    const chain = new ImportGraph(treeAt(opt("at") ?? "HEAD")).chain(test, source);
+    process.stdout.write(chain ? `${chain.join("\n")}\n` : `unreached: ${test}'s closure doesn't reach ${source}\n`);
+    return chain ? 0 : 1;
   }
   if (argv.includes("--fixtures")) {
     const names = argv.slice(argv.indexOf("--fixtures") + 1).filter((a) => !a.startsWith("--") && a !== opt("suite"));

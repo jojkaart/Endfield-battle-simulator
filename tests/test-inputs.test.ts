@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { VitestReport } from "../scripts/premerge.ts";
 import { describe, expect, it } from "vitest";
 import { changedLines, keyReach, keyReasons, NOT_SCANS, registeredScan, SCAN_FOLDER_LITERALS, SCAN_LISTS, snapshotListing, snapshotReads, unregisteredScan, type InputKey } from "../scripts/test-inputs.ts";
-import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namedTestsOf, namesInCode, namesWord, tooCommonLine, pathReaders, relatedTests, runCommands, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, type Tree } from "../scripts/test-inputs.ts";
+import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namedTestsOf, namesInCode, namesWord, reachesAllLines, tooCommonLine, pathReaders, relatedTests, runCommands, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, type Tree } from "../scripts/test-inputs.ts";
 import { REGISTRY_CHECKS, registryChecks } from "../scripts/registry-checks.ts";
 import { exampleReadersOf, failedFiles, inSmoke, keptMovedLines, keptMoves, movedFromLines, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
 import { nearestKept, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
@@ -25,6 +25,24 @@ const LIB = {
 };
 
 describe("test-inputs: the closure", () => {
+  // Round 66 (the round-64-check-links-friction report point 1): through which files a test reaches a source.
+  it("gives the shortest import path to a source, from the test or from a file every test loads, and the sources every test reaches", () => {
+    const t = tree({
+      ...LIB,
+      "vitest.shared.ts": 'import { setup } from "./scripts/setup.ts";\nsetup();\n',
+      "scripts/setup.ts": 'import { help } from "./usage.ts";\nexport function setup() {}\nif (0) help();\n',
+      "scripts/usage.ts": "export function help() {}\n",
+      "tests/one.test.ts": 'import { x } from "../packages/x/src/index.ts";\n',
+      "tests/two.test.ts": 'import { y } from "../packages/x/src/index.ts";\n',
+    });
+    const g = new ImportGraph(t);
+    expect(g.chain("tests/one.test.ts", "packages/x/src/a.ts")).toEqual(["tests/one.test.ts", "packages/x/src/a.ts"]);
+    expect(g.chain("tests/one.test.ts", "scripts/usage.ts")).toEqual(["vitest.shared.ts", "scripts/setup.ts", "scripts/usage.ts"]);
+    expect(g.chain("tests/one.test.ts", "packages/x/src/c.ts")).toBeUndefined();
+    const tests = ["tests/one.test.ts", "tests/two.test.ts"];
+    expect(reachesAllLines(g, tests, ["scripts/usage.ts", "packages/x/src/a.ts"])).toEqual(["reaches all 2: scripts/usage.ts: the whole suite reruns for it; chain: vitest.shared.ts → scripts/setup.ts → scripts/usage.ts"]);
+  });
+
   it("follows a named import through a barrel to the declaring file alone", () => {
     const t = tree({ ...LIB, "tests/one.test.ts": 'import { x } from "../packages/x/src/index.ts";\n' });
     const c = new ImportGraph(t).closure("tests/one.test.ts");
