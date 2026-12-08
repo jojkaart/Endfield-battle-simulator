@@ -397,6 +397,13 @@ of Laevatain's attack5 has it (batch-1 "Kit errors found").
   143.12 and 300.02 s on Ember's Vulnerable, each Shatter logged as
   Ember's at her value, about ×6 Catcher's; status.ts addVulnerable,
   2026-11-24.)
+- **The shattering status's own hit** comes before the Shatter: it sees
+  the Solidification (a modifier asking for it applies) and not what the
+  Shatter's triggers give (a buff on consuming Solidification). [LOGS]
+  (a27bc3527682 14.63 / 44.99 / 63.63 s, ad7f5ee2c91c 12.17 / 38.17 s:
+  Estella's combo Lifts read with OBJ Razorhorn's DMG vs Solidified and
+  without its ATK from the Shatter, 5 of 5 exactly; the Shatter and the
+  combo's own hit have the ATK; timeline/landing.ts landHit, round 63.)
 - Two operators' hits at one ms: Estella's combo lands before Chen
   Qianyu's in a9d7fcb089c5 178.98 s and c4f307cd039a 7.05, 157.01 s (her
   Solidified-target hit, her Shatter, his full Lift after hers), where the

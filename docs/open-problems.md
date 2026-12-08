@@ -94,6 +94,46 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
+## Estella and Akekuri, round 63: Estella's bias by kind, Akekuri's one-sided landings and resources (2026-12-08)
+
+Base 2737b5a. Estella: 6 fights (a27b, ad7f, a9d7, c4f3, 4e5e, 8f32; 69e7 is multi-target), bias mean +0.65%,
+spread 2.75, beyond ±2%: c4f3 −2.18%, a27b +2.84%, ad7f +5.09% (`node scripts/probes/bias/operator-bias.ts --fights
+--operator Estella`). The three are three causes, not one kind the same way: Razorhorn's two (a27b, ad7f: the only
+fights with OBJ Razorhorn) and c4f3's same-ms order with Chen Qianyu (assumed hits; below, "Same-ms order").
+
+- **Fixed: her Solidification hits had OBJ Razorhorn's DMG vs Solidified** (a27b 13.19 / 43.49 / 62.23 s,
+  `buff_common_cryst_natural_triggered`, ×0.84 low, exact without it). The status buff's DamageAction runs in its
+  own on-start, before its tag counts: status.ts OWN_HIT_SEES `solidification` (`none`, ASSUMED: one fight; as
+  Breach's), docs/combat-mechanics.md §3.8.
+- **Fixed: her combo's Lift on a Solidified enemy** (a27b 14.63 / 44.99 / 63.63 s, ad7f 12.17 / 38.17 s: −8 to −12%,
+  "half the ATK" in the Razorhorn section below). The Lift reads with Razorhorn's DMG vs Solidified (+0.224 / +0.176)
+  and without the ATK the Shatter's consumption makes (+0.336 / +0.264), 5 of 5 exactly: the data's AirborneAction
+  (the Lift's damage) runs before the Shatter, while the enemy is Solidified (landing.ts landHit `shattering`,
+  docs/combat-mechanics.md §3.6). The Shatter and the combo's own hit keep the ATK (plain before and after).
+  Both: [journal](journal/2026-12-08-09-round-63-b-estella-s-solidification-and-shattering-lift.md).
+- **Open: two combos with fewer Yinglung's Edge layers than the engine** (`zmdlogs hits <f> --layers
+  chr_0021_whiten:suit_atk02.edge --by-cast`): a27b 63.63 s fits 0 where the engine has 1 (her own battle skill at
+  61.53 s), ad7f 38.17 s fits 0 where it has 3 (Estella 30.69, Si 32.05, Alesh 34.73 s), each exact to the unit
+  (×0.9240 = 2.434 / 2.634, ×0.7795 = 2.121 / 2.721 in the DMG zone); her other 14 combos with the set fit the
+  engine (a27b 14.63 2, 44.99 3; ad7f 12.17 3; a9d7 1, 3 × 6 but 97.53 s, inside a team-wide factor; 8f32 2, 3, 3, 3).
+  **Ruled out:** a pause (ad7f has no away stretch: `zmdlogs away ad7f`); her own battle skill not counting (8f32
+  50.90 s needs it for 3; a27b 14.00 s for 2); another wearer's combo clearing hers (H11: ad7f's Si combo at 11.03 s
+  before her 12.17 s combo with 3; a27b has no other wearer); the Razorhorn ATK missing instead (without it no layer
+  count fits: ad7f's nearest, 2 layers, reads 1.1% off, a27b's ×0.87); an expiry (a27b's layer was 1.5 s old). Si's two combos in ad7f (11.49,
+  36.82 s) fit 3 and 3 from the same casts: only Estella's layers went. **Still possible:** the layers are child
+  buffs of the detector on each caster (`buff_equipsuit_atk_02_aruadetect`, CreateBuffAction `asChildBuff`): a
+  re-made aura (the wearer's set buff disabled and enabled, its AuraAction made again) takes every detector and its
+  layers with it; what would disable it the log doesn't show (no death, no swap logged). For a simulation: the
+  engine's count is right in 14 of 16 Estella combos and 61 of 68 Si combos (the Edge section below).
+- **Not hers: a9d7 97.5–101.3 s** every hit of Estella and Chen ×1.14–1.18 (inside Pogranichnik's ultimate): a
+  team-wide factor, Pogranichnik's lead.
+- **Akekuri** (5 fights, share 1.7%): one replay-only landing in four single-target fights (1a77 77.80 s, a Heat
+  burst, no effect of its own: undecided; `zmdlogs totals 1a77 --whiffs`), f574's two combo mismatches (several
+  targets, the f574 section). Resources over her five fights (`zmdlogs resources … --kept-from 2737b5a`): no TOPUP
+  cast, no short ultimate (her least ratio 1.02 over 4 later presses). The one open part is 8056's first ultimate's
+  second and third flares at the replay's full SP (Positive Feedback layers the log lacks, 25.0–30.2 s ×0.862): in-game
+  test 112 ("Akekuri: her SP grants" below).
+
 ## Arcane, round 61: her one-sided landings by kind, her bias spread (2026-12-08)
 
 Base 9ddd7e3; her 71 development fights, 10746 hits, 47.96 M logged. The commands: `zmdlogs totals --all --operator
@@ -5990,6 +6030,9 @@ without Initial Stroke outlives its clock until a press; whether Final
 Stroke counts (test 106 (d)); what the boss Si's phase pause does to the
 layers (test 106 (e)); c779's layer.
 
+**Round 63 (Estella):** a27b 63.63 s and ad7f 38.17 s fit no layer where the engine has 1 and 3, her other 14
+combos with the set fit (the section "Estella and Akekuri, round 63"); Si's ad7f combos fit 3 and 3 from the same casts.
+
 **Next check:** in-game test 106 (e) and (d); Laevatain's press made once
 (db87); a battle skill re-made where a burst's value says its record
 restarted (0c14 157.4 s).
@@ -6001,10 +6044,10 @@ is on the Shatter and the combo hits at that moment (a27b 14630 / 44993 /
 without it + 0.336 ATK); its triggers are beforeDamage now. Estella
 a27b −9.5 → +2.7% (plain 11 → 16), ad7f −8.3 → +5.0% (18 → 21).
 
-**Still open:** her Lifts at that moment fit half the buff (+0.168: ad7f
-×1.105, a27b ×1.124 / 1.136 / 1.124), the full buff overshoots; why (the
-Lift's formula, its timing) is open. ad7f 38169's combo fits one Yinglung
-stack where the engine has three. Her other weapon in c4f3 (wpn_lance_0004,
+**Fixed (round 63): her Lifts at that moment** ("half the buff") read with the weapon's DMG vs Solidified and without
+its ATK, 5 of 5 exactly: the Lift's damage comes before its Shatter ([journal](journal/2026-12-08-09-round-63-b-estella-s-solidification-and-shattering-lift.md), the
+section "Estella and Akekuri, round 63" above). **Still open:** ad7f 38169's combo fits no Yinglung stack
+where the engine has three (that section). Her other weapon in c4f3 (wpn_lance_0004,
 ATK +0.42 on the first Vulnerable) triggers at other times than the log
 (8.9–23.4 s listed, engine none; from 81 s the reverse). a9d7: all four
 operators ×1.15–1.33 low from the first hit (a stage factor).
