@@ -604,7 +604,8 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
   // too (below); one without an entry lands on the target hit last.
   const targets = landingTargetsOf(ctx, hit, kitHit.events);
   if (targets?.[0] !== undefined) st = onTarget(st, targets[0]);
-  st = { ...st, enemy: expireStatus(st.enemy, hit.frame) };
+  const enemyNow = expireStatus(st.enemy, hit.frame);
+  if (enemyNow !== st.enemy) st = { ...st, enemy: enemyNow };
   const panel = panelAt(ctx, hit.operator, hit.frame);
   // Its situation as it lands, before its own effects: whether it happens (KitHit.if) and its extra scale.
   // Who counts as controlled is who was when its skill was cast.
