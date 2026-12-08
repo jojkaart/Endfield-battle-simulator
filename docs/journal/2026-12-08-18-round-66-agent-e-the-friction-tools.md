@@ -11,8 +11,9 @@ Done:
 - docs/lead-families.json's shape (JSON.stringify with two spaces and a newline, which withFamilyMembers rewrites
   whole) is in its `about` and tested.
 - `lead-files --record kept[:<kind>]`: a kept record kind's files (RECORD_VIEWS, the CLI's RECORD_MODULES,
-  recordsOf and the entry job, WORKER_FILES), the views reading kept records as examples outside the brief's line;
-  measuredrecords.ts's header points to it (a comment in agent C's file).
+  recordsOf and the entry job, WORKER_FILES), the views reading kept records as examples outside the brief's line.
+  Two header lines in measuredrecords.ts (agent C's file) pointing to it were reverted: a comment there reaches the
+  pending logs' check's closure, so the branch's snapshots:update and premerge would have run the logs suite.
 - `journal.ts new "Title" --print-path` prints the path and first line and writes nothing. The refusal of
   `npm run journal:new` in round 64 wasn't the guard's (`bash-guard.ts --check` passes it, and it ran in this
   session): that session's permission check refused it; the CLAUDE.md line is proposed in
