@@ -59,6 +59,49 @@ describe("Liino: Vocalist Stance's volley is a 10 s timer, not a reaction's (in-
   });
 });
 
+describe("Liino: whom her soundwaves heal (kit assumption liino-soundwave-reach; her weapon's Medicant layers)", () => {
+  // Round 61 (scripts/probes/liino/soundwave-reach.ts): each Vocalist tick reached the controlled operator at 0.73 of
+  // the ticks and each other teammate at 0.39 in the logs; the kit until then healed every teammate at every tick.
+  // Typhoeus controlled, Arcane and Perlica beside her: one battle skill, its stance's ticks every 3 s for 60 s.
+  const team = readScenario(new URL("../examples/typhoeus-arcane-liino-perlica.scenario.json", import.meta.url).pathname);
+  const [TY, AR, PE] = ["chr_0034_typhoea", "chr_0032_lizhiyan", "chr_0004_pelica"];
+  /** Each teammate's Medicant applications (frames) over the stance, under a reading and a seed. */
+  const layers = (reading: string, seed: number) => {
+    const sc: TimelineScenario = { ...team, controlled: TY, options: { ...team.options, teammateAttacks: false, seed, assume: { ...team.options.assume, "liino-soundwave-reach": reading } } };
+    const ctx = createContext(data, sc);
+    let s = apply(ctx, init(ctx), act(LI, "normal_skill", 0));
+    const seen = new Map<string, Set<number>>([TY, AR, PE].map((o) => [o, new Set<number>()]));
+    for (let f = 30; f <= 60 * 30; f += 30) {
+      s = advance(ctx, s, f);
+      for (const b of s.buffs) if (b.owner === LI && b.id === "wpn_lance_0014.atk") seen.get(b.recipients?.[0] ?? "")?.add(b.appliedAt);
+    }
+    return seen;
+  };
+
+  it("team: every tick gives every teammate a layer", () => {
+    const seen = layers("team", 1);
+    const ticks = (seen.get(TY) as Set<number>).size;
+    expect(ticks).toBeGreaterThanOrEqual(19);
+    expect([AR, PE].map((o) => seen.get(o)?.size)).toEqual([ticks, ticks]);
+  });
+
+  it("logged: the controlled operator at about 0.73 of the ticks, the others together at about 0.39", () => {
+    const all = layers("team", 1).get(TY)?.size as number;
+    let [ty, ar] = [0, 0];
+    for (let seed = 1; seed <= 100; seed++) {
+      const seen = layers("logged", seed);
+      const [t, a, p] = [TY, AR, PE].map((o) => seen.get(o) as Set<number>);
+      // One roll a tick: the others are reached together, and only when the controlled operator is.
+      expect([...(a as Set<number>)]).toEqual([...(p as Set<number>)]);
+      expect([...(a as Set<number>)].every((f) => t?.has(f))).toBe(true);
+      ty += t?.size ?? 0;
+      ar += a?.size ?? 0;
+    }
+    expect(ty / (100 * all)).toBeCloseTo(0.73, 1);
+    expect(ar / (100 * all)).toBeCloseTo(0.39, 1);
+  });
+});
+
 describe("Liino: Cosmovoice's beats are its song's ticks (buff ultskill_music_damage)", () => {
   // Ticks every ultmusic_trigger (1.5 s) from frame 77, first at once; ten (the logs': 4bfc6f3e84b8, 4d60e7fe92c2,
   // 984748cfa662), none at Cosmovoice's end (527); the finale at the ultimate's frame 508.

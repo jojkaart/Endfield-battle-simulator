@@ -346,17 +346,17 @@
   ]
  },
  "liino-laevatain.scenario.json": {
-  "total": 559365.974,
+  "total": 553197.255,
   "hits": 60,
   "casts": 14,
   "perOperator": {
-   "chr_0016_laevat": 472208.816,
+   "chr_0016_laevat": 466040.097,
    "chr_0035_liino": 87157.158
   },
-  "digest": "ec4f2b051994",
+  "digest": "cfbcd168f46b",
   "windows": [
-   "46f8ec1f0fb1",
-   "49635ae9552e",
+   "f20d5dc6a659",
+   "2710c5c427fa",
    "0183d6b7feaa"
   ]
  },
@@ -436,19 +436,19 @@
   ]
  },
  "si-laevatain-liino-gilberta.scenario.json": {
-  "total": 2658064.048,
+  "total": 2638681.939,
   "hits": 171,
   "casts": 64,
   "perOperator": {
-   "chr_0036_jsspsi": 705748.82,
-   "chr_0016_laevat": 1665124.218,
+   "chr_0036_jsspsi": 701319.458,
+   "chr_0016_laevat": 1652193.979,
    "chr_0035_liino": 161939.838,
-   "chr_0013_aglina": 125251.171
+   "chr_0013_aglina": 123228.663
   },
-  "digest": "7500e93207d0",
+  "digest": "0af17eff622e",
   "windows": [
-   "24aead0f68b3",
-   "7a85a10252c2",
+   "6bd9f70c5105",
+   "8d30d95ab82e",
    "b2e84b3b23fc"
   ]
  },
@@ -535,43 +535,43 @@
   ]
  },
  "typhoeus-arcane-liino-perlica-zero.scenario.json": {
-  "total": 4332013.597,
+  "total": 4274237.421,
   "hits": 503,
   "casts": 167,
   "perOperator": {
-   "chr_0034_typhoea": 3263873.529,
-   "chr_0032_lizhiyan": 201485.983,
+   "chr_0034_typhoea": 3234459.715,
+   "chr_0032_lizhiyan": 189823.062,
    "chr_0035_liino": 281848.965,
-   "chr_0004_pelica": 584805.119
+   "chr_0004_pelica": 568105.679
   },
-  "digest": "01e09b4d92ab",
+  "digest": "276369872b35",
   "windows": [
-   "e71a834f6770",
-   "957433c23897",
-   "5d749f9c00d6",
-   "f903180064e5",
-   "b02696293884",
-   "40aa031a6d3d"
+   "c8078a18062d",
+   "a175716bf640",
+   "98d6a5d7bd5f",
+   "cfb805c2477b",
+   "3d455e11c3fb",
+   "dc34f8b731d9"
   ]
  },
  "typhoeus-arcane-liino-perlica.scenario.json": {
-  "total": 5584023.062,
+  "total": 5523108.672,
   "hits": 446,
   "casts": 166,
   "perOperator": {
-   "chr_0034_typhoea": 4154499.883,
-   "chr_0032_lizhiyan": 379141.99,
+   "chr_0034_typhoea": 4132114.339,
+   "chr_0032_lizhiyan": 365342.767,
    "chr_0035_liino": 284882.951,
-   "chr_0004_pelica": 765498.239
+   "chr_0004_pelica": 740768.616
   },
-  "digest": "6ca372f32f36",
+  "digest": "f057bd73291d",
   "windows": [
-   "e3f215376834",
-   "0e76296c4cd5",
+   "7293370b7afd",
+   "7e0511b69be6",
    "115351def5a0",
-   "b8325b38d555",
-   "9937c73c91da",
-   "84debc18f98a"
+   "439066852b07",
+   "8a149171a018",
+   "ec031e9111e3"
   ]
  },
  "typhoeus-gilberta.scenario.json": {

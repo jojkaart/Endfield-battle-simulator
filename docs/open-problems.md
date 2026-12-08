@@ -156,6 +156,44 @@ ChannelingCastingAction cantCastSkill to 63); the battle skill's hit lands withi
 than its frame 58 (its placement from that hit would then start the cast late), or a release inside the stop. INT
 only (the owner's teams play WILL); 3 cases. Also c77c 78.04 s: the final INT laser ×1.62 the replay's, one hit.
 
+## Liino: her one-sided landings and her Medicant layers (round 61, 2026-12-08)
+
+Her row at 9ddd7e3: 31 fights, |damage error| 8.1%, own matched 0.8%, own one-sided 14.4% (8bca 3.8 points), bias
+−0.0%. **Her Medicant layers: fixed in round 61** ([journal](journal/2026-12-08-03-round-61-a-liino-s-soundwave-reach-and-her-medicant-layers.md)): each Vocalist tick
+and Cosmovoice beat is a soundwave that heals whom it reaches, kit assumption liino-soundwave-reach; the log check
+takes each tick's outcome from the listing (choices.ts reachChoices).
+
+- **The layers.** Not an export gap: on the 10,573 clean teammate hits of the 21 fights that list Medicant
+  (scripts/probes/liino/medicant-layers.ts `--rows`, then listed against implied), the listing's count is the
+  damage's on 10,474, short 41 times (9847 3: round 49's 63.04–64.78 s "one layer short" is three hits), over 58. The
+  kit was wrong: every tick healed every teammate, so the replay had 3.76 layers on the others' hits in Vocalist
+  where the damage has 2.25 (controlled 3.74 against 3.53). The log's sinces (scripts/probes/liino/soundwave-reach.ts):
+  the controlled operator gains at 312 of 429 ticks (0.73), the others at 325 of 845 (0.38), every fight but aff7
+  the controlled more; Cosmovoice: 7.9 sinces in 18 s controlled, 5.5 otherwise, of the 12 heals. The `logged`
+  reading's rolls alone (296e313, no log decision, the probe's tables): Vocalist controlled 3.53 against the damage's
+  3.53, the others 2.07 against 2.23; Cosmovoice controlled 3.88 against 3.82, the others 3.69 against 3.30 (the
+  beats reach the others less often than the ticks' 0.39). **Ruled out:** the
+  listing short (above); a 0.1 s per-subject cooldown or the 4-layer cap as the cause (the misses are whole ticks,
+  53 of 439 ticks reaching nobody who would show it). **Still possible:** the reach's real rule is positional (the
+  soundwave's path from Liino, who follows the controlled operator): the shares by teammate class (behind Perlica
+  0.64, others lower) and by Liino's own position are no log input; one roll per tick ties the others together
+  (the simulation's Arcane and Perlica gain at the same ticks), where the log has them apart at some ticks; the beats'
+  shares are taken as the ticks' (their own 7.9 / 5.5 sinces would read about 0.6 / 0.35 per beat). A simulation's
+  layers are a mean, so a team comparison reads the shares, not the positions.
+- **Her one-sided landings** (at 9ddd7e3, her rows of `zmdlogs totals --all`, % of each fight's logged total summed
+  over her fights): Cosmovoice beats no cast 4.28 (37 beats, 14 fights), volleys no cast 1.58 (80, 14), volley twins
+  ±0.96 (39 pairs, 13), beat twins ±0.79 (7), a beat no landing −0.80 (7, 5 fights), battle-skill projectiles of an
+  unlogged cast 0.74 + 0.15 (the opening, 4 fights), first beats no cast 0.53, volleys no landing −0.44 (23, 7),
+  finale cast tails 0.38 (3). 8bca's 3.8 points are four replay-only beats at 71–78 s and one log-only twin at 80 s.
+  - Beats no cast and twins: the beat's reach (follower-reach, scripts/probes/liino/reach.ts: behind Typhoeus 22 of
+    43) is a mechanism a simulation reads and has; which beat missed is position, log-only.
+  - Volleys: a 10.5 s tick on its own clock (`ticksShownByHits`), each volley needing a marked enemy within 20 m;
+    the replay-only ones sit after the log's last volley of a stance or where the enemy was away. **Ruled out:** the
+    pace (the logged volleys 10.0–11.7 s apart with her own stops left in, no time stop between). **Still
+    possible:** the mark's reach (the 20 m check, positions), an unlogged stance end.
+  - The opening's projectiles before the first logged hit and the finale's tails: log-only placement (an unlogged
+    press, a cut). No kit value in either.
+
 ## Missed hits: which whiffs the totals leave out (round 49, 2026-12-05)
 
 The owner (2026-12-05): "do we still count missed hits as errors? I think that's one aspect that we should probably
@@ -269,7 +307,8 @@ unread: it is one aggregate by rule, and no development kind of the round explai
   replay-only, needed: without it ×0.83). **Round 49: 63.04–64.78 s is Liino's Medicant listing one layer short**
   (the 2026-11-27 Liino round's finding: listed 2 and 3 where the damage has 3 and 4; every hit needs +0.063 ATK%,
   one layer, `scripts/probes/kits/mismatch-causes.ts`: "listing layers +1"), a log-only input, not smash and not her
-  kit ("Mismatched kits" below).
+  kit ("Mismatched kits" below). Round 61: the listing is the damage's count on 10,474 of 10,573 clean teammate hits
+  (9847 short on 3 of 318; "Liino: her one-sided landings and her Medicant layers" above): a local gap, no rule.
   **Round 49: the replay's Vulnerable count is the game's wherever a log reads it, but for one placement and one
   expiry** (`node scripts/probes/statuses/vulnerable-reads.ts`: 35 fields over 21 development fights, 33 agree; every
   Crush and Breach level of `zmdlogs hits --all --kind crush|breach` agrees, its 11 non-plain ones off by a non-level
@@ -396,7 +435,9 @@ mean |bias| 2.06%, 21 beyond ±2%.
   ruled a layer-1 dilation that isn't a control holds no clock, and the loader reads no SkillData dilation (in-game
   test, docs/in-game-tests.md).
 - **Ardelia (144 of 1470; 1d91 117, 79cc 17; bias median +0.23%).** 1d91 is "1d91's Ardelia" (Liino's heal reach:
-  her Medicant layers come slower, attack 3 ×0.914, attack 1 ×0.873). 79cc's 17 read ×0.987 on every event: Arcane's
+  her Medicant layers come slower, attack 3 ×0.914, attack 1 ×0.873). Round 61: the reach is kit assumption
+  liino-soundwave-reach (Ardelia's development bias +0.85% → +0.38%); 1d91 lists none of Liino's buffs, so its ticks
+  roll and its hits can't all match (its damage error 2.4% → 1.0%, plain 354 → 295). 79cc's 17 read ×0.987 on every event: Arcane's
   WILL layers listed at other values there (one fight). 9c6e's combo bomb ×0.528 is one hit. **Ruled out:** a kit
   value (the other nine fights 0–3 mismatches). **Still possible:** the reach (positions, no log input).
 - **Zhuang Fangyi (84 of 1817; bias mean +0.01%, every fight within ±1.5%).** 2de9 31: the missed first ultimate

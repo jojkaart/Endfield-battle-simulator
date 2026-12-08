@@ -129,9 +129,10 @@ only where it hides such a mechanism.
   after a combo by value, 543f's Suffering's End maxup end; done 2026-12-02 (round 35) the data's other targeted
   dilations: a layer-1 one that isn't a control holds no clock (the physical statuses', Last Rite's combo's, the
   ultimates' resets; Mi Fu's speed-up); next d4fb's Breaches past their end; the least converged search (beam 96, or seeded with
-  the found rotations); Liino's
-  Medicant layers on Arcane in 1d91 (beats from 44.9 s give none: the
-  soundwave's reach, not HP, 2026-11-27); Zhuang
+  the found rotations); done 2026-12-08 (round 61) Liino's soundwave reach (kit
+  assumption liino-soundwave-reach, the ticks' outcomes from the listing: her
+  teammates' Medicant layers; team −0.6%); next the reach by position (no log
+  input); Zhuang
   Fangyi's Xiranflow layers held by stops the game doesn't hold them by (4d60
   69 s); done 2026-11-27: her attack 4 placement, Liino's linger (disabled in
   the data) and her unlogged End Stance from the beats (team −0.15%); 4d60's
