@@ -42,7 +42,12 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    --record state[:<field>]` (a TimelineState field) or `--record
    probe[:<field>]` (a ReplayProbe field) prints them (round 52, the
    round-50-views-records report point 1: two such points were carried
-   after reading the code, their files given to nobody). The agent writing the
+   after reading the code, their files given to nobody). The brief pastes
+   that output as its file list, not the report's Files line, so the
+   record's writers are in it too: with a field, `--record` names the
+   files that write it first (round 62, the round-60-records-paperwork
+   report point 1: a brief named landing.ts as where a window opens, and
+   actions.ts runActions writes comboWindow). The agent writing the
    backlog takes about two points fewer than the other: the paperwork
    (carry, both agents' outcomes, the summary, the journal, the roadmap,
    the final snapshots and premerge) costs about two points of its own

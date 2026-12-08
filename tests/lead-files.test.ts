@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { checkFilesLine, commandModule, commandSources, exportedDeclarations, filesLineFlags, mayTouchLine, namedImports, profileSourceFiles, RECORD_PATHS, recordPath } from "../scripts/lead-files.ts";
+import { checkFilesLine, commandModule, commandSources, exportedDeclarations, filesLineFlags, mayTouchLine, namedImports, profileSourceFiles, RECORD_PATHS, recordPath, writerPattern } from "../scripts/lead-files.ts";
 import { execFileSync } from "node:child_process";
 import { changedFunctions, declaredIn, FAMILIES, FAMILY_DIRS, NO_FAMILY, withDefaults, withFamilyMembers, familyCounts, isCode, leadFiles, parseSplit, splitSpans, unclaimedFiles, unheldFamilyFiles } from "../scripts/lead-files.ts";
 import { ROOT } from "./logverdicts.ts";
@@ -55,9 +55,21 @@ describe("lead-files --record", () => {
     expect(probe.filter((f) => f.startsWith("packages/cli/"))).toEqual([]);
   });
 
+  // Round 62 (the round-60-records-paperwork report point 1): a brief named landing.ts where actions.ts opens a window.
+  it("lists a state field's writers first, by an assignment's grep", () => {
+    const state = recordPath("state:comboWindow", grep);
+    expect(state.field?.writers).toEqual(expect.arrayContaining(["packages/engine/src/timeline/actions.ts", "packages/engine/src/timeline/casting.ts"]));
+    expect(state.field?.writers).not.toContain("packages/engine/src/timeline/statekey.ts");
+    expect(state.files[0]).toBe(state.field?.writers?.[0]);
+    const re = new RegExp(writerPattern("comboWindow"));
+    for (const w of ["st = { ...st, comboWindow: { ...st.comboWindow } };", "    comboWindow: {},", "return { ...out, comboWindow };", "s.comboWindow[k] = w;"]) expect(re.test(w), w).toBe(true);
+    for (const r of ["  readonly comboWindow: Readonly<Record<string, number>>;", "  comboWindow: (w, env) => w,", "const w = st.comboWindow[key];", "if (s.comboWindow === false) x();"]) expect(re.test(r), r).toBe(false);
+  });
+
   it("adds the files naming a field, and refuses an unknown kind", () => {
     const fake = (p: string, word: boolean) => (word ? [`named:${p}`] : [`decl:${p.slice(0, 12)}`]);
     expect(recordPath("probe:orderAt", fake).field).toEqual({ name: "orderAt", files: ["named:orderAt"] });
+    expect(recordPath("state:comboWindow", fake).field?.writers).toEqual([`decl:${writerPattern("comboWindow").slice(0, 12)}`]);
     expect(() => recordPath("window", fake)).toThrow(/state, probe/);
   });
 });

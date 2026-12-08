@@ -53,8 +53,11 @@
 //              declaration, its readers, TimelineScenario); `scheduled`, a field of a scheduled item (PendingHit, …)
 //              or of ActiveBuff (its record, its SCHEDULED_KEY or BUFF_KEY rule in timeline/statekey.ts, round 56:
 //              the round-55-laevatain report point 2); each step's file found by its declaration, so a module
-//              move keeps it right. With `:<field>`, the files that name the field now too. Ends with the line a brief
-//              lists whole (or as "may touch with a note")
+//              move keeps it right. With `:<field>`, the files that name the field now too, and for `state` and
+//              `scheduled` first the files that write it (an assignment's grep, writerPattern, under the timeline and
+//              packages/logs/src; round 62, the round-60-records-paperwork report point 1: a brief named landing.ts
+//              where actions.ts runActions opens a window). Ends with the line a brief lists whole (or as "may touch
+//              with a note"), the writers first
 //   --profile <file.cpuprofile|dir>   (no terms needed) a speed lead's files: the source files of the profile's top
 //              --top inclusive functions (scripts/profile.ts summarize: node --cpu-prof's output, or profile.ts's own
 //              scratch/profile/<time>/tree), each with its family, its seconds and its functions; with --split, whose
@@ -435,16 +438,32 @@ export const RECORD_PATHS: Readonly<Record<string, { readonly about: string; rea
 
 /**
  * `--record <kind>[:<field>]`'s steps with their files: `grep(pattern, words)` lists the packages files matching a
- * git grep -E pattern (or naming a word, `words`). Unknown kinds throw with the known ones.
+ * git grep -E pattern (or naming a word, `words`). Unknown kinds throw with the known ones. A `state` or `scheduled`
+ * field's writers come first (round 62, the round-60-records-paperwork report point 1: a brief named landing.ts as
+ * where a window opens, and actions.ts runActions writes comboWindow): the engine's and the logs' files that assign it
+ * (writerPattern), then the steps, then the files naming it.
  */
-export function recordPath(spec: string, grep: (pattern: string, word: boolean, under?: readonly string[]) => readonly string[]): { readonly about: string; readonly steps: readonly { readonly what: string; readonly files: readonly string[] }[]; readonly field?: { readonly name: string; readonly files: readonly string[] }; readonly files: readonly string[] } {
+export function recordPath(spec: string, grep: (pattern: string, word: boolean, under?: readonly string[]) => readonly string[]): { readonly about: string; readonly steps: readonly { readonly what: string; readonly files: readonly string[] }[]; readonly field?: { readonly name: string; readonly files: readonly string[]; readonly writers?: readonly string[] }; readonly files: readonly string[] } {
   const [kind, name] = spec.split(":", 2) as [string, string | undefined];
   const path = RECORD_PATHS[kind];
   if (!path) throw new Error(`lead-files --record ${spec}: no record kind ${kind} (${Object.keys(RECORD_PATHS).join(", ")})`);
   const steps = path.steps.map((s) => ({ what: s.what, files: s.test ? [s.test] : s.decl ? grep(s.decl, false) : s.readers ? grep(s.readers, false, s.under) : [] }));
-  const field = name ? { name, files: grep(name, true) } : undefined;
-  const files = [...new Set([...steps.flatMap((s) => s.files), ...(field?.files ?? [])])];
+  const writers = name && kind !== "probe" ? grep(writerPattern(name), false, WRITER_DIRS) : undefined;
+  const field = name ? { name, files: grep(name, true), ...(writers ? { writers } : {}) } : undefined;
+  const files = [...new Set([...(writers ?? []), ...steps.flatMap((s) => s.files), ...(field?.files ?? [])])];
   return { about: path.about, steps, ...(field ? { field } : {}), files };
+}
+
+/** Where a state or scheduled field's writers are looked for: the timeline and the log replay (planning's probes write copies). */
+export const WRITER_DIRS = ["packages/engine/src/timeline", "packages/logs/src"] as const;
+
+/**
+ * A git grep -E pattern for the lines that write a record field: a spread with it (`{ ...st, field: …}`, its
+ * shorthand `{ ...out, field }`), an initial record's line (`  field: {},`), an assignment (`.field =`, `.field[k] =`).
+ */
+export function writerPattern(field: string): string {
+  const f = field.replace(/\$/g, "\\$");
+  return [`\\.\\.\\.[A-Za-z_$][A-Za-z0-9_$.]*,[^}]*\\b${f}\\s*[:,}]`, `^\\s*${f}\\s*:\\s*[^ (]`, `\\.${f}(\\[[^]]*\\])?\\s*=[^=>]`].join("|");
 }
 
 /**
@@ -557,6 +576,7 @@ function main(argv: string[]): number {
     for (const spec of values.record) {
       const r = recordPath(spec, packagesGrep);
       process.stdout.write(`--record ${spec}: ${r.about}; the files it passes through on its way to a view:\n`);
+      if (r.field?.writers) process.stdout.write(`  the files that write ${r.field.name} (first: where the record is made; an assignment's grep under ${WRITER_DIRS.join(", ")}): ${r.field.writers.length ? r.field.writers.join(", ") : "none (a new field: the point names its writer)"}\n`);
       for (const s of r.steps) process.stdout.write(`  ${s.what}: ${s.files.length ? s.files.join(", ") : "(none found: its declaration moved? see RECORD_PATHS)"}\n`);
       if (r.field) process.stdout.write(`  the files naming ${r.field.name} now: ${r.field.files.length ? r.field.files.join(", ") : "none (a new field)"}\n`);
       process.stdout.write(`For the brief (the agent building the record holds these, or each is "may touch with a note"; the view's own module beside them): ${r.files.map((f) => f.replace(/^packages\//, "")).join(", ")}\n`);
