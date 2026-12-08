@@ -257,39 +257,37 @@ export function chainAfter(ctx: TimelineContext, st: TimelineState, operator: st
 }
 
 /**
- * ownHitsLanded's answers per state and operator: a state is never changed, so its answer is fixed (round 65: the rule
- * driver asks it about every basic attack its attack input may be, on one state, at every frame it visits).
+ * ownHitsLanded's last answer per state, with its operator: a state is never changed, so its answer is fixed (round 65:
+ * the rule driver asks it about every basic attack its attack input may be, on one state, at every frame it visits).
  */
-const ownHitsLandedCache = new WeakMap<TimelineState, Map<string, number>>();
+const ownHitsLandedCache = new WeakMap<TimelineState, { readonly operator: string; readonly frame: number }>();
 
 /** The frame by which an operator's current cast has landed its hits, and run its awaited delayed actions, that an interrupt would cancel. */
 export function ownHitsLanded(st: TimelineState, operator: string): number {
   // A teammate's own attack is cut at once (teammates.ts).
   if (st.acting[operator]?.auto) return 0;
-  let byOperator = ownHitsLandedCache.get(st);
-  if (byOperator === undefined) ownHitsLandedCache.set(st, (byOperator = new Map()));
-  const kept = byOperator.get(operator);
-  if (kept !== undefined) return kept;
+  const kept = ownHitsLandedCache.get(st);
+  if (kept !== undefined && kept.operator === operator) return kept.frame;
   const cast = st.acting[operator]?.cast ?? st.casts.findLastIndex((c) => c.operator === operator);
   // An end on its timeline that comes before any jump (InterruptCurSkillAction) drops what lies past it: nothing there to
   // wait for on this path (Snowshine's bash, reached only through her counter's jump; a jump an attack sets off is judged again).
-  const next = ofKind(st.scheduled, "jump").filter((j) => ofCast(j, operator, cast)).reduce<PendingJump | null>((a, x) => (!a || x.frame < a.frame ? x : a), null);
+  // (In loops, round 65: the cast's first jump, and whether it has any.)
+  let next: PendingJump | null = null;
+  for (const x of st.scheduled) if (x.kind === "jump" && ofCast(x, operator, cast) && (next === null || x.frame < next.frame)) next = x;
   const until = next?.end ? next.frame : Infinity;
   let last = 0;
   // What a jump still due on the cast will skip never happens, so nothing waits for it either (batch 3 S2: Wulfgard's plain
   // battle skill launches no frame-141 shot past its 117 → 247 jump).
-  const skipped = skippedByJumps(st, operator, cast);
-  const wait = (f: number) => {
-    if (f <= until && !skipped(f)) last = Math.max(last, f);
-  };
+  const skipped = next !== null ? skippedByJumps(st, operator, cast) : undefined;
   // A detached hit is the cast's own until its launch: interrupting before it would cancel it (one on its way from frame 0 waits for nothing).
   for (const x of st.scheduled) {
     if (!ofCast(x, operator, cast)) continue;
-    const bound = castBound(x);
-    if (x.kind === "hit" && bound !== null) wait(bound);
-    if (x.kind === "action" && (x.awaited || x.launchAt !== undefined)) wait(x.launchAt ?? x.frame);
+    let f: number | null = null;
+    if (x.kind === "hit") f = castBound(x);
+    else if (x.kind === "action" && (x.awaited || x.launchAt !== undefined)) f = x.launchAt ?? x.frame;
+    if (f !== null && f <= until && !(skipped !== undefined && skipped(f))) last = Math.max(last, f);
   }
-  byOperator.set(operator, last);
+  ownHitsLandedCache.set(st, { operator, frame: last });
   return last;
 }
 
