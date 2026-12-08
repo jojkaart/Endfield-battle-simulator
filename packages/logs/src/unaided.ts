@@ -17,7 +17,7 @@
 // (the engine's own teammate attacks stand for them), nor a follow-up the engine casts itself.
 
 import {
-  advance, allActions, applyNow, FPS, createContext, earliestStart, init, kitSkill, landedTotal, needsWindow, readingOf, skillCosts, spAt, spCostAt, startGateWords, windowKey, windowOpen, windowsAhead,
+  advance, allActions, applyNow, FPS, createContext, earliestStart, init, kitSkill, landedTotal, needsWindow, nextBasics, readingOf, skillCosts, spAt, spCostAt, startGateWords, windowKey, windowOpen, windowsAhead,
   type GameData, type LandedHit, type RotationAction, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogBuffReplay } from "./logcheck.ts";
@@ -54,6 +54,10 @@ export interface UnaidedPress {
   readonly dropped?: string;
   /** The attack-input presses made before it (a chain step: chainPresses). */
   readonly fillers?: number;
+  /** A basic attack the engine refused (its chain or a buff's mapping of the input elsewhere): the skill the attack input cast instead. */
+  readonly as?: string;
+  /** With `topUp`: the ultimate energy or SP its operator or the team lacked, topped up at its logged frame (else it was dropped). */
+  readonly short?: number;
 }
 
 /** One fight's unaided simulation (unaidedRun). */
@@ -107,6 +111,18 @@ interface Judged {
   readonly words?: string;
   readonly dropped?: string;
   readonly fillers?: number;
+  readonly as?: string;
+  readonly short?: number;
+}
+
+/** Per gate: the presses it held (count, own frames summed), dropped, topped up (count, the energy or SP lacked) and cast as the attack input's step instead. */
+export interface UnaidedGateCount {
+  held: number;
+  frames: number;
+  dropped: number;
+  toppedUp: number;
+  short: number;
+  as: number;
 }
 
 /**
@@ -247,8 +263,13 @@ export function chainPresses(ctx: TimelineContext, state: TimelineState, operato
   return path;
 }
 
-/** A press judged on the state: a swap first where it needs its operator controlled, then its earliest start, waiting for energy up to `until`. */
-function judge(ctx: TimelineContext, state: TimelineState, p: Pending, until: number): Judged {
+/**
+ * A press judged on the state: a swap first where it needs its operator controlled, then its earliest start, waiting for
+ * energy up to `until` (`topUp`: then topped up). A basic attack the engine refuses there (its chain isn't at the step, a
+ * buff maps the input elsewhere) is the attack input: the step the input casts (buttons.ts nextBasics) that starts
+ * first by `until`, as the log check's replay makes it (replayrun.ts replayedSkill).
+ */
+function judge(ctx: TimelineContext, state: TimelineState, p: Pending, until: number, topUp: boolean): Judged {
   const base = Math.max(p.logged, state.frame);
   let pre = state;
   if (needsControl(ctx, p) && state.controlled !== p.operator) {
@@ -256,6 +277,7 @@ function judge(ctx: TimelineContext, state: TimelineState, p: Pending, until: nu
     if ("error" in swap) return { p, pre, start: null, own: 0, gate: "control", words: swap.error, dropped: swap.error };
     pre = applyNow(ctx, advance(ctx, state, swap.frame), { operator: p.operator, skill: "swap" });
   }
+  const unfilled = pre;
   // A chain step: the attack-input presses before it, each as late as its lead to the logged step allows.
   let fillers = 0;
   if (chainBasic(ctx, p.operator, p.skillId)) {
@@ -266,12 +288,25 @@ function judge(ctx: TimelineContext, state: TimelineState, p: Pending, until: nu
       fillers++;
     }
   }
-  const j = judgeFrom(ctx, pre, p, base, until);
+  const j = judgeFrom(ctx, pre, p, base, until, topUp);
+  if (j.start === null && j.gate !== "energy" && p.kind === "basic" && ctx.data.skills[p.skillId]?.timing?.specification === 1) {
+    const from = Math.max(unfilled.frame, base);
+    let input: { skill: string; frame: number } | undefined;
+    for (const skill of nextBasics(ctx.data, advance(ctx, unfilled, from), p.operator)) {
+      if (skill === p.skillId || ctx.data.skills[skill]?.timing?.specification !== 1) continue;
+      const r = earliestStart(ctx, unfilled, { operator: p.operator, skill, at: from });
+      if (!("error" in r) && r.frame <= until && (!input || r.frame < input.frame)) input = { skill, frame: r.frame };
+    }
+    if (input) {
+      const h = held(ctx, unfilled, { ...p, skillId: input.skill }, base, input.frame, until, topUp);
+      return { ...h, p, as: input.skill, gate: h.gate ?? (j.gate as UnaidedGate), words: `${h.words ? `${h.words}; ` : ""}${j.words ?? ""}` };
+    }
+  }
   return fillers ? { ...j, fillers } : j;
 }
 
 /** judge after the swap and the chain's presses: the press's earliest start from `pre`, its own hold from `base`. */
-function judgeFrom(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number, until: number): Judged {
+function judgeFrom(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number, until: number, topUp: boolean): Judged {
   const action: RotationAction = { operator: p.operator, skill: p.skillId, at: base };
   let r = earliestStart(ctx, pre, action);
   if ("error" in r) {
@@ -284,21 +319,40 @@ function judgeFrom(ctx: TimelineContext, pre: TimelineState, p: Pending, base: n
     // Too little ultimate energy: wait for it (the engine's earliestStart doesn't), up to the operator's next press.
     const cost = skillCosts(ctx, p.operator, p.skillId, base).energyCost;
     const f = energyReached(ctx, pre, p.operator, cost, base, until);
-    if (f === null) return { p, pre, start: null, own: 0, gate, words: r.error, dropped: `${r.error}; not by the operator's next press` };
+    if (f === null) {
+      if (!topUp) return { p, pre, start: null, own: 0, gate, words: r.error, dropped: `${r.error}; not by the operator's next press` };
+      // Topped up at its logged frame: the bar filled to the cost (an ultimate whose energy the simulation lacks).
+      const at = advance(ctx, pre, Math.max(pre.frame, base));
+      const has = at.energy[p.operator] ?? 0;
+      const filled: TimelineState = { ...at, energy: { ...at.energy, [p.operator]: cost } };
+      const t = earliestStart(ctx, filled, action);
+      if ("error" in t) return { p, pre, start: null, own: 0, gate: errorGate(t.error), words: t.error, dropped: t.error };
+      return { ...held(ctx, filled, p, base, t.frame, until, topUp, { gate: "energy", words: `${has.toFixed(1)} energy of ${cost}, topped up` }), gate: "energy", words: `${has.toFixed(1)} energy of ${cost}, topped up`, short: cost - has };
+    }
     r = earliestStart(ctx, pre, { ...action, at: f });
     if ("error" in r) return { p, pre, start: null, own: 0, gate: errorGate(r.error), words: r.error, dropped: r.error };
-    return held(ctx, pre, p, base, r.frame, until, { gate: "energy", words: `${(advance(ctx, pre, base).energy[p.operator] ?? 0).toFixed(1)} energy of ${cost}` });
+    return held(ctx, pre, p, base, r.frame, until, topUp, { gate: "energy", words: `${(advance(ctx, pre, base).energy[p.operator] ?? 0).toFixed(1)} energy of ${cost}` });
   }
-  return held(ctx, pre, p, base, r.frame, until);
+  return held(ctx, pre, p, base, r.frame, until, topUp);
 }
 
 /** A press that starts at `start`: its own hold from `base` and the gate behind it; dropped where a gate other than the lock holds it past `until`. */
-function held(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number, start: number, until: number, known?: { gate: UnaidedGate; words: string }): Judged {
+function held(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number, start: number, until: number, topUp: boolean, known?: { gate: UnaidedGate; words: string }): Judged {
   const own = start - base;
   if (own <= 0) return { p, pre, start, own: 0 };
   // The chain's presses before it (judge) may have run past its frame: a lock of its own operator's.
   const found = known ?? gateAt(ctx, pre, p, Math.max(pre.frame, base));
   const g = found.gate === "other" && pre.frame > base ? { gate: "lock" as const, words: "the attack-input presses before it" } : found;
+  if (start > until && g.gate === "sp" && topUp) {
+    // The team's SP topped up to the cost at its frame (the log check's replay does the same: TOPUP).
+    const from = Math.max(pre.frame, base);
+    const at = advance(ctx, pre, from);
+    const cost = spCostAt(ctx, at, p.operator, skillCosts(ctx, p.operator, p.skillId, from), from);
+    const has = spAt(at, from);
+    const filled: TimelineState = { ...at, sp: Math.max(at.sp, cost) };
+    const t = earliestStart(ctx, filled, { operator: p.operator, skill: p.skillId, at: base });
+    if (!("error" in t) && t.frame <= until) return { p, pre: filled, start: t.frame, own: t.frame - base, gate: "sp", words: `${g.words}, topped up`, short: cost - has };
+  }
   if (start > until && g.gate !== "lock") return { p, pre, start: null, own, gate: g.gate, words: g.words, dropped: `held ${own} frames, past the operator's next press` };
   return { p, pre, start, own, gate: g.gate, words: g.words };
 }
@@ -307,7 +361,7 @@ function held(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number
  * A fight's unaided simulation: the presses the log check's replay made (`replay`, else replayed here), played as
  * above, and the damage of both sides over the log's length.
  */
-export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly landings?: boolean } = {}): UnaidedRun {
+export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly landings?: boolean; readonly topUp?: boolean } = {}): UnaidedRun {
   data = fixtureData(data, fx);
   const replay = opts.replay ?? logBuffReplay(data, fx, opts.assume ? { assume: opts.assume } : {});
   const made = replay.replay.made;
@@ -338,7 +392,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     const judged = new Map<Pending, Judged>();
     const of = (p: Pending): Judged => {
       let j = judged.get(p);
-      if (!j) judged.set(p, (j = judge(ctx, state, p, until(p))));
+      if (!j) judged.set(p, (j = judge(ctx, state, p, until(p), opts.topUp !== false)));
       if (!firstJudged.has(p)) firstJudged.set(p, { base: Math.max(p.logged, state.frame), j });
       return j;
     };
@@ -362,9 +416,9 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     const first = firstJudged.get(p) as { base: number; j: Judged };
     const own = best.start === null ? best.own : Math.max(0, best.start - first.base);
     const why = own > 0 && best.start !== null && !best.gate ? first.j : best;
-    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}) });
+    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}) });
     if (best.start === null || best.start > end) continue;
-    state = applyNow(ctx, advance(ctx, best.pre, best.start), { operator: p.operator, skill: p.skillId });
+    state = applyNow(ctx, advance(ctx, best.pre, best.start), { operator: p.operator, skill: best.as ?? p.skillId });
   }
   const final = advance(ctx, state, Math.max(state.frame, end));
   const team = fx.team.map((b) => b.operator);
@@ -436,9 +490,9 @@ export function pressDrift(p: Pick<UnaidedPress, "start" | "logged">): number | 
   return p.start === null ? null : p.start - p.logged;
 }
 
-/** Per gate: the held presses (count, own frames summed) and the dropped ones. */
-export function gateCounts(presses: readonly UnaidedPress[]): Record<UnaidedGate, { held: number; frames: number; dropped: number }> {
-  const out = Object.fromEntries(UNAIDED_GATES.map((g) => [g, { held: 0, frames: 0, dropped: 0 }])) as Record<UnaidedGate, { held: number; frames: number; dropped: number }>;
+/** Per gate: the held presses (count, own frames summed), the dropped ones, the topped-up ones (count, lacked) and those cast as the attack input's step. */
+export function gateCounts(presses: readonly UnaidedPress[]): Record<UnaidedGate, UnaidedGateCount> {
+  const out = Object.fromEntries(UNAIDED_GATES.map((g) => [g, { held: 0, frames: 0, dropped: 0, toppedUp: 0, short: 0, as: 0 }])) as Record<UnaidedGate, UnaidedGateCount>;
   for (const p of presses) {
     if (!p.gate) continue;
     const c = out[p.gate];
@@ -447,13 +501,18 @@ export function gateCounts(presses: readonly UnaidedPress[]): Record<UnaidedGate
       c.held++;
       c.frames += p.own;
     }
+    if (p.start !== null && p.short !== undefined) {
+      c.toppedUp++;
+      c.short += p.short;
+    }
+    if (p.start !== null && p.as) c.as++;
   }
   return out;
 }
 
-/** The gates in words: `sp 3 held (1.20 s), 1 dropped; …`, those with none left out. */
-function gateWords(c: Record<UnaidedGate, { held: number; frames: number; dropped: number }>): string {
-  const parts = UNAIDED_GATES.filter((g) => c[g].held || c[g].dropped).map((g) => `${g} ${[c[g].held ? `${c[g].held} held (${sec(c[g].frames)} s)` : "", c[g].dropped ? `${c[g].dropped} dropped` : ""].filter(Boolean).join(", ")}`);
+/** The gates in words: `sp 3 held (1.20 s), 1 dropped, 1 topped up (40 short); …`, those with none left out. */
+export function gateWords(c: Record<UnaidedGate, UnaidedGateCount>): string {
+  const parts = UNAIDED_GATES.filter((g) => c[g].held || c[g].dropped || c[g].toppedUp || c[g].as).map((g) => `${g} ${[c[g].held ? `${c[g].held} held (${sec(c[g].frames)} s)` : "", c[g].dropped ? `${c[g].dropped} dropped` : "", c[g].toppedUp ? `${c[g].toppedUp} topped up (${Math.round(c[g].short)} short)` : "", c[g].as ? `${c[g].as} cast as the input's step` : ""].filter(Boolean).join(", ")}`);
   return parts.length ? parts.join("; ") : "none held";
 }
 
@@ -476,8 +535,8 @@ export function unaidedFightLines(data: GameData, r: UnaidedRun, opts: { readonl
     out.push(`      ${kinds.map((k) => `${k} ${Math.round(r.simulated.perKind[`${op}:${k}`] ?? 0)}/${Math.round(r.logged.perKind[`${op}:${k}`] ?? 0)}`).join(", ")}`);
     if (!opts.presses) continue;
     for (const p of mine) {
-      if (!p.own && p.start !== null) continue;
-      out.push(`      ${sec(p.logged)} → ${p.start === null ? "dropped" : `${sec(p.start)} s`} ${p.skillId}${p.own ? ` held ${sec(p.own)} s` : ""} by ${p.gate ?? "?"}${p.fillers ? ` (${p.fillers} attack presses before it)` : ""}: ${p.dropped && p.start === null ? `${p.dropped}; ` : ""}${p.words ?? ""}`);
+      if (!p.own && p.start !== null && !p.as && p.short === undefined) continue;
+      out.push(`      ${sec(p.logged)} → ${p.start === null ? "dropped" : `${sec(p.start)} s`} ${p.skillId}${p.as ? ` as ${p.as}` : ""}${p.own ? ` held ${sec(p.own)} s` : ""}${p.short !== undefined ? ` topped up ${p.short.toFixed(1)}` : ""} by ${p.gate ?? "?"}${p.fillers ? ` (${p.fillers} attack presses before it)` : ""}: ${p.dropped && p.start === null ? `${p.dropped}; ` : ""}${p.words ?? ""}`);
     }
   }
   return out;
@@ -493,20 +552,27 @@ export interface UnaidedOperatorRow {
   readonly meanAbs: number;
   /** Per kind summed over the fights: simulated, logged. */
   readonly kinds: Readonly<Partial<Record<BiasKind, { readonly simulated: number; readonly logged: number }>>>;
-  readonly gates: Record<UnaidedGate, { held: number; frames: number; dropped: number }>;
+  readonly gates: Record<UnaidedGate, UnaidedGateCount>;
   readonly presses: number;
+  /** Its own attacks while not controlled, summed over the fights (UnaidedRun.teammates). */
+  readonly teammates: UnaidedTeammates;
 }
 
 /** Per operator over the fights against one target (a several-targets fight's totals aren't comparable): unaidedOperatorRows' rows, the largest |mean| first. */
 export function unaidedOperatorRows(runs: readonly UnaidedRun[]): UnaidedOperatorRow[] {
-  const by = new Map<string, { errs: number[]; kinds: Partial<Record<BiasKind, { simulated: number; logged: number }>>; presses: UnaidedPress[] }>();
+  const by = new Map<string, { errs: number[]; kinds: Partial<Record<BiasKind, { simulated: number; logged: number }>>; presses: UnaidedPress[]; teammates: { simulated: { casts: number; damage: number }; logged: { casts: number; damage: number } } }>();
   for (const r of runs) {
     if (r.several) continue;
     for (const op of r.team) {
       const e = unaidedPct(r.simulated.perOperator[op] ?? 0, r.logged.perOperator[op] ?? 0);
       if (e === null) continue;
-      const row = by.get(op) ?? { errs: [], kinds: {}, presses: [] };
+      const row = by.get(op) ?? { errs: [], kinds: {}, presses: [], teammates: { simulated: { casts: 0, damage: 0 }, logged: { casts: 0, damage: 0 } } };
       row.errs.push(e);
+      const t = r.teammates?.[op];
+      if (t) for (const side of ["simulated", "logged"] as const) {
+        row.teammates[side].casts += t[side].casts;
+        row.teammates[side].damage += t[side].damage;
+      }
       for (const k of BIAS_KINDS) {
         const [s, l] = [r.simulated.perKind[`${op}:${k}`] ?? 0, r.logged.perKind[`${op}:${k}`] ?? 0];
         if (!s && !l) continue;
@@ -524,7 +590,7 @@ export function unaidedOperatorRows(runs: readonly UnaidedRun[]): UnaidedOperato
       mean: x.errs.reduce((a, b) => a + b, 0) / x.errs.length,
       median: sorted[Math.floor((sorted.length - 1) / 2)] as number,
       meanAbs: x.errs.reduce((a, b) => a + Math.abs(b), 0) / x.errs.length,
-      kinds: x.kinds, gates: gateCounts(x.presses), presses: x.presses.length,
+      kinds: x.kinds, gates: gateCounts(x.presses), presses: x.presses.length, teammates: x.teammates,
     };
   }).sort((a, b) => Math.abs(b.mean) - Math.abs(a.mean));
 }
@@ -541,6 +607,9 @@ export function unaidedOperatorLines(data: GameData, runs: readonly UnaidedRun[]
   const all = one.flatMap((r) => r.presses);
   const out = [
     `${one.length} fights against one target${runs.length > one.length ? ` (${runs.length - one.length} several-targets fights left out)` : ""}: the fight's total simulated ÷ logged − 1, mean ${pctWords(errs.reduce((a, b) => a + b, 0) / Math.max(1, errs.length))}, mean |·| ${(errs.reduce((a, b) => a + Math.abs(b), 0) / Math.max(1, errs.length)).toFixed(1)}%; ${all.length} presses, ${gateWords(gateCounts(all))}`,
+    ((t) => `Teammates' own attacks (an operator's basic attacks while not controlled): ${t.sc} chain steps, ${Math.round(t.sd)} damage simulated, against ${t.lc} steps, ${Math.round(t.ld)} damage logged (${pctWords(unaidedPct(t.sd, t.ld))} of the logged damage)`)(
+      one.flatMap((r) => Object.values(r.teammates ?? {})).reduce((a, t) => ({ sc: a.sc + t.simulated.casts, sd: a.sd + t.simulated.damage, lc: a.lc + t.logged.casts, ld: a.ld + t.logged.damage }), { sc: 0, sd: 0, lc: 0, ld: 0 }),
+    ),
     "Per operator (fights; the error of its damage per fight: mean, median, mean |·|; the log check's mean bias in the same fights; per kind the error summed over the fights; held and dropped presses by gate):",
   ];
   for (const row of unaidedOperatorRows(runs)) {
@@ -553,6 +622,8 @@ export function unaidedOperatorLines(data: GameData, runs: readonly UnaidedRun[]
     out.push(`  ${(data.operators[row.operator]?.name ?? row.operator).padEnd(16)} ${String(row.fights).padStart(3)}  ${pctWords(row.mean).padStart(8)} ${pctWords(row.median).padStart(8)} ${row.meanAbs.toFixed(1).padStart(6)}%  check ${check ? pctWords(check.mean) : "-"}`);
     out.push(`      kinds: ${kinds.join(", ")}`);
     out.push(`      ${row.presses} presses: ${gateWords(row.gates)}`);
+    const t = row.teammates;
+    if (t.simulated.casts || t.logged.casts) out.push(`      own attacks while not controlled: ${t.simulated.casts} chain steps (${Math.round(t.simulated.damage)} damage) simulated against ${t.logged.casts} (${Math.round(t.logged.damage)}) logged`);
   }
   return out;
 }

@@ -33,12 +33,17 @@ export default subcommand({
                                           its gate in words / each fight's record as a JSON line (UnaidedRun)
                 [--fights]                With several fights: each fight's lines too
                 [--check-from <ref>]      The log check's bias from the records measure kept at that commit
+                [--strict]                Drop an ultimate whose energy (or a press whose SP) the simulation lacks
+                                          by its operator's next press; by default it is topped up at its logged
+                                          frame and counted (the gate's "topped up (n short)"), so one short bar
+                                          doesn't take the ultimate's damage and what it enables with it
 `,
   options: {
     presses: { type: "boolean", default: false },
     json: { type: "boolean", default: false },
     fights: { type: "boolean", default: false },
     "check-from": { type: "string" },
+    strict: { type: "boolean", default: false },
   },
   run: async ({ values, args, data, assume, operators, selection, progress }) => {
     const logs = selected(args, selection.all === true, operators);
@@ -46,7 +51,7 @@ export default subcommand({
     let n = 0;
     for (const { short, fx } of logs) {
       progress(`unaided: ${short} (${++n}/${logs.length})`);
-      runs.push(unaidedRun(data(), short, fx, Object.keys(assume).length ? { assume } : {}));
+      runs.push(unaidedRun(data(), short, fx, { ...(Object.keys(assume).length ? { assume } : {}), topUp: !values.strict }));
     }
     if (values.json) return runs.map((r) => JSON.stringify(r)).join("\n");
     const fights = logs.length === 1 || values.fights ? runs.flatMap((r) => [...unaidedFightLines(data(), r, { presses: values.presses, operators }), ""]) : [];

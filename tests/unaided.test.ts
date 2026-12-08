@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { createContext, init } from "@efsim/engine";
-import { chainPresses, gateCounts, unaidedFightLines, unaidedOperatorLines, unaidedRun, unaidedScenario, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
+import { chainPresses, gateCounts, gateWords, unaidedFightLines, unaidedOperatorLines, unaidedRun, unaidedScenario, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -19,8 +19,30 @@ describe("unaidedRun", () => {
     for (const p of run.presses) {
       if (p.start === null) expect(p.gate && p.dropped).toBeTruthy();
       else expect(p.start).toBeGreaterThanOrEqual(p.logged);
-      if (p.own > 0) expect(p.gate).toBeDefined();
+      if (p.own > 0 || p.as || p.short !== undefined) expect(p.gate).toBeDefined();
     }
+  });
+
+  it("tops up an ultimate the simulation's energy can't pay by default, and drops it under topUp false", () => {
+    // 5082: Yvonne's ultimate at 36.13 s, 141.8 of its 220 energy then (her combos never lit: no Final Strike on a
+    // Solidified enemy in time).
+    const f = devFixture("5082");
+    const ult = (r: UnaidedRun) => r.presses.find((p) => p.skillId === "chr_0017_yvonne_ultimate_skill") as UnaidedPress;
+    const topped = ult(unaidedRun(data, "5082", { ...f }));
+    expect(topped.start).toBe(topped.logged);
+    expect(topped.gate).toBe("energy");
+    expect(topped.short).toBeGreaterThan(50);
+    const strict = ult(unaidedRun(data, "5082", { ...f }, { topUp: false }));
+    expect(strict.start).toBeNull();
+    expect(strict.dropped).toMatch(/needs 220 ultimate energy/);
+  });
+
+  it("casts a basic attack the engine refuses as the step the attack input casts then", () => {
+    // 5082 13.83 s: the log's attack1 while the engine's talent-1 buff maps the input to attack5.
+    const r = unaidedRun(data, "5082", { ...devFixture("5082") });
+    const p = r.presses.find((x) => x.skillId === "chr_0017_yvonne_attack1" && Math.abs(x.logged - 415) < 3);
+    expect(p?.as).toBe("chr_0017_yvonne_attack5");
+    expect(p?.start).toBe(p?.logged);
   });
 
   it("leaves the logged teammates' own attacks to the engine's, and compares both sides' damage per operator and kind", () => {
@@ -71,9 +93,10 @@ describe("chainPresses", () => {
 describe("gateCounts", () => {
   it("counts held presses with their frames and dropped ones per gate", () => {
     const p = (x: Partial<UnaidedPress>): UnaidedPress => ({ operator: "a", skillId: "s", kind: "battle", logged: 0, start: 0, own: 0, ...x });
-    const c = gateCounts([p({ own: 30, start: 30, gate: "sp" }), p({ own: 15, start: 15, gate: "sp" }), p({ start: null, gate: "window", dropped: "x" }), p({})]);
-    expect(c.sp).toEqual({ held: 2, frames: 45, dropped: 0 });
-    expect(c.window).toEqual({ held: 0, frames: 0, dropped: 1 });
+    const c = gateCounts([p({ own: 30, start: 30, gate: "sp" }), p({ own: 15, start: 15, gate: "sp", short: 12 }), p({ start: null, gate: "window", dropped: "x" }), p({ start: 3, gate: "window", as: "t" }), p({})]);
+    expect(c.sp).toEqual({ held: 2, frames: 45, dropped: 0, toppedUp: 1, short: 12, as: 0 });
+    expect(c.window).toEqual({ held: 0, frames: 0, dropped: 1, toppedUp: 0, short: 0, as: 1 });
+    expect(gateWords(c)).toBe("sp 2 held (1.50 s), 1 topped up (12 short); window 1 dropped, 1 cast as the input's step");
   });
 
   it("is what the operator table sums (a run without presses: none held)", () => {
