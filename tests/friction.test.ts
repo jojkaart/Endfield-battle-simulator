@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { agentMap, agentsOf, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, fromFlags, mergeAgent, subjectOf, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
+import { agentMap, agentOrder, agentsOf, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, fromFlags, isPaperwork, mergeAgent, subjectOf, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
 
 const report = ["# A report (2026-11-23)", "", "Task: x.", "", "## 1. First thing.", "", "- **What happened:** a.", "- **From:** round 4.", "", "## 2. Second", "- **What happened:** b.", "", "## What worked well", "", "Fine."].join("\n");
 
@@ -83,8 +83,32 @@ describe("friction.ts outcomes --backlog (round 10's own report point 2)", () =>
     const rows = commitRowsNaming("docs/friction/2026-12-02-round-31-arcane.md", log);
     expect(outcomeSkeleton("## 1. One\n## 2. Two", 60, undefined, rows)).toBe("## Outcome (round 60)\n\n- 1 (One): \n- 2 (Two): done (aaa1111, bbb2222, ccc3333): agent A: measure: x; docs: z; agent B: views: y");
     expect(changeSummary([{ name: "docs/friction/2026-12-02-round-31-arcane.md", text: "## 1. One\n## 2. Two" }], log)).toBe(
-      ["- **agent A**:", "  - aaa1111, ccc3333: measure: x; docs: z (round-31-arcane point 2)", "- **agent B**:", "  - bbb2222: views: y (round-31-arcane point 2)"].join("\n"),
+      ["- **agent A**:", "  - aaa1111: measure: x (round-31-arcane point 2)", "  - ccc3333: docs: z (round-31-arcane point 2)", "- **agent B**:", "  - bbb2222: views: y (round-31-arcane point 2)"].join("\n"),
     );
+  });
+
+  // Round 64 (the round-62-guards-paperwork report point 3): a paperwork commit (a for-the-lead file, a journal entry)
+  // named every point; the summary listed a commit once per point and its agents by first commit.
+  it("leaves a paperwork commit out of a point another commit names, and lists a commit once, the agents by letter", () => {
+    expect(isPaperwork({ files: ["docs/for-the-lead/round-62-d.md", "docs/journal/2026-12-08-01-x.md", "docs/journal.md"] })).toBe(true);
+    expect(isPaperwork({ files: ["docs/friction/README.md", "docs/friction-done/x.md", "docs/roadmap.md"] })).toBe(true);
+    expect(isPaperwork({ files: ["docs/for-the-lead/round-62-d.md", "scripts/friction.ts"] })).toBe(false);
+    expect(isPaperwork({ files: [] })).toBe(false);
+    expect(isPaperwork({})).toBe(false);
+    const report = "docs/friction/2026-12-08-round-62-guards.md";
+    const log: CommitRow[] = [
+      { hash: "bbb0001", message: "lint: x (the round-62-guards report point 2)", agent: "agent B", files: ["scripts/lint-changed.ts"] },
+      { hash: "aaa0001", message: "measure: y (the round-62-guards report points 1 and 3)", agent: "agent A", files: ["scripts/measure.ts"] },
+      { hash: "aaa0002", message: "for-the-lead: A's lines (the round-62-guards report points 1, 3 and 4)", agent: "agent A", files: ["docs/for-the-lead/round-62-a.md"] },
+    ];
+    const rows = commitRowsNaming(report, log);
+    expect(outcomeSkeleton("## 1. One\n## 2. Two\n## 3. Three\n## 4. Four", 64, undefined, rows)).toBe(
+      ["## Outcome (round 64)", "", "- 1 (One): done (aaa0001): agent A: measure: y", "- 2 (Two): done (bbb0001): agent B: lint: x", "- 3 (Three): done (aaa0001): agent A: measure: y", "- 4 (Four): done (aaa0002): agent A: for-the-lead: A's lines"].join("\n"),
+    );
+    expect(changeSummary([{ name: report, text: "## 1. One\n## 2. Two\n## 3. Three\n## 4. Four" }], log)).toBe(
+      ["- **agent A**:", "  - aaa0001: measure: y (round-62-guards point 1, round-62-guards point 3)", "  - aaa0002: for-the-lead: A's lines (round-62-guards point 4)", "- **agent B**:", "  - bbb0001: lint: x (round-62-guards point 2)"].join("\n"),
+    );
+    expect([undefined, "worktree-x", "agent B", "agent A"].sort(agentOrder)).toEqual(["agent A", "agent B", "worktree-x", undefined]);
   });
 
   it("names the agent whose merge brought each commit, the innermost merge first", () => {
@@ -271,9 +295,11 @@ describe("friction.ts size", () => {
   it("weighs a split per agent and refuses one over its ceiling", () => {
     const tools = { name: "2026-12-06-round-9-tools.md", text: Array.from({ length: 6 }, (_, i) => `## ${i + 1}. P\n- **Files:** scripts/x.ts.`).join("\n") };
     const views = { name: "2026-12-06-round-9-views.md", text: ["## 1. A record", "- **Files:** packages/engine/src/timeline/state.ts.", "## 2. B", "- **Files:** packages/logs/src/y.ts."].join("\n") };
-    const ok = splitReport([tools, views], [["A", ["tools.1", "tools.2+views.2", "tools.3"]], ["B", ["views.1", "tools.4"]]], "A");
+    const ok = splitReport([tools, views], [["A", ["tools.1", "tools.2+views.2", "tools.3"]], ["B", ["views.1", "tools.4"]]]);
     expect(ok.ok).toBe(true);
-    expect(ok.text).toContain("A: 3 weighted point(s) and the paperwork (at most 10): round-9-tools 1, round-9-tools 2 + round-9-views 2, round-9-tools 3");
+    // Round 64 (the round-62-guards-paperwork report point 1): the paperwork is a fresh agent's, no split's.
+    expect(ok.text).toContain("A: 3 weighted point(s) (at most 12): round-9-tools 1, round-9-tools 2 + round-9-views 2, round-9-tools 3");
+    expect(ok.text).not.toContain("paperwork");
     expect(ok.text).toContain("B: 3 weighted point(s) (at most 12): round-9-views 1 (×2), round-9-tools 4");
     expect(ok.text).toContain("no agent takes 2 point(s) (carried: the backlog): 2026-12-06-round-9-tools 5, 2026-12-06-round-9-tools 6");
     const heavy = { name: "h.md", text: Array.from({ length: 7 }, (_, i) => `## ${i + 1}. P\n- **Files:** packages/engine/src/model.ts.`).join("\n") };

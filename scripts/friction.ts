@@ -19,10 +19,13 @@
 //     the range's merges name it ("Merge round 60 A: …" is agent A; "Merge branch '<b>'" is <b>, or its letter with
 //     --agents <b>=A,…; a merge of main names nobody, the merges inside it do), and the commits on the checked-out
 //     branch's own line are that branch's (round 60, the round-58-splitting-and-smoke report point 1: 23 subjects
-//     reworded by hand). Edit the draft; it is no outcome yet.
+//     reworded by hand). Edit the draft; it is no outcome yet. A paperwork commit (one that changes only
+//     docs/for-the-lead/, the journal, the roadmap or docs/friction*/: isPaperwork) is left out of a point another
+//     commit names (round 64, the round-62-guards-paperwork report point 3).
 //   node scripts/friction.ts summary <report.md…> --commits <base>..HEAD [--agents <branch>=<letter>,…]
-//     the round summary's "What changed" first draft from the same rows: per agent, a line per report point the
-//     range's commits name, "<hashes>: <subjects> (<report slug> point n)" (round 60, the same report point).
+//     the round summary's "What changed" first draft from the same rows: per agent (by letter), a line per commit
+//     that names a point, "<hash>: <subject> (<report slug> point n, …)" (round 60, the same report point; round 64,
+//     the round-62-guards-paperwork report point 3: one line per commit, the paperwork left out as above).
 //   node scripts/friction.ts carry <backlog.md> <n,…> [--start <k>] [--label "<this backlog's name>"]
 //                                  [--from-add <n>="<file> point k (…)"]…
 //                                  [--lists [--park <n,…>] [--drop <words>]… [--close-part "<words>"="<sentence>"]…]
@@ -56,15 +59,18 @@
 //     its agent's context ran out after the eighth of nine points); the decision reads the weighted total. A point's
 //     own `- **Weight:** n` line (its author's estimate: a search, a new rule, anything measured on examples or logs)
 //     wins over both (round 58, the round-56-cli-paperwork report point 2: a search-sized point weighed 1).
-//   node scripts/friction.ts size [<report.md…>] --split <agent>=<report words>.<n>,… [--split …] [--paperwork <agent>]
+//   node scripts/friction.ts size [<report.md…>] --split <agent>=<report words>.<n>,… [--split …]
 //     a split's weighted total per agent (round 54, the round-52-views-records report point 4: about 15 weighted
 //     points ran an agent's context out after its third engine record), each point named by a unique part of its
 //     report's file name and its number (`round-53-stage.1`, `backlog-after-round-52.4`; joined by "+", one theme
 //     several reports name, weighed once: `round-53-stage.2+round-53-laevatain.2`); exit 1 where an agent takes
-//     more than AGENT_POINTS (12) weighted points, the paperwork agent more than PAPERWORK_POINTS (10), a point goes
-//     to two agents or a name matches none; the points no agent takes are listed (the backlog's).
+//     more than AGENT_POINTS (12) weighted points, a point goes to two agents or a name matches none; the points no
+//     agent takes are listed (the backlog's). The paperwork is a fresh agent's after the round's merges, no split's
+//     (round 64, the round-62-guards-paperwork report point 1: the paperwork agent's context ran out right before it,
+//     after a share of points two lighter); `--paperwork` is refused saying so.
 //
-// All print to stdout and write nothing.
+// All print to stdout and write nothing. `<subcommand> --help` prints that subcommand's lines above (scripts/usage.ts
+// printSubcommandHelp; round 64, the round-62-guards-paperwork report point 5).
 
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
@@ -72,7 +78,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { checkFilesLine } from "./lead-files.ts";
-import { printHelp } from "./usage.ts";
+import { printSubcommandHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -215,10 +221,28 @@ export interface CommitRow {
   readonly hash: string;
   readonly message: string;
   readonly agent?: string;
+  /** The paths it changed (`git log --name-only`; none for a merge), where known: isPaperwork reads them. */
+  readonly files?: readonly string[];
 }
 
-/** Per point number, the commits (in order) whose messages name the report's point (reportMention), quotes aside (unquoted). */
-export function commitRowsNaming<C extends { readonly hash: string; readonly message: string }>(report: string, log: readonly C[]): Map<number, C[]> {
+/** The paths a paperwork commit changes and nothing else: the lead's proposals, the journal, the roadmap, the friction folders. */
+const PAPERWORK_PATH = /^docs\/(?:for-the-lead\/|journal\/|journal\.md$|roadmap(?:-details)?\.md$|friction(?:-done)?\/)/;
+
+/**
+ * Whether a commit is paperwork (round 64, the round-62-guards-paperwork report point 3: a for-the-lead file or a
+ * journal entry named six points because every message names its points, and each outcome draft listed it): it changed
+ * files, and only PAPERWORK_PATH ones.
+ */
+export function isPaperwork(c: { readonly files?: readonly string[] }): boolean {
+  return c.files !== undefined && c.files.length > 0 && c.files.every((f) => PAPERWORK_PATH.test(f));
+}
+
+/**
+ * Per point number, the commits (in order) whose messages name the report's point (reportMention), quotes aside
+ * (unquoted); a paperwork commit (isPaperwork) is left out of a point another commit names (round 64), kept where it
+ * is the point's only work (a process change in docs/friction/README.md).
+ */
+export function commitRowsNaming<C extends { readonly hash: string; readonly message: string; readonly files?: readonly string[] }>(report: string, log: readonly C[]): Map<number, C[]> {
   const out = new Map<number, C[]>();
   const re = reportMention(report);
   for (const c of log) {
@@ -229,6 +253,7 @@ export function commitRowsNaming<C extends { readonly hash: string; readonly mes
       }
     }
   }
+  for (const [n, cs] of out) if (cs.some((c) => !isPaperwork(c))) out.set(n, cs.filter((c) => !isPaperwork(c)));
   return out;
 }
 
@@ -342,31 +367,40 @@ function commitLog(range: string, agents: ReadonlyMap<string, string> = new Map(
     agents,
     own,
   );
-  return rows.map((r) => ({ hash: r.hash, message: r.message, ...(by.has(r.full) ? { agent: by.get(r.full) as string } : {}) }));
+  const files = new Map<string, string[]>();
+  let at: string[] = [];
+  for (const line of git(["log", "--format=%x02%H", "--name-only", range]).split("\n")) {
+    if (line.startsWith("\x02")) files.set(line.slice(1), (at = []));
+    else if (line.trim()) at.push(line.trim());
+  }
+  return rows.map((r) => ({ hash: r.hash, message: r.message, files: files.get(r.full) ?? [], ...(by.has(r.full) ? { agent: by.get(r.full) as string } : {}) }));
+}
+
+/** The order of the summary's agents: "agent A", "agent B", … by letter, then other branch names by name, nobody's last. */
+export function agentOrder(a: string | undefined, b: string | undefined): number {
+  const key = (x: string | undefined) => (x === undefined ? "2" : /^agent [A-Z]$/.test(x) ? `0${x}` : `1${x}`);
+  return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
 }
 
 /**
  * The round summary's "What changed" first draft (round 60, the round-58-splitting-and-smoke report point 1): per
- * agent (in the order their first commit comes; commits no merge names last), a line per report point the range's
- * commits name, "<hashes>: <subjects> (<report slug> point n)".
+ * agent (agentOrder: by letter; commits no merge names last), a line per commit that names a point of the reports, in
+ * the range's order, "<hash>: <subject> (<report slug> point n, <report slug> point m)" (round 64, the
+ * round-62-guards-paperwork report point 3: a commit naming two points came twice, the agents by first commit); a
+ * paperwork commit only where it is a point's only work (commitRowsNaming).
  */
 export function changeSummary(reports: readonly { readonly name: string; readonly text: string }[], log: readonly CommitRow[]): string {
-  const rows: { agent: string | undefined; line: string; first: number }[] = [];
+  const refs = new Map<CommitRow, string[]>();
   for (const r of reports) {
     const slug = basename(r.name).replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/\.md$/, "");
     const named = commitRowsNaming(r.name, log);
-    for (const p of points(r.text)) {
-      const cs = named.get(p.n) ?? [];
-      for (const agent of [...new Set(cs.map((c) => c.agent))]) {
-        const mine = cs.filter((c) => c.agent === agent);
-        rows.push({ agent, first: Math.min(...mine.map((c) => log.indexOf(c))), line: `${mine.map((c) => c.hash).join(", ")}: ${doneText(mine.map(({ hash, message }) => ({ hash, message })))} (${slug} point ${p.n})` });
-      }
-    }
+    for (const p of points(r.text)) for (const c of named.get(p.n) ?? []) refs.set(c, [...(refs.get(c) ?? []), `${slug} point ${p.n}`]);
   }
-  const agents = [...new Set([...rows].sort((a, b) => a.first - b.first).map((r) => r.agent))].sort((a, b) => Number(a === undefined) - Number(b === undefined));
-  if (!rows.length) return "(no commit of the range names a point of these reports)";
+  if (!refs.size) return "(no commit of the range names a point of these reports)";
+  const commits = log.filter((c) => refs.has(c));
+  const agents = [...new Set(commits.map((c) => c.agent))].sort(agentOrder);
   return agents
-    .flatMap((a) => [`- **${a ?? "(no agent's merge)"}**:`, ...rows.filter((r) => r.agent === a).sort((x, y) => x.first - y.first).map((r) => `  - ${r.line}`)])
+    .flatMap((a) => [`- **${a ?? "(no agent's merge)"}**:`, ...commits.filter((c) => c.agent === a).map((c) => `  - ${c.hash}: ${doneText([{ hash: c.hash, message: c.message }])} (${(refs.get(c) as string[]).join(", ")})`)])
     .join("\n");
 }
 
@@ -708,22 +742,21 @@ export function sizeReport(reports: readonly { readonly name: string; readonly t
       }
   }
   const weighted = total !== count ? ` (${total} weighted: an engine state or record point counts twice, a **Weight:** line its own)` : "";
-  lines.push(`${String(count).padStart(3)} points in all${weighted}: ${total > SPLIT_POINTS ? `more than ${SPLIT_POINTS}, two rounds: split them by the Files lines (node scripts/lead-files.ts --split; --files lists them), one agent each, one writing the backlog and taking about two points fewer (the paperwork), each point committed before the next` : `at most ${SPLIT_POINTS}, one round`} (docs/friction/README.md step 2)`);
+  lines.push(`${String(count).padStart(3)} points in all${weighted}: ${total > SPLIT_POINTS ? `more than ${SPLIT_POINTS}, two rounds: split them by the Files lines (node scripts/lead-files.ts --split; --files lists them), one agent each, each point committed before the next, the paperwork a fresh agent's after the merges` : `at most ${SPLIT_POINTS}, one round`} (docs/friction/README.md step 2)`);
   return lines.join("\n");
 }
 
-/** The most weighted points one agent of a split round takes, and the paperwork agent's (about two points fewer). */
+/** The most weighted points one agent of a split round takes (the paperwork is a fresh agent's after the merges: round 64). */
 export const AGENT_POINTS = 12;
-export const PAPERWORK_POINTS = 10;
 
 /**
  * `size --split <agent>=<ref>,…` (round 54, the round-52-views-records report point 4: twelve points with three engine
  * records, about 15 weighted, ran an agent's context out after the third): each agent's weighted total from its points
  * (`<report words>.<n>`: a part of the report's file name, unique, and the point's number), refused (ok false) where
- * one exceeds AGENT_POINTS (the `paperwork` agent's PAPERWORK_POINTS), a ref names no point, or a point goes to two
+ * one exceeds AGENT_POINTS, a ref names no point, or a point goes to two
  * agents; the points no agent took are listed.
  */
-export function splitReport(reports: readonly { readonly name: string; readonly text: string }[], split: readonly (readonly [string, readonly string[]])[], paperwork?: string): { readonly ok: boolean; readonly text: string } {
+export function splitReport(reports: readonly { readonly name: string; readonly text: string }[], split: readonly (readonly [string, readonly string[]])[]): { readonly ok: boolean; readonly text: string } {
   const all = reports.flatMap((r) => points(r.text).map((p) => ({ report: r.name, p, key: `${r.name}#${p.n}` })));
   const lines: string[] = [];
   const problems: string[] = [];
@@ -751,9 +784,8 @@ export function splitReport(reports: readonly { readonly name: string; readonly 
       total += w;
       taken.push(`${hits.map((h) => `${h.report.replace(/^\d{4}-\d\d-\d\d-/, "").replace(/\.md$/, "")} ${h.p.n}`).join(" + ")}${w === 1 ? "" : ` (×${w})`}`);
     }
-    const ceiling = agent === paperwork ? PAPERWORK_POINTS : AGENT_POINTS;
-    lines.push(`${agent}: ${total} weighted point(s)${agent === paperwork ? " and the paperwork" : ""} (at most ${ceiling}): ${taken.join(", ") || "none"}`);
-    if (total > ceiling) problems.push(`${agent} takes ${total} weighted points, more than ${ceiling}${agent === paperwork ? " (the paperwork agent's)" : ""}: move points to the other agent or to the next round's backlog`);
+    lines.push(`${agent}: ${total} weighted point(s) (at most ${AGENT_POINTS}): ${taken.join(", ") || "none"}`);
+    if (total > AGENT_POINTS) problems.push(`${agent} takes ${total} weighted points, more than ${AGENT_POINTS}: move points to another agent or to the next round's backlog`);
   }
   const left = all.filter((x) => !owner.has(x.key));
   if (left.length) lines.push(`no agent takes ${left.length} point(s) (carried: the backlog): ${left.map((x) => `${x.report.replace(/\.md$/, "")} ${x.p.n}${weightMark(x.p)}`).join(", ")}`);
@@ -829,6 +861,7 @@ function main(argv: readonly string[]): number {
     }
     return bad ? 1 : 0;
   }
+  if (values.paperwork !== undefined) throw new Error("--paperwork is gone (round 64, the round-62-guards-paperwork report point 1): the paperwork is a fresh agent's after the round's merges, and every agent of a split takes up to AGENT_POINTS (docs/friction/README.md steps 2 and 5)");
   if (cmd === "size") {
     const dir = resolve(ROOT, "docs/friction");
     const files = rest.length ? rest : readdirSync(dir).filter((f) => f.endsWith(".md") && f !== "README.md").sort().map((f) => join(dir, f));
@@ -840,19 +873,18 @@ function main(argv: readonly string[]): number {
         if (at <= 0) throw new Error(`--split takes <agent>=<report words>.<n>,… (got ${s})`);
         return [s.slice(0, at), s.slice(at + 1).split(",").filter(Boolean)];
       });
-      const r = splitReport(reports, split, values.paperwork);
+      const r = splitReport(reports, split);
       process.stdout.write(`\n${r.text}\n`);
       return r.ok ? 0 : 1;
     }
-    if (values.paperwork !== undefined) throw new Error("--paperwork goes with --split");
     return 0;
   }
-  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] [--commits <range> [--agents <branch>=<letter>,…]] | summary <report.md…> --commits <range> [--agents …] | carry <backlog.md> <n,…> [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…> | size [<report.md…>] [--files] [--split <agent>=<report words>.<n>,…]… [--paperwork <agent>]\n");
+  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] [--commits <range> [--agents <branch>=<letter>,…]] | summary <report.md…> --commits <range> [--agents …] | carry <backlog.md> <n,…> [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…> | size [<report.md…>] [--files] [--split <agent>=<report words>.<n>,…]…\n");
   return 2;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
+  if (printSubcommandHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (e) {

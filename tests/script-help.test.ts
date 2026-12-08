@@ -1,23 +1,51 @@
 // Every script with an entry point answers --help from its header (scripts/usage.ts printHelp; round 23, round 22's own
 // report point 4: `node scripts/friction.ts --help` failed with parseArgs' "Unknown option" and the usage was read
 // from the source). Static: a script's entry point calls printHelp (or wantsHelp) before it runs anything.
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { headerUsage } from "../scripts/usage.ts";
+import { headerSubcommands, headerUsage, subcommandUsage } from "../scripts/usage.ts";
 
 const DIR = join(import.meta.dirname, "../scripts");
 const ENTRY = "resolve(process.argv[1]) === fileURLToPath(import.meta.url)";
+
+/** Scripts whose header names subcommands but whose entry doesn't answer `<sub> --help` yet, with why. */
+const SUBCOMMANDS_UNANSWERED: Readonly<Record<string, string>> = {
+  "runstate.ts": "round 64: another agent's file that round; `start --help` records a run named --help (the round-62-guards-paperwork report point 5's rest)",
+};
 
 describe("scripts' --help", () => {
   it("is answered by every script with an entry point, from a header that says how to run it", () => {
     const scripts = readdirSync(DIR).filter((f) => f.endsWith(".ts")).sort();
     const entries = scripts.filter((f) => readFileSync(join(DIR, f), "utf8").includes(ENTRY));
     expect(entries.length).toBeGreaterThan(20);
-    const silent = entries.filter((f) => !/printHelp\(|wantsHelp\(/.test(readFileSync(join(DIR, f), "utf8")));
+    const silent = entries.filter((f) => !/printHelp\(|wantsHelp\(|printSubcommandHelp\(/.test(readFileSync(join(DIR, f), "utf8")));
     expect(silent, "a script whose entry point doesn't answer --help: add `if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);` (scripts/usage.ts)").toEqual([]);
     const bare = entries.filter((f) => headerUsage(join(DIR, f)).trim().length < 20);
     expect(bare, "a script whose header comment says nothing printHelp could show").toEqual([]);
+  });
+
+  // Round 64 (the round-62-guards-paperwork report point 5: `friction.ts outcomes --help` failed with "Unknown option",
+  // and `journal.ts new --help` wrote an entry file named help): each subcommand a header's usage lines name answers
+  // `<sub> --help` with its usage, running nothing.
+  it("is answered for each subcommand a script's header names (`<script> <sub> --help`)", () => {
+    const scripts = readdirSync(DIR).filter((f) => f.endsWith(".ts") && readFileSync(join(DIR, f), "utf8").includes(ENTRY)).sort();
+    const withSubs = scripts.map((f) => [f, headerSubcommands(join(DIR, f))] as const).filter(([, subs]) => subs.length >= 2);
+    expect(withSubs.map(([f]) => f)).toContain("friction.ts");
+    // Only a script whose entry calls printSubcommandHelp is run: another's subcommand may act on `--help` (runstate.ts
+    // start --help records a run named --help).
+    const answers = (f: string) => readFileSync(join(DIR, f), "utf8").includes("printSubcommandHelp(process.argv.slice(2), import.meta.url)");
+    expect(withSubs.filter(([f]) => !answers(f) && !(f in SUBCOMMANDS_UNANSWERED)).map(([f]) => f), "a script whose header names subcommands: call `printSubcommandHelp(process.argv.slice(2), import.meta.url)` (scripts/usage.ts) at its entry").toEqual([]);
+    const wrong: string[] = [];
+    for (const [f, subs] of withSubs.filter(([f]) => answers(f)))
+      for (const sub of subs) {
+        const r = spawnSync(process.execPath, [join(DIR, f), sub, "--help"], { cwd: join(DIR, ".."), encoding: "utf8" });
+        if (r.status !== 0 || !r.stdout.includes(`node scripts/${f} ${sub}`)) wrong.push(`${f} ${sub} --help: exit ${r.status}, ${(r.stderr || r.stdout).split("\n")[0]}`);
+      }
+    expect(wrong, "a subcommand that doesn't answer --help with its usage: call `printSubcommandHelp(process.argv.slice(2), import.meta.url)` (scripts/usage.ts) at the entry").toEqual([]);
+    expect(subcommandUsage(join(DIR, "friction.ts"), "summary")).toMatch(/^\s+node scripts\/friction\.ts summary /);
+    expect(subcommandUsage(join(DIR, "friction.ts"), "summary")).not.toContain("friction.ts carry");
   });
 });
 
