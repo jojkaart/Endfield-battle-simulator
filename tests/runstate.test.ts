@@ -4,13 +4,21 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { holdoutReach, rerunLines, tailOf, waitOptions, waitRef, where } from "../scripts/runstate.ts";
+import { holdoutReach, outputState, rerunLines, tailOf, waitOptions, waitRef, where } from "../scripts/runstate.ts";
 
 describe("runstate --where", () => {
   it("tails a run's output without its progress lines, its EFSIM-DONE line apart", () => {
     const text = ["measure: queued", "[1/3] a.json 2.0 s", "[2/3] a hold-out log", "No log's verdicts moved.", "measure: done", "EFSIM-DONE measure pass", ""].join("\n");
     expect(tailOf(text, 2)).toEqual({ last: ["No log's verdicts moved.", "measure: done"], done: "EFSIM-DONE measure pass" });
     expect(tailOf("still going\n[4/9] x").done).toBeNull();
+  });
+
+  // Round 64 (the round-63-gilberta-camille report point 2): Monitors waited on runs already stopped.
+  it("marks a run whose process is gone without an EFSIM-DONE line as stopped", () => {
+    expect(outputState("EFSIM-DONE measure pass", "pass", false)).toBe("EFSIM-DONE measure pass");
+    expect(outputState(null, undefined, true)).toBe("no EFSIM-DONE line yet (still running)");
+    expect(outputState(null, undefined, false)).toMatch(/^STOPPED: its process is gone .*stop its Monitor/);
+    expect(outputState(null, "fail", false)).toBe("no EFSIM-DONE line, finished (fail)");
   });
 
   it("says the branch, the commits beyond main, the uncommitted paths, the runs and the other worktrees", () => {

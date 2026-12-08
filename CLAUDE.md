@@ -102,7 +102,10 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   `docs/design/<topic>.md`. `node scripts/check-links.ts` (a test runs it)
   checks that relative doc links resolve (a "<file>.ts <identifier>"
   right after "e.g." or on a line holding `cite-example:` is an example,
-  not a citation it checks).
+  not a citation it checks; a docs/for-the-lead/ block's new text is
+  checked as CLAUDE.md, round 64), and that a quoted item name
+  docs/open-problems.md cites ("…" below, above, in "…") opens a
+  heading or bold item there (check-links.ts danglingNames, round 64).
 - A module split is a move: `node scripts/split-module.ts <file.ts> --to
   <new.ts>=<name>,… [--dry-run]` (<new.ts> another folder's too,
   `../timeline/statekey.ts`, `--via <barrel.ts>`: the original and its
@@ -318,9 +321,16 @@ change; premerge reuses those test files' passes at the same narrow key,
 test-inputs.ts logCheckFileKeys), `--fresh` regenerates; `--log-reach
 [--since <ref>]`: whether a change reaches the pending logs' check, and
 by which files), and `npm run
-lint:changed` (ESLint on the files changed since `main`, seconds, the
+lint:changed` (ESLint on the files changed since `main`, seconds, its
+last line `EFSIM-DONE lint-changed pass|fail` after a `FAIL:` line per
+failed step, the
 typecheck of the changed files and their direct importers when the
-whole one doesn't run, `smoke --examples` for a changed kit file, the
+whole one doesn't run, the test files naming a declaration a changed
+script or package changed (test-inputs.ts namedTestsOf) within 30 s of
+their premerge times, the rest named (`--named-budget <s>`, 0 names
+them only), the source-scan registry's text match on each changed test
+file, a note when the branch changes code and adds no journal entry,
+`smoke --examples` for a changed kit file, the
 source-scan tests by the folders they scan (lint-changed.ts
 REGISTRY_CHECKS: a new test that scans a packages/ folder registers
 there, tests/test-inputs.test.ts fails otherwise; premerge's reuse reads
@@ -1195,7 +1205,13 @@ timeout re-run), and the line before the wait gives each suite's
 estimate. `--budget <min>` (110 by default) gives up the wait or starts
 no further suite once they no longer fit, and ends `EFSIM-DONE premerge
 partial` (exit 75): the passed steps are reused, so run it again rather
-than raising the limit. A game-data
+than raising the limit. Before the final snapshots:update and premerge
+queue: `node scripts/premerge.ts --preflight` (seconds, no lock: a clean
+tree, the journal entry, main's code or snapshot commits merged, the
+docs/for-the-lead/ files still applying); premerge and snapshots:update
+say at their start when main has code or snapshot commits the branch
+lacks, and with `--stop-if-main-moved` stop there or give up the lock's
+wait when main moves meanwhile (`partial`: merge main, run it again). A game-data
 rebuild (~10 s) prints why on stderr (which inputs changed). To verify a
 commit while you go on editing: `node scripts/verify-at.ts [<ref>]`.
 
@@ -1295,7 +1311,10 @@ complex to verify"):
   <--name> exit <n>` on stderr, so a redirected stdout keeps only the
   command's output; a foreground `sleep` is refused; a plain command's own
   completion notice is enough, Monitor only for a job with an EFSIM-DONE
-  line; never `| tail` a background test run, give it
+  line, one Monitor per run's output file; after a summary, `node
+  scripts/runstate.ts --where` first (a run whose process is gone
+  without an EFSIM-DONE line reads STOPPED: stop its Monitor, `--rerun`
+  starts it again) before a new Monitor; never `| tail` a background test run, give it
   `--reporter=./scripts/vitest-progress.ts` and a file). Every job that takes the
   test lock (measure too) runs this way from the start, with the 2 h limit:
   the queue's wait counts against it ([limits](docs/design/tests.md#measuring-a-change));
@@ -1451,7 +1470,11 @@ a friction brief adds beyond the reports names its episode), and
 the files each parallel agent is expected to edit (`node scripts/runstate.ts
 --touching` lists what other worktrees' branches changed so far; `node
 scripts/lead-files.ts <fixture id|operator|word>…` the code files earlier
-commits naming a lead changed (`--command <name>`: a CLI command's
+commits naming a lead changed, and first the file and declaration that
+own each kind of rule its words name ("a status's own hit" → status.ts
+OWN_HIT_SEES: docs/lead-families.json `kinds`, a test keeps each
+declaration its file's; round 64), in `--split`'s may-touch line when
+no agent holds it (`--command <name>`: a CLI command's
 module and the sources it imports, by family; `--split` ends with the
 may-touch line every brief pastes as it is; `--functions`: the functions;
 `--record state[:<field>]|probe[:<field>]`: the files an engine record
@@ -1513,12 +1536,13 @@ sub-agent to read them, deduce the overall improvements and implement them,
 then move the reports to [docs/friction-done/](docs/friction-done/README.md)
 (docs/friction/ only holds what still needs doing). More than about 15
 numbered points, the reports' and the backlog's (`node scripts/friction.ts
-size`; an engine state or record point counts as two), are two rounds (at most 12 weighted points an agent, 10 for the
-backlog's: `node scripts/friction.ts size --split <agent>=<refs>
---paperwork <agent>`): split them by the reports' Files
-lines (`node scripts/lead-files.ts --split`), one agent each, one of
-them writing the backlog (that one takes about two points fewer: the
-paperwork; every agent commits each point before the next). A tooling round may add
+size`; an engine state or record point counts as two), are two rounds (at most 12 weighted points an agent:
+`node scripts/friction.ts size --split <agent>=<refs>`): split them by the reports' Files
+lines (`node scripts/lead-files.ts --split`), one agent each, every
+agent committing each point before the next; the paperwork (the new
+backlog, the outcomes, the summary, the journal) is a fresh agent's once
+the round's branches have merged (docs/friction/README.md step 5; round
+64: round 62's paperwork agent ran its context out right before it). A tooling round may add
 a snapshot key that only describes, when snapshots:update says "keys added
 only" and "No log's verdicts moved"; its summary names the keys. The new
 backlog: `node scripts/friction.ts carry <backlog> <n,…|none> --lists

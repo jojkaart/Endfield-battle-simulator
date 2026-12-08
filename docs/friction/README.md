@@ -25,8 +25,8 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    report point 2, a scenario reader put in packages/data; `node
    scripts/lead-files.ts --files-line "<line>"` checks one), and the lead
    checks each flag before a brief copies the line, then splits them by the reports' **Files:** lines (`node
-   scripts/lead-files.ts --split`), one agent each, one of them writing the
-   backlog and the other's carried points going into it on merge (round
+   scripts/lead-files.ts --split`), one agent each, every agent's carried
+   points going into the new backlog after the merges (step 5) (round
    34, round 33's own report point 1: seven reports and a backlog ran one
    agent's context out after its eleventh commit; round 35, the
    round-34-friction report point 1: four reports of nineteen points did
@@ -47,15 +47,16 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    record's writers are in it too: with a field, `--record` names the
    files that write it first (round 62, the round-60-records-paperwork
    report point 1: a brief named landing.ts as where a window opens, and
-   actions.ts runActions writes comboWindow). The agent writing the
-   backlog takes about two points fewer than the other: the paperwork
-   (carry, both agents' outcomes, the summary, the journal, the roadmap,
-   the final snapshots and premerge) costs about two points of its own
-   (round 44, the round-42-tools report point 4: round 42's paperwork
-   agent, eleven points and the paperwork, had its context summarized
-   mid-change). One agent takes at most 12 weighted points, the paperwork
-   agent 10: `node scripts/friction.ts size --split <agent>=<report
-   words>.<n>,… [--split …] --paperwork <agent>` prints each agent's
+   actions.ts runActions writes comboWindow). The paperwork (carry, every
+   agent's outcomes, the summary, the journal, the roadmap, the final
+   snapshots and premerge) is a fresh agent's, launched once the round's
+   branches have merged, with no points of its own (step 5; round 64, the
+   round-62-guards-paperwork report point 1: the paperwork agent of round
+   62, eight points two lighter than the others', ran its context out right
+   before the paperwork, which reads every other agent's work; rounds 42
+   and 44 had tried a lighter share). One agent takes at most 12 weighted
+   points: `node scripts/friction.ts size --split <agent>=<report
+   words>.<n>,… [--split …]` prints each agent's
    weighted total, the points no agent takes, and refuses a split over the
    ceiling (a theme several reports name joins its points with `+`, weighed
    once; round 54, the round-52-views-records report point 4: about 15
@@ -95,12 +96,13 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    through two rounds without a new report hitting it moves to the
    backlog's "Parked" list (one line: title, where its full text is); a
    new report that hits it again brings it back, its text from there.
-5. **The paperwork, in this order** (round 11). The agent writing it waits
-   for the lead's message that the other agent's branch is merged with
-   `node scripts/runstate.ts --wait-ref main` in the Bash tool's background
-   mode (its `EFSIM-DONE wait-ref moved|limit` end wakes it; round 52, the
-   round-50-tools report point 4: a scratch polling script each round),
-   then merges main once. The new backlog first,
+5. **The paperwork, in this order** (round 11), by a fresh agent the lead
+   launches once every branch of the round has merged into main (round 64,
+   the round-62-guards-paperwork report point 1). Its brief is short: the
+   reports the round processed, each branch with its letter (for
+   `--agents`), what each agent carried (its hand-back's per-point "done
+   (commits)" or "carried (what is left)") and the round's base commit; its
+   worktree starts from main after the merges. The new backlog first,
    `node scripts/friction.ts carry <backlog.md> <n,…> --start <k> --label
    "<name>,"` (the points carried into it, renumbered, their **From:**
    lines extended; on stderr each carried From entry `outcomes` would

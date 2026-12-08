@@ -51,7 +51,7 @@
 // doesn't read pays seconds there. `node scripts/test-inputs.ts --log-reach` says whether a change reaches it and why.
 // --fresh runs the step.
 //
-// Usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [--fresh] [ref]     (several minutes: the pending logs' checks run in full)
+// Usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [--fresh] [--stop-if-main-moved] [ref]     (several minutes: the pending logs' checks run in full)
 //   --costs   also rewrite tests/slow/pending-costs.json (the pending logs' check times that balance the test:logs
 //             shards): machine- and load-dependent, so only when rebalancing, on a quiet machine
 //   --from-measure <dir>  take the pending and hold-out logs' files from a complete measure of this very code
@@ -60,6 +60,11 @@
 //             run (round 26, backlog after round 25 point 5). Refused at once when the tree's code isn't the
 //             measure's, test files aside (tests/**/*.test.ts, not tests/helpers/: notMeasured, round 35); the examples, kits and verified logs' suites still run, and the verified logs' file they write
 //             must equal the measure's byte for byte. `npm run snapshots:update -- --from-measure scratch/measure/<time>`
+//   --stop-if-main-moved  (round 64, the round-63-gilberta-camille report point 3: a run queued before main moved was
+//             stopped and queued again after the merge) the run says at queue time and again with the lock taken when
+//             main has code or snapshot commits the branch lacks (test-inputs.ts mainMoved: a merge is due); with this
+//             flag it stops there, or gives up the lock's wait when main moves meanwhile, `EFSIM-DONE snapshots
+//             partial`: merge main, run it again. `node scripts/premerge.ts --preflight` asks the same before queueing
 
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -68,9 +73,9 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addedKeysOnly, allLogs, changedLogs, readSnapshots, snapshotShares, snapshotsAt } from "./accuracy.ts";
-import { doneJob, type Runner } from "./done-line.ts";
+import { doneJob, doneLine, PARTIAL, type Runner } from "./done-line.ts";
 import { GAVE_UP, runLockedAsync, testLockFile } from "./testlock.ts";
-import { ImportGraph, inputKeys, logCheckKey, SNAPSHOT_OUTPUTS, treeAt } from "./test-inputs.ts";
+import { ImportGraph, inputKeys, logCheckKey, mainMoved, mainMovedLine, SNAPSHOT_OUTPUTS, treeAt } from "./test-inputs.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -270,6 +275,7 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
     return false;
   };
   if (!unmoved("since the run was queued")) return 1;
+  if (mainMovedStop("")) return PARTIAL;
   // Kept to put back if a run fails (a failed test may record nothing: the files would be left empty).
   const backup = mkdtempSync(join(tmpdir(), "efsim-snapshots-"));
   const snapshotFiles = readdirSync(SNAPSHOTS).filter((f) => f.endsWith(".json"));
@@ -415,6 +421,21 @@ const INPUTS_ENV = "EFSIM_SNAPSHOTS_INPUTS";
 const PENDING_ENV = "EFSIM_SNAPSHOTS_PENDING_INPUTS";
 /** Set for a --fresh run (main drops the flag before it runs itself under the lock): the pending step runs, nothing reused. */
 const FRESH_ENV = "EFSIM_SNAPSHOTS_FRESH";
+/** --stop-if-main-moved, for the run under the lock (round 64, the round-63-gilberta-camille report point 3). */
+const STOP_ENV = "EFSIM_SNAPSHOTS_STOP_IF_MAIN_MOVED";
+
+/**
+ * Main's code or snapshot commits the branch lacks (test-inputs.ts mainMoved), said on stderr; true when the run stops
+ * there (--stop-if-main-moved): a merge of main is due, and a run before it would be done again.
+ */
+function mainMovedStop(when: string): boolean {
+  const line = mainMovedLine("snapshots", mainMoved(ROOT));
+  if (!line) return false;
+  process.stderr.write(`${line}${when}\n`);
+  if (process.env[STOP_ENV] !== "1") return false;
+  process.stderr.write("snapshots: stopped before any work (--stop-if-main-moved): merge main, then run it again\n");
+  return true;
+}
 /** The test files a run regenerates the snapshots with: the suites and the pending logs' step. */
 const inputFiles = (blobs: ReadonlyMap<string, string>) => [...SUITES, ...[...blobs.keys()].filter((p) => p.startsWith("tests/slow/logs-pending") && p.endsWith(".test.ts")).sort()];
 
@@ -546,20 +567,26 @@ async function reuseKept(ref: string): Promise<number | undefined> {
 
 async function main(argv: string[]): Promise<number> {
   const fresh = argv.includes("--fresh");
-  argv = argv.filter((a) => a !== "--fresh");
+  if (argv.includes("--stop-if-main-moved")) process.env[STOP_ENV] = "1";
+  argv = argv.filter((a) => a !== "--fresh" && a !== "--stop-if-main-moved");
   const fi = argv.indexOf("--from-measure");
   const fromMeasure = fi >= 0 ? argv[fi + 1] : undefined;
   const others = fi >= 0 ? [...argv.slice(0, fi), ...argv.slice(fi + 2)] : argv;
   const costs = others[0] === "--costs";
   const rest = costs ? others.slice(1) : others;
   if (rest.length > 1 || rest.some((a) => a.startsWith("-")) || (fi >= 0 && (fromMeasure === undefined || fromMeasure.startsWith("-"))) || (costs && fromMeasure !== undefined)) {
-    process.stderr.write("usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [--fresh] [ref]\n");
+    process.stderr.write("usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [--fresh] [--stop-if-main-moved] [ref]\n");
     return 2;
   }
   const ref = rest[0] ?? "HEAD";
   if (spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT }).status !== 0) {
     process.stderr.write(`snapshots: no commit ${ref}\n`);
     return 2;
+  }
+  // Round 64 (the round-63-gilberta-camille report point 3): said before the queue (and again with the lock taken).
+  if (testLockFile() && mainMovedStop(" (at queue time)")) {
+    process.stdout.write(`${doneLine("snapshots", "partial")}\n`);
+    return PARTIAL;
   }
   if (!fresh && !costs && testLockFile()) {
     const reused = await reuseKept(ref);
@@ -600,13 +627,18 @@ async function main(argv: string[]): Promise<number> {
     process.on("exit", () => rmSync(dirname(keyFile), { recursive: true, force: true }));
     process.stderr.write(`snapshots: the code is checked against the tree as queued (the content of ${k.paths.size} file(s); docs, *.md and scripts/probes/ left out), every 20 s while it waits: don't edit code while it waits or runs (docs and probes may change; a commit of the same tree is no change)\n`);
     // While it waits (round 25): a change gives the wait up at once, rather than a refusal when the lock comes.
+    let mainMovedMeanwhile = false;
     const check = () => {
       const now = codeKey();
-      return now.key === k.key ? null : `the code changed since the run was queued (${codeMoved(k, now).join(", ")}): commit or set the edits aside, then queue it again`;
+      if (now.key !== k.key) return `the code changed since the run was queued (${codeMoved(k, now).join(", ")}): commit or set the edits aside, then queue it again`;
+      // --stop-if-main-moved: main moved while it waited (round 64): a merge is due before the run counts.
+      const moved = process.env[STOP_ENV] === "1" ? mainMovedLine("snapshots", mainMoved(ROOT)) : undefined;
+      mainMovedMeanwhile = moved !== undefined;
+      return moved ? `${moved.replace(/^snapshots: /, "")}: merge it, then queue the run again` : null;
     };
     const status = await runLockedAsync([process.execPath, fileURLToPath(import.meta.url), ...argv], { kind: "tests", who: "snapshots", done: "snapshots", label: "snapshots", check });
-    if (status === GAVE_UP) process.stdout.write("EFSIM-DONE snapshots fail\n");
-    return status;
+    if (status === GAVE_UP) process.stdout.write(`${doneLine("snapshots", mainMovedMeanwhile ? "partial" : "fail")}\n`);
+    return status === GAVE_UP && mainMovedMeanwhile ? PARTIAL : status;
   }
   return doneJob("snapshots", `against ${ref}${measured ? `, from the measure ${relative(ROOT, measured)}` : ""}`, (run, onKill) => regenerate(costs, ref, run, onKill, measured));
 }

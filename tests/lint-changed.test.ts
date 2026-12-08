@@ -3,7 +3,9 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { changedKitIds, typecheckTargets } from "../scripts/lint-changed.ts";
+import { budgetedTests, changedKitIds, closingLines, eslintSummary, journalNote, namesTests, typecheckTargets } from "../scripts/lint-changed.ts";
+import { missingJournal } from "../scripts/premerge.ts";
+import { namedTestsOf, textAt } from "../scripts/test-inputs.ts";
 import { importersOf, typeErrors } from "../scripts/typecheck-scratch.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -12,6 +14,61 @@ const ROOT = resolve(import.meta.dirname, "..");
 describe("lint:changed's kit chooses", () => {
   it("reads the ids of the changed operator and equipment kit files", () => {
     expect(changedKitIds(["packages/data/kits/operators/chr_0035_liino.json", "packages/data/kits/equipment/suit_agi01.json", "packages/data/kits/README.md", "packages/data/kits/operators/chr_9999_gone.json", "scripts/x.ts"])).toEqual(["chr_0035_liino", "suit_agi01"]);
+  });
+});
+
+// Round 64 (the round-62-views-kit-checks report point 1): a failed ESLint step sat at line 4, a dozen passing steps
+// after it, and the output's tail read the same on a pass and a fail.
+describe("lint:changed's closing lines", () => {
+  it("ends with a line per failed step and the verdict", () => {
+    expect(closingLines([])).toEqual(["EFSIM-DONE lint-changed pass"]);
+    expect(closingLines([{ step: "eslint", detail: "1 error: tests/a.test.ts:155 no-regex-spaces" }, { step: "npx tsc --noEmit" }])).toEqual(["lint:changed: FAIL: eslint (1 error: tests/a.test.ts:155 no-regex-spaces)", "lint:changed: FAIL: npx tsc --noEmit", "EFSIM-DONE lint-changed fail"]);
+  });
+
+  it("reads ESLint's stylish report as its errors' files, lines and rules", () => {
+    const text = ["", "/r/tests/a.test.ts", "  155:10  error    Spaces are hard to count. Use {2}  no-regex-spaces", "  160:1   warning  Unused directive                   ", "", "/r/scripts/b.ts", "  3:7  error  'x' is assigned a value but never used  @typescript-eslint/no-unused-vars", "", "✖ 3 problems (2 errors, 1 warning)", ""].join("\n");
+    expect(eslintSummary(text, "/r")).toBe("2 errors: tests/a.test.ts:155 no-regex-spaces, scripts/b.ts:3 @typescript-eslint/no-unused-vars");
+    expect(eslintSummary("", "/r")).toBeUndefined();
+  });
+});
+
+// Round 64 (the round-62-measure-reach report point 1): tests/identity.test.ts pinned a changed script's labels and
+// failed only at premerge.
+describe("lint:changed's tests naming a changed declaration", () => {
+  it("takes a script's or a package's source, not a test, a doc or scratch/", () => {
+    expect(["scripts/identity.ts", "packages/logs/src/onesided.ts", "packages/engine/test/x.test.ts", "packages/logs/test/helpers.ts", "tests/a.test.ts", "scratch/x.ts", "docs/a.md", "scripts/probes/x/y.ts"].filter(namesTests)).toEqual(["scripts/identity.ts", "packages/logs/src/onesided.ts", "scripts/probes/x/y.ts"]);
+  });
+
+  it("runs the quickest within the budget and names the rest", () => {
+    const times = new Map([["tests/a.test.ts", 4], ["tests/b.test.ts", 20], ["tests/c.test.ts", 40]]);
+    expect(budgetedTests(["tests/c.test.ts", "tests/b.test.ts", "tests/a.test.ts", "tests/slow/x.test.ts", "tests/new.test.ts"], times, 30)).toEqual({
+      run: ["tests/a.test.ts", "tests/new.test.ts"],
+      left: [
+        { file: "tests/slow/x.test.ts", why: "the logs suite" },
+        { file: "tests/b.test.ts", why: "~20 s, past the 30 s budget" },
+        { file: "tests/c.test.ts", why: "~40 s, past the 30 s budget" },
+      ],
+    });
+    expect(budgetedTests(["tests/a.test.ts"], times, 0).run).toEqual([]);
+  });
+
+  it("names the tests of a changed declaration the quick way, as --related --named does", () => {
+    // The commit that added lint:changed's closing lines: its test file names them.
+    const since = "d91f283";
+    const now = (f: string) => textAt("d91f283", f).replace("function main(", "export function closingLinesProbe() {}\nfunction main(");
+    const r = namedTestsOf(["scripts/lint-changed.ts"], since, now, (t) => (t === "tests/lint-changed.test.ts" ? "closingLinesProbe" : ""));
+    expect(r.names).toEqual(["closingLinesProbe"]);
+    expect(r.named).toEqual(["tests/lint-changed.test.ts"]);
+    expect(namedTestsOf(["scripts/lint-changed.ts"], since, (f) => textAt(since, f), () => "").named).toEqual([]);
+  }, 30_000);
+});
+
+// Round 64 (the round-62-rules-lock report point 3): premerge's journal refusal came only at premerge.
+describe("lint:changed's journal note", () => {
+  it("notes a branch that changes code and adds no journal entry, as premerge would refuse it", () => {
+    expect(journalNote(["packages/logs/src/x.ts"], missingJournal)).toMatch(/^lint:changed: note: no journal entry yet.*npm run journal:new/);
+    expect(journalNote(["packages/logs/src/x.ts", "docs/journal/2026-12-08-01-x.md"], missingJournal)).toBeUndefined();
+    expect(journalNote(["docs/open-problems.md"], missingJournal)).toBeUndefined();
   });
 });
 

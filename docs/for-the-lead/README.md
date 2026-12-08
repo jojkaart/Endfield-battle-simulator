@@ -27,6 +27,9 @@ the new text
   tests/doc-links.test.ts and premerge stay green. `node
   scripts/check-links.ts --propose <slug>` writes the block for each
   stale CLAUDE.md citation whose identifier one source file declares.
+  A block's new text is checked as CLAUDE.md would be: a new citation
+  no file of that name declares fails on its line here (round 64: a
+  short form for a test helper, `tests/helpers/state.ts windowOf`).
 - A rule CLAUDE.md should gain or lose goes here too, as the hand-back's
   "For the lead" lines would quote it, with the paragraph it goes in as
   its old text.

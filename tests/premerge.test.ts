@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { filePassRecords, findPass, GATES, holdKind, locked, missingJournal, namedEstimateMs, recordPass, REUSED, SHORT_HOLD_MS, slowest, STEPS, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
+import { filePassRecords, findPass, GATES, holdKind, locked, missingJournal, namedEstimateMs, preflightProblems, recordPass, REUSED, SHORT_HOLD_MS, slowest, STEPS, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
+import { mainMoved, mainMovedLine } from "../scripts/test-inputs.ts";
 import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, measureMoved, notMeasured, publishStaged, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
 
 const file = (name: string, results: { status: string; failureMessages?: string[] }[], status = results.some((r) => r.status === "failed") ? "failed" : "passed", message = ""): VitestReport["testResults"][number] => ({
@@ -112,6 +113,45 @@ describe("premerge's preconditions (round 10: from premerge.sh)", () => {
     expect(missingJournal(["examples/x.scenario.json", "docs/journal/2026-11-24-01-x.md"])).toBe(false);
     expect(missingJournal(["scripts/premerge.ts", "docs/design/tests.md"])).toBe(false);
     expect(missingJournal(["schemas/x.json", "docs/journal.md"])).toBe(true);
+  });
+
+  // Round 64 (the round-62-views-kit-checks report point 3 and the round-63-gilberta-camille report point 3).
+  it("counts main's code and snapshot commits the branch lacks, docs-only ones apart", () => {
+    const dir = mkdtempSync(join(tmpdir(), "efsim-main-moved-"));
+    try {
+      const git = (...args: string[]) => execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], { cwd: dir, encoding: "utf8" });
+      git("init", "-q", "-b", "main");
+      const commit = (path: string) => {
+        mkdirSync(join(dir, path, ".."), { recursive: true });
+        writeFileSync(join(dir, path), path);
+        git("add", path);
+        git("commit", "-q", "-m", path);
+      };
+      commit("README.md");
+      git("checkout", "-q", "-b", "agent");
+      expect(mainMoved(dir)).toEqual({ behind: 0, code: 0 });
+      git("checkout", "-q", "main");
+      commit("docs/a.md");
+      expect(mainMoved(dir, "main")).toEqual({ behind: 0, code: 0 });
+      git("checkout", "-q", "agent");
+      expect(mainMoved(dir)).toEqual({ behind: 1, code: 0 });
+      expect(mainMovedLine("premerge", mainMoved(dir))).toBeUndefined();
+      git("checkout", "-q", "main");
+      commit("scripts/x.ts");
+      commit("tests/snapshots/x.json");
+      git("checkout", "-q", "agent");
+      expect(mainMoved(dir)).toEqual({ behind: 3, code: 2 });
+      expect(mainMovedLine("snapshots", mainMoved(dir))).toMatch(/^snapshots: main has 2 commit\(s\) changing code or snapshots that this branch lacks \(3 in all\): a merge of main is due .*git merge --no-stat main/);
+      expect(mainMoved(dir, "no-such-ref")).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("lists --preflight's refusals, each to fix before anything queues", () => {
+    expect(preflightProblems("main", { changed: ["docs/a.md"], stale: [] })).toEqual([]);
+    const all = preflightProblems("main", { dirty: "premerge: the tree has uncommitted changes:\n M scripts/a.ts\n?? scratch/x", changed: ["packages/logs/src/a.ts"], moved: "premerge: main has 2 commit(s) changing code …", stale: ["docs/for-the-lead/x.md no longer applies"] });
+    expect(all).toEqual(["the tree has uncommitted changes (M scripts/a.ts, ?? scratch/x): commit them first (premerge refuses a dirty tree)", expect.stringMatching(/^the branch changes code, kits or examples but adds no journal entry since its merge base with main: npm run journal:new/), "main has 2 commit(s) changing code …", "docs/for-the-lead/x.md no longer applies"]);
   });
 
   it("runs the vitest steps under the shared lock as a child (a signal to premerge stops it and frees its ticket)", () => {

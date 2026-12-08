@@ -72,6 +72,11 @@
 // Each term also gets a line by family (FAMILIES: the replay's facts, the placement, the check, the holds, the views,
 // the timeline): how many of its earlier commits touched each (round 24, the combo-openers report point 3: a lead
 // briefed as a placement lead was fixed in the replay's makeCast, and the brief's files missed it).
+// The terms' words also name kinds of rule, each with its one home (docs/lead-families.json `kinds`, RuleKind: "own
+// hit" → status.ts OWN_HIT_SEES, "same-ms" → schedule.ts dueBefore, …), printed first; with --split, whose each is,
+// and the unheld ones join the brief's "may touch with a note" line (round 64, the round-63-estella-akekuri report
+// point 2: a mechanism's table sat in a file no earlier commit of the lead's operator touched). Pass the lead's words
+// as a term ("a status's own hit") beside its operator or fixture.
 // Each file is marked when another worktree's branch has changed it since main (scripts/runstate.ts --touching): a
 // split that gives that file to someone else needs a held-back diff or a later merge (docs/tried/README.md, "held
 // back"). Only code files are counted (packages/, scripts/, tests/ but not tests/snapshots/); docs, fixtures and the
@@ -106,6 +111,21 @@ export interface FamiliesData {
    * 1: a new module in an agent's own package needed a line in this file, which a brief gave the other agent).
    */
   readonly defaults?: readonly { readonly dir: string; readonly name?: string; readonly family: string }[];
+  /** The kinds of rule, each with the file and declaration that own it (RuleKind; round 64). */
+  readonly kinds?: readonly RuleKind[];
+}
+
+/**
+ * A kind of rule and its one home (round 64, the round-63-estella-akekuri report point 2: Estella's own-hit fix
+ * belonged in status.ts OWN_HIT_SEES, a file no earlier Estella commit touched, so the history-based list missed it):
+ * the words a lead's term may hold (each the start of a word there, case aside), the file and the declaration (an
+ * identifier, or a quoted id such as an assumption's) that own it. tests/lead-files.test.ts checks each still is.
+ */
+export interface RuleKind {
+  readonly kind: string;
+  readonly words: readonly string[];
+  readonly file: string;
+  readonly declaration: string;
 }
 
 const familiesData = JSON.parse(readFileSync(join(ROOT, FAMILIES_FILE), "utf8")) as FamiliesData;
@@ -149,6 +169,15 @@ const withDefault = withDefaults(familiesData, present);
 export const FAMILIES: Readonly<Record<string, readonly string[]>> = withDefault.families;
 /** The files of FAMILIES placed by the defaults, no line of their own in docs/lead-families.json. */
 export const DEFAULTED: readonly string[] = withDefault.defaulted;
+
+/** docs/lead-families.json's rule kinds (RuleKind). */
+export const KINDS: readonly RuleKind[] = familiesData.kinds ?? [];
+
+/** The rule kinds the terms' words name: a kind whose any word starts a word of a term (case aside), each once, in the data's order. */
+export function kindsFor(terms: readonly string[], kinds: readonly RuleKind[] = KINDS): RuleKind[] {
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return kinds.filter((k) => k.words.some((w) => terms.some((t) => new RegExp(`(?:^|[^\\p{L}\\p{N}_])${esc(w)}`, "iu").test(t))));
+}
 
 /**
  * docs/lead-families.json's text (`text`) with `added` placed in every family that lists `source` (split-module.ts:
@@ -610,6 +639,14 @@ function main(argv: string[]): number {
     process.stderr.write("usage: node scripts/lead-files.ts <term>… [--ref <ref>] [--commits n] [--top n] (--help)\n");
     return 2;
   }
+  // Round 64 (the round-63-estella-akekuri report point 2): the kinds of rule the terms' words name, with their homes.
+  const kinds = kindsFor(positionals);
+  const holder = (f: string) => split.find((x) => x.files.includes(f))?.agent;
+  if (kinds.length) {
+    process.stdout.write(`The kinds of rule the terms name (${FAMILIES_FILE} \`kinds\`): each kind's home, whatever the history below${split.length ? ", and whose it is in the split" : ""}:\n`);
+    for (const k of kinds) process.stdout.write(`  ${k.kind}: ${k.file} ${k.declaration}${split.length ? `  ${holder(k.file) ?? "NO AGENT HOLDS IT"}` : ""}\n`);
+    process.stdout.write("\n");
+  }
   const busy = new Set(touching("main").filter((l) => l.startsWith("  ")).map((l) => l.trim().replace(/ \(uncommitted\)$/, "")));
   const log = history(values.ref, Number(values.commits));
   const found = leadFiles(log, positionals);
@@ -647,7 +684,8 @@ function main(argv: string[]): number {
     if (unheld.length) process.stdout.write(`\nThe ${ALWAYS_SHARED_FAMILIES.join(" and ")} families' files no agent holds, whatever the terms' history (where a fix for "the log shows a cast or an event the replay lacks" lands): "may touch with a note" in every brief by default:\n  ${unheld.map((f) => f.replace(/^packages\//, "")).join(", ")}\n`);
     // Round 50 (the round-49-statuses report point 2): the line every brief carries, ready to paste.
     const free = [...found.values()].flatMap(({ files }) => unclaimedFiles(files, split).slice(0, Number(values.top)).map(([f]) => f));
-    process.stdout.write(`\nFor every brief (paste as it is):\n  ${mayTouchLine([...unheld, ...free])}\n`);
+    const kindFree = kinds.map((k) => k.file).filter((f) => !holder(f));
+    process.stdout.write(`\nFor every brief (paste as it is${kindFree.length ? "; the terms' rule kinds' homes included" : ""}):\n  ${mayTouchLine([...kindFree, ...unheld, ...free])}\n`);
   }
   return 0;
 }
