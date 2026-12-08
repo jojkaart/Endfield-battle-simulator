@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 337 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 338 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -39,6 +39,40 @@ Checks: team-ab `--force` against 75a0885: every team +0.00% ± 0.00 (the base r
 `--json`); snapshots:update: no change.
 
 Problems: the first form of the over-cap folder refusal refused a command's own output folder; now a warning.
+
+## 2026-12-08: Friction round 62 agent A: measure and test reach
+
+Goal: five tooling points on measure and test reach, behaviour-preserving
+(base 75a0885).
+
+- **The totals job** (the backlog-after-round-60 point 2, the
+  round-60-measure-records report point 1): a code variant whose changed
+  declarations only the totals read (scripts/measure-totals.ts
+  totalsOnly, a TypeScript reach check from composeCheck and the
+  worker's own calls) no longer replays: one check per log on the plain
+  tree, each variant's entryOfCheck and totals views on it
+  (scripts/measure-jobs/totals.ts, JOB_FORMATS `totals: 1`). On 40d9,
+  e82d and 3aa6 with three variants the answers equalled each variant's
+  own entry job, in 12 s against 23 s; `identity --worker` (a totals
+  check with a copy of the tree as its variant) answered the same. Not
+  done: the queue-time estimates still count a routed variant as a
+  replay.
+- **Sides** (the round-60-measure-records report point 3): measure's
+  section printers take one record; offsetLines kept its arguments,
+  since scripts/snapshots.ts calls it.
+- **nearestKeptCommit** (the round-60-test-reach report point 3): one
+  ancestor walk in answercache.ts for smoke and keptElsewhere.
+- **--with-named-tests** (the round-61-liino report point 4): smoke
+  --only-named --moved-from <the run's folder> in the measure's ticket;
+  the EFSIM-DONE line names the failing files.
+- **test-inputs** (the round-60-test-reach report points 1, 2):
+  `--changed --why` via keyReach; tests/snapshots is read file by file
+  where a closure names its files (9 test files narrowed at HEAD, 32
+  still whole because measure.ts, snapshots.ts or at-commit.ts are in
+  their closures). The key's text is unchanged for a test that reads no
+  snapshot, so the log check's keys keep their kept runs.
+
+The CLAUDE.md lines are in docs/for-the-lead/round-62-a.md.
 
 ## 2026-12-08: Round 61 agent C: the owner's teams under the new combo cue
 
@@ -354,42 +388,3 @@ slow-down's start would make second casts early, not built), c4f3's Estella 0.63
 
 **Decisions:** the press reading stays out of the simulation (a simulated combo's cast frame is its press);
 one-way group as a kit field read from the swap's data, not an engine rule on swaps.
-
-## 2026-12-07: Round 59 agent B: combo windows the game may not show, Liino's Cosmovoice
-
-**Goal (base 1ce3b19, beside agents A and C):** windows the engine opens that the game may show no icon for
-(open-problems "Time gates" items 6 and 9's "others"): Liino's first, then Gilberta, Xaihi and Kay; fix a hidden
-opener in the kit, or make an in-game test.
-
-**Done:**
-- scripts/probes/timing/window-openers.ts: an operator's window openings by kind (the kit trigger, her own state
-  buffs with `--state`, the event and its maker); each opening holds the icon to the next opening, the first press
-  or the end (a segment); per kind the segments a press ended, and those "passed over" (another operator's newer
-  icon pressed while it was up, which the oldest-first key of test 126 can't do with this icon there).
-- Liino, 36 development logs: Vocalist 153 segments, 90 pressed, 5 passed over; Cosmovoice 58, 1 pressed, 12
-  passed over. The one is d774 21.37 s, the only Cosmovoice combo in the logs and in-game test 27's evidence that
-  her combo opens there; its window opened at 8.90 s in Vocalist and stays open to the press without the Cosmovoice
-  refresh. The data agrees with the logs: the text names Vocalist alone, and her trial's TriggerComboSkillAction
-  checks the Vocalist tag, which Cosmovoice's buff doesn't carry. Her Vocalist kinds (a teammate's reaction, a
-  consumption) are all pressed.
-- Kit assumption liino-combo-cosmovoice (`opens`, the default; `vocalist-only`), an openCombo twin per trigger
-  gated on vocalist_stance (tests/kit-liino-log.test.ts, d774 under both). In-game test 129, second in the queue;
-  test 27's paragraph points to it.
-- The scatter: Gilberta's Combustion windows 14, 1 pressed, 0 passed over (mostly at fights' ends); Xaihi 25, 21,
-  3; Kay's burst windows 204, 59, 4: no hidden kind. combo-order.ts at 33d4865: 228 presses with an older icon up
-  (80 one slow-down, 84 in the cooldown, 64 other: Liino 18, Perlica 10, Kay, Rossi, Gilberta 6 each).
-
-**Measured:** `vocalist-only` beside 1ce3b19 (every log): no verdict moved in any group, development or hold-outs;
-totals, bias, whiffs and combo-window shut presses unchanged (development 20 of 1202, hold-outs 10 of 566).
-combo-order: older icon up 228 → 215, other 64 → 49 (Liino 18 → 1). team-ab --variant: the Kay team −1.81% sustained
-DPS full, −2.46% zero; the Perlica team −2.02%, −2.57%; Estella's and Ink Melt unchanged. The plain tree (default
-`opens`) moved nothing.
-
-**Decisions:** the default stays `opens`. `vocalist-only` is the likely reading (data and logs), but the Perlica
-team's example (examples/, not this agent's) stops playing under it (its Liino combo at 14.23 s, in Cosmovoice), and
-`efsim repair` drops 18 of its steps. The flip is docs/tried/2026-12-07-liino-combo-vocalist-only.diff, held back for
-test 129 or for the lead with the example rebuilt. Round 57's "+15% from pressing Liino's combo whenever lit" in the
-Kay team's page includes Cosmovoice presses: under `vocalist-only` that team's number is about 2% lower.
-
-**Dead ends:** a stretch-level split (a stretch filed by its openings when all share a kind) left most of Liino's
-stretches "mixed"; the per-opening segments separate the stances.

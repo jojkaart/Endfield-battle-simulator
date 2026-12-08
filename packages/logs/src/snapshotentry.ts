@@ -190,7 +190,10 @@ export type EntryCheck = Pick<CheckComposition, "data" | "replay" | "byHit" | "v
  * the entry in one function, so a measure of a totals-only rule (which landings the totals count) couldn't run one
  * tree's check and another tree's entry; this half is everything after the replay, engineHits and checkLog, and reads
  * the check as values (a test can compute an entry from a memoised check too). `raw`: the game data before the
- * fixture's own (fixtureData) and the readings (the check's `data`).
+ * fixture's own (fixtureData) and the readings (the check's `data`). Another tree's check works (round 62: measure's
+ * totals job, scripts/measure-jobs/totals.ts, runs a variant tree's entryOfCheck on the plain tree's check) when `raw`
+ * is this module instance's own loadGameData(): fixtureData knows the GameData objects its own @efsim/data made and
+ * reads another instance's as "derived by hand"; the check's `data` stays the other tree's.
  */
 export function entryOfCheck(raw: GameData, fx: LogFixture, check: EntryCheck): SnapshotEntry {
   raw = fixtureData(raw, fx);
