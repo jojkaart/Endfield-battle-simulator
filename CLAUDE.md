@@ -1482,7 +1482,9 @@ the `shut` count took an agent a 35 min measure of the base); a speed
 brief's file list comes from a base profile (`node scripts/profile.ts`,
 then `node scripts/lead-files.ts --profile <dir> --split …`; round 57:
 the profile led into landing.ts, events.ts, buffs.ts and actions.ts,
-none of them the brief's; it cites docs/design/rules.md "Hot-path
+none of them the brief's; GC's feeders by allocating function, and a
+function's self time by line: scripts/probes/planning/allocations.ts,
+round 65; it cites docs/design/rules.md "Hot-path
 shapes" before a record's shape is proposed, round 58); a brief
 quoting measure's tables quotes that run's (round 36: a brief's kind
 shares were older code's). Check a worktree's first commit is the
