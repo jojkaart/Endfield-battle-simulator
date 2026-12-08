@@ -107,7 +107,7 @@ describe("a review's diagnostics (--diag)", () => {
   ];
 
   it("records a file's parts in seconds, its tests, its worker and its heap in MB", () => {
-    expect(a[0]).toEqual({ file: "tests/a.test.ts", state: "passed", tests: 5, passed: 5, collect: 2, setup: 1, prepare: 0.01, environment: 0, duration: 30, seconds: 33.01, heap: 900, worker: 1, slot: 1, load: 3, at: T0 });
+    expect(a[0]).toEqual({ file: "tests/a.test.ts", state: "passed", tests: 5, passed: 5, collect: 2, setup: 1, prepare: 0.01, environment: 0, duration: 30, seconds: 33.01, heap: 900, worker: 1, slot: 1, run: process.pid, load: 3, at: T0 });
     expect(a[2]?.heap).toBeUndefined();
   });
 
@@ -115,7 +115,10 @@ describe("a review's diagnostics (--diag)", () => {
     const text = diagReport(a);
     expect(text).toContain("npm test (the default suite): 2 files, 8 tests (8 passed); file-seconds 38.5 = collect 2.5 + setup 2.0 + prepare 0.0 + tests 34.0");
     expect(text).toContain("  heap (MB, after each file): p50 900, p90 900, max 900");
-    expect(text).toContain("  2 worker process(es) (workerId: files, file-seconds): 1: 1, 33.0; 2: 1, 5.5");
+    expect(text).toContain("  2 worker(s) (slot: files, file-seconds): 1: 1, 33.0; 2: 1, 5.5");
+    // Two vitest runs into one file (packed-shards.ts): each run's slots apart.
+    const twoRuns = diagReport([{ ...(a[0] as DiagRecord), run: 7 }, { ...(a[1] as DiagRecord), slot: 1, run: 8, at: T0 + 1 }]);
+    expect(twoRuns).toContain("  2 worker(s) in 2 vitest runs (slot: files, file-seconds): 1.1: 1, 33.0; 2.1: 1, 5.5");
     expect(text.indexOf("tests/a.test.ts")).toBeLessThan(text.indexOf("tests/b.test.ts"));
     expect(text).toContain("npm run test:logs (tests/slow/): 1 files, 2 tests");
     expect(text).toContain("  heap: not recorded (run vitest with --logHeapUsage)");

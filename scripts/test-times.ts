@@ -221,9 +221,11 @@ export function report(runs: readonly SuiteRun[], records: readonly TimesRecord[
 /**
  * One test file's diagnostics in a run (scripts/vitest-progress.ts writes a line per file to EFSIM_TEST_DIAG; round 66,
  * the round-65-test-time report point 5: round 57's and round 65's reviews each wrote a scratch reporter for them):
- * vitest's TestModule.diagnostic() in seconds, its tests (and how many passed), the worker that ran it (workerId: one
- * per worker process; concurrencyId: its slot), its heap in MB (with `--logHeapUsage`) and the machine's load. The
- * file's name only, never a test's: a hold-out log's tests are counted in their file.
+ * vitest's TestModule.diagnostic() in seconds, its tests (and how many passed), the worker that ran it (vitest 5's
+ * workerId is one per file, not per process; concurrencyId is the worker's slot, and `run` the vitest process's pid:
+ * several runs into one file, scripts/packed-shards.ts's, keep their workers apart), its heap in MB (with
+ * `--logHeapUsage`) and the machine's load. The file's name only, never a test's: a hold-out log's tests are counted in
+ * their file.
  */
 export interface DiagRecord {
   readonly file: string;
@@ -241,6 +243,8 @@ export interface DiagRecord {
   readonly heap?: number;
   readonly worker: number;
   readonly slot: number;
+  /** The vitest process (the reporter's pid). */
+  readonly run?: number;
   readonly load: number;
   readonly at: number;
 }
@@ -278,14 +282,17 @@ export function diagReport(records: readonly DiagRecord[], top = 25): string {
     out.push(`${suite === "test" ? "npm test (the default suite)" : "npm run test:logs (tests/slow/)"}: ${rs.length} files, ${sum((r) => r.tests)} tests (${sum((r) => r.passed)} passed); file-seconds ${s1(sum((r) => r.seconds))} = collect ${s1(sum((r) => r.collect))} + setup ${s1(sum((r) => r.setup))} + prepare ${s1(sum((r) => r.prepare))} + tests ${s1(sum((r) => r.duration))} (environment ${s1(sum((r) => r.environment))})`);
     const heaps = rs.flatMap((r) => (r.heap !== undefined ? [r.heap] : [])).sort((a, b) => a - b);
     out.push(heaps.length ? `  heap (MB, after each file): p50 ${Math.round(quantile(heaps, 0.5))}, p90 ${Math.round(quantile(heaps, 0.9))}, max ${Math.round(heaps.at(-1) ?? 0)}` : "  heap: not recorded (run vitest with --logHeapUsage)");
-    const workers = new Map<number, { files: number; s: number }>();
+    // A worker is a slot of one vitest process: runs numbered by their first file, `<run>.<slot>` when there are several.
+    const runs = [...new Set([...rs].sort((a, b) => a.at - b.at).map((r) => r.run ?? 0))];
+    const workerOf = (r: DiagRecord) => (runs.length > 1 ? `${runs.indexOf(r.run ?? 0) + 1}.${r.slot}` : String(r.slot));
+    const workers = new Map<string, { files: number; s: number }>();
     for (const r of rs) {
-      const w = workers.get(r.worker) ?? { files: 0, s: 0 };
-      workers.set(r.worker, { files: w.files + 1, s: w.s + r.seconds });
+      const w = workers.get(workerOf(r)) ?? { files: 0, s: 0 };
+      workers.set(workerOf(r), { files: w.files + 1, s: w.s + r.seconds });
     }
-    out.push(`  ${workers.size} worker process(es) (workerId: files, file-seconds): ${[...workers].sort((a, b) => a[0] - b[0]).map(([w, v]) => `${w}: ${v.files}, ${s1(v.s)}`).join("; ")}`);
+    out.push(`  ${workers.size} worker(s)${runs.length > 1 ? ` in ${runs.length} vitest runs` : ""} (slot: files, file-seconds): ${[...workers].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([w, v]) => `${w}: ${v.files}, ${s1(v.s)}`).join("; ")}`);
     out.push(`  slowest files (seconds = collect + setup + prepare + tests; heap MB; worker; tests):`);
-    for (const r of [...rs].sort((a, b) => b.seconds - a.seconds).slice(0, top)) out.push(`    ${s1(r.seconds).padStart(6)} = ${s1(r.collect).padStart(5)} + ${s1(r.setup).padStart(4)} + ${s1(r.prepare).padStart(4)} + ${s1(r.duration).padStart(6)}  ${r.heap !== undefined ? String(Math.round(r.heap)).padStart(5) : "    -"}  w${r.worker}  ${String(r.tests).padStart(3)}  ${r.file}${r.state !== "passed" ? `  (${r.state})` : ""}`);
+    for (const r of [...rs].sort((a, b) => b.seconds - a.seconds).slice(0, top)) out.push(`    ${s1(r.seconds).padStart(6)} = ${s1(r.collect).padStart(5)} + ${s1(r.setup).padStart(4)} + ${s1(r.prepare).padStart(4)} + ${s1(r.duration).padStart(6)}  ${r.heap !== undefined ? String(Math.round(r.heap)).padStart(5) : "    -"}  w${workerOf(r)}  ${String(r.tests).padStart(3)}  ${r.file}${r.state !== "passed" ? `  (${r.state})` : ""}`);
     out.push("");
   }
   if (!records.length) out.push("no test file in the diag file");

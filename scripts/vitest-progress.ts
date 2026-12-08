@@ -152,6 +152,7 @@ export function diagRecord(module: Pick<TestModule, "diagnostic" | "relativeModu
     ...(d.heap !== undefined ? { heap: Math.round(d.heap / 1e5) / 10 } : {}),
     worker: d.workerId,
     slot: d.concurrencyId,
+    run: process.pid,
     load: Math.round(load * 10) / 10,
     at,
   };
