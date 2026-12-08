@@ -4,9 +4,72 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 353 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 354 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-08: Round 66 D: the hits list, crit mode, attack input, data cache, profiling
+
+Goal: friction round 66, agent D's five engine points, all
+behaviour-preserving (base 62742bc).
+
+Done:
+- TimelineState.hits is a persistent append-only HitLog
+  (packages/engine/src/timeline/hitlog.ts; the round-65-speed-friction
+  report point 3). An append to the tip pushes onto a shared buffer, an
+  append to an older log (a search's sibling) copies its prefix; readers
+  go through `landedHits` / `hitCount` / `hitAt` / `hitsExact`, and
+  tests/hit-log-readers.test.ts lists the direct uses. `efsim rules
+  --seeds 32`, one worker, CPU: the Kay team 49.09 → 44.83 s (×1.10),
+  the owner's team 28.71 → 23.94 s (×1.20) (docs/design/rules.md "Speed,
+  round 66").
+- packages/data/src/cache.ts keys the game-data cache on the engine
+  modules data's imports reach through the barrels' re-exports (15
+  files, was 42): a timeline-only change no longer rebuilds the data
+  (the round-65-speed-friction report point 4).
+- simulationCritMode and critTriggers moved to the core
+  (timeline/context.ts). searchCritMode is now an alias for
+  simulationCritMode. An expected-crits fight lists the crit triggers it
+  mutes in TimelineContext.mutedCritTriggers and
+  TimelineResult.mutedCritTriggers (the round-65-unaided-friction report
+  point 2).
+- timeline/buttons.ts attackInputSkill and chainSteps, read by
+  search.ts nextBasicAttack, unaided.ts judge and replayrun.ts
+  replayedSkill (the round-65-unaided-friction report point 3).
+- profile.ts `--alloc` (the inspector's sampling heap profiler,
+  preloaded in every thread) and `--lines <function>` (self ticks by
+  line), folded in from scripts/probes/planning/allocations.ts.
+  `zmdlogs which` now stems -ation and a final -e (the
+  round-65-speed-friction report point 2).
+
+Proof: `npm run measure -- --base 62742bc --with-smoke --with-team-ab
+62742bc --with-identity 62742bc --with-rule-runs 62742bc`. No log's
+verdicts moved. Identity found every replay record and the compiled data
+the same. Smoke passed. Team-ab found every team's own fight the same.
+Rule-runs found every digest the same, CPU 23.61 → 20.70 s.
+
+Decisions:
+- HitLog keeps its buffer in private fields, so the replay memo's
+  deepFreeze and fingerprint see only `count`, and a frozen log still
+  appends.
+- It has no array methods, so the typecheck found every reader. A
+  structuredClone'd state loses the class, so tests rebuild it with
+  `withHits`.
+- search.ts committedDamage sums by index in the old order, which keeps
+  the result bit-exact.
+- The muted-crit note is a result field, not an assumptions line,
+  because `efsim simulate` already prints its own line for it.
+
+Problems:
+- tsc-driven codemod: a first name for the reader, `hitsOf`, clashed
+  with tests' and packages/logs' own hitsOf helpers, so I renamed it to
+  `landedHits`.
+- The data cache's import scan reads cache.ts's own text. A comment
+  quoting a relative path turned the trace off, so the comments name no
+  paths.
+- Splitting the commits by point took a verify-at snapshot and a
+  save/restore script, because the edits for points 1, 3 and 4 shared
+  files.
 
 ## 2026-12-08: Round 66 agent C: kept damage sides, unaided hits, test diagnostics
 
@@ -365,41 +428,3 @@ docs/for-the-lead/round-64-a.md.
 
 Problems: tests/measure-importers.test.ts isn't in lint-changed.ts's
 REGISTRY_CHECKS (another agent's file this round); carried.
-
-## 2026-12-08: Round 64 agent C: the log views
-
-Goal: friction round 64's log-view points (the round-62-views-kit-checks
-report points 2, 4 and 5, the round-63-estella-akekuri report points 1, 3
-and 5, the round-63-laevatain-wulfgard report point 3), behaviour-preserving.
-
-Done:
-- `zmdlogs totals --whiffs` / `--json`: each replay-only row of a cast
-  carries `siblings` (the same hit in the skill's other casts of the fight:
-  "other casts: 3 of 5 land it"; onesided.ts OneSidedSiblings), and
-  `totals --all --whiffs` counts per operator and skill kind the rows whose
-  siblings all land.
-- `zmdlogs hits --layers <owner:id> --by-cast --sources`: per consuming cast
-  each instance's applying replay step, its age at the press and the step
-  that ended it (a replay traced on the kit buff), then those that ended
-  since the previous consuming cast.
-- `zmdlogs counterfactuals --pairs`: per off hit no single explains, pairs of
-  its singles composed from their two readings (two zones multiplied, one
-  additive zone added), ranked by the hits they explain together.
-- Two describing records in measure's kept answers (scripts/measured-records.ts
-  recordsOf; no JOB_FORMATS bump): `matched` (the totals' matched parts by
-  operator and logged event), read by `totals --all --by event` for each
-  row's counted − logged error (matchedError), and `kitWindows` (the replay's
-  kit-buff windows), read by `hits --layers`' "kit k" column (`--kept-from`,
-  `--fresh`). After a two-log measure, `hits --layers` printed the same
-  lines from the kept records as from its own replays.
-- tests/helpers/landings.ts hasKitBuff / kitBuffValue (kitBuffKey's spec, the
-  owner checked); three tests that matched `kitBuff?.id` by hand use them.
-- choices.ts: reachSetup and chooseDecisions say to pass the effective kit.
-
-Decisions: the pairs are a composition of the cached singles, not new
-readings (no replay, no change to the hit records); a record reader lives in
-the CLI, since packages/logs' views never import the answer cache.
-
-Carried: `clock --kit-buff --by-damage` and `kit-lanes` read a damage side of
-the replay beyond the windows (damageSides, hit places), so the kitWindows
-record alone doesn't spare their replay.

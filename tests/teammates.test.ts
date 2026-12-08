@@ -1,7 +1,7 @@
 // Teammates' own basic attacks (accuracy plan B0; engine timeline/teammates.ts).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, simulate, TEAMMATE_PAUSE_FRAMES, type Build, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, init, simulate, TEAMMATE_PAUSE_FRAMES, type Build, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 
 const data = loadGameData();
@@ -52,7 +52,7 @@ describe("teammates' own basic attacks", () => {
     expect(s.stagger.poise).toBe(280);
     const solo = run(scenario([laevatain], []));
     expect(s.sp).toBeCloseTo(solo.sp, 6);
-    expect(s.hits.some((h) => h.operator === G)).toBe(true);
+    expect(landedHits(s).some((h) => h.operator === G)).toBe(true);
   });
 
   it("its own skill cuts its attack at once, and its chain starts again after that skill", () => {

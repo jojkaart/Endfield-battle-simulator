@@ -7,7 +7,7 @@
 // (round 58: the file ran about 51 s).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { advance, createContext, effectiveKit, init, NO_STATUS, replayCast, targetDies, targetEnemy, type ActiveStatus, type EnemyStatus, type KitHit, type KitSkill, type OperatorKit, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, createContext, effectiveKit, init, NO_STATUS, replayCast, targetDies, targetEnemy, type ActiveStatus, type EnemyStatus, type KitHit, type KitSkill, type OperatorKit, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { rampRunsOn, shiftEnemy, statusesRunOn } from "../packages/engine/src/timeline/clock.ts";
 import { deathDecisions, logBuffReplay, statusesView } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
@@ -26,7 +26,7 @@ describe("engine: statuses per target (TimelineScenario.landingTargets)", () => 
   const event = kit?.skills.find((k) => k.skillId === SKILL)?.hits[0]?.events[0] as string;
   // Where Camille's battle skill's first hit lands with one enemy.
   const one = advance(createContext(data, base), replayCast(createContext(data, base), init(createContext(data, base)), CAMILLE, SKILL, 0), 60);
-  const landing = one.hits.find((h) => h.operator === CAMILLE)?.frame as number;
+  const landing = landedHits(one).find((h) => h.operator === CAMILLE)?.frame as number;
   const heat = (st: TimelineState, t: number) => {
     const e = targetEnemy(st, t);
     return e.infliction?.element === "fire" ? e.infliction.stacks : 0;
@@ -46,7 +46,7 @@ describe("engine: statuses per target (TimelineScenario.landingTargets)", () => 
     expect(st.targets?.current).toBe(1);
     expect(heat(st, 1)).toBe(heat(one, 0));
     expect(heat(st, 0)).toBe(0);
-    expect(st.hits.find((h) => h.frame === landing && h.operator === CAMILLE)?.target).toBe(1);
+    expect(landedHits(st).find((h) => h.frame === landing && h.operator === CAMILLE)?.target).toBe(1);
   });
 
   it("a landing logged on two targets inflicts both; its LandedHit records the other's statuses before", () => {
@@ -54,7 +54,7 @@ describe("engine: statuses per target (TimelineScenario.landingTargets)", () => 
     expect(st.targets?.current).toBe(0);
     expect(heat(st, 0)).toBeGreaterThan(0);
     expect(heat(st, 1)).toBe(heat(st, 0));
-    const l = st.hits.find((h) => h.frame === landing && h.operator === CAMILLE);
+    const l = landedHits(st).find((h) => h.frame === landing && h.operator === CAMILLE);
     expect(l?.otherTargets?.map((x) => x.target)).toEqual([1]);
   });
 
@@ -159,7 +159,7 @@ describe("a landing on two targets, the second alone consuming: which phases see
   const nature: EnemyStatus = { ...NO_STATUS, infliction: { element: "natural", stacks: 2, expiresAt: 900 }, vulnerable: { stacks: 1, expiresAt: 900 } };
   const land = (targets: readonly number[], first: EnemyStatus, second: EnemyStatus) => {
     const plain = createContext(kitData, base);
-    const at = advance(plain, replayCast(plain, init(plain), CAMILLE, SKILL, 0), 60).hits.find((h) => h.operator === CAMILLE)?.frame as number;
+    const at = landedHits(advance(plain, replayCast(plain, init(plain), CAMILLE, SKILL, 0), 60)).find((h) => h.operator === CAMILLE)?.frame as number;
     const ctx = createContext(kitData, { ...base, landingTargets: [{ operator: CAMILLE, event, frame: at, targets }] });
     const st0 = replayCast(ctx, init(ctx), CAMILLE, SKILL, 0);
     const st = advance(ctx, { ...st0, enemy: first, targets: { current: 0, others: { 1: second } } }, at + 1);

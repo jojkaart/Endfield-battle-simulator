@@ -22,6 +22,7 @@ import { ofCast, ofKind, schedule, skippedBy } from "./schedule.ts";
 import { teammateStart } from "./teammates.ts";
 import { chanceJumpsOf, hitLandingFrames, landingPathJumps, pathLandings, playedSpans, takenPathLandings } from "./paths.ts";
 import { endTarget, onTarget } from "./targets.ts";
+import { HitLog, landedHits } from "./hitlog.ts";
 
 export function init(ctx: TimelineContext): TimelineState {
   const st = initialState(ctx);
@@ -78,7 +79,7 @@ function initialState(ctx: TimelineContext): TimelineState {
     triggerState: {},
     stacks: Object.fromEntries(ctx.scenario.team.map((b) => [b.operator, startStacks(ctx, b)])),
     casts: [],
-    hits: [],
+    hits: HitLog.empty(),
     reactions: [],
   };
 }
@@ -558,6 +559,13 @@ export interface TimelineResult {
    * what changes later too (dodges, chances, crit-triggered effects) and its true bounds: simulateDistribution.
    */
   readonly moments: DamageMoments;
+  /**
+   * The crit-triggered effects (`owner:trigger`) this battle never fired: crit `expected`, in which no hit counts as a
+   * crit (TimelineContext.mutedCritTriggers). A scenario meaning the fight's expected value plays context.ts
+   * simulationCritMode's mode instead; `efsim simulate` prints its own line for it. Round 66, the
+   * round-65-unaided-friction report point 2.
+   */
+  readonly mutedCritTriggers?: readonly string[];
 }
 
 /**
@@ -574,7 +582,7 @@ export function landedTotal(hits: readonly Pick<LandedHit, "exact">[]): number {
 
 /** The total a state advanced to `frame` has landed (landedTotal of advance's hits): a search's score from a shared context and prefix state. */
 export function totalAt(ctx: TimelineContext, state: TimelineState, frame: number): number {
-  return landedTotal(advance(ctx, state, frame).hits);
+  return landedTotal(landedHits(advance(ctx, state, frame)));
 }
 
 /** Runs a recorded rotation: the simplest driver on the stepping API. */
@@ -585,12 +593,12 @@ export function simulate(data: GameData, scenario: TimelineScenario): TimelineRe
   state = advance(ctx, state, scenario.durationFrames);
   const perOperator: Record<string, number> = Object.fromEntries(scenario.team.map((b) => [b.operator, 0]));
   let total = 0;
-  for (const h of state.hits) {
+  for (const h of landedHits(state)) {
     perOperator[h.operator] = (perOperator[h.operator] ?? 0) + h.exact;
     total += h.exact;
   }
-  const lastHitFrame = state.hits.reduce((m, h) => Math.max(m, h.frame), 0);
-  const missingFrames = state.hits.some((h) => {
+  const lastHitFrame = landedHits(state).reduce((m, h) => Math.max(m, h.frame), 0);
+  const missingFrames = landedHits(state).some((h) => {
     const s = data.kits.operators[h.operator]?.skills.find((x) => x.skillId === h.skillId);
     return s !== undefined && !s.hits.find((x) => x.id === h.hitId)?.frames;
   });
@@ -600,10 +608,11 @@ export function simulate(data: GameData, scenario: TimelineScenario): TimelineRe
     lastHitFrame,
     perOperator,
     casts: state.casts,
-    hits: state.hits,
+    hits: landedHits(state),
     reactions: state.reactions,
     assumptions: [...TIMELINE_ASSUMPTIONS, ...(missingFrames ? ["Some hits have no frames in their kit and land at the skill's start."] : [])],
-    moments: { ...hitsMoments(state.hits), mean: total },
+    moments: { ...hitsMoments(landedHits(state)), mean: total },
+    ...(ctx.mutedCritTriggers ? { mutedCritTriggers: ctx.mutedCritTriggers } : {}),
   };
 }
 

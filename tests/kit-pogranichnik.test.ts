@@ -5,7 +5,7 @@
 // (Pogranichnik P5 with Thermite Cutter, Chen Qianyu) and, for the weapons, with their natural wielders.
 // fixtures/pending/zmdlogs-7e19489ae503.json checks his hits against a log (29 of 29 match: tests/logs.test.ts once it moves).
 import { describe, expect, it } from "vitest";
-import { SP, computeStats, createContext, earliestStart, init, skillValue, type Build, type LandedHit, type RotationAction, type StatPanel, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { SP, computeStats, createContext, earliestStart, init, skillValue, type Build, type LandedHit, type RotationAction, type StatPanel, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { playRotation } from "./helpers/rotation.ts";
 import { loadGameData } from "@efsim/data";
 import { readBuild, readScenario } from "@efsim/cli";
@@ -43,7 +43,7 @@ const scenario = (b: Partial<Build> = {}, extra: Partial<TimelineScenario> = {})
 });
 /** A rotation played (tests/helpers/rotation.ts: a step that can't start names itself and the readings it plays under). */
 const run = (sc: TimelineScenario, rotation: readonly RotationAction[], until = sc.durationFrames): TimelineState => playRotation(data, sc, rotation, until);
-const hitsOf = (s: TimelineState, skill: string, hit?: string) => s.hits.filter((h) => h.skillId === P + skill && (hit === undefined || h.hitId === hit));
+const hitsOf = (s: TimelineState, skill: string, hit?: string) => landedHits(s).filter((h) => h.skillId === P + skill && (hit === undefined || h.hitId === hit));
 const castAt = (s: TimelineState, skill: string, n = 0, op = O) => s.casts.filter((x) => x.skill === `${op}_${skill}`)[n]?.frame ?? NaN;
 /** Frames of a skill's landings from its (first) cast, with their hit IDs. */
 const relHits = (s: TimelineState, skill: string) => hitsOf(s, skill).map((h) => [h.frame - castAt(s, skill), h.hitId]);
@@ -62,7 +62,7 @@ const THERMITE = "Thermite Cutter";
 /** Follow-up hits (harasses and the Decisive Assault) with their frames. */
 /** The example's rotation up to his first chain (before Chen's second battle skill at 14 s). */
 const opening = example.rotation.slice(0, 10);
-const followUps = (s: TimelineState) => s.hits.filter((h) => h.skillId === P + "ultimate_skill" && h.hitId !== "hit").map((h) => [h.frame, h.hitId]);
+const followUps = (s: TimelineState) => landedHits(s).filter((h) => h.skillId === P + "ultimate_skill" && h.hitId !== "hit").map((h) => [h.frame, h.hitId]);
 
 // Vulnerable stacks before his Breach: one (Chen's battle skill), two (and her combo's Lift), three (Da Pan's battle skill at P5
 // gives two, Chen's combo a third).
@@ -104,12 +104,12 @@ describe("Pogranichnik's skills", () => {
   it("a Breach's own hit sees no Breach, neither its own nor the one it replaces (logs 7e19, d4fb, c4f3: ÷ 1 + its DMG Taken); the hits after it see the new one", () => {
     // A level 4 Breach (30 s), then a level 2 one while it runs.
     const s = run(scenario({}, { startEnergy: {} }), [d("normal_skill"), c("combo_skill"), c("normal_skill"), o("normal_skill"), ...stacks2, o("normal_skill")], 1200);
-    const breaches = s.hits.filter((h) => h.skillId === "reaction:breach");
+    const breaches = landedHits(s).filter((h) => h.skillId === "reaction:breach");
     const levels = s.reactions.flatMap((r) => (r.kind === "physical" && r.status === "breach" ? [r.level] : []));
     expect(levels).toEqual([4, 2]);
     for (const h of breaches) expect(from(h, "Breach level")).toEqual([]);
     const [first, second] = breaches.map((h) => h.frame) as [number, number];
-    const physical = (lo: number, hi: number) => s.hits.filter((h) => h.element === "physical" && h.skillId !== "reaction:breach" && h.frame > lo && h.frame < hi);
+    const physical = (lo: number, hi: number) => landedHits(s).filter((h) => h.element === "physical" && h.skillId !== "reaction:breach" && h.frame > lo && h.frame < hi);
     // The first still runs at the second (level 4 lasts 900 frames): the hits before the second have it, those after only the new one.
     expect(second - first).toBeLessThan(900);
     expect(physical(first, second).length).toBeGreaterThan(0);
@@ -260,7 +260,7 @@ describe("Pogranichnik's talents", () => {
     const chen = s.buffs.filter((b) => b.id === "fervent_morale_team");
     // 10 s, held 16 frames longer by his combo's world slow-down (buff timers run on the world's clock).
     expect(chen.map((b) => [b.expiresAt - b.appliedAt, b.recipients ?? null])).toEqual([[300 + HELD, [C]]]);
-    const proc = s.hits.find((h) => h.operator === C && h.skillId === "passive_equipsuit_physuit_01");
+    const proc = landedHits(s).find((h) => h.operator === C && h.skillId === "passive_equipsuit_physuit_01");
     expect(from(proc, MORALE_TEAM, "atk")).toEqual([expect.closeTo(0.08, 6)]);
     expect(from(proc, MORALE_TEAM).length).toBe(2);
     const lvl1 = run(scenario({ talents: [2, 1] }), opening.slice(0, 5), 200).buffs.filter((b) => b.id === "fervent_morale_team");
@@ -279,7 +279,7 @@ describe("Pogranichnik's talents", () => {
     const slashes = hitsOf(s, "combo_skill").map((h) => h.frame);
     expect(layers).toEqual([[breach, 300 + HELD], [slashes[0], 300], [slashes[1], 300], [(slashes[1] ?? NaN) + 18, 600]]);
     // His first hit after the last harass (196), which brings the fourth layer.
-    const a1 = s.hits.find((h) => h.operator === O && h.frame > (slashes[1] ?? NaN) + 18);
+    const a1 = landedHits(s).find((h) => h.operator === O && h.frame > (slashes[1] ?? NaN) + 18);
     expect(from(a1, MORALE, "atk")).toEqual([0.08, 0.08, 0.08, 0.08].map((x) => expect.closeTo(x, 6)));
     expect(from(a1, MORALE, "artsIntensity")).toEqual([8, 8, 8, 8].map((x) => expect.closeTo(x, 6)));
     // The bank: 10 (harass) + 15 (Breach) + 10 + 6 + 10 + 8.4 + 10 = 69.4 at 196, less 60.
@@ -297,7 +297,7 @@ describe("Pogranichnik's talents", () => {
     const rot = [o("ultimate_skill"), d("normal_skill"), d("ultimate_skill"), o("normal_skill"), o("combo_skill")];
     const max = (b: Partial<Build>) => {
       const s = run(scenario(b), rot, 900);
-      return Math.max(...s.hits.filter((h) => h.operator === O).map((h) => from(h, MORALE, "atk").length));
+      return Math.max(...landedHits(s).filter((h) => h.operator === O).map((h) => from(h, MORALE, "atk").length));
     };
     expect(max({})).toBe(5);
     expect(max({ potential: 2 })).toBe(3);
@@ -335,9 +335,9 @@ describe("Pogranichnik's equipment", () => {
     expect(self.map((b) => b.expiresAt - b.appliedAt).every((x) => x >= 900 && x < 930)).toBe(true);
     expect(self.length).toBe(3);
     expect(team.length).toBe(3);
-    const chen = s.hits.find((h) => h.operator === C && h.frame > 400);
+    const chen = landedHits(s).find((h) => h.operator === C && h.frame > 400);
     expect(from(chen, "Never Rest")).toEqual([0.07, 0.07, 0.07].map((x) => expect.closeTo(x, 6)));
-    const mine = s.hits.filter((h) => h.operator === O).at(-1);
+    const mine = landedHits(s).filter((h) => h.operator === O).at(-1);
     expect(from(mine, "Never Rest")).toEqual([0.14, 0.14, 0.14].map((x) => expect.closeTo(x, 6)));
     expect(data.kits.equipment["wpn_sword_0016"]?.buffs.map((b) => b.maxStacks)).toEqual(["max_stack", "max_stack"]);
     // On the stat panel: Physical DMG + phy_dmg_up (0.448 at L9).
@@ -348,7 +348,7 @@ describe("Pogranichnik's equipment", () => {
   it("Glorious Memory on Chen: a layer per Vulnerability her skills apply (0.5 s apart), each +0.336 DMG (L9) on her next ultimate, all used up by it; acting while that cast runs (B5)", () => {
     const sc = scenario({}, { team: [readBuild(new URL("../examples/chen-p5.json", import.meta.url).pathname)].map((b) => ({ ...b, weapon: { id: "wpn_sword_0017", level: 90, skillLevels: [9, 9, 9] } })), startEnergy: { [C]: "full" } });
     const s = run(sc, [c("normal_skill"), c("combo_skill"), c("ultimate_skill")], 600);
-    const ults = s.hits.filter((h) => h.skillId === C + "_ultimate_skill");
+    const ults = landedHits(s).filter((h) => h.skillId === C + "_ultimate_skill");
     const firstCast = s.casts.filter((x) => x.skill === C + "_ultimate_skill")[0]?.frame ?? NaN;
     const first = ults.filter((h) => h.frame < firstCast + 200);
     expect(first.every((h) => from(h, "Glorious Memory", "damageBonus").reduce((a, b) => a + b, 0) > 0)).toBe(true);
@@ -366,7 +366,7 @@ describe("Pogranichnik's equipment", () => {
     const rot = [step(G, "ultimate_skill"), step(E, "normal_skill", 63), step(G, "combo_skill"), step(M, "combo_skill"), step(M, "normal_skill"), step(M, "ultimate_skill")];
     for (const id of ["wpn_sword_0021", "wpn_sword_0021_ink"]) {
       const s = run(withWeapon(id), rot, 900);
-      const gv = (skill: string, hit?: string) => from(s.hits.find((h) => h.skillId === skill && (hit === undefined || h.hitId === hit)), "Grand Vision", "damageBonus");
+      const gv = (skill: string, hit?: string) => from(landedHits(s).find((h) => h.skillId === skill && (hit === undefined || h.hitId === hit)), "Grand Vision", "damageBonus");
       expect(gv(M + "_normal_skill")).toEqual([expect.closeTo(0.648, 6)]);
       expect(gv("reaction:crush")).toEqual([expect.closeTo(0.648, 6)]);
       expect(gv(M + "_combo_skill", "shatter")).toEqual([expect.closeTo(0.648, 6)]);
@@ -381,8 +381,8 @@ describe("Pogranichnik's equipment", () => {
     const sc: TimelineScenario = { ...em, startEnergy: { ...em.startEnergy, [E]: "full" }, team: em.team.map((b) => (b.operator === E ? { ...b, weapon: { id: "wpn_sword_0021", level: 90, skillLevels: [9, 9, 9] } } : b)) };
     const s = run(sc, [step(G, "ultimate_skill"), step(E, "normal_skill", 63), step(E, "ultimate_skill")], 600);
     expect(s.reactions.filter((r) => r.kind === "reaction").map((r) => (r.kind === "reaction" ? [r.status, r.operator] : []))).toEqual([["solidification", E]]);
-    expect(from(s.hits.find((h) => h.skillId === E + "_ultimate_skill"), "Grand Vision", "damageBonus")).toEqual([expect.closeTo(1.008, 6)]);
-    expect(from(s.hits.find((h) => h.skillId === E + "_normal_skill"), "Grand Vision")).toEqual([]);
+    expect(from(landedHits(s).find((h) => h.skillId === E + "_ultimate_skill"), "Grand Vision", "damageBonus")).toEqual([expect.closeTo(1.008, 6)]);
+    expect(from(landedHits(s).find((h) => h.skillId === E + "_normal_skill"), "Grand Vision")).toEqual([]);
   });
 
   it("Complexed Industry: the wielder's combo applying Electric gives Arts Intensity +42 and Electric DMG +0.224 (L9) for 15 s, on that hit (Antal, as a test of the trigger)", () => {
@@ -391,9 +391,9 @@ describe("Pogranichnik's equipment", () => {
     const per = readBuild(new URL("../examples/perlica-p5.json", import.meta.url).pathname);
     const sc: TimelineScenario = { team: [{ ...ant, weapon: { id: "wpn_sword_0024", level: 90, skillLevels: [9, 9, 9] } }, per], target: { enemy: "eny_0051_rodin", level: 90 }, durationFrames: 900, rotation: [], options: { crit: "expected" } };
     const s = run(sc, [step(A, "normal_skill"), step(PE, "normal_skill", 60), step(A, "combo_skill")], 200);
-    const combo = s.hits.find((h) => h.skillId === A + "_combo_skill");
+    const combo = landedHits(s).find((h) => h.skillId === A + "_combo_skill");
     expect(from(combo, "Complexed Industry").sort()).toEqual([expect.closeTo(0.224, 6), expect.closeTo(42, 6)]);
-    expect(from(s.hits.find((h) => h.skillId === A + "_normal_skill"), "Complexed Industry")).toEqual([]);
+    expect(from(landedHits(s).find((h) => h.skillId === A + "_normal_skill"), "Complexed Industry")).toEqual([]);
     const buffs = s.buffs.filter((b) => b.id.startsWith("wpn_sword_0024"));
     expect(buffs.map((b) => [b.id, b.expiresAt - b.appliedAt])).toEqual([["wpn_sword_0024.intensity", 450], ["wpn_sword_0024.electric", 450]]);
   });
@@ -401,7 +401,7 @@ describe("Pogranichnik's equipment", () => {
   it("Farsight: Dream Striving on the team from the fight's start for 20 s (DMG +0.14, Arts Intensity +28, DEF +8.4% at L9), then the team heal (an event)", () => {
     const sc = scenario({ weapon: { id: "wpn_sword_0026", level: 90, skillLevels: [9, 9, 9] } });
     const s = run(sc, [c("normal_skill")], 700);
-    const chen = s.hits.find((h) => h.skillId === C + "_normal_skill");
+    const chen = landedHits(s).find((h) => h.skillId === C + "_normal_skill");
     expect(from(chen, "Dream Striving", "damageBonus")).toEqual([expect.closeTo(0.14, 6)]);
     expect(from(chen, "Dream Striving", "artsIntensity")).toEqual([expect.closeTo(28, 6)]);
     expect(fired(s, O, "wpn_sword_0026.heal")).toBe(1);

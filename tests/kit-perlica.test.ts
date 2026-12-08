@@ -2,7 +2,7 @@
 // Insulation): the mechanics the kit plan (docs/kit-batches/batch-3/chr_0004_pelica.md) says must fire, and every
 // interim's behaviour, on the example scenario's builds.
 import { describe, expect, it } from "vitest";
-import { advance, apply, computeStats, createContext, earliestStart, init, type Build, type GameData, type LandedHit, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, computeStats, createContext, earliestStart, init, type Build, type GameData, type LandedHit, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -28,7 +28,7 @@ const run = (sc: TimelineScenario, rotation: readonly RotationAction[], until = 
   for (const a of rotation) s = apply(ctx, s, a);
   return advance(ctx, s, until);
 };
-const mine = (s: TimelineState) => s.hits.filter((h) => h.operator === K);
+const mine = (s: TimelineState) => landedHits(s).filter((h) => h.operator === K);
 const castAt = (s: TimelineState, skill: string, n = 0) => s.casts.filter((c) => c.operator === K && c.skill === P + skill)[n]?.frame ?? NaN;
 const hitsOf = (s: TimelineState, skill: string) => mine(s).filter((h) => h.skillId === P + skill);
 const from = (h: LandedHit | undefined, label: string) => (h?.modifiers ?? []).filter((m) => m.source.includes(label));
@@ -58,7 +58,7 @@ describe("Perlica's kit", () => {
   it("combo trigger: any controlled operator's Final Strike, e.g. Estella's", () => {
     const sc = scenario({}, { controlled: E });
     const s = run(sc, ["attack1", "attack2", "attack3", "attack4"].map((a) => estella(a)));
-    const fs = s.hits.find((h) => h.operator === E && h.skillId === `${E}_attack4`);
+    const fs = landedHits(s).find((h) => h.operator === E && h.skillId === `${E}_attack4`);
     expect(fs).toBeDefined();
     expect(s.comboWindow[K]?.from).toBe(fs?.frame);
   });
@@ -182,7 +182,7 @@ describe("Perlica's equipment kits", () => {
     expect(ww(mine(s).find((h) => h.skillId.startsWith("reaction:")))).toEqual([]);
     expect(ww(hitsOf(s, "attack1")[0])).toEqual([["pulse", expect.closeTo(0.224, 6)]]);
     // On a teammate too: Estella's Physical attack.
-    const e = s.hits.find((h) => h.operator === E && h.skillId === `${E}_attack1`);
+    const e = landedHits(s).find((h) => h.operator === E && h.skillId === `${E}_attack1`);
     expect(ww(e)).toEqual([["physical", expect.closeTo(0.224, 6)]]);
     const buff = s.buffs.find((b) => b.id === "wpn_funnel_0004.team_dmg");
     expect(buff && { owner: buff.owner, target: buff.target, at: buff.appliedAt, span: buff.expiresAt - buff.appliedAt }).toEqual({ owner: K, target: "team", at: 30 + 13, span: 450 });

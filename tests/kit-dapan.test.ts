@@ -2,7 +2,7 @@
 // the mechanics the kit plan (docs/kit-batches/batch-3/chr_0018_dapan.md, § Kit plan and § Kit) says must fire.
 // No log has him: the expected values are the data's (SkillPatchTable at skill level 12, weapon skill level 9).
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, earliestStart, init, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, earliestStart, init, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 
 const data = loadGameData();
@@ -33,7 +33,7 @@ const run = (sc: TimelineScenario, rotation: readonly RotationAction[], until = 
   return advance(ctx, s, until);
 };
 const castAt = (s: TimelineState, skill: string, n = 0) => s.casts.filter((c) => c.skill === P + skill)[n]?.frame ?? NaN;
-const hitsOf = (s: TimelineState, skill: string, hit?: string) => s.hits.filter((h) => h.skillId === skill && (hit === undefined || h.hitId === hit));
+const hitsOf = (s: TimelineState, skill: string, hit?: string) => landedHits(s).filter((h) => h.skillId === skill && (hit === undefined || h.hitId === hit));
 const fromSource = (h: LandedHit | undefined, text: string) => (h?.modifiers ?? []).filter((m) => m.source.includes(text)).map((m) => m.value);
 const physical = (s: TimelineState) => s.reactions.flatMap((r) => (r.kind === "physical" ? [{ frame: r.frame, status: r.status, level: r.level, forced: r.forced }] : []));
 const vulnerable = (s: TimelineState) => s.reactions.flatMap((r) => (r.kind === "vulnerable" ? [[r.frame, r.before, r.stacks]] : []));
@@ -160,7 +160,7 @@ describe("Da Pan's combo", () => {
   it("P1 (a kill by the ultimate) isn't modelled: no buff from it", () => {
     const s = run(scenario(), opener, 600);
     expect(s.buffs.some((b) => b.id.includes("potential_1"))).toBe(false);
-    expect(s.hits.every((h) => fromSource(h, "potential_1").length === 0)).toBe(true);
+    expect(landedHits(s).every((h) => fromSource(h, "potential_1").length === 0)).toBe(true);
   });
 });
 

@@ -2,7 +2,7 @@
 // suit_poise01 Æthertech, suit_criti01 MI Security): the mechanics the kit plan
 // (docs/kit-batches/batch-2/chr_0020_meurs.md, § Kit plan and § Kit) says must fire, on the example's build.
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, earliestStart, init, type Build, type GameData, type KitBuff, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, earliestStart, init, type Build, type GameData, type KitBuff, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -32,7 +32,7 @@ const run = (sc: TimelineScenario, rotation: RotationAction[], until = sc.durati
 /** Enemy actions at times in seconds. */
 const attackAt = (...seconds: number[]): TimelineScenario["enemyActions"] => [{ kind: "attack", at: seconds.map((t) => Math.round(t * 30)) }];
 const chargeAt = (...seconds: number[]): NonNullable<TimelineScenario["enemyActions"]> => [{ kind: "charge", at: seconds.map((t) => Math.round(t * 30)) }];
-const hitsOf = (s: TimelineState, skill: string, hit?: string) => s.hits.filter((h) => h.skillId === skill && (hit === undefined || h.hitId === hit));
+const hitsOf = (s: TimelineState, skill: string, hit?: string) => landedHits(s).filter((h) => h.skillId === skill && (hit === undefined || h.hitId === hit));
 const strikes = (s: TimelineState) => hitsOf(s, "buff_chr_0020_meurs_potential_1");
 
 describe("Catcher's battle skill", () => {

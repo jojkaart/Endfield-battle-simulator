@@ -1,7 +1,7 @@
 // Estella's kit (chr_0021_whiten) and Valiant's (wpn_lance_0010): the mechanics the kit plan
 // (docs/kit-batches/batch-1/chr_0021_whiten.md, pass 3) says must fire, on the example scenario's builds.
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, type Build, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, init, type Build, type RotationAction, type TimelineScenario, type TimelineState, type LandedHit, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 import { hasKitBuff } from "./helpers/landings.ts";
@@ -31,7 +31,7 @@ const run = (sc: TimelineScenario, rotation: RotationAction[], until = sc.durati
 };
 // Gilberta's battle skill inflicts Nature; Estella's at frame 111 adds Cryo: Solidification at its hit (frame 132).
 const opening: RotationAction[] = [{ operator: G, skill: "chr_0013_aglina_normal_skill" }, op("normal_skill", 111)];
-const mine = (s: TimelineState) => s.hits.filter((h) => h.operator === E);
+const mine = (s: TimelineState) => landedHits(s).filter((h) => h.operator === E);
 
 describe("Estella's kit", () => {
   it("a combo on a Solidified enemy: one combo hit, one Lift, one Shatter, one Valiant hit and 10 energy, under her own Susceptibility", () => {
@@ -98,10 +98,10 @@ describe("Estella's kit", () => {
     // ad7f5ee2c91c (12.17 / 38.17 s Lifts) exactly so (status.ts OWN_HIT_SEES solidification; landing.ts landHit's shattering).
     const sc = scenario({ potential: 0, weapon: { id: "wpn_lance_0013", level: 90, skillLevels: [9, 9, 9] } });
     const s = run(sc, [...opening, op("combo_skill")], 160);
-    const has = (h: TimelineState["hits"][number], id: string) => hasKitBuff(h.modifiers, `${E}:${id}`);
+    const has = (h: LandedHit, id: string) => hasKitBuff(h.modifiers, `${E}:${id}`);
     const solid = mine(s).find((h) => h.skillId === "reaction:reaction" && h.hitId.startsWith("cryst"));
     expect(solid).toBeDefined();
-    expect(has(solid as TimelineState["hits"][number], "wpn_lance_0013.dmg")).toBe(false);
+    expect(has(solid as LandedHit, "wpn_lance_0013.dmg")).toBe(false);
     const combo = s.casts.find((c) => c.skill === P + "combo_skill");
     const there = mine(s).filter((h) => h.frame === (combo?.frame ?? NaN) + 19);
     const lift = there.find((h) => h.skillId === "reaction:lift");

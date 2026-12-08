@@ -137,6 +137,13 @@ export const REGISTRY_CHECKS: readonly RegistryCheck[] = [
     test: "tests/stage-factor-readers.test.ts",
     names: ".",
   },
+  // Round 66 (the round-65-speed-friction report point 3): TimelineState.hits' direct uses (a HitLog's own methods).
+  {
+    files: ["packages/engine/src/", "packages/logs/src/", "packages/cli/src/", "packages/data/src/", "scripts/", "tests/"],
+    test: "tests/hit-log-readers.test.ts",
+    names: ".",
+    adding: /\.hits\.(count|landingAt|toArray|append|withAt)\b|\bHitLog\.(of|empty)\b/,
+  },
   {
     files: ["packages/data/kits/"],
     test: "tests/kit-edit.test.ts",

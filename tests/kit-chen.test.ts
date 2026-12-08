@@ -2,7 +2,7 @@
 // Fortmaker): the mechanics the kit plan (docs/kit-batches/batch-3/chr_0005_chen.md, § Kit plan and § Kit)
 // says must fire, on the example's build (P5, Sundering Steel, Swordmancer ×4).
 import { describe, expect, it } from "vitest";
-import { advance, apply, computeStats, createContext, earliestStart, init, skillValue, type Build, type RotationAction, type StatPanel, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, computeStats, createContext, earliestStart, init, skillValue, type Build, type RotationAction, type StatPanel, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -24,7 +24,7 @@ const run = (sc: TimelineScenario, rotation: RotationAction[], until = sc.durati
   for (const a of rotation) s = apply(ctx, s, a);
   return advance(ctx, s, until);
 };
-const hitsOf = (s: TimelineState, skill: string, hit?: string) => s.hits.filter((h) => h.skillId === P + skill && (hit === undefined || h.hitId === hit));
+const hitsOf = (s: TimelineState, skill: string, hit?: string) => landedHits(s).filter((h) => h.skillId === P + skill && (hit === undefined || h.hitId === hit));
 const castAt = (s: TimelineState, skill: string, n = 0) => s.casts.filter((c) => c.skill === P + skill)[n]?.frame ?? NaN;
 /** Frames of a skill's landings from its (first) cast. */
 const relFrames = (s: TimelineState, skill: string) => hitsOf(s, skill).map((h) => h.frame - castAt(s, skill));
@@ -79,7 +79,7 @@ describe("Chen's skills", () => {
     expect(hitsOf(s, "combo_skill")[0]?.zones.scale).toBeCloseTo(2.97, 6);
     expect(s.enemy.vulnerable?.stacks).toBe(2);
     expect(s.reactions.filter((r) => r.kind === "physical" && r.status === "lift")).toHaveLength(1);
-    expect(s.hits.filter((h) => h.skillId === "reaction:lift")).toHaveLength(1);
+    expect(landedHits(s).filter((h) => h.skillId === "reaction:lift")).toHaveLength(1);
     // No poise unit on the combo's DamageAction (its Lift and Swordmancer's hit stagger on their own).
     expect(data.kits.operators[C]?.skills.find((k) => k.skillId === P + "combo_skill")?.hits.map((h) => h.poise)).toEqual([undefined]);
     const battle = run(sc, [op("normal_skill")], 120);
@@ -174,14 +174,14 @@ describe("Chen's talents and potentials", () => {
     const combos = hitsOf(s, "combo_skill").map((h) => h.frame);
     expect(combos).toHaveLength(2);
     expect((combos[1] as number) - (combos[0] as number)).toBeGreaterThanOrEqual(15 * 30);
-    expect(s.hits.filter((h) => h.skillId === "passive_equipsuit_physuit_01").map((h) => h.frame)).toEqual(combos.slice(0, 1));
+    expect(landedHits(s).filter((h) => h.skillId === "passive_equipsuit_physuit_01").map((h) => h.frame)).toEqual(combos.slice(0, 1));
     // On raw time (engine assumption trigger-cooldowns) both procs.
     const raw: TimelineScenario = { ...example, options: { ...example.options, assume: { ...example.options.assume, "trigger-cooldowns": "raw" } } };
     const rctx = createContext(data, raw);
     let r = init(rctx);
     for (const a of raw.rotation) r = apply(rctx, r, a);
     r = advance(rctx, r, raw.durationFrames);
-    expect(r.hits.filter((h) => h.skillId === "passive_equipsuit_physuit_01").map((h) => h.frame)).toEqual(combos);
+    expect(landedHits(r).filter((h) => h.skillId === "passive_equipsuit_physuit_01").map((h) => h.frame)).toEqual(combos);
   });
 });
 

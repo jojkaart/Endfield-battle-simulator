@@ -4,7 +4,7 @@
 // world's clock: about 0.6 s, as logged) and after a physical status, and his Decisive Assault.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { createContext, advance, init, type TimelineScenario } from "@efsim/engine";
+import { createContext, advance, init, type TimelineScenario, landedHits } from "@efsim/engine";
 import { devFixtures, followUpRecords, followUps, followUpsView } from "@efsim/logs";
 
 const data = loadGameData();
@@ -52,6 +52,6 @@ describe("zmdlogs followups (d4fb's Pogranichnik)", () => {
   it("is a replay's record only: a simulation's triggered landings carry no firing", () => {
     const sc: TimelineScenario = { team: fx.team, target: { enemy: fx.enemy.id, level: fx.enemy.level }, durationFrames: 30 * 20, rotation: [], options: { crit: "never" }, controlled: POG };
     const ctx = createContext(data, sc);
-    expect(advance(ctx, init(ctx), sc.durationFrames).hits.some((h) => h.fired !== undefined)).toBe(false);
+    expect(landedHits(advance(ctx, init(ctx), sc.durationFrames)).some((h) => h.fired !== undefined)).toBe(false);
   });
 });

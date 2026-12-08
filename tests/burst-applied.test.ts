@@ -5,7 +5,7 @@
 // floating combo pressed between a shot's arrow (6.13 s) and its burst (7.57 s).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advance, createContext, FPS, init, replayCast, type Build, type TimelineState } from "@efsim/engine";
+import { advance, createContext, FPS, init, replayCast, type Build, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { logBuffReplay, readLogFixture } from "@efsim/cli";
 
@@ -26,12 +26,12 @@ describe("a burst's application (burstApplied)", () => {
     const arrow = 40 + 1;
     // Just after the arrow lands: the Sign is there, the burst's damage not yet (enemyDelay 10).
     const atArrow = advance(ctx, st, arrow + 1);
-    expect(atArrow.hits.some((h) => h.skillId === `${T}_floating_attack1` && h.hitId === "power_shot")).toBe(true);
-    expect(atArrow.hits.some((h) => h.hitId === "burst")).toBe(false);
+    expect(landedHits(atArrow).some((h) => h.skillId === `${T}_floating_attack1` && h.hitId === "power_shot")).toBe(true);
+    expect(landedHits(atArrow).some((h) => h.hitId === "burst")).toBe(false);
     expect(signs(atArrow)).toBe(Math.min(8, before + 1));
     // The burst's damage brings no second Sign.
     const after = advance(ctx, st, arrow + 20);
-    expect(after.hits.some((h) => h.hitId === "burst")).toBe(true);
+    expect(landedHits(after).some((h) => h.hitId === "burst")).toBe(true);
     expect(signs(after)).toBe(signs(atArrow));
   });
 

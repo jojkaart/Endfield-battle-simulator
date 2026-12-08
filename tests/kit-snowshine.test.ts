@@ -2,7 +2,7 @@
 // Finishing Call): the mechanics the kit plan (docs/kit-batches/batch-3/chr_0014_aurora.md, § Kit plan and § Kit) says
 // must fire, on the example's build, and the interims' behaviour.
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, earliestStart, init, type Build, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, earliestStart, init, type Build, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -30,7 +30,7 @@ const run = (sc: TimelineScenario, rotation: RotationAction[], until = sc.durati
 };
 /** Enemy attacks at times in seconds. */
 const attackAt = (...seconds: number[]): TimelineScenario["enemyActions"] => [{ kind: "attack", at: seconds.map((t) => Math.round(t * 30)) }];
-const hitsOf = (s: TimelineState, skill: string, hit?: string) => s.hits.filter((h) => h.skillId === skill && (hit === undefined || h.hitId === hit));
+const hitsOf = (s: TimelineState, skill: string, hit?: string) => landedHits(s).filter((h) => h.skillId === skill && (hit === undefined || h.hitId === hit));
 const full = { startEnergy: { [C]: "full" as const } };
 
 describe("Snowshine's battle skill (Saturated Defense)", () => {
@@ -116,7 +116,7 @@ describe("Snowshine's battle skill (Saturated Defense)", () => {
 describe("Snowshine's basic attacks", () => {
   it("are Physical (damageType 0) while she is Cryo; attack 3's second hit is the Final Strike with 25 SP", () => {
     const s = run(scenario({}), [op("attack1"), op("attack2"), op("attack3")], 200);
-    expect(s.hits.map((h) => [h.skillId.slice(P.length), h.hitId, h.element])).toEqual([
+    expect(landedHits(s).map((h) => [h.skillId.slice(P.length), h.hitId, h.element])).toEqual([
       ["attack1", "hit", "physical"],
       ["attack2", "hit", "physical"],
       ["attack3", "hit", "physical"],
@@ -193,7 +193,7 @@ describe("Snowshine's equipment", () => {
     // The first bash has no layer; the attack after the burst has one (ATK × (1 + 0.168) over the base part).
     expect(atk(a1)).toBeGreaterThan(atk(bashes[0]));
     // beforeDamage: the burst itself already counts its layer, as the attack after it does.
-    expect(atk(s.hits.find((h) => h.hitId.startsWith("cryst:")))).toBeCloseTo(atk(a1), 6);
+    expect(atk(landedHits(s).find((h) => h.hitId.startsWith("cryst:")))).toBeCloseTo(atk(a1), 6);
     expect(atk(bashes[1])).toBeCloseTo(atk(bashes[0]), 6);
     const kit = data.kits.equipment["wpn_claym_0011"];
     expect(kit?.triggers.map((t) => [t.on.event, t.beforeDamage, t.cooldown])).toEqual([["burst", true, "cd"]]);
@@ -208,6 +208,6 @@ describe("Snowshine's equipment", () => {
     expect(kit?.buffs ?? []).toEqual([]);
     expect(kit?.triggers ?? []).toEqual([]);
     const finishing = { weapon: { id: "wpn_claym_0012", level: 90, skillLevels: [9, 9, 9] as [number, number, number] } };
-    expect(run(scenario(finishing, attackAt(1)), [op("normal_skill", 0.5)], 200).hits).toHaveLength(1);
+    expect(landedHits(run(scenario(finishing, attackAt(1)), [op("normal_skill", 0.5)], 200))).toHaveLength(1);
   });
 });

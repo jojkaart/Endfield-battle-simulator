@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { replayStates, simulate } from "@efsim/engine";
+import { replayStates, simulate, landedHits } from "@efsim/engine";
 import { readRules, readScenario } from "@efsim/cli";
 import { readLogFixture, readLogFixtureRaw, rewriteFixture } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
@@ -19,7 +19,7 @@ describe("replayStates", () => {
   it("ends where simulate ends, with each press's states and a grid", () => {
     const run = replayStates(data, scenario, { every: 30 });
     const sim = simulate(data, scenario);
-    expect(run.final.hits.reduce((s, h) => s + h.exact, 0)).toBeCloseTo(sim.total, 6);
+    expect(landedHits(run.final).reduce((s, h) => s + h.exact, 0)).toBeCloseTo(sim.total, 6);
     expect(run.final.frame).toBe(scenario.durationFrames);
     expect(run.presses.length).toBe(scenario.rotation.length);
     for (const p of run.presses) expect(p.after.casts.length).toBeGreaterThan(p.before.casts.length);

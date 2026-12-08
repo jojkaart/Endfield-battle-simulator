@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { advance, apply, applyToEnemy, createContext, init, landingFrames, NO_STATUS, type Build, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState, type ValueExpr } from "@efsim/engine";
+import { advance, apply, applyToEnemy, createContext, init, landingFrames, NO_STATUS, type Build, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState, type ValueExpr, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 
 const data = loadGameData();
@@ -209,7 +209,7 @@ describe("T4: a weighted random choice", () => {
     expect(stacksOf(s)).toMatchObject({ c: 1 });
     expect(stacksOf(s).a ?? 0).toBe(0);
     expect(stacksOf(s).b ?? 0).toBe(0);
-    const gift = s.hits.filter((x) => x.hitId === "gift");
+    const gift = landedHits(s).filter((x) => x.hitId === "gift");
     expect(gift.map((x) => x.frame)).toEqual([3]);
   });
 });
@@ -251,7 +251,7 @@ describe("V3: a hit count that's a value", () => {
     const k = g.kits.operators[op] as OperatorKit;
     const g2: GameData = { ...g, kits: { ...g.kits, operators: { ...g.kits.operators, [op]: { ...k, triggers: [...k.triggers, count("hits", { event: "hit", skills: [L + "attack1"] }, "a", "self")] } } } };
     const s = run(g2, { ...scenario([act("attack1")]), startStacks: { [op]: { lances: 3 } } }, 60);
-    expect(s.hits.filter((x) => x.hitId === "lances").map((x) => x.frame)).toEqual([10, 14, 18]);
+    expect(landedHits(s).filter((x) => x.hitId === "lances").map((x) => x.frame)).toEqual([10, 14, 18]);
     expect(stacksOf(s).lances).toBe(0);
     // attack1's own hit and three lances.
     expect(stacksOf(s).a).toBe(4);
@@ -260,12 +260,12 @@ describe("V3: a hit count that's a value", () => {
   it("0 lands nothing; a triggered hit's count is judged when its action runs", () => {
     const none: KitHit = { ...h, id: "none", count: { stackCount: "lances" }, frames: [10] };
     const s = run(stackKit([none]), scenario([act("attack1")]), 60);
-    expect(s.hits.some((x) => x.hitId === "none")).toBe(false);
+    expect(landedHits(s).some((x) => x.hitId === "none")).toBe(false);
     const fire: KitTrigger = { id: "fire", on: { event: "cast", skills: [L + "attack1"] }, by: "self", skill: L + "attack1", do: [{ kind: "hits", hits: [{ ...h, id: "shot", damageType: "none", count: { stackCount: "lances" }, frames: [2, 5] }] }] };
     const g = stackKit([]);
     const k = g.kits.operators[op] as OperatorKit;
     const g2: GameData = { ...g, kits: { ...g.kits, operators: { ...g.kits.operators, [op]: { ...k, triggers: [...k.triggers, fire] } } } };
-    const shots = run(g2, { ...scenario([act("attack1")]), startStacks: { [op]: { lances: 3 } } }, 60).hits.filter((x) => x.hitId === "shot");
+    const shots = landedHits(run(g2, { ...scenario([act("attack1")]), startStacks: { [op]: { lances: 3 } } }, 60)).filter((x) => x.hitId === "shot");
     // Two frames given, the third landing repeats the last.
     expect(shots.map((x) => x.frame)).toEqual([2, 5, 5]);
   });

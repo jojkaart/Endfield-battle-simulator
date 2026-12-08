@@ -2,7 +2,7 @@
 // Brigand's Calling): the mechanics the kit plan (docs/kit-batches/batch-4/chr_0027_tangtang.md, § Kit plan and
 // § Kit) says must fire, on the example's build (P5, Brigand's Calling, MI Security hand + 3 Bonekrusha).
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, type Build, type GameData, type KitSkill, type LandedHit, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, init, type Build, type GameData, type KitSkill, type LandedHit, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -31,7 +31,7 @@ const run = (sc: TimelineScenario, rotation: readonly RotationAction[], until = 
   for (const a of rotation) s = apply(ctx, s, a);
   return advance(ctx, s, until);
 };
-const mine = (s: TimelineState) => s.hits.filter((h) => h.operator === T);
+const mine = (s: TimelineState) => landedHits(s).filter((h) => h.operator === T);
 const named = (s: TimelineState, hitId: string) => mine(s).filter((h) => h.hitId === hitId);
 /** The frame of attack1's (dive-marked) landing. */
 const diveAt = (s: TimelineState, n = 0) => mine(s).filter((h) => h.skillId === P + "attack1")[n]?.frame ?? NaN;
@@ -266,7 +266,7 @@ describe("Tangtang's kit: talents", () => {
     expect(fromSource(named(p4, "riot_spout2")[0], "dmg_up_water_ult")).toEqual([expect.closeTo(0.6, 6)]);
     const off = run(noHaste({ talents: [0, 0] }), rotation, 30 * 14, diving);
     expect(named(off, "early_rogue_wave")).toHaveLength(1);
-    expect(off.hits.some((h) => h.hitId.startsWith("riot_"))).toBe(false);
+    expect(landedHits(off).some((h) => h.hitId.startsWith("riot_"))).toBe(false);
     expect(off.buffs.some((b) => b.id === "whirlpool" && b.expiresAt > off.frame)).toBe(true);
   });
 });
@@ -337,7 +337,7 @@ describe("Clannibal (wpn_pistol_0009) on Wulfgard", () => {
     expect(taken.length).toBeGreaterThan(0);
     expect(taken.map((b) => b.expiresAt - b.appliedAt)).toEqual(taken.map(() => 15 * 30));
     expect(taken.map((b) => b.appliedAt)).toEqual([at]);
-    const after = all.hits.filter((h) => h.operator === W && h.element === "fire" && h.frame > (taken[0]?.appliedAt ?? Infinity) && h.frame < (taken[0]?.expiresAt ?? 0));
+    const after = landedHits(all).filter((h) => h.operator === W && h.element === "fire" && h.frame > (taken[0]?.appliedAt ?? Infinity) && h.frame < (taken[0]?.expiresAt ?? 0));
     expect(after.length).toBeGreaterThan(0);
     expect(fromSource(after[0], "Vicious Purge: Heat DMG Taken")).toEqual([expect.closeTo(0.28, 6)]);
     const cd = s.buffs.filter((b) => b.id === "wpn_pistol_0009.cd");

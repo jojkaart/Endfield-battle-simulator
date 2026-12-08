@@ -10,7 +10,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { advance, apply, Attr, computeStats, createContext, init, type Build, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, Attr, computeStats, createContext, init, type Build, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { compileSkill, isConditionAction, loadGameData, loadKits, reachedFiles, readSkillFile, weaponVariants } from "@efsim/data";
 import { kitDraft } from "../packages/cli/src/kitdraft.ts";
 
@@ -146,7 +146,7 @@ describe("D5: a skill's hit with its own damage type", () => {
     expect(s.stacks[op]).toMatchObject({ a: 2, b: 0, c: 1, d: plain.stacks[op]?.["d"] });
     expect(plain.stacks[op]?.["d"]).toBeGreaterThan(0);
     // The hit takes the ultimate's DMG bonus instead of the basic attacks' (Laevatain's kit has a basic-attack buff, not an ultimate one here).
-    const dmg = (st: TimelineState) => st.hits.filter((h) => h.skillId === a5[0]).map((h) => h.damage);
+    const dmg = (st: TimelineState) => landedHits(st).filter((h) => h.skillId === a5[0]).map((h) => h.damage);
     expect(dmg(s)).not.toEqual(dmg(plain));
   });
   it("the loader takes it on a skill hit, but not the skill's own type", () => {
@@ -169,7 +169,7 @@ describe("D6: poise-only landings", () => {
     const plain = run(withKit({ triggers: [count("hits", { event: "hit" }, "a")] }), scenario([act("attack1")]));
     const g = withKit({ hits: { skill: "attack1", hits: (hs) => [...hs, poiseOnly(2)] }, triggers: [count("hits", { event: "hit" }, "a"), count("stag", { event: "staggered" }, "b")] });
     const s = run(g, scenario([act("attack1")]));
-    expect(s.hits.length).toBe(plain.hits.length);
+    expect(landedHits(s).length).toBe(landedHits(plain).length);
     expect(s.stacks[op]?.["a"]).toBe(plain.stacks[op]?.["a"]);
     expect(s.stagger.poise).toBeLessThan(plain.stagger.poise);
   });
@@ -192,7 +192,7 @@ describe("D8a: SP before a hit's damage", () => {
   // A trigger on the hit's SP applies +100% DMG for a second: with spBeforeDamage it counts for that hit.
   const buff: KitBuff = { id: "spBuff", label: "spBuff", target: "self", duration: 1, modifiers: [{ zone: "damageBonus", value: 1 }] };
   const onSp: KitTrigger = { id: "onSp", on: { event: "sp", kinds: ["basic"] }, by: "self", do: [{ kind: "buff", buff: "spBuff" }] };
-  const hit2 = (s: TimelineState) => s.hits.find((h) => h.skillId === `${L}attack5` && h.hitId === "hit_2")?.damage ?? 0;
+  const hit2 = (s: TimelineState) => landedHits(s).find((h) => h.skillId === `${L}attack5` && h.hitId === "hit_2")?.damage ?? 0;
   const chain = ["attack1", "attack2", "attack3", "attack4", "attack5"].map(act);
   it("lets the SP's triggers act on that hit", () => {
     const after = run(withKit({ buffs: [buff], triggers: [onSp] }), scenario(chain));

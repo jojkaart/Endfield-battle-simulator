@@ -10,7 +10,7 @@
 // ranks it by a statistic of their damage, and reports the found rotation's
 // distribution over many more (docs/design/search.md#rotation-search).
 
-import { diveOf, nextBasics, EngineError, engineReading, allActions, predicateRefs, advance, apply, createContext, earliestStart, exclusiveUntil, enemyActionsOf, init, memoised, simulate, startsNow, ofKind, maxPoise, skillCosts, maxEnergy, SP, FPS, windowKey, stateKeyText, type GameData, type CritMode, type RotationAction, type RunSpread, type TimelineContext, type TimelineResult, type TimelineScenario, type TimelineState, type ScenarioKeyFacts } from "../core.ts";
+import { attackInputSkill, critTriggers, simulationCritMode, diveOf, nextBasics, EngineError, engineReading, allActions, predicateRefs, advance, apply, createContext, earliestStart, exclusiveUntil, enemyActionsOf, init, memoised, simulate, startsNow, ofKind, maxPoise, skillCosts, maxEnergy, SP, FPS, windowKey, stateKeyText, type GameData, type CritMode, type RotationAction, type RunSpread, type TimelineContext, type TimelineResult, type TimelineScenario, type TimelineState, type ScenarioKeyFacts, type LandedHit, hitAt, hitCount, withHits, landedHits } from "../core.ts";
 import { remainingBound, type UpperBound } from "./bound.ts";
 import { playMacros, type MacroNode } from "./macros.ts";
 import { setupValue, type SetupTable } from "./setupvalue.ts";
@@ -66,14 +66,14 @@ function judge(ctx: TimelineContext, state: TimelineState, action: RotationActio
   return !("error" in s) && s.frame <= ctx.scenario.durationFrames ? { action, frame: s.frame } : null;
 }
 
-/** The controlled operator's soonest next basic attack from a state (with `at`), when it starts before a frame: a macro's filler (playMacros). */
+/**
+ * The controlled operator's soonest next basic attack from a state (with `at`), when it starts before a frame: a macro's
+ * filler (playMacros). The attack input's skill is timeline/buttons.ts attackInputSkill's (finishers included), as the
+ * log replay's and the unaided check's (round 66, the round-65-unaided-friction report point 3).
+ */
 export function nextBasicAttack(ctx: TimelineContext, state: TimelineState, before: number): RotationAction | null {
-  let next: Candidate | null = null;
-  for (const skill of nextBasics(ctx.data, state, state.controlled)) {
-    const c = judge(ctx, state, { operator: state.controlled, skill });
-    if (c && c.frame < before && (!next || c.frame < next.frame)) next = c;
-  }
-  return next ? { ...next.action, at: next.frame } : null;
+  const next = attackInputSkill(ctx, state, state.controlled, { finishers: true, by: Math.min(before, ctx.scenario.durationFrames) });
+  return next && next.frame < before ? { operator: state.controlled, skill: next.skill, at: next.frame } : null;
 }
 
 /** Every action that can still happen, with its earliest legal start (stepping API: legal actions). */
@@ -177,7 +177,7 @@ export function committedDamage(ctx: TimelineContext, state: TimelineState, land
   // Advanced from a copy, so a memoised context doesn't keep the fight's end (every hit to come) for as long as the state lives.
   const end = advance(ctx, { ...state }, ctx.scenario.durationFrames);
   let total = landedBefore;
-  for (const h of end.hits) total += h.exact;
+  for (let i = 0, n = hitCount(end); i < n; i++) total += (hitAt(end, i) as LandedHit).exact;
   ctx.committedMemo?.set(state, total);
   return total;
 }
@@ -236,7 +236,7 @@ export function resourcePrices(data: GameData, scenario: Omit<TimelineScenario, 
   // Damage committed (within the probe) at each step after `from`: by the last state of the attacks started by then.
   const curve = (s: TimelineState, from: number): number[] => {
     const path = attackUntil(ctx, s, until);
-    const committed = path.map((x) => advance(ctx, { ...x }, until).hits.reduce((a, h) => a + h.exact, 0));
+    const committed = path.map((x) => landedHits(advance(ctx, { ...x }, until)).reduce((a, h) => a + h.exact, 0));
     return Array.from({ length: steps + 1 }, (_, i) => {
       let j = 0;
       while (j + 1 < path.length && (path[j + 1] as TimelineState).frame <= from + i * PROBE_STEP) j++;
@@ -331,26 +331,12 @@ export function randomOutcomes(data: GameData, scenario: Omit<TimelineScenario, 
 }
 
 /**
- * The team's kit triggers (own or worn) that listen to crits (`on: {event: hit, crit}`), as "operator: trigger IDs"
- * per operator. With expected crits no hit counts as a crit (design/damage.md "Crit modes"), so they never fire.
+ * The crit mode a search plays a scenario's battles in: the core's timeline/context.ts simulationCritMode (its own,
+ * except `expected` with crit-triggered effects in the team: then rolled, so the candidates are ranked over seeded
+ * battles in which they fire; batch 4 T3). Round 66 (the round-65-unaided-friction report point 2): the rule moved to
+ * the core, with critTriggers, so a scenario built outside planning/ reads the same one.
  */
-export function critTriggers(data: GameData, scenario: Omit<TimelineScenario, "rotation">): string[] {
-  const ctx = createContext(data, { ...scenario, rotation: [] });
-  return scenario.team.flatMap((b) => {
-    const ids = (ctx.kits.get(b.operator)?.triggers ?? []).filter((t) => t.on.event === "hit" && t.on.crit !== undefined).map((t) => t.id);
-    return ids.length ? [`${data.operators[b.operator]?.name ?? b.operator}: ${ids.join(", ")}`] : [];
-  });
-}
-
-/**
- * The crit mode a search plays a scenario's battles in: its own, except `expected` with crit-triggered effects in
- * the team (critTriggers), which never fire with expected crits: then rolled, so the candidates are ranked over
- * seeded battles in which they do (batch 4 T3).
- */
-export function searchCritMode(data: GameData, scenario: Omit<TimelineScenario, "rotation">): CritMode {
-  const crit = scenario.options.crit;
-  return crit === "expected" && critTriggers(data, scenario).length > 0 ? "rolled" : crit;
-}
+export const searchCritMode: (data: GameData, scenario: Omit<TimelineScenario, "rotation">) => CritMode = simulationCritMode;
 
 export interface SearchOptions {
   /** Nodes kept per time bucket (default 24). */
@@ -889,13 +875,13 @@ function search(data: GameData, given: Omit<TimelineScenario, "rotation">, optio
   // root: nothing in the fight reads landed hits, and every node would otherwise carry its own copy of them all (a
   // loop's late rounds ran out of memory). Their sum, in the same order, starts each node's (committedDamage).
   const starts = ctxs.map((c) => prefix.reduce((st, a) => apply(c, st, a), init(c)));
-  const cuts = starts.map((st) => (hooks.hitsFrom === undefined ? 0 : ((i) => (i < 0 ? st.hits.length : i))(st.hits.findIndex((h) => h.frame >= (hooks.hitsFrom as number)))));
+  const cuts = starts.map((st) => (hooks.hitsFrom === undefined ? 0 : ((i) => (i < 0 ? landedHits(st).length : i))(landedHits(st).findIndex((h) => h.frame >= (hooks.hitsFrom as number)))));
   const landedBefore = starts.map((st, i) => {
     let sum = 0;
-    for (let j = 0; j < (cuts[i] as number); j++) sum += (st.hits[j] as TimelineState["hits"][number]).exact;
+    for (let j = 0; j < (cuts[i] as number); j++) sum += (hitAt(st, j) as LandedHit).exact;
     return sum;
   });
-  const root = { ...node(starts.map((st, i) => (cuts[i] ? { ...st, hits: st.hits.slice(cuts[i]) } : st)), prefix), ...(Object.keys(rootGuides).length ? { guides: rootGuides } : {}) };
+  const root = { ...node(starts.map((st, i) => (cuts[i] ? withHits(st, landedHits(st).slice(cuts[i])) : st)), prefix), ...(Object.keys(rootGuides).length ? { guides: rootGuides } : {}) };
   push(root);
   let best: Node = root;
   let expanded = 0;

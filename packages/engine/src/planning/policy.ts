@@ -5,7 +5,7 @@
 // (an operator's battle skill, combo or ultimate, resolved to the skill the button casts then; the controlled
 // operator's dive). The default action is the controlled operator's basic attack.
 
-import { EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState } from "../core.ts";
+import { EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, landedHits } from "../core.ts";
 
 // --- The format ----------------------------------------------------------------
 
@@ -982,7 +982,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   let first60 = 0;
   let after = 0;
   const from = Math.max(0, openerEnd);
-  for (const h of st.hits) {
+  for (const h of landedHits(st)) {
     total += h.exact;
     perOperator[h.operator] = (perOperator[h.operator] ?? 0) + h.exact;
     const m = Math.min(byMinute.length - 1, Math.floor(h.frame / (60 * FPS)));
@@ -991,6 +991,6 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     if (h.frame > from) after += h.exact;
   }
   const seconds = (end - from) / FPS;
-  const sustainedMoments = end > from ? scaleMoments(hitsMoments(st.hits.filter((h) => h.frame > from)), 1 / seconds) : NO_DAMAGE;
+  const sustainedMoments = end > from ? scaleMoments(hitsMoments(landedHits(st).filter((h) => h.frame > from)), 1 / seconds) : NO_DAMAGE;
   return { total, perOperator, byMinute, first60, openerEnd: from, sustainedDps: end > from ? after / seconds : 0, fired, givenUp, rotation, presses, durationFrames: end, sustainedMoments };
 }

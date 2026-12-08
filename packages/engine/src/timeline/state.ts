@@ -12,6 +12,7 @@ import type { StatPanel } from "../stats.ts";
 import type { EnemyStatus, StatusEvent } from "../status.ts";
 import type { ArtsElement, ReactionKind } from "../reactions.ts";
 import { framesOf } from "../units.ts";
+import type { HitLog } from "./hitlog.ts";
 
 export interface RotationAction {
   readonly operator: string;
@@ -837,7 +838,11 @@ export interface TimelineState {
   /** Per operator: its kit's stacks (e.g. Melting Flame). */
   readonly stacks: Readonly<Record<string, Readonly<Record<string, number>>>>;
   readonly casts: readonly Cast[];
-  readonly hits: readonly LandedHit[];
+  /**
+   * Every landing so far, in order: a persistent append-only list shared between a run's states (hitlog.ts HitLog;
+   * round 66). Read it through hitlog.ts landedHits(st), hitCount, hitAt or hitsExact, never as an array (tests/hit-log-readers.test.ts).
+   */
+  readonly hits: HitLog;
   /** Bursts, reactions, consumptions and Combustion ticks, in order. */
   readonly reactions: readonly ReactionRecord[];
 }
@@ -894,6 +899,13 @@ export interface TimelineContext {
   readonly replayed?: true;
   /** The team's kit triggers on crits (`on: {event: hit, crit}`) with their owners: with crit `distribution`, the hits they could fire on roll their crit (landing.ts). */
   readonly critListeners?: readonly { readonly owner: string; readonly trigger: KitTrigger }[];
+  /**
+   * The crit listeners (as `owner:trigger`) that never fire in this fight: crit `expected`, in which no hit counts as a
+   * crit, outside a replayed fight. A simulation meaning the fight's expected value plays context.ts
+   * simulationCritMode's mode instead (rolled where this would be set); simulate's result names them. Round 66, the
+   * round-65-unaided-friction report point 2.
+   */
+  readonly mutedCritTriggers?: readonly string[];
 }
 
 /** An operator's current action. */

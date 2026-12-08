@@ -2,7 +2,7 @@
 // from the fight's start to a round of ultimate casts, then a loop from that round to the next that can be played
 // again and again for as long as the fight lasts (docs/design/search.md "Opener and loop").
 
-import { EngineError, advance, apply, createContext, earliestStart, init, simulate, skillAvailable, skillCosts, SP, maxEnergy, FPS, type GameData, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState } from "../core.ts";
+import { EngineError, advance, apply, createContext, earliestStart, init, simulate, skillAvailable, skillCosts, SP, maxEnergy, FPS, type GameData, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, landedHits } from "../core.ts";
 import { randomOutcomes, searchCritMode, searchRotation, type SearchHooks, type SearchOptions, type SearchResult } from "./search.ts";
 
 export interface LoopOptions extends SearchOptions {
@@ -148,7 +148,7 @@ function apart(xs: readonly number[]): number {
 /** Damage landed in [from, to). */
 function landedIn(state: TimelineState, from: number, to: number): number {
   let d = 0;
-  for (const h of state.hits) if (h.frame >= from && h.frame < to) d += h.exact;
+  for (const h of landedHits(state)) if (h.frame >= from && h.frame < to) d += h.exact;
   return d;
 }
 

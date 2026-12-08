@@ -20,7 +20,7 @@
 // window's cue; chain the two presses; start the window when the multiplier is up; save SP; `shows`; spare SP), each
 // judged by play on common random numbers (the CLI's guided search). A planning aid, never part of a fight's result.
 
-import { EngineError, kitSkill, panelAt, SP, spAt, FPS, type Modifier, type Zone, type GameData, type LandedHit, type TimelineScenario, type StatPanel } from "../core.ts";
+import { EngineError, kitSkill, panelAt, SP, spAt, FPS, type Modifier, type Zone, type GameData, type LandedHit, type TimelineScenario, type StatPanel, landedHits } from "../core.ts";
 import { describeCue, describeStep, playRules, visibleBuffs, visibleStacks, stepsOf, type PolicyCue, type PolicyFrameView, type PolicyOptions, type PolicyRule, type PolicyRun, type PolicyStep, type RuleList, type RuleSet } from "./policy.ts";
 
 // --- Multipliers ------------------------------------------------------------------------------------------------
@@ -225,11 +225,11 @@ export function guideRules(data: GameData, scenario: Omit<TimelineScenario, "rot
   const view = last as PolicyFrameView | null;
   if (!view) throw new EngineError("the run watched no frame");
   const { ctx, st } = view;
-  const total = st.hits.reduce((a, h) => a + h.exact, 0);
+  const total = landedHits(st).reduce((a, h) => a + h.exact, 0);
 
   // Families and their hits.
   const famHits = new Map<string, LandedHit[]>();
-  for (const h of st.hits) {
+  for (const h of landedHits(st)) {
     const key = `${h.operator}|${skillFamily(h.skillId)}`;
     let a = famHits.get(key);
     if (!a) famHits.set(key, (a = []));

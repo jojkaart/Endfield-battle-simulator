@@ -3,7 +3,7 @@
 // hits on the owner's own clock. Shown on Laevatain with a hand-made trigger on her attack 1.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, type Build, type GameData, type KitTrigger, type OperatorKit, type RotationAction, type TimelineScenario } from "@efsim/engine";
+import { advance, apply, createContext, init, type Build, type GameData, type KitTrigger, type OperatorKit, type RotationAction, type TimelineScenario, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 
 const data = loadGameData();
@@ -33,8 +33,8 @@ const run = (g: GameData, rotation: RotationAction[], until: number) => {
   for (const a of rotation) s = apply(ctx, s, a);
   return advance(ctx, s, until);
 };
-const echoes = (g: GameData, rotation: RotationAction[]) => run(g, rotation, 900).hits.filter((h) => h.hitId === "echo");
-const firstOf = (g: GameData) => run(g, [{ operator: op, skill: `${L}attack1` }], 300).hits.find((h) => h.skillId === `${L}attack1`)?.frame as number;
+const echoes = (g: GameData, rotation: RotationAction[]) => landedHits(run(g, rotation, 900)).filter((h) => h.hitId === "echo");
+const firstOf = (g: GameData) => landedHits(run(g, [{ operator: op, skill: `${L}attack1` }], 300)).find((h) => h.skillId === `${L}attack1`)?.frame as number;
 
 describe('the "hits" action\'s world clock', () => {
   const landing = firstOf(withEcho(false));

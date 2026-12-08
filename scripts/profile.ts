@@ -8,7 +8,15 @@
 // The run goes through the test lock as a single-threaded job (scripts/with-lock.ts --kind single: comparable timings,
 // nobody's tests slowed), in the background mode for a long command; the profiles stay under scratch/profile/<time>/.
 //
-// Usage: node scripts/profile.ts [--top <n>] [--children <function>[:<depth>]] [--base <ref> [--fresh | --base-from <dir>]] [--no-lock] -- <command…>
+// Round 66 (the round-65-speed-friction report point 2: GC was one line of the CPU table, about 11% of a rule run, and
+// nothing said where its allocations came from, nor which lines of a hot function took its self time; round 65 wrote
+// scripts/probes/planning/allocations.ts for both): `--alloc` profiles the command's allocations too, in a second run
+// (the inspector's sampling heap profiler, started by a preload in every thread, objects a minor or major GC collected
+// included: what feeds GC, not what is live at the end, which node's own --heap-prof gives), summed by allocating
+// function; `--lines <function>` sums one function's self time by source line (the CPU profile's positionTicks: the
+// tables' line is the function's start).
+//
+// Usage: node scripts/profile.ts [--top <n>] [--children <function>[:<depth>]] [--alloc] [--lines <function>] [--base <ref> [--fresh | --base-from <dir>]] [--no-lock] -- <command…>
 //          <command…>: efsim's arguments (`rules examples/x.scenario.json x.rules.json`), or a script and its arguments
 //          (`scripts/probes/x.ts …`, any .ts/.js file); the cwd is this checkout for both trees
 //          --top <n>        how many functions each table lists (default 25)
@@ -23,8 +31,12 @@
 //          --fresh          (with --base) profile the base again even when a kept one fits
 //          --base-from <dir>  (with --base) read the base's profiles from that folder (a scratch/profile/<time>/base)
 //          --no-lock        run without the test lock (a quick command; the timings then carry the machine's load)
-//        node scripts/profile.ts --read <file.cpuprofile|dir> [--top <n>] [--children <f>[:<d>]]
-//          read profiles made earlier (node --cpu-prof), nothing run
+//          --alloc          also the allocations (what feeds GC, memory): the command run again under the sampling heap profiler (slower; its
+//                           .heapprofile files beside the CPU ones, in <time>/tree-alloc), MB per allocating function,
+//                           and with --base both trees side by side (the base's kept as its CPU profiles are)
+//          --lines <f>      function f's self time by source line (several functions of that name summed per file:line)
+//        node scripts/profile.ts --read <file.cpuprofile|.heapprofile|dir> [--top <n>] [--children <f>[:<d>]] [--lines <f>]
+//          read profiles made earlier (node --cpu-prof, or --alloc's .heapprofile files), nothing run
 // scripts/lead-files.ts --profile <file|dir> names the source files of a profile's top functions (a speed brief's files).
 
 import { spawnSync } from "node:child_process";
@@ -40,7 +52,7 @@ const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 /** The part of a V8 .cpuprofile read here. */
 export interface CpuProfile {
-  readonly nodes: readonly { readonly id: number; readonly callFrame: { readonly functionName: string; readonly url: string; readonly lineNumber: number }; readonly children?: readonly number[] }[];
+  readonly nodes: readonly { readonly id: number; readonly callFrame: { readonly functionName: string; readonly url: string; readonly lineNumber: number }; readonly children?: readonly number[]; readonly positionTicks?: readonly { readonly line: number; readonly ticks: number }[] }[];
   readonly samples: readonly number[];
   readonly timeDeltas: readonly number[];
 }
@@ -180,12 +192,131 @@ export function compareLines(tree: ProfileSummary, base: ProfileSummary, top: nu
   ];
 }
 
-/** The .cpuprofile files of a file or a folder (recursively). */
-export function profileFiles(path: string): string[] {
-  if (!existsSync(path)) throw new Error(`profile: no ${path}`);
-  if (!statSync(path).isDirectory()) return [path];
-  return readdirSync(path).flatMap((f) => (statSync(join(path, f)).isDirectory() ? profileFiles(join(path, f)) : f.endsWith(".cpuprofile") ? [join(path, f)] : []));
+/** One function's self time by source line (CpuProfile positionTicks), largest first: `file:line` and the ticks. */
+export function lineTicks(profiles: readonly CpuProfile[], fn: string): { readonly ticks: number; readonly rows: readonly { readonly line: string; readonly ticks: number }[] } {
+  const by = new Map<string, number>();
+  let ticks = 0;
+  for (const p of profiles)
+    for (const n of p.nodes) {
+      if (n.callFrame.functionName !== fn) continue;
+      for (const t of n.positionTicks ?? []) {
+        const k = `${fileOfUrl(n.callFrame.url)}:${t.line}`;
+        by.set(k, (by.get(k) ?? 0) + t.ticks);
+        ticks += t.ticks;
+      }
+    }
+  return { ticks, rows: [...by].sort((a, b) => b[1] - a[1]).map(([line, t]) => ({ line, ticks: t })) };
 }
+
+/** `--lines <f>`'s table. */
+export function lineTickLines(profiles: readonly CpuProfile[], fn: string, top: number): string[] {
+  const r = lineTicks(profiles, fn);
+  if (!r.ticks) return [`${fn}: no self ticks by line (no such function in the profiles, or none sampled in it)`];
+  return [`${fn}'s self time by source line (${r.ticks} ticks):`, ...r.rows.slice(0, top).map((x) => `${String(x.ticks).padStart(8)} ${share(x.ticks, r.ticks)}  ${x.line}`)];
+}
+
+/** A node of a sampled heap profile (the inspector's HeapProfiler.stopSampling `profile.head`, --alloc's files). */
+export interface HeapNode {
+  readonly callFrame: { readonly functionName: string; readonly url: string; readonly lineNumber: number };
+  readonly selfSize: number;
+  readonly children: readonly HeapNode[];
+}
+
+/** A sampled heap profile. */
+export interface HeapProfile {
+  readonly head: HeapNode;
+}
+
+/** One allocating function's sampled bytes. */
+export interface AllocEntry {
+  readonly name: string;
+  readonly file: string;
+  readonly line: number;
+  readonly bytes: number;
+}
+
+/** Sampled bytes per allocating function over heap profiles (its own allocations, not its callees'), largest first. */
+export function allocations(profiles: readonly HeapProfile[]): { readonly totalBytes: number; readonly rows: readonly AllocEntry[] } {
+  const by = new Map<string, number>();
+  let total = 0;
+  for (const p of profiles) {
+    const stack: HeapNode[] = [p.head];
+    while (stack.length) {
+      const n = stack.pop() as HeapNode;
+      const k = `${n.callFrame.functionName || "(anonymous)"}\0${fileOfUrl(n.callFrame.url)}\0${n.callFrame.lineNumber + 1}`;
+      if (n.selfSize) by.set(k, (by.get(k) ?? 0) + n.selfSize);
+      total += n.selfSize;
+      for (const c of n.children) stack.push(c);
+    }
+  }
+  const rows = [...by].sort((a, b) => b[1] - a[1]).map(([k, bytes]) => {
+    const [name, file, line] = k.split("\0") as [string, string, string];
+    return { name, file, line: Number(line), bytes };
+  });
+  return { totalBytes: total, rows };
+}
+
+const mb = (bytes: number) => (bytes / 1e6).toFixed(1).padStart(8);
+
+/** The allocation table. */
+export function allocLines(a: ReturnType<typeof allocations>, top: number, label = ""): string[] {
+  return [`Allocations${label ? ` (${label})` : ""}, ${(a.totalBytes / 1e6).toFixed(1)} MB sampled (objects GC collected included), by allocating function:`, ...a.rows.slice(0, top).map((e) => `${mb(e.bytes)} MB ${share(e.bytes, a.totalBytes)}  ${e.name} ${e.file}:${e.line}`)];
+}
+
+/** Two trees' allocations per function side by side (by name and file), as compareLines does for time. */
+export function allocCompareLines(tree: ReturnType<typeof allocations>, base: ReturnType<typeof allocations>, top: number, baseLabel: string): string[] {
+  const k = (e: AllocEntry) => `${e.name}\0${e.file}`;
+  const sum = (rows: readonly AllocEntry[]) => {
+    const m = new Map<string, number>();
+    for (const e of rows) m.set(k(e), (m.get(k(e)) ?? 0) + e.bytes);
+    return m;
+  };
+  const [a, b] = [sum(tree.rows), sum(base.rows)];
+  const keys = [...new Set([...tree.rows.slice(0, top).map(k), ...base.rows.slice(0, top).map(k)])].sort((x, y) => Math.max(a.get(y) ?? 0, b.get(y) ?? 0) - Math.max(a.get(x) ?? 0, b.get(x) ?? 0));
+  return [
+    `Allocations, this tree against ${baseLabel} (MB; by function and file): tree ${(tree.totalBytes / 1e6).toFixed(1)}, ${baseLabel} ${(base.totalBytes / 1e6).toFixed(1)} sampled`,
+    `  ${"tree".padStart(8)}  ${"base".padStart(8)}  ${"change".padStart(8)}  function`,
+    ...keys.map((x) => {
+      const [ta, tb] = [a.get(x) ?? 0, b.get(x) ?? 0];
+      const [name, file] = x.split("\0");
+      return `  ${mb(ta)}  ${mb(tb)}  ${(ta - tb >= 0 ? "+" : "") + ((ta - tb) / 1e6).toFixed(1).padStart(7)}  ${name} ${file}`;
+    }),
+  ];
+}
+
+/**
+ * The `--import` that samples a run's allocations in every thread it starts (a data: URL, so no file to keep): the
+ * inspector's sampling heap profiler from the thread's start, collected objects included, written at its exit as
+ * `<dir>/alloc-<pid>-<thread>.heapprofile` (an in-thread inspector session answers synchronously, so the exit handler
+ * can stop it).
+ */
+export function allocPreload(dir: string, intervalBytes = 32768): string {
+  const code = [
+    'import { Session } from "node:inspector";',
+    'import { writeFileSync } from "node:fs";',
+    'import { threadId } from "node:worker_threads";',
+    "const s = new Session();",
+    "s.connect();",
+    's.post("HeapProfiler.enable");',
+    `s.post("HeapProfiler.startSampling", { samplingInterval: ${intervalBytes}, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });`,
+    'process.on("exit", () => s.post("HeapProfiler.stopSampling", (e, r) => {',
+    `  if (!e) writeFileSync(${JSON.stringify(dir)} + "/alloc-" + process.pid + "-" + threadId + ".heapprofile", JSON.stringify(r.profile));`,
+    "}));",
+  ].join("\n");
+  return `--import=data:text/javascript,${encodeURIComponent(code)}`;
+}
+
+/** The .cpuprofile files of a file or a folder (recursively). */
+export function profileFiles(path: string, ext = ".cpuprofile"): string[] {
+  if (!existsSync(path)) throw new Error(`profile: no ${path}`);
+  if (!statSync(path).isDirectory()) return path.endsWith(ext) ? [path] : [];
+  return readdirSync(path).flatMap((f) => (statSync(join(path, f)).isDirectory() ? profileFiles(join(path, f), ext) : f.endsWith(ext) ? [join(path, f)] : []));
+}
+
+/** The .heapprofile files (--alloc's) of a file or a folder (recursively). */
+export const heapProfileFiles = (path: string): string[] => profileFiles(path, ".heapprofile");
+
+export const readHeapProfile = (file: string): HeapProfile => JSON.parse(readFileSync(file, "utf8")) as HeapProfile;
 
 export const readProfile = (file: string): CpuProfile => JSON.parse(readFileSync(file, "utf8")) as CpuProfile;
 
@@ -205,14 +336,14 @@ export function baseKey(tree: string, words: readonly string[]): string {
 }
 
 /** The newest kept base folder (`<profiles>/<time>/base`) whose key file holds `key` and which has profiles, or undefined. */
-export function keptBase(profiles: string, key: string): string | undefined {
+export function keptBase(profiles: string, key: string, sub = "base", ext = ".cpuprofile"): string | undefined {
   if (!existsSync(profiles)) return undefined;
   for (const stamp of readdirSync(profiles).sort().reverse()) {
-    const dir = join(profiles, stamp, "base");
+    const dir = join(profiles, stamp, sub);
     const file = join(dir, BASE_KEY_FILE);
     if (!existsSync(file) || readFileSync(file, "utf8").trim() !== key) continue;
     try {
-      if (profileFiles(dir).length) return dir;
+      if (profileFiles(dir, ext).length) return dir;
     } catch {
       // gone meanwhile
     }
@@ -220,15 +351,25 @@ export function keptBase(profiles: string, key: string): string | undefined {
   return undefined;
 }
 
-async function profileRun(words: readonly string[], root: string, out: string, lock: boolean, label: string): Promise<CpuProfile[]> {
+/** Runs the command once under a profiler (CPU, or `alloc`: the heap sampler of allocPreload) and returns its profile files. */
+async function profileRunFiles(words: readonly string[], root: string, out: string, lock: boolean, label: string, mode: "cpu" | "alloc"): Promise<string[]> {
   mkdirSync(out, { recursive: true });
-  const cmd = [process.execPath, "--cpu-prof", `--cpu-prof-dir=${out}`, ...commandOf(words, root)];
-  process.stderr.write(`profile: ${label}: ${cmd.slice(3).map((w) => relative(ROOT, w) || w).join(" ")}\n`);
+  const flags = mode === "cpu" ? ["--cpu-prof", `--cpu-prof-dir=${out}`] : [allocPreload(out)];
+  const cmd = [process.execPath, ...flags, ...commandOf(words, root)];
+  process.stderr.write(`profile: ${label}${mode === "alloc" ? " (allocations)" : ""}: ${cmd.slice(1 + flags.length).map((w) => relative(ROOT, w) || w).join(" ")}\n`);
   const status = lock ? await runLockedAsync(cmd, { kind: "single", who: "profile", label: "profile", cwd: ROOT }) : (spawnSync(cmd[0] as string, cmd.slice(1), { cwd: ROOT, stdio: "inherit" }).status ?? 1);
   if (status !== 0) process.stderr.write(`profile: ${label}: the command exited ${status} (its profile is read all the same)\n`);
-  const files = profileFiles(out);
+  const files = profileFiles(out, mode === "cpu" ? ".cpuprofile" : ".heapprofile");
   if (!files.length) throw new Error(`profile: ${label}: no profile written under ${relative(ROOT, out)}`);
-  return files.map(readProfile);
+  return files;
+}
+
+async function profileRun(words: readonly string[], root: string, out: string, lock: boolean, label: string): Promise<CpuProfile[]> {
+  return (await profileRunFiles(words, root, out, lock, label, "cpu")).map(readProfile);
+}
+
+async function allocRun(words: readonly string[], root: string, out: string, lock: boolean, label: string): Promise<HeapProfile[]> {
+  return (await profileRunFiles(words, root, out, lock, label, "alloc")).map(readHeapProfile);
 }
 
 function parseChildren(v: string | undefined): { fn: string; depth: number } | undefined {
@@ -252,16 +393,25 @@ async function main(argv: string[]): Promise<number> {
   };
   const top = Number(opt("--top") ?? 25);
   const children = parseChildren(opt("--children"));
+  const fnLines = opt("--lines");
+  const alloc = opts.includes("--alloc");
   const read = opt("--read");
   if (read !== undefined) {
     const files = profileFiles(read);
+    const heaps = heapProfileFiles(read);
+    if (!files.length && !heaps.length) throw new Error(`profile: no .cpuprofile or .heapprofile under ${read}`);
     const profiles = files.map(readProfile);
-    const lines = [...summaryLines(summarize(profiles), top, `${files.length} profile(s)`), ...(children ? ["", ...childLines(profiles, children, top)] : [])];
-    process.stdout.write(lines.join("\n") + "\n");
+    const lines = [
+      ...(files.length ? summaryLines(summarize(profiles), top, `${files.length} profile(s)`) : []),
+      ...(children ? ["", ...childLines(profiles, children, top)] : []),
+      ...(fnLines !== undefined ? ["", ...lineTickLines(profiles, fnLines, top)] : []),
+      ...(heaps.length ? ["", ...allocLines(allocations(heaps.map(readHeapProfile)), top, `${heaps.length} heap profile(s)`)] : []),
+    ];
+    process.stdout.write(lines.join("\n").replace(/^\n/, "") + "\n");
     return 0;
   }
   if (!words.length) {
-    process.stderr.write("usage: node scripts/profile.ts [--top n] [--children f[:d]] [--base <ref> [--fresh | --base-from <dir>]] [--no-lock] -- <efsim args | script args> | --read <file|dir> (--help)\n");
+    process.stderr.write("usage: node scripts/profile.ts [--top n] [--children f[:d]] [--alloc] [--lines f] [--base <ref> [--fresh | --base-from <dir>]] [--no-lock] -- <efsim args | script args> | --read <file|dir> (--help)\n");
     return 2;
   }
   const lock = !opts.includes("--no-lock");
@@ -269,26 +419,52 @@ async function main(argv: string[]): Promise<number> {
   const dir = join(ROOT, "scratch", "profile", stamp);
   const tree = await profileRun(words, ROOT, join(dir, "tree"), lock, "this tree");
   const s = summarize(tree);
-  const lines = [...summaryLines(s, top, `this tree, ${tree.length} profile(s) in ${relative(ROOT, join(dir, "tree"))}`), ...(children ? ["", ...childLines(tree, children, top)] : [])];
+  const lines = [
+    ...summaryLines(s, top, `this tree, ${tree.length} profile(s) in ${relative(ROOT, join(dir, "tree"))}`),
+    ...(children ? ["", ...childLines(tree, children, top)] : []),
+    ...(fnLines !== undefined ? ["", ...lineTickLines(tree, fnLines, top)] : []),
+  ];
+  const treeAlloc = alloc ? allocations(await allocRun(words, ROOT, join(dir, "tree-alloc"), lock, "this tree")) : undefined;
+  if (treeAlloc) lines.push("", ...allocLines(treeAlloc, top, `this tree, in ${relative(ROOT, join(dir, "tree-alloc"))}`));
   const base = opt("--base");
   if (base !== undefined) {
     const short = spawnSync("git", ["rev-parse", "--short=9", "--verify", `${base}^{commit}`], { cwd: ROOT, encoding: "utf8" });
     if (short.status !== 0) throw new Error(`profile: --base ${base}: not a commit`);
     const treeHash = spawnSync("git", ["rev-parse", "--verify", `${base}^{tree}`], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
     const key = baseKey(treeHash, words);
-    const from = opt("--base-from") ?? (opts.includes("--fresh") ? undefined : keptBase(join(ROOT, "scratch", "profile"), key));
+    const profilesDir = join(ROOT, "scratch", "profile");
+    const from = opt("--base-from") ?? (opts.includes("--fresh") ? undefined : keptBase(profilesDir, key));
+    const at = atDir(short.stdout.trim());
+    const atReady = () => {
+      atCommit(base, at);
+      return at;
+    };
     let b: CpuProfile[];
     if (from !== undefined) {
       b = profileFiles(from).map(readProfile);
       process.stderr.write(`profile: ${base}: the base from ${relative(ROOT, from) || from} (kept; --fresh profiles it again)\n`);
     } else {
-      const at = atDir(short.stdout.trim());
       atCommit(base, at);
       b = await profileRun(words, at, join(dir, "base"), lock, `${base} (${relative(ROOT, at)})`);
       writeFileSync(join(dir, "base", BASE_KEY_FILE), key + "\n");
     }
     const sb = summarize(b);
     lines.push("", ...compareLines(s, sb, top, base), ...(children ? ["", ...childLines(b, children, top).map((l, i) => (i ? l : l.replace(/:$/, ` at ${base}:`)))] : []));
+    if (fnLines !== undefined) lines.push("", ...lineTickLines(b, fnLines, top).map((l, i) => (i ? l : `${l.replace(/:$/, "")} at ${base}:`)));
+    if (treeAlloc) {
+      // The base's allocations, kept beside its CPU profiles by the same key (`base-alloc`).
+      const allocKey = baseKey(treeHash, ["--alloc", ...words]);
+      const kept = opts.includes("--fresh") ? undefined : keptBase(profilesDir, allocKey, "base-alloc", ".heapprofile");
+      let hb: HeapProfile[];
+      if (kept !== undefined) {
+        hb = heapProfileFiles(kept).map(readHeapProfile);
+        process.stderr.write(`profile: ${base}: the base's allocations from ${relative(ROOT, kept) || kept} (kept; --fresh profiles them again)\n`);
+      } else {
+        hb = await allocRun(words, atReady(), join(dir, "base-alloc"), lock, `${base} (${relative(ROOT, at)})`);
+        writeFileSync(join(dir, "base-alloc", BASE_KEY_FILE), allocKey + "\n");
+      }
+      lines.push("", ...allocCompareLines(treeAlloc, allocations(hb), top, base));
+    }
   }
   process.stdout.write(lines.join("\n") + "\n");
   return 0;

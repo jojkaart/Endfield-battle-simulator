@@ -328,6 +328,29 @@ O(n²); a persistent list is a type change packages/logs reads),
 runTriggers' triggerState spread (about 70 keys, every firing; its
 entries are read by the state key and the log replay), GC about 11%.
 
+**Speed, round 66** (2026-12-08, the round-65-speed-friction report
+point 3; behaviour-preserving: `npm run measure -- --base 62742bc
+--with-smoke --with-team-ab 62742bc --with-identity 62742bc
+--with-rule-runs 62742bc`: no log's verdicts moved, identity the same,
+smoke passed, every team's own fight the same, every rule-runs digest
+the same). TimelineState.hits is a persistent append-only list
+(timeline/hitlog.ts HitLog), no longer copied whole at every landing
+(landing.ts addHits). A log is a prefix of a shared buffer. Appending to
+the newest log pushes onto that buffer; appending to an older one (a
+search's sibling, a probe's fork) copies its prefix first.
+withOtherTargets' slot replacement goes into a small override map.
+Readers use `landedHits(st)` (the array, memoised per log), `hitCount`,
+`hitAt` or `hitsExact`, and tests/hit-log-readers.test.ts lists the
+direct uses. CPU seconds (`npm run bench -- --lock -n 2`, `efsim rules
+--seeds 32 --first-seed 1001 --workers 1`, medians, 62742bc → cc59659):
+- the Kay team: 49.09 → 44.83 s (×1.10);
+- the owner's team (estella-si-akekuri-arcane): 28.71 → 23.94 s
+  (×1.20).
+
+Rule-runs `--zero` over the four example lists at this round's whole
+change: 23.61 → 20.70 s (×1.14). What is left is round 65's list
+without the hits: runTriggers' triggerState spread, and GC.
+
 **The combo cue under the queue** (round 59). Under the engine
 assumption `combo-queue` `queue` (the default; in-game test 126) the game
 shows every available combo as an icon and one shared key fires the

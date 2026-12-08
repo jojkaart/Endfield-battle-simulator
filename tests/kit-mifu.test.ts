@@ -3,7 +3,7 @@
 // and § Kit) says must fire, on the example scenario's builds. The expected values are
 // the data's (SkillPatchTable at skill level 12, weapon skill level 9; PotentialTalentEffectTable).
 import { describe, expect, it } from "vitest";
-import { advance, apply, Attr, computeStats, createContext, earliestStart, init, skillParam, skillValue, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, Attr, computeStats, createContext, earliestStart, init, skillParam, skillValue, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -39,7 +39,7 @@ const run = (sc: TimelineScenario, rotation: readonly RotationAction[], until = 
 };
 const castsOf = (s: TimelineState, skill: string, who = M) => s.casts.filter((c) => c.operator === who && c.skill === (skill.startsWith("chr_") ? skill : P + skill)).map((c) => c.frame);
 const castAt = (s: TimelineState, skill: string, n = 0) => castsOf(s, skill)[n] ?? NaN;
-const hitsOf = (s: TimelineState, skill: string, hit?: string) => s.hits.filter((h) => h.skillId === P + skill && (hit === undefined || h.hitId === hit));
+const hitsOf = (s: TimelineState, skill: string, hit?: string) => landedHits(s).filter((h) => h.skillId === P + skill && (hit === undefined || h.hitId === hit));
 const buffs = (s: TimelineState, id: string) => s.buffs.filter((b) => b.id === id);
 const spans = (s: TimelineState, id: string) => buffs(s, id).map((b) => [b.appliedAt, b.expiresAt]);
 const fromSource = (h: LandedHit | undefined, text: string) => (h?.modifiers ?? []).filter((m) => m.source.includes(text)).map((m) => m.value);
@@ -174,8 +174,8 @@ describe("Mi Fu's battle skill states", () => {
     // Without the combo: Cloudtrapper gives Trail and Mangle's state; its Crush on 3+ stacks gives World Splitter's.
     const noSusc = run(scenario(), [...stacks, op("normalskill_1"), op("normalskill_2"), op("normalskill_3")], 500);
     expect(multiplier(hitsOf(noSusc, "normalskill_3", "split")[0])).toBeCloseTo(6.6, 5);
-    expect(multiplier(splitterRun({ talents: [1, 2] }).hits.find((h) => h.hitId === "split"))).toBeCloseTo(6.6 * 1.1, 5);
-    expect(multiplier(splitterRun({ talents: [0, 2] }).hits.find((h) => h.hitId === "split"))).toBeCloseTo(6.6, 5);
+    expect(multiplier(landedHits(splitterRun({ talents: [1, 2] })).find((h) => h.hitId === "split"))).toBeCloseTo(6.6 * 1.1, 5);
+    expect(multiplier(landedHits(splitterRun({ talents: [0, 2] })).find((h) => h.hitId === "split"))).toBeCloseTo(6.6, 5);
   });
 
   it("the combo and the ultimate give Trail and Mangle's state (at 27 and 102), which ends World Splitter's", () => {
@@ -275,7 +275,7 @@ describe("Amaranthine Tassel (wpn_claym_0017)", () => {
     const t = castAt(s, "normalskill_2") + 24;
     expect(spans(s, "wpn_claym_0017.phys")).toEqual([[t, t + 30 * 30]]);
     expect(fromSource(hitsOf(s, "normalskill_2", "mangle_splitter")[0], "Amaranthine Cleave: Physical DMG")).toEqual([expect.closeTo(0.504, 6)]);
-    const crushHit = s.hits.find((h) => h.frame === t && h.skillId.startsWith("reaction:crush"));
+    const crushHit = landedHits(s).find((h) => h.frame === t && h.skillId.startsWith("reaction:crush"));
     expect(fromSource(crushHit, "Amaranthine Cleave: Physical DMG")).toEqual([expect.closeTo(0.504, 6)]);
   });
 
@@ -307,7 +307,7 @@ describe("Long Heritage (wpn_claym_0019) on Si", () => {
 
   it("her battle skill's Cryo Infliction gives her Cryo DMG +0.168 for 20 s, already on the inflicting hit", () => {
     const s = run(siSc(), [siOp("normal_skill")], 60);
-    const hit = s.hits.find((h) => h.skillId === `${S}_normal_skill`);
+    const hit = landedHits(s).find((h) => h.skillId === `${S}_normal_skill`);
     expect(hit).toBeDefined();
     const at = hit?.frame ?? NaN;
     expect(spans(s, "wpn_claym_0019.cryo")).toEqual([[at, at + 20 * 30]]);

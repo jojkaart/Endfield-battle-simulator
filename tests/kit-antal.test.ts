@@ -1,7 +1,7 @@
 // Antal's kit (chr_0023_antal) and the equipment batch 2 gave him (wpn_funnel_0001, wpn_funnel_0003, suit_pulse_cryst01):
 // the mechanics the kit plan (docs/kit-batches/batch-2/chr_0023_antal.md) says must fire, on the example scenario's builds.
 import { describe, expect, it } from "vitest";
-import { type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { playRotation } from "./helpers/rotation.ts";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
@@ -31,11 +31,11 @@ const chain = ["attack1", "attack2", "attack3", "attack4"].map((s) => op(s));
 
 describe("Antal's kit", () => {
   const s = run(example);
-  const mine = s.hits.filter((h) => h.operator === A);
+  const mine = landedHits(s).filter((h) => h.operator === A);
 
   it("Focus: the battle-skill hit already has its Electric and Heat Susceptibility (rate 0.10)", () => {
     const sc = solo({ potential: 0 });
-    const hit = run(sc, [op("normal_skill")]).hits.find((h) => h.skillId === P + "normal_skill");
+    const hit = landedHits(run(sc, [op("normal_skill")])).find((h) => h.skillId === P + "normal_skill");
     expect(hit?.zones.susceptibility).toBeCloseTo(1.1, 6);
   });
 
@@ -56,14 +56,14 @@ describe("Antal's kit", () => {
   });
 
   it("Overclocked Moment: Laevatain's Heat hits under it have Amp 0.22 at P1 and up (0.20 × 1.1), 0.20 at P0", () => {
-    const amp = (st: TimelineState) => [...new Set(st.hits.filter((h) => h.operator === L && h.zones.amp > 1).map((h) => h.zones.amp.toFixed(6)))];
+    const amp = (st: TimelineState) => [...new Set(landedHits(st).filter((h) => h.operator === L && h.zones.amp > 1).map((h) => h.zones.amp.toFixed(6)))];
     expect(amp(s)).toEqual(["1.220000"]);
     expect(amp(run(withAntal({ potential: 0 })))).toEqual(["1.200000"]);
   });
 
   it("P5: Focus held 20 s adds 0.04 Susceptibility until the next battle skill; below P5 nothing", () => {
     const rotation = [op("normal_skill"), ...chain.map((a, i) => (i === 0 ? { ...a, at: 22 * 30 } : a)), op("normal_skill", 30 * 30), op("attack1")];
-    const susc = (st: TimelineState) => st.hits.filter((h) => h.operator === A && h.skillId !== P + "normal_skill").map((h) => Number(h.zones.susceptibility.toFixed(6)));
+    const susc = (st: TimelineState) => landedHits(st).filter((h) => h.operator === A && h.skillId !== P + "normal_skill").map((h) => Number(h.zones.susceptibility.toFixed(6)));
     const p5 = susc(run(solo({}), rotation));
     // attack1–4 after 22 s (five landings), then attack1 after the re-cast: back to the plain Focus.
     expect(p5).toEqual([1.14, 1.14, 1.14, 1.14, 1.14, 1.14, 1.1]);
@@ -89,7 +89,7 @@ describe("Antal's kit", () => {
 
   it("Hypernova Auto: ATK +42% from the start (full HP assumed)", () => {
     const st = run(solo({ weapon: { id: "wpn_funnel_0001", level: 90, skillLevels: [9, 9, 9] } }), [op("normal_skill")]);
-    const hit = st.hits.find((h) => h.skillId === P + "normal_skill");
+    const hit = landedHits(st).find((h) => h.skillId === P + "normal_skill");
     expect(hit && fromSource(hit, "Hypernova Auto").map((m) => m.value)).toEqual([expect.closeTo(0.42, 6)]);
   });
 });
@@ -118,7 +118,7 @@ describe("Pulser Labs (suit_pulse_cryst01) on other wearers", () => {
     const st = run({ ...sc, team: sc.team.map((m) => (m.operator === Li ? { ...m, gear: pulser } : m)) });
     const elec = st.reactions.find((r) => r.kind === "reaction" && r.status === "electrification" && r.operator === Li);
     expect(elec).toBeDefined();
-    const after = st.hits.filter((h) => h.operator === Li && h.element === "pulse" && h.frame > (elec?.frame ?? Infinity) && h.frame <= (elec?.frame ?? 0) + 300);
+    const after = landedHits(st).filter((h) => h.operator === Li && h.element === "pulse" && h.frame > (elec?.frame ?? Infinity) && h.frame <= (elec?.frame ?? 0) + 300);
     expect(after.length).toBeGreaterThan(0);
     for (const h of after) expect(fromSource(h, "Pulser Labs: Electric DMG up").map((m) => m.value)).toEqual([0.5]);
   });

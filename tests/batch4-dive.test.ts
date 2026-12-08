@@ -26,6 +26,7 @@ import {
   type TimelineState,
 } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
+import { landedHits } from "@efsim/engine/core";
 
 const data = loadGameData();
 const build = JSON.parse(readFileSync(new URL("../examples/laevatain-forgeborn.json", import.meta.url), "utf8")) as Build;
@@ -100,7 +101,7 @@ describe("a dive in a rotation", () => {
     const g = withKit({ triggers: [{ id: "dove", on: { event: "hit", decorations: ["dive"] }, by: "self", do: [{ kind: "gain", gains: [{ stack: "a", amount: 1 }] }] }] });
     const s = run(g, scenario([dive()]));
     expect(castsOf(s)).toEqual([[JUMP, 0], ["plunging_attack_end", RISE + FALL]]);
-    const hit = s.hits.find((h) => h.skillId === END);
+    const hit = landedHits(s).find((h) => h.skillId === END);
     expect(hit?.frame).toBe(RISE + FALL + (kit.skills.find((x) => x.skillId === END)?.hits[0]?.frames?.[0] ?? NaN));
     expect(s.stacks[op]?.a).toBe(1);
     // A basic attack is no dive.
@@ -113,22 +114,22 @@ describe("a dive in a rotation", () => {
     const g = withKit({ start: { hits: [{ ...landing, id: "fall", frames: [3], dive: false }] } });
     const s = run(g, scenario([dive()]));
     expect(castsOf(s)).toEqual([[JUMP, 0], ["plunging_attack_start", RISE], ["plunging_attack_end", RISE + FALL]]);
-    expect(s.hits.find((h) => h.skillId === START)?.frame).toBe(RISE + 3);
+    expect(landedHits(s).find((h) => h.skillId === START)?.frame).toBe(RISE + 3);
     // Its value is the file's atk_scale (0.25), the landing's the level table's.
-    const land = s.hits.find((h) => h.skillId === END);
-    const fall = s.hits.find((h) => h.skillId === START);
+    const land = landedHits(s).find((h) => h.skillId === END);
+    const fall = landedHits(s).find((h) => h.skillId === START);
     expect(land && fall ? fall.exact / land.exact : NaN).toBeCloseTo(0.25 / (data.skills[END]?.levels[build.skillLevels.basic - 1]?.blackboard["atk_scale"] ?? NaN), 6);
   });
 
   it("the jump interrupts the current skill (a plunging attack may), after its own hits unless timed", () => {
     const after = run(data, scenario([act("attack1"), dive()]));
-    const a1 = after.hits.find((h) => h.skillId === L + "attack1");
+    const a1 = landedHits(after).find((h) => h.skillId === L + "attack1");
     const jump = after.casts.find((c) => c.skill === JUMP);
     expect(jump?.frame).toBe(a1?.frame);
     // At frame 1, before attack1's hit: the hit is cancelled.
     const cut = run(data, scenario([act("attack1"), dive(1)]));
     expect(cut.casts.find((c) => c.skill === JUMP)?.frame).toBe(1);
-    expect(cut.hits.some((h) => h.skillId === L + "attack1")).toBe(false);
+    expect(landedHits(cut).some((h) => h.skillId === L + "attack1")).toBe(false);
   });
 
   it("in the air the operator starts nothing; after the landing its skills wait as for any plunging skill", () => {
@@ -155,14 +156,14 @@ describe("a dive in a rotation", () => {
   it("a swap in the air doesn't stop the dive (assumed): it lands", () => {
     const s = run(data, scenario([dive(), { operator: si.operator, skill: "swap", at: 5 }], { team: [build, si] }));
     expect(s.controlled).toBe(si.operator);
-    expect(s.hits.some((h) => h.skillId === END)).toBe(true);
+    expect(landedHits(s).some((h) => h.skillId === END)).toBe(true);
   });
 
   it("no dodge in the air (assumed); on the ground after the landing, as ever", () => {
     const sc = (at: number) => scenario([dive()], { enemyActions: [{ kind: "attack", at: [at] }], options: { crit: "never", dodge: { chance: 1 } } });
     const air = run(data, sc(10));
     expect(air.casts.some((c) => c.skill === "dodge")).toBe(false);
-    expect(air.hits.some((h) => h.skillId === END)).toBe(true);
+    expect(landedHits(air).some((h) => h.skillId === END)).toBe(true);
     expect(run(data, sc(RISE + FALL + 5)).casts.some((c) => c.skill === "dodge")).toBe(true);
   });
 

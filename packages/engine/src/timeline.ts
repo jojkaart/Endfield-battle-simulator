@@ -14,8 +14,9 @@
 
 export type { RotationAction, TimelineOptions, TimelineScenario, EnemyActionSpec, EnemyAction, Cast, LandedHit, LandingFacts, LandingInputs, ReactionRecord, TimelineState, TimelineContext, Acting, ChainStep, PendingBurst, LandingTarget, ReadySet, RollRecord, TargetLanding, TriggerRefusal, WatchedFiring, WindowEvent, WindowOpener } from "./timeline/state.ts";
 export { windowBefore, withSeconds, withWindowEvent } from "./timeline/state.ts";
+export { HitLog, hitAt, hitCount, hitsExact, landedHits, withHits } from "./timeline/hitlog.ts";
 export { SP, ENERGY, COMBO_WINDOW_FRAMES, TIMELINE_ASSUMPTIONS, DODGE, JUMP, diveFrames, linkValue, priorityOf } from "./timeline/rules.ts";
-export { createContext, kitAssumptions, allAssumptions, panelAt, enemyActionsOf, enemyHpAt } from "./timeline/context.ts";
+export { createContext, critTriggers, simulationCritMode, kitAssumptions, allAssumptions, panelAt, enemyActionsOf, enemyHpAt } from "./timeline/context.ts";
 export type { EnergyGrantOptions } from "./timeline/resources.ts";
 export { setPoise, refillPoise, holdStagger, staggerFrames } from "./timeline/resources.ts";
 export { breakHold, breakHoldFrames, comboExtraHold, comboOperatorCurveOf, comboOperatorHoldOf, cutAtResets, holdWorld, operatorHeldStops, pathSlowdowns, pauseHold } from "./timeline/clock.ts";
@@ -29,7 +30,7 @@ export { advance, memoised } from "./timeline/advance.ts";
 export { init, apply, applyNow, canStartAt, landedTotal, pinAt, pinLanding, replayCast, replayEvent, replayStates, replayWindowCount, simulate, simulateRuns, startsNow, targetDies, totalAt } from "./timeline/drivers.ts";
 export type { RotationStates } from "./timeline/drivers.ts";
 export { chanceJumpsOf, hitLandingFrames, landingPathJumps, pathElapsed, pathLandings, pathTwin, skillPaths, skippedHits, takenPathLandings, type SkillPath } from "./timeline/paths.ts";
-export { SKILL_BUTTONS, buttonShows, buttonSkill, buttonSkills, diveOf, nextBasics, type SkillButton } from "./timeline/buttons.ts";
+export { SKILL_BUTTONS, attackInputSkill, buttonShows, buttonSkill, buttonSkills, chainSteps, diveOf, nextBasics, type AttackInputOptions, type SkillButton } from "./timeline/buttons.ts";
 export type { EventLanding, PinAt, PlannedJump, ReplayCastOptions, ReplayedJump, TargetDeathOptions, TimelineResult, RunSpread } from "./timeline/drivers.ts";
 
 // State queries: read-only questions about a context or a state that drivers, reports and scratch scripts may ask

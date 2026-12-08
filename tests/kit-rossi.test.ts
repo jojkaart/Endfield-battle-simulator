@@ -3,7 +3,7 @@
 // (docs/kit-batches/batch-4/chr_0028_wulfa.md, its Kit section) says must act, on the example scenario's team
 // (Rossi P5 with Gilberta) and, for the weapons, their natural wielders' examples.
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, type Build, type CritMode, type GameData, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, init, type Build, type CritMode, type GameData, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -29,7 +29,7 @@ const run = (sc: TimelineScenario, rotation: readonly RotationAction[], until = 
   for (const a of rotation) s = apply(ctx, s, a);
   return advance(ctx, s, until);
 };
-const mine = (s: TimelineState, skill?: string) => s.hits.filter((h) => h.operator === R && (skill === undefined || h.skillId === P + skill));
+const mine = (s: TimelineState, skill?: string) => landedHits(s).filter((h) => h.operator === R && (skill === undefined || h.skillId === P + skill));
 const castAt = (s: TimelineState, skill: string, n = 0) => s.casts.filter((c) => c.operator === R && c.skill === P + skill)[n]?.frame ?? NaN;
 const mod = (h: LandedHit | undefined, source: string, zone?: string) =>
   h?.modifiers.filter((x) => x.source.includes(source) && (zone === undefined || x.zone === zone)).reduce((t, x) => t + x.value, 0) ?? 0;
@@ -169,7 +169,7 @@ describe("Rossi's talent 2 (Seething Blood)", () => {
     // The second battle skill's Lift on the enemy the first made Vulnerable deals its own damage.
     const pair = (reading: string) => {
       const s = run(scenario({}, "always", { options: { ...example.options, crit: "always", assume: { "status-hit-order": reading } } }), [r("normal_skill"), r("normal_skill")]);
-      const status = s.hits.find((h) => h.operator === R && h.skillId === "reaction:lift");
+      const status = landedHits(s).find((h) => h.operator === R && h.skillId === "reaction:lift");
       const lift = mine(s, "normal_skill").find((h) => h.hitId === "lift" && h.frame === status?.frame);
       return { lift: mod(lift, "Wolven Blood"), status: mod(status, "Wolven Blood"), found: lift !== undefined && status !== undefined };
     };
@@ -390,7 +390,7 @@ describe("Rossi's equipment kits", () => {
     const crush = s.reactions.find((e) => e.kind === "physical" && e.status === "crush" && e.operator === M);
     expect(crush).toBeDefined();
     const level = crush?.kind === "physical" ? crush.level : NaN;
-    const after = (op: string) => s.hits.find((h) => h.operator === op && h.frame > (crush?.frame ?? Infinity));
+    const after = (op: string) => landedHits(s).find((h) => h.operator === op && h.frame > (crush?.frame ?? Infinity));
     const own = mod(after(M), "Eminent Repute", "atk");
     expect(own).toBeCloseTo(0.14 + 0.07 * level, 6);
     expect(mod(after("chr_0021_whiten"), "Eminent Repute", "atk")).toBeCloseTo(own / 2, 6);
@@ -407,11 +407,11 @@ describe("Rossi's equipment kits", () => {
     const combustion = s.reactions.find((e) => e.kind === "reaction" && e.status === "combustion" && e.operator === L);
     expect(combustion).toBeDefined();
     const at = combustion?.frame ?? NaN;
-    const next = s.hits.find((h) => h.operator === L && h.frame > at && h.element === "fire");
+    const next = landedHits(s).find((h) => h.operator === L && h.frame > at && h.element === "fire");
     expect(mod(next, "White Night Nova", "damageBonus")).toBeCloseTo(0.336, 6);
     expect(fired(s, "wpn_sword_0014.on_reaction", L)).toBeGreaterThan(0);
     expect(mod(next, "White Night Nova", "artsIntensity")).toBeCloseTo(70, 6);
-    const before = s.hits.find((h) => h.operator === L && h.frame < at);
+    const before = landedHits(s).find((h) => h.operator === L && h.frame < at);
     expect(mod(before, "White Night Nova", "damageBonus")).toBe(0);
   });
 });

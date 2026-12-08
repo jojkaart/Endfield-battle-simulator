@@ -6,7 +6,7 @@
 // tests/slow/search-loop-cli.test.ts and search-loop-cli-sync.test.ts, which read the same searchLoop for the CLI's
 // text: each search was a top-level call here of over a minute. Here: the closing rounds' hooks and the leads.
 import { describe, expect, it } from "vitest";
-import { FPS, SP, STACK_MISMATCH, advance, closingScore, createContext, init, apply, leadUltimates, searchLoop, searchRotation, ultimatesUnready, type RotationAction } from "@efsim/engine";
+import { FPS, SP, STACK_MISMATCH, advance, closingScore, createContext, init, apply, leadUltimates, searchLoop, searchRotation, ultimatesUnready, type RotationAction, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "../packages/cli/src/simulate.ts";
 
@@ -43,7 +43,7 @@ describe("closing rounds", () => {
     const rotation: RotationAction[] = [{ operator: LAEV, skill: "chr_0016_laevat_normal_skill" }];
     const end = rotation.reduce((st, a) => apply(ctx, st, a), from);
     const later = { ...end, frame: end.frame + 60 };
-    const damage = later.hits.filter((h) => h.frame >= 0 && h.frame < later.frame).reduce((a, h) => a + h.exact, 0);
+    const damage = landedHits(later).filter((h) => h.frame >= 0 && h.frame < later.frame).reduce((a, h) => a + h.exact, 0);
     const spent = from.sp - later.sp;
     expect(spent).toBeGreaterThan(0);
     // Her battle skill gains energy: only the SP is charged.
@@ -91,8 +91,8 @@ describe("closing rounds", () => {
     expect(cut.stops?.map((x) => x.rotation)).toEqual(all.stops?.map((x) => x.rotation));
     expect(cut.score).toBe(all.score);
     expect(cut.rotation).toEqual(all.rotation);
-    for (const x of cut.stops ?? []) expect(x.state.hits.every((h) => h.frame >= from)).toBe(true);
-    expect(all.stops?.some((x) => x.state.hits.some((h) => h.frame < from))).toBe(true);
+    for (const x of cut.stops ?? []) expect(landedHits(x.state).every((h) => h.frame >= from)).toBe(true);
+    expect(all.stops?.some((x) => landedHits(x.state).some((h) => h.frame < from))).toBe(true);
   });
 });
 

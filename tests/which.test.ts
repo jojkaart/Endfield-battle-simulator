@@ -2,7 +2,7 @@
 // question table and the zmdlogs usage, so a report doesn't ask for a view that exists (`hits --against` since round 13).
 import { describe, expect, it } from "vitest";
 import zmdlogs from "../packages/cli/src/commands/zmdlogs.ts";
-import { allScriptEntries, dataQuestions, rankWhich, scriptEntries, usageEntries, whichView, whichWords } from "../packages/cli/src/which.ts";
+import { allScriptEntries, dataQuestions, rankWhich, scriptEntries, stem, usageEntries, whichView, whichWords } from "../packages/cli/src/which.ts";
 
 const TABLE = ["**Questions and the command that answers them** (round 4):", "", "| Question | Command |", "|---|---|", "| Who is controlled when | `efsim zmdlogs control <fixture>` |", "| A buff's listed runs \\| lanes | `efsim zmdlogs lanes <fixture>` |", "", "after"].join("\n");
 const USAGE = ["  efsim zmdlogs stops <fixture…|--all>    The slow-downs each replay applied", "                [--differ] [--operator <op>]  Only the lines that differ", "                                          (not as listed)", "  efsim other thing                        not zmdlogs"].join("\n");
@@ -53,5 +53,16 @@ describe("zmdlogs which: the scripts' --help (round 24)", () => {
     expect(scripts.some((e) => e.command === "node scripts/probes/timing/combo-order.ts")).toBe(true);
     expect(scripts.filter((e) => e.command.startsWith("node scripts/probes/") && !e.command.includes(" --")).length).toBeGreaterThan(100);
     expect(whichView("window openings passed over by another operator's press", usage, { scripts }).split("\n")[1]).toMatch(/node scripts\/probes\/timing\/window-openers\.ts/);
+  });
+
+  // Round 66 (the round-65-speed-friction report point 2): "allocate" missed the allocation probe's "allocates".
+  it("meets a word's forms by its stem, and finds the allocation profile for the report's question", () => {
+    for (const w of ["allocate", "allocates", "allocated", "allocating", "allocation", "allocations"]) expect(stem(w), w).toBe("allocat");
+    for (const w of ["fire", "fired", "firing", "fires"]) expect(stem(w), w).toBe("fir");
+    expect(stem("applies")).toBe("apply");
+    expect(stem("stops")).toBe("stop");
+    const usage = (zmdlogs as unknown as { usage: string }).usage;
+    const top = whichView("where does a rule run allocate memory, GC", usage, { scripts: allScriptEntries() }).split("\n").slice(1, 5).join("\n");
+    expect(top).toMatch(/scripts\/profile\.ts --alloc|scripts\/probes\/planning\/allocations\.ts/);
   });
 });

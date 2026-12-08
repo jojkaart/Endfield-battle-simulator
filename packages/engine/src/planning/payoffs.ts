@@ -4,7 +4,7 @@
 // re-derived from the kits by hand: a kit change moves the table with it. A planning aid and the input of a planner
 // that builds rotations backward from the payoffs (phase 3); never part of a fight's result.
 
-import { activeAt, EngineError, ARTS_ELEMENTS, INFLICTION_FRAMES, MAX_INFLICTION_STACKS, advance, apply, createContext, earliestStart, exclusiveUntil, init, memoised, simulate, skillCosts, COMBO_WINDOW_FRAMES, LINK_FRAMES, skillAvailable, windowKey, addBuff, situationAt, predicateRefs, FPS, type ActiveBuff, type SkillType, type GameData, type Modifier, type ActiveStatus, type StatusEvent, type ArtsElement, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState } from "../core.ts";
+import { activeAt, EngineError, ARTS_ELEMENTS, INFLICTION_FRAMES, MAX_INFLICTION_STACKS, advance, apply, createContext, earliestStart, exclusiveUntil, init, memoised, simulate, skillCosts, COMBO_WINDOW_FRAMES, LINK_FRAMES, skillAvailable, windowKey, addBuff, situationAt, predicateRefs, FPS, type ActiveBuff, type SkillType, type GameData, type Modifier, type ActiveStatus, type StatusEvent, type ArtsElement, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, type LandedHit, landedHits } from "../core.ts";
 
 /**
  * One planning action: a kit skill an operator casts from a rotation (battle skill, combo, ultimate), or the
@@ -390,8 +390,8 @@ function minus<T>(a: readonly T[], b: readonly T[], key: (x: T) => string): T[] 
   return out;
 }
 
-const hitKey = (h: TimelineState["hits"][number]) => `${h.frame}|${h.operator}|${h.skillId}|${h.hitId}|${h.exact}`;
-const sumExact = (hs: readonly TimelineState["hits"][number][]) => hs.reduce((a, h) => a + h.exact, 0);
+const hitKey = (h: LandedHit) => `${h.frame}|${h.operator}|${h.skillId}|${h.hitId}|${h.exact}`;
+const sumExact = (hs: readonly LandedHit[]) => hs.reduce((a, h) => a + h.exact, 0);
 
 /** A modifier as short text: zone, value and its filters. */
 function modifierText(m: Modifier): string {
@@ -557,11 +557,11 @@ export function observe(ctx: TimelineContext, s: TimelineState, r: { state: Time
   const start = r.start;
   const end = Math.min(ctx.scenario.durationFrames, start + horizon);
   const { w, wo, withEnd, withoutEnd } = sampleBoth(ctx, r.state, s, start, end);
-  const withHits = withEnd.hits.filter((h) => h.frame >= start);
-  const withoutHits = withoutEnd.hits.filter((h) => h.frame >= start);
-  const isReaction = (h: TimelineState["hits"][number]) => h.skillId.startsWith("reaction:");
-  const mine = (h: TimelineState["hits"][number]) => h.operator === step.operator && !isReaction(h);
-  const net = (keep: (h: TimelineState["hits"][number]) => boolean) => sumExact(withHits.filter(keep)) - sumExact(withoutHits.filter(keep));
+  const withHits = landedHits(withEnd).filter((h) => h.frame >= start);
+  const withoutHits = landedHits(withoutEnd).filter((h) => h.frame >= start);
+  const isReaction = (h: LandedHit) => h.skillId.startsWith("reaction:");
+  const mine = (h: LandedHit) => h.operator === step.operator && !isReaction(h);
+  const net = (keep: (h: LandedHit) => boolean) => sumExact(withHits.filter(keep)) - sumExact(withoutHits.filter(keep));
   const skills = new Set(r.actions.map((a) => a.skill));
   const cast = minus(withHits, withoutHits, hitKey).filter((h) => h.operator === step.operator && skills.has(h.skillId));
   const energy: Record<string, number> = {};
@@ -650,10 +650,10 @@ function stepDamage(ctx: TimelineContext, s: TimelineState, step: PlanStep, hori
   const r = runStep(ctx, s, step, wait);
   if ("error" in r) return null;
   const end = Math.min(ctx.scenario.durationFrames, r.start + horizon);
-  const a = advance(ctx, r.state, end).hits.filter((h) => h.frame >= r.start);
-  const b = advance(ctx, s, end).hits.filter((h) => h.frame >= r.start);
+  const a = landedHits(advance(ctx, r.state, end)).filter((h) => h.frame >= r.start);
+  const b = landedHits(advance(ctx, s, end)).filter((h) => h.frame >= r.start);
   const skills = new Set(r.actions.map((x) => x.skill));
-  const net = (keep: (h: TimelineState["hits"][number]) => boolean) => sumExact(a.filter(keep)) - sumExact(b.filter(keep));
+  const net = (keep: (h: LandedHit) => boolean) => sumExact(a.filter(keep)) - sumExact(b.filter(keep));
   const cast = net((h) => h.operator === step.operator && skills.has(h.skillId));
   const reactions = net((h) => h.skillId.startsWith("reaction:"));
   return { all: net(() => true), cast, dealt: cast + Math.max(0, reactions), busy: exclusiveUntil(ctx, r.state, step.operator) - r.start };
@@ -1041,7 +1041,7 @@ function playChain(ctx: TimelineContext, base: TimelineState, ids: readonly Plan
 
 /** Damage committed by a state up to a frame, from a frame on. */
 function damageBy(ctx: TimelineContext, s: TimelineState, from: number, until: number): number {
-  return sumExact(advance(ctx, s, Math.min(until, ctx.scenario.durationFrames)).hits.filter((h) => h.frame >= from));
+  return sumExact(landedHits(advance(ctx, s, Math.min(until, ctx.scenario.durationFrames))).filter((h) => h.frame >= from));
 }
 
 function chainValue(ctx: TimelineContext, base: TimelineState, ids: readonly PlanStep[], steps: PlanChainStep[], horizon: number): Chain {
@@ -1200,7 +1200,7 @@ export function setupEfficiency(data: GameData, scenario: TimelineScenario, repo
     if (!ceil) continue;
     const next = own.slice(i + 1).find((x) => x.operator === c.operator && x.skill === c.skill);
     const end = next ? next.frame : scenario.durationFrames + 1;
-    const dealt = sumExact(s.hits.filter((h) => h.operator === c.operator && h.skillId === c.skill && h.frame >= c.frame && h.frame < end));
+    const dealt = sumExact(landedHits(s).filter((h) => h.operator === c.operator && h.skillId === c.skill && h.frame >= c.frame && h.frame < end));
     casts.push({ step: id, frame: c.frame, own: dealt, ceiling: ceil.bestCast, efficiency: ceil.bestCast > 0 ? dealt / ceil.bestCast : 0 });
   }
   // A chain is played when each of its steps is cast at or after the one before (casts at one frame in any order) and

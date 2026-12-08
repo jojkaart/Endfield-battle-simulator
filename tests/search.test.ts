@@ -28,6 +28,7 @@ import {
 } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { formatSimulation, readScenario } from "../packages/cli/src/simulate.ts";
+import { landedHits } from "@efsim/engine/core";
 
 const data = loadGameData();
 const example = readScenario(new URL("../examples/laevatain-solo.scenario.json", import.meta.url).pathname);
@@ -184,7 +185,7 @@ describe("rotation search", () => {
     let s = init(m);
     for (const a of example.rotation) s = apply(m, s, a);
     s = advance(m, s, example.durationFrames);
-    expect(s.hits.reduce((t, h) => t + h.exact, 0)).toBe(simulate(data, example).total);
+    expect(landedHits(s).reduce((t, h) => t + h.exact, 0)).toBe(simulate(data, example).total);
   });
 
   it("in a team, offers the soonest action other than a swap or dive, not only what starts at the state's frame", () => {

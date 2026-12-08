@@ -5,7 +5,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { advance, apply, createContext, init, landingPathJumps, pathElapsed, replayCast, skillPaths } from "@efsim/engine";
+import { advance, apply, createContext, init, landingPathJumps, pathElapsed, replayCast, skillPaths, landedHits } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { logBuffReplay, readLogFixture } from "@efsim/logs";
 
@@ -56,7 +56,7 @@ describe("Kay's combo paths by distance (G3, kay-combo-path)", () => {
   const landed = (assume: Readonly<Record<string, string>>, landings?: { hitId: string; nth: number; frame: number }[]) => {
     const ctx = createContext(data, scenario(assume));
     const st = advance(ctx, replayCast(ctx, init(ctx), KAY, COMBO, 30, landings ? { landings } : {}), 30 + 600);
-    return { hits: st.hits.filter((h) => h.skillId === COMBO).map((h) => `${h.hitId}@${h.frame - 30}`), weapons: st.stacks[KAY]?.["weapons"] };
+    return { hits: landedHits(st).filter((h) => h.skillId === COMBO).map((h) => `${h.hitId}@${h.frame - 30}`), weapons: st.stacks[KAY]?.["weapons"] };
   };
   // The combo's SP (atb, natural, Sweet Deal's ATK layer on her natural skill SP) on every path: the engine's default
   // gives a skill's atb to its first hit only, which the jumped paths drop.

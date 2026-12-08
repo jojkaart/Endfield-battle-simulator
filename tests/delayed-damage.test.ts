@@ -3,7 +3,7 @@
 // Shown on Laevatain's attack 1 with a hand-made delay and Heat infliction.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, type Build, type GameData, type KitHit, type OperatorKit, type RotationAction, type TimelineScenario } from "@efsim/engine";
+import { advance, apply, createContext, init, type Build, type GameData, type KitHit, type OperatorKit, type RotationAction, type TimelineScenario, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 
 const data = loadGameData();
@@ -26,7 +26,7 @@ const run = (g: GameData, rotation: RotationAction[], until: number) => {
   for (const a of rotation) s = apply(ctx, s, a);
   return advance(ctx, s, until);
 };
-const attack1 = (g: GameData, rotation: RotationAction[] = [{ operator: op, skill: `${L}attack1` }], until = 300) => run(g, rotation, until).hits.filter((h) => h.skillId === `${L}attack1`);
+const attack1 = (g: GameData, rotation: RotationAction[] = [{ operator: op, skill: `${L}attack1` }], until = 300) => landedHits(run(g, rotation, until)).filter((h) => h.skillId === `${L}attack1`);
 
 describe("KitHit.enemyDelay", () => {
   const plain = withAttack1({ applies: [{ kind: "infliction", element: "fire" }] });
@@ -40,7 +40,7 @@ describe("KitHit.enemyDelay", () => {
     // At its landing the infliction is on and no damage is dealt yet.
     const at = run(delayed, [{ operator: op, skill: `${L}attack1` }], landing + 1);
     expect(at.enemy.infliction?.element).toBe("fire");
-    expect(at.hits.filter((h) => h.skillId === `${L}attack1`)).toHaveLength(0);
+    expect(landedHits(at).filter((h) => h.skillId === `${L}attack1`)).toHaveLength(0);
   });
 
   it("waits on the enemy's clock: a time stop in between holds it, the caster's own too", () => {
@@ -48,6 +48,6 @@ describe("KitHit.enemyDelay", () => {
     const ult = run(delayed, rotation, 900);
     const cast = ult.casts.find((c) => c.skill === `${L}ultimate_skill`)?.frame as number;
     expect(cast).toBeLessThan(landing + 10);
-    expect(ult.hits.find((h) => h.skillId === `${L}attack1`)?.frame).toBeGreaterThan(landing + 10);
+    expect(landedHits(ult).find((h) => h.skillId === `${L}attack1`)?.frame).toBeGreaterThan(landing + 10);
   });
 });

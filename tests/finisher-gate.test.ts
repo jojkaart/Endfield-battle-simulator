@@ -4,7 +4,7 @@
 // battle skill's or ultimate's skill group whose kit condition holds), and the enemy takes no Stagger while Staggered.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advance, apply, canStartAt, createContext, earliestStart, enhancedBasic, holdStagger, init, type Build, type GameData, type OperatorKit, type TimelineScenario } from "@efsim/engine";
+import { advance, apply, canStartAt, createContext, earliestStart, enhancedBasic, holdStagger, init, type Build, type GameData, type OperatorKit, type TimelineScenario, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 
 const data = loadGameData();
@@ -85,7 +85,7 @@ describe("the Finisher's gate: the attack input's state", () => {
     expect(broken).toEqual({ poise: 0, until: 6 + 360 + 14, finisherUsed: false });
     // attack1 again at 200, its 300 Stagger landing inside the window: the Stagger is as it was.
     const again = apply(ctx, first, { operator: op, skill: `${op}_attack1`, at: 200 });
-    expect(again.hits.some((h) => h.skillId === `${op}_attack1` && h.frame > 200) || advance(ctx, again, 220).hits.some((h) => h.skillId === `${op}_attack1` && h.frame > 200)).toBe(true);
+    expect(landedHits(again).some((h) => h.skillId === `${op}_attack1` && h.frame > 200) || landedHits(advance(ctx, again, 220)).some((h) => h.skillId === `${op}_attack1` && h.frame > 200)).toBe(true);
     expect(advance(ctx, again, 220).stagger).toEqual(broken);
   });
 });

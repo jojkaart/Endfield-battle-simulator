@@ -3,7 +3,7 @@
 // on the example scenario's builds.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, createContext, init, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -33,7 +33,7 @@ const run = (sc: TimelineScenario, rotation: readonly RotationAction[] = sc.rota
   return advance(ctx, s, until);
 };
 const castAt = (s: TimelineState, operator: string, skill: string, n = 0) => s.casts.filter((c) => c.operator === operator && c.skill === `${operator}_${skill}`)[n]?.frame ?? NaN;
-const hitsOf = (s: TimelineState, operator: string, skill: string) => s.hits.filter((h) => h.operator === operator && h.skillId === `${operator}_${skill}`);
+const hitsOf = (s: TimelineState, operator: string, skill: string) => landedHits(s).filter((h) => h.operator === operator && h.skillId === `${operator}_${skill}`);
 const from = (h: LandedHit | undefined, label: string) => (h?.modifiers ?? []).filter((m) => m.source.includes(label)).map((m) => m.value);
 const fired = (s: TimelineState, trigger: string, owner = X) =>
   Object.entries(s.triggerState).filter(([k]) => k === `${owner}:${trigger}` || k.startsWith(`${owner}:${trigger}:`)).reduce((n, [, v]) => n + v.count, 0);
@@ -113,10 +113,10 @@ describe("Xaihi's kit", () => {
       const int = ctx.panels.get(X)?.attrs[41]?.total ?? NaN;
       const want = 0.264 + Math.min(int * 0.00033, 0.396);
       const ult = castAt(s, X, "ultimate_skill");
-      const under = s.hits.filter((h) => h.frame >= ult + 58 && h.frame < ult + 58 + 12 * 30);
+      const under = landedHits(s).filter((h) => h.frame >= ult + 58 && h.frame < ult + 58 + 12 * 30);
       expect(under.length).toBeGreaterThan(5);
       for (const h of under) expect(from(h, ULT)).toEqual([expect.closeTo(want, 6)]);
-      expect(s.hits.filter((h) => h.frame < ult + 58 && from(h, ULT).length > 0)).toEqual([]);
+      expect(landedHits(s).filter((h) => h.frame < ult + 58 && from(h, ULT).length > 0)).toEqual([]);
       expect(from(siFs[4], ULT)).toEqual([]);
       // 12 s of world time: alone, from frame 58 to 418 (in the example the combos' global slow-downs stretch it a little).
       const alone = run(scenario({}, { startEnergy: { [X]: "full" } }), [op("ultimate_skill")], 100).buffs.find((b) => b.id === "stack_overflow");
@@ -173,7 +173,7 @@ describe("Xaihi's equipment kits", () => {
     const s = run(sc, rot);
     const burst = s.reactions.find((r) => r.kind === "burst" && r.operator === X);
     expect(burst).toBeDefined();
-    const laev = s.hits.filter((h) => h.operator === L);
+    const laev = landedHits(s).filter((h) => h.operator === L);
     expect(laev.length).toBeGreaterThan(0);
     for (const h of laev) expect(from(h, OBJ)).toEqual(h.frame > (burst?.frame ?? NaN) && h.frame <= (burst?.frame ?? NaN) + 15 * 30 ? [expect.closeTo(0.224, 6)] : []);
     expect(laev.some((h) => from(h, OBJ).length > 0)).toBe(true);

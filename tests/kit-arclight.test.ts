@@ -1,7 +1,7 @@
 // Arclight's kit (chr_0007_ikut) and the equipment batch 3 gave her (wpn_sword_0015 Aspirant, wpn_sword_0018 Twelve Questions):
 // the mechanics the kit plan (docs/kit-batches/batch-3/chr_0007_ikut.md) says must fire, and the interims' behaviour.
 import { describe, expect, it } from "vitest";
-import { SP, createContext, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { SP, createContext, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { playRotation } from "./helpers/rotation.ts";
 import { windowOf } from "./helpers/state.ts";
 import { loadGameData } from "@efsim/data";
@@ -25,7 +25,7 @@ const withArclight = (b: Partial<Build>, extra: Partial<TimelineScenario> = {}):
   team: example.team.map((m) => (m.operator === A ? { ...m, ...b } : m)),
   ...extra,
 });
-const mine = (s: TimelineState, skill: string) => s.hits.filter((h) => h.operator === A && h.skillId === P + skill);
+const mine = (s: TimelineState, skill: string) => landedHits(s).filter((h) => h.operator === A && h.skillId === P + skill);
 const castAt = (s: TimelineState, skill: string, n = 0) => s.casts.filter((c) => c.operator === A && c.skill === P + skill)[n]?.frame ?? NaN;
 const from = (h: LandedHit | undefined, text: string) => (h ? h.modifiers.filter((m) => m.source.includes(text)) : []);
 const fired = (s: TimelineState, trigger: string) => s.triggerState[`${A}:${trigger}`]?.count ?? 0;
@@ -203,7 +203,7 @@ describe("Twelve Questions (wpn_sword_0018)", () => {
     const s = run(example);
     const extra = mine(s, "normal_skill").find((h) => h.hitId === "extra");
     expect(from(extra, "Twelve Questions")).toEqual([]);
-    const after = s.hits.filter((h) => h.operator === A && h.frame > (extra?.frame ?? Infinity));
+    const after = landedHits(s).filter((h) => h.operator === A && h.frame > (extra?.frame ?? Infinity));
     expect(after.length).toBeGreaterThan(0);
     for (const h of after) expect(from(h, "Twelve Questions").map((m) => [m.zone, m.value])).toEqual([["atk", expect.closeTo(0.21, 6)]]);
     const buff = s.buffs.find((b) => b.id === "wpn_sword_0018.atk_up") ?? run(example, example.rotation, 300).buffs.find((b) => b.id === "wpn_sword_0018.atk_up");
@@ -237,7 +237,7 @@ describe("Aspirant (wpn_sword_0015) on other wielders", () => {
     const before = run(worn, rotation.slice(0, 6), (lift?.frame ?? 0) + 1);
     expect(before.buffs.filter((b) => b.id === "wpn_sword_0015.lift").map((b) => [b.appliedAt, b.expiresAt - b.appliedAt])).toEqual([[lift?.frame, 900]]);
     const s = run(worn, rotation);
-    const ult = s.hits.filter((h) => h.operator === E && h.skillId === E + "_ultimate_skill");
+    const ult = landedHits(s).filter((h) => h.operator === E && h.skillId === E + "_ultimate_skill");
     expect(ult.length).toBeGreaterThan(0);
     for (const h of ult) expect(from(h, "Aspirant").map((m) => [m.zone, m.value])).toEqual([["damageBonus", expect.closeTo(0.336, 6)]]);
     expect(s.buffs.some((b) => b.id === "wpn_sword_0015.lift")).toBe(false);

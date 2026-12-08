@@ -1,10 +1,11 @@
 // scripts/profile.ts (round 56, the round-55-rule-driver report point 2): a .cpuprofile read as self and inclusive time
 // per function, recursion counted once per stack, a function's callees, two trees side by side.
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BASE_KEY_FILE, baseKey, childrenOf, commandOf, compareLines, fileOfUrl, keptBase, summarize, type CpuProfile } from "../scripts/profile.ts";
+import { allocations, allocCompareLines, allocLines, allocPreload, BASE_KEY_FILE, baseKey, childrenOf, commandOf, compareLines, fileOfUrl, heapProfileFiles, keptBase, lineTickLines, lineTicks, readHeapProfile, summarize, type CpuProfile, type HeapProfile } from "../scripts/profile.ts";
 
 const url = (f: string) => `file:///home/u/repo/.claude/worktrees/w/packages/engine/src/${f}`;
 const node = (id: number, functionName: string, file: string, children: number[] = []) => ({ id, callFrame: { functionName, url: file ? url(file) : "", lineNumber: id * 10 }, children });
@@ -77,6 +78,47 @@ describe("profile.ts summarize", () => {
       expect(keptBase(join(root, "missing"), k)).toBeUndefined();
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+// Round 66 (the round-65-speed-friction report point 2): GC's feeders and a hot function's lines.
+describe("profile.ts --alloc and --lines", () => {
+  it("sums one function's self ticks by source line over its nodes", () => {
+    const withTicks: CpuProfile = {
+      ...PROFILE,
+      nodes: PROFILE.nodes.map((n) => (n.callFrame.functionName === "earliest" ? { ...n, positionTicks: [{ line: 7, ticks: 2 }, { line: 9, ticks: n.id === 4 ? 3 : 1 }] } : n)),
+    };
+    const r = lineTicks([withTicks], "earliest");
+    expect(r.ticks).toBe(8);
+    expect(r.rows).toEqual([{ line: "packages/engine/src/timing.ts:7", ticks: 4 }, { line: "packages/engine/src/timing.ts:9", ticks: 4 }]);
+    expect(lineTickLines([withTicks], "nothing", 5)[0]).toMatch(/no self ticks/);
+  });
+
+  it("sums a heap profile's own bytes per allocating function, and compares two trees", () => {
+    const h = (functionName: string, file: string, selfSize: number, children: HeapProfile["head"][] = []) => ({ callFrame: { functionName, url: url(file), lineNumber: 0 }, selfSize, children });
+    const tree: HeapProfile = { head: h("(root)", "", 0, [h("addHits", "landing.ts", 3e6, [h("copy", "a.ts", 1e6)]), h("addHits", "landing.ts", 2e6)]) };
+    const a = allocations([tree]);
+    expect(a.totalBytes).toBe(6e6);
+    expect(a.rows.map((r) => [r.name, r.file, r.bytes])).toEqual([["addHits", "packages/engine/src/landing.ts", 5e6], ["copy", "packages/engine/src/a.ts", 1e6]]);
+    expect(allocLines(a, 5)[1]).toMatch(/5\.0 MB\s+83\.3%\s+addHits packages\/engine\/src\/landing\.ts:1/);
+    const base = allocations([{ head: h("(root)", "", 0, [h("addHits", "landing.ts", 9e6)]) }]);
+    expect(allocCompareLines(a, base, 5, "base").find((l) => l.includes("addHits"))).toMatch(/5\.0\s+9\.0\s+-4\.0\s+addHits/);
+  });
+
+  it("samples a command's allocations in its own process through the preload, collected objects included", () => {
+    const dir = mkdtempSync(join(tmpdir(), "efsim-alloc-"));
+    try {
+      const work = join(dir, "work.mjs");
+      writeFileSync(work, "let a = []; for (let i = 0; i < 1e5; i++) a = [...a.slice(-20), { i }]; process.stdout.write(String(a.length));\n");
+      const r = spawnSync(process.execPath, [allocPreload(dir, 4096), work], { encoding: "utf8" });
+      expect(r.stdout).toBe("21");
+      const files = heapProfileFiles(dir);
+      expect(files).toHaveLength(1);
+      // Most of what the loop made was collected before the exit: a live-only profile would hold a few KB.
+      expect(allocations(files.map(readHeapProfile)).totalBytes).toBeGreaterThan(1e6);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

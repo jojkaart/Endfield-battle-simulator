@@ -20,13 +20,20 @@ export interface WhichEntry {
 
 const STOP = new Set("a all also an and any are as at be by can do does each every for from has how if in into is it its no not of on one only or per than that the their them then there they this to two what when where which who why with without".split(" "));
 
-/** A word's stem: a plural's ending and -ing / -ed off (so "stops" meets "stop", "applies" "apply", "fired" "fire"). */
-const stem = (w: string) => {
+/**
+ * A word's stem: a plural's ending, then -ing, -ed or -ation, then a final -e off, so a word's forms meet ("stops"
+ * "stop", "applies" "apply", "fired" "firing" "fire", and round 66, the round-65-speed-friction report point 2:
+ * "allocate" "allocates" "allocated" "allocating" "allocation", where "allocate" had missed a probe's "allocates").
+ */
+export const stem = (word: string): string => {
+  let w = word;
   if (w.length > 4 && w.endsWith("ies")) return `${w.slice(0, -3)}y`;
-  if (w.length > 4 && /(ss|sh|ch|x)es$/.test(w)) return w.slice(0, -2);
-  if (w.length > 3 && w.endsWith("s") && !w.endsWith("ss")) return w.slice(0, -1);
-  if (w.length > 5 && w.endsWith("ing")) return w.slice(0, -3);
-  if (w.length > 4 && w.endsWith("ed")) return w.slice(0, -1);
+  if (w.length > 4 && /(ss|sh|ch|x)es$/.test(w)) w = w.slice(0, -2);
+  else if (w.length > 3 && w.endsWith("s") && !w.endsWith("ss")) w = w.slice(0, -1);
+  if (w.length > 5 && w.endsWith("ing")) w = w.slice(0, -3);
+  else if (w.length > 4 && w.endsWith("ed")) w = w.slice(0, -1);
+  else if (w.length > 6 && w.endsWith("ation")) w = w.slice(0, -3);
+  if (w.length > 3 && w.endsWith("e") && !w.endsWith("ee")) w = w.slice(0, -1);
   return w;
 };
 

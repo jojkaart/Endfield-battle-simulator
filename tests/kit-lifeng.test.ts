@@ -2,7 +2,7 @@
 // wpn_lance_0012 Mountain Bearer): the mechanics the kit plan (docs/kit-batches/batch-4/chr_0015_lifeng.md, § Kit plan
 // and § Kit) says must fire, on the example's build (P5, Mountain Bearer, Swordmancer ×4). No log has Lifeng.
 import { describe, expect, it } from "vitest";
-import { advance, apply, computeStats, createContext, init, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, computeStats, createContext, init, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -27,11 +27,11 @@ const run = (sc: TimelineScenario, rotation: readonly RotationAction[] = sc.rota
   for (const a of rotation) s = apply(ctx, s, a);
   return advance(ctx, s, until);
 };
-const hitsOf = (s: TimelineState, skill: string, hit?: string) => s.hits.filter((h) => h.skillId === P + skill && (hit === undefined || h.hitId === hit));
+const hitsOf = (s: TimelineState, skill: string, hit?: string) => landedHits(s).filter((h) => h.skillId === P + skill && (hit === undefined || h.hitId === hit));
 const castAt = (s: TimelineState, skill: string, n = 0) => s.casts.filter((c) => c.operator === L && c.skill === P + skill)[n]?.frame ?? NaN;
 const relFrames = (s: TimelineState, skill: string, n = 0) => hitsOf(s, skill).map((h) => h.frame - castAt(s, skill, n));
 /** Talent 2's hits (trigger subduer_of_evil). */
-const talentHits = (s: TimelineState, hit?: string) => s.hits.filter((h) => h.operator === L && h.skillId === `${L}.subduer_of_evil` && (hit === undefined || h.hitId === hit));
+const talentHits = (s: TimelineState, hit?: string) => landedHits(s).filter((h) => h.operator === L && h.skillId === `${L}.subduer_of_evil` && (hit === undefined || h.hitId === hit));
 const from = (h: LandedHit | undefined, label: string) => (h?.modifiers ?? []).filter((m) => m.source.includes(label)).map((m) => m.value);
 const staggerDealt = (sc: TimelineScenario, s: TimelineState) => init(createContext(data, sc)).stagger.poise - s.stagger.poise;
 
@@ -52,7 +52,7 @@ describe("Lifeng's kit: hits and frames", () => {
   });
 
   it("every hit is Physical; attack5's literal-0 unit isn't a hit; scales at L12", () => {
-    expect(new Set(s.hits.filter((h) => h.operator === L).map((h) => h.element))).toEqual(new Set(["physical"]));
+    expect(new Set(landedHits(s).filter((h) => h.operator === L).map((h) => h.element))).toEqual(new Set(["physical"]));
     expect(hitsOf(s, "attack5").map((h) => h.zones.scale)).toEqual([expect.closeTo(0.39, 6), expect.closeTo(1.13, 6)]);
     expect(hitsOf(s, "normal_skill", "slam")[0]?.zones.scale).toBeCloseTo(2.68, 6);
     expect(hitsOf(s, "ultimate_skill").map((h) => h.zones.scale)).toEqual([4, 4, 6].map((v) => expect.closeTo(v, 6)));
@@ -219,7 +219,7 @@ describe("Opero 77 (wpn_lance_0009) and JET (wpn_lance_0011)", () => {
     const s = run(scenario({ weapon: weapon("wpn_lance_0011") }), opening, 30 * 14);
     expect(s.buffs.find((b) => b.id === "wpn_lance_0011.battle")?.appliedAt).toBe(castAt(s, "normal_skill"));
     expect(s.buffs.find((b) => b.id === "wpn_lance_0011.combo")?.appliedAt).toBe(castAt(s, "combo_skill"));
-    expect(s.hits.filter((h) => h.operator === L).flatMap((h) => from(h, "JET"))).toEqual([]);
+    expect(landedHits(s).filter((h) => h.operator === L).flatMap((h) => from(h, "JET"))).toEqual([]);
   });
 
   it("JET on Avywenna (Electric): Arts DMG +33.6% on her battle skill's own hits, and +33.6% more after her combo (two buffs)", () => {
@@ -228,7 +228,7 @@ describe("Opero 77 (wpn_lance_0009) and JET (wpn_lance_0011)", () => {
     const jet: TimelineScenario = { ...sc, team: sc.team.map((m) => (m.operator === A ? { ...m, weapon: weapon("wpn_lance_0011") } : m)) };
     const av = (skill: string, at?: number): RotationAction => ({ operator: A, skill: `${A}_${skill}`, ...(at !== undefined ? { at } : {}) });
     const s = run(jet, [av("ultimate_skill"), av("normal_skill"), ...["attack1", "attack2", "attack3", "attack4", "attack5"].map((x) => av(x)), av("combo_skill"), av("normal_skill")], 30 * 12);
-    const hers = s.hits.filter((h) => h.operator === A);
+    const hers = landedHits(s).filter((h) => h.operator === A);
     const first = hers.find((h) => h.skillId === `${A}_normal_skill`);
     expect(from(first, "JET")).toEqual([expect.closeTo(0.336, 6)]);
     const lastBattle = hers.filter((h) => h.skillId === `${A}_normal_skill`).at(-1);
