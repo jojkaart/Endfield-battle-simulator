@@ -106,7 +106,7 @@ export default command({
     "check-seeds": { type: "string" },
   },
   run: async (ctx) => {
-    if (ctx.args.length < 2) ctx.need(2);
+    ctx.need(2, { atLeast: true });
     const { values, args, data } = ctx;
     const positive = (v: string | undefined, name: string, whole = false) => {
       if (v === undefined) return undefined;
