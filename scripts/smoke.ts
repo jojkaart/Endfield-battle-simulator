@@ -6,7 +6,8 @@
 // What it runs: every kit test (tests/kit-*: buff expiries and hit frames pinned against the kit), the loop and beam
 // searches (an exact repeat or a pinned total), the owner's team rules check (policy-stepping: a seed's run), the
 // timeline and world-clock tests, batch 4's timing tests and the examples' snapshot (a timeline that stops playing:
-// `efsim repair`). --full adds the slow loop-search CLI test (tens of seconds more).
+// `efsim repair`). --full adds the slow loop-search CLI tests (tens of seconds more); the loop searches themselves,
+// in the same tests/slow/ files since round 65, run without it too.
 //
 // Beside its own files it names the tests a change's engine and data code reaches that it doesn't run (round 48, the
 // round-47-combo-windows report point 6: smoke passed a combo-window rule, then premerge failed six files of both
@@ -89,9 +90,14 @@ export const SMOKE_FILES = [
   "tests/batch4-timing.test.ts",
   "tests/examples.test.ts",
 ] as const;
-export const SMOKE_SLOW = ["tests/slow/search-loop-cli.test.ts"] as const;
+export const SMOKE_SLOW = ["tests/slow/search-loop-cli.test.ts", "tests/slow/search-loop-cli-sync.test.ts"] as const;
+/**
+ * The part of SMOKE_SLOW a plain smoke runs: every test but the CLI's own `efsim search --loop` (round 65 moved the loop
+ * searches' checks from tests/search-loop.test.ts beside those CLI tests, which share their search).
+ */
+export const SMOKE_SLOW_PLAIN = ["-t", "^(?!.*efsim search)"] as const;
 
-/** Whether smoke runs a test file (SMOKE_FILES' entries are prefixes; --full adds SMOKE_SLOW). */
+/** Whether smoke runs a test file whole (SMOKE_FILES' entries are prefixes; --full adds SMOKE_SLOW). */
 export const inSmoke = (test: string, full = false) => SMOKE_FILES.some((p) => test.startsWith(p)) || (full && (SMOKE_SLOW as readonly string[]).includes(test));
 
 /** The source folders whose change names related tests: the engine's and the data package's code. */
@@ -462,7 +468,7 @@ async function main(argv: string[], run: Runner, onKill: (cleanup: () => void) =
     const readers = onlyNamed ? [] : (facts?.examples ?? []);
     if (!onlyNamed) {
       await step(SMOKE_FILES);
-      if (full) await step(["--config", "vitest.logs.config.ts", ...SMOKE_SLOW]);
+      await step(["--config", "vitest.logs.config.ts", ...SMOKE_SLOW, ...(full ? [] : SMOKE_SLOW_PLAIN)]);
       // The tests reading the examples by path (round 56): no declaration names them.
       if (readers.filter((t) => !t.startsWith("tests/slow/")).length) await step(readers.filter((t) => !t.startsWith("tests/slow/")));
       if (readers.some((t) => t.startsWith("tests/slow/"))) await step(["--config", "vitest.logs.config.ts", ...readers.filter((t) => t.startsWith("tests/slow/"))]);
