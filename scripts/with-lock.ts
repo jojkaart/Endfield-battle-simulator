@@ -30,7 +30,12 @@
 //                        a git-ignored one (a scratch/ script or input) is copied into the copy now, as at-commit
 //                        --run does; one the copy's commit hasn't (a probe not committed yet) is refused, nothing
 //                        queued (commit it, or --at worktree); one that differs from the commit's is said; a script by
-//                        an absolute path into this checkout is refused (it would read this checkout's packages)
+//                        an absolute path into this checkout is refused (it would read this checkout's packages).
+//                        Round 62 (the round-61-teams report point 4): a git-ignored folder the command names
+//                        (scratch/r61/) is copied in whole, up to 64 MB (a larger one is said, not copied), and so is
+//                        each git-ignored file or folder a git-ignored JSON file of the command names by a relative
+//                        path (a spec's lists). A file a script reads by a path in its own code, or one a data file
+//                        names in another format, is not copied: give it an absolute path, or name its folder
 //        --patch <diff>  (with --at, repeatable) the diffs applied on the copy in order (a patched copy's own directory)
 //        --keep          (with --at) keep the copy after the run (it prints the directory; at-commit --remove it after)
 //        --kind short    a job of a few minutes at most: runs in the side lane, beside a long job (not beside a premerge,
@@ -64,7 +69,7 @@
 //                                                  running meanwhile (short behind premerge, …)
 // Exit code: the command's.
 
-import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { loadavg } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -141,19 +146,45 @@ export function commandFiles(argv: readonly string[], commit: string, facts: Fil
   const refuse: string[] = [];
   const warn: string[] = [];
   const seen = new Set<string>();
+  const kindOf = (path: string): "file" | "dir" | null => {
+    try {
+      if (!existsSync(path)) return null;
+      const s = statSync(path);
+      return s.isFile() ? "file" : s.isDirectory() ? "dir" : null;
+    } catch {
+      return null;
+    }
+  };
+  // Round 62 (the round-61-teams report point 4: a scratch script's spec named lists in its scratch folder, which the
+  // copy hadn't, and the job failed after the queue's wait): a git-ignored folder the command names is copied in whole
+  // (at most COPY_DIR_MAX_BYTES), and so is each git-ignored file or folder a git-ignored JSON file of the command names
+  // by a relative path (one level: a spec's inputs).
+  const ignoredExtra = (path: string, rel: string): boolean => {
+    const kind = kindOf(path);
+    if (!kind || !facts.ignored(rel)) return false;
+    if (kind === "dir") {
+      const bytes = dirBytes(path);
+      if (bytes > COPY_DIR_MAX_BYTES) {
+        warn.push(`${rel}/ is a git-ignored folder of ${Math.round(bytes / 2 ** 20)} MB, over ${COPY_DIR_MAX_BYTES / 2 ** 20} MB: not copied into the copy (a job reading its files names them, or gives their absolute paths)`);
+        return true;
+      }
+    }
+    copy.push(rel);
+    return true;
+  };
   for (const arg of argv) {
     const value = arg.startsWith("-") ? (arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : "") : arg;
     if (!value || value.includes("://")) continue;
     const path = resolve(cwd, value);
     const rel = relative(root, path);
     if (rel.startsWith("..") || isAbsolute(rel) || !rel || seen.has(rel)) continue;
-    let file: boolean;
-    try {
-      file = existsSync(path) && statSync(path).isFile();
-    } catch {
-      file = false;
+    const kind = kindOf(path);
+    if (kind === "dir") {
+      seen.add(rel);
+      ignoredExtra(path, rel);
+      continue;
     }
-    if (!file) continue;
+    if (kind !== "file") continue;
     seen.add(rel);
     if (isAbsolute(value) && SCRIPT.test(rel)) {
       refuse.push(`${value} is an absolute path into this checkout: it would run this checkout's file and read this checkout's packages, not the copy's; give it relative (${rel})`);
@@ -161,6 +192,13 @@ export function commandFiles(argv: readonly string[], commit: string, facts: Fil
     }
     if (facts.ignored(rel)) {
       copy.push(rel);
+      for (const named of jsonPaths(path)) {
+        const p = resolve(cwd, named);
+        const r = relative(root, p);
+        if (r.startsWith("..") || isAbsolute(r) || !r || seen.has(r)) continue;
+        seen.add(r);
+        ignoredExtra(p, r);
+      }
       continue;
     }
     const at = facts.blobAt(commit, rel);
@@ -170,11 +208,43 @@ export function commandFiles(argv: readonly string[], commit: string, facts: Fil
   return { copy, refuse, warn };
 }
 
-/** Copies the git-ignored files commandFiles found into the copy (its own scratch/…), at queue time. */
+/** The most a git-ignored folder commandFiles copies into the copy may hold (bytes). */
+export const COPY_DIR_MAX_BYTES = 64 * 2 ** 20;
+
+/** A folder's files' bytes, every level. */
+function dirBytes(dir: string): number {
+  let n = 0;
+  for (const e of readdirSync(dir, { withFileTypes: true, recursive: true })) if (e.isFile()) n += statSync(join(e.parentPath, e.name)).size;
+  return n;
+}
+
+/** The relative paths a JSON file's strings name (every string value that reads as one: no scheme, not absolute); none for another file or one over 1 MB. */
+export function jsonPaths(file: string): string[] {
+  if (!file.endsWith(".json")) return [];
+  let doc: unknown;
+  try {
+    if (statSync(file).size > 2 ** 20) return [];
+    doc = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return [];
+  }
+  const out: string[] = [];
+  const walk = (v: unknown): void => {
+    if (typeof v === "string") {
+      if (v && v.length < 512 && !v.includes("://") && !isAbsolute(v) && !v.includes("\n")) out.push(v);
+    } else if (Array.isArray(v)) v.forEach(walk);
+    else if (v !== null && typeof v === "object") Object.values(v).forEach(walk);
+  };
+  walk(doc);
+  return out;
+}
+
+/** Copies the git-ignored files and folders commandFiles found into the copy (its own scratch/…), at queue time. */
 export function copyIntoCopy(files: readonly string[], dir: string, root = ROOT): void {
   for (const rel of files) {
     mkdirSync(dirname(join(dir, rel)), { recursive: true });
-    copyFileSync(join(root, rel), join(dir, rel));
+    if (statSync(join(root, rel)).isDirectory()) cpSync(join(root, rel), join(dir, rel), { recursive: true });
+    else copyFileSync(join(root, rel), join(dir, rel));
   }
 }
 
