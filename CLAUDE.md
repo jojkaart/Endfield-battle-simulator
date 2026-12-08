@@ -1342,8 +1342,14 @@ complex to verify"):
   reading measure's kept records, `resources|decisions|gates --all
   --kept-from <ref>`, goes by the logs it would still replay, as the CLI:
   viewlock.ts viewLockKind `left`), with
-  progress to a new file per run, then wait with Monitor on
+  progress to a new file per run; its own completion notice wakes you
+  (a locked job's queue outlives Monitor's 30 min); a run whose notice
+  you won't get (started before a summary, inside another job): `node
+  scripts/runstate.ts wait scratch/x.log <job>` in background mode, 2 h
+  limit, its end the wake-up (exit 75: its limit, start it again;
+  docs/design/tests.md "The waiting rule"); Monitor on
   `until grep -q '^EFSIM-DONE <job> ' scratch/x.log; do sleep 15; done`
+  only for a wait sure to end within 30 min,
   with the job's own name (snapshots, premerge, measure, verify-at, bench end with
   `EFSIM-DONE <job> pass|fail|killed` on stdout, with-lock `EFSIM-DONE
   <--name> exit <n>` on stderr, so a redirected stdout keeps only the
@@ -1357,7 +1363,9 @@ complex to verify"):
   test lock (measure too) runs this way from the start, with the 2 h limit:
   the queue's wait counts against it ([limits](docs/design/tests.md#measuring-a-change));
   a zmdlogs view replaying `--all` or more than ten fixtures takes the
-  lock itself (viewlock.ts): the same background mode; a cached view
+  lock itself (viewlock.ts): the same background mode, the view a new
+  process when its turn comes, so a fix made meanwhile reaches it with
+  no requeue (with-lock around it: one ticket); a cached view
   over `--all` or several fixtures says its replays' minutes first, and
   the guard refuses one over 2 min in the foreground.
   measure and team-ab fix the code when queued: keep editing meanwhile;
@@ -1416,7 +1424,10 @@ complex to verify"):
   base's profiles kept by commit tree and command, `--fresh`); a
   speed lead's files: `node scripts/lead-files.ts --profile
   scratch/profile/<time> --split …`. A
-  behaviour-preserving change to the rule driver or the timeline: `node
+  behaviour-preserving change to the rule driver or the timeline: per
+  step `node scripts/probes/planning/rule-runs.ts --team <name> --seeds 4
+  --quiet` outside the lock (seconds a team, the digests against the
+  base's), and at the end `node
   scripts/with-lock.ts --kind single --at worktree node
   scripts/probes/planning/rule-runs.ts --base <base> --all --zero
   --quiet` (both sides, every "all" digest side by side, and playRules'
