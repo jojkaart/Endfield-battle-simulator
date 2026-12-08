@@ -944,6 +944,15 @@ A kit trigger on the `pickup` event (`{ "event": "pickup", "entity":
 check's replay, where the log shows what it gives (choices.ts
 `loggedPickups`); a simulation never does.
 
+A heal that reaches whom it reaches (a soundwave's path) is a `choose`
+between an option healing the team, one healing the controlled operator
+and one healing nobody, under a kit assumption with the logs' shares
+(liino-soundwave-reach, round 61); on a ticking buff whose ticks the
+log records (`ticksLoggedAs`) the log check takes each tick's option
+from the listing of a game buff the healer's heals give (choices.ts
+reachChoices: Liino's Medicant layers, one listed `since` each); a log
+listing none rolls, as a simulation does.
+
 A reading that changes one action of a trigger gives that action its own
 `reading` (TriggerAction.reading; under another reading it is skipped,
 the others keep their places), not a duplicated trigger; an action that

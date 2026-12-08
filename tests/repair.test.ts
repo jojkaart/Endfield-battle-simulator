@@ -76,7 +76,7 @@ describe("efsim repair", () => {
     expect(againstRepair(data, scenario, there.starts)).toMatchObject({ index: failing - 1, to: 780, from: 758 });
     const out = join(dir, "fixed.scenario.json");
     const report = repairScenario(data, file, { out, against: { ref: "there", starts: there.starts } });
-    expect(report).toMatch(/repaired against there: one step set to its start there; total 4,332,014\./);
+    expect(report).toMatch(/repaired against there: one step set to its start there; total 4,274,237\./);
     expect(report).toMatch(/ {2}set {5}step \d+ \(Perlica chr_0004_pelica_combo_skill at 25 s\) → at 26 s \(here it started at 25\.2667 s\)$/m);
     expect(simulate(data, readScenario(out)).total).toBeCloseTo(simulate(data, readScenario(zero)).total, 3);
     // No start there that plays: the usual repair, said so.
@@ -131,8 +131,8 @@ describe("efsim repair", () => {
     writeFileSync(siFile, noPriority.replace(/"([a-z0-9-]+\.json)"/g, (_m, f: string) => JSON.stringify(join(ROOT, "examples", f))));
     const siOut = join(dir, "si-prioritized.scenario.json");
     const siView = priorityView(data, siFile, { out: siOut });
-    expect(siView).toMatch(/^ {2}Si > Gilberta > Laevatain > Liino: 2,658,064$/m);
-    expect(siView).toMatch(/Wrote .* with comboPriority \["chr_0036_jsspsi","chr_0013_aglina","chr_0016_laevat","chr_0035_liino"\]; it plays: total 2,658,064\./);
+    expect(siView).toMatch(/^ {2}Si > Gilberta > Laevatain > Liino: 2,638,682$/m);
+    expect(siView).toMatch(/Wrote .* with comboPriority \["chr_0036_jsspsi","chr_0013_aglina","chr_0016_laevat","chr_0035_liino"\]; it plays: total 2,638,682\./);
     expect(simulate(data, readScenario(siOut)).total).toBeCloseTo(simulate(data, readScenario(si)).total, 3);
   });
 

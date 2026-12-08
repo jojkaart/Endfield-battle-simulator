@@ -9,7 +9,7 @@
 // giftbox's Yummy Dessert, a heal: no landing); an option that only gains a stack (Purrchena's ult_rolls: box_num) by
 // how many landings of the hits that stack gates the log shows (her Ambassador's Specials, `ult_red` at least k).
 
-import { allActions, computeStats, effectiveKit, FPS, type ChooseOption, type GameData, type KitHit, type KitTrigger, type Predicate, type TriggerAction } from "@efsim/engine";
+import { allActions, computeStats, effectiveKit, FPS, type ChooseOption, type GameData, type KitHit, type KitTrigger, type OperatorKit, type Predicate, type TriggerAction } from "@efsim/engine";
 import type { LogFixture } from "./zmdlogs.ts";
 import type { ReplayEventStep } from "./replaysteps.ts";
 import { cooldownMs } from "./logcasts.ts";
@@ -75,6 +75,10 @@ export function loggedChoices(data: GameData, fx: LogFixture): LoggedChoice[] {
     if (!kit) continue;
     const panel = computeStats(data, build);
     for (const t of kit.triggers) {
+      if (t.on.event === "buffTick") {
+        out.push(...reachChoices(fx, build.operator, kit, t));
+        continue;
+      }
       if (t.on.event !== "cast" || !t.on.skills?.length) continue;
       const chooses = choosesOf(t);
       if (chooses.length === 0) continue;
@@ -148,6 +152,57 @@ export function loggedChoices(data: GameData, fx: LogFixture): LoggedChoice[] {
         });
       });
     }
+  }
+  return out;
+}
+
+// Round 61 (Liino; kit assumption liino-soundwave-reach): a ticking kit buff whose ticks the log records as cast events
+// (KitBuff.ticksLoggedAs: her Vocalist Stance's soundwaves) and whose tick trigger's `choose` picks whom a heal reaches
+// (an option healing the team, one healing the controlled operator, one healing nobody). The heal shows where a heal of
+// the owner's gives the healed teammate a game buff (an owner's trigger on `heal` buffing its eventSubject: her weapon's
+// Medicant, a listed layer with its own `since`): per tick, each teammate whose hits would show a layer (a hit up to
+// REACH_SEEN_MS after it) gained one or not, a `since` within REACH_FLIGHT_MS of the tick. Two or more gained: the team
+// option; one: the controlled one; none: nobody. A tick no teammate would show stays rolled.
+
+/** How far after a tick its heal's buff may start (ms): the soundwave's flight (scripts/probes/liino/soundwave-reach.ts: 95% within 1 s). */
+const REACH_FLIGHT_MS = 1500;
+/** How long after a tick a teammate's hit still shows a layer it gained (ms; Medicant's layers last 20 s). */
+const REACH_SEEN_MS = 15000;
+/** How far from the logged tick (frames) the replay's tick may be: under half her ticks' least logged gap, 3.0 s. */
+const REACH_SLACK_FRAMES = 40;
+
+function reachChoices(fx: LogFixture, owner: string, kit: OperatorKit, t: KitTrigger): LoggedChoice[] {
+  if (t.on.event !== "buffTick") return [];
+  const tickBuff = t.on.buff;
+  const loggedAs = kit.buffs.find((b) => b.id === tickBuff)?.ticksLoggedAs;
+  if (!loggedAs) return [];
+  const reachOf = (o: ChooseOption): "team" | "controlled" | "none" | undefined => {
+    const targets = new Set(allActions(o.do).flatMap((a) => (a.kind === "heal" ? [a.target] : [])));
+    return targets.size === 0 ? "none" : targets.size === 1 && (targets.has("team") || targets.has("controlled")) ? ([...targets][0] as "team" | "controlled") : undefined;
+  };
+  const chooses = choosesOf(t).flatMap((ch) => {
+    const reach = ch.options.map(reachOf);
+    const at = (r: string) => reach.indexOf(r as "team");
+    return at("team") >= 0 && at("controlled") >= 0 && at("none") >= 0 ? [{ place: ch.place, team: at("team"), controlled: at("controlled"), none: at("none") }] : [];
+  });
+  if (chooses.length === 0) return [];
+  // The game buffs the owner's heals give the healed operator.
+  const shown = new Set(kit.triggers.flatMap((h) => (h.on.event === "heal" ? allActions(h.do).flatMap((a) => (a.kind === "buff" && a.to === "eventSubject" ? [kit.buffs.find((b) => b.id === a.buff)?.gameBuff ?? ""] : [])) : [])).filter((g) => g !== ""));
+  if (shown.size === 0) return [];
+  const teammates = fx.team.map((m) => m.operator).filter((o) => o !== owner);
+  const sinces = new Map(teammates.map((o) => [o, fx.hits.filter((h) => h.operator === o).flatMap((h) => h.effects.filter((e) => shown.has(e.buff) && e.since !== undefined).map((e) => e.since as number))]));
+  // A log that lists none of them (1d9198480e75: none of her buffs) shows nothing.
+  if (![...sinces.values()].some((s) => s.length > 0)) return [];
+  const out: LoggedChoice[] = [];
+  for (const c of fx.casts ?? []) {
+    if (c.operator !== owner || c.skill !== loggedAs) continue;
+    const seen = teammates.filter((o) => (sinces.get(o) ?? []).some((s) => s >= c.t - 50 && s <= c.t + REACH_FLIGHT_MS) || fx.hits.some((h) => h.operator === o && h.t > c.t + REACH_FLIGHT_MS && h.t < c.t + REACH_SEEN_MS));
+    if (seen.length === 0) continue;
+    const gained = seen.filter((o) => (sinces.get(o) ?? []).some((s) => s >= c.t - 50 && s <= c.t + REACH_FLIGHT_MS)).length;
+    // One teammate seen and reached: the team's heal or the controlled one's alike.
+    if (gained === 1 && seen.length === 1) continue;
+    const frame = Math.round((c.t * FPS) / 1000);
+    for (const ch of chooses) out.push({ owner, trigger: t.id, place: ch.place, from: frame - REACH_SLACK_FRAMES, to: frame + REACH_SLACK_FRAMES, option: gained >= 2 ? ch.team : gained === 1 ? ch.controlled : ch.none });
   }
   return out;
 }

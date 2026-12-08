@@ -48,10 +48,10 @@ compared with the engine's.
 
 | Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
 |---|---|---|---|---|
-| Development (debugged against) | 100 | 95.7% | 1.1% | 97 |
-| … kit fights | 52 | 96.8% | 1.0% | 51 |
-| … stage fights | 42 | 94.3% | 0.9% | 42 |
-| … several enemies under one id | 6 | 92.9% | 3.5% | 4 |
+| Development (debugged against) | 100 | 95.5% | 1.1% | 97 |
+| … kit fights | 52 | 96.6% | 1.0% | 51 |
+| … stage fights | 42 | 94.4% | 0.9% | 42 |
+| … several enemies under one id | 6 | 92.9% | 3.8% | 4 |
 | Hold-out (only ever measured) | 29 | 88.4% | 2.5% | 25 |
 | … kit fights | 15 | 95.4% | 1.5% | 14 |
 | … stage fights | 14 | 83.7% | 3.5% | 11 |

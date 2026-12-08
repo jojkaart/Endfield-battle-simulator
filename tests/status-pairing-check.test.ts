@@ -22,11 +22,14 @@ function pairOf(id: string, t: number, reading: string, assume: Record<string, s
 
 describe("status-pairing check", () => {
   // 1d91: Arcane's Nature burst at 50.47 s in the replay, before her combo's Tactical Doubles Susceptibility (the
-  // touch at 50.60 s); the game's at 51.02 s lists it (since 50.50 s): ×1.095, 17 frames apart.
+  // touch at 50.60 s); the game's at 51.02 s lists it (since 50.50 s): ×1.095, 17 frames apart. Under
+  // liino-soundwave-reach `team` (the reading the case was found under): 1d91 lists none of Liino's buffs, so under the
+  // default `logged` her ticks roll and the replay's clocks there move.
   it("pairs 1d91's 51.02 s burst with the replay's 50.47 s one, read at the logged frame", () => {
-    const old = pairOf("1d91", 51024, "assignment");
+    const team = { "liino-soundwave-reach": "team" };
+    const old = pairOf("1d91", 51024, "assignment", team);
     expect(old.frame).toBeNull();
-    const now = pairOf("1d91", 51024, "check");
+    const now = pairOf("1d91", 51024, "check", team);
     expect(now.frame).toBe(1514);
     expect(now.read).not.toBeNull();
     expect(now.verdict).toBe("plain");

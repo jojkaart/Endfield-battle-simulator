@@ -8,18 +8,22 @@ import { logBuffReplay, readLogFixture, replayView } from "@efsim/logs";
 import { ROOT } from "../logverdicts.ts";
 
 const data = loadGameData();
+// The readings these cases were found under: since round 61 (kit assumption liino-soundwave-reach `logged`) the
+// replay's Medicant layers follow the listing's, and those clocks place hidden holds of their own in 4d60 (one frame
+// before Zhuang Fangyi's 10.00 s combo slow-down; 210 frames inside the 27.38–37.00 s stretch under pause-holds `away`).
+const TEAM = { "liino-soundwave-reach": "team" };
 
 describe("the replay's record", () => {
 
   it("traces an enemy status by applier, a moved application read as a hold, without changing the replay", () => {
     const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-4d60e7fe92c2.json"));
-    const plain = logBuffReplay(data, fx).replay;
-    const traced = logBuffReplay(data, fx, undefined, { trace: ["status:electrification"] }).replay;
+    const plain = logBuffReplay(data, fx, { assume: TEAM }).replay;
+    const traced = logBuffReplay(data, fx, { assume: TEAM, trace: ["status:electrification"] }).replay;
     expect(traced.hits.map((h) => h.damage)).toEqual(plain.hits.map((h) => h.damage));
     // Perlica's Electrification from 4.67 s, held by Zhuang Fangyi's combo slow-down at 10.00 s: its application moves.
     const held = traced.statusTraces.find((x) => x.status === "electrification" && x.operator === "chr_0004_pelica" && x.from !== null && x.to !== null && x.to.appliedAt !== x.from.appliedAt);
     expect(held?.step).toMatch(/^cast /);
-    const text = replayView(data, fx, { trace: ["status:electrification"], from: 4000, to: 11000 });
+    const text = replayView(data, fx, { trace: ["status:electrification"], from: 4000, to: 11000, assume: TEAM });
     expect(text).toMatch(/TRACE {2}status:electrification by Perlica: none → level 1 applied \d+\.\d\d expiry \d+\.\d\d at cast /);
     expect(text).toMatch(/\(application moved \+\d+ frames: a hold, not a reapplication\)/);
     expect(text).toMatch(/LANE {3}status:electrification by Perlica: the log's run since 4\.67, listed to \d+\.\d\d/);
@@ -31,7 +35,7 @@ describe("the replay's record", () => {
     // 37.00 s, and her battle skill at 42.98 s strikes 6 times, as logged (3 without the pause).
     const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-4d60e7fe92c2.json"));
     const strikes = (assume?: Record<string, string>) => {
-      const { replay } = logBuffReplay(data, fx, assume ? { assume } : {});
+      const { replay } = logBuffReplay(data, fx, { assume: { ...TEAM, ...assume } });
       const inStretch = (replay.hiddenHolds?.holds ?? []).filter((h) => h.frame >= 821 && h.frame <= 1110).reduce((t, h) => t + h.frames, 0);
       const n = replay.hits.filter((h) => h.operator === "chr_0030_zhuangfy" && /^(strike|final)_/.test(h.hitId) && h.frame >= 1289 && h.frame < 1400).length;
       return { inStretch, n };
