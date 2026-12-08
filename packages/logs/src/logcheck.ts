@@ -48,7 +48,7 @@ import { engineCheck, engineReadings, fightTotals, logDifferences, replayTargets
 import { statusesPerTarget, type TargetAssignment } from "./targets.ts";
 import { boundarySubsets, buffFile, collapseRepeats, isCorrosionBuff, kitBuffSource, kitStackCaps, logModifiers, teamPanels, withoutOwnFood, type HitCategory, type StackCap } from "./logeffects.ts";
 import { placeHits, type LoggedCast, type Placement } from "./logcasts.ts";
-import { memoized } from "./replaymemo.ts";
+import { memoized, readingsPart } from "./replaymemo.ts";
 import { rampBounds, rampSteps, type RampStep } from "./rampsteps.ts";
 import { isRecordedBurst, recordedBurst, type RecordedBurstReading } from "./recordedburst.ts";
 import { checkReactions } from "./reactioncheck.ts";
@@ -770,8 +770,8 @@ export function logBuffReplay(data: GameData, fx: LogFixture, placementOrOpts?: 
   if (withCurveReading(data, opts.assume) !== data) throw new Error(`logBuffReplay under combo-curve ${opts.assume && "combo-curve" in opts.assume ? readingOf(opts.assume, "combo-curve") : "(the default)"}: the game data is under another of its readings, so the placement and the replay would read two curves; pass withCurveReading(data, assume) (@efsim/engine), and a placement made from it`);
   const placement = placementOrOpts ?? placeHits(data, fx, opts.assume);
   // The test suites' memo (replaymemo.ts, round 57; off elsewhere): the same replay of a placement the memo made, under
-  // the same readings, with no trace or probe.
-  if (opts.trace === undefined && opts.probe === undefined) return memoized("logBuffReplay", data, fx, [opts.assume ?? null], [placement], () => replayOfPlacement(data, fx, placement, opts));
+  // the same readings (none and `{}` alike, round 65: readingsPart), with no trace or probe.
+  if (opts.trace === undefined && opts.probe === undefined) return memoized("logBuffReplay", data, fx, [readingsPart(opts.assume)], [placement], () => replayOfPlacement(data, fx, placement, opts));
   return replayOfPlacement(data, fx, placement, opts);
 }
 
