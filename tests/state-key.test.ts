@@ -8,7 +8,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { advance, createContext, init, stateKey, type TimelineState } from "@efsim/engine";
+import { advance, createContext, init, stateKey, windowKeyPart, WINDOW_RECORD_FIELDS, type TimelineState } from "@efsim/engine";
+import { windowOf } from "./helpers/state.ts";
 import { readScenario } from "../packages/cli/src/simulate.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -47,5 +48,11 @@ describe("timeline/statekey.ts STATE_KEY", () => {
     const recorded: TimelineState = { ...st, comboWindow: { a: { ...window, by: "t", event: { type: "status", kind: "inflicted", what: "heat", operator: "x" }, forced: true } } };
     expect(stateKey(ctx, recorded)).toBe(stateKey(ctx, plain));
     expect(stateKey(ctx, { ...st, comboWindow: { a: { ...window, count: 2 } } })).not.toBe(stateKey(ctx, plain));
+    // Round 62 (the round-60-records-paperwork report point 2): the omission is one export, the tests' windowOf too.
+    const all = { ...window, source: { kind: "infliction", element: "cryst" } as const, pressed: true as const, by: "t", event: { type: "status", kind: "inflicted", what: "heat", operator: "x" } as const, forced: true as const };
+    expect(windowKeyPart(all)).toEqual({ ...window, source: { kind: "infliction", element: "cryst" }, pressed: true });
+    expect(Object.keys(all).filter((k) => !(k in windowKeyPart(all))).sort()).toEqual([...WINDOW_RECORD_FIELDS].sort());
+    expect(windowOf(recorded, "a")).toEqual(window);
+    expect(windowOf(recorded, "b")).toBeUndefined();
   });
 });

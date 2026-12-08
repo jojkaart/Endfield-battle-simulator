@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { SP, createContext, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { playRotation } from "./helpers/rotation.ts";
+import { windowOf } from "./helpers/state.ts";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -145,7 +146,9 @@ describe("Arclight's kit", () => {
     const at = s.reactions.find((r) => r.kind === "statusConsumed")?.frame ?? NaN;
     expect(at).toBe(188);
     expect(fired(s, "combo_on_consumed")).toBe(1);
-    expect(s.comboWindow[A]).toEqual({ from: 188, until: 368, count: 1, by: "combo_on_consumed", event: expect.objectContaining({ type: "status", kind: "statusConsumed" }) });
+    // The window's timing exactly (windowOf: its record fields aside), its opener's record by field.
+    expect(windowOf(s, A)).toEqual({ from: 188, until: 368, count: 1 });
+    expect(s.comboWindow[A]).toMatchObject({ by: "combo_on_consumed", event: expect.objectContaining({ type: "status", kind: "statusConsumed" }) });
     const shut = run({ ...example, options: { ...example.options, assume: { ...example.options.assume, "combo-window-cooldown": "shut" } } });
     // Under `shut` the consumption opens none: the window is the one the combo at 117 ran in (combo-window-press
     // `kept`, the default since round 49: open to its end, its count used).
