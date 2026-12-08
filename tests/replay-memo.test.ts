@@ -136,6 +136,11 @@ describe("the replay memo", () => {
       expect(text).toMatch(/tests\/replay-memo\.test\.ts: 5 call\(s\), 4 made, 1 hit\(s\), 1 repeat\(s\) \(2\.0 s\)/);
       expect(text).toContain("(the hold-out logs, summed): 2 made");
       expect(text).not.toContain("zmdlogs-other");
+      // Round 65: logBuffReplay by fixture alone, its parts aside (a re-made placement's id): again in a worker, across.
+      const replay = (pid: number, parts: string, ms: number): ReplayCall => ({ pid, file: "tests/a.test.ts", kind: "logBuffReplay", fixture: "zmdlogs-test", parts, outcome: "miss", ms });
+      expect(replaysReport([replay(1, "a", 3000), replay(1, "b", 2000), replay(2, "c", 4000)], new Set())).toContain(
+        "made again in the same worker 2.0 s; its first replay made in more than one worker, all but the longest 3.0 s",
+      );
     } finally {
       if (before === undefined) delete process.env["EFSIM_REPLAY_LOG"];
       else process.env["EFSIM_REPLAY_LOG"] = before;

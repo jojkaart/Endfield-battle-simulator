@@ -24,7 +24,10 @@
 //                                                          per test file its calls, the replays made, the repeats (made
 //                                                          again in the same worker: the memo off, evicted or not
 //                                                          memoizable) and their seconds; then the fixtures by seconds,
-//                                                          the hold-outs one summed line, never an id
+//                                                          the hold-outs one summed line, never an id; and (round 65)
+//                                                          two sums by fixture alone: a logBuffReplay made again in the
+//                                                          same worker (a re-made placement's id hides it above) and a
+//                                                          first replay made in more than one worker
 //        node scripts/test-times.ts --reviewed [--minutes test=<m>,logs=<m>] [--note <text>]   a review done: today's
 //                                                          date and each suite's current median (or the minutes
 //                                                          given: a review that cut the suites, its runs after the
@@ -236,6 +239,12 @@ export interface ReplayCall {
  * `--replays`' report: per test file (by the seconds of the replays it made) its calls, made (a miss or the memo off),
  * memo hits, repeats (a made call whose kind, fixture and readings that worker had made before) and seconds; then the
  * fixtures by seconds. A fixture in `holdouts` (or logged as "holdout") is never named: the hold-outs are one line, a sum.
+ *
+ * Round 65 (the suites' time): a logBuffReplay's parts name its placement by a per-process object id, so a replay made
+ * again under a re-made placement (the memo had evicted the first) or in another worker is no repeat above: two more
+ * sums, by fixture alone (any readings, an upper bound), say what those cost: a fixture's logBuffReplay made again in
+ * the same worker, and its first replay made in more than one worker (all but the longest: what one worker per
+ * fixture would have saved). Sums only: no fixture is named there.
  */
 export function replaysReport(calls: readonly ReplayCall[], holdouts: ReadonlySet<string>, top = 25): string {
   const byFile = new Map<string, { calls: number; made: number; hits: number; repeats: number; repeatMs: number; ms: number }>();
@@ -243,6 +252,10 @@ export function replaysReport(calls: readonly ReplayCall[], holdouts: ReadonlySe
   const seen = new Set<string>();
   let totalMs = 0;
   let repeatMs = 0;
+  // logBuffReplay by fixture alone: made again in the same worker, and each worker's first replay of it.
+  const replayedIn = new Set<string>();
+  let againMs = 0;
+  const firsts = new Map<string, number[]>();
   for (const c of calls) {
     const fixture = c.fixture === "holdout" || holdouts.has(c.fixture) ? "(the hold-out logs, summed)" : c.fixture;
     const f = byFile.get(c.file || "(outside a test)") ?? { calls: 0, made: 0, hits: 0, repeats: 0, repeatMs: 0, ms: 0 };
@@ -265,12 +278,23 @@ export function replaysReport(calls: readonly ReplayCall[], holdouts: ReadonlySe
     byFixture.set(fixture, x);
     x.made++;
     x.ms += c.ms;
+    if (c.kind === "logBuffReplay" && c.fixture !== "holdout") {
+      const inWorker = `${c.pid}\0${c.fixture}`;
+      if (replayedIn.has(inWorker)) againMs += c.ms;
+      else {
+        replayedIn.add(inWorker);
+        firsts.set(c.fixture, [...(firsts.get(c.fixture) ?? []), c.ms]);
+      }
+    }
   }
+  let acrossMs = 0;
+  for (const ms of firsts.values()) acrossMs += ms.reduce((a, b) => a + b, 0) - Math.max(...ms);
   const s = (ms: number) => `${(ms / 1000).toFixed(1).padStart(7)} s`;
   const files = [...byFile].sort((a, b) => b[1].ms - a[1].ms);
   const fixtures = [...byFixture].sort((a, b) => b[1].ms - a[1].ms);
   return [
     `replays: ${calls.length} call(s), ${calls.filter((c) => c.outcome !== "hit").length} made in ${(totalMs / 1000).toFixed(1)} s, ${calls.filter((c) => c.outcome === "hit").length} memo hit(s); repeats (made again in the same worker) ${(repeatMs / 1000).toFixed(1)} s`,
+    `a fixture's logBuffReplay by fixture alone (any readings or placement): made again in the same worker ${(againMs / 1000).toFixed(1)} s; its first replay made in more than one worker, all but the longest ${(acrossMs / 1000).toFixed(1)} s`,
     "per test file (seconds made; calls, made, hits, repeats and their seconds):",
     ...files.slice(0, top).map(([name, f]) => `  ${s(f.ms)}  ${name}: ${f.calls} call(s), ${f.made} made, ${f.hits} hit(s), ${f.repeats} repeat(s)${f.repeats ? ` (${(f.repeatMs / 1000).toFixed(1)} s)` : ""}`),
     ...(files.length > top ? [`  … ${files.length - top} more file(s) (--top)`] : []),
