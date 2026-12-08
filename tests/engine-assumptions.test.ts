@@ -7,7 +7,7 @@ import { advance, allAssumptions, apply, COMBO_CURVE, COMBO_CURVES, createContex
 import { loadGameData } from "@efsim/data";
 import { parseAssume } from "../packages/cli/src/assume.ts";
 import { assumptionNotes, assumptionSection, cheapestReaders } from "../packages/cli/src/commands/assumptions.ts";
-import { registryChecks } from "../scripts/lint-changed.ts";
+import { registryChecks } from "../scripts/registry-checks.ts";
 
 const data = loadGameData();
 const read = (f: string) => JSON.parse(readFileSync(new URL(`../examples/${f}`, import.meta.url), "utf8")) as Build;
@@ -124,6 +124,12 @@ describe("the engine's assumptions", () => {
     expect(registryChecks(["packages/logs/src/recordview.ts"], [], exact).map((x) => x.test)).toContain("tests/landing-value-readers.test.ts");
     expect(registryChecks(["packages/logs/src/views.ts"], [], exact).map((x) => x.test)).not.toContain("tests/landing-value-readers.test.ts");
     expect(registryChecks(["packages/engine/src/core.ts"], [], () => ["l.exact"]).map((x) => x.test)).not.toContain("tests/landing-value-readers.test.ts");
+    // Round 66 (the round-65-test-time-friction report point 3): a test file the kit assumptions' index cites by path.
+    const doc = (f: string) => (f === "docs/design/assumptions.md" ? "| typhoeus-combo-kept | … | tests/buffreplay-typhoeus-signs.test.ts |" : undefined);
+    const index = (changed: string[]) => registryChecks(changed, [], () => [], doc).filter((x) => x.names === "index every kit assumption").length;
+    expect(index(["tests/buffreplay-typhoeus-signs.test.ts"])).toBe(1);
+    expect(index(["tests/buffreplay-typhoeus.test.ts"])).toBe(0);
+    expect(index(["tests/buffreplay-typhoeus-signs.test.ts", "packages/data/kits/operators/x.json"])).toBe(1);
     const [blob] = registryChecks(["scripts/measure-worker.ts"]).filter((x) => x.test === "tests/answer-cache.test.ts");
     expect(new RegExp(blob?.names ?? "^$").test("knows the measure worker's text: a change to it decides ANSWER_FORMAT (scripts/measure-format.ts)")).toBe(true);
   });

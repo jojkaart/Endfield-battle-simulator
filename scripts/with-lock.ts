@@ -52,7 +52,8 @@
 //                        as a short job in the side lane, beside a long job; a first run (no record) or a longer one
 //                        stays a single job. Several such jobs at once then take turns in the side lane: --expect 15
 //                        keeps a batch of them side by side in the main lane
-//        --expect <min>  the job's expected minutes: its ticket's estimate, and a single job's lane (above)
+//        --expect <min>  the job's expected minutes: its ticket's estimate, over the median of its label's recorded runs
+//                        (round 66: Ticket.declared), and a single job's lane (above)
 //        --workers <n>   a job of n threads (a probe's --workers n, a search with workers): a single-threaded job that
 //                        takes n of the single slots, so other single-threaded jobs fill the cores left beside it (round
 //                        42, the round-41-si-record report point 2: a `--workers 3` probe wrapped as a plain job held
@@ -436,7 +437,7 @@ async function main(argv: string[]): Promise<number> {
   }
   const start = performance.now();
   const before = load();
-  const status = await runLockedAsync(argv, { kind: lockKind, who: `with-lock ${name}`, cwd: copy?.dir ?? process.cwd(), exclusive, done: name, doneTo: "stderr", ...(workers !== undefined && lockKind === "single" ? { workers } : {}), ...(expected !== undefined ? { expected } : {}) });
+  const status = await runLockedAsync(argv, { kind: lockKind, who: `with-lock ${name}`, cwd: copy?.dir ?? process.cwd(), exclusive, done: name, doneTo: "stderr", ...(workers !== undefined && lockKind === "single" ? { workers } : {}), ...(expected !== undefined ? { expected, declared: expect !== undefined } : {}) });
   process.stderr.write(`with-lock: ${argv.join(" ")}: exit ${status} after ${((performance.now() - start) / 1000).toFixed(0)} s (load ${before} → ${load()})\n`);
   process.stderr.write(`EFSIM-DONE ${name} exit ${status}\n`);
   return status;

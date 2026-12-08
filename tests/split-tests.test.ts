@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { respecified, rewritePaths } from "../scripts/split-module.ts";
-import { splitTests, testCount } from "../scripts/split-tests.ts";
+import { citationsOf, smokeWarning, splitTests, testCount } from "../scripts/split-tests.ts";
 import { ROOT } from "./logverdicts.ts";
 
 const SOURCE = [
@@ -133,5 +133,30 @@ describe("split-tests, the command", () => {
     const again = spawnSync(process.execPath, [join(ROOT, "scripts", "split-tests.ts"), src, "--to", join(dir, "slow", "x-slow.test.ts"), "stays here"], { cwd: ROOT, encoding: "utf8" });
     expect(again.status).toBe(1);
     expect(again.stderr).toMatch(/exists: name a new file/);
+  });
+});
+
+// Round 66 (the round-65-test-time-friction report points 3 and 4): the registries citing the source by path, and smoke.
+describe("what a split leaves behind", () => {
+  it("lists the lines citing the source by name, each with the registry tests naming the citing file", () => {
+    const grep = [
+      "docs/design/assumptions.md:12:- `typhoeus-combo-kept`: chr_0034_typhoea.json; tests/buffreplay-typhoeus.test.ts.",
+      "docs/design/assumptions.md:13:- `x`: tests/buffreplay-typhoeus-signs.test.ts.",
+      "tests/buffreplay-typhoeus.test.ts:4:// itself",
+      "tests/buffreplay-typhoeus-volleys.test.ts:2:// split from buffreplay-typhoeus.test.ts",
+      "scripts/x.ts:9:// tests/buffreplay-typhoeus.test.ts",
+    ];
+    const read = (f: string) => (f === "docs/design/assumptions.md" ? grep.join("\n") : undefined);
+    const cites = citationsOf("tests/buffreplay-typhoeus.test.ts", ["tests/buffreplay-typhoeus-volleys.test.ts"], grep, read);
+    expect(cites.map((c) => `${c.file}:${c.line}`)).toEqual(["docs/design/assumptions.md:12", "scripts/x.ts:9"]);
+    expect(cites[0]?.checkedBy).toContain('tests/engine-assumptions.test.ts -t "index every kit assumption"');
+    expect(cites[1]?.checkedBy).toEqual([]);
+  });
+
+  it("warns when the moved tests leave smoke's set", () => {
+    expect(smokeWarning("tests/kit-liino.test.ts", "tests/slow/kit-liino-logs.test.ts")).toMatch(/leave a plain smoke .*SMOKE_FILES/);
+    expect(smokeWarning("tests/search-loop.test.ts", "tests/slow/search-loop-cli.test.ts")).toMatch(/SMOKE_SLOW_PLAIN's -t filter/);
+    expect(smokeWarning("tests/kit-liino.test.ts", "tests/kit-liino-combo.test.ts")).toBeNull();
+    expect(smokeWarning("tests/views.test.ts", "tests/slow/views-logs.test.ts")).toBeNull();
   });
 });

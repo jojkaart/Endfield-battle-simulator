@@ -1,5 +1,9 @@
 // scripts/journal.ts: entry files, the built journal and index, and adopting entries written the old way (CLAUDE.md
 // "Journal and roadmap"). Whether the committed docs/journal.md is up to date is `npm run journal:check`.
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   adoptPlan,
@@ -17,6 +21,7 @@ import {
 } from "../scripts/journal.ts";
 import { journalTouched } from "../scripts/merge.ts";
 
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const entry = (file: string, heading: string, body = "Text.") => parseEntry(file, `${heading}\n\n${body}\n`);
 
 describe("journal entries", () => {
@@ -46,6 +51,17 @@ describe("journal entries", () => {
     expect(slugOf("a ".repeat(50)).length).toBeLessThanOrEqual(60);
     // Round 28: after the numbers other branches and worktrees took that day too.
     expect(newFileName("2026-11-16", "X", es, [9, 3])).toBe("2026-11-16-10-x.md");
+  });
+
+  // Round 66 (the round-64-log-views report point 5): a session that refuses the writing form writes the entry with the
+  // Write tool at the path `new --print-path` names.
+  it("prints the path and first line `new` would write with --print-path, and writes nothing", () => {
+    const r = spawnSync("node", ["scripts/journal.ts", "new", "A printed title: no file", "--print-path"], { cwd: ROOT, encoding: "utf8" });
+    expect(r.status, r.stderr).toBe(0);
+    const [path, heading] = r.stdout.trim().split("\n") as [string, string];
+    expect(path).toMatch(/^docs\/journal\/\d{4}-\d{2}-\d{2}-\d{2,}-a-printed-title-no-file\.md$/);
+    expect(heading).toBe(`## ${path.slice(13, 23)}: A printed title: no file`);
+    expect(existsSync(join(ROOT, path))).toBe(false);
   });
 
   it("renumbers entries sharing a date and number, the merged-into side's keeping theirs (round 28)", () => {

@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { filePassRecords, findPass, GATES, holdKind, locked, missingJournal, namedEstimateMs, preflightProblems, recordPass, REUSED, SHORT_HOLD_MS, slowest, STEPS, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
-import { mainMoved, mainMovedLine } from "../scripts/test-inputs.ts";
-import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, measureMoved, notMeasured, publishStaged, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
+import { mainMoved, mainMovedLine, stopForMain } from "../scripts/test-inputs.ts";
+import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, measureMoved, notMeasured, publishStaged, snapshotsCount, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
 
 const file = (name: string, results: { status: string; failureMessages?: string[] }[], status = results.some((r) => r.status === "failed") ? "failed" : "passed", message = ""): VitestReport["testResults"][number] => ({
   name,
@@ -146,6 +146,31 @@ describe("premerge's preconditions (round 10: from premerge.sh)", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  // Round 66 (the round-64-lint-premerge-friction report point 5): each phase's decision without a queue or a moved main.
+  it("decides at each phase whether main's moved commits stop the run, and what it says", () => {
+    const moved = { behind: 3, code: 2 };
+    expect(stopForMain("premerge", "start", undefined, true)).toEqual({ stop: false });
+    expect(stopForMain("premerge", "start", { behind: 4, code: 0 }, true)).toEqual({ stop: false });
+    const said = stopForMain("snapshots", "start", moved, false, "main", " (at queue time)");
+    expect(said.stop).toBe(false);
+    expect(said.say).toMatch(/^snapshots: main has 2 commit\(s\) .* \(at queue time\)$/);
+    expect(stopForMain("premerge", "start", moved, true, "main")).toEqual({ say: mainMovedLine("premerge", moved), stop: true, why: "premerge: stopped before any work (--stop-if-main-moved): merge main, then run it again", exit: 75 });
+    // While it waits, only a run with --stop-if-main-moved asks, and it gives the wait up saying nothing more.
+    expect(stopForMain("premerge", "waiting", moved, false)).toEqual({ stop: false });
+    const waiting = stopForMain("premerge", "waiting", moved, true);
+    expect(waiting).toMatchObject({ stop: true, exit: 75 });
+    expect(waiting.say).toBeUndefined();
+    expect(waiting.stop && waiting.why).toMatch(/^main has 2 commit\(s\) .*: merge it, then run premerge again$/);
+    expect(stopForMain("snapshots", "waiting", moved, true)).toMatchObject({ why: expect.stringMatching(/: merge it, then queue the run again$/) });
+  });
+
+  // Round 66 (the round-64-measure-identity-friction report point 1): snapshots:update asks the same before it queues,
+  // its own outputs left uncommitted aside.
+  it("leaves snapshots:update's own outputs out of the uncommitted changes its preflight refuses", () => {
+    expect(["tests/snapshots/log-verdicts.json", "docs/accuracy.md", "tests/slow/pending-costs.json"].filter(snapshotsCount)).toEqual([]);
+    expect(["scripts/x.ts", "docs/journal/2026-12-08-01-x.md", "tests/x.test.ts"].every(snapshotsCount)).toBe(true);
   });
 
   it("lists --preflight's refusals, each to fix before anything queues", () => {

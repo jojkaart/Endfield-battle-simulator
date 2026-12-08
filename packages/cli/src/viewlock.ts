@@ -6,7 +6,11 @@
 // view with --workers n > 1 as a long job), with a line saying so and to run it in the background. The views that read
 // the hit-record cache (hits, totals, differences, groups, assumed, boundaries, offsets: seconds when cached) don't,
 // unless --no-cache. EFSIM_NO_TEST_LOCK=1 skips the lock, as everywhere; inside it (EFSIM_TEST_LOCK_HELD=1) nothing
-// waits again.
+// waits again, so `node scripts/with-lock.ts … npm run -s efsim -- zmdlogs <view> --all` is one ticket.
+//
+// The run under the lock is this CLI started again by scripts/testlock.ts when the turn comes (lockedRerun), so it
+// loads the working tree's code then, not at queue time: only the arguments' checks and a kept-records view's
+// `replays` ran on the queue-time code (round 66, the round-65-unaided report point 1; lockedRerunLine says so).
 //
 // Round 50 (the round-49-mismatched-kits report point 4: a foreground `zmdlogs hits --all --json` ran past the Bash
 // tool's 600 s limit, its estimate a stderr line seen only at the end): such a cached view's work is said before its
@@ -79,6 +83,15 @@ export function cachedWorkLine(sub: string, w: { readonly total: number; readonl
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 /**
+ * The line a locked view prints as it queues (round 66, the round-65-unaided report point 1: an agent stopped and
+ * queued a view again three times, an hour of queue each, believing it kept the code it loaded; the run under the lock
+ * is a new process started when the turn comes, so it reads the tree then, and nothing said so).
+ */
+export function lockedRerunLine(kind: "single" | "job", sub: string): string {
+  return `zmdlogs ${sub}: a replay per log, so it takes the test lock as a ${kind === "single" ? "single-threaded" : "long"} job (its estimate below while it waits; EFSIM_NO_TEST_LOCK=1 skips it): run it in the background with its output to a file. The view runs as a new process when its turn comes, reading the working tree then: a fix made while it waits reaches it, no requeue (a tree that doesn't load then fails then; with-lock --at <ref> npm run -s efsim -- zmdlogs ${sub} … pins the code now, one ticket)`;
+}
+
+/**
  * This CLI run again under the lock (scripts/testlock.ts, which waits its turn with heartbeat lines on stderr and runs
  * the command with EFSIM_TEST_LOCK_HELD=1), its output its own; the exit status. Null where the checkout has no
  * scripts/testlock.ts (the run goes on unlocked).
@@ -86,7 +99,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 export async function lockedRerun(kind: "single" | "job", sub: string, argv: readonly string[]): Promise<number | null> {
   const script = join(ROOT, "scripts", "testlock.ts");
   if (!existsSync(script) || process.argv[1] === undefined) return null;
-  process.stderr.write(`zmdlogs ${sub}: a replay per log, so it takes the test lock as a ${kind === "single" ? "single-threaded" : "long"} job (its estimate below while it waits; EFSIM_NO_TEST_LOCK=1 skips it): run it in the background with its output to a file\n`);
+  process.stderr.write(`${lockedRerunLine(kind, sub)}\n`);
   const child = spawn(process.execPath, [script, "--kind", kind, "--who", `zmdlogs ${sub}`, "--label", `zmdlogs ${sub}${argv.includes("--all") ? " --all" : ""}`, "--", process.execPath, process.argv[1], ...argv], { cwd: process.cwd(), stdio: "inherit" });
   return await new Promise<number>((done) => {
     child.on("error", () => done(1));

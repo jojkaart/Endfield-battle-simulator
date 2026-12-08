@@ -44,7 +44,7 @@
 //              (each imported name to the module that declares it), each marked by family, and a line ready to paste
 //              into a brief (round 50, the round-48-views-and-records report point 1: a brief named "the raw and away
 //              view modules", and the work lived in zmdraw.ts, windowsview.ts, screen.ts, measured.ts, casting.ts)
-//   --record state[:<field>] | probe[:<field>]   (repeatable; no terms needed) the files an engine record passes
+//   --record state[:<field>] | probe[:<field>] | scheduled[:<field>] | kept[:<kind>]   (repeatable; no terms needed) the files an engine record passes
 //              through on its way to a view, for a point that adds one (round 52, the round-50-views-records report
 //              point 1: a trigger-refusal record needed ReplayProbe in buffreplay.ts and its reader replayrun.ts, a
 //              window-event record a TimelineState field and its STATE_KEY rule, none of them in the brief, found after
@@ -52,7 +52,10 @@
 //              tests/state-key.test.ts, the replay's record, BuffReplay, the run); `probe`, a ReplayProbe field (its
 //              declaration, its readers, TimelineScenario); `scheduled`, a field of a scheduled item (PendingHit, …)
 //              or of ActiveBuff (its record, its SCHEDULED_KEY or BUFF_KEY rule in timeline/statekey.ts, round 56:
-//              the round-55-laevatain report point 2); each step's file found by its declaration, so a module
+//              the round-55-laevatain report point 2); `kept`, a record kind measure keeps for a view (RECORD_VIEWS,
+//              the CLI's RECORD_MODULES, the worker's recordsOf and its job, WORKER_FILES' blobs, the views reading
+//              kept records; round 66, the round-64-log-views report point 2: five files of three owners, found by a
+//              grep through each layer); each step's file found by its declaration, so a module
 //              move keeps it right. With `:<field>`, the files that name the field now too, and for `state` and
 //              `scheduled` first the files that write it (an assignment's grep, writerPattern, under the timeline and
 //              packages/logs/src; round 62, the round-60-records-paperwork report point 1: a brief named landing.ts
@@ -428,6 +431,8 @@ export interface RecordStep {
   /** Where the readers are looked for (default packages/): the engine's and the logs' code for ReplayProbe (a CLI `probe` is another thing). */
   readonly under?: readonly string[];
   readonly test?: string;
+  /** Printed as examples to follow and left out of the brief's line (the views reading kept records now: a new kind's view is its own). */
+  readonly examples?: true;
 }
 
 /**
@@ -463,6 +468,20 @@ export const RECORD_PATHS: Readonly<Record<string, { readonly about: string; rea
       { what: "the replayed cast's options, where a replay-only field usually starts (ReplayCastOptions)", decl: "export interface ReplayCastOptions\\b" },
     ],
   },
+  // Round 66 (the round-64-log-views report point 2): a kept record kind took five files of three owners, found by
+  // grepping an existing kind through each layer; the brief had left out measured.ts.
+  kept: {
+    about: "a record kind measure keeps in its answers for a view (MeasuredRecords: packages/logs measuredrecords.ts), read back without a replay",
+    steps: [
+      { what: "the kinds and the record type (RECORD_VIEWS, MeasuredRecords; a hold-out's answer has none)", decl: "export const RECORD_VIEWS\\b" },
+      { what: "each kind's module, for --kept-from's check (RECORD_MODULES, a Record of every kind: the typecheck fails there first)", decl: "const RECORD_MODULES\\b" },
+      { what: "the worker's builder of each kind (recordsOf; a builder taking data and a fixture starts with fixtureData, tests/fixture-data.test.ts)", decl: "export function recordsOf\\b", under: ["scripts"] },
+      { what: "the worker's job that writes them into its answers", readers: "\\brecordsOf\\(", under: ["scripts/measure-jobs"] },
+      { what: "the worker files' blobs (WORKER_FILES: `node scripts/answer-cache.ts --worker-blob --write`; tests/answer-cache.test.ts says whether to bump a format)", decl: "export const WORKER_FILES\\b", under: ["scripts"] },
+      { what: "the kept records' tests", test: "tests/measured-records.test.ts" },
+      { what: "the views that read kept records now (measuredRecords; a packages/logs view takes the kept reader as an argument from the CLI: it may not import measuredrecords.ts, tests/answer-cache.test.ts)", readers: "\\bmeasuredRecords\\(", under: ["packages/cli/src/commands"], examples: true },
+    ],
+  },
 };
 
 /**
@@ -476,10 +495,10 @@ export function recordPath(spec: string, grep: (pattern: string, word: boolean, 
   const [kind, name] = spec.split(":", 2) as [string, string | undefined];
   const path = RECORD_PATHS[kind];
   if (!path) throw new Error(`lead-files --record ${spec}: no record kind ${kind} (${Object.keys(RECORD_PATHS).join(", ")})`);
-  const steps = path.steps.map((s) => ({ what: s.what, files: s.test ? [s.test] : s.decl ? grep(s.decl, false) : s.readers ? grep(s.readers, false, s.under) : [] }));
-  const writers = name && kind !== "probe" ? grep(writerPattern(name), false, WRITER_DIRS) : undefined;
+  const steps = path.steps.map((s) => ({ what: s.what, files: s.test ? [s.test] : s.decl ? grep(s.decl, false, s.under) : s.readers ? grep(s.readers, false, s.under) : [] }));
+  const writers = name && (kind === "state" || kind === "scheduled") ? grep(writerPattern(name), false, WRITER_DIRS) : undefined;
   const field = name ? { name, files: grep(name, true), ...(writers ? { writers } : {}) } : undefined;
-  const files = [...new Set([...(writers ?? []), ...steps.flatMap((s) => s.files), ...(field?.files ?? [])])];
+  const files = [...new Set([...(writers ?? []), ...steps.flatMap((s, i) => (path.steps[i]?.examples ? [] : s.files)), ...(field?.files ?? [])])];
   return { about: path.about, steps, ...(field ? { field } : {}), files };
 }
 
@@ -572,7 +591,7 @@ export function checkFilesLine(line: string): string[] {
 
 /** recordPath's grep over this checkout's packages (git grep -l, -E or -w). */
 function packagesGrep(pattern: string, word: boolean, under: readonly string[] = ["packages"]): string[] {
-  const r = spawnSync("git", ["grep", "-l", word ? "-w" : "-E", word ? "-F" : "-e", pattern, "--", ...under], { cwd: ROOT, encoding: "utf8" });
+  const r = spawnSync("git", ["grep", "-l", word ? "-w" : "-E", word ? "-F" : "-e", pattern, "--", ...under, ":!scripts/lead-files.ts"], { cwd: ROOT, encoding: "utf8" });
   return (r.stdout ?? "").split("\n").filter(Boolean).sort();
 }
 

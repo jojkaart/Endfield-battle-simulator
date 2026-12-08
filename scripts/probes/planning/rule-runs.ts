@@ -8,6 +8,12 @@
 // `--all`: every example list, the owner's Kay team's among them. Round 58 (the round-57-speed report point 1: the two
 // sides were built by hand with at-commit, and a with-lock ticket ran the tree's edits as "the base") added `--base`.
 //
+// The quick check per step (round 66, the round-65-speed report point 5: each speed agent wrote its own playRules
+// sum): `node scripts/probes/planning/rule-runs.ts --team <name> --seeds 4 --quiet`, outside the lock, a few seconds
+// per team (estella-si-akekuri-arcane: 2.5 s, 3.9 s CPU, at 62742bc): note each "all" digest at the base once, then
+// compare after each edit. A digest catches a reordering a totals sum hides. The locked `--base` form below is the
+// final proof.
+//
 // Usage: node scripts/probes/planning/rule-runs.ts [--team <name>… | --all] [--seeds n] [--first-seed n] [--seconds s]
 //          [--stepping events|frames] [--zero] [--quiet] [--base <ref>]   (writes nothing)
 //   --base   both sides in one run: the same lists at an at-commit copy of <ref> (this script copied there, at-commit.ts

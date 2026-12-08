@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 350 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 353 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -70,6 +70,106 @@ Problems:
 - Splitting the commits by point took a verify-at snapshot and a
   save/restore script, because the edits for points 1, 3 and 4 shared
   files.
+
+## 2026-12-08: Round 66 B: tests' reach, lint, premerge, edit.ts and measure
+
+**Goal.** Friction round 66, agent B (base 62742bc): twelve tooling points from round 64's and 65's reports and the
+backlog after round 64, behaviour-preserving.
+
+**Done.**
+- edit.ts: inside an `end` block or a created file's block a ``` fence's lines are text (an appended for-the-lead
+  proposal no longer edits CLAUDE.md); the default markers refuse a git conflict marker's shape, and `@@<` / `@@=` /
+  `@@>` blocks take any text (a merge's conflict region as the old text).
+- REGISTRY_CHECKS moved to scripts/registry-checks.ts (split-module.ts), so lint-changed.ts and test-inputs.ts no
+  longer import each other and lint-changed's imports are static. tests/measure-importers.test.ts is registered over
+  scripts/, and unregisteredScan names a test listing scripts/ as it did packages/.
+- test-inputs.ts: a changed declaration picks tests by its code uses (identifiers; a name other than a plain
+  lowercase word also in string literals), comments and prose left out: runstate.ts's `where` named 135 test files
+  (22 by the closure), now 3 (1). A name more than eight files use without importing it is "too common" and picks
+  only its importers. `--chain <test> <source>` gives the import path, and `--related` names a changed file every
+  test reaches: scripts/usage.ts reaches all 364 through vitest.shared.ts → setup-worktree.ts, a real import that
+  every test run evaluates, not the folder read whole.
+- stopForMain: premerge's and snapshots' main-moved decision per phase, one tested function. snapshots:update runs
+  premerge.ts `preflight` before it queues (its own outputs aside) and stops on a problem (`--no-preflight`).
+- split-tests.ts lists the lines citing the source by name with the registry tests naming the citing file, and warns
+  when the moved tests leave smoke's set. A REGISTRY_CHECKS entry may be `citedIn` a file: lint:changed runs the kit
+  assumptions index check for a changed test file docs/design/assumptions.md cites.
+- measure: `--enemy` takes every hold-out whatever its enemy, never reading one (enemyKeys; the lead's decision), and
+  the variant routing reasons are one function (variantRoute) the queue's estimate and the run both call.
+
+**Decisions.** The usage.ts reach is left: cutting it means setup-worktree.ts without its static usage.ts import, or a
+closure that tells an imported module from a script run (a spawned script runs its entry guard). Carried.
+
+**Proposals for the lead.** docs/for-the-lead/round-66-b.md (CLAUDE.md's citation of REGISTRY_CHECKS, `--enemy`, the
+edit.ts markers, snapshots' preflight, split-tests, lint:changed's named tests, `--chain`).
+
+## 2026-12-08: Round 66 friction A: the lock, long runs and runstate
+
+Goal: agent A of friction round 66 (base 62742bc): seven points on the test lock, bench, waiting on
+long runs and runstate.ts, behaviour-preserving (no log or team number moves).
+
+Done:
+- **bench's estimate** (the round-65-speed report point 1, the round-65-test-time report point 1): a
+  locked bench's ticket expects runs × the sum of its commands' recorded medians (testlock.ts
+  commandMs, by shellLabel over every lock kind: `npx vitest run` reads tests:vitest and
+  premerge:vitest), 10 min a run for a command never recorded, said at queue time; `--expect <min>`
+  declares another. A declared estimate (Ticket.declared) wins over the label's history, with-lock
+  `--expect` too. Each bench's label names its variants; `--status` shows its run (`at [b 1/2]`).
+- **A claimed ticket behind the side lane** (the round-65-test-time report point 2): a premerge, test
+  suite or exclusive job waits for the running short job in its waiter, naming it, and only then marks
+  its start (Ticket.running); `--status` says "claimed …, not running yet: waiting for the side lane",
+  the play-forward starts it at the short job's expected end, the history counts from the start.
+- **Ticket.answers** (the round-64-measure-identity report point 5): a measure writes what it computes
+  on its ticket, its commits resolved in its own worktree; coveringPeers reads it, the command only
+  for an older ticket (two hunks in agent B's measure.ts, committed alone).
+- **Locked views** (the round-65-unaided report point 1): at the base the view under the lock is
+  already a new process testlock.ts starts when the turn comes (checked: during the wait flock had no
+  node child), so a fix made while it waits reaches it; the report's agent requeued on a wrong belief.
+  The queue-time line, viewlock.ts's header and docs/design/tests.md now say so; no `--live` needed.
+- **`runstate.ts wait <file> [job]`** (the round-64-lint-premerge report point 3 with two others):
+  blocks to a done line, a STOPPED run, a missing file or 115 min, exit 0/1/3/75; "The waiting rule"
+  in docs/design/tests.md, the CLAUDE.md line proposed in docs/for-the-lead/round-66-a.md.
+- **runstate's `<sub> --help`** (the backlog-after-round-64 point 3): printSubcommandHelp at its
+  entry, and main acts on no `--help`; SUBCOMMANDS_UNANSWERED is empty.
+- **rule-runs' quick check** (the round-65-speed report point 5): `--team <name> --seeds 4 --quiet`
+  outside the lock (2.5 s a team) named in its header, the probes README and docs/design/rules.md.
+
+Decisions: the bench's computed sum is declared (the label's history would otherwise win over it,
+as every with-lock `--expect` silently did); the side-lane wait happens in the waiter before the
+flock chain, so the start is known without wrapping the command.
+
+## 2026-12-08: Round 66 agent E: the friction tools
+
+Goal: friction round 66's agent E, base 62742bc: friction.ts, the friction docs, lead-files, split-module and the
+journal script, ten points from round 64's reports (docs/friction/README.md's process).
+
+Done:
+- split-module.ts copied the original's import block as one slice, so a statement between two imports (measure.ts's
+  `type DecisionCounts`) went into the new file and was declared twice in the original; reproduced on measure.ts at
+  2ee7e30^. The block is now the import declarations alone, and a plan whose file would declare a name more often
+  than the original is refused, naming it.
+- docs/lead-families.json's shape (JSON.stringify with two spaces and a newline, which withFamilyMembers rewrites
+  whole) is in its `about` and tested.
+- `lead-files --record kept[:<kind>]`: a kept record kind's files (RECORD_VIEWS, the CLI's RECORD_MODULES,
+  recordsOf and the entry job, WORKER_FILES), the views reading kept records as examples outside the brief's line.
+  Two header lines in measuredrecords.ts (agent C's file) pointing to it were reverted: a comment there reaches the
+  pending logs' check's closure, so the branch's snapshots:update and premerge would have run the logs suite.
+- `journal.ts new "Title" --print-path` prints the path and first line and writes nothing. The refusal of
+  `npm run journal:new` in round 64 wasn't the guard's (`bash-guard.ts --check` passes it, and it ran in this
+  session): that session's permission check refused it; the CLAUDE.md line is proposed in
+  docs/for-the-lead/round-66-e.md.
+- friction.ts: `summary` drafts the whole summary (reports read, every point to group, what changed, a checks line
+  per agent, what's left from `--backlog`); `move-links` names the links the reports' move breaks; a `…-friction.md`
+  report is named by its short slug too, so "the round-64-paperwork report point 2" counts for outcomes (every
+  commit of this round naming round 64's reports would otherwise have been missed).
+- docs/friction/README.md step 5: the brief's final checks per agent, the files the paperwork writes (the
+  friction-done README never edited), the roadmap line in the move's commit, the premerge result in the hand-back
+  rather than the journal; a suggested command is tried before it goes into a report.
+
+Checks: the touched test files; the final snapshots:update and premerge are in the hand-back.
+
+Left: the round-64-log-views point 2's single declaration of each kind's module and measuredRecords' `rest` option
+(agent C's files).
 
 ## 2026-12-08: Round 65 C: the suites' time
 
@@ -326,102 +426,3 @@ the CLI, since packages/logs' views never import the answer cache.
 Carried: `clock --kit-buff --by-damage` and `kit-lanes` read a damage side of
 the replay beyond the windows (damageSides, hit places), so the kitWindows
 record alone doesn't spare their replay.
-
-## 2026-12-08: Round 63 agent C: Gilberta and Camille, the widest bias spreads
-
-Goal: the two widest bias spreads of any operator with more than ten fights (Gilberta 3.5%, Camille 3.6%,
-base 2737b5a): each one's bias by skill kind and fight, Gilberta's statuses as her teammates read them, Camille's
-one-sided landings; fix what a simulation reads.
-
-- **Camille's combo, the one kind off one way** (pooled −1.16%, negative in 11 of 14 fights): its last hit (hit 3,
-  Hunter Pursuit's hit 4) read +2% or +4% above the check's primary reading wherever her Bloodfount Revival was at
-  its cap. Her heal after that hit's damage adds two layers; at five the two oldest lanes end at the same ms. The
-  check read the layers from the listing (the buff is unjudged: a heal by anyone) and counted only the entries
-  spanning the hit, so it lost the replaced ones; the damage reads all five. The kit's own count was right (`hits
-  --layers chr_0033_camille:bloodfount --by-cast`: kit 5), so no simulation number moves: a log-check reading
-  that hid her combo's real bias. Fixed in enginecheck.ts primaryParts (replacedAtTheHit: a boundary entry that
-  ends at the hit's ms counts once per entry of the same buff, source and value starting there; one function of a
-  may-touch file, noted for A and B). Her combo's pooled bias −1.16 → −0.06%, her median −0.28 → +0.01%, sd
-  3.58 → 3.45; development 7 better, 1 mixed (f4d7, totals 0.1 → 0.2%: an offset undone), verified 4e5e better, the
-  hold-outs one mixed (plain +5, fallback −4, mismatch −1). Test: tests/kit-camille.test.ts (4e5e 58.88 s).
-- **Gilberta: scatter, no kind off one way.** Each fight beyond ±2% is one hit: Link assignment (40d9, 4e5e),
-  Liino's Medicant listing (9847), a Stagger edge (25db), a teammate's buff at the boundary (9a80, 00ae). Her
-  Susceptibility as teammates read it is right: vulnerable-reads 34 of 35 fields agree (9847 126.09 s, the open
-  item); its clock over 26 bracketed windows median 0.00 s (quartiles −0.26 / +0.21). 6a02 37.67 s one window 3 s
-  long, left as still possible.
-- **Camille's one-sided 1.6%** is the several-target fights': 6339 29.73 s and 7b54 33.90 s, an explosion on a
-  dead target or one without the Vesperwings. A simulation's one enemy never dies: to open-problems, not fixed.
-- **Her remaining spread** is 40d9's explosion (the order inside one ms, +89% on one hit), f4d7's ×0.2 stage factor
-  still on at an explosion, and the check's hidden holds keeping the Vesperwings 2.4–2.9 s past the log's end (f00d,
-  f879; the replay's own clock −0.4 and +2.0 s).
-
-team-ab against 2737b5a: every team unchanged (each example timeline and a 300 s rules seed, full and zero, the
-same). No default team has Gilberta or Camille, and the change is the log check's alone.
-
-Scoreboard (snapshots:update): verified plain 79.2 → 79.4%; development plain 87.2 → 87.3% (mismatch 2.7%, mean
-|damage error| 0.8%, unchanged); all but the hold-outs, hits matched 95.5 → 95.6%; hold-outs plain 76.1% and mean
-|damage error| 2.5% unchanged (their kit fights plain 88.9 → 89.0%). Camille's row: plain 94.3 → 95.8%, mismatch
-1.2 → 0.9%, own matched 1.4 → 1.2%, bias median −0.3 → +0.0%, spread 3.6 → 3.4% (mean +0.5 → +0.8%: 40d9's one
-explosion now weighs more); Gilberta's unchanged (spread 3.5%).
-
-Details: docs/open-problems.md "Gilberta and Camille, round 63".
-
-## 2026-12-08: Round 63 agent A: Laevatain's and Wulfgard's error classes, no kit change
-
-**Goal** (base 2737b5a): the Ink Melt team's kits. Laevatain's bias by skill kind (6 of 18 fights beyond ±2%), her
-matched and one-sided error, Wulfgard's one-sided landings; fix what a simulation reads, a log-only class to
-open-problems.
-
-**Found** (docs/open-problems.md "Laevatain and Wulfgard, round 63"): no kind of Laevatain's is off one way (basic
-+0.34%, battle +0.43%, combo +0.08% mean, medians 0.00–0.27%; status +14.6% is 7b54's one tick). The six fights
-beyond ±2% are one or three hits each, every one log-only or already an item: db87's ×1.435, 1a77's lost Melting
-Flame use-up (the held-back JUMPDROP / tail-whiff diffs), c779's combo hit read with the Scorching Heart it starts (1
-fight of 3), 8555's edges (a Stagger edge in one ms, Si's Amp, Forgeborn's start), and the two several-target
-fights. Her one-sided dots and attack-4 projectiles are cast-gap landings with no own effect (f879 87.13 s's
-empowered cast loses 7 dots while 93.97 s's keeps all: no path rule). Wulfgard's one-sided landings pair up as
-Combustion ticks and bursts displaced by the enemy's clock (c703, c779, a7a7); Scorching Fangs missing on c703's last
-ticks is the hidden holds moving the buff's end and not the tick. His P5 combos and his gain: unchanged items (Ink
-Melt's Wulfgard is P0).
-
-**Decided:** no kit or engine change, so no measure, smoke or team-ab: nothing found moves a simulation the same way
-across fights. One question only the game answers: in-game test 130, whether a combo hit at 4 Melting Flame restarts
-Scorching Heart (c83c 70.06 s yes, 458b 162.24 s no, both in Twilight; test 22's battle-skill gain at 4 never does).
-
-**Dead ends:** the data gives no difference between the combo's and the explosion's gain (both CreateBuff
-buff_chr_0016_laevat_energy; its stack-change handler re-creates the icon buff at count 4), so test 130 can't be
-answered from the tables.
-
-## 2026-12-08: Round 63 B: Estella's Solidification and shattering Lift, Akekuri
-
-Goal (round 63, agent B, base 2737b5a): Estella's matched-value bias (spread 2.75, three of six fights beyond
-±2%) and Akekuri's one-sided landings, SP and energy: the owner's older team.
-
-Found and fixed (both in the two OBJ Razorhorn fights, a27b and ad7f; docs/open-problems.md "Estella and Akekuri,
-round 63"):
-
-- **A Solidification's own hit sees no Solidification** (status.ts OWN_HIT_SEES `solidification`, `none`,
-  ASSUMED): a27b's three Solidification hits by Estella fit exactly without Razorhorn's DMG vs Solidified (×0.84
-  low with it). The status buff's DamageAction runs in its own on-start, as Breach's.
-- **A forced Lift that Shatters deals its damage before the Shatter** (landing.ts landHit `shattering`, with
-  recordStatus's new `physicalSide`): the Lift sees the Solidification and not the Shatter's beforeDamage triggers.
-  Estella's five combo Lifts (the "half the ATK" of the Razorhorn section since 2026-11-14) fit 5 of 5 exactly with
-  Razorhorn's DMG and without its ATK; the Shatter and the combo's hit keep the ATK. The data's order says the same
-  (Estella's combo: Susceptibility, AirborneAction, then the DamageAction).
-
-Both are engine rules where only Razorhorn's kit now reads them in the logs; a simulation of a team with Razorhorn
-(or Yvonne's Freezing Point on her Solidifications) takes them too.
-
-Measure against 2737b5a: development 2 better (a27b plain 205 → 211, mismatch 3 → 0; ad7f 286 → 288, 4 → 2), none
-worse; hold-outs, verified, earlier and several targets unchanged; Estella's mean bias +0.63 → +0.25%, development
-operator-fights beyond ±2% 27 → 26. team-ab against 2737b5a: every default team's own fight the same (the Estella
-team's Estella wields wpn_lance_0011, no Razorhorn), so the team pages' numbers stand.
-
-Left open: two Estella combos fit no Yinglung's Edge layer where the engine has 1 and 3 (a27b 63.63, ad7f 38.17 s;
-her other 14 fit, Si's two in ad7f fit 3 from the same casts): pause, own-cast, H11 and expiry ruled out; the
-detector's child layers (asChildBuff) with a re-made aura still possible, nothing the log shows. c4f3's −2.18% is
-the known same-ms order with Chen Qianyu (assumed hits); a9d7 97.5–101.3 s is a team-wide factor inside
-Pogranichnik's ultimate. Akekuri: one undecided replay-only burst (1a77), no TOPUP or short ultimate over her five
-fights; 8056's flares at full SP stay with in-game test 112.
-
-Process: status.ts is outside the brief's file list (one table row, committed alone and named in its message); the
-landing.ts edits are two commits (recordStatus, landHit), each naming agents A and C.

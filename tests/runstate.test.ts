@@ -1,10 +1,11 @@
 // scripts/runstate.ts `--where` (round 24, round 23's own report point 2: a status check over several runs was a tail
 // per log and a git call each): a run's output file read back, its EFSIM-DONE line and its last lines.
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { holdoutReach, outputState, rerunLines, tailOf, waitOptions, waitRef, where } from "../scripts/runstate.ts";
+import { type DoneWorld, doneExit, doneLineOf, holdoutReach, outputState, RUNS_DIR, rerunLines, tailOf, waitDone, waitDoneOptions, waitOptions, waitRef, where } from "../scripts/runstate.ts";
 
 describe("runstate --where", () => {
   it("tails a run's output without its progress lines, its EFSIM-DONE line apart", () => {
@@ -61,6 +62,55 @@ describe("runstate --where", () => {
     expect(waitOptions([])).toEqual({ ref: "main", limitMs: 30 * 60_000 });
     expect(waitOptions(["--from", "abc", "dev", "--limit", "5"])).toEqual({ ref: "dev", from: "abc", limitMs: 5 * 60_000 });
     expect(() => waitOptions(["--limit", "soon"])).toThrow(/minutes/);
+  });
+
+  // Round 66 (the round-64-lint-premerge report point 3, the round-64-measure-identity report point 7, the
+  // round-64-paperwork report point 6): a wait on a run's EFSIM-DONE line past Monitor's 30 minutes.
+  it("waits for a run's done line, a stopped run, a missing file or the limit", async () => {
+    let t = 0;
+    const texts: (string | null)[] = [];
+    let run: ReturnType<DoneWorld["runOf"]>;
+    let age = 0;
+    const world: DoneWorld = { read: () => (texts.length > 1 ? (texts.shift() ?? null) : (texts[0] ?? null)), age: () => age, runOf: () => run, sleep: async (ms) => void (t += ms), now: () => t };
+    texts.push("[1/2] x\n", "EFSIM-DONE measure pass\nEFSIM-DONE premerge partial\n");
+    expect(await waitDone("f", "premerge", { everyMs: 1000 }, world)).toEqual({ result: "done", line: "EFSIM-DONE premerge partial" });
+    texts.length = 0;
+    texts.push("EFSIM-DONE premerge-x pass\nlast\n");
+    t = 0;
+    expect(await waitDone("f", "premerge", { everyMs: 1000, limitMs: 3000 }, world)).toEqual({ result: "limit", line: "last" });
+    // A gone run counts only once its file is quiet: a run that just started may not have recorded itself.
+    run = { job: "premerge", live: false };
+    age = 5_000;
+    t = 0;
+    expect((await waitDone("f", "premerge", { everyMs: 1000, limitMs: 3000 }, world)).result).toBe("limit");
+    age = 120_000;
+    expect(await waitDone("f", "premerge", {}, world)).toMatchObject({ result: "stopped", line: expect.stringMatching(/^STOPPED: its run premerge's process is gone/) });
+    run = { job: "premerge", live: false, finished: "pass" };
+    expect((await waitDone("f", "premerge", {}, world)).line).toMatch(/finished \(pass\) without/);
+    texts.length = 0;
+    texts.push(null as unknown as string);
+    t = 0;
+    expect(await waitDone("f", undefined, { missingMs: 2000, everyMs: 1000 }, world)).toEqual({ result: "missing", line: "no file f after 2 s" });
+    expect(doneLineOf("EFSIM-DONE premerge-x pass\nEFSIM-DONE premerge fail", "premerge")).toBe("EFSIM-DONE premerge fail");
+    expect(doneLineOf("x EFSIM-DONE a pass\nEFSIM-DONE b exit 0")).toBe("EFSIM-DONE b exit 0");
+    expect([doneExit("EFSIM-DONE premerge pass"), doneExit("EFSIM-DONE x exit 0"), doneExit("EFSIM-DONE x exit 2"), doneExit("EFSIM-DONE premerge partial")]).toEqual([0, 0, 1, 1]);
+    expect(waitDoneOptions(["scratch/p.log", "premerge", "--limit", "9"])).toEqual({ file: "scratch/p.log", job: "premerge", limitMs: 9 * 60_000 });
+    expect(waitDoneOptions(["scratch/p.log"])).toEqual({ file: "scratch/p.log", limitMs: 115 * 60_000 });
+    expect(() => waitDoneOptions(["scratch/p.log", "--job", "x"])).toThrow(/unknown option --job/);
+    expect(() => waitDoneOptions([])).toThrow(/usage/);
+  });
+
+  // Round 66 (the backlog-after-round-64 point 3, the round-64-check-links report point 2): `<sub> --help` prints the
+  // subcommand's lines and records nothing.
+  it("answers each subcommand's --help without acting", () => {
+    const run = (args: string[]) => spawnSync(process.execPath, ["scripts/runstate.ts", ...args], { cwd: join(import.meta.dirname, ".."), encoding: "utf8" });
+    const before = existsSync(join(RUNS_DIR, "--help.json"));
+    for (const [args, want] of [[["start", "--help"], "runstate.ts start"], [["wait", "x", "--help"], "runstate.ts wait"], [["--holdout-reach", "--help"], "runstate.ts --holdout-reach"], [["--bogus", "--help"], "Usage:"]] as const) {
+      const r = run([...args]);
+      expect(r.status, args.join(" ")).toBe(0);
+      expect(r.stdout).toContain(want);
+    }
+    expect(existsSync(join(RUNS_DIR, "--help.json"))).toBe(before);
   });
 
   it("gives a branch's hold-out reach as counts only", () => {
