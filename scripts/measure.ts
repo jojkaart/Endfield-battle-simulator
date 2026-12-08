@@ -135,6 +135,12 @@
 //                       --now): a reading's team cost in the measure's ticket, beside --with-team-ab or alone (round
 //                       54, the round-53-combo-windows report point 6: five tickets of one worktree waited one after
 //                       another); its readings checked at queue time with the measure's own
+//   --with-named-tests  and the test files naming the development logs this run moved, with those naming what the
+//                       change's code changed (smoke --named's list: scripts/smoke.ts --only-named --moved-from <this
+//                       run's folder>, at the measured code), in the same ticket (round 62, the round-61-liino report
+//                       point 4: a change that moved logs found the tests it broke only at premerge). Beside
+//                       --with-smoke one smoke runs both. Measure's EFSIM-DONE line then names the failing files:
+//                       `EFSIM-DONE measure pass (named tests failed: tests/a.test.ts, …)`; its pass/fail stays its own
 //   --with-identity <ref>  and identity (scripts/identity.ts --base <ref> --tree <the measured code>) there
 //   --with-rule-runs <ref>  and the rule driver's runs at <ref> and at the measured code (scripts/probes/planning/
 //                       rule-runs.ts --base <ref> --all --zero --quiet, through with-lock --at <the code>): a speed
@@ -457,6 +463,7 @@ export function measureOptions(argv: readonly string[]) {
       set: { type: "string", multiple: true, default: [] },
       "kit-reach": { type: "boolean", default: true },
       "with-smoke": { type: "boolean", default: false },
+      "with-named-tests": { type: "boolean", default: false },
       "with-team-ab": { type: "string" },
       "with-team-ab-variant": { type: "string", multiple: true, default: [] },
       "with-identity": { type: "string" },
@@ -1198,7 +1205,8 @@ async function main(argv: string[]): Promise<number> {
     // The hold-outs' keys stay in memory only: a count of the shared ones is printed.
     // The tests replaying the moved development logs (round 56, the round-55-typhoeus-team report point 3: a replay rule
     // that moved no verdict broke tests/replay-only.test.ts, 9c6e's, found only in premerge). Never a hold-out's key.
-    const lines = [...interactLines(out, record), ...movedLogTestLines(record.moved)];
+    const named = movedLogTestLines(record.moved);
+    const lines = [...interactLines(out, record), ...named, ...(named.length && !values["with-named-tests"] ? ["(--with-named-tests runs them, with the files naming what the change changed, in the measure's own ticket)"] : [])];
     if (lines.length) {
       allLines.push("", ...lines);
       writeFileSync(join(out, "summary.txt"), allLines.join("\n") + "\n");
@@ -1294,11 +1302,19 @@ export function sharesLines(s: Sides<Shares>): string[] {
 }
 
 
-/** The jobs --with-smoke and --with-team-ab run after a locked measure's replays: at its --at or --snapshot code. */
-export function extraJobsOf(argv: readonly string[]): { readonly name: string; readonly argv: readonly string[] }[] {
+/**
+ * The jobs --with-smoke, --with-named-tests and --with-team-ab run after a locked measure's replays: at its --at or
+ * --snapshot code. `out` is the run's folder (its moved.json: --with-named-tests' logs), `failedOut` where smoke writes
+ * its failing files (namedTestsSuffix reads it).
+ */
+export function extraJobsOf(argv: readonly string[], out?: string, failedOut?: string): { readonly name: string; readonly argv: readonly string[] }[] {
   const { values } = measureOptions(argv);
   const code = values.at ?? values.snapshot;
-  const jobs: { name: string; argv: readonly string[] }[] = [...extraCommands({ smoke: values["with-smoke"], teamAb: values["with-team-ab"], code }, dirname(fileURLToPath(import.meta.url)))];
+  const named = values["with-named-tests"] && out !== undefined;
+  const jobs: { name: string; argv: readonly string[] }[] = extraCommands({ smoke: values["with-smoke"] || named, teamAb: values["with-team-ab"], code }, dirname(fileURLToPath(import.meta.url))).map((j) =>
+    // --with-named-tests (round 62): smoke's named files are this run's moved logs' (--moved-from), alone unless --with-smoke.
+    j.name === "smoke" && named ? { ...j, argv: [...j.argv, values["with-smoke"] ? "--named" : "--only-named", "--moved-from", out, ...(failedOut !== undefined ? ["--failed-out", failedOut] : [])] } : j,
+  );
   // --with-team-ab-variant (round 54, the round-53-combo-windows report point 6: a reading's team cost took a ticket of
   // its own, an hour's wait behind the measure's): team-ab --variant at the measured code, in this ticket.
   const variants = values["with-team-ab-variant"];
@@ -1325,8 +1341,22 @@ export function smallMeasure(argv: readonly string[]): string | null {
   if (!named.length || named.length > SMALL_MEASURE_LOGS) return null;
   if (argv.some((a) => a === "--with" || a.startsWith("--with=") || a === "--split" || a.startsWith("--split=") || a === "--several-targets")) return null;
   // --with-smoke / --with-team-ab: one ticket for the three (round 50), never outside the lock.
-  if (argv.some((a) => a === "--with-smoke" || /^--with-(team-ab|team-ab-variant|identity|rule-runs)(=|$)/.test(a))) return null;
+  if (argv.some((a) => a === "--with-smoke" || a === "--with-named-tests" || /^--with-(team-ab|team-ab-variant|identity|rule-runs)(=|$)/.test(a))) return null;
   return `${named.length} log(s) named with --logs (at most ${SMALL_MEASURE_LOGS}: SMALL_MEASURE_LOGS), seconds of CPU`;
+}
+
+/**
+ * The words measure's EFSIM-DONE line ends with after --with-named-tests (round 62): the failing test files smoke wrote
+ * to `failedOut` (a JSON list), "" when none failed or smoke wrote nothing.
+ */
+export function namedTestsSuffix(failedOut: string): string {
+  let failing: readonly string[];
+  try {
+    failing = JSON.parse(readFileSync(failedOut, "utf8")) as string[];
+  } catch {
+    return "";
+  }
+  return failing.length ? ` (named tests failed: ${failing.join(", ")})` : "";
 }
 
 /**
@@ -1603,7 +1633,7 @@ function cachePlan(argv: readonly string[]) {
  */
 export function keptMeasure(argv: readonly string[]): string | null {
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  if (["variant", "variant-patch", "variants-read-by", "patch", "set", "split", "changed", "live", "with", "enemy", "fresh", "with-smoke", "with-team-ab", "with-team-ab-variant", "with-identity", "with-rule-runs"].some(has)) return null;
+  if (["variant", "variant-patch", "variants-read-by", "patch", "set", "split", "changed", "live", "with", "enemy", "fresh", "with-smoke", "with-named-tests", "with-team-ab", "with-team-ab-variant", "with-identity", "with-rule-runs"].some(has)) return null;
   const plan = cachePlan(argv);
   if (!plan) return null;
   const { values, keys, codeCache, baseCache, entries } = plan;
@@ -3685,7 +3715,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     main(argv).then(
       (code) => {
         // --with-smoke / --with-team-ab (round 50): smoke and team-ab at the measured code, in this ticket.
-        const extra = extraJobsOf(argv);
+        const failedOut = finished ? join(finished.out, "named-tests-failed.json") : undefined;
+        const extra = extraJobsOf(argv, finished?.out, failedOut);
         const ran = extra.map((job) => {
           process.stdout.write(`measure: ${job.name} at the measured code (${job.argv.slice(2).join(" ")}), in this measure's ticket\n`);
           const r = spawnSync(job.argv[0] as string, job.argv.slice(1), { cwd: ROOT, stdio: "inherit" });
@@ -3693,7 +3724,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         });
         if (ran.length) process.stdout.write(`measure: also ran ${ran.join(", ")} (their EFSIM-DONE lines above); measure's own result below\n`);
         endRun("measure", code === 0 ? "pass" : "fail");
-        process.stdout.write(`EFSIM-DONE measure ${code === 0 ? "pass" : "fail"}\n`);
+        process.stdout.write(`EFSIM-DONE measure ${code === 0 ? "pass" : "fail"}${failedOut !== undefined ? namedTestsSuffix(failedOut) : ""}\n`);
         process.exitCode = code;
       },
       (e: unknown) => {

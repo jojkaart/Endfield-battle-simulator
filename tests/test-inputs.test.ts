@@ -1,11 +1,13 @@
 // scripts/test-inputs.ts: a test file's inputs (its closure name by name through barrels, the folders it names) and
 // the key premerge reuses a file's pass by (round 36, the lead's lock theme).
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { VitestReport } from "../scripts/premerge.ts";
 import { describe, expect, it } from "vitest";
 import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namesWord, pathReaders, relatedTests, runCommands, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, type Tree } from "../scripts/test-inputs.ts";
 import { REGISTRY_CHECKS, registryChecks } from "../scripts/lint-changed.ts";
-import { exampleReadersOf, inSmoke, keptMovedLines, keptMoves, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
+import { exampleReadersOf, failedFiles, inSmoke, keptMovedLines, keptMoves, movedFromLines, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
 import { nearestKept, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
 
 function tree(files: Record<string, string>, folders: Record<string, string> = {}): Tree {
@@ -299,6 +301,27 @@ describe("smoke: the logs a kept measure of its code moved (keptMoves)", () => {
 
   it("says nothing where the code is the merge base's own", () => {
     expect(keptMovedLines("HEAD", "HEAD")).toEqual({ lines: [], tests: [] });
+  });
+
+  // Round 62 (the round-61-liino report point 4): measure --with-named-tests hands smoke its folder's moved logs.
+  it("reads a measure's moved logs (--moved-from) and names the failing files of a vitest report", () => {
+    const dir = mkdtempSync(join(tmpdir(), "efsim-moved-"));
+    try {
+      expect(movedFromLines(dir, "HEAD").lines[0]).toMatch(/no moved\.json there/);
+      writeFileSync(join(dir, "moved.json"), JSON.stringify({ queued: "", code: "", moved: [], holdouts: 0 }));
+      expect(movedFromLines(dir, "HEAD")).toEqual({ lines: [`smoke: the measure in ${dir} moved no development log`], tests: [] });
+      // 9c6e's log: tests/replay-only.test.ts replays it (round 56's case).
+      const key = readdirSync(join(import.meta.dirname, "..", "fixtures", "pending")).find((f) => f.startsWith("zmdlogs-9c6e"));
+      expect(key).toBeDefined();
+      writeFileSync(join(dir, "moved.json"), JSON.stringify({ queued: "", code: "", moved: [`pending/${key}`], holdouts: 0 }));
+      const r = movedFromLines(dir, "HEAD");
+      expect(r.tests.length).toBeGreaterThan(0);
+      expect(r.lines[0]).toMatch(/1 development log\(s\) the measure in/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    const file = (name: string, status: string, tests: readonly string[]) => ({ name, status, assertionResults: tests.map((s) => ({ status: s, failureMessages: [] })) });
+    expect(failedFiles({ testResults: [file("/t/a.test.ts", "passed", ["passed"]), file("/t/b.test.ts", "failed", []), file("/t/c.test.ts", "passed", ["passed", "failed"])] } as unknown as VitestReport)).toEqual(["/t/b.test.ts", "/t/c.test.ts"]);
   });
 });
 

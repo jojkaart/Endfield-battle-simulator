@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
 import { errorText, folderRecords, holdsMovedLines, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, variantWorkLine } from "../scripts/measure.ts";
 import type { EntryAnswer } from "../scripts/measure-worker.ts";
-import { defaultReference, exportedNames, extraJobsOf, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, olderIconLines, olderIconsOf, shutPressesOf, shutPressLines, SHUT_PRESSES_LISTED, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
+import { defaultReference, exportedNames, extraJobsOf, namedTestsSuffix, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, olderIconLines, olderIconsOf, shutPressesOf, shutPressLines, SHUT_PRESSES_LISTED, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
 import { gateRowKey, type OlderWhy } from "@efsim/logs";
 
@@ -602,6 +602,30 @@ describe("measure: smoke and team-ab in its ticket, a variant gated by a view", 
     expect(proof[1]?.argv.slice(1).join(" ")).toMatch(/scripts\/with-lock\.ts --name rule-runs --at def456 \S+ scripts\/probes\/planning\/rule-runs\.ts --base abc123 --all --zero --quiet$/);
     expect(smallMeasure(["--logs", "4e5e", "--with-identity", "abc123"])).toBeNull();
     expect(smallMeasure(["--logs", "4e5e", "--with-rule-runs=abc123"])).toBeNull();
+  });
+  // Round 62 (the round-61-liino report point 4): the moved logs' test files in the measure's ticket.
+  it("runs the moved logs' named test files at the measured code (--with-named-tests)", () => {
+    const named = extraJobsOf(["--with-named-tests", "--snapshot", "def456"], "/m/out", "/m/out/failed.json");
+    expect(named.map((j) => j.name)).toEqual(["smoke"]);
+    expect(named[0]?.argv.slice(1).join(" ")).toMatch(/scripts\/smoke\.ts --at def456 --only-named --moved-from \/m\/out --failed-out \/m\/out\/failed\.json$/);
+    // Beside --with-smoke: one smoke, its own files and the named ones.
+    const both = extraJobsOf(["--with-named-tests", "--with-smoke", "--snapshot", "def456"], "/m/out");
+    expect(both.map((j) => j.name)).toEqual(["smoke"]);
+    expect(both[0]?.argv.slice(1).join(" ")).toMatch(/scripts\/smoke\.ts --at def456 --named --moved-from \/m\/out$/);
+    // No folder (the run failed before one): nothing to read the moved logs from.
+    expect(extraJobsOf(["--with-named-tests"])).toEqual([]);
+    expect(smallMeasure(["--logs", "4e5e", "--with-named-tests"])).toBeNull();
+    const dir = mkdtempSync(join(tmpdir(), "efsim-named-"));
+    try {
+      const f = join(dir, "failed.json");
+      expect(namedTestsSuffix(f)).toBe("");
+      writeFileSync(f, JSON.stringify([]));
+      expect(namedTestsSuffix(f)).toBe("");
+      writeFileSync(f, JSON.stringify(["tests/a.test.ts", "tests/slow/b.test.ts"]));
+      expect(namedTestsSuffix(f)).toBe(" (named tests failed: tests/a.test.ts, tests/slow/b.test.ts)");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
   it("takes --logs-moved-by with one --variant-patch alone", () => {
     const patch = new URL("../package.json", import.meta.url).pathname;
