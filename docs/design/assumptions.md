@@ -270,7 +270,7 @@ s, the breaker's battle skill pressed 0.10 s after her combo's breaking hit). Re
   56.07 s). The default since 2026-11-27 (the break placement round): measured against `ms` (on 2d414f3): development
   plain 84.3% either way (4d60e7fe92c2 +2: its INSIDE at 56.60 s gone; 9090afbacec9 −1 and earlier pending
   d4fb69b036fe −1: hidden holds placed elsewhere, 60.63, 75.28, 156.55 s and 115.09 s), verified and hold-outs
-  unchanged; the 134 ms keep 9090's 128.50 s volleys landing (tests/buffreplay-typhoeus.test.ts; without it 9090 −1
+  unchanged; the 134 ms keep 9090's 128.50 s volleys landing (tests/buffreplay-typhoeus-9090.test.ts; without it 9090 −1
   more). The log's evidence (no moment inside a hold) where `ms` contradicts it.
 - `ms`: the default until 2026-11-27
 
@@ -1092,8 +1092,8 @@ narrows, if any.
 - `tangtang-stare-freeze`: chr_0027_tangtang.json; tests/kit-tangtang.test.ts, tests/action-readings.test.ts.
 - `vesperwings-target-loss`: chr_0033_camille.json; tests/buffreplay-camille.test.ts.
 - `vesperwings-move-cast`: chr_0033_camille.json; tests/vesperwings-move.test.ts.
-- `typhoeus-sign-cooldown`: chr_0034_typhoea.json; tests/buffreplay-typhoeus.test.ts.
-- `typhoeus-combo-kept`: chr_0034_typhoea.json; tests/buffreplay-typhoeus.test.ts; narrows combo-window-cooldown
+- `typhoeus-sign-cooldown`: chr_0034_typhoea.json; tests/buffreplay-typhoeus-signs.test.ts.
+- `typhoeus-combo-kept`: chr_0034_typhoea.json; tests/buffreplay-typhoeus-signs.test.ts; narrows combo-window-cooldown
   (its measures under that heading's readings, above).
 - `liino-combo-cosmovoice`: chr_0035_liino.json; tests/kit-liino-log.test.ts.
 - `liino-soundwave-reach`: chr_0035_liino.json; tests/kit-liino.test.ts.
