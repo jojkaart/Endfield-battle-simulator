@@ -31,6 +31,8 @@
 // (`efsim kit <id> --chooses`, choices.ts chooseDecisions: their outcomes' buffs are clocks of the hidden holds).
 // Round 64 (the round-62-views-kit-checks report point 1): it ends with a line per failed step (`lint:changed: FAIL:
 // eslint (1 error: tests/x.test.ts:155 no-regex-spaces)`) and `EFSIM-DONE lint-changed pass|fail`, so a tail says it.
+// Round 64 (the round-62-guards-paperwork report point 2): each changed test file gets the source-scan registry's text
+// match (test-inputs.ts unregisteredScan), a fail with the lines to change.
 //
 // Usage: npm run lint:changed [-- <base-ref>]      (exit code: ESLint's, else the registry tests'; 0 when nothing changed;
 //                                                  the last line EFSIM-DONE lint-changed pass|fail)
@@ -282,7 +284,10 @@ export function eslintSummary(text: string, root = ROOT): string | undefined {
   return `${errors.length} error${errors.length === 1 ? "" : "s"}: ${errors.slice(0, 3).join(", ")}${errors.length > 3 ? `, … ${errors.length - 3} more` : ""}`;
 }
 
-function main(argv: string[]): number {
+/** Whether a changed file is a test file tests/test-inputs.test.ts's registry check reads (tests/**\/*.test.ts). */
+export const isTestFile = (f: string) => /^tests\/.*\.test\.ts$/.test(f);
+
+async function main(argv: string[]): Promise<number> {
   // Hashed before the checks run: a file edited meanwhile no longer matches its record (round 60, the
   // round-58-lock-and-test-tools report point 1).
   const record = passRecord(changedFiles(argv[0] ?? "main"), (f) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f)) : undefined));
@@ -292,6 +297,16 @@ function main(argv: string[]): number {
   const changed = changedAny(argv[0] ?? "main");
   const checks = registryChecks(changed, addedFiles(argv[0] ?? "main"), (f) => linesAdded(argv[0] ?? "main", f));
   let status = lint.status;
+  // Round 64 (the round-62-guards-paperwork report point 2): the source-scan registry's text match on each changed test
+  // file (milliseconds), where only tests/test-inputs.test.ts ran it. test-inputs.ts imports this file: loaded here.
+  const { unregisteredScan } = await import("./test-inputs.ts");
+  for (const f of changed.filter((x) => isTestFile(x) && existsSync(join(ROOT, x)))) {
+    const why = unregisteredScan(f, readFileSync(join(ROOT, f), "utf8"));
+    if (!why) continue;
+    process.stdout.write(`lint:changed: ${why}\n`);
+    failed.push({ step: `the source-scan registry's match on ${f}`, detail: "tests/test-inputs.test.ts would fail" });
+    if (status === 0) status = 1;
+  }
   // Round 30 (the round-31 Liino report point 1): a kit file's game buffs that gained or lost an applier (a note: the
   // log check reads a game buff's appliers, so a log-only correction takes a kit buff of its own).
   if (changed.some((f) => f.startsWith("packages/data/kits/") && f.endsWith(".json"))) {
@@ -382,5 +397,5 @@ function lintMain(argv: string[]): { readonly status: number; readonly detail?: 
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
-  process.exitCode = main(process.argv.slice(2));
+  void main(process.argv.slice(2)).then((c) => (process.exitCode = c));
 }
