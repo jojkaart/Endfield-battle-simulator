@@ -64,7 +64,8 @@
 //     more than AGENT_POINTS (12) weighted points, the paperwork agent more than PAPERWORK_POINTS (10), a point goes
 //     to two agents or a name matches none; the points no agent takes are listed (the backlog's).
 //
-// All print to stdout and write nothing.
+// All print to stdout and write nothing. `<subcommand> --help` prints that subcommand's lines above (scripts/usage.ts
+// printSubcommandHelp; round 64, the round-62-guards-paperwork report point 5).
 
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
@@ -72,7 +73,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { checkFilesLine } from "./lead-files.ts";
-import { printHelp } from "./usage.ts";
+import { printSubcommandHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -852,7 +853,7 @@ function main(argv: readonly string[]): number {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
+  if (printSubcommandHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (e) {
