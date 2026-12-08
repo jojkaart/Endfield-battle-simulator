@@ -120,17 +120,45 @@ export function engineSources(root: string = REPO_ROOT): { files: string[]; trac
     if (!m) return whole;
     modules.push(resolve(engine, m[1] as string));
   }
-  const texts = new Map(modules.map((f) => [f, readFileSync(f, "utf8")]));
   const queue: string[] = [];
   for (const name of names) {
-    const n = name.replace(ESCAPE, "\\$&");
-    const declared = new RegExp(`export\\s+(?:declare\\s+)?(?:async\\s+)?(?:function\\*?|const|let|var|class|abstract\\s+class|enum|const\\s+enum)\\s+${n}\\b|export\\s*\\{[^}]*\\b${n}\\b[^}]*\\}`);
-    const home = modules.find((f) => declared.test(texts.get(f) as string));
+    let home: string | undefined;
+    for (const f of modules) if ((home = declaringModule(name, f, engine)) !== undefined) break;
     if (!home) return whole;
     queue.push(home);
   }
   const g = runTimeGraph(queue, engine);
   return g.traced ? g : whole;
+}
+
+/**
+ * `export { a, b as c } from` a relative module (not `export type {…}`): the names a module re-exports from another.
+ * (No quoted relative path in this file's comments: runTimeGraph reads it as an import, cache.ts being a build input.)
+ */
+const RE_EXPORT = /export\s*\{([^}]*)\}\s*from\s*["'](\.\.?\/[^"']+?\.ts)["']/g;
+
+/**
+ * The module that declares `name` as `file` exports it: `file` itself where it declares it (or exports a local of that
+ * name), else the module a re-export (`export { name } from` a relative module: a barrel's, timeline.ts) names, followed to its
+ * declaration (round 66, the round-65-speed-friction report point 4: COMBO_CURVE, re-exported by timeline.ts, made
+ * the barrel the home, and so every timeline module a build input). Undefined when `file` doesn't export it.
+ */
+function declaringModule(name: string, file: string, within: string, depth = 0): string | undefined {
+  if (depth > 8 || relative(within, file).startsWith("..") || !existsSync(file)) return undefined;
+  const text = readFileSync(file, "utf8");
+  const n = name.replace(ESCAPE, "\\$&");
+  if (new RegExp(`export\\s+(?:declare\\s+)?(?:async\\s+)?(?:function\\*?|const|let|var|class|abstract\\s+class|enum|const\\s+enum)\\s+${n}\\b`).test(text)) return file;
+  for (const [, list, spec] of text.matchAll(RE_EXPORT)) {
+    for (const item of (list ?? "").split(",")) {
+      const words = item.trim();
+      if (!words || words.startsWith("type ")) continue;
+      const [orig, as] = words.split(/\s+as\s+/).map((w) => w.trim()) as [string, string | undefined];
+      if ((as ?? orig) === name) return declaringModule(orig, resolve(dirname(file), spec as string), within, depth + 1);
+    }
+  }
+  // A local export list without `from` (`export { name }`, `export { a as name }`): declared here.
+  const local = text.replace(RE_EXPORT, "");
+  return new RegExp(`export\\s*\\{[^}]*\\b${n}\\b[^}]*\\}`).test(local) ? file : undefined;
 }
 
 export interface CacheKeyOptions {

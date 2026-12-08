@@ -109,6 +109,12 @@ describe("game-data cache", () => {
     // The planning code isn't a build input: editing it keeps the cache. (If the data package comes to import it, this
     // flips, and engineSources' trace says so.)
     expect(edit("packages/engine/src/planning/policy.ts", (t) => `${t}\n`)).toBe(base);
+    // Nor are the timeline modules the build's names don't reach (round 66, the round-65-speed-friction report point 4:
+    // COMBO_CURVE, re-exported by the timeline.ts barrel, made every timeline module an input), but the one declaring
+    // a name it imports is (timeline/curves.ts COMBO_CURVES).
+    expect(edit("packages/engine/src/timeline/situation.ts", (t) => `${t}\n`)).toBe(base);
+    expect(edit("packages/engine/src/timeline.ts", (t) => `${t}\n`)).toBe(base);
+    expect(edit("packages/engine/src/timeline/curves.ts", (t) => `${t}\n`)).not.toBe(base);
     // Nor is the data package's code the build never runs (the cross-check of the two sources).
     expect(edit("packages/data/src/crossCheck.ts", (t) => `${t}\n`)).toBe(base);
 
@@ -187,6 +193,22 @@ describe("game-data cache", () => {
     const names = files.map((f) => basename(f));
     expect(names).toContain("attributes.ts");
     expect(names).not.toContain("policy.ts");
+    // A name a barrel re-exports is followed to its declaring module (timeline.ts → timeline/curves.ts), not the barrel.
+    expect(names).toContain("curves.ts");
+    expect(names).not.toContain("timeline.ts");
+    expect(names).not.toContain("landing.ts");
+  });
+
+  it("finds a declaration behind every re-export a build name passes, else traces the whole engine", () => {
+    const root = temp("reexport");
+    for (const p of ["packages/data/src", "packages/engine/src"]) cpSync(join(REPO_ROOT, p), join(root, p), { recursive: true });
+    expect(engineSources(root).traced).toBe(true);
+    // A build name the core no longer exports (the barrel renamed it): the trace can't place it, so every engine file counts.
+    const barrel = join(root, "packages/engine/src/timeline.ts");
+    writeFileSync(barrel, readFileSync(barrel, "utf8").replace("export { COMBO_CURVE, COMBO_CURVES,", "export { COMBO_CURVE, COMBO_CURVES as COMBO_CURVES_MOVED,"));
+    const t = engineSources(root);
+    expect(t.traced).toBe(false);
+    expect(t.files.length).toBeGreaterThan(engineSources().files.length);
   });
 });
 
