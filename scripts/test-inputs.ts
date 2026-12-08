@@ -861,6 +861,27 @@ export function mainMovedLine(who: string, m: ReturnType<typeof mainMoved>, ref 
   return `${who}: ${ref} has ${m.code} commit(s) changing code or snapshots that this branch lacks (${m.behind} in all): a merge of ${ref} is due before this run counts (git merge --no-stat ${ref}; --stop-if-main-moved stops a run here)`;
 }
 
+/** Where a run asks whether main moved (stopForMain): at its start (before the queue, or before its work), or while it waits for the lock. */
+export type MainPhase = "start" | "waiting";
+
+/** stopForMain's answer: the line to say (undefined: nothing), and whether the run stops there, why and its exit (PARTIAL, done word "partial"). */
+export type MainStop = { readonly say?: string; readonly stop: false } | { readonly say?: string; readonly stop: true; readonly why: string; readonly exit: 75 };
+
+/**
+ * What premerge or snapshots:update does about main's code or snapshot commits the branch lacks (`moved`: mainMoved's
+ * answer) at a phase (round 66, the round-64-lint-premerge-friction report point 5: each main held the decision inline,
+ * tested only by reading). At the start the line is said, and the run stops with --stop-if-main-moved (`stop`); while
+ * it waits for the lock only a run with it asks, and gives the wait up with `why` as the lock's reason. `when` follows
+ * the said line (" (at queue time)").
+ */
+export function stopForMain(who: "premerge" | "snapshots", phase: MainPhase, moved: ReturnType<typeof mainMoved>, stop: boolean, ref = "main", when = ""): MainStop {
+  const line = mainMovedLine(who, moved, ref);
+  if (!line || (phase === "waiting" && !stop)) return { stop: false };
+  if (phase === "waiting") return { stop: true, why: `${line.slice(`${who}: `.length)}: merge it, then ${who === "premerge" ? "run premerge again" : "queue the run again"}`, exit: 75 };
+  const say = `${line}${when}`;
+  return stop ? { say, stop: true, why: `${who}: stopped before any work (--stop-if-main-moved): merge ${ref}, then run it again`, exit: 75 } : { say, stop: false };
+}
+
 /** A file's text at a commit, "" where it has none. */
 export function textAt(ref: string, file: string, cwd = ROOT): string {
   const r = spawnSync("git", ["show", `${ref}:${file}`], { cwd, encoding: "utf8", maxBuffer: 64 << 20 });

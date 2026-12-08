@@ -75,7 +75,7 @@ import { fileURLToPath } from "node:url";
 import { addedKeysOnly, allLogs, changedLogs, readSnapshots, snapshotShares, snapshotsAt } from "./accuracy.ts";
 import { doneJob, doneLine, PARTIAL, type Runner } from "./done-line.ts";
 import { GAVE_UP, runLockedAsync, testLockFile } from "./testlock.ts";
-import { ImportGraph, inputKeys, logCheckKey, mainMoved, mainMovedLine, SNAPSHOT_OUTPUTS, treeAt } from "./test-inputs.ts";
+import { ImportGraph, inputKeys, logCheckKey, mainMoved, SNAPSHOT_OUTPUTS, stopForMain, treeAt } from "./test-inputs.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -429,12 +429,10 @@ const STOP_ENV = "EFSIM_SNAPSHOTS_STOP_IF_MAIN_MOVED";
  * there (--stop-if-main-moved): a merge of main is due, and a run before it would be done again.
  */
 function mainMovedStop(when: string): boolean {
-  const line = mainMovedLine("snapshots", mainMoved(ROOT));
-  if (!line) return false;
-  process.stderr.write(`${line}${when}\n`);
-  if (process.env[STOP_ENV] !== "1") return false;
-  process.stderr.write("snapshots: stopped before any work (--stop-if-main-moved): merge main, then run it again\n");
-  return true;
+  const s = stopForMain("snapshots", "start", mainMoved(ROOT), process.env[STOP_ENV] === "1", "main", when);
+  if (s.say) process.stderr.write(`${s.say}\n`);
+  if (s.stop) process.stderr.write(`${s.why}\n`);
+  return s.stop;
 }
 /** The test files a run regenerates the snapshots with: the suites and the pending logs' step. */
 const inputFiles = (blobs: ReadonlyMap<string, string>) => [...SUITES, ...[...blobs.keys()].filter((p) => p.startsWith("tests/slow/logs-pending") && p.endsWith(".test.ts")).sort()];
@@ -632,9 +630,10 @@ async function main(argv: string[]): Promise<number> {
       const now = codeKey();
       if (now.key !== k.key) return `the code changed since the run was queued (${codeMoved(k, now).join(", ")}): commit or set the edits aside, then queue it again`;
       // --stop-if-main-moved: main moved while it waited (round 64): a merge is due before the run counts.
-      const moved = process.env[STOP_ENV] === "1" ? mainMovedLine("snapshots", mainMoved(ROOT)) : undefined;
-      mainMovedMeanwhile = moved !== undefined;
-      return moved ? `${moved.replace(/^snapshots: /, "")}: merge it, then queue the run again` : null;
+      if (process.env[STOP_ENV] !== "1") return null;
+      const s = stopForMain("snapshots", "waiting", mainMoved(ROOT), true);
+      mainMovedMeanwhile = s.stop;
+      return s.stop ? s.why : null;
     };
     const status = await runLockedAsync([process.execPath, fileURLToPath(import.meta.url), ...argv], { kind: "tests", who: "snapshots", done: "snapshots", label: "snapshots", check });
     if (status === GAVE_UP) process.stdout.write(`${doneLine("snapshots", mainMovedMeanwhile ? "partial" : "fail")}\n`);

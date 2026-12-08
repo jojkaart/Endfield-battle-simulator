@@ -84,7 +84,7 @@ import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
 import { printHelp } from "./usage.ts";
 import { doneJob, doneLine, PARTIAL, type Runner } from "./done-line.ts";
 import { holdLock, lockHistory, queueEstimate, recordedMs, type LockHold, type Past } from "./testlock.ts";
-import { inputKeys, logCheckFileKeys, mainMoved, mainMovedLine, readFilePasses, recordFilePasses, suiteFiles, testFilePassesFile, treeAt, type FilePass, type InputKey, type SuiteName } from "./test-inputs.ts";
+import { inputKeys, logCheckFileKeys, mainMoved, mainMovedLine, readFilePasses, recordFilePasses, stopForMain, suiteFiles, testFilePassesFile, treeAt, type FilePass, type InputKey, type SuiteName } from "./test-inputs.ts";
 import { latestTimes, premergeFlag, readTimes, timesFile, type Suite, type TimesRecord } from "./test-times.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -606,8 +606,9 @@ async function takeSuitesLock(plans: readonly StepPlan[], ctx: StepContext): Pro
       const expected = queued?.runMs ?? runMs;
       if (budgetLeft(ctx.budget) < expected) return `the suites' ~${min(expected)} no longer fit the ${min(Math.max(0, budgetLeft(ctx.budget)))} left of premerge's ${min(ctx.budget.ms)} budget (--budget)`;
       // Round 64 (the round-63-gilberta-camille report point 3): main moved while it waited, a merge is due first.
-      const moved = ctx.stopIfMainMoved ? mainMovedLine("premerge", mainMoved(ROOT)) : undefined;
-      return moved ? `${moved.replace(/^premerge: /, "")}: merge it, then run premerge again` : null;
+      if (!ctx.stopIfMainMoved) return null;
+      const s = stopForMain("premerge", "waiting", mainMoved(ROOT), true);
+      return s.stop ? s.why : null;
     },
   });
 }
@@ -672,13 +673,11 @@ async function premerge(base: string, keepGoing: boolean, run: Runner, reuse: bo
     return 1;
   };
   // Round 64 (the round-63-gilberta-camille report point 3): main's code or snapshot commits the branch lacks.
-  const moved = mainMovedLine("premerge", mainMoved(ROOT, base), base);
-  if (moved) {
-    process.stderr.write(`${moved}\n`);
-    if (stopIfMainMoved) {
-      process.stderr.write("premerge: stopped before any work (--stop-if-main-moved): merge main, then run it again\n");
-      return PARTIAL;
-    }
+  const start = stopForMain("premerge", "start", mainMoved(ROOT, base), stopIfMainMoved, base);
+  if (start.say) process.stderr.write(`${start.say}\n`);
+  if (start.stop) {
+    process.stderr.write(`${start.why}\n`);
+    return PARTIAL;
   }
   const dirty = dirtyTree();
   if (dirty) return fail(dirty);
