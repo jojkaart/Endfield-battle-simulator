@@ -625,7 +625,14 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   measure queued now would wait and run, and this worktree's own tickets
   (round 31, the round-32-kay report point 4: four measures queued at once
   each waited for all the others; one `--split commits` or one `--variant`
-  run of several variants waits once). Wrap each job on
+  run of several variants waits once). A premerge, test suite or
+  exclusive job that claims the main lane while a short job runs in the
+  side lane is "claimed …, not running yet: waiting for the side lane:
+  <that job>" until it ends; its run time counts from its start
+  (Ticket.running), and the queue's play-forward starts it at the short
+  job's expected end (round 66, the round-65-test-time report point 2: a
+  suite read "holding for 16 min" behind an overdue measure, and looked
+  hung). Wrap each job on
   its own, never a batch script, and never in `timeout` (the wait counts
   against it): background mode with the Bash tool's own limit. A zmdlogs
   view that takes the lock itself (packages/cli/src/viewlock.ts) runs as
