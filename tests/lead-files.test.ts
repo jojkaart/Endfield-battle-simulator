@@ -65,7 +65,7 @@ describe("lead-files --files-line", () => {
 });
 
 describe("lead-files --record", () => {
-  const grep = (pattern: string, word: boolean, under: readonly string[] = ["packages"]) => (execFileSync("git", ["grep", "-l", word ? "-w" : "-E", word ? "-F" : "-e", pattern, "--", ...under], { cwd: ROOT, encoding: "utf8" }) || "").split("\n").filter(Boolean).sort();
+  const grep = (pattern: string, word: boolean, under: readonly string[] = ["packages"]) => (execFileSync("git", ["grep", "-l", word ? "-w" : "-E", word ? "-F" : "-e", pattern, "--", ...under, ":!scripts/lead-files.ts"], { cwd: ROOT, encoding: "utf8" }) || "").split("\n").filter(Boolean).sort();
   it("finds every step's file in this checkout (a declaration that moves keeps its step right; none may go missing)", () => {
     for (const kind of Object.keys(RECORD_PATHS)) {
       const r = recordPath(kind, grep);
@@ -80,6 +80,11 @@ describe("lead-files --record", () => {
     const probe = recordPath("probe", grep).files;
     expect(probe).toEqual(expect.arrayContaining(["packages/logs/src/buffreplay.ts", "packages/logs/src/replayrun.ts", "packages/logs/src/counterfactual.ts"]));
     expect(probe.filter((f) => f.startsWith("packages/cli/"))).toEqual([]);
+    // Round 66 (the round-64-log-views report point 2): a kept record kind's five files of three owners; the views
+    // reading kept records now are examples, never the brief's line.
+    const kept = recordPath("kept", grep);
+    expect(kept.files).toEqual(["packages/logs/src/measuredrecords.ts", "packages/cli/src/measured.ts", "scripts/measured-records.ts", "scripts/measure-jobs/entry.ts", "scripts/measure-format.ts", "tests/measured-records.test.ts"]);
+    expect(kept.steps.at(-1)?.files).toContain("packages/cli/src/commands/zmdlogs/gates.ts");
   });
 
   // Round 62 (the round-60-records-paperwork report point 1): a brief named landing.ts where actions.ts opens a window.
