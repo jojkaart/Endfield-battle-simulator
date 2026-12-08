@@ -397,6 +397,13 @@ of Laevatain's attack5 has it (batch-1 "Kit errors found").
   143.12 and 300.02 s on Ember's Vulnerable, each Shatter logged as
   Ember's at her value, about ×6 Catcher's; status.ts addVulnerable,
   2026-11-24.)
+- **The shattering status's own hit** comes before the Shatter: it sees
+  the Solidification (a modifier asking for it applies) and not what the
+  Shatter's triggers give (a buff on consuming Solidification). [LOGS]
+  (a27bc3527682 14.63 / 44.99 / 63.63 s, ad7f5ee2c91c 12.17 / 38.17 s:
+  Estella's combo Lifts read with OBJ Razorhorn's DMG vs Solidified and
+  without its ATK from the Shatter, 5 of 5 exactly; the Shatter and the
+  combo's own hit have the ATK; timeline/landing.ts landHit, round 63.)
 - Two operators' hits at one ms: Estella's combo lands before Chen
   Qianyu's in a9d7fcb089c5 178.98 s and c4f307cd039a 7.05, 157.01 s (her
   Solidified-target hit, her Shatter, his full Lift after hers), where the
@@ -460,9 +467,10 @@ timeline/landing.ts eventDamage), each row tested in tests/own-hit.test.ts.
 | Corrosion (initial hit) | the Corrosion that was on the enemy before, not its own | SETTLED | accuracy plan B7 (2026-10-28): logged ×0.91–0.94 of the prediction with its own shred, matched without it |
 | Breach | no Breach: neither its own Physical DMG Taken nor the one it replaces | SETTLED | 2026-11-16 Arts Intensity review: 7e19489ae503, d4fb69b036fe exactly ÷ (1 + its own); c4f307cd039a without the earlier Breach the log lists |
 | Electrification (initial hit) | the Electrification that was on the enemy before, not its own | ASSUMED | one hit (2026-11-22): e82d45c46040 at 7544 ms, logged ×0.78 of the prediction with its own (level III), ×1.008 without it; the only reaction Electrification in the development logs (until then the general rule) |
+| Solidification (initial hit) | no Solidification: neither its own nor one it replaces (for the kit modifiers that ask for it: OBJ Razorhorn's DMG vs Cryo / Solidified, Yvonne's Freezing Point) | ASSUMED | round 63: a27bc3527682 at 13187 / 43492 / 62229 ms, Estella's three Solidification hits logged exactly without OBJ Razorhorn's +0.224 (×0.84 of the prediction with it); its DamageAction is in the status buff's own on-start, as Breach's |
 
 Not rows (their status changes no damage, or the question is another
-one): Combustion, Solidification, Lift, Knock Down and Crush (no damage
+one): Combustion, Lift, Knock Down and Crush (no damage
 modifier of their own); what a Crush's hit sees of the Vulnerable stacks
 it consumes, and whether a Shatter's hit sees a Breach on the enemy
 (the enemy after the event, both ASSUMED: the general rule). A forced

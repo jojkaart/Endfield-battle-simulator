@@ -9,7 +9,7 @@ const reaction = (s: "corrosion" | "electrification" | "combustion" | "solidific
 
 describe("a status event's own hit (OWN_HIT_SEES)", () => {
   it("has a row for each status that changes damage, each SETTLED or ASSUMED with its evidence", () => {
-    expect(Object.keys(OWN_HIT_SEES).sort()).toEqual(["breach", "corrosion", "electrification"]);
+    expect(Object.keys(OWN_HIT_SEES).sort()).toEqual(["breach", "corrosion", "electrification", "solidification"]);
     for (const r of Object.values(OWN_HIT_SEES)) expect(r.evidence.length).toBeGreaterThan(10);
   });
 
@@ -42,9 +42,19 @@ describe("a status event's own hit (OWN_HIT_SEES)", () => {
     expect(seen.statuses.some((s) => s.status === "corrosion")).toBe(true);
   });
 
+  it("solidification (ASSUMED, one fight): sees no Solidification, neither its own nor one it replaces", () => {
+    expect(OWN_HIT_SEES.solidification).toMatchObject({ sees: "none", tag: "ASSUMED" });
+    const prior: EnemyStatus = { ...NO_STATUS, statuses: [status("solidification", 1, 0)] };
+    const after: EnemyStatus = { ...NO_STATUS, statuses: [status("solidification", 1, 100), status("corrosion", 1, 50)] };
+    const seen = ownHitEnemy(reaction("solidification"), after, prior);
+    expect(seen.statuses.map((s) => s.status)).toEqual(["corrosion"]);
+    // A forced Solidification has no initial hit: no row.
+    expect(ownHitRow(reaction("solidification", false))).toBeNull();
+  });
+
   it("leaves every other event's enemy as it is after the event", () => {
     const after: EnemyStatus = { ...NO_STATUS, statuses: [status("corrosion", 2, 100)], physical: [physical("breach", 2, 100)] };
-    for (const e of [reaction("combustion"), reaction("solidification"), reaction("corrosion", false), { kind: "burst", frame: 100, operator: "a", element: "fire" } as StatusEvent, { kind: "physical", frame: 100, operator: "a", status: "crush", level: 2, forced: false } as StatusEvent]) {
+    for (const e of [reaction("combustion"), reaction("solidification", false), reaction("corrosion", false), { kind: "burst", frame: 100, operator: "a", element: "fire" } as StatusEvent, { kind: "physical", frame: 100, operator: "a", status: "crush", level: 2, forced: false } as StatusEvent]) {
       expect(ownHitRow(e)).toBeNull();
       expect(ownHitEnemy(e, after, NO_STATUS)).toBe(after);
     }

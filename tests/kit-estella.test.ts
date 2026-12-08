@@ -91,4 +91,22 @@ describe("Estella's kit", () => {
     const at = (b: Partial<Build>) => run(scenario(b), opening, 140).energy[E] ?? 0;
     expect(at({}) - at({ potential: 4 })).toBeCloseTo(5, 6);
   });
+
+  it("OBJ Razorhorn: the Solidification hit has no DMG vs Solidified; the combo's Lift has it and not the ATK its Shatter makes; the Shatter and the combo have the ATK", () => {
+    // round 63: a27bc3527682 (13.19 / 43.49 / 62.23 s Solidification hits; 14.63 / 44.99 / 63.63 s Lifts) and
+    // ad7f5ee2c91c (12.17 / 38.17 s Lifts) exactly so (status.ts OWN_HIT_SEES solidification; landing.ts landHit's shattering).
+    const sc = scenario({ potential: 0, weapon: { id: "wpn_lance_0013", level: 90, skillLevels: [9, 9, 9] } });
+    const s = run(sc, [...opening, op("combo_skill")], 160);
+    const has = (h: TimelineState["hits"][number], id: string) => h.modifiers.some((m) => m.kitBuff?.owner === E && m.kitBuff.id === id);
+    const solid = mine(s).find((h) => h.skillId === "reaction:reaction" && h.hitId.startsWith("cryst"));
+    expect(solid).toBeDefined();
+    expect(has(solid as TimelineState["hits"][number], "wpn_lance_0013.dmg")).toBe(false);
+    const combo = s.casts.find((c) => c.skill === P + "combo_skill");
+    const there = mine(s).filter((h) => h.frame === (combo?.frame ?? NaN) + 19);
+    const lift = there.find((h) => h.skillId === "reaction:lift");
+    const others = there.filter((h) => h.skillId === "reaction:shatter" || h.skillId === P + "combo_skill");
+    expect(lift && has(lift, "wpn_lance_0013.dmg") && !has(lift, "wpn_lance_0013.atk")).toBe(true);
+    expect(others).toHaveLength(2);
+    expect(others.every((h) => has(h, "wpn_lance_0013.atk") && !has(h, "wpn_lance_0013.dmg"))).toBe(true);
+  });
 });

@@ -32,7 +32,7 @@ commit, and how many logs got better or worse.
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 29 | 16851 | 76.1% | 88.4% | 8.7% | 2.5% | 25 | 63 |
 | Earlier pending (imported before the hold-out split) | 23 | 11736 | 89.5% | 98.4% | 1.4% | 1.1% | 22 | 44 |
 | Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 1430 | 85.8% | 92.9% | 6.7% | 3.8% | 4 | 14 |
-| All but the hold-outs | 100 | 49684 | 87.6% | 95.5% | 2.5% | 1.1% | 97 | 135 |
+| All but the hold-outs | 100 | 49684 | 87.6% | 95.6% | 2.4% | 1.1% | 97 | 135 |
 
 ## By fight category
 
@@ -55,7 +55,7 @@ their own group (log reconstruction); the By group rows above are unchanged.
 | Hold-out (aggregates only): stage fights | 14 | 10046 | 67.4% | 83.7% | 13.5% | 3.5% | 11 | 47 |
 | Earlier pending: kit fights | 12 | 7238 | 90.0% | 98.9% | 0.9% | 1.6% | 11 | 31 |
 | Earlier pending: stage fights | 11 | 4498 | 88.6% | 97.7% | 2.3% | 0.6% | 11 | 13 |
-| All but the hold-outs and several targets: kit fights | 52 | 27077 | 88.6% | 96.6% | 2.0% | 1.0% | 51 | 81 |
+| All but the hold-outs and several targets: kit fights | 52 | 27077 | 88.7% | 96.6% | 2.0% | 1.0% | 51 | 81 |
 | All but the hold-outs and several targets: stage fights | 42 | 21177 | 86.3% | 94.4% | 2.7% | 0.9% | 42 | 40 |
 
 The hold-outs' two rows are aggregates only, each of at least 8 fights.
@@ -109,7 +109,7 @@ the same way in every fight skews a team comparison; per skill kind: scripts/pro
 | chr_0017_yvonne (Yvonne) | 2 | 323 | 72.4% | 0.0% | 1 | 3.8% | 3.8% | 2.6% | 3.8% | 63.4% | abfd 3.4 | 0.3% | 4.4% | −0.4% | −0.4% | 0.3% | 0 of 2 |
 | chr_0019_karin (Akekuri) | 5 | 329 | 96.4% | 2.7% | 0 | 2.6% | 0.4% | 3.1% | 2.0% | 1.8% | 1a77 1.4 | 1.1% | 1.4% | −0.9% | +0.0% | 2.3% | 1 of 5 |
 | chr_0020_meurs (Catcher) | 1 | 252 | 96.0% | 0.4% | 0 | 0.6% | 0.6% | 0.6% | 0.6% | 5.2% | 04d4 0.6 | 0.2% | 0.4% | +0.2% | +0.2% | - | 0 of 1 |
-| chr_0021_whiten (Estella) | 6 | 352 | 85.8% | 1.7% | 1 | 2.0% | 1.6% | 2.0% | 2.0% | 19.6% | ad7f 0.8 | 2.0% | 0.0% | +0.6% | −0.5% | 2.8% | 3 of 6 |
+| chr_0021_whiten (Estella) | 6 | 352 | 88.1% | 0.3% | 1 | 1.6% | 1.1% | 1.6% | 1.6% | 19.6% | ad7f 0.8 | 1.6% | 0.0% | +0.3% | −0.5% | 2.4% | 2 of 6 |
 | chr_0022_bounda (Fluorite) | 1 | 56 | 91.1% | 0.0% | 0 | 0.5% | 0.5% | 0.5% | 0.5% | 2.0% | abfd 0.5 | 0.5% | 0.0% | +0.5% | +0.5% | - | 0 of 1 |
 | chr_0024_deepfin (Alesh) | 5 | 234 | 94.0% | 0.0% | 0 | 2.7% | 0.6% | 2.2% | 2.7% | 5.4% | ad7f 1.9 | 0.9% | 2.0% | +0.3% | −0.4% | 1.5% | 1 of 5 |
 | chr_0025_ardelia (Ardelia) | 11 | 1470 | 84.3% | 9.0% | 2 | 1.8% | 0.9% | 1.8% | 1.8% | 8.0% | 9c6e 0.7 | 1.1% | 0.7% | +0.4% | +0.2% | 0.8% | 1 of 11 |
@@ -127,7 +127,7 @@ the same way in every fight skews a team comparison; per skill kind: scripts/pro
 | chr_0038_purrche (Purrchena) | 3 | 290 | 90.0% | 0.0% | 22 | 0.9% | 0.9% | 1.3% | 1.4% | 3.5% | 04d4 0.7 | 3.9% | 28.6% | −1.0% | −1.0% | 1.8% | 1 of 2 |
 | chr_0040_sweetpie (Kay) | 14 | 1070 | 91.6% | 1.3% | 0 | 1.6% | 0.8% | 2.4% | 1.8% | 15.0% | 2495 0.7 | 0.6% | 1.9% | −0.1% | −0.3% | 0.8% | 0 of 14 |
 
-Every operator-fight's bias together: 398 operator-fights, mean −0.1%, median +0.0%, mean |bias| 0.9%, beyond ±2%: 51.
+Every operator-fight's bias together: 398 operator-fights, mean −0.1%, median +0.0%, mean |bias| 0.9%, beyond ±2%: 50.
 
 ## By stage (every log but the hold-outs)
 
@@ -146,10 +146,10 @@ stages --census`), largest mean first.
 | dung02_bossrush01_03 | 1 | 2.1% | +2.1% | 94e2 +2.1% | - |
 | dung02_bossrush03_02 | 1 | 2.1% | +2.1% | c3c7 +2.1% | - |
 | indie_hard001_s | 2 | 2.1% | -0.2% | e2db -2.3% | - |
-| dung01_bossrush01_04 | 11 | 1.9% | -0.5% | e82d -8.7% | - |
+| dung01_bossrush01_04 | 11 | 1.9% | -0.6% | e82d -8.7% | - |
 | indie_battletower024_ex | 7 | 1.5% | -0.3% | 2495 -2.2% | - |
 | indie_hard018_s | 1 | 1.3% | +1.3% | 8915 +1.3% | - |
-| indie_battletower004_ex | 1 | 1.2% | +1.2% | ad7f +1.2% | - |
+| indie_battletower004_ex | 1 | 1.1% | +1.1% | ad7f +1.1% | - |
 | indie_hard011_s | 3 | 1.0% | +0.6% | 8bca +1.3% | - |
 | indie_battletower025_ex | 6 | 0.9% | +0.1% | 6a02 +1.7% | - |
 | dung02_bossrush03_03 | 2 | 0.9% | +0.9% | 8555 +1.7% | - |

@@ -14,7 +14,7 @@ const READ = /\.enemy\.(statuses|physical|infliction|vulnerable)\b/g;
 /** Each file's reads of the fields, with why it may read one enemy's. */
 const READERS: Readonly<Record<string, { readonly n: number; readonly why: string }>> = {
   "packages/engine/src/expr.ts": { n: 6, why: "a condition's context: the landing's (or the cast's) target, which landing.ts swaps in first" },
-  "packages/engine/src/timeline/landing.ts": { n: 2, why: "the landing's own target (swapped in by onTarget)" },
+  "packages/engine/src/timeline/landing.ts": { n: 3, why: "the landing's own target (swapped in by onTarget; a shattering Lift's view of the Solidification it removes)" },
   "packages/engine/src/status.ts": { n: 2, why: "functions of one EnemyStatus argument, called per target" },
   "packages/engine/src/timeline/advance.ts": { n: 1, why: "the current target's next tick; the others' through otherTargetTick" },
   "packages/engine/src/planning/payoffs.ts": { n: 5, why: "the search's simulations: one enemy (no landingTargets outside the log check's replay)" },
