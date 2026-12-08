@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-08: Round 61 agent B: Arcane's one-sided landings by class, her bias spread, ultimate 2's Amp](2026-12-08-02-round-61-agent-b-arcane-s-one-sided-landings-by-class-her.md)
 - [2026-12-08: Friction round 60 agent D: records, small tools and the paperwork](2026-12-08-01-friction-round-60-agent-d-records-small-tools-and-the.md)
 - [2026-12-07: Round 60 agent A: measure's kept records](2026-12-07-14-round-60-agent-a-measure-s-kept-records.md)
 - [2026-12-07: Round 60 C: test reach, guards and smoke](2026-12-07-13-round-60-c-test-reach-guards-and-smoke.md)

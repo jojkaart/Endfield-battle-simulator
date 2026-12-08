@@ -28,7 +28,7 @@ commit, and how many logs got better or worse.
 | Logs | Fights | Hits | Plain | Matched | Mismatch | Mean \|damage error\| | Within 5% | As other kit hit |
 |---|---|---|---|---|---|---|---|---|
 | Verified (fixtures/) | 6 | 804 | 79.2% | 99.3% | 0.0% | 1.4% | 6 | 1 |
-| Development (fixtures/pending, holdout.json `development`) | 65 | 35714 | 87.4% | 94.8% | 2.5% | 0.8% | 65 | 76 |
+| Development (fixtures/pending, holdout.json `development`) | 65 | 35714 | 87.4% | 94.8% | 2.5% | 0.9% | 65 | 76 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 29 | 16851 | 76.1% | 88.4% | 8.7% | 2.5% | 25 | 63 |
 | Earlier pending (imported before the hold-out split) | 23 | 11736 | 89.4% | 98.4% | 1.4% | 1.1% | 22 | 44 |
 | Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 1430 | 85.9% | 92.9% | 6.6% | 3.5% | 4 | 14 |
@@ -50,13 +50,13 @@ their own group (log reconstruction); the By group rows above are unchanged.
 | Verified: kit fights | 4 | 568 | 75.9% | 100.0% | 0.0% | 1.6% | 4 | 1 |
 | Verified: stage fights | 2 | 236 | 87.3% | 97.5% | 0.0% | 1.1% | 2 | 0 |
 | Development: kit fights | 36 | 19271 | 88.9% | 96.0% | 2.2% | 0.7% | 36 | 49 |
-| Development: stage fights | 29 | 16443 | 85.6% | 93.4% | 2.9% | 0.9% | 29 | 27 |
+| Development: stage fights | 29 | 16443 | 85.7% | 93.5% | 2.9% | 1.0% | 29 | 27 |
 | Hold-out (aggregates only): kit fights | 15 | 6805 | 88.9% | 95.4% | 1.7% | 1.5% | 14 | 16 |
 | Hold-out (aggregates only): stage fights | 14 | 10046 | 67.4% | 83.7% | 13.5% | 3.5% | 11 | 47 |
 | Earlier pending: kit fights | 12 | 7238 | 89.9% | 98.9% | 0.9% | 1.6% | 11 | 31 |
 | Earlier pending: stage fights | 11 | 4498 | 88.6% | 97.7% | 2.3% | 0.6% | 11 | 13 |
 | All but the hold-outs and several targets: kit fights | 52 | 27077 | 88.9% | 96.8% | 1.8% | 1.0% | 51 | 81 |
-| All but the hold-outs and several targets: stage fights | 42 | 21177 | 86.3% | 94.3% | 2.7% | 0.9% | 42 | 40 |
+| All but the hold-outs and several targets: stage fights | 42 | 21177 | 86.4% | 94.4% | 2.7% | 0.9% | 42 | 40 |
 
 The hold-outs' two rows are aggregates only, each of at least 8 fights.
 
@@ -119,7 +119,7 @@ the same way in every fight skews a team comparison; per skill kind: scripts/pro
 | chr_0029_pograni (Pogranichnik) | 8 | 975 | 89.2% | 0.8% | 13 | 0.8% | 0.7% | 1.0% | 0.8% | 12.0% | a8fc 0.3 | 0.5% | 7.9% | −0.1% | −0.1% | 0.7% | 0 of 8 |
 | chr_0030_zhuangfy (Zhuang Fangyi) | 7 | 1817 | 88.1% | 4.6% | 3 | 0.7% | 0.3% | 0.7% | 0.8% | 87.4% | 2de9 0.3 | 0.7% | 0.6% | +0.0% | −0.2% | 0.8% | 0 of 7 |
 | chr_0031_mifu (Mi Fu) | 6 | 531 | 93.4% | 0.8% | 11 | 0.8% | 0.4% | 0.8% | 1.3% | 47.7% | d572 0.3 | 0.5% | 0.3% | +0.3% | +0.1% | 0.8% | 0 of 6 |
-| chr_0032_lizhiyan (Arcane) | 71 | 10746 | 89.3% | 2.1% | 32 | 1.7% | 0.7% | 1.6% | 1.8% | 11.0% | 2495 0.3 | 1.0% | 4.9% | −0.4% | +0.0% | 2.6% | 7 of 71 |
+| chr_0032_lizhiyan (Arcane) | 71 | 10746 | 89.4% | 2.1% | 32 | 1.7% | 0.7% | 1.5% | 1.7% | 11.0% | 2495 0.3 | 1.0% | 4.9% | −0.4% | +0.0% | 2.6% | 6 of 71 |
 | chr_0033_camille (Camille) | 14 | 1628 | 94.3% | 1.2% | 1 | 2.5% | 0.8% | 2.0% | 1.7% | 6.2% | 40d9 0.9 | 1.4% | 1.6% | +0.5% | −0.3% | 3.6% | 1 of 14 |
 | chr_0034_typhoea (Typhoeus) | 25 | 4368 | 89.4% | 1.8% | 24 | 0.8% | 0.5% | 0.8% | 0.8% | 74.4% | dbae 0.1 | 0.7% | 0.5% | −0.2% | +0.0% | 1.2% | 3 of 25 |
 | chr_0035_liino (Liino) | 31 | 2187 | 84.9% | 3.7% | 11 | 8.1% | 2.6% | 5.5% | 4.3% | 3.7% | 8bca 3.8 | 0.8% | 14.4% | −0.0% | +0.0% | 1.4% | 4 of 31 |
@@ -127,7 +127,7 @@ the same way in every fight skews a team comparison; per skill kind: scripts/pro
 | chr_0038_purrche (Purrchena) | 3 | 290 | 90.0% | 0.0% | 22 | 0.9% | 0.9% | 1.3% | 1.4% | 3.5% | 04d4 0.7 | 3.9% | 28.6% | −1.0% | −1.0% | 1.8% | 1 of 2 |
 | chr_0040_sweetpie (Kay) | 14 | 1070 | 91.8% | 1.3% | 0 | 1.8% | 0.9% | 2.5% | 2.1% | 15.0% | 2495 0.7 | 0.8% | 1.9% | −0.3% | −0.3% | 1.2% | 1 of 14 |
 
-Every operator-fight's bias together: 398 operator-fights, mean −0.1%, median +0.0%, mean |bias| 1.0%, beyond ±2%: 54.
+Every operator-fight's bias together: 398 operator-fights, mean −0.1%, median +0.0%, mean |bias| 1.0%, beyond ±2%: 53.
 
 ## By stage (every log but the hold-outs)
 
@@ -149,12 +149,12 @@ stages --census`), largest mean first.
 | indie_battletower024_ex | 7 | 1.5% | -0.3% | 2495 -2.2% | - |
 | indie_battletower004_ex | 1 | 1.2% | +1.2% | ad7f +1.2% | - |
 | indie_hard018_s | 1 | 1.1% | +1.1% | 8915 +1.1% | - |
+| indie_battletower025_ex | 6 | 0.9% | +0.1% | 6a02 +1.7% | - |
 | dung02_bossrush03_03 | 2 | 0.9% | +0.9% | 8555 +1.7% | - |
 | indie_hard011_s | 3 | 0.9% | +0.4% | 8bca +1.3% | - |
 | indie_battletower016_ex | 4 | 0.8% | +0.8% | 1d91 +2.4% | - |
 | indie_battletower019_ex | 4 | 0.8% | -0.8% | db87 -2.2% | - |
 | indie_hard031_s | 1 | 0.8% | +0.8% | 9c6e +0.8% | - |
-| indie_battletower025_ex | 6 | 0.8% | +0.2% | 6a02 +1.7% | - |
 | indie_battletower015_ex | 17 | 0.8% | +0.5% | 7910 +2.0% | - |
 | indie_hard027_s | 3 | 0.6% | -0.0% | 2fd9 -0.9% | - |
 | dung02_bossrush04_03 | 9 | 0.4% | -0.1% | a9d7 -1.2% | - |

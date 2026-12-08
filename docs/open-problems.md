@@ -102,8 +102,8 @@ landings against its event and the logged hit), `scripts/probes/bias/operator-bi
 `scripts/probes/kits/mismatch-causes.ts Arcane`, `zmdlogs resources|decisions|gates --all --operator Arcane
 --kept-from 9ddd7e3`.
 
-**Fixed: ultimate 2's INT Amp outlived her next combo** (c77c 72.64 and 130.44 s, ×0.856) — the round-61 journal
-entry. A combo ends it as a basic attack does; a battle skill right after doesn't.
+**Fixed: ultimate 2's INT Amp outlived her next combo** (c77c 72.64 and 130.44 s, ×0.856) —
+docs/journal/2026-12-08-02-round-61-agent-b-arcane-s-one-sided-landings-by-class-her.md. A combo ends it as a basic attack does; a battle skill right after doesn't.
 
 **Her one-sided landings by class** (replay-only / log-only summed over the 71 fights, % of her logged total): bursts
 +0.91 / −0.98% (8 / 6 rows), INT lasers +0.44 / −0.92% (4 / 4), Cluster Strike lasers +0.49 / −0.58% (62 / 69),

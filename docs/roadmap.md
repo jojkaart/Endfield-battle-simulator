@@ -99,7 +99,8 @@ only where it hides such a mechanism.
   (9555), the Vulnerable count checked (33 of 35 fields; 4a64 a placement case), Arcane's one-sided landings by kind
   (timing pairs; a finisher as control evidence and Rossi's ring path adopted, development 0.9 → 0.8%); round 51: a
   shared timer's layers kept to the log (d4fb's Slashing Edge), 9847's ramp bounds dropped by the Stagger's
-  flatness, not a conflict; next the hold-outs' +1.2% mean, dbae's Xaihi hitless ultimate, a hold inside a Stagger
+  flatness, not a conflict; round 61: Arcane's one-sided classes are holds and the fight's end, her bias scatter,
+  ultimate 2's INT Amp ends at her next combo (c77c); next the hold-outs' +1.2% mean, dbae's Xaihi hitless ultimate, a hold inside a Stagger
   that isn't a combo's (9847, in-game test 125) ([roadmap-details](roadmap-details.md#operator-bias-round-43)).
 - **Rule-based rotations** (phases 1 and 2 done; 2026-11-22 the search
   decides its own questions: the objective across starts, rule sets,
