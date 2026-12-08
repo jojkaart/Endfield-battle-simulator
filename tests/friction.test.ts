@@ -250,6 +250,10 @@ describe("friction.ts size", () => {
     expect(out3).toContain("  3 points in all (5 weighted: an engine state or record point counts twice, a **Weight:** line its own)");
     const split = splitReport([{ name: "2026-12-06-round-9-w.md", text: stated }], [["A", ["w.1"]]]);
     expect(split.text).toContain("A: 3 weighted point(s) (at most 12): round-9-w 1 (×3)");
+    // Round 62 (the round-60-lock-team-ab-rules report point 2): --files prints each Files line's flags under it.
+    const flagged = sizeReport([{ name: "r.md", text: wrapped }], true, (l) => (l.includes("packages/logs") ? ["packages/logs: a package named alone"] : []));
+    expect(flagged).toContain("      2. B\n         Files: packages/logs.\n         ! packages/logs: a package named alone");
+    expect(flagged).not.toContain("1. A\n         Files: scripts/a.ts, scripts/b.ts.\n         !");
   });
 
   // Round 54 (the round-52-views-records report point 4): a split's weighted total per agent, refused over the ceiling.

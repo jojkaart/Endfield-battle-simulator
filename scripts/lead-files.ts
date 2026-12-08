@@ -61,6 +61,11 @@
 //              file each is or that no agent holds it, and the brief's line (round 56, the round-55-rule-driver report
 //              point 4: the profile's next cost, situationAt, sat in timeline/situation.ts, which neither the brief's
 //              files nor its "may touch" list named: a speed brief's files are its profile's, not its words' history)
+//   --files-line <text>   (repeatable; no terms needed) a report point's Files line checked against the checkout: a
+//              path that doesn't exist, a package named alone, an identifier of an entry's parenthesis its file doesn't
+//              declare, each with the files that declare it (filesLineFlags; round 62, the round-60-lock-team-ab-rules
+//              report point 2: "packages/data (the scenario reader)" lives in packages/cli/src/simulate.ts);
+//              `node scripts/friction.ts size --files` prints the same flags under each point's Files line
 // Each term also gets a line by family (FAMILIES: the replay's facts, the placement, the check, the holds, the views,
 // the timeline): how many of its earlier commits touched each (round 24, the combo-openers report point 3: a lead
 // briefed as a placement lead was fixed in the replay's makeCast, and the brief's files missed it).
@@ -442,6 +447,81 @@ export function recordPath(spec: string, grep: (pattern: string, word: boolean, 
   return { about: path.about, steps, ...(field ? { field } : {}), files };
 }
 
+/**
+ * A report's Files line checked against the checkout (round 62, the round-60-lock-team-ab-rules report point 2: a
+ * Files line put "the scenario reader" in packages/data, and it lives in packages/cli/src/simulate.ts): per entry (a
+ * path, then its parenthesis), a path that doesn't exist (a glob aside), a package named alone, and each name of its
+ * parenthesis the named file never mentions while another file declares it, with the files that do (a field the
+ * file holds is mentioned there: no flag). `exists(path)` says "file", "dir" or null; `declaring(name)` lists the code
+ * files declaring a name; `mentions(path, name)` whether a file names it at all.
+ */
+export interface FilesLineCheckout {
+  readonly exists: (path: string) => "file" | "dir" | null;
+  readonly declaring: (name: string) => readonly string[];
+  readonly mentions: (path: string, name: string) => boolean;
+}
+
+export function filesLineFlags(line: string, { exists, declaring, mentions }: FilesLineCheckout): string[] {
+  const entries: string[] = [];
+  let depth = 0;
+  let cur = "";
+  for (const c of line.replace(/^\s*-?\s*\*\*(?:Files|Needs):\*\*\s*/, "")) {
+    if (c === "(") depth++;
+    else if (c === ")") depth = Math.max(0, depth - 1);
+    if ((c === "," || c === ";") && depth === 0) {
+      entries.push(cur);
+      cur = "";
+    } else cur += c;
+  }
+  entries.push(cur);
+  const flags: string[] = [];
+  for (const raw of entries) {
+    const entry = raw.trim().replace(/\.$/, "");
+    const path = /^`?((?:packages|scripts|tests|docs)\/[\w./@-]*)`?/.exec(entry)?.[1]?.replace(/\/$/, "");
+    if (!path || /^\/?[*?[]/.test(entry.slice(entry.indexOf(path) + path.length))) continue;
+    const kind = exists(path);
+    // A name: a camelCase, PascalCase or CONST_CASE word (a plain lowercase word, `replays`, is too common to place).
+    const words = [...new Set([...entry.slice(entry.indexOf(path) + path.length).matchAll(/\b([a-z]+[A-Z][\w$]*|[A-Z][a-z]+[A-Z][\w$]*|[A-Z]{2,}_[A-Z_]+)\b/g)].map((m) => m[1] as string))];
+    const where = (w: string) => {
+      const d = declaring(w);
+      return `${w} is declared in ${d.length ? d.slice(0, 3).join(", ") + (d.length > 3 ? `, … ${d.length - 3} more` : "") : "no code file (a new name?)"}`;
+    };
+    if (kind === null) flags.push(`${path}: no such file or folder (a new one? say so)${words.length ? `; ${words.map(where).join("; ")}` : ""}`);
+    else if (kind === "dir") {
+      // A folder of a package names no file (scripts/measure-jobs/, tests/helpers/ are fine: their files are few and alike).
+      if (!/^packages\/[^/]+(?:\/src)?$/.test(path)) continue;
+      flags.push(`${path}: a package named alone, no file${words.length ? `; ${words.map(where).join("; ")}` : ": name the files (lead-files --command, --record, or a grep for the function)"}`);
+    } else if (path.endsWith(".ts")) {
+      const elsewhere = words.filter((w) => !mentions(path, w) && declaring(w).length > 0);
+      if (elsewhere.length) flags.push(`${path}: ${elsewhere.map(where).join("; ")}`);
+    }
+  }
+  return flags;
+}
+
+/** The code files (packages/, scripts/) declaring a name at their top level or as an exported member: git grep -E. */
+export function declaringFiles(name: string): string[] {
+  if (!/^[A-Za-z_$][\w$]*$/.test(name)) return [];
+  const pattern = `^\\s*(export\\s+)?(declare\\s+)?(default\\s+)?(async\\s+)?(function\\*?|const|let|class|interface|type|enum)\\s+${name.replace(/\$/g, "\\$")}\\b`;
+  const r = spawnSync("git", ["grep", "-l", "-E", "-e", pattern, "--", "packages", "scripts"], { cwd: ROOT, encoding: "utf8" });
+  return (r.stdout ?? "").split("\n").filter((f) => f.endsWith(".ts")).sort();
+}
+
+/** filesLineFlags over this checkout. */
+export function checkFilesLine(line: string): string[] {
+  const exists = (p: string): "file" | "dir" | null => {
+    if (!existsSync(join(ROOT, p))) return null;
+    try {
+      readdirSync(join(ROOT, p));
+      return "dir";
+    } catch {
+      return "file";
+    }
+  };
+  const mentions = (p: string, name: string) => new RegExp(`\\b${name.replace(/\$/g, "\\$")}\\b`).test(readFileSync(join(ROOT, p), "utf8"));
+  return filesLineFlags(line, { exists, declaring: declaringFiles, mentions });
+}
+
 /** recordPath's grep over this checkout's packages (git grep -l, -E or -w). */
 function packagesGrep(pattern: string, word: boolean, under: readonly string[] = ["packages"]): string[] {
   const r = spawnSync("git", ["grep", "-l", word ? "-w" : "-E", word ? "-F" : "-e", pattern, "--", ...under], { cwd: ROOT, encoding: "utf8" });
@@ -450,8 +530,17 @@ function packagesGrep(pattern: string, word: boolean, under: readonly string[] =
 
 function main(argv: string[]): number {
   if (printHelp(argv, import.meta.url)) return 0;
-  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { ref: { type: "string", default: "main" }, commits: { type: "string", default: "400" }, top: { type: "string", default: "12" }, family: { type: "string" }, split: { type: "string", multiple: true, default: [] }, functions: { type: "boolean", default: false }, command: { type: "string", multiple: true, default: [] }, record: { type: "string", multiple: true, default: [] }, profile: { type: "string" } } });
+  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { ref: { type: "string", default: "main" }, commits: { type: "string", default: "400" }, top: { type: "string", default: "12" }, family: { type: "string" }, split: { type: "string", multiple: true, default: [] }, functions: { type: "boolean", default: false }, command: { type: "string", multiple: true, default: [] }, record: { type: "string", multiple: true, default: [] }, profile: { type: "string" }, "files-line": { type: "string", multiple: true, default: [] } } });
   const split = values.split.map(parseSplit);
+  if (values["files-line"].length) {
+    for (const line of values["files-line"]) {
+      const flags = checkFilesLine(line);
+      process.stdout.write(`--files-line ${line}\n${flags.length ? flags.map((f) => `  ! ${f}\n`).join("") : "  every path exists, and every named identifier is its file's\n"}`);
+    }
+    if (!positionals.length && !values.command.length && !values.record.length && values.profile === undefined) return 0;
+  }
+  // A package named alone in a split holds no file: the agent's list matches nothing (round 62).
+  for (const s of split) for (const f of s.files) if (/^packages\/[^/]+(?:\/src)?\/?$/.test(f)) process.stderr.write(`lead-files: --split ${s.agent}=${f}: a package named alone holds no file of the split; name its files\n`);
   if (values.profile !== undefined) {
     const files = profileFiles(values.profile);
     const s = summarize(files.map(readProfile));

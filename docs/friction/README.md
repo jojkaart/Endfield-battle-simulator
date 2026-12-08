@@ -19,7 +19,12 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    doing. More than about 15 numbered points (the reports' and the
    backlog's, the lead's own themes counted too) are two rounds: `node
    scripts/friction.ts size` counts them (`--files`: each point's Files
-   line), and the lead splits them by the reports' **Files:** lines (`node
+   line, with a `!` line under it where a path isn't there, a package is
+   named alone, or a name of its parenthesis lives in another file, with
+   the file that declares it: round 62, the round-60-lock-team-ab-rules
+   report point 2, a scenario reader put in packages/data; `node
+   scripts/lead-files.ts --files-line "<line>"` checks one), and the lead
+   checks each flag before a brief copies the line, then splits them by the reports' **Files:** lines (`node
    scripts/lead-files.ts --split`), one agent each, one of them writing the
    backlog and the other's carried points going into it on merge (round
    34, round 33's own report point 1: seven reports and a backlog ran one

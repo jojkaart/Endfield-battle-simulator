@@ -68,6 +68,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { checkFilesLine } from "./lead-files.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -654,7 +655,7 @@ export function pointWeight(p: Point): number {
 const weightMark = (p: Point) => (pointWeight(p) === 1 ? "" : ` (×${pointWeight(p)})`);
 
 /** `size`: each file's point count, the total, and one round or two (more than SPLIT_POINTS); `files`: each point's Files line. */
-export function sizeReport(reports: readonly { readonly name: string; readonly text: string }[], files = false): string {
+export function sizeReport(reports: readonly { readonly name: string; readonly text: string }[], files = false, flagsOf?: (filesLine: string) => readonly string[]): string {
   const lines: string[] = [];
   let count = 0;
   let total = 0;
@@ -666,7 +667,12 @@ export function sizeReport(reports: readonly { readonly name: string; readonly t
     total += ps.reduce((s, p) => s + pointWeight(p), 0);
     const notes = [...(heavy ? [`${heavy} touching the engine's state or records: ×2`] : []), ...(stated ? [`${stated} with a Weight line`] : [])];
     lines.push(`${String(ps.length).padStart(3)} point${ps.length === 1 ? " " : "s"}  ${r.name}${notes.length ? ` (${notes.join("; ")})` : ""}`);
-    if (files) for (const p of ps) lines.push(`      ${p.n}. ${p.title}${weightMark(p) ? ` ${weightMark(p)}` : ""}\n         Files: ${filesOf(p) || "(none)"}`);
+    if (files)
+      for (const p of ps) {
+        lines.push(`      ${p.n}. ${p.title}${weightMark(p) ? ` ${weightMark(p)}` : ""}\n         Files: ${filesOf(p) || "(none)"}`);
+        // Round 62 (the round-60-lock-team-ab-rules report point 2): a path that isn't there, a package alone, a name declared elsewhere.
+        for (const f of filesOf(p) && flagsOf ? flagsOf(filesOf(p)) : []) lines.push(`         ! ${f}`);
+      }
   }
   const weighted = total !== count ? ` (${total} weighted: an engine state or record point counts twice, a **Weight:** line its own)` : "";
   lines.push(`${String(count).padStart(3)} points in all${weighted}: ${total > SPLIT_POINTS ? `more than ${SPLIT_POINTS}, two rounds: split them by the Files lines (node scripts/lead-files.ts --split; --files lists them), one agent each, one writing the backlog and taking about two points fewer (the paperwork), each point committed before the next` : `at most ${SPLIT_POINTS}, one round`} (docs/friction/README.md step 2)`);
@@ -792,7 +798,7 @@ function main(argv: readonly string[]): number {
     const dir = resolve(ROOT, "docs/friction");
     const files = rest.length ? rest : readdirSync(dir).filter((f) => f.endsWith(".md") && f !== "README.md").sort().map((f) => join(dir, f));
     const reports = files.map((f) => ({ name: basename(f), text: readFileSync(f, "utf8") }));
-    process.stdout.write(`${sizeReport(reports, values.files === true)}\n`);
+    process.stdout.write(`${sizeReport(reports, values.files === true, checkFilesLine)}\n`);
     if (values.split?.length) {
       const split = values.split.map((s): [string, string[]] => {
         const at = s.indexOf("=");
