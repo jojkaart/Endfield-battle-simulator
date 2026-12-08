@@ -48,6 +48,9 @@
 // for its seeds'): when the seeds of every team the call names would be a short job (the default teams), the identity
 // check and the seeds run in one short ticket (ticketPlan "one"), the seeds still only for the moved teams; two
 // tickets only for a --team list too large for a short job.
+// Round 64 (the round-62-rules-lock report point 2): a change to team-ab itself or to the rules command whose output it
+// reads (READER_FILES) between --base and the tree runs one team's seeds even when every fight is the same (the
+// smallest rules list, readerTeam), so the reader is checked on both forms without --force over every team.
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
@@ -98,6 +101,34 @@ export function leftOutTeams(given: readonly string[], changed: readonly string[
     const operators = operatorsOf(team).filter((op) => kits.has(op));
     return operators.length ? [{ team, operators }] : [];
   });
+}
+
+/** The files whose change moves how team-ab reads a side's rules output: itself and the rules command it runs. */
+export const READER_FILES = ["scripts/team-ab.ts", "packages/cli/src/rules.ts", "packages/cli/src/rulespool.ts", "packages/cli/src/commands/rules.ts"] as const;
+
+/** The READER_FILES that differ between --base and the code compared (`now`: a commit, else the working tree). */
+export function readerChanged(base: string, now?: string, root = ROOT): string[] {
+  const r = spawnSync("git", ["diff", "--name-only", base, ...(now ? [now] : []), "--", ...READER_FILES], { cwd: root, encoding: "utf8" });
+  return r.status === 0 ? r.stdout.split("\n").filter(Boolean) : [];
+}
+
+/** The team whose seeds check a changed reader: the one with the smallest rules list (the quickest seeds), of `teams`. */
+export function readerTeam(teams: readonly string[], sizeOf: (team: string) => number = (t) => readFileSync(join(ROOT, "examples", `${t}.rules.json`), "utf8").length): string | undefined {
+  return [...teams].sort((a, b) => sizeOf(a) - sizeOf(b) || a.localeCompare(b))[0];
+}
+
+/**
+ * The teams whose seeds run (round 64, the round-62-rules-lock report point 2): every named team with --force, else the
+ * moved ones, and when team-ab's own reader changed (`reader`: readerChanged's files) and no team moved, readerTeam's;
+ * `note`, the line saying why that team runs ("" when none is added).
+ */
+export function seedTeams(named: readonly string[], moved: readonly string[], force: boolean, reader: readonly string[], sizeOf?: (team: string) => number): { readonly teams: readonly string[]; readonly note: string } {
+  if (force) return { teams: named, note: "" };
+  const teams = movedTeams(moved, named);
+  if (teams.length || !reader.length) return { teams, note: "" };
+  const team = readerTeam(named, sizeOf);
+  if (team === undefined) return { teams, note: "" };
+  return { teams: [team], note: `team-ab: team-ab's own reader changed (${reader.join(", ")}): the seed runs check it on ${team}, though no team's fight moved\n` };
 }
 
 /** A CLI output with what differs between two checkouts of the same behaviour taken out (the provenance's "code at …"). */
@@ -387,13 +418,14 @@ async function main(argv: string[]): Promise<number> {
       process.stdout.write(dataLines + identityOnlyLines(moved, values).join("\n") + "\n");
       return 0;
     }
-    if (!moved.length && !values.force) {
+    const picked = seedTeams(teams, moved, values.force, values.base && !values.variant.length ? readerChanged(values.base, values.now) : []);
+    if (!picked.teams.length) {
       process.stdout.write(dataLines + unchangedLine(values));
       return 0;
     }
-    const run = new Set(values.force ? teams : movedTeams(moved, teams));
-    process.stdout.write(dataLines);
-    process.stdout.write(moved.length ? `team-ab: changed: ${moved.join("; ")}; the ${values.seeds}-seed rules runs ${values.variant.length ? "plain and under each variant" : "at both codes"}${values.force ? "" : " for those teams"}:\n` : `team-ab: unchanged, run anyway (--force):\n`);
+    const run = new Set(picked.teams);
+    process.stdout.write(dataLines + picked.note);
+    process.stdout.write(moved.length ? `team-ab: changed: ${moved.join("; ")}; the ${values.seeds}-seed rules runs ${values.variant.length ? "plain and under each variant" : "at both codes"}${values.force ? "" : " for those teams"}:\n` : values.force ? `team-ab: unchanged, run anyway (--force):\n` : `team-ab: unchanged, its reader checked on ${picked.teams.join(", ")}:\n`);
     process.stdout.write(seedsTable(t.sides, runs, run, values));
     return 0;
   } finally {
@@ -464,12 +496,12 @@ export async function locked(argv: string[], deps: LockedDeps = LOCKED): Promise
       deps.write(`${values.base ? `team-ab: ${dataLine(`at ${values.base}`, values.base)}\n` : ""}team-ab: ${dataLine("now", snap.commit)}\n${identityOnlyLines(list, values).join("\n")}\n`);
       return 0;
     }
-    if (!list.length && !values.force) {
+    const { teams } = seedTeams(values.team.length ? values.team : [...TEAMS], list, values.force, values.base ? readerChanged(values.base, snap.commit) : []);
+    if (!teams.length) {
       // The game data each side's simulations read (its commit's newest version: at-commit.ts linkTreeData).
       deps.write(`${values.base ? `team-ab: ${dataLine(`at ${values.base}`, values.base)}\n` : ""}team-ab: ${dataLine("now", snap.commit)}\n${unchangedLine(values)}`);
       return 0;
     }
-    const teams = values.force ? (values.team.length ? values.team : [...TEAMS]) : movedTeams(list, values.team.length ? values.team : [...TEAMS]);
     return await deps.run([...self, "--phase", "seeds"], { kind: seedsKind(teams.length), who: "team-ab seeds", done: "team-ab" });
   } finally {
     rmSync(dir, { recursive: true, force: true });

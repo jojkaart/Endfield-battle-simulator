@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { assumeArgs, checkMode, compareSides, type CliResult, identity, identityOnlyLines, leftOutTeams, locked, type LockedDeps, movedTeams, normalized, parseRules, readRules, seedsKind, seedsRows, type Side, takesRulesJson, TEAMS, teamOperators, ticketPlan } from "../scripts/team-ab.ts";
+import { assumeArgs, checkMode, compareSides, type CliResult, identity, identityOnlyLines, leftOutTeams, locked, type LockedDeps, movedTeams, normalized, parseRules, READER_FILES, readerChanged, readerTeam, readRules, seedsKind, seedsRows, seedTeams, type Side, takesRulesJson, TEAMS, teamOperators, ticketPlan } from "../scripts/team-ab.ts";
 import { SMOKE_FILES } from "../scripts/smoke.ts";
 
 const sample = `Rules examples/x.rules.json: Akekuri, Si; Estella controlled; 60 s fight; reaction 0.3 s ± 50%; code at 70dc452 with uncommitted changes
@@ -164,5 +164,25 @@ describe("team-ab", () => {
 
   it("smoke runs files that exist", () => {
     expect(SMOKE_FILES.length).toBeGreaterThan(3);
+  });
+});
+
+// Round 64 (the round-62-rules-lock report point 2): a change to team-ab's reader (itself, the rules command) ran no
+// seed when every fight was the same, so the new reader never ran; one team's seeds check it now.
+describe("team-ab's own reader changed", () => {
+  const size = (t: string) => ({ a: 30, b: 10, c: 20 })[t] ?? 99;
+  it("runs the smallest rules list's seeds when the reader changed and no team moved, else as before", () => {
+    expect(readerTeam(["a", "b", "c"], size)).toBe("b");
+    const r = seedTeams(["a", "b", "c"], [], false, ["scripts/team-ab.ts"], size);
+    expect(r.teams).toEqual(["b"]);
+    expect(r.note).toMatch(/team-ab's own reader changed \(scripts\/team-ab\.ts\): the seed runs check it on b, though no team's fight moved/);
+    expect(seedTeams(["a", "b", "c"], [], false, [], size)).toEqual({ teams: [], note: "" });
+    expect(seedTeams(["a", "b", "c"], ["c (full) simulate differs"], false, ["scripts/team-ab.ts"], size)).toEqual({ teams: ["c"], note: "" });
+    expect(seedTeams(["a", "b", "c"], [], true, ["scripts/team-ab.ts"], size)).toEqual({ teams: ["a", "b", "c"], note: "" });
+  });
+  it("reads the reader files that differ from the base, none for a ref git doesn't know", () => {
+    expect(READER_FILES).toContain("packages/cli/src/rules.ts");
+    expect(readerChanged("HEAD", "HEAD")).toEqual([]);
+    expect(readerChanged("no-such-ref-x")).toEqual([]);
   });
 });
