@@ -306,7 +306,10 @@ the lock: every test file's functions, CPU ×1.40)), name by
 name through the barrels, the source-scan tests (fixture-data,
 assumption-readers, doc-links) by the trees they scan, and `--changed
 <a> <b>` names the test files
-premerge at b runs again after a pass at a: premerge runs only the
+premerge at b runs again after a pass at a (`--why`: each file's
+reasons, test-inputs.ts keyReach; a key reads tests/snapshots as the
+files its closure names, snapshotReads, the folder whole where a file
+lists it or builds a path there, round 62): premerge runs only the
 files whose inputs changed since one passed, `--no-reuse` all, and
 snapshots:update puts back a kept run whose inputs match, and copies
 the pending logs' and hold-outs' files from a kept run whose pending
@@ -380,7 +383,10 @@ objective across starts, `efsim rules --compare`'s words, from `rules
 --per-seed`; `npm run measure -- --with-smoke --with-team-ab <ref>` runs smoke
 and team-ab after the measure inside its one lock ticket at its pinned
 code (`--with-team-ab-variant <id>=<r>`, repeatable: team-ab --variant
-in the same ticket; `npm run smoke -- --at <ref>` alone), and `with-lock --status`
+in the same ticket; `npm run smoke -- --at <ref>` alone; `--with-named-tests`:
+the test files naming the logs the run moved and those naming what the
+change changed, smoke --only-named --moved-from <its folder>, its
+EFSIM-DONE line naming the failing files, round 62), and `with-lock --status`
 names a ticket another of the worktree's makes redundant). Rules lists
 against each other on one tree: `efsim rules <scenario> <a.rules.json>
 <b.rules.json>…` (or a folder; `--priorities`: one list under each
@@ -531,10 +537,17 @@ instead of chained measures (each also against the same code without it;
 `--only-decided <KIND[:detail]>,…`: the variant only on the logs whose
 plain run has those decisions; an order rule inside a frame:
 `ORDER:tiered`, scripts/order-meets.ts),
-(a totals-only rule's variant still replays every log: snapshotentry.ts
-entryOfCheck takes a check, and scripts/probes/totals/cross-tree-entry.ts
-showed a variant tree's entryOfCheck on the plain tree's check gives the
-variant's own entry; the worker job is carried),
+(a code variant whose differing declarations only the totals read, by
+scripts/measure-totals.ts totalsOnly: every differing file a .ts under
+packages/{logs,engine,data}/src and no changed declaration that runs
+reachable from composeCheck or the worker's calls but through
+TOTALS_SIDE's, takes the `totals` job: one replay and check per log on
+the plain tree, each such variant's entryOfCheck, engineReport, whiffs,
+leave-outs and bias on it (scripts/measure-jobs/totals.ts, round 62);
+measure says which variants it routed and why the others weren't, and
+`--no-totals-job` replays each; `node scripts/measure-totals.ts <plain>
+<variant>` gives the verdict alone; identity's `--worker` checks a
+totals answer against the entry job's),
 `--split files|commits|hunks` for which part of a batch moved which log
 (no `--base`: HEAD for a working tree with changes, the merge base with
 main for a clean one, refused on main's commit; a variant run prints the logs whose hidden holds it placed again, with the dropped bounds inside a Stagger
@@ -637,7 +650,8 @@ placed from, flagged when not its own hits'; `--kept-from <ref>` here, in `gates
 and in `decisions` (round 60): that commit's kept records, nothing replayed, no
 lock, after `npm run measure -- --at <ref>`; a view at a tree whose code kept
 none names the newest commit among HEAD and its 29 ancestors whose code did
-(measuredrecords.ts keptElsewhere), before the lock's queue too;
+(measuredrecords.ts keptElsewhere; smoke's moved logs walk the same
+way: answercache.ts nearestKeptCommit, round 62), before the lock's queue too;
 `scripts/probes/resources/ultimates.ts` one log's detail; this view,
 `gates` and the bias probe read a log's record from measure's answers
 at this code and readings, no replay: after `npm run measure`, `--all`
