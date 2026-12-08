@@ -140,8 +140,12 @@ while the files were only split when one timed out.
   by a quarter since the review, it and premerge (after its table) print one `test-times:` line: time for the next
   review. A review ends with `node scripts/test-times.ts --reviewed [--minutes test=<m>,logs=<m>]` (a review that cut
   the suites gives the minutes its own runs after the cut took) and the file committed.
-- **A review** reads where the time goes before cutting: a per-file table (vitest's JSON reporter, or a reporter
-  writing `TestModule.diagnostic()`: collect, setup and tests per file, the worker it ran in), a per-call count of the
+- **A review** reads where the time goes before cutting: a per-file table (since round 66, the round-65-test-time
+  report point 5: `EFSIM_TEST_DIAG=<an absolute file> npx vitest run --logHeapUsage
+  --reporter=./scripts/vitest-progress.ts …` appends a line per file, `TestModule.diagnostic()`'s collect, setup and
+  tests, its test count, worker and heap, and `node scripts/test-times.ts --diag <file>` prints the table: each
+  suite's sums, the heap's p50/p90/max, the workers' balance and the slowest files; `--diag <after> --against
+  <before>` is the test-count proof of a review's moves, per suite and over both), a per-call count of the
   shared work (round 57 counted every logBuffReplay call by fixture, readings and test file), then the biggest shared
   cost first. Since round 58 (the round-57-test-time report point 2: round 57 counted the replays by a temporary edit
   of logcheck.ts, which broke two source-scan tests meanwhile) the count needs no edit: `EFSIM_REPLAY_LOG=<an absolute

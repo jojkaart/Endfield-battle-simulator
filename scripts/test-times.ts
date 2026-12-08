@@ -28,6 +28,15 @@
 //                                                          two sums by fixture alone: a logBuffReplay made again in the
 //                                                          same worker (a re-made placement's id hides it above) and a
 //                                                          first replay made in more than one worker
+//        node scripts/test-times.ts --diag <file> [--top n] [--against <file>]   a review's per-file table (round 66,
+//                                                          the round-65-test-time report point 5): the lines a run
+//                                                          under EFSIM_TEST_DIAG=<file> wrote (scripts/vitest-progress.ts:
+//                                                          a line per test file; `--logHeapUsage` adds the heap): the
+//                                                          sums of file-seconds, collect, setup and tests per suite, the
+//                                                          heap's p50/p90/max, each worker's files and seconds, and the
+//                                                          slowest files with their parts; --against <file>: the test
+//                                                          counts per file and per suite against another run's (the
+//                                                          "test count kept" proof of a review's moves)
 //        node scripts/test-times.ts --reviewed [--minutes test=<m>,logs=<m>] [--note <text>]   a review done: today's
 //                                                          date and each suite's current median (or the minutes
 //                                                          given: a review that cut the suites, its runs after the
@@ -209,6 +218,98 @@ export function report(runs: readonly SuiteRun[], records: readonly TimesRecord[
   return out.join("\n");
 }
 
+/**
+ * One test file's diagnostics in a run (scripts/vitest-progress.ts writes a line per file to EFSIM_TEST_DIAG; round 66,
+ * the round-65-test-time report point 5: round 57's and round 65's reviews each wrote a scratch reporter for them):
+ * vitest's TestModule.diagnostic() in seconds, its tests (and how many passed), the worker that ran it (workerId: one
+ * per worker process; concurrencyId: its slot), its heap in MB (with `--logHeapUsage`) and the machine's load. The
+ * file's name only, never a test's: a hold-out log's tests are counted in their file.
+ */
+export interface DiagRecord {
+  readonly file: string;
+  readonly state: string;
+  readonly tests: number;
+  readonly passed: number;
+  readonly collect: number;
+  readonly setup: number;
+  readonly prepare: number;
+  readonly environment: number;
+  /** Its tests and hooks. */
+  readonly duration: number;
+  /** collect + setup + prepare + duration: the progress line's seconds. */
+  readonly seconds: number;
+  readonly heap?: number;
+  readonly worker: number;
+  readonly slot: number;
+  readonly load: number;
+  readonly at: number;
+}
+
+/** A diag file's records, the last line per test file (a timeout's re-run replaces its first run). */
+export function readDiag(file: string): DiagRecord[] {
+  if (!existsSync(file)) throw new Error(`test-times --diag: no ${file} (run the tests with EFSIM_TEST_DIAG=<an absolute path> and --reporter=./scripts/vitest-progress.ts)`);
+  const last = new Map<string, DiagRecord>();
+  for (const l of readFileSync(file, "utf8").split("\n")) {
+    if (!l.trim()) continue;
+    try {
+      const r = JSON.parse(l) as DiagRecord;
+      if (typeof r.file === "string") last.set(r.file, r);
+    } catch {
+      // a line cut by a killed run
+    }
+  }
+  return [...last.values()];
+}
+
+/** The suite a test file belongs to (tests/slow/: the logs suite). */
+const suiteOf = (file: string): Suite => (file.startsWith("tests/slow/") ? "logs" : "test");
+
+/** The value at a share (0–1) of a sorted list. */
+const quantile = (sorted: readonly number[], q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
+
+/** `--diag`'s table: per suite the sums, the heap's spread and the workers' balance, then the slowest files with their parts. */
+export function diagReport(records: readonly DiagRecord[], top = 25): string {
+  const out: string[] = [];
+  const s1 = (x: number) => x.toFixed(1);
+  for (const suite of SUITES) {
+    const rs = records.filter((r) => suiteOf(r.file) === suite);
+    if (!rs.length) continue;
+    const sum = (f: (r: DiagRecord) => number) => rs.reduce((a, r) => a + f(r), 0);
+    out.push(`${suite === "test" ? "npm test (the default suite)" : "npm run test:logs (tests/slow/)"}: ${rs.length} files, ${sum((r) => r.tests)} tests (${sum((r) => r.passed)} passed); file-seconds ${s1(sum((r) => r.seconds))} = collect ${s1(sum((r) => r.collect))} + setup ${s1(sum((r) => r.setup))} + prepare ${s1(sum((r) => r.prepare))} + tests ${s1(sum((r) => r.duration))} (environment ${s1(sum((r) => r.environment))})`);
+    const heaps = rs.flatMap((r) => (r.heap !== undefined ? [r.heap] : [])).sort((a, b) => a - b);
+    out.push(heaps.length ? `  heap (MB, after each file): p50 ${Math.round(quantile(heaps, 0.5))}, p90 ${Math.round(quantile(heaps, 0.9))}, max ${Math.round(heaps.at(-1) ?? 0)}` : "  heap: not recorded (run vitest with --logHeapUsage)");
+    const workers = new Map<number, { files: number; s: number }>();
+    for (const r of rs) {
+      const w = workers.get(r.worker) ?? { files: 0, s: 0 };
+      workers.set(r.worker, { files: w.files + 1, s: w.s + r.seconds });
+    }
+    out.push(`  ${workers.size} worker process(es) (workerId: files, file-seconds): ${[...workers].sort((a, b) => a[0] - b[0]).map(([w, v]) => `${w}: ${v.files}, ${s1(v.s)}`).join("; ")}`);
+    out.push(`  slowest files (seconds = collect + setup + prepare + tests; heap MB; worker; tests):`);
+    for (const r of [...rs].sort((a, b) => b.seconds - a.seconds).slice(0, top)) out.push(`    ${s1(r.seconds).padStart(6)} = ${s1(r.collect).padStart(5)} + ${s1(r.setup).padStart(4)} + ${s1(r.prepare).padStart(4)} + ${s1(r.duration).padStart(6)}  ${r.heap !== undefined ? String(Math.round(r.heap)).padStart(5) : "    -"}  w${r.worker}  ${String(r.tests).padStart(3)}  ${r.file}${r.state !== "passed" ? `  (${r.state})` : ""}`);
+    out.push("");
+  }
+  if (!records.length) out.push("no test file in the diag file");
+  return out.join("\n").trimEnd();
+}
+
+/**
+ * `--diag <a> --against <b>`: each suite's files and tests on both sides, then every file whose test count differs (a
+ * file on one side only counted as 0 on the other): a review's moves keep the count when the totals over both suites
+ * agree, whatever moved between the suites.
+ */
+export function diagAgainst(a: readonly DiagRecord[], b: readonly DiagRecord[]): string {
+  const count = (rs: readonly DiagRecord[]) => new Map(rs.map((r) => [r.file, r.tests]));
+  const [ca, cb] = [count(a), count(b)];
+  const total = (rs: readonly DiagRecord[], suite?: Suite) => rs.filter((r) => suite === undefined || suiteOf(r.file) === suite).reduce((s, r) => s + r.tests, 0);
+  const files = (rs: readonly DiagRecord[], suite: Suite) => rs.filter((r) => suiteOf(r.file) === suite).length;
+  const out = SUITES.map((s) => `${s}: ${files(a, s)} files, ${total(a, s)} tests against ${files(b, s)} files, ${total(b, s)} tests`);
+  const [ta, tb] = [total(a), total(b)];
+  out.push(`both suites: ${ta} tests against ${tb}: ${ta === tb ? "the test count kept" : `${ta > tb ? "+" : ""}${ta - tb} tests`}`);
+  const differ = [...new Set([...ca.keys(), ...cb.keys()])].sort().flatMap((f) => ((ca.get(f) ?? 0) !== (cb.get(f) ?? 0) ? [`  ${String(ca.get(f) ?? 0).padStart(4)} against ${String(cb.get(f) ?? 0).padStart(4)}  ${f}${!cb.has(f) ? "  (this side only)" : !ca.has(f) ? "  (the other side only)" : ""}`] : []));
+  out.push(differ.length ? `files whose test count differs (${differ.length}):` : "no file's test count differs", ...differ);
+  return out.join("\n");
+}
+
 /** Premerge's whole-suite runs: the lock history's (before round 56) and the step runs file's. */
 export function allRuns(): SuiteRun[] {
   const file = timesFile();
@@ -341,6 +442,20 @@ async function main(argv: readonly string[]): Promise<number> {
     // The split read by code, never by eye: a hold-out's id is summed, even one a copied fixture logged by its id.
     const { readLogSplit } = await import("@efsim/logs");
     process.stdout.write(replaysReport(readReplayCalls(file), readLogSplit().holdout, arg("--top", 25)) + "\n");
+    return 0;
+  }
+  const diag = argv.indexOf("--diag");
+  if (diag >= 0) {
+    const file = argv[diag + 1];
+    if (!file) throw new Error("--diag takes the EFSIM_TEST_DIAG file");
+    const against = argv.indexOf("--against");
+    if (against >= 0) {
+      const other = argv[against + 1];
+      if (!other) throw new Error("--against takes another run's EFSIM_TEST_DIAG file");
+      process.stdout.write(diagAgainst(readDiag(file), readDiag(other)) + "\n");
+      return 0;
+    }
+    process.stdout.write(diagReport(readDiag(file), arg("--top", 25)) + "\n");
     return 0;
   }
   const runs = allRuns();
