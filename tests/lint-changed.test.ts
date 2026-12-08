@@ -3,7 +3,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { budgetedTests, changedKitIds, closingLines, eslintSummary, namesTests, typecheckTargets } from "../scripts/lint-changed.ts";
+import { budgetedTests, changedKitIds, closingLines, eslintSummary, journalNote, namesTests, typecheckTargets } from "../scripts/lint-changed.ts";
+import { missingJournal } from "../scripts/premerge.ts";
 import { namedTestsOf, textAt } from "../scripts/test-inputs.ts";
 import { importersOf, typeErrors } from "../scripts/typecheck-scratch.ts";
 
@@ -60,6 +61,15 @@ describe("lint:changed's tests naming a changed declaration", () => {
     expect(r.named).toEqual(["tests/lint-changed.test.ts"]);
     expect(namedTestsOf(["scripts/lint-changed.ts"], since, (f) => textAt(since, f), () => "").named).toEqual([]);
   }, 30_000);
+});
+
+// Round 64 (the round-62-rules-lock report point 3): premerge's journal refusal came only at premerge.
+describe("lint:changed's journal note", () => {
+  it("notes a branch that changes code and adds no journal entry, as premerge would refuse it", () => {
+    expect(journalNote(["packages/logs/src/x.ts"], missingJournal)).toMatch(/^lint:changed: note: no journal entry yet.*npm run journal:new/);
+    expect(journalNote(["packages/logs/src/x.ts", "docs/journal/2026-12-08-01-x.md"], missingJournal)).toBeUndefined();
+    expect(journalNote(["docs/open-problems.md"], missingJournal)).toBeUndefined();
+  });
 });
 
 describe("lint:changed's typecheck", () => {

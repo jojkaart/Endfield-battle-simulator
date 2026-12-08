@@ -35,7 +35,8 @@
 // match (test-inputs.ts unregisteredScan), a fail with the lines to change. Round 64 (the round-62-measure-reach report
 // point 1): the test files naming a declaration the changed scripts and packages changed (test-inputs.ts namedTestsOf,
 // what `--related <files> --named` names) run, the quickest first, within NAMED_BUDGET_S of their premerge times
-// (test-times.ts); the rest are named, to run before premerge.
+// (test-times.ts); the rest are named, to run before premerge. Round 64 (the round-62-rules-lock report point 3): a
+// branch that changes code and adds no journal entry gets a note (premerge.ts missingJournal), not a failure.
 //
 // Usage: npm run lint:changed [-- <base-ref>] [--named-budget <s>]   (exit code: ESLint's, else the registry tests'; 0
 //                                                  when nothing changed; the last line EFSIM-DONE lint-changed
@@ -416,8 +417,20 @@ async function main(argv: string[]): Promise<number> {
     mkdirSync(join(ROOT, dirname(LINT_PASS_FILE)), { recursive: true });
     writeFileSync(join(ROOT, LINT_PASS_FILE), `${JSON.stringify(record, null, 1)}\n`);
   }
+  // Round 64 (the round-62-rules-lock report point 3): premerge's journal refusal, as a note while there is time.
+  const { missingJournal } = await import("./premerge.ts");
+  const note = journalNote(changed, missingJournal);
+  if (note) process.stdout.write(`${note}\n`);
   for (const l of closingLines(failed)) process.stdout.write(`${l}\n`);
   return status;
+}
+
+/**
+ * The note (not a failure) for a branch that changes code, kits or examples and adds no journal entry, which premerge
+ * refuses in its first second (`missing`: premerge.ts missingJournal over the changed paths, untracked ones included).
+ */
+export function journalNote(changed: readonly string[], missing: (changed: readonly string[]) => boolean): string | undefined {
+  return missing(changed) ? 'lint:changed: note: no journal entry yet (the branch changes code, kits or examples): npm run journal:new -- "Title", then npm run journal, before premerge, which refuses the branch without one' : undefined;
 }
 
 /** The changed files tsconfig.json's include covers (scratch/, data/, reference/ left out), repository-relative. */
