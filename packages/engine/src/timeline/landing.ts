@@ -251,7 +251,7 @@ function windowSourceAt(ctx: TimelineContext, st: TimelineState, hit: PendingHit
  * Status events: recorded, and the damage they deal (bursts, reactions, ticks) lands. `enemy` is the state their
  * damage sees: after a hit's own applications, before a tick's change.
  */
-export function recordStatus(ctx: TimelineContext, st: TimelineState, events: readonly StatusEvent[], enemy: EnemyStatus, prior?: EnemyStatus, beforeTriggers?: TimelineState, crits?: StatusCrits): TimelineState {
+export function recordStatus(ctx: TimelineContext, st: TimelineState, events: readonly StatusEvent[], enemy: EnemyStatus, prior?: EnemyStatus, beforeTriggers?: TimelineState, crits?: StatusCrits, physicalSide?: readonly Modifier[]): TimelineState {
   const records: ReactionRecord[] = [];
   const landed: LandedHit[] = [];
   let next = st;
@@ -270,7 +270,7 @@ export function recordStatus(ctx: TimelineContext, st: TimelineState, events: re
     // Electrification (e82d45c46040 at 7544 ms: Perlica's P3 ATK on her Electrification's hit, Pulser Labs' Electric DMG,
     // made by the same ability event on the same tag, not).
     const own = beforeTriggers && e.kind === "reaction" && e.status === "corrosion" && e.initialHit ? beforeTriggers : st;
-    const side = beforeTriggers && e.kind === "reaction" && e.status !== "corrosion" && e.initialHit ? reactionHitSide(st, beforeTriggers, e.operator, e.frame) : undefined;
+    const side = beforeTriggers && e.kind === "reaction" && e.status !== "corrosion" && e.initialHit ? reactionHitSide(st, beforeTriggers, e.operator, e.frame) : e.kind === "physical" ? physicalSide : undefined;
     const d = eventDamage(ctx, e, enemy, own, roll, prior, side);
     if (d) landed.push(target !== undefined ? { ...d, target } : d);
     if (d?.crit && crits) crits.set(e, d.element);
