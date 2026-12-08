@@ -11,6 +11,11 @@
 //   node scripts/journal.ts --check      fail if either is out of date or an entry is malformed (npm run journal:check)
 //   node scripts/journal.ts new "Title"  a new entry file for today, to fill in and rebuild  (npm run journal:new -- "Title");
 //                                        its number after every local branch's and worktree's entries of the day
+//   node scripts/journal.ts new "Title" --print-path   writes nothing: prints the path `new` would write and the
+//                                        entry's first line, for the Write tool where a session's permission check
+//                                        refuses the writing form (round 66, the round-64-log-views report point 5);
+//                                        a file written by hand with that name and first line is an entry like any
+//                                        other (npm run journal reads it; a clash of numbers it renumbers)
 //   [--keep-from <ref>]                  build and --check: entries sharing a date and number (parallel branches,
 //                                        round 28) are renumbered by build, the ones <ref> (default HEAD; after a
 //                                        merge commit HEAD^1) has keeping theirs, and each renamed file's citations
@@ -327,10 +332,19 @@ function check(keepRef = "HEAD"): void {
   console.log(`journal: up to date (${entries.length} entries)`);
 }
 
-function create(title: string): void {
+function create(args: readonly string[]): void {
+  const printOnly = args.includes("--print-path");
+  const title = args.filter((a) => a !== "--print-path").join(" ");
   if (!title.trim()) throw new Error('journal: usage: npm run journal:new -- "Title"');
   const date = new Date().toISOString().slice(0, 10);
   const file = newFileName(date, title, readEntries(), seqsElsewhere(date));
+  if (printOnly) {
+    // Round 66 (the round-64-log-views report point 5): where a session refuses the writing form, the entry is
+    // written with the Write tool at this path, its first line as below; `npm run journal` takes it as any other.
+    console.log(`docs/journal/${file}`);
+    console.log(`## ${date}: ${title.trim()}`);
+    return;
+  }
   const text = [
     `## ${date}: ${title.trim()}`,
     "",
@@ -375,7 +389,7 @@ function main(argv: string[]): void {
   const [cmd, ...rest] = k >= 0 ? [...argv.slice(0, k), ...argv.slice(k + 2)] : argv;
   if (cmd === undefined || cmd === "build") build(keepRef);
   else if (cmd === "--check" || cmd === "check") check(keepRef);
-  else if (cmd === "new") create(rest.join(" "));
+  else if (cmd === "new") create(rest);
   else if (cmd === "adopt") adopt(rest);
   else throw new Error(`journal: unknown command ${cmd} (build, --check, new "Title", adopt [file] [--from REV])`);
 }

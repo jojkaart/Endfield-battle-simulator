@@ -4,9 +4,42 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 349 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 350 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-08: Round 66 agent E: the friction tools
+
+Goal: friction round 66's agent E, base 62742bc: friction.ts, the friction docs, lead-files, split-module and the
+journal script, ten points from round 64's reports (docs/friction/README.md's process).
+
+Done:
+- split-module.ts copied the original's import block as one slice, so a statement between two imports (measure.ts's
+  `type DecisionCounts`) went into the new file and was declared twice in the original; reproduced on measure.ts at
+  2ee7e30^. The block is now the import declarations alone, and a plan whose file would declare a name more often
+  than the original is refused, naming it.
+- docs/lead-families.json's shape (JSON.stringify with two spaces and a newline, which withFamilyMembers rewrites
+  whole) is in its `about` and tested.
+- `lead-files --record kept[:<kind>]`: a kept record kind's files (RECORD_VIEWS, the CLI's RECORD_MODULES,
+  recordsOf and the entry job, WORKER_FILES), the views reading kept records as examples outside the brief's line.
+  Two header lines in measuredrecords.ts (agent C's file) pointing to it were reverted: a comment there reaches the
+  pending logs' check's closure, so the branch's snapshots:update and premerge would have run the logs suite.
+- `journal.ts new "Title" --print-path` prints the path and first line and writes nothing. The refusal of
+  `npm run journal:new` in round 64 wasn't the guard's (`bash-guard.ts --check` passes it, and it ran in this
+  session): that session's permission check refused it; the CLAUDE.md line is proposed in
+  docs/for-the-lead/round-66-e.md.
+- friction.ts: `summary` drafts the whole summary (reports read, every point to group, what changed, a checks line
+  per agent, what's left from `--backlog`); `move-links` names the links the reports' move breaks; a `…-friction.md`
+  report is named by its short slug too, so "the round-64-paperwork report point 2" counts for outcomes (every
+  commit of this round naming round 64's reports would otherwise have been missed).
+- docs/friction/README.md step 5: the brief's final checks per agent, the files the paperwork writes (the
+  friction-done README never edited), the roadmap line in the move's commit, the premerge result in the hand-back
+  rather than the journal; a suggested command is tried before it goes into a report.
+
+Checks: the touched test files; the final snapshots:update and premerge are in the hand-back.
+
+Left: the round-64-log-views point 2's single declaration of each kind's module and measuredRecords' `rest` option
+(agent C's files).
 
 ## 2026-12-08: Round 65 C: the suites' time
 
@@ -362,61 +395,3 @@ fights; 8056's flares at full SP stay with in-game test 112.
 
 Process: status.ts is outside the brief's file list (one table row, committed alone and named in its message); the
 landing.ts edits are two commits (recordStatus, landHit), each naming agents A and C.
-
-## 2026-12-08: Friction round 62 agent D: guards, lead-files and the paperwork
-
-Goal: eight tooling points on the bash guard, lead-files and the
-paperwork's tools, behaviour-preserving (base 75a0885), then the round's
-paperwork for all four agents.
-
-- **The guard's copy** (the round-60-test-reach report point 4): the
-  hook runs the main checkout's scripts/bash-guard.ts; `--check` and
-  `--check-file` now say on stderr which copy judged (guardCopy), and
-  the header says how to try an edited guard from a worktree.
-- **Kept-records views** (the round-61-arcane report point 3): the
-  guard asks the view module's own `replays` for the logs it would
-  still replay (viewLogsLeft), as the CLI does, so `resources|decisions|
-  gates --all --kept-from <ref>` runs in the foreground; viewlock.ts
-  viewLockKind takes that count (`left`).
-- **`git merge` with its diffstat** (the round-61-teams report point
-  5): refused unless `--no-stat` (`-n`), `--abort`, `--continue` or
-  `--quit`; setup-worktree's note says `--no-stat --ff-only`.
-- **Files lines** (the round-60-lock-team-ab-rules report point 2):
-  `lead-files --files-line "<line>"` and `friction.ts size --files`
-  flag a missing path, a package named alone, and a mixed-case name its
-  file never mentions while another file declares it.
-- **`--record`'s writers** (the round-60-records-paperwork report point
-  1): a state field's assignments in timeline/ and packages/logs/src
-  come first, STATE_KEY's rule lines left out.
-- **windowOf** (the round-60-records-paperwork report point 2):
-  statekey.ts windowKeyPart (the comboWindow rule's own map) and
-  tests/helpers/state.ts windowOf; kit-arclight compares a window
-  through it, so a new record field on the window breaks no exact test.
-- **carry's From flags** (the round-60-records-paperwork report point
-  3): a From entry naming docs/friction/ or a parenthesis that reads as
-  history is printed on stderr before outcomes misreads it.
-- **One definition of "an icon up"** (the round-60-measure-records
-  report point 2): combo-order's `--fresh` counts through gatesview.ts
-  pressIcons, the engine's iconQueue, as the kept rows do; on 4bfc, 79cc
-  and 1d91 `--fresh` and the kept rows agree (79 presses, 26 with an
-  older icon up), where the old `--fresh` gave 82 and 21.
-
-Checks: `node scripts/identity.ts --base 75a0885` said "Everything
-hashed is the same: a move"; smoke passed once friction.test's fake
-stopped naming a packages/ folder (the source-scan registry took it for
-a scan, ecfda8a); the named related test files passed. After merging main (A, B and C):
-the final `npm run snapshots:update` changed no file ("No log's verdicts
-moved"), and premerge passed (1669 s).
-
-Paperwork: the eight processed reports (seven and round 60's backlog)
-moved to docs/friction-done/ with their outcomes; every point done but
-two, carried in docs/friction/2026-12-08-backlog-after-round-62.md:
-`measure --enemy`'s hold-out count (the owner's decision) and A's
-queue-time estimates of a totals-routed variant. measure's offsetLines
-keeps its positional arguments (scripts/snapshots.ts calls it), noted
-in the outcome, not carried. The round summary is
-docs/friction-done/2026-12-08-round-62.md; the round's three reports of
-A, B and C stay in docs/friction/ for the next round. The tests.md
-counters table now says the two counts share one definition.
-
-The CLAUDE.md lines are in docs/for-the-lead/round-62-d.md.
