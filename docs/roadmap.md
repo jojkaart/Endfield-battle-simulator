@@ -52,8 +52,10 @@ only where it hides such a mechanism.
   more open readings registered as kit assumptions (tests 101, 102, 108);
   the rule driver's start checks are cheap since round 55 (2.1×, the same
   runs), its cues, SP levels, triggers and situations since round 57
-  (rules.md "Speed, round 57"); what is left is the simulation itself
-  (advance, landHit: about 45% of a run), the next speed lead.
+  (rules.md "Speed, round 57"), the simulation's landings, triggers and
+  modifiers since round 65 (×1.15–1.27, rules.md "Speed, round 65");
+  what is left is structural: TimelineState.hits copied at every landing
+  (a type change packages/logs reads), the triggerState spread, GC 11%.
 - **Friction rounds** ([friction/](friction/README.md)): rounds up to 62
   done (round 62, 2026-12-08, four agents: A: the totals job,
   `--with-named-tests`, test-inputs `--changed --why`; B: `rules

@@ -267,7 +267,63 @@ shape:
 - an index by event type (actions.ts triggerIndex, events.ts
   onEventTypes) needs a test that keeps it in step with the matcher it
   stands for (tests/trigger-index.test.ts): an event the index misses is
-  a trigger that silently never fires.
+  a trigger that silently never fires;
+- a WeakMap lookup per element costs about what building a small record
+  does (round 65: a per-buff entry cache, 0.13 s self of 11 s, as much as
+  the allocation it spared;
+  docs/tried/2026-12-08-operatorbuff-entry-cache.diff): where the reader
+  needs only fields the element already has, hand it the element.
+
+**Speed, round 65** (2026-12-08; behaviour-preserving: both example
+teams' totals over seeds 1001-1004 the same after every step; the proof
+is `npm run measure -- --base 81f32e6 --with-smoke --with-team-ab
+81f32e6 --with-identity 81f32e6 --with-rule-runs 81f32e6`: no log's
+verdicts moved; identity: every replay record and the compiled data the
+same; smoke passed; team-ab: every team's own fight the same;
+rule-runs: every "all" digest the same).
+A profile at 81f32e6 (the Kay team, 4 seeds, one worker) and an
+allocation profile (inspector HeapProfiler sampling, collected objects
+included) put GC at 11% and the allocations in landHit and its
+situations, runTriggers' contexts, castSkill and the cues; line-level
+self time from the profile's positionTicks (both:
+scripts/probes/planning/allocations.ts). Now:
+- a landing works its situation and evaluation context out once per
+  state and consumption (landing.ts LandingScope.memo: up to six times
+  before); its enemy is copied only when a status ended (and status.ts
+  expireStatus returns the status unchanged when nothing ended);
+- a trigger's check context is a LazyContext subclass (situation.ts
+  `triggerCheckContext`: the event's count, link, recorded and remaining
+  values and the event operator's context computed when read; it never
+  leaves runTriggers' loop), and the event operator's context in
+  triggerSituation a LazyContext, not an eager situationAt; runActions
+  works its context out again only after an action changed the state or
+  the consumption; a refusal's detail (failingLeaf, JSON) only for a
+  watched trigger;
+- a hit's modifiers in one pass (damage.ts hitModifiers: the panel's,
+  the options' and Stagger's, `when` and `applies` judged in the same
+  order), the panel's modifiers kept per panel, buffModifiers in loops
+  with each buff's attribute modifiers kept per buff, applyBuff's values
+  on one lazy context;
+- castSkill's cast-frame situation only where a count or jump reads it
+  (casting.ts situationThen);
+- per-state caches where the rule driver asks the same question at every
+  frame it visits: timing.ts ownHitsLanded (its last answer per state,
+  in loops), context.ts skillCosts (per context, operator and skill,
+  checked against the panel), buttons.ts nextBasics' chain heads (per
+  kit), the combo icon once per frame visit (policy.ts CueEnv.icons);
+- a situation's operatorBuffs are the ActiveBuffs themselves (the one
+  reader, expr.ts `operatorBuff`, reads gameBuff and categories).
+CPU seconds (`npm run bench -- --lock`, one worker, 81f32e6 → 7c0d6cd):
+`efsim rules --seeds 32` the Kay team 61.95 → 50.55 s (×1.23), the
+owner's team 32.43 → 28.31 s (×1.15), each with about 8 s of start-up
+(the game data, the modules); `gear --rules` (Estella, `--keep` the
+others, 2 seeds, 1 pass) 261.46 → 205.72 s (×1.27); rule-runs `--zero` over the four
+example lists 29.36 → 25.15 s (×1.17). Tried and dropped: the per-buff operatorBuffs entry cache
+(above). What is left: TimelineState.hits copied whole at every landing
+(landing.ts addHits, 16% of the allocations: 2420 hits a 300 s fight, so
+O(n²); a persistent list is a type change packages/logs reads),
+runTriggers' triggerState spread (about 70 keys, every firing; its
+entries are read by the state key and the log replay), GC about 11%.
 
 **The combo cue under the queue** (round 59). Under the engine
 assumption `combo-queue` `queue` (the default; in-game test 126) the game
