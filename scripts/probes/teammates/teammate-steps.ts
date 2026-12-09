@@ -23,13 +23,21 @@
 // the logs' a median 1.3 s later ranged, 2.7 s melee, 4.8 s at the opening). The defaults since (reach: melee 3.5 s,
 // ranged and far 2 s, 4 s more at the opening; pause 6 s): docs/design/assumptions.md "teammate-start".
 //
-// Usage: node scripts/probes/teammates/teammate-steps.ts [ids…] [--assume <id>=<r>]… [--against <id>=<r>[,…]]… [--fights] [--log-timing] [--json]
+// Usage: node scripts/probes/teammates/teammate-steps.ts [ids…] [--assume <id>=<r>]… [--against <id>=<r>[,…]]… [--fights] [--log-timing] [--json] [--rows <file.jsonl>]
+//        node scripts/probes/teammates/teammate-steps.ts --from <file.jsonl> [--fights] [--log-timing]
+//
+// --rows <file.jsonl>: each fight's and reading's whole run (its TeammateStepsRun, step lists included), one line
+// each, written as the replays go; --from <file.jsonl> prints the same tables from such a file with no replay
+// (seconds, no lock), its readings and fights as the run that wrote it had them. A number a doc quotes from this probe
+// names the rows file's command, so it is printed again in seconds (round 68, the round-67-teammates report point 6:
+// a median quoted from an earlier run of the probe, after its stretch filter changed, took a locked run to correct).
 //
 // Development logs only (devFixtures: verified and pending; never fixtures/holdout/); several-targets fights left out.
 // Every fight's replay: about ten minutes for all of them, so run it under the lock in the background
 // (`node scripts/with-lock.ts --name teammate-steps --kind single --at worktree node scripts/probes/teammates/teammate-steps.ts > scratch/x.txt`).
 // --json: one line per fight and reading (its TeammateStepsRun, the step lists left out).
 
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadGameData } from "@efsim/data";
@@ -45,6 +53,10 @@ export interface StepsArgs {
   readonly fights: boolean;
   readonly logTiming: boolean;
   readonly json: boolean;
+  /** --rows: the file each run's line is written to. */
+  readonly rows?: string;
+  /** --from: a rows file the tables are printed from, nothing replayed. */
+  readonly from?: string;
 }
 
 export function parseArgs(argv: readonly string[]): StepsArgs {
@@ -54,11 +66,19 @@ export function parseArgs(argv: readonly string[]): StepsArgs {
   let fights = false;
   let logTiming = false;
   let json = false;
+  let rows: string | undefined;
+  let from: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
     if (a === "--fights") fights = true;
     else if (a === "--log-timing") logTiming = true;
     else if (a === "--json") json = true;
+    else if (a === "--rows" || a === "--from") {
+      const v = argv[++i];
+      if (!v || v.startsWith("--")) throw new Error(`${a} takes a file`);
+      if (a === "--rows") rows = v;
+      else from = v;
+    }
     else if (a === "--assume" || a === "--against") {
       const v = argv[++i];
       const pairs = (v ?? "").split(",").map((p) => /^([^=]+)=(.+)$/.exec(p));
@@ -69,7 +89,31 @@ export function parseArgs(argv: readonly string[]): StepsArgs {
     } else if (a.startsWith("--")) throw new Error(`unknown option ${a}`);
     else ids.push(a);
   }
-  return { ids, assume, against, fights, logTiming, json };
+  if (from !== undefined && (ids.length || Object.keys(assume).length || against.length || json || rows !== undefined)) throw new Error("--from prints a rows file's tables: no fixtures, readings, --json or --rows with it (its readings and fights are the file's)");
+  return { ids, assume, against, fights, logTiming, json, ...(rows !== undefined ? { rows } : {}), ...(from !== undefined ? { from } : {}) };
+}
+
+/** One line of a rows file (--rows): a reading's label and one fight's whole run. */
+export interface RowsLine {
+  readonly reading: string;
+  readonly run: TeammateStepsRun;
+}
+
+/** A rows file's text read back (--from): the readings in their first line's order, each with its runs in fight order. */
+export function readRows(text: string): { readonly readings: string[]; readonly runs: TeammateStepsRun[][] } {
+  const readings: string[] = [];
+  const runs: TeammateStepsRun[][] = [];
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    const r = JSON.parse(line) as RowsLine;
+    let i = readings.indexOf(r.reading);
+    if (i < 0) {
+      i = readings.push(r.reading) - 1;
+      runs.push([]);
+    }
+    runs[i]?.push(r.run);
+  }
+  return { readings, runs };
 }
 
 /** One free stretch's log-side timing (frames): the first step's delay, the gaps after a full chain, its steps. */
@@ -148,9 +192,28 @@ export function report(data: GameData, readings: readonly string[], runs: readon
   return lines.join("\n");
 }
 
+/** The log's own timing lines (--log-timing), from the first reading's runs. */
+function timingReport(data: GameData, first: readonly TeammateStepsRun[]): string {
+  const rows = stretchTimings(first);
+  const cls = (r: StretchTiming) => reachClass(data, r.operator) ?? "none";
+  return ["The log's own timing (the first reading's free stretches; the first step in those of 4 s and more with one):", "by reach class:", ...timingLines(rows, cls), "by what came before:", ...timingLines(rows, (r) => r.after), "by both:", ...timingLines(rows, (r) => `${cls(r)} ${r.after}`)].join("\n");
+}
+
+/** --from: a rows file's tables, as the run that wrote it printed them, nothing replayed. */
+function fromRows(data: GameData, args: StepsArgs, file: string): number {
+  const { readings, runs } = readRows(readFileSync(file, "utf8"));
+  if (!readings.length) throw new Error(`${file}: no rows`);
+  if (args.fights) for (const [i, run] of (runs[0] ?? []).entries()) process.stdout.write(`${run.log}:\n${report(data, readings, runs.map((r) => (r[i] ? [r[i] as TeammateStepsRun] : [])))}\n`);
+  process.stdout.write(`${report(data, readings, runs)}\n`);
+  if (args.logTiming) process.stdout.write(`${timingReport(data, runs[0] ?? [])}\n`);
+  return 0;
+}
+
 function main(argv: readonly string[]): number {
   const args = parseArgs(argv);
   const data = loadGameData();
+  if (args.from !== undefined) return fromRows(data, args, args.from);
+  if (args.rows !== undefined) writeFileSync(args.rows, "");
   const readings: { label: string; assume: Readonly<Record<string, string>> }[] = [
     { label: Object.keys(args.assume).length ? Object.entries(args.assume).map(([k, v]) => `${k}=${v}`).join(" ") : "the defaults", assume: args.assume },
     ...args.against.map((r) => ({ label: Object.entries(r).map(([k, v]) => `${k}=${v}`).join(" "), assume: { ...args.assume, ...r } })),
@@ -165,6 +228,7 @@ function main(argv: readonly string[]): number {
       const run = teammateSteps(data, short, fx, { replay, assume: r.assume, ...(first ? { freeFrom: first } : {}) });
       first ??= run;
       runs[i]?.push(run);
+      if (args.rows !== undefined) appendFileSync(args.rows, `${JSON.stringify({ reading: r.label, run } satisfies RowsLine)}\n`);
       if (args.json) process.stdout.write(`${JSON.stringify({ reading: r.label, ...run, rows: run.rows.map((x) => ({ ...x, log: { ...x.log, list: undefined }, model: { ...x.model, list: undefined } })) })}\n`);
       if (run.failed.length) process.stderr.write(`${short} (${r.label}): ${run.failed.length} press(es) the engine refused, left out\n`);
     }
@@ -172,11 +236,7 @@ function main(argv: readonly string[]): number {
     if (args.fights && !args.json) process.stdout.write(`${short}:\n${report(data, readings.map((r) => r.label), runs.map((r) => r.slice(-1)))}\n`);
   }
   if (!args.json) process.stdout.write(`${report(data, readings.map((r) => r.label), runs)}\n`);
-  if (args.logTiming && !args.json) {
-    const rows = stretchTimings(runs[0] ?? []);
-    const cls = (r: StretchTiming) => reachClass(data, r.operator) ?? "none";
-    process.stdout.write(["The log's own timing (the first reading's free stretches; the first step in those of 4 s and more with one):", "by reach class:", ...timingLines(rows, cls), "by what came before:", ...timingLines(rows, (r) => r.after), "by both:", ...timingLines(rows, (r) => `${cls(r)} ${r.after}`)].join("\n") + "\n");
-  }
+  if (args.logTiming && !args.json) process.stdout.write(`${timingReport(data, runs[0] ?? [])}\n`);
   return 0;
 }
 
