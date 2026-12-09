@@ -130,8 +130,9 @@ within ±2.3% for every operator (measure's kept bias records at
    2.31 s of world time was its fixture's whole-game pause (`pauses`,
    19.00 s, 3.64 s; round 29 had found it,
    docs/journal/2026-12-01-09-typhoeus-2ca3-s-hover-was-a-pause-the-fixtures-pauses-test.md),
-   which the unaided run didn't apply: it now does by default (unaided.ts
-   stepTo; `--holds none|pauses|hidden`): 2ca3 −67.9% → +0.6%, Typhoeus
+   which the unaided run didn't apply: it now does by default (round 68:
+   as TimelineScenario.clockHolds, unaided.ts unaidedClockHolds; `--holds
+   none|pauses|hidden`): 2ca3 −67.9% → +0.6%, Typhoeus
    there −86.9% → −2.6% (her idle hover ends on her own clock, which only
    a pause holds). The check's hidden holds on top (`--holds hidden`,
    266.8 s over 87 fights) move little: over the 94 fights against one

@@ -26,8 +26,11 @@ What was done:
 - One source of a fixture's clock holds: replaysteps.ts `logClockHolds` (pauses, hidden holds, the breaks' holds
   placed before their ms, each {kind, frame, frames, clocks}), which replaySteps and unaided.ts unaidedHolds read;
   tests/log-clock-holds.test.ts also keeps `fx.pauses` read nowhere else (a registered source scan). Its shape is the one
-  round 68 B's TimelineScenario `clockHolds` takes; unaided.ts stepTo stays until B's field is on main (B's
-  merge). identity: the same.
+  round 68 B's TimelineScenario `clockHolds` takes. identity: the same. Once B's field was on main, unaidedRun hands
+  them to the engine (unaided.ts unaidedClockHolds: a pause `all`, a hidden hold `world`, whole frames from frame 1)
+  and its own stepping (stepTo) went: the unaided run under the default holds is the same, −23.84% mean, mean |·|
+  25.59%, no fight moved. tests/clock-holds.test.ts is B's (the engine field); this round's scan was renamed
+  tests/log-clock-holds.test.ts at the merge.
 - UnaidedPress.openerClass (check-event, forced, ahead, none) and openerBy; the per-fight, per-operator and
   all-operators lines count by class.
 - `zmdlogs unaided <fixture> --windows <op>` (unaidedRun `watch`): the operator's window openings as the run's states
