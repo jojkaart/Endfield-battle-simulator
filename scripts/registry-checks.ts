@@ -4,9 +4,20 @@
 // in lint-changed.ts, which test-inputs.ts imported while lint-changed.ts needed test-inputs.ts, and three of
 // lint-changed's imports were dynamic to break the cycle (round 66, the round-64-lint-premerge-friction report point 4).
 //
+// A source-scan test may instead register itself, with no edit of this shared list (round 68, the
+// backlog-after-round-66 point 4: a new scanner needed an edit here, often another agent's file): a line
+//   // scans: scripts/, packages/logs/src/
+// among the comment lines its file starts with (headerScans) makes it a whole-file entry of those trees, read by
+// registryChecks (headerChecks, the working tree's tests) and test-inputs.ts scansAt (a tree's tests' texts).
+//
 // Usage: imported only (no command line).
 
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { FAMILY_DIRS } from "./lead-files.ts";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
  * Registry checks a change to one of these files must pass, run by lint:changed: the files (repository-relative
@@ -156,14 +167,7 @@ export const REGISTRY_CHECKS: readonly RegistryCheck[] = [
     test: "tests/measure-importers.test.ts",
     names: ".",
   },
-  // Round 68 (the round-66-tests-reach report point 3): every script's git listing over the tree spreads the
-  // hold-out pathspecs (scripts/holdout-paths.ts unexcludedGitLines).
-  {
-    files: ["scripts/"],
-    test: "tests/holdout-paths.test.ts",
-    names: ".",
-    scan: true,
-  },
+
   {
     files: ["packages/cli/src/commands/zmdlogs/"],
     test: "tests/zmdlogs-move.test.ts",
@@ -179,16 +183,56 @@ export const REGISTRY_CHECKS: readonly RegistryCheck[] = [
 ];
 
 /**
- * The registry checks the changed files call for (REGISTRY_CHECKS), each once; a check marked `added` only for a file
- * added (`added`: the files new since the merge base, untracked ones included), one with `adding` only for a changed
- * file of its own whose added lines (`addedLines(file)`: the diff's `+` lines) match it, one with `citedIn` only for a
- * changed file of its own whose base name that file's text (`read(file)`, undefined: none) holds.
+ * A test file's own registration as a source scan (round 68): the trees of a `// scans: <prefix>, <prefix>` line among
+ * the comment lines the file starts with (blank lines allowed), each a repository path ("scripts/", a folder with its
+ * slash; a file without), or undefined where it has none.
  */
-export function registryChecks(changed: readonly string[], added: readonly string[] = [], addedLines: (file: string) => readonly string[] = () => [], read: (file: string) => string | undefined = () => undefined): (typeof REGISTRY_CHECKS)[number][] {
-  const under = (c: (typeof REGISTRY_CHECKS)[number], f: string) => c.files.some((p) => f === p || f.startsWith(p));
+export function headerScans(text: string): readonly string[] | undefined {
+  for (const line of text.split("\n", 60)) {
+    if (!line.trim()) continue;
+    if (!line.startsWith("//")) return undefined;
+    const m = /^\/\/\s*scans:\s*(.+)$/.exec(line);
+    if (!m) continue;
+    const prefixes = (m[1] as string).split(",").map((p) => p.trim()).filter((p) => /^[\w.-]+(?:\/[\w.-]+)*\/?$/.test(p));
+    return prefixes.length ? prefixes : undefined;
+  }
+  return undefined;
+}
+
+/** The test files under `root`'s tests/ that register themselves (headerScans), as whole-file scan entries. */
+export function headerChecks(root = ROOT): RegistryCheck[] {
+  const out: RegistryCheck[] = [];
+  let files: string[];
+  try {
+    files = readdirSync(join(root, "tests"), { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".test.ts"));
+  } catch {
+    return out;
+  }
+  for (const f of files.sort()) {
+    const scans = headerScans(readFileSync(join(root, "tests", f), "utf8"));
+    if (scans) out.push({ files: scans, test: `tests/${f.split("\\").join("/")}`, names: ".", scan: true });
+  }
+  return out;
+}
+
+let registered: readonly RegistryCheck[] | undefined;
+/** REGISTRY_CHECKS and the working tree's self-registered tests (headerChecks), read once. */
+export function allRegistryChecks(): readonly RegistryCheck[] {
+  return (registered ??= [...REGISTRY_CHECKS, ...headerChecks()]);
+}
+
+/**
+ * The registry checks the changed files call for (`checks`: REGISTRY_CHECKS and the self-registered tests), each once;
+ * a check marked `added` only for a file added (`added`: the files new since the merge base, untracked ones included),
+ * one with `adding` only for a changed file of its own whose added lines (`addedLines(file)`: the diff's `+` lines)
+ * match it, one with `citedIn` only for a changed file of its own whose base name that file's text (`read(file)`,
+ * undefined: none) holds.
+ */
+export function registryChecks(changed: readonly string[], added: readonly string[] = [], addedLines: (file: string) => readonly string[] = () => [], read: (file: string) => string | undefined = () => undefined, checks: readonly RegistryCheck[] = allRegistryChecks()): RegistryCheck[] {
+  const under = (c: RegistryCheck, f: string) => c.files.some((p) => f === p || f.startsWith(p));
   const cites = (doc: string, f: string) => read(doc)?.includes(f.slice(f.lastIndexOf("/") + 1)) ?? false;
   const seen = new Set<string>();
-  return REGISTRY_CHECKS.filter((c) => {
+  return checks.filter((c) => {
     const doc = c.citedIn;
     const files = (c.added ? added : changed).filter((f) => under(c, f) && (doc === undefined || cites(doc, f)));
     const adding = c.adding;

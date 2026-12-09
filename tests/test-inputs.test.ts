@@ -7,8 +7,8 @@ import { join } from "node:path";
 import type { VitestReport } from "../scripts/premerge.ts";
 import { describe, expect, it } from "vitest";
 import { changedLines, keyReach, keyReasons, NOT_SCANS, registeredScan, SCAN_FOLDER_LITERALS, SCAN_LISTS, snapshotListing, snapshotReads, unregisteredScan, type InputKey } from "../scripts/test-inputs.ts";
-import { changedNames, codeIds, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namedTestsOf, namesInCode, namesWord, reachesAllLines, tooCommonLine, pathReaders, relatedTests, runCommands, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, treeWithDisk, type Tree } from "../scripts/test-inputs.ts";
-import { REGISTRY_CHECKS, registryChecks } from "../scripts/registry-checks.ts";
+import { changedNames, codeIds, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namedTestsOf, namesInCode, namesWord, reachesAllLines, tooCommonLine, pathReaders, relatedTests, runCommands, scansAt, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, treeWithDisk, type Tree } from "../scripts/test-inputs.ts";
+import { headerChecks, headerScans, REGISTRY_CHECKS, registryChecks } from "../scripts/registry-checks.ts";
 import { exampleReadersOf, failedFiles, inSmoke, keptMovedLines, keptMoves, movedFromLines, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
 import { nearestKept, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
 
@@ -451,8 +451,10 @@ describe("the source-scan tests' registry (registry-checks.ts REGISTRY_CHECKS, t
     expect(packages?.length).toBeGreaterThan(8);
     expect(scripts).toEqual(expect.arrayContaining(["tests/measure-importers.test.ts", "tests/script-help.test.ts"]));
     // A whole-file or `scan` entry (SOURCE_SCANS), or one run for a file added there (lead-files' family check).
-    const unregistered = SCAN_FOLDER_LITERALS.flatMap((s) => scansOf(s.re).filter((f) => !NOT_SCANS[f] && !registeredScan(f, undefined, undefined, s.top)).map((f) => `${f} (${s.top}/)`));
-    expect(unregistered, "a test that lists a packages/ or scripts/ folder and reads its files: add it to scripts/registry-checks.ts REGISTRY_CHECKS with the trees it reads (names \".\", or `scan: true` beside a test name), so lint:changed and test-inputs.ts --related run it on a change there; or to scripts/test-inputs.ts NOT_SCANS with why").toEqual([]);
+    // Or its own `// scans:` header line (round 68, the backlog-after-round-66 point 4).
+    const own = (f: string, top: string) => (headerScans(texts.get(f) as string) ?? []).some((p) => p.startsWith(`${top}/`));
+    const unregistered = SCAN_FOLDER_LITERALS.flatMap((s) => scansOf(s.re).filter((f) => !NOT_SCANS[f] && !registeredScan(f, undefined, undefined, s.top) && !own(f, s.top)).map((f) => `${f} (${s.top}/)`));
+    expect(unregistered, "a test that lists a packages/ or scripts/ folder and reads its files: a `// scans: <tree>/` line among its header's comment lines, or an entry in scripts/registry-checks.ts REGISTRY_CHECKS with the trees it reads (names \".\", or `scan: true` beside a test name), so lint:changed and test-inputs.ts --related run it on a change there; or to scripts/test-inputs.ts NOT_SCANS with why").toEqual([]);
     const all = new Set(SCAN_FOLDER_LITERALS.flatMap((s) => scansOf(s.re)));
     expect(Object.keys(NOT_SCANS).filter((f) => !all.has(f)), "a NOT_SCANS entry that no longer lists a packages/ or scripts/ folder").toEqual([]);
   });
@@ -468,6 +470,27 @@ describe("the source-scan tests' registry (registry-checks.ts REGISTRY_CHECKS, t
     expect(unregisteredScan("tests/new.test.ts", scripts)).toMatch(/names a scripts\/ folder \(tests\/new\.test\.ts:3: /);
     expect(unregisteredScan("tests/stops-source.test.ts", scripts)).toMatch(/names a scripts\/ folder/);
     expect(unregisteredScan("tests/measure-importers.test.ts", scripts)).toBeUndefined();
+    // Its own header line registers it (round 68), for the trees it names.
+    expect(unregisteredScan("tests/new.test.ts", `// A new scan.\n// scans: scripts/\n${scripts}`)).toBeUndefined();
+    expect(unregisteredScan("tests/new.test.ts", `// scans: scripts/\n${fake}`)).toMatch(/names a packages\/ folder.*`\/\/ scans: packages\/…`/);
+  });
+
+  // Round 68 (the backlog-after-round-66 point 4): a scan registers in its own file, with no edit of the shared list.
+  it("reads a test's own `// scans:` header line, in the keys, --related and lint:changed's checks", () => {
+    expect(headerScans("// The test.\n//\n// scans: scripts/, packages/logs/src/\nimport x from \"y\";\n")).toEqual(["scripts/", "packages/logs/src/"]);
+    expect(headerScans("// The test.\nimport x from \"y\";\n// scans: scripts/\n")).toBeUndefined();
+    expect(headerScans("\n// scans: not a path!, docs/x.md\n")).toEqual(["docs/x.md"]);
+    expect(headerScans("// no scans here\n")).toBeUndefined();
+    const t = tree({ ...LIB, "tests/own.test.ts": "// scans: packages/x/src/\nimport { readdirSync } from \"node:fs\";\n", "tests/other.test.ts": "// nothing\n" });
+    expect(scansAt(t).get("tests/own.test.ts")).toEqual(["packages/x/src/"]);
+    expect(scansAt(t).has("tests/other.test.ts")).toBe(false);
+    expect(relatedTests(new ImportGraph(t), ["tests/own.test.ts", "tests/other.test.ts"], ["packages/x/src/c.ts"])).toEqual(["tests/own.test.ts"]);
+    expect(inputKeys(t, ["tests/own.test.ts"])[0]?.scans).toEqual(["packages/x/src/"]);
+    const checks = registryChecks(["packages/x/src/c.ts"], [], () => [], () => undefined, [...REGISTRY_CHECKS, { files: ["packages/x/src/"], test: "tests/own.test.ts", names: ".", scan: true }]);
+    expect(checks.map((c) => c.test)).toContain("tests/own.test.ts");
+    // The working tree's self-registered tests join lint:changed's list (tests/holdout-paths.test.ts is one).
+    expect(headerChecks().map((c) => c.test)).toContain("tests/holdout-paths.test.ts");
+    expect(registryChecks(["scripts/journal.ts"]).map((c) => c.test)).toContain("tests/holdout-paths.test.ts");
   });
 
   it("runs the scan of a changed tree, and keys the scan test by it", () => {

@@ -1,5 +1,6 @@
 // scripts/holdout-paths.ts: a git command over the tree takes the hold-out exclusions from one module (round 68, the
 // round-66-tests-reach report point 3: eight scripts spelled them out again, and nothing checked a new one).
+// scans: scripts/
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";

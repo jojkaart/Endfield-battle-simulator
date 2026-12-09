@@ -26,6 +26,8 @@
 //   tests/fixture-data.test.ts over packages/logs/src/): each prefix's git id joins that test's key, and a file under
 //   one relates it in --related (round 40, the round-36-friction-b report point 2: four new functions failed
 //   fixture-data's rule only at lint:changed, three commits on, since no import of the test reaches a new module).
+//   A test may register itself instead, by a `// scans: <prefix>, …` line among its header's comment lines (scansAt,
+//   registry-checks.ts headerScans; round 68, the backlog-after-round-66 point 4).
 //
 // A key the same at two commits means the file's inputs are the same as far as these rules see: premerge and
 // verify-at keep each passed file's key (testFilePassesFile) and run only the files whose key has no pass
@@ -97,7 +99,7 @@ import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
-import { REGISTRY_CHECKS } from "./registry-checks.ts";
+import { headerScans, REGISTRY_CHECKS } from "./registry-checks.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -127,6 +129,26 @@ async function coveredLines(files: readonly string[], since: string, at: string 
  * that run a whole test file for any change under them): their key and --related read the trees, not only imports.
  */
 export const SOURCE_SCANS: ReadonlyMap<string, readonly string[]> = sourceScans(REGISTRY_CHECKS);
+
+const SCANS_AT = new WeakMap<Tree, ReadonlyMap<string, readonly string[]>>();
+/**
+ * SOURCE_SCANS and the tests of `tree` that register themselves (registry-checks.ts headerScans: a `// scans:` line in
+ * the test's header, round 68, the backlog-after-round-66 point 4), the keys' and --related's scans by default.
+ */
+export function scansAt(tree: Tree): ReadonlyMap<string, readonly string[]> {
+  let m = SCANS_AT.get(tree);
+  if (!m) {
+    const out = new Map(SOURCE_SCANS);
+    for (const p of tree.blobs.keys()) {
+      if (!/^tests\/.*\.test\.ts$/.test(p)) continue;
+      const own = headerScans(tree.text(p));
+      if (own) out.set(p, [...new Set([...(out.get(p) ?? []), ...own])]);
+    }
+    m = out;
+    SCANS_AT.set(tree, m);
+  }
+  return m;
+}
 
 /** A test that lists a folder: readdirSync or globSync (the registry's text match, with SCAN_FOLDER_LITERALS). */
 export const SCAN_LISTS = /\b(?:readdirSync|globSync)\(/;
@@ -162,14 +184,16 @@ export function registeredScan(test: string, checks: typeof REGISTRY_CHECKS = RE
  */
 export function unregisteredScan(test: string, text: string, checks: typeof REGISTRY_CHECKS = REGISTRY_CHECKS, scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS): string | undefined {
   if (NOT_SCANS[test] !== undefined || !SCAN_LISTS.test(text)) return undefined;
-  const missed = SCAN_FOLDER_LITERALS.find((s) => s.re.test(text) && !registeredScan(test, checks, scans, s.top));
+  // Its own `// scans:` line registers it too (round 68).
+  const own = headerScans(text) ?? [];
+  const missed = SCAN_FOLDER_LITERALS.find((s) => s.re.test(text) && !registeredScan(test, checks, scans, s.top) && !own.some((p) => p.startsWith(`${s.top}/`)));
   if (!missed) return undefined;
   const lines = text.split("\n");
   const at = (re: RegExp) => {
     const i = lines.findIndex((l) => re.test(l));
     return i < 0 ? "" : `${test}:${i + 1}: ${(lines[i] as string).trim().slice(0, 160)}`;
   };
-  return `${test} lists a folder (${at(SCAN_LISTS)}) and names a ${missed.top}/ folder (${at(missed.re)}): tests/test-inputs.test.ts reads it as a source scan. Add it to scripts/registry-checks.ts REGISTRY_CHECKS with the trees it reads (names ".", or \`scan: true\` beside a test name), or to scripts/test-inputs.ts NOT_SCANS with why (a fake checkout's paths: name files, "${missed.top}/x/y.ts", not folders)`;
+  return `${test} lists a folder (${at(SCAN_LISTS)}) and names a ${missed.top}/ folder (${at(missed.re)}): tests/test-inputs.test.ts reads it as a source scan. Register the trees it reads with a line \`// scans: ${missed.top}/…\` among its header's comment lines, or in scripts/registry-checks.ts REGISTRY_CHECKS (names ".", or \`scan: true\` beside a test name), or add it to scripts/test-inputs.ts NOT_SCANS with why (a fake checkout's paths: name files, "${missed.top}/x/y.ts", not folders)`;
 }
 
 /**
@@ -612,7 +636,7 @@ export function codeIds(tree: Tree): ClosureId {
 }
 
 /** Each test file's key at a tree (`idOf`: a closure file's id, its blob's by default; logCheckKey's codeIds). */
-export function inputKeys(tree: Tree, files: readonly string[], graph = new ImportGraph(tree), leftOut: readonly string[] = [], scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS, sharedOut: (path: string) => boolean = () => false, idOf: ClosureId = (f) => graph.tree.blobs.get(f) ?? "none"): InputKey[] {
+export function inputKeys(tree: Tree, files: readonly string[], graph = new ImportGraph(tree), leftOut: readonly string[] = [], scans: ReadonlyMap<string, readonly string[]> = scansAt(tree), sharedOut: (path: string) => boolean = () => false, idOf: ClosureId = (f) => graph.tree.blobs.get(f) ?? "none"): InputKey[] {
   const shared = sharedLines(tree).filter((l) => !sharedOut(l.slice(0, l.lastIndexOf(":"))));
   const md = [...tree.blobs].filter(([p]) => !p.includes("/") && p.endsWith(".md")).map(([p, id]) => `${p}:${id}`).sort();
   return files.map((file) => {
@@ -954,7 +978,7 @@ export function textAt(ref: string, file: string, cwd = ROOT): string {
 }
 
 /** The test files whose closure reaches one of `changed` (name by name, or barrels whole). */
-export function relatedTests(graph: ImportGraph, tests: readonly string[], changed: readonly string[], named = true, scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS): string[] {
+export function relatedTests(graph: ImportGraph, tests: readonly string[], changed: readonly string[], named = true, scans: ReadonlyMap<string, readonly string[]> = scansAt(graph.tree)): string[] {
   const set = new Set(changed);
   return tests.filter((t) => [...graph.closure(t, named)].some((f) => set.has(f)) || changed.some((f) => underScan(f, scans.get(t) ?? [])));
 }
@@ -1042,7 +1066,7 @@ export const SNAPSHOT_OUTPUTS = ["tests/snapshots", "docs/accuracy.md", "tests/s
  * file of the closures enters by its code without comments (codeIds, round 68): a comment-only change reaches nothing.
  */
 export function logCheckKey(tree: Tree, graph = new ImportGraph(tree)): { readonly key: string; readonly keys: readonly InputKey[] } {
-  const keys = inputKeys(tree, logCheckTests(tree), graph, SNAPSHOT_OUTPUTS, SOURCE_SCANS, notReadByLogCheck, codeIds(tree));
+  const keys = inputKeys(tree, logCheckTests(tree), graph, SNAPSHOT_OUTPUTS, scansAt(tree), notReadByLogCheck, codeIds(tree));
   const h = createHash("sha256").update("log check v2\n");
   for (const k of keys) h.update(`${k.file} ${k.key}\n`);
   return { key: h.digest("hex").slice(0, 32), keys };
@@ -1296,7 +1320,8 @@ async function main(argv: readonly string[]): Promise<number> {
       process.stdout.write(list.join("\n") + (list.length ? "\n" : ""));
       return 0;
     }
-    const scans = (t: string) => (SOURCE_SCANS.has(t) && files.some((f) => underScan(f, SOURCE_SCANS.get(t) ?? [])) ? " (scans it)" : "");
+    const scanned = scansAt(tree);
+    const scans = (t: string) => (scanned.has(t) && files.some((f) => underScan(f, scanned.get(t) ?? [])) ? " (scans it)" : "");
     const sinceLabel = since.slice(0, 9);
     const namesText = split.names.length ? `${split.names.slice(0, 12).join(", ")}${split.names.length > 12 ? `, … ${split.names.length - 12} more` : ""}` : "none";
     process.stdout.write(`${related.length} of ${tests.length} test files reach ${files.join(", ")} name by name or scan it as text (${whole.length} by imports with the barrels as whole files, as \`vitest related\` reads them)\n`);
