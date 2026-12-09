@@ -256,12 +256,21 @@ describe("the tests that name a change", () => {
     // At the limit a name still picks every file using it.
     const few = Object.fromEntries(Object.entries(files).filter(([p]) => !/t[89]\.test/.test(p)));
     expect(namedTestsOf(["scripts/zz-r66.ts"], "HEAD", (f) => few[f] ?? "", (f) => few[f] ?? "", tree(few)).named).toHaveLength(9);
+    // Round 68 (the backlog-after-round-66 point 2): `--related --named`'s split takes the same rule.
+    const graph = new ImportGraph(t);
+    const tests = Object.keys(files).filter((p) => p.startsWith("tests/"));
+    const related = relatedTests(graph, tests, ["scripts/zz-r66.ts"]);
+    expect(related).toHaveLength(11);
+    const changed = (f: string) => (f === "scripts/zz-r66.ts" ? zz.replace("1", "2") : (files[f] ?? ""));
+    const split = namedSplit(related, ["scripts/zz-r66.ts"], (f) => files[f] ?? "", changed, (f) => files[f] ?? "", { tests, graph });
+    expect(split).toEqual({ names: ["where"], named: ["tests/imp.test.ts"], rest: related.filter((p) => p !== "tests/imp.test.ts"), common: [{ name: "where", files: 10 }] });
+    expect(namedSplit(related, ["scripts/zz-r66.ts"], (f) => files[f] ?? "", changed, (f) => files[f] ?? "").named).toHaveLength(11);
   });
 
   it("splits the related tests into the named ones and the rest, and says the suites' commands apart", () => {
     const texts: Record<string, string> = { "tests/a.test.ts": "castCooldowns(1)", "tests/b.test.ts": "nothing", "tests/slow/c.test.ts": "other()" };
     const r = namedSplit(Object.keys(texts), ["x.ts", "y.json"], () => before, () => before.replace("x + 1", "x + 2").replace("return 1;", "return 0;"), (t) => texts[t] ?? "");
-    expect(r).toEqual({ names: ["castCooldowns", "other"], named: ["tests/a.test.ts", "tests/slow/c.test.ts"], rest: ["tests/b.test.ts"] });
+    expect(r).toEqual({ names: ["castCooldowns", "other"], named: ["tests/a.test.ts", "tests/slow/c.test.ts"], rest: ["tests/b.test.ts"], common: [] });
     expect(runCommands(r.named)).toEqual(["run: npx vitest run tests/a.test.ts", "and (the logs suite): npx vitest run --config vitest.logs.config.ts tests/slow/c.test.ts"]);
     expect(runCommands(["tests/slow/c.test.ts"], "then")).toEqual(["then (the logs suite): npx vitest run --config vitest.logs.config.ts tests/slow/c.test.ts"]);
     expect(runCommands([])).toEqual([]);

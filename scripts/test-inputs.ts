@@ -44,7 +44,8 @@
 //          one through the exported declarations of its file that mention it, and the ids of an array of records
 //          whose element changed (an assumption's entry in assumptions.ts), each searched as a word in the test
 //          files; the rest "imports only". --named prints the named ones alone (`npm run smoke` prints them too;
-//          lint:changed runs them within a budget, namedTestsOf: round 64).
+//          lint:changed runs them within a budget, namedTestsOf: round 64). A name more than TOO_COMMON_TESTS test
+//          files use without importing it names only its importers, in both ("too common: …", round 68).
 //          A changed file every test file of the suites reaches gets a line with the import path from one of them
 //          (round 66, the round-64-check-links-friction report point 1: two helpers added to scripts/usage.ts reran
 //          both suites in full, every test reaching it through vitest.shared.ts → scripts/setup-worktree.ts).
@@ -762,14 +763,48 @@ function importsName(graph: ImportGraph, t: string, name: string, file: string):
   return false;
 }
 
+/** A changed name's files: each name `files` changed between `since` and `now` (changedNames), with the files changing it. */
+function changedByName(files: readonly string[], since: (f: string) => string, now: (f: string) => string): Map<string, string[]> {
+  const byName = new Map<string, string[]>();
+  for (const f of files.filter((f) => f.endsWith(".ts"))) for (const n of changedNames(f, since(f), now(f))) byName.set(n, [...(byName.get(n) ?? []), f]);
+  return new Map([...byName].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
+/**
+ * The test files of `tests` naming a changed name (namingTests), the too-common rule applied (round 66, the
+ * round-64-lint-premerge-friction report point 2): a name more than TOO_COMMON_TESTS of them name without importing it
+ * is `common`, and picks only the files importing it. namedTestsOf and namedSplit both read it (round 68, the
+ * backlog-after-round-66 point 2: `--related --named` named every file using a common name).
+ */
+function pickNamed(tests: readonly string[], byName: ReadonlyMap<string, readonly string[]>, textOf: (test: string) => string, graph: ImportGraph): { readonly picked: ReadonlySet<string>; readonly common: readonly { readonly name: string; readonly files: number }[] } {
+  const picked = new Set<string>();
+  const common: { name: string; files: number }[] = [];
+  for (const [n, files] of byName) {
+    const naming = namingTests(tests, [n], textOf);
+    const importing = naming.filter((t) => files.some((f) => importsName(graph, t, n, f)));
+    const loose = naming.length - importing.length;
+    if (loose > TOO_COMMON_TESTS) common.push({ name: n, files: loose });
+    for (const t of loose > TOO_COMMON_TESTS ? importing : naming) picked.add(t);
+  }
+  return { picked, common };
+}
+
 /**
  * --related's split (round 48): the related test files that name a changed exported declaration of `files` since
- * `since` (the files' text then, "" where new) against `now` (their text in the tree read), and the names.
+ * `since` (the files' text then, "" where new) against `now` (their text in the tree read), and the names. With `all`
+ * (every test file of the suites and their import graph) a common name picks only its importers, as namedTestsOf's
+ * (pickNamed; `common` names them, tooCommonLine's line); without it every related file naming one is named.
  */
-export function namedSplit(related: readonly string[], files: readonly string[], since: (f: string) => string, now: (f: string) => string, textOf: (test: string) => string): { readonly names: readonly string[]; readonly named: readonly string[]; readonly rest: readonly string[] } {
-  const names = [...new Set(files.filter((f) => f.endsWith(".ts")).flatMap((f) => changedNames(f, since(f), now(f))))].sort();
-  const named = namingTests(related, names, textOf);
-  return { names, named, rest: related.filter((t) => !named.includes(t)) };
+export function namedSplit(related: readonly string[], files: readonly string[], since: (f: string) => string, now: (f: string) => string, textOf: (test: string) => string, all?: { readonly tests: readonly string[]; readonly graph: ImportGraph }): { readonly names: readonly string[]; readonly named: readonly string[]; readonly rest: readonly string[]; readonly common: readonly { readonly name: string; readonly files: number }[] } {
+  const byName = changedByName(files, since, now);
+  const names = [...byName.keys()];
+  if (!all) {
+    const named = namingTests(related, names, textOf);
+    return { names, named, rest: related.filter((t) => !named.includes(t)), common: [] };
+  }
+  const { picked, common } = pickNamed(all.tests, byName, textOf, all.graph);
+  const named = related.filter((t) => picked.has(t));
+  return { names, named, rest: related.filter((t) => !picked.has(t)), common };
 }
 
 /**
@@ -782,23 +817,13 @@ export function namedSplit(related: readonly string[], files: readonly string[],
  */
 export function namedTestsOf(files: readonly string[], since: string, now: (f: string) => string, textOf: (test: string) => string, tree: Tree = treeAt("HEAD")): { readonly names: readonly string[]; readonly named: readonly string[]; readonly common: readonly { readonly name: string; readonly files: number }[] } {
   const ts = files.filter((f) => f.endsWith(".ts"));
-  const byName = new Map<string, string[]>();
-  for (const f of ts) for (const n of changedNames(f, textAt(since, f), now(f))) byName.set(n, [...(byName.get(n) ?? []), f]);
-  const names = [...byName.keys()].sort();
+  const byName = changedByName(ts, (f) => textAt(since, f), now);
+  const names = [...byName.keys()];
   if (!names.length) return { names, named: [], common: [] };
-  const tests = suiteFiles(tree);
   const graph = new ImportGraph(tree);
-  const candidates = new Set<string>();
-  const common: { name: string; files: number }[] = [];
-  for (const n of names) {
-    const naming = namingTests(tests, [n], textOf);
-    const importing = naming.filter((t) => (byName.get(n) ?? []).some((f) => importsName(graph, t, n, f)));
-    const loose = naming.length - importing.length;
-    if (loose > TOO_COMMON_TESTS) common.push({ name: n, files: loose });
-    for (const t of loose > TOO_COMMON_TESTS ? importing : naming) candidates.add(t);
-  }
-  if (!candidates.size) return { names, named: [], common };
-  return { names, named: relatedTests(graph, [...candidates].sort(), ts), common };
+  const { picked, common } = pickNamed(suiteFiles(tree), byName, textOf, graph);
+  if (!picked.size) return { names, named: [], common };
+  return { names, named: relatedTests(graph, [...picked].sort(), ts), common };
 }
 
 /** namedTestsOf's line for its `common` names, or undefined. */
@@ -1154,7 +1179,7 @@ async function main(argv: readonly string[]): Promise<number> {
     const since = opt("since") ?? mainMergeBase();
     const disk = (f: string) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : "");
     const now = at !== undefined ? (f: string) => textAt(at, f) : disk;
-    const split = namedSplit(related, files, (f) => textAt(since, f), now, at !== undefined ? (t) => tree.text(t) : disk);
+    const split = namedSplit(related, files, (f) => textAt(since, f), now, at !== undefined ? (t) => tree.text(t) : disk, { tests, graph });
     // A changed example, schema or doc's readers by path (round 56): named, no import reaches them.
     const byPath = pathReaders(graph, tests, files, at !== undefined ? (t) => tree.text(t) : disk).filter((t) => !split.named.includes(t));
     const named = [...split.named, ...byPath];
@@ -1170,6 +1195,8 @@ async function main(argv: readonly string[]): Promise<number> {
     const namesText = split.names.length ? `${split.names.slice(0, 12).join(", ")}${split.names.length > 12 ? `, … ${split.names.length - 12} more` : ""}` : "none";
     process.stdout.write(`${related.length} of ${tests.length} test files reach ${files.join(", ")} name by name or scan it as text (${whole.length} by imports with the barrels as whole files, as \`vitest related\` reads them)\n`);
     process.stdout.write(`named: ${split.named.length} of them name a declaration changed since ${sinceLabel} (${namesText}):\n${split.named.map((t) => `  ${t}${scans(t)}`).join("\n")}${split.named.length ? "\n" : ""}`);
+    const commonLine = tooCommonLine(split.common);
+    if (commonLine) process.stdout.write(`${commonLine}\n`);
     if (byPath.length) process.stdout.write(`by path: ${byPath.length} read a changed example, schema or doc by its name or list its folder (pathReaders):\n${byPath.map((t) => `  ${t}`).join("\n")}\n`);
     if (!onlyNamed) process.stdout.write(`imports only: ${rest.length}:\n${rest.map((t) => `  ${t}${scans(t)}`).join("\n")}${rest.length ? "\n" : ""}`);
     for (const l of runCommands(named, "run the named first")) process.stdout.write(l + "\n");
