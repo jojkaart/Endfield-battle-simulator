@@ -17,7 +17,7 @@
 // (the engine's own teammate attacks stand for them), nor a follow-up the engine casts itself.
 
 import {
-  advance, allActions, attackInputSkill, applyNow, COMBO_WINDOW_FRAMES, FPS, createContext, earliestStart, enemyOnlyOpener, forceComboWindow, init, kitSkill, landedTotal, needsWindow, parseReactionEvent, readingOf, simulationCritMode, skillCosts, spAt, spCostAt, startGateWords, windowCombos, windowKey, windowOpen, windowsAhead,
+  advance, allActions, attackInputSkill, applyNow, COMBO_WINDOW_FRAMES, FPS, createContext, earliestStart, enemyOnlyOpener, forceComboWindow, init, kitSkill, landedTotal, needsWindow, parseReactionEvent, readingOf, simulationCritMode, skillAvailable, skillCosts, spAt, spCostAt, startGateWords, windowCombos, windowKey, windowOpen, windowsAhead,
   type ClockHold, type GameData, type LandedHit, type RotationAction, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogBuffReplay } from "./logcheck.ts";
@@ -443,6 +443,20 @@ function judge(ctx: TimelineContext, state: TimelineState, p: Pending, until: nu
 function judgeFrom(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number, until: number, topUp: boolean): Judged {
   const action: RotationAction = { operator: p.operator, skill: p.skillId, at: base };
   let r = earliestStart(ctx, pre, action);
+  if ("error" in r && / isn't available at frame /.test(r.error) && until > base) {
+    // A skill its kit makes unavailable then (a state the simulation reached late: Arcane's Gloompurge Arcana a
+    // Cluster Strike later, round 69): it waits for the state up to the operator's next press, as for energy and a
+    // combo window, the state judged frame by frame.
+    let s = advance(ctx, pre, Math.max(pre.frame, base));
+    for (let f = s.frame + 1; f <= until; f++) {
+      s = advance(ctx, s, f);
+      if (!skillAvailable(ctx, s, p.operator, p.skillId, f)) continue;
+      const j = judgeFrom(ctx, pre, p, f, until, topUp);
+      if (j.start === null) return j;
+      const words = `unavailable to frame ${f}${j.words ? `; ${j.words}` : ""}`;
+      return { ...j, own: j.start - base, gate: j.gate ?? "other", words };
+    }
+  }
   if ("error" in r) {
     const gate = errorGate(r.error);
     if (gate !== "energy") {
