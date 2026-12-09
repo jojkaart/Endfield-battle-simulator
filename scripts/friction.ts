@@ -21,7 +21,10 @@
 //     branch's own line are that branch's (round 60, the round-58-splitting-and-smoke report point 1: 23 subjects
 //     reworded by hand). Edit the draft; it is no outcome yet. A paperwork commit (one that changes only
 //     docs/for-the-lead/, the journal, the roadmap or docs/friction*/: isPaperwork) is left out of a point another
-//     commit names (round 64, the round-62-guards-paperwork report point 3).
+//     commit names (round 64, the round-62-guards-paperwork report point 3); one of those and design docs alone, of a
+//     point a code commit names; a merge names no point (round 68, the round-66-paperwork report point 2). Ends on
+//     stderr with the drafts' tally by kind (outcomeTally: done, done in part, carried, to fill; round 68, the
+//     round-66-paperwork report point 4), and with --backlog first the From flags over every point of it (fromFlags).
 //   node scripts/friction.ts summary <report.md…> --commits <base>..HEAD [--agents <branch>=<letter>,…] [--backlog <new backlog.md>] [--merge-tests "<text>"]
 //     the round summary's first draft (summaryDraft): "Reports read" from the reports given; every point as "the <slug>
 //     point n: <title>" under "Common causes", to group into causes (round 66, the round-64-paperwork report point 5);
@@ -31,7 +34,8 @@
 //     was checked", a line per --agents letter to fill from its hand-back's final checks (round 66, the
 //     round-64-paperwork report point 1), and the lead's merge tests from --merge-tests (the brief's "n of n files, or
 //     not run"; without it the line is left out: round 68, the round-66-paperwork report point 3); with --backlog,
-//     "What's left": each of its points, with the From entries naming this round's reports.
+//     the new backlog's "Task:" paragraph drafted, an agent a line (backlogTaskDraft; round 68, the round-66-paperwork
+//     report point 4), and "What's left": each of its points, with the From entries naming this round's reports.
 //   node scripts/friction.ts move-links <report.md…> [--to <dir>]
 //     the relative links that moving the reports to <dir> (default docs/friction-done) breaks, each with the target
 //     that resolves after the move: run it before the git mv, and fix them in the move's commit (round 66, the
@@ -495,6 +499,51 @@ export function changeSummary(reports: readonly { readonly name: string; readonl
     .join("\n");
 }
 
+/** The kinds an outcome draft's line falls in (outcomeTally). */
+export type OutcomeKind = "done" | "done in part" | "carried" | "to fill";
+
+/** What one outcome line's draft says (the text after "- n (title): "): done, done but a part carried, carried, or blank. */
+export function outcomeKind(draft: string): OutcomeKind {
+  const d = draft.trim();
+  if (!d) return "to fill";
+  if (/^done but /.test(d) || /^done \([^)]*\) but /.test(d) || (/^done \(/.test(d) && /; carried \(/.test(d))) return "done in part";
+  if (/^done \(/.test(d)) return "done";
+  return /^carried \(/.test(d) ? "carried" : "to fill";
+}
+
+/**
+ * The tally of outcome drafts by kind (round 68, the round-66-paperwork report point 4: the summary's "37 done, five
+ * in part …" was counted by hand from the outcomes, first wrong): `reports` with their skeletons (outcomeSkeleton).
+ */
+export function outcomeTally(drafts: readonly { readonly text: string; readonly skeleton: string }[]): string {
+  const counts = new Map<OutcomeKind, number>([["done", 0], ["done in part", 0], ["carried", 0], ["to fill", 0]]);
+  for (const r of drafts) {
+    const lines = r.skeleton.split("\n").filter((l) => l.startsWith("- "));
+    points(r.text).forEach((p, i) => {
+      const line = lines[i] ?? "";
+      const prefix = `- ${p.n} (${p.title.replace(/\.$/, "")}): `;
+      const kind = outcomeKind(line.startsWith(prefix) ? line.slice(prefix.length) : "");
+      counts.set(kind, (counts.get(kind) ?? 0) + 1);
+    });
+  }
+  const total = [...counts.values()].reduce((s, n) => s + n, 0);
+  return `${total} point(s): ${[...counts].map(([k, n]) => `${n} ${k}`).join(", ")} (to fill: already so, dropped, or done by docs no commit names)`;
+}
+
+/**
+ * The new backlog's "Task:" paragraph's first draft (round 68, the round-66-paperwork report point 4: written by hand
+ * from the same rows as the summary): per agent (agentOrder), the subjects of its commits that name a point of the
+ * reports (doneText), to shorten.
+ */
+export function backlogTaskDraft(reports: readonly { readonly name: string; readonly text: string }[], log: readonly CommitRow[]): string {
+  const named = new Set<CommitRow>();
+  for (const r of reports) for (const cs of commitRowsNaming(r.name, log).values()) for (const c of cs) named.add(c);
+  const rows = log.filter((c) => named.has(c));
+  const agents = [...new Set(rows.map((c) => c.agent))].sort(agentOrder);
+  if (!agents.length) return "(no commit of the range names a point of these reports)";
+  return agents.map((a) => `- ${a ?? "(no agent's merge)"}: ${doneText(rows.filter((c) => c.agent === a).map((c) => ({ hash: c.hash, message: c.message })))}`).join("\n");
+}
+
 /** A point's **From:** paragraph as one line (its continuation lines joined), or null where it has none. */
 export function fromLine(p: Point): string | null {
   const at = p.body.findIndex((l) => /^- \*\*From:\*\* /.test(l));
@@ -526,6 +575,7 @@ export function summaryDraft(reports: readonly { readonly name: string; readonly
   if (opts.mergeTests !== undefined) out.push(`- The lead's merge tests (npm run merge -- --tests): ${opts.mergeTests}`);
   out.push("- The paperwork's final snapshots:update: (its last lines); its premerge: in the hand-back (it runs at the commit that holds the journal entry)");
   if (opts.backlog) {
+    out.push("", `## The new backlog's "Task:" paragraph (a draft: each agent's work in a line, to shorten into ${basename(opts.backlog.name)}'s opening)`, "", backlogTaskDraft(reports, log));
     out.push("", `## What's left (${basename(opts.backlog.name)})`, "");
     const names = reports.flatMap((r) => reportNames(r.name));
     for (const p of points(opts.backlog.text)) {
@@ -1002,10 +1052,16 @@ function main(argv: readonly string[]): number {
     // those `carry` carried.
     const flags = backlog !== undefined ? fromFlags(backlog, points(backlog).map((p) => p.n)) : [];
     if (flags.length) process.stderr.write(`From lines of ${values.backlog} outcomes may misread (fix them, then run outcomes again):\n${flags.map((f) => `  ${f}\n`).join("")}\n`);
+    const drafts: { text: string; skeleton: string }[] = [];
     for (const f of rest) {
       const carried = backlog !== undefined ? { name: basename(values.backlog as string), carried: carriedFrom(backlog, f) } : undefined;
-      process.stdout.write(`${f}:\n\n${outcomeSkeleton(readFileSync(f, "utf8"), Number.isFinite(round) ? round : 0, carried, log ? commitRowsNaming(f, log) : undefined)}\n\n`);
+      const text = readFileSync(f, "utf8");
+      const skeleton = outcomeSkeleton(text, Number.isFinite(round) ? round : 0, carried, log ? commitRowsNaming(f, log) : undefined);
+      drafts.push({ text, skeleton });
+      process.stdout.write(`${f}:\n\n${skeleton}\n\n`);
     }
+    // Round 68 (the round-66-paperwork report point 4): the tally the summary's "Reports read" counts.
+    process.stderr.write(`outcomes: ${outcomeTally(drafts)}\n`);
     return 0;
   }
   if (cmd === "summary" && rest.length) {

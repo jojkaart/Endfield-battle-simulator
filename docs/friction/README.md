@@ -161,8 +161,11 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    --agents … [--backlog <new backlog.md>]` drafts the whole summary: its
    "Reports read", every point as "the <slug> point n: <title>" to group
    into the common causes, "What changed" from the same rows, a "How
-   behaviour was checked" line per agent and, with `--backlog`, "What's
-   left": edit both, they are no outcome yet (round 60, the
+   behaviour was checked" line per agent and, with `--backlog`, the new
+   backlog's "Task:" paragraph (an agent a line) and "What's
+   left"; `outcomes` ends on stderr with the drafts' tally by kind, for
+   "Reports read"'s counts (round 68, the round-66-paperwork report point
+   4): edit both, they are no outcome yet (round 60, the
    round-58-splitting-and-smoke report point 1; round 66, the
    round-64-paperwork report point 5).
 

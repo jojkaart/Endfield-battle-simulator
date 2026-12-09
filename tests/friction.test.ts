@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { agentMap, agentOrder, agentsOf, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, fromFlags, isCodeCommit, isPaperwork, mergeAgent, movedLinks, numberedParts, reportSlug, subjectOf, summaryDraft, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
+import { agentMap, agentOrder, agentsOf, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, fromFlags, isCodeCommit, isPaperwork, mergeAgent, movedLinks, numberedParts, outcomeKind, outcomeTally, reportSlug, subjectOf, summaryDraft, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
 
 const report = ["# A report (2026-11-23)", "", "Task: x.", "", "## 1. First thing.", "", "- **What happened:** a.", "- **From:** round 4.", "", "## 2. Second", "- **What happened:** b.", "", "## What worked well", "", "Fine."].join("\n");
 
@@ -184,9 +184,19 @@ describe("friction.ts summary's whole draft and move-links (round 66)", () => {
     expect(out).toContain("## What's left (2026-12-09-backlog-after-round-66.md)\n\n- point 1: Old one (carried from an earlier backlog)\n- point 2: New one (from 2026-12-08-round-64-paperwork-friction.md point 6 (the waiting rule))");
     // Without --agents, the agents the range's merges name.
     expect(summaryDraft([{ name: report, text: "## 5. Five" }], log)).toMatch(/- agent E: snapshots:update/);
+    // Round 68 (the round-66-paperwork report point 4): the new backlog's Task paragraph, an agent a line.
+    expect(out).toContain('## The new backlog\'s "Task:" paragraph (a draft: each agent\'s work in a line, to shorten into 2026-12-09-backlog-after-round-66.md\'s opening)\n\n- agent E: friction.ts: x\n');
     // Round 68 (the round-66-paperwork report point 3): the merge tests' line from the brief, else none.
     expect(out).not.toContain("merge tests");
     expect(summaryDraft([{ name: report, text: "## 5. Five" }], log, { mergeTests: "41 of 41 files" })).toContain("- The lead's merge tests (npm run merge -- --tests): 41 of 41 files\n");
+  });
+
+  // Round 68 (the round-66-paperwork report point 4): the outcomes' tally by kind.
+  it("tallies the outcome drafts by kind", () => {
+    expect(["done (a1): x", "done (a1) but its count (carried: b.md point 2): x", "done but its count (carried: b.md point 1)", "done (a1): x; carried (b.md point 3)", "carried (b.md point 4)", "carried (b.md point 5; carried whole: y)", "", "already so"].map(outcomeKind)).toEqual(["done", "done in part", "done in part", "done in part", "carried", "carried", "to fill", "to fill"]);
+    const text = "## 1. One\n## 2. Two.\n## 3. Three";
+    const skeleton = "## Outcome (round 9)\n\n- 1 (One): done (a1): x\n- 2 (Two): carried (b.md point 1)\n- 3 (Three): ";
+    expect(outcomeTally([{ text, skeleton }])).toBe("3 point(s): 1 done, 0 done in part, 1 carried, 1 to fill (to fill: already so, dropped, or done by docs no commit names)");
   });
 
   it("names a `…-friction.md` report by its short slug too, a round's own report keeping its name", () => {
