@@ -73,14 +73,13 @@ function chainHead(ctx: TimelineContext, st: TimelineState, operator: string, fr
 export function teammateAttack(ctx: TimelineContext, st: TimelineState, x: PendingAuto): TimelineState {
   const op = x.operator;
   if (op === st.controlled) return st;
-  // Free from here: the chain's first step after the start delay (its own action, should one run now, is waited for then).
-  const delay = x.step === "start" ? teammateStartFrames(ctx) : 0;
-  if (delay > 0) return schedule(st, [{ ...x, frame: x.frame + delay, step: "again" }]);
+  // After its own action (its exclusive time and its own hits: the action's end, not clamped to now) and after becoming
+  // free otherwise (`start`: the fight's start, a swap away), the start delay (engine assumption teammate-start).
+  const delay = teammateStartFrames(ctx);
   const cur = st.acting[op];
-  if (cur && !cur.auto) {
-    const free = Math.max(exclusiveUntil(ctx, st, op), ownHitsLanded(st, op));
-    if (free > x.frame) return schedule(st, [teammateStart(op, free)]);
-  }
+  const end = cur && !cur.auto ? Math.max(exclusiveUntil(ctx, { ...st, frame: cur.frame }, op), ownHitsLanded(st, op)) : -Infinity;
+  const go = Math.max(end + delay, x.step === "start" ? x.frame + delay : -Infinity);
+  if (go > x.frame) return schedule(st, [{ ...x, frame: go, step: delay > 0 ? "again" : "start" }]);
   const chain = st.chainNext[op];
   const next = cur?.auto && x.step === "next" && chain && chain.until >= x.frame ? chain : null;
   if (next && next.from > x.frame) return schedule(st, [{ ...x, frame: next.from }]);

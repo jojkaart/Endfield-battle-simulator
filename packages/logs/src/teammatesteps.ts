@@ -141,19 +141,21 @@ export interface ForcedTeammateRun {
 
 /**
  * A fight's teammate steps: the replay's presses forced at their logged frames (the top of this file) with the engine's
- * teammates attacking, each operator's own attacks while not controlled on both sides.
+ * teammates attacking, each operator's own attacks while not controlled on both sides. `freeFrom`: another run of the
+ * fight whose free stretches to count in (a reading compared on the same free time: an operator's own actions can end a
+ * few frames apart under two teammate readings, its hits and triggers' casts reading the state).
  */
-export function teammateSteps(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay } = {}): TeammateStepsRun {
+export function teammateSteps(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly freeFrom?: TeammateStepsRun } = {}): TeammateStepsRun {
   data = fixtureData(data, fx);
   const replay = opts.replay ?? logBuffReplay(data, fx, opts.assume ? { assume: opts.assume } : {});
   const made = replay.replay.made;
-  const { ctx, final, durationFrames: end, busy, failed } = forcedTeammateRun(data, fx, { ...opts, replay });
+  const { ctx, final, durationFrames: end, busy, failed } = forcedTeammateRun(data, fx, { ...(opts.assume ? { assume: opts.assume } : {}), replay });
   const team = fx.team.map((b) => b.operator);
   const landed = landedHits(final).filter((h) => h.frame <= end);
   const byCast = new Map<number, LandedHit[]>();
   for (const h of landed) if (h.cast !== undefined) byCast.set(h.cast, [...(byCast.get(h.cast) ?? []), h]);
   const rows = team.map((op): TeammateRow => {
-    const free = freeStretches(busy.get(op) ?? [], end);
+    const free = opts.freeFrom?.rows.find((r) => r.operator === op)?.free ?? freeStretches(busy.get(op) ?? [], end);
     const inFree = (s: TeammateStep) => free.some((w) => w.from <= s.frame && s.frame < w.to);
     const model = final.casts.flatMap((c, i): TeammateStep[] => {
       if (c.operator !== op || !c.teammate || c.frame > end) return [];
@@ -200,7 +202,8 @@ export function forcedTeammateRun(data: GameData, fx: LogFixture, opts: { readon
       if (kind === "basic") continue;
       const mine = own.get(op) as Map<string, { from: number; to: number; kind: BusyKind }>;
       const key = `${a.frame}|${a.skill}`;
-      const to = Math.max(a.frame, exclusiveUntil(ctx, st, op), ownHitsLanded(st, op));
+      // The action's own end (exclusiveUntil from its start: not clamped to the state's frame) and its own hits'.
+      const to = Math.max(a.frame, exclusiveUntil(ctx, { ...st, frame: a.frame }, op), ownHitsLanded(st, op));
       const had = mine.get(key);
       if (!had) for (const w of mine.values()) if (w.from < a.frame) w.to = Math.min(w.to, a.frame);
       mine.set(key, { from: a.frame, to: had ? Math.max(had.to, to) : to, kind });
@@ -282,4 +285,51 @@ export function freeStretches(busy: readonly BusyStretch[], end: number): FreeSt
   }
   if (at < end) out.push({ from: at, to: end, after });
   return out.filter((w) => w.to > w.from);
+}
+
+/** Both sides' steps, hits and damage over some free stretches (tallyTeammates). */
+export interface TeammateTally {
+  /** Operator-fights with a stretch here. */
+  readonly rows: number;
+  readonly stretches: number;
+  readonly freeFrames: number;
+  readonly log: { readonly steps: number; readonly hits: number; readonly damage: number };
+  readonly model: { readonly steps: number; readonly hits: number; readonly damage: number };
+}
+
+/**
+ * The fights' free stretches tallied by a key of each (an operator, a length, what came before it; null leaves the
+ * stretch out): the free time, each side's steps that start in it, their hits and damage.
+ */
+export function tallyTeammates(runs: readonly TeammateStepsRun[], keyOf: (row: TeammateRow, w: FreeStretch, run: TeammateStepsRun) => string | null): Map<string, TeammateTally> {
+  type Acc = { rows: Set<string>; stretches: number; freeFrames: number; log: { steps: number; hits: number; damage: number }; model: { steps: number; hits: number; damage: number } };
+  const by = new Map<string, Acc>();
+  for (const run of runs) {
+    for (const row of run.rows) {
+      for (const w of row.free) {
+        const k = keyOf(row, w, run);
+        if (k === null) continue;
+        let a = by.get(k);
+        if (!a) by.set(k, (a = { rows: new Set(), stretches: 0, freeFrames: 0, log: { steps: 0, hits: 0, damage: 0 }, model: { steps: 0, hits: 0, damage: 0 } }));
+        a.rows.add(`${run.log}|${row.operator}`);
+        a.stretches++;
+        a.freeFrames += w.to - w.from;
+        for (const side of ["log", "model"] as const) {
+          for (const s of row[side].list) {
+            if (s.frame < w.from || s.frame >= w.to) continue;
+            a[side].steps++;
+            a[side].hits += s.hits;
+            a[side].damage += s.damage;
+          }
+        }
+      }
+    }
+  }
+  return new Map([...by].map(([k, a]) => [k, { rows: a.rows.size, stretches: a.stretches, freeFrames: a.freeFrames, log: a.log, model: a.model }]));
+}
+
+/** A free stretch's length class (seconds): under 2, 2–4, 4–8, 8–16, 16 and over. */
+export function stretchLengthClass(w: Pick<FreeStretch, "from" | "to">): string {
+  const s = (w.to - w.from) / FPS;
+  return s < 2 ? "under 2 s" : s < 4 ? "2–4 s" : s < 8 ? "4–8 s" : s < 16 ? "8–16 s" : "16 s and over";
 }
