@@ -135,12 +135,13 @@ describe("the engine's assumptions", () => {
   });
 
   it("run under their defaults unless a scenario chooses", () => {
-    expect(engineReading(scenario(), "teammate-pause")).toBe("6.5s");
+    expect(engineReading(scenario(), "teammate-pause")).toBe("6s");
     expect(engineReading(scenario({ "teammate-pause": "3.5s" }), "teammate-pause")).toBe("3.5s");
-    expect(firstPause(scenario())).toBe(firstPause(scenario({ "teammate-pause": "6.5s" })));
+    expect(firstPause(scenario())).toBe(firstPause(scenario({ "teammate-pause": "6s" })));
+    expect(firstPause(scenario({ "teammate-pause": "6.5s" })) - firstPause(scenario())).toBe(15);
   });
 
-  it("teammate-pause=3.5s pauses the teammate for the old 3.5 s instead of 6.5 s", () => {
+  it("teammate-pause=3.5s pauses the teammate for the old 3.5 s instead of 6 s", () => {
     const now = firstPause(scenario());
     const old = firstPause(scenario({ "teammate-pause": "3.5s" }));
     expect(now).toBeGreaterThanOrEqual(TEAMMATE_PAUSE_FRAMES);

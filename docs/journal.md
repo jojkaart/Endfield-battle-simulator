@@ -4,9 +4,62 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 357 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 358 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-09: Round 67: teammates' own attacks
+
+Goal (round 67 B): count the teammates' own attacks against the logs, per step
+and per hit, with the log's control and free time fixed; find the mechanism
+behind round 65's +31% teammate damage in the unaided simulation; fix what the
+logs prove.
+
+What was done:
+
+- A count: packages/logs teammatesteps.ts forces the log check's presses at
+  their logged frames and lets the engine's teammate model run in each
+  operator's free stretches (not controlled, not in its own action, the enemy
+  not away), against the logged basic steps there.
+  scripts/probes/teammates/teammate-steps.ts prints it per operator, stretch
+  length, cause and reach class (`--against` a column per reading,
+  `--log-timing` the log's first-step delays and chain gaps); tests in
+  tests/teammate-steps.test.ts. Over 94 one-target development fights (7710
+  logged steps) the old model made +41.8% steps (+40.9% damage).
+- Where it came from: the start more than the pause. The old model attacked on
+  the frame a teammate was free (after a swap, after its own skills, at the
+  fight's start: +207% there) and into the enemy's away stretches, where the
+  logs' teammates wait (a median 2.7 s melee, 1.3 s ranged; 4.8 s at the
+  start); test 101's share of free time hid the count, its bins filling as
+  soon as a teammate starts.
+- The fix, two simulation-only readings (docs/design/assumptions.md):
+  `teammate-start` default `reach` (a melee teammate starts 3.5 s after a swap
+  or its own action, a ranged or far one 2 s, 4 s more at the fight's start; an
+  attack due while the enemy is away waits for its return; `3.5s` one delay,
+  `at-once` the old engine) and `teammate-pause` default `6s` (`6.5s` test
+  101's, `3.5s`). Fitted on the step count, not the damage: the damage per step
+  of a later ranged step is lower in the forced run (a per-hit gap of its own).
+  After: +2.0% steps, −4.2% damage; by class melee +7.6%, ranged −3.1%, far
+  −0.3%.
+- Scoreboard unchanged (both readings are simulation-only; no log's verdicts
+  moved). The unaided simulation's teammate steps 12371 → 8808 against the
+  logs' 8052, its teammate damage +31.2% → −4.2%; its fight mean −35.0% →
+  −36.9% (offset undone: the teammates' surplus had hidden the shortfall of
+  the rest, open-problems "The unaided simulation of the logs"). Merged
+  with main (round 67 C's windows): steps 12030 → 8306, teammate damage
+  +34.1% → −4.6%, the fights' mean −22.4% → −24.2%.
+- team-ab against a302c03 (32 seeds, objective across starts): Estella team
+  −4.22% ± 0.48, Ink Melt −1.07% ± 0.03, Typhoeus-Kay −1.20% ± 0.03,
+  Typhoeus-Perlica −1.11% ± 0.03.
+- In-game test 132: Liino as a teammate (her +334% on 50 logged steps reads as
+  a teammate that barely attacks).
+
+Dead ends and problems: fitting the damage instead of the count put the pause
+near 8 s and broke the ranged chains; a single start delay for every class
+overshot the ranged operators' first step by 1.5 s; Liino and the per-operator
+spread (Alesh +38%, Rossi −28%) are left open, not tuned per operator.
+tests/kit-pogranichnik.test.ts read the hits after a Breach from teammates'
+attacks: it now presses an own basic attack.
 
 ## 2026-12-09: Round 67 agent C: combo windows the unaided simulation lost
 
@@ -396,49 +449,3 @@ scripts`).
   first, so only a premerge-level sharding by fixture would share it.
 - c77c's replay cost (resources.ts and replayrecord.ts: the engine's speed).
 - payoffs-chains' top-level search.
-
-## 2026-12-08: Round 65 A: the unaided simulation of the logs
-
-**Goal:** measure the simulation's own error on the development logs, which
-the log check hides (it places every cast at the log's frame, holds the
-clocks the log shows held and reads unjudged buffs from the listing), rank
-it by cause and fix what can be proven.
-
-**Done:** `efsim zmdlogs unaided <fixture…|--all>` (packages/logs/src/unaided.ts,
-its CLI module, tests/unaided.test.ts; docs/design/tests.md "The unaided
-simulation of the logs"). The presses the check's replay made are played as
-a rotation, each no earlier than its logged frame, per operator in order
-(across operators the head that starts first goes first), the attack input's
-chain presses before a logged step; everything else the engine's. Per press
-the gate that held or dropped it and its own hold; a short ultimate (or SP)
-topped up at its logged frame (`--strict` drops it); a basic attack the
-engine refuses cast as the input's step; a held combo names what opened the
-check's window; crits rolled where a crit trigger is in the team, as a search
-plays (searchCritMode). Per fight and operator the damage against the log's
-by bias.ts kind; over fights per operator beside the check's mean bias from
-measure's kept records. Development logs only: no hold-out is run.
-
-**Found** (94 fights against one target): a fight's total −35.0% on average
-where the check's per-operator bias stays within ±2.3%. Ranked in
-docs/open-problems.md "The unaided simulation of the logs, round 65": the
-team's buffs and statuses the simulation doesn't reach (per hit, not per
-count: ten fights' controlled basics 3669 a hit against 11948, with more
-hits), the log's own holds (2ca3: Typhoeus's ultimate spans 7.23 s of log
-time for 2.31 s of world time; her hover ends in the simulation), combo
-windows (786 of 1669 combo presses held or dropped; the check had the
-opening event for 593, neither side for 193), energy (later ultimates short
-95 of 221 against the check's 6 of 222: the simulation's hits, not the kits'
-values), cast locks (drift and the placement's grain) and teammates' own
-attacks (+54% steps, +31% damage).
-
-**Decisions:** no engine or kit change: none of the causes is a single
-mechanism the logs prove; each is a cascade or a calibrated reading
-(teammate-pause, in-game test 101) that needs its own check first. The
-measure's own defaults were chosen so one gap doesn't hide the rest: a short
-ultimate topped up (otherwise its damage and what it enables go), the input's
-step for a refused basic (as the check's replay makes it), rolled crits
-(expected crits never build crit-triggered layers).
-
-**Dead ends:** the first runs, with dropped ultimates and expected crits,
-read −64% on ten fights; most of that was the measure (5082: Yvonne's whole
-ultimate chain dropped for 78 energy).

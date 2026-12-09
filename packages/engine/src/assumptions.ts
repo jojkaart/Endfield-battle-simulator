@@ -175,10 +175,24 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     id: "teammate-pause",
     test: "101",
     question: "How long does a teammate (an operator not controlled) pause after a full basic-attack chain (timeline/teammates.ts)?",
-    default: "6.5s",
+    default: "6s",
+    simulationOnly: true,
     readings: {
+      "6s": "6 s: with teammate-start `reach`, the logs' count of teammate steps in their free time (round 67, scripts/probes/teammates/teammate-steps.ts)",
       "6.5s": "6.5 s: the share of free time the logs show teammates attacking (test 101, 2026-11-16)",
       "3.5s": "3.5 s: the median of the logs' gaps over 1.5 s alone (the calibration of 2026-10-28)",
+    },
+  },
+  {
+    id: "teammate-start",
+    test: "101",
+    question: "How long after a teammate becomes free (the fight's start, a swap away, its own action over) does it start its basic-attack chain (timeline/teammates.ts)?",
+    default: "reach",
+    simulationOnly: true,
+    readings: {
+      reach: "by its reach class: a melee teammate 3.5 s, a ranged or far one 2 s, 4 s more at the fight's start; an attack due while the enemy is away waits for its return (round 67: the logs' steps per class in their free time)",
+      "3.5s": "3.5 s for every class and at the fight's start (round 67: the total count of steps with the 6 s pause, before the opening and the classes were apart)",
+      "at-once": "at once: its chain's first step on the frame it becomes free (the engine until round 67)",
     },
   },
   {

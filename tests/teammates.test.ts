@@ -1,7 +1,7 @@
 // Teammates' own basic attacks (accuracy plan B0; engine timeline/teammates.ts).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, simulate, TEAMMATE_PAUSE_FRAMES, type Build, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
+import { advance, apply, createContext, init, simulate, TEAMMATE_OPENING_FRAMES, TEAMMATE_PAUSE_FRAMES, TEAMMATE_START_FRAMES, type Build, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 
 const data = loadGameData();
@@ -75,10 +75,30 @@ describe("teammates' own basic attacks", () => {
     const s = run(scenario([laevatain, liino, gilberta], [{ operator: N, skill: `${N}_normal_skill`, at: 0 }]));
     const stance = s.buffs.find((b) => b.id === "vocalist_stance" && b.owner === N);
     const end = stance?.expiresAt ?? s.frame;
-    // (Her own attack at frame 0, the frame of her battle skill's cast, which cuts it at once.)
+    // (Frame 0 left out: under teammate-start `at-once` her own attack started there, cut at once by her battle skill.)
     expect(own(s, N).filter((c) => c.frame > 0 && c.frame < end)).toEqual([]);
     expect(end).toBeGreaterThan(120);
     expect(own(s, G).some((c) => c.frame < end)).toBe(true);
+  });
+
+  // Round 67 (engine assumption teammate-start, docs/design/assumptions.md): the logs' teammates start a while after
+  // they become free, a melee one later than a ranged one, and later still at the fight's start.
+  it("a teammate starts its chain its reach class's delay after it becomes free, the opening's longer, the old reading at once", () => {
+    const s = run(scenario([laevatain, gilberta], [{ operator: G, skill: "swap", at: 300 }]));
+    // Gilberta (ranged) at the fight's start; Laevatain (melee) after the swap away.
+    expect(own(s, G)[0]?.frame).toBe(TEAMMATE_START_FRAMES.ranged + TEAMMATE_OPENING_FRAMES);
+    expect(own(s, L)[0]?.frame).toBe(300 + TEAMMATE_START_FRAMES.melee);
+    const old = run({ ...scenario([laevatain, gilberta], [{ operator: G, skill: "swap", at: 300 }]), options: { crit: "never", teammateAttacks: true, assume: { "teammate-start": "at-once" } } });
+    expect(own(old, G)[0]?.frame).toBe(0);
+    expect(own(old, L)[0]?.frame).toBe(300);
+  });
+
+  it("a teammate attacks nothing while the enemy is away, and starts again its delay after the enemy is back", () => {
+    const s = run({ ...scenario([laevatain, gilberta], []), enemyAway: [{ from: 0, to: 150 }, { from: 400, to: 450 }] });
+    const frames = own(s, G).map((c) => c.frame);
+    expect(frames[0]).toBe(151 + TEAMMATE_START_FRAMES.ranged + TEAMMATE_OPENING_FRAMES);
+    expect(frames.some((f) => f >= 400 && f <= 450)).toBe(false);
+    expect(frames.find((f) => f > 450)).toBeGreaterThanOrEqual(451 + TEAMMATE_START_FRAMES.ranged);
   });
 
   it("simulate counts the teammate's hits in its damage", () => {

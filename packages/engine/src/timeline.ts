@@ -23,7 +23,7 @@ export { breakHold, breakHoldFrames, comboExtraHold, comboOperatorCurveOf, combo
 export { COMBO_CURVE, COMBO_CURVES, curveReadingOf, curveScales, withCurveReading } from "./timeline/curves.ts";
 export { exclusiveUntil, earliestStart, enhancedBasic, lockOnSkill, ownHitsLanded, plannedAction, skillAvailable, startGateWords } from "./timeline/timing.ts";
 export { landingDamage, nextRandom, recomputeHit } from "./timeline/landing.ts";
-export { TEAMMATE_PAUSE_FRAMES } from "./timeline/teammates.ts";
+export { TEAMMATE_OPENING_FRAMES, TEAMMATE_PAUSE_FRAMES, TEAMMATE_START_FRAMES } from "./timeline/teammates.ts";
 export { enrageModifiers, STAGE_CAST_SP_SOURCE, withStageCast } from "./timeline/stagerules.ts";
 export { FAR_CAST_DISTANCE, followerShare, reachClass } from "./timeline/reach.ts";
 export { advance, memoised } from "./timeline/advance.ts";

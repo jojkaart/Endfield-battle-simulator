@@ -3,36 +3,66 @@
 // its basic-attack chain whenever its own action is over, and its own skills cut it at once (TimelineOptions.teammateAttacks).
 
 import { activeAt } from "../buffs.ts";
-import type { PendingAuto, TimelineContext, TimelineState } from "./state.ts";
+import type { PendingAuto, TimelineContext, TimelineScenario, TimelineState } from "./state.ts";
 import { timingOf } from "./context.ts";
 import { exclusiveUntil, ownHitsLanded } from "./timing.ts";
 import { runTriggers } from "./actions.ts";
 import { castSkill } from "./casting.ts";
 import { schedule } from "./schedule.ts";
 import { engineReading } from "../assumptions.ts";
+import { FPS } from "../units.ts";
+import { reachClass } from "./reach.ts";
 
 /**
- * A teammate's pause after a chain it finished (frames): 6.5 s, set so a teammate attacks the share of its free time
- * the logs show while the controlled operator attacks (in-game test 101, 2026-11-16; 54 development logs, 0.5 s bins of
- * a teammate's time outside its own skills: a median 0.43 per operator-fight, quartiles 0.32–0.54, against the engine's
- * 0.59–0.66 at the old 3.5 s in the three teams' rule runs, 0.41–0.45 at 6.5 s). The logs' pauses aren't one timer:
- * after a full chain about two thirds of the next runs start within 1.5 s, the rest after a heavy-tailed wait (median
- * 3.7 s, mean 5.4 s); the share depends on the fight (the enemy: R² 0.41) and the operator (R² 0.41; ranged ones
- * higher), not on Stagger, parser version or time into the fight. 3.5 s (2026-10-28) was the median of the gaps over
- * 1.5 s alone. The steps themselves come at the chain's windows (the logs: 0.82× the steps' exclusive time). The engine
- * assumption `teammate-pause` (packages/engine/src/assumptions.ts) switches it: 6.5s (this, the default) or 3.5s.
+ * A teammate's pause after a chain it finished (frames): 6 s, set with the start delay (TEAMMATE_START_FRAMES) so the
+ * model plays the logs' count of teammate steps in the logs' free time (round 67: the log check's presses forced at
+ * their logged frames, packages/logs teammatesteps.ts; the evidence in docs/design/assumptions.md "teammate-pause").
+ * The logs' pauses aren't one timer: inside a free stretch a full chain's next one starts a median 0.8 s later, but
+ * many stretches have no attack at all; the one timer stands for both. The engine assumption `teammate-pause`
+ * (packages/engine/src/assumptions.ts) switches it: 6s (this, the default), 6.5s (in-game test 101's share of free
+ * time, 2026-11-16) or 3.5s (2026-10-28).
  */
-export const TEAMMATE_PAUSE_FRAMES = 195;
+export const TEAMMATE_PAUSE_FRAMES = 6 * FPS;
+const TEST_101_PAUSE_FRAMES = 195;
 const OLD_PAUSE_FRAMES = 105;
 
 /** The teammates' pause under the scenario's reading of `teammate-pause`. */
 export function teammatePauseFrames(ctx: TimelineContext): number {
-  return engineReading(ctx.scenario, "teammate-pause") === "3.5s" ? OLD_PAUSE_FRAMES : TEAMMATE_PAUSE_FRAMES;
+  const r = engineReading(ctx.scenario, "teammate-pause");
+  return r === "3.5s" ? OLD_PAUSE_FRAMES : r === "6.5s" ? TEST_101_PAUSE_FRAMES : TEAMMATE_PAUSE_FRAMES;
 }
 
-/** A teammate's chain starting at `frame` (its first step, or a pause's end). */
+/**
+ * A teammate's wait after it becomes free (frames): a swap away, its own action over (its exclusive time and its own
+ * hits), the enemy back from an away stretch. By its reach class (its attack 1's, reach.ts reachClass): a melee
+ * teammate 3.5 s, a ranged or far one 2 s; the logs' first step in a free stretch after an own skill comes a median
+ * 2.5 s in for a melee teammate and 1.3 s for a ranged or far one, and many such stretches have none (round 67; with
+ * the pause, fitted to the logs' steps per class after an own skill or a swap). At the fight's start the delay is
+ * TEAMMATE_OPENING_FRAMES longer. Engine assumption `teammate-start`: `reach` (this, the default), `3.5s` (one delay
+ * for every class, no longer opening) or `at-once` (none, the engine until round 67); the evidence in
+ * docs/design/assumptions.md "teammate-start".
+ */
+export const TEAMMATE_START_FRAMES: Readonly<Record<"melee" | "ranged" | "far", number>> = { melee: 3.5 * FPS, ranged: 2 * FPS, far: 2 * FPS };
+const ONE_START_FRAMES = 3.5 * FPS;
+
+/**
+ * The fight's start: a teammate's start delay is this much longer (frames). The logs' first step after the fight's
+ * opening comes a median 4.8 s in (melee 5.7 s, ranged 4.3 s) and half of those stretches of 8–16 s have none, against
+ * 11–15% after an own skill (round 67; fitted to the logs' steps in those stretches).
+ */
+export const TEAMMATE_OPENING_FRAMES = 4 * FPS;
+
+/** An operator's start delay as a teammate under the scenario's reading of `teammate-start` (`opening`: the fight's start). */
+export function teammateStartFrames(ctx: TimelineContext, operator: string, opening = false): number {
+  const r = engineReading(ctx.scenario, "teammate-start");
+  if (r === "at-once") return 0;
+  if (r === "3.5s") return ONE_START_FRAMES;
+  return TEAMMATE_START_FRAMES[reachClass(ctx.data, operator) ?? "melee"] + (opening ? TEAMMATE_OPENING_FRAMES : 0);
+}
+
+/** A teammate becoming free at `frame` (the fight's start at frame 0): its chain's first step after the start delay (teammateAttack). */
 export function teammateStart(operator: string, frame: number): PendingAuto {
-  return { kind: "auto", frame, clock: { operator }, operator, step: "start" };
+  return { kind: "auto", frame, clock: { operator }, operator, step: frame === 0 ? "opening" : "start" };
 }
 
 /** The chain's first step: what a buff maps the basic-attack input to, else the operator's attack 1. */
@@ -43,20 +73,32 @@ function chainHead(ctx: TimelineContext, st: TimelineState, operator: string, fr
   return (heads.find((s) => s.skillId === `${operator}_attack1`) ?? heads[0])?.skillId;
 }
 
+/** The last frame of the enemy-away stretch (TimelineScenario.enemyAway) a frame is in, if any. */
+function awayUntil(scenario: TimelineScenario, frame: number): number | undefined {
+  return (scenario.enemyAway ?? []).find((w) => frame >= w.from && frame <= w.to)?.to;
+}
+
 /**
- * A teammate's next basic attack (a scheduled `auto`): none while it's controlled (a swap away starts it again); after its
- * own action (its exclusive time and its own hits); the chain's next step at its window, else, after a full chain and a
- * pause, its first step. Its hits are a teammate's (`controlledAtCast` someone else's: no Final Strike Stagger, no SP the
- * data gives only the controlled operator, the kits' not-controlled paths).
+ * A teammate's next basic attack (a scheduled `auto`): none while it's controlled (a swap away starts it again) or,
+ * with a start delay, while the enemy is away (it becomes free again when the enemy is back); after its own action (its
+ * exclusive time and its own hits); the chain's next step at its window, else, after a full chain and a pause, its
+ * first step. Its hits are a teammate's (`controlledAtCast` someone else's: no Final Strike Stagger, no SP the data
+ * gives only the controlled operator, the kits' not-controlled paths).
  */
 export function teammateAttack(ctx: TimelineContext, st: TimelineState, x: PendingAuto): TimelineState {
   const op = x.operator;
   if (op === st.controlled) return st;
+  // After its own action (its exclusive time and its own hits: the action's end, not clamped to now) and after becoming
+  // free otherwise (`start`: the fight's start, a swap away, the enemy back), the start delay (engine assumption
+  // teammate-start; `at-once`, the engine until round 67, attacked into an away stretch too).
+  const delay = teammateStartFrames(ctx, op);
+  const away = delay > 0 ? awayUntil(ctx.scenario, x.frame) : undefined;
+  if (away !== undefined) return schedule(st, [{ ...x, frame: away + 1, step: x.step === "opening" ? "opening" : "start" }]);
   const cur = st.acting[op];
-  if (cur && !cur.auto) {
-    const free = Math.max(exclusiveUntil(ctx, st, op), ownHitsLanded(st, op));
-    if (free > x.frame) return schedule(st, [teammateStart(op, free)]);
-  }
+  const end = cur && !cur.auto ? Math.max(exclusiveUntil(ctx, { ...st, frame: cur.frame }, op), ownHitsLanded(st, op)) : -Infinity;
+  const fresh = x.step === "start" ? x.frame + delay : x.step === "opening" ? x.frame + teammateStartFrames(ctx, op, true) : -Infinity;
+  const go = Math.max(end + delay, fresh);
+  if (go > x.frame) return schedule(st, [{ ...x, frame: go, step: delay > 0 ? "again" : "start" }]);
   const chain = st.chainNext[op];
   const next = cur?.auto && x.step === "next" && chain && chain.until >= x.frame ? chain : null;
   if (next && next.from > x.frame) return schedule(st, [{ ...x, frame: next.from }]);
@@ -71,6 +113,6 @@ export function teammateAttack(ctx: TimelineContext, st: TimelineState, x: Pendi
     ...(cast?.operator === op ? { casts: [...r.state.casts.slice(0, -1), { ...cast, teammate: true as const }] } : {}),
   };
   const after = s.chainNext[op];
-  s = schedule(s, [after ? { ...x, frame: Math.max(x.frame + 1, after.from), step: "next" } : teammateStart(op, exclusiveUntil(ctx, s, op) + teammatePauseFrames(ctx))]);
+  s = schedule(s, [after ? { ...x, frame: Math.max(x.frame + 1, after.from), step: "next" } : { ...x, frame: exclusiveUntil(ctx, s, op) + teammatePauseFrames(ctx), step: "again" }]);
   return runTriggers(ctx, s, r.events, r.origin);
 }

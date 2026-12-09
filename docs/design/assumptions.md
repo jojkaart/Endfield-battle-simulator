@@ -1077,6 +1077,53 @@ logs (9c6e 12/24, 4bfe 11/24, 0b4a 9/18); not marked.
   play reaches it behind a far operator too).
 - `full`: every beat and the finale land, the engine until 2026-11-28.
 
+## teammate-pause
+
+Round 67 counted the logs' teammate attacks step by step against the model's in the same free time
+(packages/logs teammatesteps.ts teammateSteps, scripts/probes/teammates/teammate-steps.ts): the log check's
+replay's presses forced at their logged frames, so who is controlled and each operator's own skills are the log's,
+and an operator's free time is when it is neither controlled nor in its own action (its exclusive time and its own
+hits) and the enemy is there; the 94 one-target development fights, 7710 logged steps in 18253 s of free time. The
+pause and teammate-start were fitted together (grids of 63 and 28 variants under temporary readings, one replay a
+fight; a grid point again: the probe under with-lock's `--set`, its header): inside a free stretch the logs' next
+chain after a full one starts a median 0.8 s after its last hit (melee 0.8, ranged 0.7, far 1.1 s), but many
+stretches have no attack at all (of 4–8 s ones 43% melee, 35% ranged, 30% far; the probe's `--log-timing` under
+the old readings), so the one timer stands for both and its value only holds with teammate-start's.
+- `6s`: with teammate-start `reach`, the logs' count in the stretches after an own skill or a swap: 7088 model
+  steps against 7014 (+1.1%; Liino left out, −0.7%: melee +1.4%, ranged −2.5%, far −1.9%), every stretch 7867
+  against 7710 (+2.0%). With 5 s the classes' best delays were 4 s and 2.5 s, as close; 7 s needed shorter ones.
+- `6.5s`: in-game test 101's calibration (2026-11-16): the share of a teammate's free time it attacks, 0.5 s bins.
+  Round 67: under teammate-start `at-once` it played +41.8% steps in the logs' free time (+30.5% after own skills,
+  +207% at the fight's start): the share hid the count, its bins fill as soon as a teammate starts, and it started
+  on the frame it was free.
+- `3.5s`: the median of the logs' gaps over 1.5 s alone (2026-10-28).
+
+## teammate-start
+
+The logs' own timing (round 67, the same replays; the probe's `--log-timing`, stretches of 4 s and more with a step): a
+teammate's first step comes a median 2.7 s into a free stretch for a melee operator (quartiles 1.2–5.2 s), 1.3 s for
+a ranged one (0.7–3.5) and 1.3 s for a far one (0.7–4.3), by the stretch's cause alike (melee after a battle skill
+2.9 s, a combo 2.4, an ultimate 3.4; ranged 1.0, 1.4, 1.1): a melee teammate goes to the enemy first, the reach class
+being its attack 1's (timeline/reach.ts reachClass). At the fight's start (after the log's opening away stretch) the
+first step is later, a median 4.8 s (melee 5.7, ranged 4.3, far 4.4), and half the opening stretches of 8–16 s have
+none, against 11–15% after an own skill. A teammate with a delay also waits out an enemy-away stretch
+(TimelineScenario.enemyAway) and starts its delay at the enemy's return (the logs' away stretches: 198 steps logged,
+248 modelled). Liino is left out of every fit: 50 steps in 610 s of free time over 28 fights, none in 19 of them
+(docs/open-problems.md, the unaided simulation's point 6).
+- `reach`: a melee teammate 3.5 s, a ranged or far one 2 s, 4 s more at the fight's start
+  (teammates.ts TEAMMATE_START_FRAMES, TEAMMATE_OPENING_FRAMES). Fitted with the 6 s pause on the stretches after an
+  own skill or a swap per class (a grid of 2–5 s by 0.5 s; best melee 3.5 s, ranged 2 s, far 2 s; the classes 1.5 s
+  apart where the logs' medians are 1.2 s apart), then the opening on the fight's first stretches (0–12 s more by 2:
+  4 s gives 494 model steps against 498, Liino left out; none more, 965). Damage follows less closely than steps:
+  the forced run's later chain steps of ranged teammates deal 10–40% less a step than the logged ones with the same
+  hits (Tangtang attack 5, Perlica attack 4: the team's Stagger and weapon buffs the simulation doesn't reach,
+  the unaided simulation's point 1), so the count, not the damage, was fitted.
+- `3.5s`: one delay for every class and at the fight's start; with the 6 s pause, before the away rule, it played
+  +1.1% steps overall but melee +16%, ranged −12% and far −8% (a class bias the default removes).
+- `at-once`: the engine until round 67: a teammate's chain on the frame it became free, into an away stretch too.
+  +41.8% steps and +40.9% damage in the logs' free time with the 6.5 s pause; in the unaided simulation of the logs
+  12371 steps against 8052 logged, +31.2% damage (round 65's point 6).
+
 # Kit assumptions
 
 A kit assumption (a kit file's `assumptions` entry: one operator's open reading, `--assume` like the engine's) keeps

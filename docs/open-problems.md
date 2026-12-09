@@ -232,10 +232,30 @@ within ±2.3% for every operator (measure's kept bias records at
    behind a held step) or a logged step the windows don't allow: 5082's
    Yvonne attack3 → attack4 9 frames apart in the log, her attack3's
    window for attack4 opening at its frame 20.
-6. **Teammates' own attacks: more steps than the logs.** 12371 chain
-   steps simulated against 8052 logged (the check's teammate casts),
-   damage 36.2 M against 27.6 M (+31.2%); per operator mixed (Si, Kay,
-   Liino far over, Tangtang, Laevatain under in the ten fights above).
+6. **Teammates' own attacks: fixed in round 67**
+   (docs/journal/2026-12-09-02-round-67-teammates-own-attacks.md; engine
+   assumptions teammate-start and teammate-pause, docs/design/assumptions.md).
+   Counted step by step with the log check's presses forced at their
+   logged frames (scripts/probes/teammates/teammate-steps.ts), the model
+   had played +41.8% steps, +40.9% damage in the logs' free time: it
+   started a chain the frame a teammate became free (the logs: a median
+   1.3 s later ranged, 2.7 s melee, 4.8 s at the fight's start), and
+   attacked into away stretches. Now +2.0% steps, −4.2% damage (melee
+   +7.6% with Liino, ranged −3.1%, far −0.3%); in the unaided simulation
+   8808 steps against 8052, damage −4.2% (was +31.2%), the fights' mean
+   error −35.0% → −36.9% (the excess had offset point 1's deficit); on
+   main after round 67 C's windows, 12030 → 8306 steps (+49.4% → +3.2%),
+   teammate damage +34.1% → −4.6%, the fights' mean −22.4% → −24.2%.
+   **Still possible:** Liino attacks far less than any reading plays (50
+   logged steps in 610 s of free time over 28 fights, none in 19; the
+   engine 217): her stance, her place behind the controlled operator or
+   her AI ([test 132](in-game-tests.md#test-132); the AIConfig files,
+   `Json/AIConfig/*`, aren't fetched). The per-operator spread at the
+   new defaults (Alesh +38%, Tangtang +30%, Estella +22%, Si +13%;
+   Rossi −28%, Chen Qianyu −20%) and the steps' damage: the forced run's
+   later chain steps of ranged teammates deal 10–40% less a step than the
+   logged ones with the same hits (point 1's buffs and Stagger, not the
+   teammate model).
 
 **Ruled out:**
 - Kit energy values as the cause of the short later ultimates: the log
@@ -248,10 +268,9 @@ within ±2.3% for every operator (measure's kept bias records at
   their logged frame.
 
 **Still possible:**
-- The teammate pause (`teammate-pause` 6.5 s, calibrated on the share of
-  a teammate's free time it attacks, in-game test 101) still too short in
-  fights: the counted log steps are the replay's teammate casts, which
-  may group steps; a check per step (its hits) before a new reading.
+- The teammate pause: fixed in round 67 with teammate-start (point 6);
+  the replay's teammate casts don't group steps (each step's hits the
+  same on both sides in ten fights, scratch counts).
 - The controlled operator's own combo (Typhoeus's floating combo while
   hovering) outside the icon queue (point 2; in-game test 131), and her
   windows the check has and the simulation doesn't (9 floating combos
@@ -277,8 +296,8 @@ within ±2.3% for every operator (measure's kept bias records at
 - 2ca3's hover as a game hold: a whole-game pause (its fixture).
 
 **Next check:** in-game test 131; the unaided run under the queue
-reading test 131 answers; a per-step count of the teammates' logged
-chains against the engine's.
+reading test 131 answers (the per-step count of the teammates' chains
+is done: point 6).
 
 ## Estella and Akekuri, round 63: Estella's bias by kind, Akekuri's one-sided landings and resources (2026-12-08)
 
