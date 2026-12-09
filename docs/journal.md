@@ -34,7 +34,8 @@ unaided run's own gaps (packages/logs unaided.ts unaidedRun, agent A's file: one
 
 **Numbers** (`zmdlogs unaided --all --json`, a302c03 against this branch, 94 one-target fights): a fight's total
 −35.0% → −23.1% on average, mean |·| 36.1% → 25.2%; combos held or dropped by a window or the queue 786 → 654;
-Ember 14 → 1, Purrchena 14 → 0, Catcher 7 → 0, Liino 82 → 70, Laevatain 41 → 33, Arclight 25 → 25. What is left
+Ember 14 → 1, Purrchena 14 → 0, Catcher 7 → 0, Liino 82 → 70, Laevatain 41 → 33, Arclight 25 → 25. With main
+merged (round 67 A's log pauses on by default): −22.4%, mean |·| 24.6%. What is left
 for the five is the simulation's own chains (open-problems, the round-65 unaided section's point 3): Laevatain's
 battle skill not empowered (Melting Flame short) or pressed plain in a Twilight the simulation keeps longer;
 Kay's forced Combustion short of 3 Naives after her own combo was held (c77c), which Liino's window needs;

@@ -190,7 +190,8 @@ within ±2.3% for every operator (measure's kept bias records at
    |·| 36.1% → 25.2%), combos held or dropped 786 → 654 (the check's
    event 613, neither side 41), Ember 14 → 1, Purrchena 14 → 0, Catcher
    7 → 0, Liino 82 → 70, Laevatain 41 → 33, Arclight 25 → 25 (`zmdlogs
-   unaided --all --json`, a302c03 against this branch). **What is left
+   unaided --all --json`, a302c03 against this branch; with round 67
+   A's log pauses merged, −22.4%, mean |·| 24.6%). **What is left
    for the five is the simulation's state, not a trigger:** of
    Laevatain's 33, 19 have her own opener's presses on time and the
    event absent: her battle skill not empowered (Melting Flame short:
