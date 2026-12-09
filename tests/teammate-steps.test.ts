@@ -3,6 +3,7 @@
 // engine's teammate model (timeline/teammates.ts) attacking in the log's free time, both sides counted.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
+import { reachClass, TEAMMATE_START_FRAMES } from "@efsim/engine";
 import { freeStretches, stretchLengthClass, tallyTeammates, teammateSide, teammateSteps, type TeammateStep, type TeammateStepsRun } from "@efsim/logs";
 import { parseArgs, shareWords } from "../scripts/probes/teammates/teammate-steps.ts";
 import { devFixture } from "./helpers/fixtures.ts";
@@ -61,14 +62,22 @@ describe("teammateSteps", () => {
     }
   });
 
-  it("starts a teammate's chain the start delay after it becomes free, and the old reading at once", () => {
-    const first = (r: TeammateStepsRun) => r.rows.flatMap((row) => row.free.flatMap((w) => {
+  it("starts a teammate's chain its reach class's delay after it becomes free, and the old reading at once", () => {
+    const first = (row: TeammateStepsRun["rows"][number]) => row.free.flatMap((w) => {
       const s = row.model.list.find((x) => x.frame >= w.from && x.frame < w.to);
       return s ? [s.frame - w.from] : [];
-    }));
-    // teammate-start's default: none of a stretch's first steps sooner than about its delay; `at-once` some at once.
-    expect(Math.min(...first(run))).toBeGreaterThanOrEqual(55);
-    expect(Math.min(...first(before))).toBeLessThan(5);
+    });
+    // teammate-start's default `reach`: none of a stretch's first steps sooner than about its class's delay (1a77:
+    // Wulfgard far, 2.5 s; Akekuri melee, 4 s); `at-once` some at once.
+    const classes = new Set<string>();
+    for (const row of run.rows) {
+      const cls = reachClass(data, row.operator) ?? "melee";
+      if (!first(row).length) continue;
+      classes.add(cls);
+      expect(Math.min(...first(row))).toBeGreaterThanOrEqual(TEAMMATE_START_FRAMES[cls] - 3);
+    }
+    expect([...classes].sort()).toEqual(["far", "melee"]);
+    expect(Math.min(...before.rows.flatMap(first))).toBeLessThan(5);
     expect(before.rows.reduce((a, r) => a + r.model.steps, 0)).toBeGreaterThan(run.rows.reduce((a, r) => a + r.model.steps, 0));
     // The log's side is the replay's either way.
     expect(before.rows.map((r) => r.log.steps)).toEqual(run.rows.map((r) => r.log.steps));
@@ -77,8 +86,10 @@ describe("teammateSteps", () => {
 
 describe("the probe", () => {
   it("parses readings and words a share", () => {
-    expect(parseArgs(["b7b3", "--against", "teammate-start=at-once", "--fights"])).toMatchObject({ ids: ["b7b3"], against: [["teammate-start", "at-once"]], fights: true });
+    expect(parseArgs(["b7b3", "--against", "teammate-start=at-once", "--fights"])).toMatchObject({ ids: ["b7b3"], against: [{ "teammate-start": "at-once" }], fights: true });
+    expect(parseArgs(["--against", "teammate-start=at-once,teammate-pause=6.5s"]).against).toEqual([{ "teammate-start": "at-once", "teammate-pause": "6.5s" }]);
     expect(() => parseArgs(["--assume", "x"])).toThrow(/<id>=<reading>/);
+    expect(() => parseArgs(["--assume", "a=b,c=d"])).toThrow(/<id>=<reading>/);
     expect([shareWords(150, 100), shareWords(0, 0), shareWords(80, 100)]).toEqual(["+50.0%", "—", "-20.0%"]);
   });
 });

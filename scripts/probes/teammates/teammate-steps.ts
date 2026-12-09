@@ -6,14 +6,14 @@
 // Per operator: its free seconds, the log's steps (the replay's teammate casts), hits and damage, the model's, and the
 // model's share over the log's; then the same by free stretch length, by what came before the stretch (a skill's
 // kind, a swap away, the fight's start) and by the operator's reach class (its attack 1's, timeline/reach.ts
-// reachClass: melee, ranged, far). `--against <id>=<r>` (repeatable) plays the model under another reading on the same
-// replays, a column each: the count before and after a teammate reading's change.
+// reachClass: melee, ranged, far). `--against <id>=<r>[,<id>=<r>…]` (repeatable) plays the model under other readings
+// on the same replays, a column each: the count before and after a teammate reading's change.
 // 2026-12-09 (round 67, the 94 one-target development fights): under the old readings (teammate-start `at-once`,
 // teammate-pause 6.5 s) the model played +41% steps, +39% damage in the log's free time; the excess sat in the
 // stretches under 8 s (a teammate attacked at once on becoming free, the logs' a median 2 s later), in long ones
 // within 6%.
 //
-// Usage: node scripts/probes/teammates/teammate-steps.ts [ids…] [--assume <id>=<r>]… [--against <id>=<r>]… [--fights] [--json]
+// Usage: node scripts/probes/teammates/teammate-steps.ts [ids…] [--assume <id>=<r>]… [--against <id>=<r>[,…]]… [--fights] [--json]
 //
 // Development logs only (devFixtures: verified and pending; never fixtures/holdout/); several-targets fights left out.
 // Every fight's replay: about ten minutes for all of them, so run it under the lock in the background
@@ -31,7 +31,7 @@ import { printHelp } from "../../usage.ts";
 export interface StepsArgs {
   readonly ids: readonly string[];
   readonly assume: Readonly<Record<string, string>>;
-  readonly against: readonly (readonly [string, string])[];
+  readonly against: readonly Readonly<Record<string, string>>[];
   readonly fights: boolean;
   readonly json: boolean;
 }
@@ -39,7 +39,7 @@ export interface StepsArgs {
 export function parseArgs(argv: readonly string[]): StepsArgs {
   const ids: string[] = [];
   const assume: Record<string, string> = {};
-  const against: [string, string][] = [];
+  const against: Record<string, string>[] = [];
   let fights = false;
   let json = false;
   for (let i = 0; i < argv.length; i++) {
@@ -48,10 +48,11 @@ export function parseArgs(argv: readonly string[]): StepsArgs {
     else if (a === "--json") json = true;
     else if (a === "--assume" || a === "--against") {
       const v = argv[++i];
-      const m = v ? /^([^=]+)=(.+)$/.exec(v) : null;
-      if (!m) throw new Error(`${a} takes <id>=<reading>`);
-      if (a === "--assume") assume[m[1] as string] = m[2] as string;
-      else against.push([m[1] as string, m[2] as string]);
+      const pairs = (v ?? "").split(",").map((p) => /^([^=]+)=(.+)$/.exec(p));
+      if (!v || pairs.some((m) => !m) || (a === "--assume" && pairs.length > 1)) throw new Error(`${a} takes <id>=<reading>${a === "--against" ? "[,<id>=<reading>…]" : ""}`);
+      const readings = Object.fromEntries(pairs.map((m) => [m?.[1] as string, m?.[2] as string]));
+      if (a === "--assume") Object.assign(assume, readings);
+      else against.push(readings);
     } else if (a.startsWith("--")) throw new Error(`unknown option ${a}`);
     else ids.push(a);
   }
@@ -98,7 +99,7 @@ function main(argv: readonly string[]): number {
   const data = loadGameData();
   const readings: { label: string; assume: Readonly<Record<string, string>> }[] = [
     { label: Object.keys(args.assume).length ? Object.entries(args.assume).map(([k, v]) => `${k}=${v}`).join(" ") : "the defaults", assume: args.assume },
-    ...args.against.map(([k, v]) => ({ label: `${k}=${v}`, assume: { ...args.assume, [k]: v } })),
+    ...args.against.map((r) => ({ label: Object.entries(r).map(([k, v]) => `${k}=${v}`).join(" "), assume: { ...args.assume, ...r } })),
   ];
   const runs: TeammateStepsRun[][] = readings.map(() => []);
   for (const { short, fx } of devFixtures(args.ids.length ? { ids: args.ids } : {})) {
