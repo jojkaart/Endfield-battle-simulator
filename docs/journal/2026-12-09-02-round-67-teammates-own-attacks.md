@@ -39,7 +39,7 @@ What was done:
 - team-ab against a302c03 (32 seeds, objective across starts): Estella team
   −4.22% ± 0.48, Ink Melt −1.07% ± 0.03, Typhoeus-Kay −1.20% ± 0.03,
   Typhoeus-Perlica −1.11% ± 0.03.
-- In-game test 131: Liino as a teammate (her +334% on 50 logged steps reads as
+- In-game test 132: Liino as a teammate (her +334% on 50 logged steps reads as
   a teammate that barely attacks).
 
 Dead ends and problems: fitting the damage instead of the count put the pause

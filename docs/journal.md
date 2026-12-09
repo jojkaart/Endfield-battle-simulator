@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 356 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 358 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -49,7 +49,7 @@ What was done:
 - team-ab against a302c03 (32 seeds, objective across starts): Estella team
   −4.22% ± 0.48, Ink Melt −1.07% ± 0.03, Typhoeus-Kay −1.20% ± 0.03,
   Typhoeus-Perlica −1.11% ± 0.03.
-- In-game test 131: Liino as a teammate (her +334% on 50 logged steps reads as
+- In-game test 132: Liino as a teammate (her +334% on 50 logged steps reads as
   a teammate that barely attacks).
 
 Dead ends and problems: fitting the damage instead of the count put the pause
@@ -58,6 +58,86 @@ overshot the ranged operators' first step by 1.5 s; Liino and the per-operator
 spread (Alesh +38%, Rossi −28%) are left open, not tuned per operator.
 tests/kit-pogranichnik.test.ts read the hits after a Breach from teammates'
 attacks: it now presses an own basic attack.
+
+## 2026-12-09: Round 67 agent C: combo windows the unaided simulation lost
+
+**Goal** (brief: round 65's unaided point 3, 193 logged combos whose window neither the log check nor the
+simulation opens: Laevatain 33, Liino 26, Arclight 15, Ember 14, Purrchena 14): per operator why the window is
+shut, and fix the kit triggers the data and the logs prove.
+
+**Found.** The 193 were a miscount: round 65 took an opener's words with "forced" in them (`reaction combustion
+forced by self`, a forced reaction) for the check's forced window. By UnaidedPress.opener's kind the check had the
+event at the press for 703 of the 786 held or dropped combos and neither side for 83 (the check's own shut presses,
+"Time gates" item 5). For the five operators no kit trigger is missing or read wrongly: where the check opens the
+window its event is at the press, and the simulation's lack of it follows its own state. Three of those were the
+unaided run's own gaps (packages/logs unaided.ts unaidedRun, agent A's file: one function, the commits name A):
+
+- the replay's pre-fight press (BuffReplay.beforeLog: Liino's Vocalist Stance in ten fights, Xaihi's battle skill
+  in three) was never made, so Liino's stance-gated combo trigger never fired in those fights;
+- a combo the icon queue held behind an older icon whose combo is its operator's next press was dropped for good
+  (the check's placement putting the newer of two combos inside one slow-down first): f978 5.17 s, Ardelia behind
+  Si, took her forced Corrosion, Laevatain's combo, Melting Flame and the empowered battle skill's forced
+  Combustion with it;
+- a window only an enemy's attack opens (Ember, Purrchena, Snowshine, Catcher) had no opener at all; it is opened
+  at each logged combo of hers, as the check forces it. First built as an enemy attack: it opened Snowshine's
+  window too (her kit's interim HP reading takes any attack) and her unpressed icon held Ember's in the queue
+  (2fd9 −64.8% → −83.0%), so the window alone.
+
+**Numbers** (`zmdlogs unaided --all --json`, a302c03 against this branch, 94 one-target fights): a fight's total
+−35.0% → −23.1% on average, mean |·| 36.1% → 25.2%; combos held or dropped by a window or the queue 786 → 654;
+Ember 14 → 1, Purrchena 14 → 0, Catcher 7 → 0, Liino 82 → 70, Laevatain 41 → 33, Arclight 25 → 25. With main
+merged (round 67 A's log pauses on by default): −22.4%, mean |·| 24.6%. What is left
+for the five is the simulation's own chains (open-problems, the round-65 unaided section's point 3): Laevatain's
+battle skill not empowered (Melting Flame short) or pressed plain in a Twilight the simulation keeps longer;
+Kay's forced Combustion short of 3 Naives after her own combo was held (c77c), which Liino's window needs;
+Arclight's openers held by locks or the queue. The scoreboard doesn't read unaided.ts: `npm run measure -- --base a302c03` says "No log's verdicts moved", every
+group unchanged.
+
+**Ruled out:** the tie order of icons that come up on one frame as a log-visible order (new probe
+scripts/probes/timing/tie-order.ts: 307 pairs, 96 in slot order and 211 against, 176 of those within 1 s, the
+placement's order; beyond 1 s 33 against 35). **Dropped:** a battle skill or ultimate the kit makes unavailable
+pressed as the skill its button casts then (8555 −21.6 → −26.4%, 4d60 −11.5 → −13.4%: Liino's End Stance outside
+her stance enters it, Arcane's Gloompurge Arcana becomes her array); a three-fight probe, no diff kept.
+
+No kit or engine file changed, so no smoke or team-ab; no in-game test (nothing here only the game can answer).
+For the lead: docs/for-the-lead/round-67-c.md (the unaided entry in CLAUDE.md's diagnosis views).
+
+## 2026-12-08: Round 67 A: the log's holds in the unaided simulation
+
+**Goal:** round 65's unaided simulation (docs/open-problems.md "The unaided simulation of the logs, round 65", point
+2): is the hold the log check reads in 2ca3 (Typhoeus's ultimate at 16.17 s spanning 7.23 s of log time for 2.31 s
+of world time) a world hold a simulation must model, or the log's own? Isolate what the check's holds explain of the
+simulation's error, classify them, fix what can be proven.
+
+**Done:**
+- `zmdlogs unaided --holds none|pauses|hidden[,…]` (unaided.ts `holds`, stepTo, unaidedHolds, unaidedHoldsLines):
+  the run applies the log's clock holds at their logged frames on its own path; by default the fixture's whole-game
+  pauses (engine pauseHold), with `hidden` also the check's hidden holds (BuffReplay.hiddenHolds, engine holdWorld);
+  several values run every fight under each with one replay, the per-operator means side by side.
+  tests/unaided.test.ts on 2ca3; docs/design/tests.md "The unaided simulation of the logs".
+- 2ca3's hold is its fixture's pause (19.00 s, 3.64 s, found in round 29), which round 65's run didn't apply: 2ca3
+  −67.9% → +0.6%, Typhoeus there −86.9% → −2.6% (her idle hover ends on her own clock: only a pause holds it).
+- Over the 94 fights against one target: the total's mean −35.0% (none) → −34.3% (pauses) → −33.5% (hidden holds
+  too, 266.8 s over 87 fights); per operator the hidden holds move at most a few points, in small samples
+  (Endministrator 3 fights +9.6, Kay +3.6 beyond its pause's +1.9, Mi Fu +4.5), Typhoeus −0.3.
+- The engine's ultimate stops run on time against the clocks across them (`zmdlogs clocks --all --fit`: 112 cast
+  clocks with an ultimate inside, share of the held time −0.003×); the hidden holds fit no constant per ultimate
+  (round 34's "The buff clock"); they read as perfect dodges (test 111). No engine or kit change.
+- Typhoeus's remaining −44.7%: her floating combo (it resets her aerial shots and keeps her hovering) dropped in 20
+  of 36 presses, 11 by the icon queue, then her floating attacks go as ground ones. Under combo-queue `free` her mean
+  is −24.2%; with only the controlled operator's own combo outside the queue −31.8% (held back,
+  docs/tried/2026-12-08-controlled-combo-unqueued.diff: timing.ts was agent C's, and only the game can say). The
+  check's gate rows press 13 of her 36 floating combos with an older icon up (3 of 34 ground ones; 241 of 1640 over
+  every operator): in-game test 131, ready.
+
+**Decisions:** pauses by default in the unaided run: a pause is the player's or the export's, never a mechanism, and
+the logged presses after one are on the paused clock (a measure fix, not a simulation reading). The hidden holds only
+on request: a simulation makes none (perfect dodges only with `--dodge`). The scoreboard can't move (unaided.ts isn't
+read by the check); no measure, smoke or team-ab was needed for it.
+
+**Dead ends:** none measured on the scoreboard. The judge's look-ahead (earliestStart) doesn't see a hold past the
+state's frame (a hold only lengthens the world's timers, so a start found stays open); a non-chain press applies the
+holds up to its frame first.
 
 ## 2026-12-08: Round 66: friction improvements
 
@@ -367,86 +447,3 @@ scripts`).
   first, so only a premerge-level sharding by fixture would share it.
 - c77c's replay cost (resources.ts and replayrecord.ts: the engine's speed).
 - payoffs-chains' top-level search.
-
-## 2026-12-08: Round 65 A: the unaided simulation of the logs
-
-**Goal:** measure the simulation's own error on the development logs, which
-the log check hides (it places every cast at the log's frame, holds the
-clocks the log shows held and reads unjudged buffs from the listing), rank
-it by cause and fix what can be proven.
-
-**Done:** `efsim zmdlogs unaided <fixture…|--all>` (packages/logs/src/unaided.ts,
-its CLI module, tests/unaided.test.ts; docs/design/tests.md "The unaided
-simulation of the logs"). The presses the check's replay made are played as
-a rotation, each no earlier than its logged frame, per operator in order
-(across operators the head that starts first goes first), the attack input's
-chain presses before a logged step; everything else the engine's. Per press
-the gate that held or dropped it and its own hold; a short ultimate (or SP)
-topped up at its logged frame (`--strict` drops it); a basic attack the
-engine refuses cast as the input's step; a held combo names what opened the
-check's window; crits rolled where a crit trigger is in the team, as a search
-plays (searchCritMode). Per fight and operator the damage against the log's
-by bias.ts kind; over fights per operator beside the check's mean bias from
-measure's kept records. Development logs only: no hold-out is run.
-
-**Found** (94 fights against one target): a fight's total −35.0% on average
-where the check's per-operator bias stays within ±2.3%. Ranked in
-docs/open-problems.md "The unaided simulation of the logs, round 65": the
-team's buffs and statuses the simulation doesn't reach (per hit, not per
-count: ten fights' controlled basics 3669 a hit against 11948, with more
-hits), the log's own holds (2ca3: Typhoeus's ultimate spans 7.23 s of log
-time for 2.31 s of world time; her hover ends in the simulation), combo
-windows (786 of 1669 combo presses held or dropped; the check had the
-opening event for 593, neither side for 193), energy (later ultimates short
-95 of 221 against the check's 6 of 222: the simulation's hits, not the kits'
-values), cast locks (drift and the placement's grain) and teammates' own
-attacks (+54% steps, +31% damage).
-
-**Decisions:** no engine or kit change: none of the causes is a single
-mechanism the logs prove; each is a cascade or a calibrated reading
-(teammate-pause, in-game test 101) that needs its own check first. The
-measure's own defaults were chosen so one gap doesn't hide the rest: a short
-ultimate topped up (otherwise its damage and what it enables go), the input's
-step for a refused basic (as the check's replay makes it), rolled crits
-(expected crits never build crit-triggered layers).
-
-**Dead ends:** the first runs, with dropped ultimates and expected crits,
-read −64% on ten fights; most of that was the measure (5082: Yvonne's whole
-ultimate chain dropped for 78 energy).
-
-## 2026-12-08: Round 65 agent B: the simulation's speed
-
-Goal: cut the simulation's structural costs, behaviour-preserving, on 81f32e6, beside agents A (unaided simulation
-and accuracy) and C (the suites' time).
-
-Profile first (`node scripts/profile.ts`, the Kay team, 4 seeds, one worker), then an allocation profile (inspector
-HeapProfiler sampling, collected objects included) and line-level self time from the profile's positionTicks: GC
-11%, the allocations in landHit (its situation worked out up to six times a landing), runTriggers' trigger contexts
-(an eager situationAt for the event operator per context), damage's modifier lists rebuilt per hit, castSkill's
-cast-frame situation, and questions the rule driver asks at every frame it visits (ownHitsLanded, skillCosts, the
-basic attack's chain heads, the combo icon).
-
-Done (docs/design/rules.md "Speed, round 65"): a landing's situation and context kept per state and consumption;
-lazy trigger check contexts (situation.ts triggerCheckContext); a hit's modifiers in one pass with the panel's kept
-per panel; buffModifiers in loops; castSkill's situation only where read; per-state and per-context caches for the
-rule driver's repeated questions; a situation's operatorBuffs are the ActiveBuffs themselves. Two edits outside my
-files, one function each: timing.ts ownHitsLanded (a note to agent A in both commits) and status.ts expireStatus;
-context.ts skillCosts (nobody's file).
-
-Proof (`npm run measure -- --base 81f32e6 --with-smoke --with-team-ab 81f32e6 --with-identity 81f32e6
---with-rule-runs 81f32e6`): no log's verdicts moved, identity the same (0 of 100 development and 0 of 29 hold-out
-replay records differ, the compiled data the same), smoke passed, team-ab every team's own fight the same, rule-runs
-every "all" digest the same.
-
-CPU seconds (`npm run bench -- --lock`, one worker, 81f32e6 → 7c0d6cd): `efsim rules --seeds 32` the Kay team
-61.95 → 50.55 (×1.23), the owner's team 32.43 → 28.31 (×1.15), each with about 8 s of start-up; `gear --rules`
-(Estella alone, 2 seeds, 1 pass) 261.46 → 205.72 (×1.27); rule-runs over the four lists 29.36 → 25.15 (×1.17).
-
-The allocation profiler and the line-ticks reader are scripts/probes/planning/allocations.ts now.
-
-Dead end: a WeakMap of each buff's operatorBuffs entry cost what the allocation had
-(docs/tried/2026-12-08-operatorbuff-entry-cache.diff); handing the ActiveBuff itself replaced it.
-
-What is left: TimelineState.hits copied whole at every landing (landing.ts addHits, 16% of the allocations, O(n²)
-over 2420 hits a fight; a persistent list is a type change packages/logs reads), runTriggers' triggerState spread
-(about 70 keys a firing), GC about 11%.

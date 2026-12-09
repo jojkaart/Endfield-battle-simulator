@@ -895,7 +895,11 @@ the default tops up; `--hits` on one fixture (`--operator`, `--from s
 zones and modifiers only one side has, then the modifiers by how many
 hits each side lacks; round 65: −35% a fight where the check's bias is
 within ±2.3%, docs/open-problems.md "The unaided simulation of the
-logs"); which view
+logs"; round 67: −23%, with the replay's pre-fight presses made at frame
+0, a window only an enemy's attack opens forced at its logged combo,
+and a combo the icon queue holds behind an older icon pressed after
+that icon's press; UnaidedPress.opener `forced`, `ahead` or `none` is
+the window neither side opens, a forced reaction's words aren't); which view
 answers a question: `zmdlogs which "<question>"` (the views, scripts/
 and scripts/probes/); `zmdlogs events
 <regex> [fixture…] [--gap ms] [--listed <re>]` (a logged event's hits
@@ -997,7 +1001,10 @@ kept as the fixture's `buildOverrides` (first steps in
 [docs/open-problems.md](docs/open-problems.md)). A whole-game pause
 shorter than an away stretch (every clock held, a cast's own landings
 stretched: `node scripts/probes/pauses/stretched-casts.ts`) is the
-fixture's `pauses` with its evidence (docs/design/data.md). After a fixture move, `node scripts/snapshot-keys.ts <file> --rename
+fixture's `pauses` with its evidence (docs/design/data.md); the unaided
+simulation applies it too (unaided.ts stepTo; `zmdlogs unaided --holds
+none|pauses|hidden[,…]`: `hidden` adds the check's hidden holds, a
+simulation's error they explain; round 67: about 1 point). After a fixture move, `node scripts/snapshot-keys.ts <file> --rename
 <regex> <to>` renames snapshot keys (counts only, no values shown).
 
 The owner plays daily and may run simple in-game tests. Keep

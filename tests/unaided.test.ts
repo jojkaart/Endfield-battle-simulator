@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { createContext, init } from "@efsim/engine";
-import { chainPresses, gateCounts, gateWords, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedOperatorLines, unaidedRun, unaidedScenario, UNAIDED_SEED, ultimateShorts, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
+import { chainPresses, gateCounts, gateWords, logBuffReplay, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHolds, unaidedHoldsLines, unaidedOperatorLines, unaidedRun, unaidedScenario, UNAIDED_SEED, ultimateShorts, type UnaidedHolds, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -62,6 +62,33 @@ describe("unaidedRun", () => {
     expect(run.teammates["chr_0013_aglina"]?.simulated.casts).toBeGreaterThan(0);
   });
 
+  it("makes the replay's pre-fight press at frame 0, its SP not spent (1d91: Liino's Vocalist Stance)", () => {
+    // Her combo at 8.63 s: Ardelia's forced Corrosion at 7.73 s opens it only in her stance, entered at −0.57 s.
+    const r = unaidedRun(data, "1d91", { ...devFixture("1d91") });
+    const combo = r.presses.find((x) => x.skillId === "chr_0035_liino_combo_skill");
+    expect(combo?.start).toBe(combo?.logged);
+  });
+
+  it("presses the older icon's combo first where the check placed the newer first (f978 5.17 s: Ardelia behind Si)", () => {
+    const r = unaidedRun(data, "f978", { ...devFixture("f978") });
+    const ardelia = r.presses.find((x) => x.skillId === "chr_0025_ardelia_combo_skill") as UnaidedPress;
+    const si = r.presses.find((x) => x.skillId === "chr_0036_jsspsi_combo_skill") as UnaidedPress;
+    expect(si.start).not.toBeNull();
+    expect(ardelia.gate).toBe("queue");
+    expect(ardelia.start).toBeGreaterThanOrEqual(si.start as number);
+    expect(r.presses.indexOf(ardelia)).toBeGreaterThan(r.presses.indexOf(si));
+    // Ardelia's forced Corrosion then opens Laevatain's combo at 8.07 s.
+    const laev = r.presses.find((x) => x.skillId === `${LAEVATAIN}_combo_skill`);
+    expect(laev?.start).not.toBeNull();
+  });
+
+  it("opens a window only an enemy's attack opens at its logged combo, as the check forces it (99fb: Purrchena, Ember)", () => {
+    const r = unaidedRun(data, "99fb", { ...devFixture("99fb") });
+    const combos = r.presses.filter((x) => x.kind === "combo" && (x.operator === "chr_0038_purrche" || x.operator === "chr_0009_azrila"));
+    expect(combos.length).toBeGreaterThan(3);
+    for (const c of combos) expect(c.start).toBe(c.logged);
+  });
+
   it("prints a fight's lines and an operator table", () => {
     const lines = unaidedFightLines(data, run, { presses: true });
     expect(lines[0]).toMatch(/^40d9: 18\.87 s, \d+ presses/);
@@ -87,6 +114,48 @@ describe("unaidedRun", () => {
     expect(lines[0]).toMatch(new RegExp(`^${rows.length} logged hit\\(s\\)`));
     expect(lines).toContain(lines.find((l) => /^Modifiers by the hits where they differ/.test(l)));
     expect(lines.filter((l) => / {2}Laevatain {2}/.test(l)).length).toBe(rows.length);
+  });
+});
+
+// Round 67: the log's clock holds the unaided run applies (unaidedRun `holds`).
+describe("unaided holds", () => {
+  // 2ca3: one 3.64 s whole-game pause at 19.00 s (the fixture's `pauses`, its evidence there): Typhoeus's hover from her
+  // ultimate at 16.17 s lasts to her floating attacks at 23.37 s only on the paused clock.
+  const fx = devFixture("2ca3");
+  const replay = logBuffReplay(data, fx);
+  const TYPHOEUS = "chr_0034_typhoea";
+  const runs = new Map<UnaidedHolds, UnaidedRun>((["none", "pauses", "hidden"] as const).map((h) => [h, unaidedRun(data, "2ca3", fx, { replay, holds: h })]));
+  const floating = (r: UnaidedRun) => r.presses.find((p) => p.skillId === `${TYPHOEUS}_floating_attack1`) as UnaidedPress;
+
+  it("takes the fixture's pauses by default and the check's hidden holds with `hidden`, in frame order", () => {
+    expect(unaidedHolds(fx, replay.replay, "none")).toEqual([]);
+    expect(unaidedHolds(fx, replay.replay, "pauses")).toEqual([{ frame: 570, frames: 109, kind: "pause" }]);
+    const hidden = unaidedHolds(fx, replay.replay, "hidden");
+    expect(hidden.filter((h) => h.kind === "hidden").length).toBe(replay.replay.hiddenHolds?.holds.filter((h) => h.frames > 0).length);
+    expect(hidden.map((h) => h.frame)).toEqual([...hidden.map((h) => h.frame)].sort((a, b) => a - b));
+    expect(runs.get("none")?.holds).toBeUndefined();
+    expect(runs.get("pauses")?.holds).toEqual({ pause: 109, hidden: 0 });
+    expect(unaidedRun(data, "2ca3", fx, { replay }).holds).toEqual({ pause: 109, hidden: 0 });
+    expect(runs.get("hidden")?.holds?.hidden).toBeGreaterThan(200);
+  });
+
+  it("keeps Typhoeus hovering through the pause: her floating attacks as logged, not as ground attacks", () => {
+    expect(floating(runs.get("none") as UnaidedRun).as).toBe(`${TYPHOEUS}_attack1`);
+    const paused = floating(runs.get("pauses") as UnaidedRun);
+    expect(paused.as).toBeUndefined();
+    expect(paused.start).toBe(paused.logged);
+    const err = (r: UnaidedRun) => Math.abs((r.simulated.perOperator[TYPHOEUS] ?? 0) / (r.logged.perOperator[TYPHOEUS] ?? 1) - 1);
+    expect(err(runs.get("pauses") as UnaidedRun)).toBeLessThan(0.1);
+    expect(err(runs.get("none") as UnaidedRun)).toBeGreaterThan(0.5);
+  });
+
+  it("prints the per-operator errors under each hold choice side by side, the largest change first", () => {
+    const lines = unaidedHoldsLines(data, new Map([...runs].map(([h, r]) => [h, [r]])));
+    expect(lines[1]).toMatch(/^ {2}none +1 fights: total mean −/);
+    expect(lines[2]).toMatch(/clocks held 3\.63 s by pauses, 0\.00 s by hidden holds \(1 fights\)/);
+    const ops = lines.slice(lines.findIndex((l) => l.startsWith("Per operator")) + 1);
+    expect(ops[0]).toMatch(/^ {2}Typhoeus /);
+    expect(ops).toHaveLength(4);
   });
 });
 

@@ -3,7 +3,7 @@
 // engine's; per fight the presses its gates held or dropped and the damage against the log's, over several fights per
 // operator beside the log check's own bias (measure's kept bias records, nothing replayed for them).
 
-import { biasPct, devFixtures, keptElsewhere, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedOperatorLines, unaidedRun, type UnaidedRun } from "@efsim/logs";
+import { biasPct, devFixtures, keptElsewhere, logBuffReplay, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedRun, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
 import { measuredRecords } from "../../measured.ts";
 import { subcommand } from "./subcommand.ts";
 
@@ -38,6 +38,11 @@ export default subcommand({
                                           and hit (s, value), the zones and the modifiers only one side has (or at
                                           another value), then the modifiers by how many hits each side lacks them
                                           at (--json: a record each, UnaidedHitRow)
+                [--holds <h>[,<h>…]]      The log's clock holds the simulation applies: none; pauses (the default:
+                                          the fixture's whole-game pauses, every clock held); hidden (the pauses and
+                                          the log check's hidden holds on the world's clock, engine assumption
+                                          hidden-holds' placement: a simulation makes none). Several: every fight
+                                          run under each (one replay), the per-operator mean errors side by side
                 [--strict]                Drop an ultimate whose energy (or a press whose SP) the simulation lacks
                                           by its operator's next press; by default it is topped up at its logged
                                           frame and counted (the gate's "topped up (n short)"), so one short bar
@@ -49,6 +54,7 @@ export default subcommand({
     fights: { type: "boolean", default: false },
     "check-from": { type: "string" },
     strict: { type: "boolean", default: false },
+    holds: { type: "string" },
     hits: { type: "boolean", default: false },
     from: { type: "string" },
     to: { type: "string" },
@@ -56,6 +62,10 @@ export default subcommand({
   run: async ({ values, args, data, assume, operators, selection, progress }) => {
     const logs = selected(args, selection.all === true, operators);
     if ((values.from !== undefined || values.to !== undefined) && !values.hits) throw new Error("zmdlogs unaided --from and --to go with --hits");
+    const holdsList = (values.holds ?? "pauses").split(",").map((h) => h.trim()) as UnaidedHolds[];
+    for (const h of holdsList) if (!UNAIDED_HOLDS.includes(h)) throw new Error(`zmdlogs unaided --holds takes ${UNAIDED_HOLDS.join(", ")} (comma-separated for several), not ${h}`);
+    if (holdsList.length > 1 && (values.hits || values.json || values.fights || values.presses)) throw new Error("zmdlogs unaided --holds with several values prints the per-operator table alone (no --hits, --json, --fights or --presses)");
+    const holds = holdsList[0] as UnaidedHolds;
     // Round 66 (the round-65-unaided report point 4): one fight's hits, both engine landings side by side.
     if (values.hits) {
       const one = logs[0];
@@ -68,14 +78,25 @@ export default subcommand({
       };
       const [from, to] = [ms(values.from, "from"), ms(values.to, "to")];
       progress(`unaided --hits: ${one.short}`);
-      const rows = unaidedHitRows(data(), one.short, one.fx, { ...(Object.keys(assume).length ? { assume } : {}), operators, ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}), topUp: !values.strict });
+      const rows = unaidedHitRows(data(), one.short, one.fx, { ...(Object.keys(assume).length ? { assume } : {}), operators, ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}), topUp: !values.strict, holds });
       return values.json ? rows.map((r) => JSON.stringify(r)).join("\n") : unaidedHitLines(data(), rows).join("\n");
+    }
+    if (holdsList.length > 1) {
+      // Round 67: every fight under each hold choice, one replay each, the per-operator errors side by side.
+      const by = new Map<UnaidedHolds, UnaidedRun[]>(holdsList.map((h) => [h, []]));
+      let k = 0;
+      for (const { short, fx } of logs) {
+        progress(`unaided --holds ${holdsList.join(",")}: ${short} (${++k}/${logs.length})`);
+        const replay = logBuffReplay(data(), fx, Object.keys(assume).length ? { assume } : {});
+        for (const h of holdsList) by.get(h)?.push(unaidedRun(data(), short, fx, { ...(Object.keys(assume).length ? { assume } : {}), replay, topUp: !values.strict, holds: h }));
+      }
+      return unaidedHoldsLines(data(), by, { operators }).join("\n");
     }
     const runs: UnaidedRun[] = [];
     let n = 0;
     for (const { short, fx } of logs) {
       progress(`unaided: ${short} (${++n}/${logs.length})`);
-      runs.push(unaidedRun(data(), short, fx, { ...(Object.keys(assume).length ? { assume } : {}), topUp: !values.strict }));
+      runs.push(unaidedRun(data(), short, fx, { ...(Object.keys(assume).length ? { assume } : {}), topUp: !values.strict, holds }));
     }
     if (values.json) return runs.map((r) => JSON.stringify(r)).join("\n");
     const fights = logs.length === 1 || values.fights ? runs.flatMap((r) => [...unaidedFightLines(data(), r, { presses: values.presses, operators }), ""]) : [];

@@ -125,20 +125,102 @@ within ±2.3% for every operator (measure's kept bias records at
    simulation) and, before the measure rolled crits, MI Security's
    layers; 2ca3's Typhoeus makes none of the log's nine Nature bursts
    (1.17 M), her hover having ended (next point).
-2. **The log's own holds.** 2ca3: Typhoeus's ultimate at 16.17 s spans
-   7.23 s of log time for 2.31 s of world time (`zmdlogs replay 2ca3`,
-   the EVENT line at 23.41 s); the check's replay keeps her hovering
-   through that hold to her floating attacks at 23.36 s, the simulation
-   (no hidden holds) lands her after the ultimate's loop and casts the
-   logged floating attacks as ground attacks (UnaidedPress.as).
+2. **The log's own holds: a measure gap and the perfect-dodge holds, no
+   engine stop (round 67, agent A).** 2ca3's 7.23 s of log time for
+   2.31 s of world time was its fixture's whole-game pause (`pauses`,
+   19.00 s, 3.64 s; round 29 had found it,
+   docs/journal/2026-12-01-09-typhoeus-2ca3-s-hover-was-a-pause-the-fixtures-pauses-test.md),
+   which the unaided run didn't apply: it now does by default (unaided.ts
+   stepTo; `--holds none|pauses|hidden`): 2ca3 −67.9% → +0.6%, Typhoeus
+   there −86.9% → −2.6% (her idle hover ends on her own clock, which only
+   a pause holds). The check's hidden holds on top (`--holds hidden`,
+   266.8 s over 87 fights) move little: over the 94 fights against one
+   target the total's mean −35.0% (none) → −34.3% (pauses) → −33.5%
+   (hidden); per operator the largest moves none → hidden are small-sample
+   (Endministrator 3 fights +9.6 points, Kay 12 fights +5.6 of which the
+   pause +1.9, Mi Fu +4.5), Typhoeus +3.8 by the pause and −0.3 by the
+   hidden holds (`zmdlogs unaided --all --holds none,pauses,hidden`).
+   Typhoeus's remaining −44.7% is her hover's cascade from her floating
+   combo (combo_skillfloating, Hovering's ABATK reset), dropped in 20 of
+   36 presses: 11 by the icon queue (older icons up: Si, Liino, Arcane,
+   Kay), 9 by a shut window or its cooldown; the next five floating
+   attacks then go as ground attacks or drop (0eef, bdf2, 1cd1, 543f,
+   8bca, a1aa, af7b, bb80, c77c, d469, d9e5). Under combo-queue `free` her
+   mean is −24.2% (the 22 fights' totals −37.3% → −20.9%; bdf2 −47.0 →
+   +0.8%, 543f −54.2 → −1.8%, c77c −43.9 → −1.3%); with only the
+   controlled operator's own combo out of the queue, −31.8%
+   (docs/tried/2026-12-08-controlled-combo-unqueued.diff, the unaided run
+   only, not measured on the scoreboard: the check's replay orders
+   nothing). The check's gate rows show the same: 16 of her 70 combo
+   presses with an older icon up, 13 of the 36 floating ones (over a
+   third, 3 of her 34 ground ones, 241 of 1640 over every operator): the queue
+   question for the controlled operator's own combo is in-game test 131.
 3. **Combo windows: an event the check has, not a trigger the kits
    lack.** Of 1669 combo presses, 786 were held or dropped by a shut
-   window or the queue; for 593 the check's replay had the opening event
-   at the logged press (UnaidedPress.opener: Si's consumed fire 37,
-   Tangtang's inflicted cryst 29, Rossi's Wulfgard combo 22, …), for 193
-   neither side opens the window (`forced`, `ahead`, `none`: Laevatain's
-   combustion 33, Liino's electrification 26, Arclight 15, Ember 14,
-   Purrchena 14, …), the kit-trigger cases "Time gates" already lists.
+   window or the queue. The 193 round 65 counted as "neither side opens
+   the window" were a miscount: it took an opener's words containing
+   "forced" (a forced reaction, `reaction combustion forced by self`) for
+   the check's forced window. By the opener's kind (UnaidedPress.opener
+   `forced`, `ahead`, `none` against an event) the check had the event
+   for 703 and neither side for 83, these the check's own shut presses
+   ("Time gates" item 5). **Round 67 (agent C;
+   docs/journal/2026-12-09-01-round-67-agent-c-combo-windows-the-unaided-simulation-lost.md):
+   no kit trigger is missing for Laevatain, Liino, Arclight, Ember or
+   Purrchena; three of the unaided run's own gaps were** (unaided.ts
+   unaidedRun):
+   - **Fixed: the replay's pre-fight press.** BuffReplay.beforeLog
+     (Liino's Vocalist Stance in ten development fights, Xaihi's battle
+     skill in three) was never made, so Liino's stance-gated trigger
+     never fired there (1d91 8.63 s). Now made at frame 0, its SP and
+     energy not kept, as replayrun.ts withCastBeforeLog.
+   - **Fixed: a queue-held combo whose older icon is pressed next.** Two
+     combos pressed inside one slow-down, the check's placement putting
+     the newer first ("Time gates" item 9's 90), dropped the newer for
+     good: f978 5.17 s Ardelia behind Si took her forced Corrosion,
+     Laevatain's combo, Melting Flame and the empowered battle skill's
+     forced Combustion with it (the fight −57.2% → −29.5%). The older
+     goes first now.
+   - **Fixed: a window only an enemy's attack opens** (Ember's,
+     Purrchena's, Snowshine's `attacked`, Catcher's `enemyCharge`: no log
+     records the event, the check forces it at the press) is opened at
+     each logged combo of hers. Not as an enemy attack, which opened
+     Snowshine's window too (her kit's interim HP reading) and its
+     unpressed icon held Ember's in the queue (2fd9 −64.8% → −83.0%).
+   With the three: the fight's total −35.0% → −23.1% on average (mean
+   |·| 36.1% → 25.2%), combos held or dropped 786 → 654 (the check's
+   event 613, neither side 41), Ember 14 → 1, Purrchena 14 → 0, Catcher
+   7 → 0, Liino 82 → 70, Laevatain 41 → 33, Arclight 25 → 25 (`zmdlogs
+   unaided --all --json`, a302c03 against this branch; with round 67
+   A's log pauses merged, −22.4%, mean |·| 24.6%). **What is left
+   for the five is the simulation's state, not a trigger:** of
+   Laevatain's 33, 19 have her own opener's presses on time and the
+   event absent: her battle skill not empowered (Melting Flame short:
+   the absorbs a dropped combo's Heat or a teammate's Final Strike
+   would have made) or a plain battle skill pressed in a Twilight the
+   simulation keeps longer (8555 9.80 s: dropped as unavailable); the
+   rest follow a held or dropped opener press (Ardelia's combo, her own
+   chain). Liino's 70: 37 follow a held or dropped opener press, 26
+   have the opener's presses on time and the reaction absent (Kay's
+   forced Combustion needs 3 Hot Edgy Naives, which a dropped or
+   delayed combo of hers left unthrown: c77c 24.40 s; a Corrosion no
+   longer on the enemy: 1cd1 21.83 s). Arclight's 25: Zhuang Fangyi's
+   or Perlica's opener press held or dropped by a lock or the queue (22), the
+   placement's order inside one slow-down. **Ruled out** (round 67): a
+   kit trigger missing or read wrongly for any of the five (each
+   window the check opens has its event at the press there, the
+   simulation's absence of it follows its own state); the tie order of
+   icons that come up together against team slot order as a cause
+   (over the development logs' 307 pressed pairs with one opening
+   frame, slot order 96 against 211, but 176 of the 211 within 1 s of
+   each other, the placement's order; beyond 1 s 33 against 35: no
+   order the logs show). **Tried and dropped:** a battle skill or
+   ultimate the kit makes unavailable pressed as the skill its button
+   casts then (buttonSkill): 8555 −21.6 → −26.4%, 4d60 −11.5 →
+   −13.4% (Liino's End Stance outside her stance then enters it,
+   Arcane's Gloompurge Arcana as her array). **Still possible:** the
+   simulation's own combo and status chains (above); Kay's touch
+   salvage, which a simulation never makes (`pickup`, CLAUDE.md), as a
+   source of the Naives the check has.
 4. **Energy: the simulation's hits, not the kits' values.** Later
    ultimates (not an operator's first in its fight) short of energy: 95
    of 221 in the unaided simulation (2182 energy), 6 of 222 in the log
@@ -165,7 +247,7 @@ within ±2.3% for every operator (measure's kept bias records at
    **Still possible:** Liino attacks far less than any reading plays (50
    logged steps in 610 s of free time over 28 fights, none in 19; the
    engine 217): her stance, her place behind the controlled operator or
-   her AI ([test 131](in-game-tests.md#test-131); the AIConfig files,
+   her AI ([test 132](in-game-tests.md#test-132); the AIConfig files,
    `Json/AIConfig/*`, aren't fetched). The per-operator spread at the
    new defaults (Alesh +38%, Tangtang +30%, Estella +22%, Si +13%;
    Rossi −28%, Chen Qianyu −20%) and the steps' damage: the forced run's
@@ -187,17 +269,33 @@ within ±2.3% for every operator (measure's kept bias records at
 - The teammate pause: fixed in round 67 with teammate-start (point 6);
   the replay's teammate casts don't group steps (each step's hits the
   same on both sides in ten fights, scratch counts).
-- The engine's stop for an ultimate shorter than the game's (point 2):
-  the hidden holds the check reads may be the game's own world hold, which
-  a simulation then lacks; or a log-only hold (the export's clock).
+- The controlled operator's own combo (Typhoeus's floating combo while
+  hovering) outside the icon queue (point 2; in-game test 131), and her
+  windows the check has and the simulation doesn't (9 floating combos
+  dropped by a shut window or its cooldown; 7 of her combo presses
+  `forced` in the check: point 3's kind, test 127's `ready`).
+- The hidden holds as perfect dodges (test 111): a simulation dodges only
+  with `--dodge`; worth about 1 point of the unaided total (point 2).
 - unjudgedKitBuffs: the check reads them from the listing; the unaided
   simulation's own instances weren't compared buff by buff.
 - A forced window per operator (point 3's 193): each operator's kit
   trigger, one at a time (`zmdlogs gates --openers`).
 
-**Next check:** the unaided run with the check's hidden holds applied
-(isolating point 2 from point 1); the per-step count of the teammates'
-chains is done (point 6).
+**Ruled out (round 67, point 2):**
+- An ultimate's stop shorter or longer than the game's, as a world hold
+  the simulation lacks: the clocks across an ultimate's stop run on time
+  (`zmdlogs clocks --all --fit`: 112 cast clocks with an ultimate inside,
+  share of the held time −0.003 ×, rms 169 ms; the combos' lateness,
+  0.36 × or 135 ms a combo, is combo-operator-hold's), and the check's
+  applied stops are the engine's own at the placed casts; the hidden
+  holds fit no constant per ultimate ("The buff clock").
+- The hidden holds as the unaided error's cause: −34.3% → −33.5% over
+  the 94 fights (point 2).
+- 2ca3's hover as a game hold: a whole-game pause (its fixture).
+
+**Next check:** in-game test 131; the unaided run under the queue
+reading test 131 answers (the per-step count of the teammates' chains
+is done: point 6).
 
 ## Estella and Akekuri, round 63: Estella's bias by kind, Akekuri's one-sided landings and resources (2026-12-08)
 
@@ -1101,6 +1199,15 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    The kept rows' counts are the ones to quote; on 4bfc, 79cc and 1d91 the two paths now agree (26 presses, 5 of
    them `pressed`). **Still possible:** a window a press ran in shows no icon in the game (the 37 `pressed` presses
    would then be no disagreement; docs/design/assumptions.md combo-window-press).
+   **Round 67 (agent C), the tie order:** icons that come up on one frame go by TimelineScenario.comboPriority, else
+   team slot order (timing.ts comboRank), unchecked against the logs so far. In the log check's replay of the 94
+   one-target development logs, 307 pairs of two operators' stretches had their latest opening on one frame and both
+   were pressed: the lower slot first 96 times, the higher 211; but 176 of the 211 come within 1 s of each other (the
+   placement's order inside one slow-down, above), and beyond 1 s the split is 33 against 35. Per pair some run one
+   way (Camille before Si 0 of 13, Arcane before Tangtang 0 of 13, Kay before Liino 0 of 10), all within the
+   placement's second. Ruled out: a tie order the logs show (slot order or its reverse); still possible: the
+   players' own priority settings, which no log records. The unaided run's queue drops of this kind are judged by
+   the older icon's press going first (the round-65 unaided section's point 3, above; scripts/probes/timing/tie-order.ts).
 
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).
