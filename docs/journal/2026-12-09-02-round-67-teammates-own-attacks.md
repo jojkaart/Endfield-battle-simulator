@@ -19,7 +19,7 @@ What was done:
 - Where it came from: the start more than the pause. The old model attacked on
   the frame a teammate was free (after a swap, after its own skills, at the
   fight's start: +207% there) and into the enemy's away stretches, where the
-  logs' teammates wait (a median 2.5 s melee, 1.3 s ranged; 4.8 s at the
+  logs' teammates wait (a median 2.7 s melee, 1.3 s ranged; 4.8 s at the
   start); test 101's share of free time hid the count, its bins filling as
   soon as a teammate starts.
 - The fix, two simulation-only readings (docs/design/assumptions.md):

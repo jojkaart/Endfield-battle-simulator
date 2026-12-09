@@ -239,7 +239,7 @@ within ±2.3% for every operator (measure's kept bias records at
    logged frames (scripts/probes/teammates/teammate-steps.ts), the model
    had played +41.8% steps, +40.9% damage in the logs' free time: it
    started a chain the frame a teammate became free (the logs: a median
-   1.3 s later ranged, 2.5 s melee, 4.8 s at the fight's start), and
+   1.3 s later ranged, 2.7 s melee, 4.8 s at the fight's start), and
    attacked into away stretches. Now +2.0% steps, −4.2% damage (melee
    +7.6% with Liino, ranged −3.1%, far −0.3%); in the unaided simulation
    8808 steps against 8052, damage −4.2% (was +31.2%), the fights' mean

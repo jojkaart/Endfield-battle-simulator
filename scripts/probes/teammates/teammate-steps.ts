@@ -18,7 +18,7 @@
 // 2026-12-09 (round 67, the 94 one-target development fights, 7710 logged steps): under the old readings
 // (teammate-start `at-once`, teammate-pause 6.5 s) the model played +41.8% steps, +40.9% damage in the log's free time;
 // the excess sat in the stretches under 8 s and at the fight's start (a teammate attacked at once on becoming free,
-// the logs' a median 1.3 s later ranged, 2.5 s melee, 4.8 s at the opening). The defaults since (reach: melee 3.5 s,
+// the logs' a median 1.3 s later ranged, 2.7 s melee, 4.8 s at the opening). The defaults since (reach: melee 3.5 s,
 // ranged and far 2 s, 4 s more at the opening; pause 6 s): docs/design/assumptions.md "teammate-start".
 //
 // Usage: node scripts/probes/teammates/teammate-steps.ts [ids…] [--assume <id>=<r>]… [--against <id>=<r>[,…]]… [--fights] [--log-timing] [--json]

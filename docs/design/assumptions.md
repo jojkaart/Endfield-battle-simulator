@@ -1087,7 +1087,7 @@ hits) and the enemy is there; the 94 one-target development fights, 7710 logged 
 pause and teammate-start were fitted together (grids of 63 and 28 variants under temporary readings, one replay a
 fight; a grid point again: the probe under with-lock's `--set`, its header): inside a free stretch the logs' next
 chain after a full one starts a median 0.8 s after its last hit (melee 0.8, ranged 0.7, far 1.1 s), but many
-stretches have no attack at all (of 4–8 s ones 41% melee, 35% ranged, 30% far; the probe's `--log-timing` under
+stretches have no attack at all (of 4–8 s ones 43% melee, 35% ranged, 30% far; the probe's `--log-timing` under
 the old readings), so the one timer stands for both and its value only holds with teammate-start's.
 - `6s`: with teammate-start `reach`, the logs' count in the stretches after an own skill or a swap: 7088 model
   steps against 7014 (+1.1%; Liino left out, −0.7%: melee +1.4%, ranged −2.5%, far −1.9%), every stretch 7867
@@ -1101,9 +1101,9 @@ the old readings), so the one timer stands for both and its value only holds wit
 ## teammate-start
 
 The logs' own timing (round 67, the same replays; the probe's `--log-timing`, stretches of 4 s and more with a step): a
-teammate's first step comes a median 2.5 s into a free stretch for a melee operator (quartiles 1.2–5.1 s), 1.3 s for
+teammate's first step comes a median 2.7 s into a free stretch for a melee operator (quartiles 1.2–5.2 s), 1.3 s for
 a ranged one (0.7–3.5) and 1.3 s for a far one (0.7–4.3), by the stretch's cause alike (melee after a battle skill
-2.7 s, a combo 2.4, an ultimate 3.3; ranged 1.0, 1.4, 1.1): a melee teammate goes to the enemy first, the reach class
+2.9 s, a combo 2.4, an ultimate 3.4; ranged 1.0, 1.4, 1.1): a melee teammate goes to the enemy first, the reach class
 being its attack 1's (timeline/reach.ts reachClass). At the fight's start (after the log's opening away stretch) the
 first step is later, a median 4.8 s (melee 5.7, ranged 4.3, far 4.4), and half the opening stretches of 8–16 s have
 none, against 11–15% after an own skill. A teammate with a delay also waits out an enemy-away stretch

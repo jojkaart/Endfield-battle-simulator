@@ -2901,7 +2901,7 @@ hid the count. With the log check's presses forced at their logged frames
 (scripts/probes/teammates/teammate-steps.ts), the engine played +41.8% of
 the logs' 7710 teammate steps in their free time: it started a chain on the
 frame a teammate became free, where the logs' first step comes a median
-1.3 s later for a ranged teammate, 2.5 s for a melee one and 4.8 s at the
+1.3 s later for a ranged teammate, 2.7 s for a melee one and 4.8 s at the
 fight's start. Now a teammate waits 2 s (ranged, far) or 3.5 s (melee), 4 s
 more at the fight's start, and pauses 6 s after a full chain: +2.0% steps
 (engine assumptions teammate-start and teammate-pause, the evidence in
