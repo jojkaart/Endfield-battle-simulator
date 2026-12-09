@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { agentMap, agentOrder, agentsOf, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, fromFlags, isPaperwork, mergeAgent, movedLinks, numberedParts, reportSlug, subjectOf, summaryDraft, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
+import { agentMap, agentOrder, agentsOf, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, fromFlags, isCodeCommit, isPaperwork, mergeAgent, movedLinks, numberedParts, reportSlug, subjectOf, summaryDraft, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
 
 const report = ["# A report (2026-11-23)", "", "Task: x.", "", "## 1. First thing.", "", "- **What happened:** a.", "- **From:** round 4.", "", "## 2. Second", "- **What happened:** b.", "", "## What worked well", "", "Fine."].join("\n");
 
@@ -117,6 +117,24 @@ describe("friction.ts outcomes --backlog (round 10's own report point 2)", () =>
       ["- **agent A**:", "  - aaa0001: measure: y (round-62-guards point 1, round-62-guards point 3)", "  - aaa0002: for-the-lead: A's lines (round-62-guards point 4)", "- **agent B**:", "  - bbb0001: lint: x (round-62-guards point 2)"].join("\n"),
     );
     expect([undefined, "worktree-x", "agent B", "agent A"].sort(agentOrder)).toEqual(["agent A", "agent B", "worktree-x", undefined]);
+  });
+
+  // Round 68 (the round-66-paperwork report point 2): a merge of main quoting the merged branches' messages, and a
+  // closing commit of the journal, the proposals and a design-doc section, were drafted as a point's work.
+  it("leaves out a merge, and a paperwork-and-design-docs commit beside a code commit", () => {
+    const report = "docs/friction/2026-12-08-round-65-speed.md";
+    const log: CommitRow[] = [
+      { hash: "ddd0001", message: "rules: x (the round-65-speed report point 3)", agent: "agent D", files: ["packages/engine/src/planning/rules.ts"] },
+      { hash: "ddd0002", message: "Round 66 D: the journal; CLAUDE.md proposals (the round-65-speed report points 3 and 4)", agent: "agent D", files: ["docs/journal/2026-12-08-01-x.md", "docs/journal.md", "docs/design/rules.md", "docs/for-the-lead/round-66-d.md"] },
+      { hash: "ddd0003", message: "Merge main into round 66 D\n\nIt brought: rules: y (the round-65-speed report point 5)", agent: "agent D", merge: true },
+    ];
+    const rows = commitRowsNaming(report, log);
+    expect([...rows].map(([n, cs]) => [n, cs.map((c) => c.hash)])).toEqual([
+      [3, ["ddd0001"]],
+      [4, ["ddd0002"]],
+    ]);
+    expect(isCodeCommit({ files: ["docs/design/rules.md", "README.md"] })).toBe(false);
+    expect(isCodeCommit({ files: ["docs/design/rules.md", "scripts/bench.ts"] })).toBe(true);
   });
 
   it("names the agent whose merge brought each commit, the innermost merge first", () => {

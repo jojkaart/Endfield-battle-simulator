@@ -287,6 +287,8 @@ export interface CommitRow {
   readonly agent?: string;
   /** The paths it changed (`git log --name-only`; none for a merge), where known: isPaperwork reads them. */
   readonly files?: readonly string[];
+  /** A merge (two parents or more): its work is its parents' commits, so it names no point (round 68). */
+  readonly merge?: true;
 }
 
 /** The paths a paperwork commit changes and nothing else: the lead's proposals, the journal, the roadmap, the friction folders. */
@@ -301,15 +303,36 @@ export function isPaperwork(c: { readonly files?: readonly string[] }): boolean 
   return c.files !== undefined && c.files.length > 0 && c.files.every((f) => PAPERWORK_PATH.test(f));
 }
 
+/** The design docs, which a branch's closing commit (the journal, the proposals) often touches too (round 68). */
+const DESIGN_PATH = /^docs\/design\//;
+
+/** A commit that changed a file outside the docs (docs/ and the root's Markdown files). */
+export function isCodeCommit(c: { readonly files?: readonly string[] }): boolean {
+  return c.files !== undefined && c.files.some((f) => !/^docs\//.test(f) && !/^[^/]+\.md$/.test(f));
+}
+
+/**
+ * Whether a commit is docs beside a point's code (round 68, the round-66-paperwork report point 2: a branch's closing
+ * commit, "the journal; CLAUDE.md proposals", also added a docs/design/rules.md section and was listed under the points
+ * its message named): it changed files, each paperwork's (PAPERWORK_PATH) or a design doc.
+ */
+export function isDocsBeside(c: { readonly files?: readonly string[] }): boolean {
+  return c.files !== undefined && c.files.length > 0 && c.files.every((f) => PAPERWORK_PATH.test(f) || DESIGN_PATH.test(f));
+}
+
 /**
  * Per point number, the commits (in order) whose messages name the report's point (reportMention), quotes aside
  * (unquoted); a paperwork commit (isPaperwork) is left out of a point another commit names (round 64), kept where it
- * is the point's only work (a process change in docs/friction/README.md).
+ * is the point's only work (a process change in docs/friction/README.md); a commit of paperwork and design docs
+ * (isDocsBeside) is left out of a point a code commit names (isCodeCommit), and a merge names no point: its body
+ * quotes the merged branches' messages, whose commits are in the range themselves (round 68, the round-66-paperwork
+ * report point 2: "Merge main into round 66 D" and D's closing commit were drafted as point 3's work).
  */
-export function commitRowsNaming<C extends { readonly hash: string; readonly message: string; readonly files?: readonly string[] }>(report: string, log: readonly C[]): Map<number, C[]> {
+export function commitRowsNaming<C extends { readonly hash: string; readonly message: string; readonly files?: readonly string[]; readonly merge?: true }>(report: string, log: readonly C[]): Map<number, C[]> {
   const out = new Map<number, C[]>();
   const re = reportMention(report);
   for (const c of log) {
+    if (c.merge) continue;
     for (const m of unquoted(c.message).matchAll(re)) {
       for (const n of (m[1] as string).match(/\d+/g) ?? []) {
         const list = out.get(Number(n)) ?? [];
@@ -317,7 +340,10 @@ export function commitRowsNaming<C extends { readonly hash: string; readonly mes
       }
     }
   }
-  for (const [n, cs] of out) if (cs.some((c) => !isPaperwork(c))) out.set(n, cs.filter((c) => !isPaperwork(c)));
+  for (const [n, cs] of out) {
+    if (cs.some(isCodeCommit)) out.set(n, cs.filter((c) => !isDocsBeside(c)));
+    else if (cs.some((c) => !isPaperwork(c))) out.set(n, cs.filter((c) => !isPaperwork(c)));
+  }
   return out;
 }
 
@@ -437,7 +463,7 @@ function commitLog(range: string, agents: ReadonlyMap<string, string> = new Map(
     if (line.startsWith("\x02")) files.set(line.slice(1), (at = []));
     else if (line.trim()) at.push(line.trim());
   }
-  return rows.map((r) => ({ hash: r.hash, message: r.message, files: files.get(r.full) ?? [], ...(by.has(r.full) ? { agent: by.get(r.full) as string } : {}) }));
+  return rows.map((r) => ({ hash: r.hash, message: r.message, files: files.get(r.full) ?? [], ...(r.parents.length > 1 ? { merge: true as const } : {}), ...(by.has(r.full) ? { agent: by.get(r.full) as string } : {}) }));
 }
 
 /** The order of the summary's agents: "agent A", "agent B", … by letter, then other branch names by name, nobody's last. */
