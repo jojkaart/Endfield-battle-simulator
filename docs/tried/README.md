@@ -312,3 +312,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   time): the default suite as three single-worker vitest processes with their files packed by fixture
   (scripts/packed-shards.ts); one paired bench: wall 595 → 585 s, CPU 1885 → 1840 s (×0.98), 3785 tests both sides:
   no win beyond noise for a second way to run the suite.
+- [2026-12-08-controlled-combo-unqueued.diff](2026-12-08-controlled-combo-unqueued.diff): round 67 agent A: the
+  controlled operator's own combo (Typhoeus's floating combo) outside the icon queue; the unaided simulation's
+  Typhoeus −44.7% → −31.8%; held back for in-game test 131 (and timing.ts was agent C's).

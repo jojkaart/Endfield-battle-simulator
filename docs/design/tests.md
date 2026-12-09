@@ -876,6 +876,18 @@ hold; per fight and operator the damage against the log's, by bias.ts
 kind; over fights per operator beside the log check's mean bias (measure's
 kept bias records). Development logs only: no hold-out is run.
 
+Round 67 (agent A): the run applies the log's clock holds a simulation
+doesn't make, at their logged frames on its own path (unaided.ts stepTo):
+by default the fixture's whole-game pauses (LogFixture.pauses, every
+clock held, the operators' too: a pause is the player's or the export's,
+and the logged presses after it are on the paused clock; 2ca3's 3.64 s
+pause alone had made the fight −67.9%), with `--holds hidden` also the
+log check's hidden holds on the world's clock (BuffReplay.hiddenHolds),
+`--holds none` neither; `--holds none,pauses,hidden` runs every fight
+under each with one replay and sets the per-operator mean errors side by
+side (unaidedHoldsLines): what the hidden holds explain of a simulation's
+error.
+
 ## The measure worker
 
 Round 56 (the round-54-tools report point 3: a totals-only measure point

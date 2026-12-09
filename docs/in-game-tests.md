@@ -65,23 +65,24 @@ suggestions.
 | # | test | needs | why only the game | reply, e.g. |
 |---|---|---|---|---|
 | 1 | [128](#test-128) a combo trigger in the cooldown's last seconds | Arclight (or Typhoeus) on a dummy | the log records no cooldowns or icons, and the presses disagree (87 against 47) | `128: icon at the cooldown's end` |
-| 2 | [129](#test-129) Liino's combo in Cosmovoice | Liino and a teammate who makes reactions | the log records no icons; the presses say no (1 of 58 windows pressed, 12 passed over) | `129: stays dark` |
-| 3 | [106](#test-106) Yinglung's Edge after a pause; Final Stroke | Estella and Si with 3 pieces each | leaving combat and presses aren't logged; the buff isn't listed | `106: the phase change clears them; Final Stroke counts` |
-| 4 | [16](#test-16) a skill pressed during attack 5 | Si (or anyone) | presses aren't logged, and a dropped hit leaves no trace | `16: the Final Strike's number still appears / is gone` |
-| 5 | [97](#test-97) dive attacks | anyone | jumps and dashes aren't logged; players never dive | `97: ten dives 11 s; jump cuts a skill yes; no air dash` |
-| 6 | [108](#test-108) a dive on a Staggered enemy | anyone | no logged dive on a Staggered enemy | `108: a dive isn't the Finisher` |
-| 7 | [54](#test-54) dash cancels a skill | Laevatain; Gilberta or Si | dashes aren't logged | `54: dashes at once, extra hit gone; combo hit gone` |
-| 8 | [109](#test-109) Si's Haste without Initial Stroke | Si | the log records no Haste | `109: A no icon, B icon` |
-| 9 | [100](#test-100) what sets off Rhodagn's bar snapping back | anyone, vs Rhodagn | what he does isn't logged (the data: his phase-change move refills it) | `100: yes, at the model change` |
-| 10 | [98](#test-98) Bottled Milk's DEF on the stat panel | anyone | DEF changes no logged damage | `98: DEF 140 → 167` |
-| 11 | [111](#test-111) perfect dodges during Si's Amp | Si; a ZMDLogs upload | dodges aren't logged | `111: 4 perfect dodges, uploaded; 0, uploaded` |
-| 12 | [112](#test-112) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
-| 13 | [115](#test-115) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
-| 14 | [117](#test-117) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
-| 15 | [121](#test-121) Laevatain's attack after her combo | Laevatain; a ZMDLogs upload | dodges and jumps aren't logged | `121: uploaded, no dodges; 3 outside, 3 in Twilight` |
-| 16 | [122](#test-122) the Si boss's return: combo cooldowns | anyone, in the Si boss rush | the log records no cooldowns, and every stretch outlasts them | `122: the combo icons ready at once after the cutscene` |
-| 17 | [123](#test-123) a boss rush's starting SP | anyone, in any boss rush | the log records no SP | `123: three segments at the start` |
-| 18 | [130](#test-130) Laevatain's combo at 4 Melting Flame: Scorching Heart again? | Laevatain and a Heat teammate (Wulfgard) | the logs disagree (c83c restarts it, 458b doesn't); the stack isn't listed | `130: restarts in Twilight, not outside` |
+| 2 | [131](#test-131) Typhoeus's aerial combo with a teammate's icon already up | Typhoeus and any combo teammate | the log records no icons, and her presses disagree with the queue (13 of 36) | `131: Typhoeus's aerial combo first` |
+| 3 | [129](#test-129) Liino's combo in Cosmovoice | Liino and a teammate who makes reactions | the log records no icons; the presses say no (1 of 58 windows pressed, 12 passed over) | `129: stays dark` |
+| 4 | [106](#test-106) Yinglung's Edge after a pause; Final Stroke | Estella and Si with 3 pieces each | leaving combat and presses aren't logged; the buff isn't listed | `106: the phase change clears them; Final Stroke counts` |
+| 5 | [16](#test-16) a skill pressed during attack 5 | Si (or anyone) | presses aren't logged, and a dropped hit leaves no trace | `16: the Final Strike's number still appears / is gone` |
+| 6 | [97](#test-97) dive attacks | anyone | jumps and dashes aren't logged; players never dive | `97: ten dives 11 s; jump cuts a skill yes; no air dash` |
+| 7 | [108](#test-108) a dive on a Staggered enemy | anyone | no logged dive on a Staggered enemy | `108: a dive isn't the Finisher` |
+| 8 | [54](#test-54) dash cancels a skill | Laevatain; Gilberta or Si | dashes aren't logged | `54: dashes at once, extra hit gone; combo hit gone` |
+| 9 | [109](#test-109) Si's Haste without Initial Stroke | Si | the log records no Haste | `109: A no icon, B icon` |
+| 10 | [100](#test-100) what sets off Rhodagn's bar snapping back | anyone, vs Rhodagn | what he does isn't logged (the data: his phase-change move refills it) | `100: yes, at the model change` |
+| 11 | [98](#test-98) Bottled Milk's DEF on the stat panel | anyone | DEF changes no logged damage | `98: DEF 140 → 167` |
+| 12 | [111](#test-111) perfect dodges during Si's Amp | Si; a ZMDLogs upload | dodges aren't logged | `111: 4 perfect dodges, uploaded; 0, uploaded` |
+| 13 | [112](#test-112) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
+| 14 | [115](#test-115) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
+| 15 | [117](#test-117) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
+| 16 | [121](#test-121) Laevatain's attack after her combo | Laevatain; a ZMDLogs upload | dodges and jumps aren't logged | `121: uploaded, no dodges; 3 outside, 3 in Twilight` |
+| 17 | [122](#test-122) the Si boss's return: combo cooldowns | anyone, in the Si boss rush | the log records no cooldowns, and every stretch outlasts them | `122: the combo icons ready at once after the cutscene` |
+| 18 | [123](#test-123) a boss rush's starting SP | anyone, in any boss rush | the log records no SP | `123: three segments at the start` |
+| 19 | [130](#test-130) Laevatain's combo at 4 Melting Flame: Scorching Heart again? | Laevatain and a Heat teammate (Wulfgard) | the logs disagree (c83c restarts it, 458b doesn't); the stack isn't listed | `130: restarts in Twilight, not outside` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -3651,6 +3652,26 @@ her battle skill in it, which spends the 4).
 it goes back to 20 s. Either may hold only inside Twilight. What rides on it: up to 20 s more of her 20 Heat RES
 ignore after each combo she lands at 4, in the Ink Melt team's rotations.
 **Reply, e.g.:** `130: restarts both times` / `130: never restarts` / `130: restarts in Twilight only`.
+
+### <a id="test-131"></a>131. Typhoeus's aerial combo with a teammate's combo icon already up: which one does the key fire? (ready, if you have Typhoeus; the owner's main team)
+
+**Why:** [test 126](#test-126) settled that the shared combo key fires the oldest icon first. Typhoeus's combo while
+she hovers (her aerial combo, which resets her five aerial shots and keeps her in the air) is the only combo the
+controlled operator casts herself. The logs press it against that order far more often than any other combo: 13 of
+her 36 aerial combos come with a teammate's older icon up in the log check's replay (3 of her 34 ground combos; 241 of
+1640 combo presses over every operator); 0eef 6.77 s and bdf2 11.00 s before Si's, 1cd1 34.70 s and af7b 38.43 s
+before Arcane's (`zmdlogs gates --all --operator Typhoeus`, its order line). If it waits behind the older icon, a
+simulation loses it whenever a teammate's icon is up, and with it her hover: in the unaided simulation of the logs
+(docs/open-problems.md "The unaided simulation of the logs, round 65", point 2) her damage is −44.7% under the wait,
+−31.8% without it for her own combo.
+**How:** with Typhoeus and a combo teammate (Arcane, Si or Kay). Make the teammate's combo icon light (its trigger)
+while Typhoeus is controlled on the ground, then within its few seconds cast her battle skill (she hovers) and shoot
+until her Signs fill (her combo icon lights). Press the combo key once. Which combo plays: hers in the air, or the
+teammate's?
+**Predictions:** `queue` (the engine now, test 126's rule): the teammate's (older); her aerial combo needs a second
+press, if her hover lasts. `own first`: hers, the teammate's icon still up after it (the logs' presses, and
+docs/tried/2026-12-08-controlled-combo-unqueued.diff).
+**Reply, e.g.:** `131: the teammate's first` / `131: Typhoeus's aerial combo first, the other icon still up`.
 
 ## Results
 

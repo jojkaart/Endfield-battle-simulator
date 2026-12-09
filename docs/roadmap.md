@@ -36,6 +36,8 @@ only where it hides such a mechanism.
   numbers, no combo priority beats team order; docs/teams/); of the replay's presses with an older icon
   up (open-problems "Time gates" 9), 87 follow a trigger inside the older combo's cooldown (`shut`'s case,
   teams −2–12%), 47 others need `trigger`; next: test 128 (a trigger in the cooldown's last seconds).
+  Round 67: Typhoeus's unaided error (−44.7%) is mostly her aerial combo dropped behind older icons, her
+  hover lost with it (−31.8% with the controlled operator's own combo outside the queue, held back): test 131.
 - **Resources** (rounds 43, 45, 47, 51: `zmdlogs resources`, measure's energy line; Arcane's bar, the Si
   boss's revival (refill, and its level script's SP set and combo reset), a boss rush's or Tower 19's full
   start bar and the battle skills' detached team energy fixed; no operator short in every fight): next a boss
