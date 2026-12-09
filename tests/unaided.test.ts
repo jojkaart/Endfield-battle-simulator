@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { createContext, init } from "@efsim/engine";
-import { chainPresses, gateCounts, gateWords, logBuffReplay, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHolds, unaidedHoldsLines, unaidedOperatorLines, unaidedRun, unaidedScenario, UNAIDED_SEED, ultimateShorts, type UnaidedHolds, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
+import { chainPresses, gateCounts, gateWords, logBuffReplay, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHolds, unaidedHoldsLines, unaidedOperatorLines, unaidedRun, unaidedScenario, UNAIDED_SEED, ultimateShorts, withCastBeforeLog, type UnaidedHolds, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -62,11 +62,23 @@ describe("unaidedRun", () => {
     expect(run.teammates["chr_0013_aglina"]?.simulated.casts).toBeGreaterThan(0);
   });
 
-  it("makes the replay's pre-fight press at frame 0, its SP not spent (1d91: Liino's Vocalist Stance)", () => {
+  it("makes the replay's pre-fight press as the check does, its SP not spent (1d91: Liino's Vocalist Stance)", () => {
     // Her combo at 8.63 s: Ardelia's forced Corrosion at 7.73 s opens it only in her stance, entered at −0.57 s.
-    const r = unaidedRun(data, "1d91", { ...devFixture("1d91") });
+    const f = devFixture("1d91");
+    const replay = logBuffReplay(data, f);
+    const r = unaidedRun(data, "1d91", f, { replay });
     const combo = r.presses.find((x) => x.skillId === "chr_0035_liino_combo_skill");
     expect(combo?.start).toBe(combo?.logged);
+    // Round 68 (the round-67-combo-windows report point 3): one helper, replayrun.ts withCastBeforeLog, so the stance's
+    // buffs start where the check's do (before the log), not at frame 0.
+    const pre = replay.replay.beforeLog?.[0];
+    expect(pre?.operator).toBe("chr_0035_liino");
+    const ctx = createContext(data, unaidedScenario(data, f, undefined));
+    const st = withCastBeforeLog(ctx, init(ctx), pre as NonNullable<typeof pre>);
+    const own = st.buffs.filter((b) => b.owner === "chr_0035_liino");
+    expect(own.length).toBeGreaterThan(0);
+    for (const b of own) expect(b.appliedAt).toBeLessThan(0);
+    expect(st.sp).toBe(init(ctx).sp);
   });
 
   it("presses the older icon's combo first where the check placed the newer first (f978 5.17 s: Ardelia behind Si)", () => {

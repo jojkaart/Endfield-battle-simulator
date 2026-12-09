@@ -162,9 +162,11 @@ const EXPIRY_MARGIN_FRAMES = 6;
  * log and still on their way: the fight hadn't begun (a7a7a40c97ed: Liino's stance from about -2.2 s, its volley timer
  * from -0.7 s; the volley that tick launched, due at 0.1–0.4 s, isn't in the log, which has its first at 12.58 s, the
  * timer's next tick; a volley launches only while the squad is in a fight). `zmdlogs resources` prints each as a
- * "pre-fight press" line (ReplayRun.beforeLog; round 52: e30b's and 25db's first-ultimate shorts led here).
+ * "pre-fight press" line (ReplayRun.beforeLog; round 52: e30b's and 25db's first-ultimate shorts led here). The
+ * unaided simulation makes the same press from BuffReplay.beforeLog (unaided.ts unaidedRun; round 68, the
+ * round-67-combo-windows report point 3: it had made it at frame 0, Liino's stance 2.2 s later than here).
  */
-function withCastBeforeLog(ctx: TimelineContext, st: TimelineState, c: ReplayedCast): TimelineState {
+export function withCastBeforeLog(ctx: TimelineContext, st: TimelineState, c: Pick<ReplayedCast, "operator" | "skillId" | "start">): TimelineState {
   const n = -frameOf(c.start);
   if (n <= 0) return st;
   const ran = advance(ctx, replayCast(ctx, st, c.operator, c.skillId, 0, {}), n);

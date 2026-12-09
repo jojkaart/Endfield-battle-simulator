@@ -10,7 +10,7 @@
 // step's last hit to the next's start: castassembly.ts's run of basic casts) and how many reach the chain's Final Strike.
 
 import {
-  advance, applyNow, createContext, exclusiveUntil, FPS, init, kitSkill, landedTotal, needsWindow, ownHitsLanded, skillCosts, spAt, spCostAt, windowKey, windowOpen,
+  advance, applyNow, createContext, exclusiveUntil, forceComboWindow, FPS, init, kitSkill, landedTotal, needsWindow, ownHitsLanded, skillCosts, spAt, spCostAt, windowKey, windowOpen,
   type GameData, type LandedHit, type TimelineContext, type TimelineState,
 } from "@efsim/engine";
 import { landedHits } from "@efsim/engine/core";
@@ -125,7 +125,7 @@ function forced(ctx: TimelineContext, st: TimelineState, operator: string, skill
   if (spAt(s, s.frame) < sp) s = { ...s, sp: Math.max(s.sp, sp) };
   // A combo whose window is shut: one opened for it counting 1 (as the replay's replayCast does for a press it finds shut).
   const key = windowKey(ctx, operator, skill);
-  if (needsWindow(ctx, operator, kitSkill(ctx, operator, skill)) && !windowOpen(s, operator, key, s.frame)) s = { ...s, comboWindow: { ...s.comboWindow, [key]: { from: s.frame, until: s.frame + 1, count: 1, forced: true } } };
+  if (needsWindow(ctx, operator, kitSkill(ctx, operator, skill)) && !windowOpen(s, operator, key, s.frame)) s = forceComboWindow(ctx, s, key, skill, s.frame, s.frame + 1);
   return applyNow(ctx, s, { operator, skill });
 }
 

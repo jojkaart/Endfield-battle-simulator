@@ -17,7 +17,7 @@
 // (the engine's own teammate attacks stand for them), nor a follow-up the engine casts itself.
 
 import {
-  advance, allActions, attackInputSkill, applyNow, COMBO_WINDOW_FRAMES, FPS, createContext, earliestStart, holdWorld, init, kitSkill, landedTotal, pauseHold, needsWindow, parseReactionEvent, readingOf, simulationCritMode, skillCosts, spAt, spCostAt, startGateWords, windowKey, windowOpen, windowsAhead,
+  advance, allActions, attackInputSkill, applyNow, COMBO_WINDOW_FRAMES, FPS, createContext, earliestStart, enemyOnlyOpener, forceComboWindow, holdWorld, init, kitSkill, landedTotal, pauseHold, needsWindow, parseReactionEvent, readingOf, simulationCritMode, skillCosts, spAt, spCostAt, startGateWords, windowKey, windowOpen, windowsAhead,
   type GameData, type LandedHit, type RotationAction, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogBuffReplay } from "./logcheck.ts";
@@ -25,7 +25,7 @@ import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { fixtureRevivals, fixtureStageSp, fixtureStartEnergy } from "./stage.ts";
-import { loggedEnemyHp } from "./replayrun.ts";
+import { loggedEnemyHp, withCastBeforeLog } from "./replayrun.ts";
 import { enemyAwaySpans, engineCheck, killGaps, KILL_EDGE_MS, landingCheckValue, openingAway } from "./enginecheck.ts";
 import { frameOf } from "./castassembly.ts";
 import { BIAS_KINDS, biasKindOf, type BiasKind } from "./bias.ts";
@@ -452,13 +452,11 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   });
   for (const q of queues.values()) q.sort((a, b) => a.logged - b.logged || a.index - b.index);
   let state = init(ctx);
-  // The casts the log check's replay made before the log began (BuffReplay.beforeLog, replayrun.ts withCastBeforeLog:
-  // Liino's Vocalist Stance in ten development fights, Xaihi's battle skill in three): made at frame 0, their SP and
-  // energy not kept, as there (round 67: without it Liino's stance-gated combo windows never opened in those fights).
-  for (const b of replay.replay.beforeLog ?? []) {
-    const made = applyNow(ctx, state, { operator: b.operator, skill: b.skillId });
-    state = { ...made, sp: state.sp, spReturned: state.spReturned, energy: state.energy };
-  }
+  // The casts the log check's replay made before the log began (BuffReplay.beforeLog: Liino's Vocalist Stance in ten
+  // development fights, Xaihi's battle skill in three), made as there (replayrun.ts withCastBeforeLog: run as long as
+  // it ran before the log, its SP and energy not kept; round 67: without it Liino's stance-gated combo windows never
+  // opened in those fights; round 68: one helper, where a press at frame 0 had put her stance 2.2 s late).
+  for (const b of replay.replay.beforeLog ?? []) state = withCastBeforeLog(ctx, state, b);
   const presses: UnaidedPress[] = [];
   const firstJudged = new Map<Pending, { base: number; j: Judged }>();
   const end = scenario.durationFrames;
@@ -467,10 +465,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   // opened at each logged combo of hers, as the log check forces it there (drivers.ts replayCast; round 67, 04d4's 37
   // combos). Not as an enemy attack: one would open every such window, Snowshine's too (her kit's interim reading takes
   // any attack for her HP threshold), whose unpressed icon then holds the newer ones in the queue.
-  const enemyOnly = new Set(fx.team.map((b) => b.operator).filter((op) => {
-    const openers = (ctx.kits.get(op)?.triggers ?? []).filter((t) => allActions(t.do).some((a) => a.kind === "openCombo"));
-    return openers.length > 0 && openers.every((t) => t.on.event === "attacked" || t.on.event === "enemyCharge");
-  }));
+  const enemyOnly = new Set(fx.team.map((b) => b.operator).filter((op) => enemyOnlyOpener(ctx.kits.get(op))));
   const evidenced = new Set<Pending>();
   for (;;) {
     const heads = [...queues.values()].filter((q) => q.length).map((q) => q[0] as Pending).sort((a, b) => a.logged - b.logged || a.index - b.index);
@@ -480,7 +475,9 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
       evidenced.add(h);
       const key = windowKey(ctx, h.operator, h.skillId);
       const from = Math.max(state.frame, h.logged);
-      if (!windowOpen(advance(ctx, state, from), h.operator, key, from)) state = { ...state, comboWindow: { ...state.comboWindow, [key]: { from, until: from + COMBO_WINDOW_FRAMES, count: 1, forced: true } } };
+      // As long as an opened window lasts (not replayCast's next frame): the press is judged from here by the engine's
+      // gates and may start later (a lock, the queue).
+      if (!windowOpen(advance(ctx, state, from), h.operator, key, from)) state = forceComboWindow(ctx, state, key, h.skillId, from, from + COMBO_WINDOW_FRAMES);
     }
     // The operator's next logged press after this one: a press held past it is dropped (unless its own action holds it).
     const until = (p: Pending) => (queues.get(p.operator) as Pending[])[1]?.logged ?? end;
