@@ -205,7 +205,12 @@ startsNow said yes the press goes through drivers.ts `applyNow`, without
 earliestStart, the frame stepping keeping `apply`). The step the
 basic-attack input casts is buttons.ts `attackInputSkill` (the
 search's filler and the unaided check; the log replay's chain steps are
-its `chainSteps`), never a nextBasics loop of its own (round 66). A predicate decided
+its `chainSteps`), never a nextBasics loop of its own (round 66). A
+basic chain step's chain goes on through its action (ChainStep.until
+its durationFrames: the logs' 448 next steps against 68 chain heads
+past the window), but a chain head named there waits only for the
+window's end (ChainStep.windowEnd: the reset the engine had before;
+round 69). A predicate decided
 where its context never leaves the call goes through situation.ts
 `decideAt` (a LazyContext: prototype getters, computed when read; never
 spread or stored: a spread drops them; an object literal with getters
@@ -927,7 +932,10 @@ a count of held combos reads UnaidedPress.openerClass (`check-event`,
 on one fixture: why the simulation itself shut that operator's
 windows, the check's opener followed back press by press
 (unaided.ts openerChain); its teammate lines carry the forced run's
-count, teammatesteps.ts, beside their own); a
+count, teammatesteps.ts, beside their own; its cast-lock holds by root
+and drift, each root's kind and skill pair against the log's gap:
+`node scripts/probes/timing/lock-roots.ts --from <ref>`, measure's
+kept unaided runs, round 69); a
 teammate-model change (timeline/teammates.ts: engine assumptions
 teammate-start, teammate-pause) counts the logs' teammate steps first:
 `node scripts/probes/teammates/teammate-steps.ts` under the lock (the
