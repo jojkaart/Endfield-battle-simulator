@@ -18,6 +18,14 @@ describe("playRotation", () => {
     expect(rotationFailure(data, example)).toBeNull();
   });
 
+  // Round 68 (the round-67-teammates report point 5): a kit test that reads "the hits after X" takes none from the
+  // teammate model.
+  it("plays no teammate's own attack with teammates off", () => {
+    const team = example.team.length > 1 ? example : { ...example, team: [...example.team, ...readScenario(new URL("../examples/akekuri-laevatain.scenario.json", import.meta.url).pathname).team] };
+    expect(playRotation(data, team).casts.some((c) => c.teammate)).toBe(true);
+    expect(playRotation(data, team, team.rotation, team.durationFrames, { teammates: "off" }).casts.some((c) => c.teammate)).toBe(false);
+  });
+
   it("names the step, the refusal and the reading it plays under (Antal's example before round 55: an order accident)", () => {
     // Gilberta's combo, then Antal's at 9.23 s: under the default combo-queue `queue` his older icon goes first, so hers
     // waits behind it until her own window has closed.

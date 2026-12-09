@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { EngineError, simulate } from "@efsim/engine";
+import { EngineError, engineAssumption, simulate } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { againstRepair, priorityView, repairScenario, stepStarts, withRotation } from "../packages/cli/src/commands/repair.ts";
 import { underAssume } from "../packages/cli/src/assume.ts";
@@ -18,6 +18,12 @@ import { ROOT } from "./logverdicts.ts";
 
 const data = loadGameData();
 const example = join(ROOT, "examples/akekuri-laevatain.scenario.json");
+// The teammates' pause: its default and another reading from the registry, never their text (round 68, the
+// round-67-teammates report point 5: a regex on `6.5s (default)` broke at each change of the default).
+const PAUSE = engineAssumption("teammate-pause") ?? { default: "", readings: {} };
+const OTHERS = Object.keys(PAUSE.readings).filter((r) => r !== PAUSE.default);
+const ALT = OTHERS.at(-1) as string;
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 describe("efsim repair", () => {
   it("leaves a timeline that plays as it is", () => {
@@ -140,13 +146,13 @@ describe("efsim repair", () => {
   it("runs under --assume", () => {
     const total = (s: string) => Number(/total ([\d,]+)/.exec(s)?.[1]?.replaceAll(",", ""));
     const plain = simulate(data, readScenario(example)).total;
-    const paused = simulate(data, underAssume(readScenario(example), { "teammate-pause": "3.5s" })).total;
+    const paused = simulate(data, underAssume(readScenario(example), { "teammate-pause": ALT })).total;
     expect(paused).not.toBeCloseTo(plain, 0);
     expect(total(repairScenario(data, example))).toBe(Math.round(plain));
-    expect(total(repairScenario(data, example, { assume: { "teammate-pause": "3.5s" } }))).toBe(Math.round(paused));
+    expect(total(repairScenario(data, example, { assume: { "teammate-pause": ALT } }))).toBe(Math.round(paused));
     const cli = (...args: string[]) => execFileSync("node", [join(ROOT, "packages/cli/src/main.ts"), "simulate", example, ...args], { encoding: "utf8", stdio: "pipe" });
     const simulated = (out: string) => Number(/Total ([\d,]+) damage/.exec(out)?.[1]?.replaceAll(",", ""));
-    expect(simulated(cli("--assume", "teammate-pause=3.5s"))).toBe(Math.round(paused));
+    expect(simulated(cli("--assume", `teammate-pause=${ALT}`))).toBe(Math.round(paused));
     expect(() => cli("--assume", "teammate-pause")).toThrow(/--assume takes <id>=<reading>/);
   });
 
@@ -154,12 +160,14 @@ describe("efsim repair", () => {
   it("lists the readings a simulation read with the total under each other one (--readings)", () => {
     const view = readingsView(data, readScenario(example));
     const plain = simulate(data, readScenario(example)).total;
-    const paused = simulate(data, underAssume(readScenario(example), { "teammate-pause": "3.5s" })).total;
+    const paused = simulate(data, underAssume(readScenario(example), { "teammate-pause": ALT })).total;
     expect(view).toContain(`Total ${Math.round(plain).toLocaleString("en-US")} damage`);
     const d = Math.round(paused) - Math.round(plain);
-    expect(view).toMatch(new RegExp(`^ {2}teammate-pause = 6s \\(default\\): 6\\.5s [\\d,]+ \\((?:[+−][\\d,]+|the same)\\); 3\\.5s ${Math.round(paused).toLocaleString("en-US")} \\(${d > 0 ? "\\+" : "−"}`, "m"));
+    // Each other reading in the registry's order, the last (ALT) with its total and the sign of its change.
+    const others = OTHERS.map((r) => (r === ALT ? `${esc(r)} ${Math.round(paused).toLocaleString("en-US")} \\(${d > 0 ? "\\+" : "−"}` : `${esc(r)} [\\d,]+ \\((?:[+−][\\d,]+|the same)\\)`));
+    expect(view).toMatch(new RegExp(`^ {2}teammate-pause = ${esc(PAUSE.default)} \\(default\\): ${others.join("; ")}`, "m"));
     // A given reading says so.
-    expect(readingsView(data, underAssume(readScenario(example), { "teammate-pause": "3.5s" }))).toMatch(/^ {2}teammate-pause = 3\.5s \(given\): 6s /m);
+    expect(readingsView(data, underAssume(readScenario(example), { "teammate-pause": ALT }))).toMatch(new RegExp(`^ {2}teammate-pause = ${esc(ALT)} \\(given\\): ${esc(Object.keys(PAUSE.readings).find((r) => r !== ALT) as string)} `, "m"));
   });
 
   // Round 60 (the round-57-teams report point 6): an earlier version of an example, its builds resolved at that commit.
