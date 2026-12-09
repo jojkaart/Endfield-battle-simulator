@@ -750,7 +750,7 @@ function shiftWorld(st: TimelineState, start: number, n: number, spare?: string)
 export function shiftOperator(st: TimelineState, operator: string, start: number, n: number, bursts = true): TimelineState {
   if (n === 0) return st;
   const later = moved(start, n);
-  const shift = (c: ChainStep): ChainStep => ({ skill: c.skill, from: later(c.from), until: later(c.until) });
+  const shift = (c: ChainStep): ChainStep => ({ skill: c.skill, from: later(c.from), until: later(c.until), ...(c.windowEnd !== undefined ? { windowEnd: later(c.windowEnd) } : {}) });
   const cur = st.acting[operator];
   const chain = st.chainNext[operator];
   return {

@@ -214,9 +214,10 @@ function actionGate(ctx: TimelineContext, st: TimelineState, operator: string, s
       if (!open) return { error: `${skillId}: the chain's window for it closes at frame ${Math.max(...own.map((c) => c.until))}` };
       frame = Math.max(frame, open.from);
     } else {
-      // An attack input in one of the chain's windows becomes that window's step.
-      const inWindow = steps.find((c) => c.skill !== skillId && c.from <= frame && frame <= c.until);
-      if (inWindow) return actionGate(ctx, st, operator, skillId, inWindow.until + 1, mapped);
+      // An attack input in one of the chain's windows becomes that window's step: a chain head waits for the window's
+      // end, not for the chain's (ChainStep.windowEnd).
+      const inWindow = steps.find((c) => c.skill !== skillId && c.from <= frame && frame <= (c.windowEnd ?? c.until));
+      if (inWindow) return actionGate(ctx, st, operator, skillId, (inWindow.windowEnd ?? inWindow.until) + 1, mapped);
     }
   }
   return { frame };
@@ -253,7 +254,8 @@ export function chainAfter(ctx: TimelineContext, st: TimelineState, operator: st
     // step's window had ended, 448 were the next step and 68 a chain head (a dash's reset, which no log records) while
     // the step's action ran, 5 the next step and 12 a chain head after it ended (scripts/probes/timing/lock-roots.ts
     // --chains). A step whose timing picks between two next steps (a later window listing another one) keeps its window.
-    const steps = found.map((c, i) => (found.slice(i + 1).some((d) => d.skill !== c.skill) ? c : { ...c, until: Math.max(c.until, at(t.durationFrames)) }));
+    // A chain head named past the window still starts then (ChainStep.windowEnd: the reset the engine had before).
+    const steps = found.map((c, i) => (found.slice(i + 1).some((d) => d.skill !== c.skill) || at(t.durationFrames) <= c.until ? c : { ...c, until: at(t.durationFrames), windowEnd: c.until }));
     const [first, ...alternatives] = steps;
     return first ? { ...rest, [operator]: { ...first, ...(alternatives.length ? { alternatives } : {}) } } : rest;
   }

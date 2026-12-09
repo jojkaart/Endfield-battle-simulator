@@ -719,8 +719,11 @@ describe("timeline: when the next action may start (SkillData windows, prioritie
     expect(data.kits.operators[op]?.skills.find((s) => s.skillId === L + "attack2")?.chainStep).toBe(true);
   });
 
-  it("an attack input while the chain points at a step is that step, so attack1 again waits for the step's action to end", () => {
-    expect(start([skill("attack1")], skill("attack1"))).toEqual({ frame: 121 });
+  it("an attack input in the chain's window is the chain's step, so attack1 again waits for the window to close (not the chain's end)", () => {
+    // ChainStep.windowEnd: the chain goes on to frame 120, but a chain head named past the window starts as a reset.
+    expect(start([skill("attack1")], skill("attack1"))).toEqual({ frame: 34 });
+    const { s } = after([skill("attack1")]);
+    expect(s.chainNext[op]).toMatchObject({ until: 120, windowEnd: 33 });
   });
 
   it("an unlisted skill of the same or lower priority waits for the exclusive time", () => {
