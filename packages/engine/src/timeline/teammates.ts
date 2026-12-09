@@ -3,7 +3,7 @@
 // its basic-attack chain whenever its own action is over, and its own skills cut it at once (TimelineOptions.teammateAttacks).
 
 import { activeAt } from "../buffs.ts";
-import type { PendingAuto, TimelineContext, TimelineState } from "./state.ts";
+import type { PendingAuto, TimelineContext, TimelineScenario, TimelineState } from "./state.ts";
 import { timingOf } from "./context.ts";
 import { exclusiveUntil, ownHitsLanded } from "./timing.ts";
 import { runTriggers } from "./actions.ts";
@@ -64,18 +64,27 @@ function chainHead(ctx: TimelineContext, st: TimelineState, operator: string, fr
   return (heads.find((s) => s.skillId === `${operator}_attack1`) ?? heads[0])?.skillId;
 }
 
+/** The last frame of the enemy-away stretch (TimelineScenario.enemyAway) a frame is in, if any. */
+function awayUntil(scenario: TimelineScenario, frame: number): number | undefined {
+  return (scenario.enemyAway ?? []).find((w) => frame >= w.from && frame <= w.to)?.to;
+}
+
 /**
- * A teammate's next basic attack (a scheduled `auto`): none while it's controlled (a swap away starts it again); after its
- * own action (its exclusive time and its own hits); the chain's next step at its window, else, after a full chain and a
- * pause, its first step. Its hits are a teammate's (`controlledAtCast` someone else's: no Final Strike Stagger, no SP the
- * data gives only the controlled operator, the kits' not-controlled paths).
+ * A teammate's next basic attack (a scheduled `auto`): none while it's controlled (a swap away starts it again) or,
+ * with a start delay, while the enemy is away (it becomes free again when the enemy is back); after its own action (its
+ * exclusive time and its own hits); the chain's next step at its window, else, after a full chain and a pause, its
+ * first step. Its hits are a teammate's (`controlledAtCast` someone else's: no Final Strike Stagger, no SP the data
+ * gives only the controlled operator, the kits' not-controlled paths).
  */
 export function teammateAttack(ctx: TimelineContext, st: TimelineState, x: PendingAuto): TimelineState {
   const op = x.operator;
   if (op === st.controlled) return st;
   // After its own action (its exclusive time and its own hits: the action's end, not clamped to now) and after becoming
-  // free otherwise (`start`: the fight's start, a swap away), the start delay (engine assumption teammate-start).
+  // free otherwise (`start`: the fight's start, a swap away, the enemy back), the start delay (engine assumption
+  // teammate-start; `at-once`, the engine until round 67, attacked into an away stretch too).
   const delay = teammateStartFrames(ctx, op);
+  const away = delay > 0 ? awayUntil(ctx.scenario, x.frame) : undefined;
+  if (away !== undefined) return schedule(st, [{ ...x, frame: away + 1, step: "start" }]);
   const cur = st.acting[op];
   const end = cur && !cur.auto ? Math.max(exclusiveUntil(ctx, { ...st, frame: cur.frame }, op), ownHitsLanded(st, op)) : -Infinity;
   const go = Math.max(end + delay, x.step === "start" ? x.frame + delay : -Infinity);
