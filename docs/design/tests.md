@@ -74,6 +74,16 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   rotation, not of the kit. Round 62's check found the other reads at a
   fixed frame on kit-specific solo examples only, after a slice of their
   first casts (kit-antal now reads relative to the cast).
+- **A state's copy and its fields** (round 68, the round-66-engine report
+  point 5: making TimelineState.hits a class, HitLog, broke every test that
+  forked a state with `structuredClone(s)`, which keeps an instance's data
+  but not its prototype, and about 70 files that read `st.hits` as an
+  array): a test forks a state with tests/helpers/state.ts `cloneState`
+  (structuredClone, then each class field rebuilt: a field that becomes a
+  class adds its line there), and reads its landings through `landedHits`,
+  `hitCount`, `hitAt` or `hitsExact` (engine hitlog.ts, re-exported by
+  that helper), never `st.hits` itself; a combo window's timing through
+  its `windowOf`.
 - **`npm test`** runs everything but the slow checks; **`npm run
   test:logs`** (`tests/slow/`, a few minutes: the pending fixtures in four
   shards, the negative control, the search's beam ratchets, and single
