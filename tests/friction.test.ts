@@ -184,6 +184,9 @@ describe("friction.ts summary's whole draft and move-links (round 66)", () => {
     expect(out).toContain("## What's left (2026-12-09-backlog-after-round-66.md)\n\n- point 1: Old one (carried from an earlier backlog)\n- point 2: New one (from 2026-12-08-round-64-paperwork-friction.md point 6 (the waiting rule))");
     // Without --agents, the agents the range's merges name.
     expect(summaryDraft([{ name: report, text: "## 5. Five" }], log)).toMatch(/- agent E: snapshots:update/);
+    // Round 68 (the round-66-paperwork report point 3): the merge tests' line from the brief, else none.
+    expect(out).not.toContain("merge tests");
+    expect(summaryDraft([{ name: report, text: "## 5. Five" }], log, { mergeTests: "41 of 41 files" })).toContain("- The lead's merge tests (npm run merge -- --tests): 41 of 41 files\n");
   });
 
   it("names a `…-friction.md` report by its short slug too, a round's own report keeping its name", () => {
