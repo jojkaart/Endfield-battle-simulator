@@ -713,9 +713,11 @@ operator's first ultimate by stage kind and stage, short at a start at
 and stage; a short ultimate's line names the logged keys its cast was
 placed from, flagged when not its own hits'; `--kept-from <ref>` here, in `gates`,
 in `decisions` (round 60), in `totals --all --by event` (its matched error,
-MeasuredRecords.matched) and in `hits --layers` (its "kit k", MeasuredRecords.kitWindows;
-round 64): that commit's kept records, nothing replayed, no
-lock, after `npm run measure -- --at <ref>`; a view at a tree whose code kept
+MeasuredRecords.matched), in `hits --layers` (its "kit k", MeasuredRecords.kitWindows;
+round 64) and in `unaided` (the runs `measure --unaided` kept, round 68): that commit's kept records, nothing replayed, no
+lock, after `npm run measure -- --at <ref>` (a record kind is a
+measuredrecords.ts RECORD_VIEW_MODULES line; its unit and size budget:
+docs/design/tests.md, `node scripts/measured-records.ts --sizes`); a view at a tree whose code kept
 none names the newest commit among HEAD and its 29 ancestors whose code did
 (measuredrecords.ts keptElsewhere; smoke's moved logs walk the same
 way: answercache.ts nearestKeptCommit, round 62), before the lock's queue too;
@@ -1393,7 +1395,7 @@ complex to verify"):
   `nohup`: such a job can't be stopped, and `pkill` is off limits; the
   bash guard refuses a foreground zmdlogs view that takes the lock,
   `--all` or more than ten fixtures, naming the background form; a view
-  reading measure's kept records, `resources|decisions|gates --all
+  reading measure's kept records, `resources|decisions|gates|unaided --all
   --kept-from <ref>`, goes by the logs it would still replay, as the CLI:
   viewlock.ts viewLockKind `left`), with
   progress to a new file per run; its own completion notice wakes you
@@ -1410,7 +1412,8 @@ complex to verify"):
   only for a wait sure to end within 30 min,
   with the job's own name (snapshots, premerge, measure, verify-at, bench end with
   `EFSIM-DONE <job> pass|fail|killed` on stdout, with-lock `EFSIM-DONE
-  <--name> exit <n>` on stderr, so a redirected stdout keeps only the
+  <--name> exit <n>` and a locked zmdlogs view `EFSIM-DONE zmdlogs-<view>
+  pass|fail` on stderr, so a redirected stdout keeps only the
   command's output; a foreground `sleep` is refused; a plain command's own
   completion notice is enough, Monitor only for a job with an EFSIM-DONE
   line, one Monitor per run's output file; after a summary, `node
@@ -1454,7 +1457,12 @@ complex to verify"):
   `--kind short` jobs run beside long ones), an estimated wait and a
   heartbeat on stderr, `--status` shows it (and what a measure queued
   now waits, and how many tickets this worktree holds: one `--split
-  commits` waits once; each measure ticket's commits).
+  commits` waits once; each measure ticket's commits; a measure with
+  `--with-*` jobs queues as a long job, their recorded runs in its
+  estimate, measure.ts measureTicket); the queue's model is
+  scripts/lockqueue.ts (testlock.ts the lock's jobs); a command under
+  with-lock is spawned after its wait, so it loads the tree then;
+  `EFSIM_TEST_LOCK_FILE=<file>` gives a test its own queue.
 - The container can restart and kill background jobs silently: commit work
   in progress before a long run, and after a restart `node
   scripts/runstate.ts` says which run was in flight, at which code, and
@@ -1465,7 +1473,8 @@ complex to verify"):
   in background mode.
 - Timing claims: `npm run bench -- "<cmd A>" "<cmd B>"` (alternating runs,
   CPU seconds and load; `--lock --at <A> "<cmd>" --at <B> "<cmd>"`: two
-  commits' code in one exclusive ticket; `--keep-output <dir>`), never
+  commits' code in one exclusive ticket; `--keep-output <dir>`; it ends
+  with a `to quote:` line, the command a doc's speed claim quotes), never
   two runs at different times. Another
   commit's code beside this one: `node scripts/at-commit.ts <ref>
   [--patch f] [--set <file>:<CONST>=<value>]` (a worktree under
@@ -1555,9 +1564,12 @@ scripts/holdout-split.ts draw --seed <date> <new fixtures…>` before any
 check is read (two counts), then `snapshots:update` (it runs the tests over
 every development log when one is new).
 
-The lead: at a round's start, run `npm run measure -- --at <base>` once
-(background mode), so every agent's first measure reads the base from
-the answer cache (round 34: 383 s of lock per agent otherwise), with a
+The lead: at a round's start, run `npm run measure -- --at <base>
+--unaided` once (background mode), so every agent's first measure reads
+the base from the answer cache (round 34: 383 s of lock per agent
+otherwise; `--unaided` keeps the development logs' unaided runs, about
+3.5 min of workers, for `zmdlogs unaided --all --kept-from <base>`;
+`node scripts/answer-cache.ts --count --at <base>` counts what is kept), with a
 `--variant` for each reading a brief's "before" number reads (round 59:
 the `shut` count took an agent a 35 min measure of the base); a speed
 brief's file list comes from a base profile (`node scripts/profile.ts`,

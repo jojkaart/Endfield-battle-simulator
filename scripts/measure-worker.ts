@@ -2,7 +2,8 @@
 // at-commit worktree's: `workerData.tree`) and its game data once, then answers each job it's sent with its kind's
 // module (round 46, the round-44-structure report point 1: scripts/measure-jobs/context.ts): a fixture's snapshot entry
 // (entry.ts), a signature of its placed casts (placement.ts), its negative control (negative.ts), scripts/identity.ts's
-// hashes (identity.ts), or variant trees' entries on this tree's one check (totals.ts, round 62). This file is the
+// hashes (identity.ts), variant trees' entries on this tree's one check (totals.ts, round 62), or a development log's
+// unaided simulation (unaided.ts, round 68). This file is the
 // dispatcher: a change here decides ANSWER_FORMAT (scripts/measure-format.ts).
 //
 // The tree's packages are imported by path, so a commit from before this script existed can be measured too (any
@@ -16,6 +17,7 @@ import { dataIdentity, dataPartsIdentity, identityOf } from "./measure-jobs/iden
 import { negativeOf } from "./measure-jobs/negative.ts";
 import { placementOf } from "./measure-jobs/placement.ts";
 import { totalsJobs } from "./measure-jobs/totals.ts";
+import { unaidedJobs } from "./measure-jobs/unaided.ts";
 
 // The answers' types where measure.ts, identity.ts and the tests have always read them.
 export type { MeasureAnswer, MeasureJob } from "./measure-jobs/context.ts";
@@ -36,6 +38,7 @@ if (under) {
 const ctx: JobContext = { tree, logs, engine, dataPkg, data, under };
 const entry = entryJobs(ctx);
 const totals = totalsJobs(ctx, entry);
+const unaided = unaidedJobs(ctx);
 
 parentPort?.on("message", (job: MeasureJob) => void answer(job));
 
@@ -52,6 +55,7 @@ async function answer(job: MeasureJob): Promise<void> {
     else if (job.what === "identity") parentPort?.postMessage({ key: job.key, identity: identityOf(ctx, fx), seconds: seconds() });
     else if (job.what === "entry") parentPort?.postMessage({ ...entry.answer(fx, job), seconds: seconds() });
     else if (job.what === "totals") parentPort?.postMessage({ ...(await totals.answer(fx, job)), seconds: seconds() });
+    else if (job.what === "unaided") parentPort?.postMessage({ ...unaided.answer(fx, job), seconds: seconds() });
     else parentPort?.postMessage({ key: job.key, ...placementOf(ctx, fx, job.hits === true), seconds: seconds() });
   } catch (e) {
     parentPort?.postMessage({ key: job.key, error: e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e) });

@@ -27,7 +27,9 @@
 //                       vitest-progress reporter inside the command); otherwise a command's output is discarded, a
 //                       failing run's last stderr lines printed
 // On stderr: a line as each run starts and ends (`bench: [A 1/2] 812.3 s, CPU 2504.1 s, load 3.8, exit 0`). On stdout:
-// the table, then `EFSIM-DONE bench pass|fail|killed` (scripts/done-line.ts; fail when a run failed): a long pair is
+// the table, its last line the bench's whole command to quote beside its numbers (quoteLine; round 68, the
+// round-66-engine report point 2: a speed section quoted its CPU seconds and a short form, and the next round's bench
+// measured `efsim rules`' defaults instead of 32 seeds), then `EFSIM-DONE bench pass|fail|killed` (scripts/done-line.ts; fail when a run failed): a long pair is
 // waited on like every other long job (round 58, the round-57-test-time report point 3).
 
 import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
@@ -137,7 +139,19 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
   return { runs, variants, keepOutput, lock, keep, ...(expect !== undefined ? { expect } : {}) };
 }
 
-export function report(variants: readonly Variant[], loadStart: string, loadEnd: string): string {
+/** One argument as a shell reads it back: bare where it is plain, else in single quotes. */
+const shellWord = (a: string) => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`);
+
+/**
+ * The line a speed claim quotes beside its numbers: the bench's whole command, every argument as given (round 68, the
+ * round-66-engine report point 2), and each `--at worktree` copy's commit, which that word doesn't name again.
+ */
+export function quoteLine(argv: readonly string[], variants: readonly Pick<Variant, "name" | "at" | "commit">[] = []): string {
+  const trees = variants.filter((v) => v.at === "worktree" && v.commit !== undefined).map((v) => `${v.name}: the tree at ${(v.commit as string).slice(0, 9)} and its edits then`);
+  return `to quote: npm run bench -- ${argv.map(shellWord).join(" ")}${trees.length ? ` (${trees.join("; ")})` : ""}`;
+}
+
+export function report(variants: readonly Variant[], loadStart: string, loadEnd: string, argv?: readonly string[]): string {
   const lines = variants.map((v) => {
     const w = median(v.wall);
     const pinned = v.commit !== undefined ? ` [at ${v.at === "worktree" ? "the tree" : v.at} ${v.commit.slice(0, 9)}${v.patches?.length ? ` + ${v.patches.join(", ")}` : ""}]` : "";
@@ -145,7 +159,7 @@ export function report(variants: readonly Variant[], loadStart: string, loadEnd:
   });
   const [a, b] = variants;
   if (a && b && variants.length === 2) lines.push(`  ${b.name} / ${a.name}: wall ×${(median(b.wall) / median(a.wall)).toFixed(2)}, CPU ×${(median(b.cpu) / median(a.cpu)).toFixed(2)}`);
-  return [`bench (medians; load ${loadStart} → ${loadEnd}):`, ...lines].join("\n");
+  return [`bench (medians; load ${loadStart} → ${loadEnd}):`, ...lines, ...(argv ? [quoteLine(argv, variants)] : [])].join("\n");
 }
 
 /** A run's stderr line as it ends. */
@@ -229,7 +243,7 @@ async function main(argv: readonly string[]): Promise<number> {
           process.stderr.write(runLine(v, r + 1, runs, v.wall.at(-1) as number, v.cpu.at(-1) as number, loadNow(), status) + "\n");
         }
       }
-      process.stdout.write(report(variants, start, loadNow()) + "\n");
+      process.stdout.write(report(variants, start, loadNow(), argv) + "\n");
       return variants.some((v) => v.failed) ? 1 : 0;
     } finally {
       await release?.();
