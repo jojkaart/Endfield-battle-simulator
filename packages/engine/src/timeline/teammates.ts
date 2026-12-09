@@ -10,6 +10,7 @@ import { runTriggers } from "./actions.ts";
 import { castSkill } from "./casting.ts";
 import { schedule } from "./schedule.ts";
 import { engineReading } from "../assumptions.ts";
+import { FPS } from "../units.ts";
 
 /**
  * A teammate's pause after a chain it finished (frames): 6.5 s, set so a teammate attacks the share of its free time
@@ -27,10 +28,30 @@ const OLD_PAUSE_FRAMES = 105;
 
 /** The teammates' pause under the scenario's reading of `teammate-pause`. */
 export function teammatePauseFrames(ctx: TimelineContext): number {
-  return engineReading(ctx.scenario, "teammate-pause") === "3.5s" ? OLD_PAUSE_FRAMES : TEAMMATE_PAUSE_FRAMES;
+  const r = engineReading(ctx.scenario, "teammate-pause");
+  return r === "3.5s" ? OLD_PAUSE_FRAMES : r === "6.5s" ? TEAMMATE_PAUSE_FRAMES : secondsReading(r);
 }
 
-/** A teammate's chain starting at `frame` (its first step, or a pause's end). */
+/** A reading named by its seconds ("2.5s") in frames. */
+function secondsReading(r: string): number {
+  const m = /^(\d+(?:\.\d+)?)s$/.exec(r);
+  if (!m) throw new Error(`teammates.ts: reading ${r} names no seconds`);
+  return Math.round(Number(m[1]) * FPS);
+}
+
+/**
+ * A teammate's wait after it becomes free (frames): the fight's start, a swap away, its own action over. Engine
+ * assumption `teammate-start`; the evidence in docs/design/assumptions.md "teammate-start".
+ */
+export const TEAMMATE_START_FRAMES = 60;
+
+/** The teammates' start delay under the scenario's reading of `teammate-start` (`at-once`: none, the engine until round 67). */
+export function teammateStartFrames(ctx: TimelineContext): number {
+  const r = engineReading(ctx.scenario, "teammate-start");
+  return r === "at-once" ? 0 : r === "2s" ? TEAMMATE_START_FRAMES : secondsReading(r);
+}
+
+/** A teammate becoming free at `frame`: its chain's first step after the start delay (teammateAttack). */
 export function teammateStart(operator: string, frame: number): PendingAuto {
   return { kind: "auto", frame, clock: { operator }, operator, step: "start" };
 }
@@ -52,6 +73,9 @@ function chainHead(ctx: TimelineContext, st: TimelineState, operator: string, fr
 export function teammateAttack(ctx: TimelineContext, st: TimelineState, x: PendingAuto): TimelineState {
   const op = x.operator;
   if (op === st.controlled) return st;
+  // Free from here: the chain's first step after the start delay (its own action, should one run now, is waited for then).
+  const delay = x.step === "start" ? teammateStartFrames(ctx) : 0;
+  if (delay > 0) return schedule(st, [{ ...x, frame: x.frame + delay, step: "again" }]);
   const cur = st.acting[op];
   if (cur && !cur.auto) {
     const free = Math.max(exclusiveUntil(ctx, st, op), ownHitsLanded(st, op));
@@ -71,6 +95,6 @@ export function teammateAttack(ctx: TimelineContext, st: TimelineState, x: Pendi
     ...(cast?.operator === op ? { casts: [...r.state.casts.slice(0, -1), { ...cast, teammate: true as const }] } : {}),
   };
   const after = s.chainNext[op];
-  s = schedule(s, [after ? { ...x, frame: Math.max(x.frame + 1, after.from), step: "next" } : teammateStart(op, exclusiveUntil(ctx, s, op) + teammatePauseFrames(ctx))]);
+  s = schedule(s, [after ? { ...x, frame: Math.max(x.frame + 1, after.from), step: "next" } : { ...x, frame: exclusiveUntil(ctx, s, op) + teammatePauseFrames(ctx), step: "again" }]);
   return runTriggers(ctx, s, r.events, r.origin);
 }
