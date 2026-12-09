@@ -36,7 +36,11 @@
 // point 1): the test files naming a declaration the changed scripts and packages changed (test-inputs.ts namedTestsOf,
 // what `--related <files> --named` names) run, the quickest first, within NAMED_BUDGET_S of their premerge times
 // (test-times.ts); the rest are named, to run before premerge. Round 64 (the round-62-rules-lock report point 3): a
-// branch that changes code and adds no journal entry gets a note (premerge.ts missingJournal), not a failure.
+// branch that changes code and adds no journal entry gets a note (premerge.ts missingJournal), not a failure. Round 68
+// (the round-66-friction-tools report point 2: two doc-comment lines in a packages/logs module showed their cost, the
+// whole logs suite in snapshots:update and premerge, only at the hand-back's `--log-reach`): right after ESLint, a
+// line when the branch, its uncommitted changes included, reaches the pending logs' check (test-inputs.ts logReach
+// over treeWithDisk; a .ts file by its code without comments, so a comment alone reaches nothing).
 //
 // Usage: npm run lint:changed [-- <base-ref>] [--named-budget <s>]   (exit code: ESLint's, else the registry tests'; 0
 //                                                  when nothing changed; the last line EFSIM-DONE lint-changed
@@ -52,7 +56,7 @@ import { doneLine } from "./done-line.ts";
 import { kitApplierReport } from "./kit-appliers.ts";
 import { missingJournal } from "./premerge.ts";
 import { registryChecks } from "./registry-checks.ts";
-import { namedTestsOf, tooCommonLine, unregisteredScan } from "./test-inputs.ts";
+import { logReach, namedTestsOf, tooCommonLine, treeAt, treeWithDisk, unregisteredScan } from "./test-inputs.ts";
 import { latestTimes, readTimes, timesFile } from "./test-times.ts";
 import { importersOf, projectConfig, typeErrors } from "./typecheck-scratch.ts";
 import { printHelp } from "./usage.ts";
@@ -151,6 +155,16 @@ export function eslintSummary(text: string, root = ROOT): string | undefined {
   return `${errors.length} error${errors.length === 1 ? "" : "s"}: ${errors.slice(0, 3).join(", ")}${errors.length > 3 ? `, … ${errors.length - 3} more` : ""}`;
 }
 
+/**
+ * The line for a branch that reaches the pending logs' check (logReach's reasons since `since`), or undefined: the
+ * files that reach it first, and what that costs.
+ */
+export function logReachLine(r: { readonly same: boolean; readonly reasons: readonly string[] }, since: string): string | undefined {
+  if (r.same) return undefined;
+  const shown = r.reasons.slice(0, 4).join(", ");
+  return `lint:changed: this branch reaches the pending logs' check (${shown}${r.reasons.length > 4 ? `, … ${r.reasons.length - 4} more` : ""}): snapshots:update runs its pending step and premerge the logs suite (node scripts/test-inputs.ts --log-reach --since ${since.slice(0, 9)}; a comment alone reaches nothing)`;
+}
+
 /** Whether a changed file is a test file tests/test-inputs.test.ts's registry check reads (tests/**\/*.test.ts). */
 export const isTestFile = (f: string) => /^tests\/.*\.test\.ts$/.test(f);
 
@@ -194,6 +208,16 @@ async function main(argv: string[]): Promise<number> {
   const lint = lintMain(base);
   if (lint.status !== 0) failed.push({ step: "eslint", ...(lint.detail ? { detail: lint.detail } : {}) });
   const changed = changedAny(base);
+  // Round 68 (the round-66-friction-tools report point 2): the pending logs' check's reach, a note at the start.
+  if (changed.length) {
+    const since = git("merge-base", base, "HEAD").trim();
+    try {
+      const line = logReachLine(logReach(treeAt(since), treeWithDisk(treeAt("HEAD"))), since);
+      if (line) process.stdout.write(`${line}\n`);
+    } catch (e) {
+      process.stdout.write(`lint:changed: the pending logs' check's reach not read (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+    }
+  }
   const checks = registryChecks(changed, addedFiles(base), (f) => linesAdded(base, f), (f) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : undefined));
   let status = lint.status;
   // Round 64 (the round-62-guards-paperwork report point 2): the source-scan registry's text match on each changed test

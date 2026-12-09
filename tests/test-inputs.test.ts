@@ -1,12 +1,13 @@
 // scripts/test-inputs.ts: a test file's inputs (its closure name by name through barrels, the folders it names) and
 // the key premerge reuses a file's pass by (round 36, the lead's lock theme).
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VitestReport } from "../scripts/premerge.ts";
 import { describe, expect, it } from "vitest";
 import { changedLines, keyReach, keyReasons, NOT_SCANS, registeredScan, SCAN_FOLDER_LITERALS, SCAN_LISTS, snapshotListing, snapshotReads, unregisteredScan, type InputKey } from "../scripts/test-inputs.ts";
-import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namedTestsOf, namesInCode, namesWord, reachesAllLines, tooCommonLine, pathReaders, relatedTests, runCommands, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, type Tree } from "../scripts/test-inputs.ts";
+import { changedNames, codeIds, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namedTestsOf, namesInCode, namesWord, reachesAllLines, tooCommonLine, pathReaders, relatedTests, runCommands, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, treeWithDisk, type Tree } from "../scripts/test-inputs.ts";
 import { REGISTRY_CHECKS, registryChecks } from "../scripts/registry-checks.ts";
 import { exampleReadersOf, failedFiles, inSmoke, keptMovedLines, keptMoves, movedFromLines, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
 import { nearestKept, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
@@ -488,14 +489,18 @@ describe("the log check's reach (logReach, --log-reach)", () => {
   const edited = (paths: readonly string[]): Tree => {
     const blobs = new Map(head.blobs);
     for (const p of paths) blobs.set(p, `edited-${p}`);
-    return { ...head, blobs, blobOf: (p) => blobs.get(p) ?? head.blobOf(p) };
+    // An edit of code, not only of the blob: the log check's key reads a .ts file's code (codeIds, round 68).
+    return { ...head, blobs, text: (p) => (paths.includes(p) ? `${head.text(p)}\nexport const EDITED = 1;\n` : head.text(p)), blobOf: (p) => blobs.get(p) ?? head.blobOf(p) };
   };
 
   it("finds no reach for a change to planning/, the CLI, a probe, a doc or an example; a log module, a kit or a fixture reaches it", () => {
     expect(logCheckTests(head).length).toBeGreaterThanOrEqual(4);
     const none = logReach(head, edited(["packages/engine/src/planning/policy.ts", "packages/engine/src/planning/policydiag.ts", "packages/cli/src/diagnose.ts", "scripts/probes/README.md", "scripts/smoke.ts"]));
-    expect(none).toEqual({ same: true, reasons: [] });
+    expect(none).toMatchObject({ same: true, reasons: [] });
     expect(logReachLines(none, "base", "HEAD")[0]).toMatch(/^log reach: none/);
+    // Round 68 (the round-66-friction-tools report point 1): which case applies, a kept run of these inputs or none.
+    expect(logReachLines(none, "base", "HEAD", { at: Date.UTC(2026, 11, 8, 10, 30), worktree: "/w/agent-x" })[0]).toMatch(/copies their files from the kept run of 2026-12-08T10:30 in \/w\/agent-x/);
+    expect(logReachLines(none, "base", "HEAD", null)[0]).toMatch(new RegExp(`no kept run of these inputs \\(key ${none.key.slice(0, 12)}\\): snapshots:update runs the pending step`));
     const logs = logReach(head, edited(["packages/logs/src/logcheck.ts", "packages/engine/src/timeline/drivers.ts"]));
     expect(logs.same).toBe(false);
     expect(logs.reasons).toEqual(expect.arrayContaining(["closure packages/logs/src/logcheck.ts", "closure packages/engine/src/timeline/drivers.ts"]));
@@ -503,6 +508,23 @@ describe("the log check's reach (logReach, --log-reach)", () => {
     expect(logReach(head, edited([kit])).reasons).toEqual([`shared ${kit}`]);
     const fixtures: Tree = { ...head, folders: new Map([...head.folders, ["fixtures", "another-tree"]]) };
     expect(logReach(head, fixtures).reasons).toEqual(["folder fixtures"]);
+  });
+
+  // Round 68 (the round-66-friction-tools report point 2): the log check's key reads a .ts file's code, not its comments.
+  it("finds no reach for a comment-only change to a log module; a token's change reaches it", () => {
+    const file = "packages/logs/src/logcheck.ts";
+    const text = head.text(file);
+    const rewritten = (to: string): Tree => {
+      const blobs = new Map(head.blobs);
+      blobs.set(file, `rewritten-${to.length}-${to.slice(-40)}`);
+      return { ...head, blobs, text: (p) => (p === file ? to : head.text(p)), blobOf: (p) => blobs.get(p) ?? head.blobOf(p) };
+    };
+    const comments = rewritten(`// A new header line.\n${text.replace(/\n/, "\n/** a doc comment */\n")}\n// the end\n`);
+    expect(logReach(head, comments)).toMatchObject({ same: true, reasons: [] });
+    expect(codeIds(head)(file)).toBe(codeIds(comments)(file));
+    expect(codeIds(head)("package.json")).toBe(head.blobs.get("package.json"));
+    const code = logReach(head, rewritten(`${text}\nexport const R68 = 1;\n`));
+    expect(code).toMatchObject({ same: false, reasons: [`closure ${file}`] });
   });
 
   // Round 68 (the backlog-after-round-66 point 1): vitest.shared.ts imports the linking from worktree-links.ts, not
@@ -528,5 +550,42 @@ describe("the log check's reach (logReach, --log-reach)", () => {
     const moved = (p: string) => logCheckFileKeys(edited([p]));
     expect([...moved("tests/snapshots/examples.json").values()]).toEqual([...keys.values()]);
     expect([...moved("tests/snapshots/log-verdicts-pending.json").values()]).not.toEqual([...keys.values()]);
+  });
+});
+
+// Round 68 (the round-66-friction-tools report point 2): lint:changed reads the log check's reach before the commit.
+describe("a tree with the working tree's changes (treeWithDisk)", () => {
+  it("takes a changed file's content and text, an untracked file, a deleted one, and moves a changed folder's id", () => {
+    const dir = mkdtempSync(join(tmpdir(), "efsim-tree-disk-"));
+    try {
+      const g = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir, encoding: "utf8" });
+      g("init", "-q");
+      mkdirSync(join(dir, "packages/x"), { recursive: true });
+      mkdirSync(join(dir, "docs"));
+      writeFileSync(join(dir, "packages/x/a.ts"), "export const a = 1;\n");
+      writeFileSync(join(dir, "packages/x/gone.ts"), "export const g = 1;\n");
+      writeFileSync(join(dir, "docs/x.md"), "x\n");
+      mkdirSync(join(dir, "examples"));
+      writeFileSync(join(dir, "examples/e.json"), "{}\n");
+      g("add", ".");
+      g("commit", "-q", "-m", "c");
+      const head = treeAt("HEAD", dir);
+      expect(treeWithDisk(head, dir)).toBe(head);
+      writeFileSync(join(dir, "packages/x/a.ts"), "export const a = 2;\n");
+      writeFileSync(join(dir, "packages/x/new.ts"), "export const n = 1;\n");
+      rmSync(join(dir, "packages/x/gone.ts"));
+      writeFileSync(join(dir, "docs/x.md"), "y\n");
+      const t = treeWithDisk(head, dir);
+      expect(t.blobs.get("packages/x/a.ts")).toBe(g("hash-object", "packages/x/a.ts").trim());
+      expect(t.text("packages/x/a.ts")).toBe("export const a = 2;\n");
+      expect(t.text("packages/x/new.ts")).toBe("export const n = 1;\n");
+      expect(t.blobs.has("packages/x/gone.ts")).toBe(false);
+      expect(t.folders.get("docs")).not.toBe(head.folders.get("docs"));
+      // A changed file moves its top folder's id too, as a commit would (a closure's "scripts" literal reads it).
+      expect(t.folders.get("packages")).not.toBe(head.folders.get("packages"));
+      expect(t.folders.get("examples")).toBe(head.folders.get("examples"));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

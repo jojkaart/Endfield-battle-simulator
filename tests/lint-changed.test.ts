@@ -3,7 +3,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { budgetedTests, changedKitIds, closingLines, eslintSummary, journalNote, namesTests, typecheckTargets } from "../scripts/lint-changed.ts";
+import { budgetedTests, changedKitIds, closingLines, eslintSummary, journalNote, logReachLine, namesTests, typecheckTargets } from "../scripts/lint-changed.ts";
 import { missingJournal } from "../scripts/premerge.ts";
 import { namedTestsOf, textAt } from "../scripts/test-inputs.ts";
 import { importersOf, typeErrors } from "../scripts/typecheck-scratch.ts";
@@ -14,6 +14,15 @@ const ROOT = resolve(import.meta.dirname, "..");
 describe("lint:changed's kit chooses", () => {
   it("reads the ids of the changed operator and equipment kit files", () => {
     expect(changedKitIds(["packages/data/kits/operators/chr_0035_liino.json", "packages/data/kits/equipment/suit_agi01.json", "packages/data/kits/README.md", "packages/data/kits/operators/chr_9999_gone.json", "scripts/x.ts"])).toEqual(["chr_0035_liino", "suit_agi01"]);
+  });
+});
+
+// Round 68 (the round-66-friction-tools report point 2): a comment's cost showed only at the hand-back's --log-reach.
+describe("lint:changed's log reach line", () => {
+  it("says nothing where the pending logs' check reads the same inputs, and names the first files where it doesn't", () => {
+    expect(logReachLine({ same: true, reasons: [] }, "72f476854a")).toBeUndefined();
+    const reasons = ["closure a.ts", "closure b.ts", "closure c.ts", "closure d.ts", "shared e.json"];
+    expect(logReachLine({ same: false, reasons }, "72f476854a")).toBe("lint:changed: this branch reaches the pending logs' check (closure a.ts, closure b.ts, closure c.ts, closure d.ts, … 1 more): snapshots:update runs its pending step and premerge the logs suite (node scripts/test-inputs.ts --log-reach --since 72f476854; a comment alone reaches nothing)");
   });
 });
 

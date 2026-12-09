@@ -82,15 +82,21 @@
 //          whether a change reaches the pending logs' check (logCheckKey: tests/slow/logs-pending-*'s input keys,
 //          snapshots' outputs left out, the same at --since, default the merge base with main, and --at, default HEAD:
 //          commit first), and if so why (round 60, the round-59-rule-driver report point 3: a planning/ change paid
-//          snapshots' pending step); snapshots:update reads the same key to copy that step's files from a kept run
+//          snapshots' pending step); snapshots:update reads the same key to copy that step's files from a kept run,
+//          and where the inputs are the same it says whether such a run exists (snapshots.ts keptPending: its time
+//          and worktree, or "no kept run": the step runs). Round 68 (the round-66-friction-tools report points 1 and
+//          2): a .ts file of the closures enters by its code without comments (codeIds), so a comment-only change
+//          reaches nothing; lint:changed prints the reach of the branch, its uncommitted changes included
+//          (treeWithDisk)
 //        node scripts/test-inputs.ts --keys [--at <ref>] [--suite test|logs]   each test file's key (JSON lines)
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, appendFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
 import { REGISTRY_CHECKS } from "./registry-checks.ts";
 import { printHelp } from "./usage.ts";
 
@@ -577,8 +583,36 @@ function sharedLines(tree: Tree): string[] {
   return lines.sort();
 }
 
-/** Each test file's key at a tree. */
-export function inputKeys(tree: Tree, files: readonly string[], graph = new ImportGraph(tree), leftOut: readonly string[] = [], scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS, sharedOut: (path: string) => boolean = () => false): InputKey[] {
+/** A closure file's id in a key: its blob id (inputKeys' default). */
+export type ClosureId = (path: string) => string;
+
+/** A .ts file's code without comments → its id, by blob id (codeIds: both trees of a comparison share the unchanged files' work). */
+const CODE_IDS = new Map<string, string>();
+
+/**
+ * A closure file's id as the pending logs' check's key reads it (round 68, the round-66-friction-tools report point 2:
+ * two doc-comment lines in packages/logs/src/measuredrecords.ts made the branch's snapshots:update and premerge run the
+ * whole logs suite): a .ts file by its code printed without comments (BARE_PRINTER; a comment or a layout change keeps
+ * the id, any token's change moves it), any other file by its blob id. About a second for the check's 200 files.
+ * Only logCheckKey reads it: every other test file's key stays by blob, since a test may read a source's text (a
+ * header, a doc comment).
+ */
+export function codeIds(tree: Tree): ClosureId {
+  return (p) => {
+    const blob = tree.blobs.get(p);
+    if (blob === undefined || !p.endsWith(".ts")) return blob ?? "none";
+    let id = CODE_IDS.get(blob);
+    if (id === undefined) {
+      const code = BARE_PRINTER.printFile(ts.createSourceFile(p, tree.text(p), ts.ScriptTarget.Latest, false));
+      id = `code:${createHash("sha256").update(code).digest("hex").slice(0, 32)}`;
+      CODE_IDS.set(blob, id);
+    }
+    return id;
+  };
+}
+
+/** Each test file's key at a tree (`idOf`: a closure file's id, its blob's by default; logCheckKey's codeIds). */
+export function inputKeys(tree: Tree, files: readonly string[], graph = new ImportGraph(tree), leftOut: readonly string[] = [], scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS, sharedOut: (path: string) => boolean = () => false, idOf: ClosureId = (f) => graph.tree.blobs.get(f) ?? "none"): InputKey[] {
   const shared = sharedLines(tree).filter((l) => !sharedOut(l.slice(0, l.lastIndexOf(":"))));
   const md = [...tree.blobs].filter(([p]) => !p.includes("/") && p.endsWith(".md")).map(([p, id]) => `${p}:${id}`).sort();
   return files.map((file) => {
@@ -590,7 +624,7 @@ export function inputKeys(tree: Tree, files: readonly string[], graph = new Impo
     const snapshots = reads === "folder" ? undefined : reads;
     const h = createHash("sha256");
     h.update("test-inputs v1\n");
-    for (const f of closure) h.update(`${f}:${graph.tree.blobs.get(f) ?? "none"}\n`);
+    for (const f of closure) h.update(`${f}:${idOf(f)}\n`);
     for (const l of shared) h.update(`shared ${l}\n`);
     for (const d of folders) {
       if (d === SNAPSHOT_DIR && snapshots) for (const s of snapshots) h.update(`snapshot ${s}:${tree.blobOf(s)}\n`);
@@ -1004,11 +1038,12 @@ export const SNAPSHOT_OUTPUTS = ["tests/snapshots", "docs/accuracy.md", "tests/s
  * input keys (their import closures name by name through the barrels, so `@efsim/engine`'s re-export of planning/
  * reaches no log check that imports none of its names; the shared inputs; the folders they read), snapshots' own
  * outputs left out, hashed together. The same at two trees: nothing a change touched is read by the log check, as
- * far as premerge's per-file reuse sees (a path built at run time from pieces is what it can't see: --fresh).
+ * far as premerge's per-file reuse sees (a path built at run time from pieces is what it can't see: --fresh). A .ts
+ * file of the closures enters by its code without comments (codeIds, round 68): a comment-only change reaches nothing.
  */
 export function logCheckKey(tree: Tree, graph = new ImportGraph(tree)): { readonly key: string; readonly keys: readonly InputKey[] } {
-  const keys = inputKeys(tree, logCheckTests(tree), graph, SNAPSHOT_OUTPUTS, SOURCE_SCANS, notReadByLogCheck);
-  const h = createHash("sha256").update("log check v1\n");
+  const keys = inputKeys(tree, logCheckTests(tree), graph, SNAPSHOT_OUTPUTS, SOURCE_SCANS, notReadByLogCheck, codeIds(tree));
+  const h = createHash("sha256").update("log check v2\n");
   for (const k of keys) h.update(`${k.file} ${k.key}\n`);
   return { key: h.digest("hex").slice(0, 32), keys };
 }
@@ -1025,7 +1060,7 @@ export const notReadByLogCheck = (path: string) => path.endsWith(".md") || path.
  * `ka` and `kb` are the keys at `base` and `now` (inputKeys, or logCheckKey's); a file at one tree only is `new test
  * file` or `test file gone`. --log-reach and --changed --why print it.
  */
-export function keyReach(base: Tree, now: Tree, ka: readonly InputKey[], kb: readonly InputKey[], opts: { readonly sharedOut?: (path: string) => boolean } = {}): { readonly reasons: readonly string[]; readonly byFile: ReadonlyMap<string, readonly string[]> } {
+export function keyReach(base: Tree, now: Tree, ka: readonly InputKey[], kb: readonly InputKey[], opts: KeyReasonOptions = {}): { readonly reasons: readonly string[]; readonly byFile: ReadonlyMap<string, readonly string[]> } {
   const before = new Map(ka.map((k) => [k.file, k]));
   const byFile = new Map<string, string[]>();
   for (const k of kb) {
@@ -1037,11 +1072,54 @@ export function keyReach(base: Tree, now: Tree, ka: readonly InputKey[], kb: rea
   return { reasons: [...new Set([...byFile.values()].flat())].sort(), byFile };
 }
 
-/** --log-reach: whether the log check reads the same inputs at two trees (logCheckKey), and if not why (keyReach over the pending logs' test files; the shared inputs by path). */
-export function logReach(base: Tree, now: Tree): { readonly same: boolean; readonly reasons: readonly string[] } {
+/**
+ * --log-reach: whether the log check reads the same inputs at two trees (logCheckKey), and if not why (keyReach over
+ * the pending logs' test files; the shared inputs by path); `key` is `now`'s logCheckKey, a kept run's (snapshots.ts
+ * keptPending).
+ */
+export function logReach(base: Tree, now: Tree): { readonly same: boolean; readonly reasons: readonly string[]; readonly key: string } {
   const [a, b] = [logCheckKey(base), logCheckKey(now)];
-  if (a.key === b.key) return { same: true, reasons: [] };
-  return { same: false, reasons: keyReach(base, now, a.keys, b.keys, { sharedOut: notReadByLogCheck }).reasons };
+  if (a.key === b.key) return { same: true, reasons: [], key: b.key };
+  return { same: false, reasons: keyReach(base, now, a.keys, b.keys, { sharedOut: notReadByLogCheck, idOf: [codeIds(base), codeIds(now)] }).reasons, key: b.key };
+}
+
+/**
+ * `tree` with the working tree's changes over it (round 68, the round-66-friction-tools report point 2: lint:changed
+ * runs before the commit, and logReach reads trees): each file `git status` names changed or untracked under the
+ * paths a Tree lists by blob takes the id `git hash-object` gives its content (its text from the disk), a deleted one
+ * leaves; a change under a top folder (or tests/snapshots) moves that folder's id, as a commit would.
+ */
+export function treeWithDisk(tree: Tree, cwd = ROOT): Tree {
+  const lines = git(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--", ".", ...HOLDOUT_PATHSPECS], cwd).split("\0");
+  const paths: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i] as string;
+    if (l.length < 4) continue;
+    paths.push(l.slice(3));
+    if (/^[RC]/.test(l)) i++; // a rename's or copy's source follows
+  }
+  if (!paths.length) return tree;
+  const blobs = new Map(tree.blobs);
+  const folders = new Map(tree.folders);
+  const texts = new Map<string, string>();
+  const listed = (p: string) => !p.includes("/") || /^(packages|tests|scripts|data)\//.test(p);
+  const present = paths.filter((p) => existsSync(join(cwd, p)) && statSync(join(cwd, p)).isFile());
+  const ids = present.length ? git(["hash-object", "--", ...present], cwd).trim().split("\n") : [];
+  const idOf = new Map(present.map((p, i) => [p, ids[i] as string]));
+  const moved = new Map<string, string[]>();
+  for (const p of paths) {
+    const id = idOf.get(p);
+    const tops = p.includes("/") ? [p.split("/")[0] as string, ...(p.startsWith("tests/snapshots/") ? ["tests/snapshots"] : [])] : [];
+    for (const top of tops) if (folders.has(top)) moved.set(top, [...(moved.get(top) ?? []), `${p}:${id ?? "gone"}`]);
+    if (!listed(p)) continue;
+    if (id === undefined) blobs.delete(p);
+    else {
+      blobs.set(p, id);
+      if (p.endsWith(".ts")) texts.set(p, readFileSync(join(cwd, p), "utf8"));
+    }
+  }
+  for (const [d, ps] of moved) folders.set(d, `worktree:${createHash("sha256").update(`${folders.get(d)}\n${ps.sort().join("\n")}`).digest("hex").slice(0, 32)}`);
+  return { commit: `${tree.commit}+worktree`, blobs, folders, text: (p) => texts.get(p) ?? (blobs.get(p) === tree.blobs.get(p) ? tree.text(p) : ""), blobOf: (p) => blobs.get(p) ?? (idOf.has(p) ? (idOf.get(p) as string) : tree.blobOf(p)) };
 }
 
 /**
@@ -1077,21 +1155,43 @@ export function changedLines(byFile: ReadonlyMap<string, readonly string[]>, fil
   return out;
 }
 
-/** --log-reach's lines. */
-export function logReachLines(r: ReturnType<typeof logReach>, since: string, at: string): string[] {
-  if (r.same) return [`log reach: none: the pending logs' check reads the same inputs at ${at} as at ${since} (tests/slow/logs-pending-*: their closures name by name, the shared inputs, the folders they read; snapshots' outputs left out): snapshots:update copies their files from a kept run of these inputs, and premerge reuses a pass at their keys`];
-  return [`log reach: the change reaches the pending logs' check (${r.reasons.length} reason(s)): snapshots:update runs its pending step`, ...r.reasons.slice(0, 30).map((x) => `  ${x}`), ...(r.reasons.length > 30 ? [`  … ${r.reasons.length - 30} more`] : [])];
+/** A kept snapshots:update run of the pending logs' inputs, as --log-reach names it (snapshots.ts keptPending's). */
+export interface KeptPendingRun {
+  readonly at: number;
+  readonly worktree: string;
 }
 
 /**
- * Why two keys of a file differ: the closure files whose blob changed or that joined/left, the shared inputs by path
- * (`sharedOut`: those the keys leave out), the folders, tests/snapshots' files where the keys read it file by file
- * (`snapshot <path>`), and the scanned trees (`scan <prefix>`).
+ * --log-reach's lines. `kept`: the kept run of `r.key` (snapshots.ts keptPending), null where there is none, undefined
+ * where not looked up (round 68, the round-66-friction-tools report point 1: the line promised a copy, and
+ * snapshots:update ran the pending step, nine minutes of the lock, since no run of these inputs was kept).
  */
-export function keyReasons(a: InputKey, b: InputKey, ta: Tree, tb: Tree, opts: { readonly sharedOut?: (path: string) => boolean } = {}): string[] {
+export function logReachLines(r: ReturnType<typeof logReach>, since: string, at: string, kept?: KeptPendingRun | null): string[] {
+  const same = `log reach: none: the pending logs' check reads the same inputs at ${at} as at ${since} (tests/slow/logs-pending-*: their closures name by name, a .ts file by its code without comments, the shared inputs, the folders they read; snapshots' outputs left out)`;
+  if (r.same && kept) return [`${same}: snapshots:update copies their files from the kept run of ${new Date(kept.at).toISOString().slice(0, 16)} in ${kept.worktree}, and premerge reuses a pass at their keys where one exists`];
+  if (r.same && kept === null) return [`${same}: no kept run of these inputs (key ${r.key.slice(0, 12)}): snapshots:update runs the pending step (a snapshots:update at ${since} keeps one), and premerge reuses a pass at their keys where one exists`];
+  if (r.same) return [`${same}: snapshots:update copies their files from a kept run of these inputs where one exists, and premerge reuses a pass at their keys`];
+  return [`log reach: the change reaches the pending logs' check (${r.reasons.length} reason(s)): snapshots:update runs its pending step`, ...r.reasons.slice(0, 30).map((x) => `  ${x}`), ...(r.reasons.length > 30 ? [`  … ${r.reasons.length - 30} more`] : [])];
+}
+
+/** keyReach's and keyReasons' options. */
+export interface KeyReasonOptions {
+  /** The shared inputs the keys leave out, by path. */
+  readonly sharedOut?: (path: string) => boolean;
+  /** Each tree's closure file ids, as the keys read them (logCheckKey's codeIds); by blob otherwise. */
+  readonly idOf?: readonly [ClosureId, ClosureId];
+}
+
+/**
+ * Why two keys of a file differ: the closure files whose id changed (`idOf`, the blob by default) or that joined/left,
+ * the shared inputs by path (`sharedOut`: those the keys leave out), the folders, tests/snapshots' files where the keys
+ * read it file by file (`snapshot <path>`), and the scanned trees (`scan <prefix>`).
+ */
+export function keyReasons(a: InputKey, b: InputKey, ta: Tree, tb: Tree, opts: KeyReasonOptions = {}): string[] {
   const out: string[] = [];
   const all = new Set([...a.closure, ...b.closure]);
-  for (const f of all) if (ta.blobs.get(f) !== tb.blobs.get(f) || a.closure.includes(f) !== b.closure.includes(f)) out.push(`closure ${f}`);
+  const [ia, ib] = opts.idOf ?? [(f: string) => ta.blobs.get(f) ?? "none", (f: string) => tb.blobs.get(f) ?? "none"];
+  for (const f of all) if (ia(f) !== ib(f) || a.closure.includes(f) !== b.closure.includes(f)) out.push(`closure ${f}`);
   const shared = (t: Tree) => new Set(sharedLines(t).filter((l) => !(opts.sharedOut?.(l.slice(0, l.lastIndexOf(":"))) ?? false)));
   const [sa, sb] = [shared(ta), shared(tb)];
   for (const p of new Set([...sa].filter((l) => !sb.has(l)).concat([...sb].filter((l) => !sa.has(l))).map((l) => l.slice(0, l.lastIndexOf(":"))))) out.push(`shared ${p}`);
@@ -1262,7 +1362,10 @@ async function main(argv: readonly string[]): Promise<number> {
   if (argv.includes("--log-reach")) {
     const since = opt("since") ?? mainMergeBase();
     const at = opt("at") ?? "HEAD";
-    for (const l of logReachLines(logReach(treeAt(since), treeAt(at)), since.slice(0, 9), at)) process.stdout.write(l + "\n");
+    const r = logReach(treeAt(since), treeAt(at));
+    // Whether snapshots:update finds a kept run of these inputs (round 68): the same lookup it makes.
+    const kept = r.same ? ((await import("./snapshots.ts")).keptPending(r.key) ?? null) : undefined;
+    for (const l of logReachLines(r, since.slice(0, 9), at, kept)) process.stdout.write(l + "\n");
     return 0;
   }
   if (argv.includes("--keys")) {

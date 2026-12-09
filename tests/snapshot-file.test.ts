@@ -10,7 +10,7 @@ import { renameKeys } from "../scripts/snapshot-keys.ts";
 import { costKey, costOf, pendingCosts, rekeyed } from "../scripts/pending-costs.ts";
 import { testTitle } from "./slow/pending.ts";
 import type { VitestReport } from "../scripts/premerge.ts";
-import { keptPending, PENDING_STEP_FILES } from "../scripts/snapshots.ts";
+import { keptPending, PENDING_STEP_FILES, pendingStepWhy } from "../scripts/snapshots.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "efsim-snapshot-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -115,5 +115,16 @@ describe("snapshots: the pending logs' step from a kept run of the same inputs (
     expect(keptPending("R", runs, () => true)).toBeUndefined();
     expect(keptPending("P", join(dir, "none.jsonl"), () => true)).toBeUndefined();
     expect(PENDING_STEP_FILES).toEqual(["tests/snapshots/log-verdicts-pending.json", ["tests/snapshots/log-verdicts", "holdout.json"].join("-")]);
+  });
+
+  // Round 68 (the round-66-friction-tools report point 1): it ran the step for nine minutes, saying nothing.
+  it("says why the pending logs' step runs, and nothing where a kept run's files or the measure's are taken", () => {
+    const o = { costs: false, fromMeasure: false, fresh: false, key: "0123456789abcdef", kept: false };
+    expect(pendingStepWhy(o)).toBe("snapshots: the pending logs' step runs: no kept run read these inputs (key 0123456789ab; node scripts/test-inputs.ts --log-reach says the same)");
+    expect(pendingStepWhy({ ...o, kept: true })).toBeUndefined();
+    expect(pendingStepWhy({ ...o, fromMeasure: true })).toBeUndefined();
+    expect(pendingStepWhy({ ...o, key: undefined })).toMatch(/the tree's code isn't HEAD's \(commit it first\)/);
+    expect(pendingStepWhy({ ...o, fresh: true })).toBe("snapshots: the pending logs' step runs: --fresh");
+    expect(pendingStepWhy({ ...o, costs: true })).toBe("snapshots: the pending logs' step runs: --costs times it");
   });
 });
