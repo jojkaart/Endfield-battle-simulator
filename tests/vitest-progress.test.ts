@@ -1,8 +1,15 @@
 // scripts/vitest-progress.ts (round 44, the round-42-tools report point 3): a FAIL line names each failed test and its
 // error's first line, and the run ends with `EFSIM-DONE vitest pass|fail|interrupted <passed>/<files>`, so a
 // background run with this reporter alone is diagnosable and waited on like every other long job.
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { DiagRecord } from "../scripts/test-times.ts";
 import { failureLines, slowestNote, timedOutOnly, vitestDoneLine } from "../scripts/vitest-progress.ts";
+
+const ROOT = resolve(import.meta.dirname, "..");
 
 type Mod = Parameters<typeof failureLines>[0] & Parameters<typeof vitestDoneLine>[0][number];
 const mod = (state: string, tests: { name: string; message?: string }[] = [], errors: { message: string }[] = []): Mod =>
@@ -46,4 +53,27 @@ describe("the progress line's slowest test", () => {
     expect(slowestNote(timed(39, [["a > b", 30]]))).toBe("");
     expect(slowestNote(timed(50, []))).toBe("");
   });
+});
+
+// Round 68 (the round-66-log-views report point 3): a fake diagnostic() said workerId 1 and 2, and vitest 5's
+// workerId is one per file (its slot is concurrencyId): a real vitest child's diagnostics reach the assertions here.
+describe("the reporter in a real vitest run (EFSIM_TEST_DIAG)", () => {
+  it("writes a line per file, its slot within the workers, one run, the test counts", () => {
+    const dir = mkdtempSync(join(tmpdir(), "efsim-progress-"));
+    try {
+      writeFileSync(join(dir, "vitest.config.mjs"), 'export default { test: { include: ["*.test.mjs"], globals: true } };\n');
+      for (const [i, n] of [2, 1, 3, 1].entries()) writeFileSync(join(dir, `t${i}.test.mjs`), Array.from({ length: n }, (_, k) => `it("t${k}", () => { expect(${k}).toBe(${k}); });`).join("\n") + "\n");
+      const diag = join(dir, "diag.jsonl");
+      // The child's own environment: no times record of this run (EFSIM_TEST_TIMES), no outer vitest's ids.
+      const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("VITEST") && k !== "EFSIM_TEST_TIMES" && k !== "EFSIM_PROGRESS_DONE" && k !== "EFSIM_TEST_DIAG"));
+      const r = spawnSync("npx", ["vitest", "run", "--root", dir, "--config", join(dir, "vitest.config.mjs"), "--maxWorkers=2", `--reporter=${join(ROOT, "scripts/vitest-progress.ts")}`], { cwd: ROOT, encoding: "utf8", env: { ...env, EFSIM_TEST_DIAG: diag } });
+      expect(r.stdout, r.stderr).toMatch(/^EFSIM-DONE vitest pass 4\/4$/m);
+      const lines = readFileSync(diag, "utf8").trim().split("\n").map((l) => JSON.parse(l) as DiagRecord);
+      expect(lines.map((l) => [l.file, l.tests, l.passed]).sort()).toEqual([["t0.test.mjs", 2, 2], ["t1.test.mjs", 1, 1], ["t2.test.mjs", 3, 3], ["t3.test.mjs", 1, 1]]);
+      expect(lines.every((l) => l.slot !== undefined && l.slot >= 1 && l.slot <= 2), JSON.stringify(lines.map((l) => l.slot))).toBe(true);
+      expect(new Set(lines.map((l) => l.run)).size).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
 });
