@@ -134,6 +134,11 @@ export function createContext(raw: GameData, scenario: TimelineScenario): Timeli
   if (builds.size !== scenario.team.length) throw new EngineError("an operator appears twice in the team");
   for (const op of scenario.comboPriority ?? []) if (!builds.has(op)) throw new EngineError(`combo priority: ${op} isn't in the team`);
   if (new Set(scenario.comboPriority).size !== (scenario.comboPriority?.length ?? 0)) throw new EngineError("combo priority: an operator appears twice");
+  // advance.ts walks them in order and applies one only once a state's frame is past it (a state starts at frame 0).
+  (scenario.clockHolds ?? []).forEach((h, i, all) => {
+    if (!(h.frame >= 1 && h.frames >= 1 && Number.isInteger(h.frame) && Number.isInteger(h.frames))) throw new EngineError(`clock hold ${i}: frame and frames are whole frames, at least 1 (${h.frame}, ${h.frames})`);
+    if (i > 0 && h.frame < (all[i - 1] as { frame: number }).frame) throw new EngineError(`clock hold ${i}: the holds go in frame order (${h.frame} after ${(all[i - 1] as { frame: number }).frame})`);
+  });
   const panels = new Map(scenario.team.map((b) => [b.operator, computeStats(data, b)]));
   // A food buff lasts its duration from the fight's start; after it, the operator's panel is the one without it.
   const foodEnds = new Map(scenario.team.flatMap((b) => {

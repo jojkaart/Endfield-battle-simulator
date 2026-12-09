@@ -35,6 +35,12 @@ export function nextChangeAfter(ctx: TimelineContext, st: TimelineState, frame: 
   }
   if (w === frame + 1) return w;
   mark(nextEventAfter(st, frame));
+  // The scenario's next clock hold (TimelineScenario.clockHolds): the state's timers move there.
+  for (const h of ctx.scenario.clockHolds ?? []) {
+    if (h.frame <= frame) continue;
+    mark(h.frame);
+    break;
+  }
   for (const b of st.buffs) {
     mark(b.appliedAt);
     mark(b.expiresAt);

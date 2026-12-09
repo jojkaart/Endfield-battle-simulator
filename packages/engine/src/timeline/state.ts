@@ -61,6 +61,13 @@ export interface TimelineOptions {
   readonly assume?: Readonly<Record<string, string>>;
 }
 
+/** A clock hold timed from outside the fight (TimelineScenario.clockHolds): `frames` frames from `frame`, every clock or the world's. */
+export interface ClockHold {
+  readonly frame: number;
+  readonly frames: number;
+  readonly clocks: "all" | "world";
+}
+
 export interface TimelineScenario {
   readonly team: readonly Build[];
   readonly target: DamageTarget;
@@ -94,6 +101,15 @@ export interface TimelineScenario {
    * The log check's replay only (engine assumption enemy-away `absent`: a boss phase or a life's end), never a simulation.
    */
   readonly enemyAway?: readonly { readonly from: number; readonly to: number }[];
+  /**
+   * Clock holds timed from outside the fight (round 68, the round-67-world-hold report point 2): a simulation under a
+   * log's whole-game pauses or hidden holds (packages/logs unaided.ts), or a stage's scripted stop. Each holds `frames`
+   * frames from its `frame` (at least 1), in frame order: `clocks: "all"` every clock, the operators' too (clock.ts
+   * pauseHold), `"world"` the world's alone (holdWorld). advance.ts applies one when an advance reaches its frame,
+   * after what is due there and before a press there, so earliestStart's look-ahead and the rule driver's startsNow see
+   * it; a scenario field, no state field: a state has applied every hold up to its frame. No example sets it.
+   */
+  readonly clockHolds?: readonly ClockHold[];
   /**
    * A logged fight's crits (the log check's replay only; no scenario file sets it): a kit hit of `operator` with
    * `event` among its events landing at `frame` (±1) crits as the log says, whatever `options.crit` says, and its
