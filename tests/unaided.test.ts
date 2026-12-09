@@ -141,7 +141,7 @@ describe("unaided holds", () => {
 
   it("takes the fixture's pauses by default and the check's hidden holds with `hidden`, in frame order", () => {
     expect(unaidedHolds(fx, replay.replay, "none")).toEqual([]);
-    expect(unaidedHolds(fx, replay.replay, "pauses")).toEqual([{ frame: 570, frames: 109, kind: "pause" }]);
+    expect(unaidedHolds(fx, replay.replay, "pauses")).toEqual([{ frame: 570, frames: 109, kind: "pause", clocks: "all" }]);
     const hidden = unaidedHolds(fx, replay.replay, "hidden");
     expect(hidden.filter((h) => h.kind === "hidden").length).toBe(replay.replay.hiddenHolds?.holds.filter((h) => h.frames > 0).length);
     expect(hidden.map((h) => h.frame)).toEqual([...hidden.map((h) => h.frame)].sort((a, b) => a - b));

@@ -29,6 +29,7 @@ import { loggedEnemyHp, withCastBeforeLog } from "./replayrun.ts";
 import { enemyAwaySpans, engineCheck, killGaps, KILL_EDGE_MS, landingCheckValue, openingAway } from "./enginecheck.ts";
 import { frameOf } from "./castassembly.ts";
 import { BIAS_KINDS, biasKindOf, type BiasKind } from "./bias.ts";
+import { logClockHolds, type LogClockHold } from "./replaysteps.ts";
 import { openerWords, stretchAt } from "./windowhistory.ts";
 import { landedHits } from "@efsim/engine/core";
 
@@ -71,13 +72,10 @@ export interface UnaidedPress {
 /**
  * A clock hold the unaided run applies (round 67): one of the log's whole-game pauses (LogFixture.pauses, every clock
  * held, the operators' too: engine pauseHold) or one of the log check's hidden holds (BuffReplay.hiddenHolds, the
- * world's clock alone: engine holdWorld), at a frame of the log's.
+ * world's clock alone: engine holdWorld), at a frame of the log's: replaysteps.ts logClockHolds' entries of those
+ * kinds (round 68; a break's hold the simulation's own Stagger makes).
  */
-export interface UnaidedHold {
-  readonly frame: number;
-  readonly frames: number;
-  readonly kind: "pause" | "hidden";
-}
+export type UnaidedHold = LogClockHold & { readonly kind: "pause" | "hidden" };
 
 /**
  * Which of the log's clock holds the unaided run applies (unaidedRun `holds`): `none`; `pauses`, the fixture's
@@ -92,9 +90,8 @@ export const UNAIDED_HOLDS: readonly UnaidedHolds[] = ["none", "pauses", "hidden
 
 /** The holds a fight's unaided run applies under `holds`, in frame order (UnaidedHold). */
 export function unaidedHolds(fx: Pick<LogFixture, "pauses">, replay: Pick<LogBuffReplay["replay"], "hiddenHolds">, holds: UnaidedHolds): UnaidedHold[] {
-  const pauses = holds === "none" ? [] : (fx.pauses ?? []).map((p) => ({ frame: frameOf(p.at), frames: frameOf(p.ms), kind: "pause" as const }));
-  const hidden = holds === "hidden" ? (replay.hiddenHolds?.holds ?? []).map((h) => ({ frame: h.frame, frames: h.frames, kind: "hidden" as const })) : [];
-  return [...pauses, ...hidden].filter((h) => h.frames > 0).sort((a, b) => a.frame - b.frame);
+  const kinds = new Set<LogClockHold["kind"]>(holds === "none" ? [] : holds === "pauses" ? ["pause"] : ["pause", "hidden"]);
+  return logClockHolds(fx, { hidden: replay.hiddenHolds?.holds ?? [] }).filter((h): h is UnaidedHold => kinds.has(h.kind) && h.frames > 0);
 }
 
 /** The holds of each context's run (unaidedRun sets them; stepTo reads them): the main path's advances apply them. */
@@ -104,7 +101,9 @@ const runHolds = new WeakMap<TimelineContext, readonly UnaidedHold[]>();
  * The state advanced to `frame` through the run's holds (runHolds) after its frame and up to `frame`, each applied at
  * its frame before what starts there (as the replay's steps rank a hold before a cast: replaysteps.ts stepRank). A
  * judge's look-ahead (earliestStart, gateAt) doesn't see a hold past the state's frame: a hold only lengthens the
- * world's timers, so a start it found stays open after it.
+ * world's timers, so a start it found stays open after it. Round 68 (the round-67-world-hold report points 1 and 2): the
+ * holds are logClockHolds' entries, in the shape of a TimelineScenario clock hold ({frame, frames, clocks}); once the
+ * engine's scenario takes them (round 68 B's `clockHolds`), unaidedScenario passes them there and this goes.
  */
 function stepTo(ctx: TimelineContext, st: TimelineState, frame: number): TimelineState {
   const holds = runHolds.get(ctx);

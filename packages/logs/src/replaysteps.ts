@@ -222,6 +222,39 @@ export function runEventStep(ctx: TimelineContext, st: TimelineState, e: ReplayE
 }
 
 /**
+ * One clock hold a log's check applies at a frame of the log's (logClockHolds): a whole-game pause (`pause`,
+ * LogFixture.pauses: every clock held, the operators' own too, engine pauseHold), a placed hidden hold (`hidden`,
+ * holds.ts PlacedHolds: the world's clock alone, engine holdWorld) or the hold at a Stagger break the log stamped inside
+ * it, placed before the break's ms (`break`, holds.ts breakHoldStarts: engine breakHold, its frames break-hold's).
+ * `clocks`: which clocks it holds (a TimelineScenario clock hold's shape: {frame, frames, clocks}).
+ */
+export interface LogClockHold {
+  readonly kind: "pause" | "hidden" | "break";
+  readonly frame: number;
+  readonly frames: number;
+  readonly clocks: "all" | "world";
+}
+
+/** The order of a hold kind's steps at one frame (the replay's steps took pauses, hidden holds, break holds in that order). */
+const HOLD_ORDER: Readonly<Record<LogClockHold["kind"], number>> = { pause: 0, hidden: 1, break: 2 };
+
+/**
+ * Every clock hold a fight's check applies, in frame order (a pause first at one frame, then a hidden hold, then a
+ * break's; LogClockHold), the one source of "the log's clocks" (round 68, the round-67-world-hold report point 1: the
+ * replay's steps and the unaided run had each collected them by hand): the fixture's pauses, and from the replay the
+ * placed hidden holds (`hidden`: a pass's worldHolds, or BuffReplay.hiddenHolds.holds) and the break holds placed
+ * before their ms (`breaks`: breakHoldStarts' entries, those whose hold starts at the break left out: the engine holds
+ * there itself, TimelineScenario.loggedBreaks; `breakFrames`: break-hold's frames, engine breakHoldFrames).
+ */
+export function logClockHolds(fx: Pick<LogFixture, "pauses">, from: { readonly hidden?: readonly { readonly frame: number; readonly frames: number }[]; readonly breaks?: readonly { readonly at: number; readonly from: number }[]; readonly breakFrames?: number } = {}): LogClockHold[] {
+  return [
+    ...(fx.pauses ?? []).map((p): LogClockHold => ({ kind: "pause", frame: frameOf(p.at), frames: frameOf(p.ms), clocks: "all" })),
+    ...(from.hidden ?? []).map((h): LogClockHold => ({ kind: "hidden", frame: h.frame, frames: h.frames, clocks: "world" })),
+    ...(from.breaks ?? []).filter((b) => b.from !== b.at).map((b): LogClockHold => ({ kind: "break", frame: b.from, frames: from.breakFrames ?? 0, clocks: "all" })),
+  ].sort((a, b) => a.frame - b.frame || HOLD_ORDER[a.kind] - HOLD_ORDER[b.kind]);
+}
+
+/**
  * The order of steps at one frame: the log's Stagger recoveries first (the bar is full for that frame's hits), a hidden
  * hold before the casts (what's due after it is held), a cast before a sample at its frame (its frame-0 hits land
  * first); the log's Stagger end before its bar (the bar is the hit's), and its Stagger after it.
@@ -231,18 +264,16 @@ export function stepRank(s: ReplayStep): number {
 }
 
 /**
- * Every step of one replay in frame order (stepRank at one frame): the log's Stagger, the holds (the hidden ones; the
- * breaks' placed before their ms, `breakHolds`), the casts (not those before the log), the log-driven events (`events`:
- * the deaths of several targets' ones, targets.ts targetDeaths; deathEvent), the log's pauses (`pauses`,
- * LogFixture.pauses) and the samples.
+ * Every step of one replay in frame order (stepRank at one frame): the log's Stagger, the clock holds (`holds`,
+ * logClockHolds: the log's pauses, the hidden holds, the breaks' placed before their ms), the casts (not those before
+ * the log), the log-driven events (`events`: the deaths of several targets' ones, targets.ts targetDeaths; deathEvent)
+ * and the samples.
  */
-export function replaySteps(logged: LoggedStagger, worldHolds: readonly { readonly frame: number; readonly frames: number }[], casts: readonly ReplayedCast[], sampleFrames: readonly number[], breakHolds: readonly number[] = [], events: readonly { readonly frame: number; readonly event: ReplayEventStep }[] = [], pauses: readonly { readonly frame: number; readonly frames: number }[] = []): ReplayStep[] {
+export function replaySteps(logged: LoggedStagger, holds: readonly LogClockHold[], casts: readonly ReplayedCast[], sampleFrames: readonly number[], events: readonly { readonly frame: number; readonly event: ReplayEventStep }[] = []): ReplayStep[] {
   return [
     ...events.map((d) => ({ frame: d.frame, cast: null, recover: false, event: d.event })),
-    ...pauses.map((p) => ({ frame: p.frame, cast: null, recover: false, pause: p.frames })),
     ...logged.recoveries.map((frame) => ({ frame, cast: null, recover: true })),
-    ...worldHolds.map((h) => ({ frame: h.frame, cast: null, recover: false, hold: h.frames })),
-    ...breakHolds.map((frame) => ({ frame, cast: null, recover: false, breakHold: true as const })),
+    ...holds.map((h): ReplayStep => (h.kind === "pause" ? { frame: h.frame, cast: null, recover: false, pause: h.frames } : h.kind === "hidden" ? { frame: h.frame, cast: null, recover: false, hold: h.frames } : { frame: h.frame, cast: null, recover: false, breakHold: true })),
     ...logged.poiseBars.map((g) => ({ frame: g.frame, cast: null, recover: false, bar: g.bar, calm: g.calm })),
     ...logged.staggerState.map((g) => ({ ...g, cast: null, recover: false })),
     ...casts.filter((c) => !c.beforeLog).map((c) => ({ frame: Math.max(0, frameOf(c.start)), cast: c, recover: false })),

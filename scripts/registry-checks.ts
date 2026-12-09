@@ -127,6 +127,13 @@ export const REGISTRY_CHECKS: readonly RegistryCheck[] = [
     test: "tests/cast-event-readers.test.ts",
     names: ".",
   },
+  // Round 68 (the round-67-world-hold report point 1): a fixture's pauses read only by replaysteps.ts logClockHolds.
+  {
+    files: ["packages/engine/src/", "packages/logs/src/", "packages/data/src/", "packages/cli/src/"],
+    test: "tests/clock-holds.test.ts",
+    names: "pauses have one reader",
+    scan: true,
+  },
   {
     files: ["packages/engine/src/", "packages/logs/src/", "packages/data/src/", "packages/cli/src/"],
     test: "tests/enemy-readers.test.ts",
