@@ -531,6 +531,9 @@ describe("measure's options before the queue (round 13, damage-factors report po
     expect(await readingsProblem({ assume: ["stagger-holds=combos"], variant: ["hidden-holds=none,enemy-away=counted"] })).toBeNull();
     expect(await readingsProblem({ assume: ["no-such=x"], variant: [] })).toMatch(/no assumption no-such/);
     expect(await readingsProblem({ assume: [], variant: ["stagger-holds=nope"] })).toMatch(/stagger-holds has no reading nope \(none, combos/);
+    // A timer reading's free value inside its numeric range is a reading (EngineAssumption.numeric, round 68).
+    expect(await readingsProblem({ assume: ["teammate-pause=5.2s"], variant: ["teammate-start=2s"] })).toBeNull();
+    expect(await readingsProblem({ assume: ["teammate-pause=40s"], variant: [] })).toMatch(/teammate-pause has no reading 40s \(.*any 0s–12s\)/);
   });
 
   it("prints the header's usage for --help", () => {

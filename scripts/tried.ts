@@ -75,6 +75,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import { fileURLToPath } from "node:url";
 import { atCommit, removeAtCommit } from "./at-commit.ts";
 import { editsDiff } from "./edit.ts";
+import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
 import { editAll, parseEditSpec, textDiff } from "./kit-edit.ts";
 import { combinedPatch, parseSet } from "./set-constants.ts";
 import { headerUsage, printSubcommandHelp } from "./usage.ts";
@@ -293,7 +294,7 @@ export function refreshTried(file: string, ref = "HEAD", root = ROOT): { readonl
     if (apply.status !== 0 && !unmerged.length) return { text: null, conflicts: [], note: apply.stderr.trim().split("\n").slice(0, 2).join("; ") || "git apply failed" };
     if (unmerged.length) return { text: null, conflicts: unmerged, note: "hunks that don't merge: refresh them by hand" };
     // The applied change against the ref (git apply -3 stages what it merged), the patch file itself left out.
-    const out = git(["diff", "HEAD", "--", ".", ":!.tried-refresh.diff"], dir).stdout;
+    const out = git(["diff", "HEAD", "--", ".", ":!.tried-refresh.diff", ...HOLDOUT_PATHSPECS], dir).stdout;
     // Its Base line names the ref it now applies to (round 25); a header without one keeps its text.
     const commit = git(["rev-parse", "HEAD"], dir).stdout.trim();
     const based = triedBase(`${header}\ndiff --git a/x b/x\n`) !== undefined ? header.replace(/^Base: [0-9a-f]{7,40}[ \t]*$/m, `Base: ${commit}`) : header;
@@ -346,7 +347,7 @@ export function withoutEntry(readme: string, name: string): { readonly text: str
 }
 
 /** The pathspecs `adopt` searches for a diff's other mentions: everything tracked but history and the hold-outs. */
-export const ADOPT_MENTION_PATHS = [".", ":!docs/journal", ":!docs/journal.md", ":!docs/tried/README.md", ":!fixtures/holdout", ":!tests/snapshots/log-verdicts-holdout.json", ":!tests/slow/pending-costs.json"] as const;
+export const ADOPT_MENTION_PATHS = [".", ":!docs/journal", ":!docs/journal.md", ":!docs/tried/README.md", ...HOLDOUT_PATHSPECS] as const;
 
 /**
  * `tried.ts adopt`: whether the diff's hunks are in the working tree (git apply --reverse --check), then (unless

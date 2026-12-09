@@ -115,7 +115,8 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   docs/open-problems.md cites ("…" below, above, in "…") opens a
   heading or bold item there (check-links.ts danglingNames, round 64).
 - A module split is a move: `node scripts/split-module.ts <file.ts> --to
-  <new.ts>=<name>,… [--dry-run]` (<new.ts> another folder's too,
+  <new.ts>=<name>,… [--dry-run]` (<new.ts> relative to the source's
+  folder, one written from the root read so and said, round 68; another folder's too,
   `../timeline/statekey.ts`, `--via <barrel.ts>`: the original and its
   folder's importers read the moved names through the barrel, planning's
   ../core.ts; round 58) (`--copy <name>,…`: a helper the moved
@@ -338,8 +339,9 @@ the lock: every test file's functions, CPU ×1.40)), name by
 name through the barrels, the source-scan tests (fixture-data,
 assumption-readers, doc-links) by the trees they scan, and `--chain <test> <source>`: the import path that brings a source into a
 test's closure, and --related's "reaches all" line names it for a
-changed file every test reaches (round 66: scripts/usage.ts, through
-vitest.shared.ts and setup-worktree.ts); `--changed
+changed file every test reaches (round 66; round 68 cut the one every
+test had, scripts/usage.ts: vitest.shared.ts imports
+scripts/worktree-links.ts, not the setup-worktree.ts command); `--changed
 <a> <b>` names the test files
 premerge at b runs again after a pass at a (`--why`: each file's
 reasons, test-inputs.ts keyReach; a key reads tests/snapshots as the
@@ -352,7 +354,10 @@ logs' check reads the same inputs (a planning/, CLI, example or doc
 change; premerge reuses those test files' passes at the same narrow key,
 test-inputs.ts logCheckFileKeys), `--fresh` regenerates; `--log-reach
 [--since <ref>]`: whether a change reaches the pending logs' check, and
-by which files), and `npm run
+by which files, a .ts file by its code without comments (test-inputs.ts
+codeIds: a comment alone reaches nothing), and whether snapshots:update
+finds a kept run of its inputs (it says why it runs that step); round
+68), and `npm run
 lint:changed` (ESLint on the files changed since `main`, seconds, its
 last line `EFSIM-DONE lint-changed pass|fail` after a `FAIL:` line per
 failed step, the
@@ -360,15 +365,20 @@ typecheck of the changed files and their direct importers when the
 whole one doesn't run, the test files naming a declaration a changed
 script or package changed (test-inputs.ts namedTestsOf: by its code
 uses, comments and prose left out; a name more than eight files use
-without importing it, "too common", by its importers) within 30 s of
-their premerge times, the rest named (`--named-budget <s>`, 0 names
-them only), the source-scan registry's text match on each changed test
+without importing it, "too common", by its importers, `--related
+--named` too) within 30 s of their premerge times, a changed source's
+own test file (tests/<base>.test.ts) beside that budget, the rest named
+(`--named-budget <s>`, 0 names them only), a line at its start when the
+branch, its uncommitted changes included, reaches the pending logs'
+check (round 68), the source-scan registry's text match on each changed test
 file, a note when the branch changes code and adds no journal entry,
 `smoke --examples` for a changed kit file, the
 source-scan tests by the folders they scan (registry-checks.ts
-REGISTRY_CHECKS: a new test that scans a packages/ folder registers
-there, tests/test-inputs.test.ts fails otherwise; premerge's reuse reads
-the same list), and the
+REGISTRY_CHECKS, or a `// scans: <tree>/` line among the test file's
+header comments, registry-checks.ts headerScans, round 68: a new test
+that scans a packages/ or scripts/ folder registers one way,
+tests/test-inputs.test.ts fails otherwise; premerge's reuse reads both),
+and the
 assumption registries' tests when a registry changed
 (tests/engine-assumptions.test.ts for a kit file,
 docs/design/assumptions.md or a test file it cites), holdout-blindness
@@ -1552,7 +1562,9 @@ tests/slow/pending-costs.json keys a hold-out by a hash,
 but its git history names hold-outs: never `git diff`, `show` or `log
 -p` over it, which the bash guard refuses before its rekeying); `npm
 run merge` and premerge print hold-out paths as a
-count only. A branch's hold-out reach before a merge: `node
+count only. A script's git grep, status, diff, log, ls-files or show
+over "." spreads scripts/holdout-paths.ts HOLDOUT_PATHSPECS after it
+(tests/holdout-paths.test.ts; round 68). A branch's hold-out reach before a merge: `node
 scripts/runstate.ts --holdout-reach <branch>` (counts only). A tool's
 hold-out output is aggregates only: never a
 hold-out's change split by cast, skill, operator or rule kind, hashed or

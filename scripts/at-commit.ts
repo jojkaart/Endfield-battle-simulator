@@ -50,7 +50,7 @@ import { fileURLToPath } from "node:url";
 import { parseRegistry, type Pins } from "../packages/data/src/versions.ts";
 import { ensurePins, gitlinkPins, SUBMODULES } from "./fetch-data.ts";
 import { setsPatchFile } from "./set-constants.ts";
-import { setupWorktree } from "./setup-worktree.ts";
+import { setupWorktree } from "./worktree-links.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");

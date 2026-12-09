@@ -35,8 +35,13 @@
 // match (test-inputs.ts unregisteredScan), a fail with the lines to change. Round 64 (the round-62-measure-reach report
 // point 1): the test files naming a declaration the changed scripts and packages changed (test-inputs.ts namedTestsOf,
 // what `--related <files> --named` names) run, the quickest first, within NAMED_BUDGET_S of their premerge times
-// (test-times.ts); the rest are named, to run before premerge. Round 64 (the round-62-rules-lock report point 3): a
-// branch that changes code and adds no journal entry gets a note (premerge.ts missingJournal), not a failure.
+// (test-times.ts); the rest are named, to run before premerge (a changed source's own test file, tests/<base>.test.ts,
+// runs first and past the budget too, said so: round 68, the round-66-tests-reach report point 2). Round 64 (the round-62-rules-lock report point 3): a
+// branch that changes code and adds no journal entry gets a note (premerge.ts missingJournal), not a failure. Round 68
+// (the round-66-friction-tools report point 2: two doc-comment lines in a packages/logs module showed their cost, the
+// whole logs suite in snapshots:update and premerge, only at the hand-back's `--log-reach`): right after ESLint, a
+// line when the branch, its uncommitted changes included, reaches the pending logs' check (test-inputs.ts logReach
+// over treeWithDisk; a .ts file by its code without comments, so a comment alone reaches nothing).
 //
 // Usage: npm run lint:changed [-- <base-ref>] [--named-budget <s>]   (exit code: ESLint's, else the registry tests'; 0
 //                                                  when nothing changed; the last line EFSIM-DONE lint-changed
@@ -52,7 +57,7 @@ import { doneLine } from "./done-line.ts";
 import { kitApplierReport } from "./kit-appliers.ts";
 import { missingJournal } from "./premerge.ts";
 import { registryChecks } from "./registry-checks.ts";
-import { namedTestsOf, tooCommonLine, unregisteredScan } from "./test-inputs.ts";
+import { logReach, namedTestsOf, tooCommonLine, treeAt, treeWithDisk, unregisteredScan } from "./test-inputs.ts";
 import { latestTimes, readTimes, timesFile } from "./test-times.ts";
 import { importersOf, projectConfig, typeErrors } from "./typecheck-scratch.ts";
 import { printHelp } from "./usage.ts";
@@ -151,6 +156,16 @@ export function eslintSummary(text: string, root = ROOT): string | undefined {
   return `${errors.length} error${errors.length === 1 ? "" : "s"}: ${errors.slice(0, 3).join(", ")}${errors.length > 3 ? `, … ${errors.length - 3} more` : ""}`;
 }
 
+/**
+ * The line for a branch that reaches the pending logs' check (logReach's reasons since `since`), or undefined: the
+ * files that reach it first, and what that costs.
+ */
+export function logReachLine(r: { readonly same: boolean; readonly reasons: readonly string[] }, since: string): string | undefined {
+  if (r.same) return undefined;
+  const shown = r.reasons.slice(0, 4).join(", ");
+  return `lint:changed: this branch reaches the pending logs' check (${shown}${r.reasons.length > 4 ? `, … ${r.reasons.length - 4} more` : ""}): snapshots:update runs its pending step and premerge the logs suite (node scripts/test-inputs.ts --log-reach --since ${since.slice(0, 9)}; a comment alone reaches nothing)`;
+}
+
 /** Whether a changed file is a test file tests/test-inputs.test.ts's registry check reads (tests/**\/*.test.ts). */
 export const isTestFile = (f: string) => /^tests\/.*\.test\.ts$/.test(f);
 
@@ -163,23 +178,43 @@ export const UNTIMED_S = 10;
 export const namesTests = (f: string) => /^(?:scripts|packages)\/.*\.ts$/.test(f) && !/\.test\.ts$/.test(f) && !f.includes("/test/");
 
 /**
- * The named test files lint:changed runs within `budgetS` of their recorded premerge times (`times`: file → seconds,
- * UNTIMED_S where none), the quickest first; the rest with why: the logs suite's, or past the budget.
+ * Whether test file `test` is a changed source's own (round 68, the round-66-tests-reach report point 2): named after
+ * its base name, `tests/<base>.test.ts` or `tests/<base>-<more>.test.ts`.
  */
-export function budgetedTests(named: readonly string[], times: ReadonlyMap<string, number>, budgetS: number): { readonly run: readonly string[]; readonly left: readonly { readonly file: string; readonly why: string }[] } {
+export function ownTest(test: string, sources: readonly string[]): boolean {
+  return sources.some((s) => {
+    const base = s.slice(s.lastIndexOf("/") + 1).replace(/\.ts$/, "");
+    return test === `tests/${base}.test.ts` || (test.startsWith(`tests/${base}-`) && test.endsWith(".test.ts"));
+  });
+}
+
+/**
+ * The named test files lint:changed runs within `budgetS` of their recorded premerge times (`times`: file → seconds,
+ * UNTIMED_S where none), the quickest first; the rest with why: the logs suite's, or past the budget. A changed
+ * source's own test file (ownTest over `sources`) runs beside the budget, whatever its time (`own`; round 68,
+ * the round-66-tests-reach report point 2: every commit to test-inputs.ts left tests/test-inputs.test.ts, ~17 s, out).
+ */
+export function budgetedTests(named: readonly string[], times: ReadonlyMap<string, number>, budgetS: number, sources: readonly string[] = []): { readonly run: readonly string[]; readonly left: readonly { readonly file: string; readonly why: string }[]; readonly own: readonly string[] } {
   const left: { file: string; why: string }[] = [];
   const run: string[] = [];
+  const own: string[] = [];
   let used = 0;
   const est = (f: string) => times.get(f) ?? UNTIMED_S;
-  for (const f of [...named].sort((a, b) => est(a) - est(b) || a.localeCompare(b))) {
+  const isOwn = (f: string) => ownTest(f, sources);
+  for (const f of [...named].sort((a, b) => Number(isOwn(b)) - Number(isOwn(a)) || est(a) - est(b) || a.localeCompare(b))) {
     if (f.startsWith("tests/slow/")) left.push({ file: f, why: "the logs suite" });
+    else if (isOwn(f)) {
+      // Beside the budget: the quick named files still fill it.
+      own.push(f);
+      run.push(f);
+    }
     else if (used + est(f) > budgetS) left.push({ file: f, why: `~${Math.round(est(f))} s, past the ${budgetS} s budget` });
     else {
       run.push(f);
       used += est(f);
     }
   }
-  return { run, left };
+  return { run, left, own };
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -194,6 +229,16 @@ async function main(argv: string[]): Promise<number> {
   const lint = lintMain(base);
   if (lint.status !== 0) failed.push({ step: "eslint", ...(lint.detail ? { detail: lint.detail } : {}) });
   const changed = changedAny(base);
+  // Round 68 (the round-66-friction-tools report point 2): the pending logs' check's reach, a note at the start.
+  if (changed.length) {
+    const since = git("merge-base", base, "HEAD").trim();
+    try {
+      const line = logReachLine(logReach(treeAt(since), treeWithDisk(treeAt("HEAD"))), since);
+      if (line) process.stdout.write(`${line}\n`);
+    } catch (e) {
+      process.stdout.write(`lint:changed: the pending logs' check's reach not read (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+    }
+  }
   const checks = registryChecks(changed, addedFiles(base), (f) => linesAdded(base, f), (f) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : undefined));
   let status = lint.status;
   // Round 64 (the round-62-guards-paperwork report point 2): the source-scan registry's text match on each changed test
@@ -245,8 +290,9 @@ async function main(argv: string[]): Promise<number> {
     const todo = named.filter((t) => !wholeRun.has(t));
     if (todo.length) {
       const times = new Map(latestTimes(readTimes(timesFile()), "test", "files").map((t) => [t.name, t.s]));
-      const { run, left } = budgetedTests(todo, times, budgetS);
-      process.stdout.write(`lint:changed: ${todo.length} test file(s) name a declaration the changed scripts and packages changed since ${since.slice(0, 9)} (${names.slice(0, 8).join(", ")}${names.length > 8 ? `, … ${names.length - 8} more` : ""}; node scripts/test-inputs.ts --related <files> --named)${run.length ? `: running ${run.length} within the ${budgetS} s budget of their premerge times` : ""}\n`);
+      const { run, left, own } = budgetedTests(todo, times, budgetS, sources);
+      const ownWords = own.length ? `, and ${own.map((f) => `${f} (its own test, ~${Math.round(times.get(f) ?? UNTIMED_S)} s)`).join(", ")} beside it` : "";
+      process.stdout.write(`lint:changed: ${todo.length} test file(s) name a declaration the changed scripts and packages changed since ${since.slice(0, 9)} (${names.slice(0, 8).join(", ")}${names.length > 8 ? `, … ${names.length - 8} more` : ""}; node scripts/test-inputs.ts --related <files> --named)${run.length ? `: running ${run.length - own.length} within the ${budgetS} s budget of their premerge times${ownWords}` : ""}\n`);
       if (left.length) process.stdout.write(`lint:changed: not run here, run before premerge: ${left.map((l) => `${l.file} (${l.why})`).join(", ")}\n`);
       if (run.length) {
         const r = spawnSync("npx", ["vitest", "run", ...run], { cwd: ROOT, stdio: "inherit" });

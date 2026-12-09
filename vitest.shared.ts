@@ -1,7 +1,7 @@
 // What both vitest configs share: tests import this checkout's own @efsim packages, also in a git worktree.
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { setupWorktree } from "./scripts/setup-worktree.ts";
+import { setupWorktree } from "./scripts/worktree-links.ts";
 
 const root = dirname(fileURLToPath(import.meta.url));
 

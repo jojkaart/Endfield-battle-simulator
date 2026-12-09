@@ -30,6 +30,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
 import { pruneUnused } from "./prune-unused.ts";
 import { registryChecks } from "./registry-checks.ts";
 import { inSmoke, SMOKE_SLOW } from "./smoke.ts";
@@ -197,7 +198,7 @@ export interface Citation {
 }
 
 /** Where a citation of a moved test file is history or data, not a registry: never searched. */
-export const CITATION_SKIPS = [":!docs/journal", ":!docs/journal.md", ":!docs/friction", ":!docs/friction-done", ":!docs/tried", ":!fixtures", ":!tests/snapshots", ":!tests/slow/pending-costs.json", ":!*holdout*"] as const;
+export const CITATION_SKIPS = [":!docs/journal", ":!docs/journal.md", ":!docs/friction", ":!docs/friction-done", ":!docs/tried", ":!fixtures", ":!tests/snapshots", ":!*holdout*", ...HOLDOUT_PATHSPECS] as const;
 
 /**
  * The lines citing `src` (a repository path) by its file name outside it and `others`, from `grepLines` (`git grep -n`'s

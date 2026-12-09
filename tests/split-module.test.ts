@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { dirtyAgainstHead, dirtyRefusal, reexportLines, rewriteCitations, rewriteImporter, specBetween, splitPlan, statementTexts, viaLines } from "../scripts/split-module.ts";
+import { dirtyAgainstHead, dirtyRefusal, reexportLines, rewriteCitations, rewriteImporter, specBetween, splitPlan, statementTexts, toTarget, viaLines } from "../scripts/split-module.ts";
 
 const SOURCE = [
   "// The replay.",
@@ -151,6 +151,27 @@ describe("split-module --reexport (round 24)", () => {
       'export { shownCrits } from "./replaycrits.ts";',
       'export type { Crit } from "./replaycrits.ts";',
     ]);
+  });
+});
+
+// Round 68 (the round-66-tests-reach report point 4): `--to scripts/x.ts` for a scripts/ source said only "no folder
+// scripts/scripts".
+describe("split-module's --to path (toTarget)", () => {
+  const folders = new Set(["", "scripts", "scripts/probes", "packages/engine/src/timeline", "packages/engine/src/planning"]);
+  const exists = (d: string) => folders.has(d);
+  it("reads a path relative to the source's folder as it is", () => {
+    expect(toTarget("scripts/lint-changed.ts", "registry-checks.ts", exists)).toEqual({ to: "registry-checks.ts" });
+    expect(toTarget("packages/engine/src/planning/policy.ts", "../timeline/statekey.ts", exists)).toEqual({ to: "../timeline/statekey.ts" });
+  });
+
+  it("takes a path from the repository's root that starts with the source's folder, and says so", () => {
+    const t = toTarget("scripts/lint-changed.ts", "scripts/registry-checks.ts", exists);
+    expect(t).toEqual({ to: "registry-checks.ts", note: "split-module: --to scripts/registry-checks.ts read from the repository root (it names the new file relative to scripts/: --to registry-checks.ts)" });
+    expect(toTarget("scripts/lint-changed.ts", "scripts/probes/x.ts", exists)).toMatchObject({ to: "probes/x.ts" });
+  });
+
+  it("names the rule where the folder is nowhere", () => {
+    expect(toTarget("scripts/lint-changed.ts", "nowhere/x.ts", exists)).toEqual({ error: "split-module: no folder scripts/nowhere: --to names the new file relative to the source's folder (scripts/), in a folder that exists (another folder's file: --to ../<folder>/<file>.ts)" });
   });
 });
 
