@@ -1,0 +1,30 @@
+controlled combo unqueued (2026-12-08): the controlled operator's own combo never waits behind older icons (held back: timing.ts is round 67 agent C's; in-game test 131 decides it).
+
+Base: 83409eb88d0e431be2a39622886bab4502402b90
+
+What it does: timing.ts windowsAhead returns no older icon for a combo of the controlled operator (Typhoeus's
+combo_skillfloating while hovering: her kit's combo_swap is made only when she is controlled as the hover starts),
+under combo-queue `queue` and `stack`.
+
+Measured (round 67 agent A): the unaided simulation only (`zmdlogs unaided --all --operator Typhoeus --json`, the
+22 single-target fights with her): Typhoeus's mean error −44.7% → −31.8%, the fights' totals −37.3% → −28.5%
+(combo-queue `free`: −24.2%, −20.9%). Not on the scoreboard: the log check's replay orders no combo (windowsAhead
+returns none when replayed), so it can't move a log's verdict; simulations (team-ab, the Typhoeus examples) not run.
+
+Why held back: a guess at the game's UI the logs can't settle (13 of her 36 floating combos pressed with an older
+icon up in the check's gate rows, 3 of 34 ground ones, 241 of 1640 over every operator), and timing.ts is another
+agent's file this round. What would make it work: in-game test 131 answering that her own combo fires before an
+older teammate icon; then team-ab for the Typhoeus teams (their rules lists may need a re-search).
+
+diff --git a/packages/engine/src/timeline/timing.ts b/packages/engine/src/timeline/timing.ts
+index dc6d2c9..222a5d2 100644
+--- a/packages/engine/src/timeline/timing.ts
++++ b/packages/engine/src/timeline/timing.ts
+@@ -101,6 +101,7 @@ export function windowsAhead(ctx: TimelineContext, st: TimelineState, operator:
+   if (ctx.replayed) return [];
+   const order = engineReading(ctx.scenario, "combo-queue");
+   if (order === "free") return [];
++  if (st.controlled === operator) return [];
+   const mine = queueFrame(ctx, st, windowKey(ctx, operator, skillId));
+   const rank = comboRank(ctx, operator);
+   return iconQueue(ctx, st, frame)

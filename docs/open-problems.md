@@ -125,12 +125,36 @@ within ±2.3% for every operator (measure's kept bias records at
    simulation) and, before the measure rolled crits, MI Security's
    layers; 2ca3's Typhoeus makes none of the log's nine Nature bursts
    (1.17 M), her hover having ended (next point).
-2. **The log's own holds.** 2ca3: Typhoeus's ultimate at 16.17 s spans
-   7.23 s of log time for 2.31 s of world time (`zmdlogs replay 2ca3`,
-   the EVENT line at 23.41 s); the check's replay keeps her hovering
-   through that hold to her floating attacks at 23.36 s, the simulation
-   (no hidden holds) lands her after the ultimate's loop and casts the
-   logged floating attacks as ground attacks (UnaidedPress.as).
+2. **The log's own holds: a measure gap and the perfect-dodge holds, no
+   engine stop (round 67, agent A).** 2ca3's 7.23 s of log time for
+   2.31 s of world time was its fixture's whole-game pause (`pauses`,
+   19.00 s, 3.64 s; round 29 had found it,
+   docs/journal/2026-12-01-09-typhoeus-2ca3-s-hover-was-a-pause-the-fixtures-pauses-test.md),
+   which the unaided run didn't apply: it now does by default (unaided.ts
+   stepTo; `--holds none|pauses|hidden`): 2ca3 −67.9% → +0.6%, Typhoeus
+   there −86.9% → −2.6% (her idle hover ends on her own clock, which only
+   a pause holds). The check's hidden holds on top (`--holds hidden`,
+   266.8 s over 87 fights) move little: over the 94 fights against one
+   target the total's mean −35.0% (none) → −34.3% (pauses) → −33.5%
+   (hidden); per operator the largest moves none → hidden are small-sample
+   (Endministrator 3 fights +9.6 points, Kay 12 fights +5.6 of which the
+   pause +1.9, Mi Fu +4.5), Typhoeus +3.8 by the pause and −0.3 by the
+   hidden holds (`zmdlogs unaided --all --holds none,pauses,hidden`).
+   Typhoeus's remaining −44.7% is her hover's cascade from her floating
+   combo (combo_skillfloating, Hovering's ABATK reset), dropped in 20 of
+   36 presses: 11 by the icon queue (older icons up: Si, Liino, Arcane,
+   Kay), 9 by a shut window or its cooldown; the next five floating
+   attacks then go as ground attacks or drop (0eef, bdf2, 1cd1, 543f,
+   8bca, a1aa, af7b, bb80, c77c, d469, d9e5). Under combo-queue `free` her
+   mean is −24.2% (the 22 fights' totals −37.3% → −20.9%; bdf2 −47.0 →
+   +0.8%, 543f −54.2 → −1.8%, c77c −43.9 → −1.3%); with only the
+   controlled operator's own combo out of the queue, −31.8%
+   (docs/tried/2026-12-08-controlled-combo-unqueued.diff, the unaided run
+   only, not measured on the scoreboard: the check's replay orders
+   nothing). The check's gate rows show the same: 16 of her 70 combo
+   presses with an older icon up, 13 of the 36 floating ones (over a
+   third, 3 of her 34 ground ones, 241 of 1640 over every operator): the queue
+   question for the controlled operator's own combo is in-game test 131.
 3. **Combo windows: an event the check has, not a trigger the kits
    lack.** Of 1669 combo presses, 786 were held or dropped by a shut
    window or the queue. The 193 round 65 counted as "neither side opens
@@ -227,17 +251,33 @@ within ±2.3% for every operator (measure's kept bias records at
   a teammate's free time it attacks, in-game test 101) still too short in
   fights: the counted log steps are the replay's teammate casts, which
   may group steps; a check per step (its hits) before a new reading.
-- The engine's stop for an ultimate shorter than the game's (point 2):
-  the hidden holds the check reads may be the game's own world hold, which
-  a simulation then lacks; or a log-only hold (the export's clock).
+- The controlled operator's own combo (Typhoeus's floating combo while
+  hovering) outside the icon queue (point 2; in-game test 131), and her
+  windows the check has and the simulation doesn't (9 floating combos
+  dropped by a shut window or its cooldown; 7 of her combo presses
+  `forced` in the check: point 3's kind, test 127's `ready`).
+- The hidden holds as perfect dodges (test 111): a simulation dodges only
+  with `--dodge`; worth about 1 point of the unaided total (point 2).
 - unjudgedKitBuffs: the check reads them from the listing; the unaided
   simulation's own instances weren't compared buff by buff.
 - A forced window per operator (point 3's 193): each operator's kit
   trigger, one at a time (`zmdlogs gates --openers`).
 
-**Next check:** the unaided run with the check's hidden holds applied
-(isolating point 2 from point 1), and a per-step count of the teammates'
-logged chains against the engine's.
+**Ruled out (round 67, point 2):**
+- An ultimate's stop shorter or longer than the game's, as a world hold
+  the simulation lacks: the clocks across an ultimate's stop run on time
+  (`zmdlogs clocks --all --fit`: 112 cast clocks with an ultimate inside,
+  share of the held time −0.003 ×, rms 169 ms; the combos' lateness,
+  0.36 × or 135 ms a combo, is combo-operator-hold's), and the check's
+  applied stops are the engine's own at the placed casts; the hidden
+  holds fit no constant per ultimate ("The buff clock").
+- The hidden holds as the unaided error's cause: −34.3% → −33.5% over
+  the 94 fights (point 2).
+- 2ca3's hover as a game hold: a whole-game pause (its fixture).
+
+**Next check:** in-game test 131; the unaided run under the queue
+reading test 131 answers; a per-step count of the teammates' logged
+chains against the engine's.
 
 ## Estella and Akekuri, round 63: Estella's bias by kind, Akekuri's one-sided landings and resources (2026-12-08)
 
