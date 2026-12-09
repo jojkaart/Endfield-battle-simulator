@@ -109,7 +109,12 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    new report that hits it again brings it back, its text from there.
 5. **The paperwork, in this order** (round 11), by a fresh agent the lead
    launches once every branch of the round has merged into main (round 64,
-   the round-62-guards-paperwork report point 1). Its brief is short: the
+   the round-62-guards-paperwork report point 1). Each branch of the
+   round still writes its own journal entry, before its final
+   snapshots:update and premerge (premerge's preflight refuses a branch
+   without one); the paperwork agent writes the round's (round 68, the
+   backlog-after-round-66 point 3: an agent read "no paperwork" as its
+   own entry too, and premerge failed after its snapshots run). Its brief is short: the
    reports the round processed, each branch with its letter (for
    `--agents`), what each agent carried (its hand-back's per-point "done
    (commits)" or "carried (what is left)") and the round's base commit; its

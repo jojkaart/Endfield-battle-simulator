@@ -34,3 +34,34 @@ line; another shared record's brief names its writers by a grep, round
 68); `--files-line "<line>"`: a
 >>>>>>>
 ```
+
+"Friction reports", the paperwork line: each branch still writes its own journal entry (the backlog-after-round-66 point 3: an agent read "no paperwork" as its own entry too).
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+backlog, the outcomes, the summary, the journal) is a fresh agent's once
+the round's branches have merged (docs/friction/README.md step 5; round
+=======
+backlog, the outcomes, the summary, the round's journal entry) is a
+fresh agent's once the round's branches have merged, each branch still
+writing its own journal entry (docs/friction/README.md step 5; round
+>>>>>>>
+```
+
+The in-game tests paragraph: a test number per agent, and the renumbering at a clash (the round-67-teammates report point 4: two agents of round 67 took test 131).
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+--fix`) and tell the owner
+when a new test becomes ready. Logs first: never ask the owner for
+=======
+--fix`) and tell the owner
+when a new test becomes ready. A round whose agents may add tests: the
+lead's brief gives each its next number ("B: 132"); a clash found at a
+merge: `node scripts/check-links.ts --renumber-test <old> <new>` on the
+branch (its heading, links and mentions in the lines it added; round
+68). Logs first: never ask the owner for
+>>>>>>>
+```
