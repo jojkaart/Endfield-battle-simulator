@@ -315,6 +315,10 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-08-controlled-combo-unqueued.diff](2026-12-08-controlled-combo-unqueued.diff): round 67 agent A: the
   controlled operator's own combo (Typhoeus's floating combo) outside the icon queue; the unaided simulation's
   Typhoeus −44.7% → −31.8%; held back for in-game test 131 (and timing.ts was agent C's).
+- [2026-12-09-forced-reaction-icon-first.diff](2026-12-09-forced-reaction-icon-first.diff): round 69 agent B: a combo
+  icon a forced reaction lit fires before icons lit on the same frame (the logs: 19 of 19); the unaided simulation's
+  10 main-team fights −19.9% → −21.4%, Liino's presses fit better; held back for in-game test 134 (timing.ts no one's).
+
 - [2026-12-09-laevatain-battle-skill-change-timer.diff](2026-12-09-laevatain-battle-skill-change-timer.diff): round 69
   agent C: Laevatain's battle-skill button on its own 15 s (the ring's ChangeSkillAction), the enhanced basic attacks
   on Twilight; the log check's FORCED battle skills 3 → 8 (2 plain ones unforced, 7 enhanced ones past 15 s forced).

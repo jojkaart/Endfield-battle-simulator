@@ -66,26 +66,27 @@ suggestions.
 |---|---|---|---|---|
 | 1 | [128](#test-128) a combo trigger in the cooldown's last seconds | Arclight (or Typhoeus) on a dummy | the log records no cooldowns or icons, and the presses disagree (87 against 47) | `128: icon at the cooldown's end` |
 | 2 | [131](#test-131) Typhoeus's aerial combo with a teammate's icon already up | Typhoeus and any combo teammate | the log records no icons, and her presses disagree with the queue (13 of 36) | `131: Typhoeus's aerial combo first` |
-| 3 | [129](#test-129) Liino's combo in Cosmovoice | Liino and a teammate who makes reactions | the log records no icons; the presses say no (1 of 58 windows pressed, 12 passed over) | `129: stays dark` |
-| 4 | [106](#test-106) Yinglung's Edge after a pause; Final Stroke | Estella and Si with 3 pieces each | leaving combat and presses aren't logged; the buff isn't listed | `106: the phase change clears them; Final Stroke counts` |
-| 5 | [16](#test-16) a skill pressed during attack 5 | Si (or anyone) | presses aren't logged, and a dropped hit leaves no trace | `16: the Final Strike's number still appears / is gone` |
-| 6 | [97](#test-97) dive attacks | anyone | jumps and dashes aren't logged; players never dive | `97: ten dives 11 s; jump cuts a skill yes; no air dash` |
-| 7 | [108](#test-108) a dive on a Staggered enemy | anyone | no logged dive on a Staggered enemy | `108: a dive isn't the Finisher` |
-| 8 | [54](#test-54) dash cancels a skill | Laevatain; Gilberta or Si | dashes aren't logged | `54: dashes at once, extra hit gone; combo hit gone` |
-| 9 | [109](#test-109) Si's Haste without Initial Stroke | Si | the log records no Haste | `109: A no icon, B icon` |
-| 10 | [100](#test-100) what sets off Rhodagn's bar snapping back | anyone, vs Rhodagn | what he does isn't logged (the data: his phase-change move refills it) | `100: yes, at the model change` |
-| 11 | [98](#test-98) Bottled Milk's DEF on the stat panel | anyone | DEF changes no logged damage | `98: DEF 140 → 167` |
-| 12 | [111](#test-111) perfect dodges during Si's Amp | Si; a ZMDLogs upload | dodges aren't logged | `111: 4 perfect dodges, uploaded; 0, uploaded` |
-| 13 | [112](#test-112) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
-| 14 | [115](#test-115) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
-| 15 | [117](#test-117) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
-| 16 | [121](#test-121) Laevatain's attack after her combo | Laevatain; a ZMDLogs upload | dodges and jumps aren't logged | `121: uploaded, no dodges; 3 outside, 3 in Twilight` |
-| 17 | [122](#test-122) the Si boss's return: combo cooldowns | anyone, in the Si boss rush | the log records no cooldowns, and every stretch outlasts them | `122: the combo icons ready at once after the cutscene` |
-| 18 | [123](#test-123) a boss rush's starting SP | anyone, in any boss rush | the log records no SP | `123: three segments at the start` |
-| 19 | [130](#test-130) Laevatain's combo at 4 Melting Flame: Scorching Heart again? | Laevatain and a Heat teammate (Wulfgard) | the logs disagree (c83c restarts it, 458b doesn't); the stack isn't listed | `130: restarts in Twilight, not outside` |
-| 20 | [132](#test-132) Liino as a teammate: does she basic-attack on her own? | Liino, on a dummy | the logs show it rarely (50 steps in 610 s, none in 19 of 28 fights), not why | `132: never while idle / only while I attack / after her stance` |
-| 21 | [133](#test-133) a dash in the middle of a basic attack: which step comes next? | anyone (Si, Typhoeus or Laevatain best), on a dummy | dashes aren't logged; the logs repeat a step 110 times, not why | `133: early dash the same step, late dash the next, idle attack 1` |
-| 22 | [135](#test-135) Laevatain's Twilight: does the battle-skill icon turn back before her sword attacks end? | Laevatain, on a dummy, a stopwatch | the log lists neither Twilight nor the button; four logged plain battle skills come before enhanced attacks, seven enhanced ones come later than 15 s | `135: icon back at 15 s, sword attacks to 20 s` |
+| 3 | [134](#test-134) three icons at once after Kay's battle skill at three Naives: which fires first? | Kay, Liino and Arcane (the owner's team) | the log records no icons and no priority setting; the presses always put Liino first (19 of 19) | `134: Liino, then Kay, then Arcane; my priority: Liino first` |
+| 4 | [129](#test-129) Liino's combo in Cosmovoice | Liino and a teammate who makes reactions | the log records no icons; the presses say no (1 of 58 windows pressed, 12 passed over) | `129: stays dark` |
+| 5 | [106](#test-106) Yinglung's Edge after a pause; Final Stroke | Estella and Si with 3 pieces each | leaving combat and presses aren't logged; the buff isn't listed | `106: the phase change clears them; Final Stroke counts` |
+| 6 | [16](#test-16) a skill pressed during attack 5 | Si (or anyone) | presses aren't logged, and a dropped hit leaves no trace | `16: the Final Strike's number still appears / is gone` |
+| 7 | [97](#test-97) dive attacks | anyone | jumps and dashes aren't logged; players never dive | `97: ten dives 11 s; jump cuts a skill yes; no air dash` |
+| 8 | [108](#test-108) a dive on a Staggered enemy | anyone | no logged dive on a Staggered enemy | `108: a dive isn't the Finisher` |
+| 9 | [54](#test-54) dash cancels a skill | Laevatain; Gilberta or Si | dashes aren't logged | `54: dashes at once, extra hit gone; combo hit gone` |
+| 10 | [109](#test-109) Si's Haste without Initial Stroke | Si | the log records no Haste | `109: A no icon, B icon` |
+| 11 | [100](#test-100) what sets off Rhodagn's bar snapping back | anyone, vs Rhodagn | what he does isn't logged (the data: his phase-change move refills it) | `100: yes, at the model change` |
+| 12 | [98](#test-98) Bottled Milk's DEF on the stat panel | anyone | DEF changes no logged damage | `98: DEF 140 → 167` |
+| 13 | [111](#test-111) perfect dodges during Si's Amp | Si; a ZMDLogs upload | dodges aren't logged | `111: 4 perfect dodges, uploaded; 0, uploaded` |
+| 14 | [112](#test-112) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
+| 15 | [115](#test-115) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
+| 16 | [117](#test-117) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
+| 17 | [121](#test-121) Laevatain's attack after her combo | Laevatain; a ZMDLogs upload | dodges and jumps aren't logged | `121: uploaded, no dodges; 3 outside, 3 in Twilight` |
+| 18 | [122](#test-122) the Si boss's return: combo cooldowns | anyone, in the Si boss rush | the log records no cooldowns, and every stretch outlasts them | `122: the combo icons ready at once after the cutscene` |
+| 19 | [123](#test-123) a boss rush's starting SP | anyone, in any boss rush | the log records no SP | `123: three segments at the start` |
+| 20 | [130](#test-130) Laevatain's combo at 4 Melting Flame: Scorching Heart again? | Laevatain and a Heat teammate (Wulfgard) | the logs disagree (c83c restarts it, 458b doesn't); the stack isn't listed | `130: restarts in Twilight, not outside` |
+| 21 | [132](#test-132) Liino as a teammate: does she basic-attack on her own? | Liino, on a dummy | the logs show it rarely (50 steps in 610 s, none in 19 of 28 fights), not why | `132: never while idle / only while I attack / after her stance` |
+| 22 | [133](#test-133) a dash in the middle of a basic attack: which step comes next? | anyone (Si, Typhoeus or Laevatain best), on a dummy | dashes aren't logged; the logs repeat a step 110 times, not why | `133: early dash the same step, late dash the next, idle attack 1` |
+| 23 | [135](#test-135) Laevatain's Twilight: does the battle-skill icon turn back before her sword attacks end? | Laevatain, on a dummy, a stopwatch | the log lists neither Twilight nor the button; four logged plain battle skills come before enhanced attacks, seven enhanced ones come later than 15 s | `135: icon back at 15 s, sword attacks to 20 s` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -3720,6 +3721,28 @@ The same, but wait until your operator stands idle, then press attack.
 attack is attack 4 until attack 3's action ends, then attack 1.
 **Reply, e.g.:** `133: early dash the same step, late dash the next, idle attack 1` / `133: a dash always resets to
 attack 1`.
+
+### <a id="test-134"></a>134. Three combo icons at once after Kay's battle skill at three Naives: which does the key fire first? (ready, if you have Kay, Liino and Arcane; the owner's main team)
+
+**Why:** [test 126](#test-126) settled that icons that come up together go by team order or the game's combo
+priority setting. Kay's battle skill at three Hot Edgy Naives lights three icons on one hit: its Nature Infliction
+lights Kay's and Arcane's combos, the forced Combustion it sets off lights Liino's (her combo opens on a teammate's
+reaction). The engine fires them by team slot order. The logs press Liino's first every time: of the development logs' pairs of icons lit on one
+frame where one came from a forced reaction and the other from an infliction, the forced reaction's was pressed first
+19 of 19 times, whatever the slots (5 of them more than 1 s apart, so not the placement's order inside one slow-down); 18 of the 19 are
+this Kay hit. Kay's data applies the infliction before the Combustion, so the order isn't the data's. In the unaided
+simulation of the logs, firing Liino's first fits her presses better (held by the queue 5 → 2, dropped 3 → 0) but
+moves the team's totals by −1.5 points (docs/tried/2026-12-09-forced-reaction-icon-first.diff); the answer decides
+which way the simulation of the owner's team goes, and whether the rule is the game's or the players' settings.
+**How:** with Kay, Liino and Arcane in the team. (a) First, what is your combo priority setting (the game's setting
+for icons that come up together), if you changed it? (b) Control Kay, stack three Hot Edgy Naives (her battle skill's
+thrown weapons, picked up), let every combo cooldown run out, then cast her battle skill on an enemy: three icons
+light. Press the combo key once and note whose combo plays; press again for the next. (c) If you can, the same with
+the priority setting changed so Arcane is first.
+**Predictions:** the engine: by team slot order (with your slots, the order the team screen shows). The logs: Liino first. Either a reaction's icon
+goes ahead of the same hit's infliction icons (the forced Combustion's icon counted as lit first), or the players'
+priority settings put Liino first.
+**Reply, e.g.:** `134: Liino, Kay, Arcane; priority unchanged` / `134: Arcane first; my priority puts Liino first`.
 
 ### <a id="test-135"></a>135. Laevatain's Twilight: does the battle-skill icon turn back before her sword attacks end? (ready, if you have Laevatain; lower priority: not in the owner's teams)
 

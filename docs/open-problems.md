@@ -228,6 +228,59 @@ within ±2.3% for every operator (measure's kept bias records at
    simulation's own combo and status chains (above); Kay's touch
    salvage, which a simulation never makes (`pickup`, CLAUDE.md), as a
    source of the Naives the check has.
+   **Round 69 (agent B), the owner's team (Kay, Arcane, Liino):**
+   - **Kay's Naives: the queue, not touch salvage.** Of her 28 battle
+     skills of 9000 damage or more in 12 fights (the three-Naive bash),
+     the simulation had fewer Naives than the check at 8, more at none
+     (2 with no unaided bash near). Causes: her combos (the salvaging
+     ones) held or dropped by the queue in 6 (c77c ×5 behind Arcane's
+     icon of the same frame, 543f 14.90 and 19.40 s, 6271 55.53 s), a
+     shut window in 1 (c627 43.80 s), touches in 1 (a1aa 47.86 s: the
+     touches at 43.07 and 44.21 s). Touch salvage over the 14 Kay
+     fights (940 s): 116 weapons thrown, 77 salvaged by her battle
+     skill, 14 by a touch (a1aa 5, c77c 3, 2ca3 2, e2db 2, 2495 1, 25db 1;
+     none in 8 fights), 25 left lying; a touch comes 3.8 to 20.2 s after
+     the throw (median 10.6 s), about 15% of the weapons still lying at
+     any age from 3 to 15 s touched later (a flat hazard). A reading
+     with that rate would move one bash in 28: not built. **Ruled
+     out:** touch salvage as the main source of the Naives the
+     simulation lacks.
+   - **The queue is the team's main gate.** On 8 of the team's fights
+     (c77c a1aa 2495 543f af7c d7fb 8bca 6271) the unaided mean is
+     −20.8% under `queue`, −8.5% under `combo-queue=free`; a reversed
+     slot tie −24.6%, a refreshed window keeping its first opening's
+     place in the queue −21.7%, ties free (neither waits) −26.1%.
+   - **The tie order the logs do show: a forced reaction's icon first.**
+     Round 67 found no slot order in the 307 same-frame pairs; by the
+     openers' kind they split: of the pairs where one window came from a
+     forced reaction and the other from an infliction of the same frame,
+     the infliction's was pressed first 0 of 19 times (5 of them more
+     than 1 s apart; 18 are Kay's three-Naive bash: Liino's window from
+     the forced Combustion, Kay's and Arcane's from the Nature
+     Infliction; Kay's data applies the infliction first;
+     scripts/probes/timing/tie-kinds.ts). In the
+     Kay-team fights Liino goes before Kay 10 of 10 and before Arcane 9
+     of 9 whatever the slots (scripts/probes/timing/tie-order.ts). The
+     rule (docs/tried/2026-12-09-forced-reaction-icon-first.diff) fits
+     Liino's presses better (queue holds 5 → 2, queue drops 3 → 0,
+     window holds 5 → 1) and the totals worse: 10 team fights −19.9% →
+     −21.4%, Liino +43.5% → +62.1% (her damage overshoots already), d7fb
+     −14.1% → −27.0% (Typhoeus's combo dropped behind Liino's icon).
+     Held back for in-game test 134 (the game's order, or the players'
+     priority settings). **Still possible:** the players' priority
+     setting putting Liino first; the forced reaction lighting its icon
+     ahead of the same hit's infliction in the game.
+   - **Liino's held and dropped combos, recounted** (`zmdlogs unaided
+     --all`, 0151962, her 28 fights): window 27 held and 20 dropped,
+     queue 19 held and 6 dropped; by the check's opener: a forced
+     Electrification 25, a Corrosion 13, an Electrification consumed 12,
+     a forced Combustion 9 (Kay's three-Naive bash, the Naives above),
+     4 more kinds; the check's own forced window 3, ahead 2. What stays
+     is the queue's order above and the opener chains (the reaction
+     absent because its maker's press was held or dropped), no kit
+     trigger. Her damage per fight +7.9% mean (median −11.0%, mean |·|
+     38.1%): battle skill +45.2%, combo −26.6%.
+
    **Round 69 (agent C; Laevatain, Si, Camille: the fire chains).** At
    d099c54 (`zmdlogs unaided --all --kept-from d099c54`) Si's 46 fights
    are −23.9% (her combo −34.6%), Laevatain's 16 −22.8% (battle skill
@@ -284,6 +337,31 @@ within ±2.3% for every operator (measure's kept bias records at
    check's replay (`zmdlogs resources --all --kept-from 81f32e6`). The
    same kits grant the energy; the presses and hits the simulation
    dropped or delayed don't.
+   **Round 69 (agent B), Arcane and Liino:** at d099c54, Arcane's first
+   ultimates short 10 of 58 (149 energy; the start bar is unknown), her
+   later arrays 5 of 15 (252), her Gloompurge Arcana (ultimate 2, which
+   needs the second Cluster Strike's buff) dropped 17 of 37; Liino's
+   first 9 of 25 (442), later 3 of 6 (118); Kay's first 2 of 7 (19). Of
+   nine dropped Gloompurge Arcana presses read one by one: in 5 (1d91,
+   25db, 4d60, 6a02, 9090) the check's second Cluster Strike was a
+   finisher (Typhoeus's, Zhuang Fangyi's or Arcane's own) and the
+   simulation never Staggered the enemy in time (its lost hits: 1d91's
+   Typhoeus combo dropped by the queue); in a1aa the buff ran out at
+   52.4 s where the check's teammates' combo slow-downs (combos the
+   simulation dropped) and hidden holds kept it to 53.13 s; in 8555 a
+   lock hold of Laevatain's ult_attack4 (1.63 s); in 7910 the check's
+   second strike was replay-only; in 8915 drift (attack 5 0.6 s late).
+   **Fixed: an unaided press its kit makes unavailable then waits** for
+   the state (frame by frame, up to the operator's next press: gate
+   `other`, "unavailable to frame n"), as energy and a combo window do,
+   instead of being dropped (unaided.ts judgeFrom; tests/unaided-available.test.ts,
+   8915 96.13 s): the 94 fights −23.8% → −23.5% (mean |·| 25.6% both),
+   Arcane −6.6% → −6.1% (her ultimate kind −55.1% → −50.0%), Kay and
+   Liino unchanged; 8915 +32.9% → +44.9% (her basic attacks +96% a hit
+   there already, per-hit). **Ruled out:** a kit error in Arcane's
+   array, Cluster Strike or energy grants (each drop follows the
+   simulation's state). **Still possible:** the Stagger the simulation's
+   lost hits don't make (its finisher-made Cluster Strikes).
 5. **Cast locks: the chain's length fixed (round 69, agent A); the rest
    the log's dashes and the placement's grain.** Split by
    `node scripts/probes/timing/lock-roots.ts --from <ref>` into roots
@@ -1317,7 +1395,9 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    placement's order inside one slow-down, above), and beyond 1 s the split is 33 against 35. Per pair some run one
    way (Camille before Si 0 of 13, Arcane before Tangtang 0 of 13, Kay before Liino 0 of 10), all within the
    placement's second. Ruled out: a tie order the logs show (slot order or its reverse); still possible: the
-   players' own priority settings, which no log records. The unaided run's queue drops of this kind are judged by
+   players' own priority settings, which no log records. Round 69 (agent B): by the openers' kind a forced reaction's
+   window went first 19 of 19 against an infliction's of the same frame (the round-65 unaided section's point 3;
+   in-game test 134). The unaided run's queue drops of this kind are judged by
    the older icon's press going first (the round-65 unaided section's point 3, above; scripts/probes/timing/tie-order.ts).
 
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still

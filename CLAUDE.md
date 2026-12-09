@@ -928,7 +928,9 @@ icon's press; round 68: the pre-fight press, the forced window and the
 enemy-only opener are the check's own (replayrun.ts withCastBeforeLog,
 drivers.ts forceComboWindow, model.ts enemyOnlyOpener), never a copy;
 a count of held combos reads UnaidedPress.openerClass (`check-event`,
-`forced`, `ahead`, `none`), never the opener's words; `--windows <op>`
+`forced`, `ahead`, `none`), never the opener's words; a press its kit makes unavailable at its
+logged frame waits for the state up to the operator's next press, gate
+`other` "unavailable to frame n" (unaided.ts judgeFrom, round 69); `--windows <op>`
 on one fixture: why the simulation itself shut that operator's
 windows, the check's opener followed back press by press
 (unaided.ts openerChain); its teammate lines carry the forced run's

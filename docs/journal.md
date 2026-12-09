@@ -4,9 +4,44 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 366 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 367 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-09: Round 69 agent B: the owner's team's chains (Kay, Arcane, Liino)
+
+**Goal:** in the unaided simulation of the logs (docs/open-problems.md "The unaided simulation of the logs, round
+65" points 3 and 4), why Arcane's ultimates drop, whether Kay's Naives lack touch salvage, and Liino's held and
+dropped combos; fix what is a model error. Base d099c54.
+
+**Done:**
+- **Arcane's dropped Gloompurge Arcana** (ultimate 2, which needs the second Cluster Strike's buff), nine drops read
+  one by one: five follow a finisher-made Cluster Strike the simulation never got (no Stagger in time: its own lost
+  hits), one a buff that ran out where the check's teammates' slow-downs (combos the simulation dropped) and hidden
+  holds kept it, one a lock hold of Laevatain's (agent A's area), one a replay-only strike, one drift. No kit error.
+  One unaided gap: a press its kit made unavailable at its logged frame was dropped at once, where a short ultimate
+  waits for its energy and a combo for its window. Now it waits for the state up to the operator's next press
+  (unaided.ts judgeFrom, gate `other`, "unavailable to frame n"; tests/unaided-available.test.ts). Unaided over the 94
+  one-target fights −23.8% → −23.5% (mean |·| 25.6% both), Arcane −6.6% → −6.1% (her ultimate kind −55.1% → −50.0%),
+  Kay and Liino unchanged.
+- **Kay's Naives:** of her 28 three-Naive bashes, the simulation had fewer Naives at 8: 6 her salvaging combos held
+  or dropped by the queue, 1 a shut window, 1 touches. Touch salvage is 14 of 116 throws (a flat hazard, median
+  10.6 s after the throw): not built as a reading (one bash in 28).
+- **Liino's combos:** what stays is the queue's order and the opener chains, no kit trigger. One new finding: icons
+  lit on one frame by a forced reaction and an infliction were pressed reaction first 19 of 19 times (18 Kay's bash:
+  Liino before Kay and Arcane; scripts/probes/timing/tie-kinds.ts). The rule fits Liino's presses better but the
+  team's unaided totals worse (10 fights −19.9% → −21.4%): kept as
+  docs/tried/2026-12-09-forced-reaction-icon-first.diff, held back for in-game test 134 (the game's order or the
+  owner's priority setting).
+- The scoreboard doesn't move (the unaided run isn't the check): measure "No log's verdicts moved".
+
+**Decisions:** the queue is the team's main gate (8 team fights: `queue` −20.8%, `free` −8.5%), but every queue
+variant tried (reversed slot tie, a refresh keeping its place, ties free, the forced-reaction tie) made the totals
+worse: the order is test 126's, and what's left is the simulation's lost hits and per-hit values (Liino's battle skill
++45%, Arcane's basic attacks in 8915 +96% a hit: agent D's area).
+
+**Dead ends:** touch salvage as a reading (too rare to move the Naives); a kit change for Arcane's energy (each short
+or dropped ultimate follows the simulation's state).
 
 ## 2026-12-09: Round 69 A: cast locks, a chain step's chain goes on through its action
 
@@ -400,46 +435,3 @@ overshot the ranged operators' first step by 1.5 s; Liino and the per-operator
 spread (Alesh +38%, Rossi −28%) are left open, not tuned per operator.
 tests/kit-pogranichnik.test.ts read the hits after a Breach from teammates'
 attacks: it now presses an own basic attack.
-
-## 2026-12-09: Round 67 agent C: combo windows the unaided simulation lost
-
-**Goal** (brief: round 65's unaided point 3, 193 logged combos whose window neither the log check nor the
-simulation opens: Laevatain 33, Liino 26, Arclight 15, Ember 14, Purrchena 14): per operator why the window is
-shut, and fix the kit triggers the data and the logs prove.
-
-**Found.** The 193 were a miscount: round 65 took an opener's words with "forced" in them (`reaction combustion
-forced by self`, a forced reaction) for the check's forced window. By UnaidedPress.opener's kind the check had the
-event at the press for 703 of the 786 held or dropped combos and neither side for 83 (the check's own shut presses,
-"Time gates" item 5). For the five operators no kit trigger is missing or read wrongly: where the check opens the
-window its event is at the press, and the simulation's lack of it follows its own state. Three of those were the
-unaided run's own gaps (packages/logs unaided.ts unaidedRun, agent A's file: one function, the commits name A):
-
-- the replay's pre-fight press (BuffReplay.beforeLog: Liino's Vocalist Stance in ten fights, Xaihi's battle skill
-  in three) was never made, so Liino's stance-gated combo trigger never fired in those fights;
-- a combo the icon queue held behind an older icon whose combo is its operator's next press was dropped for good
-  (the check's placement putting the newer of two combos inside one slow-down first): f978 5.17 s, Ardelia behind
-  Si, took her forced Corrosion, Laevatain's combo, Melting Flame and the empowered battle skill's forced
-  Combustion with it;
-- a window only an enemy's attack opens (Ember, Purrchena, Snowshine, Catcher) had no opener at all; it is opened
-  at each logged combo of hers, as the check forces it. First built as an enemy attack: it opened Snowshine's
-  window too (her kit's interim HP reading takes any attack) and her unpressed icon held Ember's in the queue
-  (2fd9 −64.8% → −83.0%), so the window alone.
-
-**Numbers** (`zmdlogs unaided --all --json`, a302c03 against this branch, 94 one-target fights): a fight's total
-−35.0% → −23.1% on average, mean |·| 36.1% → 25.2%; combos held or dropped by a window or the queue 786 → 654;
-Ember 14 → 1, Purrchena 14 → 0, Catcher 7 → 0, Liino 82 → 70, Laevatain 41 → 33, Arclight 25 → 25. With main
-merged (round 67 A's log pauses on by default): −22.4%, mean |·| 24.6%. What is left
-for the five is the simulation's own chains (open-problems, the round-65 unaided section's point 3): Laevatain's
-battle skill not empowered (Melting Flame short) or pressed plain in a Twilight the simulation keeps longer;
-Kay's forced Combustion short of 3 Naives after her own combo was held (c77c), which Liino's window needs;
-Arclight's openers held by locks or the queue. The scoreboard doesn't read unaided.ts: `npm run measure -- --base a302c03` says "No log's verdicts moved", every
-group unchanged.
-
-**Ruled out:** the tie order of icons that come up on one frame as a log-visible order (new probe
-scripts/probes/timing/tie-order.ts: 307 pairs, 96 in slot order and 211 against, 176 of those within 1 s, the
-placement's order; beyond 1 s 33 against 35). **Dropped:** a battle skill or ultimate the kit makes unavailable
-pressed as the skill its button casts then (8555 −21.6 → −26.4%, 4d60 −11.5 → −13.4%: Liino's End Stance outside
-her stance enters it, Arcane's Gloompurge Arcana becomes her array); a three-fight probe, no diff kept.
-
-No kit or engine file changed, so no smoke or team-ab; no in-game test (nothing here only the game can answer).
-For the lead: docs/for-the-lead/round-67-c.md (the unaided entry in CLAUDE.md's diagnosis views).
