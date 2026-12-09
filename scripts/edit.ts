@@ -4,7 +4,7 @@
 // edits file is written with the Write tool, so its text never passes through a shell: backticks, `$`, quotes and
 // newlines are taken as they are.
 //
-// Usage: node scripts/edit.ts <edits file> [--dry-run | --status]
+// Usage: node scripts/edit.ts <edits file> [--dry-run | --status | --reverse]
 //
 // The edits file: a `@@@ <path>` line names the file (relative to the repository root, or absolute) for the blocks
 // after it; each block replaces one exact text with another:
@@ -59,6 +59,16 @@
 // were applied took a diff read):
 //   --status   per block whether the tree has it: `applied` (its new text there, its old text gone or inside the
 //              new), `pending` (its old text there as it needs) or `neither`; nothing written (editStatus)
+//
+// Several points' edits in the same files, committed one point at a time (round 68, the round-66-engine report point
+// 1: three points' edits shared five files, one import line holding two points' hunks, and taking them apart took a
+// snapshot's stale files and a hand-written reversal):
+//   --reverse  takes the edits file's changes out of the tree: every block applied new → old, the blocks and files
+//              in reverse order, all or nothing as ever (reverseEdits); an `end` block's appended lines are taken off
+//              the file's end, a `@@@ new` file is deleted where its text is still the blocks' own. A deletion (an
+//              empty new text) or an `all` block whose new text is empty can't be reversed (nothing marks its place):
+//              refused. `node scripts/edit.ts <file>` puts the changes back.
+//   One point's edits alone into a commit: `node scripts/commit-hunks.ts --edits <file>… -F <message>` (its header).
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -76,6 +86,8 @@ export interface EditBlock {
   readonly new: string;
   /** The block's first line in the edits file (1-based), for messages. */
   readonly line: number;
+  /** A reversed `end` block (reverseEdits): its new text is taken off the file's end. */
+  readonly unend?: boolean;
 }
 
 export interface FileEdits {
@@ -83,6 +95,24 @@ export interface FileEdits {
   /** `@@@ new <path>`: the file is created (it mustn't exist). */
   readonly create: boolean;
   readonly blocks: readonly EditBlock[];
+  /** A reversed `@@@ new` file (reverseEdits): the file is deleted, its text having to be the blocks' own. */
+  readonly remove?: boolean;
+}
+
+/**
+ * An edits file's reversal (edit.ts --reverse; round 68): the files and their blocks in reverse order, each block's
+ * texts swapped; an `end` block is marked `unend` (applyEdits takes its new text off the file's end), a created file
+ * `remove` (deleted). Throws on a block nothing marks the place of: a deletion (empty new text).
+ */
+export function reverseEdits(files: readonly FileEdits[]): FileEdits[] {
+  return [...files].reverse().map((f) => {
+    if (f.create) return { path: f.path, create: false, remove: true, blocks: f.blocks };
+    const blocks = [...f.blocks].reverse().map((b): EditBlock => {
+      if (b.mode !== "end" && b.new === "") throw new Error(`${f.path}: the block at line ${b.line} deletes its text: a deletion can't be reversed (nothing marks its place)`);
+      return b.mode === "end" ? { ...b, unend: true } : { mode: b.mode, old: b.new, new: b.old, line: b.line };
+    });
+    return { path: f.path, create: false, blocks };
+  });
 }
 
 const OPEN = /^<{7}(?: (all|end))?$/;
@@ -205,11 +235,21 @@ function nearest(text: string, old: string): string {
  * The files' new texts, or the misses: every block applied in order to the text the earlier ones left. `read` gives a
  * file's current text (undefined: it doesn't exist).
  */
-export function applyEdits(files: readonly FileEdits[], read: (path: string) => string | undefined): { texts: Map<string, string>; errors: string[] } {
+export function applyEdits(files: readonly FileEdits[], read: (path: string) => string | undefined): { texts: Map<string, string>; errors: string[]; removed: string[] } {
   const texts = new Map<string, string>();
   const errors: string[] = [];
+  const removed: string[] = [];
   for (const f of files) {
     const had = texts.get(f.path) ?? read(f.path);
+    if (f.remove) {
+      const own = f.blocks.map((b) => `${b.new}\n`).join("");
+      if (had !== own) errors.push(`${f.path}: ${had === undefined ? "no such file to delete" : "its text is no longer the created file's own (edited since): not deleted"}`);
+      else {
+        texts.delete(f.path);
+        removed.push(f.path);
+      }
+      continue;
+    }
     if (f.create && had !== undefined) {
       errors.push(`${f.path}: "@@@ new" but the file exists`);
       continue;
@@ -220,6 +260,12 @@ export function applyEdits(files: readonly FileEdits[], read: (path: string) => 
     }
     let s = had ?? "";
     for (const b of f.blocks) {
+      if (b.unend) {
+        const tail = `${b.new}\n`;
+        if (s.endsWith(tail)) s = s.slice(0, s.length - tail.length);
+        else errors.push(`${f.path}: the block at line ${b.line} appended text the file no longer ends with`);
+        continue;
+      }
       if (f.create || b.mode === "end") {
         s = s === "" ? `${b.new}\n` : `${s}${s.endsWith("\n") ? "" : "\n"}${b.new}\n`;
         continue;
@@ -233,7 +279,7 @@ export function applyEdits(files: readonly FileEdits[], read: (path: string) => 
     }
     texts.set(f.path, s);
   }
-  return { texts, errors };
+  return { texts, errors, removed };
 }
 
 /**
@@ -310,7 +356,16 @@ function main(argv: readonly string[]): number {
     process.stderr.write("usage: node scripts/edit.ts <edits file> [--dry-run | --status]   (the format: this script's header)\n");
     return 2;
   }
-  const files = parseEdits(readFileSync(file, "utf8")).map((f) => ({ ...f, path: isAbsolute(f.path) ? f.path : join(ROOT, f.path) }));
+  const parsed = parseEdits(readFileSync(file, "utf8")).map((f) => ({ ...f, path: isAbsolute(f.path) ? f.path : join(ROOT, f.path) }));
+  let files: FileEdits[] = parsed;
+  if (argv.includes("--reverse")) {
+    try {
+      files = reverseEdits(parsed);
+    } catch (e) {
+      process.stderr.write(`edit: ${(e as Error).message.replace(ROOT + "/", "")}\nedit: nothing written\n`);
+      return 1;
+    }
+  }
   if (!files.length) {
     process.stderr.write(`edit: ${file} names no file ("@@@ <path>" lines)\n`);
     return 2;
@@ -323,16 +378,21 @@ function main(argv: readonly string[]): number {
     process.stdout.write(`edit: ${file}: ${n("applied")} applied, ${n("pending")} pending, ${n("neither")} neither (nothing written)\n`);
     return 0;
   }
-  const { texts, errors } = applyEdits(files, (p) => (existsSync(p) ? readFileSync(p, "utf8") : undefined));
+  const { texts, errors, removed } = applyEdits(files, (p) => (existsSync(p) ? readFileSync(p, "utf8") : undefined));
   if (errors.length) {
     for (const e of errors) process.stderr.write(`edit: ${e.replace(ROOT + "/", "")}\n`);
     process.stderr.write("edit: nothing written\n");
     return 1;
   }
+  const verb = argv.includes("--reverse") ? (dry ? "would reverse" : "reversed") : dry ? "would apply" : "applied";
+  for (const p of removed) {
+    if (!dry) rmSync(p);
+    process.stdout.write(`edit: ${rel(p)}: ${dry ? "would delete" : "deleted"} (a created file, reversed)\n`);
+  }
   for (const [p, s] of texts) {
     const blocks = files.filter((f) => f.path === p).reduce((n, f) => n + f.blocks.length, 0);
     if (!dry) writeFileSync(p, s);
-    process.stdout.write(`edit: ${rel(p)}: ${blocks} block(s) ${dry ? "would apply" : "applied"}\n`);
+    process.stdout.write(`edit: ${rel(p)}: ${blocks} block(s) ${verb}\n`);
     if (p.endsWith(".md")) for (const d of damagedText(s)) process.stderr.write(`edit: ${rel(p)}:${d.line}: ${d.why}: ${d.text}\n`);
   }
   return 0;
