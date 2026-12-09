@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { createContext, init } from "@efsim/engine";
-import { chainPresses, gateCounts, gateWords, logBuffReplay, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHolds, unaidedHoldsLines, unaidedOperatorLines, unaidedRun, unaidedScenario, UNAIDED_SEED, ultimateShorts, withCastBeforeLog, type UnaidedHolds, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
+import { chainPresses, gateCounts, gateWords, logBuffReplay, openerCounts, openerCountWords, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHolds, unaidedHoldsLines, unaidedOperatorLines, unaidedRun, unaidedScenario, UNAIDED_SEED, ultimateShorts, withCastBeforeLog, type UnaidedHolds, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -47,6 +47,7 @@ describe("unaidedRun", () => {
     const combo = r.presses.find((x) => x.skillId === "chr_0017_yvonne_combo_skill");
     expect(combo?.gate).toBe("window");
     expect(combo?.opener).toBe("hit basic chr_0017_yvonne_attack5 by self");
+    expect(combo?.openerClass).toBe("check-event");
   });
 
   it("leaves the logged teammates' own attacks to the engine's, and compares both sides' damage per operator and kind", () => {
@@ -214,6 +215,16 @@ describe("gateCounts", () => {
     const p = (x: Partial<UnaidedPress>): UnaidedPress => ({ operator: "a", skillId: "u", kind: "ultimate", logged: 0, start: 0, own: 0, ...x });
     const run = { presses: [p({ gate: "energy", short: 40 }), p({}), p({ operator: "b" }), p({ gate: "energy", start: null, dropped: "x" })] } as unknown as UnaidedRun;
     expect(ultimateShorts([run])).toEqual({ first: { of: 2, short: 1, energy: 40 }, later: { of: 2, short: 1, energy: 0 } });
+  });
+
+  // Round 68 (the round-67-combo-windows report point 1): the opener's class is a field, never read from its words.
+  it("counts the check's openers by class, a forced reaction's words as an event of the check's", () => {
+    const p = (x: Partial<UnaidedPress>): UnaidedPress => ({ operator: "a", skillId: "c", kind: "combo", logged: 0, start: null, own: 0, gate: "window", ...x });
+    const presses = [p({ opener: "reaction combustion forced by self", openerClass: "check-event" }), p({ opener: "reaction combustion forced by Kay", openerClass: "check-event" }), p({ opener: "forced", openerClass: "forced" }), p({ opener: "none", openerClass: "none" }), p({})];
+    const c = openerCounts(presses);
+    expect(c.get("check-event")?.n).toBe(2);
+    expect(c.get("forced")?.n).toBe(1);
+    expect(openerCountWords(c)).toBe("check-event 2 (reaction combustion forced 2), forced 1, none 1");
   });
 
   it("is what the operator table sums (a run without presses: none held)", () => {

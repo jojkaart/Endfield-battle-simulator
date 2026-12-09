@@ -67,7 +67,21 @@ export interface UnaidedPress {
    * it shut there too, `ahead`, or `none`): an event the simulation lacks, or a window neither side opens.
    */
   readonly opener?: string;
+  /** With `opener`: its class, which a count reads (never the words; round 68, the round-67-combo-windows report point 1). */
+  readonly openerClass?: UnaidedOpenerClass;
 }
+
+/**
+ * What opened the log check's replay's window for a combo a window or the queue held or dropped (UnaidedPress.opener's
+ * class): `check-event`, an event of the check's (a kit trigger's opening, its event in the words where the engine
+ * recorded one: an event the simulation lacks at the press); `forced`, the check's own forced window (the logged press
+ * found it shut there too, drivers.ts replayCast); `ahead` (replayrun.ts openerAhead); `none`, no stretch of the
+ * check's at the logged frame. Round 65 had counted the words containing "forced" as forced windows, a forced
+ * reaction's ("reaction combustion forced by self") among them: 193 where the class gives 83.
+ */
+export type UnaidedOpenerClass = "check-event" | "forced" | "ahead" | "none";
+
+export const UNAIDED_OPENER_CLASSES: readonly UnaidedOpenerClass[] = ["check-event", "forced", "ahead", "none"];
 
 /**
  * A clock hold the unaided run applies (round 67): one of the log's whole-game pauses (LogFixture.pauses, every clock
@@ -518,7 +532,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     const own = best.start === null ? best.own : Math.max(0, best.start - first.base);
     const why = own > 0 && best.start !== null && !best.gate ? first.j : best;
     const opener = p.kind === "combo" && (why.gate === "window" || why.gate === "queue") && (best.start === null || own > 0) ? replayOpener(ctx, replay, p) : undefined;
-    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(opener ? { opener } : {}) });
+    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(opener ? { opener: opener.words, openerClass: opener.cls } : {}) });
     if (best.start === null || best.start > end) continue;
     state = applyNow(ctx, stepTo(ctx, best.pre, best.start), { operator: p.operator, skill: best.as ?? p.skillId });
   }
@@ -582,13 +596,38 @@ export function ultimateShorts(runs: readonly UnaidedRun[]): Record<"first" | "l
   return out;
 }
 
-/** What opened the log check's replay's window for a combo press (UnaidedPress.opener). */
-function replayOpener(ctx: TimelineContext, replay: LogBuffReplay, p: Pending): string {
+/** What opened the log check's replay's window for a combo press (UnaidedPress.opener, openerClass). */
+function replayOpener(ctx: TimelineContext, replay: LogBuffReplay, p: Pending): { readonly words: string; readonly cls: UnaidedOpenerClass } {
   const s = stretchAt(replay.replay.windowHistory, windowKey(ctx, p.operator, p.skillId), p.logged);
-  if (!s) return "none";
+  if (!s) return { words: "none", cls: "none" };
   const last = [s.first, ...s.refreshes].filter((e) => e.frame <= p.logged).at(-1) ?? s.first;
-  if (last.kind === "forced" || last.kind === "ahead") return last.kind;
-  return openerWords(last, (op) => ctx.data.operators[op]?.name ?? op, p.operator) ?? (last.by !== undefined ? `trigger ${last.by}` : "no event");
+  if (last.kind === "forced" || last.kind === "ahead") return { words: last.kind, cls: last.kind };
+  return { words: openerWords(last, (op) => ctx.data.operators[op]?.name ?? op, p.operator) ?? (last.by !== undefined ? `trigger ${last.by}` : "no event"), cls: "check-event" };
+}
+
+/** Presses' openers counted by class (UnaidedPress.openerClass), and per class its words by count (the class's own word alone for forced, ahead, none). */
+export function openerCounts(presses: readonly UnaidedPress[]): Map<UnaidedOpenerClass, { n: number; words: Map<string, number> }> {
+  const out = new Map<UnaidedOpenerClass, { n: number; words: Map<string, number> }>();
+  for (const p of presses) {
+    if (!p.openerClass) continue;
+    const c = out.get(p.openerClass) ?? { n: 0, words: new Map<string, number>() };
+    c.n++;
+    // An event's words without whose it was ("by Ardelia"): the event kinds the simulation lacks.
+    const w = (p.opener ?? p.openerClass).replace(/ by .*/, "");
+    c.words.set(w, (c.words.get(w) ?? 0) + 1);
+    out.set(p.openerClass, c);
+  }
+  return out;
+}
+
+/** openerCounts in words: `check-event 12 (reaction combustion forced 5, …), forced 3, …`; the event classes' top `top` words. */
+export function openerCountWords(counts: ReadonlyMap<UnaidedOpenerClass, { n: number; words: ReadonlyMap<string, number> }>, top = 4): string {
+  return UNAIDED_OPENER_CLASSES.filter((k) => counts.get(k)?.n).map((k) => {
+    const c = counts.get(k) as { n: number; words: ReadonlyMap<string, number> };
+    if (k !== "check-event") return `${k} ${c.n}`;
+    const ws = [...c.words].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    return `${k} ${c.n} (${ws.slice(0, top).map(([w, n]) => `${w} ${n}`).join(", ")}${ws.length > top ? `, ${ws.length - top} more kinds` : ""})`;
+  }).join(", ");
 }
 
 function add(o: Record<string, number>, k: string, v: number): void {
@@ -668,10 +707,12 @@ export function unaidedFightLines(data: GameData, r: UnaidedRun, opts: { readonl
     out.push(`  ${name(op)}: ${pctWords(unaidedPct(r.simulated.perOperator[op] ?? 0, r.logged.perOperator[op] ?? 0))} (${Math.round(r.simulated.perOperator[op] ?? 0)} / ${Math.round(r.logged.perOperator[op] ?? 0)}); ${mine.length} presses, ${gateWords(gateCounts(mine))}; drift median ${sec(median)} s, largest ${sec(drifts.at(-1) ?? 0)} s`);
     const kinds = BIAS_KINDS.filter((k) => (r.simulated.perKind[`${op}:${k}`] ?? 0) || (r.logged.perKind[`${op}:${k}`] ?? 0));
     out.push(`      ${kinds.map((k) => `${k} ${Math.round(r.simulated.perKind[`${op}:${k}`] ?? 0)}/${Math.round(r.logged.perKind[`${op}:${k}`] ?? 0)}`).join(", ")}`);
+    const openers = openerCounts(mine);
+    if (openers.size) out.push(`      combos a window or the queue held or dropped, by what opened the check's window: ${openerCountWords(openers)}`);
     if (!opts.presses) continue;
     for (const p of mine) {
       if (!p.own && p.start !== null && !p.as && p.short === undefined) continue;
-      out.push(`      ${sec(p.logged)} → ${p.start === null ? "dropped" : `${sec(p.start)} s`} ${p.skillId}${p.as ? ` as ${p.as}` : ""}${p.own ? ` held ${sec(p.own)} s` : ""}${p.short !== undefined ? ` topped up ${p.short.toFixed(1)}` : ""} by ${p.gate ?? "?"}${p.fillers ? ` (${p.fillers} attack presses before it)` : ""}${p.opener ? ` [the check's window: ${p.opener}]` : ""}: ${p.dropped && p.start === null ? `${p.dropped}; ` : ""}${p.words ?? ""}`);
+      out.push(`      ${sec(p.logged)} → ${p.start === null ? "dropped" : `${sec(p.start)} s`} ${p.skillId}${p.as ? ` as ${p.as}` : ""}${p.own ? ` held ${sec(p.own)} s` : ""}${p.short !== undefined ? ` topped up ${p.short.toFixed(1)}` : ""} by ${p.gate ?? "?"}${p.fillers ? ` (${p.fillers} attack presses before it)` : ""}${p.opener ? ` [the check's window: ${p.openerClass === "check-event" ? `${p.opener} (check-event)` : p.opener}]` : ""}: ${p.dropped && p.start === null ? `${p.dropped}; ` : ""}${p.words ?? ""}`);
     }
   }
   return out;
@@ -748,6 +789,7 @@ export function unaidedOperatorLines(data: GameData, runs: readonly UnaidedRun[]
     ((t) => `Teammates' own attacks (an operator's basic attacks while not controlled): ${t.sc} chain steps, ${Math.round(t.sd)} damage simulated, against ${t.lc} steps, ${Math.round(t.ld)} damage logged (${pctWords(unaidedPct(t.sd, t.ld))} of the logged damage)`)(
       one.flatMap((r) => Object.values(r.teammates ?? {})).reduce((a, t) => ({ sc: a.sc + t.simulated.casts, sd: a.sd + t.simulated.damage, lc: a.lc + t.logged.casts, ld: a.ld + t.logged.damage }), { sc: 0, sd: 0, lc: 0, ld: 0 }),
     ),
+    `Combos a window or the queue held or dropped, by what opened the log check's window (UnaidedPress.openerClass: check-event, an event the simulation lacks; forced, the check's own forced window; ahead; none, no window of the check's): ${openerCountWords(openerCounts(all)) || "none"}`,
     "Per operator (fights; the error of its damage per fight: mean, median, mean |·|; the log check's mean bias in the same fights; per kind the error summed over the fights; held and dropped presses by gate):",
   ];
   for (const row of unaidedOperatorRows(runs)) {
@@ -760,9 +802,8 @@ export function unaidedOperatorLines(data: GameData, runs: readonly UnaidedRun[]
     out.push(`  ${(data.operators[row.operator]?.name ?? row.operator).padEnd(16)} ${String(row.fights).padStart(3)}  ${pctWords(row.mean).padStart(8)} ${pctWords(row.median).padStart(8)} ${row.meanAbs.toFixed(1).padStart(6)}%  check ${check ? pctWords(check.mean) : "-"}`);
     out.push(`      kinds: ${kinds.join(", ")}`);
     out.push(`      ${row.presses} presses: ${gateWords(row.gates)}`);
-    const openers = new Map<string, number>();
-    for (const p of row.pressList) if (p.opener) openers.set(p.opener.replace(/ by .*/, ""), (openers.get(p.opener.replace(/ by .*/, "")) ?? 0) + 1);
-    if (openers.size) out.push(`      combos a window or the queue held or dropped, by what opened the check's window: ${[...openers].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(", ")}`);
+    const openers = openerCounts(row.pressList);
+    if (openers.size) out.push(`      combos a window or the queue held or dropped, by what opened the check's window: ${openerCountWords(openers)}`);
     const t = row.teammates;
     if (t.simulated.casts || t.logged.casts) out.push(`      own attacks while not controlled: ${t.simulated.casts} chain steps (${Math.round(t.simulated.damage)} damage) simulated against ${t.logged.casts} (${Math.round(t.logged.damage)}) logged`);
   }
