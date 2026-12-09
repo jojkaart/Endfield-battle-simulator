@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { agentMap, agentOrder, agentsOf, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, fromFlags, isPaperwork, mergeAgent, movedLinks, reportSlug, subjectOf, summaryDraft, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
+import { agentMap, agentOrder, agentsOf, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, fromFlags, isCodeCommit, isPaperwork, mergeAgent, movedLinks, numberedParts, outcomeKind, outcomeTally, reportSlug, subjectOf, summaryDraft, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
 
 const report = ["# A report (2026-11-23)", "", "Task: x.", "", "## 1. First thing.", "", "- **What happened:** a.", "- **From:** round 4.", "", "## 2. Second", "- **What happened:** b.", "", "## What worked well", "", "Fine."].join("\n");
 
@@ -52,6 +52,14 @@ describe("friction.ts outcomes --backlog (round 10's own report point 2)", () =>
     expect([...carriedFrom("## 1. A\n- **From:** docs/friction-done/2026-11-26-backlog-after-round-14.md, point 1.", "docs/friction/2026-11-26-backlog-after-round-14.md")]).toEqual([[1, [{ k: 1 }]]]);
     // A backlog by the label carry writes for it, "backlog after round N" (round 19, round 18's own report point 2).
     expect([...carriedFrom("## 2. B\n- **From:** docs/friction-done/2026-11-27-away-statuses.md point 2; backlog after round 17, point 1.", "docs/friction/2026-11-27-backlog-after-round-17.md")]).toEqual([[1, [{ k: 2 }]]]);
+  });
+
+  // Round 68 (the round-66-paperwork report point 1): "(the part carried: (a), …)" was cut at its first inner ")".
+  it("reads a From parenthesis to its balancing parenthesis", () => {
+    expect(numberedParts("point 1 (the part carried: (a), the friction README's line), 3 and (round 4) 5")).toEqual([{ n: 1, part: "the part carried: (a), the friction README's line" }, { n: 3 }, { n: 5 }]);
+    const backlog = "## 3. C\n- **From:** 2026-12-08-x-friction.md point 3 (the part carried: option (c), a test registering itself).";
+    expect([...carriedFrom(backlog, "docs/friction/2026-12-08-x-friction.md")]).toEqual([[3, [{ k: 3, part: "the part carried: option (c), a test registering itself" }]]]);
+    expect(fromFlags("## 1. A\n- **From:** x.md point 2 (round 58's findings (above)).", [1])).toEqual([`point 1: "(round 58's findings (above))" after point 2 reads as history, yet outcomes takes a parenthesis as the part carried ("done but round 58's findings (above) …"): drop it, or write the part ("(its count)") or "(carried whole: …)"`]);
   });
 
   // Round 30 (round 29's own report point 3): the commits whose messages name a report's points fill its outcomes.
@@ -111,6 +119,24 @@ describe("friction.ts outcomes --backlog (round 10's own report point 2)", () =>
     expect([undefined, "worktree-x", "agent B", "agent A"].sort(agentOrder)).toEqual(["agent A", "agent B", "worktree-x", undefined]);
   });
 
+  // Round 68 (the round-66-paperwork report point 2): a merge of main quoting the merged branches' messages, and a
+  // closing commit of the journal, the proposals and a design-doc section, were drafted as a point's work.
+  it("leaves out a merge, and a paperwork-and-design-docs commit beside a code commit", () => {
+    const report = "docs/friction/2026-12-08-round-65-speed.md";
+    const log: CommitRow[] = [
+      { hash: "ddd0001", message: "rules: x (the round-65-speed report point 3)", agent: "agent D", files: ["packages/engine/src/planning/rules.ts"] },
+      { hash: "ddd0002", message: "Round 66 D: the journal; CLAUDE.md proposals (the round-65-speed report points 3 and 4)", agent: "agent D", files: ["docs/journal/2026-12-08-01-x.md", "docs/journal.md", "docs/design/rules.md", "docs/for-the-lead/round-66-d.md"] },
+      { hash: "ddd0003", message: "Merge main into round 66 D\n\nIt brought: rules: y (the round-65-speed report point 5)", agent: "agent D", merge: true },
+    ];
+    const rows = commitRowsNaming(report, log);
+    expect([...rows].map(([n, cs]) => [n, cs.map((c) => c.hash)])).toEqual([
+      [3, ["ddd0001"]],
+      [4, ["ddd0002"]],
+    ]);
+    expect(isCodeCommit({ files: ["docs/design/rules.md", "README.md"] })).toBe(false);
+    expect(isCodeCommit({ files: ["docs/design/rules.md", "scripts/bench.ts"] })).toBe(true);
+  });
+
   it("names the agent whose merge brought each commit, the innermost merge first", () => {
     expect(mergeAgent("Merge round 59 A: cooldowns")).toBe("agent A");
     expect(mergeAgent("Merge branch 'worktree-agent-x' into claude/y", agentMap("worktree-agent-x=C"))).toBe("agent C");
@@ -158,6 +184,19 @@ describe("friction.ts summary's whole draft and move-links (round 66)", () => {
     expect(out).toContain("## What's left (2026-12-09-backlog-after-round-66.md)\n\n- point 1: Old one (carried from an earlier backlog)\n- point 2: New one (from 2026-12-08-round-64-paperwork-friction.md point 6 (the waiting rule))");
     // Without --agents, the agents the range's merges name.
     expect(summaryDraft([{ name: report, text: "## 5. Five" }], log)).toMatch(/- agent E: snapshots:update/);
+    // Round 68 (the round-66-paperwork report point 4): the new backlog's Task paragraph, an agent a line.
+    expect(out).toContain('## The new backlog\'s "Task:" paragraph (a draft: each agent\'s work in a line, to shorten into 2026-12-09-backlog-after-round-66.md\'s opening)\n\n- agent E: friction.ts: x\n');
+    // Round 68 (the round-66-paperwork report point 3): the merge tests' line from the brief, else none.
+    expect(out).not.toContain("merge tests");
+    expect(summaryDraft([{ name: report, text: "## 5. Five" }], log, { mergeTests: "41 of 41 files" })).toContain("- The lead's merge tests (npm run merge -- --tests): 41 of 41 files\n");
+  });
+
+  // Round 68 (the round-66-paperwork report point 4): the outcomes' tally by kind.
+  it("tallies the outcome drafts by kind", () => {
+    expect(["done (a1): x", "done (a1) but its count (carried: b.md point 2): x", "done but its count (carried: b.md point 1)", "done (a1): x; carried (b.md point 3)", "carried (b.md point 4)", "carried (b.md point 5; carried whole: y)", "", "already so"].map(outcomeKind)).toEqual(["done", "done in part", "done in part", "done in part", "carried", "carried", "to fill", "to fill"]);
+    const text = "## 1. One\n## 2. Two.\n## 3. Three";
+    const skeleton = "## Outcome (round 9)\n\n- 1 (One): done (a1): x\n- 2 (Two): carried (b.md point 1)\n- 3 (Three): ";
+    expect(outcomeTally([{ text, skeleton }])).toBe("3 point(s): 1 done, 0 done in part, 1 carried, 1 to fill (to fill: already so, dropped, or done by docs no commit names)");
   });
 
   it("names a `…-friction.md` report by its short slug too, a round's own report keeping its name", () => {
@@ -369,5 +408,25 @@ describe("the open friction reports name their files (round 14)", () => {
         return missing.length ? [`${f}: point(s) ${missing.join(", ")}`] : [];
       });
     expect(bad, "add a **Files:** line to each point (the files its suggestion touches; docs/friction/README.md); node scripts/friction.ts check <file> lists them").toEqual([]);
+  });
+
+  // Round 68 (the round-66-friction-tools report point 3): reportMention took only the full slug, and every round-66
+  // brief named round 64's `…-friction.md` reports by their short one; only a test of summaryDraft caught it.
+  it("credits a commit naming an open report the way briefs do to that report alone, and no two open reports share a slug", () => {
+    const dir = join(import.meta.dirname, "../docs/friction");
+    const open = readdirSync(dir)
+      .filter((f) => f.endsWith(".md") && f !== "README.md")
+      .map((f) => `docs/friction/${f}`);
+    const slugs = open.map((f) => reportSlug(f));
+    expect(slugs.filter((s, i) => slugs.indexOf(s) !== i), "two open reports share a short slug: a brief's \"the <slug> report point n\" is ambiguous; rename one").toEqual([]);
+    const wrong: string[] = [];
+    for (const [i, f] of open.entries()) {
+      const forms = [`x (the ${slugs[i]} report point 1)`, `x (the ${slugs[i]} point 1)`];
+      for (const message of forms) {
+        const credited = open.filter((g) => commitRowsNaming(g, [{ hash: "abc1234", message }]).get(1)?.length);
+        if (credited.length !== 1 || credited[0] !== f) wrong.push(`${message}: credited to ${credited.length ? credited.join(", ") : "no report"}, not ${f}`);
+      }
+    }
+    expect(wrong, "friction.ts reportMention: the brief form of a report's name must credit that report alone").toEqual([]);
   });
 });

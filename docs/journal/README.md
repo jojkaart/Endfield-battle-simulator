@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-09: Round 68 E: friction tools, lead files and the waiting rule](2026-12-09-03-round-68-e-friction-tools-lead-files-and-the-waiting-rule.md)
 - [2026-12-09: Round 67: teammates' own attacks](2026-12-09-02-round-67-teammates-own-attacks.md)
 - [2026-12-09: Round 67 agent C: combo windows the unaided simulation lost](2026-12-09-01-round-67-agent-c-combo-windows-the-unaided-simulation-lost.md)
 - [2026-12-08: Round 67 A: the log's holds in the unaided simulation](2026-12-08-24-round-67-a-the-log-s-holds-in-the-unaided-simulation.md)
