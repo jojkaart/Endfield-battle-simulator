@@ -62,20 +62,20 @@ only where it hides such a mechanism.
   the hits list since round 66 (a persistent append-only list: rules
   ×1.10–1.20, rules.md "Speed, round 66"); what is left: the
   triggerState spread, GC.
-- **Friction rounds** ([friction/](friction/README.md)): rounds up to 66
-  done (round 66, 2026-12-08, five agents and a fresh paperwork agent:
-  A: `runstate wait`, a locked bench's own estimate, a ticket's answers;
-  B: `measure --enemy` over every hold-out, `test-inputs --chain`, named
-  tests by code uses, snapshots:update's preflight; C: the kept damage
-  sides for `clock --by-damage` and `kit-lanes`, `unaided --hits`,
-  `test-times --diag`; D: the hits list, the data cache kept, expected
-  crits named, the attack input's skill; E: `friction.ts summary`'s whole
-  draft, `move-links`, `lead-files --record kept`); the backlog
-  ([2026-12-08-backlog-after-round-66.md](friction/2026-12-08-backlog-after-round-66.md):
-  five parts left, setup-worktree's import of usage.ts, `--related
-  --named`'s too-common rule, the README's journal line, a scanner's
-  header line, one declaration per kept record kind) and round 66's five
-  reports are the next round's; its accuracy list
+- **Friction rounds** ([friction/](friction/README.md)): rounds up to 68
+  done (round 68, 2026-12-09, five agents and a fresh paperwork agent,
+  all 45 points done: A: the replay's start rules and a fixture's clock
+  holds shared with the unaided simulation, `unaided --windows`; B:
+  numeric readings, TimelineScenario.clockHolds, cloneState, `gates --by
+  skill`; C: measure's `unaided` job and `unaided --kept-from`, the kept
+  record kinds declared once, the queue model in lockqueue.ts; D: no test
+  reaches usage.ts, holdout-paths.ts, comments out of the tests' and the
+  log check's keys, `// scans:` headers; E: `edit.ts --reverse` and
+  `commit-hunks --edits`, `lead-files --record ticket`, `check-links
+  --renumber-test`, outcomes' and summary's fixes); the backlog
+  ([2026-12-09-backlog-after-round-68.md](friction/2026-12-09-backlog-after-round-68.md):
+  no numbered points) and round 68's five reports are the next round's
+  (69 points, two rounds); its accuracy list
   adds the landing phases that read only the first target, a tail cut whose cast's own
   actions run on and one rule for what a jump skips (Laevatain),
   Typhoeus's slot-named cast events read by slot,

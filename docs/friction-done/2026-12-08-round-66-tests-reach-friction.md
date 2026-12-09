@@ -119,3 +119,10 @@ verdict moved.
 - `node scripts/edit.ts` batches. Once point 1's fence rule was in, an `end` append of fenced for-the-lead blocks
   worked as written.
 - `test-inputs.ts --related <files> --named --since <base>` gave the exact list of test files to run before premerge.
+
+## Outcome (round 68)
+
+- 1 (measure.ts's run is one 650-line main, so its decisions can only be tested by matching its source text): done (5548334): agent C: measure.ts selectKeys and routeVariants, main's decisions as tested functions. The per-variant reach logic is left in main, in docs/friction/2026-12-09-round-68-measure-lock.md.
+- 2 (lint:changed's named-tests budget leaves out the changed script's own test file): done (e028f41): agent D: lint:changed runs a changed source's own test file beside the named-tests budget.
+- 3 (The hold-out exclusions for a git command over the tree are spelled out again in each script): done (2301e09, 3c87430, 7f6417b, b7c6aed, 73a95fd): agent D: the scripts' git listings over the tree take scripts/holdout-paths.ts HOLDOUT_PATHSPECS (test-inputs.ts, lead-files.ts' history, check-links.ts RENUMBER_PATHS). b7c6aed also closes the round-68-friction-tools report's point 3 early: that report stays open for the next round, its outcome to say so.
+- 4 (split-module.ts' `--to` path is relative to the source's folder, and its error doesn't say so): done (05bf321): agent D: split-module's `--to` takes a root path that starts with the source's folder too.

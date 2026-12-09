@@ -115,3 +115,10 @@ packages/logs/src/unaided.ts unaidedRun (docs/journal/2026-12-09-01-round-67-age
 - tests/unaided.test.ts's existing builders made each fix's test a few lines.
 - The merge with agent A's edit of the same function conflicted only on one import line, because each of us kept
   to one function and said so.
+
+## Outcome (round 68)
+
+- 1 (The window opener is words, and words were counted as a class): done (92c0234): agent A: UnaidedPress.openerClass, and the views count by it.
+- 2 (No view says why the simulation itself shut a window: what happened to its opener there): done (2196d41): agent A: `zmdlogs unaided --windows <op>` says why the simulation itself shut a window. An engine flag recording window events in a simulation is left, in docs/friction/2026-12-09-round-68-unaided.md.
+- 3 (The simulation re-implements the replay's start rules by hand, and differently): done (0f8c481, 48b12c2): agent A: the engine's forceComboWindow and enemyOnlyOpener, shared by the replay and the unaided run, which takes the replay's pre-fight press, forced window and enemy-only opener (the unaided mean −24.23% → −23.84%). teammatesteps.ts' forced run, which makes no pre-fight press, is left, in docs/friction/2026-12-09-round-68-unaided.md.
+- 4 (`--operator` takes one name per flag): done (b65621d): agent A: `--operator` takes a comma list in every zmdlogs view.

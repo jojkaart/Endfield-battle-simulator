@@ -114,3 +114,10 @@ The code took about three hours. The locked runs took about three more, mostly q
 - `node scripts/identity.ts --base <ref>`: one short run answered "no number moved" for every log before the final
   snapshots:update.
 - scripts/edit.ts and the Write tool for every multi-line edit: no guard refusal after the first hour.
+
+## Outcome (round 68)
+
+- 1 (An exclusive bench held the main lock for 18 minutes without running, behind a "short" measure that ran 18 minutes): done (d9431a3): agent C: a measure with `--with-*` jobs queues as a long job, their recorded runs in its estimate (the holdLock half was round 66's 1e29c1b).
+- 2 (A kept record has no stated unit or size budget: the first one was 224 KB a fight, and rounded ms moved hits across window edges): done (7dd579d): agent C: a kept record's unit and size budget are written in docs/design/tests.md, and `measured-records.ts --sizes` prints each kind's.
+- 3 (`TestModule.diagnostic().workerId` is one per file in vitest 5, and the fake in the test hid it): done (6566237): agent D: vitest-progress's diag lines are tested in a real vitest child, not a fake.
+- 4 (A comment-only change to an interface's members names its tests in lint:changed and test-inputs): done (935675c): agent D: test-inputs.ts compares a declaration's code without its comments.

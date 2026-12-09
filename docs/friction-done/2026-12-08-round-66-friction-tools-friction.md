@@ -81,3 +81,9 @@ the final snapshots:update and premerge about 45 minutes.
   because splitPlan is a pure function.
 - `premerge --preflight` was clean in seconds, and premerge reused nothing but still passed first time (1599 s).
 - Committing each point before the next made the hand-back's per-point list a copy of `git log --oneline`.
+
+## Outcome (round 68)
+
+- 1 (`--log-reach` promised a kept run, and snapshots:update ran the pending step anyway, saying nothing): done (2301e09): agent D: the log check's key reads code, not comments, and its reach is said early and true.
+- 2 (A comment in a packages/logs file reaches the pending logs' check, and nothing says so until the end): done (2301e09): agent D: the same commit: a comment no longer reaches the pending logs' check, and the reach is said before the run.
+- 3 (outcomes didn't recognise how the round's briefs name a `…-friction.md` report): done (e87d514): agent E: tests/friction.test.ts checks that the brief form of every open report's name credits that report alone.

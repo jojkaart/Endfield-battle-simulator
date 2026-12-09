@@ -450,3 +450,11 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   consumption), Stagger and the triggers on the hit event read the first target only, where "each target" may be the
   game's. Each phase changed to each target moves verdicts on the several-targets logs: one measure per phase
   (`--several-targets` first), then snapshots:update.
+
+## Outcome (round 68)
+
+- 1 (Every test run loads scripts/usage.ts through setup-worktree.ts): done (ea955d5): agent D: the linking moved to scripts/worktree-links.ts, so no test reaches scripts/usage.ts.
+- 2 (`test-inputs --related --named` lacks the "too common" rule): done (3a9678a): agent D: `test-inputs --related --named` takes lint:changed's too-common rule.
+- 3 (The friction README doesn't say each branch still writes its own journal entry): done (806a7cd): agent E: the friction README's step 5 says each branch still writes its own journal entry.
+- 4 (A source-scan test registers only in lint-changed.ts's list): done (9c87eee): agent D: a source-scan test registers itself by a `// scans:` header line.
+- 5 (A kept record kind's module is declared twice, and measuredRecords' line assumes a replay): done (49d55b4, 7dd579d): agent C: the kept record kinds are declared once, each with its module (measuredrecords.ts RECORD_VIEW_MODULES), and keptLine takes `rest`; a kept record's unit and size budget followed (`measured-records.ts --sizes`).
