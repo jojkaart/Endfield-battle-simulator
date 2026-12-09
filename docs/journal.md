@@ -4,9 +4,46 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 358 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 359 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-09: Round 68 C: measure, the lock and kept records
+
+Goal: agent C of friction round 68 (base 72f4768), ten points on measure, the test lock and
+measure's kept records. A tooling round: no scoreboard number moves.
+
+Done:
+
+- A measure job kind `unaided` (scripts/measure-jobs/unaided.ts, JOB_FORMATS `unaided: 1`):
+  `npm run measure -- --unaided` runs `zmdlogs unaided`'s defaults on every development log at
+  the code and the base, kept in the answer cache, and prints each side's mean error;
+  `zmdlogs unaided --kept-from <ref>` reads them with nothing replayed (the check's bias from
+  that commit's records too), and without it reads this code's kept runs and replays the rest.
+  At 72f4768: 94 fights, mean −24.2%, mean |·| 26.0% (the round-67 number), in 206 s of
+  workers; the view then takes seconds. identity.ts `--worker` runs the kind.
+- measure with `--with-*` jobs queues as a long job whose estimate adds the jobs' recorded runs
+  (measureTicket); the exclusive wait's status line was already round 66's (1e29c1b).
+- measure.ts main's selection is `selectKeys` (readers passed in; main and cachePlan) and its
+  variant routing `routeVariants`: holdout-blindness and measure.test call them instead of
+  matching main's source text.
+- testlock.ts's queue model moved to scripts/lockqueue.ts (split-module `--reexport`: no importer
+  changed; testlock re-exports the names until the lead drops it after the merge). Its jobLabel's
+  local `main` had to be renamed first: split-module read it as the module's `main`.
+- `node scripts/answer-cache.ts --count --at <ref>`: a commit's kept plain entries and unaided
+  runs; measure's cache line says when the base isn't measured whole yet.
+- Kept record kinds are declared once (measuredrecords.ts RECORD_VIEW_MODULES); keptLine's
+  `rest` ("replayed" or "left out"); a record's unit and size budget (frames, exact values,
+  RECORD_BYTES_BUDGET 100 kB median) and `node scripts/measured-records.ts --sizes` (at 72f4768
+  the medians run from 1.7 kB, resources, to 77 kB, damageSides).
+- The lock's docs: EFSIM_TEST_LOCK_FILE and that a locked command loads only after its wait.
+- bench ends with a `to quote:` line; rules.md says speed sections quote it.
+- A locked zmdlogs view's rerun ends with `EFSIM-DONE zmdlogs-<view> pass|fail` for runstate wait.
+
+Problems: the container restarted mid-round and killed the base measure; run again, it read
+the plain entries from the answer cache and only the unaided runs cost time. The bash guard
+judges by main's copy, so `zmdlogs unaided --all --kept-from` is refused in the foreground
+until this branch merges (the worktree's copy says ok).
 
 ## 2026-12-09: Round 67: teammates' own attacks
 
@@ -406,46 +443,3 @@ Checks: the touched test files; the final snapshots:update and premerge are in t
 
 Left: the round-64-log-views point 2's single declaration of each kind's module and measuredRecords' `rest` option
 (agent C's files).
-
-## 2026-12-08: Round 65 C: the suites' time
-
-**Goal.** The second review of the test suites' time (CLAUDE.md "Tests:", the owner 2026-12-07), behaviour-preserving:
-measure first, cut the shared costs, split the files over 40 s. Base 81f32e6. The numbers and what is left:
-[docs/design/tests.md](design/tests.md#the-suites-time) "Round 65, the second review".
-
-**Measured.** A per-file diagnostic reporter and `EFSIM_REPLAY_LOG` over both suites, each alone under the lock. The
-memo's own repeats were small (51 s); counted by fixture alone, a fixture replayed again in the same worker took 818 s
-(other readings, a copied fixture, or a placement the LRU had dropped while it kept the replay keyed by it: 271
-placements re-made) and a fixture's first replay made again in another worker 524 s. Collect was 573 s, 270 of it two
-files' top-level work (search-loop's two searches, arcane-int-logs' c77c replay), each made again in the logs suite.
-
-**Done.**
-- The searches' checks beside the CLI tests that make the same searchLoop (tests/slow/search-loop-cli*.test.ts): one
-  search each instead of two. smoke still runs them without `--full`, leaving out only the CLI tests
-  (smoke.ts SMOKE_SLOW_PLAIN); `--full` adds the --sync file too.
-- c77c's INT checks beside log-cases' c77c case (one replay of c77c's 60–69 s).
-- replaymemo.ts: a kept replay keeps its placement (an entry another kept entry's key names isn't evicted; the
-  capacity counts the loose ones), and none and `{}` readings are one key (`readingsPart`, placeHits and
-  logBuffReplay, one commit each with a note).
-- Tests that copied a fixture for no change read the plain one (logcasts-offsets, buildfit-fit's 04d4).
-- Splits of the files over 40 s: buffreplay-typhoeus (three files; 9090's tests together, buffreplay's 9090 Stagger
-  test with them), gates-view, logcasts, views, onesided, buffreplay-listing, logcasts-offsets' Ardelia test,
-  policy-startcheck's Typhoeus team.
-- `test-times --replays` prints the by-fixture sums (the share no memo key shares).
-- Paired by `npm run bench --lock`: the default suite wall 868 → 687 s, CPU 2603 → 2169 s (×0.79, ×0.83). The logs
-  suite wall 722 → 769 s, CPU 2153 → 2139 s: its wall is its busiest worker's chain.
-- Proof:
-  - identity against 81f32e6: "the same".
-  - `EFSIM_REPLAY_MEMO_CHECK=1` over the default suite passes.
-  - Tests: 3778 + 412 → 3769 + 422. Ten moved to the logs suite, and one test was added (the memo's pinning).
-
-**Problems.** tests/engine-assumptions.test.ts failed after the Typhoeus split: docs/design/assumptions.md's kit
-assumptions index cites each assumption's test file, and that file must name the assumption. Its two Typhoeus lines
-now cite the -signs file. A split checks the registries citing the old file first (`rg -l <old file> docs packages
-scripts`).
-
-**Left.**
-- A fixture's first replay in each worker (350 s): Vitest's pool hands the next file to whichever worker frees
-  first, so only a premerge-level sharding by fixture would share it.
-- c77c's replay cost (resources.ts and replayrecord.ts: the engine's speed).
-- payoffs-chains' top-level search.
