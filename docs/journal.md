@@ -4,9 +4,46 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 358 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 359 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-09: Round 68 A: the unaided simulation and its log rules
+
+Goal (friction round 68, agent A, base 72f4768): the unaided simulation's own copies of the log replay's rules
+and its views (the round-67-combo-windows report points 1–4, the round-67-world-hold report point 1, the
+round-67-teammates report point 2).
+
+What was done:
+
+- One pre-fight press, forced window and enemy-only opener for both paths: replayrun.ts `withCastBeforeLog` is
+  exported (taking BuffReplay.beforeLog's {operator, skillId, start}) and unaidedRun calls it where it had pressed at
+  frame 0; engine drivers.ts `forceComboWindow` (replayCast's next frame, unaided.ts COMBO_WINDOW_FRAMES,
+  teammatesteps.ts's forced press) and model.ts `enemyOnlyOpener` beside windowCombos (B's package, one function
+  each, committed alone). The unaided simulation (`zmdlogs unaided --all --json`, 94 one-target fights): −24.23% →
+  −23.84% mean, mean |·| 25.98% → 25.59%, 13 fights moved (1d91 −49.7 → −45.2%, e30b −6.2 → −2.3%), combos held
+  or dropped by a window or the queue 652 → 657, Liino's mean +9.3 → +8.0%. identity against 72f4768: the same.
+- One source of a fixture's clock holds: replaysteps.ts `logClockHolds` (pauses, hidden holds, the breaks' holds
+  placed before their ms, each {kind, frame, frames, clocks}), which replaySteps and unaided.ts unaidedHolds read;
+  tests/clock-holds.test.ts also keeps `fx.pauses` read nowhere else (a registered source scan). Its shape is the one
+  round 68 B's TimelineScenario `clockHolds` takes; unaided.ts stepTo stays until B's field is on main (B's
+  merge). identity: the same.
+- UnaidedPress.openerClass (check-event, forced, ahead, none) and openerBy; the per-fight, per-operator and
+  all-operators lines count by class.
+- `zmdlogs unaided <fixture> --windows <op>` (unaidedRun `watch`): the operator's window openings as the run's states
+  showed them, and per held combo the check's window, the simulation's, and the check's opener followed back press by
+  press (openerChain). 1d91 Liino 45.47 s: Ardelia's combo dropped by the queue behind Typhoeus's icon.
+- `zmdlogs unaided` prints the forced run's teammate count (teammatesteps.ts, the same replay) beside its own
+  teammate line (UnaidedRun.forcedTeammates).
+- `--operator` takes a comma list in every zmdlogs view (zmdlogs.ts operatorsOf).
+
+Decisions: the simulation's window history comes from its states, not from window events, which the engine records
+only in a replayed fight (TimelineContext.replayed also turns off the icon queue): a refresh overwritten before the
+next press isn't seen; an engine flag recording them in a simulation is B's package and goes to the backlog.
+teammatesteps.ts's forced run still makes no pre-fight press (adding it would move round 67 B's fitted teammate
+count): left as it was, for the backlog.
+
+Scoreboard: unchanged (see the final snapshots:update).
 
 ## 2026-12-09: Round 67: teammates' own attacks
 
@@ -406,46 +443,3 @@ Checks: the touched test files; the final snapshots:update and premerge are in t
 
 Left: the round-64-log-views point 2's single declaration of each kind's module and measuredRecords' `rest` option
 (agent C's files).
-
-## 2026-12-08: Round 65 C: the suites' time
-
-**Goal.** The second review of the test suites' time (CLAUDE.md "Tests:", the owner 2026-12-07), behaviour-preserving:
-measure first, cut the shared costs, split the files over 40 s. Base 81f32e6. The numbers and what is left:
-[docs/design/tests.md](design/tests.md#the-suites-time) "Round 65, the second review".
-
-**Measured.** A per-file diagnostic reporter and `EFSIM_REPLAY_LOG` over both suites, each alone under the lock. The
-memo's own repeats were small (51 s); counted by fixture alone, a fixture replayed again in the same worker took 818 s
-(other readings, a copied fixture, or a placement the LRU had dropped while it kept the replay keyed by it: 271
-placements re-made) and a fixture's first replay made again in another worker 524 s. Collect was 573 s, 270 of it two
-files' top-level work (search-loop's two searches, arcane-int-logs' c77c replay), each made again in the logs suite.
-
-**Done.**
-- The searches' checks beside the CLI tests that make the same searchLoop (tests/slow/search-loop-cli*.test.ts): one
-  search each instead of two. smoke still runs them without `--full`, leaving out only the CLI tests
-  (smoke.ts SMOKE_SLOW_PLAIN); `--full` adds the --sync file too.
-- c77c's INT checks beside log-cases' c77c case (one replay of c77c's 60–69 s).
-- replaymemo.ts: a kept replay keeps its placement (an entry another kept entry's key names isn't evicted; the
-  capacity counts the loose ones), and none and `{}` readings are one key (`readingsPart`, placeHits and
-  logBuffReplay, one commit each with a note).
-- Tests that copied a fixture for no change read the plain one (logcasts-offsets, buildfit-fit's 04d4).
-- Splits of the files over 40 s: buffreplay-typhoeus (three files; 9090's tests together, buffreplay's 9090 Stagger
-  test with them), gates-view, logcasts, views, onesided, buffreplay-listing, logcasts-offsets' Ardelia test,
-  policy-startcheck's Typhoeus team.
-- `test-times --replays` prints the by-fixture sums (the share no memo key shares).
-- Paired by `npm run bench --lock`: the default suite wall 868 → 687 s, CPU 2603 → 2169 s (×0.79, ×0.83). The logs
-  suite wall 722 → 769 s, CPU 2153 → 2139 s: its wall is its busiest worker's chain.
-- Proof:
-  - identity against 81f32e6: "the same".
-  - `EFSIM_REPLAY_MEMO_CHECK=1` over the default suite passes.
-  - Tests: 3778 + 412 → 3769 + 422. Ten moved to the logs suite, and one test was added (the memo's pinning).
-
-**Problems.** tests/engine-assumptions.test.ts failed after the Typhoeus split: docs/design/assumptions.md's kit
-assumptions index cites each assumption's test file, and that file must name the assumption. Its two Typhoeus lines
-now cite the -signs file. A split checks the registries citing the old file first (`rg -l <old file> docs packages
-scripts`).
-
-**Left.**
-- A fixture's first replay in each worker (350 s): Vitest's pool hands the next file to whichever worker frees
-  first, so only a premerge-level sharding by fixture would share it.
-- c77c's replay cost (resources.ts and replayrecord.ts: the engine's speed).
-- payoffs-chains' top-level search.
