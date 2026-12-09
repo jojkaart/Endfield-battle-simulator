@@ -3,7 +3,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { budgetedTests, changedKitIds, closingLines, eslintSummary, journalNote, logReachLine, namesTests, typecheckTargets } from "../scripts/lint-changed.ts";
+import { budgetedTests, changedKitIds, closingLines, eslintSummary, journalNote, logReachLine, namesTests, ownTest, typecheckTargets } from "../scripts/lint-changed.ts";
 import { missingJournal } from "../scripts/premerge.ts";
 import { namedTestsOf, textAt } from "../scripts/test-inputs.ts";
 import { importersOf, typeErrors } from "../scripts/typecheck-scratch.ts";
@@ -57,8 +57,21 @@ describe("lint:changed's tests naming a changed declaration", () => {
         { file: "tests/b.test.ts", why: "~20 s, past the 30 s budget" },
         { file: "tests/c.test.ts", why: "~40 s, past the 30 s budget" },
       ],
+      own: [],
     });
     expect(budgetedTests(["tests/a.test.ts"], times, 0).run).toEqual([]);
+  });
+
+  // Round 68 (the round-66-tests-reach report point 2): the changed script's own test file was never run here.
+  it("runs a changed source's own test file first, beside the budget", () => {
+    const times = new Map([["tests/test-inputs.test.ts", 17], ["tests/decisions.test.ts", 22], ["tests/a.test.ts", 4], ["tests/test-inputs-cases.test.ts", 3]]);
+    const r = budgetedTests(["tests/decisions.test.ts", "tests/a.test.ts", "tests/test-inputs.test.ts", "tests/test-inputs-cases.test.ts"], times, 10, ["scripts/test-inputs.ts"]);
+    expect(r.run).toEqual(["tests/test-inputs-cases.test.ts", "tests/test-inputs.test.ts", "tests/a.test.ts"]);
+    expect(r.own).toEqual(["tests/test-inputs-cases.test.ts", "tests/test-inputs.test.ts"]);
+    expect(r.left).toEqual([{ file: "tests/decisions.test.ts", why: "~22 s, past the 10 s budget" }]);
+    expect(ownTest("tests/test-inputs.test.ts", ["scripts/test-inputs.ts"])).toBe(true);
+    expect(ownTest("tests/test-inputsx.test.ts", ["scripts/test-inputs.ts"])).toBe(false);
+    expect(ownTest("tests/lint-changed.test.ts", ["packages/logs/src/lint-changed.ts"])).toBe(true);
   });
 
   it("names the tests of a changed declaration the quick way, as --related --named does", () => {
