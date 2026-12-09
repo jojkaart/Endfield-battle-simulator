@@ -27,7 +27,11 @@
 //                                                with a new output file each: start each in the Bash tool's background
 //                                                mode with the 2 h limit and Monitor its EFSIM-DONE line (round 30, the
 //                                                round-31 Liino report point 3: re-queuing two measures, team-ab and
-//                                                smoke after a restart meant finding each one's options again)
+//                                                smoke after a restart meant finding each one's options again); then
+//                                                the test lock's queue places this worktree's restarted tickets left,
+//                                                which the first new ticket of the same job takes within 30 min of
+//                                                the boot (testlock.ts claimPlace; round 70, the round-68-engine
+//                                                report point 1)
 //        node scripts/runstate.ts --holdout-reach <ref> [base]   a branch's reach into the hold-outs as counts: the
 //                                                hold-out fixtures it changed since its merge base with base, and
 //                                                whether it changed their verdict file (round 26: the documented
@@ -42,11 +46,15 @@
 //        node scripts/runstate.ts wait <output file> [job] [--limit <minutes>]   blocks until the file holds
 //                                                `EFSIM-DONE <job> ` (any EFSIM-DONE line without a job), the run
 //                                                that writes it is STOPPED (its recorded process gone, the file quiet
-//                                                a minute), or the limit (115 min) passes; checked every 15 s. It
-//                                                prints the done line, then `EFSIM-DONE wait done|stopped|limit|
-//                                                missing`; exit 0 a done line saying pass (or `exit 0`), 1 another
-//                                                done line, 75 the limit (still running: call it again), 3 stopped or
-//                                                no such file after 2 min. Start it in the Bash tool's background mode
+//                                                a minute; or, round 70, the round-69-team-chains report point 6, no
+//                                                process has the file open and it is quiet 5 s: a job without a done
+//                                                line, a plain view, ended, or died), or the limit (115 min) passes;
+//                                                checked every 15 s. It prints the done line, then `EFSIM-DONE wait
+//                                                done|stopped|limit|missing`; exit 0 a done line saying its job's
+//                                                success (pass, `exit 0`, identity's `same`, wait-ref's `moved`:
+//                                                DONE_SUCCESS; round 70, the round-68-friction-tools report point 1),
+//                                                1 another done line, 75 the limit (still running: call it again), 3
+//                                                stopped or no such file after 2 min. Start it in the Bash tool's background mode
 //                                                with the 2 h limit: its own completion notice is the wake-up, past
 //                                                Monitor's 30 min (round 66, the round-64-lint-premerge report point
 //                                                3: a premerge 50 min in the queue outlived its Monitor). A sub-agent,
@@ -61,8 +69,9 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ownKeptPlaces } from "./testlock.ts";
 import { headerUsage, printSubcommandHelp, wantsHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -105,7 +114,8 @@ function fdFile(fd: number): string | undefined {
   }
 }
 
-const git = (args: readonly string[]) => spawnSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20 }).stdout ?? "";
+const gitIn = (cwd: string, args: readonly string[]) => spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 256 << 20 }).stdout ?? "";
+const git = (args: readonly string[]) => gitIn(ROOT, args);
 const boot = () => (existsSync("/proc/sys/kernel/random/boot_id") ? readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim() : "");
 
 /** The code on disk: the commit's short hash, plus a hash of the uncommitted changes when there are any. */
@@ -242,14 +252,9 @@ export function holdoutReach(ref: string, base = "main"): string {
 
 /** Per other worktree: its branch, the files it changed since its merge base with `base`, and its uncommitted ones. */
 export function touching(base = "main", here = ROOT): string[] {
-  const list = git(["worktree", "list", "--porcelain"]).split("\n\n").filter(Boolean);
   const out: string[] = [];
   let idle = 0;
-  for (const block of list) {
-    const dir = /^worktree (.+)$/m.exec(block)?.[1];
-    const head = /^HEAD (\w+)$/m.exec(block)?.[1];
-    const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? "(detached)";
-    if (!dir || !head || resolve(dir) === resolve(here) || dir.includes("/scratch/at/")) continue;
+  for (const { dir, head, branch } of otherWorktrees(here)) {
     const mb = git(["merge-base", base, head]).trim();
     const committed = mb ? git(["diff", "--name-only", mb, head]).split("\n").filter(Boolean) : [];
     const dirty = spawnSync("git", ["status", "--porcelain"], { cwd: dir, encoding: "utf8" }).stdout?.split("\n").filter(Boolean).map((l) => l.slice(3)) ?? [];
@@ -262,6 +267,37 @@ export function touching(base = "main", here = ROOT): string[] {
     for (const f of shown(dirty)) out.push(`  ${f} (uncommitted)`);
   }
   return [...out, `${out.length ? "and " : ""}${idle} other worktree(s) with nothing beyond ${base}`];
+}
+
+/** The other worktrees (agents' and the main checkout, not scratch/at/ copies): folder, HEAD and branch. */
+function otherWorktrees(here = ROOT): { readonly dir: string; readonly head: string; readonly branch: string }[] {
+  return gitIn(here, ["worktree", "list", "--porcelain"]).split("\n\n").filter(Boolean).flatMap((block) => {
+    const dir = /^worktree (.+)$/m.exec(block)?.[1];
+    const head = /^HEAD (\w+)$/m.exec(block)?.[1];
+    const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? "(detached)";
+    return !dir || !head || resolve(dir) === resolve(here) || dir.includes("/scratch/at/") ? [] : [{ dir, head, branch }];
+  });
+}
+
+/** The test files a worktree's branch adds: committed since its merge base with `base`, and untracked or staged as new. */
+function addedTests(dir: string, head: string, base: string): string[] {
+  const mb = gitIn(dir, ["merge-base", base, head]).trim();
+  const committed = mb ? gitIn(dir, ["diff", "--name-only", "--diff-filter=A", mb, head, "--", "tests/"]).split("\n") : [];
+  const status = gitIn(dir, ["status", "--porcelain", "-uall", "--", "tests/"]);
+  const fresh = status.split("\n").filter((l) => l.startsWith("??") || l.startsWith("A")).map((l) => l.slice(3));
+  return [...new Set([...committed, ...fresh])].filter((p) => p.endsWith(".test.ts")).sort();
+}
+
+/**
+ * The test files this worktree's branch adds that another live worktree's branch adds too (round 70, the
+ * round-68-unaided report point 3: two agents' tests/clock-holds.test.ts met as an add/add conflict at the last merge
+ * of main), as lint:changed's notes: the clash shows when the file is born.
+ */
+export function sameNewTests(base = "main", here = ROOT): string[] {
+  const head = gitIn(here, ["rev-parse", "HEAD"]).trim();
+  const mine = new Set(addedTests(here, head, base));
+  if (!mine.size) return [];
+  return otherWorktrees(here).flatMap((w) => addedTests(w.dir, w.head, base).filter((p) => mine.has(p)).map((p) => `lint:changed: note: ${p} is also added by ${basename(w.dir)} (${w.branch}): name yours after your module before either merges (node scripts/runstate.ts --touching)`));
 }
 
 /** What `--wait-ref` needs from the world: the ref's commit, a pause, the clock (tests give their own). */
@@ -322,6 +358,8 @@ export interface DoneWorld {
   readonly age: (file: string) => number | null;
   /** The newest run recorded as writing its stdout to the file: whether its process lives, and its result. */
   readonly runOf: (file: string) => { readonly live: boolean; readonly finished?: string; readonly job: string } | undefined;
+  /** How many processes have the file open (Linux /proc), null where that can't be told. */
+  readonly writers?: (file: string) => number | null;
   readonly sleep: (ms: number) => Promise<void>;
   readonly now: () => number;
 }
@@ -340,9 +378,44 @@ const doneWorld: DoneWorld = {
     const s = runs.at(-1);
     return s ? { job: s.job, live: !s.finished && running(s), ...(s.finished ? { finished: s.result ?? "?" } : {}) } : undefined;
   },
+  writers: (file) => openedBy(file),
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   now: () => Date.now(),
 };
+
+/**
+ * How many processes have `file` open (each process's /proc/<pid>/fd links), or null where /proc can't be read: a
+ * background job's shell holds its redirected output open until the job ends, so none means its writer is gone.
+ */
+export function openedBy(file: string, proc = "/proc"): number | null {
+  const want = resolve(file);
+  let pids: string[];
+  try {
+    pids = readdirSync(proc).filter((p) => /^\d+$/.test(p));
+  } catch {
+    return null;
+  }
+  let n = 0;
+  for (const pid of pids) {
+    let fds: string[];
+    try {
+      fds = readdirSync(join(proc, pid, "fd"));
+    } catch {
+      continue; // gone meanwhile, or not ours to read
+    }
+    for (const fd of fds) {
+      try {
+        if (readlinkSync(join(proc, pid, "fd", fd)) === want) {
+          n++;
+          break;
+        }
+      } catch {
+        // closed meanwhile
+      }
+    }
+  }
+  return n;
+}
 
 /** The last `EFSIM-DONE <job> …` line of a text (any EFSIM-DONE line without a job), else null. */
 export function doneLineOf(text: string, job?: string): string | null {
@@ -350,10 +423,19 @@ export function doneLineOf(text: string, job?: string): string | null {
   return text.split("\n").findLast((l) => re.test(l)) ?? null;
 }
 
-/** A done line's verdict as an exit code: 0 for `pass` or with-lock's `exit 0`, 1 for anything else. */
+/**
+ * Each job's done-line words for success beside `pass` and with-lock's `exit 0` (round 70, the round-68-friction-tools
+ * report point 1: `wait` exited 1 on identity's `same`, its pass): tests/runstate.test.ts reads every `EFSIM-DONE <job>
+ * <word>` form under scripts/ and needs each word here or in DONE_FAILURE.
+ */
+export const DONE_SUCCESS: Readonly<Record<string, readonly string[]>> = { identity: ["same"], "wait-ref": ["moved"] };
+/** The done-line words that are no success for any job (a run's failure, or a result to act on: partial, limit). */
+export const DONE_FAILURE: readonly string[] = ["fail", "killed", "partial", "differ", "interrupted", "limit"];
+
+/** A done line's verdict as an exit code: 0 for `pass`, with-lock's `exit 0` or its job's DONE_SUCCESS word, 1 for anything else. */
 export function doneExit(line: string): number {
-  const words = line.trim().split(/\s+/).slice(2);
-  return words[0] === "pass" || (words[0] === "exit" && words[1] === "0") ? 0 : 1;
+  const [, job = "", ...words] = line.trim().split(/\s+/);
+  return words[0] === "pass" || (words[0] === "exit" && words[1] === "0") || (words[0] !== undefined && DONE_SUCCESS[job]?.includes(words[0])) ? 0 : 1;
 }
 
 export interface WaitDone {
@@ -368,10 +450,13 @@ export interface WaitDone {
  * (its process dead, or finished, and the file quiet `quietMs`: a run that just started may not have recorded itself
  * yet), the file is still missing after `missingMs`, or `limitMs` passes.
  */
-export async function waitDone(file: string, job: string | undefined, o: { readonly limitMs?: number; readonly everyMs?: number; readonly quietMs?: number; readonly missingMs?: number } = {}, world: DoneWorld = doneWorld): Promise<WaitDone> {
+export async function waitDone(file: string, job: string | undefined, o: { readonly limitMs?: number; readonly everyMs?: number; readonly quietMs?: number; readonly idleMs?: number; readonly missingMs?: number } = {}, world: DoneWorld = doneWorld): Promise<WaitDone> {
   const limit = o.limitMs ?? 115 * 60_000;
   const every = o.everyMs ?? 15_000;
   const quiet = o.quietMs ?? 60_000;
+  // Round 70 (the round-69-team-chains report point 6: a plain view done in a minute held a 9.5 min wait): no process
+  // has the file open and it is quiet this long, its writer gone, with no recorded run alive.
+  const idle = o.idleMs ?? 5_000;
   const missing = o.missingMs ?? 2 * 60_000;
   const t0 = world.now();
   for (;;) {
@@ -384,6 +469,10 @@ export async function waitDone(file: string, job: string | undefined, o: { reado
       const age = world.age(file) ?? 0;
       if (run && !run.live && age >= quiet)
         return { result: "stopped", line: run.finished ? `its run ${run.job} finished (${run.finished}) without an EFSIM-DONE ${job ?? ""} line` : `STOPPED: its run ${run.job}'s process is gone and the file has no EFSIM-DONE ${job ?? ""} line: start the run again (node scripts/runstate.ts --rerun)` };
+      if (!run?.live && age >= idle && world.writers?.(file) === 0) {
+        const last = text.split("\n").filter((l) => l.trim()).at(-1) ?? "";
+        return { result: "stopped", line: `STOPPED: no process has ${file} open and it has no EFSIM-DONE ${job ?? ""} line: its writer ended (a job that prints no done line, or one that died)${last ? `; its last line: ${last.slice(0, 200)}` : "; the file is empty"}` };
+      }
     } else if (waited >= missing) return { result: "missing", line: `no file ${file} after ${Math.round(waited / 1000)} s` };
     const left = limit - waited;
     if (left <= 0) {
@@ -469,6 +558,8 @@ async function main(argv: string[]): Promise<number> {
   if (cmd === "--rerun") {
     const lines = rerunLines();
     process.stdout.write(lines.length ? `${lines.join("\n")}\n` : "no interrupted run (scratch/runs/): nothing to start again\n");
+    // The queue places this worktree's restarted tickets left (testlock.ts claimPlace, round 70): started again soon, a run takes its place.
+    for (const l of ownKeptPlaces()) process.stdout.write(`# ${l.trim()}\n`);
     return 0;
   }
   if (cmd === "--holdout-reach" && job) {

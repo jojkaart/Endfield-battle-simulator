@@ -51,6 +51,14 @@
 // doesn't read pays seconds there. `node scripts/test-inputs.ts --log-reach` says whether a change reaches it and why.
 // --fresh runs the step.
 //
+// A move identity proved (round 70, the round-68-tests-reach report point 2: a move into the pending logs' check's
+// closure, scripts/worktree-links.ts under vitest.shared.ts, replayed every pending log twice after `identity` had
+// answered "a move" in 4 min): scripts/identity.ts, ending "same" over every log under the default readings with each
+// log's snapshot entry hashed too, keeps a proof (keepIdentityProof: the pending key at its base and at its tree, in the
+// git directory's efsim-identity-proofs.jsonl) unless a file that writes the pending step's files differs
+// (PENDING_WRITERS). A run whose pending key no kept run has, but a proof's tree side has, copies the kept run of the
+// proof's base key (provenPending), with a line naming the proof.
+//
 // Usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [--fresh] [--stop-if-main-moved] [--no-preflight] [ref]     (several minutes: the pending logs' checks run in full)
 //   --costs   also rewrite tests/slow/pending-costs.json (the pending logs' check times that balance the test:logs
 //             shards): machine- and load-dependent, so only when rebalancing, on a quiet machine
@@ -335,7 +343,10 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
   // change only to planning/ paid this step, 410 s after a 26-minute queue, for "No log's verdicts moved"): the files
   // copied from the object store as bytes (the hold-out file never read), the suites run as always.
   const pendingKey = costs || fromMeasure || process.env[FRESH_ENV] ? undefined : process.env[PENDING_ENV];
-  const keptStep = pendingKey ? keptPending(pendingKey) : undefined;
+  // Else a move identity proved from a base whose pending step a kept run has (round 70: provenPending).
+  const direct = pendingKey ? keptPending(pendingKey) : undefined;
+  const proven = pendingKey && !direct ? provenPending(pendingKey) : undefined;
+  const keptStep = direct ?? proven?.kept;
   const why = pendingStepWhy({ costs, fromMeasure: Boolean(fromMeasure), fresh: process.env[FRESH_ENV] === "1", key: process.env[PENDING_ENV], kept: keptStep !== undefined });
   if (why) process.stdout.write(`${why}\n`);
   const keptPendingSteps = (kept: KeptRun): { command: string[]; inline: () => number }[] => [
@@ -343,7 +354,8 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
       command: ["(copy the pending and hold-out files of a kept run of the same inputs)"],
       inline: () => {
         for (const p of PENDING_STEP_FILES) writeFileSync(join(stage, basename(p)), execFileSync("git", ["cat-file", "blob", kept.files[p] as string], { cwd: ROOT, maxBuffer: 512 << 20 }));
-        process.stdout.write(`snapshots: the pending logs' check reads the same inputs as the run of ${new Date(kept.at).toISOString().slice(0, 16)} in ${kept.worktree} (test-inputs.ts logCheckKey: node scripts/test-inputs.ts --log-reach says why): its pending and hold-out files copied, the pending logs' step skipped (--fresh runs it)\n`);
+        const run = `the run of ${new Date(kept.at).toISOString().slice(0, 16)} in ${kept.worktree}`;
+        process.stdout.write(proven ? `${provenLine(proven.proof, run)}\n` : `snapshots: the pending logs' check reads the same inputs as ${run} (test-inputs.ts logCheckKey: node scripts/test-inputs.ts --log-reach says why): its pending and hold-out files copied, the pending logs' step skipped (--fresh runs it)\n`);
         return 0;
       },
     },
@@ -505,7 +517,7 @@ export function pendingInputs(root = ROOT): string | undefined {
  */
 export function pendingStepWhy(o: { readonly costs: boolean; readonly fromMeasure: boolean; readonly fresh: boolean; readonly key: string | undefined; readonly kept: boolean }): string | undefined {
   if (o.fromMeasure || o.kept) return undefined;
-  const why = o.costs ? "--costs times it" : o.fresh ? "--fresh" : o.key === undefined ? "the tree's code isn't HEAD's (commit it first) or its key couldn't be read" : `no kept run read these inputs (key ${o.key.slice(0, 12)}; node scripts/test-inputs.ts --log-reach says the same)`;
+  const why = o.costs ? "--costs times it" : o.fresh ? "--fresh" : o.key === undefined ? "the tree's code isn't HEAD's (commit it first) or its key couldn't be read" : `no kept run read these inputs (key ${o.key.slice(0, 12)}; node scripts/test-inputs.ts --log-reach says the same), and no identity proof of a move from one (node scripts/identity.ts --base <a commit with a kept run> keeps one)`;
   return `snapshots: the pending logs' step runs: ${why}`;
 }
 
@@ -529,6 +541,74 @@ export function keptPending(pending: string, file = runsFile(), present: (id: st
     }
   }
   return found;
+}
+
+/**
+ * identity's proof of a move (round 70, the round-68-tests-reach report point 2): every log's replay record, verdicts
+ * and snapshot entry hashed the same at `base` and at `tree` under the default readings, the pending logs' check's key
+ * (test-inputs.ts logCheckKey) at each, and the logs hashed (the hold-outs a count only).
+ */
+export interface IdentityProof {
+  readonly at: number;
+  readonly worktree: string;
+  readonly base: string;
+  readonly tree: string;
+  readonly basePending: string;
+  readonly treePending: string;
+  readonly logs: number;
+  readonly holdouts: number;
+}
+
+/**
+ * The files that shape the pending step's two files beside the entries identity hashes (tests/slow/pending.ts's
+ * closure but @efsim/*: its suite, the entry, the Snapshot writer, the hold-outs' omitted keys): a proof needs them the
+ * same at both sides (git pathspecs; tests/snapshot-file.test.ts checks the closure).
+ */
+export const PENDING_WRITERS = ["tests/slow/pending.ts", "tests/slow/logs-pending-*", "tests/logverdicts.ts", "tests/snapshot.ts", "scripts/accuracy.ts"] as const;
+
+/** The identity proofs' file (every worktree's), beside the kept runs. */
+function proofsFile(root = ROOT): string | undefined {
+  const r = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: root, encoding: "utf8" });
+  return r.status === 0 ? join(r.stdout.trim(), "efsim-identity-proofs.jsonl") : undefined;
+}
+
+/** Keeps identity's proof of a move (scripts/identity.ts, after "same"). */
+export function keepIdentityProof(p: Omit<IdentityProof, "at" | "worktree">, file = proofsFile(), worktree = basename(ROOT)): void {
+  if (file) appendFileSync(file, JSON.stringify({ at: Date.now(), worktree, ...p } satisfies IdentityProof) + "\n");
+}
+
+/**
+ * The latest identity proof whose tree side's pending key is `pending` and whose base key a kept run has (`kept`:
+ * keptPending), with that run: its pending-step files are this code's, as identity proved every entry the same.
+ */
+export function provenPending(pending: string, file = proofsFile(), kept: (key: string) => KeptRun | undefined = (k) => keptPending(k)): { readonly proof: IdentityProof; readonly kept: KeptRun } | undefined {
+  if (!file || !existsSync(file)) return undefined;
+  let found: { proof: IdentityProof; kept: KeptRun } | undefined;
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    try {
+      const p = line ? (JSON.parse(line) as IdentityProof) : undefined;
+      const run = p?.treePending === pending ? kept(p.basePending) : undefined;
+      if (p && run) found = { proof: p, kept: run };
+    } catch {
+      // a line being written
+    }
+  }
+  return found;
+}
+
+/** The line a run copying a proven move's base files says. */
+export function provenLine(p: IdentityProof, run: string): string {
+  return `snapshots: pending step reused from ${p.base.slice(0, 9)}: identity proved a move (${new Date(p.at).toISOString().slice(0, 16)} in ${p.worktree}: ${p.logs} development log(s) and ${p.holdouts} hold-out(s), each replay record, verdict and snapshot entry the same), so the pending and hold-out files of ${run}, which read the base's inputs, are copied; the pending logs' step skipped (--fresh runs it)`;
+}
+
+/**
+ * What identity says after keeping a proof: whether a kept run of the base's pending key is there for snapshots:update
+ * to copy (`kept`), or how to make one.
+ */
+export function proofLine(base: string, kept: KeptRun | undefined): string {
+  return kept
+    ? `identity: a proof of the move kept: snapshots:update at this tree copies the pending step's files of the kept run of ${new Date(kept.at).toISOString().slice(0, 16)} in ${kept.worktree} (${base}'s inputs) instead of replaying the pending logs`
+    : `identity: a proof of the move kept, but no kept snapshots run read ${base}'s pending inputs: snapshots:update runs the pending step (a snapshots:update at ${base} keeps one)`;
 }
 
 /** Keeps a full run's files (as blobs in the object store) under its input key, and the pending logs' check's key. */

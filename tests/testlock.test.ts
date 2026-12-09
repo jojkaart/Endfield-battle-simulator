@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { sideLaneHolders, startedAt, ticketEndsIn, claimSlot, describeTicket, estimateWait, lockChain, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, repointFile, repointTicket, runSchedule, SIDE_SINGLE_MS, SINGLE_SLOTS, singleLane, statusLines, takeRepoint, waitingFor, waitOverlaps, weightOf, type LockKind, type Ticket } from "../scripts/testlock.ts";
+import { claimPlace, claimSlot, keptPlaceLines, keptPlaces, limitAdvice, liveTickets, lockChain, PLACE_KEPT_MS, queueTotalLines, repointFile, repointTicket, statusLines, takeRepoint, ticketEndsIn } from "../scripts/testlock.ts";
+import { describeTicket, estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, mayGo, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SIDE_SINGLE_MS, sideLaneHolders, SINGLE_SLOTS, singleLane, startedAt, waitingFor, waitOverlaps, weightOf, type LockKind, type Ticket } from "../scripts/lockqueue.ts";
 import { coveringPeers } from "../scripts/measure.ts";
 import { batchWarning, commandFiles, copyIntoCopy, type FileFacts, jsonPaths, parseOptions, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
 
@@ -339,6 +340,41 @@ describe("re-pointing a waiting ticket", () => {
       writeFileSync(file, JSON.stringify(ticket(1, "short", 0, 5)));
       expect(() => repointTicket(file, ["x"])).toThrow(/has started/);
       expect(repointFile(file).endsWith(".json")).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+// Round 70 (the round-68-engine report point 1): a premerge 35 min into the queue lost its place to a restart.
+describe("the place a restart's ticket leaves", () => {
+  it("keeps an earlier boot's ticket's place for the first new ticket of its worktree, kind and label", () => {
+    const dir = mkdtempSync(join(tmpdir(), "testlock-places-"));
+    try {
+      const old = (pid: number, kind: LockKind, label: string, arrival: number) => ({ ...ticket(pid, kind, arrival, undefined, { worktree: "wt", label }), boot: "an earlier boot" });
+      writeFileSync(join(dir, "1000-1.json"), JSON.stringify(old(1, "premerge", "premerge", 1000)));
+      writeFileSync(join(dir, "2000-2.json"), JSON.stringify(old(2, "short", "measure.ts", 2000)));
+      // A ticket of this boot whose process is gone leaves no place.
+      writeFileSync(join(dir, "3000-3.json"), JSON.stringify({ ...ticket(2 ** 22 + 7, "premerge", 3000, undefined, { worktree: "wt", label: "premerge" }), boot: readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim() }));
+      expect(liveTickets(dir)).toEqual([]);
+      const boot = 10_000;
+      const now = boot + 60_000;
+      expect(keptPlaces(dir, now, boot).map((p) => p.place.ticket.pid)).toEqual([1, 2]);
+      expect(keptPlaceLines(keptPlaces(dir, now, boot).map((p) => p.place), now, boot)).toEqual([
+        "Places a restart's tickets left (the first new ticket of the same worktree, kind and label takes its place, for 29 min more):",
+        "  wt: premerge premerge, queued 1 min ago",
+        "  wt: short measure.ts, queued 1 min ago",
+      ]);
+      // Another worktree's, another kind's or another label's ticket takes nothing; the first claimant takes it once.
+      expect(claimPlace(dir, { worktree: "other", kind: "premerge", label: "premerge" }, now, boot)).toBeUndefined();
+      expect(claimPlace(dir, { worktree: "wt", kind: "tests", label: "premerge" }, now, boot)).toBeUndefined();
+      expect(claimPlace(dir, { worktree: "wt", kind: "short", label: "smoke.ts" }, now, boot)).toBeUndefined();
+      // A premerge whatever its label (the suites it still runs).
+      expect(claimPlace(dir, { worktree: "wt", kind: "premerge", label: "suites logs" }, now, boot)).toBe(1000);
+      expect(claimPlace(dir, { worktree: "wt", kind: "premerge", label: "premerge" }, now, boot)).toBeUndefined();
+      // Past PLACE_KEPT_MS after the boot the places go.
+      expect(keptPlaces(dir, boot + PLACE_KEPT_MS + 1, boot)).toEqual([]);
+      expect(claimPlace(dir, { worktree: "wt", kind: "short", label: "measure.ts" }, now, boot)).toBeUndefined();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

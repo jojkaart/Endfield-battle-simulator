@@ -10,7 +10,7 @@ import { renameKeys } from "../scripts/snapshot-keys.ts";
 import { costKey, costOf, pendingCosts, rekeyed } from "../scripts/pending-costs.ts";
 import { testTitle } from "./slow/pending.ts";
 import type { VitestReport } from "../scripts/premerge.ts";
-import { keptPending, PENDING_STEP_FILES, pendingStepWhy } from "../scripts/snapshots.ts";
+import { keepIdentityProof, keptPending, PENDING_STEP_FILES, pendingStepWhy, provenLine, provenPending, proofLine } from "../scripts/snapshots.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "efsim-snapshot-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -120,11 +120,36 @@ describe("snapshots: the pending logs' step from a kept run of the same inputs (
   // Round 68 (the round-66-friction-tools report point 1): it ran the step for nine minutes, saying nothing.
   it("says why the pending logs' step runs, and nothing where a kept run's files or the measure's are taken", () => {
     const o = { costs: false, fromMeasure: false, fresh: false, key: "0123456789abcdef", kept: false };
-    expect(pendingStepWhy(o)).toBe("snapshots: the pending logs' step runs: no kept run read these inputs (key 0123456789ab; node scripts/test-inputs.ts --log-reach says the same)");
+    expect(pendingStepWhy(o)).toBe("snapshots: the pending logs' step runs: no kept run read these inputs (key 0123456789ab; node scripts/test-inputs.ts --log-reach says the same), and no identity proof of a move from one (node scripts/identity.ts --base <a commit with a kept run> keeps one)");
     expect(pendingStepWhy({ ...o, kept: true })).toBeUndefined();
     expect(pendingStepWhy({ ...o, fromMeasure: true })).toBeUndefined();
     expect(pendingStepWhy({ ...o, key: undefined })).toMatch(/the tree's code isn't HEAD's \(commit it first\)/);
     expect(pendingStepWhy({ ...o, fresh: true })).toBe("snapshots: the pending logs' step runs: --fresh");
     expect(pendingStepWhy({ ...o, costs: true })).toBe("snapshots: the pending logs' step runs: --costs times it");
+  });
+});
+
+// Round 70 (the round-68-tests-reach report point 2): identity's "same" over every log, entries included, lets a run of
+// another pending key copy the kept run of the proof's base key.
+describe("snapshots: the pending logs' step from a move identity proved (provenPending)", () => {
+  it("takes the latest proof of the tree's key whose base key a kept run has", () => {
+    const proofs = join(dir, "proofs.jsonl");
+    const p = (base: string, basePending: string, treePending: string) => ({ base, tree: "t", basePending, treePending, logs: 3, holdouts: 2 });
+    keepIdentityProof(p("b1", "B1", "T"), proofs, "w1");
+    keepIdentityProof(p("b2", "B2", "T"), proofs, "w2");
+    keepIdentityProof(p("b3", "B3", "T"), proofs, "w3");
+    keepIdentityProof(p("b4", "B1", "U"), proofs, "w4");
+    const runs = { B1: { key: "k1", files: {}, at: 1, worktree: "r1", pending: "B1" }, B2: { key: "k2", files: {}, at: 2, worktree: "r2", pending: "B2" } } as const;
+    const kept = (k: string) => runs[k as keyof typeof runs];
+    // b3's base key has no kept run: b2's proof, the latest with one.
+    expect(provenPending("T", proofs, kept)?.proof.base).toBe("b2");
+    expect(provenPending("T", proofs, kept)?.kept.worktree).toBe("r2");
+    expect(provenPending("U", proofs, kept)?.kept.worktree).toBe("r1");
+    expect(provenPending("V", proofs, kept)).toBeUndefined();
+    expect(provenPending("T", join(dir, "none.jsonl"), kept)).toBeUndefined();
+    const proof = provenPending("T", proofs, kept)?.proof;
+    expect(proof && provenLine(proof, "the run of x")).toMatch(/^snapshots: pending step reused from b2: identity proved a move \(.* in w2: 3 development log\(s\) and 2 hold-out\(s\), each replay record, verdict and snapshot entry the same\), so the pending and hold-out files of the run of x/);
+    expect(proofLine("c22d499", undefined)).toMatch(/no kept snapshots run read c22d499's pending inputs: snapshots:update runs the pending step \(a snapshots:update at c22d499 keeps one\)$/);
+    expect(proofLine("c22d499", runs.B1)).toMatch(/copies the pending step's files of the kept run of 1970-01-01T00:00 in r1/);
   });
 });

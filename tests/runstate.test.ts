@@ -1,11 +1,12 @@
 // scripts/runstate.ts `--where` (round 24, round 23's own report point 2: a status check over several runs was a tail
 // per log and a git call each): a run's output file read back, its EFSIM-DONE line and its last lines.
+// scans: scripts/
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdtempSync, openSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type DoneWorld, doneExit, doneLineOf, holdoutReach, outputState, RUNS_DIR, rerunLines, tailOf, waitDone, waitDoneOptions, waitOptions, waitProgress, waitRef, where } from "../scripts/runstate.ts";
+import { DONE_FAILURE, DONE_SUCCESS, type DoneWorld, doneExit, doneLineOf, holdoutReach, openedBy, outputState, RUNS_DIR, rerunLines, sameNewTests, tailOf, waitDone, waitDoneOptions, waitOptions, waitProgress, waitRef, where } from "../scripts/runstate.ts";
 
 describe("runstate --where", () => {
   it("tails a run's output without its progress lines, its EFSIM-DONE line apart", () => {
@@ -94,10 +95,52 @@ describe("runstate --where", () => {
     expect(doneLineOf("EFSIM-DONE premerge-x pass\nEFSIM-DONE premerge fail", "premerge")).toBe("EFSIM-DONE premerge fail");
     expect(doneLineOf("x EFSIM-DONE a pass\nEFSIM-DONE b exit 0")).toBe("EFSIM-DONE b exit 0");
     expect([doneExit("EFSIM-DONE premerge pass"), doneExit("EFSIM-DONE x exit 0"), doneExit("EFSIM-DONE x exit 2"), doneExit("EFSIM-DONE premerge partial")]).toEqual([0, 0, 1, 1]);
+    // Round 70 (the round-68-friction-tools report point 1): identity's `same` is its pass, wait-ref's `moved` its answer.
+    expect([doneExit("EFSIM-DONE identity same"), doneExit("EFSIM-DONE identity differ"), doneExit("EFSIM-DONE premerge same"), doneExit("EFSIM-DONE wait-ref moved"), doneExit("EFSIM-DONE wait-ref limit")]).toEqual([0, 1, 1, 0, 1]);
     expect(waitDoneOptions(["scratch/p.log", "premerge", "--limit", "9"])).toEqual({ file: "scratch/p.log", job: "premerge", limitMs: 9 * 60_000 });
     expect(waitDoneOptions(["scratch/p.log"])).toEqual({ file: "scratch/p.log", limitMs: 115 * 60_000 });
     expect(() => waitDoneOptions(["scratch/p.log", "--job", "x"])).toThrow(/unknown option --job/);
     expect(() => waitDoneOptions([])).toThrow(/usage/);
+  });
+
+  // Round 70 (the round-69-team-chains report point 6): a plain view's output, which no done line ends, held a 9.5 min wait.
+  it("stops at once when no process has the file open and it is quiet, its last line named", async () => {
+    let t = 0;
+    let writers: number | null = 0;
+    let age = 6_000;
+    let run: ReturnType<DoneWorld["runOf"]>;
+    const world: DoneWorld = { read: () => "[3/3] done\nlast line\n", age: () => age, runOf: () => run, writers: () => writers, sleep: async (ms) => void (t += ms), now: () => t };
+    expect(await waitDone("f", "zmdlogs-unaided", {}, world)).toEqual({ result: "stopped", line: "STOPPED: no process has f open and it has no EFSIM-DONE zmdlogs-unaided line: its writer ended (a job that prints no done line, or one that died); its last line: last line" });
+    // A file written a moment ago, one a process holds, a recorded run alive, or no /proc: the wait goes on.
+    for (const [w, a, r] of [[0, 1_000, undefined], [1, 6_000, undefined], [0, 6_000, { job: "x", live: true }], [null, 6_000, undefined]] as const) {
+      [writers, age, run, t] = [w, a, r, 0];
+      expect((await waitDone("f", "x", { everyMs: 1000, limitMs: 3000 }, world)).result).toBe("limit");
+    }
+    const dir = mkdtempSync(join(tmpdir(), "efsim-opened-"));
+    const file = join(dir, "out.log");
+    writeFileSync(file, "x\n");
+    expect(openedBy(file)).toBe(0);
+    const fd = openSync(file, "a");
+    expect(openedBy(file)).toBe(1);
+    closeSync(fd);
+    expect(openedBy(file)).toBe(0);
+    expect(openedBy(file, join(dir, "no-proc"))).toBeNull();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  // Every `EFSIM-DONE <job> <word>` form the scripts write or name is a success for its job or a failure word, so a new
+  // verdict word (identity's `same` read as a failure) is classed in runstate.ts before a wait reads it.
+  it("knows every done-line word the scripts write (DONE_SUCCESS, DONE_FAILURE)", () => {
+    const out = spawnSync("git", ["grep", "-h", "-o", "-E", "EFSIM-DONE [a-z][a-z-]+ [a-z0-9]+(\\|[a-z0-9]+)*", "--", "scripts/*.ts"], { encoding: "utf8" }).stdout;
+    const forms = new Set(out.split("\n").filter(Boolean));
+    const words = [...forms].flatMap((f) => {
+      const [, job = "", alts = ""] = f.split(" ");
+      // Prose ("the EFSIM-DONE line is"), wait's own line (its exit is the wait's) and with-lock's `exit <n>` aside.
+      return ["line", "lines", "wait"].includes(job) ? [] : alts.split("|").filter((w) => w !== "exit").map((w) => ({ job, w }));
+    });
+    expect(words.length).toBeGreaterThan(10);
+    expect(words.filter(({ job, w }) => w !== "pass" && !DONE_SUCCESS[job]?.includes(w) && !DONE_FAILURE.includes(w)).map(({ job, w }) => `${job} ${w}`), "a done-line word runstate.ts doesn't class: DONE_SUCCESS (its job's success) or DONE_FAILURE").toEqual([]);
+    for (const { job, w } of words) expect(doneExit(`EFSIM-DONE ${job} ${w}`), `${job} ${w}`).toBe(w === "pass" || DONE_SUCCESS[job]?.includes(w) ? 0 : 1);
     // Round 68 (the round-66-lock report point 1): a foreground wait's exit-75 line says how far the run has got.
     const queued = "premerge: typecheck pass\npremerge: waiting 12 min for the test lock (suites); held by measure; 2 ahead of this one, estimated ~20 min more (node scripts/with-lock.ts --status)";
     expect(waitProgress(queued)).toBe("in the lock's queue for 12 min, estimated ~20 min more");
@@ -120,5 +163,34 @@ describe("runstate --where", () => {
 
   it("gives a branch's hold-out reach as counts only", () => {
     expect(holdoutReach("HEAD")).toMatch(/^holdout reach of HEAD since its merge base with main \([0-9a-f]{9}\): \d+ file\(s\) under fixtures\/holdout\/ changed; the hold-outs' verdict file (changed|unchanged) \(counts only\)$/);
+  });
+});
+
+// Round 70 (the round-68-unaided report point 3): two agents' tests/clock-holds.test.ts met only at a merge of main.
+describe("runstate sameNewTests (lint:changed's note)", () => {
+  it("names a test file this branch adds that another worktree's branch adds too, committed or not", () => {
+    const dir = mkdtempSync(join(tmpdir(), "efsim-same-tests-"));
+    const repo = join(dir, "repo");
+    const g = (cwd: string, ...args: string[]) => {
+      const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, encoding: "utf8" });
+      if (r.status !== 0) throw new Error(r.stderr);
+    };
+    spawnSync("git", ["init", "-q", "-b", "main", repo]);
+    writeFileSync(join(repo, "a.txt"), "a\n");
+    g(repo, "add", "a.txt");
+    g(repo, "commit", "-q", "-m", "a");
+    const [one, two] = [join(dir, "one"), join(dir, "two")];
+    g(repo, "worktree", "add", "-q", "-b", "b1", one);
+    g(repo, "worktree", "add", "-q", "-b", "b2", two);
+    for (const w of [one, two]) spawnSync("mkdir", ["-p", join(w, "tests")]);
+    writeFileSync(join(one, "tests", "clock-holds.test.ts"), "x\n");
+    writeFileSync(join(one, "tests", "mine.test.ts"), "x\n");
+    g(one, "add", "tests");
+    g(one, "commit", "-q", "-m", "one");
+    // The other side's file untracked: still a clash.
+    writeFileSync(join(two, "tests", "clock-holds.test.ts"), "y\n");
+    expect(sameNewTests("main", one)).toEqual([`lint:changed: note: tests/clock-holds.test.ts is also added by two (b2): name yours after your module before either merges (node scripts/runstate.ts --touching)`]);
+    expect(sameNewTests("main", repo)).toEqual([]);
+    rmSync(dir, { recursive: true, force: true });
   });
 });

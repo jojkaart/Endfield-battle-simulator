@@ -1,12 +1,12 @@
 // scripts/merge.ts: merging a branch rebuilds the built journal files instead of leaving their conflict, in a
 // throwaway repository with two branches that each add a journal entry.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { classify, mergeBranch, proposalFiles, proposalLines, sharedCode, shownPaths } from "../scripts/merge.ts";
-import { ROOT } from "./logverdicts.ts";
+import { copyScriptClosure } from "./helpers/script-copy.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "efsim-merge-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -15,7 +15,8 @@ function repo(name: string): { root: string; git: (...a: string[]) => string; en
   const root = join(tmp, name);
   mkdirSync(join(root, "scripts"), { recursive: true });
   mkdirSync(join(root, "docs", "journal"), { recursive: true });
-  for (const f of ["journal.ts", "merge.ts", "usage.ts", "holdout-paths.ts"]) copyFileSync(join(ROOT, "scripts", f), join(root, "scripts", f));
+  // The script the copy runs (merge.ts runs `node scripts/journal.ts` there), its imports along (round 70).
+  copyScriptClosure(root, ["scripts/journal.ts"]);
   writeFileSync(join(root, "package.json"), '{ "type": "module" }\n');
   const git = (...a: string[]) => execFileSync("git", a, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   const entry = (file: string, title: string) => {

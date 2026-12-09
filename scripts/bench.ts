@@ -38,7 +38,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pinCopy, removeAtCommit } from "./at-commit.ts";
 import { doneJob } from "./done-line.ts";
-import { commandMs, holdLock, lockHistory, type Past } from "./testlock.ts";
+import { commandMs, type Past } from "./lockqueue.ts";
+import { holdLock, lockHistory } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
 /** CPU seconds this process's waited-for children have used (/proc/self/stat cutime + cstime; Linux). */
@@ -86,7 +87,7 @@ export const UNKNOWN_COMMAND_MIN = 10;
 
 /**
  * A locked bench's expected time (round 66): runs × the sum over its commands of each one's recorded median
- * (testlock.ts commandMs), UNKNOWN_COMMAND_MIN for a command never recorded, and a line per command saying which.
+ * (lockqueue.ts commandMs), UNKNOWN_COMMAND_MIN for a command never recorded, and a line per command saying which.
  */
 export function benchExpected(variants: readonly Pick<Variant, "name" | "command">[], runs: number, history: readonly Past[]): { readonly ms: number; readonly lines: readonly string[] } {
   let sum = 0;

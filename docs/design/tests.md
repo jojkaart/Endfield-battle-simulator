@@ -885,9 +885,13 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   whose notice you won't get (started before a summary, or a with-lock
   job inside another), or a done line you want before the process ends:
   `node scripts/runstate.ts wait <output file> <job>` in background mode
-  with the 2 h limit, its own end the wake-up (exit 0 pass, 1 another
-  done line, 3 a STOPPED run or no file, 75 its limit, 115 min: start it
-  again). Monitor only for a wait sure to end within 30 minutes (no lock
+  with the 2 h limit, its own end the wake-up (exit 0 pass, or its job's
+  own success word, identity's `same`: runstate.ts DONE_SUCCESS; 1 another
+  done line; 3 a STOPPED run or no file; 75 its limit, 115 min: start it
+  again). A file no process has open (the writer of a job that prints no
+  done line, a plain view, has ended, or died) is STOPPED once quiet 5 s,
+  its last line named (round 70, the round-69-team-chains report point
+  6: such a wait ran its whole 9.5 min). Monitor only for a wait sure to end within 30 minutes (no lock
   queue ahead). The two cases (round 68, the round-66-lock report
   point 1: a sub-agent's final premerge sat 40 minutes in the queue):
   - a lead or an interactive session, which can end its turn and be woken:

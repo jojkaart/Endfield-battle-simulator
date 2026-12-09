@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-09: Round 70 agent D: tests' reach, runstate, the lock](2026-12-09-14-round-70-agent-d-tests-reach-runstate-the-lock.md)
 - [2026-12-09: Round 69 agent B: the owner's team's chains (Kay, Arcane, Liino)](2026-12-09-12-round-69-agent-b-the-owner-s-team-s-chains-kay-arcane-liino.md)
 - [2026-12-09: Round 69 A: cast locks, a chain step's chain goes on through its action](2026-12-09-11-round-69-a-cast-locks-a-chain-step-s-chain-goes-on-through.md)
 - [2026-12-09: Round 69 agent D: what the unaided simulation's hits miss](2026-12-09-10-round-69-agent-d-what-the-unaided-simulation-s-hits-miss.md)

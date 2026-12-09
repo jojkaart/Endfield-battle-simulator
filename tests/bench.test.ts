@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { benchExpected, median, parseArgs, quoteLine, report, runLine, UNKNOWN_COMMAND_MIN } from "../scripts/bench.ts";
-import { commandMs, expectedMs, shellLabel } from "../scripts/testlock.ts";
+import { commandMs, expectedMs, shellLabel } from "../scripts/lockqueue.ts";
 
 describe("bench", () => {
   it("takes runs, names and commands", () => {

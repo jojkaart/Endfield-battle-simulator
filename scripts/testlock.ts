@@ -44,6 +44,11 @@
 // time, and the Bash tool's 2 h limit killed it in a later wait): holdLock takes ONE ticket for a stretch of commands,
 // its flocks held by a holder process until the release; premerge's suites and their timeout re-run run inside it.
 // Tickets of dead processes (or of an earlier boot: a container restart) are pruned by whoever reads the queue.
+// Round 70 (the round-68-engine report point 1: a premerge 35 min into the queue, one place from the front, lost its
+// place to a restart and queued again from the back): a ticket of an earlier boot leaves its place behind
+// (keepPlace: `<queue>.pruned/`), and the first new ticket of the same worktree, kind and label queued within
+// PLACE_KEPT_MS of the new boot takes its arrival, and so its place, saying so (claimPlace); `--status` lists the
+// places not yet taken (keptPlaceLines), and `node scripts/runstate.ts --rerun` names them beside its lines.
 // While waiting, a heartbeat line on stderr every HEARTBEAT_MS says who holds the lock and for how long, how many are
 // ahead and the estimated wait (from the durations of earlier runs of the same jobs: <lock>.history.jsonl).
 //
@@ -64,8 +69,8 @@
 //
 // The queue's rules above, as pure functions of tickets and history (the order, the lanes, the play-forward, the
 // estimates), are scripts/lockqueue.ts since round 68 (the round-66-lock report point 4: this file was 1050 lines);
-// this file keeps the tickets on disk, the flocks, the waiting processes and the CLI, and re-exports lockqueue.ts's
-// names for its importers.
+// this file keeps the tickets on disk, the flocks, the waiting processes and the CLI; its importers read the queue's
+// names from lockqueue.ts itself (round 70, the round-68-measure-lock report point 2: the re-exports dropped).
 
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -196,11 +201,100 @@ export function liveTickets(dir: string): { file: string; ticket: Ticket }[] {
     }
     if (alive(t)) out.push({ file, ticket: t });
     else {
+      // A restart's ticket (another boot) keeps its place for the run started again (round 70).
+      if (t.boot !== bootId() && bootId()) keepPlace(dir, f, t);
       rmSync(file, { force: true });
       rmSync(repointFile(file), { force: true });
     }
   }
   return out;
+}
+
+/** The places a restart's tickets left (round 70, the round-68-engine report point 1): a directory beside the queue's. */
+export const placesDir = (dir: string) => `${dir}.pruned`;
+/** How long after the boot a pruned ticket's place can be taken (ms): a rerun merges main first, then queues. */
+export const PLACE_KEPT_MS = 30 * 60_000;
+
+/** A place a restart's ticket left: the ticket, and when it was pruned. */
+export interface KeptPlace {
+  readonly ticket: Ticket;
+  readonly pruned: number;
+}
+
+/** When this boot began (ms since the epoch), from /proc/uptime; now where it can't be read. */
+function bootStartMs(now = Date.now()): number {
+  try {
+    return now - 1000 * Number(readFileSync("/proc/uptime", "utf8").split(" ")[0]);
+  } catch {
+    return now;
+  }
+}
+
+/** Keeps the place of a ticket an earlier boot left (its file's name, its ticket), for its run started again. */
+export function keepPlace(dir: string, name: string, ticket: Ticket, now = Date.now()): void {
+  try {
+    mkdirSync(placesDir(dir), { recursive: true });
+    writeFileSync(join(placesDir(dir), name), JSON.stringify({ ticket, pruned: now } satisfies KeptPlace));
+  } catch {
+    // a place lost: the run queues from the back, as before
+  }
+}
+
+/** The places still to take (`bootStart`: this boot's start; past PLACE_KEPT_MS after it every place goes, removed). */
+export function keptPlaces(dir: string, now = Date.now(), bootStart = bootStartMs(now)): { readonly file: string; readonly place: KeptPlace }[] {
+  const pd = placesDir(dir);
+  if (!existsSync(pd)) return [];
+  const out: { file: string; place: KeptPlace }[] = [];
+  for (const f of readdirSync(pd).filter((x) => x.endsWith(".json"))) {
+    const file = join(pd, f);
+    if (now - bootStart > PLACE_KEPT_MS) {
+      rmSync(file, { force: true });
+      continue;
+    }
+    try {
+      out.push({ file, place: JSON.parse(readFileSync(file, "utf8")) as KeptPlace });
+    } catch {
+      // being written, or taken meanwhile
+    }
+  }
+  return out.sort((a, b) => a.place.ticket.arrival - b.place.ticket.arrival);
+}
+
+/**
+ * The arrival a new ticket takes over from a restart's ticket of the same worktree, kind and label (a premerge's of any
+ * label: holdLabel names the suites it still runs), the earliest such
+ * place), the place removed; undefined when there is none. Two claimants race by a rename: only the first takes it.
+ */
+export function claimPlace(dir: string, want: Pick<Ticket, "worktree" | "kind" | "label">, now = Date.now(), bootStart = bootStartMs(now)): number | undefined {
+  for (const { file, place } of keptPlaces(dir, now, bootStart)) {
+    const t = place.ticket;
+    // A premerge by its kind alone: its label names the suites it still runs (premerge.ts holdLabel), one at a time per worktree.
+    if (t.worktree !== want.worktree || t.kind !== want.kind || (want.kind !== "premerge" && t.label !== want.label)) continue;
+    const mine = `${file}.taken-${process.pid}`;
+    try {
+      renameSync(file, mine);
+    } catch {
+      continue; // another claimant took it
+    }
+    rmSync(mine, { force: true });
+    return t.arrival;
+  }
+  return undefined;
+}
+
+/** `--status`'s lines for the places a restart left, not yet taken; none when there are none. */
+export function keptPlaceLines(places: readonly KeptPlace[], now = Date.now(), bootStart = bootStartMs(now)): string[] {
+  if (!places.length) return [];
+  const left = minutes(Math.max(0, PLACE_KEPT_MS - (now - bootStart)));
+  return [`Places a restart's tickets left (the first new ticket of the same worktree, kind and label takes its place, for ${left} more):`, ...places.map((p) => `  ${p.ticket.worktree}: ${p.ticket.kind} ${p.ticket.label ?? p.ticket.command}, queued ${minutes(now - p.ticket.arrival)} ago`)];
+}
+
+/** The places this worktree's restarted tickets left (runstate.ts --rerun names them), as keptPlaceLines' lines. */
+export function ownKeptPlaces(now = Date.now()): string[] {
+  const lock = testLockFile();
+  if (!lock) return [];
+  const mine = keptPlaces(queueDir(lock), now).map((x) => x.place).filter((p) => p.ticket.worktree === basename(ROOT));
+  return keptPlaceLines(mine, now);
 }
 
 /** The Bash tool's longest background limit (ms): a queued job's wait counts against it. */
@@ -279,7 +373,8 @@ export function queueStatus(now = Date.now()): string {
   const history = readHistory(lock);
   const free = spawnSync("flock", ["-n", lock, "true"]).status === 0;
   const head = free ? "test lock: free" : order[0]?.claimed !== undefined ? "test lock: held" : "test lock: held by a process without a ticket (older scripts in another worktree)";
-  return [`${head}; ${order.length} ticket(s), in the order they are expected to start`, ...statusLines(order, history, now), ...queueTotalLines(order, queueEstimate("short", "measure.ts", now), basename(ROOT))].join("\n");
+  const places = keptPlaceLines(keptPlaces(queueDir(lock), now).map((x) => x.place), now);
+  return [`${head}; ${order.length} ticket(s), in the order they are expected to start`, ...statusLines(order, history, now), ...places, ...queueTotalLines(order, queueEstimate("short", "measure.ts", now), basename(ROOT))].join("\n");
 }
 
 /**
@@ -374,14 +469,19 @@ class Waiter {
     this.command = command;
     this.dir = queueDir(lock);
     mkdirSync(this.dir, { recursive: true });
-    const arrival = Date.now();
+    const now = Date.now();
+    const label = opts.label ?? jobLabel(command);
+    // The place a restart's ticket of this worktree's same job left (round 70): its arrival taken over.
+    const kept = claimPlace(this.dir, { worktree: basename(ROOT), kind: opts.kind, label }, now);
+    const arrival = kept ?? now;
+    if (kept !== undefined) (opts.say ?? ((l: string) => process.stderr.write(l + "\n")))(`${opts.who}: takes the place of the ticket a restart pruned, queued ${minutes(now - kept)} ago`);
     this.history = readHistory(lock);
     const workers = opts.kind === "single" && opts.workers !== undefined && opts.workers > 1 ? { workers: Math.floor(opts.workers) } : {};
-    const base = { pid: process.pid, boot: bootId(), kind: opts.kind, worktree: basename(ROOT), command: command.join(" "), argv: [...command], arrival, label: opts.label ?? jobLabel(command), ...(opts.exclusive ? { exclusive: true as const } : {}), ...workers, ...(opts.expected !== undefined ? { expected: opts.expected, ...(opts.declared ? { declared: true as const } : {}) } : {}), ...(opts.answers !== undefined ? { answers: opts.answers } : {}) };
+    const base = { pid: process.pid, boot: bootId(), kind: opts.kind, worktree: basename(ROOT), command: command.join(" "), argv: [...command], arrival, label, ...(opts.exclusive ? { exclusive: true as const } : {}), ...workers, ...(opts.expected !== undefined ? { expected: opts.expected, ...(opts.declared ? { declared: true as const } : {}) } : {}), ...(opts.answers !== undefined ? { answers: opts.answers } : {}) };
     this.mine = { ...base, expected: expectedMs(this.history, base) };
     this.file = join(this.dir, `${arrival}-${process.pid}.json`);
     writeFileSync(this.file, JSON.stringify(this.mine));
-    this.lastBeat = arrival;
+    this.lastBeat = now;
   }
 
   /** One poll: true when it's this ticket's turn (marked the holder), else a heartbeat line when one is due. */
@@ -673,6 +773,3 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   void main(process.argv.slice(2)).then((c) => (process.exitCode = c));
 }
 
-// Moved by scripts/split-module.ts --reexport: importers still import these from here (drop after the merge).
-export { LOCK_KINDS, SINGLE_SLOTS, PRIORITY_MS, weightOf, OVERRUN_FACTOR, OVERRUN_MIN_MS, overrunning, QUICK_MS, QUICK_HEAD_START, FAIR_MS, queueOrder, mayGo, sideLaneHolders, startedAt, waitingFor, runSchedule, jobLabel, historyReport, waitOverlaps, expectedMs, recordedMs, shellLabel, commandMs, SIDE_SINGLE_MS, singleLane, estimateWait, describeTicket, overdueMs, overdueNote, measuredCommits } from "./lockqueue.ts";
-export type { LockKind, Ticket, TicketAnswers, Past } from "./lockqueue.ts";
