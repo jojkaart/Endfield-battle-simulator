@@ -45,7 +45,9 @@ What was done:
   moved). The unaided simulation's teammate steps 12371 → 8808 against the
   logs' 8052, its teammate damage +31.2% → −4.2%; its fight mean −35.0% →
   −36.9% (offset undone: the teammates' surplus had hidden the shortfall of
-  the rest, open-problems "The unaided simulation of the logs").
+  the rest, open-problems "The unaided simulation of the logs"). Merged
+  with main (round 67 C's windows): steps 12030 → 8306, teammate damage
+  +34.1% → −4.6%, the fights' mean −22.4% → −24.2%.
 - team-ab against a302c03 (32 seeds, objective across starts): Estella team
   −4.22% ± 0.48, Ink Melt −1.07% ± 0.03, Typhoeus-Kay −1.20% ± 0.03,
   Typhoeus-Perlica −1.11% ± 0.03.

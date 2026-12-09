@@ -243,7 +243,9 @@ within ±2.3% for every operator (measure's kept bias records at
    attacked into away stretches. Now +2.0% steps, −4.2% damage (melee
    +7.6% with Liino, ranged −3.1%, far −0.3%); in the unaided simulation
    8808 steps against 8052, damage −4.2% (was +31.2%), the fights' mean
-   error −35.0% → −36.9% (the excess had offset point 1's deficit).
+   error −35.0% → −36.9% (the excess had offset point 1's deficit); on
+   main after round 67 C's windows, 12030 → 8306 steps (+49.4% → +3.2%),
+   teammate damage +34.1% → −4.6%, the fights' mean −22.4% → −24.2%.
    **Still possible:** Liino attacks far less than any reading plays (50
    logged steps in 610 s of free time over 28 fights, none in 19; the
    engine 217): her stance, her place behind the controlled operator or
