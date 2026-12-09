@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { reachClass, TEAMMATE_START_FRAMES } from "@efsim/engine";
 import { freeStretches, stretchLengthClass, tallyTeammates, teammateSide, teammateSteps, type TeammateStep, type TeammateStepsRun } from "@efsim/logs";
-import { parseArgs, shareWords } from "../scripts/probes/teammates/teammate-steps.ts";
+import { parseArgs, quantile, shareWords, stretchTimings, timingLines } from "../scripts/probes/teammates/teammate-steps.ts";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -91,5 +91,25 @@ describe("the probe", () => {
     expect(() => parseArgs(["--assume", "x"])).toThrow(/<id>=<reading>/);
     expect(() => parseArgs(["--assume", "a=b,c=d"])).toThrow(/<id>=<reading>/);
     expect([shareWords(150, 100), shareWords(0, 0), shareWords(80, 100)]).toEqual(["+50.0%", "—", "-20.0%"]);
+    expect(parseArgs(["--log-timing"]).logTiming).toBe(true);
+  });
+
+  it("times the log's steps in each free stretch: the first step's delay, the gaps after a full chain, the empty stretches", () => {
+    const run: TeammateStepsRun = {
+      log: "x", durationFrames: 900, failed: [],
+      rows: [{
+        operator: "op", freeFrames: 600, outside: { log: 0, model: 0 },
+        free: [{ from: 0, to: 300, after: "start" }, { from: 400, to: 600, after: "battle" }],
+        log: teammateSide([step(60, "a1"), step(80, "a2", true), step(120, "a1")]), model: teammateSide([]),
+      }],
+    };
+    const t = stretchTimings([run]);
+    expect(t).toEqual([
+      { operator: "op", after: "start", length: 300, first: 60, gaps: [30], steps: 3 },
+      { operator: "op", after: "battle", length: 200, first: null, gaps: [], steps: 0 },
+    ]);
+    expect(quantile([3, 1, 2], 0.5)).toBe(2);
+    const lines = timingLines(t, () => "all");
+    expect(lines[0]).toMatch(/all +2 stretches {2}first step +1: median 2\.00 s .* after a full chain +1: median 1\.00 s .* 4–8 s 1\/1, 8–16 s 0\/1$/);
   });
 });

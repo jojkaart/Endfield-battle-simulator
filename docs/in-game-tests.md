@@ -82,6 +82,7 @@ suggestions.
 | 16 | [122](#test-122) the Si boss's return: combo cooldowns | anyone, in the Si boss rush | the log records no cooldowns, and every stretch outlasts them | `122: the combo icons ready at once after the cutscene` |
 | 17 | [123](#test-123) a boss rush's starting SP | anyone, in any boss rush | the log records no SP | `123: three segments at the start` |
 | 18 | [130](#test-130) Laevatain's combo at 4 Melting Flame: Scorching Heart again? | Laevatain and a Heat teammate (Wulfgard) | the logs disagree (c83c restarts it, 458b doesn't); the stack isn't listed | `130: restarts in Twilight, not outside` |
+| 19 | [131](#test-131) Liino as a teammate: does she basic-attack on her own? | Liino, on a dummy | the logs show it rarely (50 steps in 610 s, none in 19 of 28 fights), not why | `131: never while idle / only while I attack / after her stance` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -2894,6 +2895,18 @@ the pause is now 6.5 s (0.41–0.45, the logs' level). Not modelled: the
 per-operator and per-fight spread, partial chains (half of the logged runs
 end before the Final Strike).
 
+**Round 67 (2026-12-09, the logs, step by step):** the share of free time
+hid the count. With the log check's presses forced at their logged frames
+(scripts/probes/teammates/teammate-steps.ts), the engine played +41.8% of
+the logs' 7710 teammate steps in their free time: it started a chain on the
+frame a teammate became free, where the logs' first step comes a median
+1.3 s later for a ranged teammate, 2.5 s for a melee one and 4.8 s at the
+fight's start. Now a teammate waits 2 s (ranged, far) or 3.5 s (melee), 4 s
+more at the fight's start, and pauses 6 s after a full chain: +2.0% steps
+(engine assumptions teammate-start and teammate-pause, the evidence in
+docs/design/assumptions.md). Liino alone attacks far less than the engine
+plays: [test 131](#test-131).
+
 **Why:** the engine now has teammates basic-attack on their own
 (accuracy plan B0): each runs its full chain, then pauses about 3.5 s
 (the logs' median gap between a teammate's runs; quartiles 2.1–6.8 s),
@@ -3651,6 +3664,21 @@ her battle skill in it, which spends the 4).
 it goes back to 20 s. Either may hold only inside Twilight. What rides on it: up to 20 s more of her 20 Heat RES
 ignore after each combo she lands at 4, in the Ink Melt team's rotations.
 **Reply, e.g.:** `130: restarts both times` / `130: never restarts` / `130: restarts in Twilight only`.
+
+### <a id="test-131"></a>131. Liino as a teammate: does she basic-attack on her own? (ready, if you have Liino; the owner's Liino team)
+
+**Why:** the engine has every teammate basic-attack on its own in its free time (engine assumptions teammate-start
+and teammate-pause, refitted on the logs in round 67: a melee teammate starts 3.5 s after it becomes free, a ranged
+one 2 s, both 4 s later at the fight's start). Every operator's logged count now fits within a few percent but
+Liino's: in the 28 development fights with her she basic-attacks 50 times in 610 s of free time, none at all in 19 of
+them, where the engine plays about 240 (docs/open-problems.md, the unaided simulation's point 6). The logs don't say
+why: her stance, where the controlled operator keeps her (she follows it), or her AI.
+**How:** on a dummy, with Liino in the team but not controlled. (a) Control another operator and stand still near the
+dummy for 20 s, casting nothing: does Liino basic-attack the dummy? (b) The same while your operator basic-attacks
+nonstop. (c) Cast Liino's battle skill (her Vocalist Stance) from the controlled operator's side, and watch whether
+she basic-attacks once her stance ends.
+**Predictions:** the engine: she attacks in all three, a chain about every 8 s. The logs: rarely or never.
+**Reply, e.g.:** `131: never` / `131: only while I attack` / `131: after her stance, not before` / `131: like the others`.
 
 ## Results
 
