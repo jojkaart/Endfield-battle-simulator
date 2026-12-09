@@ -22,6 +22,8 @@ import {
   mainCheckoutOf,
   readGameDataCache,
   REPO_ROOT,
+  stripComments,
+  UNTRACED,
   writeGameDataCache,
 } from "@efsim/data";
 
@@ -209,6 +211,27 @@ describe("game-data cache", () => {
     const t = engineSources(root);
     expect(t.traced).toBe(false);
     expect(t.files.length).toBeGreaterThan(engineSources().files.length);
+    expect(t.untraced).toBe("packages/engine/src: no core module declares COMBO_CURVES, which the data package imports");
+  });
+
+  // Round 68 (the round-66-engine report point 3): a doc comment quoting a relative module path ended the trace (a
+  // missing file), silently: the whole engine became an input. Comments are no imports, and a failed trace says where.
+  it("reads no import in a comment, and a failed trace names the file and the import that ended it", () => {
+    expect(stripComments('/** e.g. "./a.ts" */\nimport { x } from "./b.ts"; // like "./c.ts"\nconst g = "packages/*/src"; const u = "https://x"; // "./d.ts"\n  // "./e.ts"\n')).toBe('\nimport { x } from "./b.ts"; \nconst g = "packages/*/src"; const u = "https://x"; \n  \n');
+    const root = temp("comment-path");
+    for (const p of ["packages/data/src", "packages/engine/src"]) cpSync(join(REPO_ROOT, p), join(root, p), { recursive: true });
+    const cache = join(root, "packages/data/src/cache.ts");
+    const text = readFileSync(cache, "utf8");
+    writeFileSync(cache, `${text}\n/**\n * An example path: "./nowhere.ts".\n */\n// and "../gone/either.ts"\n`);
+    expect(dataSources(root).traced).toBe(true);
+    expect(engineSources(root).traced).toBe(true);
+    writeFileSync(cache, `${text}\nimport "./nowhere.ts";\n`);
+    const t = dataSources(root);
+    expect(t.traced).toBe(false);
+    expect(t.untraced).toBe("packages/data/src: cache.ts imports nowhere.ts, which isn't there");
+    expect(engineSources(root).untraced).toMatch(/^packages\/engine\/src: the data package's trace failed \(packages\/data\/src: cache\.ts imports nowhere\.ts/);
+    // The rebuild's line says it first.
+    expect(rebuildReason([{ label: `${UNTRACED}${t.untraced}`, digest: "whole" }], temp("no-last"), root)).toContain("; the source trace failed, every file of the package an input (packages/data/src: cache.ts imports nowhere.ts, which isn't there); no earlier entry");
   });
 });
 
