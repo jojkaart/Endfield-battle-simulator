@@ -315,3 +315,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-08-controlled-combo-unqueued.diff](2026-12-08-controlled-combo-unqueued.diff): round 67 agent A: the
   controlled operator's own combo (Typhoeus's floating combo) outside the icon queue; the unaided simulation's
   Typhoeus −44.7% → −31.8%; held back for in-game test 131 (and timing.ts was agent C's).
+- [2026-12-09-numeric-readings-in-measure.diff](2026-12-09-numeric-readings-in-measure.diff): round 68 agent B:
+  measure's reading checks (readingsProblem, the worker's) take a timer reading's free value (engine
+  EngineAssumption.numeric, isReading); held back: scripts/measure*.ts were agent C's.
