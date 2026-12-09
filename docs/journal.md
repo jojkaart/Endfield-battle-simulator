@@ -4,9 +4,49 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 364 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 365 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-09: Round 69 agent C: the fire chains in the unaided simulation
+
+**Goal.** Why the unaided simulation loses Laevatain's Melting Flame, her
+Twilight and Si's and Camille's consumed-fire combo windows (round 65's
+point 3), and fix what a log proves.
+
+**Done.**
+- Si's (39 of her check-side openers) and Camille's (20 of 20)
+  consumed-fire windows are Laevatain's Final Strike absorbs, so the three
+  chains are one: her Melting Flame.
+- unaidedRun records stacks at each press, watched triggers' firings and
+  refusals, and the status events (packages/logs unaided.ts, a probe's
+  detail; nothing it computed before moved). The probe
+  scripts/probes/kits/unaided-stack.ts compares the stack per press
+  against the check's.
+- The check has 22 empowered battle skills the simulation lacks, the
+  simulation 1 the check lacks; 3 of the 22 are fight-end artifacts.
+- Each traced absorb the simulation lacks is upstream timing:
+  - a basic chain held by a lock (A's area)
+  - a teammate's combo dropped (8056 8.40 s, Wulfgard's cooldown) or burst missing (012a 31.67 s)
+  - a plain battle skill dropped with its +1 MF (8555 9.80 s)
+  - Twilight played plain (42 enhanced presses)
+- No kit trigger or status rule is wrong for Laevatain, Si or Camille.
+- Twilight's gating over every log is mixed (3 inside, 8 short, 3 long,
+  10 undecided), and the logs press plain battle skills while her sword
+  attacks still run: the battle skill's change may have its own clock.
+  In-game test 135 asks.
+
+**Dead ends.**
+- The change on ChangeSkillAction's own 15 s timer: FORCED casts 3 → 8,
+  docs/tried/2026-12-09-laevatain-battle-skill-change-timer.diff.
+- A change extended by the combo's re-creation fails 9c0b.
+- Twilight less the combo's extensions fails db87.
+- A jump shortening pause_ult's cut was a wrong lead: remainingOf adds the jump's `skipped`.
+
+**Result.** No kit or engine change was kept, so the scoreboard and the
+unaided error (94 fights −23.8%, mean |·| 25.6%) stay at the base's.
+docs/open-problems.md round 65's point 3 carries the round's ruled-out
+and still-possible items.
 
 ## 2026-12-09: Round 68: friction improvements
 
@@ -401,66 +441,3 @@ read by the check); no measure, smoke or team-ab was needed for it.
 **Dead ends:** none measured on the scoreboard. The judge's look-ahead (earliestStart) doesn't see a hold past the
 state's frame (a hold only lengthens the world's timers, so a start found stays open); a non-chain press applies the
 holds up to its frame first.
-
-## 2026-12-08: Round 66: friction improvements
-
-Goal: friction round 66, round 64's five reports, round 65's three and
-round 64's backlog (45 points), split between five agents on 62742bc
-(tooling and behaviour-preserving engine code), then the paperwork by a
-sixth agent, P, once the five had merged.
-
-- **A** (the lock, long runs, runstate): `runstate.ts wait <file> <job>`
-  past Monitor's 30 minutes, every runstate subcommand answers `--help`, a
-  locked bench's estimate from its own commands, a ticket waiting for the
-  side lane no longer "holding", Ticket.answers for the peer wait, rule-runs'
-  quick check per step
-  (docs/journal/2026-12-08-19-round-66-friction-a-the-lock-long-runs-and-runstate.md).
-- **B** (tests' reach, lint, premerge, edit.ts, measure): `measure
-  --enemy` over every hold-out (the lead's decision), `test-inputs
-  --chain`, named tests by a name's code uses and a too-common name by its
-  importers, REGISTRY_CHECKS in a leaf module, snapshots:update's
-  preflight, split-tests' citations and smoke's set, edit.ts's fences and
-  `@@` markers
-  (docs/journal/2026-12-08-20-round-66-b-tests-reach-lint-premerge-edit-ts-and-measure.md).
-- **C** (log views, kept records, test-time tools): measure's kept damage
-  sides for `clock --by-damage` and `kit-lanes`, `unaided --hits`,
-  `test-times --diag`; fixture-packed shards tried and dropped
-  (docs/journal/2026-12-08-21-round-66-agent-c-kept-damage-sides-unaided-hits-test.md).
-- **D** (the engine): TimelineState.hits a persistent append-only list
-  (rules ×1.10 the Kay team, ×1.20 the owner's older team), the data cache
-  kept across engine edits it doesn't read, `profile.ts --alloc --lines`,
-  simulationCritMode naming the crit triggers expected crits mute,
-  buttons.ts attackInputSkill
-  (docs/journal/2026-12-08-22-round-66-d-the-hits-list-crit-mode-attack-input-data-cache.md).
-- **E** (friction.ts, docs, lead-files, split-module): `friction.ts
-  summary`'s whole draft and `move-links`, the paperwork's file list and
-  final checks in the README, `lead-files --record kept`, `journal.ts new
-  --print-path`
-  (docs/journal/2026-12-08-18-round-66-agent-e-the-friction-tools.md).
-- **P** (the paperwork): the nine processed reports moved to
-  docs/friction-done/ with their outcomes; the summary is
-  docs/friction-done/2026-12-08-round-66.md; the new backlog,
-  docs/friction/2026-12-08-backlog-after-round-66.md, has five points, all
-  parts left of points done: setup-worktree.ts's static import of
-  usage.ts (every test run loads it), `--related --named`'s too-common
-  rule, the friction README's line that each branch writes its own
-  journal entry, a scanner registering itself by a header line, one
-  declaration per kept record kind.
-
-Decisions: the round-64-measure-identity report point 1 (a) is carried,
-not written by P: E's step-5 rewrite lists the paperwork's files but no
-line says the other branches keep their own entries. The round-65-test-time
-point 6 (dropped, within noise) is closed, not carried. The roadmap's speed
-line names round 66's hits list; README.md names no speed, so it is
-unchanged. P proposes no CLAUDE.md lines; the five agents' were applied at
-their merges.
-
-Problems: `friction.ts outcomes` cut a From parenthesis at its first
-inner `)` ("(the part carried: (a), …)" drafted as "(a"); reworded
-without nested parentheses. Both drafts listed D's journal-and-rules.md
-commit 587a97d and its merge of main 0a412e8 under the round-65-speed
-point 3; edited out.
-
-Checks: main was still at 174b7ec; `premerge --preflight` found nothing
-to fix; the final `npm run snapshots:update` changed no file ("current":
-every snapshot suite's inputs as at D's last run, its files that run's).
