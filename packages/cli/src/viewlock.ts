@@ -88,21 +88,30 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
  * is a new process started when the turn comes, so it reads the tree then, and nothing said so).
  */
 export function lockedRerunLine(kind: "single" | "job", sub: string): string {
-  return `zmdlogs ${sub}: a replay per log, so it takes the test lock as a ${kind === "single" ? "single-threaded" : "long"} job (its estimate below while it waits; EFSIM_NO_TEST_LOCK=1 skips it): run it in the background with its output to a file. The view runs as a new process when its turn comes, reading the working tree then: a fix made while it waits reaches it, no requeue (a tree that doesn't load then fails then; with-lock --at <ref> npm run -s efsim -- zmdlogs ${sub} … pins the code now, one ticket)`;
+  return `zmdlogs ${sub}: a replay per log, so it takes the test lock as a ${kind === "single" ? "single-threaded" : "long"} job (its estimate below while it waits; EFSIM_NO_TEST_LOCK=1 skips it): run it in the background with its output to a file. The view runs as a new process when its turn comes, reading the working tree then: a fix made while it waits reaches it, no requeue (a tree that doesn't load then fails then; with-lock --at <ref> npm run -s efsim -- zmdlogs ${sub} … pins the code now, one ticket); it ends with \`${viewDoneLine(sub, 0).replace(/ pass$/, " pass|fail")}\` on stderr: \`node scripts/runstate.ts wait <its output file> zmdlogs-${sub}\` waits on it`;
 }
 
 /**
+ * The line a locked view prints on stderr at its end (round 68, the round-67-world-hold report point 6: a background
+ * `zmdlogs unaided --all` had no done line, so after a summary `runstate.ts wait` had nothing to wait on): `EFSIM-DONE
+ * zmdlogs-<view> pass|fail`, as with-lock's `EFSIM-DONE <name> exit <n>`.
+ */
+export const viewDoneLine = (sub: string, code: number) => `EFSIM-DONE zmdlogs-${sub} ${code === 0 ? "pass" : "fail"}`;
+
+/**
  * This CLI run again under the lock (scripts/testlock.ts, which waits its turn with heartbeat lines on stderr and runs
- * the command with EFSIM_TEST_LOCK_HELD=1), its output its own; the exit status. Null where the checkout has no
- * scripts/testlock.ts (the run goes on unlocked).
+ * the command with EFSIM_TEST_LOCK_HELD=1), its output its own; the exit status, after viewDoneLine on stderr. Null
+ * where the checkout has no scripts/testlock.ts (the run goes on unlocked).
  */
 export async function lockedRerun(kind: "single" | "job", sub: string, argv: readonly string[]): Promise<number | null> {
   const script = join(ROOT, "scripts", "testlock.ts");
   if (!existsSync(script) || process.argv[1] === undefined) return null;
   process.stderr.write(`${lockedRerunLine(kind, sub)}\n`);
   const child = spawn(process.execPath, [script, "--kind", kind, "--who", `zmdlogs ${sub}`, "--label", `zmdlogs ${sub}${argv.includes("--all") ? " --all" : ""}`, "--", process.execPath, process.argv[1], ...argv], { cwd: process.cwd(), stdio: "inherit" });
-  return await new Promise<number>((done) => {
+  const code = await new Promise<number>((done) => {
     child.on("error", () => done(1));
     child.on("exit", (code) => done(code ?? 1));
   });
+  process.stderr.write(`${viewDoneLine(sub, code)}\n`);
+  return code;
 }
