@@ -33,6 +33,16 @@ describe("lead-files' rule kinds", () => {
     expect(kindsFor(["entwined", "0c14"], kinds)).toEqual([]);
     expect(kindsFor(["a status's own hit"]).map((k) => `${k.file} ${k.declaration}`)).toContain("packages/engine/src/status.ts OWN_HIT_SEES");
   });
+
+  it("names the engine's press-order homes for a lead about the unaided simulation (round 68)", () => {
+    // The round-67-world-hold report point 4: Typhoeus's unaided loss sat in timing.ts windowsAhead, which no earlier
+    // unaided commit touched, so neither brief named its owner.
+    const homes = (term: string) => kindsFor([term]).map((k) => `${k.file} ${k.declaration}`);
+    for (const term of ["unaided", "why is the unaided simulation short", "combo order"]) {
+      expect(homes(term), term).toContain("packages/engine/src/timeline/timing.ts windowsAhead");
+    }
+    expect(homes("unaided")).toEqual(expect.arrayContaining(["packages/engine/src/timeline/timing.ts gatesFrom", "packages/engine/src/timeline/buttons.ts attackInputSkill"]));
+  });
 });
 
 // Round 52 (the round-50-views-records report point 1): an engine record's path, each step found by its declaration.
@@ -96,6 +106,16 @@ describe("lead-files --record", () => {
     const re = new RegExp(writerPattern("comboWindow"));
     for (const w of ["st = { ...st, comboWindow: { ...st.comboWindow } };", "    comboWindow: {},", "return { ...out, comboWindow };", "s.comboWindow[k] = w;"]) expect(re.test(w), w).toBe(true);
     for (const r of ["  readonly comboWindow: Readonly<Record<string, number>>;", "  comboWindow: (w, env) => w,", "const w = st.comboWindow[key];", "if (s.comboWindow === false) x();"]) expect(re.test(r), r).toBe(false);
+  });
+
+  // Round 68 (the round-66-lock report point 3): a Ticket field's brief named its readers, and measure.ts's
+  // runLockedAsync call wrote it.
+  it("lists a lock ticket's makers and a field's writers under scripts/, its naming files among the lock's", () => {
+    const ticket = recordPath("ticket:expected", grep);
+    expect(ticket.files).toEqual(expect.arrayContaining(["scripts/testlock.ts", "scripts/measure.ts", "scripts/premerge.ts", "tests/testlock.test.ts"]));
+    expect(ticket.field?.writers?.length).toBeGreaterThan(0);
+    const steps = new Set(ticket.steps.flatMap((s) => s.files));
+    expect(ticket.field?.files.filter((f) => !steps.has(f))).toEqual([]);
   });
 
   it("adds the files naming a field, and refuses an unknown kind", () => {

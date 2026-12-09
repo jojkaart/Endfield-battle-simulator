@@ -22,12 +22,24 @@
 //   --no-typecheck   skip the staged file's typecheck (a file outside the tsconfig's include, or a test repository)
 // One plain command, as CLAUDE.md's commit rule asks: `node scripts/commit-hunks.ts packages/logs/src/buffreplay.ts
 // --function replayKitBuffs -F scratch/msg.txt`.
+//
+// One point's edits files alone, across files (round 68, the round-66-engine report point 1: three points' edits
+// shared five files and one import line, and a function's hunks held two points' changes):
+//   node scripts/commit-hunks.ts --edits <edits file>… [-F <message file>] [--dry-run] [--no-typecheck]
+// stages, in every file the edits files (scripts/edit.ts format) name, the index's text with those files' blocks
+// applied (editsStaging), so another point's changes in the same files stay in the working tree. Refused when a block
+// doesn't apply to the index's text (it builds on another point's uncommitted edit: commit that one first, or write
+// the blocks against the index), when the working tree still holds a block's old text (`edit.ts --status`: pending,
+// the edits never applied; a block a later point's edit superseded, `neither`, is fine: its text is staged), or
+// when a staged .ts file has typecheck errors the working file doesn't. A `@@@ new` file is staged whole. To take a
+// point's edits out of the tree instead: `node scripts/edit.ts <edits file> --reverse`.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { applyEdits, editStatus, parseEdits, type FileEdits } from "./edit.ts";
 import { printHelp } from "./usage.ts";
 
 /** The repository the command runs in (its working directory's), so a test can run it on a repository of its own. */
@@ -182,7 +194,98 @@ export function importHunksFor(source: string, hunks: readonly Hunk[], chosen: r
 
 const git = (args: readonly string[], input?: string) => spawnSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20, ...(input !== undefined ? { input } : {}) });
 
+/** One file's staged text under --edits: `create` for a `@@@ new` file (not in the index). */
+export interface EditsStage {
+  readonly path: string;
+  readonly text: string;
+  readonly create: boolean;
+}
+
+/**
+ * commit-hunks --edits (round 68): the staged text of each file the edits files name, the index's text (`readIndex`,
+ * undefined: not in the index) with their blocks applied in order, or the reasons it can't be: a block that doesn't
+ * apply to the index's text, or one still pending in the working tree (`readWork`; editStatus `pending`: never
+ * applied; `neither` is a block a later point's edit superseded, as the import line two points extend). Paths are
+ * relative to the repository root.
+ */
+export function editsStaging(editsTexts: readonly string[], readIndex: (path: string) => string | undefined, readWork: (path: string) => string | undefined): { readonly stages: EditsStage[]; readonly errors: string[] } {
+  const files: FileEdits[] = editsTexts.flatMap((t) => parseEdits(t)).map((f) => ({ ...f, path: isAbsolute(f.path) ? relative(ROOT, f.path) : f.path }));
+  if (!files.length) return { stages: [], errors: ['the edits files name no file ("@@@ <path>" lines)'] };
+  const { texts, errors } = applyEdits(files, readIndex);
+  const out = errors.map((e) => `${e} (against the index's text: a block built on another point's uncommitted edit? commit that point first)`);
+  for (const s of editStatus(files, readWork)) if (s.status === "pending") out.push(`${s.path}: the block at line ${s.line} is pending in the working tree: not applied there (edit.ts --status)`);
+  if (out.length) return { stages: [], errors: out };
+  const created = new Set(files.filter((f) => f.create).map((f) => f.path));
+  return { stages: [...texts].map(([path, text]) => ({ path, text, create: created.has(path) })), errors: [] };
+}
+
+/** commit-hunks --edits: stage (and with -F commit) the edits files' blocks alone. */
+function editsMain(argv: string[]): number {
+  const at = argv.indexOf("--edits");
+  const editsFiles: string[] = [];
+  for (let i = at + 1; i < argv.length && !(argv[i] as string).startsWith("-"); i++) editsFiles.push(argv[i] as string);
+  const msgAt = argv.indexOf("-F");
+  const message = msgAt >= 0 ? argv[msgAt + 1] : undefined;
+  if (!editsFiles.length || (msgAt >= 0 && !message)) {
+    process.stderr.write("usage: node scripts/commit-hunks.ts --edits <edits file>… [-F <message file>] [--dry-run] [--no-typecheck]\n");
+    return 2;
+  }
+  const readIndex = (p: string) => {
+    const r = git(["show", `:${p}`]);
+    return r.status === 0 ? r.stdout : undefined;
+  };
+  const readWork = (p: string) => (existsSync(join(ROOT, p)) ? readFileSync(join(ROOT, p), "utf8") : undefined);
+  const { stages, errors } = editsStaging(
+    editsFiles.map((f) => readFileSync(resolve(f), "utf8")),
+    readIndex,
+    readWork,
+  );
+  if (errors.length) {
+    for (const e of errors) process.stderr.write(`commit-hunks --edits: ${e}\n`);
+    process.stderr.write("commit-hunks --edits: nothing staged\n");
+    return 1;
+  }
+  for (const s of stages) process.stdout.write(`commit-hunks --edits: ${s.path}: ${s.create ? "a new file, staged whole" : readIndex(s.path) === s.text ? "no change against the index" : "the blocks' changes"}\n`);
+  if (argv.includes("--dry-run")) return 0;
+  const paths = new Set(stages.map((s) => s.path));
+  const others = git(["diff", "--cached", "--name-only"]).stdout.split("\n").filter((f) => f && !paths.has(f));
+  if (message && others.length) {
+    process.stderr.write(`commit-hunks --edits: other files are staged (${others.length}): -F would commit them too; unstage them first\n`);
+    return 1;
+  }
+  if (!argv.includes("--no-typecheck")) {
+    for (const s of stages.filter((x) => /\.tsx?$/.test(x.path))) {
+      const work = readWork(s.path) ?? "";
+      const before = new Set(fileErrors(ROOT, s.path, work).map((l) => l.replace(/:\d+:/, ":")));
+      const fresh = fileErrors(ROOT, s.path, s.text).filter((l) => !before.has(l.replace(/:\d+:/, ":")));
+      if (fresh.length) {
+        process.stderr.write(`commit-hunks --edits: the staged ${s.path} has typecheck errors the working file doesn't (an edit of another point it needs?): nothing staged\n${fresh.map((l) => `  ${l}`).join("\n")}\n`);
+        return 1;
+      }
+    }
+  }
+  for (const s of stages) {
+    const entry = /^(\d+) [0-9a-f]+ 0\t/.exec(git(["ls-files", "-s", "--", s.path]).stdout);
+    const blob = git(["hash-object", "-w", "--stdin"], s.text);
+    const put = blob.status === 0 ? git(["update-index", "--add", "--cacheinfo", `${entry?.[1] ?? "100644"},${blob.stdout.trim()},${s.path}`]) : blob;
+    if (put.status !== 0) {
+      process.stderr.write(`commit-hunks --edits: staging ${s.path}: ${put.stderr}`);
+      return 1;
+    }
+  }
+  process.stdout.write(`commit-hunks --edits: staged ${stages.length} file(s); the other changes stay in the working tree\n`);
+  if (!message) return 0;
+  const c = git(["commit", "-q", "-F", message]);
+  if (c.status !== 0) {
+    process.stderr.write(`commit-hunks: git commit: ${c.stderr}`);
+    return 1;
+  }
+  process.stdout.write(`commit-hunks: committed ${git(["rev-parse", "--short", "HEAD"]).stdout.trim()}\n`);
+  return 0;
+}
+
 function main(argv: string[]): number {
+  if (argv.includes("--edits")) return editsMain(argv);
   const file = argv.find((a, i) => !a.startsWith("-") && !["--function", "-F"].includes(argv[i - 1] ?? ""));
   const names = argv.flatMap((a, i) => (argv[i - 1] === "--function" ? a.split(",") : [])).filter(Boolean);
   const msgAt = argv.indexOf("-F");

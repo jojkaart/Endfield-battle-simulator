@@ -48,7 +48,17 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    record's writers are in it too: with a field, `--record` names the
    files that write it first (round 62, the round-60-records-paperwork
    report point 1: a brief named landing.ts as where a window opens, and
-   actions.ts runActions writes comboWindow). The paperwork (carry, every
+   actions.ts runActions writes comboWindow). The same holds for a field
+   of any record several files share, a ticket, a run state or a kept
+   record: the brief names where it is written beside where it is read
+   (round 68, the round-66-lock report point 3: a Ticket field's brief
+   named measure.ts ticketAnswers and coveringPeers, its readers, and the
+   field was written at measure.ts's runLockedAsync call): `--record
+   ticket[:<field>]` for the test lock's Ticket (the jobs whose
+   runLockedAsync or holdLock calls make one, a field's assignments under
+   scripts/), `--record kept[:<kind>]` for a kept record, and for another
+   record a grep of where it is made (its object literals, its
+   constructor's calls). The paperwork (carry, every
    agent's outcomes, the summary, the journal, the roadmap, the final
    snapshots and premerge) is a fresh agent's, launched once the round's
    branches have merged, with no points of its own (step 5; round 64, the
@@ -99,7 +109,12 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    new report that hits it again brings it back, its text from there.
 5. **The paperwork, in this order** (round 11), by a fresh agent the lead
    launches once every branch of the round has merged into main (round 64,
-   the round-62-guards-paperwork report point 1). Its brief is short: the
+   the round-62-guards-paperwork report point 1). Each branch of the
+   round still writes its own journal entry, before its final
+   snapshots:update and premerge (premerge's preflight refuses a branch
+   without one); the paperwork agent writes the round's (round 68, the
+   backlog-after-round-66 point 3: an agent read "no paperwork" as its
+   own entry too, and premerge failed after its snapshots run). Its brief is short: the
    reports the round processed, each branch with its letter (for
    `--agents`), what each agent carried (its hand-back's per-point "done
    (commits)" or "carried (what is left)") and the round's base commit; its
@@ -109,7 +124,10 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    lines extended; on stderr each carried From entry `outcomes` would
    misread, a report path under docs/friction/ or a parenthesis that reads
    as history, which is fixed in the new backlog before outcomes runs,
-   round 62; `--lists [--park <n,…>] [--drop <text>]…` also prints
+   round 62; `outcomes --backlog` prints the same flags over every point
+   of the new backlog, the hand-written ones too, and reads a From
+   parenthesis to its balancing `)`, a sub-part's "(a)" inside it, round
+   68; `--lists [--park <n,…>] [--drop <text>]…` also prints
    its Parked section with the newly parked points on top and its
    accuracy list without the closed or dropped entries, round 17; an
    accuracy entry whose case a test pins names that test, so its fix
@@ -143,15 +161,21 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    --agents … [--backlog <new backlog.md>]` drafts the whole summary: its
    "Reports read", every point as "the <slug> point n: <title>" to group
    into the common causes, "What changed" from the same rows, a "How
-   behaviour was checked" line per agent and, with `--backlog`, "What's
-   left": edit both, they are no outcome yet (round 60, the
+   behaviour was checked" line per agent and, with `--backlog`, the new
+   backlog's "Task:" paragraph (an agent a line) and "What's
+   left"; `outcomes` ends on stderr with the drafts' tally by kind, for
+   "Reports read"'s counts (round 68, the round-66-paperwork report point
+   4): edit both, they are no outcome yet (round 60, the
    round-58-splitting-and-smoke report point 1; round 66, the
    round-64-paperwork report point 5).
 
    The brief also carries each agent's **final checks**, one line each,
    copied from its hand-back: its last snapshots:update's verdict line ("No
    log's verdicts moved"), its premerge result and time, and any identity
-   or team-ab verdict. The summary's "How behaviour was checked" is then a
+   or team-ab verdict, and the lead's `npm run merge -- --tests` result ("n
+   of n files", or "not run"), which `summary --merge-tests "<text>"` puts
+   in (round 68, the round-66-paperwork report point 3: the draft's merge
+   tests line was a placeholder nothing filled). The summary's "How behaviour was checked" is then a
    copy of what the agents ran (round 66, the round-64-paperwork report
    point 1: it had been pieced together from journals and reports). So the
    lead's round brief's "Hand back" section asks every agent for that line:

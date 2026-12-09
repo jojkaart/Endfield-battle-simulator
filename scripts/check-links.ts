@@ -42,6 +42,16 @@
 //        node scripts/check-links.ts --propose <slug>   appends to docs/for-the-lead/<slug>.md a block per stale
 //                                           CLAUDE.md citation not yet proposed whose identifier one source file
 //                                           declares: its line, the citation naming that file (proposedLine)
+//        node scripts/check-links.ts --renumber-test <old> <new> [--since <ref>]   renumbers the in-game test this
+//                                           branch added (round 68, the round-67-teammates report point 4: two agents
+//                                           of one round took test 131, and a missed mention would have pointed at
+//                                           the other's test and passed, `#test-131` existing): in the lines added
+//                                           since <ref> (default: the merge base with main; the working tree's
+//                                           changes and untracked .md and .ts files included), its heading's id and
+//                                           number, every `#test-<old>` link, a queue row's `[<old>](`, a reply's
+//                                           `` `<old>: `` and each "test <old>" (renumberTestLine); then the
+//                                           mentions of <old> left in other lines, the other test's, to read. It
+//                                           refuses a <new> docs/in-game-tests.md already has.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -483,8 +493,116 @@ export function fixLinks(broken: readonly BrokenLink[], root: string = ROOT): st
   return done;
 }
 
+/**
+ * One line with in-game test `from` renumbered to `to` (check-links --renumber-test): its heading's id and number
+ * (`<a id="test-131"></a>131.`), a `#test-131` link, a queue row's `[131](`, a reply's `` `131: `` and a "test 131" /
+ * "tests 131" mention, any case; a longer number (1310) or a decimal (131.5 s) untouched.
+ */
+export function renumberTestLine(line: string, from: number, to: number): string {
+  const f = String(from);
+  const t = String(to);
+  return line
+    .replace(new RegExp(`(test-)${f}(?!\\d)`, "g"), `$1${t}`)
+    .replace(new RegExp(`(</a>)${f}(?=\\.\\s)`, "g"), `$1${t}`)
+    .replace(new RegExp(`(\\[)${f}(\\]\\()`, "g"), `$1${t}$2`)
+    .replace(new RegExp("(`)" + f + "(:)", "g"), `$1${t}$2`)
+    .replace(new RegExp(`(\\btests? )${f}(?!\\d|\\.\\d)`, "gi"), `$1${t}`);
+}
+
+/** The lines a `git diff -U0` adds, per file (its path after `+++ b/`), 1-based in the new file. */
+export function addedLines(diff: string): Map<string, Set<number>> {
+  const out = new Map<string, Set<number>>();
+  let file: string | null = null;
+  for (const l of diff.split("\n")) {
+    const plus = /^\+\+\+ (?:b\/(.*)|\/dev\/null)$/.exec(l);
+    if (plus) {
+      file = plus[1] ?? null;
+      continue;
+    }
+    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(l);
+    if (hunk && file) {
+      const start = Number(hunk[1]);
+      const n = hunk[2] === undefined ? 1 : Number(hunk[2]);
+      const set = out.get(file) ?? new Set<number>();
+      for (let i = 0; i < n; i++) set.add(start + i);
+      out.set(file, set);
+    }
+  }
+  return out;
+}
+
+/** The pathspec renumberTest reads: Markdown and TypeScript files, the fixtures (hold-outs among them) and generated snapshots never. */
+const RENUMBER_PATHS = ["*.md", "*.ts", ":!fixtures", ":!tests/snapshots", ":!data", ":!reference"];
+
+/** check-links --renumber-test: the lines it rewrote (`file:line: old → new`), then the mentions of `from` it left. */
+export function renumberTest(from: number, to: number, since: string | undefined, root: string = ROOT): string[] {
+  const git = (...args: string[]) => {
+    const r = spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
+    if (r.status !== 0) throw new Error(`check-links --renumber-test: git ${args[0]} failed: ${r.stderr.trim()}`);
+    return r.stdout;
+  };
+  const ref = since ?? git("merge-base", "HEAD", "main").trim();
+  const tests = readFileSync(join(root, "docs/in-game-tests.md"), "utf8");
+  const added = addedLines(git("diff", "-U0", "--no-color", "--no-ext-diff", ref, "--", ...RENUMBER_PATHS));
+  for (const f of git("ls-files", "--others", "--exclude-standard", "--", ...RENUMBER_PATHS).split("\n").filter(Boolean)) {
+    added.set(f, new Set(readFileSync(join(root, f), "utf8").split("\n").map((_, i) => i + 1)));
+  }
+  const testsAdded = added.get("docs/in-game-tests.md") ?? new Set<number>();
+  const taken = tests.split("\n").findIndex((l, i) => l.includes(`id="test-${to}"`) && !(testsAdded.has(i + 1) && l.includes(`id="test-${from}"`)));
+  if (taken >= 0) throw new Error(`check-links --renumber-test: docs/in-game-tests.md:${taken + 1} already has test ${to}`);
+  const own = tests.split("\n").findIndex((l, i) => testsAdded.has(i + 1) && l.includes(`id="test-${from}"`));
+  if (own < 0) throw new Error(`check-links --renumber-test: no heading of test ${from} among docs/in-game-tests.md's lines added since ${ref}: is it this branch's test?`);
+  const done: string[] = [];
+  for (const [rel, lines] of [...added].sort(([a], [b]) => a.localeCompare(b))) {
+    const file = join(root, rel);
+    if (!existsSync(file)) continue;
+    const text = readFileSync(file, "utf8").split("\n");
+    let changed = false;
+    for (const n of [...lines].sort((a, b) => a - b)) {
+      const line = text[n - 1];
+      if (line === undefined) continue;
+      const next = renumberTestLine(line, from, to);
+      if (next === line) continue;
+      text[n - 1] = next;
+      changed = true;
+      done.push(`${rel}:${n}: ${line.trim().slice(0, 100)}`);
+    }
+    if (changed) {
+      writeFileSync(file, text.join("\n"));
+      anchorCache.delete(file);
+    }
+  }
+  const left: string[] = [];
+  for (const rel of git("ls-files", "--", ...RENUMBER_PATHS).split("\n").filter(Boolean)) {
+    if (/^docs\/journal\//.test(rel) && !added.has(rel)) continue;
+    const file = join(root, rel);
+    if (!existsSync(file)) continue;
+    readFileSync(file, "utf8").split("\n").forEach((l, i) => {
+      if (renumberTestLine(l, from, to) !== l) left.push(`${rel}:${i + 1}: ${l.trim().slice(0, 100)}`);
+    });
+  }
+  return [
+    `renumbered test ${from} → ${to} in ${done.length} line(s) added since ${ref.slice(0, 12)}:`,
+    ...done.map((d) => `  ${d}`),
+    left.length ? `${left.length} line(s) still name test ${from}, outside those lines (the other test's? read each; the journal's history aside):` : `no other line names test ${from}`,
+    ...left.map((d) => `  ${d}`),
+  ];
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
+  const renumberAt = process.argv.indexOf("--renumber-test");
+  if (renumberAt >= 0) {
+    const [from, to] = [Number(process.argv[renumberAt + 1]), Number(process.argv[renumberAt + 2])];
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from === to) throw new Error("check-links: --renumber-test takes two different test numbers, <old> <new>");
+    const sinceAt = process.argv.indexOf("--since");
+    try {
+      for (const l of renumberTest(from, to, sinceAt >= 0 ? process.argv[sinceAt + 1] : undefined)) process.stdout.write(`${l}\n`);
+    } catch (e) {
+      process.stderr.write(`${(e as Error).message}\n`);
+      process.exit(1);
+    }
+  }
   if (process.argv.includes("--fix")) for (const l of fixLinks(brokenLinks())) process.stdout.write(`check-links --fix: ${l}\n`);
   const broken = brokenLinks();
   for (const b of broken) process.stdout.write(`${b.file}:${b.line}: ${b.target} — ${b.why}\n`);
