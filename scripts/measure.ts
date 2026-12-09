@@ -132,7 +132,10 @@
 //   --with-team-ab <ref>  and team-ab (scripts/team-ab.ts --base <ref> --now) there: a reading's or kit's whole
 //                       evaluation after one queue wait instead of three (round 50, the round-49-combo-gates report
 //                       point 1). Their EFSIM-DONE lines (smoke, team-ab) print before measure's own; measure's
-//                       pass/fail is its own. The run is then never outside the lock (a --logs or kept measure too)
+//                       pass/fail is its own. The run is then never outside the lock (a --logs or kept measure too),
+//                       and its ticket is a long job in the main lane, its estimate measure's and each such job's
+//                       recorded runs (measureTicket; round 68, the round-66-log-views report point 1: as a short job
+//                       with measure's ~8 min it held the side lane 18 min, an exclusive bench waiting unannounced)
 //   --with-team-ab-variant <id>=<r>[,…]  (repeatable) and team-ab --variant there (scripts/team-ab.ts --variant …
 //                       --now): a reading's team cost in the measure's ticket, beside --with-team-ab or alone (round
 //                       54, the round-53-combo-windows report point 6: five tickets of one worktree waited one after
@@ -267,7 +270,7 @@ import { threwNote } from "./code-errors.ts";
 import { editsDiff } from "./edit.ts";
 import type { EntryAnswer, HitRow, HoldsSig, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
 import { endRun, startRun } from "./runstate.ts";
-import { liveQueue, liveTickets, measuredCommits, queueDir, queueEstimate, repointTicket, runLockedAsync, testLockFile, ticketEndsIn, waitForTickets, type Ticket, type TicketAnswers } from "./testlock.ts";
+import { commandMs, liveQueue, liveTickets, lockHistory, measuredCommits, queueDir, queueEstimate, recordedMs, repointTicket, runLockedAsync, testLockFile, ticketEndsIn, waitForTickets, type Past, type Ticket, type TicketAnswers } from "./testlock.ts";
 import { movedLogTestLines } from "./test-inputs.ts";
 import { answerCache, commitAnswerCache, commitBlobs, treeCodeKey, type AnswerCache } from "./answer-cache.ts";
 import { applyFileHunks, diffSections, totalsOnly, totalsOnlyOf, treeSources, workerCallerTexts } from "./measure-totals.ts";
@@ -1402,6 +1405,34 @@ export function extraJobsOf(argv: readonly string[], out?: string, failedOut?: s
   const ruleRuns = values["with-rule-runs"];
   if (ruleRuns !== undefined) jobs.push({ name: "rule-runs", argv: [process.execPath, join(scripts, "with-lock.ts"), "--name", "rule-runs", ...(code !== undefined ? ["--at", code] : []), process.execPath, "scripts/probes/planning/rule-runs.ts", "--base", ruleRuns, "--all", "--zero", "--quiet"] });
   return jobs;
+}
+
+/** The minutes a --with-* job never recorded in the lock's history counts in a measure ticket's estimate (measureTicket). */
+export const WITH_JOB_UNKNOWN_MIN = 10;
+
+/**
+ * The lock ticket a queued measure takes (round 68, the round-66-log-views report point 1: a measure with
+ * `--with-smoke --with-team-ab --with-identity --with-rule-runs` queued as a short job with measure's own ~8 min, held
+ * the side lane 18 min, and an exclusive bench waited for it unannounced): a plain measure a short job (the side lane) by
+ * its label's recorded runs; one whose --with-* jobs run in its ticket (extraJobsOf) a long job in the main lane, its
+ * label naming them (its own history key), and, until that key has runs, its estimate measure's recorded median plus
+ * each job's (testlock.ts commandMs, WITH_JOB_UNKNOWN_MIN for one never recorded), with the line saying so.
+ */
+export function measureTicket(argv: readonly string[], history: readonly Past[]): { readonly kind: "short" | "job"; readonly label: string; readonly expected?: number; readonly lines: readonly string[] } {
+  const label = measureLabel(argv);
+  const extra = extraJobsOf(argv, "<out>");
+  if (!extra.length) return { kind: "short", label, lines: [] };
+  const own = recordedMs(history, `short:${label}`) ?? 8 * 60_000;
+  const parts = extra.map((j) => ({ name: j.name, ms: commandMs(history, j.argv.join(" "))?.ms }));
+  const expected = own + parts.reduce((s, p) => s + (p.ms ?? WITH_JOB_UNKNOWN_MIN * 60_000), 0);
+  const min = (ms: number) => `~${Math.max(1, Math.round(ms / 60_000))} min`;
+  const names = [...new Set(extra.map((j) => j.name))];
+  return {
+    kind: "job",
+    label: `${label} with ${names.join(",")}`,
+    expected,
+    lines: [`measure: ${names.map((n) => `--with-${n}`).join(", ")} run in this measure's ticket: it queues as a long job (the main lane, not the side lane's short jobs), expected ${min(expected)} until its label has recorded runs (measure ${min(own)}${parts.map((p) => ` + ${p.name} ${p.ms !== undefined ? min(p.ms) : `${min(WITH_JOB_UNKNOWN_MIN * 60_000)} (never recorded)`}`).join("")})`],
+  };
 }
 
 /** At most how many logs a measure may name with --logs and run outside the test lock (smallMeasure). */
@@ -3918,7 +3949,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     } else {
       // A long queue: the narrower form said while waiting is still a choice (narrowerLines).
       try {
-        const est = queueEstimate("short", measureLabel(args));
+        const ticket = measureTicket(args, lockHistory());
+        for (const l of ticket.lines) process.stderr.write(l + "\n");
+        const est = queueEstimate(ticket.kind, ticket.label, Date.now(), ticket.expected);
         // The variants' routes as the run will decide them (variantRoutes), for the estimates' lines.
         let routes: VariantRoute[] = [];
         try {
@@ -3954,7 +3987,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
     const queued = [process.execPath, fileURLToPath(import.meta.url), ...args];
     const sha = (ref: string) => spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" }).stdout?.trim() || null;
-    void runLockedAsync(queued, { kind: "short", who: "measure", done: "measure", label: measureLabel(args), answers: ownTicketAnswers(queued.join(" "), sha) }).then((c) => (process.exitCode = c));
+    const ticket = measureTicket(args, lockHistory());
+    void runLockedAsync(queued, { kind: ticket.kind, who: "measure", done: "measure", label: ticket.label, ...(ticket.expected !== undefined ? { expected: ticket.expected } : {}), answers: ownTicketAnswers(queued.join(" "), sha) }).then((c) => (process.exitCode = c));
   } else {
     startRun("measure", argv.join(" "));
     main(argv).then(

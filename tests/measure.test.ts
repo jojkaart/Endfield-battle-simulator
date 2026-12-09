@@ -11,7 +11,7 @@ import { coveringPeers, errorText, folderRecords, holdsMovedLines, peerLines, PE
 import type { Ticket } from "../scripts/testlock.ts";
 import { applyFileHunks, diffSections } from "../scripts/measure-totals.ts";
 import type { EntryAnswer } from "../scripts/measure-worker.ts";
-import { defaultReference, exportedNames, extraJobsOf, namedTestsSuffix, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, olderIconLines, olderIconsOf, shutPressesOf, shutPressLines, SHUT_PRESSES_LISTED, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
+import { defaultReference, exportedNames, extraJobsOf, measureTicket, namedTestsSuffix, WITH_JOB_UNKNOWN_MIN, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, olderIconLines, olderIconsOf, shutPressesOf, shutPressLines, SHUT_PRESSES_LISTED, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
 import { gateRowKey, type OlderWhy } from "@efsim/logs";
 
@@ -616,6 +616,15 @@ describe("measure: smoke and team-ab in its ticket, a variant gated by a view", 
     expect(both[0]?.argv.slice(1).join(" ")).toMatch(/scripts\/smoke\.ts --at def456 --named --moved-from \/m\/out$/);
     // No folder (the run failed before one): nothing to read the moved logs from.
     expect(extraJobsOf(["--with-named-tests"])).toEqual([]);
+    // Round 68 (the round-66-log-views report point 1): a measure whose --with-* jobs run in its ticket queues as a long
+    // job, its label naming them, its estimate measure's plus each job's recorded runs (an unknown one counted).
+    expect(measureTicket(["--snapshot", "def456"], [])).toEqual({ kind: "short", label: "measure.ts", lines: [] });
+    const history = [{ key: "short:measure.ts", ms: 8 * 60_000 }, { key: "short:smoke.ts", ms: 3 * 60_000 }];
+    const withJobs = measureTicket(["--with-smoke", "--with-identity", "abc123", "--snapshot", "def456"], history);
+    expect(withJobs.kind).toBe("job");
+    expect(withJobs.label).toBe("measure.ts with smoke,identity");
+    expect(withJobs.lines[0]).toMatch(/--with-smoke, --with-identity run in this measure's ticket: it queues as a long job \(the main lane.*measure ~8 min \+ smoke ~\d+ min \+ identity ~10 min \(never recorded\)\)/);
+    expect(withJobs.expected).toBeGreaterThanOrEqual((8 + WITH_JOB_UNKNOWN_MIN) * 60_000);
     expect(smallMeasure(["--logs", "4e5e", "--with-named-tests"])).toBeNull();
     const dir = mkdtempSync(join(tmpdir(), "efsim-named-"));
     try {
