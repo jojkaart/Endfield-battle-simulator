@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
-import { coveringPeers, errorText, folderRecords, holdsMovedLines, peerLines, PEER_WAIT_MAX_MS, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, ticketAnswers, variantCostLine, variantRoute, variantRoutes, variantWorkLine, type VariantRoute } from "../scripts/measure.ts";
+import { coveringPeers, errorText, folderRecords, holdsMovedLines, peerLines, PEER_WAIT_MAX_MS, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, ticketAnswers, variantCostLine, routeVariants, variantRoute, variantRoutes, variantWorkLine, type VariantRoute } from "../scripts/measure.ts";
 import type { Ticket } from "../scripts/testlock.ts";
 import { applyFileHunks, diffSections } from "../scripts/measure-totals.ts";
 import type { EntryAnswer } from "../scripts/measure-worker.ts";
@@ -772,10 +772,21 @@ describe("measure's queue lines", () => {
     // The run's readings are merged over its own: the same answer.
     expect(variantRoute({ text: "a.ts:X=1", sets: ["a.ts:X=1"], readings: { "combo-queue": "queue" } }, o, decide)).toMatchObject({ route: "totals", why: "decided" });
     expect(asked).toBe(1);
-    // The run itself routes through it (no list of its own beside it).
+    // The run itself routes through routeVariants (round 68, the round-66-tests-reach report point 3: a source-text
+    // match before), which builds a variant's tree only where variantRoute's reasons leave it to the verdict.
+    const built: number[] = [];
+    const vs = [
+      { text: "combo-queue=free", sets: [], readings: { "combo-queue": "free" } },
+      { text: "a.ts:X=1", sets: ["a.ts:X=1"], readings: {} },
+      { text: "b.ts:Y=2", sets: ["b.ts:Y=2"], readings: {} },
+    ];
+    const r = routeVariants(vs, { ...o, assume: {} }, (_v, vi) => (built.push(vi), { tree: `t${vi}`, verdict: vi === 1 ? { ok: true, changed: ["f"] } : { ok: false, why: "no" } }));
+    expect(built).toEqual([1, 2]);
+    expect(r.routed).toEqual([{ vi: 1, vtree: "t1" }]);
+    expect(r.lines).toEqual(["measure: variant 2 (a.ts:X=1): its change reaches only the totals' rules (f): its entries from the plain tree's check (a totals job)", "measure: variant 3 (b.ts:Y=2): replayed on its own tree: no (scripts/measure-totals.ts)"]);
     const text = readFileSync(new URL("../scripts/measure.ts", import.meta.url), "utf8");
     expect(text.match(/\bvariantRoute\(/g)?.length).toBe(3);
-    expect(text).toMatch(/const route = variantRoute\(v, \{ assume, totalsJob: values\["totals-job"\], live: values\.live \}/);
+    expect(text.match(/\brouteVariants[<(]/g)?.length).toBe(2);
   });
 
   // Round 64 (the round-63-estella-akekuri report point 4): an agent's measure replayed 55 base logs the lead's base

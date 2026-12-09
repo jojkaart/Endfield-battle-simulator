@@ -174,6 +174,7 @@ const NOT_PRINTERS: Record<string, string> = {
   shutPressesOf: "one answer's presses, no key",
   olderIconsOf: "one answer's older icons, no key",
   measureTicket: "a ticket's kind, label and minutes from the options, no log",
+  selectKeys: "the keys its caller passes, filtered: every hold-out kept unread by --enemy and --several-targets, none printed", routeVariants: "variant labels and verdicts, no log",
   unaidedMeasureLines:"counts and mean errors of the development logs' runs its caller passes (measure --unaided never runs a hold-out: unaided.ts refuses one), no key",
   slotAnswersOf: "one answer's record", slotField:"a slot's records for its caller", plainRecordSlot: "a plain record's slot for its caller",
   errorText: "an error's message and stack frames, no log", folderRecords: "a folder's record kind and its lines (counts and a folder), no key",
@@ -258,10 +259,34 @@ describe("no selection reads a hold-out's enemy", () => {
       return k === "pending/a.json" ? "eny_0090_wgabyss_hdg011" : "eny_0001_other";
     };
     expect(measure.enemyKeys(keys, ["hdg011"], (k) => k.startsWith("holdout/"), enemy)).toEqual(["holdout/h1.json", "holdout/h2.json", "pending/a.json"]);
+  });
+
+  // Round 68 (the round-66-tests-reach report point 3): the run's whole selection is selectKeys, called here with
+  // readers that throw on a hold-out's fixture (the source-text match of main's enemyKeys call before).
+  it("selects with selectKeys, which reads no hold-out's fixture but for --with's team (round 9's exception)", () => {
+    const keys = ["holdout/h1.json", "pending/a.json", "pending/b.json", "verified/c.json"];
+    const isHoldout = (k: string) => k.startsWith("holdout/");
+    const dev = <T>(f: (k: string) => T) => (k: string): T => {
+      if (isHoldout(k)) throw new Error("a hold-out's fixture read");
+      return f(k);
+    };
+    const readers: measure.KeyReaders = {
+      holdoutIds: new Set(["h1"]), isHoldout,
+      severalTargets: dev((k) => k === "pending/b.json"),
+      team: (k) => (k === "pending/a.json" || k === "holdout/h1.json" ? ["chr_0001_x"] : ["chr_0002_y"]),
+      enemy: dev((k) => (k === "pending/a.json" ? "eny_0090_wgabyss_hdg011" : "eny_0001_other")),
+      operatorName: (op) => (op === "chr_0001_x" ? "Xaihi" : "Yvonne"),
+    };
+    const sel = (v: Partial<Parameters<typeof measure.selectKeys>[1]>) => measure.selectKeys(keys, { logs: [], with: [], enemy: [], ...v }, readers);
+    expect(sel({})).toEqual(keys);
+    expect(sel({ enemy: ["hdg011"] })).toEqual(["holdout/h1.json", "pending/a.json"]);
+    expect(sel({ "several-targets": true })).toEqual(["pending/b.json"]);
+    expect(sel({ with: ["xaihi"] })).toEqual(["holdout/h1.json", "pending/a.json"]);
+    expect(sel({ logs: ["b"], enemy: ["other"] })).toEqual(["pending/b.json"]);
+    expect(() => sel({ logs: ["h1"] })).toThrow(/names a hold-out log/);
+    // main and cachePlan both select through it: no reader of a fixture's enemy or mark beside it.
     const text = readFileSync(new URL("../scripts/measure.ts", import.meta.url), "utf8");
-    const reads = text.split("\n").filter((l) => /\benemyOf\(tree/.test(l));
-    expect(reads.length).toBeGreaterThan(0);
-    expect(reads.filter((l) => !/enemyKeys\(keys, values\.enemy, isHoldout, \(k\) => enemyOf\(tree, k\)\)/.test(l)), "a read of a fixture's enemy outside enemyKeys' development-only call").toEqual([]);
+    expect(text.split("\n").filter((l) => /\b(?:enemyOf|severalTargetsOf)\(/.test(l) && !/^const (?:enemyOf|severalTargetsOf) = /.test(l) && !/^ *return \{ holdoutIds, isHoldout, severalTargets: /.test(l))).toEqual([]);
   });
 });
 

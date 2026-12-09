@@ -273,7 +273,7 @@ import { endRun, startRun } from "./runstate.ts";
 import { commandMs, liveQueue, liveTickets, lockHistory, measuredCommits, queueDir, queueEstimate, recordedMs, repointTicket, runLockedAsync, testLockFile, ticketEndsIn, waitForTickets, type Past, type Ticket, type TicketAnswers } from "./testlock.ts";
 import { movedLogTestLines } from "./test-inputs.ts";
 import { answerCache, commitAnswerCache, commitBlobs, treeCodeKey, type AnswerCache } from "./answer-cache.ts";
-import { applyFileHunks, diffSections, totalsOnly, totalsOnlyOf, treeSources, workerCallerTexts } from "./measure-totals.ts";
+import { applyFileHunks, diffSections, totalsOnly, totalsOnlyOf, treeSources, workerCallerTexts, type TotalsVerdict } from "./measure-totals.ts";
 import { codeKey, codeKeyAt, MEASURED_CODE } from "./snapshots.ts";
 import { printHelp } from "./usage.ts";
 import { FPS } from "../packages/engine/src/units.ts";
@@ -709,18 +709,8 @@ async function main(argv: string[]): Promise<number> {
 
   // The selection.
   const split = readSplit(readFileSync(join(tree, "fixtures/holdout/holdout.json"), "utf8"));
-  let keys = logKeys(tree);
-  const named = namedLogs(values);
-  if (named.length) keys = [...new Set(selectLogs(keys, named, split.holdout))];
-  // --several-targets: the fixtures marked severalTargets (never a hold-out: the mark is read from development fixtures only).
-  if (values["several-targets"]) keys = keys.filter((k) => !isHoldout(k) && severalTargetsOf(tree, k));
-  if (values.with.length) {
-    const { loadGameData } = await import("@efsim/data");
-    const ops = loadGameData().operators as Record<string, { name?: string }>;
-    const matches = (op: string) => values.with.some((w) => op === w || op.includes(w) || (ops[op]?.name ?? "").toLowerCase().includes(w.toLowerCase()));
-    keys = keys.filter((k) => teamOf(tree, k).some(matches));
-  }
-  if (values.enemy.length) keys = enemyKeys(keys, values.enemy, isHoldout, (k) => enemyOf(tree, k));
+  const ops = values.with.length ? ((await import("@efsim/data")).loadGameData().operators as Record<string, { name?: string }>) : {};
+  let keys = selectKeys(logKeys(tree), values, treeReaders(tree, split.holdout, (op) => ops[op]?.name ?? ""));
   if (values.changed === "placement") {
     const other = baseTree ?? resolve(ROOT, "scratch/at", git(["rev-parse", "--short=9", "--verify", `${against}^{commit}`]));
     if (!baseTree) atCommit(against, other);
@@ -934,19 +924,11 @@ async function main(argv: string[]): Promise<number> {
   // every such variant's entry from that one check (scripts/measure-jobs/totals.ts). The others replay their own tree.
   const totalsGot = new Map<number, Map<string, EntryAnswer>>();
   {
-    const routed: { vi: number; vtree: string }[] = [];
-    for (const [vi, v] of variants.entries()) {
-      // The reasons variantRoutes reads at queue time (variantRoute; round 66), the verdict on the built trees.
-      let vtree: string | undefined;
-      const route = variantRoute(v, { assume, totalsJob: values["totals-job"], live: values.live }, () => {
-        vtree = variantTree(v.sets, vi, v.patch);
-        const verdict = totalsOnly(tree, vtree);
-        return verdict.ok ? { text: v.text, route: "totals", why: `its change reaches only the totals' rules (${verdict.changed.join(", ")})` } : { text: v.text, route: "own", why: verdict.why };
-      });
-      if (vtree === undefined) continue;
-      say(`measure: variant ${vi + 1} (${v.text}): ${route.route === "totals" ? `${route.why}: its entries from the plain tree's check (a totals job)` : `replayed on its own tree: ${route.why} (scripts/measure-totals.ts)`}`);
-      if (route.route === "totals") routed.push({ vi, vtree });
-    }
+    const { routed, lines } = routeVariants(variants, { assume, totalsJob: values["totals-job"], live: values.live }, (v, vi) => {
+      const vtree = variantTree(v.sets, vi, v.patch);
+      return { tree: vtree, verdict: totalsOnly(tree, vtree) };
+    });
+    for (const l of lines) say(l);
     if (routed.length) {
       for (const r of routed) totalsGot.set(r.vi, new Map());
       const start = performance.now();
@@ -1664,6 +1646,30 @@ export function variantWorkLine(argv: readonly string[], plainMs: number | undef
 }
 
 /**
+ * The run's routing of its variants (round 68, the round-66-tests-reach report point 3: main's loop, matched by its
+ * source text before): variantRoute's reasons first (the same as variantRoutes' at queue time), then `build` (a
+ * variant's tree and totalsOnly's verdict on it) for the rest. A variant variantRoute settles without building is
+ * replayed as before (no line here: the variants loop says how); `routed` the variants for the totals job, `lines`
+ * one per built variant.
+ */
+export function routeVariants<V extends Parameters<typeof variantRoute>[0]>(variants: readonly V[], o: Parameters<typeof variantRoute>[1], build: (v: V, vi: number) => { readonly tree: string; readonly verdict: TotalsVerdict }): { routed: { vi: number; vtree: string }[]; lines: string[] } {
+  const routed: { vi: number; vtree: string }[] = [];
+  const lines: string[] = [];
+  for (const [vi, v] of variants.entries()) {
+    let vtree: string | undefined;
+    const route = variantRoute(v, o, () => {
+      const b = build(v, vi);
+      vtree = b.tree;
+      return b.verdict.ok ? { text: v.text, route: "totals", why: `its change reaches only the totals' rules (${b.verdict.changed.join(", ")})` } : { text: v.text, route: "own", why: b.verdict.why };
+    });
+    if (vtree === undefined) continue;
+    lines.push(`measure: variant ${vi + 1} (${v.text}): ${route.route === "totals" ? `${route.why}: its entries from the plain tree's check (a totals job)` : `replayed on its own tree: ${route.why} (scripts/measure-totals.ts)`}`);
+    if (route.route === "totals") routed.push({ vi, vtree });
+  }
+  return { routed, lines };
+}
+
+/**
  * The queue-time cost line of a run's variants (round 64, the backlog-after-round-62 point 2): a replay of every log per
  * variant of its own tree (`own`), at most one per variant of readings (only the logs whose plain run read one), and
  * one between all the variants routed to the totals job (a check per log, each variant's totals from it); `passSeconds`,
@@ -1778,6 +1784,45 @@ export function enemyKeys(keys: readonly string[], wanted: readonly string[], ho
   return keys.filter((k) => holdout(k) || enemyMatches(enemy(k), wanted));
 }
 
+/** What selectKeys reads of a fixture or the game data, each asked only where its option is given. */
+export interface KeyReaders {
+  /** The hold-out split's ids (`--logs` refuses a part of one). */
+  readonly holdoutIds: ReadonlySet<string>;
+  readonly isHoldout: (key: string) => boolean;
+  /** Whether a fixture is marked severalTargets: asked of development logs only. */
+  readonly severalTargets: (key: string) => boolean;
+  /** A fixture's team's operator ids (`--with`: round 9's exception, docs/design/tests.md). */
+  readonly team: (key: string) => readonly string[];
+  /** A fixture's enemy id: asked of development logs only (enemyKeys). */
+  readonly enemy: (key: string) => string;
+  /** An operator id's name, for `--with`'s name match. */
+  readonly operatorName: (op: string) => string;
+}
+
+/**
+ * The logs a run measures (round 68, the round-66-tests-reach report point 3: main's selection, matched by its source
+ * text before): `--logs` (selectLogs), `--several-targets` (development logs only), `--with` (a team's operator, by id or
+ * part of its id or name) and `--enemy` (enemyKeys: every hold-out unread), applied in that order to `keys`.
+ */
+export function selectKeys(keys: readonly string[], values: { readonly logs: readonly string[]; readonly "variants-read-by"?: readonly string[]; readonly "several-targets"?: boolean; readonly with: readonly string[]; readonly enemy: readonly string[] }, r: KeyReaders): string[] {
+  let out = [...keys];
+  const named = namedLogs(values);
+  if (named.length) out = [...new Set(selectLogs(out, named, r.holdoutIds))];
+  // --several-targets: the fixtures marked severalTargets (never a hold-out: the mark is read from development fixtures only).
+  if (values["several-targets"]) out = out.filter((k) => !r.isHoldout(k) && r.severalTargets(k));
+  if (values.with.length) {
+    const matches = (op: string) => values.with.some((w) => op === w || op.includes(w) || r.operatorName(op).toLowerCase().includes(w.toLowerCase()));
+    out = out.filter((k) => r.team(k).some(matches));
+  }
+  if (values.enemy.length) out = enemyKeys(out, values.enemy, r.isHoldout, r.enemy);
+  return out;
+}
+
+/** selectKeys' readers over a tree's fixtures (`names`: the operators' names, for `--with`). */
+function treeReaders(tree: string, holdoutIds: ReadonlySet<string>, names: (op: string) => string = () => ""): KeyReaders {
+  return { holdoutIds, isHoldout, severalTargets: (k) => severalTargetsOf(tree, k), team: (k) => teamOf(tree, k), enemy: (k) => enemyOf(tree, k), operatorName: names };
+}
+
 /** Whether an enemy id matches one of `wanted` (an id or part of one). */
 export function enemyMatches(id: string, wanted: readonly string[]): boolean {
   return id !== "" && wanted.some((w) => id === w || id.includes(w));
@@ -1828,9 +1873,8 @@ function cachePlan(argv: readonly string[]) {
     base = defaultReference(ref, writer, writer.changed ? mainBase(ref, writer.commit) : null).base;
   }
   const split = readSplit(readFileSync(join(ROOT, "fixtures/holdout/holdout.json"), "utf8"));
-  let keys = logKeys(ROOT);
-  if (namedLogs(values).length) keys = [...new Set(selectLogs(keys, namedLogs(values), split.holdout))];
-  if (values["several-targets"]) keys = keys.filter((k) => !isHoldout(k) && severalTargetsOf(ROOT, k));
+  // --with and --enemy are left out: the callers refuse them or price the whole selection.
+  const keys = selectKeys(logKeys(ROOT), { ...values, with: [], enemy: [] }, treeReaders(ROOT, split.holdout));
   const assume = parseReadings(values.assume);
   const codeSha = sha(code);
   const codeBlobs = commitBlobs(codeSha, ["fixtures"]);
