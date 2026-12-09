@@ -490,6 +490,13 @@ describe("the log check's reach (logReach, --log-reach)", () => {
     expect(logReach(head, fixtures).reasons).toEqual(["folder fixtures"]);
   });
 
+  // Round 68 (the backlog-after-round-66 point 1): vitest.shared.ts imports the linking from worktree-links.ts, not
+  // setup-worktree.ts, so a change to a script's help (scripts/usage.ts) reruns only the tests that import a script.
+  it("reaches no script's help from the files every test loads", () => {
+    const graph = new ImportGraph(head);
+    for (const f of ["vitest.shared.ts", "tests/setup-shared-data.ts"]) expect(graph.chain(f, "scripts/usage.ts"), `${f} reaches scripts/usage.ts`).toBeUndefined();
+  });
+
   // premerge's narrow key for these files reads tests/snapshots by LOG_CHECK_READS' files, not the folder: true only
   // while their closure names no other snapshot file and lists no snapshots folder.
   it("names no other snapshot file in the pending logs' check, and lists no snapshots folder (LOG_CHECK_READS)", () => {
