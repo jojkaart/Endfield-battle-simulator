@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-09: Round 67 agent C: combo windows the unaided simulation lost](2026-12-09-01-round-67-agent-c-combo-windows-the-unaided-simulation-lost.md)
 - [2026-12-08: Round 66: friction improvements](2026-12-08-23-round-66-friction-improvements.md)
 - [2026-12-08: Round 66 D: the hits list, crit mode, attack input, data cache, profiling](2026-12-08-22-round-66-d-the-hits-list-crit-mode-attack-input-data-cache.md)
 - [2026-12-08: Round 66 agent C: kept damage sides, unaided hits, test diagnostics](2026-12-08-21-round-66-agent-c-kept-damage-sides-unaided-hits-test.md)
