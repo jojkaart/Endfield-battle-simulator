@@ -2,7 +2,7 @@
 // the round-43-time-gates report point 3; scripts/measured-records.ts): the worker keeps them from the check it made
 // anyway, and `zmdlogs resources`, `zmdlogs gates` and the bias probe read them instead of replaying. They are only
 // worth reading if they are what the view would compute itself, and never a hold-out's.
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -12,7 +12,7 @@ import * as logs from "@efsim/logs";
 import { biasPct, composeCheck, entryOfCheck, gateRows, gateWindowTrace, keptElsewhere, keptElsewhereHint, keptFromCache, readDevFixture, resourceRecord, snapshotEntry, type BuffReplay, type DecisionLine } from "@efsim/logs";
 import { withCurveReading } from "@efsim/engine";
 import { commitBlobs, type AnswerCache } from "../scripts/answer-cache.ts";
-import { fixtureKey, keptLine, keptRecords, recordsOf, recordsWanted } from "../scripts/measured-records.ts";
+import { fixtureKey, keptLine, keptRecords, RECORD_BYTES_BUDGET, recordsOf, recordsWanted, sizeLine } from "../scripts/measured-records.ts";
 import { ROOT } from "./logverdicts.ts";
 
 const data = loadGameData();
@@ -114,6 +114,25 @@ describe("measure's view records", () => {
     // Round 60 (the round-59-combo-windows report point 7): an --all selection says what it left out.
     expect(keptLine("gates", 31, 31, undefined, { severalLeftOut: 5 })).toMatch(/every log's records \(31 \(--all: the verified and pending logs; the 5 several-targets log\(s\) left out\)\)/);
     expect(keptLine("gates", 31, 31, undefined, { severalLeftOut: 0 })).not.toMatch(/several-targets/);
+    // Round 68 (the backlog-after-round-66 point 5): a view that leaves the rest out says so, not "replayed".
+    expect(keptLine("matched", 2, 3, undefined, undefined, "left out")).toMatch(/2 of 3 logs' records from measure's kept answers .*; 1 left out, not measured at this code .*; nothing replayed$/);
+    expect(keptLine("matched", 2, 3, undefined, undefined, "left out")).not.toMatch(/replayed \(/);
+  });
+
+  // Round 68 (the round-66-log-views report point 2): a kind's size a log, its median against the budget.
+  it("say each kind's size a log (measured-records.ts --sizes), a median over RECORD_BYTES_BUDGET flagged", () => {
+    expect(sizeLine("gates", [])).toBe("gates: none kept");
+    expect(sizeLine("gates", [1000, 3000, 250_000])).toBe("gates: 3 log(s), median 3.0 KB, largest 250.0 KB a log");
+    expect(sizeLine("damageSides", [RECORD_BYTES_BUDGET + 1, RECORD_BYTES_BUDGET + 2])).toMatch(/its median over RECORD_BYTES_BUDGET, 100\.0 KB: frames not ms/);
+  });
+
+  // Round 68 (the backlog-after-round-66 point 5): the kinds' one declaration, each with its record module.
+  it("declare each kind once with its record module (RECORD_VIEW_MODULES), the CLI's --kept-from note reading it", () => {
+    expect(logs.RECORD_VIEWS).toEqual(Object.keys(logs.RECORD_VIEW_MODULES));
+    for (const [view, file] of Object.entries(logs.RECORD_VIEW_MODULES)) expect(existsSync(join(ROOT, file)), `${view}: ${file}`).toBe(true);
+    const cli = readFileSync(join(ROOT, "packages/cli/src/measured.ts"), "utf8");
+    expect(cli).toMatch(/const RECORD_MODULES: Readonly<Record<MeasuredView, string>> = RECORD_VIEW_MODULES;/);
+    expect(cli.match(/packages\/logs\/src\/\w+view\.ts/g) ?? []).toEqual([]);
   });
 
   // Round 50 (the round-48-views-and-records report point 3): `zmdlogs list --costs`, a unit test's cheap fixture.

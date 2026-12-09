@@ -3,7 +3,8 @@
 // kind's owner, blob and format file). scripts/measure-worker.ts loads one checkout's code into a JobContext and
 // dispatches each job to its kind's module here: entry.ts (a log's snapshot entry and its describing extras),
 // placement.ts (the placed casts' signature), negative.ts (the negative control), identity.ts (scripts/identity.ts's
-// hashed parts, the compiled data's too), totals.ts (variant trees' entries on this tree's one check, round 62). A
+// hashed parts, the compiled data's too), totals.ts (variant trees' entries on this tree's one check, round 62),
+// unaided.ts (a development log's unaided simulation, round 68). A
 // module's text is checked against scripts/measure-format.ts WORKER_FILES,
 // which names the kinds whose answers it computes, so its change decides those kinds' formats alone.
 //
@@ -15,13 +16,14 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { EntryAnswer } from "./entry.ts";
 import type { NegativeCount } from "./negative.ts";
+import type { UnaidedAnswer } from "./unaided.ts";
 
 /**
  * Every job kind a worker answers (MeasureJob.what): each has its JOB_FORMATS entry and a WORKER_FILES script
  * (tests/answer-cache.test.ts), and `node scripts/identity.ts --base <ref> --worker` compares each kind's answers at
  * two trees' own workers (round 48, the round-46-measure report point 2).
  */
-export const JOB_KINDS = ["entry", "placement", "negative", "identity", "data", "data-parts", "totals"] as const;
+export const JOB_KINDS = ["entry", "placement", "negative", "identity", "data", "data-parts", "totals", "unaided"] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
 export interface MeasureJob {
@@ -44,6 +46,9 @@ export interface MeasureJob {
    */
   readonly variants?: readonly string[];
   readonly variantCodes?: readonly string[];
+  /** With an unaided job (unaided.ts unaidedJob): `zmdlogs unaided --holds` other than its default `pauses`, and --strict. */
+  readonly holds?: string;
+  readonly strict?: boolean;
 }
 
 export type MeasureAnswer =
@@ -54,6 +59,8 @@ export type MeasureAnswer =
   | { readonly key: string; readonly identity: Readonly<Record<string, string>>; readonly seconds: number }
   /** A totals job: each variant tree's entry answer (MeasureJob.variants' order), from this tree's one check. */
   | { readonly key: string; readonly totals: readonly Omit<EntryAnswer, "seconds">[]; readonly seconds: number }
+  /** An unaided job: the fight's unaided simulation (UnaidedRun, no landings). */
+  | (UnaidedAnswer & { readonly seconds: number })
   | { readonly key: string; readonly error: string };
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the tree's own modules, of whatever commit: typed loosely */
