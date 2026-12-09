@@ -4,9 +4,60 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 355 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 356 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-09: Round 67: teammates' own attacks
+
+Goal (round 67 B): count the teammates' own attacks against the logs, per step
+and per hit, with the log's control and free time fixed; find the mechanism
+behind round 65's +31% teammate damage in the unaided simulation; fix what the
+logs prove.
+
+What was done:
+
+- A count: packages/logs teammatesteps.ts forces the log check's presses at
+  their logged frames and lets the engine's teammate model run in each
+  operator's free stretches (not controlled, not in its own action, the enemy
+  not away), against the logged basic steps there.
+  scripts/probes/teammates/teammate-steps.ts prints it per operator, stretch
+  length, cause and reach class (`--against` a column per reading,
+  `--log-timing` the log's first-step delays and chain gaps); tests in
+  tests/teammate-steps.test.ts. Over 94 one-target development fights (7710
+  logged steps) the old model made +41.8% steps (+40.9% damage).
+- Where it came from: the start more than the pause. The old model attacked on
+  the frame a teammate was free (after a swap, after its own skills, at the
+  fight's start: +207% there) and into the enemy's away stretches, where the
+  logs' teammates wait (a median 2.5 s melee, 1.3 s ranged; 4.8 s at the
+  start); test 101's share of free time hid the count, its bins filling as
+  soon as a teammate starts.
+- The fix, two simulation-only readings (docs/design/assumptions.md):
+  `teammate-start` default `reach` (a melee teammate starts 3.5 s after a swap
+  or its own action, a ranged or far one 2 s, 4 s more at the fight's start; an
+  attack due while the enemy is away waits for its return; `3.5s` one delay,
+  `at-once` the old engine) and `teammate-pause` default `6s` (`6.5s` test
+  101's, `3.5s`). Fitted on the step count, not the damage: the damage per step
+  of a later ranged step is lower in the forced run (a per-hit gap of its own).
+  After: +2.0% steps, −4.2% damage; by class melee +7.6%, ranged −3.1%, far
+  −0.3%.
+- Scoreboard unchanged (both readings are simulation-only; no log's verdicts
+  moved). The unaided simulation's teammate steps 12371 → 8808 against the
+  logs' 8052, its teammate damage +31.2% → −4.2%; its fight mean −35.0% →
+  −36.9% (offset undone: the teammates' surplus had hidden the shortfall of
+  the rest, open-problems "The unaided simulation of the logs").
+- team-ab against a302c03 (32 seeds, objective across starts): Estella team
+  −4.22% ± 0.48, Ink Melt −1.07% ± 0.03, Typhoeus-Kay −1.20% ± 0.03,
+  Typhoeus-Perlica −1.11% ± 0.03.
+- In-game test 131: Liino as a teammate (her +334% on 50 logged steps reads as
+  a teammate that barely attacks).
+
+Dead ends and problems: fitting the damage instead of the count put the pause
+near 8 s and broke the ranged chains; a single start delay for every class
+overshot the ranged operators' first step by 1.5 s; Liino and the per-operator
+spread (Alesh +38%, Rossi −28%) are left open, not tuned per operator.
+tests/kit-pogranichnik.test.ts read the hits after a Breach from teammates'
+attacks: it now presses an own basic attack.
 
 ## 2026-12-08: Round 66: friction improvements
 
@@ -399,57 +450,3 @@ Dead end: a WeakMap of each buff's operatorBuffs entry cost what the allocation 
 What is left: TimelineState.hits copied whole at every landing (landing.ts addHits, 16% of the allocations, O(n²)
 over 2420 hits a fight; a persistent list is a type change packages/logs reads), runTriggers' triggerState spread
 (about 70 keys a firing), GC about 11%.
-
-## 2026-12-08: Round 64: friction improvements
-
-Goal: friction round 64, seven open reports and round 62's backlog, split
-between four agents on d91f283 (tooling only, behaviour-preserving), then
-the paperwork by a fifth agent, E, once the four had merged: the first
-round to run docs/friction/README.md step 5 that way (the
-round-62-guards-paperwork report point 1).
-
-- **A** (measure, identity, team-ab): identity's log reach first, team-ab
-  runs one team's seeds when its own reader changed, measure waits for a
-  peer ticket computing the answers it lacks, the totals job's queue-time
-  estimates and a probe against its own replay, `--set` for at-commit and
-  with-lock `--at`, the bias's fallback share per kind
-  (docs/journal/2026-12-08-13-round-64-a-measure-identity-and-team-ab.md).
-- **B** (lint, tests' reach, premerge, the guard): lint:changed's verdict
-  line, the tests naming a changed declaration, the source-scan registry's
-  match on a changed test file, the journal note; premerge `--preflight`
-  and `--stop-if-main-moved` (snapshots too); runstate's STOPPED; the
-  guard's stale-message and hold-out-commit refusals give the form that
-  passes.
-- **C** (the log views): `totals --all --by event`'s error and `hits
-  --layers`' kit column from measure's kept records (`matched`,
-  `kitWindows`), `hits --layers --by-cast --sources`, `counterfactuals
-  --pairs`, a replay-only row's siblings, hasKitBuff
-  (docs/journal/2026-12-08-12-round-64-agent-c-the-log-views.md).
-- **D** (check-links, lead-files, friction.ts): the fresh paperwork agent,
-  the outcome and summary drafts without paperwork commits, a proposal's
-  and open-problems' citations checked, `<sub> --help`, the rule kinds a
-  lead's words name.
-- **E** (the paperwork): the eight processed reports moved to
-  docs/friction-done/ with their outcomes; the summary is
-  docs/friction-done/2026-12-08-round-64.md; the new backlog,
-  docs/friction/2026-12-08-backlog-after-round-64.md, has three points:
-  `measure --enemy`'s hold-out count (the owner's decision), the damage
-  side of `clock --kit-buff --by-damage` and `kit-lanes` (C's kept
-  windows don't spare their replay), runstate.ts's `<sub> --help` (D's
-  rest, another agent's file that round). Every other point of the seven
-  reports is done.
-
-Decisions: the paperwork agent proposes no CLAUDE.md lines; the four
-agents' were applied at their merges. README.md is unchanged: no number
-moved and no capability a passerby would weigh. roadmap-details.md keeps
-no friction section, so only the roadmap's friction line moved.
-
-Problems: `friction.ts outcomes` and `summary` drafted every line right
-(paperwork commits left out, a commit once, agents by letter); the only
-edit was wording, and ee16727's subject naming C's CLAUDE.md proposals.
-B and D wrote no journal entries of their own; this entry covers them.
-
-Checks: after merging main (already up to date at 81f32e6), `premerge
---preflight` found nothing to fix; the final `npm run snapshots:update`
-changed no file (every group "unchanged", "No log's verdicts moved");
-premerge runs at the commit of this entry.
