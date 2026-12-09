@@ -102,8 +102,9 @@ describe("Pogranichnik's skills", () => {
   });
 
   it("a Breach's own hit sees no Breach, neither its own nor the one it replaces (logs 7e19, d4fb, c4f3: ÷ 1 + its DMG Taken); the hits after it see the new one", () => {
-    // A level 4 Breach (30 s), then a level 2 one while it runs.
-    const s = run(scenario({}, { startEnergy: {} }), [d("normal_skill"), c("combo_skill"), c("normal_skill"), o("normal_skill"), ...stacks2, o("normal_skill")], 1200);
+    // A level 4 Breach (30 s), then a level 2 one while it runs, and his own basic attack after it (a teammate's
+    // attack waits its start after its own actions, teammate-start, round 67: none lands after the second in 40 s).
+    const s = run(scenario({}, { startEnergy: {} }), [d("normal_skill"), c("combo_skill"), c("normal_skill"), o("normal_skill"), ...stacks2, o("normal_skill"), o("attack1")], 1200);
     const breaches = landedHits(s).filter((h) => h.skillId === "reaction:breach");
     const levels = s.reactions.flatMap((r) => (r.kind === "physical" && r.status === "breach" ? [r.level] : []));
     expect(levels).toEqual([4, 2]);
