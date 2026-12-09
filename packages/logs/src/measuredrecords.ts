@@ -28,6 +28,7 @@ import type { MatchedPart } from "./onesided.ts";
 import type { KitWindowsRecord } from "./hitexport.ts";
 import type { DamageSidesRecord } from "./damageclock.ts";
 import type { ResourceRecord } from "./resourcesview.ts";
+import type { UnaidedRun } from "./unaided.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -140,6 +141,43 @@ export function keptRecords<V extends RecordView>(view: V, files: readonly strin
     else missing.push(file);
   }
   return { kept, missing };
+}
+
+/**
+ * The unaided simulation's kept runs (round 68, the round-67-teammates report point 3): measure's "unaided" job
+ * (scripts/measure-jobs/unaided.ts, `measure --unaided`) keeps each development log's UnaidedRun by code, fixture,
+ * readings and the job's options; `zmdlogs unaided` reads them here. The job of one fight: the defaults (`--holds
+ * pauses`, short ultimates topped up) carry no option, so the plain job is the one the view without --holds or
+ * --strict reads.
+ */
+export function unaidedJobOf(key: string, o: { readonly holds?: string | undefined; readonly strict?: boolean | undefined } = {}): { readonly key: string; readonly what: "unaided"; readonly holds?: string; readonly strict?: boolean } {
+  return { key, what: "unaided", ...(o.holds !== undefined && o.holds !== "pauses" ? { holds: o.holds } : {}), ...(o.strict ? { strict: true } : {}) };
+}
+
+/**
+ * The unaided runs measure kept for these development fixtures (absolute paths) at this tree's code (or `from`'s),
+ * these readings and options, and the files it kept none for; a hold-out's file is refused, as keptRecords refuses one.
+ */
+export function keptUnaided(files: readonly string[], assume: Readonly<Record<string, string>>, opts: KeptRecordsOptions & { readonly holds?: string | undefined; readonly strict?: boolean | undefined } = {}): { kept: Map<string, UnaidedRun>; missing: string[] } {
+  const root = opts.root ?? ROOT;
+  const keys = files.map((f) => [f, fixtureKey(f, root)] as const);
+  const hold = keys.find(([, k]) => k.startsWith("holdout/") || k.startsWith("../"));
+  if (hold) throw new Error(`kept unaided runs: ${hold[1].startsWith("../") ? "a file outside fixtures/" : "a hold-out log"} asked for (development logs only: devFixtures)`);
+  const cache = "cache" in opts ? opts.cache : cacheFor(root, assume, opts.from);
+  const kept = new Map<string, UnaidedRun>();
+  const missing: string[] = [];
+  for (const [file, key] of keys) {
+    const a = cache?.get(unaidedJobOf(key, opts)) as { unaided?: UnaidedRun } | undefined;
+    if (a?.unaided !== undefined) kept.set(file, a.unaided);
+    else missing.push(file);
+  }
+  return { kept, missing };
+}
+
+/** The line `zmdlogs unaided` prints on stderr where it read kept runs (keptUnaided): how many, and the rest replayed or (`from`) left out. */
+export function keptUnaidedLine(kept: number, total: number, from?: string): string {
+  if (from !== undefined) return `unaided: the runs measure kept at ${from}'s code (--kept-from), ${kept} of ${total} logs${kept < total ? `; ${total - kept} left out, not measured there at these fixtures, readings and options (\`npm run measure -- --at ${from} --unaided\` keeps them)` : ""}; nothing replayed`;
+  return `unaided: ${kept} of ${total} logs' runs from measure's kept answers (this code, fixtures, readings and options; --fresh replays them)${kept < total ? `, ${total - kept} replayed` : ""}`;
 }
 
 /**

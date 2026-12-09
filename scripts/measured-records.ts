@@ -32,7 +32,7 @@ import { answerCache } from "../packages/logs/src/answercache.ts";
 import { keptFromCache, keptRecords, RECORD_VIEWS, type BiasRow, type MeasuredRecords } from "../packages/logs/src/measuredrecords.ts";
 import { printHelp } from "./usage.ts";
 
-export { fixtureKey, keptLine, keptRecords, RECORD_VIEWS, recordsWanted, type BiasRow, type KeptRecordsOptions, type MeasuredRecords, type RecordView } from "../packages/logs/src/measuredrecords.ts";
+export { fixtureKey, keptLine, keptRecords, RECORD_VIEWS, recordsWanted, unaidedJobOf, type BiasRow, type KeptRecordsOptions, type MeasuredRecords, type RecordView } from "../packages/logs/src/measuredrecords.ts";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 

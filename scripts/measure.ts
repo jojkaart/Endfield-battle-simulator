@@ -207,6 +207,12 @@
 //                       log's answer kept by the measured code, the fixture, the readings and the job, shared by every
 //                       worktree, so a base run any measure made before, the merge base with main for one, costs
 //                       nothing; the "measured n logs" line says how many came from it)
+//   --unaided           also run the unaided simulation (`zmdlogs unaided`'s run, its defaults) on every development log
+//                       measured, at the code and at --base, kept in the answer cache (scripts/measure-jobs/unaided.ts;
+//                       never a hold-out), and print each side's fights' mean error: `zmdlogs unaided --all --kept-from
+//                       <ref>` then reads that commit's runs with no replay and no lock (round 68, the
+//                       round-67-teammates report point 3: the lead's round-start `measure --at <base> --unaided`
+//                       computes the base once for every agent)
 // The hold-outs a run moved also get the replay's decision lines counted by kind on both sides (packages/logs
 // decisionsview.ts: SKIP, TAILCUT, TAILKEPT, JUMPDROP, …), their net changes summed per direction: whether a replay
 // rule acted there, without a log, an operator or a skill named (round 18, the placement-cases report point 2). The
@@ -273,6 +279,8 @@ import { gateRowKey, leastExplained, type GateRow } from "../packages/logs/src/g
 import { landingMoveCounts, landingMoves } from "../packages/logs/src/landingmoves.ts";
 import { formatSnapshot } from "../tests/snapshot.ts";
 import { applySets, combinedPatch, isSetEntry, parseSet, type SetEntry } from "./set-constants.ts";
+import { unaidedJob } from "./measure-jobs/unaided.ts";
+import type { UnaidedRun } from "../packages/logs/src/unaided.ts";
 type DecisionCounts = Readonly<Record<string, number>>;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -486,6 +494,7 @@ export function measureOptions(argv: readonly string[]) {
       "moved-logs": { type: "string" },
       "totals-job": { type: "boolean", default: true },
       "wait-peer": { type: "boolean", default: true },
+      unaided: { type: "boolean", default: false },
     },
     allowNegative: true,
   });
@@ -1244,6 +1253,24 @@ async function main(argv: string[]): Promise<number> {
     allLines.push("", ...lines);
   }
   if (readByMode) allLines.push("", ...readVariantLines(ownMoves, keys.filter((k) => !isHoldout(k)).map((k) => idOf(k).replace(/^zmdlogs-/, "").slice(0, 4))));
+  // --unaided (round 68): the development logs' unaided runs at the code and the base, kept for `zmdlogs unaided --kept-from`.
+  if (values.unaided) {
+    const dev = keys.filter((k) => !isHoldout(k));
+    const runsOn = async (t: string, label: string, readings: Readonly<Record<string, string>>) => {
+      const runs = new Map<string, UnaidedSummed>();
+      const start = performance.now();
+      await pool(t, dev.map((key) => ({ ...unaidedJob(key), ...(t !== tree && !existsSync(join(t, "fixtures", key)) ? { fixtures: join(tree, "fixtures") } : {}) })), workers, (a) => {
+        if ("error" in a) throw new Error(`unaided run of ${a.key} (${label}): ${a.error}`);
+        if ("unaided" in a) runs.set(a.key, a.unaided);
+      }, readings, cacheOf(t, readings));
+      say(`measure: unaided runs of ${runs.size} development log(s), ${label}, in ${((performance.now() - start) / 1000).toFixed(0)} s`);
+      return runs;
+    };
+    const sides = [{ label: `the code${at !== undefined ? ` (${short(at)})` : ""}`, runs: await runsOn(tree, "the code", assume), ref: at !== undefined && values.patch === undefined && !values.set.length ? short(at) : undefined }];
+    if (baseTree && values.base) sides.push({ label: `base ${values.base}`, runs: await runsOn(baseTree, `base ${values.base}`, {}), ref: short(values.base) });
+    allLines.push("", ...unaidedMeasureLines(sides));
+    writeFileSync(join(out, "summary.txt"), allLines.join("\n") + "\n");
+  }
   // A run of several sections (a variant's, a split's) ends with their index (round 52, the round-51-holds report point 3).
   const index = summaryIndex(allLines, relative(ROOT, join(out, "summary.txt")));
   if (index.length) allLines.push("", ...index);
@@ -1251,6 +1278,35 @@ async function main(argv: string[]): Promise<number> {
   say("");
   for (const l of allLines) say(l);
   return 0;
+}
+
+/** What unaidedMeasureLines reads of a fight's unaided run (UnaidedRun's totals). */
+export type UnaidedSummed = Pick<UnaidedRun, "several" | "simulated" | "logged">;
+
+/**
+ * measure --unaided's lines (round 68, the round-67-teammates report point 3): per side the fights against one target
+ * (zmdlogs unaided's own summary: the fight's total simulated ÷ logged − 1, mean and mean |·|), the change between the
+ * first two sides on the fights both have, and the command that reads the kept runs. Development logs only (the runs
+ * of hold-outs are never made).
+ */
+export function unaidedMeasureLines(sides: readonly { readonly label: string; readonly runs: ReadonlyMap<string, UnaidedSummed>; readonly ref?: string | undefined }[]): string[] {
+  const pct = (r: UnaidedSummed) => (r.logged.total > 0 ? 100 * (r.simulated.total / r.logged.total - 1) : null);
+  const words = (p: number) => `${p >= 0 ? "+" : "−"}${Math.abs(p).toFixed(1)}%`;
+  const errs = (runs: ReadonlyMap<string, UnaidedSummed>, only?: ReadonlySet<string>) => [...runs].filter(([k, r]) => !r.several && (!only || only.has(k))).map(([, r]) => pct(r)).filter((e): e is number => e !== null);
+  const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+  const out = ["Unaided simulation (zmdlogs unaided's defaults: --holds pauses, short ultimates topped up; development logs only):"];
+  for (const s of sides) {
+    const e = errs(s.runs);
+    const several = [...s.runs.values()].filter((r) => r.several).length;
+    out.push(`  ${s.label}: ${e.length} fights against one target${several ? ` (${several} several-targets left out)` : ""}, the fight's total simulated ÷ logged − 1: mean ${words(mean(e))}, mean |·| ${mean(e.map(Math.abs)).toFixed(1)}%${s.ref ? `; \`zmdlogs unaided --all --kept-from ${s.ref}\` reads these runs, nothing replayed` : ""}`);
+  }
+  const [a, b] = sides;
+  if (a && b) {
+    const both = new Set([...a.runs.keys()].filter((k) => b.runs.has(k)));
+    const [ea, eb] = [errs(a.runs, both), errs(b.runs, both)];
+    out.push(`  on the ${ea.length} fights both have: ${b.label} mean ${words(mean(eb))} → ${a.label} ${words(mean(ea))}`);
+  }
+  return out;
 }
 
 /** A scoreboard group's line in a summary (accuracy.ts GROUP_LABEL's words): its group's short name, or undefined. */
@@ -1787,6 +1843,11 @@ export function keptMeasure(argv: readonly string[]): string | null {
   };
   look(codeCache, entries);
   if (baseCache) look(baseCache, entries);
+  if (values.unaided) {
+    const dev = keys.filter((k) => !isHoldout(k)).map((k) => unaidedJob(k));
+    look(codeCache, dev);
+    if (baseCache) look(baseCache, dev);
+  }
   if (values.negative) look(codeCache, keys.filter((k) => !k.includes("/")).map((key): MeasureJob => ({ key, what: "negative", factors: NEGATIVE_FACTORS })), NEGATIVE_FACTORS.length);
   if (values.hits && baseCache) {
     if (found < jobs) return null;
