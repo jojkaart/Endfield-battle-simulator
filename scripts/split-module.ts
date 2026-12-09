@@ -10,6 +10,9 @@
 // the sources follow it (scripts/check-links.ts staleCitations checks the rest).
 //
 // Usage: node scripts/split-module.ts <file.ts> --to <new.ts>=<name>,<name>… [--to …] [--copy <name>,…] [--allow-cycle] [--reexport] [--dry-run] [--dirty]
+//   --to: the new file relative to the source's folder (`registry-checks.ts` for a scripts/ source, `../timeline/x.ts`
+//   for another folder); a path from the repository's root that starts with the source's folder is read so, and said
+//   (toTarget; round 68, the round-66-tests-reach report point 4).
 //   --dirty: write even where a file the split rewrites (the source, an importer it rewrites, docs/lead-families.json)
 //   differs from HEAD; without it the split is refused naming those paths, so a move stays its own commit and a failed
 //   check is undone with a plain checkout (round 42, the backlog-after-round-40 point 4).
@@ -401,6 +404,25 @@ function trackedFiles(pattern: string): string[] {
   return spawnSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", pattern], { cwd: ROOT, encoding: "utf8" }).stdout.split("\n").filter((f) => f && !/^(data|reference|node_modules|scratch|\.claude|fixtures)\//.test(f) && existsSync(join(ROOT, f)));
 }
 
+/**
+ * A `--to` path's file relative to the source's folder (round 68, the round-66-tests-reach report point 4: `--to
+ * scripts/registry-checks.ts` for a scripts/ source answered only "no folder scripts/scripts"): `to` as it is where its
+ * folder exists below the source's; else, where it starts with the source's own folder and names an existing folder
+ * from the repository's root, that path made relative to the source's folder, with a note; else an error naming the
+ * rule. `exists` takes a repository-relative folder ("" the root).
+ */
+export function toTarget(source: string, to: string, exists: (dir: string) => boolean): { readonly to: string; readonly note?: string } | { readonly error: string } {
+  const srcDir = posix.dirname(source.replace(/\\/g, "/"));
+  const below = posix.normalize(posix.join(srcDir, to));
+  if (exists(posix.dirname(below) === "." ? "" : posix.dirname(below))) return { to };
+  const fromRoot = posix.normalize(to);
+  if (srcDir !== "." && fromRoot.startsWith(`${srcDir}/`) && exists(posix.dirname(fromRoot))) {
+    const rel = posix.relative(srcDir, fromRoot);
+    return { to: rel, note: `split-module: --to ${to} read from the repository root (it names the new file relative to ${srcDir}/: --to ${rel})` };
+  }
+  return { error: `split-module: no folder ${posix.dirname(below)}: --to names the new file relative to the source's folder (${srcDir}/), in a folder that exists (another folder's file: --to ../<folder>/<file>.ts)` };
+}
+
 function main(argv: readonly string[]): number {
   const source = argv[0];
   if (!source || source.startsWith("--")) throw new Error("usage: node scripts/split-module.ts <file.ts> --to <new.ts>=<name>,<name>… [--to …] [--copy <name>,…] [--via <barrel.ts>] [--allow-cycle] [--reexport] [--dry-run]");
@@ -408,20 +430,27 @@ function main(argv: readonly string[]): number {
   const reexport = argv.includes("--reexport");
   const allowCycle = argv.includes("--allow-cycle");
   const copies = argv.flatMap((a, i) => (a === "--copy" ? (argv[i + 1] ?? "").split(",").filter(Boolean) : []));
-  const targets: Record<string, string[]> = {};
+  const asGiven: Record<string, string[]> = {};
   for (let i = 1; i < argv.length; i++) {
     if (argv[i] !== "--to") continue;
     const [f, list] = (argv[i + 1] ?? "").split("=");
     if (!f || !list || !f.endsWith(".ts") || f.startsWith("/")) throw new Error(`split-module: --to takes <new.ts>=<name>,… with a .ts path relative to ${source}'s folder (got ${argv[i + 1]})`);
-    targets[f] = list.split(",").filter(Boolean);
+    asGiven[f] = list.split(",").filter(Boolean);
   }
-  if (!Object.keys(targets).length) throw new Error("split-module: no --to <new.ts>=<names>");
+  if (!Object.keys(asGiven).length) throw new Error("split-module: no --to <new.ts>=<names>");
   const sourcePath = resolve(ROOT, source);
   const dir = dirname(sourcePath);
   const sourceFile = basename(sourcePath);
+  const targets: Record<string, string[]> = {};
+  // A --to path written from the repository's root (round 68): read so, and said; else the error names the rule.
+  for (const [f, names] of Object.entries(asGiven)) {
+    const t = toTarget(source, f, (d) => existsSync(resolve(ROOT, d)));
+    if ("error" in t) throw new Error(t.error);
+    targets[t.to] = names;
+    if (t.note) process.stdout.write(`${t.note}\n`);
+  }
   for (const f of Object.keys(targets)) {
     if (existsSync(join(dir, f))) throw new Error(`split-module: ${join(dir, f)} exists`);
-    if (!existsSync(dirname(join(dir, f)))) throw new Error(`split-module: no folder ${relative(ROOT, dirname(join(dir, f)))}`);
   }
   const viaArg = argv[argv.indexOf("--via") + 1];
   const viaPath = argv.includes("--via") ? resolve(ROOT, viaArg ?? "") : undefined;
