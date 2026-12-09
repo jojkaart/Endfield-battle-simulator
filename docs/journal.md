@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 365 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 366 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -42,6 +42,46 @@ worse: the order is test 126's, and what's left is the simulation's lost hits an
 
 **Dead ends:** touch salvage as a reading (too rare to move the Naives); a kit change for Arcane's energy (each short
 or dropped ultimate follows the simulation's state).
+
+## 2026-12-09: Round 69 agent C: the fire chains in the unaided simulation
+
+**Goal.** Why the unaided simulation loses Laevatain's Melting Flame, her
+Twilight and Si's and Camille's consumed-fire combo windows (round 65's
+point 3), and fix what a log proves.
+
+**Done.**
+- Si's (39 of her check-side openers) and Camille's (20 of 20)
+  consumed-fire windows are Laevatain's Final Strike absorbs, so the three
+  chains are one: her Melting Flame.
+- unaidedRun records stacks at each press, watched triggers' firings and
+  refusals, and the status events (packages/logs unaided.ts, a probe's
+  detail; nothing it computed before moved). The probe
+  scripts/probes/kits/unaided-stack.ts compares the stack per press
+  against the check's.
+- The check has 22 empowered battle skills the simulation lacks, the
+  simulation 1 the check lacks; 3 of the 22 are fight-end artifacts.
+- Each traced absorb the simulation lacks is upstream timing:
+  - a basic chain held by a lock (A's area)
+  - a teammate's combo dropped (8056 8.40 s, Wulfgard's cooldown) or burst missing (012a 31.67 s)
+  - a plain battle skill dropped with its +1 MF (8555 9.80 s)
+  - Twilight played plain (42 enhanced presses)
+- No kit trigger or status rule is wrong for Laevatain, Si or Camille.
+- Twilight's gating over every log is mixed (3 inside, 8 short, 3 long,
+  10 undecided), and the logs press plain battle skills while her sword
+  attacks still run: the battle skill's change may have its own clock.
+  In-game test 135 asks.
+
+**Dead ends.**
+- The change on ChangeSkillAction's own 15 s timer: FORCED casts 3 → 8,
+  docs/tried/2026-12-09-laevatain-battle-skill-change-timer.diff.
+- A change extended by the combo's re-creation fails 9c0b.
+- Twilight less the combo's extensions fails db87.
+- A jump shortening pause_ult's cut was a wrong lead: remainingOf adds the jump's `skipped`.
+
+**Result.** No kit or engine change was kept, so the scoreboard and the
+unaided error (94 fights −23.8%, mean |·| 25.6%) stay at the base's.
+docs/open-problems.md round 65's point 3 carries the round's ruled-out
+and still-possible items.
 
 ## 2026-12-09: Round 68: friction improvements
 
@@ -399,40 +439,3 @@ her stance enters it, Arcane's Gloompurge Arcana becomes her array); a three-fig
 
 No kit or engine file changed, so no smoke or team-ab; no in-game test (nothing here only the game can answer).
 For the lead: docs/for-the-lead/round-67-c.md (the unaided entry in CLAUDE.md's diagnosis views).
-
-## 2026-12-08: Round 67 A: the log's holds in the unaided simulation
-
-**Goal:** round 65's unaided simulation (docs/open-problems.md "The unaided simulation of the logs, round 65", point
-2): is the hold the log check reads in 2ca3 (Typhoeus's ultimate at 16.17 s spanning 7.23 s of log time for 2.31 s
-of world time) a world hold a simulation must model, or the log's own? Isolate what the check's holds explain of the
-simulation's error, classify them, fix what can be proven.
-
-**Done:**
-- `zmdlogs unaided --holds none|pauses|hidden[,…]` (unaided.ts `holds`, stepTo, unaidedHolds, unaidedHoldsLines):
-  the run applies the log's clock holds at their logged frames on its own path; by default the fixture's whole-game
-  pauses (engine pauseHold), with `hidden` also the check's hidden holds (BuffReplay.hiddenHolds, engine holdWorld);
-  several values run every fight under each with one replay, the per-operator means side by side.
-  tests/unaided.test.ts on 2ca3; docs/design/tests.md "The unaided simulation of the logs".
-- 2ca3's hold is its fixture's pause (19.00 s, 3.64 s, found in round 29), which round 65's run didn't apply: 2ca3
-  −67.9% → +0.6%, Typhoeus there −86.9% → −2.6% (her idle hover ends on her own clock: only a pause holds it).
-- Over the 94 fights against one target: the total's mean −35.0% (none) → −34.3% (pauses) → −33.5% (hidden holds
-  too, 266.8 s over 87 fights); per operator the hidden holds move at most a few points, in small samples
-  (Endministrator 3 fights +9.6, Kay +3.6 beyond its pause's +1.9, Mi Fu +4.5), Typhoeus −0.3.
-- The engine's ultimate stops run on time against the clocks across them (`zmdlogs clocks --all --fit`: 112 cast
-  clocks with an ultimate inside, share of the held time −0.003×); the hidden holds fit no constant per ultimate
-  (round 34's "The buff clock"); they read as perfect dodges (test 111). No engine or kit change.
-- Typhoeus's remaining −44.7%: her floating combo (it resets her aerial shots and keeps her hovering) dropped in 20
-  of 36 presses, 11 by the icon queue, then her floating attacks go as ground ones. Under combo-queue `free` her mean
-  is −24.2%; with only the controlled operator's own combo outside the queue −31.8% (held back,
-  docs/tried/2026-12-08-controlled-combo-unqueued.diff: timing.ts was agent C's, and only the game can say). The
-  check's gate rows press 13 of her 36 floating combos with an older icon up (3 of 34 ground ones; 241 of 1640 over
-  every operator): in-game test 131, ready.
-
-**Decisions:** pauses by default in the unaided run: a pause is the player's or the export's, never a mechanism, and
-the logged presses after one are on the paused clock (a measure fix, not a simulation reading). The hidden holds only
-on request: a simulation makes none (perfect dodges only with `--dodge`). The scoreboard can't move (unaided.ts isn't
-read by the check); no measure, smoke or team-ab was needed for it.
-
-**Dead ends:** none measured on the scoreboard. The judge's look-ahead (earliestStart) doesn't see a hold past the
-state's frame (a hold only lengthens the world's timers, so a start found stays open); a non-chain press applies the
-holds up to its frame first.
