@@ -158,3 +158,11 @@ buttons.ts attackInputSkill, and profile.ts `--alloc` / `--lines`. Branch
 - `node scripts/edit.ts <edits file>` for every multi-line TypeScript edit:
   exact, all or nothing, and reusable (the reversal in point 1 was built
   from those files).
+
+## Outcome (round 68)
+
+- 1 (Three points' edits in the same files could not be committed one point at a time): done (d565ca4): agent E: `edit.ts --reverse` and `commit-hunks.ts --edits`: several points' edits in the same files committed one point at a time.
+- 2 (A speed section quotes its numbers, not the command that made them): done (5de3c96): agent C: bench ends its table with a `to quote:` line, the command a doc's speed claim quotes; docs/design/rules.md says to quote it.
+- 3 (A quoted relative path in a comment silently turns the game-data cache's trace off): done (4871ece): agent B: the game-data cache's trace reads no comment as an import, and a failed trace says where.
+- 4 (The base had no kept measure, so the round's first full measure replayed both sides): done (24adda9): agent C: `answer-cache.ts --count --at <ref>` counts a commit's kept plain entries and unaided runs (the lead's round-start measure checked by it).
+- 5 (structuredClone of a state drops a class field, and tests read state fields directly): done (adf7910): agent B: tests/helpers/state.ts cloneState, a state's safe copy, and its readers.

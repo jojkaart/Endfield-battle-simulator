@@ -142,3 +142,12 @@ timing.ts being agent C's).
   floating-combo drop visible once I looked per skill.
 - `tried.ts new` kept the held-back timing.ts change measurable for the lead.
 - premerge's reuse after the container restart re-ran only the killed suite.
+
+## Outcome (round 68)
+
+- 1 (A fixture's clock holds have no single source): done (80fe592, ede5e87): agent A: one source of a fixture's clock holds, replaysteps.ts logClockHolds, its scan listed among a log source's checks in tests/engine-assumptions.test.ts. Its registry entry as a `// scans:` header is left, in docs/friction/2026-12-09-round-68-unaided.md.
+- 2 (A simulation can't carry world holds in its scenario): done (49370a0, 3b2694b): agent B: TimelineScenario.clockHolds, a simulation's world holds; agent A: the unaided run's stepTo takes the log's clock holds as the scenario's clockHolds.
+- 3 (The press-order probes don't split by the pressing skill): done (6d2bbc8): agent B: press order by the pressing skill, `gates --by skill` and `combo-order.ts --by skill`.
+- 4 (The real cause sat in another agent's file, unnamed in either brief): done (03e706f): agent E: docs/lead-families.json `kinds` name the unaided simulation's press-order homes, so `lead-files` puts them in a brief.
+- 5 (lead-status with words drowns the answer): done (a6fa484): agent E: lead-status ranks sections and journal entries by the leads they share and caps each list (`--all` whole).
+- 6 (No wait for a background view without a done line): done (306cac8, 1e1696a): agent C: a locked zmdlogs view ends with `EFSIM-DONE zmdlogs-<view> pass|fail` on stderr, and the docs say so.

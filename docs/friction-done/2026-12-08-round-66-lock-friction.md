@@ -95,3 +95,10 @@ behaviour-preserving. Branch worktree-agent-a329ad84ebc9bcd00, base 62742bc; mer
 - `snapshots:update` and premerge reused the earlier passes, and `premerge --preflight` caught nothing, as expected,
   in seconds.
 - The friction README's "rerun the point's command at the base first" saved a `--live` mode that nothing needed.
+
+## Outcome (round 68)
+
+- 1 (A sub-agent can't use the waiting rule's background form: it polls in the foreground): done (3f58df8): agent E: the waiting rule's sub-agent form (`runstate.ts wait … --limit 9.5` in the foreground, again on exit 75), and wait's exit-75 line says how far the run has got.
+- 2 (A report point's cause didn't reproduce, and testing it took an undocumented private lock): done (1e1696a): agent C: the lock's headers and docs name the private queue (`EFSIM_TEST_LOCK_FILE`) and when a command under with-lock loads the tree.
+- 3 (The brief named the functions a record is read in, not where it is written): done (758ae33): agent E: `lead-files --record ticket[:<field>]`, and the friction README says a brief names a shared record's writers beside its readers.
+- 4 (scripts/testlock.ts is 1050 lines: the Read tool cut it, and it mixes the queue and the processes): done (c06f845, cc2bf47): agent C: the lock's queue model moved out of testlock.ts into scripts/lockqueue.ts. The re-exports testlock.ts keeps for the move are left, in docs/friction/2026-12-09-round-68-measure-lock.md.

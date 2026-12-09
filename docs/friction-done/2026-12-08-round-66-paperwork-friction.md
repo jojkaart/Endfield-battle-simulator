@@ -96,3 +96,10 @@ editing drafts. Step 5's new tools (`summary`'s whole draft, `move-links`, `runs
   ended inside one call each, reusing earlier passes.
 - `premerge --preflight` and snapshots:update's built-in preflight confirmed the tree was ready before anything
   queued.
+
+## Outcome (round 68)
+
+- 1 (`outcomes` cuts a From parenthesis at its first inner `)`): done (85f28d5): agent E: `outcomes` reads a From parenthesis to its balancing `)`, and `outcomes --backlog` prints the From flags over every point of the new backlog.
+- 2 (The drafts credit a branch's journal commit and its merge of main to a point): done (51b8379): agent E: a merge names no point, and a journal commit with design docs alone is left out of a point a code commit names (a journal commit that also changes docs/open-problems.md is still credited: round 68's 9078f79 and 8b6aa55, taken out of these outcomes by hand).
+- 3 (`summary` leaves "The lead's merge tests" as a placeholder nobody fills): done (a8da3e6): agent E: `summary --merge-tests "<text>"` puts the brief's merge tests line in; without it the line is left out.
+- 4 (The backlog's header and the summary's counts are written by hand from the same rows): done (482dd9c): agent E: `outcomes` ends with the drafts' tally by kind, and `summary --backlog` drafts the new backlog's Task paragraph.

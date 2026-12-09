@@ -161,3 +161,12 @@ logs prove (engine assumptions teammate-start and teammate-pause). Branch
   "No log's verdicts moved".
 - The forced run reused the log check's replay unchanged
   (logBuffReplay's presses), so the count needed no placement code.
+
+## Outcome (round 68)
+
+- 1 (A grid over a reading's value needs registry edits that must not be committed): done (2f9396e, 0ec439f, edf2f90): agent B: a timer reading takes any value of its range (numeric readings); measure's part, held back as a docs/tried/ diff in another agent's files (0ec439f), went in after the merge: readingsProblem and the worker's `--assume` check take a numeric reading.
+- 2 (The unaided simulation's teammate numbers can't be read as a count): done (fef359f): agent A: the forced run's teammate count beside the unaided run's own teammate line.
+- 3 (Unaided before and after had to be rerun after merging main): done (f4391d7, 49b551a, 6dffc6c): agent C: a measure job kind `unaided` (`measure --unaided`) keeps each development log's unaided run, and `zmdlogs unaided --kept-from <ref>` reads them, the check's bias from the same commit's records (`--fresh` replays).
+- 4 (Two agents of one round took the same in-game test number): done (a22f0ed): agent E: `check-links.ts --renumber-test <old> <new>` renumbers a branch's in-game test with its links and mentions.
+- 5 (A test suite and a kit test that relied on the old teammate model): done (d1ae0a5): agent B: playRotation takes teammates "off", and repair's readings line comes from the registry.
+- 6 (A doc number quoted from an earlier probe version): done (a611885): agent B: `teammate-steps.ts --rows` writes its runs and `--from` re-prints its tables, so a doc's number can be re-read at its version.
