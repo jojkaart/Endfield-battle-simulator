@@ -228,6 +228,12 @@ describe("the tests that name a change", () => {
     // A new file: every exported declaration; a removed one: the names it had.
     expect(changedNames("x.ts", "", "export const A = 1;\nconst b = 2;")).toEqual(["A"]);
     expect(changedNames("x.ts", before, before.replace("export function other() { return 1; }\n", ""))).toEqual(["other"]);
+    // Round 68 (the round-66-log-views report point 4): a comment inside a declaration, an interface member's doc
+    // comment, changes no name; a string's text does.
+    const shape = "export interface W {\n  /** frames */\n  from: number;\n  to: number; // end\n}\nexport const K = { a: 1 /* one */, b: \"x\" };\n";
+    expect(changedNames("x.ts", shape, shape.replace("/** frames */", "/** frames, the world's */").replace("// end", "// its end, exclusive").replace("/* one */", ""))).toEqual([]);
+    expect(changedNames("x.ts", shape, shape.replace("to: number;", "to?: number;"))).toEqual(["W"]);
+    expect(changedNames("x.ts", shape, shape.replace('"x"', '"y"'))).toEqual(["K"]);
   });
 
   it("matches a name as a word, an id with its hyphens", () => {

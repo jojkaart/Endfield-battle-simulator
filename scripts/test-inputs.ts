@@ -645,12 +645,18 @@ export function recordFilePasses(file: string | undefined, passes: readonly File
   }
 }
 
+/** The printer declarations compares by: a node's code as printed, every comment left out. */
+const BARE_PRINTER = ts.createPrinter({ removeComments: true });
+
 /**
  * A module's top-level declarations by name: their text, whether exported, and the identifiers they use (comments and
- * strings aside); an array of records' elements by their `id` string.
+ * strings aside); an array of records' elements by their `id` string. The text is the code printed without its
+ * comments (round 68, the round-66-log-views report point 4: a doc-only pass over an interface's members named 18
+ * test files, since a member's comment sits inside the declaration's getText), so a comment-only change names nothing.
  */
 export function declarations(path: string, text: string): Map<string, { readonly text: string; readonly exported: boolean; readonly refs: ReadonlySet<string> }> {
   const src = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+  const bare = (n: ts.Node) => BARE_PRINTER.printNode(ts.EmitHint.Unspecified, n, src);
   const out = new Map<string, { text: string; exported: boolean; refs: Set<string> }>();
   const refsOf = (n: ts.Node, into = new Set<string>()): Set<string> => {
     if (ts.isIdentifier(n)) into.add(n.text);
@@ -664,18 +670,18 @@ export function declarations(path: string, text: string): Map<string, { readonly
     if (ts.isExportDeclaration(s) && !s.moduleSpecifier && s.exportClause && ts.isNamedExports(s.exportClause)) for (const e of s.exportClause.elements) named.add((e.propertyName ?? e.name).text);
     if ((ts.isFunctionDeclaration(s) || ts.isClassDeclaration(s) || ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s) || ts.isEnumDeclaration(s)) && s.name) {
       const was = out.get(s.name.text);
-      out.set(s.name.text, { text: (was ? was.text + "\n" : "") + s.getText(src), exported: isExported(s) || was?.exported === true, refs: refsOf(s, was?.refs) });
+      out.set(s.name.text, { text: (was ? was.text + "\n" : "") + bare(s), exported: isExported(s) || was?.exported === true, refs: refsOf(s, was?.refs) });
     }
     if (ts.isVariableStatement(s)) {
       for (const d of s.declarationList.declarations) {
         if (!ts.isIdentifier(d.name)) continue;
-        out.set(d.name.text, { text: d.getText(src), exported: isExported(s), refs: refsOf(d) });
+        out.set(d.name.text, { text: bare(d), exported: isExported(s), refs: refsOf(d) });
         const init = d.initializer ? unwrap(d.initializer) : undefined;
         if (!init || !ts.isArrayLiteralExpression(init)) continue;
         for (const el of init.elements) {
           if (!ts.isObjectLiteralExpression(el)) continue;
           const id = el.properties.find((p): p is ts.PropertyAssignment => ts.isPropertyAssignment(p) && ts.isIdentifier(p.name) && p.name.text === "id");
-          if (id && ts.isStringLiteral(id.initializer)) out.set(id.initializer.text, { text: el.getText(src), exported: isExported(s), refs: refsOf(el) });
+          if (id && ts.isStringLiteral(id.initializer)) out.set(id.initializer.text, { text: bare(el), exported: isExported(s), refs: refsOf(el) });
         }
       }
     }
