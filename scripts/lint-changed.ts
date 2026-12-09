@@ -41,7 +41,9 @@
 // (the round-66-friction-tools report point 2: two doc-comment lines in a packages/logs module showed their cost, the
 // whole logs suite in snapshots:update and premerge, only at the hand-back's `--log-reach`): right after ESLint, a
 // line when the branch, its uncommitted changes included, reaches the pending logs' check (test-inputs.ts logReach
-// over treeWithDisk; a .ts file by its code without comments, so a comment alone reaches nothing).
+// over treeWithDisk; a .ts file by its code without comments, so a comment alone reaches nothing). Round 70 (the
+// round-68-unaided report point 3): a note per test file the branch adds that another live worktree's branch adds too
+// (runstate.ts sameNewTests).
 //
 // Usage: npm run lint:changed [-- <base-ref>] [--named-budget <s>]   (exit code: ESLint's, else the registry tests'; 0
 //                                                  when nothing changed; the last line EFSIM-DONE lint-changed
@@ -57,6 +59,7 @@ import { doneLine } from "./done-line.ts";
 import { kitApplierReport } from "./kit-appliers.ts";
 import { missingJournal } from "./premerge.ts";
 import { registryChecks } from "./registry-checks.ts";
+import { sameNewTests } from "./runstate.ts";
 import { logReach, namedTestsOf, tooCommonLine, treeAt, treeWithDisk, unregisteredScan } from "./test-inputs.ts";
 import { latestTimes, readTimes, timesFile } from "./test-times.ts";
 import { importersOf, projectConfig, typeErrors } from "./typecheck-scratch.ts";
@@ -327,6 +330,8 @@ async function main(argv: string[]): Promise<number> {
   // Round 64 (the round-62-rules-lock report point 3): premerge's journal refusal, as a note while there is time.
   const note = journalNote(changed, missingJournal);
   if (note) process.stdout.write(`${note}\n`);
+  // Round 70 (the round-68-unaided report point 3, agent D's): a new test file another live worktree adds too.
+  for (const l of sameNewTests(base)) process.stdout.write(`${l}\n`);
   for (const l of closingLines(failed)) process.stdout.write(`${l}\n`);
   return status;
 }
