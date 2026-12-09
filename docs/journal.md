@@ -66,7 +66,9 @@ extra): A's two entries were drafted under three points. Otherwise the
 drafts needed rewording only; the tally (45 done) and `--merge-tests`
 filled what round 66's P had written by hand.
 
-Checks: (the final snapshots:update's verdict, filled after it runs).
+Checks: main was still at 5c53130; `premerge --preflight` found nothing
+to fix; the final `npm run snapshots:update` changed no file ("current":
+every snapshot suite's inputs as at A's last run, its files that run's).
 
 ## 2026-12-09: Round 68 A: the unaided simulation and its log rules
 
