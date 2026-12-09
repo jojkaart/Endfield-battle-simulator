@@ -32,8 +32,9 @@
 //   the lock's wait is given up once the suites' estimate no longer fits what is left, and a suite or a timeout re-run
 //   whose estimate is past it isn't started. The run then ends `EFSIM-DONE premerge partial` (the table says "stop"),
 //   neither a pass nor a failure: run it again, the suites and files that passed at the tree are reused.
-// - When typecheck or lint fails, the long steps after them are skipped (the table says so): a branch that doesn't
-//   type-check or lint isn't ready whatever the tests say, and they take most of the run. --keep-going runs them anyway.
+// - When the journal check, typecheck or lint fails (GATES), the long steps after them are skipped (the table says
+//   so), the other gates still run: a branch whose journal isn't built, or that doesn't type-check or lint, isn't
+//   ready whatever the tests say, and they take most of the run. --keep-going runs them anyway.
 // - Each step prints its elapsed time and the load average before and after; a vitest step whose output isn't a
 //   terminal also prints a line per finished file (scripts/vitest-progress.ts).
 // The last line is `EFSIM-DONE premerge pass`, `fail`, `partial` (the budget stopped it: run it again) or `killed` (a
@@ -62,7 +63,8 @@
 //                                                                   `EFSIM-DONE premerge-only …`
 //        node scripts/premerge.ts --preflight [base]   the checks that cost nothing, before anything queues (round 64,
 //                                                                   the round-62-views-kit-checks report point 3): a
-//                                                                   clean tree, a journal entry, main's code or snapshot
+//                                                                   clean tree, a journal entry, docs/journal.md built
+//                                                                   (journal.ts --check, round 70), main's code or snapshot
 //                                                                   commits merged, the docs/for-the-lead/ files still
 //                                                                   applying (edit.ts --dry-run); each one missing a
 //                                                                   "FIX FIRST" line; `EFSIM-DONE premerge-preflight
@@ -172,8 +174,13 @@ export interface Outcome {
 
 const load =() => loadavg().map((x) => x.toFixed(1)).join(" ");
 
-/** The steps whose failure skips the rest (unless --keep-going): seconds to run, and they make the tests' verdict moot. */
-export const GATES: ReadonlySet<string> = new Set(["typecheck", "lint"]);
+/**
+ * The steps whose failure skips the suites and the tools (unless --keep-going): seconds to run, and they make the
+ * tests' verdict moot; the other gates still run, so one premerge names every gate to fix. The journal check is one
+ * (round 70, the round-68-unaided report point 2: a stale docs/journal.md failed in 0 s, then both suites ran 24 min
+ * for `all FAIL`).
+ */
+export const GATES: ReadonlySet<string> = new Set(["journal", "typecheck", "lint"]);
 
 /** vitest's reporters for a step: the default one, and a line per finished file when the output isn't a terminal. */
 const reporters = () => ["--reporter=default", ...(process.stdout.isTTY ? [] : ["--reporter=./scripts/vitest-progress.ts"])];
@@ -525,14 +532,14 @@ async function runSteps(steps: readonly Step[], keepGoing: boolean, run: Runner,
     let gaveUp: string | undefined;
     const suites = steps.filter((s) => s.vitest);
     for (const s of steps) {
-      if (gateFailed) {
+      if (gateFailed && !GATES.has(s.name)) {
         outcomes.push({ step: s.name, ok: false, seconds: 0, note: `skipped: ${gateFailed} failed (--keep-going runs it anyway)` });
         continue;
       }
       if (!s.vitest) {
         const o = await runStep(planStep(s, reuse) as Exclude<StepPlan, { done: Outcome }>, ctx);
         outcomes.push(o);
-        if (!o.ok && GATES.has(s.name) && !keepGoing) gateFailed = s.name;
+        if (!o.ok && GATES.has(s.name) && !keepGoing) gateFailed ??= s.name;
         continue;
       }
       if (!plans) {
@@ -661,10 +668,12 @@ function staleProposals(run: (file: string) => { readonly status: number | null;
  * before anything queues, each a refusal to fix first: uncommitted changes, a missing journal entry, main's code or
  * snapshot commits the branch lacks, and the for-the-lead files that no longer apply.
  */
-export function preflightProblems(base: string, o: { readonly dirty?: string | undefined; readonly changed: readonly string[]; readonly moved?: string | undefined; readonly stale: readonly string[] }): string[] {
+export function preflightProblems(base: string, o: { readonly dirty?: string | undefined; readonly changed: readonly string[]; readonly moved?: string | undefined; readonly stale: readonly string[]; readonly journalStale?: boolean }): string[] {
   return [
     ...(o.dirty ? [`the tree has uncommitted changes (${o.dirty.split("\n").slice(1).map((l) => l.trim()).filter(Boolean).slice(0, 6).join(", ")}): commit them first (premerge refuses a dirty tree)`] : []),
     ...(missingJournal(o.changed) ? [`the branch changes code, kits or examples but adds no journal entry since its merge base with ${base}: npm run journal:new -- "Title", then npm run journal, and commit`] : []),
+    // Round 70 (the round-68-unaided report point 2): a merge of main that brings another agent's entry leaves it stale.
+    ...(o.journalStale ? ["docs/journal.md or the journal's index is out of date (node scripts/journal.ts --check fails; a merge of main that brought another entry leaves it so): npm run journal, and commit"] : []),
     ...(o.moved ? [o.moved.replace(/^premerge: /, "")] : []),
     ...o.stale,
   ];
@@ -678,7 +687,8 @@ export function preflightProblems(base: string, o: { readonly dirty?: string | u
  */
 export function preflight(base = "main", counts: (path: string) => boolean = () => true): string[] {
   const mergeBase = git(["merge-base", base, "HEAD"]).trim();
-  return preflightProblems(base, { dirty: dirtyTree(counts), changed: git(["diff", "--name-only", mergeBase, "HEAD"]).split("\n").filter(Boolean), moved: mainMovedLine("premerge", mainMoved(ROOT, base), base), stale: staleProposals() });
+  const journalStale = spawnSync("node", ["scripts/journal.ts", "--check"], { cwd: ROOT, encoding: "utf8" }).status !== 0;
+  return preflightProblems(base, { dirty: dirtyTree(counts), changed: git(["diff", "--name-only", mergeBase, "HEAD"]).split("\n").filter(Boolean), moved: mainMovedLine("premerge", mainMoved(ROOT, base), base), stale: staleProposals(), journalStale });
 }
 
 /** The preconditions, the steps and the accuracy compare: premerge's exit status. */

@@ -71,7 +71,7 @@ describe("premerge's steps", () => {
   });
 
   it("stops after a failed typecheck or lint (they come first): the long steps show as skipped", () => {
-    expect([...GATES].sort()).toEqual(["lint", "typecheck"]);
+    expect([...GATES].sort()).toEqual(["journal", "lint", "typecheck"]);
     const names = STEPS.map((s) => s.name);
     expect(names.indexOf("typecheck")).toBeLessThan(names.indexOf("test"));
     expect(names.indexOf("lint")).toBeLessThan(names.indexOf("test"));
@@ -177,6 +177,8 @@ describe("premerge's preconditions (round 10: from premerge.sh)", () => {
     expect(preflightProblems("main", { changed: ["docs/a.md"], stale: [] })).toEqual([]);
     const all = preflightProblems("main", { dirty: "premerge: the tree has uncommitted changes:\n M scripts/a.ts\n?? scratch/x", changed: ["packages/logs/src/a.ts"], moved: "premerge: main has 2 commit(s) changing code …", stale: ["docs/for-the-lead/x.md no longer applies"] });
     expect(all).toEqual(["the tree has uncommitted changes (M scripts/a.ts, ?? scratch/x): commit them first (premerge refuses a dirty tree)", expect.stringMatching(/^the branch changes code, kits or examples but adds no journal entry since its merge base with main: npm run journal:new/), "main has 2 commit(s) changing code …", "docs/for-the-lead/x.md no longer applies"]);
+    // Round 70 (the round-68-unaided report point 2): a stale docs/journal.md, which premerge's first step refuses.
+    expect(preflightProblems("main", { changed: [], stale: [], journalStale: true })).toEqual([expect.stringMatching(/^docs\/journal\.md or the journal's index is out of date .*: npm run journal, and commit$/)]);
   });
 
   it("runs the vitest steps under the shared lock as a child (a signal to premerge stops it and frees its ticket)", () => {
