@@ -88,6 +88,8 @@ export function assumptionsList(data: GameData, filter?: RegExp, sites?: readonl
       `  ${a.question}`,
       ...(note?.question ? [`      ${note.question}`] : []),
       ...Object.entries(a.readings).flatMap(([r, what]) => [`  ${r === a.default ? "*" : " "} ${r}: ${what}`, ...(note?.readings.has(r) ? [`      ${note.readings.get(r)}`] : [])]),
+      // Round 68 (the round-67-teammates report point 1): a timer reading's free values.
+      ...(a.numeric ? [`    any ${a.numeric.min}${a.numeric.unit}–${a.numeric.max}${a.numeric.unit} (\`--assume ${a.id}=<n>${a.numeric.unit}\`): ${a.numeric.what}`] : []),
       ...(sites && !a.operator ? readerLines(a.id, sites) : []),
       ...(sites && !a.operator && (engineAssumption(a.id)?.checkReaders ?? []).length > 0 ? [`  the log check follows it in: ${(engineAssumption(a.id)?.checkReaders ?? []).join(", ")} (checkReaders)`] : []),
       // Round 56 (agent B's carry from the round-55-combo-order report point 2): a reading the log check never reads.

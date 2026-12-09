@@ -11,10 +11,12 @@
 // own timing in the first reading's free stretches, by reach class, by what came before and by both: the first step's
 // delay into a stretch of 4 s or more that has one (quartiles), the gap after a full chain to the next step inside the
 // stretch, and the stretches of 2–4, 4–8 and 8–16 s with no step.
-// A constant's other value (a grid point of the round-67 fit, which ran these counts under temporary readings):
-// `node scripts/with-lock.ts --name teammate-steps --kind single --at worktree --set
+// A grid over the pause or one start delay (the round-67 fit ran these counts under temporary readings): their free
+// values, `--against teammate-pause=5.5s --against teammate-pause=6.5s,teammate-start=3s` (the readings' numeric
+// ranges, round 68: engine assumptions.ts EngineAssumption.numeric). The opening's or one class's delay alone is a
+// constant: `node scripts/with-lock.ts --name teammate-steps --kind single --at worktree --set
 // 'packages/engine/src/timeline/teammates.ts:TEAMMATE_OPENING_FRAMES=180' node scripts/probes/teammates/teammate-steps.ts`
-// (TEAMMATE_START_FRAMES takes an object's source text, TEAMMATE_PAUSE_FRAMES frames).
+// (TEAMMATE_START_FRAMES takes an object's source text).
 // 2026-12-09 (round 67, the 94 one-target development fights, 7710 logged steps): under the old readings
 // (teammate-start `at-once`, teammate-pause 6.5 s) the model played +41.8% steps, +40.9% damage in the log's free time;
 // the excess sat in the stretches under 8 s and at the fight's start (a teammate attacked at once on becoming free,

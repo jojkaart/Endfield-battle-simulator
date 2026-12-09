@@ -4,9 +4,12 @@
 // --assumptions, says whether its conclusion holds or flips under each other reading of an assumption the team has.
 
 import { existsSync } from "node:fs";
-import { allAssumptions, kitAssumptions, type GameData, type TimelineScenario } from "@efsim/engine";
+import { allAssumptions, isReading, kitAssumptions, readingsText, type GameData, type TimelineScenario } from "@efsim/engine";
 
-/** `--assume <id>=<reading>` values as readings by assumption ID (checked against the kits' and the engine's: allAssumptions). */
+/**
+ * `--assume <id>=<reading>` values as readings by assumption ID (checked against the kits' and the engine's:
+ * allAssumptions; a timer reading's free value inside its numeric range too, `teammate-pause=5.2s`: isReading).
+ */
 export function parseAssume(data: GameData, values: readonly string[]): Readonly<Record<string, string>> {
   const known = allAssumptions(data);
   const out: Record<string, string> = {};
@@ -14,7 +17,7 @@ export function parseAssume(data: GameData, values: readonly string[]): Readonly
     const [id, reading] = v.split("=");
     const a = known.find((x) => x.id === id);
     if (!id || !reading || !a) throw new Error(`--assume takes <id>=<reading>; the kits' and the engine's assumptions: ${known.map((x) => `${x.id} (${Object.keys(x.readings).join(" / ")})`).join(", ") || "none"}`);
-    if (!(reading in a.readings)) throw new Error(`--assume ${id}: no reading ${reading} (${Object.keys(a.readings).join(", ")})`);
+    if (!isReading(a, reading)) throw new Error(`--assume ${id}: no reading ${reading} (${readingsText(a)})`);
     out[id] = reading;
   }
   return out;
