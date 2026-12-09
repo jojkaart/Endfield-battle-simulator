@@ -27,7 +27,8 @@ export default subcommand({
                                           energy, window, queue, control, other), the presses' drift; over several
                                           fights per operator the mean, median and mean |error|, per damage kind,
                                           and the log check's mean bias in the same fights beside it (measure's
-                                          kept bias records: this code's, else the nearest commit's; seconds per
+                                          kept bias records: --kept-from's, else this code's, else the nearest
+                                          commit's; seconds per
                                           log, --all under the lock in the background)
                 [--operator <op>] [--presses] [--json]  Only these operators / each held or dropped press with
                                           its gate in words / each fight's record as a JSON line (UnaidedRun)
@@ -128,7 +129,8 @@ export default subcommand({
     if (logs.length === 1) return fights.join("\n");
     // The log check's own per-operator bias in the same fights, from measure's kept records (no replay).
     const files = logs.map((d) => d.file);
-    const from = values["check-from"] ?? keptElsewhere("bias", files, assume)?.commit;
+    // --kept-from's commit first: a measure --unaided there kept its bias records too.
+    const from = values["check-from"] ?? keptFrom ?? keptElsewhere("bias", files, assume)?.commit;
     const check = new Map<string, { mean: number; fights: number }>();
     if (from !== undefined) {
       const { kept } = measuredRecords("bias", files, assume, { keptFrom: from, quiet: true });
