@@ -371,8 +371,8 @@ export function runSchedule(order: readonly Ticket[], history: readonly Past[], 
  */
 export function jobLabel(command: readonly string[]): string {
   const words = command.filter((w) => !w.startsWith("-") && !["node", "npx", "npm", "run", "exec", "flock"].includes(basename(w)));
-  const main = words.findIndex((w) => /packages\/cli\/src\/main\.ts$/.test(w) || w === "efsim");
-  if (main >= 0) return `efsim ${words[main + 1] ?? ""}`.trim();
+  const cli = words.findIndex((w) => /packages\/cli\/src\/main\.ts$/.test(w) || w === "efsim");
+  if (cli >= 0) return `efsim ${words[cli + 1] ?? ""}`.trim();
   if (basename(words[0] ?? "") === "vitest") {
     if (command.some((w) => /vitest\.logs\.config\.ts$/.test(w))) return "vitest logs";
     if (words[1] === "related") return "vitest related";
