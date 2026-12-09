@@ -932,7 +932,8 @@ kind; over fights per operator beside the log check's mean bias (measure's
 kept bias records). Development logs only: no hold-out is run.
 
 Round 67 (agent A): the run applies the log's clock holds a simulation
-doesn't make, at their logged frames on its own path (unaided.ts stepTo):
+doesn't make, at their logged frames (on its own path then; round 68: as
+the scenario's TimelineScenario.clockHolds, unaided.ts unaidedClockHolds):
 by default the fixture's whole-game pauses (LogFixture.pauses, every
 clock held, the operators' too: a pause is the player's or the export's,
 and the logged presses after it are on the paused clock; 2ca3's 3.64 s

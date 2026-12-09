@@ -17,8 +17,8 @@
 // (the engine's own teammate attacks stand for them), nor a follow-up the engine casts itself.
 
 import {
-  advance, allActions, attackInputSkill, applyNow, COMBO_WINDOW_FRAMES, FPS, createContext, earliestStart, enemyOnlyOpener, forceComboWindow, holdWorld, init, kitSkill, landedTotal, pauseHold, needsWindow, parseReactionEvent, readingOf, simulationCritMode, skillCosts, spAt, spCostAt, startGateWords, windowCombos, windowKey, windowOpen, windowsAhead,
-  type GameData, type LandedHit, type RotationAction, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
+  advance, allActions, attackInputSkill, applyNow, COMBO_WINDOW_FRAMES, FPS, createContext, earliestStart, enemyOnlyOpener, forceComboWindow, init, kitSkill, landedTotal, needsWindow, parseReactionEvent, readingOf, simulationCritMode, skillCosts, spAt, spCostAt, startGateWords, windowCombos, windowKey, windowOpen, windowsAhead,
+  type ClockHold, type GameData, type LandedHit, type RotationAction, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogBuffReplay } from "./logcheck.ts";
 import { logBuffReplay } from "./logcheck.ts";
@@ -110,31 +110,20 @@ export function unaidedHolds(fx: Pick<LogFixture, "pauses">, replay: Pick<LogBuf
   return logClockHolds(fx, { hidden: replay.hiddenHolds?.holds ?? [] }).filter((h): h is UnaidedHold => kinds.has(h.kind) && h.frames > 0);
 }
 
-/** The holds of each context's run (unaidedRun sets them; stepTo reads them): the main path's advances apply them. */
-const runHolds = new WeakMap<TimelineContext, readonly UnaidedHold[]>();
-
 /**
- * The state advanced to `frame` through the run's holds (runHolds) after its frame and up to `frame`, each applied at
- * its frame before what starts there (as the replay's steps rank a hold before a cast: replaysteps.ts stepRank). A
- * judge's look-ahead (earliestStart, gateAt) doesn't see a hold past the state's frame: a hold only lengthens the
- * world's timers, so a start it found stays open after it. Round 68 (the round-67-world-hold report points 1 and 2): the
- * holds are logClockHolds' entries, in the shape of a TimelineScenario clock hold ({frame, frames, clocks}); once the
- * engine's scenario takes them (round 68 B's `clockHolds`), unaidedScenario passes them there and this goes.
+ * The run's holds as the scenario's (TimelineScenario.clockHolds, round 68 B; the round-67-world-hold report point 2):
+ * advance applies each at its frame before what starts there (as the replay's steps rank a hold before a cast:
+ * replaysteps.ts stepRank), and a judge's look-ahead (earliestStart, gateAt) advances through it too, where the run's
+ * own stepping (round 67's stepTo) had applied it only on its main path. A pause is every clock (`all`), a hidden hold
+ * the world's (`world`); the engine takes whole frames from frame 1.
  */
-function stepTo(ctx: TimelineContext, st: TimelineState, frame: number): TimelineState {
-  const holds = runHolds.get(ctx);
-  if (holds) for (const h of holds) {
-    if (h.frame <= st.frame) continue;
-    if (h.frame > frame) break;
-    st = advance(ctx, st, h.frame);
-    st = h.kind === "pause" ? pauseHold(ctx, st, h.frame, h.frames) : holdWorld(st, h.frame, h.frames);
-  }
-  return advance(ctx, st, frame);
+export function unaidedClockHolds(holds: readonly UnaidedHold[]): ClockHold[] {
+  return holds.map((h) => ({ frame: Math.max(1, Math.round(h.frame)), frames: Math.round(h.frames), clocks: h.clocks })).filter((h) => h.frames >= 1);
 }
 
-/** Whether a run's hold falls after the state's frame and by `frame` (stepTo would apply one). */
+/** Whether a scenario's clock hold falls after the state's frame and by `frame` (an advance there applies one). */
 function holdBetween(ctx: TimelineContext, st: TimelineState, frame: number): boolean {
-  return runHolds.get(ctx)?.some((h) => h.frame > st.frame && h.frame <= frame) === true;
+  return ctx.scenario.clockHolds?.some((h) => h.frame > st.frame && h.frame <= frame) === true;
 }
 
 /** One fight's unaided simulation (unaidedRun). */
@@ -421,12 +410,12 @@ export function chainPresses(ctx: TimelineContext, state: TimelineState, operato
 function judge(ctx: TimelineContext, state: TimelineState, p: Pending, until: number, topUp: boolean): Judged {
   const base = Math.max(p.logged, state.frame);
   // A hold by its frame applied first where nothing of the press comes before it (a chain step's attack presses do).
-  if (!chainBasic(ctx, p.operator, p.skillId) && holdBetween(ctx, state, base)) state = stepTo(ctx, state, base);
+  if (!chainBasic(ctx, p.operator, p.skillId) && holdBetween(ctx, state, base)) state = advance(ctx, state, base);
   let pre = state;
   if (needsControl(ctx, p) && state.controlled !== p.operator) {
     const swap = earliestStart(ctx, state, { operator: p.operator, skill: "swap", at: base });
     if ("error" in swap) return { p, pre, start: null, own: 0, gate: "control", words: swap.error, dropped: swap.error };
-    pre = applyNow(ctx, stepTo(ctx, state, swap.frame), { operator: p.operator, skill: "swap" });
+    pre = applyNow(ctx, advance(ctx, state, swap.frame), { operator: p.operator, skill: "swap" });
   }
   const unfilled = pre;
   // A chain step: the attack-input presses before it, each as late as its lead to the logged step allows.
@@ -435,7 +424,7 @@ function judge(ctx: TimelineContext, state: TimelineState, p: Pending, until: nu
     for (const f of chainPresses(ctx, advance(ctx, pre, Math.max(pre.frame, base - 1)), p.operator, p.skillId).slice(0, -1)) {
       const r = earliestStart(ctx, pre, { operator: p.operator, skill: f.skill, at: Math.max(pre.frame, p.logged - f.lead) });
       if ("error" in r) break;
-      pre = applyNow(ctx, stepTo(ctx, pre, r.frame), { operator: p.operator, skill: f.skill });
+      pre = applyNow(ctx, advance(ctx, pre, r.frame), { operator: p.operator, skill: f.skill });
       fillers++;
     }
   }
@@ -467,7 +456,7 @@ function judgeFrom(ctx: TimelineContext, pre: TimelineState, p: Pending, base: n
     if (f === null) {
       if (!topUp) return { p, pre, start: null, own: 0, gate, words: r.error, dropped: `${r.error}; not by the operator's next press` };
       // Topped up at its logged frame: the bar filled to the cost (an ultimate whose energy the simulation lacks).
-      const at = stepTo(ctx, pre, Math.max(pre.frame, base));
+      const at = advance(ctx, pre, Math.max(pre.frame, base));
       const has = at.energy[p.operator] ?? 0;
       const filled: TimelineState = { ...at, energy: { ...at.energy, [p.operator]: cost } };
       const t = earliestStart(ctx, filled, action);
@@ -491,7 +480,7 @@ function held(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number
   if (start > until && g.gate === "sp" && topUp) {
     // The team's SP topped up to the cost at its frame (the log check's replay does the same: TOPUP).
     const from = Math.max(pre.frame, base);
-    const at = stepTo(ctx, pre, from);
+    const at = advance(ctx, pre, from);
     const cost = spCostAt(ctx, at, p.operator, skillCosts(ctx, p.operator, p.skillId, from), from);
     const has = spAt(at, from);
     const filled: TimelineState = { ...at, sp: Math.max(at.sp, cost) };
@@ -511,10 +500,10 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   const replay = opts.replay ?? logBuffReplay(data, fx, opts.assume ? { assume: opts.assume } : {});
   const made = replay.replay.made;
   const firstBasic = made.find((m) => m.cast.kind === "basic" && !m.cast.teammate);
-  const scenario = unaidedScenario(data, fx, firstBasic?.cast.operator, opts.assume);
-  const ctx = createContext(data, scenario);
   const holds = unaidedHolds(fx, replay.replay, opts.holds ?? "pauses");
-  if (holds.length) runHolds.set(ctx, holds);
+  const clockHolds = unaidedClockHolds(holds);
+  const scenario: TimelineScenario = { ...unaidedScenario(data, fx, firstBasic?.cast.operator, opts.assume), ...(clockHolds.length ? { clockHolds } : {}) };
+  const ctx = createContext(data, scenario);
   const heldFrames = { pause: 0, hidden: 0 };
   for (const h of holds) heldFrames[h.kind] += h.frames;
   const notPressed: Record<string, number> = {};
@@ -628,10 +617,10 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
       watched.push({ press: presses.at(-1) as UnaidedPress, check: opener.stretch ?? null, sim: w ? simOpening(windowKey(ctx, p.operator, p.skillId), w) : null });
     }
     if (best.start === null || best.start > end) continue;
-    state = applyNow(ctx, stepTo(ctx, best.pre, best.start), { operator: p.operator, skill: best.as ?? p.skillId });
+    state = applyNow(ctx, advance(ctx, best.pre, best.start), { operator: p.operator, skill: best.as ?? p.skillId });
     observe(state);
   }
-  const final = stepTo(ctx, state, Math.max(state.frame, end));
+  const final = advance(ctx, state, Math.max(state.frame, end));
   observe(final);
   const team = fx.team.map((b) => b.operator);
   const landed = landedHits(final).filter((h) => h.frame <= end);

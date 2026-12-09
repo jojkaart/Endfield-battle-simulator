@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { logBuffReplay, logClockHolds, loggedStagger, replaySteps, unaidedHolds } from "@efsim/logs";
+import { logBuffReplay, logClockHolds, loggedStagger, replaySteps, unaidedClockHolds, unaidedHolds } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 import { ROOT } from "./logverdicts.ts";
 
@@ -32,6 +32,14 @@ describe("logClockHolds", () => {
     const steps = replaySteps(loggedStagger(fx), holds, [], []);
     expect(steps.filter((s) => s.pause !== undefined).map((s) => [s.frame, s.pause])).toEqual([[570, 109]]);
     expect(steps.filter((s) => s.hold !== undefined).length).toBe(holds.filter((h) => h.kind === "hidden").length);
+  });
+
+  // Round 68: the unaided run hands them to the engine as TimelineScenario.clockHolds (B's field), whole frames from 1.
+  it("become the unaided scenario's clock holds: a pause every clock, a hidden hold the world's, whole frames from frame 1", () => {
+    expect(unaidedClockHolds([{ kind: "pause", frame: 0, frames: 15, clocks: "all" }, { kind: "hidden", frame: 30, frames: 0.4, clocks: "world" }, { kind: "hidden", frame: 40, frames: 2.6, clocks: "world" }])).toEqual([
+      { frame: 1, frames: 15, clocks: "all" },
+      { frame: 40, frames: 3, clocks: "world" },
+    ]);
   });
 });
 

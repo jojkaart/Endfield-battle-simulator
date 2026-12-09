@@ -38,6 +38,7 @@ simulation applies it too (unaided.ts stepTo; `zmdlogs unaided --holds
 simulation applies it too (a fixture's clock holds are replaysteps.ts
 logClockHolds, which the replay's steps and unaided.ts unaidedHolds
 read: tests/log-clock-holds.test.ts keeps `fx.pauses` read nowhere else,
-round 68; `zmdlogs unaided --holds
+round 68; the unaided run hands them to the engine as
+TimelineScenario.clockHolds, unaided.ts unaidedClockHolds; `zmdlogs unaided --holds
 >>>>>>>
 ```
