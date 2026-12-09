@@ -708,16 +708,19 @@ describe("timeline: when the next action may start (SkillData windows, prioritie
     return earliestStart(ctx, s, next);
   };
 
-  it("a chain step starts in the previous step's window that lists it, and only there", () => {
-    // attack1: window 10–33 lists attack2.
+  it("a chain step starts from the previous step's window that lists it, and goes on while that step's action runs", () => {
+    // attack1: window 10–33 lists attack2; uncuttable to frame 16, its action 120 frames (round 69: the chain goes on past
+    // the window while the step runs, timing.ts chainAfter).
     expect(start([skill("attack1")], skill("attack2"))).toEqual({ frame: 10 });
     expect(start([skill("attack1")], skill("attack3"))).toHaveProperty("error");
-    expect(start([skill("attack1")], skill("attack2", 40))).toHaveProperty("error");
+    expect(start([skill("attack1")], skill("attack2", 40))).toEqual({ frame: 40 });
+    expect(start([skill("attack1")], skill("attack2", 120))).toEqual({ frame: 120 });
+    expect(start([skill("attack1")], skill("attack2", 121))).toHaveProperty("error");
     expect(data.kits.operators[op]?.skills.find((s) => s.skillId === L + "attack2")?.chainStep).toBe(true);
   });
 
-  it("an attack input in the chain's window is the chain's step, so attack1 again waits for the window to close", () => {
-    expect(start([skill("attack1")], skill("attack1"))).toEqual({ frame: 34 });
+  it("an attack input while the chain points at a step is that step, so attack1 again waits for the step's action to end", () => {
+    expect(start([skill("attack1")], skill("attack1"))).toEqual({ frame: 121 });
   });
 
   it("an unlisted skill of the same or lower priority waits for the exclusive time", () => {

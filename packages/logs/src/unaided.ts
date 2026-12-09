@@ -17,7 +17,7 @@
 // (the engine's own teammate attacks stand for them), nor a follow-up the engine casts itself.
 
 import {
-  advance, allActions, attackInputSkill, applyNow, COMBO_WINDOW_FRAMES, FPS, createContext, earliestStart, enemyOnlyOpener, forceComboWindow, init, kitSkill, landedTotal, needsWindow, parseReactionEvent, readingOf, simulationCritMode, skillCosts, spAt, spCostAt, startGateWords, windowCombos, windowKey, windowOpen, windowsAhead,
+  advance, allActions, attackInputSkill, applyNow, chainSteps, COMBO_WINDOW_FRAMES, FPS, createContext, earliestStart, enemyOnlyOpener, forceComboWindow, init, kitSkill, landedTotal, needsWindow, parseReactionEvent, readingOf, simulationCritMode, skillCosts, spAt, spCostAt, startGateWords, windowCombos, windowKey, windowOpen, windowsAhead,
   type ClockHold, type GameData, type LandedHit, type RotationAction, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogBuffReplay } from "./logcheck.ts";
@@ -402,6 +402,23 @@ export function chainPresses(ctx: TimelineContext, state: TimelineState, operato
 }
 
 /**
+ * A logged basic-attack chain press whose way from the chain starts at a chain head while the chain points at another
+ * step (its head itself, or a step only a head reaches): the player reset the chain first (a dash, which no log
+ * records), so the operator's chain is dropped before it. The attack input would otherwise cast the chain's step, and
+ * the head waits for the step's action to end (timing.ts chainAfter: the chain goes on while the step runs; round 69,
+ * 68 of the logs' 516 basic presses after their step's window, inside its action, were a chain head).
+ */
+function withChainReset(ctx: TimelineContext, state: TimelineState, p: Pending, base: number): TimelineState {
+  const shown = advance(ctx, state, Math.max(state.frame, base - 1));
+  const open = chainSteps(shown, p.operator, Math.max(shown.frame, base));
+  if (!open.length) return state;
+  const head = chainPresses(ctx, shown, p.operator, p.skillId)[0]?.skill ?? p.skillId;
+  if (open.includes(head) || ctx.kits.get(p.operator)?.skills.find((s) => s.skillId === head)?.chainStep) return state;
+  const { [p.operator]: _dropped, ...rest } = state.chainNext;
+  return { ...state, chainNext: rest };
+}
+
+/**
  * A press judged on the state: a swap first where it needs its operator controlled, then its earliest start, waiting for
  * energy up to `until` (`topUp`: then topped up). A basic attack the engine refuses there (its chain isn't at the step, a
  * buff maps the input elsewhere) is the attack input: the step the input casts that starts first by `until`
@@ -417,6 +434,7 @@ function judge(ctx: TimelineContext, state: TimelineState, p: Pending, until: nu
     if ("error" in swap) return { p, pre, start: null, own: 0, gate: "control", words: swap.error, dropped: swap.error };
     pre = applyNow(ctx, advance(ctx, state, swap.frame), { operator: p.operator, skill: "swap" });
   }
+  if (chainBasic(ctx, p.operator, p.skillId)) pre = withChainReset(ctx, pre, p, base);
   const unfilled = pre;
   // A chain step: the attack-input presses before it, each as late as its lead to the logged step allows.
   let fillers = 0;
