@@ -152,8 +152,19 @@ export interface UnaidedRun {
   readonly forcedTeammates?: Readonly<Record<string, UnaidedTeammates>>;
   /** With `landings`: the simulation's landings over the log's length (a view's detail; never in a kept record). */
   readonly landings?: readonly LandedHit[];
+  /** With `landings`: the simulation's status events over the log's length (TimelineState.reactions; round 69, a probe's detail). */
+  readonly reactions?: TimelineState["reactions"];
   /** With `watch`: the watched operator's combo windows in the simulation (a view's detail; never in a kept record). */
   readonly windows?: UnaidedWindows;
+  /**
+   * With `stacks` ("owner:stack", round 69): each started press's index in `presses` and those kit stacks' values at
+   * its start (null: unset), then the fight's end (press -1): the simulation's side of `zmdlogs stack` (a probe's
+   * detail, scripts/probes/kits/unaided-stack.ts; never in a kept record).
+   */
+  readonly stackAt?: readonly { readonly press: number; readonly frame: number; readonly values: Readonly<Record<string, number | null>> }[];
+  /** With `watchTriggers` (round 69): the watched kit triggers' firings and refusals in the simulation (TimelineScenario.watchTriggers). */
+  readonly firings?: TimelineState["triggerFirings"];
+  readonly refusals?: TimelineState["triggerRefusals"];
 }
 
 /**
@@ -495,7 +506,7 @@ function held(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number
  * A fight's unaided simulation: the presses the log check's replay made (`replay`, else replayed here), played as
  * above, and the damage of both sides over the log's length.
  */
-export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly landings?: boolean; readonly keepInputs?: boolean; readonly topUp?: boolean; readonly holds?: UnaidedHolds; readonly watch?: string } = {}): UnaidedRun {
+export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly landings?: boolean; readonly keepInputs?: boolean; readonly topUp?: boolean; readonly holds?: UnaidedHolds; readonly watch?: string; readonly stacks?: readonly string[]; readonly watchTriggers?: readonly string[] } = {}): UnaidedRun {
   data = fixtureData(data, fx);
   const replay = opts.replay ?? logBuffReplay(data, fx, opts.assume ? { assume: opts.assume } : {});
   const made = replay.replay.made;
@@ -504,7 +515,13 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   const clockHolds = unaidedClockHolds(holds);
   // `keepInputs`: each landing keeps its damage inputs (TimelineScenario.keepInputs), for a census that computes a
   // landing again with another side's modifiers (scripts/probes/unaided/modifier-census.ts; round 69 D).
-  const scenario: TimelineScenario = { ...unaidedScenario(data, fx, firstBasic?.cast.operator, opts.assume), ...(clockHolds.length ? { clockHolds } : {}), ...(opts.keepInputs ? { keepInputs: true } : {}) };
+  const scenario: TimelineScenario = { ...unaidedScenario(data, fx, firstBasic?.cast.operator, opts.assume), ...(clockHolds.length ? { clockHolds } : {}), ...(opts.watchTriggers?.length ? { watchTriggers: opts.watchTriggers } : {}), ...(opts.keepInputs ? { keepInputs: true } : {}) };
+  // `stacks` (round 69): the kit stacks' values at each started press (UnaidedRun.stackAt).
+  const stackAt: { press: number; frame: number; values: Record<string, number | null> }[] = [];
+  const stackValues = (st: TimelineState) => Object.fromEntries((opts.stacks ?? []).map((spec) => {
+    const [owner, name] = spec.split(":") as [string, string];
+    return [spec, st.stacks[owner]?.[name] ?? null];
+  }));
   const ctx = createContext(data, scenario);
   const heldFrames = { pause: 0, hidden: 0 };
   for (const h of holds) heldFrames[h.kind] += h.frames;
@@ -619,7 +636,9 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
       watched.push({ press: presses.at(-1) as UnaidedPress, check: opener.stretch ?? null, sim: w ? simOpening(windowKey(ctx, p.operator, p.skillId), w) : null });
     }
     if (best.start === null || best.start > end) continue;
-    state = applyNow(ctx, advance(ctx, best.pre, best.start), { operator: p.operator, skill: best.as ?? p.skillId });
+    const at = advance(ctx, best.pre, best.start);
+    if (opts.stacks?.length) stackAt.push({ press: presses.length - 1, frame: best.start, values: stackValues(at) });
+    state = applyNow(ctx, at, { operator: p.operator, skill: best.as ?? p.skillId });
     observe(state);
   }
   const final = advance(ctx, state, Math.max(state.frame, end));
@@ -654,8 +673,10 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     };
   }
   return {
-    log: short, team, ...(holds.length ? { holds: heldFrames } : {}), several: !!fx.severalTargets, durationFrames: end, presses, notPressed, teammates, ...(opts.landings ? { landings: landed } : {}),
+    log: short, team, ...(holds.length ? { holds: heldFrames } : {}), several: !!fx.severalTargets, durationFrames: end, presses, notPressed, teammates, ...(opts.landings ? { landings: landed, reactions: final.reactions.filter((r) => r.frame <= end) } : {}),
     ...(opts.watch !== undefined ? { windows: { operator: opts.watch, openings: openings.sort((a, b) => a.frame - b.frame || a.key.localeCompare(b.key)), combos: watched.map((w) => ({ ...w, chain: openerChain(presses, w.press) })) } } : {}),
+    ...(opts.stacks?.length ? { stackAt: [...stackAt, { press: -1, frame: final.frame, values: stackValues(final) }] } : {}),
+    ...(opts.watchTriggers?.length ? { firings: final.triggerFirings ?? [], refusals: final.triggerRefusals ?? [] } : {}),
     simulated: { total: total(simulated), perOperator: simulated, perKind: simKinds },
     logged: { total: total(logged), perOperator: logged, perKind: logKinds },
   };

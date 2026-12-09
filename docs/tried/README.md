@@ -321,3 +321,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-09-teammate-enhanced-chain-head.diff](2026-12-09-teammate-enhanced-chain-head.diff): round 69 agent D: a
   teammate's chain head is the enhanced basic attack its state maps the input to (Laevatain in Twilight swapped out);
   no log decides it (no enhanced attack in the logs is a teammate's), two examples moved.
+- [2026-12-09-laevatain-battle-skill-change-timer.diff](2026-12-09-laevatain-battle-skill-change-timer.diff): round 69
+  agent C: Laevatain's battle-skill button on its own 15 s (the ring's ChangeSkillAction), the enhanced basic attacks
+  on Twilight; the log check's FORCED battle skills 3 → 8 (2 plain ones unforced, 7 enhanced ones past 15 s forced).

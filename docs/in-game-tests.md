@@ -84,7 +84,8 @@ suggestions.
 | 18 | [123](#test-123) a boss rush's starting SP | anyone, in any boss rush | the log records no SP | `123: three segments at the start` |
 | 19 | [130](#test-130) Laevatain's combo at 4 Melting Flame: Scorching Heart again? | Laevatain and a Heat teammate (Wulfgard) | the logs disagree (c83c restarts it, 458b doesn't); the stack isn't listed | `130: restarts in Twilight, not outside` |
 | 20 | [132](#test-132) Liino as a teammate: does she basic-attack on her own? | Liino, on a dummy | the logs show it rarely (50 steps in 610 s, none in 19 of 28 fights), not why | `132: never while idle / only while I attack / after her stance` |
-| 21 | [136](#test-136) Rossi's sequence 2 with a teammate's icon already up | Rossi and any combo teammate | the log records no icons; 1 of 52 logged sequence-2 presses had an older icon up | `136: sequence 2 first` |
+| 21 | [135](#test-135) Laevatain's Twilight: does the battle-skill icon turn back before her sword attacks end? | Laevatain, on a dummy, a stopwatch | the log lists neither Twilight nor the button; four logged plain battle skills come before enhanced attacks, seven enhanced ones come later than 15 s | `135: icon back at 15 s, sword attacks to 20 s` |
+| 22 | [136](#test-136) Rossi's sequence 2 with a teammate's icon already up | Rossi and any combo teammate | the log records no icons; 1 of 52 logged sequence-2 presses had an older icon up | `136: sequence 2 first` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -3701,6 +3702,27 @@ nonstop. (c) Cast Liino's battle skill (her Vocalist Stance) from the controlled
 she basic-attacks once her stance ends.
 **Predictions:** the engine: she attacks in all three, a chain about every 8 s. The logs: rarely or never.
 **Reply, e.g.:** `132: never` / `132: only while I attack` / `132: after her stance, not before` / `132: like the others`.
+
+### <a id="test-135"></a>135. Laevatain's Twilight: does the battle-skill icon turn back before her sword attacks end? (ready, if you have Laevatain; lower priority: not in the owner's teams)
+
+**Why:** the engine ends both parts of her ultimate together: while Twilight lasts (15 s, paused by her enhanced
+battle skill, held about 2 s by her combo), her basic attacks are the enhanced sword attacks and her battle skill is
+the enhanced one. The data parts them: the enhanced attacks last as long as the Twilight buff, but the battle-skill
+button's change has a 15 s timer of its own (a ChangeSkillAction on another buff, which nothing pauses). The logs
+show the button turning back first: a plain battle skill followed by enhanced basic attacks (458b 111.04 s, 9c0b
+37.00 s, 8555 120.43 s, f00d 88.03 s), but also seven enhanced battle skills later than a plain 15 s timer allows
+(db87 53.30 s, 37 s after the ultimate), so the timer must be extended by something (docs/open-problems.md, "The
+unaided simulation of the logs, round 65" point 3, and docs/tried/2026-12-09-laevatain-battle-skill-change-timer.diff).
+The log lists neither Twilight nor the button. In the unaided simulation of the logs 42 of her logged enhanced
+attacks came after the simulation's Twilight had ended.
+**How:** on a dummy, start a stopwatch as you cast her ultimate. (a) Basic-attack only (no battle skill, no combo):
+note when the battle-skill icon turns back to the plain one, and when her sword attacks end (the sword vanishes, or
+the next attack is a plain attack 1). (b) Again, casting her enhanced battle skill twice early in Twilight. (c)
+Again, landing her combo twice in Twilight (a Heat teammate's Combustion opens it). Each time: the two moments.
+**Predictions:** the engine: both at the same moment, about 17 s in (a), about 2–4 s later per battle skill (b) and
+about 2 s per combo (c). The data's reading: the icon turns back at about 17 s in all three; the sword attacks run
+on in (b) and (c).
+**Reply, e.g.:** `135: (a) both 17 s; (b) icon 17 s, sword 23 s; (c) icon 21 s, sword 21 s`.
 
 ### <a id="test-136"></a>136. Rossi's sequence 2 with a teammate's combo icon already up: which one does the key fire? (ready, if you have Rossi)
 
