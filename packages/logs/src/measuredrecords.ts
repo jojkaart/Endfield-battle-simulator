@@ -28,12 +28,30 @@ import type { MatchedPart } from "./onesided.ts";
 import type { KitWindowsRecord } from "./hitexport.ts";
 import type { DamageSidesRecord } from "./damageclock.ts";
 import type { ResourceRecord } from "./resourcesview.ts";
+import type { UnaidedRun } from "./unaided.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
-/** The views whose records measure keeps (MeasureAnswer.records' fields). */
-export const RECORD_VIEWS = ["resources", "gates", "gateWindows", "bias", "decisions", "matched", "kitWindows", "damageSides"] as const;
-export type RecordView = (typeof RECORD_VIEWS)[number];
+/**
+ * Each view whose records measure keeps (MeasureAnswer.records' fields) and the module whose function makes its records
+ * (scripts/measured-records.ts recordsOf): what a kept record judged at its commit (a gate row's window, a window's
+ * opener) is that module's code there, so `--kept-from` notes where it differs (packages/cli measured.ts keptFromNote).
+ * The one declaration of the kinds (round 68, the backlog-after-round-66 point 5: RECORD_VIEWS and the CLI's
+ * RECORD_MODULES named each kind apart): a new kind is its line here, beside MeasuredRecords' field and recordsOf.
+ */
+export const RECORD_VIEW_MODULES = {
+  resources: "packages/logs/src/resourcesview.ts",
+  gates: "packages/logs/src/gatesview.ts",
+  gateWindows: "packages/logs/src/gatesview.ts",
+  bias: "packages/logs/src/bias.ts",
+  decisions: "packages/logs/src/decisionsview.ts",
+  matched: "packages/logs/src/onesided.ts",
+  kitWindows: "packages/logs/src/hitexport.ts",
+  damageSides: "packages/logs/src/damageclock.ts",
+} as const satisfies Readonly<Record<string, string>>;
+export type RecordView = keyof typeof RECORD_VIEW_MODULES;
+/** The views whose records measure keeps (RECORD_VIEW_MODULES' kinds, in its order). */
+export const RECORD_VIEWS = Object.keys(RECORD_VIEW_MODULES) as readonly RecordView[];
 
 /** One operator in one fight: its bias, its share of the fight's logged total (%), and whether the fight is several targets. */
 export interface BiasRow extends OperatorBias {
@@ -143,6 +161,43 @@ export function keptRecords<V extends RecordView>(view: V, files: readonly strin
 }
 
 /**
+ * The unaided simulation's kept runs (round 68, the round-67-teammates report point 3): measure's "unaided" job
+ * (scripts/measure-jobs/unaided.ts, `measure --unaided`) keeps each development log's UnaidedRun by code, fixture,
+ * readings and the job's options; `zmdlogs unaided` reads them here. The job of one fight: the defaults (`--holds
+ * pauses`, short ultimates topped up) carry no option, so the plain job is the one the view without --holds or
+ * --strict reads.
+ */
+export function unaidedJobOf(key: string, o: { readonly holds?: string | undefined; readonly strict?: boolean | undefined } = {}): { readonly key: string; readonly what: "unaided"; readonly holds?: string; readonly strict?: boolean } {
+  return { key, what: "unaided", ...(o.holds !== undefined && o.holds !== "pauses" ? { holds: o.holds } : {}), ...(o.strict ? { strict: true } : {}) };
+}
+
+/**
+ * The unaided runs measure kept for these development fixtures (absolute paths) at this tree's code (or `from`'s),
+ * these readings and options, and the files it kept none for; a hold-out's file is refused, as keptRecords refuses one.
+ */
+export function keptUnaided(files: readonly string[], assume: Readonly<Record<string, string>>, opts: KeptRecordsOptions & { readonly holds?: string | undefined; readonly strict?: boolean | undefined } = {}): { kept: Map<string, UnaidedRun>; missing: string[] } {
+  const root = opts.root ?? ROOT;
+  const keys = files.map((f) => [f, fixtureKey(f, root)] as const);
+  const hold = keys.find(([, k]) => k.startsWith("holdout/") || k.startsWith("../"));
+  if (hold) throw new Error(`kept unaided runs: ${hold[1].startsWith("../") ? "a file outside fixtures/" : "a hold-out log"} asked for (development logs only: devFixtures)`);
+  const cache = "cache" in opts ? opts.cache : cacheFor(root, assume, opts.from);
+  const kept = new Map<string, UnaidedRun>();
+  const missing: string[] = [];
+  for (const [file, key] of keys) {
+    const a = cache?.get(unaidedJobOf(key, opts)) as { unaided?: UnaidedRun } | undefined;
+    if (a?.unaided !== undefined) kept.set(file, a.unaided);
+    else missing.push(file);
+  }
+  return { kept, missing };
+}
+
+/** The line `zmdlogs unaided` prints on stderr where it read kept runs (keptUnaided): how many, and the rest replayed or (`from`) left out. */
+export function keptUnaidedLine(kept: number, total: number, from?: string): string {
+  if (from !== undefined) return `unaided: the runs measure kept at ${from}'s code (--kept-from), ${kept} of ${total} logs${kept < total ? `; ${total - kept} left out, not measured there at these fixtures, readings and options (\`npm run measure -- --at ${from} --unaided\` keeps them)` : ""}; nothing replayed`;
+  return `unaided: ${kept} of ${total} logs' runs from measure's kept answers (this code, fixtures, readings and options; --fresh replays them)${kept < total ? `, ${total - kept} replayed` : ""}`;
+}
+
+/**
  * What a view's `--all` selection left out (round 60, the round-59-combo-windows report point 7: `gates --all
  * --operator Liino` said "every log's records (31)" where `zmdlogs list --with Liino` lists 36): the several-targets
  * logs with the selection's operators, which devFixtures' default (verified and pending) leaves out.
@@ -155,11 +210,22 @@ export interface AllSelection {
 export const allClause = (all: AllSelection | undefined) => (all?.severalLeftOut ? ` (--all: the verified and pending logs; the ${all.severalLeftOut} several-targets log(s) left out)` : "");
 
 /**
- * The line a view prints on stderr: how many logs' records came from measure's answers, how many it replays (with
- * `from`: how many it leaves out, the records being that commit's). `all`: the selection was `--all` (AllSelection).
+ * What a view does with the logs measure kept no records for: replays them (the default), or leaves them out (a view
+ * that only reads kept records, `totals --by event`'s matched parts; and every view with --kept-from).
  */
-export function keptLine(view: string, kept: number, total: number, from?: string, all?: AllSelection): string {
+export type KeptRest = "replayed" | "left out";
+
+/**
+ * The line a view prints on stderr: how many logs' records came from measure's answers, how many it replays (with
+ * `from`, or `rest` "left out": how many it leaves out, with `from` the records being that commit's). `all`: the
+ * selection was `--all` (AllSelection).
+ */
+export function keptLine(view: string, kept: number, total: number, from?: string, all?: AllSelection, rest: KeptRest = "replayed"): string {
   if (!total) return `${view}: no development log selected${allClause(all)}`;
+  if (from === undefined && rest === "left out") {
+    const left = total - kept;
+    return `${view}: ${kept} of ${total} logs' records${allClause(all)} from measure's kept answers (this code, fixtures and readings)${left ? `; ${left} left out, not measured at this code (\`npm run measure\` keeps them)` : ""}; nothing replayed`;
+  }
   if (from !== undefined) {
     const left = total - kept;
     return `${view}: the records measure kept at ${from}'s code (--kept-from), ${kept} of ${total} logs${allClause(all)}${left ? `; ${left} left out, not measured there at these fixtures and readings (\`npm run measure -- --at ${from}\` keeps them)` : ""}; nothing replayed`;

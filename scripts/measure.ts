@@ -132,7 +132,10 @@
 //   --with-team-ab <ref>  and team-ab (scripts/team-ab.ts --base <ref> --now) there: a reading's or kit's whole
 //                       evaluation after one queue wait instead of three (round 50, the round-49-combo-gates report
 //                       point 1). Their EFSIM-DONE lines (smoke, team-ab) print before measure's own; measure's
-//                       pass/fail is its own. The run is then never outside the lock (a --logs or kept measure too)
+//                       pass/fail is its own. The run is then never outside the lock (a --logs or kept measure too),
+//                       and its ticket is a long job in the main lane, its estimate measure's and each such job's
+//                       recorded runs (measureTicket; round 68, the round-66-log-views report point 1: as a short job
+//                       with measure's ~8 min it held the side lane 18 min, an exclusive bench waiting unannounced)
 //   --with-team-ab-variant <id>=<r>[,…]  (repeatable) and team-ab --variant there (scripts/team-ab.ts --variant …
 //                       --now): a reading's team cost in the measure's ticket, beside --with-team-ab or alone (round
 //                       54, the round-53-combo-windows report point 6: five tickets of one worktree waited one after
@@ -207,6 +210,12 @@
 //                       log's answer kept by the measured code, the fixture, the readings and the job, shared by every
 //                       worktree, so a base run any measure made before, the merge base with main for one, costs
 //                       nothing; the "measured n logs" line says how many came from it)
+//   --unaided           also run the unaided simulation (`zmdlogs unaided`'s run, its defaults) on every development log
+//                       measured, at the code and at --base, kept in the answer cache (scripts/measure-jobs/unaided.ts;
+//                       never a hold-out), and print each side's fights' mean error: `zmdlogs unaided --all --kept-from
+//                       <ref>` then reads that commit's runs with no replay and no lock (round 68, the
+//                       round-67-teammates report point 3: the lead's round-start `measure --at <base> --unaided`
+//                       computes the base once for every agent)
 // The hold-outs a run moved also get the replay's decision lines counted by kind on both sides (packages/logs
 // decisionsview.ts: SKIP, TAILCUT, TAILKEPT, JUMPDROP, …), their net changes summed per direction: whether a replay
 // rule acted there, without a log, an operator or a skill named (round 18, the placement-cases report point 2). The
@@ -261,10 +270,10 @@ import { threwNote } from "./code-errors.ts";
 import { editsDiff } from "./edit.ts";
 import type { EntryAnswer, HitRow, HoldsSig, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
 import { endRun, startRun } from "./runstate.ts";
-import { liveQueue, liveTickets, measuredCommits, queueDir, queueEstimate, repointTicket, runLockedAsync, testLockFile, ticketEndsIn, waitForTickets, type Ticket, type TicketAnswers } from "./testlock.ts";
+import { commandMs, liveQueue, liveTickets, lockHistory, measuredCommits, queueDir, queueEstimate, recordedMs, repointTicket, runLockedAsync, testLockFile, ticketEndsIn, waitForTickets, type Past, type Ticket, type TicketAnswers } from "./testlock.ts";
 import { movedLogTestLines } from "./test-inputs.ts";
 import { answerCache, commitAnswerCache, commitBlobs, treeCodeKey, type AnswerCache } from "./answer-cache.ts";
-import { applyFileHunks, diffSections, totalsOnly, totalsOnlyOf, treeSources, workerCallerTexts } from "./measure-totals.ts";
+import { applyFileHunks, diffSections, totalsOnly, totalsOnlyOf, treeSources, workerCallerTexts, type TotalsVerdict } from "./measure-totals.ts";
 import { codeKey, codeKeyAt, MEASURED_CODE } from "./snapshots.ts";
 import { printHelp } from "./usage.ts";
 import { FPS } from "../packages/engine/src/units.ts";
@@ -273,6 +282,8 @@ import { gateRowKey, leastExplained, type GateRow } from "../packages/logs/src/g
 import { landingMoveCounts, landingMoves } from "../packages/logs/src/landingmoves.ts";
 import { formatSnapshot } from "../tests/snapshot.ts";
 import { applySets, combinedPatch, isSetEntry, parseSet, type SetEntry } from "./set-constants.ts";
+import { unaidedJob } from "./measure-jobs/unaided.ts";
+import type { UnaidedRun } from "../packages/logs/src/unaided.ts";
 type DecisionCounts = Readonly<Record<string, number>>;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -486,6 +497,7 @@ export function measureOptions(argv: readonly string[]) {
       "moved-logs": { type: "string" },
       "totals-job": { type: "boolean", default: true },
       "wait-peer": { type: "boolean", default: true },
+      unaided: { type: "boolean", default: false },
     },
     allowNegative: true,
   });
@@ -697,18 +709,8 @@ async function main(argv: string[]): Promise<number> {
 
   // The selection.
   const split = readSplit(readFileSync(join(tree, "fixtures/holdout/holdout.json"), "utf8"));
-  let keys = logKeys(tree);
-  const named = namedLogs(values);
-  if (named.length) keys = [...new Set(selectLogs(keys, named, split.holdout))];
-  // --several-targets: the fixtures marked severalTargets (never a hold-out: the mark is read from development fixtures only).
-  if (values["several-targets"]) keys = keys.filter((k) => !isHoldout(k) && severalTargetsOf(tree, k));
-  if (values.with.length) {
-    const { loadGameData } = await import("@efsim/data");
-    const ops = loadGameData().operators as Record<string, { name?: string }>;
-    const matches = (op: string) => values.with.some((w) => op === w || op.includes(w) || (ops[op]?.name ?? "").toLowerCase().includes(w.toLowerCase()));
-    keys = keys.filter((k) => teamOf(tree, k).some(matches));
-  }
-  if (values.enemy.length) keys = enemyKeys(keys, values.enemy, isHoldout, (k) => enemyOf(tree, k));
+  const ops = values.with.length ? ((await import("@efsim/data")).loadGameData().operators as Record<string, { name?: string }>) : {};
+  let keys = selectKeys(logKeys(tree), values, treeReaders(tree, split.holdout, (op) => ops[op]?.name ?? ""));
   if (values.changed === "placement") {
     const other = baseTree ?? resolve(ROOT, "scratch/at", git(["rev-parse", "--short=9", "--verify", `${against}^{commit}`]));
     if (!baseTree) atCommit(against, other);
@@ -922,19 +924,11 @@ async function main(argv: string[]): Promise<number> {
   // every such variant's entry from that one check (scripts/measure-jobs/totals.ts). The others replay their own tree.
   const totalsGot = new Map<number, Map<string, EntryAnswer>>();
   {
-    const routed: { vi: number; vtree: string }[] = [];
-    for (const [vi, v] of variants.entries()) {
-      // The reasons variantRoutes reads at queue time (variantRoute; round 66), the verdict on the built trees.
-      let vtree: string | undefined;
-      const route = variantRoute(v, { assume, totalsJob: values["totals-job"], live: values.live }, () => {
-        vtree = variantTree(v.sets, vi, v.patch);
-        const verdict = totalsOnly(tree, vtree);
-        return verdict.ok ? { text: v.text, route: "totals", why: `its change reaches only the totals' rules (${verdict.changed.join(", ")})` } : { text: v.text, route: "own", why: verdict.why };
-      });
-      if (vtree === undefined) continue;
-      say(`measure: variant ${vi + 1} (${v.text}): ${route.route === "totals" ? `${route.why}: its entries from the plain tree's check (a totals job)` : `replayed on its own tree: ${route.why} (scripts/measure-totals.ts)`}`);
-      if (route.route === "totals") routed.push({ vi, vtree });
-    }
+    const { routed, lines } = routeVariants(variants, { assume, totalsJob: values["totals-job"], live: values.live }, (v, vi) => {
+      const vtree = variantTree(v.sets, vi, v.patch);
+      return { tree: vtree, verdict: totalsOnly(tree, vtree) };
+    });
+    for (const l of lines) say(l);
     if (routed.length) {
       for (const r of routed) totalsGot.set(r.vi, new Map());
       const start = performance.now();
@@ -1244,6 +1238,24 @@ async function main(argv: string[]): Promise<number> {
     allLines.push("", ...lines);
   }
   if (readByMode) allLines.push("", ...readVariantLines(ownMoves, keys.filter((k) => !isHoldout(k)).map((k) => idOf(k).replace(/^zmdlogs-/, "").slice(0, 4))));
+  // --unaided (round 68): the development logs' unaided runs at the code and the base, kept for `zmdlogs unaided --kept-from`.
+  if (values.unaided) {
+    const dev = keys.filter((k) => !isHoldout(k));
+    const runsOn = async (t: string, label: string, readings: Readonly<Record<string, string>>) => {
+      const runs = new Map<string, UnaidedSummed>();
+      const start = performance.now();
+      await pool(t, dev.map((key) => ({ ...unaidedJob(key), ...(t !== tree && !existsSync(join(t, "fixtures", key)) ? { fixtures: join(tree, "fixtures") } : {}) })), workers, (a) => {
+        if ("error" in a) throw new Error(`unaided run of ${a.key} (${label}): ${a.error}`);
+        if ("unaided" in a) runs.set(a.key, a.unaided);
+      }, readings, cacheOf(t, readings));
+      say(`measure: unaided runs of ${runs.size} development log(s), ${label}, in ${((performance.now() - start) / 1000).toFixed(0)} s`);
+      return runs;
+    };
+    const sides = [{ label: `the code${at !== undefined ? ` (${short(at)})` : ""}`, runs: await runsOn(tree, "the code", assume), ref: at !== undefined && values.patch === undefined && !values.set.length ? short(at) : undefined }];
+    if (baseTree && values.base) sides.push({ label: `base ${values.base}`, runs: await runsOn(baseTree, `base ${values.base}`, {}), ref: short(values.base) });
+    allLines.push("", ...unaidedMeasureLines(sides));
+    writeFileSync(join(out, "summary.txt"), allLines.join("\n") + "\n");
+  }
   // A run of several sections (a variant's, a split's) ends with their index (round 52, the round-51-holds report point 3).
   const index = summaryIndex(allLines, relative(ROOT, join(out, "summary.txt")));
   if (index.length) allLines.push("", ...index);
@@ -1251,6 +1263,35 @@ async function main(argv: string[]): Promise<number> {
   say("");
   for (const l of allLines) say(l);
   return 0;
+}
+
+/** What unaidedMeasureLines reads of a fight's unaided run (UnaidedRun's totals). */
+export type UnaidedSummed = Pick<UnaidedRun, "several" | "simulated" | "logged">;
+
+/**
+ * measure --unaided's lines (round 68, the round-67-teammates report point 3): per side the fights against one target
+ * (zmdlogs unaided's own summary: the fight's total simulated ÷ logged − 1, mean and mean |·|), the change between the
+ * first two sides on the fights both have, and the command that reads the kept runs. Development logs only (the runs
+ * of hold-outs are never made).
+ */
+export function unaidedMeasureLines(sides: readonly { readonly label: string; readonly runs: ReadonlyMap<string, UnaidedSummed>; readonly ref?: string | undefined }[]): string[] {
+  const pct = (r: UnaidedSummed) => (r.logged.total > 0 ? 100 * (r.simulated.total / r.logged.total - 1) : null);
+  const words = (p: number) => `${p >= 0 ? "+" : "−"}${Math.abs(p).toFixed(1)}%`;
+  const errs = (runs: ReadonlyMap<string, UnaidedSummed>, only?: ReadonlySet<string>) => [...runs].filter(([k, r]) => !r.several && (!only || only.has(k))).map(([, r]) => pct(r)).filter((e): e is number => e !== null);
+  const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+  const out = ["Unaided simulation (zmdlogs unaided's defaults: --holds pauses, short ultimates topped up; development logs only):"];
+  for (const s of sides) {
+    const e = errs(s.runs);
+    const several = [...s.runs.values()].filter((r) => r.several).length;
+    out.push(`  ${s.label}: ${e.length} fights against one target${several ? ` (${several} several-targets left out)` : ""}, the fight's total simulated ÷ logged − 1: mean ${words(mean(e))}, mean |·| ${mean(e.map(Math.abs)).toFixed(1)}%${s.ref ? `; \`zmdlogs unaided --all --kept-from ${s.ref}\` reads these runs, nothing replayed` : ""}`);
+  }
+  const [a, b] = sides;
+  if (a && b) {
+    const both = new Set([...a.runs.keys()].filter((k) => b.runs.has(k)));
+    const [ea, eb] = [errs(a.runs, both), errs(b.runs, both)];
+    out.push(`  on the ${ea.length} fights both have: ${b.label} mean ${words(mean(eb))} → ${a.label} ${words(mean(ea))}`);
+  }
+  return out;
 }
 
 /** A scoreboard group's line in a summary (accuracy.ts GROUP_LABEL's words): its group's short name, or undefined. */
@@ -1346,6 +1387,34 @@ export function extraJobsOf(argv: readonly string[], out?: string, failedOut?: s
   const ruleRuns = values["with-rule-runs"];
   if (ruleRuns !== undefined) jobs.push({ name: "rule-runs", argv: [process.execPath, join(scripts, "with-lock.ts"), "--name", "rule-runs", ...(code !== undefined ? ["--at", code] : []), process.execPath, "scripts/probes/planning/rule-runs.ts", "--base", ruleRuns, "--all", "--zero", "--quiet"] });
   return jobs;
+}
+
+/** The minutes a --with-* job never recorded in the lock's history counts in a measure ticket's estimate (measureTicket). */
+export const WITH_JOB_UNKNOWN_MIN = 10;
+
+/**
+ * The lock ticket a queued measure takes (round 68, the round-66-log-views report point 1: a measure with
+ * `--with-smoke --with-team-ab --with-identity --with-rule-runs` queued as a short job with measure's own ~8 min, held
+ * the side lane 18 min, and an exclusive bench waited for it unannounced): a plain measure a short job (the side lane) by
+ * its label's recorded runs; one whose --with-* jobs run in its ticket (extraJobsOf) a long job in the main lane, its
+ * label naming them (its own history key), and, until that key has runs, its estimate measure's recorded median plus
+ * each job's (testlock.ts commandMs, WITH_JOB_UNKNOWN_MIN for one never recorded), with the line saying so.
+ */
+export function measureTicket(argv: readonly string[], history: readonly Past[]): { readonly kind: "short" | "job"; readonly label: string; readonly expected?: number; readonly lines: readonly string[] } {
+  const label = measureLabel(argv);
+  const extra = extraJobsOf(argv, "<out>");
+  if (!extra.length) return { kind: "short", label, lines: [] };
+  const own = recordedMs(history, `short:${label}`) ?? 8 * 60_000;
+  const parts = extra.map((j) => ({ name: j.name, ms: commandMs(history, j.argv.join(" "))?.ms }));
+  const expected = own + parts.reduce((s, p) => s + (p.ms ?? WITH_JOB_UNKNOWN_MIN * 60_000), 0);
+  const min = (ms: number) => `~${Math.max(1, Math.round(ms / 60_000))} min`;
+  const names = [...new Set(extra.map((j) => j.name))];
+  return {
+    kind: "job",
+    label: `${label} with ${names.join(",")}`,
+    expected,
+    lines: [`measure: ${names.map((n) => `--with-${n}`).join(", ")} run in this measure's ticket: it queues as a long job (the main lane, not the side lane's short jobs), expected ${min(expected)} until its label has recorded runs (measure ${min(own)}${parts.map((p) => ` + ${p.name} ${p.ms !== undefined ? min(p.ms) : `${min(WITH_JOB_UNKNOWN_MIN * 60_000)} (never recorded)`}`).join("")})`],
+  };
 }
 
 /** At most how many logs a measure may name with --logs and run outside the test lock (smallMeasure). */
@@ -1577,6 +1646,30 @@ export function variantWorkLine(argv: readonly string[], plainMs: number | undef
 }
 
 /**
+ * The run's routing of its variants (round 68, the round-66-tests-reach report point 3: main's loop, matched by its
+ * source text before): variantRoute's reasons first (the same as variantRoutes' at queue time), then `build` (a
+ * variant's tree and totalsOnly's verdict on it) for the rest. A variant variantRoute settles without building is
+ * replayed as before (no line here: the variants loop says how); `routed` the variants for the totals job, `lines`
+ * one per built variant.
+ */
+export function routeVariants<V extends Parameters<typeof variantRoute>[0]>(variants: readonly V[], o: Parameters<typeof variantRoute>[1], build: (v: V, vi: number) => { readonly tree: string; readonly verdict: TotalsVerdict }): { routed: { vi: number; vtree: string }[]; lines: string[] } {
+  const routed: { vi: number; vtree: string }[] = [];
+  const lines: string[] = [];
+  for (const [vi, v] of variants.entries()) {
+    let vtree: string | undefined;
+    const route = variantRoute(v, o, () => {
+      const b = build(v, vi);
+      vtree = b.tree;
+      return b.verdict.ok ? { text: v.text, route: "totals", why: `its change reaches only the totals' rules (${b.verdict.changed.join(", ")})` } : { text: v.text, route: "own", why: b.verdict.why };
+    });
+    if (vtree === undefined) continue;
+    lines.push(`measure: variant ${vi + 1} (${v.text}): ${route.route === "totals" ? `${route.why}: its entries from the plain tree's check (a totals job)` : `replayed on its own tree: ${route.why} (scripts/measure-totals.ts)`}`);
+    if (route.route === "totals") routed.push({ vi, vtree });
+  }
+  return { routed, lines };
+}
+
+/**
  * The queue-time cost line of a run's variants (round 64, the backlog-after-round-62 point 2): a replay of every log per
  * variant of its own tree (`own`), at most one per variant of readings (only the logs whose plain run read one), and
  * one between all the variants routed to the totals job (a check per log, each variant's totals from it); `passSeconds`,
@@ -1691,6 +1784,45 @@ export function enemyKeys(keys: readonly string[], wanted: readonly string[], ho
   return keys.filter((k) => holdout(k) || enemyMatches(enemy(k), wanted));
 }
 
+/** What selectKeys reads of a fixture or the game data, each asked only where its option is given. */
+export interface KeyReaders {
+  /** The hold-out split's ids (`--logs` refuses a part of one). */
+  readonly holdoutIds: ReadonlySet<string>;
+  readonly isHoldout: (key: string) => boolean;
+  /** Whether a fixture is marked severalTargets: asked of development logs only. */
+  readonly severalTargets: (key: string) => boolean;
+  /** A fixture's team's operator ids (`--with`: round 9's exception, docs/design/tests.md). */
+  readonly team: (key: string) => readonly string[];
+  /** A fixture's enemy id: asked of development logs only (enemyKeys). */
+  readonly enemy: (key: string) => string;
+  /** An operator id's name, for `--with`'s name match. */
+  readonly operatorName: (op: string) => string;
+}
+
+/**
+ * The logs a run measures (round 68, the round-66-tests-reach report point 3: main's selection, matched by its source
+ * text before): `--logs` (selectLogs), `--several-targets` (development logs only), `--with` (a team's operator, by id or
+ * part of its id or name) and `--enemy` (enemyKeys: every hold-out unread), applied in that order to `keys`.
+ */
+export function selectKeys(keys: readonly string[], values: { readonly logs: readonly string[]; readonly "variants-read-by"?: readonly string[]; readonly "several-targets"?: boolean; readonly with: readonly string[]; readonly enemy: readonly string[] }, r: KeyReaders): string[] {
+  let out = [...keys];
+  const named = namedLogs(values);
+  if (named.length) out = [...new Set(selectLogs(out, named, r.holdoutIds))];
+  // --several-targets: the fixtures marked severalTargets (never a hold-out: the mark is read from development fixtures only).
+  if (values["several-targets"]) out = out.filter((k) => !r.isHoldout(k) && r.severalTargets(k));
+  if (values.with.length) {
+    const matches = (op: string) => values.with.some((w) => op === w || op.includes(w) || r.operatorName(op).toLowerCase().includes(w.toLowerCase()));
+    out = out.filter((k) => r.team(k).some(matches));
+  }
+  if (values.enemy.length) out = enemyKeys(out, values.enemy, r.isHoldout, r.enemy);
+  return out;
+}
+
+/** selectKeys' readers over a tree's fixtures (`names`: the operators' names, for `--with`). */
+function treeReaders(tree: string, holdoutIds: ReadonlySet<string>, names: (op: string) => string = () => ""): KeyReaders {
+  return { holdoutIds, isHoldout, severalTargets: (k) => severalTargetsOf(tree, k), team: (k) => teamOf(tree, k), enemy: (k) => enemyOf(tree, k), operatorName: names };
+}
+
 /** Whether an enemy id matches one of `wanted` (an id or part of one). */
 export function enemyMatches(id: string, wanted: readonly string[]): boolean {
   return id !== "" && wanted.some((w) => id === w || id.includes(w));
@@ -1741,9 +1873,8 @@ function cachePlan(argv: readonly string[]) {
     base = defaultReference(ref, writer, writer.changed ? mainBase(ref, writer.commit) : null).base;
   }
   const split = readSplit(readFileSync(join(ROOT, "fixtures/holdout/holdout.json"), "utf8"));
-  let keys = logKeys(ROOT);
-  if (namedLogs(values).length) keys = [...new Set(selectLogs(keys, namedLogs(values), split.holdout))];
-  if (values["several-targets"]) keys = keys.filter((k) => !isHoldout(k) && severalTargetsOf(ROOT, k));
+  // --with and --enemy are left out: the callers refuse them or price the whole selection.
+  const keys = selectKeys(logKeys(ROOT), { ...values, with: [], enemy: [] }, treeReaders(ROOT, split.holdout));
   const assume = parseReadings(values.assume);
   const codeSha = sha(code);
   const codeBlobs = commitBlobs(codeSha, ["fixtures"]);
@@ -1787,6 +1918,11 @@ export function keptMeasure(argv: readonly string[]): string | null {
   };
   look(codeCache, entries);
   if (baseCache) look(baseCache, entries);
+  if (values.unaided) {
+    const dev = keys.filter((k) => !isHoldout(k)).map((k) => unaidedJob(k));
+    look(codeCache, dev);
+    if (baseCache) look(baseCache, dev);
+  }
   if (values.negative) look(codeCache, keys.filter((k) => !k.includes("/")).map((key): MeasureJob => ({ key, what: "negative", factors: NEGATIVE_FACTORS })), NEGATIVE_FACTORS.length);
   if (values.hits && baseCache) {
     if (found < jobs) return null;
@@ -1813,7 +1949,10 @@ export function cacheCoverageLine(argv: readonly string[]): string[] {
   const count = (cache: AnswerCache) => plan.entries.filter((j) => cache.has(j)).length;
   const sides = [`${count(plan.codeCache)} of ${plan.keys.length} at the code (${git(["rev-parse", "--short=9", plan.code]).trim()})`, ...(plan.baseCache ? [`${count(plan.baseCache)} of ${plan.keys.length} at base ${plan.base}`] : [])];
   const extra = [...(plan.values.hits ? ["--hits' rows are a second pass over the moved development logs"] : []), ...(plan.values.variant.length || has("variant-patch") || has("variants-read-by") ? ["the variants' own runs not counted"] : [])];
-  return [`measure: the answer cache holds ${sides.join(" and ")} of the plain entries${extra.length ? ` (${extra.join("; ")})` : ""}`];
+  // Round 68 (the round-66-engine report point 4: the round's base had no kept measure, so a first full measure
+  // replayed both sides): a base side short of every log says what keeps it for the next measure against it.
+  const baseShort = plan.baseCache && plan.base !== undefined && count(plan.baseCache) < plan.keys.length ? [`measure: base ${plan.base} isn't measured whole yet: this run keeps it; a measure of it alone (\`npm run measure -- --at ${plan.base}\`, the lead's round start) serves every later one (\`node scripts/answer-cache.ts --count --at ${plan.base}\` counts it)`] : [];
+  return [`measure: the answer cache holds ${sides.join(" and ")} of the plain entries${extra.length ? ` (${extra.join("; ")})` : ""}`, ...baseShort];
 }
 
 /**
@@ -3857,7 +3996,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     } else {
       // A long queue: the narrower form said while waiting is still a choice (narrowerLines).
       try {
-        const est = queueEstimate("short", measureLabel(args));
+        const ticket = measureTicket(args, lockHistory());
+        for (const l of ticket.lines) process.stderr.write(l + "\n");
+        const est = queueEstimate(ticket.kind, ticket.label, Date.now(), ticket.expected);
         // The variants' routes as the run will decide them (variantRoutes), for the estimates' lines.
         let routes: VariantRoute[] = [];
         try {
@@ -3893,7 +4034,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
     const queued = [process.execPath, fileURLToPath(import.meta.url), ...args];
     const sha = (ref: string) => spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" }).stdout?.trim() || null;
-    void runLockedAsync(queued, { kind: "short", who: "measure", done: "measure", label: measureLabel(args), answers: ownTicketAnswers(queued.join(" "), sha) }).then((c) => (process.exitCode = c));
+    const ticket = measureTicket(args, lockHistory());
+    void runLockedAsync(queued, { kind: ticket.kind, who: "measure", done: "measure", label: ticket.label, ...(ticket.expected !== undefined ? { expected: ticket.expected } : {}), answers: ownTicketAnswers(queued.join(" "), sha) }).then((c) => (process.exitCode = c));
   } else {
     startRun("measure", argv.join(" "));
     main(argv).then(

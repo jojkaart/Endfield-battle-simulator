@@ -4,9 +4,46 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 359 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 360 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-09: Round 68 C: measure, the lock and kept records
+
+Goal: agent C of friction round 68 (base 72f4768), ten points on measure, the test lock and
+measure's kept records. A tooling round: no scoreboard number moves.
+
+Done:
+
+- A measure job kind `unaided` (scripts/measure-jobs/unaided.ts, JOB_FORMATS `unaided: 1`):
+  `npm run measure -- --unaided` runs `zmdlogs unaided`'s defaults on every development log at
+  the code and the base, kept in the answer cache, and prints each side's mean error;
+  `zmdlogs unaided --kept-from <ref>` reads them with nothing replayed (the check's bias from
+  that commit's records too), and without it reads this code's kept runs and replays the rest.
+  At 72f4768: 94 fights, mean −24.2%, mean |·| 26.0% (the round-67 number), in 206 s of
+  workers; the view then takes seconds. identity.ts `--worker` runs the kind.
+- measure with `--with-*` jobs queues as a long job whose estimate adds the jobs' recorded runs
+  (measureTicket); the exclusive wait's status line was already round 66's (1e29c1b).
+- measure.ts main's selection is `selectKeys` (readers passed in; main and cachePlan) and its
+  variant routing `routeVariants`: holdout-blindness and measure.test call them instead of
+  matching main's source text.
+- testlock.ts's queue model moved to scripts/lockqueue.ts (split-module `--reexport`: no importer
+  changed; testlock re-exports the names until the lead drops it after the merge). Its jobLabel's
+  local `main` had to be renamed first: split-module read it as the module's `main`.
+- `node scripts/answer-cache.ts --count --at <ref>`: a commit's kept plain entries and unaided
+  runs; measure's cache line says when the base isn't measured whole yet.
+- Kept record kinds are declared once (measuredrecords.ts RECORD_VIEW_MODULES); keptLine's
+  `rest` ("replayed" or "left out"); a record's unit and size budget (frames, exact values,
+  RECORD_BYTES_BUDGET 100 kB median) and `node scripts/measured-records.ts --sizes` (at 72f4768
+  the medians run from 1.7 kB, resources, to 77 kB, damageSides).
+- The lock's docs: EFSIM_TEST_LOCK_FILE and that a locked command loads only after its wait.
+- bench ends with a `to quote:` line; rules.md says speed sections quote it.
+- A locked zmdlogs view's rerun ends with `EFSIM-DONE zmdlogs-<view> pass|fail` for runstate wait.
+
+Problems: the container restarted mid-round and killed the base measure; run again, it read
+the plain entries from the answer cache and only the unaided runs cost time. The bash guard
+judges by main's copy, so `zmdlogs unaided --all --kept-from` is refused in the foreground
+until this branch merges (the worktree's copy says ok).
 
 ## 2026-12-09: Round 68 E: friction tools, lead files and the waiting rule
 
@@ -417,36 +454,3 @@ Done:
 Decisions: the bench's computed sum is declared (the label's history would otherwise win over it,
 as every with-lock `--expect` silently did); the side-lane wait happens in the waiter before the
 flock chain, so the start is known without wrapping the command.
-
-## 2026-12-08: Round 66 agent E: the friction tools
-
-Goal: friction round 66's agent E, base 62742bc: friction.ts, the friction docs, lead-files, split-module and the
-journal script, ten points from round 64's reports (docs/friction/README.md's process).
-
-Done:
-- split-module.ts copied the original's import block as one slice, so a statement between two imports (measure.ts's
-  `type DecisionCounts`) went into the new file and was declared twice in the original; reproduced on measure.ts at
-  2ee7e30^. The block is now the import declarations alone, and a plan whose file would declare a name more often
-  than the original is refused, naming it.
-- docs/lead-families.json's shape (JSON.stringify with two spaces and a newline, which withFamilyMembers rewrites
-  whole) is in its `about` and tested.
-- `lead-files --record kept[:<kind>]`: a kept record kind's files (RECORD_VIEWS, the CLI's RECORD_MODULES,
-  recordsOf and the entry job, WORKER_FILES), the views reading kept records as examples outside the brief's line.
-  Two header lines in measuredrecords.ts (agent C's file) pointing to it were reverted: a comment there reaches the
-  pending logs' check's closure, so the branch's snapshots:update and premerge would have run the logs suite.
-- `journal.ts new "Title" --print-path` prints the path and first line and writes nothing. The refusal of
-  `npm run journal:new` in round 64 wasn't the guard's (`bash-guard.ts --check` passes it, and it ran in this
-  session): that session's permission check refused it; the CLAUDE.md line is proposed in
-  docs/for-the-lead/round-66-e.md.
-- friction.ts: `summary` drafts the whole summary (reports read, every point to group, what changed, a checks line
-  per agent, what's left from `--backlog`); `move-links` names the links the reports' move breaks; a `…-friction.md`
-  report is named by its short slug too, so "the round-64-paperwork report point 2" counts for outcomes (every
-  commit of this round naming round 64's reports would otherwise have been missed).
-- docs/friction/README.md step 5: the brief's final checks per agent, the files the paperwork writes (the
-  friction-done README never edited), the roadmap line in the move's commit, the premerge result in the hand-back
-  rather than the journal; a suggested command is tried before it goes into a report.
-
-Checks: the touched test files; the final snapshots:update and premerge are in the hand-back.
-
-Left: the round-64-log-views point 2's single declaration of each kind's module and measuredRecords' `rest` option
-(agent C's files).

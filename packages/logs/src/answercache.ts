@@ -43,7 +43,7 @@ export const ANSWER_FORMAT = 1;
  * Each job kind's own format (MeasureJob.what): bumped when only that kind's answer is computed differently. A kind at
  * 1 keys as it did before the field existed (cacheAt's jobKey), so adding a kind here invalidates nothing.
  */
-export const JOB_FORMATS: Readonly<Record<string, number>> = { entry: 1, placement: 1, negative: 1, identity: 2, data: 1, "data-parts": 1, totals: 1 };
+export const JOB_FORMATS: Readonly<Record<string, number>> = { entry: 1, placement: 1, negative: 1, identity: 2, data: 1, "data-parts": 1, totals: 1, unaided: 1 };
 
 /** Code keys kept (the most recently used first). */
 export const CACHE_KEEP = 24;
