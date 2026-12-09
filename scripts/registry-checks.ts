@@ -156,6 +156,14 @@ export const REGISTRY_CHECKS: readonly RegistryCheck[] = [
     test: "tests/measure-importers.test.ts",
     names: ".",
   },
+  // Round 68 (the round-66-tests-reach report point 3): every script's git listing over the tree spreads the
+  // hold-out pathspecs (scripts/holdout-paths.ts unexcludedGitLines).
+  {
+    files: ["scripts/"],
+    test: "tests/holdout-paths.test.ts",
+    names: ".",
+    scan: true,
+  },
   {
     files: ["packages/cli/src/commands/zmdlogs/"],
     test: "tests/zmdlogs-move.test.ts",

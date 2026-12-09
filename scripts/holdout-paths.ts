@@ -15,3 +15,27 @@ export const HOLDOUT_PATHSPECS: readonly string[] = HOLDOUT_PATHS.map((p) => `:!
 
 /** HOLDOUT_PATHSPECS as a shell argument tail, for a message that tells an agent how to run such a command. */
 export const HOLDOUT_EXCLUDE_ARG = `-- . ${HOLDOUT_PATHSPECS.map((p) => `'${p}'`).join(" ")}`;
+
+/** A git subcommand's argument array whose output names files: grep, status, diff, log, ls-files, show. */
+const LISTING_CALL = /\[\s*"(?:grep|status|diff|log|ls-files|show)"/;
+
+/**
+ * The lines of a script's text (1-based numbers) that run a listing git command over the whole tree without the
+ * hold-out exclusions: an argument array starting with grep, status, diff, log, ls-files or show whose `--` is followed
+ * by "." (or by the spread of a constant of the same file whose array starts with "."), and that spreads neither
+ * HOLDOUT_PATHSPECS nor a constant of the file spreading it. One line at a time: a call written over several lines
+ * isn't read (tests/holdout-paths.test.ts runs it over scripts/).
+ */
+export function unexcludedGitLines(text: string): { readonly line: number; readonly text: string }[] {
+  const lines = text.split("\n");
+  const defOf = (name: string) => lines.find((l) => new RegExp(`\\bconst ${name}\\b[^=]*=`).test(l)) ?? "";
+  const spreads = (l: string) => [...l.matchAll(/\.\.\.([A-Z][A-Z0-9_]*)/g)].map((m) => m[1] as string);
+  const excludes = (l: string): boolean => l.includes("...HOLDOUT_PATHSPECS") || spreads(l).some((n) => n !== "HOLDOUT_PATHSPECS" && defOf(n).includes("...HOLDOUT_PATHSPECS"));
+  const out: { line: number; text: string }[] = [];
+  lines.forEach((l, i) => {
+    if (/^\s*(\/\/|\*)/.test(l) || !LISTING_CALL.test(l)) return;
+    const overDot = /"--",\s*"\."/.test(l) || [...l.matchAll(/"--",\s*\.\.\.([A-Z][A-Z0-9_]*)/g)].some((m) => /=\s*\[\s*"\."/.test(defOf(m[1] as string)));
+    if (overDot && !excludes(l)) out.push({ line: i + 1, text: l.trim() });
+  });
+  return out;
+}
