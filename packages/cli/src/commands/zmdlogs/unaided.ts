@@ -3,7 +3,7 @@
 // engine's; per fight the presses its gates held or dropped and the damage against the log's, over several fights per
 // operator beside the log check's own bias (measure's kept bias records, nothing replayed for them).
 
-import { biasPct, devFixtures, forcedTeammateCounts, keptElsewhere, logBuffReplay, teammateSteps, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedRun, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
+import { biasPct, devFixtures, forcedTeammateCounts, keptElsewhere, logBuffReplay, operatorNamed, teammateSteps, unaidedWindowLines, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedRun, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
 import { measuredRecords } from "../../measured.ts";
 import { subcommand } from "./subcommand.ts";
 
@@ -41,7 +41,13 @@ export default subcommand({
                                           and hit (s, value), the zones and the modifiers only one side has (or at
                                           another value), then the modifiers by how many hits each side lacks them
                                           at (--json: a record each, UnaidedHitRow)
-                [--holds <h>[,<h>…]]      The log's clock holds the simulation applies: none; pauses (the default:
+                [--windows <op>]          One fixture: the operator's combo windows in the simulation (the openings
+                                          its states showed at the presses), and per combo a window or the queue
+                                          held or dropped: its fate, the log check's window (stretch, the opening
+                                          it read), the simulation's window at its frame, and the check's opener
+                                          followed back in the simulation, press by press (--json: a record each,
+                                          UnaidedWindowCombo)
+                [--holds <h>[,<h>…]]    The log's clock holds the simulation applies: none; pauses (the default:
                                           the fixture's whole-game pauses, every clock held); hidden (the pauses and
                                           the log check's hidden holds on the world's clock, engine assumption
                                           hidden-holds' placement: a simulation makes none). Several: every fight
@@ -59,6 +65,8 @@ export default subcommand({
     strict: { type: "boolean", default: false },
     holds: { type: "string" },
     hits: { type: "boolean", default: false },
+    // As `zmdlogs replay --windows` declares it (one name, the options are parsed together); this view takes one.
+    windows: { type: "string", multiple: true, default: [] },
     from: { type: "string" },
     to: { type: "string" },
   },
@@ -83,6 +91,17 @@ export default subcommand({
       progress(`unaided --hits: ${one.short}`);
       const rows = unaidedHitRows(data(), one.short, one.fx, { ...(Object.keys(assume).length ? { assume } : {}), operators, ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}), topUp: !values.strict, holds });
       return values.json ? rows.map((r) => JSON.stringify(r)).join("\n") : unaidedHitLines(data(), rows).join("\n");
+    }
+    // Round 68 (the round-67-combo-windows report point 2): why the simulation itself shut a window, one fight.
+    const windows = values.windows as string[];
+    if (windows.length) {
+      const one = logs[0];
+      if (logs.length !== 1 || !one || selection.all || windows.length > 1) throw new Error("zmdlogs unaided --windows takes one fixture and one operator (an id such as 3f78; --windows Liino)");
+      const watch = operatorNamed(data(), windows[0] as string);
+      if (!one.fx.team.some((b) => b.operator === watch)) throw new Error(`zmdlogs unaided --windows: ${windows[0]} isn't in ${one.short}'s team`);
+      progress(`unaided --windows: ${one.short}`);
+      const run = unaidedRun(data(), one.short, one.fx, { ...(Object.keys(assume).length ? { assume } : {}), topUp: !values.strict, holds, watch });
+      return values.json ? (run.windows?.combos ?? []).map((c) => JSON.stringify(c)).join("\n") : unaidedWindowLines(data(), run).join("\n");
     }
     if (holdsList.length > 1) {
       // Round 67: every fight under each hold choice, one replay each, the per-operator errors side by side.
