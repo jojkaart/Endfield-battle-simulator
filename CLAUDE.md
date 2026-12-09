@@ -895,7 +895,11 @@ the default tops up; `--hits` on one fixture (`--operator`, `--from s
 zones and modifiers only one side has, then the modifiers by how many
 hits each side lacks; round 65: −35% a fight where the check's bias is
 within ±2.3%, docs/open-problems.md "The unaided simulation of the
-logs"); which view
+logs"; round 67: −23%, with the replay's pre-fight presses made at frame
+0, a window only an enemy's attack opens forced at its logged combo,
+and a combo the icon queue holds behind an older icon pressed after
+that icon's press; UnaidedPress.opener `forced`, `ahead` or `none` is
+the window neither side opens, a forced reaction's words aren't); which view
 answers a question: `zmdlogs which "<question>"` (the views, scripts/
 and scripts/probes/); `zmdlogs events
 <regex> [fixture…] [--gap ms] [--listed <re>]` (a logged event's hits
