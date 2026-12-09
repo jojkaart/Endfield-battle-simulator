@@ -1905,7 +1905,10 @@ export function cacheCoverageLine(argv: readonly string[]): string[] {
   const count = (cache: AnswerCache) => plan.entries.filter((j) => cache.has(j)).length;
   const sides = [`${count(plan.codeCache)} of ${plan.keys.length} at the code (${git(["rev-parse", "--short=9", plan.code]).trim()})`, ...(plan.baseCache ? [`${count(plan.baseCache)} of ${plan.keys.length} at base ${plan.base}`] : [])];
   const extra = [...(plan.values.hits ? ["--hits' rows are a second pass over the moved development logs"] : []), ...(plan.values.variant.length || has("variant-patch") || has("variants-read-by") ? ["the variants' own runs not counted"] : [])];
-  return [`measure: the answer cache holds ${sides.join(" and ")} of the plain entries${extra.length ? ` (${extra.join("; ")})` : ""}`];
+  // Round 68 (the round-66-engine report point 4: the round's base had no kept measure, so a first full measure
+  // replayed both sides): a base side short of every log says what keeps it for the next measure against it.
+  const baseShort = plan.baseCache && plan.base !== undefined && count(plan.baseCache) < plan.keys.length ? [`measure: base ${plan.base} isn't measured whole yet: this run keeps it; a measure of it alone (\`npm run measure -- --at ${plan.base}\`, the lead's round start) serves every later one (\`node scripts/answer-cache.ts --count --at ${plan.base}\` counts it)`] : [];
+  return [`measure: the answer cache holds ${sides.join(" and ")} of the plain entries${extra.length ? ` (${extra.join("; ")})` : ""}`, ...baseShort];
 }
 
 /**
