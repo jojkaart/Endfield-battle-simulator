@@ -33,6 +33,16 @@ describe("lead-files' rule kinds", () => {
     expect(kindsFor(["entwined", "0c14"], kinds)).toEqual([]);
     expect(kindsFor(["a status's own hit"]).map((k) => `${k.file} ${k.declaration}`)).toContain("packages/engine/src/status.ts OWN_HIT_SEES");
   });
+
+  it("names the engine's press-order homes for a lead about the unaided simulation (round 68)", () => {
+    // The round-67-world-hold report point 4: Typhoeus's unaided loss sat in timing.ts windowsAhead, which no earlier
+    // unaided commit touched, so neither brief named its owner.
+    const homes = (term: string) => kindsFor([term]).map((k) => `${k.file} ${k.declaration}`);
+    for (const term of ["unaided", "why is the unaided simulation short", "combo order"]) {
+      expect(homes(term), term).toContain("packages/engine/src/timeline/timing.ts windowsAhead");
+    }
+    expect(homes("unaided")).toEqual(expect.arrayContaining(["packages/engine/src/timeline/timing.ts gatesFrom", "packages/engine/src/timeline/buttons.ts attackInputSkill"]));
+  });
 });
 
 // Round 52 (the round-50-views-records report point 1): an engine record's path, each step found by its declaration.

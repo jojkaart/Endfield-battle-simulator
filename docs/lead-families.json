@@ -270,7 +270,10 @@
         "combo-queue",
         "older icon",
         "icon order",
-        "windowsAhead"
+        "windowsAhead",
+        "combo order",
+        "press order",
+        "unaided"
       ],
       "file": "packages/engine/src/timeline/timing.ts",
       "declaration": "windowsAhead"
@@ -284,6 +287,32 @@
       ],
       "file": "packages/engine/src/timeline/timing.ts",
       "declaration": "comboRank"
+    },
+    {
+      "kind": "a press's start gates: when a simulation's press can start (startsNow's limit, the unaided simulation's presses)",
+      "words": [
+        "start gate",
+        "gatesFrom",
+        "earliest start",
+        "simulation's press",
+        "press a simulation",
+        "unaided"
+      ],
+      "file": "packages/engine/src/timeline/timing.ts",
+      "declaration": "gatesFrom"
+    },
+    {
+      "kind": "the step the basic-attack input casts (the search's filler, the unaided check)",
+      "words": [
+        "attackInputSkill",
+        "basic attack",
+        "basic-attack",
+        "attack input",
+        "filler",
+        "unaided"
+      ],
+      "file": "packages/engine/src/timeline/buttons.ts",
+      "declaration": "attackInputSkill"
     },
     {
       "kind": "the event types a trigger's `on` can match",
