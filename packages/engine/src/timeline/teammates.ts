@@ -5,7 +5,7 @@
 import { activeAt } from "../buffs.ts";
 import type { PendingAuto, TimelineContext, TimelineScenario, TimelineState } from "./state.ts";
 import { timingOf } from "./context.ts";
-import { exclusiveUntil, ownHitsLanded } from "./timing.ts";
+import { enhancedBasic, exclusiveUntil, ownHitsLanded } from "./timing.ts";
 import { runTriggers } from "./actions.ts";
 import { castSkill } from "./casting.ts";
 import { schedule } from "./schedule.ts";
@@ -64,10 +64,17 @@ export function teammateStart(operator: string, frame: number): PendingAuto {
   return { kind: "auto", frame, clock: { operator }, operator, step: frame === 0 ? "opening" : "start" };
 }
 
-/** The chain's first step: what a buff maps the basic-attack input to, else the operator's attack 1. */
+/**
+ * The chain's first step: what a buff maps the basic-attack input to, else the enhanced basic attack the input casts
+ * then (timing.ts enhancedBasic: Yvonne's ultimate chain while ult_state lasts, Zhuang Fangyi's in Empyrean, Typhoeus's
+ * aerial attacks while floating, where attack 1's kit `available` refuses it and castSkill doesn't judge it; round 69 D),
+ * else the operator's attack 1.
+ */
 function chainHead(ctx: TimelineContext, st: TimelineState, operator: string, frame: number): string | undefined {
   const mapped = st.buffs.find((b) => b.basicAttack !== undefined && b.owner === operator && b.cast === undefined && activeAt(b, frame))?.basicAttack;
   if (mapped) return mapped;
+  const enhanced = enhancedBasic(ctx, st, operator, frame);
+  if (enhanced) return enhanced;
   const heads = (ctx.kits.get(operator)?.skills ?? []).filter((s) => s.kind === "basic" && !s.chainStep && !s.followUpOnly && timingOf(ctx, s.skillId).specification === 1);
   return (heads.find((s) => s.skillId === `${operator}_attack1`) ?? heads[0])?.skillId;
 }
