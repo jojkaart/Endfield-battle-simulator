@@ -149,6 +149,47 @@ export function reportNames(report: string): string[] {
   return m ? [file, `backlog after round ${m[1]}`] : [file];
 }
 
+/**
+ * The point numbers of a From entry's text after "point(s)", each with its parenthesis when one follows it (the part
+ * carried), a parenthesis by itself skipped with the numbers inside it; a parenthesis ends at its balancing `)`, so a
+ * part naming a sub-part ("(the part carried: (a), the README's line)") is whole (round 68, the round-66-paperwork
+ * report point 1: `[^)]*` cut it at "(a").
+ */
+export function numberedParts(s: string): { readonly n: number; readonly part?: string }[] {
+  const out: { n: number; part?: string }[] = [];
+  const close = (at: number) => {
+    let depth = 0;
+    for (let j = at; j < s.length; j++) {
+      if (s[j] === "(") depth++;
+      else if (s[j] === ")" && --depth === 0) return j + 1;
+    }
+    return s.length;
+  };
+  for (let i = 0; i < s.length; ) {
+    if (s[i] === "(") {
+      i = close(i);
+      continue;
+    }
+    if (!/\d/.test(s[i] as string)) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < s.length && /\d/.test(s[j] as string)) j++;
+    let k = j;
+    while (k < s.length && /\s/.test(s[k] as string)) k++;
+    if (s[k] === "(") {
+      const end = close(k);
+      out.push({ n: Number(s.slice(i, j)), part: s.slice(k + 1, s[end - 1] === ")" ? end - 1 : end) });
+      i = end;
+    } else {
+      out.push({ n: Number(s.slice(i, j)) });
+      i = j;
+    }
+  }
+  return out;
+}
+
 export function carriedFrom(backlog: string, report: string): Map<number, Carried[]> {
   const out = new Map<number, Carried[]>();
   const names = reportNames(report);
@@ -166,11 +207,9 @@ export function carriedFrom(backlog: string, report: string): Map<number, Carrie
       const m = /^,?\s+points?\s+(.*)$/s.exec(part.slice(at + name.length));
       if (!m) continue;
       // A number with its parenthesis (the part carried), or a parenthesis alone (skipped, its numbers too).
-      for (const x of (m[1] as string).matchAll(/(\d+)(?:\s*\(([^)]*)\))?|\([^)]*\)/g)) {
-        if (x[1] === undefined) continue;
-        const n = Number(x[1]);
-        const words = x[2]?.trim();
-        out.set(n, [...(out.get(n) ?? []), words !== undefined ? { k: p.n, part: words, ...(WHOLE.test(words) ? { whole: true as const } : {}) } : { k: p.n }]);
+      for (const x of numberedParts(m[1] as string)) {
+        const words = x.part?.trim();
+        out.set(x.n, [...(out.get(x.n) ?? []), words !== undefined ? { k: p.n, part: words, ...(WHOLE.test(words) ? { whole: true as const } : {}) } : { k: p.n }]);
       }
     }
   }
@@ -772,9 +811,10 @@ export function fromFlags(text: string, wanted: readonly number[]): string[] {
     for (const part of line.split(";").map((x) => x.trim()).filter(Boolean)) {
       if (/(?:^|[\s(])docs\/friction\/[\w.-]+\.md/.test(part)) out.push(`point ${p.n}: "${part}" names a report under docs/friction/, which moves to docs/friction-done/ this round: write its file name alone (outcomes matches the name)`);
       const at = /\bpoints?\s+\d/.exec(part);
-      for (const m of at ? part.slice(at.index).matchAll(/(\d+)\s*\(([^)]*)\)/g) : []) {
-        const words = (m[2] as string).trim();
-        if (!WHOLE.test(words) && HISTORY.test(words)) out.push(`point ${p.n}: "(${words})" after point ${m[1]} reads as history, yet outcomes takes a parenthesis as the part carried ("done but ${words} …"): drop it, or write the part ("(its count)") or "(carried whole: …)"`);
+      for (const m of at ? numberedParts(part.slice(at.index)) : []) {
+        if (m.part === undefined) continue;
+        const words = m.part.trim();
+        if (!WHOLE.test(words) && HISTORY.test(words)) out.push(`point ${p.n}: "(${words})" after point ${m.n} reads as history, yet outcomes takes a parenthesis as the part carried ("done but ${words} …"): drop it, or write the part ("(its count)") or "(carried whole: …)"`);
       }
     }
   }
@@ -928,6 +968,10 @@ function main(argv: readonly string[]): number {
     const backlog = values.backlog !== undefined ? readFileSync(values.backlog, "utf8") : undefined;
     const log = values.commits !== undefined ? commitLog(values.commits, agentMap(values.agents)) : undefined;
     if (log === undefined && values.agents !== undefined) throw new Error("--agents goes with --commits");
+    // Round 68 (the round-66-paperwork report point 1): the new backlog's hand-written points' From lines too, not only
+    // those `carry` carried.
+    const flags = backlog !== undefined ? fromFlags(backlog, points(backlog).map((p) => p.n)) : [];
+    if (flags.length) process.stderr.write(`From lines of ${values.backlog} outcomes may misread (fix them, then run outcomes again):\n${flags.map((f) => `  ${f}\n`).join("")}\n`);
     for (const f of rest) {
       const carried = backlog !== undefined ? { name: basename(values.backlog as string), carried: carriedFrom(backlog, f) } : undefined;
       process.stdout.write(`${f}:\n\n${outcomeSkeleton(readFileSync(f, "utf8"), Number.isFinite(round) ? round : 0, carried, log ? commitRowsNaming(f, log) : undefined)}\n\n`);

@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { agentMap, agentOrder, agentsOf, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, fromFlags, isPaperwork, mergeAgent, movedLinks, reportSlug, subjectOf, summaryDraft, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
+import { agentMap, agentOrder, agentsOf, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, fromFlags, isPaperwork, mergeAgent, movedLinks, numberedParts, reportSlug, subjectOf, summaryDraft, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
 
 const report = ["# A report (2026-11-23)", "", "Task: x.", "", "## 1. First thing.", "", "- **What happened:** a.", "- **From:** round 4.", "", "## 2. Second", "- **What happened:** b.", "", "## What worked well", "", "Fine."].join("\n");
 
@@ -52,6 +52,14 @@ describe("friction.ts outcomes --backlog (round 10's own report point 2)", () =>
     expect([...carriedFrom("## 1. A\n- **From:** docs/friction-done/2026-11-26-backlog-after-round-14.md, point 1.", "docs/friction/2026-11-26-backlog-after-round-14.md")]).toEqual([[1, [{ k: 1 }]]]);
     // A backlog by the label carry writes for it, "backlog after round N" (round 19, round 18's own report point 2).
     expect([...carriedFrom("## 2. B\n- **From:** docs/friction-done/2026-11-27-away-statuses.md point 2; backlog after round 17, point 1.", "docs/friction/2026-11-27-backlog-after-round-17.md")]).toEqual([[1, [{ k: 2 }]]]);
+  });
+
+  // Round 68 (the round-66-paperwork report point 1): "(the part carried: (a), …)" was cut at its first inner ")".
+  it("reads a From parenthesis to its balancing parenthesis", () => {
+    expect(numberedParts("point 1 (the part carried: (a), the friction README's line), 3 and (round 4) 5")).toEqual([{ n: 1, part: "the part carried: (a), the friction README's line" }, { n: 3 }, { n: 5 }]);
+    const backlog = "## 3. C\n- **From:** 2026-12-08-x-friction.md point 3 (the part carried: option (c), a test registering itself).";
+    expect([...carriedFrom(backlog, "docs/friction/2026-12-08-x-friction.md")]).toEqual([[3, [{ k: 3, part: "the part carried: option (c), a test registering itself" }]]]);
+    expect(fromFlags("## 1. A\n- **From:** x.md point 2 (round 58's findings (above)).", [1])).toEqual([`point 1: "(round 58's findings (above))" after point 2 reads as history, yet outcomes takes a parenthesis as the part carried ("done but round 58's findings (above) …"): drop it, or write the part ("(its count)") or "(carried whole: …)"`]);
   });
 
   // Round 30 (round 29's own report point 3): the commits whose messages name a report's points fill its outcomes.
