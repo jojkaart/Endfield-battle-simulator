@@ -4,9 +4,45 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 358 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 359 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-09: Round 68 B: readings by value, a scenario's clock holds, test helpers, the data cache
+
+Friction round 68, agent B (base 72f4768): seven points of round 66's engine report and round 67's teammates and
+world-hold reports, all behaviour-preserving.
+
+- **Numeric readings** (the round-67-teammates report point 1): EngineAssumption.numeric `{unit, min, max, what}`;
+  assumptions.ts isReading checks a reading (createContext, the CLI's parseAssume), readingFrames gives the reader
+  the number on the reading engineReading returned (so tests/assumption-readers.test.ts still traces it).
+  teammate-pause (0–12 s) and teammate-start (0–10 s) take it: `--assume teammate-pause=5.2s` with no registry
+  edit. Every named teammate-pause reading parses to the frames it had, so no default moved. measure.ts and
+  measure-worker.ts (agent C's) still check named readings only: held back as
+  docs/tried/2026-12-09-numeric-readings-in-measure.diff.
+- **TimelineScenario.clockHolds** (the round-67-world-hold report point 2): `{frame, frames, clocks: "all" |
+  "world"}`, applied by advance.ts advanceHeld once an advance reaches a hold's frame (after what is due there,
+  before a press there), so earliestStart's look-ahead and the rule driver see it; wake.ts marks the next hold. A
+  scenario field, no state field (a state has applied every hold up to its frame), so no STATE_KEY rule. The test
+  checks it against the unaided run's manual pauseHold / holdWorld stepping. The unaided run's switch to it
+  (unaided.ts runHolds, stepTo) is agent A's, after this is on main: A's file was being rewritten beside me.
+- **Tests**: tests/helpers/state.ts cloneState (structuredClone loses a HitLog's prototype) and the landings'
+  readers re-exported; playRotation `{ teammates: "off" }` (kit-pogranichnik's Breach test reads its own hits);
+  tests/repair.test.ts builds its readings lines from the registry.
+- **The game-data cache** (the round-66-engine report point 3): cache.ts strips comments before its import scans; a
+  failed trace carries `untraced` (the file and import that ended it), is an input of its own, and the rebuild's
+  line names it.
+- **Views**: `zmdlogs gates --by skill` and `combo-order.ts --by skill` (gatesview.ts skillOrders: Typhoeus's
+  aerial combo 35 presses, 13 with an older icon up, her ground one 26 and 3, at the base's kept rows);
+  teammate-steps.ts `--rows` / `--from` (the tables again from a rows file, byte-identical to the run's).
+
+Decisions: the clock holds run in advance itself rather than as a scheduled item, so no Scheduled kind, IN_FRAME
+rank or key rule; the loop is named advanceHeld and the old loop keeps the name advanceFrom, which
+readingsites.ts's combustion-snapshot reader line names. A numeric reading's value goes through the existing
+readingOf / engineReading call and a pure conversion, so the reading-site scanner needed no change.
+
+Problems: the container restarted while the first measure (smoke, team-ab, identity, rule-runs) waited in the
+lock's queue; it was queued again.
 
 ## 2026-12-09: Round 67: teammates' own attacks
 
@@ -406,46 +442,3 @@ Checks: the touched test files; the final snapshots:update and premerge are in t
 
 Left: the round-64-log-views point 2's single declaration of each kind's module and measuredRecords' `rest` option
 (agent C's files).
-
-## 2026-12-08: Round 65 C: the suites' time
-
-**Goal.** The second review of the test suites' time (CLAUDE.md "Tests:", the owner 2026-12-07), behaviour-preserving:
-measure first, cut the shared costs, split the files over 40 s. Base 81f32e6. The numbers and what is left:
-[docs/design/tests.md](design/tests.md#the-suites-time) "Round 65, the second review".
-
-**Measured.** A per-file diagnostic reporter and `EFSIM_REPLAY_LOG` over both suites, each alone under the lock. The
-memo's own repeats were small (51 s); counted by fixture alone, a fixture replayed again in the same worker took 818 s
-(other readings, a copied fixture, or a placement the LRU had dropped while it kept the replay keyed by it: 271
-placements re-made) and a fixture's first replay made again in another worker 524 s. Collect was 573 s, 270 of it two
-files' top-level work (search-loop's two searches, arcane-int-logs' c77c replay), each made again in the logs suite.
-
-**Done.**
-- The searches' checks beside the CLI tests that make the same searchLoop (tests/slow/search-loop-cli*.test.ts): one
-  search each instead of two. smoke still runs them without `--full`, leaving out only the CLI tests
-  (smoke.ts SMOKE_SLOW_PLAIN); `--full` adds the --sync file too.
-- c77c's INT checks beside log-cases' c77c case (one replay of c77c's 60–69 s).
-- replaymemo.ts: a kept replay keeps its placement (an entry another kept entry's key names isn't evicted; the
-  capacity counts the loose ones), and none and `{}` readings are one key (`readingsPart`, placeHits and
-  logBuffReplay, one commit each with a note).
-- Tests that copied a fixture for no change read the plain one (logcasts-offsets, buildfit-fit's 04d4).
-- Splits of the files over 40 s: buffreplay-typhoeus (three files; 9090's tests together, buffreplay's 9090 Stagger
-  test with them), gates-view, logcasts, views, onesided, buffreplay-listing, logcasts-offsets' Ardelia test,
-  policy-startcheck's Typhoeus team.
-- `test-times --replays` prints the by-fixture sums (the share no memo key shares).
-- Paired by `npm run bench --lock`: the default suite wall 868 → 687 s, CPU 2603 → 2169 s (×0.79, ×0.83). The logs
-  suite wall 722 → 769 s, CPU 2153 → 2139 s: its wall is its busiest worker's chain.
-- Proof:
-  - identity against 81f32e6: "the same".
-  - `EFSIM_REPLAY_MEMO_CHECK=1` over the default suite passes.
-  - Tests: 3778 + 412 → 3769 + 422. Ten moved to the logs suite, and one test was added (the memo's pinning).
-
-**Problems.** tests/engine-assumptions.test.ts failed after the Typhoeus split: docs/design/assumptions.md's kit
-assumptions index cites each assumption's test file, and that file must name the assumption. Its two Typhoeus lines
-now cite the -signs file. A split checks the registries citing the old file first (`rg -l <old file> docs packages
-scripts`).
-
-**Left.**
-- A fixture's first replay in each worker (350 s): Vitest's pool hands the next file to whichever worker frees
-  first, so only a premerge-level sharding by fixture would share it.
-- c77c's replay cost (resources.ts and replayrecord.ts: the engine's speed).
-- payoffs-chains' top-level search.
