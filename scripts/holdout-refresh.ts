@@ -23,6 +23,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { fetchDetail, HOLDOUT_DIR, readLogSplit, refreshFixture, RefreshMismatch, type LogFixture } from "@efsim/logs";
+import { HOLDOUT_EXCLUDE_ARG } from "./holdout-paths.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -168,6 +169,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     refreshHoldouts({ dryRun: args.includes("--dry-run") }).then(
       (c) => {
         process.exitCode = Object.keys(c.failed).length ? 1 : 0;
+        // The commit's form, and the git commands that would name the files (scripts/holdout-paths.ts).
+        if (!args.includes("--dry-run") && c.ok > c.already) process.stdout.write(`holdout-refresh: commit by the folder (git commit -q -F scratch/msg.txt -- ${HOLDOUT_DIR}); never git status, diff --stat or show --stat without ${HOLDOUT_EXCLUDE_ARG}\n`);
       },
       (e: unknown) => {
         process.stderr.write(`holdout-refresh: stopped (${categorize(e)})\n`);

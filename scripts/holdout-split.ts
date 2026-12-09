@@ -27,6 +27,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { HOLDOUT_EXCLUDE_ARG } from "./holdout-paths.ts";
 import { pythonSample } from "./pyrandom.ts";
 import { printSubcommandHelp } from "./usage.ts";
 
@@ -203,7 +204,7 @@ function main(argv: readonly string[]): number {
     if (!positionals.length) throw new Error("draw takes the new logs (ids or paths under fixtures/pending/ or fixtures/)");
     const r = drawFiles(positionals, seed, { dryRun: values["dry-run"] });
     process.stdout.write(`holdout-split: ${r.holdout} hold-out(s), ${r.development} development of ${r.holdout + r.development} new log(s) (seed ${seed}: Python's random.sample over the sorted ids)${values["dry-run"] ? "; dry run: nothing moved or written" : `; the hold-outs moved to fixtures/holdout/, the split written${r.moved ? `, ${r.moved} moved to fixtures/pending/` : ""}`}\n`);
-    if (!values["dry-run"]) process.stdout.write("holdout-split: commit with `git add fixtures/holdout fixtures/pending` and no `git status` or diff stat over fixtures/holdout; next the development logs' first checks, then `npm run snapshots:update`\n");
+    if (!values["dry-run"]) process.stdout.write(`holdout-split: commit with \`git add fixtures/holdout fixtures/pending\` and no \`git status\` or diff stat over fixtures/holdout (\`git status ${HOLDOUT_EXCLUDE_ARG}\`); next the development logs' first checks, then \`npm run snapshots:update\`\n`);
     return 0;
   }
   if ((command !== "add-development" && command !== "group") || !args.length) {

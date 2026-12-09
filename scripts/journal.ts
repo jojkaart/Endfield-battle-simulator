@@ -29,6 +29,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
 import { printSubcommandHelp } from "./usage.ts";
 
 /** How many entries docs/journal.md shows in full. */
@@ -290,7 +291,7 @@ function renumber(keepRef: string): void {
     console.log(`journal: renumbered docs/journal/${from} → ${to} (its number was taken by an entry ${keepRef} has)`);
     let cited: string[];
     try {
-      cited = execFileSync("git", ["grep", "-l", "-F", from, "--", ".", ":!fixtures/holdout", ":!docs/journal.md", ":!docs/journal/README.md"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split("\n").filter(Boolean);
+      cited = execFileSync("git", ["grep", "-l", "-F", from, "--", ".", ...HOLDOUT_PATHSPECS, ":!docs/journal.md", ":!docs/journal/README.md"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split("\n").filter(Boolean);
     } catch {
       cited = []; // git grep exits 1 when nothing matches
     }

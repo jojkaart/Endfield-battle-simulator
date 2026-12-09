@@ -336,6 +336,8 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
   // copied from the object store as bytes (the hold-out file never read), the suites run as always.
   const pendingKey = costs || fromMeasure || process.env[FRESH_ENV] ? undefined : process.env[PENDING_ENV];
   const keptStep = pendingKey ? keptPending(pendingKey) : undefined;
+  const why = pendingStepWhy({ costs, fromMeasure: Boolean(fromMeasure), fresh: process.env[FRESH_ENV] === "1", key: process.env[PENDING_ENV], kept: keptStep !== undefined });
+  if (why) process.stdout.write(`${why}\n`);
   const keptPendingSteps = (kept: KeptRun): { command: string[]; inline: () => number }[] => [
     {
       command: ["(copy the pending and hold-out files of a kept run of the same inputs)"],
@@ -494,6 +496,17 @@ export function pendingInputs(root = ROOT): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Why snapshots:update runs the pending logs' step, said before the suites (round 68, the round-66-friction-tools
+ * report point 1: it ran nine minutes of the lock after `--log-reach` had promised a copy, and said nothing), or
+ * undefined where it copies a kept run's files or takes the measure's.
+ */
+export function pendingStepWhy(o: { readonly costs: boolean; readonly fromMeasure: boolean; readonly fresh: boolean; readonly key: string | undefined; readonly kept: boolean }): string | undefined {
+  if (o.fromMeasure || o.kept) return undefined;
+  const why = o.costs ? "--costs times it" : o.fresh ? "--fresh" : o.key === undefined ? "the tree's code isn't HEAD's (commit it first) or its key couldn't be read" : `no kept run read these inputs (key ${o.key.slice(0, 12)}; node scripts/test-inputs.ts --log-reach says the same)`;
+  return `snapshots: the pending logs' step runs: ${why}`;
 }
 
 /** The snapshot files the pending logs' step writes, by path (a kept run's `files` keys). */

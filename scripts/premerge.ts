@@ -83,6 +83,7 @@ import { fileURLToPath } from "node:url";
 import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
 import { printHelp } from "./usage.ts";
 import { doneJob, doneLine, PARTIAL, type Runner } from "./done-line.ts";
+import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
 import { holdLock, lockHistory, queueEstimate, recordedMs, type LockHold, type Past } from "./testlock.ts";
 import { inputKeys, logCheckFileKeys, mainMoved, mainMovedLine, readFilePasses, recordFilePasses, stopForMain, suiteFiles, testFilePassesFile, treeAt, type FilePass, type InputKey, type SuiteName } from "./test-inputs.ts";
 import { latestTimes, premergeFlag, readTimes, timesFile, type Suite, type TimesRecord } from "./test-times.ts";
@@ -629,7 +630,7 @@ export function missingJournal(changed: readonly string[]): boolean {
 function dirtyTree(counts: (path: string) => boolean = () => true): string | undefined {
   const pathOf = (l: string) => l.slice(3).replace(/^.* -> /, "");
   if (!git(["status", "--porcelain"]).split("\n").filter(Boolean).some((l) => counts(pathOf(l)))) return undefined;
-  const shown = git(["status", "--short", "--", ".", ":!fixtures/holdout"]).split("\n").filter((l) => l.trim() && counts(pathOf(l))).join("\n");
+  const shown = git(["status", "--short", "--", ".", ...HOLDOUT_PATHSPECS]).split("\n").filter((l) => l.trim() && counts(pathOf(l))).join("\n");
   const held = git(["status", "--porcelain", "--", "fixtures/holdout"]).split("\n").filter(Boolean).length;
   return ["premerge: the tree has uncommitted changes:", ...(shown ? [shown] : []), ...(held ? [`  and ${held} file(s) under fixtures/holdout/ (not named)`] : [])].join("\n");
 }

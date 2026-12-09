@@ -26,6 +26,8 @@
 //   tests/fixture-data.test.ts over packages/logs/src/): each prefix's git id joins that test's key, and a file under
 //   one relates it in --related (round 40, the round-36-friction-b report point 2: four new functions failed
 //   fixture-data's rule only at lint:changed, three commits on, since no import of the test reaches a new module).
+//   A test may register itself instead, by a `// scans: <prefix>, …` line among its header's comment lines (scansAt,
+//   registry-checks.ts headerScans; round 68, the backlog-after-round-66 point 4).
 //
 // A key the same at two commits means the file's inputs are the same as far as these rules see: premerge and
 // verify-at keep each passed file's key (testFilePassesFile) and run only the files whose key has no pass
@@ -44,7 +46,8 @@
 //          one through the exported declarations of its file that mention it, and the ids of an array of records
 //          whose element changed (an assumption's entry in assumptions.ts), each searched as a word in the test
 //          files; the rest "imports only". --named prints the named ones alone (`npm run smoke` prints them too;
-//          lint:changed runs them within a budget, namedTestsOf: round 64).
+//          lint:changed runs them within a budget, namedTestsOf: round 64). A name more than TOO_COMMON_TESTS test
+//          files use without importing it names only its importers, in both ("too common: …", round 68).
 //          A changed file every test file of the suites reaches gets a line with the import path from one of them
 //          (round 66, the round-64-check-links-friction report point 1: two helpers added to scripts/usage.ts reran
 //          both suites in full, every test reaching it through vitest.shared.ts → scripts/setup-worktree.ts).
@@ -81,16 +84,22 @@
 //          whether a change reaches the pending logs' check (logCheckKey: tests/slow/logs-pending-*'s input keys,
 //          snapshots' outputs left out, the same at --since, default the merge base with main, and --at, default HEAD:
 //          commit first), and if so why (round 60, the round-59-rule-driver report point 3: a planning/ change paid
-//          snapshots' pending step); snapshots:update reads the same key to copy that step's files from a kept run
+//          snapshots' pending step); snapshots:update reads the same key to copy that step's files from a kept run,
+//          and where the inputs are the same it says whether such a run exists (snapshots.ts keptPending: its time
+//          and worktree, or "no kept run": the step runs). Round 68 (the round-66-friction-tools report points 1 and
+//          2): a .ts file of the closures enters by its code without comments (codeIds), so a comment-only change
+//          reaches nothing; lint:changed prints the reach of the branch, its uncommitted changes included
+//          (treeWithDisk)
 //        node scripts/test-inputs.ts --keys [--at <ref>] [--suite test|logs]   each test file's key (JSON lines)
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, appendFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { REGISTRY_CHECKS } from "./registry-checks.ts";
+import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
+import { headerScans, REGISTRY_CHECKS } from "./registry-checks.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -120,6 +129,26 @@ async function coveredLines(files: readonly string[], since: string, at: string 
  * that run a whole test file for any change under them): their key and --related read the trees, not only imports.
  */
 export const SOURCE_SCANS: ReadonlyMap<string, readonly string[]> = sourceScans(REGISTRY_CHECKS);
+
+const SCANS_AT = new WeakMap<Tree, ReadonlyMap<string, readonly string[]>>();
+/**
+ * SOURCE_SCANS and the tests of `tree` that register themselves (registry-checks.ts headerScans: a `// scans:` line in
+ * the test's header, round 68, the backlog-after-round-66 point 4), the keys' and --related's scans by default.
+ */
+export function scansAt(tree: Tree): ReadonlyMap<string, readonly string[]> {
+  let m = SCANS_AT.get(tree);
+  if (!m) {
+    const out = new Map(SOURCE_SCANS);
+    for (const p of tree.blobs.keys()) {
+      if (!/^tests\/.*\.test\.ts$/.test(p)) continue;
+      const own = headerScans(tree.text(p));
+      if (own) out.set(p, [...new Set([...(out.get(p) ?? []), ...own])]);
+    }
+    m = out;
+    SCANS_AT.set(tree, m);
+  }
+  return m;
+}
 
 /** A test that lists a folder: readdirSync or globSync (the registry's text match, with SCAN_FOLDER_LITERALS). */
 export const SCAN_LISTS = /\b(?:readdirSync|globSync)\(/;
@@ -155,14 +184,16 @@ export function registeredScan(test: string, checks: typeof REGISTRY_CHECKS = RE
  */
 export function unregisteredScan(test: string, text: string, checks: typeof REGISTRY_CHECKS = REGISTRY_CHECKS, scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS): string | undefined {
   if (NOT_SCANS[test] !== undefined || !SCAN_LISTS.test(text)) return undefined;
-  const missed = SCAN_FOLDER_LITERALS.find((s) => s.re.test(text) && !registeredScan(test, checks, scans, s.top));
+  // Its own `// scans:` line registers it too (round 68).
+  const own = headerScans(text) ?? [];
+  const missed = SCAN_FOLDER_LITERALS.find((s) => s.re.test(text) && !registeredScan(test, checks, scans, s.top) && !own.some((p) => p.startsWith(`${s.top}/`)));
   if (!missed) return undefined;
   const lines = text.split("\n");
   const at = (re: RegExp) => {
     const i = lines.findIndex((l) => re.test(l));
     return i < 0 ? "" : `${test}:${i + 1}: ${(lines[i] as string).trim().slice(0, 160)}`;
   };
-  return `${test} lists a folder (${at(SCAN_LISTS)}) and names a ${missed.top}/ folder (${at(missed.re)}): tests/test-inputs.test.ts reads it as a source scan. Add it to scripts/registry-checks.ts REGISTRY_CHECKS with the trees it reads (names ".", or \`scan: true\` beside a test name), or to scripts/test-inputs.ts NOT_SCANS with why (a fake checkout's paths: name files, "${missed.top}/x/y.ts", not folders)`;
+  return `${test} lists a folder (${at(SCAN_LISTS)}) and names a ${missed.top}/ folder (${at(missed.re)}): tests/test-inputs.test.ts reads it as a source scan. Register the trees it reads with a line \`// scans: ${missed.top}/…\` among its header's comment lines, or in scripts/registry-checks.ts REGISTRY_CHECKS (names ".", or \`scan: true\` beside a test name), or add it to scripts/test-inputs.ts NOT_SCANS with why (a fake checkout's paths: name files, "${missed.top}/x/y.ts", not folders)`;
 }
 
 /**
@@ -576,8 +607,36 @@ function sharedLines(tree: Tree): string[] {
   return lines.sort();
 }
 
-/** Each test file's key at a tree. */
-export function inputKeys(tree: Tree, files: readonly string[], graph = new ImportGraph(tree), leftOut: readonly string[] = [], scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS, sharedOut: (path: string) => boolean = () => false): InputKey[] {
+/** A closure file's id in a key: its blob id (inputKeys' default). */
+export type ClosureId = (path: string) => string;
+
+/** A .ts file's code without comments → its id, by blob id (codeIds: both trees of a comparison share the unchanged files' work). */
+const CODE_IDS = new Map<string, string>();
+
+/**
+ * A closure file's id as the pending logs' check's key reads it (round 68, the round-66-friction-tools report point 2:
+ * two doc-comment lines in packages/logs/src/measuredrecords.ts made the branch's snapshots:update and premerge run the
+ * whole logs suite): a .ts file by its code printed without comments (BARE_PRINTER; a comment or a layout change keeps
+ * the id, any token's change moves it), any other file by its blob id. About a second for the check's 200 files.
+ * Only logCheckKey reads it: every other test file's key stays by blob, since a test may read a source's text (a
+ * header, a doc comment).
+ */
+export function codeIds(tree: Tree): ClosureId {
+  return (p) => {
+    const blob = tree.blobs.get(p);
+    if (blob === undefined || !p.endsWith(".ts")) return blob ?? "none";
+    let id = CODE_IDS.get(blob);
+    if (id === undefined) {
+      const code = BARE_PRINTER.printFile(ts.createSourceFile(p, tree.text(p), ts.ScriptTarget.Latest, false));
+      id = `code:${createHash("sha256").update(code).digest("hex").slice(0, 32)}`;
+      CODE_IDS.set(blob, id);
+    }
+    return id;
+  };
+}
+
+/** Each test file's key at a tree (`idOf`: a closure file's id, its blob's by default; logCheckKey's codeIds). */
+export function inputKeys(tree: Tree, files: readonly string[], graph = new ImportGraph(tree), leftOut: readonly string[] = [], scans: ReadonlyMap<string, readonly string[]> = scansAt(tree), sharedOut: (path: string) => boolean = () => false, idOf: ClosureId = (f) => graph.tree.blobs.get(f) ?? "none"): InputKey[] {
   const shared = sharedLines(tree).filter((l) => !sharedOut(l.slice(0, l.lastIndexOf(":"))));
   const md = [...tree.blobs].filter(([p]) => !p.includes("/") && p.endsWith(".md")).map(([p, id]) => `${p}:${id}`).sort();
   return files.map((file) => {
@@ -589,7 +648,7 @@ export function inputKeys(tree: Tree, files: readonly string[], graph = new Impo
     const snapshots = reads === "folder" ? undefined : reads;
     const h = createHash("sha256");
     h.update("test-inputs v1\n");
-    for (const f of closure) h.update(`${f}:${graph.tree.blobs.get(f) ?? "none"}\n`);
+    for (const f of closure) h.update(`${f}:${idOf(f)}\n`);
     for (const l of shared) h.update(`shared ${l}\n`);
     for (const d of folders) {
       if (d === SNAPSHOT_DIR && snapshots) for (const s of snapshots) h.update(`snapshot ${s}:${tree.blobOf(s)}\n`);
@@ -644,12 +703,18 @@ export function recordFilePasses(file: string | undefined, passes: readonly File
   }
 }
 
+/** The printer declarations compares by: a node's code as printed, every comment left out. */
+const BARE_PRINTER = ts.createPrinter({ removeComments: true });
+
 /**
  * A module's top-level declarations by name: their text, whether exported, and the identifiers they use (comments and
- * strings aside); an array of records' elements by their `id` string.
+ * strings aside); an array of records' elements by their `id` string. The text is the code printed without its
+ * comments (round 68, the round-66-log-views report point 4: a doc-only pass over an interface's members named 18
+ * test files, since a member's comment sits inside the declaration's getText), so a comment-only change names nothing.
  */
 export function declarations(path: string, text: string): Map<string, { readonly text: string; readonly exported: boolean; readonly refs: ReadonlySet<string> }> {
   const src = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+  const bare = (n: ts.Node) => BARE_PRINTER.printNode(ts.EmitHint.Unspecified, n, src);
   const out = new Map<string, { text: string; exported: boolean; refs: Set<string> }>();
   const refsOf = (n: ts.Node, into = new Set<string>()): Set<string> => {
     if (ts.isIdentifier(n)) into.add(n.text);
@@ -663,18 +728,18 @@ export function declarations(path: string, text: string): Map<string, { readonly
     if (ts.isExportDeclaration(s) && !s.moduleSpecifier && s.exportClause && ts.isNamedExports(s.exportClause)) for (const e of s.exportClause.elements) named.add((e.propertyName ?? e.name).text);
     if ((ts.isFunctionDeclaration(s) || ts.isClassDeclaration(s) || ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s) || ts.isEnumDeclaration(s)) && s.name) {
       const was = out.get(s.name.text);
-      out.set(s.name.text, { text: (was ? was.text + "\n" : "") + s.getText(src), exported: isExported(s) || was?.exported === true, refs: refsOf(s, was?.refs) });
+      out.set(s.name.text, { text: (was ? was.text + "\n" : "") + bare(s), exported: isExported(s) || was?.exported === true, refs: refsOf(s, was?.refs) });
     }
     if (ts.isVariableStatement(s)) {
       for (const d of s.declarationList.declarations) {
         if (!ts.isIdentifier(d.name)) continue;
-        out.set(d.name.text, { text: d.getText(src), exported: isExported(s), refs: refsOf(d) });
+        out.set(d.name.text, { text: bare(d), exported: isExported(s), refs: refsOf(d) });
         const init = d.initializer ? unwrap(d.initializer) : undefined;
         if (!init || !ts.isArrayLiteralExpression(init)) continue;
         for (const el of init.elements) {
           if (!ts.isObjectLiteralExpression(el)) continue;
           const id = el.properties.find((p): p is ts.PropertyAssignment => ts.isPropertyAssignment(p) && ts.isIdentifier(p.name) && p.name.text === "id");
-          if (id && ts.isStringLiteral(id.initializer)) out.set(id.initializer.text, { text: el.getText(src), exported: isExported(s), refs: refsOf(el) });
+          if (id && ts.isStringLiteral(id.initializer)) out.set(id.initializer.text, { text: bare(el), exported: isExported(s), refs: refsOf(el) });
         }
       }
     }
@@ -762,14 +827,48 @@ function importsName(graph: ImportGraph, t: string, name: string, file: string):
   return false;
 }
 
+/** A changed name's files: each name `files` changed between `since` and `now` (changedNames), with the files changing it. */
+function changedByName(files: readonly string[], since: (f: string) => string, now: (f: string) => string): Map<string, string[]> {
+  const byName = new Map<string, string[]>();
+  for (const f of files.filter((f) => f.endsWith(".ts"))) for (const n of changedNames(f, since(f), now(f))) byName.set(n, [...(byName.get(n) ?? []), f]);
+  return new Map([...byName].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
+/**
+ * The test files of `tests` naming a changed name (namingTests), the too-common rule applied (round 66, the
+ * round-64-lint-premerge-friction report point 2): a name more than TOO_COMMON_TESTS of them name without importing it
+ * is `common`, and picks only the files importing it. namedTestsOf and namedSplit both read it (round 68, the
+ * backlog-after-round-66 point 2: `--related --named` named every file using a common name).
+ */
+function pickNamed(tests: readonly string[], byName: ReadonlyMap<string, readonly string[]>, textOf: (test: string) => string, graph: ImportGraph): { readonly picked: ReadonlySet<string>; readonly common: readonly { readonly name: string; readonly files: number }[] } {
+  const picked = new Set<string>();
+  const common: { name: string; files: number }[] = [];
+  for (const [n, files] of byName) {
+    const naming = namingTests(tests, [n], textOf);
+    const importing = naming.filter((t) => files.some((f) => importsName(graph, t, n, f)));
+    const loose = naming.length - importing.length;
+    if (loose > TOO_COMMON_TESTS) common.push({ name: n, files: loose });
+    for (const t of loose > TOO_COMMON_TESTS ? importing : naming) picked.add(t);
+  }
+  return { picked, common };
+}
+
 /**
  * --related's split (round 48): the related test files that name a changed exported declaration of `files` since
- * `since` (the files' text then, "" where new) against `now` (their text in the tree read), and the names.
+ * `since` (the files' text then, "" where new) against `now` (their text in the tree read), and the names. With `all`
+ * (every test file of the suites and their import graph) a common name picks only its importers, as namedTestsOf's
+ * (pickNamed; `common` names them, tooCommonLine's line); without it every related file naming one is named.
  */
-export function namedSplit(related: readonly string[], files: readonly string[], since: (f: string) => string, now: (f: string) => string, textOf: (test: string) => string): { readonly names: readonly string[]; readonly named: readonly string[]; readonly rest: readonly string[] } {
-  const names = [...new Set(files.filter((f) => f.endsWith(".ts")).flatMap((f) => changedNames(f, since(f), now(f))))].sort();
-  const named = namingTests(related, names, textOf);
-  return { names, named, rest: related.filter((t) => !named.includes(t)) };
+export function namedSplit(related: readonly string[], files: readonly string[], since: (f: string) => string, now: (f: string) => string, textOf: (test: string) => string, all?: { readonly tests: readonly string[]; readonly graph: ImportGraph }): { readonly names: readonly string[]; readonly named: readonly string[]; readonly rest: readonly string[]; readonly common: readonly { readonly name: string; readonly files: number }[] } {
+  const byName = changedByName(files, since, now);
+  const names = [...byName.keys()];
+  if (!all) {
+    const named = namingTests(related, names, textOf);
+    return { names, named, rest: related.filter((t) => !named.includes(t)), common: [] };
+  }
+  const { picked, common } = pickNamed(all.tests, byName, textOf, all.graph);
+  const named = related.filter((t) => picked.has(t));
+  return { names, named, rest: related.filter((t) => !picked.has(t)), common };
 }
 
 /**
@@ -782,23 +881,13 @@ export function namedSplit(related: readonly string[], files: readonly string[],
  */
 export function namedTestsOf(files: readonly string[], since: string, now: (f: string) => string, textOf: (test: string) => string, tree: Tree = treeAt("HEAD")): { readonly names: readonly string[]; readonly named: readonly string[]; readonly common: readonly { readonly name: string; readonly files: number }[] } {
   const ts = files.filter((f) => f.endsWith(".ts"));
-  const byName = new Map<string, string[]>();
-  for (const f of ts) for (const n of changedNames(f, textAt(since, f), now(f))) byName.set(n, [...(byName.get(n) ?? []), f]);
-  const names = [...byName.keys()].sort();
+  const byName = changedByName(ts, (f) => textAt(since, f), now);
+  const names = [...byName.keys()];
   if (!names.length) return { names, named: [], common: [] };
-  const tests = suiteFiles(tree);
   const graph = new ImportGraph(tree);
-  const candidates = new Set<string>();
-  const common: { name: string; files: number }[] = [];
-  for (const n of names) {
-    const naming = namingTests(tests, [n], textOf);
-    const importing = naming.filter((t) => (byName.get(n) ?? []).some((f) => importsName(graph, t, n, f)));
-    const loose = naming.length - importing.length;
-    if (loose > TOO_COMMON_TESTS) common.push({ name: n, files: loose });
-    for (const t of loose > TOO_COMMON_TESTS ? importing : naming) candidates.add(t);
-  }
-  if (!candidates.size) return { names, named: [], common };
-  return { names, named: relatedTests(graph, [...candidates].sort(), ts), common };
+  const { picked, common } = pickNamed(suiteFiles(tree), byName, textOf, graph);
+  if (!picked.size) return { names, named: [], common };
+  return { names, named: relatedTests(graph, [...picked].sort(), ts), common };
 }
 
 /** namedTestsOf's line for its `common` names, or undefined. */
@@ -889,7 +978,7 @@ export function textAt(ref: string, file: string, cwd = ROOT): string {
 }
 
 /** The test files whose closure reaches one of `changed` (name by name, or barrels whole). */
-export function relatedTests(graph: ImportGraph, tests: readonly string[], changed: readonly string[], named = true, scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS): string[] {
+export function relatedTests(graph: ImportGraph, tests: readonly string[], changed: readonly string[], named = true, scans: ReadonlyMap<string, readonly string[]> = scansAt(graph.tree)): string[] {
   const set = new Set(changed);
   return tests.filter((t) => [...graph.closure(t, named)].some((f) => set.has(f)) || changed.some((f) => underScan(f, scans.get(t) ?? [])));
 }
@@ -973,11 +1062,12 @@ export const SNAPSHOT_OUTPUTS = ["tests/snapshots", "docs/accuracy.md", "tests/s
  * input keys (their import closures name by name through the barrels, so `@efsim/engine`'s re-export of planning/
  * reaches no log check that imports none of its names; the shared inputs; the folders they read), snapshots' own
  * outputs left out, hashed together. The same at two trees: nothing a change touched is read by the log check, as
- * far as premerge's per-file reuse sees (a path built at run time from pieces is what it can't see: --fresh).
+ * far as premerge's per-file reuse sees (a path built at run time from pieces is what it can't see: --fresh). A .ts
+ * file of the closures enters by its code without comments (codeIds, round 68): a comment-only change reaches nothing.
  */
 export function logCheckKey(tree: Tree, graph = new ImportGraph(tree)): { readonly key: string; readonly keys: readonly InputKey[] } {
-  const keys = inputKeys(tree, logCheckTests(tree), graph, SNAPSHOT_OUTPUTS, SOURCE_SCANS, notReadByLogCheck);
-  const h = createHash("sha256").update("log check v1\n");
+  const keys = inputKeys(tree, logCheckTests(tree), graph, SNAPSHOT_OUTPUTS, scansAt(tree), notReadByLogCheck, codeIds(tree));
+  const h = createHash("sha256").update("log check v2\n");
   for (const k of keys) h.update(`${k.file} ${k.key}\n`);
   return { key: h.digest("hex").slice(0, 32), keys };
 }
@@ -994,7 +1084,7 @@ export const notReadByLogCheck = (path: string) => path.endsWith(".md") || path.
  * `ka` and `kb` are the keys at `base` and `now` (inputKeys, or logCheckKey's); a file at one tree only is `new test
  * file` or `test file gone`. --log-reach and --changed --why print it.
  */
-export function keyReach(base: Tree, now: Tree, ka: readonly InputKey[], kb: readonly InputKey[], opts: { readonly sharedOut?: (path: string) => boolean } = {}): { readonly reasons: readonly string[]; readonly byFile: ReadonlyMap<string, readonly string[]> } {
+export function keyReach(base: Tree, now: Tree, ka: readonly InputKey[], kb: readonly InputKey[], opts: KeyReasonOptions = {}): { readonly reasons: readonly string[]; readonly byFile: ReadonlyMap<string, readonly string[]> } {
   const before = new Map(ka.map((k) => [k.file, k]));
   const byFile = new Map<string, string[]>();
   for (const k of kb) {
@@ -1006,11 +1096,54 @@ export function keyReach(base: Tree, now: Tree, ka: readonly InputKey[], kb: rea
   return { reasons: [...new Set([...byFile.values()].flat())].sort(), byFile };
 }
 
-/** --log-reach: whether the log check reads the same inputs at two trees (logCheckKey), and if not why (keyReach over the pending logs' test files; the shared inputs by path). */
-export function logReach(base: Tree, now: Tree): { readonly same: boolean; readonly reasons: readonly string[] } {
+/**
+ * --log-reach: whether the log check reads the same inputs at two trees (logCheckKey), and if not why (keyReach over
+ * the pending logs' test files; the shared inputs by path); `key` is `now`'s logCheckKey, a kept run's (snapshots.ts
+ * keptPending).
+ */
+export function logReach(base: Tree, now: Tree): { readonly same: boolean; readonly reasons: readonly string[]; readonly key: string } {
   const [a, b] = [logCheckKey(base), logCheckKey(now)];
-  if (a.key === b.key) return { same: true, reasons: [] };
-  return { same: false, reasons: keyReach(base, now, a.keys, b.keys, { sharedOut: notReadByLogCheck }).reasons };
+  if (a.key === b.key) return { same: true, reasons: [], key: b.key };
+  return { same: false, reasons: keyReach(base, now, a.keys, b.keys, { sharedOut: notReadByLogCheck, idOf: [codeIds(base), codeIds(now)] }).reasons, key: b.key };
+}
+
+/**
+ * `tree` with the working tree's changes over it (round 68, the round-66-friction-tools report point 2: lint:changed
+ * runs before the commit, and logReach reads trees): each file `git status` names changed or untracked under the
+ * paths a Tree lists by blob takes the id `git hash-object` gives its content (its text from the disk), a deleted one
+ * leaves; a change under a top folder (or tests/snapshots) moves that folder's id, as a commit would.
+ */
+export function treeWithDisk(tree: Tree, cwd = ROOT): Tree {
+  const lines = git(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--", ".", ...HOLDOUT_PATHSPECS], cwd).split("\0");
+  const paths: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i] as string;
+    if (l.length < 4) continue;
+    paths.push(l.slice(3));
+    if (/^[RC]/.test(l)) i++; // a rename's or copy's source follows
+  }
+  if (!paths.length) return tree;
+  const blobs = new Map(tree.blobs);
+  const folders = new Map(tree.folders);
+  const texts = new Map<string, string>();
+  const listed = (p: string) => !p.includes("/") || /^(packages|tests|scripts|data)\//.test(p);
+  const present = paths.filter((p) => existsSync(join(cwd, p)) && statSync(join(cwd, p)).isFile());
+  const ids = present.length ? git(["hash-object", "--", ...present], cwd).trim().split("\n") : [];
+  const idOf = new Map(present.map((p, i) => [p, ids[i] as string]));
+  const moved = new Map<string, string[]>();
+  for (const p of paths) {
+    const id = idOf.get(p);
+    const tops = p.includes("/") ? [p.split("/")[0] as string, ...(p.startsWith("tests/snapshots/") ? ["tests/snapshots"] : [])] : [];
+    for (const top of tops) if (folders.has(top)) moved.set(top, [...(moved.get(top) ?? []), `${p}:${id ?? "gone"}`]);
+    if (!listed(p)) continue;
+    if (id === undefined) blobs.delete(p);
+    else {
+      blobs.set(p, id);
+      if (p.endsWith(".ts")) texts.set(p, readFileSync(join(cwd, p), "utf8"));
+    }
+  }
+  for (const [d, ps] of moved) folders.set(d, `worktree:${createHash("sha256").update(`${folders.get(d)}\n${ps.sort().join("\n")}`).digest("hex").slice(0, 32)}`);
+  return { commit: `${tree.commit}+worktree`, blobs, folders, text: (p) => texts.get(p) ?? (blobs.get(p) === tree.blobs.get(p) ? tree.text(p) : ""), blobOf: (p) => blobs.get(p) ?? (idOf.has(p) ? (idOf.get(p) as string) : tree.blobOf(p)) };
 }
 
 /**
@@ -1046,21 +1179,43 @@ export function changedLines(byFile: ReadonlyMap<string, readonly string[]>, fil
   return out;
 }
 
-/** --log-reach's lines. */
-export function logReachLines(r: ReturnType<typeof logReach>, since: string, at: string): string[] {
-  if (r.same) return [`log reach: none: the pending logs' check reads the same inputs at ${at} as at ${since} (tests/slow/logs-pending-*: their closures name by name, the shared inputs, the folders they read; snapshots' outputs left out): snapshots:update copies their files from a kept run of these inputs, and premerge reuses a pass at their keys`];
-  return [`log reach: the change reaches the pending logs' check (${r.reasons.length} reason(s)): snapshots:update runs its pending step`, ...r.reasons.slice(0, 30).map((x) => `  ${x}`), ...(r.reasons.length > 30 ? [`  … ${r.reasons.length - 30} more`] : [])];
+/** A kept snapshots:update run of the pending logs' inputs, as --log-reach names it (snapshots.ts keptPending's). */
+export interface KeptPendingRun {
+  readonly at: number;
+  readonly worktree: string;
 }
 
 /**
- * Why two keys of a file differ: the closure files whose blob changed or that joined/left, the shared inputs by path
- * (`sharedOut`: those the keys leave out), the folders, tests/snapshots' files where the keys read it file by file
- * (`snapshot <path>`), and the scanned trees (`scan <prefix>`).
+ * --log-reach's lines. `kept`: the kept run of `r.key` (snapshots.ts keptPending), null where there is none, undefined
+ * where not looked up (round 68, the round-66-friction-tools report point 1: the line promised a copy, and
+ * snapshots:update ran the pending step, nine minutes of the lock, since no run of these inputs was kept).
  */
-export function keyReasons(a: InputKey, b: InputKey, ta: Tree, tb: Tree, opts: { readonly sharedOut?: (path: string) => boolean } = {}): string[] {
+export function logReachLines(r: ReturnType<typeof logReach>, since: string, at: string, kept?: KeptPendingRun | null): string[] {
+  const same = `log reach: none: the pending logs' check reads the same inputs at ${at} as at ${since} (tests/slow/logs-pending-*: their closures name by name, a .ts file by its code without comments, the shared inputs, the folders they read; snapshots' outputs left out)`;
+  if (r.same && kept) return [`${same}: snapshots:update copies their files from the kept run of ${new Date(kept.at).toISOString().slice(0, 16)} in ${kept.worktree}, and premerge reuses a pass at their keys where one exists`];
+  if (r.same && kept === null) return [`${same}: no kept run of these inputs (key ${r.key.slice(0, 12)}): snapshots:update runs the pending step (a snapshots:update at ${since} keeps one), and premerge reuses a pass at their keys where one exists`];
+  if (r.same) return [`${same}: snapshots:update copies their files from a kept run of these inputs where one exists, and premerge reuses a pass at their keys`];
+  return [`log reach: the change reaches the pending logs' check (${r.reasons.length} reason(s)): snapshots:update runs its pending step`, ...r.reasons.slice(0, 30).map((x) => `  ${x}`), ...(r.reasons.length > 30 ? [`  … ${r.reasons.length - 30} more`] : [])];
+}
+
+/** keyReach's and keyReasons' options. */
+export interface KeyReasonOptions {
+  /** The shared inputs the keys leave out, by path. */
+  readonly sharedOut?: (path: string) => boolean;
+  /** Each tree's closure file ids, as the keys read them (logCheckKey's codeIds); by blob otherwise. */
+  readonly idOf?: readonly [ClosureId, ClosureId];
+}
+
+/**
+ * Why two keys of a file differ: the closure files whose id changed (`idOf`, the blob by default) or that joined/left,
+ * the shared inputs by path (`sharedOut`: those the keys leave out), the folders, tests/snapshots' files where the keys
+ * read it file by file (`snapshot <path>`), and the scanned trees (`scan <prefix>`).
+ */
+export function keyReasons(a: InputKey, b: InputKey, ta: Tree, tb: Tree, opts: KeyReasonOptions = {}): string[] {
   const out: string[] = [];
   const all = new Set([...a.closure, ...b.closure]);
-  for (const f of all) if (ta.blobs.get(f) !== tb.blobs.get(f) || a.closure.includes(f) !== b.closure.includes(f)) out.push(`closure ${f}`);
+  const [ia, ib] = opts.idOf ?? [(f: string) => ta.blobs.get(f) ?? "none", (f: string) => tb.blobs.get(f) ?? "none"];
+  for (const f of all) if (ia(f) !== ib(f) || a.closure.includes(f) !== b.closure.includes(f)) out.push(`closure ${f}`);
   const shared = (t: Tree) => new Set(sharedLines(t).filter((l) => !(opts.sharedOut?.(l.slice(0, l.lastIndexOf(":"))) ?? false)));
   const [sa, sb] = [shared(ta), shared(tb)];
   for (const p of new Set([...sa].filter((l) => !sb.has(l)).concat([...sb].filter((l) => !sa.has(l))).map((l) => l.slice(0, l.lastIndexOf(":"))))) out.push(`shared ${p}`);
@@ -1154,7 +1309,7 @@ async function main(argv: readonly string[]): Promise<number> {
     const since = opt("since") ?? mainMergeBase();
     const disk = (f: string) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : "");
     const now = at !== undefined ? (f: string) => textAt(at, f) : disk;
-    const split = namedSplit(related, files, (f) => textAt(since, f), now, at !== undefined ? (t) => tree.text(t) : disk);
+    const split = namedSplit(related, files, (f) => textAt(since, f), now, at !== undefined ? (t) => tree.text(t) : disk, { tests, graph });
     // A changed example, schema or doc's readers by path (round 56): named, no import reaches them.
     const byPath = pathReaders(graph, tests, files, at !== undefined ? (t) => tree.text(t) : disk).filter((t) => !split.named.includes(t));
     const named = [...split.named, ...byPath];
@@ -1165,11 +1320,14 @@ async function main(argv: readonly string[]): Promise<number> {
       process.stdout.write(list.join("\n") + (list.length ? "\n" : ""));
       return 0;
     }
-    const scans = (t: string) => (SOURCE_SCANS.has(t) && files.some((f) => underScan(f, SOURCE_SCANS.get(t) ?? [])) ? " (scans it)" : "");
+    const scanned = scansAt(tree);
+    const scans = (t: string) => (scanned.has(t) && files.some((f) => underScan(f, scanned.get(t) ?? [])) ? " (scans it)" : "");
     const sinceLabel = since.slice(0, 9);
     const namesText = split.names.length ? `${split.names.slice(0, 12).join(", ")}${split.names.length > 12 ? `, … ${split.names.length - 12} more` : ""}` : "none";
     process.stdout.write(`${related.length} of ${tests.length} test files reach ${files.join(", ")} name by name or scan it as text (${whole.length} by imports with the barrels as whole files, as \`vitest related\` reads them)\n`);
     process.stdout.write(`named: ${split.named.length} of them name a declaration changed since ${sinceLabel} (${namesText}):\n${split.named.map((t) => `  ${t}${scans(t)}`).join("\n")}${split.named.length ? "\n" : ""}`);
+    const commonLine = tooCommonLine(split.common);
+    if (commonLine) process.stdout.write(`${commonLine}\n`);
     if (byPath.length) process.stdout.write(`by path: ${byPath.length} read a changed example, schema or doc by its name or list its folder (pathReaders):\n${byPath.map((t) => `  ${t}`).join("\n")}\n`);
     if (!onlyNamed) process.stdout.write(`imports only: ${rest.length}:\n${rest.map((t) => `  ${t}${scans(t)}`).join("\n")}${rest.length ? "\n" : ""}`);
     for (const l of runCommands(named, "run the named first")) process.stdout.write(l + "\n");
@@ -1229,7 +1387,10 @@ async function main(argv: readonly string[]): Promise<number> {
   if (argv.includes("--log-reach")) {
     const since = opt("since") ?? mainMergeBase();
     const at = opt("at") ?? "HEAD";
-    for (const l of logReachLines(logReach(treeAt(since), treeAt(at)), since.slice(0, 9), at)) process.stdout.write(l + "\n");
+    const r = logReach(treeAt(since), treeAt(at));
+    // Whether snapshots:update finds a kept run of these inputs (round 68): the same lookup it makes.
+    const kept = r.same ? ((await import("./snapshots.ts")).keptPending(r.key) ?? null) : undefined;
+    for (const l of logReachLines(r, since.slice(0, 9), at, kept)) process.stdout.write(l + "\n");
     return 0;
   }
   if (argv.includes("--keys")) {
