@@ -315,3 +315,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-08-controlled-combo-unqueued.diff](2026-12-08-controlled-combo-unqueued.diff): round 67 agent A: the
   controlled operator's own combo (Typhoeus's floating combo) outside the icon queue; the unaided simulation's
   Typhoeus −44.7% → −31.8%; held back for in-game test 131 (and timing.ts was agent C's).
+- [2026-12-09-unaided-stagger-recover.diff](2026-12-09-unaided-stagger-recover.diff): round 69 agent D: the
+  enemy's own Stagger refills the log shows (Rodin's phase move) as unaided enemy actions `recover`; 10 of the 12
+  fights it moved worse (4e5e −10.3 → −27.2%): the simulation's Stagger deficit, and refillPoise ends a running Stagger.
