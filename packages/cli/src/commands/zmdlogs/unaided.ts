@@ -29,7 +29,7 @@ export default subcommand({
                                           and the log check's mean bias in the same fights beside it (measure's
                                           kept bias records: this code's, else the nearest commit's; seconds per
                                           log, --all under the lock in the background)
-                [--operator <op>] [--presses] [--json]  Only these operators / each held or dropped press with
+                [--operator <op>[,<op>…]] [--presses] [--json]  Only these operators (repeatable) / each held or dropped press with
                                           its gate in words / each fight's record as a JSON line (UnaidedRun)
                 [--fights]                With several fights: each fight's lines too
                 [--check-from <ref>]      The log check's bias from the records measure kept at that commit
