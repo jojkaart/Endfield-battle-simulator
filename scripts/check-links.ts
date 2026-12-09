@@ -58,6 +58,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseEdits } from "./edit.ts";
+import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -531,8 +532,11 @@ export function addedLines(diff: string): Map<string, Set<number>> {
   return out;
 }
 
-/** The pathspec renumberTest reads: Markdown and TypeScript files, the fixtures (hold-outs among them) and generated snapshots never. */
-const RENUMBER_PATHS = ["*.md", "*.ts", ":!fixtures", ":!tests/snapshots", ":!data", ":!reference"];
+/**
+ * The pathspec renumberTest reads: Markdown and TypeScript files, the fixtures and generated snapshots never, and the
+ * hold-out paths by scripts/holdout-paths.ts (round 68).
+ */
+const RENUMBER_PATHS = ["*.md", "*.ts", ":!fixtures", ":!tests/snapshots", ":!data", ":!reference", ...HOLDOUT_PATHSPECS];
 
 /** check-links --renumber-test: the lines it rewrote (`file:line: old → new`), then the mentions of `from` it left. */
 export function renumberTest(from: number, to: number, since: string | undefined, root: string = ROOT): string[] {
