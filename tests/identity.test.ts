@@ -1,8 +1,10 @@
 // scripts/identity.ts' words (round 32, round 31's own report point 1): which part of the compiled data differs, and
 // the readings both sides replay under. The hold-outs' side is tests/holdout-blindness.test.ts'.
 import { describe, expect, it } from "vitest";
-import { comparable, dataPartsLine, engineSourcesLine, firstDifference, parseReadings, reachPlan, workerChecks, workerLines } from "../scripts/identity.ts";
+import { canonicalJson, comparable, dataPartsLine, engineSourcesLine, entryPart, firstDifference, parseReadings, reachPlan, workerChecks, workerLines } from "../scripts/identity.ts";
 import { JOB_KINDS } from "../scripts/measure-jobs/context.ts";
+import { PENDING_WRITERS } from "../scripts/snapshots.ts";
+import { ImportGraph, treeAt } from "../scripts/test-inputs.ts";
 
 describe("identity's data parts", () => {
   it("names the sections and, per kit, its fields, saying where only the notes moved", () => {
@@ -101,5 +103,37 @@ describe("identity's reach before the queue", () => {
     expect(none.lines[0]).toMatch(/the compiled data's inputs \(packages\/data, packages\/engine\/src, data, schemas\) are unchanged: nothing hashed can move/);
     // --replay alone: the data isn't asked for, so a data change hashes nothing either.
     expect(reachPlan({ ...plain, replay: true, dataFiles: ["packages/data/src/compile.ts"] }).kind).toBe("none");
+  });
+});
+
+// Round 70 (the round-68-tests-reach report point 2): each log's snapshot entry, hashed whatever order a side built it
+// in, is the part a proof of the move for snapshots:update rests on.
+describe("identity's entry part", () => {
+  it("hashes the entry by its content, not its keys' order, and names an error", () => {
+    expect(canonicalJson({ b: [1, { d: null, c: 2 }], a: "x" })).toBe('{"a":"x","b":[1,{"c":2,"d":null}]}');
+    const a = entryPart({ key: "k", entry: { chr_1: { plain: 3, mismatch: 1 }, totals: { all: -1.5 } }, seconds: 1 } as never);
+    expect(entryPart({ key: "k", entry: { totals: { all: -1.5 }, chr_1: { mismatch: 1, plain: 3 } }, seconds: 2 } as never)).toBe(a);
+    expect(entryPart({ key: "k", entry: { totals: { all: -1.4 }, chr_1: { mismatch: 1, plain: 3 } }, seconds: 2 } as never)).not.toBe(a);
+    expect(entryPart({ key: "k", error: "boom\n  at x" })).toBe("threw boom");
+    expect(entryPart({ key: "k", placement: "p", seconds: 1 })).toBe("absent");
+  });
+
+  // The proof holds for the entries identity hashed; the files around them must be the same at both sides. Every file
+  // the pending step's closure reads outside packages/ is a writer or shapes no entry (a new one is classed here).
+  it("needs every file that shapes the pending files beside the entries the same at both sides (PENDING_WRITERS)", () => {
+    const notWriters: Readonly<Record<string, string>> = {
+      "scripts/code-errors.ts": "accuracy.ts's error codes for its lines, not the files",
+      "scripts/pending-costs.ts": "the shards' balance: which shard checks a log, not its entry",
+      "scripts/usage.ts": "--help",
+      "scripts/worktree-links.ts": "the packages' links (round 68's move: the case the proof is for)",
+      "tests/setup-shared-data.ts": "the shared replays: the entries identity hashed",
+      "vitest.config.ts": "the default suite's config",
+      "vitest.logs.config.ts": "the logs suite's config",
+      "vitest.shared.ts": "both configs' shared part",
+    };
+    const writer = (p: string) => PENDING_WRITERS.some((w) => (w.endsWith("*") ? p.startsWith(w.slice(0, -1)) : p === w));
+    const closure = [...new ImportGraph(treeAt("HEAD")).closure("tests/slow/logs-pending-1.test.ts", false)].filter((p) => !p.startsWith("packages/"));
+    expect(closure.filter((p) => !writer(p) && !(p in notWriters)), "a file new in the pending step's closure: a PENDING_WRITERS pathspec (scripts/snapshots.ts) or a notWriters line here").toEqual([]);
+    expect(Object.keys(notWriters).filter((p) => !closure.includes(p)), "a notWriters line for a file the closure no longer reads").toEqual([]);
   });
 });

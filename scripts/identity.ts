@@ -47,8 +47,17 @@
 // hashed (seconds, outside the lock) if its inputs changed (packages/data, packages/engine/src, data/, schemas/), else
 // nothing is: "nothing hashed can move", `EFSIM-DONE identity same`. --full hashes every log anyway; --worker and
 // --kit-readings always run in full (a worker change is what --worker checks, and no log reach sees it).
+// A proof for snapshots:update (round 70, the round-68-tests-reach report point 2: a move identity had called one in
+// 4 min cost two pending steps of 15 min): a run over every log under the default readings (no --logs, no --assume)
+// hashes each log's snapshot entry too (the measure worker's entry job, part `entry`: the verdict counts and totals the
+// pending step writes, so a change only to how an entry is made from the check differs here too), and when everything
+// is the same keeps a proof (snapshots.ts keepIdentityProof: the pending logs' check's key at --base and at the tree),
+// unless a file that writes the pending step's files differs (snapshots.ts PENDING_WRITERS). snapshots:update at this
+// tree then copies the pending and hold-out files of a kept run at --base's key instead of replaying the pending logs;
+// a line says whether such a kept run is there.
 
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -66,7 +75,8 @@ import { answerCache } from "./answer-cache.ts";
 import type { MeasureAnswer, MeasureJob } from "./measure-worker.ts";
 import { JOB_KINDS, type JobKind } from "./measure-jobs/context.ts";
 import { runLockedAsync, testLockFile } from "./testlock.ts";
-import { logReach, treeAt } from "./test-inputs.ts";
+import { logCheckKey, logReach, treeAt } from "./test-inputs.ts";
+import { keepIdentityProof, keptPending, PENDING_WRITERS, proofLine } from "./snapshots.ts";
 import { endRun, startRun } from "./runstate.ts";
 import { printHelp } from "./usage.ts";
 
@@ -321,7 +331,9 @@ async function main(argv: string[]): Promise<number> {
   if (wanted.length && wantReplay && !keys.length) throw new Error(`identity: --logs ${wanted.join(",")}: no development log of these ids`);
   const dataJobs: MeasureJob[] = wantData ? [{ key: "data", what: "data" }, { key: "data-parts", what: "data-parts" }] : [];
   const replayJobs = (ks: readonly string[]): MeasureJob[] => ks.map((key) => ({ key, what: "identity" as const }));
-  const run = async (dir: string, label: string, jobs: readonly MeasureJob[] = [...dataJobs, ...replayJobs(keys)], readings: Readonly<Record<string, string>> = assume) => {
+  // Round 70: each log's snapshot entry too, where the run can prove a move to snapshots:update (every log, the default readings).
+  const proving = wantReplay && !wanted.length && !Object.keys(assume).length;
+  const run = async (dir: string, label: string, jobs: readonly MeasureJob[] = [...dataJobs, ...replayJobs(keys)], readings: Readonly<Record<string, string>> = assume, entries = false) => {
     const got = new Map<string, Readonly<Record<string, string>>>();
     // The answers kept by code, job, fixture and readings (round 25): a base hashed before costs nothing.
     const cache = answerCache(dir, readings);
@@ -335,11 +347,23 @@ async function main(argv: string[]): Promise<number> {
       process.stderr.write(`${progressLine(got.size, jobs.length, label, a.key, holdout, fromCache)}\n`);
     }, readings, cache);
     process.stderr.write(`identity: ${label}: ${got.size} item(s) hashed${cache?.stats.hits ? ` (${cache.stats.hits} from the answer cache: scripts/answer-cache.ts)` : ""}\n`);
+    if (entries && keys.length) {
+      // A pool of its own: pool keys its jobs by log, so an entry job beside the log's identity job would take its answer.
+      process.stderr.write(`identity: ${label}: each log's snapshot entry (the entry job, for a proof of the move)\n`);
+      let n = 0;
+      hits = cache?.stats.hits ?? 0;
+      await pool(dir, keys.map((key): MeasureJob => ({ key, what: "entry" })), workers, (a: MeasureAnswer) => {
+        got.set(a.key, { ...(got.get(a.key) ?? {}), entry: entryPart(a) });
+        const fromCache = (cache?.stats.hits ?? 0) > hits;
+        hits = cache?.stats.hits ?? 0;
+        process.stderr.write(`${progressLine(++n, keys.length, `${label}, snapshot entries`, a.key, holdout, fromCache)}\n`);
+      }, readings, cache);
+    }
     return got;
   };
   const under = Object.keys(assume).length ? ` under ${Object.entries(assume).map(([k, v]) => `${k}=${v}`).join(", ")}` : "";
-  const before = await run(baseDir, `at ${values.base}${under}`);
-  const after = await run(treeDir, `the tree${under}`);
+  const before = await run(baseDir, `at ${values.base}${under}`, undefined, undefined, proving);
+  const after = await run(treeDir, `the tree${under}`, undefined, undefined, proving);
   const { lines, same } = identityLines(values.base, { before, after }, holdout);
   if (under) lines.unshift(`readings: both sides${under}`);
   // --kit-readings: each kit assumption's other readings on the development logs whose team has the kit.
@@ -364,8 +388,36 @@ async function main(argv: string[]): Promise<number> {
   }
   const all = same && readingsSame;
   const engine = all ? engineSourcesLine(changedBetween(values.base, treeDir, "packages/engine/src")) : null;
-  process.stdout.write([...dataLines, ...lines, all ? "Everything hashed is the same: a move." : "Something differs: not a move (or a change the snapshots then say moved nothing).", ...(engine ? [engine] : [])].join("\n") + "\n");
+  const proof = all && proving ? [proveMove(values.base, treeDir, keys.filter((k) => !holdout(k)).length, keys.filter(holdout).length)] : [];
+  process.stdout.write([...dataLines, ...lines, all ? "Everything hashed is the same: a move." : "Something differs: not a move (or a change the snapshots then say moved nothing).", ...(engine ? [engine] : []), ...proof].join("\n") + "\n");
   return all ? 0 : 1;
+}
+
+/** A value's JSON with every object's keys sorted: the same entry hashes the same whatever order a side built it in. */
+export function canonicalJson(x: unknown): string {
+  if (Array.isArray(x)) return `[${x.map(canonicalJson).join(",")}]`;
+  if (x && typeof x === "object") return `{${Object.keys(x).sort().map((k) => `${JSON.stringify(k)}:${canonicalJson((x as Record<string, unknown>)[k])}`).join(",")}}`;
+  return JSON.stringify(x) ?? "null";
+}
+
+/** An entry job's answer as identity's `entry` part: a hash of its snapshot entry (verdict counts and totals), or why there is none. */
+export function entryPart(a: MeasureAnswer): string {
+  if ("error" in a) return `threw ${a.error.split("\n")[0]}`;
+  return "entry" in a ? createHash("sha1").update(canonicalJson(a.entry)).digest("hex") : "absent";
+}
+
+/**
+ * After "the same" over every log with their entries (round 70): keeps the proof snapshots:update reads
+ * (snapshots.ts keepIdentityProof), or says why none is kept (a file writing the pending step's files differs).
+ */
+function proveMove(base: string, treeDir: string, logs: number, holdouts: number): string {
+  const git = (args: readonly string[], cwd = ROOT) => spawnSync("git", args, { cwd, encoding: "utf8" }).stdout.trim();
+  const [baseSha, treeSha] = [git(["rev-parse", `${base}^{commit}`]), git(["rev-parse", "HEAD"], treeDir)];
+  const writers = git(["diff", "--name-only", baseSha, treeSha, "--", ...PENDING_WRITERS]).split("\n").filter(Boolean);
+  if (writers.length) return `identity: no proof of the move kept for snapshots:update: ${writers.join(", ")} write the pending step's files and differ (snapshots.ts PENDING_WRITERS)`;
+  const basePending = logCheckKey(treeAt(baseSha)).key;
+  keepIdentityProof({ base: baseSha, tree: treeSha, basePending, treePending: logCheckKey(treeAt(treeSha)).key, logs, holdouts });
+  return proofLine(base, keptPending(basePending));
 }
 
 /** The files under `path` that differ between `base` and the tree side's commit (its worktree's HEAD). */
