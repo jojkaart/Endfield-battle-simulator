@@ -44,7 +44,7 @@
 //              (each imported name to the module that declares it), each marked by family, and a line ready to paste
 //              into a brief (round 50, the round-48-views-and-records report point 1: a brief named "the raw and away
 //              view modules", and the work lived in zmdraw.ts, windowsview.ts, screen.ts, measured.ts, casting.ts)
-//   --record state[:<field>] | probe[:<field>] | scheduled[:<field>] | kept[:<kind>]   (repeatable; no terms needed) the files an engine record passes
+//   --record state[:<field>] | probe[:<field>] | scheduled[:<field>] | kept[:<kind>] | ticket[:<field>]   (repeatable; no terms needed) the files a record passes
 //              through on its way to a view, for a point that adds one (round 52, the round-50-views-records report
 //              point 1: a trigger-refusal record needed ReplayProbe in buffreplay.ts and its reader replayrun.ts, a
 //              window-event record a TimelineState field and its STATE_KEY rule, none of them in the brief, found after
@@ -55,10 +55,13 @@
 //              the round-55-laevatain report point 2); `kept`, a record kind measure keeps for a view (RECORD_VIEWS,
 //              the CLI's RECORD_MODULES, the worker's recordsOf and its job, WORKER_FILES' blobs, the views reading
 //              kept records; round 66, the round-64-log-views report point 2: five files of three owners, found by a
-//              grep through each layer); each step's file found by its declaration, so a module
+//              grep through each layer); `ticket`, a field of the test lock's Ticket (testlock.ts Ticket, the jobs
+//              whose runLockedAsync / holdLock calls make one, describeTicket; round 68, the round-66-lock report
+//              point 3: a brief named the field's readers, and it was written at measure.ts's runLockedAsync call);
+//              each step's file found by its declaration, so a module
 //              move keeps it right. With `:<field>`, the files that name the field now too, and for `state` and
 //              `scheduled` first the files that write it (an assignment's grep, writerPattern, under the timeline and
-//              packages/logs/src; round 62, the round-60-records-paperwork report point 1: a brief named landing.ts
+//              packages/logs/src; for `ticket` under scripts/; round 62, the round-60-records-paperwork report point 1: a brief named landing.ts
 //              where actions.ts runActions opens a window). Ends with the line a brief lists whole (or as "may touch
 //              with a note"), the writers first
 //   --profile <file.cpuprofile|dir>   (no terms needed) a speed lead's files: the source files of the profile's top
@@ -435,13 +438,23 @@ export interface RecordStep {
   readonly examples?: true;
 }
 
+/** One record kind of `--record`: what it is, its steps, and where a field's writers are looked for (none: not looked for). */
+export interface RecordKind {
+  readonly about: string;
+  readonly steps: readonly RecordStep[];
+  readonly writerDirs?: readonly string[];
+  /** The files naming a field are looked for only among the steps' files (a field name common elsewhere: `ticket`). */
+  readonly fieldInSteps?: true;
+}
+
 /**
  * The path an engine record takes to a view (`--record`; round 52, the round-50-views-records report point 1), each
  * step's file found by its declaration (decl) or its readers (every packages file naming the pattern).
  */
-export const RECORD_PATHS: Readonly<Record<string, { readonly about: string; readonly steps: readonly RecordStep[] }>> = {
+export const RECORD_PATHS: Readonly<Record<string, RecordKind>> = {
   state: {
     about: "a TimelineState field the timeline writes and a view reads (an engine state point: counts as two in a round's size)",
+    writerDirs: ["packages/engine/src/timeline", "packages/logs/src"],
     steps: [
       { what: "the field (TimelineState), and the timeline module that writes it (the point names it)", decl: "export interface TimelineState\\b" },
       { what: "its search key rule (STATE_KEY: projected, kept out, or compared; tests/state-key.test.ts fails without one)", decl: "const STATE_KEY\\b" },
@@ -461,6 +474,7 @@ export const RECORD_PATHS: Readonly<Record<string, { readonly about: string; rea
   },
   scheduled: {
     about: "a field of a scheduled item (PendingHit, PendingAction, …: Scheduled) or of a timed buff (ActiveBuff), which the search's key classifies (an engine record point: counts as two)",
+    writerDirs: ["packages/engine/src/timeline", "packages/logs/src"],
     steps: [
       { what: "the scheduled items (Scheduled and its Pending* records)", decl: "export type Scheduled\\b" },
       { what: "the timed buff (ActiveBuff)", decl: "export interface ActiveBuff\\b" },
@@ -482,6 +496,19 @@ export const RECORD_PATHS: Readonly<Record<string, { readonly about: string; rea
       { what: "the views that read kept records now (measuredRecords; a packages/logs view takes the kept reader as an argument from the CLI: it may not import measuredrecords.ts, tests/answer-cache.test.ts)", readers: "\\bmeasuredRecords\\(", under: ["packages/cli/src/commands"], examples: true },
     ],
   },
+  // Round 68 (the round-66-lock report point 3): a Ticket field's brief named the functions that read it (measure.ts
+  // ticketAnswers, coveringPeers), and the field was written where measure.ts calls runLockedAsync.
+  ticket: {
+    about: "a field of the test lock's Ticket (scripts/testlock.ts): the options a job's call of runLockedAsync or holdLock passes become its ticket's fields, which --status, the heartbeats and other waiters read",
+    writerDirs: ["scripts"],
+    fieldInSteps: true,
+    steps: [
+      { what: "the record (Ticket) and the lock's options it is made from (LockOptions)", decl: "export interface Ticket\\b", under: ["scripts"] },
+      { what: "the jobs that make a ticket (their runLockedAsync / holdLock calls: where a new field's value is passed)", readers: "\\b(runLockedAsync|holdLock)\\(", under: ["scripts"] },
+      { what: "the lines that print a ticket (describeTicket, --status)", decl: "export function describeTicket\\b", under: ["scripts"] },
+      { what: "the lock's tests", test: "tests/testlock.test.ts" },
+    ],
+  },
 };
 
 /**
@@ -491,13 +518,15 @@ export const RECORD_PATHS: Readonly<Record<string, { readonly about: string; rea
  * where a window opens, and actions.ts runActions writes comboWindow): the engine's and the logs' files that assign it
  * (writerPattern), then the steps, then the files naming it.
  */
-export function recordPath(spec: string, grep: (pattern: string, word: boolean, under?: readonly string[]) => readonly string[]): { readonly about: string; readonly steps: readonly { readonly what: string; readonly files: readonly string[] }[]; readonly field?: { readonly name: string; readonly files: readonly string[]; readonly writers?: readonly string[] }; readonly files: readonly string[] } {
+export function recordPath(spec: string, grep: (pattern: string, word: boolean, under?: readonly string[]) => readonly string[]): { readonly about: string; readonly steps: readonly { readonly what: string; readonly files: readonly string[] }[]; readonly field?: { readonly name: string; readonly files: readonly string[]; readonly writers?: readonly string[]; readonly writerDirs?: readonly string[] }; readonly files: readonly string[] } {
   const [kind, name] = spec.split(":", 2) as [string, string | undefined];
   const path = RECORD_PATHS[kind];
   if (!path) throw new Error(`lead-files --record ${spec}: no record kind ${kind} (${Object.keys(RECORD_PATHS).join(", ")})`);
   const steps = path.steps.map((s) => ({ what: s.what, files: s.test ? [s.test] : s.decl ? grep(s.decl, false, s.under) : s.readers ? grep(s.readers, false, s.under) : [] }));
-  const writers = name && (kind === "state" || kind === "scheduled") ? grep(writerPattern(name), false, WRITER_DIRS) : undefined;
-  const field = name ? { name, files: grep(name, true), ...(writers ? { writers } : {}) } : undefined;
+  const writers = name && path.writerDirs ? grep(writerPattern(name), false, path.writerDirs) : undefined;
+  const stepFiles = new Set(steps.flatMap((s) => s.files));
+  const named = name ? grep(name, true, path.writerDirs ?? ["packages"]).filter((f) => !path.fieldInSteps || stepFiles.has(f)) : [];
+  const field = name ? { name, files: named, ...(writers ? { writers, writerDirs: path.writerDirs } : {}) } : undefined;
   const files = [...new Set([...(writers ?? []), ...steps.flatMap((s, i) => (path.steps[i]?.examples ? [] : s.files)), ...(field?.files ?? [])])];
   return { about: path.about, steps, ...(field ? { field } : {}), files };
 }
@@ -624,7 +653,7 @@ function main(argv: string[]): number {
     for (const spec of values.record) {
       const r = recordPath(spec, packagesGrep);
       process.stdout.write(`--record ${spec}: ${r.about}; the files it passes through on its way to a view:\n`);
-      if (r.field?.writers) process.stdout.write(`  the files that write ${r.field.name} (first: where the record is made; an assignment's grep under ${WRITER_DIRS.join(", ")}): ${r.field.writers.length ? r.field.writers.join(", ") : "none (a new field: the point names its writer)"}\n`);
+      if (r.field?.writers) process.stdout.write(`  the files that write ${r.field.name} (first: where the record is made; an assignment's grep under ${(r.field.writerDirs ?? WRITER_DIRS).join(", ")}): ${r.field.writers.length ? r.field.writers.join(", ") : "none (a new field: the point names its writer)"}\n`);
       for (const s of r.steps) process.stdout.write(`  ${s.what}: ${s.files.length ? s.files.join(", ") : "(none found: its declaration moved? see RECORD_PATHS)"}\n`);
       if (r.field) process.stdout.write(`  the files naming ${r.field.name} now: ${r.field.files.length ? r.field.files.join(", ") : "none (a new field)"}\n`);
       process.stdout.write(`For the brief (the agent building the record holds these, or each is "may touch with a note"; the view's own module beside them): ${r.files.map((f) => f.replace(/^packages\//, "")).join(", ")}\n`);

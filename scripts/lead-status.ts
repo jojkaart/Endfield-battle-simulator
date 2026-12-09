@@ -2,7 +2,7 @@
 // brief's lead, "the placement's log-only casts f879 95.10, 5082 45.06, 3aa6 125.65 s", had been fixed a day earlier,
 // said in one section and still listed as open in another; 15 minutes went to finding that out).
 //
-// Usage: node scripts/lead-status.ts <lead>…
+// Usage: node scripts/lead-status.ts <lead>… [--all]
 //   a lead: a fixture's short id and a time (`f879@95.10`, `f879:95.10`), a fixture alone (`f879`), or words
 //   (`"Decisive Assault"`). Prints, per lead, every paragraph of docs/open-problems.md naming it, under its section,
 //   each marked FIXED where the paragraph says the case was fixed or decided ("fixed", "Found and fixed", "Closed by",
@@ -14,6 +14,12 @@
 //   the same matcher per line, LIVE where the line or one beside it says "a live lead" (round 36, the round-38-stages
 //   report point 4: tests/stage-reads.test.ts pinned Tower 19's `shieldstack 3`, the lead itself, and only a 20-minute
 //   `vitest related` found it once the lead was fixed): the tests a fix of it will break, before its first run.
+// With several leads (round 68, the round-67-world-hold report point 5: `2ca3 Typhoeus hold` printed 154 KB, every
+// paragraph naming "hold", and the sections that answered the lead were not first), the report starts with the
+// docs/open-problems.md sections and the journal entries ranked by how many of the leads each names (all of them
+// first; rankByLeads), then each lead's own mentions with those of the best-ranked sections first. Every list prints
+// at most LINES_SHOWN lines and counts the rest:
+//   --all      every line of every list
 
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -22,6 +28,7 @@ import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OPEN_PROBLEMS = join(ROOT, "docs/open-problems.md");
+const JOURNAL_DIR = join(ROOT, "docs/journal");
 
 /** Words that say a paragraph's case was fixed or decided. */
 const FIXED = /\bfixed\b|\bFound and fixed\b|\bClosed by\b|\bdecided\b|\bno longer\b/i;
@@ -142,26 +149,106 @@ function testFiles(): { path: string; text: string }[] {
 /** How many test lines a lead's report prints (the LIVE ones first; the count says how many more). */
 const TEST_LINES_SHOWN = 10;
 
-function main(argv: readonly string[]): number {
+/** How many lines each other list prints without --all: the ranked sections, the ranked journal entries, a lead's mentions. */
+export const LINES_SHOWN = 20;
+
+/** A part of a document (an open-problems section, a journal entry) and the leads it names. */
+export interface RankedPart {
+  readonly name: string;
+  readonly line: number;
+  readonly leads: readonly string[];
+}
+
+/** docs/open-problems.md's sections: each heading's own text, up to the next heading of any level. */
+export function sectionsOf(text: string): { readonly name: string; readonly line: number; readonly text: string }[] {
+  const out: { name: string; line: number; text: string }[] = [];
+  let cur = { name: "(before any heading)", line: 1, lines: [] as string[] };
+  const flush = () => {
+    if (cur.lines.join("").trim()) out.push({ name: cur.name, line: cur.line, text: cur.lines.join("\n") });
+  };
+  text.split("\n").forEach((l, i) => {
+    if (/^#{1,6} /.test(l)) {
+      flush();
+      cur = { name: l.replace(/^#+ /, ""), line: i + 1, lines: [l] };
+    } else cur.lines.push(l);
+  });
+  flush();
+  return out;
+}
+
+/**
+ * The parts naming at least one of the leads, ranked by how many they name (all of them first), then in the parts'
+ * order (round 68, the round-67-world-hold report point 5). The heading counts as part of its section's text.
+ */
+export function rankByLeads(parts: readonly { readonly name: string; readonly line: number; readonly text: string }[], leads: readonly string[]): RankedPart[] {
+  const matchers = leads.map((l) => [l, leadMatcher(l)] as const);
+  return parts
+    .map((p, i) => {
+      const flat = p.text.replace(/\s+/g, " ");
+      return { i, part: { name: p.name, line: p.line, leads: matchers.filter(([, m]) => m(flat)).map(([l]) => l) } };
+    })
+    .filter((x) => x.part.leads.length)
+    .sort((a, b) => b.part.leads.length - a.part.leads.length || a.i - b.i)
+    .map((x) => x.part);
+}
+
+/** The journal entries (docs/journal/*.md, its README aside), newest first, each named by its file and title line. */
+function journalEntries(): { name: string; line: number; text: string }[] {
+  return readdirSync(JOURNAL_DIR)
+    .filter((f) => f.endsWith(".md") && f !== "README.md")
+    .sort()
+    .reverse()
+    .map((f) => {
+      const text = readFileSync(join(JOURNAL_DIR, f), "utf8");
+      const title = (text.split("\n")[0] ?? "").replace(/^#+ /, "");
+      return { name: `docs/journal/${f} (${title})`, line: 1, text };
+    });
+}
+
+/** `rows`, at most `cap` of them, then a line counting the rest (`cap` Infinity: all). */
+export function capped(rows: readonly string[], cap: number, indent: string): string[] {
+  if (rows.length <= cap) return [...rows];
+  return [...rows.slice(0, cap), `${indent}… ${rows.length - cap} more (--all prints them)`];
+}
+
+function main(args: readonly string[]): number {
+  const all = args.includes("--all");
+  const argv = args.filter((a) => a !== "--all");
   if (!argv.length) {
-    process.stderr.write("usage: node scripts/lead-status.ts <lead>…   (f879@95.10, f879, or words; the header has more)\n");
+    process.stderr.write("usage: node scripts/lead-status.ts <lead>… [--all]   (f879@95.10, f879, or words; the header has more)\n");
     return 2;
   }
+  const cap = all ? Infinity : LINES_SHOWN;
   const text = readFileSync(OPEN_PROBLEMS, "utf8");
   const tests = testFiles();
+  const out: string[] = [];
+  // The best-ranked sections first: a lead's mentions follow their section's rank.
+  const sectionRank = new Map<string, number>();
+  if (argv.length > 1) {
+    const ranked = rankByLeads(sectionsOf(text), argv);
+    ranked.forEach((s, i) => sectionRank.set(s.name, i));
+    const row = (p: RankedPart) => `  ${p.leads.length}/${argv.length} line ${p.line} ${p.name}  [${p.leads.join(", ")}]`;
+    out.push(`docs/open-problems.md sections by the leads they name (all ${argv.length} first): ${ranked.length}`, ...capped(ranked.map(row), cap, "  "));
+    const journal = rankByLeads(journalEntries(), argv);
+    out.push(`journal entries by the leads they name (all first, then newest): ${journal.length}`, ...capped(journal.map((p) => `  ${p.leads.length}/${argv.length} ${p.name}  [${p.leads.join(", ")}]`), cap, "  "), "");
+  }
   for (const lead of argv) {
     const ms = leadMentions(text, lead);
-    process.stdout.write(`${lead}: ${leadVerdict(ms)}\n`);
-    for (const m of ms) {
-      process.stdout.write(`  ${m.state === "fixed" ? "FIXED" : m.state === "both" ? "BOTH " : "OPEN "} line ${m.line} (${m.section}): ${m.text.slice(0, 220)}${m.text.length > 220 ? "…" : ""}\n`);
-      if (m.openPart) process.stdout.write(`        open part: ${m.openPart.slice(0, 220)}${m.openPart.length > 220 ? "…" : ""}\n`);
+    const rank = (m: LeadMention) => sectionRank.get(m.section) ?? Infinity;
+    const ordered = sectionRank.size ? [...ms].sort((a, b) => rank(a) - rank(b) || a.line - b.line) : ms;
+    out.push(`${lead}: ${leadVerdict(ms)}`);
+    const rows: string[] = [];
+    for (const m of ordered) {
+      rows.push(`  ${m.state === "fixed" ? "FIXED" : m.state === "both" ? "BOTH " : "OPEN "} line ${m.line} (${m.section}): ${m.text.slice(0, 220)}${m.text.length > 220 ? "…" : ""}${m.openPart ? `\n        open part: ${m.openPart.slice(0, 220)}${m.openPart.length > 220 ? "…" : ""}` : ""}`);
     }
+    out.push(...capped(rows, cap, "  "));
     const cited = leadTests(tests, lead);
     const live = cited.filter((t) => t.live).length;
-    process.stdout.write(`  tests citing it: ${cited.length ? `${cited.length} line(s) in ${new Set(cited.map((t) => t.file)).size} file(s), ${live} marked "a live lead" (a fix of the lead breaks those: update them in its commit)` : "none"}\n`);
-    for (const t of cited.slice(0, TEST_LINES_SHOWN)) process.stdout.write(`    ${t.live ? "LIVE " : "     "}${t.file}:${t.line}: ${t.text.slice(0, 160)}${t.text.length > 160 ? "…" : ""}\n`);
-    if (cited.length > TEST_LINES_SHOWN) process.stdout.write(`    … ${cited.length - TEST_LINES_SHOWN} more\n`);
+    out.push(`  tests citing it: ${cited.length ? `${cited.length} line(s) in ${new Set(cited.map((t) => t.file)).size} file(s), ${live} marked "a live lead" (a fix of the lead breaks those: update them in its commit)` : "none"}`);
+    const testRows = cited.map((t) => `    ${t.live ? "LIVE " : "     "}${t.file}:${t.line}: ${t.text.slice(0, 160)}${t.text.length > 160 ? "…" : ""}`);
+    out.push(...capped(testRows, all ? Infinity : TEST_LINES_SHOWN, "    "));
   }
+  process.stdout.write(`${out.join("\n")}\n`);
   return 0;
 }
 
