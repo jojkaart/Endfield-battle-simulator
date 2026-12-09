@@ -270,7 +270,8 @@ import { threwNote } from "./code-errors.ts";
 import { editsDiff } from "./edit.ts";
 import type { EntryAnswer, HitRow, HoldsSig, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
 import { endRun, startRun } from "./runstate.ts";
-import { commandMs, liveQueue, liveTickets, lockHistory, measuredCommits, queueDir, queueEstimate, recordedMs, repointTicket, runLockedAsync, testLockFile, ticketEndsIn, waitForTickets, type Past, type Ticket, type TicketAnswers } from "./testlock.ts";
+import { commandMs, measuredCommits, recordedMs, type Past, type Ticket, type TicketAnswers } from "./lockqueue.ts";
+import { liveQueue, liveTickets, lockHistory, queueDir, queueEstimate, repointTicket, runLockedAsync, testLockFile, ticketEndsIn, waitForTickets } from "./testlock.ts";
 import { movedLogTestLines } from "./test-inputs.ts";
 import { answerCache, commitAnswerCache, commitBlobs, treeCodeKey, type AnswerCache } from "./answer-cache.ts";
 import { applyFileHunks, diffSections, totalsOnly, totalsOnlyOf, treeSources, workerCallerTexts, type TotalsVerdict } from "./measure-totals.ts";
@@ -1398,7 +1399,7 @@ export const WITH_JOB_UNKNOWN_MIN = 10;
  * the side lane 18 min, and an exclusive bench waited for it unannounced): a plain measure a short job (the side lane) by
  * its label's recorded runs; one whose --with-* jobs run in its ticket (extraJobsOf) a long job in the main lane, its
  * label naming them (its own history key), and, until that key has runs, its estimate measure's recorded median plus
- * each job's (testlock.ts commandMs, WITH_JOB_UNKNOWN_MIN for one never recorded), with the line saying so.
+ * each job's (lockqueue.ts commandMs, WITH_JOB_UNKNOWN_MIN for one never recorded), with the line saying so.
  */
 export function measureTicket(argv: readonly string[], history: readonly Past[]): { readonly kind: "short" | "job"; readonly label: string; readonly expected?: number; readonly lines: readonly string[] } {
   const label = measureLabel(argv);
