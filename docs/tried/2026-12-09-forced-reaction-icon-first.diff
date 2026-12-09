@@ -1,0 +1,63 @@
+forced reaction icon first (2026-12-09): round 69 agent B: among combo icons lit on one frame, the one a forced
+reaction opened is fired first, before the combo priority (comboRank).
+
+Base: 0151962cb05903fa779daf2035b6dbb3e134416f
+
+What it does: timing.ts windowsAhead's tie (x.at === mine) ranks by openerTieRank (0 for a window whose opener
+`event` is a forced reaction, 1 otherwise) before comboRank. The evidence: scratch tie-kinds over every development
+log's same-frame icon pairs, 307 pairs: "inflicted vs reaction forced" fired the inflicted one first 0 of 19 (5 of
+them more than 1 s apart); 18 of the 19 are Kay's battle skill at three Hot Edgy Naives (Liino's window from the
+forced Combustion, Kay's and Arcane's from the Nature Infliction on the same frame, which Kay's data applies first),
+one fc63 (Gilberta from Perlica's forced reaction, before Arcane). The engine's slot tie fires Arcane first.
+
+Measured: the unaided simulation only (a simulation's order; the log check orders nothing, ctx.replayed), 10
+main-team fights (c77c a1aa 2495 543f af7c d7fb 8bca 6271 9c13 2ca3) at 0151962 against the rule: mean fight error
+−19.9% → −21.4%, mean |·| 27.0% → 27.4%; Liino +43.5% → +62.1%, Typhoeus −19.9% → −22.6%, Kay −7.7% → −8.9%, Arcane
+−6.4% → −7.3%; d7fb −14.1% → −27.0% (Typhoeus's combo at 41.13 s dropped behind Liino's icon, Kay's held 4.57 s behind
+Typhoeus's), 8bca +34.8% → +29.4%, af7c −21.8% → −18.6%. Liino's presses fit better: queue holds 5 → 2 and queue
+drops 3 → 0, window holds 5 → 1. No log moves (the scoreboard reads the check).
+
+Why dropped: the totals got worse (the order is right by the logs, but its effect runs into the simulation's other
+lost hits: Liino's own damage overshoots +43% already, D's per-hit area). Held back too: timing.ts is no one's file
+in round 69. What would make it work: in-game test 134 deciding the order, and the simulation's Liino overshoot and
+Typhoeus's held combos (open-problems "The unaided simulation of the logs" point 3) fixed first.
+
+diff --git a/packages/engine/src/timeline/timing.ts b/packages/engine/src/timeline/timing.ts
+--- a/packages/engine/src/timeline/timing.ts
++++ b/packages/engine/src/timeline/timing.ts
+@@ -101,18 +101,33 @@ export function windowsAhead(ctx: TimelineContext, st: TimelineState, operator:
+   if (ctx.replayed) return [];
+   const order = engineReading(ctx.scenario, "combo-queue");
+   if (order === "free") return [];
+-  const mine = queueFrame(ctx, st, windowKey(ctx, operator, skillId));
++  const key = windowKey(ctx, operator, skillId);
++  const mine = queueFrame(ctx, st, key);
+   const rank = comboRank(ctx, operator);
++  const myTie = openerTieRank(st, key);
+   return iconQueue(ctx, st, frame)
+     .filter((x) => {
+       const other = x.key.split(">")[0] as string;
+       if (other === operator) return false;
+       if (order === "stack") return x.at > mine;
+-      return x.at < mine || (x.at === mine && comboRank(ctx, other) < rank);
++      if (x.at !== mine) return x.at < mine;
++      const tie = openerTieRank(st, x.key);
++      return tie < myTie || (tie === myTie && comboRank(ctx, other) < rank);
+     })
+     .map((x) => x.key);
+ }
+ 
++/**
++ * A window's place among icons that came up on one frame, before the combo priority (comboRank): one a forced reaction
++ * opened goes first (round 69: in the development logs every such pair of presses, 19 of 19, 5 of them more than 1 s
++ * apart, put it before a window an infliction of the same frame opened: Liino's combo before Kay's and Arcane's after
++ * Kay's battle skill at three Hot Edgy Naives, whose data applies the Nature Infliction before the forced Combustion).
++ */
++function openerTieRank(st: TimelineState, key: string): number {
++  const e = st.comboWindow[key]?.event;
++  return e?.kind === "reaction" && e.forced ? 0 : 1;
++}
++
+ /** Whether a combo skill needs a window to be cast: one of its own, or its operator's when a trigger opens one; not one cast without it (KitSkill.comboWindow false). */
+ export function needsWindow(ctx: TimelineContext, operator: string, skill: KitSkill): boolean {
+   if (skill.kind !== "combo" || skill.comboWindow === false) return false;
