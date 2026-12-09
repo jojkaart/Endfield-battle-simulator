@@ -133,6 +133,18 @@ function applyAt(ctx: TimelineContext, state: TimelineState, action: RotationAct
 }
 
 /**
+ * A combo window forced open (count 1, `forced`) from `frame` to `until`, for a press the log shows where no event the
+ * run saw opened it, with its `forced` window event (a replayed fight's). Each caller states its own `until`: replayCast
+ * the next frame (its press is made at `frame`); packages/logs unaided.ts unaidedRun an opened window's COMBO_WINDOW_FRAMES (its press is judged
+ * by the engine's gates from `frame`, and may start later). Round 68 (the round-67-combo-windows report point 3).
+ */
+export function forceComboWindow(ctx: TimelineContext, st: TimelineState, key: string, skillId: string, frame: number, until: number): TimelineState {
+  const before = windowBefore(st.comboWindow[key]);
+  const forced = { ...st, comboWindow: { ...st.comboWindow, [key]: { from: frame, until, count: 1, forced: true as const } } };
+  return withWindowEvent(ctx, forced, { frame, key, kind: "forced", until, count: 1, skillId, cast: forced.casts.length, ...before });
+}
+
+/**
  * A logged cast replayed (the log checker's kit-buff replay, cli
  * buffreplay.ts): the skill starts at exactly `frame`, where the log places
  * it, without a rotation's checks (cooldowns, combo windows, priorities,
@@ -153,11 +165,8 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
   const skill = kitSkill(ctx, operator, skillId);
   if (costs.kind === "combo" && skill.comboWindow !== false) {
     const key = windowKey(ctx, operator, skillId);
-    if (!windowOpen(advanced, operator, key, frame)) {
-      const before = windowBefore(advanced.comboWindow[key]);
-      advanced = { ...advanced, comboWindow: { ...advanced.comboWindow, [key]: { from: frame, until: frame + 1, count: 1, forced: true } } };
-      advanced = withWindowEvent(ctx, advanced, { frame, key, kind: "forced", until: frame + 1, count: 1, skillId, cast: advanced.casts.length, ...before });
-    }
+    // Until the next frame: the press is made at `frame` itself.
+    if (!windowOpen(advanced, operator, key, frame)) advanced = forceComboWindow(ctx, advanced, key, skillId, frame, frame + 1);
   }
   const index = advanced.casts.length;
   // The cast's chance jumps the log decides (opts.chanceJumps): not rolled; a taken one's jump scheduled below.
