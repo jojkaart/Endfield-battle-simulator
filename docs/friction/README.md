@@ -48,7 +48,17 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    record's writers are in it too: with a field, `--record` names the
    files that write it first (round 62, the round-60-records-paperwork
    report point 1: a brief named landing.ts as where a window opens, and
-   actions.ts runActions writes comboWindow). The paperwork (carry, every
+   actions.ts runActions writes comboWindow). The same holds for a field
+   of any record several files share, a ticket, a run state or a kept
+   record: the brief names where it is written beside where it is read
+   (round 68, the round-66-lock report point 3: a Ticket field's brief
+   named measure.ts ticketAnswers and coveringPeers, its readers, and the
+   field was written at measure.ts's runLockedAsync call): `--record
+   ticket[:<field>]` for the test lock's Ticket (the jobs whose
+   runLockedAsync or holdLock calls make one, a field's assignments under
+   scripts/), `--record kept[:<kind>]` for a kept record, and for another
+   record a grep of where it is made (its object literals, its
+   constructor's calls). The paperwork (carry, every
    agent's outcomes, the summary, the journal, the roadmap, the final
    snapshots and premerge) is a fresh agent's, launched once the round's
    branches have merged, with no points of its own (step 5; round 64, the

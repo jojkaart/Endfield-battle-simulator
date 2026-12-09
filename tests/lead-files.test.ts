@@ -108,6 +108,16 @@ describe("lead-files --record", () => {
     for (const r of ["  readonly comboWindow: Readonly<Record<string, number>>;", "  comboWindow: (w, env) => w,", "const w = st.comboWindow[key];", "if (s.comboWindow === false) x();"]) expect(re.test(r), r).toBe(false);
   });
 
+  // Round 68 (the round-66-lock report point 3): a Ticket field's brief named its readers, and measure.ts's
+  // runLockedAsync call wrote it.
+  it("lists a lock ticket's makers and a field's writers under scripts/, its naming files among the lock's", () => {
+    const ticket = recordPath("ticket:expected", grep);
+    expect(ticket.files).toEqual(expect.arrayContaining(["scripts/testlock.ts", "scripts/measure.ts", "scripts/premerge.ts", "tests/testlock.test.ts"]));
+    expect(ticket.field?.writers?.length).toBeGreaterThan(0);
+    const steps = new Set(ticket.steps.flatMap((s) => s.files));
+    expect(ticket.field?.files.filter((f) => !steps.has(f))).toEqual([]);
+  });
+
   it("adds the files naming a field, and refuses an unknown kind", () => {
     const fake = (p: string, word: boolean) => (word ? [`named:${p}`] : [`decl:${p.slice(0, 12)}`]);
     expect(recordPath("probe:orderAt", fake).field).toEqual({ name: "orderAt", files: ["named:orderAt"] });

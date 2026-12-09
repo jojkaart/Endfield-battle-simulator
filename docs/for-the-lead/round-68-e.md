@@ -18,3 +18,19 @@ Round 68 agent E's proposed CLAUDE.md edits (docs/for-the-lead/README.md): apply
   75 (its line: the lock queue's estimate or the tests' count); Monitor on
 >>>>>>>
 ```
+
+"The lead" paragraph, lead-files' `--record`: a record outside the engine (the round-66-lock report point 3: a Ticket field's brief named its readers, and it was written at measure.ts's runLockedAsync call).
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+record kind measure keeps for a view, a field's writers first (the
+brief pastes it, not the report's Files line); `--files-line "<line>"`: a
+=======
+record kind measure keeps for a view, `ticket[:<field>]` the test
+lock's Ticket (the jobs whose runLockedAsync / holdLock calls make it),
+a field's writers first (the brief pastes it, not the report's Files
+line; another shared record's brief names its writers by a grep, round
+68); `--files-line "<line>"`: a
+>>>>>>>
+```
