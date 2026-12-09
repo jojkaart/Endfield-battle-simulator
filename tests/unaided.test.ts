@@ -62,6 +62,33 @@ describe("unaidedRun", () => {
     expect(run.teammates["chr_0013_aglina"]?.simulated.casts).toBeGreaterThan(0);
   });
 
+  it("makes the replay's pre-fight press at frame 0, its SP not spent (1d91: Liino's Vocalist Stance)", () => {
+    // Her combo at 8.63 s: Ardelia's forced Corrosion at 7.73 s opens it only in her stance, entered at −0.57 s.
+    const r = unaidedRun(data, "1d91", { ...devFixture("1d91") });
+    const combo = r.presses.find((x) => x.skillId === "chr_0035_liino_combo_skill");
+    expect(combo?.start).toBe(combo?.logged);
+  });
+
+  it("presses the older icon's combo first where the check placed the newer first (f978 5.17 s: Ardelia behind Si)", () => {
+    const r = unaidedRun(data, "f978", { ...devFixture("f978") });
+    const ardelia = r.presses.find((x) => x.skillId === "chr_0025_ardelia_combo_skill") as UnaidedPress;
+    const si = r.presses.find((x) => x.skillId === "chr_0036_jsspsi_combo_skill") as UnaidedPress;
+    expect(si.start).not.toBeNull();
+    expect(ardelia.gate).toBe("queue");
+    expect(ardelia.start).toBeGreaterThanOrEqual(si.start as number);
+    expect(r.presses.indexOf(ardelia)).toBeGreaterThan(r.presses.indexOf(si));
+    // Ardelia's forced Corrosion then opens Laevatain's combo at 8.07 s.
+    const laev = r.presses.find((x) => x.skillId === `${LAEVATAIN}_combo_skill`);
+    expect(laev?.start).not.toBeNull();
+  });
+
+  it("opens a window only an enemy's attack opens at its logged combo, as the check forces it (99fb: Purrchena, Ember)", () => {
+    const r = unaidedRun(data, "99fb", { ...devFixture("99fb") });
+    const combos = r.presses.filter((x) => x.kind === "combo" && (x.operator === "chr_0038_purrche" || x.operator === "chr_0009_azrila"));
+    expect(combos.length).toBeGreaterThan(3);
+    for (const c of combos) expect(c.start).toBe(c.logged);
+  });
+
   it("prints a fight's lines and an operator table", () => {
     const lines = unaidedFightLines(data, run, { presses: true });
     expect(lines[0]).toMatch(/^40d9: 18\.87 s, \d+ presses/);

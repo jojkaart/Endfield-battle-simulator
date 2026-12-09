@@ -36,6 +36,9 @@ only where it hides such a mechanism.
   numbers, no combo priority beats team order; docs/teams/); of the replay's presses with an older icon
   up (open-problems "Time gates" 9), 87 follow a trigger inside the older combo's cooldown (`shut`'s case,
   teams −2–12%), 47 others need `trigger`; next: test 128 (a trigger in the cooldown's last seconds).
+  Round 67: no kit trigger is missing behind the unaided simulation's shut combos (round 65's 193 a
+  miscount); its pre-fight press, enemy-attack windows and queue order fixed (a fight −35.0 → −23.1%);
+  what's left is the simulation's own chains (Melting Flame, Kay's Naives, held openers).
   Round 67: Typhoeus's unaided error (−44.7%) is mostly her aerial combo dropped behind older icons, her
   hover lost with it (−31.8% with the controlled operator's own combo outside the queue, held back): test 131.
 - **Resources** (rounds 43, 45, 47, 51: `zmdlogs resources`, measure's energy line; Arcane's bar, the Si

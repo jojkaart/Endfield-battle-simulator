@@ -17,7 +17,7 @@
 // (the engine's own teammate attacks stand for them), nor a follow-up the engine casts itself.
 
 import {
-  advance, allActions, attackInputSkill, applyNow, FPS, createContext, earliestStart, holdWorld, init, kitSkill, landedTotal, pauseHold, needsWindow, parseReactionEvent, readingOf, simulationCritMode, skillCosts, spAt, spCostAt, startGateWords, windowKey, windowOpen, windowsAhead,
+  advance, allActions, attackInputSkill, applyNow, COMBO_WINDOW_FRAMES, FPS, createContext, earliestStart, holdWorld, init, kitSkill, landedTotal, pauseHold, needsWindow, parseReactionEvent, readingOf, simulationCritMode, skillCosts, spAt, spCostAt, startGateWords, windowKey, windowOpen, windowsAhead,
   type GameData, type LandedHit, type RotationAction, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogBuffReplay } from "./logcheck.ts";
@@ -452,12 +452,36 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   });
   for (const q of queues.values()) q.sort((a, b) => a.logged - b.logged || a.index - b.index);
   let state = init(ctx);
+  // The casts the log check's replay made before the log began (BuffReplay.beforeLog, replayrun.ts withCastBeforeLog:
+  // Liino's Vocalist Stance in ten development fights, Xaihi's battle skill in three): made at frame 0, their SP and
+  // energy not kept, as there (round 67: without it Liino's stance-gated combo windows never opened in those fights).
+  for (const b of replay.replay.beforeLog ?? []) {
+    const made = applyNow(ctx, state, { operator: b.operator, skill: b.skillId });
+    state = { ...made, sp: state.sp, spReturned: state.spReturned, energy: state.energy };
+  }
   const presses: UnaidedPress[] = [];
   const firstJudged = new Map<Pending, { base: number; j: Judged }>();
   const end = scenario.durationFrames;
+  // The enemy's attacks and charges no log records, where a logged combo is the evidence: an operator whose kit opens
+  // its combo window only on one (Ember's, Purrchena's, Snowshine's `attacked`, Catcher's `enemyCharge`) has her window
+  // opened at each logged combo of hers, as the log check forces it there (drivers.ts replayCast; round 67, 04d4's 37
+  // combos). Not as an enemy attack: one would open every such window, Snowshine's too (her kit's interim reading takes
+  // any attack for her HP threshold), whose unpressed icon then holds the newer ones in the queue.
+  const enemyOnly = new Set(fx.team.map((b) => b.operator).filter((op) => {
+    const openers = (ctx.kits.get(op)?.triggers ?? []).filter((t) => allActions(t.do).some((a) => a.kind === "openCombo"));
+    return openers.length > 0 && openers.every((t) => t.on.event === "attacked" || t.on.event === "enemyCharge");
+  }));
+  const evidenced = new Set<Pending>();
   for (;;) {
     const heads = [...queues.values()].filter((q) => q.length).map((q) => q[0] as Pending).sort((a, b) => a.logged - b.logged || a.index - b.index);
     if (!heads.length) break;
+    for (const h of heads) {
+      if (h.kind !== "combo" || !enemyOnly.has(h.operator) || evidenced.has(h)) continue;
+      evidenced.add(h);
+      const key = windowKey(ctx, h.operator, h.skillId);
+      const from = Math.max(state.frame, h.logged);
+      if (!windowOpen(advance(ctx, state, from), h.operator, key, from)) state = { ...state, comboWindow: { ...state.comboWindow, [key]: { from, until: from + COMBO_WINDOW_FRAMES, count: 1, forced: true } } };
+    }
     // The operator's next logged press after this one: a press held past it is dropped (unless its own action holds it).
     const until = (p: Pending) => (queues.get(p.operator) as Pending[])[1]?.logged ?? end;
     const judged = new Map<Pending, Judged>();
@@ -471,8 +495,18 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     // The earliest logged head dropped is dropped for good: what its teammates press later in the log can't be what let
     // the player press it (a press that waits on a teammate's earlier press held past it is judged again below).
     let best = of(heads[0] as Pending);
+    // A combo the icon queue holds behind an older icon whose combo is its operator's next press by this one's next
+    // (two combos pressed inside one slow-down, the check's placement putting the newer first: open-problems "Time gates"
+    // item 9's 90; round 67, f978 5.17 s Ardelia behind Si): the older goes first, as the shared key fires it.
+    if (best.gate === "queue" && best.start === null) {
+      const from = Math.max(state.frame, best.p.logged);
+      const older = new Set(windowsAhead(ctx, advance(ctx, state, from), best.p.operator, best.p.skillId, from).map((k) => k.split(">")[0]));
+      const first = heads.find((h) => h !== best.p && h.kind === "combo" && older.has(h.operator) && h.logged <= until(best.p));
+      const j = first && of(first);
+      if (j && j.start !== null) best = j;
+    }
     const next = heads[1];
-    if (next && best.start !== null && best.start > next.logged) {
+    if (best.p === heads[0] && next && best.start !== null && best.start > next.logged) {
       for (const h of heads.slice(1)) {
         const j = of(h);
         const [a, b] = [j.start ?? Infinity, best.start ?? Infinity];
