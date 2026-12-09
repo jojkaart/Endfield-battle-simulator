@@ -1050,6 +1050,13 @@ export function controlledFromLog(placement: Placement, casts: readonly Replayed
  * teammate's come after its last basic hit with Stagger, inside a Stagger (none shows anyone then). Two of them fired
  * Arcane's controlled-only Cluster Strike (Finisher path, its lasers 0.36–0.42 s after): b6aa15281db4 Si's at 46.63 s
  * and c627 Tangtang's at 61.56 s, where the spans had Xaihi and Arcane controlled and the replay fired none.
+ *
+ * A cast of a skill that makes its caster the controlled operator (KitSkill.takesControl: Yvonne's and Laevatain's
+ * ultimates, the game's "becomes the controlled operator") is evidence too, from its start (ControlEvidence `take`);
+ * the swap away from it is at the next evidence's operator's first basic cast after the taker's last one (split:take-control).
+ * abfd4b7478ec's Yvonne ultimate at 28.78 s: her enhanced chain to 37.65 s (2_1, 2_2, 3_1, 2_1, 3_2 ×7, the player's
+ * held repeats of 5082ceaffad1 where she is shown controlled) had been her teammate's own attacks, Si controlled with
+ * no basic attack for 14 s while Xaihi and Fluorite attacked on their own (round 69 D).
  */
 export function controlSwaps(placement: Placement, casts: readonly ReplayedCast[], kits: readonly OperatorKit[] = [], data?: GameData): { readonly first: string; readonly firstEvidence: ControlEvidence; readonly swaps: readonly { readonly at: number; readonly operator: string; readonly evidence: ControlEvidence }[] } | null {
   const ofCast = (c: LoggedCast) => casts.find((d) => d.operator === c.operator && d.skillId === c.skillId && Math.abs(d.start - c.start) <= mergeMs(placement, c.skillId));
@@ -1083,18 +1090,38 @@ export function controlSwaps(placement: Placement, casts: readonly ReplayedCast[
     }
   }
   const byFinisher = [...finishers.values()].filter((e) => !byStagger.some((s) => s.cast === e.cast));
-  const shown = [...byStagger, ...byFinisher, ...byTrigger.filter((e) => ![...byStagger, ...byFinisher].some((s) => s.t === e.t && s.operator === e.operator))].sort((a, b) => a.t - b.t);
-  const first = shown[0];
+  const hitShown = [...byStagger, ...byFinisher, ...byTrigger.filter((e) => ![...byStagger, ...byFinisher].some((s) => s.t === e.t && s.operator === e.operator))];
+  const first = [...hitShown].sort((a, b) => a.t - b.t)[0];
   if (!first) return null;
-  const evidence = (e: (typeof shown)[number]): ControlEvidence => ({ t: e.t, event: e.event, ...(e.by ? { by: e.by } : {}), ...(byFinisher.includes(e) ? { finisher: true as const } : {}) });
+  // A cast that takes control (KitSkill.takesControl), from its start (split:take-control).
+  const takers = new Set(kits.flatMap((k) => k.skills.filter((s) => s.takesControl).map((s) => `${k.operator}|${s.skillId}`)));
+  const takes = casts.filter((c) => takers.has(`${c.operator}|${c.skillId}`)).map((c) => ({ t: c.start, operator: c.operator, cast: c, event: c.key, by: undefined as string | undefined }));
+  const shown = [...hitShown, ...takes].sort((a, b) => a.t - b.t);
+  const evidence = (e: (typeof shown)[number]): ControlEvidence => ({ t: e.t, event: e.event, ...(e.by ? { by: e.by } : {}), ...(byFinisher.includes(e) ? { finisher: true as const } : {}), ...(takes.includes(e) ? { take: true as const } : {}) });
   const swaps: { at: number; operator: string; evidence: ControlEvidence }[] = [];
-  for (const [i, e] of shown.entries()) {
-    const prev = shown[i - 1];
-    if (!prev || prev.operator === e.operator) continue;
-    const own = casts.filter((c) => c.operator === e.operator && c.kind === "basic" && c.start > prev.t && c.start <= e.cast.start).sort((a, b) => b.start - a.start);
-    let start = e.cast;
-    for (const c of own) if (c !== start && start.start - c.lastHit <= RUN_GAP_MS) start = c;
-    swaps.push({ at: start.start, operator: e.operator, evidence: evidence(e) });
+  let current = first.operator;
+  let prev: (typeof shown)[number] | undefined;
+  for (const e of shown) {
+    if (e.operator !== current) {
+      let at: number;
+      if (takes.includes(e)) at = e.t;
+      else if (prev && takes.includes(prev)) {
+        // Away from a taker: the next shown operator's first basic cast after the taker's last one.
+        const taker = prev.operator;
+        const takeT = prev.t;
+        const last = casts.filter((c) => c.operator === taker && c.kind === "basic" && c.start >= takeT && c.start <= e.cast.start).reduce((a, c) => Math.max(a, c.start), takeT);
+        at = casts.filter((c) => c.operator === e.operator && c.kind === "basic" && c.start > last && c.start <= e.cast.start).reduce((a, c) => Math.min(a, c.start), e.cast.start);
+      } else {
+        const from = prev?.t ?? -Infinity;
+        const own = casts.filter((c) => c.operator === e.operator && c.kind === "basic" && c.start > from && c.start <= e.cast.start).sort((a, b) => b.start - a.start);
+        let start = e.cast;
+        for (const c of own) if (c !== start && start.start - c.lastHit <= RUN_GAP_MS) start = c;
+        at = start.start;
+      }
+      swaps.push({ at, operator: e.operator, evidence: evidence(e) });
+      current = e.operator;
+    }
+    prev = e;
   }
   return { first: first.operator, firstEvidence: evidence(first), swaps };
 }
@@ -1106,6 +1133,8 @@ export interface ControlEvidence {
   readonly by?: string;
   /** A finisher's hit (controlSwaps: only the controlled operator's), Staggered or not. */
   readonly finisher?: true;
+  /** A cast that makes its caster the controlled operator (KitSkill.takesControl): its start, `event` its key. */
+  readonly take?: true;
 }
 
 /** What the replay made of one of the log's cast events (loggedCastFates; `zmdlogs replay`'s EVENT lines). */
