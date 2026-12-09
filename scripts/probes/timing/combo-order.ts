@@ -22,14 +22,17 @@
 // adds, per older icon, its fate (pressed later from its window with no refresh between, after a refresh, never), the
 // presses with a newer icon up, and each second press from a window a press already ran in. Both print the same
 // headline counts (since round 62 they are one definition) and each class split by the older icon's operator.
-// Run: node scripts/probes/timing/combo-order.ts [--fresh [--first]] [--kept-from <ref>] [--list] [--assume <id>=<reading>…] [ids…]
+// Round 68 (the round-67-world-hold report point 3: Typhoeus's aerial combo against her ground one took jq passes):
+// `--by skill` adds each pressing skill's presses, those with an older icon up and their classes (gatesview.ts
+// skillOrders, the same count as `zmdlogs gates --by skill`'s order lines), from the same rows, no replay more.
+// Run: node scripts/probes/timing/combo-order.ts [--fresh [--first]] [--kept-from <ref>] [--list] [--by skill] [--assume <id>=<reading>…] [ids…]
 //   (--list: each out-of-order press (and with --fresh each press again from a pressed window); --assume: the
-//   readings; --first (--fresh only): icons by their stretch's first opening)
+//   readings; --first (--fresh only): icons by their stretch's first opening; --by skill: the counts per pressing skill)
 // Every development log after `npm run measure`: seconds, no lock. Replaying them (--fresh, or no measure at this code):
 //   node scripts/with-lock.ts --name combo-order --kind single node scripts/probes/timing/combo-order.ts --fresh
 // The hold-outs aren't read.
 import { loadGameData } from "@efsim/data";
-import { devFixtures, fixtureData, gateRows, keptElsewhere, keptElsewhereHint, keptLine, keptRecords, leastExplained, logBuffReplay, OLDER_WHY, pressIcons, worldFramesBetween, type GateRow, type PressIcons, type WindowStretchRecord } from "@efsim/logs";
+import { devFixtures, fixtureData, gateRows, keptElsewhere, keptElsewhereHint, keptLine, keptRecords, leastExplained, logBuffReplay, OLDER_WHY, pressIcons, skillOrders, skillOrderText, worldFramesBetween, type GateRow, type PressIcons, type WindowStretchRecord } from "@efsim/logs";
 import { iconQueue, secondsOf, windowCombos, windowKey, type TimelineState } from "@efsim/engine";
 import { printHelp } from "../../usage.ts";
 
@@ -40,8 +43,10 @@ const first = args.includes("--first");
 const list = args.includes("--list");
 const fresh = args.includes("--fresh");
 const keptFrom = args.includes("--kept-from") ? args[args.indexOf("--kept-from") + 1] : undefined;
+const by = args.includes("--by") ? args[args.indexOf("--by") + 1] : undefined;
+if (by !== undefined && by !== "skill") throw new Error("combo-order: --by takes skill");
 const assume = Object.fromEntries(args.flatMap((a, i) => (args[i - 1] === "--assume" ? [a.split("=") as [string, string]] : [])));
-const ids = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--assume" && args[i - 1] !== "--kept-from");
+const ids = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--assume" && args[i - 1] !== "--kept-from" && args[i - 1] !== "--by");
 if (first && !fresh) throw new Error("combo-order: --first orders the icons by their stretch's first opening, which the kept rows don't: add --fresh");
 if (fresh && keptFrom !== undefined) throw new Error("combo-order: --fresh replays at this code, --kept-from reads a commit's kept rows: one or the other");
 const data = loadGameData();
@@ -56,9 +61,12 @@ const countOlder = (why: string, ops: readonly string[]) => {
   for (const op of ops) m.set(op, (m.get(op) ?? 0) + 1);
   byOperator.set(why, m);
 };
+/** Every press counted (countPress), for --by skill. */
+const counted: Pick<GateRow, "operator" | "skillId" | "icons">[] = [];
 const operatorLines = () => [
   "By class, the older icons' operators (each older icon of a press's least explained class):",
   ...[...byOperator].map(([why, m]) => `  ${WHY_WORDS[why] ?? why}: ${[...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([op, n]) => `${nameOf(op)} ${n}`).join(", ")}`),
+  ...(by === "skill" ? ["By pressing skill (each press with its window open; the classes of its least explained older icon):", ...skillOrders(counted).map((o) => `  ${nameOf(o.operator)} ${skillOrderText(o, WHY_WORDS)}`)] : []),
 ];
 
 /** The headline counts both paths print: presses with their window open, those with an older icon up, by class. */
@@ -66,8 +74,9 @@ const tally = { presses: 0, older: 0, unclassed: 0, ...Object.fromEntries(OLDER_
 const lines: string[] = [];
 
 /** One press with its window open, its icons (PressIcons, the engine's queue) counted; the class of its least explained older icon. */
-function countPress(short: string, frame: number, operator: string, icons: PressIcons | undefined): string | undefined {
+function countPress(short: string, frame: number, operator: string, skillId: string, icons: PressIcons | undefined): string | undefined {
   tally["presses"] = (tally["presses"] ?? 0) + 1;
+  counted.push({ operator, skillId, ...(icons ? { icons } : {}) });
   if (!icons?.older.length) return undefined;
   tally["older"] = (tally["older"] ?? 0) + 1;
   const why = leastExplained(icons);
@@ -109,7 +118,7 @@ if (!fresh) {
       process.stderr.write(`combo-order ${short}: replayed (no kept rows)\n`);
       rows = gateRows(data, short, fx, Object.keys(assume).length ? { assume } : {}).rows;
     }
-    for (const r of rows) if (r.kind === "combo" && r.window === true) countPress(short, r.frame, r.operator, r.icons);
+    for (const r of rows) if (r.kind === "combo" && r.window === true) countPress(short, r.frame, r.operator, r.skillId, r.icons);
   }
   if (list) process.stdout.write(`${lines.join("\n")}\n`);
   process.stdout.write([...headline("from measure's kept gate rows (GateRow.icons)"), ...operatorLines()].join("\n") + "\n");
@@ -147,7 +156,7 @@ for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
       if (list) lines.push(`${short} ${s(m.frame)} ${nameOf(op)}: again from the window a press ran in`);
     }
     const icons = pressIcons(ctx, view, op, skillId, m.frame);
-    const why = countPress(short, m.frame, op, icons);
+    const why = countPress(short, m.frame, op, skillId, icons);
     if (!icons) continue;
     bump("with another icon up");
     if (icons.newer.length) bump("with a newer icon up (against stack)");
