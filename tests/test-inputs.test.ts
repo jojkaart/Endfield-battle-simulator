@@ -11,6 +11,7 @@ import { changedNames, codeIds, declarations, fixtureTestLines, fixtureTests, Im
 import { headerChecks, headerScans, REGISTRY_CHECKS, registryChecks } from "../scripts/registry-checks.ts";
 import { exampleReadersOf, failedFiles, inSmoke, keptMovedLines, keptMoves, movedFromLines, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
 import { nearestKept, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
+import { copyScriptClosure, staticImports } from "./helpers/script-copy.ts";
 
 function tree(files: Record<string, string>, folders: Record<string, string> = {}): Tree {
   const blobs = new Map(Object.entries(files).map(([p, t]) => [p, `blob-${p}-${t.length}-${t.charCodeAt(t.length - 1) || 0}`]));
@@ -610,5 +611,28 @@ describe("a tree with the working tree's changes (treeWithDisk)", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+// Round 70 (the round-68-tests-reach report point 1): tests/merge.test.ts copied a fixed list of scripts into a
+// throwaway repository; journal.ts gained an import, and the copy's `node scripts/journal.ts` failed only in premerge.
+describe("a script copied into a throwaway repository (tests/helpers/script-copy.ts)", () => {
+  it("copies the scripts a test runs with every relative module they import statically", () => {
+    expect(staticImports('import { a } from "./a.ts";\nimport type { B } from "../b.ts";\nexport { c } from "./c.ts";\nimport "./d.ts";\nimport {\n  e,\n} from "./e.ts";\nimport x from "node:fs";\n// import { f } from "./f.ts";\nconst g = await import("./g.ts");\n')).toEqual(["./a.ts", "../b.ts", "./c.ts", "./d.ts", "./e.ts"]);
+    const dir = mkdtempSync(join(tmpdir(), "efsim-script-copy-"));
+    try {
+      expect(copyScriptClosure(dir, ["scripts/journal.ts"])).toEqual(["scripts/holdout-paths.ts", "scripts/journal.ts", "scripts/usage.ts"]);
+      expect(readFileSync(join(dir, "scripts/usage.ts"), "utf8")).toBe(readFileSync(join(import.meta.dirname, "../scripts/usage.ts"), "utf8"));
+      expect(() => copyScriptClosure(dir, ["scripts/no-such.ts"])).toThrow(/no file scripts\/no-such\.ts/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("is how every test copies a scripts/ file (copyScriptClosure), never a copyFileSync or cpSync of its own", () => {
+    const root = join(import.meta.dirname, "..");
+    const tests = [...readdirSync(join(root, "tests")).map((f) => `tests/${f}`), ...readdirSync(join(root, "tests/slow")).map((f) => `tests/slow/${f}`)].filter((f) => f.endsWith(".test.ts"));
+    const byHand = tests.filter((f) => /\b(?:copyFileSync|cpSync)\([^\n]*["'`]scripts\b/.test(readFileSync(join(root, f), "utf8")));
+    expect(byHand, "a test copying scripts by hand misses the imports they gain: tests/helpers/script-copy.ts copyScriptClosure(root, [<the scripts it runs>])").toEqual([]);
   });
 });
