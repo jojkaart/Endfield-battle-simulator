@@ -124,7 +124,56 @@ within ±2.3% for every operator (measure's kept bias records at
    Detonation Unit's Arts DMG Taken (Arcane's burst comes later in the
    simulation) and, before the measure rolled crits, MI Security's
    layers; 2ca3's Typhoeus makes none of the log's nine Nature bursts
-   (1.17 M), her hover having ended (next point).
+   (1.17 M), her hover having ended (next point). **Round 69 (agent D;
+   docs/journal/2026-12-09-10-round-69-agent-d-what-the-unaided-simulation-s-hits-miss.md):
+   the census** (scripts/probes/unaided/modifier-census.ts, d099c54,
+   the 94 fights against one target): each logged hit's primary reading
+   matched one to one to an unaided landing of its skill and hit. The
+   count is the larger part: 6668 logged hits (the check's 120.80 M)
+   have no unaided landing within 20 s, 9516 unaided landings (33.94 M)
+   no logged hit; the 41191 matched hits are 395.55 M in the check
+   against 352.64 M (−10.8%), the modifier keys explaining 48.80 M of
+   it one at a time (the rest 0.44 M). By key: Staggered +12.20 M (the
+   simulation never Staggers in 12 of its 74 fights: the log Staggers
+   once, late, and the simulation deals less poise: its dropped and held
+   presses; the engine's per-hit poise matches the log's), Corrosion
+   level 4 +4.15 M, Rossi's Moment of Blazing Shadow (combo_crit) +3.63
+   M on 616 hits against 18 (her sequence 2 dropped behind a dropped or
+   queue-held sequence 1: 9a80 23.4 s), Arcane's doubles and t1
+   susceptibility +3.29 M, Ardelia's +1.71 M, Si's Amp +1.64 M, the two
+   Detonation Units +2.72 M (Xaihi's burst never made in bb80 and d469:
+   her combo the check's own forced window), Tangtang's three-Whirlpool
+   susceptibility +0.73 M (her combos held or dropped by the queue, two
+   Whirlpools at the battle skill). By kind: kit buffs 33.49 M, Stagger
+   12.20 M, statuses 4.83 M, log-only buffs 3.00 M (Camille's talent
+   ATK 0.78 M, a buff no kit models, never in 12 of 12 fights: agent C's;
+   Hard 27's Electrification 0.90 M and Ruan Yi's weakness 0.68 M, stage
+   buffs; 40d9's and b7b3's food 0.63 M, the fixtures leaving it to the
+   listing), Link 0.90 M, and −5.57 M of stage factors the unaided run
+   doesn't apply (8915 +31%, 8bca +34%, the two most positive fights).
+   **Fixed: a cast that takes control** (castassembly.ts controlSwaps,
+   KitSkill.takesControl): Yvonne's enhanced chain after her ultimate
+   (abfd 28.78–37.65 s) and Laevatain's in Twilight had been read as
+   teammates' own attacks, so the unaided run never pressed them and the
+   operator, controlled in the simulation, did nothing: abfd −21.4 →
+   −14.0% (Yvonne there −33.0 → −13.5%), f978 −34.3 → −3.1%, Yvonne
+   −53.3 → −43.6%, Laevatain −22.8 → −20.5%, the 94 fights' mean −23.8 →
+   −23.4% (|·| 25.6 → 25.2%); the scoreboard didn't move (the check's
+   hits land the same).
+   **Ruled out:** a kit or engine buff error behind the top keys: each
+   one the simulation lacks follows a dropped or held press or a status
+   it didn't reach (above); Mi Fu's 20 dropped battle skills are her
+   combo's cascade (its window needs a 3-stack Vulnerable event, which
+   Rossi's sequence 2 and the team's inflictions make: d572 6.20 s;
+   Trail and Splitter then never come) and the check's hidden holds
+   only +4.7 points of her −51.2% (`--holds pauses,hidden`); Akekuri's
+   staggered and staggerNode windows are the Stagger cascade; the
+   enemy's own Stagger refills (Rodin's phase move, 14 fights) as
+   simulated enemy actions: 10 of 12 moved fights worse
+   (docs/tried/2026-12-09-unaided-stagger-recover.diff). **Still
+   possible:** Rossi's sequence 2 outside the icon queue (in-game
+   [test 136](in-game-tests.md#test-136)); the unaided run applying the
+   fixture's stage factors.
 2. **The log's own holds: a measure gap and the perfect-dodge holds, no
    engine stop (round 67, agent A).** 2ca3's 7.23 s of log time for
    2.31 s of world time was its fixture's whole-game pause (`pauses`,
