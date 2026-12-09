@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { applyHunks, declarationSpans, fileErrors, hunksIn, importHunksFor, importSpans, zeroContextHunks } from "../scripts/commit-hunks.ts";
+import { applyHunks, declarationSpans, editsStaging, fileErrors, hunksIn, importHunksFor, importSpans, zeroContextHunks } from "../scripts/commit-hunks.ts";
 
 const BASE = ["export function a(): number {", "  return 1;", "}", "", "export const b = (): number => {", "  return 2;", "};", "", "function c(): number {", "  return 3;", "}", ""].join("\n");
 
@@ -102,5 +102,52 @@ describe("commit-hunks --with-imports", () => {
     const apart = zeroContextHunks(["@@ -1 +1 @@", '-import { one } from "./one.ts";', '+import { one, three } from "./one.ts";', "@@ -3 +3 @@", '-import { two } from "./two.ts";', '+import { two, four } from "./two.ts";', "@@ -6 +6 @@", "-  return one();", "+  return one() + three();"].join("\n")).hunks;
     const spaced = ['import { one, three } from "./one.ts";', "", 'import { two, four } from "./two.ts";', "", "export function a(): number {", "  return one() + three();", "}", ""].join("\n");
     expect(importHunksFor(spaced, apart, [apart[2] as (typeof apart)[number]]).map((h) => h.from)).toEqual([1]);
+  });
+});
+
+// Round 68 (the round-66-engine report point 1): three points' edits shared files and one import line.
+describe("commit-hunks --edits", () => {
+  const P1 = ["@@@ x.ts", "<<<<<<<", 'import { one } from "./one.ts";', "=======", 'import { one, two } from "./one.ts";', ">>>>>>>", "<<<<<<<", "  return 1;", "=======", "  return two();", ">>>>>>>", "@@@ new y.ts", "<<<<<<<", "=======", "export const y = 1;", ">>>>>>>"].join("\n");
+  const P2 = ["@@@ x.ts", "<<<<<<<", "  return 3;", "=======", "  return 30;", ">>>>>>>"].join("\n");
+  const P3 = ["@@@ x.ts", "<<<<<<<", 'import { one, two } from "./one.ts";', "=======", 'import { one, two, three } from "./one.ts";', ">>>>>>>"].join("\n");
+  const INDEX = ['import { one } from "./one.ts";', "export function a() {", "  return 1;", "}", "function c() {", "  return 3;", "}", ""].join("\n");
+  const WORK = INDEX.replace("{ one }", "{ one, two, three }").replace("return 1;", "return two();").replace("return 3;", "return 30;");
+
+  it("stages the index's text with one point's blocks, the others' changes left out", () => {
+    const work: Record<string, string> = { "x.ts": WORK, "y.ts": "export const y = 1;\n" };
+    const r = editsStaging([P1], (p) => (p === "x.ts" ? INDEX : undefined), (p) => work[p]);
+    expect(r.errors).toEqual([]);
+    expect(r.stages).toEqual([
+      { path: "x.ts", text: INDEX.replace("{ one }", "{ one, two }").replace("return 1;", "return two();"), create: false },
+      { path: "y.ts", text: "export const y = 1;\n", create: true },
+    ]);
+    // A block built on another point's uncommitted edit, or one the tree doesn't hold, is refused.
+    expect(editsStaging([P3], () => INDEX, (p) => work[p]).errors[0]).toMatch(/^x\.ts: the block at line 2 doesn't match.*another point's uncommitted edit/);
+    expect(editsStaging([P2], () => INDEX, () => INDEX).errors).toEqual(["x.ts: the block at line 2 is pending in the working tree: not applied there (edit.ts --status)"]);
+  });
+
+  it("commits one point's edits across files, the rest left in the working tree", () => {
+    const dir = mkdtempSync(join(tmpdir(), "commit-hunks-edits-"));
+    const git = (...a: string[]) => execFileSync("git", a, { cwd: dir, encoding: "utf8" });
+    try {
+      git("init", "-q");
+      git("config", "user.email", "t@example.invalid");
+      git("config", "user.name", "t");
+      writeFileSync(join(dir, "x.ts"), INDEX);
+      git("add", ".");
+      git("commit", "-q", "-m", "base");
+      writeFileSync(join(dir, "x.ts"), WORK);
+      writeFileSync(join(dir, "y.ts"), "export const y = 1;\n");
+      writeFileSync(join(dir, "p1.txt"), P1);
+      writeFileSync(join(dir, "msg.txt"), "point 1\n");
+      const r = spawnSync("node", [resolve(import.meta.dirname, "../scripts/commit-hunks.ts"), "--edits", "p1.txt", "-F", "msg.txt", "--no-typecheck"], { cwd: dir, encoding: "utf8" });
+      expect(r.status, r.stderr).toBe(0);
+      expect(git("show", "HEAD:x.ts")).toBe(INDEX.replace("{ one }", "{ one, two }").replace("return 1;", "return two();"));
+      expect(git("show", "HEAD:y.ts")).toBe("export const y = 1;\n");
+      expect(readFileSync(join(dir, "x.ts"), "utf8")).toBe(WORK);
+      expect(git("diff", "--name-only")).toBe("x.ts\n");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
