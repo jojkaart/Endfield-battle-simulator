@@ -10,7 +10,7 @@
 // step's last hit to the next's start: castassembly.ts's run of basic casts) and how many reach the chain's Final Strike.
 
 import {
-  advance, applyNow, createContext, exclusiveUntil, FPS, init, kitSkill, landedTotal, needsWindow, ownHitsLanded, skillCosts, spAt, spCostAt, windowKey, windowOpen,
+  advance, applyNow, createContext, exclusiveUntil, forceComboWindow, FPS, init, kitSkill, landedTotal, needsWindow, ownHitsLanded, skillCosts, spAt, spCostAt, windowKey, windowOpen,
   type GameData, type LandedHit, type TimelineContext, type TimelineState,
 } from "@efsim/engine";
 import { landedHits } from "@efsim/engine/core";
@@ -18,7 +18,7 @@ import type { LogBuffReplay } from "./logcheck.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
-import { unaidedScenario } from "./unaided.ts";
+import { unaidedScenario, type UnaidedTeammates } from "./unaided.ts";
 
 /** How far apart (ms) one operator's steps may be, a step's last hit to the next's start, to be one run (castassembly.ts RUN_GAP_MS). */
 export const TEAMMATE_RUN_GAP_MS = 1500;
@@ -125,7 +125,7 @@ function forced(ctx: TimelineContext, st: TimelineState, operator: string, skill
   if (spAt(s, s.frame) < sp) s = { ...s, sp: Math.max(s.sp, sp) };
   // A combo whose window is shut: one opened for it counting 1 (as the replay's replayCast does for a press it finds shut).
   const key = windowKey(ctx, operator, skill);
-  if (needsWindow(ctx, operator, kitSkill(ctx, operator, skill)) && !windowOpen(s, operator, key, s.frame)) s = { ...s, comboWindow: { ...s.comboWindow, [key]: { from: s.frame, until: s.frame + 1, count: 1, forced: true } } };
+  if (needsWindow(ctx, operator, kitSkill(ctx, operator, skill)) && !windowOpen(s, operator, key, s.frame)) s = forceComboWindow(ctx, s, key, skill, s.frame, s.frame + 1);
   return applyNow(ctx, s, { operator, skill });
 }
 
@@ -175,6 +175,16 @@ export function teammateSteps(data: GameData, short: string, fx: LogFixture, opt
     };
   });
   return { log: short, durationFrames: end, rows, failed };
+}
+
+/**
+ * A fight's teammate steps as the unaided run's per-operator counts (UnaidedRun.forcedTeammates; round 68, the
+ * round-67-teammates report point 2): per operator its steps and their damage in its free stretches, the model's as
+ * `simulated`, the log's as `logged`, so `zmdlogs unaided` prints the count beside its own teammate line, a teammate gap
+ * told from a control or stop gap of the simulation's.
+ */
+export function forcedTeammateCounts(run: Pick<TeammateStepsRun, "rows">): Record<string, UnaidedTeammates> {
+  return Object.fromEntries(run.rows.map((r) => [r.operator, { simulated: { casts: r.model.steps, damage: r.model.damage }, logged: { casts: r.log.steps, damage: r.log.damage } }]));
 }
 
 /**

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { castsRecords, HOLDS_KEY, operatorNamed, outputDiff, readDevFixture } from "@efsim/logs";
 import holds from "../packages/cli/src/commands/zmdlogs/holds.ts";
-import zmdlogs, { NOT_REPLAYING, PLACING, REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
+import zmdlogs, { NOT_REPLAYING, operatorsOf, PLACING, REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { commandHelp, commandOptions, nearestNames, optionOwners, subcommandsWith, usageBlocks } from "../packages/cli/src/command.ts";
 import { CACHED_VIEWS, LOCK_FIXTURES, viewLockKind } from "../packages/cli/src/viewlock.ts";
 import { keptMissingLine } from "../packages/cli/src/measured.ts";
@@ -129,5 +129,12 @@ describe("zmdlogs --operator", () => {
     expect(operatorNamed(data, "wulfa")).toBe("chr_0028_wulfa");
     expect(() => operatorNamed(data, "nobody-at-all")).toThrow(/--operator nobody-at-all: no operator/);
     expect(() => operatorNamed(data, "chr_00")).toThrow(/names \d+ operators/);
+  });
+
+  // Round 68 (the round-67-combo-windows report point 4).
+  it("takes the flag repeated and each a comma list", () => {
+    const data = loadGameData();
+    expect(operatorsOf(data, ["Chen,wulfa", " chr_0016_laevat "])).toEqual(["chr_0005_chen", "chr_0028_wulfa", "chr_0016_laevat"]);
+    expect(operatorsOf(data, [])).toEqual([]);
   });
 });

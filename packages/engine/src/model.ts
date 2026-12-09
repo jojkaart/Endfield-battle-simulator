@@ -1308,6 +1308,19 @@ export function windowCombos(kit: Pick<OperatorKit, "skills"> | undefined): KitS
 }
 
 /**
+ * Whether only an enemy's action opens the kit's combo window: it has an openCombo trigger and every one is on an
+ * enemy's attack or charge (`attacked`, `enemyCharge`: Ember's, Purrchena's, Snowshine's, Catcher's), which no log
+ * records. The unaided simulation forces such a window at each logged combo (packages/logs unaided.ts), as the log
+ * check's replay forces any window a logged press found shut (drivers.ts forceComboWindow). Round 68 (the
+ * round-67-combo-windows report point 3): the test had been inline in unaided.ts.
+ */
+export function enemyOnlyOpener(kit: Pick<OperatorKit, "triggers"> | undefined): boolean {
+  const opens = (actions: readonly KitTrigger["do"][number][]): boolean => actions.some((a) => a.kind === "openCombo" || (a.kind === "choose" && a.options.some((o) => opens(o.do))));
+  const openers = (kit?.triggers ?? []).filter((t) => opens(t.do));
+  return openers.length > 0 && openers.every((t) => t.on.event === "attacked" || t.on.event === "enemyCharge");
+}
+
+/**
  * A weapon's or gear set's kit (docs/kit-process.md, "Equipment is
  * generic"): it acts for whoever wears it, so its triggers and buffs are
  * the wearer's. Its stack, buff and trigger IDs start with `<id>.`; its

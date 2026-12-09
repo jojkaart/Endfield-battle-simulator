@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { createContext, init } from "@efsim/engine";
-import { chainPresses, gateCounts, gateWords, logBuffReplay, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHolds, unaidedHoldsLines, unaidedOperatorLines, unaidedRun, unaidedScenario, UNAIDED_SEED, ultimateShorts, type UnaidedHolds, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
+import { chainPresses, gateCounts, gateWords, logBuffReplay, openerChain, openerCounts, openerCountWords, unaidedWindowLines, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHolds, unaidedHoldsLines, unaidedOperatorLines, unaidedRun, unaidedScenario, UNAIDED_SEED, ultimateShorts, withCastBeforeLog, type UnaidedHolds, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -47,6 +47,7 @@ describe("unaidedRun", () => {
     const combo = r.presses.find((x) => x.skillId === "chr_0017_yvonne_combo_skill");
     expect(combo?.gate).toBe("window");
     expect(combo?.opener).toBe("hit basic chr_0017_yvonne_attack5 by self");
+    expect(combo?.openerClass).toBe("check-event");
   });
 
   it("leaves the logged teammates' own attacks to the engine's, and compares both sides' damage per operator and kind", () => {
@@ -62,11 +63,65 @@ describe("unaidedRun", () => {
     expect(run.teammates["chr_0013_aglina"]?.simulated.casts).toBeGreaterThan(0);
   });
 
-  it("makes the replay's pre-fight press at frame 0, its SP not spent (1d91: Liino's Vocalist Stance)", () => {
+  // 1d91 with Liino watched (unaidedRun `watch` changes nothing else), one run for the two tests below.
+  const LIINO = "chr_0035_liino";
+  let liinoRun: UnaidedRun | undefined;
+  const liino1d91 = () => (liinoRun ??= unaidedRun(data, "1d91", devFixture("1d91"), { replay: logBuffReplay(data, devFixture("1d91")), watch: LIINO }));
+
+  it("makes the replay's pre-fight press as the check does, its SP not spent (1d91: Liino's Vocalist Stance)", () => {
     // Her combo at 8.63 s: Ardelia's forced Corrosion at 7.73 s opens it only in her stance, entered at −0.57 s.
-    const r = unaidedRun(data, "1d91", { ...devFixture("1d91") });
+    const f = devFixture("1d91");
+    const replay = logBuffReplay(data, f);
+    const r = liino1d91();
     const combo = r.presses.find((x) => x.skillId === "chr_0035_liino_combo_skill");
     expect(combo?.start).toBe(combo?.logged);
+    // Unwatched: no window record.
+    expect(run.windows).toBeUndefined();
+    // Round 68 (the round-67-combo-windows report point 3): one helper, replayrun.ts withCastBeforeLog, so the stance's
+    // buffs start where the check's do (before the log), not at frame 0.
+    const pre = replay.replay.beforeLog?.[0];
+    expect(pre?.operator).toBe("chr_0035_liino");
+    const ctx = createContext(data, unaidedScenario(data, f, undefined));
+    const st = withCastBeforeLog(ctx, init(ctx), pre as NonNullable<typeof pre>);
+    const own = st.buffs.filter((b) => b.owner === "chr_0035_liino");
+    expect(own.length).toBeGreaterThan(0);
+    for (const b of own) expect(b.appliedAt).toBeLessThan(0);
+    expect(st.sp).toBe(init(ctx).sp);
+  });
+
+  // Round 68 (the round-67-combo-windows report point 2): `zmdlogs unaided <fixture> --windows <op>`.
+  it("watches an operator's windows: each held combo's check window, the simulation's, and the opener's chain (1d91 Liino)", () => {
+    const r = liino1d91();
+    const w = r.windows;
+    expect(w?.operator).toBe(LIINO);
+    expect(w?.openings.length).toBeGreaterThan(0);
+    expect(new Set(w?.openings.map((o) => `${o.key}|${o.frame}`)).size).toBe(w?.openings.length);
+    expect(w?.combos.length).toBeGreaterThan(0);
+    for (const c of w?.combos ?? []) {
+      expect(c.press.operator).toBe(LIINO);
+      expect(c.press.openerClass).toBeDefined();
+      // A chain step is a press of the opener's operator, logged by the combo's logged frame.
+      for (const s of c.chain.slice(0, 1)) {
+        expect(s.operator).toBe(c.press.openerBy);
+        expect(s.logged).toBeLessThanOrEqual(c.press.logged);
+      }
+    }
+    const lines = unaidedWindowLines(data, r);
+    expect(lines[0]).toMatch(/^1d91: Liino's combo windows in the unaided simulation: \d+ opening/);
+    expect(lines.some((l) => /^ {6}check: /.test(l))).toBe(true);
+    expect(lines.some((l) => /^ {6}simulation: /.test(l))).toBe(true);
+  });
+
+  it("follows a held combo's opener back while each press was held behind an opener of its own", () => {
+    const p = (x: Partial<UnaidedPress>): UnaidedPress => ({ operator: "a", skillId: "c", kind: "combo", logged: 300, start: null, own: 0, gate: "window", ...x });
+    const typhoeus = p({ operator: "t", skillId: "t_attack", kind: "basic", logged: 200, start: 201, own: 1, gate: "lock" });
+    const ardelia = p({ operator: "r", skillId: "r_combo", logged: 250, gate: "queue", openerClass: "check-event", openerBy: "t" });
+    const liino = p({ operator: "l", skillId: "l_combo", logged: 300, openerClass: "check-event", openerBy: "r" });
+    expect(openerChain([typhoeus, ardelia, liino], liino).map((s) => s.skillId)).toEqual(["r_combo", "t_attack"]);
+    // On time: the chain ends there; too far back (over 5 s): no step.
+    const onTime: UnaidedPress = { operator: "r", skillId: "r_battle", kind: "battle", logged: 250, start: 250, own: 0, openerBy: "t" };
+    expect(openerChain([onTime, typhoeus, liino], liino).map((s) => s.skillId)).toEqual(["r_battle"]);
+    expect(openerChain([p({ operator: "r", logged: 100 }), liino], liino)).toEqual([]);
   });
 
   it("presses the older icon's combo first where the check placed the newer first (f978 5.17 s: Ardelia behind Si)", () => {
@@ -129,7 +184,7 @@ describe("unaided holds", () => {
 
   it("takes the fixture's pauses by default and the check's hidden holds with `hidden`, in frame order", () => {
     expect(unaidedHolds(fx, replay.replay, "none")).toEqual([]);
-    expect(unaidedHolds(fx, replay.replay, "pauses")).toEqual([{ frame: 570, frames: 109, kind: "pause" }]);
+    expect(unaidedHolds(fx, replay.replay, "pauses")).toEqual([{ frame: 570, frames: 109, kind: "pause", clocks: "all" }]);
     const hidden = unaidedHolds(fx, replay.replay, "hidden");
     expect(hidden.filter((h) => h.kind === "hidden").length).toBe(replay.replay.hiddenHolds?.holds.filter((h) => h.frames > 0).length);
     expect(hidden.map((h) => h.frame)).toEqual([...hidden.map((h) => h.frame)].sort((a, b) => a - b));
@@ -202,6 +257,16 @@ describe("gateCounts", () => {
     const p = (x: Partial<UnaidedPress>): UnaidedPress => ({ operator: "a", skillId: "u", kind: "ultimate", logged: 0, start: 0, own: 0, ...x });
     const run = { presses: [p({ gate: "energy", short: 40 }), p({}), p({ operator: "b" }), p({ gate: "energy", start: null, dropped: "x" })] } as unknown as UnaidedRun;
     expect(ultimateShorts([run])).toEqual({ first: { of: 2, short: 1, energy: 40 }, later: { of: 2, short: 1, energy: 0 } });
+  });
+
+  // Round 68 (the round-67-combo-windows report point 1): the opener's class is a field, never read from its words.
+  it("counts the check's openers by class, a forced reaction's words as an event of the check's", () => {
+    const p = (x: Partial<UnaidedPress>): UnaidedPress => ({ operator: "a", skillId: "c", kind: "combo", logged: 0, start: null, own: 0, gate: "window", ...x });
+    const presses = [p({ opener: "reaction combustion forced by self", openerClass: "check-event" }), p({ opener: "reaction combustion forced by Kay", openerClass: "check-event" }), p({ opener: "forced", openerClass: "forced" }), p({ opener: "none", openerClass: "none" }), p({})];
+    const c = openerCounts(presses);
+    expect(c.get("check-event")?.n).toBe(2);
+    expect(c.get("forced")?.n).toBe(1);
+    expect(openerCountWords(c)).toBe("check-event 2 (reaction combustion forced 2), forced 1, none 1");
   });
 
   it("is what the operator table sums (a run without presses: none held)", () => {

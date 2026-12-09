@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { reachClass, TEAMMATE_START_FRAMES } from "@efsim/engine";
-import { freeStretches, stretchLengthClass, tallyTeammates, teammateSide, teammateSteps, type TeammateStep, type TeammateStepsRun } from "@efsim/logs";
+import { forcedTeammateCounts, freeStretches, stretchLengthClass, tallyTeammates, teammateSide, teammateSteps, unaidedFightLines, unaidedOperatorLines, type TeammateStep, type TeammateStepsRun, type UnaidedRun } from "@efsim/logs";
 import { parseArgs, quantile, shareWords, stretchTimings, timingLines } from "../scripts/probes/teammates/teammate-steps.ts";
 import { devFixture } from "./helpers/fixtures.ts";
 
@@ -24,6 +24,22 @@ describe("teammateSide", () => {
     const side = teammateSide([step(0, "a1"), step(20, "a2"), step(40, "a3", true), step(200, "a1"), step(220, "a2")]);
     expect([side.steps, side.hits, side.damage, side.runs, side.fullRuns]).toEqual([5, 5, 500, 2, 1]);
     expect(side.bySkill).toEqual({ a1: 2, a2: 2, a3: 1 });
+  });
+});
+
+// Round 68 (the round-67-teammates report point 2): `zmdlogs unaided` prints this count beside its own teammate line.
+describe("forcedTeammateCounts", () => {
+  it("gives per operator the model's steps and the log's in the free stretches, in the unaided run's shape, and its lines print it", () => {
+    const run: Pick<TeammateStepsRun, "rows"> = {
+      rows: [{ operator: "op", freeFrames: 600, outside: { log: 1, model: 2 }, free: [{ from: 0, to: 600, after: "start" }], log: teammateSide([step(10, "a1"), step(30, "a2")]), model: teammateSide([step(10, "a1"), step(30, "a2"), step(50, "a3")]) }],
+    };
+    const counts = forcedTeammateCounts(run);
+    expect(counts).toEqual({ op: { simulated: { casts: 3, damage: 300 }, logged: { casts: 2, damage: 200 } } });
+    const unaided: UnaidedRun = { log: "x", team: ["op"], several: false, durationFrames: 600, presses: [], notPressed: {}, teammates: { op: { simulated: { casts: 4, damage: 400 }, logged: { casts: 2, damage: 200 } } }, forcedTeammates: counts, simulated: { total: 1, perOperator: { op: 1 }, perKind: {} }, logged: { total: 1, perOperator: { op: 1 }, perKind: {} } };
+    const table = unaidedOperatorLines(data, [unaided]).join("\n");
+    expect(table).toMatch(/Teammates' own attacks .*: 4 chain steps, .*; forced run .*: model 3 steps \(300 damage\), log 2 \(200\): \+50\.0% steps, \+50\.0% damage/);
+    expect(table).toMatch(/own attacks while not controlled: 4 chain steps \(400 damage\) simulated against 2 \(200\) logged; forced run: model 3 steps \(300 damage\), log 2 \(200\)$/m);
+    expect(unaidedFightLines(data, unaided).join("\n")).toMatch(/own attacks while not controlled: 4 chain steps .*; forced run: model 3 steps \(300 damage\), log 2 \(200\)$/m);
   });
 });
 

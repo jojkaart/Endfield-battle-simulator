@@ -27,7 +27,7 @@ export { TEAMMATE_OPENING_FRAMES, TEAMMATE_PAUSE_FRAMES, TEAMMATE_START_FRAMES }
 export { enrageModifiers, STAGE_CAST_SP_SOURCE, withStageCast } from "./timeline/stagerules.ts";
 export { FAR_CAST_DISTANCE, followerShare, reachClass } from "./timeline/reach.ts";
 export { advance, memoised } from "./timeline/advance.ts";
-export { init, apply, applyNow, canStartAt, landedTotal, pinAt, pinLanding, replayCast, replayEvent, replayStates, replayWindowCount, simulate, simulateRuns, startsNow, targetDies, totalAt } from "./timeline/drivers.ts";
+export { init, apply, applyNow, canStartAt, forceComboWindow, landedTotal, pinAt, pinLanding, replayCast, replayEvent, replayStates, replayWindowCount, simulate, simulateRuns, startsNow, targetDies, totalAt } from "./timeline/drivers.ts";
 export type { RotationStates } from "./timeline/drivers.ts";
 export { chanceJumpsOf, hitLandingFrames, landingPathJumps, pathElapsed, pathLandings, pathTwin, skillPaths, skippedHits, takenPathLandings, type SkillPath } from "./timeline/paths.ts";
 export { SKILL_BUTTONS, attackInputSkill, buttonShows, buttonSkill, buttonSkills, chainSteps, diveOf, nextBasics, type AttackInputOptions, type SkillButton } from "./timeline/buttons.ts";

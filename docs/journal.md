@@ -4,9 +4,49 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 362 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 363 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-09: Round 68 A: the unaided simulation and its log rules
+
+Goal (friction round 68, agent A, base 72f4768): the unaided simulation's own copies of the log replay's rules
+and its views (the round-67-combo-windows report points 1–4, the round-67-world-hold report point 1, the
+round-67-teammates report point 2).
+
+What was done:
+
+- One pre-fight press, forced window and enemy-only opener for both paths: replayrun.ts `withCastBeforeLog` is
+  exported (taking BuffReplay.beforeLog's {operator, skillId, start}) and unaidedRun calls it where it had pressed at
+  frame 0; engine drivers.ts `forceComboWindow` (replayCast's next frame, unaided.ts COMBO_WINDOW_FRAMES,
+  teammatesteps.ts's forced press) and model.ts `enemyOnlyOpener` beside windowCombos (B's package, one function
+  each, committed alone). The unaided simulation (`zmdlogs unaided --all --json`, 94 one-target fights): −24.23% →
+  −23.84% mean, mean |·| 25.98% → 25.59%, 13 fights moved (1d91 −49.7 → −45.2%, e30b −6.2 → −2.3%), combos held
+  or dropped by a window or the queue 652 → 657, Liino's mean +9.3 → +8.0%. identity against 72f4768: the same.
+- One source of a fixture's clock holds: replaysteps.ts `logClockHolds` (pauses, hidden holds, the breaks' holds
+  placed before their ms, each {kind, frame, frames, clocks}), which replaySteps and unaided.ts unaidedHolds read;
+  tests/log-clock-holds.test.ts also keeps `fx.pauses` read nowhere else (a registered source scan). Its shape is the one
+  round 68 B's TimelineScenario `clockHolds` takes. identity: the same. Once B's field was on main, unaidedRun hands
+  them to the engine (unaided.ts unaidedClockHolds: a pause `all`, a hidden hold `world`, whole frames from frame 1)
+  and its own stepping (stepTo) went: the unaided run under the default holds is the same, −23.84% mean, mean |·|
+  25.59%, no fight moved. tests/clock-holds.test.ts is B's (the engine field); this round's scan was renamed
+  tests/log-clock-holds.test.ts at the merge.
+- UnaidedPress.openerClass (check-event, forced, ahead, none) and openerBy; the per-fight, per-operator and
+  all-operators lines count by class.
+- `zmdlogs unaided <fixture> --windows <op>` (unaidedRun `watch`): the operator's window openings as the run's states
+  showed them, and per held combo the check's window, the simulation's, and the check's opener followed back press by
+  press (openerChain). 1d91 Liino 45.47 s: Ardelia's combo dropped by the queue behind Typhoeus's icon.
+- `zmdlogs unaided` prints the forced run's teammate count (teammatesteps.ts, the same replay) beside its own
+  teammate line (UnaidedRun.forcedTeammates).
+- `--operator` takes a comma list in every zmdlogs view (zmdlogs.ts operatorsOf).
+
+Decisions: the simulation's window history comes from its states, not from window events, which the engine records
+only in a replayed fight (TimelineContext.replayed also turns off the icon queue): a refresh overwritten before the
+next press isn't seen; an engine flag recording them in a simulation is B's package and goes to the backlog.
+teammatesteps.ts's forced run still makes no pre-fight press (adding it would move round 67 B's fitted teammate
+count): left as it was, for the backlog.
+
+Scoreboard: unchanged (see the final snapshots:update).
 
 ## 2026-12-09: Round 68 C: measure, the lock and kept records
 
@@ -425,43 +465,3 @@ Problems:
 - Splitting the commits by point took a verify-at snapshot and a
   save/restore script, because the edits for points 1, 3 and 4 shared
   files.
-
-## 2026-12-08: Round 66 agent C: kept damage sides, unaided hits, test diagnostics
-
-Goal: friction round 66's agent C (base 62742bc, beside agents A, B, D and E): the log views, kept records and the
-test-time tools, six points.
-
-Done:
-- `clock --kit-buff owner:id --by-damage` and `kit-lanes` read a kept record (`--kept-from <ref>`, `--fresh`): measure's
-  records job keeps `damageSides` per development log (damageclock.ts damageSidesRecord: every effective kit buff's
-  windows per team operator in frames, each read pair's hits with their sides and cast, as tuples, 60–110 KB a fight,
-  ~0.2 s beside a 3–5 s check); keptDamage rebuilds the windows and sides, and the views print byte for byte what the
-  replay prints (tests/clockview.test.ts on 9a80, listing-gaps on d7fb; measured-records on 40d9). A describing record:
-  no format bump, the worker blob set (the backlog-after-round-64 point 2, the round-64-log-views-friction point 1).
-- Doc comments on a kit window's three ends (KitWindow: `end` is the expiry, else the first sample without it, a
-  use-up at the press) and on a landing's cast frame (BuffReplay.hits: `stateAt(…).casts[landing.cast].frame`), and on
-  hitexport's LayerWindow (that report's point 4).
-- `zmdlogs unaided <fixture> --hits [--operator] [--from s --to s]`: per logged hit the check's landing (its
-  landingCheckValue) and the unaided simulation's nearest one of the same skill and hit, the zones and modifiers only
-  one side has, then a tally of the modifiers by side (unaided.ts unaidedHitRows / unaidedHitLines; the
-  round-65-unaided-friction point 4).
-- `EFSIM_TEST_DIAG=<file>` makes the progress reporter append each file's diagnostic (collect, setup, prepare, tests,
-  test count, worker, heap); `test-times --diag <file> [--against <other>]` tabulates it and proves a move's test count
-  (the round-65-test-time-friction point 5). Its first bench showed vitest 5's workerId is one per file, not per
-  process: the workers' balance groups by the slot (concurrencyId) within each vitest run (`run`, the reporter's pid).
-- Fixture-packed shards (that report's point 6): tried and dropped, docs/tried/2026-12-08-fixture-packed-shards.diff.
-  Three single-worker vitest processes, the files naming one development log packed together (extra first replays
-  100 → 52 of 86 fixtures; 47 still in more than one list: a file names 2.6 fixtures on average, 6339 is named by 25
-  files). One paired bench in one exclusive ticket: wall 595.4 → 585.2 s, CPU 1885 → 1840 s (×0.98), 3785 tests in
-  347 files both sides (`test-times --diag --against`): inside one pair's noise, for a second way to run the suite.
-- Already so: the round-64-log-views-friction point 3 (tests/onesided.test.ts split, round 65 C's eca5f7e).
-
-Checks: identity against 62742bc the same (0 of 100 development replay records, hold-outs 0 of 29, a count; the
-compiled data the same); a measure of 9a80 and d7fb with the record kept every line the same.
-
-Decisions: the record stores frames, not ms (rounded ms moved hits across a window's edge), and the windows of every
-effective kit buff rather than only the pairs the log reads, so `--kit-buff` takes any buff. The kit-lanes lock count
-counts the logs without the buff's holder too (a slight overcount, said in the code).
-
-Problems: the first record was 224 KB a fight as objects; tuples and a cast table brought it to 60–110 KB. The test
-lock's queue was 70–80 min behind three premerges for each locked run.

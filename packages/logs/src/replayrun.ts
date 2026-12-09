@@ -14,7 +14,7 @@ import { enemyAwaySpans, KILL_EDGE_MS, killGaps, lastLifeKilled, openingAway, st
 import { awayWindows } from "./logtimes.ts";
 import { gapsWithTargetsLeft, keepsKillGaps, shieldBreaks, targetDeaths } from "./targets.ts";
 import { buttonVariants, excludes, loggedFrames, OWN_STOP_SCALE, skillStops, type Placement } from "./logcasts.ts"; // split:event-variant
-import { deathEvent, replaySteps, revivalEvents, runEventStep, shieldSpEvent, stepCause, stepWords, type LoggedStagger, type ReplayStep } from "./replaysteps.ts";
+import { deathEvent, logClockHolds, replaySteps, revivalEvents, runEventStep, shieldSpEvent, stepCause, stepWords, type LoggedStagger, type ReplayStep } from "./replaysteps.ts";
 import { replayRecorder, type ReplayRecord } from "./replayrecord.ts";
 import type { ReplayOptions } from "./buffreplay.ts";
 import { type ReplayedCast, frameOf, keptPrevious } from "./castassembly.ts";
@@ -162,9 +162,11 @@ const EXPIRY_MARGIN_FRAMES = 6;
  * log and still on their way: the fight hadn't begun (a7a7a40c97ed: Liino's stance from about -2.2 s, its volley timer
  * from -0.7 s; the volley that tick launched, due at 0.1–0.4 s, isn't in the log, which has its first at 12.58 s, the
  * timer's next tick; a volley launches only while the squad is in a fight). `zmdlogs resources` prints each as a
- * "pre-fight press" line (ReplayRun.beforeLog; round 52: e30b's and 25db's first-ultimate shorts led here).
+ * "pre-fight press" line (ReplayRun.beforeLog; round 52: e30b's and 25db's first-ultimate shorts led here). The
+ * unaided simulation makes the same press from BuffReplay.beforeLog (unaided.ts unaidedRun; round 68, the
+ * round-67-combo-windows report point 3: it had made it at frame 0, Liino's stance 2.2 s later than here).
  */
-function withCastBeforeLog(ctx: TimelineContext, st: TimelineState, c: ReplayedCast): TimelineState {
+export function withCastBeforeLog(ctx: TimelineContext, st: TimelineState, c: Pick<ReplayedCast, "operator" | "skillId" | "start">): TimelineState {
   const n = -frameOf(c.start);
   if (n <= 0) return st;
   const ran = advance(ctx, replayCast(ctx, st, c.operator, c.skillId, 0, {}), n);
@@ -1399,8 +1401,9 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   const deaths = targetDeaths(fx, [...ctx.kits.values()], opts.assume, opts.targets?.kills).map((d) =>
     deathEvent(d.frame, d.why, d.moves.map((m) => ({ trigger: m.trigger, hitId: m.hitId, frame: m.landing, ref: String(fx.hits.indexOf(m.hit)), ms: m.hit.t })), { except: d.except, endsStatuses: d.endsStatuses, ...(d.target !== undefined ? { target: d.target } : {}) }, d.moves.map((m) => m.operator)),
   );
-  // The log's whole-game pauses (LogFixture.pauses): every clock held there, the operators' own too (engine pauseHold).
-  const pauses = (fx.pauses ?? []).map((p) => ({ frame: frameOf(p.at), frames: frameOf(p.ms) }));
+  // The log's clock holds (replaysteps.ts logClockHolds): its whole-game pauses (LogFixture.pauses: every clock held
+  // there, the operators' own too, engine pauseHold), the placed hidden holds, the break holds placed before their ms.
+  const holds = logClockHolds(fx, { hidden: pass.worldHolds, breaks, breakFrames: breakHoldFrames(opts.assume) });
   // And the decorated-hit triggers' firings the log shows by their hit's value alone (valuefirings.ts: Tangtang's early
   // rogue wave after a dive that hit nothing), each a log-driven event only its trigger runs on; and the pickups the log
   // shows by the buff they give (choices.ts loggedPickupEvents: Kay's touch salvages).
@@ -1417,7 +1420,7 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   // end, the full ultimate bars by the boss's return, each at the log's frame (replaysteps.ts revivalEvents says why).
   const revivals = fixtureRevivals(data, fx).flatMap((r) => revivalEvents(r, frameOf));
   const events = [...deaths, ...valueFiringEvents(data, fx, opts.assume), ...loggedPickupEvents(data, fx), ...shieldSp, ...revivals];
-  const steps = replaySteps(input.stagger, pass.worldHolds, list, sampleFrames, breaks.filter((b) => b.from !== b.at).map((b) => b.from), events, pauses);
+  const steps = replaySteps(input.stagger, holds, list, sampleFrames, events);
   const checkpoints: TimelineState[] = [st];
   const made: Made[] = [];
   const needs: Need[] = [];

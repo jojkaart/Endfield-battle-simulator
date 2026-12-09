@@ -35,6 +35,15 @@ export const NOT_REPLAYING = new Set(["list", "which", "screen", "import", "refr
 export const PLACING = new Set(SUBCOMMANDS.filter((s) => s.placement && !s.replaying).map((s) => s.name));
 
 /**
+ * The operators of every view's --operator values: each repeatable and a comma list (round 68, the
+ * round-67-combo-windows report point 4: `--operator Liino,Laevatain` had been refused after a locked run's queue; an
+ * id or name never holds a comma), each by id, name or a unique part (operatorNamed).
+ */
+export function operatorsOf(data: Parameters<typeof operatorNamed>[0], values: readonly string[]): string[] {
+  return values.flatMap((o) => o.split(",")).map((o) => o.trim()).filter((o) => o !== "").map((o) => operatorNamed(data, o));
+}
+
+/**
  * The usage lines of a module's view placed where the view's lines stood before it moved (round 35, the
  * backlog-after-round-34 point 1: the usage text the same); the modules not placed so follow zmdlogs' own lines.
  */
@@ -55,7 +64,7 @@ ${usageOf("lanes")}${usageOf("ends")}${usageOf("stack")}${usageOf("followups")}$
 ${usageOf("ramp")}${usageOf("control")}${usageOf("cadence")}${SUBCOMMANDS.filter((s) => !PLACED.has(s.name)).map((s) => s.usage).join("")}--assume <id>=<reading> (repeatable) goes with every subcommand that replays the kits (${[...REPLAYING].join(", ")}),
 under another reading of a kit's or the engine's open assumption; ${[...PLACING].join(", ")} only the readings the
 placement reads (one the run didn't read refused); the others read the log only and refuse it. Their --operator takes
-ids or names, --from / --to seconds.
+ids or names, repeated or as a comma list (--operator Liino,Laevatain), --from / --to seconds.
 Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own (with --json, JSON lines only; add
 2>/dev/null where a tool shows both streams together). efsim zmdlogs <view> --help prints that view's lines.
 `,
@@ -85,7 +94,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     const data = () => withCurveReading(ctx.data(), assume);
     const progress = (l: string) => process.stderr.write(l + "\n");
     // Operators by id, name or part of the id (operatorNamed), in every view.
-    const operators = values.operator.map((o) => operatorNamed(data(), o));
+    const operators = operatorsOf(data(), values.operator);
     const selection = { named: args.slice(1), all: values.all, ...(values["fixtures-from"] !== undefined ? { fixturesFrom: values["fixtures-from"] } : {}) };
     // A subcommand of its own module (zmdlogs/): its run with what every view reads.
     const own = SUBCOMMANDS.find((s) => s.name === sub);

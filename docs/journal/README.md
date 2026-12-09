@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-09: Round 68 A: the unaided simulation and its log rules](2026-12-09-07-round-68-a-the-unaided-simulation-and-its-log-rules.md)
 - [2026-12-09: Round 68 C: measure, the lock and kept records](2026-12-09-06-round-68-c-measure-the-lock-and-kept-records.md)
 - [2026-12-09: Round 68 D: tests' reach, lint-changed, hold-out paths, split-module](2026-12-09-05-round-68-d-tests-reach-lint-changed-hold-out-paths-split.md)
 - [2026-12-09: Round 68 B: readings by value, a scenario's clock holds, test helpers, the data cache](2026-12-09-04-round-68-b-readings-by-value-a-scenario-s-clock-holds-test.md)

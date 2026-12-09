@@ -130,8 +130,9 @@ within ±2.3% for every operator (measure's kept bias records at
    2.31 s of world time was its fixture's whole-game pause (`pauses`,
    19.00 s, 3.64 s; round 29 had found it,
    docs/journal/2026-12-01-09-typhoeus-2ca3-s-hover-was-a-pause-the-fixtures-pauses-test.md),
-   which the unaided run didn't apply: it now does by default (unaided.ts
-   stepTo; `--holds none|pauses|hidden`): 2ca3 −67.9% → +0.6%, Typhoeus
+   which the unaided run didn't apply: it now does by default (round 68:
+   as TimelineScenario.clockHolds, unaided.ts unaidedClockHolds; `--holds
+   none|pauses|hidden`): 2ca3 −67.9% → +0.6%, Typhoeus
    there −86.9% → −2.6% (her idle hover ends on her own clock, which only
    a pause holds). The check's hidden holds on top (`--holds hidden`,
    266.8 s over 87 fights) move little: over the 94 fights against one
@@ -172,7 +173,13 @@ within ±2.3% for every operator (measure's kept bias records at
      (Liino's Vocalist Stance in ten development fights, Xaihi's battle
      skill in three) was never made, so Liino's stance-gated trigger
      never fired there (1d91 8.63 s). Now made at frame 0, its SP and
-     energy not kept, as replayrun.ts withCastBeforeLog.
+     energy not kept, as replayrun.ts withCastBeforeLog. Round 68 (agent
+     A): through withCastBeforeLog itself (run as long as it ran before
+     the log, where frame 0 had put Liino's stance 2.2 s late): over the 94
+     fights −24.2% → −23.8% (mean |·| 26.0% → 25.6%), 13 fights moved,
+     the most 1d91 −49.7 → −45.2%, Liino's own mean +9.3 → +8.0%. Why the
+     simulation shut one operator's window: `zmdlogs unaided <fixture>
+     --windows <op>` (the check's opener followed back press by press).
    - **Fixed: a queue-held combo whose older icon is pressed next.** Two
      combos pressed inside one slow-down, the check's placement putting
      the newer first ("Time gates" item 9's 90), dropped the newer for
