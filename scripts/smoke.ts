@@ -75,7 +75,8 @@ import { fixtureTestLines, fixtureTests, ImportGraph, logIdsOf, mainMergeBase, n
 import { commitCodeKey, commitsBackWords, KEPT_ANCESTOR_DEPTH, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
 import { fixtureKey, keptFromCache } from "../packages/logs/src/measuredrecords.ts";
 import { logFixtureFiles } from "../packages/logs/src/logs.ts";
-import { holdLock, lockHistory, recordedMs } from "./testlock.ts";
+import { recordedMs } from "./lockqueue.ts";
+import { holdLock, lockHistory } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));

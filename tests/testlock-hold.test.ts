@@ -10,7 +10,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { pastBudget, stepExpectedMs, table, verdictOf, holdLabel, type Outcome, type StepPlan, STEPS } from "../scripts/premerge.ts";
 import { PARTIAL } from "../scripts/done-line.ts";
-import { expectedMs, holdLock, queueDir, type Past } from "../scripts/testlock.ts";
+import { expectedMs, type Past } from "../scripts/lockqueue.ts";
+import { holdLock, queueDir } from "../scripts/testlock.ts";
 
 const MIN = 60_000;
 const hasFlock = spawnSync("flock", ["--version"]).status === 0;

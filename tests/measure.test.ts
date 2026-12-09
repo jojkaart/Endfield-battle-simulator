@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
 import { coveringPeers, errorText, folderRecords, holdsMovedLines, peerLines, PEER_WAIT_MAX_MS, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, ticketAnswers, variantCostLine, routeVariants, variantRoute, variantRoutes, variantWorkLine, type VariantRoute } from "../scripts/measure.ts";
-import type { Ticket } from "../scripts/testlock.ts";
+import type { Ticket } from "../scripts/lockqueue.ts";
 import { applyFileHunks, diffSections } from "../scripts/measure-totals.ts";
 import type { EntryAnswer } from "../scripts/measure-worker.ts";
 import { defaultReference, exportedNames, extraJobsOf, measureTicket, namedTestsSuffix, WITH_JOB_UNKNOWN_MIN, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, olderIconLines, olderIconsOf, shutPressesOf, shutPressLines, SHUT_PRESSES_LISTED, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";

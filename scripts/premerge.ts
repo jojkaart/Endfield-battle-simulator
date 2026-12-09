@@ -84,7 +84,8 @@ import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
 import { printHelp } from "./usage.ts";
 import { doneJob, doneLine, PARTIAL, type Runner } from "./done-line.ts";
 import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
-import { holdLock, lockHistory, queueEstimate, recordedMs, type LockHold, type Past } from "./testlock.ts";
+import { recordedMs, type Past } from "./lockqueue.ts";
+import { holdLock, lockHistory, queueEstimate, type LockHold } from "./testlock.ts";
 import { inputKeys, logCheckFileKeys, mainMoved, mainMovedLine, readFilePasses, recordFilePasses, stopForMain, suiteFiles, testFilePassesFile, treeAt, type FilePass, type InputKey, type SuiteName } from "./test-inputs.ts";
 import { latestTimes, premergeFlag, readTimes, timesFile, type Suite, type TimesRecord } from "./test-times.ts";
 

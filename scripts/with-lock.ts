@@ -53,7 +53,7 @@
 //                        beside other single-threaded jobs, up to the cores but one at once (round 26: one agent's
 //                        independent probes queued one behind another); not beside a premerge, a test suite or a long job.
 //                        Round 62 (the backlog-after-round-60 point 3, the lead's decision): one of one thread expected
-//                        under 10 min (its --expect, else the median of its recorded runs; testlock.ts singleLane) runs
+//                        under 10 min (its --expect, else the median of its recorded runs; lockqueue.ts singleLane) runs
 //                        as a short job in the side lane, beside a long job; a first run (no record) or a longer one
 //                        stays a single job. Several such jobs at once then take turns in the side lane: --expect 15
 //                        keeps a batch of them side by side in the main lane
@@ -90,7 +90,8 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { pinCopy, removeAtCommit, type PinnedCopy } from "./at-commit.ts";
-import { historyStatus, jobLabel, liveTickets, LOCK_KINDS, lockHistory, queueDir, queueEstimate, queueStatus, runLockedAsync, singleLane, testLockFile, type LockKind } from "./testlock.ts";
+import { jobLabel, LOCK_KINDS, singleLane, type LockKind } from "./lockqueue.ts";
+import { historyStatus, liveTickets, lockHistory, queueDir, queueEstimate, queueStatus, runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -400,7 +401,7 @@ async function main(argv: string[]): Promise<number> {
   if (workers !== undefined && exclusive) throw new Error("--workers runs beside other single-threaded jobs: not with --exclusive");
   let lockKind: LockKind = kind ?? (workers !== undefined ? "single" : "job");
   // Round 62 (the backlog-after-round-60 point 3): a single-threaded job of one thread expected under 10 min runs in
-  // the side lane as a short job (testlock.ts singleLane).
+  // the side lane as a short job (lockqueue.ts singleLane).
   let expected = expect;
   if (lockKind === "single" && !exclusive) {
     const lane = singleLane(lockHistory(), jobLabel(argv), workers, expect);

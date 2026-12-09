@@ -64,7 +64,8 @@ import { paired } from "../packages/cli/src/diagnose.ts";
 import { pct as formatPct } from "../packages/cli/src/format.ts";
 import { pairedText, PER_SEED_HEAD, type RulesRecord } from "../packages/cli/src/rules.ts";
 import { atCommit, dataLine, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
-import { lockHistory, recordedMs, runLockedAsync, testLockFile } from "./testlock.ts";
+import { recordedMs } from "./lockqueue.ts";
+import { lockHistory, runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");

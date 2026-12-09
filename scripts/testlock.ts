@@ -69,8 +69,8 @@
 //
 // The queue's rules above, as pure functions of tickets and history (the order, the lanes, the play-forward, the
 // estimates), are scripts/lockqueue.ts since round 68 (the round-66-lock report point 4: this file was 1050 lines);
-// this file keeps the tickets on disk, the flocks, the waiting processes and the CLI, and re-exports lockqueue.ts's
-// names for its importers.
+// this file keeps the tickets on disk, the flocks, the waiting processes and the CLI; its importers read the queue's
+// names from lockqueue.ts itself (round 70, the round-68-measure-lock report point 2: the re-exports dropped).
 
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -773,6 +773,3 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   void main(process.argv.slice(2)).then((c) => (process.exitCode = c));
 }
 
-// Moved by scripts/split-module.ts --reexport: importers still import these from here (drop after the merge).
-export { LOCK_KINDS, SINGLE_SLOTS, PRIORITY_MS, weightOf, OVERRUN_FACTOR, OVERRUN_MIN_MS, overrunning, QUICK_MS, QUICK_HEAD_START, FAIR_MS, queueOrder, mayGo, sideLaneHolders, startedAt, waitingFor, runSchedule, jobLabel, historyReport, waitOverlaps, expectedMs, recordedMs, shellLabel, commandMs, SIDE_SINGLE_MS, singleLane, estimateWait, describeTicket, overdueMs, overdueNote, measuredCommits } from "./lockqueue.ts";
-export type { LockKind, Ticket, TicketAnswers, Past } from "./lockqueue.ts";
