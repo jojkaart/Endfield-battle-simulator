@@ -18,7 +18,7 @@ import type { LogBuffReplay } from "./logcheck.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
-import { unaidedScenario } from "./unaided.ts";
+import { unaidedScenario, type UnaidedTeammates } from "./unaided.ts";
 
 /** How far apart (ms) one operator's steps may be, a step's last hit to the next's start, to be one run (castassembly.ts RUN_GAP_MS). */
 export const TEAMMATE_RUN_GAP_MS = 1500;
@@ -175,6 +175,16 @@ export function teammateSteps(data: GameData, short: string, fx: LogFixture, opt
     };
   });
   return { log: short, durationFrames: end, rows, failed };
+}
+
+/**
+ * A fight's teammate steps as the unaided run's per-operator counts (UnaidedRun.forcedTeammates; round 68, the
+ * round-67-teammates report point 2): per operator its steps and their damage in its free stretches, the model's as
+ * `simulated`, the log's as `logged`, so `zmdlogs unaided` prints the count beside its own teammate line, a teammate gap
+ * told from a control or stop gap of the simulation's.
+ */
+export function forcedTeammateCounts(run: Pick<TeammateStepsRun, "rows">): Record<string, UnaidedTeammates> {
+  return Object.fromEntries(run.rows.map((r) => [r.operator, { simulated: { casts: r.model.steps, damage: r.model.damage }, logged: { casts: r.log.steps, damage: r.log.damage } }]));
 }
 
 /**

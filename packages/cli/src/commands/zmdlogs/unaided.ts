@@ -3,7 +3,7 @@
 // engine's; per fight the presses its gates held or dropped and the damage against the log's, over several fights per
 // operator beside the log check's own bias (measure's kept bias records, nothing replayed for them).
 
-import { biasPct, devFixtures, keptElsewhere, logBuffReplay, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedRun, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
+import { biasPct, devFixtures, forcedTeammateCounts, keptElsewhere, logBuffReplay, teammateSteps, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedRun, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
 import { measuredRecords } from "../../measured.ts";
 import { subcommand } from "./subcommand.ts";
 
@@ -28,7 +28,10 @@ export default subcommand({
                                           fights per operator the mean, median and mean |error|, per damage kind,
                                           and the log check's mean bias in the same fights beside it (measure's
                                           kept bias records: this code's, else the nearest commit's; seconds per
-                                          log, --all under the lock in the background)
+                                          log, --all under the lock in the background); beside each teammate line
+                                          the forced run's count (teammatesteps.ts: the log's presses at their
+                                          frames, the model's steps against the log's in the log's free time), and
+                                          the held combos by what opened the check's window (openerClass)
                 [--operator <op>[,<op>…]] [--presses] [--json]  Only these operators (repeatable) / each held or dropped press with
                                           its gate in words / each fight's record as a JSON line (UnaidedRun)
                 [--fights]                With several fights: each fight's lines too
@@ -96,7 +99,12 @@ export default subcommand({
     let n = 0;
     for (const { short, fx } of logs) {
       progress(`unaided: ${short} (${++n}/${logs.length})`);
-      runs.push(unaidedRun(data(), short, fx, { ...(Object.keys(assume).length ? { assume } : {}), topUp: !values.strict, holds }));
+      const readings = Object.keys(assume).length ? { assume } : {};
+      const replay = logBuffReplay(data(), fx, readings);
+      const run = unaidedRun(data(), short, fx, { ...readings, replay, topUp: !values.strict, holds });
+      // Round 68 (the round-67-teammates report point 2): the teammate model's own count beside the run's, from the
+      // forced run on the same replay (teammatesteps.ts; about a tenth more time).
+      runs.push({ ...run, forcedTeammates: forcedTeammateCounts(teammateSteps(data(), short, fx, { ...readings, replay })) });
     }
     if (values.json) return runs.map((r) => JSON.stringify(r)).join("\n");
     const fights = logs.length === 1 || values.fights ? runs.flatMap((r) => [...unaidedFightLines(data(), r, { presses: values.presses, operators }), ""]) : [];

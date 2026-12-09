@@ -152,6 +152,13 @@ export interface UnaidedRun {
   readonly logged: UnaidedTotals;
   /** Per operator, its own basic attacks while not controlled: the engine's (teammates.ts) and the log's (the replay's teammate casts), their casts and damage. */
   readonly teammates: Readonly<Record<string, UnaidedTeammates>>;
+  /**
+   * Per operator, the same count in the forced run (teammatesteps.ts forcedTeammateCounts: the log's presses at their
+   * logged frames, the model's steps and the log's in the log's free stretches), where a view added it (`zmdlogs
+   * unaided`; round 68, the round-67-teammates report point 2): the teammate model's own error, apart from the
+   * simulation's other gaps.
+   */
+  readonly forcedTeammates?: Readonly<Record<string, UnaidedTeammates>>;
   /** With `landings`: the simulation's landings over the log's length (a view's detail; never in a kept record). */
   readonly landings?: readonly LandedHit[];
 }
@@ -709,6 +716,8 @@ export function unaidedFightLines(data: GameData, r: UnaidedRun, opts: { readonl
     out.push(`      ${kinds.map((k) => `${k} ${Math.round(r.simulated.perKind[`${op}:${k}`] ?? 0)}/${Math.round(r.logged.perKind[`${op}:${k}`] ?? 0)}`).join(", ")}`);
     const openers = openerCounts(mine);
     if (openers.size) out.push(`      combos a window or the queue held or dropped, by what opened the check's window: ${openerCountWords(openers)}`);
+    const [t, f] = [r.teammates?.[op], r.forcedTeammates?.[op]];
+    if (t && (t.simulated.casts || t.logged.casts || hasSteps(f))) out.push(`      own attacks while not controlled: ${t.simulated.casts} chain steps (${Math.round(t.simulated.damage)} damage) simulated against ${t.logged.casts} (${Math.round(t.logged.damage)}) logged${forcedWords(f, true)}`);
     if (!opts.presses) continue;
     for (const p of mine) {
       if (!p.own && p.start !== null && !p.as && p.short === undefined) continue;
@@ -734,18 +743,22 @@ export interface UnaidedOperatorRow {
   readonly pressList: readonly UnaidedPress[];
   /** Its own attacks while not controlled, summed over the fights (UnaidedRun.teammates). */
   readonly teammates: UnaidedTeammates;
+  /** The same in the forced run, summed over the fights that have it (UnaidedRun.forcedTeammates). */
+  readonly forced?: UnaidedTeammates;
 }
 
 /** Per operator over the fights against one target (a several-targets fight's totals aren't comparable): unaidedOperatorRows' rows, the largest |mean| first. */
 export function unaidedOperatorRows(runs: readonly UnaidedRun[]): UnaidedOperatorRow[] {
-  const by = new Map<string, { errs: number[]; kinds: Partial<Record<BiasKind, { simulated: number; logged: number }>>; presses: UnaidedPress[]; teammates: { simulated: { casts: number; damage: number }; logged: { casts: number; damage: number } } }>();
+  const by = new Map<string, { errs: number[]; kinds: Partial<Record<BiasKind, { simulated: number; logged: number }>>; presses: UnaidedPress[]; teammates: { simulated: { casts: number; damage: number }; logged: { casts: number; damage: number } }; forced: UnaidedTeammates[] }>();
   for (const r of runs) {
     if (r.several) continue;
     for (const op of r.team) {
       const e = unaidedPct(r.simulated.perOperator[op] ?? 0, r.logged.perOperator[op] ?? 0);
       if (e === null) continue;
-      const row = by.get(op) ?? { errs: [], kinds: {}, presses: [], teammates: { simulated: { casts: 0, damage: 0 }, logged: { casts: 0, damage: 0 } } };
+      const row = by.get(op) ?? { errs: [], kinds: {}, presses: [], teammates: { simulated: { casts: 0, damage: 0 }, logged: { casts: 0, damage: 0 } }, forced: [] };
       row.errs.push(e);
+      const f = r.forcedTeammates?.[op];
+      if (f) row.forced.push(f);
       const t = r.teammates?.[op];
       if (t) for (const side of ["simulated", "logged"] as const) {
         row.teammates[side].casts += t[side].casts;
@@ -768,7 +781,7 @@ export function unaidedOperatorRows(runs: readonly UnaidedRun[]): UnaidedOperato
       mean: x.errs.reduce((a, b) => a + b, 0) / x.errs.length,
       median: sorted[Math.floor((sorted.length - 1) / 2)] as number,
       meanAbs: x.errs.reduce((a, b) => a + Math.abs(b), 0) / x.errs.length,
-      kinds: x.kinds, gates: gateCounts(x.presses), presses: x.presses.length, pressList: x.presses, teammates: x.teammates,
+      kinds: x.kinds, gates: gateCounts(x.presses), presses: x.presses.length, pressList: x.presses, teammates: x.teammates, ...(x.forced.length ? { forced: sumTeammates(x.forced) } : {}),
     };
   }).sort((a, b) => Math.abs(b.mean) - Math.abs(a.mean));
 }
@@ -786,8 +799,8 @@ export function unaidedOperatorLines(data: GameData, runs: readonly UnaidedRun[]
   const out = [
     `${one.length} fights against one target${runs.length > one.length ? ` (${runs.length - one.length} several-targets fights left out)` : ""}: the fight's total simulated ÷ logged − 1, mean ${pctWords(errs.reduce((a, b) => a + b, 0) / Math.max(1, errs.length))}, mean |·| ${(errs.reduce((a, b) => a + Math.abs(b), 0) / Math.max(1, errs.length)).toFixed(1)}%; ${all.length} presses, ${gateWords(gateCounts(all))}`,
     ((u) => `Ultimates the simulation's energy couldn't pay at their logged frame (topped up, or dropped under --strict): first of their operator in the fight ${u.first.short} of ${u.first.of} (${Math.round(u.first.energy)} energy; the start bar is unknown), later ${u.later.short} of ${u.later.of} (${Math.round(u.later.energy)})`)(ultimateShorts(one)),
-    ((t) => `Teammates' own attacks (an operator's basic attacks while not controlled): ${t.sc} chain steps, ${Math.round(t.sd)} damage simulated, against ${t.lc} steps, ${Math.round(t.ld)} damage logged (${pctWords(unaidedPct(t.sd, t.ld))} of the logged damage)`)(
-      one.flatMap((r) => Object.values(r.teammates ?? {})).reduce((a, t) => ({ sc: a.sc + t.simulated.casts, sd: a.sd + t.simulated.damage, lc: a.lc + t.logged.casts, ld: a.ld + t.logged.damage }), { sc: 0, sd: 0, lc: 0, ld: 0 }),
+    ((t) => `Teammates' own attacks (an operator's basic attacks while not controlled): ${t.simulated.casts} chain steps, ${Math.round(t.simulated.damage)} damage simulated, against ${t.logged.casts} steps, ${Math.round(t.logged.damage)} damage logged (${pctWords(unaidedPct(t.simulated.damage, t.logged.damage))} of the logged damage)${forcedWords(one.some((r) => r.forcedTeammates) ? sumTeammates(one.flatMap((r) => Object.values(r.forcedTeammates ?? {}))) : undefined, false)}`)(
+      sumTeammates(one.flatMap((r) => Object.values(r.teammates ?? {}))),
     ),
     `Combos a window or the queue held or dropped, by what opened the log check's window (UnaidedPress.openerClass: check-event, an event the simulation lacks; forced, the check's own forced window; ahead; none, no window of the check's): ${openerCountWords(openerCounts(all)) || "none"}`,
     "Per operator (fights; the error of its damage per fight: mean, median, mean |·|; the log check's mean bias in the same fights; per kind the error summed over the fights; held and dropped presses by gate):",
@@ -805,9 +818,28 @@ export function unaidedOperatorLines(data: GameData, runs: readonly UnaidedRun[]
     const openers = openerCounts(row.pressList);
     if (openers.size) out.push(`      combos a window or the queue held or dropped, by what opened the check's window: ${openerCountWords(openers)}`);
     const t = row.teammates;
-    if (t.simulated.casts || t.logged.casts) out.push(`      own attacks while not controlled: ${t.simulated.casts} chain steps (${Math.round(t.simulated.damage)} damage) simulated against ${t.logged.casts} (${Math.round(t.logged.damage)}) logged`);
+    if (t.simulated.casts || t.logged.casts || hasSteps(row.forced)) out.push(`      own attacks while not controlled: ${t.simulated.casts} chain steps (${Math.round(t.simulated.damage)} damage) simulated against ${t.logged.casts} (${Math.round(t.logged.damage)}) logged${forcedWords(row.forced, true)}`);
   }
   return out;
+}
+
+/** Teammate counts summed (UnaidedTeammates). */
+function sumTeammates(ts: readonly UnaidedTeammates[]): UnaidedTeammates {
+  return ts.reduce((a, t) => ({ simulated: { casts: a.simulated.casts + t.simulated.casts, damage: a.simulated.damage + t.simulated.damage }, logged: { casts: a.logged.casts + t.logged.casts, damage: a.logged.damage + t.logged.damage } }), { simulated: { casts: 0, damage: 0 }, logged: { casts: 0, damage: 0 } });
+}
+
+/** Whether a teammate count has a step on either side. */
+const hasSteps = (f: UnaidedTeammates | undefined): boolean => !!f && (f.simulated.casts > 0 || f.logged.casts > 0);
+
+/**
+ * The forced run's teammate count (UnaidedRun.forcedTeammates) after a teammate line, where there is one: `; forced run:
+ * model n steps (d), log m (e)`, the summary's (`short` false) with what the run is and the errors.
+ */
+function forcedWords(f: UnaidedTeammates | undefined, short: boolean): string {
+  if (!f) return "";
+  const counts = `model ${f.simulated.casts} steps (${Math.round(f.simulated.damage)} damage), log ${f.logged.casts} (${Math.round(f.logged.damage)})`;
+  if (short) return `; forced run: ${counts}`;
+  return `; forced run (the log's presses at their frames, the model's steps and the log's in the log's free stretches: teammatesteps.ts): ${counts}: ${pctWords(unaidedPct(f.simulated.casts, f.logged.casts))} steps, ${pctWords(unaidedPct(f.simulated.damage, f.logged.damage))} damage`;
 }
 
 /**
