@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { oneSidedRanking, type OneSided } from "@efsim/logs";
-import { leadMentions, leadTests, leadVerdict } from "../scripts/lead-status.ts";
+import { capped, leadMentions, leadTests, leadVerdict, rankByLeads, sectionsOf } from "../scripts/lead-status.ts";
 
 describe("scripts/lead-status.ts", () => {
   it("names the test lines citing a lead, those marked a live lead first (round 36, the round-38-stages report point 4)", () => {
@@ -64,6 +64,26 @@ describe("scripts/lead-status.ts", () => {
     expect(both.map((m) => [m.state, m.openPart])).toEqual([["both", "Still possible: the second pair stays two slots."]]);
     expect(leadVerdict(both)).toMatch(/^BOTH: 0 of 1 mention\(s\) say fixed, 1 say fixed with a part still open/);
     expect(leadVerdict(leadMentions(text, "4e5e@28.73"))).toMatch(/^fixed: every one of 1/);
+  });
+
+  it("ranks sections by the leads they name, all first, and caps a list (round 68, the round-67-world-hold report point 5)", () => {
+    const text = [
+      "# Open problems",
+      "",
+      "## Kay's hold",
+      "A hold at 2ca3 12.00 s.",
+      "",
+      "## 2ca3's pause",
+      "Typhoeus hovers in 2ca3; a hold of every clock.",
+      "",
+      "### Typhoeus alone",
+      "Her arrows.",
+    ].join("\n");
+    const sections = sectionsOf(text);
+    expect(sections.map((s) => [s.name, s.line])).toEqual([["Open problems", 1], ["Kay's hold", 3], ["2ca3's pause", 6], ["Typhoeus alone", 9]]);
+    expect(rankByLeads(sections, ["2ca3", "Typhoeus", "hold"]).map((p) => [p.name, p.leads.length])).toEqual([["2ca3's pause", 3], ["Kay's hold", 2], ["Typhoeus alone", 1]]);
+    expect(capped(["a", "b", "c"], 2, "  ")).toEqual(["a", "b", "  … 1 more (--all prints them)"]);
+    expect(capped(["a", "b"], 2, "  ")).toEqual(["a", "b"]);
   });
 });
 

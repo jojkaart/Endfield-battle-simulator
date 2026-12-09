@@ -877,8 +877,20 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   `node scripts/runstate.ts wait <output file> <job>` in background mode
   with the 2 h limit, its own end the wake-up (exit 0 pass, 1 another
   done line, 3 a STOPPED run or no file, 75 its limit, 115 min: start it
-  again); in the foreground `--limit 9`. Monitor only for a wait sure to
-  end within 30 minutes (no lock queue ahead).
+  again). Monitor only for a wait sure to end within 30 minutes (no lock
+  queue ahead). The two cases (round 68, the round-66-lock report
+  point 1: a sub-agent's final premerge sat 40 minutes in the queue):
+  - a lead or an interactive session, which can end its turn and be woken:
+    start the job in background mode and let its completion notice wake
+    you;
+  - a sub-agent, whose turn ends with its last reply (SubagentHandback),
+    so a background notice never reaches it: start the job in background
+    mode, then `node scripts/runstate.ts wait <output file> <job> --limit
+    9.5` in the foreground (under the Bash tool's 10-minute cap), called
+    again on each exit 75. That line says how far the run has got
+    (runstate.ts waitProgress): the lock queue's estimate ("in the lock's
+    queue for 12 min, estimated ~20 min more") or the tests' count
+    ("tests: 295 of 348 files done").
 - **A test that a child is gone** reads `/proc/<pid>/status`'s `State`
   (`Z`, a zombie, counts as gone), not `process.kill(pid, 0)`, which a
   zombie passes: this container's init reaps orphans about a second late,

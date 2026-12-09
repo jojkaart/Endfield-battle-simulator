@@ -49,8 +49,12 @@
 //                                                no such file after 2 min. Start it in the Bash tool's background mode
 //                                                with the 2 h limit: its own completion notice is the wake-up, past
 //                                                Monitor's 30 min (round 66, the round-64-lint-premerge report point
-//                                                3: a premerge 50 min in the queue outlived its Monitor; a foreground
-//                                                call takes `--limit 9`)
+//                                                3: a premerge 50 min in the queue outlived its Monitor). A sub-agent,
+//                                                whose turn ends with its last reply, never gets that notice: it calls
+//                                                `wait <file> <job> --limit 9.5` in the foreground, again on each exit
+//                                                75, whose line says how far the run has got: the lock queue's
+//                                                estimate or the tests' count (waitProgress; round 68, the
+//                                                round-66-lock report point 1)
 //        Every subcommand answers `<sub> --help` with its lines here and runs nothing (round 66, the
 //        backlog-after-round-64 point 3: `start --help` recorded a run named --help).
 
@@ -406,6 +410,24 @@ export function waitDoneOptions(args: readonly string[]): { readonly file: strin
 
 const WAIT_EXIT = { stopped: 3, missing: 3, limit: 75 } as const;
 
+/**
+ * How far a waited run has got, from its output (round 68, the round-66-lock report point 1: a sub-agent called
+ * `wait --limit 9.5` seven times in the foreground, each exit-75 line a queue heartbeat or a vitest line, never how
+ * many calls were left): the newer of the lock queue's last heartbeat ("in the lock's queue, estimated ~n min more")
+ * and the progress reporter's last count ("tests: 295 of 348 files"), or undefined when the output has neither.
+ */
+export function waitProgress(text: string): string | undefined {
+  const lines = text.split("\n");
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const l = lines[i] as string;
+    const queue = /waiting (\S+(?: \S+)?) for the test lock.*?estimated (~\S+(?: min)?) more/.exec(l);
+    if (queue) return `in the lock's queue for ${queue[1]}, estimated ${queue[2]} more`;
+    const count = /^\[(\d+)\/(\d+|\?)\] /.exec(l);
+    if (count) return `tests: ${count[1]} of ${count[2]} files done`;
+  }
+  return undefined;
+}
+
 async function main(argv: string[]): Promise<number> {
   const [cmd, job, ...rest] = argv;
   if (wantsHelp(argv)) {
@@ -423,7 +445,8 @@ async function main(argv: string[]): Promise<number> {
     }
     process.stdout.write(`runstate: waiting for EFSIM-DONE ${o.job ?? "<any job>"} in ${o.file} (at most ${o.limitMs / 60_000} min, checked every 15 s)\n`);
     const r = await waitDone(o.file, o.job, o);
-    process.stdout.write(`${r.result === "limit" ? `runstate: no done line after ${o.limitMs / 60_000} min; still running: call it again${r.line ? `; its last line: ${r.line.slice(0, 200)}` : ""}` : r.line}\n`);
+    const progress = r.result === "limit" ? waitProgress(readFileSync(o.file, "utf8")) : undefined;
+    process.stdout.write(`${r.result === "limit" ? `runstate: no done line after ${o.limitMs / 60_000} min; still running${progress ? ` (${progress})` : ""}: call it again${r.line ? `; its last line: ${r.line.slice(0, 200)}` : ""}` : r.line}\n`);
     process.stdout.write(`EFSIM-DONE wait ${r.result}\n`);
     return r.result === "done" ? doneExit(r.line) : WAIT_EXIT[r.result];
   }

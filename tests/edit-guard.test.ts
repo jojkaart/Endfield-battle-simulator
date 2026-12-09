@@ -11,7 +11,7 @@ import { chained, commitMessageFile, commitPathspecs, contentHash, guardCopy, KE
 import { cachedWork, cachedWorkLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
 import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
-import { applyEdits, editStatus, editsDiff, parseEdits } from "../scripts/edit.ts";
+import { applyEdits, editStatus, editsDiff, parseEdits, reverseEdits } from "../scripts/edit.ts";
 import { editsArgs } from "../scripts/measure.ts";
 
 const B = "`";
@@ -435,5 +435,26 @@ describe("scripts/bash-guard.ts", () => {
     expect(r.stderr).toMatch(/^bash-guard: judged by (?:this worktree's|the main checkout's) copy/);
     expect(guardCopy("/repo/scripts/bash-guard.ts", "/repo")).toMatch(/the main checkout's copy .*the one the hook runs/);
     expect(guardCopy("/repo/.claude/worktrees/a/scripts/bash-guard.ts", "/repo")).toMatch(/this worktree's copy .*the hook runs the main checkout's \(\/repo\/scripts\/bash-guard\.ts\).*from its merge into main/);
+  });
+});
+
+// Round 68 (the round-66-engine report point 1): one point's edits taken out of the tree, and put back.
+describe("edit.ts --reverse", () => {
+  it("applies each block new → old in reverse order, takes an append off the end and deletes a created file", () => {
+    const edits = parseEdits(
+      ["@@@ a.ts", "<<<<<<<", "one", "=======", "one, two", ">>>>>>>", "<<<<<<<", "one, two", "=======", "one, two, three", ">>>>>>>", "<<<<<<< end", "tail", ">>>>>>>", "@@@ new b.ts", "<<<<<<<", "=======", "made", ">>>>>>>"].join("\n"),
+    );
+    const before: Record<string, string> = { "a.ts": "import { one };\n" };
+    const forward = applyEdits(edits, (p) => before[p]);
+    expect(forward.errors).toEqual([]);
+    const after = Object.fromEntries(forward.texts);
+    expect(after).toEqual({ "a.ts": "import { one, two, three };\ntail\n", "b.ts": "made\n" });
+    const back = applyEdits(reverseEdits(edits), (p) => after[p]);
+    expect(back.errors).toEqual([]);
+    expect(Object.fromEntries(back.texts)).toEqual(before);
+    expect(back.removed).toEqual(["b.ts"]);
+    // A created file edited since isn't deleted; a deletion can't be reversed.
+    expect(applyEdits(reverseEdits(edits), (p) => (p === "b.ts" ? "made\nmore\n" : after[p])).errors).toEqual(["b.ts: its text is no longer the created file's own (edited since): not deleted"]);
+    expect(() => reverseEdits(parseEdits(["@@@ a.ts", "<<<<<<<", "one", "=======", ">>>>>>>"].join("\n")))).toThrow(/a deletion can't be reversed/);
   });
 });

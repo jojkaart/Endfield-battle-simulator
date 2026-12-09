@@ -1019,7 +1019,11 @@ The owner plays daily and may run simple in-game tests. Keep
 [docs/in-game-tests.md](docs/in-game-tests.md) current (link a test by
 `#test-N`, never its heading's slug: `node scripts/check-links.ts
 --fix`) and tell the owner
-when a new test becomes ready. Logs first: never ask the owner for
+when a new test becomes ready. A round whose agents may add tests: the
+lead's brief gives each its next number ("B: 132"); a clash found at a
+merge: `node scripts/check-links.ts --renumber-test <old> <new>` on the
+branch (its heading, links and mentions in the lines it added; round
+68). Logs first: never ask the owner for
 anything the logs can decide (timings, durations, paces, damage, listed
 buffs, Stagger bars); only what no log records (SP, energy, cooldowns,
 inputs, icons, the screen), after trying the logs. A log imported for any
@@ -1316,7 +1320,12 @@ complex to verify"):
   (one function's hunks of a file alone: `node scripts/commit-hunks.ts
   <file> --function <name> -F scratch/msg.txt`, `--with-imports`: the
   import hunks the function's hunks need: it applies the hunks by
-  the index's lines and refuses a staged file that doesn't typecheck) (by pathspec; `git mv` / `git rm` stage on their own, but only the
+  the index's lines and refuses a staged file that doesn't typecheck;
+  several points' edits in the same files, one point's edits files
+  alone: `node scripts/commit-hunks.ts --edits <edits file>… -F
+  scratch/msg.txt`, the index's text with their blocks applied; `node
+  scripts/edit.ts <edits file> --reverse` takes them out of the tree,
+  round 68) (by pathspec; `git mv` / `git rm` stage on their own, but only the
   index's text: move first, edit after, and commit by the pathspecs of
   both folders, `-- docs/friction docs/friction-done`). Commit in a
   call of its own once the checks passed, never chained after them (`…
@@ -1392,7 +1401,11 @@ complex to verify"):
   you won't get (started before a summary, inside another job): `node
   scripts/runstate.ts wait scratch/x.log <job>` in background mode, 2 h
   limit, its end the wake-up (exit 75: its limit, start it again;
-  docs/design/tests.md "The waiting rule"); Monitor on
+  docs/design/tests.md "The waiting rule"); a sub-agent, whose turn
+  ends with its last reply, never gets a background notice: it starts
+  the job in background mode, then calls `node scripts/runstate.ts
+  wait <file> <job> --limit 9.5` in the foreground, again on each exit
+  75 (its line: the lock queue's estimate or the tests' count); Monitor on
   `until grep -q '^EFSIM-DONE <job> ' scratch/x.log; do sleep 15; done`
   only for a wait sure to end within 30 min,
   with the job's own name (snapshots, premerge, measure, verify-at, bench end with
@@ -1569,7 +1582,9 @@ fallback at the expected crit; the recorded burst was the capped
 the base commit (or branch) in a sub-agent's brief (check
 each accuracy lead first: `node scripts/lead-status.ts <id@time|words>…`
 says whether docs/open-problems.md marks it fixed, open or both, and the
-tests citing it, "a live lead" first; a theme
+tests citing it, "a live lead" first; with several leads the sections
+and journal entries naming most of them first, each list capped,
+`--all` whole, round 68; a theme
 a friction brief adds beyond the reports names its episode), and
 the files each parallel agent is expected to edit (`node scripts/runstate.ts
 --touching` lists what other worktrees' branches changed so far; `node
@@ -1583,8 +1598,11 @@ module and the sources it imports, by family; `--split` ends with the
 may-touch line every brief pastes as it is; `--functions`: the functions;
 `--record state[:<field>]|probe[:<field>]`: the files an engine record
 passes through, for an engine-record point, `kept[:<kind>]` those of a
-record kind measure keeps for a view, a field's writers first (the
-brief pastes it, not the report's Files line); `--files-line "<line>"`: a
+record kind measure keeps for a view, `ticket[:<field>]` the test
+lock's Ticket (the jobs whose runLockedAsync / holdLock calls make it),
+a field's writers first (the brief pastes it, not the report's Files
+line; another shared record's brief names its writers by a grep, round
+68); `--files-line "<line>"`: a
 report's Files line against the checkout, a package named alone or a name
 declared elsewhere flagged, as `friction.ts size --files` prints; a brief
 shares one function as "may touch with a note", as it does logcasts.ts
@@ -1645,8 +1663,9 @@ size`; an engine state or record point counts as two), are two rounds (at most 1
 `node scripts/friction.ts size --split <agent>=<refs>`): split them by the reports' Files
 lines (`node scripts/lead-files.ts --split`), one agent each, every
 agent committing each point before the next; the paperwork (the new
-backlog, the outcomes, the summary, the journal) is a fresh agent's once
-the round's branches have merged (docs/friction/README.md step 5; round
+backlog, the outcomes, the summary, the round's journal entry) is a
+fresh agent's once the round's branches have merged, each branch still
+writing its own journal entry (docs/friction/README.md step 5; round
 64: round 62's paperwork agent ran its context out right before it). A tooling round may add
 a snapshot key that only describes, when snapshots:update says "keys added
 only" and "No log's verdicts moved"; its summary names the keys. The new

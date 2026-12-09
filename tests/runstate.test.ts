@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type DoneWorld, doneExit, doneLineOf, holdoutReach, outputState, RUNS_DIR, rerunLines, tailOf, waitDone, waitDoneOptions, waitOptions, waitRef, where } from "../scripts/runstate.ts";
+import { type DoneWorld, doneExit, doneLineOf, holdoutReach, outputState, RUNS_DIR, rerunLines, tailOf, waitDone, waitDoneOptions, waitOptions, waitProgress, waitRef, where } from "../scripts/runstate.ts";
 
 describe("runstate --where", () => {
   it("tails a run's output without its progress lines, its EFSIM-DONE line apart", () => {
@@ -98,6 +98,11 @@ describe("runstate --where", () => {
     expect(waitDoneOptions(["scratch/p.log"])).toEqual({ file: "scratch/p.log", limitMs: 115 * 60_000 });
     expect(() => waitDoneOptions(["scratch/p.log", "--job", "x"])).toThrow(/unknown option --job/);
     expect(() => waitDoneOptions([])).toThrow(/usage/);
+    // Round 68 (the round-66-lock report point 1): a foreground wait's exit-75 line says how far the run has got.
+    const queued = "premerge: typecheck pass\npremerge: waiting 12 min for the test lock (suites); held by measure; 2 ahead of this one, estimated ~20 min more (node scripts/with-lock.ts --status)";
+    expect(waitProgress(queued)).toBe("in the lock's queue for 12 min, estimated ~20 min more");
+    expect(waitProgress(`${queued}\n[295/348] pass tests/a.test.ts 1.2 s (at 400 s, load 3.0)\n  ✗ x`)).toBe("tests: 295 of 348 files done");
+    expect(waitProgress("nothing yet")).toBeUndefined();
   });
 
   // Round 66 (the backlog-after-round-64 point 3, the round-64-check-links report point 2): `<sub> --help` prints the

@@ -21,16 +21,21 @@
 //     branch's own line are that branch's (round 60, the round-58-splitting-and-smoke report point 1: 23 subjects
 //     reworded by hand). Edit the draft; it is no outcome yet. A paperwork commit (one that changes only
 //     docs/for-the-lead/, the journal, the roadmap or docs/friction*/: isPaperwork) is left out of a point another
-//     commit names (round 64, the round-62-guards-paperwork report point 3).
-//   node scripts/friction.ts summary <report.md…> --commits <base>..HEAD [--agents <branch>=<letter>,…] [--backlog <new backlog.md>]
+//     commit names (round 64, the round-62-guards-paperwork report point 3); one of those and design docs alone, of a
+//     point a code commit names; a merge names no point (round 68, the round-66-paperwork report point 2). Ends on
+//     stderr with the drafts' tally by kind (outcomeTally: done, done in part, carried, to fill; round 68, the
+//     round-66-paperwork report point 4), and with --backlog first the From flags over every point of it (fromFlags).
+//   node scripts/friction.ts summary <report.md…> --commits <base>..HEAD [--agents <branch>=<letter>,…] [--backlog <new backlog.md>] [--merge-tests "<text>"]
 //     the round summary's first draft (summaryDraft): "Reports read" from the reports given; every point as "the <slug>
 //     point n: <title>" under "Common causes", to group into causes (round 66, the round-64-paperwork report point 5);
 //     "What changed" from the same rows as outcomes: per agent (by letter), a line per commit that names a point,
 //     "<hash>: <subject> (<report slug> point n, …)" (round 60, the same report point; round 64, the
 //     round-62-guards-paperwork report point 3: one line per commit, the paperwork left out as above); "How behaviour
 //     was checked", a line per --agents letter to fill from its hand-back's final checks (round 66, the
-//     round-64-paperwork report point 1); with --backlog, "What's left": each of its points, with the From entries
-//     naming this round's reports.
+//     round-64-paperwork report point 1), and the lead's merge tests from --merge-tests (the brief's "n of n files, or
+//     not run"; without it the line is left out: round 68, the round-66-paperwork report point 3); with --backlog,
+//     the new backlog's "Task:" paragraph drafted, an agent a line (backlogTaskDraft; round 68, the round-66-paperwork
+//     report point 4), and "What's left": each of its points, with the From entries naming this round's reports.
 //   node scripts/friction.ts move-links <report.md…> [--to <dir>]
 //     the relative links that moving the reports to <dir> (default docs/friction-done) breaks, each with the target
 //     that resolves after the move: run it before the git mv, and fix them in the move's commit (round 66, the
@@ -149,6 +154,47 @@ export function reportNames(report: string): string[] {
   return m ? [file, `backlog after round ${m[1]}`] : [file];
 }
 
+/**
+ * The point numbers of a From entry's text after "point(s)", each with its parenthesis when one follows it (the part
+ * carried), a parenthesis by itself skipped with the numbers inside it; a parenthesis ends at its balancing `)`, so a
+ * part naming a sub-part ("(the part carried: (a), the README's line)") is whole (round 68, the round-66-paperwork
+ * report point 1: `[^)]*` cut it at "(a").
+ */
+export function numberedParts(s: string): { readonly n: number; readonly part?: string }[] {
+  const out: { n: number; part?: string }[] = [];
+  const close = (at: number) => {
+    let depth = 0;
+    for (let j = at; j < s.length; j++) {
+      if (s[j] === "(") depth++;
+      else if (s[j] === ")" && --depth === 0) return j + 1;
+    }
+    return s.length;
+  };
+  for (let i = 0; i < s.length; ) {
+    if (s[i] === "(") {
+      i = close(i);
+      continue;
+    }
+    if (!/\d/.test(s[i] as string)) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < s.length && /\d/.test(s[j] as string)) j++;
+    let k = j;
+    while (k < s.length && /\s/.test(s[k] as string)) k++;
+    if (s[k] === "(") {
+      const end = close(k);
+      out.push({ n: Number(s.slice(i, j)), part: s.slice(k + 1, s[end - 1] === ")" ? end - 1 : end) });
+      i = end;
+    } else {
+      out.push({ n: Number(s.slice(i, j)) });
+      i = j;
+    }
+  }
+  return out;
+}
+
 export function carriedFrom(backlog: string, report: string): Map<number, Carried[]> {
   const out = new Map<number, Carried[]>();
   const names = reportNames(report);
@@ -166,11 +212,9 @@ export function carriedFrom(backlog: string, report: string): Map<number, Carrie
       const m = /^,?\s+points?\s+(.*)$/s.exec(part.slice(at + name.length));
       if (!m) continue;
       // A number with its parenthesis (the part carried), or a parenthesis alone (skipped, its numbers too).
-      for (const x of (m[1] as string).matchAll(/(\d+)(?:\s*\(([^)]*)\))?|\([^)]*\)/g)) {
-        if (x[1] === undefined) continue;
-        const n = Number(x[1]);
-        const words = x[2]?.trim();
-        out.set(n, [...(out.get(n) ?? []), words !== undefined ? { k: p.n, part: words, ...(WHOLE.test(words) ? { whole: true as const } : {}) } : { k: p.n }]);
+      for (const x of numberedParts(m[1] as string)) {
+        const words = x.part?.trim();
+        out.set(x.n, [...(out.get(x.n) ?? []), words !== undefined ? { k: p.n, part: words, ...(WHOLE.test(words) ? { whole: true as const } : {}) } : { k: p.n }]);
       }
     }
   }
@@ -248,6 +292,8 @@ export interface CommitRow {
   readonly agent?: string;
   /** The paths it changed (`git log --name-only`; none for a merge), where known: isPaperwork reads them. */
   readonly files?: readonly string[];
+  /** A merge (two parents or more): its work is its parents' commits, so it names no point (round 68). */
+  readonly merge?: true;
 }
 
 /** The paths a paperwork commit changes and nothing else: the lead's proposals, the journal, the roadmap, the friction folders. */
@@ -262,15 +308,36 @@ export function isPaperwork(c: { readonly files?: readonly string[] }): boolean 
   return c.files !== undefined && c.files.length > 0 && c.files.every((f) => PAPERWORK_PATH.test(f));
 }
 
+/** The design docs, which a branch's closing commit (the journal, the proposals) often touches too (round 68). */
+const DESIGN_PATH = /^docs\/design\//;
+
+/** A commit that changed a file outside the docs (docs/ and the root's Markdown files). */
+export function isCodeCommit(c: { readonly files?: readonly string[] }): boolean {
+  return c.files !== undefined && c.files.some((f) => !/^docs\//.test(f) && !/^[^/]+\.md$/.test(f));
+}
+
+/**
+ * Whether a commit is docs beside a point's code (round 68, the round-66-paperwork report point 2: a branch's closing
+ * commit, "the journal; CLAUDE.md proposals", also added a docs/design/rules.md section and was listed under the points
+ * its message named): it changed files, each paperwork's (PAPERWORK_PATH) or a design doc.
+ */
+export function isDocsBeside(c: { readonly files?: readonly string[] }): boolean {
+  return c.files !== undefined && c.files.length > 0 && c.files.every((f) => PAPERWORK_PATH.test(f) || DESIGN_PATH.test(f));
+}
+
 /**
  * Per point number, the commits (in order) whose messages name the report's point (reportMention), quotes aside
  * (unquoted); a paperwork commit (isPaperwork) is left out of a point another commit names (round 64), kept where it
- * is the point's only work (a process change in docs/friction/README.md).
+ * is the point's only work (a process change in docs/friction/README.md); a commit of paperwork and design docs
+ * (isDocsBeside) is left out of a point a code commit names (isCodeCommit), and a merge names no point: its body
+ * quotes the merged branches' messages, whose commits are in the range themselves (round 68, the round-66-paperwork
+ * report point 2: "Merge main into round 66 D" and D's closing commit were drafted as point 3's work).
  */
-export function commitRowsNaming<C extends { readonly hash: string; readonly message: string; readonly files?: readonly string[] }>(report: string, log: readonly C[]): Map<number, C[]> {
+export function commitRowsNaming<C extends { readonly hash: string; readonly message: string; readonly files?: readonly string[]; readonly merge?: true }>(report: string, log: readonly C[]): Map<number, C[]> {
   const out = new Map<number, C[]>();
   const re = reportMention(report);
   for (const c of log) {
+    if (c.merge) continue;
     for (const m of unquoted(c.message).matchAll(re)) {
       for (const n of (m[1] as string).match(/\d+/g) ?? []) {
         const list = out.get(Number(n)) ?? [];
@@ -278,7 +345,10 @@ export function commitRowsNaming<C extends { readonly hash: string; readonly mes
       }
     }
   }
-  for (const [n, cs] of out) if (cs.some((c) => !isPaperwork(c))) out.set(n, cs.filter((c) => !isPaperwork(c)));
+  for (const [n, cs] of out) {
+    if (cs.some(isCodeCommit)) out.set(n, cs.filter((c) => !isDocsBeside(c)));
+    else if (cs.some((c) => !isPaperwork(c))) out.set(n, cs.filter((c) => !isPaperwork(c)));
+  }
   return out;
 }
 
@@ -398,7 +468,7 @@ function commitLog(range: string, agents: ReadonlyMap<string, string> = new Map(
     if (line.startsWith("\x02")) files.set(line.slice(1), (at = []));
     else if (line.trim()) at.push(line.trim());
   }
-  return rows.map((r) => ({ hash: r.hash, message: r.message, files: files.get(r.full) ?? [], ...(by.has(r.full) ? { agent: by.get(r.full) as string } : {}) }));
+  return rows.map((r) => ({ hash: r.hash, message: r.message, files: files.get(r.full) ?? [], ...(r.parents.length > 1 ? { merge: true as const } : {}), ...(by.has(r.full) ? { agent: by.get(r.full) as string } : {}) }));
 }
 
 /** The order of the summary's agents: "agent A", "agent B", … by letter, then other branch names by name, nobody's last. */
@@ -429,6 +499,51 @@ export function changeSummary(reports: readonly { readonly name: string; readonl
     .join("\n");
 }
 
+/** The kinds an outcome draft's line falls in (outcomeTally). */
+export type OutcomeKind = "done" | "done in part" | "carried" | "to fill";
+
+/** What one outcome line's draft says (the text after "- n (title): "): done, done but a part carried, carried, or blank. */
+export function outcomeKind(draft: string): OutcomeKind {
+  const d = draft.trim();
+  if (!d) return "to fill";
+  if (/^done but /.test(d) || /^done \([^)]*\) but /.test(d) || (/^done \(/.test(d) && /; carried \(/.test(d))) return "done in part";
+  if (/^done \(/.test(d)) return "done";
+  return /^carried \(/.test(d) ? "carried" : "to fill";
+}
+
+/**
+ * The tally of outcome drafts by kind (round 68, the round-66-paperwork report point 4: the summary's "37 done, five
+ * in part …" was counted by hand from the outcomes, first wrong): `reports` with their skeletons (outcomeSkeleton).
+ */
+export function outcomeTally(drafts: readonly { readonly text: string; readonly skeleton: string }[]): string {
+  const counts = new Map<OutcomeKind, number>([["done", 0], ["done in part", 0], ["carried", 0], ["to fill", 0]]);
+  for (const r of drafts) {
+    const lines = r.skeleton.split("\n").filter((l) => l.startsWith("- "));
+    points(r.text).forEach((p, i) => {
+      const line = lines[i] ?? "";
+      const prefix = `- ${p.n} (${p.title.replace(/\.$/, "")}): `;
+      const kind = outcomeKind(line.startsWith(prefix) ? line.slice(prefix.length) : "");
+      counts.set(kind, (counts.get(kind) ?? 0) + 1);
+    });
+  }
+  const total = [...counts.values()].reduce((s, n) => s + n, 0);
+  return `${total} point(s): ${[...counts].map(([k, n]) => `${n} ${k}`).join(", ")} (to fill: already so, dropped, or done by docs no commit names)`;
+}
+
+/**
+ * The new backlog's "Task:" paragraph's first draft (round 68, the round-66-paperwork report point 4: written by hand
+ * from the same rows as the summary): per agent (agentOrder), the subjects of its commits that name a point of the
+ * reports (doneText), to shorten.
+ */
+export function backlogTaskDraft(reports: readonly { readonly name: string; readonly text: string }[], log: readonly CommitRow[]): string {
+  const named = new Set<CommitRow>();
+  for (const r of reports) for (const cs of commitRowsNaming(r.name, log).values()) for (const c of cs) named.add(c);
+  const rows = log.filter((c) => named.has(c));
+  const agents = [...new Set(rows.map((c) => c.agent))].sort(agentOrder);
+  if (!agents.length) return "(no commit of the range names a point of these reports)";
+  return agents.map((a) => `- ${a ?? "(no agent's merge)"}: ${doneText(rows.filter((c) => c.agent === a).map((c) => ({ hash: c.hash, message: c.message })))}`).join("\n");
+}
+
 /** A point's **From:** paragraph as one line (its continuation lines joined), or null where it has none. */
 export function fromLine(p: Point): string | null {
   const at = p.body.findIndex((l) => /^- \*\*From:\*\* /.test(l));
@@ -446,7 +561,7 @@ export function fromLine(p: Point): string | null {
  * (changeSummary); a "How behaviour was checked" line per agent to fill from its hand-back's final checks; with
  * `backlog`, "What's left": each of its points with the From entries naming this round's reports.
  */
-export function summaryDraft(reports: readonly { readonly name: string; readonly text: string }[], log: readonly CommitRow[], opts: { readonly agents?: ReadonlyMap<string, string>; readonly backlog?: { readonly name: string; readonly text: string } } = {}): string {
+export function summaryDraft(reports: readonly { readonly name: string; readonly text: string }[], log: readonly CommitRow[], opts: { readonly agents?: ReadonlyMap<string, string>; readonly backlog?: { readonly name: string; readonly text: string }; readonly mergeTests?: string } = {}): string {
   const out: string[] = ["## Reports read", ""];
   for (const r of reports) out.push(`- ${basename(r.name)} (${points(r.text).length} points)`);
   out.push("", "## Common causes, ranked by what they cost", "", "(Group these into causes, each with its points; the points as the reports title them:)", "");
@@ -455,8 +570,12 @@ export function summaryDraft(reports: readonly { readonly name: string; readonly
   const fromMap = [...new Set([...(opts.agents ?? new Map<string, string>()).entries()].map(([b, l]) => `agent ${l} (${b})`))];
   const named = fromMap.length ? fromMap : [...new Set(log.flatMap((c) => (c.agent !== undefined ? [c.agent] : [])))].sort(agentOrder);
   for (const a of named) out.push(`- ${a}: snapshots:update: (its last lines); premerge: (pass, its time); identity: (verdict, or not run) (from its hand-back's final checks)`);
-  out.push("- The lead's merge tests: (n of n files)", "- The paperwork's final snapshots:update: (its last lines); its premerge: in the hand-back (it runs at the commit that holds the journal entry)");
+  // Round 68 (the round-66-paperwork report point 3): the merge tests' line was a placeholder nothing in the
+  // paperwork's inputs filled; the brief carries the result and --merge-tests puts it in, else the line is left out.
+  if (opts.mergeTests !== undefined) out.push(`- The lead's merge tests (npm run merge -- --tests): ${opts.mergeTests}`);
+  out.push("- The paperwork's final snapshots:update: (its last lines); its premerge: in the hand-back (it runs at the commit that holds the journal entry)");
   if (opts.backlog) {
+    out.push("", `## The new backlog's "Task:" paragraph (a draft: each agent's work in a line, to shorten into ${basename(opts.backlog.name)}'s opening)`, "", backlogTaskDraft(reports, log));
     out.push("", `## What's left (${basename(opts.backlog.name)})`, "");
     const names = reports.flatMap((r) => reportNames(r.name));
     for (const p of points(opts.backlog.text)) {
@@ -772,9 +891,10 @@ export function fromFlags(text: string, wanted: readonly number[]): string[] {
     for (const part of line.split(";").map((x) => x.trim()).filter(Boolean)) {
       if (/(?:^|[\s(])docs\/friction\/[\w.-]+\.md/.test(part)) out.push(`point ${p.n}: "${part}" names a report under docs/friction/, which moves to docs/friction-done/ this round: write its file name alone (outcomes matches the name)`);
       const at = /\bpoints?\s+\d/.exec(part);
-      for (const m of at ? part.slice(at.index).matchAll(/(\d+)\s*\(([^)]*)\)/g) : []) {
-        const words = (m[2] as string).trim();
-        if (!WHOLE.test(words) && HISTORY.test(words)) out.push(`point ${p.n}: "(${words})" after point ${m[1]} reads as history, yet outcomes takes a parenthesis as the part carried ("done but ${words} …"): drop it, or write the part ("(its count)") or "(carried whole: …)"`);
+      for (const m of at ? numberedParts(part.slice(at.index)) : []) {
+        if (m.part === undefined) continue;
+        const words = m.part.trim();
+        if (!WHOLE.test(words) && HISTORY.test(words)) out.push(`point ${p.n}: "(${words})" after point ${m.n} reads as history, yet outcomes takes a parenthesis as the part carried ("done but ${words} …"): drop it, or write the part ("(its count)") or "(carried whole: …)"`);
       }
     }
   }
@@ -920,7 +1040,7 @@ function main(argv: readonly string[]): number {
   const { values, positionals } = parseArgs({
     args: [...argv],
     allowPositionals: true,
-    options: { to: { type: "string" }, files: { type: "boolean" }, agents: { type: "string" }, split: { type: "string", multiple: true }, paperwork: { type: "string" }, commits: { type: "string" }, round: { type: "string" }, start: { type: "string" }, label: { type: "string" }, backlog: { type: "string" }, lists: { type: "boolean" }, park: { type: "string" }, drop: { type: "string", multiple: true }, unpark: { type: "string", multiple: true }, "from-add": { type: "string", multiple: true }, "close-part": { type: "string", multiple: true } },
+    options: { to: { type: "string" }, files: { type: "boolean" }, agents: { type: "string" }, split: { type: "string", multiple: true }, paperwork: { type: "string" }, commits: { type: "string" }, round: { type: "string" }, start: { type: "string" }, label: { type: "string" }, backlog: { type: "string" }, lists: { type: "boolean" }, park: { type: "string" }, drop: { type: "string", multiple: true }, unpark: { type: "string", multiple: true }, "from-add": { type: "string", multiple: true }, "close-part": { type: "string", multiple: true }, "merge-tests": { type: "string" } },
   });
   const [cmd, ...rest] = positionals;
   if (cmd === "outcomes" && rest.length) {
@@ -928,10 +1048,20 @@ function main(argv: readonly string[]): number {
     const backlog = values.backlog !== undefined ? readFileSync(values.backlog, "utf8") : undefined;
     const log = values.commits !== undefined ? commitLog(values.commits, agentMap(values.agents)) : undefined;
     if (log === undefined && values.agents !== undefined) throw new Error("--agents goes with --commits");
+    // Round 68 (the round-66-paperwork report point 1): the new backlog's hand-written points' From lines too, not only
+    // those `carry` carried.
+    const flags = backlog !== undefined ? fromFlags(backlog, points(backlog).map((p) => p.n)) : [];
+    if (flags.length) process.stderr.write(`From lines of ${values.backlog} outcomes may misread (fix them, then run outcomes again):\n${flags.map((f) => `  ${f}\n`).join("")}\n`);
+    const drafts: { text: string; skeleton: string }[] = [];
     for (const f of rest) {
       const carried = backlog !== undefined ? { name: basename(values.backlog as string), carried: carriedFrom(backlog, f) } : undefined;
-      process.stdout.write(`${f}:\n\n${outcomeSkeleton(readFileSync(f, "utf8"), Number.isFinite(round) ? round : 0, carried, log ? commitRowsNaming(f, log) : undefined)}\n\n`);
+      const text = readFileSync(f, "utf8");
+      const skeleton = outcomeSkeleton(text, Number.isFinite(round) ? round : 0, carried, log ? commitRowsNaming(f, log) : undefined);
+      drafts.push({ text, skeleton });
+      process.stdout.write(`${f}:\n\n${skeleton}\n\n`);
     }
+    // Round 68 (the round-66-paperwork report point 4): the tally the summary's "Reports read" counts.
+    process.stderr.write(`outcomes: ${outcomeTally(drafts)}\n`);
     return 0;
   }
   if (cmd === "summary" && rest.length) {
@@ -939,7 +1069,8 @@ function main(argv: readonly string[]): number {
     const agents = agentMap(values.agents);
     const log = commitLog(values.commits, agents);
     const backlog = values.backlog !== undefined ? { name: values.backlog, text: readFileSync(values.backlog, "utf8") } : undefined;
-    process.stdout.write(`${summaryDraft(rest.map((f) => ({ name: f, text: readFileSync(f, "utf8") })), log, { agents, ...(backlog ? { backlog } : {}) })}\n`);
+    if (values["merge-tests"] === undefined) process.stderr.write("friction summary: no --merge-tests \"<n of n files, or not run>\" (the lead's npm run merge -- --tests result, from the brief): the draft leaves its line out\n");
+    process.stdout.write(`${summaryDraft(rest.map((f) => ({ name: f, text: readFileSync(f, "utf8") })), log, { agents, ...(backlog ? { backlog } : {}), ...(values["merge-tests"] !== undefined ? { mergeTests: values["merge-tests"] } : {}) })}\n`);
     return 0;
   }
   if (cmd === "move-links" && rest.length) {
@@ -1005,7 +1136,7 @@ function main(argv: readonly string[]): number {
     }
     return 0;
   }
-  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] [--commits <range> [--agents <branch>=<letter>,…]] | summary <report.md…> --commits <range> [--agents …] [--backlog <new backlog.md>] | move-links <report.md…> [--to <dir>] | carry <backlog.md> <n,…> [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…> | size [<report.md…>] [--files] [--split <agent>=<report words>.<n>,…]…\n");
+  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] [--commits <range> [--agents <branch>=<letter>,…]] | summary <report.md…> --commits <range> [--agents …] [--backlog <new backlog.md>] [--merge-tests <text>] | move-links <report.md…> [--to <dir>] | carry <backlog.md> <n,…> [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…> | size [<report.md…>] [--files] [--split <agent>=<report words>.<n>,…]…\n");
   return 2;
 }
 

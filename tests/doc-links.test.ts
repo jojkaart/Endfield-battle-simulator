@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { brokenLinks, danglingDocs, danglingNames, declaredNames, fixLinks, leadProposals, proposedLine, slug, staleCitations, writeProposals } from "../scripts/check-links.ts";
+import { addedLines, brokenLinks, danglingDocs, danglingNames, declaredNames, fixLinks, leadProposals, proposedLine, renumberTest, renumberTestLine, slug, staleCitations, writeProposals } from "../scripts/check-links.ts";
 
 describe("documentation links", () => {
   it("every relative link and anchor in the repository's Markdown resolves", () => {
@@ -157,5 +157,43 @@ describe("citations of a source file's identifier (round 15: round 14's own repo
     // The full path resolves; the old text's own citation is CLAUDE.md's line's (here a good one).
     expect(stale.map((c) => [c.file, c.line, c.cited, c.proposed ?? null])).toEqual([["docs/for-the-lead/round-9-y.md", 8, "state.ts windowOf", null]]);
     expect(stale[0]?.why).toContain("a proposed CLAUDE.md line: name the file that declares it (tests/helpers/state.ts by its path)");
+  });
+});
+
+// Round 68 (the round-67-teammates report point 4): two agents of one round took test 131.
+describe("check-links --renumber-test", () => {
+  it("renumbers a test's heading, links, queue row, reply and mentions, nothing longer", () => {
+    expect(renumberTestLine('### <a id="test-131"></a>131. Liino as a teammate (ready)', 131, 132)).toBe('### <a id="test-132"></a>132. Liino as a teammate (ready)');
+    expect(renumberTestLine("| 20 | [131](#test-131) Liino | `131: never` |", 131, 132)).toBe("| 20 | [132](#test-132) Liino | `132: never` |");
+    expect(renumberTestLine("her AI ([test 131](in-game-tests.md#test-131)); In-game test 131.", 131, 132)).toBe("her AI ([test 132](in-game-tests.md#test-132)); In-game test 132.");
+    expect(renumberTestLine("test 1310, test 131.5 s, #test-1311, 131 presses, at 131.6 s", 131, 132)).toBe("test 1310, test 131.5 s, #test-1311, 131 presses, at 131.6 s");
+  });
+
+  it("reads the lines a diff adds", () => {
+    const diff = ["diff --git a/x.md b/x.md", "--- a/x.md", "+++ b/x.md", "@@ -3 +3,2 @@", "-a", "+b", "+c", "@@ -9,0 +11 @@", "+d", "diff --git a/y.md b/y.md", "+++ /dev/null", "@@ -1 +0,0 @@"].join("\n");
+    expect([...addedLines(diff)].map(([f, s]) => [f, [...s]])).toEqual([["x.md", [3, 4, 11]]]);
+  });
+
+  it("rewrites only the lines the branch added, refuses a number taken, and names the other test's lines", () => {
+    const root = mkdtempSync(join(tmpdir(), "efsim-renumber-"));
+    const git = (...args: string[]) => spawnSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], { cwd: root, encoding: "utf8" });
+    mkdirSync(join(root, "docs"));
+    const other = '### <a id="test-131"></a>131. Typhoeus (ready)';
+    writeFileSync(join(root, "docs", "in-game-tests.md"), `# Tests\n\n${other}\n`);
+    writeFileSync(join(root, "docs", "open-problems.md"), "Typhoeus: in-game test 131.\n");
+    git("init", "-q", "-b", "main");
+    git("add", ".");
+    git("commit", "-q", "-m", "base");
+    const base = git("rev-parse", "HEAD").stdout.trim();
+    writeFileSync(join(root, "docs", "in-game-tests.md"), `# Tests\n\n${other}\n\n### <a id="test-131"></a>131. Liino (ready)\n\n**Reply, e.g.:** \`131: never\`.\n`);
+    writeFileSync(join(root, "docs", "open-problems.md"), "Typhoeus: in-game test 131.\nLiino: [test 131](in-game-tests.md#test-131).\n");
+    writeFileSync(join(root, "docs", "new.md"), "See test 131.\n");
+    const out = renumberTest(131, 132, base, root);
+    expect(out[0]).toMatch(/^renumbered test 131 → 132 in 4 line\(s\)/);
+    expect(readFileSync(join(root, "docs", "in-game-tests.md"), "utf8")).toBe(`# Tests\n\n${other}\n\n### <a id="test-132"></a>132. Liino (ready)\n\n**Reply, e.g.:** \`132: never\`.\n`);
+    expect(readFileSync(join(root, "docs", "open-problems.md"), "utf8")).toBe("Typhoeus: in-game test 131.\nLiino: [test 132](in-game-tests.md#test-132).\n");
+    expect(readFileSync(join(root, "docs", "new.md"), "utf8")).toBe("See test 132.\n");
+    expect(out.filter((l) => l.startsWith("  docs/")).slice(-2)).toEqual([`  docs/in-game-tests.md:3: ${other}`, "  docs/open-problems.md:1: Typhoeus: in-game test 131."]);
+    expect(() => renumberTest(132, 131, base, root)).toThrow(/docs\/in-game-tests.md:3 already has test 131/);
   });
 });

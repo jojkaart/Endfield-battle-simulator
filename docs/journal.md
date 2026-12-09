@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 359 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 360 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -44,6 +44,50 @@ Problems: the container restarted mid-round and killed the base measure; run aga
 the plain entries from the answer cache and only the unaided runs cost time. The bash guard
 judges by main's copy, so `zmdlogs unaided --all --kept-from` is refused in the foreground
 until this branch merges (the worktree's copy says ok).
+
+## 2026-12-09: Round 68 E: friction tools, lead files and the waiting rule
+
+Goal (friction round 68, agent E): twelve weighted points on the friction
+tools, the lead's file lists, edit.ts and commit-hunks, check-links, the
+waiting rule. A tooling round: no verdict, snapshot or team number moves.
+
+Done:
+- docs/lead-families.json `kinds`: "unaided", "combo order" and "press
+  order" name timing.ts windowsAhead, and two new kinds name timing.ts
+  gatesFrom and buttons.ts attackInputSkill, so `lead-files.ts unaided`
+  prints the engine's press-order homes first (round 67's Typhoeus fix
+  sat in windowsAhead, nobody's brief).
+- lead-status.ts with several leads ranks open-problems sections and
+  journal entries by how many leads each names, orders each lead's
+  mentions by that rank, caps each list at 20 lines (`--all`): `2ca3
+  Typhoeus hold` 158 KB → 33 KB.
+- `check-links.ts --renumber-test <old> <new> [--since <ref>]`: renumbers
+  the branch's in-game test in the lines it added (heading, links, queue
+  row, reply, "test N"), refuses a number taken, lists the other lines
+  still naming the old number.
+- `edit.ts --reverse` and `commit-hunks.ts --edits <file>…`: one point's
+  edits taken out of the tree, or staged alone (the index's text with its
+  blocks applied). Decided: a block a later point superseded (an import
+  line two points extend) stages its own intermediate text; only a block
+  still pending in the tree is refused, since the stricter "the tree
+  holds it" check refused exactly the case the report described.
+- `runstate.ts wait`'s exit-75 line carries the run's progress (the lock
+  queue's estimate or the tests' file count), and docs/design/tests.md
+  "The waiting rule" names the sub-agent's foreground form.
+- `lead-files.ts --record ticket[:<field>]`: the lock's Ticket, its makers
+  (runLockedAsync / holdLock callers) and a field's writers under scripts/.
+- friction.ts: a From parenthesis read to its balancing `)`
+  (numberedParts); `outcomes --backlog` flags every backlog point's From
+  line; a merge names no point and journal-plus-design-doc commits beside
+  a code commit are left out; `summary --merge-tests`; outcomes' tally
+  by kind; summary's backlog Task paragraph; a test that every open
+  report's brief name credits it alone.
+- docs/friction/README.md: each branch writes its own journal entry, a
+  shared record's writers in the brief, the merge tests' line.
+
+CLAUDE.md proposals: docs/for-the-lead/round-68-e.md (the waiting rule's
+sub-agent form, `--record ticket`, the journal line, a test number per
+agent, `commit-hunks --edits`, lead-status's ranking).
 
 ## 2026-12-09: Round 67: teammates' own attacks
 
@@ -410,36 +454,3 @@ Done:
 Decisions: the bench's computed sum is declared (the label's history would otherwise win over it,
 as every with-lock `--expect` silently did); the side-lane wait happens in the waiter before the
 flock chain, so the start is known without wrapping the command.
-
-## 2026-12-08: Round 66 agent E: the friction tools
-
-Goal: friction round 66's agent E, base 62742bc: friction.ts, the friction docs, lead-files, split-module and the
-journal script, ten points from round 64's reports (docs/friction/README.md's process).
-
-Done:
-- split-module.ts copied the original's import block as one slice, so a statement between two imports (measure.ts's
-  `type DecisionCounts`) went into the new file and was declared twice in the original; reproduced on measure.ts at
-  2ee7e30^. The block is now the import declarations alone, and a plan whose file would declare a name more often
-  than the original is refused, naming it.
-- docs/lead-families.json's shape (JSON.stringify with two spaces and a newline, which withFamilyMembers rewrites
-  whole) is in its `about` and tested.
-- `lead-files --record kept[:<kind>]`: a kept record kind's files (RECORD_VIEWS, the CLI's RECORD_MODULES,
-  recordsOf and the entry job, WORKER_FILES), the views reading kept records as examples outside the brief's line.
-  Two header lines in measuredrecords.ts (agent C's file) pointing to it were reverted: a comment there reaches the
-  pending logs' check's closure, so the branch's snapshots:update and premerge would have run the logs suite.
-- `journal.ts new "Title" --print-path` prints the path and first line and writes nothing. The refusal of
-  `npm run journal:new` in round 64 wasn't the guard's (`bash-guard.ts --check` passes it, and it ran in this
-  session): that session's permission check refused it; the CLAUDE.md line is proposed in
-  docs/for-the-lead/round-66-e.md.
-- friction.ts: `summary` drafts the whole summary (reports read, every point to group, what changed, a checks line
-  per agent, what's left from `--backlog`); `move-links` names the links the reports' move breaks; a `…-friction.md`
-  report is named by its short slug too, so "the round-64-paperwork report point 2" counts for outcomes (every
-  commit of this round naming round 64's reports would otherwise have been missed).
-- docs/friction/README.md step 5: the brief's final checks per agent, the files the paperwork writes (the
-  friction-done README never edited), the roadmap line in the move's commit, the premerge result in the hand-back
-  rather than the journal; a suggested command is tried before it goes into a report.
-
-Checks: the touched test files; the final snapshots:update and premerge are in the hand-back.
-
-Left: the round-64-log-views point 2's single declaration of each kind's module and measuredRecords' `rest` option
-(agent C's files).
