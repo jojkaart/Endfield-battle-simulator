@@ -8,24 +8,15 @@
 
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { devFixtures, keptElsewhere, keptElsewhereHint, keptLine, keptRecords, type AllSelection, type MeasuredRecords, type RecordView } from "@efsim/logs";
+import { devFixtures, keptElsewhere, keptElsewhereHint, keptLine, keptRecords, RECORD_VIEW_MODULES, type AllSelection, type KeptRest, type MeasuredRecords, type RecordView } from "@efsim/logs";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 /**
- * The module whose function makes each view's records (scripts/measured-records.ts recordsOf): what a kept record
- * judged at its commit (a gate row's window, a window's opener) is that module's code there.
+ * The module whose function makes each view's records: @efsim/logs RECORD_VIEW_MODULES, the kinds' one declaration
+ * (round 68, the backlog-after-round-66 point 5: a new kind was a line here too).
  */
-const RECORD_MODULES: Readonly<Record<MeasuredView, string>> = {
-  resources: "packages/logs/src/resourcesview.ts",
-  gates: "packages/logs/src/gatesview.ts",
-  gateWindows: "packages/logs/src/gatesview.ts",
-  bias: "packages/logs/src/bias.ts",
-  decisions: "packages/logs/src/decisionsview.ts",
-  matched: "packages/logs/src/onesided.ts",
-  kitWindows: "packages/logs/src/hitexport.ts",
-  damageSides: "packages/logs/src/damageclock.ts",
-};
+const RECORD_MODULES: Readonly<Record<MeasuredView, string>> = RECORD_VIEW_MODULES;
 
 /**
  * With --kept-from: a note where the view's record module differs between `ref` and the tree (round 48, the
@@ -51,6 +42,8 @@ export interface MeasuredOptions {
   readonly all?: AllSelection | undefined;
   /** No line (a second view's records beside the first's, whose line said it). */
   readonly quiet?: boolean;
+  /** What the view does with the logs without kept records (keptLine's words): replays them (the default) or leaves them out. */
+  readonly rest?: KeptRest;
 }
 
 /**
@@ -76,7 +69,7 @@ export function measuredRecords<V extends MeasuredView>(view: V, files: readonly
   // None kept at this code for some logs: the newest commit whose code has them (round 60, the round-58-records-views
   // report point 1).
   const hint = opts.keptFrom === undefined && kept.size < files.length ? keptElsewhereHint(view, keptElsewhere(view, files, assume), files.length) : "";
-  return { kept, line: `${keptLine(view, kept.size, files.length, opts.keptFrom, opts.all)}${note ? `\n${note}` : ""}${hint ? `\n${hint}` : ""}` };
+  return { kept, line: `${keptLine(view, kept.size, files.length, opts.keptFrom, opts.all, opts.rest)}${note ? `\n${note}` : ""}${hint ? `\n${hint}` : ""}` };
 }
 
 /**
@@ -98,7 +91,7 @@ let lastLeft: { readonly view: string; readonly files: readonly string[]; readon
 
 /** How many of these fixtures a view would replay: those measure kept no records for (all with `fresh`, none with `keptFrom`). */
 export function replaysLeft(view: MeasuredView, files: readonly string[], assume: Readonly<Record<string, string>>, opts: MeasuredOptions = {}): number {
-  if (opts.keptFrom !== undefined) return 0;
+  if (opts.keptFrom !== undefined || opts.rest === "left out") return 0;
   lastLeft = { view, files, assume };
   if (opts.fresh) return files.length;
   return files.length - keptRecords(view, files, assume).kept.size;

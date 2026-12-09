@@ -32,9 +32,26 @@ import type { UnaidedRun } from "./unaided.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
-/** The views whose records measure keeps (MeasureAnswer.records' fields). */
-export const RECORD_VIEWS = ["resources", "gates", "gateWindows", "bias", "decisions", "matched", "kitWindows", "damageSides"] as const;
-export type RecordView = (typeof RECORD_VIEWS)[number];
+/**
+ * Each view whose records measure keeps (MeasureAnswer.records' fields) and the module whose function makes its records
+ * (scripts/measured-records.ts recordsOf): what a kept record judged at its commit (a gate row's window, a window's
+ * opener) is that module's code there, so `--kept-from` notes where it differs (packages/cli measured.ts keptFromNote).
+ * The one declaration of the kinds (round 68, the backlog-after-round-66 point 5: RECORD_VIEWS and the CLI's
+ * RECORD_MODULES named each kind apart): a new kind is its line here, beside MeasuredRecords' field and recordsOf.
+ */
+export const RECORD_VIEW_MODULES = {
+  resources: "packages/logs/src/resourcesview.ts",
+  gates: "packages/logs/src/gatesview.ts",
+  gateWindows: "packages/logs/src/gatesview.ts",
+  bias: "packages/logs/src/bias.ts",
+  decisions: "packages/logs/src/decisionsview.ts",
+  matched: "packages/logs/src/onesided.ts",
+  kitWindows: "packages/logs/src/hitexport.ts",
+  damageSides: "packages/logs/src/damageclock.ts",
+} as const satisfies Readonly<Record<string, string>>;
+export type RecordView = keyof typeof RECORD_VIEW_MODULES;
+/** The views whose records measure keeps (RECORD_VIEW_MODULES' kinds, in its order). */
+export const RECORD_VIEWS = Object.keys(RECORD_VIEW_MODULES) as readonly RecordView[];
 
 /** One operator in one fight: its bias, its share of the fight's logged total (%), and whether the fight is several targets. */
 export interface BiasRow extends OperatorBias {
@@ -193,11 +210,22 @@ export interface AllSelection {
 export const allClause = (all: AllSelection | undefined) => (all?.severalLeftOut ? ` (--all: the verified and pending logs; the ${all.severalLeftOut} several-targets log(s) left out)` : "");
 
 /**
- * The line a view prints on stderr: how many logs' records came from measure's answers, how many it replays (with
- * `from`: how many it leaves out, the records being that commit's). `all`: the selection was `--all` (AllSelection).
+ * What a view does with the logs measure kept no records for: replays them (the default), or leaves them out (a view
+ * that only reads kept records, `totals --by event`'s matched parts; and every view with --kept-from).
  */
-export function keptLine(view: string, kept: number, total: number, from?: string, all?: AllSelection): string {
+export type KeptRest = "replayed" | "left out";
+
+/**
+ * The line a view prints on stderr: how many logs' records came from measure's answers, how many it replays (with
+ * `from`, or `rest` "left out": how many it leaves out, with `from` the records being that commit's). `all`: the
+ * selection was `--all` (AllSelection).
+ */
+export function keptLine(view: string, kept: number, total: number, from?: string, all?: AllSelection, rest: KeptRest = "replayed"): string {
   if (!total) return `${view}: no development log selected${allClause(all)}`;
+  if (from === undefined && rest === "left out") {
+    const left = total - kept;
+    return `${view}: ${kept} of ${total} logs' records${allClause(all)} from measure's kept answers (this code, fixtures and readings)${left ? `; ${left} left out, not measured at this code (\`npm run measure\` keeps them)` : ""}; nothing replayed`;
+  }
   if (from !== undefined) {
     const left = total - kept;
     return `${view}: the records measure kept at ${from}'s code (--kept-from), ${kept} of ${total} logs${allClause(all)}${left ? `; ${left} left out, not measured there at these fixtures and readings (\`npm run measure -- --at ${from}\` keeps them)` : ""}; nothing replayed`;
