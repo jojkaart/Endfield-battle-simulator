@@ -916,11 +916,18 @@ the default tops up; `--hits` on one fixture (`--operator`, `--from s
 zones and modifiers only one side has, then the modifiers by how many
 hits each side lacks; round 65: −35% a fight where the check's bias is
 within ±2.3%, docs/open-problems.md "The unaided simulation of the
-logs"; round 67: −23%, with the replay's pre-fight presses made at frame
-0, a window only an enemy's attack opens forced at its logged combo,
-and a combo the icon queue holds behind an older icon pressed after
-that icon's press; UnaidedPress.opener `forced`, `ahead` or `none` is
-the window neither side opens, a forced reaction's words aren't); a
+logs"; round 67: −23%, with the replay's pre-fight presses made, a
+window only an enemy's attack opens forced at its logged combo, and a
+combo the icon queue holds behind an older icon pressed after that
+icon's press; round 68: the pre-fight press, the forced window and the
+enemy-only opener are the check's own (replayrun.ts withCastBeforeLog,
+drivers.ts forceComboWindow, model.ts enemyOnlyOpener), never a copy;
+a count of held combos reads UnaidedPress.openerClass (`check-event`,
+`forced`, `ahead`, `none`), never the opener's words; `--windows <op>`
+on one fixture: why the simulation itself shut that operator's
+windows, the check's opener followed back press by press
+(unaided.ts openerChain); its teammate lines carry the forced run's
+count, teammatesteps.ts, beside their own); a
 teammate-model change (timeline/teammates.ts: engine assumptions
 teammate-start, teammate-pause) counts the logs' teammate steps first:
 `node scripts/probes/teammates/teammate-steps.ts` under the lock (the
@@ -1031,7 +1038,11 @@ kept as the fixture's `buildOverrides` (first steps in
 shorter than an away stretch (every clock held, a cast's own landings
 stretched: `node scripts/probes/pauses/stretched-casts.ts`) is the
 fixture's `pauses` with its evidence (docs/design/data.md); the unaided
-simulation applies it too (unaided.ts stepTo; `zmdlogs unaided --holds
+simulation applies it too (a fixture's clock holds are replaysteps.ts
+logClockHolds, which the replay's steps and unaided.ts unaidedHolds
+read: tests/log-clock-holds.test.ts keeps `fx.pauses` read nowhere else,
+round 68; the unaided run hands them to the engine as
+TimelineScenario.clockHolds, unaided.ts unaidedClockHolds; `zmdlogs unaided --holds
 none|pauses|hidden[,…]`: `hidden` adds the check's hidden holds, a
 simulation's error they explain; round 67: about 1 point). A
 simulation's clock holds timed from outside the fight (a log's pauses
