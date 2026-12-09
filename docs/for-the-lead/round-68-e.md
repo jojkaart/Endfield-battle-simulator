@@ -65,3 +65,34 @@ branch (its heading, links and mentions in the lines it added; round
 68). Logs first: never ask the owner for
 >>>>>>>
 ```
+
+"Worktrees and sub-agents", the commit item: several points' edits in the same files, one commit each (the round-66-engine report point 1).
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+  the index's lines and refuses a staged file that doesn't typecheck) (by pathspec; `git mv` / `git rm` stage on their own, but only the
+=======
+  the index's lines and refuses a staged file that doesn't typecheck;
+  several points' edits in the same files, one point's edits files
+  alone: `node scripts/commit-hunks.ts --edits <edits file>… -F
+  scratch/msg.txt`, the index's text with their blocks applied; `node
+  scripts/edit.ts <edits file> --reverse` takes them out of the tree,
+  round 68) (by pathspec; `git mv` / `git rm` stage on their own, but only the
+>>>>>>>
+```
+
+"The lead" paragraph, lead-status: several words ranked, each list capped (the round-67-world-hold report point 5).
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+says whether docs/open-problems.md marks it fixed, open or both, and the
+tests citing it, "a live lead" first; a theme
+=======
+says whether docs/open-problems.md marks it fixed, open or both, and the
+tests citing it, "a live lead" first; with several leads the sections
+and journal entries naming most of them first, each list capped,
+`--all` whole, round 68; a theme
+>>>>>>>
+```
