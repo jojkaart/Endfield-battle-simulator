@@ -4,9 +4,48 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 364 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 365 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-09: Round 69 A: cast locks, a chain step's chain goes on through its action
+
+**Goal.** The unaided simulation's cast-lock holds (docs/open-problems.md "The unaided simulation of the logs",
+point 5): count the roots against the drift, find each root kind's cause, fix what the logs prove (Typhoeus first,
+then Arcane and Si).
+
+**Done.**
+- scripts/probes/timing/lock-roots.ts: the lock holds split into roots (the previous press on its logged frame ±2,
+  this one judged from its own) and drift, the roots by kind, every hold by its run's root, per operator and per
+  skill pair with the log's gap; `--chains` the evidence below. At d099c54: 2807 holds (2098 s), 769 roots (565 s).
+- The largest root kind was the engine's: a logged next step past its step's chain window (120 roots, 153 s; 572
+  holds, 515 s with their runs). timing.ts chainAfter ended the chain with the window; the logs go on with the next
+  step while the step's action runs (past the window, inside the action, 448 the next step against 68 a chain head;
+  after the action 5 against 12). The chain now lasts to the step's durationFrames (a step whose timing picks
+  between two next steps keeps its window), commit e2d34a9.
+- That made a named chain head wait for the action's end: three examples stopped and ink-melt's rules lost 4.1% in
+  team-ab. ChainStep.windowEnd (c70d842) keeps the window's end: an attack input until `until` is the step, a chain
+  head named past the window starts then, the reset the engine had before. team-ab: every team's own fight the same
+  as at d099c54; Ember Guard's rotation −0.4% (an attack1 named after a skill that now keeps the chain).
+- unaided.ts withChainReset: a logged chain press whose way starts at a chain head drops the operator's chain first
+  (the dash no log records); without it, the first version took the 8-fight sample's mean −20.6% → −30.7%.
+- Results at c70d842: 2001 holds (1105 s), 777 roots (327 s); the unaided total's mean −23.8% → −22.9% (mean |·|
+  25.6% → 24.9%), Si −23.9 → −22.0%, Typhoeus −27.4 → −25.4%, Arcane −6.6 → −7.0%; the scoreboard neutral
+  (development 87.3% plain and 0.8% |damage error| unchanged, 2 better and 2 worse by one hit; the hold-outs
+  unchanged in aggregate, one mixed and closer).
+- In-game test 133: which step a dash leaves the chain at (the logs repeat a step 110 times, Typhoeus's attack4
+  three times in 2.7 s in 00ae).
+
+**Not fixed, and why.** The rest is the log's: Zhuang Fangyi's attack4 shares attack2's key (logged 3 frames after
+attack3); Arcane's doubled attack4 casts (16 hits a cast in eight fights); Si's attack4 → skill → attack4 (12 of 14
+with the skill before attack4's window: a dash); Arcane's ultimate → combo 32 frames apart, the combo placed from a
+seal buff that lands with the ultimate's first hit; chain steps 1–3 frames before their windows (the placement's
+grain). Attack 1 after a final strike 4–19 frames before its window in many fights (Wulfgard 36 of 42) is a
+player's timing spread, likely a dash: left with test 133. Extending a chain-keeping skill's keep to its action
+(13 kept against 12 not past exclusive + 30) has no rule the logs show.
+
+**Files outside the brief's list:** state.ts (the new ChainStep field) and clock.ts shiftOperator (shifts it), both
+the field's own; unaided.ts withChainReset is one new function, committed alone with the timing change.
 
 ## 2026-12-09: Round 68: friction improvements
 
@@ -401,66 +440,3 @@ read by the check); no measure, smoke or team-ab was needed for it.
 **Dead ends:** none measured on the scoreboard. The judge's look-ahead (earliestStart) doesn't see a hold past the
 state's frame (a hold only lengthens the world's timers, so a start found stays open); a non-chain press applies the
 holds up to its frame first.
-
-## 2026-12-08: Round 66: friction improvements
-
-Goal: friction round 66, round 64's five reports, round 65's three and
-round 64's backlog (45 points), split between five agents on 62742bc
-(tooling and behaviour-preserving engine code), then the paperwork by a
-sixth agent, P, once the five had merged.
-
-- **A** (the lock, long runs, runstate): `runstate.ts wait <file> <job>`
-  past Monitor's 30 minutes, every runstate subcommand answers `--help`, a
-  locked bench's estimate from its own commands, a ticket waiting for the
-  side lane no longer "holding", Ticket.answers for the peer wait, rule-runs'
-  quick check per step
-  (docs/journal/2026-12-08-19-round-66-friction-a-the-lock-long-runs-and-runstate.md).
-- **B** (tests' reach, lint, premerge, edit.ts, measure): `measure
-  --enemy` over every hold-out (the lead's decision), `test-inputs
-  --chain`, named tests by a name's code uses and a too-common name by its
-  importers, REGISTRY_CHECKS in a leaf module, snapshots:update's
-  preflight, split-tests' citations and smoke's set, edit.ts's fences and
-  `@@` markers
-  (docs/journal/2026-12-08-20-round-66-b-tests-reach-lint-premerge-edit-ts-and-measure.md).
-- **C** (log views, kept records, test-time tools): measure's kept damage
-  sides for `clock --by-damage` and `kit-lanes`, `unaided --hits`,
-  `test-times --diag`; fixture-packed shards tried and dropped
-  (docs/journal/2026-12-08-21-round-66-agent-c-kept-damage-sides-unaided-hits-test.md).
-- **D** (the engine): TimelineState.hits a persistent append-only list
-  (rules ×1.10 the Kay team, ×1.20 the owner's older team), the data cache
-  kept across engine edits it doesn't read, `profile.ts --alloc --lines`,
-  simulationCritMode naming the crit triggers expected crits mute,
-  buttons.ts attackInputSkill
-  (docs/journal/2026-12-08-22-round-66-d-the-hits-list-crit-mode-attack-input-data-cache.md).
-- **E** (friction.ts, docs, lead-files, split-module): `friction.ts
-  summary`'s whole draft and `move-links`, the paperwork's file list and
-  final checks in the README, `lead-files --record kept`, `journal.ts new
-  --print-path`
-  (docs/journal/2026-12-08-18-round-66-agent-e-the-friction-tools.md).
-- **P** (the paperwork): the nine processed reports moved to
-  docs/friction-done/ with their outcomes; the summary is
-  docs/friction-done/2026-12-08-round-66.md; the new backlog,
-  docs/friction/2026-12-08-backlog-after-round-66.md, has five points, all
-  parts left of points done: setup-worktree.ts's static import of
-  usage.ts (every test run loads it), `--related --named`'s too-common
-  rule, the friction README's line that each branch writes its own
-  journal entry, a scanner registering itself by a header line, one
-  declaration per kept record kind.
-
-Decisions: the round-64-measure-identity report point 1 (a) is carried,
-not written by P: E's step-5 rewrite lists the paperwork's files but no
-line says the other branches keep their own entries. The round-65-test-time
-point 6 (dropped, within noise) is closed, not carried. The roadmap's speed
-line names round 66's hits list; README.md names no speed, so it is
-unchanged. P proposes no CLAUDE.md lines; the five agents' were applied at
-their merges.
-
-Problems: `friction.ts outcomes` cut a From parenthesis at its first
-inner `)` ("(the part carried: (a), …)" drafted as "(a"); reworded
-without nested parentheses. Both drafts listed D's journal-and-rules.md
-commit 587a97d and its merge of main 0a412e8 under the round-65-speed
-point 3; edited out.
-
-Checks: main was still at 174b7ec; `premerge --preflight` found nothing
-to fix; the final `npm run snapshots:update` changed no file ("current":
-every snapshot suite's inputs as at D's last run, its files that run's).
