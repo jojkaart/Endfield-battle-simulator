@@ -177,6 +177,8 @@ export function workerChecks(keys: readonly string[], verified: (key: string) =>
       { label: "totals (the tree's copy as its variant) against entry", kind: "totals", jobs: each("totals", { variants: [TREE_COPY] }), baseJobs: each("entry") },
       { label: "totals with --hits rows against entry with them", kind: "totals", jobs: each("totals", { variants: [TREE_COPY], hits: true }), baseJobs: each("entry", { hits: true }) },
     ],
+    // Round 68: the development logs' unaided simulation (a base before round 68 answers it as a placement job).
+    unaided: [{ label: "unaided", kind: "unaided", jobs: each("unaided") }],
   };
   const missing = JOB_KINDS.filter((k) => !byKind[k]);
   if (missing.length) throw new Error(`identity --worker: no check for the job kind(s) ${missing.join(", ")} (workerChecks)`);

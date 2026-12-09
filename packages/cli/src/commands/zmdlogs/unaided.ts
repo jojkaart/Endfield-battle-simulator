@@ -3,7 +3,7 @@
 // engine's; per fight the presses its gates held or dropped and the damage against the log's, over several fights per
 // operator beside the log check's own bias (measure's kept bias records, nothing replayed for them).
 
-import { biasPct, devFixtures, forcedTeammateCounts, keptElsewhere, logBuffReplay, operatorNamed, teammateSteps, unaidedWindowLines, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedRun, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
+import { biasPct, devFixtures, forcedTeammateCounts, keptElsewhere, keptUnaided, keptUnaidedLine, logBuffReplay, operatorNamed, teammateSteps, unaidedWindowLines, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedRun, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
 import { measuredRecords } from "../../measured.ts";
 import { subcommand } from "./subcommand.ts";
 
@@ -27,15 +27,20 @@ export default subcommand({
                                           energy, window, queue, control, other), the presses' drift; over several
                                           fights per operator the mean, median and mean |error|, per damage kind,
                                           and the log check's mean bias in the same fights beside it (measure's
-                                          kept bias records: this code's, else the nearest commit's; seconds per
-                                          log, --all under the lock in the background); beside each teammate line
-                                          the forced run's count (teammatesteps.ts: the log's presses at their
-                                          frames, the model's steps against the log's in the log's free time), and
-                                          the held combos by what opened the check's window (openerClass)
+                                          kept bias records: --kept-from's, else this code's, else the nearest
+                                          commit's; seconds per log, --all under the lock in the background);
+                                          beside each teammate line of a replayed fight the forced run's count
+                                          (teammatesteps.ts: the log's presses at their frames, the model's steps
+                                          against the log's in the log's free time), and the held combos by what
+                                          opened the check's window (openerClass)
                 [--operator <op>[,<op>…]] [--presses] [--json]  Only these operators (repeatable) / each held or dropped press with
                                           its gate in words / each fight's record as a JSON line (UnaidedRun)
                 [--fights]                With several fights: each fight's lines too
                 [--check-from <ref>]      The log check's bias from the records measure kept at that commit
+                [--kept-from <ref>] [--fresh]  The runs measure kept at that commit's code (\`measure --unaided\`;
+                                          nothing replayed, no lock; a log it kept none for is left out); without
+                                          it the runs kept at this code are read and the rest replayed (--fresh:
+                                          every log replayed). Not with --hits or several --holds
                 [--hits [--from s] [--to s]]  One fixture: per logged hit (of --operator, in the window) the log
                                           check's landing and the unaided run's nearest landing of the same skill
                                           and hit (s, value), the zones and the modifiers only one side has (or at
@@ -62,6 +67,8 @@ export default subcommand({
     json: { type: "boolean", default: false },
     fights: { type: "boolean", default: false },
     "check-from": { type: "string" },
+    "kept-from": { type: "string" },
+    fresh: { type: "boolean", default: false },
     strict: { type: "boolean", default: false },
     holds: { type: "string" },
     hits: { type: "boolean", default: false },
@@ -70,13 +77,22 @@ export default subcommand({
     from: { type: "string" },
     to: { type: "string" },
   },
+  // Round 68 (the round-67-teammates report point 3): the runs measure --unaided kept (keptUnaided) replay nothing.
+  replays: async ({ values, args, assume, operators, selection }) => {
+    const files = selected(args, selection.all === true, operators).map((d) => d.file);
+    if (values.hits || (values.holds ?? "").includes(",")) return files.length;
+    if (values["kept-from"] !== undefined) return 0;
+    return values.fresh ? files.length : keptUnaided(files, assume, { holds: values.holds, strict: values.strict }).missing.length;
+  },
   run: async ({ values, args, data, assume, operators, selection, progress }) => {
-    const logs = selected(args, selection.all === true, operators);
+    let logs = selected(args, selection.all === true, operators);
+    if (values.fresh && values["kept-from"] !== undefined) throw new Error("zmdlogs unaided: --fresh or --kept-from, not both");
     if ((values.from !== undefined || values.to !== undefined) && !values.hits) throw new Error("zmdlogs unaided --from and --to go with --hits");
     const holdsList = (values.holds ?? "pauses").split(",").map((h) => h.trim()) as UnaidedHolds[];
     for (const h of holdsList) if (!UNAIDED_HOLDS.includes(h)) throw new Error(`zmdlogs unaided --holds takes ${UNAIDED_HOLDS.join(", ")} (comma-separated for several), not ${h}`);
     if (holdsList.length > 1 && (values.hits || values.json || values.fights || values.presses)) throw new Error("zmdlogs unaided --holds with several values prints the per-operator table alone (no --hits, --json, --fights or --presses)");
     const holds = holdsList[0] as UnaidedHolds;
+    if ((values["kept-from"] !== undefined || values.fresh) && (values.hits || holdsList.length > 1)) throw new Error("zmdlogs unaided --kept-from and --fresh read the plain runs: not with --hits or several --holds");
     // Round 66 (the round-65-unaided report point 4): one fight's hits, both engine landings side by side.
     if (values.hits) {
       const one = logs[0];
@@ -114,10 +130,21 @@ export default subcommand({
       }
       return unaidedHoldsLines(data(), by, { operators }).join("\n");
     }
+    // The runs measure kept (measure --unaided): a commit's (--kept-from, the rest left out) or this code's (the rest replayed).
+    const keptFrom = values["kept-from"];
+    const { kept } = values.fresh ? { kept: new Map<string, UnaidedRun>() } : keptUnaided(logs.map((d) => d.file), assume, { holds, strict: values.strict, ...(keptFrom !== undefined ? { from: keptFrom } : {}) });
+    if (!values.fresh && (kept.size || keptFrom !== undefined)) progress(keptUnaidedLine(kept.size, logs.length, keptFrom));
+    if (keptFrom !== undefined) logs = logs.filter((d) => kept.has(d.file));
     const runs: UnaidedRun[] = [];
     let n = 0;
-    for (const { short, fx } of logs) {
-      progress(`unaided: ${short} (${++n}/${logs.length})`);
+    for (const { file, short, fx } of logs) {
+      // A kept run (measure's unaided job) carries no forced teammate count: its teammate lines go without one.
+      const k = kept.get(file);
+      if (k) {
+        runs.push(k);
+        continue;
+      }
+      progress(`unaided: ${short} (${++n}/${logs.length - kept.size})`);
       const readings = Object.keys(assume).length ? { assume } : {};
       const replay = logBuffReplay(data(), fx, readings);
       const run = unaidedRun(data(), short, fx, { ...readings, replay, topUp: !values.strict, holds });
@@ -130,7 +157,8 @@ export default subcommand({
     if (logs.length === 1) return fights.join("\n");
     // The log check's own per-operator bias in the same fights, from measure's kept records (no replay).
     const files = logs.map((d) => d.file);
-    const from = values["check-from"] ?? keptElsewhere("bias", files, assume)?.commit;
+    // --kept-from's commit first: a measure --unaided there kept its bias records too.
+    const from = values["check-from"] ?? keptFrom ?? keptElsewhere("bias", files, assume)?.commit;
     const check = new Map<string, { mean: number; fights: number }>();
     if (from !== undefined) {
       const { kept } = measuredRecords("bias", files, assume, { keptFrom: from, quiet: true });

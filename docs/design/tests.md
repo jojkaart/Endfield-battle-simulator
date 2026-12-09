@@ -292,7 +292,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   queues); `--keep-output <dir>` keeps each run's output
   (`<name>-<k>.log`), a stderr line marks each run's start and end, and
   it ends `EFSIM-DONE bench pass|fail|killed`. Its ticket expects runs ×
-  the sum of its commands' recorded runs (testlock.ts commandMs: `npx
+  the sum of its commands' recorded runs (lockqueue.ts commandMs: `npx
   vitest run` the suites' medians), 10 min a run for a command never
   recorded, said at queue time, `--expect <min>` declaring another (round
   66, the round-65-speed report point 1 and the round-65-test-time report
@@ -610,7 +610,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   scoring tickets of a few minutes each spent most of their time behind
   premerges and half-hour suites): a `with-lock --kind single` job of one
   thread expected under 10 minutes (its `--expect <min>`, else the median
-  of its label's recorded runs; testlock.ts `singleLane`) runs as a short
+  of its label's recorded runs; lockqueue.ts `singleLane`) runs as a short
   job, in the side lane beside a long job; a first run with no record, a
   longer one or one of several threads stays a single job. Short jobs
   take turns in the side lane, so a batch of such jobs queued at once
@@ -653,7 +653,18 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   made while it waits needs no requeue (round 66, the round-65-unaided
   report point 1: three requeues, an hour of queue each, on the belief
   that it kept its queue-time code); under with-lock it takes no ticket
-  of its own.
+  of its own, and it ends with `EFSIM-DONE zmdlogs-<view> pass|fail` on
+  stderr (round 68, the round-67-world-hold report point 6), which
+  `runstate.ts wait <file> zmdlogs-<view>` waits on. Every command under
+  the lock is spawned only when its turn comes (testlock.ts
+  runLockedAsync), with-lock's too unless `--at` fixed it. To try the
+  lock's behaviour (a lock point checked at the base, as the friction
+  process asks) without queueing behind every worktree's real jobs,
+  `EFSIM_TEST_LOCK_FILE=<absolute file>` before the command makes a
+  private lock and queue beside that file (round 68, the round-66-lock
+  report point 2: found only by reading testlock.ts):
+  `EFSIM_TEST_LOCK_FILE=<abs>/scratch/lk node scripts/with-lock.ts
+  --status` prints "test lock: free; 0 ticket(s)".
 - **Limits** (round 5: runs killed in the queue before doing any work):
   the Bash tool's background limit starts with the command, so the queue's
   wait counts. Start every locked job (measure, smoke, snapshots, team-ab,
@@ -791,6 +802,28 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   --by-damage` and `kit-lanes` read (`--kept-from`, `--fresh`); a test
   pins each view's lines from the record, through JSON, against its own
   replay (tests/clockview.test.ts, tests/listing-gaps.test.ts).
+  Round 68 (the round-66-log-views report point 2: the first
+  damageSides was 224 KB a fight, and rounding its ms to shrink it moved
+  hits across a window's edge): a new record kind holds frames, not ms (a
+  window's `appliedAt`; a view rebuilds ms as `f * 1000 / FPS`), the
+  replay's exact values, never rounded ones, and tuples with an index
+  table where a shape repeats; its builder taking data and a fixture
+  starts with fixtureData (tests/fixture-data.test.ts); its median size a
+  fight stays under scripts/measured-records.ts `RECORD_BYTES_BUDGET`
+  (100 KB: `node scripts/measured-records.ts --sizes [--kept-from <ref>]
+  [ids…]` prints each kind's median and largest bytes a log from the
+  answer cache, nothing replayed; at 72f4768 the medians ran from 1.7 KB,
+  resources, to 77 KB, damageSides). The kinds are declared once, each
+  with its record module (packages/logs measuredrecords.ts
+  `RECORD_VIEW_MODULES`, the backlog-after-round-66 point 5), and a view
+  that only reads kept records passes measuredRecords `rest: "left out"`
+  for a line that says so. The unaided simulation's runs are a job of
+  their own (scripts/measure-jobs/unaided.ts, the round-67-teammates
+  report point 3): `npm run measure -- --unaided` keeps each development
+  log's run at the code and `--base` and prints each side's mean error,
+  and `zmdlogs unaided --all --kept-from <ref>` reads them, no replay and
+  no lock (without it the runs kept at this code, the rest replayed;
+  `--fresh` replays all).
 - **The time-gate counters** (round 60, the round-59-cooldowns report
   point 2: round 59's brief quoted four counters as if one, and an hour
   went to telling them apart). Each counts its own unit; a view's false

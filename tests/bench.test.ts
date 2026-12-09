@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { benchExpected, median, parseArgs, report, runLine, UNKNOWN_COMMAND_MIN } from "../scripts/bench.ts";
+import { benchExpected, median, parseArgs, quoteLine, report, runLine, UNKNOWN_COMMAND_MIN } from "../scripts/bench.ts";
 import { commandMs, expectedMs, shellLabel } from "../scripts/testlock.ts";
 
 describe("bench", () => {
@@ -54,6 +54,16 @@ describe("bench", () => {
     expect(text).toContain("A: wall 2.00 s");
     expect(text).toContain("1 FAILED");
     expect(text).toContain("B / A: wall ×2.00, CPU ×3.00");
+    expect(text).not.toContain("to quote");
+  });
+
+  // Round 68 (the round-66-engine report point 2): a speed section quotes the bench's whole command, which it prints.
+  it("ends its table with the command to quote, every argument as given and a worktree copy's commit", () => {
+    const argv = ["--lock", "-n", "2", "--at", "abc1234", "node packages/cli/src/main.ts rules s.json r.json --seeds 32", "--at", "worktree", "it's"];
+    const line = quoteLine(argv, [{ name: "A", at: "abc1234", commit: "abc1234ffff" }, { name: "B", at: "worktree", commit: "0123456789ab" }]);
+    expect(line).toBe(`to quote: npm run bench -- --lock -n 2 --at abc1234 'node packages/cli/src/main.ts rules s.json r.json --seeds 32' --at worktree 'it'\\''s' (B: the tree at 012345678 and its edits then)`);
+    const text = report([{ name: "A", command: "a", wall: [1], cpu: [1], failed: 0 }], "1.0", "1.0", ["a"]);
+    expect(text.split("\n").at(-1)).toBe("to quote: npm run bench -- a");
   });
 
   // Round 66 (the round-65-speed report point 1, the round-65-test-time report point 1): a bench of five suite runs,

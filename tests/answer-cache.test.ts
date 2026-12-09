@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { ENGINE_ASSUMPTIONS, traceReadings } from "@efsim/engine";
 import { readDevFixture, snapshotEntry } from "@efsim/logs";
-import { answerCache, decisionLine, jobFormat, KEY_LEFT_OUT, staleWorkerFiles, treeCodeKey, withWorkerBlobs, workerBlobsNow } from "../scripts/answer-cache.ts";
+import { answerCache, commitLogKeys, decisionLine, keptCountLine, jobFormat, KEY_LEFT_OUT, staleWorkerFiles, treeCodeKey, withWorkerBlobs, workerBlobsNow } from "../scripts/answer-cache.ts";
 import { JOB_FORMATS, WORKER_FILES } from "../scripts/measure-format.ts";
 import { JOB_KINDS } from "../scripts/measure-jobs/context.ts";
 import { costLine, decidedIn, decidedReachLine, enemyMatches, enemyReach, kitBaseEligible, kitReach, kitReachKeys, kitReachLine, kitReachOfFiles, lastMovedLogs, LONG_WAIT_MS, namedLogs, narrowerLines, readingReachLine, readVariantLines, readVariants, smallMeasure, teamReaches } from "../scripts/measure.ts";
@@ -134,6 +134,15 @@ describe("the answer cache", () => {
     const covered = new Set(Object.values(WORKER_FILES).flatMap((f) => f.kinds));
     expect(kinds.filter((k) => !covered.has(k))).toEqual([]);
     expect(answerCache(t, {}, dir)?.get(job)).toEqual({ kept: true });
+  });
+
+  // Round 68 (the round-66-engine report point 4): a commit's kept plain entries and unaided runs, counted from git.
+  it("counts a commit's kept answers (answer-cache.ts --count): its log keys from git, counts only", () => {
+    const blobs = new Map([["fixtures/zmdlogs-a.json", "1"], ["fixtures/pending/zmdlogs-b.json", "2"], ["fixtures/holdout/zmdlogs-c.json", "3"], ["fixtures/multi-target/zmdlogs-d.json", "4"], ["fixtures/holdout/holdout.json", "5"]]);
+    expect(commitLogKeys(blobs)).toEqual(["holdout/zmdlogs-c.json", "pending/zmdlogs-b.json", "zmdlogs-a.json"]);
+    expect(keptCountLine("abc", { entries: 3, logs: 3, unaided: 2, development: 2 })).toBe("answer cache at abc's code: 3 of 3 logs' plain entries kept; 2 of 2 development logs' unaided runs");
+    expect(keptCountLine("abc", { entries: 1, logs: 3, unaided: 0, development: 2 })).toMatch(/1 of 3 logs' plain entries kept \(`npm run measure -- --at abc` keeps them.*; 0 of 2 development logs' unaided runs \(`--unaided` on that measure keeps them: `zmdlogs unaided --all --kept-from abc`\)$/);
+    expect(keptCountLine("abc", null)).toMatch(/off/);
   });
 
   it("is off with EFSIM_NO_ANSWER_CACHE", () => {

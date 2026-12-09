@@ -175,6 +175,12 @@ now). Most of the rest was the basic
 attack's earliest start after each press (earliestStart, which advances a
 copy of the state) and the presses themselves.
 
+A "Speed, round N" section quotes the bench's whole command beside its
+numbers: the `to quote:` line `npm run bench` ends its table with (round
+68, the round-66-engine report point 2: a round's bench of the short form
+"`efsim rules --seeds 32` … one worker" measured `rules`' defaults, 5
+seeds on every core, and waited 101 min for the lock twice).
+
 **Speed, round 55** (2026-12-06; behaviour-preserving: the same
 rotations and totals on the four example lists, team-ab's identity
 check). A profile of the two team pages' runs showed most of a run spent

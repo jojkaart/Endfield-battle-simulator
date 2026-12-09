@@ -3,7 +3,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { lockedRerunLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
+import { lockedRerunLine, viewDoneLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
+import { doneLineOf } from "../scripts/runstate.ts";
 
 describe("a locked zmdlogs view", () => {
   it("says it reads the tree when its turn comes, as the new process testlock.ts starts then", () => {
@@ -12,6 +13,13 @@ describe("a locked zmdlogs view", () => {
     // (testlock.ts runLockedAsync), never the queue-time process going on.
     const src = readFileSync(join(import.meta.dirname, "../packages/cli/src/viewlock.ts"), "utf8");
     expect(src).toMatch(/spawn\(process\.execPath, \[script, "--kind", kind, [^\n]*"--", process\.execPath, process\.argv\[1\], \.\.\.argv\]/);
+  });
+
+  it("ends with a done line runstate's wait reads (round 68, the round-67-world-hold report point 6)", () => {
+    expect(viewDoneLine("unaided", 0)).toBe("EFSIM-DONE zmdlogs-unaided pass");
+    expect(viewDoneLine("unaided", 2)).toBe("EFSIM-DONE zmdlogs-unaided fail");
+    expect(doneLineOf(`heartbeat\n${viewDoneLine("unaided", 0)}\n`, "zmdlogs-unaided")).toBe("EFSIM-DONE zmdlogs-unaided pass");
+    expect(lockedRerunLine("single", "unaided")).toMatch(/EFSIM-DONE zmdlogs-unaided pass\|fail` on stderr: `node scripts\/runstate\.ts wait <its output file> zmdlogs-unaided`/);
   });
 
   it("takes no second ticket under with-lock (EFSIM_TEST_LOCK_HELD)", () => {
