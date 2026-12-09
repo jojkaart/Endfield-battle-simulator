@@ -44,6 +44,10 @@ export default subcommand({
                                           event (a burst, a reaction and the infliction it consumed, a physical
                                           status, a shatter), "none in the log", or "the log keys no such event"
                                           (an infliction, Vulnerable...) (a replay per log)
+                [--by skill]              Per operator, the combo presses with their window open by pressing
+                                          skill: how many, how many with an older icon up, and those by the
+                                          least explained older icon's class (pressed, slow-down, cooldown,
+                                          other: gatesview.ts OLDER_WHY), as combo-order.ts --by skill counts them
                 [--windows-in-cooldown]  The combo window stretches whose every opening up to its press came
                                           inside the combo's cooldown (each opening's ready frame, GateWindow.ready):
                                           how many were pressed (the presses combo-window-cooldown \`shut\` would
@@ -51,11 +55,12 @@ export default subcommand({
                                           opening came and how far after it the press; per operator, each stretch
                                           listed with --operator (kept answers: seconds after a measure)
 `,
-  options: { list: { type: "string" }, fresh: { type: "boolean", default: false }, "kept-from": { type: "string" }, openers: { type: "boolean", default: false }, "openers-span": { type: "string" }, "windows-in-cooldown": { type: "boolean", default: false } },
+  options: { list: { type: "string" }, by: { type: "string" }, fresh: { type: "boolean", default: false }, "kept-from": { type: "string" }, openers: { type: "boolean", default: false }, "openers-span": { type: "string" }, "windows-in-cooldown": { type: "boolean", default: false } },
   replays: async ({ values, args, assume, operators, selection }) => replaysLeft("gates", selected(args, selection.all === true, operators).map((d) => d.file), assume, { fresh: values.fresh, keptFrom: values["kept-from"] }),
   run: async ({ values, args, data, assume, operators, selection, progress }) => {
     const list = values.list !== undefined ? Number(values.list) : 40;
     if (!Number.isInteger(list) || list < 0) throw new Error("--list takes a count");
+    if (values.by !== undefined && values.by !== "skill") throw new Error("zmdlogs gates --by takes skill");
     const keptFrom = values["kept-from"];
     const all = selected(args, selection.all === true, operators);
     if (values.openers) {
@@ -85,7 +90,7 @@ export default subcommand({
       return gateRows(data(), short, fx, { windows: true, assume });
     });
     if (values["windows-in-cooldown"]) return windowsInCooldownView(data(), rows, { operator: operators });
-    const view = gatesView(data(), rows, { list, operator: operators });
+    const view = gatesView(data(), rows, { list, operator: operators, bySkill: values.by === "skill" });
     const noWindows = logs.filter((d) => kept.has(d.file) && !keptWindows.has(d.file)).length;
     return noWindows ? `${view}\n\nCombo windows: none from ${noWindows} log(s) whose rows were kept without them (measured by a worker, or at a commit, before round 46; --fresh replays every log for them).` : view;
   },

@@ -1,7 +1,8 @@
 // Timeline engine invariants on real data (Laevatain's kit).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { activeAt, advance, apply, breakHold, buffEndedEvent, buffEndedEvents, buffModifiers, causeMatches, eventMatches, kitBuffModifiers, parseReactionEvent, evalContext, evaluate, test, withBuff, computeStats, createContext, earliestStart, EngineError, init, landedTotal, replayCast, simulate, simulateRuns, startsNow, totalAt, enemyActionsOf, enemyHpAt, nextRandom, skillValue, SP, type Build, type EquipmentKit, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type Modifier, type OperatorKit, type Predicate, type RotationAction, type TimelineScenario, type TimelineState, wornEquipment, landedHits, withHits, attackInputSkill, chainSteps, nextBasicAttack } from "@efsim/engine";
+import { activeAt, advance, apply, breakHold, buffEndedEvent, buffEndedEvents, buffModifiers, causeMatches, eventMatches, kitBuffModifiers, parseReactionEvent, evalContext, evaluate, test, withBuff, computeStats, createContext, earliestStart, EngineError, init, landedTotal, replayCast, simulate, simulateRuns, startsNow, totalAt, enemyActionsOf, enemyHpAt, nextRandom, skillValue, SP, type Build, type EquipmentKit, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type Modifier, type OperatorKit, type Predicate, type RotationAction, type TimelineScenario, type TimelineState, wornEquipment, landedHits, attackInputSkill, chainSteps, nextBasicAttack } from "@efsim/engine";
+import { cloneState } from "./helpers/state.ts";
 import { loadGameData } from "@efsim/data";
 
 const data = loadGameData();
@@ -68,7 +69,7 @@ describe("timeline", () => {
     const ctx = createContext(data, scenario(rotation));
     let s = init(ctx);
     for (const a of rotation.slice(0, 7)) s = apply(ctx, s, a);
-    const fork = withHits(structuredClone(s), landedHits(s));
+    const fork = cloneState(s);
     let x = s;
     let y = fork;
     for (const a of rotation.slice(7)) {

@@ -34,6 +34,12 @@ In short, for a new reading (round 23, the combo-hold report point 4: both rules
   tests/assumption-readers.test.ts traces a log's whole check (6339, e82d; 9090 and 4d60 in tests/slow/) and fails
   on a read of one, with its site (round 56, the round-55-combo-order report point 2: the replay read combo-queue
   through timing.ts earliestStart → windowsAhead while this file said it never did);
+- a timer reading (a pause, a delay, a window's length) takes `numeric: {unit, min, max, what}` in the registry:
+  any `<number><unit>` in that range is then a reading (`--assume teammate-pause=5.2s`, a measure's `--variant`),
+  checked by assumptions.ts isReading, and its reader takes the number with readingFrames on the reading
+  engineReading gave it, so a grid over its value needs no registry edit; the named readings stay the documented
+  ones, with their items here (round 68, the round-67-teammates report point 1: a fit's 91 variants were
+  uncommitted registry patches);
 - before relying on a reading's "measured" claim after another change landed, `npm run measure --
   --variants-read-by <logs>` measures every other reading of what those logs read, against the plain tree (round 33,
   the round-35-several-targets report point 1: vesperwings-move-cast `battle` kept by a claim a later commit broke).
@@ -1085,7 +1091,8 @@ replay's presses forced at their logged frames, so who is controlled and each op
 and an operator's free time is when it is neither controlled nor in its own action (its exclusive time and its own
 hits) and the enemy is there; the 94 one-target development fights, 7710 logged steps in 18253 s of free time. The
 pause and teammate-start were fitted together (grids of 63 and 28 variants under temporary readings, one replay a
-fight; a grid point again: the probe under with-lock's `--set`, its header): inside a free stretch the logs' next
+fight; since round 68 a grid point is a free value of either's numeric range, the probe's `--against
+teammate-pause=5.5s,teammate-start=3s`, no registry edit): inside a free stretch the logs' next
 chain after a full one starts a median 0.8 s after its last hit (melee 0.8, ranged 0.7, far 1.1 s), but many
 stretches have no attack at all (of 4–8 s ones 43% melee, 35% ranged, 30% far; the probe's `--log-timing` under
 the old readings), so the one timer stands for both and its value only holds with teammate-start's.

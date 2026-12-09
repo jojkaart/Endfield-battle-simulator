@@ -1,0 +1,48 @@
+numeric readings in measure (2026-12-09): measure's reading checks take a timer reading's free value (EngineAssumption.numeric).
+
+Base: 2f9396e63a1464417fa7573935d39faacd309208
+
+What it does: scripts/measure.ts readingsProblem (before the queue) and scripts/measure-worker.ts's check of
+`--assume` (in the worker) accept `teammate-pause=5.2s` and any value inside an engine assumption's numeric range,
+through engine assumptions.ts isReading (round 68 agent B, the round-67-teammates report point 1); a tree before
+round 68 has no isReading and keeps the named readings.
+
+Measured: nothing to measure (a check before any replay; no reading's value changes).
+
+Why held back: the two files were agent C's in round 68. Apply it after the merge (`git apply`), then
+`npx vitest run tests/answer-cache.test.ts` (measure-worker.ts is a WORKER_FILES module: it says whether a blob
+bump is due; it isn't, the answers are computed the same way).
+
+diff --git a/scripts/measure.ts b/scripts/measure.ts
+--- a/scripts/measure.ts
++++ b/scripts/measure.ts
+@@ -2738,12 +2738,13 @@ export function hunkParts(hunks: readonly DiffHunk[], only?: string): { readonly
+ export async function readingsProblem(values: { readonly assume: readonly string[]; readonly variant: readonly string[] }): Promise<string | null> {
+   const list = [...values.assume, ...values.variant.flatMap((x) => x.split(",")).filter((x) => !isSetEntry(x) && !isPatchEntry(x))];
+   if (!list.length) return null;
+-  const [{ loadGameData }, { allAssumptions }] = await Promise.all([import("@efsim/data"), import("@efsim/engine")]);
++  const [{ loadGameData }, { allAssumptions, isReading, readingsText }] = await Promise.all([import("@efsim/data"), import("@efsim/engine")]);
+   const known = allAssumptions(loadGameData());
+   for (const [id, reading] of list.map((x) => Object.entries(parseReadings([x]))[0] as [string, string])) {
+     const a = known.find((x) => x.id === id);
+     if (!a) return `measure: no assumption ${id} (the kits' and the engine's: ${known.map((x) => x.id).join(", ")})`;
+-    if (!(reading in a.readings)) return `measure: ${id} has no reading ${reading} (${Object.keys(a.readings).join(", ")})`;
++    // A timer reading's free value inside its numeric range is a reading too (round 68: EngineAssumption.numeric).
++    if (!isReading(a, reading)) return `measure: ${id} has no reading ${reading} (${readingsText(a)})`;
+   }
+   return null;
+ }
+diff --git a/scripts/measure-worker.ts b/scripts/measure-worker.ts
+--- a/scripts/measure-worker.ts
++++ b/scripts/measure-worker.ts
+@@ -31,7 +31,9 @@ if (under) {
+   // Older commits' replays take no readings: refuse rather than measure the defaults under another name.
+   if (typeof engine.allAssumptions !== "function") throw new Error("--assume: this commit's engine has no assumption registry (packages/engine/src/assumptions.ts)");
+   const known = engine.allAssumptions(data) as { id: string; readings: Record<string, string> }[];
+-  for (const [id, r] of Object.entries(under.assume)) if (!known.some((a) => a.id === id && r in a.readings)) throw new Error(`--assume ${id}=${r}: no such reading (${known.map((a) => a.id).join(", ")})`);
++  // A tree before round 68 has no isReading (EngineAssumption.numeric): its readings are the named ones.
++  const isReading = typeof engine.isReading === "function" ? (engine.isReading as (a: unknown, r: string) => boolean) : (a: { readings: Record<string, string> }, r: string) => r in a.readings;
++  for (const [id, r] of Object.entries(under.assume)) if (!known.some((a) => a.id === id && isReading(a, r))) throw new Error(`--assume ${id}=${r}: no such reading (${known.map((a) => a.id).join(", ")})`);
+ }
+ const ctx: JobContext = { tree, logs, engine, dataPkg, data, under };
+ const entry = entryJobs(ctx);

@@ -24,6 +24,7 @@ import { EngineError } from "./errors.ts";
 import type { KitAssumption } from "./model.ts";
 import { REPLAY_ASSUMPTIONS } from "./replay-assumptions.ts";
 import type { TimelineScenario } from "./timeline/state.ts";
+import { framesOf } from "./units.ts";
 
 /**
  * An engine reading: like a kit's (id, the in-game test that decides it, question, default, readings), with no
@@ -48,7 +49,59 @@ export type EngineAssumption = KitAssumption & {
    * while the docs said it never did, found only by an identity run). Exclusive with checkReaders.
    */
   readonly simulationOnly?: true;
+  /**
+   * A timer reading's free values: beside its named readings, any `<number><unit>` from min to max (`5.2s`), so a grid
+   * over its value runs with `--assume` / `--variant teammate-pause=5.2s` and no registry edit (round 68, the
+   * round-67-teammates report point 1: a fit's 91 variants were uncommitted registry patches). Checked by isReading;
+   * the reader takes the number with readingFrames on the reading engineReading / readingOf gave it.
+   */
+  readonly numeric?: NumericReadings;
 };
+
+/** An engine assumption's free values (EngineAssumption.numeric). */
+export interface NumericReadings {
+  /** The value's suffix: `s` seconds, `f` frames. */
+  readonly unit: "s" | "f";
+  /** The range, in the unit, both ends included. */
+  readonly min: number;
+  readonly max: number;
+  /** What a value means, one sentence (`efsim assumptions` prints it beside the named readings). */
+  readonly what: string;
+}
+
+const NUMBER = /^(\d+(?:\.\d+)?)(s|f)$/;
+
+/** A reading's number in its assumption's unit (`5.2s` → 5.2), when the assumption takes free values and the reading has its form; the range not checked. */
+export function numericValue(a: Pick<EngineAssumption, "numeric">, reading: string): number | undefined {
+  const m = a.numeric ? NUMBER.exec(reading) : null;
+  return m && m[2] === a.numeric?.unit ? Number(m[1]) : undefined;
+}
+
+/** Whether `reading` is one of an assumption's readings: a named one, or a free value inside its numeric range. */
+export function isReading(a: KitAssumption & Pick<EngineAssumption, "numeric">, reading: string): boolean {
+  if (reading in a.readings) return true;
+  const n = numericValue(a, reading);
+  return n !== undefined && a.numeric !== undefined && n >= a.numeric.min && n <= a.numeric.max;
+}
+
+/** An assumption's readings in words, for an error: its names, and its free range where it has one ("6s, 6.5s, 3.5s, or any 0s–12s"). */
+export function readingsText(a: KitAssumption & Pick<EngineAssumption, "numeric">): string {
+  const n = a.numeric;
+  return `${Object.keys(a.readings).join(", ")}${n ? `, or any ${n.min}${n.unit}–${n.max}${n.unit}` : ""}`;
+}
+
+/**
+ * The frames a reading of engine assumption `id` stands for, when the assumption takes free values (numeric) and the
+ * reading has its form, a named one too (`6s` → 180); else undefined. The reader passes the reading the run gave it
+ * (engineReading / readingOf), so the read stays traced.
+ */
+export function readingFrames(id: string, reading: string): number | undefined {
+  const a = BY_ID.get(id);
+  if (!a) throw new EngineError(`no engine assumption ${id}`);
+  const n = numericValue(a, reading);
+  if (n === undefined) return undefined;
+  return a.numeric?.unit === "s" ? framesOf(n) : Math.round(n);
+}
 
 /** Readings of open assumptions by id (TimelineOptions.assume; an id absent: its default). */
 export type Readings = Readonly<Record<string, string>>;
@@ -177,6 +230,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     question: "How long does a teammate (an operator not controlled) pause after a full basic-attack chain (timeline/teammates.ts)?",
     default: "6s",
     simulationOnly: true,
+    numeric: { unit: "s", min: 0, max: 12, what: "that pause, in seconds" },
     readings: {
       "6s": "6 s: with teammate-start `reach`, the logs' count of teammate steps in their free time (round 67, scripts/probes/teammates/teammate-steps.ts)",
       "6.5s": "6.5 s: the share of free time the logs show teammates attacking (test 101, 2026-11-16)",
@@ -189,6 +243,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     question: "How long after a teammate becomes free (the fight's start, a swap away, its own action over) does it start its basic-attack chain (timeline/teammates.ts)?",
     default: "reach",
     simulationOnly: true,
+    numeric: { unit: "s", min: 0, max: 10, what: "that delay in seconds for every class and at the fight's start, as `3.5s`" },
     readings: {
       reach: "by its reach class: a melee teammate 3.5 s, a ranged or far one 2 s, 4 s more at the fight's start; an attack due while the enemy is away waits for its return (round 67: the logs' steps per class in their free time)",
       "3.5s": "3.5 s for every class and at the fight's start (round 67: the total count of steps with the 6 s pause, before the opening and the classes were apart)",

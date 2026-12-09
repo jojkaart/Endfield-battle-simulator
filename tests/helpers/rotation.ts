@@ -75,12 +75,24 @@ export function failureText(data: GameData, f: StepFailure, steps: number): stri
   ].join("\n");
 }
 
+/** How playRotation plays a rotation beyond its steps. */
+export interface PlayOptions {
+  /**
+   * `off`: no operator attacks on its own as a teammate (TimelineOptions.teammateAttacks false), so every hit is the
+   * rotation's: a kit test that reads "the hits after X" takes none from the teammate model, whose readings change
+   * (round 68, the round-67-teammates report point 5: kit-pogranichnik's Breach test lost its hits after the second
+   * Breach when teammate-start delayed the teammates' attacks past its 40 s).
+   */
+  readonly teammates?: "off";
+}
+
 /**
  * `rotation` (default the scenario's) played step by step under `scenario`, then advanced to `until` (default the
  * fight's end); a step that can't start throws an Error with failureText (which step, the refusal, the readings it plays
  * under), not the bare EngineError.
  */
-export function playRotation(data: GameData, scenario: TimelineScenario, rotation: readonly RotationAction[] = scenario.rotation, until = scenario.durationFrames): TimelineState {
+export function playRotation(data: GameData, scenario0: TimelineScenario, rotation: readonly RotationAction[] = scenario0.rotation, until = scenario0.durationFrames, opts: PlayOptions = {}): TimelineState {
+  const scenario = opts.teammates === "off" ? { ...scenario0, options: { ...scenario0.options, teammateAttacks: false } } : scenario0;
   const ctx = createContext(data, scenario);
   let state = init(ctx);
   for (const a of rotation) {
