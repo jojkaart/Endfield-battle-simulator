@@ -19,22 +19,43 @@
 // round 46 (the round-44-tools report point 1: `zmdlogs resources` and `zmdlogs gates` import it), re-exported here;
 // scripts/probes/bias/operator-bias.ts reads it through this file (its --fresh replays every log).
 //
-// Usage: node scripts/measured-records.ts [--assume <id>=<r>]… [--kept-from <ref>] [ids…]
+// A record holds frames, not ms (a window's `appliedAt`, rebuilt as ms by `f * 1000 / FPS` where a view prints ms: a
+// rounded ms moved hits across a window's edge, round 66), the replay's exact values (never rounded to save space), and
+// tuples with an index table where a shape repeats; its size budget is the other kinds' order, a median of 1 to 80 KB
+// a fight (RECORD_BYTES_BUDGET: --sizes flags a kind whose median is over it; at 72f4768 the largest fights' gates and
+// damageSides rows ran to about 250 KB; round 68, the round-66-log-views report point 2: the first
+// damageSides was 224 KB a fight).
+//
+// Usage: node scripts/measured-records.ts [--assume <id>=<r>]… [--kept-from <ref>] [--sizes] [ids…]
 //          how many development logs' records the answer cache holds for this tree's code (or the commit's, with
 //          --kept-from: round 46, the round-45-time-gates report point 1) and these readings (the rest a view
 //          replays), per view; ids: only those logs
+//          --sizes: per view (and the kept unaided runs) the JSON bytes per log of the kept ones, median and largest,
+//          a kind whose median is over RECORD_BYTES_BUDGET flagged; from the answer cache, nothing replayed
 
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { GameData } from "@efsim/engine";
 import type { DamageSidesRecord, DecisionLine, GateRow, GateWindow, KitWindowsRecord, MatchedPart, OperatorBias, ResourceRecord } from "@efsim/logs";
 import { answerCache } from "../packages/logs/src/answercache.ts";
-import { keptFromCache, keptRecords, RECORD_VIEWS, type BiasRow, type MeasuredRecords } from "../packages/logs/src/measuredrecords.ts";
+import { keptFromCache, keptRecords, keptUnaided, RECORD_VIEWS, type BiasRow, type MeasuredRecords } from "../packages/logs/src/measuredrecords.ts";
 import { printHelp } from "./usage.ts";
 
 export { fixtureKey, keptLine, keptRecords, RECORD_VIEWS, recordsWanted, unaidedJobOf, type BiasRow, type KeptRecordsOptions, type MeasuredRecords, type RecordView } from "../packages/logs/src/measuredrecords.ts";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
+
+/** A kept record kind's size budget, its median JSON bytes a fight (the largest kind's order: damageSides' 77 KB at 72f4768). */
+export const RECORD_BYTES_BUDGET = 100_000;
+
+/** --sizes' line of one kind: how many logs, the median and largest JSON bytes a log, flagged over RECORD_BYTES_BUDGET. */
+export function sizeLine(kind: string, bytes: readonly number[]): string {
+  if (!bytes.length) return `${kind}: none kept`;
+  const s = [...bytes].sort((a, b) => a - b);
+  const kb = (b: number) => `${(b / 1000).toFixed(1)} KB`;
+  const median = s[Math.floor((s.length - 1) / 2)] as number;
+  return `${kind}: ${s.length} log(s), median ${kb(median)}, largest ${kb(s.at(-1) as number)} a log${median > RECORD_BYTES_BUDGET ? ` (its median over RECORD_BYTES_BUDGET, ${kb(RECORD_BYTES_BUDGET)}: frames not ms, tuples where a shape repeats)` : ""}`;
+}
 
 /** What a fight's check gives the records (snapshotEntry's or composeCheck's): the replay, the readings per hit and the verdicts. */
 export interface CheckParts {
@@ -131,9 +152,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const assume: Record<string, string> = {};
   const ids: string[] = [];
   let from: string | undefined;
+  let sizes = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
-    if (a === "--assume") {
+    if (a === "--sizes") sizes = true;
+    else if (a === "--assume") {
       const [id, r] = (argv[++i] ?? "").split("=");
       if (!id || !r) throw new Error("--assume takes <id>=<reading>");
       assume[id] = r;
@@ -144,6 +167,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const cache = from === undefined ? answerCache(ROOT, assume) : keptFromCache(from, assume);
   for (const view of RECORD_VIEWS) {
     const { kept } = keptRecords(view, files, assume, { cache });
-    process.stdout.write(`${view}: ${kept.size} of ${files.length} development logs kept${from !== undefined ? ` at ${from}'s code` : ""}${cache ? "" : " (the answer cache is off)"}\n`);
+    if (sizes) process.stdout.write(`${sizeLine(view, [...kept.values()].map((r) => Buffer.byteLength(JSON.stringify(r))))}\n`);
+    else process.stdout.write(`${view}: ${kept.size} of ${files.length} development logs kept${from !== undefined ? ` at ${from}'s code` : ""}${cache ? "" : " (the answer cache is off)"}\n`);
   }
+  // The unaided job's runs (round 68: measure --unaided), a job of their own beside the entry's records.
+  const unaided = keptUnaided(files, assume, { cache }).kept;
+  if (sizes) process.stdout.write(`${sizeLine("unaided (measure --unaided)", [...unaided.values()].map((r) => Buffer.byteLength(JSON.stringify(r))))}\n`);
+  else process.stdout.write(`unaided (measure --unaided): ${unaided.size} of ${files.length} development logs kept${from !== undefined ? ` at ${from}'s code` : ""}\n`);
 }

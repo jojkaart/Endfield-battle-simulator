@@ -12,7 +12,7 @@ import * as logs from "@efsim/logs";
 import { biasPct, composeCheck, entryOfCheck, gateRows, gateWindowTrace, keptElsewhere, keptElsewhereHint, keptFromCache, readDevFixture, resourceRecord, snapshotEntry, type BuffReplay, type DecisionLine } from "@efsim/logs";
 import { withCurveReading } from "@efsim/engine";
 import { commitBlobs, type AnswerCache } from "../scripts/answer-cache.ts";
-import { fixtureKey, keptLine, keptRecords, recordsOf, recordsWanted } from "../scripts/measured-records.ts";
+import { fixtureKey, keptLine, keptRecords, RECORD_BYTES_BUDGET, recordsOf, recordsWanted, sizeLine } from "../scripts/measured-records.ts";
 import { ROOT } from "./logverdicts.ts";
 
 const data = loadGameData();
@@ -117,6 +117,13 @@ describe("measure's view records", () => {
     // Round 68 (the backlog-after-round-66 point 5): a view that leaves the rest out says so, not "replayed".
     expect(keptLine("matched", 2, 3, undefined, undefined, "left out")).toMatch(/2 of 3 logs' records from measure's kept answers .*; 1 left out, not measured at this code .*; nothing replayed$/);
     expect(keptLine("matched", 2, 3, undefined, undefined, "left out")).not.toMatch(/replayed \(/);
+  });
+
+  // Round 68 (the round-66-log-views report point 2): a kind's size a log, its median against the budget.
+  it("say each kind's size a log (measured-records.ts --sizes), a median over RECORD_BYTES_BUDGET flagged", () => {
+    expect(sizeLine("gates", [])).toBe("gates: none kept");
+    expect(sizeLine("gates", [1000, 3000, 250_000])).toBe("gates: 3 log(s), median 3.0 KB, largest 250.0 KB a log");
+    expect(sizeLine("damageSides", [RECORD_BYTES_BUDGET + 1, RECORD_BYTES_BUDGET + 2])).toMatch(/its median over RECORD_BYTES_BUDGET, 100\.0 KB: frames not ms/);
   });
 
   // Round 68 (the backlog-after-round-66 point 5): the kinds' one declaration, each with its record module.

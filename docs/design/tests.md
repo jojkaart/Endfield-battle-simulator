@@ -791,6 +791,28 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   --by-damage` and `kit-lanes` read (`--kept-from`, `--fresh`); a test
   pins each view's lines from the record, through JSON, against its own
   replay (tests/clockview.test.ts, tests/listing-gaps.test.ts).
+  Round 68 (the round-66-log-views report point 2: the first
+  damageSides was 224 KB a fight, and rounding its ms to shrink it moved
+  hits across a window's edge): a new record kind holds frames, not ms (a
+  window's `appliedAt`; a view rebuilds ms as `f * 1000 / FPS`), the
+  replay's exact values, never rounded ones, and tuples with an index
+  table where a shape repeats; its builder taking data and a fixture
+  starts with fixtureData (tests/fixture-data.test.ts); its median size a
+  fight stays under scripts/measured-records.ts `RECORD_BYTES_BUDGET`
+  (100 KB: `node scripts/measured-records.ts --sizes [--kept-from <ref>]
+  [ids…]` prints each kind's median and largest bytes a log from the
+  answer cache, nothing replayed; at 72f4768 the medians ran from 1.7 KB,
+  resources, to 77 KB, damageSides). The kinds are declared once, each
+  with its record module (packages/logs measuredrecords.ts
+  `RECORD_VIEW_MODULES`, the backlog-after-round-66 point 5), and a view
+  that only reads kept records passes measuredRecords `rest: "left out"`
+  for a line that says so. The unaided simulation's runs are a job of
+  their own (scripts/measure-jobs/unaided.ts, the round-67-teammates
+  report point 3): `npm run measure -- --unaided` keeps each development
+  log's run at the code and `--base` and prints each side's mean error,
+  and `zmdlogs unaided --all --kept-from <ref>` reads them, no replay and
+  no lock (without it the runs kept at this code, the rest replayed;
+  `--fresh` replays all).
 - **The time-gate counters** (round 60, the round-59-cooldowns report
   point 2: round 59's brief quoted four counters as if one, and an hour
   went to telling them apart). Each counts its own unit; a view's false
