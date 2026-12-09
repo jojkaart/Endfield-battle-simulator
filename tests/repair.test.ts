@@ -76,7 +76,7 @@ describe("efsim repair", () => {
     expect(againstRepair(data, scenario, there.starts)).toMatchObject({ index: failing - 1, to: 780, from: 758 });
     const out = join(dir, "fixed.scenario.json");
     const report = repairScenario(data, file, { out, against: { ref: "there", starts: there.starts } });
-    expect(report).toMatch(/repaired against there: one step set to its start there; total 4,197,706\./);
+    expect(report).toMatch(/repaired against there: one step set to its start there; total 4,190,802\./);
     expect(report).toMatch(/ {2}set {5}step \d+ \(Perlica chr_0004_pelica_combo_skill at 25 s\) → at 26 s \(here it started at 25\.2667 s\)$/m);
     expect(simulate(data, readScenario(out)).total).toBeCloseTo(simulate(data, readScenario(zero)).total, 3);
     // No start there that plays: the usual repair, said so.
@@ -109,7 +109,7 @@ describe("efsim repair", () => {
     expect(total).toBeGreaterThan(fixed.repairOnly);
     const out = join(dir, "fixed.scenario.json");
     const report = repairScenario(data, file, { out, reorder: {} });
-    expect(report).toMatch(/reordered: 1 reorder\(s\), then 0 step\(s\) moved, 0 dropped; total 324,555 \(the usual repair [\d,]+\)\./);
+    expect(report).toMatch(/reordered: 1 reorder\(s\), then 0 step\(s\) moved, 0 dropped; total 323,690 \(the usual repair [\d,]+\)\./);
     expect(report).toMatch(/^ {2}before {2}step 6 \(Estella chr_0021_whiten_combo_skill at 6\.3 s\) → before step 3 \(Gilberta chr_0013_aglina_combo_skill\), untimed: at 2\.8 s$/m);
     expect(simulate(data, readScenario(out)).total).toBeCloseTo(total, 3);
     // Without --reorder, the usual repair, as before.
@@ -131,8 +131,8 @@ describe("efsim repair", () => {
     writeFileSync(siFile, noPriority.replace(/"([a-z0-9-]+\.json)"/g, (_m, f: string) => JSON.stringify(join(ROOT, "examples", f))));
     const siOut = join(dir, "si-prioritized.scenario.json");
     const siView = priorityView(data, siFile, { out: siOut });
-    expect(siView).toMatch(/^ {2}Si > Gilberta > Laevatain > Liino: 2,522,320$/m);
-    expect(siView).toMatch(/Wrote .* with comboPriority \["chr_0036_jsspsi","chr_0013_aglina","chr_0016_laevat","chr_0035_liino"\]; it plays: total 2,522,320\./);
+    expect(siView).toMatch(/^ {2}Si > Gilberta > Laevatain > Liino: 2,526,562$/m);
+    expect(siView).toMatch(/Wrote .* with comboPriority \["chr_0036_jsspsi","chr_0013_aglina","chr_0016_laevat","chr_0035_liino"\]; it plays: total 2,526,562\./);
     expect(simulate(data, readScenario(siOut)).total).toBeCloseTo(simulate(data, readScenario(si)).total, 3);
   });
 
@@ -157,7 +157,7 @@ describe("efsim repair", () => {
     const paused = simulate(data, underAssume(readScenario(example), { "teammate-pause": "3.5s" })).total;
     expect(view).toContain(`Total ${Math.round(plain).toLocaleString("en-US")} damage`);
     const d = Math.round(paused) - Math.round(plain);
-    expect(view).toMatch(new RegExp(`^ {2}teammate-pause = 6s \\(default\\): 6\\.5s [\\d,]+ \\([+−][\\d,]+\\); 3\\.5s ${Math.round(paused).toLocaleString("en-US")} \\(${d > 0 ? "\\+" : "−"}`, "m"));
+    expect(view).toMatch(new RegExp(`^ {2}teammate-pause = 6s \\(default\\): 6\\.5s [\\d,]+ \\((?:[+−][\\d,]+|the same)\\); 3\\.5s ${Math.round(paused).toLocaleString("en-US")} \\(${d > 0 ? "\\+" : "−"}`, "m"));
     // A given reading says so.
     expect(readingsView(data, underAssume(readScenario(example), { "teammate-pause": "3.5s" }))).toMatch(/^ {2}teammate-pause = 3\.5s \(given\): 6s /m);
   });

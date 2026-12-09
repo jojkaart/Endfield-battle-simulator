@@ -190,8 +190,8 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     default: "reach",
     simulationOnly: true,
     readings: {
-      reach: "by its reach class: a melee teammate 4 s, a ranged or far one 2.5 s (round 67: the logs' steps per class in their free time; the first step a median 2.5 s in for melee, 1.3 s for ranged)",
-      "3.5s": "3.5 s for every class: the one delay that fits the logs' total count of steps with the 6 s pause (round 67)",
+      reach: "by its reach class: a melee teammate 3.5 s, a ranged or far one 2 s, 4 s more at the fight's start; an attack due while the enemy is away waits for its return (round 67: the logs' steps per class in their free time)",
+      "3.5s": "3.5 s for every class and at the fight's start (round 67: the total count of steps with the 6 s pause, before the opening and the classes were apart)",
       "at-once": "at once: its chain's first step on the frame it becomes free (the engine until round 67)",
     },
   },

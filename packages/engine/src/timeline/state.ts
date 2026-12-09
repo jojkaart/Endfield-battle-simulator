@@ -405,11 +405,12 @@ export interface PendingAuto extends ScheduledHeader {
   readonly kind: "auto";
   readonly operator: string;
   /**
-   * `start`: the operator became free (the fight's start, a swap away, its own action over: teammates.ts teammateStart),
-   * its chain's first step after the start delay (engine assumption teammate-start); `again`: the chain's first step
-   * after the pause that follows a full chain; `next`: the chain's next step at its window.
+   * `start`: the operator became free (a swap away, its own action over, the enemy back: teammates.ts teammateStart),
+   * its chain's first step after the start delay (engine assumption teammate-start); `opening`: the same at the fight's
+   * start, after the opening delay; `again`: the chain's first step after the pause that follows a full chain; `next`:
+   * the chain's next step at its window.
    */
-  readonly step: "start" | "again" | "next";
+  readonly step: "start" | "opening" | "again" | "next";
 }
 
 /** Everything due at a later frame (TimelineState.scheduled); advance.ts runs them in the order of docs/design/timeline.md "Order within a frame". */
