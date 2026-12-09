@@ -370,4 +370,24 @@ describe("the open friction reports name their files (round 14)", () => {
       });
     expect(bad, "add a **Files:** line to each point (the files its suggestion touches; docs/friction/README.md); node scripts/friction.ts check <file> lists them").toEqual([]);
   });
+
+  // Round 68 (the round-66-friction-tools report point 3): reportMention took only the full slug, and every round-66
+  // brief named round 64's `…-friction.md` reports by their short one; only a test of summaryDraft caught it.
+  it("credits a commit naming an open report the way briefs do to that report alone, and no two open reports share a slug", () => {
+    const dir = join(import.meta.dirname, "../docs/friction");
+    const open = readdirSync(dir)
+      .filter((f) => f.endsWith(".md") && f !== "README.md")
+      .map((f) => `docs/friction/${f}`);
+    const slugs = open.map((f) => reportSlug(f));
+    expect(slugs.filter((s, i) => slugs.indexOf(s) !== i), "two open reports share a short slug: a brief's \"the <slug> report point n\" is ambiguous; rename one").toEqual([]);
+    const wrong: string[] = [];
+    for (const [i, f] of open.entries()) {
+      const forms = [`x (the ${slugs[i]} report point 1)`, `x (the ${slugs[i]} point 1)`];
+      for (const message of forms) {
+        const credited = open.filter((g) => commitRowsNaming(g, [{ hash: "abc1234", message }]).get(1)?.length);
+        if (credited.length !== 1 || credited[0] !== f) wrong.push(`${message}: credited to ${credited.length ? credited.join(", ") : "no report"}, not ${f}`);
+      }
+    }
+    expect(wrong, "friction.ts reportMention: the brief form of a report's name must credit that report alone").toEqual([]);
+  });
 });
