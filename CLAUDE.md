@@ -899,7 +899,15 @@ logs"; round 67: −23%, with the replay's pre-fight presses made at frame
 0, a window only an enemy's attack opens forced at its logged combo,
 and a combo the icon queue holds behind an older icon pressed after
 that icon's press; UnaidedPress.opener `forced`, `ahead` or `none` is
-the window neither side opens, a forced reaction's words aren't); which view
+the window neither side opens, a forced reaction's words aren't); a
+teammate-model change (timeline/teammates.ts: engine assumptions
+teammate-start, teammate-pause) counts the logs' teammate steps first:
+`node scripts/probes/teammates/teammate-steps.ts` under the lock (the
+log check's presses forced at their logged frames, each operator's
+free time the log's, packages/logs teammatesteps.ts; per operator,
+stretch length, cause and reach class, `--against <id>=<r>,…` a column
+per reading, `--log-timing` the log's first-step delays; round 67: a
+share of free time hid +41.8% steps); which view
 answers a question: `zmdlogs which "<question>"` (the views, scripts/
 and scripts/probes/); `zmdlogs events
 <regex> [fixture…] [--gap ms] [--listed <re>]` (a logged event's hits
