@@ -133,7 +133,11 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   verdicts too, round 44) hashed at both, about 4 min, the hold-outs a count;
   a change the pending logs' check doesn't read (test-inputs.ts logReach)
   hashes the compiled data alone, no lock, or nothing ("same") where no
-  data input changed either, round 64; `--full`: every log anyway;
+  data input changed either, round 64; `--full`: every log anyway; over
+  every log under the default readings it hashes each log's snapshot
+  entry too, and its "same" keeps a proof: snapshots:update at that tree
+  copies the pending step's files of a kept run at the base's inputs
+  (snapshots.ts provenPending; round 70);
   `--assume <id>=<r>`: both sides under a reading; `--kit-readings
   changed`: each changed kit's other readings on its logs; a differing
   data line names the sections and kits, "notes only" where only notes
@@ -512,7 +516,8 @@ single test of tens of seconds goes
 to `tests/slow/` (one file alone: `npx vitest run --config
 vitest.logs.config.ts tests/slow/<file>`; round 56: replay-only-cases,
 replayrecord-cases, several-targets-cases, arcane-window-cases). Shared test builders live in `tests/helpers/` (synthetic
-kits and logs, buff history; a landing's kit-buff modifier by kitBuffKey's
+kits and logs, buff history; a script a test runs in a throwaway repository,
+its imports along: tests/helpers/script-copy.ts copyScriptClosure, round 70; a landing's kit-buff modifier by kitBuffKey's
 spec, its owner checked: tests/helpers/landings.ts hasKitBuff / kitBuffValue,
 never `kitBuff?.id` alone; a combo window's timing without its record
 fields, tests/helpers/state.ts windowOf (statekey.ts windowKeyPart): never an exact
@@ -1331,8 +1336,9 @@ merging a branch into `main`, run `node scripts/premerge.ts`
 (`scripts/premerge.sh` is the same: one exec of it): about 15–20 min
 (more under load and the lock's queue), so run it in the background with a
 limit of 2 h. It
-runs every step (but skips the test suites when typecheck or lint
-fails), re-runs files that only timed out, skips a suite another premerge
+runs every step (but skips the test suites when the journal check,
+typecheck or lint fails, `--preflight` asking the journal first),
+re-runs files that only timed out, skips a suite another premerge
 or verify-at already passed at the same clean tree (`--no-reuse` runs
 it), waits for other worktrees'
 suites (a shared lock) and ends with a pass/fail table. Its suites
@@ -1457,7 +1463,10 @@ complex to verify"):
   ends with its last reply, never gets a background notice: it starts
   the job in background mode, then calls `node scripts/runstate.ts
   wait <file> <job> --limit 9.5` in the foreground, again on each exit
-  75 (its line: the lock queue's estimate or the tests' count); Monitor on
+  75 (its line: the lock queue's estimate or the tests' count; exit 0
+  on its job's success, identity's `same` too; STOPPED, exit 3, at once
+  when no process has the file open: a job without a done line ended,
+  round 70); Monitor on
   `until grep -q '^EFSIM-DONE <job> ' scratch/x.log; do sleep 15; done`
   only for a wait sure to end within 30 min,
   with the job's own name (snapshots, premerge, measure, verify-at, bench end with
@@ -1520,7 +1529,10 @@ complex to verify"):
   branch, the commits beyond main, the uncommitted paths and each run's
   output tail and EFSIM-DONE line, in one call; `--rerun` prints each
   interrupted run's command line with a new output file, to start again
-  in background mode.
+  in background mode; a restart's queued ticket leaves its place, which
+  the same job queued again from the worktree within 30 min of the boot
+  takes (testlock.ts claimPlace; `with-lock --status` lists the places,
+  round 70).
 - Timing claims: `npm run bench -- "<cmd A>" "<cmd B>"` (alternating runs,
   CPU seconds and load; `--lock --at <A> "<cmd>" --at <B> "<cmd>"`: two
   commits' code in one exclusive ticket; `--keep-output <dir>`; it ends
