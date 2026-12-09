@@ -228,6 +228,56 @@ within ±2.3% for every operator (measure's kept bias records at
    simulation's own combo and status chains (above); Kay's touch
    salvage, which a simulation never makes (`pickup`, CLAUDE.md), as a
    source of the Naives the check has.
+   **Round 69 (agent C; Laevatain, Si, Camille: the fire chains).** At
+   d099c54 (`zmdlogs unaided --all --kept-from d099c54`) Si's 46 fights
+   are −23.9% (her combo −34.6%), Laevatain's 16 −22.8% (battle skill
+   −31.4%, combo −43.8%), Camille's 12 −12.8% (combo −30.8%). Si's and
+   Camille's consumed-fire windows are Laevatain's: by opener, Si's
+   check-side openers are 39 "consumed fire by Laevatain", 14 consumed
+   Cryst by Last Rite, 7 Arcane's Corrosion; Camille's 20 all "consumed
+   fire by Laevatain", each her Final Strike absorb
+   (final_strike_absorb). So the three chains are one: Laevatain's
+   Melting Flame. Per press, the simulation's stack against the check's
+   (scripts/probes/kits/unaided-stack.ts): the check has 22 empowered
+   battle skills the simulation lacks, the simulation 1 the check lacks
+   (1a77 60.47 s, the check's JUMPDROP); 3 of the 22 (1a77 85.27, 8056
+   84.60, e989 94.60 s) are the simulation's MF 4 with the extra landing
+   past the life's end. Over the one-target fights the check's absorbs
+   against the simulation's: the same 32; the simulation's Final Strike
+   missing 26 (a basic chain held by a lock or cut by a cast: 1a77
+   19.87 s, attack4 held 3.03 s, attack5 cut by the ultimate; 458b
+   92.43 s), refused at MF 4 18 (an earlier absorb, 012a 12.47 s: her
+   attack5 held, so Camille's 12.37 s Heat came first), refused as not
+   controlled 12 (a teammate's Final Strike near hers: Arcane's 1.2 s
+   late at 79cc 31.47 s, one frame after the battle skill read MF),
+   fewer 8, more 14, the simulation's alone 14. The causes behind each
+   traced case are upstream: a lock hold (agent A's), a teammate's combo
+   dropped (8056 8.40 s, Wulfgard's second combo by its 17 s cooldown,
+   the check's COOLDOWN early), a teammate's burst missing (012a 31.67 s,
+   Arcane's fire burst), a plain battle skill's +1 MF lost with the press
+   (8555 9.80 s, dropped by the lock), and Twilight's end (below).
+   **Twilight:** 42 of her enhanced presses play plain in the simulation
+   (34 under `--holds hidden`), never the reverse; Twilight is listed in
+   no log (`kit-lanes`: replay only), and `gating --kit-buff
+   chr_0016_laevat:twilight --all` gives 3 windows inside the kit's
+   duration, 8 short (0.13 to 7.93 s), 3 long (0.07 to 4.03 s), 10
+   undecided: no constant duration error. The logs press plain battle
+   skills before enhanced attacks (458b 111.04 → 116.03 s, 9c0b 37.00 →
+   41.13 s, 8555 120.43 and 121.16 → 121.63 s, f00d 88.03 s): the battle
+   skill's change may end before the sword's. **Ruled out** (round 69): a
+   kit trigger or status rule for the three (each absorb the simulation
+   lacks has its cause in the simulation's timing; the infliction and
+   consumption rules give the check's events wherever its hits are
+   there); pause_ult's cut of Twilight shortened by a jump (remainingOf
+   adds the jump's `skipped`). **Tried and dropped:** the battle skill's
+   change on its own 15 s timer from the ultimate (ring_start_asset's
+   ChangeSkillAction): FORCED casts 3 → 8
+   (docs/tried/2026-12-09-laevatain-battle-skill-change-timer.diff); a
+   change the combo's re-creation extends fails 9c0b (combo 26.17 s,
+   plain 37.00 s), one of Twilight less the combo's extensions db87
+   53.30 s. **Still possible:** the change's own clock (in-game test 135
+   asks when the icon turns back); Wulfgard's combo cooldown at 8056;
+   Arcane's late presses; the lock holds, agent A's.
 4. **Energy: the simulation's hits, not the kits' values.** Later
    ultimates (not an operator's first in its fight) short of energy: 95
    of 221 in the unaided simulation (2182 energy), 6 of 222 in the log

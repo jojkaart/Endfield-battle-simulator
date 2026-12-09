@@ -1,0 +1,91 @@
+laevatain battle skill change timer (2026-12-09): round 69 agent C: Laevatain's battle-skill button reverts to the plain skill after 15 s of its own clock (stops held), not extended by Twilight's pauses.
+
+Base: d099c54590f8d0e646f302851848e2d7d12cc283
+
+What it does: a kit buff twilight_skill (15 s, made with Twilight, ended with it) gates normal_skill_during_ult
+(and its absence normal_skill), standing for buff_chr_0016_laevat_ring_start_asset's ChangeSkillAction (duration
+15, lifeTimeType 2: its own timer; the ring has no PauseBuffTime handler), while the enhanced basic attacks keep
+Twilight (ult_end, paused by the enhanced battle skill and held by the combo).
+
+Measured (not by measure: the log check's FORCED flags, scratch/lae-bs.ts, every development log with Laevatain,
+117 battle-skill casts): FORCED 3 → 8. Unforced: f00d 88.03 s and e49e 91.10 s (plain battle skills the kit's
+Twilight had still on). Newly forced: 7 enhanced battle skills logged past the 15 s (012a 59.87, db87 41.03 and
+53.30, f4d7 101.37, 0206 69.80, 064b 77.47, 2b01 67.40, e49e 83.43 s): the game kept the change on there.
+
+Why dropped: the change's timer isn't a plain 15 s on the stops' clock; the logs' plain battle skills followed by
+enhanced basic attacks (458b 111.04 s, 9c0b 37.00 s, 8555 120.43 s) say the button and the basic attack's mode can
+part, but the button lasts longer than 15 s in seven casts. What would make it work: what extends the change (the
+combo's 0.1 s re-creations of show_weapon, which create the ring again on show_weapon's start, or a pause the
+ChangeSkillAction takes from the ring's creator); docs/open-problems.md "The unaided simulation of the logs, round
+65" point 3, round 69.
+
+diff --git a/packages/data/kits/operators/chr_0016_laevat.json b/packages/data/kits/operators/chr_0016_laevat.json
+index f1c49a5..c5cd055 100644
+--- a/packages/data/kits/operators/chr_0016_laevat.json
++++ b/packages/data/kits/operators/chr_0016_laevat.json
+@@ -39,6 +39,14 @@
+       "gameBuff": "buff_chr_0016_laevat_show_weapon",
+       "note": "BuffData default 16 s, created at the ultimate's frame 0: RefrainObtainUsp while active, paused and held like Twilight; its end sets the ultimate's cooldown (trigger ultimate_cooldown)."
+     },
++    {
++      "id": "twilight_skill",
++      "label": "Twilight: enhanced battle skill",
++      "target": "self",
++      "duration": 15,
++      "modifiers": [],
++      "note": "The battle-skill button's change (normal_skill → normal_skill_during_ult): buff_chr_0016_laevat_ring_start_asset (lifeType 1, no expiry; created with ult_end by show_weapon's start, finished by ult_end's end) runs a ChangeSkillAction with its own duration 15 (lifeTimeType 2: the change's own timer, as Arcane's 10 s, in-game test 32), and the ring has no PauseBuffTime handler: neither the enhanced battle skill's pause nor the combo's re-creation of ult_end extends it, while the enhanced basic attacks (the ring's SwitchModeAction `ult`) last as long as ult_end. Round 69: in an extended Twilight her battle skill turns plain first (458b 111.04 s, 9c0b 37.00 s, 8555 120.43 s, f00d 88.03 s: a plain battle skill, enhanced basic attacks after it). Held by stops like any buff; ended with Twilight (trigger twilight_skill_end)."
++    },
+     {
+       "id": "pause_ult",
+       "label": "Twilight paused (enhanced battle skill)",
+@@ -97,6 +105,10 @@
+         {
+           "kind": "buff",
+           "buff": "show_weapon"
++        },
++        {
++          "kind": "buff",
++          "buff": "twilight_skill"
+         }
+       ],
+       "note": "ultimate_skill frame 0: CreateBuff show_weapon, which creates ult_end (Twilight). Created inside her own 61-frame UltimateTimeAction, they are held by the rest of it like any buff created inside a running stop (engine assumption buff-in-stop, reading held: 15 s after the stop, about 17 s from the press; until 2026-11-18 the kit's assumption laevatain-twilight-own-stop, default unheld). The logs (in-game tests 18, 21): in all 7 closed Twilight windows the game's Twilight outlasts the unheld reading by 2.1-6.6 s, and the held one is never too long. What it still runs past the held one (0.05-4.6 s) her Forgeborn buff from the same ultimate runs too (2026-11-22, open-problems): her buffs' clock, not Twilight's (assumption laevatain-twilight-clock)."
+@@ -118,6 +130,21 @@
+       ],
+       "note": "buff_chr_0016_laevat_show_weapon buffEvent 2 (its end): SetSkillCdAtOnce chr_0016_laevat_ultimate_skill, functionType 1, value 10: the ultimate's 10 s cooldown starts when show_weapon ends, with every pause and hold included."
+     },
++    {
++      "id": "twilight_skill_end",
++      "on": {
++        "event": "buffEnded",
++        "buff": "twilight"
++      },
++      "by": "self",
++      "do": [
++        {
++          "kind": "endBuff",
++          "buff": "twilight_skill"
++        }
++      ],
++      "note": "buff_chr_0016_laevat_ult_end buffEvent 2 (its end): FinishBuffAction finishAll buff_chr_0016_laevat_ring_start_asset, whose ChangeSkillAction then reverts the battle-skill button (a Twilight its 15 s outlast, cut short)."
++    },
+     {
+       "id": "twilight_paused_by_battle_skill",
+       "on": {
+@@ -511,7 +538,7 @@
+       ],
+       "available": {
+         "not": {
+-          "buffActive": "twilight"
++          "buffActive": "twilight_skill"
+         }
+       },
+       "hits": [
+@@ -576,7 +603,7 @@
+       "label": "Battle skill (Twilight)",
+       "damageType": "battle",
+       "available": {
+-        "buffActive": "twilight"
++        "buffActive": "twilight_skill"
+       },
+       "hits": [
+         {
