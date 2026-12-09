@@ -570,7 +570,7 @@ export interface ControlSpan {
   readonly from: number;
   readonly to: number | null;
   /** The logged basic hit with Stagger (controlled-only) that names the operator, and its event key; or a Final Strike a controlled-only trigger's logged landing shows (`by`: its key). */
-  readonly evidence: { readonly t: number; readonly event: string; readonly by?: string; readonly finisher?: true } | null;
+  readonly evidence: { readonly t: number; readonly event: string; readonly by?: string; readonly finisher?: true; readonly take?: true } | null;
 }
 
 /**
@@ -599,7 +599,8 @@ export function controlSourceText(spans: readonly ControlSpan[], fx: Pick<LogFix
   const staggered = fx.hits.some((h) => h.poise);
   if (!spans.length) return `Control: no hit names the controlled operator (${staggered ? "no basic hit with Stagger" : "no hit with Stagger at all"}, no controlled-only trigger's landing): the replay takes each basic cast's operator as controlled, and its Final Strike triggers, SP and poise read so (zmdlogs control). `;
   const byTrigger = spans.filter((x) => x.evidence?.by !== undefined).length;
-  return `Control: from the log, ${spans.length} span(s) (${spans.length - byTrigger} shown by a basic hit with Stagger${byTrigger ? `, ${byTrigger} by a controlled-only trigger's landing${staggered ? "" : ": the log has no hit with Stagger"}` : ""}; zmdlogs control). `;
+  const byTake = spans.filter((x) => x.evidence?.take).length;
+  return `Control: from the log, ${spans.length} span(s) (${spans.length - byTrigger - byTake} shown by a basic hit with Stagger${byTake ? `, ${byTake} by a cast taking control` : ""}${byTrigger ? `, ${byTrigger} by a controlled-only trigger's landing${staggered ? "" : ": the log has no hit with Stagger"}` : ""}; zmdlogs control). `;
 }
 
 /** `zmdlogs control`: the control spans, and every skill instance with the operator controlled at its start. */
@@ -608,7 +609,7 @@ export function controlView(data: GameData, fx: LogFixture, opts: { readonly ope
   const placement = placeHits(data, fx);
   const spans = controlSpans(data, fx, placement);
   const at = (t: number) => spans.find((x) => x.from <= t && (x.to === null || t < x.to))?.operator;
-  const lines: { t: number; text: string }[] = spans.map((x) => ({ t: x.from, text: `CONTROL ${operatorLabel(data, x.operator)} ${s(x.from)}–${x.to === null ? "end" : s(x.to)}${x.evidence ? ` (shown by ${shortSkill(x.evidence.event)} ${x.evidence.by ? `firing ${shortSkill(x.evidence.by)}` : x.evidence.finisher ? "a finisher" : "with Stagger"} at ${s(x.evidence.t)})` : ""}` }));
+  const lines: { t: number; text: string }[] = spans.map((x) => ({ t: x.from, text: `CONTROL ${operatorLabel(data, x.operator)} ${s(x.from)}–${x.to === null ? "end" : s(x.to)}${x.evidence ? ` (shown by ${shortSkill(x.evidence.event)} ${x.evidence.by ? `firing ${shortSkill(x.evidence.by)}` : x.evidence.finisher ? "a finisher" : x.evidence.take ? "taking control" : "with Stagger"} at ${s(x.evidence.t)})` : ""}` }));
   for (const i of loggedSkillInstances(data, fx, { placement })) {
     if (opts.operators?.length && !opts.operators.includes(i.operator)) continue;
     const who = at(i.start);

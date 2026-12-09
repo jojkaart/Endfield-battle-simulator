@@ -87,6 +87,7 @@ suggestions.
 | 21 | [132](#test-132) Liino as a teammate: does she basic-attack on her own? | Liino, on a dummy | the logs show it rarely (50 steps in 610 s, none in 19 of 28 fights), not why | `132: never while idle / only while I attack / after her stance` |
 | 22 | [133](#test-133) a dash in the middle of a basic attack: which step comes next? | anyone (Si, Typhoeus or Laevatain best), on a dummy | dashes aren't logged; the logs repeat a step 110 times, not why | `133: early dash the same step, late dash the next, idle attack 1` |
 | 23 | [135](#test-135) Laevatain's Twilight: does the battle-skill icon turn back before her sword attacks end? | Laevatain, on a dummy, a stopwatch | the log lists neither Twilight nor the button; four logged plain battle skills come before enhanced attacks, seven enhanced ones come later than 15 s | `135: icon back at 15 s, sword attacks to 20 s` |
+| 24 | [136](#test-136) Rossi's sequence 2 with a teammate's icon already up | Rossi and any combo teammate | the log records no icons; 1 of 52 logged sequence-2 presses had an older icon up | `136: sequence 2 first` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -3764,6 +3765,22 @@ Again, landing her combo twice in Twilight (a Heat teammate's Combustion opens i
 about 2 s per combo (c). The data's reading: the icon turns back at about 17 s in all three; the sword attacks run
 on in (b) and (c).
 **Reply, e.g.:** `135: (a) both 17 s; (b) icon 17 s, sword 23 s; (c) icon 21 s, sword 21 s`.
+
+### <a id="test-136"></a>136. Rossi's sequence 2 with a teammate's combo icon already up: which one does the key fire? (ready, if you have Rossi)
+
+**Why:** [test 126](#test-126) settled that the shared combo key fires the oldest icon first, and the engine queues
+every combo that way, Rossi's sequence 2 too (the 6 s window her sequence 1 opens). Sequence 2 gives Moment of
+Blazing Shadow (her Crit Rate and Crit DMG), the largest single buff the unaided simulation of the logs lacks on the
+hits it shares with the log (+3.63 M on 616 hits against 18 over 13 fights; docs/open-problems.md "The unaided
+simulation of the logs", point 1, round 69): where the queue holds or drops a sequence, the buff never comes. The logs
+can't say: they record no icons, and only 1 of 52 logged sequence-2 presses comes with an older icon up (8f32
+37.53 s), which either order allows.
+**How:** with Rossi and a combo teammate (Gilberta, Si or Arcane). Make the teammate's combo icon light (its trigger),
+then within its few seconds cast Rossi's sequence 1 (her combo) and wait for sequence 2's icon. Press the combo key
+once. Which plays: Rossi's sequence 2, or the teammate's combo?
+**Predictions:** `queue` (the engine now): the teammate's (older); sequence 2 needs a second press inside its 6 s.
+`own window first`: sequence 2, the teammate's icon still up after it.
+**Reply, e.g.:** `136: the teammate's first` / `136: sequence 2 first, the other icon still up`.
 
 ## Results
 

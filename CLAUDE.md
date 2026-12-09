@@ -221,7 +221,13 @@ runTriggers walks only those: a new TriggerOn kind or eventMatches case
 updates it (tests/trigger-index.test.ts). A finisher (skillSpecification 8)
 is the controlled operator's: control evidence as a basic hit with
 Stagger is (castassembly.ts controlSwaps;
-scripts/probes/arcane/finisher-control.ts). A cast's no-jump path waits
+scripts/probes/arcane/finisher-control.ts), and so is a cast that takes
+control (KitSkill.takesControl: Yvonne's and Laevatain's ultimates),
+from its start (round 69: abfd's Yvonne chain had been her teammate's
+own attacks, which the unaided run never pressed). Which modifiers the
+unaided simulation's hits lack against the check's, by key and kind:
+`node scripts/probes/unaided/modifier-census.ts` (under the lock, `--rows`;
+`--from` re-prints). A cast's no-jump path waits
 for the buff its kit jump's `not buffActive` condition reads when the
 operator's own trigger on her previous cast gives it with a delay
 (logcasts.ts skipNeeds: Rossi's ring, round 49). A

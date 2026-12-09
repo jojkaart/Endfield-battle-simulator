@@ -538,14 +538,16 @@ function held(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number
  * A fight's unaided simulation: the presses the log check's replay made (`replay`, else replayed here), played as
  * above, and the damage of both sides over the log's length.
  */
-export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly landings?: boolean; readonly topUp?: boolean; readonly holds?: UnaidedHolds; readonly watch?: string; readonly stacks?: readonly string[]; readonly watchTriggers?: readonly string[] } = {}): UnaidedRun {
+export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly landings?: boolean; readonly keepInputs?: boolean; readonly topUp?: boolean; readonly holds?: UnaidedHolds; readonly watch?: string; readonly stacks?: readonly string[]; readonly watchTriggers?: readonly string[] } = {}): UnaidedRun {
   data = fixtureData(data, fx);
   const replay = opts.replay ?? logBuffReplay(data, fx, opts.assume ? { assume: opts.assume } : {});
   const made = replay.replay.made;
   const firstBasic = made.find((m) => m.cast.kind === "basic" && !m.cast.teammate);
   const holds = unaidedHolds(fx, replay.replay, opts.holds ?? "pauses");
   const clockHolds = unaidedClockHolds(holds);
-  const scenario: TimelineScenario = { ...unaidedScenario(data, fx, firstBasic?.cast.operator, opts.assume), ...(clockHolds.length ? { clockHolds } : {}), ...(opts.watchTriggers?.length ? { watchTriggers: opts.watchTriggers } : {}) };
+  // `keepInputs`: each landing keeps its damage inputs (TimelineScenario.keepInputs), for a census that computes a
+  // landing again with another side's modifiers (scripts/probes/unaided/modifier-census.ts; round 69 D).
+  const scenario: TimelineScenario = { ...unaidedScenario(data, fx, firstBasic?.cast.operator, opts.assume), ...(clockHolds.length ? { clockHolds } : {}), ...(opts.watchTriggers?.length ? { watchTriggers: opts.watchTriggers } : {}), ...(opts.keepInputs ? { keepInputs: true } : {}) };
   // `stacks` (round 69): the kit stacks' values at each started press (UnaidedRun.stackAt).
   const stackAt: { press: number; frame: number; values: Record<string, number | null> }[] = [];
   const stackValues = (st: TimelineState) => Object.fromEntries((opts.stacks ?? []).map((spec) => {
