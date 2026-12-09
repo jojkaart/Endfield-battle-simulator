@@ -1,0 +1,52 @@
+teammate enhanced chain head (2026-12-09): a teammate's chain head is the enhanced basic attack the input casts then, before attack 1 (round 69 agent D).
+
+Base: 48c0bf792badde6b74d3f1d782d861ba1735c29a
+
+What it does: teammates.ts chainHead takes timing.ts enhancedBasic (Laevatain's Twilight chain, Yvonne's ultimate
+chain, Zhuang Fangyi's Empyrean, Typhoeus's aerial attacks while their kit `available` holds) before the operator's
+attack 1, whose own `available` castSkill doesn't judge.
+
+Measured (with the commits beside it, `measure --unaided` at 02357e1 against d099c54, then cli-ab at 48c0bf7): no
+development log's verdicts and no unaided fight moved by it; team-ab: every team's fight the same. `npm run smoke`:
+two examples moved (antal-focus, gilberta-gravity-field: a swapped-out Laevatain in Twilight now plays her Twilight
+chain as a teammate, ult_attack1–3, where she had played attack 1) and tests/kit-antal.test.ts's Nature burst after
+Gilberta's explosion went.
+
+Why dropped: no log decides it. With castassembly.ts controlSwaps reading a takesControl cast (round 69), no enhanced
+basic attack in any development log is a teammate's (scratch count over every log): whoever plays such a chain is
+controlled, so the logs never show a swapped-out operator inside her state. What would make it work: the game's
+answer to whether a teammate inside Twilight (or Yvonne's ultimate) attacks with the enhanced chain, the plain one,
+or not at all.
+
+diff --git a/packages/engine/src/timeline/teammates.ts b/packages/engine/src/timeline/teammates.ts
+index 1fe5553..ab28d9f 100644
+--- a/packages/engine/src/timeline/teammates.ts
++++ b/packages/engine/src/timeline/teammates.ts
+@@ -5,7 +5,7 @@
+ import { activeAt } from "../buffs.ts";
+ import type { PendingAuto, TimelineContext, TimelineScenario, TimelineState } from "./state.ts";
+ import { timingOf } from "./context.ts";
+-import { exclusiveUntil, ownHitsLanded } from "./timing.ts";
++import { enhancedBasic, exclusiveUntil, ownHitsLanded } from "./timing.ts";
+ import { runTriggers } from "./actions.ts";
+ import { castSkill } from "./casting.ts";
+ import { schedule } from "./schedule.ts";
+@@ -64,10 +64,17 @@ export function teammateStart(operator: string, frame: number): PendingAuto {
+   return { kind: "auto", frame, clock: { operator }, operator, step: frame === 0 ? "opening" : "start" };
+ }
+ 
+-/** The chain's first step: what a buff maps the basic-attack input to, else the operator's attack 1. */
++/**
++ * The chain's first step: what a buff maps the basic-attack input to, else the enhanced basic attack the input casts
++ * then (timing.ts enhancedBasic: Yvonne's ultimate chain while ult_state lasts, Zhuang Fangyi's in Empyrean, Typhoeus's
++ * aerial attacks while floating, where attack 1's kit `available` refuses it and castSkill doesn't judge it; round 69 D),
++ * else the operator's attack 1.
++ */
+ function chainHead(ctx: TimelineContext, st: TimelineState, operator: string, frame: number): string | undefined {
+   const mapped = st.buffs.find((b) => b.basicAttack !== undefined && b.owner === operator && b.cast === undefined && activeAt(b, frame))?.basicAttack;
+   if (mapped) return mapped;
++  const enhanced = enhancedBasic(ctx, st, operator, frame);
++  if (enhanced) return enhanced;
+   const heads = (ctx.kits.get(operator)?.skills ?? []).filter((s) => s.kind === "basic" && !s.chainStep && !s.followUpOnly && timingOf(ctx, s.skillId).specification === 1);
+   return (heads.find((s) => s.skillId === `${operator}_attack1`) ?? heads[0])?.skillId;
+ }

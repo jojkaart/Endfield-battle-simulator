@@ -318,3 +318,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-09-unaided-stagger-recover.diff](2026-12-09-unaided-stagger-recover.diff): round 69 agent D: the
   enemy's own Stagger refills the log shows (Rodin's phase move) as unaided enemy actions `recover`; 10 of the 12
   fights it moved worse (4e5e −10.3 → −27.2%): the simulation's Stagger deficit, and refillPoise ends a running Stagger.
+- [2026-12-09-teammate-enhanced-chain-head.diff](2026-12-09-teammate-enhanced-chain-head.diff): round 69 agent D: a
+  teammate's chain head is the enhanced basic attack its state maps the input to (Laevatain in Twilight swapped out);
+  no log decides it (no enhanced attack in the logs is a teammate's), two examples moved.
