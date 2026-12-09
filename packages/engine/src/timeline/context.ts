@@ -14,7 +14,7 @@ import type { CritMode } from "../damage.ts";
 import { FPS } from "../units.ts";
 import type { EnemyAction, TimelineContext, TimelineScenario } from "./state.ts";
 import { DIVE, DODGE, JUMP } from "./rules.ts";
-import { ENGINE_ASSUMPTIONS, readingOf } from "../assumptions.ts";
+import { ENGINE_ASSUMPTIONS, isReading, readingOf, readingsText, type NumericReadings } from "../assumptions.ts";
 import { withCurveReading } from "./curves.ts";
 
 /** Operator attributes the timeline reads from the panel, whose default (GameData.attributeDefaults) holds when no line sets them. */
@@ -58,7 +58,7 @@ export function kitAssumptions(data: GameData): readonly (KitAssumption & { read
 }
 
 /** Every open assumption: the kits' (with their operator) and the engine's own (packages/engine/src/assumptions.ts, no operator). */
-export function allAssumptions(data: GameData): readonly (KitAssumption & { readonly operator?: string })[] {
+export function allAssumptions(data: GameData): readonly (KitAssumption & { readonly operator?: string; readonly numeric?: NumericReadings })[] {
   return [...kitAssumptions(data), ...ENGINE_ASSUMPTIONS];
 }
 
@@ -71,7 +71,7 @@ function checkReadings(data: GameData, assume: Readonly<Record<string, string>> 
     // A kit this game version's data leaves out (Kits.absentAssumptions): its reading has nothing to read here.
     if (!a && data.kits.absentAssumptions?.includes(id)) continue;
     if (!a) throw new EngineError(`no kit or engine rule has an assumption ${id} (${known.map((x) => x.id).join(", ") || "none"})`);
-    if (!(reading in a.readings)) throw new EngineError(`assumption ${id} has no reading ${reading} (${Object.keys(a.readings).join(", ")})`);
+    if (!isReading(a, reading)) throw new EngineError(`assumption ${id} has no reading ${reading} (${readingsText(a)})`);
   }
 }
 
@@ -134,6 +134,11 @@ export function createContext(raw: GameData, scenario: TimelineScenario): Timeli
   if (builds.size !== scenario.team.length) throw new EngineError("an operator appears twice in the team");
   for (const op of scenario.comboPriority ?? []) if (!builds.has(op)) throw new EngineError(`combo priority: ${op} isn't in the team`);
   if (new Set(scenario.comboPriority).size !== (scenario.comboPriority?.length ?? 0)) throw new EngineError("combo priority: an operator appears twice");
+  // advance.ts walks them in order and applies one only once a state's frame is past it (a state starts at frame 0).
+  (scenario.clockHolds ?? []).forEach((h, i, all) => {
+    if (!(h.frame >= 1 && h.frames >= 1 && Number.isInteger(h.frame) && Number.isInteger(h.frames))) throw new EngineError(`clock hold ${i}: frame and frames are whole frames, at least 1 (${h.frame}, ${h.frames})`);
+    if (i > 0 && h.frame < (all[i - 1] as { frame: number }).frame) throw new EngineError(`clock hold ${i}: the holds go in frame order (${h.frame} after ${(all[i - 1] as { frame: number }).frame})`);
+  });
   const panels = new Map(scenario.team.map((b) => [b.operator, computeStats(data, b)]));
   // A food buff lasts its duration from the fight's start; after it, the operator's panel is the one without it.
   const foodEnds = new Map(scenario.team.flatMap((b) => {

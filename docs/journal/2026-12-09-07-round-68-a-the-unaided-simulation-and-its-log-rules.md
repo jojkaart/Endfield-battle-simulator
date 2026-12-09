@@ -15,7 +15,7 @@ What was done:
   or dropped by a window or the queue 652 → 657, Liino's mean +9.3 → +8.0%. identity against 72f4768: the same.
 - One source of a fixture's clock holds: replaysteps.ts `logClockHolds` (pauses, hidden holds, the breaks' holds
   placed before their ms, each {kind, frame, frames, clocks}), which replaySteps and unaided.ts unaidedHolds read;
-  tests/clock-holds.test.ts also keeps `fx.pauses` read nowhere else (a registered source scan). Its shape is the one
+  tests/log-clock-holds.test.ts also keeps `fx.pauses` read nowhere else (a registered source scan). Its shape is the one
   round 68 B's TimelineScenario `clockHolds` takes; unaided.ts stepTo stays until B's field is on main (B's
   merge). identity: the same.
 - UnaidedPress.openerClass (check-event, forced, ahead, none) and openerBy; the per-fight, per-operator and

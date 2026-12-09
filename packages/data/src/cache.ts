@@ -53,19 +53,41 @@ const RELATIVE_TS = /["'](\.\.?\/[^"']+?\.ts)["']/g;
 const NAMED_ENGINE_IMPORT = /import\s+(type\s+)?\{([^}]*)\}\s*from\s*["']@efsim\/engine\/core["']/g;
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 
+/** A block comment that opens a line (a doc comment) and a line comment at a line's start or after whitespace. */
+const BLOCK_COMMENT = /^[ \t]*\/\*[\s\S]*?\*\//gm;
+const LINE_COMMENT = /(^|[ \t])\/\/.*$/gm;
+
+/**
+ * A source's text without its comments, for the scans here (round 68, the round-66-engine report point 3: a doc
+ * comment quoting a relative module path read as an import of a file that isn't there, and ended the trace). A block
+ * comment only where it opens its line, and a line comment only at a line's start or after a space or tab, so a glob
+ * or a URL inside a string stays.
+ */
+export function stripComments(text: string): string {
+  return text.replace(BLOCK_COMMENT, "").replace(LINE_COMMENT, "$1");
+}
+
+/** A source trace (runTimeGraph, dataSources, engineSources): its files, and why it failed where it did (every file counts then). */
+export interface SourceTrace {
+  readonly files: string[];
+  readonly traced: boolean;
+  /** Where the trace failed (`traced` false): the file and what it named, said in words. */
+  readonly untraced?: string;
+}
+
 /** Every relative .ts module a file runs, transitively, from `entry` (type-only imports left out), within `within`. */
-function runTimeGraph(entries: readonly string[], within: string): { files: string[]; traced: boolean } {
+function runTimeGraph(entries: readonly string[], within: string): SourceTrace {
   const seen = new Set<string>();
-  const queue = [...entries];
+  const queue = entries.map((file) => ({ file, from: undefined as string | undefined }));
   while (queue.length) {
-    const file = queue.pop() as string;
+    const { file, from } = queue.pop() as { file: string; from: string | undefined };
     if (seen.has(file)) continue;
     seen.add(file);
-    if (!existsSync(file)) return { files: [], traced: false };
-    const text = readFileSync(file, "utf8").replace(TYPE_ONLY, "");
+    if (!existsSync(file)) return { files: [], traced: false, untraced: from ? `${relative(within, from)} imports ${relative(dirname(from), file)}, which isn't there` : `${file} isn't there` };
+    const text = stripComments(readFileSync(file, "utf8")).replace(TYPE_ONLY, "");
     for (const [, spec] of text.matchAll(RELATIVE_TS)) {
       const target = resolve(dirname(file), spec as string);
-      if (!relative(within, target).startsWith("..")) queue.push(target);
+      if (!relative(within, target).startsWith("..")) queue.push({ file: target, from: file });
     }
   }
   return { files: [...seen].sort(), traced: true };
@@ -79,10 +101,10 @@ const BUILD_ENTRY = ["packages", "data", "src", "gameData.ts"] as const;
  * imports left out), cache.ts included. Not the log importer (zmdlogs.ts) or other tooling the build never calls, so
  * editing those keeps the cache. Every file of the package when the trace fails (never stale, only slower).
  */
-export function dataSources(root: string = REPO_ROOT): { files: string[]; traced: boolean } {
+export function dataSources(root: string = REPO_ROOT): SourceTrace {
   const src = join(root, "packages", "data", "src");
   const g = runTimeGraph([join(root, ...BUILD_ENTRY)], src);
-  return g.traced ? g : { files: filesUnder(src, ".ts"), traced: false };
+  return g.traced ? g : { files: filesUnder(src, ".ts"), traced: false, untraced: `packages/data/src: ${g.untraced}` };
 }
 
 /**
@@ -92,17 +114,17 @@ export function dataSources(root: string = REPO_ROOT): { files: string[]; traced
  * whole engine when an import or an export can't be traced, so a miss here can only make the cache rebuild more
  * often, never go stale. The planning code (planning/) is never reached: the core doesn't import it (lint).
  */
-export function engineSources(root: string = REPO_ROOT): { files: string[]; traced: boolean } {
+export function engineSources(root: string = REPO_ROOT): SourceTrace {
   const engine = join(root, "packages", "engine", "src");
-  const whole = { files: filesUnder(engine, ".ts"), traced: false };
+  const whole = (why: string): SourceTrace => ({ files: filesUnder(engine, ".ts"), traced: false, untraced: `packages/engine/src: ${why}` });
   const names = new Set<string>();
   const data = dataSources(root);
-  if (!data.traced) return whole;
+  if (!data.traced) return whole(`the data package's trace failed (${data.untraced})`);
   for (const file of data.files) {
-    const text = readFileSync(file, "utf8");
+    const text = stripComments(readFileSync(file, "utf8"));
     const mentions = text.split(/["']@efsim\/engine(?:\/[^"']*)?["']/).length - 1;
     const imports = [...text.matchAll(NAMED_ENGINE_IMPORT)];
-    if (imports.length !== mentions) return whole;
+    if (imports.length !== mentions) return whole(`${relative(root, file)} names @efsim/engine other than in a named import from @efsim/engine/core`);
     for (const [, typeOnly, list] of imports) {
       if (typeOnly) continue;
       for (const item of (list ?? "").split(",")) {
@@ -117,24 +139,21 @@ export function engineSources(root: string = REPO_ROOT): { files: string[]; trac
   const modules: string[] = [];
   for (const line of lines) {
     const m = /^export \* from "(\.\/[^"]+\.ts)";$/.exec(line);
-    if (!m) return whole;
+    if (!m) return whole(`core.ts has a line other than an \`export * from\` one: ${line}`);
     modules.push(resolve(engine, m[1] as string));
   }
   const queue: string[] = [];
   for (const name of names) {
     let home: string | undefined;
     for (const f of modules) if ((home = declaringModule(name, f, engine)) !== undefined) break;
-    if (!home) return whole;
+    if (!home) return whole(`no core module declares ${name}, which the data package imports`);
     queue.push(home);
   }
   const g = runTimeGraph(queue, engine);
-  return g.traced ? g : whole;
+  return g.traced ? g : whole(g.untraced ?? "");
 }
 
-/**
- * `export { a, b as c } from` a relative module (not `export type {…}`): the names a module re-exports from another.
- * (No quoted relative path in this file's comments: runTimeGraph reads it as an import, cache.ts being a build input.)
- */
+/** `export { a, b as c } from` a relative module (not `export type {…}`): the names a module re-exports from another. */
 const RE_EXPORT = /export\s*\{([^}]*)\}\s*from\s*["'](\.\.?\/[^"']+?\.ts)["']/g;
 
 /**
@@ -145,7 +164,7 @@ const RE_EXPORT = /export\s*\{([^}]*)\}\s*from\s*["'](\.\.?\/[^"']+?\.ts)["']/g;
  */
 function declaringModule(name: string, file: string, within: string, depth = 0): string | undefined {
   if (depth > 8 || relative(within, file).startsWith("..") || !existsSync(file)) return undefined;
-  const text = readFileSync(file, "utf8");
+  const text = stripComments(readFileSync(file, "utf8"));
   const n = name.replace(ESCAPE, "\\$&");
   if (new RegExp(`export\\s+(?:declare\\s+)?(?:async\\s+)?(?:function\\*?|const|let|var|class|abstract\\s+class|enum|const\\s+enum)\\s+${n}\\b`).test(text)) return file;
   for (const [, list, spec] of text.matchAll(RE_EXPORT)) {
@@ -201,15 +220,18 @@ export function gameDataCacheInputs(options: CacheKeyOptions = {}): CacheInput[]
     inputs.push({ label: `data:${source}`, digest: digestOf(parts.join("\0")) });
   }
   for (const file of filesUnder(kitsDir, ".json")) inputs.push({ label: `kit:${relative(kitsDir, file)}`, digest: digestOf(readFileSync(file)) });
-  const sources = [
-    join(root, "packages", "data", "tables.json"),
-    ...filesUnder(join(root, "schemas"), ".json"),
-    ...dataSources(root).files,
-    ...engineSources(root).files,
-  ];
+  const data = dataSources(root);
+  const engine = engineSources(root);
+  const sources = [join(root, "packages", "data", "tables.json"), ...filesUnder(join(root, "schemas"), ".json"), ...data.files, ...engine.files];
   for (const file of sources) inputs.push({ label: relative(root, file), digest: digestOf(readFileSync(file)) });
+  // A failed trace (every file of the package counts, never stale, only slower) is an input of its own, so the
+  // rebuild's line names why (rebuildReason; round 68, the round-66-engine report point 3).
+  for (const t of [data, engine]) if (!t.traced) inputs.push({ label: `${UNTRACED}${t.untraced ?? ""}`, digest: "whole" });
   return inputs;
 }
+
+/** The label of a failed source trace's input (gameDataCacheInputs): this, then where it failed. */
+export const UNTRACED = "untraced: ";
 
 /** The cache key of a list of inputs. */
 export function cacheKeyOf(inputs: readonly CacheInput[]): string {
@@ -262,12 +284,14 @@ export function rebuildReason(inputs: readonly CacheInput[], dir: string = cache
     last = undefined;
   }
   const building = `the files of ${root}`;
-  if (!last?.inputs) return `${building}; no earlier entry to compare with`;
+  // A failed source trace said first: every file of its package is an input, so edits rebuild more often.
+  const untraced = inputs.filter((i) => i.label.startsWith(UNTRACED)).map((i) => `; the source trace failed, every file of the package an input (${i.label.slice(UNTRACED.length)})`).join("");
+  if (!last?.inputs) return `${building}${untraced}; no earlier entry to compare with`;
   const changed = changedInputs(last.inputs, inputs);
-  if (!changed.length) return `${building}; the last entry written has the same inputs (removed or unreadable since)`;
+  if (!changed.length) return `${building}${untraced}; the last entry written has the same inputs (removed or unreadable since)`;
   const shown = changed.slice(0, 6).join(", ");
   const by = last.root === undefined ? "in any checkout sharing the cache" : last.root === root ? "by this checkout" : `by another checkout, ${last.root}: these are its files against this one's`;
-  return `${building}; inputs changed since the last entry written (${by}): ${shown}${changed.length > 6 ? `, and ${changed.length - 6} more` : ""}`;
+  return `${building}${untraced}; inputs changed since the last entry written (${by}): ${shown}${changed.length > 6 ? `, and ${changed.length - 6} more` : ""}`;
 }
 
 function writeLastInputs(inputs: readonly CacheInput[], dir: string): void {

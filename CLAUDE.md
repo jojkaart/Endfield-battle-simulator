@@ -85,7 +85,11 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   every site); a reading only a simulation reads is `simulationOnly:
   true` (never with checkReaders): a log's whole check that reads one
   fails tests/assumption-readers.test.ts (round 56: combo-queue, e82d);
-  a registry entry's metadata: `engineAssumption(id)`, never a reading.
+  a registry entry's metadata: `engineAssumption(id)`, never a reading;
+  a timer reading takes `numeric: {unit, min, max, what}` (any
+  `<n><unit>` in the range is a reading, `--assume teammate-pause=5.2s`,
+  assumptions.ts isReading; its reader passes engineReading's reading to
+  readingFrames; round 68), never a registry patch per grid point.
 - `packages/logs` (`@efsim/logs`): log import and the log check.
 - `packages/cli`: one module per command in `src/commands/<name>.ts`
   (usage lines, options, run), listed in `src/commands/index.ts`. A
@@ -491,14 +495,19 @@ kits and logs, buff history; a landing's kit-buff modifier by kitBuffKey's
 spec, its owner checked: tests/helpers/landings.ts hasKitBuff / kitBuffValue,
 never `kitBuff?.id` alone; a combo window's timing without its record
 fields, tests/helpers/state.ts windowOf (statekey.ts windowKeyPart): never an exact
-`toEqual` on a `comboWindow` entry; a rules list of a fixed shape:
+`toEqual` on a `comboWindow` entry; a state's fork: tests/helpers/state.ts
+cloneState, never a bare `structuredClone` (a HitLog loses its
+prototype), its landings through `landedHits` / `hitCount`, never
+`st.hits`; a rules list of a fixed shape:
 rule-lists.ts fixedRules, never an example's list, which the searches
 keep improving; `evalContextFor(data, build, {skill,
 situation})`: a build's EvalContext; a test's development fixture by its
 short id: tests/helpers/fixtures.ts devFixture; a kit test plays a
 rotation through tests/helpers/rotation.ts playRotation: the step that
 can't start, and the readings it plays under, an engine rule's refusal,
-not the kit's; it reads an example only relative to the cast it checks,
+not the kit's; `{ teammates: "off" }` where it reads the hits after a
+cast, so none comes from the teammate model (round 68); it reads an
+example only relative to the cast it checks,
 never at a fixed frame of a rotation a search may replace, round 61's
 kit-camille); a test file's split: `node scripts/split-tests.ts <src>
 --to <dest> <title substring>… [--dry-run]` (the describes' statements
@@ -1014,7 +1023,11 @@ stretched: `node scripts/probes/pauses/stretched-casts.ts`) is the
 fixture's `pauses` with its evidence (docs/design/data.md); the unaided
 simulation applies it too (unaided.ts stepTo; `zmdlogs unaided --holds
 none|pauses|hidden[,…]`: `hidden` adds the check's hidden holds, a
-simulation's error they explain; round 67: about 1 point). After a fixture move, `node scripts/snapshot-keys.ts <file> --rename
+simulation's error they explain; round 67: about 1 point). A
+simulation's clock holds timed from outside the fight (a log's pauses
+or hidden holds, a stage's scripted stop) are TimelineScenario.clockHolds
+(advance.ts advanceHeld applies them, so earliestStart sees them; round
+68), never a stepping loop of its own. After a fixture move, `node scripts/snapshot-keys.ts <file> --rename
 <regex> <to>` renames snapshot keys (counts only, no values shown).
 
 The owner plays daily and may run simple in-game tests. Keep

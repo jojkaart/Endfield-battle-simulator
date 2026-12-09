@@ -141,6 +141,45 @@ export function leastExplained(icons: PressIcons | undefined): OlderWhy | undefi
 }
 
 /**
+ * One pressing skill's combo presses with their window open (skillOrders): how many, how many with an older icon up,
+ * and those by their least explained older icon's class (`unclassed`: a row kept before round 60).
+ */
+export interface SkillOrder {
+  readonly operator: string;
+  readonly skillId: string;
+  readonly presses: number;
+  readonly older: number;
+  readonly why: Readonly<Record<OlderWhy | "unclassed", number>>;
+}
+
+/**
+ * The combo presses with their window open by pressing skill (round 68, the round-67-world-hold report point 3: an
+ * operator with two combo skills, Typhoeus's ground and aerial, read per skill took jq passes): the order lines' and
+ * scripts/probes/timing/combo-order.ts's `--by skill`, from the same rows (GateRow.icons, or a replay's presses as
+ * rows). Most presses with an older icon up first.
+ */
+export function skillOrders(presses: readonly Pick<GateRow, "operator" | "skillId" | "icons">[]): SkillOrder[] {
+  const by = new Map<string, { operator: string; skillId: string; presses: number; older: number; why: Record<OlderWhy | "unclassed", number> }>();
+  for (const p of presses) {
+    const k = `${p.operator}\0${p.skillId}`;
+    const o = by.get(k) ?? { operator: p.operator, skillId: p.skillId, presses: 0, older: 0, why: { pressed: 0, "slow-down": 0, cooldown: 0, other: 0, unclassed: 0 } };
+    o.presses++;
+    if (p.icons?.older.length) {
+      o.older++;
+      o.why[leastExplained(p.icons) ?? "unclassed"]++;
+    }
+    by.set(k, o);
+  }
+  return [...by.values()].sort((a, b) => b.older - a.older || b.presses - a.presses || a.skillId.localeCompare(b.skillId));
+}
+
+/** A SkillOrder in words: "combo_skillfloating: 36 press(es), 13 with an older icon up (cooldown 7, other 6)"; `words` renames a class. */
+export function skillOrderText(o: SkillOrder, words: Readonly<Record<string, string>> = {}): string {
+  const classes = (Object.entries(o.why) as [string, number][]).filter(([, n]) => n > 0).map(([w, n]) => `${words[w] ?? w} ${n}`);
+  return `${short(o.skillId)}: ${o.presses} press(es), ${o.older} with an older icon up${classes.length ? ` (${classes.join(", ")})` : ""}`;
+}
+
+/**
  * What the combo key's queue reads (engine QueueContext), from the data's kits for a team: a replay without its run's
  * context only (a fake; BuffReplay.context is the run's own, which the views read first).
  */
@@ -521,7 +560,7 @@ const smallest = (xs: readonly number[], n = 3) => [...xs].sort((a, b) => a - b)
  * openings and refreshes with no press between) and those no logged press used, by their first opening's source; then
  * the early presses themselves (`list`: at most this many, by slack).
  */
-export function gatesView(data: GameData, logs: readonly GateRows[], opts: { readonly list?: number; readonly operator?: readonly string[] } = {}): string {
+export function gatesView(data: GameData, logs: readonly GateRows[], opts: { readonly list?: number; readonly operator?: readonly string[]; readonly bySkill?: boolean } = {}): string {
   const name = (op: string) => data.operators[op]?.name ?? op;
   const rows = logs.flatMap((l) => l.rows).filter((r) => !opts.operator?.length || opts.operator.includes(r.operator));
   const windows = logs.flatMap((l) => l.windows).filter((w) => !opts.operator?.length || opts.operator.includes(w.operator));
@@ -583,6 +622,8 @@ export function gatesView(data: GameData, logs: readonly GateRows[], opts: { rea
       }
       const order = orderLine(combos, name, opts.operator?.length ? Infinity : 4);
       if (order) lines.push(`  ${order}`);
+      // --by skill: the presses with their window open by pressing skill, each with an older icon up by its class.
+      if (opts.bySkill) for (const o of skillOrders(combos.filter((r) => r.window === true))) lines.push(`  order by skill: ${skillOrderText(o)}`);
     }
   }
   const order = orderLine(rows, name, 0);

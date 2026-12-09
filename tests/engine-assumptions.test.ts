@@ -3,7 +3,7 @@
 // says.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advance, allAssumptions, apply, COMBO_CURVE, COMBO_CURVES, createContext, curveScales, ENGINE_ASSUMPTIONS, engineReading, init, kitAssumptions, TEAMMATE_PAUSE_FRAMES, withCurveReading, type Build, type TimelineScenario } from "@efsim/engine";
+import { advance, allAssumptions, apply, COMBO_CURVE, COMBO_CURVES, createContext, curveScales, ENGINE_ASSUMPTIONS, engineAssumption, engineReading, init, isReading, kitAssumptions, numericValue, readingFrames, TEAMMATE_PAUSE_FRAMES, withCurveReading, type Build, type TimelineScenario } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { parseAssume } from "../packages/cli/src/assume.ts";
 import { assumptionNotes, assumptionSection, cheapestReaders } from "../packages/cli/src/commands/assumptions.ts";
@@ -111,7 +111,7 @@ describe("the engine's assumptions", () => {
     for (const name of ["have IDs no kit assumption uses, and defaults among their readings", "have their evidence in docs/design/assumptions.md under their own ids and readings, the registry one sentence each"]) expect(new RegExp(c?.names ?? "^$").test(name)).toBe(true);
     // Round 28: a log source runs only the source-scan tests (round 27's own report point 3), never the registries'.
     // Round 60 (the round-59-cooldowns report point 1): every scan of packages/logs/src beside them.
-    expect(registryChecks(["packages/logs/src/views.ts"]).map((x) => x.test)).toEqual(["tests/fixture-data.test.ts", "tests/assumption-readers.test.ts", "tests/doc-links.test.ts", "tests/stops-source.test.ts", "tests/cast-event-readers.test.ts", "tests/clock-holds.test.ts", "tests/enemy-readers.test.ts", "tests/stage-factor-readers.test.ts", "tests/answer-cache.test.ts"]);
+    expect(registryChecks(["packages/logs/src/views.ts"]).map((x) => x.test)).toEqual(["tests/fixture-data.test.ts", "tests/assumption-readers.test.ts", "tests/doc-links.test.ts", "tests/stops-source.test.ts", "tests/cast-event-readers.test.ts", "tests/log-clock-holds.test.ts", "tests/enemy-readers.test.ts", "tests/stage-factor-readers.test.ts", "tests/answer-cache.test.ts"]);
     expect(registryChecks(["tests/x.test.ts"]).map((x) => x.test)).toEqual(["tests/stage-factor-readers.test.ts"]);
     // Round 35 (the round-34-friction report point 4): a file added under a lead-files family directory, the family test.
     expect(registryChecks(["packages/logs/src/new.ts"], ["packages/logs/src/new.ts"]).map((x) => x.test)).toContain("tests/lead-files.test.ts");
@@ -147,6 +147,35 @@ describe("the engine's assumptions", () => {
     expect(now).toBeGreaterThanOrEqual(TEAMMATE_PAUSE_FRAMES);
     expect(old).toBeGreaterThanOrEqual(105);
     expect(now - old).toBe(TEAMMATE_PAUSE_FRAMES - 105);
+  });
+
+  // Round 68 (the round-67-teammates report point 1): a timer reading takes any value of its numeric range, so a grid
+  // over it needs no registry edit; the named readings stay the documented ones.
+  it("take a timer reading's free value inside its numeric range (teammate-pause=5.2s), and refuse one outside it", () => {
+    for (const a of ENGINE_ASSUMPTIONS.filter((x) => x.numeric)) {
+      const n = a.numeric;
+      expect(n && n.min <= n.max, `${a.id}: numeric min above max`).toBe(true);
+      expect(Object.keys(a.readings), `${a.id}: its default is a named reading`).toContain(a.default);
+      // A named reading in the numeric form is inside the range, so `--assume` takes it either way.
+      for (const r of Object.keys(a.readings)) if (numericValue(a, r) !== undefined) expect(isReading(a, r), `${a.id} ${r}`).toBe(true);
+    }
+    const pause = engineAssumption("teammate-pause");
+    if (!pause) throw new Error("no teammate-pause");
+    expect([isReading(pause, "5.2s"), isReading(pause, "12s"), isReading(pause, "12.5s"), isReading(pause, "156f"), isReading(pause, "x")]).toEqual([true, true, false, false, false]);
+    expect(readingFrames("teammate-pause", "5.2s")).toBe(156);
+    expect(readingFrames("teammate-pause", "6s")).toBe(TEAMMATE_PAUSE_FRAMES);
+    expect(readingFrames("teammate-start", "reach")).toBeUndefined();
+    expect(readingFrames("break-hold", "14f"), "an assumption without numeric reads no number").toBeUndefined();
+    expect(parseAssume(data, ["teammate-pause=5.2s"])).toEqual({ "teammate-pause": "5.2s" });
+    expect(() => parseAssume(data, ["teammate-pause=20s"])).toThrow(/or any 0s–12s/);
+    expect(() => createContext(data, scenario({ "teammate-pause": "20s" }))).toThrow(/no reading 20s/);
+    expect(firstPause(scenario({ "teammate-pause": "5.2s" })) - firstPause(scenario())).toBe(156 - TEAMMATE_PAUSE_FRAMES);
+    expect(firstPause(scenario({ "teammate-pause": "6.5s" }))).toBe(firstPause(scenario({ "teammate-pause": "6.50s" })));
+    const firstStep = (sc: TimelineScenario) => {
+      const ctx = createContext(data, sc);
+      return advance(ctx, init(ctx), sc.durationFrames).casts.find((c) => c.operator === G && c.teammate)?.frame;
+    };
+    expect((firstStep(scenario({ "teammate-start": "4s" })) ?? 0) - (firstStep(scenario({ "teammate-start": "3.5s" })) ?? 0)).toBe(15);
   });
 
   it("battle-sub-skills=main-only: Si's Initial and Final Stroke give no Yinglung's Edge layer; her battle skill does", () => {

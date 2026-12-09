@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 361 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 362 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -25,7 +25,7 @@ What was done:
   or dropped by a window or the queue 652 → 657, Liino's mean +9.3 → +8.0%. identity against 72f4768: the same.
 - One source of a fixture's clock holds: replaysteps.ts `logClockHolds` (pauses, hidden holds, the breaks' holds
   placed before their ms, each {kind, frame, frames, clocks}), which replaySteps and unaided.ts unaidedHolds read;
-  tests/clock-holds.test.ts also keeps `fx.pauses` read nowhere else (a registered source scan). Its shape is the one
+  tests/log-clock-holds.test.ts also keeps `fx.pauses` read nowhere else (a registered source scan). Its shape is the one
   round 68 B's TimelineScenario `clockHolds` takes; unaided.ts stepTo stays until B's field is on main (B's
   merge). identity: the same.
 - UnaidedPress.openerClass (check-event, forced, ahead, none) and openerBy; the per-fight, per-operator and
@@ -81,6 +81,42 @@ Problems: the container restarted mid-round and killed the base measure; run aga
 the plain entries from the answer cache and only the unaided runs cost time. The bash guard
 judges by main's copy, so `zmdlogs unaided --all --kept-from` is refused in the foreground
 until this branch merges (the worktree's copy says ok).
+
+## 2026-12-09: Round 68 B: readings by value, a scenario's clock holds, test helpers, the data cache
+
+Friction round 68, agent B (base 72f4768): seven points of round 66's engine report and round 67's teammates and
+world-hold reports, all behaviour-preserving.
+
+- **Numeric readings** (the round-67-teammates report point 1): EngineAssumption.numeric `{unit, min, max, what}`;
+  assumptions.ts isReading checks a reading (createContext, the CLI's parseAssume), readingFrames gives the reader
+  the number on the reading engineReading returned (so tests/assumption-readers.test.ts still traces it).
+  teammate-pause (0–12 s) and teammate-start (0–10 s) take it: `--assume teammate-pause=5.2s` with no registry
+  edit. Every named teammate-pause reading parses to the frames it had, so no default moved. measure.ts and
+  measure-worker.ts (agent C's) still check named readings only: held back as
+  docs/tried/2026-12-09-numeric-readings-in-measure.diff.
+- **TimelineScenario.clockHolds** (the round-67-world-hold report point 2): `{frame, frames, clocks: "all" |
+  "world"}`, applied by advance.ts advanceHeld once an advance reaches a hold's frame (after what is due there,
+  before a press there), so earliestStart's look-ahead and the rule driver see it; wake.ts marks the next hold. A
+  scenario field, no state field (a state has applied every hold up to its frame), so no STATE_KEY rule. The test
+  checks it against the unaided run's manual pauseHold / holdWorld stepping. The unaided run's switch to it
+  (unaided.ts runHolds, stepTo) is agent A's, after this is on main: A's file was being rewritten beside me.
+- **Tests**: tests/helpers/state.ts cloneState (structuredClone loses a HitLog's prototype) and the landings'
+  readers re-exported; playRotation `{ teammates: "off" }` (kit-pogranichnik's Breach test reads its own hits);
+  tests/repair.test.ts builds its readings lines from the registry.
+- **The game-data cache** (the round-66-engine report point 3): cache.ts strips comments before its import scans; a
+  failed trace carries `untraced` (the file and import that ended it), is an input of its own, and the rebuild's
+  line names it.
+- **Views**: `zmdlogs gates --by skill` and `combo-order.ts --by skill` (gatesview.ts skillOrders: Typhoeus's
+  aerial combo 35 presses, 13 with an older icon up, her ground one 26 and 3, at the base's kept rows);
+  teammate-steps.ts `--rows` / `--from` (the tables again from a rows file, byte-identical to the run's).
+
+Decisions: the clock holds run in advance itself rather than as a scheduled item, so no Scheduled kind, IN_FRAME
+rank or key rule; the loop is named advanceHeld and the old loop keeps the name advanceFrom, which
+readingsites.ts's combustion-snapshot reader line names. A numeric reading's value goes through the existing
+readingOf / engineReading call and a pure conversion, so the reading-site scanner needed no change.
+
+Problems: the container restarted while the first measure (smoke, team-ab, identity, rule-runs) waited in the
+lock's queue; it was queued again.
 
 ## 2026-12-09: Round 68 E: friction tools, lead files and the waiting rule
 
@@ -424,35 +460,3 @@ counts the logs without the buff's holder too (a slight overcount, said in the c
 
 Problems: the first record was 224 KB a fight as objects; tuples and a cast table brought it to 60–110 KB. The test
 lock's queue was 70–80 min behind three premerges for each locked run.
-
-## 2026-12-08: Round 66 B: tests' reach, lint, premerge, edit.ts and measure
-
-**Goal.** Friction round 66, agent B (base 62742bc): twelve tooling points from round 64's and 65's reports and the
-backlog after round 64, behaviour-preserving.
-
-**Done.**
-- edit.ts: inside an `end` block or a created file's block a ``` fence's lines are text (an appended for-the-lead
-  proposal no longer edits CLAUDE.md); the default markers refuse a git conflict marker's shape, and `@@<` / `@@=` /
-  `@@>` blocks take any text (a merge's conflict region as the old text).
-- REGISTRY_CHECKS moved to scripts/registry-checks.ts (split-module.ts), so lint-changed.ts and test-inputs.ts no
-  longer import each other and lint-changed's imports are static. tests/measure-importers.test.ts is registered over
-  scripts/, and unregisteredScan names a test listing scripts/ as it did packages/.
-- test-inputs.ts: a changed declaration picks tests by its code uses (identifiers; a name other than a plain
-  lowercase word also in string literals), comments and prose left out: runstate.ts's `where` named 135 test files
-  (22 by the closure), now 3 (1). A name more than eight files use without importing it is "too common" and picks
-  only its importers. `--chain <test> <source>` gives the import path, and `--related` names a changed file every
-  test reaches: scripts/usage.ts reaches all 364 through vitest.shared.ts → setup-worktree.ts, a real import that
-  every test run evaluates, not the folder read whole.
-- stopForMain: premerge's and snapshots' main-moved decision per phase, one tested function. snapshots:update runs
-  premerge.ts `preflight` before it queues (its own outputs aside) and stops on a problem (`--no-preflight`).
-- split-tests.ts lists the lines citing the source by name with the registry tests naming the citing file, and warns
-  when the moved tests leave smoke's set. A REGISTRY_CHECKS entry may be `citedIn` a file: lint:changed runs the kit
-  assumptions index check for a changed test file docs/design/assumptions.md cites.
-- measure: `--enemy` takes every hold-out whatever its enemy, never reading one (enemyKeys; the lead's decision), and
-  the variant routing reasons are one function (variantRoute) the queue's estimate and the run both call.
-
-**Decisions.** The usage.ts reach is left: cutting it means setup-worktree.ts without its static usage.ts import, or a
-closure that tells an imported module from a script run (a spawned script runs its entry guard). Carried.
-
-**Proposals for the lead.** docs/for-the-lead/round-66-b.md (CLAUDE.md's citation of REGISTRY_CHECKS, `--enemy`, the
-edit.ts markers, snapshots' preflight, split-tests, lint:changed's named tests, `--chain`).

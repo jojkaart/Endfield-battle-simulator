@@ -22,12 +22,11 @@ import {
   type MacroNode,
   type RotationAction,
   type TimelineScenario,
-  type TimelineState,
-  landedHits,
-  withHits,
+  type TimelineState
 } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "../packages/cli/src/simulate.ts";
+import { cloneState } from "./helpers/state.ts";
 
 const data = loadGameData();
 const open = (name: string, seconds: number): Omit<TimelineScenario, "rotation"> => {
@@ -121,7 +120,7 @@ describe("the setup-aware value", () => {
       s = apply(a, s, { ...c.action, at: c.frame });
       const v = setupValue(a, table, s, 0.5);
       expect(setupValue(b, table, s, 0.5)).toBe(v);
-      expect(setupValue(a, table, withHits(structuredClone(s), landedHits(s)), 0.5)).toBe(v);
+      expect(setupValue(a, table, cloneState(s), 0.5)).toBe(v);
       expect(setupValue(a, table, s, 1)).toBeCloseTo(2 * v, 9);
       if (v > 0) nonzero++;
     }

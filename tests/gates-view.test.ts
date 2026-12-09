@@ -148,6 +148,19 @@ describe("time gates: the combo icons up at a press (combo-queue)", () => {
     const text = gatesView(data, [{ rows, windows: [] }], { operator: ["chr_0016_laevat"] });
     expect(text).toContain("order: 1 press(es) with another operator's icon up; 1 with an older one up (out of order oldest-first: combo-queue `queue`) (aaaa 13.33 before Arcane); 0 with a newer one up (out of order newest-first: `stack`)");
   });
+
+  // Round 68 (the round-67-world-hold report point 3): an operator with two combo skills read per skill.
+  it("splits the presses with their window open by pressing skill (--by skill), each with an older icon up by its class", () => {
+    const rows = [
+      row({ kind: "combo", skillId: "chr_0016_laevat_combo_skill", frame: 400, window: true, icons: { older: ["chr_0032_lizhiyan"], newer: [], why: ["cooldown"] } }),
+      row({ kind: "combo", skillId: "chr_0016_laevat_combo_skill", frame: 500, window: true, icons: { older: ["chr_0032_lizhiyan", "chr_0035_liino"], newer: [], why: ["slow-down", "other"] } }),
+      row({ kind: "combo", skillId: "chr_0016_laevat_combo_skill_b", frame: 900, window: true }),
+      row({ kind: "combo", skillId: "chr_0016_laevat_combo_skill_b", frame: 950, window: false, icons: { older: ["chr_0032_lizhiyan"], newer: [] } }),
+    ];
+    const text = gatesView(data, [{ rows, windows: [] }], { operator: ["chr_0016_laevat"], bySkill: true });
+    expect(text).toContain("  order by skill: combo_skill: 2 press(es), 2 with an older icon up (cooldown 1, other 1)\n  order by skill: combo_skill_b: 1 press(es), 0 with an older icon up");
+    expect(gatesView(data, [{ rows, windows: [] }], { operator: ["chr_0016_laevat"] })).not.toContain("order by skill");
+  });
 });
 
 describe("gates --openers (round 52, the round-50-signs report point 2)", () => {

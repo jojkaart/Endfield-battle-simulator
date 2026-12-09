@@ -9,7 +9,8 @@ import { exclusiveUntil, ownHitsLanded } from "./timing.ts";
 import { runTriggers } from "./actions.ts";
 import { castSkill } from "./casting.ts";
 import { schedule } from "./schedule.ts";
-import { engineReading } from "../assumptions.ts";
+import { engineReading, readingFrames } from "../assumptions.ts";
+import { EngineError } from "../errors.ts";
 import { FPS } from "../units.ts";
 import { reachClass } from "./reach.ts";
 
@@ -20,16 +21,13 @@ import { reachClass } from "./reach.ts";
  * The logs' pauses aren't one timer: inside a free stretch a full chain's next one starts a median 0.8 s later, but
  * many stretches have no attack at all; the one timer stands for both. The engine assumption `teammate-pause`
  * (packages/engine/src/assumptions.ts) switches it: 6s (this, the default), 6.5s (in-game test 101's share of free
- * time, 2026-11-16) or 3.5s (2026-10-28).
+ * time, 2026-11-16), 3.5s (2026-10-28), or any other value of its numeric range (`teammate-pause=5.2s`, round 68).
  */
 export const TEAMMATE_PAUSE_FRAMES = 6 * FPS;
-const TEST_101_PAUSE_FRAMES = 195;
-const OLD_PAUSE_FRAMES = 105;
 
-/** The teammates' pause under the scenario's reading of `teammate-pause`. */
+/** The teammates' pause under the scenario's reading of `teammate-pause`: its seconds (every reading is a number). */
 export function teammatePauseFrames(ctx: TimelineContext): number {
-  const r = engineReading(ctx.scenario, "teammate-pause");
-  return r === "3.5s" ? OLD_PAUSE_FRAMES : r === "6.5s" ? TEST_101_PAUSE_FRAMES : TEAMMATE_PAUSE_FRAMES;
+  return readingFrames("teammate-pause", engineReading(ctx.scenario, "teammate-pause")) ?? TEAMMATE_PAUSE_FRAMES;
 }
 
 /**
@@ -39,11 +37,10 @@ export function teammatePauseFrames(ctx: TimelineContext): number {
  * 2.5 s in for a melee teammate and 1.3 s for a ranged or far one, and many such stretches have none (round 67; with
  * the pause, fitted to the logs' steps per class after an own skill or a swap). At the fight's start the delay is
  * TEAMMATE_OPENING_FRAMES longer. Engine assumption `teammate-start`: `reach` (this, the default), `3.5s` (one delay
- * for every class, no longer opening) or `at-once` (none, the engine until round 67); the evidence in
- * docs/design/assumptions.md "teammate-start".
+ * for every class, no longer opening; any other value of its numeric range the same way, round 68) or `at-once`
+ * (none, the engine until round 67); the evidence in docs/design/assumptions.md "teammate-start".
  */
 export const TEAMMATE_START_FRAMES: Readonly<Record<"melee" | "ranged" | "far", number>> = { melee: 3.5 * FPS, ranged: 2 * FPS, far: 2 * FPS };
-const ONE_START_FRAMES = 3.5 * FPS;
 
 /**
  * The fight's start: a teammate's start delay is this much longer (frames). The logs' first step after the fight's
@@ -55,9 +52,11 @@ export const TEAMMATE_OPENING_FRAMES = 4 * FPS;
 /** An operator's start delay as a teammate under the scenario's reading of `teammate-start` (`opening`: the fight's start). */
 export function teammateStartFrames(ctx: TimelineContext, operator: string, opening = false): number {
   const r = engineReading(ctx.scenario, "teammate-start");
+  if (r === "reach") return TEAMMATE_START_FRAMES[reachClass(ctx.data, operator) ?? "melee"] + (opening ? TEAMMATE_OPENING_FRAMES : 0);
   if (r === "at-once") return 0;
-  if (r === "3.5s") return ONE_START_FRAMES;
-  return TEAMMATE_START_FRAMES[reachClass(ctx.data, operator) ?? "melee"] + (opening ? TEAMMATE_OPENING_FRAMES : 0);
+  const one = readingFrames("teammate-start", r);
+  if (one === undefined) throw new EngineError(`teammate-start: no reading ${r}`);
+  return one;
 }
 
 /** A teammate becoming free at `frame` (the fight's start at frame 0): its chain's first step after the start delay (teammateAttack). */

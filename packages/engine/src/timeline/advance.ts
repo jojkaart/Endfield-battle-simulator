@@ -9,7 +9,7 @@ import { expireStatus, nextTick, tickStatus } from "../status.ts";
 import type { Cast, PendingEnemyAction, Scheduled, TimelineContext, TimelineState } from "./state.ts";
 import { DIVE, DODGE } from "./rules.ts";
 import { panelAt, timingOf } from "./context.ts";
-import { shiftOperator, slowDown } from "./clock.ts";
+import { holdWorld, pauseHold, shiftOperator, slowDown } from "./clock.ts";
 import { gainEnergy, gainSp, levelRevivalAnswer, rebaseCooldowns, refillPoise, reviveTeam, spAt } from "./resources.ts";
 import { enrageCast } from "./stagerules.ts";
 import { actionFrame, counters } from "./timing.ts";
@@ -154,6 +154,25 @@ export function nextEventAfter(st: TimelineState, frame: number): number | null 
   return next;
 }
 
+/**
+ * Runs everything due up to (and including) a frame, in order (advanceFrom), and the scenario's clock holds after the
+ * state's frame and by `frame` (TimelineScenario.clockHolds), each after what is due at its frame: a state has
+ * applied every hold up to its own frame, so a press at a hold's frame starts on the held clocks, as the log replay's
+ * steps rank a pause before a cast (packages/logs replaysteps.ts stepRank).
+ */
+function advanceHeld(ctx: TimelineContext, state: TimelineState, frame: number): TimelineState {
+  const holds = ctx.scenario.clockHolds;
+  if (!holds) return advanceFrom(ctx, state, frame);
+  let st = state;
+  for (const h of holds) {
+    if (h.frame <= state.frame) continue;
+    if (h.frame > frame) break;
+    if (st.frame < h.frame) st = advanceFrom(ctx, st, h.frame);
+    st = h.clocks === "all" ? pauseHold(ctx, st, h.frame, h.frames) : holdWorld(st, h.frame, h.frames);
+  }
+  return advanceFrom(ctx, st, frame);
+}
+
 /** Runs everything due up to (and including) a frame, in order (nextDue). */
 function advanceFrom(ctx: TimelineContext, state: TimelineState, frame: number): TimelineState {
   if (frame < state.frame) throw new EngineError(`can't go back from frame ${state.frame} to ${frame}`);
@@ -274,14 +293,14 @@ function runScheduled(ctx: TimelineContext, st: TimelineState, x: Scheduled): Ti
 // makes (TimelineContext.advanceMemo), not in the module: other contexts
 // and other callers never see it.
 
-/** Processes every pending hit, status tick and buff expiry up to (and including) a frame, in frame order (advanceFrom; memoised with a context from `memoised`). */
+/** Processes every pending hit, status tick and buff expiry up to (and including) a frame, in frame order, and the scenario's clock holds (advanceHeld; memoised with a context from `memoised`). */
 export function advance(ctx: TimelineContext, state: TimelineState, frame: number): TimelineState {
   const memo = ctx.advanceMemo;
-  if (!memo) return advanceFrom(ctx, state, frame);
+  if (!memo) return advanceHeld(ctx, state, frame);
   let byFrame = memo.get(state);
   if (!byFrame) memo.set(state, (byFrame = new Map()));
   let r = byFrame.get(frame);
-  if (!r) byFrame.set(frame, (r = advanceFrom(ctx, state, frame)));
+  if (!r) byFrame.set(frame, (r = advanceHeld(ctx, state, frame)));
   return r;
 }
 
