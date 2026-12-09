@@ -653,7 +653,18 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   made while it waits needs no requeue (round 66, the round-65-unaided
   report point 1: three requeues, an hour of queue each, on the belief
   that it kept its queue-time code); under with-lock it takes no ticket
-  of its own.
+  of its own, and it ends with `EFSIM-DONE zmdlogs-<view> pass|fail` on
+  stderr (round 68, the round-67-world-hold report point 6), which
+  `runstate.ts wait <file> zmdlogs-<view>` waits on. Every command under
+  the lock is spawned only when its turn comes (testlock.ts
+  runLockedAsync), with-lock's too unless `--at` fixed it. To try the
+  lock's behaviour (a lock point checked at the base, as the friction
+  process asks) without queueing behind every worktree's real jobs,
+  `EFSIM_TEST_LOCK_FILE=<absolute file>` before the command makes a
+  private lock and queue beside that file (round 68, the round-66-lock
+  report point 2: found only by reading testlock.ts):
+  `EFSIM_TEST_LOCK_FILE=<abs>/scratch/lk node scripts/with-lock.ts
+  --status` prints "test lock: free; 0 ticket(s)".
 - **Limits** (round 5: runs killed in the queue before doing any work):
   the Bash tool's background limit starts with the command, so the queue's
   wait counts. Start every locked job (measure, smoke, snapshots, team-ab,

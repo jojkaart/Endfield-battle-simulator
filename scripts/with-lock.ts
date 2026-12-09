@@ -12,10 +12,15 @@
 // for all of it (a warning says so; --batch silences it when that is really meant). Never wrap it in `timeout`: the
 // queue's wait counts against the limit; run it in the Bash tool's background mode with its own limit.
 //
-// The command reads the code when its turn comes, not when it was queued: a plain command runs in this working tree as
-// it is then (a line at queue time says so when a wait is expected). --at fixes the code at queue time instead (round
+// The command reads the code when its turn comes, not when it was queued: it is spawned only then (testlock.ts
+// runLockedAsync), so a plain command runs in this working tree as it is then (a line at queue time says so when a wait
+// is expected). --at fixes the code at queue time instead (round
 // 58, the round-57-test-time report point 1 and the round-57-speed report point 1: whole-suite A/Bs and a speed
 // change's base side read edits made while they waited, 40 and 90 minutes of queue lost).
+//
+// A private queue to try the lock's behaviour on (round 68, the round-66-lock report point 2): EFSIM_TEST_LOCK_FILE=
+// <absolute file> before the command (`EFSIM_TEST_LOCK_FILE=<abs>/scratch/lk node scripts/with-lock.ts --status`: "test
+// lock: free; 0 ticket(s)"), a lock of its own beside that file, no other worktree's ticket in it.
 //
 // Usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--expect <min>] [--exclusive] [--name <job>] [--batch] [--at <ref>|worktree [--patch <diff>]… [--set <file>:<CONST>=<value>]… [--keep]] <command> [args…]
 //          e.g. node scripts/with-lock.ts --name rules-a node packages/cli/src/main.ts rules examples/x.scenario.json x.rules.json

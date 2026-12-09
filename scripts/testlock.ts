@@ -47,6 +47,16 @@
 // While waiting, a heartbeat line on stderr every HEARTBEAT_MS says who holds the lock and for how long, how many are
 // ahead and the estimated wait (from the durations of earlier runs of the same jobs: <lock>.history.jsonl).
 //
+// The command under the lock is spawned only when its turn comes (runLockedAsync, and holdLock's callers run theirs
+// after it returns), so it loads its code then, not at queue time: a zmdlogs view's run under the lock is the CLI
+// started again by this module (packages/cli/src/viewlock.ts lockedRerun), with-lock's command the same (its --at
+// fixes the code at queue time instead). Round 68 (the round-66-lock report point 2: a lock point was checked at the
+// base by a private queue found only by reading this file): EFSIM_TEST_LOCK_FILE=<absolute file> is a private lock and
+// queue (its tickets, flocks and history beside that file), for trying the lock's behaviour without queueing behind
+// every worktree's real jobs: `EFSIM_TEST_LOCK_FILE=<abs>/scratch/lk node scripts/with-lock.ts --status` prints "test
+// lock: free; 0 ticket(s)", and the same variable on a with-lock, measure or view command queues it there
+// (tests/testlock-hold.test.ts's own queue).
+//
 // A command run under the lock gets EFSIM_TEST_LOCK_HELD=1, so a nested one (with-lock around snapshots.ts) doesn't
 // wait for itself. EFSIM_NO_TEST_LOCK=1 skips the lock; without flock there is none. The flock itself stays (taken by
 // the head only), so a worktree on older scripts still excludes and is excluded. With a `done` name, a run killed by a
