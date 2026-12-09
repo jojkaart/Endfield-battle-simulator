@@ -292,7 +292,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   queues); `--keep-output <dir>` keeps each run's output
   (`<name>-<k>.log`), a stderr line marks each run's start and end, and
   it ends `EFSIM-DONE bench pass|fail|killed`. Its ticket expects runs ×
-  the sum of its commands' recorded runs (testlock.ts commandMs: `npx
+  the sum of its commands' recorded runs (lockqueue.ts commandMs: `npx
   vitest run` the suites' medians), 10 min a run for a command never
   recorded, said at queue time, `--expect <min>` declaring another (round
   66, the round-65-speed report point 1 and the round-65-test-time report
@@ -610,7 +610,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   scoring tickets of a few minutes each spent most of their time behind
   premerges and half-hour suites): a `with-lock --kind single` job of one
   thread expected under 10 minutes (its `--expect <min>`, else the median
-  of its label's recorded runs; testlock.ts `singleLane`) runs as a short
+  of its label's recorded runs; lockqueue.ts `singleLane`) runs as a short
   job, in the side lane beside a long job; a first run with no record, a
   longer one or one of several threads stays a single job. Short jobs
   take turns in the side lane, so a batch of such jobs queued at once
