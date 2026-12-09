@@ -90,6 +90,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
 import { profileFiles, readProfile, summarize, type ProfileSummary } from "./profile.ts";
 import { touching } from "./runstate.ts";
 import { printHelp } from "./usage.ts";
@@ -412,7 +413,7 @@ export const familiesOf = (file: string) => Object.entries(FAMILIES).filter(([, 
 
 /** The last `n` commits of `ref`: hash, whole message, files changed (hold-out paths never listed: the pathspec excludes them). */
 function history(ref: string, n: number): { commit: string; message: string; files: string[] }[] {
-  const r = spawnSync("git", ["log", ref, `-n${n}`, "--name-only", "--format=%x00%h%x01%B%x01", "--", ".", ":!fixtures/holdout"], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20 });
+  const r = spawnSync("git", ["log", ref, `-n${n}`, "--name-only", "--format=%x00%h%x01%B%x01", "--", ".", ...HOLDOUT_PATHSPECS], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20 });
   if (r.status !== 0) throw new Error(`git log ${ref}: ${r.stderr.trim()}`);
   return r.stdout
     .split("\0")
