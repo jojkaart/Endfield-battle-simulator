@@ -29,7 +29,7 @@ import { loggedEnemyHp, withCastBeforeLog } from "./replayrun.ts";
 import { enemyAwaySpans, engineCheck, killGaps, KILL_EDGE_MS, landingCheckValue, openingAway } from "./enginecheck.ts";
 import { frameOf } from "./castassembly.ts";
 import { BIAS_KINDS, biasKindOf, type BiasKind } from "./bias.ts";
-import { logClockHolds, type LogClockHold } from "./replaysteps.ts";
+import { logClockHolds, loggedRecoveries, type LogClockHold } from "./replaysteps.ts";
 import { openerWords, stretchAt } from "./windowhistory.ts";
 import { landedHits } from "@efsim/engine/core";
 
@@ -260,7 +260,8 @@ export interface UnaidedGateCount {
  * The unaided simulation's scenario for a fixture (no rotation: unaidedRun presses step by step): the fixture's team and
  * enemy, the log's length, expected crits (rolled where a crit-triggered effect is in the team: simulationCritMode), teammates' own attacks, the stage's start energy and team SP, the enemy's
  * HP and the stretches it was away as the log shows them (the replay's readings: enemy-hp, enemy-away, kill-gaps,
- * fight-opening), a revival's refill at the log's life's end (stage.ts fixtureRevivals, as a simulation's enemy action).
+ * fight-opening), a revival's refill at the log's life's end (stage.ts fixtureRevivals, as a simulation's enemy action),
+ * and the enemy's own Stagger refills the log shows (as enemy actions `recover`).
  */
 export function unaidedScenario(data: GameData, fx: LogFixture, controlled: string | undefined, assume?: Readonly<Record<string, string>>): TimelineScenario {
   data = fixtureData(data, fx);
@@ -275,6 +276,16 @@ export function unaidedScenario(data: GameData, fx: LogFixture, controlled: stri
     : [];
   const enemyAway = [...(opening ? [opening] : []), ...enemyAwaySpans(fx, readingOf(assume, "enemy-away")), ...kills];
   const revivals = fixtureRevivals(data, fx);
+  // The enemy's own refills of its Stagger bar where the log shows the bar back to full with no Stagger before it
+  // (replaysteps.ts loggedRecoveries, the previous logged bar above 0: a Stagger's end refills it on its own): a boss's
+  // phase move (Rodin's changemodel, Rhodagn's), which its AI times, as revivals are (round 69 D: 1a77's Rodin refilled
+  // at 35.9 s, so the log's one Stagger came at 80 s where the unaided run's came at 59 s and opened Akekuri's windows
+  // there). 37 over the development fights against one target.
+  const shown = fx.hits.filter((h) => h.poise !== undefined).sort((a, b) => a.t - b.t);
+  const recovers = [...new Set(loggedRecoveries(fx).filter((t) => {
+    const prev = shown.filter((h) => h.t < t).at(-1);
+    return prev?.poise !== undefined && prev.poise.bar > 0.5;
+  }).map((t) => Math.max(0, frameOf(t) - 1)))];
   const sp = fixtureStageSp(data, fx);
   const energy = fixtureStartEnergy(data, fx);
   const scenario: TimelineScenario = {
@@ -286,7 +297,7 @@ export function unaidedScenario(data: GameData, fx: LogFixture, controlled: stri
     ...(controlled ? { controlled } : {}),
     ...(enemyHp?.length ? { enemyHp } : {}),
     ...(enemyAway.length ? { enemyAway } : {}),
-    ...(revivals.length ? { enemyActions: [{ kind: "revival" as const, at: revivals.map((r) => frameOf(r.lifeEnd)) }] } : {}),
+    ...(revivals.length || recovers.length ? { enemyActions: [...(revivals.length ? [{ kind: "revival" as const, at: revivals.map((r) => frameOf(r.lifeEnd)) }] : []), ...(recovers.length ? [{ kind: "recover" as const, at: recovers }] : [])] } : {}),
     ...(sp ? { stageSp: sp } : {}),
     ...(energy ? { startEnergy: energy } : {}),
   };
