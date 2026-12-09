@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-09: Round 69 A: cast locks, a chain step's chain goes on through its action](2026-12-09-11-round-69-a-cast-locks-a-chain-step-s-chain-goes-on-through.md)
 - [2026-12-09: Round 69 agent C: the fire chains in the unaided simulation](2026-12-09-09-round-69-agent-c-the-fire-chains-in-the-unaided-simulation.md)
 - [2026-12-09: Round 68: friction improvements](2026-12-09-08-round-68-friction-improvements.md)
 - [2026-12-09: Round 68 A: the unaided simulation and its log rules](2026-12-09-07-round-68-a-the-unaided-simulation-and-its-log-rules.md)

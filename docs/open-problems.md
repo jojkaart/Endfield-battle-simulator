@@ -284,11 +284,63 @@ within ±2.3% for every operator (measure's kept bias records at
    check's replay (`zmdlogs resources --all --kept-from 81f32e6`). The
    same kits grant the energy; the presses and hits the simulation
    dropped or delayed don't.
-5. **Cast locks: mostly drift after another hold and the placement's
-   grain.** The 2731 lock holds follow an earlier hold (a chain step
-   behind a held step) or a logged step the windows don't allow: 5082's
-   Yvonne attack3 → attack4 9 frames apart in the log, her attack3's
-   window for attack4 opening at its frame 20.
+5. **Cast locks: the chain's length fixed (round 69, agent A); the rest
+   the log's dashes and the placement's grain.** Split by
+   `node scripts/probes/timing/lock-roots.ts --from <ref>` into roots
+   (the operator's previous press on its logged frame ±2, this one
+   judged from its own) and drift: at d099c54 2807 holds (2098 s), 769
+   roots (565 s), 2038 drift (1533 s). The largest root kind, a logged
+   next step past its step's chain window (120 roots, 153 s; with the
+   holds behind them 572, 515 s), was the engine's: the chain ended with
+   the window, where the logs go on with the next step while the step's
+   action runs (`--chains`: past the window, inside the action, 448 the
+   next step against 68 a chain head; after it 5 against 12). **Fixed:**
+   timing.ts chainAfter keeps the chain to the step's durationFrames
+   (a step whose timing picks between two next steps keeps its window),
+   a chain head named past the window still starts then
+   (ChainStep.windowEnd, the reset the engine had before), and the
+   unaided run drops the chain for a logged chain head (unaided.ts
+   withChainReset: the dash the log doesn't record). At c70d842: 2001
+   holds (1105 s), 777 roots (327 s), 1224 drift (778 s); the unaided
+   total's mean −23.8% → −22.9% (mean |·| 25.6% → 24.9%), Si −23.9 →
+   −22.0%, Typhoeus −27.4 → −25.4%, Arcane −6.6 → −7.0%, Laevatain
+   −22.8 → −23.4%; the scoreboard neutral (development 2 better, 2
+   worse; the hold-outs 1 mixed, closer); team-ab: every team's own
+   fight the same; Ember Guard's rotation 0.4% lower (an attack1 named
+   after a skill that keeps the chain waits for it). **What is left**
+   (c70d842's roots, own seconds): a chain step before its window opens
+   440 (75 s; with their runs 265 s): 1–3 frames each (Typhoeus attack2
+   → attack3 logged 11 frames, the window at 12; Arcane attack2 → attack3
+   13 against 14), but Zhuang Fangyi's attack3 → attack4 logged 3 frames
+   apart (39, 28 s): her attack4 shares attack2's key
+   (chr_0030_zhuangfy_attack2_abilityrange), the placement's; the same
+   step again 35 (57 s; Arcane's attack4 → attack4 9, 25 s: 16 hits a
+   cast in 207f, 4a64, 6a02, 79cc, 9555, 9c6e, a7a7, 94e2, two casts
+   placed from one), the logs' X → X 110 times (Typhoeus's attack4 three
+   times in 2.7 s at 00ae 79 s, the first two cut before their volleys:
+   a dash, [test 133](in-game-tests.md#test-133)); a chain step after a
+   battle skill or combo 47 (68 s), mostly Si's attack4 → skill → attack4
+   (12 of 14 where the skill came before attack4's window: the same
+   dash); Arcane's ultimate → combo logged 32 frames apart in five
+   fights against the ultimate's window at 48: the combo placed from
+   buff_chr_0032_lizhiyan_combo_skill_seal_total, which lands with the
+   ultimate's first hit (b7b3 7.15 s), so the placement's, not a window.
+   **Ruled out:** the chain steps' windows as compiled (each
+   AllowNextSkillAction range as the data has it; a logged next step
+   beats its window by more than 3 frames in at most 12 of a pair's
+   presses, Zhuang Fangyi's shared key aside: at c70d842, Si attack1 → attack2 8 of 132, Arcane attack4 → attack5 12
+   of 123); a skill that keeps the chain keeping it longer than
+   exclusive + 30 frames (past it, inside the skill's action, 13 the
+   next step against 12 not: no rule the logs show). **Still
+   possible:** attack 1 after the final strike comes 4–19 frames before
+   the final strike's window and uncuttable end in many fights
+   (Wulfgard 36 of 42, Typhoeus 24 of 86, Perlica's attack4 → attack1
+   20 of 33, Arcane 17 of 95; few seconds, "a basic held by a basic's
+   lock" 61 roots, 12 s), spread like a player's timing: a dash
+   cancelling the recovery, as test 133 asks of a step; the attacker's
+   own hit-stop (HitStopAction on the attacker, unmodelled; 1–5 frame
+   overruns); the 1-frame grain of the placement against a window's
+   first frame.
 6. **Teammates' own attacks: fixed in round 67**
    (docs/journal/2026-12-09-02-round-67-teammates-own-attacks.md; engine
    assumptions teammate-start and teammate-pause, docs/design/assumptions.md).

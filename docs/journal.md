@@ -4,9 +4,48 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 365 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 366 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-09: Round 69 A: cast locks, a chain step's chain goes on through its action
+
+**Goal.** The unaided simulation's cast-lock holds (docs/open-problems.md "The unaided simulation of the logs",
+point 5): count the roots against the drift, find each root kind's cause, fix what the logs prove (Typhoeus first,
+then Arcane and Si).
+
+**Done.**
+- scripts/probes/timing/lock-roots.ts: the lock holds split into roots (the previous press on its logged frame ±2,
+  this one judged from its own) and drift, the roots by kind, every hold by its run's root, per operator and per
+  skill pair with the log's gap; `--chains` the evidence below. At d099c54: 2807 holds (2098 s), 769 roots (565 s).
+- The largest root kind was the engine's: a logged next step past its step's chain window (120 roots, 153 s; 572
+  holds, 515 s with their runs). timing.ts chainAfter ended the chain with the window; the logs go on with the next
+  step while the step's action runs (past the window, inside the action, 448 the next step against 68 a chain head;
+  after the action 5 against 12). The chain now lasts to the step's durationFrames (a step whose timing picks
+  between two next steps keeps its window), commit e2d34a9.
+- That made a named chain head wait for the action's end: three examples stopped and ink-melt's rules lost 4.1% in
+  team-ab. ChainStep.windowEnd (c70d842) keeps the window's end: an attack input until `until` is the step, a chain
+  head named past the window starts then, the reset the engine had before. team-ab: every team's own fight the same
+  as at d099c54; Ember Guard's rotation −0.4% (an attack1 named after a skill that now keeps the chain).
+- unaided.ts withChainReset: a logged chain press whose way starts at a chain head drops the operator's chain first
+  (the dash no log records); without it, the first version took the 8-fight sample's mean −20.6% → −30.7%.
+- Results at c70d842: 2001 holds (1105 s), 777 roots (327 s); the unaided total's mean −23.8% → −22.9% (mean |·|
+  25.6% → 24.9%), Si −23.9 → −22.0%, Typhoeus −27.4 → −25.4%, Arcane −6.6 → −7.0%; the scoreboard neutral
+  (development 87.3% plain and 0.8% |damage error| unchanged, 2 better and 2 worse by one hit; the hold-outs
+  unchanged in aggregate, one mixed and closer).
+- In-game test 133: which step a dash leaves the chain at (the logs repeat a step 110 times, Typhoeus's attack4
+  three times in 2.7 s in 00ae).
+
+**Not fixed, and why.** The rest is the log's: Zhuang Fangyi's attack4 shares attack2's key (logged 3 frames after
+attack3); Arcane's doubled attack4 casts (16 hits a cast in eight fights); Si's attack4 → skill → attack4 (12 of 14
+with the skill before attack4's window: a dash); Arcane's ultimate → combo 32 frames apart, the combo placed from a
+seal buff that lands with the ultimate's first hit; chain steps 1–3 frames before their windows (the placement's
+grain). Attack 1 after a final strike 4–19 frames before its window in many fights (Wulfgard 36 of 42) is a
+player's timing spread, likely a dash: left with test 133. Extending a chain-keeping skill's keep to its action
+(13 kept against 12 not past exclusive + 30) has no rule the logs show.
+
+**Files outside the brief's list:** state.ts (the new ChainStep field) and clock.ts shiftOperator (shifts it), both
+the field's own; unaided.ts withChainReset is one new function, committed alone with the timing change.
 
 ## 2026-12-09: Round 69 agent C: the fire chains in the unaided simulation
 
@@ -404,40 +443,3 @@ her stance enters it, Arcane's Gloompurge Arcana becomes her array); a three-fig
 
 No kit or engine file changed, so no smoke or team-ab; no in-game test (nothing here only the game can answer).
 For the lead: docs/for-the-lead/round-67-c.md (the unaided entry in CLAUDE.md's diagnosis views).
-
-## 2026-12-08: Round 67 A: the log's holds in the unaided simulation
-
-**Goal:** round 65's unaided simulation (docs/open-problems.md "The unaided simulation of the logs, round 65", point
-2): is the hold the log check reads in 2ca3 (Typhoeus's ultimate at 16.17 s spanning 7.23 s of log time for 2.31 s
-of world time) a world hold a simulation must model, or the log's own? Isolate what the check's holds explain of the
-simulation's error, classify them, fix what can be proven.
-
-**Done:**
-- `zmdlogs unaided --holds none|pauses|hidden[,…]` (unaided.ts `holds`, stepTo, unaidedHolds, unaidedHoldsLines):
-  the run applies the log's clock holds at their logged frames on its own path; by default the fixture's whole-game
-  pauses (engine pauseHold), with `hidden` also the check's hidden holds (BuffReplay.hiddenHolds, engine holdWorld);
-  several values run every fight under each with one replay, the per-operator means side by side.
-  tests/unaided.test.ts on 2ca3; docs/design/tests.md "The unaided simulation of the logs".
-- 2ca3's hold is its fixture's pause (19.00 s, 3.64 s, found in round 29), which round 65's run didn't apply: 2ca3
-  −67.9% → +0.6%, Typhoeus there −86.9% → −2.6% (her idle hover ends on her own clock: only a pause holds it).
-- Over the 94 fights against one target: the total's mean −35.0% (none) → −34.3% (pauses) → −33.5% (hidden holds
-  too, 266.8 s over 87 fights); per operator the hidden holds move at most a few points, in small samples
-  (Endministrator 3 fights +9.6, Kay +3.6 beyond its pause's +1.9, Mi Fu +4.5), Typhoeus −0.3.
-- The engine's ultimate stops run on time against the clocks across them (`zmdlogs clocks --all --fit`: 112 cast
-  clocks with an ultimate inside, share of the held time −0.003×); the hidden holds fit no constant per ultimate
-  (round 34's "The buff clock"); they read as perfect dodges (test 111). No engine or kit change.
-- Typhoeus's remaining −44.7%: her floating combo (it resets her aerial shots and keeps her hovering) dropped in 20
-  of 36 presses, 11 by the icon queue, then her floating attacks go as ground ones. Under combo-queue `free` her mean
-  is −24.2%; with only the controlled operator's own combo outside the queue −31.8% (held back,
-  docs/tried/2026-12-08-controlled-combo-unqueued.diff: timing.ts was agent C's, and only the game can say). The
-  check's gate rows press 13 of her 36 floating combos with an older icon up (3 of 34 ground ones; 241 of 1640 over
-  every operator): in-game test 131, ready.
-
-**Decisions:** pauses by default in the unaided run: a pause is the player's or the export's, never a mechanism, and
-the logged presses after one are on the paused clock (a measure fix, not a simulation reading). The hidden holds only
-on request: a simulation makes none (perfect dodges only with `--dodge`). The scoreboard can't move (unaided.ts isn't
-read by the check); no measure, smoke or team-ab was needed for it.
-
-**Dead ends:** none measured on the scoreboard. The judge's look-ahead (earliestStart) doesn't see a hold past the
-state's frame (a hold only lengthens the world's timers, so a start found stays open); a non-chain press applies the
-holds up to its frame first.

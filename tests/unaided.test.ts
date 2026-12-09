@@ -29,7 +29,9 @@ describe("unaidedRun", () => {
     const f = devFixture("5082");
     const ult = (r: UnaidedRun) => r.presses.find((p) => p.skillId === "chr_0017_yvonne_ultimate_skill") as UnaidedPress;
     const topped = ult(unaidedRun(data, "5082", { ...f }));
-    expect(topped.start).toBe(topped.logged);
+    // Made, at its logged frame or a few frames after (round 69: her attack3 just before it drifts 3 frames now).
+    expect(topped.start).toBeGreaterThanOrEqual(topped.logged);
+    expect((topped.start as number) - topped.logged).toBeLessThan(10);
     expect(topped.gate).toBe("energy");
     expect(topped.short).toBeGreaterThan(50);
     const strict = ult(unaidedRun(data, "5082", { ...f }, { topUp: false }));

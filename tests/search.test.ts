@@ -285,11 +285,16 @@ describe("rotation search with random outcomes", () => {
  * longer counts for what's soonest) gave 247,209.285, a rotation of more choices that the beam of 6 kept less of;
  * keeping one state per family (prune: the swapped variants of one state filled half the beam) 269,470.931, which
  * by chance is the old key's total; the key's dead deadlines on their own move neither. 2026-11-12, SP regen through
- * time stops and a 0.5 s pause: 269,663.155.
+ * time stops and a 0.5 s pause: 269,663.155. 2026-12-09 (round 69), a chain step's chain going on through its action
+ * (timing.ts chainAfter): 268,625.145.
  */
-const DUO_TOTAL_UNVALUED = 269663.1553;
-/** 2026-11-14, ranked with the resources' worth (resourceValue, the default since): 269,663.155 → 269,201.817 (−0.2%); unvalued as before. */
-const DUO_TOTAL = 269201.8172;
+const DUO_TOTAL_UNVALUED = 268625.1445;
+/**
+ * 2026-11-14, ranked with the resources' worth (resourceValue, the default since): 269,663.155 → 269,201.817 (−0.2%);
+ * unvalued as before. 2026-12-09 (round 69), a chain step's chain going on through its action (timing.ts chainAfter):
+ * 268,163.806 (−0.4%), the beam keeping other states; unvalued 268,625.145.
+ */
+const DUO_TOTAL = 268163.8063;
 /**
  * The same search without swaps, the default since 2026-10-25 (the owner doesn't swap in battle): the controlled
  * operator does every basic attack, the teammate casts its skills. Lower than with swaps (the swaps let both chains

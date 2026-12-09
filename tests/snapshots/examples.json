@@ -146,17 +146,17 @@
   ]
  },
  "ember-guard.scenario.json": {
-  "total": 112007.308,
+  "total": 111553.177,
   "hits": 22,
   "casts": 18,
   "perOperator": {
-   "chr_0009_azrila": 96094.531,
+   "chr_0009_azrila": 95640.399,
    "chr_0020_meurs": 15912.777
   },
-  "digest": "33fee32e91a3",
+  "digest": "5933d3014850",
   "windows": [
    "58d227872adb",
-   "260a1723c043"
+   "f59580d2b4b9"
   ]
  },
  "endministrator-crystals.scenario.json": {

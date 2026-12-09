@@ -948,6 +948,12 @@ export interface ChainStep {
   readonly skill: string;
   readonly from: number;
   readonly until: number;
+  /**
+   * Its window's last frame where the chain goes on past it, through the step's action (timing.ts chainAfter, round
+   * 69): an attack input until `until` is this step, but a basic named that isn't a chain step (a chain head) waits only
+   * for this frame, then starts as a reset (timing.ts actionGate).
+   */
+  readonly windowEnd?: number;
 }
 
 export type Stacks = TimelineState["stacks"];

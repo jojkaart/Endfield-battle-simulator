@@ -84,7 +84,8 @@ suggestions.
 | 18 | [123](#test-123) a boss rush's starting SP | anyone, in any boss rush | the log records no SP | `123: three segments at the start` |
 | 19 | [130](#test-130) Laevatain's combo at 4 Melting Flame: Scorching Heart again? | Laevatain and a Heat teammate (Wulfgard) | the logs disagree (c83c restarts it, 458b doesn't); the stack isn't listed | `130: restarts in Twilight, not outside` |
 | 20 | [132](#test-132) Liino as a teammate: does she basic-attack on her own? | Liino, on a dummy | the logs show it rarely (50 steps in 610 s, none in 19 of 28 fights), not why | `132: never while idle / only while I attack / after her stance` |
-| 21 | [135](#test-135) Laevatain's Twilight: does the battle-skill icon turn back before her sword attacks end? | Laevatain, on a dummy, a stopwatch | the log lists neither Twilight nor the button; four logged plain battle skills come before enhanced attacks, seven enhanced ones come later than 15 s | `135: icon back at 15 s, sword attacks to 20 s` |
+| 21 | [133](#test-133) a dash in the middle of a basic attack: which step comes next? | anyone (Si, Typhoeus or Laevatain best), on a dummy | dashes aren't logged; the logs repeat a step 110 times, not why | `133: early dash the same step, late dash the next, idle attack 1` |
+| 22 | [135](#test-135) Laevatain's Twilight: does the battle-skill icon turn back before her sword attacks end? | Laevatain, on a dummy, a stopwatch | the log lists neither Twilight nor the button; four logged plain battle skills come before enhanced attacks, seven enhanced ones come later than 15 s | `135: icon back at 15 s, sword attacks to 20 s` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -3701,6 +3702,24 @@ nonstop. (c) Cast Liino's battle skill (her Vocalist Stance) from the controlled
 she basic-attacks once her stance ends.
 **Predictions:** the engine: she attacks in all three, a chain about every 8 s. The logs: rarely or never.
 **Reply, e.g.:** `132: never` / `132: only while I attack` / `132: after her stance, not before` / `132: like the others`.
+
+### <a id="test-133"></a>133. A dash in the middle of a basic attack: which step comes next? (ready, anyone; every operator's basic chain, lower priority: the engine plays no dash)
+
+**Why:** round 69 found that the basic attack chain goes on while a step's action runs, not only during the short
+moment the next step may cut in (the logs: after that moment, while the step still ran, the next step 448 times and
+attack 1 68 times). But the logs also show the same step twice in a row 110 times (23 of them pressed before the
+step's moment for the next one, 37 inside it, 48 after it while it ran): Typhoeus's attack 4 three
+times in 2.7 s in 00ae (79 s), the first two cut before their volleys. A dash would explain both, but the log
+records no dash, so the logs can't say which step a dash leaves the chain at (docs/open-problems.md "The unaided
+simulation of the logs", point 5).
+**How:** on a dummy, with one operator (Si, Typhoeus or Laevatain best: their attack 4 is easy to tell from attack
+5). (a) Attack 1, 2, 3, then dash at once, as early in attack 3 as you can, and press attack: attack 3 again, attack
+4, or attack 1? (b) The same, but dash late in attack 3, after its swing but before your operator stands idle. (c)
+The same, but wait until your operator stands idle, then press attack.
+**Predictions:** the logs: (a) attack 3 again, (b) attack 4, (c) attack 1. The engine now: it plays no dash; the next
+attack is attack 4 until attack 3's action ends, then attack 1.
+**Reply, e.g.:** `133: early dash the same step, late dash the next, idle attack 1` / `133: a dash always resets to
+attack 1`.
 
 ### <a id="test-135"></a>135. Laevatain's Twilight: does the battle-skill icon turn back before her sword attacks end? (ready, if you have Laevatain; lower priority: not in the owner's teams)
 

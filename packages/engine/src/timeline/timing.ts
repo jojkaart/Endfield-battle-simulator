@@ -214,9 +214,10 @@ function actionGate(ctx: TimelineContext, st: TimelineState, operator: string, s
       if (!open) return { error: `${skillId}: the chain's window for it closes at frame ${Math.max(...own.map((c) => c.until))}` };
       frame = Math.max(frame, open.from);
     } else {
-      // An attack input in one of the chain's windows becomes that window's step.
-      const inWindow = steps.find((c) => c.skill !== skillId && c.from <= frame && frame <= c.until);
-      if (inWindow) return actionGate(ctx, st, operator, skillId, inWindow.until + 1, mapped);
+      // An attack input in one of the chain's windows becomes that window's step: a chain head waits for the window's
+      // end, not for the chain's (ChainStep.windowEnd).
+      const inWindow = steps.find((c) => c.skill !== skillId && c.from <= frame && frame <= (c.windowEnd ?? c.until));
+      if (inWindow) return actionGate(ctx, st, operator, skillId, (inWindow.windowEnd ?? inWindow.until) + 1, mapped);
     }
   }
   return { frame };
@@ -239,14 +240,22 @@ export function chainAfter(ctx: TimelineContext, st: TimelineState, operator: st
   const { [operator]: prev, ...rest } = st.chainNext;
   if (skill.kind === "basic" && t.specification === 1) {
     const kit = ctx.kits.get(operator);
-    const steps: ChainStep[] = [];
+    const found: ChainStep[] = [];
     t.windows.forEach((w, i) => {
       if (w.conditional && !openWindows.includes(i)) return;
       // Only a chain step (attack2…) continues the chain; a window listing the skill itself or another chain head doesn't;
       // with an input mapping (ComboCacheAction), only a step it maps the attack input to.
       const step = w.skills.find((id) => kit?.skills.some((s) => s.skillId === id && s.kind === "basic" && s.chainStep) && (!t.inputMap || t.inputMap.includes(id)));
-      if (step) steps.push({ skill: step, from: at(w.from), until: at(w.to) });
+      if (step) found.push({ skill: step, from: at(w.from), until: at(w.to) });
     });
+    // The chain goes on while the step's action runs, not only inside its window (round 69): the window is the earliest
+    // the next step may start (it cuts the step there); past it the next attack input is still the next step, which then
+    // starts once the step's uncuttable frames are over. The development logs: of the logged basic presses after their
+    // step's window had ended, 448 were the next step and 68 a chain head (a dash's reset, which no log records) while
+    // the step's action ran, 5 the next step and 12 a chain head after it ended (scripts/probes/timing/lock-roots.ts
+    // --chains). A step whose timing picks between two next steps (a later window listing another one) keeps its window.
+    // A chain head named past the window still starts then (ChainStep.windowEnd: the reset the engine had before).
+    const steps = found.map((c, i) => (found.slice(i + 1).some((d) => d.skill !== c.skill) || at(t.durationFrames) <= c.until ? c : { ...c, until: at(t.durationFrames), windowEnd: c.until }));
     const [first, ...alternatives] = steps;
     return first ? { ...rest, [operator]: { ...first, ...(alternatives.length ? { alternatives } : {}) } } : rest;
   }
