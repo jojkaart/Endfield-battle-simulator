@@ -1,0 +1,84 @@
+// Teammates' own attacks per step (round 67, agent B; packages/logs/src/teammatesteps.ts, the probe
+// scripts/probes/teammates/teammate-steps.ts): the log check's replay's presses forced at their logged frames, the
+// engine's teammate model (timeline/teammates.ts) attacking in the log's free time, both sides counted.
+import { describe, expect, it } from "vitest";
+import { loadGameData } from "@efsim/data";
+import { freeStretches, stretchLengthClass, tallyTeammates, teammateSide, teammateSteps, type TeammateStep, type TeammateStepsRun } from "@efsim/logs";
+import { parseArgs, shareWords } from "../scripts/probes/teammates/teammate-steps.ts";
+import { devFixture } from "./helpers/fixtures.ts";
+
+const data = loadGameData();
+const step = (frame: number, skill: string, final = false): TeammateStep => ({ frame, last: frame + 10, skill, hits: 1, damage: 100, final });
+
+describe("freeStretches", () => {
+  it("leaves out the busy stretches, overlapping ones merged, each free one after the busy kind that ended last", () => {
+    const free = freeStretches([{ from: 0, to: 30, kind: "control" }, { from: 90, to: 150, kind: "battle" }, { from: 120, to: 180, kind: "combo" }], 300);
+    expect(free).toEqual([{ from: 30, to: 90, after: "control" }, { from: 180, to: 300, after: "combo" }]);
+    expect(freeStretches([], 60)).toEqual([{ from: 0, to: 60, after: "start" }]);
+  });
+});
+
+describe("teammateSide", () => {
+  it("counts runs (steps TEAMMATE_RUN_GAP_MS apart, a step's last hit to the next's start) and those reaching a Final Strike", () => {
+    const side = teammateSide([step(0, "a1"), step(20, "a2"), step(40, "a3", true), step(200, "a1"), step(220, "a2")]);
+    expect([side.steps, side.hits, side.damage, side.runs, side.fullRuns]).toEqual([5, 5, 500, 2, 1]);
+    expect(side.bySkill).toEqual({ a1: 2, a2: 2, a3: 1 });
+  });
+});
+
+describe("tallyTeammates", () => {
+  it("tallies each side's steps that start in a stretch by the stretch's key", () => {
+    const run: TeammateStepsRun = {
+      log: "x", durationFrames: 900, failed: [],
+      rows: [{
+        operator: "op", freeFrames: 600, outside: { log: 0, model: 0 },
+        free: [{ from: 0, to: 30, after: "start" }, { from: 300, to: 870, after: "battle" }],
+        log: teammateSide([step(320, "a1")]), model: teammateSide([step(10, "a1"), step(310, "a1"), step(330, "a2")]),
+      }],
+    };
+    const t = tallyTeammates([run], (_row, w) => stretchLengthClass(w));
+    expect(t.get("under 2 s")).toMatchObject({ rows: 1, stretches: 1, freeFrames: 30, log: { steps: 0 }, model: { steps: 1 } });
+    expect(t.get("16 s and over")).toMatchObject({ freeFrames: 570, log: { steps: 1, damage: 100 }, model: { steps: 2, hits: 2 } });
+  });
+});
+
+describe("teammateSteps", () => {
+  // 1a77: Akekuri and Wulfgard attack on their own for most of the fight.
+  const fx = devFixture("1a77");
+  const run = teammateSteps(data, "1a77", { ...fx });
+  const before = teammateSteps(data, "1a77", { ...fx }, { assume: { "teammate-start": "at-once" }, freeFrom: run });
+
+  it("opens a shut combo window for a press forced on it (b7b3: Si's combo's scale reads the window's count; the run threw)", () => {
+    expect(teammateSteps(data, "b7b3", { ...devFixture("b7b3") }).failed).toEqual([]);
+  });
+
+  it("forces every press of the replay's, and counts both sides' steps only in each operator's free stretches", () => {
+    expect(run.failed).toEqual([]);
+    const log = run.rows.reduce((a, r) => a + r.log.steps, 0);
+    expect(log).toBeGreaterThan(30);
+    for (const r of run.rows) {
+      for (const s of [...r.log.list, ...r.model.list]) expect(r.free.some((w) => w.from <= s.frame && s.frame < w.to)).toBe(true);
+    }
+  });
+
+  it("starts a teammate's chain the start delay after it becomes free, and the old reading at once", () => {
+    const first = (r: TeammateStepsRun) => r.rows.flatMap((row) => row.free.flatMap((w) => {
+      const s = row.model.list.find((x) => x.frame >= w.from && x.frame < w.to);
+      return s ? [s.frame - w.from] : [];
+    }));
+    // teammate-start's default: none of a stretch's first steps sooner than about its delay; `at-once` some at once.
+    expect(Math.min(...first(run))).toBeGreaterThanOrEqual(55);
+    expect(Math.min(...first(before))).toBeLessThan(5);
+    expect(before.rows.reduce((a, r) => a + r.model.steps, 0)).toBeGreaterThan(run.rows.reduce((a, r) => a + r.model.steps, 0));
+    // The log's side is the replay's either way.
+    expect(before.rows.map((r) => r.log.steps)).toEqual(run.rows.map((r) => r.log.steps));
+  });
+});
+
+describe("the probe", () => {
+  it("parses readings and words a share", () => {
+    expect(parseArgs(["b7b3", "--against", "teammate-start=at-once", "--fights"])).toMatchObject({ ids: ["b7b3"], against: [["teammate-start", "at-once"]], fights: true });
+    expect(() => parseArgs(["--assume", "x"])).toThrow(/<id>=<reading>/);
+    expect([shareWords(150, 100), shareWords(0, 0), shareWords(80, 100)]).toEqual(["+50.0%", "—", "-20.0%"]);
+  });
+});
