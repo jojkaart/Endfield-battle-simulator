@@ -11,7 +11,7 @@ import { coveringPeers, errorText, folderRecords, holdsMovedLines, peerLines, PE
 import type { Ticket } from "../scripts/lockqueue.ts";
 import { applyFileHunks, diffSections } from "../scripts/measure-totals.ts";
 import type { EntryAnswer } from "../scripts/measure-worker.ts";
-import { defaultReference, exportedNames, extraJobsOf, measureTicket, namedTestsSuffix, WITH_JOB_UNKNOWN_MIN, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, olderIconLines, olderIconsOf, shutPressesOf, shutPressLines, SHUT_PRESSES_LISTED, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
+import { defaultReference, exportedNames, extraJobsOf, measureTicket, namedTestsSuffix, WITH_JOB_UNKNOWN_MIN, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, smokeFirstFiles, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, olderIconLines, olderIconsOf, shutPressesOf, shutPressLines, SHUT_PRESSES_LISTED, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
 import { gateRowKey, type OlderWhy } from "@efsim/logs";
 
@@ -315,6 +315,13 @@ describe("measure's job name in the test lock's history", () => {
     expect(measureTicket(["--unaided"], [{ key: "short:measure.ts unaided", ms: 4 * 60_000 }], work)).toEqual({ kind: "short", label: "measure.ts unaided", lines: [] });
     expect(measureTicket(["--unaided"], [], { ...work, left: 300 })).toEqual({ kind: "short", label: "measure.ts unaided", lines: [] });
     expect(measureTicket(["--unaided"], [], null)).toEqual({ kind: "short", label: "measure.ts unaided", lines: [] });
+  });
+
+  // Round 70 (the round-69-cast-locks report point 1): a timeline/ or assumptions.ts change plays the examples first.
+  it("plays the examples first for a change to the engine's timing rules", () => {
+    expect(smokeFirstFiles(["packages/engine/src/timeline/clock.ts", "packages/engine/src/assumptions.ts", "packages/engine/src/replay-assumptions.ts", "packages/logs/src/replayrun.ts", ""])).toEqual(["packages/engine/src/timeline/clock.ts", "packages/engine/src/assumptions.ts"]);
+    expect(measureOptions(["--no-smoke-first"]).values["smoke-first"]).toBe(false);
+    expect(measureOptions([]).values["smoke-first"]).toBe(true);
   });
 });
 

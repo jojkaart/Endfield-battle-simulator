@@ -128,6 +128,11 @@
 //                       measure, not at premerge; seconds)
 // The summary also counts the logs whose listed effects carry no since / source (imported before 2026-11-16; hold-outs
 // as a count only): a change that rests on the log's lanes can't move them, so "unchanged" there means untested.
+//   --no-smoke-first    queue a change to the engine's timeline (packages/engine/src/timeline/) or assumptions.ts
+//                       even where an example stops playing: by default measure runs `smoke --examples` (outside the
+//                       lock, seconds) on the working tree before it queues such a change and refuses when one fails
+//                       (smokeFirstFiles; round 70, the round-69-cast-locks report point 1: a first measure of a cast-lock
+//                       rule queued before smoke, which then failed an example); with --at it only says so
 //   --with-smoke        after the replays, smoke (scripts/smoke.ts --at) at the measured code, in the same ticket;
 //   --with-team-ab <ref>  and team-ab (scripts/team-ab.ts --base <ref> --now) there: a reading's or kit's whole
 //                       evaluation after one queue wait instead of three (round 50, the round-49-combo-gates report
@@ -508,6 +513,7 @@ export function measureOptions(argv: readonly string[]) {
       "totals-job": { type: "boolean", default: true },
       "wait-peer": { type: "boolean", default: true },
       unaided: { type: "boolean", default: false },
+      "smoke-first": { type: "boolean", default: true },
     },
     allowNegative: true,
   });
@@ -1415,6 +1421,15 @@ export function measureTicket(argv: readonly string[], history: readonly Past[],
     expected,
     lines: [`measure: ${names.map((n) => `--with-${n}`).join(", ")} run in this measure's ticket: it queues as a long job (the main lane, not the side lane's short jobs), expected ${min(expected)} until its label has recorded runs (measure ${min(own)}${parts.map((p) => ` + ${p.name} ${p.ms !== undefined ? min(p.ms) : `${min(WITH_JOB_UNKNOWN_MIN * 60_000)} (never recorded)`}`).join("")})`],
   };
+}
+
+/**
+ * The changed files that make a measure play the examples before it queues (round 70, the round-69-cast-locks report
+ * point 1): the engine's timing rules, packages/engine/src/timeline/ and assumptions.ts (a default reading), as
+ * CLAUDE.md's "after a change to the engine's timing rules: npm run smoke" names them.
+ */
+export function smokeFirstFiles(changed: readonly string[]): string[] {
+  return changed.filter((f) => f.startsWith("packages/engine/src/timeline/") || f === "packages/engine/src/assumptions.ts");
 }
 
 /** At most how many logs a measure may name with --logs and run outside the test lock (smallMeasure). */
@@ -4093,6 +4108,26 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const i = args.findIndex((a) => a === `--${name}` || a.startsWith(`--${name}=`));
       return i < 0 ? undefined : (args[i] as string).includes("=") ? (args[i] as string).split("=").slice(1).join("=") : args[i + 1];
     };
+    // A timeline/ or assumptions.ts change: the examples played first (smokeFirstFiles), a broken one refused here.
+    if (!args.includes("--no-smoke-first")) {
+      try {
+        const code = opt("at") ?? opt("snapshot") ?? "HEAD";
+        const base = opt("base") ?? (git(["merge-base", "main", code]) || "HEAD");
+        const timing = smokeFirstFiles(git(["diff", "--name-only", base, code]).split("\n"));
+        if (timing.length && opt("at") !== undefined) process.stderr.write(`measure: ${timing.join(", ")} changed: smoke --examples plays the working tree only, not --at ${opt("at")}: \`npm run smoke -- --at ${opt("at")}\` (or --with-smoke) checks the examples there\n`);
+        else if (timing.length) {
+          process.stderr.write(`measure: ${timing.join(", ")} changed: smoke --examples first (outside the lock; --no-smoke-first skips it)\n`);
+          const r = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "smoke.ts"), "--examples"], { cwd: ROOT, stdio: ["ignore", 2, 2] });
+          if (r.status !== 0) {
+            process.stderr.write("measure: an example stops playing at this code (smoke --examples above; `npm run -s efsim -- repair examples/<file> --write`): not queued; --no-smoke-first queues anyway\n");
+            process.stdout.write("EFSIM-DONE measure fail\n");
+            process.exit(1);
+          }
+        }
+      } catch (e) {
+        process.stderr.write(`measure: smoke --examples wasn't run first (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+      }
+    }
     if (opt("split") === "hunks") {
       const [base, code] = [opt("base"), opt("at") ?? opt("snapshot")];
       if (base && code) {
