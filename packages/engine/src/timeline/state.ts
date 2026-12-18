@@ -134,6 +134,15 @@ export interface TimelineScenario {
    */
   readonly damageFactors?: readonly DamageFactor[];
   /**
+   * A simulation records its combo windows' events as a replayed fight does (TimelineState.windowEvents, state.ts
+   * withWindowEvent; round 70, the round-68-unaided report point 6): packages/logs unaided.ts unaidedRun under `watch`
+   * (`zmdlogs unaided <fixture> --windows <op>`) reads every opening and refresh from them, where it had rebuilt them
+   * from the states it happened to see. Nothing in the fight reads the events (STATE_KEY leaves them out), and it
+   * leaves the rest of a simulation as it is (TimelineContext.replayed's other effects: the icon queue, the casts'
+   * landings, logged crits, are a replayed fight's alone). Absent: none recorded.
+   */
+  readonly recordWindows?: true;
+  /**
    * A logged fight's crits (the log check's replay only; no scenario file sets it): a kit hit of `operator` with
    * `event` among its events landing at `frame` (±1) crits as the log says, whatever `options.crit` says, and its
    * hit event says so to crit triggers. Its LandedHit records whether the log decided it (`loggedCrit`).
@@ -224,9 +233,12 @@ export function withSeconds<S extends TimelineScenario>(scenario: S, seconds: nu
   return { ...scenario, durationFrames: framesOf(seconds) };
 }
 
-/** The state with a combo window event recorded (TimelineState.windowEvents), in a replayed fight only (TimelineContext.replayed). */
-export function withWindowEvent(ctx: { readonly replayed?: boolean }, st: TimelineState, ev: WindowEvent): TimelineState {
-  return ctx.replayed ? { ...st, windowEvents: [...(st.windowEvents ?? []), ev] } : st;
+/**
+ * The state with a combo window event recorded (TimelineState.windowEvents), in a replayed fight (TimelineContext.replayed)
+ * or a simulation whose scenario asks for them (TimelineScenario.recordWindows: the unaided run's `--windows`).
+ */
+export function withWindowEvent(ctx: { readonly replayed?: boolean; readonly scenario?: Pick<TimelineScenario, "recordWindows"> }, st: TimelineState, ev: WindowEvent): TimelineState {
+  return ctx.replayed || ctx.scenario?.recordWindows ? { ...st, windowEvents: [...(st.windowEvents ?? []), ev] } : st;
 }
 
 /** A window as a WindowEvent's `before` keeps it (its start, its end now, whether a press ran in it), to spread into one; none: nothing. */

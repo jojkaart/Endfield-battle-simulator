@@ -189,7 +189,7 @@ const STATE_KEY: KeyRules<TimelineState> = {
   comboWindow: (w, env) => Object.fromEntries(Object.entries(entries(w, (x, k) => x.until >= env.frame || env.scenario.endedWindowsRead.has(k))).map(([k, x]) => [k, windowKeyPart(x)])),
   // Read by any later `element: "window"` application, however long ago it was set.
   comboTrigger: true,
-  windowEvents: "a statistic (a replayed fight's combo window events, for the log replay's views; absent in a simulation): nothing in the fight reads it",
+  windowEvents: "a statistic (a replayed fight's combo window events, for the log replay's views, or a simulation's under TimelineScenario.recordWindows: the unaided run's --windows; absent in any other simulation): nothing in the fight reads it",
   triggerRefusals: "a statistic (a probe's watched triggers' refusals, for the log replay's views; absent in a simulation): nothing in the fight reads it",
   triggerFirings: "a statistic (a probe's watched triggers' firings, for the log replay's views; absent in a simulation): nothing in the fight reads it",
   // Read as max(frame, it) (resources.ts spAt, spReachedAt; timing.ts) and raised with max (casting.ts); under sp-regen
