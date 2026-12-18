@@ -9,6 +9,10 @@
 // HitLog of TimelineState.hits: "st.hits.append is not a function"); and it reads the landings through landedHits,
 // hitCount, hitAt or hitsExact (re-exported here), never `st.hits` itself (tests/hit-log-readers.test.ts lists a
 // log's direct uses), so the next state field that becomes a class costs one line here.
+//
+// A clock or hold test (holdWorld, pauseHold, TimelineScenario.clockHolds) asserts that the hold changed something,
+// and picks a kit with something on the clock it holds (round 70, the round-68-engine report point 3: a world hold on
+// Laevatain's battle skill passed vacuously): `efsim kit-census`'s "Kit timers by clock" (kit-census.ts kitTimers).
 
 import { landedHits, withHits, windowKeyPart, type TimelineState } from "@efsim/engine";
 
