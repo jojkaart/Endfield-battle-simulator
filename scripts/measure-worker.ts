@@ -11,7 +11,7 @@
 
 import { join } from "node:path";
 import { parentPort, workerData } from "node:worker_threads";
-import { loadTree, type JobContext, type MeasureJob } from "./measure-jobs/context.ts";
+import { loadTree, type JobContext, type JobKind, type MeasureJob } from "./measure-jobs/context.ts";
 import { entryJobs } from "./measure-jobs/entry.ts";
 import { dataIdentity, dataPartsIdentity, identityOf } from "./measure-jobs/identity.ts";
 import { negativeOf } from "./measure-jobs/negative.ts";
@@ -42,23 +42,40 @@ const entry = entryJobs(ctx);
 const totals = totalsJobs(ctx, entry);
 const unaided = unaidedJobs(ctx);
 
+/* eslint-disable @typescript-eslint/no-explicit-any -- a fixture of the tree's own @efsim/logs */
+/**
+ * Each job kind's answer without its time (round 70, the round-68-measure-lock report point 1: a chain of `job.what`
+ * tests, whose last branch answered any other kind as a placement): one line per kind, typed by JobKind, so a kind
+ * declared in measure-jobs/context.ts JOB_KIND_SPECS without its line here fails the typecheck. `fixture` reads the
+ * job's log (the compiled data's kinds read none).
+ */
+const ANSWERS: { readonly [K in JobKind]: (job: MeasureJob, fixture: () => any) => object | Promise<object> } = {
+  entry: (job, fixture) => entry.answer(fixture(), job),
+  placement: (job, fixture) => ({ key: job.key, ...placementOf(ctx, fixture(), job.hits === true) }),
+  negative: (job, fixture) => ({ key: job.key, negative: negativeOf(ctx, fixture(), job.factors ?? [0.97, 1.03]) }),
+  identity: (job, fixture) => ({ key: job.key, identity: identityOf(ctx, fixture()) }),
+  data: (job) => ({ key: job.key, identity: dataIdentity(ctx) }),
+  "data-parts": (job) => ({ key: job.key, identity: dataPartsIdentity(ctx) }),
+  totals: (job, fixture) => totals.answer(fixture(), job),
+  unaided: (job, fixture) => unaided.answer(fixture(), job),
+};
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
 parentPort?.on("message", (job: MeasureJob) => void answer(job));
 
 async function answer(job: MeasureJob): Promise<void> {
   const start = performance.now();
   const seconds = () => (performance.now() - start) / 1000;
+  // The compiled data's kinds read no fixture and answer outside the try, as they always have.
   if (job.what === "data" || job.what === "data-parts") {
-    parentPort?.postMessage({ key: job.key, identity: job.what === "data" ? dataIdentity(ctx) : dataPartsIdentity(ctx), seconds: seconds() });
+    parentPort?.postMessage({ ...(await ANSWERS[job.what](job, () => undefined)), seconds: seconds() });
     return;
   }
   try {
-    const fx = logs.readLogFixture(join(job.fixtures ?? join(tree, "fixtures"), job.key));
-    if (job.what === "negative") parentPort?.postMessage({ key: job.key, negative: negativeOf(ctx, fx, job.factors ?? [0.97, 1.03]), seconds: seconds() });
-    else if (job.what === "identity") parentPort?.postMessage({ key: job.key, identity: identityOf(ctx, fx), seconds: seconds() });
-    else if (job.what === "entry") parentPort?.postMessage({ ...entry.answer(fx, job), seconds: seconds() });
-    else if (job.what === "totals") parentPort?.postMessage({ ...(await totals.answer(fx, job)), seconds: seconds() });
-    else if (job.what === "unaided") parentPort?.postMessage({ ...unaided.answer(fx, job), seconds: seconds() });
-    else parentPort?.postMessage({ key: job.key, ...placementOf(ctx, fx, job.hits === true), seconds: seconds() });
+    const answerOf = ANSWERS[job.what];
+    if (!answerOf) throw new Error(`no such job kind: ${String(job.what)} (measure-jobs/context.ts JOB_KIND_SPECS)`);
+    const fixture = () => logs.readLogFixture(join(job.fixtures ?? join(tree, "fixtures"), job.key));
+    parentPort?.postMessage({ ...(await answerOf(job, fixture)), seconds: seconds() });
   } catch (e) {
     parentPort?.postMessage({ key: job.key, error: e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e) });
   }

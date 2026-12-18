@@ -152,12 +152,23 @@ export function keptRecords<V extends RecordView>(view: V, files: readonly strin
   const kept = new Map<string, NonNullable<MeasuredRecords[V]>>();
   const missing: string[] = [];
   for (const [file, key] of keys) {
-    const a = cache?.get({ key, what: "entry" }) as { records?: MeasuredRecords } | undefined;
+    const a = cache?.get(entryJobOf(key)) as { records?: MeasuredRecords } | undefined;
     const r = a?.records?.[view];
     if (r !== undefined) kept.set(file, r as NonNullable<MeasuredRecords[V]>);
     else missing.push(file);
   }
   return { kept, missing };
+}
+
+/**
+ * A log's entry job (measure's "entry" kind: its snapshot entry and records, scripts/measure-jobs/entry.ts), as measure
+ * asks it and a view looks its kept answer up (round 70, the round-68-measure-lock report point 1: each built the job's
+ * literal of its own, so a key the two sides disagreed on would replay silently; measure-jobs/context.ts JOB_KIND_SPECS
+ * names this builder for the kind). `hits`: the --hits rows (a job keyed apart); `fixtures`: where the worker reads a
+ * log new since the tree's commit (not part of the answer's key: the fixture's content is).
+ */
+export function entryJobOf(key: string, o: { readonly hits?: boolean | undefined; readonly fixtures?: string | undefined } = {}): { readonly key: string; readonly what: "entry"; readonly hits?: true; readonly fixtures?: string } {
+  return { key, what: "entry", ...(o.hits ? { hits: true as const } : {}), ...(o.fixtures !== undefined ? { fixtures: o.fixtures } : {}) };
 }
 
 /**
@@ -447,7 +458,7 @@ export function keptReplaySeconds(files: readonly string[], assume: Readonly<Rec
   const out = new Map<string, KeptCost>();
   for (const [file, key] of keys) {
     for (const [at, cache] of caches) {
-      const a = cache()?.get({ key, what: "entry" }) as { seconds?: unknown; read?: unknown } | undefined;
+      const a = cache()?.get(entryJobOf(key)) as { seconds?: unknown; read?: unknown } | undefined;
       if (typeof a?.seconds === "number") {
         out.set(file, { seconds: a.seconds, at, ...(Array.isArray(a.read) ? { read: a.read.filter((x): x is string => typeof x === "string") } : {}) });
         break;

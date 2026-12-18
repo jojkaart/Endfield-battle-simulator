@@ -9,7 +9,9 @@ import { ENGINE_ASSUMPTIONS, traceReadings } from "@efsim/engine";
 import { readDevFixture, snapshotEntry } from "@efsim/logs";
 import { answerCache, commitLogKeys, decisionLine, keptCountLine, jobFormat, KEY_LEFT_OUT, staleWorkerFiles, treeCodeKey, withWorkerBlobs, workerBlobsNow } from "../scripts/answer-cache.ts";
 import { JOB_FORMATS, WORKER_FILES } from "../scripts/measure-format.ts";
-import { JOB_KINDS } from "../scripts/measure-jobs/context.ts";
+import { JOB_KIND_SPECS, JOB_KINDS } from "../scripts/measure-jobs/context.ts";
+import { unaidedJob } from "../scripts/measure-jobs/unaided.ts";
+import * as measuredRecords from "../packages/logs/src/measuredrecords.ts";
 import { costLine, decidedIn, decidedReachLine, enemyMatches, enemyReach, kitBaseEligible, kitReach, kitReachKeys, kitReachLine, kitReachOfFiles, lastMovedLogs, LONG_WAIT_MS, namedLogs, narrowerLines, readingReachLine, readVariantLines, readVariants, smallMeasure, teamReaches } from "../scripts/measure.ts";
 
 const dirs: string[] = [];
@@ -134,6 +136,33 @@ describe("the answer cache", () => {
     const covered = new Set(Object.values(WORKER_FILES).flatMap((f) => f.kinds));
     expect(kinds.filter((k) => !covered.has(k))).toEqual([]);
     expect(answerCache(t, {}, dir)?.get(job)).toEqual({ kept: true });
+  });
+
+  // Round 70 (the round-68-measure-lock report point 1): a job kind is one declaration (measure-jobs/context.ts
+  // JOB_KIND_SPECS); each place it must also reach is checked here, naming the one missing.
+  it("finds each declared job kind's module, format, worker line and view builder", () => {
+    const worker = readFileSync(new URL("../scripts/measure-worker.ts", import.meta.url), "utf8");
+    for (const kind of JOB_KINDS) {
+      const spec: { readonly module: string; readonly view?: string } = JOB_KIND_SPECS[kind];
+      expect(kind in JOB_FORMATS, `${kind}: its JOB_FORMATS entry (packages/logs/src/answercache.ts)`).toBe(true);
+      expect(WORKER_FILES[spec.module]?.kinds, `${kind}: its module ${spec.module} in scripts/measure-format.ts WORKER_FILES, listing the kind`).toContain(kind);
+      expect(worker, `${kind}: the worker imports its module ${spec.module}`).toContain(`from "./${spec.module.replace(/^scripts\//, "")}"`);
+      expect(worker, `${kind}: its line in measure-worker.ts ANSWERS`).toMatch(new RegExp(`^  ${/^[a-z]+$/.test(kind) ? kind : `"${kind}"`}: `, "m"));
+      if (spec.view !== undefined) expect(typeof (measuredRecords as Record<string, unknown>)[spec.view], `${kind}: its view builder ${spec.view} in packages/logs/src/measuredrecords.ts`).toBe("function");
+    }
+    // The worker's callers build a viewed kind's jobs with the view's own builder, so both key the same answer.
+    expect(unaidedJob("pending/a.json", { holds: "hidden", strict: true })).toEqual(measuredRecords.unaidedJobOf("pending/a.json", { holds: "hidden", strict: true }));
+    const measureText = readFileSync(new URL("../scripts/measure.ts", import.meta.url), "utf8");
+    const recordsText = readFileSync(new URL("../packages/logs/src/measuredrecords.ts", import.meta.url), "utf8");
+    for (const [file, text] of [["scripts/measure.ts", measureText], ["packages/logs/src/measuredrecords.ts", recordsText]] as const) {
+      expect(text.match(/, what: "entry"/g)?.length ?? 0, `${file} builds an entry job only through measuredrecords.ts entryJobOf`).toBe(file === "scripts/measure.ts" ? 0 : 1);
+    }
+    // An entry job's key reads its hits option and never where the fixture was read.
+    const dir = temp("entry-job");
+    const t = tree("export const A = 1;\n");
+    answerCache(t, {}, dir)?.put(measuredRecords.entryJobOf("f.json", { fixtures: join(t, "fixtures") }), { kept: 1 });
+    expect(answerCache(t, {}, dir)?.get(measuredRecords.entryJobOf("f.json"))).toEqual({ kept: 1 });
+    expect(answerCache(t, {}, dir)?.get(measuredRecords.entryJobOf("f.json", { hits: true }))).toBeUndefined();
   });
 
   // Round 68 (the round-66-engine report point 4): a commit's kept plain entries and unaided runs, counted from git.

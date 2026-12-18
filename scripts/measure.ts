@@ -291,7 +291,7 @@ import { landingMoveCounts, landingMoves } from "../packages/logs/src/landingmov
 import { formatSnapshot } from "../tests/snapshot.ts";
 import { applySets, combinedPatch, isSetEntry, parseSet, type SetEntry } from "./set-constants.ts";
 import { unaidedJob } from "./measure-jobs/unaided.ts";
-import { compareUnaided, unaidedComparisonLines, type UnaidedCompared } from "../packages/logs/src/measuredrecords.ts";
+import { compareUnaided, entryJobOf, unaidedComparisonLines, type UnaidedCompared } from "../packages/logs/src/measuredrecords.ts";
 type DecisionCounts = Readonly<Record<string, number>>;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -778,7 +778,7 @@ async function main(argv: string[]): Promise<number> {
   // Each slot's tree, readings and label, for the --hits pass on its moved logs (hitsPass).
   const slotSource = new Map<string, { readonly t: string; readonly label: string; readonly readings: Readonly<Record<string, string>>; readonly measured: Set<string> }>();
   // A log's job on a tree: a log new since that commit (an import on this branch) is read from the measured tree's copy.
-  const entryJob = (t: string, key: string, hits: boolean): MeasureJob => ({ key, what: "entry", ...(hits ? { hits: true } : {}), ...(t !== tree && !existsSync(join(t, "fixtures", key)) ? { fixtures: join(tree, "fixtures") } : {}) });
+  const entryJob = (t: string, key: string, hits: boolean): MeasureJob => entryJobOf(key, { hits, ...(t !== tree && !existsSync(join(t, "fixtures", key)) ? { fixtures: join(tree, "fixtures") } : {}) });
   // Per tree and readings (`slot`: a --variant's measurements of the same tree apart). Plain entries only: --hits' rows
   // are a second pass over the logs that moved (hitsPass; round 40, the round-39-combo-hold report point 1: a hits job
   // keyed apart from the plain one, so the lead's plain base measure served no --hits or --explain-worse run).
@@ -1874,7 +1874,7 @@ function cachePlan(argv: readonly string[]) {
   };
   const codeCache = cacheFor(codeSha, assume);
   const baseCache = base === undefined ? undefined : cacheFor(sha(base), {});
-  return { values, keys, code, base, codeCache, baseCache, entries: keys.map((key): MeasureJob => ({ key, what: "entry" })) };
+  return { values, keys, code, base, codeCache, baseCache, entries: keys.map((key): MeasureJob => entryJobOf(key)) };
 }
 
 /**
@@ -1914,8 +1914,8 @@ export function keptMeasure(argv: readonly string[]): string | null {
   if (values.negative) look(codeCache, keys.filter((k) => !k.includes("/")).map((key): MeasureJob => ({ key, what: "negative", factors: NEGATIVE_FACTORS })), NEGATIVE_FACTORS.length);
   if (values.hits && baseCache) {
     if (found < jobs) return null;
-    const entryOf = (cache: AnswerCache, key: string) => JSON.stringify((cache.get({ key, what: "entry" }) as { entry?: unknown } | undefined)?.entry);
-    const moved = keys.filter((k) => !isHoldout(k) && entryOf(codeCache, k) !== entryOf(baseCache, k)).map((key): MeasureJob => ({ key, what: "entry", hits: true }));
+    const entryOf = (cache: AnswerCache, key: string) => JSON.stringify((cache.get(entryJobOf(key)) as { entry?: unknown } | undefined)?.entry);
+    const moved = keys.filter((k) => !isHoldout(k) && entryOf(codeCache, k) !== entryOf(baseCache, k)).map((key): MeasureJob => entryJobOf(key, { hits: true }));
     look(codeCache, moved);
     look(baseCache, moved);
   }
@@ -1959,7 +1959,7 @@ export function queuedCostLines(argv: readonly string[], routes: readonly Varian
   const kits = !variants && base !== undefined && kitBaseEligible(values, parseReadings(values.assume)) ? kitBaseReach(base, code) : null;
   const reached = kits ? new Set(kitReachKeys(keys, kits, isHoldout, (k) => readFileSync(join(ROOT, "fixtures", k), "utf8"))) : null;
   const cost = costs(ROOT, keys);
-  const lacking = (cache: AnswerCache, which: readonly string[]) => which.filter((key) => !cache.has({ key, what: "entry" }));
+  const lacking = (cache: AnswerCache, which: readonly string[]) => which.filter((key) => !cache.has(entryJobOf(key)));
   const plainRuns = !(variants && (has("plain-from") || argv.includes("--no-plain")));
   const atCode = plainRuns ? lacking(codeCache, reached ? keys.filter((k) => reached.has(k)) : keys) : [];
   const atBase = baseCache ? lacking(baseCache, keys) : null;
