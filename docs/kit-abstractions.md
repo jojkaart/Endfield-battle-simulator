@@ -450,3 +450,36 @@ added or substantially changed (also in CLAUDE.md). Checklist:
 3. **One mechanism written two ways:** Junction Point and Solemn Phalanx
    (both on tags now). Link sources are one action now (`link`), and the kits that
    gave Link by the old every-combo rule needed nothing.
+
+### Review after batch 6's kit (2026-12-18)
+
+1. **Census** (35 operator kits; Mimino and Star of Tomorrow,
+   wpn_pistol_0013). Hand-written as in every kit: hit frames, log event
+   keys, her MOVE 1 SP refund (`trigger.do.sp`) and her physical
+   inflictions (`applies.vulnerable`, `applies.physicalStatus`: the next
+   to take from the data, as for 13 other kits). The only feature row
+   she alone marks is `trigger.on.control` (her combo's window on
+   Immobilization: the shared event, a first user; Solidification is the
+   `reaction` event);
+   Star of Tomorrow's layered DMG buff is stackingType 11, among 14.
+2. **Requests** (docs/kit-batches/batch-6.md), each in an existing
+   family:
+   - Compiler (done): TickIntervalActionV2 `tickMode` 1 (her combo's and
+     ultimate's barrages; skillCompile.ts ticks).
+   - Positions: who stands in her DEF-Zones is the kit assumption
+     `mimino-zone-reach` (as Kay's pickups and Liino's soundwave reach:
+     a reading per kit).
+   - Buffs: an aura buff kept `delaytime` s after its zone ends (talent 2)
+     is a second kit buff given on the zone buff's `buffEnded`
+     (`temp_zone_linger`, `armed_zone_linger`); the other auras (Liino's
+     music, Xaihi's crystal field) have no linger in their data. A stack group's
+     literal priority (G3) stays the kit's interim until a second group
+     uses one.
+   - Log tooling (done): a ChangeSkillAction's swap back logged as a cast
+     event with no press (her Defender's set-off records a
+     `chr_0039_mimino_normal_skill` event) is `KitTrigger.loggedCastEvent`
+     on the trigger that swaps, which entityevents.ts entityEvent reads:
+     any kit's swap-back event takes it.
+3. **One mechanism written two ways:** none found; her combo's opening
+   on Lift and Knock Down is the `physicalStatus` event other combo
+   windows read, by `anyone`.
