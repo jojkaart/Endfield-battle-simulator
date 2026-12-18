@@ -118,7 +118,8 @@
       "if": { "buffActive": "defender" },
       "delay": 7,
       "do": [{ "kind": "endBuff", "buff": "defender" }],
-      "note": "The combo's first projectile (frame 7) creates buff_chr_0039_mimino_combo_skill_bombborn on the enemy; the Defender's abilityEvent 9 on it spawns the Armed DEF-Zone's bomb (abilityentity bomb02, skill normal_skill_abilityrange02), swaps the battle skill back to MOVE 1 and ends the Defender (FinishBuffAdvanced finishAll). Judged at the press: a Defender MOVE 2 detonated after the window opened leaves the combo without it."
+      "note": "The combo's first projectile (frame 7) creates buff_chr_0039_mimino_combo_skill_bombborn on the enemy; the Defender's abilityEvent 9 on it spawns the Armed DEF-Zone's bomb (abilityentity bomb02, skill normal_skill_abilityrange02), swaps the battle skill back to MOVE 1 and ends the Defender (FinishBuffAdvanced finishAll). Judged at the press: a Defender MOVE 2 detonated after the window opened leaves the combo without it. The swap back is logged as a normal_skill cast event at the ms of projhit01 (loggedCastEvent: 12 of 13 combos in 2523, 4aa7, 9238; none at 2523 86.42 s), no press.",
+      "loggedCastEvent": "chr_0039_mimino_normal_skill"
     },
     {
       "id": "armed_zone_explosion",

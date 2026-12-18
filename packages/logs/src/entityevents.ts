@@ -32,6 +32,15 @@ export function entityEvent(data: GameData, fx: Pick<LogFixture, "casts" | "hits
   const build = fx.team.find((b) => b.operator === lc.operator);
   const kit = build ? effectiveKit(data, build) : undefined;
   if (!build || !kit) return false;
+  // A slot swapped back at a cast trigger's frame (KitTrigger.loggedCastEvent; batch 6, Mimino's Defender set off by her
+  // combo: 2523, 4aa7 and 9238's `normal_skill` events at the ms of the combo's projhit01, 12 of 13 combos): the event at
+  // a logged landing of the trigger's skill's hit at the trigger's delay is no press.
+  const swapKeys = new Set(
+    kit.triggers
+      .filter((t) => t.loggedCastEvent === lc.skill && t.on.event === "cast")
+      .flatMap((t) => kit.skills.filter((s) => t.on.event === "cast" && (t.on.skills ?? []).includes(s.skillId)).flatMap((s) => s.hits.filter((h) => h.frames?.includes(t.delay ?? 0)).flatMap((h) => h.events))),
+  );
+  if (swapKeys.size > 0 && fx.hits.some((h) => h.operator === lc.operator && swapKeys.has(h.event) && Math.abs(h.t - lc.t) <= ENTITY_EVENT_MS)) return true;
   const events = new Set(
     kit.triggers
       .filter((t) => t.skill === lc.skill && t.detached)
