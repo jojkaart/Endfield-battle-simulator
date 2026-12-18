@@ -4,9 +4,51 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 369 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 370 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-18: Round 70 A: the unaided view's per-press questions
+
+Goal: friction round 70, agent A (base f8b1f3b; a restart of the first try, lost with a container
+change). Round 69's agents each wrote a scratch script per question over the unaided run; make them
+views of `zmdlogs unaided`, reading measure's kept runs where they can.
+
+Done:
+- `--locks [--top n]`, `--chain-pairs [--through-skill] [--list]`, `--against <ref>`
+  (packages/logs/src/unaidedlocks.ts; the round-69-cast-locks report point 2). On the same runs
+  `--locks` gives lock-roots.ts's counts (2002 holds, 1108 s; 778 roots, 326 s at f8b1f3b);
+  scripts/probes/timing/lock-roots.ts is a thin caller now (its `--jsonl` input, and its round-69
+  numbers are cited in CLAUDE.md, open-problems and timing.ts).
+- UnaidedPress `placedBy`, `sharedKey`, `split` (LoggedCast.chosen and notJoined; the report's point
+  3): at d4e436ed7 200 of the 778 lock roots (81 s of 326 s) are on such a press, Zhuang Fangyi's
+  attack3 → attack4 (39 roots, 28 s) and Arcane's split attack4 (9, 25 s) among them, now a kind of
+  their own. A shared key's `window` choice is most of them (129 roots, 44 s): not all of those are
+  the placement's error, so the lines say "perhaps".
+- `--stack <owner:stack>` / `--kit-buff <owner:id>` [--diff] and `--trigger <owner:trigger>`
+  (packages/logs/src/unaidedstate.ts; the round-69-fire-chains report points 1 and 2). The check's
+  side is BuffReplay.stateAt the frame before the logged press (one replay for both questions);
+  the simulation's comes through a new unaidedRun `atPress` callback, which replaces round 69's
+  `stacks` / UnaidedRun.stackAt: a new state question needs no record field in unaided.ts.
+  012a's Melting Flame gives the round-69 probe's 13 DIFF rows. Trigger firings pair within 1 s,
+  then on the same event within 5 s (a lock-held press drifts: 40d9's absorb was 1.4 s late); an
+  unpaired one is classed by the other side's refusal near it, `by` refusals left out (another
+  operator's event the trigger never takes). scripts/probes/kits/unaided-stack.ts is a thin caller,
+  kept for its `--consumer` and `--element`.
+- UnaidedRun.teammateSkills and the "logged teammate casts by skill" line (the round-69-census
+  report point 3).
+- FORCED first in `zmdlogs decisions`' usage, and question rows in docs/design/data.md (the
+  round-69-fire-chains report point 5, and one per new option, so `zmdlogs which` finds them).
+
+Checks: `npm run measure -- --base f8b1f3b --unaided`: no log's verdicts moved; the unaided mean
+−22.3% → −22.3% (mean |·| 24.3%), every fight and operator the same (`--against`). CLAUDE.md's
+unaided paragraph: docs/for-the-lead/round-70-a.md.
+
+Problems: the main checkout's bash guard parses a view's options with main's code, so a foreground
+`zmdlogs unaided --all --kept-from <ref> --locks` (no lock needed) was refused as locking until the
+merge; run in the background meanwhile. resourcesview.ts already exported a `placementWords`: the
+barrel's `export *` silently dropped mine (a TypeError at run time, no type error); renamed
+pressPlacementWords.
 
 ## 2026-12-09: Round 70 agent D: tests' reach, runstate, the lock
 
@@ -416,39 +458,3 @@ vitest.shared.ts, so this branch itself reaches the pending logs' check once.
 
 **Problems:** the first version of the own-test budget let a changed script's slow test use up the budget of the
 quick named files; the own tests now run beside the budget.
-
-## 2026-12-09: Round 68 B: readings by value, a scenario's clock holds, test helpers, the data cache
-
-Friction round 68, agent B (base 72f4768): seven points of round 66's engine report and round 67's teammates and
-world-hold reports, all behaviour-preserving.
-
-- **Numeric readings** (the round-67-teammates report point 1): EngineAssumption.numeric `{unit, min, max, what}`;
-  assumptions.ts isReading checks a reading (createContext, the CLI's parseAssume), readingFrames gives the reader
-  the number on the reading engineReading returned (so tests/assumption-readers.test.ts still traces it).
-  teammate-pause (0–12 s) and teammate-start (0–10 s) take it: `--assume teammate-pause=5.2s` with no registry
-  edit. Every named teammate-pause reading parses to the frames it had, so no default moved. measure.ts and
-  measure-worker.ts (agent C's) still check named readings only: held back as
-  docs/tried/2026-12-09-numeric-readings-in-measure.diff.
-- **TimelineScenario.clockHolds** (the round-67-world-hold report point 2): `{frame, frames, clocks: "all" |
-  "world"}`, applied by advance.ts advanceHeld once an advance reaches a hold's frame (after what is due there,
-  before a press there), so earliestStart's look-ahead and the rule driver see it; wake.ts marks the next hold. A
-  scenario field, no state field (a state has applied every hold up to its frame), so no STATE_KEY rule. The test
-  checks it against the unaided run's manual pauseHold / holdWorld stepping. The unaided run's switch to it
-  (unaided.ts runHolds, stepTo) is agent A's, after this is on main: A's file was being rewritten beside me.
-- **Tests**: tests/helpers/state.ts cloneState (structuredClone loses a HitLog's prototype) and the landings'
-  readers re-exported; playRotation `{ teammates: "off" }` (kit-pogranichnik's Breach test reads its own hits);
-  tests/repair.test.ts builds its readings lines from the registry.
-- **The game-data cache** (the round-66-engine report point 3): cache.ts strips comments before its import scans; a
-  failed trace carries `untraced` (the file and import that ended it), is an input of its own, and the rebuild's
-  line names it.
-- **Views**: `zmdlogs gates --by skill` and `combo-order.ts --by skill` (gatesview.ts skillOrders: Typhoeus's
-  aerial combo 35 presses, 13 with an older icon up, her ground one 26 and 3, at the base's kept rows);
-  teammate-steps.ts `--rows` / `--from` (the tables again from a rows file, byte-identical to the run's).
-
-Decisions: the clock holds run in advance itself rather than as a scheduled item, so no Scheduled kind, IN_FRAME
-rank or key rule; the loop is named advanceHeld and the old loop keeps the name advanceFrom, which
-readingsites.ts's combustion-snapshot reader line names. A numeric reading's value goes through the existing
-readingOf / engineReading call and a pure conversion, so the reading-site scanner needed no change.
-
-Problems: the container restarted while the first measure (smoke, team-ab, identity, rule-runs) waited in the
-lock's queue; it was queued again.

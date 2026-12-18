@@ -88,6 +88,8 @@ export interface LockPair extends LockTally {
   readonly previous: string;
   readonly held: string;
   readonly fill: boolean;
+  /** Of its roots, those on a press the placement chose among a shared key's skills or split (UnaidedPress sharedKey, split). */
+  placed: number;
   readonly logGap: number[];
   readonly simGap: number[];
 }
@@ -153,8 +155,9 @@ export function unaidedLocks(data: GameData, runs: readonly Pick<UnaidedRun, "se
         add(out.kinds, lockRootKind(data, prev, p), p.own);
         const previous = prev.as ?? prev.skillId;
         const key = `${op}|${previous}|${p.skillId}|${p.fillers ? 1 : 0}`;
-        const e = out.pairs.get(key) ?? { operator: op, previous, held: p.skillId, fill: !!p.fillers, n: 0, frames: 0, logGap: [], simGap: [] };
+        const e = out.pairs.get(key) ?? { operator: op, previous, held: p.skillId, fill: !!p.fillers, placed: 0, n: 0, frames: 0, logGap: [], simGap: [] };
         bump(e, p.own);
+        if (p.sharedKey || p.split) e.placed++;
         e.logGap.push(p.logged - prev.logged);
         e.simGap.push((p.start as number) - (prev.start as number));
         out.pairs.set(key, e);
@@ -172,7 +175,7 @@ export function unaidedLockLines(data: GameData, runs: readonly Pick<UnaidedRun,
   const name = (op: string) => data.operators[op]?.name ?? op;
   const l = unaidedLocks(data, runs, opts);
   const out = [
-    `lock holds ${l.holds.n} (${secs(l.holds.frames)} s); roots ${l.roots.n} (${secs(l.roots.frames)} s), drift ${l.holds.n - l.roots.n} (${secs(l.holds.frames - l.roots.frames)} s); of the roots the placement's (a shared key's choice or a cast opened beside its key's running one: UnaidedPress sharedKey, split) ${l.placement.n} (${secs(l.placement.frames)} s)`,
+    `lock holds ${l.holds.n} (${secs(l.holds.frames)} s); roots ${l.roots.n} (${secs(l.roots.frames)} s), drift ${l.holds.n - l.roots.n} (${secs(l.holds.frames - l.roots.frames)} s); of the roots, on a press the placement chose among a shared key's skills or opened beside its key's running cast (UnaidedPress sharedKey, split: perhaps the placement's, not the engine's) ${l.placement.n} (${secs(l.placement.frames)} s)`,
     "",
     "roots by kind (count, own seconds):",
     ...byFrames(l.kinds).map(([k, e]) => `  ${k.padEnd(52)} ${String(e.n).padStart(5)} ${secs(e.frames).padStart(5)} s`),
@@ -186,7 +189,7 @@ export function unaidedLockLines(data: GameData, runs: readonly Pick<UnaidedRun,
     "root pairs (operator, previous → held press): count, own s, the log's gap and the simulation's (medians, frames):",
   ];
   for (const [, e] of byFrames(l.pairs).slice(0, opts.top ?? 25)) {
-    const what = `${name(e.operator).padEnd(14)} ${shortSkill(e.previous)} → ${shortSkill(e.held)}${e.fill ? " [fill]" : ""}`;
+    const what = `${name(e.operator).padEnd(14)} ${shortSkill(e.previous)} → ${shortSkill(e.held)}${e.fill ? " [fill]" : ""}${e.placed ? ` [placement ${e.placed}]` : ""}`;
     out.push(`  ${what.padEnd(58)} ${String(e.n).padStart(4)} ${(e.frames / FPS).toFixed(1).padStart(6)} s  log ${String(median(e.logGap)).padStart(4)}  sim ${String(median(e.simGap)).padStart(4)}`);
   }
   return out;

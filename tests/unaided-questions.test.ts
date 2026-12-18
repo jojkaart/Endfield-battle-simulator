@@ -83,8 +83,9 @@ describe("lock roots (unaidedLocks)", () => {
     expect(unaidedLocks(data, [{ ...r, several: true }]).holds.n).toBe(0);
     expect(unaidedLocks(data, [r], { operators: ["chr_0016_laevat"] }).holds.n).toBe(0);
     const lines = unaidedLockLines(data, [r], { top: 1 });
-    expect(lines[0]).toMatch(/^lock holds 3 \(1 s\); roots 2 \(1 s\), drift 1 \(0 s\); of the roots the placement's .* 1 \(0 s\)$/);
+    expect(lines[0]).toMatch(/^lock holds 3 \(1 s\); roots 2 \(1 s\), drift 1 \(0 s\); of the roots, on a press the placement chose .* 1 \(0 s\)$/);
     expect(lines.filter((x) => / log .* sim /.test(x))).toHaveLength(1);
+    expect(lines.at(-1)).toMatch(/combo_skill \[placement 1\]/);
   });
 
   it("names a root by the placement first, then the engine's kind", () => {
