@@ -175,6 +175,7 @@ const NOT_PRINTERS: Record<string, string> = {
   olderIconsOf: "one answer's older icons, no key",
   measureTicket: "a ticket's kind, label and minutes from the options, no log",
   selectKeys: "the keys its caller passes, filtered: every hold-out kept unread by --enemy and --several-targets, none printed", routeVariants: "variant labels and verdicts, no log",
+  variantReach: "keys for the caller (every hold-out kept unread by a kit reach: kitReachKeys; tests/measure-reach.test.ts) and lines of kit names, readings, decision kinds and counts, no key", variantNeedsPlain: "a boolean",
   unaidedMeasureLines:"counts and mean errors of the development logs' runs its caller passes (measure --unaided never runs a hold-out: unaided.ts refuses one), no key",
   slotAnswersOf: "one answer's record", slotField:"a slot's records for its caller", plainRecordSlot: "a plain record's slot for its caller",
   errorText: "an error's message and stack frames, no log", folderRecords: "a folder's record kind and its lines (counts and a folder), no key",

@@ -949,67 +949,18 @@ async function main(argv: string[]): Promise<number> {
     const label = variants.length > 1 || values.variant.length ? `variant ${vi + 1} (${v.text}): ` : "";
     const dir = variants.length > 1 ? join(out, `variant-${vi + 1}`) : out;
     mkdirSync(dir, { recursive: true });
-    // A --variant-patch that edits only kit files (round 25, the same-ms report point 2: five kit variants replayed all
-    // 78 logs each): measured on the development logs whose team has those kits (kitReach) and on every hold-out, whose
-    // team no reach reads (kitReachKeys; round 48, the round-46-measure report point 3: a count of the hold-outs with a
-    // kit is a per-kit split of the hold-outs), the rest the plain tree's, which they can't differ from. Only beside
-    // the plain tree and under its readings.
-    const reach = v.patch !== undefined && !v.sets.length && values.plain && values["plain-from"] === undefined && JSON.stringify(v.readings) === JSON.stringify(assume) ? kitReach(readFileSync(v.patch, "utf8")) : null;
-    let which: readonly string[] = kitWhich && !values.variant.length ? order.filter((k) => kitWhich.includes(k)) : order;
-    if (reach) {
-      await plainOnce();
-      which = kitReachKeys(order, reach, isHoldout, (k) => readFileSync(join(tree, "fixtures", k), "utf8"));
-      const held = which.filter(isHoldout).length;
-      say(`measure: ${label}its patch edits only the kits ${reach.join(", ")}: measured on the ${which.length - held} development log(s) whose team has one and on every hold-out (${held}, counted only), the other ${order.length - which.length} the plain tree's (they can't move)`);
-    }
-    // A variant of readings alone (round 30, the round-31 Arcane report point 2): measured on the logs whose plain run
-    // read one of the assumptions it changes (MeasureAnswer.read), the rest the plain tree's: a reading never read runs
-    // the very same replay and check (every reader goes through readingOf: tests/assumption-readers.test.ts).
-    const changedReadings = Object.keys(v.readings).filter((id) => v.readings[id] !== assume[id]);
-    let readingReach = false;
-    if (!reach && !v.sets.length && v.patch === undefined && values.plain && changedReadings.length) {
-      await plainOnce();
-      const reads = field(`${tree}#plain`, "read") ?? new Map<string, readonly string[]>();
-      const reached = order.filter((k) => {
-        const r = reads.get(k);
-        return r === undefined || changedReadings.some((id) => r.includes(id));
-      });
-      if (reads.size && reached.length < order.length) {
-        readingReach = true;
-        which = reached;
-        say(`measure: ${label}${readingReachLine(changedReadings, order.length, reached.length, reached.filter(isHoldout).length, order.filter((k) => !reads.has(k)).length)}`);
-      }
-    }
-    // --only-decided (round 34, the round-36-error-kinds report point 1): a constant's or a patch's variant measured on
-    // the logs whose plain run has a decision line of the named kinds, the rest the plain tree's.
-    let decidedReach = false;
-    const onlyDecided = values["only-decided"].flatMap((x) => x.split(",")).map((x) => x.trim()).filter(Boolean);
-    if (onlyDecided.length && !readingReach) {
-      await plainOnce();
-      const slotPlain = `${tree}#plain`;
-      // ORDER:meets is a count a worker from round 42 on records (WORKER_EXTRAS orderMeets): an older answer's log is measured.
-      const [extrasPlain, decisionsPlain, detailsPlain] = [field(slotPlain, "extras"), field(slotPlain, "decisions"), field(slotPlain, "details")];
-      const meetsUnknown = (k: string) => onlyDecided.some((w) => w.startsWith("ORDER:")) && !extrasPlain?.get(k)?.includes("orderMeets");
-      const reached = order.filter((k) => decidedIn(decisionsPlain?.get(k), detailsPlain?.get(k), onlyDecided) || meetsUnknown(k));
-      decidedReach = true;
-      which = which.filter((k) => reached.includes(k));
-      say(`measure: ${label}${decidedReachLine(onlyDecided, order.length, which.length, which.filter(isHoldout).length, order.filter((k) => !detailsPlain?.has(k) || meetsUnknown(k)).length)}`);
-    }
-    // --logs-moved-by's development logs (set at queue time as --moved-logs; round 50): the variant on those and on
-    // every hold-out, the other development logs the plain tree's.
-    let gateReach = false;
-    if (values["moved-logs"] !== undefined && v.patch !== undefined) {
-      await plainOnce();
-      const moved = new Set(values["moved-logs"].split(",").filter(Boolean));
-      which = which.filter((k) => isHoldout(k) || moved.has(k));
-      gateReach = true;
-      const held = which.filter(isHoldout).length;
-      say(`measure: ${label}--logs-moved-by: measured on the ${which.length - held} development log(s) whose view output the patch moved and on every hold-out (${held}, counted only), the other ${order.length - which.length} the plain tree's`);
-    }
+    // The logs the variant is measured on (variantReach: a kit-only patch's teams, a reading's readers, --only-decided,
+    // --logs-moved-by), the plain run measured first where it needs it (variantNeedsPlain).
+    const reachRun: ReachRun = { order, assume, plain: values.plain, plainFrom: values["plain-from"] !== undefined, onlyDecided: values["only-decided"].flatMap((x) => x.split(",")).map((x) => x.trim()).filter(Boolean), movedLogs: values["moved-logs"], kitWhich, variantsNamed: values.variant.length > 0, isHoldout, fixtureText: (k) => readFileSync(join(tree, "fixtures", k), "utf8"), patchText: (f) => readFileSync(f, "utf8") };
+    if (variantNeedsPlain(v, reachRun)) await plainOnce();
+    const plainSlotNow = `${tree}#plain`;
+    const reached = variantReach(v, reachRun, plainGot ? { read: field(plainSlotNow, "read"), decisions: field(plainSlotNow, "decisions"), details: field(plainSlotNow, "details"), extras: field(plainSlotNow, "extras") } : undefined);
+    for (const l of reached.lines) say(`measure: ${label}${l}`);
+    const which = reached.which;
     const slot = `${tree}#${vi}`;
     const vtree = variantTree(v.sets, vi, v.patch);
     const measured = await measureTree(vtree, label, which, v.readings, slot, totalsGot.get(vi));
-    if ((reach || readingReach || decidedReach || gateReach) && plainGot) {
+    if (reached.takesPlain && plainGot) {
       const plainSlot = `${tree}#plain`;
       for (const k of order) {
         if (which.includes(k) || !plainGot.has(k)) continue;
@@ -2238,6 +2189,121 @@ export function decidedReachLine(wanted: readonly string[], all: number, reached
 
 export function readingReachLine(ids: readonly string[], all: number, reached: number, heldOut: number, unknown: number): string {
   return `its readings (${ids.join(", ")}) are read by the plain run of ${reached - unknown} of ${all} log(s): measured on those${unknown ? ` and the ${unknown} without a record of what they read` : ""} (${heldOut} of them hold-outs, counted only), the other ${all - reached} the plain tree's (a reading never read runs the very same replay and check)`;
+}
+
+/** A variant as measure's loop holds it (variantsOf): its text, readings, --set entries and --variant-patch file. */
+export interface ReachVariant {
+  readonly text: string;
+  readonly readings: Readonly<Record<string, string>>;
+  readonly sets: readonly string[];
+  readonly patch?: string | undefined;
+}
+
+/** What variantReach reads of the run: its options and logs, beside the variant. */
+export interface ReachRun {
+  /** Every log measured, in the run's order. */
+  readonly order: readonly string[];
+  /** The run's --assume readings (the plain tree's). */
+  readonly assume: Readonly<Record<string, string>>;
+  /** The plain tree is measured beside the variants (not --no-plain), and not reused from --plain-from. */
+  readonly plain: boolean;
+  readonly plainFrom: boolean;
+  /** --only-decided's kinds (split on commas). */
+  readonly onlyDecided: readonly string[];
+  /** --moved-logs (--logs-moved-by's development logs, set at queue time). */
+  readonly movedLogs?: string | undefined;
+  /** A kit-only --base run's reached logs (kitBaseReach), with no --variant named: the code side's logs. */
+  readonly kitWhich: readonly string[] | null;
+  readonly variantsNamed: boolean;
+  readonly isHoldout: (key: string) => boolean;
+  /** A development fixture's text (teamReaches; never asked of a hold-out: kitReachKeys). */
+  readonly fixtureText: (key: string) => string;
+  /** A --variant-patch file's text (kitReach). */
+  readonly patchText: (file: string) => string;
+}
+
+/** The plain run's records variantReach reads (measure's plain slot: SlotAnswers' read, decisions, details, extras). */
+export interface ReachPlain {
+  readonly read?: ReadonlyMap<string, readonly string[]> | undefined;
+  readonly decisions?: ReadonlyMap<string, DecisionCounts> | undefined;
+  readonly details?: ReadonlyMap<string, DecisionCounts> | undefined;
+  readonly extras?: ReadonlyMap<string, readonly string[] | null> | undefined;
+}
+
+/** The kits a kit-only --variant-patch edits, beside the plain tree under its readings (variantReach's first rule), else null. */
+const variantKitReach = (v: ReachVariant, r: ReachRun) => (v.patch !== undefined && !v.sets.length && r.plain && !r.plainFrom && JSON.stringify(v.readings) === JSON.stringify(r.assume) ? kitReach(r.patchText(v.patch)) : null);
+
+/** The assumptions a variant reads otherwise than the plain tree. */
+const changedReadingsOf = (v: ReachVariant, r: ReachRun) => Object.keys(v.readings).filter((id) => v.readings[id] !== r.assume[id]);
+
+/**
+ * Whether variantReach needs the plain run measured first (round 70, the round-68-measure-lock report point 4): a kit
+ * reach (the rest takes the plain tree's entries), a reading reach (its `read` records), --only-decided (its decisions)
+ * or --logs-moved-by's logs (the rest the plain tree's).
+ */
+export function variantNeedsPlain(v: ReachVariant, r: ReachRun): boolean {
+  if (variantKitReach(v, r)) return true;
+  if (!v.sets.length && v.patch === undefined && r.plain && changedReadingsOf(v, r).length) return true;
+  return r.onlyDecided.length > 0 || (r.movedLogs !== undefined && v.patch !== undefined);
+}
+
+/**
+ * The logs a variant is measured on, and the lines saying why (round 70, the round-68-measure-lock report point 4:
+ * main decided it inline, about 70 lines interleaved with the plain run's awaits; a test of when a variant is measured
+ * on every log had to run a measure). `takesPlain`: the logs left out take the plain tree's entries. In turn:
+ *   - a kit-only --variant-patch (round 25): the development logs whose team has one of its kits and every hold-out
+ *     (kitReachKeys: no hold-out's team is read), beside the plain tree under its readings;
+ *   - else a variant of readings alone (round 30): the logs whose plain run read an assumption it changes, or has no
+ *     record of what it read (a reading never read runs the very same replay and check);
+ *   - --only-decided (round 34), unless a reading reach applied: of those, the logs whose plain run has such a
+ *     decision (or no record of them; ORDER:… a log whose plain answer predates its count);
+ *   - --logs-moved-by's logs (round 50): of those, every hold-out and the development logs the view moved.
+ * Without any, a kit-only --base run's reached logs (kitBaseReach) when no --variant is named, else every log.
+ * `plain` is the plain run's records where variantNeedsPlain said so (undefined otherwise: none is read). Lines name
+ * no hold-out: counts only.
+ */
+export function variantReach(v: ReachVariant, r: ReachRun, plain: ReachPlain | undefined): { readonly which: readonly string[]; readonly takesPlain: boolean; readonly lines: readonly string[] } {
+  const { order, isHoldout } = r;
+  const lines: string[] = [];
+  const reach = variantKitReach(v, r);
+  let which: readonly string[] = r.kitWhich && !r.variantsNamed ? order.filter((k) => (r.kitWhich as readonly string[]).includes(k)) : order;
+  if (reach) {
+    which = kitReachKeys(order, reach, isHoldout, r.fixtureText);
+    const held = which.filter(isHoldout).length;
+    lines.push(`its patch edits only the kits ${reach.join(", ")}: measured on the ${which.length - held} development log(s) whose team has one and on every hold-out (${held}, counted only), the other ${order.length - which.length} the plain tree's (they can't move)`);
+  }
+  const changedReadings = changedReadingsOf(v, r);
+  let readingReach = false;
+  if (!reach && !v.sets.length && v.patch === undefined && r.plain && changedReadings.length) {
+    const reads = plain?.read ?? new Map<string, readonly string[]>();
+    const reached = order.filter((k) => {
+      const x = reads.get(k);
+      return x === undefined || changedReadings.some((id) => x.includes(id));
+    });
+    if (reads.size && reached.length < order.length) {
+      readingReach = true;
+      which = reached;
+      lines.push(readingReachLine(changedReadings, order.length, reached.length, reached.filter(isHoldout).length, order.filter((k) => !reads.has(k)).length));
+    }
+  }
+  let decidedReach = false;
+  if (r.onlyDecided.length && !readingReach) {
+    // ORDER:meets is a count a worker from round 42 on records (WORKER_EXTRAS orderMeets): an older answer's log is measured.
+    const meetsUnknown = (k: string) => r.onlyDecided.some((w) => w.startsWith("ORDER:")) && !plain?.extras?.get(k)?.includes("orderMeets");
+    const reached = order.filter((k) => decidedIn(plain?.decisions?.get(k), plain?.details?.get(k), r.onlyDecided) || meetsUnknown(k));
+    decidedReach = true;
+    which = which.filter((k) => reached.includes(k));
+    lines.push(decidedReachLine(r.onlyDecided, order.length, which.length, which.filter(isHoldout).length, order.filter((k) => !plain?.details?.has(k) || meetsUnknown(k)).length));
+  }
+  let gateReach = false;
+  if (r.movedLogs !== undefined && v.patch !== undefined) {
+    const moved = new Set(r.movedLogs.split(",").filter(Boolean));
+    which = which.filter((k) => isHoldout(k) || moved.has(k));
+    gateReach = true;
+    const held = which.filter(isHoldout).length;
+    lines.push(`--logs-moved-by: measured on the ${which.length - held} development log(s) whose view output the patch moved and on every hold-out (${held}, counted only), the other ${order.length - which.length} the plain tree's`);
+  }
+  return { which, takesPlain: reach !== null || readingReach || decidedReach || gateReach, lines };
 }
 
 /**
