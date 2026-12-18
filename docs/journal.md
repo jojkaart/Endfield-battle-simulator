@@ -4,9 +4,55 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 369 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 370 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-18: Round 70 agent B: unaided variants, stage factors, refusal reasons, window events
+
+Goal: five friction points on the unaided simulation of the logs (restarted from f8b1f3b
+after the first try was lost).
+
+Done:
+- **Stage factors** (the round-69-census report point 2): a scenario input,
+  TimelineScenario.damageFactors (state.ts DamageFactor), which situation.ts damageOptions
+  turns into a multiplicative modifier per landing (scenarioFactorModifiers), so
+  landedTotal carries it; unaided.ts unaidedScenario fills it from stage.ts
+  stageDamageFactors (the fixture's stageFactorsOf windows in frames). The six stage fights
+  moved as the factors say (8915 +43.3 → −16.7%, the Hard 11 fights −36 to −76 points);
+  the 94 one-target fights' mean −22.3 → −24.9%. byElement stays keyed by name: an
+  ELEMENTS import in stage.ts put planning/policy.ts in the log check's closure
+  (test-inputs.ts resolves a barrel name by name, and policy.ts has a local ELEMENTS).
+- **Which condition refused a press** (the round-69-team-chains report point 3):
+  timing.ts unavailableBy / unavailableWords on situation.ts failedPart (expr.ts
+  failingLeaf) and predicateWords; earliestStart's error and judgeFrom's "unavailable to
+  frame n (buffActive gloompurge_arcana)" name the part.
+- **`zmdlogs unaided --against <id>=<r> | --against-patch | --against-edits |
+  --against-set`** (its point 1, the view half): readings in-process, code variants through
+  scripts/unaided-at.ts (a pinCopy of the working tree); packages/logs unaidedab.ts pairs the
+  runs (per fight, operator, gate and press). The record (UnaidedAb) is offered to agent C's
+  measure half.
+- **recordWindows** (the round-68-unaided report point 6): TimelineScenario.recordWindows
+  makes withWindowEvent record in a simulation; `unaided --windows` reads the simulation's
+  own openings and refreshes instead of sampling the state.
+- **The forced run's pre-fight press** (its point 7): teammatesteps.ts forcedTeammateRun
+  makes BuffReplay.beforeLog's casts through withCastBeforeLog. Liino's free time 599 →
+  185 s, her steps +334% → −46%; all operators +3.2% → +0.7% steps.
+
+Found on the way: withCastBeforeLog kept both the state's scheduled teammate attacks and the
+pre-fight run's re-scheduled ones, so in the 13 fights with a pre-fight press every teammate
+of the unaided run (since round 67) ran two chains (1d91's Arcane 73 steps against 38). The
+run now starts without them and the merge keeps the state's own: those fights 1.5–5 points
+lower, the 94 fights' mean −25.3% (|·| 25.6%). The log check has no teammate attacks:
+identity same.
+
+Checks: identity same (100 development logs, the hold-outs a count, compiled data), team-ab
+the same for every team, rule-runs every list the same (CPU ×1.01), smoke failed only on
+test-inputs' planning reach, fixed by the byElement commit. No scoreboard move.
+
+Left: the Hard 11 break phase ends at the log's Stagger break, not the simulation's own;
+`zmdlogs unaided --all`'s per-skill line by failed part (A's CLI file); the measure half of
+the variant view (C).
 
 ## 2026-12-09: Round 70 agent D: tests' reach, runstate, the lock
 
@@ -416,39 +462,3 @@ vitest.shared.ts, so this branch itself reaches the pending logs' check once.
 
 **Problems:** the first version of the own-test budget let a changed script's slow test use up the budget of the
 quick named files; the own tests now run beside the budget.
-
-## 2026-12-09: Round 68 B: readings by value, a scenario's clock holds, test helpers, the data cache
-
-Friction round 68, agent B (base 72f4768): seven points of round 66's engine report and round 67's teammates and
-world-hold reports, all behaviour-preserving.
-
-- **Numeric readings** (the round-67-teammates report point 1): EngineAssumption.numeric `{unit, min, max, what}`;
-  assumptions.ts isReading checks a reading (createContext, the CLI's parseAssume), readingFrames gives the reader
-  the number on the reading engineReading returned (so tests/assumption-readers.test.ts still traces it).
-  teammate-pause (0–12 s) and teammate-start (0–10 s) take it: `--assume teammate-pause=5.2s` with no registry
-  edit. Every named teammate-pause reading parses to the frames it had, so no default moved. measure.ts and
-  measure-worker.ts (agent C's) still check named readings only: held back as
-  docs/tried/2026-12-09-numeric-readings-in-measure.diff.
-- **TimelineScenario.clockHolds** (the round-67-world-hold report point 2): `{frame, frames, clocks: "all" |
-  "world"}`, applied by advance.ts advanceHeld once an advance reaches a hold's frame (after what is due there,
-  before a press there), so earliestStart's look-ahead and the rule driver see it; wake.ts marks the next hold. A
-  scenario field, no state field (a state has applied every hold up to its frame), so no STATE_KEY rule. The test
-  checks it against the unaided run's manual pauseHold / holdWorld stepping. The unaided run's switch to it
-  (unaided.ts runHolds, stepTo) is agent A's, after this is on main: A's file was being rewritten beside me.
-- **Tests**: tests/helpers/state.ts cloneState (structuredClone loses a HitLog's prototype) and the landings'
-  readers re-exported; playRotation `{ teammates: "off" }` (kit-pogranichnik's Breach test reads its own hits);
-  tests/repair.test.ts builds its readings lines from the registry.
-- **The game-data cache** (the round-66-engine report point 3): cache.ts strips comments before its import scans; a
-  failed trace carries `untraced` (the file and import that ended it), is an input of its own, and the rebuild's
-  line names it.
-- **Views**: `zmdlogs gates --by skill` and `combo-order.ts --by skill` (gatesview.ts skillOrders: Typhoeus's
-  aerial combo 35 presses, 13 with an older icon up, her ground one 26 and 3, at the base's kept rows);
-  teammate-steps.ts `--rows` / `--from` (the tables again from a rows file, byte-identical to the run's).
-
-Decisions: the clock holds run in advance itself rather than as a scheduled item, so no Scheduled kind, IN_FRAME
-rank or key rule; the loop is named advanceHeld and the old loop keeps the name advanceFrom, which
-readingsites.ts's combustion-snapshot reader line names. A numeric reading's value goes through the existing
-readingOf / engineReading call and a pure conversion, so the reading-site scanner needed no change.
-
-Problems: the container restarted while the first measure (smoke, team-ab, identity, rule-runs) waited in the
-lock's queue; it was queued again.
