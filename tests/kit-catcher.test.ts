@@ -106,7 +106,7 @@ describe("Catcher's combo, ultimate, talents and P1", () => {
       } } },
     };
     const ctx = createContext(d, scenario({}, chargeAt(2)));
-    expect(earliestStart(ctx, init(ctx), op("combo_skill"))).toEqual({ error: `${P}combo_skill isn't available at frame 60 ({"buffActive":"t_early"})` });
+    expect(earliestStart(ctx, init(ctx), op("combo_skill"))).toEqual({ error: `${P}combo_skill isn't available at frame 60: buffActive t_early fails` });
     // Available all along, it starts at the charge.
     const always = createContext(d, scenario({}, chargeAt(0.5)));
     expect(earliestStart(always, init(always), op("combo_skill"))).toEqual({ frame: 15 });

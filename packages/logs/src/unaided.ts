@@ -17,7 +17,7 @@
 // (the engine's own teammate attacks stand for them), nor a follow-up the engine casts itself.
 
 import {
-  advance, allActions, attackInputSkill, applyNow, chainSteps, COMBO_WINDOW_FRAMES, FPS, createContext, earliestStart, enemyOnlyOpener, forceComboWindow, init, kitSkill, landedTotal, needsWindow, parseReactionEvent, readingOf, simulationCritMode, skillAvailable, skillCosts, spAt, spCostAt, startGateWords, windowCombos, windowKey, windowOpen, windowsAhead,
+  advance, allActions, attackInputSkill, applyNow, chainSteps, COMBO_WINDOW_FRAMES, FPS, createContext, earliestStart, enemyOnlyOpener, forceComboWindow, init, kitSkill, landedTotal, needsWindow, parseReactionEvent, predicateWords, readingOf, simulationCritMode, skillAvailable, skillCosts, spAt, spCostAt, startGateWords, unavailableBy, windowCombos, windowKey, windowOpen, windowsAhead,
   type ClockHold, type GameData, type LandedHit, type RotationAction, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogBuffReplay } from "./logcheck.ts";
@@ -482,12 +482,15 @@ function judgeFrom(ctx: TimelineContext, pre: TimelineState, p: Pending, base: n
     // Cluster Strike later, round 69): it waits for the state up to the operator's next press, as for energy and a
     // combo window, the state judged frame by frame.
     let s = advance(ctx, pre, Math.max(pre.frame, base));
+    // The part of the kit's condition that refused it (round 70, the round-69-team-chains report point 3).
+    const failed = unavailableBy(ctx, s, p.operator, p.skillId, s.frame);
+    const why = failed ? ` (${predicateWords(failed)})` : "";
     for (let f = s.frame + 1; f <= until; f++) {
       s = advance(ctx, s, f);
       if (!skillAvailable(ctx, s, p.operator, p.skillId, f)) continue;
       const j = judgeFrom(ctx, pre, p, f, until, topUp);
       if (j.start === null) return j;
-      const words = `unavailable to frame ${f}${j.words ? `; ${j.words}` : ""}`;
+      const words = `unavailable to frame ${f}${why}${j.words ? `; ${j.words}` : ""}`;
       return { ...j, own: j.start - base, gate: j.gate ?? "other", words };
     }
   }

@@ -172,6 +172,41 @@ export function decideAt(ctx: TimelineContext, operator: string, st: TimelineSta
 }
 
 /**
+ * The part of a condition that fails at a frame (round 70, the round-69-team-chains report point 3: a kit `available`
+ * that refuses a press names the state it lacks), or undefined where it holds: an `all`'s first failing member, followed
+ * in; an `any` whose members all fail, a `not` whose member holds, or a leaf, itself. Each part decided as decideAt
+ * decides the whole (only on a refusal's path: a part costs a decision of its own); a part that can't be decided alone
+ * (the whole decided by another member) isn't followed.
+ */
+export function failedPart(ctx: TimelineContext, operator: string, st: TimelineState, frame: number, skillId: string, p: Predicate): Predicate | undefined {
+  let holds: boolean;
+  try {
+    holds = decideAt(ctx, operator, st, frame, skillId, p);
+  } catch {
+    return undefined;
+  }
+  if (holds) return undefined;
+  if ("all" in p) {
+    for (const q of p.all) {
+      const failed = failedPart(ctx, operator, st, frame, skillId, q);
+      if (failed) return failed;
+    }
+  }
+  return p;
+}
+
+/** A condition (or a part of one, failedPart's) in a few words: `buffActive gloompurge_arcana`, `not (stack x atLeast 2)`; JSON where it has no short form. */
+export function predicateWords(p: Predicate): string {
+  if ("all" in p) return `all of (${p.all.map(predicateWords).join("; ")})`;
+  if ("any" in p) return `any of (${p.any.map(predicateWords).join("; ")})`;
+  if ("not" in p) return `not (${predicateWords(p.not)})`;
+  const entries = Object.entries(p);
+  const plain = (v: unknown) => typeof v === "string" || typeof v === "number" || v === true;
+  if (entries.every(([, v]) => plain(v))) return entries.map(([k, v]) => (v === true ? k : `${k} ${String(v)}`)).join(" ");
+  return JSON.stringify(p);
+}
+
+/**
  * evalContext(ctx.data, build, panelAt(…), skillId, situationAt(ctx, operator, st, frame)) as a class whose situation
  * fields are getters, each computed when read (and kept). Only for decideAt and a trigger situation's `eventOperator`
  * (read whole by an eventOperator predicate): never spread or stored.

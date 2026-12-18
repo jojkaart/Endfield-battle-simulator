@@ -6,13 +6,13 @@ import { EngineError } from "../errors.ts";
 import type { KitSkill, SkillTiming } from "../model.ts";
 import type { SkillType } from "../attributes.ts";
 import { allActions, triggerSkillId } from "../events.ts";
-import { test } from "../expr.ts";
+import { type Predicate, test } from "../expr.ts";
 import { activeAt } from "../buffs.ts";
 import type { Acting, ChainStep, PendingJump, RotationAction, TimelineContext, TimelineState } from "./state.ts";
 import { CHAIN_CACHE_FRAMES, priorityOf, SP } from "./rules.ts";
 import { kitSkill, panelAt, skillCosts, timingOf } from "./context.ts";
 import { isStaggered, spAt, spCostAt, spReachedAt } from "./resources.ts";
-import { decideAt, situationAt } from "./situation.ts";
+import { decideAt, failedPart, predicateWords, situationAt } from "./situation.ts";
 import { advance, nextEventAfter } from "./advance.ts";
 import { castBound, ofCast, ofKind } from "./schedule.ts";
 import { engineReading } from "../assumptions.ts";
@@ -572,6 +572,29 @@ export function skillAvailable(ctx: TimelineContext, state: TimelineState, opera
   return decideAt(ctx, operator, advance(ctx, state, frame), frame, skill.skillId, skill.available);
 }
 
+/**
+ * The part of a skill's kit `available` condition that fails at a frame (situation.ts failedPart, on the state then),
+ * or undefined where it holds or the kit has none (round 70, the round-69-team-chains report point 3): earliestStart's
+ * refusal and the unaided run's words name it (`buffActive gloompurge_arcana`), not the whole condition.
+ */
+export function unavailableBy(ctx: TimelineContext, state: TimelineState, operator: string, skillId: string, frame: number): Predicate | undefined {
+  const skill = kitSkill(ctx, operator, skillId);
+  if (!skill.available) return undefined;
+  return failedPart(ctx, operator, advance(ctx, state, frame), frame, skill.skillId, skill.available);
+}
+
+/**
+ * earliestStart's refusal of a skill its kit makes unavailable at a frame: "<skill> isn't available at frame n: <the
+ * failed part> fails", the whole condition after it where the part is less than the whole.
+ */
+export function unavailableWords(ctx: TimelineContext, state: TimelineState, operator: string, skillId: string, frame: number): string {
+  const available = kitSkill(ctx, operator, skillId).available;
+  const failed = unavailableBy(ctx, state, operator, skillId, frame);
+  const whole = available ? JSON.stringify(available) : "no condition";
+  if (!failed) return `${skillId} isn't available at frame ${frame} (${whole})`;
+  return `${skillId} isn't available at frame ${frame}: ${predicateWords(failed)} fails${failed === available ? "" : ` (of ${whole})`}`;
+}
+
 /** Per context and operator: the kit's enhanced basic attacks (enhancedBasic). */
 const enhancedCache = new WeakMap<TimelineContext, Map<string, readonly KitSkill[]>>();
 
@@ -684,7 +707,7 @@ function gatesFrom(ctx: TimelineContext, state: TimelineState, action: RotationA
   if (frame > ctx.scenario.durationFrames) return { error: `${action.skill} can't start before the fight ends` };
   // Energy, combo windows and states change only as hits land, so check them as they'll be at the start frame.
   const skill = kitSkill(ctx, action.operator, action.skill);
-  if (!skillAvailable(ctx, state, action.operator, action.skill, frame)) return { error: `${action.skill} isn't available at frame ${frame} (${JSON.stringify(skill.available)})` };
+  if (!skillAvailable(ctx, state, action.operator, action.skill, frame)) return { error: unavailableWords(ctx, state, action.operator, action.skill, frame) };
   const windowed = needsWindow(ctx, action.operator, skill);
   if (costs.energyCost > 0 || windowed) {
     const then = advance(ctx, state, frame);
