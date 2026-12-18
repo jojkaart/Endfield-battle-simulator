@@ -4,9 +4,51 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 369 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 370 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-18: Round 70 agent C: measure, kept records, the tie probe
+
+**Goal:** friction round 70's measure points (a restart of agent C's lost first try, base f8b1f3b): the unaided
+error per variant and per split part, one declaration per measure job kind, each variant's reach a tested
+function, smoke before a timeline measure, an unaided-only measure's lock estimate, the kept-records views'
+`quiet` flag, and one tie-order probe.
+
+**Done:**
+- `measure --unaided` compares its sides by fight, operator and gate (packages/logs measuredrecords.ts
+  compareUnaided, unaidedComparisonLines: the moved fights, operators whose mean moved more than a point, combos
+  a gate held or dropped), runs each `--variant` / `--variant-patch` / `--variant-edits` on its own tree (a kit-only
+  patch on its teams' fights) against the plain tree, and each `--split` part on the fights whose unaided run the
+  whole change moved, even where no verdict moved (round-69-census point 1). A two-log check: combo-queue=free
+  −16.5% → −9.0%. The record is B's to reuse for `zmdlogs unaided --against-patch`.
+- A measure job kind is one scripts/measure-jobs/context.ts JOB_KIND_SPECS entry; the worker's dispatch, identity's
+  `--worker` checks and the view builders read it, and tests/answer-cache.test.ts names each missing piece
+  (round-68-measure-lock point 1). `identity --base f8b1f3b --worker` on two logs: every job kind the same; worker
+  blobs rewritten, no format bump.
+- measure.ts variantReach / variantNeedsPlain (round-68-measure-lock point 4), tests/measure-reach.test.ts.
+- measure plays `smoke --examples` before it queues a timeline/ or assumptions.ts change and refuses a broken
+  example unless `--no-smoke-first` (round-69-cast-locks point 1); CLAUDE.md lines in
+  docs/for-the-lead/round-70-c.md.
+- An `--unaided` measure is labelled "measure.ts unaided" in the lock's history, and one whose other answers are
+  kept is estimated from its unaided work (keptWork, UNAIDED_COST_FACTOR 2) until the label has runs
+  (round-68-unaided point 5).
+- `zmdlogs totals --by event` and `zmdlogs unaided` read kept records with keptLine's shared count line
+  (`rest: "left out"`); `gates` keeps `quiet` for its second record of the same answers (round-68-measure-lock
+  point 6).
+- scripts/probes/timing/tie-order.ts `--by slot|pair|kind|opener|controlled[,…]` from measure's kept combo windows
+  (`--kept-from`), `--fresh` the replay; tie-kinds.ts retired (round-69-team-chains point 2). At f8b1f3b's kept
+  records: by kind an infliction's icon before a forced reaction's 0 of 19 (5 beyond 1 s), round 69's count; by
+  slot 97 of 308 in slot order (round 67: 96 of 307 from the replay).
+
+**Decisions:** the kept form of tie-order can't tell an `ahead` opening (GateWindow keeps no event kind); adding one
+would change gatesview's record and the answers' format, so `--fresh` keeps the exact count. `--by controlled`
+needs the replay's state and is refused without `--fresh`. Smoke-first runs on the working tree only; with `--at`
+it names the smoke command instead.
+
+**Problems:** the first try of this agent was lost; the restart redid every point from f8b1f3b. Nothing here
+changes what the replay, the check or the unaided run computes: the scoreboard and the unaided error (−16.5% on
+the two-log checks, unchanged at both sides) stay as they were.
 
 ## 2026-12-09: Round 70 agent D: tests' reach, runstate, the lock
 
@@ -416,39 +458,3 @@ vitest.shared.ts, so this branch itself reaches the pending logs' check once.
 
 **Problems:** the first version of the own-test budget let a changed script's slow test use up the budget of the
 quick named files; the own tests now run beside the budget.
-
-## 2026-12-09: Round 68 B: readings by value, a scenario's clock holds, test helpers, the data cache
-
-Friction round 68, agent B (base 72f4768): seven points of round 66's engine report and round 67's teammates and
-world-hold reports, all behaviour-preserving.
-
-- **Numeric readings** (the round-67-teammates report point 1): EngineAssumption.numeric `{unit, min, max, what}`;
-  assumptions.ts isReading checks a reading (createContext, the CLI's parseAssume), readingFrames gives the reader
-  the number on the reading engineReading returned (so tests/assumption-readers.test.ts still traces it).
-  teammate-pause (0–12 s) and teammate-start (0–10 s) take it: `--assume teammate-pause=5.2s` with no registry
-  edit. Every named teammate-pause reading parses to the frames it had, so no default moved. measure.ts and
-  measure-worker.ts (agent C's) still check named readings only: held back as
-  docs/tried/2026-12-09-numeric-readings-in-measure.diff.
-- **TimelineScenario.clockHolds** (the round-67-world-hold report point 2): `{frame, frames, clocks: "all" |
-  "world"}`, applied by advance.ts advanceHeld once an advance reaches a hold's frame (after what is due there,
-  before a press there), so earliestStart's look-ahead and the rule driver see it; wake.ts marks the next hold. A
-  scenario field, no state field (a state has applied every hold up to its frame), so no STATE_KEY rule. The test
-  checks it against the unaided run's manual pauseHold / holdWorld stepping. The unaided run's switch to it
-  (unaided.ts runHolds, stepTo) is agent A's, after this is on main: A's file was being rewritten beside me.
-- **Tests**: tests/helpers/state.ts cloneState (structuredClone loses a HitLog's prototype) and the landings'
-  readers re-exported; playRotation `{ teammates: "off" }` (kit-pogranichnik's Breach test reads its own hits);
-  tests/repair.test.ts builds its readings lines from the registry.
-- **The game-data cache** (the round-66-engine report point 3): cache.ts strips comments before its import scans; a
-  failed trace carries `untraced` (the file and import that ended it), is an input of its own, and the rebuild's
-  line names it.
-- **Views**: `zmdlogs gates --by skill` and `combo-order.ts --by skill` (gatesview.ts skillOrders: Typhoeus's
-  aerial combo 35 presses, 13 with an older icon up, her ground one 26 and 3, at the base's kept rows);
-  teammate-steps.ts `--rows` / `--from` (the tables again from a rows file, byte-identical to the run's).
-
-Decisions: the clock holds run in advance itself rather than as a scheduled item, so no Scheduled kind, IN_FRAME
-rank or key rule; the loop is named advanceHeld and the old loop keeps the name advanceFrom, which
-readingsites.ts's combustion-snapshot reader line names. A numeric reading's value goes through the existing
-readingOf / engineReading call and a pure conversion, so the reading-site scanner needed no change.
-
-Problems: the container restarted while the first measure (smoke, team-ab, identity, rule-runs) waited in the
-lock's queue; it was queued again.
