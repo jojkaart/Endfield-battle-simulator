@@ -19,6 +19,7 @@ import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { unaidedScenario, type UnaidedTeammates } from "./unaided.ts";
+import { withCastBeforeLog } from "./replayrun.ts";
 
 /** How far apart (ms) one operator's steps may be, a step's last hit to the next's start, to be one run (castassembly.ts RUN_GAP_MS). */
 export const TEAMMATE_RUN_GAP_MS = 1500;
@@ -221,6 +222,11 @@ export function forcedTeammateRun(data: GameData, fx: LogFixture, opts: { readon
   };
   let controlledSince = 0;
   let state = init(ctx);
+  // The casts the log check's replay made before the log began (BuffReplay.beforeLog: Liino's Vocalist Stance, Xaihi's
+  // battle skill), made as there and as the unaided run makes them (replayrun.ts withCastBeforeLog; round 70, the
+  // round-68-unaided report point 7: the three runs start from the same state), its action sampled as busy.
+  for (const b of replay.replay.beforeLog ?? []) state = withCastBeforeLog(ctx, state, b);
+  if (replay.replay.beforeLog?.length) sample(state);
   const failed: TeammateStepsRun["failed"][number][] = [];
   const presses = made.filter((m) => pressed(ctx, m)).sort((a, b) => a.frame - b.frame || a.index - b.index);
   // Each press is applied and the run advanced to the next press's frame: a press the engine refuses there (castSkill
