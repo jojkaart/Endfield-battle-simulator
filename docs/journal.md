@@ -44,6 +44,12 @@ three beyond ±2%), the development operator-fights' mean |bias| 1.63% →
 `team` reading fits). Open (docs/open-problems.md "Mimino (game 1.7.2):
 her first logs"): 4aa7's combo after MOVE 2, the explosion's Vulnerable
 stacks, Tower 22's stage windows; in-game tests 137–139 need her.
+Scoreboard (docs/accuracy.md): no existing log's verdicts moved; the
+four new logs are stage fights (Tower 19, Tower 22), development 65 → 68
+fights, plain 87.3% → 85.1%, mean |damage error| 0.8% → 1.3%
+(development stage fights 85.8% → 81.4%); Mimino's row 3 fights, plain
+49.6%, mismatch 43.1% (the stages' stretches left open: Tower 22's ×0.1
+windows, 4aa7's other Tower 19 stretches), bias −0.3%.
 
 **Example.** examples/mimino-chen.scenario.json: Mimino with Chen Qianyu
 (Physical: her zones and ultimate amplify Physical damage, Chen's Lifts
