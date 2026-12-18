@@ -84345,5 +84345,14 @@
    "operator": "chr_0039_mimino",
    "skill": "chr_0039_mimino_normal_skill"
   }
+ ],
+ "buildOverrides": [
+  {
+   "operator": "chr_0039_mimino",
+   "set": {
+    "attributeNodes": 0
+   },
+   "why": "efsim zmdlogs fit-build (2026-12-18): 167 of 251 landed hits within ±1, 19 of 41 clean (as exported 0; ×0.9323). No attribute node yet (they need trust; she came out two days before)."
+  }
  ]
 }

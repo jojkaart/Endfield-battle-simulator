@@ -44977,5 +44977,14 @@
    "operator": "chr_0039_mimino",
    "skill": "chr_0039_mimino_normal_skill"
   }
+ ],
+ "buildOverrides": [
+  {
+   "operator": "chr_0039_mimino",
+   "set": {
+    "attributeNodes": 1
+   },
+   "why": "efsim zmdlogs fit-build (2026-12-18): 160 of 245 landed hits within ±1, 13 of 24 clean (as exported 0; ×0.9419). One attribute node of her promotion tree: the later ones need trust, and she came out two days before (game 1.7's 2026-12-16 update). The roster's entry for her is shaped unlike the others (its weapon's iconUrl null: the site doesn't know her yet), so its build fields are the import's assumptions."
+  }
  ]
 }

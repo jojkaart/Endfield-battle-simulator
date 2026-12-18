@@ -66646,5 +66646,14 @@
    "operator": "chr_0039_mimino",
    "skill": "chr_0039_mimino_normal_skill"
   }
+ ],
+ "buildOverrides": [
+  {
+   "operator": "chr_0039_mimino",
+   "set": {
+    "attributeNodes": 1
+   },
+   "why": "As 9238ef988b17, the same build (P4, Star of Tomorrow, the same gear) an hour later: attributeNodes 1. fit-build's best here is attributeNodes 1 too (78 of 281 within ±1, 4 clean hits): this Tower 19 fight's own residuals (docs/open-problems.md, Mimino) cover most of her hits."
+  }
  ]
 }
