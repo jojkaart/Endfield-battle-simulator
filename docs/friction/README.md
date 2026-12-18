@@ -58,7 +58,17 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    runLockedAsync or holdLock calls make one, a field's assignments under
    scripts/), `--record kept[:<kind>]` for a kept record, and for another
    record a grep of where it is made (its object literals, its
-   constructor's calls). The paperwork (carry, every
+   constructor's calls). A brief that lets an agent add a field names the
+   record and pastes its `--record` output as "may touch with a note"; a
+   field of a sub-record other records hold (a ChainStep in
+   TimelineState.chainNext) takes both `--record type:<Name>` (its
+   declaration, the records holding it, every file naming it, where a
+   field-by-field copy names its type) and its holder's `--record
+   state:<field>` (round 70, the round-69-cast-locks report point 4:
+   ChainStep.windowEnd needed state.ts and clock.ts shiftOperator's copy,
+   which would have dropped it at every clock shift, and the brief named
+   statekey.ts alone; tests/chain-shift.test.ts now holds that copy to
+   every field). The paperwork (carry, every
    agent's outcomes, the summary, the journal, the roadmap, the final
    snapshots and premerge) is a fresh agent's, launched once the round's
    branches have merged, with no points of its own (step 5; round 64, the

@@ -116,6 +116,25 @@ describe("lead-files --record", () => {
     expect(ticket.field?.writers?.length).toBeGreaterThan(0);
     const steps = new Set(ticket.steps.flatMap((s) => s.files));
     expect(ticket.field?.files.filter((f) => !steps.has(f))).toEqual([]);
+    // Round 70 (the round-68-measure-lock report point 5): the header named testlock.ts after the Ticket moved; each
+    // record's header names the file its declaration's search finds.
+    for (const kind of [...Object.keys(RECORD_PATHS), "type:ChainStep"]) {
+      const r = recordPath(kind, grep);
+      if (r.about.includes("(scripts/") || r.about.includes("(packages/")) expect(r.about, kind).toContain(`(${r.steps[0]?.files.join(", ")})`);
+    }
+    expect(ticket.about).toContain("Ticket (scripts/lockqueue.ts)");
+  });
+
+  // Round 70 (the round-69-cast-locks report point 4): ChainStep.windowEnd needed state.ts and clock.ts's field-by-field
+  // copy, and the brief named statekey.ts alone.
+  it("lists a sub-record's declaration, the records holding it and the files naming it (type:<Name>)", () => {
+    const chain = recordPath("type:ChainStep", grep);
+    expect(chain.about).toContain("ChainStep (packages/engine/src/timeline/state.ts)");
+    expect(chain.steps[1]?.files).toEqual(["packages/engine/src/timeline/state.ts"]);
+    expect(chain.files).toEqual(expect.arrayContaining(["packages/engine/src/timeline/state.ts", "packages/engine/src/timeline/clock.ts", "packages/engine/src/timeline/timing.ts", "packages/engine/src/timeline/statekey.ts"]));
+    expect(chain.field).toBeUndefined();
+    expect(() => recordPath("type", grep)).toThrow(/type:ChainStep/);
+    expect(() => recordPath("type:Chain Step", grep)).toThrow(/a type's name/);
   });
 
   it("adds the files naming a field, and refuses an unknown kind", () => {
