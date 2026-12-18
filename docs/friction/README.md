@@ -119,8 +119,11 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    `--agents`), what each agent carried (its hand-back's per-point "done
    (commits)" or "carried (what is left)") and the round's base commit; its
    worktree starts from main after the merges. The new backlog first,
-   `node scripts/friction.ts carry <backlog.md> <n,…> --start <k> --label
-   "<name>,"` (the points carried into it, renumbered, their **From:**
+   `node scripts/friction.ts carry <backlog.md> <n,…> --title "Backlog
+   after improvement round <n> (<date>)" --start <k> --label "<name>,"`
+   written to the new backlog's file (its title and a Task placeholder
+   line that `summary --backlog` replaces with its draft, round 70, the
+   round-68-paperwork report point 3; the points carried into it, renumbered, their **From:**
    lines extended; on stderr each carried From entry `outcomes` would
    misread, a report path under docs/friction/ or a parenthesis that reads
    as history, which is fixed in the new backlog before outcomes runs,
@@ -167,7 +170,16 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    "Reports read"'s counts (round 68, the round-66-paperwork report point
    4): edit both, they are no outcome yet (round 60, the
    round-58-splitting-and-smoke report point 1; round 66, the
-   round-64-paperwork report point 5).
+   round-64-paperwork report point 5). The edited outcomes printout goes
+   back with `node scripts/friction.ts outcomes --apply <edited file>`:
+   each section appended to its report, all or nothing (it refuses a
+   report that already has the round's outcome, a path outside
+   docs/friction/ and a line still a draft, "- n (title):" with nothing
+   after), then the edited text's tally (round 70, the round-68-paperwork
+   report point 2: a scratch script per round). A branch's journal commit
+   is drafted under no point a code commit names, even where it also
+   changed docs/open-problems.md or a design doc (round 70, the
+   round-68-paperwork report point 1).
 
    The brief also carries each agent's **final checks**, one line each,
    copied from its hand-back: its last snapshots:update's verdict line ("No
