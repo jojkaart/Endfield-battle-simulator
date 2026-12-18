@@ -3,7 +3,7 @@
 // engine's; per fight the presses its gates held or dropped and the damage against the log's, over several fights per
 // operator beside the log check's own bias (measure's kept bias records, nothing replayed for them).
 
-import { biasPct, devFixtures, forcedTeammateCounts, keptElsewhere, keptUnaided, keptUnaidedLine, logBuffReplay, operatorNamed, teammateSteps, unaidedWindowLines, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedRun, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
+import { biasPct, chainPairLines, chainPairs, devFixtures, forcedTeammateCounts, keptElsewhere, keptUnaided, keptUnaidedLine, logBuffReplay, operatorNamed, teammateSteps, unaidedAgainstLines, unaidedLockLines, unaidedWindowLines, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedRun, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
 import { measuredRecords } from "../../measured.ts";
 import { subcommand } from "./subcommand.ts";
 
@@ -61,6 +61,21 @@ export default subcommand({
                                           by its operator's next press; by default it is topped up at its logged
                                           frame and counted (the gate's "topped up (n short)"), so one short bar
                                           doesn't take the ultimate's damage and what it enables with it
+                [--locks [--top n]]       The cast-lock holds (gate lock) as roots (the previous press on time, this
+                                          one judged from its logged frame) and drift: the roots by kind, the
+                                          placement's apart (a shared key's choice, a cast opened beside its key's
+                                          running one: UnaidedPress placedBy, sharedKey, split), every hold by its
+                                          run's root, per operator, the top n (25) root pairs with the log's gap and
+                                          the simulation's (unaidedlocks.ts; with --kept-from, seconds, no lock)
+                [--chain-pairs [--through-skill] [--list]]  The logged consecutive basic presses by the second's
+                                          gap against the first's chain window and action, by what it was (the next
+                                          step, the same step, a chain head, another basic); --through-skill: basic →
+                                          skill → basic, the gap from the skill against its exclusive end + 30 and
+                                          its action, by its keepsChain; --list each pair (--json: a record each)
+                [--against <ref>]         The runs measure kept at <ref> (\`measure --at <ref> --unaided\`) against
+                                          these (--kept-from's or this code's): the fights' mean error, the lock
+                                          holds and gates at each, each fight whose error moved (--top n, 20), each
+                                          operator whose mean moved
 `,
   options: {
     presses: { type: "boolean", default: false },
@@ -76,6 +91,12 @@ export default subcommand({
     windows: { type: "string", multiple: true, default: [] },
     from: { type: "string" },
     to: { type: "string" },
+    locks: { type: "boolean", default: false },
+    "chain-pairs": { type: "boolean", default: false },
+    "through-skill": { type: "boolean", default: false },
+    list: { type: "boolean", default: false },
+    top: { type: "string" },
+    against: { type: "string" },
   },
   // Round 68 (the round-67-teammates report point 3): the runs measure --unaided kept (keptUnaided) replay nothing.
   replays: async ({ values, args, assume, operators, selection }) => {
@@ -92,6 +113,15 @@ export default subcommand({
     for (const h of holdsList) if (!UNAIDED_HOLDS.includes(h)) throw new Error(`zmdlogs unaided --holds takes ${UNAIDED_HOLDS.join(", ")} (comma-separated for several), not ${h}`);
     if (holdsList.length > 1 && (values.hits || values.json || values.fights || values.presses)) throw new Error("zmdlogs unaided --holds with several values prints the per-operator table alone (no --hits, --json, --fights or --presses)");
     const holds = holdsList[0] as UnaidedHolds;
+    // Round 70 (the round-69-cast-locks report point 2): the chain and lock questions over the runs' presses.
+    const questions = [values.locks && "--locks", values["chain-pairs"] && "--chain-pairs", values.against !== undefined && "--against"].filter((q): q is string => typeof q === "string");
+    if (questions.length > 1) throw new Error(`zmdlogs unaided: one of ${questions.join(", ")}`);
+    if (questions.length && (values.hits || (values.windows as string[]).length || holdsList.length > 1 || values.fights || values.presses)) throw new Error(`zmdlogs unaided ${questions[0]} reads the runs' presses over the fights: not with --hits, --windows, several --holds, --fights or --presses`);
+    if ((values["through-skill"] || values.list) && !values["chain-pairs"]) throw new Error("zmdlogs unaided --through-skill and --list go with --chain-pairs");
+    if (values.top !== undefined && !values.locks && values.against === undefined) throw new Error("zmdlogs unaided --top goes with --locks or --against");
+    const top = values.top === undefined ? undefined : Number(values.top);
+    if (top !== undefined && !(Number.isInteger(top) && top >= 0)) throw new Error("zmdlogs unaided --top takes a count");
+    if ((values.locks || values.against !== undefined) && values.json) throw new Error(`zmdlogs unaided ${questions[0]} prints lines (--json goes with --chain-pairs: a pair each)`);
     if ((values["kept-from"] !== undefined || values.fresh) && (values.hits || holdsList.length > 1)) throw new Error("zmdlogs unaided --kept-from and --fresh read the plain runs: not with --hits or several --holds");
     // Round 66 (the round-65-unaided report point 4): one fight's hits, both engine landings side by side.
     if (values.hits) {
@@ -151,6 +181,18 @@ export default subcommand({
       // Round 68 (the round-67-teammates report point 2): the teammate model's own count beside the run's, from the
       // forced run on the same replay (teammatesteps.ts; about a tenth more time).
       runs.push({ ...run, forcedTeammates: forcedTeammateCounts(teammateSteps(data(), short, fx, { ...readings, replay })) });
+    }
+    if (values.locks) return unaidedLockLines(data(), runs, { operators, ...(top !== undefined ? { top } : {}) }).join("\n");
+    if (values["chain-pairs"]) {
+      const pairs = chainPairs(data(), runs, { throughSkill: values["through-skill"], operators });
+      return values.json ? pairs.map((p) => JSON.stringify(p)).join("\n") : chainPairLines(data(), pairs, { throughSkill: values["through-skill"], list: values.list }).join("\n");
+    }
+    if (values.against !== undefined) {
+      const ref = values.against;
+      const base = keptUnaided(logs.map((d) => d.file), assume, { holds, strict: values.strict, from: ref });
+      progress(keptUnaidedLine(base.kept.size, logs.length, ref));
+      if (!base.kept.size) throw new Error(`zmdlogs unaided --against ${ref}: no unaided run kept at ${ref} (\`npm run measure -- --at ${ref} --unaided\` keeps them)`);
+      return unaidedAgainstLines(data(), [...base.kept.values()], runs, { labels: [ref, keptFrom ?? "this code"], operators, ...(top !== undefined ? { top } : {}) }).join("\n");
     }
     if (values.json) return runs.map((r) => JSON.stringify(r)).join("\n");
     const fights = logs.length === 1 || values.fights ? runs.flatMap((r) => [...unaidedFightLines(data(), r, { presses: values.presses, operators }), ""]) : [];
