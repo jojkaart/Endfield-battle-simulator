@@ -186,6 +186,17 @@ describe("compileSkill", () => {
     ]);
   });
 
+  it("expands a TickIntervalActionV2's tickMode 1 ticks, totalTickCount of them (game 1.7.2)", () => {
+    // Mimino's combo: one tick at 7 (projhit01 + projhit), then 10 every 0.1 s from 8 (two projhit each), the
+    // Defender shot at 37: 22 × 0.1 + 1.0, the display's 3.2. Her ultimate's barrage: 18 ticks from 81, two each.
+    const c = compileSkill("chr_0039_mimino_combo_skill");
+    const barrage = c?.landings.filter((l) => l.file === "chr_0039_mimino_combo_skill_projhit").map((l) => l.frame);
+    expect(barrage).toEqual([7, 8, 8, 11, 11, 14, 14, 17, 17, 20, 20, 23, 23, 26, 26, 29, 29, 32, 32, 35, 35]);
+    const u = compileSkill("chr_0039_mimino_ultimate_skill");
+    const ult = u?.landings.filter((l) => l.file === "chr_0039_mimino_ult1_projhit").map((l) => l.frame) ?? [];
+    expect([ult.length, ult[0], ult.at(-1)]).toEqual([36, 81, 132]);
+  });
+
   it("follows an aura's buffInput buffs into their ticks", () => {
     // Snowshine's Snow Zone: entity at 62, aura from its frame 4, buff ticking every 0.5 s for 5 s (waitFirst).
     const c = compiled("chr_0014_aurora", "chr_0014_aurora_ultimate_skill");
