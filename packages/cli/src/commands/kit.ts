@@ -3,7 +3,7 @@
 // battle-skill hit frames for a log's gaps took three attempts). Kit files have no frames; they come from SkillData.
 
 import { ENERGY, FPS, priorityOf, type GameData, type KitApplication, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type TriggerAction } from "@efsim/engine";
-import { isSkillFileListed, readSkillFile } from "@efsim/data";
+import { isSkillFileListed, readSkillFile, skillChanges, type SkillChange } from "@efsim/data";
 import { chooseDecisionLine, chooseDecisions, type ChooseDecision, devFixtures, landingFrames, operatorNamed, stackListingLine, stackListings } from "@efsim/logs";
 import { command } from "../command.ts";
 import { heldFrames } from "../gamedata.ts";
@@ -223,7 +223,28 @@ export function costLines(data: GameData, operator: string, s: KitSkill, levels 
   ];
 }
 
-function skillLines(data: GameData, operator: string, s: KitSkill, kit: OperatorKit, levels = false): string[] {
+/** A skill slot's name as the swap line prints it. */
+const shortSkill = (id: string) => id.replace(/^chr_\d+_[a-z0-9]+_/, "");
+
+/**
+ * The data's swaps that put a skill in its slot (buffData.ts skillChanges; round 70, the round-69-fire-chains report
+ * point 3): a line each, the action's owner (a buff or a skill, and where in it), the slot and what it turns back to,
+ * its own timer (duration, lifeTimeType), the buff whose end finishes it (a buff's while-enabled action, buffEvent 5),
+ * and whether it takes the replaced skill's cooldown progress. Printed beside the kit's `available`, so a gate that
+ * differs from the data's timer shows.
+ */
+export function swapLines(changes: readonly SkillChange[], skillId: string): string[] {
+  return changes
+    .filter((c) => c.target === skillId)
+    .map((c) => {
+      const owner = `${c.folder === "BuffData" ? "buff" : "skill"} ${c.file}${c.at ? ` (${c.at})` : ""}`;
+      const timer = [c.duration !== null ? `duration ${typeof c.duration === "number" ? `${c.duration} s` : c.duration}` : "no duration", c.lifeTimeType !== null ? `lifeTimeType ${c.lifeTimeType}` : ""].filter(Boolean).join(", ");
+      const ends = c.folder === "BuffData" && c.at === "buffEvent 5" ? `; ends with buff ${c.file} (its while-enabled actions)` : "";
+      return `      swapped in by ${owner}: ${c.slot ?? "slot ?"} slot${c.reverts ? `, back to ${shortSkill(c.reverts)}` : ""}; ${timer}${ends}${c.inheritsCooldown ? "; takes the replaced skill's cooldown progress" : ""}${c.disabled ? " (disabled in the data)" : ""}`;
+    });
+}
+
+function skillLines(data: GameData, operator: string, s: KitSkill, kit: OperatorKit, levels = false, changes: readonly SkillChange[] = []): string[] {
   const t = data.skills[s.skillId]?.timing;
   // The world frames each slow-down holds, and all of them together (a path's ends and jumps aside: pathSlowdowns).
   const held = heldFrames(t?.slowdowns ?? []);
@@ -255,6 +276,7 @@ function skillLines(data: GameData, operator: string, s: KitSkill, kit: Operator
     ...(dilations.length ? [`      time dilations: ${dilations.join("; ")}`] : []),
     ...(paths.length ? [`      paths: ${paths.join("; ")}`] : []),
     ...(s.available !== undefined ? [`      available if ${pred(s.available)}`] : []),
+    ...swapLines(changes, s.skillId),
     ...(s.beside !== undefined ? [`      beside the running cast ${s.beside === true ? "always" : `if ${pred(s.beside)}`}`] : []),
     ...(s.followUpOnly ? ["      only as a follow-up (a skill's own cast action starts it)"] : []),
     // Which hit gives the skill's SP (round 26, the Kay combo-paths report point 2: the default was silent).
@@ -273,7 +295,8 @@ export function kitView(data: GameData, operator: string, skill?: RegExp, levels
   const kit: OperatorKit | undefined = data.kits.operators[id];
   if (!kit) throw new Error(`${id}: no kit`);
   const skills = kit.skills.filter((s) => !skill || skill.test(s.skillId));
-  const out = [`${data.operators[id]?.name ?? id} (${id}): the compiled kit (frames at ${FPS} a second; a hit's frames are its landings' in its cast; timing from SkillData)`, "Skills:", ...skills.flatMap((s) => skillLines(data, id, s, kit, levels))];
+  const changes = skillChanges(id);
+  const out = [`${data.operators[id]?.name ?? id} (${id}): the compiled kit (frames at ${FPS} a second; a hit's frames are its landings' in its cast; timing from SkillData)`, "Skills:", ...skills.flatMap((s) => skillLines(data, id, s, kit, levels, changes))];
   if (!skill) {
     if (kit.stacks.length) out.push("Stacks (each one's game buff, StackDef.gameBuff; does a development log list it?):", ...stackLines(id, kit));
     out.push("Buffs:", ...kit.buffs.map(buffLine));
@@ -304,7 +327,9 @@ export default command({
                                           the triggers granting or clearing it on the skill; a buff that blocks
                                           energy says so),
                                           duration, uncuttable frames, windows and slow-downs, paths (the data's
-                                          jumps and ends, the kit's and the triggers' jumps), skill group when it
+                                          jumps and ends, the kit's and the triggers' jumps), the data's swaps
+                                          that put a skill in its slot (owner, timer, the buff whose end
+                                          finishes it: ChangeSkillAction), skill group when it
                                           isn't the kind (an enhanced basic attack), each hit's frames, keys,
                                           poise, conditions and applications (inflictions, statuses, reactions);
                                           stacks (the game buff each note names, and in how many of the

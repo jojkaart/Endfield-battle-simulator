@@ -387,6 +387,13 @@ export function switchedSkills(charId: string): Map<string, (typeof SKILL_SLOTS)
     }
     for (const v of Object.values(o)) walk(v);
   };
+  for (const f of skillChangeFiles(charId)) walk(JSON.parse(f.text));
+  return out;
+}
+
+/** An operator's own BuffData and SkillData files tables.json covers that hold a ChangeSkillAction: folder, id, text. */
+function skillChangeFiles(charId: string): { readonly folder: "BuffData" | "SkillData"; readonly id: string; readonly text: string }[] {
+  const out: { folder: "BuffData" | "SkillData"; id: string; text: string }[] = [];
   for (const [dir, prefix, listed] of [["BuffData", `buff_${charId}`, isBuffFileListed], ["SkillData", charId, (id: string) => ALLOWED_SKILL_FILE(id)]] as const) {
     const path = join(sourceDir("rmxlinux"), "Json", dir);
     if (!existsSync(path)) continue;
@@ -394,8 +401,70 @@ export function switchedSkills(charId: string): Map<string, (typeof SKILL_SLOTS)
       const id = f.replace(/\.json$/, "");
       if (!f.endsWith(".json") || !id.startsWith(prefix) || !listed(id)) continue;
       const text = readFileSync(join(path, f), "utf8");
-      if (text.includes("ChangeSkillAction")) walk(JSON.parse(text));
+      if (text.includes("ChangeSkillAction")) out.push({ folder: dir, id, text });
     }
+  }
+  return out;
+}
+
+/** One ChangeSkillAction of an operator's data (skillChanges): what it swaps in, for how long, and what holds it. */
+export interface SkillChange {
+  /** The file it sits in: a buff (BuffData) or a skill (SkillData). */
+  readonly folder: "BuffData" | "SkillData";
+  readonly file: string;
+  /** Where in the file: `buffEvent 5` (a buff's while-enabled actions: the swap lasts while the buff does), `buffEvent 2`, `frame 21`, or none. */
+  readonly at: string | null;
+  readonly slot: (typeof SKILL_SLOTS)[number] | undefined;
+  readonly target: string;
+  /** The skill it turns back to (revertedSkillId, where the data names one). */
+  readonly reverts: string | null;
+  /** Its own timer: `duration` (seconds; a blackboard key's default where it reads one) and `lifeTimeType` as the data gives them. */
+  readonly duration: number | string | null;
+  readonly lifeTimeType: number | null;
+  /** inheritOriginSkillCdProgress: the swapped-in skill takes the replaced one's cooldown progress. */
+  readonly inheritsCooldown: boolean;
+  /** Off in the game: its own isEnable false, or a disabled action above it. */
+  readonly disabled: boolean;
+}
+
+/**
+ * Every ChangeSkillAction of an operator's own buff and skill files (round 70, the round-69-fire-chains report point 3:
+ * Laevatain's empowered battle skill had its own 15 s timer, lifeTimeType 2, in ring_start_asset's while-enabled
+ * actions, which took several `gamedata tree` reads to find): `efsim kit` prints it beside the swapped-in skill's
+ * `available`, so a kit gate that differs from the data's timer shows.
+ */
+export function skillChanges(charId: string): SkillChange[] {
+  const out: SkillChange[] = [];
+  const value = (v: unknown): number | string | null => {
+    if (typeof v === "number") return v;
+    if (typeof v !== "object" || v === null) return null;
+    const o = v as Record<string, unknown>;
+    return o["useBlackboardKey"] === true && typeof o["blackboardKey"] === "string" ? `key ${o["blackboardKey"]} (default ${String(o["value"])})` : typeof o["value"] === "number" ? o["value"] : null;
+  };
+  for (const f of skillChangeFiles(charId)) {
+    const walk = (node: unknown, at: string | null, off: boolean): void => {
+      if (Array.isArray(node)) return node.forEach((x) => walk(x, at, off));
+      if (typeof node !== "object" || node === null) return;
+      const o = node as Record<string, unknown>;
+      const here = typeof o["buffEvent"] === "number" ? `buffEvent ${o["buffEvent"]}` : typeof o["_startFrame"] === "number" ? `frame ${o["_startFrame"]}` : at;
+      const disabled = off || (typeof o["$type"] === "string" && o["isEnable"] === false);
+      if (typeof o["$type"] === "string" && o["$type"].includes("ChangeSkillAction") && typeof o["targetSkillId"] === "string") {
+        out.push({
+          folder: f.folder,
+          file: f.id,
+          at: here,
+          slot: SKILL_SLOTS[Number(o["skillSlot"])],
+          target: o["targetSkillId"],
+          reverts: typeof o["revertedSkillId"] === "string" && o["specificRevertedSkillId"] !== false ? o["revertedSkillId"] : null,
+          duration: value(o["duration"]),
+          lifeTimeType: typeof o["lifeTimeType"] === "number" ? o["lifeTimeType"] : null,
+          inheritsCooldown: o["inheritOriginSkillCdProgress"] === true,
+          disabled,
+        });
+      }
+      for (const v of Object.values(o)) walk(v, here, disabled);
+    };
+    walk(JSON.parse(f.text), null, false);
   }
   return out;
 }
