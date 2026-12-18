@@ -128,6 +128,11 @@
 //                       measure, not at premerge; seconds)
 // The summary also counts the logs whose listed effects carry no since / source (imported before 2026-11-16; hold-outs
 // as a count only): a change that rests on the log's lanes can't move them, so "unchanged" there means untested.
+//   --no-smoke-first    queue a change to the engine's timeline (packages/engine/src/timeline/) or assumptions.ts
+//                       even where an example stops playing: by default measure runs `smoke --examples` (outside the
+//                       lock, seconds) on the working tree before it queues such a change and refuses when one fails
+//                       (smokeFirstFiles; round 70, the round-69-cast-locks report point 1: a first measure of a cast-lock
+//                       rule queued before smoke, which then failed an example); with --at it only says so
 //   --with-smoke        after the replays, smoke (scripts/smoke.ts --at) at the measured code, in the same ticket;
 //   --with-team-ab <ref>  and team-ab (scripts/team-ab.ts --base <ref> --now) there: a reading's or kit's whole
 //                       evaluation after one queue wait instead of three (round 50, the round-49-combo-gates report
@@ -215,7 +220,16 @@
 //                       never a hold-out), and print each side's fights' mean error: `zmdlogs unaided --all --kept-from
 //                       <ref>` then reads that commit's runs with no replay and no lock (round 68, the
 //                       round-67-teammates report point 3: the lead's round-start `measure --at <base> --unaided`
-//                       computes the base once for every agent)
+//                       computes the base once for every agent). Each side compared with the other by fight and
+//                       operator (packages/logs measuredrecords.ts compareUnaided: the moved fights, the operators
+//                       whose mean moved more than a point, the combos held or dropped); with --variant /
+//                       --variant-patch / --variant-edits each variant's runs too (its own tree and readings; a kit-only
+//                       patch on its teams' fights), against the plain tree; with --split each part's runs on the
+//                       fights whose unaided run the whole change moved, against the side before it, even where no
+//                       verdict moved (round 70, the round-69-census report point 1, the round-69-team-chains report
+//                       point 1). A run whose other answers are all kept queues as the unaided runs alone: a short
+//                       job labelled "measure.ts unaided", estimated from their work until that label has runs
+//                       (measureTicket, keptWork; round 70, the round-68-unaided report point 5)
 // The hold-outs a run moved also get the replay's decision lines counted by kind on both sides (packages/logs
 // decisionsview.ts: SKIP, TAILCUT, TAILKEPT, JUMPDROP, …), their net changes summed per direction: whether a replay
 // rule acted there, without a log, an operator or a skill named (round 18, the placement-cases report point 2). The
@@ -284,7 +298,7 @@ import { landingMoveCounts, landingMoves } from "../packages/logs/src/landingmov
 import { formatSnapshot } from "../tests/snapshot.ts";
 import { applySets, combinedPatch, isSetEntry, parseSet, type SetEntry } from "./set-constants.ts";
 import { unaidedJob } from "./measure-jobs/unaided.ts";
-import type { UnaidedRun } from "../packages/logs/src/unaided.ts";
+import { compareUnaided, entryJobOf, unaidedComparisonLines, type UnaidedCompared } from "../packages/logs/src/measuredrecords.ts";
 type DecisionCounts = Readonly<Record<string, number>>;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -499,6 +513,7 @@ export function measureOptions(argv: readonly string[]) {
       "totals-job": { type: "boolean", default: true },
       "wait-peer": { type: "boolean", default: true },
       unaided: { type: "boolean", default: false },
+      "smoke-first": { type: "boolean", default: true },
     },
     allowNegative: true,
   });
@@ -771,7 +786,7 @@ async function main(argv: string[]): Promise<number> {
   // Each slot's tree, readings and label, for the --hits pass on its moved logs (hitsPass).
   const slotSource = new Map<string, { readonly t: string; readonly label: string; readonly readings: Readonly<Record<string, string>>; readonly measured: Set<string> }>();
   // A log's job on a tree: a log new since that commit (an import on this branch) is read from the measured tree's copy.
-  const entryJob = (t: string, key: string, hits: boolean): MeasureJob => ({ key, what: "entry", ...(hits ? { hits: true } : {}), ...(t !== tree && !existsSync(join(t, "fixtures", key)) ? { fixtures: join(tree, "fixtures") } : {}) });
+  const entryJob = (t: string, key: string, hits: boolean): MeasureJob => entryJobOf(key, { hits, ...(t !== tree && !existsSync(join(t, "fixtures", key)) ? { fixtures: join(tree, "fixtures") } : {}) });
   // Per tree and readings (`slot`: a --variant's measurements of the same tree apart). Plain entries only: --hits' rows
   // are a second pass over the logs that moved (hitsPass; round 40, the round-39-combo-hold report point 1: a hits job
   // keyed apart from the plain one, so the lead's plain base measure served no --hits or --explain-worse run).
@@ -949,67 +964,18 @@ async function main(argv: string[]): Promise<number> {
     const label = variants.length > 1 || values.variant.length ? `variant ${vi + 1} (${v.text}): ` : "";
     const dir = variants.length > 1 ? join(out, `variant-${vi + 1}`) : out;
     mkdirSync(dir, { recursive: true });
-    // A --variant-patch that edits only kit files (round 25, the same-ms report point 2: five kit variants replayed all
-    // 78 logs each): measured on the development logs whose team has those kits (kitReach) and on every hold-out, whose
-    // team no reach reads (kitReachKeys; round 48, the round-46-measure report point 3: a count of the hold-outs with a
-    // kit is a per-kit split of the hold-outs), the rest the plain tree's, which they can't differ from. Only beside
-    // the plain tree and under its readings.
-    const reach = v.patch !== undefined && !v.sets.length && values.plain && values["plain-from"] === undefined && JSON.stringify(v.readings) === JSON.stringify(assume) ? kitReach(readFileSync(v.patch, "utf8")) : null;
-    let which: readonly string[] = kitWhich && !values.variant.length ? order.filter((k) => kitWhich.includes(k)) : order;
-    if (reach) {
-      await plainOnce();
-      which = kitReachKeys(order, reach, isHoldout, (k) => readFileSync(join(tree, "fixtures", k), "utf8"));
-      const held = which.filter(isHoldout).length;
-      say(`measure: ${label}its patch edits only the kits ${reach.join(", ")}: measured on the ${which.length - held} development log(s) whose team has one and on every hold-out (${held}, counted only), the other ${order.length - which.length} the plain tree's (they can't move)`);
-    }
-    // A variant of readings alone (round 30, the round-31 Arcane report point 2): measured on the logs whose plain run
-    // read one of the assumptions it changes (MeasureAnswer.read), the rest the plain tree's: a reading never read runs
-    // the very same replay and check (every reader goes through readingOf: tests/assumption-readers.test.ts).
-    const changedReadings = Object.keys(v.readings).filter((id) => v.readings[id] !== assume[id]);
-    let readingReach = false;
-    if (!reach && !v.sets.length && v.patch === undefined && values.plain && changedReadings.length) {
-      await plainOnce();
-      const reads = field(`${tree}#plain`, "read") ?? new Map<string, readonly string[]>();
-      const reached = order.filter((k) => {
-        const r = reads.get(k);
-        return r === undefined || changedReadings.some((id) => r.includes(id));
-      });
-      if (reads.size && reached.length < order.length) {
-        readingReach = true;
-        which = reached;
-        say(`measure: ${label}${readingReachLine(changedReadings, order.length, reached.length, reached.filter(isHoldout).length, order.filter((k) => !reads.has(k)).length)}`);
-      }
-    }
-    // --only-decided (round 34, the round-36-error-kinds report point 1): a constant's or a patch's variant measured on
-    // the logs whose plain run has a decision line of the named kinds, the rest the plain tree's.
-    let decidedReach = false;
-    const onlyDecided = values["only-decided"].flatMap((x) => x.split(",")).map((x) => x.trim()).filter(Boolean);
-    if (onlyDecided.length && !readingReach) {
-      await plainOnce();
-      const slotPlain = `${tree}#plain`;
-      // ORDER:meets is a count a worker from round 42 on records (WORKER_EXTRAS orderMeets): an older answer's log is measured.
-      const [extrasPlain, decisionsPlain, detailsPlain] = [field(slotPlain, "extras"), field(slotPlain, "decisions"), field(slotPlain, "details")];
-      const meetsUnknown = (k: string) => onlyDecided.some((w) => w.startsWith("ORDER:")) && !extrasPlain?.get(k)?.includes("orderMeets");
-      const reached = order.filter((k) => decidedIn(decisionsPlain?.get(k), detailsPlain?.get(k), onlyDecided) || meetsUnknown(k));
-      decidedReach = true;
-      which = which.filter((k) => reached.includes(k));
-      say(`measure: ${label}${decidedReachLine(onlyDecided, order.length, which.length, which.filter(isHoldout).length, order.filter((k) => !detailsPlain?.has(k) || meetsUnknown(k)).length)}`);
-    }
-    // --logs-moved-by's development logs (set at queue time as --moved-logs; round 50): the variant on those and on
-    // every hold-out, the other development logs the plain tree's.
-    let gateReach = false;
-    if (values["moved-logs"] !== undefined && v.patch !== undefined) {
-      await plainOnce();
-      const moved = new Set(values["moved-logs"].split(",").filter(Boolean));
-      which = which.filter((k) => isHoldout(k) || moved.has(k));
-      gateReach = true;
-      const held = which.filter(isHoldout).length;
-      say(`measure: ${label}--logs-moved-by: measured on the ${which.length - held} development log(s) whose view output the patch moved and on every hold-out (${held}, counted only), the other ${order.length - which.length} the plain tree's`);
-    }
+    // The logs the variant is measured on (variantReach: a kit-only patch's teams, a reading's readers, --only-decided,
+    // --logs-moved-by), the plain run measured first where it needs it (variantNeedsPlain).
+    const reachRun: ReachRun = { order, assume, plain: values.plain, plainFrom: values["plain-from"] !== undefined, onlyDecided: values["only-decided"].flatMap((x) => x.split(",")).map((x) => x.trim()).filter(Boolean), movedLogs: values["moved-logs"], kitWhich, variantsNamed: values.variant.length > 0, isHoldout, fixtureText: (k) => readFileSync(join(tree, "fixtures", k), "utf8"), patchText: (f) => readFileSync(f, "utf8") };
+    if (variantNeedsPlain(v, reachRun)) await plainOnce();
+    const plainSlotNow = `${tree}#plain`;
+    const reached = variantReach(v, reachRun, plainGot ? { read: field(plainSlotNow, "read"), decisions: field(plainSlotNow, "decisions"), details: field(plainSlotNow, "details"), extras: field(plainSlotNow, "extras") } : undefined);
+    for (const l of reached.lines) say(`measure: ${label}${l}`);
+    const which = reached.which;
     const slot = `${tree}#${vi}`;
     const vtree = variantTree(v.sets, vi, v.patch);
     const measured = await measureTree(vtree, label, which, v.readings, slot, totalsGot.get(vi));
-    if ((reach || readingReach || decidedReach || gateReach) && plainGot) {
+    if (reached.takesPlain && plainGot) {
       const plainSlot = `${tree}#plain`;
       for (const k of order) {
         if (which.includes(k) || !plainGot.has(k)) continue;
@@ -1227,34 +1193,54 @@ async function main(argv: string[]): Promise<number> {
       writeFileSync(join(out, "summary.txt"), allLines.join("\n") + "\n");
     }
   }
+  // --unaided (round 68): the development logs' unaided runs at the code and the base, kept for `zmdlogs unaided
+  // --kept-from`; round 70 (the round-69-census report point 1, the round-69-team-chains report point 1): each
+  // variant's too, against the plain tree, and each --split part's, each compared by fight and operator.
+  const devKeys = keys.filter((k) => !isHoldout(k));
+  const unaidedOn = async (t: string, label: string, readings: Readonly<Record<string, string>>, which: readonly string[] = devKeys) => {
+    const runs = new Map<string, UnaidedSummed>();
+    const start = performance.now();
+    await pool(t, which.map((key) => ({ ...unaidedJob(key), ...(t !== tree && !existsSync(join(t, "fixtures", key)) ? { fixtures: join(tree, "fixtures") } : {}) })), workers, (a) => {
+      if ("error" in a) throw new Error(`unaided run of ${a.key} (${label}): ${a.error}`);
+      if ("unaided" in a) runs.set(a.key, a.unaided);
+    }, readings, cacheOf(t, readings));
+    say(`measure: unaided runs of ${runs.size} development log(s), ${label}, in ${((performance.now() - start) / 1000).toFixed(0)} s`);
+    return runs;
+  };
+  const unaidedSides: UnaidedSide[] = [];
+  if (values.unaided) {
+    const codeLabel = `${values.variant.length ? "the plain tree" : "the code"}${at !== undefined ? ` (${short(at)})` : ""}`;
+    const baseLabel = values.base ? `base ${values.base}` : undefined;
+    const codeRuns = await unaidedOn(tree, codeLabel, assume);
+    unaidedSides.push({ label: codeLabel, runs: codeRuns, ref: at !== undefined && values.patch === undefined && !values.set.length ? short(at) : undefined, ...(baseLabel && baseTree ? { against: baseLabel } : {}) });
+    if (baseTree && baseLabel) unaidedSides.push({ label: baseLabel, runs: await unaidedOn(baseTree, baseLabel, {}), ref: short(values.base as string) });
+    // Each variant on its own tree and readings (a kit-only patch on the fights whose team has one of its kits, the
+    // rest the plain tree's runs: a kit acts only in its team's fights), against the plain tree.
+    for (const [vi, v] of variants.entries()) {
+      if (!v.text) continue;
+      const label = `variant ${vi + 1} (${v.text})`;
+      const kits = v.patch !== undefined && !v.sets.length && JSON.stringify(v.readings) === JSON.stringify(assume) ? kitReach(readFileSync(v.patch, "utf8")) : null;
+      const which = kits ? kitReachKeys(devKeys, kits, isHoldout, (k) => readFileSync(join(tree, "fixtures", k), "utf8")) : devKeys;
+      const runs = await unaidedOn(variantTree(v.sets, vi, v.patch), label, v.readings, which);
+      for (const k of devKeys) if (!runs.has(k) && codeRuns.has(k)) runs.set(k, codeRuns.get(k) as UnaidedSummed);
+      unaidedSides.push({ label, runs, against: codeLabel });
+    }
+  }
   if (values.split !== undefined && baseTree && before && whole) {
+    const [codeSide, baseSide] = unaidedSides;
     const lines = await splitParts(values.split as "files" | "commits" | "hunks", { base: values.base as string, baseTree, code: values.at ?? snapshot ?? snapshotCommit(ROOT).commit, groups: values.group, ...(values.only !== undefined ? { only: values.only } : {}), keys: order, before, whole, split, measure: async (t, label, which) => {
       const got = await measureTree(t, label, which, assume, `${t}#split`);
       // A part whose replay threw (a name only another hunk declares) is no measurement: "not measured alone" (round 21).
       const note = threwNote(field(`${t}#split`, "threw") ?? new Map(), which.length);
       if (note) throw new Error(note);
       return got;
-    } });
+    }, ...(codeSide && baseSide ? { unaided: { before: baseSide.runs, whole: codeSide.runs, run: (t: string, label: string, which: readonly string[]) => unaidedOn(t, label.replace(/: $/, ""), assume, which) } } : {}) });
     writeFileSync(join(out, "summary.txt"), [...allLines, "", ...lines].join("\n") + "\n");
     allLines.push("", ...lines);
   }
   if (readByMode) allLines.push("", ...readVariantLines(ownMoves, keys.filter((k) => !isHoldout(k)).map((k) => idOf(k).replace(/^zmdlogs-/, "").slice(0, 4))));
-  // --unaided (round 68): the development logs' unaided runs at the code and the base, kept for `zmdlogs unaided --kept-from`.
-  if (values.unaided) {
-    const dev = keys.filter((k) => !isHoldout(k));
-    const runsOn = async (t: string, label: string, readings: Readonly<Record<string, string>>) => {
-      const runs = new Map<string, UnaidedSummed>();
-      const start = performance.now();
-      await pool(t, dev.map((key) => ({ ...unaidedJob(key), ...(t !== tree && !existsSync(join(t, "fixtures", key)) ? { fixtures: join(tree, "fixtures") } : {}) })), workers, (a) => {
-        if ("error" in a) throw new Error(`unaided run of ${a.key} (${label}): ${a.error}`);
-        if ("unaided" in a) runs.set(a.key, a.unaided);
-      }, readings, cacheOf(t, readings));
-      say(`measure: unaided runs of ${runs.size} development log(s), ${label}, in ${((performance.now() - start) / 1000).toFixed(0)} s`);
-      return runs;
-    };
-    const sides = [{ label: `the code${at !== undefined ? ` (${short(at)})` : ""}`, runs: await runsOn(tree, "the code", assume), ref: at !== undefined && values.patch === undefined && !values.set.length ? short(at) : undefined }];
-    if (baseTree && values.base) sides.push({ label: `base ${values.base}`, runs: await runsOn(baseTree, `base ${values.base}`, {}), ref: short(values.base) });
-    allLines.push("", ...unaidedMeasureLines(sides));
+  if (unaidedSides.length) {
+    allLines.push("", ...unaidedMeasureLines(unaidedSides, await operatorNames()));
     writeFileSync(join(out, "summary.txt"), allLines.join("\n") + "\n");
   }
   // A run of several sections (a variant's, a split's) ends with their index (round 52, the round-51-holds report point 3).
@@ -1267,18 +1253,29 @@ async function main(argv: string[]): Promise<number> {
 }
 
 /** What unaidedMeasureLines reads of a fight's unaided run (UnaidedRun's totals). */
-export type UnaidedSummed = Pick<UnaidedRun, "several" | "simulated" | "logged">;
+export type UnaidedSummed = UnaidedCompared;
+
+/** One side of measure --unaided's lines: its label, runs, the commit whose kept runs they are, and the side it is compared against. */
+export interface UnaidedSide {
+  readonly label: string;
+  readonly runs: ReadonlyMap<string, UnaidedSummed>;
+  readonly ref?: string | undefined;
+  /** The label of the side this one is compared against (packages/logs measuredrecords.ts compareUnaided): the base, the plain tree. */
+  readonly against?: string;
+}
 
 /**
  * measure --unaided's lines (round 68, the round-67-teammates report point 3): per side the fights against one target
- * (zmdlogs unaided's own summary: the fight's total simulated ÷ logged − 1, mean and mean |·|), the change between the
- * first two sides on the fights both have, and the command that reads the kept runs. Development logs only (the runs
- * of hold-outs are never made).
+ * (zmdlogs unaided's own summary: the fight's total simulated ÷ logged − 1, mean and mean |·|) and the command that
+ * reads the kept runs; then each side with an `against` compared with that side by fight and operator
+ * (unaidedComparisonLines: round 70, the round-69-census report point 1 and the round-68-unaided report point 5: the
+ * moved fights, the operators whose mean moved, the combos held or dropped). Development logs only (the runs of
+ * hold-outs are never made). `names`: operator id → name.
  */
-export function unaidedMeasureLines(sides: readonly { readonly label: string; readonly runs: ReadonlyMap<string, UnaidedSummed>; readonly ref?: string | undefined }[]): string[] {
+export function unaidedMeasureLines(sides: readonly UnaidedSide[], names: ReadonlyMap<string, string> = new Map()): string[] {
   const pct = (r: UnaidedSummed) => (r.logged.total > 0 ? 100 * (r.simulated.total / r.logged.total - 1) : null);
   const words = (p: number) => `${p >= 0 ? "+" : "−"}${Math.abs(p).toFixed(1)}%`;
-  const errs = (runs: ReadonlyMap<string, UnaidedSummed>, only?: ReadonlySet<string>) => [...runs].filter(([k, r]) => !r.several && (!only || only.has(k))).map(([, r]) => pct(r)).filter((e): e is number => e !== null);
+  const errs = (runs: ReadonlyMap<string, UnaidedSummed>) => [...runs.values()].filter((r) => !r.several).map(pct).filter((e): e is number => e !== null);
   const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
   const out = ["Unaided simulation (zmdlogs unaided's defaults: --holds pauses, short ultimates topped up; development logs only):"];
   for (const s of sides) {
@@ -1286,11 +1283,9 @@ export function unaidedMeasureLines(sides: readonly { readonly label: string; re
     const several = [...s.runs.values()].filter((r) => r.several).length;
     out.push(`  ${s.label}: ${e.length} fights against one target${several ? ` (${several} several-targets left out)` : ""}, the fight's total simulated ÷ logged − 1: mean ${words(mean(e))}, mean |·| ${mean(e.map(Math.abs)).toFixed(1)}%${s.ref ? `; \`zmdlogs unaided --all --kept-from ${s.ref}\` reads these runs, nothing replayed` : ""}`);
   }
-  const [a, b] = sides;
-  if (a && b) {
-    const both = new Set([...a.runs.keys()].filter((k) => b.runs.has(k)));
-    const [ea, eb] = [errs(a.runs, both), errs(b.runs, both)];
-    out.push(`  on the ${ea.length} fights both have: ${b.label} mean ${words(mean(eb))} → ${a.label} ${words(mean(ea))}`);
+  for (const s of sides) {
+    const other = s.against === undefined ? undefined : sides.find((x) => x.label === s.against);
+    if (other) out.push(...unaidedComparisonLines(compareUnaided(other.runs, s.runs), { beforeLabel: other.label, afterLabel: s.label, id: shortFight, name: (op) => names.get(op) ?? op }));
   }
   return out;
 }
@@ -1401,10 +1396,20 @@ export const WITH_JOB_UNKNOWN_MIN = 10;
  * label naming them (its own history key), and, until that key has runs, its estimate measure's recorded median plus
  * each job's (lockqueue.ts commandMs, WITH_JOB_UNKNOWN_MIN for one never recorded), with the line saying so.
  */
-export function measureTicket(argv: readonly string[], history: readonly Past[]): { readonly kind: "short" | "job"; readonly label: string; readonly expected?: number; readonly lines: readonly string[] } {
+export function measureTicket(argv: readonly string[], history: readonly Past[], work?: KeptWork | null): { readonly kind: "short" | "job"; readonly label: string; readonly expected?: number; readonly lines: readonly string[] } {
   const label = measureLabel(argv);
   const extra = extraJobsOf(argv, "<out>");
-  if (!extra.length) return { kind: "short", label, lines: [] };
+  if (!extra.length) {
+    // Round 70 (the round-68-unaided report point 5: a 5 min unaided job waited 30 min behind measures' 8 min median):
+    // an --unaided run whose other answers are kept (the lead's round start keeps the base's) is the unaided runs
+    // alone, its estimate their work over the workers until its label ("unaided") has recorded runs: a quick short
+    // job (lockqueue.ts QUICK_MS) goes ahead of longer short ones.
+    if (work && work.unaidedLeft > 0 && work.left - work.unaidedLeft <= 0 && recordedMs(history, `short:${label}`) === undefined) {
+      const expected = Math.round(((work.unaidedLeft / Math.max(1, work.workers)) + 30) * 1000);
+      return { kind: "short", label, expected, lines: [`measure: only the unaided runs are left (${work.found} of ${work.jobs} answers kept): a short job expected ~${Math.max(1, Math.round(expected / 60_000))} min (their work, UNAIDED_COST_FACTOR × the logs' check costs, over ${work.workers} worker(s)) until "${label}" has recorded runs`] };
+    }
+    return { kind: "short", label, lines: [] };
+  }
   const own = recordedMs(history, `short:${label}`) ?? 8 * 60_000;
   const parts = extra.map((j) => ({ name: j.name, ms: commandMs(history, j.argv.join(" "))?.ms }));
   const expected = own + parts.reduce((s, p) => s + (p.ms ?? WITH_JOB_UNKNOWN_MIN * 60_000), 0);
@@ -1416,6 +1421,15 @@ export function measureTicket(argv: readonly string[], history: readonly Past[])
     expected,
     lines: [`measure: ${names.map((n) => `--with-${n}`).join(", ")} run in this measure's ticket: it queues as a long job (the main lane, not the side lane's short jobs), expected ${min(expected)} until its label has recorded runs (measure ${min(own)}${parts.map((p) => ` + ${p.name} ${p.ms !== undefined ? min(p.ms) : `${min(WITH_JOB_UNKNOWN_MIN * 60_000)} (never recorded)`}`).join("")})`],
   };
+}
+
+/**
+ * The changed files that make a measure play the examples before it queues (round 70, the round-69-cast-locks report
+ * point 1): the engine's timing rules, packages/engine/src/timeline/ and assumptions.ts (a default reading), as
+ * CLAUDE.md's "after a change to the engine's timing rules: npm run smoke" names them.
+ */
+export function smokeFirstFiles(changed: readonly string[]): string[] {
+  return changed.filter((f) => f.startsWith("packages/engine/src/timeline/") || f === "packages/engine/src/assumptions.ts");
 }
 
 /** At most how many logs a measure may name with --logs and run outside the test lock (smallMeasure). */
@@ -1842,11 +1856,12 @@ export function enemyReach(diff: string): string[] {
 /**
  * A measure's job name in the test lock's history, by its shape (round 25: every measure shared one median, 4 to 22
  * min, so a variant run's wait estimate behind it was off by its size): `measure.ts` plus ` split`, ` variants`
- * (variants, patches of their own), ` some logs` (--logs, --with, --several-targets), ` hits` (each its own runs).
+ * (variants, patches of their own), ` some logs` (--logs, --with, --several-targets), ` hits`, ` unaided` (round 70:
+ * an unaided-only run is minutes; each its own runs).
  */
 export function measureLabel(argv: readonly string[]): string {
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  return ["measure.ts", ...(has("split") ? ["split"] : []), ...(has("variant") || has("variant-patch") || has("variants-read-by") ? ["variants"] : []), ...(has("logs") || has("with") || has("enemy") || has("several-targets") || has("variants-read-by") ? ["some logs"] : []), ...(has("hits") || has("explain-worse") ? ["hits"] : [])].join(" ");
+  return ["measure.ts", ...(has("split") ? ["split"] : []), ...(has("variant") || has("variant-patch") || has("variants-read-by") ? ["variants"] : []), ...(has("logs") || has("with") || has("enemy") || has("several-targets") || has("variants-read-by") ? ["some logs"] : []), ...(has("hits") || has("explain-worse") ? ["hits"] : []), ...(has("unaided") ? ["unaided"] : [])].join(" ");
 }
 
 /**
@@ -1887,7 +1902,7 @@ function cachePlan(argv: readonly string[]) {
   };
   const codeCache = cacheFor(codeSha, assume);
   const baseCache = base === undefined ? undefined : cacheFor(sha(base), {});
-  return { values, keys, code, base, codeCache, baseCache, entries: keys.map((key): MeasureJob => ({ key, what: "entry" })) };
+  return { values, keys, code, base, codeCache, baseCache, entries: keys.map((key): MeasureJob => entryJobOf(key)) };
 }
 
 /**
@@ -1900,6 +1915,32 @@ function cachePlan(argv: readonly string[]) {
  * most KEPT_MEASURE_SECONDS of work, runs at once.
  */
 export function keptMeasure(argv: readonly string[]): string | null {
+  const work = keptWork(argv);
+  if (!work || work.left > KEPT_MEASURE_SECONDS) return null;
+  return `${work.found} of its ${work.jobs} answers kept in the answer cache (this code, fixture and readings measured before), ~${Math.round(work.left)} s of work left (at most ${KEPT_MEASURE_SECONDS}: KEPT_MEASURE_SECONDS)`;
+}
+
+/**
+ * An unaided run's work against its log's check (UNAIDED_COST_FACTOR × the log's pending cost): the check's replay and
+ * the simulation (round 70: 94 one-target fights' runs about 3.5 to 5 min of workers against 208 s of checks).
+ */
+export const UNAIDED_COST_FACTOR = 2;
+
+/** What keptWork counts: the jobs, those kept, and the seconds of work left (one worker), the unaided runs' part apart. */
+export interface KeptWork {
+  readonly jobs: number;
+  readonly found: number;
+  readonly left: number;
+  readonly unaidedLeft: number;
+  readonly workers: number;
+}
+
+/**
+ * The answers a measure's run needs and those the answer cache keeps (keptMeasure's count, and measureTicket's for an
+ * unaided-only run), or null where the run's work isn't known at queue time (a variant, patch, --set, split, --changed,
+ * --live, --with, --enemy, --fresh, a --with-* job; --hits without --base; a moved entry not kept under --hits).
+ */
+export function keptWork(argv: readonly string[]): KeptWork | null {
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
   if (["variant", "variant-patch", "variants-read-by", "patch", "set", "split", "changed", "live", "with", "enemy", "fresh", "with-smoke", "with-named-tests", "with-team-ab", "with-team-ab-variant", "with-identity", "with-rule-runs"].some(has)) return null;
   const plan = cachePlan(argv);
@@ -1908,32 +1949,36 @@ export function keptMeasure(argv: readonly string[]): string | null {
   if (values.hits && baseCache === undefined) return null;
   const cost = costs(ROOT, keys);
   let left = 0;
+  let unaidedLeft = 0;
   let jobs = 0;
   let found = 0;
-  const look = (cache: AnswerCache, list: readonly MeasureJob[], factor = 1) => {
+  const look = (cache: AnswerCache, list: readonly MeasureJob[], factor = 1, unaided = false) => {
     for (const j of list) {
       jobs++;
       if (cache.has(j)) found++;
-      else left += (cost.get(j.key) ?? 5) * factor;
+      else {
+        const s = (cost.get(j.key) ?? 5) * factor;
+        left += s;
+        if (unaided) unaidedLeft += s;
+      }
     }
   };
   look(codeCache, entries);
   if (baseCache) look(baseCache, entries);
   if (values.unaided) {
     const dev = keys.filter((k) => !isHoldout(k)).map((k) => unaidedJob(k));
-    look(codeCache, dev);
-    if (baseCache) look(baseCache, dev);
+    look(codeCache, dev, UNAIDED_COST_FACTOR, true);
+    if (baseCache) look(baseCache, dev, UNAIDED_COST_FACTOR, true);
   }
   if (values.negative) look(codeCache, keys.filter((k) => !k.includes("/")).map((key): MeasureJob => ({ key, what: "negative", factors: NEGATIVE_FACTORS })), NEGATIVE_FACTORS.length);
   if (values.hits && baseCache) {
     if (found < jobs) return null;
-    const entryOf = (cache: AnswerCache, key: string) => JSON.stringify((cache.get({ key, what: "entry" }) as { entry?: unknown } | undefined)?.entry);
-    const moved = keys.filter((k) => !isHoldout(k) && entryOf(codeCache, k) !== entryOf(baseCache, k)).map((key): MeasureJob => ({ key, what: "entry", hits: true }));
+    const entryOf = (cache: AnswerCache, key: string) => JSON.stringify((cache.get(entryJobOf(key)) as { entry?: unknown } | undefined)?.entry);
+    const moved = keys.filter((k) => !isHoldout(k) && entryOf(codeCache, k) !== entryOf(baseCache, k)).map((key): MeasureJob => entryJobOf(key, { hits: true }));
     look(codeCache, moved);
     look(baseCache, moved);
   }
-  if (left > KEPT_MEASURE_SECONDS) return null;
-  return `${found} of its ${jobs} answers kept in the answer cache (this code, fixture and readings measured before), ~${Math.round(left)} s of work left (at most ${KEPT_MEASURE_SECONDS}: KEPT_MEASURE_SECONDS)`;
+  return { jobs, found, left, unaidedLeft, workers: Number(values.workers) };
 }
 
 /**
@@ -1972,7 +2017,7 @@ export function queuedCostLines(argv: readonly string[], routes: readonly Varian
   const kits = !variants && base !== undefined && kitBaseEligible(values, parseReadings(values.assume)) ? kitBaseReach(base, code) : null;
   const reached = kits ? new Set(kitReachKeys(keys, kits, isHoldout, (k) => readFileSync(join(ROOT, "fixtures", k), "utf8"))) : null;
   const cost = costs(ROOT, keys);
-  const lacking = (cache: AnswerCache, which: readonly string[]) => which.filter((key) => !cache.has({ key, what: "entry" }));
+  const lacking = (cache: AnswerCache, which: readonly string[]) => which.filter((key) => !cache.has(entryJobOf(key)));
   const plainRuns = !(variants && (has("plain-from") || argv.includes("--no-plain")));
   const atCode = plainRuns ? lacking(codeCache, reached ? keys.filter((k) => reached.has(k)) : keys) : [];
   const atBase = baseCache ? lacking(baseCache, keys) : null;
@@ -2238,6 +2283,121 @@ export function decidedReachLine(wanted: readonly string[], all: number, reached
 
 export function readingReachLine(ids: readonly string[], all: number, reached: number, heldOut: number, unknown: number): string {
   return `its readings (${ids.join(", ")}) are read by the plain run of ${reached - unknown} of ${all} log(s): measured on those${unknown ? ` and the ${unknown} without a record of what they read` : ""} (${heldOut} of them hold-outs, counted only), the other ${all - reached} the plain tree's (a reading never read runs the very same replay and check)`;
+}
+
+/** A variant as measure's loop holds it (variantsOf): its text, readings, --set entries and --variant-patch file. */
+export interface ReachVariant {
+  readonly text: string;
+  readonly readings: Readonly<Record<string, string>>;
+  readonly sets: readonly string[];
+  readonly patch?: string | undefined;
+}
+
+/** What variantReach reads of the run: its options and logs, beside the variant. */
+export interface ReachRun {
+  /** Every log measured, in the run's order. */
+  readonly order: readonly string[];
+  /** The run's --assume readings (the plain tree's). */
+  readonly assume: Readonly<Record<string, string>>;
+  /** The plain tree is measured beside the variants (not --no-plain), and not reused from --plain-from. */
+  readonly plain: boolean;
+  readonly plainFrom: boolean;
+  /** --only-decided's kinds (split on commas). */
+  readonly onlyDecided: readonly string[];
+  /** --moved-logs (--logs-moved-by's development logs, set at queue time). */
+  readonly movedLogs?: string | undefined;
+  /** A kit-only --base run's reached logs (kitBaseReach), with no --variant named: the code side's logs. */
+  readonly kitWhich: readonly string[] | null;
+  readonly variantsNamed: boolean;
+  readonly isHoldout: (key: string) => boolean;
+  /** A development fixture's text (teamReaches; never asked of a hold-out: kitReachKeys). */
+  readonly fixtureText: (key: string) => string;
+  /** A --variant-patch file's text (kitReach). */
+  readonly patchText: (file: string) => string;
+}
+
+/** The plain run's records variantReach reads (measure's plain slot: SlotAnswers' read, decisions, details, extras). */
+export interface ReachPlain {
+  readonly read?: ReadonlyMap<string, readonly string[]> | undefined;
+  readonly decisions?: ReadonlyMap<string, DecisionCounts> | undefined;
+  readonly details?: ReadonlyMap<string, DecisionCounts> | undefined;
+  readonly extras?: ReadonlyMap<string, readonly string[] | null> | undefined;
+}
+
+/** The kits a kit-only --variant-patch edits, beside the plain tree under its readings (variantReach's first rule), else null. */
+const variantKitReach = (v: ReachVariant, r: ReachRun) => (v.patch !== undefined && !v.sets.length && r.plain && !r.plainFrom && JSON.stringify(v.readings) === JSON.stringify(r.assume) ? kitReach(r.patchText(v.patch)) : null);
+
+/** The assumptions a variant reads otherwise than the plain tree. */
+const changedReadingsOf = (v: ReachVariant, r: ReachRun) => Object.keys(v.readings).filter((id) => v.readings[id] !== r.assume[id]);
+
+/**
+ * Whether variantReach needs the plain run measured first (round 70, the round-68-measure-lock report point 4): a kit
+ * reach (the rest takes the plain tree's entries), a reading reach (its `read` records), --only-decided (its decisions)
+ * or --logs-moved-by's logs (the rest the plain tree's).
+ */
+export function variantNeedsPlain(v: ReachVariant, r: ReachRun): boolean {
+  if (variantKitReach(v, r)) return true;
+  if (!v.sets.length && v.patch === undefined && r.plain && changedReadingsOf(v, r).length) return true;
+  return r.onlyDecided.length > 0 || (r.movedLogs !== undefined && v.patch !== undefined);
+}
+
+/**
+ * The logs a variant is measured on, and the lines saying why (round 70, the round-68-measure-lock report point 4:
+ * main decided it inline, about 70 lines interleaved with the plain run's awaits; a test of when a variant is measured
+ * on every log had to run a measure). `takesPlain`: the logs left out take the plain tree's entries. In turn:
+ *   - a kit-only --variant-patch (round 25): the development logs whose team has one of its kits and every hold-out
+ *     (kitReachKeys: no hold-out's team is read), beside the plain tree under its readings;
+ *   - else a variant of readings alone (round 30): the logs whose plain run read an assumption it changes, or has no
+ *     record of what it read (a reading never read runs the very same replay and check);
+ *   - --only-decided (round 34), unless a reading reach applied: of those, the logs whose plain run has such a
+ *     decision (or no record of them; ORDER:… a log whose plain answer predates its count);
+ *   - --logs-moved-by's logs (round 50): of those, every hold-out and the development logs the view moved.
+ * Without any, a kit-only --base run's reached logs (kitBaseReach) when no --variant is named, else every log.
+ * `plain` is the plain run's records where variantNeedsPlain said so (undefined otherwise: none is read). Lines name
+ * no hold-out: counts only.
+ */
+export function variantReach(v: ReachVariant, r: ReachRun, plain: ReachPlain | undefined): { readonly which: readonly string[]; readonly takesPlain: boolean; readonly lines: readonly string[] } {
+  const { order, isHoldout } = r;
+  const lines: string[] = [];
+  const reach = variantKitReach(v, r);
+  let which: readonly string[] = r.kitWhich && !r.variantsNamed ? order.filter((k) => (r.kitWhich as readonly string[]).includes(k)) : order;
+  if (reach) {
+    which = kitReachKeys(order, reach, isHoldout, r.fixtureText);
+    const held = which.filter(isHoldout).length;
+    lines.push(`its patch edits only the kits ${reach.join(", ")}: measured on the ${which.length - held} development log(s) whose team has one and on every hold-out (${held}, counted only), the other ${order.length - which.length} the plain tree's (they can't move)`);
+  }
+  const changedReadings = changedReadingsOf(v, r);
+  let readingReach = false;
+  if (!reach && !v.sets.length && v.patch === undefined && r.plain && changedReadings.length) {
+    const reads = plain?.read ?? new Map<string, readonly string[]>();
+    const reached = order.filter((k) => {
+      const x = reads.get(k);
+      return x === undefined || changedReadings.some((id) => x.includes(id));
+    });
+    if (reads.size && reached.length < order.length) {
+      readingReach = true;
+      which = reached;
+      lines.push(readingReachLine(changedReadings, order.length, reached.length, reached.filter(isHoldout).length, order.filter((k) => !reads.has(k)).length));
+    }
+  }
+  let decidedReach = false;
+  if (r.onlyDecided.length && !readingReach) {
+    // ORDER:meets is a count a worker from round 42 on records (WORKER_EXTRAS orderMeets): an older answer's log is measured.
+    const meetsUnknown = (k: string) => r.onlyDecided.some((w) => w.startsWith("ORDER:")) && !plain?.extras?.get(k)?.includes("orderMeets");
+    const reached = order.filter((k) => decidedIn(plain?.decisions?.get(k), plain?.details?.get(k), r.onlyDecided) || meetsUnknown(k));
+    decidedReach = true;
+    which = which.filter((k) => reached.includes(k));
+    lines.push(decidedReachLine(r.onlyDecided, order.length, which.length, which.filter(isHoldout).length, order.filter((k) => !plain?.details?.has(k) || meetsUnknown(k)).length));
+  }
+  let gateReach = false;
+  if (r.movedLogs !== undefined && v.patch !== undefined) {
+    const moved = new Set(r.movedLogs.split(",").filter(Boolean));
+    which = which.filter((k) => isHoldout(k) || moved.has(k));
+    gateReach = true;
+    const held = which.filter(isHoldout).length;
+    lines.push(`--logs-moved-by: measured on the ${which.length - held} development log(s) whose view output the patch moved and on every hold-out (${held}, counted only), the other ${order.length - which.length} the plain tree's`);
+  }
+  return { which, takesPlain: reach !== null || readingReach || decidedReach || gateReach, lines };
 }
 
 /**
@@ -3107,12 +3267,46 @@ interface SplitRun {
   readonly whole: Snapshots;
   readonly split: Split;
   readonly measure: (tree: string, label: string, which: readonly string[]) => Promise<Map<string, Entry>>;
+  /**
+   * With --unaided (round 70, the round-69-census report point 1): the development logs' unaided runs at the base and
+   * at the code, and a run of some of them on a part's tree; each part is then run on the fights whose unaided total the
+   * whole change moved, whether or not a verdict moved.
+   */
+  readonly unaided?: {
+    readonly before: ReadonlyMap<string, UnaidedCompared>;
+    readonly whole: ReadonlyMap<string, UnaidedCompared>;
+    readonly run: (tree: string, label: string, which: readonly string[]) => Promise<Map<string, UnaidedCompared>>;
+  };
 }
+
+/** The development logs whose unaided run moved between two sides (its total or a team operator's, the several-targets fights too). */
+export function unaidedMovedKeys(before: ReadonlyMap<string, UnaidedCompared>, after: ReadonlyMap<string, UnaidedCompared>): string[] {
+  return [...after.keys()].filter((k) => {
+    const [b, a] = [before.get(k), after.get(k) as UnaidedCompared];
+    return !b || b.simulated.total !== a.simulated.total || JSON.stringify(b.simulated.perOperator) !== JSON.stringify(a.simulated.perOperator);
+  }).sort();
+}
+
+/**
+ * --split --unaided's lines (round 70, the round-69-census report point 1: a batch's unaided mean hid one commit's
+ * +14 points behind another's losses): per part, its runs against the side before it (files and hunks: the base;
+ * commits: the commit before), on every fight (the fights it wasn't run on as the side before it has them), with
+ * unaidedComparisonLines' moved fights and operators. Development logs only.
+ */
+export function unaidedSplitLines(parts: readonly { readonly label: string; readonly from: ReadonlyMap<string, UnaidedCompared>; readonly to: ReadonlyMap<string, UnaidedCompared> }[], moved: number, name?: (op: string) => string): string[] {
+  const out = [`Unaided simulation per part (each part run on the ${moved} development fight(s) whose unaided run the whole change moved; the rest as the side before it has them):`];
+  for (const [i, p] of parts.entries()) out.push(...unaidedComparisonLines(compareUnaided(p.from, p.to), { beforeLabel: "the side before it", afterLabel: `part ${i + 1} (${p.label})`, id: shortFight, ...(name ? { name } : {}) }));
+  return out;
+}
+
+/** A development fixture key's short id in a summary line (its file name without zmdlogs- and .json, 4 characters). */
+const shortFight = (k: string) => idOf(k).replace(/^zmdlogs-/, "").slice(0, 4);
 
 /**
  * --split: each part of the change measured on the logs the whole change moved (backlog after round 10 point 3; the
  * stats-candidates report point 5): `files`, each part's diff alone on the base (a patched worktree of its own,
  * removed after); `commits`, each commit against its parent (worktrees under scratch/at/<hash>, kept like --base's).
+ * With --unaided (SplitRun.unaided) each part's unaided runs too, on the fights the whole change moved there.
  */
 async function splitParts(how: "files" | "commits" | "hunks", r: SplitRun): Promise<string[]> {
   // allLogs keys a hold-out as under pending/ (round 18: by its holdout/ key every hold-out counted as moved).
@@ -3121,12 +3315,24 @@ async function splitParts(how: "files" | "commits" | "hunks", r: SplitRun): Prom
     const [a, b] = [allLogs(r.before).get(lk), allLogs(r.whole).get(lk)];
     return !a || !b || direction(a.entry, b.entry) !== "same";
   });
+  const unaidedMoved = r.unaided ? unaidedMovedKeys(r.unaided.before, r.unaided.whole) : [];
   const shortRef = (ref: string) => git(["rev-parse", "--short=9", ref]);
   // The refs as the queue pinned them (pinRefs): the split's diff is the whole change's, whatever was committed since.
-  const head = `Split by ${how} against ${shortRef(r.base)}, the code at ${shortRef(r.code)} (each part measured on the ${moved.length} log(s) the whole change moved; the rest as the base has them):`;
-  if (!moved.length) return [head, "  nothing to split: the whole change moved no log's verdicts"];
+  const head = `Split by ${how} against ${shortRef(r.base)}, the code at ${shortRef(r.code)} (each part measured on the ${moved.length} log(s) the whole change moved; the rest as the base has them${r.unaided ? `; its unaided runs on the ${unaidedMoved.length} development fight(s) whose unaided run the whole change moved` : ""}):`;
+  if (!moved.length && !unaidedMoved.length) return [head, `  nothing to split: the whole change moved no log's verdicts${r.unaided ? " and no fight's unaided run" : ""}`];
   const parts: { label: string; from: Snapshots; to: Snapshots }[] = [];
+  const unaidedParts: { label: string; from: ReadonlyMap<string, UnaidedCompared>; to: ReadonlyMap<string, UnaidedCompared> }[] = [];
   const notes: string[] = [];
+  // One part's tree measured: its verdicts on the moved logs, its unaided runs on the moved fights (each over its `from`).
+  const measurePart = async (dir: string, label: string, partLabel: string, from: { readonly verdicts: Snapshots; readonly unaided?: ReadonlyMap<string, UnaidedCompared> }): Promise<{ readonly verdicts: Snapshots; readonly unaided?: ReadonlyMap<string, UnaidedCompared> }> => {
+    const verdicts = moved.length ? overlay(r.before, await r.measure(dir, label, moved), r.split) : from.verdicts;
+    if (moved.length) parts.push({ label: partLabel, from: from.verdicts, to: verdicts });
+    if (!r.unaided || !unaidedMoved.length || !from.unaided) return { verdicts };
+    const unaided = new Map([...from.unaided, ...(await r.unaided.run(dir, label, unaidedMoved))]);
+    unaidedParts.push({ label: partLabel, from: from.unaided, to: unaided });
+    return { verdicts, unaided };
+  };
+  const start = { verdicts: r.before, ...(r.unaided ? { unaided: r.unaided.before } : {}) };
   if (how === "files") {
     const files = git(["diff", "--name-only", r.base, r.code]).split("\n").filter(Boolean);
     // A file and the changed files whose new exports it imports: one part (importLinks).
@@ -3149,8 +3355,7 @@ async function splitParts(how: "files" | "commits" | "hunks", r: SplitRun): Prom
       const dir = resolve(ROOT, "scratch/at", `measure-${shortRef(r.base)}-split${i + 1}-${process.pid}`);
       atCommit(r.base, dir, diff);
       try {
-        const got = await r.measure(dir, `part ${i + 1} (${g.label}): `, moved);
-        parts.push({ label: `${g.label} alone on ${r.base}`, from: r.before, to: overlay(r.before, got, r.split) });
+        await measurePart(dir, `part ${i + 1} (${g.label}): `, `${g.label} alone on ${r.base}`, start);
       } catch (e) {
         // A part that doesn't run alone (it needs another file's change: a new export, say) is named, not fatal.
         notes.push(`  ${g.label}: not measured alone (${(e instanceof Error ? e.message : String(e)).split("\n")[0]}); put it in one part with the files it needs: --group ${[g.label, "<the other files>"].join(",")}`);
@@ -3174,8 +3379,7 @@ async function splitParts(how: "files" | "commits" | "hunks", r: SplitRun): Prom
       const dir = resolve(ROOT, "scratch/at", `measure-${shortRef(r.base)}-hunk${i + 1}-${process.pid}`);
       try {
         atCommit(r.base, dir, file);
-        const got = await r.measure(dir, `part ${i + 1} (${g.label}): `, moved);
-        parts.push({ label: `${g.label} alone on ${r.base}`, from: r.before, to: overlay(r.before, got, r.split) });
+        await measurePart(dir, `part ${i + 1} (${g.label}): `, `${g.label} alone on ${r.base}`, start);
       } catch (e) {
         // A hunk that doesn't apply or run alone (another hunk's context, a new export) is named, not fatal.
         notes.push(`  ${g.label}: not measured alone (${(e instanceof Error ? e.message : String(e)).split("\n")[0]}); mark it and the hunks it needs with one \`split:<name>\` comment`);
@@ -3188,23 +3392,25 @@ async function splitParts(how: "files" | "commits" | "hunks", r: SplitRun): Prom
     // First parents only: a merge is one step (the branch it brings in measured as a whole), each against the one before.
     const commits = git(["rev-list", "--reverse", "--first-parent", `${r.base}..${r.code}`]).split("\n").filter(Boolean);
     if (!commits.length) return [head, `  nothing to split: no commit between ${r.base} and the measured code`];
-    let from = r.before;
+    let from: { readonly verdicts: Snapshots; readonly unaided?: ReadonlyMap<string, UnaidedCompared> } = start;
     for (const [i, c] of commits.entries()) {
       const last = i === commits.length - 1;
       const subject = git(["log", "-1", "--format=%s", c]);
       const label = `${shortRef(c)} ${subject.startsWith("a snapshot of the working tree") ? "(the working tree's own changes)" : subject}`;
-      let to: Snapshots;
-      if (last) to = r.whole;
-      else {
-        const dir = resolve(ROOT, "scratch/at", shortRef(c));
-        atCommit(c, dir);
-        to = overlay(r.before, await r.measure(dir, `commit ${i + 1} (${shortRef(c)}): `, moved), r.split);
+      if (last) {
+        // The last commit is the measured code: its sides are the whole change's, nothing measured again.
+        if (moved.length) parts.push({ label, from: from.verdicts, to: r.whole });
+        if (r.unaided && unaidedMoved.length && from.unaided) unaidedParts.push({ label, from: from.unaided, to: r.unaided.whole });
+        continue;
       }
-      parts.push({ label, from, to });
-      from = to;
+      const dir = resolve(ROOT, "scratch/at", shortRef(c));
+      atCommit(c, dir);
+      from = await measurePart(dir, `commit ${i + 1} (${shortRef(c)}): `, label, from);
     }
   }
-  return [head, ...notes, ...splitLines(parts, r.before, r.whole)];
+  const verdictLines = moved.length ? splitLines(parts, r.before, r.whole) : ["  no log's verdicts moved by the whole change: its parts' unaided runs below"];
+  const unaidedLines = r.unaided && unaidedMoved.length ? ["", ...unaidedSplitLines(unaidedParts, unaidedMoved.length, ((m) => (op: string) => m.get(op) ?? op)(await operatorNames()))] : r.unaided ? ["", "Unaided simulation per part: the whole change moved no fight's unaided run"] : [];
+  return [head, ...notes, ...verdictLines, ...unaidedLines];
 }
 
 /**
@@ -3902,6 +4108,26 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const i = args.findIndex((a) => a === `--${name}` || a.startsWith(`--${name}=`));
       return i < 0 ? undefined : (args[i] as string).includes("=") ? (args[i] as string).split("=").slice(1).join("=") : args[i + 1];
     };
+    // A timeline/ or assumptions.ts change: the examples played first (smokeFirstFiles), a broken one refused here.
+    if (!args.includes("--no-smoke-first")) {
+      try {
+        const code = opt("at") ?? opt("snapshot") ?? "HEAD";
+        const base = opt("base") ?? (git(["merge-base", "main", code]) || "HEAD");
+        const timing = smokeFirstFiles(git(["diff", "--name-only", base, code]).split("\n"));
+        if (timing.length && opt("at") !== undefined) process.stderr.write(`measure: ${timing.join(", ")} changed: smoke --examples plays the working tree only, not --at ${opt("at")}: \`npm run smoke -- --at ${opt("at")}\` (or --with-smoke) checks the examples there\n`);
+        else if (timing.length) {
+          process.stderr.write(`measure: ${timing.join(", ")} changed: smoke --examples first (outside the lock; --no-smoke-first skips it)\n`);
+          const r = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "smoke.ts"), "--examples"], { cwd: ROOT, stdio: ["ignore", 2, 2] });
+          if (r.status !== 0) {
+            process.stderr.write("measure: an example stops playing at this code (smoke --examples above; `npm run -s efsim -- repair examples/<file> --write`): not queued; --no-smoke-first queues anyway\n");
+            process.stdout.write("EFSIM-DONE measure fail\n");
+            process.exit(1);
+          }
+        }
+      } catch (e) {
+        process.stderr.write(`measure: smoke --examples wasn't run first (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+      }
+    }
     if (opt("split") === "hunks") {
       const [base, code] = [opt("base"), opt("at") ?? opt("snapshot")];
       if (base && code) {
@@ -3985,6 +4211,18 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         process.stderr.write(`measure: the queue's peer measures weren't checked (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
       }
     }
+    // The answers kept and the work left (keptWork), once: measureTicket's unaided-only estimate reads it too.
+    let work: KeptWork | null | undefined;
+    const keptWorkOrNull = (a: readonly string[]): KeptWork | null => {
+      if (work === undefined) {
+        try {
+          work = keptWork(a);
+        } catch {
+          work = null;
+        }
+      }
+      return work;
+    };
     let kept: string | null = null;
     try {
       kept = smallMeasure(args) ? null : keptMeasure(args);
@@ -3998,7 +4236,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     } else {
       // A long queue: the narrower form said while waiting is still a choice (narrowerLines).
       try {
-        const ticket = measureTicket(args, lockHistory());
+        const ticket = measureTicket(args, lockHistory(), keptWorkOrNull(args));
         for (const l of ticket.lines) process.stderr.write(l + "\n");
         const est = queueEstimate(ticket.kind, ticket.label, Date.now(), ticket.expected);
         // The variants' routes as the run will decide them (variantRoutes), for the estimates' lines.
@@ -4036,7 +4274,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
     const queued = [process.execPath, fileURLToPath(import.meta.url), ...args];
     const sha = (ref: string) => spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" }).stdout?.trim() || null;
-    const ticket = measureTicket(args, lockHistory());
+    const ticket = measureTicket(args, lockHistory(), small ? null : keptWorkOrNull(args));
     void runLockedAsync(queued, { kind: ticket.kind, who: "measure", done: "measure", label: ticket.label, ...(ticket.expected !== undefined ? { expected: ticket.expected } : {}), answers: ownTicketAnswers(queued.join(" "), sha) }).then((c) => (process.exitCode = c));
   } else {
     startRun("measure", argv.join(" "));

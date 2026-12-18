@@ -307,9 +307,9 @@ within ±2.3% for every operator (measure's kept bias records at
      than 1 s apart; 18 are Kay's three-Naive bash: Liino's window from
      the forced Combustion, Kay's and Arcane's from the Nature
      Infliction; Kay's data applies the infliction first;
-     scripts/probes/timing/tie-kinds.ts). In the
+     `scripts/probes/timing/tie-order.ts --by kind`). In the
      Kay-team fights Liino goes before Kay 10 of 10 and before Arcane 9
-     of 9 whatever the slots (scripts/probes/timing/tie-order.ts). The
+     of 9 whatever the slots (`tie-order.ts --by pair`). The
      rule (docs/tried/2026-12-09-forced-reaction-icon-first.diff) fits
      Liino's presses better (queue holds 5 → 2, queue drops 3 → 0,
      window holds 5 → 1) and the totals worse: 10 team fights −19.9% →

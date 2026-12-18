@@ -2,7 +2,7 @@
 // the readings both sides replay under. The hold-outs' side is tests/holdout-blindness.test.ts'.
 import { describe, expect, it } from "vitest";
 import { canonicalJson, comparable, dataPartsLine, engineSourcesLine, entryPart, firstDifference, parseReadings, reachPlan, workerChecks, workerLines } from "../scripts/identity.ts";
-import { JOB_KINDS } from "../scripts/measure-jobs/context.ts";
+import { JOB_KIND_SPECS, JOB_KINDS } from "../scripts/measure-jobs/context.ts";
 import { PENDING_WRITERS } from "../scripts/snapshots.ts";
 import { ImportGraph, treeAt } from "../scripts/test-inputs.ts";
 
@@ -42,7 +42,10 @@ describe("identity --worker", () => {
     const checks = workerChecks(["zmdlogs-a.json", "pending/zmdlogs-b.json"], (k) => !k.includes("/"));
     expect(new Set(checks.map((c) => c.kind))).toEqual(new Set(JOB_KINDS));
     // Round 62 (the backlog-after-round-60 point 2): the totals job against the entry job, with a copy of the tree as its variant.
-    expect(checks.map((c) => c.label)).toEqual(["entry", "entry with --hits rows", "placement", "placement with its casts", "negative control", "identity", "data", "data-parts", "totals (the tree's copy as its variant) against entry", "totals with --hits rows against entry with them", "unaided"]);
+    // Every kind's declared checks (measure-jobs/context.ts JOB_KIND_SPECS; round 70, the round-68-measure-lock report point 1).
+    expect(checks.map((c) => c.label)).toEqual(JOB_KINDS.flatMap((k) => JOB_KIND_SPECS[k].checks.map((c) => c.label)));
+    expect(checks.map((c) => c.label)).toContain("totals with --hits rows against entry with them");
+    expect(checks.find((c) => c.label === "data")?.jobs).toEqual([{ key: "data", what: "data" }]);
     expect(checks.find((c) => c.label.startsWith("totals ("))?.baseJobs?.map((j) => j.what)).toEqual(["entry", "entry"]);
     expect(checks.find((c) => c.label === "negative control")?.jobs.map((j) => j.key)).toEqual(["zmdlogs-a.json"]);
     expect(checks.find((c) => c.label === "entry with --hits rows")?.jobs).toEqual([{ key: "zmdlogs-a.json", what: "entry", hits: true }, { key: "pending/zmdlogs-b.json", what: "entry", hits: true }]);
