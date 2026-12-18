@@ -1,6 +1,9 @@
 // The unaided view's per-press questions (round 70, agent A; the round-69 cast-locks, fire-chains, team-chains and
 // census reports): the placement's marks on a press (UnaidedPress placedBy, sharedKey, split); the lock roots, chain
-// pairs and two runs side by side over the presses (unaidedlocks.ts).
+// pairs and two runs side by side over the presses (unaidedlocks.ts); a stack, a kit buff and a trigger's firings on
+// both sides (unaidedstate.ts); the logged teammate casts by skill; the view's refusals of options that don't go together.
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { chainPairLines, chainPairs, lockRootKind, placementMarks, pressPlacementWords, refusalClass, sumTeammateSkills, teammateSkillWords, triggerPairLines, triggerPairs, unaidedAgainstLines, unaidedLockLines, unaidedLocks, unaidedRun, unaidedStateLines, unaidedStateRows, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
@@ -159,6 +162,22 @@ describe("a trigger's firings paired (triggerPairs)", () => {
 
   it("keeps a number inside an id in a refusal's class", () => {
     expect(refusalClass({ reason: "by", detail: "chr_0013_aglina wasn't the controlled one at 3.5" })).toBe("refused by: chr_0013_aglina wasn't the controlled one at n");
+  });
+});
+
+describe("the view's options", () => {
+  const efsim = (...args: string[]) => spawnSync(process.execPath, [join(import.meta.dirname, "../packages/cli/src/main.ts"), "zmdlogs", "unaided", ...args], { cwd: join(import.meta.dirname, ".."), encoding: "utf8" });
+
+  it("refuses options that don't go together, before any replay", () => {
+    const refused = (args: readonly string[], why: RegExp) => {
+      const r = efsim(...args);
+      expect(r.status).not.toBe(0);
+      expect(r.stderr).toMatch(why);
+    };
+    refused(["40d9", "--diff"], /--diff goes with --stack or --kit-buff/);
+    refused(["40d9", "--locks", "--chain-pairs"], /one of --locks, --chain-pairs/);
+    refused(["40d9", "--locks", "--json"], /--json goes with --chain-pairs/);
+    refused(["40d9", "--stack", "chr_0016_laevat:melting_flame", "--kept-from", "HEAD"], /a kept run has no state/);
   });
 });
 
