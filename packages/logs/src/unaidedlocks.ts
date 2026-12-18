@@ -144,7 +144,7 @@ export function unaidedLocks(data: GameData, runs: readonly Pick<UnaidedRun, "se
         const root = ps[k] as UnaidedPress;
         const rootPrev = ps[k - 1];
         const other = "another operator's press first (the simulation's frame)";
-        const behind = k === i && !isRoot ? other : root.own > 0 && root.gate !== "lock" ? `a ${root.gate} gate` : root.own > 0 && rootPrev ? `lock root: ${lockRootKind(data, rootPrev, root)}` : other;
+        const behind = k === i && !isRoot ? other : root.own > 0 && root.gate !== "lock" ? `the ${root.gate} gate` : root.own > 0 && rootPrev ? `lock root: ${lockRootKind(data, rootPrev, root)}` : other;
         add(out.runRoots, behind, p.own);
         if (!isRoot || !prev) return;
         bump(out.roots, p.own);
