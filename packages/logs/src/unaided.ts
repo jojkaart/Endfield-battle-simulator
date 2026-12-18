@@ -23,6 +23,7 @@ import {
 import type { LogBuffReplay } from "./logcheck.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
+import type { CastChoice, LoggedCast } from "./logcasts.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { fixtureRevivals, fixtureStageSp, fixtureStartEnergy } from "./stage.ts";
 import { loggedEnemyHp, withCastBeforeLog } from "./replayrun.ts";
@@ -71,6 +72,34 @@ export interface UnaidedPress {
   readonly openerClass?: UnaidedOpenerClass;
   /** With a `check-event` opener: the operator whose event it was (WindowOpener.operator), where the engine recorded one. */
   readonly openerBy?: string;
+  /**
+   * The rule by which the log check's placement chose its skill among the operator's skills sharing its logged key
+   * (LoggedCast.chosen: anchor, alike, window, restart, first, late), where several share it (round 70, the
+   * round-69-cast-locks report point 3: Zhuang Fangyi's attack4 shares attack2's key, 39 lock roots 3 frames after
+   * her attack3, the placement's choice and not the engine's error). Its skill is then the placement's, not the log's.
+   */
+  readonly placedBy?: CastChoice["rule"];
+  /** The press's logged key is shared by several of its operator's skills (LoggedCast.chosen's candidates): `placedBy` chose. */
+  readonly sharedKey?: true;
+  /**
+   * The placement opened it while the operator's running cast of its key still had landings to come, which its first
+   * landing didn't join (LoggedCast.notJoined): perhaps one logged cast split in two (round 69: Arcane's 16-hit
+   * attack4 as two casts in eight fights).
+   */
+  readonly split?: true;
+}
+
+/** A press's placement marks (UnaidedPress placedBy, sharedKey, split) from the log check's cast it was made from. */
+export function placementMarks(cast: Pick<LoggedCast, "chosen" | "notJoined">): Pick<UnaidedPress, "placedBy" | "sharedKey" | "split"> {
+  return { ...(cast.chosen ? { placedBy: cast.chosen.rule, sharedKey: true as const } : {}), ...(cast.notJoined ? { split: true as const } : {}) };
+}
+
+/**
+ * A press's placement in words, where the placement chose or split it (UnaidedPress placedBy, sharedKey, split): what
+ * `--presses` and `--locks` print beside it; empty otherwise.
+ */
+export function pressPlacementWords(p: Pick<UnaidedPress, "placedBy" | "sharedKey" | "split">): string {
+  return [p.sharedKey ? `placement: a shared key, chosen by ${p.placedBy ?? "?"}` : "", p.split ? "placement: opened beside its key's running cast" : ""].filter(Boolean).join("; ");
 }
 
 /**
@@ -659,7 +688,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     const own = best.start === null ? best.own : Math.max(0, best.start - first.base);
     const why = own > 0 && best.start !== null && !best.gate ? first.j : best;
     const opener = p.kind === "combo" && (why.gate === "window" || why.gate === "queue") && (best.start === null || own > 0) ? replayOpener(ctx, replay, p) : undefined;
-    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(opener ? { opener: opener.words, openerClass: opener.cls, ...(opener.by !== undefined ? { openerBy: opener.by } : {}) } : {}) });
+    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...placementMarks((made[p.index] as (typeof made)[number]).cast), ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(opener ? { opener: opener.words, openerClass: opener.cls, ...(opener.by !== undefined ? { openerBy: opener.by } : {}) } : {}) });
     if (watchKeys && p.operator === opts.watch && opener) {
       // The window the simulation's state showed where the press was first judged (what its gate saw).
       const at = advance(ctx, first.j.pre, Math.max(first.j.pre.frame, first.base));
@@ -904,7 +933,8 @@ export function unaidedFightLines(data: GameData, r: UnaidedRun, opts: { readonl
     if (!opts.presses) continue;
     for (const p of mine) {
       if (!p.own && p.start !== null && !p.as && p.short === undefined) continue;
-      out.push(`      ${sec(p.logged)} → ${p.start === null ? "dropped" : `${sec(p.start)} s`} ${p.skillId}${p.as ? ` as ${p.as}` : ""}${p.own ? ` held ${sec(p.own)} s` : ""}${p.short !== undefined ? ` topped up ${p.short.toFixed(1)}` : ""} by ${p.gate ?? "?"}${p.fillers ? ` (${p.fillers} attack presses before it)` : ""}${p.opener ? ` [the check's window: ${p.openerClass === "check-event" ? `${p.opener} (check-event)` : p.opener}]` : ""}: ${p.dropped && p.start === null ? `${p.dropped}; ` : ""}${p.words ?? ""}`);
+      const placed = pressPlacementWords(p);
+      out.push(`      ${sec(p.logged)} → ${p.start === null ? "dropped" : `${sec(p.start)} s`} ${p.skillId}${p.as ? ` as ${p.as}` : ""}${p.own ? ` held ${sec(p.own)} s` : ""}${p.short !== undefined ? ` topped up ${p.short.toFixed(1)}` : ""} by ${p.gate ?? "?"}${p.fillers ? ` (${p.fillers} attack presses before it)` : ""}${p.opener ? ` [the check's window: ${p.openerClass === "check-event" ? `${p.opener} (check-event)` : p.opener}]` : ""}${placed ? ` [${placed}]` : ""}: ${p.dropped && p.start === null ? `${p.dropped}; ` : ""}${p.words ?? ""}`);
     }
   }
   return out;
