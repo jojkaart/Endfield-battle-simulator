@@ -19,7 +19,7 @@ Reports: [Mimino](batch-6/chr_0039_mimino.md).
 | Gap | Family | Feature | Operators | Status |
 |---|---|---|---|---|
 | G1 | data compilation | skillCompile.ts follows TickIntervalActionV2 (`tickMode` 1: `totalTickCount` ticks every `tickInterval`) | Mimino's combo and ultimate | done 2026-12-18 (skillCompile.ts ticks(), skillTypes.ts) |
-| G2 | positions | Who stands in an aura zone: kit assumption `mimino-zone-reach` (`team` default, `none`) | Mimino (as Kay's pickups and Liino's soundwave reach: positions, each its kit's reading) | open: a kit reading, in-game test 137 |
+| G2 | positions | Who stands in an aura zone: kit assumption `mimino-zone-reach` (`team` default, `none`) | Mimino (as Kay's pickups and Liino's soundwave reach: positions, each its kit's reading) | open: a kit reading (the logs' teammates fit `team`), in-game test 139 |
 | G3 | buff stacking | A stack group's literal `priority` (stackingType 1, no priority key): the loader reads priority keys only | Mimino's zones (Aura02 over Aura) | kit interim (the Temp zone not given while the Armed one lasts); shared if another group has one |
 
 Nothing is unique ([kit-unique.md](../kit-unique.md) checked): a battle skill

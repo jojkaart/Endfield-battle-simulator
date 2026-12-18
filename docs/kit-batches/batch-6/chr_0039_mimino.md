@@ -47,9 +47,9 @@ batch's logs are in the Verification section.
 | 7 | Combo trigger: Lift, Knock Down, Solidification or Immobilization on an enemy with the Defender | supported (text) | triggers `combo_window_physical` / `_solidification` / `_immobilization`, `by: anyone`, `if: buffActive defender`; no TriggerComboSkillAction in her files states it |
 | 8 | Combo: 22 × 0.1 barrage, 1.0 Defender shot, energy 10 | supported **after G1** | hits `projhit01`, `projhit` (21), `projhit02` |
 | 9 | The combo sets the Defender off: the Armed DEF-Zone's explosion (2.0 battle-skill DMG, Vulnerable) and 10 s of Physical Amp | supported | triggers `defender_set_off` (endBuff at 7) and `armed_zone_explosion` (hit and `armed_zone` at 37, detached from 7) |
-| 10 | The explosion's time: the text's "explodes after a 1.5s delay" against the data's bomb (30 frames after its spawn at the combo's first projectile: 1.23 s after the press) | **unknown** | data's frames; in-game test 138 |
-| 11 | A second Vulnerable stack at the explosion (`combo_skill_frozen`'s own `buff_physical_no_guard`, beside abilityrange02's) | **unknown** | one stack (the text's "applies 1 stack"); test 138 |
-| 12 | Who stands in a DEF-Zone (aura buffs, radius 4.5 / 8 m) | **gap** (G2) | kit assumption `mimino-zone-reach`: `team` (default) or `none` |
+| 10 | The explosion's time: the text's "explodes after a 1.5s delay" against the data's bomb (30 frames after its spawn at the combo's first projectile: 1.23 s after the press) | supported (logs) | data's frames: her three logs' explosions land 1.0 s after the combo's first projectile hit |
+| 11 | A second Vulnerable stack at the explosion (`combo_skill_frozen`'s own `buff_physical_no_guard`, beside abilityrange02's) | **unknown** | one stack (the text's "applies 1 stack"); the logs' Crushes after it: 5 fit one, 2 read less; in-game test 138 |
+| 12 | Who stands in a DEF-Zone (aura buffs, radius 4.5 / 8 m), and the Amp kept delaytime s after (talent 2) | **gap** (G2) | kit assumption `mimino-zone-reach`: `team` (default) or `none`; the zone's own life, then a linger buff (`temp_zone_linger`, `armed_zone_linger`) for delaytime; the logs' teammates fit `team` (1.000), in-game test 139 for one outside |
 | 13 | Temp and Armed DEF-Zone in one stack group, Aura02's literal priority 1 | **gap** (G3, kit interim) | the Temp zone isn't given while the Armed one lasts (`if: not buffActive armed_zone`) |
 | 14 | Protection (ShelterAction), the DashRecover buffs (stamina) | not simulated | damage taken and dodges' stamina aren't modelled |
 | 15 | Ultimate: 2.4 with forced Lift, 36 × 0.3 barrage | supported **after G1** | hits `hit`, `ult1_projhit` |
@@ -115,7 +115,15 @@ done, G2, G3), **unknown 2** (rows 10, 11), not modelled or simulated 4
 
 ## Verification
 
-No log of her existed when the report was written. In-game tests (no log
-records them): 137 (who the zones reach), 138 (the explosion's timing and
-Vulnerable stacks), 139 (a teammate's Lift opening her combo while the
-Defender sticks); docs/in-game-tests.md.
+No log of her existed when the report was written. Her first three
+development logs (2523b9b80572, 4aa7d619dcbd, 9238ef988b17; game 1.7.2)
+then decided: the explosion's time (row 10), the zones reaching the
+teammates who fight at the enemy (row 12: their hits fit at 1.000 in 2523
+and 9238), a teammate's Lift or Knock Down opening her combo (2 of 61
+windows shut), and two fixes (the Defender's set-off logged as a battle
+skill event, no press: KitTrigger.loggedCastEvent; the zones' Amp kept
+delaytime s after the zone ends, as linger buffs); her bias +4.04% →
+−0.33% (docs/open-problems.md "Mimino (game 1.7.2): her first logs").
+In-game tests for what no log records: 137 (a combo's Armed zone after
+MOVE 2), 138 (the explosion's Vulnerable stacks), 139 (a teammate outside
+a zone); docs/in-game-tests.md.

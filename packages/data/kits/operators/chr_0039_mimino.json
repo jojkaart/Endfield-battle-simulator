@@ -9,7 +9,7 @@
   "assumptions": [
     {
       "id": "mimino-zone-reach",
-      "test": "137",
+      "test": "139",
       "question": "Who stands in her DEF-Zones? Each zone is an AuraAction (the Temp DEF-Zone: radius 4.5 m for 3 s around the detonated Defender, chr_0039_mimino_normal_skill_abilityrange01combo; the Armed DEF-Zone: radius 8 m for 10 s, abilityrange02) giving buff_chr_0039_mimino_normal_skill_Aura / Aura02 (Physical Amp physical_enhance / physical_enhance2, and Protection, which isn't simulated) to every operator inside (targetFactionType 4), kept delaytime s after leaving (talent 2). The Defender sticks to the enemy, so the zone sits where the enemy stood; the simulation has no positions.",
       "default": "team",
       "readings": {
