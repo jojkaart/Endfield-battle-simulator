@@ -161,7 +161,7 @@ export default subcommand({
     const from = values["check-from"] ?? keptFrom ?? keptElsewhere("bias", files, assume)?.commit;
     const check = new Map<string, { mean: number; fights: number }>();
     if (from !== undefined) {
-      const { kept } = measuredRecords("bias", files, assume, { keptFrom: from, quiet: true });
+      const { kept, line } = measuredRecords("bias", files, assume, { keptFrom: from, rest: "left out" });
       const sums = new Map<string, number[]>();
       const runOf = new Map(logs.map((d, i) => [d.file, runs[i] as UnaidedRun]));
       for (const [file, rows] of kept) {
@@ -172,7 +172,8 @@ export default subcommand({
         }
       }
       for (const [op, xs] of sums) check.set(op, { mean: xs.reduce((a, b) => a + b, 0) / xs.length, fights: xs.length });
-      progress(`unaided: the log check's bias from measure's records kept at ${from} (${kept.size} of ${files.length} logs)`);
+      // keptLine's shared "left out" form (round 70, the round-68-measure-lock report point 6), not a count of its own.
+      if (line) progress(`unaided: the log check's ${line}`);
     } else progress("unaided: no kept bias records at this code or a recent commit (`npm run measure` keeps them): no check column");
     return [...fights, ...unaidedOperatorLines(data(), runs, { check, operators })].join("\n");
   },
