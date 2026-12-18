@@ -143,6 +143,35 @@ export interface SplitPlan {
   readonly viaExports: readonly { readonly file: string; readonly names: readonly string[] }[];
 }
 
+/** Whether a declaration is one of the module's top-level names (a statement's own, a top-level variable's binding too). */
+function topLevel(d: ts.Node): boolean {
+  let x: ts.Node = d;
+  while (ts.isBindingElement(x) || ts.isObjectBindingPattern(x) || ts.isArrayBindingPattern(x)) x = x.parent;
+  if (ts.isVariableDeclaration(x)) x = x.parent.parent;
+  return x.parent !== undefined && ts.isSourceFile(x.parent);
+}
+
+/**
+ * Whether an identifier of the parsed file `sf` (parent nodes set) resolves to a declaration inside a statement (a
+ * parameter, a local variable, an inner function) rather than to the module's top-level one of that name: a
+ * TypeScript checker over the file alone (no import resolved, no lib), about a second on a 1,200-line module. An
+ * identifier the checker resolves to nothing (a global, an import's name) is no shadow. Round 70 (the
+ * round-68-measure-lock report point 3).
+ */
+export function localShadows(sf: ts.SourceFile): (n: ts.Identifier) => boolean {
+  const options: ts.CompilerOptions = { noResolve: true, noLib: true, types: [], target: ts.ScriptTarget.Latest, module: ts.ModuleKind.ESNext, noEmit: true };
+  const host = ts.createCompilerHost(options);
+  host.getSourceFile = (f) => (f === sf.fileName ? sf : undefined);
+  host.fileExists = (f) => f === sf.fileName;
+  host.readFile = (f) => (f === sf.fileName ? sf.text : undefined);
+  const checker = ts.createProgram([sf.fileName], options, host).getTypeChecker();
+  return (n) => {
+    const p = n.parent;
+    const sym = ts.isShorthandPropertyAssignment(p) && p.name === n ? checker.getShorthandAssignmentValueSymbol(p) : ts.isExportSpecifier(p) ? checker.getExportSpecifierLocalTargetSymbol(p) : checker.getSymbolAtLocation(n);
+    return !!sym?.declarations?.length && !sym.declarations.some(topLevel);
+  };
+}
+
 /**
  * The split of `source` (its text, its file name) into `targets` (new file name → names): every new file's text and
  * the original's, as the file comment says. Throws on a name the source doesn't declare at its top level. `copies`:
@@ -178,6 +207,7 @@ export function splitPlan(sourceName: string, source: string, targets: Readonly<
     if (files.size > 1) throw new Error(`split-module: ${namesOf(s).join(", ")} are one statement: name them all for one file`);
   }
   const fileOfStmt = (s: ts.Statement) => home.get(namesOf(s)[0] ?? "") ?? sourceName;
+  const shadowed = localShadows(sf);
   const refs = new Map<ts.Statement, Set<string>>();
   for (const s of stmts) {
     const own = new Set(namesOf(s));
@@ -187,7 +217,9 @@ export function splitPlan(sourceName: string, source: string, targets: Readonly<
         // Not a property name (x.name, { name: … }): those aren't references to the declaration.
         const p = n.parent;
         const isProp = (ts.isPropertyAccessExpression(p) && p.name === n) || (ts.isPropertyAssignment(p) && p.name === n) || (ts.isPropertySignature(p) && p.name === n) || (ts.isPropertyDeclaration(p) && p.name === n) || (ts.isMethodDeclaration(p) && p.name === n);
-        if (!isProp) r.add(n.text);
+        // Nor a local of the same name (a parameter, a variable, an inner function: round 70, the round-68-measure-lock
+        // report point 3, jobLabel's own `const main` read as testlock.ts's top-level main, a cycle refused).
+        if (!isProp && !shadowed(n)) r.add(n.text);
       }
       ts.forEachChild(n, visit);
     };

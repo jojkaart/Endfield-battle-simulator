@@ -88,6 +88,35 @@ describe("split-module", () => {
     expect(statementTexts(p.texts)).toEqual(statementTexts([["buffreplay.ts", among]]));
   });
 
+  // Round 70 (the round-68-measure-lock report point 3): jobLabel's own `const main` read as testlock.ts's top-level
+  // main, and the split refused as a cycle.
+  it("reads a local of a top-level name's name (a variable, a parameter, an inner function) as no reference to it", () => {
+    const shadow = [
+      "function main(): void {}",
+      "",
+      "export function jobLabel(argv: string[]): string {",
+      "  const main = argv[0];",
+      "  const pick = (main: string) => main.length;",
+      "  function helper(): void {}",
+      "  return `${main}${pick(main)}${String(helper)}`;",
+      "}",
+      "",
+      "export function other(): void {",
+      "  main();",
+      "}",
+      "",
+      "function helper(): void {}",
+      "export const both = { main, helper };",
+      "",
+    ].join("\n");
+    const p = splitPlan("testlock.ts", shadow, { "lockqueue.ts": ["jobLabel"] });
+    expect(p.cycles).toEqual([]);
+    expect(p.texts.get("lockqueue.ts")).not.toContain("./testlock.ts");
+    // A real reference still counts: `other` (moved) calls main, `both` names it by shorthand.
+    const q = splitPlan("testlock.ts", shadow, { "lockqueue.ts": ["other", "both"] });
+    expect(q.texts.get("lockqueue.ts")).toContain('import { helper, main } from "./testlock.ts";');
+  });
+
   it("rewrites the citations of a moved name", () => {
     expect(rewriteCitations("buffreplay.ts shownCrits and buffreplay.ts `Crit`, buffreplay.ts replay", "buffreplay.ts", plan.home)).toBe("replaycrits.ts shownCrits and replaycrits.ts `Crit`, buffreplay.ts replay");
   });
