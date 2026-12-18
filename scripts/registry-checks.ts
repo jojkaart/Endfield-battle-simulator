@@ -138,13 +138,8 @@ export const REGISTRY_CHECKS: readonly RegistryCheck[] = [
     test: "tests/cast-event-readers.test.ts",
     names: ".",
   },
-  // Round 68 (the round-67-world-hold report point 1): a fixture's pauses read only by replaysteps.ts logClockHolds.
-  {
-    files: ["packages/engine/src/", "packages/logs/src/", "packages/data/src/", "packages/cli/src/"],
-    test: "tests/log-clock-holds.test.ts",
-    names: "pauses have one reader",
-    scan: true,
-  },
+  // Round 68 (the round-67-world-hold report point 1): a fixture's pauses read only by replaysteps.ts logClockHolds;
+  // tests/log-clock-holds.test.ts registers it with its own `// scans:` header since round 70.
   {
     files: ["packages/engine/src/", "packages/logs/src/", "packages/data/src/", "packages/cli/src/"],
     test: "tests/enemy-readers.test.ts",
@@ -166,6 +161,18 @@ export const REGISTRY_CHECKS: readonly RegistryCheck[] = [
     files: ["packages/data/kits/"],
     test: "tests/kit-edit.test.ts",
     names: ".",
+  },
+  // Round 70 (the round-68-unaided report point 1: a new scan registered here failed engine-assumptions' list of a log
+  // source's checks only at premerge): this list's own tests, the ones that read registryChecks' answers.
+  {
+    files: ["scripts/registry-checks.ts"],
+    test: "tests/engine-assumptions.test.ts",
+    names: "are checked by lint:changed when a registry changes",
+  },
+  {
+    files: ["scripts/registry-checks.ts"],
+    test: "tests/test-inputs.test.ts",
+    names: "source-scan tests' registry",
   },
   // Round 66 (the round-64-measure-identity-friction report point 3): measure.ts's importers' "Also imported by"
   // comments, read from every script's text; test-inputs.ts unregisteredScan names a test listing scripts/ since.
@@ -192,7 +199,9 @@ export const REGISTRY_CHECKS: readonly RegistryCheck[] = [
 /**
  * A test file's own registration as a source scan (round 68): the trees of a `// scans: <prefix>, <prefix>` line among
  * the comment lines the file starts with (blank lines allowed), each a repository path ("scripts/", a folder with its
- * slash; a file without), or undefined where it has none.
+ * slash; a file without), or undefined where it has none. `// scans: none` (round 70, the round-68-tests-reach report
+ * point 4): a file that lists folders but reads no tree as text, an empty list; such a file, like one naming its
+ * trees, is judged by its header alone (test-inputs.ts unregisteredScan).
  */
 export function headerScans(text: string): readonly string[] | undefined {
   for (const line of text.split("\n", 60)) {
@@ -200,6 +209,7 @@ export function headerScans(text: string): readonly string[] | undefined {
     if (!line.startsWith("//")) return undefined;
     const m = /^\/\/\s*scans:\s*(.+)$/.exec(line);
     if (!m) continue;
+    if (/^none\b/.test((m[1] as string).trim())) return [];
     const prefixes = (m[1] as string).split(",").map((p) => p.trim()).filter((p) => /^[\w.-]+(?:\/[\w.-]+)*\/?$/.test(p));
     return prefixes.length ? prefixes : undefined;
   }
@@ -217,7 +227,7 @@ export function headerChecks(root = ROOT): RegistryCheck[] {
   }
   for (const f of files.sort()) {
     const scans = headerScans(readFileSync(join(root, "tests", f), "utf8"));
-    if (scans) out.push({ files: scans, test: `tests/${f.split("\\").join("/")}`, names: ".", scan: true });
+    if (scans?.length) out.push({ files: scans, test: `tests/${f.split("\\").join("/")}`, names: ".", scan: true });
   }
   return out;
 }

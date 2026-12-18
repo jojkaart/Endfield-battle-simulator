@@ -111,7 +111,14 @@ describe("the engine's assumptions", () => {
     for (const name of ["have IDs no kit assumption uses, and defaults among their readings", "have their evidence in docs/design/assumptions.md under their own ids and readings, the registry one sentence each"]) expect(new RegExp(c?.names ?? "^$").test(name)).toBe(true);
     // Round 28: a log source runs only the source-scan tests (round 27's own report point 3), never the registries'.
     // Round 60 (the round-59-cooldowns report point 1): every scan of packages/logs/src beside them.
-    expect(registryChecks(["packages/logs/src/views.ts"]).map((x) => x.test)).toEqual(["tests/fixture-data.test.ts", "tests/assumption-readers.test.ts", "tests/doc-links.test.ts", "tests/stops-source.test.ts", "tests/cast-event-readers.test.ts", "tests/log-clock-holds.test.ts", "tests/enemy-readers.test.ts", "tests/stage-factor-readers.test.ts", "tests/answer-cache.test.ts"]);
+    // Round 70 (the round-68-unaided report point 1): these scans among them, not the whole list, so a new scan needs no
+    // edit here; and never a registry's own tests.
+    const logSource = registryChecks(["packages/logs/src/views.ts"]).map((x) => x.test);
+    expect(logSource).toEqual(expect.arrayContaining(["tests/fixture-data.test.ts", "tests/assumption-readers.test.ts", "tests/doc-links.test.ts", "tests/stops-source.test.ts", "tests/cast-event-readers.test.ts", "tests/log-clock-holds.test.ts", "tests/enemy-readers.test.ts", "tests/stage-factor-readers.test.ts", "tests/answer-cache.test.ts"]));
+    expect(logSource).not.toContain("tests/engine-assumptions.test.ts");
+    expect(logSource).not.toContain("tests/kit-view.test.ts");
+    // A change to the registry itself runs the tests that read its answers (this one, test-inputs').
+    expect(registryChecks(["scripts/registry-checks.ts"]).map((x) => `${x.test} ${x.names}`)).toEqual(expect.arrayContaining(["tests/engine-assumptions.test.ts are checked by lint:changed when a registry changes", "tests/test-inputs.test.ts source-scan tests' registry"]));
     expect(registryChecks(["tests/x.test.ts"]).map((x) => x.test)).toEqual(["tests/stage-factor-readers.test.ts"]);
     // Round 35 (the round-34-friction report point 4): a file added under a lead-files family directory, the family test.
     expect(registryChecks(["packages/logs/src/new.ts"], ["packages/logs/src/new.ts"]).map((x) => x.test)).toContain("tests/lead-files.test.ts");

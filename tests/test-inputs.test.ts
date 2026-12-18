@@ -453,8 +453,9 @@ describe("the source-scan tests' registry (registry-checks.ts REGISTRY_CHECKS, t
     expect(scripts).toEqual(expect.arrayContaining(["tests/measure-importers.test.ts", "tests/script-help.test.ts"]));
     // A whole-file or `scan` entry (SOURCE_SCANS), or one run for a file added there (lead-files' family check).
     // Or its own `// scans:` header line (round 68, the backlog-after-round-66 point 4).
-    const own = (f: string, top: string) => (headerScans(texts.get(f) as string) ?? []).some((p) => p.startsWith(`${top}/`));
-    const unregistered = SCAN_FOLDER_LITERALS.flatMap((s) => scansOf(s.re).filter((f) => !NOT_SCANS[f] && !registeredScan(f, undefined, undefined, s.top) && !own(f, s.top)).map((f) => `${f} (${s.top}/)`));
+    // A file with a header is judged by it alone, `// scans: none` too (round 70, the round-68-tests-reach report point 4).
+    const own = (f: string) => headerScans(texts.get(f) as string) !== undefined;
+    const unregistered = SCAN_FOLDER_LITERALS.flatMap((s) => scansOf(s.re).filter((f) => !NOT_SCANS[f] && !registeredScan(f, undefined, undefined, s.top) && !own(f)).map((f) => `${f} (${s.top}/)`));
     expect(unregistered, "a test that lists a packages/ or scripts/ folder and reads its files: a `// scans: <tree>/` line among its header's comment lines, or an entry in scripts/registry-checks.ts REGISTRY_CHECKS with the trees it reads (names \".\", or `scan: true` beside a test name), so lint:changed and test-inputs.ts --related run it on a change there; or to scripts/test-inputs.ts NOT_SCANS with why").toEqual([]);
     const all = new Set(SCAN_FOLDER_LITERALS.flatMap((s) => scansOf(s.re)));
     expect(Object.keys(NOT_SCANS).filter((f) => !all.has(f)), "a NOT_SCANS entry that no longer lists a packages/ or scripts/ folder").toEqual([]);
@@ -473,7 +474,11 @@ describe("the source-scan tests' registry (registry-checks.ts REGISTRY_CHECKS, t
     expect(unregisteredScan("tests/measure-importers.test.ts", scripts)).toBeUndefined();
     // Its own header line registers it (round 68), for the trees it names.
     expect(unregisteredScan("tests/new.test.ts", `// A new scan.\n// scans: scripts/\n${scripts}`)).toBeUndefined();
-    expect(unregisteredScan("tests/new.test.ts", `// scans: scripts/\n${fake}`)).toMatch(/names a packages\/ folder.*`\/\/ scans: packages\/…`/);
+    // Round 70 (the round-68-tests-reach report point 4): a file with a header is judged by it alone, the folder
+    // literals of its test data aside; `// scans: none` declares a file that lists folders and reads no tree.
+    expect(unregisteredScan("tests/new.test.ts", `// scans: scripts/\n${fake}`)).toBeUndefined();
+    expect(unregisteredScan("tests/new.test.ts", `// A fake checkout.\n// scans: none\n${fake}`)).toBeUndefined();
+    expect(unregisteredScan("tests/new.test.ts", `// A fake checkout.\n${fake}`)).toMatch(/`\/\/ scans: packages\/…`/);
   });
 
   // Round 68 (the backlog-after-round-66 point 4): a scan registers in its own file, with no edit of the shared list.
@@ -482,6 +487,7 @@ describe("the source-scan tests' registry (registry-checks.ts REGISTRY_CHECKS, t
     expect(headerScans("// The test.\nimport x from \"y\";\n// scans: scripts/\n")).toBeUndefined();
     expect(headerScans("\n// scans: not a path!, docs/x.md\n")).toEqual(["docs/x.md"]);
     expect(headerScans("// no scans here\n")).toBeUndefined();
+    expect(headerScans("// A fake tree.\n// scans: none (a temporary folder's paths)\n")).toEqual([]);
     const t = tree({ ...LIB, "tests/own.test.ts": "// scans: packages/x/src/\nimport { readdirSync } from \"node:fs\";\n", "tests/other.test.ts": "// nothing\n" });
     expect(scansAt(t).get("tests/own.test.ts")).toEqual(["packages/x/src/"]);
     expect(scansAt(t).has("tests/other.test.ts")).toBe(false);

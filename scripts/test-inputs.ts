@@ -142,7 +142,7 @@ export function scansAt(tree: Tree): ReadonlyMap<string, readonly string[]> {
     for (const p of tree.blobs.keys()) {
       if (!/^tests\/.*\.test\.ts$/.test(p)) continue;
       const own = headerScans(tree.text(p));
-      if (own) out.set(p, [...new Set([...(out.get(p) ?? []), ...own])]);
+      if (own?.length) out.set(p, [...new Set([...(out.get(p) ?? []), ...own])]);
     }
     m = out;
     SCANS_AT.set(tree, m);
@@ -184,9 +184,10 @@ export function registeredScan(test: string, checks: typeof REGISTRY_CHECKS = RE
  */
 export function unregisteredScan(test: string, text: string, checks: typeof REGISTRY_CHECKS = REGISTRY_CHECKS, scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS): string | undefined {
   if (NOT_SCANS[test] !== undefined || !SCAN_LISTS.test(text)) return undefined;
-  // Its own `// scans:` line registers it too (round 68).
-  const own = headerScans(text) ?? [];
-  const missed = SCAN_FOLDER_LITERALS.find((s) => s.re.test(text) && !registeredScan(test, checks, scans, s.top) && !own.some((p) => p.startsWith(`${s.top}/`)));
+  // Its own `// scans:` line registers it (round 68), and a file that has one is judged by it alone, `// scans: none`
+  // included (round 70, the round-68-tests-reach report point 4: a header's test data named "packages" and was flagged).
+  if (headerScans(text) !== undefined) return undefined;
+  const missed = SCAN_FOLDER_LITERALS.find((s) => s.re.test(text) && !registeredScan(test, checks, scans, s.top));
   if (!missed) return undefined;
   const lines = text.split("\n");
   const at = (re: RegExp) => {
