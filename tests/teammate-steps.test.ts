@@ -83,6 +83,15 @@ describe("teammateSteps", () => {
     expect(liino.some((s) => s.from < 0)).toBe(true);
   });
 
+  it("keeps one chain per teammate after a pre-fight press (1d91: the press's run had scheduled every teammate's attack again, two chains each, Arcane's steps ×2; round 70)", () => {
+    const f = devFixture("1d91");
+    const pre = logBuffReplay(data, f).replay.beforeLog?.[0] as NonNullable<ReturnType<typeof logBuffReplay>["replay"]["beforeLog"]>[number];
+    const ctx = createContext(data, unaidedScenario(data, f, undefined));
+    const autos = (st: ReturnType<typeof init>) => st.scheduled.filter((x) => x.kind === "auto").map((x) => [x.kind === "auto" ? x.operator : "", x.frame]);
+    const start = init(ctx);
+    expect(autos(withCastBeforeLog(ctx, start, pre))).toEqual(autos(start));
+  });
+
   it("opens a shut combo window for a press forced on it (b7b3: Si's combo's scale reads the window's count; the run threw)", () => {
     expect(teammateSteps(data, "b7b3", { ...devFixture("b7b3") }).failed).toEqual([]);
   });

@@ -169,7 +169,8 @@ const EXPIRY_MARGIN_FRAMES = 6;
 export function withCastBeforeLog(ctx: TimelineContext, st: TimelineState, c: Pick<ReplayedCast, "operator" | "skillId" | "start">): TimelineState {
   const n = -frameOf(c.start);
   if (n <= 0) return st;
-  const ran = advance(ctx, replayCast(ctx, st, c.operator, c.skillId, 0, {}), n);
+  // Run without the teammates' attacks (`auto`): a teammate attacks from the fight's start, not inside the pre-fight run.
+  const ran = advance(ctx, replayCast(ctx, { ...st, scheduled: st.scheduled.filter((x) => x.kind !== "auto") }, c.operator, c.skillId, 0, {}), n);
   const back = (f: number) => f - n;
   const buffs = ran.buffs.map((b) => (st.buffs.includes(b) ? b : {
     ...b,
@@ -178,7 +179,10 @@ export function withCastBeforeLog(ctx: TimelineContext, st: TimelineState, c: Pi
     ...(b.nextTick !== undefined ? { nextTick: back(b.nextTick) } : {}),
     ...(b.whileCasting ? { whileCasting: { ...b.whileCasting, until: back(b.whileCasting.until) } } : {}),
   }));
-  const scheduled = [...st.scheduled, ...ran.scheduled.filter((x) => !st.scheduled.includes(x) && x.kind !== "hit").map((x) => ({ ...x, frame: back(x.frame), ...(x.launchAt !== undefined ? { launchAt: back(x.launchAt) } : {}) }))];
+  // A teammate's next attack (`auto`) stays st's own: the run's were st's, taken and scheduled again as it advanced, so
+  // with both every teammate ran two chains (round 70: the unaided and forced runs' teammates in the fights with a
+  // pre-fight press, Arcane's steps ×2 in 1d91); st's, at its frame, read the pre-fight action's end themselves.
+  const scheduled = [...st.scheduled, ...ran.scheduled.filter((x) => !st.scheduled.includes(x) && x.kind !== "hit" && x.kind !== "auto").map((x) => ({ ...x, frame: back(x.frame), ...(x.launchAt !== undefined ? { launchAt: back(x.launchAt) } : {}) }))];
   const acting = ran.acting[c.operator];
   const moved = (a: Readonly<Record<string, number>>, b: Readonly<Record<string, number>>) => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, a[k] === v ? v : back(v)]));
   return {
