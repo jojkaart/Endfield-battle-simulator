@@ -33,18 +33,58 @@
       "label": "Temp DEF-Zone: Physical Amp",
       "target": "team",
       "gameBuff": "buff_chr_0039_mimino_normal_skill_Aura",
-      "duration": { "sum": [3, { "key": "delaytime", "skill": "chr_0039_mimino_normal_skillcombo" }] },
+      "duration": 3,
       "modifiers": [{ "zone": "amp", "elements": ["physical"], "value": { "key": "physical_enhance", "skill": "chr_0039_mimino_normal_skillcombo" } }],
-      "note": "buff_chr_0039_mimino_normal_skill_Aura, given by the AuraAction of abilityrange01combo (0–90 frames of its entity: 3 s, radius 4.5 m) to whoever is inside, kept delaytime s after the aura ends (buff_chr_0039_mimino_normal_skill_Aura_linger; talent 2 +0.5 / +1 s): EnhancedAction subType 2 (Physical Amp) rate physical_enhance (0.07 at level 12) and ShelterAction (Protection: damage taken isn't simulated); stackingType 1, stackingKey mimino_bomb_aura shared with Aura02: only the stronger acts. Who is inside: mimino-zone-reach (G2)."
+      "note": "buff_chr_0039_mimino_normal_skill_Aura, given by the AuraAction of abilityrange01combo (0–90 frames of its entity: 3 s, radius 4.5 m) to whoever is inside (the delaytime s after the aura ends: temp_zone_linger): EnhancedAction subType 2 (Physical Amp) rate physical_enhance (0.07 at level 12) and ShelterAction (Protection: damage taken isn't simulated); stackingType 1, stackingKey mimino_bomb_aura shared with Aura02: only the stronger acts. Who is inside: mimino-zone-reach (G2)."
     },
     {
       "id": "armed_zone",
       "label": "Armed DEF-Zone: Physical Amp",
       "target": "team",
       "gameBuff": "buff_chr_0039_mimino_normal_skill_Aura02",
-      "duration": { "sum": [10, { "key": "delaytime", "skill": "chr_0039_mimino_normal_skill" }] },
+      "duration": 10,
       "modifiers": [{ "zone": "amp", "elements": ["physical"], "value": { "key": "physical_enhance2", "skill": "chr_0039_mimino_normal_skill" } }],
-      "note": "buff_chr_0039_mimino_normal_skill_Aura02, given by the AuraAction of abilityrange02 (30–330 frames of its entity: 10 s, radius 8 m) to whoever is inside, kept delaytime s after (talent 2): EnhancedAction subType 2 (Physical Amp) rate physical_enhance2 (0.10 at level 12) and ShelterAction (Protection, Shelter_scale2: not simulated); stackingType 1, stackingKey mimino_bomb_aura with the Temp DEF-Zone's: the stronger acts."
+      "note": "buff_chr_0039_mimino_normal_skill_Aura02, given by the AuraAction of abilityrange02 (30–330 frames of its entity: 10 s, radius 8 m) to whoever is inside (the delaytime s after: armed_zone_linger): EnhancedAction subType 2 (Physical Amp) rate physical_enhance2 (0.10 at level 12) and ShelterAction (Protection, Shelter_scale2: not simulated); stackingType 1, stackingKey mimino_bomb_aura with the Temp DEF-Zone's: the stronger acts."
+    },
+    {
+      "id": "temp_zone_linger",
+      "label": "Temp DEF-Zone linger: Physical Amp",
+      "target": "team",
+      "duration": {
+        "key": "delaytime",
+        "skill": "chr_0039_mimino_normal_skillcombo"
+      },
+      "modifiers": [
+        {
+          "zone": "amp",
+          "elements": ["physical"],
+          "value": {
+            "key": "physical_enhance",
+            "skill": "chr_0039_mimino_normal_skillcombo"
+          }
+        }
+      ],
+      "note": "buff_chr_0039_mimino_normal_skill_Aura on finish (buffEvent 2): EnhancedAction (Physical Amp, rate physical_enhance) and ShelterAction for delaytime s (0.5 at level 12, talent 2 +0.5 / +1 s) with buff_chr_0039_mimino_normal_skill_Aura_linger. A new Amp application at the zone end: an on-Amp trigger (Eternal Xiranite) fires again then (9238: the set listed on Lifeng 25.1-42.9 s, the Armed zone ending at about 26 s)."
+    },
+    {
+      "id": "armed_zone_linger",
+      "label": "Armed DEF-Zone linger: Physical Amp",
+      "target": "team",
+      "duration": {
+        "key": "delaytime",
+        "skill": "chr_0039_mimino_normal_skill"
+      },
+      "modifiers": [
+        {
+          "zone": "amp",
+          "elements": ["physical"],
+          "value": {
+            "key": "physical_enhance2",
+            "skill": "chr_0039_mimino_normal_skill"
+          }
+        }
+      ],
+      "note": "buff_chr_0039_mimino_normal_skill_Aura02 on finish (buffEvent 2): EnhancedAction (Physical Amp, rate physical_enhance2) and ShelterAction for delaytime s with Aura_linger, as temp_zone_linger."
     },
     {
       "id": "ult_susceptibility",
@@ -163,6 +203,46 @@
         { "kind": "buff", "buff": "temp_zone", "reading": { "assumption": "mimino-zone-reach", "reading": "team" }, "if": { "not": { "buffActive": "armed_zone" } } }
       ],
       "note": "MOVE 2 frame 15: buff_chr_0039_mimino_normal_skillcombo on the enemy ends the Defender (swap back to MOVE 1) and the bomb spawns abilityrange01combo: the hit (the skill's own) and its aura (0–90: 3 s, radius 4.5 m) giving buff_chr_0039_mimino_normal_skill_Aura (Temp DEF-Zone). Not while an Armed DEF-Zone lasts: both buffs are stack group mimino_bomb_aura (stackingType 1, no priority key) and Aura02 carries the literal stackingSettings priority 1 (Aura none), so the Armed one keeps acting; the engine's group without a priority key lets the latest act (G3)."
+    },
+    {
+      "id": "armed_zone_linger",
+      "on": {
+        "event": "buffEnded",
+        "buff": "armed_zone"
+      },
+      "by": "self",
+      "skill": "chr_0039_mimino_normal_skill",
+      "do": [
+        {
+          "kind": "buff",
+          "buff": "armed_zone_linger",
+          "reading": {
+            "assumption": "mimino-zone-reach",
+            "reading": "team"
+          }
+        }
+      ],
+      "note": "The Armed DEF-Zone ends (its 10 s aura, abilityrange02 frames 30-330): its finish gives the lingering Amp."
+    },
+    {
+      "id": "temp_zone_linger",
+      "on": {
+        "event": "buffEnded",
+        "buff": "temp_zone"
+      },
+      "by": "self",
+      "skill": "chr_0039_mimino_normal_skillcombo",
+      "do": [
+        {
+          "kind": "buff",
+          "buff": "temp_zone_linger",
+          "reading": {
+            "assumption": "mimino-zone-reach",
+            "reading": "team"
+          }
+        }
+      ],
+      "note": "The Temp DEF-Zone ends (its 3 s aura): its finish gives the lingering Amp."
     }
   ],
   "skills": [
