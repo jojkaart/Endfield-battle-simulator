@@ -40,7 +40,12 @@ export interface MeasuredOptions {
   readonly fresh?: boolean;
   readonly keptFrom?: string | undefined;
   readonly all?: AllSelection | undefined;
-  /** No line (a second view's records beside the first's, whose line said it). */
+  /**
+   * No line: a second record of the same kept answers beside the first's, whose line said it (gates' `gateWindows`
+   * beside its `gates` rows: a log kept with rows but no windows is the view's own "Combo windows: none from n log(s)"
+   * line). A view reading one record says its count with `rest` instead (round 70, the round-68-measure-lock report
+   * point 6).
+   */
   readonly quiet?: boolean;
   /** What the view does with the logs without kept records (keptLine's words): replays them (the default) or leaves them out. */
   readonly rest?: KeptRest;

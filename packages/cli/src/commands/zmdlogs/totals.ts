@@ -92,8 +92,13 @@ const totals = subcommand({
       if (values.by !== "event") throw new Error("zmdlogs totals --by crit takes one fixture; over several fixtures or --all, --by event");
       if (values.kinds || values.side !== undefined) throw new Error("zmdlogs totals --by event: not with --kinds or --side");
       // The matched parts measure kept (MeasuredRecords.matched), read here: packages/logs' views never read the answer
-      // cache. Nothing is replayed for a fight without them (the header line counts those), so no kept line.
-      const matched = (files: readonly string[]) => measuredRecords("matched", files, assume, { keptFrom: values["kept-from"], quiet: true }).kept;
+      // cache. Nothing is replayed for a fight without them: keptLine's "left out" form says how many logs had them
+      // (round 70, the round-68-measure-lock report point 6: `quiet` printed no count).
+      const matched = (files: readonly string[]) => {
+        const r = measuredRecords("matched", files, assume, { keptFrom: values["kept-from"], rest: "left out" });
+        if (r.line) progress(r.line);
+        return r.kept;
+      };
       return totalsAllReport(data, selection, { workers: values.workers, operators, ...top, cache: !values["no-cache"], assume, json: values.json, skip: values.skip, byEvent: true, classes: parseEventClasses(values.match), matched, progress });
     }
     if (values["kept-from"] !== undefined) throw new Error("zmdlogs totals --kept-from goes with --by event over several fixtures or --all");
