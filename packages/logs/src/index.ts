@@ -105,4 +105,5 @@ export * from "./lostfacts.ts";
 export * from "./passesview.ts";
 export * from "./unaided.ts";
 export * from "./unaidedlocks.ts";
+export * from "./unaidedstate.ts";
 export * from "./teammatesteps.ts";

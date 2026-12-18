@@ -3,7 +3,8 @@
 // pairs and two runs side by side over the presses (unaidedlocks.ts).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { chainPairLines, chainPairs, lockRootKind, placementMarks, pressPlacementWords, sumTeammateSkills, teammateSkillWords, unaidedAgainstLines, unaidedLockLines, unaidedLocks, unaidedRun, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
+import { chainPairLines, chainPairs, lockRootKind, placementMarks, pressPlacementWords, refusalClass, sumTeammateSkills, teammateSkillWords, triggerPairLines, triggerPairs, unaidedAgainstLines, unaidedLockLines, unaidedLocks, unaidedRun, unaidedStateLines, unaidedStateRows, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
+import type { TriggerRefusal, WatchedFiring } from "@efsim/engine";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -110,6 +111,53 @@ describe("chain pairs", () => {
     const lines = chainPairLines(data, pairs, { list: true });
     expect(lines.at(-4)).toBe("  3 pairs");
     expect(lines.at(-1)).toMatch(/bbbb\s+3\.33 s Arcane: attack2 → attack1 \+300 frames: after the first's action, a chain head/);
+  });
+});
+
+describe("the simulation's state per press (unaidedStateRows)", () => {
+  // 40d9: Laevatain's ultimate and its enhanced attacks, some held by locks (her Melting Flame 0, then 3, alike on both sides).
+  const fx = devFixture("40d9");
+
+  it("sets a kit stack's value beside the check's at each press of its owner", () => {
+    const rows = unaidedStateRows(data, "40d9", { ...fx }, { stack: "chr_0016_laevat:melting_flame" });
+    expect(rows.length).toBeGreaterThan(5);
+    for (const r of rows) expect(r.press.operator).toBe("chr_0016_laevat");
+    expect(rows.every((r) => typeof r.check === "number" && r.sim === r.check && !r.diff)).toBe(true);
+    expect(rows.some((r) => r.check === 3)).toBe(true);
+    expect(unaidedStateLines(data, rows)[0]).toMatch(/^40d9: \d+ presses, \d+ started in the simulation, 0 differ/);
+  });
+
+  it("sets a kit buff's layers and time left (Twilight), the layers compared", () => {
+    const rows = unaidedStateRows(data, "40d9", { ...fx }, { kitBuff: "chr_0016_laevat:twilight" });
+    const on = rows.filter((r) => r.check !== null && typeof r.check === "object");
+    expect(on.length).toBeGreaterThan(2);
+    for (const r of on) expect(r.sim).toMatchObject({ layers: 1 });
+    expect(unaidedStateLines(data, on).some((l) => /check 1 layer [\d.]+ s left {2}sim 1 layer [\d.]+ s left$/.test(l))).toBe(true);
+    expect(() => unaidedStateRows(data, "40d9", { ...fx }, { kitBuff: "twilight" })).toThrow(/owner:id/);
+  });
+});
+
+describe("a trigger's firings paired (triggerPairs)", () => {
+  const T = { owner: "chr_0016_laevat", trigger: "absorb" };
+  const fire = (frame: number, event = "hit a"): WatchedFiring => ({ ...T, frame, event });
+  const refuse = (frame: number, reason: TriggerRefusal["reason"], detail: string): TriggerRefusal => ({ ...T, frame, event: "hit a", reason, detail });
+
+  it("pairs nearest first, then by the same event past the window, and classes the rest by the other side's refusal", () => {
+    const pairs = triggerPairs("x", { firings: [fire(100), fire(200), fire(400), fire(600, "hit b")], refusals: [] }, { firings: [fire(110), fire(300), fire(800, "hit c")], refusals: [refuse(605, "if", "stack 3 below 4"), refuse(600, "by", "not self")] }, "chr_0016_laevat:absorb");
+    expect(pairs.map((p) => [p.check?.frame ?? null, p.sim?.frame ?? null, p.class])).toEqual([
+      [100, 110, "paired"],
+      [200, 300, "paired by its event"],
+      [400, null, "no event"],
+      [600, null, "refused if: stack n below n"],
+      [null, 800, "no event"],
+    ]);
+    const lines = triggerPairLines(pairs, "chr_0016_laevat:absorb", { list: true });
+    expect(lines[1]).toBe("  x: paired 1; paired by its event 1; the check's only: no event 1; the check's only: refused if: stack n below n 1; the simulation's only: no event 1");
+    expect(lines.filter((l) => l.startsWith("      "))).toHaveLength(3);
+  });
+
+  it("keeps a number inside an id in a refusal's class", () => {
+    expect(refusalClass({ reason: "by", detail: "chr_0013_aglina wasn't the controlled one at 3.5" })).toBe("refused by: chr_0013_aglina wasn't the controlled one at n");
   });
 });
 

@@ -3,7 +3,8 @@
 // engine's; per fight the presses its gates held or dropped and the damage against the log's, over several fights per
 // operator beside the log check's own bias (measure's kept bias records, nothing replayed for them).
 
-import { biasPct, chainPairLines, chainPairs, devFixtures, forcedTeammateCounts, keptElsewhere, keptUnaided, keptUnaidedLine, logBuffReplay, operatorNamed, teammateSteps, unaidedAgainstLines, unaidedLockLines, unaidedWindowLines, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedRun, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
+import { biasPct, chainPairLines, chainPairs, devFixtures, kitBuffKey, triggerPairLines, unaidedStateLines, unaidedStateRows, unaidedTriggerPairs, type TriggerPair, type UnaidedStateRow, forcedTeammateCounts, keptElsewhere, keptUnaided, keptUnaidedLine, logBuffReplay, operatorNamed, teammateSteps, unaidedAgainstLines, unaidedLockLines, unaidedWindowLines, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedRun, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
+import { FPS } from "@efsim/engine";
 import { measuredRecords } from "../../measured.ts";
 import { subcommand } from "./subcommand.ts";
 
@@ -79,6 +80,17 @@ export default subcommand({
                                           these (--kept-from's or this code's): the fights' mean error, the lock
                                           holds and gates at each, each fight whose error moved (--top n, 20), each
                                           operator whose mean moved
+                [--stack <owner:stack> | --kit-buff <owner:id>] [--diff]  Per press of the owner (--operator: of
+                                          these), the kit stack's value (the kit buff's layers and time left) the
+                                          frame before its logged press in the log check's replay and at its start
+                                          in the simulation, DIFF where they part (--diff: those alone; --json: a
+                                          record each, UnaidedStateRow; unaidedstate.ts; a replay and a simulation
+                                          a fight)
+                [--trigger <owner:trigger>] [--within s] [--list]  A kit trigger's firings in the check's replay and
+                                          the simulation, paired nearest first within s (1); each unpaired one
+                                          classed by the other side's refusal of the trigger near it (its reason and
+                                          condition) or "no event"; per fight and over the fights the count per
+                                          class (--list: each unpaired firing; --json: a record each, TriggerPair)
 `,
   options: {
     presses: { type: "boolean", default: false },
@@ -100,11 +112,16 @@ export default subcommand({
     list: { type: "boolean", default: false },
     top: { type: "string" },
     against: { type: "string" },
+    stack: { type: "string" },
+    "kit-buff": { type: "string" },
+    diff: { type: "boolean", default: false },
+    trigger: { type: "string" },
+    within: { type: "string" },
   },
   // Round 68 (the round-67-teammates report point 3): the runs measure --unaided kept (keptUnaided) replay nothing.
   replays: async ({ values, args, assume, operators, selection }) => {
     const files = selected(args, selection.all === true, operators).map((d) => d.file);
-    if (values.hits || (values.holds ?? "").includes(",")) return files.length;
+    if (values.hits || (values.holds ?? "").includes(",") || values.stack !== undefined || values["kit-buff"] !== undefined || values.trigger !== undefined) return files.length;
     if (values["kept-from"] !== undefined) return 0;
     return values.fresh ? files.length : keptUnaided(files, assume, { holds: values.holds, strict: values.strict }).missing.length;
   },
@@ -117,10 +134,38 @@ export default subcommand({
     if (holdsList.length > 1 && (values.hits || values.json || values.fights || values.presses)) throw new Error("zmdlogs unaided --holds with several values prints the per-operator table alone (no --hits, --json, --fights or --presses)");
     const holds = holdsList[0] as UnaidedHolds;
     // Round 70 (the round-69-cast-locks report point 2): the chain and lock questions over the runs' presses.
-    const questions = [values.locks && "--locks", values["chain-pairs"] && "--chain-pairs", values.against !== undefined && "--against"].filter((q): q is string => typeof q === "string");
+    // Round 70 (the round-69-fire-chains report points 1 and 2): the simulation's state and a trigger's firings per press.
+    const states = [values.stack !== undefined && "--stack", values["kit-buff"] !== undefined && "--kit-buff", values.trigger !== undefined && "--trigger"].filter((q): q is string => typeof q === "string");
+    const questions = [values.locks && "--locks", values["chain-pairs"] && "--chain-pairs", values.against !== undefined && "--against", ...states].filter((q): q is string => typeof q === "string");
     if (questions.length > 1) throw new Error(`zmdlogs unaided: one of ${questions.join(", ")}`);
     if (questions.length && (values.hits || (values.windows as string[]).length || holdsList.length > 1 || values.fights || values.presses)) throw new Error(`zmdlogs unaided ${questions[0]} reads the runs' presses over the fights: not with --hits, --windows, several --holds, --fights or --presses`);
-    if ((values["through-skill"] || values.list) && !values["chain-pairs"]) throw new Error("zmdlogs unaided --through-skill and --list go with --chain-pairs");
+    if (states.length && (values["kept-from"] !== undefined || values.fresh)) throw new Error(`zmdlogs unaided ${states[0]} replays each fight (a kept run has no state): not with --kept-from or --fresh`);
+    if (values["through-skill"] && !values["chain-pairs"]) throw new Error("zmdlogs unaided --through-skill goes with --chain-pairs");
+    if (values.list && !values["chain-pairs"] && values.trigger === undefined) throw new Error("zmdlogs unaided --list goes with --chain-pairs or --trigger");
+    if (values.diff && values.stack === undefined && values["kit-buff"] === undefined) throw new Error("zmdlogs unaided --diff goes with --stack or --kit-buff");
+    if (values.within !== undefined && values.trigger === undefined) throw new Error("zmdlogs unaided --within goes with --trigger");
+    const readings = Object.keys(assume).length ? { assume } : {};
+    if (values.stack !== undefined || values["kit-buff"] !== undefined) {
+      const q = values.stack !== undefined ? { stack: kitBuffKey(data(), values.stack) } : { kitBuff: kitBuffKey(data(), values["kit-buff"] as string) };
+      const rows: UnaidedStateRow[] = [];
+      let k = 0;
+      for (const { short, fx } of logs) {
+        progress(`unaided ${states[0]}: ${short} (${++k}/${logs.length})`);
+        rows.push(...unaidedStateRows(data(), short, fx, q, { ...readings, topUp: !values.strict, holds, operators }));
+      }
+      return values.json ? rows.map((r) => JSON.stringify(r)).join("\n") : unaidedStateLines(data(), rows, { diff: values.diff }).join("\n");
+    }
+    if (values.trigger !== undefined) {
+      const within = values.within === undefined ? 1 : Number(values.within);
+      if (!(within >= 0)) throw new Error("zmdlogs unaided --within takes seconds");
+      const pairs: TriggerPair[] = [];
+      let k = 0;
+      for (const { short, fx } of logs) {
+        progress(`unaided --trigger: ${short} (${++k}/${logs.length})`);
+        pairs.push(...unaidedTriggerPairs(data(), short, fx, kitBuffKey(data(), values.trigger), { ...readings, topUp: !values.strict, holds, within: Math.round(within * FPS) }));
+      }
+      return values.json ? pairs.map((p) => JSON.stringify(p)).join("\n") : triggerPairLines(pairs, kitBuffKey(data(), values.trigger), { list: values.list, within: Math.round(within * FPS) }).join("\n");
+    }
     if (values.top !== undefined && !values.locks && values.against === undefined) throw new Error("zmdlogs unaided --top goes with --locks or --against");
     const top = values.top === undefined ? undefined : Number(values.top);
     if (top !== undefined && !(Number.isInteger(top) && top >= 0)) throw new Error("zmdlogs unaided --top takes a count");
