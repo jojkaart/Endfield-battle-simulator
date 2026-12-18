@@ -14,7 +14,7 @@ import type { CritMode } from "../damage.ts";
 import { FPS } from "../units.ts";
 import type { EnemyAction, TimelineContext, TimelineScenario } from "./state.ts";
 import { DIVE, DODGE, JUMP } from "./rules.ts";
-import { ENGINE_ASSUMPTIONS, isReading, readingOf, readingsText, type NumericReadings } from "../assumptions.ts";
+import { ENGINE_ASSUMPTIONS, readingOf, readingProblem, type NumericReadings } from "../assumptions.ts";
 import { withCurveReading } from "./curves.ts";
 
 /** Operator attributes the timeline reads from the panel, whose default (GameData.attributeDefaults) holds when no line sets them. */
@@ -67,11 +67,10 @@ function checkReadings(data: GameData, assume: Readonly<Record<string, string>> 
   if (!assume) return;
   const known = allAssumptions(data);
   for (const [id, reading] of Object.entries(assume)) {
-    const a = known.find((x) => x.id === id);
     // A kit this game version's data leaves out (Kits.absentAssumptions): its reading has nothing to read here.
-    if (!a && data.kits.absentAssumptions?.includes(id)) continue;
-    if (!a) throw new EngineError(`no kit or engine rule has an assumption ${id} (${known.map((x) => x.id).join(", ") || "none"})`);
-    if (!isReading(a, reading)) throw new EngineError(`assumption ${id} has no reading ${reading} (${readingsText(a)})`);
+    if (!known.some((x) => x.id === id) && data.kits.absentAssumptions?.includes(id)) continue;
+    const problem = readingProblem(known, id, reading);
+    if (problem) throw new EngineError(problem);
   }
 }
 

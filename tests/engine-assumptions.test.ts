@@ -3,7 +3,7 @@
 // says.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advance, allAssumptions, apply, COMBO_CURVE, COMBO_CURVES, createContext, curveScales, ENGINE_ASSUMPTIONS, engineAssumption, engineReading, init, isReading, kitAssumptions, numericValue, readingFrames, TEAMMATE_PAUSE_FRAMES, withCurveReading, type Build, type TimelineScenario } from "@efsim/engine";
+import { advance, allAssumptions, apply, COMBO_CURVE, COMBO_CURVES, createContext, curveScales, ENGINE_ASSUMPTIONS, engineAssumption, engineReading, init, isReading, kitAssumptions, numericValue, readingFrames, readingProblem, TEAMMATE_PAUSE_FRAMES, withCurveReading, type Build, type TimelineScenario } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { parseAssume } from "../packages/cli/src/assume.ts";
 import { assumptionNotes, assumptionSection, cheapestReaders } from "../packages/cli/src/commands/assumptions.ts";
@@ -169,6 +169,12 @@ describe("the engine's assumptions", () => {
     expect(parseAssume(data, ["teammate-pause=5.2s"])).toEqual({ "teammate-pause": "5.2s" });
     expect(() => parseAssume(data, ["teammate-pause=20s"])).toThrow(/or any 0s–12s/);
     expect(() => createContext(data, scenario({ "teammate-pause": "20s" }))).toThrow(/no reading 20s/);
+    // Round 70 (the round-68-engine report point 2): the one check every reader of --assume / --variant makes.
+    const known = allAssumptions(data);
+    expect(readingProblem(known, "teammate-pause", "5.2s")).toBeNull();
+    expect(readingProblem(known, "teammate-pause", "20s")).toMatch(/^assumption teammate-pause has no reading 20s \(.*or any 0s–12s\)$/);
+    expect(readingProblem(known, "no-such", "x")).toMatch(/^no kit or engine rule has an assumption no-such \(.*teammate-pause/);
+    expect(() => parseAssume(data, ["teammate-pause=20s"])).toThrow(/^--assume teammate-pause=20s: assumption teammate-pause has no reading 20s/);
     expect(firstPause(scenario({ "teammate-pause": "5.2s" })) - firstPause(scenario())).toBe(156 - TEAMMATE_PAUSE_FRAMES);
     expect(firstPause(scenario({ "teammate-pause": "6.5s" }))).toBe(firstPause(scenario({ "teammate-pause": "6.50s" })));
     const firstStep = (sc: TimelineScenario) => {

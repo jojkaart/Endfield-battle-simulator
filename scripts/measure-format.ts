@@ -30,7 +30,7 @@ export { ANSWER_FORMAT, JOB_FORMATS } from "../packages/logs/src/answercache.ts"
  * (tests/answer-cache.test.ts), and those kinds (MeasureJob.what; "*": every kind, the decision is ANSWER_FORMAT).
  */
 export const WORKER_FILES: Readonly<Record<string, { readonly blob: string; readonly kinds: readonly string[] }>> = {
-  "scripts/measure-worker.ts": { blob: "f1f48cabce5b8b32fd90663a60158760708196f9", kinds: ["*"] },
+  "scripts/measure-worker.ts": { blob: "3a935cf404deddf29820fac4b2fcede8fa6cfbe8", kinds: ["*"] },
   "scripts/measure-jobs/context.ts": { blob: "044c8ef901abd068229686a7b64dfa4b13d26477", kinds: ["*"] },
   "scripts/measure-jobs/entry.ts": { blob: "c33720cadd404d02823cbdb78b9e752e47cdd934", kinds: ["entry", "totals"] },
   "scripts/measure-jobs/totals.ts": { blob: "166ca3b165ef02747a958f5fcec49c8f0fe30812", kinds: ["totals"] },
