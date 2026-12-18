@@ -83,6 +83,7 @@ import { loadavg, tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
+import { testNumberClashes } from "./check-links.ts";
 import { printHelp } from "./usage.ts";
 import { doneJob, doneLine, PARTIAL, type Runner } from "./done-line.ts";
 import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
@@ -668,7 +669,7 @@ function staleProposals(run: (file: string) => { readonly status: number | null;
  * before anything queues, each a refusal to fix first: uncommitted changes, a missing journal entry, main's code or
  * snapshot commits the branch lacks, and the for-the-lead files that no longer apply.
  */
-export function preflightProblems(base: string, o: { readonly dirty?: string | undefined; readonly changed: readonly string[]; readonly moved?: string | undefined; readonly stale: readonly string[]; readonly journalStale?: boolean }): string[] {
+export function preflightProblems(base: string, o: { readonly dirty?: string | undefined; readonly changed: readonly string[]; readonly moved?: string | undefined; readonly stale: readonly string[]; readonly journalStale?: boolean; readonly testClashes?: readonly number[] }): string[] {
   return [
     ...(o.dirty ? [`the tree has uncommitted changes (${o.dirty.split("\n").slice(1).map((l) => l.trim()).filter(Boolean).slice(0, 6).join(", ")}): commit them first (premerge refuses a dirty tree)`] : []),
     ...(missingJournal(o.changed) ? [`the branch changes code, kits or examples but adds no journal entry since its merge base with ${base}: npm run journal:new -- "Title", then npm run journal, and commit`] : []),
@@ -676,6 +677,8 @@ export function preflightProblems(base: string, o: { readonly dirty?: string | u
     ...(o.journalStale ? ["docs/journal.md or the journal's index is out of date (node scripts/journal.ts --check fails; a merge of main that brought another entry leaves it so): npm run journal, and commit"] : []),
     ...(o.moved ? [o.moved.replace(/^premerge: /, "")] : []),
     ...o.stale,
+    // Round 70 (the round-68-friction-tools report point 2, agent F's note in D's file): two agents' in-game tests of one number.
+    ...(o.testClashes ?? []).map((n) => `in-game test ${n} is added both here and on ${base} (or twice in docs/in-game-tests.md): before merging ${base}, node scripts/check-links.ts --renumber-test ${n} <a free number>; inside the merge, add --side ours|theirs`),
   ];
 }
 
@@ -688,7 +691,7 @@ export function preflightProblems(base: string, o: { readonly dirty?: string | u
 export function preflight(base = "main", counts: (path: string) => boolean = () => true): string[] {
   const mergeBase = git(["merge-base", base, "HEAD"]).trim();
   const journalStale = spawnSync("node", ["scripts/journal.ts", "--check"], { cwd: ROOT, encoding: "utf8" }).status !== 0;
-  return preflightProblems(base, { dirty: dirtyTree(counts), changed: git(["diff", "--name-only", mergeBase, "HEAD"]).split("\n").filter(Boolean), moved: mainMovedLine("premerge", mainMoved(ROOT, base), base), stale: staleProposals(), journalStale });
+  return preflightProblems(base, { dirty: dirtyTree(counts), changed: git(["diff", "--name-only", mergeBase, "HEAD"]).split("\n").filter(Boolean), moved: mainMovedLine("premerge", mainMoved(ROOT, base), base), stale: staleProposals(), journalStale, testClashes: testNumberClashes("HEAD", base, ROOT) });
 }
 
 /** The preconditions, the steps and the accuracy compare: premerge's exit status. */
