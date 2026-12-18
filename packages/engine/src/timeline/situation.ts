@@ -6,7 +6,7 @@ import { activeModifiers, decide, evalContext, type Situation, skillValue } from
 import { type Modifier, SNAPSHOT_ZONES, type Zone, zoneSum } from "../effects.ts";
 import type { EventSource, GameData } from "../model.ts";
 import type { BattleEvent } from "../events.ts";
-import { type EvalContext, evaluate, type Predicate } from "../expr.ts";
+import { type EvalContext, evaluate, failingLeaf, type Predicate, test } from "../expr.ts";
 import type { StatPanel } from "../stats.ts";
 import { activeAt, type ActiveBuff, buffAttr, buffModifiers, reaches } from "../buffs.ts";
 import { type EnemyStatus, expireStatus, type StatusEvent, statusModifiers, type StatusTweaks, withCombustionSnapshot } from "../status.ts";
@@ -173,26 +173,13 @@ export function decideAt(ctx: TimelineContext, operator: string, st: TimelineSta
 
 /**
  * The part of a condition that fails at a frame (round 70, the round-69-team-chains report point 3: a kit `available`
- * that refuses a press names the state it lacks), or undefined where it holds: an `all`'s first failing member, followed
- * in; an `any` whose members all fail, a `not` whose member holds, or a leaf, itself. Each part decided as decideAt
- * decides the whole (only on a refusal's path: a part costs a decision of its own); a part that can't be decided alone
- * (the whole decided by another member) isn't followed.
+ * that refuses a press names the state it lacks), or undefined where it holds: expr.ts failingLeaf (a refused trigger's
+ * `if` reads the same) on decideAt's lazy context, an `all`'s first failing member followed in, any other condition
+ * itself (an `any` whose members all fail, a `not` whose member holds, a leaf).
  */
 export function failedPart(ctx: TimelineContext, operator: string, st: TimelineState, frame: number, skillId: string, p: Predicate): Predicate | undefined {
-  let holds: boolean;
-  try {
-    holds = decideAt(ctx, operator, st, frame, skillId, p);
-  } catch {
-    return undefined;
-  }
-  if (holds) return undefined;
-  if ("all" in p) {
-    for (const q of p.all) {
-      const failed = failedPart(ctx, operator, st, frame, skillId, q);
-      if (failed) return failed;
-    }
-  }
-  return p;
+  const c = new LazyContext(ctx, operator, st, frame, skillId);
+  return test(p, c) === false ? failingLeaf(p, c) : undefined;
 }
 
 /** A condition (or a part of one, failedPart's) in a few words: `buffActive gloompurge_arcana`, `not (stack x atLeast 2)`; JSON where it has no short form. */
