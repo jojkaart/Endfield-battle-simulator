@@ -52,6 +52,13 @@
 //                                           `` `<old>: `` and each "test <old>" (renumberTestLine); then the
 //                                           mentions of <old> left in other lines, the other test's, to read. It
 //                                           refuses a <new> docs/in-game-tests.md already has.
+//        node scripts/check-links.ts --renumber-test <old> <new> --side ours|theirs   the same inside a merge
+//                                           (MERGE_HEAD; refused there without --side): the lines whose text that
+//                                           side added since the merge base and the other side didn't, conflict
+//                                           regions included (round 70, the round-68-friction-tools report point 2:
+//                                           the clash shows at the merge); resolve the regions after, keeping both
+//                                           tests. premerge --preflight names a clash before the merge
+//                                           (testNumberClashes).
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -538,33 +545,103 @@ export function addedLines(diff: string): Map<string, Set<number>> {
  */
 const RENUMBER_PATHS = ["*.md", "*.ts", ":!fixtures", ":!tests/snapshots", ":!data", ":!reference", ...HOLDOUT_PATHSPECS];
 
-/** check-links --renumber-test: the lines it rewrote (`file:line: old → new`), then the mentions of `from` it left. */
-export function renumberTest(from: number, to: number, since: string | undefined, root: string = ROOT): string[] {
-  const git = (...args: string[]) => {
+/** The texts of the lines a `git diff` adds, per file (its path after `+++ b/`): a merge's side, matched by text (renumberTest). */
+export function addedTexts(diff: string): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  let file: string | null = null;
+  for (const l of diff.split("\n")) {
+    const plus = /^\+\+\+ (?:b\/(.*)|\/dev\/null)$/.exec(l);
+    if (plus) {
+      file = plus[1] ?? null;
+      continue;
+    }
+    if (file && l.startsWith("+")) out.set(file, (out.get(file) ?? new Set<string>()).add(l.slice(1)));
+  }
+  return out;
+}
+
+/** A git runner at `root` for check-links' git readers, its failure naming `what`. */
+function gitAt(root: string, what: string): (...args: string[]) => string {
+  return (...args: string[]) => {
     const r = spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
-    if (r.status !== 0) throw new Error(`check-links --renumber-test: git ${args[0]} failed: ${r.stderr.trim()}`);
+    if (r.status !== 0) throw new Error(`${what}: git ${args[0]} failed: ${r.stderr.trim()}`);
     return r.stdout;
   };
-  const ref = since ?? git("merge-base", "HEAD", "main").trim();
-  const tests = readFileSync(join(root, "docs/in-game-tests.md"), "utf8");
-  const added = addedLines(git("diff", "-U0", "--no-color", "--no-ext-diff", ref, "--", ...RENUMBER_PATHS));
-  for (const f of git("ls-files", "--others", "--exclude-standard", "--", ...RENUMBER_PATHS).split("\n").filter(Boolean)) {
-    added.set(f, new Set(readFileSync(join(root, f), "utf8").split("\n").map((_, i) => i + 1)));
+}
+
+/** Whether `root` is inside a merge (MERGE_HEAD exists). */
+function merging(root: string): boolean {
+  return spawnSync("git", ["rev-parse", "-q", "--verify", "MERGE_HEAD"], { cwd: root, encoding: "utf8" }).status === 0;
+}
+
+/**
+ * The in-game test numbers that clash (round 70, the round-68-friction-tools report point 2: a clash showed only as
+ * conflict regions at the merge): a heading id `test-N` both `ours` and `theirs` added since their merge base, and one
+ * docs/in-game-tests.md holds twice in the working tree (a merge already made). premerge --preflight names each with
+ * the renumbering command.
+ */
+export function testNumberClashes(ours: string, theirs: string, root: string = ROOT): number[] {
+  const git = gitAt(root, "check-links testNumberClashes");
+  const base = git("merge-base", ours, theirs).trim();
+  const ids = (lines: Iterable<string>) => [...lines].flatMap((l) => [...l.matchAll(/id="test-(\d+)"/g)].map((m) => Number(m[1])));
+  const added = (ref: string) => new Set(ids(addedTexts(git("diff", "-U0", "--no-color", "--no-ext-diff", base, ref, "--", "docs/in-game-tests.md")).get("docs/in-game-tests.md") ?? []));
+  const theirsAdded = added(theirs);
+  const both = [...added(ours)].filter((n) => theirsAdded.has(n));
+  const file = join(root, "docs/in-game-tests.md");
+  const seen = new Map<number, number>();
+  for (const n of existsSync(file) ? ids(readFileSync(file, "utf8").split("\n")) : []) seen.set(n, (seen.get(n) ?? 0) + 1);
+  const twice = [...seen].filter(([, k]) => k > 1).map(([n]) => n);
+  return [...new Set([...both, ...twice])].sort((a, b) => a - b);
+}
+
+/**
+ * check-links --renumber-test: the lines it rewrote (`file:line: old → new`), then the mentions of `from` it left. On
+ * the branch: the lines added since `since` (default the merge base with main). Inside a merge (MERGE_HEAD), `side`
+ * names whose test `from` is, "ours" (HEAD) or "theirs" (MERGE_HEAD): the lines whose text that side added since the
+ * merge base and the other side didn't, conflict regions included (round 70, the round-68-friction-tools report point
+ * 2: the clash shows at the merge, where "added since the merge base with main" means only the working tree's
+ * changes); refused without it, naming both ways.
+ */
+export function renumberTest(from: number, to: number, since: string | undefined, root: string = ROOT, side?: "ours" | "theirs"): string[] {
+  const git = gitAt(root, "check-links --renumber-test");
+  const inMerge = merging(root);
+  if (inMerge && side === undefined) throw new Error("check-links --renumber-test: a merge is in progress (MERGE_HEAD): add --side ours|theirs (whose test <old> is: ours the checked-out branch's, theirs the merged one's), or `git merge --abort`, renumber on the branch, then merge again");
+  if (!inMerge && side !== undefined) throw new Error("check-links --renumber-test: --side goes with a merge in progress (no MERGE_HEAD here); on the branch, the lines added since --since <ref> are its own");
+  // Per file, which of its lines are this side's: by number on the branch, by text inside a merge.
+  const chosen = new Map<string, (n: number, text: string) => boolean>();
+  let ref: string;
+  if (inMerge) {
+    const base = git("merge-base", "HEAD", "MERGE_HEAD").trim();
+    const [mine, other] = side === "ours" ? ["HEAD", "MERGE_HEAD"] : ["MERGE_HEAD", "HEAD"];
+    const texts = (r: string) => addedTexts(git("diff", "-U0", "--no-color", "--no-ext-diff", base, r, "--", ...RENUMBER_PATHS));
+    const own = texts(mine);
+    const others = texts(other);
+    for (const [f, set] of own) chosen.set(f, (_n, t) => set.has(t) && !(others.get(f)?.has(t) ?? false));
+    ref = `${mine}'s side of the merge base ${base.slice(0, 12)}`;
+  } else {
+    ref = since ?? git("merge-base", "HEAD", "main").trim();
+    const added = addedLines(git("diff", "-U0", "--no-color", "--no-ext-diff", ref, "--", ...RENUMBER_PATHS));
+    for (const f of git("ls-files", "--others", "--exclude-standard", "--", ...RENUMBER_PATHS).split("\n").filter(Boolean)) {
+      added.set(f, new Set(readFileSync(join(root, f), "utf8").split("\n").map((_, i) => i + 1)));
+    }
+    for (const [f, set] of added) chosen.set(f, (n) => set.has(n));
   }
-  const testsAdded = added.get("docs/in-game-tests.md") ?? new Set<number>();
-  const taken = tests.split("\n").findIndex((l, i) => l.includes(`id="test-${to}"`) && !(testsAdded.has(i + 1) && l.includes(`id="test-${from}"`)));
+  const tests = readFileSync(join(root, "docs/in-game-tests.md"), "utf8");
+  const testsChosen = chosen.get("docs/in-game-tests.md") ?? (() => false);
+  const taken = tests.split("\n").findIndex((l, i) => l.includes(`id="test-${to}"`) && !(testsChosen(i + 1, l) && l.includes(`id="test-${from}"`)));
   if (taken >= 0) throw new Error(`check-links --renumber-test: docs/in-game-tests.md:${taken + 1} already has test ${to}`);
-  const own = tests.split("\n").findIndex((l, i) => testsAdded.has(i + 1) && l.includes(`id="test-${from}"`));
-  if (own < 0) throw new Error(`check-links --renumber-test: no heading of test ${from} among docs/in-game-tests.md's lines added since ${ref}: is it this branch's test?`);
+  const own = tests.split("\n").findIndex((l, i) => testsChosen(i + 1, l) && l.includes(`id="test-${from}"`));
+  if (own < 0) throw new Error(`check-links --renumber-test: no heading of test ${from} among docs/in-game-tests.md's lines added ${inMerge ? `by ${ref}` : `since ${ref}`}: is it ${inMerge ? "that side's" : "this branch's"} test?`);
   const done: string[] = [];
-  for (const [rel, lines] of [...added].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [rel, isChosen] of [...chosen].sort(([a], [b]) => a.localeCompare(b))) {
     const file = join(root, rel);
     if (!existsSync(file)) continue;
     const text = readFileSync(file, "utf8").split("\n");
     let changed = false;
-    for (const n of [...lines].sort((a, b) => a - b)) {
-      const line = text[n - 1];
-      if (line === undefined) continue;
+    for (let i = 0; i < text.length; i++) {
+      const n = i + 1;
+      const line = text[i] as string;
+      if (!isChosen(n, line)) continue;
       const next = renumberTestLine(line, from, to);
       if (next === line) continue;
       text[n - 1] = next;
@@ -577,8 +654,8 @@ export function renumberTest(from: number, to: number, since: string | undefined
     }
   }
   const left: string[] = [];
-  for (const rel of git("ls-files", "--", ...RENUMBER_PATHS).split("\n").filter(Boolean)) {
-    if (/^docs\/journal\//.test(rel) && !added.has(rel)) continue;
+  for (const rel of new Set(git("ls-files", "--", ...RENUMBER_PATHS).split("\n").filter(Boolean))) {
+    if (/^docs\/journal\//.test(rel) && !chosen.has(rel)) continue;
     const file = join(root, rel);
     if (!existsSync(file)) continue;
     readFileSync(file, "utf8").split("\n").forEach((l, i) => {
@@ -586,7 +663,7 @@ export function renumberTest(from: number, to: number, since: string | undefined
     });
   }
   return [
-    `renumbered test ${from} → ${to} in ${done.length} line(s) added since ${ref.slice(0, 12)}:`,
+    `renumbered test ${from} → ${to} in ${done.length} line(s) added ${inMerge ? `by ${ref}` : `since ${ref.slice(0, 12)}`}:`,
     ...done.map((d) => `  ${d}`),
     left.length ? `${left.length} line(s) still name test ${from}, outside those lines (the other test's? read each; the journal's history aside):` : `no other line names test ${from}`,
     ...left.map((d) => `  ${d}`),
@@ -600,8 +677,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const [from, to] = [Number(process.argv[renumberAt + 1]), Number(process.argv[renumberAt + 2])];
     if (!Number.isInteger(from) || !Number.isInteger(to) || from === to) throw new Error("check-links: --renumber-test takes two different test numbers, <old> <new>");
     const sinceAt = process.argv.indexOf("--since");
+    const sideAt = process.argv.indexOf("--side");
+    const side = sideAt >= 0 ? process.argv[sideAt + 1] : undefined;
+    if (side !== undefined && side !== "ours" && side !== "theirs") throw new Error("check-links: --side takes ours or theirs");
     try {
-      for (const l of renumberTest(from, to, sinceAt >= 0 ? process.argv[sinceAt + 1] : undefined)) process.stdout.write(`${l}\n`);
+      for (const l of renumberTest(from, to, sinceAt >= 0 ? process.argv[sinceAt + 1] : undefined, ROOT, side)) process.stdout.write(`${l}\n`);
     } catch (e) {
       process.stderr.write(`${(e as Error).message}\n`);
       process.exit(1);
