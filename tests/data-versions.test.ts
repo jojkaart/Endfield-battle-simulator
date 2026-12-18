@@ -3,9 +3,7 @@
 // version whose tables have its team (the hold-outs as counts only), and each version's data loads with the kits its
 // tables allow.
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { gameVersion, keptVersions, loadGameData, newestVersion, parseRegistry, pinsKey, REPO_ROOT, versionOf, versionOfTime, VERSIONS, type VersionRegistry } from "@efsim/data";
+import { gameVersion, keptVersions, loadGameData, newestVersion, parseRegistry, pinsKey, versionOf, versionOfTime, VERSIONS, type VersionRegistry } from "@efsim/data";
 import { developmentVersions, holdoutVersionCounts } from "@efsim/logs";
 import { gitlinkPins } from "../scripts/fetch-data.ts";
 
@@ -58,12 +56,7 @@ describe("every fixture's game version", () => {
     expect(bad).toEqual([]);
     const byVersion = Object.fromEntries(keptVersions().map((k) => [k, rows.filter(([, v]) => v.version === k).length]));
     process.stdout.write(`data-versions: development logs by game version: ${JSON.stringify(byVersion)}\n`);
-    // Every kept version has a development log, but a newest whose release window starts after every development
-    // log's battle: a data update no log is of yet (1.7.2, game 1.7's 2026-12-16 update with Mimino; no log budget).
-    const newest = gameVersion(newestVersion());
-    const lastLog = Math.max(...rows.map(([f]) => Date.parse(String((JSON.parse(readFileSync(join(REPO_ROOT, f), "utf8")) as { provenance: { measured?: string } }).provenance.measured))).filter(Number.isFinite));
-    const logless = newest.released !== undefined && Date.parse(newest.released.after) >= lastLog ? [newest.id] : [];
-    for (const k of keptVersions()) if (!logless.includes(k)) expect(byVersion[k], `no development log of game ${k}`).toBeGreaterThan(0);
+    for (const k of keptVersions()) expect(byVersion[k], `no development log of game ${k}`).toBeGreaterThan(0);
   });
 
   it("every hold-out maps to a kept version whose tables have its team (counts only)", () => {
