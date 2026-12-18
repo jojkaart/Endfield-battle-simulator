@@ -3,7 +3,7 @@
 // pairs and two runs side by side over the presses (unaidedlocks.ts).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { chainPairLines, chainPairs, lockRootKind, placementMarks, pressPlacementWords, unaidedAgainstLines, unaidedLockLines, unaidedLocks, unaidedRun, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
+import { chainPairLines, chainPairs, lockRootKind, placementMarks, pressPlacementWords, sumTeammateSkills, teammateSkillWords, unaidedAgainstLines, unaidedLockLines, unaidedLocks, unaidedRun, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -28,11 +28,34 @@ describe("placement marks", () => {
   });
 
   it("carries them on the run's presses (b7b3: Tangtang's ultimate and battle skill share keys with their variants)", () => {
-    const run = unaidedRun(data, "b7b3", { ...devFixture("b7b3") });
-    const tangtang = run.presses.filter((p) => p.sharedKey);
+    const tangtang = b7b3().presses.filter((p) => p.sharedKey);
     expect(tangtang.map((p) => p.skillId)).toContain("chr_0027_tangtang_normal_skill");
     for (const p of tangtang) expect(p.placedBy).toBeDefined();
-    expect(run.presses.some((p) => !p.sharedKey && p.placedBy === undefined)).toBe(true);
+    expect(b7b3().presses.some((p) => !p.sharedKey && p.placedBy === undefined)).toBe(true);
+  });
+});
+
+let kept: UnaidedRun | undefined;
+/** b7b3's unaided run (a short verified fight), made once. */
+const b7b3 = (): UnaidedRun => (kept ??= unaidedRun(data, "b7b3", { ...devFixture("b7b3") }));
+
+describe("teammate casts by skill (UnaidedRun.teammateSkills)", () => {
+  it("splits each operator's teammate count by skill, both sides", () => {
+    const r = b7b3();
+    for (const [op, t] of Object.entries(r.teammates)) {
+      const by = Object.values(r.teammateSkills?.[op] ?? {});
+      expect(by.reduce((a, x) => a + x.logged.casts, 0)).toBe(t.logged.casts);
+      expect(by.reduce((a, x) => a + x.simulated.casts, 0)).toBe(t.simulated.casts);
+    }
+  });
+
+  it("lists the top three by logged damage, and a skill the simulation never cast as a teammate past them", () => {
+    const t = (logged: number, damage: number, simulated: number) => ({ logged: { casts: logged, damage }, simulated: { casts: simulated, damage: simulated * 10 } });
+    const skills = { chr_0017_yvonne_attack1: t(5, 50, 5), chr_0017_yvonne_attack2: t(4, 40, 4), chr_0017_yvonne_attack3: t(3, 30, 3), chr_0017_yvonne_attack4: t(2, 20, 2), chr_0017_yvonne_ult_attack3_2: t(7, 10, 0), chr_0017_yvonne_attack5: t(0, 0, 3) };
+    expect(teammateSkillWords(skills)).toBe("logged teammate casts by skill: attack1 ×5 (50; simulated ×5, 50), attack2 ×4 (40; simulated ×4, 40), attack3 ×3 (30; simulated ×3, 30), ult_attack3_2 ×7 (10; never as a teammate), 1 more skill(s) [1 skill(s) the simulation never cast as a teammate]");
+    expect(teammateSkillWords({})).toBe("");
+    expect(teammateSkillWords(undefined)).toBe("");
+    expect(sumTeammateSkills([{ a: t(1, 10, 1) }, undefined, { a: t(2, 5, 0), b: t(1, 1, 1) }])).toEqual({ a: { logged: { casts: 3, damage: 15 }, simulated: { casts: 1, damage: 10 } }, b: t(1, 1, 1) });
   });
 });
 

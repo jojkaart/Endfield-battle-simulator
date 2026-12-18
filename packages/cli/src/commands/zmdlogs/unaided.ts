@@ -31,8 +31,11 @@ export default subcommand({
                                           commit's; seconds per log, --all under the lock in the background);
                                           beside each teammate line of a replayed fight the forced run's count
                                           (teammatesteps.ts: the log's presses at their frames, the model's steps
-                                          against the log's in the log's free time), and the held combos by what
-                                          opened the check's window (openerClass)
+                                          against the log's in the log's free time), under it the logged teammate
+                                          casts by skill (the top three by damage, the simulation's count of the
+                                          same skill beside, "never as a teammate" where it cast none:
+                                          UnaidedRun.teammateSkills), and the held combos by what opened the
+                                          check's window (openerClass)
                 [--operator <op>[,<op>…]] [--presses] [--json]  Only these operators (repeatable) / each held or dropped press with
                                           its gate in words / each fight's record as a JSON line (UnaidedRun)
                 [--fights]                With several fights: each fight's lines too

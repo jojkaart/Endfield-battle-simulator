@@ -179,6 +179,12 @@ export interface UnaidedRun {
    * simulation's other gaps.
    */
   readonly forcedTeammates?: Readonly<Record<string, UnaidedTeammates>>;
+  /**
+   * Per operator and skill, its own attacks while not controlled (UnaidedRun.teammates by skill): the log's (the replay's
+   * teammate casts, as made) and the simulation's (round 70, the round-69-census report point 3: seven of abfd's logged
+   * teammate casts were Yvonne's ult_attack3_2, an enhanced attack no teammate model casts, behind a count).
+   */
+  readonly teammateSkills?: Readonly<Record<string, Readonly<Record<string, UnaidedTeammates>>>>;
   /** With `landings`: the simulation's landings over the log's length (a view's detail; never in a kept record). */
   readonly landings?: readonly LandedHit[];
   /** With `landings`: the simulation's status events over the log's length (TimelineState.reactions; round 69, a probe's detail). */
@@ -724,17 +730,23 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   // Teammates' own basic attacks: the engine's (casts marked teammate) against the log's (the replay's teammate casts
   // and the logged hits they were placed from).
   const teammates: Record<string, UnaidedTeammates> = {};
+  const teammateSkills: Record<string, Record<string, UnaidedTeammates>> = {};
+  const count = (simCasts: ReadonlySet<number>, logCasts: readonly (typeof made)[number][]): UnaidedTeammates => {
+    const refs = new Set(logCasts.flatMap((m) => m.cast.landings.map((l) => l.ref)));
+    return {
+      simulated: { casts: simCasts.size, damage: landedTotal(landed.filter((h) => h.cast !== undefined && simCasts.has(h.cast))) },
+      logged: { casts: logCasts.length, damage: fx.hits.reduce((a, h, i) => a + (refs.has(String(i)) ? (h.uncapped ?? h.value) : 0), 0) },
+    };
+  };
   for (const op of team) {
     const own = new Set(final.casts.flatMap((c, i) => (c.operator === op && c.teammate ? [i] : [])));
     const logCasts = made.filter((m) => m.cast.operator === op && m.cast.teammate);
-    const refs = new Set(logCasts.flatMap((m) => m.cast.landings.map((l) => l.ref)));
-    teammates[op] = {
-      simulated: { casts: own.size, damage: landedTotal(landed.filter((h) => h.cast !== undefined && own.has(h.cast))) },
-      logged: { casts: logCasts.length, damage: fx.hits.reduce((a, h, i) => a + (refs.has(String(i)) ? (h.uncapped ?? h.value) : 0), 0) },
-    };
+    teammates[op] = count(own, logCasts);
+    const skills = [...new Set([...logCasts.map((m) => m.skillId), ...[...own].map((i) => (final.casts[i] as (typeof final.casts)[number]).skill)])].sort();
+    if (skills.length) teammateSkills[op] = Object.fromEntries(skills.map((s) => [s, count(new Set([...own].filter((i) => final.casts[i]?.skill === s)), logCasts.filter((m) => m.skillId === s))]));
   }
   return {
-    log: short, team, ...(holds.length ? { holds: heldFrames } : {}), several: !!fx.severalTargets, durationFrames: end, presses, notPressed, teammates, ...(opts.landings ? { landings: landed, reactions: final.reactions.filter((r) => r.frame <= end) } : {}),
+    log: short, team, ...(holds.length ? { holds: heldFrames } : {}), several: !!fx.severalTargets, durationFrames: end, presses, notPressed, teammates, ...(Object.keys(teammateSkills).length ? { teammateSkills } : {}), ...(opts.landings ? { landings: landed, reactions: final.reactions.filter((r) => r.frame <= end) } : {}),
     ...(opts.watch !== undefined ? { windows: { operator: opts.watch, openings: openings.sort((a, b) => a.frame - b.frame || a.key.localeCompare(b.key)), combos: watched.map((w) => ({ ...w, chain: openerChain(presses, w.press) })) } } : {}),
     ...(opts.stacks?.length ? { stackAt: [...stackAt, { press: -1, frame: final.frame, values: stackValues(final) }] } : {}),
     ...(opts.watchTriggers?.length ? { firings: final.triggerFirings ?? [], refusals: final.triggerRefusals ?? [] } : {}),
@@ -930,6 +942,8 @@ export function unaidedFightLines(data: GameData, r: UnaidedRun, opts: { readonl
     if (openers.size) out.push(`      combos a window or the queue held or dropped, by what opened the check's window: ${openerCountWords(openers)}`);
     const [t, f] = [r.teammates?.[op], r.forcedTeammates?.[op]];
     if (t && (t.simulated.casts || t.logged.casts || hasSteps(f))) out.push(`      own attacks while not controlled: ${t.simulated.casts} chain steps (${Math.round(t.simulated.damage)} damage) simulated against ${t.logged.casts} (${Math.round(t.logged.damage)}) logged${forcedWords(f, true)}`);
+    const bySkill = teammateSkillWords(r.teammateSkills?.[op]);
+    if (bySkill) out.push(`      ${bySkill}`);
     if (!opts.presses) continue;
     for (const p of mine) {
       if (!p.own && p.start !== null && !p.as && p.short === undefined) continue;
@@ -1032,8 +1046,32 @@ export function unaidedOperatorLines(data: GameData, runs: readonly UnaidedRun[]
     if (openers.size) out.push(`      combos a window or the queue held or dropped, by what opened the check's window: ${openerCountWords(openers)}`);
     const t = row.teammates;
     if (t.simulated.casts || t.logged.casts || hasSteps(row.forced)) out.push(`      own attacks while not controlled: ${t.simulated.casts} chain steps (${Math.round(t.simulated.damage)} damage) simulated against ${t.logged.casts} (${Math.round(t.logged.damage)}) logged${forcedWords(row.forced, true)}`);
+    const bySkill = teammateSkillWords(sumTeammateSkills(one.map((r) => r.teammateSkills?.[row.operator])));
+    if (bySkill) out.push(`      ${bySkill}`);
   }
   return out;
+}
+
+/** Per skill, teammate counts summed over fights (UnaidedRun.teammateSkills of one operator; a fight without it adds nothing). */
+export function sumTeammateSkills(xs: readonly (Readonly<Record<string, UnaidedTeammates>> | undefined)[]): Record<string, UnaidedTeammates> {
+  const out: Record<string, UnaidedTeammates> = {};
+  for (const x of xs) for (const [s, t] of Object.entries(x ?? {})) out[s] = sumTeammates([out[s] ?? { simulated: { casts: 0, damage: 0 }, logged: { casts: 0, damage: 0 } }, t]);
+  return out;
+}
+
+/**
+ * An operator's logged teammate casts by skill in words (UnaidedRun.teammateSkills): the `top` (3) by logged damage,
+ * each with its casts and damage and the simulation's count of the same skill, `never as a teammate` where the
+ * simulation cast it none (a skill the teammate model doesn't cast: an enhanced attack, a cast that takes control), such
+ * a skill listed past the top too; empty where the log has none.
+ */
+export function teammateSkillWords(skills: Readonly<Record<string, UnaidedTeammates>> | undefined, top = 3): string {
+  const logged = Object.entries(skills ?? {}).filter(([, t]) => t.logged.casts > 0).sort((a, b) => b[1].logged.damage - a[1].logged.damage || a[0].localeCompare(b[0]));
+  if (!logged.length) return "";
+  const shown = logged.filter(([, t], i) => i < top || !t.simulated.casts);
+  const words = shown.map(([s, t]) => `${s.replace(/^chr_\d+_[a-z]+_/, "")} ×${t.logged.casts} (${Math.round(t.logged.damage)}; ${t.simulated.casts ? `simulated ×${t.simulated.casts}, ${Math.round(t.simulated.damage)}` : "never as a teammate"})`);
+  const never = logged.filter(([, t]) => !t.simulated.casts).length;
+  return `logged teammate casts by skill: ${words.join(", ")}${logged.length > shown.length ? `, ${logged.length - shown.length} more skill(s)` : ""}${never ? ` [${never} skill(s) the simulation never cast as a teammate]` : ""}`;
 }
 
 /** Teammate counts summed (UnaidedTeammates). */
