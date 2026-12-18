@@ -44,7 +44,7 @@
 //              (each imported name to the module that declares it), each marked by family, and a line ready to paste
 //              into a brief (round 50, the round-48-views-and-records report point 1: a brief named "the raw and away
 //              view modules", and the work lived in zmdraw.ts, windowsview.ts, screen.ts, measured.ts, casting.ts)
-//   --record state[:<field>] | probe[:<field>] | scheduled[:<field>] | kept[:<kind>] | ticket[:<field>]   (repeatable; no terms needed) the files a record passes
+//   --record state[:<field>] | probe[:<field>] | scheduled[:<field>] | kept[:<kind>] | ticket[:<field>] | type:<Name>   (repeatable; no terms needed) the files a record passes
 //              through on its way to a view, for a point that adds one (round 52, the round-50-views-records report
 //              point 1: a trigger-refusal record needed ReplayProbe in buffreplay.ts and its reader replayrun.ts, a
 //              window-event record a TimelineState field and its STATE_KEY rule, none of them in the brief, found after
@@ -55,9 +55,14 @@
 //              the round-55-laevatain report point 2); `kept`, a record kind measure keeps for a view (RECORD_VIEWS,
 //              the CLI's RECORD_MODULES, the worker's recordsOf and its job, WORKER_FILES' blobs, the views reading
 //              kept records; round 66, the round-64-log-views report point 2: five files of three owners, found by a
-//              grep through each layer); `ticket`, a field of the test lock's Ticket (testlock.ts Ticket, the jobs
+//              grep through each layer); `ticket`, a field of the test lock's Ticket (the Ticket's file, found by its
+//              declaration and named so in the header, round 70: the round-68-measure-lock report point 5; the jobs
 //              whose runLockedAsync / holdLock calls make one, describeTicket; round 68, the round-66-lock report
 //              point 3: a brief named the field's readers, and it was written at measure.ts's runLockedAsync call);
+//              `type:<Name>`, a field of a sub-record other records hold (ChainStep in TimelineState.chainNext: its
+//              declaration, the records holding it, every file naming it, where a field-by-field copy names its type;
+//              typeRecord; round 70, the round-69-cast-locks report point 4: a ChainStep field needed state.ts and
+//              clock.ts's copy, neither in the brief);
 //              each step's file found by its declaration, so a module
 //              move keeps it right. With `:<field>`, the files that name the field now too, and for `state` and
 //              `scheduled` first the files that write it (an assignment's grep, writerPattern, under the timeline and
@@ -499,8 +504,10 @@ export const RECORD_PATHS: Readonly<Record<string, RecordKind>> = {
   },
   // Round 68 (the round-66-lock report point 3): a Ticket field's brief named the functions that read it (measure.ts
   // ticketAnswers, coveringPeers), and the field was written where measure.ts calls runLockedAsync.
+  // Round 70 (the round-68-measure-lock report point 5): the about named testlock.ts by hand after the Ticket moved to
+  // lockqueue.ts; `{decl}` is the first step's files, found by the declaration's search.
   ticket: {
-    about: "a field of the test lock's Ticket (scripts/testlock.ts): the options a job's call of runLockedAsync or holdLock passes become its ticket's fields, which --status, the heartbeats and other waiters read",
+    about: "a field of the test lock's Ticket ({decl}): the options a job's call of runLockedAsync or holdLock passes become its ticket's fields, which --status, the heartbeats and other waiters read",
     writerDirs: ["scripts"],
     fieldInSteps: true,
     steps: [
@@ -513,6 +520,26 @@ export const RECORD_PATHS: Readonly<Record<string, RecordKind>> = {
 };
 
 /**
+ * `--record type:<Name>`: a sub-record other records hold (ChainStep in TimelineState.chainNext; round 70, the
+ * round-69-cast-locks report point 4: ChainStep.windowEnd needed state.ts and clock.ts shiftOperator, whose
+ * field-by-field copy would have dropped it, and the brief named statekey.ts alone): its declaration, the records
+ * holding it (their own `--record`, `state:<field>`), and every file naming it, where a function building or copying
+ * one field by field names it as its type.
+ */
+export function typeRecord(name: string): RecordKind {
+  if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name)) throw new Error(`lead-files --record type:${name}: a type's name (type:ChainStep)`);
+  const under = ["packages", "scripts"];
+  return {
+    about: `a field of ${name} ({decl}), a record other records hold: its object literals are built and copied field by field, and a copy that names each field drops a new one silently (a test with a Required<${name}> catches it: tests/chain-shift.test.ts)`,
+    steps: [
+      { what: `its declaration (${name})`, decl: `(interface|type) ${name}\\b`, under },
+      { what: `the records holding it (a field typed ${name}: its own --record too, e.g. state:<that field>)`, readers: `^\\s*(readonly )?[A-Za-z_$][A-Za-z0-9_$]*\\??: .*\\b${name}\\b`, under },
+      { what: `the files naming it (where one is built, copied field by field, keyed or read)`, readers: `\\b${name}\\b`, under },
+    ],
+  };
+}
+
+/**
  * `--record <kind>[:<field>]`'s steps with their files: `grep(pattern, words)` lists the packages files matching a
  * git grep -E pattern (or naming a word, `words`). Unknown kinds throw with the known ones. A `state` or `scheduled`
  * field's writers come first (round 62, the round-60-records-paperwork report point 1: a brief named landing.ts as
@@ -520,16 +547,20 @@ export const RECORD_PATHS: Readonly<Record<string, RecordKind>> = {
  * (writerPattern), then the steps, then the files naming it.
  */
 export function recordPath(spec: string, grep: (pattern: string, word: boolean, under?: readonly string[]) => readonly string[]): { readonly about: string; readonly steps: readonly { readonly what: string; readonly files: readonly string[] }[]; readonly field?: { readonly name: string; readonly files: readonly string[]; readonly writers?: readonly string[]; readonly writerDirs?: readonly string[] }; readonly files: readonly string[] } {
-  const [kind, name] = spec.split(":", 2) as [string, string | undefined];
-  const path = RECORD_PATHS[kind];
-  if (!path) throw new Error(`lead-files --record ${spec}: no record kind ${kind} (${Object.keys(RECORD_PATHS).join(", ")})`);
+  const [kind, given] = spec.split(":", 2) as [string, string | undefined];
+  if (kind === "type" && !given) throw new Error(`lead-files --record type: takes a type's name (type:ChainStep)`);
+  const path = kind === "type" ? typeRecord(given as string) : RECORD_PATHS[kind];
+  if (!path) throw new Error(`lead-files --record ${spec}: no record kind ${kind} (${[...Object.keys(RECORD_PATHS), "type:<Name>"].join(", ")})`);
+  // A type's name is the record itself, no field of it.
+  const name = kind === "type" ? undefined : given;
   const steps = path.steps.map((s) => ({ what: s.what, files: s.test ? [s.test] : s.decl ? grep(s.decl, false, s.under) : s.readers ? grep(s.readers, false, s.under) : [] }));
   const writers = name && path.writerDirs ? grep(writerPattern(name), false, path.writerDirs) : undefined;
   const stepFiles = new Set(steps.flatMap((s) => s.files));
   const named = name ? grep(name, true, path.writerDirs ?? ["packages"]).filter((f) => !path.fieldInSteps || stepFiles.has(f)) : [];
   const field = name ? { name, files: named, ...(writers ? { writers, writerDirs: path.writerDirs } : {}) } : undefined;
   const files = [...new Set([...(writers ?? []), ...steps.flatMap((s, i) => (path.steps[i]?.examples ? [] : s.files)), ...(field?.files ?? [])])];
-  return { about: path.about, steps, ...(field ? { field } : {}), files };
+  const about = path.about.replace("{decl}", steps[0]?.files.join(", ") || "its declaration not found");
+  return { about, steps, ...(field ? { field } : {}), files };
 }
 
 /** Where a state or scheduled field's writers are looked for: the timeline and the log replay (planning's probes write copies). */
