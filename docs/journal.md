@@ -4,9 +4,52 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 369 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 370 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-18: Batch 6: Mimino
+
+**Goal.** Add Mimino (game 1.7's 2026-12-16 update, which kept the version
+number) and her signature weapon, with her first logs.
+
+**Data.** The update is kept as version 1.7.2 (rmxlinux 54b0ea0 "Update
+12/16", 555me 76f796f, resource 12641590), the newest; 1.7 keeps its pins
+for the logs played before it. It only adds to 1.7 (`efsim gamedata diff
+1.7 1.7.2 --buffs`: Mimino, Star of Tomorrow, a training stage, one world
+bomb no kit reads), but moving 1.7's pins in place would have rewritten
+every 1.7 fixture's verifiedAgainst. The compiler reads
+TickIntervalActionV2 `tickMode` 1 (her barrages).
+
+**Kit** (docs/kit-batches/batch-6/chr_0039_mimino.md): the Portable
+Defender (MOVE 1 sticks it, MOVE 2 detonates it into a Temp DEF-Zone, her
+combo sets it off: the Armed DEF-Zone's explosion and 10 s of Physical
+Amp), her combo's window on a Lift, Knock Down, Solidification or
+Immobilization while it sticks, the ultimate's Will-scaled Physical
+Susceptibility; Star of Tomorrow (wpn_pistol_0013). Who stands in a zone
+is the kit assumption `mimino-zone-reach` (`team`, `none`).
+
+**Logs.** 20 exports screened (the budget; the site had no profile list
+for her yet, so candidates ran over 1.7.2 alone): 4 usable with her, the
+rest refused mostly for Argent Flow, another new operator with no kit
+yet (10), and for underlevelled or over-long fights. Drawn: 3 development
+(2523b9b80572, 4aa7d619dcbd, 9238ef988b17), 1 hold-out. Their first
+check gave her +4.04% bias and 5 SP-short casts; two mechanisms fixed
+it: the Defender's set-off is logged as a battle-skill event with no
+press (KitTrigger.loggedCastEvent, read by entityevents.ts entityEvent),
+and talent 2 keeps a zone's Amp delaytime s after the zone ends (linger
+buffs). Plus the fixtures' attribute nodes. Her bias −0.33% (none of the
+three beyond ±2%), the development operator-fights' mean |bias| 1.63% →
+0.45%, no SP-short cast, the teammates' hits in the zones at 1.000 (the
+`team` reading fits). Open (docs/open-problems.md "Mimino (game 1.7.2):
+her first logs"): 4aa7's combo after MOVE 2, the explosion's Vulnerable
+stacks, Tower 22's stage windows; in-game tests 137–139 need her.
+
+**Example.** examples/mimino-chen.scenario.json: Mimino with Chen Qianyu
+(Physical: her zones and ultimate amplify Physical damage, Chen's Lifts
+open her combo), 206,496 in 30 s. No rules list: the default teams are
+four-operator lists. team-ab against f8b1f3b: the four default teams the
+same.
 
 ## 2026-12-09: Round 70 agent D: tests' reach, runstate, the lock
 
@@ -416,39 +459,3 @@ vitest.shared.ts, so this branch itself reaches the pending logs' check once.
 
 **Problems:** the first version of the own-test budget let a changed script's slow test use up the budget of the
 quick named files; the own tests now run beside the budget.
-
-## 2026-12-09: Round 68 B: readings by value, a scenario's clock holds, test helpers, the data cache
-
-Friction round 68, agent B (base 72f4768): seven points of round 66's engine report and round 67's teammates and
-world-hold reports, all behaviour-preserving.
-
-- **Numeric readings** (the round-67-teammates report point 1): EngineAssumption.numeric `{unit, min, max, what}`;
-  assumptions.ts isReading checks a reading (createContext, the CLI's parseAssume), readingFrames gives the reader
-  the number on the reading engineReading returned (so tests/assumption-readers.test.ts still traces it).
-  teammate-pause (0–12 s) and teammate-start (0–10 s) take it: `--assume teammate-pause=5.2s` with no registry
-  edit. Every named teammate-pause reading parses to the frames it had, so no default moved. measure.ts and
-  measure-worker.ts (agent C's) still check named readings only: held back as
-  docs/tried/2026-12-09-numeric-readings-in-measure.diff.
-- **TimelineScenario.clockHolds** (the round-67-world-hold report point 2): `{frame, frames, clocks: "all" |
-  "world"}`, applied by advance.ts advanceHeld once an advance reaches a hold's frame (after what is due there,
-  before a press there), so earliestStart's look-ahead and the rule driver see it; wake.ts marks the next hold. A
-  scenario field, no state field (a state has applied every hold up to its frame), so no STATE_KEY rule. The test
-  checks it against the unaided run's manual pauseHold / holdWorld stepping. The unaided run's switch to it
-  (unaided.ts runHolds, stepTo) is agent A's, after this is on main: A's file was being rewritten beside me.
-- **Tests**: tests/helpers/state.ts cloneState (structuredClone loses a HitLog's prototype) and the landings'
-  readers re-exported; playRotation `{ teammates: "off" }` (kit-pogranichnik's Breach test reads its own hits);
-  tests/repair.test.ts builds its readings lines from the registry.
-- **The game-data cache** (the round-66-engine report point 3): cache.ts strips comments before its import scans; a
-  failed trace carries `untraced` (the file and import that ended it), is an input of its own, and the rebuild's
-  line names it.
-- **Views**: `zmdlogs gates --by skill` and `combo-order.ts --by skill` (gatesview.ts skillOrders: Typhoeus's
-  aerial combo 35 presses, 13 with an older icon up, her ground one 26 and 3, at the base's kept rows);
-  teammate-steps.ts `--rows` / `--from` (the tables again from a rows file, byte-identical to the run's).
-
-Decisions: the clock holds run in advance itself rather than as a scheduled item, so no Scheduled kind, IN_FRAME
-rank or key rule; the loop is named advanceHeld and the old loop keeps the name advanceFrom, which
-readingsites.ts's combustion-snapshot reader line names. A numeric reading's value goes through the existing
-readingOf / engineReading call and a pure conversion, so the reading-site scanner needed no change.
-
-Problems: the container restarted while the first measure (smoke, team-ab, identity, rule-runs) waited in the
-lock's queue; it was queued again.

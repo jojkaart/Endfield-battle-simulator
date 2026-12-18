@@ -3,7 +3,8 @@
 Only what's next, about one screen. Each step's leads, numbers and open
 questions: [roadmap-details.md](roadmap-details.md) (same order), which also
 holds the longer-term list. What's done: the [journal](journal.md). Every
-playable operator, weapon and gear set has a kit (batches 1–4,
+playable operator but Argent Flow (out 2026-12-16), weapon and gear set
+has a kit (batches 1–6,
 [kit-process.md](kit-process.md)); the October review is done but for items
 below ([review-2026-10.md](review-2026-10.md)).
 
@@ -355,6 +356,11 @@ only where it hides such a mechanism.
   543f's Nature chain fitting under `window-reaction` `press` (test 33);
   next a rule search for her team, 2ca3's overlapping ultimates, Liino's
   weapon layers on her Combustion ticks.
+- **Game 1.7.2 and Mimino** (2026-12-18, batch 6): the 2026-12-16 update
+  kept as 1.7.2, her kit, Star of Tomorrow, three development logs (her
+  bias −0.33%), examples/mimino-chen; next in-game tests 137–139, 4aa7's
+  combo after MOVE 2, and Argent Flow's kit (10 of 20 screened 1.7.2
+  exports had her).
 - **The owner's team's logs** (2026-11-28): Estella 6 fights, Akekuri 5 (four
   imports; a stage variant's rank, Akekuri's combo SP on its landings); next
   in-game test 112 (her flares at full SP), the towers 21–24 fights after a

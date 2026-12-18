@@ -18,9 +18,12 @@ enough to trust blindly (see Accuracy).
 
 ## Status (December 2026)
 
-In active development, data for game versions 1.6 and 1.7.
+In active development, data for game versions 1.6 and 1.7 (and 1.7.2,
+the 2026-12-16 update that added Mimino).
 
-- **Kits:** every playable operator (34, Kay included), weapon and gear set.
+- **Kits:** every playable operator (35, Kay and Mimino included), weapon
+  and gear set (Argent Flow, out since the 2026-12-16 update too, not
+  yet).
   Each kit is compiled from the game's own skill and buff data and then
   hand-checked.
 - **Engine:**
@@ -31,8 +34,9 @@ In active development, data for game versions 1.6 and 1.7.
     slow-downs and a kit's own hit-stops, enemy attacks and dodges, food.
   - Assumptions: mechanics the data and logs don't settle are named
     assumptions you can switch (`efsim assumptions`).
-- **Accuracy:** 129 ZMDLogs battle logs replay against the engine, 51 of
-  them from game 1.7 (two refreshes in December 2026, being debugged). The
+- **Accuracy:** 133 ZMDLogs battle logs replay against the engine, 55 of
+  them from game 1.7 (two refreshes in December 2026, being debugged, and
+  Mimino's first four). The
   current numbers are in [docs/accuracy.md](docs/accuracy.md) (Accuracy below),
   split into kit fights (the kits' own error) and stage fights (December
   2026: the hold-outs' kit fights 1.5% off on average, their stage fights
