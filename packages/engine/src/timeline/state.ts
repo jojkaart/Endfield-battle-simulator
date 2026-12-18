@@ -71,13 +71,14 @@ export interface ClockHold {
 /**
  * A damage-taken window timed from outside the fight (TimelineScenario.damageFactors): every damage the enemy takes
  * from frame `from` to before `to` is multiplied by `factor`, or by its element's in `byElement` (a break phase's,
- * Hard 11's Ether ×1). `why` names it in the modifier's source.
+ * Hard 11's Ether ×1; keyed by element name, a key the engine has no element of never read). `why` names it in the
+ * modifier's source.
  */
 export interface DamageFactor {
   readonly from: number;
   readonly to: number;
   readonly factor: number;
-  readonly byElement?: Readonly<Partial<Record<Element, number>>>;
+  readonly byElement?: Readonly<Record<string, number>>;
   readonly why?: string;
 }
 
