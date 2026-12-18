@@ -62,35 +62,40 @@ stew, 100's when (earlier: 18, 19, 101, 102 not testable by hand; 103,
 with the number and what you saw, in a line; the formats below are only
 suggestions.
 
-| # | test | needs | why only the game | reply, e.g. |
-|---|---|---|---|---|
-| 1 | [128](#test-128) a combo trigger in the cooldown's last seconds | Arclight (or Typhoeus) on a dummy | the log records no cooldowns or icons, and the presses disagree (87 against 47) | `128: icon at the cooldown's end` |
-| 2 | [131](#test-131) Typhoeus's aerial combo with a teammate's icon already up | Typhoeus and any combo teammate | the log records no icons, and her presses disagree with the queue (13 of 36) | `131: Typhoeus's aerial combo first` |
-| 3 | [134](#test-134) three icons at once after Kay's battle skill at three Naives: which fires first? | Kay, Liino and Arcane (the owner's team) | the log records no icons and no priority setting; the presses always put Liino first (19 of 19) | `134: Liino, then Kay, then Arcane; my priority: Liino first` |
-| 4 | [129](#test-129) Liino's combo in Cosmovoice | Liino and a teammate who makes reactions | the log records no icons; the presses say no (1 of 58 windows pressed, 12 passed over) | `129: stays dark` |
-| 5 | [106](#test-106) Yinglung's Edge after a pause; Final Stroke | Estella and Si with 3 pieces each | leaving combat and presses aren't logged; the buff isn't listed | `106: the phase change clears them; Final Stroke counts` |
-| 6 | [16](#test-16) a skill pressed during attack 5 | Si (or anyone) | presses aren't logged, and a dropped hit leaves no trace | `16: the Final Strike's number still appears / is gone` |
-| 7 | [97](#test-97) dive attacks | anyone | jumps and dashes aren't logged; players never dive | `97: ten dives 11 s; jump cuts a skill yes; no air dash` |
-| 8 | [108](#test-108) a dive on a Staggered enemy | anyone | no logged dive on a Staggered enemy | `108: a dive isn't the Finisher` |
-| 9 | [54](#test-54) dash cancels a skill | Laevatain; Gilberta or Si | dashes aren't logged | `54: dashes at once, extra hit gone; combo hit gone` |
-| 10 | [109](#test-109) Si's Haste without Initial Stroke | Si | the log records no Haste | `109: A no icon, B icon` |
-| 11 | [100](#test-100) what sets off Rhodagn's bar snapping back | anyone, vs Rhodagn | what he does isn't logged (the data: his phase-change move refills it) | `100: yes, at the model change` |
-| 12 | [98](#test-98) Bottled Milk's DEF on the stat panel | anyone | DEF changes no logged damage | `98: DEF 140 → 167` |
-| 13 | [111](#test-111) perfect dodges during Si's Amp | Si; a ZMDLogs upload | dodges aren't logged | `111: 4 perfect dodges, uploaded; 0, uploaded` |
-| 14 | [112](#test-112) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
-| 15 | [115](#test-115) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
-| 16 | [117](#test-117) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
-| 17 | [121](#test-121) Laevatain's attack after her combo | Laevatain; a ZMDLogs upload | dodges and jumps aren't logged | `121: uploaded, no dodges; 3 outside, 3 in Twilight` |
-| 18 | [122](#test-122) the Si boss's return: combo cooldowns | anyone, in the Si boss rush | the log records no cooldowns, and every stretch outlasts them | `122: the combo icons ready at once after the cutscene` |
-| 19 | [123](#test-123) a boss rush's starting SP | anyone, in any boss rush | the log records no SP | `123: three segments at the start` |
-| 20 | [130](#test-130) Laevatain's combo at 4 Melting Flame: Scorching Heart again? | Laevatain and a Heat teammate (Wulfgard) | the logs disagree (c83c restarts it, 458b doesn't); the stack isn't listed | `130: restarts in Twilight, not outside` |
-| 21 | [132](#test-132) Liino as a teammate: does she basic-attack on her own? | Liino, on a dummy | the logs show it rarely (50 steps in 610 s, none in 19 of 28 fights), not why | `132: never while idle / only while I attack / after her stance` |
-| 22 | [133](#test-133) a dash in the middle of a basic attack: which step comes next? | anyone (Si, Typhoeus or Laevatain best), on a dummy | dashes aren't logged; the logs repeat a step 110 times, not why | `133: early dash the same step, late dash the next, idle attack 1` |
-| 23 | [135](#test-135) Laevatain's Twilight: does the battle-skill icon turn back before her sword attacks end? | Laevatain, on a dummy, a stopwatch | the log lists neither Twilight nor the button; four logged plain battle skills come before enhanced attacks, seven enhanced ones come later than 15 s | `135: icon back at 15 s, sword attacks to 20 s` |
-| 24 | [136](#test-136) Rossi's sequence 2 with a teammate's icon already up | Rossi and any combo teammate | the log records no icons; 1 of 52 logged sequence-2 presses had an older icon up | `136: sequence 2 first` |
-| 25 | [137](#test-137) Mimino: does a combo set off an Armed DEF-Zone after MOVE 2? | Mimino and a Lift teammate (Chen Qianyu, Lifeng) | the log lists none of her buffs; one log (4aa7) shows it once, against the data | `137: no explosion` |
-| 26 | [138](#test-138) Mimino: one or two Vulnerable stacks from the Armed DEF-Zone's explosion? | Mimino, on a dummy | the log lists no stacks; the Crushes after explosions disagree (5 fit one, 2 read less) | `138: one stack` |
-| 27 | [139](#test-139) Mimino's DEF-Zones: does a teammate outside one get its Physical Amp? | Mimino and any teammate, on a dummy | the log records no positions; in her three logs every teammate's hit fits as inside | `139: only inside` |
+The rows' order is the rank, with no number of its own: a new test goes in
+as one added row at its place, and nothing else moves (round 70, the
+round-69-team-chains report point 4: a rank column made every two agents'
+inserts conflict on the whole table).
+
+| test | needs | why only the game | reply, e.g. |
+|---|---|---|---|
+| [128](#test-128) a combo trigger in the cooldown's last seconds | Arclight (or Typhoeus) on a dummy | the log records no cooldowns or icons, and the presses disagree (87 against 47) | `128: icon at the cooldown's end` |
+| [131](#test-131) Typhoeus's aerial combo with a teammate's icon already up | Typhoeus and any combo teammate | the log records no icons, and her presses disagree with the queue (13 of 36) | `131: Typhoeus's aerial combo first` |
+| [134](#test-134) three icons at once after Kay's battle skill at three Naives: which fires first? | Kay, Liino and Arcane (the owner's team) | the log records no icons and no priority setting; the presses always put Liino first (19 of 19) | `134: Liino, then Kay, then Arcane; my priority: Liino first` |
+| [129](#test-129) Liino's combo in Cosmovoice | Liino and a teammate who makes reactions | the log records no icons; the presses say no (1 of 58 windows pressed, 12 passed over) | `129: stays dark` |
+| [106](#test-106) Yinglung's Edge after a pause; Final Stroke | Estella and Si with 3 pieces each | leaving combat and presses aren't logged; the buff isn't listed | `106: the phase change clears them; Final Stroke counts` |
+| [16](#test-16) a skill pressed during attack 5 | Si (or anyone) | presses aren't logged, and a dropped hit leaves no trace | `16: the Final Strike's number still appears / is gone` |
+| [97](#test-97) dive attacks | anyone | jumps and dashes aren't logged; players never dive | `97: ten dives 11 s; jump cuts a skill yes; no air dash` |
+| [108](#test-108) a dive on a Staggered enemy | anyone | no logged dive on a Staggered enemy | `108: a dive isn't the Finisher` |
+| [54](#test-54) dash cancels a skill | Laevatain; Gilberta or Si | dashes aren't logged | `54: dashes at once, extra hit gone; combo hit gone` |
+| [109](#test-109) Si's Haste without Initial Stroke | Si | the log records no Haste | `109: A no icon, B icon` |
+| [100](#test-100) what sets off Rhodagn's bar snapping back | anyone, vs Rhodagn | what he does isn't logged (the data: his phase-change move refills it) | `100: yes, at the model change` |
+| [98](#test-98) Bottled Milk's DEF on the stat panel | anyone | DEF changes no logged damage | `98: DEF 140 → 167` |
+| [111](#test-111) perfect dodges during Si's Amp | Si; a ZMDLogs upload | dodges aren't logged | `111: 4 perfect dodges, uploaded; 0, uploaded` |
+| [112](#test-112) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
+| [115](#test-115) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
+| [117](#test-117) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
+| [121](#test-121) Laevatain's attack after her combo | Laevatain; a ZMDLogs upload | dodges and jumps aren't logged | `121: uploaded, no dodges; 3 outside, 3 in Twilight` |
+| [122](#test-122) the Si boss's return: combo cooldowns | anyone, in the Si boss rush | the log records no cooldowns, and every stretch outlasts them | `122: the combo icons ready at once after the cutscene` |
+| [123](#test-123) a boss rush's starting SP | anyone, in any boss rush | the log records no SP | `123: three segments at the start` |
+| [130](#test-130) Laevatain's combo at 4 Melting Flame: Scorching Heart again? | Laevatain and a Heat teammate (Wulfgard) | the logs disagree (c83c restarts it, 458b doesn't); the stack isn't listed | `130: restarts in Twilight, not outside` |
+| [132](#test-132) Liino as a teammate: does she basic-attack on her own? | Liino, on a dummy | the logs show it rarely (50 steps in 610 s, none in 19 of 28 fights), not why | `132: never while idle / only while I attack / after her stance` |
+| [133](#test-133) a dash in the middle of a basic attack: which step comes next? | anyone (Si, Typhoeus or Laevatain best), on a dummy | dashes aren't logged; the logs repeat a step 110 times, not why | `133: early dash the same step, late dash the next, idle attack 1` |
+| [135](#test-135) Laevatain's Twilight: does the battle-skill icon turn back before her sword attacks end? | Laevatain, on a dummy, a stopwatch | the log lists neither Twilight nor the button; four logged plain battle skills come before enhanced attacks, seven enhanced ones come later than 15 s | `135: icon back at 15 s, sword attacks to 20 s` |
+| [136](#test-136) Rossi's sequence 2 with a teammate's icon already up | Rossi and any combo teammate | the log records no icons; 1 of 52 logged sequence-2 presses had an older icon up | `136: sequence 2 first` |
+| [137](#test-137) Mimino: does a combo set off an Armed DEF-Zone after MOVE 2? | Mimino and a Lift teammate (Chen Qianyu, Lifeng) | the log lists none of her buffs; one log (4aa7) shows it once, against the data | `137: no explosion` |
+| [138](#test-138) Mimino: one or two Vulnerable stacks from the Armed DEF-Zone's explosion? | Mimino, on a dummy | the log lists no stacks; the Crushes after explosions disagree (5 fit one, 2 read less) | `138: one stack` |
+| [139](#test-139) Mimino's DEF-Zones: does a teammate outside one get its Physical Amp? | Mimino and any teammate, on a dummy | the log records no positions; in her three logs every teammate's hit fits as inside | `139: only inside` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.

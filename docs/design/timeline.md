@@ -505,6 +505,20 @@ own frame, and nothing is for what's detached from the start (`castBound`).
 Before, each of five lists had its own copy in each of these, and both
 time-stop bugs of 2026-10-24 were a list missing from one.
 
+**A jump and a buff that ends with its cast** (`ActiveBuff.endsWithCast`;
+casting.ts `takeJump`): one that would end inside the skipped frames ends
+at the jump; one that ends after them ends that many frames sooner
+(`expiresAt` less the jump's length), the length added to its `skipped`.
+buffs.ts `remainingOf` counts `skipped` as time the buff had left, so its
+`buffEnded` event's `remaining` (a trigger's `eventRemaining`) is what its
+own timer lost to the jumps and to a cut, in skill frames. Laevatain's
+`twilight_pause_cut` takes that much back from the +115 frames her
+ultimate's `pause_ult` gave Twilight, so Twilight is held for exactly the
+real frames the skill played: a jump inside the ultimate neither shortens
+nor lengthens the hold past the cast's own real length (round 70, the
+round-69-fire-chains report point 4: round 69 first suspected this for an
+early Twilight end at 8555 125.00 s; it isn't this).
+
 ## Order within a frame
 
 What's due at one frame runs in this order (`schedule.ts` `IN_FRAME`);

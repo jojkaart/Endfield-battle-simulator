@@ -21,10 +21,17 @@
 //     branch's own line are that branch's (round 60, the round-58-splitting-and-smoke report point 1: 23 subjects
 //     reworded by hand). Edit the draft; it is no outcome yet. A paperwork commit (one that changes only
 //     docs/for-the-lead/, the journal, the roadmap or docs/friction*/: isPaperwork) is left out of a point another
-//     commit names (round 64, the round-62-guards-paperwork report point 3); one of those and design docs alone, of a
-//     point a code commit names; a merge names no point (round 68, the round-66-paperwork report point 2). Ends on
+//     commit names (round 64, the round-62-guards-paperwork report point 3); a commit of docs alone (the journal,
+//     open-problems, a design doc: isDocsOnly), of a point a code commit names (round 70, the round-68-paperwork report
+//     point 1); a merge names no point (round 68, the round-66-paperwork report point 2). Ends on
 //     stderr with the drafts' tally by kind (outcomeTally: done, done in part, carried, to fill; round 68, the
 //     round-66-paperwork report point 4), and with --backlog first the From flags over every point of it (fromFlags).
+//   node scripts/friction.ts outcomes --apply <edited printout>
+//     appends each section of outcomes' printout, edited, to its report (appliedOutcomes; round 70, the
+//     round-68-paperwork report point 2: a scratch script per round did it), all or nothing: it refuses a path not
+//     under docs/friction/, a report that already has that round's outcome (run twice), "round 0" (no --round), and a
+//     point's line still a draft ("- n (title):" with nothing after). Prints the reports written and the edited
+//     text's tally. Run it after editing the drafts, before move-links and the git mv.
 //   node scripts/friction.ts summary <report.md…> --commits <base>..HEAD [--agents <branch>=<letter>,…] [--backlog <new backlog.md>] [--merge-tests "<text>"]
 //     the round summary's first draft (summaryDraft): "Reports read" from the reports given; every point as "the <slug>
 //     point n: <title>" under "Common causes", to group into causes (round 66, the round-64-paperwork report point 5);
@@ -35,12 +42,15 @@
 //     round-64-paperwork report point 1), and the lead's merge tests from --merge-tests (the brief's "n of n files, or
 //     not run"; without it the line is left out: round 68, the round-66-paperwork report point 3); with --backlog,
 //     the new backlog's "Task:" paragraph drafted, an agent a line (backlogTaskDraft; round 68, the round-66-paperwork
-//     report point 4), and "What's left": each of its points, with the From entries naming this round's reports.
+//     report point 4), and "What's left": each of its points, with the From entries naming this round's reports. A
+//     backlog whose Task line is still `carry --title`'s placeholder (TASK_PLACEHOLDER) gets the Task draft in its
+//     place, written to the file (round 70, the round-68-paperwork report point 3); the draft leaves out the
+//     branches' journal commits.
 //   node scripts/friction.ts move-links <report.md…> [--to <dir>]
 //     the relative links that moving the reports to <dir> (default docs/friction-done) breaks, each with the target
 //     that resolves after the move: run it before the git mv, and fix them in the move's commit (round 66, the
 //     round-64-paperwork report point 2: docs/roadmap.md links the open backlog, found by check-links after the move).
-//   node scripts/friction.ts carry <backlog.md> <n,…> [--start <k>] [--label "<this backlog's name>"]
+//   node scripts/friction.ts carry <backlog.md> <n,…> [--title "<new backlog's title>"] [--start <k>] [--label "<this backlog's name>"]
 //                                  [--from-add <n>="<file> point k (…)"]…
 //                                  [--lists [--park <n,…>] [--drop <words>]… [--close-part "<words>"="<sentence>"]…]
 //     the backlog's points n,… renumbered from k (default 1), each `**From:**` line extended with where it was
@@ -58,7 +68,10 @@
 //     new report brought back was removed by hand). --from-add <n>=<text> (repeatable) adds a source to the old point
 //     n's From line (a new report hit it again) before the label; --close-part "<words>"="<sentence>" appends the
 //     sentence ("Closed in part by <branch>, <commit>: …") to the accuracy entry whose first line holds the words
-//     (round 27, round 26's own report point 2: both were a scratch assembly script).
+//     (round 27, round 26's own report point 2: both were a scratch assembly script). --title "Backlog after
+//     improvement round <n> (<date>)" prints the new backlog's `# ` title and a Task placeholder line first, which
+//     `summary --backlog` replaces with its draft (round 70, the round-68-paperwork report point 3): redirect carry's
+//     stdout to the new backlog's file, then run outcomes and summary on it.
 //   node scripts/friction.ts check <report.md…>
 //     the numbered points without a `**Files:**` line (a backlog's: `**Needs:**`), which the lead splits a round by
 //     (round 13's own report point 1); exit 1 when any. tests/friction.test.ts runs it over docs/friction/.
@@ -83,11 +96,12 @@
 //     (round 64, the round-62-guards-paperwork report point 1: the paperwork agent's context ran out right before it,
 //     after a share of points two lighter); `--paperwork` is refused saying so.
 //
-// All print to stdout and write nothing. `<subcommand> --help` prints that subcommand's lines above (scripts/usage.ts
+// All print to stdout and write nothing, but `outcomes --apply` (the reports) and `summary --backlog` (the backlog's
+// Task placeholder). `<subcommand> --help` prints that subcommand's lines above (scripts/usage.ts
 // printSubcommandHelp; round 64, the round-62-guards-paperwork report point 5).
 
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -308,28 +322,32 @@ export function isPaperwork(c: { readonly files?: readonly string[] }): boolean 
   return c.files !== undefined && c.files.length > 0 && c.files.every((f) => PAPERWORK_PATH.test(f));
 }
 
-/** The design docs, which a branch's closing commit (the journal, the proposals) often touches too (round 68). */
-const DESIGN_PATH = /^docs\/design\//;
+/** Whether a path is the docs': under docs/, or a Markdown file at the root (README.md, CLAUDE.md). */
+function isDocsPath(f: string): boolean {
+  return /^docs\//.test(f) || /^[^/]+\.md$/.test(f);
+}
 
 /** A commit that changed a file outside the docs (docs/ and the root's Markdown files). */
 export function isCodeCommit(c: { readonly files?: readonly string[] }): boolean {
-  return c.files !== undefined && c.files.some((f) => !/^docs\//.test(f) && !/^[^/]+\.md$/.test(f));
+  return c.files !== undefined && c.files.some((f) => !isDocsPath(f));
 }
 
 /**
- * Whether a commit is docs beside a point's code (round 68, the round-66-paperwork report point 2: a branch's closing
- * commit, "the journal; CLAUDE.md proposals", also added a docs/design/rules.md section and was listed under the points
- * its message named): it changed files, each paperwork's (PAPERWORK_PATH) or a design doc.
+ * Whether a commit changed docs alone (isDocsPath), which beside a code commit naming the same point is paperwork:
+ * round 68, the round-66-paperwork report point 2 (a branch's closing commit, "the journal; CLAUDE.md proposals", also
+ * added a docs/design/rules.md section), and round 70, the round-68-paperwork report point 1 (9078f79, "the journal
+ * entry, open-problems' unaided numbers, CLAUDE.md proposals", changed docs/open-problems.md too: every round keeps it
+ * current, so each closing commit would be drafted under the points it names).
  */
-export function isDocsBeside(c: { readonly files?: readonly string[] }): boolean {
-  return c.files !== undefined && c.files.length > 0 && c.files.every((f) => PAPERWORK_PATH.test(f) || DESIGN_PATH.test(f));
+export function isDocsOnly(c: { readonly files?: readonly string[] }): boolean {
+  return c.files !== undefined && c.files.length > 0 && c.files.every(isDocsPath);
 }
 
 /**
  * Per point number, the commits (in order) whose messages name the report's point (reportMention), quotes aside
  * (unquoted); a paperwork commit (isPaperwork) is left out of a point another commit names (round 64), kept where it
- * is the point's only work (a process change in docs/friction/README.md); a commit of paperwork and design docs
- * (isDocsBeside) is left out of a point a code commit names (isCodeCommit), and a merge names no point: its body
+ * is the point's only work (a process change in docs/friction/README.md); a commit of docs alone (isDocsOnly: the
+ * journal, open-problems, a design doc) is left out of a point a code commit names (isCodeCommit), and a merge names no point: its body
  * quotes the merged branches' messages, whose commits are in the range themselves (round 68, the round-66-paperwork
  * report point 2: "Merge main into round 66 D" and D's closing commit were drafted as point 3's work).
  */
@@ -346,7 +364,7 @@ export function commitRowsNaming<C extends { readonly hash: string; readonly mes
     }
   }
   for (const [n, cs] of out) {
-    if (cs.some(isCodeCommit)) out.set(n, cs.filter((c) => !isDocsBeside(c)));
+    if (cs.some(isCodeCommit)) out.set(n, cs.filter((c) => !isDocsOnly(c)));
     else if (cs.some((c) => !isPaperwork(c))) out.set(n, cs.filter((c) => !isPaperwork(c)));
   }
   return out;
@@ -533,11 +551,14 @@ export function outcomeTally(drafts: readonly { readonly text: string; readonly 
 /**
  * The new backlog's "Task:" paragraph's first draft (round 68, the round-66-paperwork report point 4: written by hand
  * from the same rows as the summary): per agent (agentOrder), the subjects of its commits that name a point of the
- * reports (doneText), to shorten.
+ * reports (doneText), to shorten; a branch's journal commit (docs alone, a journal entry among them) is left out even
+ * where it is a point's only work (round 70, the round-68-paperwork report point 3: agent A's line was about 110 words
+ * of subjects, its journal commits among them).
  */
 export function backlogTaskDraft(reports: readonly { readonly name: string; readonly text: string }[], log: readonly CommitRow[]): string {
   const named = new Set<CommitRow>();
-  for (const r of reports) for (const cs of commitRowsNaming(r.name, log).values()) for (const c of cs) named.add(c);
+  const journal = (c: CommitRow) => isDocsOnly(c) && (c.files ?? []).some((f) => f.startsWith("docs/journal/"));
+  for (const r of reports) for (const cs of commitRowsNaming(r.name, log).values()) for (const c of cs) if (!journal(c)) named.add(c);
   const rows = log.filter((c) => named.has(c));
   const agents = [...new Set(rows.map((c) => c.agent))].sort(agentOrder);
   if (!agents.length) return "(no commit of the range names a point of these reports)";
@@ -585,6 +606,88 @@ export function summaryDraft(reports: readonly { readonly name: string; readonly
     }
   }
   return out.join("\n");
+}
+
+/**
+ * The new backlog's Task line `carry --title` prints under its title, which `summary --backlog` replaces with its draft
+ * (round 70, the round-68-paperwork report point 3: the paperwork wrote a placeholder file by hand so summary could
+ * read the backlog, then pasted the draft over it).
+ */
+export const TASK_PLACEHOLDER = "Task: (a placeholder: `node scripts/friction.ts summary … --backlog <this file>` replaces this line with its draft)";
+
+/** The head `carry --title` prints above the carried points: the backlog's title and the Task placeholder line. */
+export function backlogHead(title: string): string {
+  return `# ${title.replace(/^#+\s*/, "").trim()}\n\n${TASK_PLACEHOLDER}\n\n`;
+}
+
+/** The backlog's text with its TASK_PLACEHOLDER line replaced by the Task draft (backlogTaskDraft), or null where it has none. */
+export function withTaskDraft(backlog: string, draft: string): string | null {
+  const lines = backlog.split("\n");
+  const at = lines.indexOf(TASK_PLACEHOLDER);
+  if (at < 0) return null;
+  lines.splice(at, 1, "Task: (a draft from the round's commits, an agent a line: shorten it into the paragraph)", ...draft.split("\n"));
+  return lines.join("\n");
+}
+
+/** One report's part of an `outcomes` printout: the path line's report and its "## Outcome (round n)" section. */
+export interface OutcomeSection {
+  readonly path: string;
+  readonly section: string;
+}
+
+/** The sections of an `outcomes` printout (its format: a `<report path>:` line, a blank line, the section), in order. */
+export function outcomeSections(blob: string): OutcomeSection[] {
+  const out: { path: string; lines: string[] }[] = [];
+  for (const line of blob.split("\n")) {
+    const m = /^(\S.*\.md):$/.exec(line);
+    if (m) out.push({ path: m[1] as string, lines: [] });
+    else if (out.length) (out[out.length - 1] as { lines: string[] }).lines.push(line);
+    else if (line.trim()) throw new Error(`outcomes --apply: text before the first "<report path>:" line: ${line}`);
+  }
+  return out.map((s) => ({ path: s.path, section: s.lines.join("\n").trim() }));
+}
+
+/**
+ * What `outcomes --apply` writes (round 70, the round-68-paperwork report point 2: the edited sections were appended
+ * to ten reports by a scratch script): each section of the edited printout appended to its report, all or nothing.
+ * Refused, naming every problem: a report path not under docs/friction/ (`rel` gives the path from the repository's
+ * root), a path twice, a section without its "## Outcome (round n)" heading or of round 0 (no --round), a report that
+ * already has that round's outcome (an append run twice), and a point's line still a draft ("- n (title):" with
+ * nothing after, or "done (…):" without its how).
+ */
+export function appliedOutcomes(blob: string, read: (path: string) => string, rel: (path: string) => string): { readonly writes: readonly { readonly path: string; readonly text: string }[]; readonly tally: string } {
+  const sections = outcomeSections(blob);
+  if (!sections.length) throw new Error("outcomes --apply: no \"<report path>:\" line (the file is outcomes' printout, edited)");
+  const problems: string[] = [];
+  const writes: { path: string; text: string }[] = [];
+  const drafts: { text: string; skeleton: string }[] = [];
+  const seen = new Set<string>();
+  for (const s of sections) {
+    const r = rel(s.path);
+    if (!/^docs\/friction\/[^/]+\.md$/.test(r) || r === "docs/friction/README.md") problems.push(`${s.path}: not a report under docs/friction/`);
+    if (seen.has(r)) problems.push(`${s.path}: twice in the file`);
+    seen.add(r);
+    const round = /^## Outcome \(round (\d+)\)/.exec(s.section);
+    if (!round) {
+      problems.push(`${s.path}: its section doesn't start "## Outcome (round n)"`);
+      continue;
+    }
+    if (round[1] === "0") problems.push(`${s.path}: "Outcome (round 0)": outcomes ran without --round`);
+    const unfilled = s.section.split("\n").filter((l) => /^- \d+ \(/.test(l) && /:$/.test(l.trimEnd()));
+    for (const l of unfilled) problems.push(`${s.path}: a draft still to fill: ${l.trimEnd()}`);
+    let text: string;
+    try {
+      text = read(s.path);
+    } catch {
+      problems.push(`${s.path}: can't be read`);
+      continue;
+    }
+    if (text.split("\n").includes(`## Outcome (round ${round[1]})`)) problems.push(`${s.path}: already has "## Outcome (round ${round[1]})"`);
+    writes.push({ path: s.path, text: `${text.trimEnd()}\n\n${s.section}\n` });
+    drafts.push({ text, skeleton: s.section });
+  }
+  if (problems.length) throw new Error(`outcomes --apply wrote nothing:\n${problems.map((p) => `  ${p}`).join("\n")}`);
+  return { writes, tally: outcomeTally(drafts) };
 }
 
 /** A Markdown file's lines with fenced code blocks blanked and inline code cut (links there are no links). */
@@ -1040,9 +1143,19 @@ function main(argv: readonly string[]): number {
   const { values, positionals } = parseArgs({
     args: [...argv],
     allowPositionals: true,
-    options: { to: { type: "string" }, files: { type: "boolean" }, agents: { type: "string" }, split: { type: "string", multiple: true }, paperwork: { type: "string" }, commits: { type: "string" }, round: { type: "string" }, start: { type: "string" }, label: { type: "string" }, backlog: { type: "string" }, lists: { type: "boolean" }, park: { type: "string" }, drop: { type: "string", multiple: true }, unpark: { type: "string", multiple: true }, "from-add": { type: "string", multiple: true }, "close-part": { type: "string", multiple: true }, "merge-tests": { type: "string" } },
+    options: { apply: { type: "string" }, title: { type: "string" }, to: { type: "string" }, files: { type: "boolean" }, agents: { type: "string" }, split: { type: "string", multiple: true }, paperwork: { type: "string" }, commits: { type: "string" }, round: { type: "string" }, start: { type: "string" }, label: { type: "string" }, backlog: { type: "string" }, lists: { type: "boolean" }, park: { type: "string" }, drop: { type: "string", multiple: true }, unpark: { type: "string", multiple: true }, "from-add": { type: "string", multiple: true }, "close-part": { type: "string", multiple: true }, "merge-tests": { type: "string" } },
   });
   const [cmd, ...rest] = positionals;
+  if (cmd === "outcomes" && values.apply !== undefined) {
+    if (rest.length) throw new Error("outcomes --apply <edited file> takes no reports: the file names them");
+    const { writes, tally } = appliedOutcomes(readFileSync(values.apply, "utf8"), (f) => readFileSync(f, "utf8"), (f) => relative(ROOT, resolve(f)).split("\\").join("/"));
+    for (const w of writes) {
+      writeFileSync(w.path, w.text);
+      process.stdout.write(`appended its outcome: ${w.path}\n`);
+    }
+    process.stdout.write(`outcomes --apply: ${writes.length} report(s); ${tally}\n`);
+    return 0;
+  }
   if (cmd === "outcomes" && rest.length) {
     const round = Number(values.round ?? NaN);
     const backlog = values.backlog !== undefined ? readFileSync(values.backlog, "utf8") : undefined;
@@ -1070,6 +1183,14 @@ function main(argv: readonly string[]): number {
     const log = commitLog(values.commits, agents);
     const backlog = values.backlog !== undefined ? { name: values.backlog, text: readFileSync(values.backlog, "utf8") } : undefined;
     if (values["merge-tests"] === undefined) process.stderr.write("friction summary: no --merge-tests \"<n of n files, or not run>\" (the lead's npm run merge -- --tests result, from the brief): the draft leaves its line out\n");
+    // Round 70 (the round-68-paperwork report point 3): the Task placeholder `carry --title` printed gets the draft.
+    if (backlog) {
+      const filled = withTaskDraft(backlog.text, backlogTaskDraft(rest.map((f) => ({ name: f, text: readFileSync(f, "utf8") })), log));
+      if (filled !== null) {
+        writeFileSync(backlog.name, filled);
+        process.stderr.write(`friction summary: ${backlog.name}'s Task placeholder replaced by the draft (to shorten)\n`);
+      }
+    }
     process.stdout.write(`${summaryDraft(rest.map((f) => ({ name: f, text: readFileSync(f, "utf8") })), log, { agents, ...(backlog ? { backlog } : {}), ...(values["merge-tests"] !== undefined ? { mergeTests: values["merge-tests"] } : {}) })}\n`);
     return 0;
   }
@@ -1096,6 +1217,8 @@ function main(argv: readonly string[]): number {
       if (!Number.isInteger(Number(k))) throw new Error(`--from-add takes <point number>=<text> (got ${k})`);
       fromAdd.set(Number(k), [...(fromAdd.get(Number(k)) ?? []), t]);
     }
+    // Round 70 (the round-68-paperwork report point 3): the new backlog's title and Task placeholder (backlogHead).
+    if (values.title !== undefined) process.stdout.write(backlogHead(values.title));
     process.stdout.write(carry(text, wanted, Number(values.start ?? 1), values.label ?? basename(file), fromAdd));
     const flags = fromFlags(text, wanted);
     if (flags.length) process.stderr.write(`\nFrom lines to fix before outcomes reads them (round 62: a parenthesis is the part carried):\n${flags.map((f) => `  ${f}\n`).join("")}`);
@@ -1136,7 +1259,7 @@ function main(argv: readonly string[]): number {
     }
     return 0;
   }
-  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] [--commits <range> [--agents <branch>=<letter>,…]] | summary <report.md…> --commits <range> [--agents …] [--backlog <new backlog.md>] [--merge-tests <text>] | move-links <report.md…> [--to <dir>] | carry <backlog.md> <n,…> [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…> | size [<report.md…>] [--files] [--split <agent>=<report words>.<n>,…]…\n");
+  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] [--commits <range> [--agents <branch>=<letter>,…]] | outcomes --apply <edited printout> | summary <report.md…> --commits <range> [--agents …] [--backlog <new backlog.md>] [--merge-tests <text>] | move-links <report.md…> [--to <dir>] | carry <backlog.md> <n,…> [--title text] [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…> | size [<report.md…>] [--files] [--split <agent>=<report words>.<n>,…]…\n");
   return 2;
 }
 
