@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { agentMap, agentOrder, agentsOf, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, fromFlags, isCodeCommit, isPaperwork, mergeAgent, movedLinks, numberedParts, outcomeKind, outcomeTally, reportSlug, subjectOf, summaryDraft, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
+import { agentMap, agentOrder, agentsOf, appliedOutcomes, backlogHead, backlogTaskDraft, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, fromFlags, isCodeCommit, isDocsOnly, isPaperwork, mergeAgent, outcomeSections, TASK_PLACEHOLDER, withTaskDraft, movedLinks, numberedParts, outcomeKind, outcomeTally, reportSlug, subjectOf, summaryDraft, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
 
 const report = ["# A report (2026-11-23)", "", "Task: x.", "", "## 1. First thing.", "", "- **What happened:** a.", "- **From:** round 4.", "", "## 2. Second", "- **What happened:** b.", "", "## What worked well", "", "Fine."].join("\n");
 
@@ -137,6 +137,25 @@ describe("friction.ts outcomes --backlog (round 10's own report point 2)", () =>
     expect(isCodeCommit({ files: ["docs/design/rules.md", "scripts/bench.ts"] })).toBe(true);
   });
 
+  // Round 70 (the round-68-paperwork report point 1): 9078f79, a closing commit of the journal, the proposals and
+  // docs/open-problems.md, was drafted under four points a code commit named; it stays where it is a point's only work.
+  it("leaves out a docs-only commit (the journal and open-problems) beside a code commit naming the same point", () => {
+    const report = "docs/friction/2026-12-08-round-67-world-hold.md";
+    const log: CommitRow[] = [
+      { hash: "aaa0001", message: "unaided: x (the round-67-world-hold report point 1)", agent: "agent A", files: ["packages/logs/src/unaided.ts"] },
+      { hash: "9078f79", message: "Round 68 A: the journal entry, open-problems' unaided numbers, CLAUDE.md proposals (the round-67-world-hold report points 1 and 2)", agent: "agent A", files: ["docs/journal/2026-12-09-01-x.md", "docs/journal.md", "docs/for-the-lead/round-68-a.md", "docs/open-problems.md"] },
+    ];
+    expect([...commitRowsNaming(report, log)].map(([n, cs]) => [n, cs.map((c) => c.hash)])).toEqual([
+      [1, ["aaa0001"]],
+      [2, ["9078f79"]],
+    ]);
+    expect(isDocsOnly({ files: ["docs/open-problems.md", "CLAUDE.md"] })).toBe(true);
+    expect(isDocsOnly({ files: ["docs/open-problems.md", "scripts/x.ts"] })).toBe(false);
+    expect(isDocsOnly({ files: [] })).toBe(false);
+    // The backlog's Task draft leaves a journal commit out even where it is a point's only work.
+    expect(backlogTaskDraft([{ name: report, text: "## 1. One\n## 2. Two" }], log)).toBe("- agent A: unaided: x");
+  });
+
   it("names the agent whose merge brought each commit, the innermost merge first", () => {
     expect(mergeAgent("Merge round 59 A: cooldowns")).toBe("agent A");
     expect(mergeAgent("Merge branch 'worktree-agent-x' into claude/y", agentMap("worktree-agent-x=C"))).toBe("agent C");
@@ -204,6 +223,40 @@ describe("friction.ts summary's whole draft and move-links (round 66)", () => {
     expect(reportSlug("docs/friction/2026-12-02-round-29-friction.md")).toBe("round-29-friction");
     const msgs = [{ hash: "f1", message: "x (the round-64-paperwork report point 2)" }, { hash: "f2", message: "y (the round-64-paperwork-friction report points 3 and 4)" }];
     expect([...commitsNaming(report, msgs)]).toEqual([[2, ["f1"]], [3, ["f2"]], [4, ["f2"]]]);
+  });
+
+  // Round 70 (the round-68-paperwork report point 2): the edited sections were appended by a scratch script.
+  it("outcomes --apply appends each edited section to its report, all or nothing", () => {
+    const reports = new Map([
+      ["docs/friction/a.md", "# A\n\n## 1. One\n## 2. Two\n"],
+      ["docs/friction/b.md", "# B\n\n## 1. Uno\n\n## Outcome (round 69)\n\n- 1 (Uno): done (x): y\n"],
+    ]);
+    const read = (p: string) => {
+      const t = reports.get(p);
+      if (t === undefined) throw new Error("no such file");
+      return t;
+    };
+    const rel = (p: string) => p;
+    const blob = "docs/friction/a.md:\n\n## Outcome (round 70)\n\n- 1 (One): done (a1): x\n- 2 (Two): carried (b.md point 1)\n\ndocs/friction/b.md:\n\n## Outcome (round 70)\n\n- 1 (Uno): already so: z\n\n";
+    expect(outcomeSections(blob).map((s) => s.path)).toEqual(["docs/friction/a.md", "docs/friction/b.md"]);
+    const r = appliedOutcomes(blob, read, rel);
+    expect(r.writes.map((w) => w.path)).toEqual(["docs/friction/a.md", "docs/friction/b.md"]);
+    expect(r.writes[0]?.text).toBe("# A\n\n## 1. One\n## 2. Two\n\n## Outcome (round 70)\n\n- 1 (One): done (a1): x\n- 2 (Two): carried (b.md point 1)\n");
+    expect(r.tally).toMatch(/^3 point\(s\): 1 done, 0 done in part, 1 carried, 1 to fill/);
+    // An unfilled draft, a second append of the same round, a path outside docs/friction/: nothing written.
+    const bad = "docs/friction/a.md:\n\n## Outcome (round 70)\n\n- 1 (One): \n- 2 (Two): done (a2):\n\ndocs/friction/b.md:\n\n## Outcome (round 69)\n\n- 1 (Uno): x\n\ndocs/friction-done/c.md:\n\n## Outcome (round 70)\n";
+    expect(() => appliedOutcomes(bad, read, rel)).toThrow(/wrote nothing:\n {2}docs\/friction\/a\.md: a draft still to fill: - 1 \(One\):\n {2}docs\/friction\/a\.md: a draft still to fill: - 2 \(Two\): done \(a2\):\n {2}docs\/friction\/b\.md: already has "## Outcome \(round 69\)"\n {2}docs\/friction-done\/c\.md: not a report under docs\/friction\//);
+    expect(() => appliedOutcomes("docs/friction/a.md:\n\n## Outcome (round 0)\n\n- 1 (One): x\n- 2 (Two): y", read, rel)).toThrow(/round 0/);
+    expect(() => appliedOutcomes("nothing here", read, rel)).toThrow(/before the first/);
+  });
+
+  // Round 70 (the round-68-paperwork report point 3): the backlog had to exist before summary drafted its Task line.
+  it("carry --title's head carries a Task placeholder that summary's draft replaces", () => {
+    const head = backlogHead("Backlog after improvement round 70 (2026-12-18)");
+    expect(head).toBe(`# Backlog after improvement round 70 (2026-12-18)\n\n${TASK_PLACEHOLDER}\n\n`);
+    const filled = withTaskDraft(`${head}## Parked\n`, "- agent A: x\n- agent B: y");
+    expect(filled).toBe("# Backlog after improvement round 70 (2026-12-18)\n\nTask: (a draft from the round's commits, an agent a line: shorten it into the paragraph)\n- agent A: x\n- agent B: y\n\n## Parked\n");
+    expect(withTaskDraft(filled as string, "- agent A: x")).toBeNull();
   });
 
   it("names the links a move breaks: into a moved file, and a moved file's own link to one left behind", () => {

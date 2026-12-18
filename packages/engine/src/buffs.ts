@@ -310,7 +310,13 @@ export function recordedOf(buffs: readonly ActiveBuff[]): number | undefined {
   return buffs.some((b) => b.records) ? buffs.reduce((t, b) => t + (b.records?.total ?? 0), 0) : undefined;
 }
 
-/** Frames the longest of some buffs had left at a frame (0 for buffs without an end). */
+/**
+ * Frames the longest of some buffs had left at a frame (0 for buffs without an end), counting what its cast's jumps
+ * took from it (`skipped`: casting.ts takeJump moves an endsWithCast buff's expiry that much sooner) as time it had
+ * left: a `buffEnded` event's `remaining` is what its own timer lost to the jumps and a cut, so a trigger that gives
+ * back an unused pause by it (Laevatain's twilight_pause_cut) holds for the cast's real length (docs/design/timeline.md
+ * "A jump and a buff that ends with its cast"; round 70, the round-69-fire-chains report point 4).
+ */
 export function remainingOf(buffs: readonly ActiveBuff[], frame: number): number {
   let left = 0;
   for (const b of buffs) if (Number.isFinite(b.expiresAt)) left = Math.max(left, b.expiresAt - frame + (b.skipped ?? 0));
