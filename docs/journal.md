@@ -4,9 +4,44 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 369 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 370 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-18: Round 70 E: guard, lint-changed, registries, readings, kit tools
+
+Goal: agent E's twelve weighted points of friction round 70 (a restart from f8b1f3b; the first try was lost
+with a container change).
+
+Done:
+
+- **Stale commit messages** (the round-68-tests-reach report point 3, the round-68-unaided report point 4):
+  the guard had compared the message file with HEAD's message raw since round 18, and three stale commits
+  still went in. It now compares after git's own cleanup (bash-guard.ts cleanMessage), refuses a subject
+  one of the branch's last ten commits has, and a file written before HEAD was committed (HEAD not a
+  merge); `--amend` passes. Which of these the lost commits tripped can't be told (they were amended).
+- **One reading check** (the round-68-engine report point 2): assumptions.ts readingProblem; context.ts,
+  assume.ts, measure.ts and measure-worker.ts (agents B's and C's files, their call sites only) return or
+  throw its text with their own prefix. The worker feature-detects it for an older tree; WORKER_BLOB set,
+  no format bump.
+- **lint:changed** (the round-69-census report points 4 and 5): an engine timing change (timeline/,
+  assumptions.ts) plays `smoke --examples`; the pass record covers a TypeScript file restored to the merge
+  base's text, so a revert commits without `--no-verify`.
+- **Registries** (the round-68-unaided report points 1 and 8, the round-68-tests-reach report point 4): a
+  change to registry-checks.ts runs the tests that read its answers; engine-assumptions' list of a log
+  source's checks is arrayContaining; a test file with a `// scans:` header is judged by it alone, and
+  `// scans: none` declares one that lists folders and reads no tree; tests/log-clock-holds.test.ts
+  registers with a header, its REGISTRY_CHECKS entry gone.
+- **Kit tools** (the round-68-engine report point 3, the round-69-fire-chains report point 3):
+  kit-census's "Kit timers by clock" (kitTimers); `efsim kit`'s "swapped in by" line per ChangeSkillAction
+  (buffData.ts skillChanges: owner, slot, duration, lifeTimeType, the buff whose end finishes it).
+- **split-module.ts** (the round-68-measure-lock report point 3): localShadows, a checker over the file
+  alone, so a local named like a top-level declaration is no reference; 3.7 s for a measure.ts dry run.
+
+Problems: the clone was shallow (250 commits, its `.git/shallow` written the same day), so
+tests/lint-changed.test.ts's quick-way test, which reads commit d91f283, failed at the base and
+lint:changed with it; `git fetch --unshallow origin` fixed it for every worktree. Nothing moved a log:
+identity against f8b1f3b, and snapshots:update at the end.
 
 ## 2026-12-09: Round 70 agent D: tests' reach, runstate, the lock
 
@@ -416,39 +451,3 @@ vitest.shared.ts, so this branch itself reaches the pending logs' check once.
 
 **Problems:** the first version of the own-test budget let a changed script's slow test use up the budget of the
 quick named files; the own tests now run beside the budget.
-
-## 2026-12-09: Round 68 B: readings by value, a scenario's clock holds, test helpers, the data cache
-
-Friction round 68, agent B (base 72f4768): seven points of round 66's engine report and round 67's teammates and
-world-hold reports, all behaviour-preserving.
-
-- **Numeric readings** (the round-67-teammates report point 1): EngineAssumption.numeric `{unit, min, max, what}`;
-  assumptions.ts isReading checks a reading (createContext, the CLI's parseAssume), readingFrames gives the reader
-  the number on the reading engineReading returned (so tests/assumption-readers.test.ts still traces it).
-  teammate-pause (0–12 s) and teammate-start (0–10 s) take it: `--assume teammate-pause=5.2s` with no registry
-  edit. Every named teammate-pause reading parses to the frames it had, so no default moved. measure.ts and
-  measure-worker.ts (agent C's) still check named readings only: held back as
-  docs/tried/2026-12-09-numeric-readings-in-measure.diff.
-- **TimelineScenario.clockHolds** (the round-67-world-hold report point 2): `{frame, frames, clocks: "all" |
-  "world"}`, applied by advance.ts advanceHeld once an advance reaches a hold's frame (after what is due there,
-  before a press there), so earliestStart's look-ahead and the rule driver see it; wake.ts marks the next hold. A
-  scenario field, no state field (a state has applied every hold up to its frame), so no STATE_KEY rule. The test
-  checks it against the unaided run's manual pauseHold / holdWorld stepping. The unaided run's switch to it
-  (unaided.ts runHolds, stepTo) is agent A's, after this is on main: A's file was being rewritten beside me.
-- **Tests**: tests/helpers/state.ts cloneState (structuredClone loses a HitLog's prototype) and the landings'
-  readers re-exported; playRotation `{ teammates: "off" }` (kit-pogranichnik's Breach test reads its own hits);
-  tests/repair.test.ts builds its readings lines from the registry.
-- **The game-data cache** (the round-66-engine report point 3): cache.ts strips comments before its import scans; a
-  failed trace carries `untraced` (the file and import that ended it), is an input of its own, and the rebuild's
-  line names it.
-- **Views**: `zmdlogs gates --by skill` and `combo-order.ts --by skill` (gatesview.ts skillOrders: Typhoeus's
-  aerial combo 35 presses, 13 with an older icon up, her ground one 26 and 3, at the base's kept rows);
-  teammate-steps.ts `--rows` / `--from` (the tables again from a rows file, byte-identical to the run's).
-
-Decisions: the clock holds run in advance itself rather than as a scheduled item, so no Scheduled kind, IN_FRAME
-rank or key rule; the loop is named advanceHeld and the old loop keeps the name advanceFrom, which
-readingsites.ts's combustion-snapshot reader line names. A numeric reading's value goes through the existing
-readingOf / engineReading call and a pure conversion, so the reading-site scanner needed no change.
-
-Problems: the container restarted while the first measure (smoke, team-ab, identity, rule-runs) waited in the
-lock's queue; it was queued again.
