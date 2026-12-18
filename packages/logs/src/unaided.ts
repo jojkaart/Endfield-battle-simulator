@@ -24,7 +24,7 @@ import type { LogBuffReplay } from "./logcheck.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
-import { fixtureRevivals, fixtureStageSp, fixtureStartEnergy } from "./stage.ts";
+import { fixtureRevivals, fixtureStageSp, fixtureStartEnergy, stageDamageFactors } from "./stage.ts";
 import { loggedEnemyHp, withCastBeforeLog } from "./replayrun.ts";
 import { enemyAwaySpans, engineCheck, killGaps, KILL_EDGE_MS, landingCheckValue, openingAway } from "./enginecheck.ts";
 import { frameOf } from "./castassembly.ts";
@@ -271,7 +271,8 @@ export interface UnaidedGateCount {
  * The unaided simulation's scenario for a fixture (no rotation: unaidedRun presses step by step): the fixture's team and
  * enemy, the log's length, expected crits (rolled where a crit-triggered effect is in the team: simulationCritMode), teammates' own attacks, the stage's start energy and team SP, the enemy's
  * HP and the stretches it was away as the log shows them (the replay's readings: enemy-hp, enemy-away, kill-gaps,
- * fight-opening), a revival's refill at the log's life's end (stage.ts fixtureRevivals, as a simulation's enemy action).
+ * fight-opening), a revival's refill at the log's life's end (stage.ts fixtureRevivals, as a simulation's enemy action),
+ * the stage factors the log check reads at each logged hit as damage-taken windows (stage.ts stageDamageFactors).
  */
 export function unaidedScenario(data: GameData, fx: LogFixture, controlled: string | undefined, assume?: Readonly<Record<string, string>>): TimelineScenario {
   data = fixtureData(data, fx);
@@ -288,6 +289,9 @@ export function unaidedScenario(data: GameData, fx: LogFixture, controlled: stri
   const revivals = fixtureRevivals(data, fx);
   const sp = fixtureStageSp(data, fx);
   const energy = fixtureStartEnergy(data, fx);
+  // Round 70 (the round-69-census report point 2): the stage factors the log check reads at each logged hit, as the
+  // simulation's damage-taken windows (engine situation.ts scenarioFactorModifiers), so landedTotal carries them.
+  const factors = stageDamageFactors(fx);
   const scenario: TimelineScenario = {
     team: fx.team,
     target: { enemy: fx.enemy.id, level: fx.enemy.level },
@@ -300,6 +304,7 @@ export function unaidedScenario(data: GameData, fx: LogFixture, controlled: stri
     ...(revivals.length ? { enemyActions: [{ kind: "revival" as const, at: revivals.map((r) => frameOf(r.lifeEnd)) }] } : {}),
     ...(sp ? { stageSp: sp } : {}),
     ...(energy ? { startEnergy: energy } : {}),
+    ...(factors.length ? { damageFactors: factors } : {}),
   };
   // Rolled crits where a crit-triggered effect is in the team, as a search plays it (simulationCritMode: with expected crits
   // no hit counts as a crit, and MI Security's layers or Wolven Blood's never build), from the rules' first seed.

@@ -1,6 +1,6 @@
 // What kit predicates, values and damage see at a frame (Situation, damage options).
 
-import type { AttrType, SkillType } from "../attributes.ts";
+import { type AttrType, ELEMENTS, type SkillType } from "../attributes.ts";
 import type { Build } from "../build.ts";
 import { activeModifiers, decide, evalContext, type Situation, skillValue } from "../damage.ts";
 import { type Modifier, SNAPSHOT_ZONES, type Zone, zoneSum } from "../effects.ts";
@@ -81,9 +81,29 @@ export function damageOptions(ctx: TimelineContext, st: TimelineState, operator:
       ...statusModifiers(enemy, frame),
       // A boss's enrage shields (EnemyData.enrage) where the scenario casts it: every damage the enemy takes then.
       ...enrageModifiers(ctx, st, frame),
+      // A logged stage fight's damage-taken windows where the scenario gives them (a simulation of the log: unaided.ts).
+      ...scenarioFactorModifiers(ctx, frame),
       ...(snapshot ? [...buffs.filter((m) => !zones.has(m.zone)), ...snapshot.filter((m) => zones.has(m.zone))] : buffs),
     ],
   };
+}
+
+/**
+ * The scenario's damage-taken windows at a frame (TimelineScenario.damageFactors, round 70) as multiplicative
+ * modifiers: the window's `factor` on every element, or one modifier per element where it has `byElement` (an element
+ * at ×1 none). None outside every window or where the scenario gives none.
+ */
+export function scenarioFactorModifiers(ctx: TimelineContext, frame: number): Modifier[] {
+  const windows = ctx.scenario.damageFactors;
+  if (!windows?.length) return [];
+  const w = windows.find((x) => frame >= x.from && frame < x.to);
+  if (!w) return [];
+  const source = (factor: number) => `stage factor ×${factor}${w.why ? ` (${w.why})` : ""}`;
+  if (!w.byElement) return w.factor === 1 ? [] : [{ zone: "multiplicative", value: w.factor - 1, source: source(w.factor) }];
+  return ELEMENTS.flatMap((element) => {
+    const factor = w.byElement?.[element] ?? w.factor;
+    return factor === 1 ? [] : [{ zone: "multiplicative" as const, value: factor - 1, element, source: source(factor) }];
+  });
 }
 
 /**

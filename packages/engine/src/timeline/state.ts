@@ -68,6 +68,19 @@ export interface ClockHold {
   readonly clocks: "all" | "world";
 }
 
+/**
+ * A damage-taken window timed from outside the fight (TimelineScenario.damageFactors): every damage the enemy takes
+ * from frame `from` to before `to` is multiplied by `factor`, or by its element's in `byElement` (a break phase's,
+ * Hard 11's Ether ×1). `why` names it in the modifier's source.
+ */
+export interface DamageFactor {
+  readonly from: number;
+  readonly to: number;
+  readonly factor: number;
+  readonly byElement?: Readonly<Partial<Record<Element, number>>>;
+  readonly why?: string;
+}
+
 export interface TimelineScenario {
   readonly team: readonly Build[];
   readonly target: DamageTarget;
@@ -110,6 +123,16 @@ export interface TimelineScenario {
    * it; a scenario field, no state field: a state has applied every hold up to its frame. No example sets it.
    */
   readonly clockHolds?: readonly ClockHold[];
+  /**
+   * Damage-taken windows timed from outside the fight (round 70, the round-69-census report point 2): a simulation of a
+   * logged stage fight (packages/logs unaided.ts unaidedScenario, from the fixture's stage factor windows: stage.ts
+   * stageDamageFactors) takes the factors the log check reads at each logged hit (a shield phase's ×0.5, a break
+   * phase's ×0.1), as multiplicative modifiers on every damage the enemy takes in a window (situation.ts
+   * damageOptions), so its total stays landedTotal's. A scenario field, no state field: a landing's frame decides.
+   * The log check's replay never sets it (its stage factors are its own, enginecheck.ts stageModifiers), nor does an
+   * example. Absent: none.
+   */
+  readonly damageFactors?: readonly DamageFactor[];
   /**
    * A logged fight's crits (the log check's replay only; no scenario file sets it): a kit hit of `operator` with
    * `event` among its events landing at `frame` (±1) crits as the log says, whatever `options.crit` says, and its
