@@ -179,6 +179,8 @@ describe("premerge's preconditions (round 10: from premerge.sh)", () => {
     expect(all).toEqual(["the tree has uncommitted changes (M scripts/a.ts, ?? scratch/x): commit them first (premerge refuses a dirty tree)", expect.stringMatching(/^the branch changes code, kits or examples but adds no journal entry since its merge base with main: npm run journal:new/), "main has 2 commit(s) changing code …", "docs/for-the-lead/x.md no longer applies"]);
     // Round 70 (the round-68-unaided report point 2): a stale docs/journal.md, which premerge's first step refuses.
     expect(preflightProblems("main", { changed: [], stale: [], journalStale: true })).toEqual([expect.stringMatching(/^docs\/journal\.md or the journal's index is out of date .*: npm run journal, and commit$/)]);
+    // Round 70 (the round-68-friction-tools report point 2): an in-game test number both sides added.
+    expect(preflightProblems("main", { changed: [], stale: [], testClashes: [131] })).toEqual([expect.stringMatching(/^in-game test 131 is added both here and on main .*--renumber-test 131 <a free number>; inside the merge, add --side ours\|theirs$/)]);
   });
 
   it("runs the vitest steps under the shared lock as a child (a signal to premerge stops it and frees its ticket)", () => {

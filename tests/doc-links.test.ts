@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { addedLines, brokenLinks, danglingDocs, danglingNames, declaredNames, fixLinks, leadProposals, proposedLine, renumberTest, renumberTestLine, slug, staleCitations, writeProposals } from "../scripts/check-links.ts";
+import { addedLines, addedTexts, brokenLinks, danglingDocs, danglingNames, declaredNames, fixLinks, leadProposals, proposedLine, renumberTest, renumberTestLine, slug, staleCitations, testNumberClashes, writeProposals } from "../scripts/check-links.ts";
 
 describe("documentation links", () => {
   it("every relative link and anchor in the repository's Markdown resolves", () => {
@@ -195,5 +195,44 @@ describe("check-links --renumber-test", () => {
     expect(readFileSync(join(root, "docs", "new.md"), "utf8")).toBe("See test 132.\n");
     expect(out.filter((l) => l.startsWith("  docs/")).slice(-2)).toEqual([`  docs/in-game-tests.md:3: ${other}`, "  docs/open-problems.md:1: Typhoeus: in-game test 131."]);
     expect(() => renumberTest(132, 131, base, root)).toThrow(/docs\/in-game-tests.md:3 already has test 131/);
+  });
+
+  it("reads the line texts a diff adds", () => {
+    const diff = ["diff --git a/x.md b/x.md", "--- a/x.md", "+++ b/x.md", "@@ -3 +3,2 @@", "-a", "+b", "+c", "diff --git a/y.md b/y.md", "+++ /dev/null", "@@ -1 +0,0 @@", "-z"].join("\n");
+    expect([...addedTexts(diff)].map(([f, s]) => [f, [...s]])).toEqual([["x.md", ["b", "c"]]]);
+  });
+
+  // Round 70 (the round-68-friction-tools report point 2): the clash shows at the merge, as conflict regions.
+  it("names a clash before the merge, and renumbers one side's test inside the conflicted merge", () => {
+    const root = mkdtempSync(join(tmpdir(), "efsim-renumber-merge-"));
+    const git = (...args: string[]) => spawnSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], { cwd: root, encoding: "utf8" });
+    mkdirSync(join(root, "docs"));
+    const head = "# Tests\n\n| test | reply |\n|---|---|\n";
+    writeFileSync(join(root, "docs", "in-game-tests.md"), `${head}\n## Tests\n`);
+    git("init", "-q", "-b", "main");
+    git("add", ".");
+    git("commit", "-q", "-m", "base");
+    git("checkout", "-q", "-b", "agent");
+    writeFileSync(join(root, "docs", "in-game-tests.md"), `${head}| [131](#test-131) Liino | \`131: never\` |\n\n## Tests\n\n### <a id="test-131"></a>131. Liino (ready)\n`);
+    writeFileSync(join(root, "docs", "open-problems.md"), "Liino: [test 131](in-game-tests.md#test-131).\n");
+    git("add", ".");
+    git("commit", "-q", "-m", "agent's test 131");
+    git("checkout", "-q", "main");
+    writeFileSync(join(root, "docs", "in-game-tests.md"), `${head}| [131](#test-131) Typhoeus | \`131: first\` |\n\n## Tests\n\n### <a id="test-131"></a>131. Typhoeus (ready)\n`);
+    git("commit", "-q", "-am", "main's test 131");
+    git("checkout", "-q", "agent");
+    expect(testNumberClashes("HEAD", "main", root)).toEqual([131]);
+    expect(() => renumberTest(131, 132, undefined, root, "theirs")).toThrow(/--side goes with a merge in progress/);
+    expect(git("merge", "--no-stat", "-q", "main").status).not.toBe(0);
+    expect(() => renumberTest(131, 132, undefined, root)).toThrow(/a merge is in progress \(MERGE_HEAD\): add --side ours\|theirs/);
+    const out = renumberTest(131, 132, undefined, root, "ours");
+    expect(out[0]).toMatch(/^renumbered test 131 → 132 in 3 line\(s\) added by HEAD's side/);
+    const merged = readFileSync(join(root, "docs", "in-game-tests.md"), "utf8");
+    expect(merged).toContain("| [132](#test-132) Liino | `132: never` |");
+    expect(merged).toContain('### <a id="test-132"></a>132. Liino (ready)');
+    expect(merged).toContain("| [131](#test-131) Typhoeus | `131: first` |");
+    expect(merged).toContain('### <a id="test-131"></a>131. Typhoeus (ready)');
+    // open-problems.md merged cleanly: its line is the agent's, by text.
+    expect(readFileSync(join(root, "docs", "open-problems.md"), "utf8")).toBe("Liino: [test 132](in-game-tests.md#test-132).\n");
   });
 });

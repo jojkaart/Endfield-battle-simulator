@@ -1077,10 +1077,14 @@ The owner plays daily and may run simple in-game tests. Keep
 `#test-N`, never its heading's slug: `node scripts/check-links.ts
 --fix`) and tell the owner
 when a new test becomes ready. A round whose agents may add tests: the
-lead's brief gives each its next number ("B: 132"); a clash found at a
-merge: `node scripts/check-links.ts --renumber-test <old> <new>` on the
-branch (its heading, links and mentions in the lines it added; round
-68). Logs first: never ask the owner for
+lead's brief gives each its next number ("B: 132"); a clash (`node
+scripts/premerge.ts --preflight` names one: check-links.ts
+testNumberClashes): `node scripts/check-links.ts --renumber-test <old>
+<new>` on the branch (its heading, links and mentions in the lines it
+added; round 68), or inside the conflicted merge with `--side
+ours|theirs` (the lines whose text that side added; round 70). The
+queue table's rows have no rank number: the order is the rank, and a
+new test is one added row at its place (round 70). Logs first: never ask the owner for
 anything the logs can decide (timings, durations, paces, damage, listed
 buffs, Stagger bars); only what no log records (SP, energy, cooldowns,
 inputs, icons, the screen), after trying the logs. A log imported for any
@@ -1676,6 +1680,9 @@ may-touch line every brief pastes as it is; `--functions`: the functions;
 passes through, for an engine-record point, `kept[:<kind>]` those of a
 record kind measure keeps for a view, `ticket[:<field>]` the test
 lock's Ticket (the jobs whose runLockedAsync / holdLock calls make it),
+`type:<Name>` a sub-record other records hold (ChainStep: its
+declaration, its holders, every file naming it, where a field-by-field
+copy names its type; with its holder's `state:<field>`, round 70),
 a field's writers first (the brief pastes it, not the report's Files
 line; another shared record's brief names its writers by a grep, round
 68); `--files-line "<line>"`: a
@@ -1745,9 +1752,11 @@ writing its own journal entry (docs/friction/README.md step 5; round
 64: round 62's paperwork agent ran its context out right before it). A tooling round may add
 a snapshot key that only describes, when snapshots:update says "keys added
 only" and "No log's verdicts moved"; its summary names the keys. The new
-backlog: `node scripts/friction.ts carry <backlog> <n,…|none> --lists
-[--park <n,…>] [--unpark <words>]` (`--unpark`: a parked point a new report
-hits, its full text on stderr). A round's commit messages name the
+backlog: `node scripts/friction.ts carry <backlog> <n,…|none> --title
+"<its title>" --lists [--park <n,…>] [--unpark <words>]` into the new
+backlog's file (`--unpark`: a parked point a new report hits, its full
+text on stderr; `--title`: its title and a Task placeholder line, which
+`summary --backlog` replaces with its draft; round 70). A round's commit messages name the
 report's point by its slug ("the round-31-arcane report point 2", "round
 29's own report point 1"): `friction.ts outcomes … --commits
 <base>..HEAD` fills the outcomes' "done (<hashes>): <subjects>" from
@@ -1756,7 +1765,10 @@ them, each after the agent whose merge brought it (`--agents
 <base>..HEAD --agents … [--backlog <new backlog>]` drafts the whole
 round summary (the reports read, every point to group into causes,
 "What changed", a checks line per agent to fill from its hand-back's
-final checks, what's left): both drafts to edit; `friction.ts
+final checks, what's left): both drafts to edit (a commit of docs alone,
+a branch's journal commit, is left out of a point a code commit names;
+round 70), then `friction.ts outcomes --apply <the edited printout>`
+appends each section to its report, all or nothing (round 70); `friction.ts
 move-links <reports…>` names the links their move breaks (the roadmap's
 friction line), fixed in the move's commit. Every agent's hand-back
 ends with its final checks' line (docs/friction/README.md step 5).
