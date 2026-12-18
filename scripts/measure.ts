@@ -222,7 +222,9 @@
 //                       patch on its teams' fights), against the plain tree; with --split each part's runs on the
 //                       fights whose unaided run the whole change moved, against the side before it, even where no
 //                       verdict moved (round 70, the round-69-census report point 1, the round-69-team-chains report
-//                       point 1)
+//                       point 1). A run whose other answers are all kept queues as the unaided runs alone: a short
+//                       job labelled "measure.ts unaided", estimated from their work until that label has runs
+//                       (measureTicket, keptWork; round 70, the round-68-unaided report point 5)
 // The hold-outs a run moved also get the replay's decision lines counted by kind on both sides (packages/logs
 // decisionsview.ts: SKIP, TAILCUT, TAILKEPT, JUMPDROP, …), their net changes summed per direction: whether a replay
 // rule acted there, without a log, an operator or a skill named (round 18, the placement-cases report point 2). The
@@ -1388,10 +1390,20 @@ export const WITH_JOB_UNKNOWN_MIN = 10;
  * label naming them (its own history key), and, until that key has runs, its estimate measure's recorded median plus
  * each job's (lockqueue.ts commandMs, WITH_JOB_UNKNOWN_MIN for one never recorded), with the line saying so.
  */
-export function measureTicket(argv: readonly string[], history: readonly Past[]): { readonly kind: "short" | "job"; readonly label: string; readonly expected?: number; readonly lines: readonly string[] } {
+export function measureTicket(argv: readonly string[], history: readonly Past[], work?: KeptWork | null): { readonly kind: "short" | "job"; readonly label: string; readonly expected?: number; readonly lines: readonly string[] } {
   const label = measureLabel(argv);
   const extra = extraJobsOf(argv, "<out>");
-  if (!extra.length) return { kind: "short", label, lines: [] };
+  if (!extra.length) {
+    // Round 70 (the round-68-unaided report point 5: a 5 min unaided job waited 30 min behind measures' 8 min median):
+    // an --unaided run whose other answers are kept (the lead's round start keeps the base's) is the unaided runs
+    // alone, its estimate their work over the workers until its label ("unaided") has recorded runs: a quick short
+    // job (lockqueue.ts QUICK_MS) goes ahead of longer short ones.
+    if (work && work.unaidedLeft > 0 && work.left - work.unaidedLeft <= 0 && recordedMs(history, `short:${label}`) === undefined) {
+      const expected = Math.round(((work.unaidedLeft / Math.max(1, work.workers)) + 30) * 1000);
+      return { kind: "short", label, expected, lines: [`measure: only the unaided runs are left (${work.found} of ${work.jobs} answers kept): a short job expected ~${Math.max(1, Math.round(expected / 60_000))} min (their work, UNAIDED_COST_FACTOR × the logs' check costs, over ${work.workers} worker(s)) until "${label}" has recorded runs`] };
+    }
+    return { kind: "short", label, lines: [] };
+  }
   const own = recordedMs(history, `short:${label}`) ?? 8 * 60_000;
   const parts = extra.map((j) => ({ name: j.name, ms: commandMs(history, j.argv.join(" "))?.ms }));
   const expected = own + parts.reduce((s, p) => s + (p.ms ?? WITH_JOB_UNKNOWN_MIN * 60_000), 0);
@@ -1829,11 +1841,12 @@ export function enemyReach(diff: string): string[] {
 /**
  * A measure's job name in the test lock's history, by its shape (round 25: every measure shared one median, 4 to 22
  * min, so a variant run's wait estimate behind it was off by its size): `measure.ts` plus ` split`, ` variants`
- * (variants, patches of their own), ` some logs` (--logs, --with, --several-targets), ` hits` (each its own runs).
+ * (variants, patches of their own), ` some logs` (--logs, --with, --several-targets), ` hits`, ` unaided` (round 70:
+ * an unaided-only run is minutes; each its own runs).
  */
 export function measureLabel(argv: readonly string[]): string {
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  return ["measure.ts", ...(has("split") ? ["split"] : []), ...(has("variant") || has("variant-patch") || has("variants-read-by") ? ["variants"] : []), ...(has("logs") || has("with") || has("enemy") || has("several-targets") || has("variants-read-by") ? ["some logs"] : []), ...(has("hits") || has("explain-worse") ? ["hits"] : [])].join(" ");
+  return ["measure.ts", ...(has("split") ? ["split"] : []), ...(has("variant") || has("variant-patch") || has("variants-read-by") ? ["variants"] : []), ...(has("logs") || has("with") || has("enemy") || has("several-targets") || has("variants-read-by") ? ["some logs"] : []), ...(has("hits") || has("explain-worse") ? ["hits"] : []), ...(has("unaided") ? ["unaided"] : [])].join(" ");
 }
 
 /**
@@ -1887,6 +1900,32 @@ function cachePlan(argv: readonly string[]) {
  * most KEPT_MEASURE_SECONDS of work, runs at once.
  */
 export function keptMeasure(argv: readonly string[]): string | null {
+  const work = keptWork(argv);
+  if (!work || work.left > KEPT_MEASURE_SECONDS) return null;
+  return `${work.found} of its ${work.jobs} answers kept in the answer cache (this code, fixture and readings measured before), ~${Math.round(work.left)} s of work left (at most ${KEPT_MEASURE_SECONDS}: KEPT_MEASURE_SECONDS)`;
+}
+
+/**
+ * An unaided run's work against its log's check (UNAIDED_COST_FACTOR × the log's pending cost): the check's replay and
+ * the simulation (round 70: 94 one-target fights' runs about 3.5 to 5 min of workers against 208 s of checks).
+ */
+export const UNAIDED_COST_FACTOR = 2;
+
+/** What keptWork counts: the jobs, those kept, and the seconds of work left (one worker), the unaided runs' part apart. */
+export interface KeptWork {
+  readonly jobs: number;
+  readonly found: number;
+  readonly left: number;
+  readonly unaidedLeft: number;
+  readonly workers: number;
+}
+
+/**
+ * The answers a measure's run needs and those the answer cache keeps (keptMeasure's count, and measureTicket's for an
+ * unaided-only run), or null where the run's work isn't known at queue time (a variant, patch, --set, split, --changed,
+ * --live, --with, --enemy, --fresh, a --with-* job; --hits without --base; a moved entry not kept under --hits).
+ */
+export function keptWork(argv: readonly string[]): KeptWork | null {
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
   if (["variant", "variant-patch", "variants-read-by", "patch", "set", "split", "changed", "live", "with", "enemy", "fresh", "with-smoke", "with-named-tests", "with-team-ab", "with-team-ab-variant", "with-identity", "with-rule-runs"].some(has)) return null;
   const plan = cachePlan(argv);
@@ -1895,21 +1934,26 @@ export function keptMeasure(argv: readonly string[]): string | null {
   if (values.hits && baseCache === undefined) return null;
   const cost = costs(ROOT, keys);
   let left = 0;
+  let unaidedLeft = 0;
   let jobs = 0;
   let found = 0;
-  const look = (cache: AnswerCache, list: readonly MeasureJob[], factor = 1) => {
+  const look = (cache: AnswerCache, list: readonly MeasureJob[], factor = 1, unaided = false) => {
     for (const j of list) {
       jobs++;
       if (cache.has(j)) found++;
-      else left += (cost.get(j.key) ?? 5) * factor;
+      else {
+        const s = (cost.get(j.key) ?? 5) * factor;
+        left += s;
+        if (unaided) unaidedLeft += s;
+      }
     }
   };
   look(codeCache, entries);
   if (baseCache) look(baseCache, entries);
   if (values.unaided) {
     const dev = keys.filter((k) => !isHoldout(k)).map((k) => unaidedJob(k));
-    look(codeCache, dev);
-    if (baseCache) look(baseCache, dev);
+    look(codeCache, dev, UNAIDED_COST_FACTOR, true);
+    if (baseCache) look(baseCache, dev, UNAIDED_COST_FACTOR, true);
   }
   if (values.negative) look(codeCache, keys.filter((k) => !k.includes("/")).map((key): MeasureJob => ({ key, what: "negative", factors: NEGATIVE_FACTORS })), NEGATIVE_FACTORS.length);
   if (values.hits && baseCache) {
@@ -1919,8 +1963,7 @@ export function keptMeasure(argv: readonly string[]): string | null {
     look(codeCache, moved);
     look(baseCache, moved);
   }
-  if (left > KEPT_MEASURE_SECONDS) return null;
-  return `${found} of its ${jobs} answers kept in the answer cache (this code, fixture and readings measured before), ~${Math.round(left)} s of work left (at most ${KEPT_MEASURE_SECONDS}: KEPT_MEASURE_SECONDS)`;
+  return { jobs, found, left, unaidedLeft, workers: Number(values.workers) };
 }
 
 /**
@@ -4133,6 +4176,18 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         process.stderr.write(`measure: the queue's peer measures weren't checked (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
       }
     }
+    // The answers kept and the work left (keptWork), once: measureTicket's unaided-only estimate reads it too.
+    let work: KeptWork | null | undefined;
+    const keptWorkOrNull = (a: readonly string[]): KeptWork | null => {
+      if (work === undefined) {
+        try {
+          work = keptWork(a);
+        } catch {
+          work = null;
+        }
+      }
+      return work;
+    };
     let kept: string | null = null;
     try {
       kept = smallMeasure(args) ? null : keptMeasure(args);
@@ -4146,7 +4201,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     } else {
       // A long queue: the narrower form said while waiting is still a choice (narrowerLines).
       try {
-        const ticket = measureTicket(args, lockHistory());
+        const ticket = measureTicket(args, lockHistory(), keptWorkOrNull(args));
         for (const l of ticket.lines) process.stderr.write(l + "\n");
         const est = queueEstimate(ticket.kind, ticket.label, Date.now(), ticket.expected);
         // The variants' routes as the run will decide them (variantRoutes), for the estimates' lines.
@@ -4184,7 +4239,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
     const queued = [process.execPath, fileURLToPath(import.meta.url), ...args];
     const sha = (ref: string) => spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" }).stdout?.trim() || null;
-    const ticket = measureTicket(args, lockHistory());
+    const ticket = measureTicket(args, lockHistory(), small ? null : keptWorkOrNull(args));
     void runLockedAsync(queued, { kind: ticket.kind, who: "measure", done: "measure", label: ticket.label, ...(ticket.expected !== undefined ? { expected: ticket.expected } : {}), answers: ownTicketAnswers(queued.join(" "), sha) }).then((c) => (process.exitCode = c));
   } else {
     startRun("measure", argv.join(" "));

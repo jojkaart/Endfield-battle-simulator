@@ -302,6 +302,19 @@ describe("measure's job name in the test lock's history", () => {
     expect(measureLabel(["--variant-patch", "x.diff", "--hits"])).toBe("measure.ts variants hits");
     expect(measureLabel(["--with", "Si"])).toBe("measure.ts some logs");
     expect(measureLabel(["--split", "files"])).toBe("measure.ts split");
+    expect(measureLabel(["--base", "HEAD", "--unaided"])).toBe("measure.ts unaided");
+  });
+
+  // Round 70 (the round-68-unaided report point 5): an --unaided run whose other answers are kept is a short job
+  // estimated from its unaided work until its label has runs; anything else left keeps measure's own estimate.
+  it("estimates an unaided-only run from its work until its label has recorded runs", () => {
+    const work = { jobs: 400, found: 212, left: 240, unaidedLeft: 240, workers: 3 };
+    const t = measureTicket(["--base", "HEAD", "--unaided"], [], work);
+    expect(t).toMatchObject({ kind: "short", label: "measure.ts unaided", expected: (80 + 30) * 1000 });
+    expect(t.lines[0]).toMatch(/only the unaided runs are left \(212 of 400 answers kept\): a short job expected ~2 min/);
+    expect(measureTicket(["--unaided"], [{ key: "short:measure.ts unaided", ms: 4 * 60_000 }], work)).toEqual({ kind: "short", label: "measure.ts unaided", lines: [] });
+    expect(measureTicket(["--unaided"], [], { ...work, left: 300 })).toEqual({ kind: "short", label: "measure.ts unaided", lines: [] });
+    expect(measureTicket(["--unaided"], [], null)).toEqual({ kind: "short", label: "measure.ts unaided", lines: [] });
   });
 });
 
