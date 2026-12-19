@@ -100,3 +100,9 @@ rules in turn until they settle), run on the owner's two teams. Branch
   loop's tie rule for free.
 - `node scripts/runstate.ts wait` in the foreground made the long queued
   runs easy to follow from a sub-agent.
+
+## Outcome (round 72)
+
+- 1 (A new play option had to be threaded through every search by hand): done (dedb608d): agent C: the searches' play options are one record (PlayOptions, playOptionsOf), so a new option is one field.
+- 2 (A short CPU job waits an hour behind premerges): done (b438186d): agent B: with-lock runs a job of several threads expected under 10 min in the side lane. One theme with the round-71-rossi-combo-ultimate point 1.
+- 3 (No view gives a logged press's earliest possible start by gate): done (5edcd767): agent D: `zmdlogs gates --earliest` gives each logged press's earliest possible start and the gate before it.

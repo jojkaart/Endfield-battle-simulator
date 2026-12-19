@@ -143,3 +143,11 @@ end (agents A, B and D).
 - The lead's round-start `measure --unaided` at the base gave every
   "before" number (the `--replay` check over all fights, the costs) from
   the answer cache, no lock.
+
+## Outcome (round 72)
+
+- 1 (verify-at can't show a new test failing at the base when the test needs a helper it adds): done (6e9a7c55): agent B: `verify-at --test --with-helpers` runs the test with the branch's tests/ helpers at the base. The base's copy can ignore an option the branch added (docs/friction/2026-12-19-round-72-lock-queue.md point 2).
+- 2 (lint:changed fails a named test file under load that passes alone, and the commit guard then refuses the commit): done (4c8ef040, a5feee54): agent A: lint:changed re-runs a timeout-only test file alone, a pass there a pass (one theme with the round-71-guard-registries point 1).
+- 3 (A tooling round's invariant test found a live engine bug, and there was no place to record it): done (b57aa908, 7924ffcd): agent D: docs/open-problems.md has a standing "Known model errors" section, the tests pinning one cite it, check-links checks the names, and a tests/ change runs the engine-assumptions test's scan of them.
+- 4 (Where every kept answer's `seconds` comes from is written nowhere a reader of the answers looks): done (836013c0): agent B: measure-jobs' KeptAnswer is the posted shape, with the worker's seconds documented on it.
+- 5 (A point that edits a function another agent of the round is moving comes back as a merge conflict): done (6b469e8e): agent B: `runstate --touching <file>:<name>` names each other branch that moved, deleted or edited a declaration, and main's move of it.

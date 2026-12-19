@@ -110,3 +110,10 @@ scripts/measure-queue.ts. Branch: this worktree's, based on d7384bdd.
   said all six CLAUDE.md blocks apply.
 - Premerge's reuse ran 37 of 367 test files on the second run, so the
   rerun after a one-line test fix cost about 2.5 minutes of work.
+
+## Outcome (round 72)
+
+- 1 (A test pinning the split's source file by path failed only at premerge): done (1b751fe7): agent A: split-module and lint:changed name the tests quoting a moved source's path.
+- 2 (split-module made an import cycle with a top-level-await entry, which deadlocked): done (b1acde35): agent A: split-module warns of a top-level await in a source that a new file imports back.
+- 3 (snapshots:update hands each queue-time decision to its run under the lock through its own environment variable): done (61b3d8d7): agent B: snapshots:update hands its run under the lock one queue-time record.
+- 4 (A wait's progress line said "~1 min more" for 40 minutes): done (fcd9cf3e): agent B: `runstate wait` gives no estimate behind an overdue holder.

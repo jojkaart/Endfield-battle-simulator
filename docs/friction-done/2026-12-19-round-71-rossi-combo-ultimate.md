@@ -157,3 +157,11 @@ worktree-agent-a74a515a4c6edfee0, base d7384bdd.
   named every place a new reading has to appear.
 - `node scripts/runstate.ts wait … --limit 9.5` made waiting on queued jobs
   safe from a sub-agent.
+
+## Outcome (round 72)
+
+- 1 (Rules runs of two minutes waited over an hour in the main lane): done (b438186d): agent B: with-lock runs a job of several threads expected under 10 min in the side lane (one theme with the round-71-player-model point 2).
+- 2 (No view answers "what does an operator press during her own ultimate"): done (0eeadc46): agent D: scripts/probes/timing/own-channel.ts lists what an operator presses during her own ultimate.
+- 3 (checkRuleRun's cutsOwnUltimate judged a buff by its flag, not by what it could still reach): done (3fbe6297): agent C: checkRuleRun judges a modifier-only buff's cut by its effect.
+- 4 (Whether a rule's cue is on screen is in the kit file, not in the rules tools): done (17b51b03): agent C: the rules tools say how a cue's visible state shows on screen.
+- 5 (`efsim rules` prints no ± for a list's own objective): done (362019db): agent C: `efsim rules`' table gives each list's objective ± its standard error.
