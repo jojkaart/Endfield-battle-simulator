@@ -3,14 +3,40 @@
 // <diff> | --against-edits <file>`), per fight the error before → after, per operator its mean, median and mean |·|
 // before → after, the presses held and dropped by gate on each side, and the presses whose start or gate moved. Round
 // 69 B judged five combo-queue variants this way by hand: two text dumps of about 150 lines a side compared by eye.
-// UnaidedAb is the record a measure of the same pair prints too (measure --unaided per variant, agent C's half).
-// Development fights only: the unaided run reads no hold-out.
+//
+// UnaidedAb is the one pairing of two sides' unaided runs (round 71, the backlog-after-round-70 point 3: round 70 had
+// built it twice, here and as measuredrecords.ts compareUnaided, and `--against <ref>` a third time in
+// unaidedlocks.ts): the view's `--against…` (unaidedAbLines), its `--against <ref>` (unaidedlocks.ts
+// unaidedAgainstLines, with the lock holds beside) and measure's `--unaided` per --base, --variant and --split part
+// (unaidedComparisonLines, through measuredrecords.ts compareUnaided: measure's kept runs by file) all read it, so a
+// new column is one field here. Development fights only: the unaided run reads no hold-out.
 
 import type { GameData } from "@efsim/engine";
 import { FPS } from "@efsim/engine";
-import { gateCounts, unaidedOperatorRows, unaidedPct, UNAIDED_GATES, type UnaidedGate, type UnaidedGateCount, type UnaidedPress, type UnaidedRun } from "./unaided.ts";
+import { gateCounts, unaidedPct, UNAIDED_GATES, type UnaidedGate, type UnaidedGateCount, type UnaidedPress, type UnaidedRun } from "./unaided.ts";
 
-/** One fight's error on each side (simulated ÷ logged − 1, %; null: no logged damage or the fight on one side only). */
+/** What a pairing reads of a fight's unaided run: its totals, team and (for the gates, combos and moved presses) its presses, where kept. */
+export type UnaidedCompared = Pick<UnaidedRun, "several" | "simulated" | "logged" | "team"> & { readonly presses?: UnaidedRun["presses"] };
+
+/** The combos a gate held (started late) or dropped. */
+export interface UnaidedComboCount {
+  readonly held: number;
+  readonly dropped: number;
+}
+
+/** The combos a gate held or dropped among presses (UnaidedPress: a combo with its gate set, started late or never). */
+export function unaidedComboCount(presses: UnaidedRun["presses"]): UnaidedComboCount {
+  let held = 0;
+  let dropped = 0;
+  for (const p of presses) {
+    if (p.kind !== "combo" || !p.gate) continue;
+    if (p.start === null) dropped++;
+    else if (p.own > 0) held++;
+  }
+  return { held, dropped };
+}
+
+/** One fight's error on each side (simulated ÷ logged − 1, %; null: no logged damage or the fight on one side only), `log` its key (a run's log id, or measure's fixture file). */
 export interface UnaidedAbFight {
   readonly log: string;
   readonly several: boolean;
@@ -69,10 +95,36 @@ export interface UnaidedAb {
   /** Per gate over every press of the fights against one target, each side's. */
   readonly gates: { readonly before: Record<UnaidedGate, UnaidedGateCount>; readonly after: Record<UnaidedGate, UnaidedGateCount> };
   readonly presses: readonly UnaidedAbPress[];
+  /** The combos a gate held or dropped over every fight both sides have, where every one of them carries its presses on both sides. */
+  readonly combos?: { readonly before: UnaidedComboCount; readonly after: UnaidedComboCount };
 }
 
-const stats = (r: { fights: number; mean: number; median: number; meanAbs: number }): UnaidedAbStats => ({ fights: r.fights, mean: r.mean, median: r.median, meanAbs: r.meanAbs });
-const err = (r: UnaidedRun | undefined) => (r ? unaidedPct(r.simulated.total, r.logged.total) : null);
+const err = (r: UnaidedCompared | undefined) => (r ? unaidedPct(r.simulated.total, r.logged.total) : null);
+
+/**
+ * Each operator's error over the fights against one target, per fight simulated ÷ logged − 1 of its own damage: its
+ * fights, mean, median and mean |·| (unaided.ts unaidedOperatorRows' numbers and order, the largest |mean| first, from
+ * the totals alone, so measure's kept runs without presses pair too).
+ */
+function operatorStats(runs: Iterable<UnaidedCompared>): Map<string, UnaidedAbStats> {
+  const by = new Map<string, number[]>();
+  for (const r of runs) {
+    if (r.several) continue;
+    for (const op of r.team) {
+      const e = unaidedPct(r.simulated.perOperator[op] ?? 0, r.logged.perOperator[op] ?? 0);
+      if (e !== null) by.set(op, [...(by.get(op) ?? []), e]);
+    }
+  }
+  const rows = [...by].map(([op, errs]): [string, UnaidedAbStats] => {
+    const sorted = [...errs].sort((a, b) => a - b);
+    const mean = errs.reduce((a, b) => a + b, 0) / errs.length;
+    return [op, { fights: errs.length, mean, median: sorted[Math.floor((sorted.length - 1) / 2)] as number, meanAbs: errs.reduce((a, b) => a + Math.abs(b), 0) / errs.length }];
+  });
+  return new Map(rows.sort((a, b) => Math.abs(b[1].mean) - Math.abs(a[1].mean)));
+}
+
+/** A side as runs by key: a list of runs by their log id, a map as it is (measure's kept runs by fixture file). */
+const byKey = (side: readonly UnaidedRun[] | ReadonlyMap<string, UnaidedCompared>): ReadonlyMap<string, UnaidedCompared> => (Array.isArray(side) ? new Map((side as readonly UnaidedRun[]).map((r) => [r.log, r])) : (side as ReadonlyMap<string, UnaidedCompared>));
 const side = (p: UnaidedPress): UnaidedAbSide => ({ start: p.start, own: p.own, ...(p.gate ? { gate: p.gate } : {}), ...(p.words ? { words: p.words } : {}) });
 
 /** Each press keyed by operator, skill, logged frame and its place among presses of that key. */
@@ -95,26 +147,32 @@ function moved(a: UnaidedPress | undefined, b: UnaidedPress | undefined): Unaide
   return a.start !== b.start ? "start" : null;
 }
 
-/** The plain runs (`before`) and the variant's (`after`) paired by fight (UnaidedAb); a fight on one side only counts in neither mean. */
-export function unaidedAb(against: string, before: readonly UnaidedRun[], after: readonly UnaidedRun[]): UnaidedAb {
-  const afterOf = new Map(after.map((r) => [r.log, r]));
-  const beforeOf = new Map(before.map((r) => [r.log, r]));
-  const logs = [...new Set([...before.map((r) => r.log), ...after.map((r) => r.log)])];
-  const fights = logs.map((log): UnaidedAbFight => ({ log, several: (beforeOf.get(log) ?? afterOf.get(log))?.several === true, before: err(beforeOf.get(log)), after: err(afterOf.get(log)) }));
+/**
+ * Two sides' unaided runs paired by fight (UnaidedAb): `before` the plain or older side, `after` the variant or newer
+ * one, each a list of runs (by their log id) or measure's kept runs by fixture file; a fight on one side only counts in
+ * neither mean, nor does a several-targets fight (its totals aren't comparable).
+ */
+export function unaidedAb(against: string, beforeSide: readonly UnaidedRun[] | ReadonlyMap<string, UnaidedCompared>, afterSide: readonly UnaidedRun[] | ReadonlyMap<string, UnaidedCompared>): UnaidedAb {
+  const [beforeOf, afterOf] = [byKey(beforeSide), byKey(afterSide)];
+  const logs = [...new Set([...beforeOf.keys(), ...afterOf.keys()])];
+  const fights = logs.map((log): UnaidedAbFight => ({ log, several: beforeOf.get(log)?.several === true || afterOf.get(log)?.several === true, before: err(beforeOf.get(log)), after: err(afterOf.get(log)) }));
   const both = fights.filter((f): f is UnaidedAbFight & { before: number; after: number } => !f.several && f.before !== null && f.after !== null);
   const avg = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const paired = new Set(both.map((f) => f.log));
-  const [b, a] = [before.filter((r) => paired.has(r.log)), after.filter((r) => paired.has(r.log))];
-  const rowsB = new Map(unaidedOperatorRows(b).map((r) => [r.operator, r]));
-  const rowsA = new Map(unaidedOperatorRows(a).map((r) => [r.operator, r]));
-  const operators = [...new Set([...rowsB.keys(), ...rowsA.keys()])].map((operator): UnaidedAbOperator => {
-    const [x, y] = [rowsB.get(operator), rowsA.get(operator)];
-    return { operator, before: x ? stats(x) : null, after: y ? stats(y) : null };
-  });
+  const [b, a] = [[...beforeOf].filter(([k]) => paired.has(k)).map(([, r]) => r), [...afterOf].filter(([k]) => paired.has(k)).map(([, r]) => r)];
+  const [rowsB, rowsA] = [operatorStats(b), operatorStats(a)];
+  const operators = [...new Set([...rowsB.keys(), ...rowsA.keys()])].map((operator): UnaidedAbOperator => ({ operator, before: rowsB.get(operator) ?? null, after: rowsA.get(operator) ?? null }));
   operators.sort((p, q) => Math.abs((q.after?.mean ?? 0) - (q.before?.mean ?? 0)) - Math.abs((p.after?.mean ?? 0) - (p.before?.mean ?? 0)));
+  // The combos over every fight both sides have, several-targets ones too, where each carries its presses.
+  const common = logs.filter((k) => beforeOf.has(k) && afterOf.has(k));
+  const withPresses = common.length > 0 && common.every((k) => beforeOf.get(k)?.presses && afterOf.get(k)?.presses);
+  const comboSum = (of: ReadonlyMap<string, UnaidedCompared>) => common.map((k) => unaidedComboCount(of.get(k)?.presses ?? [])).reduce((x, y) => ({ held: x.held + y.held, dropped: x.dropped + y.dropped }), { held: 0, dropped: 0 });
   const presses: UnaidedAbPress[] = [];
   for (const log of logs) {
-    const [pb, pa] = [pressKeys(beforeOf.get(log)?.presses ?? []), pressKeys(afterOf.get(log)?.presses ?? [])];
+    // A run kept without its presses (a pairing of totals alone) moves none.
+    const [rb, ra] = [beforeOf.get(log), afterOf.get(log)];
+    if ((rb && !rb.presses) || (ra && !ra.presses)) continue;
+    const [pb, pa] = [pressKeys(rb?.presses ?? []), pressKeys(ra?.presses ?? [])];
     for (const key of new Set([...pb.keys(), ...pa.keys()])) {
       const [x, y] = [pb.get(key), pa.get(key)];
       const change = moved(x, y);
@@ -129,9 +187,45 @@ export function unaidedAb(against: string, before: readonly UnaidedRun[], after:
     mean: { before: avg(both.map((f) => f.before)), after: avg(both.map((f) => f.after)) },
     meanAbs: { before: avg(both.map((f) => Math.abs(f.before))), after: avg(both.map((f) => Math.abs(f.after))) },
     operators,
-    gates: { before: gateCounts(b.flatMap((r) => r.presses)), after: gateCounts(a.flatMap((r) => r.presses)) },
+    gates: { before: gateCounts(b.flatMap((r) => r.presses ?? [])), after: gateCounts(a.flatMap((r) => r.presses ?? [])) },
     presses,
+    ...(withPresses ? { combos: { before: comboSum(beforeOf), after: comboSum(afterOf) } } : {}),
   };
+}
+
+/** How many moved fights unaidedComparisonLines lists by default (the rest a count). */
+export const UNAIDED_FIGHTS_LISTED = 8;
+/** An operator's mean that moved less than this many points isn't listed by unaidedComparisonLines (the census's "more than a point"). */
+export const UNAIDED_OPERATOR_POINTS = 1;
+
+/**
+ * A pair's short lines, measure's (indented two spaces; `measure --unaided` per --base, --variant and --split part):
+ * the fights' mean and mean |·| before → after, the moved fights (the largest UNAIDED_FIGHTS_LISTED by id, the rest a
+ * count; `listed`), the operators whose mean moved more than UNAIDED_OPERATOR_POINTS (`points`) with their mean |·|,
+ * and the held and dropped combos per side. `id` names a fight (default: its key's file name), `name` an operator.
+ * Development logs only, as the runs are. unaidedAbLines is the view's long form of the same record.
+ */
+export function unaidedComparisonLines(c: UnaidedAb, o: { readonly beforeLabel: string; readonly afterLabel: string; readonly id?: (key: string) => string; readonly name?: (op: string) => string; readonly listed?: number; readonly points?: number }): string[] {
+  const w = (p: number) => `${p >= 0 ? "+" : "−"}${Math.abs(p).toFixed(1)}%`;
+  const id = o.id ?? ((k: string) => (k.split("/").pop() as string).replace(/\.json$/, ""));
+  const name = o.name ?? ((op: string) => op);
+  const listed = o.listed ?? UNAIDED_FIGHTS_LISTED;
+  const points = o.points ?? UNAIDED_OPERATOR_POINTS;
+  const both = c.fights.filter((f): f is UnaidedAbFight & { before: number; after: number } => !f.several && f.before !== null && f.after !== null);
+  const moved = both.filter((f) => f.before !== f.after).sort((x, y) => Math.abs(y.after - y.before) - Math.abs(x.after - x.before) || x.log.localeCompare(y.log));
+  const out = [`  ${o.afterLabel} against ${o.beforeLabel}, the ${both.length} fights against one target both have: mean ${w(c.mean.before)} → ${w(c.mean.after)}, mean |·| ${c.meanAbs.before.toFixed(1)}% → ${c.meanAbs.after.toFixed(1)}%`];
+  if (!moved.length) out.push("    no fight's total moved");
+  else {
+    const shown = moved.slice(0, listed);
+    out.push(`    ${moved.length} fight(s) moved: ${shown.map((f) => `${id(f.log)} ${w(f.before)} → ${w(f.after)}`).join(", ")}${moved.length > shown.length ? `, and ${moved.length - shown.length} more` : ""}`);
+  }
+  const ops = c.operators
+    .filter((x): x is UnaidedAbOperator & { before: UnaidedAbStats; after: UnaidedAbStats } => x.before !== null && x.after !== null && Math.abs(x.after.mean - x.before.mean) > points)
+    .sort((x, y) => Math.abs(y.after.mean - y.before.mean) - Math.abs(x.after.mean - x.before.mean) || x.operator.localeCompare(y.operator));
+  if (ops.length) out.push(`    operators whose mean moved more than ${points} point(s): ${ops.map((x) => `${name(x.operator)} ${w(x.before.mean)} → ${w(x.after.mean)} (${x.before.fights} fight(s), mean |·| ${x.before.meanAbs.toFixed(1)}% → ${x.after.meanAbs.toFixed(1)}%)`).join("; ")}`);
+  else if (moved.length) out.push(`    no operator's mean moved more than ${points} point(s)`);
+  if (c.combos) out.push(`    combos a gate held or dropped: held ${c.combos.before.held} → ${c.combos.after.held}, dropped ${c.combos.before.dropped} → ${c.combos.after.dropped}`);
+  return out;
 }
 
 const pct = (p: number | null) => (p === null ? "-" : `${p >= 0 ? "+" : "−"}${Math.abs(p).toFixed(1)}%`);

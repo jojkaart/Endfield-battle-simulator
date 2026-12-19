@@ -28,13 +28,18 @@ describe("compareUnaided", () => {
     ["pending/zmdlogs-dddd1.json", run({ x: [10, 100] })],
   ]);
 
+  // Round 71 (the backlog-after-round-70 point 3): compareUnaided is unaidedab.ts unaidedAb on measure's kept runs by
+  // file, the record `zmdlogs unaided --against…` reads too.
   it("pairs the one-target fights both sides have, the moved ones largest first, and every operator", () => {
     const c = compareUnaided(before, after);
-    expect(c.fights).toBe(2);
-    expect(c.before.mean).toBeCloseTo((-25 - 20) / 2);
-    expect(c.after.mean).toBeCloseTo((-5 - 20) / 2);
-    expect(c.moved.map((m) => [m.key, Math.round(m.before), Math.round(m.after)])).toEqual([["pending/zmdlogs-aaaa1.json", -25, -5]]);
-    expect(c.operators.map((o) => [o.operator, o.fights, Math.round(o.before.mean), Math.round(o.after.mean)])).toEqual([["x", 2, -35, -15], ["y", 1, 0, 0]]);
+    const both = c.fights.filter((f) => !f.several && f.before !== null && f.after !== null);
+    expect(both.map((f) => f.log)).toEqual(["pending/zmdlogs-aaaa1.json", "pending/zmdlogs-bbbb1.json"]);
+    expect(c.mean.before).toBeCloseTo((-25 - 20) / 2);
+    expect(c.mean.after).toBeCloseTo((-5 - 20) / 2);
+    expect(both.filter((f) => f.before !== f.after).map((m) => [m.log, Math.round(m.before as number), Math.round(m.after as number)])).toEqual([["pending/zmdlogs-aaaa1.json", -25, -5]]);
+    expect(c.operators.map((o) => [o.operator, o.before?.fights, Math.round(o.before?.mean ?? NaN), Math.round(o.after?.mean ?? NaN)])).toEqual([["x", 2, -35, -15], ["y", 1, 0, 0]]);
+    // The fight on one side only is in neither mean.
+    expect(c.fights.find((f) => f.log === "pending/zmdlogs-dddd1.json")?.before).toBeNull();
     // No presses on either side: no combo counts.
     expect(c.combos).toBeUndefined();
   });
