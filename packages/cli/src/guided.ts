@@ -54,6 +54,7 @@ import {
   type EditJudgement,
   type GameData,
   type GuideRun,
+  type PlayerProfile,
   type GuideSummary,
   type GuidedEditKind,
   type Learnability,
@@ -65,6 +66,7 @@ import { playSettings, seedJobs, type PlaySettings } from "./diagnose.ts";
 import { describeRuleList, ruleListText, type ScenarioVariant } from "./rules.ts";
 import { commandPool, type RulesPool, type RulesResult } from "./rulespool.ts";
 import { codeProvenance } from "./provenance.ts";
+import { playerWords } from "./player.ts";
 import { alternatives, holds, underAssume, verdict } from "./assume.ts";
 
 /** The first seed of the guided search's confirmation (GuidedResult.verify): past the search's (1…) and the check's (1001…). */
@@ -83,6 +85,8 @@ export type GuidedObjective = "mean" | "first";
 export interface GuidedOptions {
   readonly seconds?: number;
   readonly reaction?: number;
+  /** The player profile every list is played under (engine policyplayer.ts; absent: `tight`, the one `reaction` delay). */
+  readonly player?: PlayerProfile;
   /** Seeds every candidate is screened on (default 6). */
   readonly screenSeeds?: number;
   /** Seeds the best screened candidates are played on before one is kept (default 32). */
@@ -283,7 +287,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   const t0 = performance.now();
   const team = scenario.team.map((b) => b.operator);
   const controlled = scenario.controlled ?? (team[0] as string);
-  const { settings } = playSettings(data, scenario, { ...(o.seconds !== undefined ? { seconds: o.seconds } : {}), ...(o.reaction !== undefined ? { reaction: o.reaction } : {}), ...(o.workers !== undefined ? { workers: o.workers } : {}) });
+  const { settings } = playSettings(data, scenario, { ...(o.seconds !== undefined ? { seconds: o.seconds } : {}), ...(o.reaction !== undefined ? { reaction: o.reaction } : {}), ...(o.workers !== undefined ? { workers: o.workers } : {}), ...(o.player ? { player: o.player } : {}) });
   const S = o.screenSeeds ?? 6;
   const C = Math.max(S, o.confirmSeeds ?? 32);
   const M = Math.max(C, o.maxSeeds ?? 64);
@@ -654,7 +658,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
   const perStart = r.starts.length > 1;
   const lines = [
     title,
-    `${r.code}; ${r.settings.seconds} s fights, reaction ${r.settings.reaction} s ± 50%; common random numbers: candidates screened on seeds 1–${r.screenSeeds}, the best few played on 1–${r.confirmSeeds} (close calls on more); kept when the paired gain is over twice its standard error (and 0.2%) and positive on seeds ${r.screenSeeds + 1}–${r.confirmSeeds} alone; ${r.runs} runs in ${r.secondsTaken.toFixed(0)} s on ${r.settings.workers} worker${r.settings.workers === 1 ? "" : "s"}.`,
+    `${r.code}; ${r.settings.seconds} s fights, ${r.settings.player ? playerWords(r.settings.player) : `reaction ${r.settings.reaction} s ± 50%`}; common random numbers: candidates screened on seeds 1–${r.screenSeeds}, the best few played on 1–${r.confirmSeeds} (close calls on more); kept when the paired gain is over twice its standard error (and 0.2%) and positive on seeds ${r.screenSeeds + 1}–${r.confirmSeeds} alone; ${r.runs} runs in ${r.secondsTaken.toFixed(0)} s on ${r.settings.workers} worker${r.settings.workers === 1 ? "" : "s"}.`,
     r.objective === "mean"
       ? `Objective: the mean sustained DPS over ${r.starts.length} starts (${r.starts.join("; ")}), every list played on each, paired per seed (docs/design/rules.md "The objective across starts").`
       : r.also
@@ -869,7 +873,7 @@ export interface GuidedComparison {
 export async function compareGuided(data: GameData, scenario: Omit<TimelineScenario, "rotation">, lists: readonly { readonly file: string; readonly list: RuleList }[], o: GuidedOptions & { readonly seeds?: number } = {}): Promise<GuidedComparison> {
   const objective: GuidedObjective = o.also ? (o.objective ?? "mean") : "first";
   const starts = guidedStarts(scenario, o, objective);
-  const { settings } = playSettings(data, scenario, { ...(o.seconds !== undefined ? { seconds: o.seconds } : {}), ...(o.reaction !== undefined ? { reaction: o.reaction } : {}), ...(o.workers !== undefined ? { workers: o.workers } : {}) });
+  const { settings } = playSettings(data, scenario, { ...(o.seconds !== undefined ? { seconds: o.seconds } : {}), ...(o.reaction !== undefined ? { reaction: o.reaction } : {}), ...(o.workers !== undefined ? { workers: o.workers } : {}), ...(o.player ? { player: o.player } : {}) });
   const K = o.seeds ?? VERIFY_SEEDS;
   o.progress?.(`compare: ${lists.length} final lists on ${K} seeds from ${COMPARE_SEED} on ${starts.length} start${starts.length === 1 ? "" : "s"}`);
   const team = scenario.team.map((b) => b.operator);
