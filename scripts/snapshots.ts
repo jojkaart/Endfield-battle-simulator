@@ -248,6 +248,22 @@ export function measureMoved(measured: Pick<ReturnType<typeof codeKey>, "paths">
   return codeMoved({ paths: kept(measured.paths) }, { paths: kept(now.paths) });
 }
 
+/**
+ * Whether the plain run reads a path's change (round 71, the round-70-unaided-views report point 1: a plain run gave up
+ * after a ten-minute wait over a test file it never runs): any code path but a test file (notMeasured's) outside the
+ * suites it runs, SUITES and the pending logs' shards (tests/slow/logs-pending*). Another test file changes nothing it
+ * computes: what the suites import (tests/helpers/, tests/logverdicts.ts, tests/snapshot.ts) still counts.
+ */
+export const runReads = (p: string): boolean => !notMeasured(p) || SUITES.includes(p) || /^tests\/slow\/logs-pending[^/]*\.test\.ts$/.test(p);
+/** runReads' leave-outs in words, for the watch's lines. */
+const NOT_RUN_WORDS = "test files outside its suites";
+
+/** The paths whose code differs between the code as queued and the tree's that the plain run reads (runReads; codeMoved's form). */
+export function runMoved(queued: Pick<ReturnType<typeof codeKey>, "paths">, now: Pick<ReturnType<typeof codeKey>, "paths">): string[] {
+  const kept = (m: ReadonlyMap<string, string>) => new Map([...m].filter(([p]) => runReads(p)));
+  return codeMoved({ paths: kept(queued.paths) }, { paths: kept(now.paths) });
+}
+
 /** The record a complete measure leaves beside its snapshot files (measure.ts writes it): the code it measured, as codeKeyAt gives it. */
 export const MEASURED_CODE = "measured-code.json";
 /** The log verdict files a measure writes as the snapshots would hold them. */
@@ -292,7 +308,12 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
   const unmoved = (when: string): boolean => {
     const now = codeKey();
     if (now.key === queuedKey.key) return true;
-    process.stderr.write(`snapshots: the code changed ${when} (${codeMoved(queuedKey, now).join(", ")}): the run would mix two trees. Commit or set the edits aside, then run it again (docs may change meanwhile)\n`);
+    const moved = runMoved(queuedKey, now);
+    if (!moved.length) {
+      process.stderr.write(`snapshots: only ${NOT_RUN_WORDS} changed ${when} (${codeMoved(queuedKey, now).join(", ")}): nothing this run reads\n`);
+      return true;
+    }
+    process.stderr.write(`snapshots: the code changed ${when} (${moved.join(", ")}): the run would mix two trees. Commit or set the edits aside, then run it again (docs and ${NOT_RUN_WORDS} may change meanwhile)\n`);
     return false;
   };
   if (!unmoved("since the run was queued")) return 1;
@@ -380,8 +401,10 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
   const watch = setInterval(() => {
     const now = codeKey();
     if (now.key === queuedKey.key || movedWhile) return;
-    movedWhile = codeMoved(queuedKey, now);
-    process.stderr.write(`snapshots: the code changed while the suites ran (${movedWhile.join(", ")}): stopping now, the files put back. Commit or set the edits aside, then run it again (docs may change meanwhile)\n`);
+    const moved = runMoved(queuedKey, now);
+    if (!moved.length) return;
+    movedWhile = moved;
+    process.stderr.write(`snapshots: the code changed while the suites ran (${movedWhile.join(", ")}): stopping now, the files put back. Commit or set the edits aside, then run it again (docs and ${NOT_RUN_WORDS} may change meanwhile)\n`);
     abort.abort();
   }, WATCH_MS);
   try {
@@ -851,12 +874,13 @@ async function main(argv: string[]): Promise<number> {
     writeFileSync(keyFile, JSON.stringify({ key: k.key, paths: [...k.paths] }));
     process.env[QUEUED_ENV] = keyFile;
     process.on("exit", () => rmSync(dirname(keyFile), { recursive: true, force: true }));
-    process.stderr.write(`snapshots: the code is checked against the tree as queued (the content of ${k.paths.size} file(s); docs, *.md and scripts/probes/ left out), every 20 s while it waits: don't edit code while it waits or runs (docs and probes may change; a commit of the same tree is no change)\n`);
+    process.stderr.write(`snapshots: the code is checked against the tree as queued (the content of ${k.paths.size} file(s); docs, *.md, scripts/probes/ and ${NOT_RUN_WORDS} left out), every 20 s while it waits: don't edit code while it waits or runs (docs, probes and ${NOT_RUN_WORDS} may change; a commit of the same tree is no change)\n`);
     // While it waits (round 25): a change gives the wait up at once, rather than a refusal when the lock comes.
     let mainMovedMeanwhile = false;
     const check = () => {
       const now = codeKey();
-      if (now.key !== k.key) return `the code changed since the run was queued (${codeMoved(k, now).join(", ")}): commit or set the edits aside, then queue it again`;
+      const moved = now.key === k.key ? [] : runMoved(k, now);
+      if (moved.length) return `the code changed since the run was queued (${moved.join(", ")}; ${NOT_RUN_WORDS} don't count): commit or set the edits aside, then queue it again`;
       // --stop-if-main-moved: main moved while it waited (round 64): a merge is due before the run counts.
       if (process.env[STOP_ENV] !== "1") return null;
       const s = stopForMain("snapshots", "waiting", mainMoved(ROOT), true);

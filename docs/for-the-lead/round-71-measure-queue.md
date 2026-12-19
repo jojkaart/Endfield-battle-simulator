@@ -23,3 +23,15 @@ CLAUDE.md line 1575: "measure.ts measureTicket" (measureTicket is declared in sc
   estimate, measure-queue.ts measureTicket); the queue's model is
 >>>>>>>
 ```
+
+CLAUDE.md line 578: snapshots:update's watch (the round-70-unaided-views report point 1): a plain run now leaves out only the test files outside the suites it runs (snapshots.ts runReads), where it had counted every test file.
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+change; a test file under tests/, not tests/helpers/, doesn't count; it
+=======
+change; a test file under tests/, not tests/helpers/, outside the suites
+it runs doesn't count (snapshots.ts runReads); it
+>>>>>>>
+```

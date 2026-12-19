@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { filePassRecords, findPass, GATES, partialFile, partialPasses, PARTIAL_HOURS, holdKind, locked, missingJournal, namedEstimateMs, preflightProblems, recordPass, REUSED, SHORT_HOLD_MS, slowest, STEPS, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
 import { mainMoved, mainMovedLine, stopForMain } from "../scripts/test-inputs.ts";
-import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, measureMoved, notMeasured, publishStaged, snapshotsCount, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
+import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, measureMoved, notMeasured, publishStaged, runMoved, runReads, snapshotsCount, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
 
 const file = (name: string, results: { status: string; failureMessages?: string[] }[], status = results.some((r) => r.status === "failed") ? "failed" : "passed", message = ""): VitestReport["testResults"][number] => ({
   name,
@@ -351,6 +351,14 @@ describe("snapshots:update --from-measure", () => {
     expect(measureMoved(m, { paths: new Map([...m.paths, ["tests/helpers/h.ts", "9"], ["tests/logverdicts.ts", "6"]]) })).toEqual(["tests/helpers/h.ts", "tests/logverdicts.ts"]);
     expect(measureMoved(m, { paths: new Map([...m.paths, ["packages/a.ts", "8"]]) })).toEqual(["packages/a.ts"]);
     expect([notMeasured("tests/a.test.ts"), notMeasured("tests/helpers/b.test.ts"), notMeasured("tests/helpers/c.ts")]).toEqual([true, false, false]);
+  });
+
+  // Round 71 (the round-70-unaided-views report point 1): the plain run's watch leaves out the test files it doesn't run.
+  it("watches the suites the plain run runs, not the other test files", () => {
+    const q = { paths: new Map([["packages/a.ts", "1"], ["tests/x.test.ts", "2"], ["tests/logs.test.ts", "3"], ["tests/slow/logs-pending-1.test.ts", "4"]]) };
+    expect(runMoved(q, { paths: new Map([...q.paths, ["tests/x.test.ts", "9"], ["tests/slow/y.test.ts", "5"]]) })).toEqual([]);
+    expect(runMoved(q, { paths: new Map([...q.paths, ["tests/logs.test.ts", "9"], ["tests/slow/logs-pending-1.test.ts", "8"], ["tests/helpers/h.ts", "7"]]) })).toEqual(["tests/helpers/h.ts", "tests/logs.test.ts", "tests/slow/logs-pending-1.test.ts"]);
+    expect([runReads("tests/kits.test.ts"), runReads("tests/examples.test.ts"), runReads("tests/a.test.ts"), runReads("tests/slow/logs-pending-12.test.ts"), runReads("tests/slow/pending.ts")]).toEqual([true, true, false, true, true]);
   });
 });
 
