@@ -13,6 +13,14 @@
 //   apart), 1 when it passes there too, 2 when it can't run there (an import the base lacks: say so, or test through
 //   what the base has). Seconds; no lock (one file).
 //
+//        node scripts/verify-at.ts <base> --test <file> --with-helpers [-t <name>]
+//   The same, with the working tree's copies of the tests/ modules the test imports (its closure under tests/, never
+//   packages/ or scripts/: testHelperClosure) put in the base's worktree too, restored after (round 72, the
+//   round-71-unaided-views report point 1: a new invariant test leaning on a helper the branch adds failed to import
+//   at the base, so its "fails before" meant nothing). Where it still can't run, the export or module the base lacks
+//   is named ("import failed: <name> missing at the base"): that test needs code only the branch has, and the proof
+//   is an `at-commit.ts <base> --run <script>` probe.
+//
 //        node scripts/verify-at.ts --snapshot [--steps …] [--files <test file,…>]
 //   The working tree as it is now, at a snapshot commit (scripts/at-commit.ts snapshotCommit: tracked changes and new
 //   files; the branch and index untouched) in its own worktree: a plain background `npx vitest run` reads the tree as
@@ -22,8 +30,8 @@
 //   verify-at pass|fail`.
 
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, rmSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { printHelp } from "./usage.ts";
@@ -39,30 +47,81 @@ export function baseOutcome(status: number | null, output: string): "fails" | "p
   return "fails";
 }
 
-function testAtBase(ref: string, tree: string, file: string, name: string | undefined): number {
+/** The relative modules a TypeScript file imports statically or by a literal `import("./x.ts")`, as written. */
+function relativeImports(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(/^\s*(?:import|export)\s(?:[^;'"]*?\sfrom\s)?\s*["'](\.{1,2}\/[^"']+)["']/gm)) out.push(m[1] as string);
+  for (const m of text.matchAll(/\bimport\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g)) out.push(m[1] as string);
+  return out;
+}
+
+/**
+ * The tests/ modules a test file imports, transitively through tests/ alone (repository-relative paths, sorted): its
+ * helpers, not other test files, packages/ or scripts/ (the base's code is what the test is run against). `read`
+ * gives a path's text, or undefined where there is no such file.
+ */
+export function testHelperClosure(file: string, read: (path: string) => string | undefined): string[] {
+  const seen = new Set<string>();
+  const todo = [file];
+  while (todo.length) {
+    const from = todo.pop() as string;
+    const text = read(from);
+    if (text === undefined) continue;
+    for (const spec of relativeImports(text)) {
+      const path = posix.normalize(posix.join(posix.dirname(from), spec));
+      if (!path.startsWith("tests/") || path.endsWith(".test.ts") || seen.has(path) || read(path) === undefined) continue;
+      seen.add(path);
+      if (path.endsWith(".ts")) todo.push(path);
+    }
+  }
+  return [...seen].sort();
+}
+
+/** What the base lacks, from a run that couldn't load: the exports and modules vitest named, or none. */
+export function missingAtBase(output: string): string[] {
+  const names = [...output.matchAll(/does not provide an export named '([^']+)'/g), ...output.matchAll(/Cannot find module '([^']+)'/g), ...output.matchAll(/Failed to load url (\S+)/g)].map((m) => m[1] as string);
+  return [...new Set(names)];
+}
+
+function testAtBase(ref: string, tree: string, file: string, name: string | undefined, withHelpers: boolean): number {
   const rel = relative(ROOT, resolve(file));
   if (!existsSync(join(ROOT, rel))) throw new Error(`verify-at: no test file ${rel}`);
-  const tracked = spawnSync("git", ["cat-file", "-e", `HEAD:${rel}`], { cwd: tree }).status === 0;
-  copyFileSync(join(ROOT, rel), join(tree, rel));
+  const read = (p: string) => (existsSync(join(ROOT, p)) ? readFileSync(join(ROOT, p), "utf8") : undefined);
+  const helpers = withHelpers ? testHelperClosure(rel, read).filter((p) => !existsSync(join(tree, p)) || readFileSync(join(tree, p), "utf8") !== read(p)) : [];
+  const copied = [rel, ...helpers];
+  const tracked = new Map(copied.map((p) => [p, spawnSync("git", ["cat-file", "-e", `HEAD:${p}`], { cwd: tree }).status === 0]));
+  for (const p of copied) {
+    mkdirSync(dirname(join(tree, p)), { recursive: true });
+    copyFileSync(join(ROOT, p), join(tree, p));
+  }
+  if (helpers.length) process.stdout.write(`verify-at: the working tree's ${helpers.join(", ")} put in ${ref}'s copy beside the test (restored after)\n`);
   let r;
   try {
     r = spawnSync("npx", ["vitest", "run", rel, ...(name !== undefined ? ["-t", name] : [])], { cwd: tree, encoding: "utf8", maxBuffer: 64 << 20 });
   } finally {
-    if (tracked) spawnSync("git", ["checkout", "--", rel], { cwd: tree });
-    else rmSync(join(tree, rel), { force: true });
+    for (const p of copied) {
+      if (tracked.get(p)) spawnSync("git", ["checkout", "--", p], { cwd: tree });
+      else rmSync(join(tree, p), { force: true });
+    }
   }
   const output = `${r.stdout}\n${r.stderr}`;
   const outcome = baseOutcome(r.status, output);
   const tail = output.trim().split("\n").filter((l) => l.trim()).slice(-12).join("\n");
-  const what = `${rel}${name !== undefined ? ` -t "${name}"` : ""} at ${ref}`;
-  if (outcome === "fails") process.stdout.write(`verify-at: ${what} fails, as it should: the test tells the change apart\n`);
+  const what = `${rel}${name !== undefined ? ` -t "${name}"` : ""} at ${ref}${helpers.length ? " with the branch's helpers" : ""}`;
+  if (outcome === "fails") process.stdout.write(`verify-at: ${what} fails, as it should: the test tells the change apart\n${withHelpers ? `${tail}\n` : ""}`);
   else if (outcome === "passes") process.stdout.write(`verify-at: ${what} PASSES: the test doesn't tell the change apart (assert what the change moves, e.g. the hits after the one it decides)\n${tail}\n`);
-  else process.stdout.write(`verify-at: ${what} can't run there (an import or a test name the base lacks):\n${tail}\n`);
+  else {
+    const missing = missingAtBase(output);
+    const words = missing.length ? `import failed: ${missing.join(", ")} missing at the base` : "an import or a test name the base lacks";
+    const next = withHelpers ? `: the test needs code only the branch has; prove it with a probe at the base (node scripts/at-commit.ts ${ref} --run <script>)` : missing.length ? " (--with-helpers puts the branch's tests/ helpers there too)" : "";
+    process.stdout.write(`verify-at: ${what} can't run there (${words})${next}:\n${tail}\n`);
+  }
   return outcome === "fails" ? 0 : outcome === "passes" ? 1 : 2;
 }
 
 function main(argv: string[]): number {
-  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { steps: { type: "string", default: "typecheck,lint,test" }, test: { type: "string" }, name: { type: "string", short: "t" }, snapshot: { type: "boolean", default: false }, files: { type: "string" } } });
+  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { steps: { type: "string", default: "typecheck,lint,test" }, test: { type: "string" }, name: { type: "string", short: "t" }, snapshot: { type: "boolean", default: false }, files: { type: "string" }, "with-helpers": { type: "boolean", default: false } } });
+  if (values["with-helpers"] && values.test === undefined) throw new Error("verify-at: --with-helpers goes with --test");
   if (values.snapshot && positionals.length) throw new Error("verify-at: --snapshot takes no ref (it is the working tree as it is now)");
   if (values.files !== undefined && !values.snapshot) throw new Error("verify-at: --files goes with --snapshot");
   const snap = values.snapshot ? snapshotCommit(ROOT) : null;
@@ -73,7 +132,7 @@ function main(argv: string[]): number {
   const tree = join(ROOT, "scratch", "at", short.stdout.trim());
   atCommit(ref, tree);
   process.stdout.write(`verify-at: ${treeDataLine(`at ${ref}`, tree)}\n`);
-  if (values.test !== undefined) return testAtBase(ref, tree, values.test, values.name);
+  if (values.test !== undefined) return testAtBase(ref, tree, values.test, values.name, values["with-helpers"]);
   if (values.files !== undefined) {
     const files = values.files.split(",").filter(Boolean);
     startRun("verify-at", `the working tree's snapshot (${short.stdout.trim()}): ${files.join(", ")}`);
