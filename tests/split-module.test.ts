@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { dirtyAgainstHead, dirtyRefusal, pathPinningLines, reexportLines, rewriteCitations, rewriteImporter, specBetween, splitPlan, statementTexts, toTarget, viaLines } from "../scripts/split-module.ts";
+import { dirtyAgainstHead, dirtyRefusal, entryAwaitWarning, pathPinningLines, reexportLines, rewriteCitations, rewriteImporter, specBetween, splitPlan, statementTexts, toTarget, topLevelAwait, viaLines } from "../scripts/split-module.ts";
 import { pathPinningTests } from "../scripts/test-inputs.ts";
 
 const SOURCE = [
@@ -254,5 +254,25 @@ describe("split-module's path-pinning tests", () => {
       "split-module: 2 test file(s) quote scripts/measure.ts as a path (a scan of where a call or a name lives may pin it there, and no import leads to them): npx vitest run tests/a.test.ts; npx vitest run --config vitest.logs.config.ts tests/slow/d.test.ts",
     ]);
     expect(pathPinningLines("scripts/measure.ts", [])).toEqual([]);
+  });
+});
+
+// Round 72 (the round-71-measure-queue report point 2): measure.ts's entry awaited a dynamic import of the file split
+// from it, which imported measure.ts back, and the queued measure hung.
+describe("split-module's top-level await warning", () => {
+  const source = ["export function helper(): number {", "  return 1;", "}", "export function queue(): number {", "  return helper();", "}", "if (process.argv[1]) {", "  const m = await import(\"./queue.ts\");", "  m.queue();", "}", ""].join("\n");
+  it("warns when a new file imports the source back and the source awaits at its top level", () => {
+    const plan = splitPlan("measure.ts", source, { "queue.ts": ["queue"] });
+    const importers = [...plan.files].filter(([f, p]) => f !== "measure.ts" && p.imports.has("measure.ts")).map(([f]) => f);
+    expect(importers).toEqual(["queue.ts"]);
+    expect(entryAwaitWarning("measure.ts", plan.texts.get("measure.ts") ?? source, importers)).toMatch(/^warning: measure\.ts awaits at its top level \(line \d+\) and queue\.ts imports it back: .*wrap the entry.s work in an async main/);
+    expect(entryAwaitWarning("measure.ts", source, [])).toBeUndefined();
+  });
+
+  it("finds a top-level await inside a block, not inside a function", () => {
+    expect(topLevelAwait("x.ts", "if (a) {\n  await f();\n}\n")).toBe(2);
+    expect(topLevelAwait("x.ts", "for await (const x of xs) g(x);\n")).toBe(1);
+    expect(topLevelAwait("x.ts", "async function main() {\n  await f();\n}\nvoid main();\n")).toBeUndefined();
+    expect(topLevelAwait("x.ts", "const f = async () => await g();\n")).toBeUndefined();
   });
 });

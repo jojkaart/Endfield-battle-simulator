@@ -39,6 +39,8 @@
 //   (CLAUDE.md "Code layout": a split is a move, checked by a measure that moves no log). It ends with the test files
 //   that quote the source's path and the command that runs them (round 72, the round-71-measure-queue report point 1:
 //   tests/lead-files.test.ts pinned "scripts/measure.ts" and failed only at premerge); lint:changed runs them too.
+//   A source that awaits at its top level while a new file imports it back gets a warning (round 72, the
+//   round-71-measure-queue report point 2: measure.ts's entry hung on a dynamic import of the file split from it).
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -458,6 +460,36 @@ export function toTarget(source: string, to: string, exists: (dir: string) => bo
   return { error: `split-module: no folder ${posix.dirname(below)}: --to names the new file relative to the source's folder (${srcDir}/), in a folder that exists (another folder's file: --to ../<folder>/<file>.ts)` };
 }
 
+/** The line of a module's first top-level `await` (outside a function and a class, `for await` too), or undefined. */
+export function topLevelAwait(name: string, text: string): number | undefined {
+  const sf = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true);
+  let at: number | undefined;
+  const visit = (n: ts.Node): void => {
+    if (at !== undefined || ts.isFunctionLike(n) || ts.isClassLike(n)) return;
+    if (ts.isAwaitExpression(n) || (ts.isForOfStatement(n) && n.awaitModifier)) {
+      at = sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
+      return;
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return at;
+}
+
+/**
+ * The warning for a split whose new files import the source back while the source awaits at its top level (round 72,
+ * the round-71-measure-queue report point 2: measure.ts's entry awaited a dynamic import of the new
+ * measure-queue.ts, which imports measure.ts's helpers, and the queued measure stopped with "Detected unsettled
+ * top-level await": a cycle through a dynamic import, which the static cycle check can't see, and no test runs an
+ * entry). `importers`: the new files that import from the source; `sourceText`: the source as the split leaves it.
+ */
+export function entryAwaitWarning(sourceName: string, sourceText: string, importers: readonly string[]): string | undefined {
+  if (!importers.length) return undefined;
+  const line = topLevelAwait(sourceName, sourceText);
+  if (line === undefined) return undefined;
+  return `warning: ${sourceName} awaits at its top level (line ${line}) and ${importers.join(", ")} import${importers.length === 1 ? "s" : ""} it back: a dynamic import of ${importers.length === 1 ? "it" : "them"} there would wait for ${sourceName} to finish evaluating, and the entry hangs ("Detected unsettled top-level await"); wrap the entry's work in an async main (\`void main(…).then(…)\`, scripts/scratch-template.ts's shape)`;
+}
+
 /**
  * The lines naming the test files that quote a split's source path (test-inputs.ts pathPinningTests), with the command
  * that runs them (the logs suite's config for tests/slow/ files); none where no test quotes it.
@@ -517,6 +549,8 @@ function main(argv: readonly string[]): number {
   if (viaPath) say(`through ${relative(ROOT, viaPath)}: ${viaAdded.join(" ") || "every name re-exported already"}`);
   for (const [f, names] of plan.copied) say(`copied into ${f}: ${names.join(", ")}`);
   if (plan.unusedInSource.length) say(`warning: nothing left in ${sourceFile} reads ${plan.unusedInSource.join(", ")}: name them in --to instead of --copy`);
+  const awaitWarning = entryAwaitWarning(sourceFile, plan.texts.get(sourceFile) ?? original, [...plan.files].filter(([f, p]) => f !== sourceFile && p.imports.has(sourceFile)).map(([f]) => f));
+  if (awaitWarning) say(awaitWarning);
   // Two files reading each other: a cycle the loader takes (functions), but a top-level read of the other's const
   // wouldn't, and a move meant as one shouldn't leave it: refused unless --allow-cycle.
   for (const c of plan.cycles) say(`${allowCycle || dry ? "warning" : "refused"}: ${c}: --copy the helpers, or move the shared names to one side${allowCycle ? "" : " (--allow-cycle writes it anyway)"}`);
