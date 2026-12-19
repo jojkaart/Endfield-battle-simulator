@@ -510,6 +510,14 @@ export function ultimateBuffs(kit: OperatorKit | undefined, skill: string): Read
   }
   // A Link stack is there to be used by the next battle skill (Akekuri's Zone Link): using it isn't cutting it short.
   for (const id of [...out]) if (kit.buffs.find((b) => b.id === id)?.target === "enemy" || kit.buffs.find((b) => b.id === id)?.link) out.delete(id);
+  // A buff that ends with its cast and reaches only ultimate hits acts on that cast's own hits alone: a press that cuts
+  // the cast's recovery loses nothing of it (the hits a cut drops are the cut's, not the buff's). Rossi's
+  // ult_crit_damage (round 71: her stabs and slashes land by frame 131, her combo can start from 155, the end of her
+  // channel, as five of her logged combos do; it had made the example list hold her combo 7 s after her ultimate).
+  for (const id of [...out]) {
+    const def = kit.buffs.find((b) => b.id === id);
+    if (def?.endsWithCast && def.modifiers.length > 0 && def.modifiers.every((m) => m.onlyKinds !== undefined && m.onlyKinds.every((k) => k === "ultimate"))) out.delete(id);
+  }
   // A buff the kit ends into the ultimate's own follow-up isn't cut by the press that brings the follow-up on (Arcane's
   // gloompurger_array: her second Cluster Strike ends it and gives Gloompurge Arcana, which makes her ultimate sequence 2
   // castable; round 57's Kay team, the round-57 teams report point 4): a trigger whose actions end it and give another
