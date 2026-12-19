@@ -62,7 +62,7 @@ import { tmpdir } from "node:os";
 import { startsObjective } from "@efsim/engine";
 import { paired } from "../packages/cli/src/diagnose.ts";
 import { pct as formatPct } from "../packages/cli/src/format.ts";
-import { pairedText, PER_SEED_HEAD, type RulesRecord } from "../packages/cli/src/rules.ts";
+import { CHECKS_HEAD, pairedText, PER_SEED_HEAD, type RulesRecord } from "../packages/cli/src/rules.ts";
 import { atCommit, dataLine, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { recordedMs } from "./lockqueue.ts";
 import { lockHistory, runLockedAsync, testLockFile } from "./testlock.ts";
@@ -136,7 +136,14 @@ export function seedTeams(named: readonly string[], moved: readonly string[], fo
 export function normalized(text: string): string {
   // A rules run's header names its readings (`; assuming <id>=<r>, …`): a run under a reading no team's fight reads
   // differs only there (round 54, the round-53-combo-windows report point 3: "differs" for a team without Typhoeus).
-  return text.replace(/code at [0-9a-f]+( with uncommitted changes)?/g, "code at …").replace(/; assuming [\w.-]+=[\w.-]+(?:, [\w.-]+=[\w.-]+)*$/gm, "");
+  // Round 71 (the si-mimino-rossi-endmin-team report point 1): the example checks' line (rules.ts CHECKS_HEAD) describes
+  // the list, and a base whose rules command predates it has none.
+  return text
+    .replace(/code at [0-9a-f]+( with uncommitted changes)?/g, "code at …")
+    .replace(/; assuming [\w.-]+=[\w.-]+(?:, [\w.-]+=[\w.-]+)*$/gm, "")
+    .split("\n")
+    .filter((l) => !l.startsWith(CHECKS_HEAD))
+    .join("\n");
 }
 
 /** The numbers a rules run's output gives (null where a line is missing). */

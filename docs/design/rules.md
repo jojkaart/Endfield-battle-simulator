@@ -399,10 +399,37 @@ ultimate's own follow-up isn't its state for this check (round 59,
 of the kit needs in its `available`): Arcane's second Cluster Strike ends
 her `gloompurger_array` into Gloompurge Arcana, which makes ultimate
 sequence 2 castable; End Stance's cosmovoice_cut gates nothing, so it
-stays a cut. tests/policy-checks.test.ts runs the four example lists (2
-seeds full energy, 1 from zero, 120 s; the Kay team since round 59) and
-expects none of the first two, and a constructed End Stance list to be
-caught.
+stays a cut. tests/policy-checks.test.ts runs every example list
+(`exampleChecks`, `EXAMPLE_CHECK_RUNS`: 2 seeds full energy, 1 from zero,
+120 s) and expects none of the first two, and a constructed End Stance
+list to be caught.
+
+Since round 71 (the si-mimino-rossi-endmin-team report point 1: a
+guided search confirmed a list whose Rossi combo cut his own Crit DMG
+buff, which the test refused only after every number had been measured
+on it) the tools apply the same check. A cut records its rule, the
+ultimate's frame and when the buff would have ended (`ends`);
+`checkProblems` puts a set of runs' failures in words, by press and rule
+("Akekuri's combo (rule 10) cut squad_atk, zone_hold, states of
+Akekuri's own ultimate (4 runs)"); `guardEdits` makes such a rule wait
+`since` that operator's ultimate for as long as the cut buffs would have
+lasted, and two seconds more. `efsim rules` prints the verdict on its
+seed runs (an "Example checks" line, RulesRecord `checks`), and with
+several lists a `checks` column from each list's first
+`TABLE_CHECK_SEEDS` (3) seeds of each start. The guided search keeps a
+candidate only when its screening runs fail the checks no more often
+than the current list's; one that fails more is tried with each guard
+(played on the confirm seeds and judged as an edit), and the report
+names it under "Refused". `--out` is written only when the list it
+writes fails `exampleChecks` and the verify runs no more often than the
+input list (else `<out>.unconfirmed`, as a lost confirmation). The
+checks cost about 1.5 runs' time a run.
+
+The test's 120 s are shorter than a rules run: on 300 s runs the
+Estella example's Akekuri combo (rule 10) cuts her own `squad_atk` and
+`zone_hold` in 4 runs of 8 (seeds 1–4, both starts), which `efsim rules`
+now shows; a 15 s guard on it fails none of the 8 at −0.3% (a probe,
+not applied: the examples don't change in a tooling round).
 
 **Learnability** (`learnability`): opener presses, rules, the rules'
 presses and their **cue cost**: each cue part costs by its rank (1, 2, 3,

@@ -4,7 +4,7 @@
 
 import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
-import { diagnoseRules, guideRules, playRules, type DamageMoments, type GameData, type GearData, type GuideRun, type PolicyDiagnosis, type PolicyOptions, type PolicyRun, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { checkRuleRun, diagnoseRules, guideRules, playRules, type DamageMoments, type RuleRunChecks, type GameData, type GearData, type GuideRun, type PolicyDiagnosis, type PolicyOptions, type PolicyRun, type RuleList, type TimelineScenario } from "@efsim/engine";
 
 export interface RulesJob {
   readonly scenario: Omit<TimelineScenario, "rotation">;
@@ -17,6 +17,8 @@ export interface RulesJob {
   readonly guide?: boolean;
   /** The run's details for a report (RulesResult.detail). */
   readonly detail?: boolean;
+  /** The example checks on the run (engine policydiag.ts checkRuleRun; RulesResult.checks): about 1.5 runs' time more. */
+  readonly check?: boolean;
 }
 
 export interface RulesResult {
@@ -31,6 +33,8 @@ export interface RulesResult {
   readonly guide?: GuideRun;
   /** The run's details for a report (RulesJob.detail). */
   readonly detail?: Pick<PolicyRun, "byMinute" | "givenUp" | "openerEnd" | "durationFrames">;
+  /** checkRuleRun on the run (RulesJob.check). */
+  readonly checks?: RuleRunChecks;
 }
 
 const withProbes = new WeakMap<GameData, Map<string, GameData>>();
@@ -49,7 +53,7 @@ function dataWith(data: GameData, probes: Readonly<Record<string, GearData>> | u
 /** One run, here. */
 export function runRulesJob(data: GameData, job: RulesJob): RulesResult {
   const d = dataWith(data, job.probes);
-  const of = (run: PolicyRun): RulesResult => ({
+  const of = (run: PolicyRun): RulesResult => withChecks(run, {
     sustainedDps: run.sustainedDps,
     total: run.total,
     first60: run.first60,
@@ -58,6 +62,7 @@ export function runRulesJob(data: GameData, job: RulesJob): RulesResult {
     fired: run.fired,
     ...(job.detail ? { detail: { byMinute: run.byMinute, givenUp: run.givenUp, openerEnd: run.openerEnd, durationFrames: run.durationFrames } } : {}),
   });
+  const withChecks = (run: PolicyRun, r: RulesResult): RulesResult => (job.check ? { ...r, checks: checkRuleRun(d, job.scenario, run) } : r);
   if (job.diagnose) {
     const { run, diagnosis } = diagnoseRules(d, job.scenario, job.list, job.options);
     return { ...of(run), diagnosis };

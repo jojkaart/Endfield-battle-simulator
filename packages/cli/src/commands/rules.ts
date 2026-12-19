@@ -87,6 +87,11 @@ export default command({
                                           neither the search nor the check plays (default 48; 0: none): --out is
                                           written only when the gain clears twice its standard error, else the list
                                           goes to <out>.unconfirmed and --out stays as it was
+                                          The example checks (engine checkRuleRun, tests/policy-checks.test.ts): a
+                                          candidate failing them on more runs than the current list is refused (each
+                                          rule whose presses cut its operator's own ultimate state tried with a
+                                          "since" guard), and --out needs the final list to fail them no more often
+                                          than the input list; the plain report and the table print their verdict
 `,
   options: {
     ...BATTLE_OPTIONS,
@@ -220,7 +225,11 @@ export default command({
       let text = formatGuided(data(), g, `Guided rule search: ${team.map((op) => data().operators[op]?.name ?? op).join(", ")}`, args[1] as string);
       if (values.out) {
         const wrote = writeGuided(data(), g, values.out, args[1] as string);
-        text += wrote === values.out ? `\n\nWrote ${values.out} (the final list${g.verify ? `, confirmed on ${g.verify.seeds} seeds from ${g.verify.first}` : ""}).` : `\n\nDid not write ${values.out}: the final list's gain didn't clear twice its standard error on the ${g.verify?.seeds} seeds from ${g.verify?.first}; it is in ${wrote} (${values.out} as it was).`;
+        const why = [
+          ...(g.verify && !g.verify.confirmed ? [`the final list's gain didn't clear twice its standard error on the ${g.verify.seeds} seeds from ${g.verify.first}`] : []),
+          ...(g.checks && !g.checks.pass ? ["the final list fails the example checks more often than the input list (engine checkRuleRun; the Example checks lines above)"] : []),
+        ];
+        text += wrote === values.out ? `\n\nWrote ${values.out} (the final list${g.verify ? `, confirmed on ${g.verify.seeds} seeds from ${g.verify.first}` : ""}${g.checks ? ", the example checks no worse than the input list's" : ""}).` : `\n\nDid not write ${values.out}: ${why.join("; and ")}; it is in ${wrote} (${values.out} as it was).`;
       }
       return text;
     }

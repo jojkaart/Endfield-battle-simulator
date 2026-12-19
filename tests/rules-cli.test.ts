@@ -10,8 +10,8 @@ import { loadGameData } from "@efsim/data";
 import { advance, apply, createContext, init, kitAssumptions, resolveRuleList, rulesFight, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { caseGrid, orders, readRuleList, ruleListText, rulesCommand, rulesTable, variantSecondStart, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
-import { readRules } from "../scripts/team-ab.ts";
-import { deletionEdits, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, ruleListDiff, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
+import { normalized, readRules } from "../scripts/team-ab.ts";
+import { checksLines, deletionEdits, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, ruleListDiff, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
 import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
 
 const data = loadGameData();
@@ -90,7 +90,11 @@ describe("efsim rules --json", () => {
     expect(json.split("\n")).toHaveLength(1);
     const r = JSON.parse(json) as RulesRecord;
     expect([r.kind, r.file, r.firstSeed, r.perSeed.length, r.team]).toEqual(["rules", "owner", 1001, 2, owner.team.map((b) => b.operator)]);
+    // Round 71 (the si-mimino-rossi-endmin-team report point 1): the example checks on each seed's run.
+    expect([r.checks?.runs, r.checks?.failing]).toEqual([2, 0]);
     const text = await rulesCommand(data, owner, l, "owner", { ...o, perSeed: true });
+    expect(text).toMatch(/^Example checks \(engine checkRuleRun, .*; these 2 runs\): pass \(2 runs\)$/m);
+    expect(normalized(text)).not.toMatch(/Example checks/);
     expect(readRules(json)).toEqual(readRules(text));
     expect(readRules(json).perSeed).toHaveLength(2);
     await expect(rulesCommand(data, owner, l, "owner", { ...o, json: true, compare: { list: l, file: "x" } })).rejects.toThrow(/--json is the plain report's record/);
@@ -107,6 +111,9 @@ describe("efsim rules with several lists", () => {
     expect(text.split("\n")[0]).toMatch(/seeds 1001–1002 common to every list; start 1: the given start, start 2: zero; the objective: their mean per seed; code /);
     expect(text).toMatch(/^ {2}#2 a again: the objective \+0\.00% ± 0\.00 \(within the noise\); \+0\.00% ± 0\.00 \(within the noise\) on start 1; \+0\.00% ± 0\.00 \(within the noise\) on start 2$/m);
     expect(text).toMatch(/^ {2}#3 b: the objective [+-]\d+\.\d\d% ± \d+\.\d\d \(/m);
+    // Round 71: each list's example checks, on its first seeds of each start (TABLE_CHECK_SEEDS).
+    expect(text).toMatch(/^1 +a +.* pass$/m);
+    expect(text).toMatch(/^Example checks \(engine checkRuleRun, .*\): seeds 1001–1002 of each start; every list passes\.$/m);
     // The first row's mean is `efsim rules`' sustained DPS on the same seeds.
     const plain = await rulesCommand(data, owner, l, "a", { seconds: 20, seeds: 2, firstSeed: 1001, workers: 1 });
     const mean = /Sustained DPS after the opener[^:]*: ([\d,]+)/.exec(plain)?.[1] as string;
@@ -124,6 +131,7 @@ describe("efsim rules with several lists", () => {
     expect(json.map((x) => x.kind)).toEqual(["rules-table", "rules-case", "rules-case", "rules-case", "rules-case"]);
     const [c1, c2, c3, c4] = json.slice(1) as [TableCaseRecord, TableCaseRecord, TableCaseRecord, TableCaseRecord];
     expect([c1.paired, c2.variant, c3.scenario, c4.list, c1.perSeed.length, c1.perSeed[0]?.length]).toEqual([undefined, "si-haste-every-end=every-end", "same", "a", 2, 2]);
+    expect([c1.checks.runs, c1.checks.failing]).toEqual([4, 0]);
     // The given scenario as its own variant (its second start rebuilt from it with the companion's start energy): the same runs.
     expect(c3.perSeed).toEqual(c1.perSeed);
     expect(c3.paired?.objective).toEqual({ gain: 0, se: 0, verdict: "noise" });
@@ -222,7 +230,19 @@ describe("the guided search's effective change", () => {
       expect(existsSync(partialPath(out))).toBe(false);
       const yes = { ...base, verify: { seeds: 4, first: 2001, gain: 0.03, se: 0.002, start: 1, final: 1, confirmed: true } } as unknown as GuidedResult;
       expect(writeGuided(data, yes, out, "in")).toBe(out);
-      expect(readRuleList(out).description).toMatch(/; confirmed on 4 seeds from 2001 \+3\.00% ± 0\.20/);    } finally {
+      expect(readRuleList(out).description).toMatch(/; confirmed on 4 seeds from 2001 \+3\.00% ± 0\.20/);
+      // Round 71 (the si-mimino-rossi-endmin-team report point 1): a confirmed gain that fails the example checks more
+      // often than the input list goes beside --out too.
+      const problems = [{ text: "Rossi's combo (rule 4) cut ult_crit_damage, a state of Rossi's own ultimate", runs: 3 }];
+      const checks = { example: { runs: 3, input: 0, final: 0, problems: [] }, verify: { runs: 8, input: 0, final: 3, problems }, pass: false };
+      const cut = { ...yes, checks } as unknown as GuidedResult;
+      writeFileSync(out, "the input\n");
+      expect(writeGuided(data, cut, out, "in")).toBe(unconfirmedPath(out));
+      expect(readFileSync(out, "utf8")).toBe("the input\n");
+      expect(readRuleList(unconfirmedPath(out)).description).toMatch(/; fails the example checks more often than the input list;/);
+      expect(checksLines(checks).join("\n")).toMatch(/so --out is not written[\s\S]*the verify runs: the list --out writes fails 3 of 8 runs, the input list 0: Rossi's combo \(rule 4\) cut ult_crit_damage, a state of Rossi's own ultimate \(3 runs\)$/);
+      expect(writeGuided(data, { ...cut, checks: { ...checks, pass: true } } as unknown as GuidedResult, out, "in")).toBe(out);
+    } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
