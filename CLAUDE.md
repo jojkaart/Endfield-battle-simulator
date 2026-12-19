@@ -181,7 +181,9 @@ copied (tests/hit-log-readers.test.ts lists a log's direct uses; round
 scenario)`: expected crits build no crit-triggered layer (MI Security's
 ATK, Wolven Blood), so a scenario meaning the fight's expected value
 plays rolled crits where the team has a crit trigger
-(TimelineContext.mutedCritTriggers names the muted ones; round 66). A replay-only hit is a whiff (the enemy moved, out of
+(TimelineContext.mutedCritTriggers names the muted ones; round 66); a
+rule list's fight as `efsim rules` plays it is engine `rulesScenario(data,
+scenario)` (rulesFight and its crit mode; round 71). A replay-only hit is a whiff (the enemy moved, out of
 reach) only by its own kit effects (a buff, Stagger, status, debuff or
 SP it applies): absent from the log at its time → whiff, present →
 landed (a model error), no effect of its own → undecided, never a
@@ -471,9 +473,13 @@ against each other on one tree: `efsim rules <scenario> <a.rules.json>
 <b.rules.json>…` (or a folder; `--priorities`: one list under each
 combo priority order; `--variant <id>=<r>[,…]` and `--scenario-variant
 <file>`, repeatable: every list under a reading or on a scenario, a
-gear loadout, too, each case paired against the first; `--json`: the
+gear loadout, too, each case paired against the first;
+`--controlled-variant <op>` and `--build-variant <op>.<path>=<v>`: a
+variant of both starts without a file, round 71; `--json`: the
 per-seed rows, and with one list the report's RulesRecord, which
-team-ab reads): 32 common seeds from 1001 and both starts in
+team-ab reads, its per-seed totals and `byKind`; `--by-kind`: damage by
+operator and skill kind; every report prints the example checks'
+verdict, engine checkRuleRun): 32 common seeds from 1001 and both starts in
 one batch, the paired change ± se against the first list by start and
 on the objective; the fight a list plays is engine `rulesFight` (300 s,
 no rotation), never an example's 60 s; `rules --format` (and the
@@ -483,10 +489,18 @@ kept edit whose own rule `--out` left out as never fired named as a
 deletion (round 61's Kay team rule 7), and writes `--out` only when the
 list wins on 48 seeds from 2001 (`--verify-seeds`), else
 `<out>.unconfirmed`, its rounds' lists in `<out>.partial`; round 62;
+and only when it fails the example checks no more often than the input
+list, a candidate failing them more often refused or tried with a
+`since` guard, policydiag.ts guardEdits, round 71; `--guided` with the
+variant options scores a list on every variant's starts, and with
+several lists searches from each and pairs the final lists on seeds
+from 3001, compareGuided;
 `efsim search --assume <id>=<r>` searches a timeline under a reading). team-ab's default teams are every examples/ team
 with a rules file (five: Estella, Ink Melt, Si-Mimino-Rossi-Endmin,
 Typhoeus-Kay, Typhoeus-Perlica; a `--team` that leaves out one whose
-kits changed says so). A
+kits changed says so; rules.ts `exampleTeams`, which
+tests/policy-checks.test.ts and policy-stepping read too: a new team's
+steps are docs/design/rules.md "Adding an example team", round 71). A
 background test run: add `--reporter=default
 --reporter=./scripts/vitest-progress.ts` (a line per finished file, a FAIL
 line's failed tests and first error lines, and `EFSIM-DONE vitest
@@ -575,7 +589,8 @@ the scoreboard's change and which logs got better or worse; it reads the
 working tree and fails when the code's content changed since it was
 queued, checked every 20 s while it waits too; docs, `*.md`, docs/tried/
 and scripts/probes/ may change, and a commit of the same tree is no
-change; a test file under tests/, not tests/helpers/, doesn't count; it
+change; a test file under tests/, not tests/helpers/, outside the suites
+it runs doesn't count (snapshots.ts runReads); it
 prints measure's "offset undone" line on the snapshots' own shares;
 docs/accuracy.md's By-stage table reads the development fixtures, so a
 fixture's `stage` edit needs `npm run accuracy`).
@@ -704,7 +719,9 @@ diff: `refresh <diff> --commits <base>..<ref>` writes it back under its
 name),
 and run `snapshots:update` once for the final commit (`-- --costs` only
 to rebalance the pending shards); `npm run measure -- --help` lists its
-options, checked before it queues; with no reference named and stale
+options, checked before it queues (`--dry-queue`: its queue-time
+decisions, at once or queued, kept answers, the ticket's lane and
+minutes, said and nothing queued; round 71); with no reference named and stale
 snapshots it measures against the merge base with main (`--against-snapshots`
 keeps the snapshots). Which hits a change moved and how their landings
 did (lost, with the NOLAND reason; a shift onto another logged hit's):
@@ -1397,14 +1414,18 @@ timeout re-run), and the line before the wait gives each suite's
 estimate. `--budget <min>` (110 by default) gives up the wait or starts
 no further suite once they no longer fit, and ends `EFSIM-DONE premerge
 partial` (exit 75): the passed steps are reused, so run it again rather
-than raising the limit. Before the final snapshots:update and premerge
+than raising the limit (a run a restart killed: the files its suites
+passed are the next run's at the same tree, premerge.ts takePartial,
+round 71). Before the final snapshots:update and premerge
 queue: `node scripts/premerge.ts --preflight` (seconds, no lock: a clean
 tree, the journal entry, main's code or snapshot commits merged, the
 docs/for-the-lead/ files still applying; snapshots:update asks the same
 before it queues and stops, `--no-preflight` runs anyway); premerge and snapshots:update
 say at their start when main has code or snapshot commits the branch
-lacks, and with `--stop-if-main-moved` stop there or give up the lock's
-wait when main moves meanwhile (`partial`: merge main, run it again). A game-data
+lacks, and in a worktree (`--stop-if-main-moved` elsewhere; premerge.ts
+stopsForMain, `--no-stop-if-main-moved` keeps going) stop there or give up
+the lock's wait when main moves meanwhile (`partial`: merge main, run it
+again). A game-data
 rebuild (~10 s) prints why on stderr (which inputs changed). To verify a
 commit while you go on editing: `node scripts/verify-at.ts [<ref>]`.
 
@@ -1419,8 +1440,9 @@ complex to verify"):
   (spawnSync per command), run with `node scratch/x.ts`: no shell
   programming anywhere, the repository's scripts included (round 10: a
   tracked `.sh` is one `exec node <script>.ts` line, where the harness
-  needs a file; tests/done-line.test.ts checks). Commit messages: write `scratch/msg.txt`
-  with the Write tool, then `git commit -F scratch/msg.txt -- <paths>`
+  needs a file; tests/done-line.test.ts checks). Commit messages: write a
+  new `scratch/msg-<n>.txt` per commit with the Write tool (a new file
+  needs no Read first), then `git commit -F scratch/msg-<n>.txt -- <paths>`
   (a new file `git add`ed first; the guard refuses a commit by pathspec
   of a path git doesn't know, or of TypeScript `npm run lint:changed`
   didn't pass at those contents, scratch/lint-changed.json, a file
@@ -1475,7 +1497,9 @@ complex to verify"):
   PreToolUse hook on every Bash call (.claude/settings.json, the owner
   2026-11-24; the main checkout's copy: a guard edit in a worktree reaches
   the hook from its merge, and `--check-file` from the worktree, which
-  names on stderr the copy that judged, tries the edited one): a refused command comes back with the reason and the safe form;
+  names on stderr the copy that judged, tries the edited one; a zmdlogs
+  view's options and lock rule are the CLI's of the checkout the command
+  runs in, bash-guard.ts viewRoot, round 71): a refused command comes back with the reason and the safe form;
   it ran nothing, its other commands included: run them again (`node
   scripts/bash-guard.ts --check-file <file>` tries a form). No code formatter
   (`.prettierignore` keeps `npx prettier` off): format by hand.
@@ -1547,7 +1571,7 @@ complex to verify"):
   points the waiting ticket at the tree now, its place kept; a measure
   whose plain entries a live ticket's whole measure of the same commit
   and readings is computing waits for it, then reads the answer cache
-  (measure.ts coveringPeers, at most PEER_WAIT_MAX_MS; `--no-wait-peer`
+  (measure-queue.ts coveringPeers, at most PEER_WAIT_MAX_MS; `--no-wait-peer`
   replays at once; round 64). Minutes of CPU (seed
   tables, `gear --rules`): `node scripts/with-lock.ts --name <job>
   <command>` (it reads the tree when its turn comes: `--at
@@ -1572,7 +1596,7 @@ complex to verify"):
   now waits, and how many tickets this worktree holds: one `--split
   commits` waits once; each measure ticket's commits; a measure with
   `--with-*` jobs queues as a long job, their recorded runs in its
-  estimate, measure.ts measureTicket); the queue's model is
+  estimate, measure-queue.ts measureTicket); the queue's model is
   scripts/lockqueue.ts (testlock.ts the lock's jobs); a command under
   with-lock is spawned after its wait, so it loads the tree then;
   `EFSIM_TEST_LOCK_FILE=<file>` gives a test its own queue.
@@ -1685,7 +1709,10 @@ check is read (two counts), then `snapshots:update` (it runs the tests over
 every development log when one is new).
 
 The lead: at a round's start, run `npm run measure -- --at <base>
---unaided` once (background mode), so every agent's first measure reads
+--unaided` once (background mode), and from a clean checkout at the base
+`node scripts/identity.ts --base <base> --full` (background mode: every
+log's identity answer at the base kept, so an agent's identity against
+the base hashes its tree's side alone; round 71), so every agent's first measure reads
 the base from the answer cache (round 34: 383 s of lock per agent
 otherwise; `--unaided` keeps the development logs' unaided runs, about
 3.5 min of workers, for `zmdlogs unaided --all --kept-from <base>`, and
@@ -1756,7 +1783,11 @@ families' files no agent holds: every brief lists them as "may touch
 with a note" by default; split it by question, or name the shared hot files,
 logcasts.ts or buffreplay.ts, in both briefs as "may touch with a note":
 an edit there is one function, committed alone, its message naming the
-other agent); where
+other agent; of two commits that depend on each other, the one valid
+alone first, an importer repointed to where a name already lives, the
+removal after: the guard refuses a commit dropping an export a changed
+file it leaves out imports at HEAD, bash-guard.ts droppedExportRefusal,
+round 71); where
 the cause is unknown, split by question; a fix in
 another agent's file goes back as a measured diff in docs/tried/, "held
 back", for the lead to apply after the merge), and
