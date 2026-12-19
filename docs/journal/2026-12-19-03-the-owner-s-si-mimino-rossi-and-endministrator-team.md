@@ -23,7 +23,8 @@ so each of the four as the controlled one; Mimino's basic attack level when she 
 - Mimino controlled, basic attack 9 → 10 / 11 / 12: +0.46% / +1.08% / +1.75% (± 0.00–0.01: every press the same);
   her basic attacks 6.25% of the team's damage at 9, 7.64% at 12 (full energy).
 - team-ab's default teams are five: SHORT_SEED_TEAMS 4 → 5 (scripts/team-ab.ts), so the default run stays one short
-  ticket; tests/team-ab.test.ts reads the constant; the team joins tests/policy-checks and policy-stepping;
+  ticket; tests/team-ab.test.ts reads the constant; the team joins tests/policy-checks and policy-stepping, and
+  tests/team-order.test.ts's examples that read a team slot (Si's);
   docs/for-the-lead/si-mimino-rossi-endmin-team.md proposes CLAUDE.md's "five" line.
 
 **Decisions:** Si kept as the controlled operator on a tie, the choice left to the owner in the scenario's description
