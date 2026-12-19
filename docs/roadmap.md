@@ -63,20 +63,23 @@ only where it hides such a mechanism.
   the hits list since round 66 (a persistent append-only list: rules
   ×1.10–1.20, rules.md "Speed, round 66"); what is left: the
   triggerState spread, GC.
-- **Friction rounds** ([friction/](friction/README.md)): rounds up to 68
-  done (round 68, 2026-12-09, five agents and a fresh paperwork agent,
-  all 45 points done: A: the replay's start rules and a fixture's clock
-  holds shared with the unaided simulation, `unaided --windows`; B:
-  numeric readings, TimelineScenario.clockHolds, cloneState, `gates --by
-  skill`; C: measure's `unaided` job and `unaided --kept-from`, the kept
-  record kinds declared once, the queue model in lockqueue.ts; D: no test
-  reaches usage.ts, holdout-paths.ts, comments out of the tests' and the
-  log check's keys, `// scans:` headers; E: `edit.ts --reverse` and
-  `commit-hunks --edits`, `lead-files --record ticket`, `check-links
-  --renumber-test`, outcomes' and summary's fixes); the backlog
-  ([2026-12-09-backlog-after-round-68.md](friction/2026-12-09-backlog-after-round-68.md):
-  no numbered points) and round 68's five reports are the next round's
-  (69 points, two rounds); its accuracy list
+- **Friction rounds** ([friction/](friction/README.md)): rounds up to 70
+  done (round 70, 2026-12-19, six agents and a fresh paperwork agent,
+  47 points: 40 done, 6 done but a part, 1 already so; summary
+  [2026-12-19-round-70.md](friction-done/2026-12-19-round-70.md): A: the
+  unaided view's `--locks`, `--chain-pairs`, `--stack`, `--kit-buff`,
+  `--trigger`, a press's placement choice; B: stage factors in the
+  unaided run, `unaided --against…`, a refused press's failed part, the
+  forced run's pre-fight press and one teammate chain (the unaided mean
+  −22.3 → −25.3%); C: `measure --unaided` per variant and split part,
+  JOB_KIND_SPECS, smoke before a timeline measure, tie-order.ts `--by`;
+  D: identity's proof for snapshots:update, runstate wait, a restart's
+  queue place; E: the stale message guard, readingProblem, scan headers,
+  lint:changed's examples; F: `outcomes --apply`, `carry --title`,
+  `--renumber-test --side`, `lead-files --record type:`); the backlog
+  ([2026-12-19-backlog-after-round-70.md](friction/2026-12-19-backlog-after-round-70.md):
+  3 points, 5 weighted) and round 70's seven reports are the next
+  round's; its accuracy list
   adds the landing phases that read only the first target, a tail cut whose cast's own
   actions run on and one rule for what a jump skips (Laevatain),
   Typhoeus's slot-named cast events read by slot,
