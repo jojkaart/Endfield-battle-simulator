@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 371 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 372 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -56,6 +56,48 @@ windows, 4aa7's other Tower 19 stretches), bias −0.3%.
 open her combo), 206,496 in 30 s. No rules list: the default teams are
 four-operator lists. team-ab against f8b1f3b: the four default teams the
 same.
+
+## 2026-12-18: Round 70 agent C: measure, kept records, the tie probe
+
+**Goal:** friction round 70's measure points (a restart of agent C's lost first try, base f8b1f3b): the unaided
+error per variant and per split part, one declaration per measure job kind, each variant's reach a tested
+function, smoke before a timeline measure, an unaided-only measure's lock estimate, the kept-records views'
+`quiet` flag, and one tie-order probe.
+
+**Done:**
+- `measure --unaided` compares its sides by fight, operator and gate (packages/logs measuredrecords.ts
+  compareUnaided, unaidedComparisonLines: the moved fights, operators whose mean moved more than a point, combos
+  a gate held or dropped), runs each `--variant` / `--variant-patch` / `--variant-edits` on its own tree (a kit-only
+  patch on its teams' fights) against the plain tree, and each `--split` part on the fights whose unaided run the
+  whole change moved, even where no verdict moved (round-69-census point 1). A two-log check: combo-queue=free
+  −16.5% → −9.0%. The record is B's to reuse for `zmdlogs unaided --against-patch`.
+- A measure job kind is one scripts/measure-jobs/context.ts JOB_KIND_SPECS entry; the worker's dispatch, identity's
+  `--worker` checks and the view builders read it, and tests/answer-cache.test.ts names each missing piece
+  (round-68-measure-lock point 1). `identity --base f8b1f3b --worker` on two logs: every job kind the same; worker
+  blobs rewritten, no format bump.
+- measure.ts variantReach / variantNeedsPlain (round-68-measure-lock point 4), tests/measure-reach.test.ts.
+- measure plays `smoke --examples` before it queues a timeline/ or assumptions.ts change and refuses a broken
+  example unless `--no-smoke-first` (round-69-cast-locks point 1); CLAUDE.md lines in
+  docs/for-the-lead/round-70-c.md.
+- An `--unaided` measure is labelled "measure.ts unaided" in the lock's history, and one whose other answers are
+  kept is estimated from its unaided work (keptWork, UNAIDED_COST_FACTOR 2) until the label has runs
+  (round-68-unaided point 5).
+- `zmdlogs totals --by event` and `zmdlogs unaided` read kept records with keptLine's shared count line
+  (`rest: "left out"`); `gates` keeps `quiet` for its second record of the same answers (round-68-measure-lock
+  point 6).
+- scripts/probes/timing/tie-order.ts `--by slot|pair|kind|opener|controlled[,…]` from measure's kept combo windows
+  (`--kept-from`), `--fresh` the replay; tie-kinds.ts retired (round-69-team-chains point 2). At f8b1f3b's kept
+  records: by kind an infliction's icon before a forced reaction's 0 of 19 (5 beyond 1 s), round 69's count; by
+  slot 97 of 308 in slot order (round 67: 96 of 307 from the replay).
+
+**Decisions:** the kept form of tie-order can't tell an `ahead` opening (GateWindow keeps no event kind); adding one
+would change gatesview's record and the answers' format, so `--fresh` keeps the exact count. `--by controlled`
+needs the replay's state and is refused without `--fresh`. Smoke-first runs on the working tree only; with `--at`
+it names the smoke command instead.
+
+**Problems:** the first try of this agent was lost; the restart redid every point from f8b1f3b. Nothing here
+changes what the replay, the check or the unaided run computes: the scoreboard and the unaided error (−16.5% on
+the two-log checks, unchanged at both sides) stay as they were.
 
 ## 2026-12-18: Round 70 F: friction.ts paperwork, test renumbering at the merge, lead-files sub-records
 
@@ -410,40 +452,3 @@ teammatesteps.ts's forced run still makes no pre-fight press (adding it would mo
 count): left as it was, for the backlog.
 
 Scoreboard: unchanged (see the final snapshots:update).
-
-## 2026-12-09: Round 68 C: measure, the lock and kept records
-
-Goal: agent C of friction round 68 (base 72f4768), ten points on measure, the test lock and
-measure's kept records. A tooling round: no scoreboard number moves.
-
-Done:
-
-- A measure job kind `unaided` (scripts/measure-jobs/unaided.ts, JOB_FORMATS `unaided: 1`):
-  `npm run measure -- --unaided` runs `zmdlogs unaided`'s defaults on every development log at
-  the code and the base, kept in the answer cache, and prints each side's mean error;
-  `zmdlogs unaided --kept-from <ref>` reads them with nothing replayed (the check's bias from
-  that commit's records too), and without it reads this code's kept runs and replays the rest.
-  At 72f4768: 94 fights, mean −24.2%, mean |·| 26.0% (the round-67 number), in 206 s of
-  workers; the view then takes seconds. identity.ts `--worker` runs the kind.
-- measure with `--with-*` jobs queues as a long job whose estimate adds the jobs' recorded runs
-  (measureTicket); the exclusive wait's status line was already round 66's (1e29c1b).
-- measure.ts main's selection is `selectKeys` (readers passed in; main and cachePlan) and its
-  variant routing `routeVariants`: holdout-blindness and measure.test call them instead of
-  matching main's source text.
-- testlock.ts's queue model moved to scripts/lockqueue.ts (split-module `--reexport`: no importer
-  changed; testlock re-exports the names until the lead drops it after the merge). Its jobLabel's
-  local `main` had to be renamed first: split-module read it as the module's `main`.
-- `node scripts/answer-cache.ts --count --at <ref>`: a commit's kept plain entries and unaided
-  runs; measure's cache line says when the base isn't measured whole yet.
-- Kept record kinds are declared once (measuredrecords.ts RECORD_VIEW_MODULES); keptLine's
-  `rest` ("replayed" or "left out"); a record's unit and size budget (frames, exact values,
-  RECORD_BYTES_BUDGET 100 kB median) and `node scripts/measured-records.ts --sizes` (at 72f4768
-  the medians run from 1.7 kB, resources, to 77 kB, damageSides).
-- The lock's docs: EFSIM_TEST_LOCK_FILE and that a locked command loads only after its wait.
-- bench ends with a `to quote:` line; rules.md says speed sections quote it.
-- A locked zmdlogs view's rerun ends with `EFSIM-DONE zmdlogs-<view> pass|fail` for runstate wait.
-
-Problems: the container restarted mid-round and killed the base measure; run again, it read
-the plain entries from the answer cache and only the unaided runs cost time. The bash guard
-judges by main's copy, so `zmdlogs unaided --all --kept-from` is refused in the foreground
-until this branch merges (the worktree's copy says ok).

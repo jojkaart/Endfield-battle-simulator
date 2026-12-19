@@ -65,12 +65,13 @@ describe("the kept unaided runs", () => {
   });
 
   it("give measure --unaided's lines: each side's mean over one-target fights, and the change on the fights both have", () => {
-    const r = (sim: number, several = false): UnaidedSummed => ({ several, simulated: { total: sim, perOperator: {}, perKind: {} }, logged: { total: 100, perOperator: {}, perKind: {} } });
+    const r = (sim: number, several = false): UnaidedSummed => ({ several, team: [], simulated: { total: sim, perOperator: {}, perKind: {} }, logged: { total: 100, perOperator: {}, perKind: {} } });
     const code = new Map([["a.json", r(80)], ["b.json", r(120)], ["m.json", r(10, true)]]);
     const base = new Map([["a.json", r(70)], ["b.json", r(90)]]);
-    const lines = unaidedMeasureLines([{ label: "the code", runs: code, ref: "abc" }, { label: "base x", runs: base }]);
+    const lines = unaidedMeasureLines([{ label: "the code", runs: code, ref: "abc", against: "base x" }, { label: "base x", runs: base }]);
     expect(lines[1]).toMatch(/the code: 2 fights against one target \(1 several-targets left out\).*mean \+0\.0%, mean \|·\| 20\.0%; `zmdlogs unaided --all --kept-from abc`/);
     expect(lines[2]).toMatch(/base x: 2 fights.*mean −20\.0%, mean \|·\| 20\.0%$/);
-    expect(lines[3]).toBe("  on the 2 fights both have: base x mean −20.0% → the code +0.0%");
+    expect(lines[3]).toBe("  the code against base x, the 2 fights against one target both have: mean −20.0% → +0.0%, mean |·| 20.0% → 20.0%");
+    expect(lines[4]).toBe("    2 fight(s) moved: b −10.0% → +20.0%, a −30.0% → −20.0%");
   });
 });

@@ -73,7 +73,7 @@ import { atCommit, dataLine, removeAtCommit, snapshotCommit } from "./at-commit.
 import { logKeys, pool } from "./measure.ts";
 import { answerCache } from "./answer-cache.ts";
 import type { MeasureAnswer, MeasureJob } from "./measure-worker.ts";
-import { JOB_KINDS, type JobKind } from "./measure-jobs/context.ts";
+import { JOB_KIND_SPECS, JOB_KINDS, TREE_COPY, type JobKind, type KindCheck } from "./measure-jobs/context.ts";
 import { runLockedAsync, testLockFile } from "./testlock.ts";
 import { logCheckKey, logReach, treeAt } from "./test-inputs.ts";
 import { keepIdentityProof, keptPending, PENDING_WRITERS, proofLine } from "./snapshots.ts";
@@ -167,32 +167,24 @@ export interface WorkerCheck {
 }
 
 /** A totals check's variant tree, replaced by a second checkout of the tree's own code (identity --worker's main). */
-export const TREE_COPY = "<a second checkout of the tree>";
+export { TREE_COPY };
 
 /**
- * --worker's checks: every job kind (JOB_KINDS), an entry and a placement also with their rows (`hits`), the negative
- * control on the verified logs alone (as measure runs it), the compiled data's kinds once. Throws for a kind it has no
- * check for, so a new kind gets one here.
+ * --worker's checks: every job kind's (measure-jobs/context.ts JOB_KIND_SPECS `checks`, round 70, the
+ * round-68-measure-lock report point 1: a hand table here named each kind again): an entry and a placement also with
+ * their rows (`hits`), the negative control on the verified logs alone (as measure runs it), the compiled data's kinds
+ * once (`logs: "none"`: one job keyed by the kind). Throws for a kind declared with no check.
  */
 export function workerChecks(keys: readonly string[], verified: (key: string) => boolean): WorkerCheck[] {
-  const each = (kind: JobKind, extra: Partial<MeasureJob> = {}, ks: readonly string[] = keys) => ks.map((key): MeasureJob => ({ key, what: kind, ...extra }));
-  const byKind: Record<JobKind, WorkerCheck[]> = {
-    entry: [{ label: "entry", kind: "entry", jobs: each("entry") }, { label: "entry with --hits rows", kind: "entry", jobs: each("entry", { hits: true }) }],
-    placement: [{ label: "placement", kind: "placement", jobs: each("placement") }, { label: "placement with its casts", kind: "placement", jobs: each("placement", { hits: true }) }],
-    negative: [{ label: "negative control", kind: "negative", jobs: each("negative", { factors: [0.97, 1.03] }, keys.filter(verified)) }],
-    identity: [{ label: "identity", kind: "identity", jobs: each("identity") }],
-    data: [{ label: "data", kind: "data", jobs: [{ key: "data", what: "data" }] }],
-    "data-parts": [{ label: "data-parts", kind: "data-parts", jobs: [{ key: "data-parts", what: "data-parts" }] }],
-    totals: [
-      { label: "totals (the tree's copy as its variant) against entry", kind: "totals", jobs: each("totals", { variants: [TREE_COPY] }), baseJobs: each("entry") },
-      { label: "totals with --hits rows against entry with them", kind: "totals", jobs: each("totals", { variants: [TREE_COPY], hits: true }), baseJobs: each("entry", { hits: true }) },
-    ],
-    // Round 68: the development logs' unaided simulation (a base before round 68 answers it as a placement job).
-    unaided: [{ label: "unaided", kind: "unaided", jobs: each("unaided") }],
+  const jobsOf = (what: JobKind, c: Pick<KindCheck, "options" | "logs">): MeasureJob[] => {
+    const ks = c.logs === "none" ? [what] : c.logs === "verified" ? keys.filter(verified) : keys;
+    return ks.map((key): MeasureJob => ({ key, what, ...c.options }));
   };
-  const missing = JOB_KINDS.filter((k) => !byKind[k]);
-  if (missing.length) throw new Error(`identity --worker: no check for the job kind(s) ${missing.join(", ")} (workerChecks)`);
-  return JOB_KINDS.flatMap((k) => byKind[k]).filter((c) => c.jobs.length);
+  const missing = JOB_KINDS.filter((k) => !JOB_KIND_SPECS[k].checks.length);
+  if (missing.length) throw new Error(`identity --worker: no check for the job kind(s) ${missing.join(", ")} (measure-jobs/context.ts JOB_KIND_SPECS)`);
+  return JOB_KINDS.flatMap((kind) =>
+    (JOB_KIND_SPECS[kind].checks as readonly KindCheck[]).map((c): WorkerCheck => ({ label: c.label, kind, jobs: jobsOf(kind, c), ...(c.base ? { baseJobs: jobsOf(c.base.what as JobKind, { ...(c.base.options ? { options: c.base.options } : {}), ...(c.logs ? { logs: c.logs } : {}) }) } : {}) })),
+  ).filter((c) => c.jobs.length);
 }
 
 /** An answer as --worker compares it: the time left out, an error by its first line (a stack names the side's folder). */

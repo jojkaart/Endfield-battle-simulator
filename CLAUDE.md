@@ -407,7 +407,10 @@ a changed kit file's game buffs whose applying hits or triggers changed
 a log-only correction takes a kit buff of its own)).
 After a
 change to the engine's timing rules (packages/engine/src/timeline/, kit
-timing): `npm run smoke` (`npm run smoke -- --examples`: every example
+timing): smoke --examples before the first measure of a timeline/ change
+(measure runs it itself before it queues one and refuses a broken
+example, `--no-smoke-first` queues anyway; round 70); `npm run smoke`
+(`npm run smoke -- --examples`: every example
 played outside the lock, seconds, the tests reading a failing one;
 `--examples --assume <id>=<r>`: each example's total under the readings
 beside its default, and the readings' readers; under
@@ -588,7 +591,10 @@ run keeps its code, a later fix means stopping it and queueing again):
 measure of at most three logs named with `--logs` runs at once, outside
 the test lock; a measure whose answers are kept (scripts/answer-cache.ts,
 packages/logs answercache.ts: by code, fixture, readings and job, every
-worktree's; a change to a worker module (scripts/measure-worker.ts, a
+worktree's; a new job kind is a scripts/measure-jobs/context.ts
+JOB_KIND_SPECS entry (its module, identity's checks, its view's job
+builder; tests/answer-cache.test.ts names each piece it lacks, round
+70); a change to a worker module (scripts/measure-worker.ts, a
 job kind's scripts/measure-jobs/<kind>.ts): tests/answer-cache.test.ts
 says whether to bump ANSWER_FORMAT (an answer computed differently) or
 the kinds' JOB_FORMATS that module decides, or neither (a new describing
@@ -1636,7 +1642,10 @@ The lead: at a round's start, run `npm run measure -- --at <base>
 --unaided` once (background mode), so every agent's first measure reads
 the base from the answer cache (round 34: 383 s of lock per agent
 otherwise; `--unaided` keeps the development logs' unaided runs, about
-3.5 min of workers, for `zmdlogs unaided --all --kept-from <base>`;
+3.5 min of workers, for `zmdlogs unaided --all --kept-from <base>`, and
+a later `measure --unaided` compares each side, variant and `--split`
+part by fight, operator and held combos (measuredrecords.ts
+compareUnaided; an unaided-only run a short job, round 70);
 `node scripts/answer-cache.ts --count --at <base>` counts what is kept), with a
 `--variant` for each reading a brief's "before" number reads (round 59:
 the `shut` count took an agent a 35 min measure of the base); a speed
