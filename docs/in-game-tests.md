@@ -89,7 +89,6 @@ inserts conflict on the whole table).
 | [122](#test-122) the Si boss's return: combo cooldowns | anyone, in the Si boss rush | the log records no cooldowns, and every stretch outlasts them | `122: the combo icons ready at once after the cutscene` |
 | [123](#test-123) a boss rush's starting SP | anyone, in any boss rush | the log records no SP | `123: three segments at the start` |
 | [130](#test-130) Laevatain's combo at 4 Melting Flame: Scorching Heart again? | Laevatain and a Heat teammate (Wulfgard) | the logs disagree (c83c restarts it, 458b doesn't); the stack isn't listed | `130: restarts in Twilight, not outside` |
-| [132](#test-132) Liino as a teammate: does she basic-attack on her own? | Liino, on a dummy | the logs show it rarely (50 steps in 610 s, none in 19 of 28 fights), not why | `132: never while idle / only while I attack / after her stance` |
 | [133](#test-133) a dash in the middle of a basic attack: which step comes next? | anyone (Si, Typhoeus or Laevatain best), on a dummy | dashes aren't logged; the logs repeat a step 110 times, not why | `133: early dash the same step, late dash the next, idle attack 1` |
 | [135](#test-135) Laevatain's Twilight: does the battle-skill icon turn back before her sword attacks end? | Laevatain, on a dummy, a stopwatch | the log lists neither Twilight nor the button; four logged plain battle skills come before enhanced attacks, seven enhanced ones come later than 15 s | `135: icon back at 15 s, sword attacks to 20 s` |
 | [136](#test-136) Rossi's sequence 2 with a teammate's icon already up | Rossi and any combo teammate | the log records no icons; 1 of 52 logged sequence-2 presses had an older icon up | `136: sequence 2 first` |
@@ -2917,8 +2916,8 @@ frame a teammate became free, where the logs' first step comes a median
 fight's start. Now a teammate waits 2 s (ranged, far) or 3.5 s (melee), 4 s
 more at the fight's start, and pauses 6 s after a full chain: +2.0% steps
 (engine assumptions teammate-start and teammate-pause, the evidence in
-docs/design/assumptions.md). Liino alone attacks far less than the engine
-plays: [test 132](#test-132).
+docs/design/assumptions.md). Liino's excess was her missing pre-fight
+stance in the forced run, not her AI (round 70): [test 132](#test-132).
 
 **Why:** the engine now has teammates basic-attack on their own
 (accuracy plan B0): each runs its full chain, then pauses about 3.5 s
@@ -3698,7 +3697,18 @@ press, if her hover lasts. `own first`: hers, the teammate's icon still up after
 docs/tried/2026-12-08-controlled-combo-unqueued.diff).
 **Reply, e.g.:** `131: the teammate's first` / `131: Typhoeus's aerial combo first, the other icon still up`.
 
-### <a id="test-132"></a>132. Liino as a teammate: does she basic-attack on her own? (ready, if you have Liino; the owner's Liino team)
+### <a id="test-132"></a>132. Liino as a teammate: does she basic-attack on her own? (decided by the logs, 2026-12-19: yes, in her free time; her excess was the forced run's missing stance; don't ask)
+
+**Decided by the logs (2026-12-19, round 70, b7357e39):** the stretches the engine counted as Liino's free time were
+mostly her Vocalist Stance: packages/logs teammatesteps.ts's forced run (the log check's presses forced at their
+logged frames) never made the replay's pre-fight press, her stance, so she was free there where the log has her in
+it. With the press made, her free time over the development fights is 185 s, not 599 s (21 fights, not 28), and the
+engine's model plays 27 steps against her 50 logged ones: −46%, where it had played +334%; all operators' steps
++3.2% → +0.7% (scripts/probes/teammates/teammate-steps.ts; docs/open-problems.md, the unaided simulation's point 6).
+So she does basic-attack on her own in her free time, like the others, and nothing here needs the game: what is
+left, her steps 46% under the model's in that time, is a pace and delay question the logs answer
+(`teammate-steps.ts --log-timing`: her first-step delays, gaps after a chain and empty stretches). The test as it
+was written, below, is kept for its history.
 
 **Why:** the engine has every teammate basic-attack on its own in its free time (engine assumptions teammate-start
 and teammate-pause, refitted on the logs in round 67: a melee teammate starts 3.5 s after it becomes free, a ranged
