@@ -162,16 +162,29 @@ function phaseWindow(fx: StageFactorFixture, w: StagePhaseEntry): StageFactor {
  * A fixture's stage factor windows (stageFactorsOf) as a simulation's damage-taken windows in frames
  * (TimelineScenario.damageFactors; round 70, the round-69-census report point 2): unaided.ts unaidedScenario gives the
  * simulation of the log the factors the log check reads at each logged hit, so its landings and landedTotal carry
- * them. Each window's [from, to) in the log's frames, its `byElement` as the fixture's; a break phase ends at
- * the log's Stagger break, not the simulation's own (which the simulation may reach elsewhere or never).
+ * them. Each window's [from, to) in the log's frames, its `byElement` as the fixture's. A break phase's window
+ * (`endsAtBreak`) is left out: it ends at the simulation's own Stagger break, so the simulation enters it with an enemy
+ * action `breakPhase` at its start (stageBreakPhaseStarts; engine stagerules.ts breakPhaseModifiers; the
+ * backlog-after-round-70 point 1: round 70 ended it at the log's break, wherever the simulation broke the bar).
  */
 export function stageDamageFactors(fx: StageFactorFixture): DamageFactor[] {
   const frame = (ms: number) => Math.round((ms * FPS) / 1000);
   return stageFactorsOf(fx).flatMap((w) => {
     const [from, to] = [frame(w.from), frame(w.to)];
-    if (to <= from) return [];
-    return [{ from, to, factor: w.factor, ...(w.byElement ? { byElement: w.byElement } : {}), why: w.part ?? w.endsAtBreak ?? "stageFactors" }];
+    if (to <= from || w.endsAtBreak !== undefined) return [];
+    return [{ from, to, factor: w.factor, ...(w.byElement ? { byElement: w.byElement } : {}), why: w.part ?? "stageFactors" }];
   });
+}
+
+/**
+ * The frames a fixture's break phases start at (its stageFactors phase entries' `from`: the boss's skill, which its AI
+ * times), for a simulation's enemy actions `breakPhase` (unaided.ts unaidedScenario): the phase's factors are the
+ * enemy's (EnemyData.breakPhases), its end the simulation's own Stagger break.
+ */
+export function stageBreakPhaseStarts(fx: StageFactorFixture): number[] {
+  return stageFactorsOf(fx)
+    .filter((w) => w.endsAtBreak !== undefined)
+    .map((w) => Math.round((w.from * FPS) / 1000));
 }
 
 /**
