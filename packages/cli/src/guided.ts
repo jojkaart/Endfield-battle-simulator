@@ -19,6 +19,13 @@
 // own ultimate state (guardEdits: the rule read only so many seconds after that ultimate), judged as an edit. --out
 // is written only when the list it writes fails exampleChecks (the test's runs) no more than the input list, and the
 // verify seeds' checks no more often.
+//
+// Scenario variants (round 71, the si-mimino-rossi-endmin-team report point 3: a team whose controlled operator is
+// open needed one search per operator, and each found its own local optimum): GuidedOptions.variants adds each
+// variant's starts (the scenario and its second start) to the starts every list is played on, the objective their
+// mean, so one search scores a candidate under every controlled operator or build at once; the check's per-start
+// lines say which variant a list wins on. Several start lists are the command's: one search from each, the final
+// lists then paired on fresh seeds (compareGuided).
 
 import { rmSync, writeFileSync } from "node:fs";
 import {
@@ -55,7 +62,7 @@ import {
 } from "@efsim/engine";
 import { num, pct, table } from "./format.ts";
 import { playSettings, seedJobs, type PlaySettings } from "./diagnose.ts";
-import { describeRuleList, ruleListText } from "./rules.ts";
+import { describeRuleList, ruleListText, type ScenarioVariant } from "./rules.ts";
 import { commandPool, type RulesPool, type RulesResult } from "./rulespool.ts";
 import { codeProvenance } from "./provenance.ts";
 import { alternatives, holds, underAssume, verdict } from "./assume.ts";
@@ -109,6 +116,12 @@ export interface GuidedOptions {
   readonly also?: { readonly scenario: Omit<TimelineScenario, "rotation">; readonly label: string };
   /** The given scenario's label in reports (default "the given start"). */
   readonly label?: string;
+  /**
+   * Scenario variants (rules.ts controlledVariant, buildVariant, a --scenario-variant file): each variant's scenario,
+   * and its second start when the search has one, are starts too, every list played on each and scored by the mean
+   * over all starts (the `mean` objective only).
+   */
+  readonly variants?: readonly ScenarioVariant[];
   readonly objective?: GuidedObjective;
   /** The final list against the start, on the fresh seeds, under each other reading of the team's kits' open assumptions (assume.ts). */
   readonly assumptions?: boolean;
@@ -249,6 +262,22 @@ function startCues(p: Played): PolicyCue[] {
   return out;
 }
 
+/** A start a list is played on: a scenario and its label. */
+type GuidedStart = { readonly scenario: Omit<TimelineScenario, "rotation">; readonly label: string };
+
+/**
+ * The starts a list is scored on: the given one, its second start (the `mean` objective), then each scenario variant's
+ * scenario and second start (GuidedOptions.variants). startCues reads the first two.
+ */
+function guidedStarts(scenario: Omit<TimelineScenario, "rotation">, o: GuidedOptions, objective: GuidedObjective): GuidedStart[] {
+  if (o.variants?.length && objective !== "mean") throw new Error("scenario variants score a list by the mean over every start: not with --objective first");
+  return [
+    { scenario, label: o.label ?? "the given start" },
+    ...(objective === "mean" && o.also ? [o.also] : []),
+    ...(o.variants ?? []).flatMap((v) => [{ scenario: v.scenario, label: v.label }, ...(o.also && v.alsoScenario ? [{ scenario: v.alsoScenario, label: `${v.label}, ${o.also.label}` }] : [])]),
+  ];
+}
+
 /** The guided search (module comment). */
 export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "rotation">, rawList: RuleList, o: GuidedOptions = {}): Promise<GuidedResult> {
   const t0 = performance.now();
@@ -260,7 +289,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   const M = Math.max(C, o.maxSeeds ?? 64);
   const penalty = o.penalty ?? RULE_SEARCH_PENALTY;
   const objective: GuidedObjective = o.also ? (o.objective ?? "mean") : "first";
-  const starts: { scenario: Omit<TimelineScenario, "rotation">; label: string }[] = [{ scenario, label: o.label ?? "the given start" }, ...(objective === "mean" && o.also ? [o.also] : [])];
+  const starts = guidedStarts(scenario, o, objective);
   const veto = objective === "first" ? o.also : undefined;
   // The command's pool, kept for its other batches (rulespool.ts commandPool).
   const pool: RulesPool = commandPool(data, settings.workers);
@@ -330,7 +359,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
       randomEdit: (rng, l) => editRuleList(rng, randomPool, l, 12),
     });
     const cands: { text: string; kind: GuidedEditKind | "merge"; list: RuleList }[] = [];
-    if (split.length && starts.length > 1) {
+    if (split.length && objective === "mean" && o.also) {
       const cues = startCues(curRuns);
       for (const { base, t } of split.slice(0, 2))
         for (const c of cues) {
@@ -815,4 +844,50 @@ export function writeGuided(data: GameData, r: GuidedResult, out: string, file: 
   writeFileSync(path, ruleListText(data, guidedOutList(r), [r.start.list.description, found].filter(Boolean).join(" ")));
   rmSync(partialPath(out), { force: true });
   return path;
+}
+
+/** The first seed of compareGuided's runs: past the search's (1…), the check's (1001…) and the confirmation's (2001…). */
+export const COMPARE_SEED = 3001;
+
+/** Several searches' final lists on the same fresh seeds and starts (compareGuided). */
+export interface GuidedComparison {
+  readonly seeds: number;
+  readonly first: number;
+  readonly starts: readonly string[];
+  /** Per list, in the given order: the objective's mean, each start's mean, and the paired change against the best list. */
+  readonly rows: readonly { readonly file: string; readonly mean: number; readonly perStart: readonly number[]; readonly gain: number; readonly se: number }[];
+  /** The index of the list with the highest objective. */
+  readonly best: number;
+}
+
+/**
+ * Several start lists' searches compared (round 71, the si-mimino-rossi-endmin-team report point 3: a search from the
+ * hand list reached a local optimum 9% below one from another start): each list (a search's guidedOutList, or its
+ * input list where it kept nothing) played on every start of the searches (guidedStarts, the same options) on `seeds`
+ * seeds from COMPARE_SEED, which no search played, paired against the best by the objective.
+ */
+export async function compareGuided(data: GameData, scenario: Omit<TimelineScenario, "rotation">, lists: readonly { readonly file: string; readonly list: RuleList }[], o: GuidedOptions & { readonly seeds?: number } = {}): Promise<GuidedComparison> {
+  const objective: GuidedObjective = o.also ? (o.objective ?? "mean") : "first";
+  const starts = guidedStarts(scenario, o, objective);
+  const { settings } = playSettings(data, scenario, { ...(o.seconds !== undefined ? { seconds: o.seconds } : {}), ...(o.reaction !== undefined ? { reaction: o.reaction } : {}), ...(o.workers !== undefined ? { workers: o.workers } : {}) });
+  const K = o.seeds ?? VERIFY_SEEDS;
+  o.progress?.(`compare: ${lists.length} final lists on ${K} seeds from ${COMPARE_SEED} on ${starts.length} start${starts.length === 1 ? "" : "s"}`);
+  const team = scenario.team.map((b) => b.operator);
+  const r = await commandPool(data, settings.workers).run(lists.flatMap((l) => starts.flatMap((st) => seedJobs(st.scenario, resolveRuleList(data, team, l.list), settings, K, {}, COMPARE_SEED))));
+  const played: Played[] = lists.map((_, i) => starts.map((_, s) => r.slice((i * starts.length + s) * K, (i * starts.length + s + 1) * K)));
+  const obj = played.map((p) => objectiveOf(p));
+  const means = obj.map(mean);
+  const best = means.indexOf(Math.max(...means));
+  const rows = lists.map((l, i) => ({ file: l.file, mean: means[i] as number, perStart: (played[i] as Played).map((rs) => mean(rs.map((x) => x.sustainedDps))), ...pairedGain(obj[best] as number[], obj[i] as number[]) }));
+  return { seeds: K, first: COMPARE_SEED, starts: starts.map((s) => s.label), rows, best };
+}
+
+/** compareGuided's report: a row per list, the objective, each start's mean (the best per start marked) and the change against the best. */
+export function formatComparison(c: GuidedComparison): string[] {
+  const bestAt = c.starts.map((_, s) => c.rows.reduce((b, r, i) => ((r.perStart[s] ?? 0) > ((c.rows[b] as GuidedComparison["rows"][number]).perStart[s] ?? 0) ? i : b), 0));
+  const rows = c.rows.map((r, i) => [`${i === c.best ? "* " : "  "}${r.file}`, n0(r.mean), ...r.perStart.map((x, s) => `${n0(x)}${bestAt[s] === i ? " *" : ""}`), i === c.best ? "best" : pm(r)]);
+  return [
+    `The searches' final lists on ${c.seeds} seeds from ${c.first} (no search played them)${c.starts.length > 1 ? `, by the mean over ${c.starts.length} starts` : ""}; * the best list, and the best on each start:`,
+    table(["list", "objective", ...c.starts, "vs best"], rows, ["l", "r", ...c.starts.map(() => "r" as const), "r"]),
+  ];
 }

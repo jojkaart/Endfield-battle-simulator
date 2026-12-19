@@ -11,7 +11,7 @@ import { advance, apply, createContext, init, kitAssumptions, resolveRuleList, r
 import { readScenario } from "@efsim/cli";
 import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, variantSecondStart, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
 import { normalized, readRules } from "../scripts/team-ab.ts";
-import { checksLines, deletionEdits, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, ruleListDiff, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
+import { checksLines, compareGuided, COMPARE_SEED, deletionEdits, formatComparison, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, ruleListDiff, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
 import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
 
 const data = loadGameData();
@@ -211,6 +211,30 @@ describe("the rules searches' --out", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  }, 120_000);
+});
+
+// Round 71 (the si-mimino-rossi-endmin-team report point 3): one search scores a list under every scenario variant's
+// starts, and several start lists' final lists are paired on seeds no search played.
+describe("the guided search over scenario variants and several start lists", () => {
+  it("plays every list on each variant's starts, and pairs the lists against the best", async () => {
+    const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+    const zero = readScenario(join(ROOT, "examples/estella-si-akekuri-arcane-zero.scenario.json"));
+    const also = { scenario: zero, label: "zero" };
+    const variants = [controlledVariant(data, owner, zero, "Si")];
+    const g = await guidedSearch(data, owner, l, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, candidates: 1, random: 0, extend: 1, checkSeeds: 0, verifySeeds: 0, workers: 1, also, label: "owner", variants });
+    expect(g.starts).toEqual(["owner", "zero", "Si controlled", "Si controlled, zero"]);
+    expect(g.start.perStart).toHaveLength(4);
+    await expect(guidedSearch(data, owner, l, { seconds: 20, also, objective: "first", variants })).rejects.toThrow(/not with --objective first/);
+    const other = { ...l, rules: l.rules.slice(0, -1) };
+    const c = await compareGuided(data, owner, [{ file: "a", list: l }, { file: "b", list: other }, { file: "a again", list: l }], { seconds: 20, seeds: 2, workers: 1, also, label: "owner", variants });
+    expect([c.first, c.seeds, c.starts]).toEqual([COMPARE_SEED, 2, g.starts]);
+    expect(c.rows[c.best]?.gain).toBe(0);
+    expect(c.rows[2]?.mean).toBe(c.rows[0]?.mean);
+    expect(c.rows.every((r) => r.perStart.length === 4 && Math.abs(r.mean - r.perStart.reduce((a, b) => a + b, 0) / 4) < 1e-6)).toBe(true);
+    const text = formatComparison(c).join("\n");
+    expect(text).toMatch(/^The searches' final lists on 2 seeds from 3001 \(no search played them\), by the mean over 4 starts/);
+    expect(text).toMatch(/\n\* (a|b|a again) +[\d,]+ .* best$/m);
   }, 120_000);
 });
 

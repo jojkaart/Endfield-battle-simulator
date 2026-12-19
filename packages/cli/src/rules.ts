@@ -38,7 +38,8 @@ import {
   type TimelineScenario,
 } from "@efsim/engine";
 import { num, pct, signedPct, table } from "./format.ts";
-import { alternatives, gainText, holds, underAssume, verdict } from "./assume.ts";import { paired } from "./diagnose.ts";
+import { alternatives, gainText, holds, underAssume, verdict } from "./assume.ts";
+import { paired } from "./diagnose.ts";
 import { defaultWorkers, runRulesJobs, type RulesJob, type RulesResult } from "./rulespool.ts";
 import { codeProvenance } from "./provenance.ts";
 
