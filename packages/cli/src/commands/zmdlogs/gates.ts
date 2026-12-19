@@ -5,7 +5,7 @@
 // readings (packages/cli/src/measured.ts), the rest replayed; the combo windows take a traced replay, so they come
 // from the replayed logs only (--fresh: every log's).
 
-import { devFixtures, gateRows, gatesView, OPENERS_SECONDS, pressOpeners, windowsInCooldownView, type GateRows } from "@efsim/logs";
+import { devFixtures, earliestRows, earliestView, gateRows, gatesView, OPENERS_SECONDS, pressOpeners, windowsInCooldownView, type GateRows } from "@efsim/logs";
 import { allSelection, measuredRecords, replaysLeft } from "../../measured.ts";
 import { subcommand } from "./subcommand.ts";
 
@@ -54,15 +54,32 @@ export default subcommand({
                                           find shut), how many before the ready frame, how far before it the last
                                           opening came and how far after it the press; per operator, each stretch
                                           listed with --operator (kept answers: seconds after a measure)
+                [--earliest [--list n]]  Per logged battle skill, combo, ultimate and finisher press, the earliest
+                                          frame the replay's state let it start from (engine startsNow, walked back
+                                          up to 20 s) and the gates that held it the frame before (cooldown, SP,
+                                          energy, window, a kit condition, Stagger, its own action): per cue class
+                                          and operator the delays' quartiles and the share past 2 s, the player
+                                          model's calibration (docs/design/rules.md "The player model"); --list n:
+                                          the n longest delays (default none). A replay per log, nothing kept (all
+                                          logs: about 20 min of one thread, in the background)
 `,
-  options: { list: { type: "string" }, by: { type: "string" }, fresh: { type: "boolean", default: false }, "kept-from": { type: "string" }, openers: { type: "boolean", default: false }, "openers-span": { type: "string" }, "windows-in-cooldown": { type: "boolean", default: false } },
-  replays: async ({ values, args, assume, operators, selection }) => replaysLeft("gates", selected(args, selection.all === true, operators).map((d) => d.file), assume, { fresh: values.fresh, keptFrom: values["kept-from"] }),
+  options: { list: { type: "string" }, by: { type: "string" }, fresh: { type: "boolean", default: false }, "kept-from": { type: "string" }, openers: { type: "boolean", default: false }, "openers-span": { type: "string" }, "windows-in-cooldown": { type: "boolean", default: false }, earliest: { type: "boolean", default: false } },
+  // --earliest replays every log it reads (no kept record).
+  replays: async ({ values, args, assume, operators, selection }) => (values.earliest ? selected(args, selection.all === true, operators).length : replaysLeft("gates", selected(args, selection.all === true, operators).map((d) => d.file), assume, { fresh: values.fresh, keptFrom: values["kept-from"] })),
   run: async ({ values, args, data, assume, operators, selection, progress }) => {
     const list = values.list !== undefined ? Number(values.list) : 40;
     if (!Number.isInteger(list) || list < 0) throw new Error("--list takes a count");
     if (values.by !== undefined && values.by !== "skill") throw new Error("zmdlogs gates --by takes skill");
     const keptFrom = values["kept-from"];
     const all = selected(args, selection.all === true, operators);
+    if (values.earliest) {
+      if (keptFrom !== undefined) throw new Error("zmdlogs gates --earliest replays every log: measure keeps no earliest starts, so --kept-from has none to read");
+      const rows = all.flatMap(({ short, fx }, i) => {
+        progress(`gates --earliest: ${short} (${i + 1}/${all.length})`);
+        return earliestRows(data(), short, fx, { assume });
+      });
+      return earliestView(data(), rows, { list: values.list !== undefined ? list : 0, operator: operators });
+    }
     if (values.openers) {
       if (!operators.length) throw new Error("zmdlogs gates --openers takes --operator <op>");
       const seconds = values["openers-span"] !== undefined ? Number(values["openers-span"]) : OPENERS_SECONDS;
