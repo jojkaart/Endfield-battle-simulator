@@ -55,3 +55,29 @@ view; bash-guard.ts viewRoot).
   runs in, bash-guard.ts viewRoot, round 71): a refused command comes back with the reason and the safe form;
 >>>>>>>
 ```
+
+The lead's round start (the round-70-tests-reach report point 4: an
+agent's `identity --base <base> --full` hashed all 131 logs at the base,
+about 5 min of workers, since the round-start measure keeps entry and
+unaided answers, not identity's). Not `measure --with-identity <base>`
+as the report suggested: at `--at <base>` its identity compares the base
+with itself, and a tree no data input moved hashes nothing ("same");
+`--full` hashes every log, both sides one code, so the answer cache
+keeps each log's identity answer once. Not measured: about one identity
+side of workers, the report's estimate.
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+The lead: at a round's start, run `npm run measure -- --at <base>
+--unaided` once (background mode), so every agent's first measure reads
+the base from the answer cache (round 34: 383 s of lock per agent
+=======
+The lead: at a round's start, run `npm run measure -- --at <base>
+--unaided` once (background mode), and from a clean checkout at the base
+`node scripts/identity.ts --base <base> --full` (background mode: every
+log's identity answer at the base kept, so an agent's identity against
+the base hashes its tree's side alone; round 71), so every agent's first measure reads
+the base from the answer cache (round 34: 383 s of lock per agent
+>>>>>>>
+```
