@@ -6,7 +6,7 @@ import { resolveRuleList } from "@efsim/engine";
 import { command } from "../command.ts";
 import { parseAssume, underAssume, zeroCompanion } from "../assume.ts";
 import { formatGuided, guidedSearch, writeGuided } from "../guided.ts";
-import { caseGrid, orders, readRuleList, ruleListText, rulesCommand, rulesTable, variantSecondStart, type TableRow } from "../rules.ts";
+import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, variantSecondStart, type ScenarioVariant, type TableRow } from "../rules.ts";
 import { readScenario } from "../simulate.ts";
 import { BATTLE_OPTIONS, opt, wholeAtLeast, withBattleOptions } from "./shared.ts";
 
@@ -31,6 +31,11 @@ export default command({
                                           efsim gear --out wrote); its second start its own -zero companion, else it
                                           with the second start's start energy. Cases: lists, then scenarios, then
                                           readings; #1 the first list, plain, on the given scenario
+                [--controlled-variant <op>]  (repeatable) every list with that operator controlled too, on both
+                                          starts (no scenario file: "which operator to control?")
+                [--build-variant <op>.<path>=<value>]  (repeatable) every list with one build field set too, on
+                                          both starts, e.g. Mimino.skillLevels.basic=12 or Rossi.weapon.skillLevels.2=5
+                                          (a number indexes an array; the build is checked against its schema)
                 [--duration s]            Fight length (default 300)
                 [--reaction s]            Reaction delay (default 0.3, jittered ±50%, seeded; 0: a bot)
                 [--seeds k]               Delay seeds (default 5)
@@ -119,6 +124,8 @@ export default command({
     "by-kind": { type: "boolean", default: false },
     variant: { type: "string", multiple: true, default: [] },
     "scenario-variant": { type: "string", multiple: true, default: [] },
+    "controlled-variant": { type: "string", multiple: true, default: [] },
+    "build-variant": { type: "string", multiple: true, default: [] },
     format: { type: "boolean", default: false },
     workers: { type: "string" },
     priorities: { type: "boolean", default: false },
@@ -162,8 +169,9 @@ export default command({
       }
     };
     const variants = values.variant.map((v) => ({ label: v, assume: parseAssume(data(), v.split(",").filter(Boolean)) }));
-    if (args.length > 2 || isDir(args[1] as string) || values.priorities || variants.length || values["scenario-variant"].length) {
-      for (const o of ["guided", "search", "compare", "out", "format", "per-seed", "assumptions", "by-kind"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists, --priorities, --variant or --scenario-variant`);
+    const derived = values["controlled-variant"].length + values["build-variant"].length;
+    if (args.length > 2 || isDir(args[1] as string) || values.priorities || variants.length || values["scenario-variant"].length || derived) {
+      for (const o of ["guided", "search", "compare", "out", "format", "per-seed", "assumptions", "by-kind"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists, --priorities, --variant, --scenario-variant, --controlled-variant or --build-variant`);
       const files = args.slice(1).flatMap((a) => (isDir(a) ? readdirSync(a).filter((f) => f.endsWith(".rules.json")).sort().map((f) => join(a, f)) : [a]));
       const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
       let rows: TableRow[] = files.map((f) => ({ label: f, list: readRuleList(f) }));
@@ -178,10 +186,14 @@ export default command({
       // --variant's readings (caseGrid); a scenario variant's second start is its own zero-energy companion, else the
       // variant with the second start's start energy (variantSecondStart).
       const read = (f: string) => underAssume(withBattleOptions(values, readScenario(f)), parseAssume(data(), values.assume));
-      const scenarios = values["scenario-variant"].map((f) => {
+      const scenarios: ScenarioVariant[] = values["scenario-variant"].map((f) => {
         const own = also ? zeroCompanion(f) : undefined;
         return { label: f, scenario: read(f), ...(also ? { alsoScenario: own ? read(own) : variantSecondStart(read(f), alsoScenario()) } : {}) };
       });
+      // Round 71 (the si-mimino-rossi-endmin-team report point 5): variants derived from both starts, no file.
+      const second = also ? alsoScenario() : undefined;
+      for (const op of values["controlled-variant"]) scenarios.push(controlledVariant(data(), scenario, second, op));
+      for (const spec of values["build-variant"]) scenarios.push(buildVariant(data(), scenario, second, spec));
       if (variants.length || scenarios.length) rows = caseGrid(rows, scenarios, variants);
       return rulesTable(data(), scenario, rows, {
         ...opt("seconds", positive(values.duration, "duration")),

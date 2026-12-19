@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { advance, apply, createContext, init, kitAssumptions, resolveRuleList, rulesFight, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
-import { caseGrid, orders, readRuleList, ruleListText, rulesCommand, rulesTable, variantSecondStart, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
+import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, variantSecondStart, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
 import { normalized, readRules } from "../scripts/team-ab.ts";
 import { checksLines, deletionEdits, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, ruleListDiff, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
 import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
@@ -147,6 +147,20 @@ describe("efsim rules with several lists", () => {
     expect(c4.perSeed).toEqual(c2.perSeed);
     expect(variantSecondStart(owner, zero).startEnergy).toBeUndefined();
     expect(variantSecondStart(zero, owner).startEnergy).toEqual(owner.startEnergy);
+    // Round 71 (the si-mimino-rossi-endmin-team report point 5): a controlled operator and a build field as variants of
+    // both starts, no file; a build variant to the value it has is the same runs.
+    const ctl = controlledVariant(data, owner, zero, "Si");
+    expect([ctl.label, ctl.scenario.controlled, ctl.alsoScenario?.controlled, ctl.alsoScenario?.startEnergy]).toEqual(["Si controlled", SI, SI, zero.startEnergy]);
+    const siBasic = owner.team.find((b) => b.operator === SI)?.skillLevels?.basic as number;
+    const same = buildVariant(data, owner, zero, `Si.skillLevels.basic=${siBasic}`);
+    const lower = buildVariant(data, owner, zero, "si.skillLevels.basic=9");
+    expect([lower.scenario.team.find((b) => b.operator === SI)?.skillLevels?.basic, lower.alsoScenario?.team.find((b) => b.operator === SI)?.skillLevels?.basic, owner.team.find((b) => b.operator === SI)?.skillLevels?.basic]).toEqual([9, 9, siBasic]);
+    expect(() => buildVariant(data, owner, zero, "Si.skilLevels.basic=9")).toThrow(/no longer valid \(schemas\/build\.schema\.json\)/);
+    expect(() => buildVariant(data, owner, zero, "Nobody.level=90")).toThrow(/isn't an operator of the team/);
+    expect(() => buildVariant(data, owner, zero, "Si=9")).toThrow(/give <operator>\.<path>=<value>/);
+    const derived = (await rulesTable(data, owner, caseGrid([{ label: "a", list: l }], [same, ctl], []), { seconds: 20, seeds: 2, workers: 1, also: { scenario: zero, label: "zero" }, json: true })).split("\n").map((x) => JSON.parse(x) as TableCaseRecord);
+    expect(derived.slice(1).map((x) => x.label)).toEqual(["a", `a on Si.skillLevels.basic=${siBasic}`, "a on Si controlled"]);
+    expect((derived[2] as TableCaseRecord).perSeed).toEqual((derived[1] as TableCaseRecord).perSeed);
     // The fight a list plays: 300 s, no rotation (an example scenario's 60 s is its timeline's).
     expect([rulesFight(owner).durationFrames, rulesFight(owner).rotation, rulesFight(owner, 20).durationFrames]).toEqual([300 * 30, [], 20 * 30]);
   }, 120_000);

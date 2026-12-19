@@ -587,7 +587,7 @@ export interface TableRow {
  * scenario and each scenario variant, each plain and under each variant's readings; lists outer, then scenarios, then
  * readings, so the first case is the first list, plain, on the given scenario.
  */
-export function caseGrid(lists: readonly TableRow[], scenarios: readonly { readonly label: string; readonly scenario: TimelineScenario; readonly alsoScenario?: TimelineScenario }[], variants: readonly { readonly label: string; readonly assume: Readonly<Record<string, string>> }[]): TableRow[] {
+export function caseGrid(lists: readonly TableRow[], scenarios: readonly ScenarioVariant[], variants: readonly { readonly label: string; readonly assume: Readonly<Record<string, string>> }[]): TableRow[] {
   return lists.flatMap((l) =>
     [null, ...scenarios].flatMap((s) =>
       [null, ...variants].map((v): TableRow => ({
@@ -599,6 +599,83 @@ export function caseGrid(lists: readonly TableRow[], scenarios: readonly { reado
       })),
     ),
   );
+}
+
+/** A scenario variant of the grid (caseGrid's `scenarios`): its label, the given start's scenario and the second's. */
+export interface ScenarioVariant {
+  readonly label: string;
+  readonly scenario: TimelineScenario;
+  readonly alsoScenario?: TimelineScenario;
+}
+
+/** A team member by id or by name as the game shows it (case-insensitive), as rule lists name them. */
+export function teamOperator(data: GameData, team: readonly string[], x: string): string {
+  if (team.includes(x)) return x;
+  const byName = team.filter((op) => data.operators[op]?.name.toLowerCase() === x.toLowerCase());
+  if (byName.length === 1) return byName[0] as string;
+  throw new Error(`${x} isn't an operator of the team (${team.map((op) => `${data.operators[op]?.name ?? op} = ${op}`).join(", ")})`);
+}
+
+/**
+ * `--controlled-variant <op>` (round 71, the si-mimino-rossi-endmin-team report point 5: "which operator to control"
+ * took a scenario file per operator and its `-zero` companion, written with jq): the given scenario and its second
+ * start with that operator controlled.
+ */
+export function controlledVariant(data: GameData, scenario: TimelineScenario, also: TimelineScenario | undefined, op: string): ScenarioVariant {
+  const id = teamOperator(data, scenario.team.map((b) => b.operator), op);
+  return { label: `${data.operators[id]?.name ?? id} controlled`, scenario: { ...scenario, controlled: id }, ...(also ? { alsoScenario: { ...also, controlled: id } } : {}) };
+}
+
+let buildCheck: ((b: unknown) => string | null) | null = null;
+/** A build checked against schemas/build.schema.json: null, or the schema's complaint. */
+function buildProblem(b: unknown): string | null {
+  if (!buildCheck) {
+    const ajv = new Ajv2020({ allErrors: true, strict: true });
+    const validate = ajv.compile(JSON.parse(readFileSync(join(ROOT, "schemas", "build.schema.json"), "utf8")) as object);
+    buildCheck = (x) => (validate(x) ? null : ajv.errorsText(validate.errors));
+  }
+  return buildCheck(b);
+}
+
+/**
+ * `--build-variant <op>.<path>=<value>` (round 71, the si-mimino-rossi-endmin-team report point 5: "her basic attack at
+ * 9–12" took a scenario file per level and its `-zero` companion): the given scenario and its second start with one
+ * field of an operator's build set, e.g. `Mimino.skillLevels.basic=12` or `Rossi.weapon.skillLevels.2=5` (a number
+ * indexes an array; the value is JSON where it parses, else a string). The changed build must still pass
+ * schemas/build.schema.json (a misspelt field is refused).
+ */
+export function buildVariant(data: GameData, scenario: TimelineScenario, also: TimelineScenario | undefined, spec: string): ScenarioVariant {
+  const eq = spec.indexOf("=");
+  const dot = spec.indexOf(".");
+  if (eq < 0 || dot < 0 || dot > eq) throw new Error(`--build-variant ${spec}: give <operator>.<path>=<value> (e.g. Mimino.skillLevels.basic=12)`);
+  const id = teamOperator(data, scenario.team.map((b) => b.operator), spec.slice(0, dot));
+  const path = spec.slice(dot + 1, eq).split(".");
+  const text = spec.slice(eq + 1);
+  let value: unknown = text;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    // a string
+  }
+  const set = (sc: TimelineScenario): TimelineScenario => ({
+    ...sc,
+    team: sc.team.map((b) => {
+      if (b.operator !== id) return b;
+      const copy = structuredClone(b) as unknown as Record<string, unknown>;
+      let at: Record<string, unknown> = copy;
+      for (const k of path.slice(0, -1)) {
+        const next = at[k];
+        if (next === undefined) at[k] = {};
+        else if (next === null || typeof next !== "object") throw new Error(`--build-variant ${spec}: ${k} isn't an object in ${data.operators[id]?.name ?? id}'s build`);
+        at = at[k] as Record<string, unknown>;
+      }
+      at[path.at(-1) as string] = value;
+      const problem = buildProblem(copy);
+      if (problem) throw new Error(`--build-variant ${spec}: the build is no longer valid (schemas/build.schema.json): ${problem}`);
+      return copy as unknown as typeof b;
+    }),
+  });
+  return { label: spec, scenario: set(scenario), ...(also ? { alsoScenario: set(also) } : {}) };
 }
 
 /**

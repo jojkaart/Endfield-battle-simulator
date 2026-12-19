@@ -559,6 +559,16 @@ its own `-zero` companion, else it with the second start's start energy,
 `variantSecondStart`), each case paired against the first (the first
 list, plain, on the given scenario) on the same seeds and starts
 (`caseGrid`); one list with a `--variant` is the list against itself.
+Since round 71 (the si-mimino-rossi-endmin-team report point 5: "which
+operator to control" and "her basic attack at 9–12" took eight scenario
+files, each with its `-zero` companion, written with jq) two kinds of
+scenario variant come without a file, derived from both starts:
+`--controlled-variant <op>` (`controlledVariant`: that operator
+controlled) and `--build-variant <op>.<path>=<value>` (`buildVariant`:
+one field of an operator's build set, `Mimino.skillLevels.basic=12`,
+`Rossi.weapon.skillLevels.2=5`; the build checked against
+schemas/build.schema.json, so a misspelt field is refused), each
+repeatable and paired as a `--scenario-variant`.
 `--json` writes a header record and a `TableCaseRecord` per case (each
 start's per-seed sustained DPS, the objective's, the paired change), so
 a later step pairs them again without replaying; with one list and no
