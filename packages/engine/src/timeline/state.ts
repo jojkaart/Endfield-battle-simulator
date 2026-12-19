@@ -68,6 +68,20 @@ export interface ClockHold {
   readonly clocks: "all" | "world";
 }
 
+/**
+ * A damage-taken window timed from outside the fight (TimelineScenario.damageFactors): every damage the enemy takes
+ * from frame `from` to before `to` is multiplied by `factor`, or by its element's in `byElement` (a break phase's,
+ * Hard 11's Ether ×1; keyed by element name, a key the engine has no element of never read). `why` names it in the
+ * modifier's source.
+ */
+export interface DamageFactor {
+  readonly from: number;
+  readonly to: number;
+  readonly factor: number;
+  readonly byElement?: Readonly<Record<string, number>>;
+  readonly why?: string;
+}
+
 export interface TimelineScenario {
   readonly team: readonly Build[];
   readonly target: DamageTarget;
@@ -110,6 +124,25 @@ export interface TimelineScenario {
    * it; a scenario field, no state field: a state has applied every hold up to its frame. No example sets it.
    */
   readonly clockHolds?: readonly ClockHold[];
+  /**
+   * Damage-taken windows timed from outside the fight (round 70, the round-69-census report point 2): a simulation of a
+   * logged stage fight (packages/logs unaided.ts unaidedScenario, from the fixture's stage factor windows: stage.ts
+   * stageDamageFactors) takes the factors the log check reads at each logged hit (a shield phase's ×0.5, a break
+   * phase's ×0.1), as multiplicative modifiers on every damage the enemy takes in a window (situation.ts
+   * damageOptions), so its total stays landedTotal's. A scenario field, no state field: a landing's frame decides.
+   * The log check's replay never sets it (its stage factors are its own, enginecheck.ts stageModifiers), nor does an
+   * example. Absent: none.
+   */
+  readonly damageFactors?: readonly DamageFactor[];
+  /**
+   * A simulation records its combo windows' events as a replayed fight does (TimelineState.windowEvents, state.ts
+   * withWindowEvent; round 70, the round-68-unaided report point 6): packages/logs unaided.ts unaidedRun under `watch`
+   * (`zmdlogs unaided <fixture> --windows <op>`) reads every opening and refresh from them, where it had rebuilt them
+   * from the states it happened to see. Nothing in the fight reads the events (STATE_KEY leaves them out), and it
+   * leaves the rest of a simulation as it is (TimelineContext.replayed's other effects: the icon queue, the casts'
+   * landings, logged crits, are a replayed fight's alone). Absent: none recorded.
+   */
+  readonly recordWindows?: true;
   /**
    * A logged fight's crits (the log check's replay only; no scenario file sets it): a kit hit of `operator` with
    * `event` among its events landing at `frame` (±1) crits as the log says, whatever `options.crit` says, and its
@@ -201,9 +234,12 @@ export function withSeconds<S extends TimelineScenario>(scenario: S, seconds: nu
   return { ...scenario, durationFrames: framesOf(seconds) };
 }
 
-/** The state with a combo window event recorded (TimelineState.windowEvents), in a replayed fight only (TimelineContext.replayed). */
-export function withWindowEvent(ctx: { readonly replayed?: boolean }, st: TimelineState, ev: WindowEvent): TimelineState {
-  return ctx.replayed ? { ...st, windowEvents: [...(st.windowEvents ?? []), ev] } : st;
+/**
+ * The state with a combo window event recorded (TimelineState.windowEvents), in a replayed fight (TimelineContext.replayed)
+ * or a simulation whose scenario asks for them (TimelineScenario.recordWindows: the unaided run's `--windows`).
+ */
+export function withWindowEvent(ctx: { readonly replayed?: boolean; readonly scenario?: Pick<TimelineScenario, "recordWindows"> }, st: TimelineState, ev: WindowEvent): TimelineState {
+  return ctx.replayed || ctx.scenario?.recordWindows ? { ...st, windowEvents: [...(st.windowEvents ?? []), ev] } : st;
 }
 
 /** A window as a WindowEvent's `before` keeps it (its start, its end now, whether a press ran in it), to spread into one; none: nothing. */

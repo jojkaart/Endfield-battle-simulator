@@ -3,8 +3,8 @@
 // engine's teammate model (timeline/teammates.ts) attacking in the log's free time, both sides counted.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { reachClass, TEAMMATE_START_FRAMES } from "@efsim/engine";
-import { forcedTeammateCounts, freeStretches, stretchLengthClass, tallyTeammates, teammateSide, teammateSteps, unaidedFightLines, unaidedOperatorLines, type TeammateStep, type TeammateStepsRun, type UnaidedRun } from "@efsim/logs";
+import { createContext, init, reachClass, TEAMMATE_START_FRAMES } from "@efsim/engine";
+import { forcedTeammateCounts, forcedTeammateRun, logBuffReplay, unaidedScenario, withCastBeforeLog, freeStretches, stretchLengthClass, tallyTeammates, teammateSide, teammateSteps, unaidedFightLines, unaidedOperatorLines, type TeammateStep, type TeammateStepsRun, type UnaidedRun } from "@efsim/logs";
 import { parseArgs, quantile, shareWords, stretchTimings, timingLines } from "../scripts/probes/teammates/teammate-steps.ts";
 import { devFixture } from "./helpers/fixtures.ts";
 
@@ -64,6 +64,33 @@ describe("teammateSteps", () => {
   const fx = devFixture("1a77");
   const run = teammateSteps(data, "1a77", { ...fx });
   const before = teammateSteps(data, "1a77", { ...fx }, { assume: { "teammate-start": "at-once" }, freeFrom: run });
+
+  it("makes the replay's pre-fight press as the unaided run does (1d91: Liino's Vocalist Stance entered at −0.57 s, its buffs from before the log; round 70)", () => {
+    const f = devFixture("1d91");
+    const replay = logBuffReplay(data, f);
+    const pre = replay.replay.beforeLog?.[0];
+    expect(pre?.operator).toBe("chr_0035_liino");
+    const forced = forcedTeammateRun(data, f, { replay });
+    const casts = forced.final.casts.filter((c) => c.frame < 0);
+    expect(casts.map((c) => [c.operator, c.skill])).toEqual([[pre?.operator, pre?.skillId]]);
+    const ctx = createContext(data, unaidedScenario(data, f, undefined));
+    const own = withCastBeforeLog(ctx, init(ctx), pre as NonNullable<typeof pre>).buffs.filter((b) => b.owner === "chr_0035_liino");
+    expect(own.length).toBeGreaterThan(0);
+    // The unaided run's pre-fight buffs are the forced run's at its start: the same ids from the same frames.
+    for (const b of own) expect(forced.final.buffs.some((x) => x.id === b.id && x.owner === b.owner && x.appliedAt === b.appliedAt) || b.expiresAt < forced.final.frame).toBe(true);
+    // Her stance's action, from before the log, is busy time of hers.
+    const liino = forced.busy.get("chr_0035_liino") ?? [];
+    expect(liino.some((s) => s.from < 0)).toBe(true);
+  });
+
+  it("keeps one chain per teammate after a pre-fight press (1d91: the press's run had scheduled every teammate's attack again, two chains each, Arcane's steps ×2; round 70)", () => {
+    const f = devFixture("1d91");
+    const pre = logBuffReplay(data, f).replay.beforeLog?.[0] as NonNullable<ReturnType<typeof logBuffReplay>["replay"]["beforeLog"]>[number];
+    const ctx = createContext(data, unaidedScenario(data, f, undefined));
+    const autos = (st: ReturnType<typeof init>) => st.scheduled.filter((x) => x.kind === "auto").map((x) => [x.kind === "auto" ? x.operator : "", x.frame]);
+    const start = init(ctx);
+    expect(autos(withCastBeforeLog(ctx, start, pre))).toEqual(autos(start));
+  });
 
   it("opens a shut combo window for a press forced on it (b7b3: Si's combo's scale reads the window's count; the run threw)", () => {
     expect(teammateSteps(data, "b7b3", { ...devFixture("b7b3") }).failed).toEqual([]);

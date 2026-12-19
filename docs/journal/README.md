@@ -11,6 +11,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 - [2026-12-18: Batch 6: Mimino](2026-12-18-06-batch-6-mimino.md)
 - [2026-12-18: Round 70 agent C: measure, kept records, the tie probe](2026-12-18-05-round-70-agent-c-measure-kept-records-the-tie-probe.md)
 - [2026-12-18: Round 70 A: the unaided view's per-press questions](2026-12-18-04-round-70-a-the-unaided-view-s-per-press-questions.md)
+- [2026-12-18: Round 70 agent B: unaided variants, stage factors, refusal reasons, window events](2026-12-18-03-round-70-agent-b-unaided-variants-stage-factors-refusal.md)
 - [2026-12-18: Round 70 E: guard, lint-changed, registries, readings, kit tools](2026-12-18-02-round-70-e-guard-lint-changed-registries-readings-kit-tools.md)
 - [2026-12-18: Round 70 F: friction.ts paperwork, test renumbering at the merge, lead-files sub-records](2026-12-18-01-round-70-f-friction-ts-paperwork-test-renumbering-at-the.md)
 - [2026-12-09: Round 70 agent D: tests' reach, runstate, the lock](2026-12-09-14-round-70-agent-d-tests-reach-runstate-the-lock.md)

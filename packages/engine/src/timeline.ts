@@ -12,7 +12,7 @@
 // The engine is split by concern under timeline/ (docs/design/timeline.md, "Engine modules"); this module re-exports
 // the stepping API and its types, as @efsim/engine exports them.
 
-export type { RotationAction, TimelineOptions, TimelineScenario, ClockHold, EnemyActionSpec, EnemyAction, Cast, LandedHit, LandingFacts, LandingInputs, ReactionRecord, TimelineState, TimelineContext, Acting, ChainStep, PendingBurst, LandingTarget, ReadySet, RollRecord, TargetLanding, TriggerRefusal, WatchedFiring, WindowEvent, WindowOpener } from "./timeline/state.ts";
+export type { RotationAction, TimelineOptions, TimelineScenario, ClockHold, DamageFactor, EnemyActionSpec, EnemyAction, Cast, LandedHit, LandingFacts, LandingInputs, ReactionRecord, TimelineState, TimelineContext, Acting, ChainStep, PendingBurst, LandingTarget, ReadySet, RollRecord, TargetLanding, TriggerRefusal, WatchedFiring, WindowEvent, WindowOpener } from "./timeline/state.ts";
 export { windowBefore, withSeconds, withWindowEvent } from "./timeline/state.ts";
 export { HitLog, hitAt, hitCount, hitsExact, landedHits, withHits } from "./timeline/hitlog.ts";
 export { SP, ENERGY, COMBO_WINDOW_FRAMES, TIMELINE_ASSUMPTIONS, DODGE, JUMP, diveFrames, linkValue, priorityOf } from "./timeline/rules.ts";
@@ -21,7 +21,7 @@ export type { EnergyGrantOptions } from "./timeline/resources.ts";
 export { setPoise, refillPoise, holdStagger, staggerFrames } from "./timeline/resources.ts";
 export { breakHold, breakHoldFrames, comboExtraHold, comboOperatorCurveOf, comboOperatorHoldOf, cutAtResets, holdWorld, operatorHeldStops, pathSlowdowns, pauseHold } from "./timeline/clock.ts";
 export { COMBO_CURVE, COMBO_CURVES, curveReadingOf, curveScales, withCurveReading } from "./timeline/curves.ts";
-export { exclusiveUntil, earliestStart, enhancedBasic, lockOnSkill, ownHitsLanded, plannedAction, skillAvailable, startGateWords } from "./timeline/timing.ts";
+export { exclusiveUntil, earliestStart, enhancedBasic, lockOnSkill, ownHitsLanded, plannedAction, skillAvailable, startGateWords, unavailableBy, unavailableWords } from "./timeline/timing.ts";
 export { landingDamage, nextRandom, recomputeHit } from "./timeline/landing.ts";
 export { TEAMMATE_OPENING_FRAMES, TEAMMATE_PAUSE_FRAMES, TEAMMATE_START_FRAMES } from "./timeline/teammates.ts";
 export { enrageModifiers, STAGE_CAST_SP_SOURCE, withStageCast } from "./timeline/stagerules.ts";
@@ -49,5 +49,5 @@ export { ofKind } from "./timeline/schedule.ts";
 export { LINK_FRAMES } from "./timeline/rules.ts";
 export { attrTotal } from "./timeline/context.ts";
 export { addBuff } from "./timeline/actions.ts";
-export { damageOptions, situationAt } from "./timeline/situation.ts";
+export { damageOptions, failedPart, predicateWords, scenarioFactorModifiers, situationAt } from "./timeline/situation.ts";
 export { stateKeyText, windowKeyPart, WINDOW_RECORD_FIELDS, type ScenarioKeyFacts } from "./timeline/statekey.ts";

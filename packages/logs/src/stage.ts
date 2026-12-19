@@ -2,7 +2,7 @@
 // round, 2026-11-28, in-game test 113: "there are some special battles that change either what you start with or the
 // maximum or both"; the tower's Glaiver File starts at 700 SP of 700 and halves every gain).
 
-import { Attr, enrageWindows, FPS, type GameData, type StageSp } from "@efsim/engine";
+import { Attr, type DamageFactor, enrageWindows, FPS, type GameData, type StageSp } from "@efsim/engine";
 import { gameDataFor } from "@efsim/data";
 import type { LogFixture, LogHit, StageFactor, StagePhaseEntry, StageSkillEntry } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
@@ -156,6 +156,22 @@ function phaseWindow(fx: StageFactorFixture, w: StagePhaseEntry): StageFactor {
   const hits = [...fx.hits].sort((a, b) => a.t - b.t);
   const to = hits.find((h) => h.t >= w.from && h.poise?.bar === 0)?.t ?? (hits.at(-1)?.t ?? w.from) + 1;
   return { from: w.from, to, factor, why: `${w.phase} (EnemyData.breakPhases) from ${w.from} ms to the log's Stagger break: ${w.why}`, endsAtBreak: w.phase, byElement: { ...phase.damageTaken } };
+}
+
+/**
+ * A fixture's stage factor windows (stageFactorsOf) as a simulation's damage-taken windows in frames
+ * (TimelineScenario.damageFactors; round 70, the round-69-census report point 2): unaided.ts unaidedScenario gives the
+ * simulation of the log the factors the log check reads at each logged hit, so its landings and landedTotal carry
+ * them. Each window's [from, to) in the log's frames, its `byElement` as the fixture's; a break phase ends at
+ * the log's Stagger break, not the simulation's own (which the simulation may reach elsewhere or never).
+ */
+export function stageDamageFactors(fx: StageFactorFixture): DamageFactor[] {
+  const frame = (ms: number) => Math.round((ms * FPS) / 1000);
+  return stageFactorsOf(fx).flatMap((w) => {
+    const [from, to] = [frame(w.from), frame(w.to)];
+    if (to <= from) return [];
+    return [{ from, to, factor: w.factor, ...(w.byElement ? { byElement: w.byElement } : {}), why: w.part ?? w.endsAtBreak ?? "stageFactors" }];
+  });
 }
 
 /**

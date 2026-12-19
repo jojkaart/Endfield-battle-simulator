@@ -211,8 +211,22 @@ within ±2.3% for every operator (measure's kept bias records at
    simulated enemy actions: 10 of 12 moved fights worse
    (docs/tried/2026-12-09-unaided-stagger-recover.diff). **Still
    possible:** Rossi's sequence 2 outside the icon queue (in-game
-   [test 136](in-game-tests.md#test-136)); the unaided run applying the
-   fixture's stage factors.
+   [test 136](in-game-tests.md#test-136)). **Round 70 (agent B,
+   docs/journal/2026-12-18-03-round-70-agent-b-unaided-variants-stage-factors-refusal.md):
+   the unaided run applies the fixture's stage factors**
+   (TimelineScenario.damageFactors from stage.ts stageDamageFactors, the
+   log's windows in frames, a break phase to the log's Stagger break):
+   8915 +43.3 → −16.7%, 8bca +34.5 → −42.1%, c627 −10.0 → −63.0%, c6d8
+   −5.9 → −43.0%, 94e2 −48.4 → −59.5%, f4d7 −29.8 → −35.3%; the 94
+   fights' mean −22.3 → −24.9% (|·| 24.3 → 25.3%). And in the 13
+   fights with a pre-fight press every teammate had run two chains
+   (replayrun.ts withCastBeforeLog kept both st's scheduled attacks and
+   the pre-fight run's; 1d91's Arcane 73 steps against 38 logged): one
+   chain each, those fights 1.5–5 points lower, the 94 fights' mean
+   −25.3% (|·| 25.6%). Still possible: the
+   three Hard 11 fights' break phase ending at the simulation's own
+   Stagger break (an enemy action; the simulation breaks late or never
+   there), not the log's.
 2. **The log's own holds: a measure gap and the perfect-dodge holds, no
    engine stop (round 67, agent A).** 2ca3's 7.23 s of log time for
    2.31 s of world time was its fixture's whole-game pause (`pauses`,
@@ -521,11 +535,16 @@ within ±2.3% for every operator (measure's kept bias records at
    error −35.0% → −36.9% (the excess had offset point 1's deficit); on
    main after round 67 C's windows, 12030 → 8306 steps (+49.4% → +3.2%),
    teammate damage +34.1% → −4.6%, the fights' mean −22.4% → −24.2%.
-   **Still possible:** Liino attacks far less than any reading plays (50
-   logged steps in 610 s of free time over 28 fights, none in 19; the
-   engine 217): her stance, her place behind the controlled operator or
-   her AI ([test 132](in-game-tests.md#test-132); the AIConfig files,
-   `Json/AIConfig/*`, aren't fetched). The per-operator spread at the
+   Liino's excess (50 logged steps in 599 s of free time over 28 fights,
+   the engine 217) was the forced run's: it never made the replay's
+   pre-fight press, her Vocalist Stance, so she was free where the log
+   has her in it; with it (round 70, agent B,
+   docs/journal/2026-12-18-03-round-70-agent-b-unaided-variants-stage-factors-refusal.md)
+   185 s of free time over 21 fights, 50 logged steps against 27
+   (−46%); all operators +3.2% → +0.7% steps, damage −2.5% → −5.2%.
+   **Still possible:** Liino's remaining stretches (her place behind the
+   controlled operator or her AI, [test 132](in-game-tests.md#test-132);
+   the AIConfig files, `Json/AIConfig/*`, aren't fetched). The per-operator spread at the
    new defaults (Alesh +38%, Tangtang +30%, Estella +22%, Si +13%;
    Rossi −28%, Chen Qianyu −20%) and the steps' damage: the forced run's
    later chain steps of ranged teammates deal 10–40% less a step than the

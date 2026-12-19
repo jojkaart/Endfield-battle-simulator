@@ -1,12 +1,12 @@
 // What kit predicates, values and damage see at a frame (Situation, damage options).
 
-import type { AttrType, SkillType } from "../attributes.ts";
+import { type AttrType, ELEMENTS, type SkillType } from "../attributes.ts";
 import type { Build } from "../build.ts";
 import { activeModifiers, decide, evalContext, type Situation, skillValue } from "../damage.ts";
 import { type Modifier, SNAPSHOT_ZONES, type Zone, zoneSum } from "../effects.ts";
 import type { EventSource, GameData } from "../model.ts";
 import type { BattleEvent } from "../events.ts";
-import { type EvalContext, evaluate, type Predicate } from "../expr.ts";
+import { type EvalContext, evaluate, failingLeaf, type Predicate, test } from "../expr.ts";
 import type { StatPanel } from "../stats.ts";
 import { activeAt, type ActiveBuff, buffAttr, buffModifiers, reaches } from "../buffs.ts";
 import { type EnemyStatus, expireStatus, type StatusEvent, statusModifiers, type StatusTweaks, withCombustionSnapshot } from "../status.ts";
@@ -81,9 +81,29 @@ export function damageOptions(ctx: TimelineContext, st: TimelineState, operator:
       ...statusModifiers(enemy, frame),
       // A boss's enrage shields (EnemyData.enrage) where the scenario casts it: every damage the enemy takes then.
       ...enrageModifiers(ctx, st, frame),
+      // A logged stage fight's damage-taken windows where the scenario gives them (a simulation of the log: unaided.ts).
+      ...scenarioFactorModifiers(ctx, frame),
       ...(snapshot ? [...buffs.filter((m) => !zones.has(m.zone)), ...snapshot.filter((m) => zones.has(m.zone))] : buffs),
     ],
   };
+}
+
+/**
+ * The scenario's damage-taken windows at a frame (TimelineScenario.damageFactors, round 70) as multiplicative
+ * modifiers: the window's `factor` on every element, or one modifier per element where it has `byElement` (an element
+ * at ×1 none). None outside every window or where the scenario gives none.
+ */
+export function scenarioFactorModifiers(ctx: TimelineContext, frame: number): Modifier[] {
+  const windows = ctx.scenario.damageFactors;
+  if (!windows?.length) return [];
+  const w = windows.find((x) => frame >= x.from && frame < x.to);
+  if (!w) return [];
+  const source = (factor: number) => `stage factor ×${factor}${w.why ? ` (${w.why})` : ""}`;
+  if (!w.byElement) return w.factor === 1 ? [] : [{ zone: "multiplicative", value: w.factor - 1, source: source(w.factor) }];
+  return ELEMENTS.flatMap((element) => {
+    const factor = w.byElement?.[element] ?? w.factor;
+    return factor === 1 ? [] : [{ zone: "multiplicative" as const, value: factor - 1, element, source: source(factor) }];
+  });
 }
 
 /**
@@ -149,6 +169,28 @@ function ownBuffLayers(st: TimelineState, operator: string, frame: number, id: s
  */
 export function decideAt(ctx: TimelineContext, operator: string, st: TimelineState, frame: number, skillId: string, p: Predicate): boolean {
   return decide(p, new LazyContext(ctx, operator, st, frame, skillId));
+}
+
+/**
+ * The part of a condition that fails at a frame (round 70, the round-69-team-chains report point 3: a kit `available`
+ * that refuses a press names the state it lacks), or undefined where it holds: expr.ts failingLeaf (a refused trigger's
+ * `if` reads the same) on decideAt's lazy context, an `all`'s first failing member followed in, any other condition
+ * itself (an `any` whose members all fail, a `not` whose member holds, a leaf).
+ */
+export function failedPart(ctx: TimelineContext, operator: string, st: TimelineState, frame: number, skillId: string, p: Predicate): Predicate | undefined {
+  const c = new LazyContext(ctx, operator, st, frame, skillId);
+  return test(p, c) === false ? failingLeaf(p, c) : undefined;
+}
+
+/** A condition (or a part of one, failedPart's) in a few words: `buffActive gloompurge_arcana`, `not (stack x atLeast 2)`; JSON where it has no short form. */
+export function predicateWords(p: Predicate): string {
+  if ("all" in p) return `all of (${p.all.map(predicateWords).join("; ")})`;
+  if ("any" in p) return `any of (${p.any.map(predicateWords).join("; ")})`;
+  if ("not" in p) return `not (${predicateWords(p.not)})`;
+  const entries = Object.entries(p);
+  const plain = (v: unknown) => typeof v === "string" || typeof v === "number" || v === true;
+  if (entries.every(([, v]) => plain(v))) return entries.map(([k, v]) => (v === true ? k : `${k} ${String(v)}`)).join(" ");
+  return JSON.stringify(p);
 }
 
 /**
