@@ -329,28 +329,22 @@ async function main(argv: string[]): Promise<number> {
     const got = new Map<string, Readonly<Record<string, string>>>();
     // The answers kept by code, job, fixture and readings (round 25): a base hashed before costs nothing.
     const cache = answerCache(dir, readings);
-    process.stderr.write(`identity: ${label}: hashing ${jobs.length} item(s) on ${workers} worker(s)\n`);
+    // Each log's snapshot entry too (the entry job, for a proof of the move), in the same pool: pool takes several jobs
+    // of one log since round 71 (the round-70-tests-reach-lock report point 2), each answer by its own job.
+    const entryJobs = entries ? keys.map((key): MeasureJob => ({ key, what: "entry" })) : [];
+    const all = [...jobs, ...entryJobs];
+    process.stderr.write(`identity: ${label}: hashing ${jobs.length} item(s)${entryJobs.length ? ` and ${entryJobs.length} snapshot entries` : ""} on ${workers} worker(s)\n`);
     let hits = 0;
-    await pool(dir, jobs, workers, (a: MeasureAnswer) => {
-      if ("error" in a) got.set(a.key, { error: a.error.split("\n")[0] as string });
-      else if ("identity" in a) got.set(a.key, a.identity);
+    let n = 0;
+    await pool(dir, all, workers, (a: MeasureAnswer, job: MeasureJob) => {
+      if (job.what === "entry") got.set(a.key, { ...(got.get(a.key) ?? {}), entry: entryPart(a) });
+      else if ("error" in a) got.set(a.key, { ...(got.get(a.key) ?? {}), error: a.error.split("\n")[0] as string });
+      else if ("identity" in a) got.set(a.key, { ...a.identity, ...(got.get(a.key)?.["entry"] !== undefined ? { entry: got.get(a.key)?.["entry"] as string } : {}) });
       const fromCache = (cache?.stats.hits ?? 0) > hits;
       hits = cache?.stats.hits ?? 0;
-      process.stderr.write(`${progressLine(got.size, jobs.length, label, a.key, holdout, fromCache)}\n`);
+      process.stderr.write(`${progressLine(++n, all.length, label, a.key, holdout, fromCache)}\n`);
     }, readings, cache);
     process.stderr.write(`identity: ${label}: ${got.size} item(s) hashed${cache?.stats.hits ? ` (${cache.stats.hits} from the answer cache: scripts/answer-cache.ts)` : ""}\n`);
-    if (entries && keys.length) {
-      // A pool of its own: pool keys its jobs by log, so an entry job beside the log's identity job would take its answer.
-      process.stderr.write(`identity: ${label}: each log's snapshot entry (the entry job, for a proof of the move)\n`);
-      let n = 0;
-      hits = cache?.stats.hits ?? 0;
-      await pool(dir, keys.map((key): MeasureJob => ({ key, what: "entry" })), workers, (a: MeasureAnswer) => {
-        got.set(a.key, { ...(got.get(a.key) ?? {}), entry: entryPart(a) });
-        const fromCache = (cache?.stats.hits ?? 0) > hits;
-        hits = cache?.stats.hits ?? 0;
-        process.stderr.write(`${progressLine(++n, keys.length, `${label}, snapshot entries`, a.key, holdout, fromCache)}\n`);
-      }, readings, cache);
-    }
     return got;
   };
   const under = Object.keys(assume).length ? ` under ${Object.entries(assume).map(([k, v]) => `${k}=${v}`).join(", ")}` : "";

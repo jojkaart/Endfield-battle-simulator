@@ -406,31 +406,38 @@ export function overlay(base: Snapshots, measured: ReadonlyMap<string, Entry>, s
  * a worker and each new one (not an error) is kept. The worker script is this checkout's scripts/measure-worker.ts
  * unless `worker` names another (identity.ts --worker: each tree's own, to compare a worker change's answers).
  * Also imported by scripts/identity.ts, scripts/probes/totals/totals-route.ts (tests/measure-importers.test.ts).
+ *
+ * Several jobs of one log (two kinds, or one kind with other options) may share a pool: each answer is its worker's
+ * job in flight (a worker has one at a time), never looked up by the log's key, and `done` gets that job beside it, an
+ * error answer's included (round 71, the round-70-tests-reach-lock report point 2: a map by key would have kept an
+ * identity answer under the entry job's cache key). An answer whose key isn't its job's throws.
  */
-export async function pool(tree: string, jobs: readonly MeasureJob[], workers: number, done: (a: MeasureAnswer) => void, assume: Readonly<Record<string, string>> = {}, cache?: AnswerCache, worker?: URL): Promise<void> {
-  const byKey = new Map(jobs.map((j) => [j.key, j]));
+export async function pool(tree: string, jobs: readonly MeasureJob[], workers: number, done: (a: MeasureAnswer, job: MeasureJob) => void, assume: Readonly<Record<string, string>> = {}, cache?: AnswerCache, worker?: URL): Promise<void> {
   const queue = cache ? jobs.filter((j) => {
     const kept = cache.get(j) as MeasureAnswer | undefined;
     if (kept === undefined) return true;
-    done(kept);
+    done(kept, j);
     return false;
   }) : [...jobs];
   const url = worker ?? new URL("./measure-worker.ts", import.meta.url);
   await Promise.all(
     Array.from({ length: Math.min(workers, queue.length) }, () => {
       const w = new Worker(url, { workerData: { tree, assume } });
+      let current: MeasureJob | undefined;
       return new Promise<void>((res, rej) => {
         const next = () => {
-          const job = queue.shift();
-          if (job) w.postMessage(job);
+          current = queue.shift();
+          if (current) w.postMessage(current);
           else void w.terminate().then(() => res());
         };
         w.on("message", (m: MeasureAnswer | { ready: true }) => {
           try {
             if (!("ready" in m)) {
-              const job = byKey.get(m.key);
-              if (cache && job && !("error" in m)) cache.put(job, m);
-              done(m);
+              const job = current;
+              if (!job || job.key !== m.key) throw new Error(`pool: a worker answered ${m.key} while its job was ${job ? `${job.what} ${job.key}` : "none"}`);
+              current = undefined;
+              if (cache && !("error" in m)) cache.put(job, m);
+              done(m, job);
             }
           } catch (e) {
             queue.length = 0;
