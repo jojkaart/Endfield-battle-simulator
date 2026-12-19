@@ -91,6 +91,16 @@ describe("lock roots (unaidedLocks)", () => {
     expect(lines.at(-1)).toMatch(/combo_skill \[placement 1\]/);
   });
 
+  // Round 71 (the round-70-unaided-views report point 5): a shared key's root split by whether another of its key's
+  // skills would have started on time from the same state (UnaidedPress.otherFits).
+  it("splits the shared key's roots by otherFits: another on time, none, not judged", () => {
+    const shared = (otherFits?: string | null) => run("aaaa", [press("ultimate_skill", "ultimate", 300, 300), press("combo_skill", "combo", 310, 320, { own: 10, gate: "lock", sharedKey: true, placedBy: "first", ...(otherFits !== undefined ? { otherFits } : {}) })]);
+    const l = unaidedLocks(data, [shared(`${ARCANE}_combo_skill2`), shared(null), shared(null), shared()]);
+    expect(l.shared).toEqual({ fits: { n: 1, frames: 10 }, none: { n: 2, frames: 20 }, unjudged: { n: 1, frames: 10 } });
+    expect([...l.kinds.keys()].sort()).toEqual(["placement: a shared key's choice (first)", "placement: a shared key's choice (first), another candidate on time", "placement: a shared key's choice (first), no other candidate on time"]);
+    expect(unaidedLockLines(data, [shared(null)])[1]).toBe("of the shared key's roots, by whether another of its key's skills would have started on time from the same state (UnaidedPress.otherFits): another would 0 (0 s: a placement lead), none would 1 (0 s: the engine's lock either way)");
+  });
+
   it("names a root by the placement first, then the engine's kind", () => {
     const [a1, a2] = [presses[0] as UnaidedPress, presses[1] as UnaidedPress];
     expect(lockRootKind(data, a1, a2)).toBe("a chain step before its window opens");
@@ -178,6 +188,9 @@ describe("the view's options", () => {
     refused(["40d9", "--locks", "--chain-pairs"], /one of --locks, --chain-pairs/);
     refused(["40d9", "--locks", "--json"], /--json goes with --chain-pairs/);
     refused(["40d9", "--stack", "chr_0016_laevat:melting_flame", "--kept-from", "HEAD"], /a kept run has no state/);
+    // Round 71 (the round-70-unaided-variants report point 4): --replay's fights at this code, the rest a commit's kept runs.
+    refused(["40d9", "--replay", "40d9"], /--replay goes with --kept-from/);
+    refused(["40d9", "--kept-from", "HEAD", "--replay", "1d91"], /--replay 1d91: not one of the run's fights/);
   });
 });
 

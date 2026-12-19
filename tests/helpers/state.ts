@@ -26,6 +26,23 @@ export function cloneState<S extends TimelineState>(st: S): S {
   return withHits(structuredClone(st), landedHits(st));
 }
 
+/**
+ * Each operator's pending teammate attacks (`auto` entries of TimelineState.scheduled), counted. A teammate runs one
+ * chain, so a count above one is a doubled chain (round 71, the round-70-unaided-variants report point 1: replayrun.ts
+ * withCastBeforeLog merged a pre-fight run's re-scheduled autos back beside the state's own for three rounds, and only
+ * a simulation showed it; tests/teammate-invariants.test.ts holds every example and a few unaided runs to one).
+ */
+export function pendingAutos(st: Pick<TimelineState, "scheduled">): ReadonlyMap<string, number> {
+  const out = new Map<string, number>();
+  for (const x of st.scheduled) if (x.kind === "auto") out.set(x.operator, (out.get(x.operator) ?? 0) + 1);
+  return out;
+}
+
+/** The operators with more than one pending teammate attack (pendingAutos), each with its count: empty when none ran two chains. */
+export function doubledAutos(st: Pick<TimelineState, "scheduled">): readonly (readonly [string, number])[] {
+  return [...pendingAutos(st)].filter(([, n]) => n > 1);
+}
+
 /** A combo window's entry without its record fields (engine statekey.ts windowKeyPart: what the state key compares), or undefined. */
 export function windowOf(st: Pick<TimelineState, "comboWindow">, key: string): ReturnType<typeof windowKeyPart<TimelineState["comboWindow"][string]>> | undefined {
   const w = st.comboWindow[key];

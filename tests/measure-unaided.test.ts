@@ -1,8 +1,8 @@
 // Two sides' unaided runs compared by fight and operator (round 70, the round-69-census report point 1 and the
-// round-69-team-chains report point 1): packages/logs measuredrecords.ts compareUnaided and its lines, and measure's
+// round-69-team-chains report point 1): packages/logs unaidedab.ts unaidedAb and its lines, and measure's
 // --split --unaided pieces (scripts/measure.ts unaidedMovedKeys, unaidedSplitLines). Pure: fake runs, no replay.
 import { describe, expect, it } from "vitest";
-import { compareUnaided, unaidedComboCount, unaidedComparisonLines, type UnaidedCompared } from "../packages/logs/src/measuredrecords.ts";
+import { unaidedAb, unaidedComboCount, unaidedComparisonLines, type UnaidedCompared } from "../packages/logs/src/unaidedab.ts";
 import type { UnaidedPress } from "../packages/logs/src/unaided.ts";
 import { unaidedMeasureLines, unaidedMovedKeys, unaidedSplitLines } from "../scripts/measure.ts";
 
@@ -15,7 +15,7 @@ function run(ops: Record<string, [number, number]>, o: { several?: boolean; pres
 }
 const press = (kind: UnaidedPress["kind"], start: number | null, own: number, gate?: UnaidedPress["gate"]): UnaidedPress => ({ operator: "a", skillId: "s", kind, logged: 0, start, own, ...(gate ? { gate } : {}) });
 
-describe("compareUnaided", () => {
+describe("unaidedAb on measure's kept runs", () => {
   const before = new Map([
     ["pending/zmdlogs-aaaa1.json", run({ x: [50, 100], y: [100, 100] })],
     ["pending/zmdlogs-bbbb1.json", run({ x: [80, 100] })],
@@ -28,37 +28,42 @@ describe("compareUnaided", () => {
     ["pending/zmdlogs-dddd1.json", run({ x: [10, 100] })],
   ]);
 
+  // Round 71 (the backlog-after-round-70 point 3): unaidedab.ts unaidedAb on measure's kept runs by
+  // file (round 71: measure's compareUnaided inlined), the record `zmdlogs unaided --against…` reads too.
   it("pairs the one-target fights both sides have, the moved ones largest first, and every operator", () => {
-    const c = compareUnaided(before, after);
-    expect(c.fights).toBe(2);
-    expect(c.before.mean).toBeCloseTo((-25 - 20) / 2);
-    expect(c.after.mean).toBeCloseTo((-5 - 20) / 2);
-    expect(c.moved.map((m) => [m.key, Math.round(m.before), Math.round(m.after)])).toEqual([["pending/zmdlogs-aaaa1.json", -25, -5]]);
-    expect(c.operators.map((o) => [o.operator, o.fights, Math.round(o.before.mean), Math.round(o.after.mean)])).toEqual([["x", 2, -35, -15], ["y", 1, 0, 0]]);
+    const c = unaidedAb("", before, after);
+    const both = c.fights.filter((f) => !f.several && f.before !== null && f.after !== null);
+    expect(both.map((f) => f.log)).toEqual(["pending/zmdlogs-aaaa1.json", "pending/zmdlogs-bbbb1.json"]);
+    expect(c.mean.before).toBeCloseTo((-25 - 20) / 2);
+    expect(c.mean.after).toBeCloseTo((-5 - 20) / 2);
+    expect(both.filter((f) => f.before !== f.after).map((m) => [m.log, Math.round(m.before as number), Math.round(m.after as number)])).toEqual([["pending/zmdlogs-aaaa1.json", -25, -5]]);
+    expect(c.operators.map((o) => [o.operator, o.before?.fights, Math.round(o.before?.mean ?? NaN), Math.round(o.after?.mean ?? NaN)])).toEqual([["x", 2, -35, -15], ["y", 1, 0, 0]]);
+    // The fight on one side only is in neither mean.
+    expect(c.fights.find((f) => f.log === "pending/zmdlogs-dddd1.json")?.before).toBeNull();
     // No presses on either side: no combo counts.
     expect(c.combos).toBeUndefined();
   });
 
   it("says the moved fights and the operators past a point in lines", () => {
-    const lines = unaidedComparisonLines(compareUnaided(before, after), { beforeLabel: "base", afterLabel: "the code", id: (k) => k.slice(16, 20), name: (op) => op.toUpperCase() });
+    const lines = unaidedComparisonLines(unaidedAb("", before, after), { beforeLabel: "base", afterLabel: "the code", id: (k) => k.slice(16, 20), name: (op) => op.toUpperCase() });
     expect(lines).toEqual([
       "  the code against base, the 2 fights against one target both have: mean −22.5% → −12.5%, mean |·| 22.5% → 12.5%",
       "    1 fight(s) moved: aaaa −25.0% → −5.0%",
       "    operators whose mean moved more than 1 point(s): X −35.0% → −15.0% (2 fight(s), mean |·| 35.0% → 15.0%)",
     ]);
-    const same = unaidedComparisonLines(compareUnaided(before, before), { beforeLabel: "a", afterLabel: "b" });
+    const same = unaidedComparisonLines(unaidedAb("", before, before), { beforeLabel: "a", afterLabel: "b" });
     expect(same.slice(1)).toEqual(["    no fight's total moved"]);
     // More moved fights than listed: the rest a count.
     const many = new Map([...Array(10).keys()].map((i) => [`f${i}.json`, run({ x: [i, 100] })]));
     const more = new Map([...Array(10).keys()].map((i) => [`f${i}.json`, run({ x: [i + 50, 100] })]));
-    expect(unaidedComparisonLines(compareUnaided(many, more), { beforeLabel: "a", afterLabel: "b", listed: 3 })[1]).toMatch(/^ {4}10 fight\(s\) moved: f\d −\d+\.0% → −\d+\.0%, f\d [^,]+, f\d [^,]+, and 7 more$/);
+    expect(unaidedComparisonLines(unaidedAb("", many, more), { beforeLabel: "a", afterLabel: "b", listed: 3 })[1]).toMatch(/^ {4}10 fight\(s\) moved: f\d −\d+\.0% → −\d+\.0%, f\d [^,]+, f\d [^,]+, and 7 more$/);
   });
 
   it("counts the combos a gate held or dropped, where both sides carry presses", () => {
     expect(unaidedComboCount([press("combo", 10, 5, "window"), press("combo", null, 0, "queue"), press("combo", 10, 0), press("ultimate", null, 0, "energy")])).toEqual({ held: 1, dropped: 1 });
     const b = new Map([["a.json", run({ x: [1, 1] }, { presses: [press("combo", null, 0, "window")] })]]);
     const a = new Map([["a.json", run({ x: [1, 1] }, { presses: [press("combo", 3, 3, "window")] })]]);
-    const c = compareUnaided(b, a);
+    const c = unaidedAb("", b, a);
     expect(c.combos).toEqual({ before: { held: 0, dropped: 1 }, after: { held: 1, dropped: 0 } });
     expect(unaidedComparisonLines(c, { beforeLabel: "a", afterLabel: "b" }).at(-1)).toBe("    combos a gate held or dropped: held 0 → 1, dropped 1 → 0");
   });

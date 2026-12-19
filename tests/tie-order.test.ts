@@ -18,6 +18,11 @@ const win = (operator: string, from: number, stretch: number, pressed: number | 
 const row = (operator: string, frame: number): GateRow => ({ log: "x", operator, kind: "combo", skillId: `${operator}_combo`, frame });
 
 describe("tie-order", () => {
+  it("leaves out an opening the log replay made ahead of its press (GateWindow.kind)", () => {
+    const ps = pressesFromKept([win("a", 10, 10, 40, "inflicted"), { ...win("a", 30, 10, 40, "reaction"), kind: "ahead" }], [row("a", 40)]);
+    expect(ps.map((p) => [p.open, p.kind])).toEqual([[10, "inflicted"]]);
+  });
+
   it("takes each pressed stretch's latest opening before its press, a forced one left out", () => {
     const ps = pressesFromKept([win("a", 10, 10, 40, "inflicted"), win("a", 30, 10, 40, "reaction"), win("a", 39, 10, 40, "x", true), win("b", 30, 30, undefined, "reaction")], [row("a", 40)]);
     expect(ps).toEqual([{ op: "a", open: 30, press: 40, order: 0, kind: "reaction", by: "c" }]);

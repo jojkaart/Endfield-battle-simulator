@@ -148,6 +148,14 @@ describe("measure's view records", () => {
     expect(() => logs.keptReplaySeconds([f("holdout/zmdlogs-feedfacecafe.json")], {}, { caches })).toThrow(/^replay costs: a hold-out log asked for/);
   });
 
+  // Round 71 (the round-70-measure-records report point 6): the unaided job's kept seconds (`list --costs --unaided`).
+  it("give a log's unaided run seconds from the plain unaided job's kept answer (keptReplaySeconds job: unaided)", () => {
+    const answers: AnswerCache = { stats: { hits: 0, writes: 0 }, has: () => false, put: () => undefined, get: (job) => (job.key === "zmdlogs-aaaa.json" ? { seconds: job.what === "unaided" && !("holds" in job) && !("strict" in job) ? 7 : 3 } : undefined) };
+    const file = join(ROOT, "fixtures", "zmdlogs-aaaa.json");
+    expect(logs.keptReplaySeconds([file], {}, { caches: [["this tree", answers]], job: "unaided" }).get(file)).toEqual({ seconds: 7, at: "this tree" });
+    expect(logs.keptReplaySeconds([file], {}, { caches: [["this tree", answers]] }).get(file)).toEqual({ seconds: 3, at: "this tree" });
+  });
+
   // Round 46 (the round-45-time-gates report point 1): another commit's kept records, keyed from git alone the way a
   // measure --at <ref> keyed them (the commit's code key and its fixtures' content).
   it("are read at another commit's code with `from` (its code key and its fixtures' blobs)", () => {

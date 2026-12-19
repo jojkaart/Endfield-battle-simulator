@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { createContext, init, reachClass, TEAMMATE_START_FRAMES } from "@efsim/engine";
 import { forcedTeammateCounts, forcedTeammateRun, logBuffReplay, unaidedScenario, withCastBeforeLog, freeStretches, stretchLengthClass, tallyTeammates, teammateSide, teammateSteps, unaidedFightLines, unaidedOperatorLines, type TeammateStep, type TeammateStepsRun, type UnaidedRun } from "@efsim/logs";
-import { parseArgs, quantile, shareWords, stretchTimings, timingLines } from "../scripts/probes/teammates/teammate-steps.ts";
+import { compareLines, movedRows, parseArgs, quantile, shareWords, stretchTimings, timingLines } from "../scripts/probes/teammates/teammate-steps.ts";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -133,6 +133,8 @@ describe("the probe", () => {
     expect(parseArgs(["--against", "teammate-start=at-once,teammate-pause=6.5s"]).against).toEqual([{ "teammate-start": "at-once", "teammate-pause": "6.5s" }]);
     expect(() => parseArgs(["--assume", "x"])).toThrow(/<id>=<reading>/);
     expect(() => parseArgs(["--assume", "a=b,c=d"])).toThrow(/<id>=<reading>/);
+    expect(parseArgs(["--from", "a.jsonl", "--compare", "b.jsonl"])).toMatchObject({ from: "a.jsonl", compare: "b.jsonl" });
+    expect(() => parseArgs(["--compare", "b.jsonl", "--json"])).toThrow(/not with --json/);
     expect([shareWords(150, 100), shareWords(0, 0), shareWords(80, 100)]).toEqual(["+50.0%", "—", "-20.0%"]);
     expect(parseArgs(["--log-timing"]).logTiming).toBe(true);
   });
@@ -154,5 +156,22 @@ describe("the probe", () => {
     expect(quantile([3, 1, 2], 0.5)).toBe(2);
     const lines = timingLines(t, () => "all");
     expect(lines[0]).toMatch(/all +2 stretches {2}first step +1: median 2\.00 s .* after a full chain +1: median 1\.00 s .* 4–8 s 1\/1, 8–16 s 0\/1$/);
+  });
+});
+
+// Round 71 (the round-70-unaided-variants report point 5): two runs' rows files compared, before → after.
+describe("the probe's --compare", () => {
+  const row = (operator: string, freeFrames: number, model: number): TeammateStepsRun["rows"][number] => ({ operator, freeFrames, outside: { log: 0, model: 0 }, free: [{ from: 0, to: freeFrames, after: "start" }], log: teammateSide([step(10, "a1"), step(40, "a2")]), model: teammateSide(Array.from({ length: model }, (_, i) => step(10 + 30 * i, "a1"))) });
+  const run = (log: string, rows: TeammateStepsRun["rows"]): TeammateStepsRun => ({ log, durationFrames: 900, rows, failed: [] });
+  const before = [run("aaaa", [row("op1", 300, 2), row("op2", 600, 3)]), run("bbbb", [row("op1", 300, 2)]), run("cccc", [row("op1", 300, 1)])];
+  const after = [run("aaaa", [row("op1", 300, 2), row("op2", 450, 2)]), run("bbbb", [row("op1", 300, 2)]), run("dddd", [row("op1", 300, 1)])];
+
+  it("names the fights and operators whose model steps or free frames moved, and the fights only one side has", () => {
+    expect(movedRows(before, after)).toEqual([{ log: "aaaa", operator: "op2", free: [600, 450], model: [3, 2], logged: [2, 2] }]);
+    const text = compareLines(data, ["b", "a"], before, after).join("\n");
+    expect(text).toMatch(/^Before → after: b → a, the 2 fight\(s\) both runs have/);
+    expect(text).toMatch(/ {2}all +free +40 → +35 s {2}model +7 → +6 steps \(\+16\.7% → \+0\.0% of the log's 6\)/);
+    expect(text).toMatch(/Moved \(model steps or free frames\): 1 fight-operator\(s\) in 1 fight\(s\):\n {2}aaaa op2 +free 20 → 15 s {2}model 3 → 2 steps {2}log 2/);
+    expect(text).toMatch(/Only before: cccc\nOnly after: dddd$/);
   });
 });

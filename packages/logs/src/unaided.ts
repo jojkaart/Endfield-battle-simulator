@@ -32,6 +32,7 @@ import { frameOf } from "./castassembly.ts";
 import { BIAS_KINDS, biasKindOf, type BiasKind } from "./bias.ts";
 import { logClockHolds, type LogClockHold } from "./replaysteps.ts";
 import { openerWords, stretchAt } from "./windowhistory.ts";
+import { shortSkill } from "./labels.ts";
 import { landedHits } from "@efsim/engine/core";
 
 /** The gate that held a press past its logged frame (or past its operator's previous press). */
@@ -79,8 +80,23 @@ export interface UnaidedPress {
    * her attack3, the placement's choice and not the engine's error). Its skill is then the placement's, not the log's.
    */
   readonly placedBy?: CastChoice["rule"];
+  /**
+   * The part of its kit's `available` that failed (engine predicateWords of timing.ts unavailableBy) where that
+   * condition held it (gate `other`, "unavailable to frame n") or dropped it (never available by its operator's next
+   * press): what `zmdlogs unaided` over several fights counts per skill (unavailableCounts; round 71, the
+   * backlog-after-round-70 point 2: the words alone had carried it).
+   */
+  readonly unavailable?: string;
   /** The press's logged key is shared by several of its operator's skills (LoggedCast.chosen's candidates): `placedBy` chose. */
   readonly sharedKey?: true;
+  /**
+   * A shared key's press a cast lock held (`sharedKey`, gate `lock`): the first other skill of its key's candidates that
+   * the simulation's state where it was judged would start within LOCK_ON_TIME of that frame (the placement may have
+   * chosen the wrong one: a placement lead), or null where none would (the engine's lock holds whichever the log
+   * pressed). Unset on any other press, and on runs kept before round 71 (the round-70-unaided-views report point 5:
+   * `--locks` counted 200 of 778 roots as "perhaps the placement's").
+   */
+  readonly otherFits?: string | null;
   /**
    * The placement opened it while the operator's running cast of its key still had landings to come, which its first
    * landing didn't join (LoggedCast.notJoined): perhaps one logged cast split in two (round 69: Arcane's 16-hit
@@ -88,6 +104,9 @@ export interface UnaidedPress {
    */
   readonly split?: true;
 }
+
+/** Frames a press may start after its logged frame (or the frame it was judged from) and still count as on time (the placement's grain). */
+export const LOCK_ON_TIME = 2;
 
 /** A press's placement marks (UnaidedPress placedBy, sharedKey, split) from the log check's cast it was made from. */
 export function placementMarks(cast: Pick<LoggedCast, "chosen" | "notJoined">): Pick<UnaidedPress, "placedBy" | "sharedKey" | "split"> {
@@ -287,6 +306,7 @@ interface Judged {
   readonly fillers?: number;
   readonly as?: string;
   readonly short?: number;
+  readonly unavailable?: string;
 }
 
 /** Per gate: the presses it held (count, own frames summed), dropped, topped up (count, the energy or SP lacked) and cast as the attack input's step instead. */
@@ -510,25 +530,46 @@ function judge(ctx: TimelineContext, state: TimelineState, p: Pending, until: nu
   return fillers ? { ...j, fillers } : j;
 }
 
+/**
+ * The first of a shared key's other candidates (CastChoice.candidates, the operator's kit skills but the press's own)
+ * whose earliest start from `pre` at `base` is within LOCK_ON_TIME of it, or null where none is (UnaidedPress.otherFits).
+ */
+function otherCandidateFits(ctx: TimelineContext, pre: TimelineState, p: Pending, candidates: readonly string[], base: number): string | null {
+  const kit = ctx.kits.get(p.operator)?.skills ?? [];
+  for (const c of candidates) {
+    if (c === p.skillId || !kit.some((s) => s.skillId === c)) continue;
+    const r = earliestStart(ctx, pre, { operator: p.operator, skill: c, at: Math.max(pre.frame, base) });
+    if (!("error" in r) && r.frame <= base + LOCK_ON_TIME) return c;
+  }
+  return null;
+}
+
 /** judge after the swap and the chain's presses: the press's earliest start from `pre`, its own hold from `base`. */
 function judgeFrom(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number, until: number, topUp: boolean): Judged {
   const action: RotationAction = { operator: p.operator, skill: p.skillId, at: base };
   let r = earliestStart(ctx, pre, action);
+  // The part of the kit's condition that refused it (round 70, the round-69-team-chains report point 3), kept as the
+  // press's `unavailable` where that condition held or dropped it (round 71).
+  let unavailable: string | undefined;
+  if ("error" in r && / isn't available at frame /.test(r.error)) {
+    const at = advance(ctx, pre, Math.max(pre.frame, base));
+    // No single failed part (timing.ts unavailableWords): the whole condition.
+    const failed = unavailableBy(ctx, at, p.operator, p.skillId, at.frame) ?? kitSkill(ctx, p.operator, p.skillId).available;
+    unavailable = failed ? predicateWords(failed) : undefined;
+  }
   if ("error" in r && / isn't available at frame /.test(r.error) && until > base) {
     // A skill its kit makes unavailable then (a state the simulation reached late: Arcane's Gloompurge Arcana a
     // Cluster Strike later, round 69): it waits for the state up to the operator's next press, as for energy and a
     // combo window, the state judged frame by frame.
     let s = advance(ctx, pre, Math.max(pre.frame, base));
-    // The part of the kit's condition that refused it (round 70, the round-69-team-chains report point 3).
-    const failed = unavailableBy(ctx, s, p.operator, p.skillId, s.frame);
-    const why = failed ? ` (${predicateWords(failed)})` : "";
+    const why = unavailable ? ` (${unavailable})` : "";
     for (let f = s.frame + 1; f <= until; f++) {
       s = advance(ctx, s, f);
       if (!skillAvailable(ctx, s, p.operator, p.skillId, f)) continue;
       const j = judgeFrom(ctx, pre, p, f, until, topUp);
       if (j.start === null) return j;
       const words = `unavailable to frame ${f}${why}${j.words ? `; ${j.words}` : ""}`;
-      return { ...j, own: j.start - base, gate: j.gate ?? "other", words };
+      return { ...j, own: j.start - base, gate: j.gate ?? "other", words, ...(unavailable !== undefined && !j.gate ? { unavailable } : {}) };
     }
   }
   if ("error" in r) {
@@ -536,7 +577,7 @@ function judgeFrom(ctx: TimelineContext, pre: TimelineState, p: Pending, base: n
     if (gate !== "energy") {
       // The gate that holds it at its frame where one does (an error after a wait names the wait's end, not the gate).
       const g = gateAt(ctx, pre, p, Math.max(pre.frame, base));
-      return { p, pre, start: null, own: 0, gate: g.gate === "other" ? gate : g.gate, words: g.gate === "other" ? r.error : `${g.words} (${r.error})`, dropped: r.error };
+      return { p, pre, start: null, own: 0, gate: g.gate === "other" ? gate : g.gate, words: g.gate === "other" ? r.error : `${g.words} (${r.error})`, dropped: r.error, ...(unavailable !== undefined && g.gate === "other" ? { unavailable } : {}) };
     }
     // Too little ultimate energy: wait for it (the engine's earliestStart doesn't), up to the operator's next press.
     const cost = skillCosts(ctx, p.operator, p.skillId, base).energyCost;
@@ -584,9 +625,11 @@ function held(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number
  * above, and the damage of both sides over the log's length. `atPress` (round 70, the round-69-fire-chains report point
  * 1): called with the simulation's state at each started press's start, before its cast (and the press's index in
  * `presses`), for a view's question about the simulation's state there (unaidedstate.ts: a kit stack, a kit buff),
- * with no record of its own here.
+ * with no record of its own here. `afterPress` (round 71, the round-70-unaided-views report point 5): the state just
+ * after each started press's cast, with the run's context: any later frame's state up to the next press is it advanced
+ * (unaidedstate.ts unaidedHitStateRows reads a stack at a landing so).
  */
-export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly landings?: boolean; readonly keepInputs?: boolean; readonly topUp?: boolean; readonly holds?: UnaidedHolds; readonly watch?: string; readonly watchTriggers?: readonly string[]; readonly atPress?: (state: TimelineState, press: number) => void } = {}): UnaidedRun {
+export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly landings?: boolean; readonly keepInputs?: boolean; readonly topUp?: boolean; readonly holds?: UnaidedHolds; readonly watch?: string; readonly watchTriggers?: readonly string[]; readonly atPress?: (state: TimelineState, press: number) => void; readonly afterPress?: (state: TimelineState, press: number, ctx: TimelineContext) => void } = {}): UnaidedRun {
   data = fixtureData(data, fx);
   const replay = opts.replay ?? logBuffReplay(data, fx, opts.assume ? { assume: opts.assume } : {});
   const made = replay.replay.made;
@@ -689,7 +732,10 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     const own = best.start === null ? best.own : Math.max(0, best.start - first.base);
     const why = own > 0 && best.start !== null && !best.gate ? first.j : best;
     const opener = p.kind === "combo" && (why.gate === "window" || why.gate === "queue") && (best.start === null || own > 0) ? replayOpener(ctx, replay, p) : undefined;
-    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...placementMarks((made[p.index] as (typeof made)[number]).cast), ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(opener ? { opener: opener.words, openerClass: opener.cls, ...(opener.by !== undefined ? { openerBy: opener.by } : {}) } : {}) });
+    const cast = (made[p.index] as (typeof made)[number]).cast;
+    // A shared key's press the lock held: would another of its key's skills have started on time from the same state?
+    const otherFits = cast.chosen && why.gate === "lock" && own > 0 && best.start !== null ? otherCandidateFits(ctx, first.j.pre, p, cast.chosen.candidates, first.base) : undefined;
+    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...placementMarks((made[p.index] as (typeof made)[number]).cast), ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(why.unavailable !== undefined ? { unavailable: why.unavailable } : {}), ...(otherFits !== undefined ? { otherFits } : {}), ...(opener ? { opener: opener.words, openerClass: opener.cls, ...(opener.by !== undefined ? { openerBy: opener.by } : {}) } : {}) });
     if (watchKeys && p.operator === opts.watch && opener) {
       // The window the simulation's state showed where the press was first judged (what its gate saw).
       const at = advance(ctx, first.j.pre, Math.max(first.j.pre.frame, first.base));
@@ -700,6 +746,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     const at = advance(ctx, best.pre, best.start);
     opts.atPress?.(at, presses.length - 1);
     state = applyNow(ctx, at, { operator: p.operator, skill: best.as ?? p.skillId });
+    opts.afterPress?.(state, presses.length - 1, ctx);
   }
   const final = advance(ctx, state, Math.max(state.frame, end));
   // The watched operator's openings and refreshes, from the simulation's own window events (recordWindows).
@@ -915,6 +962,50 @@ export function gateCounts(presses: readonly UnaidedPress[]): Record<UnaidedGate
   return out;
 }
 
+/** The presses its kit made unavailable, per operator and skill, per failed part (UnaidedPress.unavailable): held (count, own frames summed) and dropped. */
+export interface UnavailableCount {
+  readonly operator: string;
+  readonly skillId: string;
+  readonly part: string;
+  held: number;
+  frames: number;
+  dropped: number;
+}
+
+/**
+ * The presses a kit's `available` held or dropped, per operator, skill and failed part (UnaidedPress.unavailable),
+ * the most presses first (round 71, the backlog-after-round-70 point 2: the count had taken a `--json` dump and a
+ * scratch tally).
+ */
+export function unavailableCounts(presses: readonly UnaidedPress[]): UnavailableCount[] {
+  const by = new Map<string, UnavailableCount>();
+  for (const p of presses) {
+    if (p.unavailable === undefined) continue;
+    const key = `${p.operator}\u0000${p.skillId}\u0000${p.unavailable}`;
+    const c = by.get(key) ?? { operator: p.operator, skillId: p.skillId, part: p.unavailable, held: 0, frames: 0, dropped: 0 };
+    if (p.start === null) c.dropped++;
+    else {
+      c.held++;
+      c.frames += p.own;
+    }
+    by.set(key, c);
+  }
+  return [...by.values()].sort((a, b) => b.held + b.dropped - (a.held + a.dropped) || b.frames - a.frames);
+}
+
+/**
+ * unavailableCounts in lines, a skill each: `<operator> <skill>: <part> 12 held (34.50 s), 3 dropped`; none where no
+ * press was held or dropped so. `operators`: only theirs.
+ */
+export function unavailableLines(data: GameData, presses: readonly UnaidedPress[], opts: { readonly operators?: readonly string[] } = {}): string[] {
+  const rows = unavailableCounts(presses).filter((c) => !opts.operators?.length || opts.operators.includes(c.operator));
+  if (!rows.length) return [];
+  return [
+    "Presses their kit's `available` held or dropped, per skill by the failed part (UnaidedPress.unavailable; a held one's own hold summed):",
+    ...rows.map((c) => `  ${data.operators[c.operator]?.name ?? c.operator} ${shortSkill(c.skillId)}: ${c.part}: ${[c.held ? `${c.held} held (${sec(c.frames)} s)` : "", c.dropped ? `${c.dropped} dropped` : ""].filter(Boolean).join(", ")}`),
+  ];
+}
+
 /** The gates in words: `sp 3 held (1.20 s), 1 dropped, 1 topped up (40 short); …`, those with none left out. */
 export function gateWords(c: Record<UnaidedGate, UnaidedGateCount>): string {
   const parts = UNAIDED_GATES.filter((g) => c[g].held || c[g].dropped || c[g].toppedUp || c[g].as).map((g) => `${g} ${[c[g].held ? `${c[g].held} held (${sec(c[g].frames)} s)` : "", c[g].dropped ? `${c[g].dropped} dropped` : "", c[g].toppedUp ? `${c[g].toppedUp} topped up (${Math.round(c[g].short)} short)` : "", c[g].as ? `${c[g].as} cast as the input's step` : ""].filter(Boolean).join(", ")}`);
@@ -1050,6 +1141,7 @@ export function unaidedOperatorLines(data: GameData, runs: readonly UnaidedRun[]
     const bySkill = teammateSkillWords(sumTeammateSkills(one.map((r) => r.teammateSkills?.[row.operator])));
     if (bySkill) out.push(`      ${bySkill}`);
   }
+  out.push(...unavailableLines(data, all, opts.operators ? { operators: opts.operators } : {}));
   return out;
 }
 

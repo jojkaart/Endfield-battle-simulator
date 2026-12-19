@@ -19,10 +19,10 @@
 // key sums it over every pair of two labels (slot: the lower slot first). By default it reads measure's kept combo
 // windows (GateWindow: each opening, its stretch, the press that used it, its event; the cast order from the kept gate
 // rows), at this code and readings or a commit's with --kept-from, and replays only the logs measure kept none for;
-// a kept opening has no kind, so an opening the log replay made for a press (`forced`, its source) is left out but an
-// `ahead` one (replayrun.ts openerAhead) counts like any other. --fresh replays every log and reads the window history
-// (BuffReplay.windowHistory: every press, the unlogged ones too; `forced` and `ahead` left out), and the controlled
-// operator.
+// an opening the log replay made for a press is left out: `forced` and `ahead` (replayrun.ts openerAhead) by
+// GateWindow.kind, kept since round 71 (a record kept before has none: there `forced` by its source, and an `ahead`
+// one counted like any other). --fresh replays every log and reads the window history (BuffReplay.windowHistory:
+// every press, the unlogged ones too; `forced` and `ahead` left out), and the controlled operator.
 // Run: node scripts/probes/timing/tie-order.ts [--by slot|pair|kind|opener|controlled[,…]] [--fresh] [--kept-from <ref>] [--list] [ids…]
 //   (--by: default slot; --list: each pair)
 // Every development log after `npm run measure`: seconds, no lock. Replaying them (--fresh, or no measure at this code):
@@ -59,7 +59,8 @@ export const openingKind = (ev: WindowOpener | undefined, trigger: string | unde
 
 /**
  * The presses from kept combo windows (GateWindow) and gate rows (GateRow, their order for the cast order): per stretch
- * with a press, its latest opening at or before the press, a `forced` one (source) left out.
+ * with a press, its latest opening at or before the press, one the log replay made for a press left out
+ * (GateWindow.kind `forced` or `ahead`; in a record kept before round 71, `forced` by its source).
  */
 export function pressesFromKept(windows: readonly GateWindow[], rows: readonly GateRow[]): TiePress[] {
   const groups = new Map<string, GateWindow[]>();
@@ -72,7 +73,7 @@ export function pressesFromKept(windows: readonly GateWindow[], rows: readonly G
   for (const ws of groups.values()) {
     const press = ws[0]?.pressed;
     if (press === undefined) continue;
-    const opening = ws.filter((w) => w.from <= press && w.source !== "forced").sort((a, b) => a.from - b.from).at(-1);
+    const opening = ws.filter((w) => w.from <= press && w.kind === undefined && w.source !== "forced").sort((a, b) => a.from - b.from).at(-1);
     if (!opening) continue;
     const order = rows.findIndex((r) => r.kind === "combo" && r.operator === opening.operator && r.frame === press);
     out.push({ op: opening.operator, open: opening.from, press, order, kind: openingKind(opening.event, opening.trigger), by: opening.event?.operator ?? "?" });

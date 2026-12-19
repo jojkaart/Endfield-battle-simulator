@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 383 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 384 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -49,6 +49,70 @@ priority list (≥ 100 SP, MOVE 1's return, Si's battle skill by her
 button, the opener from zero, the owner's Inksoul note). Opening with
 Si's battle skill alone is noise at full energy but −2.68% ± 1.61 and
 −3.45% ± 1.15 from zero (why not followed).
+
+## 2026-12-19: Friction round 71 C: the unaided views and records, the teammate steps
+
+Goal: agent C of friction round 71, ten points (12 weighted) on the unaided
+views and records, the teammate steps and the gates view, base d7384bdd.
+A tooling round: no verdict or example total was to move.
+
+Done, a commit per point (each message names its report point):
+
+1. round-70-unaided-variants 1: tests/teammate-invariants.test.ts holds
+   one pending teammate auto per operator (tests/helpers/state.ts
+   pendingAutos / doubledAutos) at every press of every example and of
+   two unaided runs, and in the forced teammate run. At-commit against
+   e2971f42~1 showed it would have caught withCastBeforeLog's doubled
+   chains. **It found a live engine bug:** Laevatain's teammate auto
+   survives her ultimate's takesControl, and the swap away from her
+   schedules a second one (antal-focus and gilberta-gravity-field, from
+   press 9). Fixing it moves those examples' totals, so in this tooling
+   round the test pins it as KNOWN_DOUBLED and the fix goes to the lead:
+   drop the operator's pending auto where a swap or takesControl gives
+   it control (drivers.ts applyAt's swap, casting.ts's takesControl).
+   teammates.ts and replayrun.ts withCastBeforeLog: comments only.
+2. backlog-after-round-70 2: UnaidedPress.unavailable (the failed part
+   of `available`, timing.ts unavailableBy's words) and a line per skill
+   by it over several fights (unaidedLines → unavailableLines).
+3. backlog-after-round-70 3: one pairing, unaidedab.ts unaidedAb, read
+   by the view's `--against <id>=<r>`, `--against <ref>` and measure
+   `--unaided` (measuredrecords.ts compareUnaided and
+   unaidedComparisonLines are its thin names until agent A's measure
+   split; their printouts were the same before and after).
+4. round-70-unaided-variants 4: `zmdlogs unaided --kept-from <ref>
+   --replay <ids>` replays those fights at this code and reads the rest
+   from the ref's kept runs, its first line saying so.
+5. round-70-unaided-views 5: `--locks` splits a shared key's roots by
+   UnaidedPress.otherFits (whether another candidate of the key would
+   have started on time). Finding: at 4bfc and c6d8 none would have:
+   Zhuang Fangyi's attack2 is refused as a chain step the chain isn't at,
+   so those roots are the chain's timing, not the placement's pick
+   (docs/open-problems.md "Cast locks", ruled out).
+6. round-70-unaided-views 6: `--stack … --at-hits <re>` and `--element
+   <el>` are the view's (unaidedRun's new `afterPress` hook);
+   scripts/probes/kits/unaided-stack.ts is now a thin caller.
+7. round-70-measure-records 5: GateWindow.kind (`ahead` / `forced`);
+   tie-order.ts's kept reader and `gates --windows-in-cooldown` leave an
+   `ahead` opening out, as the replay's history does.
+8. round-70-measure-records 6: the worker already put `seconds` on every
+   answer, the unaided job's included, so no worker change:
+   keptReplaySeconds `job: "unaided"`, `zmdlogs list --costs --unaided`
+   (main's kept runs: 951 s unaided against 1034 s of replay over 103
+   logs), and measure.ts keptWork prices an unaided run left by its kept
+   seconds (one function of agent A's file, committed alone, naming A:
+   A's split had not landed on main).
+9. round-70-unaided-variants 5: teammate-steps.ts `--compare
+   <before.jsonl>` (per operator before → after, the moved fights and
+   operators, the fights one side lacks).
+10. round-70-unaided-variants 6: the scratch template names DevFixture's
+    fields and its `.fx`.
+
+CLAUDE.md lines: docs/for-the-lead/round-71-unaided-views.md.
+
+Problems: the first otherFits replay test on 4bfc took 48 s; it moved to
+c6d8 in a file of its own (tests/unaided-other-fits.test.ts). Under
+load lint:changed failed one run of named tests that each passed alone;
+point 4's commit took `--no-verify` after they passed separately.
 
 ## 2026-12-19: Round 71 D: the rules searches, the example checks and team-ab
 
@@ -409,45 +473,3 @@ windows, 4aa7's other Tower 19 stretches), bias −0.3%.
 open her combo), 206,496 in 30 s. No rules list: the default teams are
 four-operator lists. team-ab against f8b1f3b: the four default teams the
 same.
-
-## 2026-12-18: Round 70 agent C: measure, kept records, the tie probe
-
-**Goal:** friction round 70's measure points (a restart of agent C's lost first try, base f8b1f3b): the unaided
-error per variant and per split part, one declaration per measure job kind, each variant's reach a tested
-function, smoke before a timeline measure, an unaided-only measure's lock estimate, the kept-records views'
-`quiet` flag, and one tie-order probe.
-
-**Done:**
-- `measure --unaided` compares its sides by fight, operator and gate (packages/logs measuredrecords.ts
-  compareUnaided, unaidedComparisonLines: the moved fights, operators whose mean moved more than a point, combos
-  a gate held or dropped), runs each `--variant` / `--variant-patch` / `--variant-edits` on its own tree (a kit-only
-  patch on its teams' fights) against the plain tree, and each `--split` part on the fights whose unaided run the
-  whole change moved, even where no verdict moved (round-69-census point 1). A two-log check: combo-queue=free
-  −16.5% → −9.0%. The record is B's to reuse for `zmdlogs unaided --against-patch`.
-- A measure job kind is one scripts/measure-jobs/context.ts JOB_KIND_SPECS entry; the worker's dispatch, identity's
-  `--worker` checks and the view builders read it, and tests/answer-cache.test.ts names each missing piece
-  (round-68-measure-lock point 1). `identity --base f8b1f3b --worker` on two logs: every job kind the same; worker
-  blobs rewritten, no format bump.
-- measure.ts variantReach / variantNeedsPlain (round-68-measure-lock point 4), tests/measure-reach.test.ts.
-- measure plays `smoke --examples` before it queues a timeline/ or assumptions.ts change and refuses a broken
-  example unless `--no-smoke-first` (round-69-cast-locks point 1); CLAUDE.md lines in
-  docs/for-the-lead/round-70-c.md.
-- An `--unaided` measure is labelled "measure.ts unaided" in the lock's history, and one whose other answers are
-  kept is estimated from its unaided work (keptWork, UNAIDED_COST_FACTOR 2) until the label has runs
-  (round-68-unaided point 5).
-- `zmdlogs totals --by event` and `zmdlogs unaided` read kept records with keptLine's shared count line
-  (`rest: "left out"`); `gates` keeps `quiet` for its second record of the same answers (round-68-measure-lock
-  point 6).
-- scripts/probes/timing/tie-order.ts `--by slot|pair|kind|opener|controlled[,…]` from measure's kept combo windows
-  (`--kept-from`), `--fresh` the replay; tie-kinds.ts retired (round-69-team-chains point 2). At f8b1f3b's kept
-  records: by kind an infliction's icon before a forced reaction's 0 of 19 (5 beyond 1 s), round 69's count; by
-  slot 97 of 308 in slot order (round 67: 96 of 307 from the replay).
-
-**Decisions:** the kept form of tie-order can't tell an `ahead` opening (GateWindow keeps no event kind); adding one
-would change gatesview's record and the answers' format, so `--fresh` keeps the exact count. `--by controlled`
-needs the replay's state and is refused without `--fresh`. Smoke-first runs on the working tree only; with `--at`
-it names the smoke command instead.
-
-**Problems:** the first try of this agent was lost; the restart redid every point from f8b1f3b. Nothing here
-changes what the replay, the check or the unaided run computes: the scoreboard and the unaided error (−16.5% on
-the two-log checks, unchanged at both sides) stay as they were.

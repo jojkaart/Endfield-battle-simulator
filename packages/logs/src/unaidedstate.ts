@@ -4,14 +4,18 @@
 //   kit stack's value (or the kit buff's layers and frames left) just before the press in the check's replay
 //   (BuffReplay.stateAt the frame before its logged one) and in the simulation (unaidedRun `atPress`: its state at
 //   the press's start), DIFF where they part (round 69's Melting Flame and Kay's Naives each took a scratch script and
-//   a record in unaided.ts; scripts/probes/kits/unaided-stack.ts now reads these rows).
+//   a record in unaided.ts; scripts/probes/kits/unaided-stack.ts, a thin caller since round 71, reads these rows).
+// - unaidedHitStateRows (`--stack|--kit-buff … --at-hits <regex>`; round 71, the round-70-unaided-views report point
+//   6): the same value the frame before each landing whose `skillId:hitId` matches, on both sides (what a consuming
+//   hit read), and unaidedElementRows (`--element <element>`): both sides' status events of one element in time order;
+//   round 69's probe options (unaided-stack.ts `--consumer`, `--hit`, `--element`) as the view's.
 // - triggerPairs (`--trigger <owner:trigger>`; the round-69-fire-chains report point 2): a kit trigger's firings in
 //   the check's replay (ReplayProbe.refusals) and the simulation's (unaidedRun watchTriggers), paired nearest first
 //   within a window, each unpaired one classed by the other side's refusal of the trigger near it (its reason and
 //   condition, TriggerRefusal) or "no event", counted per class over the fixtures (round 69 classed Laevatain's
 //   final_strike_absorb by hand).
 
-import { FPS, remainingOf, type GameData, type TimelineState, type TriggerRefusal, type WatchedFiring } from "@efsim/engine";
+import { advance, FPS, remainingOf, type GameData, type TimelineContext, type TimelineState, type TriggerRefusal, type WatchedFiring } from "@efsim/engine";
 import type { LogFixture } from "./zmdlogs.ts";
 import type { LogBuffReplay } from "./logcheck.ts";
 import { logBuffReplay } from "./logcheck.ts";
@@ -99,6 +103,128 @@ export function unaidedStateLines(data: GameData, rows: readonly UnaidedStateRow
   }
   const all = rows.filter((r) => "sim" in r);
   if (new Set(rows.map((r) => r.log)).size > 1) out.push(`${all.length} presses compared over the fights, ${all.filter((r) => r.diff).length} differ`);
+  return out;
+}
+
+/** One landing's value on one side (unaidedHitStateRows): a kit stack's or a kit buff's the frame before it landed. */
+export interface UnaidedHitStateRow {
+  readonly log: string;
+  readonly stack?: string;
+  readonly kitBuff?: string;
+  readonly side: "check" | "sim";
+  readonly frame: number;
+  readonly operator: string;
+  readonly skillId: string;
+  readonly hitId: string;
+  /** undefined: no simulation state before it (a landing before the first press). */
+  readonly value?: number | null | KitBuffAt;
+}
+
+/**
+ * Per landing whose `skillId:hitId` matches `atHits` (of the question's owner, or of `operators`), on both sides, the
+ * kit stack's value (the kit buff's layers and time left) the frame before it landed: the log check's replay's
+ * (stateAt) and the simulation's (the state after its latest press before the landing, advanced: unaidedRun
+ * `afterPress`), in time order. What a consuming hit read (round 69's Melting Flame at Laevatain's empowered battle
+ * skill's extra hit: scripts/probes/kits/unaided-stack.ts `--consumer normal_skill --hit extra`).
+ */
+export function unaidedHitStateRows(data: GameData, short: string, fx: LogFixture, q: UnaidedStateQuestion, atHits: RegExp, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly topUp?: boolean; readonly holds?: UnaidedHolds; readonly operators?: readonly string[] } = {}): UnaidedHitStateRow[] {
+  data = fixtureData(data, fx);
+  const spec = "stack" in q ? q.stack : q.kitBuff;
+  if (spec.indexOf(":") <= 0) throw new Error(`unaidedHitStateRows takes owner:${"stack" in q ? "stack" : "id"} (efsim kit <operator> lists them), not ${JSON.stringify(spec)}`);
+  const read = (st: TimelineState) => ("stack" in q ? stackOn(st, spec) : kitBuffOn(st, spec));
+  const owner = spec.slice(0, spec.indexOf(":"));
+  const mine = (h: { readonly operator: string; readonly skillId: string; readonly hitId?: string | undefined }) => (opts.operators?.length ? opts.operators.includes(h.operator) : h.operator === owner) && atHits.test(`${h.skillId}:${h.hitId ?? ""}`);
+  const replay = opts.replay ?? logBuffReplay(data, fx, opts.assume ? { assume: opts.assume } : {});
+  const after: { st: TimelineState; ctx: TimelineContext }[] = [];
+  const run = unaidedRun(data, short, fx, { ...(opts.assume ? { assume: opts.assume } : {}), replay, landings: true, ...(opts.topUp !== undefined ? { topUp: opts.topUp } : {}), ...(opts.holds ? { holds: opts.holds } : {}), afterPress: (st, _i, ctx) => after.push({ st, ctx }) });
+  const what = "stack" in q ? { stack: spec } : { kitBuff: spec };
+  const out: UnaidedHitStateRow[] = [];
+  for (const h of replay.replay.hits) {
+    if (!mine(h)) continue;
+    const st = replay.replay.stateAt(h.frame - 1);
+    out.push({ log: short, ...what, side: "check", frame: h.frame, operator: h.operator, skillId: h.skillId, hitId: h.hitId ?? "", value: st ? read(st) : null });
+  }
+  for (const h of run.landings ?? []) {
+    if (!mine(h)) continue;
+    // The state after the latest press before the landing (the presses' states come in frame order).
+    let k = -1;
+    for (let i = 0; i < after.length && (after[i] as (typeof after)[number]).st.frame <= h.frame - 1; i++) k = i;
+    const s = after[k];
+    out.push({ log: short, ...what, side: "sim", frame: h.frame, operator: h.operator, skillId: h.skillId, hitId: h.hitId ?? "", ...(s ? { value: read(advance(s.ctx, s.st, h.frame - 1)) } : {}) });
+  }
+  return out.sort((a, b) => a.frame - b.frame || a.side.localeCompare(b.side));
+}
+
+/** `--at-hits`' lines: per fight each landing (both sides in time order), then per side the landings by value. */
+export function unaidedHitStateLines(data: GameData, rows: readonly UnaidedHitStateRow[]): string[] {
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const out: string[] = [];
+  const tally = (xs: readonly UnaidedHitStateRow[], buff: boolean) => {
+    const m = new Map<string, number>();
+    for (const r of xs) {
+      const k = buff && r.value && typeof r.value === "object" ? `${r.value.layers} layer${r.value.layers === 1 ? "" : "s"}` : valueWords(r.value, buff);
+      m.set(k, (m.get(k) ?? 0) + 1);
+    }
+    return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, n]) => `${k} ×${n}`).join(", ") || "none";
+  };
+  for (const log of [...new Set(rows.map((r) => r.log))]) {
+    const mine = rows.filter((r) => r.log === log);
+    const buff = mine[0]?.kitBuff !== undefined;
+    const [check, sim] = [mine.filter((r) => r.side === "check"), mine.filter((r) => r.side === "sim")];
+    out.push(`${log}: ${check.length} landing(s) in the log check's replay, ${sim.length} in the simulation (the value the frame before each landed)`);
+    for (const r of mine) out.push(`  ${sec(r.frame).padStart(7)} ${r.side === "check" ? "check" : "sim  "}  ${name(r.operator)} ${shortSkill(r.skillId)}:${r.hitId}  ${valueWords(r.value, buff)}`);
+    out.push(`  by value: check ${tally(check, buff)}; sim ${tally(sim, buff)}`);
+  }
+  if (!rows.length) out.push("no landing matched --at-hits on either side");
+  return out;
+}
+
+/** One status event of an element on one side (unaidedElementRows): an infliction, a consumption, a reaction or a burst. */
+export interface UnaidedElementRow {
+  readonly log: string;
+  readonly side: "check" | "sim";
+  readonly frame: number;
+  readonly kind: string;
+  readonly operator: string;
+  /** A reaction's status and level (forced: no consumed infliction). */
+  readonly status?: string;
+  readonly level?: number;
+  readonly forced?: true;
+  readonly stacks?: number;
+}
+
+/**
+ * Both sides' status events of one element (TimelineState.reactions of that element: the log check's replay's and the
+ * simulation's), in time order (round 69's unaided-stack.ts `--element`, a view's since round 71).
+ */
+export function unaidedElementRows(data: GameData, short: string, fx: LogFixture, element: string, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly topUp?: boolean; readonly holds?: UnaidedHolds } = {}): UnaidedElementRow[] {
+  data = fixtureData(data, fx);
+  const replay = opts.replay ?? logBuffReplay(data, fx, opts.assume ? { assume: opts.assume } : {});
+  const run = unaidedRun(data, short, fx, { ...(opts.assume ? { assume: opts.assume } : {}), replay, landings: true, ...(opts.topUp !== undefined ? { topUp: opts.topUp } : {}), ...(opts.holds ? { holds: opts.holds } : {}) });
+  const rows = (side: "check" | "sim", rs: TimelineState["reactions"]): UnaidedElementRow[] =>
+    rs.filter((r) => "element" in r && r.element === element).map((r) => ({
+      log: short, side, frame: r.frame, kind: r.kind, operator: r.operator,
+      ...(r.kind === "reaction" ? { status: r.status, level: r.level, ...(r.consumed === null ? { forced: true as const } : {}) } : {}),
+      ...("stacks" in r && typeof r.stacks === "number" ? { stacks: r.stacks } : {}),
+    }));
+  return [...rows("check", replay.replay.reactions), ...rows("sim", run.reactions ?? [])].sort((a, b) => a.frame - b.frame || a.side.localeCompare(b.side));
+}
+
+/** `--element`'s lines: per fight each event, both sides in time order, then per side the count by kind. */
+export function unaidedElementLines(data: GameData, rows: readonly UnaidedElementRow[], element: string): string[] {
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const out: string[] = [];
+  const kinds = (xs: readonly UnaidedElementRow[]) => {
+    const m = new Map<string, number>();
+    for (const r of xs) m.set(r.kind, (m.get(r.kind) ?? 0) + 1);
+    return [...m].map(([k, n]) => `${k} ${n}`).join(", ") || "none";
+  };
+  for (const log of [...new Set(rows.map((r) => r.log))]) {
+    const mine = rows.filter((r) => r.log === log);
+    out.push(`${log}: ${element} status events, the log check's replay (${kinds(mine.filter((r) => r.side === "check"))}) and the simulation (${kinds(mine.filter((r) => r.side === "sim"))}):`);
+    for (const r of mine) out.push(`  ${r.side === "check" ? "check" : "sim  "} ${sec(r.frame).padStart(7)} ${r.kind}${r.status !== undefined ? ` ${r.status}${r.forced ? " forced" : ""} level ${r.level}` : ""} by ${name(r.operator)}${r.stacks !== undefined ? ` stacks ${r.stacks}` : ""}`);
+  }
+  if (!rows.length) out.push(`no ${element} status event on either side`);
   return out;
 }
 
