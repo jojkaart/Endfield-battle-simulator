@@ -82,8 +82,10 @@ export default subcommand({
                                           against the log's in the log's free time), under it the logged teammate
                                           casts by skill (the top three by damage, the simulation's count of the
                                           same skill beside, "never as a teammate" where it cast none:
-                                          UnaidedRun.teammateSkills), and the held combos by what opened the
-                                          check's window (openerClass)
+                                          UnaidedRun.teammateSkills), the held combos by what opened the
+                                          check's window (openerClass), and per skill the presses its kit's
+                                          \`available\` held or dropped, by the failed part (UnaidedPress.unavailable;
+                                          a run kept before round 71 carries none)
                 [--operator <op>[,<op>…]] [--presses] [--json]  Only these operators (repeatable) / each held or dropped press with
                                           its gate in words / each fight's record as a JSON line (UnaidedRun)
                 [--fights]                With several fights: each fight's lines too
