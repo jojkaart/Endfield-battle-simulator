@@ -43,8 +43,8 @@ Vulnerable stack, which with Si's Cryo on the enemy lights Rossi's
 combo. Every teammate's combo hit lights the Endministrator's, whose
 Originium Crystals the next Lift, Crush or Vulnerable shatters (her
 talent's ATK, half of it to the team at P2). Rossi deals about half the
-damage, Si a third (5 seeds, full energy: Rossi 53.3%, Si 37.0%,
-Mimino 5.2%, the Endministrator 4.5%).
+damage, Si a third (5 seeds, full energy: Rossi 53.4%, Si 36.5%,
+Mimino 5.3%, the Endministrator 4.8%).
 
 ## Rules: what to play (2026-12-19)
 
@@ -58,7 +58,8 @@ the first of these that applies:
 3. The Endministrator's ultimate when ready.
 4. Mimino's ultimate when ready.
 5. Mimino's combo when it lights up.
-6. Rossi's combo when it lights up (both sequences).
+6. Rossi's combo when it lights up (both sequences), but not within 7 s
+   of pressing his ultimate.
 7. Si's combo when it lights up.
 8. The Endministrator's combo when it lights up.
 9. From 100 SP: Mimino's battle skill, only if her button shows MOVE 1
@@ -68,8 +69,21 @@ the first of these that applies:
 
 Otherwise the controlled operator's basic attacks. Never pressed: Si's
 Initial and Final Stroke, Mimino's MOVE 2, the Endministrator's battle
-skill. Learnability: 2 opener presses, 11 rules, cue cost 31,
-complexity 44.
+skill. Learnability: 2 opener presses, 11 rules, cue cost 51,
+complexity 64 (the hardest cue rule 6's timer, rank 7; without it cue
+cost 31, complexity 44).
+
+**Rule 6's 7 s.** A combo pressed once Rossi's ultimate is past its
+uncuttable frames (5.2 s) cancels the ultimate's recovery and, with it,
+its Crit DMG buff (Razorclaw Ambuscade, 5 s from frame 58, "ends with its
+cast"). The rules check every example list passes (engine policydiag.ts
+checkRuleRun `cutsOwnUltimate`, tests/policy-checks.test.ts) refuses a
+press that cuts its own ultimate's state: the list as searched did so in
+3 of 8 runs of 120 s, the guarded one in none of 16 (both starts); 6 s
+let his battle skill cut it instead. The guard is noise on the team:
++0.69% ± 1.06 (48 seeds from 2001, both starts; +2.10% ± 1.31 on
+1001–1032). Whether the game's combo can cancel his ultimate there, and
+whether a player would wait, no log was read for.
 
 **How it was found.** A hand list (ultimates when ready, combos when
 lit, MOVE 1 from 100 SP, Si's battle skill from 115 SP, Rossi's from
@@ -90,7 +104,8 @@ Lift, +1.39% in the search, −0.17% ± 0.63 on the 48 seeds); one with Si
 controlled from the hand list ended on a worse list (Rossi's battle
 skill waiting for a 70% Stagger bar: −7.37% ± 1.22 on this one).
 `efsim diagnose`: every combo has a rule (no icon held by one no rule
-presses); Rossi's combo sits lit and unused 25.6 s of 300.
+presses); Rossi's combo sits lit and unused 30.6 s of 300 (25.6 s
+without rule 6's guard).
 
 ## The controlled operator: open
 
@@ -100,14 +115,18 @@ paired against Si:
 
 | Controlled | Full energy: sustained DPS (300 s total) | From zero | Objective (both starts) | Against Si |
 |---|---|---|---|---|
-| Si (the example) | 67,681 (20.33 M ± 0.26) | 68,486 (20.31 M ± 0.27) | 68,084 ± 643 | |
-| Endministrator | 68,582 (20.53 M ± 0.28) | 68,685 (20.26 M ± 0.24) | 68,633 | +0.81% ± 1.15 (noise; +0.41% ± 0.68 on 2001–2048) |
-| Rossi | 66,100 (19.84 M ± 0.13) | 66,512 (19.65 M ± 0.16) | 66,306 | −2.61% ± 1.02 |
-| Mimino | 63,353 (19.01 M ± 0.17) | 58,801 (17.33 M ± 0.20) | 61,077 | −10.29% ± 1.31 |
+| Si (the example) | 69,305 (20.73 M ± 0.27) | 69,725 (20.55 M ± 0.26) | 69,515 ± 639 | |
+| Endministrator | 68,509 (20.51 M ± 0.27) | 68,819 (20.27 M ± 0.26) | 68,664 | −1.22% ± 1.32 (noise; −0.03% ± 0.91 on 2001–2048) |
+| Rossi | 66,659 (19.92 M ± 0.14) | 66,711 (19.64 M ± 0.17) | 66,685 | −4.07% ± 1.08 |
+| Mimino | 63,175 (18.94 M ± 0.18) | 58,373 (17.32 M ± 0.25) | 60,774 | −12.57% ± 1.04 |
 
 The 300 s total counts the opener (from zero the opener's given-up 6 s),
 sustained DPS only what follows it. Si and the Endministrator tie; the
-example keeps Si, the operator the owner named first. With the draft
+example keeps Si, the operator the owner named first. The list was
+searched with Rossi controlled and kept for the others after their own
+searches from it found nothing (before rule 6's guard; on the list
+without it: the Endministrator +0.81% ± 1.15, Rossi −2.61% ± 1.02,
+Mimino −10.29% ± 1.31). With the draft
 list before the search Rossi had been ahead (+14.3% ± 1.0 over Si, seeds
 1001–1032): the searched list, which presses Si's battle skill whenever
 her Artful Intent is down, turned that around (why it helps Si
@@ -119,15 +138,16 @@ was, a damage-only change, so the list holds at every level):
 
 | Basic attack | Full energy | From zero | Objective | Against 9 |
 |---|---|---|---|---|
-| 9 | 63,353 | 58,801 | 61,077 | |
-| 10 | 63,630 | 59,083 | 61,356 | +0.46% ± 0.00 |
-| 11 | 64,000 | 59,459 | 61,730 | +1.07% ± 0.00 |
-| 12 | 64,404 | 59,870 | 62,137 | +1.74% ± 0.00 |
+| 9 | 63,175 (18.94 M) | 58,373 (17.32 M) | 60,774 | |
+| 10 | 63,452 | 58,654 | 61,053 | +0.46% ± 0.00 |
+| 11 | 63,824 | 59,031 | 61,427 | +1.08% ± 0.00 |
+| 12 | 64,229 (19.25 M) | 59,441 (17.64 M) | 61,835 | +1.75% ± 0.01 |
 
-Her basic attacks (the chain, finisher and dive) deal 6.21% of the
-team's 300 s total at level 9 (full energy; 6.85% from zero) and 7.59%
+Her basic attacks (the chain, finisher and dive) deal 6.25% of the
+team's 300 s total at level 9 (full energy; 6.85% from zero) and 7.64%
 at 12 (8.36%): ×1.24 on her basic attacks. With Si controlled they are
-1.5% (her own attacks as a teammate).
+1.5% (her own attacks as a teammate), so her basic attack level is worth
+about +0.4% to the team there (+24% on their 1.5%; estimated, not run).
 
 ## Caveats
 
@@ -149,7 +169,7 @@ at 12 (8.36%): ×1.24 on her basic attacks. With Si controlled they are
   little more than the mean.
 - **Mimino**: three development logs (one account plays two). Her open
   readings, on this list: `mimino-zone-reach` `none` (nobody in her
-  DEF-Zones, the lower bound) −2.20% ± 0.02 (48 seeds, both starts); the
+  DEF-Zones, the lower bound) −2.15% ± 0.03 (48 seeds, both starts); the
   default `team` fits a melee controlled operator (Si, Rossi, the
   Endministrator: the zones sit on the enemy), less so Mimino controlled
   (a ranged operator may shoot from outside the 8 m Armed zone; in-game
@@ -161,7 +181,7 @@ at 12 (8.36%): ×1.24 on her basic attacks. With Si controlled they are
   99% of Rossi's damage. `si-haste-every-end` moves nothing (the list
   never presses Initial Stroke).
 - **Gear** is a placeholder for all four. `efsim diagnose`'s best lines:
-  Rossi's main attribute +11.3% a line, DMG to Staggered +8.0%, Crit
-  Rate +5.8%; Si's main attribute +4.6%; Rossi's Ultimate Gain
-  Efficiency −4.5% ± 1.5 (it moves his ultimates to worse moments for
-  this list).
+  Rossi's main attribute +11.3% a line, DMG to Staggered +8.2%, Crit
+  Rate +6.1%; Si's main attribute +4.6%; Rossi's Ultimate Gain
+  Efficiency −10.4% ± 1.6 and Si's −3.1% ± 1.6 (they move the ultimates
+  to worse moments for this list).
