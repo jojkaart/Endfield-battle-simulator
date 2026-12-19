@@ -1277,7 +1277,13 @@ window is 6 s; the infliction lasts 20 s); then a second teammate applies
 a different element, forming a reaction. Does Wulfgard's combo light up?
 Engine: no.
 
-### <a id="test-36"></a>36. Cooldowns cut by a percentage (ready, if you have Typhoeus, Da Pan, or Arcane at P5)
+### <a id="test-36"></a>36. Cooldowns cut by a percentage (the Typhoeus part answered by the owner, 2026-12-19: one shared cooldown; ready, if you have Arcane at P5 or Da Pan)
+
+**Answered, the Typhoeus part (the owner, 2026-12-19):** "the game only shows one combo cooldown bar per operator."
+Her ground and aerial combos sit in one combo slot (the hover swaps the slot's skill) under one bar, so a cast of
+either puts both on her full cooldown: the engine's reading (both combos in the kit's `cooldownGroup: "combo"`, and
+1.0 read as "set to 100% of full"). Nothing changes. The question of what the fraction means stays open for Arcane's
+P5 (30%) and Da Pan's Prep Ingredients (40%), below.
 
 **Why:** one data action sets a cooldown by a fraction, and its meaning is
 unclear. Arcane's P5: casting her second ultimate in WILL mode cuts her
