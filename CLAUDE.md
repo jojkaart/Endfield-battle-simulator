@@ -1015,16 +1015,26 @@ measure's kept unaided runs; per press of an
 owner a kit stack's or kit buff's value on both sides: `--stack
 <owner:stack>` / `--kit-buff <owner:id>`, a kit trigger's firings
 paired, each unpaired one by the other side's refusal: `--trigger
-<owner:trigger>` (unaidedstate.ts; a new state question reads
-unaidedRun `atPress`, never a record field of its own; round 70); a
+<owner:trigger>`, the stack at each hit of a regex `--at-hits <re>`,
+an element's statuses at each press `--element <el>` (unaidedstate.ts; a
+new state question reads unaidedRun `atPress` or `afterPress`, never a
+record field of its own; round 70, round 71); `--kept-from <ref>
+--replay <ids>`: those fights at this code, the rest the ref's kept
+runs (a change that reaches only them, round 71); per skill the failed
+part of `available` (UnaidedPress.unavailable); one pending teammate
+auto per operator in every state (tests/teammate-invariants.test.ts,
+tests/helpers/state.ts pendingAutos; round 71: withCastBeforeLog's merge
+had doubled every teammate's chain since round 68); a
 teammate-model change (timeline/teammates.ts: engine assumptions
 teammate-start, teammate-pause) counts the logs' teammate steps first:
 `node scripts/probes/teammates/teammate-steps.ts` under the lock (the
 log check's presses forced at their logged frames, each operator's
 free time the log's, packages/logs teammatesteps.ts; per operator,
 stretch length, cause and reach class, `--against <id>=<r>,…` a column
-per reading, `--log-timing` the log's first-step delays; round 67: a
-share of free time hid +41.8% steps); which view
+per reading, `--log-timing` the log's first-step delays, `--from
+<after.jsonl> --compare <before.jsonl>` two codes' rows before → after
+and the fights that moved; round 67: a share of free time hid +41.8%
+steps); which view
 answers a question: `zmdlogs which "<question>"` (the views, scripts/
 and scripts/probes/); `zmdlogs events
 <regex> [fixture…] [--gap ms] [--listed <re>]` (a logged event's hits
@@ -1730,8 +1740,10 @@ the base from the answer cache (round 34: 383 s of lock per agent
 otherwise; `--unaided` keeps the development logs' unaided runs, about
 3.5 min of workers, for `zmdlogs unaided --all --kept-from <base>`, and
 a later `measure --unaided` compares each side, variant and `--split`
-part by fight, operator and held combos (measuredrecords.ts
-compareUnaided; an unaided-only run a short job, round 70);
+part by fight, operator and held combos (unaidedab.ts unaidedAb, the
+view's `--against` pairing too, round 71; an unaided-only run a short
+job, round 70, priced by its kept seconds, `zmdlogs list --costs
+--unaided`);
 `node scripts/answer-cache.ts --count --at <base>` counts what is kept), with a
 `--variant` for each reading a brief's "before" number reads (round 59:
 the `shut` count took an agent a 35 min measure of the base); a speed
