@@ -1,3 +1,6 @@
+// In the pending logs' check's closure (test-inputs.ts logCheckKey): a change to this file's code, not a comment, makes
+// snapshots:update replay the pending logs and premerge run the logs suite.
+//
 // Pending log fixtures (fixtures/pending/, and the hold-outs in fixtures/holdout/): not verified yet (fixtures/pending/README.md says why), so their
 // check only pins its current state: per operator, every verdict count equals the snapshot
 // (tests/snapshots/log-verdicts-pending.json, and log-verdicts-holdout.json for the hold-outs, a file of its own so a

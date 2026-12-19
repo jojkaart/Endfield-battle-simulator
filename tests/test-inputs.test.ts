@@ -576,6 +576,19 @@ describe("the log check's reach (logReach, --log-reach)", () => {
     expect(code).toMatchObject({ same: false, reasons: [`closure ${file}`] });
   });
 
+  // Round 72 (the round-71-guard-registries report point 3): a test-only flag put in tests/snapshot.ts reached the
+  // pending logs' check; each tests/ helper there says so in its header (tests/setup-shared-data.ts, which every test
+  // loads, left out: an edit there reruns every test anyway).
+  it("has every tests/ helper of the pending logs' check say so in its header", () => {
+    // The working tree's text, so lint:changed passes a new helper's header before its commit.
+    const disk = treeWithDisk(head);
+    const graph = new ImportGraph(disk);
+    const helpers = new Set(logCheckTests(disk).flatMap((t) => [...graph.closure(t)]).filter((f) => f.startsWith("tests/") && !f.endsWith(".test.ts") && f !== "tests/setup-shared-data.ts"));
+    expect(helpers.size).toBeGreaterThan(0);
+    const unmarked = [...helpers].filter((f) => !disk.text(f).slice(0, 400).includes("In the pending logs' check's closure"));
+    expect(unmarked, "start its header with lint:changed's words: \"In the pending logs' check's closure (test-inputs.ts logCheckKey): a change to this file's code, not a comment, makes snapshots:update replay the pending logs …\"").toEqual([]);
+  });
+
   // Round 68 (the backlog-after-round-66 point 1): vitest.shared.ts imports the linking from worktree-links.ts, not
   // setup-worktree.ts, so a change to a script's help (scripts/usage.ts) reruns only the tests that import a script.
   it("reaches no script's help from the files every test loads", () => {

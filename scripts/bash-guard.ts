@@ -590,8 +590,18 @@ export const LINT_PASS_FILE = "scratch/lint-changed.json";
 /** A file's content hash as the lint pass records it. */
 export const contentHash = (text: string | Buffer) => createHash("sha1").update(text).digest("hex");
 
-/** The pass record lint:changed writes (LINT_PASS_FILE) and the guard reads: each checked file's content hash as it was read. */
-export function passRecord(files: readonly string[], read: (file: string) => Buffer | undefined): { readonly files: Record<string, string> } {
+/**
+ * The pass record lint:changed writes (LINT_PASS_FILE) and the guard reads: `files`, each checked file's content hash
+ * as it was read; `rerun`, the test files whose only failures were timeouts under load and that passed on the re-run
+ * alone (round 72: lint-changed.ts vitestWithRerun), a pass the guard takes like any other.
+ */
+export interface LintPassRecord {
+  readonly files: Record<string, string>;
+  readonly rerun?: readonly string[];
+}
+
+/** The pass record of `files` (LintPassRecord's `files`). */
+export function passRecord(files: readonly string[], read: (file: string) => Buffer | undefined): LintPassRecord {
   const out: Record<string, string> = {};
   for (const f of files) {
     const text = read(f);
@@ -681,7 +691,7 @@ function commitPathsRefusal(command: string, cwd: string): string | undefined {
   if (!touched.length) return undefined;
   let passed: Record<string, string> | undefined;
   try {
-    passed = (JSON.parse(readFileSync(join(root, LINT_PASS_FILE), "utf8")) as { files?: Record<string, string> }).files;
+    passed = (JSON.parse(readFileSync(join(root, LINT_PASS_FILE), "utf8")) as Partial<LintPassRecord>).files;
   } catch {
     passed = undefined;
   }

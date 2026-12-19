@@ -109,8 +109,6 @@ const SUITES = ["tests/examples.test.ts", "tests/logs.test.ts", "tests/kits.test
 
 /** vitest's reporters: the default one, and a line per finished file when the output isn't a terminal (a background run). */
 const reporters = () => ["--reporter=default", ...(process.stdout.isTTY ? [] : ["--reporter=./scripts/vitest-progress.ts"])];
-// The progress reporter's `EFSIM-DONE vitest …` line stays out of this output: its last EFSIM-DONE line is its own.
-process.env["EFSIM_PROGRESS_DONE"] = "0";
 
 /** The default suite's test files (tests/*.test.ts and below, tests/slow/ and the regenerating suites left out). */
 function defaultTestFiles(dir = join(ROOT, "tests")): string[] {
@@ -900,5 +898,9 @@ async function main(argv: string[]): Promise<number> {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
+  // The progress reporter's `EFSIM-DONE vitest …` line stays out of this output: its last EFSIM-DONE line is its own.
+  // The command's alone (round 72, the round-71-guard-registries report point 4: at the module's top it reached every
+  // importer; tests/script-side-effects.test.ts).
+  process.env["EFSIM_PROGRESS_DONE"] = "0";
   void main(process.argv.slice(2)).then((c) => (process.exitCode = c));
 }

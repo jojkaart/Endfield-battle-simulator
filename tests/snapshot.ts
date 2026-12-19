@@ -1,3 +1,6 @@
+// In the pending logs' check's closure (test-inputs.ts logCheckKey): a change to this file's code, not a comment, makes
+// snapshots:update replay the pending logs and premerge run the logs suite (a test-only flag belongs in its test file).
+//
 // Committed snapshots of results (tests/snapshots/*.json): a regression baseline, not expected values with
 // provenance (docs/design.md principle 11). A test compares what the code gives now with the file; a deliberate
 // change is written with EFSIM_UPDATE_SNAPSHOTS=1 (`npm run snapshots:update`), and the file's diff goes in the

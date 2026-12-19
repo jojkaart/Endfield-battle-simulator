@@ -4,8 +4,9 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, journalNote, logReachLine, namesTests, ownTest, planningReach, recordedFiles, registryRuns, typecheckTargets } from "../scripts/lint-changed.ts";
-import { missingJournal } from "../scripts/premerge.ts";
+import { againDetail, budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, fixtureDataStep, helperReachLines, journalNote, logReachLine, moveSources, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, typecheckTargets, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
+import { fixtureDataOffenders, takersOf } from "../scripts/fixture-data-scan.ts";
+import { missingJournal, type VitestReport } from "../scripts/premerge.ts";
 import { registryChecks } from "../scripts/registry-checks.ts";
 import { namedTestsOf, textAt } from "../scripts/test-inputs.ts";
 import { importersOf, typeErrors } from "../scripts/typecheck-scratch.ts";
@@ -43,6 +44,16 @@ describe("lint:changed's log reach line", () => {
     expect(logReachLine({ same: false, reasons }, "72f476854a")).toBe("lint:changed: this branch reaches the pending logs' check (closure a.ts, closure b.ts, closure c.ts, closure d.ts, … 1 more): snapshots:update runs its pending step and premerge the logs suite (node scripts/test-inputs.ts --log-reach --since 72f476854; a comment alone reaches nothing)");
   });
 
+  // Round 72 (the round-71-guard-registries report point 3): a test-only flag in tests/snapshot.ts reached the log check.
+  it("names the pending log test that reaches a tests/ or scripts/ file of the reach, and its import path", () => {
+    const chains: Record<string, readonly string[]> = { "tests/snapshot.ts": ["tests/slow/logs-pending-1.test.ts", "tests/slow/pending.ts", "tests/snapshot.ts"] };
+    const lines = helperReachLines(["closure packages/logs/src/stage.ts", "closure tests/snapshot.ts", "closure tests/slow/logs-pending-2.test.ts", "closure scripts/accuracy.ts", "shared tests/x.json"], (f) => chains[f]);
+    expect(lines).toEqual([
+      "lint:changed: tests/snapshot.ts is in the pending logs' check through tests/slow/logs-pending-1.test.ts → tests/slow/pending.ts → tests/snapshot.ts: an edit of its code there replays the pending logs (a test-only change belongs in the test file that needs it)",
+      "lint:changed: scripts/accuracy.ts is in the pending logs' check through a pending log test's closure: an edit of its code there replays the pending logs (a test-only change belongs in the test file that needs it)",
+    ]);
+  });
+
   // Round 71 (the round-70-unaided-variants report point 2): a planning/ file in the reach is a FAIL of its own.
   it("names the planning/ files a reach lists, which the log check never imports", () => {
     expect(planningReach(["closure packages/engine/src/planning/policy.ts", "closure packages/engine/src/timeline/drivers.ts", "shared packages/engine/src/planning/x.json"])).toEqual(["packages/engine/src/planning/policy.ts"]);
@@ -62,6 +73,78 @@ describe("lint:changed's registry checks of a kit change", () => {
     expect(runs[0]?.tests).toEqual(expect.arrayContaining(["tests/kit-delayed-conditions.test.ts", "tests/kits.test.ts", "tests/kit-edit.test.ts"]));
     expect(runs.find((r) => r.tests[0] === "tests/timeline.test.ts")?.names).toBe("every operator's ultimate is an ultimate's specification");
     expect(registryRuns([])).toEqual([]);
+  });
+});
+
+// Round 72 (the round-71-guard-registries report point 1 and three other round-71 reports): a file that only timed out
+// under load failed lint:changed, and the commit guard then refused the commit.
+describe("lint:changed's timeout re-run", () => {
+  const timeout = "Test timed out in 60000ms.";
+  const reportOf = (files: Record<string, string | null>): VitestReport => ({
+    testResults: Object.entries(files).map(([name, msg]) => ({ name: `/r/${name}`, status: msg === null ? "passed" : "failed", assertionResults: [{ status: msg === null ? "passed" : "failed", fullName: "t", failureMessages: msg === null ? [] : [msg] }] })),
+  });
+  const fake = (outcomes: { readonly status: number; readonly report?: VitestReport }[]) => {
+    const calls: (readonly string[])[] = [];
+    const runner: VitestRunner = (args) => {
+      calls.push(args);
+      return outcomes[calls.length - 1] ?? { status: 1 };
+    };
+    return { runner, calls };
+  };
+
+  it("re-runs the files that only timed out alone with a 300 s timeout, and counts a pass there as a pass", () => {
+    const { runner, calls } = fake([{ status: 1, report: reportOf({ "tests/a.test.ts": timeout, "tests/b.test.ts": null }) }, { status: 0 }]);
+    const said: string[] = [];
+    expect(vitestWithRerun(["tests/a.test.ts", "tests/b.test.ts"], ["-t", "x"], runner, "/tmp/r.json", "/r", (l) => said.push(l))).toEqual({ status: 0, rerun: ["tests/a.test.ts"], again: [] });
+    expect(said).toEqual(["lint:changed: only timeouts failed (tests/a.test.ts); re-running those files alone with a 300 s timeout (premerge's rule)"]);
+    expect(calls[1]).toEqual(["--testTimeout=300000", "tests/a.test.ts", "-t", "x"]);
+    expect(rerunLine(["tests/a.test.ts"])).toMatch(/^lint:changed: TIMEOUT \(passed alone\): tests\/a\.test\.ts: /);
+    expect(rerunLine([])).toBeUndefined();
+  });
+
+  it("fails a real failure at once, and a file that times out again alone", () => {
+    const real = fake([{ status: 1, report: reportOf({ "tests/a.test.ts": timeout, "tests/b.test.ts": "expected 1 to be 2" }) }]);
+    expect(vitestWithRerun(["tests/a.test.ts", "tests/b.test.ts"], [], real.runner, "/tmp/r.json", "/r")).toEqual({ status: 1, rerun: [], again: [] });
+    expect(real.calls).toHaveLength(1);
+    const hang = fake([{ status: 1, report: reportOf({ "tests/slow/a.test.ts": timeout }) }, { status: 1, report: reportOf({ "tests/slow/a.test.ts": "Test timed out in 300000ms." }) }]);
+    expect(vitestWithRerun(["tests/slow/a.test.ts"], [], hang.runner, "/tmp/r.json", "/r", () => {})).toEqual({ status: 1, rerun: [], again: ["tests/slow/a.test.ts"] });
+    expect(hang.calls[1]).toEqual(["--config", "vitest.logs.config.ts", "--testTimeout=300000", "tests/slow/a.test.ts"]);
+    expect(againDetail(["tests/slow/a.test.ts"])).toMatch(/timed out again alone with a 300 s timeout: a hang the change made/);
+    const passed = fake([{ status: 0 }]);
+    expect(vitestWithRerun(["tests/a.test.ts"], [], passed.runner, "/tmp/r.json", "/r")).toEqual({ status: 0, rerun: [], again: [] });
+  });
+});
+
+// Round 72 (the round-71-versions-casts-leadfiles report point 4): the fixture-data rule surfaced only in a full run.
+describe("lint:changed's fixture-data step", () => {
+  it("scans for a changed packages/logs/src module and names each offender, the scan's own text", () => {
+    let scanned = 0;
+    const offenders = () => {
+      scanned++;
+      return ["entityevents.ts entityEventKind: doesn't start with data = fixtureData(data, fx)"];
+    };
+    expect(fixtureDataStep(["scripts/x.ts", "packages/logs/src/README.md"], offenders)).toEqual({ lines: [] });
+    expect(scanned).toBe(0);
+    const got = fixtureDataStep(["packages/logs/src/entityevents.ts"], offenders);
+    expect(got.lines).toEqual(["lint:changed: fixture data: packages/logs/src/entityevents.ts entityEventKind: doesn't start with data = fixtureData(data, fx)"]);
+    expect(got.failed?.step).toBe("the fixture-data rule (1 function)");
+    expect(fixtureDataStep(["packages/logs/src/entityevents.ts"], () => [])).toEqual({ lines: [] });
+  });
+
+  it("finds a function that takes the data and a fixture and reads the data before fixtureData", () => {
+    const text = ["export function kindOf(data: GameData, fx: LogFixture, at: number): string {", "  const k = data.kits;", "  data = fixtureData(data, fx);", "  return k;", "}", ""].join("\n");
+    expect(fixtureDataOffenders(takersOf("x.ts", text))).toEqual(["x.ts kindOf: doesn't start with data = fixtureData(data, fx)"]);
+    expect(fixtureDataOffenders(takersOf("x.ts", text.replace("  const k = data.kits;\n  data = fixtureData(data, fx);", "  data = fixtureData(data, fx);\n  const k = data.kits;")))).toEqual([]);
+  });
+});
+
+// Round 72 (the round-71-measure-queue report point 1): a test quoting a split's source path failed only at premerge.
+describe("lint:changed's move sources", () => {
+  it("takes a changed file whose top-level name an added file now declares in its place", () => {
+    const before: Record<string, string> = { "scripts/measure.ts": "const ROOT = 1;\nexport function ticketOf() {}\nexport function plain() {}\n", "scripts/other.ts": "export function plain() {}\n" };
+    const now: Record<string, string> = { "scripts/measure.ts": "const ROOT = 1;\nexport function plain() {}\n", "scripts/other.ts": "export function plain() { return 1; }\n", "scripts/measure-queue.ts": "const ROOT = 1;\nexport function ticketOf() {}\n" };
+    expect(moveSources(["scripts/measure-queue.ts"], ["scripts/measure.ts", "scripts/other.ts", "scripts/measure-queue.ts"], (f) => now[f] ?? "", (f) => before[f] ?? "")).toEqual(["scripts/measure.ts"]);
+    expect(moveSources([], ["scripts/measure.ts"], (f) => now[f] ?? "", (f) => before[f] ?? "")).toEqual([]);
   });
 });
 
