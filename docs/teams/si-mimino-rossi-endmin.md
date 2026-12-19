@@ -221,9 +221,18 @@ The list stayed as it is: the re-searches under the casual player kept
 no edit (none added Initial Stroke either, so it has no damage case
 here; its visible Inksoul and its help against a moving enemy, or for
 delayed effects such as Gilberta's battle skill, aren't modelled). The
-list reads no hard cue (no corner bar, no timer). The casual player's
-team plays about a fifth below the `tight` player's numbers above
-(55,019 against 67,681 full energy, Si controlled; other seeds).
+list reads no hard cue (no corner bar, no timer). **The whole gain is
+the gear's** (the list unchanged), and a precise player gains from the
+same gear too (32 seeds from 3001, both starts' mean per seed; `tight`
+is the examples' player, 0.3 s ± 50% for every cue):
+
+| Gear (the example list) | casual | tight |
+|---|---|---|
+| the placeholder | 54,650 | 69,206 |
+| the loop's | 61,406, +12.36% ± 1.34 | 74,159, +7.16% ± 0.94 |
+
+The casual player's team plays 21% below the precise one's on the same
+gear and list.
 
 ## Caveats
 

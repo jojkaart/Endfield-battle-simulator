@@ -100,8 +100,24 @@ and list, on 32 seeds from 3001 no choice was made on: 57,963 → 65,438
 sustained DPS, **+12.90% ± 1.01** (full energy +14.39% ± 1.33, from zero
 +11.39% ± 1.08). That list is
 [rotations/typhoeus-arcane-liino-kay-casual.rules.json](rotations/typhoeus-arcane-liino-kay-casual.rules.json);
-the example keeps its own (the rule wasn't played under the `tight`
-player). Its one cue a casual player watches badly is rule 6, Arcane's
+the example keeps its own. **The gain split** (32 seeds from 3001, both
+starts' mean per seed; `tight` is the examples' precise player, 0.3 s ±
+50% for every cue):
+
+| Change against the example's gear and list | casual | tight |
+|---|---|---|
+| none | 57,963 | 94,959 |
+| the gear alone (example list) | +2.60% ± 0.03 | +2.69% ± 0.02 |
+| the new rule alone (example gear) | +10.08% ± 0.99 | −0.36% ± 0.55 (noise; from zero −1.37% ± 0.68) |
+| both | +12.90% ± 1.01 | +2.25% ± 0.56 |
+
+The gear is worth the same to both players; the rule is the casual
+player's (it spends SP that a slow player lets sit at the cap) and costs
+a precise player nothing beyond the noise. The casual player's team
+plays 39% below the precise one's on the same gear and list, more than
+the Si team's 21% (why was not followed; its list reads more gauge-class
+cues, Typhoeus's hovering among them). Its one
+cue a casual player watches badly is rule 6, Arcane's
 ultimate gauge below half (a corner bar; dodging isn't modelled, so
 looking at it costs nothing here).
 
