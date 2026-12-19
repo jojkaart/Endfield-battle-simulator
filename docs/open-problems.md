@@ -94,6 +94,38 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
+## Known model errors found by round 71 (2026-12-19)
+
+Two errors a tooling round found and, since it may not move an example's
+total, left for a round that may (round 71's summary,
+docs/friction-done/2026-12-19-round-71.md). Their cause is known; each
+stays here until its fix is in.
+
+1. **Laevatain's teammate chain doubled after her ultimate takes
+   control** (agent C, tests/teammate-invariants.test.ts `KNOWN_DOUBLED`:
+   examples antal-focus and gilberta-gravity-field, "press 9 after
+   chr_0016_laevat ×2"). Her ultimate takes control (KitSkill.takesControl)
+   while her own teammate attack is still pending, pushed past the
+   ultimate by her casts (antal-focus: `again` at frame 319), and the swap
+   away from her (drivers.ts applyAt's `swap`, teammateStart) schedules a
+   second one beside it: from the swap on she runs two chains. **Fix:**
+   drop the operator's pending `auto` where a swap or a takesControl cast
+   schedules a fresh one (drivers.ts applyAt, casting.ts's takesControl
+   line), empty `KNOWN_DOUBLED` and update the examples' snapshot. Moves
+   every simulation of Laevatain with a teammate: smoke, team-ab, measure
+   (the unaided runs of her logs).
+2. **The Estella example list fails the example checks at 300 s** (agent
+   D, docs/journal/2026-12-19-07-round-71-d-the-rules-searches-the-example-checks-and-team-ab.md):
+   examples/estella-si-akekuri-arcane.rules.json's rule 10, Akekuri's
+   combo, cuts her own ultimate's squad_atk and zone_hold in 3 of 6 runs
+   of the 300 s fight (engine rulesFight); tests/policy-checks.test.ts
+   passes it, since policydiag.ts exampleChecks plays 120 s. **Fix:** a
+   15 s `since` guard on rule 10 (13 s still left one failing run, Si's
+   combo then cutting ultimate_amp; docs/design/rules.md "Checks on a
+   run"), about −0.3% DPS, and the checks at the lists' 300 s
+   (EXAMPLE_CHECK_SECONDS or one 300 s run per start). Moves the Estella
+   team's numbers: team-ab, smoke.
+
 ## Mimino (game 1.7.2): her first logs (batch 6, 2026-12-18)
 
 Four logs with her (the only usable ones among 20 screened exports: ZMDLogs has no profile list of her yet),

@@ -118,3 +118,12 @@ worktree-agent-a427f6f8686131607.
   side stays in-process.
 - The kept unaided runs at the round's base (the lead's round-start measure) gave every "before" number without a
   replay.
+
+## Outcome (round 71)
+
+- 1 (A bug in a shared replay function doubled every teammate's chain for three rounds, and nothing caught it): done (aaa6f0f7, 932b47e2): agent C: tests/teammate-invariants.test.ts holds one pending teammate attack per operator over every example and two unaided runs; withCastBeforeLog's comment names its merge-by-identity rule. The test found a live engine error, Laevatain's teammate attack doubled after her ultimate takes control (antal-focus, gilberta-gravity-field), pinned as KNOWN_DOUBLED: its fix moves example totals, so it is an accuracy item (docs/open-problems.md "Known model errors found by round 71"), not a backlog point.
+- 2 (test-inputs' log reach matched a local declaration through a barrel name): done (cedc0239): agent B: test-inputs follows a barrel's `export *` only to a module that exports the name.
+- 3 (Two agents added the same option name to one view in parallel): done (e482be9f): agent E: `lead-files --split` prints a CLI module two agents may add options to as a SHARED CLI module, and docs/friction/README.md has both briefs name each agent's new options.
+- 4 (A whole-set unaided number after a change that moves a few fights): done (d28c31d5): agent C: `zmdlogs unaided --kept-from <ref> --replay <ids>` gives a whole-set number with only the moved fights replayed.
+- 5 (The teammate-steps probe has no before/after comparison): done (131d0159): agent C: the teammate-steps probe's `--compare <before.jsonl>` prints two runs before → after.
+- 6 (The scratch template calls devFixtures' entries fixtures): done (1eeda574): agent C: the scratch template calls devFixtures' entries DevFixtures, their `.fx` the fixture.

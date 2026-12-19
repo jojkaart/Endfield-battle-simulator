@@ -150,3 +150,12 @@ basic attack level's shares, and team-ab's default teams joined.
   probe without a replay.
 - `premerge --preflight` and premerge's reuse of earlier passes made the
   second premerge short.
+
+## Outcome (round 71)
+
+- 1 (The searches never apply the example rules check): done (4f0a9f37): agent D: the guided search keeps a candidate only when it fails checkRuleRun no more often than the current list (else tries a guard on the cutting rule), writes `--out` only for a list no worse than the input, and `efsim rules` prints the checks' verdict. Its finding: the Estella example list fails the checks at 300 s (Akekuri's combo, rule 10; a 15 s guard fixes it for −0.3%), left for a round that may change examples (docs/open-problems.md "Known model errors found by round 71"; D's own report, docs/friction/2026-12-19-round-71-rules-searches.md point 1).
+- 2 (A new example team means five hand-kept lists, and one failed only in premerge): done (ffef826c): agent D: the example teams come from one place.
+- 3 (One guided search per controlled operator found different local optima): done (ff83b3c6): agent D: `rules --guided` over scenario variants and several start lists, kept as opt-in (its time ×1.56 over the five teams).
+- 4 (`rules --json` lacks per-seed totals and damage by kind, and the scratch replay's crit trap is silent): done (d3bd4724): agent D: `rules --json` gives per-seed totals and damage by kind, and rulesScenario the scenario a rules run plays.
+- 5 (Variant scenarios were made by hand, each with a `-zero` companion): done (4045b6a5): agent D: `rules --controlled-variant` and `--build-variant`.
+- 6 (The bias probe crashes on an ambiguous operator name): done (8421cfa2): agent D: the bias probe takes a name two operators share.

@@ -425,3 +425,9 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   consumption), Stagger and the triggers on the hit event read the first target only, where "each target" may be the
   game's. Each phase changed to each target moves verdicts on the several-targets logs: one measure per phase
   (`--several-targets` first), then snapshots:update.
+
+## Outcome (round 71)
+
+- 1 (A Hard 11 break phase in a simulation ends at the log's Stagger break): done (d04886ac, 05268c8c, ed87989f): agent E: a simulation's break phase is an enemy action ended by the simulation's own Stagger break; stage.ts stageDamageFactors gives a break phase as its start, not a window, and unaided.ts unaidedScenario runs it to the simulation's own break. The Hard 11 fights' unaided numbers got worse (8bca −42.1 → −77.2%, c627 −63.0 → −84.9%, c6d8 −43.0 → −75.9%): the simulation never breaks the bar there, and the phase starts on the enemy clock 0.7–1.9 s late (E's own report, docs/friction/2026-12-19-round-71-versions-casts-leadfiles.md point 1, asks for a world-clock enemy action).
+- 2 (`zmdlogs unaided --all` has no line per skill by the failed part of `available`): done (2eef9069): agent C: `zmdlogs unaided` over several fights prints the presses a kit's `available` held or dropped, per skill by failed part.
+- 3 (Two pairings of two unaided runs): done (84a56e6d): agent C: one pairing, unaidedab.ts UnaidedAb, for the view's `--against…` and `--against <ref>` and for `measure --unaided`.

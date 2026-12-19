@@ -63,22 +63,25 @@ only where it hides such a mechanism.
   the hits list since round 66 (a persistent append-only list: rules
   ×1.10–1.20, rules.md "Speed, round 66"); what is left: the
   triggerState spread, GC.
-- **Friction rounds** ([friction/](friction/README.md)): rounds up to 70
-  done (round 70, 2026-12-19, six agents and a fresh paperwork agent,
-  47 points: 40 done, 6 done but a part, 1 already so; summary
-  [2026-12-19-round-70.md](friction-done/2026-12-19-round-70.md): A: the
-  unaided view's `--locks`, `--chain-pairs`, `--stack`, `--kit-buff`,
-  `--trigger`, a press's placement choice; B: stage factors in the
-  unaided run, `unaided --against…`, a refused press's failed part, the
-  forced run's pre-fight press and one teammate chain (the unaided mean
-  −22.3 → −25.3%); C: `measure --unaided` per variant and split part,
-  JOB_KIND_SPECS, smoke before a timeline measure, tie-order.ts `--by`;
-  D: identity's proof for snapshots:update, runstate wait, a restart's
-  queue place; E: the stale message guard, readingProblem, scan headers,
-  lint:changed's examples; F: `outcomes --apply`, `carry --title`,
-  `--renumber-test --side`, `lead-files --record type:`); the backlog
-  ([2026-12-19-backlog-after-round-70.md](friction/2026-12-19-backlog-after-round-70.md):
-  3 points, 5 weighted) and round 70's seven reports are the next
+- **Friction rounds** ([friction/](friction/README.md)): rounds up to 71
+  done (round 71, 2026-12-19, five agents and a fresh paperwork agent,
+  44 points, all done; summary
+  [2026-12-19-round-71.md](friction-done/2026-12-19-round-71.md): A:
+  measure-queue.ts and `--dry-queue`, pool by the job in flight,
+  snapshots:update's pending files from premerge's passes, identity
+  `--logs` outside the lock; B: the guard's dropped-export refusal,
+  compared literals, kit-walking tests on a kit change, a new kit's
+  snapshot note, tests/helpers/git-repo.ts; C: one pending teammate
+  attack per operator, the failed part of `available` per skill, one
+  pairing of two unaided runs; D: the searches apply the example checks,
+  the example teams from one place, `rules --json` per seed and kind; E:
+  an update within a patch, a new operator's log refresh, `casts
+  --fates`, Hard 11's break phase by the simulation's own break (its
+  unaided numbers worse, E's round-71 report point 1); the round's two
+  model errors in open-problems "Known model errors found by round
+  71"); the backlog
+  ([2026-12-19-backlog-after-round-71.md](friction/2026-12-19-backlog-after-round-71.md):
+  no numbered points) and round 71's six reports are the next
   round's; its accuracy list
   adds the landing phases that read only the first target, a tail cut whose cast's own
   actions run on and one rule for what a jump skips (Laevatain),

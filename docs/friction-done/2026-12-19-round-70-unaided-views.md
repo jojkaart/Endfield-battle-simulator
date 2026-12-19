@@ -113,3 +113,12 @@ question row. No scoreboard number moved. The unaided mean stayed at −22.3%.
 - `runstate.ts wait … --limit 9.5` made the long queues painless to sit through. `--where` after the restart said
   exactly where I was: the merge committed and lint:changed cut off.
 - scripts/edit.ts edit files carried every TypeScript edit with backticks without a single damaged line.
+
+## Outcome (round 71)
+
+- 1 (snapshots:update gave up after a 10 minute wait over a test file): done (95986d6c): agent A: snapshots:update's plain run's watch leaves out test files it doesn't run.
+- 2 (Main moved during the final snapshots, so the snapshots and their queue ran twice): done (22d5e03a): agent A: premerge and snapshots:update stop for main by default in a worktree.
+- 3 (The main checkout's bash guard judges a new view option with main's code): done (5579ce13): agent B: the bash guard judges a zmdlogs view with the CLI of the command's checkout.
+- 4 (A barrel's `export *` dropped a new export over a name clash): done (e8e41cdd): agent B: a test names a barrel's `export *` clash at run time.
+- 5 (Many of `--locks`' placement roots may be the right choice): done (75f19d87, d4bbc138): agent C: `zmdlogs unaided --locks` splits a shared key's roots by whether another candidate would start on time; the otherFits replay test in a file of its own.
+- 6 (unaided-stack.ts's `--consumer` and `--element` are still a probe): done (3594c470): agent C: `zmdlogs unaided --stack … --at-hits <regex>` and `--element`, the stack probe's last options as the view's.

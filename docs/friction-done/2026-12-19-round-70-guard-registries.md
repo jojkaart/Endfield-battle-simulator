@@ -110,3 +110,9 @@ f8b1f3b. It was a restart of a stopped run.
 - docs/for-the-lead/ blocks with check-links' "proposed for the lead" let the
   CLAUDE.md lines go in at the merge with no stale-citation failure on the
   branch.
+
+## Outcome (round 71)
+
+- 1 (A shallow clone fails a test that names an old commit): done (36e8f47c): agent B: setup-worktree says when the clone is shallow.
+- 2 (Two branches that touch worker files conflict on the WORKER_FILES blobs): done (28622464): agent B: `npm run merge` sets the WORKER_FILES blob ids of a measure-format.ts blob conflict.
+- 3 (measure-worker.ts runs other commits' engines, which a moved engine function must allow for): done (ea74848d): agent A: measure-worker.ts and docs/design/tests.md say the worker runs other commits' engines.
