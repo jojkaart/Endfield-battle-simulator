@@ -10,7 +10,7 @@
 
 import { writeFileSync } from "node:fs";
 import { resolveRuleList, type Build, type GameData, type PlayerProfile, type RuleList, type TimelineScenario } from "@efsim/engine";
-import { beyondNoise, mvText, paired, playSettings, seedJobs } from "./diagnose.ts";
+import { beyondNoise, mvText, paired, playOptionsOf, playSettings, seedJobs, type PlayOptions } from "./diagnose.ts";
 import { describeGear, type GearCandidate } from "./gear.ts";
 import { formatShortlists, gearOnRules, type RuleGearOptions, type RuleGearResult, type RuleGearRow } from "./gearrules.ts";
 import { guidedOutList, guidedSearch, ruleListDiff, type GuidedOptions, type GuidedResult } from "./guided.ts";
@@ -23,11 +23,8 @@ import { runRulesJobs } from "./rulespool.ts";
 /** The first seed of the loop's final comparisons: past the ascent's (1…), the checks' (1001…) and the guided search's confirmation (2001…). */
 export const FINAL_SEED = 3001;
 
-export interface GearLoopOptions {
-  readonly player?: PlayerProfile;
-  readonly seconds?: number;
-  readonly reaction?: number;
-  readonly workers?: number;
+/** The loop's options; its PlayOptions go to the gear ascent, the guided search and the final comparisons alike. */
+export interface GearLoopOptions extends PlayOptions {
   /** Rounds of gear then list at most (default 3). */
   readonly rounds?: number;
   readonly keep?: ReadonlySet<string>;
@@ -94,7 +91,7 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
   const t0 = performance.now();
   const ops = scenario.team.map((b) => b.operator);
   const startList = resolveRuleList(data, ops, rawList);
-  const common = { ...(o.player ? { player: o.player } : {}), ...(o.seconds !== undefined ? { seconds: o.seconds } : {}), ...(o.reaction !== undefined ? { reaction: o.reaction } : {}), ...(o.workers !== undefined ? { workers: o.workers } : {}) };
+  const common = playOptionsOf(o);
   const withTeam = (team: readonly Build[]) => ({ ...scenario, team: [...team] });
   const alsoWith = (team: readonly Build[]) => (o.also ? { also: { scenario: { ...o.also.scenario, team: [...team] }, label: o.also.label } } : {});
   let team: readonly Build[] = scenario.team;
@@ -133,7 +130,7 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
   }
   // The final comparisons, on seeds no choice was made on: each setup on every start, scored per seed by the starts' mean.
   const n = o.finalSeeds ?? 32;
-  const { settings } = playSettings(data, scenario, common);
+  const { settings } = playSettings(data, scenario, playOptionsOf(o));
   const starts = [{ label: "the given start", scenario: scenario as Omit<TimelineScenario, "rotation"> }, ...(o.also ? [{ label: o.also.label, scenario: o.also.scenario }] : [])];
   const play = async (setups: readonly { team: readonly Build[]; list: RuleList }[]) => {
     const jobs = setups.flatMap((x) => starts.flatMap((st) => seedJobs({ ...st.scenario, team: [...x.team] }, x.list, settings, n, {}, FINAL_SEED)));
