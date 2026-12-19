@@ -3859,11 +3859,18 @@ stack icon right after the explosion (count the stacks before it too: the Lift a
 **Predictions:** `one`: the explosion adds one stack. `two`: it adds two.
 **Reply, e.g.:** `138: +1 at the explosion` / `138: +2`.
 
-### <a id="test-139"></a>139. Mimino's DEF-Zones: does a teammate outside one get its Physical Amp? (ready, if you have Mimino; lower priority: positions; the owner's guess 2026-12-19: only inside)
+### <a id="test-139"></a>139. Mimino's DEF-Zones: does a teammate outside one get its Physical Amp? (ready, if you have Mimino; lower priority: positions; the owner's guess 2026-12-19: only inside, the teammates likely walk in, the controlled operator the one who may not)
 
 **The owner's educated guess (2026-12-19, not tested):** "I'd not expect someone outside the zone to get the Amp."
 That is `only inside`; the engine's `team` stays the default, the upper bound for a team that fights at the enemy,
 which every teammate in her three logs did (no position is simulated, so who stands outside is a rotation's choice).
+The owner again, the same day: "If all operators get the buff, I'd be inclined to assume that the non-controlled
+operators are programmed to go inside the bubble, so the only one who does not necessarily get it would be the
+controlled operator." So `team` is the teammates' reading, and the controlled operator is inside only where the
+player fights at the enemy: the zones sit on the enemy (the Defender sticks to it), 8 m for the Armed one and 4.5 m
+for the Temp one, so a melee operator is in them and a ranged one shooting from range (Typhoeus, or Mimino herself)
+may not be. The useful half of the test is now the teammates' AI: in the **How** below, leave the teammate
+uncontrolled and watch whether it walks into the ring.
 
 **Why:** the Temp DEF-Zone (4.5 m) and the Armed one (8 m) give Physical Amp to "operators entering" them. The engine
 gives it to the whole team (kit assumption `mimino-zone-reach`, `team`; `none` the lower bound). In her three logs
