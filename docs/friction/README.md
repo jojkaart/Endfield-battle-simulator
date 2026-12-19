@@ -94,7 +94,16 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    goes first, an importer repointed to where a name already lives, the
    removal after (round 71, the round-70-tests-reach report point 1: a
    commit dropped exports another file still imported until the next
-   commit; the bash guard now refuses that order). A CLI command module two agents may add
+   commit; the bash guard now refuses that order). A brief that lets one
+   agent edit a function another agent of the round moves (a split, a
+   module move) says "hold it back as a docs/tried diff unless the move
+   has landed", and the editing agent first runs `node
+   scripts/runstate.ts --touching <file>:<function>`: it names each other
+   worktree's branch that moved, deleted or edited that declaration, and
+   main's move since the branch's merge base (round 72, the
+   round-71-unaided-views report point 5: an edit to measure.ts keptWork,
+   which agent A was moving to measure-queue.ts, came back as a merge
+   conflict of its whole block). A CLI command module two agents may add
    options to (one holds it, another may touch it: `--split
    B=~<file>`; or it is on every brief's may-touch line) is printed by
    `--split` as "SHARED CLI module": both briefs name each agent's new

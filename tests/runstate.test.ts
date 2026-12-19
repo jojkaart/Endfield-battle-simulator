@@ -6,7 +6,8 @@ import { closeSync, existsSync, mkdtempSync, openSync, rmSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DONE_FAILURE, DONE_SUCCESS, type DoneWorld, doneExit, doneLineOf, holdoutReach, openedBy, outputState, RUNS_DIR, rerunLines, sameNewTests, tailOf, waitDone, waitDoneOptions, waitOptions, waitProgress, waitRef, where } from "../scripts/runstate.ts";
+import { declarationFate, declarationText, DONE_FAILURE, DONE_SUCCESS, type DoneWorld, doneExit, doneLineOf, holdoutReach, openedBy, outputState, RUNS_DIR, rerunLines, sameNewTests, tailOf, touchingDeclaration, waitDone, waitDoneOptions, waitOptions, waitProgress, waitRef, where } from "../scripts/runstate.ts";
+import { tempRepo } from "./helpers/git-repo.ts";
 
 describe("runstate --where", () => {
   it("tails a run's output without its progress lines, its EFSIM-DONE line apart", () => {
@@ -196,6 +197,45 @@ describe("runstate sameNewTests (lint:changed's note)", () => {
     writeFileSync(join(two, "tests", "clock-holds.test.ts"), "y\n");
     expect(sameNewTests("main", one)).toEqual([`lint:changed: note: tests/clock-holds.test.ts is also added by two (b2): name yours after your module before either merges (node scripts/runstate.ts --touching)`]);
     expect(sameNewTests("main", repo)).toEqual([]);
+    rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+// Round 72 (the round-71-unaided-views report point 5): a declaration another worktree's branch moved, deleted or
+// edited, named before an edit to it meets that branch at the merge.
+describe("runstate --touching <file>:<name>", () => {
+  it("reads a declaration's text and what a side did to it", () => {
+    const text = "import x from \"y\";\n\nexport function keptWork(a: number): number {\n  return a;\n}\n\nexport const N = 3;\nconst f = () => 1;\nexport type T = { a: 1 };\n";
+    expect(declarationText(text, "keptWork")).toBe("export function keptWork(a: number): number {\n  return a;\n}");
+    expect(declarationText(text, "N")).toBe("export const N = 3;");
+    expect(declarationText(text, "T")).toBe("export type T = { a: 1 };");
+    expect(declarationText(text, "keptWorkX")).toBeUndefined();
+    expect(declarationFate("a", "a")).toBe("kept");
+    expect(declarationFate("a", "b")).toBe("edited");
+    expect(declarationFate("a", undefined)).toBe("removed");
+    expect(declarationFate(undefined, "a")).toBe("added");
+  });
+
+  it("names a branch that moved it (and where), one that edits it uncommitted, and main's move since the merge base", () => {
+    const repo = tempRepo("efsim-touching-");
+    const fn = "export function keptWork(): number {\n  return 1;\n}\n";
+    repo.commit("base", { "scripts/measure.ts": `${fn}\nexport const other = 2;\n`, "scripts/queue.ts": "export const q = 1;\n" });
+    const dir = mkdtempSync(join(tmpdir(), "efsim-touching-wt-"));
+    const [mover, editor, mine] = [join(dir, "mover"), join(dir, "editor"), join(dir, "mine")];
+    for (const [w, b] of [[mover, "a"], [editor, "b"], [mine, "c"]] as const) repo.out("worktree", "add", "-q", "-b", b, w);
+    const g = (cwd: string, ...args: string[]) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, encoding: "utf8" });
+    writeFileSync(join(mover, "scripts/measure.ts"), "export const other = 2;\n");
+    writeFileSync(join(mover, "scripts/queue.ts"), `export const q = 1;\n${fn}`);
+    g(mover, "commit", "-qam", "split");
+    writeFileSync(join(editor, "scripts/measure.ts"), `${fn.replace("1;", "2;")}\nexport const other = 2;\n`);
+    const lines = touchingDeclaration("scripts/measure.ts:keptWork", "main", mine);
+    expect(lines).toContainEqual(expect.stringMatching(/^mover \(a at \w+\): scripts\/measure\.ts keptWork moved to scripts\/queue\.ts/));
+    expect(lines).toContainEqual(expect.stringMatching(/^editor \(b at \w+\): scripts\/measure\.ts keptWork edited in its uncommitted text/));
+    // The move landed on main: this branch hears of it from main too.
+    repo.out("merge", "-q", "--no-stat", "--ff-only", "a");
+    expect(touchingDeclaration("scripts/measure.ts:keptWork", "main", mine)[0]).toMatch(/^main since this branch's merge base \(\w+\): scripts\/measure\.ts keptWork moved to scripts\/queue\.ts/);
+    expect(() => touchingDeclaration("scripts/measure.ts", "main", mine)).toThrow(/<file>:<name>/);
+    repo.remove();
     rmSync(dir, { recursive: true, force: true });
   });
 });
