@@ -102,10 +102,10 @@ export const REGISTRY_CHECKS: readonly RegistryCheck[] = [
     test: "tests/script-help.test.ts",
     names: ".",
   },
-  // Round 44 (the round-42-tools report point 1): every export of these three is classified as a printer the test runs
+  // Round 44 (the round-42-tools report point 1): every export of these is classified as a printer the test runs
   // or with why it prints no log; a new export failed only the related run.
   {
-    files: ["scripts/accuracy.ts", "scripts/measure.ts", "scripts/identity.ts"],
+    files: ["scripts/accuracy.ts", "scripts/measure.ts", "scripts/measure-queue.ts", "scripts/identity.ts"],
     test: "tests/holdout-blindness.test.ts",
     names: ".",
   },
