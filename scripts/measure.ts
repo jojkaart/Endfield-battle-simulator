@@ -1392,7 +1392,10 @@ export function extraJobsOf(argv: readonly string[], out?: string, failedOut?: s
   return jobs;
 }
 
-/** At most how many logs a measure may name with --logs and run outside the test lock (smallMeasure). */
+/**
+ * At most how many logs a measure may name with --logs and run outside the test lock (smallMeasure).
+ * Also imported by scripts/identity.ts (tests/measure-importers.test.ts).
+ */
 export const SMALL_MEASURE_LOGS = 3;
 
 /**

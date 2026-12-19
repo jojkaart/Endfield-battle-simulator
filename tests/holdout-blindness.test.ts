@@ -181,7 +181,7 @@ const NOT_PRINTERS: Record<string, string> = {
   unaidedMovedKeys: "the development keys of the unaided runs its caller passes (never a hold-out's: unaided.ts refuses one)", unaidedSplitLines: "the development logs' unaided runs its caller passes, per part (never a hold-out's: unaided.ts refuses one)",
   slotAnswersOf: "one answer's record", slotField:"a slot's records for its caller", plainRecordSlot: "a plain record's slot for its caller",
   errorText: "an error's message and stack frames, no log", folderRecords: "a folder's record kind and its lines (counts and a folder), no key",
-  queueMeasure: "the queue's lines: options, commits, counts and minutes (its helpers above), no key", repointMeasure: "a queued ticket's pid and commits", costs: "seconds per key for its caller", treeReaders: "selectKeys' readers for its caller", snapshotWriter: "a commit and a count", mainBase: "a commit and a count",
+  smallIdentity: "options in words, no key", queueMeasure: "the queue's lines: options, commits, counts and minutes (its helpers above), no key", repointMeasure: "a queued ticket's pid and commits", costs: "seconds per key for its caller", treeReaders: "selectKeys' readers for its caller", snapshotWriter: "a commit and a count", mainBase: "a commit and a count",
   summaryIndex: "the headings of the summary lines its caller passes (written by the printers above), their folders left out", lastMovedLogs: "development keys from moved.json (MovedRecord.moved: the hold-outs as a count)", namedLogs: "options", readVariants: "assumption ids and readings, no key", readVariantLines: "the development logs its caller passes (--variants-read-by names development logs only: selectLogs refuses a hold-out)",
 };
 
