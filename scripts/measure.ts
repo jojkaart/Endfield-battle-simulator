@@ -4010,6 +4010,243 @@ async function repointMeasure(rest: readonly string[]): Promise<number> {
   throw new Error(`--repoint: pid ${ticket.pid} didn't take the new snapshot (its run started first, or it ended): it measures snapshot ${r.from.slice(0, 9)}; queue again for ${r.to.slice(0, 9)}`);
 }
 
+/**
+ * The queue's side of a measure run from the command line (the entry's run under a test lock): the options checked, the
+ * code and refs pinned at queue time, the checks and estimates said before the wait, then the ticket (runLockedAsync), which
+ * runs this script again inside the lock.
+ */
+async function queueMeasure(argv: readonly string[]): Promise<void> {
+  // Under the test lock as a job (a queue: premerges and test suites go first), then this script again inside it.
+  // A short job: the side lane, beside a long rule search, never beside a premerge or test suite (testlock.ts).
+  // The code is fixed now, at queue time (round 5: agents idled through 10-60 min waits because the run would read
+  // the tree when its turn came): a commit of the working tree (at-commit.ts snapshotCommit), measured in its own
+  // worktree under scratch/at/ and removed after. --at names a commit itself; --live reads the tree at the start.
+  const own = argv.some((a) => a === "--at" || a.startsWith("--at=") || a === "--live" || a === "--snapshot" || a.startsWith("--snapshot="));
+  let problem = own ? null : patchProblem(argv);
+  if (!problem) {
+    const atRef = argv.find((a, i) => argv[i - 1] === "--at") ?? argv.find((a) => a.startsWith("--at="))?.slice("--at=".length);
+    const source = (f: string) => (atRef ? gitShow(atRef, f) : readFileSync(join(ROOT, f), "utf8"));
+    for (const [i, a] of argv.entries()) if ((a === "--patch" || a === "--variant-patch") && argv[i + 1] !== undefined) problem ??= await kitPatchProblem(a, argv[i + 1] as string, source);
+  }
+  // The working tree's own kit edits, loaded now (round 27, the Typhoeus ranking report point 2: a kit the loader
+  // refuses failed the queued measure after its start).
+  if (!problem && !own) problem = await treeKitProblem();
+  if (problem) {
+    process.stderr.write(problem + "\n");
+    process.stdout.write("EFSIM-DONE measure fail\n");
+    process.exit(2);
+  }
+  const resolveRef = (ref: string) => {
+    const r = spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" });
+    return r.status === 0 ? r.stdout.trim() : null;
+  };
+  // The refs as they are now (pinRefs): a commit made during the wait doesn't reach the run, its split included. A
+  // --split with no --base on the snapshot: splitBaseDefault (HEAD for a changed tree, else the merge base with main).
+  const snap = own ? undefined : snapshotCommit(ROOT);
+  let splitBase: { readonly base: string; readonly said: string } | undefined;
+  if (snap && argv.some((a) => a === "--split" || a.startsWith("--split=")) && !argv.some((a) => a === "--base" || a.startsWith("--base="))) {
+    const r = splitBaseDefault({ dirty: snap.dirty, head: snap.head, mainBase: resolveRef("main") ? git(["merge-base", snap.head, "main"]) || null : null });
+    if ("refuse" in r) {
+      process.stderr.write(r.refuse + "\n");
+      process.stdout.write("EFSIM-DONE measure fail\n");
+      process.exit(2);
+    }
+    splitBase = r;
+  }
+  const pinned = pinRefs(argv, resolveRef, splitBase);
+  if (pinned.said.length) process.stderr.write(`measure: pinned at queue time: ${pinned.said.join(", ")}\n`);
+  const args = pinned.argv;
+  // A --patch file (and each --variant-patch, round 22) as it is now (edits during the wait don't reach the run),
+  // under scratch/measure/patches/, named after the original.
+  args.forEach((a, pi) => {
+    if ((a !== "--patch" && a !== "--variant-patch") || args[pi + 1] === undefined) return;
+    const dir = join(ROOT, "scratch/measure/patches");
+    mkdirSync(dir, { recursive: true });
+    const original = args[pi + 1] as string;
+    const copy = join(dir, `${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}-${process.pid}-${pi}-${basename(original)}`);
+    writeFileSync(copy, readFileSync(resolve(original)));
+    args[pi + 1] = copy;
+  });
+  args.push("--queued", new Date().toISOString());
+  if (snap) {
+    args.push("--snapshot", snap.commit.slice(0, 12), "--snapshot-head", snap.head.slice(0, 12));
+    process.stderr.write(`measure: the code is fixed at queue time (${snap.dirty ? `a snapshot of the working tree, ${snap.commit.slice(0, 9)}` : `HEAD ${snap.head.slice(0, 9)}, the tree is clean`}): keep editing while it waits (a fix found meanwhile: npm run measure -- --repoint re-points this run at the tree, its place kept; --live reads the tree when the run starts)\n`);
+  }
+  // --split hunks: a part that can't run alone, said now rather than as a "not measured alone" after the wait.
+  const opt = (name: string) => {
+    const i = args.findIndex((a) => a === `--${name}` || a.startsWith(`--${name}=`));
+    return i < 0 ? undefined : (args[i] as string).includes("=") ? (args[i] as string).split("=").slice(1).join("=") : args[i + 1];
+  };
+  // A timeline/ or assumptions.ts change: the examples played first (smokeFirstFiles), a broken one refused here.
+  if (!args.includes("--no-smoke-first")) {
+    try {
+      const code = opt("at") ?? opt("snapshot") ?? "HEAD";
+      const base = opt("base") ?? (git(["merge-base", "main", code]) || "HEAD");
+      const timing = smokeFirstFiles(git(["diff", "--name-only", base, code]).split("\n"));
+      if (timing.length && opt("at") !== undefined) process.stderr.write(`measure: ${timing.join(", ")} changed: smoke --examples plays the working tree only, not --at ${opt("at")}: \`npm run smoke -- --at ${opt("at")}\` (or --with-smoke) checks the examples there\n`);
+      else if (timing.length) {
+        process.stderr.write(`measure: ${timing.join(", ")} changed: smoke --examples first (outside the lock; --no-smoke-first skips it)\n`);
+        const r = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "smoke.ts"), "--examples"], { cwd: ROOT, stdio: ["ignore", 2, 2] });
+        if (r.status !== 0) {
+          process.stderr.write("measure: an example stops playing at this code (smoke --examples above; `npm run -s efsim -- repair examples/<file> --write`): not queued; --no-smoke-first queues anyway\n");
+          process.stdout.write("EFSIM-DONE measure fail\n");
+          process.exit(1);
+        }
+      }
+    } catch (e) {
+      process.stderr.write(`measure: smoke --examples wasn't run first (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+    }
+  }
+  if (opt("split") === "hunks") {
+    const [base, code] = [opt("base"), opt("at") ?? opt("snapshot")];
+    if (base && code) {
+      try {
+        const files = git(["diff", "--name-only", base, code]).split("\n").filter((f) => f && !NOT_CODE(f));
+        const parts = hunkParts(diffHunks(execFileSync("git", ["diff", base, code, "--", ...files], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20 })), opt("only"));
+        const show = (f: string) => spawnSync("git", ["show", `${base}:${f}`], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 }).stdout ?? "";
+        const warn = crossHunkNames(parts.filter((p) => !p.label.startsWith("fixtures/holdout/")), show);
+        if (warn.length) process.stderr.write(`measure: --split hunks: parts that use a name only another part declares (measured anyway; each will read "not measured alone"):\n${warn.join("\n")}\n`);
+      } catch (e) {
+        process.stderr.write(`measure: --split hunks: the parts weren't checked at queue time (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+      }
+    }
+  }
+  // --logs-moved-by (round 50, the round-49-statuses report point 4): the view per development log at the code and
+  // at the patched code, now, outside the lock; the variant then on the moved logs (measure-gate.ts gatePlan).
+  const gateView = opt("logs-moved-by");
+  if (gateView !== undefined) {
+    const code = opt("at") ?? opt("snapshot") ?? "HEAD";
+    const patchAt = args.indexOf("--variant-patch");
+    const patchFile = args[patchAt + 1] as string;
+    const stamp = `${code.slice(0, 9)}-${process.pid}`;
+    const [dirA, dirB] = [join(ROOT, "scratch/at", `gate-${stamp}`), join(ROOT, "scratch/at", `gate-${stamp}-patched`)];
+    const devKeys = logKeys(ROOT).filter((k) => !isHoldout(k));
+    let plan: ReturnType<typeof gatePlan>;
+    let moved: string[];
+    try {
+      atCommit(code, dirA);
+      atCommit(code, dirB, patchFile);
+      process.stderr.write(`measure: --logs-moved-by "${gateView}": the view on ${devKeys.length} development log(s) at ${code.slice(0, 9)} and with the patch (outside the lock)…\n`);
+      const r = await viewMovedLogs(dirA, dirB, devKeys, gateView, 4, (n) => {
+        if (n % 20 === 0) process.stderr.write(`measure: --logs-moved-by: ${n} of ${devKeys.length}\n`);
+      });
+      moved = r.moved;
+      plan = gatePlan(r.moved, devKeys.length, r.failed.length, gateView, SMALL_MEASURE_LOGS);
+    } finally {
+      removeAtCommit(dirA);
+      removeAtCommit(dirB);
+    }
+    process.stderr.write(plan.line + "\n");
+    const at = args.findIndex((a) => a === "--logs-moved-by" || a.startsWith("--logs-moved-by="));
+    args.splice(at, args[at] === "--logs-moved-by" ? 2 : 1);
+    if (plan.next === "none") {
+      process.stdout.write(plan.line + "\nEFSIM-DONE measure pass\n");
+      process.exit(0);
+    }
+    if (plan.next === "logs") args.push("--logs", moved.map(viewId).join(","));
+    else args.push("--moved-logs", moved.join(","));
+  }
+  // A measure of a few named logs (seconds of CPU) runs at once, outside the test lock (round 24, the overlap-clock
+  // report point 4: a 2-log measure waited 5 min in the queue for a 3 s run): smallMeasure says when.
+  // A run whose answers are kept already (scripts/answer-cache.ts; round 25: a measure again after a docs or probe
+  // commit, or of a scripts-only change, waited the queue for seconds of work): keptMeasure says when.
+  // A peer ticket computing this run's lacking answers (round 64): wait for it, then the cache is read again below.
+  if (!smallMeasure(args) && !args.includes("--fresh")) {
+    try {
+      const plan = cachePlan(args);
+      if (plan) {
+        const shaOf = (ref: string) => {
+          const r = spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" });
+          return r.status === 0 ? r.stdout.trim() : null;
+        };
+        const count = (cache: AnswerCache) => plan.entries.filter((j) => !cache.has(j)).length;
+        const sides: LackingSide[] = [{ sha: shaOf(plan.code) ?? plan.code, assume: parseReadings(plan.values.assume), lacking: count(plan.codeCache) }, ...(plan.baseCache && plan.base !== undefined ? [{ sha: shaOf(plan.base) ?? plan.base, assume: {}, lacking: count(plan.baseCache) }] : [])];
+        const { order, history } = liveQueue();
+        const peers = coveringPeers(order, sides, shaOf);
+        if (peers.length) {
+          const endsIn = Math.max(...peers.map((p) => ticketEndsIn(order, p.ticket, history)));
+          const wait = !args.includes("--no-wait-peer") && endsIn <= PEER_WAIT_MAX_MS;
+          for (const l of peerLines(peers, sides.reduce((n, s) => n + s.lacking, 0), endsIn, !args.includes("--no-wait-peer"))) process.stderr.write(l + "\n");
+          if (wait) {
+            let beats = 0;
+            const waited = await waitForTickets(peers.map((p) => p.ticket.pid), (left) => {
+              if (++beats % 6 === 0) process.stderr.write(`measure: still waiting for ${left.map((t) => `${t.worktree}'s measure (${t.claimed !== undefined ? "running" : "queued"})`).join(", ")}\n`);
+            });
+            process.stderr.write(`measure: the peer measure ended after ${Math.round(waited / 60_000)} min: reading the answer cache again\n`);
+          }
+        }
+      }
+    } catch (e) {
+      process.stderr.write(`measure: the queue's peer measures weren't checked (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+    }
+  }
+  // The answers kept and the work left (keptWork), once: measureTicket's unaided-only estimate reads it too.
+  let work: KeptWork | null | undefined;
+  const keptWorkOrNull = (a: readonly string[]): KeptWork | null => {
+    if (work === undefined) {
+      try {
+        work = keptWork(a);
+      } catch {
+        work = null;
+      }
+    }
+    return work;
+  };
+  let kept: string | null = null;
+  try {
+    kept = smallMeasure(args) ? null : keptMeasure(args);
+  } catch (e) {
+    process.stderr.write(`measure: the answer cache wasn't checked at queue time (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+  }
+  const small = smallMeasure(args) ?? kept;
+  if (small) {
+    process.stderr.write(`measure: ${small}: not queued for the test lock\n`);
+    process.env.EFSIM_NO_TEST_LOCK = "1";
+  } else {
+    // A long queue: the narrower form said while waiting is still a choice (narrowerLines).
+    try {
+      const ticket = measureTicket(args, lockHistory(), keptWorkOrNull(args));
+      for (const l of ticket.lines) process.stderr.write(l + "\n");
+      const est = queueEstimate(ticket.kind, ticket.label, Date.now(), ticket.expected);
+      // The variants' routes as the run will decide them (variantRoutes), for the estimates' lines.
+      let routes: VariantRoute[] = [];
+      try {
+        const codeAt = opt("at") ?? opt("snapshot");
+        routes = variantRoutes(args, (f) => (codeAt ? gitShow(codeAt, f) : readFileSync(join(ROOT, f), "utf8")));
+      } catch (e) {
+        process.stderr.write(`measure: the variants' routes weren't worked out at queue time (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+      }
+      for (const l of variantWorkLine(args, queueEstimate("short", "measure.ts")?.runMs, routes)) process.stderr.write(l + "\n");
+      try {
+        for (const l of [...cacheCoverageLine(args), ...queuedCostLines(args, routes)]) process.stderr.write(l + "\n");
+      } catch (e) {
+        process.stderr.write(`measure: the answer cache wasn't counted at queue time (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+      }
+      const code = opt("at") ?? opt("snapshot") ?? "HEAD";
+      const base = opt("base") ?? (git(["merge-base", "main", code]) || "HEAD");
+      const dev = logKeys(ROOT).filter((k) => !isHoldout(k)).map((key) => ({ key, text: readFileSync(join(ROOT, "fixtures", key), "utf8") }));
+      const lines = est ? narrowerLines(est.waitMs, args, execFileSync("git", ["diff", base, code], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20 }), dev, lastMovedLogs()) : [];
+      for (const l of lines) process.stderr.write(l + "\n");
+    } catch (e) {
+      process.stderr.write(`measure: the narrower form wasn't worked out (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+    }
+    try {
+      const lock = testLockFile();
+      const code = opt("at") ?? opt("snapshot");
+      if (lock && code) {
+        const isAncestor = (a: string, b: string) => spawnSync("git", ["merge-base", "--is-ancestor", a, b], { cwd: ROOT }).status === 0;
+        for (const l of stackedLines(liveTickets(queueDir(lock)).map((x) => x.ticket), basename(ROOT), code, isAncestor)) process.stderr.write(l + "\n");
+      }
+    } catch {
+      // only a hint
+    }
+  }
+  const queued = [process.execPath, fileURLToPath(import.meta.url), ...args];
+  const sha = (ref: string) => spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" }).stdout?.trim() || null;
+  const ticket = measureTicket(args, lockHistory(), small ? null : keptWorkOrNull(args));
+  void runLockedAsync(queued, { kind: ticket.kind, who: "measure", done: "measure", label: ticket.label, ...(ticket.expected !== undefined ? { expected: ticket.expected } : {}), answers: ownTicketAnswers(queued.join(" "), sha) }).then((c) => (process.exitCode = c));
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let argv = process.argv.slice(2);
   // The options before anything else: --help prints the header's usage, a bad option fails in a second, not after the
@@ -4047,235 +4284,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.exit(2);
   }
   if (testLockFile()) {
-    // Under the test lock as a job (a queue: premerges and test suites go first), then this script again inside it.
-    // A short job: the side lane, beside a long rule search, never beside a premerge or test suite (testlock.ts).
-    // The code is fixed now, at queue time (round 5: agents idled through 10-60 min waits because the run would read
-    // the tree when its turn came): a commit of the working tree (at-commit.ts snapshotCommit), measured in its own
-    // worktree under scratch/at/ and removed after. --at names a commit itself; --live reads the tree at the start.
-    const own = argv.some((a) => a === "--at" || a.startsWith("--at=") || a === "--live" || a === "--snapshot" || a.startsWith("--snapshot="));
-    let problem = own ? null : patchProblem(argv);
-    if (!problem) {
-      const atRef = argv.find((a, i) => argv[i - 1] === "--at") ?? argv.find((a) => a.startsWith("--at="))?.slice("--at=".length);
-      const source = (f: string) => (atRef ? gitShow(atRef, f) : readFileSync(join(ROOT, f), "utf8"));
-      for (const [i, a] of argv.entries()) if ((a === "--patch" || a === "--variant-patch") && argv[i + 1] !== undefined) problem ??= await kitPatchProblem(a, argv[i + 1] as string, source);
-    }
-    // The working tree's own kit edits, loaded now (round 27, the Typhoeus ranking report point 2: a kit the loader
-    // refuses failed the queued measure after its start).
-    if (!problem && !own) problem = await treeKitProblem();
-    if (problem) {
-      process.stderr.write(problem + "\n");
-      process.stdout.write("EFSIM-DONE measure fail\n");
-      process.exit(2);
-    }
-    const resolveRef = (ref: string) => {
-      const r = spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" });
-      return r.status === 0 ? r.stdout.trim() : null;
-    };
-    // The refs as they are now (pinRefs): a commit made during the wait doesn't reach the run, its split included. A
-    // --split with no --base on the snapshot: splitBaseDefault (HEAD for a changed tree, else the merge base with main).
-    const snap = own ? undefined : snapshotCommit(ROOT);
-    let splitBase: { readonly base: string; readonly said: string } | undefined;
-    if (snap && argv.some((a) => a === "--split" || a.startsWith("--split=")) && !argv.some((a) => a === "--base" || a.startsWith("--base="))) {
-      const r = splitBaseDefault({ dirty: snap.dirty, head: snap.head, mainBase: resolveRef("main") ? git(["merge-base", snap.head, "main"]) || null : null });
-      if ("refuse" in r) {
-        process.stderr.write(r.refuse + "\n");
-        process.stdout.write("EFSIM-DONE measure fail\n");
-        process.exit(2);
-      }
-      splitBase = r;
-    }
-    const pinned = pinRefs(argv, resolveRef, splitBase);
-    if (pinned.said.length) process.stderr.write(`measure: pinned at queue time: ${pinned.said.join(", ")}\n`);
-    const args = pinned.argv;
-    // A --patch file (and each --variant-patch, round 22) as it is now (edits during the wait don't reach the run),
-    // under scratch/measure/patches/, named after the original.
-    args.forEach((a, pi) => {
-      if ((a !== "--patch" && a !== "--variant-patch") || args[pi + 1] === undefined) return;
-      const dir = join(ROOT, "scratch/measure/patches");
-      mkdirSync(dir, { recursive: true });
-      const original = args[pi + 1] as string;
-      const copy = join(dir, `${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}-${process.pid}-${pi}-${basename(original)}`);
-      writeFileSync(copy, readFileSync(resolve(original)));
-      args[pi + 1] = copy;
-    });
-    args.push("--queued", new Date().toISOString());
-    if (snap) {
-      args.push("--snapshot", snap.commit.slice(0, 12), "--snapshot-head", snap.head.slice(0, 12));
-      process.stderr.write(`measure: the code is fixed at queue time (${snap.dirty ? `a snapshot of the working tree, ${snap.commit.slice(0, 9)}` : `HEAD ${snap.head.slice(0, 9)}, the tree is clean`}): keep editing while it waits (a fix found meanwhile: npm run measure -- --repoint re-points this run at the tree, its place kept; --live reads the tree when the run starts)\n`);
-    }
-    // --split hunks: a part that can't run alone, said now rather than as a "not measured alone" after the wait.
-    const opt = (name: string) => {
-      const i = args.findIndex((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-      return i < 0 ? undefined : (args[i] as string).includes("=") ? (args[i] as string).split("=").slice(1).join("=") : args[i + 1];
-    };
-    // A timeline/ or assumptions.ts change: the examples played first (smokeFirstFiles), a broken one refused here.
-    if (!args.includes("--no-smoke-first")) {
-      try {
-        const code = opt("at") ?? opt("snapshot") ?? "HEAD";
-        const base = opt("base") ?? (git(["merge-base", "main", code]) || "HEAD");
-        const timing = smokeFirstFiles(git(["diff", "--name-only", base, code]).split("\n"));
-        if (timing.length && opt("at") !== undefined) process.stderr.write(`measure: ${timing.join(", ")} changed: smoke --examples plays the working tree only, not --at ${opt("at")}: \`npm run smoke -- --at ${opt("at")}\` (or --with-smoke) checks the examples there\n`);
-        else if (timing.length) {
-          process.stderr.write(`measure: ${timing.join(", ")} changed: smoke --examples first (outside the lock; --no-smoke-first skips it)\n`);
-          const r = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "smoke.ts"), "--examples"], { cwd: ROOT, stdio: ["ignore", 2, 2] });
-          if (r.status !== 0) {
-            process.stderr.write("measure: an example stops playing at this code (smoke --examples above; `npm run -s efsim -- repair examples/<file> --write`): not queued; --no-smoke-first queues anyway\n");
-            process.stdout.write("EFSIM-DONE measure fail\n");
-            process.exit(1);
-          }
-        }
-      } catch (e) {
-        process.stderr.write(`measure: smoke --examples wasn't run first (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
-      }
-    }
-    if (opt("split") === "hunks") {
-      const [base, code] = [opt("base"), opt("at") ?? opt("snapshot")];
-      if (base && code) {
-        try {
-          const files = git(["diff", "--name-only", base, code]).split("\n").filter((f) => f && !NOT_CODE(f));
-          const parts = hunkParts(diffHunks(execFileSync("git", ["diff", base, code, "--", ...files], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20 })), opt("only"));
-          const show = (f: string) => spawnSync("git", ["show", `${base}:${f}`], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 }).stdout ?? "";
-          const warn = crossHunkNames(parts.filter((p) => !p.label.startsWith("fixtures/holdout/")), show);
-          if (warn.length) process.stderr.write(`measure: --split hunks: parts that use a name only another part declares (measured anyway; each will read "not measured alone"):\n${warn.join("\n")}\n`);
-        } catch (e) {
-          process.stderr.write(`measure: --split hunks: the parts weren't checked at queue time (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
-        }
-      }
-    }
-    // --logs-moved-by (round 50, the round-49-statuses report point 4): the view per development log at the code and
-    // at the patched code, now, outside the lock; the variant then on the moved logs (measure-gate.ts gatePlan).
-    const gateView = opt("logs-moved-by");
-    if (gateView !== undefined) {
-      const code = opt("at") ?? opt("snapshot") ?? "HEAD";
-      const patchAt = args.indexOf("--variant-patch");
-      const patchFile = args[patchAt + 1] as string;
-      const stamp = `${code.slice(0, 9)}-${process.pid}`;
-      const [dirA, dirB] = [join(ROOT, "scratch/at", `gate-${stamp}`), join(ROOT, "scratch/at", `gate-${stamp}-patched`)];
-      const devKeys = logKeys(ROOT).filter((k) => !isHoldout(k));
-      let plan: ReturnType<typeof gatePlan>;
-      let moved: string[];
-      try {
-        atCommit(code, dirA);
-        atCommit(code, dirB, patchFile);
-        process.stderr.write(`measure: --logs-moved-by "${gateView}": the view on ${devKeys.length} development log(s) at ${code.slice(0, 9)} and with the patch (outside the lock)…\n`);
-        const r = await viewMovedLogs(dirA, dirB, devKeys, gateView, 4, (n) => {
-          if (n % 20 === 0) process.stderr.write(`measure: --logs-moved-by: ${n} of ${devKeys.length}\n`);
-        });
-        moved = r.moved;
-        plan = gatePlan(r.moved, devKeys.length, r.failed.length, gateView, SMALL_MEASURE_LOGS);
-      } finally {
-        removeAtCommit(dirA);
-        removeAtCommit(dirB);
-      }
-      process.stderr.write(plan.line + "\n");
-      const at = args.findIndex((a) => a === "--logs-moved-by" || a.startsWith("--logs-moved-by="));
-      args.splice(at, args[at] === "--logs-moved-by" ? 2 : 1);
-      if (plan.next === "none") {
-        process.stdout.write(plan.line + "\nEFSIM-DONE measure pass\n");
-        process.exit(0);
-      }
-      if (plan.next === "logs") args.push("--logs", moved.map(viewId).join(","));
-      else args.push("--moved-logs", moved.join(","));
-    }
-    // A measure of a few named logs (seconds of CPU) runs at once, outside the test lock (round 24, the overlap-clock
-    // report point 4: a 2-log measure waited 5 min in the queue for a 3 s run): smallMeasure says when.
-    // A run whose answers are kept already (scripts/answer-cache.ts; round 25: a measure again after a docs or probe
-    // commit, or of a scripts-only change, waited the queue for seconds of work): keptMeasure says when.
-    // A peer ticket computing this run's lacking answers (round 64): wait for it, then the cache is read again below.
-    if (!smallMeasure(args) && !args.includes("--fresh")) {
-      try {
-        const plan = cachePlan(args);
-        if (plan) {
-          const shaOf = (ref: string) => {
-            const r = spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" });
-            return r.status === 0 ? r.stdout.trim() : null;
-          };
-          const count = (cache: AnswerCache) => plan.entries.filter((j) => !cache.has(j)).length;
-          const sides: LackingSide[] = [{ sha: shaOf(plan.code) ?? plan.code, assume: parseReadings(plan.values.assume), lacking: count(plan.codeCache) }, ...(plan.baseCache && plan.base !== undefined ? [{ sha: shaOf(plan.base) ?? plan.base, assume: {}, lacking: count(plan.baseCache) }] : [])];
-          const { order, history } = liveQueue();
-          const peers = coveringPeers(order, sides, shaOf);
-          if (peers.length) {
-            const endsIn = Math.max(...peers.map((p) => ticketEndsIn(order, p.ticket, history)));
-            const wait = !args.includes("--no-wait-peer") && endsIn <= PEER_WAIT_MAX_MS;
-            for (const l of peerLines(peers, sides.reduce((n, s) => n + s.lacking, 0), endsIn, !args.includes("--no-wait-peer"))) process.stderr.write(l + "\n");
-            if (wait) {
-              let beats = 0;
-              const waited = await waitForTickets(peers.map((p) => p.ticket.pid), (left) => {
-                if (++beats % 6 === 0) process.stderr.write(`measure: still waiting for ${left.map((t) => `${t.worktree}'s measure (${t.claimed !== undefined ? "running" : "queued"})`).join(", ")}\n`);
-              });
-              process.stderr.write(`measure: the peer measure ended after ${Math.round(waited / 60_000)} min: reading the answer cache again\n`);
-            }
-          }
-        }
-      } catch (e) {
-        process.stderr.write(`measure: the queue's peer measures weren't checked (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
-      }
-    }
-    // The answers kept and the work left (keptWork), once: measureTicket's unaided-only estimate reads it too.
-    let work: KeptWork | null | undefined;
-    const keptWorkOrNull = (a: readonly string[]): KeptWork | null => {
-      if (work === undefined) {
-        try {
-          work = keptWork(a);
-        } catch {
-          work = null;
-        }
-      }
-      return work;
-    };
-    let kept: string | null = null;
-    try {
-      kept = smallMeasure(args) ? null : keptMeasure(args);
-    } catch (e) {
-      process.stderr.write(`measure: the answer cache wasn't checked at queue time (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
-    }
-    const small = smallMeasure(args) ?? kept;
-    if (small) {
-      process.stderr.write(`measure: ${small}: not queued for the test lock\n`);
-      process.env.EFSIM_NO_TEST_LOCK = "1";
-    } else {
-      // A long queue: the narrower form said while waiting is still a choice (narrowerLines).
-      try {
-        const ticket = measureTicket(args, lockHistory(), keptWorkOrNull(args));
-        for (const l of ticket.lines) process.stderr.write(l + "\n");
-        const est = queueEstimate(ticket.kind, ticket.label, Date.now(), ticket.expected);
-        // The variants' routes as the run will decide them (variantRoutes), for the estimates' lines.
-        let routes: VariantRoute[] = [];
-        try {
-          const codeAt = opt("at") ?? opt("snapshot");
-          routes = variantRoutes(args, (f) => (codeAt ? gitShow(codeAt, f) : readFileSync(join(ROOT, f), "utf8")));
-        } catch (e) {
-          process.stderr.write(`measure: the variants' routes weren't worked out at queue time (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
-        }
-        for (const l of variantWorkLine(args, queueEstimate("short", "measure.ts")?.runMs, routes)) process.stderr.write(l + "\n");
-        try {
-          for (const l of [...cacheCoverageLine(args), ...queuedCostLines(args, routes)]) process.stderr.write(l + "\n");
-        } catch (e) {
-          process.stderr.write(`measure: the answer cache wasn't counted at queue time (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
-        }
-        const code = opt("at") ?? opt("snapshot") ?? "HEAD";
-        const base = opt("base") ?? (git(["merge-base", "main", code]) || "HEAD");
-        const dev = logKeys(ROOT).filter((k) => !isHoldout(k)).map((key) => ({ key, text: readFileSync(join(ROOT, "fixtures", key), "utf8") }));
-        const lines = est ? narrowerLines(est.waitMs, args, execFileSync("git", ["diff", base, code], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20 }), dev, lastMovedLogs()) : [];
-        for (const l of lines) process.stderr.write(l + "\n");
-      } catch (e) {
-        process.stderr.write(`measure: the narrower form wasn't worked out (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
-      }
-      try {
-        const lock = testLockFile();
-        const code = opt("at") ?? opt("snapshot");
-        if (lock && code) {
-          const isAncestor = (a: string, b: string) => spawnSync("git", ["merge-base", "--is-ancestor", a, b], { cwd: ROOT }).status === 0;
-          for (const l of stackedLines(liveTickets(queueDir(lock)).map((x) => x.ticket), basename(ROOT), code, isAncestor)) process.stderr.write(l + "\n");
-        }
-      } catch {
-        // only a hint
-      }
-    }
-    const queued = [process.execPath, fileURLToPath(import.meta.url), ...args];
-    const sha = (ref: string) => spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" }).stdout?.trim() || null;
-    const ticket = measureTicket(args, lockHistory(), small ? null : keptWorkOrNull(args));
-    void runLockedAsync(queued, { kind: ticket.kind, who: "measure", done: "measure", label: ticket.label, ...(ticket.expected !== undefined ? { expected: ticket.expected } : {}), answers: ownTicketAnswers(queued.join(" "), sha) }).then((c) => (process.exitCode = c));
+    await queueMeasure(argv);
   } else {
     startRun("measure", argv.join(" "));
     main(argv).then(
