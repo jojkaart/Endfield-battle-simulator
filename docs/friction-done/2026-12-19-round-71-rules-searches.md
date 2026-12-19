@@ -138,3 +138,10 @@ example list or number was to change.
   files.
 - `with-lock --workers 3 --at worktree` let me keep editing (point 6)
   while the measurement ran on a copy.
+
+## Outcome (round 72)
+
+- 1 (The example checks' test plays 120 s; the lists play 300 s): done (28514f9c): agent C: the example checks play the lists' 300 s fight, and the Estella list got a 15 s guard on its rule 10 to pass them (docs/open-problems.md "Known model errors" item 2); tests/policy-checks.test.ts now takes 28 s (docs/friction/2026-12-19-round-72-rules-tools.md point 2).
+- 2 (No tool measures a search change on the example teams): done (5cead7dc): agent C: a probe measures a guided-search change on the example teams.
+- 3 (lint:changed fails a test that only timed out under the agent's own load): done (4c8ef040, a5feee54): agent A: lint:changed re-runs a timeout-only test file alone, a pass there a pass (one theme with the round-71-guard-registries point 1).
+- 4 (A controlled-operator variant of a list without a filler measures another list): done (c4c9b7b1): agent C: a controlled-operator variant says that it changes who basic-attacks. No keep-filler option: a basic step can only be the controlled operator's.

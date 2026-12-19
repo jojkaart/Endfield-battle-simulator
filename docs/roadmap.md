@@ -63,26 +63,22 @@ only where it hides such a mechanism.
   the hits list since round 66 (a persistent append-only list: rules
   ×1.10–1.20, rules.md "Speed, round 66"); what is left: the
   triggerState spread, GC.
-- **Friction rounds** ([friction/](friction/README.md)): rounds up to 71
-  done (round 71, 2026-12-19, five agents and a fresh paperwork agent,
-  44 points, all done; summary
-  [2026-12-19-round-71.md](friction-done/2026-12-19-round-71.md): A:
-  measure-queue.ts and `--dry-queue`, pool by the job in flight,
-  snapshots:update's pending files from premerge's passes, identity
-  `--logs` outside the lock; B: the guard's dropped-export refusal,
-  compared literals, kit-walking tests on a kit change, a new kit's
-  snapshot note, tests/helpers/git-repo.ts; C: one pending teammate
-  attack per operator, the failed part of `available` per skill, one
-  pairing of two unaided runs; D: the searches apply the example checks,
-  the example teams from one place, `rules --json` per seed and kind; E:
-  an update within a patch, a new operator's log refresh, `casts
-  --fates`, Hard 11's break phase by the simulation's own break (its
-  unaided numbers worse, E's round-71 report point 1); the round's two
-  model errors in open-problems "Known model errors found by round
-  71"); the backlog
-  ([2026-12-19-backlog-after-round-71.md](friction/2026-12-19-backlog-after-round-71.md):
-  no numbered points) and round 71's six reports are the next
-  round's; its accuracy list
+- **Friction rounds** ([friction/](friction/README.md)): rounds up to 72
+  done (round 72, 2026-12-19, four agents and a fresh paperwork agent,
+  29 points, all done; summary
+  [2026-12-19-round-72.md](friction-done/2026-12-19-round-72.md): A:
+  lint:changed re-runs a timeout-only test file alone, no process state
+  outside a script's entry guard, a split's path-pinning tests and
+  top-level-await cycles; B: a short job of several threads in the side
+  lane, `premerge --preflight`'s snapshots line, `verify-at
+  --with-helpers`, `runstate --touching <file>:<name>`; C: PlayOptions,
+  the example checks at 300 s, a cue's on-screen signs, the objective's
+  ±; D: a log-timed enemy action, open-problems' standing "Known model
+  errors", `zmdlogs gates --earliest`); the backlog
+  ([2026-12-19-backlog-after-round-72.md](friction/2026-12-19-backlog-after-round-72.md):
+  one point, `merge -- --tests`' saved list and its run record on one
+  path) and round 72's four reports are the next round's; its accuracy
+  list
   adds the landing phases that read only the first target, a tail cut whose cast's own
   actions run on and one rule for what a jump skips (Laevatain),
   Typhoeus's slot-named cast events read by slot,

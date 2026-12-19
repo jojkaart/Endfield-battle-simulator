@@ -112,3 +112,10 @@ simulation (ended by the simulation's own Stagger break). Branch
 - `zmdlogs unaided <fixtures> --kept-from <base> --json` gave the "before"
   numbers without a replay.
 - `npm run smoke -- --examples` (seconds) for "no example total moved".
+
+## Outcome (round 72)
+
+- 1 (A simulation's enemy action can't be timed by the log's clock): done (66a48b9d): agent D: a log-timed enemy action: the unaided run's revival and break phase at the log's frames. Hard 11's remaining gap is the simulation's missing Stagger break (docs/open-problems.md "The unaided simulation of the logs" item 1).
+- 2 (lint:changed fails on test timeouts under load): done (4c8ef040, a5feee54): agent A: lint:changed re-runs a timeout-only test file alone, a pass there a pass (one theme with the round-71-guard-registries point 1).
+- 3 (Nothing says whether snapshots:update is needed before premerge): done (bdba62e8): agent B: `premerge --preflight` says whether snapshots:update is due.
+- 4 (The fixture-data rule surfaced only in the full test run): done (43aebe3d): agent A: lint:changed runs the fixture-data scan first, in milliseconds.

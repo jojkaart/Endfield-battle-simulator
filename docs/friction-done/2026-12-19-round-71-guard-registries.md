@@ -108,3 +108,10 @@ the worktree setup, one commit a point.
   366 test files' passes.
 - One commit per point kept the summarized context easy to resume:
   `git log --oneline <base>..HEAD` was the whole state.
+
+## Outcome (round 72)
+
+- 1 (lint:changed fails on a test timeout, and the guard then refuses the commit): done (4c8ef040, a5feee54): agent A: lint:changed re-runs a test file whose only failures are timeouts alone, at the longer timeout, and a pass there counts as a pass; its re-run line goes through the step's writer. One theme with the round-71-unaided-views point 2, the round-71-rules-searches point 3 and the round-71-versions-casts-leadfiles point 2. A test that sets its own timeout keeps it on the re-run (docs/friction/2026-12-19-round-72-lint-guard.md point 1).
+- 2 (tests/test-inputs.test.ts's log-reach test is a test of tens of seconds in the default suite): done (ea35b8c2): agent A: test-inputs.ts parses a module once across its graphs and keeps a tree's log-check key, so the log-reach test no longer takes tens of seconds.
+- 3 (A test-only flag in tests/snapshot.ts reached the pending logs' check): done (10d97845): agent A: lint:changed names the pending-suite test that reaches a changed tests/ or scripts/ file.
+- 4 (A script's top-level side effect leaks into the tests that import it): done (c5d6cde0, 2736e7ac, 92b47410): agent A: premerge.ts sets its progress and times variables and snapshots.ts EFSIM_PROGRESS_DONE under the entry guard, and a test holds every script's module body to setting no process state outside it.
