@@ -486,7 +486,16 @@ operator and skill kind; every report prints the example checks'
 verdict, engine checkRuleRun): 32 common seeds from 1001 and both starts in
 one batch, the paired change ± se against the first list by start and
 on the objective; the fight a list plays is engine `rulesFight` (300 s,
-no rotation), never an example's 60 s; `rules --format` (and the
+no rotation), never an example's 60 s; a list's player is engine
+planning/policyplayer.ts's PlayerProfile (PolicyOptions.player; `--player
+tight|logs|casual|<profile.json>` on `gear --rules`, `diagnose` and
+`gear-loop`; `efsim player [<rules.json>…]` prints the profiles and a
+list's rules by cue class): `tight`, no profile, the 0.3 s ± 50% every
+cue alike, stays every command's default (the examples', tests' and
+team-ab's numbers), and a new delay rule is a profile class, never a
+draw of its own (docs/design/rules.md "The player model", round 71);
+`efsim gear-loop <scenario> <rules.json>` plays gear and list in turn
+under a profile (docs/design/gear.md "The gear loop"); `rules --format` (and the
 searches' `--out`) writes a list in the examples' form (a guided run
 ends with what `--out` carries against the input list, rule by rule, a
 kept edit whose own rule `--out` left out as never fired named as a
