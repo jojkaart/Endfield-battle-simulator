@@ -4,7 +4,8 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { againDetail, budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, helperReachLines, journalNote, logReachLine, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, typecheckTargets, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
+import { againDetail, budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, fixtureDataStep, helperReachLines, journalNote, logReachLine, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, typecheckTargets, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
+import { fixtureDataOffenders, takersOf } from "../scripts/fixture-data-scan.ts";
 import { missingJournal, type VitestReport } from "../scripts/premerge.ts";
 import { registryChecks } from "../scripts/registry-checks.ts";
 import { namedTestsOf, textAt } from "../scripts/test-inputs.ts";
@@ -111,6 +112,29 @@ describe("lint:changed's timeout re-run", () => {
     expect(againDetail(["tests/slow/a.test.ts"])).toMatch(/timed out again alone with a 300 s timeout: a hang the change made/);
     const passed = fake([{ status: 0 }]);
     expect(vitestWithRerun(["tests/a.test.ts"], [], passed.runner, "/tmp/r.json", "/r")).toEqual({ status: 0, rerun: [], again: [] });
+  });
+});
+
+// Round 72 (the round-71-versions-casts-leadfiles report point 4): the fixture-data rule surfaced only in a full run.
+describe("lint:changed's fixture-data step", () => {
+  it("scans for a changed packages/logs/src module and names each offender, the scan's own text", () => {
+    let scanned = 0;
+    const offenders = () => {
+      scanned++;
+      return ["entityevents.ts entityEventKind: doesn't start with data = fixtureData(data, fx)"];
+    };
+    expect(fixtureDataStep(["scripts/x.ts", "packages/logs/src/README.md"], offenders)).toEqual({ lines: [] });
+    expect(scanned).toBe(0);
+    const got = fixtureDataStep(["packages/logs/src/entityevents.ts"], offenders);
+    expect(got.lines).toEqual(["lint:changed: fixture data: packages/logs/src/entityevents.ts entityEventKind: doesn't start with data = fixtureData(data, fx)"]);
+    expect(got.failed?.step).toBe("the fixture-data rule (1 function)");
+    expect(fixtureDataStep(["packages/logs/src/entityevents.ts"], () => [])).toEqual({ lines: [] });
+  });
+
+  it("finds a function that takes the data and a fixture and reads the data before fixtureData", () => {
+    const text = ["export function kindOf(data: GameData, fx: LogFixture, at: number): string {", "  const k = data.kits;", "  data = fixtureData(data, fx);", "  return k;", "}", ""].join("\n");
+    expect(fixtureDataOffenders(takersOf("x.ts", text))).toEqual(["x.ts kindOf: doesn't start with data = fixtureData(data, fx)"]);
+    expect(fixtureDataOffenders(takersOf("x.ts", text.replace("  const k = data.kits;\n  data = fixtureData(data, fx);", "  data = fixtureData(data, fx);\n  const k = data.kits;")))).toEqual([]);
   });
 });
 

@@ -63,6 +63,7 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LINT_PASS_FILE, passRecord } from "./bash-guard.ts";
 import { doneLine } from "./done-line.ts";
+import { FIXTURE_DATA_DIR, fixtureDataOffenders } from "./fixture-data-scan.ts";
 import { kitApplierReport } from "./kit-appliers.ts";
 import { missingJournal, timeoutOnlyFiles, type VitestReport } from "./premerge.ts";
 import { registryChecks, type RegistryCheck } from "./registry-checks.ts";
@@ -276,6 +277,22 @@ export function helperReachLines(reasons: readonly string[], chain: (file: strin
 }
 
 /**
+ * lint:changed's fixture-data step (round 72, the round-71-versions-casts-leadfiles report point 4: a refactored
+ * packages/logs function broke the rule, and only the full test run said so): for a changed file under
+ * FIXTURE_DATA_DIR, the scan's offenders (`offenders`: scripts/fixture-data-scan.ts fixtureDataOffenders), each a line,
+ * and a failed step when there are any.
+ */
+export function fixtureDataStep(changed: readonly string[], offenders: () => readonly string[]): { readonly lines: readonly string[]; readonly failed?: FailedStep } {
+  if (!changed.some((f) => f.startsWith(`${FIXTURE_DATA_DIR}/`) && f.endsWith(".ts"))) return { lines: [] };
+  const found = offenders();
+  if (!found.length) return { lines: [] };
+  return {
+    lines: found.map((o) => `lint:changed: fixture data: ${FIXTURE_DATA_DIR}/${o}`),
+    failed: { step: `the fixture-data rule (${found.length} function${found.length === 1 ? "" : "s"})`, detail: "a packages/logs function taking the data and a fixture starts with `data = fixtureData(data, fx)`; tests/fixture-data.test.ts would fail" },
+  };
+}
+
+/**
  * The planning/ files a log reach names (round 71, the round-70-unaided-variants report point 2: a logs module's
  * import of `ELEMENTS` from @efsim/engine reached planning/policy.ts through a name it only declared, and
  * tests/test-inputs.test.ts "finds no reach for a change to planning/" failed in smoke, an hour into the lock's queue):
@@ -369,6 +386,11 @@ async function main(argv: string[]): Promise<number> {
   const lint = lintMain(base);
   if (lint.status !== 0) failed.push({ step: "eslint", ...(lint.detail ? { detail: lint.detail } : {}) });
   const changed = changedAny(base);
+  // Round 72 (the round-71-versions-casts-leadfiles report point 4): the fixture-data rule's scan, in milliseconds,
+  // before the long steps (its test runs later too, with its replay check).
+  const fixtureData = fixtureDataStep(changed, () => fixtureDataOffenders());
+  for (const l of fixtureData.lines) process.stdout.write(`${l}\n`);
+  if (fixtureData.failed) failed.push(fixtureData.failed);
   // Round 68 (the round-66-friction-tools report point 2): the pending logs' check's reach, a note at the start.
   if (changed.length) {
     const since = git("merge-base", base, "HEAD").trim();
@@ -486,6 +508,9 @@ async function main(argv: string[]): Promise<number> {
       if (status === 0) status = s.status;
     }
   }
+  // A step that failed without an exit status of its own (the planning/ reach, the fixture-data scan) fails the run too:
+  // no pass record behind a FAIL line.
+  if (status === 0 && failed.length) status = 1;
   if (status === 0) {
     mkdirSync(join(ROOT, dirname(LINT_PASS_FILE)), { recursive: true });
     writeFileSync(join(ROOT, LINT_PASS_FILE), `${JSON.stringify(reruns.length ? { ...record, rerun: reruns } : record, null, 1)}\n`);
