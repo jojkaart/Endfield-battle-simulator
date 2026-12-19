@@ -114,17 +114,9 @@ stays here until its fix is in.
    line), empty `KNOWN_DOUBLED` and update the examples' snapshot. Moves
    every simulation of Laevatain with a teammate: smoke, team-ab, measure
    (the unaided runs of her logs).
-2. **The Estella example list fails the example checks at 300 s** (agent
-   D, docs/journal/2026-12-19-07-round-71-d-the-rules-searches-the-example-checks-and-team-ab.md):
-   examples/estella-si-akekuri-arcane.rules.json's rule 10, Akekuri's
-   combo, cuts her own ultimate's squad_atk and zone_hold in 3 of 6 runs
-   of the 300 s fight (engine rulesFight); tests/policy-checks.test.ts
-   passes it, since policydiag.ts exampleChecks plays 120 s. **Fix:** a
-   15 s `since` guard on rule 10 (13 s still left one failing run, Si's
-   combo then cutting ultimate_amp; docs/design/rules.md "Checks on a
-   run"), about −0.3% DPS, and the checks at the lists' 300 s
-   (EXAMPLE_CHECK_SECONDS or one 300 s run per start). Moves the Estella
-   team's numbers: team-ab, smoke.
+2. **The Estella example list fails the example checks at 300 s**: fixed
+   (the checks at the lists' 300 s, a 15 s guard on rule 10:
+   docs/journal/2026-12-19-14-round-72-c-the-rules-tools.md).
 
 ## Mimino (game 1.7.2): her first logs (batch 6, 2026-12-18)
 
