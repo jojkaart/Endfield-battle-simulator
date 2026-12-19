@@ -67,7 +67,7 @@ import { kitApplierReport } from "./kit-appliers.ts";
 import { missingJournal, timeoutOnlyFiles, type VitestReport } from "./premerge.ts";
 import { registryChecks, type RegistryCheck } from "./registry-checks.ts";
 import { sameNewTests } from "./runstate.ts";
-import { logReach, namedTestsOf, tooCommonLine, treeAt, treeWithDisk, unregisteredScan } from "./test-inputs.ts";
+import { ImportGraph, logCheckTests, logReach, namedTestsOf, tooCommonLine, treeAt, treeWithDisk, unregisteredScan } from "./test-inputs.ts";
 import { latestTimes, readTimes, timesFile } from "./test-times.ts";
 import { importersOf, projectConfig, typeErrors } from "./typecheck-scratch.ts";
 import { printHelp } from "./usage.ts";
@@ -260,6 +260,22 @@ export function logReachLine(r: { readonly same: boolean; readonly reasons: read
 }
 
 /**
+ * A line per file outside packages/ a log reach names (`closure tests/snapshot.ts`), with the import path from the
+ * pending log test whose closure holds it (`chain`: test-inputs.ts ImportGraph.chain from a pending test), or undefined
+ * where none reaches it (round 72, the round-71-guard-registries report point 3: a test-only flag put in
+ * tests/snapshot.ts made a tooling branch reach the pending logs' check, and the reach line named the file but not
+ * that a shared test helper was why).
+ */
+export function helperReachLines(reasons: readonly string[], chain: (file: string) => readonly string[] | undefined): string[] {
+  return reasons.flatMap((r) => {
+    const file = /^closure ((?:tests|scripts)\/\S+)$/.exec(r)?.[1];
+    if (!file || /\.test\.ts$/.test(file)) return [];
+    const path = chain(file);
+    return [`lint:changed: ${file} is in the pending logs' check through ${path ? path.join(" → ") : "a pending log test's closure"}: an edit of its code there replays the pending logs (a test-only change belongs in the test file that needs it)`];
+  });
+}
+
+/**
  * The planning/ files a log reach names (round 71, the round-70-unaided-variants report point 2: a logs module's
  * import of `ELEMENTS` from @efsim/engine reached planning/policy.ts through a name it only declared, and
  * tests/test-inputs.test.ts "finds no reach for a change to planning/" failed in smoke, an hour into the lock's queue):
@@ -357,9 +373,15 @@ async function main(argv: string[]): Promise<number> {
   if (changed.length) {
     const since = git("merge-base", base, "HEAD").trim();
     try {
-      const reach = logReach(treeAt(since), treeWithDisk(treeAt("HEAD")));
+      const now = treeWithDisk(treeAt("HEAD"));
+      const reach = logReach(treeAt(since), now);
       const line = logReachLine(reach, since);
       if (line) process.stdout.write(`${line}\n`);
+      if (!reach.same) {
+        const graph = new ImportGraph(now);
+        const tests = logCheckTests(now);
+        for (const l of helperReachLines(reach.reasons, (f) => tests.map((t) => graph.chain(t, f)).find((c) => c !== undefined))) process.stdout.write(`${l}\n`);
+      }
       const planning = planningReach(reach.reasons);
       if (planning.length) failed.push({ step: `the pending logs' check's reach names ${planning.join(", ")}`, detail: "the log check never imports planning/: a name followed to the wrong module (node scripts/test-inputs.ts --chain tests/slow/logs-pending-1.test.ts <file>); tests/test-inputs.test.ts would fail" });
     } catch (e) {

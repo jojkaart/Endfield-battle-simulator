@@ -1,3 +1,6 @@
+// In the pending logs' check's closure (test-inputs.ts logCheckKey): a change to this file's code, not a comment, makes
+// snapshots:update replay the pending logs and premerge run the logs suite.
+//
 // Log verdict snapshots (tests/logs.test.ts, tests/slow/logs-pending.test.ts): per fixture and operator, the counts
 // of each verdict of `zmdlogs check` (VERDICT_COUNTS: matches split into plain, assumed and log-listing fallback;
 // mismatch, unvalued, unquantified, uncovered). A regression baseline like the example snapshot, not values with

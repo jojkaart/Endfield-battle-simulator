@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { againDetail, budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, journalNote, logReachLine, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, typecheckTargets, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
+import { againDetail, budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, helperReachLines, journalNote, logReachLine, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, typecheckTargets, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
 import { missingJournal, type VitestReport } from "../scripts/premerge.ts";
 import { registryChecks } from "../scripts/registry-checks.ts";
 import { namedTestsOf, textAt } from "../scripts/test-inputs.ts";
@@ -41,6 +41,16 @@ describe("lint:changed's log reach line", () => {
     expect(logReachLine({ same: true, reasons: [] }, "72f476854a")).toBeUndefined();
     const reasons = ["closure a.ts", "closure b.ts", "closure c.ts", "closure d.ts", "shared e.json"];
     expect(logReachLine({ same: false, reasons }, "72f476854a")).toBe("lint:changed: this branch reaches the pending logs' check (closure a.ts, closure b.ts, closure c.ts, closure d.ts, … 1 more): snapshots:update runs its pending step and premerge the logs suite (node scripts/test-inputs.ts --log-reach --since 72f476854; a comment alone reaches nothing)");
+  });
+
+  // Round 72 (the round-71-guard-registries report point 3): a test-only flag in tests/snapshot.ts reached the log check.
+  it("names the pending log test that reaches a tests/ or scripts/ file of the reach, and its import path", () => {
+    const chains: Record<string, readonly string[]> = { "tests/snapshot.ts": ["tests/slow/logs-pending-1.test.ts", "tests/slow/pending.ts", "tests/snapshot.ts"] };
+    const lines = helperReachLines(["closure packages/logs/src/stage.ts", "closure tests/snapshot.ts", "closure tests/slow/logs-pending-2.test.ts", "closure scripts/accuracy.ts", "shared tests/x.json"], (f) => chains[f]);
+    expect(lines).toEqual([
+      "lint:changed: tests/snapshot.ts is in the pending logs' check through tests/slow/logs-pending-1.test.ts → tests/slow/pending.ts → tests/snapshot.ts: an edit of its code there replays the pending logs (a test-only change belongs in the test file that needs it)",
+      "lint:changed: scripts/accuracy.ts is in the pending logs' check through a pending log test's closure: an edit of its code there replays the pending logs (a test-only change belongs in the test file that needs it)",
+    ]);
   });
 
   // Round 71 (the round-70-unaided-variants report point 2): a planning/ file in the reach is a FAIL of its own.
