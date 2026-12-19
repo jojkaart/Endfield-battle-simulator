@@ -89,7 +89,14 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    `repair --reorder` weighed 1, like a help line, and took half an
    agent's share). Every agent of a round commits each point's work as soon
    as its tests pass, before starting the next, so a summarized context
-   picks up between commits. Each theme the lead's brief adds beyond the reports names its
+   picks up between commits. A CLI command module two agents may add
+   options to (one holds it, another may touch it: `--split
+   B=~<file>`; or it is on every brief's may-touch line) is printed by
+   `--split` as "SHARED CLI module": both briefs name each agent's new
+   option names, since a view's options are its module's own (round 70,
+   the round-70-unaided-variants report point 3: A and B both added
+   `--against` to `zmdlogs unaided`, and the merge changed one agent's
+   documented usage after its premerge). Each theme the lead's brief adds beyond the reports names its
    episode in one line (a journal file, a commit, a command that failed),
    or goes in as a report of the lead's own (round 23, round 22's own
    report point 3: a theme without one was built as a guess). A brief that

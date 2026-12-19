@@ -35,6 +35,10 @@
 //              replay and placement families' files no agent holds, whatever the terms' history (round 29, the round-30
 //              team-buffs report point 2: both fixes of a lead landed in castassembly.ts, replayrun.ts and replaysteps.ts,
 //              which the brief's list from earlier fixes missed): "may touch with a note" in every brief by default
+//              A `~<file>` entry is a file the agent may touch with a note, not one it holds; a CLI command module
+//              (packages/cli/src/commands/) two agents hold or one holds and another may touch, or one the line every
+//              brief pastes lists, is printed as "SHARED CLI module": each agent's new option names go in both briefs
+//              (the round-70-unaided-variants report point 3: two agents added `--against` to `zmdlogs unaided`)
 //              The run ends with the brief's line ready to paste ("May touch with a note …": the terms' unheld source
 //              files and the always-shared families' unheld files together; round 50, the round-49-statuses report
 //              point 2: castassembly.ts belonged to nobody, and the fix went back as a held-back diff)
@@ -285,21 +289,45 @@ export function changedFunctions(diff: string): string[] {
   return [...out];
 }
 
-/** A `--split` entry `<agent>=<file|family:<name>>,…` as its agent and files (a family's expanded: FAMILIES). */
-export function parseSplit(entry: string): { readonly agent: string; readonly files: readonly string[] } {
+/**
+ * A `--split` entry `<agent>=<file|family:<name>|~file>,…` as its agent, the files it holds (a family's expanded:
+ * FAMILIES) and the files it may touch with a note (`~<file>`: read by sharedCliModules only).
+ */
+export function parseSplit(entry: string): { readonly agent: string; readonly files: readonly string[]; readonly mayTouch: readonly string[] } {
   const at = entry.indexOf("=");
-  if (at <= 0) throw new Error(`--split ${entry}: <agent>=<file|family:<name>>,…`);
-  const files = entry
-    .slice(at + 1)
-    .split(",")
-    .filter(Boolean)
+  if (at <= 0) throw new Error(`--split ${entry}: <agent>=<file|family:<name>|~file>,…`);
+  const items = entry.slice(at + 1).split(",").filter(Boolean);
+  const files = items
+    .filter((x) => !x.startsWith("~"))
     .flatMap((x) => {
       if (!x.startsWith("family:")) return [x];
       const fam = FAMILIES[x.slice("family:".length)];
       if (!fam) throw new Error(`--split ${entry}: no family ${x.slice("family:".length)} (${Object.keys(FAMILIES).join(", ")})`);
       return [...fam];
     });
-  return { agent: entry.slice(0, at), files };
+  return { agent: entry.slice(0, at), files, mayTouch: items.filter((x) => x.startsWith("~")).map((x) => x.slice(1)) };
+}
+
+/** A CLI command's module (a view's options are its own: Command.subcommands). */
+const CLI_MODULE = /^packages\/cli\/src\/commands\/.+\.ts$/;
+
+/**
+ * The CLI command modules more than one agent may add options to (the round-70-unaided-variants report point 3: A held
+ * zmdlogs/unaided.ts and B may touch it, and both added `--against`; the clash showed only at the merge): one two
+ * agents hold, one an agent holds and another may touch (`~file`), or one in the line every brief pastes (`everyone`).
+ */
+export function sharedCliModules(split: readonly { readonly agent: string; readonly files: readonly string[]; readonly mayTouch?: readonly string[] }[], everyone: readonly string[] = []): { readonly file: string; readonly holders: readonly string[]; readonly touchers: readonly string[] }[] {
+  const files = [...new Set([...split.flatMap((s) => [...s.files, ...(s.mayTouch ?? [])]), ...everyone])].filter((f) => CLI_MODULE.test(f));
+  return files.flatMap((file) => {
+    const holders = split.filter((s) => s.files.includes(file)).map((s) => s.agent);
+    const touchers = everyone.includes(file) ? split.filter((s) => !s.files.includes(file)).map((s) => s.agent) : split.filter((s) => !s.files.includes(file) && (s.mayTouch ?? []).includes(file)).map((s) => s.agent);
+    return holders.length + touchers.length >= 2 ? [{ file, holders, touchers }] : [];
+  });
+}
+
+/** sharedCliModules' lines. */
+export function sharedCliLines(shared: ReturnType<typeof sharedCliModules>): string[] {
+  return shared.map((s) => `SHARED CLI module ${s.file}: ${[s.holders.length ? `held by ${s.holders.join(", ")}` : "", s.touchers.length ? `may be touched by ${s.touchers.join(", ")}` : ""].filter(Boolean).join("; ")}: name each agent's new option names in both briefs (an option is the view's interface: docs/friction/README.md)`);
 }
 
 /**
@@ -776,6 +804,8 @@ function main(argv: string[]): number {
     const free = [...found.values()].flatMap(({ files }) => unclaimedFiles(files, split).slice(0, Number(values.top)).map(([f]) => f));
     const kindFree = kinds.map((k) => k.file).filter((f) => !holder(f));
     process.stdout.write(`\nFor every brief (paste as it is${kindFree.length ? "; the terms' rule kinds' homes included" : ""}):\n  ${mayTouchLine([...kindFree, ...unheld, ...free])}\n`);
+    const cli = sharedCliLines(sharedCliModules(split, [...kindFree, ...unheld, ...free]));
+    if (cli.length) process.stdout.write(`\n${cli.join("\n")}\n`);
   }
   return 0;
 }

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { briefFiles, checkFilesLine, commandModule, commandSources, exportedDeclarations, filesLineFlags, KINDS, kindsFor, mayTouchLine, namedImports, profileSourceFiles, RECORD_PATHS, recordPath, writerPattern } from "../scripts/lead-files.ts";
+import { sharedCliLines, sharedCliModules, briefFiles, checkFilesLine, commandModule, commandSources, exportedDeclarations, filesLineFlags, KINDS, kindsFor, mayTouchLine, namedImports, profileSourceFiles, RECORD_PATHS, recordPath, writerPattern } from "../scripts/lead-files.ts";
 import { execFileSync } from "node:child_process";
 import { changedFunctions, declaredIn, FAMILIES, FAMILY_DIRS, NO_FAMILY, withDefaults, withFamilyMembers, familyCounts, isCode, leadFiles, parseSplit, splitSpans, unclaimedFiles, unheldFamilyFiles } from "../scripts/lead-files.ts";
 import { ROOT } from "./logverdicts.ts";
@@ -292,6 +292,20 @@ describe("lead-files --command and the brief's line", () => {
       { file: "packages/cli/src/commands/zmdlogs/subcommand.ts", names: ["subcommand"] },
     ]);
   });
+  // The round-70-unaided-variants report point 3: two agents added the same option name to one view.
+  it("flags a CLI module two agents may add options to", () => {
+    const U = "packages/cli/src/commands/zmdlogs/unaided.ts";
+    const split = [parseSplit(`A=${U},packages/logs/src/unaided.ts`), parseSplit(`B=packages/logs/src/unaidedab.ts,~${U}`), parseSplit("C=packages/cli/src/commands/kit.ts")];
+    expect(split[1]).toMatchObject({ files: ["packages/logs/src/unaidedab.ts"], mayTouch: [U] });
+    expect(sharedCliModules(split)).toEqual([{ file: U, holders: ["A"], touchers: ["B"] }]);
+    expect(sharedCliLines(sharedCliModules(split))[0]).toMatch(/^SHARED CLI module packages\/cli\/src\/commands\/zmdlogs\/unaided\.ts: held by A; may be touched by B: name each agent's new option names in both briefs/);
+    // One every brief may touch: every agent that doesn't hold it.
+    const casts = "packages/cli/src/commands/zmdlogs/casts.ts";
+    expect(sharedCliModules(split, [casts])).toContainEqual({ file: casts, holders: [], touchers: ["A", "B", "C"] });
+    // A module one agent alone holds or a logs file two touch: nothing.
+    expect(sharedCliModules([parseSplit("A=packages/cli/src/commands/kit.ts"), parseSplit("B=~packages/logs/src/x.ts")])).toEqual([]);
+  });
+
   it("prints the brief's may-touch line ready to paste", () => {
     expect(mayTouchLine(["packages/logs/src/castassembly.ts", "packages/logs/src/replayrun.ts", "packages/logs/src/castassembly.ts"])).toBe("May touch with a note (one function per commit, its message naming the other agent): packages/logs/src/castassembly.ts, packages/logs/src/replayrun.ts");
     const line = mayTouchLine(["packages/logs/src/castassembly.ts", "packages/engine/src/timeline/timing.ts"]);
