@@ -41,7 +41,7 @@
 // code is fixed when it is queued (scripts/at-commit.ts snapshotCommit: a commit of the working tree, run in its own
 // worktree, removed after), so you can keep editing while it waits. Last line `EFSIM-DONE team-ab pass|fail|killed`.
 // Round 36 (the round-38-window-element report point 4: the seeds waited 72 min as a long job, behind premerges and
-// test suites, for a 3-minute run): the seeds of at most SHORT_SEED_TEAMS teams (the default teams, SHORT_SEED_TEAMS = 4 since round 56, 5 since 2026-12-19) run as a short job,
+// test suites, for a 3-minute run): the seeds of at most SHORT_SEED_TEAMS teams (the default teams, at least their count since round 71) run as a short job,
 // which goes ahead of a premerge or test suite that hasn't started; more teams (--team, --force over many) stay a long
 // job. (A `single` job of 10 min or more would still queue behind them: since round 62 only a shorter one takes the side lane.)
 // Round 60 (the round-59-combo-windows report point 2: a --variant waited 19 min for its identity ticket and 18 more
@@ -53,7 +53,7 @@
 // smallest rules list, readerTeam), so the reader is checked on both forms without --force over every team.
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -62,7 +62,7 @@ import { tmpdir } from "node:os";
 import { startsObjective } from "@efsim/engine";
 import { paired } from "../packages/cli/src/diagnose.ts";
 import { pct as formatPct } from "../packages/cli/src/format.ts";
-import { CHECKS_HEAD, pairedText, PER_SEED_HEAD, type RulesRecord } from "../packages/cli/src/rules.ts";
+import { CHECKS_HEAD, exampleTeams, pairedText, PER_SEED_HEAD, type RulesRecord } from "../packages/cli/src/rules.ts";
 import { atCommit, dataLine, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { recordedMs } from "./lockqueue.ts";
 import { lockHistory, runLockedAsync, testLockFile } from "./testlock.ts";
@@ -71,20 +71,12 @@ import { printHelp } from "./usage.ts";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
- * The default teams: every examples/<name>.rules.json with its <name>.scenario.json and <name>-zero.scenario.json beside
- * it (round 56, the round-55-combo-order report point 3: the default pair left out the owner's team, Typhoeus, Arcane,
- * Liino and Kay, and Ink Melt, the two a combo-order change moved most; a second run with --team cost 46 min of queue).
- * A new team page's rules file joins the default run by being there.
+ * The default teams: rules.ts exampleTeams, every examples/<name>.rules.json with both scenarios beside it (round 56,
+ * the round-55-combo-order report point 3: the default pair left out the owner's team, Typhoeus, Arcane, Liino and Kay,
+ * and Ink Melt, the two a combo-order change moved most; a second run with --team cost 46 min of queue). A new team
+ * page's rules file joins the default run by being there, and the example tests read the same list (round 71).
  */
-export function exampleTeams(root = ROOT): string[] {
-  const dir = join(root, "examples");
-  return readdirSync(dir)
-    .filter((f) => f.endsWith(".rules.json"))
-    .map((f) => f.slice(0, -".rules.json".length))
-    .filter((t) => existsSync(join(dir, `${t}.scenario.json`)) && existsSync(join(dir, `${t}-zero.scenario.json`)))
-    .sort();
-}
-export const TEAMS: readonly string[] = exampleTeams();
+export const TEAMS: readonly string[] = exampleTeams(ROOT);
 
 /** A team's operators (its example scenario's `team[].operator`). */
 export function teamOperators(team: string, root = ROOT): string[] {
@@ -444,9 +436,10 @@ async function main(argv: string[]): Promise<number> {
 /**
  * The most teams whose seeds run as a short job (the history: the default pair's seeds took about 3 min; round 56: the
  * default is every team page's four, about 6 min, kept a short job so the default run stays one; 2026-12-19: five,
- * with the owner's Si, Mimino, Rossi and Endministrator team).
+ * with the owner's Si, Mimino, Rossi and Endministrator team; round 71, the si-mimino-rossi-endmin-team report point 2:
+ * at least the default teams' count, so a new example team keeps the default run one short ticket without an edit here).
  */
-export const SHORT_SEED_TEAMS = 5;
+export const SHORT_SEED_TEAMS = Math.max(5, TEAMS.length);
 /** The lock kind of the seeds' run for this many teams. */
 export const seedsKind = (teams: number): "short" | "job" => (teams <= SHORT_SEED_TEAMS ? "short" : "job");
 

@@ -4,6 +4,9 @@
 // give the same hits under every order of its team (the controlled operator kept), with expected and rolled crits.
 // Combo icons that come up together fire in team order (in-game test 126, round 55: engine assumption combo-queue
 // `queue`, timing.ts comboRank): the reordered teams keep the original order as their combo priority.
+// A new example that reads team slots fails the first test until its file is added to that list (round 71, the
+// si-mimino-rossi-endmin-team report point 2: lint:changed runs this file for a change under examples/ by this line).
+// scans: examples/
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createContext, simulate, type TimelineScenario } from "@efsim/engine";

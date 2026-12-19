@@ -1,6 +1,7 @@
 // Every example scenario (examples/*.scenario.json), simulated, against a committed snapshot of its results
 // (tests/snapshots/examples.json): total, hit and cast counts, damage per operator, and a digest of its hits
 // (frame, operator, skill and hit, exact damage to 3 decimals), whole and per 10 s of fight time.
+// scans: examples/
 //
 // These are a REGRESSION BASELINE, not values with provenance (docs/design.md principle 11): nothing here says the
 // numbers are right, only that they haven't moved. A change that moves one must be deliberate: regenerate with

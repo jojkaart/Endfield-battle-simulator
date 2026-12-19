@@ -584,6 +584,34 @@ one. The opener-and-loop searches (`--loop --sync`) take hours per team
 loops for the owner's team (INT build, other team order) aren't
 comparable.
 
+### Adding an example team (round 71)
+
+An example team is three files in examples/: `<team>.scenario.json`,
+its zero-energy companion `<team>-zero.scenario.json` (the same but its
+`startEnergy`) and `<team>.rules.json`; with all three it is one of
+cli rules.ts `exampleTeams`, which scripts/team-ab.ts's default teams
+(and its short seeds ticket, `SHORT_SEED_TEAMS`), the example checks
+(tests/policy-checks.test.ts) and the event stepping's reference
+(tests/policy-stepping.test.ts) read, so no list needs an edit (round
+71, the si-mimino-rossi-endmin-team report point 2: five hand-kept
+lists, one found only by a premerge). What is left by hand:
+
+1. A guided search writes the list (`efsim rules <scenario> <rules>
+   --guided --out …`): it keeps only lists that pass the example checks
+   (above) and are confirmed on seeds from 2001; `efsim rules` prints
+   the checks' verdict for a hand-written one.
+2. tests/team-order.test.ts names every example scenario whose kits
+   read team slots (Si): a new one that does fails its first test until
+   both its files join that list. tests/examples.test.ts snapshots
+   every scenario: `npm run snapshots:update`. Both carry a `// scans:
+   examples/` header, so `npm run lint:changed` runs them for a new
+   example file.
+3. A team page in docs/teams/ with the numbers (`efsim rules <scenario>
+   <rules> --seeds 32 --first-seed 1001`, both starts), and its line in
+   docs/design/rules.md's results where a round measures every team.
+4. The slower subsets keep their own lists on purpose (tests/policy.test.ts,
+   tests/policy-startcheck*.test.ts: a team added there costs a minute).
+
 ### Diagnosis, marginal values, gear on rules (phase 2, 2026-11-16)
 
 The owner: find the inefficiencies in how a team plays, then the gear

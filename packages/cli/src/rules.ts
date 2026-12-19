@@ -1,7 +1,7 @@
 // efsim rules: play a rule-based rotation (engine policy.ts) over a long fight and report its sustained DPS, spread,
 // robustness to the reaction delay, which rules fired and how learnable it is; --search improves it (policysearch.ts).
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Ajv2020 } from "ajv/dist/2020.js";
@@ -53,6 +53,21 @@ export const PER_SEED_HEAD = "Per seed (sustained DPS";
 const describeLearn = (l: Learnability) => `complexity ${l.complexity}`;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+
+/**
+ * The example teams: every examples/<name>.rules.json with its <name>.scenario.json and <name>-zero.scenario.json beside
+ * it, sorted. scripts/team-ab.ts's default teams and the example lists' tests (tests/policy-checks.test.ts,
+ * tests/policy-stepping.test.ts) read this one list (round 71, the si-mimino-rossi-endmin-team report point 2: each test
+ * kept its own copy, and a new team meant five hand edits; docs/design/rules.md "Adding an example team").
+ */
+export function exampleTeams(root = ROOT): string[] {
+  const dir = join(root, "examples");
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".rules.json"))
+    .map((f) => f.slice(0, -".rules.json".length))
+    .filter((t) => existsSync(join(dir, `${t}.scenario.json`)) && existsSync(join(dir, `${t}-zero.scenario.json`)))
+    .sort();
+}
 
 /** A rule list file, checked against schemas/rules.schema.json (operators still by ID or name: resolveRuleList). */
 export function readRuleList(file: string): RuleList {
