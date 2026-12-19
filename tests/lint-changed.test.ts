@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { againDetail, budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, fixtureDataStep, helperReachLines, journalNote, logReachLine, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, typecheckTargets, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
+import { againDetail, budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, fixtureDataStep, helperReachLines, journalNote, logReachLine, moveSources, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, typecheckTargets, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
 import { fixtureDataOffenders, takersOf } from "../scripts/fixture-data-scan.ts";
 import { missingJournal, type VitestReport } from "../scripts/premerge.ts";
 import { registryChecks } from "../scripts/registry-checks.ts";
@@ -135,6 +135,16 @@ describe("lint:changed's fixture-data step", () => {
     const text = ["export function kindOf(data: GameData, fx: LogFixture, at: number): string {", "  const k = data.kits;", "  data = fixtureData(data, fx);", "  return k;", "}", ""].join("\n");
     expect(fixtureDataOffenders(takersOf("x.ts", text))).toEqual(["x.ts kindOf: doesn't start with data = fixtureData(data, fx)"]);
     expect(fixtureDataOffenders(takersOf("x.ts", text.replace("  const k = data.kits;\n  data = fixtureData(data, fx);", "  data = fixtureData(data, fx);\n  const k = data.kits;")))).toEqual([]);
+  });
+});
+
+// Round 72 (the round-71-measure-queue report point 1): a test quoting a split's source path failed only at premerge.
+describe("lint:changed's move sources", () => {
+  it("takes a changed file whose top-level name an added file now declares in its place", () => {
+    const before: Record<string, string> = { "scripts/measure.ts": "const ROOT = 1;\nexport function ticketOf() {}\nexport function plain() {}\n", "scripts/other.ts": "export function plain() {}\n" };
+    const now: Record<string, string> = { "scripts/measure.ts": "const ROOT = 1;\nexport function plain() {}\n", "scripts/other.ts": "export function plain() { return 1; }\n", "scripts/measure-queue.ts": "const ROOT = 1;\nexport function ticketOf() {}\n" };
+    expect(moveSources(["scripts/measure-queue.ts"], ["scripts/measure.ts", "scripts/other.ts", "scripts/measure-queue.ts"], (f) => now[f] ?? "", (f) => before[f] ?? "")).toEqual(["scripts/measure.ts"]);
+    expect(moveSources([], ["scripts/measure.ts"], (f) => now[f] ?? "", (f) => before[f] ?? "")).toEqual([]);
   });
 });
 

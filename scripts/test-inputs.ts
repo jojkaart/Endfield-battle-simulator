@@ -1042,6 +1042,25 @@ export function pathReaders(graph: ImportGraph, tests: readonly string[], change
 }
 
 /**
+ * The test files whose text quotes one of `sources` (repository paths) whole in a string literal, per source (round
+ * 72, the round-71-measure-queue report point 1: tests/lead-files.test.ts expected `"scripts/measure.ts"` among a
+ * view's files, a split moved the call it found there into measure-queue.ts, and neither an import nor a name led to
+ * the test, which failed only at premerge): `"scripts/measure.ts"`, `join(ROOT, "scripts/measure.ts")`, a path ending
+ * a literal after a slash (`"/repo/scripts/measure.ts"`), not an import's relative specifier. A move of a source's
+ * code is what such a test may pin.
+ */
+export function pathPinningTests(tests: readonly string[], sources: readonly string[], textOf: (test: string) => string): Map<string, string[]> {
+  const out = new Map<string, string[]>(sources.map((s) => [s, []]));
+  // After a quote, or a slash not of a relative specifier ("../scripts/x.ts" is an import, found by its imports).
+  const res = sources.map((s) => [s, new RegExp(`(?:["'\`]|(?<!\\.)/)${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["'\`]`)] as const);
+  for (const t of tests) {
+    const text = textOf(t);
+    for (const [s, re] of res) if (re.test(text)) (out.get(s) as string[]).push(t);
+  }
+  return out;
+}
+
+/**
  * The test files that replay given development logs (round 56, the round-55-typhoeus-team report point 3: a replay rule
  * that moved no verdict moved 9c6e's describing keys, and tests/replay-only.test.ts, which reads 9c6e through
  * `devFixture("9c6e")`, failed only in premerge two hours later): per full id (12 hex digits), the tests whose text

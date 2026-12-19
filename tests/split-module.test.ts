@@ -5,7 +5,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { dirtyAgainstHead, dirtyRefusal, reexportLines, rewriteCitations, rewriteImporter, specBetween, splitPlan, statementTexts, toTarget, viaLines } from "../scripts/split-module.ts";
+import { dirtyAgainstHead, dirtyRefusal, pathPinningLines, reexportLines, rewriteCitations, rewriteImporter, specBetween, splitPlan, statementTexts, toTarget, viaLines } from "../scripts/split-module.ts";
+import { pathPinningTests } from "../scripts/test-inputs.ts";
 
 const SOURCE = [
   "// The replay.",
@@ -234,5 +235,24 @@ describe("dirtyAgainstHead: the files a move rewrites that differ from HEAD", ()
     expect(dirtyRefusal("zmdlogs-move", ["packages/cli/src/commands/zmdlogs.ts"])).toBe(
       "zmdlogs-move: refused: packages/cli/src/commands/zmdlogs.ts differs from HEAD: commit or check out first, so the move is its own commit and a plain checkout undoes it (--dirty writes anyway)",
     );
+  });
+});
+
+// Round 72 (the round-71-measure-queue report point 1): tests/lead-files.test.ts quoted "scripts/measure.ts", which a
+// split moved a call out of, and failed only at premerge: no import or name led to it.
+describe("split-module's path-pinning tests", () => {
+  it("finds the tests quoting the source path whole, and names the command that runs them", () => {
+    const texts: Record<string, string> = {
+      "tests/a.test.ts": 'expect(files).toContain("scripts/measure.ts");',
+      "tests/b.test.ts": 'readFileSync(join(ROOT, "scripts/measure.ts"))',
+      "tests/c.test.ts": 'import { x } from "../scripts/measure.ts"; "scripts/measure.tsx"; "scripts/measure-queue.ts"',
+      "tests/slow/d.test.ts": '`/repo/scripts/measure.ts`',
+    };
+    const got = pathPinningTests(Object.keys(texts), ["scripts/measure.ts"], (t) => texts[t] as string);
+    expect(got.get("scripts/measure.ts")).toEqual(["tests/a.test.ts", "tests/b.test.ts", "tests/slow/d.test.ts"]);
+    expect(pathPinningLines("scripts/measure.ts", ["tests/a.test.ts", "tests/slow/d.test.ts"])).toEqual([
+      "split-module: 2 test file(s) quote scripts/measure.ts as a path (a scan of where a call or a name lives may pin it there, and no import leads to them): npx vitest run tests/a.test.ts; npx vitest run --config vitest.logs.config.ts tests/slow/d.test.ts",
+    ]);
+    expect(pathPinningLines("scripts/measure.ts", [])).toEqual([]);
   });
 });

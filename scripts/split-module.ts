@@ -36,7 +36,9 @@
 //   interface, class or enum). --dry-run prints the plan (each file's names, the references across files, the exports
 //   added, the importers rewritten) and writes nothing. Give each new file its header comment afterwards (a
 //   placeholder line says where), then `npx tsc --noEmit`, `npm run lint:changed` and `npm run measure -- --base HEAD`
-//   (CLAUDE.md "Code layout": a split is a move, checked by a measure that moves no log).
+//   (CLAUDE.md "Code layout": a split is a move, checked by a measure that moves no log). It ends with the test files
+//   that quote the source's path and the command that runs them (round 72, the round-71-measure-queue report point 1:
+//   tests/lead-files.test.ts pinned "scripts/measure.ts" and failed only at premerge); lint:changed runs them too.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -45,6 +47,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { pruneUnused } from "./prune-unused.ts";
 import { FAMILIES_FILE, FAMILY_DIRS, withFamilyMembers } from "./lead-files.ts";
+import { pathPinningTests } from "./test-inputs.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -455,6 +458,17 @@ export function toTarget(source: string, to: string, exists: (dir: string) => bo
   return { error: `split-module: no folder ${posix.dirname(below)}: --to names the new file relative to the source's folder (${srcDir}/), in a folder that exists (another folder's file: --to ../<folder>/<file>.ts)` };
 }
 
+/**
+ * The lines naming the test files that quote a split's source path (test-inputs.ts pathPinningTests), with the command
+ * that runs them (the logs suite's config for tests/slow/ files); none where no test quotes it.
+ */
+export function pathPinningLines(source: string, tests: readonly string[]): string[] {
+  if (!tests.length) return [];
+  const [slow, plain] = [tests.filter((t) => t.startsWith("tests/slow/")), tests.filter((t) => !t.startsWith("tests/slow/"))];
+  const cmds = [...(plain.length ? [`npx vitest run ${plain.join(" ")}`] : []), ...(slow.length ? [`npx vitest run --config vitest.logs.config.ts ${slow.join(" ")}`] : [])];
+  return [`split-module: ${tests.length} test file(s) quote ${source} as a path (a scan of where a call or a name lives may pin it there, and no import leads to them): ${cmds.join("; ")}`];
+}
+
 function main(argv: readonly string[]): number {
   const source = argv[0];
   if (!source || source.startsWith("--")) throw new Error("usage: node scripts/split-module.ts <file.ts> --to <new.ts>=<name>,<name>… [--to …] [--copy <name>,…] [--via <barrel.ts>] [--allow-cycle] [--reexport] [--dry-run]");
@@ -561,6 +575,10 @@ function main(argv: readonly string[]): number {
     cited++;
   }
   say(`split-module: citations of moved names rewritten in ${cited} file(s); now npx tsc --noEmit, npm run lint:changed, node scripts/check-links.ts, and a measure --base HEAD that moves no log`);
+  // Round 72 (the round-71-measure-queue report point 1): the tests that quote the source's path, which no import leads to.
+  const sourceRel = relative(ROOT, sourcePath).replace(/\\/g, "/");
+  const pinning = pathPinningTests(trackedFiles("*.test.ts").filter((f) => f.startsWith("tests/")), [sourceRel], (t) => readFileSync(join(ROOT, t), "utf8")).get(sourceRel) ?? [];
+  for (const l of pathPinningLines(sourceRel, pinning)) say(l);
   // The families (round 32, the round-33-typhoeus report point 3): the new files join their source's, in
   // docs/lead-families.json since round 36 (the round-35-friction-b report point 2: a split edits no script).
   const leadFilesPath = join(ROOT, FAMILIES_FILE);

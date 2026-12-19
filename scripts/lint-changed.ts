@@ -68,7 +68,7 @@ import { kitApplierReport } from "./kit-appliers.ts";
 import { missingJournal, timeoutOnlyFiles, type VitestReport } from "./premerge.ts";
 import { registryChecks, type RegistryCheck } from "./registry-checks.ts";
 import { sameNewTests } from "./runstate.ts";
-import { ImportGraph, logCheckTests, logReach, namedTestsOf, tooCommonLine, treeAt, treeWithDisk, unregisteredScan } from "./test-inputs.ts";
+import { declarations, ImportGraph, logCheckTests, logReach, namedTestsOf, pathPinningTests, textAt, tooCommonLine, treeAt, treeWithDisk, unregisteredScan } from "./test-inputs.ts";
 import { latestTimes, readTimes, timesFile } from "./test-times.ts";
 import { importersOf, projectConfig, typeErrors } from "./typecheck-scratch.ts";
 import { printHelp } from "./usage.ts";
@@ -277,6 +277,23 @@ export function helperReachLines(reasons: readonly string[], chain: (file: strin
 }
 
 /**
+ * The changed files a branch moved code out of (round 72, the round-71-measure-queue report point 1): each of
+ * `changed` (existing sources) that declared at the merge base (`before`) a top-level name one of `added` (new files)
+ * declares now (`now`) and declares it no more. A split's source, whose path a test may quote (pathPinningTests).
+ */
+export function moveSources(added: readonly string[], changed: readonly string[], now: (file: string) => string, before: (file: string) => string): string[] {
+  if (!added.length) return [];
+  const addedNames = new Set(added.flatMap((f) => [...declarations(f, now(f)).keys()]));
+  return changed.filter((s) => {
+    if (added.includes(s)) return false;
+    const was = before(s);
+    if (!was) return false;
+    const is = declarations(s, now(s));
+    return [...declarations(s, was).keys()].some((n) => addedNames.has(n) && !is.has(n));
+  });
+}
+
+/**
  * lint:changed's fixture-data step (round 72, the round-71-versions-casts-leadfiles report point 4: a refactored
  * packages/logs function broke the rule, and only the full test run said so): for a changed file under
  * FIXTURE_DATA_DIR, the scan's offenders (`offenders`: scripts/fixture-data-scan.ts fixtureDataOffenders), each a line,
@@ -446,7 +463,9 @@ async function main(argv: string[]): Promise<number> {
   const reportDir = mkdtempSync(join(tmpdir(), "efsim-lint-changed-"));
   const report = join(reportDir, "report.json");
   const reruns: string[] = [];
+  const ran = new Set<string>();
   const vitest = (files: readonly string[], filter: readonly string[]) => {
+    if (!filter.length) for (const f of files) ran.add(f);
     const got = vitestWithRerun(files, filter, npxVitest, report);
     reruns.push(...got.rerun);
     const line = rerunLine(got.rerun);
@@ -487,6 +506,23 @@ async function main(argv: string[]): Promise<number> {
           failed.push({ step: `the tests naming a changed declaration: npx vitest run ${run.join(" ")}`, ...(again ? { detail: again } : {}) });
           if (status === 0) status = r.status;
         }
+      }
+    }
+  }
+  // Round 72 (the round-71-measure-queue report point 1): a move's source (a changed file whose top-level names an
+  // added file now declares) may be pinned by a test quoting its path, which no import or name leads to.
+  const moved = moveSources(addedFiles(base).filter((f) => /^(?:scripts|packages)\/.*\.ts$/.test(f) && existsSync(join(ROOT, f))), changedFiles(base).filter(namesTests), (f) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : ""), (f) => textAt(git("merge-base", base, "HEAD").trim(), f));
+  if (moved.length) {
+    const tests = git("ls-files", "--cached", "--others", "--exclude-standard", "--", "tests").split("\n").filter((f) => f.endsWith(".test.ts") && existsSync(join(ROOT, f)));
+    const pinning = [...new Set([...pathPinningTests(tests, moved, (t) => readFileSync(join(ROOT, t), "utf8")).values()].flat())].sort();
+    const [slow, todo] = [pinning.filter((t) => t.startsWith("tests/slow/")), pinning.filter((t) => !t.startsWith("tests/slow/") && !ran.has(t))];
+    process.stdout.write(`lint:changed: ${moved.join(", ")} moved code into an added file: ${pinning.length} test file(s) quote ${moved.length === 1 ? "its path" : "their paths"}${todo.length ? `, running ${todo.length} not run above` : ""}${slow.length ? `; run before premerge: npx vitest run --config vitest.logs.config.ts ${slow.join(" ")}` : ""}\n`);
+    if (todo.length) {
+      const r = vitest(todo, []);
+      if (r.status !== 0) {
+        const again = againDetail(r.again);
+        failed.push({ step: `the tests quoting a moved source's path: npx vitest run ${todo.join(" ")}`, ...(again ? { detail: again } : {}) });
+        if (status === 0) status = r.status;
       }
     }
   }
