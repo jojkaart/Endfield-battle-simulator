@@ -305,7 +305,9 @@ export function keptElsewhereHint(view: string, at: KeptElsewhere | null, total:
 // Measure's entry answer keeps the seconds its worker took for the log (scripts/measure-jobs/entry.ts EntryAnswer
 // `seconds`); this reads them at this tree's code, else at HEAD's, else at main's (their codes' kept answers: a
 // measure there keeps them), nothing replayed. A hold-out's file is refused, as keptRecords refuses one. It lives here
-// because a module reading the answer cache stays out of the code key (answercache.ts KEY_LEFT_OUT).
+// because a module reading the answer cache stays out of the code key (answercache.ts KEY_LEFT_OUT). The worker adds
+// `seconds` to every answer (scripts/measure-worker.ts), so the unaided job's kept runs carry theirs too: `job:
+// "unaided"` reads those (round 71, the round-70-measure-records report point 6: `zmdlogs list --costs --unaided`).
 
 /** A log's kept replay seconds and the code they were measured at ("this tree", "HEAD" or "main"). */
 export interface KeptCost {
@@ -322,9 +324,10 @@ export interface KeptCost {
 /**
  * The replay seconds measure kept for each development fixture (devFixtures' absolute `file`), at the first of this
  * tree's code, HEAD's and main's that has the log's entry answer under `assume`; a file none has is left out.
- * `caches`: a test's own (name, cache) list in place of those three.
+ * `caches`: a test's own (name, cache) list in place of those three; `job: "unaided"`: the plain unaided job's
+ * seconds (unaidedJobOf) in place of the entry's.
  */
-export function keptReplaySeconds(files: readonly string[], assume: Readonly<Record<string, string>> = {}, opts: { readonly root?: string; readonly caches?: readonly (readonly [string, AnswerCache | undefined])[] } = {}): Map<string, KeptCost> {
+export function keptReplaySeconds(files: readonly string[], assume: Readonly<Record<string, string>> = {}, opts: { readonly root?: string; readonly caches?: readonly (readonly [string, AnswerCache | undefined])[]; readonly job?: "entry" | "unaided" } = {}): Map<string, KeptCost> {
   const root = opts.root ?? ROOT;
   const keys = files.map((f) => [f, fixtureKey(f, root)] as const);
   const hold = keys.find(([, k]) => k.startsWith("holdout/") || k.startsWith("../"));
@@ -343,7 +346,7 @@ export function keptReplaySeconds(files: readonly string[], assume: Readonly<Rec
   const out = new Map<string, KeptCost>();
   for (const [file, key] of keys) {
     for (const [at, cache] of caches) {
-      const a = cache()?.get(entryJobOf(key)) as { seconds?: unknown; read?: unknown } | undefined;
+      const a = cache()?.get(opts.job === "unaided" ? unaidedJobOf(key) : entryJobOf(key)) as { seconds?: unknown; read?: unknown } | undefined;
       if (typeof a?.seconds === "number") {
         out.set(file, { seconds: a.seconds, at, ...(Array.isArray(a.read) ? { read: a.read.filter((x): x is string => typeof x === "string") } : {}) });
         break;
