@@ -1494,7 +1494,13 @@ vanish without being used. The kit keeps them until used (no lifetime), so
 nothing changes. (Not proof they never expire: holding them 24 s unused
 may simply not come up in play.)
 
-### <a id="test-43"></a>43. Typhoeus's shots off-field (partly decided by the logs, 2026-11-18: the controlled 5th shot as the engine has; the off-field half is open)
+### <a id="test-43"></a>43. Typhoeus's shots off-field (the controlled 5th shot decided by the logs, 2026-11-18, and confirmed by the owner, 2026-12-19: always a Power Shot; the off-field half is open, lower priority)
+
+**Confirmed by the owner (2026-12-19):** "Typhoeus' fifth shot is always a power shot. even when the battle skill was
+triggered with no arrows." That is the controlled case the engine already plays (floating_attack5: a Power Shot that
+uses no Hunting Arrow, its forced Nature burst after it), so nothing changes. Still open: whether a 5th shot fired on
+her own after a swap away is plain, as the data's "if Typhoeus is the controlled operator" has it; no rotation the
+search plays swaps her out mid-hover, so it waits.
 
 **Decided by the logs (2026-11-18), the controlled half:** the re-triage's "a burst
 follows the 5th shot in 8 of 11 hovers, against the engine's plain 5th" misread the
