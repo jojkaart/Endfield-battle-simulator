@@ -1,0 +1,44 @@
+// efsim player: the rule driver's player profiles (engine policyplayer.ts, docs/design/rules.md "The player model"),
+// and which cue class each rule of a list makes the player watch.
+
+import { CUE_CLASSES, describeCue, PLAYER_PROFILES, type PlayerProfile } from "@efsim/engine";
+import { command } from "../command.ts";
+import { table } from "../format.ts";
+import { hardCueLines, listClasses, PLAYER_NAMES, profileRows, readPlayer } from "../player.ts";
+import { readRuleList } from "../rules.ts";
+
+export default command({
+  name: "player",
+  usage: `  efsim player [<rules.json>…]            The player profiles the rule-playing commands take (--player): per cue
+                                          class (what the player must notice) the delay's median, mean, 90th
+                                          and 99th percentiles and the share of onsets missed at first; then
+                                          each list's rules by the class its cue reads, and the hard cues
+                                          (corner bars, timers) it leans on
+                [--player ${PLAYER_NAMES.join("|")}|<profile.json>]  Only this profile (default every named one)
+`,
+  options: {
+    player: { type: "string" },
+  },
+  run: async (ctx) => {
+    const { values, args } = ctx;
+    if (values.player === "tight") return "player tight: the driver's one uniform delay (--reaction, default 0.3 s, ± 50%) for every cue: no classes (the examples', tests' and team-ab's numbers).";
+    const one = readPlayer(values.player);
+    const profiles: readonly PlayerProfile[] = one ? [one] : Object.values(PLAYER_PROFILES);
+    const lines: string[] = ["player tight: the driver's one uniform delay (--reaction, default 0.3 s, ± 50%) for every cue, no classes (the default of every command: the examples', tests' and team-ab's numbers)."];
+    for (const p of profiles) {
+      lines.push("", `player ${p.name}: ${p.note ?? ""}`);
+      lines.push(table(["class", "median s", "mean s", "90% s", "99% s", "missed at first"], profileRows(p), ["l", "r", "r", "r", "r", "r"]));
+      lines.push(`timers (since): the perceived seconds off by ${(p.timerError * 100).toFixed(0)}% (sd, both ways); no delay over ${p.maxSeconds} s`);
+    }
+    const p = profiles[profiles.length - 1] as PlayerProfile;
+    for (const file of args) {
+      const list = readRuleList(file);
+      lines.push("", `${file} (classes by player ${p.name}):`);
+      lines.push(table(["#", "class", "reads", "cue"], listClasses(p, list).map((r) => [String(r.rule), r.cls, r.leaves.join(", "), describeCue(ctx.data(), list.rules[r.rule - 1]?.when ?? { combo: "?" })]), ["r", "l", "l", "l"]));
+      const hard = hardCueLines(p, list);
+      lines.push(hard.length ? `Hard cues: ${hard.join("; ")}.` : "Hard cues: none (no corner bar, no timer).");
+    }
+    lines.push("", `Classes: ${CUE_CLASSES.join(", ")} (docs/design/rules.md "The player model").`);
+    return lines.join("\n");
+  },
+});

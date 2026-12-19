@@ -13,6 +13,7 @@ import rules from "./rules.ts";
 import payoffs from "./payoffs.ts";
 import diagnose from "./diagnose.ts";
 import gear from "./gear.ts";
+import player from "./player.ts";
 import zmdlogs from "./zmdlogs.ts";
 import gamedata from "./gamedata.ts";
 import kit from "./kit.ts";
@@ -24,4 +25,4 @@ import kitCensus from "./kit-census.ts";
 import kitTrim from "./kit-trim.ts";
 import cache from "./cache.ts";
 
-export const COMMANDS: readonly Command[] = [find, template, calc, compare, edge, simulate, search, rules, payoffs, diagnose, gear, repair, examples, assumptions, zmdlogs, gamedata, kit, kitDraft, kitCensus, kitTrim, cache];
+export const COMMANDS: readonly Command[] = [find, template, calc, compare, edge, simulate, search, rules, payoffs, diagnose, gear, player, repair, examples, assumptions, zmdlogs, gamedata, kit, kitDraft, kitCensus, kitTrim, cache];

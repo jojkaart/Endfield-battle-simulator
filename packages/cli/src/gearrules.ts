@@ -9,7 +9,8 @@ import { beyondNoise, diagnose, findings, formatDiagnosis, MARGINAL_NOISY, mvTex
 import { modePair } from "./edge.ts";
 import { describeGear, type GearCandidate } from "./gear.ts";
 import { num, pct, table } from "./format.ts";
-import { runRulesJobs } from "./rulespool.ts";
+import { runRulesJobs, type RulesResult } from "./rulespool.ts";
+import { playerWords } from "./player.ts";
 import { alternatives, holds, underAssume } from "./assume.ts";
 
 const FULL = [3, 3, 3] as const;
@@ -110,6 +111,37 @@ export function setProposals(data: GameData, operator: string, mv: ReadonlyMap<s
   return out;
 }
 
+/**
+ * A set build screened against the scenario's gear (gearOnRules' screening): its played gain split into the wearer's
+ * own damage and the teammates' (each over the team's whole-fight damage), what its lines predict (the marginal
+ * values, against the scenario's loadout), and the set effect's estimate (the played gain less the lines').
+ */
+export interface SetScreen {
+  readonly gear: readonly string[];
+  readonly set: string;
+  readonly predicted: number;
+  readonly gain: number;
+  readonly own: number;
+  readonly team: number;
+  readonly effect: number;
+}
+
+/** One slot's best T4 pieces for an operator by their lines' worth (pieceWorth): a set's effect isn't in it. */
+export interface SlotPick {
+  /** 0 armour, 1 gloves, 2 kit (two slots, a piece may repeat). */
+  readonly part: number;
+  readonly pieces: readonly { readonly id: string; readonly worth: number }[];
+}
+
+const PARTS = ["armour", "gloves", "kit"] as const;
+
+/** Each part's best `top` T4 pieces by their lines' worth to the operator (the marginal values). */
+export function slotPicks(data: GameData, operator: string, mv: ReadonlyMap<string, MarginalValue>, top: number): SlotPick[] {
+  return [...t4ByPart(data)]
+    .sort(([a], [b]) => a - b)
+    .map(([part, list]) => ({ part, pieces: list.map((g) => ({ id: g.id, worth: pieceWorth(data, operator, g, mv) })).sort((a, b) => b.worth - a.worth).slice(0, top) }));
+}
+
 export interface RuleGearRow {
   readonly gear: readonly string[];
   readonly sources: readonly string[];
@@ -140,6 +172,10 @@ export interface RuleGearResult {
   readonly assumptions?: readonly { readonly label: string; readonly gain: number; readonly se: number; readonly holds: "holds" | "flips" | "unclear" }[];
   /** The code the run used (provenance.ts codeProvenance). */
   readonly code: string;
+  /** Each varied operator's set builds as screened (SetScreen), best played gain first. */
+  readonly screens: ReadonlyMap<string, readonly SetScreen[]>;
+  /** Each operator's best pieces per slot by their lines (SlotPick). */
+  readonly slots: ReadonlyMap<string, readonly SlotPick[]>;
   readonly start: readonly number[];
   readonly final: readonly number[];
   /** The start and the chosen gear on fresh seeds (1001…), and the paired gain there; null without a change. */
@@ -160,6 +196,8 @@ export interface RuleGearOptions extends DiagnoseOptions {
   readonly sets?: number;
   /** Seeds of the set builds' screening (default 2). */
   readonly screenSeeds?: number;
+  /** Pieces per slot in the report's per-slot shortlist (default 3). */
+  readonly slotTop?: number;
   /** Seeds a gain with a large noise (standard error over MARGINAL_NOISY) is taken to (default 16). */
   readonly maxSeeds?: number;
   /** Skip the diagnosis with the chosen gear. */
@@ -206,20 +244,47 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
     });
     return teams.map((t) => (cache.get(teamKey(t)) as number[]).slice(0, n));
   };
-  // Set builds per operator, screened once on a few seeds against the scenario's gear.
+  // Set builds per operator, screened once on a few seeds against the scenario's gear: each set's played gain split
+  // into the wearer's own damage and the teammates' (a set that buffs the team shows there), and its effect's
+  // estimate, the played gain less what its lines predict.
   const screenSeeds = Math.min(o.screenSeeds ?? 2, seeds);
   const setPicks = new Map<string, { gear: readonly string[]; why: string; predicted: number }[]>();
+  const screens = new Map<string, SetScreen[]>();
+  const worthOf = (op: string, gear: readonly string[]) => gear.reduce((a, id) => a + (data.gear[id] ? pieceWorth(data, op, data.gear[id] as GearData, mvFor(op)) : 0), 0);
   if ((o.sets ?? 2) > 0) {
     const plan = team0.filter((op) => !o.keep?.has(op)).flatMap((op) => setProposals(data, op, mvFor(op)).map((p) => ({ op, p })));
     o.progress?.(`screening ${plan.length} set builds on ${screenSeeds} seeds`);
     const teams = plan.map(({ op, p }) => scenario.team.map((b) => (b.operator === op ? { ...b, gear: gearOf(op, p.gear) } : b)));
-    const got = await score(teams, screenSeeds);
+    const res = await runRulesJobs(data, [scenario.team, ...teams].flatMap((t) => seedJobs({ ...scenario, team: t }, list, s, screenSeeds)), s.workers);
+    runs += res.length;
+    const of = (i: number) => res.slice(i * screenSeeds, (i + 1) * screenSeeds);
+    const base = of(0);
+    const total = (rs: readonly RulesResult[], ops: (op: string) => boolean) => rs.reduce((a, r) => a + Object.entries(r.perOperator).reduce((x, [k, v]) => x + (ops(k) ? v : 0), 0), 0) / rs.length;
+    const baseTotal = total(base, () => true);
+    const got = teams.map((t, i) => {
+      const d = of(i + 1).map((r) => r.sustainedDps);
+      if ((cache.get(teamKey(t))?.length ?? 0) < screenSeeds) cache.set(teamKey(t), d);
+      return d;
+    });
     for (const op of team0) {
-      const mine = plan.map((x, i) => ({ ...x, d: got[i] as number[] })).filter((x) => x.op === op);
+      const mine = plan.map((x, i) => ({ ...x, i, d: got[i] as number[] })).filter((x) => x.op === op);
+      const cur = worthOf(op, scenario.team.find((b) => b.operator === op)?.gear.map((g) => g.id) ?? []);
+      screens.set(
+        op,
+        mine
+          .map((x) => {
+            const rs = of(x.i + 1);
+            const gain = paired(base.map((r) => r.sustainedDps), x.d).gain;
+            const predicted = x.p.predicted - cur;
+            return { gear: x.p.gear, set: x.p.why.replace(/ set:.*/, ""), predicted, gain, own: (total(rs, (k) => k === op) - total(base, (k) => k === op)) / baseTotal, team: (total(rs, (k) => k !== op) - total(base, (k) => k !== op)) / baseTotal, effect: gain - predicted };
+          })
+          .sort((a, b) => b.gain - a.gain),
+      );
       mine.sort((a, b) => b.d.reduce((p, q) => p + q, 0) - a.d.reduce((p, q) => p + q, 0));
       setPicks.set(op, mine.slice(0, o.sets ?? 2).map((x) => x.p));
     }
   }
+  const slots = new Map(team0.map((op) => [op, slotPicks(data, op, mvFor(op), o.slotTop ?? 3)]));
   let team: Build[] = scenario.team.map((b) => ({ ...b }));
   const tables = new Map<string, RuleGearRow[]>();
   const changes: { operator: string; from: readonly string[]; to: readonly string[]; gain: number; se: number; sources: readonly string[]; also?: { gain: number; se: number } }[] = [];
@@ -345,10 +410,29 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
   const after = changes.length && !o.noAfter ? await diagnose(data, { ...scenario, team }, list, { ...o, seeds }) : null;
   if (after) runs += after.runs;
   return {
-    before, after, team, tables, changes, rejected, start: before.dps, final, confirm, passes, runs, secondsTaken: (performance.now() - t0) / 1000, settings: s, code: before.code,
+    before, after, team, tables, changes, rejected, start: before.dps, final, confirm, passes, runs, secondsTaken: (performance.now() - t0) / 1000, settings: s, code: before.code, screens, slots,
     ...(o.also ? { also: o.also.label, confirmAlso } : {}),
     ...(o.assumptions ? { assumptions } : {}),
   };
+}
+
+const signed = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(2)}%`;
+
+/** Per operator: each slot's best pieces by their lines, and the set builds as screened (own / teammates, the set effect's estimate). */
+export function formatShortlists(data: GameData, r: Pick<RuleGearResult, "screens" | "slots">): string[] {
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const piece = (id: string) => data.gear[id]?.name ?? id;
+  const lines: string[] = [];
+  for (const [op, slots] of r.slots) {
+    lines.push("", `${name(op)}: the pieces whose lines are worth most to the team on this operator (the marginal values; a set's effect isn't in them):`);
+    for (const s of slots) lines.push(`- ${PARTS[s.part] ?? s.part}: ${s.pieces.map((p) => `${piece(p.id)} ${signed(p.worth)}`).join(", ")}`);
+    const sc = r.screens.get(op);
+    if (sc?.length) {
+      lines.push(`  set builds played (the screen's seeds; against the scenario's loadout): set, played gain = the wearer's own damage + the teammates', the lines' prediction, the set effect's estimate (played less lines):`);
+      for (const x of sc) lines.push(`  - ${x.set}: ${signed(x.gain)} = ${signed(x.own)} own + ${signed(x.team)} team; lines ${signed(x.predicted)}; effect ${signed(x.effect)} (${describeGear(data, x.gear)})`);
+    }
+  }
+  return lines;
 }
 
 /** The result as text: the diagnosis before, each operator's candidates, the changes, the diagnosis after and what changed. */
@@ -359,8 +443,9 @@ export function formatRuleGear(data: GameData, r: RuleGearResult, title: string)
   const lines = [
     formatDiagnosis(data, r.before, `${title}\n\nBefore (the scenario's gear):`),
     "",
-    `Gear on rules: ${r.passes} pass${r.passes === 1 ? "" : "es"}, ${r.runs} runs in ${r.secondsTaken.toFixed(0)} s; sustained DPS ${num(Math.round(mean(r.start)), 0)} → ${num(Math.round(mean(r.final)), 0)} (${mvText(total)} on ${r.start.length} common seeds${beyondNoise(total) ? "" : "; within the noise"}). A change is taken only when its gain is over twice its standard error (paired on common seeds).`,
+    `Gear on rules (${playerWords(r.settings.player, r.settings.reaction)}): ${r.passes} pass${r.passes === 1 ? "" : "es"}, ${r.runs} runs in ${r.secondsTaken.toFixed(0)} s; sustained DPS ${num(Math.round(mean(r.start)), 0)} → ${num(Math.round(mean(r.final)), 0)} (${mvText(total)} on ${r.start.length} common seeds${beyondNoise(total) ? "" : "; within the noise"}). A change is taken only when its gain is over twice its standard error (paired on common seeds).`,
   ];
+  lines.push(...formatShortlists(data, r));
   for (const [op, rows] of r.tables) {
     lines.push("", `${name(op)} (last pass; against the loadout current then):`);
     lines.push(table(["loadout", "sources", "predicted (lines)", "sustained DPS", "vs current"], rows.map((x) => [describeGear(data, x.gear), [...x.sources, ...(x.modeFlip ? [x.modeFlip] : [])].join("; "), x.predicted !== undefined ? `${x.predicted >= 0 ? "+" : ""}${(x.predicted * 100).toFixed(2)}%` : "", num(Math.round(x.dps), 0), `${mvText(x)}${x.seeds > r.start.length ? ` [${x.seeds} seeds]` : ""}${beyondNoise(x) ? "" : " (noise)"}`]), ["l", "l", "r", "r", "r"]));

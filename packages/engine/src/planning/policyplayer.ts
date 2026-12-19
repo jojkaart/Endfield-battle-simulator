@@ -17,16 +17,17 @@ import type { PolicyCue, RuleList } from "./policy.ts";
 /**
  * What a cue makes the player notice (the owner's description of the HUD, 2026-12-19, in docs/design/rules.md "The
  * player model"): `icon` a combo icon lighting up where the player looks; `ultimate` an ultimate's icon lighting up;
- * `gauge` the SP gauge just below it and the HUD's own stacks (Typhoeus's arrows); `corner` the small bars in the
+ * `gauge` the SP gauge just below it, the HUD's own stacks (Typhoeus's arrows) and a buff the rules may read
+ * (visibleBuffs: each has a sign besides its small buff icon, which the player can't read: a skill button that changes,
+ * Si's Initial Stroke, "comparable to the SP bar", the owner; Typhoeus in the air); `corner` the small bars in the
  * bottom-left corner (a combo's cooldown, an ultimate gauge read partway), mostly not watched; `stagger` the enemy's
  * Stagger bar and its Staggered state; `status` the enemy's status icons (inflictions, Vulnerable, reactions), which
- * this player still partly counts in their head; `button` a buff the rules may read (visibleBuffs: each has a sign
- * besides its small buff icon, which the player can't read: a skill button that changes, Typhoeus in the air); `mental`
- * a count kept in mind (Final Strikes); `timer` a wait timed in the head (`since`).
+ * this player still partly counts in their head; `mental` a count kept in mind (Final Strikes); `timer` a wait timed
+ * in the head (`since`).
  */
-export type CueClass = "icon" | "ultimate" | "gauge" | "corner" | "stagger" | "status" | "button" | "mental" | "timer";
+export type CueClass = "icon" | "ultimate" | "gauge" | "corner" | "stagger" | "status" | "mental" | "timer";
 
-export const CUE_CLASSES: readonly CueClass[] = ["icon", "ultimate", "gauge", "corner", "stagger", "status", "button", "mental", "timer"];
+export const CUE_CLASSES: readonly CueClass[] = ["icon", "ultimate", "gauge", "corner", "stagger", "status", "mental", "timer"];
 
 /** Each leaf cue kind's class (PolicyCue). */
 export const PLAYER_CUE_CLASSES = {
@@ -43,7 +44,7 @@ export const PLAYER_CUE_CLASSES = {
   status: "status",
   vulnerable: "status",
   statusLevel: "status",
-  buff: "button",
+  buff: "gauge",
   finalStrikes: "mental",
   since: "timer",
 } as const satisfies Readonly<Record<string, CueClass>>;
@@ -188,14 +189,14 @@ export const PLAYER_PROFILES: Readonly<Record<string, PlayerProfile>> = {
   logs: {
     name: "logs",
     note: "PLACEHOLDER",
-    delays: { icon: cue(0.9, 0.45), ultimate: cue(1, 0.5), gauge: cue(1.2, 0.6), corner: cue(1.5, 0.6), stagger: cue(1, 0.5), status: cue(1.2, 0.6), button: cue(1, 0.5), mental: cue(1.5, 0.6), timer: cue(0.6, 0.4) },
+    delays: { icon: cue(0.9, 0.45), ultimate: cue(1, 0.5), gauge: cue(1.2, 0.6), corner: cue(1.5, 0.6), stagger: cue(1, 0.5), status: cue(1.2, 0.6), mental: cue(1.5, 0.6), timer: cue(0.6, 0.4) },
     timerError: 0.15,
     maxSeconds: 15,
   },
   casual: {
     name: "casual",
     note: "PLACEHOLDER",
-    delays: { icon: cue(1.2, 0.5), ultimate: cue(1.5, 0.6), gauge: cue(2, 0.7), corner: cue(3, 0.8), stagger: cue(1.5, 0.6), status: cue(2, 0.7), button: cue(1.4, 0.5), mental: cue(2.5, 0.8), timer: cue(0.8, 0.5) },
+    delays: { icon: cue(1.2, 0.5), ultimate: cue(1.5, 0.6), gauge: cue(2, 0.7), corner: cue(3, 0.8), stagger: cue(1.5, 0.6), status: cue(2, 0.7), mental: cue(2.5, 0.8), timer: cue(0.8, 0.5) },
     timerError: 0.35,
     maxSeconds: 15,
   },
