@@ -11,11 +11,11 @@ import { FPS } from "../units.ts";
 import { FINISHER_SP_SOURCE_TYPE } from "../constants.ts";
 import { type Acting, type Cast, type Origin, type PendingEnergy, type PendingHit, type PendingJump, type Scheduled, type TimelineContext, type TimelineState, windowBefore, withWindowEvent } from "./state.ts";
 import { DIVE, ENERGY, JUMP, linkValue, SP } from "./rules.ts";
-import { kitSkill, panelAt, skillCosts } from "./context.ts";
+import { kitSkill, panelAt, skillCosts, timingOf } from "./context.ts";
 import { pathSlowdowns, slowDown } from "./clock.ts";
 import { engineReading } from "../assumptions.ts";
 import { castCooldowns, gainEnergy, readySettings, rebaseCooldowns, skillSpGain, spAt, spCostAt, spGrantOf } from "./resources.ts";
-import { besideAt, chainAfter, windowKey } from "./timing.ts";
+import { besideAt, chainAfter, playheadOf, windowKey } from "./timing.ts";
 import { situationAt } from "./situation.ts";
 import { cancelCast, jumpCast, ofCast, ofKind, schedule } from "./schedule.ts";
 import { teammateStart } from "./teammates.ts";
@@ -438,8 +438,42 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
   // Buffs the cast used up (Link, consumed ones) may have set a combo's recovery rate.
   const spent = rebaseCooldowns(ctx, { ...cast, buffs: s.buffs }, cast, frame);
   // A cast with no hits to come (and the one it ended) leaves nothing for the buffs it used up to wait for.
-  const settled = settleCastBuffs(spent, frame);
+  // Her open combo windows wait out her ultimate's channel (combo-window-ultimate `held`; 0 frames under `runs`).
+  const settled = holdWindows(settleCastBuffs(spent, frame), operator, frame, beside ? 0 : ultimateChannelHold(ctx, spent, operator, frame));
   return { state: slowDown(ctx, settled, operator, { ...costs.timing, slowdowns: plannedSlowdowns(costs.timing, planned) }, frame, costs.kind), events: [...endsNowEvents, castEvent, ...endedEvents, ...linkEnded], origin: { operator, kind: costs.kind } };
+}
+
+/**
+ * Under engine assumption `combo-window-ultimate` `held` (in-game test 140; the owner, 2026-12-19: Rossi's combo icon
+ * stays, greyed out, while she performs her ultimate): the frames a combo window of the operator would run, from
+ * `frame`, while her running ultimate (skillSpecification 5) still holds its cantCastSkill channels: the world frames of
+ * the channel's rest, her own slow-downs counted at their scale (they hold the world's clock, her windows on it,
+ * already: Rossi's time stop is 57 of her channel's 155 frames, so 98). Her windows' ends move that much later, the
+ * timer paused through the channel. 0 under `runs`, or when no ultimate of hers holds a channel at `frame`.
+ */
+export function ultimateChannelHold(ctx: TimelineContext, st: TimelineState, operator: string, frame: number): number {
+  if (engineReading(ctx.scenario, "combo-window-ultimate") !== "held") return 0;
+  const cur = st.acting[operator];
+  if (!cur || cur.skill === JUMP) return 0;
+  const t = timingOf(ctx, cur.skill);
+  if (t.specification !== 5) return 0;
+  const end = Math.max(0, ...t.channels.filter((c) => c.cantCastSkill).map((c) => c.to));
+  let n = 0;
+  for (let p = Math.max(0, playheadOf(cur, frame)); p < end; p++) {
+    let scale = 1;
+    for (const s of t.slowdowns) if (p >= s.from && p < s.from + s.scales.length) scale = Math.min(scale, s.scales[p - s.from] as number);
+    n += scale;
+  }
+  return Math.round(n);
+}
+
+/** A combo window key's operator is `operator` (windowKey: the operator, or `operator>skillId`). */
+const ownsWindow = (key: string, operator: string) => key === operator || key.startsWith(`${operator}>`);
+
+/** The operator's open combo windows (at `frame`) `n` frames later: an ultimate's channel holding them (ultimateChannelHold). */
+function holdWindows(st: TimelineState, operator: string, frame: number, n: number): TimelineState {
+  if (n <= 0 || !Object.entries(st.comboWindow).some(([k, w]) => ownsWindow(k, operator) && w.until >= frame)) return st;
+  return { ...st, comboWindow: Object.fromEntries(Object.entries(st.comboWindow).map(([k, w]) => [k, ownsWindow(k, operator) && w.until >= frame ? { ...w, until: w.until + n } : w])) };
 }
 
 /**

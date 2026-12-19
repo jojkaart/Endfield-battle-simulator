@@ -875,6 +875,40 @@ window and nothing resets it (most combos) the two readings are the same.
   Kay's and Wulfgard's second presses from one window show that a used icon comes back; they don't show where it
   then stands in the queue.
 
+## combo-window-ultimate
+
+Round 71 (the owner, 2026-12-19: "Rossi's Combo trigger stays visible, but greyed out while she's performing her
+ultimate"; in-game test [140](../in-game-tests.md#test-140)). Greyed out is the engine's rule already: an
+ultimate's ChannelingCastingAction cantCastSkill holds every cast of its operator (Rossi's frames 0–155, 5.17 s of
+her own clock; her stabs and slashes land by frame 131). The logs agree: of every operator's combos that start inside
+her own ultimate's action, 153 start after its cantCastSkill channel and 7 inside it (Arcane's five at frame 31–32 of
+a 0–48 channel, Estella's at 35 of 0–60, Arclight's 2 frames early: placement, not a press); Rossi's five combos
+inside her ultimate's action (0c14 122.92 s, 1b17 67.01 s, b657 30.76 s, d572 121.89 s, 4f7e 27.17 s) start at her
+frames 165–216, after the channel and before the action's end (311): the combo cuts the ultimate's recovery, as the
+engine lets it. (scratch probes of round 71; `zmdlogs casts <fixture> --json`, each operator's ultimate CAST and
+her next combo CAST.)
+
+What the logs don't decide is whether the window's timer runs meanwhile. A window is on the world's clock: her own
+time stop holds it (57 of Rossi's 155 channel frames), the rest of the channel runs it. Over the development logs
+33 windows ran out in the replay inside their operator's own ultimate's uncuttable frames; two of them were pressed
+soon after the channel on a window the replay found shut (d572 128.00 s, Rossi, 0.94 s after her channel; 8555
+53.70 s, Camille, 0.2 s after hers), which `held` explains (and in d572 a Vulnerable 1.2 s before the replay's would
+too); in four others the operator didn't press after the channel though the window would have been lit under `held`
+(00ae 53.76 s Arcane, de6a 48.11 s Chen Qianyu, f4d7 54.78 s Camille, fc63 51.90 s Arcane: their combos' readiness
+not checked); the rest were pressed in already, Liino's (an 18 s channel), or a new window opened anyway.
+
+- `runs`: the default, the engine until round 71.
+- `held`: the window's timer paused for the channel (casting.ts ultimateChannelHold: at the ultimate's cast her open
+  windows' ends move by the channel's world frames, her own slow-downs at their scale; a window opened or refreshed
+  during the channel gets the rest of it). Measured as a variant beside d7384bdd (every log, `--unaided`): no log's
+  verdicts, totals or biases moved; one development press turned open (d572 128.00 s); but the presses with another
+  operator's older icon up rose 182 → 200 development (Liino's 19 → 32 "other": her 18 s channel keeps her icon ahead
+  of the presses after it, which test 126's queue says can't pass it), hold-outs 92 → 96, earlier 60 → 64; and the
+  unaided simulation went −25.2 → −26.1% (27 fights, the combos a gate dropped 329 → 352: a held icon blocks newer
+  ones). On the example teams nothing moved beyond the noise (Si, Mimino, Rossi and the Endministrator: −0.00% ±
+  0.11, 32 seeds, both starts). So `runs` stays: the logs lean against `held` (for Liino's long channel most), and
+  test 140 asks Rossi's case.
+
 ## combo-queue
 
 Round 51 (open-problems "Time gates" item 9). The owner (2026-12-05): "When something triggers the combo, icons show

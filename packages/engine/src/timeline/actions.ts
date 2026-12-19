@@ -19,7 +19,7 @@ import { cooldownEnd, gainEnergy, gainSp, maxEnergy, rateProgress, rateReady, re
 import { actionFrame, ownWindowSkills, playheadOf } from "./timing.ts";
 import { artsIntensity, attackerSide, eventCountOf, eventSourceOf, healEvents, retakeCombustionSnapshots, situationAt, statusTweaks, triggerCheckContext, triggerSituation } from "./situation.ts";
 import { asEvents, delayBursts, draw, landHit, recordStatus, type StatusCrits, withLoggedReactionLevel } from "./landing.ts";
-import { castSkill, endCurrentSkill, takeJump } from "./casting.ts";
+import { castSkill, endCurrentSkill, takeJump, ultimateChannelHold } from "./casting.ts";
 import { schedule } from "./schedule.ts";
 import { withStageCast, withStageRules } from "./stagerules.ts";
 
@@ -300,7 +300,8 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
           for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) st = withWindowEvent(ctx, st, { frame, key, kind: "shut", by: t.id, ready, ...(seen ? { source: seen } : {}), event, ...windowBefore(st.comboWindow[key]) });
           break;
         }
-        const until = (blocked && onCooldown === "ready" ? ready : frame) + (a.seconds === undefined ? (a.whileBuff ? Infinity : COMBO_WINDOW_FRAMES) : Math.round(evaluate(a.seconds, ec()) * FPS));
+        // …its timer paused while its operator's ultimate holds her channel (engine assumption combo-window-ultimate `held`).
+        const until = (blocked && onCooldown === "ready" ? ready : frame) + (a.seconds === undefined ? (a.whileBuff ? Infinity : COMBO_WINDOW_FRAMES) : Math.round(evaluate(a.seconds, ec()) * FPS)) + ultimateChannelHold(ctx, st, owner, frame);
         for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) {
           // The window keeps the largest count of the events that opened it (Si's finisher reads it; the engine
           // assumption `combo-window-count`, test 10: or the latest).

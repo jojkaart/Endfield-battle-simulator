@@ -4,9 +4,51 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 382 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 383 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-19: Round 71 F: Rossi's combo during her ultimate
+
+**Goal.** The owner: "Rossi's Combo trigger stays visible, but greyed out
+while she's performing her ultimate." Decide from the logs whether a combo
+can be pressed during an operator's own ultimate and what happens to its
+window, then whether the Si-Mimino-Rossi-Endministrator list still needs
+rule 6's 7 s guard after Rossi's ultimate.
+
+**The logs.** Of the 160 development combos started inside their
+operator's own ultimate's action, 153 start after its cantCastSkill
+channel and the 7 others are the placement's; Rossi's five start at her
+ultimate's frames 165–216 of 311 (channel 0–155), in the recovery the
+combo cuts. "Performing" is the channel, where the engine already refused
+every cast: no new press rule. Whether the greyed icon's countdown runs on
+the logs don't decide (33 windows ran out in a channel's reach: two
+presses right after it, d572 128.00 and 8555 53.70, fit a paused timer;
+four non-presses don't).
+
+**Done.** Engine assumption `combo-window-ultimate` (default `runs`,
+`held`: the window's timer paused for its operator's own channel;
+timeline/casting.ts ultimateChannelHold, read in castSkill and openCombo),
+docs/design/assumptions.md, in-game test 140. Measured (`measure --base
+d7384bdd --unaided --variant combo-window-ultimate=held`): the plain tree
+moves no log; `held` moves no verdict, total or bias, turns d572 128.00
+open, adds 18 development presses past an older icon (Liino's long
+channel mostly) and takes the unaided simulation −25.2 → −26.1%. `runs`
+kept. planning/policydiag.ts ultimateBuffs (agent D's file, one function)
+leaves out a buff that ends with its cast and reaches only ultimate hits:
+Rossi's ult_crit_damage, whose hits all land by frame 131, so a combo
+after the channel cuts nothing; tests/policy-checks.test.ts pins it.
+
+**The team.** Without the guard: −2.06% ± 1.28 (32 seeds from 1001),
+−0.68% ± 1.05 (48 from 2001), noise, for complexity 64 → 44; kept, and
+checkRuleRun's cutsOwnUltimate finds nothing on the five teams
+(team-ab against d7384bdd: the other four teams' fights unchanged). Si
+controlled 68,084 (was 69,515 ± 639); the Endministrator ties (+0.81% ±
+1.15), Rossi −2.61%, Mimino −10.29%. The team page now reads as a player's
+priority list (≥ 100 SP, MOVE 1's return, Si's battle skill by her
+button, the opener from zero, the owner's Inksoul note). Opening with
+Si's battle skill alone is noise at full energy but −2.68% ± 1.61 and
+−3.45% ± 1.15 from zero (why not followed).
 
 ## 2026-12-19: Round 71 D: the rules searches, the example checks and team-ab
 
@@ -409,45 +451,3 @@ it names the smoke command instead.
 **Problems:** the first try of this agent was lost; the restart redid every point from f8b1f3b. Nothing here
 changes what the replay, the check or the unaided run computes: the scoreboard and the unaided error (−16.5% on
 the two-log checks, unchanged at both sides) stay as they were.
-
-## 2026-12-18: Round 70 A: the unaided view's per-press questions
-
-Goal: friction round 70, agent A (base f8b1f3b; a restart of the first try, lost with a container
-change). Round 69's agents each wrote a scratch script per question over the unaided run; make them
-views of `zmdlogs unaided`, reading measure's kept runs where they can.
-
-Done:
-- `--locks [--top n]`, `--chain-pairs [--through-skill] [--list]`, `--against <ref>`
-  (packages/logs/src/unaidedlocks.ts; the round-69-cast-locks report point 2). On the same runs
-  `--locks` gives lock-roots.ts's counts (2002 holds, 1108 s; 778 roots, 326 s at f8b1f3b);
-  scripts/probes/timing/lock-roots.ts is a thin caller now (its `--jsonl` input, and its round-69
-  numbers are cited in CLAUDE.md, open-problems and timing.ts).
-- UnaidedPress `placedBy`, `sharedKey`, `split` (LoggedCast.chosen and notJoined; the report's point
-  3): at d4e436ed7 200 of the 778 lock roots (81 s of 326 s) are on such a press, Zhuang Fangyi's
-  attack3 → attack4 (39 roots, 28 s) and Arcane's split attack4 (9, 25 s) among them, now a kind of
-  their own. A shared key's `window` choice is most of them (129 roots, 44 s): not all of those are
-  the placement's error, so the lines say "perhaps".
-- `--stack <owner:stack>` / `--kit-buff <owner:id>` [--diff] and `--trigger <owner:trigger>`
-  (packages/logs/src/unaidedstate.ts; the round-69-fire-chains report points 1 and 2). The check's
-  side is BuffReplay.stateAt the frame before the logged press (one replay for both questions);
-  the simulation's comes through a new unaidedRun `atPress` callback, which replaces round 69's
-  `stacks` / UnaidedRun.stackAt: a new state question needs no record field in unaided.ts.
-  012a's Melting Flame gives the round-69 probe's 13 DIFF rows. Trigger firings pair within 1 s,
-  then on the same event within 5 s (a lock-held press drifts: 40d9's absorb was 1.4 s late); an
-  unpaired one is classed by the other side's refusal near it, `by` refusals left out (another
-  operator's event the trigger never takes). scripts/probes/kits/unaided-stack.ts is a thin caller,
-  kept for its `--consumer` and `--element`.
-- UnaidedRun.teammateSkills and the "logged teammate casts by skill" line (the round-69-census
-  report point 3).
-- FORCED first in `zmdlogs decisions`' usage, and question rows in docs/design/data.md (the
-  round-69-fire-chains report point 5, and one per new option, so `zmdlogs which` finds them).
-
-Checks: `npm run measure -- --base f8b1f3b --unaided`: no log's verdicts moved; the unaided mean
-−22.3% → −22.3% (mean |·| 24.3%), every fight and operator the same (`--against`). CLAUDE.md's
-unaided paragraph: docs/for-the-lead/round-70-a.md.
-
-Problems: the main checkout's bash guard parses a view's options with main's code, so a foreground
-`zmdlogs unaided --all --kept-from <ref> --locks` (no lock needed) was refused as locking until the
-merge; run in the background meanwhile. resourcesview.ts already exported a `placementWords`: the
-barrel's `export *` silently dropped mine (a TypeError at run time, no type error); renamed
-pressPlacementWords.

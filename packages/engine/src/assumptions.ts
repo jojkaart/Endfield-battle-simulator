@@ -338,6 +338,16 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     },
   },
   {
+    id: "combo-window-ultimate",
+    test: "140",
+    question: "Does an operator's combo window run on while her own ultimate holds her cantCastSkill channel (her combo icon greyed out: the owner, 2026-12-19, of Rossi), or is its timer paused there (timeline/casting.ts ultimateChannelHold)?",
+    default: "runs",
+    readings: {
+      runs: "it runs on the world's clock, held only by the stops (her own time stop among them): a window with less than the rest of the channel left goes out under the greyed icon (the engine until round 71)",
+      held: "its timer is paused for the channel (the world frames it would run there, her own time stop's frames left out): a window lit at the press, or opened during the channel, has the same time left when the channel ends",
+    },
+  },
+  {
     id: "combo-queue",
     test: "126",
     simulationOnly: true,
