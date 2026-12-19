@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 381 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 382 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -62,6 +62,64 @@ docs/for-the-lead/round-71-rules-searches.md.
 Problems: a policy-stepping test timed out (60 s) in lint:changed while
 the point-3 measurement held three cores; points 3 and 6 were
 committed with --no-verify after their own tests passed.
+
+## 2026-12-19: Round 71 agent E: versions, log refresh, cast fates, lead-files, break phase
+
+Goal: friction round 71, agent E's seven points (game data versions, the
+log refresh for a new operator, the log's cast-event quirks, lead-files,
+and the simulation's Hard 11 break phase).
+
+What was done:
+
+- An update that keeps the game's version number (the batch-6-mimino
+  report point 2): data/README.md "An update within a patch" says it is a
+  new kept version `<patch>.<n>`, never a pin move; `node
+  scripts/fetch-data.ts --dry-run --pins <rmx>,<555me> [--version <id>]`
+  counts the development and hold-out fixtures a move in place would
+  touch (counts only; fetch-data.ts pinMoveLines).
+- holdout-split `--seed` takes the date CLAUDE.md tells you to pass
+  (point 6): `YYYY-MM-DD` reads as its digits, said so (holdout-split.ts
+  seedOf).
+- The log refresh for a new operator (point 3): `zmdlogs candidates`
+  asks every operator's profile list, kitless ones too, skips a 404 ("no
+  profile list on the site yet"), takes a `--with` operator the site
+  doesn't list from the fights' rosters, counts fights with a kitless
+  operator and ranks kit fights first with a category column
+  (packages/logs candidates.ts candidateCategory).
+- A swap back the log records as a cast event (point 4): castassembly.ts
+  LOGGED_CAST_FATE_RULES names each fate's deciding rule, a `swap` fate
+  its trigger (entityevents.ts entityEventKind), and `zmdlogs casts
+  <fixture> --fates` prints them; docs/design/data.md "Cast events that
+  aren't presses".
+- lead-files' brief lines keep `packages/` (round-70-friction-docs point
+  2: briefFiles), and `--split` takes `~file` (may touch) and prints a
+  "SHARED CLI module" line where two agents may add options to one view
+  (round-70-unaided-variants point 3).
+- A break phase in a simulation (backlog-after-round-70 point 1): an
+  enemy action `breakPhase` opens it at the log's start (stage.ts
+  stageBreakPhaseStarts; stageDamageFactors leaves those windows out),
+  and the simulation's own Stagger break ends it (TimelineState
+  `breakPhase`, its STATE_KEY rule; stagerules.ts breakPhaseStart and
+  breakPhaseModifiers, resources.ts inBreakPhase / breakPhasePoise in
+  dealPoise). The phase's Stagger taken (×1.5) applies in the simulation
+  too.
+
+Decisions: the break phase's Stagger multiplier goes with the damage one,
+since the phase's end now depends on the bar; the phase starts on the
+enemy clock like the revival action, so team stops push it later than
+the log's start (8bca 12.71 → 13.40 s, c627 12.40 → 13.10 s, c6d8
+15.75 → 17.60 s), left as it is.
+
+Results: the unaided simulation of the three Hard 11 fights (`zmdlogs
+unaided 8bca c627 c6d8`, before at d7384bdd's kept runs): −42.1% →
+−77.2%, −63.0% → −84.9%, −43.0% → −75.9%. The simulation never breaks
+the bar (476, 606 and 430 poise left at the last press), so the ×0.1
+lasts to the fight's end: the round-70 number was right only because the
+log's break ended it. Why the simulation deals so little Stagger there
+is the next question (docs/open-problems.md "The unaided simulation of
+the logs"). No log check reads the change; every example plays.
+
+Dead ends: none.
 
 ## 2026-12-19: Round 71 agent A: measure, identity, snapshots and premerge friction
 
@@ -393,49 +451,3 @@ Problems: the main checkout's bash guard parses a view's options with main's cod
 merge; run in the background meanwhile. resourcesview.ts already exported a `placementWords`: the
 barrel's `export *` silently dropped mine (a TypeError at run time, no type error); renamed
 pressPlacementWords.
-
-## 2026-12-18: Round 70 agent B: unaided variants, stage factors, refusal reasons, window events
-
-Goal: five friction points on the unaided simulation of the logs (restarted from f8b1f3b
-after the first try was lost).
-
-Done:
-- **Stage factors** (the round-69-census report point 2): a scenario input,
-  TimelineScenario.damageFactors (state.ts DamageFactor), which situation.ts damageOptions
-  turns into a multiplicative modifier per landing (scenarioFactorModifiers), so
-  landedTotal carries it; unaided.ts unaidedScenario fills it from stage.ts
-  stageDamageFactors (the fixture's stageFactorsOf windows in frames). The six stage fights
-  moved as the factors say (8915 +43.3 → −16.7%, the Hard 11 fights −36 to −76 points);
-  the 94 one-target fights' mean −22.3 → −24.9%. byElement stays keyed by name: an
-  ELEMENTS import in stage.ts put planning/policy.ts in the log check's closure
-  (test-inputs.ts resolves a barrel name by name, and policy.ts has a local ELEMENTS).
-- **Which condition refused a press** (the round-69-team-chains report point 3):
-  timing.ts unavailableBy / unavailableWords on situation.ts failedPart (expr.ts
-  failingLeaf) and predicateWords; earliestStart's error and judgeFrom's "unavailable to
-  frame n (buffActive gloompurge_arcana)" name the part.
-- **`zmdlogs unaided --against <id>=<r> | --against-patch | --against-edits |
-  --against-set`** (its point 1, the view half): readings in-process, code variants through
-  scripts/unaided-at.ts (a pinCopy of the working tree); packages/logs unaidedab.ts pairs the
-  runs (per fight, operator, gate and press). The record (UnaidedAb) is offered to agent C's
-  measure half.
-- **recordWindows** (the round-68-unaided report point 6): TimelineScenario.recordWindows
-  makes withWindowEvent record in a simulation; `unaided --windows` reads the simulation's
-  own openings and refreshes instead of sampling the state.
-- **The forced run's pre-fight press** (its point 7): teammatesteps.ts forcedTeammateRun
-  makes BuffReplay.beforeLog's casts through withCastBeforeLog. Liino's free time 599 →
-  185 s, her steps +334% → −46%; all operators +3.2% → +0.7% steps.
-
-Found on the way: withCastBeforeLog kept both the state's scheduled teammate attacks and the
-pre-fight run's re-scheduled ones, so in the 13 fights with a pre-fight press every teammate
-of the unaided run (since round 67) ran two chains (1d91's Arcane 73 steps against 38). The
-run now starts without them and the merge keeps the state's own: those fights 1.5–5 points
-lower, the 94 fights' mean −25.3% (|·| 25.6%). The log check has no teammate attacks:
-identity same.
-
-Checks: identity same (100 development logs, the hold-outs a count, compiled data), team-ab
-the same for every team, rule-runs every list the same (CPU ×1.01), smoke failed only on
-test-inputs' planning reach, fixed by the byElement commit. No scoreboard move.
-
-Left: the Hard 11 break phase ends at the log's Stagger break, not the simulation's own;
-`zmdlogs unaided --all`'s per-skill line by failed part (A's CLI file); the measure half of
-the variant view (C).

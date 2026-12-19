@@ -1,6 +1,7 @@
 // `efsim zmdlogs casts`: moved from commands/zmdlogs.ts by scripts/zmdlogs-move.ts (the backlog-after-round-36 point 1), its usage and output the same.
 
-import { castsJson, eventLagsView, castGapsView, devFixtures, castsReport, operatorNamed, readDevFixture, passesView, eventsAgainstHoldsView, underReadings } from "@efsim/logs";
+import { castsJson, eventLagsView, castGapsView, devFixtures, castsReport, operatorNamed, readDevFixture, passesView, eventsAgainstHoldsView, underReadings, loggedCastFates, LOGGED_CAST_FATE_RULES, type LoggedCastFate } from "@efsim/logs";
+import type { GameData } from "@efsim/engine";
 import { subcommand } from "./subcommand.ts";
 
 const casts = subcommand({
@@ -25,6 +26,12 @@ const casts = subcommand({
                 [--passes]                Instead: each placement pass's casts (CAST, DISTINCT) and the stops the
                                           second pass read (STOP: pass 1's casts' and the unplaced cast events'),
                                           beside the final placement's own: what a rule reading stops read
+                [--fates]                 Instead: each of the log's cast events with its fate and the rule that
+                                          decided it (castassembly.ts loggedCastFates, LOGGED_CAST_FATE_RULES: a
+                                          placed cast's own, a buff's tick, a press or cast of its own, a
+                                          follow-up, a move at a death, an entity's start, a slot swapped back,
+                                          unknown), then the count per fate: which events aren't presses, before a
+                                          bias says so (docs/design/data.md "Cast events that aren't presses")
                 [--json]                  Instead: a JSON line per line (castsRecords: kind, t, operator, skill,
                                           key, rule, the hit's cast and slot, its join, the text)
                 [--from s] [--to s]       Only this window (seconds); --operator: only these operators' hits, casts
@@ -48,7 +55,7 @@ const casts = subcommand({
                                           operator and kind (--verbose each cast with its stops)
 `,
   // --against-starts, --all, --from, --json, --to as zmdlogs' shared ones (other views read them too).
-  options: { "against-holds": { type: "boolean", default: false }, "against-starts": { type: "string" }, all: { type: "boolean", default: false }, choices: { type: "boolean", default: false }, "event-lags": { type: "boolean", default: false }, from: { type: "string" }, gaps: { type: "string" }, joins: { type: "boolean", default: false }, json: { type: "boolean", default: false }, passes: { type: "boolean", default: false }, to: { type: "string" }, verbose: { type: "boolean", default: false } },
+  options: { "against-holds": { type: "boolean", default: false }, "against-starts": { type: "string" }, all: { type: "boolean", default: false }, choices: { type: "boolean", default: false }, "event-lags": { type: "boolean", default: false }, fates: { type: "boolean", default: false }, from: { type: "string" }, gaps: { type: "string" }, joins: { type: "boolean", default: false }, json: { type: "boolean", default: false }, passes: { type: "boolean", default: false }, to: { type: "string" }, verbose: { type: "boolean", default: false } },
   run: ({ values, args, data, assume, operators, progress }) => {
     const [arg] = args;
     const seconds = (v: string | undefined, name: "from" | "to") => {
@@ -78,6 +85,8 @@ const casts = subcommand({
     if (args.length !== 1 || !arg) throw new Error(`zmdlogs casts takes one fixture file (--from s, --to s, --operator op)`);
     const filter = { ...seconds(values.from, "from"), ...seconds(values.to, "to"), operators };
     const fx = readDevFixture(arg);
+    // The batch-6-mimino report point 4: a cast event that isn't a press shows as a fate with its rule, not as a bias.
+    if (values.fates) return castFatesView(data(), fx, filter);
     if (values.json) return castsJson(data(), fx, { ...filter, rules: values.choices, ...underReadings(assume) });
     // Round 24 (the placement-paths report point 1): the passes and the stops each read.
     if (values.passes) return passesView(data(), fx, { ...filter, ...(Object.keys(assume).length ? { assume } : {}) });
@@ -85,5 +94,36 @@ const casts = subcommand({
     return castsReport(data(), fx, { ...filter, rules: values.choices, joins: values.joins, ...underReadings(assume) });
   },
 });
+
+/** `zmdlogs casts <fixture> --fates`: each logged cast event's fate (loggedCastFates) and the rule behind it. */
+function castFatesView(data: GameData, fx: Parameters<typeof loggedCastFates>[1], f: { readonly from?: number; readonly to?: number; readonly operators: readonly string[] }): string {
+  const s = (ms: number) => (ms / 1000).toFixed(2);
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const short = (skill: string, op: string) => (skill.startsWith(`${op}_`) ? skill.slice(op.length + 1) : skill);
+  const detail = (e: LoggedCastFate) =>
+    e.fate === "placed" && e.cast
+      ? `the cast at ${s(e.cast.start)} s (${s(e.cast.world)} s of world time apart)${e.variant ? `, as ${short(e.variant, e.operator)}` : ""}`
+      : e.fate === "tick"
+        ? `buff ${e.buff ?? "?"}`
+        : e.fate === "move"
+          ? `trigger ${e.move ?? "?"}`
+          : e.swap
+            ? `trigger ${e.swap}`
+            : "";
+  const shown = loggedCastFates(data, fx).filter((e) => (f.from === undefined || e.t >= f.from) && (f.to === undefined || e.t <= f.to) && (!f.operators.length || f.operators.includes(e.operator)));
+  const kind = (e: LoggedCastFate) => (e.swap ? "swap" : e.fate);
+  const lines = shown.map((e) => {
+    const d = detail(e);
+    return `${s(e.t).padStart(7)} s  ${name(e.operator).padEnd(14)} ${short(e.skill, e.operator)}${e.as ? ` (as ${short(e.as, e.operator)}: its slot)` : ""}  ${kind(e).toUpperCase()}: ${LOGGED_CAST_FATE_RULES[kind(e)]}${d ? `; ${d}` : ""}`;
+  });
+  const counts = new Map<string, number>();
+  for (const e of shown) counts.set(kind(e), (counts.get(kind(e)) ?? 0) + 1);
+  return [
+    `${fx.id}: ${shown.length} logged cast event(s), each with its fate (castassembly.ts loggedCastFates; no replay: what the cast assembly makes of the event, the replay's own EVENT lines in \`zmdlogs replay\`)`,
+    ...lines,
+    "",
+    `By fate: ${[...counts].map(([k, n]) => `${k} ${n}`).join(", ") || "none"}`,
+  ].join("\n");
+}
 
 export default casts;

@@ -15,7 +15,7 @@ import type { TimelineContext, TimelineState } from "./state.ts";
 import { DODGE, JUMP } from "./rules.ts";
 import { enemyHpAt, kitSkill, panelAt, timingOf } from "./context.ts";
 import { isStaggered } from "./resources.ts";
-import { enrageModifiers } from "./stagerules.ts";
+import { breakPhaseModifiers, enrageModifiers } from "./stagerules.ts";
 import { actionFrame } from "./timing.ts";
 
 /**
@@ -81,6 +81,8 @@ export function damageOptions(ctx: TimelineContext, st: TimelineState, operator:
       ...statusModifiers(enemy, frame),
       // A boss's enrage shields (EnemyData.enrage) where the scenario casts it: every damage the enemy takes then.
       ...enrageModifiers(ctx, st, frame),
+      // A boss's break phase (EnemyData.breakPhases) where the scenario enters it, to the simulation's Stagger break.
+      ...breakPhaseModifiers(ctx, st, frame),
       // A logged stage fight's damage-taken windows where the scenario gives them (a simulation of the log: unaided.ts).
       ...scenarioFactorModifiers(ctx, frame),
       ...(snapshot ? [...buffs.filter((m) => !zones.has(m.zone)), ...snapshot.filter((m) => zones.has(m.zone))] : buffs),

@@ -18,13 +18,13 @@ export { HitLog, hitAt, hitCount, hitsExact, landedHits, withHits } from "./time
 export { SP, ENERGY, COMBO_WINDOW_FRAMES, TIMELINE_ASSUMPTIONS, DODGE, JUMP, diveFrames, linkValue, priorityOf } from "./timeline/rules.ts";
 export { createContext, critTriggers, simulationCritMode, kitAssumptions, allAssumptions, panelAt, enemyActionsOf, enemyHpAt } from "./timeline/context.ts";
 export type { EnergyGrantOptions } from "./timeline/resources.ts";
-export { setPoise, refillPoise, holdStagger, staggerFrames } from "./timeline/resources.ts";
+export { setPoise, refillPoise, holdStagger, staggerFrames, breakPhasePoise, inBreakPhase } from "./timeline/resources.ts";
 export { breakHold, breakHoldFrames, comboExtraHold, comboOperatorCurveOf, comboOperatorHoldOf, cutAtResets, holdWorld, operatorHeldStops, pathSlowdowns, pauseHold } from "./timeline/clock.ts";
 export { COMBO_CURVE, COMBO_CURVES, curveReadingOf, curveScales, withCurveReading } from "./timeline/curves.ts";
 export { exclusiveUntil, earliestStart, enhancedBasic, lockOnSkill, ownHitsLanded, plannedAction, skillAvailable, startGateWords, unavailableBy, unavailableWords } from "./timeline/timing.ts";
 export { landingDamage, nextRandom, recomputeHit } from "./timeline/landing.ts";
 export { TEAMMATE_OPENING_FRAMES, TEAMMATE_PAUSE_FRAMES, TEAMMATE_START_FRAMES } from "./timeline/teammates.ts";
-export { enrageModifiers, STAGE_CAST_SP_SOURCE, withStageCast } from "./timeline/stagerules.ts";
+export { breakPhaseModifiers, enrageModifiers, STAGE_CAST_SP_SOURCE, withStageCast } from "./timeline/stagerules.ts";
 export { FAR_CAST_DISTANCE, followerShare, reachClass } from "./timeline/reach.ts";
 export { advance, memoised } from "./timeline/advance.ts";
 export { init, apply, applyNow, canStartAt, forceComboWindow, landedTotal, pinAt, pinLanding, replayCast, replayEvent, replayStates, replayWindowCount, simulate, simulateRuns, startsNow, targetDies, totalAt } from "./timeline/drivers.ts";

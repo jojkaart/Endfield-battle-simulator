@@ -19,7 +19,7 @@ import { ELEMENTS } from "../attributes.ts";
 import type { Modifier } from "../effects.ts";
 import { EngineError } from "../errors.ts";
 import type { TimelineContext, TimelineState } from "./state.ts";
-import { gainSp, rebaseCooldowns } from "./resources.ts";
+import { gainSp, inBreakPhase, rebaseCooldowns } from "./resources.ts";
 
 /** Whether the scenario casts the enemy's enrage (an enemy action `enrage`): the calm shield holds from the start then. */
 function castsEnrage(ctx: TimelineContext): boolean {
@@ -60,6 +60,29 @@ export function enrageModifiers(ctx: TimelineContext, st: TimelineState, frame: 
     if (frame < end) times(e.enraged.damageTaken);
   });
   return ELEMENTS.filter((el) => factors[el] !== 1).map((el) => ({ zone: "multiplicative", value: factors[el] - 1, element: el, source: `enrage ${e.skill} ×${Math.round(factors[el] * 1e6) / 1e6}` }));
+}
+
+/** The enemy entering its break phase at a frame (an enemy action `breakPhase`); an enemy without one is an error. */
+export function breakPhaseStart(ctx: TimelineContext, st: TimelineState, frame: number): TimelineState {
+  if (!ctx.enemy.breakPhases?.length) throw new EngineError(`${ctx.enemy.id} has no break phase (EnemyData.breakPhases): an enemy action \`breakPhase\` needs one`);
+  // Already in it: the boss's skill again changes nothing until the break.
+  if (st.breakPhase?.some((p) => p.until === undefined)) return st;
+  return { ...st, breakPhase: [...(st.breakPhase ?? []), { from: frame }] };
+}
+
+/**
+ * The damage-taken factor of a boss's break phase at a frame (EnemyData.breakPhases' damageTaken per element, every
+ * phase its born buff ends at the break: Hard 11's ×0.1 but Ether), as multiplicative modifiers, from an enemy action
+ * `breakPhase` up to the first Stagger break after it (TimelineState.breakPhase): the breaking hit reads the phase (its
+ * damage before its Stagger, as the log's breaking hit: packages/logs stage.ts stageFactorAt), the hits after it at
+ * that frame not. Its Stagger-taken factor is resources.ts breakPhasePoise's. None where the scenario enters none.
+ */
+export function breakPhaseModifiers(ctx: TimelineContext, st: TimelineState, frame: number): Modifier[] {
+  const phases = ctx.enemy.breakPhases;
+  if (!phases?.length || !inBreakPhase(st, frame)) return [];
+  const factors = Object.fromEntries(ELEMENTS.map((el) => [el, 1])) as Record<(typeof ELEMENTS)[number], number>;
+  for (const p of phases) for (const el of ELEMENTS) factors[el] *= p.damageTaken[el];
+  return ELEMENTS.filter((el) => factors[el] !== 1).map((el) => ({ zone: "multiplicative", value: factors[el] - 1, element: el, source: `break phase ${phases.map((p) => p.buff).join(", ")} ×${Math.round(factors[el] * 1e6) / 1e6}` }));
 }
 
 /** The SP grant's source in TimelineState.spGained (the log replay's `replay --sp` view). */

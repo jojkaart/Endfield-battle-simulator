@@ -25,7 +25,7 @@ import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
 import type { CastChoice, LoggedCast } from "./logcasts.ts";
 import { fixtureData } from "./fixturedata.ts";
-import { fixtureRevivals, fixtureStageSp, fixtureStartEnergy, stageDamageFactors } from "./stage.ts";
+import { fixtureRevivals, fixtureStageSp, fixtureStartEnergy, stageBreakPhaseStarts, stageDamageFactors } from "./stage.ts";
 import { loggedEnemyHp, withCastBeforeLog } from "./replayrun.ts";
 import { enemyAwaySpans, engineCheck, killGaps, KILL_EDGE_MS, landingCheckValue, openingAway } from "./enginecheck.ts";
 import { frameOf } from "./castassembly.ts";
@@ -304,7 +304,9 @@ export interface UnaidedGateCount {
  * enemy, the log's length, expected crits (rolled where a crit-triggered effect is in the team: simulationCritMode), teammates' own attacks, the stage's start energy and team SP, the enemy's
  * HP and the stretches it was away as the log shows them (the replay's readings: enemy-hp, enemy-away, kill-gaps,
  * fight-opening), a revival's refill at the log's life's end (stage.ts fixtureRevivals, as a simulation's enemy action),
- * the stage factors the log check reads at each logged hit as damage-taken windows (stage.ts stageDamageFactors).
+ * the stage factors the log check reads at each logged hit as damage-taken windows (stage.ts stageDamageFactors), and a
+ * break phase from its logged start to the simulation's own Stagger break (an enemy action `breakPhase`:
+ * stage.ts stageBreakPhaseStarts; the backlog-after-round-70 point 1).
  */
 export function unaidedScenario(data: GameData, fx: LogFixture, controlled: string | undefined, assume?: Readonly<Record<string, string>>): TimelineScenario {
   data = fixtureData(data, fx);
@@ -324,6 +326,9 @@ export function unaidedScenario(data: GameData, fx: LogFixture, controlled: stri
   // Round 70 (the round-69-census report point 2): the stage factors the log check reads at each logged hit, as the
   // simulation's damage-taken windows (engine situation.ts scenarioFactorModifiers), so landedTotal carries them.
   const factors = stageDamageFactors(fx);
+  // A break phase (Hard 11's ×0.1) from its logged start to the simulation's own Stagger break, not the log's.
+  const phases = stageBreakPhaseStarts(fx);
+  const enemyActions = [...(revivals.length ? [{ kind: "revival" as const, at: revivals.map((r) => frameOf(r.lifeEnd)) }] : []), ...(phases.length ? [{ kind: "breakPhase" as const, at: phases }] : [])];
   const scenario: TimelineScenario = {
     team: fx.team,
     target: { enemy: fx.enemy.id, level: fx.enemy.level },
@@ -333,7 +338,7 @@ export function unaidedScenario(data: GameData, fx: LogFixture, controlled: stri
     ...(controlled ? { controlled } : {}),
     ...(enemyHp?.length ? { enemyHp } : {}),
     ...(enemyAway.length ? { enemyAway } : {}),
-    ...(revivals.length ? { enemyActions: [{ kind: "revival" as const, at: revivals.map((r) => frameOf(r.lifeEnd)) }] } : {}),
+    ...(enemyActions.length ? { enemyActions } : {}),
     ...(sp ? { stageSp: sp } : {}),
     ...(energy ? { startEnergy: energy } : {}),
     ...(factors.length ? { damageFactors: factors } : {}),
