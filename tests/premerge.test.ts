@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { filePassRecords, findPass, GATES, holdKind, locked, missingJournal, namedEstimateMs, preflightProblems, recordPass, REUSED, SHORT_HOLD_MS, slowest, STEPS, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
+import { filePassRecords, findPass, GATES, partialFile, partialPasses, PARTIAL_HOURS, holdKind, locked, missingJournal, namedEstimateMs, preflightProblems, recordPass, REUSED, SHORT_HOLD_MS, slowest, STEPS, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
 import { mainMoved, mainMovedLine, stopForMain } from "../scripts/test-inputs.ts";
 import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, measureMoved, notMeasured, publishStaged, snapshotsCount, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
 
@@ -46,6 +46,18 @@ describe("premerge's file passes", () => {
       { file: "tests/slow/logs-pending-1.test.ts", key: "logcheck:n1", at: 5, worktree: "w" },
       { file: "tests/slow/other.test.ts", key: "k2", at: 5, worktree: "w" },
     ]);
+  });
+});
+
+// Round 71 (the round-70-measure-records report point 2): a killed run's passed files, as the progress reporter noted
+// them, are the next premerge's at the same clean tree.
+describe("premerge's passes of a killed run", () => {
+  it("reads the noted files newer than PARTIAL_HOURS, a cut last line left out", () => {
+    const now = 10 * 3_600_000;
+    const text = [JSON.stringify({ file: "tests/a.test.ts", at: now - 60_000 }), JSON.stringify({ file: "tests/old.test.ts", at: now - (PARTIAL_HOURS + 1) * 3_600_000 }), JSON.stringify({ file: "tests/b.test.ts", at: now }), '{"file": "tests/c.te'].join("\n");
+    expect([...partialPasses(text, now)].sort()).toEqual(["tests/a.test.ts", "tests/b.test.ts"]);
+    expect(partialPasses("", now).size).toBe(0);
+    expect(partialFile("abc123", "test", "/r")).toBe("/r/scratch/premerge-partial/abc123-test.jsonl");
   });
 });
 
