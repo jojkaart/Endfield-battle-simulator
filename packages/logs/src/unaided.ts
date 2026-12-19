@@ -348,7 +348,9 @@ export function unaidedScenario(data: GameData, fx: LogFixture, controlled: stri
   const factors = stageDamageFactors(fx);
   // A break phase (Hard 11's ×0.1) from its logged start to the simulation's own Stagger break, not the log's.
   const phases = stageBreakPhaseStarts(fx);
-  const enemyActions = [...(revivals.length ? [{ kind: "revival" as const, at: revivals.map((r) => frameOf(r.lifeEnd)) }] : []), ...(phases.length ? [{ kind: "breakPhase" as const, at: phases }] : [])];
+  // Both at the log's frames (EnemyActionSpec.logTimed), which no stop of the simulation's holds (the
+  // round-71-versions-casts-leadfiles report point 1: on the enemy's clock the team's stops opened the phase late).
+  const enemyActions = [...(revivals.length ? [{ kind: "revival" as const, at: revivals.map((r) => frameOf(r.lifeEnd)), logTimed: true as const }] : []), ...(phases.length ? [{ kind: "breakPhase" as const, at: phases, logTimed: true as const }] : [])];
   const scenario: TimelineScenario = {
     team: fx.team,
     target: { enemy: fx.enemy.id, level: fx.enemy.level },

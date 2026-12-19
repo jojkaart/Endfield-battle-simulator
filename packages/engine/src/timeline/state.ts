@@ -251,11 +251,12 @@ export function windowBefore(w: TimelineState["comboWindow"][string] | undefined
 /**
  * Enemy actions of one kind: at listed frames, or every `every` frames from
  * `from` (default `every`) to the fight's end. Frames are on the enemy's
- * clock: a time stop or a freeze delays what comes after it. A simulation's
- * way to cast a stage event; the log check's replay puts an event the log
- * times at the log's world frame instead (packages/logs replaysteps.ts
- * ReplayEventStep: round 45, the Si boss's revival as an enemy action fired
- * 10 s late in 3f78, its stretch full of the team's stops).
+ * clock: a time stop or a freeze delays what comes after it; with `logTimed`,
+ * the fight's own frames, which nothing holds. A simulation's way to cast a
+ * stage event; the log check's replay puts an event the log times at the
+ * log's world frame instead (packages/logs replaysteps.ts ReplayEventStep:
+ * round 45, the Si boss's revival as an enemy action fired 10 s late in 3f78,
+ * its stretch full of the team's stops).
  */
 export interface EnemyActionSpec {
   /**
@@ -280,6 +281,13 @@ export interface EnemyActionSpec {
   readonly target?: string;
   /** An attack's damage element (default physical), for "when taking Arts DMG" effects. */
   readonly element?: Element;
+  /**
+   * Its frames are the fight's own, a log's (the unaided simulation of a log: packages/logs unaided.ts
+   * unaidedScenario's revival and break phase), not the enemy's clock: no stop, freeze or hold moves it (its scheduled
+   * item is ScheduledHeader.pinned). The round-71-versions-casts-leadfiles report point 1: on the enemy's clock the
+   * team's stops had opened Hard 11's break phase 0.7–1.9 s after the log's start (8bca 12.71 → 13.40 s).
+   */
+  readonly logTimed?: true;
 }
 
 /** One enemy action still to come. */
@@ -288,6 +296,8 @@ export interface EnemyAction {
   readonly kind: EnemyActionSpec["kind"];
   readonly target: string;
   readonly element: Element;
+  /** EnemyActionSpec.logTimed: at its frame whatever holds the enemy's clock. */
+  readonly logTimed?: true;
 }
 
 /**

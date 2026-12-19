@@ -64,7 +64,8 @@ function initialState(ctx: TimelineContext): TimelineState {
     readyAt: {},
     // The enemy's actions, in frame order (attacks before charges at one frame), on its clock; teammates' own attacks.
     scheduled: [
-      ...enemyActionsOf(ctx.scenario).map((a): PendingEnemyAction => ({ kind: "enemyAction", frame: a.frame, clock: "enemy", act: a.kind, target: a.target, element: a.element })),
+      // A log-timed one (EnemyActionSpec.logTimed) pinned at its frame: no stop, freeze or hold moves it (schedule.ts shiftClock).
+      ...enemyActionsOf(ctx.scenario).map((a): PendingEnemyAction => ({ kind: "enemyAction", frame: a.frame, clock: "enemy", act: a.kind, target: a.target, element: a.element, ...(a.logTimed ? { pinned: true as const } : {}) })),
       ...(ctx.scenario.options.teammateAttacks ? ctx.scenario.team.filter((b) => b.operator !== controlled).map((b) => teammateStart(b.operator, 0)) : []),
     ],
     slowdowns: [],
