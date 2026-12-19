@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-19: Round 71 agent E: versions, log refresh, cast fates, lead-files, break phase](2026-12-19-06-round-71-agent-e-versions-log-refresh-cast-fates-lead-files.md)
 - [2026-12-19: The owner's Si, Mimino, Rossi and Endministrator team](2026-12-19-03-the-owner-s-si-mimino-rossi-and-endministrator-team.md)
 - [2026-12-19: Gilberta at the owner's P2 in the examples](2026-12-19-02-gilberta-at-the-owner-s-p2-in-the-examples.md)
 - [2026-12-19: Round 70: paperwork](2026-12-19-01-round-70-paperwork.md)

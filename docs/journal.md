@@ -4,9 +4,67 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 378 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 379 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-19: Round 71 agent E: versions, log refresh, cast fates, lead-files, break phase
+
+Goal: friction round 71, agent E's seven points (game data versions, the
+log refresh for a new operator, the log's cast-event quirks, lead-files,
+and the simulation's Hard 11 break phase).
+
+What was done:
+
+- An update that keeps the game's version number (the batch-6-mimino
+  report point 2): data/README.md "An update within a patch" says it is a
+  new kept version `<patch>.<n>`, never a pin move; `node
+  scripts/fetch-data.ts --dry-run --pins <rmx>,<555me> [--version <id>]`
+  counts the development and hold-out fixtures a move in place would
+  touch (counts only; fetch-data.ts pinMoveLines).
+- holdout-split `--seed` takes the date CLAUDE.md tells you to pass
+  (point 6): `YYYY-MM-DD` reads as its digits, said so (holdout-split.ts
+  seedOf).
+- The log refresh for a new operator (point 3): `zmdlogs candidates`
+  asks every operator's profile list, kitless ones too, skips a 404 ("no
+  profile list on the site yet"), takes a `--with` operator the site
+  doesn't list from the fights' rosters, counts fights with a kitless
+  operator and ranks kit fights first with a category column
+  (packages/logs candidates.ts candidateCategory).
+- A swap back the log records as a cast event (point 4): castassembly.ts
+  LOGGED_CAST_FATE_RULES names each fate's deciding rule, a `swap` fate
+  its trigger (entityevents.ts entityEventKind), and `zmdlogs casts
+  <fixture> --fates` prints them; docs/design/data.md "Cast events that
+  aren't presses".
+- lead-files' brief lines keep `packages/` (round-70-friction-docs point
+  2: briefFiles), and `--split` takes `~file` (may touch) and prints a
+  "SHARED CLI module" line where two agents may add options to one view
+  (round-70-unaided-variants point 3).
+- A break phase in a simulation (backlog-after-round-70 point 1): an
+  enemy action `breakPhase` opens it at the log's start (stage.ts
+  stageBreakPhaseStarts; stageDamageFactors leaves those windows out),
+  and the simulation's own Stagger break ends it (TimelineState
+  `breakPhase`, its STATE_KEY rule; stagerules.ts breakPhaseStart and
+  breakPhaseModifiers, resources.ts inBreakPhase / breakPhasePoise in
+  dealPoise). The phase's Stagger taken (×1.5) applies in the simulation
+  too.
+
+Decisions: the break phase's Stagger multiplier goes with the damage one,
+since the phase's end now depends on the bar; the phase starts on the
+enemy clock like the revival action, so team stops push it later than
+the log's start (8bca 12.71 → 13.40 s, c627 12.40 → 13.10 s, c6d8
+15.75 → 17.60 s), left as it is.
+
+Results: the unaided simulation of the three Hard 11 fights (`zmdlogs
+unaided 8bca c627 c6d8`, before at d7384bdd's kept runs): −42.1% →
+−77.2%, −63.0% → −84.9%, −43.0% → −75.9%. The simulation never breaks
+the bar (476, 606 and 430 poise left at the last press), so the ×0.1
+lasts to the fight's end: the round-70 number was right only because the
+log's break ended it. Why the simulation deals so little Stagger there
+is the next question (docs/open-problems.md "The unaided simulation of
+the logs"). No log check reads the change; every example plays.
+
+Dead ends: none.
 
 ## 2026-12-19: The owner's Si, Mimino, Rossi and Endministrator team
 
@@ -332,57 +390,3 @@ Done:
 - The round-68-friction-tools report point 3 was already so: b7c6aed spreads HOLDOUT_PATHSPECS in RENUMBER_PATHS.
 
 No engine behaviour changed (buffs.ts: a comment). CLAUDE.md lines: docs/for-the-lead/round-70-f.md.
-
-## 2026-12-09: Round 70 agent D: tests' reach, runstate, the lock
-
-Goal: friction round 70, agent D's six points (11 weighted): the snapshots'
-pending step after a move identity proved, a restart's lost queue place,
-testlock.ts's re-exports, runstate's waits, a throwaway repository's copied
-scripts, and premerge's journal step.
-
-Done:
-
-- **identity proves a move to snapshots:update** (the round-68-tests-reach
-  report point 2). A run over every log under the default readings also
-  hashes each log's snapshot entry (the entry job, part `entry`), so a
-  change only to how an entry is made from the check differs too; after
-  "same" it keeps a proof (snapshots.ts keepIdentityProof: the pending key
-  at --base and at the tree, in the git directory's
-  efsim-identity-proofs.jsonl) unless a file that writes the pending files
-  differs (PENDING_WRITERS; tests/identity.test.ts classes every file of
-  the pending step's closure outside packages/). snapshots:update with no
-  kept run of its key copies the kept run of a proof's base key
-  (provenPending). Checked end to end: `identity --base c22d499 --full`
-  answered "same" and kept a proof naming the main checkout's kept run.
-  Cost: the entry jobs double a side's replays where the answer cache
-  hasn't them (the tree side came from the cache here).
-- **A restart keeps a queued ticket's place** (the round-68-engine report
-  point 1): an earlier boot's ticket leaves its place (`<queue>.pruned/`);
-  the first new ticket of the same worktree, kind and label (a premerge by
-  kind alone: its label names the suites it still runs) within 30 min of
-  the boot takes its arrival. `with-lock --status` and `runstate --rerun`
-  list the places.
-- **testlock.ts re-exports nothing of lockqueue.ts** (the
-  round-68-measure-lock report point 2): ten importers repointed (measure.ts
-  as an import-only commit naming agent C).
-- **runstate wait** (the round-68-friction-tools report point 1, the
-  round-69-team-chains report point 6): doneExit takes each job's success
-  word (DONE_SUCCESS: identity `same`, wait-ref `moved`), a test classes
-  every done-line word the scripts write; a file no process has open
-  (/proc fds) and quiet 5 s is STOPPED at once. lint:changed notes a test
-  file another live worktree adds too (runstate.ts sameNewTests; the
-  round-68-unaided report point 3; lint-changed.ts is E's, one call).
-- **tests/helpers/script-copy.ts copyScriptClosure** (the
-  round-68-tests-reach report point 1): merge.test.ts names journal.ts
-  alone; tests/test-inputs.test.ts (E's file) refuses a hand copy.
-- **premerge's journal check is a gate** (the round-68-unaided report
-  point 2): a failed gate skips the suites and tools, the other gates
-  still run; `--preflight` runs `journal.ts --check`.
-
-Decisions: the proof hashes the entry job's answer rather than adding a
-part to measure-jobs/identity.ts (C's file, and a JOB_FORMATS bump);
-the closure test lives in tests/identity.test.ts because a "packages/"
-literal in tests/snapshot-file.test.ts, which lists a folder, read as an
-unregistered source scan. Not done: split-module's `--drop-reexport`
-(the report's general half) and the main-moved line's "run npm run
-journal" note (test-inputs.ts, E's).
