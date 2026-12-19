@@ -20,8 +20,9 @@ export default command({
   efsim rules <scenario.json> <rules.json|dir> <rules.json|dir>…   Several lists (a folder: its *.rules.json) on
                                           common seeds (default 32 from 1001: --seeds, --first-seed) and both starts
                                           (--also, default the zero-energy companion; "none"), in one batch: per list
-                                          and start the mean (sd), the objective across starts, and the paired change
-                                          ± standard error against the first list, by start and on the objective
+                                          and start the mean (sd), the objective across starts ± its standard
+                                          error, and the paired change ± standard error against the first list,
+                                          by start and on the objective
                 [--priorities]            With one list: it under every combo priority order of the team
                                           (comboPriority; n! rows, the scenario's own first)
                 [--variant <id>=<r>[,…]]  (repeatable; one list or several) every list under each variant's readings
