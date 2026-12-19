@@ -10,6 +10,7 @@ import { formatRuleGear, gearOnRules } from "../gearrules.ts";
 import { logFixtureFiles } from "@efsim/logs";
 import { readRuleList } from "../rules.ts";
 import { readScenario } from "../simulate.ts";
+import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { opt, ROOT, teamOperators, wholeAtLeast } from "./shared.ts";
 
 /**
@@ -44,7 +45,7 @@ export function alsoScenario(also: string | undefined, scenarioFile: string): st
 }
 
 /** A scenario file with its team's gear replaced (efsim gear --out): everything else as it was. */
-function writeGearScenario(from: string, to: string, team: readonly { readonly operator: string; readonly gear: readonly unknown[] }[], rotation?: TimelineScenario["rotation"]): void {
+export function writeGearScenario(from: string, to: string, team: readonly { readonly operator: string; readonly gear: readonly unknown[] }[], rotation?: TimelineScenario["rotation"]): void {
   const doc = JSON.parse(readFileSync(from, "utf8")) as { team: ({ operator: string; gear: unknown[] } | string)[]; rotation: unknown[] };
   if (rotation) doc.rotation = rotation.map((a) => ({ operator: a.operator, skill: a.skill, ...(a.at !== undefined ? { at: a.at / FPS } : {}) }));
   doc.team = doc.team.map((t) => {
@@ -82,6 +83,8 @@ export default command({
                                           one; none: no second start
                 [--assume <id>=<reading>] [--assumptions]  With --rules: as for rules (the chosen gear on fresh seeds
                                           under each other reading)
+                [--player ${PLAYER_NAMES.join("|")}|<profile.json>]  With --rules: the player model (docs/design/rules.md
+                                          "The player model"; default tight, the one --reaction delay for every cue)
 `,
   options: {
     candidates: { type: "string" },
@@ -104,6 +107,7 @@ export default command({
     operator: { type: "string", multiple: true, default: [] },
     assume: { type: "string", multiple: true, default: [] },
     assumptions: { type: "boolean", default: false },
+    player: { type: "string" },
   },
   run: async (ctx) => {
     ctx.need(1);
@@ -114,6 +118,8 @@ export default command({
     if (extra && !Array.isArray(extra.candidates)) throw new Error(`${values.candidates}: a candidates file has "candidates": [{ "operator", "gear", "source" }]`);
     const keep = keptOperators(data(), values.keep, scenario.team.map((b) => b.operator));
     if (values.also !== undefined && !values.rules) throw new Error("--also goes with --rules");
+    if (values.player !== undefined && !values.rules) throw new Error("--player goes with --rules");
+    const player = readPlayer(values.player);
     const also = values.rules ? alsoScenario(values.also, args[0] as string) : undefined;
     const minCount = whole(values["min-count"], "min-count", 1);
     const top = whole(values.top, "top", 0);
@@ -131,6 +137,7 @@ export default command({
         keep,
         ...(also ? { also: { scenario: underAssume(readScenario(also), assume), label: also } } : {}),
         assumptions: values.assumptions,
+        ...(player ? { player } : {}),
         ...opt("seconds", seconds),
         ...opt("reaction", reaction),
         ...opt("seeds", whole(values.seeds, "seeds", 2)),

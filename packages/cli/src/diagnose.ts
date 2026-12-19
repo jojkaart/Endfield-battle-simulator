@@ -22,6 +22,7 @@ import {
   type GameData,
   type GearData,
   type OperatorDiagnosis,
+  type PlayerProfile,
   type PolicyDiagnosis,
   type RuleList,
   stepsOf,
@@ -32,6 +33,7 @@ import { num, pct, table } from "./format.ts";
 import { defaultWorkers, runRulesJobs, type RulesJob, type RulesResult } from "./rulespool.ts";
 import { codeProvenance } from "./provenance.ts";
 import { alternatives, underAssume } from "./assume.ts";
+import { playerWords } from "./player.ts";
 
 // --- Probes: one gear stat line of a typical size ---------------------------------------------------------
 
@@ -117,6 +119,8 @@ export function wearing(scenario: Omit<TimelineScenario, "rotation">, operator: 
 export interface PlaySettings {
   readonly seconds: number;
   readonly reaction: number;
+  /** The player profile (engine policyplayer.ts; absent: `tight`, the one uniform delay at `reaction`). */
+  readonly player?: PlayerProfile;
   readonly workers: number;
   /** The battle's crit mode: the scenario's, or `distribution` when a crit-triggered effect is in the team (crits that change what follows are rolled, seeded with the delays' seed). */
   readonly crit: TimelineScenario["options"]["crit"];
@@ -127,7 +131,7 @@ export function seedJobs(scenario: Omit<TimelineScenario, "rotation">, list: Rul
   return Array.from({ length: seeds }, (_, i) => ({
     scenario: { ...scenario, durationFrames: framesOf(s.seconds), options: { ...scenario.options, crit: s.crit, seed: first + i } },
     list,
-    options: { reactionSeconds: s.reaction, seed: first + i },
+    options: { reactionSeconds: s.reaction, seed: first + i, ...(s.player ? { player: s.player } : {}) },
     ...extra,
   }));
 }
@@ -184,6 +188,8 @@ export interface Diagnosed {
 export interface DiagnoseOptions {
   readonly seconds?: number;
   readonly reaction?: number;
+  /** The player profile (PlaySettings.player; absent: `tight`). */
+  readonly player?: PlayerProfile;
   /** Seeds of the diagnosis (default 5). */
   readonly seeds?: number;
   /** Seeds of each marginal value (default 4; common with the diagnosis' first ones); 0: none. */
@@ -201,11 +207,11 @@ export interface DiagnoseOptions {
 export const DIAGNOSE_SECONDS = 300;
 
 /** The play settings for a scenario (crit mode by its crit triggers). */
-export function playSettings(data: GameData, scenario: Omit<TimelineScenario, "rotation">, o: { readonly seconds?: number; readonly reaction?: number; readonly workers?: number }): { settings: PlaySettings; critNote?: string } {
+export function playSettings(data: GameData, scenario: Omit<TimelineScenario, "rotation">, o: { readonly seconds?: number; readonly reaction?: number; readonly workers?: number; readonly player?: PlayerProfile | undefined }): { settings: PlaySettings; critNote?: string } {
   const crit = distributionCritMode(data, scenario);
   const triggers = crit === "distribution" ? critTriggers(data, scenario) : [];
   return {
-    settings: { seconds: o.seconds ?? DIAGNOSE_SECONDS, reaction: o.reaction ?? POLICY_REACTION_SECONDS, workers: o.workers ?? defaultWorkers(), crit },
+    settings: { seconds: o.seconds ?? DIAGNOSE_SECONDS, reaction: o.reaction ?? POLICY_REACTION_SECONDS, workers: o.workers ?? defaultWorkers(), crit, ...(o.player ? { player: o.player } : {}) },
     ...(triggers.length ? { critNote: `crit-triggered effects in the team (${triggers.join(", ")}): the crits they read are rolled (seeded with the delays' seed), so the crit spread mixes into the delays' and differences are less common` } : {}),
   };
 }
@@ -371,7 +377,7 @@ export function formatDiagnosis(data: GameData, d: Diagnosed, title: string): st
   const s = d.distribution;
   const lines = [
     title,
-    `${d.code}; ${d.settings.seconds} s fight, reaction ${d.settings.reaction} s ± 50%, ${s.runs} seeds (common random numbers: each rule's k-th cue onset draws the same delay in every run), crits ${d.settings.crit === "distribution" ? "rolled where an effect reads them, else expected" : "expected, their spread from each hit's chance"}; ${d.runs} runs in ${d.secondsTaken.toFixed(0)} s.`,
+    `${d.code}; ${d.settings.seconds} s fight, ${d.settings.player ? playerWords(d.settings.player) : `reaction ${d.settings.reaction} s ± 50%`}, ${s.runs} seeds (common random numbers: each rule's k-th cue onset draws the same delay in every run), crits ${d.settings.crit === "distribution" ? "rolled where an effect reads them, else expected" : "expected, their spread from each hit's chance"}; ${d.runs} runs in ${d.secondsTaken.toFixed(0)} s.`,
     ...(d.critNote ? [`Note: ${d.critNote}.`] : []),
     "",
     `Sustained DPS: ${n0(s.mean)} (sd ${n0(s.sd)}: reaction delays ${n0(s.sdDelays)}, crits ${n0(s.sdCrits)}; 5–95% ${n0(s.p5)}–${n0(s.p95)})`,

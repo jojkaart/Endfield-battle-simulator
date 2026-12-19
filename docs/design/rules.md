@@ -1120,3 +1120,154 @@ reading (noise; the +3% of the hand-made comparison before the driver's
 fixes no longer holds) and +2.84% ± 0.62 under test 109's alternative
 (a gain), so the verdict is "unclear" there: test 109 decides it. The
 whole command took 160 s on one worker under load.
+
+### The player model (round 71, 2026-12-19)
+
+The owner: the search "won't assume perfect adherence to an ideal
+rotation. Instead it should simulate the random variations from a casual
+player in reaction times and in how long it takes to notice the
+condition is fulfilled to do battle skills and so on." Until round 71
+every rule's delay from its cue's onset was 0.3 s ± 50% (uniform), the
+same for every cue. A **player profile** (engine planning/policyplayer.ts,
+PolicyOptions.player) gives each **cue class** (what the player must
+notice) its own delay: a lognormal body (median, sigma) and a share of
+onsets missed at first, whose delay is a slower lognormal (the heavy
+tail), capped at 15 s. The delay is drawn from the same uniform draw per
+rule onset as before (common random numbers, `policyDelay`) through the
+class's quantile function, monotone in the draw. Commands take
+`--player tight|logs|casual|<profile.json>`; `efsim player [<rules.json>…]`
+prints the profiles and each list's rules by class.
+
+- **`tight`** is no profile: the old uniform delay (`--reaction`, default
+  0.3 s ± 50%), every cue alike. It stays every command's default, so the
+  examples, the tests and team-ab keep their numbers; a report names the
+  profile only when one is set (`gear --rules`, `diagnose`'s header and
+  `gear-loop` always).
+- **`logs`**: the development logs' players, calibrated below.
+- **`casual`**: slower on top of `logs`, from the owner's own account of
+  what they watch (below). A profile file may extend either
+  (`{"extends": "casual", "delays": {"gauge": {"median": 1.2}}}`), so the
+  owner's profile tightens as they learn (the SP gauge and the enemy's
+  status icons first, by their own account).
+
+**Classes** (PLAYER_CUE_CLASSES; the owner's description of the HUD,
+2026-12-19):
+
+| Class | Cue kinds | What the player sees (the owner) |
+|---|---|---|
+| icon | `combo` | "the icon telling the player the combo is available pops right into where players are usually looking at": the fastest cue |
+| ultimate | `ultimate`, `ultimates` | an ultimate's icon lighting up (rank 4, a corner of the screen) |
+| gauge | `sp`, `stacks`, `buff` | "SP gauge is a permanently visible gauge a bit below that point": quick once learned, "I'm still working on it". A visible buff (visibleBuffs: each has a sign besides its buff icon) reads as the gauge does: Si's battle-skill button showing Initial Stroke while Artful Intent is up is "comparable to the SP bar"; the buff icons themselves are "very small circle shaped icons … difficult to determine what buffs they are" and no rule reads one |
+| corner | `comboCooldown`, `energy` | "Combo delays are much smaller progress bars on the bottom left corner … requires moving my eyes away from the battle … Often results in missed dodges if I do it. So, I tend to not look": mostly not watched (long delays, many misses) |
+| stagger | `staggered`, `stagger` | the enemy's Stagger bar and its Staggered state |
+| status | `infliction`, `status`, `vulnerable`, `statusLevel` | "vulnerable and infliction status can be seen as icons on the enemy … easy to see whenever you want, but I'm still getting used to paying attention to those too … I learned to just count in my head": a moderate delay with misses |
+| mental | `finalStrikes` | a count kept in mind |
+| timer | `since` | "timers are pretty much impossible to do in my head": a wait timed in the head, misjudged both ways |
+
+A rule's class is the slowest (by the profile's mean delay) of its
+leaves that come true (not under a `not`: a `not` is a guard the player
+keeps in mind), else of its negated leaves (an absence noticed: a buff's
+end, Si's "Artful Intent isn't up" is her button, the gauge's class). A
+rule's set condition isn't counted (a phase the player is already in). A
+timer leaf (`since`, not negated) is apart: the player's "7 s" is
+7 s × (1 + timerError × z), z standard normal clipped at ±2, drawn per
+onset from its own stream, so the press comes early as often as late:
+the driver reads the timer from its earliest perceived end
+(`earliestTimers`) and the rule's delay waits for the drawn end
+(drawDelay). A `not since` guard keeps its exact seconds (not modelled).
+Reports flag the hard classes a list reads (corner, timer: `efsim player`,
+gear-loop's report), since dodging isn't modelled and the owner's cost of
+looking at a corner bar (a missed dodge) isn't counted: prefer a list
+without them at the same damage.
+
+**Not modelled.** An enemy-status count read a step early (a miscount
+that presses before the stacks are there: only late presses and misses
+are); a visible buff's other signs (Si's pulled-out Inksoul shows her
+Artful Intent in the world, the owner: "easiest to determine from the
+inksoul", an easier cue bought with Initial Stroke's SP; the profile
+classes her buff cues as the gauge's either way, so a list pressing
+Initial Stroke isn't rewarded for it, and the tactical help of the Inksoul
+against a moving enemy isn't either: no enemy moves, so a delayed effect
+always lands; the owner, 2026-12-19: the Inksoul "can help ensure they
+hit too", Gilberta's battle skill "feels unreliable as enemies that are
+not affected by the crowd control feature, often move out of its range
+before it applies the infliction"); the opener (planned,
+no delay, as before); the `shows` filter of a press (the button the
+player presses is in view: no delay).
+
+**The logs' calibration** (scripts/probes/player/reaction-delays.ts; its
+README line; `--from <rows.jsonl>` re-prints without replaying). For each
+logged press of a battle skill, combo, ultimate or finisher in each
+development log's replay (the log check's own run), the probe walks back
+from the press while engine `startsNow` still holds the skill (steps of 6
+frames, up to 20 s, then refined frame by frame): the delay is the press
+less the first frame of that run, and the gate that held the frame before
+it names the cue (window shut → icon; the ultimate's energy → ultimate;
+team SP → gauge; the Stagger bar for a finisher → stagger; a kit
+condition, `unavailableBy` → condition; the cast lock of the operator's
+previous action → lock, not a cue). Presses the replay forced (the check
+opened their window or topped up their resource: delay 0) and runs reaching
+the 20 s look-back (censored) are left out of the fits. Over 103 logs,
+3781 presses (2026-12-19, main d7384bdd's code):
+
+| Gate | n | p10 | p25 | p50 | p75 | p90 | > 5 s | fit: median, sigma, miss (median, sigma) |
+|---|---|---|---|---|---|---|---|---|
+| icon (combo window) | 1039 | 0.30 | 0.47 | 0.87 | 1.52 | 3.17 | 4% | 0.87, 0.87, 2% (6.4, 0.27) |
+| ultimate (energy) | 177 | 0.29 | 0.70 | 1.87 | 3.93 | 7.37 | 19% | 1.87, 1.28, 0% |
+| gauge (SP) | 53 | 0.31 | 0.87 | 2.00 | 6.30 | 10.51 | 38% | 2.00, 1.47, 11% (8.4, 0.36) |
+| stagger (finisher) | 38 | 0.28 | 0.54 | 0.98 | 1.63 | 1.85 | 0% | 0.98, 0.81, 0% |
+| condition (kit) | 36 | 0.63 | 0.79 | 1.90 | 3.01 | 4.63 | 11% | 1.90, 0.99, 0% |
+| lock (not a cue) | 1780 | 0.20 | 0.40 | 0.97 | 2.27 | 5.30 | 11% | |
+| forced / censored | 457 / 199 | | | | | | | left out |
+
+The fit (the probe's `summarise`): the body's median is the delays' p50
+and its sigma ln(p75 / p25) / 1.349; the miss share is the share past 5 s
+beyond what that lognormal puts there, the misses' lognormal the median
+and log sd of the delays past 5 s. The profile's delay is that mixture's
+quantile at the draw (policyplayer.ts cueDelaySeconds): `logs`' icon
+class gives a median 0.89 s and a 90th percentile 2.93 s against the
+logs' 0.87 and 3.17. The controlled operator's combos are a little faster
+(p50 0.83 s, > 5 s 1%) than a teammate's (0.87 s, 5%); the `logs` profile
+takes all presses. Caveats: the ultimate and gauge classes are upper
+bounds (a player saving an ultimate or SP for a moment of their own reads
+as a slow press; the gauge's 38% past 5 s is mostly that), and the
+engine's own timing error (a window or a cost the replay reaches early)
+reads as delay too. Classes no log isolates take an analogy: status and
+mental the condition presses' fit (a kit condition is mostly a status or
+a buff), corner the gauge's body with a fifth of the onsets missed (the
+owner: "I tend to not look"), timer the icon's reaction once the counted
+time has run, with a 15% timing sd.
+
+Every profile's numbers (`efsim player --player <name>` prints median,
+mean, 90th and 99th percentiles and the miss share per class):
+
+| Class | logs median / mean / miss | casual median / mean / miss |
+|---|---|---|
+| icon | 0.89 / 1.38 s / 2% | 1.21 / 1.94 s / 4% |
+| ultimate | 1.87 / 3.47 s / 0% | 2.61 / 4.49 s / 5% |
+| gauge | 2.51 / 4.52 s / 11% | 3.58 / 5.44 s / 15% |
+| corner | 2.74 / 4.19 s / 20% | 5.04 / 6.13 s / 35% |
+| stagger | 0.98 / 1.36 s / 0% | 1.34 / 2.03 s / 3% |
+| status | 1.95 / 3.08 s / 2% | 2.79 / 4.24 s / 8% |
+| mental | 2.03 / 3.28 s / 5% | 2.97 / 4.46 s / 12% |
+| timer | 0.89 / 1.38 s / 2%, sd 15% | 1.21 / 1.94 s / 4%, sd 35% |
+
+**`casual` is judgement, not measurement**: no log records a casual
+player (uploaders who export their fights are likely better than
+average). On top of `logs`, every body median about ×1.3; the misses
+raised where the owner says they don't look (the SP gauge 11 → 15%, the
+corner bars 20 → 35%) or count in their head (enemy statuses 2 → 8%, a
+mental count 5 → 12%); the icon and Stagger cues stay the quickest (the
+icon "pops right into where players are usually looking at"); a timer's
+sd 35% of its length ("pretty much impossible to do in my head"). A
+profile file changes any of it.
+
+**The example lists by class** (`efsim player examples/*.rules.json
+--player casual`): the Si–Mimino–Rossi–Endministrator list is ultimates
+(rules 1–4), icons (5–8) and gauges (9–11, SP and Si's button), no hard
+cue (round 71 agent F dropped rule 6's 7 s timer after Rossi's ultimate). The
+Typhoeus–Kay list reads gauges (Typhoeus's hovering is shown), icons,
+Stagger and one corner bar (rule 6, Arcane's ultimate gauge below half);
+the Typhoeus–Perlica list the same corner bar (rule 8) and two enemy
+statuses; Estella's list two enemy-status rules (Heat at 4 stacks); Ink
+Melt none hard.

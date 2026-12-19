@@ -1,0 +1,103 @@
+// The rule driver's player model (round 71; engine policyplayer.ts, CLI player.ts; docs/design/rules.md "The player
+// model"): the delays by cue class, the classes a rule's cue reads, the timers' error, the profiles the commands take,
+// and a profile run stepping by events as by frames.
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { loadGameData } from "@efsim/data";
+import { cueClassOf, cueDelaySeconds, earliestTimers, normalCdf, normalQuantile, perceivedSeconds, playRules, PLAYER_PROFILES, resolveRuleList, rulesFight, timerLeaves, TIMER_CLIP, withSeconds, type PlayerProfile, type RuleList } from "@efsim/engine";
+import { readScenario } from "@efsim/cli";
+import { hardCueLines, listClasses, readPlayer } from "../packages/cli/src/player.ts";
+
+const data = loadGameData();
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const casual = PLAYER_PROFILES["casual"] as PlayerProfile;
+const SI = "chr_0036_jsspsi";
+const ROSSI = "chr_0028_wulfa";
+
+/** A fixed list of the Si team's shapes (never the example's, which the searches keep improving). */
+const LIST: RuleList = {
+  opener: [{ operator: SI, cast: "battle" }],
+  rules: [
+    { when: { ultimate: SI }, do: { operator: SI, cast: "ultimate" } },
+    { when: { all: [{ combo: ROSSI }, { since: { operator: ROSSI, cast: "ultimate", atLeast: 7 } }] }, do: { operator: ROSSI, cast: "combo" } },
+    { when: { sp: { atLeast: 100 } }, do: { operator: ROSSI, cast: "battle" } },
+    { when: { not: { buff: { operator: SI, buff: "artful_intent" } } }, do: { operator: SI, cast: "battle" } },
+    { when: { comboCooldown: SI }, do: { operator: SI, cast: "combo" } },
+    { when: { all: [{ vulnerable: { atLeast: 2 } }, { combo: SI }] }, do: { operator: SI, cast: "combo" } },
+  ],
+};
+
+describe("delays by cue class", () => {
+  it("the normal quantile and each class's quantile function", () => {
+    expect(normalQuantile(0.975)).toBeCloseTo(1.959964, 5);
+    expect(normalQuantile(0.5)).toBeCloseTo(0, 9);
+    for (const p of Object.values(PLAYER_PROFILES))
+      for (const [cls, d] of Object.entries(p.delays)) {
+        const c = cls as keyof PlayerProfile["delays"];
+        // The mixture's quantile: its distribution function at the delay is the draw; monotone over the whole draw;
+        // capped; without misses, the body's own median at 0.5.
+        const lnCdf = (x: number, m: number, s: number) => normalCdf(Math.log(x / m) / s);
+        const cdf = (x: number) => (1 - d.miss) * lnCdf(x, d.median, d.sigma) + (d.miss > 0 ? d.miss * lnCdf(x, d.missMedian, d.missSigma) : 0);
+        for (const u of [0.1, 0.5, 0.9]) {
+          const x = cueDelaySeconds(p, c, u);
+          if (x < p.maxSeconds) expect(cdf(x)).toBeCloseTo(u, 5);
+        }
+        if (d.miss === 0) expect(cueDelaySeconds(p, c, 0.5)).toBeCloseTo(d.median, 6);
+        const all = Array.from({ length: 200 }, (_, i) => cueDelaySeconds(p, c, (i + 0.5) / 200));
+        expect(all.every((x, i) => i === 0 || x >= (all[i - 1] as number))).toBe(true);
+        expect(cueDelaySeconds(p, c, 0.999999)).toBeLessThanOrEqual(p.maxSeconds);
+      }
+  });
+
+  it("a rule's class: the slowest of the leaves that come true, a negated buff the gauge's, a timer apart", () => {
+    expect(listClasses(casual, LIST).map((r) => r.cls)).toEqual(["ultimate", "icon", "gauge", "gauge", "corner", "status"]);
+    expect(cueClassOf(casual, { since: { operator: ROSSI, cast: "ultimate", atLeast: 7 } })).toBe("timer");
+    expect(timerLeaves(LIST.rules[1]?.when ?? { combo: SI })).toEqual([{ key: `${ROSSI}:ultimate`, seconds: 7 }]);
+    expect(hardCueLines(casual, LIST)).toEqual(["rule 5 reads a corner bar (a combo's cooldown or a partial gauge: mostly not watched)", "rule 2 reads a timer kept in the head (misjudged both ways)"]);
+  });
+
+  it("a timer starts at its earliest perceived end and is read both ways around its seconds", () => {
+    const early = earliestTimers(LIST, casual).rules[1]?.when as { all: [unknown, { since: { atLeast: number } }] };
+    expect(early.all[1].since.atLeast).toBeCloseTo(7 * (1 - TIMER_CLIP * casual.timerError), 9);
+    expect(perceivedSeconds(casual, 7, 0.5)).toBeCloseTo(7, 9);
+    expect(perceivedSeconds(casual, 7, 0.1)).toBeLessThan(7);
+    expect(perceivedSeconds(casual, 7, 0.9)).toBeGreaterThan(7);
+    expect(perceivedSeconds(casual, 7, 1e-12)).toBeCloseTo(7 * (1 - TIMER_CLIP * casual.timerError), 9);
+    // No timer error: the list as it was.
+    expect(earliestTimers(LIST, { ...casual, timerError: 0 })).toBe(LIST);
+  });
+});
+
+describe("profiles", () => {
+  it("--player: tight is no profile, a name the engine's, a file whole or extending one; bad numbers refused", () => {
+    expect(readPlayer(undefined)).toBeUndefined();
+    expect(readPlayer("tight")).toBeUndefined();
+    expect(readPlayer("casual")).toBe(casual);
+    const dir = mkdtempSync(join(tmpdir(), "efsim-player-"));
+    const file = join(dir, "me.json");
+    writeFileSync(file, JSON.stringify({ extends: "casual", name: "me", delays: { gauge: { median: 1 } } }));
+    const me = readPlayer(file) as PlayerProfile;
+    expect(me.name).toBe("me");
+    expect(me.delays.gauge).toEqual({ ...casual.delays.gauge, median: 1 });
+    expect(me.delays.icon).toEqual(casual.delays.icon);
+    writeFileSync(file, JSON.stringify({ extends: "casual", delays: { gauge: { miss: 1.5 } } }));
+    expect(() => readPlayer(file)).toThrow(/miss 0–1/);
+    expect(() => readPlayer("sloppy")).toThrow(/tight, logs, casual or a profile file/);
+  });
+});
+
+describe("a profile run", () => {
+  const sc = readScenario(join(ROOT, "examples/si-mimino-rossi-endmin.scenario.json"));
+  const list = resolveRuleList(data, sc.team.map((b) => b.operator), LIST);
+  const fight = withSeconds(rulesFight(sc), 40);
+  it("steps by events as by frames, and plays slower than tight", () => {
+    const a = playRules(data, fight, list, { seed: 3, player: casual });
+    const b = playRules(data, fight, list, { seed: 3, player: casual, stepping: "frames" });
+    expect(b.rotation).toEqual(a.rotation);
+    const t = playRules(data, fight, list, { seed: 3 });
+    expect(JSON.stringify(t.rotation)).not.toBe(JSON.stringify(a.rotation));
+  });
+});

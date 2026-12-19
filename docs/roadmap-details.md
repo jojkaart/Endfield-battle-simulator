@@ -211,6 +211,18 @@ aff7's 67 team-wide mismatches the enemy's own ATK buff (fixed by the Builds rou
 
 ## Gear
 
+**The gear loop (round 71, 2026-12-19):** `efsim gear-loop` (gear
+ascent and guided re-search in turn until they settle, docs/design/gear.md
+"The gear loop") under a player profile (`tight`, `logs`, `casual`, a
+file; docs/design/rules.md "The player model"). Run on the owner's two
+teams under `casual` (their pages). Next: `rules --guided --player` on
+the command line (rules.ts); a profile file of the owner's own as they
+learn the SP gauge and the enemy's status icons; dodging and an enemy
+that moves, so a cue that costs a look (a corner bar) and Initial
+Stroke's Inksoul (its visibility, delayed effects that land) are
+counted; enemy-status miscounts that press early; the Typhoeus–Perlica,
+Estella and Ink Melt teams under `casual`.
+
 **Gear (2026-11-15, `efsim gear` done for all three teams):** the
 search is chaotic: a small build change sends the beam to other
 rotations (the owner's team with Estella's +0.7% loadout: −15% / −9% by

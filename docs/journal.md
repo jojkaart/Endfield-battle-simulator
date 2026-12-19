@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 385 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 386 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -37,6 +37,60 @@ report point 1 has the next step.
 
 Final snapshots:update: "No log's verdicts moved", every group unchanged, no file changed (it ran the pending logs'
 step, since no kept run covered main's inputs at 6afd70ca: 4 files, 322 tests).
+
+## 2026-12-19: The player model and the gear loop
+
+**Goal** (round 71 agent G, the owner's request of 2026-12-19): an
+iterative gear optimiser that re-searches the rotation with the new gear
+until gear and list settle, played by a simulated casual player (reaction
+and noticing delays) rather than a perfect one.
+
+**Done.**
+
+- **Player profiles** (engine planning/policyplayer.ts, PolicyOptions.player;
+  policy.ts's delay draw reads it, one function, agent D's file): each
+  cue class (icon, ultimate, gauge, corner, stagger, status, mental,
+  timer) a lognormal body plus a share missed at first with a slower
+  lognormal, the mixture's quantile at the rule onset's common random
+  draw (monotone, so lists and loadouts stay paired); a `since` timer
+  perceived with a symmetric error. `tight` (no profile, the old 0.3 s ±
+  50%) stays every command's default: no example, test or team-ab number
+  moves. `--player tight|logs|casual|<profile.json>` on `gear --rules`,
+  `diagnose`, guided search (GuidedOptions.player) and `gear-loop`;
+  `efsim player` prints the profiles and a list's rules by class.
+- **Calibration** (scripts/probes/player/reaction-delays.ts, 103
+  development logs, 3781 presses): per logged press, the first frame of
+  the run the engine's startsNow allowed it; icon p50 0.87 s (n 1039),
+  ultimate 1.87 s (177), SP-gated battle skill 2.00 s (53, 38% past 5 s:
+  holds), finisher after a break 0.98 s (38). `logs` is that fit;
+  `casual` is judgement on top (medians ×1.3, misses where the owner
+  says they don't look), from the owner's account of the HUD
+  (docs/design/rules.md "The player model": the table, the cue classes
+  with their words, the example lists by class).
+- **Candidates per slot** (gearrules.ts slotPicks, set screens split
+  into own and team gain) and **`efsim gear-loop`** (gearloop.ts):
+  gear ascent → guided re-search (kept only when verified on fresh
+  seeds) → repeat until settled or a cycle; final comparison and
+  runner-ups on seeds from 3001; one clear best or the tied set.
+- **Results** (casual): Si–Mimino–Rossi–Endministrator, placeholder gear
+  → MI Security on Si, Eternal Xiranite on Mimino, Type 50 Yinglung on
+  the Endministrator, list unchanged: +12.36% ± 1.34, five tied
+  runner-ups (3 rounds, 19 min). Typhoeus–Kay: the round-61 gear
+  advice again, plus a last rule "Arcane's battle skill at 200 SP":
+  +12.90% ± 1.01 (2 rounds, 20 min). Pages: docs/teams/.
+
+**Decisions.** The calibration's delay is measured from the engine's
+earliest start, so engine timing errors and deliberate holds count as
+delay: the ultimate and gauge classes are upper bounds, said in the doc.
+A visible buff (each has a button or world sign) is the gauge's class,
+the owner's "comparable to the SP bar". The loop's outputs are refused
+inside examples/.
+
+**Not done / open.** Dodging and an enemy that moves (the owner's
+Inksoul and Gilberta remarks) aren't modelled, so a corner-bar cue costs
+nothing but its delay and Initial Stroke has no damage case; enemy-status
+miscounts that press early aren't modelled; `rules --guided` itself
+takes no `--player` (rules.ts is agent D's; gear-loop passes it).
 
 ## 2026-12-19: Round 71 F: Rossi's combo during her ultimate
 
@@ -428,29 +482,3 @@ and 36 (one combo cooldown bar per operator: Typhoeus's two combos share it), bo
 note in docs/roadmap-details.md (6-stars P0 but Gilberta P2) and a potentials note in docs/in-game-tests.md: a test
 needing another 6-star above P0 isn't asked of the owner. None of the four rules teams has Gilberta, so team-ab's
 numbers don't move.
-
-## 2026-12-19: Round 70: paperwork
-
-Goal: friction round 70's paperwork (docs/friction/README.md step 5), on main after every branch merged (49ecc9f4),
-plus in-game test 132.
-
-Done:
-- Outcomes of the ten processed reports (round 68's six, round 69's four), drafted by `friction.ts outcomes --agents`
-  and appended by `outcomes --apply`, its first use: 47 points, 40 done, 6 done but a part, 1 already so (the
-  round-68-friction-tools point 3, D's b7c6aed8 before the base). Three of the parts are in their agents' own round-70
-  reports (A's points 5 and 6, C's point 5), three in the new backlog,
-  docs/friction/2026-12-19-backlog-after-round-70.md (3 points, 5 weighted): the Hard 11 break phase's end in a
-  simulation, the unaided view's per-skill line by failed part, and one record for the two unaided comparisons.
-- The summary, docs/friction-done/2026-12-19-round-70.md; the reports and the old backlog moved; the roadmap's
-  friction line.
-- In-game test 132 (Liino as a teammate) decided by the logs: B's b7357e39 showed her excess steps were the forced
-  run's missing pre-fight stance (free time 599 → 185 s, the model's steps +334% → −46% of her 50 logged); she does
-  attack on her own, and what is left is a pace question `teammate-steps.ts --log-timing` answers. Out of the queue;
-  open-problems' teammates item says so.
-
-Decisions: B's "measure half of `--against`" was done by C, but as a second pairing (measuredrecords.ts
-compareUnaided beside B's unaidedab.ts unaidedAb, whose comment says the view reads the same record and it doesn't):
-carried as backlog point 3 rather than closed. A's, C's and F's carried items are in their own reports, so the
-backlog only names them.
-
-Final snapshots:update: "No log's verdicts moved", every group unchanged, no file changed (docs only).

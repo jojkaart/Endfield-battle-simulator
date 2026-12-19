@@ -63,3 +63,84 @@ from loadouts players actually run:
   than the old rotation replayed with it: the search is chaotic, a small
   change in the team sends the beam elsewhere, so keep the better of the
   two).
+
+## Candidates per slot from the whole game (round 71)
+
+`efsim gear --rules` (packages/cli/src/gearrules.ts; docs/design/rules.md
+"Diagnosis, marginal values, gear on rules") proposes each operator's
+candidates from the game's T4 pieces, not only the logs' loadouts:
+
+- **Per slot** (armour, gloves, two kit slots; a kit piece may repeat):
+  every T4 piece scored by its lines' worth to the team on this operator,
+  each line linear in its size against the diagnosis' marginal value of
+  that stat (`pieceWorth`); the report lists each slot's best three
+  (`slotPicks`; a piece is played only inside a loadout below).
+- **Sets**: each set with T4 pieces gets its best three-or-four-piece
+  build by the lines (`setProposals`), all screened by play against the
+  scenario's loadout on the screen's seeds (2). The played gain is split
+  into the wearer's own damage and the teammates' (each over the team's
+  whole-fight damage, `SetScreen`), so a set that buffs the team (Type 50
+  Yinglung, Eternal Xiranite) shows on the teammates' side, and the set
+  effect's estimate is the played gain less what the lines predict. The
+  best two builds per operator go on to the ascent.
+- **Swaps**: one piece for another of its part that keeps every active
+  set, ranked by the lines' predicted worth (the best four a pass).
+- **The logs' loadouts** and a candidates file's (`gearCandidates`).
+
+Every candidate is then played (full artifice, both starts' veto, a change
+kept only beyond twice its standard error, the chosen gear checked on
+fresh seeds), under the chosen player profile (`--player`).
+
+## The gear loop (round 71)
+
+`efsim gear-loop <scenario> <rules.json>` (packages/cli/src/gearloop.ts;
+the owner, 2026-12-19: "iteratively optimizes the gear, does another
+rotation search with the new gear and repeats until it settles on either
+a clearly best set or a stable set of best gear", played as a casual
+player would): under one player profile (default `casual`,
+docs/design/rules.md "The player model"), each round
+
+1. the gear on the current list (`gearOnRules`, above: 6 seeds, 2 passes,
+   the zero-energy start's veto);
+2. the list re-searched with that gear (`guidedSearch`: 3 rounds, 16
+   candidates, 24 confirm seeds; kept only when confirmed on 32 seeds
+   from 2001, both starts' mean);
+
+until a round changes neither (`settled`), comes back to an earlier
+round's gear and list (`cycle`), or the round limit (3). Then, on seeds
+from 3001 that no choice was made on, both starts' mean per seed: the
+final setup against the start (the scenario's gear and the given list),
+and each operator's runner-ups of the last ascent (those not worse beyond
+their noise there, two each) against the chosen loadout: a runner-up
+within twice its standard error is **tied**, and the report says one
+clear best or the set of tied loadouts. It also prints the last round's
+shortlists, the final list against the given one, and the cues the list
+reads that the profile's player watches badly (a corner bar, a timer).
+`--out` writes the final list, `--gear-out` the scenario with the chosen
+gear, both refused inside examples/ (advice, never an example).
+
+Cost: each round is a gear ascent (about 1,000–1,500 runs) and a guided
+search (about 1,500), the end 32 seeds × 2 starts per setup; a run of a
+300 s fight is 0.2–1 s. Run it under `node scripts/with-lock.ts
+--workers <n>` in background mode. Measured (2026-12-19, 3 workers,
+load about 5 on 4 cores): Typhoeus–Arcane–Liino–Kay settled in 2 rounds,
+4,410 runs in 20 min; Si–Mimino–Rossi–Endministrator in 3 rounds, 5,068
+runs in 19 min (plus the lock's queue). A smoke run (`--duration 40
+--seeds 2 --passes 1 --guided-rounds 1 --candidates 4 --confirm-seeds 4
+--verify-seeds 4 --final-seeds 4 --rounds 2 --workers 1`) takes 2 min.
+
+**First results** (player `casual`; the teams' pages): the Kay team kept
+the round-61 gear advice (Typhoeus's second Deep Rampart Comms and Rift
+Trekker HVY Gauntlets, Kay's Bonekrusha Wristband) and gained a rule
+(Arcane's battle skill at 200 SP, spending what a slow player lets sit
+at the cap): +12.90% ± 1.01 together; the Si team changed three
+operators' placeholder gear, the list unchanged: +12.36% ± 1.34, five
+runner-up loadouts tied ([si-mimino-rossi-endmin.md](../teams/si-mimino-rossi-endmin.md),
+[typhoeus-arcane-liino-kay.md](../teams/typhoeus-arcane-liino-kay.md)).
+
+**The set screen's "effect"** column (played gain less the lines'
+prediction) reads large and negative for most sets: the lines'
+prediction sums each piece's marginal value, which overstates several
+steps of the same stat (diminishing returns, a capped crit rate), so the
+column ranks sets against each other better than it measures a set's
+own effect; the played gain is what the ascent uses.
