@@ -1,0 +1,240 @@
+{
+  "$schema": "../schemas/scenario.schema.json",
+  "description": "Si, Mimino, Rossi, the Endministrator (the owner's team, 2026-12-19). Builds the owner's (2026-12-19): level 90, promotion 4, every operator on its signature weapon at level 90 with maxed essences ([9, 9, 4], the third skill one level higher per dupe): Si P0, skills 12/12/12/12, Jade Vessel 9/9/4; Mimino P0, skills 9/12/12/12, Star of Tomorrow 9/9/4; Rossi P0, skills 12/12/12/12, Lupine Scarlet with one dupe 9/9/5; the Endministrator P4, skills 12/12/12/12, Prominent Edge 9/9/4 (the female kit, chr_0003_endminf: the owner, 2026-12-19, the gender makes no difference to the kit). Gear and artifice are placeholders (the owner: use the placeholder builds for now): the gear of examples/si-jade-vessel.json, mimino-p5.json, rossi-p5.json and endministrator-p5.json at full artifice. Team order as the owner named it (Si's ultimate cuts the first slot's combo cooldown, her own here, and her battle skill inflicts Cryo, the first slot not being a Heat operator). Si controlled, no swaps; which operator the owner controls is open (the owner, 2026-12-19: not settled yet). On the rule list, seeds 1001–1032, the mean of both starts' sustained DPS: Si 69,515, the Endministrator 68,664 (−1.22% ± 1.32, noise; −0.03% ± 0.91 on seeds 2001–2048), Rossi 66,685 (−4.07% ± 1.08), Mimino 60,774 (−12.57% ± 1.04); Si kept, tied with the Endministrator and the operator the owner named first (docs/teams/si-mimino-rossi-endmin.md). The team: Si's battle skill Immobilizes and inflicts Cryo, Rossi's Lifts; either sets off Mimino's combo while her Portable Defender sticks (her battle skill), whose Armed DEF-Zone gives the team Physical Amp (kit assumption mimino-zone-reach, team) and a Vulnerable stack, which with Si's Cryo opens Rossi's combo; every teammate's combo hit opens the Endministrator's, whose Originium Crystals the next Lift, Crush or Vulnerable shatters. Vs Rhodagn Lv90, 60 s, full ultimate energy at the start. Rotation: none written (the rule list si-mimino-rossi-endmin.rules.json plays it).",
+  "team": [
+    {
+      "operator": "chr_0036_jsspsi",
+      "level": 90,
+      "promotion": 4,
+      "potential": 0,
+      "skillLevels": {
+        "basic": 12,
+        "battle": 12,
+        "combo": 12,
+        "ultimate": 12
+      },
+      "weapon": {
+        "id": "wpn_claym_0018",
+        "level": 90,
+        "skillLevels": [
+          9,
+          9,
+          4
+        ]
+      },
+      "gear": [
+        {
+          "id": "item_equip_t4_suit_atk02_hand_03",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_atk02_body_05",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_atk02_edc_06",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_heal01_edc_03",
+          "artifice": [
+            0,
+            3,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "operator": "chr_0039_mimino",
+      "level": 90,
+      "promotion": 4,
+      "potential": 0,
+      "skillLevels": {
+        "basic": 9,
+        "battle": 12,
+        "combo": 12,
+        "ultimate": 12
+      },
+      "weapon": {
+        "id": "wpn_pistol_0013",
+        "level": 90,
+        "skillLevels": [
+          9,
+          9,
+          4
+        ]
+      },
+      "gear": [
+        {
+          "id": "item_equip_t4_suit_phy01_body_01",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_phy01_hand_01",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_phy01_edc_01",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_phy01_edc_02",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "operator": "chr_0028_wulfa",
+      "level": 90,
+      "promotion": 4,
+      "potential": 0,
+      "skillLevels": {
+        "basic": 12,
+        "battle": 12,
+        "combo": 12,
+        "ultimate": 12
+      },
+      "weapon": {
+        "id": "wpn_sword_0022",
+        "level": 90,
+        "skillLevels": [
+          9,
+          9,
+          5
+        ]
+      },
+      "gear": [
+        {
+          "id": "item_equip_t4_parts_wuling01_hand_01",
+          "artifice": [
+            3,
+            3,
+            0
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_criti01_body_06",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_criti01_edc_06",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_criti01_edc_06",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "operator": "chr_0003_endminf",
+      "level": 90,
+      "promotion": 4,
+      "potential": 4,
+      "skillLevels": {
+        "basic": 12,
+        "battle": 12,
+        "combo": 12,
+        "ultimate": 12
+      },
+      "weapon": {
+        "id": "wpn_sword_0008",
+        "level": 90,
+        "skillLevels": [
+          9,
+          9,
+          4
+        ]
+      },
+      "gear": [
+        {
+          "id": "item_equip_t4_suit_crush_fracture_body_01",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_crush_fracture_hand_01",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_crush_fracture_edc_01",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_attri01_edc_03",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        }
+      ]
+    }
+  ],
+  "target": {
+    "enemy": "eny_0051_rodin",
+    "level": 90
+  },
+  "controlled": "chr_0036_jsspsi",
+  "startEnergy": {
+    "chr_0036_jsspsi": "full",
+    "chr_0039_mimino": "full",
+    "chr_0028_wulfa": "full",
+    "chr_0003_endminf": "full"
+  },
+  "durationSeconds": 60,
+  "crit": "expected",
+  "rotation": []
+}

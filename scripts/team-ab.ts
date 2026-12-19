@@ -41,7 +41,7 @@
 // code is fixed when it is queued (scripts/at-commit.ts snapshotCommit: a commit of the working tree, run in its own
 // worktree, removed after), so you can keep editing while it waits. Last line `EFSIM-DONE team-ab pass|fail|killed`.
 // Round 36 (the round-38-window-element report point 4: the seeds waited 72 min as a long job, behind premerges and
-// test suites, for a 3-minute run): the seeds of at most SHORT_SEED_TEAMS teams (the default teams, SHORT_SEED_TEAMS = 4 since round 56) run as a short job,
+// test suites, for a 3-minute run): the seeds of at most SHORT_SEED_TEAMS teams (the default teams, SHORT_SEED_TEAMS = 4 since round 56, 5 since 2026-12-19) run as a short job,
 // which goes ahead of a premerge or test suite that hasn't started; more teams (--team, --force over many) stay a long
 // job. (A `single` job of 10 min or more would still queue behind them: since round 62 only a shorter one takes the side lane.)
 // Round 60 (the round-59-combo-windows report point 2: a --variant waited 19 min for its identity ticket and 18 more
@@ -436,9 +436,10 @@ async function main(argv: string[]): Promise<number> {
 
 /**
  * The most teams whose seeds run as a short job (the history: the default pair's seeds took about 3 min; round 56: the
- * default is every team page's four, about 6 min, kept a short job so the default run stays one).
+ * default is every team page's four, about 6 min, kept a short job so the default run stays one; 2026-12-19: five,
+ * with the owner's Si, Mimino, Rossi and Endministrator team).
  */
-export const SHORT_SEED_TEAMS = 4;
+export const SHORT_SEED_TEAMS = 5;
 /** The lock kind of the seeds' run for this many teams. */
 export const seedsKind = (teams: number): "short" | "job" => (teams <= SHORT_SEED_TEAMS ? "short" : "job");
 

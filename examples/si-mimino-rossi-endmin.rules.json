@@ -1,0 +1,18 @@
+{
+  "$schema": "../schemas/rules.schema.json",
+  "description": "Si, Mimino, Rossi, the Endministrator (the owner's team, 2026-12-19; docs/teams/si-mimino-rossi-endmin.md). Opener: the Endministrator's ultimate (from zero it can't start and is given up after 6 s), then Si's battle skill. Then ultimates when ready (Si, Rossi, the Endministrator, Mimino), combos when lit (Mimino, Rossi, Si, the Endministrator; Rossi's only from 7 s after his ultimate's press: a combo pressed sooner cancels the ultimate's recovery and with it its Crit DMG buff, which the rules check (policydiag.ts checkRuleRun cutsOwnUltimate) refuses in an example; 3 runs of 8 at 120 s without the guard, none with it; the guard +0.69% ± 1.06 on 48 seeds from 2001, noise; 6 s let his battle skill cut it instead), Mimino's battle skill from 100 SP only when her button shows MOVE 1 (no Defender stuck), Si's battle skill whenever Artful Intent isn't up, Rossi's battle skill from 100 SP. Never pressed: Si's Initial and Final Stroke, Mimino's MOVE 2, the Endministrator's battle skill (Initial Stroke and the Endministrator's battle skill were tried, neither kept; MOVE 2 and Final Stroke only as far as the search's own moves reach). Found by efsim rules --guided (both starts) with Rossi controlled from a hand list (ultimates when ready, combos when lit, MOVE 1, Si's battle skill from 100 SP with Initial Stroke after it, Rossi's from 100 SP; 3 rounds kept: Initial Stroke gone, the opener, Si's battle skill without its SP condition): +7.00% ± 0.69 on 48 seeds from 2001. Guided searches from it with Si, Mimino and the Endministrator controlled kept nothing (Mimino's one edit, Si's ultimate waiting for a Lift, didn't hold on fresh seeds: −0.17% ± 0.63); one with Si controlled from the hand list ended at another list 9% lower (Rossi's battle skill waiting for a 70% Stagger bar, −7.37% ± 1.22 on this list). Si controlled, 32 fresh seeds (1001–1032, 300 s, 0.3 s reaction): full energy 69,305, from zero 69,725, the objective 69,515 ± 639; without the guard on Rossi's combo, Si's battle skill alone as the opener −0.66% ± 0.98 (noise). Under mimino-zone-reach none (nobody in her DEF-Zones): −2.15% ± 0.03 (48 seeds from 2001).",
+  "opener": [{"operator": "Endministrator", "cast": "ultimate"}, {"operator": "Si", "cast": "battle"}],
+  "rules": [
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"ultimate": "Rossi"}, "do": {"operator": "Rossi", "cast": "ultimate"}},
+    {"when": {"ultimate": "Endministrator"}, "do": {"operator": "Endministrator", "cast": "ultimate"}},
+    {"when": {"ultimate": "Mimino"}, "do": {"operator": "Mimino", "cast": "ultimate"}},
+    {"when": {"combo": "Mimino"}, "do": {"operator": "Mimino", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Rossi"}, {"since": {"operator": "Rossi", "cast": "ultimate", "atLeast": 7}}]}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Endministrator"}, "do": {"operator": "Endministrator", "cast": "combo"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Mimino", "cast": "battle", "shows": "Battle skill MOVE 1: \"Zone Marking\""}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Rossi", "cast": "battle"}}
+  ]
+}
