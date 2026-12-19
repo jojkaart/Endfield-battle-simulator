@@ -6,6 +6,7 @@
 // operator's dive). The default action is the controlled operator's basic attack.
 
 import { EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, landedHits } from "../core.ts";
+import { cueClassOf, cueDelaySeconds, earliestTimers, perceivedSeconds, timerLeaves, type CueClass, type PlayerProfile } from "./policyplayer.ts";
 
 // --- The format ----------------------------------------------------------------
 
@@ -419,6 +420,12 @@ export interface PolicyOptions {
   readonly observer?: PolicyObserver;
   /** A press of the opener or of a rule's sequence that can't start within this many seconds is given up (default 6). */
   readonly waitSeconds?: number;
+  /**
+   * The player model (policyplayer.ts; docs/design/rules.md "The player model"): each rule's delay drawn from its cue
+   * class's distribution and its timers misjudged both ways, from the same draws. Absent: the one uniform delay
+   * (`reactionSeconds` ± `jitter`), the `tight` profile every example and test plays.
+   */
+  readonly player?: PlayerProfile;
 
   /**
    * `events` (default): the driver visits only the frames where something it reads can change (playRules' nextWake);
@@ -430,6 +437,8 @@ export interface PolicyOptions {
 export const POLICY_REACTION_SECONDS = 0.3;
 export const POLICY_JITTER = 0.5;
 export const POLICY_WAIT_SECONDS = 6;
+/** Folded into a rule's delay key for its timers' draws (a stream apart from its delays'). */
+const TIMER_DRAW_SALT = 0x5f3759df;
 
 export interface PolicyRun {
   /** Damage of every hit landed within the fight. */
@@ -749,8 +758,10 @@ function cueClocks(list: RuleList): { readonly sp: readonly number[]; readonly s
  * at nextWake); `frames` visits every frame and gives the same run (tests/policy.test.ts).
  */
 export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rotation">, given: RuleList, options: PolicyOptions = {}): PolicyRun {
-  // A rule of a set is read with its set's condition (effectiveRules); rule i is still the list's rule i.
-  const list = effectiveRules(given);
+  // A rule of a set is read with its set's condition (effectiveRules); rule i is still the list's rule i. A player
+  // profile with a timer error reads each timer from its earliest perceived end (policyplayer.ts earliestTimers).
+  const player = options.player;
+  const list = effectiveRules(player ? earliestTimers(given, player) : given);
   const ctx = memoised(createContext(data, { ...scenario, rotation: [] }));
   const reaction = Math.round((options.reactionSeconds ?? POLICY_REACTION_SECONDS) * FPS);
   const jitter = options.jitter ?? POLICY_JITTER;
@@ -759,10 +770,23 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   const seed = options.seed ?? scenario.options.seed ?? 1;
   const delayKeys = ruleDelayKeys(list);
   const onsets = list.rules.map(() => 0);
-  const drawDelay = (i: number) => {
+  // Under a profile: each rule's class (the given rule's own cue, not its set's) and the timers it waits for.
+  const classes = player ? given.rules.map((r) => cueClassOf(player, r.when)) : [];
+  const timers = player ? given.rules.map((r) => timerLeaves(r.when)) : [];
+  const drawDelay = (i: number, frame: number) => {
     const k = onsets[i] as number;
     onsets[i] = k + 1;
-    return reaction === 0 ? 0 : Math.max(0, Math.round(reaction * (1 + jitter * (2 * policyDelay(seed, delayKeys[i] as number, k) - 1))));
+    const u = policyDelay(seed, delayKeys[i] as number, k);
+    if (!player) return reaction === 0 ? 0 : Math.max(0, Math.round(reaction * (1 + jitter * (2 * u - 1))));
+    // The class's delay, and no press before each timer's perceived end (its own draw, both ways).
+    let d = Math.round(cueDelaySeconds(player, classes[i] as CueClass, u) * FPS);
+    (timers[i] ?? []).forEach((t, j) => {
+      const last = lastPress.get(t.key);
+      if (last === undefined) return;
+      const seen = Math.round(perceivedSeconds(player, t.seconds, policyDelay(seed, ((delayKeys[i] as number) ^ (TIMER_DRAW_SALT + j)) >>> 0, k)) * FPS);
+      d = Math.max(d, last + seen - frame);
+    });
+    return d;
   };
   const end = scenario.durationFrames;
 
@@ -915,7 +939,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
       if (cueHolds(icon ? { ...env, iconUp: true } : env, when)) {
         if (onset[i] === null) {
           onset[i] = frame;
-          readyAt[i] = frame + drawDelay(i);
+          readyAt[i] = frame + drawDelay(i, frame);
         }
         queueNext[i] = !icon || cueHolds(env, when);
       } else {
@@ -953,7 +977,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
             by = { step: first as PolicyStep, rule: i, starts: true };
             fired[i] = (fired[i] as number) + 1;
             onset[i] = frame;
-            readyAt[i] = frame + 1 + drawDelay(i);
+            readyAt[i] = frame + 1 + drawDelay(i, frame + 1);
             strikesSince[i] = 0;
             queue = rest.map((step) => ({ step, rule: i, since: frame }));
           }
