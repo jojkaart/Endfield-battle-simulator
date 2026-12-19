@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chained, cleanMessage, commitMessageFile, commitPathspecs, contentHash, droppedExportRefusal, exportedNames, guardCopy, importedNamesFrom, KEPT_RECORDS_ENV, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, recentCommits, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, zmdlogsView, type RecentCommit } from "../scripts/bash-guard.ts";
+import { chained, cleanMessage, commitMessageFile, commitPathspecs, contentHash, droppedExportRefusal, exportedNames, freshMessageFile, guardCopy, importedNamesFrom, KEPT_RECORDS_ENV, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, recentCommits, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, zmdlogsView, type RecentCommit } from "../scripts/bash-guard.ts";
 import { cachedWork, cachedWorkLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
 import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
@@ -298,7 +298,11 @@ describe("scripts/bash-guard.ts", () => {
     const recent = (message: string, more: readonly Partial<RecentCommit>[] = []): RecentCommit[] => [{ hash: "aaa1111", message, time: 1000, merge: false }, ...more.map((c, i) => ({ hash: `bbb${i}`, message: "Older\n", time: 900 - i, merge: false, ...c }))];
     expect(staleMessage("scratch/msg.txt", head.trim() + "\n", recent(head))).toMatch(/still holds the last commit's message \(git log -1, aaa1111\)/);
     // Round 64 (the round-63-estella-akekuri report point 6): the Write tool needs a Read first; or a new file.
-    expect(staleMessage("scratch/msg.txt", head, recent(head))).toMatch(/Read it, then Write this commit's message into it .*or write a new file \(scratch\/msg-2\.txt\) and commit with -F that/);
+    // Round 71 (the round-70-measure-records report point 7): a new file first, which the Write tool takes unread.
+    expect(staleMessage("scratch/msg.txt", head, recent(head))).toMatch(/write this commit's message into a new file, scratch\/msg-2\.txt \(the Write tool takes a new file without a Read\), and commit with -F that; or Read scratch\/msg\.txt, then Write into it/);
+    expect(staleMessage("scratch/msg.txt", head, recent(head), { fresh: "scratch/msg-4.txt" })).toMatch(/into a new file, scratch\/msg-4\.txt/);
+    const taken = new Set(["scratch/msg-2.txt", "scratch/msg-3.txt"]);
+    expect([freshMessageFile("scratch/msg.txt", (f) => taken.has(f)), freshMessageFile("scratch/msg-3.txt", (f) => taken.has(f)), freshMessageFile("m", () => false)]).toEqual(["scratch/msg-4.txt", "scratch/msg-4.txt", "m-2"]);
     expect(staleMessage("scratch/msg.txt", "Another change\n", recent(head))).toBeUndefined();
     expect(staleMessage("scratch/msg.txt", "  \n", recent(head))).toBeUndefined();
     // Round 70 (the round-68-tests-reach report point 3, the round-68-unaided report point 4): the same message after

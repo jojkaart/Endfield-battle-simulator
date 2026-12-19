@@ -470,15 +470,18 @@ export const RECENT_SUBJECTS = 10;
  * RECENT_SUBJECTS), or the file was last written (`mtimeS`, seconds) before HEAD was committed, HEAD not a merge
  * (round 70, the round-68-tests-reach report point 3 and the round-68-unaided report point 4: a Write refused in the
  * same batch left the file as it was, and three commits went in under an earlier commit's message). `--amend` (amend)
- * is exempt: its message may well be the one it replaces.
+ * is exempt: its message may well be the one it replaces. `fresh`: the new message file the advice names (freshMessageFile),
+ * `<file>-2` by default.
  */
-export function staleMessage(file: string, text: string, recent: readonly RecentCommit[], opts: { readonly mtimeS?: number; readonly amend?: boolean } = {}): string | undefined {
+export function staleMessage(file: string, text: string, recent: readonly RecentCommit[], opts: { readonly mtimeS?: number; readonly amend?: boolean; readonly fresh?: string } = {}): string | undefined {
   if (opts.amend) return undefined;
   const msg = cleanMessage(text);
   if (!msg) return undefined;
   // Round 64 (the round-63-estella-akekuri report point 6): the Write tool refuses a file changed on disk since this
-  // context last read it (the last commit's own Write), so the advice names the Read first, or a new file.
-  const fix = `Read it, then Write this commit's message into it (the Write tool refuses a file changed since it was last read: was this commit's Write refused?), or write a new file (${file.replace(/(\.[^./]+)?$/, "-2$1")}) and commit with -F that; then commit again.`;
+  // context last read it (the last commit's own Write), so the advice names the Read first, or a new file. Round 71
+  // (the round-70-measure-records report point 7: a Read, a Write and the commit per commit): a new file first, one
+  // the Write tool takes without a Read.
+  const fix = `write this commit's message into a new file, ${opts.fresh ?? file.replace(/(\.[^./]+)?$/, "-2$1")} (the Write tool takes a new file without a Read), and commit with -F that; or Read ${file}, then Write into it (the Write tool refuses a file changed since it was last read: was this commit's Write refused?); then commit again.`;
   const head = recent[0];
   if (head && msg === cleanMessage(head.message)) return `git commit -F ${file}: ${file} still holds the last commit's message (git log -1, ${head.hash}): ${fix}`;
   const subject = (msg.split("\n")[0] as string).trim();
@@ -510,7 +513,20 @@ function staleCommit(command: string, cwd: string): string | undefined {
   const path = isAbsolute(file) ? file : join(cwd, file);
   if (!existsSync(path)) return undefined;
   const amend = /(?:^|\s)--amend(?=\s|$)/.test(command.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, "''"));
-  return staleMessage(file, readFileSync(path, "utf8"), recentCommits(cwd), { mtimeS: statSync(path).mtimeMs / 1000, amend });
+  return staleMessage(file, readFileSync(path, "utf8"), recentCommits(cwd), { mtimeS: statSync(path).mtimeMs / 1000, amend, fresh: freshMessageFile(file, (f) => existsSync(isAbsolute(f) ? f : join(cwd, f))) });
+}
+
+/**
+ * A message file no commit has used yet, beside `file` (round 71, the round-70-measure-records report point 7): its
+ * stem without a `-<n>` suffix, then `-<n>` for the least n from 2 that `exists` says is free (`scratch/msg.txt`,
+ * `scratch/msg-3.txt` → `scratch/msg-2.txt` while that is free).
+ */
+export function freshMessageFile(file: string, exists: (f: string) => boolean): string {
+  const m = /^(.*?)(?:-\d+)?(\.[^./]+)?$/.exec(file) as RegExpExecArray;
+  for (let n = 2; ; n++) {
+    const f = `${m[1]}-${n}${m[2] ?? ""}`;
+    if (!exists(f)) return f;
+  }
 }
 
 /**

@@ -21,3 +21,21 @@ file it leaves out imports at HEAD, bash-guard.ts droppedExportRefusal,
 round 71); where
 >>>>>>>
 ```
+
+The commit recipe in "Worktrees and sub-agents": a new message file per
+commit, which the Write tool takes without a Read (the
+round-70-measure-records report point 7: each commit cost a Read, a Write
+and the commit; the guard's refusal now names the next free file,
+bash-guard.ts freshMessageFile).
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+  needs a file; tests/done-line.test.ts checks). Commit messages: write `scratch/msg.txt`
+  with the Write tool, then `git commit -F scratch/msg.txt -- <paths>`
+=======
+  needs a file; tests/done-line.test.ts checks). Commit messages: write a
+  new `scratch/msg-<n>.txt` per commit with the Write tool (a new file
+  needs no Read first), then `git commit -F scratch/msg-<n>.txt -- <paths>`
+>>>>>>>
+```
