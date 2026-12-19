@@ -52,9 +52,11 @@
 // Simulated fights (rule runs, examples): `replayStates(data, { ...scenario, rotation }, { every: 6 })` (@efsim/engine)
 // gives the final state, each press's before and after and a grid of states (stacks, readyAt, SP, spGained), in place
 // of a hand-written init / apply / advance loop; `readRules(file, data, scenario.team)` (@efsim/cli) reads, checks and
-// resolves a rule list for playRules; `rulesFight(scenario)` (@efsim/engine) is the fight a list plays (300 s, the
-// rotation emptied: an example's own 60 s is its timeline's). Several lists on common seeds and both starts, without a
-// script: `efsim rules <scenario> <a.rules.json> <b.rules.json>…` (or a folder; `--priorities`).
+// resolves a rule list for playRules; `rulesScenario(data, scenario)` (@efsim/engine) is the fight a list plays (300 s,
+// the rotation emptied: an example's own 60 s is its timeline's; `efsim rules`' crit mode: `rulesFight` alone keeps
+// expected crits, which mute Rossi's crit triggers). Several lists on common seeds and both starts, without a script:
+// `efsim rules <scenario> <a.rules.json> <b.rules.json>…` (or a folder; `--priorities`); a share by operator and skill
+// kind: `efsim rules … --by-kind`.
 //
 // Types: scratch/ isn't typechecked by `npm run typecheck`, so a call with the wrong shape runs (away-and-presses
 // report point 5): `node scripts/typecheck-scratch.ts scratch/x.ts` (the repository's compiler options, the file's own

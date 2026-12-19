@@ -563,7 +563,20 @@ list, plain, on the given scenario) on the same seeds and starts
 start's per-seed sustained DPS, the objective's, the paired change), so
 a later step pairs them again without replaying; with one list and no
 variant, `--json` is the plain report's `RulesRecord`, which
-scripts/team-ab.ts reads (its text only for an older base).
+scripts/team-ab.ts reads (its text only for an older base). Since round
+71 (the si-mimino-rossi-endmin-team report point 4: "how much is
+Mimino's basic attack?" took a scratch replay, which played expected
+crits and gave 14.5M where `efsim rules` said 20.3M) the record also
+has each seed's whole-fight damage (`totals`) and the damage per
+operator and skill kind (`byKind`, `kindRows`: mean over the seeds ±
+its standard error and share; a hit's kind is its cast's, `triggered`
+for a hit no cast made; engine `PolicyRun.byKind`), which `--by-kind`
+prints as a table. A script that plays a list itself starts from engine
+`rulesScenario(data, scenario, seconds)`: `rulesFight` with `efsim
+rules`' crit mode (`distributionCritMode`: the crits a trigger reads
+rolled where the team has a crit trigger, Rossi's), never `rulesFight`
+alone, whose scenario keeps the file's expected crits and mutes those
+triggers.
 
 **Results** (sustained DPS over 300 s, 0.3 s delay, 32 fresh seeds
 1001–1032, common random numbers, the fixed driver (one start check and

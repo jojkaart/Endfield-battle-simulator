@@ -28,6 +28,8 @@ export interface RulesResult {
   readonly first60: number;
   readonly moments: DamageMoments;
   readonly perOperator: Readonly<Record<string, number>>;
+  /** Per operator and skill kind (PolicyRun.byKind). */
+  readonly byKind: PolicyRun["byKind"];
   readonly fired: readonly number[];
   readonly diagnosis?: PolicyDiagnosis;
   readonly guide?: GuideRun;
@@ -59,6 +61,7 @@ export function runRulesJob(data: GameData, job: RulesJob): RulesResult {
     first60: run.first60,
     moments: run.sustainedMoments,
     perOperator: run.perOperator,
+    byKind: run.byKind,
     fired: run.fired,
     ...(job.detail ? { detail: { byMinute: run.byMinute, givenUp: run.givenUp, openerEnd: run.openerEnd, durationFrames: run.durationFrames } } : {}),
   });

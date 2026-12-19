@@ -54,9 +54,13 @@ export default command({
                 [--per-seed]              Also a line of each seed's sustained DPS (an older tree's form; team-ab
                                           reads --json where a tree has it)
                 [--json]                  The plain report as one JSON line (rules.ts RulesRecord: each seed's
-                                          sustained DPS, the bot and slow runs, the shares, the fired counts, the
-                                          reference); with several lists, a JSON line per case (each start's per-seed
-                                          sustained DPS and the paired change against the first)
+                                          sustained DPS and whole-fight damage, the damage per operator and skill
+                                          kind, the bot and slow runs, the shares, the fired counts, the reference,
+                                          the example checks); with several lists, a JSON line per case (each
+                                          start's per-seed sustained DPS and the paired change against the first)
+                [--by-kind]               Also the damage per operator and skill kind (basic, battle, combo,
+                                          ultimate, …; triggered: hits no cast made) over the seeds, as DPS over the
+                                          whole fight ± its standard error and share: "how much is her basic attack?"
                 [--format] [--out file]   Only the list rewritten in the examples' form (operators by name, a bare
                                           do for one press, one rule a line; checked against the team), to stdout or
                                           --out; --search's and --guided's --out write it so too
@@ -112,6 +116,7 @@ export default command({
     assumptions: { type: "boolean", default: false },
     "per-seed": { type: "boolean", default: false },
     json: { type: "boolean", default: false },
+    "by-kind": { type: "boolean", default: false },
     variant: { type: "string", multiple: true, default: [] },
     "scenario-variant": { type: "string", multiple: true, default: [] },
     format: { type: "boolean", default: false },
@@ -158,7 +163,7 @@ export default command({
     };
     const variants = values.variant.map((v) => ({ label: v, assume: parseAssume(data(), v.split(",").filter(Boolean)) }));
     if (args.length > 2 || isDir(args[1] as string) || values.priorities || variants.length || values["scenario-variant"].length) {
-      for (const o of ["guided", "search", "compare", "out", "format", "per-seed", "assumptions"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists, --priorities, --variant or --scenario-variant`);
+      for (const o of ["guided", "search", "compare", "out", "format", "per-seed", "assumptions", "by-kind"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists, --priorities, --variant or --scenario-variant`);
       const files = args.slice(1).flatMap((a) => (isDir(a) ? readdirSync(a).filter((f) => f.endsWith(".rules.json")).sort().map((f) => join(a, f)) : [a]));
       const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
       let rows: TableRow[] = files.map((f) => ({ label: f, list: readRuleList(f) }));
@@ -251,6 +256,7 @@ export default command({
       ...opt("workers", positive(values.workers, "workers", true)),
       assumptions: values.assumptions,
       perSeed: values["per-seed"],
+      byKind: values["by-kind"],
       json: values.json,
       progress: (line) => process.stderr.write(line + "\n"),
     });

@@ -92,6 +92,15 @@ describe("efsim rules --json", () => {
     expect([r.kind, r.file, r.firstSeed, r.perSeed.length, r.team]).toEqual(["rules", "owner", 1001, 2, owner.team.map((b) => b.operator)]);
     // Round 71 (the si-mimino-rossi-endmin-team report point 1): the example checks on each seed's run.
     expect([r.checks?.runs, r.checks?.failing]).toEqual([2, 0]);
+    // Round 71 (the si-mimino-rossi-endmin-team report point 4): each seed's whole-fight damage, and the damage per
+    // operator and skill kind over the seeds, which sums to the team's mean.
+    expect(r.totals).toHaveLength(2);
+    expect(r.byKind.reduce((a, k) => a + k.mean, 0)).toBeCloseTo(r.whole.total, 3);
+    expect(r.byKind.reduce((a, k) => a + k.share, 0)).toBeCloseTo(1, 9);
+    expect(r.byKind.some((k) => k.name === "Si" && k.kind === "combo" && k.se >= 0)).toBe(true);
+    const kinds = await rulesCommand(data, owner, l, "owner", { ...o, byKind: true });
+    expect(kinds).toMatch(/^By operator and skill kind \(the whole 20 s fight's damage, mean over 2 seeds ± its standard error; triggered: hits no cast made\):\n/m);
+    expect(kinds).toMatch(/^Si +combo +[\d,]+ +[\d,]+ +\d+\.\d%$/m);
     const text = await rulesCommand(data, owner, l, "owner", { ...o, perSeed: true });
     expect(text).toMatch(/^Example checks \(engine checkRuleRun, .*; these 2 runs\): pass \(2 runs\)$/m);
     expect(normalized(text)).not.toMatch(/Example checks/);

@@ -6,7 +6,7 @@ import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { checkProblems, checkRuleRun, exampleChecks, guardEdits, playRules, resolveRuleList, ultimateBuffs } from "@efsim/engine";
+import { checkProblems, checkRuleRun, exampleChecks, guardEdits, playRules, resolveRuleList, rulesScenario, ultimateBuffs } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { exampleTeams, readRuleList } from "../packages/cli/src/rules.ts";
 
@@ -52,6 +52,16 @@ describe("rules runs: what a player of the list would do", () => {
     expect(guarded).toEqual({ all: [{ buff: { operator: "chr_0035_liino", buff: "cosmovoice_amp" } }, { since: { operator: "chr_0035_liino", cast: "ultimate", atLeast: guards[0]?.seconds } }] });
     const r2 = playRules(data, fight20, guards[1]?.list as typeof l, { seed: 1 });
     expect(checkRuleRun(data, fight20, r2).cutsOwnUltimate).toEqual([]);
+  });
+  // Round 71 (the si-mimino-rossi-endmin-team report point 4): a scratch replay of playRules on rulesFight played
+  // expected crits, which mute Rossi's crit triggers; rulesScenario is the fight with `efsim rules`' crit mode.
+  it("rulesScenario plays a list in efsim rules' crit mode, and a run's damage by kind sums to its operators'", () => {
+    const { sc, list: l } = example("si-mimino-rossi-endmin");
+    const fight = rulesScenario(data, sc, 30);
+    expect([fight.durationFrames, fight.rotation, sc.options.crit, fight.options.crit]).toEqual([30 * 30, [], "expected", "distribution"]);
+    const r = playRules(data, fight, l, { seed: 1 });
+    for (const [op, d] of Object.entries(r.perOperator)) expect(Object.values(r.byKind[op] ?? {}).reduce((a, x) => a + x, 0)).toBeCloseTo(d, 6);
+    expect(Object.keys(r.byKind.chr_0036_jsspsi ?? {})).toContain("battle");
   });
   it("a buff the kit ends into the ultimate's own follow-up isn't a cut: Arcane's array goes on into Gloompurge Arcana; Liino's stance into nothing", () => {
     const arcane = ultimateBuffs(data.kits.operators.chr_0032_lizhiyan, "chr_0032_lizhiyan_ultimate_skill");

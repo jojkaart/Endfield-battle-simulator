@@ -152,6 +152,8 @@ export interface RulesOptions {
   readonly perSeed?: boolean;
   /** The report as one JSON line, a RulesRecord, in place of the text (the plain report only: no search or comparison). */
   readonly json?: boolean;
+  /** Also the damage per operator and skill kind over the seeds (kindRows; RulesRecord.byKind has it always). */
+  readonly byKind?: boolean;
   /** Worker threads (default: cores less one; 1: none). */
   readonly workers?: number;
   readonly progress?: (line: string) => void;
@@ -194,6 +196,8 @@ interface Evaluation {
   readonly totals: readonly number[];
   /** checkRuleRun on each seed's run at the default delay (evaluate's `check`; null: not checked). */
   readonly checks: readonly RuleRunChecks[] | null;
+  /** Each seed's damage per operator and skill kind over the whole fight (PolicyRun.byKind). */
+  readonly byKind: readonly PolicyRun["byKind"][];
 }
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -257,7 +261,48 @@ async function evaluate(data: GameData, scenario: TimelineScenario, list: RuleLi
     first60: runs.map((r) => r.first60),
     totals: runs.map((r) => r.total),
     checks: check ? runs.map((r) => r.checks as RuleRunChecks) : null,
+    byKind: runs.map((r) => r.byKind),
   };
+}
+
+/** One operator's damage from one skill kind over the whole fight, over the seeds (RulesRecord.byKind). */
+export interface KindRow {
+  readonly operator: string;
+  readonly name: string;
+  /** The skill kind of the casts its hits belong to (PolicyRun.byKind: `triggered` for a hit no cast made). */
+  readonly kind: string;
+  /** Mean damage over the seeds, and its standard error (the seeds' sd / √n). */
+  readonly mean: number;
+  readonly se: number;
+  /** Its share of the team's mean whole-fight damage. */
+  readonly share: number;
+}
+
+/** Per operator and skill kind, the mean damage over the seeds ± its standard error and share of the team's, largest first. */
+export function kindRows(data: GameData, byKind: readonly PolicyRun["byKind"][], totals: readonly number[]): KindRow[] {
+  const n = byKind.length;
+  const keys = new Map<string, { operator: string; kind: string }>();
+  for (const b of byKind) for (const [operator, ks] of Object.entries(b)) for (const kind of Object.keys(ks)) keys.set(`${operator} ${kind}`, { operator, kind });
+  const team = mean(totals);
+  const rows = [...keys.values()].map(({ operator, kind }) => {
+    const xs = byKind.map((b) => b[operator]?.[kind] ?? 0);
+    const m = mean(xs);
+    const s = n > 1 ? Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / (n - 1)) / Math.sqrt(n) : 0;
+    return { operator, name: data.operators[operator]?.name ?? operator, kind, mean: m, se: s, share: team > 0 ? m / team : 0 };
+  });
+  return rows.sort((a, b) => b.mean - a.mean);
+}
+
+/** `rules --by-kind`: the KindRow table, damage as DPS over the whole fight. */
+function formatKinds(rows: readonly KindRow[], seconds: number, seeds: number): string[] {
+  return [
+    `By operator and skill kind (the whole ${seconds} s fight's damage, mean over ${seeds} seed${seeds === 1 ? "" : "s"} ± its standard error; triggered: hits no cast made):`,
+    table(
+      ["operator", "kind", "DPS", "± se", "share"],
+      rows.map((r) => [r.name, r.kind, n0(r.mean / seconds), n0(r.se / seconds), pct(r.share)]),
+      ["l", "l", "r", "r", "r"],
+    ),
+  ];
 }
 
 const n0 = (x: number) => num(Math.round(x), 0);
@@ -331,6 +376,10 @@ export interface RulesRecord {
   readonly robust: { readonly bot: number; readonly normal: number; readonly slow: number };
   /** The whole fight's mean damage, its length (s), and the opener's end (s, seed 1). */
   readonly whole: { readonly total: number; readonly seconds: number; readonly openerEnd: number };
+  /** Each seed's whole-fight damage, seeds firstSeed… (round 71, the si-mimino-rossi-endmin-team report point 4). */
+  readonly totals: readonly number[];
+  /** Per operator and skill kind, the whole fight's mean damage over the seeds ± its standard error and its share (kindRows). */
+  readonly byKind: readonly KindRow[];
   /** The first seed's run: damage per minute, presses given up, each rule's fired count, each operator's share. */
   readonly byMinute: readonly number[];
   readonly givenUp: number;
@@ -361,6 +410,8 @@ function rulesRecord(data: GameData, e: Evaluation, o: { file: string; team: rea
     distribution: { sd: d.sd, sdDelays: d.sdDelays, sdCrits: d.sdCrits, p5: d.p5, p95: d.p95 },
     robust: e.robust,
     whole: { total: mean(e.totals), seconds: e.run.durationFrames / FPS, openerEnd: e.run.openerEnd / FPS },
+    totals: e.totals,
+    byKind: kindRows(data, e.byKind, e.totals),
     byMinute: e.run.byMinute,
     givenUp: e.run.givenUp.length,
     fired: e.run.fired,
@@ -406,6 +457,7 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
   }
   lines.push(...formatEvaluation(data, start, reaction, reference));
   if (noReference) lines.push(noReference);
+  if (options.byKind) lines.push("", ...formatKinds(kindRows(data, start.byKind, start.totals), seconds, seeds));
   if (options.perSeed) lines.push(`${PER_SEED_HEAD}, seeds ${firstSeed}–${firstSeed + seeds - 1}): ${start.dps.map((x) => Math.round(x)).join(" ")}`);
 
   // Another list on common seeds: the usual ones and fresh ones (a list found or judged on seeds 1…k is biased up there).
