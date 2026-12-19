@@ -617,6 +617,13 @@ export interface ScenarioVariant {
   readonly label: string;
   readonly scenario: TimelineScenario;
   readonly alsoScenario?: TimelineScenario;
+  /** What the variant changes beyond its label that a reader should know (controlledVariant: who basic-attacks). */
+  readonly note?: string;
+}
+
+/** The variants' notes as report lines ("Note (Si controlled): …"), none without a note. */
+export function variantNotes(variants: readonly ScenarioVariant[]): string[] {
+  return variants.flatMap((v) => (v.note ? [`Note (${v.label}): ${v.note}`] : []));
 }
 
 /** A team member by id or by name as the game shows it (case-insensitive), as rule lists name them. */
@@ -630,11 +637,18 @@ export function teamOperator(data: GameData, team: readonly string[], x: string)
 /**
  * `--controlled-variant <op>` (round 71, the si-mimino-rossi-endmin-team report point 5: "which operator to control"
  * took a scenario file per operator and its `-zero` companion, written with jq): the given scenario and its second
- * start with that operator controlled.
+ * start with that operator controlled. A rule list's filler (its basic attacks, or dives with `"filler": "dive"`) is
+ * always the controlled operator's, so the variant also changes who fills: its `note` says so (round 72, the
+ * round-71-rules-searches report point 4: Ink Melt with Si controlled played 12,024 DPS against 74,497 with Laevatain,
+ * since Laevatain no longer basic-attacked, and the note was read as a finding about Si).
  */
 export function controlledVariant(data: GameData, scenario: TimelineScenario, also: TimelineScenario | undefined, op: string): ScenarioVariant {
-  const id = teamOperator(data, scenario.team.map((b) => b.operator), op);
-  return { label: `${data.operators[id]?.name ?? id} controlled`, scenario: { ...scenario, controlled: id }, ...(also ? { alsoScenario: { ...also, controlled: id } } : {}) };
+  const team = scenario.team.map((b) => b.operator);
+  const id = teamOperator(data, team, op);
+  const was = scenario.controlled ?? (team[0] as string);
+  const name = (x: string) => data.operators[x]?.name ?? x;
+  const note = `a list's filler (its basic attacks, or dives) follows the controlled operator: ${name(id)}'s on this variant, ${name(was)}'s on the given start, so a list written for ${name(was)} controlled plays another rotation here: its DPS answers "this list with ${name(id)} filling", not "${name(id)} controlled" in general`;
+  return { label: `${name(id)} controlled`, scenario: { ...scenario, controlled: id }, ...(also ? { alsoScenario: { ...also, controlled: id } } : {}), ...(id !== was ? { note } : {}) };
 }
 
 let buildCheck: ((b: unknown) => string | null) | null = null;

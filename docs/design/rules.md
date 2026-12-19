@@ -581,7 +581,12 @@ controlled) and `--build-variant <op>.<path>=<value>` (`buildVariant`:
 one field of an operator's build set, `Mimino.skillLevels.basic=12`,
 `Rossi.weapon.skillLevels.2=5`; the build checked against
 schemas/build.schema.json, so a misspelt field is refused), each
-repeatable and paired as a `--scenario-variant`.
+repeatable and paired as a `--scenario-variant`. A list's filler (its
+basic attacks, or dives) is always the controlled operator's, so a
+controlled variant also changes who fills: its `note` says so under the
+table and before a `--guided` search (`variantNotes`; round 72, the
+round-71-rules-searches report point 4: Ink Melt with Si controlled
+played 12,024 DPS against 74,497, Laevatain no longer basic-attacking).
 `--json` writes a header record and a `TableCaseRecord` per case (each
 start's per-seed sustained DPS, the objective's, the paired change), so
 a later step pairs them again without replaying; with one list and no
