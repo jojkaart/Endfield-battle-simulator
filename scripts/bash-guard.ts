@@ -51,6 +51,9 @@
 // the logs `replays` says it still replays, as zmdlogs.ts judges it (viewLogsLeft, viewLockKind's `left`), so
 // `--all --kept-from <ref>` or records kept at this code run in the foreground. Round 64 (the round-63-laevatain-wulfgard
 // report point 1): EFSIM_GUARD_KEPT_RECORDS=off leaves that question out (judged by --all alone), for a test's spawn.
+// Round 71 (the round-70-unaided-views report point 3: a worktree's new records-only option was refused as locking by
+// main's view): the view's options and lock rule are the CLI's of the checkout the command runs in (viewRoot, the
+// hook's `cwd`), this guard's own where that checkout has none or its CLI doesn't load; the refusal names that root.
 //
 // And the history of tests/slow/pending-costs.json (round 52, the round-50-tools report point 1): the file keys a
 // hold-out by a hash since 12a7f86, but that commit's removed lines and every earlier version name hold-outs beside
@@ -64,7 +67,7 @@ import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, posix, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { printHelp } from "./usage.ts";
 import type { Subcommand } from "../packages/cli/src/commands/zmdlogs/subcommand.ts";
@@ -390,12 +393,12 @@ const CACHED_MINUTES = 2;
  * no lock, yet the guard refused it by --all); undefined for a view without `replays` or arguments the CLI's parse
  * refuses (the CLI then fails on its own, and the guard judges by --all).
  */
-export async function viewLogsLeft(sub: string, args: readonly string[], subcommands?: readonly Pick<Subcommand, "name" | "replays">[]): Promise<number | undefined> {
+export async function viewLogsLeft(sub: string, args: readonly string[], subcommands?: readonly Pick<Subcommand, "name" | "replays">[], root: string = GUARD_ROOT): Promise<number | undefined> {
   // Round 64 (the round-63-laevatain-wulfgard report point 1): EFSIM_GUARD_KEPT_RECORDS=off leaves the question out,
   // the view judged by --all alone, so a test spawning the guard doesn't read the machine's kept records (a round's
   // base measure kept them and the test failed at the base). A test of the question stubs `subcommands`' replays.
   if (process.env[KEPT_RECORDS_ENV] === "off") return undefined;
-  const [{ default: zmdlogs }, { SUBCOMMANDS }, { commandOptions, withDeclaredNegatives }, { GLOBAL_OPTIONS }] = await Promise.all([import("../packages/cli/src/commands/zmdlogs.ts"), import("../packages/cli/src/commands/zmdlogs/index.ts"), import("../packages/cli/src/command.ts"), import("../packages/cli/src/commands/shared.ts")]);
+  const [{ default: zmdlogs }, { SUBCOMMANDS }, { commandOptions, withDeclaredNegatives }, { GLOBAL_OPTIONS }] = (await Promise.all([cliModule(root, "commands/zmdlogs.ts"), cliModule(root, "commands/zmdlogs/index.ts"), cliModule(root, "command.ts"), cliModule(root, "commands/shared.ts")])) as [typeof import("../packages/cli/src/commands/zmdlogs.ts"), typeof import("../packages/cli/src/commands/zmdlogs/index.ts"), typeof import("../packages/cli/src/command.ts"), typeof import("../packages/cli/src/commands/shared.ts")];
   const own = (subcommands ?? SUBCOMMANDS).find((s) => s.name === sub);
   if (!own?.replays) return undefined;
   try {
@@ -408,7 +411,7 @@ export async function viewLogsLeft(sub: string, args: readonly string[], subcomm
     const given = (values["operator"] as string[] | undefined) ?? [];
     let operators: string[] = [];
     if (given.length) {
-      const [{ loadGameData }, { operatorNamed }] = await Promise.all([import("@efsim/data"), import("@efsim/logs")]);
+      const [{ loadGameData }, { operatorNamed }] = (await Promise.all([import(pathToFileURL(join(root, "packages/data/src/index.ts")).href), import(pathToFileURL(join(root, "packages/logs/src/index.ts")).href)])) as [typeof import("@efsim/data"), typeof import("@efsim/logs")];
       const data = loadGameData();
       operators = given.map((o) => operatorNamed(data, o));
     }
@@ -419,18 +422,47 @@ export async function viewLogsLeft(sub: string, args: readonly string[], subcomm
   }
 }
 
-/** The lock a view's run would take, by the CLI's own rule (viewlock.ts viewLockKind with the logs `left` to replay, zmdlogs.ts REPLAYING), and a cached view's work: loaded on demand. */
-async function cliLockKind(left: number | undefined): Promise<[Parameters<typeof lockedViewRefusal>[2], NonNullable<Parameters<typeof lockedViewRefusal>[3]>]> {
-  const [{ viewLockKind, cachedWork }, { REPLAYING }] = await Promise.all([import("../packages/cli/src/viewlock.ts"), import("../packages/cli/src/commands/zmdlogs.ts")]);
+/** The lock a view's run would take, by the CLI's own rule (viewlock.ts viewLockKind with the logs `left` to replay, zmdlogs.ts REPLAYING), and a cached view's work: loaded on demand from `root`'s CLI. */
+async function cliLockKind(left: number | undefined, root: string = GUARD_ROOT): Promise<[Parameters<typeof lockedViewRefusal>[2], NonNullable<Parameters<typeof lockedViewRefusal>[3]>]> {
+  const [{ viewLockKind, cachedWork }, { REPLAYING }] = (await Promise.all([cliModule(root, "viewlock.ts"), cliModule(root, "commands/zmdlogs.ts")])) as [typeof import("../packages/cli/src/viewlock.ts"), typeof import("../packages/cli/src/commands/zmdlogs.ts")];
   return [(o) => viewLockKind({ ...o, replaying: REPLAYING.has(o.sub), left }), (o) => cachedWork(o)];
 }
 
-/** The locked-view refusal of a command (none when it names no zmdlogs view with --all or many fixtures: the CLI isn't loaded). */
-async function lockedView(command: string, background: boolean): Promise<string | undefined> {
+/** The checkout this guard file belongs to (the main checkout's, for the hook). */
+const GUARD_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+/** A module of `root`'s CLI (packages/cli/src/<path>), imported by its file. */
+const cliModule = (root: string, path: string): Promise<unknown> => import(pathToFileURL(join(root, "packages/cli/src", path)).href);
+
+/**
+ * Whose CLI judges a view (round 71, the round-70-unaided-views report point 3: the hook, the main checkout's guard,
+ * judged a worktree's new `unaided --locks` option with main's view, which didn't know it, and refused a records-only
+ * `--all` run as a locking one): the checkout `cwd` is in (git's top level) where it has the CLI's view modules, else
+ * this guard's own. The guard's rules stay its own copy's; only the view's options and lock rule are the checkout's.
+ */
+export function viewRoot(cwd: string, exists: (p: string) => boolean = existsSync): string {
+  const top = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8" });
+  const root = top.status === 0 ? top.stdout.trim() : "";
+  return root && ["packages/cli/src/viewlock.ts", "packages/cli/src/commands/zmdlogs.ts"].every((p) => exists(join(root, p))) ? root : GUARD_ROOT;
+}
+
+/** The locked-view refusal of a command run in `cwd` (none when it names no zmdlogs view with --all or many fixtures: the CLI isn't loaded), judged by that checkout's CLI (viewRoot). */
+async function lockedView(command: string, background: boolean, cwd: string = process.cwd()): Promise<string | undefined> {
   const v = background ? undefined : zmdlogsView(command);
   if (!v || !(v.args.includes("--all") || namedFixtures(v.args) > 10)) return undefined;
-  const [kind, cached] = await cliLockKind(v.args.includes("--help") || v.args.includes("-h") ? undefined : await viewLogsLeft(v.sub, v.args));
-  return lockedViewRefusal(command, background, kind, cached);
+  const judge = async (root: string) => {
+    const left = v.args.includes("--help") || v.args.includes("-h") ? undefined : await viewLogsLeft(v.sub, v.args, undefined, root);
+    return lockedViewRefusal(command, background, ...(await cliLockKind(left, root)));
+  };
+  const root = viewRoot(cwd);
+  if (root === GUARD_ROOT) return judge(root);
+  try {
+    const why = await judge(root);
+    return why && `${why} (Judged with ${root}'s view options.)`;
+  } catch {
+    // A checkout whose CLI doesn't load or answer (mid-edit): this guard's own.
+    return judge(GUARD_ROOT);
+  }
 }
 
 /** The message file of a `git commit -F <file>` (or `--file <file>`, `--file=<file>`) in the command, or undefined. */
@@ -742,7 +774,7 @@ async function main(argv: readonly string[]): Promise<number> {
     // never block on the guard's own failure
   }
   try {
-    why ??= await lockedView(command, input.tool_input?.run_in_background === true);
+    why ??= await lockedView(command, input.tool_input?.run_in_background === true, typeof input.cwd === "string" ? input.cwd : process.cwd());
   } catch {
     // never block on the guard's own failure (a CLI that doesn't load)
   }

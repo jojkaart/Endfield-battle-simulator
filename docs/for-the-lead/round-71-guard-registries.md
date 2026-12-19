@@ -39,3 +39,19 @@ bash-guard.ts freshMessageFile).
   needs no Read first), then `git commit -F scratch/msg-<n>.txt -- <paths>`
 >>>>>>>
 ```
+
+The guard's hook in "Worktrees and sub-agents": a zmdlogs view is now
+judged by the worktree's own CLI (the round-70-unaided-views report point
+3: a branch's new records-only option was refused as locking by main's
+view; bash-guard.ts viewRoot).
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+  names on stderr the copy that judged, tries the edited one): a refused command comes back with the reason and the safe form;
+=======
+  names on stderr the copy that judged, tries the edited one; a zmdlogs
+  view's options and lock rule are the CLI's of the checkout the command
+  runs in, bash-guard.ts viewRoot, round 71): a refused command comes back with the reason and the safe form;
+>>>>>>>
+```

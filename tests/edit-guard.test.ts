@@ -4,10 +4,10 @@
 // a doc) and scripts/bash-guard.ts (the hook that refuses the forms).
 import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chained, cleanMessage, commitMessageFile, commitPathspecs, contentHash, droppedExportRefusal, exportedNames, freshMessageFile, guardCopy, importedNamesFrom, KEPT_RECORDS_ENV, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, recentCommits, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, zmdlogsView, type RecentCommit } from "../scripts/bash-guard.ts";
+import { chained, cleanMessage, commitMessageFile, commitPathspecs, contentHash, droppedExportRefusal, exportedNames, freshMessageFile, guardCopy, importedNamesFrom, KEPT_RECORDS_ENV, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, recentCommits, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, viewRoot, zmdlogsView, type RecentCommit } from "../scripts/bash-guard.ts";
 import { cachedWork, cachedWorkLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
 import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
@@ -451,6 +451,26 @@ describe("scripts/bash-guard.ts", () => {
     // --kept-from reads no kept record (measured.ts replaysLeft answers 0 for it), so these spawns read no cache.
     expect(hook("npm run -s efsim -- zmdlogs resources --all --operator Arcane --kept-from HEAD").status).toBe(0);
     expect(hook("npm run -s efsim -- zmdlogs decisions --all --kept-from HEAD > scratch/x.log").status).toBe(0);
+  });
+
+  // Round 71 (the round-70-unaided-views report point 3): the hook, main's guard, judged a worktree's new view option
+  // with main's CLI.
+  it("judges a view with the CLI of the checkout the command runs in, else its own", () => {
+    const own = join(import.meta.dirname, "..");
+    const dir = mkdtempSync(join(tmpdir(), "guard-view-root-"));
+    spawnSync("git", ["init", "-q"], { cwd: dir });
+    mkdirSync(join(dir, "packages/cli/src/commands"), { recursive: true });
+    mkdirSync(join(dir, "sub"));
+    expect(viewRoot(join(dir, "sub"))).toBe(own);
+    writeFileSync(join(dir, "packages/cli/src/viewlock.ts"), "");
+    writeFileSync(join(dir, "packages/cli/src/commands/zmdlogs.ts"), "");
+    expect(realpathSync(viewRoot(join(dir, "sub")))).toBe(realpathSync(dir));
+    expect(viewRoot(tmpdir())).toBe(own);
+    expect(viewRoot(own)).toBe(own);
+    // The fake checkout's empty CLI doesn't load: the hook falls back to its own and still judges.
+    const hook = spawnSync(process.execPath, [join(own, "scripts", "bash-guard.ts")], { input: JSON.stringify({ tool_name: "Bash", cwd: dir, tool_input: { command: "npm run -s efsim -- zmdlogs replay --all" } }), encoding: "utf8", env: { ...process.env, EFSIM_TEST_LOCK_HELD: "", EFSIM_NO_TEST_LOCK: "", [KEPT_RECORDS_ENV]: "off" } });
+    expect(hook.status).toBe(2);
+    expect(hook.stderr).toMatch(/a foreground zmdlogs replay that takes the test lock/);
   });
 
   // Round 64 (the round-63-laevatain-wulfgard report point 1): both answers of the kept-records question, from a stubbed
