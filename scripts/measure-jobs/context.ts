@@ -18,13 +18,61 @@ import type { EntryAnswer } from "./entry.ts";
 import type { NegativeCount } from "./negative.ts";
 import type { UnaidedAnswer } from "./unaided.ts";
 
+/** A totals check's variant tree, replaced by a second checkout of the tree's own code (identity --worker's main). */
+export const TREE_COPY = "<a second checkout of the tree>";
+
 /**
- * Every job kind a worker answers (MeasureJob.what): each has its JOB_FORMATS entry and a WORKER_FILES script
- * (tests/answer-cache.test.ts), and `node scripts/identity.ts --base <ref> --worker` compares each kind's answers at
- * two trees' own workers (round 48, the round-46-measure report point 2).
+ * One check `node scripts/identity.ts --base <ref> --worker` makes of a job kind (identity.ts workerChecks): its label,
+ * the jobs' options, the logs it takes (every log, the verified ones alone, or none: the compiled data's one job keyed
+ * by the kind) and, where the base side answers other jobs, theirs (the totals kind: entry jobs, the answers a totals
+ * job must equal).
  */
-export const JOB_KINDS = ["entry", "placement", "negative", "identity", "data", "data-parts", "totals", "unaided"] as const;
-export type JobKind = (typeof JOB_KINDS)[number];
+export interface KindCheck {
+  readonly label: string;
+  readonly options?: Omit<Partial<MeasureJob>, "key" | "what">;
+  readonly logs?: "all" | "verified" | "none";
+  readonly base?: { readonly what: string; readonly options?: Omit<Partial<MeasureJob>, "key" | "what"> };
+}
+
+/**
+ * One job kind's declaration (round 70, the round-68-measure-lock report point 1: a new kind took edits in eight
+ * places, and only two tests noticed a missing one): the scripts/measure-jobs/ module that computes its answers (its
+ * scripts/measure-format.ts WORKER_FILES entry lists the kind; measure-worker.ts's dispatch table has a line per kind,
+ * typed by JobKind), identity --worker's checks of it, and, for a kind a view reads kept answers of, the
+ * packages/logs measuredrecords.ts builder the view keys its lookup by (the worker's caller builds its jobs with the
+ * same function, so their answer-cache keys agree: tests/answer-cache.test.ts). A new kind is one entry here, its
+ * JOB_FORMATS entry (packages/logs answercache.ts), its module and its WORKER_FILES line: the tests name each one missing.
+ */
+export interface JobKindSpec {
+  readonly module: string;
+  readonly checks: readonly KindCheck[];
+  readonly view?: string;
+}
+
+/**
+ * Every job kind a worker answers (MeasureJob.what) and its declaration: each has its JOB_FORMATS entry and a
+ * WORKER_FILES script (tests/answer-cache.test.ts), and `node scripts/identity.ts --base <ref> --worker` compares each
+ * kind's answers at two trees' own workers (round 48, the round-46-measure report point 2) by its `checks`.
+ */
+export const JOB_KIND_SPECS = {
+  entry: { module: "scripts/measure-jobs/entry.ts", view: "entryJobOf", checks: [{ label: "entry" }, { label: "entry with --hits rows", options: { hits: true } }] },
+  placement: { module: "scripts/measure-jobs/placement.ts", checks: [{ label: "placement" }, { label: "placement with its casts", options: { hits: true } }] },
+  negative: { module: "scripts/measure-jobs/negative.ts", checks: [{ label: "negative control", options: { factors: [0.97, 1.03] }, logs: "verified" }] },
+  identity: { module: "scripts/measure-jobs/identity.ts", checks: [{ label: "identity" }] },
+  data: { module: "scripts/measure-jobs/identity.ts", checks: [{ label: "data", logs: "none" }] },
+  "data-parts": { module: "scripts/measure-jobs/identity.ts", checks: [{ label: "data-parts", logs: "none" }] },
+  totals: {
+    module: "scripts/measure-jobs/totals.ts",
+    checks: [
+      { label: "totals (the tree's copy as its variant) against entry", options: { variants: [TREE_COPY] }, base: { what: "entry" } },
+      { label: "totals with --hits rows against entry with them", options: { variants: [TREE_COPY], hits: true }, base: { what: "entry", options: { hits: true } } },
+    ],
+  },
+  // Round 68: the development logs' unaided simulation (a base before round 68 answers it as a placement job).
+  unaided: { module: "scripts/measure-jobs/unaided.ts", view: "unaidedJobOf", checks: [{ label: "unaided" }] },
+} as const satisfies Readonly<Record<string, JobKindSpec>>;
+export type JobKind = keyof typeof JOB_KIND_SPECS;
+export const JOB_KINDS = Object.keys(JOB_KIND_SPECS) as readonly JobKind[];
 
 export interface MeasureJob {
   readonly key: string;

@@ -79,7 +79,9 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   docs/design/assumptions.md (no cache rebuild, no team-ab for its
   prose). Every reader takes the run's readings through `readingOf`
   (`@efsim/engine`), never a default of its own
-  (tests/assumption-readers.test.ts). A simulation reading the log
+  (tests/assumption-readers.test.ts), and checks a given `id=reading`
+  with assumptions.ts `readingProblem`, never a check of its own (round
+  70: five copies, a numeric reading reaching only some). A simulation reading the log
   check reads on its own path names those functions
   (EngineAssumption.checkReaders; `efsim assumptions --readers` lists
   every site); a reading only a simulation reads is `simulationOnly:
@@ -387,12 +389,15 @@ own test file (tests/<base>.test.ts) beside that budget, the rest named
 branch, its uncommitted changes included, reaches the pending logs'
 check (round 68), the source-scan registry's text match on each changed test
 file, a note when the branch changes code and adds no journal entry,
-`smoke --examples` for a changed kit file, the
+`smoke --examples` for a changed kit file or a change to the engine's
+timing rules (timeline/, assumptions.ts; round 70), the
 source-scan tests by the folders they scan (registry-checks.ts
 REGISTRY_CHECKS, or a `// scans: <tree>/` line among the test file's
 header comments, registry-checks.ts headerScans, round 68: a new test
 that scans a packages/ or scripts/ folder registers one way,
-tests/test-inputs.test.ts fails otherwise; premerge's reuse reads both),
+tests/test-inputs.test.ts fails otherwise; premerge's reuse reads both;
+a file with a header is judged by it alone, and `// scans: none`
+declares one that lists folders and reads no tree, round 70),
 and the
 assumption registries' tests when a registry changed
 (tests/engine-assumptions.test.ts for a kit file,
@@ -407,7 +412,10 @@ a changed kit file's game buffs whose applying hits or triggers changed
 a log-only correction takes a kit buff of its own)).
 After a
 change to the engine's timing rules (packages/engine/src/timeline/, kit
-timing): `npm run smoke` (`npm run smoke -- --examples`: every example
+timing): smoke --examples before the first measure of a timeline/ change
+(measure runs it itself before it queues one and refuses a broken
+example, `--no-smoke-first` queues anyway; round 70); `npm run smoke`
+(`npm run smoke -- --examples`: every example
 played outside the lock, seconds, the tests reading a failing one;
 `--examples --assume <id>=<r>`: each example's total under the readings
 beside its default, and the readings' readers; under
@@ -588,7 +596,10 @@ run keeps its code, a later fix means stopping it and queueing again):
 measure of at most three logs named with `--logs` runs at once, outside
 the test lock; a measure whose answers are kept (scripts/answer-cache.ts,
 packages/logs answercache.ts: by code, fixture, readings and job, every
-worktree's; a change to a worker module (scripts/measure-worker.ts, a
+worktree's; a new job kind is a scripts/measure-jobs/context.ts
+JOB_KIND_SPECS entry (its module, identity's checks, its view's job
+builder; tests/answer-cache.test.ts names each piece it lacks, round
+70); a change to a worker module (scripts/measure-worker.ts, a
 job kind's scripts/measure-jobs/<kind>.ts): tests/answer-cache.test.ts
 says whether to bump ANSWER_FORMAT (an answer computed differently) or
 the kinds' JOB_FORMATS that module decides, or neither (a new describing
@@ -945,10 +956,21 @@ logged frame waits for the state up to the operator's next press, gate
 on one fixture: why the simulation itself shut that operator's
 windows, the check's opener followed back press by press
 (unaided.ts openerChain); its teammate lines carry the forced run's
-count, teammatesteps.ts, beside their own; its cast-lock holds by root
-and drift, each root's kind and skill pair against the log's gap:
-`node scripts/probes/timing/lock-roots.ts --from <ref>`, measure's
-kept unaided runs, round 69); a
+count, teammatesteps.ts, beside their own, and the logged teammate
+casts by skill ("never as a teammate", UnaidedRun.teammateSkills); its
+cast-lock holds by root and drift, each root's kind and skill pair
+against the log's gap: `--locks` (unaidedlocks.ts, round 69's
+lock-roots.ts; a root whose press the placement chose among a shared
+key's skills or opened beside its key's running cast is the
+placement's, UnaidedPress placedBy / sharedKey / split, counted apart),
+the logged basic pairs against a step's window and action:
+`--chain-pairs [--through-skill]`, two commits' kept runs side by side:
+`--against <ref>`, all from measure's kept unaided runs; per press of an
+owner a kit stack's or kit buff's value on both sides: `--stack
+<owner:stack>` / `--kit-buff <owner:id>`, a kit trigger's firings
+paired, each unpaired one by the other side's refusal: `--trigger
+<owner:trigger>` (unaidedstate.ts; a new state question reads
+unaidedRun `atPress`, never a record field of its own; round 70); a
 teammate-model change (timeline/teammates.ts: engine assumptions
 teammate-start, teammate-pause) counts the logs' teammate steps first:
 `node scripts/probes/teammates/teammate-steps.ts` under the lock (the
@@ -1108,7 +1130,9 @@ another operator has it too, it's shared.
 After a batch's kits are in, repeat the pattern review in
 [docs/kit-abstractions.md](docs/kit-abstractions.md#repeating-the-review)
 (`efsim kit-census`; its last section names a kit buff only disabled
-create actions make).
+create actions make; its "Kit timers by clock" names each operator's
+timers on the world's, its own and the enemy's clock: a clock or hold
+test picks its kit there and asserts the hold changed something).
 
 A kit change to an energy gain or an energy block runs `zmdlogs
 resources` on its operator's logs before and after (round 43: Arcane's
@@ -1170,6 +1194,9 @@ window and lock are never read.
 castData.startCdFrame is SkillTiming.startCdFrame: a cooldown starts
 that many frames after its cast (resources.ts castCooldowns, round 45);
 a cooldown lead reads `zmdlogs cooldowns`, whose `set` includes it. A
+ChangeSkillAction's own timer (its owner, duration, lifeTimeType and the
+buff whose end finishes it) is `efsim kit`'s "swapped in by" line under
+the skill it swaps in (buffData.ts skillChanges; round 70). A
 ChangeSkillAction with `inheritOriginSkillCdProgress` one way (the
 swapped-in skill takes the plain one's progress, the swap back none) is
 a `cooldownGroup` whose swapped-in member is `cooldownGroupSets: false`
@@ -1377,8 +1404,12 @@ complex to verify"):
   with the Write tool, then `git commit -F scratch/msg.txt -- <paths>`
   (a new file `git add`ed first; the guard refuses a commit by pathspec
   of a path git doesn't know, or of TypeScript `npm run lint:changed`
-  didn't pass at those contents, scratch/lint-changed.json; `--no-verify`
-  overrides)
+  didn't pass at those contents, scratch/lint-changed.json, a file
+  restored to the merge base's text counted as passed; `--no-verify`
+  overrides; and a message file holding the last commit's message after
+  git's cleanup, the subject of one of the branch's last ten commits, or
+  written before HEAD was committed: a Write refused in the same batch,
+  round 70; `--amend` passes)
   (one function's hunks of a file alone: `node scripts/commit-hunks.ts
   <file> --function <name> -F scratch/msg.txt`, `--with-imports`: the
   import hunks the function's hunks need: it applies the hunks by
@@ -1636,7 +1667,10 @@ The lead: at a round's start, run `npm run measure -- --at <base>
 --unaided` once (background mode), so every agent's first measure reads
 the base from the answer cache (round 34: 383 s of lock per agent
 otherwise; `--unaided` keeps the development logs' unaided runs, about
-3.5 min of workers, for `zmdlogs unaided --all --kept-from <base>`;
+3.5 min of workers, for `zmdlogs unaided --all --kept-from <base>`, and
+a later `measure --unaided` compares each side, variant and `--split`
+part by fight, operator and held combos (measuredrecords.ts
+compareUnaided; an unaided-only run a short job, round 70);
 `node scripts/answer-cache.ts --count --at <base>` counts what is kept), with a
 `--variant` for each reading a brief's "before" number reads (round 59:
 the `shut` count took an agent a 35 min measure of the base); a speed

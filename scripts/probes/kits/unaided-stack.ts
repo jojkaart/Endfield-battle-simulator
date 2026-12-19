@@ -1,28 +1,24 @@
 // Probe (round 69, agent C; scripts/probes/README.md): a kit stack's value at each of its owner's presses in the
-// unaided simulation (packages/logs unaided.ts unaidedRun `stacks`) against the log check's replay (`zmdlogs stack`,
-// stackview.ts stackAtCasts), side by side by logged frame, with the watched kit triggers' firings and refusals in the
-// simulation (`--watch owner:trigger`, TimelineScenario.watchTriggers) and, for each press whose made skill matches
-// `--consumer <regex>` (a battle skill that spends the stack), whether its consumer hit landed on each side.
+// unaided simulation against the log check's replay. Since round 70 (the round-69-fire-chains report points 1 and 2) a
+// thin caller of the view: the stack rows are `zmdlogs unaided <fixture…> --stack <owner:stack> [--diff]`
+// (packages/logs unaidedstate.ts unaidedStateRows; `--kit-buff <owner:id>` the same for a kit buff) and `--watch` is
+// `zmdlogs unaided <fixture…> --trigger <owner:trigger> --list` (triggerPairs: each firing paired, an unpaired one
+// classed by the other side's refusal). What only this probe gives: for each press whose made skill matches
+// `--consumer <regex>` (a battle skill that spends the stack), whether its consumer hit (`--hit <regex>`) landed on
+// each side, and `--element`: both sides' status events of one element in time order.
 //
 // Usage: node scripts/probes/kits/unaided-stack.ts <owner:stack> <fixture…> [--watch <owner:trigger>]… [--consumer <regex> --hit <regex>] [--diff]
 //   e.g. node scripts/probes/kits/unaided-stack.ts chr_0016_laevat:melting_flame 012a --watch chr_0016_laevat:final_strike_absorb --consumer normal_skill --hit extra
-//   --diff: only the presses whose values differ (and the consumer lines). --element <fire|…>: both sides' status
-//   events of that element (inflicted, consumed, reactions, bursts) in time order. --all-refusals: a watched trigger's
-//   refusals for its `by` too (left out by default: a teammate's hit, not the controlled operator's).
+//   --diff: only the presses whose values differ. --element <fire|…>: both sides' status events of that element
+//   (inflicted, consumed, reactions, bursts) in time order.
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FPS } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
-import { devFixtures, logBuffReplay, stackAtCasts, unaidedRun } from "@efsim/logs";
+import { devFixtures, logBuffReplay, triggerPairLines, triggerPairs, unaidedRun, unaidedStateLines, unaidedStateRows } from "@efsim/logs";
 import { printHelp } from "../../usage.ts";
 
 const s = (f: number) => (f / FPS).toFixed(2);
-
-/** A press row's words: the check's value before → the simulation's. */
-export function pairWords(check: number | null | undefined, sim: number | null | undefined): string {
-  const v = (x: number | null | undefined) => (x === undefined ? "-" : x === null ? "unset" : String(x));
-  return `check ${v(check)}  sim ${v(sim)}${check !== undefined && sim !== undefined && check !== sim ? "  DIFF" : ""}`;
-}
 
 function main(argv: readonly string[]): number {
   const args = [...argv];
@@ -39,39 +35,34 @@ function main(argv: readonly string[]): number {
   const hitRe = take("--hit")[0];
   const element = take("--element")[0];
   const diffOnly = args.includes("--diff");
-  const allRefusals = args.includes("--all-refusals");
-  const [spec, ...ids] = args.filter((a) => a !== "--diff" && a !== "--all-refusals");
+  const [spec, ...ids] = args.filter((a) => a !== "--diff");
   if (!spec || !ids.length) {
     process.stderr.write("usage: unaided-stack.ts <owner:stack> <fixture…>\n");
     return 2;
   }
-  const [owner, stack] = spec.split(":") as [string, string];
+  const owner = spec.slice(0, spec.indexOf(":"));
   const data = loadGameData();
   for (const { short, fx } of devFixtures({ ids })) {
     const replay = logBuffReplay(data, fx);
-    const check = stackAtCasts(data, fx, owner, stack);
-    const run = unaidedRun(data, short, fx, { replay, stacks: [spec], watchTriggers: watch, landings: !!consumer || !!element });
-    const simAt = new Map((run.stackAt ?? []).map((x) => [x.press, x]));
-    process.stdout.write(`${short}:\n`);
-    const checkByFrame = new Map(check.filter((c) => c.operator === owner).map((c) => [Math.round((c.t * FPS) / 1000), c]));
-    run.presses.forEach((p, i) => {
-      if (p.operator !== owner) return;
-      const c = checkByFrame.get(p.logged);
-      const sim = simAt.get(i);
-      const line = pairWords(c?.before, sim ? sim.values[spec] : undefined);
-      let extra = "";
-      if (consumer && hitRe && new RegExp(consumer).test(p.skillId)) {
-        const re = new RegExp(hitRe);
+    process.stdout.write(`${unaidedStateLines(data, unaidedStateRows(data, short, fx, { stack: spec }, { replay }), { diff: diffOnly }).join("\n")}\n`);
+    for (const w of watch) {
+      const watched = logBuffReplay(data, fx, undefined, { probe: { refusals: [w] } });
+      const run = unaidedRun(data, short, fx, { replay, watchTriggers: [w] });
+      const pairs = triggerPairs(short, { firings: watched.replay.triggerFirings ?? [], refusals: watched.replay.triggerRefusals ?? [] }, { firings: run.firings ?? [], refusals: run.refusals ?? [] }, w);
+      process.stdout.write(`${triggerPairLines(pairs, w, { list: true }).join("\n")}\n`);
+    }
+    if (!(consumer && hitRe) && !element) continue;
+    const run = unaidedRun(data, short, fx, { replay, landings: true });
+    if (consumer && hitRe) {
+      const re = new RegExp(hitRe);
+      for (const p of run.presses) {
+        if (p.operator !== owner || !new RegExp(consumer).test(p.skillId)) continue;
         const ck = replay.replay.made.find((m) => m.frame === p.logged && m.skillId === p.skillId);
         const checkHit = ck ? replay.replay.hits.some((h) => h.operator === owner && h.skillId === p.skillId && re.test(h.hitId ?? "") && h.frame >= p.logged && h.frame < p.logged + 400) : false;
         const simHit = p.start !== null && (run.landings ?? []).some((h) => h.operator === owner && h.skillId === (p.as ?? p.skillId) && re.test(h.hitId ?? "") && h.frame >= (p.start as number) && h.frame < (p.start as number) + 400);
-        extra = `  consumer: check ${checkHit ? "landed" : "none"}, sim ${simHit ? "landed" : "none"}`;
+        process.stdout.write(`  ${s(p.logged)} ${p.skillId.replace(`${owner}_`, "")} consumer: check ${checkHit ? "landed" : "none"}, sim ${simHit ? "landed" : "none"}\n`);
       }
-      if (diffOnly && !line.includes("DIFF") && !extra) return;
-      process.stdout.write(`  ${s(p.logged)} → ${p.start === null ? "dropped" : s(p.start)}  ${p.skillId.replace(`${owner}_`, "")}${p.as ? ` as ${p.as.replace(`${owner}_`, "")}` : ""}${p.gate ? ` [${p.gate}]` : ""}  ${line}${extra}${c?.changes.length ? `  check: ${c.changes.join("; ")}` : ""}\n`);
-    });
-    for (const f of run.firings ?? []) process.stdout.write(`  sim FIRED ${s(f.frame)} ${f.owner}:${f.trigger} on ${f.event}\n`);
-    for (const r of run.refusals ?? []) if (allRefusals || r.reason !== "by") process.stdout.write(`  sim REFUSED ${s(r.frame)} ${r.owner}:${r.trigger} on ${r.event}: ${r.reason}${r.detail ? ` ${r.detail}` : ""}\n`);
+    }
     if (element) {
       const name = (op: string) => data.operators[op]?.name ?? op;
       const rows = [

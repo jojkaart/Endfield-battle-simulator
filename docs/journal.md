@@ -4,9 +4,93 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 371 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 374 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-18: Round 70 agent C: measure, kept records, the tie probe
+
+**Goal:** friction round 70's measure points (a restart of agent C's lost first try, base f8b1f3b): the unaided
+error per variant and per split part, one declaration per measure job kind, each variant's reach a tested
+function, smoke before a timeline measure, an unaided-only measure's lock estimate, the kept-records views'
+`quiet` flag, and one tie-order probe.
+
+**Done:**
+- `measure --unaided` compares its sides by fight, operator and gate (packages/logs measuredrecords.ts
+  compareUnaided, unaidedComparisonLines: the moved fights, operators whose mean moved more than a point, combos
+  a gate held or dropped), runs each `--variant` / `--variant-patch` / `--variant-edits` on its own tree (a kit-only
+  patch on its teams' fights) against the plain tree, and each `--split` part on the fights whose unaided run the
+  whole change moved, even where no verdict moved (round-69-census point 1). A two-log check: combo-queue=free
+  −16.5% → −9.0%. The record is B's to reuse for `zmdlogs unaided --against-patch`.
+- A measure job kind is one scripts/measure-jobs/context.ts JOB_KIND_SPECS entry; the worker's dispatch, identity's
+  `--worker` checks and the view builders read it, and tests/answer-cache.test.ts names each missing piece
+  (round-68-measure-lock point 1). `identity --base f8b1f3b --worker` on two logs: every job kind the same; worker
+  blobs rewritten, no format bump.
+- measure.ts variantReach / variantNeedsPlain (round-68-measure-lock point 4), tests/measure-reach.test.ts.
+- measure plays `smoke --examples` before it queues a timeline/ or assumptions.ts change and refuses a broken
+  example unless `--no-smoke-first` (round-69-cast-locks point 1); CLAUDE.md lines in
+  docs/for-the-lead/round-70-c.md.
+- An `--unaided` measure is labelled "measure.ts unaided" in the lock's history, and one whose other answers are
+  kept is estimated from its unaided work (keptWork, UNAIDED_COST_FACTOR 2) until the label has runs
+  (round-68-unaided point 5).
+- `zmdlogs totals --by event` and `zmdlogs unaided` read kept records with keptLine's shared count line
+  (`rest: "left out"`); `gates` keeps `quiet` for its second record of the same answers (round-68-measure-lock
+  point 6).
+- scripts/probes/timing/tie-order.ts `--by slot|pair|kind|opener|controlled[,…]` from measure's kept combo windows
+  (`--kept-from`), `--fresh` the replay; tie-kinds.ts retired (round-69-team-chains point 2). At f8b1f3b's kept
+  records: by kind an infliction's icon before a forced reaction's 0 of 19 (5 beyond 1 s), round 69's count; by
+  slot 97 of 308 in slot order (round 67: 96 of 307 from the replay).
+
+**Decisions:** the kept form of tie-order can't tell an `ahead` opening (GateWindow keeps no event kind); adding one
+would change gatesview's record and the answers' format, so `--fresh` keeps the exact count. `--by controlled`
+needs the replay's state and is refused without `--fresh`. Smoke-first runs on the working tree only; with `--at`
+it names the smoke command instead.
+
+**Problems:** the first try of this agent was lost; the restart redid every point from f8b1f3b. Nothing here
+changes what the replay, the check or the unaided run computes: the scoreboard and the unaided error (−16.5% on
+the two-log checks, unchanged at both sides) stay as they were.
+
+## 2026-12-18: Round 70 A: the unaided view's per-press questions
+
+Goal: friction round 70, agent A (base f8b1f3b; a restart of the first try, lost with a container
+change). Round 69's agents each wrote a scratch script per question over the unaided run; make them
+views of `zmdlogs unaided`, reading measure's kept runs where they can.
+
+Done:
+- `--locks [--top n]`, `--chain-pairs [--through-skill] [--list]`, `--against <ref>`
+  (packages/logs/src/unaidedlocks.ts; the round-69-cast-locks report point 2). On the same runs
+  `--locks` gives lock-roots.ts's counts (2002 holds, 1108 s; 778 roots, 326 s at f8b1f3b);
+  scripts/probes/timing/lock-roots.ts is a thin caller now (its `--jsonl` input, and its round-69
+  numbers are cited in CLAUDE.md, open-problems and timing.ts).
+- UnaidedPress `placedBy`, `sharedKey`, `split` (LoggedCast.chosen and notJoined; the report's point
+  3): at d4e436ed7 200 of the 778 lock roots (81 s of 326 s) are on such a press, Zhuang Fangyi's
+  attack3 → attack4 (39 roots, 28 s) and Arcane's split attack4 (9, 25 s) among them, now a kind of
+  their own. A shared key's `window` choice is most of them (129 roots, 44 s): not all of those are
+  the placement's error, so the lines say "perhaps".
+- `--stack <owner:stack>` / `--kit-buff <owner:id>` [--diff] and `--trigger <owner:trigger>`
+  (packages/logs/src/unaidedstate.ts; the round-69-fire-chains report points 1 and 2). The check's
+  side is BuffReplay.stateAt the frame before the logged press (one replay for both questions);
+  the simulation's comes through a new unaidedRun `atPress` callback, which replaces round 69's
+  `stacks` / UnaidedRun.stackAt: a new state question needs no record field in unaided.ts.
+  012a's Melting Flame gives the round-69 probe's 13 DIFF rows. Trigger firings pair within 1 s,
+  then on the same event within 5 s (a lock-held press drifts: 40d9's absorb was 1.4 s late); an
+  unpaired one is classed by the other side's refusal near it, `by` refusals left out (another
+  operator's event the trigger never takes). scripts/probes/kits/unaided-stack.ts is a thin caller,
+  kept for its `--consumer` and `--element`.
+- UnaidedRun.teammateSkills and the "logged teammate casts by skill" line (the round-69-census
+  report point 3).
+- FORCED first in `zmdlogs decisions`' usage, and question rows in docs/design/data.md (the
+  round-69-fire-chains report point 5, and one per new option, so `zmdlogs which` finds them).
+
+Checks: `npm run measure -- --base f8b1f3b --unaided`: no log's verdicts moved; the unaided mean
+−22.3% → −22.3% (mean |·| 24.3%), every fight and operator the same (`--against`). CLAUDE.md's
+unaided paragraph: docs/for-the-lead/round-70-a.md.
+
+Problems: the main checkout's bash guard parses a view's options with main's code, so a foreground
+`zmdlogs unaided --all --kept-from <ref> --locks` (no lock needed) was refused as locking until the
+merge; run in the background meanwhile. resourcesview.ts already exported a `placementWords`: the
+barrel's `export *` silently dropped mine (a TypeError at run time, no type error); renamed
+pressPlacementWords.
 
 ## 2026-12-18: Round 70 agent B: unaided variants, stage factors, refusal reasons, window events
 
@@ -53,6 +137,41 @@ test-inputs' planning reach, fixed by the byElement commit. No scoreboard move.
 Left: the Hard 11 break phase ends at the log's Stagger break, not the simulation's own;
 `zmdlogs unaided --all`'s per-skill line by failed part (A's CLI file); the measure half of
 the variant view (C).
+
+## 2026-12-18: Round 70 E: guard, lint-changed, registries, readings, kit tools
+
+Goal: agent E's twelve weighted points of friction round 70 (a restart from f8b1f3b; the first try was lost
+with a container change).
+
+Done:
+
+- **Stale commit messages** (the round-68-tests-reach report point 3, the round-68-unaided report point 4):
+  the guard had compared the message file with HEAD's message raw since round 18, and three stale commits
+  still went in. It now compares after git's own cleanup (bash-guard.ts cleanMessage), refuses a subject
+  one of the branch's last ten commits has, and a file written before HEAD was committed (HEAD not a
+  merge); `--amend` passes. Which of these the lost commits tripped can't be told (they were amended).
+- **One reading check** (the round-68-engine report point 2): assumptions.ts readingProblem; context.ts,
+  assume.ts, measure.ts and measure-worker.ts (agents B's and C's files, their call sites only) return or
+  throw its text with their own prefix. The worker feature-detects it for an older tree; WORKER_BLOB set,
+  no format bump.
+- **lint:changed** (the round-69-census report points 4 and 5): an engine timing change (timeline/,
+  assumptions.ts) plays `smoke --examples`; the pass record covers a TypeScript file restored to the merge
+  base's text, so a revert commits without `--no-verify`.
+- **Registries** (the round-68-unaided report points 1 and 8, the round-68-tests-reach report point 4): a
+  change to registry-checks.ts runs the tests that read its answers; engine-assumptions' list of a log
+  source's checks is arrayContaining; a test file with a `// scans:` header is judged by it alone, and
+  `// scans: none` declares one that lists folders and reads no tree; tests/log-clock-holds.test.ts
+  registers with a header, its REGISTRY_CHECKS entry gone.
+- **Kit tools** (the round-68-engine report point 3, the round-69-fire-chains report point 3):
+  kit-census's "Kit timers by clock" (kitTimers); `efsim kit`'s "swapped in by" line per ChangeSkillAction
+  (buffData.ts skillChanges: owner, slot, duration, lifeTimeType, the buff whose end finishes it).
+- **split-module.ts** (the round-68-measure-lock report point 3): localShadows, a checker over the file
+  alone, so a local named like a top-level declaration is no reference; 3.7 s for a measure.ts dry run.
+
+Problems: the clone was shallow (250 commits, its `.git/shallow` written the same day), so
+tests/lint-changed.test.ts's quick-way test, which reads commit d91f283, failed at the base and
+lint:changed with it; `git fetch --unshallow origin` fixed it for every worktree. Nothing moved a log:
+identity against f8b1f3b, and snapshots:update at the end.
 
 ## 2026-12-18: Round 70 F: friction.ts paperwork, test renumbering at the merge, lead-files sub-records
 
@@ -305,142 +424,3 @@ point 3), and fix what a log proves.
 unaided error (94 fights −23.8%, mean |·| 25.6%) stay at the base's.
 docs/open-problems.md round 65's point 3 carries the round's ruled-out
 and still-possible items.
-
-## 2026-12-09: Round 68: friction improvements
-
-Goal: friction round 68, round 66's six reports (its paperwork agent's
-among them), round 67's three and round 66's backlog (45 points), split
-between five agents on 72f4768 (tooling and behaviour-preserving engine
-code), then the paperwork by a sixth agent, P, once the five had merged.
-
-- **A** (the unaided simulation and its log rules): the engine's
-  forceComboWindow and enemyOnlyOpener shared with the replay, the
-  replay's pre-fight press (unaided mean −24.23% → −23.84%), one source
-  of a fixture's clock holds (replaysteps.ts logClockHolds) as the
-  scenario's clockHolds, UnaidedPress.openerClass, `unaided --windows`,
-  `--operator` as a comma list
-  (docs/journal/2026-12-09-07-round-68-a-the-unaided-simulation-and-its-log-rules.md).
-- **B** (the engine): numeric readings, TimelineScenario.clockHolds,
-  tests/helpers/state.ts cloneState, playRotation's teammates "off", the
-  data cache's trace past comments, `gates --by skill`,
-  `teammate-steps.ts --rows/--from`
-  (docs/journal/2026-12-09-04-round-68-b-readings-by-value-a-scenario-s-clock-holds-test.md).
-- **C** (measure, the lock, kept records): measure's `unaided` job and
-  `unaided --kept-from`, the kept record kinds declared once with their
-  size budget, bench's `to quote:` line, a `--with-*` measure queued as
-  long, `answer-cache.ts --count`, the queue model in lockqueue.ts,
-  measure.ts selectKeys and routeVariants, a locked view's EFSIM-DONE line
-  (docs/journal/2026-12-09-06-round-68-c-measure-the-lock-and-kept-records.md).
-- **D** (tests' reach, lint-changed, hold-out paths, split-module): no
-  test reaches usage.ts (worktree-links.ts), `--related --named`'s
-  too-common rule, comments out of the declarations' and the log check's
-  keys, scripts/holdout-paths.ts, `// scans:` headers, a changed source's
-  own test in lint:changed, split-module's root `--to`
-  (docs/journal/2026-12-09-05-round-68-d-tests-reach-lint-changed-hold-out-paths-split.md).
-- **E** (friction.ts, docs, edit.ts, lead-files, lead-status,
-  check-links): `edit.ts --reverse` and `commit-hunks --edits`, the
-  sub-agent's waiting form, `lead-files --record ticket`, lead-status's
-  ranking, `check-links --renumber-test`, outcomes' and summary's fixes
-  (docs/journal/2026-12-09-03-round-68-e-friction-tools-lead-files-and-the-waiting-rule.md).
-- **P** (the paperwork): the ten processed reports moved to
-  docs/friction-done/ with their outcomes; the summary is
-  docs/friction-done/2026-12-09-round-68.md; the new backlog,
-  docs/friction/2026-12-09-backlog-after-round-68.md, has no numbered
-  points (the parked list, the Declined section and the accuracy list as
-  they were). The parts agents left are in their own round-68 reports (A's
-  points 6 to 8, C's points 2 and 4), which with the other three make 69
-  points for the next rounds: two rounds.
-
-Decisions: no point carried, so `carry … none --lists`. A's journal
-commits 9078f79 and 8b6aa55 (journal and docs/open-problems.md) were
-taken out of the outcomes by hand. README.md names neither the unaided
-simulation nor the tooling, so it is unchanged. P proposes no CLAUDE.md
-lines.
-
-Problems: the drafts still credit a journal commit that also changes
-docs/open-problems.md (isPaperwork leaves it out only beside the journal,
-the roadmap, docs/for-the-lead/ and docs/friction*/, design docs as an
-extra): A's two entries were drafted under three points. Otherwise the
-drafts needed rewording only; the tally (45 done) and `--merge-tests`
-filled what round 66's P had written by hand.
-
-Checks: main was still at 5c53130; `premerge --preflight` found nothing
-to fix; the final `npm run snapshots:update` changed no file ("current":
-every snapshot suite's inputs as at A's last run, its files that run's).
-
-## 2026-12-09: Round 68 A: the unaided simulation and its log rules
-
-Goal (friction round 68, agent A, base 72f4768): the unaided simulation's own copies of the log replay's rules
-and its views (the round-67-combo-windows report points 1–4, the round-67-world-hold report point 1, the
-round-67-teammates report point 2).
-
-What was done:
-
-- One pre-fight press, forced window and enemy-only opener for both paths: replayrun.ts `withCastBeforeLog` is
-  exported (taking BuffReplay.beforeLog's {operator, skillId, start}) and unaidedRun calls it where it had pressed at
-  frame 0; engine drivers.ts `forceComboWindow` (replayCast's next frame, unaided.ts COMBO_WINDOW_FRAMES,
-  teammatesteps.ts's forced press) and model.ts `enemyOnlyOpener` beside windowCombos (B's package, one function
-  each, committed alone). The unaided simulation (`zmdlogs unaided --all --json`, 94 one-target fights): −24.23% →
-  −23.84% mean, mean |·| 25.98% → 25.59%, 13 fights moved (1d91 −49.7 → −45.2%, e30b −6.2 → −2.3%), combos held
-  or dropped by a window or the queue 652 → 657, Liino's mean +9.3 → +8.0%. identity against 72f4768: the same.
-- One source of a fixture's clock holds: replaysteps.ts `logClockHolds` (pauses, hidden holds, the breaks' holds
-  placed before their ms, each {kind, frame, frames, clocks}), which replaySteps and unaided.ts unaidedHolds read;
-  tests/log-clock-holds.test.ts also keeps `fx.pauses` read nowhere else (a registered source scan). Its shape is the one
-  round 68 B's TimelineScenario `clockHolds` takes. identity: the same. Once B's field was on main, unaidedRun hands
-  them to the engine (unaided.ts unaidedClockHolds: a pause `all`, a hidden hold `world`, whole frames from frame 1)
-  and its own stepping (stepTo) went: the unaided run under the default holds is the same, −23.84% mean, mean |·|
-  25.59%, no fight moved. tests/clock-holds.test.ts is B's (the engine field); this round's scan was renamed
-  tests/log-clock-holds.test.ts at the merge.
-- UnaidedPress.openerClass (check-event, forced, ahead, none) and openerBy; the per-fight, per-operator and
-  all-operators lines count by class.
-- `zmdlogs unaided <fixture> --windows <op>` (unaidedRun `watch`): the operator's window openings as the run's states
-  showed them, and per held combo the check's window, the simulation's, and the check's opener followed back press by
-  press (openerChain). 1d91 Liino 45.47 s: Ardelia's combo dropped by the queue behind Typhoeus's icon.
-- `zmdlogs unaided` prints the forced run's teammate count (teammatesteps.ts, the same replay) beside its own
-  teammate line (UnaidedRun.forcedTeammates).
-- `--operator` takes a comma list in every zmdlogs view (zmdlogs.ts operatorsOf).
-
-Decisions: the simulation's window history comes from its states, not from window events, which the engine records
-only in a replayed fight (TimelineContext.replayed also turns off the icon queue): a refresh overwritten before the
-next press isn't seen; an engine flag recording them in a simulation is B's package and goes to the backlog.
-teammatesteps.ts's forced run still makes no pre-fight press (adding it would move round 67 B's fitted teammate
-count): left as it was, for the backlog.
-
-Scoreboard: unchanged (see the final snapshots:update).
-
-## 2026-12-09: Round 68 C: measure, the lock and kept records
-
-Goal: agent C of friction round 68 (base 72f4768), ten points on measure, the test lock and
-measure's kept records. A tooling round: no scoreboard number moves.
-
-Done:
-
-- A measure job kind `unaided` (scripts/measure-jobs/unaided.ts, JOB_FORMATS `unaided: 1`):
-  `npm run measure -- --unaided` runs `zmdlogs unaided`'s defaults on every development log at
-  the code and the base, kept in the answer cache, and prints each side's mean error;
-  `zmdlogs unaided --kept-from <ref>` reads them with nothing replayed (the check's bias from
-  that commit's records too), and without it reads this code's kept runs and replays the rest.
-  At 72f4768: 94 fights, mean −24.2%, mean |·| 26.0% (the round-67 number), in 206 s of
-  workers; the view then takes seconds. identity.ts `--worker` runs the kind.
-- measure with `--with-*` jobs queues as a long job whose estimate adds the jobs' recorded runs
-  (measureTicket); the exclusive wait's status line was already round 66's (1e29c1b).
-- measure.ts main's selection is `selectKeys` (readers passed in; main and cachePlan) and its
-  variant routing `routeVariants`: holdout-blindness and measure.test call them instead of
-  matching main's source text.
-- testlock.ts's queue model moved to scripts/lockqueue.ts (split-module `--reexport`: no importer
-  changed; testlock re-exports the names until the lead drops it after the merge). Its jobLabel's
-  local `main` had to be renamed first: split-module read it as the module's `main`.
-- `node scripts/answer-cache.ts --count --at <ref>`: a commit's kept plain entries and unaided
-  runs; measure's cache line says when the base isn't measured whole yet.
-- Kept record kinds are declared once (measuredrecords.ts RECORD_VIEW_MODULES); keptLine's
-  `rest` ("replayed" or "left out"); a record's unit and size budget (frames, exact values,
-  RECORD_BYTES_BUDGET 100 kB median) and `node scripts/measured-records.ts --sizes` (at 72f4768
-  the medians run from 1.7 kB, resources, to 77 kB, damageSides).
-- The lock's docs: EFSIM_TEST_LOCK_FILE and that a locked command loads only after its wait.
-- bench ends with a `to quote:` line; rules.md says speed sections quote it.
-- A locked zmdlogs view's rerun ends with `EFSIM-DONE zmdlogs-<view> pass|fail` for runstate wait.
-
-Problems: the container restarted mid-round and killed the base measure; run again, it read
-the plain entries from the answer cache and only the unaided runs cost time. The bash guard
-judges by main's copy, so `zmdlogs unaided --all --kept-from` is refused in the foreground
-until this branch merges (the worktree's copy says ok).

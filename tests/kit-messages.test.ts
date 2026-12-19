@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { KitBuff } from "@efsim/engine";
 import { DATA_FIELDS, HIT_FACTS_ARE_DATA_FIELDS, loadGameData, loadKits, unloggedAttachedBuffs } from "@efsim/data";
-import { compiledCensus } from "../packages/cli/src/commands/kit-census.ts";
+import { compiledCensus, kitTimers } from "../packages/cli/src/commands/kit-census.ts";
 import { treeKitProblem } from "../scripts/measure.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -106,5 +106,22 @@ describe("the likely-loggedAs screen from the data (kits.ts unloggedAttachedBuff
     // Round 24 (the overlap-clock report point 2): the layered kit buffs by stacking type, 458b's Thermite Cutter at 11.
     expect(text).toMatch(/^ +\d+ {2}stackingType 11: [^\n]*wpn_sword_0012:wpn_sword_0012\.team_atk/m);
     expect(text).toMatch(/^ +\d+ {2}stackingType 2: [^\n]*suit_combo_cd01/m);
+    // Round 70 (the round-68-engine report point 3): the operators' timers by clock, Antal's Focus on the world's.
+    expect(text).toMatch(/^Kit timers by clock /m);
+    expect(text).toMatch(/^ {4}Antal \(chr_0023_antal\): buffs [^\n]*\bfocus\b/m);
+    expect(text).toMatch(/^ {4}Typhoeus \(chr_0034_typhoea\): hits [^\n]*floating_attack1:burst/m);
+    expect(text.indexOf("Kit timers by clock")).toBeLessThan(text.indexOf("Kit buffs whose game buff only disabled actions create"));
+  });
+
+  it("kit-census sorts a kit's timers by clock", () => {
+    const kit = {
+      buffs: [{ id: "timed", label: "", target: "self", duration: 5 }, { id: "until-ended", label: "", target: "self" }, { id: "locked", label: "", target: "self", duration: 0 }],
+      skills: [{ skillId: "chr_0099_x_normal_skill", hits: [{ id: "tick", world: true }, { id: "late", enemyDelay: 8 }, { id: "plain" }] }],
+      triggers: [
+        { id: "later", on: { event: "cast" }, delay: 10, do: [] },
+        { id: "cd", on: { event: "hit" }, cooldown: 2, cooldownClock: "world", do: [{ kind: "choose", options: [{ weight: 1, do: [{ kind: "hits", world: true, hits: [{ id: "spark" }] }] }] }] },
+      ],
+    } as unknown as Parameters<typeof kitTimers>[0];
+    expect(kitTimers(kit)).toEqual({ world: { buffs: ["timed"], hits: ["normal_skill:tick", "cd:spark"], cooldowns: ["cd"] }, owner: ["later"], enemy: ["normal_skill:late"] });
   });
 });

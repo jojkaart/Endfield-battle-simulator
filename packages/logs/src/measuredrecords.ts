@@ -152,12 +152,23 @@ export function keptRecords<V extends RecordView>(view: V, files: readonly strin
   const kept = new Map<string, NonNullable<MeasuredRecords[V]>>();
   const missing: string[] = [];
   for (const [file, key] of keys) {
-    const a = cache?.get({ key, what: "entry" }) as { records?: MeasuredRecords } | undefined;
+    const a = cache?.get(entryJobOf(key)) as { records?: MeasuredRecords } | undefined;
     const r = a?.records?.[view];
     if (r !== undefined) kept.set(file, r as NonNullable<MeasuredRecords[V]>);
     else missing.push(file);
   }
   return { kept, missing };
+}
+
+/**
+ * A log's entry job (measure's "entry" kind: its snapshot entry and records, scripts/measure-jobs/entry.ts), as measure
+ * asks it and a view looks its kept answer up (round 70, the round-68-measure-lock report point 1: each built the job's
+ * literal of its own, so a key the two sides disagreed on would replay silently; measure-jobs/context.ts JOB_KIND_SPECS
+ * names this builder for the kind). `hits`: the --hits rows (a job keyed apart); `fixtures`: where the worker reads a
+ * log new since the tree's commit (not part of the answer's key: the fixture's content is).
+ */
+export function entryJobOf(key: string, o: { readonly hits?: boolean | undefined; readonly fixtures?: string | undefined } = {}): { readonly key: string; readonly what: "entry"; readonly hits?: true; readonly fixtures?: string } {
+  return { key, what: "entry", ...(o.hits ? { hits: true as const } : {}), ...(o.fixtures !== undefined ? { fixtures: o.fixtures } : {}) };
 }
 
 /**
@@ -195,6 +206,136 @@ export function keptUnaided(files: readonly string[], assume: Readonly<Record<st
 export function keptUnaidedLine(kept: number, total: number, from?: string): string {
   if (from !== undefined) return `unaided: the runs measure kept at ${from}'s code (--kept-from), ${kept} of ${total} logs${kept < total ? `; ${total - kept} left out, not measured there at these fixtures, readings and options (\`npm run measure -- --at ${from} --unaided\` keeps them)` : ""}; nothing replayed`;
   return `unaided: ${kept} of ${total} logs' runs from measure's kept answers (this code, fixtures, readings and options; --fresh replays them)${kept < total ? `, ${total - kept} replayed` : ""}`;
+}
+
+// Two sides' unaided runs paired by fight and operator (round 70, the round-69-census report point 1 and the
+// round-69-team-chains report point 1: a change's unaided effect was two means a side, and its per-fight and
+// per-operator changes a scratch diff of two `--json` dumps). measure prints it for --base, each --variant against the
+// plain tree and each --split part; a view comparing two runs (`zmdlogs unaided --against…`) reads the same record.
+// Development logs only: no hold-out is ever simulated (scripts/measure-jobs/unaided.ts refuses one).
+
+/** What a comparison reads of a fight's unaided run: its totals, team and (for the combo counts) its presses. */
+export type UnaidedCompared = Pick<UnaidedRun, "several" | "simulated" | "logged" | "team"> & { readonly presses?: UnaidedRun["presses"] };
+
+/** One fight's error (simulated ÷ logged − 1, %) on both sides. */
+export interface UnaidedFightChange {
+  readonly key: string;
+  readonly before: number;
+  readonly after: number;
+}
+
+/** One operator's error over the fights both sides have (mean, mean |·|, %), on both sides. */
+export interface UnaidedOperatorChange {
+  readonly operator: string;
+  readonly fights: number;
+  readonly before: { readonly mean: number; readonly meanAbs: number };
+  readonly after: { readonly mean: number; readonly meanAbs: number };
+}
+
+/** The combos a gate held (started late) or dropped, over the fights both sides have. */
+export interface UnaidedComboCount {
+  readonly held: number;
+  readonly dropped: number;
+}
+
+/**
+ * Two sides' unaided runs compared on the fights against one target both have (a several-targets fight's totals
+ * aren't comparable): the fights' mean and mean |·| per side, the fights whose total moved (the largest change first),
+ * every operator's mean per side (the largest change first), and the combos held or dropped per side where both sides'
+ * runs carry their presses.
+ */
+export interface UnaidedComparison {
+  readonly fights: number;
+  readonly before: { readonly mean: number; readonly meanAbs: number };
+  readonly after: { readonly mean: number; readonly meanAbs: number };
+  readonly moved: readonly UnaidedFightChange[];
+  readonly operators: readonly UnaidedOperatorChange[];
+  readonly combos?: { readonly before: UnaidedComboCount; readonly after: UnaidedComboCount };
+}
+
+const pctOf = (simulated: number, logged: number) => (logged > 0 ? 100 * (simulated / logged - 1) : null);
+const meanOf = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+
+/** The combos a gate held or dropped among presses (UnaidedPress: a combo with its gate set, started late or never). */
+export function unaidedComboCount(presses: UnaidedRun["presses"]): UnaidedComboCount {
+  let held = 0;
+  let dropped = 0;
+  for (const p of presses) {
+    if (p.kind !== "combo" || !p.gate) continue;
+    if (p.start === null) dropped++;
+    else if (p.own > 0) held++;
+  }
+  return { held, dropped };
+}
+
+/** Two sides' unaided runs compared (UnaidedComparison), by the keys both maps have. */
+export function compareUnaided(before: ReadonlyMap<string, UnaidedCompared>, after: ReadonlyMap<string, UnaidedCompared>): UnaidedComparison {
+  const both = [...after.keys()].filter((k) => before.has(k)).sort();
+  const errs: { key: string; before: number; after: number }[] = [];
+  const ops = new Map<string, { before: number[]; after: number[] }>();
+  let presses = true;
+  const combos = { before: { held: 0, dropped: 0 }, after: { held: 0, dropped: 0 } };
+  for (const k of both) {
+    const [b, a] = [before.get(k) as UnaidedCompared, after.get(k) as UnaidedCompared];
+    if (b.presses && a.presses) {
+      for (const [side, r] of [["before", b], ["after", a]] as const) {
+        const c = unaidedComboCount(r.presses as UnaidedRun["presses"]);
+        combos[side].held += c.held;
+        combos[side].dropped += c.dropped;
+      }
+    } else presses = false;
+    if (a.several || b.several) continue;
+    const [eb, ea] = [pctOf(b.simulated.total, b.logged.total), pctOf(a.simulated.total, a.logged.total)];
+    if (eb === null || ea === null) continue;
+    errs.push({ key: k, before: eb, after: ea });
+    for (const op of a.team) {
+      const [ob, oa] = [pctOf(b.simulated.perOperator[op] ?? 0, b.logged.perOperator[op] ?? 0), pctOf(a.simulated.perOperator[op] ?? 0, a.logged.perOperator[op] ?? 0)];
+      if (ob === null || oa === null) continue;
+      const row = ops.get(op) ?? { before: [], after: [] };
+      row.before.push(ob);
+      row.after.push(oa);
+      ops.set(op, row);
+    }
+  }
+  const side = (xs: readonly number[]) => ({ mean: meanOf(xs), meanAbs: meanOf(xs.map(Math.abs)) });
+  return {
+    fights: errs.length,
+    before: side(errs.map((e) => e.before)),
+    after: side(errs.map((e) => e.after)),
+    moved: errs.filter((e) => e.before !== e.after).sort((x, y) => Math.abs(y.after - y.before) - Math.abs(x.after - x.before) || x.key.localeCompare(y.key)),
+    operators: [...ops].map(([operator, r]) => ({ operator, fights: r.before.length, before: side(r.before), after: side(r.after) })).sort((x, y) => Math.abs(y.after.mean - y.before.mean) - Math.abs(x.after.mean - x.before.mean) || x.operator.localeCompare(y.operator)),
+    ...(presses && both.length ? { combos } : {}),
+  };
+}
+
+/** How many moved fights unaidedComparisonLines lists by default (the rest a count). */
+export const UNAIDED_FIGHTS_LISTED = 8;
+/** An operator's mean that moved less than this many points isn't listed by unaidedComparisonLines (the census's "more than a point"). */
+export const UNAIDED_OPERATOR_POINTS = 1;
+
+/**
+ * A comparison's lines (indented two spaces): the fights' mean and mean |·| before → after, the moved fights (the
+ * largest UNAIDED_FIGHTS_LISTED by id, the rest a count; `listed`), the operators whose mean moved more than
+ * UNAIDED_OPERATOR_POINTS (`points`) with their mean |·|, and the held and dropped combos per side. `id` names a fight
+ * (default: its key's file name), `name` an operator. Development logs only, as the runs are.
+ */
+export function unaidedComparisonLines(c: UnaidedComparison, o: { readonly beforeLabel: string; readonly afterLabel: string; readonly id?: (key: string) => string; readonly name?: (op: string) => string; readonly listed?: number; readonly points?: number }): string[] {
+  const w = (p: number) => `${p >= 0 ? "+" : "−"}${Math.abs(p).toFixed(1)}%`;
+  const id = o.id ?? ((k: string) => (k.split("/").pop() as string).replace(/\.json$/, ""));
+  const name = o.name ?? ((op: string) => op);
+  const listed = o.listed ?? UNAIDED_FIGHTS_LISTED;
+  const points = o.points ?? UNAIDED_OPERATOR_POINTS;
+  const out = [`  ${o.afterLabel} against ${o.beforeLabel}, the ${c.fights} fights against one target both have: mean ${w(c.before.mean)} → ${w(c.after.mean)}, mean |·| ${c.before.meanAbs.toFixed(1)}% → ${c.after.meanAbs.toFixed(1)}%`];
+  if (!c.moved.length) out.push("    no fight's total moved");
+  else {
+    const shown = c.moved.slice(0, listed);
+    out.push(`    ${c.moved.length} fight(s) moved: ${shown.map((f) => `${id(f.key)} ${w(f.before)} → ${w(f.after)}`).join(", ")}${c.moved.length > shown.length ? `, and ${c.moved.length - shown.length} more` : ""}`);
+  }
+  const ops = c.operators.filter((x) => Math.abs(x.after.mean - x.before.mean) > points);
+  if (ops.length) out.push(`    operators whose mean moved more than ${points} point(s): ${ops.map((x) => `${name(x.operator)} ${w(x.before.mean)} → ${w(x.after.mean)} (${x.fights} fight(s), mean |·| ${x.before.meanAbs.toFixed(1)}% → ${x.after.meanAbs.toFixed(1)}%)`).join("; ")}`);
+  else if (c.moved.length) out.push(`    no operator's mean moved more than ${points} point(s)`);
+  if (c.combos) out.push(`    combos a gate held or dropped: held ${c.combos.before.held} → ${c.combos.after.held}, dropped ${c.combos.before.dropped} → ${c.combos.after.dropped}`);
+  return out;
 }
 
 /**
@@ -317,7 +458,7 @@ export function keptReplaySeconds(files: readonly string[], assume: Readonly<Rec
   const out = new Map<string, KeptCost>();
   for (const [file, key] of keys) {
     for (const [at, cache] of caches) {
-      const a = cache()?.get({ key, what: "entry" }) as { seconds?: unknown; read?: unknown } | undefined;
+      const a = cache()?.get(entryJobOf(key)) as { seconds?: unknown; read?: unknown } | undefined;
       if (typeof a?.seconds === "number") {
         out.set(file, { seconds: a.seconds, at, ...(Array.isArray(a.read) ? { read: a.read.filter((x): x is string => typeof x === "string") } : {}) });
         break;

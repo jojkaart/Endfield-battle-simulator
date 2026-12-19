@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chained, commitMessageFile, commitPathspecs, contentHash, guardCopy, KEPT_RECORDS_ENV, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, zmdlogsView } from "../scripts/bash-guard.ts";
+import { chained, cleanMessage, commitMessageFile, commitPathspecs, contentHash, guardCopy, KEPT_RECORDS_ENV, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, recentCommits, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, zmdlogsView, type RecentCommit } from "../scripts/bash-guard.ts";
 import { cachedWork, cachedWorkLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
 import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
@@ -295,11 +295,38 @@ describe("scripts/bash-guard.ts", () => {
     expect(commitMessageFile("git log -F x")).toBeUndefined();
     expect(commitMessageFile("git commit -m title -- a")).toBeUndefined();
     const head = "Totals: share per line\n\nbody\n\nCo-Authored-By: x\n";
-    expect(staleMessage("scratch/msg.txt", head.trim() + "\n", head)).toMatch(/still holds the last commit's message/);
+    const recent = (message: string, more: readonly Partial<RecentCommit>[] = []): RecentCommit[] => [{ hash: "aaa1111", message, time: 1000, merge: false }, ...more.map((c, i) => ({ hash: `bbb${i}`, message: "Older\n", time: 900 - i, merge: false, ...c }))];
+    expect(staleMessage("scratch/msg.txt", head.trim() + "\n", recent(head))).toMatch(/still holds the last commit's message \(git log -1, aaa1111\)/);
     // Round 64 (the round-63-estella-akekuri report point 6): the Write tool needs a Read first; or a new file.
-    expect(staleMessage("scratch/msg.txt", head, head)).toMatch(/Read it, then Write this commit's message into it .*or write a new file \(scratch\/msg-2\.txt\) and commit with -F that/);
-    expect(staleMessage("scratch/msg.txt", "Another change\n", head)).toBeUndefined();
-    expect(staleMessage("scratch/msg.txt", "  \n", head)).toBeUndefined();
+    expect(staleMessage("scratch/msg.txt", head, recent(head))).toMatch(/Read it, then Write this commit's message into it .*or write a new file \(scratch\/msg-2\.txt\) and commit with -F that/);
+    expect(staleMessage("scratch/msg.txt", "Another change\n", recent(head))).toBeUndefined();
+    expect(staleMessage("scratch/msg.txt", "  \n", recent(head))).toBeUndefined();
+    // Round 70 (the round-68-tests-reach report point 3, the round-68-unaided report point 4): the same message after
+    // git's cleanup (trailing blanks, doubled blank lines, # lines), an earlier commit's subject, a file older than HEAD.
+    expect(cleanMessage("Subject  \r\n\n\n\nbody \n# a comment\n")).toBe("Subject\n\nbody");
+    expect(staleMessage("scratch/msg.txt", "Totals: share per line   \n\n\n\nbody\n\nCo-Authored-By: x\n", recent(head))).toMatch(/still holds the last commit's message/);
+    expect(staleMessage("scratch/msg.txt", "For the lead: lines\n\nother body\n", recent(head, [{}, { message: "For the lead: lines\n\nbody\n" }]))).toMatch(/still holds bbb1's subject \("For the lead: lines"\), one of the branch's last 10 commits/);
+    expect(staleMessage("scratch/msg.txt", "Merge main into x\n", recent(head, [{ message: "Merge main into x\n", merge: true }]))).toBeUndefined();
+    expect(staleMessage("scratch/msg.txt", "New change\n", recent(head), { mtimeS: 999.5 })).toMatch(/was last written before the last commit \(aaa1111, 1970-01-01T00:16:40Z\)/);
+    expect(staleMessage("scratch/msg.txt", "New change\n", recent(head), { mtimeS: 1000.4 })).toBeUndefined();
+    expect(staleMessage("scratch/msg.txt", "New change\n", [{ hash: "m", message: "Merge\n", time: 1000, merge: true }], { mtimeS: 10 })).toBeUndefined();
+    expect(staleMessage("scratch/msg.txt", head, recent(head), { amend: true })).toBeUndefined();
+  });
+
+  it("reads the branch's last commits for the stale-message check from one git log", () => {
+    const dir = mkdtempSync(join(tmpdir(), "guard-recent-"));
+    const git = (...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
+    git("init", "-q");
+    writeFileSync(join(dir, "a.txt"), "1");
+    git("add", "a.txt");
+    git("commit", "-q", "-m", "First\n\nbody one");
+    writeFileSync(join(dir, "a.txt"), "2");
+    git("commit", "-q", "-a", "-m", "Second");
+    const got = recentCommits(dir);
+    expect(got.map((c) => [cleanMessage(c.message), c.merge])).toEqual([["Second", false], ["First\n\nbody one", false]]);
+    expect(got[0]?.time).toBeGreaterThan(0);
+    writeFileSync(join(dir, "msg.txt"), "First\n");
+    expect(staleMessage("msg.txt", "First\n", got)).toMatch(/still holds .*'s subject \("First"\)/);
   });
 
   // Round 60 (the round-58-lock-and-test-tools report points 1 and 2).

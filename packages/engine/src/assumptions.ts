@@ -91,6 +91,19 @@ export function readingsText(a: KitAssumption & Pick<EngineAssumption, "numeric"
 }
 
 /**
+ * Why `id=reading` is no reading of the assumptions `known` lists (allAssumptions: the kits' and the engine's), or
+ * null: an id none has (the ids listed), or a reading outside its names and its free range (readingsText). The one
+ * check every reader of `--assume` / `--variant` makes, each with its own prefix (timeline/context.ts checkReadings,
+ * packages/cli assume.ts parseAssume, scripts/measure.ts readingsProblem, scripts/measure-worker.ts; round 70, the
+ * round-68-engine report point 2: five copies, and a numeric reading reached only some of them).
+ */
+export function readingProblem(known: readonly (KitAssumption & Pick<EngineAssumption, "numeric">)[], id: string, reading: string): string | null {
+  const a = known.find((x) => x.id === id);
+  if (!a) return `no kit or engine rule has an assumption ${id} (${known.map((x) => x.id).join(", ") || "none"})`;
+  return isReading(a, reading) ? null : `assumption ${id} has no reading ${reading} (${readingsText(a)})`;
+}
+
+/**
  * The frames a reading of engine assumption `id` stands for, when the assumption takes free values (numeric) and the
  * reading has its form, a named one too (`6s` → 180); else undefined. The reader passes the reading the run gave it
  * (engineReading / readingOf), so the read stays traced.
