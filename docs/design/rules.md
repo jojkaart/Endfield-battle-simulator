@@ -948,7 +948,10 @@ split-by-start edits still read the given start against its companion).
 Several lists (or a folder) with `--guided` search from each, then pair
 the final lists on fresh seeds from 3001 on every start
 (`compareGuided`), and `--out` is the best one's. Measured on the five
-example teams (a scratch script, not kept, a with-lock ticket: 2 rounds, 12 directed
+example teams (a scratch script, not kept; since round 72 the same
+preset is scripts/probes/planning/guided-ab.ts, `--a '{}' --b
+'{"controlled":[…]}'`, which pairs the final lists on the team's own two
+starts, not the variant's too; a with-lock ticket: 2 rounds, 12 directed
 and 2 random edits, 4 / 12 / 16 seeds, 3 workers, each team plain against
 one controlled-operator variant, the team's first operator that isn't
 controlled; the three lists then on 24 seeds from 3001, four starts):
