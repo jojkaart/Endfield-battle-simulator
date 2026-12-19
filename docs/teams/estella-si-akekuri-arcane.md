@@ -104,7 +104,9 @@ skill**; then at every moment do the first of these that applies:
 6. When Estella's combo lights up: Estella's combo.
 7. When Arcane's combo lights up: Arcane's combo, then Estella's battle
    skill.
-8. When Akekuri's combo lights up: Akekuri's combo.
+8. When Akekuri's combo lights up and at least 15 s have passed since her
+   ultimate: Akekuri's combo (round 72: earlier, it ends her own
+   ultimate's team ATK and zone; see below).
 9. When Si's battle-skill button shows her battle skill (not Initial
    Stroke: Artful Intent isn't up) and SP is at least 115: Si's battle
    skill. Don't press Initial Stroke or Final Stroke: let Artful Intent
@@ -112,8 +114,21 @@ skill**; then at every moment do the first of these that applies:
 10. When SP is at least 200: Akekuri's battle skill.
 
 Otherwise Estella's basic attacks. Learnability: 1 opener press, 12 rules
-(13 presses), cue cost 45 (the set's condition counted once), complexity
-59; the hardest cues are the four "ultimate ready" ones (rank 4).
+(13 presses), cue cost 68 (the set's condition counted once), complexity
+82; the hardest cue is rule 8's 15 s since Akekuri's ultimate (rank 7, a
+timer in the head).
+
+**Akekuri's combo after her ultimate (round 72).** The example checks
+(docs/design/rules.md "Checks on a run") now play the lists' 300 s fight,
+and there Akekuri's combo pressed inside her ultimate ended its team ATK
+(squad_atk) and zone (zone_hold) in 7 of 16 runs (seeds 1–8, both
+starts). The 15 s guard round 71 measured fails none: **+0.22% ± 0.48**
+on the objective across starts (32 seeds from 1001, `efsim rules`:
+59,744 ± 224 → 59,875 ± 196; full energy +0.39% ± 0.62, from zero +0.04%
+± 0.61), within the noise. Waiting until she is out of her ultimate
+instead (a visible cue, no timer, complexity 65) is −0.28% ± 0.40 (full
+energy +0.43% ± 0.63, from zero −1.02% ± 0.54), and in one run of the 16
+Si's combo then ended Si's own ultimate_amp.
 
 **The setup and the questions the search decided (2026-11-22; `efsim
 rules --guided` under the objective across starts, docs/design/rules.md

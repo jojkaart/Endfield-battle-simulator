@@ -6,8 +6,8 @@
 // the enemy's statuses) and how much of its damage, and of its ultimate's, they cover; damage shares. Plus the
 // distribution of sustained DPS over reaction-delay seeds and crits (policyDistribution).
 
-import { attrTotal, advance, apply, buttonSkill, createContext, init, isStaggered, kitSkill, maxEnergy, memoised, panelAt, simulate, SP, spAt, Attr, activeAt, reaches, EngineError, allActions, Z_95, FPS, framesOf, type RotationAction, type TimelineScenario, type TimelineState, type GameData, type OperatorKit, type DamageMoments, type Predicate, landedHits } from "../core.ts";
-import { comboIcon, playRules, stepsOf, type PolicyFrameView, type PolicyPressView, type PolicyCue, type PolicyOptions, type PolicyRun, type RuleList } from "./policy.ts";
+import { attrTotal, advance, apply, buttonSkill, createContext, init, isStaggered, kitSkill, maxEnergy, memoised, panelAt, simulate, SP, spAt, Attr, activeAt, reaches, EngineError, allActions, Z_95, FPS, type RotationAction, type TimelineScenario, type TimelineState, type GameData, type OperatorKit, type DamageMoments, type Predicate, landedHits } from "../core.ts";
+import { comboIcon, playRules, rulesScenario, stepsOf, type PolicyFrameView, type PolicyPressView, type PolicyCue, type PolicyOptions, type PolicyRun, type RuleList } from "./policy.ts";
 
 /** Seconds an operator's ultimate was ready but not cast, by why. */
 export interface UltimateHeld {
@@ -518,8 +518,12 @@ export function checkRuleRun(data: GameData, scenario: Omit<TimelineScenario, "r
 /** Whether a run passes checkRuleRun: no wrong skill, no cut of an own ultimate's state, and `simulate` replays it. */
 export const checksPass = (c: RuleRunChecks): boolean => c.wrongSkill.length === 0 && c.cutsOwnUltimate.length === 0 && c.replays;
 
-/** The example checks' fight (tests/policy-checks.test.ts), in seconds. */
-export const EXAMPLE_CHECK_SECONDS = 120;
+/**
+ * The example checks' fight (tests/policy-checks.test.ts), in seconds: the lists' own (rulesScenario's 300 s), since
+ * round 72 (the round-71-rules-searches report point 1: at 120 s the test passed the Estella list, whose Akekuri combo
+ * cut her own ultimate's squad_atk only after two minutes, in the fight every number is quoted for).
+ */
+export const EXAMPLE_CHECK_SECONDS = 300;
 /** The example checks' runs: the given start on seeds 1 and 2, the second start (the zero-energy companion) on seed 3. */
 export const EXAMPLE_CHECK_RUNS: readonly { readonly start: 0 | 1; readonly seed: number }[] = [
   { start: 0, seed: 1 },
@@ -539,13 +543,14 @@ export interface ExampleCheckRun {
 /**
  * The checks every example list passes (tests/policy-checks.test.ts reads them here, round 71, the
  * si-mimino-rossi-endmin-team report point 1: a guided search confirmed a list the test then refused): checkRuleRun on
- * EXAMPLE_CHECK_RUNS, each a EXAMPLE_CHECK_SECONDS fight with the scenario's own crit mode. `second`: the second start
- * (the zero-energy companion); without one its run plays the given start.
+ * EXAMPLE_CHECK_RUNS, each the fight `efsim rules` plays (rulesScenario: EXAMPLE_CHECK_SECONDS, its crit mode, the
+ * seed's crits). `second`: the second start (the zero-energy companion); without one its run plays the given start.
  */
 export function exampleChecks(data: GameData, given: Omit<TimelineScenario, "rotation">, second: Omit<TimelineScenario, "rotation"> | undefined, list: RuleList): ExampleCheckRun[] {
   return EXAMPLE_CHECK_RUNS.map(({ start, seed }) => {
     const sc = start === 1 && second ? second : given;
-    const fight = { ...sc, durationFrames: framesOf(EXAMPLE_CHECK_SECONDS), rotation: [] };
+    const lists = rulesScenario(data, { ...sc, rotation: [] }, EXAMPLE_CHECK_SECONDS);
+    const fight = { ...lists, options: { ...lists.options, seed } };
     const run = playRules(data, fight, list, { seed });
     return { start, seed, checks: checkRuleRun(data, fight, run), pressesMatch: run.presses.length === run.rotation.length };
   });

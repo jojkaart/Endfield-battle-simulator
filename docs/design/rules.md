@@ -410,7 +410,8 @@ starts from 155; round 71 had left it out of `ultimateBuffs` by its
 flags). Akekuri's `squad_atk` is such a buff too, and stays a cut: her
 team's later hits read it. tests/policy-checks.test.ts runs every example list
 (`exampleChecks`, `EXAMPLE_CHECK_RUNS`: 2 seeds full energy, 1 from zero,
-120 s) and expects none of the first two, and a constructed End Stance
+the lists' own fight, `rulesScenario`'s 300 s and crit mode, since round
+72) and expects none of the first two, and a constructed End Stance
 list to be caught.
 
 Since round 71 (the si-mimino-rossi-endmin-team report point 1: a
@@ -434,11 +435,14 @@ writes fails `exampleChecks` and the verify runs no more often than the
 input list (else `<out>.unconfirmed`, as a lost confirmation). The
 checks cost about 1.5 runs' time a run.
 
-The test's 120 s are shorter than a rules run: on 300 s runs the
-Estella example's Akekuri combo (rule 10) cuts her own `squad_atk` and
-`zone_hold` in 4 runs of 8 (seeds 1–4, both starts), which `efsim rules`
-now shows; a 15 s guard on it fails none of the 8 at −0.3% (a probe,
-not applied: the examples don't change in a tooling round).
+Until round 72 the test played 120 s, shorter than a rules run: on 300 s
+runs the Estella example's Akekuri combo (rule 10) cut her own
+`squad_atk` and `zone_hold` in 7 runs of 16 (seeds 1–8, both starts).
+Round 72 (the round-71-rules-searches report point 1) plays the checks
+at the lists' 300 s and gives the rule round 71's 15 s guard: none of
+the 16 fail, +0.22% ± 0.48 on the objective (32 seeds from 1001, within
+the noise; docs/teams/estella-si-akekuri-arcane.md). The policy-checks
+test file takes about 33 s so.
 
 **Learnability** (`learnability`): opener presses, rules, the rules'
 presses and their **cue cost**: each cue part costs by its rank (1, 2, 3,
