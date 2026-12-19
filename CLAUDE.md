@@ -1338,7 +1338,10 @@ event naming its slot rather than a kit skill (Typhoeus's
 `kitSkillOfEvent` (castassembly.ts `asKitEvent`); a new reader of
 `fx.casts` goes through it (tests/cast-event-readers.test.ts lists the
 exact-id readers left; round 47: c77c's hitless battle skill was never
-a press). `checkLog(data, fx, { logReplay })` (or `replay`) takes the
+a press). A skill swap back the log records as a cast event of the
+swapped-in skill, with no press, is KitTrigger.loggedCastEvent on the
+trigger that swaps (entityevents.ts entityEvent; batch 6: Mimino's
+Defender set off by her combo). `checkLog(data, fx, { logReplay })` (or `replay`) takes the
 whole `logBuffReplay(...)`; a bare BuffReplay is refused by name. A
 SKIP of a hitless press names the condition that refused its inference
 (replayrun.ts inferredPress).
@@ -1649,7 +1652,9 @@ Before importing a log: `efsim zmdlogs screen <battle id…> [--fetch]`
 its "roster" check flags an entry shaped unlike the others: fit its build
 with `zmdlogs fit-build --levels`). A log refresh is docs/accuracy-plan.md
 "Choosing logs"'s sequence: `efsim zmdlogs candidates --fetch --version <v>
---budget <n> --since <date>`, `zmdlogs screen --export <id…> --fetch`,
+--budget <n> --since <date>` (a new operator's, `--with <op>`; a 404
+there, no profile list yet: the version alone, her rosters read from the
+export screens, batch 6), `zmdlogs screen --export <id…> --fetch`,
 `zmdlogs screen <id…> --fetch`, `zmdlogs import <id>` (from the cache, into
 fixtures/pending/, then its several-targets screen (a kill short of the
 end beside status twins or a total over Max HP: mark the fixture
