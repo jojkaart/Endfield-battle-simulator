@@ -161,6 +161,17 @@ export const SCAN_FOLDER_LITERALS: readonly { readonly top: "packages" | "script
   { top: "packages", re: SCAN_PACKAGES_FOLDER },
   { top: "scripts", re: SCAN_SCRIPTS_FOLDER },
 ];
+/**
+ * A string literal compared with, not listed (round 71, the round-70-tests-reach report point 3: an import closure
+ * filtered with `!p.startsWith("packages/")` in tests/snapshot-file.test.ts, which lists tests/snapshots, read as a
+ * scan of packages/): the argument of a string method that tests or cuts a path (`startsWith`, `includes`, `replace`,
+ * …) or a side of `===` / `!==`.
+ */
+export const COMPARED_LITERAL = /\.(?:startsWith|endsWith|includes|indexOf|lastIndexOf|replace|replaceAll|split|slice|test|match)\(\s*(?:"[^"\n]*"|'[^'\n]*'|`[^`\n]*`)|[!=]==?\s*(?:"[^"\n]*"|'[^'\n]*'|`[^`\n]*`)|(?:"[^"\n]*"|'[^'\n]*'|`[^`\n]*`)\s*[!=]==?/g;
+
+/** A test's text as the source-scan match reads it: each line with its compared literals (COMPARED_LITERAL) taken out. */
+export const scanLiteralLines = (text: string): string[] => text.split("\n").map((l) => l.replace(COMPARED_LITERAL, ""));
+
 /** Tests that list a packages/ or scripts/ folder without reading the repository's own sources, each with why. */
 export const NOT_SCANS: Readonly<Record<string, string>> = {
   "tests/test-inputs.test.ts": "the registry's own check: its packages/ paths are synthetic trees' and REGISTRY_CHECKS' (this test)",
@@ -180,21 +191,23 @@ export function registeredScan(test: string, checks: typeof REGISTRY_CHECKS = RE
  * round-62-guards-paperwork report point 2: a test's fake checkout matched it and only smoke ran the check, so
  * lint:changed runs this on each changed test file): undefined when the text lists no packages/ or scripts/ folder
  * (round 66: scripts/ too), the test is registered for each tree it names or NOT_SCANS has it; else the message with
- * the line of the literal and of the listing.
+ * the line of the literal and of the listing. A literal compared with (COMPARED_LITERAL: `p.startsWith("packages/")`)
+ * names no folder (round 71).
  */
 export function unregisteredScan(test: string, text: string, checks: typeof REGISTRY_CHECKS = REGISTRY_CHECKS, scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS): string | undefined {
   if (NOT_SCANS[test] !== undefined || !SCAN_LISTS.test(text)) return undefined;
   // Its own `// scans:` line registers it (round 68), and a file that has one is judged by it alone, `// scans: none`
   // included (round 70, the round-68-tests-reach report point 4: a header's test data named "packages" and was flagged).
   if (headerScans(text) !== undefined) return undefined;
-  const missed = SCAN_FOLDER_LITERALS.find((s) => s.re.test(text) && !registeredScan(test, checks, scans, s.top));
+  const read = scanLiteralLines(text);
+  const missed = SCAN_FOLDER_LITERALS.find((s) => read.some((l) => s.re.test(l)) && !registeredScan(test, checks, scans, s.top));
   if (!missed) return undefined;
   const lines = text.split("\n");
-  const at = (re: RegExp) => {
-    const i = lines.findIndex((l) => re.test(l));
+  const at = (re: RegExp, among: readonly string[]) => {
+    const i = among.findIndex((l) => re.test(l));
     return i < 0 ? "" : `${test}:${i + 1}: ${(lines[i] as string).trim().slice(0, 160)}`;
   };
-  return `${test} lists a folder (${at(SCAN_LISTS)}) and names a ${missed.top}/ folder (${at(missed.re)}): tests/test-inputs.test.ts reads it as a source scan. Register the trees it reads with a line \`// scans: ${missed.top}/…\` among its header's comment lines, or in scripts/registry-checks.ts REGISTRY_CHECKS (names ".", or \`scan: true\` beside a test name), or add it to scripts/test-inputs.ts NOT_SCANS with why (a fake checkout's paths: name files, "${missed.top}/x/y.ts", not folders)`;
+  return `${test} lists a folder (${at(SCAN_LISTS, lines)}) and names a ${missed.top}/ folder (${at(missed.re, read)}): tests/test-inputs.test.ts reads it as a source scan. Register the trees it reads with a line \`// scans: ${missed.top}/…\` among its header's comment lines, or in scripts/registry-checks.ts REGISTRY_CHECKS (names ".", or \`scan: true\` beside a test name); a file whose folder literals read no source tree (a fake checkout, test data): \`// scans: none\` among its header's comment lines, or scripts/test-inputs.ts NOT_SCANS with why (or name files, "${missed.top}/x/y.ts", not folders)`;
 }
 
 /**
