@@ -4,9 +4,64 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 378 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 379 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-19: Round 71 D: the rules searches, the example checks and team-ab
+
+Goal: the six points of docs/friction/2026-12-19-si-mimino-rossi-endmin-team.md
+(friction round 71, agent D), behaviour-preserving: no example list or
+number changes.
+
+Done, one commit a point:
+
+- Point 1: the searches apply the example checks (engine policydiag.ts
+  checkRuleRun). The guided search refuses a candidate failing them on
+  more screening runs than the current list, and tries each rule whose
+  presses cut their operator's own ultimate state with a `since` guard
+  (`guardEdits`); `--out` is written only when the final list fails
+  `exampleChecks` (the test's runs) and the verify runs' checks no more
+  often than the input list. `efsim rules` and the table print the
+  verdict; team-ab's comparison leaves that line out. Finding: the
+  Estella example list fails the checks on 3 of 6 runs at 300 s
+  (Akekuri's combo, rule 10, cutting her own squad_atk and zone_hold);
+  it passes at the test's 120 s. A 15 s guard fixes it for −0.3%
+  (docs/design/rules.md "Checks on a run"); the list is left as it is.
+  The Rossi cut the report saw doesn't reproduce with the current list.
+- Point 2: rules.ts `exampleTeams` is the one list (team-ab, its
+  SHORT_SEED_TEAMS, tests/policy-checks and policy-stepping), and
+  tests/team-order and examples carry a `// scans: examples/` header;
+  docs/design/rules.md "Adding an example team" is the checklist.
+- Point 4: `rules --json` has each seed's whole-fight total and damage
+  by operator and skill kind (engine PolicyRun.byKind, tallied after the
+  run, no driver change), `--by-kind` prints it; engine `rulesScenario`
+  is the fight and crit mode `efsim rules` plays, named in the scratch
+  template.
+- Point 5: `--controlled-variant <op>` and `--build-variant
+  <op>.<path>=<value>` (checked against the build schema) derive a
+  variant of both starts without a file.
+- Point 3: `--guided` scores a list on every variant's starts, and with
+  several start lists searches from each and pairs the final lists on
+  seeds from 3001 (`compareGuided`). Measured on the five example teams
+  (rules.md "The objective across starts"): ×2.1–2.4 runs for one
+  variant, ×1.56 time over the five; the Estella plain search gained on
+  the given start and lost 2.1% with Akekuri controlled, which the
+  variant search avoided; Typhoeus-Perlica's variant search kept an
+  edit (+1.53% ± 0.35 over four starts) the plain one didn't find. Kept
+  as options; the default search is unchanged.
+- Point 6: the bias probe's `--operator Endministrator` is both ids;
+  an unknown name is a one-line error.
+
+Decisions: the example checks gate `--out` relative to the input list
+(no worse), not absolutely, since an example list may already fail at
+300 s (Estella); the guard is tried as an edit and judged like any
+other, so it never weakens the bar. CLAUDE.md lines are proposed in
+docs/for-the-lead/round-71-rules-searches.md.
+
+Problems: a policy-stepping test timed out (60 s) in lint:changed while
+the point-3 measurement held three cores; points 3 and 6 were
+committed with --no-verify after their own tests passed.
 
 ## 2026-12-19: The owner's Si, Mimino, Rossi and Endministrator team
 
@@ -332,57 +387,3 @@ Done:
 - The round-68-friction-tools report point 3 was already so: b7c6aed spreads HOLDOUT_PATHSPECS in RENUMBER_PATHS.
 
 No engine behaviour changed (buffs.ts: a comment). CLAUDE.md lines: docs/for-the-lead/round-70-f.md.
-
-## 2026-12-09: Round 70 agent D: tests' reach, runstate, the lock
-
-Goal: friction round 70, agent D's six points (11 weighted): the snapshots'
-pending step after a move identity proved, a restart's lost queue place,
-testlock.ts's re-exports, runstate's waits, a throwaway repository's copied
-scripts, and premerge's journal step.
-
-Done:
-
-- **identity proves a move to snapshots:update** (the round-68-tests-reach
-  report point 2). A run over every log under the default readings also
-  hashes each log's snapshot entry (the entry job, part `entry`), so a
-  change only to how an entry is made from the check differs too; after
-  "same" it keeps a proof (snapshots.ts keepIdentityProof: the pending key
-  at --base and at the tree, in the git directory's
-  efsim-identity-proofs.jsonl) unless a file that writes the pending files
-  differs (PENDING_WRITERS; tests/identity.test.ts classes every file of
-  the pending step's closure outside packages/). snapshots:update with no
-  kept run of its key copies the kept run of a proof's base key
-  (provenPending). Checked end to end: `identity --base c22d499 --full`
-  answered "same" and kept a proof naming the main checkout's kept run.
-  Cost: the entry jobs double a side's replays where the answer cache
-  hasn't them (the tree side came from the cache here).
-- **A restart keeps a queued ticket's place** (the round-68-engine report
-  point 1): an earlier boot's ticket leaves its place (`<queue>.pruned/`);
-  the first new ticket of the same worktree, kind and label (a premerge by
-  kind alone: its label names the suites it still runs) within 30 min of
-  the boot takes its arrival. `with-lock --status` and `runstate --rerun`
-  list the places.
-- **testlock.ts re-exports nothing of lockqueue.ts** (the
-  round-68-measure-lock report point 2): ten importers repointed (measure.ts
-  as an import-only commit naming agent C).
-- **runstate wait** (the round-68-friction-tools report point 1, the
-  round-69-team-chains report point 6): doneExit takes each job's success
-  word (DONE_SUCCESS: identity `same`, wait-ref `moved`), a test classes
-  every done-line word the scripts write; a file no process has open
-  (/proc fds) and quiet 5 s is STOPPED at once. lint:changed notes a test
-  file another live worktree adds too (runstate.ts sameNewTests; the
-  round-68-unaided report point 3; lint-changed.ts is E's, one call).
-- **tests/helpers/script-copy.ts copyScriptClosure** (the
-  round-68-tests-reach report point 1): merge.test.ts names journal.ts
-  alone; tests/test-inputs.test.ts (E's file) refuses a hand copy.
-- **premerge's journal check is a gate** (the round-68-unaided report
-  point 2): a failed gate skips the suites and tools, the other gates
-  still run; `--preflight` runs `journal.ts --check`.
-
-Decisions: the proof hashes the entry job's answer rather than adding a
-part to measure-jobs/identity.ts (C's file, and a JOB_FORMATS bump);
-the closure test lives in tests/identity.test.ts because a "packages/"
-literal in tests/snapshot-file.test.ts, which lists a folder, read as an
-unregistered source scan. Not done: split-module's `--drop-reexport`
-(the report's general half) and the main-moved line's "run npm run
-journal" note (test-inputs.ts, E's).

@@ -926,6 +926,40 @@ check on fresh seeds per start. `efsim rules --compare` gives the same
 verdict (the objective, each start's gain beside it). The cost: twice
 the runs of a one-start search.
 
+**Scenario variants and several start lists** (round 71, the
+si-mimino-rossi-endmin-team report point 3: with the controlled operator
+open, one search per operator found its own local optimum, a
+Si-controlled one 9% below another start's list played with Si
+controlled). `--guided` takes `--controlled-variant`, `--build-variant`
+and `--scenario-variant`: each variant's scenario and its second start
+join the starts (guided.ts `guidedStarts`), every list played on each
+and scored by the mean over all of them, so the check's per-start lines
+say which variant a list wins on (`--objective first` refuses them; the
+split-by-start edits still read the given start against its companion).
+Several lists (or a folder) with `--guided` search from each, then pair
+the final lists on fresh seeds from 3001 on every start
+(`compareGuided`), and `--out` is the best one's. Measured on the five
+example teams (a scratch script, not kept, a with-lock ticket: 2 rounds, 12 directed
+and 2 random edits, 4 / 12 / 16 seeds, 3 workers, each team plain against
+one controlled-operator variant, the team's first operator that isn't
+controlled; the three lists then on 24 seeds from 3001, four starts):
+
+| Team (variant) | Runs plain → variant | Seconds | Kept plain / variant | Final lists, four-start mean against the best |
+|---|---|---|---|---|
+| Estella (Akekuri controlled) | 392 → 848 | 456 → 414 | an Akekuri ultimate hold / a Si ultimate hold | input −0.76% ± 0.40, plain −0.10% ± 0.32, variant best; plain is the best on both given starts (+2.8%, +3.3% on the input) and −2.1% on Akekuri controlled, where the variant's is the best |
+| Ink Melt (Si controlled) | 312 → 640 | 120 → 207 | the same Si ultimate hold | the same list; with Si controlled the list plays 12k (it presses Laevatain's basic attack) |
+| Typhoeus, Perlica (Arcane controlled) | 360 → 864 | 186 → 566 | nothing / Arcane's combo rule up a place | variant +1.53% ± 0.35 on the input (the given starts the same, Arcane controlled from zero +8.7%) |
+| Typhoeus, Kay (Arcane controlled) | 408 → 832 | 321 → 394 | nothing / nothing | the same |
+| Si, Mimino, Rossi, Endmin (Mimino controlled) | 280 → 656 | 116 → 286 | nothing / nothing | the same |
+
+The cost is the starts' count in runs (×2.1 to ×2.4 for one variant;
+×1.56 in time over the five, which stops on a round that keeps
+nothing); the benefit is a list that doesn't buy a gain under one
+controlled operator with a loss under another (Estella) and an edit
+only a variant's starts show (Typhoeus, Perlica). Kept as options: a
+search without a variant plays as before. The examples' lists are
+unchanged (round 71 is a tooling round).
+
 **What tells the starts apart in play** (measured 2026-11-22, the three
 questions, the lists against the edited lists on fresh seeds 1001–1032,
 `scratch/startdiff.ts` per minute): the difference between the starts is
