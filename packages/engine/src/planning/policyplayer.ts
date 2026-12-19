@@ -96,15 +96,34 @@ export function normalQuantile(p: number): number {
   return (poly(a, r) * q) / (poly(b, r) * r + 1);
 }
 
+/** The standard normal's distribution function (Abramowitz and Stegun 26.2.17; absolute error under 7.5e-8). */
+export function normalCdf(z: number): number {
+  if (z < 0) return 1 - normalCdf(-z);
+  const t = 1 / (1 + 0.2316419 * z);
+  const poly = t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return 1 - (Math.exp((-z * z) / 2) / Math.sqrt(2 * Math.PI)) * poly;
+}
+
+const lognormalCdf = (x: number, median: number, sigma: number) => (sigma > 0 ? normalCdf(Math.log(x / median) / sigma) : x >= median ? 1 : 0);
+
 /**
- * A class's delay for a uniform draw u (0–1), in seconds: the body's quantile at u / (1 − miss) below 1 − miss, the
- * miss lognormal's above it; capped at the profile's maxSeconds. Monotone in u within each part.
+ * A class's delay for a uniform draw u (0–1), in seconds: the quantile of the mixture (1 − miss) × body lognormal +
+ * miss × miss lognormal (by bisection on its distribution function; the body's own quantile without misses), capped
+ * at the profile's maxSeconds. Monotone in u, so common random numbers stay paired across lists and loadouts.
  */
 export function cueDelaySeconds(profile: PlayerProfile, cls: CueClass, u: number): number {
   const d = profile.delays[cls];
-  const body = 1 - d.miss;
-  const s = u < body || d.miss <= 0 ? d.median * Math.exp(d.sigma * normalQuantile(u / Math.max(body, 1e-9))) : d.missMedian * Math.exp(d.missSigma * normalQuantile((u - body) / d.miss));
-  return Math.min(profile.maxSeconds, s);
+  if (d.miss <= 0) return Math.min(profile.maxSeconds, d.median * Math.exp(d.sigma * normalQuantile(u)));
+  const cdf = (x: number) => (1 - d.miss) * lognormalCdf(x, d.median, d.sigma) + d.miss * lognormalCdf(x, d.missMedian, d.missSigma);
+  if (cdf(profile.maxSeconds) <= u) return profile.maxSeconds;
+  let lo = Math.log(1e-4);
+  let hi = Math.log(profile.maxSeconds);
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (cdf(Math.exp(mid)) < u) lo = mid;
+    else hi = mid;
+  }
+  return Math.exp((lo + hi) / 2);
 }
 
 /** A delay's mean in seconds (numerically, over the draw), for reports. */
@@ -186,17 +205,45 @@ const cue = (median: number, sigma: number, miss = 0, missMedian = 0, missSigma 
  * what they watch (2026-12-19). `tight`, the driver's uniform delay, is no profile (PolicyOptions.player absent).
  */
 export const PLAYER_PROFILES: Readonly<Record<string, PlayerProfile>> = {
+  // The development logs' players (scripts/probes/player/reaction-delays.ts over 103 logs, 3781 presses; the fit and
+  // its evidence: docs/design/rules.md "The player model"). Fitted: icon (1039 combo presses), ultimate (177),
+  // gauge (53 SP-gated battle skills), stagger (38 finishers); ultimate and gauge are upper bounds (a deliberate hold
+  // reads as a slow press). By analogy: status and mental from the logs' "condition" presses (36, a kit condition
+  // the last gate), corner the gauge's body with the misses the owner describes, timer the icon's reaction once the
+  // counted time has run.
   logs: {
     name: "logs",
-    note: "PLACEHOLDER",
-    delays: { icon: cue(0.9, 0.45), ultimate: cue(1, 0.5), gauge: cue(1.2, 0.6), corner: cue(1.5, 0.6), stagger: cue(1, 0.5), status: cue(1.2, 0.6), mental: cue(1.5, 0.6), timer: cue(0.6, 0.4) },
+    note: "the development logs' players, fitted per cue class (docs/design/rules.md \"The player model\")",
+    delays: {
+      icon: cue(0.87, 0.87, 0.02, 6.4, 0.27),
+      ultimate: cue(1.87, 1.28),
+      gauge: cue(2, 1.47, 0.11, 8.4, 0.36),
+      corner: cue(2, 1, 0.2, 8, 0.4),
+      stagger: cue(0.98, 0.81),
+      status: cue(1.9, 0.99, 0.02, 9, 0.4),
+      mental: cue(1.9, 0.99, 0.05, 9, 0.4),
+      timer: cue(0.87, 0.87, 0.02, 6.4, 0.27),
+    },
     timerError: 0.15,
     maxSeconds: 15,
   },
+  // A casual player (the owner's notes, 2026-12-19; no log measures one): the logs' players slowed. Every body median
+  // about ×1.3 (log uploaders are likely better than average), the misses raised where the owner says he doesn't look
+  // (the SP gauge, the corner cooldown bars) or counts in his head (enemy statuses), a timer's sd 35% of its length.
+  // Judgement, not measurement: a profile file changes any class (`{"extends": "casual", "delays": {…}}`).
   casual: {
     name: "casual",
-    note: "PLACEHOLDER",
-    delays: { icon: cue(1.2, 0.5), ultimate: cue(1.5, 0.6), gauge: cue(2, 0.7), corner: cue(3, 0.8), stagger: cue(1.5, 0.6), status: cue(2, 0.7), mental: cue(2.5, 0.8), timer: cue(0.8, 0.5) },
+    note: "the logs' players slowed by judgement from the owner's notes (docs/design/rules.md \"The player model\")",
+    delays: {
+      icon: cue(1.15, 0.9, 0.04, 7, 0.35),
+      ultimate: cue(2.4, 1.3, 0.05, 9, 0.4),
+      gauge: cue(2.6, 1.47, 0.15, 9, 0.4),
+      corner: cue(2.6, 1, 0.35, 10, 0.4),
+      stagger: cue(1.3, 0.85, 0.03, 7, 0.4),
+      status: cue(2.5, 1, 0.08, 9, 0.4),
+      mental: cue(2.5, 1, 0.12, 9, 0.4),
+      timer: cue(1.15, 0.9, 0.04, 7, 0.35),
+    },
     timerError: 0.35,
     maxSeconds: 15,
   },

@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { cueClassOf, cueDelaySeconds, earliestTimers, normalQuantile, perceivedSeconds, playRules, PLAYER_PROFILES, resolveRuleList, rulesFight, timerLeaves, TIMER_CLIP, withSeconds, type PlayerProfile, type RuleList } from "@efsim/engine";
+import { cueClassOf, cueDelaySeconds, earliestTimers, normalCdf, normalQuantile, perceivedSeconds, playRules, PLAYER_PROFILES, resolveRuleList, rulesFight, timerLeaves, TIMER_CLIP, withSeconds, type PlayerProfile, type RuleList } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { hardCueLines, listClasses, readPlayer } from "../packages/cli/src/player.ts";
 
@@ -37,10 +37,17 @@ describe("delays by cue class", () => {
     for (const p of Object.values(PLAYER_PROFILES))
       for (const [cls, d] of Object.entries(p.delays)) {
         const c = cls as keyof PlayerProfile["delays"];
-        // The body's median at the body's middle draw; monotone within the body and within the misses; capped.
-        expect(cueDelaySeconds(p, c, 0.5 * (1 - d.miss))).toBeCloseTo(Math.min(d.median, p.maxSeconds), 6);
-        const body = Array.from({ length: 50 }, (_, i) => cueDelaySeconds(p, c, ((i + 0.5) / 50) * (1 - d.miss)));
-        expect(body.every((x, i) => i === 0 || x >= (body[i - 1] as number))).toBe(true);
+        // The mixture's quantile: its distribution function at the delay is the draw; monotone over the whole draw;
+        // capped; without misses, the body's own median at 0.5.
+        const lnCdf = (x: number, m: number, s: number) => normalCdf(Math.log(x / m) / s);
+        const cdf = (x: number) => (1 - d.miss) * lnCdf(x, d.median, d.sigma) + (d.miss > 0 ? d.miss * lnCdf(x, d.missMedian, d.missSigma) : 0);
+        for (const u of [0.1, 0.5, 0.9]) {
+          const x = cueDelaySeconds(p, c, u);
+          if (x < p.maxSeconds) expect(cdf(x)).toBeCloseTo(u, 5);
+        }
+        if (d.miss === 0) expect(cueDelaySeconds(p, c, 0.5)).toBeCloseTo(d.median, 6);
+        const all = Array.from({ length: 200 }, (_, i) => cueDelaySeconds(p, c, (i + 0.5) / 200));
+        expect(all.every((x, i) => i === 0 || x >= (all[i - 1] as number))).toBe(true);
         expect(cueDelaySeconds(p, c, 0.999999)).toBeLessThanOrEqual(p.maxSeconds);
       }
   });

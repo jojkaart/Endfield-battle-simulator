@@ -21,7 +21,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadGameData } from "@efsim/data";
 import { devFixtures, fixtureData, logBuffReplay } from "@efsim/logs";
-import { FPS, needsWindow, secondsOf, skillCosts, spAt, startsNow, unavailableBy, windowKey, windowOpen, type TimelineContext, type TimelineState } from "@efsim/engine";
+import { FPS, needsWindow, normalCdf, secondsOf, skillCosts, spAt, startsNow, unavailableBy, windowKey, windowOpen, type TimelineContext, type TimelineState } from "@efsim/engine";
 import { printHelp } from "../../usage.ts";
 
 /** One logged press: what gated it last and how long after that gate opened it came. */
@@ -44,8 +44,8 @@ export interface DelayRow {
 
 export const STEP_FRAMES = 6;
 export const LOOK_FRAMES = 20 * FPS;
-/** The body of a fit: delays up to this many seconds; past it, the tail. */
-export const BODY_SECONDS = 3;
+/** The fit's misses: the delays past this many seconds beyond the body lognormal's share. */
+export const MISS_SECONDS = 5;
 
 /** The gates that held a skill at a frame (the state at that frame). */
 export function gatesAt(ctx: TimelineContext, st: TimelineState, operator: string, skillId: string, kind: DelayRow["kind"], frame: number): string[] {
@@ -99,20 +99,32 @@ const quantile = (xs: readonly number[], q: number) => {
   return (s[lo] as number) + ((s[Math.ceil(i)] as number) - (s[lo] as number)) * (i - lo);
 };
 
-/** A class's delays (seconds): quantiles, tail shares, and a lognormal on the body (median, sigma from the quartiles). */
-export function summarise(delays: readonly number[], censored: number): { n: number; q: number[]; past2: number; past5: number; censored: number; median: number; sigma: number; tail: number } {
+
+/**
+ * A class's delays (seconds; the censored ones apart): quantiles and tail shares, and the profile's fit (policyplayer.ts
+ * CueDelay): the body a lognormal with the delays' median and sigma from their quartiles (ln(p75 / p25) / 1.349);
+ * the misses the share past MISS_SECONDS beyond what that lognormal puts there, their lognormal the median and log sd
+ * of the delays past MISS_SECONDS.
+ */
+export function summarise(delays: readonly number[], censored: number): { n: number; q: number[]; past2: number; past5: number; censored: number; median: number; sigma: number; miss: number; missMedian: number; missSigma: number } {
   const n = delays.length;
-  const body = delays.filter((d) => d <= BODY_SECONDS && d > 0);
-  const [q25, q50, q75] = [quantile(body, 0.25), quantile(body, 0.5), quantile(body, 0.75)];
+  const [q25, q50, q75] = [quantile(delays, 0.25), quantile(delays, 0.5), quantile(delays, 0.75)];
+  const sigma = (Math.log(q75) - Math.log(q25)) / 1.349;
+  const past = delays.filter((d) => d > MISS_SECONDS);
+  const logs = past.map((d) => Math.log(d));
+  const lm = logs.reduce((a, b) => a + b, 0) / Math.max(1, logs.length);
+  const expected = sigma > 0 ? 1 - normalCdf(Math.log(MISS_SECONDS / q50) / sigma) : 0;
   return {
     n,
     q: [0.1, 0.25, 0.5, 0.75, 0.9].map((q) => quantile(delays, q)),
     past2: delays.filter((d) => d > 2).length / n,
-    past5: delays.filter((d) => d > 5).length / n,
+    past5: past.length / n,
     censored: censored / n,
     median: q50,
-    sigma: (Math.log(q75) - Math.log(q25)) / 1.349,
-    tail: delays.filter((d) => d > BODY_SECONDS).length / n,
+    sigma,
+    miss: Math.max(0, past.length / n - expected),
+    missMedian: quantile(past, 0.5),
+    missSigma: logs.length > 1 ? Math.sqrt(logs.reduce((a, b) => a + (b - lm) ** 2, 0) / (logs.length - 1)) : 0,
   };
 }
 
@@ -161,7 +173,7 @@ export function summaryLines(rows: readonly DelayRow[]): string[] {
   const s2 = (x: number) => (Number.isFinite(x) ? x.toFixed(2) : "–");
   const pc = (x: number) => `${(x * 100).toFixed(0)}%`;
   const lines = [`${rows.length} presses in ${new Set(rows.map((r) => r.log)).size} logs (delay: the press less the first frame of the run it could have started in; seconds)`, ""];
-  const head = "class      who        n     p10   p25   p50   p75   p90   >2s   >5s   cens  | body ≤3 s: median sigma  tail>3s";
+  const head = "class      who        n     p10   p25   p50   p75   p90   >2s   >5s   cens  | fit: median sigma  miss  missMedian missSigma";
   lines.push(head);
   const classes = [...new Set(rows.map(classOf))].sort();
   for (const c of classes) {
@@ -169,7 +181,7 @@ export function summaryLines(rows: readonly DelayRow[]): string[] {
       const mine = rows.filter((r) => classOf(r) === c && (who === "all" || (who === "controlled") === r.controlled));
       if (!mine.length) continue;
       const s = summarise(mine.map((r) => secondsOf(r.delay)), mine.filter((r) => r.censored).length);
-      lines.push(`${c.padEnd(10)} ${who.padEnd(10)} ${String(s.n).padStart(4)}  ${s.q.map((x) => s2(x).padStart(5)).join(" ")} ${pc(s.past2).padStart(5)} ${pc(s.past5).padStart(5)} ${pc(s.censored).padStart(5)}  |            ${s2(s.median).padStart(5)} ${s2(s.sigma).padStart(5)} ${pc(s.tail).padStart(7)}`);
+      lines.push(`${c.padEnd(10)} ${who.padEnd(10)} ${String(s.n).padStart(4)}  ${s.q.map((x) => s2(x).padStart(5)).join(" ")} ${pc(s.past2).padStart(5)} ${pc(s.past5).padStart(5)} ${pc(s.censored).padStart(5)}  |       ${s2(s.median).padStart(5)} ${s2(s.sigma).padStart(5)} ${pc(s.miss).padStart(5)} ${s2(s.missMedian).padStart(10)} ${s2(s.missSigma).padStart(9)}`);
     }
   }
   return lines;

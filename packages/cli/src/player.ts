@@ -49,7 +49,7 @@ const s2 = (x: number) => x.toFixed(2);
 export function profileRows(p: PlayerProfile): string[][] {
   return CUE_CLASSES.map((c) => {
     const d = p.delays[c];
-    return [c, s2(cueDelaySeconds(p, c, 0.5 * (1 - d.miss))), s2(cueDelayMean(p, c)), s2(cueDelaySeconds(p, c, 0.9)), s2(cueDelaySeconds(p, c, 0.99)), `${(d.miss * 100).toFixed(0)}%`];
+    return [c, s2(cueDelaySeconds(p, c, 0.5)), s2(cueDelayMean(p, c)), s2(cueDelaySeconds(p, c, 0.9)), s2(cueDelaySeconds(p, c, 0.99)), `${(d.miss * 100).toFixed(0)}%`];
   });
 }
 
