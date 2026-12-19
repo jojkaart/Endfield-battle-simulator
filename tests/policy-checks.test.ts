@@ -1,6 +1,8 @@
 // The checks on a rules run (engine policydiag.ts checkRuleRun; docs/design/rules.md "Checks on a run"): what a player
 // of each example list would do. Split from tests/policy-stepping.test.ts in round 59 (the Kay team made it 41 s).
 // The example teams are rules.ts exampleTeams (round 71): a new examples/ team is checked by being there.
+// The checks play the lists' own 300 s fight (round 72), which pins docs/open-problems.md:
+// known model error "The Estella example list fails the example checks at 300 s".
 // scans: examples/
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

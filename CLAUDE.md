@@ -26,6 +26,11 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   --by-damage`) before a brief calls it absent in the game (round 33:
   Solemn Phalanx's INT buffs were an export gap). A fixed item shrinks to one line naming
   its journal entry; its open points move to the round's "Still possible".
+  A model error whose cause and fix are known, found by a round that may
+  not move what the fix moves, is an entry of its "Known model errors"
+  section; a test pinning it cites the entry's bold words in a comment
+  (cite-example: known model error "<name>"), which check-links.ts
+  knownErrorCitations checks (round 72).
 - Before a session ends (or after a significant milestone), add a short
   journal entry: goal, what was done, decisions and why, dead ends or
   problems. Each entry is its own file: `npm run journal:new -- "Title"`
@@ -64,7 +69,9 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   (`versionOf`: its battle's start), simulations with the newest. Every
   packages/logs function taking the data and a fixture starts with
   `fixtureData` (tests/fixture-data.test.ts: it reads source text, so
-  `vitest related` misses it; run it after adding one; a view taking a
+  `vitest related` misses it; run it after adding one; its scan,
+  scripts/fixture-data-scan.ts, runs first in lint:changed for a changed
+  packages/logs/src module, round 72; a view taking a
   list hands `data` on to a function that starts with fixtureData, or
   calls it per fixture; the registry is one module instance's: a job
   loading two trees passes each tree's own loadGameData(), its error
@@ -132,7 +139,10 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   whose files they rewrite differ from HEAD: commit the previous move
   first, `--dirty` to override; `--reexport` beside another agent's
   files: no importer changes, the original re-exports the moved names
-  until the merge), then `npm run measure -- --base HEAD`
+  until the merge; it ends with the test files quoting the source's path
+  and their command, test-inputs.ts pathPinningTests, and warns of a
+  top-level await in a source a new file imports back: wrap the entry
+  in an async main, round 72), then `npm run measure -- --base HEAD`
   (no log moves). A quicker first check of any behaviour-preserving move:
   `node scripts/identity.ts --base HEAD` (the compiled data and every
   log's replay record (its landings' other targets and the check's
@@ -391,9 +401,16 @@ uses, comments and prose left out; a name more than eight files use
 without importing it, "too common", by its importers, `--related
 --named` too) within 30 s of their premerge times, a changed source's
 own test file (tests/<base>.test.ts) beside that budget, the rest named
-(`--named-budget <s>`, 0 names them only), a line at its start when the
-branch, its uncommitted changes included, reaches the pending logs'
-check (round 68), the source-scan registry's text match on each changed test
+(`--named-budget <s>`, 0 names them only; a vitest step whose only
+failures are timeouts re-runs those files alone with a 300 s timeout, as
+premerge does, and a pass there is a pass the commit guard takes,
+lint-changed.ts vitestWithRerun, round 72; a changed file whose code an
+added file took runs the tests quoting its path, moveSources), a line at
+its start when the branch, its uncommitted changes included, reaches the
+pending logs' check (round 68; each tests/ or scripts/ file of it with
+the import path from the pending test that holds it: a test-only flag
+belongs in its test file, never in tests/snapshot.ts, round 72), the
+source-scan registry's text match on each changed test
 file, a note when the branch changes code and adds no journal entry,
 `smoke --examples` for a changed kit file or a change to the engine's
 timing rules (timeline/, assumptions.ts; round 70), the
@@ -493,7 +510,15 @@ tight|logs|casual|<profile.json>` on `gear --rules`, `diagnose` and
 list's rules by cue class): `tight`, no profile, the 0.3 s ± 50% every
 cue alike, stays every command's default (the examples', tests' and
 team-ab's numbers), and a new delay rule is a profile class, never a
-draw of its own (docs/design/rules.md "The player model", round 71);
+draw of its own (docs/design/rules.md "The player model", round 71); a
+new play option (the options a rule run is played under) is a field of
+packages/cli/src/diagnose.ts `PlayOptions` and a key of
+`PLAY_OPTION_KEYS`, and every `playSettings` call takes
+`playOptionsOf(o)` (tests/play-options.test.ts; round 72); a change to
+the guided search is measured on the example teams with `node
+scripts/probes/planning/guided-ab.ts --a <json> --b <json>` (under
+`with-lock --workers 3 --at worktree`; a code change: `--out` at the
+base through at-commit, `--with` here; round 72);
 `efsim gear-loop <scenario> <rules.json>` plays gear and list in turn
 under a profile (docs/design/gear.md "The gear loop"); `rules --format` (and the
 searches' `--out`) writes a list in the examples' form (a guided run
@@ -802,6 +827,10 @@ way: answercache.ts nearestKeptCommit, round 62), before the lock's queue too;
 at this code and readings, no replay: after `npm run measure`, `--all`
 takes seconds and no lock; `--fresh` replays every log; gates' combo
 windows from the replayed logs only; scripts/measured-records.ts),
+`zmdlogs gates <fixture…|--all> --earliest [--list n]` (per logged
+press the earliest frame engine startsNow allowed and the gate before
+it, per cue class and operator: the player model's calibration,
+gatesview.ts earliestRows; a replay per log, round 72),
 `zmdlogs gates` order lines (per operator and All operators: presses
 with an older or newer icon up; GateRow.icons) and `node
 scripts/probes/timing/combo-order.ts [--kept-from <ref>] [--fresh
@@ -1129,7 +1158,8 @@ version of it (the ref's copy runs under scratch/cli-ab/;
 `--outs` the folders it wrote; measure's second side
 reads the answer cache: pass `--fresh`)). A new
 test that should fail before the change: `node scripts/verify-at.ts <base>
---test <file> -t <name>`. A build offset: `efsim zmdlogs offsets --all`
+--test <file> -t <name>` (`--with-helpers`: the tests/ helpers it imports
+go along from the tree; what the base still lacks is named, round 72). A build offset: `efsim zmdlogs offsets --all`
 finds them, `efsim zmdlogs fit-build <fixture> --operator <op>` fits one
 (`--levels`: the operator's level too, for a broken roster entry: 99fb's
 Purrchena exported at level 1; a roster entry without skill levels, the
@@ -1328,7 +1358,11 @@ an older icon: diagnose's "started … times a fight while its combo's
 icon waited" finding names it. checkRuleRun's ultimateBuffs leaves out a
 buff a trigger ends while giving a buff another ultimate of the kit
 needs (Arcane's array into Gloompurge Arcana; Liino's End Stance stays a
-cut): the four example teams are tests/policy-checks.test.ts's. A kit stack a game buff shows names it as
+cut), and a buff only damage modifiers read (policydiag.ts
+`onlyModifiersRead`) is a cut only where the run without the press lands
+a later hit that reads it (Rossi's ult_crit_damage; round 72): the
+example teams are tests/policy-checks.test.ts's, played at the lists'
+own fight (`exampleChecks`: `rulesScenario`, 300 s; round 72). A kit stack a game buff shows names it as
 `StackDef.gameBuff` (compiled against BuffData; `efsim kit`'s Stacks
 section and the events view read it, never the note); a kit file's raw
 JSON is @efsim/data `rawKitFile(id)`. A window opener whose game behaviour
@@ -1360,7 +1394,10 @@ An event the log times (a boss's revival, a shield break) is a
 replaysteps.ts ReplayEventStep at the log's frame; an enemy action runs
 on the enemy's clock, which the team's stops hold, and is for a
 simulation (round 45: the Si boss's revival refill, EnemyData.revival,
-as an enemy action fired 10 s late in 3f78).
+as an enemy action fired 10 s late in 3f78); a simulation of a log (the
+unaided run's revival and break phase) gives it EnemyActionSpec
+`logTimed`, pinned at the log's frame, which no stop holds (round 72:
+Hard 11's phase had opened 0.7–1.9 s late).
 
 A stage's scripted phase (a revival, a cutscene) is in its
 LevelScriptData (a `<sceneId>/*` glob in tables.json): `efsim gamedata
@@ -1452,7 +1489,10 @@ round 71). Before the final snapshots:update and premerge
 queue: `node scripts/premerge.ts --preflight` (seconds, no lock: a clean
 tree, the journal entry, main's code or snapshot commits merged, the
 docs/for-the-lead/ files still applying; snapshots:update asks the same
-before it queues and stops, `--no-preflight` runs anyway); premerge and snapshots:update
+before it queues and stops, `--no-preflight` runs anyway; its last line
+says whether snapshots:update is due: a kept measure of HEAD's code that
+matches the snapshots' log verdicts needs none, answer-cache.ts
+snapshotsNeed, round 72); premerge and snapshots:update
 say at their start when main has code or snapshot commits the branch
 lacks, and in a worktree (`--stop-if-main-moved` elsewhere; premerge.ts
 stopsForMain, `--no-stop-if-main-moved` keeps going) stop there or give up
@@ -1535,7 +1575,11 @@ complex to verify"):
   it ran nothing, its other commands included: run them again (`node
   scripts/bash-guard.ts --check-file <file>` tries a form). No code formatter
   (`.prettierignore` keeps `npx prettier` off): format by hand.
-- Every script answers `--help` from its header.
+- Every script answers `--help` from its header, and its module body
+  sets no process state (an environment variable, a chdir) outside a
+  function and its entry guard: tests import scripts for their helpers
+  (tests/script-side-effects.test.ts; round 72: premerge.ts's
+  EFSIM_TEST_TIMES kept lint:changed's and smoke's runs as premerge's).
 - Scripts as files in `scratch/` (git-ignored, ignored by lint, typecheck
   and premerge; `@efsim/*` resolve there; a `.md` there is refused:
   draft a doc in its final path; Node's `fetch` there reaches the network
@@ -1619,7 +1663,10 @@ complex to verify"):
   side by side, and one of one thread expected under 10 min (`--expect
   <min>`, else its recorded runs) runs as a short job in the side lane,
   beside a long job (round 62); `--workers <n>` for a job of n threads, n of those
-  slots, so single jobs run beside it; a holder past its estimate shows
+  slots, so single jobs run beside it, and one expected under 10 min goes in
+  the side lane too (round 72: `with-lock --workers 3 --expect 3 npm run -s
+  efsim -- rules …`; a plain job says so; `--history 72 --what-if` plays the
+  history's arrivals under the lane rule, lockqueue.ts replayArrivals); a holder past its estimate shows
   "overdue" in `--status`; a short job runs beside one other short job only once
   that one is past 3× its estimate), one job per wrap, never a batch script, never inside
   `timeout`: a queue behind premerges and test suites (measure and
@@ -1783,7 +1830,9 @@ and journal entries naming most of them first, each list capped,
 `--all` whole, round 68; a theme
 a friction brief adds beyond the reports names its episode), and
 the files each parallel agent is expected to edit (`node scripts/runstate.ts
---touching` lists what other worktrees' branches changed so far; `node
+--touching` lists what other worktrees' branches changed so far, and
+`--touching <file>:<function>` the branches that moved, deleted or edited
+that declaration, and main's move of it, round 72; `node
 scripts/lead-files.ts <fixture id|operator|word>…` the code files earlier
 commits naming a lead changed, and first the file and declaration that
 own each kind of rule its words name ("a status's own hit" → status.ts
