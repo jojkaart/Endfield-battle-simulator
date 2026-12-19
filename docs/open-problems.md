@@ -225,10 +225,16 @@ within ±2.3% for every operator (measure's kept bias records at
    (replayrun.ts withCastBeforeLog kept both st's scheduled attacks and
    the pre-fight run's; 1d91's Arcane 73 steps against 38 logged): one
    chain each, those fights 1.5–5 points lower, the 94 fights' mean
-   −25.3% (|·| 25.6%). Still possible: the
-   three Hard 11 fights' break phase ending at the simulation's own
-   Stagger break (an enemy action; the simulation breaks late or never
-   there), not the log's.
+   −25.3% (|·| 25.6%). **Round 71 (agent E,
+   docs/journal/2026-12-19-06-round-71-agent-e-versions-log-refresh-cast-fates-lead-files.md):
+   the Hard 11 break phase ends at the simulation's own Stagger break**
+   (an enemy action `breakPhase` at the log's start, its ×1.5 Stagger
+   taken applied): 8bca −42.1 → −77.2%, c627 −63.0 → −84.9%, c6d8 −43.0
+   → −75.9%; the simulation never breaks the bar there (476, 606 and 430
+   poise left at the last press). Still possible: why its Stagger falls
+   that short (the presses it drops or holds, a Stagger value), and the
+   phase's start on the enemy clock (team stops put it 0.7–1.9 s after
+   the log's).
 2. **The log's own holds: a measure gap and the perfect-dodge holds, no
    engine stop (round 67, agent A).** 2ca3's 7.23 s of log time for
    2.31 s of world time was its fixture's whole-game pause (`pauses`,
@@ -1520,6 +1526,16 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    window went first 19 of 19 against an infliction's of the same frame (the round-65 unaided section's point 3;
    in-game test 134). The unaided run's queue drops of this kind are judged by
    the older icon's press going first (the round-65 unaided section's point 3, above; scripts/probes/timing/tie-order.ts).
+10. **A combo window under its operator's own ultimate** (round 71; the owner, 2026-12-19: Rossi's combo icon stays,
+   greyed out, while she performs her ultimate; engine assumption `combo-window-ultimate`, docs/design/assumptions.md).
+   **Ruled out:** a combo pressed inside the ultimate's cantCastSkill channel (153 of the 160 combos inside an
+   operator's own ultimate's action start after it, the 7 others the placement's; Rossi's five at her frames
+   165–216 of 311: the combo cuts the recovery, as the engine lets it); a check reason to hold her combo after her
+   ultimate (ult_crit_damage reaches only her ultimate's own hits, all landed by frame 131: policydiag.ts
+   ultimateBuffs). **Still possible:** the window's timer paused under the grey (`held`): two presses right after a
+   channel fit it (d572 128.00 s Rossi, 8555 53.70 s Camille), four non-presses don't, and it makes 18 more
+   development presses pass an older icon (Liino's 18 s channel mostly) and the unaided simulation −0.9 points.
+   In-game: [test 140](in-game-tests.md#test-140).
 
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).
@@ -2558,8 +2574,8 @@ start, 157–174k, 157k and 238k, is 6–10% of the fight's 2.48M total, under 1
 one damage threshold with a fixed lag (c627 started 0.7 s after its 156.5k, c6d8 3.1 s or more after the same).
 Still possible: the AI's own order of skills (its first skill01 after some opening action), a damage threshold
 checked only between the boss's actions; the AI file decides it if a source ever ships it. State_Cold_hdg010's
-PoiseDamageTakenScalar ×1.5: read, not applied (the replay follows the log's bars; a simulation of Hard 11 has no
-phase at all, its start being the AI's).
+PoiseDamageTakenScalar ×1.5: read, not applied in the replay (it follows the log's bars); a simulation applies it
+inside its `breakPhase` enemy action's phase, started at the log's start (round 71).
 
 **What these logs have left, by damage** (measured at 80f18c6, `zmdlogs totals <fixture> --kinds`, % of each fight's
 logged total):

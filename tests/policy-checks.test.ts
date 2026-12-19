@@ -71,4 +71,8 @@ describe("rules runs: what a player of the list would do", () => {
     // End Stance ends Cosmovoice and gives cosmovoice_cut, which no skill needs: a cut (the test above).
     expect(liino.has("cosmovoice_amp")).toBe(true);
   });
+  it("a buff that ends with its cast and reaches only ultimate hits isn't a cut: Rossi's ult_crit_damage (round 71)", () => {
+    // Her stabs and slashes land by frame 131, her combo starts from 155 (her channel's end; five logged combos do).
+    expect(ultimateBuffs(data.kits.operators.chr_0028_wulfa, "chr_0028_wulfa_ultimate_skill").has("ult_crit_damage")).toBe(false);
+  });
 });

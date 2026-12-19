@@ -127,8 +127,9 @@ export interface TimelineScenario {
   /**
    * Damage-taken windows timed from outside the fight (round 70, the round-69-census report point 2): a simulation of a
    * logged stage fight (packages/logs unaided.ts unaidedScenario, from the fixture's stage factor windows: stage.ts
-   * stageDamageFactors) takes the factors the log check reads at each logged hit (a shield phase's ×0.5, a break
-   * phase's ×0.1), as multiplicative modifiers on every damage the enemy takes in a window (situation.ts
+   * stageDamageFactors) takes the factors the log check reads at each logged hit (a shield phase's ×0.5; a break
+   * phase is an enemy action `breakPhase` instead, ended by the simulation's own Stagger break), as multiplicative
+   * modifiers on every damage the enemy takes in a window (situation.ts
    * damageOptions), so its total stays landedTotal's. A scenario field, no state field: a landing's frame decides.
    * The log check's replay never sets it (its stage factors are its own, enginecheck.ts stageModifiers), nor does an
    * example. Absent: none.
@@ -266,8 +267,12 @@ export interface EnemyActionSpec {
    * (EnemyData.revival.level: the Si boss's combos reset and team SP set to its start; resources.ts levelRevivalAnswer)
    * and every operator's ultimate bar is full (the logs; resources.ts reviveTeam), at once, when the team's damage
    * reaches its Max HP (the scenario says when; the log check's replay where the log's enemy goes away then).
+   * `breakPhase`: it enters its break phase (EnemyData.breakPhases: Hard 11's ×0.1 but Ether, the boss's skill its AI
+   * times, not in the data), which ends at the simulation's own first Stagger break after it (its born buff's
+   * abilityEvent 21; stagerules.ts breakPhaseModifiers, its Stagger taken resources.ts breakPhasePoise; the
+   * backlog-after-round-70 point 1: the unaided run had ended it at the log's break).
    */
-  readonly kind: "attack" | "charge" | "recover" | "enrage" | "revival";
+  readonly kind: "attack" | "charge" | "recover" | "enrage" | "revival" | "breakPhase";
   readonly at?: readonly number[];
   readonly every?: number;
   readonly from?: number;
@@ -861,6 +866,12 @@ export interface TimelineState {
    * (each ends an enraged shield: stagerules.ts enrageModifiers). Absent: no enrage cast yet.
    */
   readonly enrage?: { readonly casts: readonly number[]; readonly breaks: readonly number[] };
+  /**
+   * A boss's break phases so far (enemy actions `breakPhase`: EnemyData.breakPhases), each from its start to the first
+   * Stagger break after it (`until`, absent while it lasts: resources.ts dealPoise sets it; stagerules.ts
+   * breakPhaseModifiers reads both). Absent: no phase entered yet.
+   */
+  readonly breakPhase?: readonly { readonly from: number; readonly until?: number }[];
   /**
    * Global time slow-downs (an ultimate's time stop, a combo's slow-down) still running or to come: per frame from
    * `start`, all but `exempt` (the caster). `ultimate`: an ultimate's (its caster isn't held by another ultimate's while

@@ -95,6 +95,7 @@ inserts conflict on the whole table).
 | [137](#test-137) Mimino: a combo icon lit before MOVE 2, pressed after it: an Armed DEF-Zone? | Mimino and a Lift teammate (Chen Qianyu, Lifeng) | the log lists none of her buffs or icons; the owner's guess decides only the icon without a Defender | `137: combo, no explosion` |
 | [138](#test-138) Mimino: one or two Vulnerable stacks from the Armed DEF-Zone's explosion? | Mimino, on a dummy | the log lists no stacks; the Crushes after explosions disagree (5 fit one, 2 read less) | `138: one stack` |
 | [139](#test-139) Mimino's DEF-Zones: does a teammate outside one get its Physical Amp? | Mimino and any teammate, on a dummy | the log records no positions; in her three logs every teammate's hit fits as inside | `139: only inside` |
+| [140](#test-140) Rossi's combo icon during her ultimate: does its countdown keep running? | Rossi and a teammate who lights her combo | the log records no icons; 2 presses after an ultimate fit a paused countdown, 4 non-presses and 18 presses past an older icon (Liino's mostly) a running one | `140: lit 3 s before, gone after the ultimate` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -3883,6 +3884,25 @@ walk back in and look again.
 **Predictions:** `only inside`: the icon comes and goes with the ring (then `team` is the upper bound). `everyone`:
 it stays.
 **Reply, e.g.:** `139: only inside` / `139: everyone while the zone lasts`.
+
+### <a id="test-140"></a>140. Rossi's combo icon during her ultimate: does its countdown keep running? (ready, if you have Rossi)
+
+**The owner (2026-12-19, from playing):** "Rossi's Combo trigger stays visible, but greyed out while she's
+performing her ultimate." The greyed-out part is the engine's already and the logs agree: no combo starts in the
+first 5.2 s of her ultimate (its stabs and slashes), and five of her logged combos start right after them, cutting
+the ultimate's last 5 s of recovery. What neither the logs nor the statement decide is the icon's 6 s countdown:
+does it run on under the grey (an icon lit 2 s before the ultimate is gone when she can act again), or is it paused
+until she can press it? The engine runs it (engine assumption `combo-window-ultimate`, `runs`); paused (`held`)
+explains two logged presses right after an ultimate (Rossi in d572, Camille in 8555) but makes 18 other logged presses
+pass an older icon (Liino's long ultimate mostly), so the logs lean to `runs` without deciding Rossi's own case.
+**How:** with Rossi and a teammate who lights her combo (Vulnerable plus an Arts Infliction: Gilberta's or Si's
+battle skill after Rossi's). Light her combo icon, wait about 3 s, then cast her ultimate. Watch the icon: is it
+still lit (not greyed) when her slashes end, and does it stay a few seconds more? Repeat lighting it just before the
+ultimate (under a second) for comparison.
+**Predictions:** `runs` (the engine now): an icon lit 3 s before the ultimate is gone (or greys out and vanishes)
+before her slashes end; one lit just before comes back for about 3 s. `held`: both come back lit, with the time they
+had at the ultimate's press.
+**Reply, e.g.:** `140: lit 3 s before, gone after the ultimate` / `140: both still lit after the slashes`.
 
 ## Results
 

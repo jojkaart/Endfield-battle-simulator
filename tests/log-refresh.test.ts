@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { candidateLines, chooseCandidates, fetchBattle, importBattle, joinProfiles, profileRows, screenDetail, screenExport, screenLines, ZMDLOGS_USER_AGENT } from "@efsim/logs";
+import { candidateCategory, candidateLines, chooseCandidates, fetchBattle, importBattle, joinProfiles, profileRows, screenDetail, screenExport, screenLines, ZMDLOGS_USER_AGENT } from "@efsim/logs";
 import { syntheticDetail } from "./helpers/zmdlogs.ts";
 
 const data = loadGameData();
@@ -54,6 +54,28 @@ describe("zmdlogs candidates (candidates.ts)", () => {
     // Need: an operator with fewer development logs first.
     const one = joinProfiles([{ operator: LAEV, profile: profile([row("btl_upload_111111111111", ON_17, 90)]) }, { operator: SI, profile: profile([row("btl_upload_222222222222", ON_17, 90)]) }]).candidates;
     expect(chooseCandidates(one, { known: () => false, devCounts: new Map([[LAEV, 9], [SI, 1]]) }).kept.map((c) => c.battleId)).toEqual(["btl_upload_222222222222", "btl_upload_111111111111"]);
+  });
+
+  it("a new operator without a list, a kitless operator's battles, kit fights first (the batch-6-mimino report point 3)", () => {
+    const NEW = "chr_0039_mimino";
+    const KITLESS = "chr_0037_minghe";
+    const PERL = "chr_0026_lastrite";
+    const three = (id: string, ...ops: string[]) => ops.map((operator) => ({ operator, profile: profile([row(id, ON_17, 90)], id.endsWith("1") ? "boss_stage" : "boss_kit") }));
+    const { candidates } = joinProfiles([...three("btl_upload_aaaaaaaaaaa1", LAEV, SI, PERL), ...three("btl_upload_bbbbbbbbbbb2", LAEV, SI), ...three("btl_upload_ccccccccccc3", LAEV, KITLESS), ...three("btl_upload_ddddddddddd4", LAEV)]);
+    const category = (c: { boss: string | null }) => (c.boss === "boss_kit" ? ("kit" as const) : ("stage" as const));
+    const r = chooseCandidates(candidates, { known: () => false, with: [LAEV, NEW], unlisted: [NEW], kitless: new Set([KITLESS]), category });
+    // a1 has room for her (three seen, 3 + 1 = 4); c3 shows a kitless operator.
+    expect(r.counts).toMatchObject({ kitless: 1, with: 0 });
+    // Kit fights first (b2, d4), then by operators seen.
+    expect(r.kept.map((c) => c.battleId)).toEqual(["btl_upload_bbbbbbbbbbb2", "btl_upload_ddddddddddd4", "btl_upload_aaaaaaaaaaa1"]);
+    // Two unlisted operators need two free slots: a1's three seen leave one.
+    expect(chooseCandidates(candidates, { known: () => false, with: [LAEV, NEW, "chr_0099_other"], unlisted: [NEW, "chr_0099_other"] }).counts.with).toBe(1);
+    const text = candidateLines(r.kept, r.counts, { category }).join("\n");
+    expect(text).toMatch(/1 with an operator without a kit seen/);
+    expect(text).toMatch(/boss_kit +1\.7 +kit {3}/);
+    // From a boss key: an enemy of one stage reads its stage's category; a key no enemy has, none.
+    expect(candidateCategory(data, { boss: "not_an_enemy", end: ON_17 })).toBeNull();
+    expect(candidateCategory(data, { boss: BOSS, end: ON_17 })).toBe("stage");
   });
 
   it("prints rows and counts, never an account", () => {

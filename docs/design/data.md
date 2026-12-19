@@ -40,6 +40,12 @@ version it was played on; simulations (scenarios, examples, team-ab, the
 search) use the newest kept version. Logs are refreshed with each patch, so
 only a few versions are kept (1.6, 1.7 and 1.7.2 now); adding one at a patch and
 retiring one are each a short step ([data/README.md](../../data/README.md#game-versions)).
+An update that keeps the client's version number (1.7's 2026-12-16 one) is a
+new kept version `<patch>.<n>`, never a pin move in place, which would re-date
+every log of the version to data it never ran on
+([data/README.md](../../data/README.md#an-update-within-a-patch); `node
+scripts/fetch-data.ts --dry-run --pins … [--version <id>]` counts what a move
+would touch).
 Nothing here is built for many versions.
 
 - **The registry:** [`packages/data/versions.json`](../../packages/data/versions.json)
@@ -443,6 +449,15 @@ three against the data and the log (the hand-written windows of 8bca,
 c627 and c6d8 before round 53 read the same). Its start stays the
 log's: the boss's skill that creates the phase is cast when its AI
 decides (aiconf_eny_0090_wgabyss_hdg010, in neither source).
+A simulation enters it with an enemy action `breakPhase` (engine
+timeline/stagerules.ts `breakPhaseModifiers`, TimelineState.breakPhase):
+the data's damage taken from the action to the simulation's own first
+Stagger break after it, the breaking hit included (its damage comes
+before its Stagger), and its Stagger-taken factor (×1.5) while it lasts
+(resources.ts `breakPhasePoise`; the log check's replay follows the
+log's Stagger and enters none); the unaided run of a log takes the start from the fixture's
+phase entry (packages/logs stage.ts `stageBreakPhaseStarts`) and no
+window to the log's break (the backlog-after-round-70 point 1).
 Where a boss's own skill trades its shields (round 39, Hard 18: SkillData
 eny_0082_hsbear_skill06_hdg018; packages/data stageRules.ts
 `loadEnrageShields`, EnemyData.enrage), the entry names the skill
@@ -1149,6 +1164,31 @@ in the logs):
   Alesh, Endministrator, Arclight's battle skill): the casts are in the
   hits only. "The casts of X" is `efsim zmdlogs instances <fixture>`
   (`loggedSkillInstances`), never `fx.casts`.
+- **Cast events that aren't presses** (the batch-6-mimino report point 4:
+  each kind was handled where it was found). `efsim zmdlogs casts
+  <fixture> --fates` prints each event's fate and its rule
+  (castassembly.ts `loggedCastFates`, `LOGGED_CAST_FATE_RULES`); the cast
+  assembly (`withLoggedCasts`) and `zmdlogs replay`'s EVENT lines read the
+  same predicates:
+  - an event naming its slot, not a kit skill (Typhoeus's
+    `normal_skill` / `ultimate_skill`): the slot's skill, logcasts.ts
+    `kitSkillOfEvent` through castassembly.ts `asKitEvent` (c77c);
+  - an ability entity's start, logged under its source skill at the
+    entity's first landing: entityevents.ts `entityEvent` (Purrchena's
+    giftbox and black hole, 99fb 40.09 s and 46.54 s);
+  - a slot swapped back, logged as a cast of the swapped-in skill at a
+    cast trigger's frame: `KitTrigger.loggedCastEvent` on the trigger that
+    swaps, read by entityevents.ts `entityEventKind` (Mimino's Defender set
+    off by her combo, 2523 5.17 s);
+  - a tick of a kit buff under its skill's key: `KitBuff.ticksLoggedAs`
+    (Zhuang Fangyi's Empyrean, Arcane's Doubles Susceptibility; the replay
+    makes the cast only where the buff is off);
+  - a kit's move at a target's death: targets.ts `moveEvent` (Camille's
+    Vesperwings, 6339 19.68 s);
+  - a follow-up-only skill's event: `KitSkill.followUpOnly`, left to the
+    engine.
+  A new kind is a fate with its rule there, never a filter of a reader's
+  own.
 - **An ultimate's cast event repeats while it lasts** (Liino's every
   ~3.5 s of Cosmovoice, Ardelia's ~3 s after hers, Typhoeus's at later
   shots of her window): "N s after the ultimate" is measured from the

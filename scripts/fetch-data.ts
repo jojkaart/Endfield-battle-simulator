@@ -31,6 +31,11 @@
 //        node scripts/fetch-data.ts --pins <rmxlinux sha>,<555me sha>
 //                                                 one pins pair (another commit's gitlinks: scripts/at-commit.ts),
 //                                                 into the pins cache unless a checkout holds it; prints its folder
+//        node scripts/fetch-data.ts --dry-run --pins <rmxlinux sha>,<555me sha> [--version <id>]
+//                                                 also what moving a kept version's pins (the newest unless --version)
+//                                                 to that pair in place would touch: its development and hold-out
+//                                                 fixtures as counts (an update within a patch: data/README.md "An
+//                                                 update within a patch"; the batch-6-mimino report point 2)
 //        node scripts/fetch-data.ts --types       only the node-type check against this checkout's data and tables.json
 //        node scripts/fetch-data.ts --cache-key   one line `key=data-<pins>-<inputs>` for CI's cache (>> $GITHUB_OUTPUT):
 //                                                 the submodules' pinned commits, the version registry, tables.json and
@@ -45,7 +50,7 @@ import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
 import { parseJsonExact } from "../packages/data/src/json.ts";
 import { collectNodeTypes, nodeTypeGaps } from "../packages/data/src/skillTypes.ts";
 import { sourceDir } from "../packages/data/src/sources.ts";
-import { findPinsDir, parseRegistry, pinsKey, pinsRoot, registryFile, SOURCE_REPOS, type Pins } from "../packages/data/src/versions.ts";
+import { findPinsDir, parseRegistry, pinsKey, pinsRoot, registryFile, SOURCE_REPOS, type Pins, type VersionRegistry } from "../packages/data/src/versions.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -216,6 +221,41 @@ export function nodeTypeLines(dataDir: string, t: TablesJson): string[] {
   ];
 }
 
+/** What moving a kept version's pins in place would touch, as counts (fetch-data --dry-run --pins … [--version <id>]). */
+export interface PinMoveCounts {
+  /** Development fixtures that replay with the version (by name nowhere: a count). */
+  readonly development: number;
+  /** Hold-outs that replay with it (a count only). */
+  readonly holdouts: number;
+}
+
+/**
+ * The lines `--dry-run --pins` prints for a pin move of version `id` in place (the batch-6-mimino report point 2: game
+ * 1.7's 2026-12-16 update kept the version number, and nothing said what moving 1.7's pins would touch): every fixture
+ * of the version would replay on the new data and its verifiedAgainst stop matching (tests/data-versions.test.ts), the
+ * hold-outs' included; a new kept version `<id>.<n>` released at the update's date touches none of them.
+ */
+export function pinMoveLines(registry: VersionRegistry, id: string, pins: Pins, counts: PinMoveCounts): string[] {
+  const v = registry.versions.find((x) => x.id === id);
+  if (!v) return [`pin move: ${id} is not a kept version (${registry.versions.map((x) => x.id).join(", ")})`];
+  const same = SUBMODULES.filter((s) => v.pins[s.source] === pins[s.source]).map((s) => s.source);
+  if (same.length === SUBMODULES.length) return [`pin move: these are game ${id}'s own pins: nothing moves`];
+  return [
+    `pin move: moving game ${id}'s pins in place (${SUBMODULES.filter((s) => !same.includes(s.source)).map((s) => `${s.source} ${v.pins[s.source].slice(0, 9)} → ${pins[s.source].slice(0, 9)}`).join(", ")}) changes the data of ${counts.development} development and ${counts.holdouts} hold-out fixture(s) of game ${id}, and their verifiedAgainst stops matching (tests/data-versions.test.ts)`,
+    `pin move: a new kept version instead (named <patch>.<n>: game 1.7's 2026-12-16 update is 1.7.2; its release window from the update's date) touches none of them: data/README.md "An update within a patch"; \`efsim gamedata diff ${id} <new>\` (--buffs) says what the update changes`,
+  ];
+}
+
+/** pinMoveLines over this checkout's fixtures (gameversions.ts: the hold-outs as counts only), for `--dry-run --pins`. */
+async function printPinMove(argv: readonly string[]): Promise<void> {
+  const [rmx = "", me = ""] = (argv[argv.indexOf("--pins") + 1] ?? "").split(",");
+  const registry = parseRegistry(readFileSync(registryFile(ROOT), "utf8"));
+  const id = argv.includes("--version") ? (argv[argv.indexOf("--version") + 1] ?? "") : registry.newest;
+  const { developmentVersions, holdoutVersionCounts } = await import("@efsim/logs");
+  const development = [...developmentVersions(ROOT).values()].filter((v) => v.version === id).length;
+  for (const l of pinMoveLines(registry, id, { rmxlinux: rmx, "555me": me }, { development, holdouts: holdoutVersionCounts(ROOT).byVersion[id] ?? 0 })) process.stdout.write(l + "\n");
+}
+
 /** CI's cache key: the pinned commits of data/, then the registry, tables.json and this script (16 hex digits each). */
 export function cacheKey(): string {
   const h = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 16);
@@ -237,9 +277,11 @@ export function main(argv: readonly string[]): number {
   const union = argv.includes("--union");
   const prune = argv.includes("--prune");
   const pinsAt = argv.indexOf("--pins");
-  const unknown = argv.filter((a, i) => a !== "--dry-run" && a !== "--union" && a !== "--prune" && !(pinsAt >= 0 && (i === pinsAt || i === pinsAt + 1)));
-  if (unknown.length) {
-    process.stderr.write("usage: node scripts/fetch-data.ts [--dry-run] [--union | --prune] [--pins <rmxlinux sha>,<555me sha>] | --cache-key\n");
+  const versionAt = argv.indexOf("--version");
+  const valued = (i: number) => (pinsAt >= 0 && (i === pinsAt || i === pinsAt + 1)) || (versionAt >= 0 && (i === versionAt || i === versionAt + 1));
+  const unknown = argv.filter((a, i) => a !== "--dry-run" && a !== "--union" && a !== "--prune" && !valued(i));
+  if (unknown.length || (versionAt >= 0 && !(dryRun && pinsAt >= 0))) {
+    process.stderr.write("usage: node scripts/fetch-data.ts [--dry-run] [--union | --prune] [--pins <rmxlinux sha>,<555me sha>] [--dry-run --pins … --version <id>] | --cache-key\n");
     return 2;
   }
   if (prune && (union || pinsAt >= 0)) throw new Error("--prune is the main checkout's plain run with its own tables.json alone: not with --union or --pins");
@@ -292,5 +334,8 @@ export function main(argv: readonly string[]): number {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
-  process.exitCode = main(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const code = main(argv);
+  process.exitCode = code;
+  if (code === 0 && argv.includes("--dry-run") && argv.includes("--pins")) void printPinMove(argv);
 }

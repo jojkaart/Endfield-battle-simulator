@@ -4,9 +4,9 @@
 // window (engine situation.ts scenarioFactorModifiers), so landedTotal stays the simulation's one total.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { createContext, FPS, init, landedHits, landedTotal, replayCast, advance, scenarioFactorModifiers, type Build, type DamageFactor, type TimelineScenario } from "@efsim/engine";
+import { breakPhaseModifiers, breakPhasePoise, createContext, FPS, init, landedHits, landedTotal, replayCast, advance, scenarioFactorModifiers, setPoise, simulate, type Build, type DamageFactor, type TimelineScenario } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
-import { stageDamageFactors, stageFactorsOf, unaidedScenario } from "@efsim/logs";
+import { stageBreakPhaseStarts, stageDamageFactors, stageFactorsOf, unaidedScenario } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -54,23 +54,72 @@ describe("TimelineScenario.damageFactors", () => {
 });
 
 describe("stageDamageFactors", () => {
-  it("gives the unaided scenario the fixture's stage factor windows in frames (8bca: Hard 11's break phase ×0.1 to the log's Stagger break)", () => {
+  it("gives the unaided scenario a break phase as an enemy action at its start, not a window to the log's break (8bca: Hard 11's ×0.1)", () => {
     const fx = devFixture("8bca");
     const windows = stageFactorsOf(fx);
-    const frames = stageDamageFactors(fx);
-    expect(frames.length).toBe(windows.length);
-    const [w, f] = [windows[0], frames[0]];
-    if (!w || !f) throw new Error("8bca has a break phase");
-    expect(f.factor).toBe(w.factor);
-    expect(f.from).toBe(Math.round((w.from * FPS) / 1000));
-    expect(f.to).toBe(Math.round((w.to * FPS) / 1000));
-    expect(f.byElement?.ether).toBe(1);
-    expect(unaidedScenario(data, fx, undefined).damageFactors).toEqual(frames);
+    const [w] = windows;
+    if (!w?.endsAtBreak) throw new Error("8bca has a break phase");
+    // The backlog-after-round-70 point 1: its end is the simulation's own Stagger break.
+    expect(stageDamageFactors(fx)).toEqual([]);
+    expect(stageBreakPhaseStarts(fx)).toEqual([Math.round((w.from * FPS) / 1000)]);
+    const s = unaidedScenario(data, fx, undefined);
+    expect(s.damageFactors).toBeUndefined();
+    expect(s.enemyActions).toContainEqual({ kind: "breakPhase", at: stageBreakPhaseStarts(fx) });
   });
 
-  it("gives a fight without stage factors none", () => {
+  it("keeps another stage's windows (a shield's) and gives a fight without stage factors none", () => {
+    const shield = { stageFactors: [{ from: 1000, to: 2000, factor: 0.5, why: "a shield" }] };
+    expect(stageDamageFactors(shield)).toEqual([{ from: 30, to: 60, factor: 0.5, why: "stageFactors" }]);
+    expect(stageBreakPhaseStarts(shield)).toEqual([]);
     const fx = devFixture("40d9");
     expect(stageDamageFactors(fx)).toEqual([]);
     expect(unaidedScenario(data, fx, undefined).damageFactors).toBeUndefined();
+  });
+});
+
+// The backlog-after-round-70 point 1: a simulation's break phase (EnemyData.breakPhases) enters at an enemy action
+// `breakPhase` and ends at the simulation's own first Stagger break (stagerules.ts breakPhaseModifiers).
+describe("a break phase in a simulation", () => {
+  const HARD11 = "eny_0090_wgabyss_hdg011";
+  const hard11 = (enemyActions?: TimelineScenario["enemyActions"]): TimelineScenario => ({ ...scenario(), target: { enemy: HARD11, level: 90 }, ...(enemyActions ? { enemyActions } : {}) });
+  const phaseOf = (h: { readonly modifiers: readonly { readonly source: string; readonly value: number }[] }) => h.modifiers.filter((m) => m.source.startsWith("break phase ")).reduce((f, m) => f * (1 + m.value), 1);
+
+  it("scales the boss's damage taken by the phase's from the action to the simulation's Stagger break, the breaking hit included", () => {
+    const phases = data.enemies[HARD11]?.breakPhases ?? [];
+    expect(phases.map((p) => p.buff)).toEqual(["buff_eny_0090_wgabyss_State_Cold_hdg010"]);
+    const ctx = createContext(data, hard11([{ kind: "breakPhase", at: [0] }]));
+    // The bar one point from its break: her battle skill's first Stagger breaks it.
+    const st = advance(ctx, replayCast(ctx, setPoise(ctx, init(ctx), 1), L, `${L}_normal_skill`, 0), 10 * FPS);
+    const [phase] = st.breakPhase ?? [];
+    expect(phase?.from).toBe(0);
+    expect(phase?.until).toBeGreaterThan(0);
+    const until = phase?.until as number;
+    const hits = landedHits(st).filter((h) => h.exact > 0);
+    // Its first landing breaks the bar: that hit reads the phase (its damage before its Stagger), every later one not.
+    const [breaking] = hits;
+    expect(breaking?.frame).toBe(until);
+    expect(hits.some((h) => h.frame > until)).toBe(true);
+    const fire = phases[0]?.damageTaken.fire as number;
+    expect(fire).toBeCloseTo(0.1, 6);
+    expect(phaseOf(breaking as NonNullable<typeof breaking>)).toBeCloseTo(fire, 9);
+    for (const h of hits) if (h.frame > until) expect(phaseOf(h), `frame ${h.frame}`).toBe(1);
+    // Ether takes ×1 in it; none before the action, none after the break.
+    expect(breakPhaseModifiers(ctx, st, until - 1).some((m) => m.element === "ether")).toBe(false);
+    expect(breakPhaseModifiers(ctx, st, until)).toEqual([]);
+    expect(breakPhaseModifiers(ctx, { ...st, breakPhase: [{ from: 50 }] }, 49)).toEqual([]);
+    // It takes the phase's Stagger (PoiseDamageTakenScalar +0.5) while it lasts.
+    expect(phases[0]?.poiseDamageTaken).toBeCloseTo(1.5, 6);
+    expect(breakPhasePoise(ctx, st, until - 1)).toBeCloseTo(1.5, 6);
+    expect(breakPhasePoise(ctx, st, until)).toBe(1);
+  });
+
+  it("enters none without the action, and refuses it against an enemy without a break phase", () => {
+    expect(simulate(data, { ...hard11(), rotation: [{ operator: L, skill: `${L}_normal_skill` }] }).hits.every((h) => phaseOf(h) === 1)).toBe(true);
+    // With it and no break: every hit of hers in the phase, none before the action.
+    const inPhase = simulate(data, { ...hard11([{ kind: "breakPhase", at: [20] }]), rotation: [{ operator: L, skill: `${L}_normal_skill` }] });
+    const damaging = inPhase.hits.filter((h) => h.exact > 0);
+    expect(damaging.some((h) => h.frame >= 20)).toBe(true);
+    for (const h of damaging) expect(phaseOf(h), `frame ${h.frame}`).toBeCloseTo(h.frame >= 20 ? 0.1 : 1, 6);
+    expect(() => simulate(data, { ...scenario(), enemyActions: [{ kind: "breakPhase", at: [0] }], rotation: [{ operator: L, skill: `${L}_normal_skill` }] })).toThrow(/has no break phase/);
   });
 });

@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { gameVersion, keptVersions, loadGameData, newestVersion, parseRegistry, pinsKey, versionOf, versionOfTime, VERSIONS, type VersionRegistry } from "@efsim/data";
 import { developmentVersions, holdoutVersionCounts } from "@efsim/logs";
-import { gitlinkPins } from "../scripts/fetch-data.ts";
+import { gitlinkPins, pinMoveLines } from "../scripts/fetch-data.ts";
 
 const A = "a".repeat(40);
 const B = "b".repeat(40);
@@ -33,6 +33,15 @@ describe("the version registry", () => {
     expect(pinsKey({ rmxlinux: A, "555me": B })).toBe(`${"a".repeat(12)}-${"b".repeat(12)}`);
   });
 
+  it("says what a pin move in place would touch, as counts (fetch-data --dry-run --pins; the batch-6-mimino report point 2)", () => {
+    const r = parseRegistry(registry());
+    const lines = pinMoveLines(r, "2.1", { rmxlinux: A, "555me": B }, { development: 4, holdouts: 2 });
+    expect(lines[0]).toMatch(/moving game 2\.1's pins in place \(rmxlinux c{9} → a{9}\) changes the data of 4 development and 2 hold-out/);
+    expect(lines[1]).toMatch(/new kept version instead \(named <patch>\.<n>/);
+    expect(pinMoveLines(r, "2.1", { rmxlinux: C, "555me": B }, { development: 4, holdouts: 2 })).toEqual(["pin move: these are game 2.1's own pins: nothing moves"]);
+    expect(pinMoveLines(r, "9.9", { rmxlinux: C, "555me": B }, { development: 0, holdouts: 0 })[0]).toMatch(/not a kept version/);
+  });
+
   it("reads a log's version from its battle's start: before a release window the older, after it the newer, inside it none", () => {
     const r: VersionRegistry = parseRegistry(registry());
     expect(versionOfTime("2029-06-01T10:00:00+08:00", r)).toEqual({ version: "2.0" });
@@ -56,7 +65,11 @@ describe("every fixture's game version", () => {
     expect(bad).toEqual([]);
     const byVersion = Object.fromEntries(keptVersions().map((k) => [k, rows.filter(([, v]) => v.version === k).length]));
     process.stdout.write(`data-versions: development logs by game version: ${JSON.stringify(byVersion)}\n`);
-    for (const k of keptVersions()) expect(byVersion[k], `no development log of game ${k}`).toBeGreaterThan(0);
+    // A version released after every development log has none until its logs are imported (a mid-patch update's, the
+    // batch-6-mimino report point 2): the failure names the version and its release date.
+    const released = (k: string) => gameVersion(k).released?.by;
+    for (const k of keptVersions())
+      expect(byVersion[k], `no development log of game ${k}${released(k) ? ` (released by ${released(k)})` : ""}: a version released after every development log has none until one of it is imported; import its logs on the same branch (data/README.md "An update within a patch"), never an exemption`).toBeGreaterThan(0);
   });
 
   it("every hold-out maps to a kept version whose tables have its team (counts only)", () => {

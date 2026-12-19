@@ -162,6 +162,32 @@ of the two pins' JSON showed).
    `node scripts/fetch-data.ts` (its `data/` moves to the new pins, the old
    newest goes to the pins cache).
 
+### An update within a patch
+
+The game ships data updates that keep the client's version number (game
+1.7's 2026-12-16 update brought Mimino and Argent Flow and still said 1.7;
+the batch-6-mimino report point 2). The default is a new kept version, not a
+pin move:
+
+- **Name it `<patch>.<n>`** (1.7's first such update is `1.7.2`) and add it
+  as at a patch (the steps above), its `released.after` the newest log of the
+  version before and its `released.by` the update's date (the source's commit
+  time until a log of it says better).
+- **Why not move the old version's pins in place:** every fixture of that
+  version, the hold-outs' included, would replay on the new data and its
+  `verifiedAgainst` stop matching; logs played before the update would be
+  re-dated to data they never ran on. `node scripts/fetch-data.ts --dry-run
+  --pins <rmxlinux sha>,<555me sha> [--version <id>]` prints what a pin move
+  of that version (the newest by default) would touch, as counts.
+- **Read the diff first:** `efsim gamedata diff <old> <new> --buffs` says
+  whether the update moves any existing kit (1.7.2 only added rows). An
+  update that changes an existing kit's data is a patch's work in full:
+  step 3's measure says which logs it would have moved.
+- **No development log of it yet:** tests/data-versions.test.ts fails
+  naming the version and its release date until a log of it is imported
+  (a new operator's logs come with it); import them on the same branch
+  rather than exempting the version.
+
 ### Retiring a version
 
 When a version's logs have been replaced (or moved to the next version):
