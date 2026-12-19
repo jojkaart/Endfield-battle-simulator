@@ -50,3 +50,31 @@ the lock's wait when main moves meanwhile (`partial`: merge main, run it
 again). A game-data
 >>>>>>>
 ```
+
+CLAUDE.md line 706: measure's `--dry-queue` (the round-70-measure-records report point 3).
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+options, checked before it queues; with no reference named and stale
+=======
+options, checked before it queues (`--dry-queue`: its queue-time
+decisions, at once or queued, kept answers, the ticket's lane and
+minutes, said and nothing queued; round 71); with no reference named and stale
+>>>>>>>
+```
+
+CLAUDE.md line 1399: a killed premerge's passed files (the round-70-measure-records report point 2).
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+partial` (exit 75): the passed steps are reused, so run it again rather
+than raising the limit. Before the final snapshots:update and premerge
+=======
+partial` (exit 75): the passed steps are reused, so run it again rather
+than raising the limit (a run a restart killed: the files its suites
+passed are the next run's at the same tree, premerge.ts takePartial,
+round 71). Before the final snapshots:update and premerge
+>>>>>>>
+```
