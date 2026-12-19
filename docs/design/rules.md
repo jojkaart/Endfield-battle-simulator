@@ -947,7 +947,7 @@ controlled; the three lists then on 24 seeds from 3001, four starts):
 | Team (variant) | Runs plain → variant | Seconds | Kept plain / variant | Final lists, four-start mean against the best |
 |---|---|---|---|---|
 | Estella (Akekuri controlled) | 392 → 848 | 456 → 414 | an Akekuri ultimate hold / a Si ultimate hold | input −0.76% ± 0.40, plain −0.10% ± 0.32, variant best; plain is the best on both given starts (+2.8%, +3.3% on the input) and −2.1% on Akekuri controlled, where the variant's is the best |
-| Ink Melt (Si controlled) | 312 → 640 | 120 → 207 | the same Si ultimate hold | the same list; with Si controlled the list plays 12k (it presses Laevatain's basic attack) |
+| Ink Melt (Si controlled) | 312 → 640 | 120 → 207 | the same Si ultimate hold | the same list; with Si controlled the list plays 12k (the list has no filler of its own: the basic attack is the controlled operator's, Si's there, never Laevatain's) |
 | Typhoeus, Perlica (Arcane controlled) | 360 → 864 | 186 → 566 | nothing / Arcane's combo rule up a place | variant +1.53% ± 0.35 on the input (the given starts the same, Arcane controlled from zero +8.7%) |
 | Typhoeus, Kay (Arcane controlled) | 408 → 832 | 321 → 394 | nothing / nothing | the same |
 | Si, Mimino, Rossi, Endmin (Mimino controlled) | 280 → 656 | 116 → 286 | nothing / nothing | the same |
