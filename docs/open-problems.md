@@ -117,8 +117,10 @@ hold-out. The export lists none of her own buffs (no lane of `buff_chr_0039_mimi
   event 85.73–90.74 s); the Defender's 20 s running out (75.39 + 20 s is after 91 s, and MOVE 2's buff finishes it:
   `buff_chr_0039_mimino_normal_skillcombo` FinishBuffAdvanced `buff_…_normal_skill_frozen`). **Still possible:** the
   86.04 s hit is MOVE 1's failure path (a Defender that didn't stick detonates at once, the text's last sentence) and
-  the slot stayed MOVE 1 (then 85.72 s is a MOVE 1 whose Defender stuck after its failed detonation); in-game test
-  137.
+  the slot stayed MOVE 1 (then 85.72 s is a MOVE 1 whose Defender stuck after its failed detonation). In-game test
+  137 asks a nearby case (an icon lit before MOVE 2, pressed after it; the owner guesses no icon without a Defender,
+  2026-12-19), not this one: the replay finds no opener of her window from 75.39 s to the 90.75 s press (`zmdlogs
+  replay 4aa7d619dcbd --windows Mimino`), so the press's opener is open too.
 - **Open: 4aa7's other stretches** (Tower 19): her ultimate's first projectiles ×1.31 (19.70–20.61 s, Lifeng too), the
   Temp zone after MOVE 2 at 26.10 s ×0.94 on her and the Endministrator (the log shows no Amp there; in 2523 and 9238
   the Temp zone's few hits fit), ×1.10 on the teammates' hits without a zone at 64.6–65.8 and 114.5–118.5 s. One
