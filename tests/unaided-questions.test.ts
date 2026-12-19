@@ -178,6 +178,9 @@ describe("the view's options", () => {
     refused(["40d9", "--locks", "--chain-pairs"], /one of --locks, --chain-pairs/);
     refused(["40d9", "--locks", "--json"], /--json goes with --chain-pairs/);
     refused(["40d9", "--stack", "chr_0016_laevat:melting_flame", "--kept-from", "HEAD"], /a kept run has no state/);
+    // Round 71 (the round-70-unaided-variants report point 4): --replay's fights at this code, the rest a commit's kept runs.
+    refused(["40d9", "--replay", "40d9"], /--replay goes with --kept-from/);
+    refused(["40d9", "--kept-from", "HEAD", "--replay", "1d91"], /--replay 1d91: not one of the run's fights/);
   });
 });
 

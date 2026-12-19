@@ -21,6 +21,26 @@ function selected(args: readonly string[], all: boolean, operators: readonly str
   return devFixtures(args.length ? { ids: [...args] } : {}).filter((d) => !operators.length || d.fx.team.some((b) => operators.includes(b.operator)));
 }
 
+/** `--replay`'s fixture ids (repeatable, comma-separated). */
+const replayIds = (replay: readonly string[]) => replay.flatMap((r) => r.split(",")).map((r) => r.trim()).filter(Boolean);
+
+/**
+ * The files of the fights `--replay` names (replayed at this code, the rest read from --kept-from's runs): each one
+ * of the run's selection, and only with --kept-from (round 71, the round-70-unaided-variants report point 4).
+ */
+function replayFiles(logs: readonly { readonly file: string; readonly short: string; readonly id: string }[], replay: readonly string[], keptFrom: string | undefined): Set<string> {
+  const ids = replayIds(replay);
+  if (!ids.length) return new Set();
+  if (keptFrom === undefined) throw new Error("zmdlogs unaided --replay goes with --kept-from <ref> (the rest of the fights as that commit's kept runs)");
+  const out = new Set<string>();
+  for (const id of ids) {
+    const hit = logs.filter((d) => d.short === id || d.id.startsWith(id));
+    if (hit.length !== 1) throw new Error(`zmdlogs unaided --replay ${id}: ${hit.length ? "names several of the run's fights" : "not one of the run's fights (name it, or --all)"}`);
+    out.add((hit[0] as (typeof hit)[number]).file);
+  }
+  return out;
+}
+
 /** The variant `--against…` names: readings run here, or code (a diff, an edits file, a constant) run in a copy. */
 type Variant = { readonly kind: "reading"; readonly label: string; readonly readings: Readonly<Record<string, string>> } | { readonly kind: "code"; readonly label: string };
 
@@ -94,6 +114,10 @@ export default subcommand({
                                           nothing replayed, no lock; a log it kept none for is left out); without
                                           it the runs kept at this code are read and the rest replayed (--fresh:
                                           every log replayed). Not with --hits or several --holds
+                [--kept-from <ref> --replay <id>[,<id>…]]  These fights replayed at this code, the rest as
+                                          <ref>'s kept runs: a whole-set number after a change whose reach is a
+                                          known few fights (outside the lock with ten or fewer), valid only where
+                                          the change reaches none of the rest; the output's first line says so
                 [--hits [--from s] [--to s]]  One fixture: per logged hit (of --operator, in the window) the log
                                           check's landing and the unaided run's nearest landing of the same skill
                                           and hit (s, value), the zones and the modifiers only one side has (or at
@@ -180,6 +204,7 @@ export default subcommand({
     diff: { type: "boolean", default: false },
     trigger: { type: "string" },
     within: { type: "string" },
+    replay: { type: "string", multiple: true, default: [] },
   },
   // Round 68 (the round-67-teammates report point 3): the runs measure --unaided kept (keptUnaided) replay nothing.
   replays: async ({ values, args, assume, operators, selection }) => {
@@ -188,7 +213,7 @@ export default subcommand({
     // --against <id>=<r> and --against-patch/-edits/-set: the variant side replays every fight (a code variant in its
     // copy), beside the plain side; --against <ref> reads that commit's kept runs.
     const variant = againstOf(values.against).readings.length + values["against-patch"].length + values["against-edits"].length + values["against-set"].length > 0 ? files.length : 0;
-    if (values["kept-from"] !== undefined) return variant;
+    if (values["kept-from"] !== undefined) return variant + replayIds(values.replay).length;
     if (variant) return variant + (values.fresh ? files.length : keptUnaided(files, assume, { holds: values.holds, strict: values.strict }).missing.length);
     return values.fresh ? files.length : keptUnaided(files, assume, { holds: values.holds, strict: values.strict }).missing.length;
   },
@@ -283,9 +308,13 @@ export default subcommand({
     }
     // The runs measure kept (measure --unaided): a commit's (--kept-from, the rest left out) or this code's (the rest replayed).
     const keptFrom = values["kept-from"];
-    const { kept } = values.fresh ? { kept: new Map<string, UnaidedRun>() } : keptUnaided(logs.map((d) => d.file), assume, { holds, strict: values.strict, ...(keptFrom !== undefined ? { from: keptFrom } : {}) });
-    if (!values.fresh && (kept.size || keptFrom !== undefined)) progress(keptUnaidedLine(kept.size, logs.length, keptFrom));
-    if (keptFrom !== undefined) logs = logs.filter((d) => kept.has(d.file));
+    const { kept: keptRuns } = values.fresh ? { kept: new Map<string, UnaidedRun>() } : keptUnaided(logs.map((d) => d.file), assume, { holds, strict: values.strict, ...(keptFrom !== undefined ? { from: keptFrom } : {}) });
+    if (!values.fresh && (keptRuns.size || keptFrom !== undefined)) progress(keptUnaidedLine(keptRuns.size, logs.length, keptFrom));
+    // Round 71 (the round-70-unaided-variants report point 4): --replay's fights at this code, the rest as <ref> kept them.
+    const replayed = replayFiles(logs, values.replay, keptFrom);
+    const kept = new Map([...keptRuns].filter(([file]) => !replayed.has(file)));
+    if (keptFrom !== undefined) logs = logs.filter((d) => kept.has(d.file) || replayed.has(d.file));
+    const replayLine = replayed.size ? [`Replayed at this code (--replay): ${logs.filter((d) => replayed.has(d.file)).map((d) => d.short).join(", ")}; the other ${logs.length - replayed.size} fight(s) as at ${keptFrom}'s kept runs (the rest as at ${keptFrom}: valid only where the change reaches none of them)`] : [];
     const runs: UnaidedRun[] = [];
     let n = 0;
     for (const { file, short, fx } of logs) {
@@ -307,19 +336,19 @@ export default subcommand({
     if (variant) {
       const after = variant.kind === "reading" ? readingRuns(data(), logs, { ...assume, ...variant.readings }, values.strict, holds, progress) : codeRuns(logs.map((d) => d.short), values, assume, holds, progress);
       const ab = unaidedAb(variant.label, runs, after);
-      return values.json ? JSON.stringify(ab) : unaidedAbLines(data(), ab, { presses: values.presses, operators }).join("\n");
+      return values.json ? JSON.stringify(ab) : [...replayLine, ...unaidedAbLines(data(), ab, { presses: values.presses, operators })].join("\n");
     }
-    if (values.locks) return unaidedLockLines(data(), runs, { operators, ...(top !== undefined ? { top } : {}) }).join("\n");
+    if (values.locks) return [...replayLine, ...unaidedLockLines(data(), runs, { operators, ...(top !== undefined ? { top } : {}) })].join("\n");
     if (values["chain-pairs"]) {
       const pairs = chainPairs(data(), runs, { throughSkill: values["through-skill"], operators });
-      return values.json ? pairs.map((p) => JSON.stringify(p)).join("\n") : chainPairLines(data(), pairs, { throughSkill: values["through-skill"], list: values.list }).join("\n");
+      return values.json ? pairs.map((p) => JSON.stringify(p)).join("\n") : [...replayLine, ...chainPairLines(data(), pairs, { throughSkill: values["through-skill"], list: values.list })].join("\n");
     }
     if (againstRef !== undefined) {
       const ref = againstRef;
       const base = keptUnaided(logs.map((d) => d.file), assume, { holds, strict: values.strict, from: ref });
       progress(keptUnaidedLine(base.kept.size, logs.length, ref));
       if (!base.kept.size) throw new Error(`zmdlogs unaided --against ${ref}: no unaided run kept at ${ref} (\`npm run measure -- --at ${ref} --unaided\` keeps them)`);
-      return unaidedAgainstLines(data(), [...base.kept.values()], runs, { labels: [ref, keptFrom ?? "this code"], operators, ...(top !== undefined ? { top } : {}) }).join("\n");
+      return [...replayLine, ...unaidedAgainstLines(data(), [...base.kept.values()], runs, { labels: [ref, keptFrom ?? "this code"], operators, ...(top !== undefined ? { top } : {}) })].join("\n");
     }
     if (values.json) return runs.map((r) => JSON.stringify(r)).join("\n");
     const fights = logs.length === 1 || values.fights ? runs.flatMap((r) => [...unaidedFightLines(data(), r, { presses: values.presses, operators }), ""]) : [];
@@ -344,6 +373,6 @@ export default subcommand({
       // keptLine's shared "left out" form (round 70, the round-68-measure-lock report point 6), not a count of its own.
       if (line) progress(`unaided: the log check's ${line}`);
     } else progress("unaided: no kept bias records at this code or a recent commit (`npm run measure` keeps them): no check column");
-    return [...fights, ...unaidedOperatorLines(data(), runs, { check, operators })].join("\n");
+    return [...replayLine, ...fights, ...unaidedOperatorLines(data(), runs, { check, operators })].join("\n");
   },
 });
