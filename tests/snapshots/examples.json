@@ -480,6 +480,46 @@
    "65f525ee4e3a"
   ]
  },
+ "si-mimino-rossi-endmin-zero.scenario.json": {
+  "total": 225301.767,
+  "hits": 194,
+  "casts": 104,
+  "perOperator": {
+   "chr_0036_jsspsi": 0,
+   "chr_0039_mimino": 49742.578,
+   "chr_0028_wulfa": 127208.272,
+   "chr_0003_endminf": 48350.917
+  },
+  "digest": "1ec1f583ea19",
+  "windows": [
+   "c0106e1d3b6e",
+   "c88b95a92e7f",
+   "c9241511c28f",
+   "d95c1f62ab85",
+   "f1ef6d201023",
+   "7098f6bc4892"
+  ]
+ },
+ "si-mimino-rossi-endmin.scenario.json": {
+  "total": 225301.767,
+  "hits": 194,
+  "casts": 104,
+  "perOperator": {
+   "chr_0036_jsspsi": 0,
+   "chr_0039_mimino": 49742.578,
+   "chr_0028_wulfa": 127208.272,
+   "chr_0003_endminf": 48350.917
+  },
+  "digest": "1ec1f583ea19",
+  "windows": [
+   "c0106e1d3b6e",
+   "c88b95a92e7f",
+   "c9241511c28f",
+   "d95c1f62ab85",
+   "f1ef6d201023",
+   "7098f6bc4892"
+  ]
+ },
  "snowshine-counter.scenario.json": {
   "total": 50842.213,
   "hits": 28,
