@@ -78,3 +78,9 @@ three points are the only friction I hit, most costly first.
   tests green, before the next point started.
 - The sub-agent waiting rule (`runstate wait --limit 9.5`) got me through the identity check, snapshots:update and
   premerge in three calls, with nothing polled by hand.
+
+## Outcome (round 70)
+
+- 1 (`runstate wait` exits 1 on identity's success verdict, `EFSIM-DONE identity same`): done (2fd8b20b): agent D: runstate wait takes each job's success words (DONE_SUCCESS: identity `same`, wait-ref `moved`); tests/runstate.test.ts needs every `EFSIM-DONE <job> <word>` form under scripts/ classed.
+- 2 (`check-links --renumber-test` works on the branch, not at the conflicted merge where the clash shows): done (f00154e4, 1dd690d9): agent F: `check-links --renumber-test <old> <new> --side ours|theirs` inside a conflicted merge; the in-game queue table without a rank column; `premerge --preflight` names an in-game test number both sides added.
+- 3 (A new git call over the tree spelled out its hold-out exclusions again, because the shared module was in flight): already so (b7c6aed8, agent D, before the round's base): check-links.ts RENUMBER_PATHS spreads scripts/holdout-paths.ts HOLDOUT_PATHSPECS; F's journal entry (31ce9663) says so.

@@ -142,3 +142,12 @@ tie-rule diff, in-game test 134, scripts/probes/timing/tie-kinds.ts and the open
   engine records.
 - `tried.ts new <slug> --edits <file>` kept a held-back change in another agent's file without touching the tree.
 - team-ab's identity step said "unchanged" in one short ticket instead of 32-seed runs.
+
+## Outcome (round 70)
+
+- 1 (A code variant of the unaided simulation on a few fights had no command): done (f7fd2741, e78265ed) but one record for both comparisons (carried: 2026-12-19-backlog-after-round-70.md point 3): agent B: `zmdlogs unaided --against <id>=<r> | --against-patch | --against-edits | --against-set` (unaidedab.ts unaidedAb); agent C: `measure --unaided` per `--variant…` and `--split` part (measuredrecords.ts compareUnaided), a second pairing of the same runs.
+- 2 (The tie-order question needed a second probe beside tie-order.ts): done (c72f2c71) but an exact kept count: tie-order.ts `--by slot|pair|kind|opener|controlled` from measure's kept combo windows, tie-kinds.ts retired; the kept windows can't tell an `ahead` opening (by slot 97 of 308 kept, the replay's 96 of 307 in round 67), which docs/friction/2026-12-18-round-70-measure-records.md point 5 carries (its own report, not the backlog).
+- 3 (A press the unaided run drops for "other" doesn't say which condition refused it): done (e033e8ea, 3b3d2339) but the per-skill line by failed part in `zmdlogs unaided --all` (carried: 2026-12-19-backlog-after-round-70.md point 2): agent B: timing.ts unavailableBy / unavailableWords on situation.ts failedPart (expr.ts failingLeaf); earliestStart's error and the view's "unavailable to frame n (…)" name the part.
+- 4 (Two agents adding an in-game test always conflict in the queue table's rank column): done (f00154e4): agent F: the queue table has no rank column; the order is the rank.
+- 5 (Per-press kit state in the simulation (Kay's Naives) needed its own scratch script): done (1339065c): agent A: `zmdlogs unaided --stack <owner:stack>` (as the round-69-fire-chains report point 1).
+- 6 (A wait on a job without an EFSIM-DONE line ran its whole limit): done (2fd8b20b): agent D: runstate wait stops (STOPPED, exit 3) once no process has the file open and it is quiet 5 s.

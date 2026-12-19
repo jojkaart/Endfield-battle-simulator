@@ -542,9 +542,11 @@ within ±2.3% for every operator (measure's kept bias records at
    docs/journal/2026-12-18-03-round-70-agent-b-unaided-variants-stage-factors-refusal.md)
    185 s of free time over 21 fights, 50 logged steps against 27
    (−46%); all operators +3.2% → +0.7% steps, damage −2.5% → −5.2%.
-   **Still possible:** Liino's remaining stretches (her place behind the
-   controlled operator or her AI, [test 132](in-game-tests.md#test-132);
-   the AIConfig files, `Json/AIConfig/*`, aren't fetched). The per-operator spread at the
+   **Still possible:** Liino's remaining deficit in her free time (her
+   first-step delay and pace against the defaults: the logs'
+   `teammate-steps.ts --log-timing`; [test 132](in-game-tests.md#test-132)
+   is decided by the logs, 2026-12-19: she attacks on her own; the
+   AIConfig files, `Json/AIConfig/*`, aren't fetched). The per-operator spread at the
    new defaults (Alesh +38%, Tangtang +30%, Estella +22%, Si +13%;
    Rossi −28%, Chen Qianyu −20%) and the steps' damage: the forced run's
    later chain steps of ranged teammates deal 10–40% less a step than the

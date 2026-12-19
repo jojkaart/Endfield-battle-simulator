@@ -92,3 +92,9 @@ teammate-steps.ts `--rows` / `--from`. Afterwards, the held-back measure part of
   queue rather than after it.
 - `node scripts/tried.ts adopt` closed the held-back diff and its README entry in one step.
   tests/answer-cache.test.ts said exactly what to decide for the worker change (blob, no bump).
+
+## Outcome (round 70)
+
+- 1 (A restart's pruned premerge ticket goes to the back of the queue): done (6cae9f8a): agent D: a restart's pruned ticket leaves its place, which the same job queued again from the worktree within 30 min of the boot takes (testlock.ts claimPlace; `with-lock --status` lists the places).
+- 2 (Five copies of "is this a reading", two of them in another agent's files): done (3b5c03d8): agent E: assumptions.ts readingProblem is the one "is this a reading" check; the other copies call it.
+- 3 (No list of which kits put something on the world's clock): done (79d0042d): agent E: `efsim kit-census` lists each operator's timers by clock.

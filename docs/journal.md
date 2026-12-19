@@ -4,9 +4,35 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 375 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 376 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-19: Round 70: paperwork
+
+Goal: friction round 70's paperwork (docs/friction/README.md step 5), on main after every branch merged (49ecc9f4),
+plus in-game test 132.
+
+Done:
+- Outcomes of the ten processed reports (round 68's six, round 69's four), drafted by `friction.ts outcomes --agents`
+  and appended by `outcomes --apply`, its first use: 47 points, 40 done, 6 done but a part, 1 already so (the
+  round-68-friction-tools point 3, D's b7c6aed8 before the base). Three of the parts are in their agents' own round-70
+  reports (A's points 5 and 6, C's point 5), three in the new backlog,
+  docs/friction/2026-12-19-backlog-after-round-70.md (3 points, 5 weighted): the Hard 11 break phase's end in a
+  simulation, the unaided view's per-skill line by failed part, and one record for the two unaided comparisons.
+- The summary, docs/friction-done/2026-12-19-round-70.md; the reports and the old backlog moved; the roadmap's
+  friction line.
+- In-game test 132 (Liino as a teammate) decided by the logs: B's b7357e39 showed her excess steps were the forced
+  run's missing pre-fight stance (free time 599 → 185 s, the model's steps +334% → −46% of her 50 logged); she does
+  attack on her own, and what is left is a pace question `teammate-steps.ts --log-timing` answers. Out of the queue;
+  open-problems' teammates item says so.
+
+Decisions: B's "measure half of `--against`" was done by C, but as a second pairing (measuredrecords.ts
+compareUnaided beside B's unaidedab.ts unaidedAb, whose comment says the view reads the same record and it doesn't):
+carried as backlog point 3 rather than closed. A's, C's and F's carried items are in their own reports, so the
+backlog only names them.
+
+Final snapshots:update: "No log's verdicts moved", every group unchanged, no file changed (docs only).
 
 ## 2026-12-18: Batch 6: Mimino
 
@@ -373,63 +399,3 @@ player's timing spread, likely a dash: left with test 133. Extending a chain-kee
 
 **Files outside the brief's list:** state.ts (the new ChainStep field) and clock.ts shiftOperator (shifts it), both
 the field's own; unaided.ts withChainReset is one new function, committed alone with the timing change.
-
-## 2026-12-09: Round 69 agent D: what the unaided simulation's hits miss
-
-**Goal.** Round 69's per-hit lead: which modifiers the unaided simulation's
-hits lack against the log check's (docs/open-problems.md "The unaided
-simulation of the logs", point 1), fix the ones that are a kit or engine
-error, and Mi Fu's, Yvonne's, Rossi's and Akekuri's gaps.
-
-**Done.**
-- scripts/probes/unaided/modifier-census.ts: each logged hit's primary
-  reading (enginecheck.ts readingBasis) matched one to one to an unaided
-  landing of its skill and hit, both valued with expected crits; per key
-  (a kit buff by owner:id, a log-only game buff, a status, Stagger, Link)
-  the damage it explains, its operator and kind, and whether the
-  simulation ever makes it in the fight. One run over the 94 fights
-  against one target, under the lock (`--rows`, then `--from` with no
-  replay). unaided.ts unaidedRun takes `keepInputs` for it.
-- At d099c54: the count is the larger part (6668 logged hits, 120.80 M,
-  with no unaided landing; 9516 unaided landings, 33.94 M, with no logged
-  hit); the 41191 matched hits are −10.8% (395.55 M against 352.64 M),
-  48.80 M of it explained key by key: Stagger +12.20 M, Corrosion level 4
-  +4.15 M, Rossi's combo_crit +3.63 M, Arcane's susceptibilities +3.29 M,
-  the stage factors the unaided run doesn't apply −5.57 M.
-- Yvonne: her enhanced chain after her ultimate (abfd 28.78–37.65 s) was
-  read as her own teammate attacks, Si controlled, though her ultimate
-  takes control (KitSkill.takesControl) and the chain is the player's
-  held repeats 5082 shows controlled. castassembly.ts controlSwaps now
-  counts a takesControl cast as control evidence from its start, the
-  swap away at the next shown operator's first basic cast after the
-  taker's last one; `zmdlogs control` says "taking control". The
-  scoreboard didn't move (no log's verdicts); unaided abfd −21.4 →
-  −14.0%, f978 (Laevatain's Twilight, the same rule) −34.3 → −3.1%,
-  Yvonne −53.3 → −43.6%, Laevatain −22.8 → −20.5%, the 94 fights' mean
-  −23.8 → −23.4% (mean |·| 25.6 → 25.2%; `measure --unaided` against
-  d099c54).
-- Team numbers: team-ab against d099c54, every team's fight the same.
-
-**Decisions.** The rest of the top keys are cascades, not kit errors:
-each missing buff follows a dropped or held press (the queue and windows:
-agent A's; Arcane's chain: B's; the fire statuses: C's) or a status the
-simulation didn't reach. Camille's talent ATK (a log-only buff no kit
-models, 0.78 M) is agent C's. Mi Fu's dropped battle skills follow her
-combo's (a 3-stack Vulnerable window), the check's hidden holds only +4.7
-points of her −51.2%. Akekuri's windows follow the simulation's Stagger,
-which comes from fewer presses' poise.
-
-**Dead ends.** The enemy's own Stagger refills the log shows (Rodin's
-phase move, 14 fights) as unaided enemy actions `recover`: 10 of the 12
-fights it moved got worse (4e5e −10.3 → −27.2%): the simulation already
-lacks Stagger, and refillPoise ends a running Stagger
-(docs/tried/2026-12-09-unaided-stagger-recover.diff, reverted). A
-teammate's chain head as the enhanced basic attack its state maps the
-input to (Laevatain swapped out in Twilight): no log moved and no log
-decides it (no enhanced attack in the logs is a teammate's once a
-takesControl cast counts), two examples moved
-(docs/tried/2026-12-09-teammate-enhanced-chain-head.diff, reverted).
-
-**Open.** In-game test 136 (Rossi's sequence 2 behind an older icon);
-the unaided run applying the fixture's stage factors (8915 +31%, 8bca
-+34%).

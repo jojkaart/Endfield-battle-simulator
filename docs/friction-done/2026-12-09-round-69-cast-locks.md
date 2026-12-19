@@ -114,3 +114,10 @@ head at the window's end. The probe scripts/probes/timing/lock-roots.ts, in-game
   own fight is the same" line answered the team question without the 32-seed runs.
 - `scripts/edit.ts` blocks for doc and test edits, `zmdlogs fixture --jq`, and `zmdlogs events` for a quick look at
   a skill's keys per cast.
+
+## Outcome (round 70)
+
+- 1 (The first measure of a timeline change ran before smoke, and smoke made it void): done (cdc76ff2): agent C: measure plays `smoke --examples` before it queues a timeline/ or assumptions.ts change and refuses a broken example unless `--no-smoke-first`.
+- 2 (Every chain question meant a new scratch script over the unaided JSONL): done (712845a5, d4e436ed, cc65a118): agent A: `zmdlogs unaided --locks`, `--chain-pairs`, `--against <ref>` (packages/logs unaidedlocks.ts; lock-roots.ts a thin caller), question rows in docs/design/data.md, a test of the options' refusals.
+- 3 (A placement artifact looks like a lock root, and nothing marks it): done (70a4b3b3, 944f2bbb) but telling a placement error from a right choice among the marked roots: an unaided press carries the placement's choice (placedBy, sharedKey, split) and `--locks` marks a root pair the placement chose (200 of 778 roots); which of those are the placement's error is docs/friction/2026-12-19-round-70-unaided-views.md point 5 (its own report, not the backlog).
+- 4 (A new field on a timeline record needed files the brief didn't list): done (13134b5e): agent F: `lead-files --record type:<Name>` (a sub-record's declaration, holders and field-by-field copies), and tests/chain-shift.test.ts holds clock.ts shiftOperator's copy to every ChainStep field.

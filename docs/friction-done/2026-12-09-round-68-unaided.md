@@ -167,3 +167,14 @@ fixture's clock holds (`logClockHolds`) and later switch it to B's `TimelineScen
 - `node scripts/runstate.ts --where` after the container restart showed in one call which run had been lost
   (snapshots) and which had finished.
 - premerge's reuse made the final rerun 104 s (302 of 354 test files and every logs file reused).
+
+## Outcome (round 70)
+
+- 1 (A premerge failed after a full suite run on a check lint:changed didn't run): done (70c7db24): agent E: lint:changed runs the source-scan registry's checks by their headers and folders, the registry's own tests among them.
+- 2 (Premerge's journal step failed at 0 s, but premerge still ran both suites): done (a72719a6): agent D: a failing journal check skips the suites, and `--preflight` asks the journal first.
+- 3 (Two agents created the same new test file name): done (2fd8b20b, 98eafa1b): agent D: runstate.ts sameNewTests names a test file this branch adds that another live worktree's branch adds too, and lint:changed prints it as a note.
+- 4 (`git commit -F scratch/msg.txt` committed a stale message twice): done (1cb87b9f): agent E: the bash guard refuses a stale message file (as the round-68-tests-reach report point 3).
+- 5 (Every before/after unaided number waited about 30 min in the lock for a 5 min job): done (f7fd2741, 76b09280): agent C: `measure --unaided` compares per fight and operator, per variant and per split part; an unaided-only run queues as a short job estimated from its work.
+- 6 (Engine flag to record window events in a simulation (carried)): done (bf56e4ae): agent B: TimelineScenario.recordWindows; `zmdlogs unaided --windows` reads the simulation's own openings.
+- 7 (teammatesteps' forced run makes no pre-fight press (carried)): done (b7357e39, e2971f42): agent B: the forced run makes BuffReplay.beforeLog's casts (Liino's steps +334% → −46% of the logged count, all operators +3.2% → +0.7%); withCastBeforeLog keeps one chain per teammate, which had been doubled in 13 fights since round 67.
+- 8 (The log-clock-holds registry entry as a `// scans:` header (carried)): done (70c7db24): agent E: tests/log-clock-holds.test.ts registers by its header.
