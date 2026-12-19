@@ -227,8 +227,58 @@ export function codeMoved(a: Pick<ReturnType<typeof codeKey>, "paths">, b: Pick<
 /** How often the run checks the code against the tree as queued while its suites run (ms). */
 const WATCH_MS = 20_000;
 
-/** The file holding the queued code's key, passed to the run under the lock (too long for an environment variable). */
-const QUEUED_ENV = "EFSIM_SNAPSHOTS_CODE_FILE";
+/**
+ * The file holding the run's queue-time record (QueuedRun), passed to the run under the lock: one variable for every
+ * decision (round 72, the round-71-measure-queue report point 3: five variables, QUEUED_ENV, INPUTS_ENV, PENDING_ENV,
+ * FRESH_ENV and STOP_ENV, each with its own parse and its own "is this the second process?" check, and a sixth flag
+ * missed would silently change its meaning under the lock).
+ */
+export const QUEUED_ENV = "EFSIM_SNAPSHOTS_RUN_FILE";
+
+/**
+ * Everything a run decided before the queue, which its run under the lock reads and parses no flag again (round 72):
+ * the code as queued (codeKey, checked under the lock), the inputs' key its kept run is filed under (snapshotInputs;
+ * absent: kept by nothing), the pending logs' check's key (pendingInputs), --fresh, whether main moving stops it
+ * (stopsForMain: a worktree's default or the flags), --costs, --from-measure's directory (absolute) and the ref the
+ * end compares against. A run with no lock to take (EFSIM_NO_TEST_LOCK, a parent's lock) makes one in-process, with
+ * no inputs or pending key: such a run is kept by nothing, as before.
+ */
+export interface QueuedRun {
+  readonly code: { readonly key: string; readonly paths: readonly (readonly [string, string])[] };
+  readonly inputs?: string;
+  readonly pending?: string;
+  readonly fresh: boolean;
+  readonly stopIfMainMoved: boolean;
+  readonly costs: boolean;
+  readonly fromMeasure?: string;
+  readonly ref: string;
+}
+
+/** Writes a queue-time record into a new temporary file (its path is QUEUED_ENV's value), removed when this process exits. */
+export function writeQueuedRun(run: QueuedRun): string {
+  const file = join(mkdtempSync(join(tmpdir(), "efsim-snapshots-run-")), "queued.json");
+  writeFileSync(file, JSON.stringify(run));
+  process.on("exit", () => rmSync(dirname(file), { recursive: true, force: true }));
+  return file;
+}
+
+/** The queue-time record QUEUED_ENV names, or null (no variable, or its file gone: a run with no lock makes its own). */
+export function readQueuedRun(env: NodeJS.ProcessEnv = process.env): QueuedRun | null {
+  const file = env[QUEUED_ENV];
+  return file && existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as QueuedRun) : null;
+}
+
+/**
+ * What a run does with its record (pure, tests/snapshot-file.test.ts): the pending logs' key a kept step is looked up
+ * by (none for --costs, --from-measure or --fresh: their own pending step), and the inputs' key it is kept under at
+ * its end (none for --costs: its step adds a JSON reporter).
+ */
+export function queuedPlan(run: QueuedRun): { readonly pendingLookup: string | undefined; readonly keepAs: { readonly key: string; readonly pending: string | undefined } | undefined } {
+  return {
+    pendingLookup: run.costs || run.fromMeasure !== undefined || run.fresh ? undefined : run.pending,
+    keepAs: run.inputs && !run.costs ? { key: run.inputs, pending: run.pending } : undefined,
+  };
+}
 
 /**
  * The paths --from-measure's comparison leaves out (round 35, the round-37-one-sided report point 1: committing the test
@@ -300,11 +350,11 @@ export function publishStaged(stage: string, dir: string, files: readonly string
   return 0;
 }
 
-async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: () => void) => void, fromMeasure?: string): Promise<number> {
+async function regenerate(q: QueuedRun, run: Runner, onKill: (f: () => void) => void): Promise<number> {
+  const { costs, ref, fromMeasure } = q;
+  const plan = queuedPlan(q);
   // The code as queued (codeKey): checked now and after the suites (a tree edited during the wait or the run).
-  const file = process.env[QUEUED_ENV];
-  const queued = file && existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { key: string; paths: [string, string][] }) : null;
-  const queuedKey = queued ? { key: queued.key, paths: new Map(queued.paths) } : codeKey();
+  const queuedKey = { key: q.code.key, paths: new Map(q.code.paths) };
   const unmoved = (when: string): boolean => {
     const now = codeKey();
     if (now.key === queuedKey.key) return true;
@@ -317,7 +367,7 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
     return false;
   };
   if (!unmoved("since the run was queued")) return 1;
-  if (mainMovedStop("")) return PARTIAL;
+  if (mainMovedStop(q.stopIfMainMoved, "")) return PARTIAL;
   // Kept to put back if a run fails (a failed test may record nothing: the files would be left empty).
   const backup = mkdtempSync(join(tmpdir(), "efsim-snapshots-"));
   const snapshotFiles = readdirSync(SNAPSHOTS).filter((f) => f.endsWith(".json"));
@@ -370,11 +420,10 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
   // The pending logs' step from a kept run of the same inputs (round 60, the round-59-rule-driver report point 3: a
   // change only to planning/ paid this step, 410 s after a 26-minute queue, for "No log's verdicts moved"): the files
   // copied from the object store as bytes (the hold-out file never read), the suites run as always.
-  const pendingKey = costs || fromMeasure || process.env[FRESH_ENV] ? undefined : process.env[PENDING_ENV];
   // Else a move identity proved from a base whose pending step a kept run has (round 70: provenPending), else
   // premerge's passes of the pending logs at HEAD's inputs and files (round 71: passedPending).
-  const keptStep = pendingKey ? pendingSource(pendingKey) : undefined;
-  const why = pendingStepWhy({ costs, fromMeasure: Boolean(fromMeasure), fresh: process.env[FRESH_ENV] === "1", key: process.env[PENDING_ENV], kept: keptStep !== undefined });
+  const keptStep = plan.pendingLookup ? pendingSource(plan.pendingLookup) : undefined;
+  const why = pendingStepWhy({ costs, fromMeasure: Boolean(fromMeasure), fresh: q.fresh, key: q.pending, kept: keptStep !== undefined });
   if (why) process.stdout.write(`${why}\n`);
   const keptPendingSteps = (kept: PendingSource): { command: string[]; inline: () => number }[] => [
     {
@@ -423,8 +472,7 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
   }
   restored = true; // kept from here on
   rmSync(backup, { recursive: true, force: true });
-  const inputs = process.env[INPUTS_ENV];
-  if (inputs && !costs) keepRun(inputs, process.env[PENDING_ENV]);
+  if (plan.keepAs) keepRun(plan.keepAs.key, plan.keepAs.pending);
   process.stdout.write(`\nsnapshots: regenerated. Changes against ${ref}:\n`);
   return regenerated(ref, run);
 }
@@ -463,21 +511,13 @@ async function regenerated(ref: string, run: Runner, locked = false): Promise<nu
   return 0;
 }
 
-/** The environment variable carrying the queued run's input key (snapshotInputs) to the run under the lock. */
-const INPUTS_ENV = "EFSIM_SNAPSHOTS_INPUTS";
-/** The environment variable carrying the pending logs' check's key (pendingInputs) to the run under the lock. */
-const PENDING_ENV = "EFSIM_SNAPSHOTS_PENDING_INPUTS";
-/** Set for a --fresh run (main drops the flag before it runs itself under the lock): the pending step runs, nothing reused. */
-const FRESH_ENV = "EFSIM_SNAPSHOTS_FRESH";
-/** --stop-if-main-moved, for the run under the lock (round 64, the round-63-gilberta-camille report point 3). */
-const STOP_ENV = "EFSIM_SNAPSHOTS_STOP_IF_MAIN_MOVED";
-
 /**
  * Main's code or snapshot commits the branch lacks (test-inputs.ts mainMoved), said on stderr; true when the run stops
- * there (--stop-if-main-moved): a merge of main is due, and a run before it would be done again.
+ * there (`stop`: QueuedRun.stopIfMainMoved, round 64, the round-63-gilberta-camille report point 3): a merge of main is
+ * due, and a run before it would be done again.
  */
-function mainMovedStop(when: string): boolean {
-  const s = stopForMain("snapshots", "start", mainMoved(ROOT), process.env[STOP_ENV] === "1", "main", when);
+function mainMovedStop(stop: boolean, when: string): boolean {
+  const s = stopForMain("snapshots", "start", mainMoved(ROOT), stop, "main", when);
   if (s.say) process.stderr.write(`${s.say}\n`);
   if (s.stop) process.stderr.write(`${s.why}\n`);
   return s.stop;
@@ -794,11 +834,13 @@ async function reuseKept(ref: string): Promise<number | undefined> {
 }
 
 async function main(argv: string[]): Promise<number> {
+  // The run under the lock: its queue-time record decides everything, no flag is read again (round 72).
+  const queued = testLockFile() ? null : readQueuedRun();
+  if (queued) return doneJob("snapshots", `against ${queued.ref}${queued.fromMeasure ? `, from the measure ${relative(ROOT, queued.fromMeasure)}` : ""}`, (run, onKill) => regenerate(queued, run, onKill));
   const fresh = argv.includes("--fresh");
   const noPreflight = argv.includes("--no-preflight");
-  // Decided once, before the queue: the run under the lock reads it from STOP_ENV ("1" or "0"), its flags dropped.
+  // Decided once, before the queue: the run under the lock reads it from its record (QueuedRun.stopIfMainMoved).
   const stops = stopsForMain(argv);
-  if (process.env[STOP_ENV] === undefined) process.env[STOP_ENV] = stops.stop ? "1" : "0";
   argv = stops.argv.filter((a) => a !== "--fresh" && a !== "--no-preflight");
   const fi = argv.indexOf("--from-measure");
   const fromMeasure = fi >= 0 ? argv[fi + 1] : undefined;
@@ -825,7 +867,7 @@ async function main(argv: string[]): Promise<number> {
     return 2;
   }
   // Round 64 (the round-63-gilberta-camille report point 3): said before the queue (and again with the lock taken).
-  if (testLockFile() && mainMovedStop(" (at queue time)")) {
+  if (testLockFile() && mainMovedStop(stops.stop, " (at queue time)")) {
     process.stdout.write(`${doneLine("snapshots", "partial")}\n`);
     return PARTIAL;
   }
@@ -835,7 +877,7 @@ async function main(argv: string[]): Promise<number> {
   }
   const measured = fromMeasure !== undefined ? resolve(fromMeasure) : undefined;
   if (measured !== undefined) {
-    // Checked now, before the queue (and again under the lock: the tree is watched as always).
+    // Checked now, before the queue; under the lock the tree is watched against the code as queued, as always.
     const m = measuredCode(measured);
     if ("problem" in m) {
       process.stderr.write(`snapshots: --from-measure: ${m.problem}\n`);
@@ -853,14 +895,13 @@ async function main(argv: string[]): Promise<number> {
     if (testLockFile()) process.stderr.write(`snapshots: --from-measure ${relative(ROOT, measured)}: the measure's code is this tree's; the pending logs' step skipped (its files from the measure)\n`);
   }
   // The whole run under the lock, once: this script again, with EFSIM_TEST_LOCK_HELD=1 (testLockFile is then undefined).
+  const k = codeKey();
+  const record = (more: Pick<QueuedRun, "inputs" | "pending">): QueuedRun => ({ code: { key: k.key, paths: [...k.paths] }, ...more, fresh, stopIfMainMoved: stops.stop, costs, ...(measured !== undefined ? { fromMeasure: measured } : {}), ref });
   if (testLockFile()) {
-    const k = codeKey();
     const inputs = snapshotInputs();
-    if (inputs) process.env[INPUTS_ENV] = inputs;
     // The pending logs' check's own key (round 60): kept with the run, and its step's files taken from a kept run of
     // the same key unless --fresh (or --costs, --from-measure: their own pending step).
     const pending = pendingInputs();
-    if (pending) process.env[PENDING_ENV] = pending;
     // Said now, before the wait (round 71): the pending step's files copied, or why the step will run and what changed.
     if (!fresh && !costs && measured === undefined) {
       const src = pending ? pendingSource(pending) : undefined;
@@ -871,11 +912,8 @@ async function main(argv: string[]): Promise<number> {
         if (pending) for (const l of pendingReachLines()) process.stderr.write(`${l}\n`);
       }
     }
-    if (fresh) process.env[FRESH_ENV] = "1";
-    const keyFile = join(mkdtempSync(join(tmpdir(), "efsim-snapshots-code-")), "queued.json");
-    writeFileSync(keyFile, JSON.stringify({ key: k.key, paths: [...k.paths] }));
-    process.env[QUEUED_ENV] = keyFile;
-    process.on("exit", () => rmSync(dirname(keyFile), { recursive: true, force: true }));
+    const run = record({ ...(inputs ? { inputs } : {}), ...(pending ? { pending } : {}) });
+    process.env[QUEUED_ENV] = writeQueuedRun(run);
     process.stderr.write(`snapshots: the code is checked against the tree as queued (the content of ${k.paths.size} file(s); docs, *.md, scripts/probes/ and ${NOT_RUN_WORDS} left out), every 20 s while it waits: don't edit code while it waits or runs (docs, probes and ${NOT_RUN_WORDS} may change; a commit of the same tree is no change)\n`);
     // While it waits (round 25): a change gives the wait up at once, rather than a refusal when the lock comes.
     let mainMovedMeanwhile = false;
@@ -884,7 +922,7 @@ async function main(argv: string[]): Promise<number> {
       const moved = now.key === k.key ? [] : runMoved(k, now);
       if (moved.length) return `the code changed since the run was queued (${moved.join(", ")}; ${NOT_RUN_WORDS} don't count): commit or set the edits aside, then queue it again`;
       // --stop-if-main-moved: main moved while it waited (round 64): a merge is due before the run counts.
-      if (process.env[STOP_ENV] !== "1") return null;
+      if (!run.stopIfMainMoved) return null;
       const s = stopForMain("snapshots", "waiting", mainMoved(ROOT), true);
       mainMovedMeanwhile = s.stop;
       return s.stop ? s.why : null;
@@ -893,7 +931,8 @@ async function main(argv: string[]): Promise<number> {
     if (status === GAVE_UP) process.stdout.write(`${doneLine("snapshots", mainMovedMeanwhile ? "partial" : "fail")}\n`);
     return status === GAVE_UP && mainMovedMeanwhile ? PARTIAL : status;
   }
-  return doneJob("snapshots", `against ${ref}${measured ? `, from the measure ${relative(ROOT, measured)}` : ""}`, (run, onKill) => regenerate(costs, ref, run, onKill, measured));
+  // No lock to take (EFSIM_NO_TEST_LOCK, a parent's lock): the record made here, kept by nothing.
+  return doneJob("snapshots", `against ${ref}${measured ? `, from the measure ${relative(ROOT, measured)}` : ""}`, (run, onKill) => regenerate(record({}), run, onKill));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

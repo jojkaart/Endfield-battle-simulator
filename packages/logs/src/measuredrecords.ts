@@ -296,8 +296,10 @@ export function keptElsewhereHint(view: string, at: KeptElsewhere | null, total:
 // `seconds`); this reads them at this tree's code, else at HEAD's, else at main's (their codes' kept answers: a
 // measure there keeps them), nothing replayed. A hold-out's file is refused, as keptRecords refuses one. It lives here
 // because a module reading the answer cache stays out of the code key (answercache.ts KEY_LEFT_OUT). The worker adds
-// `seconds` to every answer (scripts/measure-worker.ts), so the unaided job's kept runs carry theirs too: `job:
-// "unaided"` reads those (round 71, the round-70-measure-records report point 6: `zmdlogs list --costs --unaided`).
+// `seconds` to every answer of every kind (scripts/measure-jobs/context.ts KeptAnswer: the posted shape; a kind's own
+// answer type, UnaidedAnswer, lacks it), so the unaided job's kept runs carry theirs too: `job: "unaided"` reads
+// those (round 71, the round-70-measure-records report point 6: `zmdlogs list --costs --unaided`); another kind's
+// kept time is a reader's lookup, never a worker change (round 72, the round-71-unaided-views report point 4).
 
 /** A log's kept replay seconds and the code they were measured at ("this tree", "HEAD" or "main"). */
 export interface KeptCost {

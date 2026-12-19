@@ -74,6 +74,7 @@ const ANSWERS: { readonly [K in JobKind]: (job: MeasureJob, fixture: () => any) 
 parentPort?.on("message", (job: MeasureJob) => void answer(job));
 
 async function answer(job: MeasureJob): Promise<void> {
+  // Every kind's answer gets the job's `seconds` here, never in its module (context.ts KeptAnswer, round 72).
   const start = performance.now();
   const seconds = () => (performance.now() - start) / 1000;
   // The compiled data's kinds read no fixture and answer outside the try, as they always have.

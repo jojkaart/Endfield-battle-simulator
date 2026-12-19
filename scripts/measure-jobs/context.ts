@@ -99,16 +99,25 @@ export interface MeasureJob {
   readonly strict?: boolean;
 }
 
+/**
+ * An answer as the worker posts it and the answer cache keeps it, of every job kind: the kind's module's answer plus
+ * `seconds`, the worker's time for the job, which scripts/measure-worker.ts adds to each one (a kind's module never
+ * computes it, so no kind's format decides it; round 72, the round-71-unaided-views report point 4: the unaided job's
+ * kept seconds were taken for a worker change to make, and had been kept since round 68). Readers of a kept answer's
+ * time: packages/logs measuredrecords.ts keptReplaySeconds (`zmdlogs list --costs`), answer-cache.ts --count's sums.
+ */
+export type KeptAnswer<T> = T & { readonly seconds: number };
+
 export type MeasureAnswer =
   | EntryAnswer
-  | { readonly key: string; readonly placement: string; readonly casts?: readonly string[]; readonly seconds: number }
-  | { readonly key: string; readonly negative: readonly NegativeCount[]; readonly seconds: number }
+  | KeptAnswer<{ readonly key: string; readonly placement: string; readonly casts?: readonly string[] }>
+  | KeptAnswer<{ readonly key: string; readonly negative: readonly NegativeCount[] }>
   /** scripts/identity.ts: a hash per part of the log's replay record and placement (or of the compiled data: key "data"). */
-  | { readonly key: string; readonly identity: Readonly<Record<string, string>>; readonly seconds: number }
+  | KeptAnswer<{ readonly key: string; readonly identity: Readonly<Record<string, string>> }>
   /** A totals job: each variant tree's entry answer (MeasureJob.variants' order), from this tree's one check. */
-  | { readonly key: string; readonly totals: readonly Omit<EntryAnswer, "seconds">[]; readonly seconds: number }
+  | KeptAnswer<{ readonly key: string; readonly totals: readonly Omit<EntryAnswer, "seconds">[] }>
   /** An unaided job: the fight's unaided simulation (UnaidedRun, no landings). */
-  | (UnaidedAnswer & { readonly seconds: number })
+  | KeptAnswer<UnaidedAnswer>
   | { readonly key: string; readonly error: string };
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the tree's own modules, of whatever commit: typed loosely */

@@ -10,7 +10,7 @@ import { renameKeys } from "../scripts/snapshot-keys.ts";
 import { costKey, costOf, pendingCosts, rekeyed } from "../scripts/pending-costs.ts";
 import { testTitle } from "./slow/pending.ts";
 import type { VitestReport } from "../scripts/premerge.ts";
-import { keepIdentityProof, keptPending, passedLine, passesAt, PENDING_STEP_FILES, pendingStepWhy, provenLine, provenPending, proofLine } from "../scripts/snapshots.ts";
+import { keepIdentityProof, keptPending, passedLine, passesAt, PENDING_STEP_FILES, pendingStepWhy, provenLine, provenPending, proofLine, QUEUED_ENV, queuedPlan, readQueuedRun, writeQueuedRun, type QueuedRun } from "../scripts/snapshots.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "efsim-snapshot-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -170,5 +170,27 @@ describe("snapshots: the pending logs' step from a move identity proved (provenP
     expect(proof && provenLine(proof, "the run of x")).toMatch(/^snapshots: pending step reused from b2: identity proved a move \(.* in w2: 3 development log\(s\) and 2 hold-out\(s\), each replay record, verdict and snapshot entry the same\), so the pending and hold-out files of the run of x/);
     expect(proofLine("c22d499", undefined)).toMatch(/no kept snapshots run read c22d499's pending inputs: snapshots:update runs the pending step \(a snapshots:update at c22d499 keeps one\)$/);
     expect(proofLine("c22d499", runs.B1)).toMatch(/copies the pending step's files of the kept run of 1970-01-01T00:00 in r1/);
+  });
+});
+
+// Round 72 (the round-71-measure-queue report point 3): every queue-time decision reaches the run under the lock in one
+// record, which it reads in place of its flags.
+describe("snapshots: the queue-time record (QueuedRun)", () => {
+  const run: QueuedRun = { code: { key: "k", paths: [["a.ts", "1"]] }, inputs: "I", pending: "P", fresh: false, stopIfMainMoved: true, costs: false, ref: "HEAD~1" };
+
+  it("goes to the run under the lock whole, through the one variable", () => {
+    const file = writeQueuedRun(run);
+    expect(readQueuedRun({ [QUEUED_ENV]: file })).toEqual(run);
+    expect(readQueuedRun({})).toBeNull();
+    expect(readQueuedRun({ [QUEUED_ENV]: join(dir, "gone.json") })).toBeNull();
+  });
+
+  it("decides the pending step's lookup and the kept run from its fields alone", () => {
+    expect(queuedPlan(run)).toEqual({ pendingLookup: "P", keepAs: { key: "I", pending: "P" } });
+    expect(queuedPlan({ ...run, fresh: true }).pendingLookup).toBeUndefined();
+    expect(queuedPlan({ ...run, fromMeasure: "/m" }).pendingLookup).toBeUndefined();
+    expect(queuedPlan({ ...run, costs: true })).toEqual({ pendingLookup: undefined, keepAs: undefined });
+    const { inputs: _inputs, pending: _pending, ...direct } = run;
+    expect(queuedPlan(direct)).toEqual({ pendingLookup: undefined, keepAs: undefined });
   });
 });

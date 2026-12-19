@@ -89,7 +89,10 @@ export interface TicketAnswers {
   readonly base?: string;
 }
 
-/** The SINGLE_SLOTS a single-threaded job takes: its workers, one at least, every slot at most. */
+/**
+ * The SINGLE_SLOTS a single-threaded job takes: its workers, one at least, every slot at most; a short job of several
+ * workers (singleLane, round 72) weighs its workers the same way beside a running single-threaded job (coresCover).
+ */
 export const weightOf = (t: Pick<Ticket, "workers">): number => Math.min(SINGLE_SLOTS, Math.max(1, Math.floor(t.workers ?? 1)));
 
 /** A short job past this many times its expected run time lets another start beside it (round 33). */
@@ -152,7 +155,18 @@ const singlesRunning = (order: readonly Ticket[]) => order.filter((t) => t.kind 
  * Whether a short job may run beside a ticket that holds (or is about to take) the main lane: beside a long,
  * non-exclusive job, or a single-threaded one while at most one runs.
  */
-const shortMayJoin = (t: Ticket, order: readonly Ticket[] = []) => (t.kind === "job" && !t.exclusive) || (t.kind === "single" && singlesRunning(order) <= 1);
+const shortMayJoin = (t: Ticket, order: readonly Ticket[] = [], short?: Ticket) => (t.kind === "job" && !t.exclusive) || (t.kind === "single" && singlesRunning(order) <= 1 && coresCover(order, short));
+
+/**
+ * Whether the cores (SINGLE_SLOTS + 1) cover a short job of several workers beside the running single-threaded jobs
+ * (round 72, the round-71-player-model report point 2 and the round-71-rossi-combo-ultimate report point 1: a short job
+ * may now have several workers, singleLane); a one-thread short job always fits, as before.
+ */
+function coresCover(order: readonly Ticket[], short: Ticket | undefined): boolean {
+  if (short === undefined || weightOf(short) <= 1) return true;
+  const running = order.filter((t) => t.kind === "single" && t.claimed !== undefined).reduce((s, t) => s + weightOf(t), 0);
+  return running + weightOf(short) <= SINGLE_SLOTS + 1;
+}
 
 /** Whether a short job is running (claimed) in a queue: then only one single-threaded job runs, whatever its workers. */
 const shortRunning = (order: readonly Ticket[]) => order.some((t) => !mainLane(t) && t.claimed !== undefined);
@@ -197,9 +211,9 @@ export function mayGo(order: readonly Ticket[], mine: Ticket, now?: number): boo
   if (running.length > 1 || (running.length === 1 && (now === undefined || !overrunning(running[0] as Ticket, now)))) return false;
   const first = shorts.find((t) => t.claimed === undefined) ?? shorts[0];
   if (!first || !same(first, mine)) return false;
-  if (order.some((t) => mainLane(t) && t.claimed !== undefined && !shortMayJoin(t, order))) return false;
+  if (order.some((t) => mainLane(t) && t.claimed !== undefined && !shortMayJoin(t, order, mine))) return false;
   const head = order.find(mainLane);
-  if (head === undefined || shortMayJoin(head, order)) return true;
+  if (head === undefined || shortMayJoin(head, order, mine)) return true;
   // A main-lane head it can't run beside that hasn't started yet: the short job goes first when it is ahead of it in
   // the queue (round 28: each premerge step took the lock again within a second of the last, ahead of short jobs
   // queued since before it, so a two-minute smoke waited out every premerge in the queue).
@@ -243,8 +257,8 @@ export function waitingFor(order: readonly Ticket[], mine: Ticket): Ticket[] {
   }
   if (mainLane(mine)) return takesSideLane(mine) ? ahead : ahead.filter(mainLane);
   const head = order.find(mainLane);
-  if (head && shortMayJoin(head, order) && !order.some((t) => mainLane(t) && t.claimed !== undefined && !shortMayJoin(t, order))) return ahead.filter((t) => !mainLane(t));
-  return [...ahead.filter((t) => !mainLane(t)), ...ahead.filter((t) => mainLane(t) && !shortMayJoin(t, order))];
+  if (head && shortMayJoin(head, order, mine) && !order.some((t) => mainLane(t) && t.claimed !== undefined && !shortMayJoin(t, order, mine))) return ahead.filter((t) => !mainLane(t));
+  return [...ahead.filter((t) => !mainLane(t)), ...ahead.filter((t) => mainLane(t) && !shortMayJoin(t, order, mine))];
 }
 
 /**
@@ -430,6 +444,93 @@ export function waitOverlaps(history: readonly Past[], waits: readonly Past[]): 
   return { byHolder, byKind, idle };
 }
 
+/** One run of the history as replayArrivals played it: its kind there and the wait the queue's rules give it (ms). */
+export interface ReplayedRun {
+  readonly past: Past;
+  readonly kind: LockKind;
+  readonly waited: number;
+}
+
+/**
+ * The history's runs played again through the queue's rules (queueOrder, mayGo; round 72, the round-71-player-model
+ * report point 2: a lane rule's effect on the waits, measured before it is lived with): each timed run arrives when
+ * it did (at − waited), as `kindOf` says, runs its recorded time, and is estimated as the queue would have (the median
+ * of its key's last five runs in `history` before it, else its kind's default: the overrun rule and the quick short
+ * jobs read it); a premerge, test suite or exclusive job claimed while a short job runs starts at that job's end. The
+ * history keeps no threads, so every ticket is one thread. A run the queue never lets go is left out. It is no
+ * faithful copy of the waits (the tickets of older scripts, a run started outside the lock): played the same way on
+ * both sides of a what-if, the difference is the rule's.
+ */
+export function replayArrivals(runs: readonly Past[], kindOf: (p: Past) => LockKind, history: readonly Past[] = runs): ReplayedRun[] {
+  const timed = runs.filter((p) => p.at !== undefined && p.waited !== undefined);
+  const pastOf = new Map<number, Past>();
+  const waiting = timed
+    .map((p, i): Ticket => {
+      pastOf.set(i + 1, p);
+      const label = p.key.slice(p.key.indexOf(":") + 1);
+      const arrival = (p.at as number) - (p.waited as number);
+      const kind = kindOf(p);
+      const expected = median(history.filter((o) => o.key === p.key && o.at !== undefined && o.at < arrival).slice(-5).map((o) => o.ms)) || DEFAULT_MS[kind];
+      return { pid: i + 1, boot: "replay", kind, worktree: p.worktree ?? "?", command: label, label, arrival, expected, declared: true };
+    })
+    .sort((a, b) => a.arrival - b.arrival || a.pid - b.pid);
+  const out: ReplayedRun[] = [];
+  const ends = new Map<number, number>();
+  let present: Ticket[] = [];
+  let clock = waiting[0]?.arrival ?? 0;
+  for (let guard = 0; guard < 10 * timed.length + 10 && (waiting.length || present.length); guard++) {
+    while (waiting.length && (waiting[0] as Ticket).arrival <= clock) present.push(waiting.shift() as Ticket);
+    present = present.filter((t) => t.claimed === undefined || (ends.get(t.pid) as number) > clock);
+    for (let started = true; started; ) {
+      started = false;
+      const q = queueOrder(present);
+      for (const t of q) {
+        if (t.claimed !== undefined || !mayGo(q, t, clock)) continue;
+        const shortEnds = takesSideLane(t) ? present.filter((x) => x.kind === "short" && x.claimed !== undefined).map((x) => ends.get(x.pid) as number) : [];
+        const start = Math.max(clock, ...shortEnds);
+        present = present.map((x) => (x === t ? { ...t, claimed: clock, running: start } : x));
+        ends.set(t.pid, start + (pastOf.get(t.pid) as Past).ms);
+        out.push({ past: pastOf.get(t.pid) as Past, kind: t.kind, waited: start - t.arrival });
+        started = true;
+        break;
+      }
+    }
+    const next = Math.min(waiting[0]?.arrival ?? Infinity, ...present.filter((t) => t.claimed !== undefined).map((t) => ends.get(t.pid) as number));
+    if (next === Infinity) break;
+    clock = Math.max(clock, next);
+  }
+  return out;
+}
+
+/**
+ * A what-if over the lock's history (with-lock `--history [h] --what-if`; round 72): the last `hours`' runs played by
+ * replayArrivals twice, as they were queued and with every plain or single job of a recorded run under SIDE_SINGLE_MS
+ * a short job (singleLane's round-72 rule: a job of several threads under 10 min in the side lane; the history keeps no
+ * threads, so the one-thread jobs a record would have sent there already count too). Per waiter kind as queued: the
+ * runs, the waits' sum and median on each side.
+ */
+export function whatIfSideLane(history: readonly Past[], now = Date.now(), hours = 24): string[] {
+  const since = now - hours * 3600_000;
+  const recent = history.filter((p) => p.at !== undefined && p.waited !== undefined && (p.at as number) - (p.waited as number) >= since);
+  const queued = (p: Past) => kindOfKey(p.key) as LockKind;
+  const moved = (p: Past) => (queued(p) === "job" || queued(p) === "single") && p.ms < SIDE_SINGLE_MS;
+  const before = replayArrivals(recent, queued, history);
+  const after = replayArrivals(recent, (p) => (moved(p) ? "short" : queued(p)), history);
+  const out = [`what-if over the last ${hours} h (${recent.length} timed run(s)): the queue's rules played on the history's arrivals and run times, as queued → with every plain or single job under ${minutes(SIDE_SINGLE_MS)} (${recent.filter(moved).length} run(s)) a short job in the side lane`];
+  const groups: [string, (p: Past) => boolean][] = [...LOCK_KINDS.map((k): [string, (p: Past) => boolean] => [k, (p) => queued(p) === k && !moved(p)]), ["moved to the side lane", moved]];
+  out.push(`  ${"waiter".padEnd(22)}  runs  waits' sum (as queued → what-if)  median`);
+  for (const [name, of] of groups) {
+    const a = before.filter((r) => of(r.past)).map((r) => r.waited);
+    const b = after.filter((r) => of(r.past)).map((r) => r.waited);
+    if (!a.length && !b.length) continue;
+    const sum = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0);
+    out.push(`  ${name.padEnd(22)}  ${String(Math.max(a.length, b.length)).padStart(4)}  ${`${minutes(sum(a))} → ${minutes(sum(b))}`.padStart(32)}  ${minutes(median(a))} → ${minutes(median(b))}`);
+  }
+  const left = recent.length - after.length;
+  if (left > 0) out.push(`  ${left} run(s) the replay never let go are left out`);
+  return out;
+}
+
 /**
  * A ticket's expected run time: the median of its job's last five recorded runs, else the expectation it was queued
  * with (Ticket.expected: a premerge hold's sum of its suites, LockOptions.expected), else its kind's default (ms).
@@ -475,22 +576,24 @@ export function commandMs(history: readonly Past[], command: string): { readonly
 export const SIDE_SINGLE_MS = 10 * 60_000;
 
 /**
- * The lane of a single-threaded job of one thread (with-lock `--kind single`; round 62, the backlog-after-round-60
+ * The lane of a single-threaded job (with-lock `--kind single` or `--workers n`; round 62, the backlog-after-round-60
  * point 3, the lead's decision: round 57's dozen scoring tickets of a few minutes each spent most of their time behind
  * premerges and half-hour suites, since single jobs share only the main lane): one whose estimate is under
  * SIDE_SINGLE_MS runs as a short job, in the side lane beside a long job. Its estimate: the minutes it declares
- * (with-lock --expect), else the median of its label's recorded runs as a single or a short job; none (a first run)
- * keeps it a single job. A job of several threads (--workers n > 1) stays one: beside a long job it would
- * oversubscribe the cores.
+ * (with-lock --expect), else the median of its label's recorded runs as a single, short or plain job; none (a first
+ * run) keeps it a single job. Round 72 (the round-71-player-model report point 2 and the round-71-rossi-combo-ultimate
+ * report point 1: a 6-min `gear --rules` on 3 workers waited 63 min and 2-min `efsim rules` runs 67 min, in the main
+ * lane behind premerges): a job of several threads (--workers n > 1) goes there too, as a measure (a short job of
+ * several workers) always has; beside a running single-threaded job only while the cores cover both (coresCover).
  */
 export function singleLane(history: readonly Past[], label: string, workers: number | undefined, declared?: number): { readonly kind: "short" | "single"; readonly expected?: number; readonly why: string } {
-  if ((workers ?? 1) > 1) return { kind: "single", why: `${workers} threads: the main lane's single slots` };
-  const recorded = recordedMs(history, `single:${label}`) ?? recordedMs(history, `short:${label}`);
+  const recorded = recordedMs(history, `single:${label}`) ?? recordedMs(history, `short:${label}`) ?? recordedMs(history, `job:${label}`);
   const expected = declared ?? recorded;
   const min = (ms: number) => `${Math.max(1, Math.round(ms / 60_000))} min`;
-  if (expected === undefined) return { kind: "single", why: `no recorded run of ${label} and no --expect: a single job in the main lane` };
+  const threads = (workers ?? 1) > 1 ? ` of ${workers} threads` : "";
+  if (expected === undefined) return { kind: "single", why: `no recorded run of ${label} and no --expect: a single job${threads} in the main lane` };
   const from = declared !== undefined ? "declared (--expect)" : `the median of ${label}'s recorded runs`;
-  return expected < SIDE_SINGLE_MS ? { kind: "short", expected, why: `expected ~${min(expected)} (${from}), under ${min(SIDE_SINGLE_MS)}: a short job in the side lane, beside a long job` } : { kind: "single", expected, why: `expected ~${min(expected)} (${from}): a single job in the main lane` };
+  return expected < SIDE_SINGLE_MS ? { kind: "short", expected, why: `expected ~${min(expected)} (${from}), under ${min(SIDE_SINGLE_MS)}: a short job${threads} in the side lane, beside a long job` } : { kind: "single", expected, why: `expected ~${min(expected)} (${from}): a single job${threads} in the main lane` };
 }
 
 /**
@@ -509,7 +612,7 @@ export const minutes = (ms: number) => `${Math.max(0, Math.round(ms / 60_000))} 
 export function describeTicket(t: Ticket): string {
   const cmd = t.command.length > 70 ? `${t.command.slice(0, 67)}…` : t.command;
   const commits = measuredCommits(t.command);
-  return `${t.worktree} (${t.kind}${t.kind === "single" && weightOf(t) > 1 ? ` ×${weightOf(t)} workers` : ""}${t.exclusive ? ", exclusive" : ""}: ${cmd}${commits ? `; ${commits}` : ""})`;
+  return `${t.worktree} (${t.kind}${(t.kind === "single" || t.kind === "short") && weightOf(t) > 1 ? ` ×${weightOf(t)} workers` : ""}${t.exclusive ? ", exclusive" : ""}: ${cmd}${commits ? `; ${commits}` : ""})`;
 }
 
 /** How long a running ticket has run past its expected time (ms; 0 while within it or not running), from its start (Ticket.running, else its claim). */

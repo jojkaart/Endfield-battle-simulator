@@ -3,9 +3,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { claimPlace, claimSlot, keptPlaceLines, keptPlaces, limitAdvice, liveTickets, lockChain, PLACE_KEPT_MS, queueTotalLines, repointFile, repointTicket, statusLines, takeRepoint, ticketEndsIn } from "../scripts/testlock.ts";
-import { describeTicket, estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, mayGo, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SIDE_SINGLE_MS, sideLaneHolders, SINGLE_SLOTS, singleLane, startedAt, waitingFor, waitOverlaps, weightOf, type LockKind, type Ticket } from "../scripts/lockqueue.ts";
+import { describeTicket, estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, mayGo, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SIDE_SINGLE_MS, sideLaneHolders, SINGLE_SLOTS, replayArrivals, singleLane, startedAt, waitingFor, waitOverlaps, weightOf, whatIfSideLane, type LockKind, type Ticket } from "../scripts/lockqueue.ts";
 import { coveringPeers } from "../scripts/measure-queue.ts";
-import { batchWarning, commandFiles, copyIntoCopy, type FileFacts, jsonPaths, parseOptions, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
+import { batchWarning, commandFiles, copyIntoCopy, type FileFacts, jsonPaths, parseOptions, plainJobHint, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
 const ticket = (pid: number, kind: LockKind, arrival: number, claimed?: number, more: Partial<Ticket> = {}): Ticket => ({ pid, boot: "b", kind, worktree: `w${pid}`, command: "x", arrival, ...(claimed !== undefined ? { claimed } : {}), ...more });
@@ -188,7 +188,7 @@ describe("the single-threaded jobs", () => {
   });
 
   // Round 62 (the backlog-after-round-60 point 3, the lead's decision): one of a few minutes goes in the side lane.
-  it("run as a short job in the side lane when expected under 10 min (declared, else their recorded runs), one thread only", () => {
+  it("run as a short job in the side lane when expected under 10 min (declared, else their recorded runs)", () => {
     const history = [{ key: "single:efsim rules", ms: 4 * MIN }, { key: "single:efsim rules", ms: 6 * MIN }, { key: "single:efsim rules", ms: 5 * MIN }, { key: "short:grid.ts", ms: 3 * MIN }, { key: "single:search.ts", ms: 30 * MIN }];
     expect(singleLane(history, "efsim rules", undefined)).toMatchObject({ kind: "short", expected: 5 * MIN });
     expect(singleLane(history, "grid.ts", 1).kind).toBe("short");
@@ -196,10 +196,55 @@ describe("the single-threaded jobs", () => {
     expect(singleLane(history, "new.ts", undefined)).toMatchObject({ kind: "single", why: expect.stringMatching(/no recorded run/) });
     expect(singleLane(history, "new.ts", undefined, 2 * MIN).kind).toBe("short");
     expect(singleLane(history, "efsim rules", undefined, 15 * MIN).kind).toBe("single");
-    expect(singleLane(history, "efsim rules", 3).kind).toBe("single");
     expect(SIDE_SINGLE_MS).toBe(10 * MIN);
     expect(parseOptions(["--expect", "4", "node", "x.ts"]).expect).toBe(4 * MIN);
     expect(() => parseOptions(["--expect", "x", "node"])).toThrow(/--expect takes/);
+  });
+});
+
+// Round 72 (the round-71-player-model report point 2 and the round-71-rossi-combo-ultimate report point 1): a job of
+// several threads under 10 min goes in the side lane too, as a measure always has.
+describe("a short job of several workers", () => {
+  it("goes in the side lane when expected under 10 min, by --expect or its recorded runs as any kind", () => {
+    const history = [{ key: "job:efsim rules", ms: 2 * MIN }, { key: "single:efsim gear-loop", ms: 19 * MIN }];
+    expect(singleLane(history, "efsim rules", 3)).toMatchObject({ kind: "short", expected: 2 * MIN, why: expect.stringMatching(/short job of 3 threads in the side lane/) });
+    expect(singleLane(history, "efsim gear", 3, 6 * MIN).kind).toBe("short");
+    expect(singleLane(history, "efsim gear-loop", 3).kind).toBe("single");
+    expect(singleLane(history, "new.ts", 3)).toMatchObject({ kind: "single", why: expect.stringMatching(/single job of 3 threads/) });
+    expect(plainJobHint(history, "efsim rules")).toMatch(/--workers <n>/);
+    expect(plainJobHint(history, "efsim gear-loop")).toBeNull();
+  });
+
+  it("joins a running single-threaded job only while the cores cover both, and says its workers", () => {
+    const three = ticket(2, "short", 1 * MIN, undefined, { workers: 3 });
+    const goes = (ts: Ticket[]) => mayGo(queueOrder(ts), ts.find((t) => t.pid === 2) as Ticket, 2 * MIN);
+    expect(goes([ticket(1, "job", 0, 0), three])).toBe(true);
+    expect(goes([ticket(1, "single", 0, 0), three])).toBe(weightOf(three) + 1 <= SINGLE_SLOTS + 1);
+    if (SINGLE_SLOTS >= 3) expect(goes([ticket(1, "single", 0, 0, { workers: 3 }), three])).toBe(false);
+    expect(goes([ticket(1, "single", 0, 0, { workers: 3 }), ticket(2, "short", 1 * MIN)])).toBe(true);
+    expect(goes([ticket(1, "premerge", 0, 0), three])).toBe(false);
+    if (SINGLE_SLOTS > 1) expect(describeTicket(three)).toMatch(/short ×\d workers/);
+  });
+
+  it("is measured on the history's arrivals: the replay plays both lanes and says what a rule would have changed", () => {
+    // A premerge holds the main lane for 20 min; a 2-min rules job arrives a minute after it, then a test suite.
+    const runs = [
+      { key: "premerge:suites", ms: 20 * MIN, waited: 0, at: 0, worktree: "a" },
+      { key: "job:efsim rules", ms: 2 * MIN, waited: 30 * MIN, at: 31 * MIN, worktree: "b" },
+      { key: "tests:snapshots", ms: 5 * MIN, waited: 15 * MIN, at: 20 * MIN, worktree: "c" },
+    ];
+    const asQueued = replayArrivals(runs, (p) => p.key.split(":")[0] as LockKind);
+    const waited = (rs: readonly { past: { key: string }; waited: number }[], key: string) => rs.find((r) => r.past.key === key)?.waited;
+    expect(waited(asQueued, "premerge:suites")).toBe(0);
+    // As a plain job it waits behind the premerge and the test suite that came after it (their head start).
+    expect(waited(asQueued, "job:efsim rules")).toBe(24 * MIN);
+    const moved = replayArrivals(runs, (p) => (p.key.startsWith("job:") ? "short" : (p.key.split(":")[0] as LockKind)));
+    // As a short job it goes ahead of the later test suite, which waits its two minutes more.
+    expect(waited(moved, "job:efsim rules")).toBe(19 * MIN);
+    expect(waited(moved, "tests:snapshots")).toBe(17 * MIN);
+    const lines = whatIfSideLane(runs, 40 * MIN, 1);
+    expect(lines[0]).toMatch(/1 run\(s\)\) a short job in the side lane/);
+    expect(lines.find((l) => l.includes("moved to the side lane"))).toMatch(/24 min → 19 min/);
   });
 });
 

@@ -23,6 +23,14 @@
 //                                                by default) and its uncommitted ones: what a parallel agent is in
 //                                                (read-only; round 8: a refactor shrunk on a guess). Hold-out
 //                                                fixtures only as a count.
+//        node scripts/runstate.ts --touching <file>:<name> [base]   one declaration (a function, const, class, type or
+//                                                interface of <file>) against every other worktree's branch, its
+//                                                uncommitted text included, and main since this branch's merge base:
+//                                                where it was moved to (or deleted), or edited (round 72, the
+//                                                round-71-unaided-views report point 5: an edit to a function another
+//                                                agent was moving came back as a merge conflict). A moved one: make
+//                                                the edit in its new home after that branch merges, or hold it back
+//                                                as a docs/tried diff
 //        node scripts/runstate.ts --rerun             the command line of each run a restart interrupted, one per line,
 //                                                with a new output file each: start each in the Bash tool's background
 //                                                mode with the 2 h limit and Monitor its EFSIM-DONE line (round 30, the
@@ -71,6 +79,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
 import { ownKeptPlaces } from "./testlock.ts";
 import { headerUsage, printSubcommandHelp, wantsHelp } from "./usage.ts";
 
@@ -267,6 +276,83 @@ export function touching(base = "main", here = ROOT): string[] {
     for (const f of shown(dirty)) out.push(`  ${f} (uncommitted)`);
   }
   return [...out, `${out.length ? "and " : ""}${idle} other worktree(s) with nothing beyond ${base}`];
+}
+
+/** A top-level declaration's line in a TypeScript file's text: `export`/`async`/`declare` before it, any kind. */
+const declarationLine = (name: string) => new RegExp(`^(?:export\\s+)?(?:default\\s+)?(?:declare\\s+)?(?:async\\s+)?(?:function\\*?|const|let|var|class|interface|type|enum)\\s+${name.replace(/[$]/g, "\\$")}\\b`, "m");
+
+/**
+ * A top-level declaration's text in a file (its line to the first later line at column 0 that closes it, `}`, `};`,
+ * `)` or `]`, or the line alone where it ends with `;` or the next line starts a new top-level statement), or
+ * undefined where the file doesn't declare it.
+ */
+export function declarationText(text: string | undefined, name: string): string | undefined {
+  if (text === undefined) return undefined;
+  const lines = text.split("\n");
+  const at = lines.findIndex((l) => declarationLine(name).test(l));
+  if (at < 0) return undefined;
+  const first = lines[at] as string;
+  if (/;\s*$/.test(first) || (lines[at + 1] !== undefined && /^\S/.test(lines[at + 1] as string) && !/^[}\])]/.test(lines[at + 1] as string))) return first;
+  const end = lines.findIndex((l, i) => i > at && /^[}\])]/.test(l));
+  return lines.slice(at, end < 0 ? lines.length : end + 1).join("\n");
+}
+
+/** What a side did to a declaration between two texts of its file (declarationText): kept, edited, removed or added. */
+export function declarationFate(before: string | undefined, after: string | undefined): "kept" | "edited" | "removed" | "added" | "absent" {
+  if (before === undefined) return after === undefined ? "absent" : "added";
+  if (after === undefined) return "removed";
+  return before === after ? "kept" : "edited";
+}
+
+/**
+ * `--touching <file>:<name>`: per other worktree's branch (its commits since its merge base with `base`, then its
+ * uncommitted text) and per main since this branch's merge base, what it did to the declaration: moved (and where:
+ * the files at its head declaring it), deleted or edited; the rest counted (round 72, the round-71-unaided-views
+ * report point 5).
+ */
+export function touchingDeclaration(spec: string, base = "main", here = ROOT): string[] {
+  const m = /^(.+):([A-Za-z_$][\w$]*)$/.exec(spec);
+  if (!m) throw new Error(`--touching takes <file>:<name> (a declaration of the file), not ${spec}`);
+  const [file, name] = [m[1] as string, m[2] as string];
+  const show = (dir: string, ref: string) => {
+    const r = spawnSync("git", ["show", `${ref}:${file}`], { cwd: dir, encoding: "utf8", maxBuffer: 64 << 20 });
+    return r.status === 0 ? r.stdout : undefined;
+  };
+  const declaredAt = (dir: string, ref: string) =>
+    gitIn(dir, ["grep", "-l", "-E", `^(export\\s+)?(default\\s+)?(declare\\s+)?(async\\s+)?(function\\*?|const|let|var|class|interface|type|enum)\\s+${name.replace(/[$]/g, "\\$")}\\b`, ref, "--", "*.ts", ...HOLDOUT_PATHSPECS])
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => l.replace(`${ref}:`, ""))
+      .filter((p) => p !== file);
+  const fate = (dir: string, from: string, to: string, uncommitted?: string): string | null => {
+    const before = declarationText(show(dir, from), name);
+    const committed = declarationText(show(dir, to), name);
+    const f = declarationFate(before, committed);
+    const now = uncommitted !== undefined ? declarationFate(committed, declarationText(uncommitted, name)) : "kept";
+    if (f === "removed") {
+      const where = declaredAt(dir, to);
+      return where.length ? `moved to ${where.join(", ")} (its commits: merge it first and edit it there, or hold your edit back as a docs/tried diff)` : "deleted";
+    }
+    if (f === "edited") return `edited${now !== "kept" ? `, and ${now} uncommitted` : ""}: the two edits meet at the merge`;
+    if (f === "added") return "added";
+    if (now === "removed") return "removed in its uncommitted text (a move under way?)";
+    if (now === "edited") return "edited in its uncommitted text";
+    return null;
+  };
+  const out: string[] = [];
+  const own = gitIn(here, ["merge-base", base, "HEAD"]).trim();
+  if (declarationText(show(here, "HEAD"), name) === undefined) out.push(`${file} declares no ${name} at this branch's HEAD`);
+  const onBase = own ? fate(here, own, base) : null;
+  if (onBase) out.push(`${base} since this branch's merge base (${own.slice(0, 9)}): ${file} ${name} ${onBase}`);
+  let quiet = 0;
+  for (const { dir, head, branch } of otherWorktrees(here)) {
+    const mb = gitIn(dir, ["merge-base", base, head]).trim();
+    const text = existsSync(join(dir, file)) ? readFileSync(join(dir, file), "utf8") : undefined;
+    const f = mb ? fate(dir, mb, head, text) : null;
+    if (f) out.push(`${basename(dir)} (${branch} at ${head.slice(0, 9)}): ${file} ${name} ${f}`);
+    else quiet++;
+  }
+  return [...out, `${out.length ? "and " : ""}${quiet} other worktree(s) leave ${file} ${name} as at their merge base with ${base}`];
 }
 
 /** The other worktrees (agents' and the main checkout, not scratch/at/ copies): folder, HEAD and branch. */
@@ -503,13 +589,18 @@ const WAIT_EXIT = { stopped: 3, missing: 3, limit: 75 } as const;
  * How far a waited run has got, from its output (round 68, the round-66-lock report point 1: a sub-agent called
  * `wait --limit 9.5` seven times in the foreground, each exit-75 line a queue heartbeat or a vitest line, never how
  * many calls were left): the newer of the lock queue's last heartbeat ("in the lock's queue, estimated ~n min more")
- * and the progress reporter's last count ("tests: 295 of 348 files"), or undefined when the output has neither.
+ * and the progress reporter's last count ("tests: 295 of 348 files"), or undefined when the output has neither. Round
+ * 72 (the round-71-measure-queue report point 4: "estimated ~1 min more" at five returns over 40 minutes, the
+ * heartbeat's "overdue" part cut): a heartbeat behind a holder past its expected time (lockqueue.ts overdueNote) reads
+ * "behind <job> (overdue by n min; no estimate)" in place of the estimate, which is then only a floor.
  */
 export function waitProgress(text: string): string | undefined {
   const lines = text.split("\n");
   for (let i = lines.length - 1; i >= 0; i--) {
     const l = lines[i] as string;
     const queue = /waiting (\S+(?: \S+)?) for the test lock.*?estimated (~\S+(?: min)?) more/.exec(l);
+    const late = queue ? /; behind (.+?) overdue by (\d+ min)(, .+? overdue by \d+ min)*: the estimate is a floor/.exec(l) : null;
+    if (queue && late) return `in the lock's queue for ${queue[1]}, behind ${late[1]} (overdue by ${late[2]}${late[3] ? ", and others overdue" : ""}; no estimate: with-lock --status names the holder, stop it and requeue narrower or do other work meanwhile)`;
     if (queue) return `in the lock's queue for ${queue[1]}, estimated ${queue[2]} more`;
     const count = /^\[(\d+)\/(\d+|\?)\] /.exec(l);
     if (count) return `tests: ${count[1]} of ${count[2]} files done`;
@@ -552,7 +643,9 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (cmd === "--touching") {
-    process.stdout.write(touching(job).join("\n") + "\n");
+    // `<file>:<name>`: one declaration's fate on the other branches (round 72); else the files per worktree.
+    if (job !== undefined && /\.[cm]?[tj]sx?:[A-Za-z_$][\w$]*$/.test(job)) process.stdout.write(touchingDeclaration(job, argv[2] ?? "main").join("\n") + "\n");
+    else process.stdout.write(touching(job).join("\n") + "\n");
     return 0;
   }
   if (cmd === "--rerun") {

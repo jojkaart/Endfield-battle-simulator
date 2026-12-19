@@ -77,7 +77,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renam
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { printHelp } from "./usage.ts";
-import { LOCK_KINDS, type LockKind, OVERRUN_FACTOR, type Past, type Ticket, type TicketAnswers, describeTicket, estimateWait, expectedMs, historyReport, jobLabel, keyOf, mayGo, minutes, overdueMs, overdueNote, overrunning, queueOrder, runSchedule, same, sideLaneHolders, startedAt, waitingFor } from "./lockqueue.ts";
+import { LOCK_KINDS, type LockKind, OVERRUN_FACTOR, type Past, type Ticket, type TicketAnswers, describeTicket, estimateWait, expectedMs, historyReport, jobLabel, keyOf, mayGo, minutes, whatIfSideLane, overdueMs, overdueNote, overrunning, queueOrder, runSchedule, same, sideLaneHolders, startedAt, waitingFor } from "./lockqueue.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const HEARTBEAT_MS = 60_000;
@@ -360,9 +360,10 @@ export async function waitForTickets(pids: readonly number[], beat: (left: reado
 }
 
 /** The history report (historyReport) of this repository's lock, for `node scripts/with-lock.ts --history [hours]`. */
-export function historyStatus(hours = 24, now = Date.now(), opts: { readonly byKind?: boolean } = {}): string {
+export function historyStatus(hours = 24, now = Date.now(), opts: { readonly byKind?: boolean; readonly whatIf?: boolean } = {}): string {
   const lock = testLockFile() ?? join(gitCommonDir() ?? "", "efsim-tests.lock");
-  return historyReport(readHistory(lock), now, hours, opts).join("\n");
+  const history = readHistory(lock);
+  return [...historyReport(history, now, hours, opts), ...(opts.whatIf ? whatIfSideLane(history, now, hours) : [])].join("\n");
 }
 
 /** The queue now, a line per ticket in order (for `node scripts/with-lock.ts --status`). */
@@ -476,7 +477,7 @@ class Waiter {
     const arrival = kept ?? now;
     if (kept !== undefined) (opts.say ?? ((l: string) => process.stderr.write(l + "\n")))(`${opts.who}: takes the place of the ticket a restart pruned, queued ${minutes(now - kept)} ago`);
     this.history = readHistory(lock);
-    const workers = opts.kind === "single" && opts.workers !== undefined && opts.workers > 1 ? { workers: Math.floor(opts.workers) } : {};
+    const workers = (opts.kind === "single" || opts.kind === "short") && opts.workers !== undefined && opts.workers > 1 ? { workers: Math.floor(opts.workers) } : {};
     const base = { pid: process.pid, boot: bootId(), kind: opts.kind, worktree: basename(ROOT), command: command.join(" "), argv: [...command], arrival, label, ...(opts.exclusive ? { exclusive: true as const } : {}), ...workers, ...(opts.expected !== undefined ? { expected: opts.expected, ...(opts.declared ? { declared: true as const } : {}) } : {}), ...(opts.answers !== undefined ? { answers: opts.answers } : {}) };
     this.mine = { ...base, expected: expectedMs(this.history, base) };
     this.file = join(this.dir, `${arrival}-${process.pid}.json`);

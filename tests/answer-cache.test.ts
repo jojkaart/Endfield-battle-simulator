@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { ENGINE_ASSUMPTIONS, traceReadings } from "@efsim/engine";
 import { readDevFixture, snapshotEntry } from "@efsim/logs";
-import { answerCache, commitLogKeys, decisionLine, keptCountLine, jobFormat, KEY_LEFT_OUT, staleWorkerFiles, treeCodeKey, withWorkerBlobs, workerBlobsNow } from "../scripts/answer-cache.ts";
+import { answerCache, commitLogKeys, decisionLine, keptCountLine, jobFormat, KEY_LEFT_OUT, snapshotsAgainstKept, staleWorkerFiles, treeCodeKey, withWorkerBlobs, workerBlobsNow } from "../scripts/answer-cache.ts";
 import { JOB_FORMATS, WORKER_FILES } from "../scripts/measure-format.ts";
 import { JOB_KIND_SPECS, JOB_KINDS } from "../scripts/measure-jobs/context.ts";
 import { unaidedJob } from "../scripts/measure-jobs/unaided.ts";
@@ -324,5 +324,19 @@ describe("a kit variant's logs", () => {
     expect(line).toContain("--enemy eny_0090_wgabyss_hdg011 --enemy eny_0129_slwood");
     expect(line).toContain("--logs aaaa,bbbb");
     expect(narrowerLines(LONG_WAIT_MS, ["--enemy", "hdg011"], stage, logs)).toEqual([]);
+  });
+});
+
+// Round 72 (the round-71-versions-casts-leadfiles report point 3): premerge --preflight says whether snapshots:update
+// is due, from a kept measure of HEAD's code against the snapshots' log verdicts.
+describe("the snapshots against a kept measure", () => {
+  it("names the development logs whose kept entry differs, counts the hold-outs, and leaves out what isn't kept", () => {
+    const e = (plain: number) => ({ totals: { plain } });
+    const snapshots = { verified: { "zmdlogs-a.json": e(1), "zmdlogs-b.json": e(2) }, pending: { "pending/zmdlogs-c.json": e(3), "holdout/zmdlogs-h.json": e(4) }, split: { development: new Set<string>(), holdout: new Set<string>() } };
+    const keys = ["zmdlogs-a.json", "zmdlogs-b.json", "pending/zmdlogs-c.json", "holdout/zmdlogs-h.json", "zmdlogs-new.json"];
+    const kept: Record<string, ReturnType<typeof e>> = { "zmdlogs-a.json": e(1), "zmdlogs-b.json": e(9), "pending/zmdlogs-c.json": e(3), "holdout/zmdlogs-h.json": e(5) };
+    expect(snapshotsAgainstKept(keys, (k) => kept[k], snapshots)).toEqual({ logs: 5, kept: 4, development: ["zmdlogs-b.json"], holdouts: 1 });
+    expect(snapshotsAgainstKept(keys, (k) => ({ ...kept, "zmdlogs-b.json": e(2), "holdout/zmdlogs-h.json": e(4), "zmdlogs-new.json": e(0) })[k], snapshots)).toEqual({ logs: 5, kept: 5, development: ["zmdlogs-new.json"], holdouts: 0 });
+    expect(snapshotsAgainstKept(keys.slice(0, 4), (k) => ({ ...kept, "zmdlogs-b.json": e(2), "holdout/zmdlogs-h.json": e(4) })[k], snapshots)).toEqual({ logs: 4, kept: 4, development: [], holdouts: 0 });
   });
 });

@@ -68,7 +68,13 @@
 //                                                                   commits merged, the docs/for-the-lead/ files still
 //                                                                   applying (edit.ts --dry-run); each one missing a
 //                                                                   "FIX FIRST" line; `EFSIM-DONE premerge-preflight
-//                                                                   pass|fail`, seconds, no lock
+//                                                                   pass|fail`, seconds, no lock. Then whether
+//                                                                   snapshots:update is due (round 72, the
+//                                                                   round-71-versions-casts-leadfiles report point 3;
+//                                                                   answer-cache.ts snapshotsNeed): a kept measure of
+//                                                                   HEAD's code "matches" the snapshots' log verdicts
+//                                                                   (no update needed), finds them "stale", or there
+//                                                                   is none complete ("premerge's logs suite will tell")
 //        --stop-if-main-moved   (round 64, the round-63-gilberta-camille report point 3) premerge says at its start
 //                                                                   when main has code or snapshot commits the branch
 //                                                                   lacks (always); with this it stops there, and gives
@@ -825,6 +831,10 @@ async function main(argv: string[]): Promise<number> {
     const problems = preflight(base);
     for (const p of problems) process.stdout.write(`premerge --preflight: FIX FIRST: ${p}\n`);
     process.stdout.write(problems.length ? `premerge --preflight: ${problems.length} thing(s) to fix before premerge or snapshots:update queue\n` : "premerge --preflight: nothing to fix first (clean tree, journal entry, main merged, for-the-lead files apply)\n");
+    // Whether snapshots:update is due (round 72, the round-71-versions-casts-leadfiles report point 3): a kept measure
+    // of HEAD's code against the snapshots' log verdicts; said, never a problem.
+    const { snapshotsNeed } = await import("./answer-cache.ts");
+    process.stdout.write(`premerge --preflight: ${snapshotsNeed("HEAD").line}\n`);
     process.stdout.write(`${doneLine("premerge-preflight", problems.length ? "fail" : "pass")}\n`);
     return problems.length ? 1 : 0;
   }
