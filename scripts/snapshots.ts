@@ -59,6 +59,13 @@
 // (PENDING_WRITERS). A run whose pending key no kept run has, but a proof's tree side has, copies the kept run of the
 // proof's base key (provenPending), with a line naming the proof.
 //
+// Premerge's passes (round 71, the round-70-friction-docs report point 1: a branch whose change no log's check read
+// replayed every pending log, its base having no kept snapshots run): where neither is there, a run keeps HEAD's
+// committed pending and hold-out files when premerge's log suite passed every pending log test file at HEAD's narrow
+// keys (test-inputs.ts logCheckFileKeys: the check's inputs and those files' blobs; passedPending), since such a pass
+// compared those very files with that code's replay. Which of the three a run takes, or why the step runs and how the
+// inputs differ from the merge base with main (pendingReachLines), is said at queue time.
+//
 // Usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [--fresh] [--stop-if-main-moved] [--no-preflight] [ref]     (several minutes: the pending logs' checks run in full)
 //   --costs   also rewrite tests/slow/pending-costs.json (the pending logs' check times that balance the test:logs
 //             shards): machine- and load-dependent, so only when rebalancing, on a quiet machine
@@ -89,7 +96,7 @@ import { addedKeysOnly, allLogs, changedLogs, readSnapshots, snapshotShares, sna
 import { doneJob, doneLine, PARTIAL, type Runner } from "./done-line.ts";
 import { preflight } from "./premerge.ts";
 import { GAVE_UP, runLockedAsync, testLockFile } from "./testlock.ts";
-import { ImportGraph, inputKeys, logCheckKey, mainMoved, SNAPSHOT_OUTPUTS, stopForMain, treeAt } from "./test-inputs.ts";
+import { ImportGraph, inputKeys, logCheckFileKeys, logCheckKey, logReach, mainMoved, readFilePasses, SNAPSHOT_OUTPUTS, stopForMain, testFilePassesFile, treeAt, type FilePass } from "./test-inputs.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -343,19 +350,17 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
   // change only to planning/ paid this step, 410 s after a 26-minute queue, for "No log's verdicts moved"): the files
   // copied from the object store as bytes (the hold-out file never read), the suites run as always.
   const pendingKey = costs || fromMeasure || process.env[FRESH_ENV] ? undefined : process.env[PENDING_ENV];
-  // Else a move identity proved from a base whose pending step a kept run has (round 70: provenPending).
-  const direct = pendingKey ? keptPending(pendingKey) : undefined;
-  const proven = pendingKey && !direct ? provenPending(pendingKey) : undefined;
-  const keptStep = direct ?? proven?.kept;
+  // Else a move identity proved from a base whose pending step a kept run has (round 70: provenPending), else
+  // premerge's passes of the pending logs at HEAD's inputs and files (round 71: passedPending).
+  const keptStep = pendingKey ? pendingSource(pendingKey) : undefined;
   const why = pendingStepWhy({ costs, fromMeasure: Boolean(fromMeasure), fresh: process.env[FRESH_ENV] === "1", key: process.env[PENDING_ENV], kept: keptStep !== undefined });
   if (why) process.stdout.write(`${why}\n`);
-  const keptPendingSteps = (kept: KeptRun): { command: string[]; inline: () => number }[] => [
+  const keptPendingSteps = (kept: PendingSource): { command: string[]; inline: () => number }[] => [
     {
       command: ["(copy the pending and hold-out files of a kept run of the same inputs)"],
       inline: () => {
         for (const p of PENDING_STEP_FILES) writeFileSync(join(stage, basename(p)), execFileSync("git", ["cat-file", "blob", kept.files[p] as string], { cwd: ROOT, maxBuffer: 512 << 20 }));
-        const run = `the run of ${new Date(kept.at).toISOString().slice(0, 16)} in ${kept.worktree}`;
-        process.stdout.write(proven ? `${provenLine(proven.proof, run)}\n` : `snapshots: the pending logs' check reads the same inputs as ${run} (test-inputs.ts logCheckKey: node scripts/test-inputs.ts --log-reach says why): its pending and hold-out files copied, the pending logs' step skipped (--fresh runs it)\n`);
+        process.stdout.write(`${kept.line}\n`);
         return 0;
       },
     },
@@ -517,7 +522,7 @@ export function pendingInputs(root = ROOT): string | undefined {
  */
 export function pendingStepWhy(o: { readonly costs: boolean; readonly fromMeasure: boolean; readonly fresh: boolean; readonly key: string | undefined; readonly kept: boolean }): string | undefined {
   if (o.fromMeasure || o.kept) return undefined;
-  const why = o.costs ? "--costs times it" : o.fresh ? "--fresh" : o.key === undefined ? "the tree's code isn't HEAD's (commit it first) or its key couldn't be read" : `no kept run read these inputs (key ${o.key.slice(0, 12)}; node scripts/test-inputs.ts --log-reach says the same), and no identity proof of a move from one (node scripts/identity.ts --base <a commit with a kept run> keeps one)`;
+  const why = o.costs ? "--costs times it" : o.fresh ? "--fresh" : o.key === undefined ? "the tree's code isn't HEAD's (commit it first) or its key couldn't be read" : `no kept run read these inputs (key ${o.key.slice(0, 12)}; node scripts/test-inputs.ts --log-reach says the same), no identity proof of a move from one (node scripts/identity.ts --base <a commit with a kept run> keeps one), and no premerge pass of every pending log at these inputs and HEAD's committed files (passedPending)`;
   return `snapshots: the pending logs' step runs: ${why}`;
 }
 
@@ -594,6 +599,106 @@ export function provenPending(pending: string, file = proofsFile(), kept: (key: 
     }
   }
   return found;
+}
+
+/** Where a run takes the pending step's two files from instead of running it: their blob ids, and the line it says. */
+export interface PendingSource {
+  readonly files: Readonly<Record<string, string>>;
+  readonly line: string;
+}
+
+/**
+ * The pending step's files for a run whose pending logs' check reads `pending` (test-inputs.ts logCheckKey at HEAD),
+ * from the first of: a kept run of the same key (keptPending), a move identity proved from a base with one
+ * (provenPending), the files HEAD commits where premerge's log suite passed at their narrow keys (passedPending); or
+ * undefined: the step runs.
+ */
+export function pendingSource(pending: string, root = ROOT, ref = "HEAD"): PendingSource | undefined {
+  const runWords = (kept: KeptRun) => `the run of ${new Date(kept.at).toISOString().slice(0, 16)} in ${kept.worktree}`;
+  const direct = keptPending(pending);
+  if (direct) return { files: direct.files, line: `snapshots: the pending logs' check reads the same inputs as ${runWords(direct)} (test-inputs.ts logCheckKey: node scripts/test-inputs.ts --log-reach says why): its pending and hold-out files copied, the pending logs' step skipped (--fresh runs it)` };
+  const proven = provenPending(pending);
+  if (proven) return { files: proven.kept.files, line: provenLine(proven.proof, runWords(proven.kept)) };
+  const passed = passedPending(root, undefined, ref);
+  if (passed) return { files: passed.files, line: passedLine(passed.latest) };
+  return undefined;
+}
+
+/**
+ * The latest of `passes` when every file of `narrow` (a pending log test file → its narrow key, test-inputs.ts
+ * logCheckFileKeys) has one at its key, else undefined (an empty `narrow` too).
+ */
+export function passesAt(narrow: ReadonlyMap<string, string>, passes: ReadonlyMap<string, ReadonlyMap<string, FilePass>>): FilePass | undefined {
+  let latest: FilePass | undefined;
+  for (const [file, key] of narrow) {
+    const p = passes.get(file)?.get(key);
+    if (!p) return undefined;
+    if (!latest || p.at > latest.at) latest = p;
+  }
+  return latest;
+}
+
+/**
+ * HEAD's committed pending and hold-out files (their blob ids, never read) where premerge's log suite passed at HEAD's
+ * narrow keys (round 71, the round-70-friction-docs report point 1: a branch of scripts, docs and an engine comment
+ * waited 29 min for the lock and replayed every pending log, its base having no kept snapshots run, though premerge had
+ * passed the base's pending logs at the same inputs). A narrow key is the pending logs' check's inputs (logCheckKey) and
+ * the blobs of the files it reads (LOG_CHECK_READS, the pending and hold-out verdicts among them): a pass there is
+ * those committed files compared equal to that code's replay, so they are what the pending step writes. Undefined
+ * where a file has no such pass, or the keys can't be read. `ref`: another commit's (identity's tree as queued).
+ */
+export function passedPending(root = ROOT, passes: ReadonlyMap<string, ReadonlyMap<string, FilePass>> = readFilePasses(testFilePassesFile(root)), ref = "HEAD"): { readonly files: Readonly<Record<string, string>>; readonly latest: FilePass } | undefined {
+  try {
+    const latest = passesAt(logCheckFileKeys(treeAt(ref, root)), passes);
+    if (!latest) return undefined;
+    const files: Record<string, string> = {};
+    for (const p of PENDING_STEP_FILES) {
+      const r = spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}:${p}`], { cwd: root, encoding: "utf8" });
+      if (r.status !== 0) return undefined;
+      files[p] = r.stdout.trim();
+    }
+    return { files, latest };
+  } catch {
+    return undefined;
+  }
+}
+
+/** The line a run taking HEAD's files on premerge's passes says. */
+export function passedLine(latest: FilePass): string {
+  return `snapshots: premerge's log suite passed every pending log at these inputs and these committed files (test-inputs.ts logCheckFileKeys; the latest pass ${new Date(latest.at).toISOString().slice(0, 16)} in ${latest.worktree}): HEAD's pending and hold-out files kept, the pending logs' step skipped (--fresh runs it)`;
+}
+
+/**
+ * Why the pending logs' check's inputs at HEAD aren't those of the merge base with main (test-inputs.ts logReach: the
+ * changed files, a comment-only edit not among them), said at queue time where the step will run (round 71, the
+ * round-70-friction-docs report point 1: "no kept run read these inputs" named no file); [] where git or the keys fail.
+ */
+export function pendingReachLines(root = ROOT): string[] {
+  try {
+    const mb = spawnSync("git", ["merge-base", "HEAD", "main"], { cwd: root, encoding: "utf8" });
+    if (mb.status !== 0) return [];
+    const base = mb.stdout.trim();
+    const r = logReach(treeAt(base, root), treeAt("HEAD", root));
+    if (r.same) return [`snapshots: the pending logs' check reads the inputs of the merge base with main (${base.slice(0, 9)}), which no kept run or premerge pass covers`];
+    const shown = r.reasons.slice(0, 8);
+    return [`snapshots: the pending logs' check's inputs differ from the merge base with main (${base.slice(0, 9)}) by: ${shown.join(", ")}${r.reasons.length > shown.length ? ` and ${r.reasons.length - shown.length} more (node scripts/test-inputs.ts --log-reach)` : ""}`];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * identity's line where the log check reads the same inputs at --base and at `commit` (round 71, the
+ * round-70-friction-docs report point 1: identity said "a move" and snapshots:update then replayed every pending log):
+ * what snapshots:update at that code takes the pending step's files from (pendingSource), or that it runs the step.
+ */
+export function snapshotsPlanLine(commit: string, root = ROOT): string {
+  try {
+    const src = pendingSource(logCheckKey(treeAt(commit, root)).key, root, commit);
+    return src ? `identity: snapshots:update at this code skips the pending logs' step: ${src.line.replace(/^snapshots: /, "")}` : "identity: no kept snapshots run, identity proof or premerge pass covers these pending inputs: snapshots:update at this code runs the pending logs' step";
+  } catch (e) {
+    return `identity: what snapshots:update takes wasn't worked out (${e instanceof Error ? e.message.split("\n")[0] : String(e)})`;
+  }
 }
 
 /** The line a run copying a proven move's base files says. */
@@ -731,6 +836,16 @@ async function main(argv: string[]): Promise<number> {
     // the same key unless --fresh (or --costs, --from-measure: their own pending step).
     const pending = pendingInputs();
     if (pending) process.env[PENDING_ENV] = pending;
+    // Said now, before the wait (round 71): the pending step's files copied, or why the step will run and what changed.
+    if (!fresh && !costs && measured === undefined) {
+      const src = pending ? pendingSource(pending) : undefined;
+      if (src) process.stderr.write(`${src.line.replace(/^snapshots: /, "snapshots: at queue time: ")}\n`);
+      else {
+        const why = pendingStepWhy({ costs, fromMeasure: false, fresh, key: pending, kept: false });
+        if (why) process.stderr.write(`${why.replace(/^snapshots: /, "snapshots: at queue time: ")}\n`);
+        if (pending) for (const l of pendingReachLines()) process.stderr.write(`${l}\n`);
+      }
+    }
     if (fresh) process.env[FRESH_ENV] = "1";
     const keyFile = join(mkdtempSync(join(tmpdir(), "efsim-snapshots-code-")), "queued.json");
     writeFileSync(keyFile, JSON.stringify({ key: k.key, paths: [...k.paths] }));

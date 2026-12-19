@@ -10,7 +10,7 @@ import { renameKeys } from "../scripts/snapshot-keys.ts";
 import { costKey, costOf, pendingCosts, rekeyed } from "../scripts/pending-costs.ts";
 import { testTitle } from "./slow/pending.ts";
 import type { VitestReport } from "../scripts/premerge.ts";
-import { keepIdentityProof, keptPending, PENDING_STEP_FILES, pendingStepWhy, provenLine, provenPending, proofLine } from "../scripts/snapshots.ts";
+import { keepIdentityProof, keptPending, passedLine, passesAt, PENDING_STEP_FILES, pendingStepWhy, provenLine, provenPending, proofLine } from "../scripts/snapshots.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "efsim-snapshot-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -120,12 +120,31 @@ describe("snapshots: the pending logs' step from a kept run of the same inputs (
   // Round 68 (the round-66-friction-tools report point 1): it ran the step for nine minutes, saying nothing.
   it("says why the pending logs' step runs, and nothing where a kept run's files or the measure's are taken", () => {
     const o = { costs: false, fromMeasure: false, fresh: false, key: "0123456789abcdef", kept: false };
-    expect(pendingStepWhy(o)).toBe("snapshots: the pending logs' step runs: no kept run read these inputs (key 0123456789ab; node scripts/test-inputs.ts --log-reach says the same), and no identity proof of a move from one (node scripts/identity.ts --base <a commit with a kept run> keeps one)");
+    expect(pendingStepWhy(o)).toBe("snapshots: the pending logs' step runs: no kept run read these inputs (key 0123456789ab; node scripts/test-inputs.ts --log-reach says the same), no identity proof of a move from one (node scripts/identity.ts --base <a commit with a kept run> keeps one), and no premerge pass of every pending log at these inputs and HEAD's committed files (passedPending)");
     expect(pendingStepWhy({ ...o, kept: true })).toBeUndefined();
     expect(pendingStepWhy({ ...o, fromMeasure: true })).toBeUndefined();
     expect(pendingStepWhy({ ...o, key: undefined })).toMatch(/the tree's code isn't HEAD's \(commit it first\)/);
     expect(pendingStepWhy({ ...o, fresh: true })).toBe("snapshots: the pending logs' step runs: --fresh");
     expect(pendingStepWhy({ ...o, costs: true })).toBe("snapshots: the pending logs' step runs: --costs times it");
+  });
+});
+
+// Round 71 (the round-70-friction-docs report point 1): premerge's passes of every pending log test file at HEAD's
+// narrow keys keep HEAD's committed files, the step skipped.
+describe("snapshots: the pending logs' step from premerge's passes (passesAt)", () => {
+  it("takes the latest pass only when every pending log test file has one at its narrow key", () => {
+    const pass = (file: string, key: string, at: number) => ({ file, key, at, worktree: `w${at}` });
+    const passes = new Map([
+      ["tests/slow/logs-pending-1.test.ts", new Map([["n1", pass("tests/slow/logs-pending-1.test.ts", "n1", 5)], ["old", pass("tests/slow/logs-pending-1.test.ts", "old", 1)]])],
+      ["tests/slow/logs-pending-2.test.ts", new Map([["n2", pass("tests/slow/logs-pending-2.test.ts", "n2", 7)]])],
+    ]);
+    const narrow = new Map([["tests/slow/logs-pending-1.test.ts", "n1"], ["tests/slow/logs-pending-2.test.ts", "n2"]]);
+    expect(passesAt(narrow, passes)?.worktree).toBe("w7");
+    // One file without a pass at its key: none (its committed files weren't compared at these inputs).
+    expect(passesAt(new Map([...narrow, ["tests/slow/logs-pending-2.test.ts", "n3"]]), passes)).toBeUndefined();
+    expect(passesAt(new Map([...narrow, ["tests/slow/logs-pending-3.test.ts", "n1"]]), passes)).toBeUndefined();
+    expect(passesAt(new Map(), passes)).toBeUndefined();
+    expect(passedLine(pass("f", "k", 0))).toMatch(/^snapshots: premerge's log suite passed every pending log at these inputs and these committed files .*1970-01-01T00:00 in w0\): HEAD's pending and hold-out files kept, the pending logs' step skipped/);
   });
 });
 

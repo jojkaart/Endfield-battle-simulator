@@ -76,7 +76,7 @@ import type { MeasureAnswer, MeasureJob } from "./measure-worker.ts";
 import { JOB_KIND_SPECS, JOB_KINDS, TREE_COPY, type JobKind, type KindCheck } from "./measure-jobs/context.ts";
 import { runLockedAsync, testLockFile } from "./testlock.ts";
 import { logCheckKey, logReach, treeAt } from "./test-inputs.ts";
-import { keepIdentityProof, keptPending, PENDING_WRITERS, proofLine } from "./snapshots.ts";
+import { keepIdentityProof, keptPending, PENDING_WRITERS, proofLine, snapshotsPlanLine } from "./snapshots.ts";
 import { endRun, startRun } from "./runstate.ts";
 import { printHelp } from "./usage.ts";
 
@@ -498,14 +498,16 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       process.stderr.write(`identity: the log reach wasn't worked out (${e instanceof Error ? e.message.split("\n")[0] : String(e)}): every part hashed\n`);
     }
   }
+  // The log check reads the same inputs at both sides: what snapshots:update will do with its pending step (round 71).
+  const snapshotsLine = plan.kind !== "full" && snapCommit ? [snapshotsPlanLine(snapCommit)] : [];
   if (plan.kind === "none") {
-    process.stdout.write(`${plan.lines.join("\n")}\nNothing hashed can move: a move.\nEFSIM-DONE identity same\n`);
+    process.stdout.write(`${[...plan.lines, ...snapshotsLine].join("\n")}\nNothing hashed can move: a move.\nEFSIM-DONE identity same\n`);
   } else if (plan.kind === "data" && snapCommit) {
     // The compiled data alone, at once (seconds): no lock.
     startRun("identity", argv.join(" "));
     main([...argv, "--data", "--tree", snapCommit]).then(
       (code) => {
-        process.stdout.write(`${plan.lines.join("\n")}\nEFSIM-DONE identity ${code === 0 ? "same" : "differ"}\n`);
+        process.stdout.write(`${[...plan.lines, ...snapshotsLine].join("\n")}\nEFSIM-DONE identity ${code === 0 ? "same" : "differ"}\n`);
         endRun("identity", code === 0 ? "same" : "differ");
         process.exitCode = code;
       },
