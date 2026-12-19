@@ -28,6 +28,12 @@ const DECIDED: Readonly<Record<string, string>> = {
   // and creates buff_chr_0011_seraph_mainchr_heal at once; that buff's first tick (0.25 s, waitFirstTriggerInterval)
   // heals whatever the crystal does meanwhile.
   "chr_0011_seraph crystal_heal": "event: the crystal's listener creates the heal buff; its tick 8 frames on acts unconditionally",
+  // Mimino's combo (batch 6): its first projectile (frame 7) creates buff_chr_0039_mimino_combo_skill_bombborn on the
+  // enemy, and only a Defender there listens (abilityEvent 9): the game decides at frame 7, the kit at the press. The 7
+  // frames between are the combo's own lock (no MOVE 2), so only the Defender's 20 s running out could tell them apart;
+  // the explosion's `if` can't be its action's own (frame 37, after defender_set_off has ended the Defender).
+  "chr_0039_mimino defender_set_off": "event (the press) for the game's frame 7: the bombborn buff meets the Defender's listener",
+  "chr_0039_mimino armed_zone_explosion": "event (the press) for the game's frame 7: the Defender's listener spawns the bomb",
   // Kay's salvages (normal_skill timelineActions 17–19, each a FindTargetAction of her thrown weapons at frames 3, 9,
   // 15: run time) carry their condition on the actions since her combo paths' round (2026-12-01): not listed.
 };

@@ -495,6 +495,14 @@ export interface KitTrigger {
   readonly awaited?: boolean;
   /** The skill a plain value key names (a skill of the owner, or a talent / weapon / gear-set source). */
   readonly skill?: string;
+  /**
+   * A delayed cast trigger the game marks with a cast event of this SkillData skill of the owner, no press: a
+   * ChangeSkillAction swapping the slot back at its frame (Mimino's Defender set off by her combo: the log's
+   * `normal_skill` event at the ms of the combo's landing at the trigger's delay, 12 of 13 combos in 2523, 4aa7 and
+   * 9238). The engine doesn't read it; the log check's cast assembly makes no press of such an event (packages/logs
+   * entityevents.ts entityEvent).
+   */
+  readonly loggedCastEvent?: string;
   readonly do: readonly TriggerAction[];
 }
 

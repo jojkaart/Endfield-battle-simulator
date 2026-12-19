@@ -1244,6 +1244,10 @@
             "type": "boolean",
             "description": "A delayed cast trigger whose actions are the skill's own effect: a rotation step without `at` waits for it, as for the cast's own hits."
           },
+          "loggedCastEvent": {
+            "type": "string",
+            "description": "A delayed cast trigger the game marks with a cast event of this SkillData skill of the owner (a ChangeSkillAction swapping the slot back at its frame: Mimino's Defender set off), no press: the log check makes no press of that event at the ms of the cast's landing at the trigger's delay. The engine doesn't read it."
+          },
           "skill": {
             "type": "string",
             "description": "The skill (or talent / potential source) plain value keys name."

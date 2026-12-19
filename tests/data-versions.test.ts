@@ -86,5 +86,11 @@ describe("each version's data", () => {
     expect(old.kits.absentAssumptions).toContain("kay-pickups");
     expect(now.kits.absentAssumptions).toBeUndefined();
     expect(Object.keys(old.kits.operators).length).toBeGreaterThan(30);
+    // Mimino and Star of Tomorrow (game 1.7's 2026-12-16 update, kept version 1.7.2): in the newest, not in 1.7.
+    const v17 = loadGameData("1.7");
+    expect(now.kits.operators["chr_0039_mimino"]).toBeDefined();
+    expect(v17.kits.operators["chr_0039_mimino"]).toBeUndefined();
+    expect(v17.kits.equipment["wpn_pistol_0013"]).toBeUndefined();
+    expect(v17.kits.absentAssumptions).toContain("mimino-zone-reach");
   });
 });

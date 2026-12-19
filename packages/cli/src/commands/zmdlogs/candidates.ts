@@ -23,6 +23,10 @@ export default subcommand({
                                           since the date (the refresh's start); the rows are cut there
 `,
   options: {
+    // Its own since round 40's per-view options (2026-12-18, batch 6: `--fetch` and `--with` were refused as other
+    // views' options, though run reads both).
+    fetch: { type: "boolean", default: false },
+    with: { type: "string", multiple: true, default: [] },
     version: { type: "string" },
     length: { type: "string" },
     "per-account": { type: "string" },

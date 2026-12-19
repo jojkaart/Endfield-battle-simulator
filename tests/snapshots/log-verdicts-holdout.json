@@ -174,6 +174,13 @@
   "chr_0011_seraph": {"plain":65,"assumed":12,"fallback":0,"mismatch":4,"unvalued":0,"unquantified":3,"uncovered":0},
   "totals": {"damage":0.1,"operator chr_0032_lizhiyan":0.9,"operator chr_0036_jsspsi":-0.7,"operator chr_0027_tangtang":-0.4,"operator chr_0011_seraph":-0.5,"kind basic":-0.4,"kind battle":0.7,"kind combo":-0.9,"kind status":3.1,"kind ultimate":0,"hits":0.5,"status hits":0,"staggered hits":0,"last hit":0,"time to kill":0.2,"crit share (points)":0,"share matched":0.1,"share replay-only":0,"share log-only":0,"share operator chr_0032_lizhiyan":39.4,"share operator chr_0036_jsspsi":29.3,"share operator chr_0027_tangtang":29.7,"share operator chr_0011_seraph":1.6,"category stage":1}
  },
+ "holdout/zmdlogs-cc9954863f7e.json": {
+  "chr_0003_endminf": {"plain":67,"assumed":9,"fallback":0,"mismatch":45,"unvalued":0,"unquantified":0,"uncovered":0},
+  "chr_0005_chen": {"plain":50,"assumed":15,"fallback":0,"mismatch":32,"unvalued":0,"unquantified":1,"uncovered":0},
+  "chr_0039_mimino": {"plain":0,"assumed":0,"fallback":2,"mismatch":226,"unvalued":0,"unquantified":0,"uncovered":0},
+  "chr_0029_pograni": {"plain":78,"assumed":5,"fallback":0,"mismatch":32,"unvalued":0,"unquantified":0,"uncovered":0},
+  "totals": {"damage":1.8,"operator chr_0003_endminf":-4.6,"operator chr_0005_chen":5.2,"operator chr_0029_pograni":10.9,"operator chr_0039_mimino":23.9,"kind basic":3.4,"kind battle":8.4,"kind combo":23.1,"kind status":-2.7,"kind ultimate":-4.2,"hits":0,"status hits":0,"staggered hits":-0.4,"last hit":0,"time to kill":-4.7,"crit share (points)":0,"share matched":1.9,"share replay-only":0.4,"share log-only":-0.5,"share operator chr_0003_endminf":50,"share operator chr_0005_chen":33.6,"share operator chr_0029_pograni":12.2,"share operator chr_0039_mimino":4.2,"category stage":1}
+ },
  "holdout/zmdlogs-d4a82e6a8363.json": {
   "chr_0036_jsspsi": {"plain":97,"assumed":18,"fallback":0,"mismatch":2,"unvalued":0,"unquantified":4,"uncovered":0},
   "chr_0028_wulfa": {"plain":188,"assumed":2,"fallback":29,"mismatch":1,"unvalued":0,"unquantified":1,"uncovered":0},

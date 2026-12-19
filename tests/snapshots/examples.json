@@ -373,6 +373,21 @@
    "c08037493eb1"
   ]
  },
+ "mimino-chen.scenario.json": {
+  "total": 206496.4,
+  "hits": 107,
+  "casts": 32,
+  "perOperator": {
+   "chr_0039_mimino": 124852.05,
+   "chr_0005_chen": 81644.35
+  },
+  "digest": "6abc50ac4331",
+  "windows": [
+   "a7264a81ef07",
+   "91a75d62c831",
+   "b6b844bfeb3e"
+  ]
+ },
  "perlica-estella.scenario.json": {
   "total": 130699.75,
   "hits": 17,

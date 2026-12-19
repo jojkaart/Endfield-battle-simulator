@@ -1,0 +1,339 @@
+{
+  "$schema": "../../../../schemas/kit.schema.json",
+  "operator": "chr_0039_mimino",
+  "sources": [
+    "Mimino (game 1.7's 2026-12-16 update, kept version 1.7.2), batch 6: docs/kit-batches/batch-6/chr_0039_mimino.md (the gap report: rows, G1–G2). rmxlinux 54b0ea0 Json/SkillData chr_0039_mimino_* and the files they reach, Json/BuffData buff_chr_0039_mimino_*, SkillPatchTable, CharGrowthTable texts.",
+    "The Portable Defender: her battle skill's MOVE 1 throws it; sticking to the enemy (buff_chr_0039_mimino_normal_skill_frozen, 20 s) it swaps the battle skill to MOVE 2 (normal_skillcombo) and lets her combo open. MOVE 2 detonates it (a Temp DEF-Zone); her combo's first projectile sets it off instead (an Armed DEF-Zone and its explosion); it runs out after 20 s with neither. Either way the battle skill is MOVE 1 again."
+  ],
+  "element": "physical",
+  "assumptions": [
+    {
+      "id": "mimino-zone-reach",
+      "test": "139",
+      "question": "Who stands in her DEF-Zones? Each zone is an AuraAction (the Temp DEF-Zone: radius 4.5 m for 3 s around the detonated Defender, chr_0039_mimino_normal_skill_abilityrange01combo; the Armed DEF-Zone: radius 8 m for 10 s, abilityrange02) giving buff_chr_0039_mimino_normal_skill_Aura / Aura02 (Physical Amp physical_enhance / physical_enhance2, and Protection, which isn't simulated) to every operator inside (targetFactionType 4), kept delaytime s after leaving (talent 2). The Defender sticks to the enemy, so the zone sits where the enemy stood; the simulation has no positions.",
+      "default": "team",
+      "readings": {
+        "team": "every operator is inside for the zone's whole life (the team fights at the enemy; the upper bound)",
+        "none": "nobody is inside (the lower bound: the zones' Physical Amp left out)"
+      }
+    }
+  ],
+  "buffs": [
+    {
+      "id": "defender",
+      "label": "Portable Defender (stuck to the enemy)",
+      "target": "enemy",
+      "gameBuff": "buff_chr_0039_mimino_normal_skill_frozen",
+      "duration": 20,
+      "modifiers": [],
+      "note": "buff_chr_0039_mimino_normal_skill_frozen (20 s; its addingCooldown 20 is off: hasAddingCooldown false): created by MOVE 1's projectile on the enemy it hits (chr_0039_mimino_normal_skill_projhit), with the self buff buff_chr_0039_mimino_normal_skill_linger (20 s). Its start swaps the battle skill to MOVE 2 (ChangeSkillAction normal_skillcombo); its abilityEvent 9 on buff_chr_0039_mimino_combo_skill_bombborn (a combo projectile) spawns the Armed DEF-Zone's bomb (bomb02 → abilityrange02), swaps back and ends it; MOVE 2's buff_chr_0039_mimino_normal_skillcombo ends it; on its end (20 s) the bomb is removed with no explosion and the skill swaps back. The combo opens only while it lasts (the window triggers' `if`)."
+    },
+    {
+      "id": "temp_zone",
+      "label": "Temp DEF-Zone: Physical Amp",
+      "target": "team",
+      "gameBuff": "buff_chr_0039_mimino_normal_skill_Aura",
+      "duration": 3,
+      "modifiers": [{ "zone": "amp", "elements": ["physical"], "value": { "key": "physical_enhance", "skill": "chr_0039_mimino_normal_skillcombo" } }],
+      "note": "buff_chr_0039_mimino_normal_skill_Aura, given by the AuraAction of abilityrange01combo (0–90 frames of its entity: 3 s, radius 4.5 m) to whoever is inside (the delaytime s after the aura ends: temp_zone_linger): EnhancedAction subType 2 (Physical Amp) rate physical_enhance (0.07 at level 12) and ShelterAction (Protection: damage taken isn't simulated); stackingType 1, stackingKey mimino_bomb_aura shared with Aura02: only the stronger acts. Who is inside: mimino-zone-reach (G2)."
+    },
+    {
+      "id": "armed_zone",
+      "label": "Armed DEF-Zone: Physical Amp",
+      "target": "team",
+      "gameBuff": "buff_chr_0039_mimino_normal_skill_Aura02",
+      "duration": 10,
+      "modifiers": [{ "zone": "amp", "elements": ["physical"], "value": { "key": "physical_enhance2", "skill": "chr_0039_mimino_normal_skill" } }],
+      "note": "buff_chr_0039_mimino_normal_skill_Aura02, given by the AuraAction of abilityrange02 (30–330 frames of its entity: 10 s, radius 8 m) to whoever is inside (the delaytime s after: armed_zone_linger): EnhancedAction subType 2 (Physical Amp) rate physical_enhance2 (0.10 at level 12) and ShelterAction (Protection, Shelter_scale2: not simulated); stackingType 1, stackingKey mimino_bomb_aura with the Temp DEF-Zone's: the stronger acts."
+    },
+    {
+      "id": "temp_zone_linger",
+      "label": "Temp DEF-Zone linger: Physical Amp",
+      "target": "team",
+      "duration": {
+        "key": "delaytime",
+        "skill": "chr_0039_mimino_normal_skillcombo"
+      },
+      "modifiers": [
+        {
+          "zone": "amp",
+          "elements": ["physical"],
+          "value": {
+            "key": "physical_enhance",
+            "skill": "chr_0039_mimino_normal_skillcombo"
+          }
+        }
+      ],
+      "note": "buff_chr_0039_mimino_normal_skill_Aura on finish (buffEvent 2): EnhancedAction (Physical Amp, rate physical_enhance) and ShelterAction for delaytime s (0.5 at level 12, talent 2 +0.5 / +1 s) with buff_chr_0039_mimino_normal_skill_Aura_linger. A new Amp application at the zone end: an on-Amp trigger (Eternal Xiranite) fires again then (9238: the set listed on Lifeng 25.1-42.9 s, the Armed zone ending at about 26 s)."
+    },
+    {
+      "id": "armed_zone_linger",
+      "label": "Armed DEF-Zone linger: Physical Amp",
+      "target": "team",
+      "duration": {
+        "key": "delaytime",
+        "skill": "chr_0039_mimino_normal_skill"
+      },
+      "modifiers": [
+        {
+          "zone": "amp",
+          "elements": ["physical"],
+          "value": {
+            "key": "physical_enhance2",
+            "skill": "chr_0039_mimino_normal_skill"
+          }
+        }
+      ],
+      "note": "buff_chr_0039_mimino_normal_skill_Aura02 on finish (buffEvent 2): EnhancedAction (Physical Amp, rate physical_enhance2) and ShelterAction for delaytime s with Aura_linger, as temp_zone_linger."
+    },
+    {
+      "id": "ult_susceptibility",
+      "label": "Direct LoS Firing: Physical Susceptibility",
+      "target": "enemy",
+      "gameBuff": "buff_chr_0039_mimino_ultimate_skill_vulnerable_physical_kid",
+      "duration": { "key": "duration", "skill": "chr_0039_mimino_ultimate_skill" },
+      "modifiers": [
+        {
+          "zone": "susceptibility",
+          "elements": ["physical"],
+          "value": {
+            "sum": [
+              { "key": "vulnerable_physical", "skill": "chr_0039_mimino_ultimate_skill" },
+              { "min": [{ "product": [{ "attr": 42 }, { "key": "will_up", "skill": "chr_0039_mimino_ultimate_skill" }] }, { "key": "will_max", "skill": "chr_0039_mimino_ultimate_skill" }] }
+            ]
+          }
+        }
+      ],
+      "note": "buff_chr_0039_mimino_ultimate_skill_vulnerable_physical (created on the enemy at the ultimate's frame 62, before its damage): StoreAttributeValue of her Will (primaryAttributeType 2: her sub attribute) × will_up (0.0002), capped at will_max (0.12), plus vulnerable_physical (0.10 at level 12, P5 ×1.1), into its child buff_chr_0039_mimino_ultimate_skill_vulnerable_physical_kid: attribute 70 (Physical Susceptibility) rate, for the ultimate's duration (12 s); stackingType 1 by rate (the stronger of two acts). Its own child, buff_common_affixes_vulnerable_physical_default_child, is what a log lists."
+    }
+  ],
+  "triggers": [
+    {
+      "id": "normal_skill_f0",
+      "on": { "event": "cast", "skills": ["chr_0039_mimino_normal_skill"] },
+      "by": "self",
+      "skill": "chr_0039_mimino_normal_skill",
+      "do": [{ "kind": "sp", "value": 50 }],
+      "note": "MOVE 1 frame 0: ObtainCostAction SP 50 (atbSourceType 3, natural): \"Casting this skill returns 50 SP\". MOVE 1 costs 100 and returns 50 at once."
+    },
+    {
+      "id": "defender_sticks",
+      "on": { "event": "cast", "skills": ["chr_0039_mimino_normal_skill"] },
+      "by": "self",
+      "delay": 30,
+      "launch": 9,
+      "detached": true,
+      "skill": "chr_0039_mimino_normal_skill",
+      "do": [{ "kind": "buff", "buff": "defender" }],
+      "note": "MOVE 1's projectile (buff_chr_0039_mimino_normal_skill_projectile to frame 9, then LaunchProjectile projectile_chr_0039_mimino_normal_skill → normal_skill_projhit: InterruptAction, no damage) sticks to the enemy: the Defender at frame 30 (the compiler's placement). One enemy is always hit: the data's other path (the projectile blocked, abilityrange01: 1.0 Physical DMG, Vulnerable and a Temp DEF-Zone at once) isn't taken."
+    },
+    {
+      "id": "combo_window_physical",
+      "on": { "event": "physicalStatus", "statuses": ["lift", "knockdown"] },
+      "by": "anyone",
+      "if": { "buffActive": "defender" },
+      "do": [{ "kind": "openCombo" }],
+      "note": "CharGrowthTable chr_0039_mimino_ComboSkill: \"COMBO TRIGGER: When applying Lift, Knock Down, Solidification, or Immobilization on an enemy with a Portable Defender sticking on them.\" No TriggerComboSkillAction in her files states it (the text only); anyone's application, as for Antal's Focus. A non-forced Lift or Knock Down on an enemy without Vulnerable only adds Vulnerable (status.ts) and opens nothing (as Antal's U1). Her own ultimate's forced Lift opens it."
+    },
+    {
+      "id": "combo_window_solidification",
+      "on": { "event": "reaction", "statuses": ["solidification"] },
+      "by": "anyone",
+      "if": { "buffActive": "defender" },
+      "do": [{ "kind": "openCombo" }],
+      "note": "The trigger's Solidification part (a reaction, forced ones included)."
+    },
+    {
+      "id": "combo_window_immobilization",
+      "on": { "event": "control", "statuses": ["immobilization"] },
+      "by": "anyone",
+      "if": { "buffActive": "defender" },
+      "do": [{ "kind": "openCombo" }],
+      "note": "The trigger's Immobilization part (a control status)."
+    },
+    {
+      "id": "defender_set_off",
+      "on": { "event": "cast", "skills": ["chr_0039_mimino_combo_skill"] },
+      "by": "self",
+      "if": { "buffActive": "defender" },
+      "delay": 7,
+      "do": [{ "kind": "endBuff", "buff": "defender" }],
+      "note": "The combo's first projectile (frame 7) creates buff_chr_0039_mimino_combo_skill_bombborn on the enemy; the Defender's abilityEvent 9 on it spawns the Armed DEF-Zone's bomb (abilityentity bomb02, skill normal_skill_abilityrange02), swaps the battle skill back to MOVE 1 and ends the Defender (FinishBuffAdvanced finishAll). Judged at the press: a Defender MOVE 2 detonated after the window opened leaves the combo without it. The swap back is logged as a normal_skill cast event at the ms of projhit01 (loggedCastEvent: 12 of 13 combos in 2523, 4aa7, 9238; none at 2523 86.42 s), no press.",
+      "loggedCastEvent": "chr_0039_mimino_normal_skill"
+    },
+    {
+      "id": "armed_zone_explosion",
+      "on": { "event": "cast", "skills": ["chr_0039_mimino_combo_skill"] },
+      "by": "self",
+      "if": { "buffActive": "defender" },
+      "delay": 37,
+      "launch": 7,
+      "detached": true,
+      "skill": "chr_0039_mimino_normal_skill",
+      "do": [
+        {
+          "kind": "hits",
+          "hits": [
+            {
+              "id": "explosion",
+              "label": "Armed DEF-Zone explosion",
+              "scale": ["atk_scale2"],
+              "poise": "poise2",
+              "element": "physical",
+              "damageType": "battle",
+              "frames": [0],
+              "events": ["chr_0039_mimino_normal_skill_abilityrange02"],
+              "applies": [{ "kind": "vulnerable" }],
+              "note": "chr_0039_mimino_normal_skill_abilityrange02 frame 30 (the bomb spawned at the combo's frame 7, moved onto the enemy over frames 1–30): InterruptAction, CreateBuff buff_chr_0039_mimino_combo_skill_frozen (its own buff_physical_no_guard on enemies within 8 m: a second Vulnerable stack the text doesn't say, left out, in-game test 138), buff_physical_no_guard (1 Vulnerable), DamageAction atk_scale2 (2.0 at level 12, P3 ×1.25; damageDecorateMask 4352: battle-skill DMG) with poise2 (10). The text's \"explodes after a 1.5s delay\" against the data's 30 frames after the bomb: test 138."
+            }
+          ]
+        },
+        { "kind": "buff", "buff": "armed_zone", "reading": { "assumption": "mimino-zone-reach", "reading": "team" } }
+      ],
+      "note": "The combo's set-off Defender: the Armed DEF-Zone's explosion and its aura (abilityrange02 30–330: 10 s, radius 8 m), 37 frames after the press (detached from frame 7: the bomb is out). The values are the battle skill's (MOVE 1: atk_scale2, poise2, physical_enhance2)."
+    },
+    {
+      "id": "temp_zone",
+      "on": { "event": "cast", "skills": ["chr_0039_mimino_normal_skillcombo"] },
+      "by": "self",
+      "delay": 15,
+      "skill": "chr_0039_mimino_normal_skillcombo",
+      "do": [
+        { "kind": "endBuff", "buff": "defender" },
+        { "kind": "buff", "buff": "temp_zone", "reading": { "assumption": "mimino-zone-reach", "reading": "team" }, "if": { "not": { "buffActive": "armed_zone" } } }
+      ],
+      "note": "MOVE 2 frame 15: buff_chr_0039_mimino_normal_skillcombo on the enemy ends the Defender (swap back to MOVE 1) and the bomb spawns abilityrange01combo: the hit (the skill's own) and its aura (0–90: 3 s, radius 4.5 m) giving buff_chr_0039_mimino_normal_skill_Aura (Temp DEF-Zone). Not while an Armed DEF-Zone lasts: both buffs are stack group mimino_bomb_aura (stackingType 1, no priority key) and Aura02 carries the literal stackingSettings priority 1 (Aura none), so the Armed one keeps acting; the engine's group without a priority key lets the latest act (G3)."
+    },
+    {
+      "id": "armed_zone_linger",
+      "on": {
+        "event": "buffEnded",
+        "buff": "armed_zone"
+      },
+      "by": "self",
+      "skill": "chr_0039_mimino_normal_skill",
+      "do": [
+        {
+          "kind": "buff",
+          "buff": "armed_zone_linger",
+          "reading": {
+            "assumption": "mimino-zone-reach",
+            "reading": "team"
+          }
+        }
+      ],
+      "note": "The Armed DEF-Zone ends (its 10 s aura, abilityrange02 frames 30-330): its finish gives the lingering Amp."
+    },
+    {
+      "id": "temp_zone_linger",
+      "on": {
+        "event": "buffEnded",
+        "buff": "temp_zone"
+      },
+      "by": "self",
+      "skill": "chr_0039_mimino_normal_skillcombo",
+      "do": [
+        {
+          "kind": "buff",
+          "buff": "temp_zone_linger",
+          "reading": {
+            "assumption": "mimino-zone-reach",
+            "reading": "team"
+          }
+        }
+      ],
+      "note": "The Temp DEF-Zone ends (its 3 s aura): its finish gives the lingering Amp."
+    }
+  ],
+  "skills": [
+    {
+      "skillId": "chr_0039_mimino_attack1",
+      "label": "Basic attack 1",
+      "damageType": "basic",
+      "hits": [{ "id": "projhit", "scale": ["atk_scale"], "frames": [4] }]
+    },
+    {
+      "skillId": "chr_0039_mimino_attack2",
+      "label": "Basic attack 2",
+      "damageType": "basic",
+      "hits": [{ "id": "projhit", "scale": ["atk_scale"], "frames": [7, 12] }]
+    },
+    {
+      "skillId": "chr_0039_mimino_attack3",
+      "label": "Basic attack 3",
+      "damageType": "basic",
+      "hits": [{ "id": "projhit", "scale": ["atk_scale"], "frames": [12] }]
+    },
+    {
+      "skillId": "chr_0039_mimino_attack4",
+      "label": "Basic attack 4",
+      "damageType": "basic",
+      "hits": [{ "id": "projhit", "scale": ["atk_scale"], "frames": [4, 13, 20] }],
+      "note": "Three projectiles (4, 13, 20), 0.32 each (SkillPatchTable display 0.96). Each LaunchProjectile's alternative (the draft's projhit_alt2–4) is the same landing when the projectile is blocked: one enemy, never blocked."
+    },
+    {
+      "skillId": "chr_0039_mimino_attack5",
+      "label": "Basic attack 5 (Final Strike)",
+      "damageType": "basic",
+      "hits": [{ "id": "projhit", "scale": ["atk_scale"], "frames": [16] }]
+    },
+    {
+      "skillId": "chr_0039_mimino_power_attack",
+      "label": "Finisher",
+      "damageType": "basic",
+      "hits": [{ "id": "hit", "scale": ["atk_scale"] }]
+    },
+    {
+      "skillId": "chr_0039_mimino_plunging_attack_end",
+      "label": "Dive attack",
+      "damageType": "basic",
+      "hits": [{ "id": "hit", "scale": ["atk_scale"] }]
+    },
+    {
+      "skillId": "chr_0039_mimino_normal_skill",
+      "label": "Battle skill MOVE 1: \"Zone Marking\"",
+      "damageType": "battle",
+      "available": { "not": { "buffActive": "defender" } },
+      "hits": [],
+      "note": "Costs 100 SP, returns 50 at frame 0 (trigger normal_skill_f0), cooldown 1 s. Throws the Portable Defender (buff defender from frame 30, 20 s): the battle skill is MOVE 2 while it sticks (`available`). One enemy is always hit, so MOVE 1 deals no damage: the data's abilityrange01 landing (1.0 Physical DMG, Vulnerable and a Temp DEF-Zone at once) is the path where the projectile is blocked (\"If the Portable Defender fails to hit an enemy\")."
+    },
+    {
+      "skillId": "chr_0039_mimino_normal_skillcombo",
+      "label": "Battle skill MOVE 2: \"Zone Purging\"",
+      "damageType": "battle",
+      "available": { "buffActive": "defender" },
+      "hits": [{ "id": "chr_0039_mimino_normal_skill_abilityrange01combo", "scale": ["atk_scale"], "applies": [{ "kind": "vulnerable" }], "frames": [15] }],
+      "note": "Costs 50 SP, no cooldown; only while the Defender sticks (ChangeSkillAction of buff_chr_0039_mimino_normal_skill_frozen). Frame 15: the Defender detonated (trigger temp_zone ends it): 1.0 Physical DMG, poise 10, 1 Vulnerable, and a Temp DEF-Zone (3 s)."
+    },
+    {
+      "skillId": "chr_0039_mimino_combo_skill",
+      "label": "Combo skill: \"Concentrating Fusillade\"",
+      "damageType": "combo",
+      "hits": [
+        { "id": "projhit01", "scale": ["atk_scale"], "note": "The barrage's first tick (TickIntervalActionV2 at 7, one tick): projectile combo_01 with the ultimate energy (usp 10), beside one combo projhit.", "events": ["chr_0039_mimino_combo_skill_projhit01"] },
+        { "id": "projhit", "scale": ["atk_scale"], "note": "The barrage: one projhit at 7, then 10 ticks every 0.1 s from 8 (TickIntervalActionV2, two projectiles each): 21 landings at 0.1 (22 with projhit01: 2.2).", "events": ["chr_0039_mimino_combo_skill_projhit"] },
+        { "id": "projhit02", "scale": ["atk_scale2"], "note": "Frame 37: the shot at the Defender (atk_scale2 1.0, poise 5). The set-off Defender's explosion is the trigger armed_zone_explosion (the battle skill's values)." }
+      ],
+      "note": "Cooldown 21 s at level 12 (P3 −2 s). Opens on Lift, Knock Down, Solidification or Immobilization while the Defender sticks (triggers combo_window_*). Its first projectile sets the Defender off (triggers defender_set_off, armed_zone_explosion)."
+    },
+    {
+      "skillId": "chr_0039_mimino_ultimate_skill",
+      "label": "Ultimate: \"Direct LoS Firing\"",
+      "damageType": "ultimate",
+      "hits": [
+        {
+          "id": "hit",
+          "scale": ["atk_scale"],
+          "applies": [{ "kind": "physicalStatus", "status": "lift", "forced": true }],
+          "buffs": [{ "buff": "ult_susceptibility", "beforeDamage": true }],
+          "note": "Frame 62: the charge's hit (2.4, poise 15, P5 ×1.1): a forced Lift and the Physical Susceptibility (buff_chr_0039_mimino_ultimate_skill_vulnerable_physical, created before the DamageAction)."
+        },
+        {
+          "id": "chr_0039_mimino_ult1_projhit",
+          "scale": ["atk_scale2"],
+          "note": "The barrage: 18 ticks every 0.1 s from frame 81 (TickIntervalActionV2), two projectiles each: 36 × 0.3 (P5 ×1.1)." }
+      ],
+      "note": "130 energy (P4 ×0.9), cooldown 20 s."
+    }
+  ]
+}

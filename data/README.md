@@ -109,7 +109,7 @@ versions are listed in
 [`packages/data/versions.json`](../packages/data/versions.json): each
 version's two pins, the window its release falls in, and which is newest.
 The submodule gitlinks pin the newest (a test checks they agree). Logs are
-replaced at each patch, so only a few versions are kept (1.6 and 1.7 now).
+replaced at each patch, so only a few versions are kept (1.6, 1.7 and 1.7.2 now).
 
 Where each version's data is: found by its pins, in this checkout's or the
 main checkout's `data/` when their submodules are at them, else in the pins

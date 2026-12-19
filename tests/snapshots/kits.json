@@ -260,6 +260,9 @@
  "equipment wpn_pistol_0012": {
   "digest": "a991c8112c242256"
  },
+ "equipment wpn_pistol_0013": {
+  "digest": "984f13afc38ae0d0"
+ },
  "equipment wpn_sword_0003": {
   "digest": "18a5b51cfddf4171"
  },
@@ -430,6 +433,9 @@
  },
  "operator chr_0038_purrche": {
   "digest": "599080714578651f"
+ },
+ "operator chr_0039_mimino": {
+  "digest": "2ac0eec416aba8cc"
  },
  "operator chr_0040_sweetpie": {
   "digest": "c37538d9708a6a38"

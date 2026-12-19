@@ -918,6 +918,12 @@ class Compiler {
       case "TickIntervalAction":
       case "ExecuteIntervalAction":
         return this.ticks(a, t, start, end, ctx);
+      case "TickIntervalActionV2":
+        // tickMode 1 (Mimino's combo and ultimate barrages, game 1.7.2): totalTickCount ticks every tickInterval from
+        // the start. Another mode (the Si boss's 2: its count spread over totalDuration?) is walked once, as an
+        // unknown action, until a log decides it.
+        if (a["tickMode"] === 1) return this.ticks(a, t, start, end, ctx);
+        return this.generic(a, t, start, end, ctx);
       case "JumpToAction": {
         const r = this.evalSequenceCondition((a["conditionAction"] ?? {}) as Sequence, ctx);
         if (r.value === false) return;
@@ -1330,22 +1336,26 @@ class Compiler {
     const read = (f: unknown) => this.value(f, ctx.bb).value ?? 0;
     // A channel ticks every triggerInterval but hits one target at most every targetTriggerInterval: one enemy sees the slower.
     const interval =
-      t === "TickIntervalAction"
+      t === "TickIntervalActionV2"
+        ? read(a["tickInterval"])
+        : t === "TickIntervalAction"
         ? read(a["useTickIntervalBlackboardKey"] === true ? { useBlackboardKey: true, blackboardKey: a["tickIntervalBlackboardKey"] } : a["tickInterval"])
         : t === "ExecuteIntervalAction"
           ? read(a["executeInterval"])
           : Math.max(read(a["triggerInterval"]), read(a["targetTriggerInterval"]));
     const body = (a["actionOnTick"] ?? a["actionOnExecuting"] ?? a["action"]) as Sequence | undefined;
     const perTarget = typeof a["maxCountPerTarget"] === "number" && a["maxCountPerTarget"] > 0 ? a["maxCountPerTarget"] : Infinity;
+    // A TickIntervalActionV2's own count (totalTickCount; its totalDuration and the timeline action's end agree on it).
+    const total = t === "TickIntervalActionV2" && typeof a["totalTickCount"] === "number" && a["totalTickCount"] > 0 ? a["totalTickCount"] : Infinity;
     const before = this.landings.length;
     // The body's landings carry this channel's token (Ctx.channel) unless they leave the skill's timeline.
     const channel = this.channelCount++;
     const inBody: Ctx = { ...ctx, channel };
     let n = 0;
-    for (let k = 0; n < perTarget && n < 600; k++) {
+    for (let k = 0; n < perTarget && n < total && n < 600; k++) {
       const f = start + (interval > 0 ? toFrame(k * interval) : k);
       // A TickIntervalAction counts its ticks on unrounded time (Tangtang's dive: 4 ticks, not 5).
-      const past = t === "TickIntervalAction" && interval > 0 ? k * interval * FPS > end - start + 1e-6 : f > end;
+      const past = t.startsWith("TickIntervalAction") && interval > 0 ? k * interval * FPS > end - start + 1e-6 : f > end;
       if (past || (k > 0 && interval <= 0 && a["executeEachFrame"] !== true)) break;
       this.execSeq(body, f, f, inBody);
       n++;
@@ -1363,7 +1373,7 @@ class Compiler {
         if (this.landingChannel.get(i) === channel && l.frame <= end) this.landings[i] = { ...l, latest: end };
       }
     }
-    if (this.landings.length > before) this.notes.add(`${ctx.file}@${start}: ${t} ticks from frame ${start} every ${fmt(interval)} s to ${end}${Number.isFinite(perTarget) ? `, at most ${perTarget} per target` : ""} (first tick assumed at the start)`);
+    if (this.landings.length > before) this.notes.add(`${ctx.file}@${start}: ${t} ticks from frame ${start} every ${fmt(interval)} s to ${end}${Number.isFinite(perTarget) ? `, at most ${perTarget} per target` : ""}${Number.isFinite(total) ? `, ${total} in all` : ""} (first tick assumed at the start)`);
   }
 }
 
