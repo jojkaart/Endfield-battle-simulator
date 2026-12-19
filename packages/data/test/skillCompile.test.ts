@@ -14,7 +14,7 @@ import { compileOperatorSkill, compileSkill, formatCompiledValue, loadGameData, 
 
 const data = loadGameData();
 const KITS = join(resolve(dirname(fileURLToPath(import.meta.url)), "../kits/operators"));
-const OPERATORS = ["chr_0016_laevat", "chr_0034_typhoea", "chr_0032_lizhiyan", "chr_0036_jsspsi", "chr_0013_aglina", "chr_0035_liino", "chr_0021_whiten", "chr_0023_antal", "chr_0019_karin", "chr_0020_meurs", "chr_0022_bounda", "chr_0003_endminf", "chr_0002_endminm", "chr_0004_pelica", "chr_0018_dapan", "chr_0012_avywen", "chr_0014_aurora", "chr_0007_ikut", "chr_0038_purrche", "chr_0024_deepfin", "chr_0011_seraph", "chr_0005_chen", "chr_0006_wolfgd", "chr_0031_mifu", "chr_0033_camille", "chr_0026_lastrite", "chr_0017_yvonne", "chr_0015_lifeng", "chr_0025_ardelia", "chr_0029_pograni", "chr_0028_wulfa", "chr_0030_zhuangfy", "chr_0009_azrila", "chr_0027_tangtang", "chr_0040_sweetpie"];
+const OPERATORS = ["chr_0016_laevat", "chr_0034_typhoea", "chr_0032_lizhiyan", "chr_0036_jsspsi", "chr_0013_aglina", "chr_0035_liino", "chr_0021_whiten", "chr_0023_antal", "chr_0019_karin", "chr_0020_meurs", "chr_0022_bounda", "chr_0003_endminf", "chr_0002_endminm", "chr_0004_pelica", "chr_0018_dapan", "chr_0012_avywen", "chr_0014_aurora", "chr_0007_ikut", "chr_0038_purrche", "chr_0024_deepfin", "chr_0011_seraph", "chr_0005_chen", "chr_0006_wolfgd", "chr_0031_mifu", "chr_0033_camille", "chr_0026_lastrite", "chr_0017_yvonne", "chr_0015_lifeng", "chr_0025_ardelia", "chr_0029_pograni", "chr_0028_wulfa", "chr_0030_zhuangfy", "chr_0009_azrila", "chr_0027_tangtang", "chr_0040_sweetpie", "chr_0039_mimino"];
 
 function compiled(operator: string, skillId: string): CompiledSkill {
   const c = compileOperatorSkill(data, operator, skillId);
@@ -184,6 +184,17 @@ describe("compileSkill", () => {
       [45, "atk_scale_blackhole_dot"],
       [56, "atk_scale_blackhole_end"],
     ]);
+  });
+
+  it("expands a TickIntervalActionV2's tickMode 1 ticks, totalTickCount of them (game 1.7.2)", () => {
+    // Mimino's combo: one tick at 7 (projhit01 + projhit), then 10 every 0.1 s from 8 (two projhit each), the
+    // Defender shot at 37: 22 × 0.1 + 1.0, the display's 3.2. Her ultimate's barrage: 18 ticks from 81, two each.
+    const c = compileSkill("chr_0039_mimino_combo_skill");
+    const barrage = c?.landings.filter((l) => l.file === "chr_0039_mimino_combo_skill_projhit").map((l) => l.frame);
+    expect(barrage).toEqual([7, 8, 8, 11, 11, 14, 14, 17, 17, 20, 20, 23, 23, 26, 26, 29, 29, 32, 32, 35, 35]);
+    const u = compileSkill("chr_0039_mimino_ultimate_skill");
+    const ult = u?.landings.filter((l) => l.file === "chr_0039_mimino_ult1_projhit").map((l) => l.frame) ?? [];
+    expect([ult.length, ult[0], ult.at(-1)]).toEqual([36, 81, 132]);
   });
 
   it("follows an aura's buffInput buffs into their ticks", () => {

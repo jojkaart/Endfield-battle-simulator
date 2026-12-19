@@ -1154,3 +1154,4 @@ narrows, if any.
 - `si-haste-every-end`: chr_0036_jsspsi.json; tests/rules-cli.test.ts.
 - `kay-pickups`: chr_0040_sweetpie.json; tests/kit-kay.test.ts.
 - `kay-combo-path`: chr_0040_sweetpie.json; tests/kit-kay.test.ts.
+- `mimino-zone-reach`: chr_0039_mimino.json; tests/kit-mimino.test.ts.

@@ -94,6 +94,45 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
+## Mimino (game 1.7.2): her first logs (batch 6, 2026-12-18)
+
+Four logs with her (the only usable ones among 20 screened exports: ZMDLogs has no profile list of her yet),
+drawn 3 development (2523, 4aa7, 9238: Tower 22, Tower 19, Tower 22; one account plays 4aa7 and 9238) and 1
+hold-out. The export lists none of her own buffs (no lane of `buff_chr_0039_mimino_*` or `buff_wpn_pistol_0013_up`:
+`zmdlogs raw <f> --lanes`): her zones, Star of Tomorrow and the ultimate's Susceptibility are read by damage only
+(`zmdlogs hits <f> --json`: logged ÷ predicted, grouped by the replay's Mimino modifiers on each hit).
+
+- **Fixed: the Defender's set-off logged as a `normal_skill` cast event** (12 of 13 combos, at the ms of the combo's
+  projhit01): no press (KitTrigger.loggedCastEvent, entityevents.ts entityEvent). The replay had pressed MOVE 1 there.
+- **Fixed: the zones' lingering Amp** (Aura / Aura02 on finish: a new Amp application that her Eternal Xiranite reads):
+  armed_zone_linger, temp_zone_linger. With it and her attribute nodes (fixtures' buildOverrides: 0 or 1, a new
+  operator), every group of her own and her teammates' hits in 2523 and 9238 is at 1.000; her bias +4.04% → −0.33%
+  (`node scripts/probes/bias/operator-bias.ts --fights --operator Mimino`), none beyond ±2%. Her combo cooldown (19 s
+  at P3) has slack ≥ 0.50 s on 10 pairs (`zmdlogs cooldowns`), none of her later ultimates is short (`zmdlogs
+  resources`), and the unaided run is −4.7% on her (`zmdlogs unaided`).
+- **Open: 4aa7 85.72–91.75 s, a combo sets off a Defender MOVE 2 had detonated.** 75.39 s MOVE 1, 85.72 s a
+  `normal_skill` event with MOVE 2's `abilityrange01combo` at 86.04 s, 90.75 s her combo (and the set-off's
+  `normal_skill` event) with the Armed explosion at 91.75 s (NOLAND: the replay has no Defender), and the team's hits
+  ×1.10 over the replay from 91.87 to 102 s (the Armed zone the replay lacks). **Ruled out:** a press between (no
+  event 85.73–90.74 s); the Defender's 20 s running out (75.39 + 20 s is after 91 s, and MOVE 2's buff finishes it:
+  `buff_chr_0039_mimino_normal_skillcombo` FinishBuffAdvanced `buff_…_normal_skill_frozen`). **Still possible:** the
+  86.04 s hit is MOVE 1's failure path (a Defender that didn't stick detonates at once, the text's last sentence) and
+  the slot stayed MOVE 1 (then 85.72 s is a MOVE 1 whose Defender stuck after its failed detonation); in-game test
+  137.
+- **Open: 4aa7's other stretches** (Tower 19): her ultimate's first projectiles ×1.31 (19.70–20.61 s, Lifeng too), the
+  Temp zone after MOVE 2 at 26.10 s ×0.94 on her and the Endministrator (the log shows no Amp there; in 2523 and 9238
+  the Temp zone's few hits fit), ×1.10 on the teammates' hits without a zone at 64.6–65.8 and 114.5–118.5 s. One
+  fight: the zone reach (who stands in it: mimino-zone-reach) or a stage factor; not followed further.
+- **Open, a stage's (not hers): Tower 22's ×0.1 windows** (eny_0133_inklion_tower022: every operator's hits ×0.091 at
+  2523 10.00 s, 12.87–12.99 s, 67.93 s, 72.6–73.7 s; 9238 96.46–97.64 s ×0.146), the stage's unread params (`zmdlogs
+  screen`: poise 5, cd 0.05). A stage round's (`efsim gamedata enemy 2523`). 2523's Endministrator (the virtual id,
+  chr_0002_endminm) ×0.86 on every hit, no build fits (`zmdlogs fit-build 2523 --operator Endministrator --levels`:
+  best ×0.95), not hers.
+- **Open: the explosion's Vulnerable stacks** (one, as the text; the data's combo_skill_frozen adds its own
+  `buff_physical_no_guard` too): the Crush and Breach after an explosion read the replay's level in 5 cases (2523
+  36.84, 93.81, 116.99 s; 9238 27.35, 102.86 s) and +50% over the log in 2 (9238 53.07, 73.58 s, `assumed`), a cap
+  at 4 hiding the rest; in-game test 138.
+
 ## The unaided simulation of the logs, round 65 (2026-12-08)
 
 **Shows** (`efsim zmdlogs unaided --all`, packages/logs/src/unaided.ts;

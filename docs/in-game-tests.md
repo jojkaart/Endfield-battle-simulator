@@ -93,6 +93,9 @@ inserts conflict on the whole table).
 | [133](#test-133) a dash in the middle of a basic attack: which step comes next? | anyone (Si, Typhoeus or Laevatain best), on a dummy | dashes aren't logged; the logs repeat a step 110 times, not why | `133: early dash the same step, late dash the next, idle attack 1` |
 | [135](#test-135) Laevatain's Twilight: does the battle-skill icon turn back before her sword attacks end? | Laevatain, on a dummy, a stopwatch | the log lists neither Twilight nor the button; four logged plain battle skills come before enhanced attacks, seven enhanced ones come later than 15 s | `135: icon back at 15 s, sword attacks to 20 s` |
 | [136](#test-136) Rossi's sequence 2 with a teammate's icon already up | Rossi and any combo teammate | the log records no icons; 1 of 52 logged sequence-2 presses had an older icon up | `136: sequence 2 first` |
+| [137](#test-137) Mimino: does a combo set off an Armed DEF-Zone after MOVE 2? | Mimino and a Lift teammate (Chen Qianyu, Lifeng) | the log lists none of her buffs; one log (4aa7) shows it once, against the data | `137: no explosion` |
+| [138](#test-138) Mimino: one or two Vulnerable stacks from the Armed DEF-Zone's explosion? | Mimino, on a dummy | the log lists no stacks; the Crushes after explosions disagree (5 fit one, 2 read less) | `138: one stack` |
+| [139](#test-139) Mimino's DEF-Zones: does a teammate outside one get its Physical Amp? | Mimino and any teammate, on a dummy | the log records no positions; in her three logs every teammate's hit fits as inside | `139: only inside` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -3786,6 +3789,46 @@ once. Which plays: Rossi's sequence 2, or the teammate's combo?
 **Predictions:** `queue` (the engine now): the teammate's (older); sequence 2 needs a second press inside its 6 s.
 `own window first`: sequence 2, the teammate's icon still up after it.
 **Reply, e.g.:** `136: the teammate's first` / `136: sequence 2 first, the other icon still up`.
+
+### <a id="test-137"></a>137. Mimino: does a combo set off an Armed DEF-Zone after MOVE 2? (ready, if you have Mimino; her Armed zone's uptime)
+
+**Why:** MOVE 2 detonates the Portable Defender (the data finishes the Defender buff), and the combo sets off only a
+Defender that sticks: the engine gives no Armed DEF-Zone to a combo after MOVE 2 without a new MOVE 1. One log
+(4aa7, 85.72–91.75 s) shows MOVE 2's hit, no battle-skill press after it, then a combo with the Armed explosion 1 s
+later and the team's damage up 10% for the zone's 10 s (docs/open-problems.md "Mimino (game 1.7.2): her first logs").
+The other 12 explosions in her logs each follow a MOVE 1 since the last combo.
+**How:** with Mimino and a teammate whose battle skill Lifts (Chen Qianyu, Lifeng). Cast Mimino's battle skill (MOVE
+1), wait for it to stick, cast it again (MOVE 2), then Lift the enemy with the teammate and press Mimino's combo if
+its icon comes up. Does her combo icon come up, and is there a big explosion about a second after the combo?
+**Predictions:** `engine`: no combo icon from the Lift (no Defender), so no explosion. `kept`: the icon and the
+explosion (then MOVE 2 leaves something the combo sets off).
+**Reply, e.g.:** `137: no icon` / `137: icon and explosion`.
+
+### <a id="test-138"></a>138. Mimino: one or two Vulnerable stacks from the Armed DEF-Zone's explosion? (ready, if you have Mimino; lower priority: Crush and Breach teams with her)
+
+**Why:** the text says the explosion "applies 1 stack of Vulnerability"; the data gives one from the explosion and
+another from the combo's own Defender buff at the same moment (`buff_chr_0039_mimino_combo_skill_frozen`). The engine
+gives one. The log lists no stacks; the Crushes and Breaches after her explosions read the engine's level in 5 cases
+and less in 2, a cap of 4 hiding the rest.
+**How:** on a dummy with no Vulnerable stacks, cast Mimino's battle skill (MOVE 1), let it stick, then trigger her
+combo (a Lift or Knock Down from a teammate, or her own ultimate's forced Lift) and look at the dummy's Vulnerable
+stack icon right after the explosion (count the stacks before it too: the Lift adds one).
+**Predictions:** `one`: the explosion adds one stack. `two`: it adds two.
+**Reply, e.g.:** `138: +1 at the explosion` / `138: +2`.
+
+### <a id="test-139"></a>139. Mimino's DEF-Zones: does a teammate outside one get its Physical Amp? (ready, if you have Mimino; lower priority: positions)
+
+**Why:** the Temp DEF-Zone (4.5 m) and the Armed one (8 m) give Physical Amp to "operators entering" them. The engine
+gives it to the whole team (kit assumption `mimino-zone-reach`, `team`; `none` the lower bound). In her three logs
+every teammate's hit during a zone fits as inside (logged ÷ predicted 1.000 in 2523 and 9238), but the logs record no
+positions: whether a teammate who stays away (a ranged one, a controlled operator who walks off) loses it is the
+game's.
+**How:** with Mimino and a teammate, on a dummy. Set off an Armed DEF-Zone (MOVE 1, then her combo), switch to the
+teammate and walk well outside the zone's ring, and look at the teammate's buff icons (Physical Amp / Protection);
+walk back in and look again.
+**Predictions:** `only inside`: the icon comes and goes with the ring (then `team` is the upper bound). `everyone`:
+it stays.
+**Reply, e.g.:** `139: only inside` / `139: everyone while the zone lasts`.
 
 ## Results
 

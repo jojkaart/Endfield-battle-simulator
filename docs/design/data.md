@@ -38,7 +38,7 @@ Part of the [design](../design.md): The game data: the DataBundle, and how skill
 The owner's decision (2026-11-30): each log replays with the data of the game
 version it was played on; simulations (scenarios, examples, team-ab, the
 search) use the newest kept version. Logs are refreshed with each patch, so
-only a few versions are kept (1.6 and 1.7 now); adding one at a patch and
+only a few versions are kept (1.6, 1.7 and 1.7.2 now); adding one at a patch and
 retiring one are each a short step ([data/README.md](../../data/README.md#game-versions)).
 Nothing here is built for many versions.
 

@@ -120,12 +120,15 @@ Things that make them harder to use:
   by hand every 1–3 weeks. SkillData/BuffData only since 2026-09-08. Two
   game versions are kept ([packages/data/versions.json](../packages/data/versions.json),
   [design/data.md](design/data.md#game-versions)): 8b955ea ("Update 1.6
-  readme", game 1.6.4), which the logs played on 1.6 replay with, and
-  19d202b ("Update 11/27", game 1.7: Kay and Minghe), the newest, which the
-  submodule pins and simulations read; what 1.7 changed for the existing
-  kits and the logs is in
+  readme", game 1.6.4), which the logs played on 1.6 replay with,
+  19d202b ("Update 11/27", game 1.7: Kay and Minghe), which the logs
+  played on 1.7 before 2026-12-16 replay with, and 54b0ea0 ("Update
+  12/16", kept as 1.7.2: Mimino and Star of Tomorrow, added rows only), the
+  newest, which the submodule pins and simulations read; what 1.7 changed
+  for the existing kits and the logs is in
   [journal/2026-11-28-14-game-1-7-s-data-and-kay-batch-5.md](journal/2026-11-28-14-game-1-7-s-data-and-kay-batch-5.md)
-  (`efsim gamedata diff 1.6 1.7` lists it).
+  (`efsim gamedata diff 1.6 1.7` lists it; `efsim gamedata diff 1.7 1.7.2
+  --buffs` 1.7.2's).
 - **Versioning:** commits only, no tags or version labels.
 - **Format:** raw JSON keyed by internal IDs; text via i18n tables.
 - **Risks:** single maintainer; ~100k files (use a sparse checkout of
@@ -140,8 +143,9 @@ Things that make them harder to use:
 - **Has:** 774 tables (same set). No SkillData/BuffData.
 - **Freshness:** 63 commits, launch (2026-02-12) → 2026-10-17 (1.6.4).
   Updates within about a day of each patch. Kept at 2737bc0 (`11123848`,
-  1.6.4) for game 1.6 and e1c9f3a (`12190603`, game 1.7, 2026-11-27), the
-  newest (the same registry).
+  1.6.4) for game 1.6, e1c9f3a (`12190603`, game 1.7, 2026-11-27) and
+  76f796f (`12641590`, game 1.7.2, 2026-12-16), the newest (the same
+  registry).
 - **Versioning:** every commit message is the game's resource version ID
   (e.g. `11123848` = 1.6.4). Combined with
   [4n3u/EndfieldResourceData](https://github.com/4n3u/EndfieldResourceData),

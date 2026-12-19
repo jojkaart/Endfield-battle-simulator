@@ -1,0 +1,44 @@
+{
+  "$schema": "../../../../schemas/equipment-kit.schema.json",
+  "equipment": "wpn_pistol_0013",
+  "sources": [
+    "Star of Tomorrow (handcannon, game 1.7's 2026-12-16 update, kept version 1.7.2; Mimino's signature). Skill 3 \"Assault: Total Support\", rmxlinux 54b0ea0 Json/SkillData/sk_wpn_pistol_0013 (SkillPatchTable L9: second_attr_up 0.14, dmg_up 0.182, duration 20 s, max_stack 1): cardAttributeModifier attribute 2 formulaItem 6 modifyAttributeType 2 (the wielder's secondary attribute +second_attr_up: Will for Mimino) is a stat-panel line, as are skills 1–2. Batch-6 report docs/kit-batches/batch-6/chr_0039_mimino.md rows E1–E3.",
+    "\"When the wielder applies Vulnerability or Arts Infliction on the enemy, the entire team gains Physical DMG and Arts DMG Dealt +{dmg_up} for {duration}s. This effect cannot stack.\" passiveEventActions abilityEvent 206 (applies a buff, before output) + CheckBuffIdInContext tag 1075718177 (buff_physical_no_guard: Vulnerable), and abilityEvent 126 (applies an Arts Infliction) + CheckSpellInflictionType mask 15 (any element) → buff_wpn_pistol_0013_up on the team (targetSource 3, asChildBuff): attributes 50–54 (Physical, Heat, Electric, Cryo, Nature DMG) formulaItem 5 +dmg_up for duration; stackingType 11 with maxStackCntKey max_stack (1 from the skill: one layer, a new one replacing it) and a priority key (one group whoever wields it)."
+  ],
+  "buffs": [
+    {
+      "id": "wpn_pistol_0013.dmg",
+      "label": "Star of Tomorrow (team Physical and Arts DMG)",
+      "target": "team",
+      "gameBuff": "buff_wpn_pistol_0013_up",
+      "duration": "duration",
+      "maxStacks": "max_stack",
+      "modifiers": [
+        { "attr": 50, "value": "dmg_up" },
+        { "attr": 51, "value": "dmg_up" },
+        { "attr": 52, "value": "dmg_up" },
+        { "attr": 53, "value": "dmg_up" },
+        { "attr": 54, "value": "dmg_up" }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "wpn_pistol_0013.vulnerable",
+      "on": { "event": "vulnerable" },
+      "by": "self",
+      "beforeDamage": true,
+      "skill": "sk_wpn_pistol_0013",
+      "do": [{ "kind": "buff", "buff": "wpn_pistol_0013.dmg" }],
+      "note": "Any Vulnerable stack the wielder applies (a kit's vulnerable application, or a Lift / Knock Down: both create buff_physical_no_guard), at the cap too (the buff is applied again). abilityEvent 206 runs before the applying hit's output: before its damage."
+    },
+    {
+      "id": "wpn_pistol_0013.infliction",
+      "on": { "event": "inflictionApplied", "reactions": true },
+      "by": "self",
+      "skill": "sk_wpn_pistol_0013",
+      "do": [{ "kind": "buff", "buff": "wpn_pistol_0013.dmg" }],
+      "note": "Any Arts Infliction the wielder applies; one that forms a reaction at once counts (`reactions`, the kits' reading since 2026-10-22, in-game test 35). Mimino applies none: for another wielder."
+    }
+  ]
+}

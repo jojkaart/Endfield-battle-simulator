@@ -20,7 +20,7 @@ export const INTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = {
     "ObtainCostAction", "HealAction", "ObtainUspInNormalSkill", "CreateBuffAction", "AuraAction", "CreateGlobalBuffAction", "LaunchProjectile", "SpawnAbilityEntity", "CastSkill",
     "FindTargetAction", "ContinuousFindTargetAction", "IfElseAction", "SwitchAction", "ForEachAction", "DoOnceAction", "ChannelingAction", "ChannelingActionV2", "TickIntervalAction",
     "ExecuteIntervalAction", "JumpToAction", "SimpleCalcBBAction", "ModifyDynamicBlackboard", "RefrainObtainUsp", "EventListenerAction", "VulnerableAction", "TargetPostProcessorAction",
-    "NotNextCheckAction", "DebugPrintAction", "DelayTriggerAction", "ExecuteDelayTriggerBuffActions",
+    "NotNextCheckAction", "DebugPrintAction", "DelayTriggerAction", "ExecuteDelayTriggerBuffActions", "TickIntervalActionV2",
   ],
   // skillCompile.ts evalPlain: decided for one enemy, or said as a kit predicate.
   "skillCompile.ts conditions": [
@@ -60,6 +60,8 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     "ShowHideActorAction", "ShowTyphoeaHudHint", "TriggerLiinoUIEvent", "UltimateShowAction", "VoiceInterruptAction", "VoiceTriggerAction", "SetIgnoreGlobalTimeScaleAction",
     "CountShieldUIAction", "EnemyWarningAction",
     "HideDashInfo", "LockLODAction", "HideEffectOnTargetExceptTagAction",
+    // Mimino's bomb (buff_chr_0039_mimino_bomb, game 1.7's 2026-12-16 update): a line effect to its centre.
+    "EffectLineCenterAction",
   ],
   "Movement and position (motion, colliders, teleports, knock-backs, turning, physics casts): one enemy at a fixed distance.": [
     "BlockMoveInterruptSkill", "BlowOffAction", "BlowOffCharacterAction", "BlowOffEnemyAction", "BreakInteractiveAction", "BreakPassingSmallSceneObject", "ChangeMoveGaitMultiplier",
@@ -77,6 +79,8 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     "Selector+SkillCastIdValidator", "Selector+SmartTargetFinder", "Selector+SnapPointFinder", "Selector+SourceFinder", "Selector+TagValidator", "Selector+TargetContainsValidator",
     "Selector+TyphoeaArcherySelectedFinder", "TyphoeaArcheryTargetSelect", "TyphoeaIsInShootingRangeAction", "PickTargetAction", "MergeTargetAction", "ConvertToTargetContext", "UpdateGlobalContextTarget", "ForceTargetInFightAction",
     "Selector+BuffValidator", "Selector+InteractiveKeyValidator",
+    // Mimino's ultimate (chr_0039_mimino_ultimate_skill, game 1.7's 2026-12-16 update): her main target set.
+    "SetMainTargetAction",
   ],
   "Input and controls (dashes, buttons, combo prompts, mode switches): the rotation decides; skill timing comes from skillData.ts.": [
     "AttackClickListenerAction", "ChangeGeneralAbilityButton", "ChangeSkillType", "LockMainCharacterToggleAction", "MarkCanDash", "MarkInheritSkillCastIdOnNormalAttack", "OverrideMultiDashLimit",
@@ -124,9 +128,13 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     "SetMultiTimesWeakness",
     // The Si boss's skills and buffs (SkillData eny_0134_jsspsi_*, BuffData buff_eny_0134_jsspsi_*,
     // buff_eny_inkcommon_mech_jsspsi, fetched 2026-12-04 for round 43's resources lead: every operator short of
-    // energy after its ~21 s gap in 3f78 and 4a64): its battle shape, its own tick loop and a teleport that
-    // drops the team's pending combos; read by stage rules only where named.
-    "SetBattleShapeAction", "TickIntervalActionV2", "RemoveAllPendingComboSkill",
+    // energy after its ~21 s gap in 3f78 and 4a64): its battle shape and a teleport that drops the team's pending
+    // combos; read by stage rules only where named. (Its tick loop, TickIntervalActionV2, is interpreted since
+    // Mimino's barrages, game 1.7.2: tickMode 1 only; the boss's tickMode 2 loops are walked once, as before.)
+    "SetBattleShapeAction", "RemoveAllPendingComboSkill",
+    // Mimino's bomb (buff_chr_0039_mimino_bomb, game 1.7's 2026-12-16 update): water from a drone ends it early, an
+    // exploration interaction outside a fight.
+    "WaterDroneHitAction",
   ],
 };
 
