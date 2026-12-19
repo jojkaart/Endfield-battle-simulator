@@ -484,9 +484,9 @@ deletion (round 61's Kay team rule 7), and writes `--out` only when the
 list wins on 48 seeds from 2001 (`--verify-seeds`), else
 `<out>.unconfirmed`, its rounds' lists in `<out>.partial`; round 62;
 `efsim search --assume <id>=<r>` searches a timeline under a reading). team-ab's default teams are every examples/ team
-with a rules file (four: Estella, Ink Melt, Typhoeus-Kay,
-Typhoeus-Perlica; a `--team` that leaves out one whose kits changed says
-so). A
+with a rules file (five: Estella, Ink Melt, Si-Mimino-Rossi-Endmin,
+Typhoeus-Kay, Typhoeus-Perlica; a `--team` that leaves out one whose
+kits changed says so). A
 background test run: add `--reporter=default
 --reporter=./scripts/vitest-progress.ts` (a line per finished file, a FAIL
 line's failed tests and first error lines, and `EFSIM-DONE vitest
