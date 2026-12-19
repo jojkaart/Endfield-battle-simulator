@@ -399,7 +399,16 @@ ultimate's own follow-up isn't its state for this check (round 59,
 of the kit needs in its `available`): Arcane's second Cluster Strike ends
 her `gloompurger_array` into Gloompurge Arcana, which makes ultimate
 sequence 2 castable; End Stance's cosmovoice_cut gates nothing, so it
-stays a cut. tests/policy-checks.test.ts runs every example list
+stays a cut. A buff whose only effect is damage modifiers
+(`onlyModifiersRead`: the kit names it nowhere but its definition, its
+applications and its `buff` / `endBuff` actions) is judged by effect: a
+cut only where the run without the press, to the buff's own end, lands a
+hit after the press that reads it (round 72, the
+round-71-rossi-combo-ultimate report point 3: Rossi's `ult_crit_damage`
+reaches only her ultimate's hits, all landed by frame 131, and her combo
+starts from 155; round 71 had left it out of `ultimateBuffs` by its
+flags). Akekuri's `squad_atk` is such a buff too, and stays a cut: her
+team's later hits read it. tests/policy-checks.test.ts runs every example list
 (`exampleChecks`, `EXAMPLE_CHECK_RUNS`: 2 seeds full energy, 1 from zero,
 120 s) and expects none of the first two, and a constructed End Stance
 list to be caught.

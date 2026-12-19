@@ -6,7 +6,7 @@ import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { checkProblems, checkRuleRun, exampleChecks, guardEdits, playRules, resolveRuleList, rulesScenario, ultimateBuffs } from "@efsim/engine";
+import { checkProblems, checkRuleRun, exampleChecks, guardEdits, onlyModifiersRead, playRules, resolveRuleList, rulesScenario, ultimateBuffs } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { exampleTeams, readRuleList } from "../packages/cli/src/rules.ts";
 
@@ -71,8 +71,23 @@ describe("rules runs: what a player of the list would do", () => {
     // End Stance ends Cosmovoice and gives cosmovoice_cut, which no skill needs: a cut (the test above).
     expect(liino.has("cosmovoice_amp")).toBe(true);
   });
-  it("a buff that ends with its cast and reaches only ultimate hits isn't a cut: Rossi's ult_crit_damage (round 71)", () => {
-    // Her stabs and slashes land by frame 131, her combo starts from 155 (her channel's end; five logged combos do).
-    expect(ultimateBuffs(data.kits.operators.chr_0028_wulfa, "chr_0028_wulfa_ultimate_skill").has("ult_crit_damage")).toBe(false);
+  it("a buff only damage modifiers read is a cut only where a later hit would have read it: Rossi's ult_crit_damage", () => {
+    // Round 72 (the round-71-rossi-combo-ultimate report point 3): round 71 left her ult_crit_damage out of
+    // ultimateBuffs by its flags (endsWithCast, onlyKinds ultimate); checkRuleRun now judges it by effect. Her stabs and
+    // slashes land by frame 131, her combo starts from 155: a combo then cuts the buff, and no hit after it reads it.
+    const rossi = data.kits.operators.chr_0028_wulfa;
+    expect(ultimateBuffs(rossi, "chr_0028_wulfa_ultimate_skill").has("ult_crit_damage")).toBe(true);
+    expect(onlyModifiersRead(rossi, "ult_crit_damage")).toBe(true);
+    // Liino's Cosmovoice is read by conditions and her skills too: judged by its end alone, as before.
+    expect(onlyModifiersRead(data.kits.operators.chr_0035_liino, "cosmovoice_amp")).toBe(false);
+    // The list's run on which her combo comes 175 frames after her ultimate, inside the round-70 guard's 7 s.
+    const { sc, list: l } = example("si-mimino-rossi-endmin");
+    const fight = rulesScenario(data, sc);
+    const r = playRules(data, fight, l, { seed: 3 });
+    const kindOf = (skill: string) => rossi?.skills.find((s) => s.skillId === skill)?.kind;
+    const at = (kind: string) => r.rotation.filter((a) => a.operator === "chr_0028_wulfa" && kindOf(a.skill) === kind).map((a) => a.at as number);
+    const ults = at("ultimate");
+    expect(at("combo").some((f) => ults.some((u) => f > u && f - u < 7 * 30))).toBe(true);
+    expect(checkRuleRun(data, fight, r).cutsOwnUltimate).toEqual([]);
   });
 });
