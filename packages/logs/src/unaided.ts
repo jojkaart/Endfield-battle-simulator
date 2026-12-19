@@ -620,9 +620,11 @@ function held(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number
  * above, and the damage of both sides over the log's length. `atPress` (round 70, the round-69-fire-chains report point
  * 1): called with the simulation's state at each started press's start, before its cast (and the press's index in
  * `presses`), for a view's question about the simulation's state there (unaidedstate.ts: a kit stack, a kit buff),
- * with no record of its own here.
+ * with no record of its own here. `afterPress` (round 71, the round-70-unaided-views report point 5): the state just
+ * after each started press's cast, with the run's context: any later frame's state up to the next press is it advanced
+ * (unaidedstate.ts unaidedHitStateRows reads a stack at a landing so).
  */
-export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly landings?: boolean; readonly keepInputs?: boolean; readonly topUp?: boolean; readonly holds?: UnaidedHolds; readonly watch?: string; readonly watchTriggers?: readonly string[]; readonly atPress?: (state: TimelineState, press: number) => void } = {}): UnaidedRun {
+export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly landings?: boolean; readonly keepInputs?: boolean; readonly topUp?: boolean; readonly holds?: UnaidedHolds; readonly watch?: string; readonly watchTriggers?: readonly string[]; readonly atPress?: (state: TimelineState, press: number) => void; readonly afterPress?: (state: TimelineState, press: number, ctx: TimelineContext) => void } = {}): UnaidedRun {
   data = fixtureData(data, fx);
   const replay = opts.replay ?? logBuffReplay(data, fx, opts.assume ? { assume: opts.assume } : {});
   const made = replay.replay.made;
@@ -739,6 +741,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     const at = advance(ctx, best.pre, best.start);
     opts.atPress?.(at, presses.length - 1);
     state = applyNow(ctx, at, { operator: p.operator, skill: best.as ?? p.skillId });
+    opts.afterPress?.(state, presses.length - 1, ctx);
   }
   const final = advance(ctx, state, Math.max(state.frame, end));
   // The watched operator's openings and refreshes, from the simulation's own window events (recordWindows).
