@@ -4,9 +4,51 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 378 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 379 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-19: Round 71 F: Rossi's combo during her ultimate
+
+**Goal.** The owner: "Rossi's Combo trigger stays visible, but greyed out
+while she's performing her ultimate." Decide from the logs whether a combo
+can be pressed during an operator's own ultimate and what happens to its
+window, then whether the Si-Mimino-Rossi-Endministrator list still needs
+rule 6's 7 s guard after Rossi's ultimate.
+
+**The logs.** Of the 160 development combos started inside their
+operator's own ultimate's action, 153 start after its cantCastSkill
+channel and the 7 others are the placement's; Rossi's five start at her
+ultimate's frames 165–216 of 311 (channel 0–155), in the recovery the
+combo cuts. "Performing" is the channel, where the engine already refused
+every cast: no new press rule. Whether the greyed icon's countdown runs on
+the logs don't decide (33 windows ran out in a channel's reach: two
+presses right after it, d572 128.00 and 8555 53.70, fit a paused timer;
+four non-presses don't).
+
+**Done.** Engine assumption `combo-window-ultimate` (default `runs`,
+`held`: the window's timer paused for its operator's own channel;
+timeline/casting.ts ultimateChannelHold, read in castSkill and openCombo),
+docs/design/assumptions.md, in-game test 140. Measured (`measure --base
+d7384bdd --unaided --variant combo-window-ultimate=held`): the plain tree
+moves no log; `held` moves no verdict, total or bias, turns d572 128.00
+open, adds 18 development presses past an older icon (Liino's long
+channel mostly) and takes the unaided simulation −25.2 → −26.1%. `runs`
+kept. planning/policydiag.ts ultimateBuffs (agent D's file, one function)
+leaves out a buff that ends with its cast and reaches only ultimate hits:
+Rossi's ult_crit_damage, whose hits all land by frame 131, so a combo
+after the channel cuts nothing; tests/policy-checks.test.ts pins it.
+
+**The team.** Without the guard: −2.06% ± 1.28 (32 seeds from 1001),
+−0.68% ± 1.05 (48 from 2001), noise, for complexity 64 → 44; kept, and
+checkRuleRun's cutsOwnUltimate finds nothing on the five teams
+(team-ab against d7384bdd: the other four teams' fights unchanged). Si
+controlled 68,084 (was 69,515 ± 639); the Endministrator ties (+0.81% ±
+1.15), Rossi −2.61%, Mimino −10.29%. The team page now reads as a player's
+priority list (≥ 100 SP, MOVE 1's return, Si's battle skill by her
+button, the opener from zero, the owner's Inksoul note). Opening with
+Si's battle skill alone is noise at full energy but −2.68% ± 1.61 and
+−3.45% ± 1.15 from zero (why not followed).
 
 ## 2026-12-19: The owner's Si, Mimino, Rossi and Endministrator team
 
@@ -332,57 +374,3 @@ Done:
 - The round-68-friction-tools report point 3 was already so: b7c6aed spreads HOLDOUT_PATHSPECS in RENUMBER_PATHS.
 
 No engine behaviour changed (buffs.ts: a comment). CLAUDE.md lines: docs/for-the-lead/round-70-f.md.
-
-## 2026-12-09: Round 70 agent D: tests' reach, runstate, the lock
-
-Goal: friction round 70, agent D's six points (11 weighted): the snapshots'
-pending step after a move identity proved, a restart's lost queue place,
-testlock.ts's re-exports, runstate's waits, a throwaway repository's copied
-scripts, and premerge's journal step.
-
-Done:
-
-- **identity proves a move to snapshots:update** (the round-68-tests-reach
-  report point 2). A run over every log under the default readings also
-  hashes each log's snapshot entry (the entry job, part `entry`), so a
-  change only to how an entry is made from the check differs too; after
-  "same" it keeps a proof (snapshots.ts keepIdentityProof: the pending key
-  at --base and at the tree, in the git directory's
-  efsim-identity-proofs.jsonl) unless a file that writes the pending files
-  differs (PENDING_WRITERS; tests/identity.test.ts classes every file of
-  the pending step's closure outside packages/). snapshots:update with no
-  kept run of its key copies the kept run of a proof's base key
-  (provenPending). Checked end to end: `identity --base c22d499 --full`
-  answered "same" and kept a proof naming the main checkout's kept run.
-  Cost: the entry jobs double a side's replays where the answer cache
-  hasn't them (the tree side came from the cache here).
-- **A restart keeps a queued ticket's place** (the round-68-engine report
-  point 1): an earlier boot's ticket leaves its place (`<queue>.pruned/`);
-  the first new ticket of the same worktree, kind and label (a premerge by
-  kind alone: its label names the suites it still runs) within 30 min of
-  the boot takes its arrival. `with-lock --status` and `runstate --rerun`
-  list the places.
-- **testlock.ts re-exports nothing of lockqueue.ts** (the
-  round-68-measure-lock report point 2): ten importers repointed (measure.ts
-  as an import-only commit naming agent C).
-- **runstate wait** (the round-68-friction-tools report point 1, the
-  round-69-team-chains report point 6): doneExit takes each job's success
-  word (DONE_SUCCESS: identity `same`, wait-ref `moved`), a test classes
-  every done-line word the scripts write; a file no process has open
-  (/proc fds) and quiet 5 s is STOPPED at once. lint:changed notes a test
-  file another live worktree adds too (runstate.ts sameNewTests; the
-  round-68-unaided report point 3; lint-changed.ts is E's, one call).
-- **tests/helpers/script-copy.ts copyScriptClosure** (the
-  round-68-tests-reach report point 1): merge.test.ts names journal.ts
-  alone; tests/test-inputs.test.ts (E's file) refuses a hand copy.
-- **premerge's journal check is a gate** (the round-68-unaided report
-  point 2): a failed gate skips the suites and tools, the other gates
-  still run; `--preflight` runs `journal.ts --check`.
-
-Decisions: the proof hashes the entry job's answer rather than adding a
-part to measure-jobs/identity.ts (C's file, and a JOB_FORMATS bump);
-the closure test lives in tests/identity.test.ts because a "packages/"
-literal in tests/snapshot-file.test.ts, which lists a folder, read as an
-unregistered source scan. Not done: split-module's `--drop-reexport`
-(the report's general half) and the main-moved line's "run npm run
-journal" note (test-inputs.ts, E's).
