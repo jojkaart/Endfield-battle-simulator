@@ -11,6 +11,12 @@ import { describe, expect, it } from "vitest";
 const ROOT = join(import.meta.dirname, "..");
 const SCRIPTS = "scripts";
 const MEASURE = `${SCRIPTS}/measure.ts`;
+/**
+ * measure.ts's own other half (round 71, the round-70-measure-records report point 4: its queue-time side, which
+ * imports the run's helpers by design and is imported only by measure.ts's entry): not an outside importer whose names
+ * the doc comments carry.
+ */
+const HALVES: ReadonlySet<string> = new Set([`${SCRIPTS}/measure-queue.ts`]);
 
 /** Every .ts file under a folder, as repository paths. */
 function tsFiles(dir: string): string[] {
@@ -53,7 +59,7 @@ describe("measure.ts's exports other scripts import", () => {
   it("names each importing script in the export's doc comment (\"Also imported by scripts/<file>\")", () => {
     const source = readFileSync(join(ROOT, MEASURE), "utf8");
     const importers = new Map<string, string[]>();
-    for (const file of tsFiles(SCRIPTS).filter((f) => f !== MEASURE)) {
+    for (const file of tsFiles(SCRIPTS).filter((f) => f !== MEASURE && !HALVES.has(f))) {
       for (const name of measureImports(file, readFileSync(join(ROOT, file), "utf8"))) importers.set(name, [...(importers.get(name) ?? []), file]);
     }
     expect(importers.size, "the scan found no importer: has measure.ts moved?").toBeGreaterThan(0);

@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as accuracy from "../scripts/accuracy.ts";
 import * as measure from "../scripts/measure.ts";
+import * as measureQueue from "../scripts/measure-queue.ts";
 import * as identity from "../scripts/identity.ts";
 import type { Entry, Snapshots } from "../scripts/accuracy.ts";
 import type { Shares } from "../scripts/measure-worker.ts";
@@ -180,12 +181,13 @@ const NOT_PRINTERS: Record<string, string> = {
   unaidedMovedKeys: "the development keys of the unaided runs its caller passes (never a hold-out's: unaided.ts refuses one)", unaidedSplitLines: "the development logs' unaided runs its caller passes, per part (never a hold-out's: unaided.ts refuses one)",
   slotAnswersOf: "one answer's record", slotField:"a slot's records for its caller", plainRecordSlot: "a plain record's slot for its caller",
   errorText: "an error's message and stack frames, no log", folderRecords: "a folder's record kind and its lines (counts and a folder), no key",
+  smallIdentity: "options in words, no key", queueMeasure: "the queue's lines: options, commits, counts and minutes (its helpers above), no key", repointMeasure: "a queued ticket's pid and commits", costs: "seconds per key for its caller", treeReaders: "selectKeys' readers for its caller", snapshotWriter: "a commit and a count", mainBase: "a commit and a count",
   summaryIndex: "the headings of the summary lines its caller passes (written by the printers above), their folders left out", lastMovedLogs: "development keys from moved.json (MovedRecord.moved: the hold-outs as a count)", namedLogs: "options", readVariants: "assumption ids and readings, no key", readVariantLines: "the development logs its caller passes (--variants-read-by names development logs only: selectLogs refuses a hold-out)",
 };
 
 describe("the hold-outs' blindness over every printing function (accuracy.ts, measure.ts)", () => {
   it("names every exported function: a printer this test runs, or why it prints no log", () => {
-    const fns = [...Object.entries(accuracy), ...Object.entries(measure), ...Object.entries(identity)].filter(([, v]) => typeof v === "function").map(([k]) => k);
+    const fns = [...Object.entries(accuracy), ...Object.entries(measure), ...Object.entries(measureQueue), ...Object.entries(identity)].filter(([, v]) => typeof v === "function").map(([k]) => k);
     const unclassified = fns.filter((k) => !(k in PRINTERS) && !(k in NOT_PRINTERS));
     expect(unclassified, "a new export of scripts/accuracy.ts or measure.ts: add it to PRINTERS (and run it) or NOT_PRINTERS (with why)").toEqual([]);
     expect([...Object.keys(PRINTERS), ...Object.keys(NOT_PRINTERS)].filter((k) => !fns.includes(k))).toEqual([]);
@@ -286,15 +288,16 @@ describe("no selection reads a hold-out's enemy", () => {
     expect(sel({ with: ["xaihi"] })).toEqual(["holdout/h1.json", "pending/a.json"]);
     expect(sel({ logs: ["b"], enemy: ["other"] })).toEqual(["pending/b.json"]);
     expect(() => sel({ logs: ["h1"] })).toThrow(/names a hold-out log/);
-    // main and cachePlan both select through it: no reader of a fixture's enemy or mark beside it.
-    const text = readFileSync(new URL("../scripts/measure.ts", import.meta.url), "utf8");
+    // main and cachePlan (measure-queue.ts) both select through it: no reader of a fixture's enemy or mark beside it.
+    const text = ["../scripts/measure.ts", "../scripts/measure-queue.ts"].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
     expect(text.split("\n").filter((l) => /\b(?:enemyOf|severalTargetsOf)\(/.test(l) && !/^const (?:enemyOf|severalTargetsOf) = /.test(l) && !/^ *return \{ holdoutIds, isHoldout, severalTargets: /.test(l))).toEqual([]);
   });
 });
 
 describe("no reach reads a hold-out's team", () => {
   it("asks teamReaches only in kitReachKeys, after its hold-out test, and narrowerLines", () => {
-    const text = readFileSync(new URL("../scripts/measure.ts", import.meta.url), "utf8");
+    // narrowerLines lives in measure-queue.ts since round 71 (the round-70-measure-records report point 4).
+    const text = ["../scripts/measure.ts", "../scripts/measure-queue.ts"].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
     const fns = [...text.matchAll(/^(?:export )?(?:async )?function (\w+)\([\s\S]*?^}$/gm)];
     const askers = fns.filter((m) => m[1] !== "teamReaches" && /\bteamReaches\(/.test(m[0])).map((m) => m[1]);
     expect(askers.sort()).toEqual(["kitReachKeys", "narrowerLines"]);

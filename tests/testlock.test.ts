@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { claimPlace, claimSlot, keptPlaceLines, keptPlaces, limitAdvice, liveTickets, lockChain, PLACE_KEPT_MS, queueTotalLines, repointFile, repointTicket, statusLines, takeRepoint, ticketEndsIn } from "../scripts/testlock.ts";
 import { describeTicket, estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, mayGo, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SIDE_SINGLE_MS, sideLaneHolders, SINGLE_SLOTS, singleLane, startedAt, waitingFor, waitOverlaps, weightOf, type LockKind, type Ticket } from "../scripts/lockqueue.ts";
-import { coveringPeers } from "../scripts/measure.ts";
+import { coveringPeers } from "../scripts/measure-queue.ts";
 import { batchWarning, commandFiles, copyIntoCopy, type FileFacts, jsonPaths, parseOptions, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
@@ -521,7 +521,7 @@ describe("a ticket's expected end", () => {
 });
 
 // Round 66 (the round-64-measure-identity report point 5): a measure's ticket says what it computes, and the peer wait
-// reads that instead of parsing its command (measure.ts coveringPeers; a ticket of older scripts by its command still).
+// reads that instead of parsing its command (measure-queue.ts coveringPeers; a ticket of older scripts by its command still).
 describe("a ticket's answers", () => {
   it("is what coveringPeers reads, its command only for a ticket without the field", () => {
     const C = "C".repeat(40);

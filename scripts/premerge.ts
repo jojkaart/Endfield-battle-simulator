@@ -74,11 +74,20 @@
 //                                                                   lacks (always); with this it stops there, and gives
 //                                                                   up the lock's wait when main moves meanwhile:
 //                                                                   `EFSIM-DONE premerge partial`, merge main, run it
-//                                                                   again
+//                                                                   again. On by default in a linked worktree (round
+//                                                                   71, the round-70-unaided-views report point 2:
+//                                                                   stopsForMain); `--no-stop-if-main-moved` turns it
+//                                                                   off there, the main checkout's default
+// - Each file that passes is noted as it finishes (round 71, the round-70-measure-records report point 2: a container
+//   restart killed a final premerge's suite after about 140 of 358 files, and the rerun queued again and ran all 358):
+//   the progress reporter appends it to scratch/premerge-partial/<tree>-<suite>.jsonl (EFSIM_PASSED_FILES). A suite
+//   that ends (failed, or stopped by the budget) at a tree still clean keeps those files' passes at their keys; a
+//   premerge at the same clean tree within PARTIAL_HOURS of a killed run takes the killed run's passes before it plans,
+//   and its table says "n files reused from the killed run".
 // Exit code 0 only when every precondition and step passed; 75 (done-line.ts PARTIAL) when the budget stopped it.
 
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { loadavg, tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -258,7 +267,7 @@ export const REUSED: ReadonlySet<string> = new Set(["test", "logs"]);
  */
 export type StepPlan =
   | { readonly step: Step; readonly done: Outcome }
-  | { readonly step: Step; readonly tree: string | undefined; readonly files: FileReuse | undefined; readonly named: readonly string[] };
+  | { readonly step: Step; readonly tree: string | undefined; readonly files: FileReuse | undefined; readonly named: readonly string[]; readonly killed?: number };
 
 type FileReuse = NonNullable<ReturnType<typeof fileReuse>>;
 
@@ -266,13 +275,61 @@ function planStep(step: Step, reuse: boolean): StepPlan {
   const tree = REUSED.has(step.name) ? cleanTree() : undefined;
   const kept = reuse ? findPass(passesFile(), step.name, tree) : undefined;
   if (kept) return { step, done: { step: step.name, ok: true, seconds: 0, note: `passed at this tree (${(tree as string).slice(0, 9)}) already, ${new Date(kept.at).toISOString().slice(0, 16)} in ${kept.worktree}: not run again (--no-reuse runs it)` } };
+  // A killed run's passes at this tree first (round 71: partialPasses), kept at their keys like any file's pass.
+  const killed = tree && reuse ? takePartial(tree, step.name) : 0;
   // The files whose inputs passed before (test-inputs.ts), left out; the others run by name.
   // (Worked out under --no-reuse too: its passes are kept for the next run.)
   const keyed = tree ? fileReuse(step.name as SuiteName) : undefined;
   const files = keyed && !reuse ? { ...keyed, todo: keyed.keys } : keyed;
-  if (files && reuse && !files.todo.length) return { step, done: { step: step.name, ok: true, seconds: 0, note: `every one of its ${files.all} files passed at its inputs already (scripts/test-inputs.ts keys, the latest ${files.latest}): not run again (--no-reuse runs them)` } };
+  const fromKilled = killed ? ` (${killed} of them from a killed run's passes at this tree)` : "";
+  if (files && reuse && !files.todo.length) return { step, done: { step: step.name, ok: true, seconds: 0, note: `every one of its ${files.all} files passed at its inputs already (scripts/test-inputs.ts keys, the latest ${files.latest})${fromKilled}: not run again (--no-reuse runs them)` } };
   const named = files && reuse && files.todo.length < files.all ? files.todo.map((k) => k.file) : [];
-  return { step, tree, files, named };
+  return { step, tree, files, named, ...(killed ? { killed } : {}) };
+}
+
+/** How long a killed run's file passes are taken by the next premerge at the same clean tree (partialPasses). */
+export const PARTIAL_HOURS = 6;
+
+/** Where a suite's run notes each file that passed (EFSIM_PASSED_FILES, scripts/vitest-progress.ts): per tree and suite. */
+export function partialFile(tree: string, step: string, root = ROOT): string {
+  return join(root, "scratch/premerge-partial", `${tree}-${step}.jsonl`);
+}
+
+/**
+ * The files a run noted as passed (the progress reporter's lines under EFSIM_PASSED_FILES, scripts/vitest-progress.ts),
+ * none when the note is older than PARTIAL_HOURS (`now`, ms) or unreadable.
+ */
+export function partialPasses(text: string, now: number, maxAgeMs = PARTIAL_HOURS * 3_600_000): Set<string> {
+  const out = new Set<string>();
+  for (const line of text.split("\n")) {
+    if (!line) continue;
+    try {
+      const p = JSON.parse(line) as { file?: string; at?: number };
+      if (typeof p.file === "string" && typeof p.at === "number" && now - p.at <= maxAgeMs) out.add(p.file);
+    } catch {
+      // a line cut by the kill
+    }
+  }
+  return out;
+}
+
+/**
+ * Keeps the file passes a suite's run noted at `tree` (partialFile) at each file's keys at HEAD (fileReuse's keys and
+ * narrow keys: the tree is HEAD's, clean), then removes the note; how many files it kept. A file not among the suite's
+ * keyed files is left out.
+ */
+export function takePartial(tree: string, step: string, root = ROOT, now = Date.now()): number {
+  const file = partialFile(tree, step, root);
+  if (!existsSync(file)) return 0;
+  try {
+    const passed = partialPasses(readFileSync(file, "utf8"), now);
+    const keyed = passed.size ? fileReuse(step as SuiteName, root) : undefined;
+    const taken = keyed ? keyed.keys.filter((k) => passed.has(k.file)) : [];
+    if (taken.length) recordFilePasses(testFilePassesFile(root), filePassRecords(taken, keyed?.narrow ?? new Map(), statSync(file).mtimeMs, basename(root)));
+    return taken.length;
+  } finally {
+    rmSync(file, { force: true });
+  }
 }
 
 /**
@@ -404,12 +461,16 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
   if (named.length) process.stdout.write(`premerge: ${step.name}: ${files ? files.all - named.length : 0} of ${files?.all ?? 0} files passed at their inputs already (scripts/test-inputs.ts; --no-reuse runs them): running the other ${named.length}\n`);
   let ok: boolean;
   let partial = false;
-  let note = named.length ? `${(files?.all ?? 0) - named.length} of ${files?.all ?? 0} files from earlier passes (same inputs), ${named.length} run` : "";
+  let note = named.length ? `${(files?.all ?? 0) - named.length} of ${files?.all ?? 0} files from earlier passes (same inputs${plan.killed ? `; ${plan.killed} reused from the killed run` : ""}), ${named.length} run` : "";
+  // Each passed file noted as it finishes (the progress reporter, under EFSIM_PASSED_FILES): a killed run's are the next one's.
+  const passedNotes = step.vitest && tree ? partialFile(tree, step.name) : undefined;
+  if (passedNotes) mkdirSync(dirname(passedNotes), { recursive: true });
+  const env = passedNotes ? { env: { ...process.env, EFSIM_PASSED_FILES: passedNotes } } : {};
   if (!step.vitest) {
     ok = (await run(step.command)) === 0;
   } else {
     const out = join(scratch, `${step.name}.json`);
-    ok = (await run(locked([...step.command, ...reporters(), "--reporter=json", `--outputFile.json=${out}`, ...named]))) === 0;
+    ok = (await run(locked([...step.command, ...reporters(), "--reporter=json", `--outputFile.json=${out}`, ...named]), env)) === 0;
     const row: StepRun = { step: step.name, files: named.length ? named.length : "all", ms: performance.now() - start, at: Date.now(), commit: headCommit(), ok };
     const timedOut = !ok && existsSync(out) ? timeoutOnlyFiles(JSON.parse(readFileSync(out, "utf8")) as VitestReport) : null;
     recordStepRun(timedOut ? { ...row, timeouts: timedOut.length } : row);
@@ -431,7 +492,7 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
         } else {
           process.stdout.write(`\npremerge: ${step.name}: only timeouts failed (${names.join(", ")}); re-running those files alone with a 300 s timeout (the same hold of the test lock)\n`);
           const rerun = performance.now();
-          ok = (await run(locked(["npx", "vitest", "run", ...(step.vitest.config ? ["--config", step.vitest.config] : []), ...reporters(), "--testTimeout=300000", ...names]))) === 0;
+          ok = (await run(locked(["npx", "vitest", "run", ...(step.vitest.config ? ["--config", step.vitest.config] : []), ...reporters(), "--testTimeout=300000", ...names]), env)) === 0;
           recordStepRun({ step: step.name, files: names.length, ms: performance.now() - rerun, at: Date.now(), commit: headCommit(), ok, rerun: true });
           const s = ((performance.now() - rerun) / 1000).toFixed(0);
           note = [note, ok ? `timeouts under load, passed on re-run (${s} s): ${names.join(", ")}` : `timed out, and failed again alone: ${names.join(", ")}`].filter(Boolean).join("; ");
@@ -445,7 +506,11 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
   if (ok && tree && cleanTree() === tree) {
     recordPass(passesFile(), { step: step.name, tree, at: Date.now(), worktree: basename(ROOT) });
     if (files) recordFilePasses(testFilePassesFile(), filePassRecords(files.todo, files.narrow, Date.now(), basename(ROOT)));
+  } else if (passedNotes && tree && cleanTree() === tree) {
+    // A failed or stopped suite: the files that passed are kept at their keys all the same (round 71).
+    takePartial(tree, step.name);
   }
+  if (passedNotes) rmSync(passedNotes, { force: true });
   return { step: step.name, ok, seconds, note, ...(partial ? { partial } : {}) };
 }
 
@@ -735,12 +800,26 @@ async function premerge(base: string, keepGoing: boolean, run: Runner, reuse: bo
   return 0;
 }
 
+/**
+ * Whether a run stops for main's code or snapshot commits the branch lacks (round 71, the round-70-unaided-views report
+ * point 2: a branch's final snapshots:update waited 40 minutes and ran 5 while main moved, and counted for nothing):
+ * `--stop-if-main-moved` on, `--no-stop-if-main-moved` off, else on in a linked worktree (a branch's runs) and off in
+ * the main checkout (the lead's runs on main). Read by premerge and snapshots:update; `argv` with both flags taken out.
+ */
+export function stopsForMain(argv: readonly string[], inWorktree = mainCheckoutOf(ROOT) !== null): { readonly stop: boolean; readonly argv: string[] } {
+  const on = argv.includes("--stop-if-main-moved");
+  const off = argv.includes("--no-stop-if-main-moved");
+  if (on && off) throw new Error("--stop-if-main-moved and --no-stop-if-main-moved: one or the other");
+  return { stop: on || (!off && inWorktree), argv: argv.filter((a) => a !== "--stop-if-main-moved" && a !== "--no-stop-if-main-moved") };
+}
+
 async function main(argv: string[]): Promise<number> {
   const start = performance.now();
   const keepGoing = argv.includes("--keep-going");
   const reuse = !argv.includes("--no-reuse");
-  const stopIfMainMoved = argv.includes("--stop-if-main-moved");
-  argv = argv.filter((a) => a !== "--stop-if-main-moved");
+  const stops = stopsForMain(argv);
+  const stopIfMainMoved = stops.stop;
+  argv = stops.argv;
   if (argv.includes("--preflight")) {
     const base = argv.find((a) => !a.startsWith("--")) ?? "main";
     const problems = preflight(base);
@@ -764,7 +843,7 @@ async function main(argv: string[]): Promise<number> {
   const positional = rest.filter((a) => !a.startsWith("--"));
   const unknown = rest.filter((a) => a.startsWith("--") && a !== "--keep-going" && a !== "--no-reuse");
   if (unknown.length || positional.length > 1) {
-    process.stderr.write("usage: node scripts/premerge.ts [base] [--keep-going] [--no-reuse] [--budget <min>] [--stop-if-main-moved] | --only step,step [--keep-going] [--no-reuse] [--budget <min>] | --preflight [base]\n");
+    process.stderr.write("usage: node scripts/premerge.ts [base] [--keep-going] [--no-reuse] [--budget <min>] [--stop-if-main-moved | --no-stop-if-main-moved] | --only step,step [--keep-going] [--no-reuse] [--budget <min>] | --preflight [base]\n");
     return 2;
   }
   const base = positional[0] ?? "main";

@@ -7,7 +7,10 @@
 // dispatcher: a change here decides ANSWER_FORMAT (scripts/measure-format.ts).
 //
 // The tree's packages are imported by path, so a commit from before this script existed can be measured too (any
-// commit with packages/logs, 2026-11-16 on).
+// commit with packages/logs, 2026-11-16 on). So this file and the job modules run against other commits' engines and
+// logs (--at, --base, identity's base; round 71, the round-70-guard-registries report point 3): a call to an engine or
+// logs export added after the oldest commit a measure may name feature-detects it (`typeof engine.x === "function"`)
+// and keeps the old path, as allAssumptions and readingProblem do below.
 
 import { join } from "node:path";
 import { parentPort, workerData } from "node:worker_threads";
