@@ -148,6 +148,23 @@ describe("lint:changed's typecheck", () => {
     expect(importersOf(["/r/b.ts"], Object.keys(files), (f) => files[f] as string)).toEqual(["/r/d.ts"]);
   });
 
+  // Round 71 (the round-70-unaided-views report point 4): a barrel's `export *` clash is a type error (TS2308) of the
+  // barrel, which the typecheck takes as a changed module's importer (tests/barrel-exports.test.ts names it at run time).
+  it("takes a changed module's barrel and reports its export * clash", () => {
+    const dir = mkdtempSync(join(ROOT, "scratch-lint-changed-"));
+    try {
+      writeFileSync(join(dir, "a.ts"), "export const words = 1;\n");
+      writeFileSync(join(dir, "b.ts"), "export const words = 2;\n");
+      writeFileSync(join(dir, "index.ts"), 'export * from "./a.ts";\nexport * from "./b.ts";\n');
+      const files = ["a.ts", "b.ts", "index.ts"].map((f) => join(dir, f));
+      expect(importersOf([join(dir, "b.ts")], files)).toEqual([join(dir, "index.ts")]);
+      const got = typeErrors([join(dir, "b.ts"), join(dir, "index.ts")]);
+      expect(got.text).toMatch(/TS2308.*already exported a member named 'words'/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("reports a type error vitest would strip", () => {
     const dir = mkdtempSync(join(ROOT, "scratch-lint-changed-"));
     try {
