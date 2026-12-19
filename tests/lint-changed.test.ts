@@ -3,8 +3,9 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, journalNote, logReachLine, namesTests, ownTest, planningReach, recordedFiles, typecheckTargets } from "../scripts/lint-changed.ts";
+import { budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, journalNote, logReachLine, namesTests, ownTest, planningReach, recordedFiles, registryRuns, typecheckTargets } from "../scripts/lint-changed.ts";
 import { missingJournal } from "../scripts/premerge.ts";
+import { registryChecks } from "../scripts/registry-checks.ts";
 import { namedTestsOf, textAt } from "../scripts/test-inputs.ts";
 import { importersOf, typeErrors } from "../scripts/typecheck-scratch.ts";
 
@@ -50,6 +51,19 @@ describe("lint:changed's log reach line", () => {
 
 // Round 64 (the round-62-views-kit-checks report point 1): a failed ESLint step sat at line 4, a dozen passing steps
 // after it, and the output's tail read the same on a pass and a fail.
+// Round 71 (the batch-6-mimino report point 1): Mimino's delayed triggers failed a kit-walking test only at premerge.
+describe("lint:changed's registry checks of a kit change", () => {
+  it("runs every kit-walking test on a kit file's change, the whole-file ones in one vitest run", () => {
+    const due = registryChecks(["packages/data/kits/operators/chr_0039_mimino.json"]);
+    expect(due.map((c) => c.test)).toEqual(expect.arrayContaining(["tests/kit-delayed-conditions.test.ts", "tests/kits.test.ts", "tests/kits-priority.test.ts", "tests/trigger-index.test.ts", "tests/skill-specification.test.ts", "tests/finisher-gate.test.ts", "tests/data-versions.test.ts", "tests/batch4-dive.test.ts", "tests/batch4-data.test.ts", "tests/timeline.test.ts", "tests/engine-assumptions.test.ts", "tests/kit-edit.test.ts"]));
+    const runs = registryRuns(due);
+    expect(runs.filter((r) => r.names === ".")).toHaveLength(1);
+    expect(runs[0]?.tests).toEqual(expect.arrayContaining(["tests/kit-delayed-conditions.test.ts", "tests/kits.test.ts", "tests/kit-edit.test.ts"]));
+    expect(runs.find((r) => r.tests[0] === "tests/timeline.test.ts")?.names).toBe("every operator's ultimate is an ultimate's specification");
+    expect(registryRuns([])).toEqual([]);
+  });
+});
+
 describe("lint:changed's closing lines", () => {
   it("ends with a line per failed step and the verdict", () => {
     expect(closingLines([])).toEqual(["EFSIM-DONE lint-changed pass"]);
