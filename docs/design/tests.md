@@ -621,11 +621,25 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   premerges and half-hour suites): a `with-lock --kind single` job of one
   thread expected under 10 minutes (its `--expect <min>`, else the median
   of its label's recorded runs; lockqueue.ts `singleLane`) runs as a short
-  job, in the side lane beside a long job; a first run with no record, a
-  longer one or one of several threads stays a single job. Short jobs
+  job, in the side lane beside a long job; a first run with no record or
+  a longer one stays a single job. Short jobs
   take turns in the side lane, so a batch of such jobs queued at once
   runs one after another there (`--expect 15` keeps them side by side in
-  the main lane). A queued measure whose code a
+  the main lane). Round 72 (the round-71-player-model report point 2 and
+  the round-71-rossi-combo-ultimate report point 1: a 6-min `gear
+  --rules` on 3 workers waited 63 min and five 2-min `efsim rules` runs
+  67 min each, in the main lane behind premerges): a job of several
+  threads goes there too (`with-lock --workers 3 --expect 3 …`; its
+  record read as a plain, single or short job), as a measure, a short
+  job of several workers, always has; beside a running single job only
+  while the cores cover both (lockqueue.ts coresCover). A plain job whose
+  record is under 10 min says that `--workers <n>` would send it there.
+  The rule was measured on the history before it was lived with:
+  `with-lock --history 72 --what-if` plays the last 72 h's arrivals and
+  run times through the queue's rules twice (lockqueue.ts
+  replayArrivals): the 12 plain or single runs under 10 min waited 460 →
+  90 min, premerges 488 → 454, test suites 433 → 427, short jobs 95 →
+  170 (the side lane's turns). A queued measure whose code a
   fix overtook keeps its place: `npm run measure -- --repoint [<pid>]`
   points it at a new snapshot of the tree before its run starts
   (refused after; the round-41-tangtang report point 1).

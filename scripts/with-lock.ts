@@ -56,7 +56,8 @@
 //                        under 10 min (its --expect, else the median of its recorded runs; lockqueue.ts singleLane) runs
 //                        as a short job in the side lane, beside a long job; a first run (no record) or a longer one
 //                        stays a single job. Several such jobs at once then take turns in the side lane: --expect 15
-//                        keeps a batch of them side by side in the main lane
+//                        keeps a batch of them side by side in the main lane. Round 72: one of several threads
+//                        (--workers n) too, as a measure always has (below)
 //        --expect <min>  the job's expected minutes: its ticket's estimate, over the median of its label's recorded runs
 //                        (round 66: Ticket.declared), and a single job's lane (above)
 //        --workers <n>   a job of n threads (a probe's --workers n, a search with workers): a single-threaded job that
@@ -64,7 +65,13 @@
 //                        42, the round-41-si-record report point 2: a `--workers 3` probe wrapped as a plain job held
 //                        the main lane alone, and three single jobs waited ~55 min behind it); implies --kind single
 //                        (n at most the slots: then it runs alone in the main lane, a short job beside it as beside a
-//                        long job). Declare the real count: a wrong one oversubscribes the CPU
+//                        long job). Declare the real count: a wrong one oversubscribes the CPU. Round 72 (the
+//                        round-71-player-model report point 2, the round-71-rossi-combo-ultimate report point 1: a
+//                        6-min `gear --rules` on 3 workers waited 63 min, 2-min `efsim rules` runs 67 min): expected
+//                        under 10 min (--expect, else its label's recorded runs as a plain, single or short job), it
+//                        runs as a short job in the side lane, beside a long job or a single job the cores cover it
+//                        beside: `with-lock --workers 3 --expect 3 npm run -s efsim -- rules …`. A plain job (no
+//                        --kind, no --workers) whose record is under 10 min stays in the main lane and says so
 //        --exclusive     a timing run (npm run bench): no short job runs beside it
 //        node scripts/with-lock.ts --status        the queue now: who holds the lock, who waits, for how long, estimates;
 //                                                  a holder past its expected time "overdue by m min", and each ticket
@@ -82,6 +89,11 @@
 //                                                  and what ran during the waits (round 29: from the run times)
 //        node scripts/with-lock.ts --history [h] --by-kind   also a table: each waiter kind's wait by the kind
 //                                                  running meanwhile (short behind premerge, …)
+//        node scripts/with-lock.ts --history [h] --what-if   also the round-72 lane rule played on the history's
+//                                                  arrivals (lockqueue.ts replayArrivals): each waiter kind's waits
+//                                                  as queued → with every plain or single job under 10 min a short
+//                                                  job (72 h at round 72: those 12 runs 460 → 90 min, premerges
+//                                                  488 → 454, test suites 433 → 427, short jobs 95 → 170)
 // Exit code: the command's.
 
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -90,7 +102,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { pinCopy, removeAtCommit, type PinnedCopy } from "./at-commit.ts";
-import { jobLabel, LOCK_KINDS, singleLane, type LockKind } from "./lockqueue.ts";
+import { jobLabel, LOCK_KINDS, singleLane, type LockKind, type Past } from "./lockqueue.ts";
 import { historyStatus, liveTickets, lockHistory, queueDir, queueEstimate, queueStatus, runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
@@ -375,6 +387,18 @@ export function redundantLines(tickets: readonly { readonly worktree: string; re
   return out;
 }
 
+/**
+ * A plain job's line when its estimate (--expect, else its label's recorded runs) is under SIDE_SINGLE_MS (round 72,
+ * the round-71-rossi-combo-ultimate report point 1: five 2-min `efsim rules` runs queued as plain jobs waited 67 min
+ * each behind premerges): a plain job's threads are unknown, so it stays in the main lane; `--workers <n>` declares
+ * them and sends it to the side lane (singleLane). Null when no estimate is under it.
+ */
+export function plainJobHint(history: readonly Past[], label: string, declared?: number): string | null {
+  const lane = singleLane(history, label, undefined, declared);
+  if (lane.kind !== "short" || lane.expected === undefined) return null;
+  return `with-lock: a plain job expected ~${Math.max(1, Math.round(lane.expected / 60_000))} min (${declared !== undefined ? "--expect" : `${label}'s recorded runs`}) waits in the main lane behind premerges; \`--workers <n>\` (its threads: 3 for efsim rules, gear --rules and search's default workers) would queue it as a short job in the side lane`;
+}
+
 async function main(argv: string[]): Promise<number> {
   if (argv[0] === "--status") {
     process.stdout.write(queueStatus() + "\n");
@@ -386,10 +410,10 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (argv[0] === "--history") {
-    const rest = argv.slice(1).filter((a) => a !== "--by-kind");
+    const rest = argv.slice(1).filter((a) => a !== "--by-kind" && a !== "--what-if");
     const hours = rest[0] === undefined ? 24 : Number(rest[0]);
     if (!(hours > 0)) throw new Error("--history takes a number of hours");
-    process.stdout.write(historyStatus(hours, Date.now(), { byKind: argv.includes("--by-kind") }) + "\n");
+    process.stdout.write(historyStatus(hours, Date.now(), { byKind: argv.includes("--by-kind"), whatIf: argv.includes("--what-if") }) + "\n");
     return 0;
   }
   const { kind, workers, batch, exclusive, name, at, patches, sets, keep, expect } = parseOptions(argv);
@@ -400,14 +424,17 @@ async function main(argv: string[]): Promise<number> {
   if (workers !== undefined && kind !== undefined && kind !== "single") throw new Error(`--workers declares a single-threaded job's threads: not with --kind ${kind}`);
   if (workers !== undefined && exclusive) throw new Error("--workers runs beside other single-threaded jobs: not with --exclusive");
   let lockKind: LockKind = kind ?? (workers !== undefined ? "single" : "job");
-  // Round 62 (the backlog-after-round-60 point 3): a single-threaded job of one thread expected under 10 min runs in
-  // the side lane as a short job (lockqueue.ts singleLane).
+  // Round 62 (the backlog-after-round-60 point 3): a single-threaded job expected under 10 min runs in the side lane as
+  // a short job (lockqueue.ts singleLane); since round 72 one of several threads (--workers n) too.
   let expected = expect;
   if (lockKind === "single" && !exclusive) {
     const lane = singleLane(lockHistory(), jobLabel(argv), workers, expect);
-    process.stderr.write(`with-lock: --kind single: ${lane.why}\n`);
+    process.stderr.write(`with-lock: --${kind === "single" ? "kind single" : `workers ${workers}`}: ${lane.why}\n`);
     lockKind = lane.kind;
     expected = lane.expected;
+  } else if (kind === undefined && !exclusive) {
+    const hint = plainJobHint(lockHistory(), jobLabel(argv), expect);
+    if (hint) process.stderr.write(hint + "\n");
   }
   const warning = batch ? "" : batchWarning(argv);
   if (warning) process.stderr.write(warning + "\n");
@@ -443,7 +470,7 @@ async function main(argv: string[]): Promise<number> {
   }
   const start = performance.now();
   const before = load();
-  const status = await runLockedAsync(argv, { kind: lockKind, who: `with-lock ${name}`, cwd: copy?.dir ?? process.cwd(), exclusive, done: name, doneTo: "stderr", ...(workers !== undefined && lockKind === "single" ? { workers } : {}), ...(expected !== undefined ? { expected, declared: expect !== undefined } : {}) });
+  const status = await runLockedAsync(argv, { kind: lockKind, who: `with-lock ${name}`, cwd: copy?.dir ?? process.cwd(), exclusive, done: name, doneTo: "stderr", ...(workers !== undefined && (lockKind === "single" || lockKind === "short") ? { workers } : {}), ...(expected !== undefined ? { expected, declared: expect !== undefined } : {}) });
   process.stderr.write(`with-lock: ${argv.join(" ")}: exit ${status} after ${((performance.now() - start) / 1000).toFixed(0)} s (load ${before} → ${load()})\n`);
   process.stderr.write(`EFSIM-DONE ${name} exit ${status}\n`);
   return status;
