@@ -79,7 +79,9 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   docs/design/assumptions.md (no cache rebuild, no team-ab for its
   prose). Every reader takes the run's readings through `readingOf`
   (`@efsim/engine`), never a default of its own
-  (tests/assumption-readers.test.ts). A simulation reading the log
+  (tests/assumption-readers.test.ts), and checks a given `id=reading`
+  with assumptions.ts `readingProblem`, never a check of its own (round
+  70: five copies, a numeric reading reaching only some). A simulation reading the log
   check reads on its own path names those functions
   (EngineAssumption.checkReaders; `efsim assumptions --readers` lists
   every site); a reading only a simulation reads is `simulationOnly:
@@ -387,12 +389,15 @@ own test file (tests/<base>.test.ts) beside that budget, the rest named
 branch, its uncommitted changes included, reaches the pending logs'
 check (round 68), the source-scan registry's text match on each changed test
 file, a note when the branch changes code and adds no journal entry,
-`smoke --examples` for a changed kit file, the
+`smoke --examples` for a changed kit file or a change to the engine's
+timing rules (timeline/, assumptions.ts; round 70), the
 source-scan tests by the folders they scan (registry-checks.ts
 REGISTRY_CHECKS, or a `// scans: <tree>/` line among the test file's
 header comments, registry-checks.ts headerScans, round 68: a new test
 that scans a packages/ or scripts/ folder registers one way,
-tests/test-inputs.test.ts fails otherwise; premerge's reuse reads both),
+tests/test-inputs.test.ts fails otherwise; premerge's reuse reads both;
+a file with a header is judged by it alone, and `// scans: none`
+declares one that lists folders and reads no tree, round 70),
 and the
 assumption registries' tests when a registry changed
 (tests/engine-assumptions.test.ts for a kit file,
@@ -1114,7 +1119,9 @@ another operator has it too, it's shared.
 After a batch's kits are in, repeat the pattern review in
 [docs/kit-abstractions.md](docs/kit-abstractions.md#repeating-the-review)
 (`efsim kit-census`; its last section names a kit buff only disabled
-create actions make).
+create actions make; its "Kit timers by clock" names each operator's
+timers on the world's, its own and the enemy's clock: a clock or hold
+test picks its kit there and asserts the hold changed something).
 
 A kit change to an energy gain or an energy block runs `zmdlogs
 resources` on its operator's logs before and after (round 43: Arcane's
@@ -1176,6 +1183,9 @@ window and lock are never read.
 castData.startCdFrame is SkillTiming.startCdFrame: a cooldown starts
 that many frames after its cast (resources.ts castCooldowns, round 45);
 a cooldown lead reads `zmdlogs cooldowns`, whose `set` includes it. A
+ChangeSkillAction's own timer (its owner, duration, lifeTimeType and the
+buff whose end finishes it) is `efsim kit`'s "swapped in by" line under
+the skill it swaps in (buffData.ts skillChanges; round 70). A
 ChangeSkillAction with `inheritOriginSkillCdProgress` one way (the
 swapped-in skill takes the plain one's progress, the swap back none) is
 a `cooldownGroup` whose swapped-in member is `cooldownGroupSets: false`
@@ -1383,8 +1393,12 @@ complex to verify"):
   with the Write tool, then `git commit -F scratch/msg.txt -- <paths>`
   (a new file `git add`ed first; the guard refuses a commit by pathspec
   of a path git doesn't know, or of TypeScript `npm run lint:changed`
-  didn't pass at those contents, scratch/lint-changed.json; `--no-verify`
-  overrides)
+  didn't pass at those contents, scratch/lint-changed.json, a file
+  restored to the merge base's text counted as passed; `--no-verify`
+  overrides; and a message file holding the last commit's message after
+  git's cleanup, the subject of one of the branch's last ten commits, or
+  written before HEAD was committed: a Write refused in the same batch,
+  round 70; `--amend` passes)
   (one function's hunks of a file alone: `node scripts/commit-hunks.ts
   <file> --function <name> -F scratch/msg.txt`, `--with-imports`: the
   import hunks the function's hunks need: it applies the hunks by
