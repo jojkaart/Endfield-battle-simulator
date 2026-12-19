@@ -26,9 +26,11 @@ function keptFromProblem(values: { readonly "kept-from"?: string | undefined; re
 export default subcommand({
   name: "decisions",
   replaying: true,
-  usage: `  efsim zmdlogs decisions <fixture…|--all> --assume <id>=<reading>  The replay's decisions (SKIP, TAILCUT, FAILED,
-                                          MISSED, INFER, MADE, PATH, JUMPDROP, BOTHPATHS, BATCH, OPENER, FORCED, INSIDE, COOLDOWN (a cast before
-                                          the replay's own cooldown had it ready), CUTS, as replay prints
+  usage: `  efsim zmdlogs decisions <fixture…|--all> --assume <id>=<reading>  The replay's decisions (FORCED (a logged cast
+                                          its kit makes unavailable at its frame, made against the kit: a kit gate's
+                                          first check, --kind FORCED), COOLDOWN (a cast before the replay's own
+                                          cooldown had it ready), SKIP, TAILCUT, FAILED, MISSED, INFER, MADE, PATH,
+                                          JUMPDROP, BOTHPATHS, BATCH, OPENER, INSIDE, CUTS, as replay prints
                                           them) that differ between the default readings (-) and the given one (+), per log,
                                           then a count per kind: a replay rule's false positives before a measure
                                           (two replays per log, seconds each); without --assume every decision;

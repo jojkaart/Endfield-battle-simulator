@@ -23,6 +23,7 @@ import {
 import type { LogBuffReplay } from "./logcheck.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
+import type { CastChoice, LoggedCast } from "./logcasts.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { fixtureRevivals, fixtureStageSp, fixtureStartEnergy } from "./stage.ts";
 import { loggedEnemyHp, withCastBeforeLog } from "./replayrun.ts";
@@ -71,6 +72,34 @@ export interface UnaidedPress {
   readonly openerClass?: UnaidedOpenerClass;
   /** With a `check-event` opener: the operator whose event it was (WindowOpener.operator), where the engine recorded one. */
   readonly openerBy?: string;
+  /**
+   * The rule by which the log check's placement chose its skill among the operator's skills sharing its logged key
+   * (LoggedCast.chosen: anchor, alike, window, restart, first, late), where several share it (round 70, the
+   * round-69-cast-locks report point 3: Zhuang Fangyi's attack4 shares attack2's key, 39 lock roots 3 frames after
+   * her attack3, the placement's choice and not the engine's error). Its skill is then the placement's, not the log's.
+   */
+  readonly placedBy?: CastChoice["rule"];
+  /** The press's logged key is shared by several of its operator's skills (LoggedCast.chosen's candidates): `placedBy` chose. */
+  readonly sharedKey?: true;
+  /**
+   * The placement opened it while the operator's running cast of its key still had landings to come, which its first
+   * landing didn't join (LoggedCast.notJoined): perhaps one logged cast split in two (round 69: Arcane's 16-hit
+   * attack4 as two casts in eight fights).
+   */
+  readonly split?: true;
+}
+
+/** A press's placement marks (UnaidedPress placedBy, sharedKey, split) from the log check's cast it was made from. */
+export function placementMarks(cast: Pick<LoggedCast, "chosen" | "notJoined">): Pick<UnaidedPress, "placedBy" | "sharedKey" | "split"> {
+  return { ...(cast.chosen ? { placedBy: cast.chosen.rule, sharedKey: true as const } : {}), ...(cast.notJoined ? { split: true as const } : {}) };
+}
+
+/**
+ * A press's placement in words, where the placement chose or split it (UnaidedPress placedBy, sharedKey, split): what
+ * `--presses` and `--locks` print beside it; empty otherwise.
+ */
+export function pressPlacementWords(p: Pick<UnaidedPress, "placedBy" | "sharedKey" | "split">): string {
+  return [p.sharedKey ? `placement: a shared key, chosen by ${p.placedBy ?? "?"}` : "", p.split ? "placement: opened beside its key's running cast" : ""].filter(Boolean).join("; ");
 }
 
 /**
@@ -150,18 +179,19 @@ export interface UnaidedRun {
    * simulation's other gaps.
    */
   readonly forcedTeammates?: Readonly<Record<string, UnaidedTeammates>>;
+  /**
+   * Per operator and skill, its own attacks while not controlled (UnaidedRun.teammates by skill): the log's (the replay's
+   * teammate casts, as made) and the simulation's (round 70, the round-69-census report point 3: seven of abfd's logged
+   * teammate casts were Yvonne's ult_attack3_2, an enhanced attack no teammate model casts, behind a count).
+   */
+  readonly teammateSkills?: Readonly<Record<string, Readonly<Record<string, UnaidedTeammates>>>>;
   /** With `landings`: the simulation's landings over the log's length (a view's detail; never in a kept record). */
   readonly landings?: readonly LandedHit[];
   /** With `landings`: the simulation's status events over the log's length (TimelineState.reactions; round 69, a probe's detail). */
   readonly reactions?: TimelineState["reactions"];
   /** With `watch`: the watched operator's combo windows in the simulation (a view's detail; never in a kept record). */
   readonly windows?: UnaidedWindows;
-  /**
-   * With `stacks` ("owner:stack", round 69): each started press's index in `presses` and those kit stacks' values at
-   * its start (null: unset), then the fight's end (press -1): the simulation's side of `zmdlogs stack` (a probe's
-   * detail, scripts/probes/kits/unaided-stack.ts; never in a kept record).
-   */
-  readonly stackAt?: readonly { readonly press: number; readonly frame: number; readonly values: Readonly<Record<string, number | null>> }[];
+
   /** With `watchTriggers` (round 69): the watched kit triggers' firings and refusals in the simulation (TimelineScenario.watchTriggers). */
   readonly firings?: TimelineState["triggerFirings"];
   readonly refusals?: TimelineState["triggerRefusals"];
@@ -536,9 +566,12 @@ function held(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number
 
 /**
  * A fight's unaided simulation: the presses the log check's replay made (`replay`, else replayed here), played as
- * above, and the damage of both sides over the log's length.
+ * above, and the damage of both sides over the log's length. `atPress` (round 70, the round-69-fire-chains report point
+ * 1): called with the simulation's state at each started press's start, before its cast (and the press's index in
+ * `presses`), for a view's question about the simulation's state there (unaidedstate.ts: a kit stack, a kit buff),
+ * with no record of its own here.
  */
-export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly landings?: boolean; readonly keepInputs?: boolean; readonly topUp?: boolean; readonly holds?: UnaidedHolds; readonly watch?: string; readonly stacks?: readonly string[]; readonly watchTriggers?: readonly string[] } = {}): UnaidedRun {
+export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly landings?: boolean; readonly keepInputs?: boolean; readonly topUp?: boolean; readonly holds?: UnaidedHolds; readonly watch?: string; readonly watchTriggers?: readonly string[]; readonly atPress?: (state: TimelineState, press: number) => void } = {}): UnaidedRun {
   data = fixtureData(data, fx);
   const replay = opts.replay ?? logBuffReplay(data, fx, opts.assume ? { assume: opts.assume } : {});
   const made = replay.replay.made;
@@ -548,12 +581,6 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   // `keepInputs`: each landing keeps its damage inputs (TimelineScenario.keepInputs), for a census that computes a
   // landing again with another side's modifiers (scripts/probes/unaided/modifier-census.ts; round 69 D).
   const scenario: TimelineScenario = { ...unaidedScenario(data, fx, firstBasic?.cast.operator, opts.assume), ...(clockHolds.length ? { clockHolds } : {}), ...(opts.watchTriggers?.length ? { watchTriggers: opts.watchTriggers } : {}), ...(opts.keepInputs ? { keepInputs: true } : {}) };
-  // `stacks` (round 69): the kit stacks' values at each started press (UnaidedRun.stackAt).
-  const stackAt: { press: number; frame: number; values: Record<string, number | null> }[] = [];
-  const stackValues = (st: TimelineState) => Object.fromEntries((opts.stacks ?? []).map((spec) => {
-    const [owner, name] = spec.split(":") as [string, string];
-    return [spec, st.stacks[owner]?.[name] ?? null];
-  }));
   const ctx = createContext(data, scenario);
   const heldFrames = { pause: 0, hidden: 0 };
   for (const h of holds) heldFrames[h.kind] += h.frames;
@@ -659,7 +686,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     const own = best.start === null ? best.own : Math.max(0, best.start - first.base);
     const why = own > 0 && best.start !== null && !best.gate ? first.j : best;
     const opener = p.kind === "combo" && (why.gate === "window" || why.gate === "queue") && (best.start === null || own > 0) ? replayOpener(ctx, replay, p) : undefined;
-    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(opener ? { opener: opener.words, openerClass: opener.cls, ...(opener.by !== undefined ? { openerBy: opener.by } : {}) } : {}) });
+    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...placementMarks((made[p.index] as (typeof made)[number]).cast), ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(opener ? { opener: opener.words, openerClass: opener.cls, ...(opener.by !== undefined ? { openerBy: opener.by } : {}) } : {}) });
     if (watchKeys && p.operator === opts.watch && opener) {
       // The window the simulation's state showed where the press was first judged (what its gate saw).
       const at = advance(ctx, first.j.pre, Math.max(first.j.pre.frame, first.base));
@@ -669,7 +696,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     }
     if (best.start === null || best.start > end) continue;
     const at = advance(ctx, best.pre, best.start);
-    if (opts.stacks?.length) stackAt.push({ press: presses.length - 1, frame: best.start, values: stackValues(at) });
+    opts.atPress?.(at, presses.length - 1);
     state = applyNow(ctx, at, { operator: p.operator, skill: best.as ?? p.skillId });
     observe(state);
   }
@@ -695,19 +722,25 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   // Teammates' own basic attacks: the engine's (casts marked teammate) against the log's (the replay's teammate casts
   // and the logged hits they were placed from).
   const teammates: Record<string, UnaidedTeammates> = {};
+  const teammateSkills: Record<string, Record<string, UnaidedTeammates>> = {};
+  const count = (simCasts: ReadonlySet<number>, logCasts: readonly (typeof made)[number][]): UnaidedTeammates => {
+    const refs = new Set(logCasts.flatMap((m) => m.cast.landings.map((l) => l.ref)));
+    return {
+      simulated: { casts: simCasts.size, damage: landedTotal(landed.filter((h) => h.cast !== undefined && simCasts.has(h.cast))) },
+      logged: { casts: logCasts.length, damage: fx.hits.reduce((a, h, i) => a + (refs.has(String(i)) ? (h.uncapped ?? h.value) : 0), 0) },
+    };
+  };
   for (const op of team) {
     const own = new Set(final.casts.flatMap((c, i) => (c.operator === op && c.teammate ? [i] : [])));
     const logCasts = made.filter((m) => m.cast.operator === op && m.cast.teammate);
-    const refs = new Set(logCasts.flatMap((m) => m.cast.landings.map((l) => l.ref)));
-    teammates[op] = {
-      simulated: { casts: own.size, damage: landedTotal(landed.filter((h) => h.cast !== undefined && own.has(h.cast))) },
-      logged: { casts: logCasts.length, damage: fx.hits.reduce((a, h, i) => a + (refs.has(String(i)) ? (h.uncapped ?? h.value) : 0), 0) },
-    };
+    teammates[op] = count(own, logCasts);
+    const skills = [...new Set([...logCasts.map((m) => m.skillId), ...[...own].map((i) => (final.casts[i] as (typeof final.casts)[number]).skill)])].sort();
+    if (skills.length) teammateSkills[op] = Object.fromEntries(skills.map((s) => [s, count(new Set([...own].filter((i) => final.casts[i]?.skill === s)), logCasts.filter((m) => m.skillId === s))]));
   }
   return {
-    log: short, team, ...(holds.length ? { holds: heldFrames } : {}), several: !!fx.severalTargets, durationFrames: end, presses, notPressed, teammates, ...(opts.landings ? { landings: landed, reactions: final.reactions.filter((r) => r.frame <= end) } : {}),
+    log: short, team, ...(holds.length ? { holds: heldFrames } : {}), several: !!fx.severalTargets, durationFrames: end, presses, notPressed, teammates, ...(Object.keys(teammateSkills).length ? { teammateSkills } : {}), ...(opts.landings ? { landings: landed, reactions: final.reactions.filter((r) => r.frame <= end) } : {}),
     ...(opts.watch !== undefined ? { windows: { operator: opts.watch, openings: openings.sort((a, b) => a.frame - b.frame || a.key.localeCompare(b.key)), combos: watched.map((w) => ({ ...w, chain: openerChain(presses, w.press) })) } } : {}),
-    ...(opts.stacks?.length ? { stackAt: [...stackAt, { press: -1, frame: final.frame, values: stackValues(final) }] } : {}),
+
     ...(opts.watchTriggers?.length ? { firings: final.triggerFirings ?? [], refusals: final.triggerRefusals ?? [] } : {}),
     simulated: { total: total(simulated), perOperator: simulated, perKind: simKinds },
     logged: { total: total(logged), perOperator: logged, perKind: logKinds },
@@ -901,10 +934,13 @@ export function unaidedFightLines(data: GameData, r: UnaidedRun, opts: { readonl
     if (openers.size) out.push(`      combos a window or the queue held or dropped, by what opened the check's window: ${openerCountWords(openers)}`);
     const [t, f] = [r.teammates?.[op], r.forcedTeammates?.[op]];
     if (t && (t.simulated.casts || t.logged.casts || hasSteps(f))) out.push(`      own attacks while not controlled: ${t.simulated.casts} chain steps (${Math.round(t.simulated.damage)} damage) simulated against ${t.logged.casts} (${Math.round(t.logged.damage)}) logged${forcedWords(f, true)}`);
+    const bySkill = teammateSkillWords(r.teammateSkills?.[op]);
+    if (bySkill) out.push(`      ${bySkill}`);
     if (!opts.presses) continue;
     for (const p of mine) {
       if (!p.own && p.start !== null && !p.as && p.short === undefined) continue;
-      out.push(`      ${sec(p.logged)} → ${p.start === null ? "dropped" : `${sec(p.start)} s`} ${p.skillId}${p.as ? ` as ${p.as}` : ""}${p.own ? ` held ${sec(p.own)} s` : ""}${p.short !== undefined ? ` topped up ${p.short.toFixed(1)}` : ""} by ${p.gate ?? "?"}${p.fillers ? ` (${p.fillers} attack presses before it)` : ""}${p.opener ? ` [the check's window: ${p.openerClass === "check-event" ? `${p.opener} (check-event)` : p.opener}]` : ""}: ${p.dropped && p.start === null ? `${p.dropped}; ` : ""}${p.words ?? ""}`);
+      const placed = pressPlacementWords(p);
+      out.push(`      ${sec(p.logged)} → ${p.start === null ? "dropped" : `${sec(p.start)} s`} ${p.skillId}${p.as ? ` as ${p.as}` : ""}${p.own ? ` held ${sec(p.own)} s` : ""}${p.short !== undefined ? ` topped up ${p.short.toFixed(1)}` : ""} by ${p.gate ?? "?"}${p.fillers ? ` (${p.fillers} attack presses before it)` : ""}${p.opener ? ` [the check's window: ${p.openerClass === "check-event" ? `${p.opener} (check-event)` : p.opener}]` : ""}${placed ? ` [${placed}]` : ""}: ${p.dropped && p.start === null ? `${p.dropped}; ` : ""}${p.words ?? ""}`);
     }
   }
   return out;
@@ -1002,8 +1038,32 @@ export function unaidedOperatorLines(data: GameData, runs: readonly UnaidedRun[]
     if (openers.size) out.push(`      combos a window or the queue held or dropped, by what opened the check's window: ${openerCountWords(openers)}`);
     const t = row.teammates;
     if (t.simulated.casts || t.logged.casts || hasSteps(row.forced)) out.push(`      own attacks while not controlled: ${t.simulated.casts} chain steps (${Math.round(t.simulated.damage)} damage) simulated against ${t.logged.casts} (${Math.round(t.logged.damage)}) logged${forcedWords(row.forced, true)}`);
+    const bySkill = teammateSkillWords(sumTeammateSkills(one.map((r) => r.teammateSkills?.[row.operator])));
+    if (bySkill) out.push(`      ${bySkill}`);
   }
   return out;
+}
+
+/** Per skill, teammate counts summed over fights (UnaidedRun.teammateSkills of one operator; a fight without it adds nothing). */
+export function sumTeammateSkills(xs: readonly (Readonly<Record<string, UnaidedTeammates>> | undefined)[]): Record<string, UnaidedTeammates> {
+  const out: Record<string, UnaidedTeammates> = {};
+  for (const x of xs) for (const [s, t] of Object.entries(x ?? {})) out[s] = sumTeammates([out[s] ?? { simulated: { casts: 0, damage: 0 }, logged: { casts: 0, damage: 0 } }, t]);
+  return out;
+}
+
+/**
+ * An operator's logged teammate casts by skill in words (UnaidedRun.teammateSkills): the `top` (3) by logged damage,
+ * each with its casts and damage and the simulation's count of the same skill, `never as a teammate` where the
+ * simulation cast it none (a skill the teammate model doesn't cast: an enhanced attack, a cast that takes control), such
+ * a skill listed past the top too; empty where the log has none.
+ */
+export function teammateSkillWords(skills: Readonly<Record<string, UnaidedTeammates>> | undefined, top = 3): string {
+  const logged = Object.entries(skills ?? {}).filter(([, t]) => t.logged.casts > 0).sort((a, b) => b[1].logged.damage - a[1].logged.damage || a[0].localeCompare(b[0]));
+  if (!logged.length) return "";
+  const shown = logged.filter(([, t], i) => i < top || !t.simulated.casts);
+  const words = shown.map(([s, t]) => `${s.replace(/^chr_\d+_[a-z]+_/, "")} ×${t.logged.casts} (${Math.round(t.logged.damage)}; ${t.simulated.casts ? `simulated ×${t.simulated.casts}, ${Math.round(t.simulated.damage)}` : "never as a teammate"})`);
+  const never = logged.filter(([, t]) => !t.simulated.casts).length;
+  return `logged teammate casts by skill: ${words.join(", ")}${logged.length > shown.length ? `, ${logged.length - shown.length} more skill(s)` : ""}${never ? ` [${never} skill(s) the simulation never cast as a teammate]` : ""}`;
 }
 
 /** Teammate counts summed (UnaidedTeammates). */

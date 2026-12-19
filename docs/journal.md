@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 372 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 373 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -49,6 +49,48 @@ it names the smoke command instead.
 **Problems:** the first try of this agent was lost; the restart redid every point from f8b1f3b. Nothing here
 changes what the replay, the check or the unaided run computes: the scoreboard and the unaided error (−16.5% on
 the two-log checks, unchanged at both sides) stay as they were.
+
+## 2026-12-18: Round 70 A: the unaided view's per-press questions
+
+Goal: friction round 70, agent A (base f8b1f3b; a restart of the first try, lost with a container
+change). Round 69's agents each wrote a scratch script per question over the unaided run; make them
+views of `zmdlogs unaided`, reading measure's kept runs where they can.
+
+Done:
+- `--locks [--top n]`, `--chain-pairs [--through-skill] [--list]`, `--against <ref>`
+  (packages/logs/src/unaidedlocks.ts; the round-69-cast-locks report point 2). On the same runs
+  `--locks` gives lock-roots.ts's counts (2002 holds, 1108 s; 778 roots, 326 s at f8b1f3b);
+  scripts/probes/timing/lock-roots.ts is a thin caller now (its `--jsonl` input, and its round-69
+  numbers are cited in CLAUDE.md, open-problems and timing.ts).
+- UnaidedPress `placedBy`, `sharedKey`, `split` (LoggedCast.chosen and notJoined; the report's point
+  3): at d4e436ed7 200 of the 778 lock roots (81 s of 326 s) are on such a press, Zhuang Fangyi's
+  attack3 → attack4 (39 roots, 28 s) and Arcane's split attack4 (9, 25 s) among them, now a kind of
+  their own. A shared key's `window` choice is most of them (129 roots, 44 s): not all of those are
+  the placement's error, so the lines say "perhaps".
+- `--stack <owner:stack>` / `--kit-buff <owner:id>` [--diff] and `--trigger <owner:trigger>`
+  (packages/logs/src/unaidedstate.ts; the round-69-fire-chains report points 1 and 2). The check's
+  side is BuffReplay.stateAt the frame before the logged press (one replay for both questions);
+  the simulation's comes through a new unaidedRun `atPress` callback, which replaces round 69's
+  `stacks` / UnaidedRun.stackAt: a new state question needs no record field in unaided.ts.
+  012a's Melting Flame gives the round-69 probe's 13 DIFF rows. Trigger firings pair within 1 s,
+  then on the same event within 5 s (a lock-held press drifts: 40d9's absorb was 1.4 s late); an
+  unpaired one is classed by the other side's refusal near it, `by` refusals left out (another
+  operator's event the trigger never takes). scripts/probes/kits/unaided-stack.ts is a thin caller,
+  kept for its `--consumer` and `--element`.
+- UnaidedRun.teammateSkills and the "logged teammate casts by skill" line (the round-69-census
+  report point 3).
+- FORCED first in `zmdlogs decisions`' usage, and question rows in docs/design/data.md (the
+  round-69-fire-chains report point 5, and one per new option, so `zmdlogs which` finds them).
+
+Checks: `npm run measure -- --base f8b1f3b --unaided`: no log's verdicts moved; the unaided mean
+−22.3% → −22.3% (mean |·| 24.3%), every fight and operator the same (`--against`). CLAUDE.md's
+unaided paragraph: docs/for-the-lead/round-70-a.md.
+
+Problems: the main checkout's bash guard parses a view's options with main's code, so a foreground
+`zmdlogs unaided --all --kept-from <ref> --locks` (no lock needed) was refused as locking until the
+merge; run in the background meanwhile. resourcesview.ts already exported a `placementWords`: the
+barrel's `export *` silently dropped mine (a TypeError at run time, no type error); renamed
+pressPlacementWords.
 
 ## 2026-12-18: Round 70 E: guard, lint-changed, registries, readings, kit tools
 
@@ -398,43 +440,3 @@ filled what round 66's P had written by hand.
 Checks: main was still at 5c53130; `premerge --preflight` found nothing
 to fix; the final `npm run snapshots:update` changed no file ("current":
 every snapshot suite's inputs as at A's last run, its files that run's).
-
-## 2026-12-09: Round 68 A: the unaided simulation and its log rules
-
-Goal (friction round 68, agent A, base 72f4768): the unaided simulation's own copies of the log replay's rules
-and its views (the round-67-combo-windows report points 1–4, the round-67-world-hold report point 1, the
-round-67-teammates report point 2).
-
-What was done:
-
-- One pre-fight press, forced window and enemy-only opener for both paths: replayrun.ts `withCastBeforeLog` is
-  exported (taking BuffReplay.beforeLog's {operator, skillId, start}) and unaidedRun calls it where it had pressed at
-  frame 0; engine drivers.ts `forceComboWindow` (replayCast's next frame, unaided.ts COMBO_WINDOW_FRAMES,
-  teammatesteps.ts's forced press) and model.ts `enemyOnlyOpener` beside windowCombos (B's package, one function
-  each, committed alone). The unaided simulation (`zmdlogs unaided --all --json`, 94 one-target fights): −24.23% →
-  −23.84% mean, mean |·| 25.98% → 25.59%, 13 fights moved (1d91 −49.7 → −45.2%, e30b −6.2 → −2.3%), combos held
-  or dropped by a window or the queue 652 → 657, Liino's mean +9.3 → +8.0%. identity against 72f4768: the same.
-- One source of a fixture's clock holds: replaysteps.ts `logClockHolds` (pauses, hidden holds, the breaks' holds
-  placed before their ms, each {kind, frame, frames, clocks}), which replaySteps and unaided.ts unaidedHolds read;
-  tests/log-clock-holds.test.ts also keeps `fx.pauses` read nowhere else (a registered source scan). Its shape is the one
-  round 68 B's TimelineScenario `clockHolds` takes. identity: the same. Once B's field was on main, unaidedRun hands
-  them to the engine (unaided.ts unaidedClockHolds: a pause `all`, a hidden hold `world`, whole frames from frame 1)
-  and its own stepping (stepTo) went: the unaided run under the default holds is the same, −23.84% mean, mean |·|
-  25.59%, no fight moved. tests/clock-holds.test.ts is B's (the engine field); this round's scan was renamed
-  tests/log-clock-holds.test.ts at the merge.
-- UnaidedPress.openerClass (check-event, forced, ahead, none) and openerBy; the per-fight, per-operator and
-  all-operators lines count by class.
-- `zmdlogs unaided <fixture> --windows <op>` (unaidedRun `watch`): the operator's window openings as the run's states
-  showed them, and per held combo the check's window, the simulation's, and the check's opener followed back press by
-  press (openerChain). 1d91 Liino 45.47 s: Ardelia's combo dropped by the queue behind Typhoeus's icon.
-- `zmdlogs unaided` prints the forced run's teammate count (teammatesteps.ts, the same replay) beside its own
-  teammate line (UnaidedRun.forcedTeammates).
-- `--operator` takes a comma list in every zmdlogs view (zmdlogs.ts operatorsOf).
-
-Decisions: the simulation's window history comes from its states, not from window events, which the engine records
-only in a replayed fight (TimelineContext.replayed also turns off the icon queue): a refresh overwritten before the
-next press isn't seen; an engine flag recording them in a simulation is B's package and goes to the backlog.
-teammatesteps.ts's forced run still makes no pre-fight press (adding it would move round 67 B's fitted teammate
-count): left as it was, for the backlog.
-
-Scoreboard: unchanged (see the final snapshots:update).
