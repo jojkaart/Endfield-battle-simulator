@@ -4,9 +4,58 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 386 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 387 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-19: Round 72 agent B: the lock's side lane, snapshots' record, preflight's snapshots line
+
+Goal: friction round 72's agent B points (the test lock, snapshots,
+premerge, runstate, verify-at, the answer cache), base 1f85bb17.
+
+What was done, one commit a point:
+
+- A job of several threads expected under 10 min runs in the side lane as
+  a short job (lockqueue.ts singleLane; beside a running single job only
+  while the cores cover both, coresCover); a plain job whose record is
+  under 10 min names `--workers <n>` (the round-71-player-model report
+  point 2 and the round-71-rossi-combo-ultimate report point 1). Measured
+  before it is lived with: `with-lock --history 72 --what-if` plays the
+  history's arrivals and run times through the queue's rules twice
+  (replayArrivals). Over the last 72 h, the 12 plain or single runs under
+  10 min waited 460 → 90 min, premerges 488 → 454, test suites 433 → 427,
+  short jobs 95 → 170 (the side lane's turns shared). The first replay
+  took each run's own time as its estimate and showed the moved runs
+  barely helped (551 → 473), because a 61-min short measure was never
+  "overrunning"; estimating from the key's earlier runs, as the queue
+  does, made the replay match the recorded waits for most runs. No
+  rules.ts option was needed: `with-lock --workers 3 --expect 3` does it.
+- snapshots:update hands its run under the lock one queue-time record,
+  QueuedRun, in the file EFSIM_SNAPSHOTS_RUN_FILE names, in place of five
+  environment variables; the run under the lock parses no flag (the
+  round-71-measure-queue report point 3).
+- `runstate.ts wait` reads a heartbeat behind an overdue holder as "behind
+  <job> (overdue by n min; no estimate …)" (the same report's point 4).
+- `premerge --preflight` (and `answer-cache.ts --snapshots`) says whether
+  snapshots:update is due, from the kept plain entries of HEAD's code
+  against tests/snapshots' log verdicts, hold-outs a count (the
+  round-71-versions-casts-leadfiles report point 3). At this branch it
+  says "matches" (133 logs) against the base's kept measure.
+- `verify-at --test --with-helpers` takes the test's tests/ helpers along
+  and names what the base still lacks (the round-71-unaided-views report
+  point 1). On the report's own case (teammate-invariants at e2971f42~1)
+  the test now loads and fails, but on its `states.length > 10` sanity
+  check, since the base has no `atPress` hook: the printed tail says which
+  assertion, and that one needs an at-commit probe still.
+- measure-jobs/context.ts KeptAnswer: the posted shape with the worker's
+  seconds; `answer-cache.ts --count` sums the kept seconds (the same
+  report's point 4). Types and comments only: no format bump.
+- `runstate.ts --touching <file>:<function>`: the other branches that
+  moved, deleted or edited a declaration, and main's move since the merge
+  base; docs/friction/README.md's brief rule (the same report's point 5).
+
+CLAUDE.md lines: docs/for-the-lead/round-72-lock-queue.md. No snapshot
+moved (tooling only).
 
 ## 2026-12-19: Friction round 71: the paperwork
 
@@ -464,21 +513,3 @@ with Rossi controlled: one search per controlled operator from one start isn't e
 the best list found settled it. The searched list failed the example rules check (Rossi's combo cutting his own
 ultimate) only in the test, after the searches: the searches don't apply that check, so a guard went in by hand. No
 kit or engine error found; whether the game lets a combo cancel Rossi's ultimate there no log was read for.
-
-## 2026-12-19: Gilberta at the owner's P2 in the examples
-
-**Goal:** match the examples to the owner's account. The owner (2026-12-19): "None of my 6* operators are at P5.
-They're mostly at P0", and "The only limited operator that I have some dupes for is Gilberta. She's at P2."
-
-**Done:** Gilberta's potential set to 2 in every example that builds her: examples/gilberta-usp02.json (P0 → P2,
-the build antal-focus, camille-gilberta, gilberta-gravity-field, rossi-gilberta and si-laevatain-liino-gilberta
-read) and the inline builds of fluorite-gilberta and typhoeus-gilberta (P1 → P2), endministrator-crystals and
-estella-solidification (P0 → P2). Two descriptions that named her P0 now say P2. Every example still plays (`npm run
-smoke -- --examples`); the examples' totals moved with her P1 and P2 and were regenerated (`snapshots:update`). No
-log moved: the examples are simulations, not log fixtures.
-
-**Also recorded:** the owner's answers to in-game tests 43 (the controlled 5th aerial shot is always a Power Shot)
-and 36 (one combo cooldown bar per operator: Typhoeus's two combos share it), both what the engine had; the roster
-note in docs/roadmap-details.md (6-stars P0 but Gilberta P2) and a potentials note in docs/in-game-tests.md: a test
-needing another 6-star above P0 isn't asked of the owner. None of the four rules teams has Gilberta, so team-ab's
-numbers don't move.
