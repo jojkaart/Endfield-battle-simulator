@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 379 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 380 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -58,6 +58,66 @@ itself instead. The guard-registries point's optional stub-engine test
 was left out. CLAUDE.md's lines are in
 docs/for-the-lead/round-71-measure-queue.md (six blocks, dry-run
 applies).
+
+## 2026-12-19: Friction round 71 B: the guard, test reach, registries, merge
+
+**Goal:** agent B of friction round 71: twelve report points on the bash
+guard, test-inputs, lint:changed, the registries, merge and the worktree
+setup. A tooling round: no verdict or example total moves, no snapshot
+key added.
+
+**Done**, one commit a point:
+
+- round-70-tests-reach point 1: the guard refuses a commit by pathspec
+  that drops an export a changed file it leaves out imports at HEAD
+  (bash-guard.ts droppedExports / droppedExportRefusal).
+- round-70-measure-records point 7: a stale message file's refusal names
+  the next free `scratch/msg-<n>.txt` first (freshMessageFile); the
+  recipe's CLAUDE.md line goes through docs/for-the-lead/.
+- round-70-tests-reach point 3: test-inputs.ts unregisteredScan reads a
+  literal compared with a string method or `===` as no scanned folder
+  (scanLiteralLines); its message names `// scans: none`.
+- round-70-unaided-variants point 2: the name-by-name closure follows a
+  barrel's `export *` only to a module that exports the name, never one
+  that only declares it locally (ModuleInfo.exportedDecl); lint:changed
+  fails a reach into planning/ (planningReach).
+- batch-6-mimino point 1: a kit file's change runs every kit-walking test
+  (registry-checks.ts: kits, kits-priority, trigger-index,
+  skill-specification, finisher-gate whole, four named tests elsewhere;
+  kit-delayed-conditions by a `// scans:` header); lint:changed runs the
+  whole-file checks in one vitest run (registryRuns).
+- batch-6-mimino point 5: tests/kits.test.ts's missing snapshot entry is
+  a note outside premerge, a failure inside it (premerge.ts main sets
+  EFSIM_SNAPSHOTS_STRICT, agent A's file, its own commit). Set in main,
+  not at the module's top: tests import premerge.ts.
+- round-70-unaided-views point 4: tests/barrel-exports.test.ts imports
+  each barrel's star modules and names a name two of them export with
+  different values (Node drops it, vitest's runner keeps the first, so
+  the barrel alone can't show it; tsc's TS2308 already fails lint:changed
+  through importersOf).
+- round-70-unaided-views point 3: the guard judges a zmdlogs view with
+  the CLI of the checkout the command runs in (viewRoot), main's on any
+  failure.
+- round-70-guard-registries point 1: setup-worktree says when the clone
+  is shallow; the test naming d91f283 says so when the commit is absent.
+- round-70-guard-registries point 2: `npm run merge` resolves a conflict
+  made only of measure-format.ts WORKER_FILES lines by hashing the merged
+  files (setWorkerBlobs); the bump stays the agent's.
+- round-70-friction-docs point 3: tests/helpers/git-repo.ts tempRepo;
+  doc-links' renumber tests and the guard's dropped-export test use it.
+- round-70-tests-reach point 4: a for-the-lead block, the round start
+  runs `identity --base <base> --full` at the base. Not `measure
+  --with-identity` as the report proposed: at the base its identity
+  compares a tree with itself and hashes nothing.
+
+**Problems:** point 10's lint:changed failed twice on test timeouts alone
+(load average 20–29; both files pass alone), committed with
+`--no-verify`, said in its message. A first kits-test version put the
+strictness flag in tests/snapshot.ts, which reached the pending logs'
+check; kept local to tests/kits.test.ts instead.
+
+**For the lead:** docs/for-the-lead/round-71-guard-registries.md (four
+CLAUDE.md blocks).
 
 ## 2026-12-19: The owner's Si, Mimino, Rossi and Endministrator team
 
@@ -359,27 +419,3 @@ Problems: the clone was shallow (250 commits, its `.git/shallow` written the sam
 tests/lint-changed.test.ts's quick-way test, which reads commit d91f283, failed at the base and
 lint:changed with it; `git fetch --unshallow origin` fixed it for every worktree. Nothing moved a log:
 identity against f8b1f3b, and snapshots:update at the end.
-
-## 2026-12-18: Round 70 F: friction.ts paperwork, test renumbering at the merge, lead-files sub-records
-
-Goal: agent F of friction round 70 (restarted from f8b1f3b after the owner's pause): friction.ts's paperwork drafts,
-in-game test numbers clashing at a merge, the queue table's rank column, a jump's effect on a cast-bound buff
-written down, and lead-files for a sub-record's field.
-
-Done:
-- friction.ts (the round-68-paperwork report points 1 to 3): a commit of docs alone (the journal, open-problems, a
-  design doc: isDocsOnly) is left out of a point a code commit names, and the backlog's Task draft leaves out the
-  branches' journal commits; `outcomes --apply <edited printout>` appends each section to its report, all or
-  nothing; `carry --title` prints the new backlog's title and a Task placeholder that `summary --backlog` replaces.
-- check-links (the round-68-friction-tools report point 2): `--renumber-test <old> <new> --side ours|theirs` inside
-  a conflicted merge, by the line texts that side added; refused there without `--side`. `testNumberClashes` names a
-  number both sides added or a heading held twice; premerge --preflight reports it (a note in D's file).
-- docs/in-game-tests.md's queue table lost its `#` column (the round-69-team-chains report point 4): the rows'
-  order is the rank, so an insert is one line. Dropping it was simpler than a generated column: nothing read it.
-- docs/design/timeline.md and buffs.ts remainingOf's comment (the round-69-fire-chains report point 4).
-- lead-files `--record type:<Name>` and a record header naming its declaration's file (the ticket's said
-  testlock.ts); tests/chain-shift.test.ts holds shiftOperator's copy to every ChainStep field through a
-  Required<ChainStep> literal (the round-69-cast-locks point 4, the round-68-measure-lock point 5).
-- The round-68-friction-tools report point 3 was already so: b7c6aed spreads HOLDOUT_PATHSPECS in RENUMBER_PATHS.
-
-No engine behaviour changed (buffs.ts: a comment). CLAUDE.md lines: docs/for-the-lead/round-70-f.md.

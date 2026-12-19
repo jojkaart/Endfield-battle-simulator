@@ -162,6 +162,15 @@ export const REGISTRY_CHECKS: readonly RegistryCheck[] = [
     test: "tests/kit-edit.test.ts",
     names: ".",
   },
+  // Round 71 (the batch-6-mimino report point 1: Mimino's two delayed combo triggers failed
+  // tests/kit-delayed-conditions.test.ts's DECIDED list only at premerge, an hour of queue and a second merge of main):
+  // the tests that walk every kit (`data.kits.operators` / `kits.equipment` whole) and hold it to a list or a rule, run
+  // on a kit file's change. tests/kit-delayed-conditions.test.ts registers itself (its `// scans:` header line).
+  ...["tests/kits.test.ts", "tests/kits-priority.test.ts", "tests/trigger-index.test.ts", "tests/skill-specification.test.ts", "tests/finisher-gate.test.ts"].map((test) => ({ files: ["packages/data/kits/"], test, names: "." })),
+  { files: ["packages/data/kits/"], test: "tests/data-versions.test.ts", names: "leaves out the kits of operators and weapons its tables lack" },
+  { files: ["packages/data/kits/"], test: "tests/batch4-dive.test.ts", names: "the data pairs each operator's dive" },
+  { files: ["packages/data/kits/"], test: "tests/batch4-data.test.ts", names: "Grand Vision's skin" },
+  { files: ["packages/data/kits/"], test: "tests/timeline.test.ts", names: "every operator's ultimate is an ultimate's specification" },
   // Round 70 (the round-68-unaided report point 1: a new scan registered here failed engine-assumptions' list of a log
   // source's checks only at premerge): this list's own tests, the ones that read registryChecks' answers.
   {

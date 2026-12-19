@@ -3,15 +3,30 @@
 // BASELINE, not values with provenance (docs/design.md principle 11): it says a change to the kit files or the
 // loader left what the engine gets unchanged, e.g. when a hand-written value equal to the compiled one is removed.
 // A deliberate change is written with `npm run snapshots:update`. EFSIM_KITS_DUMP=<dir> writes each loaded kit as
-// canonical JSON there, to diff two versions.
+// canonical JSON there, to diff two versions. A new kit without an entry passes with a note outside premerge (round
+// 71, the batch-6-mimino report point 5: STRICT below), so its commits pass lint:changed before the end's
+// snapshots:update; a changed digest fails always.
 
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { compileSkill, loadGameData, matchSkill, rawKitFile } from "@efsim/data";
 import { canonicalJson as canonical } from "@efsim/cli";
 import { Snapshot, UPDATE_HINT, UPDATING } from "./snapshot.ts";
+
+/**
+ * Whether a kit the snapshot lacks fails (round 71, the batch-6-mimino report point 5: every commit of a new kit failed
+ * lint:changed until the end's snapshots:update, so each went in with --no-verify, the guard off): premerge sets
+ * EFSIM_SNAPSHOTS_STRICT=1 in its main (verify-at runs premerge's steps, so its runs too); an ordinary run passes such
+ * a kit with a note (newEntryNote).
+ */
+const STRICT = process.env["EFSIM_SNAPSHOTS_STRICT"] === "1";
+
+/** The note a lenient run prints for the kits the snapshot lacks. */
+function newEntryNote(keys: readonly string[]): string {
+  return `tests/snapshots/kits.json: no entry yet for ${keys.slice(0, 4).join(", ")}${keys.length > 4 ? `, … ${keys.length - 4} more` : ""} (a new kit: npm run snapshots:update writes it; premerge fails without it)\n`;
+}
 
 const data = loadGameData();
 
@@ -35,7 +50,16 @@ describe("loaded kits against their snapshot (a regression baseline, not values 
     if (UPDATING) return;
     const ids = new Set(kits.map(([k]) => k));
     expect(Object.keys(snapshot.stored).filter((k) => !ids.has(k)), "stale snapshot entries").toEqual([]);
-    expect([...ids].filter((k) => !(k in snapshot.stored)), `kits without a snapshot entry (${UPDATE_HINT})`).toEqual([]);
+    const missing = [...ids].filter((k) => !(k in snapshot.stored));
+    if (STRICT) expect(missing, `kits without a snapshot entry (${UPDATE_HINT})`).toEqual([]);
+    else if (missing.length) process.stdout.write(newEntryNote(missing));
+  });
+
+  it("fails on a kit without an entry only under premerge, which sets EFSIM_SNAPSHOTS_STRICT in its main", () => {
+    expect(newEntryNote(["operator chr_0039_mimino", "equipment wpn_pistol_0013"])).toBe("tests/snapshots/kits.json: no entry yet for operator chr_0039_mimino, equipment wpn_pistol_0013 (a new kit: npm run snapshots:update writes it; premerge fails without it)\n");
+    expect(newEntryNote(["a", "b", "c", "d", "e", "f"])).toMatch(/for a, b, c, d, … 2 more \(a new kit/);
+    const premerge = readFileSync(join(import.meta.dirname, "..", "scripts/premerge.ts"), "utf8");
+    expect(premerge.slice(premerge.indexOf("async function main(")), "premerge's main turns the check on").toMatch(/process\.env\["EFSIM_SNAPSHOTS_STRICT"\] = "1"/);
   });
 
   it.each(kits)("%s", (key, kit) => {
@@ -43,7 +67,7 @@ describe("loaded kits against their snapshot (a regression baseline, not values 
     if (dump) writeFileSync(join(dump, `${key.replace(" ", "_")}.json`), JSON.stringify(JSON.parse(text), null, 1) + "\n");
     const now: KitSnapshot = { digest: createHash("sha256").update(text).digest("hex").slice(0, 16) };
     const stored = snapshot.record(key, now);
-    if (UPDATING) return;
+    if (UPDATING || (stored === undefined && !STRICT)) return;
     expect(now, `${key} differs from its snapshot (${UPDATE_HINT})`).toEqual(stored);
   });
 });

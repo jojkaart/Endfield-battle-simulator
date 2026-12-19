@@ -161,6 +161,17 @@ export const SCAN_FOLDER_LITERALS: readonly { readonly top: "packages" | "script
   { top: "packages", re: SCAN_PACKAGES_FOLDER },
   { top: "scripts", re: SCAN_SCRIPTS_FOLDER },
 ];
+/**
+ * A string literal compared with, not listed (round 71, the round-70-tests-reach report point 3: an import closure
+ * filtered with `!p.startsWith("packages/")` in tests/snapshot-file.test.ts, which lists tests/snapshots, read as a
+ * scan of packages/): the argument of a string method that tests or cuts a path (`startsWith`, `includes`, `replace`,
+ * …) or a side of `===` / `!==`.
+ */
+export const COMPARED_LITERAL = /\.(?:startsWith|endsWith|includes|indexOf|lastIndexOf|replace|replaceAll|split|slice|test|match)\(\s*(?:"[^"\n]*"|'[^'\n]*'|`[^`\n]*`)|[!=]==?\s*(?:"[^"\n]*"|'[^'\n]*'|`[^`\n]*`)|(?:"[^"\n]*"|'[^'\n]*'|`[^`\n]*`)\s*[!=]==?/g;
+
+/** A test's text as the source-scan match reads it: each line with its compared literals (COMPARED_LITERAL) taken out. */
+export const scanLiteralLines = (text: string): string[] => text.split("\n").map((l) => l.replace(COMPARED_LITERAL, ""));
+
 /** Tests that list a packages/ or scripts/ folder without reading the repository's own sources, each with why. */
 export const NOT_SCANS: Readonly<Record<string, string>> = {
   "tests/test-inputs.test.ts": "the registry's own check: its packages/ paths are synthetic trees' and REGISTRY_CHECKS' (this test)",
@@ -180,21 +191,23 @@ export function registeredScan(test: string, checks: typeof REGISTRY_CHECKS = RE
  * round-62-guards-paperwork report point 2: a test's fake checkout matched it and only smoke ran the check, so
  * lint:changed runs this on each changed test file): undefined when the text lists no packages/ or scripts/ folder
  * (round 66: scripts/ too), the test is registered for each tree it names or NOT_SCANS has it; else the message with
- * the line of the literal and of the listing.
+ * the line of the literal and of the listing. A literal compared with (COMPARED_LITERAL: `p.startsWith("packages/")`)
+ * names no folder (round 71).
  */
 export function unregisteredScan(test: string, text: string, checks: typeof REGISTRY_CHECKS = REGISTRY_CHECKS, scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS): string | undefined {
   if (NOT_SCANS[test] !== undefined || !SCAN_LISTS.test(text)) return undefined;
   // Its own `// scans:` line registers it (round 68), and a file that has one is judged by it alone, `// scans: none`
   // included (round 70, the round-68-tests-reach report point 4: a header's test data named "packages" and was flagged).
   if (headerScans(text) !== undefined) return undefined;
-  const missed = SCAN_FOLDER_LITERALS.find((s) => s.re.test(text) && !registeredScan(test, checks, scans, s.top));
+  const read = scanLiteralLines(text);
+  const missed = SCAN_FOLDER_LITERALS.find((s) => read.some((l) => s.re.test(l)) && !registeredScan(test, checks, scans, s.top));
   if (!missed) return undefined;
   const lines = text.split("\n");
-  const at = (re: RegExp) => {
-    const i = lines.findIndex((l) => re.test(l));
+  const at = (re: RegExp, among: readonly string[]) => {
+    const i = among.findIndex((l) => re.test(l));
     return i < 0 ? "" : `${test}:${i + 1}: ${(lines[i] as string).trim().slice(0, 160)}`;
   };
-  return `${test} lists a folder (${at(SCAN_LISTS)}) and names a ${missed.top}/ folder (${at(missed.re)}): tests/test-inputs.test.ts reads it as a source scan. Register the trees it reads with a line \`// scans: ${missed.top}/…\` among its header's comment lines, or in scripts/registry-checks.ts REGISTRY_CHECKS (names ".", or \`scan: true\` beside a test name), or add it to scripts/test-inputs.ts NOT_SCANS with why (a fake checkout's paths: name files, "${missed.top}/x/y.ts", not folders)`;
+  return `${test} lists a folder (${at(SCAN_LISTS, lines)}) and names a ${missed.top}/ folder (${at(missed.re, read)}): tests/test-inputs.test.ts reads it as a source scan. Register the trees it reads with a line \`// scans: ${missed.top}/…\` among its header's comment lines, or in scripts/registry-checks.ts REGISTRY_CHECKS (names ".", or \`scan: true\` beside a test name); a file whose folder literals read no source tree (a fake checkout, test data): \`// scans: none\` among its header's comment lines, or scripts/test-inputs.ts NOT_SCANS with why (or name files, "${missed.top}/x/y.ts", not folders)`;
 }
 
 /**
@@ -284,6 +297,8 @@ export function treeAt(ref: string, cwd = ROOT): Tree {
 interface ModuleInfo {
   /** Names declared here (exported or not). */
   readonly declared: Set<string>;
+  /** The declared names an `export` keyword exports (`export const x`, `export default function f`: f and default). */
+  readonly exportedDecl: Set<string>;
   /** Exported name → local name (export { a as b }, export default x). */
   readonly exportedLocal: Map<string, string>;
   /** Local import binding → the module it comes from and the name there ("*": the whole module). */
@@ -304,7 +319,7 @@ const pathLike = (s: string) => s.length > 0 && s.length < 200 && /^[\w.\-/${}@]
 
 function parseModule(path: string, text: string): ModuleInfo {
   const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
-  const info: ModuleInfo = { declared: new Set(), exportedLocal: new Map(), bindings: new Map(), reexports: new Map(), stars: [], needs: [], literals: [], templates: [] };
+  const info: ModuleInfo = { declared: new Set(), exportedDecl: new Set(), exportedLocal: new Map(), bindings: new Map(), reexports: new Map(), stars: [], needs: [], literals: [], templates: [] };
   const exported = (n: ts.Node) => ts.canHaveModifiers(n) && (ts.getModifiers(n) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
   const isDefault = (n: ts.Node) => ts.canHaveModifiers(n) && (ts.getModifiers(n) ?? []).some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
   for (const s of sf.statements) {
@@ -349,7 +364,10 @@ function parseModule(path: string, text: string): ModuleInfo {
       }
     } else if (ts.isExportAssignment(s)) {
       if (ts.isIdentifier(s.expression)) info.exportedLocal.set("default", s.expression.text);
-      else info.declared.add("default");
+      else {
+        info.declared.add("default");
+        info.exportedDecl.add("default");
+      }
     } else {
       const names: string[] = [];
       if ((ts.isFunctionDeclaration(s) || ts.isClassDeclaration(s) || ts.isEnumDeclaration(s)) && s.name) names.push(s.name.text);
@@ -361,8 +379,11 @@ function parseModule(path: string, text: string): ModuleInfo {
         for (const d of s.declarationList.declarations) walk(d.name);
       } else if (ts.isModuleDeclaration(s) && ts.isIdentifier(s.name)) names.push(s.name.text);
       for (const n of names) info.declared.add(n);
-      if (isDefault(s)) info.declared.add("default");
-      void exported;
+      if (exported(s)) for (const n of names) info.exportedDecl.add(n);
+      if (isDefault(s)) {
+        info.declared.add("default");
+        info.exportedDecl.add("default");
+      }
     }
   }
   const visit = (n: ts.Node): void => {
@@ -449,7 +470,9 @@ export class ImportGraph {
     const b = m.bindings.get(local);
     const follow = (to: string | undefined, there: string) => (to ? (there === "*" ? [to] : (this.find(to, there, seen) ?? [to])) : []);
     if (b && !m.declared.has(local) && m.exportedLocal.has(name)) return follow(this.resolve(file, b.from), b.name);
-    if (m.declared.has(local)) return [file];
+    // Exported only (round 71, the round-70-unaided-variants report point 2: a `const ELEMENTS` of planning/policy.ts,
+    // not exported, answered @efsim/engine's star for logs' import of `ELEMENTS`, and planning/ reached the log check).
+    if (m.declared.has(local) && (m.exportedLocal.has(name) || m.exportedDecl.has(name))) return [file];
     const re = m.reexports.get(name);
     if (re) return follow(this.resolve(file, re.from), re.name);
     let found: string[] | null = null;

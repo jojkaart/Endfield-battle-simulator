@@ -5,7 +5,9 @@
 // its buff's tick) when that part runs (run time). Round 27 (the Kay round's friction point 5): every delayed trigger
 // with a trigger-level `if` that reads the fight's state is listed here with where the game decides it, so a new one
 // is read against the data before it ships. An entry whose trigger is gone or no longer has that shape is left for the
-// lead to drop (no failure: a parallel kit change would otherwise break the merge).
+// lead to drop (no failure: a parallel kit change would otherwise break the merge). lint:changed runs this file on a
+// kit file's change (round 71, the batch-6-mimino report point 1: two new delayed triggers failed it only at premerge):
+// scans: packages/data/kits/
 
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";

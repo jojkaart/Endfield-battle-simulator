@@ -815,6 +815,10 @@ export function stopsForMain(argv: readonly string[], inWorktree = mainCheckoutO
 
 async function main(argv: string[]): Promise<number> {
   const start = performance.now();
+  // A snapshot entry the file lacks (a new kit's) fails in premerge's suites, a note elsewhere (tests/snapshot.ts
+  // STRICT; round 71, the batch-6-mimino report point 5). Set here, not at the module's top: a test importing this
+  // module would turn it on for the files after it in its worker.
+  process.env["EFSIM_SNAPSHOTS_STRICT"] = "1";
   const keepGoing = argv.includes("--keep-going");
   const reuse = !argv.includes("--no-reuse");
   const stops = stopsForMain(argv);
