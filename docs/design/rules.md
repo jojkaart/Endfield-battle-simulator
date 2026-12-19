@@ -1145,7 +1145,12 @@ tail), capped at 15 s. The delay is drawn from the same uniform draw per
 rule onset as before (common random numbers, `policyDelay`) through the
 class's quantile function, monotone in the draw. Commands take
 `--player tight|logs|casual|<profile.json>`; `efsim player [<rules.json>…]`
-prints the profiles and each list's rules by class.
+prints the profiles and each list's rules by class, and how each visible
+state a cue reads shows on screen (engine `cueSigns`: the kit's
+`visible.why`, "Si: the battle-skill button becomes Initial Stroke"),
+which `efsim rules`' list prints too, as a "seen as" line under the rule
+(round 72, the round-71-rossi-combo-ultimate report point 4: a team page
+takes the player's wording from there, not from the kit file).
 
 - **`tight`** is no profile: the old uniform delay (`--reaction`, default
   0.3 s ± 50%), every cue alike. It stays every command's default, so the

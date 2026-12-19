@@ -17,6 +17,7 @@ import {
   checksPass,
   critTriggers,
   cueCost,
+  cueSigns,
   describeCue,
   describeRule,
   distributionCritMode,
@@ -30,6 +31,7 @@ import {
   startsObjective,
   type GameData,
   type Learnability,
+  type PolicyCue,
   type PolicyRun,
   type RuleList,
   type RuleRunChecks,
@@ -312,10 +314,12 @@ const RANK_WORDS: Readonly<Record<number, string>> = { 0: "none", 1: "a combo li
 /** The list in the player's words: opener, numbered rules (with their cue cost), filler. */
 export function describeRuleList(data: GameData, list: RuleList, fired?: readonly number[]): string[] {
   const lines = [`Opener: ${list.opener.length ? list.opener.map((s) => describeStep(data, s)).join(", then ") : "none"}`];
-  for (const s of list.sets ?? []) lines.push(`Set ${s.name}: its rules are read only while ${describeCue(data, s.when)} [cue cost ${cueCost(s.when).cost}, once]`);
+  // A visible state's sign on screen (engine cueSigns: the kit's `visible.why`), under the set or rule that reads it.
+  const seen = (cue: PolicyCue, indent: string) => cueSigns(data, cue).map((s) => `${indent}seen as: ${s}`);
+  for (const s of list.sets ?? []) lines.push(`Set ${s.name}: its rules are read only while ${describeCue(data, s.when)} [cue cost ${cueCost(s.when).cost}, once]`, ...seen(s.when, "  "));
   list.rules.forEach((r, i) => {
     const c = cueCost(r.when);
-    lines.push(`  ${i + 1}. ${describeRule(data, r, list.sets)}  [cue cost ${c.cost}${fired ? `; fired ${fired[i]}×` : ""}]`);
+    lines.push(`  ${i + 1}. ${describeRule(data, r, list.sets)}  [cue cost ${c.cost}${fired ? `; fired ${fired[i]}×` : ""}]`, ...seen(r.when, " ".repeat(`  ${i + 1}. `.length)));
   });
   lines.push(`Otherwise: ${list.filler === "dive" ? "dive (jump attacks)" : "basic attacks"} with the controlled operator.`);
   return lines;
