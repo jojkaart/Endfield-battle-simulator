@@ -1510,6 +1510,16 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    window went first 19 of 19 against an infliction's of the same frame (the round-65 unaided section's point 3;
    in-game test 134). The unaided run's queue drops of this kind are judged by
    the older icon's press going first (the round-65 unaided section's point 3, above; scripts/probes/timing/tie-order.ts).
+10. **A combo window under its operator's own ultimate** (round 71; the owner, 2026-12-19: Rossi's combo icon stays,
+   greyed out, while she performs her ultimate; engine assumption `combo-window-ultimate`, docs/design/assumptions.md).
+   **Ruled out:** a combo pressed inside the ultimate's cantCastSkill channel (153 of the 160 combos inside an
+   operator's own ultimate's action start after it, the 7 others the placement's; Rossi's five at her frames
+   165–216 of 311: the combo cuts the recovery, as the engine lets it); a check reason to hold her combo after her
+   ultimate (ult_crit_damage reaches only her ultimate's own hits, all landed by frame 131: policydiag.ts
+   ultimateBuffs). **Still possible:** the window's timer paused under the grey (`held`): two presses right after a
+   channel fit it (d572 128.00 s Rossi, 8555 53.70 s Camille), four non-presses don't, and it makes 18 more
+   development presses pass an older icon (Liino's 18 s channel mostly) and the unaided simulation −0.9 points.
+   In-game: [test 140](in-game-tests.md#test-140).
 
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).

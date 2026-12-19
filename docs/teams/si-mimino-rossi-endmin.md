@@ -43,47 +43,79 @@ Vulnerable stack, which with Si's Cryo on the enemy lights Rossi's
 combo. Every teammate's combo hit lights the Endministrator's, whose
 Originium Crystals the next Lift, Crush or Vulnerable shatters (her
 talent's ATK, half of it to the team at P2). Rossi deals about half the
-damage, Si a third (5 seeds, full energy: Rossi 53.4%, Si 36.5%,
+damage, Si a third (round-70 list, 5 seeds, full energy: Rossi 53.4%, Si 36.5%,
 Mimino 5.3%, the Endministrator 4.8%).
 
-## Rules: what to play (2026-12-19)
+## Rules: what to play (2026-12-19; round 71)
 
-Open with **the Endministrator's ultimate, then Si's battle skill** (from
-zero the ultimate isn't ready: it is given up after 6 s; Si's battle
-skill alone as the opener is −0.66% ± 0.98, noise). Then at every moment
-the first of these that applies:
+The list is a **priority list**: at every moment, play the first rule
+whose condition holds and whose skill can start now; when none can,
+the controlled operator's basic attacks. "100 SP" means the team has at
+least 100 SP.
+
+**Open** with the Endministrator's ultimate, then Si's battle skill.
+From zero energy the ultimate isn't ready: the simulated player
+basic-attacks with Si for up to 6 s waiting for it, then gives it up and
+goes on with Si's battle skill (no rule is read during the opener). With
+full energy the order is noise (Si's battle skill first: +1.38% ± 1.24,
+32 seeds; +0.81% ± 1.16 on 48 more), so open either way there; from
+zero the wait measured better than Si's battle skill at once (−2.68% ±
+1.61 and −3.45% ± 1.15 for pressing it at once; why was not followed).
+Then:
 
 1. Si's ultimate when ready.
 2. Rossi's ultimate when ready.
 3. The Endministrator's ultimate when ready.
 4. Mimino's ultimate when ready.
 5. Mimino's combo when it lights up.
-6. Rossi's combo when it lights up (both sequences), but not within 7 s
-   of pressing his ultimate.
+6. Rossi's combo when it lights up (both sequences).
 7. Si's combo when it lights up.
 8. The Endministrator's combo when it lights up.
-9. From 100 SP: Mimino's battle skill, only if her button shows MOVE 1
-   (Zone Marking; no Defender stuck).
-10. When Si hasn't Artful Intent up: Si's battle skill.
-11. From 100 SP: Rossi's battle skill.
+9. Mimino's battle skill at 100 SP or more, only if her button shows
+   MOVE 1 (Zone Marking). It shows MOVE 1 while no Portable Defender is
+   stuck: at the start, after her combo sets the Defender off, or once a
+   stuck Defender's 20 s run out. While one is stuck the button shows
+   MOVE 2, which the list never presses.
+10. Si's battle skill whenever her button shows it (not Initial Stroke:
+    Artful Intent isn't up). It costs 100 SP like the others; ranked
+    above Rossi's battle skill, it takes the SP first, so Rossi's gets
+    it only while Artful Intent is up.
+11. Rossi's battle skill at 100 SP or more.
 
-Otherwise the controlled operator's basic attacks. Never pressed: Si's
-Initial and Final Stroke, Mimino's MOVE 2, the Endministrator's battle
-skill. Learnability: 2 opener presses, 11 rules, cue cost 51,
-complexity 64 (the hardest cue rule 6's timer, rank 7; without it cue
-cost 31, complexity 44).
+Never pressed: Si's Initial and Final Stroke, Mimino's MOVE 2, the
+Endministrator's battle skill. Learnability: 2 opener presses, 11
+rules, cue cost 31, complexity 44.
 
-**Rule 6's 7 s.** A combo pressed once Rossi's ultimate is past its
-uncuttable frames (5.2 s) cancels the ultimate's recovery and, with it,
-its Crit DMG buff (Razorclaw Ambuscade, 5 s from frame 58, "ends with its
-cast"). The rules check every example list passes (engine policydiag.ts
-checkRuleRun `cutsOwnUltimate`, tests/policy-checks.test.ts) refuses a
-press that cuts its own ultimate's state: the list as searched did so in
-3 of 8 runs of 120 s, the guarded one in none of 16 (both starts); 6 s
-let his battle skill cut it instead. The guard is noise on the team:
-+0.69% ± 1.06 (48 seeds from 2001, both starts; +2.10% ± 1.31 on
-1001–1032). Whether the game's combo can cancel his ultimate there, and
-whether a player would wait, no log was read for.
+**Initial Stroke** (Si's battle skill button while Artful Intent is
+up: 15 SP, no damage of its own, pulls the Inksoul out of the enemy)
+was tried and dropped for damage (the guided search below took it out
+of the hand list); the simulator's enemy stands still. In play the pulled
+Inksoul makes Si's state easy to see, and against an enemy that moves a
+lot the damage can go on the Inksoul instead (the owner, 2026-12-19);
+it also gives the team her talent's Haste, which Artful Intent's end
+without an Inksoul doesn't (in-game test
+[109](../in-game-tests.md#test-109)).
+
+**Rossi's combo after her ultimate** (round 71). The list until round
+70 held it for 7 s after her ultimate's press: a combo pressed once the
+ultimate's uncuttable frames (5.2 s) were over cancelled its recovery
+and with it its Crit DMG buff (Razorclaw Ambuscade, "ends with its
+cast"), which the rules check (engine policydiag.ts checkRuleRun
+`cutsOwnUltimate`) refused. The owner, 2026-12-19: "Rossi's Combo
+trigger stays visible, but greyed out while she's performing her
+ultimate." The logs agree on the press: no operator's combo starts
+inside her own ultimate's no-cast channel (Rossi's: the 5.2 s, where
+the engine already refuses every cast), and Rossi's five combos after
+her ultimate start at its frames 165–216 of 311, in the recovery the
+combo cuts. The Crit DMG buff reaches only her ultimate's own hits, the
+last at frame 131, so the cut loses nothing: the check now leaves such a
+buff out, and the guard went. The list without it: −2.06% ± 1.28 (32
+seeds from 1001), −0.68% ± 1.05 (48 from 2001), noise, for complexity
+64 → 44. Whether the icon's countdown keeps running while it is greyed
+out the logs don't decide (engine assumption `combo-window-ultimate`,
+default `runs`; `held` moved the guarded list −0.00% ± 0.11, this one
+−1.88% instead of −2.06% against it): in-game test
+[140](../in-game-tests.md#test-140).
 
 **How it was found.** A hand list (ultimates when ready, combos when
 lit, MOVE 1 from 100 SP, Si's battle skill from 115 SP, Rossi's from
@@ -93,7 +125,7 @@ battle skill from 100 SP with Initial Stroke after it +7.53% ± 1.01;
 Rossi's battle skill only from 200 SP −8.93% ± 1.09; the Endministrator's
 from 100 SP −27.28% ± 1.37 (likely her Crush spending the Vulnerable
 stacks Rossi's combo window and battle skill read; not followed); combos before ultimates +0.64% ± 0.69 and
-Rossi's ultimate right after Mimino's combo +0.14% ± 0.14 (noise; his
+Rossi's ultimate right after Mimino's combo +0.14% ± 0.14 (noise; her
 ultimate is Heat, which her Physical Amp doesn't raise). Then `efsim
 rules --guided` (both starts, Rossi controlled; 3 rounds kept): Initial
 Stroke gone, the opener, Si's battle skill without an SP condition:
@@ -104,33 +136,34 @@ Lift, +1.39% in the search, −0.17% ± 0.63 on the 48 seeds); one with Si
 controlled from the hand list ended on a worse list (Rossi's battle
 skill waiting for a 70% Stagger bar: −7.37% ± 1.22 on this one).
 `efsim diagnose`: every combo has a rule (no icon held by one no rule
-presses); Rossi's combo sits lit and unused 30.6 s of 300 (25.6 s
-without rule 6's guard).
+presses); Rossi's combo sits lit and unused 25.6 s of 300 (30.6 s on
+the round-70 list with its 7 s guard).
 
 ## The controlled operator: open
 
 The owner hasn't settled which operator to control (2026-12-19). On the
-list above, 32 fresh seeds (1001–1032, 300 s, 0.3 s reaction), each
-paired against Si:
+list above (round 71, Rossi's combo unguarded), 32 fresh seeds
+(1001–1032, 300 s, 0.3 s reaction), sustained DPS, each paired against
+Si:
 
-| Controlled | Full energy: sustained DPS (300 s total) | From zero | Objective (both starts) | Against Si |
+| Controlled | Full energy | From zero | Objective (both starts) | Against Si |
 |---|---|---|---|---|
-| Si (the example) | 69,305 (20.73 M ± 0.27) | 69,725 (20.55 M ± 0.26) | 69,515 ± 639 | |
-| Endministrator | 68,509 (20.51 M ± 0.27) | 68,819 (20.27 M ± 0.26) | 68,664 | −1.22% ± 1.32 (noise; −0.03% ± 0.91 on 2001–2048) |
-| Rossi | 66,659 (19.92 M ± 0.14) | 66,711 (19.64 M ± 0.17) | 66,685 | −4.07% ± 1.08 |
-| Mimino | 63,175 (18.94 M ± 0.18) | 58,373 (17.32 M ± 0.25) | 60,774 | −12.57% ± 1.04 |
+| Si (the example) | 67,681 | 68,486 | 68,084 | |
+| Endministrator | 68,582 | 68,685 | 68,633 | +0.81% ± 1.15 (noise; +0.41% ± 0.68 on 2001–2048) |
+| Rossi | 66,100 | 66,512 | 66,306 | −2.61% ± 1.02 |
+| Mimino | 63,353 | 58,801 | 61,077 | −10.29% ± 1.31 |
 
-The 300 s total counts the opener (from zero the opener's given-up 6 s),
-sustained DPS only what follows it. Si and the Endministrator tie; the
-example keeps Si, the operator the owner named first. The list was
-searched with Rossi controlled and kept for the others after their own
-searches from it found nothing (before rule 6's guard; on the list
-without it: the Endministrator +0.81% ± 1.15, Rossi −2.61% ± 1.02,
-Mimino −10.29% ± 1.31). With the draft
-list before the search Rossi had been ahead (+14.3% ± 1.0 over Si, seeds
-1001–1032): the searched list, which presses Si's battle skill whenever
-her Artful Intent is down, turned that around (why it helps Si
-controlled most was not followed).
+Sustained DPS counts what follows the opener (from zero its given-up
+6 s are left out). Si and the Endministrator tie; the example keeps Si,
+the operator the owner named first. On the round-70 list (Rossi's
+combo held 7 s after her ultimate) Si was 69,305 / 69,725 / 69,515 ±
+639, the Endministrator −1.22% ± 1.32, Rossi −4.07% ± 1.08, Mimino
+−12.57% ± 1.04. The list was searched with Rossi controlled and kept
+for the others after their own searches from it found nothing. With
+the draft list before the search Rossi had been ahead (+14.3% ± 1.0
+over Si, seeds 1001–1032): the searched list, which presses Si's battle
+skill whenever her Artful Intent is down, turned that around (why it
+helps Si controlled most was not followed).
 
 **Mimino controlled: her basic attack level** (the owner's question; 32
 seeds, both starts, paired against level 9; every press stays where it
@@ -138,16 +171,17 @@ was, a damage-only change, so the list holds at every level):
 
 | Basic attack | Full energy | From zero | Objective | Against 9 |
 |---|---|---|---|---|
-| 9 | 63,175 (18.94 M) | 58,373 (17.32 M) | 60,774 | |
-| 10 | 63,452 | 58,654 | 61,053 | +0.46% ± 0.00 |
-| 11 | 63,824 | 59,031 | 61,427 | +1.08% ± 0.00 |
-| 12 | 64,229 (19.25 M) | 59,441 (17.64 M) | 61,835 | +1.75% ± 0.01 |
+| 9 | 63,353 | 58,801 | 61,077 | |
+| 10 | 63,630 | 59,083 | 61,356 | +0.46% |
+| 11 | 64,000 | 59,459 | 61,730 | +1.07% |
+| 12 | 64,404 | 59,870 | 62,137 | +1.74% |
 
-Her basic attacks (the chain, finisher and dive) deal 6.25% of the
-team's 300 s total at level 9 (full energy; 6.85% from zero) and 7.64%
-at 12 (8.36%): ×1.24 on her basic attacks. With Si controlled they are
-1.5% (her own attacks as a teammate), so her basic attack level is worth
-about +0.4% to the team there (+24% on their 1.5%; estimated, not run).
+On the round-70 list her basic attacks (the chain, finisher and dive)
+dealt 6.25% of the team's 300 s total at level 9 (full energy; 6.85%
+from zero) and 7.64% at 12 (8.36%): ×1.24 on her basic attacks. With Si
+controlled they are 1.5% (her own attacks as a teammate), so her basic
+attack level is worth about +0.4% to the team there (+24% on their
+1.5%; estimated, not run).
 
 ## Caveats
 
@@ -160,7 +194,7 @@ about +0.4% to the team there (+24% on their 1.5%; estimated, not run).
   beyond). On the hits it matches each kit fits within ±1%.
 - **The unaided simulation** (`zmdlogs unaided --all --kept-from
   3b37116e`: the logs' presses played by the engine, every log's mean
-  −25.2%): Rossi −29.0% (his combo −30.6%: sequence 2 dropped behind a
+  −25.2%): Rossi −29.0% (her combo −30.6%: sequence 2 dropped behind a
   dropped or queue-held sequence 1, open-problems "The unaided
   simulation of the logs"), Si −22.7% (her combo −32.2%), the
   Endministrator −22.5%, Mimino −4.7% (3 fights). The team's absolute
@@ -169,7 +203,7 @@ about +0.4% to the team there (+24% on their 1.5%; estimated, not run).
   little more than the mean.
 - **Mimino**: three development logs (one account plays two). Her open
   readings, on this list: `mimino-zone-reach` `none` (nobody in her
-  DEF-Zones, the lower bound) −2.15% ± 0.03 (48 seeds, both starts); the
+  DEF-Zones, the lower bound) −2.20% ± 0.02 (48 seeds, both starts); the
   default `team` fits a melee controlled operator (Si, Rossi, the
   Endministrator: the zones sit on the enemy), less so Mimino controlled
   (a ranged operator may shoot from outside the 8 m Armed zone; in-game
