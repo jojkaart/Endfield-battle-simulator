@@ -194,10 +194,6 @@ export const GATES: ReadonlySet<string> = new Set(["journal", "typecheck", "lint
 
 /** vitest's reporters for a step: the default one, and a line per finished file when the output isn't a terminal. */
 const reporters = () => ["--reporter=default", ...(process.stdout.isTTY ? [] : ["--reporter=./scripts/vitest-progress.ts"])];
-// The progress reporter's `EFSIM-DONE vitest …` line stays out of premerge's output: its last EFSIM-DONE line is its own.
-process.env["EFSIM_PROGRESS_DONE"] = "0";
-// Its runs' file and test times kept for scripts/test-times.ts (round 57: the suites' time reviewed periodically).
-process.env["EFSIM_TEST_TIMES"] ??= "premerge";
 
 /**
  * A command under the shared test lock (scripts/testlock.ts as a child: a signal to premerge stops it and releases its
@@ -856,5 +852,12 @@ async function main(argv: string[]): Promise<number> {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
+  // The command's alone (round 72, the round-71-guard-registries report point 4: set at the module's top, they reached
+  // every importer: lint:changed's and smoke's vitest runs kept their times as premerge's, and a test worker importing
+  // this file set them for the files after it; tests/script-side-effects.test.ts).
+  // The progress reporter's `EFSIM-DONE vitest …` line stays out of premerge's output: its last EFSIM-DONE line is its own.
+  process.env["EFSIM_PROGRESS_DONE"] = "0";
+  // Its runs' file and test times kept for scripts/test-times.ts (round 57: the suites' time reviewed periodically).
+  process.env["EFSIM_TEST_TIMES"] ??= "premerge";
   void main(process.argv.slice(2)).then((c) => (process.exitCode = c));
 }
