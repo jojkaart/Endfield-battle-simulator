@@ -298,7 +298,7 @@ import { landingMoveCounts, landingMoves } from "../packages/logs/src/landingmov
 import { formatSnapshot } from "../tests/snapshot.ts";
 import { applySets, combinedPatch, isSetEntry, parseSet, type SetEntry } from "./set-constants.ts";
 import { unaidedJob } from "./measure-jobs/unaided.ts";
-import { compareUnaided, entryJobOf, unaidedComparisonLines, type UnaidedCompared } from "../packages/logs/src/measuredrecords.ts";
+import { compareUnaided, entryJobOf, keptReplaySeconds, unaidedComparisonLines, type UnaidedCompared } from "../packages/logs/src/measuredrecords.ts";
 type DecisionCounts = Readonly<Record<string, number>>;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -1952,12 +1952,15 @@ export function keptWork(argv: readonly string[]): KeptWork | null {
   let unaidedLeft = 0;
   let jobs = 0;
   let found = 0;
+  // An unaided run's own kept seconds at another code (this tree's, HEAD's or main's: keptReplaySeconds job
+  // "unaided"; round 71, the round-70-measure-records report point 6), else UNAIDED_COST_FACTOR × its check's cost.
+  const unaidedKept = values.unaided ? keptReplaySeconds(keys.filter((k) => !isHoldout(k)).map((k) => join(ROOT, "fixtures", k)), {}, { job: "unaided" }) : undefined;
   const look = (cache: AnswerCache, list: readonly MeasureJob[], factor = 1, unaided = false) => {
     for (const j of list) {
       jobs++;
       if (cache.has(j)) found++;
       else {
-        const s = (cost.get(j.key) ?? 5) * factor;
+        const s = (unaided ? unaidedKept?.get(join(ROOT, "fixtures", j.key))?.seconds : undefined) ?? (cost.get(j.key) ?? 5) * factor;
         left += s;
         if (unaided) unaidedLeft += s;
       }
