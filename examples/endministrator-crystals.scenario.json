@@ -34,7 +34,7 @@
       "operator": "chr_0013_aglina",
       "level": 90,
       "promotion": 4,
-      "potential": 0,
+      "potential": 2,
       "skillLevels": { "basic": 9, "battle": 12, "combo": 12, "ultimate": 12 },
       "weapon": { "id": "wpn_funnel_0011", "level": 90, "skillLevels": [9, 9, 4] },
       "gear": [

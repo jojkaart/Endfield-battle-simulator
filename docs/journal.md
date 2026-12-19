@@ -4,9 +4,27 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 376 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 377 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-19: Gilberta at the owner's P2 in the examples
+
+**Goal:** match the examples to the owner's account. The owner (2026-12-19): "None of my 6* operators are at P5.
+They're mostly at P0", and "The only limited operator that I have some dupes for is Gilberta. She's at P2."
+
+**Done:** Gilberta's potential set to 2 in every example that builds her: examples/gilberta-usp02.json (P0 → P2,
+the build antal-focus, camille-gilberta, gilberta-gravity-field, rossi-gilberta and si-laevatain-liino-gilberta
+read) and the inline builds of fluorite-gilberta and typhoeus-gilberta (P1 → P2), endministrator-crystals and
+estella-solidification (P0 → P2). Two descriptions that named her P0 now say P2. Every example still plays (`npm run
+smoke -- --examples`); the examples' totals moved with her P1 and P2 and were regenerated (`snapshots:update`). No
+log moved: the examples are simulations, not log fixtures.
+
+**Also recorded:** the owner's answers to in-game tests 43 (the controlled 5th aerial shot is always a Power Shot)
+and 36 (one combo cooldown bar per operator: Typhoeus's two combos share it), both what the engine had; the roster
+note in docs/roadmap-details.md (6-stars P0 but Gilberta P2) and a potentials note in docs/in-game-tests.md: a test
+needing another 6-star above P0 isn't asked of the owner. None of the four rules teams has Gilberta, so team-ab's
+numbers don't move.
 
 ## 2026-12-19: Round 70: paperwork
 
@@ -360,42 +378,3 @@ worse: the order is test 126's, and what's left is the simulation's lost hits an
 
 **Dead ends:** touch salvage as a reading (too rare to move the Naives); a kit change for Arcane's energy (each short
 or dropped ultimate follows the simulation's state).
-
-## 2026-12-09: Round 69 A: cast locks, a chain step's chain goes on through its action
-
-**Goal.** The unaided simulation's cast-lock holds (docs/open-problems.md "The unaided simulation of the logs",
-point 5): count the roots against the drift, find each root kind's cause, fix what the logs prove (Typhoeus first,
-then Arcane and Si).
-
-**Done.**
-- scripts/probes/timing/lock-roots.ts: the lock holds split into roots (the previous press on its logged frame ±2,
-  this one judged from its own) and drift, the roots by kind, every hold by its run's root, per operator and per
-  skill pair with the log's gap; `--chains` the evidence below. At d099c54: 2807 holds (2098 s), 769 roots (565 s).
-- The largest root kind was the engine's: a logged next step past its step's chain window (120 roots, 153 s; 572
-  holds, 515 s with their runs). timing.ts chainAfter ended the chain with the window; the logs go on with the next
-  step while the step's action runs (past the window, inside the action, 448 the next step against 68 a chain head;
-  after the action 5 against 12). The chain now lasts to the step's durationFrames (a step whose timing picks
-  between two next steps keeps its window), commit e2d34a9.
-- That made a named chain head wait for the action's end: three examples stopped and ink-melt's rules lost 4.1% in
-  team-ab. ChainStep.windowEnd (c70d842) keeps the window's end: an attack input until `until` is the step, a chain
-  head named past the window starts then, the reset the engine had before. team-ab: every team's own fight the same
-  as at d099c54; Ember Guard's rotation −0.4% (an attack1 named after a skill that now keeps the chain).
-- unaided.ts withChainReset: a logged chain press whose way starts at a chain head drops the operator's chain first
-  (the dash no log records); without it, the first version took the 8-fight sample's mean −20.6% → −30.7%.
-- Results at c70d842: 2001 holds (1105 s), 777 roots (327 s); the unaided total's mean −23.8% → −22.9% (mean |·|
-  25.6% → 24.9%), Si −23.9 → −22.0%, Typhoeus −27.4 → −25.4%, Arcane −6.6 → −7.0%; the scoreboard neutral
-  (development 87.3% plain and 0.8% |damage error| unchanged, 2 better and 2 worse by one hit; the hold-outs
-  unchanged in aggregate, one mixed and closer).
-- In-game test 133: which step a dash leaves the chain at (the logs repeat a step 110 times, Typhoeus's attack4
-  three times in 2.7 s in 00ae).
-
-**Not fixed, and why.** The rest is the log's: Zhuang Fangyi's attack4 shares attack2's key (logged 3 frames after
-attack3); Arcane's doubled attack4 casts (16 hits a cast in eight fights); Si's attack4 → skill → attack4 (12 of 14
-with the skill before attack4's window: a dash); Arcane's ultimate → combo 32 frames apart, the combo placed from a
-seal buff that lands with the ultimate's first hit; chain steps 1–3 frames before their windows (the placement's
-grain). Attack 1 after a final strike 4–19 frames before its window in many fights (Wulfgard 36 of 42) is a
-player's timing spread, likely a dash: left with test 133. Extending a chain-keeping skill's keep to its action
-(13 kept against 12 not past exclusive + 30) has no rule the logs show.
-
-**Files outside the brief's list:** state.ts (the new ChainStep field) and clock.ts shiftOperator (shifts it), both
-the field's own; unaided.ts withChainReset is one new function, committed alone with the timing change.
