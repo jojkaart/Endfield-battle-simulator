@@ -32,7 +32,7 @@ compareUnaided beside B's unaidedab.ts unaidedAb, whose comment says the view re
 carried as backlog point 3 rather than closed. A's, C's and F's carried items are in their own reports, so the
 backlog only names them.
 
-Final snapshots:update: see below.
+Final snapshots:update: "No log's verdicts moved", every group unchanged, no file changed (docs only).
 
 ## 2026-12-18: Batch 6: Mimino
 
