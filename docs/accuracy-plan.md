@@ -658,7 +658,17 @@ promotion. 50 loadouts may be screened (authorized 2026-11-08).
      already a log, at most two per account (its development logs
      counted, where the lists name the uploader), ranked by need (the
      `--with` operators, then the operators with the fewest development
-     logs), cut at the loadouts the budget leaves.
+     logs), cut at the loadouts the budget leaves. A battle whose lists
+     show an operator without a kit is dropped before it costs an export
+     (the kitless operators' lists are fetched for that). A new
+     operator's refresh (batch 6, the batch-6-mimino report point 3: the
+     site had no list for Mimino two days after her release, and 10 of
+     20 exports went to Argent Flow, kitless, in the same update): a
+     `--with` operator without a list (HTTP 404) is not required seen,
+     only room for her (fewer than four seen), and with `--with` kit
+     fights rank first (fightcategory.ts from the list's boss key; the
+     rows show the category), so her first logs measure the kit rather
+     than a stage's factors.
   2. `efsim zmdlogs screen --export <id…> --fetch --version <v>`: levels,
      kits (the virtual Endministrator as the importer reads it), builds,
      weapons; each export read is a screened loadout (the budget counts
