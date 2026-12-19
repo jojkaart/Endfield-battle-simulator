@@ -340,7 +340,7 @@ export function queuedCostLines(argv: readonly string[], routes: readonly Varian
   const kits = !variants && base !== undefined && kitBaseEligible(values, parseReadings(values.assume)) ? kitBaseReach(base, code) : null;
   const reached = kits ? new Set(kitReachKeys(keys, kits, isHoldout, (k) => readFileSync(join(ROOT, "fixtures", k), "utf8"))) : null;
   const cost = costs(ROOT, keys);
-  const lacking = (cache: AnswerCache, which: readonly string[]) => which.filter((key) => !cache.has(entryJobOf(key)));
+  const lacking = (cache: AnswerCache, which: readonly string[]) => (values.fresh ? [...which] : which.filter((key) => !cache.has(entryJobOf(key))));
   const plainRuns = !(variants && (has("plain-from") || argv.includes("--no-plain")));
   const atCode = plainRuns ? lacking(codeCache, reached ? keys.filter((k) => reached.has(k)) : keys) : [];
   const atBase = baseCache ? lacking(baseCache, keys) : null;
@@ -657,6 +657,8 @@ export async function queueMeasure(argv: readonly string[]): Promise<void> {
     const i = args.findIndex((a) => a === `--${name}` || a.startsWith(`--${name}=`));
     return i < 0 ? undefined : (args[i] as string).includes("=") ? (args[i] as string).split("=").slice(1).join("=") : args[i + 1];
   };
+  // --dry-queue (round 71, the round-70-measure-records report point 3): every step's lines, no ticket at the end.
+  const dry = args.includes("--dry-queue");
   // A timeline/ or assumptions.ts change: the examples played first (smokeFirstFiles), a broken one refused here.
   if (!args.includes("--no-smoke-first")) {
     try {
@@ -664,6 +666,7 @@ export async function queueMeasure(argv: readonly string[]): Promise<void> {
       const base = opt("base") ?? (git(["merge-base", "main", code]) || "HEAD");
       const timing = smokeFirstFiles(git(["diff", "--name-only", base, code]).split("\n"));
       if (timing.length && opt("at") !== undefined) process.stderr.write(`measure: ${timing.join(", ")} changed: smoke --examples plays the working tree only, not --at ${opt("at")}: \`npm run smoke -- --at ${opt("at")}\` (or --with-smoke) checks the examples there\n`);
+      else if (timing.length && dry) process.stderr.write(`measure: ${timing.join(", ")} changed: smoke --examples would play first (outside the lock; not under --dry-queue)\n`);
       else if (timing.length) {
         process.stderr.write(`measure: ${timing.join(", ")} changed: smoke --examples first (outside the lock; --no-smoke-first skips it)\n`);
         const r = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "smoke.ts"), "--examples"], { cwd: ROOT, stdio: ["ignore", 2, 2] });
@@ -694,7 +697,8 @@ export async function queueMeasure(argv: readonly string[]): Promise<void> {
   // --logs-moved-by (round 50, the round-49-statuses report point 4): the view per development log at the code and
   // at the patched code, now, outside the lock; the variant then on the moved logs (measure-gate.ts gatePlan).
   const gateView = opt("logs-moved-by");
-  if (gateView !== undefined) {
+  if (gateView !== undefined && dry) process.stderr.write(`measure: --logs-moved-by "${gateView}" would run the view on every development log at the code and with the patch (outside the lock; not under --dry-queue), and the variant then on the logs it moved\n`);
+  else if (gateView !== undefined) {
     const code = opt("at") ?? opt("snapshot") ?? "HEAD";
     const patchAt = args.indexOf("--variant-patch");
     const patchFile = args[patchAt + 1] as string;
@@ -745,7 +749,7 @@ export async function queueMeasure(argv: readonly string[]): Promise<void> {
         const peers = coveringPeers(order, sides, shaOf);
         if (peers.length) {
           const endsIn = Math.max(...peers.map((p) => ticketEndsIn(order, p.ticket, history)));
-          const wait = !args.includes("--no-wait-peer") && endsIn <= PEER_WAIT_MAX_MS;
+          const wait = !args.includes("--no-wait-peer") && endsIn <= PEER_WAIT_MAX_MS && !dry;
           for (const l of peerLines(peers, sides.reduce((n, s) => n + s.lacking, 0), endsIn, !args.includes("--no-wait-peer"))) process.stderr.write(l + "\n");
           if (wait) {
             let beats = 0;
@@ -779,6 +783,10 @@ export async function queueMeasure(argv: readonly string[]): Promise<void> {
     process.stderr.write(`measure: the answer cache wasn't checked at queue time (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
   }
   const small = smallMeasure(args) ?? kept;
+  if (small && dry) {
+    process.stdout.write(`measure --dry-queue: ${small}: would run at once, outside the test lock\nEFSIM-DONE measure-dry-queue pass\n`);
+    return;
+  }
   if (small) {
     process.stderr.write(`measure: ${small}: not queued for the test lock\n`);
     process.env.EFSIM_NO_TEST_LOCK = "1";
@@ -824,5 +832,11 @@ export async function queueMeasure(argv: readonly string[]): Promise<void> {
   const queued = [process.execPath, join(dirname(fileURLToPath(import.meta.url)), "measure.ts"), ...args];
   const sha = (ref: string) => spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" }).stdout?.trim() || null;
   const ticket = measureTicket(args, lockHistory(), small ? null : keptWorkOrNull(args));
+  if (dry) {
+    const est = queueEstimate(ticket.kind, ticket.label, Date.now(), ticket.expected);
+    const min = (ms: number) => `~${Math.max(1, Math.round(ms / 60_000))} min`;
+    process.stdout.write(`measure --dry-queue: would queue a ${ticket.kind === "short" ? "short job (the side lane)" : "long job (the main lane)"} labelled "${ticket.label}"${est ? `: a wait of ${min(est.waitMs)}, then ${min(est.runMs)} of run` : ticket.expected !== undefined ? `, expected ${min(ticket.expected)}` : ""}; nothing queued\nEFSIM-DONE measure-dry-queue pass\n`);
+    return;
+  }
   void runLockedAsync(queued, { kind: ticket.kind, who: "measure", done: "measure", label: ticket.label, ...(ticket.expected !== undefined ? { expected: ticket.expected } : {}), answers: ownTicketAnswers(queued.join(" "), sha) }).then((c) => (process.exitCode = c));
 }

@@ -128,6 +128,12 @@
 //                       measure, not at premerge; seconds)
 // The summary also counts the logs whose listed effects carry no since / source (imported before 2026-11-16; hold-outs
 // as a count only): a change that rests on the log's lanes can't move them, so "unchanged" there means untested.
+//   --dry-queue         every queue-time step and its lines (the code pinned, smoke-first's decision, the peers, a
+//                       run outside the lock (smallMeasure, keptMeasure) or the ticket's kind, label and estimate, the
+//                       cost and narrower lines), then exit with no ticket and nothing measured: what a measure would
+//                       do and cost before its minutes are spent (round 71, the round-70-measure-records report point
+//                       3). smoke --examples and --logs-moved-by's views are named, not run; no peer is waited for.
+//                       Its last line `measure --dry-queue: …`, then `EFSIM-DONE measure-dry-queue pass`
 //   --no-smoke-first    queue a change to the engine's timeline (packages/engine/src/timeline/) or assumptions.ts
 //                       even where an example stops playing: by default measure runs `smoke --examples` (outside the
 //                       lock, seconds) on the working tree before it queues such a change and refuses when one fails
@@ -521,6 +527,7 @@ export function measureOptions(argv: readonly string[]) {
       "wait-peer": { type: "boolean", default: true },
       unaided: { type: "boolean", default: false },
       "smoke-first": { type: "boolean", default: true },
+      "dry-queue": { type: "boolean", default: false },
     },
     allowNegative: true,
   });
@@ -3523,7 +3530,7 @@ async function entry(): Promise<void> {
     process.stdout.write("EFSIM-DONE measure fail\n");
     process.exit(2);
   }
-  if (testLockFile()) {
+  if (testLockFile() || argv.includes("--dry-queue")) {
     // The queue's side (scripts/measure-queue.ts), imported here alone: it imports this module's helpers.
     await (await import("./measure-queue.ts")).queueMeasure(argv);
   } else {
