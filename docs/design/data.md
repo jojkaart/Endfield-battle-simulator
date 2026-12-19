@@ -40,6 +40,12 @@ version it was played on; simulations (scenarios, examples, team-ab, the
 search) use the newest kept version. Logs are refreshed with each patch, so
 only a few versions are kept (1.6, 1.7 and 1.7.2 now); adding one at a patch and
 retiring one are each a short step ([data/README.md](../../data/README.md#game-versions)).
+An update that keeps the client's version number (1.7's 2026-12-16 one) is a
+new kept version `<patch>.<n>`, never a pin move in place, which would re-date
+every log of the version to data it never ran on
+([data/README.md](../../data/README.md#an-update-within-a-patch); `node
+scripts/fetch-data.ts --dry-run --pins … [--version <id>]` counts what a move
+would touch).
 Nothing here is built for many versions.
 
 - **The registry:** [`packages/data/versions.json`](../../packages/data/versions.json)
