@@ -144,3 +144,10 @@ test. Branch worktree-agent-a0dac3bce34fed00f, base 72f4768.
   hand editing.
 - scripts/edit.ts blocks and the for-the-lead dry run made the CLAUDE.md
   proposals checkable against the merged CLAUDE.md.
+
+## Outcome (round 70)
+
+- 1 (A throwaway repository's copied scripts missed a new import; only the full premerge caught it): done (6f936c36, 2c287d25): agent D: tests/helpers/script-copy.ts copyScriptClosure copies a script with its imports; tests/test-inputs.test.ts tests it and refuses a hand copy of a script.
+- 2 (snapshots:update replayed every pending log twice for a change identity had proven a move): done (e70c7d6e): agent D: identity over every log hashes each log's snapshot entry too, and its "same" keeps a proof that snapshots:update reads to copy the pending step's files.
+- 3 (A commit took the previous commit's message from a stale scratch/msg.txt): done (1cb87b9f): agent E: the bash guard refuses a stale message file (by git's cleanup, a recent commit's subject or its age).
+- 4 (A test's own `// scans:` header didn't stop the text match from flagging it): done (70c7db24): agent E: a test's `// scans:` header judges that test alone; the registry has tests of its own.

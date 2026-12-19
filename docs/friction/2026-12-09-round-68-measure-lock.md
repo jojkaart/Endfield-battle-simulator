@@ -172,3 +172,12 @@ work left over from this round.
   `split-module --reexport` let a 49-name move land without touching another agent's file.
 - `node scripts/runstate.ts wait <file> <job> --limit 9.5` made the sub-agent's foreground waits on snapshots and
   premerge (in the queue behind three other worktrees) painless.
+
+## Outcome (round 70)
+
+- 1 (A new measure job kind touches eight places, and only two tests notice a missing one): done (7a7afa91, be0e2ff4): agent C: a job kind is one scripts/measure-jobs/context.ts JOB_KIND_SPECS entry; the worker's dispatch, identity's `--worker` checks (workerChecks) and the view builders read it, and tests/answer-cache.test.ts names each missing piece.
+- 2 (testlock.ts still re-exports the queue model moved to lockqueue.ts: 34 names, 10 importers to repoint): done (31d1a93c, a72cb3fa): agent D: testlock.ts re-exports none of lockqueue.ts; its importers, measure.ts among them, import the queue's names from lockqueue.ts.
+- 3 (split-module.ts reads a local variable as a reference to the module's own declaration of that name): done (fe17ed44): agent E: a local of a top-level name's name is no reference to it.
+- 4 (measure.ts main still decides each variant's reach inline): done (d0a73022): agent C: measure.ts variantReach / variantNeedsPlain, tested by a call (tests/measure-reach.test.ts).
+- 5 (lead-files.ts `--record ticket` names testlock.ts as the Ticket's file after its move): done (13134b5e): agent F: the ticket header comes from the Ticket's declaration, and `--record type:<Name>` names a sub-record's declaration, holders and copies.
+- 6 (The kept-records views still pass `quiet: true` where `rest` now says what happens to the logs left): done (fc275369, 78df75dc): agent C: `zmdlogs totals --by event` and `zmdlogs unaided` say their kept count in keptLine's words; `gates` keeps `quiet` for its second record of the same answers.

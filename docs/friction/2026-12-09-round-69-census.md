@@ -131,3 +131,11 @@ look into Mi Fu, Yvonne, Rossi and Akekuri. Merged:
 - `zmdlogs control <fixture>` made the takesControl error obvious once I looked, and the fix moved no verdict, which
   the measure said plainly.
 - `node scripts/tried.ts new <slug> --commits a..b` kept both reverted tries in one command each.
+
+## Outcome (round 70)
+
+- 1 (`measure --split commits` doesn't split the unaided error, so two reverted tries rode along unseen): done (f7fd2741): agent C: `measure --unaided` compares each `--split` part on the fights whose unaided run the whole change moved.
+- 2 (The unaided run doesn't apply the fixture's stage factors): done (1ac411b0, 5f1df1a2) but the break phase's end in the simulation (carried: 2026-12-19-backlog-after-round-70.md point 1): agent B: TimelineScenario.damageFactors, filled by unaided.ts unaidedScenario from stage.ts stageDamageFactors, so landedTotal carries the fixture's factors (8915 +43.3 → −16.7%, the Hard 11 fights −36 to −76 points).
+- 3 (The unaided view's "teammate attack" count hides which skills the log's teammate casts were): done (9eba17a3, d4e436ed): agent A: UnaidedRun.teammateSkills and the view's "logged teammate casts by skill" line, with its question row.
+- 4 (A timeline/ change gets no `smoke --examples` from lint:changed, so the chain-head rule failed late): done (cfc46ca1): agent E: lint:changed runs the examples for an engine timing change.
+- 5 (A commit restoring a file to its merge-base text is refused by the guard after lint:changed passed): done (cfc46ca1): agent E: lint:changed records a restored file, so the guard takes its commit.

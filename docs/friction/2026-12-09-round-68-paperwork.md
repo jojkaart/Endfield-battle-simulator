@@ -76,3 +76,9 @@ snapshots:update and premerge), on branch worktree-agent-ac8eb13200578fdc1 from 
   retry and kept a wrong message out of the history.
 - `runstate.ts wait … --limit 9.5` in the foreground covered both snapshots:update and premerge. Neither needed a
   second call.
+
+## Outcome (round 70)
+
+- 1 (The drafts credit a journal commit that also changes docs/open-problems.md): done (b9df748b): agent F: friction.ts isDocsOnly: a commit of docs alone is left out of a point a code commit names.
+- 2 (The edited outcomes are appended to ten reports by a scratch script): done (b9df748b): agent F: `friction.ts outcomes --apply <edited printout>`, all or nothing (this outcome went in by it).
+- 3 (`summary --backlog` drafts the backlog's Task paragraph, but needs the backlog file to exist first): done (b9df748b): agent F: `carry --title` writes the title and a Task placeholder, which `summary --backlog` replaces with its draft.

@@ -110,3 +110,11 @@ fix what a log proves. No kit or engine change was kept. The tooling (unaidedRun
 - The opener words in `unaided` (`consumed fire by Laevatain`) pointed straight at the shared cause of Si's and
   Camille's windows.
 - `runstate wait` made the sub-agent's waits on snapshots and premerge painless.
+
+## Outcome (round 70)
+
+- 1 (A kit stack per press in the simulation needed a shared-file record and a probe): done (1339065c, d4e436ed, cc65a118) but the probe's last options: `zmdlogs unaided --stack <owner:stack>` / `--kit-buff <owner:id>` [--diff] (packages/logs unaidedstate.ts, unaidedRun's `atPress` callback in place of a record field); scripts/probes/kits/unaided-stack.ts stays for `--consumer` and `--element`, which docs/friction/2026-12-19-round-70-unaided-views.md point 6 carries (its own report, not the backlog).
+- 2 (Pairing a trigger's firings, check against simulation, was a hand classification): done (1339065c, d4e436ed, cc65a118): agent A: `zmdlogs unaided --trigger <owner:trigger>` pairs the firings within 1 s, then on the same event within 5 s, and classes an unpaired one by the other side's refusal.
+- 3 (A skill change's own timer in the data is invisible from the kit tools): done (31ff21ff): agent E: `efsim kit` prints the data's swap that puts a skill in its slot, with its own timer.
+- 4 (What a jump does to a cast-bound buff's expiry isn't written down): done (1d9552c2): agent F: docs/design/timeline.md and remainingOf's comment.
+- 5 (FORCED casts per kit edit: the view existed, I wrote a script): done (a8ddeaa0): agent A: FORCED first in `zmdlogs decisions`' usage, and a question row for it.
