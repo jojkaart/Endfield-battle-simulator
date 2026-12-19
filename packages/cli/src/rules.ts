@@ -1,7 +1,7 @@
 // efsim rules: play a rule-based rotation (engine policy.ts) over a long fight and report its sustained DPS, spread,
 // robustness to the reaction delay, which rules fired and how learnable it is; --search improves it (policysearch.ts).
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Ajv2020 } from "ajv/dist/2020.js";
@@ -13,6 +13,8 @@ import {
   POLICY_JITTER,
   POLICY_REACTION_SECONDS,
   RULE_SEARCH_PENALTY,
+  checkProblems,
+  checksPass,
   critTriggers,
   cueCost,
   describeCue,
@@ -30,12 +32,14 @@ import {
   type Learnability,
   type PolicyRun,
   type RuleList,
+  type RuleRunChecks,
   type RuleScore,
   type SustainedDistribution,
   type TimelineScenario,
 } from "@efsim/engine";
 import { num, pct, signedPct, table } from "./format.ts";
-import { alternatives, gainText, holds, underAssume, verdict } from "./assume.ts";import { paired } from "./diagnose.ts";
+import { alternatives, gainText, holds, underAssume, verdict } from "./assume.ts";
+import { paired } from "./diagnose.ts";
 import { defaultWorkers, runRulesJobs, type RulesJob, type RulesResult } from "./rulespool.ts";
 import { codeProvenance } from "./provenance.ts";
 
@@ -50,6 +54,21 @@ export const PER_SEED_HEAD = "Per seed (sustained DPS";
 const describeLearn = (l: Learnability) => `complexity ${l.complexity}`;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+
+/**
+ * The example teams: every examples/<name>.rules.json with its <name>.scenario.json and <name>-zero.scenario.json beside
+ * it, sorted. scripts/team-ab.ts's default teams and the example lists' tests (tests/policy-checks.test.ts,
+ * tests/policy-stepping.test.ts) read this one list (round 71, the si-mimino-rossi-endmin-team report point 2: each test
+ * kept its own copy, and a new team meant five hand edits; docs/design/rules.md "Adding an example team").
+ */
+export function exampleTeams(root = ROOT): string[] {
+  const dir = join(root, "examples");
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".rules.json"))
+    .map((f) => f.slice(0, -".rules.json".length))
+    .filter((t) => existsSync(join(dir, `${t}.scenario.json`)) && existsSync(join(dir, `${t}-zero.scenario.json`)))
+    .sort();
+}
 
 /** A rule list file, checked against schemas/rules.schema.json (operators still by ID or name: resolveRuleList). */
 export function readRuleList(file: string): RuleList {
@@ -134,6 +153,8 @@ export interface RulesOptions {
   readonly perSeed?: boolean;
   /** The report as one JSON line, a RulesRecord, in place of the text (the plain report only: no search or comparison). */
   readonly json?: boolean;
+  /** Also the damage per operator and skill kind over the seeds (kindRows; RulesRecord.byKind has it always). */
+  readonly byKind?: boolean;
   /** Worker threads (default: cores less one; 1: none). */
   readonly workers?: number;
   readonly progress?: (line: string) => void;
@@ -174,6 +195,10 @@ interface Evaluation {
   readonly robust: { readonly bot: number; readonly normal: number; readonly slow: number };
   readonly first60: readonly number[];
   readonly totals: readonly number[];
+  /** checkRuleRun on each seed's run at the default delay (evaluate's `check`; null: not checked). */
+  readonly checks: readonly RuleRunChecks[] | null;
+  /** Each seed's damage per operator and skill kind over the whole fight (PolicyRun.byKind). */
+  readonly byKind: readonly PolicyRun["byKind"][];
 }
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -182,22 +207,42 @@ const sd = (xs: readonly number[]) => {
   return Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / xs.length);
 };
 
-/** The list's runs on seeds first…first + n − 1 at the delay (the battle's crit mode as `efsim rules` plays it). */
-function seedRuns(data: GameData, scenario: TimelineScenario, list: RuleList, reaction: number, seeds: number, first = 1, detailFirst = false): RulesJob[] {
+/**
+ * The list's runs on seeds first…first + n − 1 at the delay (the battle's crit mode as `efsim rules` plays it); `check`:
+ * the first that many with checkRuleRun (RulesJob.check).
+ */
+function seedRuns(data: GameData, scenario: TimelineScenario, list: RuleList, reaction: number, seeds: number, first = 1, detailFirst = false, check = 0): RulesJob[] {
   const crit = distributionCritMode(data, scenario);
   return Array.from({ length: seeds }, (_, i) => ({
     scenario: { ...scenario, options: { ...scenario.options, crit, seed: first + i } },
     list,
     options: { reactionSeconds: reaction, seed: first + i },
     ...(detailFirst && i === 0 ? { detail: true } : {}),
+    ...(i < check ? { check: true } : {}),
   }));
 }
 
-async function evaluate(data: GameData, scenario: TimelineScenario, list: RuleList, reaction: number, seeds: number, workers: number, firstSeed = 1): Promise<Evaluation> {
+/** The example checks' verdict on some runs (checkRuleRun): failing runs of how many, and the problems in words (checkProblems). */
+export interface ChecksRecord {
+  readonly runs: number;
+  readonly failing: number;
+  readonly problems: readonly { readonly text: string; readonly runs: number }[];
+}
+const checksRecord = (data: GameData, cs: readonly RuleRunChecks[]): ChecksRecord => {
+  const failing = cs.filter((c) => !checksPass(c));
+  return { runs: cs.length, failing: failing.length, problems: checkProblems(data, failing) };
+};
+/** A ChecksRecord in words: "pass (5 runs)", or the failing runs and each problem. */
+export const checksText = (c: ChecksRecord): string =>
+  c.failing === 0 ? `pass (${c.runs} run${c.runs === 1 ? "" : "s"})` : `${c.failing} of ${c.runs} runs fail: ${c.problems.map((p) => `${p.text} (${p.runs} run${p.runs === 1 ? "" : "s"})`).join("; ")}`;
+/** The plain report's checks line's head (scripts/team-ab.ts normalized leaves it out: it describes the list, not the fight). */
+export const CHECKS_HEAD = "Example checks (";
+
+async function evaluate(data: GameData, scenario: TimelineScenario, list: RuleList, reaction: number, seeds: number, workers: number, firstSeed = 1, check = false): Promise<Evaluation> {
   const crit = distributionCritMode(data, scenario);
   const triggers = crit === "distribution" ? critTriggers(data, scenario) : [];
   const jobs: RulesJob[] = [
-    ...seedRuns(data, scenario, list, reaction, seeds, firstSeed, true),
+    ...seedRuns(data, scenario, list, reaction, seeds, firstSeed, true, check ? seeds : 0),
     { scenario, list, options: { reactionSeconds: 0 } },
     ...Array.from({ length: seeds }, (_, i): RulesJob => ({ scenario, list, options: { reactionSeconds: reaction * 2, seed: firstSeed + i } })),
   ];
@@ -216,7 +261,49 @@ async function evaluate(data: GameData, scenario: TimelineScenario, list: RuleLi
     robust: { bot: (res[seeds] as RulesResult).sustainedDps, normal: mean(dps), slow: mean(res.slice(seeds + 1).map((r) => r.sustainedDps)) },
     first60: runs.map((r) => r.first60),
     totals: runs.map((r) => r.total),
+    checks: check ? runs.map((r) => r.checks as RuleRunChecks) : null,
+    byKind: runs.map((r) => r.byKind),
   };
+}
+
+/** One operator's damage from one skill kind over the whole fight, over the seeds (RulesRecord.byKind). */
+export interface KindRow {
+  readonly operator: string;
+  readonly name: string;
+  /** The skill kind of the casts its hits belong to (PolicyRun.byKind: `triggered` for a hit no cast made). */
+  readonly kind: string;
+  /** Mean damage over the seeds, and its standard error (the seeds' sd / √n). */
+  readonly mean: number;
+  readonly se: number;
+  /** Its share of the team's mean whole-fight damage. */
+  readonly share: number;
+}
+
+/** Per operator and skill kind, the mean damage over the seeds ± its standard error and share of the team's, largest first. */
+export function kindRows(data: GameData, byKind: readonly PolicyRun["byKind"][], totals: readonly number[]): KindRow[] {
+  const n = byKind.length;
+  const keys = new Map<string, { operator: string; kind: string }>();
+  for (const b of byKind) for (const [operator, ks] of Object.entries(b)) for (const kind of Object.keys(ks)) keys.set(`${operator} ${kind}`, { operator, kind });
+  const team = mean(totals);
+  const rows = [...keys.values()].map(({ operator, kind }) => {
+    const xs = byKind.map((b) => b[operator]?.[kind] ?? 0);
+    const m = mean(xs);
+    const s = n > 1 ? Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / (n - 1)) / Math.sqrt(n) : 0;
+    return { operator, name: data.operators[operator]?.name ?? operator, kind, mean: m, se: s, share: team > 0 ? m / team : 0 };
+  });
+  return rows.sort((a, b) => b.mean - a.mean);
+}
+
+/** `rules --by-kind`: the KindRow table, damage as DPS over the whole fight. */
+function formatKinds(rows: readonly KindRow[], seconds: number, seeds: number): string[] {
+  return [
+    `By operator and skill kind (the whole ${seconds} s fight's damage, mean over ${seeds} seed${seeds === 1 ? "" : "s"} ± its standard error; triggered: hits no cast made):`,
+    table(
+      ["operator", "kind", "DPS", "± se", "share"],
+      rows.map((r) => [r.name, r.kind, n0(r.mean / seconds), n0(r.se / seconds), pct(r.share)]),
+      ["l", "l", "r", "r", "r"],
+    ),
+  ];
 }
 
 const n0 = (x: number) => num(Math.round(x), 0);
@@ -255,6 +342,7 @@ function formatEvaluation(data: GameData, e: Evaluation, reaction: number, refer
   if (g) lines.push(`Given up (seed 1): ${e.run.givenUp.length} press${e.run.givenUp.length === 1 ? "" : "es"} that couldn't start within the wait (first at ${(g.frame / FPS).toFixed(1)} s: ${describeStep(data, g.step)})`);
   const shares = Object.entries(e.run.perOperator).sort((a, b) => b[1] - a[1]).map(([op, d]) => `${data.operators[op]?.name ?? op} ${pct(d / e.run.total)}`);
   lines.push(`Shares (seed 1): ${shares.join(", ")}`);
+  if (e.checks) lines.push(`${CHECKS_HEAD}engine checkRuleRun, which tests/policy-checks.test.ts holds every example list to; these ${e.checks.length} runs): ${checksText(checksRecord(data, e.checks))}`);
   if (reference) {
     const f60 = mean(e.first60);
     lines.push(`Reference: the scenario's own rotation on the timeline (${reference.seconds} s): ${n0(reference.total)} (${n0(reference.total / reference.seconds)} DPS over its ${reference.seconds} s); the rules' first 60 s: ${n0(f60)} (${signedPct(f60 / reference.total - 1)}${reference.seconds === 60 ? "" : ", different lengths"})`);
@@ -289,6 +377,10 @@ export interface RulesRecord {
   readonly robust: { readonly bot: number; readonly normal: number; readonly slow: number };
   /** The whole fight's mean damage, its length (s), and the opener's end (s, seed 1). */
   readonly whole: { readonly total: number; readonly seconds: number; readonly openerEnd: number };
+  /** Each seed's whole-fight damage, seeds firstSeed… (round 71, the si-mimino-rossi-endmin-team report point 4). */
+  readonly totals: readonly number[];
+  /** Per operator and skill kind, the whole fight's mean damage over the seeds ± its standard error and its share (kindRows). */
+  readonly byKind: readonly KindRow[];
   /** The first seed's run: damage per minute, presses given up, each rule's fired count, each operator's share. */
   readonly byMinute: readonly number[];
   readonly givenUp: number;
@@ -298,6 +390,8 @@ export interface RulesRecord {
   readonly reference: { readonly total: number; readonly seconds: number } | null;
   readonly first60: number;
   readonly learnability: Learnability;
+  /** checkRuleRun on each seed's run (round 71, the si-mimino-rossi-endmin-team report point 1). */
+  readonly checks: ChecksRecord | null;
 }
 
 function rulesRecord(data: GameData, e: Evaluation, o: { file: string; team: readonly string[]; controlled: string; seconds: number; reaction: number; assume: Readonly<Record<string, string>>; reference: { total: number; seconds: number } | null }): RulesRecord {
@@ -317,6 +411,8 @@ function rulesRecord(data: GameData, e: Evaluation, o: { file: string; team: rea
     distribution: { sd: d.sd, sdDelays: d.sdDelays, sdCrits: d.sdCrits, p5: d.p5, p95: d.p95 },
     robust: e.robust,
     whole: { total: mean(e.totals), seconds: e.run.durationFrames / FPS, openerEnd: e.run.openerEnd / FPS },
+    totals: e.totals,
+    byKind: kindRows(data, e.byKind, e.totals),
     byMinute: e.run.byMinute,
     givenUp: e.run.givenUp.length,
     fired: e.run.fired,
@@ -324,6 +420,7 @@ function rulesRecord(data: GameData, e: Evaluation, o: { file: string; team: rea
     reference: o.reference,
     first60: mean(e.first60),
     learnability: e.learn,
+    checks: e.checks ? checksRecord(data, e.checks) : null,
   };
 }
 
@@ -355,12 +452,13 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
     "",
   ];
   const firstSeed = options.firstSeed ?? 1;
-  const start = await evaluate(data, fight, list, reaction, seeds, workers, firstSeed);
+  const start = await evaluate(data, fight, list, reaction, seeds, workers, firstSeed, true);
   if (options.json) {
     return JSON.stringify(rulesRecord(data, start, { file, team, controlled, seconds, reaction, assume: Object.fromEntries(assumed), reference }));
   }
   lines.push(...formatEvaluation(data, start, reaction, reference));
   if (noReference) lines.push(noReference);
+  if (options.byKind) lines.push("", ...formatKinds(kindRows(data, start.byKind, start.totals), seconds, seeds));
   if (options.perSeed) lines.push(`${PER_SEED_HEAD}, seeds ${firstSeed}–${firstSeed + seeds - 1}): ${start.dps.map((x) => Math.round(x)).join(" ")}`);
 
   // Another list on common seeds: the usual ones and fresh ones (a list found or judged on seeds 1…k is biased up there).
@@ -490,7 +588,7 @@ export interface TableRow {
  * scenario and each scenario variant, each plain and under each variant's readings; lists outer, then scenarios, then
  * readings, so the first case is the first list, plain, on the given scenario.
  */
-export function caseGrid(lists: readonly TableRow[], scenarios: readonly { readonly label: string; readonly scenario: TimelineScenario; readonly alsoScenario?: TimelineScenario }[], variants: readonly { readonly label: string; readonly assume: Readonly<Record<string, string>> }[]): TableRow[] {
+export function caseGrid(lists: readonly TableRow[], scenarios: readonly ScenarioVariant[], variants: readonly { readonly label: string; readonly assume: Readonly<Record<string, string>> }[]): TableRow[] {
   return lists.flatMap((l) =>
     [null, ...scenarios].flatMap((s) =>
       [null, ...variants].map((v): TableRow => ({
@@ -502,6 +600,83 @@ export function caseGrid(lists: readonly TableRow[], scenarios: readonly { reado
       })),
     ),
   );
+}
+
+/** A scenario variant of the grid (caseGrid's `scenarios`): its label, the given start's scenario and the second's. */
+export interface ScenarioVariant {
+  readonly label: string;
+  readonly scenario: TimelineScenario;
+  readonly alsoScenario?: TimelineScenario;
+}
+
+/** A team member by id or by name as the game shows it (case-insensitive), as rule lists name them. */
+export function teamOperator(data: GameData, team: readonly string[], x: string): string {
+  if (team.includes(x)) return x;
+  const byName = team.filter((op) => data.operators[op]?.name.toLowerCase() === x.toLowerCase());
+  if (byName.length === 1) return byName[0] as string;
+  throw new Error(`${x} isn't an operator of the team (${team.map((op) => `${data.operators[op]?.name ?? op} = ${op}`).join(", ")})`);
+}
+
+/**
+ * `--controlled-variant <op>` (round 71, the si-mimino-rossi-endmin-team report point 5: "which operator to control"
+ * took a scenario file per operator and its `-zero` companion, written with jq): the given scenario and its second
+ * start with that operator controlled.
+ */
+export function controlledVariant(data: GameData, scenario: TimelineScenario, also: TimelineScenario | undefined, op: string): ScenarioVariant {
+  const id = teamOperator(data, scenario.team.map((b) => b.operator), op);
+  return { label: `${data.operators[id]?.name ?? id} controlled`, scenario: { ...scenario, controlled: id }, ...(also ? { alsoScenario: { ...also, controlled: id } } : {}) };
+}
+
+let buildCheck: ((b: unknown) => string | null) | null = null;
+/** A build checked against schemas/build.schema.json: null, or the schema's complaint. */
+function buildProblem(b: unknown): string | null {
+  if (!buildCheck) {
+    const ajv = new Ajv2020({ allErrors: true, strict: true });
+    const validate = ajv.compile(JSON.parse(readFileSync(join(ROOT, "schemas", "build.schema.json"), "utf8")) as object);
+    buildCheck = (x) => (validate(x) ? null : ajv.errorsText(validate.errors));
+  }
+  return buildCheck(b);
+}
+
+/**
+ * `--build-variant <op>.<path>=<value>` (round 71, the si-mimino-rossi-endmin-team report point 5: "her basic attack at
+ * 9–12" took a scenario file per level and its `-zero` companion): the given scenario and its second start with one
+ * field of an operator's build set, e.g. `Mimino.skillLevels.basic=12` or `Rossi.weapon.skillLevels.2=5` (a number
+ * indexes an array; the value is JSON where it parses, else a string). The changed build must still pass
+ * schemas/build.schema.json (a misspelt field is refused).
+ */
+export function buildVariant(data: GameData, scenario: TimelineScenario, also: TimelineScenario | undefined, spec: string): ScenarioVariant {
+  const eq = spec.indexOf("=");
+  const dot = spec.indexOf(".");
+  if (eq < 0 || dot < 0 || dot > eq) throw new Error(`--build-variant ${spec}: give <operator>.<path>=<value> (e.g. Mimino.skillLevels.basic=12)`);
+  const id = teamOperator(data, scenario.team.map((b) => b.operator), spec.slice(0, dot));
+  const path = spec.slice(dot + 1, eq).split(".");
+  const text = spec.slice(eq + 1);
+  let value: unknown = text;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    // a string
+  }
+  const set = (sc: TimelineScenario): TimelineScenario => ({
+    ...sc,
+    team: sc.team.map((b) => {
+      if (b.operator !== id) return b;
+      const copy = structuredClone(b) as unknown as Record<string, unknown>;
+      let at: Record<string, unknown> = copy;
+      for (const k of path.slice(0, -1)) {
+        const next = at[k];
+        if (next === undefined) at[k] = {};
+        else if (next === null || typeof next !== "object") throw new Error(`--build-variant ${spec}: ${k} isn't an object in ${data.operators[id]?.name ?? id}'s build`);
+        at = at[k] as Record<string, unknown>;
+      }
+      at[path.at(-1) as string] = value;
+      const problem = buildProblem(copy);
+      if (problem) throw new Error(`--build-variant ${spec}: the build is no longer valid (schemas/build.schema.json): ${problem}`);
+      return copy as unknown as typeof b;
+    }),
+  });
+  return { label: spec, scenario: set(scenario), ...(also ? { alsoScenario: set(also) } : {}) };
 }
 
 /**
@@ -524,6 +699,8 @@ export interface TableCaseRecord {
   readonly scenario?: string;
   readonly comboPriority?: readonly string[];
   readonly complexity: number;
+  /** The example checks on its first TABLE_CHECK_SEEDS seeds of each start (checkRuleRun). */
+  readonly checks: ChecksRecord;
   /** Per start (the given one first), each seed's sustained DPS, seeds firstSeed…. */
   readonly perSeed: readonly (readonly number[])[];
   readonly means: readonly number[];
@@ -553,6 +730,9 @@ export interface TableOptions {
   readonly progress?: (line: string) => void;
 }
 
+/** Seeds of each start a row of `efsim rules` with several lists is checked on (checkRuleRun: about 1.5 runs each). */
+export const TABLE_CHECK_SEEDS = 3;
+
 /** Every order of a team (`--priorities`: n! combo priority orders). */
 export const orders = (xs: readonly string[]): string[][] => (xs.length <= 1 ? [[...xs]] : xs.flatMap((x, i) => orders([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p])));
 
@@ -580,12 +760,16 @@ export async function rulesTable(data: GameData, scenario: TimelineScenario, row
   const resolved = rows.map((r) => ({ ...r, list: resolveRuleList(data, team, r.list) }));
   // A row's own scenario (a scenario variant) on each start, its combo priority order and readings over it.
   const rowStart = (r: TableRow, s: number, st: (typeof starts)[number]) => underAssume({ ...((s === 0 ? r.scenario : r.alsoScenario) ?? st.scenario), ...(r.comboPriority ? { comboPriority: [...r.comboPriority] } : {}) }, r.assume ?? {});
-  const jobs = resolved.flatMap((r) => starts.flatMap((st, s) => seedRuns(data, rulesFight(rowStart(r, s, st), seconds), r.list, reaction, seeds, first)));
+  // The example checks on each row's first TABLE_CHECK_SEEDS seeds of each start (round 71, the
+  // si-mimino-rossi-endmin-team report point 1): a column, and a line per failing row.
+  const checkSeeds = Math.min(seeds, TABLE_CHECK_SEEDS);
+  const jobs = resolved.flatMap((r) => starts.flatMap((st, s) => seedRuns(data, rulesFight(rowStart(r, s, st), seconds), r.list, reaction, seeds, first, false, checkSeeds)));
   options.progress?.(`rules: ${rows.length} ${rows.some((r) => r.parts) ? "cases" : "lists"} × ${starts.length} start${starts.length === 1 ? "" : "s"} × ${seeds} seeds = ${jobs.length} runs on ${workers} worker${workers === 1 ? "" : "s"}`);
   const res = await runRulesJobs(data, jobs, workers);
   // Per row, per start: each seed's sustained DPS.
   const dps = resolved.map((_, i) => starts.map((_s, s) => res.slice((i * starts.length + s) * seeds, (i * starts.length + s + 1) * seeds).map((x) => x.sustainedDps)));
   const objective = dps.map((per) => startsObjective(per));
+  const checks = resolved.map((_, i) => checksRecord(data, starts.flatMap((_s, s) => res.slice((i * starts.length + s) * seeds, (i * starts.length + s) * seeds + checkSeeds).map((x) => x.checks as RuleRunChecks))));
   const assumed = Object.entries(scenario.options.assume ?? {});
   if (options.json) {
     const rec = (m: { gain: number; se: number }): PairedRecord => ({ gain: m.gain, se: m.se, verdict: verdict(m) });
@@ -601,6 +785,7 @@ export async function rulesTable(data: GameData, scenario: TimelineScenario, row
         ...(r.parts?.scenario ? { scenario: r.parts.scenario } : {}),
         ...(r.comboPriority ? { comboPriority: r.comboPriority } : {}),
         complexity: learnability(r.list).complexity,
+        checks: checks[i] as ChecksRecord,
         perSeed: per,
         means: per.map(mean),
         ...(starts.length > 1 ? { objective: objective[i] ?? [] } : {}),
@@ -613,10 +798,13 @@ export async function rulesTable(data: GameData, scenario: TimelineScenario, row
     `Rules lists compared: ${team.map(name).join(", ")}; ${seconds} s fight; reaction ${reaction} s ± ${POLICY_JITTER * 100}%; seeds ${first}–${first + seeds - 1} common to every list${starts.length > 1 ? `; ${starts.map((s, i) => `start ${i + 1}: ${s.label}`).join(", ")}; the objective: their mean per seed` : ""}; ${codeProvenance()}${assumed.length ? `; assuming ${assumed.map(([k, v]) => `${k}=${v}`).join(", ")}` : ""}`,
     "",
     table(
-      ["#", "list", ...starts.map((_s, i) => `${starts.length > 1 ? `${startName(i)}: ` : ""}mean (sd)`), ...(starts.length > 1 ? ["objective"] : []), "complexity"],
-      resolved.map((r, i) => [String(i + 1), r.label, ...starts.map((_s, s) => `${n0(mean(dps[i]?.[s] ?? []))} (${n0(sd(dps[i]?.[s] ?? []))})`), ...(starts.length > 1 ? [n0(mean(objective[i] ?? []))] : []), String(learnability(r.list).complexity)]),
-      ["r", "l", ...starts.map(() => "r" as const), ...(starts.length > 1 ? ["r" as const] : []), "r"],
+      ["#", "list", ...starts.map((_s, i) => `${starts.length > 1 ? `${startName(i)}: ` : ""}mean (sd)`), ...(starts.length > 1 ? ["objective"] : []), "complexity", "checks"],
+      resolved.map((r, i) => [String(i + 1), r.label, ...starts.map((_s, s) => `${n0(mean(dps[i]?.[s] ?? []))} (${n0(sd(dps[i]?.[s] ?? []))})`), ...(starts.length > 1 ? [n0(mean(objective[i] ?? []))] : []), String(learnability(r.list).complexity), checks[i]?.failing ? `fail ${checks[i]?.failing}/${checks[i]?.runs}` : "pass"]),
+      ["r", "l", ...starts.map(() => "r" as const), ...(starts.length > 1 ? ["r" as const] : []), "r", "l"],
     ),
+    "",
+    `${CHECKS_HEAD}engine checkRuleRun, which tests/policy-checks.test.ts holds every example list to): seeds ${first}–${first + checkSeeds - 1} of each start; ${checks.some((c) => c.failing) ? "failing:" : "every list passes."}`,
+    ...resolved.flatMap((r, i) => (checks[i]?.failing ? [`  #${i + 1} ${r.label}: ${checksText(checks[i] as ChecksRecord)}`] : [])),
     "",
     `Paired against #1 (${resolved[0]?.label}), on the same seeds:`,
   ];

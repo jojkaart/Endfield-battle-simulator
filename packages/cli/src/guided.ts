@@ -11,6 +11,21 @@
 // (the team's zero-energy companion), every list is played on both starts and scored per seed by the mean of the
 // two (startsObjective): the team's sustained DPS when half its fights start with full bars and half from zero. The
 // old objective (the given start only, the second a veto) is `objective: "first"`.
+//
+// The example checks (round 71, the si-mimino-rossi-endmin-team report point 1: a confirmed list cut Rossi's own
+// ultimate buff, which tests/policy-checks.test.ts refused only after every number had been measured on it): a
+// candidate is kept only when its runs on the screening seeds fail checkRuleRun (engine policydiag.ts) no more often
+// than the current list's; one that fails more is tried with a guard on each rule whose presses cut their operator's
+// own ultimate state (guardEdits: the rule read only so many seconds after that ultimate), judged as an edit. --out
+// is written only when the list it writes fails exampleChecks (the test's runs) no more than the input list, and the
+// verify seeds' checks no more often.
+//
+// Scenario variants (round 71, the si-mimino-rossi-endmin-team report point 3: a team whose controlled operator is
+// open needed one search per operator, and each found its own local optimum): GuidedOptions.variants adds each
+// variant's starts (the scenario and its second start) to the starts every list is played on, the objective their
+// mean, so one search scores a candidate under every controlled operator or build at once; the check's per-start
+// lines say which variant a list wins on. Several start lists are the command's: one search from each, the final
+// lists then paired on fresh seeds (compareGuided).
 
 import { rmSync, writeFileSync } from "node:fs";
 import {
@@ -30,7 +45,12 @@ import {
   guidedEdits,
   splitEdit,
   EngineError,
+  checkProblems,
+  checksPass,
+  exampleChecks,
+  guardEdits,
   type PolicyCue,
+  type RuleRunChecks,
   type EditJudgement,
   type GameData,
   type GuideRun,
@@ -42,7 +62,7 @@ import {
 } from "@efsim/engine";
 import { num, pct, table } from "./format.ts";
 import { playSettings, seedJobs, type PlaySettings } from "./diagnose.ts";
-import { describeRuleList, ruleListText } from "./rules.ts";
+import { describeRuleList, ruleListText, type ScenarioVariant } from "./rules.ts";
 import { commandPool, type RulesPool, type RulesResult } from "./rulespool.ts";
 import { codeProvenance } from "./provenance.ts";
 import { alternatives, holds, underAssume, verdict } from "./assume.ts";
@@ -96,6 +116,12 @@ export interface GuidedOptions {
   readonly also?: { readonly scenario: Omit<TimelineScenario, "rotation">; readonly label: string };
   /** The given scenario's label in reports (default "the given start"). */
   readonly label?: string;
+  /**
+   * Scenario variants (rules.ts controlledVariant, buildVariant, a --scenario-variant file): each variant's scenario,
+   * and its second start when the search has one, are starts too, every list played on each and scored by the mean
+   * over all starts (the `mean` objective only).
+   */
+  readonly variants?: readonly ScenarioVariant[];
   readonly objective?: GuidedObjective;
   /** The final list against the start, on the fresh seeds, under each other reading of the team's kits' open assumptions (assume.ts). */
   readonly assumptions?: boolean;
@@ -135,7 +161,15 @@ export interface GuidedRound {
   readonly kept: Tried | null;
   /** Candidates that passed too but weren't chosen (the penalised score preferred another). */
   readonly alternatives: readonly Tried[];
+  /**
+   * Candidates that passed but failed the example checks on more of the screening seeds' runs than the current list
+   * (checkRuleRun), each with its problems in words (checkProblems) and how many guarded versions were tried.
+   */
+  readonly refused: readonly { readonly text: string; readonly problems: readonly CheckProblem[]; readonly guards: number }[];
 }
+
+/** One problem of the example checks in words and the runs it was in (engine checkProblems). */
+type CheckProblem = { readonly text: string; readonly runs: number };
 
 export interface GuidedResult {
   readonly settings: PlaySettings;
@@ -165,6 +199,17 @@ export interface GuidedResult {
    * kept or GuidedOptions.verifySeeds is 0.
    */
   readonly verify: { readonly seeds: number; readonly first: number; readonly gain: number; readonly se: number; readonly start: number; readonly final: number; readonly confirmed: boolean } | null;
+  /**
+   * The example checks of the list --out writes against the input list's (null when nothing was kept): `example` the
+   * test's runs (exampleChecks), `verify` checkRuleRun on the verify runs (null without them), each list's failing runs
+   * and the final list's problems; `pass` when the final list fails neither more often than the input list. --out is
+   * written only when it passes (else <out>.unconfirmed).
+   */
+  readonly checks: {
+    readonly example: { readonly runs: number; readonly input: number; readonly final: number; readonly problems: readonly CheckProblem[] };
+    readonly verify: { readonly runs: number; readonly input: number; readonly final: number; readonly problems: readonly CheckProblem[] } | null;
+    readonly pass: boolean;
+  } | null;
   /** The check under each other reading of the team's kits' open assumptions (GuidedOptions.assumptions). */
   readonly assumptions?: readonly { readonly label: string; readonly gain: number; readonly se: number; readonly holds: "holds" | "flips" | "unclear" }[];
   readonly runs: number;
@@ -217,6 +262,22 @@ function startCues(p: Played): PolicyCue[] {
   return out;
 }
 
+/** A start a list is played on: a scenario and its label. */
+type GuidedStart = { readonly scenario: Omit<TimelineScenario, "rotation">; readonly label: string };
+
+/**
+ * The starts a list is scored on: the given one, its second start (the `mean` objective), then each scenario variant's
+ * scenario and second start (GuidedOptions.variants). startCues reads the first two.
+ */
+function guidedStarts(scenario: Omit<TimelineScenario, "rotation">, o: GuidedOptions, objective: GuidedObjective): GuidedStart[] {
+  if (o.variants?.length && objective !== "mean") throw new Error("scenario variants score a list by the mean over every start: not with --objective first");
+  return [
+    { scenario, label: o.label ?? "the given start" },
+    ...(objective === "mean" && o.also ? [o.also] : []),
+    ...(o.variants ?? []).flatMap((v) => [{ scenario: v.scenario, label: v.label }, ...(o.also && v.alsoScenario ? [{ scenario: v.alsoScenario, label: `${v.label}, ${o.also.label}` }] : [])]),
+  ];
+}
+
 /** The guided search (module comment). */
 export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "rotation">, rawList: RuleList, o: GuidedOptions = {}): Promise<GuidedResult> {
   const t0 = performance.now();
@@ -228,17 +289,17 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   const M = Math.max(C, o.maxSeeds ?? 64);
   const penalty = o.penalty ?? RULE_SEARCH_PENALTY;
   const objective: GuidedObjective = o.also ? (o.objective ?? "mean") : "first";
-  const starts: { scenario: Omit<TimelineScenario, "rotation">; label: string }[] = [{ scenario, label: o.label ?? "the given start" }, ...(objective === "mean" && o.also ? [o.also] : [])];
+  const starts = guidedStarts(scenario, o, objective);
   const veto = objective === "first" ? o.also : undefined;
   // The command's pool, kept for its other batches (rulespool.ts commandPool).
   const pool: RulesPool = commandPool(data, settings.workers);
   const elapsed = () => `${((performance.now() - t0) / 1000).toFixed(0)} s`;
   let runs = 0;
-  /** Lists on every start, seeds first…first + n − 1, one batch: per list, per start. */
-  const playMany = async (lists: readonly RuleList[], n: readonly number[] | number, first: readonly number[] | number = 1, guide = true): Promise<RulesResult[][][]> => {
+  /** Lists on every start, seeds first…first + n − 1, one batch: per list, per start (`check`: with checkRuleRun on each run). */
+  const playMany = async (lists: readonly RuleList[], n: readonly number[] | number, first: readonly number[] | number = 1, guide = true, check = false): Promise<RulesResult[][][]> => {
     const ns = typeof n === "number" ? lists.map(() => n) : n;
     const fs = typeof first === "number" ? lists.map(() => first) : first;
-    const jobs = lists.flatMap((l, i) => starts.flatMap((st) => seedJobs(st.scenario, l, settings, ns[i] as number, guide ? { guide: true } : {}, fs[i] as number)));
+    const jobs = lists.flatMap((l, i) => starts.flatMap((st) => seedJobs(st.scenario, l, settings, ns[i] as number, { ...(guide ? { guide: true } : {}), ...(check ? { check: true } : {}) }, fs[i] as number)));
     const r = jobs.length ? await pool.run(jobs) : [];
     runs += r.length;
     let at = 0;
@@ -252,6 +313,17 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     );
   };
   const play = async (list: RuleList, n: number, first = 1, guide = true): Promise<RulesResult[][]> => (await playMany([list], n, first, guide))[0] as RulesResult[][];
+  /** A list's example checks on the screening seeds' runs (every start), kept per list. */
+  const checked = new Map<string, { fails: number; checks: RuleRunChecks[] }>();
+  const checksOf = async (list: RuleList): Promise<{ fails: number; checks: RuleRunChecks[] }> => {
+    const k = JSON.stringify(list);
+    const have = checked.get(k);
+    if (have) return have;
+    const checks = ((await playMany([list], S, 1, false, true))[0] as RulesResult[][]).flat().map((r) => r.checks as RuleRunChecks);
+    const c = { fails: checks.filter((x) => !checksPass(x)).length, checks };
+    checked.set(k, c);
+    return c;
+  };
   const guidesOf = (p: Played, n = Infinity) => p.flatMap((rs) => rs.slice(0, n).map((r) => r.guide as GuideRun));
   const meanPerStart = (p: Played, n = Infinity) => p.map((rs) => mean(rs.slice(0, n).map((r) => r.sustainedDps)));
   const randomRng = stream(1);
@@ -287,7 +359,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
       randomEdit: (rng, l) => editRuleList(rng, randomPool, l, 12),
     });
     const cands: { text: string; kind: GuidedEditKind | "merge"; list: RuleList }[] = [];
-    if (split.length && starts.length > 1) {
+    if (split.length && objective === "mean" && o.also) {
       const cues = startCues(curRuns);
       for (const { base, t } of split.slice(0, 2))
         for (const c of cues) {
@@ -387,8 +459,45 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     }
     const passed = triedRound.filter((t) => t.judged?.pass && (!veto || (t.also !== undefined && t.also.gain > -t.also.se)));
     const score = (t: Tried) => (t.judged as EditJudgement).gain - penalty * (t.learn.complexity - learnability(cur).complexity);
-    const kept = passed.length ? passed.reduce((a, b) => (score(b) > score(a) ? b : a)) : null;
-    rounds.push({ round, base: mean(curDps), tried: triedRound.map(({ runs: _r, ...t }) => t), kept: kept ? { ...kept, runs: [] } : null, alternatives: passed.filter((t) => t !== kept).map(({ runs: _r, ...t }) => t) });
+    // The best by the penalised score whose runs fail the example checks no more often than the current list's; one
+    // that fails more is tried with each guard (guardEdits) on the confirm seeds, a guarded version kept as an edit.
+    let kept: Tried | null = null;
+    const refused: GuidedRound["refused"][number][] = [];
+    const baseFails = passed.length ? (await checksOf(cur)).fails : 0;
+    for (const t of [...passed].sort((a, b) => score(b) - score(a))) {
+      const c = await checksOf(t.list);
+      if (c.fails <= baseFails) {
+        kept = t;
+        break;
+      }
+      const guards = veto ? [] : guardEdits(t.list, c.checks).filter((g) => !tried.has(JSON.stringify(g.list)));
+      refused.push({ text: t.text, problems: checkProblems(data, c.checks.filter((x) => !checksPass(x))), guards: guards.length });
+      o.progress?.(`round ${round}: "${t.text.slice(0, 80)}" fails the example checks on ${c.fails} of ${c.checks.length} runs (the current list on ${baseFails})${guards.length ? `: ${guards.length} guarded version${guards.length === 1 ? "" : "s"} on ${C} seeds` : ""} (${elapsed()})`);
+      for (const g of guards) {
+        tried.add(JSON.stringify(g.list));
+        const runs = await play(g.list, C);
+        const gt: Tried = {
+          text: `${t.text}; guarded: rule ${g.rule + 1} only ${g.seconds} s after ${data.operators[g.operator]?.name ?? g.operator}'s ultimate`,
+          kind: t.kind,
+          list: g.list,
+          learn: learnability(g.list),
+          screen: pairedGain(curDps.slice(0, S), objectiveOf(runs, S)),
+          judged: judgeEdit(curDps, objectiveOf(runs), S),
+          ...(starts.length > 1 ? { perStart: perStartGains(curRuns, runs) } : {}),
+          runs,
+        };
+        triedRound.push(gt);
+        if (!(gt.judged as EditJudgement).pass) continue;
+        const gc = await checksOf(g.list);
+        if (gc.fails <= baseFails) {
+          kept = gt;
+          break;
+        }
+        refused.push({ text: gt.text, problems: checkProblems(data, gc.checks.filter((x) => !checksPass(x))), guards: 0 });
+      }
+      if (kept) break;
+    }
+    rounds.push({ round, base: mean(curDps), tried: triedRound.map(({ runs: _r, ...t }) => t), kept: kept ? { ...kept, runs: [] } : null, alternatives: passed.filter((t) => t !== kept).map(({ runs: _r, ...t }) => t), refused });
     if (!kept) {
       split = triedRound.filter(disagrees).sort((a, b) => b.screen.gain - a.screen.gain).map((t) => ({ base: cur, t }));
       o.progress?.(`round ${round}: nothing clears the bar (${elapsed()})${split.length ? `; ${split.length} edit${split.length === 1 ? "" : "s"} split by the start next` : ""}`);
@@ -432,14 +541,26 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     check = { seeds: K, ...pairedGain(pa, pb), start: mean(pa), final: mean(pb), perStart };
   }
   let verify: GuidedResult["verify"] = null;
+  let checks: GuidedResult["checks"] = null;
   const V = o.verifySeeds ?? VERIFY_SEEDS;
+  const drop = new Set(unfired.filter((u) => u.same).map((u) => u.index));
+  const outList = drop.size ? { ...cur, rules: cur.rules.filter((_, i) => !drop.has(i)) } : cur;
+  let verifyChecks: NonNullable<GuidedResult["checks"]>["verify"] = null;
   if (V > 0 && rounds.some((r) => r.kept)) {
-    o.progress?.(`verify: the input list and the list --out writes on ${V} seeds from ${VERIFY_SEED} (${elapsed()})`);
-    const drop = new Set(unfired.filter((u) => u.same).map((u) => u.index));
-    const outList = drop.size ? { ...cur, rules: cur.rules.filter((_, i) => !drop.has(i)) } : cur;
-    const [a, b] = (await playMany([start.list, outList], V, VERIFY_SEED, false)) as [RulesResult[][], RulesResult[][]];
+    o.progress?.(`verify: the input list and the list --out writes on ${V} seeds from ${VERIFY_SEED}, with the example checks (${elapsed()})`);
+    const [a, b] = (await playMany([start.list, outList], V, VERIFY_SEED, false, true)) as [RulesResult[][], RulesResult[][]];
     const g = pairedGain(objectiveOf(a), objectiveOf(b));
     verify = { seeds: V, first: VERIFY_SEED, ...g, start: mean(objectiveOf(a)), final: mean(objectiveOf(b)), confirmed: verdict(g) === "gain" };
+    const failing = (p: RulesResult[][]) => p.flat().map((r) => r.checks as RuleRunChecks).filter((x) => !checksPass(x));
+    verifyChecks = { runs: a.flat().length, input: failing(a).length, final: failing(b).length, problems: checkProblems(data, failing(b)) };
+  }
+  if (rounds.some((r) => r.kept)) {
+    o.progress?.(`checks: the example checks' runs (exampleChecks) of the input list and the list --out writes (${elapsed()})`);
+    const ex = (l: RuleList) => exampleChecks(data, scenario, o.also?.scenario, l).map((r) => r.checks).filter((x) => !checksPass(x));
+    const exIn = ex(start.list);
+    const exOut = ex(outList);
+    const example = { runs: 3, input: exIn.length, final: exOut.length, problems: checkProblems(data, exOut) };
+    checks = { example, verify: verifyChecks, pass: example.final <= example.input && (verifyChecks === null || verifyChecks.final <= verifyChecks.input) };
   }
   const assumptions: NonNullable<GuidedResult["assumptions"]>[number][] = [];
   if (o.assumptions && check) {
@@ -465,6 +586,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     rounds,
     check,
     verify,
+    checks,
     runs,
     secondsTaken: (performance.now() - t0) / 1000,
     code: codeProvenance(),
@@ -566,6 +688,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
     );
     if (rd.kept) lines.push(`Kept: ${rd.kept.text}: ${pm(rd.kept.judged as EditJudgement)} over ${(rd.kept.judged as EditJudgement).seeds} seeds (${signed((rd.kept.judged as EditJudgement).freshGain)} on the seeds after the screening ones${rd.kept.perStart ? `; by start ${byStart(r, rd.kept.perStart.map(pm))}` : ""}); ${learnWords(rd.kept.learn)}.`);
     else lines.push("Nothing clears the bar: the search stops.");
+    for (const x of rd.refused) lines.push(`  Refused (it fails the example checks more often than the list it edits; ${x.guards ? `${x.guards} guarded version${x.guards === 1 ? "" : "s"} tried` : "no guard to try"}): ${x.text}: ${x.problems.map((p) => `${p.text} (${p.runs} run${p.runs === 1 ? "" : "s"})`).join("; ")}.`);
     for (const a of rd.alternatives) lines.push(`  Also passed (not chosen: the penalised score preferred the kept one): ${a.text}: ${pm(a.judged as EditJudgement)}; ${learnWords(a.learn)}.`);
   }
   lines.push("", `Final: ${n0(mean(r.final.dps))} sustained DPS over ${r.confirmSeeds} seeds (start ${n0(mean(r.start.dps))})${r.starts.length > 1 ? `; by start ${byStart(r, r.final.perStart.map(n0))}` : ""}; ${learnWords(r.final.learn)}.`);
@@ -577,6 +700,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
     const v = r.verify;
     lines.push(`${v.confirmed ? "Confirmed" : "Not confirmed"} on ${v.seeds} seeds from ${v.first} (never played by the search or the check), the list --out writes against the input list: ${n0(v.start)} → ${n0(v.final)}: ${pm(v)}${r.starts.length > 1 ? " (the objective)" : ""}: ${v.confirmed ? "a gain beyond twice its standard error" : "not a gain beyond twice its standard error, so --out is not written (the list goes beside it, <out>.unconfirmed)"}.`);
   }
+  if (r.checks) lines.push(...checksLines(r.checks));
   if (r.assumptions) {
     lines.push(r.assumptions.length ? "The check under the kits' open assumptions (each other reading of an in-game test; the same fresh seeds):" : "The kits' open assumptions: none for this team (or no change to check).");
     for (const a of r.assumptions) lines.push(`- ${a.label}: ${pm(a)}: ${a.holds}`);
@@ -601,6 +725,17 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
     lines.push(`Never fired: rule ${u.index + 1} (${describeRule(data, r.final.list.rules[u.index] as RuleList["rules"][number], r.final.list.sets)}): ${u.same ? "the same list without it plays every run the same: left out of --out" : "without it the runs differ (it holds the others back while its cue is up): kept"}.`);
   lines.push(...outChangeLines(data, r));
   return lines.join("\n");
+}
+
+/** The example checks' lines (GuidedResult.checks): each set of runs, input against final, and the final list's problems. */
+export function checksLines(c: NonNullable<GuidedResult["checks"]>): string[] {
+  const part = (what: string, x: { runs: number; input: number; final: number; problems: readonly CheckProblem[] }) =>
+    `  ${what}: the list --out writes fails ${x.final} of ${x.runs} runs, the input list ${x.input}${x.problems.length ? `: ${x.problems.map((p) => `${p.text} (${p.runs} run${p.runs === 1 ? "" : "s"})`).join("; ")}` : ""}`;
+  return [
+    `Example checks (engine policydiag.ts checkRuleRun, which tests/policy-checks.test.ts holds every example list to): ${c.pass ? "the list --out writes fails them no more often than the input list" : "the list --out writes fails them more often than the input list, so --out is not written (the list goes beside it, <out>.unconfirmed)"}.`,
+    part("the test's runs (exampleChecks: 120 s, seeds 1 and 2 on the given start, 3 on the second)", c.example),
+    ...(c.verify ? [part("the verify runs", c.verify)] : []),
+  ];
 }
 
 /** Minutes as the estimate says them. */
@@ -704,9 +839,55 @@ export const unconfirmedPath = (out: string) => `${out}.unconfirmed`;
 export function writeGuided(data: GameData, r: GuidedResult, out: string, file: string): string {
   const dropped = r.unfired.filter((u) => u.same).map((u) => u.index + 1);
   const v = r.verify;
-  const found = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} sustained DPS over ${r.settings.seconds} s at a ${r.settings.reaction} s reaction delay (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}${v ? `; ${v.confirmed ? "confirmed" : "not confirmed"} on ${v.seeds} seeds from ${v.first} ${pm(v)}` : ""}; complexity ${r.final.learn.complexity}${dropped.length ? `; its never-fired rule${dropped.length === 1 ? "" : "s"} ${dropped.join(", ")} left out (the same runs without)` : ""}.`;
-  const path = v && !v.confirmed ? unconfirmedPath(out) : out;
+  const found = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} sustained DPS over ${r.settings.seconds} s at a ${r.settings.reaction} s reaction delay (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}${v ? `; ${v.confirmed ? "confirmed" : "not confirmed"} on ${v.seeds} seeds from ${v.first} ${pm(v)}` : ""}${r.checks && !r.checks.pass ? "; fails the example checks more often than the input list" : ""}; complexity ${r.final.learn.complexity}${dropped.length ? `; its never-fired rule${dropped.length === 1 ? "" : "s"} ${dropped.join(", ")} left out (the same runs without)` : ""}.`;
+  const path = (v && !v.confirmed) || (r.checks && !r.checks.pass) ? unconfirmedPath(out) : out;
   writeFileSync(path, ruleListText(data, guidedOutList(r), [r.start.list.description, found].filter(Boolean).join(" ")));
   rmSync(partialPath(out), { force: true });
   return path;
+}
+
+/** The first seed of compareGuided's runs: past the search's (1…), the check's (1001…) and the confirmation's (2001…). */
+export const COMPARE_SEED = 3001;
+
+/** Several searches' final lists on the same fresh seeds and starts (compareGuided). */
+export interface GuidedComparison {
+  readonly seeds: number;
+  readonly first: number;
+  readonly starts: readonly string[];
+  /** Per list, in the given order: the objective's mean, each start's mean, and the paired change against the best list. */
+  readonly rows: readonly { readonly file: string; readonly mean: number; readonly perStart: readonly number[]; readonly gain: number; readonly se: number }[];
+  /** The index of the list with the highest objective. */
+  readonly best: number;
+}
+
+/**
+ * Several start lists' searches compared (round 71, the si-mimino-rossi-endmin-team report point 3: a search from the
+ * hand list reached a local optimum 9% below one from another start): each list (a search's guidedOutList, or its
+ * input list where it kept nothing) played on every start of the searches (guidedStarts, the same options) on `seeds`
+ * seeds from COMPARE_SEED, which no search played, paired against the best by the objective.
+ */
+export async function compareGuided(data: GameData, scenario: Omit<TimelineScenario, "rotation">, lists: readonly { readonly file: string; readonly list: RuleList }[], o: GuidedOptions & { readonly seeds?: number } = {}): Promise<GuidedComparison> {
+  const objective: GuidedObjective = o.also ? (o.objective ?? "mean") : "first";
+  const starts = guidedStarts(scenario, o, objective);
+  const { settings } = playSettings(data, scenario, { ...(o.seconds !== undefined ? { seconds: o.seconds } : {}), ...(o.reaction !== undefined ? { reaction: o.reaction } : {}), ...(o.workers !== undefined ? { workers: o.workers } : {}) });
+  const K = o.seeds ?? VERIFY_SEEDS;
+  o.progress?.(`compare: ${lists.length} final lists on ${K} seeds from ${COMPARE_SEED} on ${starts.length} start${starts.length === 1 ? "" : "s"}`);
+  const team = scenario.team.map((b) => b.operator);
+  const r = await commandPool(data, settings.workers).run(lists.flatMap((l) => starts.flatMap((st) => seedJobs(st.scenario, resolveRuleList(data, team, l.list), settings, K, {}, COMPARE_SEED))));
+  const played: Played[] = lists.map((_, i) => starts.map((_, s) => r.slice((i * starts.length + s) * K, (i * starts.length + s + 1) * K)));
+  const obj = played.map((p) => objectiveOf(p));
+  const means = obj.map(mean);
+  const best = means.indexOf(Math.max(...means));
+  const rows = lists.map((l, i) => ({ file: l.file, mean: means[i] as number, perStart: (played[i] as Played).map((rs) => mean(rs.map((x) => x.sustainedDps))), ...pairedGain(obj[best] as number[], obj[i] as number[]) }));
+  return { seeds: K, first: COMPARE_SEED, starts: starts.map((s) => s.label), rows, best };
+}
+
+/** compareGuided's report: a row per list, the objective, each start's mean (the best per start marked) and the change against the best. */
+export function formatComparison(c: GuidedComparison): string[] {
+  const bestAt = c.starts.map((_, s) => c.rows.reduce((b, r, i) => ((r.perStart[s] ?? 0) > ((c.rows[b] as GuidedComparison["rows"][number]).perStart[s] ?? 0) ? i : b), 0));
+  const rows = c.rows.map((r, i) => [`${i === c.best ? "* " : "  "}${r.file}`, n0(r.mean), ...r.perStart.map((x, s) => `${n0(x)}${bestAt[s] === i ? " *" : ""}`), i === c.best ? "best" : pm(r)]);
+  return [
+    `The searches' final lists on ${c.seeds} seeds from ${c.first} (no search played them)${c.starts.length > 1 ? `, by the mean over ${c.starts.length} starts` : ""}; * the best list, and the best on each start:`,
+    table(["list", "objective", ...c.starts, "vs best"], rows, ["l", "r", ...c.starts.map(() => "r" as const), "r"]),
+  ];
 }
