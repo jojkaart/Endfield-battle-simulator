@@ -12,6 +12,7 @@ import { cachedWork, cachedWorkLine, viewLockKind } from "../packages/cli/src/vi
 import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
 import { applyEdits, editStatus, editsDiff, parseEdits, reverseEdits } from "../scripts/edit.ts";
+import { tempRepo } from "./helpers/git-repo.ts";
 import { editsArgs } from "../scripts/measure.ts";
 
 const B = "`";
@@ -365,21 +366,14 @@ describe("scripts/bash-guard.ts", () => {
   });
 
   it("refuses a commit by pathspec that drops an export a changed file it leaves out still imports at HEAD", () => {
-    const dir = mkdtempSync(join(tmpdir(), "guard-drop-"));
-    const git = (...args: string[]) => spawnSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], { cwd: dir, encoding: "utf8" });
-    git("init", "-q", "-b", "main");
-    mkdirSync(join(dir, "scripts"));
-    mkdirSync(join(dir, "scratch"));
-    writeFileSync(join(dir, "scripts/lock.ts"), "export const kept = 1;\nexport function moved() {}\n");
-    writeFileSync(join(dir, "scripts/queue.ts"), "export function moved() {}\n");
-    writeFileSync(join(dir, "scripts/user.ts"), "import { kept, moved } from \"./lock.ts\";\nvoid kept; void moved;\n");
-    git("add", ".");
-    git("commit", "-q", "-m", "base");
+    const repo = tempRepo("guard-drop-");
+    const dir = repo.root;
+    repo.commit("base", { "scripts/lock.ts": "export const kept = 1;\nexport function moved() {}\n", "scripts/queue.ts": "export function moved() {}\n", "scripts/user.ts": "import { kept, moved } from \"./lock.ts\";\nvoid kept; void moved;\n" });
     // The move: lock.ts drops `moved`, user.ts repoints its import to queue.ts; lint:changed passed over both.
-    writeFileSync(join(dir, "scripts/lock.ts"), "export const kept = 1;\n");
-    writeFileSync(join(dir, "scripts/user.ts"), "import { kept } from \"./lock.ts\";\nimport { moved } from \"./queue.ts\";\nvoid kept; void moved;\n");
+    repo.write("scripts/lock.ts", "export const kept = 1;\n");
+    repo.write("scripts/user.ts", "import { kept } from \"./lock.ts\";\nimport { moved } from \"./queue.ts\";\nvoid kept; void moved;\n");
     const record = passRecord(["scripts/lock.ts", "scripts/user.ts"], (f) => readFileSync(join(dir, f)));
-    writeFileSync(join(dir, LINT_PASS_FILE), JSON.stringify(record));
+    repo.write(LINT_PASS_FILE, JSON.stringify(record));
     const guard = join(import.meta.dirname, "..", "scripts", "bash-guard.ts");
     const check = (cmd: string) => spawnSync(process.execPath, [guard, "--check", cmd], { cwd: dir, encoding: "utf8", env: { ...process.env, [KEPT_RECORDS_ENV]: "off" } }).stdout;
     expect(check("git commit -F scratch/m.txt -- scripts/lock.ts")).toMatch(/^refused: git commit by pathspec that drops exports .*scripts\/user\.ts imports moved from scripts\/lock\.ts/);
