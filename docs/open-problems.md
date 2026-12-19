@@ -685,6 +685,16 @@ holds holding an enemy-side debuff (the Vesperwings' entity) more than the game:
 clock −0.4 and +2.0 s (no simulation bias), the check's +2.4 and +2.9 s; the f4d7 stage factor's end at the combo's
 last hit rather than its span.
 
+**Gilberta's battle skill against an enemy that moves (the owner, 2026-12-19).** The owner finds it unreliable:
+an enemy its gravity pull doesn't control often walks out of the field before the explosion (frame 108, 3.6 s)
+applies its Nature infliction. The logs can't decide it: over the 97 development fights (`zmdlogs totals --all
+--operator Gilberta --by event`, base d7384bdd) her battle skill's hits (key chr_0013_aglina_normal_skill) are 60
+matched, none replay-only and none log-only, but only 6 of her 22 fights press it at all (about 12 casts), against
+bosses that mostly stand their ground. A simulation (one enemy, no movement) lands every explosion, so a team with
+Gilberta reads high against a mobile, control-immune enemy. **Still possible:** a kit assumption for the explosion's
+reach (lands / misses, a share), as mimino-zone-reach is for Mimino's zones, once logs against such enemies exist;
+the owner anchors delayed skills on Si's inksoul against such enemies (a positioning benefit no simulation counts).
+
 ## Laevatain and Wulfgard, round 63: the Ink Melt team's kits (2026-12-08)
 
 Base 2737b5a; Laevatain's 18 development fights (2476 hits), Wulfgard's 10 (1244). The commands: `node
