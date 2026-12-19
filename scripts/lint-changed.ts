@@ -47,6 +47,9 @@
 // (timeline/, assumptions.ts) plays the examples as a kit file does (examplesDue), and the pass record also covers a
 // TypeScript file restored to the merge base's text (recordedFiles), so the guard lets a revert's commit through.
 // Round 71 (the round-70-unaided-variants report point 2): a reach naming a planning/ file fails (planningReach).
+// Round 72 (four round-71 reports): a vitest step whose only failures are timeouts re-runs those files alone with a
+// 300 s timeout, as premerge and smoke do (vitestWithRerun), and a pass there is a pass, its `TIMEOUT (passed alone)`
+// line said and its files in the pass record's `rerun`, so the commit guard takes the commit.
 //
 // Usage: npm run lint:changed [-- <base-ref>] [--named-budget <s>]   (exit code: ESLint's, else the registry tests'; 0
 //                                                  when nothing changed; the last line EFSIM-DONE lint-changed
@@ -54,13 +57,14 @@
 //                                                  default, 0 names them only)
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LINT_PASS_FILE, passRecord } from "./bash-guard.ts";
 import { doneLine } from "./done-line.ts";
 import { kitApplierReport } from "./kit-appliers.ts";
-import { missingJournal } from "./premerge.ts";
+import { missingJournal, timeoutOnlyFiles, type VitestReport } from "./premerge.ts";
 import { registryChecks, type RegistryCheck } from "./registry-checks.ts";
 import { sameNewTests } from "./runstate.ts";
 import { logReach, namedTestsOf, tooCommonLine, treeAt, treeWithDisk, unregisteredScan } from "./test-inputs.ts";
@@ -168,6 +172,65 @@ export interface FailedStep {
  */
 export function closingLines(failed: readonly FailedStep[]): string[] {
   return [...failed.map((f) => `lint:changed: FAIL: ${f.step}${f.detail ? ` (${f.detail})` : ""}`), doneLine("lint-changed", failed.length ? "fail" : "pass")];
+}
+
+/** One vitest run lint:changed makes (`args`: the files and options), with a JSON report written to `report`. */
+export type VitestRunner = (args: readonly string[], report: string) => { readonly status: number; readonly report?: VitestReport };
+
+/** A vitest step's outcome under premerge's timeout rule (vitestWithRerun). */
+export interface VitestOutcome {
+  readonly status: number;
+  /** The files whose only failures were timeouts, which passed on the re-run alone. */
+  readonly rerun: readonly string[];
+  /** The files that only timed out again on the re-run alone (a hang the change made, or a load past 300 s). */
+  readonly again: readonly string[];
+}
+
+/**
+ * A vitest step with premerge's and smoke's timeout rule (round 72, the round-71-guard-registries report point 1, the
+ * round-71-unaided-views report point 2, the round-71-rules-searches report point 3 and the
+ * round-71-versions-casts-leadfiles report point 2: a named file that only timed out under load failed lint:changed,
+ * and the commit guard then refused the commit, four agents of one round going in with `--no-verify`): a run whose
+ * only failures are timeouts (premerge.ts timeoutOnlyFiles) re-runs those files alone with a 300 s timeout (`-t`
+ * kept: `filter`), and a pass there is a pass (`rerun`), which writes the pass record the guard reads. A file that
+ * times out again alone is a failure (`again`): a change that hangs times out too.
+ */
+export function vitestWithRerun(files: readonly string[], filter: readonly string[], runner: VitestRunner, report: string, root = ROOT): VitestOutcome {
+  const first = runner([...files, ...filter], report);
+  if (first.status === 0) return { status: 0, rerun: [], again: [] };
+  const rel = (f: string) => (isAbsolute(f) ? relative(root, f) : f);
+  const timedOut = first.report ? timeoutOnlyFiles(first.report) : null;
+  if (!timedOut) return { status: first.status, rerun: [], again: [] };
+  const names = timedOut.map(rel);
+  process.stdout.write(`lint:changed: only timeouts failed (${names.join(", ")}); re-running those files alone with a 300 s timeout (premerge's rule)\n`);
+  const logs = names.some((f) => f.startsWith("tests/slow/")) ? ["--config", "vitest.logs.config.ts"] : [];
+  const second = runner([...logs, "--testTimeout=300000", ...names, ...filter], report);
+  if (second.status === 0) return { status: 0, rerun: names, again: [] };
+  const still = second.report ? timeoutOnlyFiles(second.report) : null;
+  return { status: second.status, rerun: [], again: still ? still.map(rel) : [] };
+}
+
+/** The line for files that only timed out under load and passed alone (vitestWithRerun's `rerun`), or undefined. */
+export function rerunLine(rerun: readonly string[]): string | undefined {
+  return rerun.length ? `lint:changed: TIMEOUT (passed alone): ${rerun.join(", ")}: only timeouts failed, and the re-run alone with a 300 s timeout passed; counted as a pass` : undefined;
+}
+
+/** The FAIL detail of a step whose files timed out again alone (vitestWithRerun's `again`), or undefined. */
+export function againDetail(again: readonly string[]): string | undefined {
+  return again.length ? `${again.join(", ")} timed out again alone with a 300 s timeout: a hang the change made, or a load past it (npx vitest run --testTimeout=300000 ${again.join(" ")})` : undefined;
+}
+
+/** The runner lint:changed uses: `npx vitest run` with the default reporter and a JSON report, its output inherited. */
+function npxVitest(args: readonly string[], report: string): { readonly status: number; readonly report?: VitestReport } {
+  rmSync(report, { force: true });
+  const r = spawnSync("npx", ["vitest", "run", "--reporter=default", "--reporter=json", `--outputFile.json=${report}`, ...args], { cwd: ROOT, stdio: "inherit" });
+  let parsed: VitestReport | undefined;
+  try {
+    parsed = existsSync(report) ? (JSON.parse(readFileSync(report, "utf8")) as VitestReport) : undefined;
+  } catch {
+    parsed = undefined;
+  }
+  return { status: r.status ?? 1, ...(parsed ? { report: parsed } : {}) };
 }
 
 /**
@@ -336,13 +399,23 @@ async function main(argv: string[]): Promise<number> {
       if (status === 0) status = r.status ?? 1;
     }
   }
+  const reportDir = mkdtempSync(join(tmpdir(), "efsim-lint-changed-"));
+  const report = join(reportDir, "report.json");
+  const reruns: string[] = [];
+  const vitest = (files: readonly string[], filter: readonly string[]) => {
+    const got = vitestWithRerun(files, filter, npxVitest, report);
+    reruns.push(...got.rerun);
+    const line = rerunLine(got.rerun);
+    if (line) process.stdout.write(`${line}\n`);
+    return got;
+  };
   for (const run of registryRuns(checks)) {
     const t = run.names === "." ? [] : ["-t", run.names];
     process.stdout.write(`lint:changed: ${run.files.join(", ")} changed: ${run.tests.join(" ")}${run.names === "." ? "" : ` -t "${run.names}"`}\n`);
-    const r = spawnSync("npx", ["vitest", "run", ...run.tests, ...t], { cwd: ROOT, stdio: "inherit" });
+    const r = vitest(run.tests, t);
     if (r.status !== 0) {
-      failed.push({ step: `${run.tests.join(" ")}${run.names === "." ? "" : ` -t "${run.names}"`}`, detail: run.tests.length > 1 ? "registry checks: vitest's FAIL lines above name the file" : "a registry check" });
-      if (status === 0) status = r.status ?? 1;
+      failed.push({ step: `${run.tests.join(" ")}${run.names === "." ? "" : ` -t "${run.names}"`}`, detail: againDetail(r.again) ?? (run.tests.length > 1 ? "registry checks: vitest's FAIL lines above name the file" : "a registry check") });
+      if (status === 0) status = r.status;
     }
   }
   // Round 64 (the round-62-measure-reach report point 1: tests/identity.test.ts pinned a changed script's labels and
@@ -364,14 +437,16 @@ async function main(argv: string[]): Promise<number> {
       process.stdout.write(`lint:changed: ${todo.length} test file(s) name a declaration the changed scripts and packages changed since ${since.slice(0, 9)} (${names.slice(0, 8).join(", ")}${names.length > 8 ? `, … ${names.length - 8} more` : ""}; node scripts/test-inputs.ts --related <files> --named)${run.length ? `: running ${run.length - own.length} within the ${budgetS} s budget of their premerge times${ownWords}` : ""}\n`);
       if (left.length) process.stdout.write(`lint:changed: not run here, run before premerge: ${left.map((l) => `${l.file} (${l.why})`).join(", ")}\n`);
       if (run.length) {
-        const r = spawnSync("npx", ["vitest", "run", ...run], { cwd: ROOT, stdio: "inherit" });
+        const r = vitest(run, []);
         if (r.status !== 0) {
-          failed.push({ step: `the tests naming a changed declaration: npx vitest run ${run.join(" ")}` });
-          if (status === 0) status = r.status ?? 1;
+          const again = againDetail(r.again);
+          failed.push({ step: `the tests naming a changed declaration: npx vitest run ${run.join(" ")}`, ...(again ? { detail: again } : {}) });
+          if (status === 0) status = r.status;
         }
       }
     }
   }
+  rmSync(reportDir, { recursive: true, force: true });
   // The typecheck once, where a check asks for it (a faked record's fields are checked at compile time only).
   if (checks.some((c) => c.typecheck) || changed.some(isProbe)) {
     process.stdout.write(`lint:changed: ${checks.some((c) => c.typecheck) ? "a faked record's home" : "a probe"} changed: npx tsc --noEmit (about 15 s)\n`);
@@ -391,7 +466,7 @@ async function main(argv: string[]): Promise<number> {
   }
   if (status === 0) {
     mkdirSync(join(ROOT, dirname(LINT_PASS_FILE)), { recursive: true });
-    writeFileSync(join(ROOT, LINT_PASS_FILE), `${JSON.stringify(record, null, 1)}\n`);
+    writeFileSync(join(ROOT, LINT_PASS_FILE), `${JSON.stringify(reruns.length ? { ...record, rerun: reruns } : record, null, 1)}\n`);
   }
   // Round 64 (the round-62-rules-lock report point 3): premerge's journal refusal, as a note while there is time.
   const note = journalNote(changed, missingJournal);

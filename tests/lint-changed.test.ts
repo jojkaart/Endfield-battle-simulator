@@ -4,8 +4,8 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, journalNote, logReachLine, namesTests, ownTest, planningReach, recordedFiles, registryRuns, typecheckTargets } from "../scripts/lint-changed.ts";
-import { missingJournal } from "../scripts/premerge.ts";
+import { againDetail, budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, journalNote, logReachLine, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, typecheckTargets, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
+import { missingJournal, type VitestReport } from "../scripts/premerge.ts";
 import { registryChecks } from "../scripts/registry-checks.ts";
 import { namedTestsOf, textAt } from "../scripts/test-inputs.ts";
 import { importersOf, typeErrors } from "../scripts/typecheck-scratch.ts";
@@ -62,6 +62,43 @@ describe("lint:changed's registry checks of a kit change", () => {
     expect(runs[0]?.tests).toEqual(expect.arrayContaining(["tests/kit-delayed-conditions.test.ts", "tests/kits.test.ts", "tests/kit-edit.test.ts"]));
     expect(runs.find((r) => r.tests[0] === "tests/timeline.test.ts")?.names).toBe("every operator's ultimate is an ultimate's specification");
     expect(registryRuns([])).toEqual([]);
+  });
+});
+
+// Round 72 (the round-71-guard-registries report point 1 and three other round-71 reports): a file that only timed out
+// under load failed lint:changed, and the commit guard then refused the commit.
+describe("lint:changed's timeout re-run", () => {
+  const timeout = "Test timed out in 60000ms.";
+  const reportOf = (files: Record<string, string | null>): VitestReport => ({
+    testResults: Object.entries(files).map(([name, msg]) => ({ name: `/r/${name}`, status: msg === null ? "passed" : "failed", assertionResults: [{ status: msg === null ? "passed" : "failed", fullName: "t", failureMessages: msg === null ? [] : [msg] }] })),
+  });
+  const fake = (outcomes: { readonly status: number; readonly report?: VitestReport }[]) => {
+    const calls: (readonly string[])[] = [];
+    const runner: VitestRunner = (args) => {
+      calls.push(args);
+      return outcomes[calls.length - 1] ?? { status: 1 };
+    };
+    return { runner, calls };
+  };
+
+  it("re-runs the files that only timed out alone with a 300 s timeout, and counts a pass there as a pass", () => {
+    const { runner, calls } = fake([{ status: 1, report: reportOf({ "tests/a.test.ts": timeout, "tests/b.test.ts": null }) }, { status: 0 }]);
+    expect(vitestWithRerun(["tests/a.test.ts", "tests/b.test.ts"], ["-t", "x"], runner, "/tmp/r.json", "/r")).toEqual({ status: 0, rerun: ["tests/a.test.ts"], again: [] });
+    expect(calls[1]).toEqual(["--testTimeout=300000", "tests/a.test.ts", "-t", "x"]);
+    expect(rerunLine(["tests/a.test.ts"])).toMatch(/^lint:changed: TIMEOUT \(passed alone\): tests\/a\.test\.ts: /);
+    expect(rerunLine([])).toBeUndefined();
+  });
+
+  it("fails a real failure at once, and a file that times out again alone", () => {
+    const real = fake([{ status: 1, report: reportOf({ "tests/a.test.ts": timeout, "tests/b.test.ts": "expected 1 to be 2" }) }]);
+    expect(vitestWithRerun(["tests/a.test.ts", "tests/b.test.ts"], [], real.runner, "/tmp/r.json", "/r")).toEqual({ status: 1, rerun: [], again: [] });
+    expect(real.calls).toHaveLength(1);
+    const hang = fake([{ status: 1, report: reportOf({ "tests/slow/a.test.ts": timeout }) }, { status: 1, report: reportOf({ "tests/slow/a.test.ts": "Test timed out in 300000ms." }) }]);
+    expect(vitestWithRerun(["tests/slow/a.test.ts"], [], hang.runner, "/tmp/r.json", "/r")).toEqual({ status: 1, rerun: [], again: ["tests/slow/a.test.ts"] });
+    expect(hang.calls[1]).toEqual(["--config", "vitest.logs.config.ts", "--testTimeout=300000", "tests/slow/a.test.ts"]);
+    expect(againDetail(["tests/slow/a.test.ts"])).toMatch(/timed out again alone with a 300 s timeout: a hang the change made/);
+    const passed = fake([{ status: 0 }]);
+    expect(vitestWithRerun(["tests/a.test.ts"], [], passed.runner, "/tmp/r.json", "/r")).toEqual({ status: 0, rerun: [], again: [] });
   });
 });
 
