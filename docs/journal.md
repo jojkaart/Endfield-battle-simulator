@@ -4,9 +4,39 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 386 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 387 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-19: Round 72 D: a log-timed enemy action, known model errors, gates --earliest, the own-channel probe
+
+Goal: friction round 72, agent D, four points (base 1f85bb17).
+
+- **A log-timed enemy action** (the round-71-versions-casts-leadfiles report point 1). EnemyActionSpec.logTimed
+  pins the action's scheduled item at its frame (ScheduledHeader.pinned, which schedule.ts shiftClock already leaves
+  alone): no new TimelineState field, the pinned header is in STATE_KEY. unaidedScenario sets it on the revival and
+  the break phase. context.ts enemyActionsOf and drivers.ts init carry the flag (a line each, files no agent held).
+  `npm run measure -- --base 1f85bb17 --unaided`: no log's verdicts moved; the unaided simulation's 97 fights
+  −26.1 → −26.2% mean: c6d8 −75.9 → −81.8%, 8bca −77.2 → −80.1%, c627 −84.9 → −85.1% (the ×0.1 phase now
+  covers the 0.7–1.9 s the enemy clock left out), de6a −37.9 → −37.6% (the Si boss's revival). Identity against
+  the base: same (every replay record and the compiled data). docs/open-problems.md's unaided item 1 says so.
+- **Known model errors** (the round-71-unaided-views report point 3). The lead's round-71 section in
+  docs/open-problems.md becomes the standing "Known model errors" section (kept there, not roadmap-details:
+  lead-status.ts reads open-problems). A test pinning one cites it in a comment by its bold words; check-links.ts
+  knownErrorCitations checks each citation in packages/, scripts/ and tests/ (tests/known-model-errors.test.ts, a
+  `// scans:` header) and notes an entry no test cites (the Estella list's, today). tests/engine-assumptions.test.ts
+  (A's registry test) names the new scan for a tests/ change.
+- **`zmdlogs gates --earliest`** (the round-71-player-model report point 3): the calibration probe's walk back is
+  gatesview.ts earliestRows / earliestGates / earliestClass; the view prints per cue class and operator the delays'
+  quartiles and with `--list n` the longest. Not kept by measure: a stateAt walk per press would cost every measure
+  a few replays, so the view replays and refuses `--kept-from`. The probe keeps its fit on the moved code.
+- **scripts/probes/timing/own-channel.ts** (the round-71-rossi-combo-ultimate report point 2), rewritten (round 71's
+  scratch scripts were gone): each ultimate's next own cast against its channel, and the windows lit under a channel
+  that ran out, by the next press. Part 2's first version took only run-outs under the channel or the uncuttable
+  frames and missed round 71's d572 128.00 s (Rossi's window ran out 0.43 s after her channel); it now takes the
+  frames `held` would add, and finds d572, 8555 53.70 s and f879 77.17 s as the presses `held` explains (of 148).
+
+A container restart killed the first identity and measure; both ran again at HEAD.
 
 ## 2026-12-19: Friction round 71: the paperwork
 
@@ -464,21 +494,3 @@ with Rossi controlled: one search per controlled operator from one start isn't e
 the best list found settled it. The searched list failed the example rules check (Rossi's combo cutting his own
 ultimate) only in the test, after the searches: the searches don't apply that check, so a guard went in by hand. No
 kit or engine error found; whether the game lets a combo cancel Rossi's ultimate there no log was read for.
-
-## 2026-12-19: Gilberta at the owner's P2 in the examples
-
-**Goal:** match the examples to the owner's account. The owner (2026-12-19): "None of my 6* operators are at P5.
-They're mostly at P0", and "The only limited operator that I have some dupes for is Gilberta. She's at P2."
-
-**Done:** Gilberta's potential set to 2 in every example that builds her: examples/gilberta-usp02.json (P0 → P2,
-the build antal-focus, camille-gilberta, gilberta-gravity-field, rossi-gilberta and si-laevatain-liino-gilberta
-read) and the inline builds of fluorite-gilberta and typhoeus-gilberta (P1 → P2), endministrator-crystals and
-estella-solidification (P0 → P2). Two descriptions that named her P0 now say P2. Every example still plays (`npm run
-smoke -- --examples`); the examples' totals moved with her P1 and P2 and were regenerated (`snapshots:update`). No
-log moved: the examples are simulations, not log fixtures.
-
-**Also recorded:** the owner's answers to in-game tests 43 (the controlled 5th aerial shot is always a Power Shot)
-and 36 (one combo cooldown bar per operator: Typhoeus's two combos share it), both what the engine had; the roster
-note in docs/roadmap-details.md (6-stars P0 but Gilberta P2) and a potentials note in docs/in-game-tests.md: a test
-needing another 6-star above P0 isn't asked of the owner. None of the four rules teams has Gilberta, so team-ab's
-numbers don't move.

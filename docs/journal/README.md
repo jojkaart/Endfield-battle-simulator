@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-19: Round 72 D: a log-timed enemy action, known model errors, gates --earliest, the own-channel probe](2026-12-19-15-round-72-d-a-log-timed-enemy-action-known-model-errors-gates.md)
 - [2026-12-19: Friction round 71: the paperwork](2026-12-19-11-friction-round-71-the-paperwork.md)
 - [2026-12-19: The player model and the gear loop](2026-12-19-10-the-player-model-and-the-gear-loop.md)
 - [2026-12-19: Round 71 F: Rossi's combo during her ultimate](2026-12-19-09-round-71-f-rossi-s-combo-during-her-ultimate.md)

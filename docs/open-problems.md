@@ -273,9 +273,15 @@ within ±2.3% for every operator (measure's kept bias records at
    taken applied): 8bca −42.1 → −77.2%, c627 −63.0 → −84.9%, c6d8 −43.0
    → −75.9%; the simulation never breaks the bar there (476, 606 and 430
    poise left at the last press). Still possible: why its Stagger falls
-   that short (the presses it drops or holds, a Stagger value), and the
-   phase's start on the enemy clock (team stops put it 0.7–1.9 s after
-   the log's).
+   that short (the presses it drops or holds, a Stagger value). **Round
+   72 (agent D): the phase starts at the log's frame** (an enemy action's
+   `logTimed`, which no stop holds; the revival too; the
+   round-71-versions-casts-leadfiles report point 1): c6d8 −75.9 →
+   −81.8%, 8bca −77.2 → −80.1%, c627 −84.9 → −85.1%, de6a (a revival)
+   −37.9 → −37.6%; the 97 fights' mean −26.1 → −26.2% (`npm run
+   measure -- --base 1f85bb17 --unaided`). Earlier is worse: the
+   ×0.1 phase now covers the 0.7–1.9 s the enemy clock had left it
+   out, so the gap is the missing Stagger break, not the start.
 2. **The log's own holds: a measure gap and the perfect-dodge holds, no
    engine stop (round 67, agent A).** 2ca3's 7.23 s of log time for
    2.31 s of world time was its fixture's whole-game pause (`pauses`,
