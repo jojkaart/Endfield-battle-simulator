@@ -5,7 +5,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { classify, mergeBranch, proposalFiles, proposalLines, sharedCode, shownPaths } from "../scripts/merge.ts";
+import { classify, mergeBranch, proposalFiles, proposalLines, setWorkerBlobs, sharedCode, shownPaths, WORKER_FORMAT, workerBlobConflict, workerBlobLine } from "../scripts/merge.ts";
+import { WORKER_FILES } from "../scripts/measure-format.ts";
 import { copyScriptClosure } from "./helpers/script-copy.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "efsim-merge-"));
@@ -69,8 +70,51 @@ describe("merging a branch (scripts/merge.ts)", () => {
     expect(classify(["docs/journal.md", "tests/snapshots/examples.json", "docs/accuracy.md", "packages/x.ts", "docs/journal/README.md"])).toEqual({
       journal: ["docs/journal.md", "docs/journal/README.md"],
       snapshots: ["tests/snapshots/examples.json", "docs/accuracy.md"],
+      workerBlobs: [],
       left: ["packages/x.ts"],
     });
+  });
+
+  // Round 71 (the round-70-guard-registries report point 2): two branches that each changed a worker script and set its
+  // blob conflicted on measure-format.ts's WORKER_FILES lines, a hand resolution each time.
+  it("sets the WORKER_FILES blob ids of a measure-format.ts that conflicts in those lines alone, from the merged scripts", () => {
+    const { root, git } = repo("worker-blobs");
+    const format = (a: string, b: string, extra = "") => `export const WORKER_FILES = {\n  "scripts/w1.ts": { blob: "${a}", kinds: ["*"] },\n  "scripts/w2.ts": { blob: "${b}", kinds: ["entry", "totals"] },\n${extra}};\n`;
+    const commit = (files: Record<string, string>, title: string) => {
+      for (const [f, text] of Object.entries(files)) writeFileSync(join(root, f), text);
+      git("add", "-A");
+      git("commit", "-q", "-m", title);
+    };
+    const hash = (f: string) => git("hash-object", "--", f).trim();
+    commit({ "scripts/w1.ts": "one\n", "scripts/w2.ts": "two\n" }, "workers");
+    commit({ [WORKER_FORMAT]: format(hash("scripts/w1.ts"), hash("scripts/w2.ts")) }, "format");
+    git("checkout", "-q", "-b", "side");
+    commit({ "scripts/w1.ts": "one\nside\n" }, "side's worker");
+    commit({ [WORKER_FORMAT]: format(hash("scripts/w1.ts"), hash("scripts/w2.ts")) }, "side's blob");
+    git("checkout", "-q", "main");
+    commit({ "scripts/w1.ts": "main\none\n", "scripts/w2.ts": "two\nmain\n" }, "main's workers");
+    commit({ [WORKER_FORMAT]: format(hash("scripts/w1.ts"), hash("scripts/w2.ts")) }, "main's blobs");
+    const lines: string[] = [];
+    const r = mergeBranch(root, "side", { log: (l) => lines.push(l) });
+    expect(r).toMatchObject({ committed: true, left: [] });
+    expect(readFileSync(join(root, "scripts/w1.ts"), "utf8")).toBe("main\none\nside\n");
+    expect(readFileSync(join(root, WORKER_FORMAT), "utf8")).toBe(format(hash("scripts/w1.ts"), hash("scripts/w2.ts")));
+    expect(lines.join("\n")).toMatch(/took our side of scripts\/measure-format\.ts's WORKER_FILES blob conflict and set the blob ids of scripts\/w1\.ts from the merged scripts.*the formats stay the change's decision/);
+    // Another line in a conflict, or a script one side adds, is a person's.
+    const marked = (ours: string, theirs: string) => `x\n<<<<<<< HEAD\n${ours}=======\n${theirs}>>>>>>> side\ny\n`;
+    const line = (f: string, b: string) => `  "${f}": { blob: "${b}", kinds: ["*"] },\n`;
+    expect(workerBlobConflict(marked(line("a.ts", "11"), line("a.ts", "22")))).toBe(true);
+    expect(workerBlobConflict(marked(line("a.ts", "11"), `${line("a.ts", "22")}${line("b.ts", "33")}`))).toBe(false);
+    expect(workerBlobConflict(marked(`${line("a.ts", "11")}export const ANSWER_FORMAT = 3;\n`, `${line("a.ts", "22")}export const ANSWER_FORMAT = 4;\n`))).toBe(false);
+    expect(workerBlobConflict("no markers\n")).toBe(false);
+    expect(classify([WORKER_FORMAT], () => marked(line("a.ts", "11"), line("a.ts", "22")))).toMatchObject({ workerBlobs: [WORKER_FORMAT], left: [] });
+    expect(workerBlobLine(null)).toMatch(/once the rest is resolved, take either side and run node scripts\/answer-cache\.ts --worker-blob --write/);
+  });
+
+  it("reads every WORKER_FILES line of the real measure-format.ts", () => {
+    const text = readFileSync(join(import.meta.dirname, "..", WORKER_FORMAT), "utf8");
+    const got = setWorkerBlobs(text, () => "f".repeat(40));
+    expect(got.moved).toEqual(Object.keys(WORKER_FILES));
   });
 });
 
