@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-19: The player model and the gear loop](2026-12-19-10-the-player-model-and-the-gear-loop.md)
 - [2026-12-19: Round 71 F: Rossi's combo during her ultimate](2026-12-19-09-round-71-f-rossi-s-combo-during-her-ultimate.md)
 - [2026-12-19: Round 71 D: the rules searches, the example checks and team-ab](2026-12-19-07-round-71-d-the-rules-searches-the-example-checks-and-team-ab.md)
 - [2026-12-19: Round 71 agent E: versions, log refresh, cast fates, lead-files, break phase](2026-12-19-06-round-71-agent-e-versions-log-refresh-cast-fates-lead-files.md)

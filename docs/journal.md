@@ -4,9 +4,63 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 383 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 384 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-19: The player model and the gear loop
+
+**Goal** (round 71 agent G, the owner's request of 2026-12-19): an
+iterative gear optimiser that re-searches the rotation with the new gear
+until gear and list settle, played by a simulated casual player (reaction
+and noticing delays) rather than a perfect one.
+
+**Done.**
+
+- **Player profiles** (engine planning/policyplayer.ts, PolicyOptions.player;
+  policy.ts's delay draw reads it, one function, agent D's file): each
+  cue class (icon, ultimate, gauge, corner, stagger, status, mental,
+  timer) a lognormal body plus a share missed at first with a slower
+  lognormal, the mixture's quantile at the rule onset's common random
+  draw (monotone, so lists and loadouts stay paired); a `since` timer
+  perceived with a symmetric error. `tight` (no profile, the old 0.3 s ±
+  50%) stays every command's default: no example, test or team-ab number
+  moves. `--player tight|logs|casual|<profile.json>` on `gear --rules`,
+  `diagnose`, guided search (GuidedOptions.player) and `gear-loop`;
+  `efsim player` prints the profiles and a list's rules by class.
+- **Calibration** (scripts/probes/player/reaction-delays.ts, 103
+  development logs, 3781 presses): per logged press, the first frame of
+  the run the engine's startsNow allowed it; icon p50 0.87 s (n 1039),
+  ultimate 1.87 s (177), SP-gated battle skill 2.00 s (53, 38% past 5 s:
+  holds), finisher after a break 0.98 s (38). `logs` is that fit;
+  `casual` is judgement on top (medians ×1.3, misses where the owner
+  says he doesn't look), from the owner's account of the HUD
+  (docs/design/rules.md "The player model": the table, the cue classes
+  with his words, the example lists by class).
+- **Candidates per slot** (gearrules.ts slotPicks, set screens split
+  into own and team gain) and **`efsim gear-loop`** (gearloop.ts):
+  gear ascent → guided re-search (kept only when verified on fresh
+  seeds) → repeat until settled or a cycle; final comparison and
+  runner-ups on seeds from 3001; one clear best or the tied set.
+- **Results** (casual): Si–Mimino–Rossi–Endministrator, placeholder gear
+  → MI Security on Si, Eternal Xiranite on Mimino, Type 50 Yinglung on
+  the Endministrator, list unchanged: +12.36% ± 1.34, five tied
+  runner-ups (3 rounds, 19 min). Typhoeus–Kay: the round-61 gear
+  advice again, plus a last rule "Arcane's battle skill at 200 SP":
+  +12.90% ± 1.01 (2 rounds, 20 min). Pages: docs/teams/.
+
+**Decisions.** The calibration's delay is measured from the engine's
+earliest start, so engine timing errors and deliberate holds count as
+delay: the ultimate and gauge classes are upper bounds, said in the doc.
+A visible buff (each has a button or world sign) is the gauge's class,
+the owner's "comparable to the SP bar". The loop's outputs are refused
+inside examples/.
+
+**Not done / open.** Dodging and an enemy that moves (the owner's
+Inksoul and Gilberta remarks) aren't modelled, so a corner-bar cue costs
+nothing but its delay and Initial Stroke has no damage case; enemy-status
+miscounts that press early aren't modelled; `rules --guided` itself
+takes no `--player` (rules.ts is agent D's; gear-loop passes it).
 
 ## 2026-12-19: Round 71 F: Rossi's combo during her ultimate
 
@@ -409,45 +463,3 @@ windows, 4aa7's other Tower 19 stretches), bias −0.3%.
 open her combo), 206,496 in 30 s. No rules list: the default teams are
 four-operator lists. team-ab against f8b1f3b: the four default teams the
 same.
-
-## 2026-12-18: Round 70 agent C: measure, kept records, the tie probe
-
-**Goal:** friction round 70's measure points (a restart of agent C's lost first try, base f8b1f3b): the unaided
-error per variant and per split part, one declaration per measure job kind, each variant's reach a tested
-function, smoke before a timeline measure, an unaided-only measure's lock estimate, the kept-records views'
-`quiet` flag, and one tie-order probe.
-
-**Done:**
-- `measure --unaided` compares its sides by fight, operator and gate (packages/logs measuredrecords.ts
-  compareUnaided, unaidedComparisonLines: the moved fights, operators whose mean moved more than a point, combos
-  a gate held or dropped), runs each `--variant` / `--variant-patch` / `--variant-edits` on its own tree (a kit-only
-  patch on its teams' fights) against the plain tree, and each `--split` part on the fights whose unaided run the
-  whole change moved, even where no verdict moved (round-69-census point 1). A two-log check: combo-queue=free
-  −16.5% → −9.0%. The record is B's to reuse for `zmdlogs unaided --against-patch`.
-- A measure job kind is one scripts/measure-jobs/context.ts JOB_KIND_SPECS entry; the worker's dispatch, identity's
-  `--worker` checks and the view builders read it, and tests/answer-cache.test.ts names each missing piece
-  (round-68-measure-lock point 1). `identity --base f8b1f3b --worker` on two logs: every job kind the same; worker
-  blobs rewritten, no format bump.
-- measure.ts variantReach / variantNeedsPlain (round-68-measure-lock point 4), tests/measure-reach.test.ts.
-- measure plays `smoke --examples` before it queues a timeline/ or assumptions.ts change and refuses a broken
-  example unless `--no-smoke-first` (round-69-cast-locks point 1); CLAUDE.md lines in
-  docs/for-the-lead/round-70-c.md.
-- An `--unaided` measure is labelled "measure.ts unaided" in the lock's history, and one whose other answers are
-  kept is estimated from its unaided work (keptWork, UNAIDED_COST_FACTOR 2) until the label has runs
-  (round-68-unaided point 5).
-- `zmdlogs totals --by event` and `zmdlogs unaided` read kept records with keptLine's shared count line
-  (`rest: "left out"`); `gates` keeps `quiet` for its second record of the same answers (round-68-measure-lock
-  point 6).
-- scripts/probes/timing/tie-order.ts `--by slot|pair|kind|opener|controlled[,…]` from measure's kept combo windows
-  (`--kept-from`), `--fresh` the replay; tie-kinds.ts retired (round-69-team-chains point 2). At f8b1f3b's kept
-  records: by kind an infliction's icon before a forced reaction's 0 of 19 (5 beyond 1 s), round 69's count; by
-  slot 97 of 308 in slot order (round 67: 96 of 307 from the replay).
-
-**Decisions:** the kept form of tie-order can't tell an `ahead` opening (GateWindow keeps no event kind); adding one
-would change gatesview's record and the answers' format, so `--fresh` keeps the exact count. `--by controlled`
-needs the replay's state and is refused without `--fresh`. Smoke-first runs on the working tree only; with `--at`
-it names the smoke command instead.
-
-**Problems:** the first try of this agent was lost; the restart redid every point from f8b1f3b. Nothing here
-changes what the replay, the check or the unaided run computes: the scoreboard and the unaided error (−16.5% on
-the two-log checks, unchanged at both sides) stay as they were.

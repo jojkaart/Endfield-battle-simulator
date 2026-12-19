@@ -10,7 +10,9 @@ are checked hit by hit against real battle logs.
 - see what a team's rotation deals, hit by hit, and why;
 - find a strong rotation, or a simple rule list a player can follow, for a
   fixed team;
-- see which gear from logged loadouts suits each operator.
+- see which gear suits each operator, from the logs' loadouts or the
+  whole game's gear, with the rule list re-searched for it and played by
+  a simulated casual player (`efsim gear-loop`).
 
 **Not (yet) for:** searching across team compositions, which is planned but
 not built. There is no web interface. The rankings are not yet verified
@@ -145,6 +147,7 @@ npm run efsim -- simulate examples/typhoeus-arcane-liino-kay.scenario.json --ver
 npm run efsim -- search examples/laevatain-solo.scenario.json             # beam search for a rotation
 npm run efsim -- rules examples/typhoeus-arcane-liino-kay.scenario.json examples/typhoeus-arcane-liino-kay.rules.json
 npm run efsim -- gear examples/typhoeus-arcane-liino-kay.scenario.json    # gear from logged loadouts
+npm run efsim -- gear-loop examples/typhoeus-arcane-liino-kay.scenario.json examples/typhoeus-arcane-liino-kay.rules.json --out scratch/kay.rules.json   # gear and rules in turn, a casual player (about 20 min)
 npm run efsim -- zmdlogs check fixtures/zmdlogs-40d9a3c1da37.json         # a logged fight against the engine
 npm run efsim -- --help                                                   # every command and option
 ```

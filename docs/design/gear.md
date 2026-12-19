@@ -121,5 +121,26 @@ gear, both refused inside examples/ (advice, never an example).
 
 Cost: each round is a gear ascent (about 1,000–1,500 runs) and a guided
 search (about 1,500), the end 32 seeds × 2 starts per setup; a run of a
-300 s fight is 0.2–1 s. Run it under `node scripts/with-lock.ts --kind
-single --workers <n>` in background mode.
+300 s fight is 0.2–1 s. Run it under `node scripts/with-lock.ts
+--workers <n>` in background mode. Measured (2026-12-19, 3 workers,
+load about 5 on 4 cores): Typhoeus–Arcane–Liino–Kay settled in 2 rounds,
+4,410 runs in 20 min; Si–Mimino–Rossi–Endministrator in 3 rounds, 5,068
+runs in 19 min (plus the lock's queue). A smoke run (`--duration 40
+--seeds 2 --passes 1 --guided-rounds 1 --candidates 4 --confirm-seeds 4
+--verify-seeds 4 --final-seeds 4 --rounds 2 --workers 1`) takes 2 min.
+
+**First results** (player `casual`; the teams' pages): the Kay team kept
+the round-61 gear advice (Typhoeus's second Deep Rampart Comms and Rift
+Trekker HVY Gauntlets, Kay's Bonekrusha Wristband) and gained a rule
+(Arcane's battle skill at 200 SP, spending what a slow player lets sit
+at the cap): +12.90% ± 1.01 together; the Si team changed three
+operators' placeholder gear, the list unchanged: +12.36% ± 1.34, five
+runner-up loadouts tied ([si-mimino-rossi-endmin.md](../teams/si-mimino-rossi-endmin.md),
+[typhoeus-arcane-liino-kay.md](../teams/typhoeus-arcane-liino-kay.md)).
+
+**The set screen's "effect"** column (played gain less the lines'
+prediction) reads large and negative for most sets: the lines'
+prediction sums each piece's marginal value, which overstates several
+steps of the same stat (diminishing returns, a capped crit rate), so the
+column ranks sets against each other better than it measures a set's
+own effect; the played gain is what the ascent uses.

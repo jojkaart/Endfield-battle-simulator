@@ -73,6 +73,38 @@ energy is a bottleneck; 36% of it is lost at a full bar), then her
 Will +2.5%; Liino's and Kay's efficiency lines are worth nothing (their
 ultimates wait for their rules' Stagger conditions).
 
+**Gear for a casual player** (round 71, 2026-12-19: `efsim gear-loop`,
+player `casual`, docs/design/rules.md "The player model": a combo icon
+noticed in about 1.2 s, the SP gauge in about 3.6 s with 15% of its
+moments missed at first, a corner bar mostly not watched; every
+operator's gear varied from the whole game's gear, then the list
+re-searched with it, until a round changed nothing; both starts, 4,410
+runs in 20 min on 3 workers). It settled in two rounds on the same gear
+as the round-61 table above, so the advice holds for a slower player
+too:
+
+| Operator | Wear | Instead of | Note |
+|---|---|---|---|
+| Typhoeus | Deep Rampart Armor, Comms ×2 + Rift Trekker HVY Gauntlets | Deep Rampart Gauntlets, Qingbo Bamboo Cutter | +2.33% ± 0.06 alone (6 seeds) |
+| Arcane | the owner's (Eternal Xiranite Light Armor, Wraps, Auxiliary Arm ×2) | | tied: one Auxiliary Arm → Bracing Slab +0.26% ± 0.58; Bracing Slab ×2 + Rift Trekker Hands +0.17% ± 0.77 |
+| Liino | the example's (LYNX Gauntlets T1, Slab ×2; Eternal Xiranite Light Armor) | | the logs' Eternal Xiranite loadouts −1.78% ± 0.64 |
+| Kay | Frontiers Armor T1, Compressed Slab ×2 + Bonekrusha Wristband | Grizzled Edge Gauntlets T1 | +0.19% ± 0.01; the logs' Frontiers HVY loadout −3.62% ± 0.74 |
+
+**What to farm:** the same as above, Typhoeus's second Deep Rampart
+Comms and the Rift Trekker HVY Gauntlets first. The casual player also
+gains from **one rule more at the end of the list: "SP at least 200:
+Arcane's battle skill"** (a slow player lets SP sit at the cap 18% of
+the fight; the rule spends it): +9.87% ± 1.12 on its own verification
+seeds (32 from 2001). Gear and list together against the example's gear
+and list, on 32 seeds from 3001 no choice was made on: 57,963 → 65,438
+sustained DPS, **+12.90% ± 1.01** (full energy +14.39% ± 1.33, from zero
++11.39% ± 1.08). That list is
+[rotations/typhoeus-arcane-liino-kay-casual.rules.json](rotations/typhoeus-arcane-liino-kay-casual.rules.json);
+the example keeps its own (the rule wasn't played under the `tight`
+player). Its one cue a casual player watches badly is rule 6, Arcane's
+ultimate gauge below half (a corner bar; dodging isn't modelled, so
+looking at it costs nothing here).
+
 Kay's Picnic Snacks and talent 2's waffles aren't eaten (kit assumption
 `kay-pickups` `none`, the owner 2026-12-01: a pickup is a rare detour);
 `all`, eating each as it lands, is the upper bound.

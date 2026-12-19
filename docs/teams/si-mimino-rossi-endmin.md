@@ -183,6 +183,48 @@ controlled they are 1.5% (her own attacks as a teammate), so her basic
 attack level is worth about +0.4% to the team there (+24% on their
 1.5%; estimated, not run).
 
+## Gear to farm, for a casual player (round 71)
+
+`efsim gear-loop` (2026-12-19, on the list above after agent F's change,
+Si controlled, both starts): player `casual` (docs/design/rules.md "The
+player model": a combo icon noticed in about 1.2 s, an ultimate in about
+2.6 s, the SP gauge or Si's button in about 3.6 s with 15% of the
+moments missed at first; derived from the logs' players, slowed by
+judgement from the owner's account of what they watch). Each round
+varies every operator's gear (candidates per slot from the whole game's
+T4 gear by the marginal values, every set's best build, the logs'
+loadouts; full artifice), keeps a change only beyond the noise, then
+re-searches the list with that gear. It settled in three rounds (the
+third changed nothing); 5,068 runs in 19 min on 3 workers.
+
+| Operator | Wear | Instead of (the placeholder) | Tied with it (32 seeds) |
+|---|---|---|---|
+| Si | **MI Security Overalls T1, Hands PPE, Armband + LYNX Slab** | Type 50 Yinglung Soft Armor, Hands PPE, Beacon + LYNX Slab | none close |
+| Mimino | **Eternal Xiranite Light Armor, HVY Gauntlets, Heavy Slab + Pulser Labs Armor Slab** | Swordmancer Light Armor, TAC Gloves, NAV Beacon, Micro Filter | the fourth piece a Type 50 Yinglung Radar or a Grizzled Edge Push Knife (+0.99% ± 0.71 each) |
+| Rossi | MI Security Armor T1, Scope T1 ×2 + Redeemer Gloves (the placeholder's) | | MI Security Armor T1, Gloves T1, Scope T1 + LYNX Slab (+0.23% ± 0.21) |
+| Endministrator | **Type 50 Yinglung Gloves, Radar ×2 + Swordmancer Heavy Armor T1** | Grizzled Edge Armor, Gauntlets, Push Knife + Bonekrusha Figurine | Swordmancer Heavy Armor T1, Flint ×2 + Redeemer Gloves (+0.30% ± 0.81) |
+
+Against the placeholder gear on 32 seeds from 3001 (no choice was made
+on them), the list unchanged: 54,650 → 61,406 sustained DPS, **+12.36% ±
+1.34** (full energy +13.24% ± 1.95, from zero +11.47% ± 1.73). The first
+round's three changes gave most of it (+9.81% ± 3.52 on fresh seeds),
+the second Si's LYNX Slab back for the Frontiers Comm the first round
+had taken (+1.47% ± 0.23). The tied rows are the set of best gear: not
+one clear best, so wear whichever of them is at hand. **What to farm**,
+by gain: Mimino's Eternal Xiranite pieces (her set's team effect; +4.0%
+alone in the ascent), the Endministrator's Type 50 Yinglung Gloves and
+two Radars with a Swordmancer Heavy Armor T1 (+3.1%), Si's MI Security
+Overalls and Armband (+1.8%, then +1.2% with the LYNX Slab kept). Rossi
+keeps the placeholder's MI Security set.
+
+The list stayed as it is: the re-searches under the casual player kept
+no edit (none added Initial Stroke either, so it has no damage case
+here; its visible Inksoul and its help against a moving enemy, or for
+delayed effects such as Gilberta's battle skill, aren't modelled). The
+list reads no hard cue (no corner bar, no timer). The casual player's
+team plays about a fifth below the `tight` player's numbers above
+(55,019 against 67,681 full energy, Si controlled; other seeds).
+
 ## Caveats
 
 - **The logs' fit per operator** (docs/accuracy.md By operator, the

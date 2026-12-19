@@ -179,8 +179,9 @@ only where it hides such a mechanism.
   controlled operator; done 2026-12-02 (round 31) her own error ranked (8bca's stage bomb 11.4 of its 17.4
   points; the rest one-sided), her finale inside Cosmovoice, a beat flushed with her ultimate, a volley cut at
   the stance's end; next the lead's call on the opening and on unshown beats (two held-back diffs).
-- **Gear:** a search seeded with the current rotation, so a re-search with
-  new gear means something; then Si on the LYNX Slab loadout.
+- **Gear:** `efsim gear-loop` under a player profile (round 71); next
+  `rules --guided --player`, the owner's own profile file as they learn,
+  dodging and a moving enemy (cues that cost a look, Initial Stroke).
 - **Planning after phase 3:** cheaper macros, a setup value that doesn't
   overvalue held pieces, skeletons that aren't greedy; the owner's opener
   and loop with Arcane in WILL; Ink Melt next to the owner's team.
