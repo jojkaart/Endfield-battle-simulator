@@ -99,6 +99,14 @@ inserts conflict on the whole table).
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
 
+Potentials (the owner, 2026-12-19): "None of my 6* operators are at P5.
+They're mostly at P0." A dupe of a limited 6★ costs saved pulls or about
+$100, so a test that needs a 6★ operator above P0 (Arcane's P5 part of
+[test 36](#test-36), Laevatain's P1 in [test 23](#test-23)) is not one to
+ask the owner; it waits for a log of such a build. The example teams'
+6★ operators are P0 already (Typhoeus, Arcane, Liino, Kay, Si,
+Laevatain); the `-p5` build files are single-operator showcases.
+
 ## Tests
 
 ### <a id="test-1"></a>1. Stat panels (ready; lower priority now)
@@ -1277,7 +1285,7 @@ window is 6 s; the infliction lasts 20 s); then a second teammate applies
 a different element, forming a reaction. Does Wulfgard's combo light up?
 Engine: no.
 
-### <a id="test-36"></a>36. Cooldowns cut by a percentage (the Typhoeus part answered by the owner, 2026-12-19: one shared cooldown; ready, if you have Arcane at P5 or Da Pan)
+### <a id="test-36"></a>36. Cooldowns cut by a percentage (the Typhoeus part answered by the owner, 2026-12-19: one shared cooldown; the rest ready, if you have Da Pan; Arcane's part needs P5, not the owner's)
 
 **Answered, the Typhoeus part (the owner, 2026-12-19):** "the game only shows one combo cooldown bar per operator."
 Her ground and aerial combos sit in one combo slot (the hover swaps the slot's skill) under one bar, so a cast of
