@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkFilesLine, commandModule, commandSources, exportedDeclarations, filesLineFlags, KINDS, kindsFor, mayTouchLine, namedImports, profileSourceFiles, RECORD_PATHS, recordPath, writerPattern } from "../scripts/lead-files.ts";
+import { briefFiles, checkFilesLine, commandModule, commandSources, exportedDeclarations, filesLineFlags, KINDS, kindsFor, mayTouchLine, namedImports, profileSourceFiles, RECORD_PATHS, recordPath, writerPattern } from "../scripts/lead-files.ts";
 import { execFileSync } from "node:child_process";
 import { changedFunctions, declaredIn, FAMILIES, FAMILY_DIRS, NO_FAMILY, withDefaults, withFamilyMembers, familyCounts, isCode, leadFiles, parseSplit, splitSpans, unclaimedFiles, unheldFamilyFiles } from "../scripts/lead-files.ts";
 import { ROOT } from "./logverdicts.ts";
@@ -95,6 +95,15 @@ describe("lead-files --record", () => {
     const kept = recordPath("kept", grep);
     expect(kept.files).toEqual(["packages/logs/src/measuredrecords.ts", "packages/cli/src/measured.ts", "scripts/measured-records.ts", "scripts/measure-jobs/entry.ts", "scripts/measure-format.ts", "tests/measured-records.test.ts"]);
     expect(kept.steps.at(-1)?.files).toContain("packages/cli/src/commands/zmdlogs/gates.ts");
+  });
+
+  // The round-70-friction-docs report point 2: the brief line is pasted as it is, so --files-line passes every path.
+  it("prints the brief's line with whole paths that --files-line finds in the checkout", () => {
+    for (const spec of ["type:ChainStep", "state:comboWindow", "probe"]) {
+      const line = briefFiles(recordPath(spec, grep).files);
+      expect(line).toMatch(/packages\/engine\/src\/|packages\/logs\/src\//);
+      expect(checkFilesLine(line).filter((f) => /no such file/.test(f)), spec).toEqual([]);
+    }
   });
 
   // Round 62 (the round-60-records-paperwork report point 1): a brief named landing.ts where actions.ts opens a window.
@@ -284,7 +293,9 @@ describe("lead-files --command and the brief's line", () => {
     ]);
   });
   it("prints the brief's may-touch line ready to paste", () => {
-    expect(mayTouchLine(["packages/logs/src/castassembly.ts", "packages/logs/src/replayrun.ts", "packages/logs/src/castassembly.ts"])).toBe("May touch with a note (one function per commit, its message naming the other agent): logs/src/castassembly.ts, logs/src/replayrun.ts");
+    expect(mayTouchLine(["packages/logs/src/castassembly.ts", "packages/logs/src/replayrun.ts", "packages/logs/src/castassembly.ts"])).toBe("May touch with a note (one function per commit, its message naming the other agent): packages/logs/src/castassembly.ts, packages/logs/src/replayrun.ts");
+    const line = mayTouchLine(["packages/logs/src/castassembly.ts", "packages/engine/src/timeline/timing.ts"]);
+    expect(checkFilesLine(line.slice(line.indexOf("): ") + 3))).toEqual([]);
     expect(mayTouchLine([])).toMatch(/^May touch with a note: none/);
   });
 });

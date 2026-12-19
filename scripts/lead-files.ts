@@ -332,10 +332,20 @@ export function splitSpans(found: ReadonlyMap<string, { readonly files: readonly
   return out;
 }
 
-/** The brief's "may touch with a note" line (round 50): every file given, packages/ shortened, in order, once. */
+/**
+ * A brief's list of files (`--record`'s, `--command`'s, `--split`'s and `--profile`'s brief lines): each path whole,
+ * in order, once. Whole, so `--files-line` and `friction.ts size --files` check the pasted line against the checkout
+ * (the round-70-friction-docs report point 2: the lines had stripped `packages/`, which those checks flag as "no such
+ * file or folder").
+ */
+export function briefFiles(files: readonly string[]): string {
+  return [...new Set(files)].join(", ");
+}
+
+/** The brief's "may touch with a note" line (round 50): every file given, whole (briefFiles), in order, once. */
 export function mayTouchLine(files: readonly string[]): string {
   const list = [...new Set(files)];
-  return list.length ? `May touch with a note (one function per commit, its message naming the other agent): ${list.map((f) => f.replace(/^packages\//, "")).join(", ")}` : "May touch with a note: none (every replay and placement file is an agent's)";
+  return list.length ? `May touch with a note (one function per commit, its message naming the other agent): ${briefFiles(list)}` : "May touch with a note: none (every replay and placement file is an agent's)";
 }
 
 /**
@@ -678,7 +688,7 @@ function main(argv: string[]): number {
     const holder = (f: string) => split.find((x) => x.files.includes(f))?.agent;
     for (const f of src) process.stdout.write(`  ${(f.ms / 1000).toFixed(2).padStart(7)} s  ${f.file}  (${familiesOf(f.file)})${split.length ? `  ${holder(f.file) ?? "NO AGENT HOLDS IT"}` : ""}: ${f.functions.slice(0, 5).join(", ")}${f.functions.length > 5 ? ", …" : ""}\n`);
     const free = src.map((f) => f.file).filter((f) => !holder(f));
-    process.stdout.write(`For a speed brief (its files are the profile's: each held, or "may touch with a note"): ${split.length ? mayTouchLine(free) : src.map((f) => f.file.replace(/^packages\//, "")).join(", ")}\n`);
+    process.stdout.write(`For a speed brief (its files are the profile's: each held, or "may touch with a note"): ${split.length ? mayTouchLine(free) : briefFiles(src.map((f) => f.file))}\n`);
     if (!positionals.length && !values.command.length && !values.record.length) return 0;
   }
   if (values.record.length) {
@@ -688,7 +698,7 @@ function main(argv: string[]): number {
       if (r.field?.writers) process.stdout.write(`  the files that write ${r.field.name} (first: where the record is made; an assignment's grep under ${(r.field.writerDirs ?? WRITER_DIRS).join(", ")}): ${r.field.writers.length ? r.field.writers.join(", ") : "none (a new field: the point names its writer)"}\n`);
       for (const s of r.steps) process.stdout.write(`  ${s.what}: ${s.files.length ? s.files.join(", ") : "(none found: its declaration moved? see RECORD_PATHS)"}\n`);
       if (r.field) process.stdout.write(`  the files naming ${r.field.name} now: ${r.field.files.length ? r.field.files.join(", ") : "none (a new field)"}\n`);
-      process.stdout.write(`For the brief (the agent building the record holds these, or each is "may touch with a note"; the view's own module beside them): ${r.files.map((f) => f.replace(/^packages\//, "")).join(", ")}\n`);
+      process.stdout.write(`For the brief (the agent building the record holds these, or each is "may touch with a note"; the view's own module beside them): ${briefFiles(r.files)}\n`);
     }
     if (!positionals.length && !values.command.length) return 0;
   }
@@ -702,7 +712,7 @@ function main(argv: string[]): number {
       const sources = commandSources(module, read, pkgFiles).filter((s) => !/commands\/(zmdlogs\/)?(subcommand|shared)\.ts$|cli\/src\/command\.ts$/.test(s.file));
       process.stdout.write(`${name}: ${module}; the modules it imports (its work, through the barrels; family):\n`);
       for (const s of sources) process.stdout.write(`  ${s.file}  (${familiesOf(s.file)}): ${s.names.slice(0, 6).join(", ")}${s.names.length > 6 ? `, … ${s.names.length - 6} more` : ""}\n`);
-      brief.push(`${name}: ${[module, ...sources.filter((s) => !s.file.includes("(barrel")).map((s) => s.file)].map((f) => f.replace(/^packages\//, "")).join(", ")}`);
+      brief.push(`${name}: ${briefFiles([module, ...sources.filter((s) => !s.file.includes("(barrel")).map((s) => s.file)])}`);
     }
     process.stdout.write(`\nFor the brief (the files, not the command's name):\n${brief.map((l) => `  ${l}`).join("\n")}\n`);
     if (!positionals.length) return 0;
@@ -758,10 +768,10 @@ function main(argv: string[]): number {
     process.stdout.write(`\nPer term, the source files its earlier fixes touched that no agent of the split holds (commits; a question-first brief lists them as "may touch with a note", one function per commit naming the others):\n`);
     for (const [term, { files }] of found) {
       const free = unclaimedFiles(files, split);
-      process.stdout.write(`  ${term}: ${free.length ? free.slice(0, Number(values.top)).map(([f, n]) => `${f.replace(/^packages\//, "")} ${n}`).join(", ") : "none"}${free.length > Number(values.top) ? `, … ${free.length - Number(values.top)} more` : ""}\n`);
+      process.stdout.write(`  ${term}: ${free.length ? free.slice(0, Number(values.top)).map(([f, n]) => `${f} ${n}`).join(", ") : "none"}${free.length > Number(values.top) ? `, … ${free.length - Number(values.top)} more` : ""}\n`);
     }
     const unheld = unheldFamilyFiles(split);
-    if (unheld.length) process.stdout.write(`\nThe ${ALWAYS_SHARED_FAMILIES.join(" and ")} families' files no agent holds, whatever the terms' history (where a fix for "the log shows a cast or an event the replay lacks" lands): "may touch with a note" in every brief by default:\n  ${unheld.map((f) => f.replace(/^packages\//, "")).join(", ")}\n`);
+    if (unheld.length) process.stdout.write(`\nThe ${ALWAYS_SHARED_FAMILIES.join(" and ")} families' files no agent holds, whatever the terms' history (where a fix for "the log shows a cast or an event the replay lacks" lands): "may touch with a note" in every brief by default:\n  ${briefFiles(unheld)}\n`);
     // Round 50 (the round-49-statuses report point 2): the line every brief carries, ready to paste.
     const free = [...found.values()].flatMap(({ files }) => unclaimedFiles(files, split).slice(0, Number(values.top)).map(([f]) => f));
     const kindFree = kinds.map((k) => k.file).filter((f) => !holder(f));
