@@ -165,6 +165,12 @@ const EXPIRY_MARGIN_FRAMES = 6;
  * "pre-fight press" line (ReplayRun.beforeLog; round 52: e30b's and 25db's first-ultimate shorts led here). The
  * unaided simulation makes the same press from BuffReplay.beforeLog (unaided.ts unaidedRun; round 68, the
  * round-67-combo-windows report point 3: it had made it at frame 0, Liino's stance 2.2 s later than here).
+ *
+ * The merge back reads `st`'s entries by object identity (`st.scheduled.includes(x)`): an entry the run took and
+ * scheduled again is a new object, so it reads as the run's own. A kind of entry that `st` already holds and the run
+ * re-schedules (a teammate's `auto`) is left out of the run's side by kind, never by identity (round 70: every
+ * teammate ran two chains for three rounds; tests/teammate-invariants.test.ts holds the simulations to one pending
+ * `auto` per operator, round 71).
  */
 export function withCastBeforeLog(ctx: TimelineContext, st: TimelineState, c: Pick<ReplayedCast, "operator" | "skillId" | "start">): TimelineState {
   const n = -frameOf(c.start);
