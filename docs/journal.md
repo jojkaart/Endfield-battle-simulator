@@ -34,9 +34,9 @@ and noticing delays) rather than a perfect one.
   ultimate 1.87 s (177), SP-gated battle skill 2.00 s (53, 38% past 5 s:
   holds), finisher after a break 0.98 s (38). `logs` is that fit;
   `casual` is judgement on top (medians ×1.3, misses where the owner
-  says he doesn't look), from the owner's account of the HUD
+  says they don't look), from the owner's account of the HUD
   (docs/design/rules.md "The player model": the table, the cue classes
-  with his words, the example lists by class).
+  with their words, the example lists by class).
 - **Candidates per slot** (gearrules.ts slotPicks, set screens split
   into own and team gain) and **`efsim gear-loop`** (gearloop.ts):
   gear ascent → guided re-search (kept only when verified on fresh

@@ -228,8 +228,8 @@ export const PLAYER_PROFILES: Readonly<Record<string, PlayerProfile>> = {
     maxSeconds: 15,
   },
   // A casual player (the owner's notes, 2026-12-19; no log measures one): the logs' players slowed. Every body median
-  // about ×1.3 (log uploaders are likely better than average), the misses raised where the owner says he doesn't look
-  // (the SP gauge, the corner cooldown bars) or counts in his head (enemy statuses), a timer's sd 35% of its length.
+  // about ×1.3 (log uploaders are likely better than average), the misses raised where the owner says they don't look
+  // (the SP gauge, the corner cooldown bars) or count in their head (enemy statuses), a timer's sd 35% of its length.
   // Judgement, not measurement: a profile file changes any class (`{"extends": "casual", "delays": {…}}`).
   casual: {
     name: "casual",
