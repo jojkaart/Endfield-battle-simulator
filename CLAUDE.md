@@ -72,7 +72,11 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   only the log's id takes `id: string`, one needing only names a
   `name(op)` function, eventsview.ts). Adding or retiring a version
   (the owner, 2026-11-30: few versions, the logs refreshed each patch):
-  data/README.md "Game versions".
+  data/README.md "Game versions"; an update that keeps the client's
+  version number is a new kept version `<patch>.<n>`, never a pin move
+  (data/README.md "An update within a patch"; `node
+  scripts/fetch-data.ts --dry-run --pins <rmx>,<555me>` counts what a
+  move would touch; round 71).
 - The engine's open readings: `packages/engine/src/assumptions.ts` (the
   simulation's) and `replay-assumptions.ts` (those only the log check
   reads), outside timeline/; each reading's evidence in
@@ -848,6 +852,10 @@ ruled out `ready`),
 the replay's own cooldown had it ready; LOST: a logged crit or reaction
 level no landing took, a moved landing's lost facts), `casts <fixture>
 --passes` (each placement pass's casts and the stops pass 2 read), `casts
+<fixture> --fates` (each logged cast event's fate and the rule that
+decided it: a cast event that isn't a press, an entity's start, a slot
+swapped back, a tick, a move; castassembly.ts LOGGED_CAST_FATE_RULES,
+docs/design/data.md "Cast events that aren't presses"; round 71), `casts
 <fixture> --assume <id>=<r>` (the placement under a reading it reads:
 combo-operator-hold, break holds, combo-curve), `clocks --fit --by
 operator` (each combo operator's own fit: is its hold its own?),
@@ -976,7 +984,12 @@ simulation takes the fixture's stage factors as
 TimelineScenario.damageFactors (stage.ts stageDamageFactors, applied in
 situation.ts damageOptions; round 70: the 94 fights' mean −22.3 →
 −24.9%, −25.3% with one teammate chain after a pre-fight press), never
-a factor summed outside landedTotal; `--against <id>=<r>` (repeatable),
+a factor summed outside landedTotal, but a break phase (Hard 11's ×0.1)
+as an enemy action `breakPhase` at its logged start, ended by the
+simulation's own Stagger break (engine stagerules.ts
+breakPhaseModifiers, resources.ts breakPhasePoise; round 71: the three
+Hard 11 fights −42/−63/−43% → −77/−85/−76%, the simulation never
+breaking the bar); `--against <id>=<r>` (repeatable),
 `--against-patch <diff>`, `--against-edits <file>` or `--against-set
 <file>:<CONST>=<v>` on a few fixtures: the same fights under a reading
 or a code variant (scripts/unaided-at.ts: a copy of the working tree)
@@ -1775,7 +1788,10 @@ and buffreplay.ts) (and by family: replay, placement, check,
 holds, views, timeline), so a split by files sees where the causes
 tend to live; a brief lists files, never a family of them ("the replay
 modules": `node scripts/lead-files.ts --family <name>` prints one; `--split
-<agent>=<files|family:x>,…` flags a lead whose earlier fixes touched two
+<agent>=<files|family:x|~file>,…` (`~file`: may touch with a note; a
+CLI command module two agents may add options to prints "SHARED CLI
+module": both briefs name each agent's new option names, round 71)
+flags a lead whose earlier fixes touched two
 agents' files: SHARED; it also prints per term the source files no agent
 holds: a question-first brief lists those as "may touch with a note" for
 every agent, and `--split` also prints the replay and placement
