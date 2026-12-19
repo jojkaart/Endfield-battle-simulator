@@ -35,6 +35,12 @@
 // QUOTED_NAME_FILES; round 64, the round-63-laevatain-wulfgard report point 2: a cited item that was never written).
 // Printed as warnings; tests/doc-links.test.ts holds the tree to none.
 //
+// A known model error (a cause and fix known, left for a round that may move what the fix moves) is a bold item under
+// docs/open-problems.md's "Known model errors" heading; a test that pins it cites it in a comment by those bold words
+// (cite-example: known model error "<name>"), and each such citation in packages/, scripts/ and tests/ must open one
+// (knownErrorCitations; round 72, the round-71-unaided-views report point 3). An entry no source cites is a note.
+// tests/known-model-errors.test.ts holds the tree to no dangling citation.
+//
 // Usage: node scripts/check-links.ts      (prints each broken link as file:line: target — why; exit 1 if any)
 //        node scripts/check-links.ts --fix   rewrites the links it can: a heading's slug to its own id, and a missing
 //                                           anchor that starts with a number ("#100-…") to the one heading of that
@@ -290,6 +296,63 @@ export function danglingNames(text: string): DanglingName[] {
 /** danglingNames over QUOTED_NAME_FILES: file, line and name. */
 export function danglingDocs(files: readonly string[] = QUOTED_NAME_FILES, root: string = ROOT): (DanglingName & { readonly file: string })[] {
   return files.filter((f) => existsSync(join(root, f))).flatMap((rel) => danglingNames(readFileSync(join(root, rel), "utf8")).map((d) => ({ file: rel, ...d })));
+}
+
+/**
+ * Where a known model error is written (round 72, the round-71-unaided-views report point 3: a tooling round's invariant
+ * test found Laevatain's doubled teammate chain, pinned it as KNOWN_DOUBLED, and nothing but a hand-back recorded it):
+ * a bold item opening an entry under a heading of this file that starts with these words. A test pinning the error
+ * cites the entry in a comment (knownErrorCites; cite-example: known model error "<its bold words>").
+ */
+export const KNOWN_ERRORS = { file: "docs/open-problems.md", heading: "Known model errors" } as const;
+
+/** The bold items of the known model errors' sections (KNOWN_ERRORS), each as nameKey compares it; a `**Fix:**` and the like left out. */
+export function knownErrorNames(text: string): string[] {
+  const out: string[] = [];
+  let inside = false;
+  const plain = withoutCode(text);
+  for (const section of plain.split(/^(?=#{1,6}\s)/m)) {
+    const heading = /^#{1,6}\s+(.*)$/m.exec(section.split("\n")[0] ?? "")?.[1];
+    if (heading !== undefined) inside = heading.startsWith(KNOWN_ERRORS.heading);
+    if (!inside) continue;
+    for (const m of section.matchAll(/\*\*([^*]+)\*\*/g)) {
+      const key = nameKey(m[1] as string);
+      if (!/^\w+$/.test(key)) out.push(key);
+    }
+  }
+  return out;
+}
+
+/** The known model error citations of a source text, one line each, but a line marked CITE_EXAMPLE (cite-example: known model error "<name>"). */
+export function knownErrorCites(text: string): DanglingName[] {
+  const out: DanglingName[] = [];
+  for (const [i, line] of text.split("\n").entries()) {
+    if (line.includes(CITE_EXAMPLE)) continue;
+    for (const m of line.matchAll(/known model error "([^"]+)"/gi)) out.push({ line: i + 1, name: m[1] as string });
+  }
+  return out;
+}
+
+/**
+ * The known model errors' citations in the sources (packages/, scripts/, tests/) that open no entry of KNOWN_ERRORS
+ * (`dangling`: a test pinning an error nothing records, or an entry renamed or removed while its pin stayed), and the
+ * entries no source cites (`unpinned`: no test pins the error, printed as a note).
+ */
+export function knownErrorCitations(root: string = ROOT): { readonly dangling: (DanglingName & { readonly file: string })[]; readonly unpinned: readonly string[] } {
+  const docPath = join(root, KNOWN_ERRORS.file);
+  const names = existsSync(docPath) ? knownErrorNames(readFileSync(docPath, "utf8")) : [];
+  const sources = spawnSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "*.ts"], { cwd: root, encoding: "utf8" }).stdout.split("\n").filter((f) => /^(packages|scripts|tests)\//.test(f) && existsSync(join(root, f)));
+  const dangling: (DanglingName & { readonly file: string })[] = [];
+  const cited = new Set<string>();
+  for (const f of sources) {
+    for (const c of knownErrorCites(readFileSync(join(root, f), "utf8"))) {
+      const key = nameKey(c.name);
+      const entry = names.find((n) => n.startsWith(key));
+      if (entry === undefined) dangling.push({ file: f, ...c });
+      else cited.add(entry);
+    }
+  }
+  return { dangling, unpinned: names.filter((n) => !cited.has(n)) };
 }
 
 /** Docs whose citations are history (an entry or report cites the code as it was then). */
@@ -703,6 +766,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (failing.length) process.stdout.write(`check-links: ${failing.length} stale citation(s) of a source file's identifier (warnings; tests/doc-links.test.ts fails on them${failing.some((c) => c.file === "CLAUDE.md") ? "; one in CLAUDE.md, the lead's: --propose <slug> writes its proposal" : ""})\n`);
   const dangling = danglingDocs();
   for (const d of dangling) process.stdout.write(`${d.file}:${d.line}: warning: "${d.name}" cites an item no heading or bold item of the file starts with (tests/doc-links.test.ts fails on it)\n`);
+  const known = knownErrorCitations();
+  for (const d of known.dangling) process.stdout.write(`${d.file}:${d.line}: warning: the known model error citation "${d.name}" opens no bold item under a "${KNOWN_ERRORS.heading}" heading of ${KNOWN_ERRORS.file} (tests/known-model-errors.test.ts fails on it)\n`);
+  for (const n of known.unpinned) process.stdout.write(`check-links: note: the known model error entry "${n}" (${KNOWN_ERRORS.file}) has no test citing it\n`);
   const damaged = damagedDocs();
   for (const d of damaged) process.stdout.write(`${d.file}:${d.line}: ${d.why} (a shell substitution's damage?): ${d.text}\n`);
   process.stdout.write(`check-links: ${broken.length} broken relative link${broken.length === 1 ? "" : "s"}, ${damaged.length} damaged-looking line${damaged.length === 1 ? "" : "s"} in ${markdownFiles().length} Markdown files\n`);

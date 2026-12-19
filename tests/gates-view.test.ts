@@ -3,7 +3,8 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { cooldownStretches, gateRows, gateSummary, gatesView, logBuffReplay, loggedOnHits, loggedStatusEvent, operatorWindows, pressOpeners, readLogFixture, windowsInCooldownView, windowStretches, type GateRow, type LogHit } from "@efsim/logs";
+import { startsNow } from "@efsim/engine";
+import { cooldownStretches, earliestClass, earliestRows, earliestView, gateRows, gateSummary, gatesView, logBuffReplay, loggedOnHits, loggedStatusEvent, operatorWindows, pressOpeners, readLogFixture, windowsInCooldownView, windowStretches, type GateRow, type LogHit } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
 
 const data = loadGameData();
@@ -206,5 +207,44 @@ describe("the log's side of a trigger's event (loggedevents.ts)", () => {
     expect(at({ event: "vulnerable" })).toBeNull();
     expect(at({ event: "statusConsumed" })).toBeNull();
     expect(at({ event: "reaction" }, 2500, 3000)).toEqual([]);
+  });
+});
+
+// Round 72 (the round-71-player-model report point 3): `zmdlogs gates --earliest`, round 71's calibration probe's walk
+// back (scripts/probes/player/reaction-delays.ts) made a view.
+describe("earliest starts", () => {
+  it("classes a press by the gate that held it last, as the player model's cue classes", () => {
+    const at = (kind: "battle" | "combo" | "ultimate" | "finisher", gates: string[]) => earliestClass({ kind, gates });
+    expect(at("combo", ["window"])).toBe("icon");
+    expect(at("combo", ["cooldown", "sp"])).toBe("icon");
+    expect(at("ultimate", ["energy"])).toBe("ultimate");
+    expect(at("battle", ["sp", "lock"])).toBe("gauge");
+    expect(at("finisher", ["stagger"])).toBe("stagger");
+    expect(at("battle", ["available"])).toBe("condition");
+    expect(at("battle", ["lock"])).toBe("lock");
+    expect(at("combo", ["forced"])).toBe("forced");
+  });
+
+  it("finds each press's run of frames startsNow allowed, its first frame the earliest (4d60)", () => {
+    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-4d60e7fe92c2.json"));
+    const { replay } = logBuffReplay(data, fx);
+    const ctx = replay.context?.();
+    if (!ctx) throw new Error("the replay has its context");
+    const rows = earliestRows(data, "4d60", fx, { replay });
+    expect(rows.length).toBeGreaterThan(10);
+    const can = (operator: string, skill: string, f: number) => {
+      const st = replay.stateAt(f);
+      return st ? startsNow(ctx, st, { operator, skill }) : false;
+    };
+    const plain = rows.filter((r) => !r.censored && !r.gates.includes("forced") && !r.gates.includes("start"));
+    expect(plain.length).toBeGreaterThan(5);
+    for (const r of plain.slice(0, 8)) {
+      const from = r.frame - r.delay;
+      expect(can(r.operator, r.skillId, from), `${r.skillId} at ${from}`).toBe(true);
+      expect(can(r.operator, r.skillId, from - 1), `${r.skillId} at ${from - 1}`).toBe(false);
+    }
+    const view = earliestView(data, rows, { list: 3 });
+    expect(view).toContain("Earliest starts over 1 log(s)");
+    expect(view).toContain("Presses by delay (the first 3):");
   });
 });

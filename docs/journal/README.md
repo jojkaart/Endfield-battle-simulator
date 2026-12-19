@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-19: Round 72 D: a log-timed enemy action, known model errors, gates --earliest, the own-channel probe](2026-12-19-15-round-72-d-a-log-timed-enemy-action-known-model-errors-gates.md)
 - [2026-12-19: Round 72 C: the rules tools](2026-12-19-14-round-72-c-the-rules-tools.md)
 - [2026-12-19: Friction round 72 A: lint:changed's timeouts, test reach, script side effects, splits](2026-12-19-13-friction-round-72-a-lint-changed-s-timeouts-test-reach.md)
 - [2026-12-19: Round 72 agent B: the lock's side lane, snapshots' record, preflight's snapshots line](2026-12-19-12-round-72-agent-b-the-lock-s-side-lane-snapshots-record.md)

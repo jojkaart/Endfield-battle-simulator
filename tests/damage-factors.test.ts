@@ -64,7 +64,7 @@ describe("stageDamageFactors", () => {
     expect(stageBreakPhaseStarts(fx)).toEqual([Math.round((w.from * FPS) / 1000)]);
     const s = unaidedScenario(data, fx, undefined);
     expect(s.damageFactors).toBeUndefined();
-    expect(s.enemyActions).toContainEqual({ kind: "breakPhase", at: stageBreakPhaseStarts(fx) });
+    expect(s.enemyActions).toContainEqual({ kind: "breakPhase", at: stageBreakPhaseStarts(fx), logTimed: true });
   });
 
   it("keeps another stage's windows (a shield's) and gives a fight without stage factors none", () => {
@@ -111,6 +111,19 @@ describe("a break phase in a simulation", () => {
     expect(phases[0]?.poiseDamageTaken).toBeCloseTo(1.5, 6);
     expect(breakPhasePoise(ctx, st, until - 1)).toBeCloseTo(1.5, 6);
     expect(breakPhasePoise(ctx, st, until)).toBe(1);
+  });
+
+  // The round-71-versions-casts-leadfiles report point 1: the unaided run's phase starts at the log's frame
+  // (EnemyActionSpec.logTimed), where on the enemy's clock her ultimate's stop had moved it later.
+  it("enters at its frame through a time stop when log-timed, later on the enemy's clock", () => {
+    const at = 10;
+    const phaseFrom = (logTimed: boolean) => {
+      const ctx = createContext(data, hard11([{ kind: "breakPhase", at: [at], ...(logTimed ? { logTimed: true as const } : {}) }]));
+      const st = advance(ctx, replayCast(ctx, init(ctx), L, `${L}_ultimate_skill`, 0), 10 * FPS);
+      return st.breakPhase?.[0]?.from;
+    };
+    expect(phaseFrom(true)).toBe(at);
+    expect(phaseFrom(false)).toBeGreaterThan(at);
   });
 
   it("enters none without the action, and refuses it against an enemy without a break phase", () => {

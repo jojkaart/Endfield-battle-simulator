@@ -94,12 +94,21 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
-## Known model errors found by round 71 (2026-12-19)
+## Known model errors (since round 71, 2026-12-19)
 
-Two errors a tooling round found and, since it may not move an example's
-total, left for a round that may (round 71's summary,
-docs/friction-done/2026-12-19-round-71.md). Their cause is known; each
-stays here until its fix is in.
+Errors whose cause and fix are known, found by a round that may not move
+what the fix moves (a tooling round: an example's total, a log's
+verdict), left for a round that may. Each entry is a numbered bold item
+(its name), then the error with the evidence that found it, its
+**Fix:**, what the fix moves, and the test that pins it. That test cites
+the entry in a comment by its bold words, `known model error "<name>"`,
+which check-links checks (scripts/check-links.ts knownErrorCitations,
+tests/known-model-errors.test.ts; round 72, the round-71-unaided-views
+report point 3: round 71's KNOWN_DOUBLED had only a hand-back to point
+at). An engine or accuracy round's lead reads this section as it reads a
+live lead. The round that fixes one empties its pin and shrinks the
+entry to a line naming its journal entry, as for a fixed item above.
+Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
 
 1. **Laevatain's teammate chain doubled after her ultimate takes
    control** (agent C, tests/teammate-invariants.test.ts `KNOWN_DOUBLED`:
@@ -256,9 +265,15 @@ within ±2.3% for every operator (measure's kept bias records at
    taken applied): 8bca −42.1 → −77.2%, c627 −63.0 → −84.9%, c6d8 −43.0
    → −75.9%; the simulation never breaks the bar there (476, 606 and 430
    poise left at the last press). Still possible: why its Stagger falls
-   that short (the presses it drops or holds, a Stagger value), and the
-   phase's start on the enemy clock (team stops put it 0.7–1.9 s after
-   the log's).
+   that short (the presses it drops or holds, a Stagger value). **Round
+   72 (agent D): the phase starts at the log's frame** (an enemy action's
+   `logTimed`, which no stop holds; the revival too; the
+   round-71-versions-casts-leadfiles report point 1): c6d8 −75.9 →
+   −81.8%, 8bca −77.2 → −80.1%, c627 −84.9 → −85.1%, de6a (a revival)
+   −37.9 → −37.6%; the 97 fights' mean −26.1 → −26.2% (`npm run
+   measure -- --base 1f85bb17 --unaided`). Earlier is worse: the
+   ×0.1 phase now covers the 0.7–1.9 s the enemy clock had left it
+   out, so the gap is the missing Stagger break, not the start.
 2. **The log's own holds: a measure gap and the perfect-dodge holds, no
    engine stop (round 67, agent A).** 2ca3's 7.23 s of log time for
    2.31 s of world time was its fixture's whole-game pause (`pauses`,

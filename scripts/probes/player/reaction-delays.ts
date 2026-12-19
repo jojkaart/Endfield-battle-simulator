@@ -11,6 +11,9 @@
 // at 20 s, and a lognormal fitted to the delays up to 3 s (median, and sigma from the quartiles) with the share past
 // 3 s. A delay mixes reaction and choice (a player saving SP or an ultimate for a Stagger waits on purpose), so a long
 // tail is an upper bound of the misses; docs/design/rules.md "The player model" reads the body and says how.
+// Round 72 (the round-71-player-model report point 3): the walk back and its gates are packages/logs gatesview.ts
+// earliestRows, earliestGates and earliestClass, which `efsim zmdlogs gates --earliest` prints per class and operator;
+// this probe keeps the fit (summarise) and the rows' file.
 // Run: node scripts/probes/player/reaction-delays.ts [ids…] [--json <rows.jsonl>] [--from <rows.jsonl>]
 // (every development log by default: about 20 min of one thread, so under the lock:
 //  node scripts/with-lock.ts --name reaction-delays --kind single node scripts/probes/player/reaction-delays.ts --json scratch/player/rows.jsonl;
@@ -20,76 +23,18 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadGameData } from "@efsim/data";
-import { devFixtures, fixtureData, logBuffReplay } from "@efsim/logs";
-import { FPS, needsWindow, normalCdf, secondsOf, skillCosts, spAt, startsNow, unavailableBy, windowKey, windowOpen, type TimelineContext, type TimelineState } from "@efsim/engine";
+import { devFixtures, earliestClass, earliestRows, fixtureData, type EarliestRow } from "@efsim/logs";
+import { normalCdf, secondsOf } from "@efsim/engine";
 import { printHelp } from "../../usage.ts";
 
-/** One logged press: what gated it last and how long after that gate opened it came. */
-export interface DelayRow {
-  readonly log: string;
-  readonly operator: string;
-  readonly kind: "battle" | "combo" | "ultimate" | "finisher";
-  readonly skillId: string;
-  /** The press's frame in the replay. */
-  readonly frame: number;
-  /** Frames from the first frame of the run it could have started in to the press. */
-  readonly delay: number;
-  /** The run reached the look-back's limit: the delay is at least this. */
-  readonly censored: boolean;
-  /** What held it the frame before the run (several when several did). */
-  readonly gates: readonly string[];
-  /** The operator was the controlled one at the press. */
-  readonly controlled: boolean;
-}
+/** One logged press: what gated it last and how long after that gate opened it came (gatesview.ts EarliestRow). */
+export type DelayRow = EarliestRow;
 
-export const STEP_FRAMES = 6;
-export const LOOK_FRAMES = 20 * FPS;
 /** The fit's misses: the delays past this many seconds beyond the body lognormal's share. */
 export const MISS_SECONDS = 5;
 
-/** The gates that held a skill at a frame (the state at that frame). */
-export function gatesAt(ctx: TimelineContext, st: TimelineState, operator: string, skillId: string, kind: DelayRow["kind"], frame: number): string[] {
-  const why: string[] = [];
-  if ((st.readyAt[skillId] ?? 0) > frame) why.push("cooldown");
-  let costs;
-  try {
-    costs = skillCosts(ctx, operator, skillId, frame);
-  } catch {
-    return ["other"];
-  }
-  if (spAt(st, frame) < costs.spCost) why.push("sp");
-  if (kind === "ultimate" && (st.energy[operator] ?? 0) < costs.energyCost) why.push("energy");
-  const sk = ctx.kits.get(operator)?.skills.find((x) => x.skillId === skillId);
-  if (sk && needsWindow(ctx, operator, sk) && !windowOpen(st, operator, windowKey(ctx, operator, skillId), frame)) why.push("window");
-  if (kind === "finisher" && !(st.stagger.until !== null && st.stagger.until > frame)) why.push("stagger");
-  try {
-    if (unavailableBy(ctx, st, operator, skillId, frame)) why.push("available");
-  } catch {
-    // An unknown skill's condition: not a gate this probe names.
-  }
-  if (!why.length) why.push(st.acting[operator] && !st.acting[operator]?.auto ? "lock" : "other");
-  return why;
-}
-
-/**
- * The cue class a press waited for (the gate that opened last), in the player model's classes (policyplayer.ts
- * cueClassOf reads a rule's cue the same way): a combo's window or cooldown, the combo icon; SP, the gauge; ultimate
- * energy, the ultimate icon; a finisher's Stagger, `stagger`; a kit condition (`available`), `condition`; the operator's own action, `lock`
- * (a chained press, no cue); `forced` and `other` apart.
- */
-export function classOf(row: Pick<DelayRow, "kind" | "gates">): string {
-  const g = row.gates;
-  if (g.includes("forced")) return "forced";
-  if (g.includes("censored")) return "censored";
-  if (row.kind === "combo" && (g.includes("window") || g.includes("cooldown"))) return "icon";
-  if (row.kind === "ultimate" && (g.includes("energy") || g.includes("cooldown"))) return "ultimate";
-  if (g.includes("sp")) return "gauge";
-  if (g.includes("stagger")) return "stagger";
-  if (g.includes("available")) return "condition";
-  if (g.includes("cooldown")) return "cooldown";
-  if (g.includes("lock")) return "lock";
-  return "other";
-}
+/** The cue class a press waited for (gatesview.ts earliestClass). */
+export const classOf = earliestClass;
 
 const quantile = (xs: readonly number[], q: number) => {
   if (!xs.length) return NaN;
@@ -128,45 +73,6 @@ export function summarise(delays: readonly number[], censored: number): { n: num
   };
 }
 
-/** One log's rows (its replay once). */
-export function logRows(short: string, data: ReturnType<typeof loadGameData>, fx: Parameters<typeof logBuffReplay>[1]): DelayRow[] {
-  const { replay } = logBuffReplay(data, fx);
-  const ctx = replay.context?.();
-  if (!ctx) return [];
-  const rows: DelayRow[] = [];
-  for (const m of replay.made) {
-    if (m.cast.unlogged || !m.skillId) continue;
-    const ck = m.cast.kind;
-    const finisher = ck === "basic" && ctx.data.skills[m.skillId]?.timing?.specification === 8;
-    if (ck !== "battle" && ck !== "combo" && ck !== "ultimate" && !finisher) continue;
-    const kind: DelayRow["kind"] = finisher ? "finisher" : (ck as DelayRow["kind"]);
-    const p = m.frame;
-    const a = { operator: m.cast.operator, skill: m.skillId };
-    const can = (f: number) => {
-      const st = f >= 0 ? replay.stateAt(f) : null;
-      return st ? startsNow(ctx, st, a) : false;
-    };
-    const controlled = replay.stateAt(p)?.controlled === a.operator;
-    if (!can(p - 1)) {
-      rows.push({ log: short, operator: a.operator, kind, skillId: a.skill, frame: p, delay: 0, censored: false, gates: ["forced"], controlled });
-      continue;
-    }
-    let f = p - 1;
-    while (f - STEP_FRAMES >= Math.max(0, p - LOOK_FRAMES) && can(f - STEP_FRAMES)) f -= STEP_FRAMES;
-    let lo = f - STEP_FRAMES;
-    let hi = f;
-    while (hi - lo > 1) {
-      const mid = (lo + hi) >> 1;
-      if (can(mid)) hi = mid;
-      else lo = mid;
-    }
-    const censored = hi - STEP_FRAMES < Math.max(0, p - LOOK_FRAMES) && can(Math.max(0, hi - 1));
-    const st = lo >= 0 ? replay.stateAt(lo) : null;
-    const gates = censored ? ["censored"] : st ? gatesAt(ctx, st, a.operator, a.skill, kind, lo) : ["start"];
-    rows.push({ log: short, operator: a.operator, kind, skillId: a.skill, frame: p, delay: p - hi, censored, gates, controlled });
-  }
-  return rows;
-}
 
 /** The summary's lines: per cue class, then per class split controlled / teammate. */
 export function summaryLines(rows: readonly DelayRow[]): string[] {
@@ -198,7 +104,7 @@ function main(argv: readonly string[]): number {
     const raw = loadGameData();
     for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
       const t0 = performance.now();
-      const mine = logRows(short, fixtureData(raw, fx), fx);
+      const mine = earliestRows(fixtureData(raw, fx), short, fx);
       rows.push(...mine);
       process.stderr.write(`reaction-delays ${short}: ${mine.length} presses, ${((performance.now() - t0) / 1000).toFixed(1)} s\n`);
     }

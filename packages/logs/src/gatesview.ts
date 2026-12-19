@@ -13,8 +13,11 @@
 //   - a combo's window at its press (MadeCast.window: null where the replay had it shut).
 // The view adds the combo windows the replay opened that no logged press of the operator's combo used (the window
 // history, BuffReplay.windowHistory: round 54, the backlog-after-round-52 point 2, in place of the window traces).
+// `--earliest` (earliestRows; round 72, the round-71-player-model report point 3): per logged press the run of frames
+// before it at which the replay's state would have let it start (engine startsNow), and the gates that held it the
+// frame before that run: how long after the game allowed it the player pressed, the player model's calibration.
 
-import { allActions, FPS, iconQueue, secondsOf, windowCombos, windowKey, type GameData, type QueueContext, type TriggerRefusal, type WatchedFiring, type WindowEvent, type WindowOpener } from "@efsim/engine";
+import { allActions, FPS, iconQueue, needsWindow, secondsOf, skillCosts, spAt, startsNow, unavailableBy, windowCombos, windowKey, windowOpen, type GameData, type QueueContext, type TimelineContext, type TimelineState, type TriggerRefusal, type WatchedFiring, type WindowEvent, type WindowOpener } from "@efsim/engine";
 import type { BuffReplay, MadeCast } from "./buffreplay.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
@@ -749,5 +752,157 @@ export function windowsInCooldownView(data: Pick<GameData, "operators">, logs: r
     }
   }
   if (unread) lines.push("", `${unread} stretch(es) kept without a ready frame (records before round 58; --fresh replays their logs) left out.`);
+  return lines.join("\n");
+}
+
+/** One logged press (a battle skill, combo, ultimate or finisher) against the earliest frame the replay let it start from (earliestRows). */
+export interface EarliestRow {
+  readonly log: string;
+  readonly operator: string;
+  readonly kind: "battle" | "combo" | "ultimate" | "finisher";
+  readonly skillId: string;
+  /** The press's frame in the replay. */
+  readonly frame: number;
+  /** Frames from the first frame of the run it could have started in to the press. */
+  readonly delay: number;
+  /** The run reached the look-back's limit (EARLIEST_LOOK_FRAMES): the delay is at least this. */
+  readonly censored: boolean;
+  /**
+   * What held it the frame before the run (earliestGates: cooldown, sp, energy, window, available, stagger, lock, other;
+   * several when several did); `forced` where it couldn't start the frame before its own press (the replay pressed it
+   * anyway: a window or cooldown the replay had shut), `censored`, `start` (the run reached the fight's start).
+   */
+  readonly gates: readonly string[];
+  /** The operator was the controlled one at the press. */
+  readonly controlled: boolean;
+}
+
+/** The walk back's step (frames) before it is refined to the frame, and its limit (20 s). */
+export const EARLIEST_STEP_FRAMES = 6;
+export const EARLIEST_LOOK_FRAMES = 20 * FPS;
+
+/** The gates that held a skill at a frame (the state at that frame): the reasons engine startsNow would give no. */
+export function earliestGates(ctx: TimelineContext, st: TimelineState, operator: string, skillId: string, kind: EarliestRow["kind"], frame: number): string[] {
+  const why: string[] = [];
+  if ((st.readyAt[skillId] ?? 0) > frame) why.push("cooldown");
+  let costs;
+  try {
+    costs = skillCosts(ctx, operator, skillId, frame);
+  } catch {
+    return ["other"];
+  }
+  if (spAt(st, frame) < costs.spCost) why.push("sp");
+  if (kind === "ultimate" && (st.energy[operator] ?? 0) < costs.energyCost) why.push("energy");
+  const sk = ctx.kits.get(operator)?.skills.find((x) => x.skillId === skillId);
+  if (sk && needsWindow(ctx, operator, sk) && !windowOpen(st, operator, windowKey(ctx, operator, skillId), frame)) why.push("window");
+  if (kind === "finisher" && !(st.stagger.until !== null && st.stagger.until > frame)) why.push("stagger");
+  try {
+    if (unavailableBy(ctx, st, operator, skillId, frame)) why.push("available");
+  } catch {
+    // An unknown skill's condition: not a gate this view names.
+  }
+  if (!why.length) why.push(st.acting[operator] && !st.acting[operator]?.auto ? "lock" : "other");
+  return why;
+}
+
+/**
+ * The cue class a press waited for (the gate that opened last), in the player model's classes (engine policyplayer.ts
+ * cueClassOf reads a rule's cue the same way): a combo's window or cooldown, `icon`; SP, `gauge`; ultimate energy,
+ * `ultimate`; a finisher's Stagger, `stagger`; a kit condition (`available`), `condition`; the operator's own action,
+ * `lock` (a chained press, no cue); `forced`, `censored`, `cooldown` and `other` apart.
+ */
+export function earliestClass(row: Pick<EarliestRow, "kind" | "gates">): string {
+  const g = row.gates;
+  if (g.includes("forced")) return "forced";
+  if (g.includes("censored")) return "censored";
+  if (row.kind === "combo" && (g.includes("window") || g.includes("cooldown"))) return "icon";
+  if (row.kind === "ultimate" && (g.includes("energy") || g.includes("cooldown"))) return "ultimate";
+  if (g.includes("sp")) return "gauge";
+  if (g.includes("stagger")) return "stagger";
+  if (g.includes("available")) return "condition";
+  if (g.includes("cooldown")) return "cooldown";
+  if (g.includes("lock")) return "lock";
+  return "other";
+}
+
+/**
+ * A log's logged presses (battle skills, combos, ultimates, finishers) against the earliest start the replay allowed
+ * (round 72, the round-71-player-model report point 3: round 71's calibration probe, scripts/probes/player/
+ * reaction-delays.ts, made a view): from each press, the frames before it at which startsNow held on the replay's
+ * state, walked back EARLIEST_STEP_FRAMES at a time up to EARLIEST_LOOK_FRAMES and refined to the frame; the delay is
+ * the press less the run's first frame, and the gates the state the frame before the run gives (earliestGates). A
+ * replay's state at a frame is advanced from its checkpoints, so a log costs a few times its replay.
+ */
+export function earliestRows(data: GameData, log: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: BuffReplay } = {}): EarliestRow[] {
+  data = fixtureData(data, fx);
+  const assume = opts.assume && Object.keys(opts.assume).length ? opts.assume : undefined;
+  const replay = opts.replay ?? logBuffReplay(data, fx, assume ? { assume } : {}).replay;
+  const ctx = replay.context?.();
+  if (!ctx) return [];
+  const rows: EarliestRow[] = [];
+  for (const m of replay.made) {
+    if (m.cast.unlogged || !m.skillId) continue;
+    const ck = m.cast.kind;
+    const finisher = ck === "basic" && ctx.data.skills[m.skillId]?.timing?.specification === 8;
+    if (ck !== "battle" && ck !== "combo" && ck !== "ultimate" && !finisher) continue;
+    const kind: EarliestRow["kind"] = finisher ? "finisher" : (ck as EarliestRow["kind"]);
+    const p = m.frame;
+    const a = { operator: m.cast.operator, skill: m.skillId };
+    const can = (f: number) => {
+      const st = f >= 0 ? replay.stateAt(f) : null;
+      return st ? startsNow(ctx, st, a) : false;
+    };
+    const controlled = replay.stateAt(p)?.controlled === a.operator;
+    if (!can(p - 1)) {
+      rows.push({ log, operator: a.operator, kind, skillId: a.skill, frame: p, delay: 0, censored: false, gates: ["forced"], controlled });
+      continue;
+    }
+    const limit = Math.max(0, p - EARLIEST_LOOK_FRAMES);
+    let f = p - 1;
+    while (f - EARLIEST_STEP_FRAMES >= limit && can(f - EARLIEST_STEP_FRAMES)) f -= EARLIEST_STEP_FRAMES;
+    let lo = f - EARLIEST_STEP_FRAMES;
+    let hi = f;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (can(mid)) hi = mid;
+      else lo = mid;
+    }
+    const censored = hi - EARLIEST_STEP_FRAMES < limit && can(Math.max(0, hi - 1));
+    const st = lo >= 0 ? replay.stateAt(lo) : null;
+    const gates = censored ? ["censored"] : st ? earliestGates(ctx, st, a.operator, a.skill, kind, lo) : ["start"];
+    rows.push({ log, operator: a.operator, kind, skillId: a.skill, frame: p, delay: p - hi, censored, gates, controlled });
+  }
+  return rows;
+}
+
+/**
+ * `zmdlogs gates --earliest`'s lines: per cue class (earliestClass) and operator, the presses and their delays'
+ * quartiles and 90th percentile (s), the share past 2 s, and with `list` the presses themselves, longest delay first.
+ */
+export function earliestView(data: Pick<GameData, "operators">, rows: readonly EarliestRow[], opts: { readonly list?: number; readonly operator?: readonly string[] } = {}): string {
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const mine = rows.filter((r) => !opts.operator?.length || opts.operator.includes(r.operator));
+  const q = (xs: readonly number[], p: number) => (xs.length ? quantile(xs, p) : NaN);
+  const sec = (f: number) => (Number.isFinite(f) ? secondsOf(f).toFixed(2) : "–");
+  const line = (label: string, rs: readonly EarliestRow[]) => {
+    const d = rs.map((r) => r.delay);
+    return `  ${label.padEnd(28)} ${String(rs.length).padStart(5)}  ${[0.25, 0.5, 0.75, 0.9].map((p) => sec(q(d, p)).padStart(6)).join(" ")}  ${`${Math.round((100 * d.filter((x) => x > 2 * FPS).length) / Math.max(1, d.length))}%`.padStart(5)}`;
+  };
+  const lines = [
+    `Earliest starts over ${new Set(mine.map((r) => r.log)).size} log(s), ${mine.length} logged press(es) of a battle skill, combo, ultimate or finisher: the delay is the press less the first frame of the run of frames before it at which the replay's state let it start (engine startsNow, up to ${secondsOf(EARLIEST_LOOK_FRAMES)} s back), by the cue class the gate that held it the frame before makes (window or cooldown: icon, SP: gauge, energy: ultimate, a kit condition, Stagger, its own action: lock); forced: the replay pressed where it couldn't start a frame before.`,
+    "",
+    `  ${"class / operator".padEnd(28)} ${"n".padStart(5)}  ${["p25", "p50", "p75", "p90"].map((x) => x.padStart(6)).join(" ")}  ${">2s".padStart(5)}`,
+  ];
+  for (const c of [...new Set(mine.map(earliestClass))].sort()) {
+    const rs = mine.filter((r) => earliestClass(r) === c);
+    lines.push(line(c, rs));
+    for (const op of [...new Set(rs.map((r) => r.operator))].sort((a, b) => name(a).localeCompare(name(b)))) lines.push(line(`  ${name(op)}`, rs.filter((r) => r.operator === op)));
+  }
+  const list = opts.list ?? 0;
+  if (list > 0) {
+    const shown = [...mine].filter((r) => earliestClass(r) !== "forced").sort((a, b) => b.delay - a.delay).slice(0, list);
+    lines.push("", `Presses by delay (the first ${shown.length}):`);
+    for (const r of shown) lines.push(`  ${r.log} ${sec(r.frame)} ${name(r.operator)} ${short(r.skillId)}: possible from ${sec(r.frame - r.delay)}${r.censored ? " or sooner" : ""}, ${sec(r.delay)} s later; held before by ${r.gates.join("+")} (${earliestClass(r)})${r.controlled ? "" : ", a teammate"}`);
+  }
   return lines.join("\n");
 }

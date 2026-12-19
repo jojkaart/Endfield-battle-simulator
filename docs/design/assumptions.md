@@ -886,7 +886,10 @@ a 0–48 channel, Estella's at 35 of 0–60, Arclight's 2 frames early: placemen
 inside her ultimate's action (0c14 122.92 s, 1b17 67.01 s, b657 30.76 s, d572 121.89 s, 4f7e 27.17 s) start at her
 frames 165–216, after the channel and before the action's end (311): the combo cuts the ultimate's recovery, as the
 engine lets it. (scratch probes of round 71; `zmdlogs casts <fixture> --json`, each operator's ultimate CAST and
-her next combo CAST.)
+her next combo CAST.) Round 72 made them a probe, scripts/probes/timing/own-channel.ts (the round-71-rossi-combo-ultimate
+report point 2), which counts each ultimate's next own cast: over the development logs at 1f85bb17, of 301 logged
+ultimates with a channel and a next cast, 30 next casts (11 combos) inside the channel, 2 at its end, 229 (62) after
+it inside the action, 40 (11) after the action.
 
 What the logs don't decide is whether the window's timer runs meanwhile. A window is on the world's clock: her own
 time stop holds it (57 of Rossi's 155 channel frames), the rest of the channel runs it. Over the development logs
@@ -895,7 +898,11 @@ soon after the channel on a window the replay found shut (d572 128.00 s, Rossi, 
 53.70 s, Camille, 0.2 s after hers), which `held` explains (and in d572 a Vulnerable 1.2 s before the replay's would
 too); in four others the operator didn't press after the channel though the window would have been lit under `held`
 (00ae 53.76 s Arcane, de6a 48.11 s Chen Qianyu, f4d7 54.78 s Camille, fc63 51.90 s Arcane: their combos' readiness
-not checked); the rest were pressed in already, Liino's (an 18 s channel), or a new window opened anyway.
+not checked); the rest were pressed in already, Liino's (an 18 s channel), or a new window opened anyway. The probe
+(`own-channel.ts --list`) reads each window lit while its operator's channel ran that ran out, against her next combo
+press within 10 s: of 148 (37 under the channel), 3 pressed on a shut window inside the frames `held` would add
+(d572 127.50 → 128.00 s Rossi, 8555 53.23 → 53.70 s Camille, f879 76.20 → 77.17 s Camille), 3 shut later, 45 on a new
+window, 97 no press (Liino's 21, Arcane's 22).
 
 - `runs`: the default, the engine until round 71.
 - `held`: the window's timer paused for the channel (casting.ts ultimateChannelHold: at the ultimate's cast her open
