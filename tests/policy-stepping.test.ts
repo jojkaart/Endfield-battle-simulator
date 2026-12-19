@@ -11,7 +11,7 @@ import { fixedRules } from "./helpers/rule-lists.ts";
 
 const data = loadGameData();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const EXAMPLE_TEAMS = ["estella-si-akekuri-arcane", "ink-melt", "typhoeus-arcane-liino-perlica", "typhoeus-arcane-liino-kay"] as const;
+const EXAMPLE_TEAMS = ["estella-si-akekuri-arcane", "ink-melt", "typhoeus-arcane-liino-perlica", "typhoeus-arcane-liino-kay", "si-mimino-rossi-endmin"] as const;
 const example = (t: string, zero = false) => {
   const sc = readScenario(join(ROOT, "examples", `${t}${zero ? "-zero" : ""}.scenario.json`));
   return { sc, list: resolveRuleList(data, sc.team.map((b) => b.operator), readRuleList(join(ROOT, "examples", `${t}.rules.json`))) };

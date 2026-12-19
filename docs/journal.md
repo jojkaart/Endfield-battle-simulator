@@ -4,9 +4,47 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 377 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 378 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-19: The owner's Si, Mimino, Rossi and Endministrator team
+
+**Goal:** the owner's new team as a fifth example team (scenario, zero-energy companion, a searched rules list, its
+numbers beside the other four), the owner's builds of 2026-12-19; the controlled operator is the owner's open choice,
+so each of the four as the controlled one; Mimino's basic attack level when she is controlled.
+
+**Done:**
+- examples/si-mimino-rossi-endmin.scenario.json, -zero.scenario.json, .rules.json; docs/teams/si-mimino-rossi-endmin.md
+  (builds, how the team works, the rules in words, the controlled operator table, the caveats). Builds inline: P0 but
+  the Endministrator P4 (chr_0003_endminf: the owner, the gender makes no difference to the kit), weapons [9, 9, 4],
+  Rossi's [9, 9, 5] (one dupe), Mimino's skills 9/12/12/12; gear the placeholder builds' (the owner).
+- The list: a hand list screened by hand (Si's battle skill from 100 SP +7.5%), then `efsim rules --guided` with Rossi
+  controlled (+7.00% ± 0.69 on seeds 2001–2048); guided searches from it with Si, Mimino and the Endministrator
+  controlled kept nothing confirmed. Ultimates when ready, combos when lit, Mimino's MOVE 1, Si's Artful Intent
+  whenever it's down, Rossi's battle skill from 100 SP.
+- Team numbers (32 seeds from 1001, sustained DPS, the mean of both starts ± se): Si, Mimino, Rossi, Endministrator
+  68,084 ± 643 (full 67,681, zero 68,486); Typhoeus-Kay 95,297 ± 431; Ink Melt 70,327 ± 399; Typhoeus-Perlica
+  69,887 ± 378; the owner's Estella team 59,744 ± 224.
+- Controlled operator (paired against Si): the Endministrator +0.81% ± 1.15 (noise; +0.41% ± 0.68 on 48 more seeds),
+  Rossi −2.61% ± 1.02, Mimino −10.29% ± 1.31. The example keeps Si (tied, named first by the owner).
+- Mimino controlled, basic attack 9 → 10 / 11 / 12: +0.46% / +1.07% / +1.74% (± 0.00: every press the same); her
+  basic attacks 6.2% of the team's damage at 9, 7.6% at 12 (full energy).
+- team-ab's default teams are five: SHORT_SEED_TEAMS 4 → 5 (scripts/team-ab.ts), so the default run stays one short
+  ticket; tests/team-ab.test.ts reads the constant; the team joins tests/policy-checks and policy-stepping;
+  docs/for-the-lead/si-mimino-rossi-endmin-team.md proposes CLAUDE.md's "five" line.
+
+**Decisions:** Si kept as the controlled operator on a tie, the choice left to the owner in the scenario's description
+and the team page. The opener's Endministrator ultimate is given up from zero after 6 s; Si's battle skill alone as
+the opener is noise (−0.66% ± 0.98), so the searched opener stays.
+
+**Caveats:** the logs fit each kit within ±1% bias (bias probe at 3b37116e); the unaided simulation runs the four
+operators −29.0% (Rossi), −22.7% (Si), −22.5% (the Endministrator), −4.7% (Mimino, 3 fights) against every log's
+mean −25.2%. `mimino-zone-reach` `none` costs the team −2.20% ± 0.02; tests 137 and 138 read no kit reading.
+
+**Problems:** a guided search from the hand list with Si controlled ended on another list 9% lower than the one found
+with Rossi controlled: one search per controlled operator from one start isn't enough here; starting the others from
+the best list found settled it. No kit or engine error found.
 
 ## 2026-12-19: Gilberta at the owner's P2 in the examples
 
@@ -343,38 +381,3 @@ literal in tests/snapshot-file.test.ts, which lists a folder, read as an
 unregistered source scan. Not done: split-module's `--drop-reexport`
 (the report's general half) and the main-moved line's "run npm run
 journal" note (test-inputs.ts, E's).
-
-## 2026-12-09: Round 69 agent B: the owner's team's chains (Kay, Arcane, Liino)
-
-**Goal:** in the unaided simulation of the logs (docs/open-problems.md "The unaided simulation of the logs, round
-65" points 3 and 4), why Arcane's ultimates drop, whether Kay's Naives lack touch salvage, and Liino's held and
-dropped combos; fix what is a model error. Base d099c54.
-
-**Done:**
-- **Arcane's dropped Gloompurge Arcana** (ultimate 2, which needs the second Cluster Strike's buff), nine drops read
-  one by one: five follow a finisher-made Cluster Strike the simulation never got (no Stagger in time: its own lost
-  hits), one a buff that ran out where the check's teammates' slow-downs (combos the simulation dropped) and hidden
-  holds kept it, one a lock hold of Laevatain's (agent A's area), one a replay-only strike, one drift. No kit error.
-  One unaided gap: a press its kit made unavailable at its logged frame was dropped at once, where a short ultimate
-  waits for its energy and a combo for its window. Now it waits for the state up to the operator's next press
-  (unaided.ts judgeFrom, gate `other`, "unavailable to frame n"; tests/unaided-available.test.ts). Unaided over the 94
-  one-target fights −23.8% → −23.5% (mean |·| 25.6% both), Arcane −6.6% → −6.1% (her ultimate kind −55.1% → −50.0%),
-  Kay and Liino unchanged.
-- **Kay's Naives:** of her 28 three-Naive bashes, the simulation had fewer Naives at 8: 6 her salvaging combos held
-  or dropped by the queue, 1 a shut window, 1 touches. Touch salvage is 14 of 116 throws (a flat hazard, median
-  10.6 s after the throw): not built as a reading (one bash in 28).
-- **Liino's combos:** what stays is the queue's order and the opener chains, no kit trigger. One new finding: icons
-  lit on one frame by a forced reaction and an infliction were pressed reaction first 19 of 19 times (18 Kay's bash:
-  Liino before Kay and Arcane; scripts/probes/timing/tie-kinds.ts). The rule fits Liino's presses better but the
-  team's unaided totals worse (10 fights −19.9% → −21.4%): kept as
-  docs/tried/2026-12-09-forced-reaction-icon-first.diff, held back for in-game test 134 (the game's order or the
-  owner's priority setting).
-- The scoreboard doesn't move (the unaided run isn't the check): measure "No log's verdicts moved".
-
-**Decisions:** the queue is the team's main gate (8 team fights: `queue` −20.8%, `free` −8.5%), but every queue
-variant tried (reversed slot tie, a refresh keeping its place, ties free, the forced-reaction tie) made the totals
-worse: the order is test 126's, and what's left is the simulation's lost hits and per-hit values (Liino's battle skill
-+45%, Arcane's basic attacks in 8915 +96% a hit: agent D's area).
-
-**Dead ends:** touch salvage as a reading (too rare to move the Naives); a kit change for Arcane's energy (each short
-or dropped ultimate follows the simulation's state).

@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { assumeArgs, checkMode, compareSides, type CliResult, identity, identityOnlyLines, leftOutTeams, locked, type LockedDeps, movedTeams, normalized, parseRules, READER_FILES, readerChanged, readerTeam, readRules, seedsKind, seedsRows, seedTeams, type Side, takesRulesJson, TEAMS, teamOperators, ticketPlan } from "../scripts/team-ab.ts";
+import { assumeArgs, checkMode, compareSides, type CliResult, identity, identityOnlyLines, leftOutTeams, locked, type LockedDeps, movedTeams, normalized, parseRules, READER_FILES, readerChanged, readerTeam, readRules, seedsKind, seedsRows, seedTeams, SHORT_SEED_TEAMS, type Side, takesRulesJson, TEAMS, teamOperators, ticketPlan } from "../scripts/team-ab.ts";
 import { SMOKE_FILES } from "../scripts/smoke.ts";
 
 const sample = `Rules examples/x.rules.json: Akekuri, Si; Estella controlled; 60 s fight; reaction 0.3 s ± 50%; code at 70dc452 with uncommitted changes
@@ -54,14 +54,14 @@ describe("team-ab", () => {
   it("runs the default teams' seeds as a short job, more teams as a long one (round 36)", () => {
     expect(seedsKind(TEAMS.length)).toBe("short");
     expect(seedsKind(1)).toBe("short");
-    expect(seedsKind(5)).toBe("job");
+    expect(seedsKind(SHORT_SEED_TEAMS + 1)).toBe("job");
   });
 
   // Round 60 (the round-59-combo-windows report point 2): the default teams take one short ticket, identity and seeds.
   it("runs the identity check and the seeds in one ticket when the seeds would be a short job", () => {
     expect(ticketPlan(TEAMS.length, false)).toBe("one");
     expect(ticketPlan(TEAMS.length, true)).toBe("identity");
-    expect(ticketPlan(5, false)).toBe("two");
+    expect(ticketPlan(SHORT_SEED_TEAMS + 1, false)).toBe("two");
   });
 
   // Round 62 (the round-60-lock-team-ab-rules report point 4): the queue path's tickets through its seam, no queue.
@@ -81,8 +81,9 @@ describe("team-ab", () => {
     });
     expect(await locked(["--base", "HEAD"], deps([]))).toBe(0);
     expect(tickets).toEqual([{ phase: "both", kind: "short", who: "team-ab", now: head.slice(0, 12) }]);
-    // Five teams (one named five times): too many for a short seeds job, so the identity check first, then the seeds.
-    const five = Array.from({ length: 5 }, () => ["--team", "ink-melt"]).flat();
+    // More teams than SHORT_SEED_TEAMS (one named that often): too many for a short seeds job, so the identity check
+    // first, then the seeds.
+    const five = Array.from({ length: SHORT_SEED_TEAMS + 1 }, () => ["--team", "ink-melt"]).flat();
     tickets.length = 0;
     expect(await locked(["--base", "HEAD", ...five], deps(["ink-melt (full) simulate"]))).toBe(0);
     expect(tickets.map((t) => `${t.phase} ${t.kind}`)).toEqual(["identity short", "seeds job"]);
@@ -100,7 +101,7 @@ describe("team-ab", () => {
   // Round 56 (the round-55-combo-order report point 3): every team page with a rules file runs by default, the owner's
   // team (Typhoeus, Arcane, Liino, Kay) among them; a --team list that leaves out a team whose kits changed says so.
   it("runs every examples/ team with a rules file by default, and names a left-out team whose kits changed", () => {
-    expect(TEAMS).toEqual(expect.arrayContaining(["typhoeus-arcane-liino-kay", "ink-melt", "estella-si-akekuri-arcane", "typhoeus-arcane-liino-perlica"]));
+    expect(TEAMS).toEqual(expect.arrayContaining(["typhoeus-arcane-liino-kay", "ink-melt", "estella-si-akekuri-arcane", "typhoeus-arcane-liino-perlica", "si-mimino-rossi-endmin"]));
     expect(teamOperators("typhoeus-arcane-liino-kay")).toEqual(["chr_0034_typhoea", "chr_0032_lizhiyan", "chr_0035_liino", "chr_0040_sweetpie"]);
     const ops: Record<string, string[]> = { a: ["chr_1", "chr_2"], b: ["chr_3"], c: ["chr_2"] };
     const changed = ["packages/data/kits/operators/chr_2.json", "packages/data/kits/equipment/x.json"];
