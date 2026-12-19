@@ -679,7 +679,7 @@ promotion. 50 loadouts may be screened (authorized 2026-11-08).
      levels (WeaponBreakThroughTemplateTable, round 34); a fit or a
      several-targets mark is written with `node scripts/fixture-fields.ts
      <spec.json> --only buildOverrides,openOffsets,severalTargets`.
-  5. `node scripts/holdout-split.ts draw --seed <the round's date>
+  5. `node scripts/holdout-split.ts draw --seed <the round's date, YYYY-MM-DD or YYYYMMDD>
      <new fixtures…>` before any check is read: a third (rounded) drawn as
      Python's `random.sample` over the sorted ids, moved to
      fixtures/holdout/, the rest registered as development; it prints two

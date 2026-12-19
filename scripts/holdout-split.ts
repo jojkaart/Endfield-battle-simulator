@@ -4,7 +4,9 @@
 // (the hold-out list and everything outside the development array stay byte for byte), checks the result by parsing
 // it, and prints only the id it added and the development list's length; never a hold-out entry, never the file.
 //
-// Usage: node scripts/holdout-split.ts draw --seed <n> <fixture…> [--dry-run]
+// Usage: node scripts/holdout-split.ts draw --seed <n|YYYY-MM-DD> <fixture…> [--dry-run]
+//          (a date is read as the number with its dashes removed, 2026-12-18 → 20261218, and said so: the
+//          batch-6-mimino report point 6: CLAUDE.md says `--seed <date>`)
 //          a refresh's new logs (fixtures/pending/ or fixtures/, none in the split yet): a third of them (rounded) drawn
 //          as hold-outs as Python's `random.seed(n); random.sample(sorted(ids), k)` draws them (scripts/pyrandom.ts:
 //          earlier rounds' seeds draw the same logs), moved to fixtures/holdout/ and appended to the hold-out list; the
@@ -195,20 +197,32 @@ export function groupOfPending(text: string, id: string): "development" | "earli
   return s.development.includes(id) ? "development" : "earlier pending";
 }
 
+/**
+ * A draw's seed from `--seed`: a whole number, or a date `YYYY-MM-DD` read as that number with its dashes removed (the
+ * batch-6-mimino report point 6: CLAUDE.md's log refresh says `--seed <date>`, and the script refused 2026-12-18).
+ * `from` names the date it was read from, for the line that says so.
+ */
+export function seedOf(text: string | undefined): { readonly seed: number; readonly from?: string } {
+  const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text ?? "");
+  const seed = date ? Number(date.slice(1).join("")) : Number(text);
+  if (text === undefined || text === "" || !Number.isSafeInteger(seed) || seed < 0) throw new Error("draw takes --seed <n> or --seed <YYYY-MM-DD> (the round's date: 2026-12-01 is read as 20261201, as earlier rounds)");
+  return date ? { seed, from: text } : { seed };
+}
+
 function main(argv: readonly string[]): number {
   const [command, ...args] = argv;
   if (command === "draw") {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { seed: { type: "string" }, "dry-run": { type: "boolean", default: false } } });
-    const seed = Number(values.seed);
-    if (values.seed === undefined || !Number.isSafeInteger(seed) || seed < 0) throw new Error("draw takes --seed <n> (a whole number: the round's date, 20261201, as earlier rounds)");
+    const { seed, from } = seedOf(values.seed);
     if (!positionals.length) throw new Error("draw takes the new logs (ids or paths under fixtures/pending/ or fixtures/)");
+    if (from) process.stdout.write(`holdout-split: --seed ${from} read as ${seed} (the date's digits)\n`);
     const r = drawFiles(positionals, seed, { dryRun: values["dry-run"] });
     process.stdout.write(`holdout-split: ${r.holdout} hold-out(s), ${r.development} development of ${r.holdout + r.development} new log(s) (seed ${seed}: Python's random.sample over the sorted ids)${values["dry-run"] ? "; dry run: nothing moved or written" : `; the hold-outs moved to fixtures/holdout/, the split written${r.moved ? `, ${r.moved} moved to fixtures/pending/` : ""}`}\n`);
     if (!values["dry-run"]) process.stdout.write(`holdout-split: commit with \`git add fixtures/holdout fixtures/pending\` and no \`git status\` or diff stat over fixtures/holdout (\`git status ${HOLDOUT_EXCLUDE_ARG}\`); next the development logs' first checks, then \`npm run snapshots:update\`\n`);
     return 0;
   }
   if ((command !== "add-development" && command !== "group") || !args.length) {
-    process.stderr.write("usage: node scripts/holdout-split.ts draw --seed <n> <fixture…> | add-development|group <fixture…>\n");
+    process.stderr.write("usage: node scripts/holdout-split.ts draw --seed <n|YYYY-MM-DD> <fixture…> | add-development|group <fixture…>\n");
     return 2;
   }
   const file = join(ROOT, SPLIT);

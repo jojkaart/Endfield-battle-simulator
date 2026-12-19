@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { addDevelopment, addHoldout, drawFiles, drawSplit, groupOfPending, holdoutCount } from "../scripts/holdout-split.ts";
+import { addDevelopment, addHoldout, drawFiles, drawSplit, groupOfPending, holdoutCount, seedOf } from "../scripts/holdout-split.ts";
 import { PyRandom, pythonSample } from "../scripts/pyrandom.ts";
 
 const pretty = JSON.stringify({ development: ["zmdlogs-aaaa", "zmdlogs-cccc"], holdout: ["zmdlogs-hhhh", "zmdlogs-iiii"] }, null, 2) + "\n";
@@ -38,6 +38,14 @@ describe("holdout-split add-development", () => {
     expect(() => groupOfPending(pretty, "zmdlogs-iiii")).toThrow(/hold-out/);
   });
 });
+describe("draw's --seed (the batch-6-mimino report point 6)", () => {
+  it("takes a whole number or the date CLAUDE.md names, a date as its digits", () => {
+    expect(seedOf("20261218")).toEqual({ seed: 20261218 });
+    expect(seedOf("2026-12-18")).toEqual({ seed: 20261218, from: "2026-12-18" });
+    for (const bad of [undefined, "", "2026-12", "-3", "1.5", "18.12.2026"]) expect(() => seedOf(bad)).toThrow(/--seed <n> or --seed <YYYY-MM-DD>/);
+  });
+});
+
 describe("scripts/pyrandom.ts: CPython's random.seed(int) and random.sample (round 27)", () => {
   // Vectors from CPython 3.13: random.seed(s); random.sample(list(range(n)), k).
   const range = (n: number) => Array.from({ length: n }, (_, i) => i);
