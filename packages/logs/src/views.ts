@@ -592,6 +592,8 @@ export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter =
                 ? "a follow-up-only skill: left to the engine"
                 : e.fate === "move"
                   ? `the log's record of ${e.move ?? "a kit trigger"}'s landing at a target's death (targets.ts moveEvent: the entity's cast logged under the skill): no press; the replay lands the move itself (a death step, DEATH)`
+                  : e.fate === "entity" && e.swap
+                    ? `a slot swapped back at ${e.swap}'s frame (KitTrigger.loggedCastEvent, entityevents.ts entityEventKind): no press, not made`
                   : e.fate === "entity"
                     ? "an ability entity's start logged under its source skill at the entity's first landing, within the skill's cooldown of the operator's previous event of it (entityevents.ts entityEvent): no press, not made"
                     : "no kit skill of that id: ignored";

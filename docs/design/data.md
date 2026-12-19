@@ -1155,6 +1155,31 @@ in the logs):
   Alesh, Endministrator, Arclight's battle skill): the casts are in the
   hits only. "The casts of X" is `efsim zmdlogs instances <fixture>`
   (`loggedSkillInstances`), never `fx.casts`.
+- **Cast events that aren't presses** (the batch-6-mimino report point 4:
+  each kind was handled where it was found). `efsim zmdlogs casts
+  <fixture> --fates` prints each event's fate and its rule
+  (castassembly.ts `loggedCastFates`, `LOGGED_CAST_FATE_RULES`); the cast
+  assembly (`withLoggedCasts`) and `zmdlogs replay`'s EVENT lines read the
+  same predicates:
+  - an event naming its slot, not a kit skill (Typhoeus's
+    `normal_skill` / `ultimate_skill`): the slot's skill, logcasts.ts
+    `kitSkillOfEvent` through castassembly.ts `asKitEvent` (c77c);
+  - an ability entity's start, logged under its source skill at the
+    entity's first landing: entityevents.ts `entityEvent` (Purrchena's
+    giftbox and black hole, 99fb 40.09 s and 46.54 s);
+  - a slot swapped back, logged as a cast of the swapped-in skill at a
+    cast trigger's frame: `KitTrigger.loggedCastEvent` on the trigger that
+    swaps, read by entityevents.ts `entityEventKind` (Mimino's Defender set
+    off by her combo, 2523 5.17 s);
+  - a tick of a kit buff under its skill's key: `KitBuff.ticksLoggedAs`
+    (Zhuang Fangyi's Empyrean, Arcane's Doubles Susceptibility; the replay
+    makes the cast only where the buff is off);
+  - a kit's move at a target's death: targets.ts `moveEvent` (Camille's
+    Vesperwings, 6339 19.68 s);
+  - a follow-up-only skill's event: `KitSkill.followUpOnly`, left to the
+    engine.
+  A new kind is a fate with its rule there, never a filter of a reader's
+  own.
 - **An ultimate's cast event repeats while it lasts** (Liino's every
   ~3.5 s of Cosmovoice, Ardelia's ~3 s after hers, Typhoeus's at later
   shots of her window): "N s after the ultimate" is measured from the
