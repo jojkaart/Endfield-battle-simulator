@@ -1264,8 +1264,8 @@ profile file changes any of it.
 
 **The example lists by class** (`efsim player examples/*.rules.json
 --player casual`): the Si–Mimino–Rossi–Endministrator list is ultimates
-(rules 1–4), icons (5–8) and gauges (9–11, SP and Si's button); its one
-hard cue is rule 6's timer (Rossi's combo 7 s after her ultimate). The
+(rules 1–4), icons (5–8) and gauges (9–11, SP and Si's button), no hard
+cue (round 71 agent F dropped rule 6's 7 s timer after Rossi's ultimate). The
 Typhoeus–Kay list reads gauges (Typhoeus's hovering is shown), icons,
 Stagger and one corner bar (rule 6, Arcane's ultimate gauge below half);
 the Typhoeus–Perlica list the same corner bar (rule 8) and two enemy
