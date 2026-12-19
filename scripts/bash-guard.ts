@@ -30,7 +30,10 @@
 // it needs (git's own refusal came after the message file had been rewritten for the next commit), and one whose
 // TypeScript files no passing `npm run lint:changed` checked as they stand (its record, scratch/lint-changed.json:
 // each file's content hash) is refused with that command (vitest strips types: a commit passed its tests with three
-// type errors); `--no-verify` lets such a commit through. Two or three `git` calls per commit command.
+// type errors); `--no-verify` lets such a commit through. Two or three `git` calls per commit command. Round 71 (the
+// round-70-tests-reach report point 1): one that drops an export (exportedNames) which a changed TypeScript file it
+// leaves out still imports at HEAD by a relative specifier is refused too (droppedExportRefusal): lint:changed read the
+// importer's new text, the commit's tree keeps its old one. A `git show` per committed file, more only on a drop.
 //
 // And a `git merge` that prints its diffstat (round 62, the round-61-teams report point 5): the stat lists every file
 // the merge changed, hold-out fixtures among them when the other side touched them, though the command names none. A
@@ -57,10 +60,10 @@
 // unless an excluding pathspec leaves it out (`-- . ':!tests/slow/pending-costs.json'`); a stat, name or quiet form
 // prints no line and passes.
 
-import { spawnSync } from "node:child_process";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { printHelp } from "./usage.ts";
@@ -564,6 +567,56 @@ export function uncheckedCommitRefusal(files: readonly { readonly path: string; 
   return `git commit of TypeScript ${stale.length === 1 ? "a file" : "files"} no passing lint:changed checked as ${stale.length === 1 ? "it stands" : "they stand"} (${stale.slice(0, 4).join(", ")}${stale.length > 4 ? `, ${stale.length - 4} more` : ""}): vitest strips types, so a test run passes a type error. Run npm run -s lint:changed first (ESLint and the typecheck of the changed files, seconds; a pass records them in ${LINT_PASS_FILE}), then the same commit again. A commit that must go in as it is: add --no-verify.`;
 }
 
+/**
+ * The names a module's text exports by its own statements (round 71, the round-70-tests-reach report point 1): an
+ * exported declaration (`export const|function|class|interface|type|enum …`, `export default function x`) and the
+ * names of an `export { a, b as c }` list (with or without `from`); an `export *`'s names aren't read.
+ */
+export function exportedNames(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of text.matchAll(/^export\s+(?:declare\s+)?(?:default\s+)?(?:async\s+)?(?:abstract\s+)?(?:function\*?|const|let|var|class|interface|type|enum|namespace)\s+([A-Za-z_$][\w$]*)/gm)) out.add(m[1] as string);
+  for (const m of text.matchAll(/^export\s+(?:type\s+)?\{([^}]*)\}/gm))
+    for (const part of (m[1] as string).split(",")) {
+      const words = part.replace(/^\s*type\s+/, "").trim().split(/\s+as\s+/);
+      const name = (words[1] ?? words[0] ?? "").trim();
+      if (/^[A-Za-z_$][\w$]*$/.test(name)) out.add(name);
+    }
+  return out;
+}
+
+/**
+ * The names `importer` (a repository path, its text `text`) imports or re-exports from the module at `target` by a
+ * relative specifier (`./x.ts`, `../a/x.js`): `import { a, b as c } from …`, `export { a } from …`, type-only ones
+ * included (tsc fails on those too). A package specifier (`@efsim/logs`) isn't followed.
+ */
+export function importedNamesFrom(importer: string, text: string, target: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(/(?:^|[\n;])\s*(?:import|export)\s+(?:type\s+)?(?:[\w$]+\s*,\s*)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/g)) {
+    const spec = m[2] as string;
+    if (!spec.startsWith(".")) continue;
+    const at = posix.normalize(posix.join(posix.dirname(importer), spec)).replace(/\.js$/, ".ts");
+    if (at !== target && `${at}.ts` !== target && `${at}/index.ts` !== target) continue;
+    for (const part of (m[1] as string).split(",")) {
+      const name = (part.replace(/^\s*type\s+/, "").trim().split(/\s+as\s+/)[0] ?? "").trim();
+      if (/^[A-Za-z_$][\w$]*$/.test(name)) out.push(name);
+    }
+  }
+  return out;
+}
+
+/**
+ * Why a commit by pathspec would not typecheck alone (round 71, the round-70-tests-reach report point 1: 31d1a93
+ * dropped testlock.ts's re-exports while measure.ts, changed beside it and left for the next commit, still imported
+ * them at HEAD's text; lint:changed had passed over the whole tree): `dropped`, each committed file with the exports
+ * its HEAD text has and the commit's text lacks; `importers`, the changed TypeScript files the commit leaves out, each
+ * with the names its HEAD text (what the commit's tree keeps) imports from a dropped file.
+ */
+export function droppedExportRefusal(hits: readonly { readonly importer: string; readonly file: string; readonly names: readonly string[] }[]): string | undefined {
+  if (!hits.length) return undefined;
+  const said = hits.slice(0, 3).map((h) => `${h.importer} imports ${h.names.slice(0, 4).join(", ")}${h.names.length > 4 ? ", …" : ""} from ${h.file}`).join("; ");
+  return `git commit by pathspec that drops exports a file it leaves out still imports at HEAD (${said}${hits.length > 3 ? `; ${hits.length - 3} more` : ""}): that file's change sits beside this commit in the working tree, so lint:changed passed, but this commit's tree keeps its HEAD text and wouldn't typecheck (a bisect or verify-at at it fails). Commit the importer's change first (the edit that stays valid alone: an importer repointed to where the names already live), then this one; or both in one commit; or the hunks alone with node scripts/commit-hunks.ts (it typechecks the index). A commit that must go in as it is: add --no-verify.`;
+}
+
 /** The commit-path refusals of a command run in `cwd` (untracked pathspecs, then unchecked TypeScript), or undefined. */
 function commitPathsRefusal(command: string, cwd: string): string | undefined {
   const spec = commitPathspecs(command);
@@ -575,15 +628,45 @@ function commitPathsRefusal(command: string, cwd: string): string | undefined {
   if (plain.length && run(["ls-files", "--error-unmatch", "--with-tree=HEAD", "--", ...plain]).status !== 0)
     return unknownPathRefusal(plain.filter((p) => run(["ls-files", "--error-unmatch", "--with-tree=HEAD", "--", p]).status !== 0), commitMessageFile(command));
   if (spec.noVerify) return undefined;
-  const changed = (run(["diff", "--name-only", "HEAD", "--", ...spec.paths]).stdout ?? "").split("\n").filter((p) => typedSource(p) && existsSync(join(root, p)));
-  if (!changed.length) return undefined;
+  const touched = (run(["diff", "--name-only", "HEAD", "--", ...spec.paths]).stdout ?? "").split("\n").filter(typedSource);
+  const changed = touched.filter((p) => existsSync(join(root, p)));
+  if (!touched.length) return undefined;
   let passed: Record<string, string> | undefined;
   try {
     passed = (JSON.parse(readFileSync(join(root, LINT_PASS_FILE), "utf8")) as { files?: Record<string, string> }).files;
   } catch {
     passed = undefined;
   }
-  return uncheckedCommitRefusal(changed.map((path) => ({ path, hash: contentHash(readFileSync(join(root, path))) })), passed);
+  return uncheckedCommitRefusal(changed.map((path) => ({ path, hash: contentHash(readFileSync(join(root, path))) })), passed) ?? droppedExports(touched, root, run);
+}
+
+/**
+ * The dropped-export refusal (droppedExportRefusal) of a commit of `committed` (TypeScript paths, a deleted one too):
+ * one `git diff` for the changed TypeScript files it leaves out, and a `git show` per file read at HEAD.
+ */
+function droppedExports(committed: readonly string[], root: string, run: (args: readonly string[]) => SpawnSyncReturns<string>): string | undefined {
+  const atHead = (p: string) => {
+    const r = run(["show", `HEAD:${p}`]);
+    return r.status === 0 ? String(r.stdout) : undefined;
+  };
+  const dropped = committed.flatMap((file) => {
+    const before = atHead(file);
+    if (before === undefined) return [];
+    const now = existsSync(join(root, file)) ? exportedNames(readFileSync(join(root, file), "utf8")) : new Set<string>();
+    const gone = [...exportedNames(before)].filter((n) => !now.has(n));
+    return gone.length ? [{ file, gone: new Set(gone) }] : [];
+  });
+  if (!dropped.length) return undefined;
+  const leftOut = String(run(["diff", "--name-only", "HEAD"]).stdout ?? "").split("\n").filter((p) => typedSource(p) && !committed.includes(p));
+  const hits = leftOut.flatMap((importer) => {
+    const text = atHead(importer);
+    if (text === undefined) return [];
+    return dropped.flatMap((d) => {
+      const names = [...new Set(importedNamesFrom(importer, text, d.file).filter((n) => d.gone.has(n)))];
+      return names.length ? [{ importer, file: d.file, names }] : [];
+    });
+  });
+  return droppedExportRefusal(hits);
 }
 
 /** A command of several (`&&`, `||`, `;`, a pipe or a newline outside quotes, roughly): its refusal says none of them ran. */

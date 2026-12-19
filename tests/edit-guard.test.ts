@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chained, cleanMessage, commitMessageFile, commitPathspecs, contentHash, guardCopy, KEPT_RECORDS_ENV, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, recentCommits, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, zmdlogsView, type RecentCommit } from "../scripts/bash-guard.ts";
+import { chained, cleanMessage, commitMessageFile, commitPathspecs, contentHash, droppedExportRefusal, exportedNames, guardCopy, importedNamesFrom, KEPT_RECORDS_ENV, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, recentCommits, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, zmdlogsView, type RecentCommit } from "../scripts/bash-guard.ts";
 import { cachedWork, cachedWorkLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
 import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
@@ -346,6 +346,43 @@ describe("scripts/bash-guard.ts", () => {
     // lint:changed records what it read, before its checks run.
     expect(passRecord(["a.ts", "gone.ts"], (f) => (f === "a.ts" ? Buffer.from("a") : undefined))).toEqual({ files: { "a.ts": contentHash("a") } });
     expect(LINT_PASS_FILE.startsWith("scratch/")).toBe(true);
+  });
+
+  // Round 71 (the round-70-tests-reach report point 1): 31d1a93 dropped testlock.ts's re-exports while measure.ts, left
+  // for the next commit, still imported them at HEAD.
+  it("reads a module's exports and the names a file imports from it by a relative specifier", () => {
+    const mod = ["export const A = 1;", "export async function b() {}", "export interface C {}", "export type D = 1;", "const local = 2;", "export { local as E, F } from \"./f.ts\";", "export {", "  type G,", "  H,", "};", "export * from \"./star.ts\";", ""].join("\n");
+    expect([...exportedNames(mod)].sort()).toEqual(["A", "C", "D", "E", "F", "G", "H", "b"]);
+    const importer = ["import { A, b as bee } from \"../lib/mod.ts\";", "import type { C } from \"../lib/mod.js\";", "import {", "  D,", "} from \"../lib/mod.ts\";", "import { Z } from \"@efsim/logs\";", "export { E } from \"../lib/mod.ts\";", "import { Y } from \"../lib/other.ts\";", ""].join("\n");
+    expect(importedNamesFrom("scripts/x.ts", importer, "lib/mod.ts")).toEqual(["A", "b", "C", "D", "E"]);
+    expect(importedNamesFrom("scripts/x.ts", importer, "lib/other.ts")).toEqual(["Y"]);
+    expect(droppedExportRefusal([])).toBeUndefined();
+    expect(droppedExportRefusal([{ importer: "scripts/measure.ts", file: "scripts/testlock.ts", names: ["commandMs", "Ticket"] }])).toMatch(/scripts\/measure\.ts imports commandMs, Ticket from scripts\/testlock\.ts.*Commit the importer's change first.*commit-hunks\.ts.*--no-verify/);
+  });
+
+  it("refuses a commit by pathspec that drops an export a changed file it leaves out still imports at HEAD", () => {
+    const dir = mkdtempSync(join(tmpdir(), "guard-drop-"));
+    const git = (...args: string[]) => spawnSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], { cwd: dir, encoding: "utf8" });
+    git("init", "-q", "-b", "main");
+    mkdirSync(join(dir, "scripts"));
+    mkdirSync(join(dir, "scratch"));
+    writeFileSync(join(dir, "scripts/lock.ts"), "export const kept = 1;\nexport function moved() {}\n");
+    writeFileSync(join(dir, "scripts/queue.ts"), "export function moved() {}\n");
+    writeFileSync(join(dir, "scripts/user.ts"), "import { kept, moved } from \"./lock.ts\";\nvoid kept; void moved;\n");
+    git("add", ".");
+    git("commit", "-q", "-m", "base");
+    // The move: lock.ts drops `moved`, user.ts repoints its import to queue.ts; lint:changed passed over both.
+    writeFileSync(join(dir, "scripts/lock.ts"), "export const kept = 1;\n");
+    writeFileSync(join(dir, "scripts/user.ts"), "import { kept } from \"./lock.ts\";\nimport { moved } from \"./queue.ts\";\nvoid kept; void moved;\n");
+    const record = passRecord(["scripts/lock.ts", "scripts/user.ts"], (f) => readFileSync(join(dir, f)));
+    writeFileSync(join(dir, LINT_PASS_FILE), JSON.stringify(record));
+    const guard = join(import.meta.dirname, "..", "scripts", "bash-guard.ts");
+    const check = (cmd: string) => spawnSync(process.execPath, [guard, "--check", cmd], { cwd: dir, encoding: "utf8", env: { ...process.env, [KEPT_RECORDS_ENV]: "off" } }).stdout;
+    expect(check("git commit -F scratch/m.txt -- scripts/lock.ts")).toMatch(/^refused: git commit by pathspec that drops exports .*scripts\/user\.ts imports moved from scripts\/lock\.ts/);
+    // The importer first, then the removal: each commit typechecks alone.
+    expect(check("git commit -F scratch/m.txt -- scripts/user.ts")).toBe("ok\n");
+    expect(check("git commit -F scratch/m.txt -- scripts/lock.ts scripts/user.ts")).toBe("ok\n");
+    expect(check("git commit --no-verify -F scratch/m.txt -- scripts/lock.ts")).toBe("ok\n");
   });
 
   // Round 48 (the round-46-structure report point 4): a foreground `zmdlogs decisions --all` waited in the lock's queue

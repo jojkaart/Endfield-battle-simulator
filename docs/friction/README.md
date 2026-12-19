@@ -89,7 +89,12 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    `repair --reorder` weighed 1, like a help line, and took half an
    agent's share). Every agent of a round commits each point's work as soon
    as its tests pass, before starting the next, so a summarized context
-   picks up between commits. Each theme the lead's brief adds beyond the reports names its
+   picks up between commits. Where a point's edit is two commits (another
+   agent's file in a commit of its own), the one that stays valid alone
+   goes first, an importer repointed to where a name already lives, the
+   removal after (round 71, the round-70-tests-reach report point 1: a
+   commit dropped exports another file still imported until the next
+   commit; the bash guard now refuses that order). Each theme the lead's brief adds beyond the reports names its
    episode in one line (a journal file, a commit, a command that failed),
    or goes in as a report of the lead's own (round 23, round 22's own
    report point 3: a theme without one was built as a guess). A brief that
