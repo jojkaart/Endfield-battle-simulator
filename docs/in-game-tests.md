@@ -101,7 +101,8 @@ doesn't swap) and tests for operators the owner doesn't use.
 
 Potentials (the owner, 2026-12-19): "None of my 6* operators are at P5.
 They're mostly at P0." A dupe of a limited 6★ costs saved pulls or about
-$100, so a test that needs a 6★ operator above P0 (Arcane's P5 part of
+$100; the one limited 6★ with dupes is Gilberta, at P2. A test that needs
+any other 6★ operator above P0 (Arcane's P5 part of
 [test 36](#test-36), Laevatain's P1 in [test 23](#test-23)) is not one to
 ask the owner; it waits for a log of such a build. The example teams'
 6★ operators are P0 already (Typhoeus, Arcane, Liino, Kay, Si,

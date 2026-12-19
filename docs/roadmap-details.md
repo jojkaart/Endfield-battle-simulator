@@ -802,7 +802,8 @@ Pogranichnik's ultimates ignore others' time stops: small), B9, B10.
 
 **The tool's purpose: team rotations for the owner's favourites**
 (Typhoeus, Arcane, Si, Gilberta, Liino, Estella, Laevatain, Rossi
-(the owner, 2026-11-08); 6-stars P0,
+(the owner, 2026-11-08); 6-stars P0 but Gilberta P2, the only limited
+6-star with dupes (the owner, 2026-12-19: most 6-stars P0, none P5),
 4- and 5-stars P5 unless the owner's account says otherwise; no swaps by
 default, the owner's call 2026-10-25). The search's beams still disagree
 by 4–14%: a score closer to the final damage (a cheap rollout, or a value
