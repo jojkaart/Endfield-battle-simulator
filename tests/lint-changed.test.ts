@@ -1,10 +1,12 @@
 // scripts/lint-changed.ts's typecheck of the changed files (round 54, the round-52-tools report point 1: a test file's
 // type error passed vitest and lint:changed) and its helper in scripts/typecheck-scratch.ts.
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, journalNote, logReachLine, namesTests, ownTest, recordedFiles, typecheckTargets } from "../scripts/lint-changed.ts";
+import { budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, journalNote, logReachLine, namesTests, ownTest, planningReach, recordedFiles, registryRuns, typecheckTargets } from "../scripts/lint-changed.ts";
 import { missingJournal } from "../scripts/premerge.ts";
+import { registryChecks } from "../scripts/registry-checks.ts";
 import { namedTestsOf, textAt } from "../scripts/test-inputs.ts";
 import { importersOf, typeErrors } from "../scripts/typecheck-scratch.ts";
 
@@ -40,10 +42,29 @@ describe("lint:changed's log reach line", () => {
     const reasons = ["closure a.ts", "closure b.ts", "closure c.ts", "closure d.ts", "shared e.json"];
     expect(logReachLine({ same: false, reasons }, "72f476854a")).toBe("lint:changed: this branch reaches the pending logs' check (closure a.ts, closure b.ts, closure c.ts, closure d.ts, … 1 more): snapshots:update runs its pending step and premerge the logs suite (node scripts/test-inputs.ts --log-reach --since 72f476854; a comment alone reaches nothing)");
   });
+
+  // Round 71 (the round-70-unaided-variants report point 2): a planning/ file in the reach is a FAIL of its own.
+  it("names the planning/ files a reach lists, which the log check never imports", () => {
+    expect(planningReach(["closure packages/engine/src/planning/policy.ts", "closure packages/engine/src/timeline/drivers.ts", "shared packages/engine/src/planning/x.json"])).toEqual(["packages/engine/src/planning/policy.ts"]);
+    expect(planningReach(["closure packages/logs/src/stage.ts"])).toEqual([]);
+  });
 });
 
 // Round 64 (the round-62-views-kit-checks report point 1): a failed ESLint step sat at line 4, a dozen passing steps
 // after it, and the output's tail read the same on a pass and a fail.
+// Round 71 (the batch-6-mimino report point 1): Mimino's delayed triggers failed a kit-walking test only at premerge.
+describe("lint:changed's registry checks of a kit change", () => {
+  it("runs every kit-walking test on a kit file's change, the whole-file ones in one vitest run", () => {
+    const due = registryChecks(["packages/data/kits/operators/chr_0039_mimino.json"]);
+    expect(due.map((c) => c.test)).toEqual(expect.arrayContaining(["tests/kit-delayed-conditions.test.ts", "tests/kits.test.ts", "tests/kits-priority.test.ts", "tests/trigger-index.test.ts", "tests/skill-specification.test.ts", "tests/finisher-gate.test.ts", "tests/data-versions.test.ts", "tests/batch4-dive.test.ts", "tests/batch4-data.test.ts", "tests/timeline.test.ts", "tests/engine-assumptions.test.ts", "tests/kit-edit.test.ts"]));
+    const runs = registryRuns(due);
+    expect(runs.filter((r) => r.names === ".")).toHaveLength(1);
+    expect(runs[0]?.tests).toEqual(expect.arrayContaining(["tests/kit-delayed-conditions.test.ts", "tests/kits.test.ts", "tests/kit-edit.test.ts"]));
+    expect(runs.find((r) => r.tests[0] === "tests/timeline.test.ts")?.names).toBe("every operator's ultimate is an ultimate's specification");
+    expect(registryRuns([])).toEqual([]);
+  });
+});
+
 describe("lint:changed's closing lines", () => {
   it("ends with a line per failed step and the verdict", () => {
     expect(closingLines([])).toEqual(["EFSIM-DONE lint-changed pass"]);
@@ -91,8 +112,10 @@ describe("lint:changed's tests naming a changed declaration", () => {
   });
 
   it("names the tests of a changed declaration the quick way, as --related --named does", () => {
-    // The commit that added lint:changed's closing lines: its test file names them.
+    // The commit that added lint:changed's closing lines: its test file names them. A shallow clone lacks it (round 71,
+    // the round-70-guard-registries report point 1: a git error read as a code error), so say so first.
     const since = "d91f283";
+    expect(spawnSync("git", ["cat-file", "-e", `${since}^{commit}`], { cwd: ROOT }).status, `this clone lacks ${since}: is it shallow (git rev-parse --is-shallow-repository)? git fetch --unshallow origin`).toBe(0);
     const now = (f: string) => textAt("d91f283", f).replace("function main(", "export function closingLinesProbe() {}\nfunction main(");
     const r = namedTestsOf(["scripts/lint-changed.ts"], since, now, (t) => (t === "tests/lint-changed.test.ts" ? "closingLinesProbe" : ""));
     expect(r.names).toEqual(["closingLinesProbe"]);
@@ -126,6 +149,23 @@ describe("lint:changed's typecheck", () => {
     };
     expect(importersOf(["/r/a.ts"], Object.keys(files), (f) => files[f] as string)).toEqual(["/r/b.ts", "/r/sub/c.ts"]);
     expect(importersOf(["/r/b.ts"], Object.keys(files), (f) => files[f] as string)).toEqual(["/r/d.ts"]);
+  });
+
+  // Round 71 (the round-70-unaided-views report point 4): a barrel's `export *` clash is a type error (TS2308) of the
+  // barrel, which the typecheck takes as a changed module's importer (tests/barrel-exports.test.ts names it at run time).
+  it("takes a changed module's barrel and reports its export * clash", () => {
+    const dir = mkdtempSync(join(ROOT, "scratch-lint-changed-"));
+    try {
+      writeFileSync(join(dir, "a.ts"), "export const words = 1;\n");
+      writeFileSync(join(dir, "b.ts"), "export const words = 2;\n");
+      writeFileSync(join(dir, "index.ts"), 'export * from "./a.ts";\nexport * from "./b.ts";\n');
+      const files = ["a.ts", "b.ts", "index.ts"].map((f) => join(dir, f));
+      expect(importersOf([join(dir, "b.ts")], files)).toEqual([join(dir, "index.ts")]);
+      const got = typeErrors([join(dir, "b.ts"), join(dir, "index.ts")]);
+      expect(got.text).toMatch(/TS2308.*already exported a member named 'words'/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("reports a type error vitest would strip", () => {

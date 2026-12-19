@@ -46,6 +46,7 @@
 // (runstate.ts sameNewTests). Round 70 (the round-69-census report points 4 and 5): an engine timing change
 // (timeline/, assumptions.ts) plays the examples as a kit file does (examplesDue), and the pass record also covers a
 // TypeScript file restored to the merge base's text (recordedFiles), so the guard lets a revert's commit through.
+// Round 71 (the round-70-unaided-variants report point 2): a reach naming a planning/ file fails (planningReach).
 //
 // Usage: npm run lint:changed [-- <base-ref>] [--named-budget <s>]   (exit code: ESLint's, else the registry tests'; 0
 //                                                  when nothing changed; the last line EFSIM-DONE lint-changed
@@ -60,7 +61,7 @@ import { LINT_PASS_FILE, passRecord } from "./bash-guard.ts";
 import { doneLine } from "./done-line.ts";
 import { kitApplierReport } from "./kit-appliers.ts";
 import { missingJournal } from "./premerge.ts";
-import { registryChecks } from "./registry-checks.ts";
+import { registryChecks, type RegistryCheck } from "./registry-checks.ts";
 import { sameNewTests } from "./runstate.ts";
 import { logReach, namedTestsOf, tooCommonLine, treeAt, treeWithDisk, unregisteredScan } from "./test-inputs.ts";
 import { latestTimes, readTimes, timesFile } from "./test-times.ts";
@@ -195,6 +196,28 @@ export function logReachLine(r: { readonly same: boolean; readonly reasons: read
   return `lint:changed: this branch reaches the pending logs' check (${shown}${r.reasons.length > 4 ? `, … ${r.reasons.length - 4} more` : ""}): snapshots:update runs its pending step and premerge the logs suite (node scripts/test-inputs.ts --log-reach --since ${since.slice(0, 9)}; a comment alone reaches nothing)`;
 }
 
+/**
+ * The planning/ files a log reach names (round 71, the round-70-unaided-variants report point 2: a logs module's
+ * import of `ELEMENTS` from @efsim/engine reached planning/policy.ts through a name it only declared, and
+ * tests/test-inputs.test.ts "finds no reach for a change to planning/" failed in smoke, an hour into the lock's queue):
+ * the planning/ files among `reasons` (logReach's), each a FAIL of its own, since the log check never imports planning/.
+ */
+export function planningReach(reasons: readonly string[]): string[] {
+  return reasons.map((r) => /^closure (packages\/engine\/src\/planning\/\S+)$/.exec(r)?.[1]).filter((f): f is string => f !== undefined);
+}
+
+/**
+ * The vitest runs of the registry checks due (round 71: a kit file's change calls for nine, each a vitest start of a few
+ * seconds): the whole-file checks (names ".") in one run, each named one in a run of its own; `files`, the changed
+ * prefixes that called for the run.
+ */
+export function registryRuns(checks: readonly Pick<RegistryCheck, "files" | "test" | "names">[]): { readonly tests: readonly string[]; readonly names: string; readonly files: readonly string[] }[] {
+  const whole = checks.filter((c) => c.names === ".");
+  const runs = checks.filter((c) => c.names !== ".").map((c) => ({ tests: [c.test], names: c.names, files: c.files }));
+  if (whole.length) runs.unshift({ tests: [...new Set(whole.map((c) => c.test))], names: ".", files: [...new Set(whole.flatMap((c) => c.files))] });
+  return runs;
+}
+
 /** Whether a changed file is a test file tests/test-inputs.test.ts's registry check reads (tests/**\/*.test.ts). */
 export const isTestFile = (f: string) => /^tests\/.*\.test\.ts$/.test(f);
 
@@ -271,8 +294,11 @@ async function main(argv: string[]): Promise<number> {
   if (changed.length) {
     const since = git("merge-base", base, "HEAD").trim();
     try {
-      const line = logReachLine(logReach(treeAt(since), treeWithDisk(treeAt("HEAD"))), since);
+      const reach = logReach(treeAt(since), treeWithDisk(treeAt("HEAD")));
+      const line = logReachLine(reach, since);
       if (line) process.stdout.write(`${line}\n`);
+      const planning = planningReach(reach.reasons);
+      if (planning.length) failed.push({ step: `the pending logs' check's reach names ${planning.join(", ")}`, detail: "the log check never imports planning/: a name followed to the wrong module (node scripts/test-inputs.ts --chain tests/slow/logs-pending-1.test.ts <file>); tests/test-inputs.test.ts would fail" });
     } catch (e) {
       process.stdout.write(`lint:changed: the pending logs' check's reach not read (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
     }
@@ -310,11 +336,12 @@ async function main(argv: string[]): Promise<number> {
       if (status === 0) status = r.status ?? 1;
     }
   }
-  for (const c of checks) {
-    process.stdout.write(`lint:changed: ${c.files.join(", ")} changed: ${c.test} -t "${c.names}"\n`);
-    const r = spawnSync("npx", ["vitest", "run", c.test, "-t", c.names], { cwd: ROOT, stdio: "inherit" });
+  for (const run of registryRuns(checks)) {
+    const t = run.names === "." ? [] : ["-t", run.names];
+    process.stdout.write(`lint:changed: ${run.files.join(", ")} changed: ${run.tests.join(" ")}${run.names === "." ? "" : ` -t "${run.names}"`}\n`);
+    const r = spawnSync("npx", ["vitest", "run", ...run.tests, ...t], { cwd: ROOT, stdio: "inherit" });
     if (r.status !== 0) {
-      failed.push({ step: `${c.test} -t "${c.names}"`, detail: "a registry check" });
+      failed.push({ step: `${run.tests.join(" ")}${run.names === "." ? "" : ` -t "${run.names}"`}`, detail: run.tests.length > 1 ? "registry checks: vitest's FAIL lines above name the file" : "a registry check" });
       if (status === 0) status = r.status ?? 1;
     }
   }

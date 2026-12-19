@@ -5,6 +5,12 @@
 //   adopting entries the branch wrote the old way (at the top of docs/journal.md).
 // - tests/snapshots/*.json and docs/accuracy.md: one side is taken (ours); they must be regenerated from the merged
 //   code with `npm run snapshots:update` (minutes), which this runs with --snapshots, and otherwise says.
+// - scripts/measure-format.ts, where every conflicting line is a WORKER_FILES blob line naming the same scripts on
+//   both sides (round 71, the round-70-guard-registries report point 2: two branches that each changed a worker file
+//   and ran `answer-cache.ts --worker-blob --write` conflicted there, and the lead resolved it by hand): our side is
+//   taken and each blob set from the merged script's text (git hash-object), as `--worker-blob --write` would; the
+//   formats (ANSWER_FORMAT, JOB_FORMATS) stay the branches' decisions, said in a line. With other conflicts left, it is
+//   left too, with that line.
 // - Any other conflict is left for you; the merge is then not committed.
 // A clean merge whose built journal is stale gets the rebuild as its own commit.
 //
@@ -65,12 +71,72 @@ export function journalTouched(output: string): string[] {
   });
 }
 
-/** What to do with the conflicted files: rebuild the journal, take our snapshots, leave the rest. */
-export function classify(conflicted: readonly string[]): { journal: string[]; snapshots: string[]; left: string[] } {
+/** The file whose WORKER_FILES blob lines a merge sets itself (workerBlobConflict). */
+export const WORKER_FORMAT = "scripts/measure-format.ts";
+
+/** A WORKER_FILES line of measure-format.ts (answer-cache.ts withWorkerBlobs' shape): the script and its blob id. */
+const WORKER_LINE = /^ {2}"([^"]+)": \{ blob: "([0-9a-f]*)", kinds: .*\},$/;
+
+/**
+ * Whether a conflicted measure-format.ts's text (with git's markers) conflicts in WORKER_FILES blob lines alone, the
+ * same scripts on both sides of each conflict: true only then (a region with any other line, or a script one side
+ * adds, is a person's).
+ */
+export function workerBlobConflict(text: string): boolean {
+  const lines = text.split("\n");
+  let regions = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (!(lines[i] as string).startsWith("<<<<<<< ")) continue;
+    const ours: string[] = [];
+    const theirs: string[] = [];
+    let side: string[] | null = ours;
+    let j = i + 1;
+    for (; j < lines.length && !(lines[j] as string).startsWith(">>>>>>> "); j++) {
+      const l = lines[j] as string;
+      if (l.startsWith("||||||| ")) side = null;
+      else if (l === "=======") side = theirs;
+      else side?.push(l);
+    }
+    if (j >= lines.length) return false;
+    const scripts = (ls: readonly string[]) => ls.map((l) => WORKER_LINE.exec(l)?.[1] ?? null);
+    const [a, b] = [scripts(ours), scripts(theirs)];
+    if (a.includes(null) || b.includes(null) || [...a].sort().join("\n") !== [...b].sort().join("\n")) return false;
+    regions++;
+    i = j;
+  }
+  return regions > 0;
+}
+
+/** measure-format.ts's text with each WORKER_FILES line's blob id set by `blobOf(script)` (undefined: left as it is), and the scripts it moved. */
+export function setWorkerBlobs(text: string, blobOf: (script: string) => string | undefined): { readonly text: string; readonly moved: readonly string[] } {
+  const moved: string[] = [];
+  const out = text.split("\n").map((l) => {
+    const m = WORKER_LINE.exec(l);
+    const blob = m ? blobOf(m[1] as string) : undefined;
+    if (!m || blob === undefined || blob === m[2]) return l;
+    moved.push(m[1] as string);
+    return l.replace(`blob: "${m[2]}"`, `blob: "${blob}"`);
+  });
+  return { text: out.join("\n"), moved };
+}
+
+/** The line a merge prints for the WORKER_FILES blobs it set (or leaves): the formats stay the branches' decisions. */
+export function workerBlobLine(moved: readonly string[] | null): string {
+  if (moved === null) return `merge: ${WORKER_FORMAT}'s conflict is WORKER_FILES blob lines alone: once the rest is resolved, take either side and run node scripts/answer-cache.ts --worker-blob --write (the formats stay the change's decision)`;
+  return `merge: took our side of ${WORKER_FORMAT}'s WORKER_FILES blob conflict and set ${moved.length ? `the blob ids of ${moved.join(", ")}` : "no blob id (the merged scripts match ours)"} from the merged scripts (answer-cache.ts --worker-blob --write's rule); the formats stay the change's decision: ANSWER_FORMAT and JOB_FORMATS (packages/logs/src/answercache.ts) as each branch bumped them`;
+}
+
+/**
+ * What to do with the conflicted files: rebuild the journal, take our snapshots, set the WORKER_FILES blobs (a
+ * measure-format.ts conflict in those lines alone, workerBlobConflict over `read`'s text), leave the rest.
+ */
+export function classify(conflicted: readonly string[], read: (file: string) => string | undefined = () => undefined): { journal: string[]; snapshots: string[]; workerBlobs: string[]; left: string[] } {
+  const blobs = conflicted.filter((f) => f === WORKER_FORMAT && workerBlobConflict(read(f) ?? ""));
   return {
     journal: conflicted.filter((f) => JOURNAL.includes(f)),
     snapshots: conflicted.filter(isSnapshot),
-    left: conflicted.filter((f) => !JOURNAL.includes(f) && !isSnapshot(f)),
+    workerBlobs: blobs,
+    left: conflicted.filter((f) => !JOURNAL.includes(f) && !isSnapshot(f) && !blobs.includes(f)),
   };
 }
 
@@ -140,8 +206,19 @@ export function mergeBranch(root: string, branch: string, opts: { readonly snaps
   }
   const conflicted = git("diff", "--name-only", "--diff-filter=U").split("\n").filter(Boolean);
   if (!conflicted.length) throw new Error(`git merge ${branch} failed without conflicts:\n${m.stderr || m.stdout}`);
-  const c = classify(conflicted);
+  const c = classify(conflicted, (f) => (existsSync(join(root, f)) ? readFileSync(join(root, f), "utf8") : undefined));
   let rebuiltJournal = false;
+  if (c.workerBlobs.length && c.left.length) {
+    log(workerBlobLine(null));
+    c.left.push(...c.workerBlobs);
+  } else if (c.workerBlobs.length) {
+    git("checkout", "--ours", "--", WORKER_FORMAT);
+    const file = join(root, WORKER_FORMAT);
+    const set = setWorkerBlobs(readFileSync(file, "utf8"), (script) => (existsSync(join(root, script)) ? git("hash-object", "--", script).trim() : undefined));
+    writeFileSync(file, set.text);
+    git("add", WORKER_FORMAT);
+    log(workerBlobLine(set.moved));
+  }
   if (c.journal.length) {
     git("checkout", "--ours", "--", ...c.journal);
     // Entries the branch wrote the old way (a top entry in its docs/journal.md) become entry files first.

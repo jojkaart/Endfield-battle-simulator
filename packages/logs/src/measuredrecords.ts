@@ -29,7 +29,7 @@ import type { KitWindowsRecord } from "./hitexport.ts";
 import type { DamageSidesRecord } from "./damageclock.ts";
 import type { ResourceRecord } from "./resourcesview.ts";
 import type { UnaidedRun } from "./unaided.ts";
-import { unaidedAb, type UnaidedAb, type UnaidedCompared } from "./unaidedab.ts";
+
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -209,19 +209,9 @@ export function keptUnaidedLine(kept: number, total: number, from?: string): str
   return `unaided: ${kept} of ${total} logs' runs from measure's kept answers (this code, fixtures, readings and options; --fresh replays them)${kept < total ? `, ${total - kept} replayed` : ""}`;
 }
 
-// Two sides' unaided runs paired by fight and operator (round 70, the round-69-census report point 1 and the
-// round-69-team-chains report point 1: a change's unaided effect was two means a side, and its per-fight and
-// per-operator changes a scratch diff of two `--json` dumps): measure prints it for --base, each --variant against the
-// plain tree and each --split part. The record and its lines are unaidedab.ts's (UnaidedAb, unaidedComparisonLines),
-// which the view's `--against…` reads too (round 71, the backlog-after-round-70 point 3); compareUnaided is measure's
-// call on its kept runs by fixture file. Development logs only: no hold-out is ever simulated
-// (scripts/measure-jobs/unaided.ts refuses one).
-export { unaidedComboCount, unaidedComparisonLines, UNAIDED_FIGHTS_LISTED, UNAIDED_OPERATOR_POINTS, type UnaidedComboCount, type UnaidedCompared } from "./unaidedab.ts";
-
-/** Two sides' unaided runs (measure's kept runs by fixture file) paired: unaidedab.ts unaidedAb, which unaidedComparisonLines prints. */
-export function compareUnaided(before: ReadonlyMap<string, UnaidedCompared>, after: ReadonlyMap<string, UnaidedCompared>): UnaidedAb {
-  return unaidedAb("", before, after);
-}
+// Two sides' kept unaided runs paired by fight and operator, as measure prints them for --base, each --variant and each
+// --split part: unaidedab.ts unaidedAb and unaidedComparisonLines, which measure and the view's `--against…` read
+// (round 71: measure's own names here inlined).
 
 /**
  * What a view's `--all` selection left out (round 60, the round-59-combo-windows report point 7: `gates --all

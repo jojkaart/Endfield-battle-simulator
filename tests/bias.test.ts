@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { composeCheck, engineReport, fallbackSharePct, operatorBias, readLogFixture, type BiasKind, type LogHit, type TotalPart } from "@efsim/logs";
-import { fallbackWords } from "../scripts/probes/bias/operator-bias.ts";
+import { fallbackWords, operatorsNamed } from "../scripts/probes/bias/operator-bias.ts";
 import { ROOT } from "./logverdicts.ts";
 
 const data = loadGameData();
@@ -120,5 +120,15 @@ describe("the totals' reading of a layered kit buff the replay can't judge (roun
     expect(r?.primary).toBe(30833);
     expect(r?.expected).toBe(32241);
     expect(r?.readings.find((x) => x.predicted === 32241)?.assumptions.map((a) => a.kind)).toEqual(["layers"]);
+  });
+});
+
+// Round 71 (the si-mimino-rossi-endmin-team report point 6): the probe's --operator takes a name two operators share.
+describe("the bias probe's --operator", () => {
+  it("is every operator of a shared name, an id as it is, and refuses an unknown name in one line", () => {
+    expect(operatorsNamed(data, "Endministrator").sort()).toEqual(["chr_0002_endminm", "chr_0003_endminf"]);
+    expect(operatorsNamed(data, "chr_0003_endminf")).toEqual(["chr_0003_endminf"]);
+    expect(operatorsNamed(data, "Arcane")).toEqual(["chr_0032_lizhiyan"]);
+    expect(() => operatorsNamed(data, "Nobody at all")).toThrow(/^no operator is called/);
   });
 });

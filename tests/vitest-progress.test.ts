@@ -65,9 +65,12 @@ describe("the reporter in a real vitest run (EFSIM_TEST_DIAG)", () => {
       for (const [i, n] of [2, 1, 3, 1].entries()) writeFileSync(join(dir, `t${i}.test.mjs`), Array.from({ length: n }, (_, k) => `it("t${k}", () => { expect(${k}).toBe(${k}); });`).join("\n") + "\n");
       const diag = join(dir, "diag.jsonl");
       // The child's own environment: no times record of this run (EFSIM_TEST_TIMES), no outer vitest's ids.
-      const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("VITEST") && k !== "EFSIM_TEST_TIMES" && k !== "EFSIM_PROGRESS_DONE" && k !== "EFSIM_TEST_DIAG"));
-      const r = spawnSync("npx", ["vitest", "run", "--root", dir, "--config", join(dir, "vitest.config.mjs"), "--maxWorkers=2", `--reporter=${join(ROOT, "scripts/vitest-progress.ts")}`], { cwd: ROOT, encoding: "utf8", env: { ...env, EFSIM_TEST_DIAG: diag } });
+      const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("VITEST") && k !== "EFSIM_TEST_TIMES" && k !== "EFSIM_PROGRESS_DONE" && k !== "EFSIM_TEST_DIAG" && k !== "EFSIM_PASSED_FILES"));
+      // Round 71 (the round-70-measure-records report point 2): each passed file noted as it finishes, for premerge.
+      const passed = join(dir, "passed.jsonl");
+      const r = spawnSync("npx", ["vitest", "run", "--root", dir, "--config", join(dir, "vitest.config.mjs"), "--maxWorkers=2", `--reporter=${join(ROOT, "scripts/vitest-progress.ts")}`], { cwd: ROOT, encoding: "utf8", env: { ...env, EFSIM_TEST_DIAG: diag, EFSIM_PASSED_FILES: passed } });
       expect(r.stdout, r.stderr).toMatch(/^EFSIM-DONE vitest pass 4\/4$/m);
+      expect(readFileSync(passed, "utf8").trim().split("\n").map((l) => (JSON.parse(l) as { file: string }).file).sort()).toEqual(["t0.test.mjs", "t1.test.mjs", "t2.test.mjs", "t3.test.mjs"]);
       const lines = readFileSync(diag, "utf8").trim().split("\n").map((l) => JSON.parse(l) as DiagRecord);
       expect(lines.map((l) => [l.file, l.tests, l.passed]).sort()).toEqual([["t0.test.mjs", 2, 2], ["t1.test.mjs", 1, 1], ["t2.test.mjs", 3, 3], ["t3.test.mjs", 1, 1]]);
       expect(lines.every((l) => l.slot !== undefined && l.slot >= 1 && l.slot <= 2), JSON.stringify(lines.map((l) => l.slot))).toBe(true);

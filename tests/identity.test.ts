@@ -1,7 +1,7 @@
 // scripts/identity.ts' words (round 32, round 31's own report point 1): which part of the compiled data differs, and
 // the readings both sides replay under. The hold-outs' side is tests/holdout-blindness.test.ts'.
 import { describe, expect, it } from "vitest";
-import { canonicalJson, comparable, dataPartsLine, engineSourcesLine, entryPart, firstDifference, parseReadings, reachPlan, workerChecks, workerLines } from "../scripts/identity.ts";
+import { canonicalJson, comparable, dataPartsLine, engineSourcesLine, entryPart, firstDifference, parseReadings, reachPlan, smallIdentity, workerChecks, workerLines } from "../scripts/identity.ts";
 import { JOB_KIND_SPECS, JOB_KINDS } from "../scripts/measure-jobs/context.ts";
 import { PENDING_WRITERS } from "../scripts/snapshots.ts";
 import { ImportGraph, treeAt } from "../scripts/test-inputs.ts";
@@ -111,6 +111,18 @@ describe("identity's reach before the queue", () => {
 
 // Round 70 (the round-68-tests-reach report point 2): each log's snapshot entry, hashed whatever order a side built it
 // in, is the part a proof of the move for snapshots:update rests on.
+// Round 71 (the round-70-measure-records report point 1): a two-log --worker check waited 20 min in the lock.
+describe("identity outside the lock (smallIdentity)", () => {
+  it("takes --logs of at most SMALL_MEASURE_LOGS logs, --worker or not, never with --kit-readings or --full", () => {
+    expect(smallIdentity(["--base", "x", "--worker", "--logs", "0eef,40d9"])).toBe("2 log(s) named with --logs (at most 3: measure.ts SMALL_MEASURE_LOGS), --worker");
+    expect(smallIdentity(["--base", "x", "--logs=0eef"])).toMatch(/^1 log\(s\)/);
+    expect(smallIdentity(["--base", "x", "--logs", "a,b,c,d"])).toBeNull();
+    expect(smallIdentity(["--base", "x", "--worker"])).toBeNull();
+    expect(smallIdentity(["--base", "x", "--logs", "a", "--kit-readings", "changed"])).toBeNull();
+    expect(smallIdentity(["--base", "x", "--logs", "a", "--full"])).toBeNull();
+  });
+});
+
 describe("identity's entry part", () => {
   it("hashes the entry by its content, not its keys' order, and names an error", () => {
     expect(canonicalJson({ b: [1, { d: null, c: 2 }], a: "x" })).toBe('{"a":"x","b":[1,{"c":2,"d":null}]}');

@@ -38,3 +38,20 @@ and the fights that moved; round 67: a share of free time hid +41.8%
 steps); which view
 >>>>>>>
 ```
+
+measuredrecords.ts compareUnaided was inlined into measure.ts after the
+merge of agent A's split (measure now calls unaidedab.ts unaidedAb
+itself); the lead's round-start paragraph cites it:
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+part by fight, operator and held combos (measuredrecords.ts
+compareUnaided; an unaided-only run a short job, round 70);
+=======
+part by fight, operator and held combos (unaidedab.ts unaidedAb, the
+view's `--against` pairing too, round 71; an unaided-only run a short
+job, round 70, priced by its kept seconds, `zmdlogs list --costs
+--unaided`);
+>>>>>>>
+```

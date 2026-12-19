@@ -3,9 +3,9 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { filePassRecords, findPass, GATES, holdKind, locked, missingJournal, namedEstimateMs, preflightProblems, recordPass, REUSED, SHORT_HOLD_MS, slowest, STEPS, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
+import { filePassRecords, findPass, GATES, partialFile, partialPasses, PARTIAL_HOURS, holdKind, locked, missingJournal, namedEstimateMs, preflightProblems, recordPass, REUSED, SHORT_HOLD_MS, slowest, STEPS, stopsForMain, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
 import { mainMoved, mainMovedLine, stopForMain } from "../scripts/test-inputs.ts";
-import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, measureMoved, notMeasured, publishStaged, snapshotsCount, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
+import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, measureMoved, notMeasured, publishStaged, runMoved, runReads, snapshotsCount, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
 
 const file = (name: string, results: { status: string; failureMessages?: string[] }[], status = results.some((r) => r.status === "failed") ? "failed" : "passed", message = ""): VitestReport["testResults"][number] => ({
   name,
@@ -46,6 +46,18 @@ describe("premerge's file passes", () => {
       { file: "tests/slow/logs-pending-1.test.ts", key: "logcheck:n1", at: 5, worktree: "w" },
       { file: "tests/slow/other.test.ts", key: "k2", at: 5, worktree: "w" },
     ]);
+  });
+});
+
+// Round 71 (the round-70-measure-records report point 2): a killed run's passed files, as the progress reporter noted
+// them, are the next premerge's at the same clean tree.
+describe("premerge's passes of a killed run", () => {
+  it("reads the noted files newer than PARTIAL_HOURS, a cut last line left out", () => {
+    const now = 10 * 3_600_000;
+    const text = [JSON.stringify({ file: "tests/a.test.ts", at: now - 60_000 }), JSON.stringify({ file: "tests/old.test.ts", at: now - (PARTIAL_HOURS + 1) * 3_600_000 }), JSON.stringify({ file: "tests/b.test.ts", at: now }), '{"file": "tests/c.te'].join("\n");
+    expect([...partialPasses(text, now)].sort()).toEqual(["tests/a.test.ts", "tests/b.test.ts"]);
+    expect(partialPasses("", now).size).toBe(0);
+    expect(partialFile("abc123", "test", "/r")).toBe("/r/scratch/premerge-partial/abc123-test.jsonl");
   });
 });
 
@@ -164,6 +176,15 @@ describe("premerge's preconditions (round 10: from premerge.sh)", () => {
     expect(waiting.say).toBeUndefined();
     expect(waiting.stop && waiting.why).toMatch(/^main has 2 commit\(s\) .*: merge it, then run premerge again$/);
     expect(stopForMain("snapshots", "waiting", moved, true)).toMatchObject({ why: expect.stringMatching(/: merge it, then queue the run again$/) });
+  });
+
+  // Round 71 (the round-70-unaided-views report point 2): a worktree's runs stop for main unless told not to.
+  it("stops for main by default in a linked worktree, not in the main checkout, either way by its flags", () => {
+    expect(stopsForMain(["--keep-going"], true)).toEqual({ stop: true, argv: ["--keep-going"] });
+    expect(stopsForMain(["--keep-going"], false)).toEqual({ stop: false, argv: ["--keep-going"] });
+    expect(stopsForMain(["--no-stop-if-main-moved", "main"], true)).toEqual({ stop: false, argv: ["main"] });
+    expect(stopsForMain(["--stop-if-main-moved"], false)).toEqual({ stop: true, argv: [] });
+    expect(() => stopsForMain(["--stop-if-main-moved", "--no-stop-if-main-moved"], true)).toThrow(/one or the other/);
   });
 
   // Round 66 (the round-64-measure-identity-friction report point 1): snapshots:update asks the same before it queues,
@@ -339,6 +360,14 @@ describe("snapshots:update --from-measure", () => {
     expect(measureMoved(m, { paths: new Map([...m.paths, ["tests/helpers/h.ts", "9"], ["tests/logverdicts.ts", "6"]]) })).toEqual(["tests/helpers/h.ts", "tests/logverdicts.ts"]);
     expect(measureMoved(m, { paths: new Map([...m.paths, ["packages/a.ts", "8"]]) })).toEqual(["packages/a.ts"]);
     expect([notMeasured("tests/a.test.ts"), notMeasured("tests/helpers/b.test.ts"), notMeasured("tests/helpers/c.ts")]).toEqual([true, false, false]);
+  });
+
+  // Round 71 (the round-70-unaided-views report point 1): the plain run's watch leaves out the test files it doesn't run.
+  it("watches the suites the plain run runs, not the other test files", () => {
+    const q = { paths: new Map([["packages/a.ts", "1"], ["tests/x.test.ts", "2"], ["tests/logs.test.ts", "3"], ["tests/slow/logs-pending-1.test.ts", "4"]]) };
+    expect(runMoved(q, { paths: new Map([...q.paths, ["tests/x.test.ts", "9"], ["tests/slow/y.test.ts", "5"]]) })).toEqual([]);
+    expect(runMoved(q, { paths: new Map([...q.paths, ["tests/logs.test.ts", "9"], ["tests/slow/logs-pending-1.test.ts", "8"], ["tests/helpers/h.ts", "7"]]) })).toEqual(["tests/helpers/h.ts", "tests/logs.test.ts", "tests/slow/logs-pending-1.test.ts"]);
+    expect([runReads("tests/kits.test.ts"), runReads("tests/examples.test.ts"), runReads("tests/a.test.ts"), runReads("tests/slow/logs-pending-12.test.ts"), runReads("tests/slow/pending.ts")]).toEqual([true, true, false, true, true]);
   });
 });
 

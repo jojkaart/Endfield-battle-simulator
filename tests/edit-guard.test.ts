@@ -4,14 +4,15 @@
 // a doc) and scripts/bash-guard.ts (the hook that refuses the forms).
 import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chained, cleanMessage, commitMessageFile, commitPathspecs, contentHash, guardCopy, KEPT_RECORDS_ENV, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, recentCommits, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, zmdlogsView, type RecentCommit } from "../scripts/bash-guard.ts";
+import { chained, cleanMessage, commitMessageFile, commitPathspecs, contentHash, droppedExportRefusal, exportedNames, freshMessageFile, guardCopy, importedNamesFrom, KEPT_RECORDS_ENV, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, recentCommits, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, viewRoot, zmdlogsView, type RecentCommit } from "../scripts/bash-guard.ts";
 import { cachedWork, cachedWorkLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
 import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
 import { applyEdits, editStatus, editsDiff, parseEdits, reverseEdits } from "../scripts/edit.ts";
+import { tempRepo } from "./helpers/git-repo.ts";
 import { editsArgs } from "../scripts/measure.ts";
 
 const B = "`";
@@ -298,7 +299,11 @@ describe("scripts/bash-guard.ts", () => {
     const recent = (message: string, more: readonly Partial<RecentCommit>[] = []): RecentCommit[] => [{ hash: "aaa1111", message, time: 1000, merge: false }, ...more.map((c, i) => ({ hash: `bbb${i}`, message: "Older\n", time: 900 - i, merge: false, ...c }))];
     expect(staleMessage("scratch/msg.txt", head.trim() + "\n", recent(head))).toMatch(/still holds the last commit's message \(git log -1, aaa1111\)/);
     // Round 64 (the round-63-estella-akekuri report point 6): the Write tool needs a Read first; or a new file.
-    expect(staleMessage("scratch/msg.txt", head, recent(head))).toMatch(/Read it, then Write this commit's message into it .*or write a new file \(scratch\/msg-2\.txt\) and commit with -F that/);
+    // Round 71 (the round-70-measure-records report point 7): a new file first, which the Write tool takes unread.
+    expect(staleMessage("scratch/msg.txt", head, recent(head))).toMatch(/write this commit's message into a new file, scratch\/msg-2\.txt \(the Write tool takes a new file without a Read\), and commit with -F that; or Read scratch\/msg\.txt, then Write into it/);
+    expect(staleMessage("scratch/msg.txt", head, recent(head), { fresh: "scratch/msg-4.txt" })).toMatch(/into a new file, scratch\/msg-4\.txt/);
+    const taken = new Set(["scratch/msg-2.txt", "scratch/msg-3.txt"]);
+    expect([freshMessageFile("scratch/msg.txt", (f) => taken.has(f)), freshMessageFile("scratch/msg-3.txt", (f) => taken.has(f)), freshMessageFile("m", () => false)]).toEqual(["scratch/msg-4.txt", "scratch/msg-4.txt", "m-2"]);
     expect(staleMessage("scratch/msg.txt", "Another change\n", recent(head))).toBeUndefined();
     expect(staleMessage("scratch/msg.txt", "  \n", recent(head))).toBeUndefined();
     // Round 70 (the round-68-tests-reach report point 3, the round-68-unaided report point 4): the same message after
@@ -346,6 +351,36 @@ describe("scripts/bash-guard.ts", () => {
     // lint:changed records what it read, before its checks run.
     expect(passRecord(["a.ts", "gone.ts"], (f) => (f === "a.ts" ? Buffer.from("a") : undefined))).toEqual({ files: { "a.ts": contentHash("a") } });
     expect(LINT_PASS_FILE.startsWith("scratch/")).toBe(true);
+  });
+
+  // Round 71 (the round-70-tests-reach report point 1): 31d1a93 dropped testlock.ts's re-exports while measure.ts, left
+  // for the next commit, still imported them at HEAD.
+  it("reads a module's exports and the names a file imports from it by a relative specifier", () => {
+    const mod = ["export const A = 1;", "export async function b() {}", "export interface C {}", "export type D = 1;", "const local = 2;", "export { local as E, F } from \"./f.ts\";", "export {", "  type G,", "  H,", "};", "export * from \"./star.ts\";", ""].join("\n");
+    expect([...exportedNames(mod)].sort()).toEqual(["A", "C", "D", "E", "F", "G", "H", "b"]);
+    const importer = ["import { A, b as bee } from \"../lib/mod.ts\";", "import type { C } from \"../lib/mod.js\";", "import {", "  D,", "} from \"../lib/mod.ts\";", "import { Z } from \"@efsim/logs\";", "export { E } from \"../lib/mod.ts\";", "import { Y } from \"../lib/other.ts\";", ""].join("\n");
+    expect(importedNamesFrom("scripts/x.ts", importer, "lib/mod.ts")).toEqual(["A", "b", "C", "D", "E"]);
+    expect(importedNamesFrom("scripts/x.ts", importer, "lib/other.ts")).toEqual(["Y"]);
+    expect(droppedExportRefusal([])).toBeUndefined();
+    expect(droppedExportRefusal([{ importer: "scripts/measure.ts", file: "scripts/testlock.ts", names: ["commandMs", "Ticket"] }])).toMatch(/scripts\/measure\.ts imports commandMs, Ticket from scripts\/testlock\.ts.*Commit the importer's change first.*commit-hunks\.ts.*--no-verify/);
+  });
+
+  it("refuses a commit by pathspec that drops an export a changed file it leaves out still imports at HEAD", () => {
+    const repo = tempRepo("guard-drop-");
+    const dir = repo.root;
+    repo.commit("base", { "scripts/lock.ts": "export const kept = 1;\nexport function moved() {}\n", "scripts/queue.ts": "export function moved() {}\n", "scripts/user.ts": "import { kept, moved } from \"./lock.ts\";\nvoid kept; void moved;\n" });
+    // The move: lock.ts drops `moved`, user.ts repoints its import to queue.ts; lint:changed passed over both.
+    repo.write("scripts/lock.ts", "export const kept = 1;\n");
+    repo.write("scripts/user.ts", "import { kept } from \"./lock.ts\";\nimport { moved } from \"./queue.ts\";\nvoid kept; void moved;\n");
+    const record = passRecord(["scripts/lock.ts", "scripts/user.ts"], (f) => readFileSync(join(dir, f)));
+    repo.write(LINT_PASS_FILE, JSON.stringify(record));
+    const guard = join(import.meta.dirname, "..", "scripts", "bash-guard.ts");
+    const check = (cmd: string) => spawnSync(process.execPath, [guard, "--check", cmd], { cwd: dir, encoding: "utf8", env: { ...process.env, [KEPT_RECORDS_ENV]: "off" } }).stdout;
+    expect(check("git commit -F scratch/m.txt -- scripts/lock.ts")).toMatch(/^refused: git commit by pathspec that drops exports .*scripts\/user\.ts imports moved from scripts\/lock\.ts/);
+    // The importer first, then the removal: each commit typechecks alone.
+    expect(check("git commit -F scratch/m.txt -- scripts/user.ts")).toBe("ok\n");
+    expect(check("git commit -F scratch/m.txt -- scripts/lock.ts scripts/user.ts")).toBe("ok\n");
+    expect(check("git commit --no-verify -F scratch/m.txt -- scripts/lock.ts")).toBe("ok\n");
   });
 
   // Round 48 (the round-46-structure report point 4): a foreground `zmdlogs decisions --all` waited in the lock's queue
@@ -410,6 +445,26 @@ describe("scripts/bash-guard.ts", () => {
     // --kept-from reads no kept record (measured.ts replaysLeft answers 0 for it), so these spawns read no cache.
     expect(hook("npm run -s efsim -- zmdlogs resources --all --operator Arcane --kept-from HEAD").status).toBe(0);
     expect(hook("npm run -s efsim -- zmdlogs decisions --all --kept-from HEAD > scratch/x.log").status).toBe(0);
+  });
+
+  // Round 71 (the round-70-unaided-views report point 3): the hook, main's guard, judged a worktree's new view option
+  // with main's CLI.
+  it("judges a view with the CLI of the checkout the command runs in, else its own", () => {
+    const own = join(import.meta.dirname, "..");
+    const dir = mkdtempSync(join(tmpdir(), "guard-view-root-"));
+    spawnSync("git", ["init", "-q"], { cwd: dir });
+    mkdirSync(join(dir, "packages/cli/src/commands"), { recursive: true });
+    mkdirSync(join(dir, "sub"));
+    expect(viewRoot(join(dir, "sub"))).toBe(own);
+    writeFileSync(join(dir, "packages/cli/src/viewlock.ts"), "");
+    writeFileSync(join(dir, "packages/cli/src/commands/zmdlogs.ts"), "");
+    expect(realpathSync(viewRoot(join(dir, "sub")))).toBe(realpathSync(dir));
+    expect(viewRoot(tmpdir())).toBe(own);
+    expect(viewRoot(own)).toBe(own);
+    // The fake checkout's empty CLI doesn't load: the hook falls back to its own and still judges.
+    const hook = spawnSync(process.execPath, [join(own, "scripts", "bash-guard.ts")], { input: JSON.stringify({ tool_name: "Bash", cwd: dir, tool_input: { command: "npm run -s efsim -- zmdlogs replay --all" } }), encoding: "utf8", env: { ...process.env, EFSIM_TEST_LOCK_HELD: "", EFSIM_NO_TEST_LOCK: "", [KEPT_RECORDS_ENV]: "off" } });
+    expect(hook.status).toBe(2);
+    expect(hook.stderr).toMatch(/a foreground zmdlogs replay that takes the test lock/);
   });
 
   // Round 64 (the round-63-laevatain-wulfgard report point 1): both answers of the kept-records question, from a stubbed

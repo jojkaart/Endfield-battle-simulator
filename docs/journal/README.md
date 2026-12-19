@@ -9,6 +9,9 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-19: Friction round 71 C: the unaided views and records, the teammate steps](2026-12-19-08-friction-round-71-c-the-unaided-views-and-records-the.md)
+- [2026-12-19: Round 71 D: the rules searches, the example checks and team-ab](2026-12-19-07-round-71-d-the-rules-searches-the-example-checks-and-team-ab.md)
+- [2026-12-19: Round 71 agent A: measure, identity, snapshots and premerge friction](2026-12-19-05-round-71-agent-a-measure-identity-snapshots-and-premerge.md)
+- [2026-12-19: Friction round 71 B: the guard, test reach, registries, merge](2026-12-19-04-friction-round-71-b-the-guard-test-reach-registries-merge.md)
 - [2026-12-19: The owner's Si, Mimino, Rossi and Endministrator team](2026-12-19-03-the-owner-s-si-mimino-rossi-and-endministrator-team.md)
 - [2026-12-19: Gilberta at the owner's P2 in the examples](2026-12-19-02-gilberta-at-the-owner-s-p2-in-the-examples.md)
 - [2026-12-19: Round 70: paperwork](2026-12-19-01-round-70-paperwork.md)

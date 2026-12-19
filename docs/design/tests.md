@@ -956,7 +956,9 @@ was sized only after reading measure.ts, the worker and entry.ts). How
 
 - **The pool** (scripts/measure.ts `pool`): one call runs a list of jobs
   on worker threads, all loading one tree's code with one set of readings
-  (`workerData: {tree, assume}`); each answer comes back to a callback as
+  (`workerData: {tree, assume}`); each answer comes back, with the job
+  its worker had in flight (one at a time, so one log may have jobs of
+  several kinds in one call; round 71), to a callback as
   it lands, the jobs largest first (tests/slow/pending-costs.json's
   costs). A run with a base, variants or a split calls `pool` once per
   side: two trees' code are never loaded in one worker.
@@ -973,6 +975,12 @@ was sized only after reading measure.ts, the worker and entry.ts). How
   its readings (a new pool, the same code); a variant with `--set` or a
   `--variant-patch` loads its own patched worktree
   (`scratch/at/measure-<commit>-set<n>-<pid>`, measure.ts `variantTree`).
+  So the worker and its job modules run against other commits'
+  `@efsim/engine` and `@efsim/logs` (round 71, the round-70-guard-registries
+  report point 3: a call to round 70's `readingProblem` broke measures of
+  older bases): a call to an engine or logs export added after the oldest
+  commit a measure may name feature-detects it and keeps the old path, as
+  the worker's `allAssumptions` and `readingProblem` checks do.
   So a job that needs two trees' code (the plain tree's replay, the
   variant's totals) is no job kind yet: it would need a worker that
   loads both trees' `@efsim/logs`, or two jobs and a step that joins

@@ -5,10 +5,10 @@
 // 69 B judged five combo-queue variants this way by hand: two text dumps of about 150 lines a side compared by eye.
 //
 // UnaidedAb is the one pairing of two sides' unaided runs (round 71, the backlog-after-round-70 point 3: round 70 had
-// built it twice, here and as measuredrecords.ts compareUnaided, and `--against <ref>` a third time in
+// built it twice, here and in measuredrecords.ts for measure, and `--against <ref>` a third time in
 // unaidedlocks.ts): the view's `--against…` (unaidedAbLines), its `--against <ref>` (unaidedlocks.ts
 // unaidedAgainstLines, with the lock holds beside) and measure's `--unaided` per --base, --variant and --split part
-// (unaidedComparisonLines, through measuredrecords.ts compareUnaided: measure's kept runs by file) all read it, so a
+// (unaidedComparisonLines on unaidedAb of measure's kept runs by file) all read it, so a
 // new column is one field here. Development fights only: the unaided run reads no hold-out.
 
 import type { GameData } from "@efsim/engine";

@@ -12,7 +12,8 @@ import { JOB_FORMATS, WORKER_FILES } from "../scripts/measure-format.ts";
 import { JOB_KIND_SPECS, JOB_KINDS } from "../scripts/measure-jobs/context.ts";
 import { unaidedJob } from "../scripts/measure-jobs/unaided.ts";
 import * as measuredRecords from "../packages/logs/src/measuredrecords.ts";
-import { costLine, decidedIn, decidedReachLine, enemyMatches, enemyReach, kitBaseEligible, kitReach, kitReachKeys, kitReachLine, kitReachOfFiles, lastMovedLogs, LONG_WAIT_MS, namedLogs, narrowerLines, readingReachLine, readVariantLines, readVariants, smallMeasure, teamReaches } from "../scripts/measure.ts";
+import { lastMovedLogs, LONG_WAIT_MS, narrowerLines, smallMeasure } from "../scripts/measure-queue.ts";
+import { costLine, decidedIn, decidedReachLine, enemyMatches, enemyReach, kitBaseEligible, kitReach, kitReachKeys, kitReachLine, kitReachOfFiles, namedLogs, readingReachLine, readVariantLines, readVariants, teamReaches } from "../scripts/measure.ts";
 
 const dirs: string[] = [];
 const temp = (tag: string) => {

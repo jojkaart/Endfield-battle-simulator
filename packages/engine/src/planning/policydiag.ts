@@ -6,8 +6,8 @@
 // the enemy's statuses) and how much of its damage, and of its ultimate's, they cover; damage shares. Plus the
 // distribution of sustained DPS over reaction-delay seeds and crits (policyDistribution).
 
-import { attrTotal, advance, apply, buttonSkill, createContext, init, isStaggered, kitSkill, maxEnergy, memoised, panelAt, simulate, SP, spAt, Attr, activeAt, reaches, EngineError, allActions, Z_95, FPS, type RotationAction, type TimelineScenario, type TimelineState, type GameData, type OperatorKit, type DamageMoments, type Predicate, landedHits } from "../core.ts";
-import { comboIcon, playRules, stepsOf, type PolicyFrameView, type PolicyPressView, type PolicyOptions, type PolicyRun, type RuleList } from "./policy.ts";
+import { attrTotal, advance, apply, buttonSkill, createContext, init, isStaggered, kitSkill, maxEnergy, memoised, panelAt, simulate, SP, spAt, Attr, activeAt, reaches, EngineError, allActions, Z_95, FPS, framesOf, type RotationAction, type TimelineScenario, type TimelineState, type GameData, type OperatorKit, type DamageMoments, type Predicate, landedHits } from "../core.ts";
+import { comboIcon, playRules, stepsOf, type PolicyFrameView, type PolicyPressView, type PolicyCue, type PolicyOptions, type PolicyRun, type RuleList } from "./policy.ts";
 
 /** Seconds an operator's ultimate was ready but not cast, by why. */
 export interface UltimateHeld {
@@ -419,13 +419,16 @@ export function policyDistribution(runs: readonly DamageMoments[]): SustainedDis
 /** What a rules run did that its list shouldn't make a player do, and whether `simulate` replays it. */
 export interface RuleRunChecks {
   /** Presses of a battle, combo or ultimate button that cast another skill than the button showed then, or than the step's `shows`. */
-  readonly wrongSkill: readonly { readonly frame: number; readonly operator: string; readonly skill: string; readonly shown: string | null; readonly shows?: string }[];
+  readonly wrongSkill: readonly { readonly frame: number; readonly operator: string; readonly skill: string; readonly shown: string | null; readonly shows?: string; readonly rule: number | null }[];
   /**
    * Presses of an operator's battle or combo button that ended a state its own ultimate gave it (a buff of its own from
    * the ultimate's cast) sooner than it would have ended without the press (Liino's End Stance in Cosmovoice: the class
-   * of the bug the owner found on the damage graph, 2026-11-16).
+   * of the bug the owner found on the damage graph, 2026-11-16). `rule`: the list's rule that pressed it (null: the
+   * opener or the filler); `ultimate`: the frame of the ultimate cast that gave the buff; `ends`: the frame the buff
+   * would have ended without the press (Infinity: until something ends it), what a guard on the rule waits out
+   * (guardEdits).
    */
-  readonly cutsOwnUltimate: readonly { readonly frame: number; readonly operator: string; readonly skill: string; readonly buff: string }[];
+  readonly cutsOwnUltimate: readonly { readonly frame: number; readonly operator: string; readonly skill: string; readonly buff: string; readonly rule: number | null; readonly ultimate: number; readonly ends: number }[];
   /** `simulate` of the recorded rotation lands the same hits (count and total) as the run. */
   readonly replays: boolean;
 }
@@ -455,7 +458,7 @@ export function checkRuleRun(data: GameData, scenario: Omit<TimelineScenario, "r
     if (step && (step.cast === "battle" || step.cast === "combo" || step.cast === "ultimate")) {
       const shown = buttonSkill(ctx, at > st.frame ? advance(ctx, st, at) : st, a.operator, step.cast, at);
       if (shown !== a.skill || kind !== step.cast || (step.shows !== undefined && labelOf(a.operator, a.skill) !== step.shows)) {
-        wrongSkill.push({ frame: at, operator: a.operator, skill: a.skill, shown, ...(step.shows !== undefined ? { shows: step.shows } : {}) });
+        wrongSkill.push({ frame: at, operator: a.operator, skill: a.skill, shown, ...(step.shows !== undefined ? { shows: step.shows } : {}), rule: run.presses[i]?.rule ?? null });
       }
     }
     st = apply(ctx, st, a);
@@ -490,10 +493,104 @@ export function checkRuleRun(data: GameData, scenario: Omit<TimelineScenario, "r
     const h = Math.min(scenario.durationFrames, at + CUT_HORIZON_FRAMES);
     const withPress = replayTo(apply(ctx, states[i] as TimelineState, a), i, h);
     const without = replayTo(states[i] as TimelineState, i, h);
-    const on = (s: TimelineState, id: string) => s.buffs.some((b) => b.id === id && b.owner === a.operator && b.cast === undefined && activeAt(b, h));
-    for (const id of new Set(own.map((b) => b.id))) if (on(without, id) && !on(withPress, id)) cutsOwnUltimate.push({ frame: at, operator: a.operator, skill: a.skill, buff: id });
+    const live = (s: TimelineState, id: string) => s.buffs.filter((b) => b.id === id && b.owner === a.operator && b.cast === undefined && activeAt(b, h));
+    for (const id of new Set(own.map((b) => b.id))) {
+      const kept = live(without, id);
+      if (kept.length === 0 || live(withPress, id).length > 0) continue;
+      cutsOwnUltimate.push({ frame: at, operator: a.operator, skill: a.skill, buff: id, rule: run.presses[i]?.rule ?? null, ultimate: ult.frame, ends: Math.max(...kept.map((b) => b.expiresAt)) });
+    }
   });
   return { wrongSkill, cutsOwnUltimate, replays };
+}
+
+/** Whether a run passes checkRuleRun: no wrong skill, no cut of an own ultimate's state, and `simulate` replays it. */
+export const checksPass = (c: RuleRunChecks): boolean => c.wrongSkill.length === 0 && c.cutsOwnUltimate.length === 0 && c.replays;
+
+/** The example checks' fight (tests/policy-checks.test.ts), in seconds. */
+export const EXAMPLE_CHECK_SECONDS = 120;
+/** The example checks' runs: the given start on seeds 1 and 2, the second start (the zero-energy companion) on seed 3. */
+export const EXAMPLE_CHECK_RUNS: readonly { readonly start: 0 | 1; readonly seed: number }[] = [
+  { start: 0, seed: 1 },
+  { start: 0, seed: 2 },
+  { start: 1, seed: 3 },
+];
+
+/** One run of the example checks: its start (0 the given one), seed, checks and whether every press was recorded. */
+export interface ExampleCheckRun {
+  readonly start: 0 | 1;
+  readonly seed: number;
+  readonly checks: RuleRunChecks;
+  /** The run's presses and rotation are one to one (PolicyRun.presses). */
+  readonly pressesMatch: boolean;
+}
+
+/**
+ * The checks every example list passes (tests/policy-checks.test.ts reads them here, round 71, the
+ * si-mimino-rossi-endmin-team report point 1: a guided search confirmed a list the test then refused): checkRuleRun on
+ * EXAMPLE_CHECK_RUNS, each a EXAMPLE_CHECK_SECONDS fight with the scenario's own crit mode. `second`: the second start
+ * (the zero-energy companion); without one its run plays the given start.
+ */
+export function exampleChecks(data: GameData, given: Omit<TimelineScenario, "rotation">, second: Omit<TimelineScenario, "rotation"> | undefined, list: RuleList): ExampleCheckRun[] {
+  return EXAMPLE_CHECK_RUNS.map(({ start, seed }) => {
+    const sc = start === 1 && second ? second : given;
+    const fight = { ...sc, durationFrames: framesOf(EXAMPLE_CHECK_SECONDS), rotation: [] };
+    const run = playRules(data, fight, list, { seed });
+    return { start, seed, checks: checkRuleRun(data, fight, run), pressesMatch: run.presses.length === run.rotation.length };
+  });
+}
+
+/** A check's problems in words, one a kind and rule ("Rossi's combo skill (rule 4) cut ult_crit_damage"), each with its count. */
+export function checkProblems(data: GameData, checks: readonly RuleRunChecks[]): { readonly text: string; readonly runs: number }[] {
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const kindOf = (op: string, skill: string) => data.kits.operators[op]?.skills.find((s) => s.skillId === skill)?.kind ?? skill;
+  const by = (r: number | null) => (r === null ? "the opener or filler" : `rule ${r + 1}`);
+  const counts = new Map<string, number>();
+  for (const c of checks) {
+    const seen = new Set<string>();
+    for (const w of c.wrongSkill) seen.add(`${name(w.operator)}'s ${kindOf(w.operator, w.skill)} button (${by(w.rule)}) cast ${w.skill}, not what it showed (${w.shown ?? "nothing"}${w.shows ? `; the step wants ${w.shows}` : ""})`);
+    const cuts = new Map<string, { operator: string; buffs: Set<string> }>();
+    for (const x of c.cutsOwnUltimate) {
+      const k = `${name(x.operator)}'s ${kindOf(x.operator, x.skill)} (${by(x.rule)})`;
+      const e = cuts.get(k) ?? { operator: x.operator, buffs: new Set<string>() };
+      e.buffs.add(x.buff);
+      cuts.set(k, e);
+    }
+    for (const [k, e] of cuts) seen.add(`${k} cut ${[...e.buffs].sort().join(", ")}, ${e.buffs.size === 1 ? "a state" : "states"} of ${name(e.operator)}'s own ultimate`);
+    if (!c.replays) seen.add("simulate doesn't replay the run to the same hits");
+    for (const k of seen) counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([text, runs]) => ({ text, runs }));
+}
+
+/**
+ * Guards for the rules whose presses cut their operator's own ultimate state (RuleRunChecks.cutsOwnUltimate): each such
+ * rule read only once that many seconds have passed since the operator's ultimate (`since`, rank 7), the longest the
+ * cut buffs would have lasted after it, rounded up, and that plus two. Each guard is one list (round 71, the
+ * si-mimino-rossi-endmin-team report point 1: the hand guard on Rossi's combo, `since: Rossi ultimate atLeast 7`, is
+ * what the guided search now tries for a candidate that fails the checks).
+ */
+export function guardEdits(list: RuleList, checks: readonly RuleRunChecks[]): { readonly list: RuleList; readonly rule: number; readonly operator: string; readonly seconds: number }[] {
+  const longest = new Map<string, { rule: number; operator: string; frames: number }>();
+  for (const c of checks)
+    for (const x of c.cutsOwnUltimate) {
+      if (x.rule === null || !Number.isFinite(x.ends)) continue;
+      const k = `${x.rule} ${x.operator}`;
+      const frames = x.ends - x.ultimate;
+      if ((longest.get(k)?.frames ?? -1) < frames) longest.set(k, { rule: x.rule, operator: x.operator, frames });
+    }
+  const out: { list: RuleList; rule: number; operator: string; seconds: number }[] = [];
+  for (const { rule, operator, frames } of longest.values()) {
+    const r = list.rules[rule];
+    if (!r) continue;
+    const base = Math.ceil(frames / FPS);
+    for (const seconds of [base, base + 2]) {
+      const since: PolicyCue = { since: { operator, cast: "ultimate", atLeast: seconds } };
+      const parts = "all" in r.when ? r.when.all.filter((c) => !("since" in c && c.since.operator === operator && c.since.cast === "ultimate")) : [r.when];
+      const rules = list.rules.map((x, i) => (i === rule ? { ...x, when: { all: [...parts, since] } } : x));
+      out.push({ list: { ...list, rules }, rule, operator, seconds });
+    }
+  }
+  return out;
 }
 
 /**
