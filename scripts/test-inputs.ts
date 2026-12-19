@@ -239,7 +239,10 @@ const FOLDERS = ["docs", "fixtures", "examples", "schemas", "scripts", "tools", 
 
 export interface Tree {
   readonly commit: string;
-  /** Path → blob id of every file under packages/, tests/, scripts/ and the top-level files. */
+  /**
+   * Path → blob id of every file under packages/, tests/, scripts/ and the top-level files. A blob id names one text
+   * (a made-up tree in a test too): ImportGraph's parses are shared by it (PARSED).
+   */
   readonly blobs: ReadonlyMap<string, string>;
   /** Top-level folder (and tests/snapshots) → tree id. */
   readonly folders: ReadonlyMap<string, string>;
@@ -316,6 +319,14 @@ interface ModuleInfo {
 }
 
 const pathLike = (s: string) => s.length > 0 && s.length < 200 && /^[\w.\-/${}@]+$/.test(s);
+
+/**
+ * A module's parse by path and blob id, shared by every ImportGraph of the process (round 72, the
+ * round-71-guard-registries report point 2: logReach builds a graph per tree, and tests/test-inputs.test.ts's reach
+ * test parsed the whole closure twelve times, ~24 s alone and past its 60 s limit under load). A Tree's blob id names
+ * one text (Tree.blobs), so a parse is the same in every tree holding that blob; never mutated after parseModule.
+ */
+const PARSED = new Map<string, ModuleInfo>();
 
 function parseModule(path: string, text: string): ModuleInfo {
   const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
@@ -440,7 +451,11 @@ export class ImportGraph {
   info(path: string): ModuleInfo {
     let m = this.mods.get(path);
     if (!m) {
-      m = parseModule(path, this.tree.text(path));
+      // Shared by every graph whose tree has this file at this blob (PARSED, round 72).
+      const blob = this.tree.blobs.get(path);
+      const key = blob === undefined ? undefined : `${path}\0${blob}`;
+      m = (key === undefined ? undefined : PARSED.get(key)) ?? parseModule(path, this.tree.text(path));
+      if (key !== undefined) PARSED.set(key, m);
       this.mods.set(path, m);
     }
     return m;
@@ -1126,9 +1141,20 @@ export function keyReach(base: Tree, now: Tree, ka: readonly InputKey[], kb: rea
  * keptPending).
  */
 export function logReach(base: Tree, now: Tree): { readonly same: boolean; readonly reasons: readonly string[]; readonly key: string } {
-  const [a, b] = [logCheckKey(base), logCheckKey(now)];
+  const [a, b] = [keptLogCheckKey(base), keptLogCheckKey(now)];
   if (a.key === b.key) return { same: true, reasons: [], key: b.key };
   return { same: false, reasons: keyReach(base, now, a.keys, b.keys, { sharedOut: notReadByLogCheck, idOf: [codeIds(base), codeIds(now)] }).reasons, key: b.key };
+}
+
+/** logCheckKey of a Tree object, kept for the process (a Tree never changes): logReach's base, compared with several trees. */
+const LOG_CHECK_KEYS = new WeakMap<Tree, ReturnType<typeof logCheckKey>>();
+function keptLogCheckKey(tree: Tree): ReturnType<typeof logCheckKey> {
+  let k = LOG_CHECK_KEYS.get(tree);
+  if (!k) {
+    k = logCheckKey(tree);
+    LOG_CHECK_KEYS.set(tree, k);
+  }
+  return k;
 }
 
 /**
