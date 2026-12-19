@@ -23,8 +23,15 @@
 // the logs' a median 1.3 s later ranged, 2.7 s melee, 4.8 s at the opening). The defaults since (reach: melee 3.5 s,
 // ranged and far 2 s, 4 s more at the opening; pause 6 s): docs/design/assumptions.md "teammate-start".
 //
-// Usage: node scripts/probes/teammates/teammate-steps.ts [ids…] [--assume <id>=<r>]… [--against <id>=<r>[,…]]… [--fights] [--log-timing] [--json] [--rows <file.jsonl>]
-//        node scripts/probes/teammates/teammate-steps.ts --from <file.jsonl> [--fights] [--log-timing]
+// Usage: node scripts/probes/teammates/teammate-steps.ts [ids…] [--assume <id>=<r>]… [--against <id>=<r>[,…]]… [--fights] [--log-timing] [--json] [--rows <file.jsonl>] [--compare <before.jsonl>]
+//        node scripts/probes/teammates/teammate-steps.ts --from <file.jsonl> [--fights] [--log-timing] [--compare <before.jsonl>]
+//
+// --compare <before.jsonl>: another code's (or reading's) rows file against this run's (or --from's) first reading,
+// the change a teammate-model or pre-fight change made: per operator its free seconds and the model's steps before →
+// after (the log's beside), then each fight and operator whose model steps or free frames moved, and the fights only
+// one side has (round 71, the round-70-unaided-variants report point 5: two runs' --rows files had been joined by a
+// scratch script). Both sides' rows: `--rows` at each code (`with-lock --at <ref>`), then `--from <after> --compare
+// <before>` in seconds.
 //
 // --rows <file.jsonl>: each fight's and reading's whole run (its TeammateStepsRun, step lists included), one line
 // each, written as the replays go; --from <file.jsonl> prints the same tables from such a file with no replay
@@ -57,6 +64,8 @@ export interface StepsArgs {
   readonly rows?: string;
   /** --from: a rows file the tables are printed from, nothing replayed. */
   readonly from?: string;
+  /** --compare: a rows file whose first reading is the "before" side against this run's first reading. */
+  readonly compare?: string;
 }
 
 export function parseArgs(argv: readonly string[]): StepsArgs {
@@ -68,16 +77,18 @@ export function parseArgs(argv: readonly string[]): StepsArgs {
   let json = false;
   let rows: string | undefined;
   let from: string | undefined;
+  let compare: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
     if (a === "--fights") fights = true;
     else if (a === "--log-timing") logTiming = true;
     else if (a === "--json") json = true;
-    else if (a === "--rows" || a === "--from") {
+    else if (a === "--rows" || a === "--from" || a === "--compare") {
       const v = argv[++i];
       if (!v || v.startsWith("--")) throw new Error(`${a} takes a file`);
       if (a === "--rows") rows = v;
-      else from = v;
+      else if (a === "--from") from = v;
+      else compare = v;
     }
     else if (a === "--assume" || a === "--against") {
       const v = argv[++i];
@@ -90,7 +101,67 @@ export function parseArgs(argv: readonly string[]): StepsArgs {
     else ids.push(a);
   }
   if (from !== undefined && (ids.length || Object.keys(assume).length || against.length || json || rows !== undefined)) throw new Error("--from prints a rows file's tables: no fixtures, readings, --json or --rows with it (its readings and fights are the file's)");
-  return { ids, assume, against, fights, logTiming, json, ...(rows !== undefined ? { rows } : {}), ...(from !== undefined ? { from } : {}) };
+  if (compare !== undefined && json) throw new Error("--compare prints a table: not with --json");
+  return { ids, assume, against, fights, logTiming, json, ...(rows !== undefined ? { rows } : {}), ...(from !== undefined ? { from } : {}), ...(compare !== undefined ? { compare } : {}) };
+}
+
+/** One fight and operator whose model steps or free frames moved between two runs (--compare). */
+export interface StepsMove {
+  readonly log: string;
+  readonly operator: string;
+  readonly free: readonly [number, number];
+  readonly model: readonly [number, number];
+  /** The log's steps in its free stretches, each side (they move only with the free time). */
+  readonly logged: readonly [number, number];
+}
+
+/** The fights and operators whose model steps or free frames differ between two runs of the same fights, in fight order. */
+export function movedRows(before: readonly TeammateStepsRun[], after: readonly TeammateStepsRun[]): StepsMove[] {
+  const old = new Map(before.map((r) => [r.log, r]));
+  const out: StepsMove[] = [];
+  for (const run of after) {
+    const b = old.get(run.log);
+    if (!b) continue;
+    for (const row of run.rows) {
+      const was = b.rows.find((x) => x.operator === row.operator);
+      if (!was) continue;
+      if (was.freeFrames === row.freeFrames && was.model.steps === row.model.steps) continue;
+      out.push({ log: run.log, operator: row.operator, free: [was.freeFrames, row.freeFrames], model: [was.model.steps, row.model.steps], logged: [was.log.steps, row.log.steps] });
+    }
+  }
+  return out;
+}
+
+/** --compare's lines: per operator (and all) before → after over the fights both runs have, the moved rows, the fights only one has. */
+export function compareLines(data: GameData, labels: readonly [string, string], before: readonly TeammateStepsRun[], after: readonly TeammateStepsRun[]): string[] {
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const both = new Set(before.map((r) => r.log).filter((l) => after.some((r) => r.log === l)));
+  const [b, a] = [before.filter((r) => both.has(r.log)), after.filter((r) => both.has(r.log))];
+  const [tb, ta] = [b, a].map((runs) => tallyTeammates(runs, (row) => name(row.operator))) as [Map<string, TeammateTally>, Map<string, TeammateTally>];
+  const [allB, allA] = [b, a].map((runs) => tallyTeammates(runs, () => "all").get("all")) as [TeammateTally | undefined, TeammateTally | undefined];
+  const sec = (f: number) => (f / 30).toFixed(0);
+  const line = (k: string, x: TeammateTally | undefined, y: TeammateTally | undefined) =>
+    `  ${k.padEnd(22)} free ${sec(x?.freeFrames ?? 0).padStart(5)} → ${sec(y?.freeFrames ?? 0).padStart(5)} s  model ${String(x?.model.steps ?? 0).padStart(5)} → ${String(y?.model.steps ?? 0).padStart(5)} steps (${shareWords(x?.model.steps ?? 0, x?.log.steps ?? 0)} → ${shareWords(y?.model.steps ?? 0, y?.log.steps ?? 0)} of the log's ${y?.log.steps ?? 0})`;
+  const keys = [...new Set([...tb.keys(), ...ta.keys()])].sort((p, q) => (ta.get(q)?.freeFrames ?? 0) - (ta.get(p)?.freeFrames ?? 0));
+  const moved = movedRows(b, a);
+  const only = (xs: readonly TeammateStepsRun[]) => xs.filter((r) => !both.has(r.log)).map((r) => r.log);
+  return [
+    `Before → after: ${labels[0]} → ${labels[1]}, the ${both.size} fight(s) both runs have`,
+    "by operator:",
+    ...keys.map((k) => line(k, tb.get(k), ta.get(k))),
+    line("all", allB, allA),
+    `Moved (model steps or free frames): ${moved.length} fight-operator(s) in ${new Set(moved.map((m) => m.log)).size} fight(s)${moved.length ? ":" : ""}`,
+    ...moved.map((m) => `  ${m.log} ${name(m.operator).padEnd(20)} free ${sec(m.free[0])} → ${sec(m.free[1])} s  model ${m.model[0]} → ${m.model[1]} steps  log ${m.logged[0]}${m.logged[1] !== m.logged[0] ? ` → ${m.logged[1]}` : ""}`),
+    ...(only(before).length ? [`Only before: ${only(before).join(" ")}`] : []),
+    ...(only(after).length ? [`Only after: ${only(after).join(" ")}`] : []),
+  ];
+}
+
+/** --compare: the before file's first reading against these runs (the first reading's). */
+function compareReport(data: GameData, file: string, label: string, after: readonly TeammateStepsRun[]): string {
+  const { readings, runs } = readRows(readFileSync(file, "utf8"));
+  if (!readings.length) throw new Error(`${file}: no rows`);
+  return compareLines(data, [`${file} (${readings[0]})`, label], runs[0] ?? [], after).join("\n");
 }
 
 /** One line of a rows file (--rows): a reading's label and one fight's whole run. */
@@ -206,6 +277,7 @@ function fromRows(data: GameData, args: StepsArgs, file: string): number {
   if (args.fights) for (const [i, run] of (runs[0] ?? []).entries()) process.stdout.write(`${run.log}:\n${report(data, readings, runs.map((r) => (r[i] ? [r[i] as TeammateStepsRun] : [])))}\n`);
   process.stdout.write(`${report(data, readings, runs)}\n`);
   if (args.logTiming) process.stdout.write(`${timingReport(data, runs[0] ?? [])}\n`);
+  if (args.compare !== undefined) process.stdout.write(`${compareReport(data, args.compare, `${file} (${readings[0]})`, runs[0] ?? [])}\n`);
   return 0;
 }
 
@@ -237,6 +309,7 @@ function main(argv: readonly string[]): number {
   }
   if (!args.json) process.stdout.write(`${report(data, readings.map((r) => r.label), runs)}\n`);
   if (args.logTiming && !args.json) process.stdout.write(`${timingReport(data, runs[0] ?? [])}\n`);
+  if (args.compare !== undefined) process.stdout.write(`${compareReport(data, args.compare, `this run (${readings[0]?.label ?? "?"})`, runs[0] ?? [])}\n`);
   return 0;
 }
 
