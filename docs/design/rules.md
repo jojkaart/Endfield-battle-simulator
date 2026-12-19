@@ -1187,7 +1187,11 @@ Artful Intent in the world, the owner: "easiest to determine from the
 inksoul", an easier cue bought with Initial Stroke's SP; the profile
 classes her buff cues as the gauge's either way, so a list pressing
 Initial Stroke isn't rewarded for it, and the tactical help of the Inksoul
-against a moving enemy isn't either: no enemy moves); the opener (planned,
+against a moving enemy isn't either: no enemy moves, so a delayed effect
+always lands; the owner, 2026-12-19: the Inksoul "can help ensure they
+hit too", Gilberta's battle skill "feels unreliable as enemies that are
+not affected by the crowd control feature, often move out of its range
+before it applies the infliction"); the opener (planned,
 no delay, as before); the `shows` filter of a press (the button the
 player presses is in view: no delay).
 
