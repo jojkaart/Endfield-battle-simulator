@@ -31,17 +31,17 @@
   ]
  },
  "antal-focus.scenario.json": {
-  "total": 788272.295,
+  "total": 805451.705,
   "hits": 160,
   "casts": 89,
   "perOperator": {
-   "chr_0023_antal": 54362.021,
-   "chr_0013_aglina": 84475.448,
-   "chr_0016_laevat": 649434.826
+   "chr_0023_antal": 55519.222,
+   "chr_0013_aglina": 85068.669,
+   "chr_0016_laevat": 664863.814
   },
-  "digest": "26501710d5bf",
+  "digest": "ad68be9c0a07",
   "windows": [
-   "11f0596e81b7",
+   "ad22d5989dbc",
    "7e83fe3397e1",
    "d3f2ad3783fb",
    "b1dae6c24aaa",
@@ -105,17 +105,17 @@
   ]
  },
  "camille-gilberta.scenario.json": {
-  "total": 239159.884,
+  "total": 244817.212,
   "hits": 61,
   "casts": 15,
   "perOperator": {
-   "chr_0033_camille": 175192.696,
-   "chr_0013_aglina": 63967.189
+   "chr_0033_camille": 180438.118,
+   "chr_0013_aglina": 64379.095
   },
-  "digest": "0f17ec929196",
+  "digest": "7a04d479cda1",
   "windows": [
-   "fe131c0c975e",
-   "2a5e42adcc78"
+   "47e0e869ab40",
+   "726fc10e1d3c"
   ]
  },
  "catcher-counter.scenario.json": {
@@ -160,17 +160,17 @@
   ]
  },
  "endministrator-crystals.scenario.json": {
-  "total": 323690.431,
+  "total": 325594.932,
   "hits": 66,
   "casts": 36,
   "perOperator": {
    "chr_0003_endminf": 107970.323,
-   "chr_0021_whiten": 146382.762,
-   "chr_0013_aglina": 69337.346
+   "chr_0021_whiten": 147605.059,
+   "chr_0013_aglina": 70019.55
   },
-  "digest": "0dd4c326f253",
+  "digest": "e3f4ef9b1517",
   "windows": [
-   "11802a40cdef",
+   "0cdf24f38a37",
    "2541b7616fcc",
    "aa6ae6171cbf"
   ]
@@ -246,16 +246,16 @@
   ]
  },
  "gilberta-gravity-field.scenario.json": {
-  "total": 456809.423,
+  "total": 470714.634,
   "hits": 57,
   "casts": 27,
   "perOperator": {
-   "chr_0013_aglina": 58875.394,
-   "chr_0016_laevat": 397934.03
+   "chr_0013_aglina": 59675.771,
+   "chr_0016_laevat": 411038.863
   },
-  "digest": "b51ac1dbfddd",
+  "digest": "305658b54140",
   "windows": [
-   "c14bd74d61f7",
+   "426fd16d7d96",
    "58ed44c0db81"
   ]
  },
@@ -450,18 +450,18 @@
   ]
  },
  "si-laevatain-liino-gilberta.scenario.json": {
-  "total": 2526561.94,
+  "total": 2581190.342,
   "hits": 148,
   "casts": 53,
   "perOperator": {
-   "chr_0036_jsspsi": 610349.721,
-   "chr_0016_laevat": 1652193.979,
-   "chr_0035_liino": 158292.324,
-   "chr_0013_aglina": 105725.917
+   "chr_0036_jsspsi": 631716.885,
+   "chr_0016_laevat": 1678823.86,
+   "chr_0035_liino": 163651.314,
+   "chr_0013_aglina": 106998.284
   },
-  "digest": "de21416a36c6",
+  "digest": "d6a2cf2eaa6e",
   "windows": [
-   "e6aacae909a0",
+   "356b4101fd39",
    "248556550332",
    "b2e84b3b23fc"
   ]
