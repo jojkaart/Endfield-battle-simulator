@@ -297,6 +297,8 @@ export function treeAt(ref: string, cwd = ROOT): Tree {
 interface ModuleInfo {
   /** Names declared here (exported or not). */
   readonly declared: Set<string>;
+  /** The declared names an `export` keyword exports (`export const x`, `export default function f`: f and default). */
+  readonly exportedDecl: Set<string>;
   /** Exported name → local name (export { a as b }, export default x). */
   readonly exportedLocal: Map<string, string>;
   /** Local import binding → the module it comes from and the name there ("*": the whole module). */
@@ -317,7 +319,7 @@ const pathLike = (s: string) => s.length > 0 && s.length < 200 && /^[\w.\-/${}@]
 
 function parseModule(path: string, text: string): ModuleInfo {
   const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
-  const info: ModuleInfo = { declared: new Set(), exportedLocal: new Map(), bindings: new Map(), reexports: new Map(), stars: [], needs: [], literals: [], templates: [] };
+  const info: ModuleInfo = { declared: new Set(), exportedDecl: new Set(), exportedLocal: new Map(), bindings: new Map(), reexports: new Map(), stars: [], needs: [], literals: [], templates: [] };
   const exported = (n: ts.Node) => ts.canHaveModifiers(n) && (ts.getModifiers(n) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
   const isDefault = (n: ts.Node) => ts.canHaveModifiers(n) && (ts.getModifiers(n) ?? []).some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
   for (const s of sf.statements) {
@@ -362,7 +364,10 @@ function parseModule(path: string, text: string): ModuleInfo {
       }
     } else if (ts.isExportAssignment(s)) {
       if (ts.isIdentifier(s.expression)) info.exportedLocal.set("default", s.expression.text);
-      else info.declared.add("default");
+      else {
+        info.declared.add("default");
+        info.exportedDecl.add("default");
+      }
     } else {
       const names: string[] = [];
       if ((ts.isFunctionDeclaration(s) || ts.isClassDeclaration(s) || ts.isEnumDeclaration(s)) && s.name) names.push(s.name.text);
@@ -374,8 +379,11 @@ function parseModule(path: string, text: string): ModuleInfo {
         for (const d of s.declarationList.declarations) walk(d.name);
       } else if (ts.isModuleDeclaration(s) && ts.isIdentifier(s.name)) names.push(s.name.text);
       for (const n of names) info.declared.add(n);
-      if (isDefault(s)) info.declared.add("default");
-      void exported;
+      if (exported(s)) for (const n of names) info.exportedDecl.add(n);
+      if (isDefault(s)) {
+        info.declared.add("default");
+        info.exportedDecl.add("default");
+      }
     }
   }
   const visit = (n: ts.Node): void => {
@@ -462,7 +470,9 @@ export class ImportGraph {
     const b = m.bindings.get(local);
     const follow = (to: string | undefined, there: string) => (to ? (there === "*" ? [to] : (this.find(to, there, seen) ?? [to])) : []);
     if (b && !m.declared.has(local) && m.exportedLocal.has(name)) return follow(this.resolve(file, b.from), b.name);
-    if (m.declared.has(local)) return [file];
+    // Exported only (round 71, the round-70-unaided-variants report point 2: a `const ELEMENTS` of planning/policy.ts,
+    // not exported, answered @efsim/engine's star for logs' import of `ELEMENTS`, and planning/ reached the log check).
+    if (m.declared.has(local) && (m.exportedLocal.has(name) || m.exportedDecl.has(name))) return [file];
     const re = m.reexports.get(name);
     if (re) return follow(this.resolve(file, re.from), re.name);
     let found: string[] | null = null;

@@ -3,7 +3,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, journalNote, logReachLine, namesTests, ownTest, recordedFiles, typecheckTargets } from "../scripts/lint-changed.ts";
+import { budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, journalNote, logReachLine, namesTests, ownTest, planningReach, recordedFiles, typecheckTargets } from "../scripts/lint-changed.ts";
 import { missingJournal } from "../scripts/premerge.ts";
 import { namedTestsOf, textAt } from "../scripts/test-inputs.ts";
 import { importersOf, typeErrors } from "../scripts/typecheck-scratch.ts";
@@ -39,6 +39,12 @@ describe("lint:changed's log reach line", () => {
     expect(logReachLine({ same: true, reasons: [] }, "72f476854a")).toBeUndefined();
     const reasons = ["closure a.ts", "closure b.ts", "closure c.ts", "closure d.ts", "shared e.json"];
     expect(logReachLine({ same: false, reasons }, "72f476854a")).toBe("lint:changed: this branch reaches the pending logs' check (closure a.ts, closure b.ts, closure c.ts, closure d.ts, … 1 more): snapshots:update runs its pending step and premerge the logs suite (node scripts/test-inputs.ts --log-reach --since 72f476854; a comment alone reaches nothing)");
+  });
+
+  // Round 71 (the round-70-unaided-variants report point 2): a planning/ file in the reach is a FAIL of its own.
+  it("names the planning/ files a reach lists, which the log check never imports", () => {
+    expect(planningReach(["closure packages/engine/src/planning/policy.ts", "closure packages/engine/src/timeline/drivers.ts", "shared packages/engine/src/planning/x.json"])).toEqual(["packages/engine/src/planning/policy.ts"]);
+    expect(planningReach(["closure packages/logs/src/stage.ts"])).toEqual([]);
   });
 });
 

@@ -53,6 +53,20 @@ describe("test-inputs: the closure", () => {
     expect(c.has("packages/x/src/index.ts")).toBe(false);
   });
 
+  // Round 71 (the round-70-unaided-variants report point 2): planning/policy.ts's own `const ELEMENTS` answered a star
+  // for the exported one, and the log check's reach named planning/.
+  it("follows a name through a barrel's stars to the module that exports it, never one that only declares it", () => {
+    const t = tree({
+      "packages/x/src/index.ts": 'export * from "./local.ts";\nexport * from "./elements.ts";\nexport * from "./listed.ts";\n',
+      "packages/x/src/local.ts": "const ELEMENTS = [1];\nexport function own() { return ELEMENTS; }\n",
+      "packages/x/src/elements.ts": "export const ELEMENTS = [2];\n",
+      "packages/x/src/listed.ts": "const LISTED = 3;\nexport { LISTED };\n",
+      "tests/one.test.ts": 'import { ELEMENTS, LISTED } from "../packages/x/src/index.ts";\n',
+    });
+    const c = new ImportGraph(t).closure("tests/one.test.ts");
+    expect([...c].filter((f) => f.startsWith("packages/")).sort()).toEqual(["packages/x/src/elements.ts", "packages/x/src/listed.ts"]);
+  });
+
   it("takes a whole barrel for a namespace import, and a renamed re-export to its file", () => {
     const t = tree({ ...LIB, "tests/ns.test.ts": 'import * as all from "../packages/x/src/index.ts";\n', "tests/re.test.ts": 'import { renamed } from "../packages/x/src/index.ts";\n' });
     const g = new ImportGraph(t);

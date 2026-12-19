@@ -46,6 +46,7 @@
 // (runstate.ts sameNewTests). Round 70 (the round-69-census report points 4 and 5): an engine timing change
 // (timeline/, assumptions.ts) plays the examples as a kit file does (examplesDue), and the pass record also covers a
 // TypeScript file restored to the merge base's text (recordedFiles), so the guard lets a revert's commit through.
+// Round 71 (the round-70-unaided-variants report point 2): a reach naming a planning/ file fails (planningReach).
 //
 // Usage: npm run lint:changed [-- <base-ref>] [--named-budget <s>]   (exit code: ESLint's, else the registry tests'; 0
 //                                                  when nothing changed; the last line EFSIM-DONE lint-changed
@@ -195,6 +196,16 @@ export function logReachLine(r: { readonly same: boolean; readonly reasons: read
   return `lint:changed: this branch reaches the pending logs' check (${shown}${r.reasons.length > 4 ? `, … ${r.reasons.length - 4} more` : ""}): snapshots:update runs its pending step and premerge the logs suite (node scripts/test-inputs.ts --log-reach --since ${since.slice(0, 9)}; a comment alone reaches nothing)`;
 }
 
+/**
+ * The planning/ files a log reach names (round 71, the round-70-unaided-variants report point 2: a logs module's
+ * import of `ELEMENTS` from @efsim/engine reached planning/policy.ts through a name it only declared, and
+ * tests/test-inputs.test.ts "finds no reach for a change to planning/" failed in smoke, an hour into the lock's queue):
+ * the planning/ files among `reasons` (logReach's), each a FAIL of its own, since the log check never imports planning/.
+ */
+export function planningReach(reasons: readonly string[]): string[] {
+  return reasons.map((r) => /^closure (packages\/engine\/src\/planning\/\S+)$/.exec(r)?.[1]).filter((f): f is string => f !== undefined);
+}
+
 /** Whether a changed file is a test file tests/test-inputs.test.ts's registry check reads (tests/**\/*.test.ts). */
 export const isTestFile = (f: string) => /^tests\/.*\.test\.ts$/.test(f);
 
@@ -271,8 +282,11 @@ async function main(argv: string[]): Promise<number> {
   if (changed.length) {
     const since = git("merge-base", base, "HEAD").trim();
     try {
-      const line = logReachLine(logReach(treeAt(since), treeWithDisk(treeAt("HEAD"))), since);
+      const reach = logReach(treeAt(since), treeWithDisk(treeAt("HEAD")));
+      const line = logReachLine(reach, since);
       if (line) process.stdout.write(`${line}\n`);
+      const planning = planningReach(reach.reasons);
+      if (planning.length) failed.push({ step: `the pending logs' check's reach names ${planning.join(", ")}`, detail: "the log check never imports planning/: a name followed to the wrong module (node scripts/test-inputs.ts --chain tests/slow/logs-pending-1.test.ts <file>); tests/test-inputs.test.ts would fail" });
     } catch (e) {
       process.stdout.write(`lint:changed: the pending logs' check's reach not read (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
     }
