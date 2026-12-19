@@ -2,6 +2,8 @@
 // logClockHolds (its pauses, the placed hidden holds, the break holds placed before their ms), which the log replay's
 // steps (replayrun.ts replayOnce) and the unaided run (unaided.ts unaidedHolds) both read. Round 67 had found 2ca3's
 // "world hold the simulation lacks" to be its fixture pause, which the unaided run, building its own steps, never read.
+// Its source scan registers here (round 70, the round-68-unaided report point 8; registry-checks.ts headerScans):
+// scans: packages/engine/src/, packages/logs/src/, packages/data/src/, packages/cli/src/
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

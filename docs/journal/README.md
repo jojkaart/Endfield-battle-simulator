@@ -9,6 +9,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-18: Round 70 agent C: measure, kept records, the tie probe](2026-12-18-05-round-70-agent-c-measure-kept-records-the-tie-probe.md)
+- [2026-12-18: Round 70 E: guard, lint-changed, registries, readings, kit tools](2026-12-18-02-round-70-e-guard-lint-changed-registries-readings-kit-tools.md)
 - [2026-12-18: Round 70 F: friction.ts paperwork, test renumbering at the merge, lead-files sub-records](2026-12-18-01-round-70-f-friction-ts-paperwork-test-renumbering-at-the.md)
 - [2026-12-09: Round 70 agent D: tests' reach, runstate, the lock](2026-12-09-14-round-70-agent-d-tests-reach-runstate-the-lock.md)
 - [2026-12-09: Round 69 agent B: the owner's team's chains (Kay, Arcane, Liino)](2026-12-09-12-round-69-agent-b-the-owner-s-team-s-chains-kay-arcane-liino.md)

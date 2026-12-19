@@ -33,9 +33,16 @@ if (under) {
   // Older commits' replays take no readings: refuse rather than measure the defaults under another name.
   if (typeof engine.allAssumptions !== "function") throw new Error("--assume: this commit's engine has no assumption registry (packages/engine/src/assumptions.ts)");
   const known = engine.allAssumptions(data) as { id: string; readings: Record<string, string> }[];
-  // A tree before round 68 has no isReading (EngineAssumption.numeric): its readings are the named ones.
-  const isReading = typeof engine.isReading === "function" ? (engine.isReading as (a: unknown, r: string) => boolean) : (a: { readings: Record<string, string> }, r: string) => r in a.readings;
-  for (const [id, r] of Object.entries(under.assume)) if (!known.some((a) => a.id === id && isReading(a, r))) throw new Error(`--assume ${id}=${r}: no such reading (${known.map((a) => a.id).join(", ")})`);
+  // The engine's one check (readingProblem, round 70, the round-68-engine report point 2); a tree before it checks
+  // the named readings alone (before round 68 there were no free values, EngineAssumption.numeric).
+  const problem =
+    typeof engine.readingProblem === "function"
+      ? (engine.readingProblem as (k: unknown, id: string, r: string) => string | null).bind(undefined, known)
+      : (id: string, r: string) => (known.some((a) => a.id === id && (typeof engine.isReading === "function" ? (engine.isReading as (a: unknown, r: string) => boolean)(a, r) : r in a.readings)) ? null : `no such reading (${known.map((a) => a.id).join(", ")})`);
+  for (const [id, r] of Object.entries(under.assume)) {
+    const why = problem(id, r);
+    if (why) throw new Error(`--assume ${id}=${r}: ${why}`);
+  }
 }
 const ctx: JobContext = { tree, logs, engine, dataPkg, data, under };
 const entry = entryJobs(ctx);

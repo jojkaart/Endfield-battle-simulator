@@ -3,7 +3,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { budgetedTests, changedKitIds, closingLines, eslintSummary, journalNote, logReachLine, namesTests, ownTest, typecheckTargets } from "../scripts/lint-changed.ts";
+import { budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, journalNote, logReachLine, namesTests, ownTest, recordedFiles, typecheckTargets } from "../scripts/lint-changed.ts";
 import { missingJournal } from "../scripts/premerge.ts";
 import { namedTestsOf, textAt } from "../scripts/test-inputs.ts";
 import { importersOf, typeErrors } from "../scripts/typecheck-scratch.ts";
@@ -14,6 +14,22 @@ const ROOT = resolve(import.meta.dirname, "..");
 describe("lint:changed's kit chooses", () => {
   it("reads the ids of the changed operator and equipment kit files", () => {
     expect(changedKitIds(["packages/data/kits/operators/chr_0035_liino.json", "packages/data/kits/equipment/suit_agi01.json", "packages/data/kits/README.md", "packages/data/kits/operators/chr_9999_gone.json", "scripts/x.ts"])).toEqual(["chr_0035_liino", "suit_agi01"]);
+  });
+});
+
+// Round 70 (the round-69-census report points 4 and 5): the examples for an engine timing change; a restored file's
+// pass record.
+describe("lint:changed's examples and pass record", () => {
+  it("plays the examples for a kit file or the engine's timing rules, and says which", () => {
+    expect(examplesDue(["scripts/x.ts", "packages/engine/src/damage.ts", "packages/data/kits/README.md"])).toBeUndefined();
+    expect(examplesDue(["packages/data/kits/operators/chr_0035_liino.json"])).toBe("kit files");
+    expect(examplesDue(["packages/engine/src/timeline/teammates.ts", "packages/engine/src/assumptions.ts"])).toBe("the engine's timing rules (packages/engine/src/timeline/teammates.ts, packages/engine/src/assumptions.ts)");
+    expect(examplesDue(["packages/data/kits/equipment/suit_agi01.json", "packages/engine/src/timeline/a.ts", "packages/engine/src/timeline/b.ts", "packages/engine/src/timeline/c.ts", "packages/engine/src/timeline/d.ts"])).toBe("kit files and the engine's timing rules (packages/engine/src/timeline/a.ts, packages/engine/src/timeline/b.ts, packages/engine/src/timeline/c.ts, … 1 more)");
+  });
+
+  it("records the checked files and a TypeScript file restored to the merge base's text", () => {
+    const atBase = (f: string) => f === "packages/engine/src/timeline/teammates.ts";
+    expect(recordedFiles(["scripts/a.ts"], ["scripts/a.ts", "packages/engine/src/timeline/teammates.ts", "packages/engine/src/timeline/other.ts", "docs/x.md"], atBase)).toEqual(["packages/engine/src/timeline/teammates.ts", "scripts/a.ts"]);
   });
 });
 

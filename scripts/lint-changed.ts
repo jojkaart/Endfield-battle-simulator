@@ -43,7 +43,9 @@
 // line when the branch, its uncommitted changes included, reaches the pending logs' check (test-inputs.ts logReach
 // over treeWithDisk; a .ts file by its code without comments, so a comment alone reaches nothing). Round 70 (the
 // round-68-unaided report point 3): a note per test file the branch adds that another live worktree's branch adds too
-// (runstate.ts sameNewTests).
+// (runstate.ts sameNewTests). Round 70 (the round-69-census report points 4 and 5): an engine timing change
+// (timeline/, assumptions.ts) plays the examples as a kit file does (examplesDue), and the pass record also covers a
+// TypeScript file restored to the merge base's text (recordedFiles), so the guard lets a revert's commit through.
 //
 // Usage: npm run lint:changed [-- <base-ref>] [--named-budget <s>]   (exit code: ESLint's, else the registry tests'; 0
 //                                                  when nothing changed; the last line EFSIM-DONE lint-changed
@@ -126,6 +128,30 @@ export function rollingChooses(changed: readonly string[]): string[] {
     }
   }
   return out.length || decided ? [...out, ...(decided ? [`lint:changed: ${decided} choose(s) of the changed kits the log decides (efsim kit <id> --chooses)`] : [])] : [];
+}
+
+/**
+ * What among the changed files plays the examples (`node scripts/smoke.ts --examples`, seconds), in words, or
+ * undefined: a kit file (round 54, the round-53-combo-windows report point 1), or the engine's timing rules,
+ * packages/engine/src/timeline/ and assumptions.ts (round 70, the round-69-census report point 4: a teammate chain rule
+ * moved two examples and a kit test, and only smoke, after a 20 min measure, said so).
+ */
+export function examplesDue(changed: readonly string[]): string | undefined {
+  const kits = changed.some((f) => f.startsWith("packages/data/kits/") && f.endsWith(".json"));
+  const engine = changed.filter((f) => (f.startsWith("packages/engine/src/timeline/") || f === "packages/engine/src/assumptions.ts") && f.endsWith(".ts"));
+  const parts = [...(kits ? ["kit files"] : []), ...(engine.length ? [`the engine's timing rules (${engine.slice(0, 3).join(", ")}${engine.length > 3 ? `, … ${engine.length - 3} more` : ""})`] : [])];
+  return parts.length ? parts.join(" and ") : undefined;
+}
+
+/**
+ * The files lint:changed's pass record covers (bash-guard.ts LINT_PASS_FILE): those it checks (changed since the merge
+ * base) and the TypeScript files that differ from HEAD but not from the merge base (`atBase`), a file restored to the
+ * base's text, which needs no check (round 70, the round-69-census report point 5: a revert's commit was refused right
+ * after a pass, since no pass ever recorded it).
+ */
+export function recordedFiles(checked: readonly string[], fromHead: readonly string[], atBase: (file: string) => boolean): string[] {
+  const own = new Set(checked);
+  return [...checked, ...fromHead.filter((f) => !own.has(f) && /\.(?:ts|mts|cts)$/.test(f) && atBase(f))].sort();
 }
 
 /** A step lint:changed ran that failed: its name and what it found, for the closing lines. */
@@ -227,7 +253,16 @@ async function main(argv: string[]): Promise<number> {
   const base = argv.find((a, i) => !a.startsWith("--") && (nb < 0 || i !== nb + 1)) ?? "main";
   // Hashed before the checks run: a file edited meanwhile no longer matches its record (round 60, the
   // round-58-lock-and-test-tools report point 1).
-  const record = passRecord(changedFiles(base), (f) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f)) : undefined));
+  const read = (f: string) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f)) : undefined);
+  const mergeBase = git("merge-base", base, "HEAD").trim();
+  const fromHead = git("diff", "--name-only", "HEAD").split("\n").map((l) => l.trim()).filter(Boolean);
+  // A file restored to the merge base's text: its blob there is its content now (one cat-file per such file).
+  const atBase = (f: string) => {
+    const now = read(f);
+    const r = spawnSync("git", ["show", `${mergeBase}:${f}`], { cwd: ROOT, maxBuffer: 64 << 20 });
+    return now !== undefined && r.status === 0 && Buffer.compare(r.stdout, now) === 0;
+  };
+  const record = passRecord(recordedFiles(changedFiles(base), fromHead, atBase), read);
   const failed: FailedStep[] = [];
   const lint = lintMain(base);
   if (lint.status !== 0) failed.push({ step: "eslint", ...(lint.detail ? { detail: lint.detail } : {}) });
@@ -262,9 +297,13 @@ async function main(argv: string[]): Promise<number> {
     // buffs clocks of the hidden holds: 22 logs moved by a new tick choose before a word said so), from `efsim kit
     // <id> --chooses` (choices.ts chooseDecisions).
     for (const line of rollingChooses(changed)) process.stdout.write(`${line}\n`);
-    // Round 54 (the round-53-combo-windows report point 1): a kit trigger's window or event feeds the examples, which
-    // only smoke played, an hour into the lock's queue: they play here, in seconds.
-    process.stdout.write("lint:changed: kit files changed: node scripts/smoke.ts --examples (every example played, seconds)\n");
+  }
+  // Round 54 (the round-53-combo-windows report point 1): a kit trigger's window or event feeds the examples, which
+  // only smoke played, an hour into the lock's queue: they play here, in seconds. Round 70 (the round-69-census report
+  // point 4): an engine timing change too (examplesDue).
+  const examples = examplesDue(changed);
+  if (examples) {
+    process.stdout.write(`lint:changed: ${examples} changed: node scripts/smoke.ts --examples (every example played, seconds)\n`);
     const r = spawnSync(process.execPath, [join(ROOT, "scripts/smoke.ts"), "--examples"], { cwd: ROOT, stdio: "inherit" });
     if (r.status !== 0) {
       failed.push({ step: "node scripts/smoke.ts --examples", detail: "an example stopped playing: npm run -s efsim -- repair examples/<file>" });

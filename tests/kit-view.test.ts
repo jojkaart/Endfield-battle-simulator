@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { landingFrames } from "@efsim/logs";
-import { hitTriggerLines, kitView } from "../packages/cli/src/commands/kit.ts";
+import { hitTriggerLines, kitView, swapLines } from "../packages/cli/src/commands/kit.ts";
 import { assumptionsList } from "../packages/cli/src/commands/assumptions.ts";
 import { heldFrames } from "../packages/cli/src/gamedata.ts";
 
@@ -55,6 +55,15 @@ describe("efsim kit: skill groups and applications", () => {
     const text = kitView(data, "Laevatain", /ult_attack[13]$/);
     expect(text).toContain("chr_0016_laevat_ult_attack1 (basic; skill group ultimate: an enhanced basic attack)");
     expect(text).toMatch(/applies infliction fire/);
+  });
+
+  // Round 70 (the round-69-fire-chains report point 3): the data's own timer of a swapped-in skill, beside its gate.
+  it("prints the data's swap that puts a skill in its slot: its owner, timer and the buff whose end finishes it", () => {
+    const text = kitView(data, "Laevatain", /normal_skill_during_ult$/);
+    expect(text).toMatch(/ {6}available if \{"buffActive":"twilight"\}\n {6}swapped in by buff buff_chr_0016_laevat_ring_start_asset \(buffEvent 5\): battle slot, back to normal_skill; duration 15 s, lifeTimeType 2; ends with buff buff_chr_0016_laevat_ring_start_asset/);
+    const zhuang = kitView(data, "Zhuang Fangyi", /combo_skill_ult$/);
+    expect(zhuang).toMatch(/swapped in by buff buff_chr_0030_zhuangfy_ult_base \(buffEvent 5\): combo slot; duration 10 s, lifeTimeType 2; .*takes the replaced skill's cooldown progress/);
+    expect(swapLines([{ folder: "SkillData", file: "x_skill", at: "frame 3", slot: undefined, target: "t", reverts: null, duration: "key d (default 6)", lifeTimeType: null, inheritsCooldown: false, disabled: true }], "t")).toEqual(["      swapped in by skill x_skill (frame 3): slot ? slot; duration key d (default 6) (disabled in the data)"]);
   });
 });
 

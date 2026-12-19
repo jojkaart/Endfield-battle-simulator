@@ -3038,13 +3038,13 @@ export function hunkParts(hunks: readonly DiffHunk[], only?: string): { readonly
 export async function readingsProblem(values: { readonly assume: readonly string[]; readonly variant: readonly string[] }): Promise<string | null> {
   const list = [...values.assume, ...values.variant.flatMap((x) => x.split(",")).filter((x) => !isSetEntry(x) && !isPatchEntry(x))];
   if (!list.length) return null;
-  const [{ loadGameData }, { allAssumptions, isReading, readingsText }] = await Promise.all([import("@efsim/data"), import("@efsim/engine")]);
+  const [{ loadGameData }, { allAssumptions, readingProblem }] = await Promise.all([import("@efsim/data"), import("@efsim/engine")]);
   const known = allAssumptions(loadGameData());
   for (const [id, reading] of list.map((x) => Object.entries(parseReadings([x]))[0] as [string, string])) {
-    const a = known.find((x) => x.id === id);
-    if (!a) return `measure: no assumption ${id} (the kits' and the engine's: ${known.map((x) => x.id).join(", ")})`;
-    // A timer reading's free value inside its numeric range is a reading too (round 68: EngineAssumption.numeric).
-    if (!isReading(a, reading)) return `measure: ${id} has no reading ${reading} (${readingsText(a)})`;
+    // A timer reading's free value inside its numeric range is a reading too (round 68: EngineAssumption.numeric); the
+    // engine's one check (round 70, the round-68-engine report point 2, agent E's: a note).
+    const problem = readingProblem(known, id, reading);
+    if (problem) return `measure: ${problem}`;
   }
   return null;
 }
