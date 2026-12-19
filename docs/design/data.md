@@ -449,6 +449,15 @@ three against the data and the log (the hand-written windows of 8bca,
 c627 and c6d8 before round 53 read the same). Its start stays the
 log's: the boss's skill that creates the phase is cast when its AI
 decides (aiconf_eny_0090_wgabyss_hdg010, in neither source).
+A simulation enters it with an enemy action `breakPhase` (engine
+timeline/stagerules.ts `breakPhaseModifiers`, TimelineState.breakPhase):
+the data's damage taken from the action to the simulation's own first
+Stagger break after it, the breaking hit included (its damage comes
+before its Stagger), and its Stagger-taken factor (×1.5) while it lasts
+(resources.ts `breakPhasePoise`; the log check's replay follows the
+log's Stagger and enters none); the unaided run of a log takes the start from the fixture's
+phase entry (packages/logs stage.ts `stageBreakPhaseStarts`) and no
+window to the log's break (the backlog-after-round-70 point 1).
 Where a boss's own skill trades its shields (round 39, Hard 18: SkillData
 eny_0082_hsbear_skill06_hdg018; packages/data stageRules.ts
 `loadEnrageShields`, EnemyData.enrage), the entry names the skill

@@ -432,6 +432,21 @@ export function staggerFrames(ctx: TimelineContext): number {
   return Math.round((enemyAttr(ctx, Attr.PoiseRecTime) * enemyAttr(ctx, Attr.PoiseRecTimeScalar) + recovery) * FPS);
 }
 
+/** Whether a boss's break phase lasts at a frame (TimelineState.breakPhase: from an enemy action `breakPhase` to the first Stagger break after it). */
+export function inBreakPhase(st: TimelineState, frame: number): boolean {
+  return st.breakPhase?.some((p) => frame >= p.from && (p.until === undefined || frame < p.until)) ?? false;
+}
+
+/**
+ * The Stagger-taken factor of a boss's break phase at a frame (EnemyData.breakPhases poiseDamageTaken, every phase's:
+ * Hard 11's PoiseDamageTakenScalar +0.5, ×1.5), 1 outside it or where the scenario enters none (the backlog-after-
+ * round-70 point 1: the simulation reaches the break the data gives).
+ */
+export function breakPhasePoise(ctx: TimelineContext, st: TimelineState, frame: number): number {
+  if (!ctx.enemy.breakPhases?.length || !inBreakPhase(st, frame)) return 1;
+  return ctx.enemy.breakPhases.reduce((f, p) => f * p.poiseDamageTaken, 1);
+}
+
 /**
  * Stagger damage to the enemy (docs/data-sources.md "Physical state"):
  * value × the attacker's attribute 26 × the enemy's 24. At 0 it's Staggered
@@ -451,7 +466,9 @@ export function dealPoise(ctx: TimelineContext, st: TimelineState, operator: str
   };
   const scalar = clampAttr(ctx.data, Attr.PoiseDamageOutputScalar, attrTotal(ctx, panel, Attr.PoiseDamageOutputScalar) +
     buffAttr(st.buffs, operator, frame, Attr.PoiseDamageOutputScalar, undefined, { accepts, ...(landing?.cast !== undefined ? { cast: landing.cast } : {}) }));
-  const dealt = value * scalar * enemyAttr(ctx, Attr.PoiseDamageTakenScalar);
+  // A boss's break phase takes more Stagger (EnemyData.breakPhases poiseDamageTaken: Hard 11's ×1.5), where the
+  // scenario enters it (breakPhasePoise above; the log check's replay never does).
+  const dealt = value * scalar * enemyAttr(ctx, Attr.PoiseDamageTakenScalar) * breakPhasePoise(ctx, st, frame);
   // A stagger that has ended refilled the bar.
   const before = st.stagger.until !== null ? maxPoise(ctx) : st.stagger.poise;
   const poise = before - dealt;
@@ -464,7 +481,9 @@ export function dealPoise(ctx: TimelineContext, st: TimelineState, operator: str
   const until = frame + staggerFrames(ctx);
   // A boss's enraged shield ends at its Stagger break (EnemyData.enrage: stagerules.ts enrageModifiers reads it).
   const enrage = st.enrage ? { enrage: { ...st.enrage, breaks: [...st.enrage.breaks, frame] } } : {};
-  return { state: { ...st, ...enrage, stagger: { poise: 0, until, finisherUsed: false } }, events: [...nodes, { type: "staggered", frame, operator }] };
+  // A boss's break phase ends at its Stagger break (EnemyData.breakPhases: stagerules.ts breakPhaseModifiers reads it).
+  const breakPhase = st.breakPhase?.some((p) => p.until === undefined) ? { breakPhase: st.breakPhase.map((p) => (p.until === undefined ? { ...p, until: frame } : p)) } : {};
+  return { state: { ...st, ...enrage, ...breakPhase, stagger: { poise: 0, until, finisherUsed: false } }, events: [...nodes, { type: "staggered", frame, operator }] };
 }
 
 /**
