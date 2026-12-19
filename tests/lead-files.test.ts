@@ -112,7 +112,7 @@ describe("lead-files --record", () => {
   // runLockedAsync call wrote it.
   it("lists a lock ticket's makers and a field's writers under scripts/, its naming files among the lock's", () => {
     const ticket = recordPath("ticket:expected", grep);
-    expect(ticket.files).toEqual(expect.arrayContaining(["scripts/testlock.ts", "scripts/measure.ts", "scripts/premerge.ts", "tests/testlock.test.ts"]));
+    expect(ticket.files).toEqual(expect.arrayContaining(["scripts/testlock.ts", "scripts/measure-queue.ts", "scripts/premerge.ts", "tests/testlock.test.ts"]));
     expect(ticket.field?.writers?.length).toBeGreaterThan(0);
     const steps = new Set(ticket.steps.flatMap((s) => s.files));
     expect(ticket.field?.files.filter((f) => !steps.has(f))).toEqual([]);
