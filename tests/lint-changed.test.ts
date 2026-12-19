@@ -1,5 +1,6 @@
 // scripts/lint-changed.ts's typecheck of the changed files (round 54, the round-52-tools report point 1: a test file's
 // type error passed vitest and lint:changed) and its helper in scripts/typecheck-scratch.ts.
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -111,8 +112,10 @@ describe("lint:changed's tests naming a changed declaration", () => {
   });
 
   it("names the tests of a changed declaration the quick way, as --related --named does", () => {
-    // The commit that added lint:changed's closing lines: its test file names them.
+    // The commit that added lint:changed's closing lines: its test file names them. A shallow clone lacks it (round 71,
+    // the round-70-guard-registries report point 1: a git error read as a code error), so say so first.
     const since = "d91f283";
+    expect(spawnSync("git", ["cat-file", "-e", `${since}^{commit}`], { cwd: ROOT }).status, `this clone lacks ${since}: is it shallow (git rev-parse --is-shallow-repository)? git fetch --unshallow origin`).toBe(0);
     const now = (f: string) => textAt("d91f283", f).replace("function main(", "export function closingLinesProbe() {}\nfunction main(");
     const r = namedTestsOf(["scripts/lint-changed.ts"], since, now, (t) => (t === "tests/lint-changed.test.ts" ? "closingLinesProbe" : ""));
     expect(r.names).toEqual(["closingLinesProbe"]);
