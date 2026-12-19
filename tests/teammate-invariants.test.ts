@@ -45,7 +45,8 @@ describe("pendingAutos", () => {
  * 319), and the swap away from her (drivers.ts applyAt's `swap`, teammateStart) schedules a second one beside it: from
  * the swap on she runs two chains. The fix drops the operator's pending `auto` where a swap or a takesControl cast
  * schedules a fresh one (drivers.ts applyAt, casting.ts's takesControl line), then empties this list and updates the
- * examples' snapshot. Each entry is the first doubled state, so a change that moves it says so.
+ * examples' snapshot. Each entry is the first doubled state, so a change that moves it says so. Its record in
+ * docs/open-problems.md: known model error "Laevatain's teammate chain doubled after her ultimate takes control".
  */
 const KNOWN_DOUBLED: Readonly<Record<string, string>> = {
   "antal-focus.scenario.json": "press 9 after chr_0016_laevat ×2",

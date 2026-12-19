@@ -94,12 +94,21 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
-## Known model errors found by round 71 (2026-12-19)
+## Known model errors (since round 71, 2026-12-19)
 
-Two errors a tooling round found and, since it may not move an example's
-total, left for a round that may (round 71's summary,
-docs/friction-done/2026-12-19-round-71.md). Their cause is known; each
-stays here until its fix is in.
+Errors whose cause and fix are known, found by a round that may not move
+what the fix moves (a tooling round: an example's total, a log's
+verdict), left for a round that may. Each entry is a numbered bold item
+(its name), then the error with the evidence that found it, its
+**Fix:**, what the fix moves, and the test that pins it. That test cites
+the entry in a comment by its bold words, `known model error "<name>"`,
+which check-links checks (scripts/check-links.ts knownErrorCitations,
+tests/known-model-errors.test.ts; round 72, the round-71-unaided-views
+report point 3: round 71's KNOWN_DOUBLED had only a hand-back to point
+at). An engine or accuracy round's lead reads this section as it reads a
+live lead. The round that fixes one empties its pin and shrinks the
+entry to a line naming its journal entry, as for a fixed item above.
+Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
 
 1. **Laevatain's teammate chain doubled after her ultimate takes
    control** (agent C, tests/teammate-invariants.test.ts `KNOWN_DOUBLED`:
