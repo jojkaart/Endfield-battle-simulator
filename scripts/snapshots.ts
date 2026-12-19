@@ -66,7 +66,7 @@
 // compared those very files with that code's replay. Which of the three a run takes, or why the step runs and how the
 // inputs differ from the merge base with main (pendingReachLines), is said at queue time.
 //
-// Usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [--fresh] [--stop-if-main-moved] [--no-preflight] [ref]     (several minutes: the pending logs' checks run in full)
+// Usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [--fresh] [--stop-if-main-moved | --no-stop-if-main-moved] [--no-preflight] [ref]     (several minutes: the pending logs' checks run in full)
 //   --costs   also rewrite tests/slow/pending-costs.json (the pending logs' check times that balance the test:logs
 //             shards): machine- and load-dependent, so only when rebalancing, on a quiet machine
 //   --from-measure <dir>  take the pending and hold-out logs' files from a complete measure of this very code
@@ -79,7 +79,9 @@
 //             stopped and queued again after the merge) the run says at queue time and again with the lock taken when
 //             main has code or snapshot commits the branch lacks (test-inputs.ts mainMoved: a merge is due); with this
 //             flag it stops there, or gives up the lock's wait when main moves meanwhile, `EFSIM-DONE snapshots
-//             partial`: merge main, run it again. `node scripts/premerge.ts --preflight` asks the same before queueing
+//             partial`: merge main, run it again. `node scripts/premerge.ts --preflight` asks the same before queueing.
+//             On by default in a linked worktree (round 71, the round-70-unaided-views report point 2: premerge.ts
+//             stopsForMain); `--no-stop-if-main-moved` turns it off there, the main checkout's default
 //   --no-preflight  (round 66, the round-64-measure-identity-friction report point 1: a snapshots:update of an hour
 //             came before a premerge that refused the branch in its first second, for a missing journal entry) before
 //             it queues, the run asks premerge.ts preflight's questions (uncommitted changes but the snapshots' own
@@ -94,7 +96,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addedKeysOnly, allLogs, changedLogs, readSnapshots, snapshotShares, snapshotsAt } from "./accuracy.ts";
 import { doneJob, doneLine, PARTIAL, type Runner } from "./done-line.ts";
-import { preflight } from "./premerge.ts";
+import { preflight, stopsForMain } from "./premerge.ts";
 import { GAVE_UP, runLockedAsync, testLockFile } from "./testlock.ts";
 import { ImportGraph, inputKeys, logCheckFileKeys, logCheckKey, logReach, mainMoved, readFilePasses, SNAPSHOT_OUTPUTS, stopForMain, testFilePassesFile, treeAt, type FilePass } from "./test-inputs.ts";
 import { printHelp } from "./usage.ts";
@@ -796,15 +798,17 @@ async function reuseKept(ref: string): Promise<number | undefined> {
 async function main(argv: string[]): Promise<number> {
   const fresh = argv.includes("--fresh");
   const noPreflight = argv.includes("--no-preflight");
-  if (argv.includes("--stop-if-main-moved")) process.env[STOP_ENV] = "1";
-  argv = argv.filter((a) => a !== "--fresh" && a !== "--stop-if-main-moved" && a !== "--no-preflight");
+  // Decided once, before the queue: the run under the lock reads it from STOP_ENV ("1" or "0"), its flags dropped.
+  const stops = stopsForMain(argv);
+  if (process.env[STOP_ENV] === undefined) process.env[STOP_ENV] = stops.stop ? "1" : "0";
+  argv = stops.argv.filter((a) => a !== "--fresh" && a !== "--no-preflight");
   const fi = argv.indexOf("--from-measure");
   const fromMeasure = fi >= 0 ? argv[fi + 1] : undefined;
   const others = fi >= 0 ? [...argv.slice(0, fi), ...argv.slice(fi + 2)] : argv;
   const costs = others[0] === "--costs";
   const rest = costs ? others.slice(1) : others;
   if (rest.length > 1 || rest.some((a) => a.startsWith("-")) || (fi >= 0 && (fromMeasure === undefined || fromMeasure.startsWith("-"))) || (costs && fromMeasure !== undefined)) {
-    process.stderr.write("usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [--fresh] [--stop-if-main-moved] [--no-preflight] [ref]\n");
+    process.stderr.write("usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [--fresh] [--stop-if-main-moved | --no-stop-if-main-moved] [--no-preflight] [ref]\n");
     return 2;
   }
   // Before the queue (round 66): what would make the premerge after it refuse, or the run count for nothing.

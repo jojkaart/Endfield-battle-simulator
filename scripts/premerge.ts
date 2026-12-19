@@ -74,7 +74,10 @@
 //                                                                   lacks (always); with this it stops there, and gives
 //                                                                   up the lock's wait when main moves meanwhile:
 //                                                                   `EFSIM-DONE premerge partial`, merge main, run it
-//                                                                   again
+//                                                                   again. On by default in a linked worktree (round
+//                                                                   71, the round-70-unaided-views report point 2:
+//                                                                   stopsForMain); `--no-stop-if-main-moved` turns it
+//                                                                   off there, the main checkout's default
 // - Each file that passes is noted as it finishes (round 71, the round-70-measure-records report point 2: a container
 //   restart killed a final premerge's suite after about 140 of 358 files, and the rerun queued again and ran all 358):
 //   the progress reporter appends it to scratch/premerge-partial/<tree>-<suite>.jsonl (EFSIM_PASSED_FILES). A suite
@@ -797,12 +800,26 @@ async function premerge(base: string, keepGoing: boolean, run: Runner, reuse: bo
   return 0;
 }
 
+/**
+ * Whether a run stops for main's code or snapshot commits the branch lacks (round 71, the round-70-unaided-views report
+ * point 2: a branch's final snapshots:update waited 40 minutes and ran 5 while main moved, and counted for nothing):
+ * `--stop-if-main-moved` on, `--no-stop-if-main-moved` off, else on in a linked worktree (a branch's runs) and off in
+ * the main checkout (the lead's runs on main). Read by premerge and snapshots:update; `argv` with both flags taken out.
+ */
+export function stopsForMain(argv: readonly string[], inWorktree = mainCheckoutOf(ROOT) !== null): { readonly stop: boolean; readonly argv: string[] } {
+  const on = argv.includes("--stop-if-main-moved");
+  const off = argv.includes("--no-stop-if-main-moved");
+  if (on && off) throw new Error("--stop-if-main-moved and --no-stop-if-main-moved: one or the other");
+  return { stop: on || (!off && inWorktree), argv: argv.filter((a) => a !== "--stop-if-main-moved" && a !== "--no-stop-if-main-moved") };
+}
+
 async function main(argv: string[]): Promise<number> {
   const start = performance.now();
   const keepGoing = argv.includes("--keep-going");
   const reuse = !argv.includes("--no-reuse");
-  const stopIfMainMoved = argv.includes("--stop-if-main-moved");
-  argv = argv.filter((a) => a !== "--stop-if-main-moved");
+  const stops = stopsForMain(argv);
+  const stopIfMainMoved = stops.stop;
+  argv = stops.argv;
   if (argv.includes("--preflight")) {
     const base = argv.find((a) => !a.startsWith("--")) ?? "main";
     const problems = preflight(base);
@@ -826,7 +843,7 @@ async function main(argv: string[]): Promise<number> {
   const positional = rest.filter((a) => !a.startsWith("--"));
   const unknown = rest.filter((a) => a.startsWith("--") && a !== "--keep-going" && a !== "--no-reuse");
   if (unknown.length || positional.length > 1) {
-    process.stderr.write("usage: node scripts/premerge.ts [base] [--keep-going] [--no-reuse] [--budget <min>] [--stop-if-main-moved] | --only step,step [--keep-going] [--no-reuse] [--budget <min>] | --preflight [base]\n");
+    process.stderr.write("usage: node scripts/premerge.ts [base] [--keep-going] [--no-reuse] [--budget <min>] [--stop-if-main-moved | --no-stop-if-main-moved] | --only step,step [--keep-going] [--no-reuse] [--budget <min>] | --preflight [base]\n");
     return 2;
   }
   const base = positional[0] ?? "main";

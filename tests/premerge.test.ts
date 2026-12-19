@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { filePassRecords, findPass, GATES, partialFile, partialPasses, PARTIAL_HOURS, holdKind, locked, missingJournal, namedEstimateMs, preflightProblems, recordPass, REUSED, SHORT_HOLD_MS, slowest, STEPS, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
+import { filePassRecords, findPass, GATES, partialFile, partialPasses, PARTIAL_HOURS, holdKind, locked, missingJournal, namedEstimateMs, preflightProblems, recordPass, REUSED, SHORT_HOLD_MS, slowest, STEPS, stopsForMain, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
 import { mainMoved, mainMovedLine, stopForMain } from "../scripts/test-inputs.ts";
 import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, measureMoved, notMeasured, publishStaged, runMoved, runReads, snapshotsCount, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
 
@@ -176,6 +176,15 @@ describe("premerge's preconditions (round 10: from premerge.sh)", () => {
     expect(waiting.say).toBeUndefined();
     expect(waiting.stop && waiting.why).toMatch(/^main has 2 commit\(s\) .*: merge it, then run premerge again$/);
     expect(stopForMain("snapshots", "waiting", moved, true)).toMatchObject({ why: expect.stringMatching(/: merge it, then queue the run again$/) });
+  });
+
+  // Round 71 (the round-70-unaided-views report point 2): a worktree's runs stop for main unless told not to.
+  it("stops for main by default in a linked worktree, not in the main checkout, either way by its flags", () => {
+    expect(stopsForMain(["--keep-going"], true)).toEqual({ stop: true, argv: ["--keep-going"] });
+    expect(stopsForMain(["--keep-going"], false)).toEqual({ stop: false, argv: ["--keep-going"] });
+    expect(stopsForMain(["--no-stop-if-main-moved", "main"], true)).toEqual({ stop: false, argv: ["main"] });
+    expect(stopsForMain(["--stop-if-main-moved"], false)).toEqual({ stop: true, argv: [] });
+    expect(() => stopsForMain(["--stop-if-main-moved", "--no-stop-if-main-moved"], true)).toThrow(/one or the other/);
   });
 
   // Round 66 (the round-64-measure-identity-friction report point 1): snapshots:update asks the same before it queues,

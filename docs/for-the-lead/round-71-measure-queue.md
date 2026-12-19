@@ -35,3 +35,18 @@ change; a test file under tests/, not tests/helpers/, outside the suites
 it runs doesn't count (snapshots.ts runReads); it
 >>>>>>>
 ```
+
+CLAUDE.md line 1406: premerge and snapshots:update stop for main by default in a linked worktree (the round-70-unaided-views report point 2, premerge.ts stopsForMain).
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+lacks, and with `--stop-if-main-moved` stop there or give up the lock's
+wait when main moves meanwhile (`partial`: merge main, run it again). A game-data
+=======
+lacks, and in a worktree (`--stop-if-main-moved` elsewhere; premerge.ts
+stopsForMain, `--no-stop-if-main-moved` keeps going) stop there or give up
+the lock's wait when main moves meanwhile (`partial`: merge main, run it
+again). A game-data
+>>>>>>>
+```
