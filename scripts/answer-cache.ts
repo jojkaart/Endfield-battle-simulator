@@ -76,20 +76,26 @@ export function commitLogKeys(blobs: ReadonlyMap<string, string>): string[] {
  * How many of a commit's logs have their plain entry kept at its code under `assume` (every log, hold-outs counted
  * only), and how many of its development logs (outside holdout/) their unaided run: from git and the cache's files.
  */
-export function keptCounts(ref: string, assume: Readonly<Record<string, string>> = {}, root = ROOT): { readonly entries: number; readonly logs: number; readonly unaided: number; readonly development: number } | null {
+export function keptCounts(ref: string, assume: Readonly<Record<string, string>> = {}, root = ROOT): { readonly entries: number; readonly logs: number; readonly unaided: number; readonly development: number; readonly seconds?: { readonly entry: number; readonly unaided: number } } | null {
   const blobs = commitBlobs(ref, ["fixtures"], root);
   const cache = commitAnswerCache(ref, assume, (j) => blobs.get(`fixtures/${j.key}`) ?? "none", undefined, root);
   if (!cache) return null;
   const keys = commitLogKeys(blobs);
   const dev = keys.filter((k) => !k.startsWith("holdout/"));
-  return { entries: keys.filter((key) => cache.has({ key, what: "entry" })).length, logs: keys.length, unaided: dev.filter((key) => cache.has(unaidedJobOf(key))).length, development: dev.length };
+  // The kept answers' worker seconds (measure-jobs/context.ts KeptAnswer: every kind's answer carries them; round 72).
+  const secondsOf = (job: Parameters<typeof cache.get>[0]) => ((a) => (typeof a?.seconds === "number" ? a.seconds : 0))(cache.get(job) as { readonly seconds?: unknown } | undefined);
+  const entryKept = keys.filter((key) => cache.has({ key, what: "entry" }));
+  const unaidedKept = dev.filter((key) => cache.has(unaidedJobOf(key)));
+  const seconds = { entry: entryKept.reduce((s, key) => s + secondsOf(entryJobOf(key)), 0), unaided: unaidedKept.reduce((s, key) => s + secondsOf(unaidedJobOf(key)), 0) };
+  return { entries: entryKept.length, logs: keys.length, unaided: unaidedKept.length, development: dev.length, seconds };
 }
 
 /** --count's line (keptCounts), with what keeps the rest. */
 export function keptCountLine(ref: string, c: ReturnType<typeof keptCounts>): string {
   if (!c) return `answer cache: off (EFSIM_NO_ANSWER_CACHE): nothing kept for ${ref}`;
   const full = c.entries === c.logs;
-  return `answer cache at ${ref}'s code: ${c.entries} of ${c.logs} logs' plain entries kept${full ? "" : ` (\`npm run measure -- --at ${ref}\` keeps them, in the background: every later measure against ${ref} reads them, nothing replayed there)`}; ${c.unaided} of ${c.development} development logs' unaided runs${c.unaided === c.development ? "" : ` (\`--unaided\` on that measure keeps them: \`zmdlogs unaided --all --kept-from ${ref}\`)`}`;
+  const secs = (s: number) => (c.seconds && s > 0 ? `, ${Math.round(s)} s of worker time kept` : "");
+  return `answer cache at ${ref}'s code: ${c.entries} of ${c.logs} logs' plain entries kept${secs(c.seconds?.entry ?? 0)}${full ? "" : ` (\`npm run measure -- --at ${ref}\` keeps them, in the background: every later measure against ${ref} reads them, nothing replayed there)`}; ${c.unaided} of ${c.development} development logs' unaided runs${secs(c.seconds?.unaided ?? 0)}${c.unaided === c.development ? "" : ` (\`--unaided\` on that measure keeps them: \`zmdlogs unaided --all --kept-from ${ref}\`)`}`;
 }
 
 /** Kept plain entries of a commit's logs against the snapshots' log verdicts (snapshotsAgainstKept). */

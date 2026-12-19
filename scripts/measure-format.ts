@@ -30,8 +30,8 @@ export { ANSWER_FORMAT, JOB_FORMATS } from "../packages/logs/src/answercache.ts"
  * (tests/answer-cache.test.ts), and those kinds (MeasureJob.what; "*": every kind, the decision is ANSWER_FORMAT).
  */
 export const WORKER_FILES: Readonly<Record<string, { readonly blob: string; readonly kinds: readonly string[] }>> = {
-  "scripts/measure-worker.ts": { blob: "5b1c3240ea7f500ed47e3ab9371e22ea53bcc1c7", kinds: ["*"] },
-  "scripts/measure-jobs/context.ts": { blob: "c8bd1f316279ee62b678cc6a39f614a77a586df2", kinds: ["*"] },
+  "scripts/measure-worker.ts": { blob: "2854311f61e43184b6ce3d5de857a74046d97dfd", kinds: ["*"] },
+  "scripts/measure-jobs/context.ts": { blob: "16eeb9963b1adf6c6c05c05e49468fb8e85f3d18", kinds: ["*"] },
   "scripts/measure-jobs/entry.ts": { blob: "c33720cadd404d02823cbdb78b9e752e47cdd934", kinds: ["entry", "totals"] },
   "scripts/measure-jobs/totals.ts": { blob: "166ca3b165ef02747a958f5fcec49c8f0fe30812", kinds: ["totals"] },
   "scripts/measure-jobs/placement.ts": { blob: "d5ee7457ff384be0c427e08182b018db37e73e07", kinds: ["placement", "identity"] },
