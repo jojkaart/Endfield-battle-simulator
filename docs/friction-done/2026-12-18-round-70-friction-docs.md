@@ -77,3 +77,9 @@ Branch worktree-agent-a3225bfa6ff3022fb, merged at d33e3f55.
 - The restart note named the base and what had been lost, so starting from f8b1f3b was unambiguous.
 - `friction.ts size --files` gave each point with its Files line. That made the restart's first hour reading,
   not searching.
+
+## Outcome (round 71)
+
+- 1 (snapshots:update replayed the pending logs for a change identity had called unreachable): done (cdcc2c28): agent A: snapshots.ts pendingSource takes, in order, a kept run, an identity proof, then premerge's log-suite passes at HEAD's narrow keys (passedPending: HEAD's committed pending and hold-out files are what the step writes), says which at queue time, and where the step runs names the changed files that reach the pending inputs (pendingReachLines through test-inputs.ts logReach); identity's cheap "same" says what snapshots:update will do (snapshotsPlanLine). The lint:changed half, which A left as B's file, was already so: lint-changed.ts logReachLine (2301e09f, round 70) names the first four reaching files (`node scripts/test-inputs.ts --log-reach --since d7384bdd` prints them as "closure packages/engine/src/assumptions.ts", …) and says a comment alone reaches nothing. The suggestion's third bullet (a kept snapshots run of the base) was its fallback, not needed.
+- 2 (lead-files' brief line names paths that don't exist): done (4d3ae31d): agent E: the brief lines of `--record`, `--command`, `--split`, `--profile` and the unheld families print whole paths (briefFiles), with a test that every path of those lines passes checkFilesLine.
+- 3 (Every test that needs a throwaway git repository builds its own): done (96acfdb9): agent B: tests/helpers/git-repo.ts (a throwaway repository: git, write, commit, branch, a merge expected to conflict), tests/doc-links.test.ts's renumbering tests and tests/edit-guard.test.ts's dropped-export test its first users; the other files move to it as they are next touched.

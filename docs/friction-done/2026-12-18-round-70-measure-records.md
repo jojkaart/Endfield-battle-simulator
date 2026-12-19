@@ -131,3 +131,13 @@ timeline measure, the unaided-only ticket, the kept-records `quiet` flag, and ti
 - scripts/edit.ts batches made the multi-block measure.ts edits safe, all or nothing.
 - The kept gate windows were already rich enough (the event, the stretch, the press) that the merged
   tie-order probe needed no replay for four of its five keys.
+
+## Outcome (round 71)
+
+- 1 (A two-log worker identity check waited 20 min in the lock for 90 s of work): done (1625706d): agent A: identity.ts `--logs` of a few logs runs outside the lock.
+- 2 (A container restart killed premerge after its 25 min queue wait): done (a6a295d8): agent A: a killed premerge's passed test files are the next run's.
+- 3 (measure's queue-time decisions can only be tried by queueing a real measure): done (31111c74): agent A: `measure --dry-queue` runs the queue-time steps without a ticket.
+- 4 (measure.ts is 4,200 lines; the queue-time functions are scattered through it): done (ba387ccd, 83a1026a, 54e9be26, 1834c932): agent A: the queue block as queueMeasure(argv), split out into scripts/measure-queue.ts; holdout-blindness reads measure-queue.ts too, and lead-files' test names it as the lock ticket's maker.
+- 5 (The kept combo windows can't tell an `ahead` opening from an ordinary one): done (a3f7f9a7): agent C: the kept combo windows keep an opening's kind (ahead, forced).
+- 6 (No kept per-log time for the unaided run): done (edb36734, c36ca514): agent C: `zmdlogs list --costs --unaided` prints each log's kept unaided run seconds, and measure's keptWork estimates an unaided run from them.
+- 7 (Each commit message cost two extra tool calls): done (d5c81cd0): agent B: the bash guard's stale message file refusal names a fresh file first.

@@ -136,3 +136,10 @@ journal gate. Branch `worktree-agent-aa3d79b3a9a9623e6`, base c22d499.
   final run took 194 s.
 - `node scripts/check-links.ts` caught the stale "testlock.ts commandMs"
   citations right after the re-exports went.
+
+## Outcome (round 71)
+
+- 1 (A commit by pathspec passed the guard but didn't typecheck alone (31d1a93)): done (63d2e05b): agent B: the bash guard refuses a commit that drops an export a changed file the commit leaves out still imports at HEAD (bash-guard.ts droppedExportRefusal, naming the importer, the order and commit-hunks.ts); docs/friction/README.md says the commit that stays valid alone goes first, and the CLAUDE.md line (proposed in docs/for-the-lead/round-71-guard-registries.md) was applied by the lead.
+- 2 (measure.ts `pool` can't take two job kinds for one log): done (1ea1fa70): agent A: pool takes each answer's job from the worker's one job in flight (an answer whose key isn't its job's throws), caches it under that job and passes it to `done`, error answers too; no worker change, so any commit's worker works; identity's proof run puts each log's entry and identity jobs in one pool; tests/measure-pool.test.ts.
+- 3 (Another "packages/" literal read as an unregistered source scan): done (9bdc84e5): agent B: unregisteredScan and the registry test read each line with its compared literals taken out (test-inputs.ts COMPARED_LITERAL, scanLiteralLines: a string method's argument, a side of === or !==), and the refusal names `// scans: none` as the opt-out.
+- 4 (identity's base side replayed every log although the lead had measured the base): done (ee676a15): agent B: a CLAUDE.md block for the lead, applied: the round start also runs `node scripts/identity.ts --base <base> --full` from a clean checkout at the base; not `measure --with-identity <base>` as suggested, since at `--at <base>` its identity compares the base with itself and a tree no data input moved hashes nothing.

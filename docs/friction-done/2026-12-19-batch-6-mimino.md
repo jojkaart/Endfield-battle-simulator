@@ -143,3 +143,12 @@ Task: add Mimino (game 1.7's 2026-12-16 update, which kept the version number) a
   gave before and after numbers for each fix without a full measure.
 - team-ab's identity step said "the same" for the four default teams in one short ticket: no seed runs.
 - The kit assumption pattern (`reading` on a trigger action) fit the zone reach with no engine change.
+
+## Outcome (round 71)
+
+- 1 (A kit registry test that lint:changed doesn't run cost a premerge and a second merge of main): done (c2de8c09): agent B: lint:changed runs every kit-walking registry test on a kit file's change.
+- 2 (No rule for an update that keeps the game's version number): done (f81b0f89): agent E: data/README.md's rule for an update within a patch (a new kept version), and what a pin move would touch.
+- 3 (The log refresh for a new operator: the site's per-operator list didn't know her, and half the budget went to another kitless operator): done (f13f35ba): agent E: `zmdlogs candidates` for a new operator works without the per-operator list, leaves out kitless battles and takes the kit fights first.
+- 4 (The log records a skill swap back as a cast event, and no doc says where "no press" is decided): done (27b31109, 230b81af, 7b77e650): agent E: entityevents.ts entityEventKind tells a swap back from an entity's start; castassembly.ts loggedCastFates names a swap back's trigger, a slot's skill and each fate's rule; `zmdlogs casts --fates` prints each logged cast event's fate and its rule.
+- 5 (A new kit fails lint:changed until snapshots:update, so every kit commit needs --no-verify): done (a7e9314e, 69d7ccaa): agent B: a new kit without a snapshot entry is a note outside premerge; premerge sets EFSIM_SNAPSHOTS_STRICT in its own run.
+- 6 (holdout-split's `--seed` refuses the date CLAUDE.md tells you to pass): done (25511e56): agent E: `holdout-split draw` takes `--seed YYYY-MM-DD` as CLAUDE.md says.
