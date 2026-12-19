@@ -91,6 +91,25 @@ describe("lock roots (unaidedLocks)", () => {
     expect(lines.at(-1)).toMatch(/combo_skill \[placement 1\]/);
   });
 
+  // Round 71 (the round-70-unaided-views report point 5): a shared key's root split by whether another of its key's
+  // skills would have started on time from the same state (UnaidedPress.otherFits).
+  it("splits the shared key's roots by otherFits: another on time, none, not judged", () => {
+    const shared = (otherFits?: string | null) => run("aaaa", [press("ultimate_skill", "ultimate", 300, 300), press("combo_skill", "combo", 310, 320, { own: 10, gate: "lock", sharedKey: true, placedBy: "first", ...(otherFits !== undefined ? { otherFits } : {}) })]);
+    const l = unaidedLocks(data, [shared(`${ARCANE}_combo_skill2`), shared(null), shared(null), shared()]);
+    expect(l.shared).toEqual({ fits: { n: 1, frames: 10 }, none: { n: 2, frames: 20 }, unjudged: { n: 1, frames: 10 } });
+    expect([...l.kinds.keys()].sort()).toEqual(["placement: a shared key's choice (first)", "placement: a shared key's choice (first), another candidate on time", "placement: a shared key's choice (first), no other candidate on time"]);
+    expect(unaidedLockLines(data, [shared(null)])[1]).toBe("of the shared key's roots, by whether another of its key's skills would have started on time from the same state (UnaidedPress.otherFits): another would 0 (0 s: a placement lead), none would 1 (0 s: the engine's lock either way)");
+  });
+
+  it("judges otherFits on a run's lock-held shared-key presses only (c6d8: Zhuang Fangyi's attack4 after attack3; attack2, a chain step the chain isn't at, never starts there)", () => {
+    const r = unaidedRun(data, "c6d8", { ...devFixture("c6d8") });
+    const judged = r.presses.filter((p) => p.otherFits !== undefined);
+    expect(judged.length).toBeGreaterThan(0);
+    for (const p of judged) expect([p.sharedKey, p.gate, p.own > 0]).toEqual([true, "lock", true]);
+    expect(r.presses.filter((p) => p.sharedKey && p.gate === "lock" && p.own > 0 && p.start !== null).length).toBe(judged.length);
+    expect(judged.find((p) => p.skillId === "chr_0030_zhuangfy_attack4")?.otherFits).toBeNull();
+  });
+
   it("names a root by the placement first, then the engine's kind", () => {
     const [a1, a2] = [presses[0] as UnaidedPress, presses[1] as UnaidedPress];
     expect(lockRootKind(data, a1, a2)).toBe("a chain step before its window opens");

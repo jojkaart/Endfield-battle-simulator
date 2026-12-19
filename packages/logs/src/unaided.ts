@@ -90,12 +90,23 @@ export interface UnaidedPress {
   /** The press's logged key is shared by several of its operator's skills (LoggedCast.chosen's candidates): `placedBy` chose. */
   readonly sharedKey?: true;
   /**
+   * A shared key's press a cast lock held (`sharedKey`, gate `lock`): the first other skill of its key's candidates that
+   * the simulation's state where it was judged would start within LOCK_ON_TIME of that frame (the placement may have
+   * chosen the wrong one: a placement lead), or null where none would (the engine's lock holds whichever the log
+   * pressed). Unset on any other press, and on runs kept before round 71 (the round-70-unaided-views report point 5:
+   * `--locks` counted 200 of 778 roots as "perhaps the placement's").
+   */
+  readonly otherFits?: string | null;
+  /**
    * The placement opened it while the operator's running cast of its key still had landings to come, which its first
    * landing didn't join (LoggedCast.notJoined): perhaps one logged cast split in two (round 69: Arcane's 16-hit
    * attack4 as two casts in eight fights).
    */
   readonly split?: true;
 }
+
+/** Frames a press may start after its logged frame (or the frame it was judged from) and still count as on time (the placement's grain). */
+export const LOCK_ON_TIME = 2;
 
 /** A press's placement marks (UnaidedPress placedBy, sharedKey, split) from the log check's cast it was made from. */
 export function placementMarks(cast: Pick<LoggedCast, "chosen" | "notJoined">): Pick<UnaidedPress, "placedBy" | "sharedKey" | "split"> {
@@ -514,6 +525,20 @@ function judge(ctx: TimelineContext, state: TimelineState, p: Pending, until: nu
   return fillers ? { ...j, fillers } : j;
 }
 
+/**
+ * The first of a shared key's other candidates (CastChoice.candidates, the operator's kit skills but the press's own)
+ * whose earliest start from `pre` at `base` is within LOCK_ON_TIME of it, or null where none is (UnaidedPress.otherFits).
+ */
+function otherCandidateFits(ctx: TimelineContext, pre: TimelineState, p: Pending, candidates: readonly string[], base: number): string | null {
+  const kit = ctx.kits.get(p.operator)?.skills ?? [];
+  for (const c of candidates) {
+    if (c === p.skillId || !kit.some((s) => s.skillId === c)) continue;
+    const r = earliestStart(ctx, pre, { operator: p.operator, skill: c, at: Math.max(pre.frame, base) });
+    if (!("error" in r) && r.frame <= base + LOCK_ON_TIME) return c;
+  }
+  return null;
+}
+
 /** judge after the swap and the chain's presses: the press's earliest start from `pre`, its own hold from `base`. */
 function judgeFrom(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number, until: number, topUp: boolean): Judged {
   const action: RotationAction = { operator: p.operator, skill: p.skillId, at: base };
@@ -700,7 +725,10 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     const own = best.start === null ? best.own : Math.max(0, best.start - first.base);
     const why = own > 0 && best.start !== null && !best.gate ? first.j : best;
     const opener = p.kind === "combo" && (why.gate === "window" || why.gate === "queue") && (best.start === null || own > 0) ? replayOpener(ctx, replay, p) : undefined;
-    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...placementMarks((made[p.index] as (typeof made)[number]).cast), ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(why.unavailable !== undefined ? { unavailable: why.unavailable } : {}), ...(opener ? { opener: opener.words, openerClass: opener.cls, ...(opener.by !== undefined ? { openerBy: opener.by } : {}) } : {}) });
+    const cast = (made[p.index] as (typeof made)[number]).cast;
+    // A shared key's press the lock held: would another of its key's skills have started on time from the same state?
+    const otherFits = cast.chosen && why.gate === "lock" && own > 0 && best.start !== null ? otherCandidateFits(ctx, first.j.pre, p, cast.chosen.candidates, first.base) : undefined;
+    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...placementMarks((made[p.index] as (typeof made)[number]).cast), ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(why.unavailable !== undefined ? { unavailable: why.unavailable } : {}), ...(otherFits !== undefined ? { otherFits } : {}), ...(opener ? { opener: opener.words, openerClass: opener.cls, ...(opener.by !== undefined ? { openerBy: opener.by } : {}) } : {}) });
     if (watchKeys && p.operator === opts.watch && opener) {
       // The window the simulation's state showed where the press was first judged (what its gate saw).
       const at = advance(ctx, first.j.pre, Math.max(first.j.pre.frame, first.base));

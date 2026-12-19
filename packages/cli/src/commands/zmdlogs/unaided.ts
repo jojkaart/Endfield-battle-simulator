@@ -150,7 +150,10 @@ export default subcommand({
                 [--locks [--top n]]       The cast-lock holds (gate lock) as roots (the previous press on time, this
                                           one judged from its logged frame) and drift: the roots by kind, the
                                           placement's apart (a shared key's choice, a cast opened beside its key's
-                                          running one: UnaidedPress placedBy, sharedKey, split), every hold by its
+                                          running one: UnaidedPress placedBy, sharedKey, split; a shared key's
+                                          roots split by whether another of its key's skills would have started
+                                          on time from the same state, otherFits: only those a placement lead),
+                                          every hold by its
                                           run's root, per operator, the top n (25) root pairs with the log's gap and
                                           the simulation's (unaidedlocks.ts; with --kept-from, seconds, no lock)
                 [--chain-pairs [--through-skill] [--list]]  The logged consecutive basic presses by the second's

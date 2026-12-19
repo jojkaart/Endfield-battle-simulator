@@ -15,11 +15,8 @@
 
 import type { GameData } from "@efsim/engine";
 import { FPS } from "@efsim/engine";
-import { gateCounts, gateWords, type UnaidedPress, type UnaidedRun } from "./unaided.ts";
+import { gateCounts, gateWords, LOCK_ON_TIME, type UnaidedPress, type UnaidedRun } from "./unaided.ts";
 import { unaidedAb } from "./unaidedab.ts";
-
-/** Frames a press may start after its logged frame and still count as on time (the placement's grain). */
-export const LOCK_ON_TIME = 2;
 
 /** A press that started late (more than LOCK_ON_TIME after its logged frame). */
 export function pressLate(p: Pick<UnaidedPress, "start" | "logged">): boolean {
@@ -63,7 +60,7 @@ function chainHead(data: GameData, operator: string, skillId: string): boolean {
  */
 export function lockRootKind(data: GameData, prev: UnaidedPress, p: UnaidedPress): string {
   if (p.split) return "placement: a cast opened beside its key's running cast";
-  if (p.sharedKey) return `placement: a shared key's choice (${p.placedBy ?? "?"})`;
+  if (p.sharedKey) return `placement: a shared key's choice (${p.placedBy ?? "?"})${p.otherFits === undefined ? "" : p.otherFits === null ? ", no other candidate on time" : ", another candidate on time"}`;
   const x = prev.as ?? prev.skillId;
   const a = (k: string | null) => `${k !== null && /^[aeiou]/.test(k) ? "an" : "a"} ${k}`;
   if (p.kind !== "basic") return `${p.kind} held by ${a(prev.kind)} cast's lock`;
@@ -101,6 +98,12 @@ export interface UnaidedLocks {
   readonly roots: LockTally;
   /** Of the roots, those the placement marked (UnaidedPress sharedKey, split). */
   readonly placement: LockTally;
+  /**
+   * Of the shared key's roots (UnaidedPress sharedKey), by UnaidedPress.otherFits: `fits`, another of its key's skills
+   * would have started on time (a placement lead); `none`, none would (the engine's lock either way); `unjudged`, a
+   * run kept before round 71.
+   */
+  readonly shared: { readonly fits: LockTally; readonly none: LockTally; readonly unjudged: LockTally };
   readonly kinds: Map<string, LockTally>;
   /** Every hold by its run's root: a lock root's kind, another gate, or another operator's press first. */
   readonly runRoots: Map<string, LockTally>;
@@ -126,7 +129,7 @@ const bump = (t: LockTally, f: number): void => {
  * attributed to its run's root (the earliest press of the late run of the operator's presses ending at it).
  */
 export function unaidedLocks(data: GameData, runs: readonly Pick<UnaidedRun, "several" | "presses">[], opts: { readonly operators?: readonly string[] } = {}): UnaidedLocks {
-  const out: UnaidedLocks = { holds: { n: 0, frames: 0 }, roots: { n: 0, frames: 0 }, placement: { n: 0, frames: 0 }, kinds: new Map(), runRoots: new Map(), operators: new Map(), pairs: new Map() };
+  const out: UnaidedLocks = { holds: { n: 0, frames: 0 }, roots: { n: 0, frames: 0 }, placement: { n: 0, frames: 0 }, shared: { fits: { n: 0, frames: 0 }, none: { n: 0, frames: 0 }, unjudged: { n: 0, frames: 0 } }, kinds: new Map(), runRoots: new Map(), operators: new Map(), pairs: new Map() };
   for (const r of runs) {
     if (r.several) continue;
     for (const [op, all] of pressesByOperator(r)) {
@@ -153,6 +156,7 @@ export function unaidedLocks(data: GameData, runs: readonly Pick<UnaidedRun, "se
         bump(out.roots, p.own);
         bump(o.roots, p.own);
         if (p.sharedKey || p.split) bump(out.placement, p.own);
+        if (p.sharedKey) bump(p.otherFits === undefined ? out.shared.unjudged : p.otherFits === null ? out.shared.none : out.shared.fits, p.own);
         add(out.kinds, lockRootKind(data, prev, p), p.own);
         const previous = prev.as ?? prev.skillId;
         const key = `${op}|${previous}|${p.skillId}|${p.fillers ? 1 : 0}`;
@@ -177,6 +181,7 @@ export function unaidedLockLines(data: GameData, runs: readonly Pick<UnaidedRun,
   const l = unaidedLocks(data, runs, opts);
   const out = [
     `lock holds ${l.holds.n} (${secs(l.holds.frames)} s); roots ${l.roots.n} (${secs(l.roots.frames)} s), drift ${l.holds.n - l.roots.n} (${secs(l.holds.frames - l.roots.frames)} s); of the roots, on a press the placement chose among a shared key's skills or opened beside its key's running cast (UnaidedPress sharedKey, split: perhaps the placement's, not the engine's) ${l.placement.n} (${secs(l.placement.frames)} s)`,
+    `of the shared key's roots, by whether another of its key's skills would have started on time from the same state (UnaidedPress.otherFits): another would ${l.shared.fits.n} (${secs(l.shared.fits.frames)} s: a placement lead), none would ${l.shared.none.n} (${secs(l.shared.none.frames)} s: the engine's lock either way)${l.shared.unjudged.n ? `, not judged ${l.shared.unjudged.n} (${secs(l.shared.unjudged.frames)} s: runs kept before round 71)` : ""}`,
     "",
     "roots by kind (count, own seconds):",
     ...byFrames(l.kinds).map(([k, e]) => `  ${k.padEnd(52)} ${String(e.n).padStart(5)} ${secs(e.frames).padStart(5)} s`),
