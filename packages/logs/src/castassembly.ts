@@ -13,7 +13,7 @@ import { deathMoves, moveEvent } from "./targets.ts";
 import { buttonVariants, castFrames, excludes, neededBuffs, nominalScale, castTimeStops, distinctCasts, kitSkillOfEvent, loggedFrames, mergeMs, ownStopLoggedFrame, placeHits, skillStops, withResets, worldMs, type LoggedCast, type Placement, type TimeStop } from "./logcasts.ts";
 import { ultimateEventRead } from "./ultimateevent.ts";
 import { fixtureData, type RunVersion } from "./fixturedata.ts";
-import { entityEvent } from "./entityevents.ts";
+import { entityEvent, entityEventKind } from "./entityevents.ts";
 
 // Its readers import it from here as before (views.ts): the placement reads it too (logcasts.ts unplacedCastStops), which
 // this module imports, so it lives in a module of its own.
@@ -1147,12 +1147,17 @@ export interface LoggedCastFate {
    * (KitBuff.ticksLoggedAs) or "press" / "cast": added as a cast of its own (a slot press when the skill's hits show
    * elsewhere); "follow-up": a follow-up-only skill, left to the engine; "move": the log's record of a kit's move at a
    * target's death (targets.ts moveEvent: Camille's Vesperwings), no press, its trigger `move`; "entity": an ability
-   * entity's start logged under its source skill at its first landing (entityevents.ts entityEvent), no press;
-   * "unknown": no kit skill of that id.
+   * entity's start logged under its source skill at its first landing (entityevents.ts entityEvent), no press, or
+   * (with `swap`) a slot swapped back at a cast trigger's frame (KitTrigger.loggedCastEvent); "unknown": no kit skill
+   * of that id. LOGGED_CAST_FATE_RULES names the rule behind each.
    */
   readonly fate: "placed" | "tick" | "press" | "cast" | "follow-up" | "move" | "entity" | "unknown";
   /** "move": the targetDeath trigger whose landing the event is at. */
   readonly move?: string;
+  /** "entity" as a swap back: the kit trigger whose KitTrigger.loggedCastEvent names the event's skill (Mimino's Defender set-off). */
+  readonly swap?: string;
+  /** The kit skill an event naming its slot was read as (logcasts.ts kitSkillOfEvent by slot: Typhoeus's `normal_skill`). */
+  readonly as?: string;
   readonly cast?: { readonly start: number; readonly world: number };
   /** "placed" as a cast of another skill of its kind, the variant the kit casts in its place (variantCastOf). */
   readonly variant?: string;
@@ -1164,6 +1169,23 @@ export interface LoggedCastFate {
  * matcher): a placed cast's own, a buff's tick, a press or cast of its own, or nothing. Round 5: Arcane's INT lasers'
  * events were silently taken as her combo's (2.4 s of world time away), found only with a debug print.
  */
+/**
+ * The rule that decides each fate of a logged cast event (`zmdlogs casts --fates`; the batch-6-mimino report point 4:
+ * the kinds of cast events that aren't presses were each handled where found, and finding where took 1.5 h).
+ * docs/design/data.md "Cast events that aren't presses" lists them with an example log each.
+ */
+export const LOGGED_CAST_FATE_RULES: Readonly<Record<LoggedCastFate["fate"] | "swap", string>> = {
+  placed: "a placed cast's own event (castassembly.ts loggedCastMatcher; a variant: variantCastOf)",
+  tick: "a tick of a kit buff (KitBuff.ticksLoggedAs): the replay makes the cast only when the buff is off",
+  press: "a press of its own (withLoggedCasts: the skill's hits show elsewhere)",
+  cast: "a cast of its own (withLoggedCasts: no hit of the skill in the log)",
+  "follow-up": "a follow-up-only skill (KitSkill.followUpOnly): left to the engine",
+  move: "a kit's move at a target's death (targets.ts moveEvent): no press",
+  entity: "an ability entity's start at its first landing (entityevents.ts entityEvent): no press",
+  swap: "a slot swapped back at a cast trigger's frame (KitTrigger.loggedCastEvent, entityevents.ts entityEventKind): no press",
+  unknown: "no kit skill of that id (logcasts.ts kitSkillOfEvent): ignored",
+};
+
 export function loggedCastFates(data: GameData, fx: LogFixture, placement: Placement = placeHits(data, fx)): LoggedCastFate[] {
   data = fixtureData(data, fx);
   const kits = fx.team.flatMap((b) => {
@@ -1176,9 +1198,9 @@ export function loggedCastFates(data: GameData, fx: LogFixture, placement: Place
   const near = loggedCastMatcher(kits, stops);
   const moves = deathMoves(fx, kits);
   return (fx.casts ?? []).map((event): LoggedCastFate => {
-    const base = { t: event.t, operator: event.operator, skill: event.skill };
     // As the cast assembly reads it (withLoggedCasts): an event naming its slot is the slot's skill.
     const lc = asKitEvent(kits, event);
+    const base = { t: event.t, operator: event.operator, skill: event.skill, ...(lc.skill !== event.skill ? { as: lc.skill } : {}) };
     const kit = kits.find((k) => k.operator === lc.operator);
     const skill = kit?.skills.find((x) => x.skillId === lc.skill);
     if (!skill) return { ...base, fate: "unknown" };
@@ -1189,7 +1211,8 @@ export function loggedCastFates(data: GameData, fx: LogFixture, placement: Place
     if (c) return { ...base, fate: "placed", cast: { start: c.start, world: Math.max(0, worldMs(Math.min(c.start, lc.t), Math.max(c.start, lc.t), stops)) } };
     const tick = kit?.buffs.find((d) => d.ticksLoggedAs === lc.skill);
     if (tick) return { ...base, fate: "tick", buff: tick.id };
-    if (entityEvent(data, fx, lc)) return { ...base, fate: "entity" };
+    const entity = entityEventKind(data, fx, lc);
+    if (entity) return { ...base, fate: "entity", ...(entity.kind === "swap" ? { swap: entity.trigger } : {}) };
     const shownElsewhere = skill.hits.some((h) => h.events.some((e) => fx.hits.some((x) => x.operator === lc.operator && x.event === e)));
     const variant = shownElsewhere ? undefined : variantCastOf(placed, fx, kit, skill, lc, near, data);
     if (variant) return { ...base, fate: "placed", cast: { start: variant.start, world: Math.max(0, worldMs(Math.min(variant.start, lc.t), Math.max(variant.start, lc.t), stops)) }, variant: variant.skillId };
