@@ -2,7 +2,7 @@
 // frame waits for the state up to its operator's next press, as an ultimate waits for energy and a combo for its window.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { unaidedRun, type UnaidedPress } from "@efsim/logs";
+import { unaidedRun, unavailableCounts, unavailableLines, type UnaidedPress } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -19,5 +19,27 @@ describe("unaidedRun, an unavailable press", () => {
     expect(ult2.start as number).toBeGreaterThan(ult2.logged);
     expect(ult2.gate).toBe("other");
     expect(ult2.words).toMatch(/^unavailable to frame \d+/);
+    // Round 71 (the backlog-after-round-70 point 2): the failed part as a field, counted per skill over the fights.
+    expect(ult2.unavailable).toBe("buffActive gloompurge_arcana");
+    const row = unavailableCounts(r.presses).find((c) => c.skillId === ULT2);
+    expect(row).toMatchObject({ operator: "chr_0032_lizhiyan", part: "buffActive gloompurge_arcana", dropped: 0 });
+    expect(row?.held).toBeGreaterThanOrEqual(1);
+    expect(unavailableLines(data, r.presses).join("\n")).toMatch(/ultimate_skill2: buffActive gloompurge_arcana: \d+ held \(\d+\.\d\d s\)/);
+    // A press another gate held carries none.
+    expect(r.presses.filter((p) => p.unavailable !== undefined).every((p) => p.gate === "other")).toBe(true);
+  });
+});
+
+describe("unavailableCounts", () => {
+  const press = (skillId: string, part: string | undefined, start: number | null, own: number): UnaidedPress => ({ operator: "op", skillId, kind: "battle", logged: 0, start, own, ...(part !== undefined ? { unavailable: part, gate: "other" as const } : {}) });
+
+  it("counts held (their own hold summed) and dropped presses per skill and failed part, the most first", () => {
+    const rows = unavailableCounts([press("a", "buffActive x", 10, 6), press("a", "buffActive x", null, 0), press("a", "not (buffActive y)", 20, 3), press("b", "buffActive x", 5, 30), press("b", "buffActive x", 5, 30), press("b", "buffActive x", 5, 30), press("c", undefined, 4, 9)]);
+    expect(rows.map((c) => [c.skillId, c.part, c.held, c.frames, c.dropped])).toEqual([
+      ["b", "buffActive x", 3, 90, 0],
+      ["a", "buffActive x", 1, 6, 1],
+      ["a", "not (buffActive y)", 1, 3, 0],
+    ]);
+    expect(unavailableLines(data, [])).toEqual([]);
   });
 });

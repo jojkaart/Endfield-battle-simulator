@@ -28,8 +28,10 @@
 // Gilberta chr_0013_aglina): `operatorId(data, "Arcane")` from @efsim/data (refuses an unknown or ambiguous name),
 // `efsim find --operators` for the table.
 //
-// Logs: `devFixtures()` (every verified and pending development log as a fixture, never a hold-out; `ids: ["0c14"]`,
-// `withAllOperators: ["Arcane"]`, ids or names), and `loggedSkillInstances(data, fx)` for "the casts of X" (combos from hits, an ultimate's
+// Logs: `devFixtures()` (every verified and pending development log, never a hold-out; `ids: ["0c14"]`,
+// `withAllOperators: ["Arcane"]`, ids or names): each a DevFixture `{ file, id, short, dir, fx }`, its `.fx` the
+// LogFixture the replay takes (`const [{ fx }] = devFixtures({ ids: ["0c14"] }); logBuffReplay(data, fx)`: the entry
+// itself fails deep in versions.ts, round 71), and `loggedSkillInstances(data, fx)` for "the casts of X" (combos from hits, an ultimate's
 // repeated events grouped, hitless events apart). fixtures/holdout/ is never opened by hand (docs/accuracy-plan.md,
 // "Choosing logs"). The log tooling is @efsim/logs (packages/logs).
 //

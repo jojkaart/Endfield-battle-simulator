@@ -15,10 +15,8 @@
 
 import type { GameData } from "@efsim/engine";
 import { FPS } from "@efsim/engine";
-import { gateCounts, gateWords, unaidedOperatorRows, unaidedPct, type UnaidedPress, type UnaidedRun } from "./unaided.ts";
-
-/** Frames a press may start after its logged frame and still count as on time (the placement's grain). */
-export const LOCK_ON_TIME = 2;
+import { gateCounts, gateWords, LOCK_ON_TIME, type UnaidedPress, type UnaidedRun } from "./unaided.ts";
+import { unaidedAb } from "./unaidedab.ts";
 
 /** A press that started late (more than LOCK_ON_TIME after its logged frame). */
 export function pressLate(p: Pick<UnaidedPress, "start" | "logged">): boolean {
@@ -62,7 +60,7 @@ function chainHead(data: GameData, operator: string, skillId: string): boolean {
  */
 export function lockRootKind(data: GameData, prev: UnaidedPress, p: UnaidedPress): string {
   if (p.split) return "placement: a cast opened beside its key's running cast";
-  if (p.sharedKey) return `placement: a shared key's choice (${p.placedBy ?? "?"})`;
+  if (p.sharedKey) return `placement: a shared key's choice (${p.placedBy ?? "?"})${p.otherFits === undefined ? "" : p.otherFits === null ? ", no other candidate on time" : ", another candidate on time"}`;
   const x = prev.as ?? prev.skillId;
   const a = (k: string | null) => `${k !== null && /^[aeiou]/.test(k) ? "an" : "a"} ${k}`;
   if (p.kind !== "basic") return `${p.kind} held by ${a(prev.kind)} cast's lock`;
@@ -100,6 +98,12 @@ export interface UnaidedLocks {
   readonly roots: LockTally;
   /** Of the roots, those the placement marked (UnaidedPress sharedKey, split). */
   readonly placement: LockTally;
+  /**
+   * Of the shared key's roots (UnaidedPress sharedKey), by UnaidedPress.otherFits: `fits`, another of its key's skills
+   * would have started on time (a placement lead); `none`, none would (the engine's lock either way); `unjudged`, a
+   * run kept before round 71.
+   */
+  readonly shared: { readonly fits: LockTally; readonly none: LockTally; readonly unjudged: LockTally };
   readonly kinds: Map<string, LockTally>;
   /** Every hold by its run's root: a lock root's kind, another gate, or another operator's press first. */
   readonly runRoots: Map<string, LockTally>;
@@ -125,7 +129,7 @@ const bump = (t: LockTally, f: number): void => {
  * attributed to its run's root (the earliest press of the late run of the operator's presses ending at it).
  */
 export function unaidedLocks(data: GameData, runs: readonly Pick<UnaidedRun, "several" | "presses">[], opts: { readonly operators?: readonly string[] } = {}): UnaidedLocks {
-  const out: UnaidedLocks = { holds: { n: 0, frames: 0 }, roots: { n: 0, frames: 0 }, placement: { n: 0, frames: 0 }, kinds: new Map(), runRoots: new Map(), operators: new Map(), pairs: new Map() };
+  const out: UnaidedLocks = { holds: { n: 0, frames: 0 }, roots: { n: 0, frames: 0 }, placement: { n: 0, frames: 0 }, shared: { fits: { n: 0, frames: 0 }, none: { n: 0, frames: 0 }, unjudged: { n: 0, frames: 0 } }, kinds: new Map(), runRoots: new Map(), operators: new Map(), pairs: new Map() };
   for (const r of runs) {
     if (r.several) continue;
     for (const [op, all] of pressesByOperator(r)) {
@@ -152,6 +156,7 @@ export function unaidedLocks(data: GameData, runs: readonly Pick<UnaidedRun, "se
         bump(out.roots, p.own);
         bump(o.roots, p.own);
         if (p.sharedKey || p.split) bump(out.placement, p.own);
+        if (p.sharedKey) bump(p.otherFits === undefined ? out.shared.unjudged : p.otherFits === null ? out.shared.none : out.shared.fits, p.own);
         add(out.kinds, lockRootKind(data, prev, p), p.own);
         const previous = prev.as ?? prev.skillId;
         const key = `${op}|${previous}|${p.skillId}|${p.fillers ? 1 : 0}`;
@@ -176,6 +181,7 @@ export function unaidedLockLines(data: GameData, runs: readonly Pick<UnaidedRun,
   const l = unaidedLocks(data, runs, opts);
   const out = [
     `lock holds ${l.holds.n} (${secs(l.holds.frames)} s); roots ${l.roots.n} (${secs(l.roots.frames)} s), drift ${l.holds.n - l.roots.n} (${secs(l.holds.frames - l.roots.frames)} s); of the roots, on a press the placement chose among a shared key's skills or opened beside its key's running cast (UnaidedPress sharedKey, split: perhaps the placement's, not the engine's) ${l.placement.n} (${secs(l.placement.frames)} s)`,
+    `of the shared key's roots, by whether another of its key's skills would have started on time from the same state (UnaidedPress.otherFits): another would ${l.shared.fits.n} (${secs(l.shared.fits.frames)} s: a placement lead), none would ${l.shared.none.n} (${secs(l.shared.none.frames)} s: the engine's lock either way)${l.shared.unjudged.n ? `, not judged ${l.shared.unjudged.n} (${secs(l.shared.unjudged.frames)} s: runs kept before round 71)` : ""}`,
     "",
     "roots by kind (count, own seconds):",
     ...byFrames(l.kinds).map(([k, e]) => `  ${k.padEnd(52)} ${String(e.n).padStart(5)} ${secs(e.frames).padStart(5)} s`),
@@ -283,37 +289,39 @@ export function chainPairLines(data: GameData, pairs: readonly ChainPair[], opts
 
 const pct = (p: number | null | undefined) => (p === null || p === undefined ? "-" : `${p >= 0 ? "+" : "−"}${Math.abs(p).toFixed(1)}%`);
 const points = (d: number) => `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}`;
-const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
 
 /**
  * Two sets of unaided runs of the same fights side by side (`zmdlogs unaided --against <ref>`; round 69's cmp.ts and
  * udiff.ts): the fights against one target both sides have, their total's mean and mean |·| error, the lock holds and
  * the gates, each fight whose error moved (`top`, default 20, the largest move first), each operator whose mean moved.
+ * The fights, means and operators are unaidedab.ts unaidedAb's, the pairing every unaided comparison reads (round 71,
+ * the backlog-after-round-70 point 3); the lock holds are this file's.
  */
 export function unaidedAgainstLines(data: GameData, before: readonly UnaidedRun[], after: readonly UnaidedRun[], opts: { readonly labels: readonly [string, string]; readonly operators?: readonly string[]; readonly top?: number }): string[] {
   const name = (op: string) => data.operators[op]?.name ?? op;
   const [a, b] = opts.labels;
-  const was = new Map(before.filter((r) => !r.several).map((r) => [r.log, r]));
-  const pairs = after.filter((r) => !r.several && was.has(r.log)).map((r) => [was.get(r.log) as UnaidedRun, r] as const);
-  const [olds, news] = [pairs.map(([o]) => o), pairs.map(([, n]) => n)];
-  const errs = (rs: readonly UnaidedRun[]) => rs.map((r) => unaidedPct(r.simulated.total, r.logged.total)).filter((e): e is number => e !== null);
-  const [e0, e1] = [errs(olds), errs(news)];
+  const ab = unaidedAb(`${b} against ${a}`, before, after);
+  const fights = ab.fights.filter((f): f is typeof f & { before: number; after: number } => !f.several && f.before !== null && f.after !== null);
+  const afterLogs = new Set(after.map((r) => r.log));
+  const leftOut = after.length - fights.filter((f) => afterLogs.has(f.log)).length;
+  const paired = new Set(fights.map((f) => f.log));
+  const [olds, news] = [before.filter((r) => paired.has(r.log)), after.filter((r) => paired.has(r.log))];
   const [l0, l1] = [unaidedLocks(data, olds, opts), unaidedLocks(data, news, opts)];
   const out = [
-    `${pairs.length} fights against one target at both (${a} → ${b}${after.length - pairs.length ? `; ${after.length - pairs.length} left out: several targets or no run at ${a}` : ""}): the fight's total simulated ÷ logged − 1, mean ${pct(mean(e0))} → ${pct(mean(e1))}, mean |·| ${mean(e0.map(Math.abs)).toFixed(1)}% → ${mean(e1.map(Math.abs)).toFixed(1)}%`,
+    `${fights.length} fights against one target at both (${a} → ${b}${leftOut ? `; ${leftOut} left out: several targets or no run at ${a}` : ""}): the fight's total simulated ÷ logged − 1, mean ${pct(ab.mean.before)} → ${pct(ab.mean.after)}, mean |·| ${ab.meanAbs.before.toFixed(1)}% → ${ab.meanAbs.after.toFixed(1)}%`,
     `lock holds ${l0.holds.n} (${secs(l0.holds.frames)} s) → ${l1.holds.n} (${secs(l1.holds.frames)} s); roots ${l0.roots.n} (${secs(l0.roots.frames)} s) → ${l1.roots.n} (${secs(l1.roots.frames)} s)`,
     `gates at ${a}: ${gateWords(gateCounts(olds.flatMap((r) => r.presses)))}`,
     `gates at ${b}: ${gateWords(gateCounts(news.flatMap((r) => r.presses)))}`,
   ];
-  const moved = pairs.map(([o, n]) => ({ log: n.log, from: unaidedPct(o.simulated.total, o.logged.total), to: unaidedPct(n.simulated.total, n.logged.total) })).filter((m) => m.from !== null && m.to !== null && Math.abs((m.to as number) - (m.from as number)) >= 0.05);
-  moved.sort((x, y) => Math.abs((y.to as number) - (y.from as number)) - Math.abs((x.to as number) - (x.from as number)) || x.log.localeCompare(y.log));
+  // After's order, as the runs came (the largest move first, then by log).
+  const order = new Map(after.map((r, i) => [r.log, i]));
+  const moved = fights.filter((m) => Math.abs(m.after - m.before) >= 0.05).sort((x, y) => Math.abs(y.after - y.before) - Math.abs(x.after - x.before) || x.log.localeCompare(y.log) || (order.get(x.log) ?? 0) - (order.get(y.log) ?? 0));
   out.push(`fights whose error moved (${moved.length}; the largest ${Math.min(moved.length, opts.top ?? 20)}):`);
-  for (const m of moved.slice(0, opts.top ?? 20)) out.push(`  ${m.log}  ${pct(m.from).padStart(8)} → ${pct(m.to).padStart(8)}  ${points((m.to as number) - (m.from as number))} points`);
-  const [r0, r1] = [new Map(unaidedOperatorRows(olds).map((r) => [r.operator, r])), new Map(unaidedOperatorRows(news).map((r) => [r.operator, r]))];
-  const ops = [...new Set([...r0.keys(), ...r1.keys()])].filter((op) => !opts.operators?.length || opts.operators.includes(op));
-  const change = (op: string) => (r1.get(op)?.mean ?? 0) - (r0.get(op)?.mean ?? 0);
-  const changed = ops.filter((op) => Math.abs(change(op)) >= 0.05).sort((x, y) => Math.abs(change(y)) - Math.abs(change(x)) || x.localeCompare(y));
+  for (const m of moved.slice(0, opts.top ?? 20)) out.push(`  ${m.log}  ${pct(m.before).padStart(8)} → ${pct(m.after).padStart(8)}  ${points(m.after - m.before)} points`);
+  const ops = ab.operators.filter((o) => !opts.operators?.length || opts.operators.includes(o.operator));
+  const change = (o: (typeof ops)[number]) => (o.after?.mean ?? 0) - (o.before?.mean ?? 0);
+  const changed = ops.filter((o) => Math.abs(change(o)) >= 0.05).sort((x, y) => Math.abs(change(y)) - Math.abs(change(x)) || x.operator.localeCompare(y.operator));
   out.push(`operators whose mean moved (${changed.length} of ${ops.length}; fights, the mean of its damage's error per fight ${a} → ${b}):`);
-  for (const op of changed) out.push(`  ${name(op).padEnd(18)} ${String(r1.get(op)?.fights ?? r0.get(op)?.fights ?? 0).padStart(3)}  ${pct(r0.get(op)?.mean).padStart(8)} → ${pct(r1.get(op)?.mean).padStart(8)}  ${points(change(op))} points`);
+  for (const o of changed) out.push(`  ${name(o.operator).padEnd(18)} ${String(o.after?.fights ?? o.before?.fights ?? 0).padStart(3)}  ${pct(o.before?.mean).padStart(8)} → ${pct(o.after?.mean).padStart(8)}  ${points(change(o))} points`);
   return out;
 }

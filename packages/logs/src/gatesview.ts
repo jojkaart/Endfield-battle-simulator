@@ -105,6 +105,13 @@ export interface GateWindow {
    * the backlog-after-round-60 point 4).
    */
   readonly event?: WindowOpener;
+  /**
+   * An opening the log replay made for a press (WindowEvent.kind): `forced` (a press that found the window shut,
+   * also its `source`) or `ahead` (replayrun.ts openerAhead: an opener logged inside the combo's own slow-down, which
+   * copies the opener's source and event); absent for an ordinary opening and in a record kept before round 71 (the
+   * round-70-measure-records report point 5: the kept tie count had counted the `ahead` ones).
+   */
+  readonly kind?: "ahead" | "forced";
 }
 
 /** The other operators' combo icons up at a press, older and newer than its own (GateRow.icons). */
@@ -317,7 +324,8 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
         const source = e.source ? sourceWords(e.source) : e.by !== undefined ? `trigger ${e.by}` : forced ? "forced" : "?";
         const readyAt = combos.length ? replay.stateAt(e.frame - 1)?.readyAt : undefined;
         const ready = readyAt ? Math.min(...combos.map((id) => readyAt[id] ?? 0)) : undefined;
-        windows.push({ log, operator: op, from: e.frame, until: end, source, ...(e.by !== undefined ? { trigger: e.by } : {}), used, ...(w.key !== op ? { key: w.key } : {}), stretch: from, ...(ready !== undefined ? { ready: Math.ceil(ready) } : {}), ...(press ? { pressed: press.frame } : {}), ...(e.event ? { event: e.event } : {}) });
+        const kind = e.kind === "ahead" || e.kind === "forced" ? e.kind : undefined;
+        windows.push({ log, operator: op, from: e.frame, until: end, source, ...(e.by !== undefined ? { trigger: e.by } : {}), used, ...(w.key !== op ? { key: w.key } : {}), stretch: from, ...(ready !== undefined ? { ready: Math.ceil(ready) } : {}), ...(press ? { pressed: press.frame } : {}), ...(e.event ? { event: e.event } : {}), ...(kind ? { kind } : {}) });
       }
     }
   }
@@ -666,7 +674,8 @@ export interface CooldownStretch {
  * A log's stretches opened inside their combo's cooldown (CooldownStretch), and how many more had an opening inside it
  * that a later one at or after the ready frame (before the press) kept open under `shut` too (`after`). Stretches kept
  * without `ready` (a record before round 58) or opened for a press that found the window shut (`forced`) are left out;
- * `unread` counts the first.
+ * `unread` counts the first. An opening the log replay made ahead of its press (GateWindow.kind `ahead`, kept since
+ * round 71) is left out of its stretch, as tie-order.ts leaves it out.
  */
 export function cooldownStretches(log: GateRows): { readonly stretches: CooldownStretch[]; readonly after: number; readonly unread: number } {
   const groups = new Map<string, GateWindow[]>();
@@ -679,9 +688,10 @@ export function cooldownStretches(log: GateRows): { readonly stretches: Cooldown
   const stretches: CooldownStretch[] = [];
   let after = 0;
   for (const ws of groups.values()) {
-    const sorted = [...ws].sort((a, b) => a.from - b.from);
+    if (ws.some((w) => w.kind === "forced" || w.source === "forced")) continue;
+    const sorted = ws.filter((w) => w.kind !== "ahead").sort((a, b) => a.from - b.from);
+    if (!sorted.length) continue;
     const first = sorted[0] as GateWindow;
-    if (sorted.some((w) => w.source === "forced")) continue;
     if (sorted.every((w) => w.ready === undefined)) {
       unread++;
       continue;

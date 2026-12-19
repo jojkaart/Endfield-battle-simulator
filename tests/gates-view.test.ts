@@ -107,6 +107,9 @@ describe("time gates", () => {
         w(700, 700, 760),
         // The log replay's window for a press that found it shut, and a record kept before round 58.
         w(900, 900, 950, 905, "forced"), w(1100, 1100, undefined, 1110),
+        // An opening the log replay made ahead of its press (GateWindow.kind, round 71) is left out of its stretch: the
+        // one at 1300 opened after the ready frame, and a stretch of one alone is none.
+        w(1300, 1300, 1200, 1330), { ...w(1300, 1320, 1400, 1330), kind: "ahead" as const }, { ...w(1500, 1500, 1600, 1510), kind: "ahead" as const },
       ],
     };
     const { stretches, after, unread } = cooldownStretches(log);

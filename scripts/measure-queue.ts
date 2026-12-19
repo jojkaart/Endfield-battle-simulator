@@ -19,7 +19,7 @@ import { commandMs, measuredCommits, recordedMs, type Past, type Ticket, type Ti
 import { liveQueue, liveTickets, lockHistory, queueDir, queueEstimate, repointTicket, runLockedAsync, testLockFile, ticketEndsIn, waitForTickets } from "./testlock.ts";
 import { commitAnswerCache, commitBlobs, type AnswerCache } from "./answer-cache.ts";
 import { unaidedJob } from "./measure-jobs/unaided.ts";
-import { entryJobOf } from "../packages/logs/src/measuredrecords.ts";
+import { entryJobOf, keptReplaySeconds } from "../packages/logs/src/measuredrecords.ts";
 import { NEGATIVE_FACTORS, SMALL_MEASURE_LOGS, type VariantRoute, costLine, costs, defaultReference, diffHunks, enemyMatches, enemyReach, extraJobsOf, hunkParts, kitBaseEligible, kitBaseReach, kitPatchProblem, kitReach, kitReachKeys, logKeys, mainBase, measureOptions, patchProblem, selectKeys, snapshotWriter, teamReaches, treeKitProblem, treeReaders, variantCostLine, variantRoutes, variantWorkLine } from "./measure.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -53,7 +53,7 @@ export function measureTicket(argv: readonly string[], history: readonly Past[],
     // job (lockqueue.ts QUICK_MS) goes ahead of longer short ones.
     if (work && work.unaidedLeft > 0 && work.left - work.unaidedLeft <= 0 && recordedMs(history, `short:${label}`) === undefined) {
       const expected = Math.round(((work.unaidedLeft / Math.max(1, work.workers)) + 30) * 1000);
-      return { kind: "short", label, expected, lines: [`measure: only the unaided runs are left (${work.found} of ${work.jobs} answers kept): a short job expected ~${Math.max(1, Math.round(expected / 60_000))} min (their work, UNAIDED_COST_FACTOR × the logs' check costs, over ${work.workers} worker(s)) until "${label}" has recorded runs`] };
+      return { kind: "short", label, expected, lines: [`measure: only the unaided runs are left (${work.found} of ${work.jobs} answers kept): a short job expected ~${Math.max(1, Math.round(expected / 60_000))} min (their work, each log's kept unaided seconds, else UNAIDED_COST_FACTOR × its check's cost, over ${work.workers} worker(s)) until "${label}" has recorded runs`] };
     }
     return { kind: "short", label, lines: [] };
   }
@@ -245,7 +245,8 @@ export function keptMeasure(argv: readonly string[]): string | null {
 
 /**
  * An unaided run's work against its log's check (UNAIDED_COST_FACTOR × the log's pending cost): the check's replay and
- * the simulation (round 70: 94 one-target fights' runs about 3.5 to 5 min of workers against 208 s of checks).
+ * the simulation (round 70: 94 one-target fights' runs about 3.5 to 5 min of workers against 208 s of checks). keptWork
+ * reads it only for a log with no kept unaided seconds at this tree's, HEAD's or main's code (round 71).
  */
 export const UNAIDED_COST_FACTOR = 2;
 
@@ -275,12 +276,15 @@ export function keptWork(argv: readonly string[]): KeptWork | null {
   let unaidedLeft = 0;
   let jobs = 0;
   let found = 0;
+  // An unaided run's own kept seconds at another code (this tree's, HEAD's or main's: keptReplaySeconds job
+  // "unaided"; round 71, the round-70-measure-records report point 6), else UNAIDED_COST_FACTOR × its check's cost.
+  const unaidedKept = values.unaided ? keptReplaySeconds(keys.filter((k) => !isHoldout(k)).map((k) => join(ROOT, "fixtures", k)), {}, { job: "unaided" }) : undefined;
   const look = (cache: AnswerCache, list: readonly MeasureJob[], factor = 1, unaided = false) => {
     for (const j of list) {
       jobs++;
       if (cache.has(j)) found++;
       else {
-        const s = (cost.get(j.key) ?? 5) * factor;
+        const s = (unaided ? unaidedKept?.get(join(ROOT, "fixtures", j.key))?.seconds : undefined) ?? (cost.get(j.key) ?? 5) * factor;
         left += s;
         if (unaided) unaidedLeft += s;
       }

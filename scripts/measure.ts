@@ -227,7 +227,7 @@
 //                       <ref>` then reads that commit's runs with no replay and no lock (round 68, the
 //                       round-67-teammates report point 3: the lead's round-start `measure --at <base> --unaided`
 //                       computes the base once for every agent). Each side compared with the other by fight and
-//                       operator (packages/logs measuredrecords.ts compareUnaided: the moved fights, the operators
+//                       operator (packages/logs unaidedab.ts unaidedAb: the moved fights, the operators
 //                       whose mean moved more than a point, the combos held or dropped); with --variant /
 //                       --variant-patch / --variant-edits each variant's runs too (its own tree and readings; a kit-only
 //                       patch on its teams' fights), against the plain tree; with --split each part's runs on the
@@ -303,7 +303,8 @@ import { landingMoveCounts, landingMoves } from "../packages/logs/src/landingmov
 import { formatSnapshot } from "../tests/snapshot.ts";
 import { applySets, combinedPatch, isSetEntry, parseSet, type SetEntry } from "./set-constants.ts";
 import { unaidedJob } from "./measure-jobs/unaided.ts";
-import { compareUnaided, entryJobOf, unaidedComparisonLines, type UnaidedCompared } from "../packages/logs/src/measuredrecords.ts";
+import { entryJobOf } from "../packages/logs/src/measuredrecords.ts";
+import { unaidedAb, unaidedComparisonLines, type UnaidedCompared } from "../packages/logs/src/unaidedab.ts";
 
 type DecisionCounts = Readonly<Record<string, number>>;
 
@@ -1274,7 +1275,7 @@ export interface UnaidedSide {
   readonly label: string;
   readonly runs: ReadonlyMap<string, UnaidedSummed>;
   readonly ref?: string | undefined;
-  /** The label of the side this one is compared against (packages/logs measuredrecords.ts compareUnaided): the base, the plain tree. */
+  /** The label of the side this one is compared against (packages/logs unaidedab.ts unaidedAb): the base, the plain tree. */
   readonly against?: string;
 }
 
@@ -1299,7 +1300,7 @@ export function unaidedMeasureLines(sides: readonly UnaidedSide[], names: Readon
   }
   for (const s of sides) {
     const other = s.against === undefined ? undefined : sides.find((x) => x.label === s.against);
-    if (other) out.push(...unaidedComparisonLines(compareUnaided(other.runs, s.runs), { beforeLabel: other.label, afterLabel: s.label, id: shortFight, name: (op) => names.get(op) ?? op }));
+    if (other) out.push(...unaidedComparisonLines(unaidedAb("", other.runs, s.runs), { beforeLabel: other.label, afterLabel: s.label, id: shortFight, name: (op) => names.get(op) ?? op }));
   }
   return out;
 }
@@ -2919,7 +2920,7 @@ export function unaidedMovedKeys(before: ReadonlyMap<string, UnaidedCompared>, a
  */
 export function unaidedSplitLines(parts: readonly { readonly label: string; readonly from: ReadonlyMap<string, UnaidedCompared>; readonly to: ReadonlyMap<string, UnaidedCompared> }[], moved: number, name?: (op: string) => string): string[] {
   const out = [`Unaided simulation per part (each part run on the ${moved} development fight(s) whose unaided run the whole change moved; the rest as the side before it has them):`];
-  for (const [i, p] of parts.entries()) out.push(...unaidedComparisonLines(compareUnaided(p.from, p.to), { beforeLabel: "the side before it", afterLabel: `part ${i + 1} (${p.label})`, id: shortFight, ...(name ? { name } : {}) }));
+  for (const [i, p] of parts.entries()) out.push(...unaidedComparisonLines(unaidedAb("", p.from, p.to), { beforeLabel: "the side before it", afterLabel: `part ${i + 1} (${p.label})`, id: shortFight, ...(name ? { name } : {}) }));
   return out;
 }
 

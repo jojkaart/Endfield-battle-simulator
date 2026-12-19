@@ -59,7 +59,13 @@ export function teammateStartFrames(ctx: TimelineContext, operator: string, open
   return one;
 }
 
-/** A teammate becoming free at `frame` (the fight's start at frame 0): its chain's first step after the start delay (teammateAttack). */
+/**
+ * A teammate becoming free at `frame` (the fight's start at frame 0): its chain's first step after the start delay
+ * (teammateAttack). A teammate runs one chain: a state holds at most one pending `auto` per operator
+ * (tests/teammate-invariants.test.ts). Its callers that make an operator free again (drivers.ts applyAt's swap,
+ * casting.ts's takesControl) don't yet drop an `auto` still pending from before it was controlled: round 71 found
+ * two examples where Laevatain runs two chains after her ultimate (that test's KNOWN_DOUBLED).
+ */
 export function teammateStart(operator: string, frame: number): PendingAuto {
   return { kind: "auto", frame, clock: { operator }, operator, step: frame === 0 ? "opening" : "start" };
 }
