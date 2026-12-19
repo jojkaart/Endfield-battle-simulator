@@ -12,7 +12,8 @@
 //                   node scripts/with-lock.ts --name bias node scripts/probes/bias/operator-bias.ts
 //   --fresh         replay every log, measure's kept rows unread
 //   --operator op   only the logs whose team has it, and only its lines (id or name; repeatable: the logs with any of
-//                   them, each one's lines)
+//                   them, each one's lines); a name several operators share (Endministrator: chr_0002_endminm and
+//                   chr_0003_endminf, the same kit) is all of them (operatorsNamed)
 //   --fights        per operator also each fight's bias (short id, total, per kind), and for a fight beyond ±2% its
 //                   three largest parts by |counted − logged| (ms, event, verdict class, counted, logged; round 46,
 //                   the round-45-bias report point 3: one hit or a kit?)
@@ -72,6 +73,17 @@ const pooled = (cells: readonly BiasCell[]) => {
   const l = cells.reduce((a, x) => a + x.logged, 0);
   return l > 0 ? 100 * (c / l - 1) : null;
 };
+
+/**
+ * The operator ids `--operator` names (round 71, the si-mimino-rossi-endmin-team report point 6: the Endministrator's
+ * name is two ids, and @efsim/data operatorId threw a stack trace): an id as it is, a name several operators share
+ * exactly (case aside) as all of them, anything else through operatorId, whose refusal is the probe's one-line error.
+ */
+export function operatorsNamed(data: Pick<engine.GameData, "operators">, op: string): string[] {
+  if (/^chr_\d+_/.test(op)) return [op];
+  const same = Object.values(data.operators).filter((o) => o.name.toLowerCase() === op.toLowerCase());
+  return same.length > 1 ? same.map((o) => o.id) : [operatorId(data, op)];
+}
 
 /**
  * One kind's fallback share over an operator's rows (OperatorBias.fallback): the % of the kind's |counted − logged| its
@@ -152,7 +164,13 @@ if (!isMainThread) {
   const values = (flag: string) => args.flatMap((a, i) => (a === flag && args[i + 1] !== undefined ? [args[i + 1] as string] : []));
   const workers = Number(values("--workers")[0] ?? 4);
   const data = loadGameData();
-  const operators = values("--operator").map((op) => (/^chr_\d+_/.test(op) ? op : operatorId(data, op)));
+  let operators: string[];
+  try {
+    operators = values("--operator").flatMap((op) => operatorsNamed(data, op));
+  } catch (e) {
+    process.stderr.write(`operator-bias: --operator: ${e instanceof Error ? e.message : String(e)}\n`);
+    process.exit(2);
+  }
   const ids = args.filter((a, i) => !a.startsWith("--") && !valued.has(args[i - 1] ?? ""));
   const names = (op: string) => `${data.operators[op]?.name ?? op} (${op})`;
   const from = values("--from")[0];

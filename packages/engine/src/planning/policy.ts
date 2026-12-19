@@ -5,6 +5,7 @@
 // (an operator's battle skill, combo or ultimate, resolved to the skill the button casts then; the controlled
 // operator's dive). The default action is the controlled operator's basic attack.
 
+import { distributionCritMode } from "./distribution.ts";
 import { EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, landedHits } from "../core.ts";
 import { cueClassOf, cueDelaySeconds, earliestTimers, perceivedSeconds, timerLeaves, type CueClass, type PlayerProfile } from "./policyplayer.ts";
 
@@ -403,6 +404,18 @@ export function rulesFight<S extends TimelineScenario>(scenario: S, seconds = 30
   return { ...withSeconds(scenario, seconds), rotation: [] };
 }
 
+/**
+ * The fight a rules list plays with `efsim rules`' crit mode (round 71, the si-mimino-rossi-endmin-team report point 4:
+ * a scratch replay of playRules on rulesFight alone played expected crits, which mute a crit trigger's layers, Rossi's
+ * here, and gave 14.5M where `efsim rules` gave 20.3M): rulesFight, its crit mode distributionCritMode's (crits a
+ * trigger reads rolled, seeded with the run's seed, where the team has a crit trigger). A script that plays a list
+ * through playRules starts from this, then sets `options.seed` per run as `efsim rules` does.
+ */
+export function rulesScenario<S extends TimelineScenario>(data: GameData, scenario: S, seconds = 300): S {
+  const fight = rulesFight(scenario, seconds);
+  return { ...fight, options: { ...fight.options, crit: distributionCritMode(data, fight) } };
+}
+
 // --- The driver ----------------------------------------------------------------
 
 export interface PolicyOptions {
@@ -444,6 +457,13 @@ export interface PolicyRun {
   /** Damage of every hit landed within the fight. */
   readonly total: number;
   readonly perOperator: Readonly<Record<string, number>>;
+  /**
+   * Damage of every hit landed within the fight per operator and skill kind (round 71, the si-mimino-rossi-endmin-team
+   * report point 4: "how much is her basic attack?" took a scratch replay): the kind of the cast a hit belongs to
+   * (basic, battle, combo, ultimate, finisher, dive), `triggered` for a hit no cast made (a trigger's, a status's or a
+   * reaction's). Sums to perOperator.
+   */
+  readonly byKind: Readonly<Record<string, Readonly<Record<string, number>>>>;
   /** Damage landed in each minute of the fight (the last may be partial). */
   readonly byMinute: readonly number[];
   /** Damage landed in the first 60 s (comparable with a 60 s timeline's total under the same start). */
@@ -999,6 +1019,14 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   }
 
   const perOperator: Record<string, number> = Object.fromEntries(scenario.team.map((b) => [b.operator, 0]));
+  const byKind: Record<string, Record<string, number>> = Object.fromEntries(scenario.team.map((b) => [b.operator, {}]));
+  const kinds = new Map<string, string>();
+  const kindOf = (operator: string, skill: string): string => {
+    const k = `${operator} ${skill}`;
+    let v = kinds.get(k);
+    if (v === undefined) kinds.set(k, (v = ctx.kits.get(operator)?.skills.find((s) => s.skillId === skill)?.kind ?? "other"));
+    return v;
+  };
   const byMinute: number[] = Array.from({ length: Math.max(1, Math.ceil(end / (60 * FPS))) }, () => 0);
   // The fight's end: what's due by its last frame has landed (the frame-by-frame driver's last state).
   st = stateAt(end);
@@ -1009,6 +1037,10 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   for (const h of landedHits(st)) {
     total += h.exact;
     perOperator[h.operator] = (perOperator[h.operator] ?? 0) + h.exact;
+    const c = h.cast === undefined ? undefined : st.casts[h.cast];
+    const kind = c ? kindOf(c.operator, c.skill) : "triggered";
+    const own = (byKind[h.operator] ??= {});
+    own[kind] = (own[kind] ?? 0) + h.exact;
     const m = Math.min(byMinute.length - 1, Math.floor(h.frame / (60 * FPS)));
     byMinute[m] = (byMinute[m] as number) + h.exact;
     if (h.frame <= 60 * FPS) first60 += h.exact;
@@ -1016,5 +1048,5 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   }
   const seconds = (end - from) / FPS;
   const sustainedMoments = end > from ? scaleMoments(hitsMoments(landedHits(st).filter((h) => h.frame > from)), 1 / seconds) : NO_DAMAGE;
-  return { total, perOperator, byMinute, first60, openerEnd: from, sustainedDps: end > from ? after / seconds : 0, fired, givenUp, rotation, presses, durationFrames: end, sustainedMoments };
+  return { total, perOperator, byKind, byMinute, first60, openerEnd: from, sustainedDps: end > from ? after / seconds : 0, fired, givenUp, rotation, presses, durationFrames: end, sustainedMoments };
 }

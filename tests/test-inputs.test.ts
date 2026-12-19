@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VitestReport } from "../scripts/premerge.ts";
 import { describe, expect, it } from "vitest";
-import { changedLines, keyReach, keyReasons, NOT_SCANS, registeredScan, SCAN_FOLDER_LITERALS, SCAN_LISTS, snapshotListing, snapshotReads, unregisteredScan, type InputKey } from "../scripts/test-inputs.ts";
+import { changedLines, keyReach, keyReasons, NOT_SCANS, registeredScan, SCAN_FOLDER_LITERALS, SCAN_LISTS, scanLiteralLines, snapshotListing, snapshotReads, unregisteredScan, type InputKey } from "../scripts/test-inputs.ts";
 import { changedNames, codeIds, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namedTestsOf, namesInCode, namesWord, reachesAllLines, tooCommonLine, pathReaders, relatedTests, runCommands, scansAt, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, treeWithDisk, type Tree } from "../scripts/test-inputs.ts";
 import { headerChecks, headerScans, REGISTRY_CHECKS, registryChecks } from "../scripts/registry-checks.ts";
 import { exampleReadersOf, failedFiles, inSmoke, keptMovedLines, keptMoves, movedFromLines, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
@@ -51,6 +51,20 @@ describe("test-inputs: the closure", () => {
     expect(c.has("packages/x/src/a.ts")).toBe(true);
     expect(c.has("packages/x/src/b.ts")).toBe(false);
     expect(c.has("packages/x/src/index.ts")).toBe(false);
+  });
+
+  // Round 71 (the round-70-unaided-variants report point 2): planning/policy.ts's own `const ELEMENTS` answered a star
+  // for the exported one, and the log check's reach named planning/.
+  it("follows a name through a barrel's stars to the module that exports it, never one that only declares it", () => {
+    const t = tree({
+      "packages/x/src/index.ts": 'export * from "./local.ts";\nexport * from "./elements.ts";\nexport * from "./listed.ts";\n',
+      "packages/x/src/local.ts": "const ELEMENTS = [1];\nexport function own() { return ELEMENTS; }\n",
+      "packages/x/src/elements.ts": "export const ELEMENTS = [2];\n",
+      "packages/x/src/listed.ts": "const LISTED = 3;\nexport { LISTED };\n",
+      "tests/one.test.ts": 'import { ELEMENTS, LISTED } from "../packages/x/src/index.ts";\n',
+    });
+    const c = new ImportGraph(t).closure("tests/one.test.ts");
+    expect([...c].filter((f) => f.startsWith("packages/")).sort()).toEqual(["packages/x/src/elements.ts", "packages/x/src/listed.ts"]);
   });
 
   it("takes a whole barrel for a namespace import, and a renamed re-export to its file", () => {
@@ -447,7 +461,8 @@ describe("the source-scan tests' registry (registry-checks.ts REGISTRY_CHECKS, t
     const root = join(import.meta.dirname, "..");
     const tests = [...readdirSync(join(root, "tests")).map((f) => `tests/${f}`), ...readdirSync(join(root, "tests/slow")).map((f) => `tests/slow/${f}`)].filter((f) => f.endsWith(".test.ts")).sort();
     const texts = new Map(tests.map((f) => [f, readFileSync(join(root, f), "utf8")]));
-    const scansOf = (re: RegExp) => tests.filter((f) => SCAN_LISTS.test(texts.get(f) as string) && re.test(texts.get(f) as string));
+    // A literal compared with names no folder (round 71: test-inputs.ts COMPARED_LITERAL).
+    const scansOf = (re: RegExp) => tests.filter((f) => SCAN_LISTS.test(texts.get(f) as string) && scanLiteralLines(texts.get(f) as string).some((l) => re.test(l)));
     const [packages, scripts] = SCAN_FOLDER_LITERALS.map((s) => scansOf(s.re));
     expect(packages?.length).toBeGreaterThan(8);
     expect(scripts).toEqual(expect.arrayContaining(["tests/measure-importers.test.ts", "tests/script-help.test.ts"]));
@@ -478,6 +493,10 @@ describe("the source-scan tests' registry (registry-checks.ts REGISTRY_CHECKS, t
     // literals of its test data aside; `// scans: none` declares a file that lists folders and reads no tree.
     expect(unregisteredScan("tests/new.test.ts", `// scans: scripts/\n${fake}`)).toBeUndefined();
     expect(unregisteredScan("tests/new.test.ts", `// A fake checkout.\n// scans: none\n${fake}`)).toBeUndefined();
+    // Round 71 (the round-70-tests-reach report point 3): a literal compared with names no folder, one listed still does.
+    const filtered = ["import { readdirSync } from \"node:fs\";", "const files = readdirSync(\"tests/snapshots\");", "const mine = closure.filter((p) => !p.startsWith(\"packages/\") && p !== \"scripts\");", "const cut = p.replace(\"packages/logs/\", \"\");", ""].join("\n");
+    expect(unregisteredScan("tests/new.test.ts", filtered)).toBeUndefined();
+    expect(unregisteredScan("tests/new.test.ts", `${filtered}const tree = "packages/logs";\n`)).toMatch(/names a packages\/ folder \(tests\/new\.test\.ts:5: const tree = "packages\/logs";\).*`\/\/ scans: none`/);
     expect(unregisteredScan("tests/new.test.ts", `// A fake checkout.\n${fake}`)).toMatch(/`\/\/ scans: packages\/…`/);
   });
 

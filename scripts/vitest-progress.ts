@@ -41,6 +41,11 @@
 // `--logHeapUsage`, the load), which `node scripts/test-times.ts --diag <file> [--against <other>]` tabulates:
 //
 //   EFSIM_TEST_DIAG=$PWD/scratch/diag-a.jsonl npx vitest run --logHeapUsage --reporter=./scripts/vitest-progress.ts
+//
+// Round 71 (the round-70-measure-records report point 2: a container restart killed premerge's suite after 140 of 358
+// files had passed, and the rerun ran all 358): with EFSIM_PASSED_FILES=<an absolute file>, each file that passed
+// appends `{"file": …, "at": …}` there as it finishes (premerge.ts sets it per suite: a killed run's passes are taken
+// by the next premerge at the same clean tree, premerge.ts partialPasses).
 
 import { appendFileSync } from "node:fs";
 import { loadavg } from "node:os";
@@ -186,6 +191,14 @@ export default class ProgressReporter implements Reporter {
     const elapsed = ((performance.now() - this.start) / 1000).toFixed(0);
     const lines = [`[${this.done}/${this.total || "?"}] ${verdict} ${module.relativeModuleId} ${seconds.toFixed(1)} s (at ${elapsed} s, load ${loadavg()[0]?.toFixed(1)})${slowestNote(module)}`, ...(state === "failed" ? failureLines(module) : [])];
     process.stdout.write(`${lines.join("\n")}\n`);
+    const passedFile = process.env["EFSIM_PASSED_FILES"];
+    if (passedFile && state === "passed") {
+      try {
+        appendFileSync(passedFile, `${JSON.stringify({ file: module.relativeModuleId, at: Date.now() })}\n`);
+      } catch {
+        // only a shortcut for the next premerge
+      }
+    }
     const diag = process.env["EFSIM_TEST_DIAG"];
     if (diag) {
       try {

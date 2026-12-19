@@ -2,11 +2,11 @@
 
 import { readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { resolveRuleList } from "@efsim/engine";
+import { resolveRuleList, type TimelineScenario } from "@efsim/engine";
 import { command } from "../command.ts";
 import { parseAssume, underAssume, zeroCompanion } from "../assume.ts";
-import { formatGuided, guidedSearch, writeGuided } from "../guided.ts";
-import { caseGrid, orders, readRuleList, ruleListText, rulesCommand, rulesTable, variantSecondStart, type TableRow } from "../rules.ts";
+import { compareGuided, formatComparison, formatGuided, guidedOutList, guidedSearch, writeGuided, type GuidedOptions, type GuidedResult } from "../guided.ts";
+import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, variantSecondStart, type ScenarioVariant, type TableRow } from "../rules.ts";
 import { readScenario } from "../simulate.ts";
 import { BATTLE_OPTIONS, opt, wholeAtLeast, withBattleOptions } from "./shared.ts";
 
@@ -31,6 +31,11 @@ export default command({
                                           efsim gear --out wrote); its second start its own -zero companion, else it
                                           with the second start's start energy. Cases: lists, then scenarios, then
                                           readings; #1 the first list, plain, on the given scenario
+                [--controlled-variant <op>]  (repeatable) every list with that operator controlled too, on both
+                                          starts (no scenario file: "which operator to control?")
+                [--build-variant <op>.<path>=<value>]  (repeatable) every list with one build field set too, on
+                                          both starts, e.g. Mimino.skillLevels.basic=12 or Rossi.weapon.skillLevels.2=5
+                                          (a number indexes an array; the build is checked against its schema)
                 [--duration s]            Fight length (default 300)
                 [--reaction s]            Reaction delay (default 0.3, jittered ±50%, seeded; 0: a bot)
                 [--seeds k]               Delay seeds (default 5)
@@ -54,9 +59,13 @@ export default command({
                 [--per-seed]              Also a line of each seed's sustained DPS (an older tree's form; team-ab
                                           reads --json where a tree has it)
                 [--json]                  The plain report as one JSON line (rules.ts RulesRecord: each seed's
-                                          sustained DPS, the bot and slow runs, the shares, the fired counts, the
-                                          reference); with several lists, a JSON line per case (each start's per-seed
-                                          sustained DPS and the paired change against the first)
+                                          sustained DPS and whole-fight damage, the damage per operator and skill
+                                          kind, the bot and slow runs, the shares, the fired counts, the reference,
+                                          the example checks); with several lists, a JSON line per case (each
+                                          start's per-seed sustained DPS and the paired change against the first)
+                [--by-kind]               Also the damage per operator and skill kind (basic, battle, combo,
+                                          ultimate, …; triggered: hits no cast made) over the seeds, as DPS over the
+                                          whole fight ± its standard error and share: "how much is her basic attack?"
                 [--format] [--out file]   Only the list rewritten in the examples' form (operators by name, a bare
                                           do for one press, one rule a line; checked against the team), to stdout or
                                           --out; --search's and --guided's --out write it so too
@@ -87,6 +96,16 @@ export default command({
                                           neither the search nor the check plays (default 48; 0: none): --out is
                                           written only when the gain clears twice its standard error, else the list
                                           goes to <out>.unconfirmed and --out stays as it was
+                                          The example checks (engine checkRuleRun, tests/policy-checks.test.ts): a
+                                          candidate failing them on more runs than the current list is refused (each
+                                          rule whose presses cut its operator's own ultimate state tried with a
+                                          "since" guard), and --out needs the final list to fail them no more often
+                                          than the input list; the plain report and the table print their verdict
+                                          --controlled-variant, --build-variant and --scenario-variant: every list
+                                          played on each variant's starts too, scored by the mean over all starts (the
+                                          check's per-start lines: which variant a list wins on); several lists (or a
+                                          folder): a search from each, the final lists paired on the verify seeds' count
+                                          from 3001, --out the best one's
 `,
   options: {
     ...BATTLE_OPTIONS,
@@ -107,8 +126,11 @@ export default command({
     assumptions: { type: "boolean", default: false },
     "per-seed": { type: "boolean", default: false },
     json: { type: "boolean", default: false },
+    "by-kind": { type: "boolean", default: false },
     variant: { type: "string", multiple: true, default: [] },
     "scenario-variant": { type: "string", multiple: true, default: [] },
+    "controlled-variant": { type: "string", multiple: true, default: [] },
+    "build-variant": { type: "string", multiple: true, default: [] },
     format: { type: "boolean", default: false },
     workers: { type: "string" },
     priorities: { type: "boolean", default: false },
@@ -152,9 +174,26 @@ export default command({
       }
     };
     const variants = values.variant.map((v) => ({ label: v, assume: parseAssume(data(), v.split(",").filter(Boolean)) }));
-    if (args.length > 2 || isDir(args[1] as string) || values.priorities || variants.length || values["scenario-variant"].length) {
-      for (const o of ["guided", "search", "compare", "out", "format", "per-seed", "assumptions"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists, --priorities, --variant or --scenario-variant`);
-      const files = args.slice(1).flatMap((a) => (isDir(a) ? readdirSync(a).filter((f) => f.endsWith(".rules.json")).sort().map((f) => join(a, f)) : [a]));
+    const derived = values["controlled-variant"].length + values["build-variant"].length;
+    const listFiles = () => args.slice(1).flatMap((a) => (isDir(a) ? readdirSync(a).filter((f) => f.endsWith(".rules.json")).sort().map((f) => join(a, f)) : [a]));
+    // Round 62 (the round-61-teams report point 1): every list on each scenario variant too, each plain and under each
+    // --variant's readings (caseGrid); a scenario variant's second start is its own zero-energy companion, else the
+    // variant with the second start's start energy (variantSecondStart). Round 71 (the si-mimino-rossi-endmin-team
+    // report point 5): variants derived from both starts, no file; point 3: --guided scores a list on them all.
+    const scenarioVariants = (scenario: TimelineScenario): ScenarioVariant[] => {
+      const read = (f: string) => underAssume(withBattleOptions(values, readScenario(f)), parseAssume(data(), values.assume));
+      const scenarios: ScenarioVariant[] = values["scenario-variant"].map((f) => {
+        const own = also ? zeroCompanion(f) : undefined;
+        return { label: f, scenario: read(f), ...(also ? { alsoScenario: own ? read(own) : variantSecondStart(read(f), alsoScenario()) } : {}) };
+      });
+      const second = also ? alsoScenario() : undefined;
+      for (const op of values["controlled-variant"]) scenarios.push(controlledVariant(data(), scenario, second, op));
+      for (const spec of values["build-variant"]) scenarios.push(buildVariant(data(), scenario, second, spec));
+      return scenarios;
+    };
+    if (!values.guided && (args.length > 2 || isDir(args[1] as string) || values.priorities || variants.length || values["scenario-variant"].length || derived)) {
+      for (const o of ["search", "compare", "out", "format", "per-seed", "assumptions", "by-kind"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists, --priorities, --variant, --scenario-variant, --controlled-variant or --build-variant`);
+      const files = listFiles();
       const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
       let rows: TableRow[] = files.map((f) => ({ label: f, list: readRuleList(f) }));
       if (values.priorities) {
@@ -164,14 +203,7 @@ export default command({
         const all = [own, ...orders(scenario.team.map((b) => b.operator)).filter((o) => o.join() !== own.join())];
         rows = all.map((order, i) => ({ label: `${i === 0 ? "its own: " : ""}${order.map(name).join(" > ")}`, list: rows[0]?.list as TableRow["list"], comboPriority: order }));
       }
-      // Round 62 (the round-61-teams report point 1): every list on each scenario variant too, each plain and under each
-      // --variant's readings (caseGrid); a scenario variant's second start is its own zero-energy companion, else the
-      // variant with the second start's start energy (variantSecondStart).
-      const read = (f: string) => underAssume(withBattleOptions(values, readScenario(f)), parseAssume(data(), values.assume));
-      const scenarios = values["scenario-variant"].map((f) => {
-        const own = also ? zeroCompanion(f) : undefined;
-        return { label: f, scenario: read(f), ...(also ? { alsoScenario: own ? read(own) : variantSecondStart(read(f), alsoScenario()) } : {}) };
-      });
+      const scenarios = scenarioVariants(scenario);
       if (variants.length || scenarios.length) rows = caseGrid(rows, scenarios, variants);
       return rulesTable(data(), scenario, rows, {
         ...opt("seconds", positive(values.duration, "duration")),
@@ -193,10 +225,14 @@ export default command({
       return `Wrote ${values.out} (the list in the examples' form).`;
     }
     if (values.guided) {
+      for (const o of ["search", "compare", "format", "per-seed", "by-kind", "priorities"] as const) if (values[o]) throw new Error(`--${o} is not a --guided option`);
+      if (variants.length) throw new Error("--variant is the table's: --guided searches under the readings --assume gives");
       const count = wholeAtLeast;
       const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
       const team = scenario.team.map((b) => b.operator);
-      const g = await guidedSearch(data(), scenario, readRuleList(args[1] as string), {
+      const files = listFiles();
+      const scenarios = scenarioVariants(scenario);
+      const options: GuidedOptions = {
         ...opt("seconds", positive(values.duration, "duration")),
         ...opt("reaction", reaction),
         ...opt("screenSeeds", count(values["screen-seeds"], "screen-seeds", 2)),
@@ -208,7 +244,8 @@ export default command({
         label: args[0] as string,
         ...(objective ? { objective } : {}),
         assumptions: values.assumptions,
-        ...(values.out ? { out: values.out } : {}),
+        ...(values.out && files.length === 1 ? { out: values.out } : {}),
+        ...(scenarios.length ? { variants: scenarios } : {}),
         ...opt("extend", count(values.extend, "extend", 1)),
         ...opt("rounds", count(values.rounds, "rounds", 1)),
         ...opt("candidates", count(values.edits, "edits", 1)),
@@ -216,11 +253,33 @@ export default command({
         ...opt("penalty", penalty),
         ...opt("workers", count(values.workers, "workers", 1)),
         progress: (line) => process.stderr.write(line + "\n"),
-      });
-      let text = formatGuided(data(), g, `Guided rule search: ${team.map((op) => data().operators[op]?.name ?? op).join(", ")}`, args[1] as string);
+      };
+      const title = `Guided rule search: ${team.map((op) => data().operators[op]?.name ?? op).join(", ")}`;
+      // Several start lists (round 71, the si-mimino-rossi-endmin-team report point 3): a search from each, the final
+      // lists paired on fresh seeds (compareGuided), --out the best one's (writeGuided, so its own confirmation and
+      // checks decide whether it is written there or beside it).
+      const searched: { file: string; g: GuidedResult }[] = [];
+      for (const [i, file] of files.entries()) {
+        if (files.length > 1) process.stderr.write(`search ${i + 1} of ${files.length}: from ${file}\n`);
+        searched.push({ file, g: await guidedSearch(data(), scenario, readRuleList(file), options) });
+      }
+      const texts = searched.map(({ file, g }) => formatGuided(data(), g, files.length > 1 ? `${title} (from ${file})` : title, file));
+      let best = searched[0] as { file: string; g: GuidedResult };
+      if (searched.length > 1) {
+        const v = count(values["verify-seeds"], "verify-seeds", 0);
+        const c = await compareGuided(data(), scenario, searched.map(({ file, g }) => ({ file, list: g.rounds.some((r) => r.kept) ? guidedOutList(g) : g.start.list })), { ...options, ...(v ? { seeds: v } : {}) });
+        best = searched[c.best] as typeof best;
+        texts.push(formatComparison(c).join("\n"));
+      }
+      const g = best.g;
+      let text = texts.join("\n\n");
       if (values.out) {
-        const wrote = writeGuided(data(), g, values.out, args[1] as string);
-        text += wrote === values.out ? `\n\nWrote ${values.out} (the final list${g.verify ? `, confirmed on ${g.verify.seeds} seeds from ${g.verify.first}` : ""}).` : `\n\nDid not write ${values.out}: the final list's gain didn't clear twice its standard error on the ${g.verify?.seeds} seeds from ${g.verify?.first}; it is in ${wrote} (${values.out} as it was).`;
+        const wrote = writeGuided(data(), g, values.out, best.file);
+        const why = [
+          ...(g.verify && !g.verify.confirmed ? [`the final list's gain didn't clear twice its standard error on the ${g.verify.seeds} seeds from ${g.verify.first}`] : []),
+          ...(g.checks && !g.checks.pass ? ["the final list fails the example checks more often than the input list (engine checkRuleRun; the Example checks lines above)"] : []),
+        ];
+        text += wrote === values.out ? `\n\nWrote ${values.out} (the final list${g.verify ? `, confirmed on ${g.verify.seeds} seeds from ${g.verify.first}` : ""}${g.checks ? ", the example checks no worse than the input list's" : ""}).` : `\n\nDid not write ${values.out}: ${why.join("; and ")}; it is in ${wrote} (${values.out} as it was).`;
       }
       return text;
     }
@@ -242,6 +301,7 @@ export default command({
       ...opt("workers", positive(values.workers, "workers", true)),
       assumptions: values.assumptions,
       perSeed: values["per-seed"],
+      byKind: values["by-kind"],
       json: values.json,
       progress: (line) => process.stderr.write(line + "\n"),
     });

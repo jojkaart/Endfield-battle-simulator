@@ -1,17 +1,19 @@
 // The rule driver's event stepping against its frame-by-frame reference (engine policy.ts playRules; docs/design/rules.md
-// "Rule-based rotations"). The checks on a rules run: tests/policy-checks.test.ts.
+// "Rule-based rotations"). The checks on a rules run: tests/policy-checks.test.ts. The example teams are rules.ts
+// exampleTeams (round 71): a new examples/ team is checked by being there.
+// scans: examples/
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { framesOf, playRules, resolveRuleList } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
-import { readRuleList } from "../packages/cli/src/rules.ts";
+import { exampleTeams, readRuleList } from "../packages/cli/src/rules.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
 
 const data = loadGameData();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const EXAMPLE_TEAMS = ["estella-si-akekuri-arcane", "ink-melt", "typhoeus-arcane-liino-perlica", "typhoeus-arcane-liino-kay", "si-mimino-rossi-endmin"] as const;
+const EXAMPLE_TEAMS = exampleTeams();
 const example = (t: string, zero = false) => {
   const sc = readScenario(join(ROOT, "examples", `${t}${zero ? "-zero" : ""}.scenario.json`));
   return { sc, list: resolveRuleList(data, sc.team.map((b) => b.operator), readRuleList(join(ROOT, "examples", `${t}.rules.json`))) };

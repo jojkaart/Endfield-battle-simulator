@@ -22,7 +22,10 @@
 // When the compiled data differs, a line names the parts: a section (`game 1.7: skills`), or per kit its fields, and
 // "(notes only)" where only its notes moved (the "data-parts" job: development data, which names no log).
 // Under the test lock as a short job (beside a rule search, not beside a premerge or a test
-// suite), ending with `EFSIM-DONE identity same|differ|fail` on stdout; exit 0 when every hash is the same, 1 when one
+// suite), except a run of --logs naming at most measure.ts SMALL_MEASURE_LOGS logs (with --worker or not, no
+// --kit-readings: smallIdentity), which runs at once outside it and says so, as a measure of a few logs does (round 71,
+// the round-70-measure-records report point 1: a two-log --worker check waited 20 min for 90 s of work);
+// ending with `EFSIM-DONE identity same|differ|fail` on stdout; exit 0 when every hash is the same, 1 when one
 // differs. A difference is a lead, not a verdict: snapshots:update still decides what moved. On stderr a line when each
 // side starts and `[n/m] <side>: <log>` per item hashed, as measure prints (a hold-out as "a hold-out log"; round 27,
 // round 26's own report point 3: minutes of silence after the first side's total).
@@ -70,13 +73,13 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { isHoldoutKey, readSplit } from "./accuracy.ts";
 import { atCommit, dataLine, removeAtCommit, snapshotCommit } from "./at-commit.ts";
-import { logKeys, pool } from "./measure.ts";
+import { logKeys, pool, SMALL_MEASURE_LOGS } from "./measure.ts";
 import { answerCache } from "./answer-cache.ts";
 import type { MeasureAnswer, MeasureJob } from "./measure-worker.ts";
 import { JOB_KIND_SPECS, JOB_KINDS, TREE_COPY, type JobKind, type KindCheck } from "./measure-jobs/context.ts";
 import { runLockedAsync, testLockFile } from "./testlock.ts";
 import { logCheckKey, logReach, treeAt } from "./test-inputs.ts";
-import { keepIdentityProof, keptPending, PENDING_WRITERS, proofLine } from "./snapshots.ts";
+import { keepIdentityProof, keptPending, PENDING_WRITERS, proofLine, snapshotsPlanLine } from "./snapshots.ts";
 import { endRun, startRun } from "./runstate.ts";
 import { printHelp } from "./usage.ts";
 
@@ -329,28 +332,22 @@ async function main(argv: string[]): Promise<number> {
     const got = new Map<string, Readonly<Record<string, string>>>();
     // The answers kept by code, job, fixture and readings (round 25): a base hashed before costs nothing.
     const cache = answerCache(dir, readings);
-    process.stderr.write(`identity: ${label}: hashing ${jobs.length} item(s) on ${workers} worker(s)\n`);
+    // Each log's snapshot entry too (the entry job, for a proof of the move), in the same pool: pool takes several jobs
+    // of one log since round 71 (the round-70-tests-reach-lock report point 2), each answer by its own job.
+    const entryJobs = entries ? keys.map((key): MeasureJob => ({ key, what: "entry" })) : [];
+    const all = [...jobs, ...entryJobs];
+    process.stderr.write(`identity: ${label}: hashing ${jobs.length} item(s)${entryJobs.length ? ` and ${entryJobs.length} snapshot entries` : ""} on ${workers} worker(s)\n`);
     let hits = 0;
-    await pool(dir, jobs, workers, (a: MeasureAnswer) => {
-      if ("error" in a) got.set(a.key, { error: a.error.split("\n")[0] as string });
-      else if ("identity" in a) got.set(a.key, a.identity);
+    let n = 0;
+    await pool(dir, all, workers, (a: MeasureAnswer, job: MeasureJob) => {
+      if (job.what === "entry") got.set(a.key, { ...(got.get(a.key) ?? {}), entry: entryPart(a) });
+      else if ("error" in a) got.set(a.key, { ...(got.get(a.key) ?? {}), error: a.error.split("\n")[0] as string });
+      else if ("identity" in a) got.set(a.key, { ...a.identity, ...(got.get(a.key)?.["entry"] !== undefined ? { entry: got.get(a.key)?.["entry"] as string } : {}) });
       const fromCache = (cache?.stats.hits ?? 0) > hits;
       hits = cache?.stats.hits ?? 0;
-      process.stderr.write(`${progressLine(got.size, jobs.length, label, a.key, holdout, fromCache)}\n`);
+      process.stderr.write(`${progressLine(++n, all.length, label, a.key, holdout, fromCache)}\n`);
     }, readings, cache);
     process.stderr.write(`identity: ${label}: ${got.size} item(s) hashed${cache?.stats.hits ? ` (${cache.stats.hits} from the answer cache: scripts/answer-cache.ts)` : ""}\n`);
-    if (entries && keys.length) {
-      // A pool of its own: pool keys its jobs by log, so an entry job beside the log's identity job would take its answer.
-      process.stderr.write(`identity: ${label}: each log's snapshot entry (the entry job, for a proof of the move)\n`);
-      let n = 0;
-      hits = cache?.stats.hits ?? 0;
-      await pool(dir, keys.map((key): MeasureJob => ({ key, what: "entry" })), workers, (a: MeasureAnswer) => {
-        got.set(a.key, { ...(got.get(a.key) ?? {}), entry: entryPart(a) });
-        const fromCache = (cache?.stats.hits ?? 0) > hits;
-        hits = cache?.stats.hits ?? 0;
-        process.stderr.write(`${progressLine(++n, keys.length, `${label}, snapshot entries`, a.key, holdout, fromCache)}\n`);
-      }, readings, cache);
-    }
     return got;
   };
   const under = Object.keys(assume).length ? ` under ${Object.entries(assume).map(([k, v]) => `${k}=${v}`).join(", ")}` : "";
@@ -446,6 +443,18 @@ export function reachPlan(o: { readonly full: boolean; readonly worker: boolean;
   return { kind: "none", lines: [`identity: ${replay}${wantData ? `, and the compiled data's inputs (${DATA_INPUTS.join(", ")}) are unchanged` : ""}: nothing hashed can move (--full hashes anyway)`] };
 }
 
+/**
+ * Why an identity run goes outside the test lock, or null (round 71, the round-70-measure-records report point 1):
+ * `--logs` naming at most SMALL_MEASURE_LOGS development logs (a hold-out is never hashed by --logs), with --worker or
+ * without, but no --kit-readings (each kit reading's logs again) and no --full: seconds to a minute or two of CPU.
+ */
+export function smallIdentity(argv: readonly string[]): string | null {
+  const named = argv.flatMap((a, i) => (a === "--logs" ? (argv[i + 1] ?? "").split(",") : a.startsWith("--logs=") ? a.slice("--logs=".length).split(",") : [])).filter(Boolean);
+  if (!named.length || named.length > SMALL_MEASURE_LOGS) return null;
+  if (argv.some((a) => a === "--kit-readings" || a.startsWith("--kit-readings=") || a === "--full")) return null;
+  return `${named.length} log(s) named with --logs (at most ${SMALL_MEASURE_LOGS}: measure.ts SMALL_MEASURE_LOGS)${argv.includes("--worker") ? ", --worker" : ""}`;
+}
+
 /** reachPlan for a run of `argv` comparing --base with `commit` (the tree as queued): git's differences and logReach. */
 export function reachPlanOf(argv: readonly string[], commit: string): ReturnType<typeof reachPlan> {
   const has = (f: string) => argv.includes(f);
@@ -504,14 +513,34 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       process.stderr.write(`identity: the log reach wasn't worked out (${e instanceof Error ? e.message.split("\n")[0] : String(e)}): every part hashed\n`);
     }
   }
+  // The log check reads the same inputs at both sides: what snapshots:update will do with its pending step (round 71).
+  const snapshotsLine = plan.kind !== "full" && snapCommit ? [snapshotsPlanLine(snapCommit)] : [];
   if (plan.kind === "none") {
-    process.stdout.write(`${plan.lines.join("\n")}\nNothing hashed can move: a move.\nEFSIM-DONE identity same\n`);
+    process.stdout.write(`${[...plan.lines, ...snapshotsLine].join("\n")}\nNothing hashed can move: a move.\nEFSIM-DONE identity same\n`);
   } else if (plan.kind === "data" && snapCommit) {
     // The compiled data alone, at once (seconds): no lock.
     startRun("identity", argv.join(" "));
     main([...argv, "--data", "--tree", snapCommit]).then(
       (code) => {
-        process.stdout.write(`${plan.lines.join("\n")}\nEFSIM-DONE identity ${code === 0 ? "same" : "differ"}\n`);
+        process.stdout.write(`${[...plan.lines, ...snapshotsLine].join("\n")}\nEFSIM-DONE identity ${code === 0 ? "same" : "differ"}\n`);
+        endRun("identity", code === 0 ? "same" : "differ");
+        process.exitCode = code;
+      },
+      (e: unknown) => {
+        process.stderr.write(`identity: ${e instanceof Error ? e.message : String(e)}\n`);
+        process.stdout.write("EFSIM-DONE identity fail\n");
+        endRun("identity", "fail");
+        process.exitCode = 2;
+      },
+    );
+  } else if (testLockFile() && !argv.includes("--tree") && smallIdentity(argv)) {
+    // A few named logs: at once, outside the lock (smallIdentity), the tree fixed now all the same.
+    const snap = snapshotCommit(ROOT);
+    process.stderr.write(`identity: ${smallIdentity(argv)}: not queued for the test lock (the tree fixed at ${snap.dirty ? `a snapshot, ${snap.commit.slice(0, 9)}` : `HEAD ${snap.head.slice(0, 9)}`})\n`);
+    startRun("identity", argv.join(" "));
+    main([...argv, "--tree", snap.commit.slice(0, 12)]).then(
+      (code) => {
+        process.stdout.write(`EFSIM-DONE identity ${code === 0 ? "same" : "differ"}\n`);
         endRun("identity", code === 0 ? "same" : "differ");
         process.exitCode = code;
       },

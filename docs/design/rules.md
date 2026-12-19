@@ -399,10 +399,37 @@ ultimate's own follow-up isn't its state for this check (round 59,
 of the kit needs in its `available`): Arcane's second Cluster Strike ends
 her `gloompurger_array` into Gloompurge Arcana, which makes ultimate
 sequence 2 castable; End Stance's cosmovoice_cut gates nothing, so it
-stays a cut. tests/policy-checks.test.ts runs the four example lists (2
-seeds full energy, 1 from zero, 120 s; the Kay team since round 59) and
-expects none of the first two, and a constructed End Stance list to be
-caught.
+stays a cut. tests/policy-checks.test.ts runs every example list
+(`exampleChecks`, `EXAMPLE_CHECK_RUNS`: 2 seeds full energy, 1 from zero,
+120 s) and expects none of the first two, and a constructed End Stance
+list to be caught.
+
+Since round 71 (the si-mimino-rossi-endmin-team report point 1: a
+guided search confirmed a list whose Rossi combo cut his own Crit DMG
+buff, which the test refused only after every number had been measured
+on it) the tools apply the same check. A cut records its rule, the
+ultimate's frame and when the buff would have ended (`ends`);
+`checkProblems` puts a set of runs' failures in words, by press and rule
+("Akekuri's combo (rule 10) cut squad_atk, zone_hold, states of
+Akekuri's own ultimate (4 runs)"); `guardEdits` makes such a rule wait
+`since` that operator's ultimate for as long as the cut buffs would have
+lasted, and two seconds more. `efsim rules` prints the verdict on its
+seed runs (an "Example checks" line, RulesRecord `checks`), and with
+several lists a `checks` column from each list's first
+`TABLE_CHECK_SEEDS` (3) seeds of each start. The guided search keeps a
+candidate only when its screening runs fail the checks no more often
+than the current list's; one that fails more is tried with each guard
+(played on the confirm seeds and judged as an edit), and the report
+names it under "Refused". `--out` is written only when the list it
+writes fails `exampleChecks` and the verify runs no more often than the
+input list (else `<out>.unconfirmed`, as a lost confirmation). The
+checks cost about 1.5 runs' time a run.
+
+The test's 120 s are shorter than a rules run: on 300 s runs the
+Estella example's Akekuri combo (rule 10) cuts her own `squad_atk` and
+`zone_hold` in 4 runs of 8 (seeds 1–4, both starts), which `efsim rules`
+now shows; a 15 s guard on it fails none of the 8 at −0.3% (a probe,
+not applied: the examples don't change in a tooling round).
 
 **Learnability** (`learnability`): opener presses, rules, the rules'
 presses and their **cue cost**: each cue part costs by its rank (1, 2, 3,
@@ -532,11 +559,34 @@ its own `-zero` companion, else it with the second start's start energy,
 `variantSecondStart`), each case paired against the first (the first
 list, plain, on the given scenario) on the same seeds and starts
 (`caseGrid`); one list with a `--variant` is the list against itself.
+Since round 71 (the si-mimino-rossi-endmin-team report point 5: "which
+operator to control" and "her basic attack at 9–12" took eight scenario
+files, each with its `-zero` companion, written with jq) two kinds of
+scenario variant come without a file, derived from both starts:
+`--controlled-variant <op>` (`controlledVariant`: that operator
+controlled) and `--build-variant <op>.<path>=<value>` (`buildVariant`:
+one field of an operator's build set, `Mimino.skillLevels.basic=12`,
+`Rossi.weapon.skillLevels.2=5`; the build checked against
+schemas/build.schema.json, so a misspelt field is refused), each
+repeatable and paired as a `--scenario-variant`.
 `--json` writes a header record and a `TableCaseRecord` per case (each
 start's per-seed sustained DPS, the objective's, the paired change), so
 a later step pairs them again without replaying; with one list and no
 variant, `--json` is the plain report's `RulesRecord`, which
-scripts/team-ab.ts reads (its text only for an older base).
+scripts/team-ab.ts reads (its text only for an older base). Since round
+71 (the si-mimino-rossi-endmin-team report point 4: "how much is
+Mimino's basic attack?" took a scratch replay, which played expected
+crits and gave 14.5M where `efsim rules` said 20.3M) the record also
+has each seed's whole-fight damage (`totals`) and the damage per
+operator and skill kind (`byKind`, `kindRows`: mean over the seeds ±
+its standard error and share; a hit's kind is its cast's, `triggered`
+for a hit no cast made; engine `PolicyRun.byKind`), which `--by-kind`
+prints as a table. A script that plays a list itself starts from engine
+`rulesScenario(data, scenario, seconds)`: `rulesFight` with `efsim
+rules`' crit mode (`distributionCritMode`: the crits a trigger reads
+rolled where the team has a crit trigger, Rossi's), never `rulesFight`
+alone, whose scenario keeps the file's expected crits and mutes those
+triggers.
 
 **Results** (sustained DPS over 300 s, 0.3 s delay, 32 fresh seeds
 1001–1032, common random numbers, the fixed driver (one start check and
@@ -556,6 +606,34 @@ one. The opener-and-loop searches (`--loop --sync`) take hours per team
 (44 min to 5 h in their measurements) and weren't run again; their old
 loops for the owner's team (INT build, other team order) aren't
 comparable.
+
+### Adding an example team (round 71)
+
+An example team is three files in examples/: `<team>.scenario.json`,
+its zero-energy companion `<team>-zero.scenario.json` (the same but its
+`startEnergy`) and `<team>.rules.json`; with all three it is one of
+cli rules.ts `exampleTeams`, which scripts/team-ab.ts's default teams
+(and its short seeds ticket, `SHORT_SEED_TEAMS`), the example checks
+(tests/policy-checks.test.ts) and the event stepping's reference
+(tests/policy-stepping.test.ts) read, so no list needs an edit (round
+71, the si-mimino-rossi-endmin-team report point 2: five hand-kept
+lists, one found only by a premerge). What is left by hand:
+
+1. A guided search writes the list (`efsim rules <scenario> <rules>
+   --guided --out …`): it keeps only lists that pass the example checks
+   (above) and are confirmed on seeds from 2001; `efsim rules` prints
+   the checks' verdict for a hand-written one.
+2. tests/team-order.test.ts names every example scenario whose kits
+   read team slots (Si): a new one that does fails its first test until
+   both its files join that list. tests/examples.test.ts snapshots
+   every scenario: `npm run snapshots:update`. Both carry a `// scans:
+   examples/` header, so `npm run lint:changed` runs them for a new
+   example file.
+3. A team page in docs/teams/ with the numbers (`efsim rules <scenario>
+   <rules> --seeds 32 --first-seed 1001`, both starts), and its line in
+   docs/design/rules.md's results where a round measures every team.
+4. The slower subsets keep their own lists on purpose (tests/policy.test.ts,
+   tests/policy-startcheck*.test.ts: a team added there costs a minute).
 
 ### Diagnosis, marginal values, gear on rules (phase 2, 2026-11-16)
 
@@ -847,6 +925,40 @@ each kept edit's gain per start beside the objective's, and the final
 check on fresh seeds per start. `efsim rules --compare` gives the same
 verdict (the objective, each start's gain beside it). The cost: twice
 the runs of a one-start search.
+
+**Scenario variants and several start lists** (round 71, the
+si-mimino-rossi-endmin-team report point 3: with the controlled operator
+open, one search per operator found its own local optimum, a
+Si-controlled one 9% below another start's list played with Si
+controlled). `--guided` takes `--controlled-variant`, `--build-variant`
+and `--scenario-variant`: each variant's scenario and its second start
+join the starts (guided.ts `guidedStarts`), every list played on each
+and scored by the mean over all of them, so the check's per-start lines
+say which variant a list wins on (`--objective first` refuses them; the
+split-by-start edits still read the given start against its companion).
+Several lists (or a folder) with `--guided` search from each, then pair
+the final lists on fresh seeds from 3001 on every start
+(`compareGuided`), and `--out` is the best one's. Measured on the five
+example teams (a scratch script, not kept, a with-lock ticket: 2 rounds, 12 directed
+and 2 random edits, 4 / 12 / 16 seeds, 3 workers, each team plain against
+one controlled-operator variant, the team's first operator that isn't
+controlled; the three lists then on 24 seeds from 3001, four starts):
+
+| Team (variant) | Runs plain → variant | Seconds | Kept plain / variant | Final lists, four-start mean against the best |
+|---|---|---|---|---|
+| Estella (Akekuri controlled) | 392 → 848 | 456 → 414 | an Akekuri ultimate hold / a Si ultimate hold | input −0.76% ± 0.40, plain −0.10% ± 0.32, variant best; plain is the best on both given starts (+2.8%, +3.3% on the input) and −2.1% on Akekuri controlled, where the variant's is the best |
+| Ink Melt (Si controlled) | 312 → 640 | 120 → 207 | the same Si ultimate hold | the same list; with Si controlled the list plays 12k (the list has no filler of its own: the basic attack is the controlled operator's, Si's there, never Laevatain's) |
+| Typhoeus, Perlica (Arcane controlled) | 360 → 864 | 186 → 566 | nothing / Arcane's combo rule up a place | variant +1.53% ± 0.35 on the input (the given starts the same, Arcane controlled from zero +8.7%) |
+| Typhoeus, Kay (Arcane controlled) | 408 → 832 | 321 → 394 | nothing / nothing | the same |
+| Si, Mimino, Rossi, Endmin (Mimino controlled) | 280 → 656 | 116 → 286 | nothing / nothing | the same |
+
+The cost is the starts' count in runs (×2.1 to ×2.4 for one variant;
+×1.56 in time over the five, which stops on a round that keeps
+nothing); the benefit is a list that doesn't buy a gain under one
+controlled operator with a loss under another (Estella) and an edit
+only a variant's starts show (Typhoeus, Perlica). Kept as options: a
+search without a variant plays as before. The examples' lists are
+unchanged (round 71 is a tooling round).
 
 **What tells the starts apart in play** (measured 2026-11-22, the three
 questions, the lists against the edited lists on fresh seeds 1001–1032,
