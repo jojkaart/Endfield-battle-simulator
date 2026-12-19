@@ -195,14 +195,14 @@ export interface VitestOutcome {
  * kept: `filter`), and a pass there is a pass (`rerun`), which writes the pass record the guard reads. A file that
  * times out again alone is a failure (`again`): a change that hangs times out too.
  */
-export function vitestWithRerun(files: readonly string[], filter: readonly string[], runner: VitestRunner, report: string, root = ROOT): VitestOutcome {
+export function vitestWithRerun(files: readonly string[], filter: readonly string[], runner: VitestRunner, report: string, root = ROOT, say: (line: string) => void = (l) => process.stdout.write(`${l}\n`)): VitestOutcome {
   const first = runner([...files, ...filter], report);
   if (first.status === 0) return { status: 0, rerun: [], again: [] };
   const rel = (f: string) => (isAbsolute(f) ? relative(root, f) : f);
   const timedOut = first.report ? timeoutOnlyFiles(first.report) : null;
   if (!timedOut) return { status: first.status, rerun: [], again: [] };
   const names = timedOut.map(rel);
-  process.stdout.write(`lint:changed: only timeouts failed (${names.join(", ")}); re-running those files alone with a 300 s timeout (premerge's rule)\n`);
+  say(`lint:changed: only timeouts failed (${names.join(", ")}); re-running those files alone with a 300 s timeout (premerge's rule)`);
   const logs = names.some((f) => f.startsWith("tests/slow/")) ? ["--config", "vitest.logs.config.ts"] : [];
   const second = runner([...logs, "--testTimeout=300000", ...names, ...filter], report);
   if (second.status === 0) return { status: 0, rerun: names, again: [] };

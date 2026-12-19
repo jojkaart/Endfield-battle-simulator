@@ -83,7 +83,9 @@ describe("lint:changed's timeout re-run", () => {
 
   it("re-runs the files that only timed out alone with a 300 s timeout, and counts a pass there as a pass", () => {
     const { runner, calls } = fake([{ status: 1, report: reportOf({ "tests/a.test.ts": timeout, "tests/b.test.ts": null }) }, { status: 0 }]);
-    expect(vitestWithRerun(["tests/a.test.ts", "tests/b.test.ts"], ["-t", "x"], runner, "/tmp/r.json", "/r")).toEqual({ status: 0, rerun: ["tests/a.test.ts"], again: [] });
+    const said: string[] = [];
+    expect(vitestWithRerun(["tests/a.test.ts", "tests/b.test.ts"], ["-t", "x"], runner, "/tmp/r.json", "/r", (l) => said.push(l))).toEqual({ status: 0, rerun: ["tests/a.test.ts"], again: [] });
+    expect(said).toEqual(["lint:changed: only timeouts failed (tests/a.test.ts); re-running those files alone with a 300 s timeout (premerge's rule)"]);
     expect(calls[1]).toEqual(["--testTimeout=300000", "tests/a.test.ts", "-t", "x"]);
     expect(rerunLine(["tests/a.test.ts"])).toMatch(/^lint:changed: TIMEOUT \(passed alone\): tests\/a\.test\.ts: /);
     expect(rerunLine([])).toBeUndefined();
@@ -94,7 +96,7 @@ describe("lint:changed's timeout re-run", () => {
     expect(vitestWithRerun(["tests/a.test.ts", "tests/b.test.ts"], [], real.runner, "/tmp/r.json", "/r")).toEqual({ status: 1, rerun: [], again: [] });
     expect(real.calls).toHaveLength(1);
     const hang = fake([{ status: 1, report: reportOf({ "tests/slow/a.test.ts": timeout }) }, { status: 1, report: reportOf({ "tests/slow/a.test.ts": "Test timed out in 300000ms." }) }]);
-    expect(vitestWithRerun(["tests/slow/a.test.ts"], [], hang.runner, "/tmp/r.json", "/r")).toEqual({ status: 1, rerun: [], again: ["tests/slow/a.test.ts"] });
+    expect(vitestWithRerun(["tests/slow/a.test.ts"], [], hang.runner, "/tmp/r.json", "/r", () => {})).toEqual({ status: 1, rerun: [], again: ["tests/slow/a.test.ts"] });
     expect(hang.calls[1]).toEqual(["--config", "vitest.logs.config.ts", "--testTimeout=300000", "tests/slow/a.test.ts"]);
     expect(againDetail(["tests/slow/a.test.ts"])).toMatch(/timed out again alone with a 300 s timeout: a hang the change made/);
     const passed = fake([{ status: 0 }]);
