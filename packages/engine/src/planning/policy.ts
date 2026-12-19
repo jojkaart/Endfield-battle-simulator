@@ -214,9 +214,42 @@ export function describeStep(data: GameData, s: PolicyStep): string {
   return s.shows === undefined ? base : `${base} (only if it shows ${s.shows})`;
 }
 
+/** An operator's id from its id or its name (a list read but not resolved names operators by name); else itself. */
+function operatorOf(data: GameData, op: string): string {
+  if (data.operators[op]) return op;
+  return Object.entries(data.operators).find(([, o]) => o.name === op)?.[0] ?? op;
+}
+
 function buffWords(data: GameData, b: { readonly operator: string; readonly buff: string }, on: boolean): string {
-  const v = data.kits.operators[b.operator]?.buffs.find((x) => x.id === b.buff)?.visible;
-  return `${data.operators[b.operator]?.name ?? b.operator} ${v ? (on ? v.on : v.off) : on ? `has ${b.buff} up` : `hasn't ${b.buff} up`}`;
+  const op = operatorOf(data, b.operator);
+  const v = data.kits.operators[op]?.buffs.find((x) => x.id === b.buff)?.visible;
+  return `${data.operators[op]?.name ?? b.operator} ${v ? (on ? v.on : v.off) : on ? `has ${b.buff} up` : `hasn't ${b.buff} up`}`;
+}
+
+/**
+ * How a cue's visible states show on screen, from the kit (KitBuff.visible / StackDef.visible `why`): one line per
+ * `buff` or `stacks` part, "Si: the battle-skill button becomes Initial Stroke" (round 72, the
+ * round-71-rossi-combo-ultimate report point 4: a rule's cue named a buff, and only the kit file said it is the
+ * button's state). `efsim rules`' list (describeRuleList) and `efsim player` print them under the rule.
+ */
+export function cueSigns(data: GameData, cue: PolicyCue): string[] {
+  const out = new Set<string>();
+  const walk = (c: PolicyCue): void => {
+    if ("all" in c) c.all.forEach(walk);
+    else if ("any" in c) c.any.forEach(walk);
+    else if ("not" in c) walk(c.not);
+    else if ("buff" in c) {
+      const op = operatorOf(data, c.buff.operator);
+      const v = data.kits.operators[op]?.buffs.find((x) => x.id === c.buff.buff)?.visible;
+      if (v) out.add(`${data.operators[op]?.name ?? op}: ${v.why}`);
+    } else if ("stacks" in c) {
+      const op = operatorOf(data, c.stacks.operator);
+      const s = data.kits.operators[op]?.stacks?.find((x) => x.id === c.stacks.stack);
+      if (s?.visible) out.add(`${data.operators[op]?.name ?? op}'s ${s.label}: ${s.visible.why}`);
+    }
+  };
+  walk(cue);
+  return [...out];
 }
 
 /** A cue as the player would say it ("Arcane's combo lights up"). */

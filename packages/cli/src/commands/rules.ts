@@ -6,7 +6,7 @@ import { resolveRuleList, type TimelineScenario } from "@efsim/engine";
 import { command } from "../command.ts";
 import { parseAssume, underAssume, zeroCompanion } from "../assume.ts";
 import { compareGuided, formatComparison, formatGuided, guidedOutList, guidedSearch, writeGuided, type GuidedOptions, type GuidedResult } from "../guided.ts";
-import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, variantSecondStart, type ScenarioVariant, type TableRow } from "../rules.ts";
+import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, variantNotes, variantSecondStart, type ScenarioVariant, type TableRow } from "../rules.ts";
 import { readScenario } from "../simulate.ts";
 import { BATTLE_OPTIONS, opt, wholeAtLeast, withBattleOptions } from "./shared.ts";
 
@@ -20,8 +20,9 @@ export default command({
   efsim rules <scenario.json> <rules.json|dir> <rules.json|dir>…   Several lists (a folder: its *.rules.json) on
                                           common seeds (default 32 from 1001: --seeds, --first-seed) and both starts
                                           (--also, default the zero-energy companion; "none"), in one batch: per list
-                                          and start the mean (sd), the objective across starts, and the paired change
-                                          ± standard error against the first list, by start and on the objective
+                                          and start the mean (sd), the objective across starts ± its standard
+                                          error, and the paired change ± standard error against the first list,
+                                          by start and on the objective
                 [--priorities]            With one list: it under every combo priority order of the team
                                           (comboPriority; n! rows, the scenario's own first)
                 [--variant <id>=<r>[,…]]  (repeatable; one list or several) every list under each variant's readings
@@ -32,7 +33,9 @@ export default command({
                                           with the second start's start energy. Cases: lists, then scenarios, then
                                           readings; #1 the first list, plain, on the given scenario
                 [--controlled-variant <op>]  (repeatable) every list with that operator controlled too, on both
-                                          starts (no scenario file: "which operator to control?")
+                                          starts (no scenario file: "which operator to control?"); a list's
+                                          filler is the controlled operator's, so the variant changes who
+                                          basic-attacks too: a note under the table (and before --guided) says so
                 [--build-variant <op>.<path>=<value>]  (repeatable) every list with one build field set too, on
                                           both starts, e.g. Mimino.skillLevels.basic=12 or Rossi.weapon.skillLevels.2=5
                                           (a number indexes an array; the build is checked against its schema)
@@ -205,7 +208,11 @@ export default command({
       }
       const scenarios = scenarioVariants(scenario);
       if (variants.length || scenarios.length) rows = caseGrid(rows, scenarios, variants);
-      return rulesTable(data(), scenario, rows, {
+      // A variant that changes more than its label says (controlledVariant: who basic-attacks), under the table; on
+      // stderr with --json, whose stdout is JSON lines only (round 72, the round-71-rules-searches report point 4).
+      const notes = variantNotes(scenarios);
+      if (values.json) for (const n of notes) process.stderr.write(`${n}\n`);
+      const table = await rulesTable(data(), scenario, rows, {
         ...opt("seconds", positive(values.duration, "duration")),
         ...opt("reactionSeconds", reaction),
         ...opt("seeds", positive(values.seeds, "seeds", true)),
@@ -215,6 +222,7 @@ export default command({
         json: values.json,
         progress: (line) => process.stderr.write(line + "\n"),
       });
+      return values.json || notes.length === 0 ? table : `${table}\n\n${notes.join("\n")}`;
     }
     if (values.json && (values.format || values.guided)) throw new Error(`--json is the report's record: not with --${values.format ? "format" : "guided"}`);
     if (values.format) {
@@ -232,6 +240,9 @@ export default command({
       const team = scenario.team.map((b) => b.operator);
       const files = listFiles();
       const scenarios = scenarioVariants(scenario);
+      // Said before the search starts, and again under its report (round 72, the round-71-rules-searches report point 4).
+      const notes = variantNotes(scenarios);
+      for (const n of notes) process.stderr.write(`guided: ${n}\n`);
       const options: GuidedOptions = {
         ...opt("seconds", positive(values.duration, "duration")),
         ...opt("reaction", reaction),
@@ -272,7 +283,7 @@ export default command({
         texts.push(formatComparison(c).join("\n"));
       }
       const g = best.g;
-      let text = texts.join("\n\n");
+      let text = [...texts, ...(notes.length ? [notes.join("\n")] : [])].join("\n\n");
       if (values.out) {
         const wrote = writeGuided(data(), g, values.out, best.file);
         const why = [

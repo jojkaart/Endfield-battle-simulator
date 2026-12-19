@@ -4,9 +4,65 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 388 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 389 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-19: Round 72 C: the rules tools
+
+Goal: friction round 72, agent C: seven points of the round-71 reports
+on the rules searches, the rules command, policydiag and policy (base
+1f85bb17). A tooling round: no log moves; one example list (Estella's)
+changed within the noise, as the brief allowed.
+
+Done, one commit a point:
+
+- round-71-player-model point 1: diagnose.ts `PlayOptions` (seconds,
+  reaction, player, workers) is the record every search's options extend
+  and `playOptionsOf` its picker; every `playSettings` call takes it.
+  tests/play-options.test.ts scans packages/cli/src for the calls.
+- round-71-rossi-combo-ultimate point 3: round 71's narrow rule (an
+  `endsWithCast` buff whose modifiers are all `onlyKinds` ultimate, left
+  out of `ultimateBuffs`) is replaced by an effect check in
+  `checkRuleRun`: a buff only damage modifiers read (`onlyModifiersRead`)
+  is a cut only where the run without the press, to the buff's end, lands
+  a later hit that reads it. Rossi's three dismissed presses in the 300 s
+  runs are the same as before; Akekuri's squad_atk stays a cut.
+- round-71-rossi-combo-ultimate point 4: engine `cueSigns` (the kit's
+  `visible.why` of a cue's buff and stack parts): a "seen as" line under
+  the rule in `efsim rules`' list and an "On screen" block in `efsim
+  player <list>`. `efsim player` had printed "Si hasn't artful_intent up"
+  for the example list: the cue words now find a visible buff by an
+  unresolved list's operator name. `rules --format` writes the list file
+  only, so it is left as it is.
+- round-71-rossi-combo-ultimate point 5: the rules table's objective
+  column is "mean ± se" (`objectiveText`), on every table.
+- round-71-rules-searches point 1: `exampleChecks` plays the lists' own
+  fight (`rulesScenario`, 300 s, its crit mode, the seed's crits). The
+  Estella list then failed (Akekuri's combo cut squad_atk and zone_hold
+  in 7 of 16 runs, seeds 1–8 of both starts), so its rule 10 took round
+  71's 15 s `since` guard: none fail, and the objective moved +0.22% ±
+  0.48 (32 seeds from 1001: 59,744 ± 224 → 59,875 ± 196), within the
+  noise. The timer-free guard (not in her ultimate) was −0.28% ± 0.40
+  with one Si cut in 16 runs: written in the list and the team page for
+  the owner to weigh. tests/policy-checks.test.ts takes about 33 s (54 s
+  under a load of 13), near the 40 s split line: not split (14 lines
+  cite it as the example checks' test).
+- round-71-rules-searches point 2: scripts/probes/planning/guided-ab.ts,
+  the guided search per example team at two settings over round 71's
+  reduced preset, then the input and final lists paired on seeds from
+  3001; a code change as two runs (`--out` at the base via at-commit,
+  `--with` here).
+- round-71-rules-searches point 4: `controlledVariant` notes that a
+  list's filler follows the controlled operator (`variantNotes`), under
+  the table and before a `--guided` search. No `keep-filler` form: a
+  basic step is the controlled operator's only (policy.ts checkStep).
+
+No snapshot key and no log's verdict moved (the change reaches no log
+check). docs/open-problems.md's round-71 item 2 is fixed by this entry.
+
+Problems: a container restart killed a lint:changed run and a queued
+`efsim rules` ticket; both ran again (the rules ticket with `--at HEAD`).
 
 ## 2026-12-19: Friction round 72 A: lint:changed's timeouts, test reach, script side effects, splits
 
@@ -461,63 +517,3 @@ itself instead. The guard-registries point's optional stub-engine test
 was left out. CLAUDE.md's lines are in
 docs/for-the-lead/round-71-measure-queue.md (six blocks, dry-run
 applies).
-
-## 2026-12-19: Friction round 71 B: the guard, test reach, registries, merge
-
-**Goal:** agent B of friction round 71: twelve report points on the bash
-guard, test-inputs, lint:changed, the registries, merge and the worktree
-setup. A tooling round: no verdict or example total moves, no snapshot
-key added.
-
-**Done**, one commit a point:
-
-- round-70-tests-reach point 1: the guard refuses a commit by pathspec
-  that drops an export a changed file it leaves out imports at HEAD
-  (bash-guard.ts droppedExports / droppedExportRefusal).
-- round-70-measure-records point 7: a stale message file's refusal names
-  the next free `scratch/msg-<n>.txt` first (freshMessageFile); the
-  recipe's CLAUDE.md line goes through docs/for-the-lead/.
-- round-70-tests-reach point 3: test-inputs.ts unregisteredScan reads a
-  literal compared with a string method or `===` as no scanned folder
-  (scanLiteralLines); its message names `// scans: none`.
-- round-70-unaided-variants point 2: the name-by-name closure follows a
-  barrel's `export *` only to a module that exports the name, never one
-  that only declares it locally (ModuleInfo.exportedDecl); lint:changed
-  fails a reach into planning/ (planningReach).
-- batch-6-mimino point 1: a kit file's change runs every kit-walking test
-  (registry-checks.ts: kits, kits-priority, trigger-index,
-  skill-specification, finisher-gate whole, four named tests elsewhere;
-  kit-delayed-conditions by a `// scans:` header); lint:changed runs the
-  whole-file checks in one vitest run (registryRuns).
-- batch-6-mimino point 5: tests/kits.test.ts's missing snapshot entry is
-  a note outside premerge, a failure inside it (premerge.ts main sets
-  EFSIM_SNAPSHOTS_STRICT, agent A's file, its own commit). Set in main,
-  not at the module's top: tests import premerge.ts.
-- round-70-unaided-views point 4: tests/barrel-exports.test.ts imports
-  each barrel's star modules and names a name two of them export with
-  different values (Node drops it, vitest's runner keeps the first, so
-  the barrel alone can't show it; tsc's TS2308 already fails lint:changed
-  through importersOf).
-- round-70-unaided-views point 3: the guard judges a zmdlogs view with
-  the CLI of the checkout the command runs in (viewRoot), main's on any
-  failure.
-- round-70-guard-registries point 1: setup-worktree says when the clone
-  is shallow; the test naming d91f283 says so when the commit is absent.
-- round-70-guard-registries point 2: `npm run merge` resolves a conflict
-  made only of measure-format.ts WORKER_FILES lines by hashing the merged
-  files (setWorkerBlobs); the bump stays the agent's.
-- round-70-friction-docs point 3: tests/helpers/git-repo.ts tempRepo;
-  doc-links' renumber tests and the guard's dropped-export test use it.
-- round-70-tests-reach point 4: a for-the-lead block, the round start
-  runs `identity --base <base> --full` at the base. Not `measure
-  --with-identity` as the report proposed: at the base its identity
-  compares a tree with itself and hashes nothing.
-
-**Problems:** point 10's lint:changed failed twice on test timeouts alone
-(load average 20–29; both files pass alone), committed with
-`--no-verify`, said in its message. A first kits-test version put the
-strictness flag in tests/snapshot.ts, which reached the pending logs'
-check; kept local to tests/kits.test.ts instead.
-
-**For the lead:** docs/for-the-lead/round-71-guard-registries.md (four
-CLAUDE.md blocks).

@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { advance, apply, createContext, init, kitAssumptions, resolveRuleList, rulesFight, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
-import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, variantSecondStart, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
+import { buildVariant, caseGrid, controlledVariant, objectiveText, orders, readRuleList, ruleListText, rulesCommand, rulesTable, variantNotes, variantSecondStart, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
 import { normalized, readRules } from "../scripts/team-ab.ts";
 import { checksLines, compareGuided, COMPARE_SEED, deletionEdits, formatComparison, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, ruleListDiff, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
 import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
@@ -127,6 +127,10 @@ describe("efsim rules with several lists", () => {
     const plain = await rulesCommand(data, owner, l, "a", { seconds: 20, seeds: 2, firstSeed: 1001, workers: 1 });
     const mean = /Sustained DPS after the opener[^:]*: ([\d,]+)/.exec(plain)?.[1] as string;
     expect(text).toMatch(new RegExp(`^1 +a +${mean} \\(`, "m"));
+    // Round 72 (the round-71-rossi-combo-ultimate report point 5): the objective as a page quotes it, mean ± se.
+    expect(text).toMatch(/^1 +a +[\d,]+ \([\d,]+\) +[\d,]+ \([\d,]+\) +[\d,]+ ± [\d,]+ +\d+ +pass$/m);
+    expect(objectiveText([10, 12, 14])).toBe("12 ± 1");
+    expect(objectiveText([5])).toBe("5 ± 0");
     // --priorities' rows: one list under each combo priority order.
     expect(orders(["a", "b", "c"])).toHaveLength(6);
     const team = owner.team.map((b) => b.operator);
@@ -151,6 +155,11 @@ describe("efsim rules with several lists", () => {
     // both starts, no file; a build variant to the value it has is the same runs.
     const ctl = controlledVariant(data, owner, zero, "Si");
     expect([ctl.label, ctl.scenario.controlled, ctl.alsoScenario?.controlled, ctl.alsoScenario?.startEnergy]).toEqual(["Si controlled", SI, SI, zero.startEnergy]);
+    // Round 72 (the round-71-rules-searches report point 4): the variant changes who basic-attacks, and says so; the
+    // given start's own controlled operator as a variant changes nothing and has no note.
+    const ownControlled = owner.controlled ?? (owner.team[0]?.operator as string);
+    expect(variantNotes([ctl])).toEqual([expect.stringMatching(/^Note \(Si controlled\): a list's filler \(its basic attacks, or dives\) follows the controlled operator: Si's on this variant, \w+'s on the given start/)]);
+    expect(variantNotes([controlledVariant(data, owner, zero, ownControlled)])).toEqual([]);
     const siBasic = owner.team.find((b) => b.operator === SI)?.skillLevels?.basic as number;
     const same = buildVariant(data, owner, zero, `Si.skillLevels.basic=${siBasic}`);
     const lower = buildVariant(data, owner, zero, "si.skillLevels.basic=9");

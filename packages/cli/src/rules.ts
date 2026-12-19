@@ -17,6 +17,7 @@ import {
   checksPass,
   critTriggers,
   cueCost,
+  cueSigns,
   describeCue,
   describeRule,
   distributionCritMode,
@@ -30,6 +31,7 @@ import {
   startsObjective,
   type GameData,
   type Learnability,
+  type PolicyCue,
   type PolicyRun,
   type RuleList,
   type RuleRunChecks,
@@ -307,15 +309,23 @@ function formatKinds(rows: readonly KindRow[], seconds: number, seeds: number): 
 }
 
 const n0 = (x: number) => num(Math.round(x), 0);
+/**
+ * A list's objective over its seeds as a team page quotes it, "68,084 ± 412": the mean and its standard error (the
+ * per-seed values' sd ÷ √seeds; round 72, the round-71-rossi-combo-ultimate report point 5: the table gave a bare mean,
+ * and a page's "± …" had to be computed from --json).
+ */
+export const objectiveText = (xs: readonly number[]): string => `${n0(mean(xs))} ± ${n0(xs.length > 1 ? (sd(xs) * Math.sqrt(xs.length / (xs.length - 1))) / Math.sqrt(xs.length) : 0)}`;
 const RANK_WORDS: Readonly<Record<number, string>> = { 0: "none", 1: "a combo lighting up", 2: "SP or Typhoeus's arrows / Signs", 3: "the enemy's statuses or an operator's visible state", 4: "an ultimate ready (or how many are)", 5: "counting Final Strikes or reading an ultimate's gauge", 6: "a combo's cooldown", 7: "a timer in the head" };
 
 /** The list in the player's words: opener, numbered rules (with their cue cost), filler. */
 export function describeRuleList(data: GameData, list: RuleList, fired?: readonly number[]): string[] {
   const lines = [`Opener: ${list.opener.length ? list.opener.map((s) => describeStep(data, s)).join(", then ") : "none"}`];
-  for (const s of list.sets ?? []) lines.push(`Set ${s.name}: its rules are read only while ${describeCue(data, s.when)} [cue cost ${cueCost(s.when).cost}, once]`);
+  // A visible state's sign on screen (engine cueSigns: the kit's `visible.why`), under the set or rule that reads it.
+  const seen = (cue: PolicyCue, indent: string) => cueSigns(data, cue).map((s) => `${indent}seen as: ${s}`);
+  for (const s of list.sets ?? []) lines.push(`Set ${s.name}: its rules are read only while ${describeCue(data, s.when)} [cue cost ${cueCost(s.when).cost}, once]`, ...seen(s.when, "  "));
   list.rules.forEach((r, i) => {
     const c = cueCost(r.when);
-    lines.push(`  ${i + 1}. ${describeRule(data, r, list.sets)}  [cue cost ${c.cost}${fired ? `; fired ${fired[i]}×` : ""}]`);
+    lines.push(`  ${i + 1}. ${describeRule(data, r, list.sets)}  [cue cost ${c.cost}${fired ? `; fired ${fired[i]}×` : ""}]`, ...seen(r.when, " ".repeat(`  ${i + 1}. `.length)));
   });
   lines.push(`Otherwise: ${list.filler === "dive" ? "dive (jump attacks)" : "basic attacks"} with the controlled operator.`);
   return lines;
@@ -607,6 +617,13 @@ export interface ScenarioVariant {
   readonly label: string;
   readonly scenario: TimelineScenario;
   readonly alsoScenario?: TimelineScenario;
+  /** What the variant changes beyond its label that a reader should know (controlledVariant: who basic-attacks). */
+  readonly note?: string;
+}
+
+/** The variants' notes as report lines ("Note (Si controlled): …"), none without a note. */
+export function variantNotes(variants: readonly ScenarioVariant[]): string[] {
+  return variants.flatMap((v) => (v.note ? [`Note (${v.label}): ${v.note}`] : []));
 }
 
 /** A team member by id or by name as the game shows it (case-insensitive), as rule lists name them. */
@@ -620,11 +637,18 @@ export function teamOperator(data: GameData, team: readonly string[], x: string)
 /**
  * `--controlled-variant <op>` (round 71, the si-mimino-rossi-endmin-team report point 5: "which operator to control"
  * took a scenario file per operator and its `-zero` companion, written with jq): the given scenario and its second
- * start with that operator controlled.
+ * start with that operator controlled. A rule list's filler (its basic attacks, or dives with `"filler": "dive"`) is
+ * always the controlled operator's, so the variant also changes who fills: its `note` says so (round 72, the
+ * round-71-rules-searches report point 4: Ink Melt with Si controlled played 12,024 DPS against 74,497 with Laevatain,
+ * since Laevatain no longer basic-attacked, and the note was read as a finding about Si).
  */
 export function controlledVariant(data: GameData, scenario: TimelineScenario, also: TimelineScenario | undefined, op: string): ScenarioVariant {
-  const id = teamOperator(data, scenario.team.map((b) => b.operator), op);
-  return { label: `${data.operators[id]?.name ?? id} controlled`, scenario: { ...scenario, controlled: id }, ...(also ? { alsoScenario: { ...also, controlled: id } } : {}) };
+  const team = scenario.team.map((b) => b.operator);
+  const id = teamOperator(data, team, op);
+  const was = scenario.controlled ?? (team[0] as string);
+  const name = (x: string) => data.operators[x]?.name ?? x;
+  const note = `a list's filler (its basic attacks, or dives) follows the controlled operator: ${name(id)}'s on this variant, ${name(was)}'s on the given start, so a list written for ${name(was)} controlled plays another rotation here: its DPS answers "this list with ${name(id)} filling", not "${name(id)} controlled" in general`;
+  return { label: `${name(id)} controlled`, scenario: { ...scenario, controlled: id }, ...(also ? { alsoScenario: { ...also, controlled: id } } : {}), ...(id !== was ? { note } : {}) };
 }
 
 let buildCheck: ((b: unknown) => string | null) | null = null;
@@ -740,8 +764,9 @@ export const orders = (xs: readonly string[]): string[][] => (xs.length <= 1 ? [
  * `efsim rules <scenario> <rules.json> <rules.json>…` (or a folder, or `--priorities`): several lists played on common
  * seeds, on the given start and the second one, in one batch (round 60, the round-57-teams report point 1: every team
  * decision was "is list B better than A under the objective across starts?", each a hand-written scorer and a lock
- * ticket): per list and start the mean (sd), the objective across starts (the mean of the starts per seed), and the
- * paired change ± standard error against the first row, by start and on the objective, in `--compare`'s words. A row
+ * ticket): per list and start the mean (sd), the objective across starts (the mean of the starts per seed; with one
+ * start, its mean) ± its standard error (objectiveText), and the paired change ± standard error against the first row,
+ * by start and on the objective, in `--compare`'s words. A row
  * may carry readings and a scenario of its own (caseGrid: `--variant`, `--scenario-variant`), and `json` gives the
  * per-seed rows as records for a later step to pair again without replaying.
  */
@@ -798,9 +823,9 @@ export async function rulesTable(data: GameData, scenario: TimelineScenario, row
     `Rules lists compared: ${team.map(name).join(", ")}; ${seconds} s fight; reaction ${reaction} s ± ${POLICY_JITTER * 100}%; seeds ${first}–${first + seeds - 1} common to every list${starts.length > 1 ? `; ${starts.map((s, i) => `start ${i + 1}: ${s.label}`).join(", ")}; the objective: their mean per seed` : ""}; ${codeProvenance()}${assumed.length ? `; assuming ${assumed.map(([k, v]) => `${k}=${v}`).join(", ")}` : ""}`,
     "",
     table(
-      ["#", "list", ...starts.map((_s, i) => `${starts.length > 1 ? `${startName(i)}: ` : ""}mean (sd)`), ...(starts.length > 1 ? ["objective"] : []), "complexity", "checks"],
-      resolved.map((r, i) => [String(i + 1), r.label, ...starts.map((_s, s) => `${n0(mean(dps[i]?.[s] ?? []))} (${n0(sd(dps[i]?.[s] ?? []))})`), ...(starts.length > 1 ? [n0(mean(objective[i] ?? []))] : []), String(learnability(r.list).complexity), checks[i]?.failing ? `fail ${checks[i]?.failing}/${checks[i]?.runs}` : "pass"]),
-      ["r", "l", ...starts.map(() => "r" as const), ...(starts.length > 1 ? ["r" as const] : []), "r", "l"],
+      ["#", "list", ...starts.map((_s, i) => `${starts.length > 1 ? `${startName(i)}: ` : ""}mean (sd)`), "objective ± se", "complexity", "checks"],
+      resolved.map((r, i) => [String(i + 1), r.label, ...starts.map((_s, s) => `${n0(mean(dps[i]?.[s] ?? []))} (${n0(sd(dps[i]?.[s] ?? []))})`), objectiveText(starts.length > 1 ? (objective[i] ?? []) : (dps[i]?.[0] ?? [])), String(learnability(r.list).complexity), checks[i]?.failing ? `fail ${checks[i]?.failing}/${checks[i]?.runs}` : "pass"]),
+      ["r", "l", ...starts.map(() => "r" as const), "r", "r", "l"],
     ),
     "",
     `${CHECKS_HEAD}engine checkRuleRun, which tests/policy-checks.test.ts holds every example list to): seeds ${first}–${first + checkSeeds - 1} of each start; ${checks.some((c) => c.failing) ? "failing:" : "every list passes."}`,

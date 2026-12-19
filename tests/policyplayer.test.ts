@@ -7,9 +7,10 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { cueClassOf, cueDelaySeconds, earliestTimers, normalCdf, normalQuantile, perceivedSeconds, playRules, PLAYER_PROFILES, resolveRuleList, rulesFight, timerLeaves, TIMER_CLIP, withSeconds, type PlayerProfile, type RuleList } from "@efsim/engine";
+import { cueClassOf, cueDelaySeconds, cueSigns, describeCue, earliestTimers, normalCdf, normalQuantile, perceivedSeconds, playRules, PLAYER_PROFILES, resolveRuleList, rulesFight, timerLeaves, TIMER_CLIP, withSeconds, type PlayerProfile, type RuleList } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { hardCueLines, listClasses, readPlayer } from "../packages/cli/src/player.ts";
+import { describeRuleList } from "../packages/cli/src/rules.ts";
 
 const data = loadGameData();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -86,6 +87,19 @@ describe("profiles", () => {
     writeFileSync(file, JSON.stringify({ extends: "casual", delays: { gauge: { miss: 1.5 } } }));
     expect(() => readPlayer(file)).toThrow(/miss 0–1/);
     expect(() => readPlayer("sloppy")).toThrow(/tight, logs, casual or a profile file/);
+  });
+});
+
+describe("what a cue shows on screen", () => {
+  // Round 72 (the round-71-rossi-combo-ultimate report point 4): Si's Artful Intent is her battle-skill button's state,
+  // which only her kit file said; the cue's words and its sign come from KitBuff.visible, by operator id or name.
+  it("cueSigns gives each visible buff's or stack's sign, under not and all; describeCue a name's visible words", () => {
+    const artful = { not: { buff: { operator: SI, buff: "artful_intent" } } };
+    expect(cueSigns(data, artful)).toEqual(["Si: the battle-skill button becomes Initial Stroke"]);
+    expect(cueSigns(data, { all: [{ sp: { atLeast: 100 } }, { not: { buff: { operator: "Si", buff: "artful_intent" } } }] })).toEqual(["Si: the battle-skill button becomes Initial Stroke"]);
+    expect(describeCue(data, { not: { buff: { operator: "Si", buff: "artful_intent" } } })).toBe("Si hasn't Artful Intent up");
+    expect(cueSigns(data, { sp: { atLeast: 100 } })).toEqual([]);
+    expect(describeRuleList(data, LIST).filter((l) => l.includes("seen as"))).toEqual(["     seen as: Si: the battle-skill button becomes Initial Stroke"]);
   });
 });
 

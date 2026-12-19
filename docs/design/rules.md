@@ -399,9 +399,19 @@ ultimate's own follow-up isn't its state for this check (round 59,
 of the kit needs in its `available`): Arcane's second Cluster Strike ends
 her `gloompurger_array` into Gloompurge Arcana, which makes ultimate
 sequence 2 castable; End Stance's cosmovoice_cut gates nothing, so it
-stays a cut. tests/policy-checks.test.ts runs every example list
+stays a cut. A buff whose only effect is damage modifiers
+(`onlyModifiersRead`: the kit names it nowhere but its definition, its
+applications and its `buff` / `endBuff` actions) is judged by effect: a
+cut only where the run without the press, to the buff's own end, lands a
+hit after the press that reads it (round 72, the
+round-71-rossi-combo-ultimate report point 3: Rossi's `ult_crit_damage`
+reaches only her ultimate's hits, all landed by frame 131, and her combo
+starts from 155; round 71 had left it out of `ultimateBuffs` by its
+flags). Akekuri's `squad_atk` is such a buff too, and stays a cut: her
+team's later hits read it. tests/policy-checks.test.ts runs every example list
 (`exampleChecks`, `EXAMPLE_CHECK_RUNS`: 2 seeds full energy, 1 from zero,
-120 s) and expects none of the first two, and a constructed End Stance
+the lists' own fight, `rulesScenario`'s 300 s and crit mode, since round
+72) and expects none of the first two, and a constructed End Stance
 list to be caught.
 
 Since round 71 (the si-mimino-rossi-endmin-team report point 1: a
@@ -425,11 +435,14 @@ writes fails `exampleChecks` and the verify runs no more often than the
 input list (else `<out>.unconfirmed`, as a lost confirmation). The
 checks cost about 1.5 runs' time a run.
 
-The test's 120 s are shorter than a rules run: on 300 s runs the
-Estella example's Akekuri combo (rule 10) cuts her own `squad_atk` and
-`zone_hold` in 4 runs of 8 (seeds 1–4, both starts), which `efsim rules`
-now shows; a 15 s guard on it fails none of the 8 at −0.3% (a probe,
-not applied: the examples don't change in a tooling round).
+Until round 72 the test played 120 s, shorter than a rules run: on 300 s
+runs the Estella example's Akekuri combo (rule 10) cut her own
+`squad_atk` and `zone_hold` in 7 runs of 16 (seeds 1–8, both starts).
+Round 72 (the round-71-rules-searches report point 1) plays the checks
+at the lists' 300 s and gives the rule round 71's 15 s guard: none of
+the 16 fail, +0.22% ± 0.48 on the objective (32 seeds from 1001, within
+the noise; docs/teams/estella-si-akekuri-arcane.md). The policy-checks
+test file takes about 33 s so.
 
 **Learnability** (`learnability`): opener presses, rules, the rules'
 presses and their **cue cost**: each cue part costs by its rank (1, 2, 3,
@@ -568,7 +581,12 @@ controlled) and `--build-variant <op>.<path>=<value>` (`buildVariant`:
 one field of an operator's build set, `Mimino.skillLevels.basic=12`,
 `Rossi.weapon.skillLevels.2=5`; the build checked against
 schemas/build.schema.json, so a misspelt field is refused), each
-repeatable and paired as a `--scenario-variant`.
+repeatable and paired as a `--scenario-variant`. A list's filler (its
+basic attacks, or dives) is always the controlled operator's, so a
+controlled variant also changes who fills: its `note` says so under the
+table and before a `--guided` search (`variantNotes`; round 72, the
+round-71-rules-searches report point 4: Ink Melt with Si controlled
+played 12,024 DPS against 74,497, Laevatain no longer basic-attacking).
 `--json` writes a header record and a `TableCaseRecord` per case (each
 start's per-seed sustained DPS, the objective's, the paired change), so
 a later step pairs them again without replaying; with one list and no
@@ -939,7 +957,10 @@ split-by-start edits still read the given start against its companion).
 Several lists (or a folder) with `--guided` search from each, then pair
 the final lists on fresh seeds from 3001 on every start
 (`compareGuided`), and `--out` is the best one's. Measured on the five
-example teams (a scratch script, not kept, a with-lock ticket: 2 rounds, 12 directed
+example teams (a scratch script, not kept; since round 72 the same
+preset is scripts/probes/planning/guided-ab.ts, `--a '{}' --b
+'{"controlled":[…]}'`, which pairs the final lists on the team's own two
+starts, not the variant's too; a with-lock ticket: 2 rounds, 12 directed
 and 2 random edits, 4 / 12 / 16 seeds, 3 workers, each team plain against
 one controlled-operator variant, the team's first operator that isn't
 controlled; the three lists then on 24 seeds from 3001, four starts):
@@ -1136,7 +1157,12 @@ tail), capped at 15 s. The delay is drawn from the same uniform draw per
 rule onset as before (common random numbers, `policyDelay`) through the
 class's quantile function, monotone in the draw. Commands take
 `--player tight|logs|casual|<profile.json>`; `efsim player [<rules.json>…]`
-prints the profiles and each list's rules by class.
+prints the profiles and each list's rules by class, and how each visible
+state a cue reads shows on screen (engine `cueSigns`: the kit's
+`visible.why`, "Si: the battle-skill button becomes Initial Stroke"),
+which `efsim rules`' list prints too, as a "seen as" line under the rule
+(round 72, the round-71-rossi-combo-ultimate report point 4: a team page
+takes the player's wording from there, not from the kit file).
 
 - **`tight`** is no profile: the old uniform delay (`--reaction`, default
   0.3 s ± 50%), every cue alike. It stays every command's default, so the

@@ -185,18 +185,42 @@ export interface Diagnosed {
   readonly assumptions?: readonly { readonly label: string; readonly dps: number; readonly gain: number; readonly se: number; readonly gone: readonly string[]; readonly came: readonly string[] }[];
 }
 
-export interface DiagnoseOptions {
+/**
+ * The options a rule run is played under (round 72, the round-71-player-model report point 1: the player profile was
+ * threaded by hand through every search's playSettings call, and guided.ts compareGuided's literal missed it). Every
+ * search's options extend it (DiagnoseOptions, GuidedOptions, GearLoopOptions; RuleGearOptions through
+ * DiagnoseOptions), and every playSettings call takes `playOptionsOf(o)` (tests/play-options.test.ts): a new play
+ * option is a field here and a key of PLAY_OPTION_KEYS, nothing else.
+ */
+export interface PlayOptions {
+  /** The fight's length (default DIAGNOSE_SECONDS). */
   readonly seconds?: number;
+  /** The one uniform press delay (default the rule driver's POLICY_REACTION_SECONDS; `tight` only). */
   readonly reaction?: number;
-  /** The player profile (PlaySettings.player; absent: `tight`). */
+  /** The player profile (engine policyplayer.ts; absent: `tight`, the one `reaction` delay). */
   readonly player?: PlayerProfile;
+  readonly workers?: number;
+}
+
+/** Every key of PlayOptions: playOptionsOf copies these (a key left out here fails the typecheck below). */
+export const PLAY_OPTION_KEYS = ["seconds", "reaction", "player", "workers"] as const;
+const PLAY_OPTION_KEYS_COMPLETE: Exclude<keyof PlayOptions, (typeof PLAY_OPTION_KEYS)[number]> extends never ? true : false = true;
+void PLAY_OPTION_KEYS_COMPLETE;
+
+/** The play options of a search's options (PlayOptions), the absent ones left out: what every playSettings call and every nested search takes. */
+export function playOptionsOf(o: PlayOptions): PlayOptions {
+  const out: Record<string, unknown> = {};
+  for (const k of PLAY_OPTION_KEYS) if (o[k] !== undefined) out[k] = o[k];
+  return out as PlayOptions;
+}
+
+export interface DiagnoseOptions extends PlayOptions {
   /** Seeds of the diagnosis (default 5). */
   readonly seeds?: number;
   /** Seeds of each marginal value (default 4; common with the diagnosis' first ones); 0: none. */
   readonly marginalSeeds?: number;
   /** Seeds a noisy marginal value (standard error over MARGINAL_NOISY) is taken to (default 16). */
   readonly marginalMaxSeeds?: number;
-  readonly workers?: number;
   /** Only these operators' marginal values (default all). */
   readonly operators?: readonly string[];
   /** The diagnosis again under each other reading of the team's kits' open assumptions (assume.ts). */
@@ -206,8 +230,8 @@ export interface DiagnoseOptions {
 
 export const DIAGNOSE_SECONDS = 300;
 
-/** The play settings for a scenario (crit mode by its crit triggers). */
-export function playSettings(data: GameData, scenario: Omit<TimelineScenario, "rotation">, o: { readonly seconds?: number; readonly reaction?: number; readonly workers?: number; readonly player?: PlayerProfile | undefined }): { settings: PlaySettings; critNote?: string } {
+/** The play settings for a scenario (crit mode by its crit triggers); `o` is always `playOptionsOf(…)` (tests/play-options.test.ts). */
+export function playSettings(data: GameData, scenario: Omit<TimelineScenario, "rotation">, o: PlayOptions): { settings: PlaySettings; critNote?: string } {
   const crit = distributionCritMode(data, scenario);
   const triggers = crit === "distribution" ? critTriggers(data, scenario) : [];
   return {
@@ -221,7 +245,7 @@ export async function diagnose(data: GameData, scenario: Omit<TimelineScenario, 
   const t0 = performance.now();
   const team = scenario.team.map((b) => b.operator);
   const list = resolveRuleList(data, team, rawList);
-  const { settings, critNote } = playSettings(data, scenario, o);
+  const { settings, critNote } = playSettings(data, scenario, playOptionsOf(o));
   const seeds = o.seeds ?? 5;
   const mSeeds = Math.min(o.marginalSeeds ?? 4, seeds);
   o.progress?.(`diagnosis: ${seeds} seeds`);

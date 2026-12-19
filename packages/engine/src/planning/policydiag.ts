@@ -6,8 +6,8 @@
 // the enemy's statuses) and how much of its damage, and of its ultimate's, they cover; damage shares. Plus the
 // distribution of sustained DPS over reaction-delay seeds and crits (policyDistribution).
 
-import { attrTotal, advance, apply, buttonSkill, createContext, init, isStaggered, kitSkill, maxEnergy, memoised, panelAt, simulate, SP, spAt, Attr, activeAt, reaches, EngineError, allActions, Z_95, FPS, framesOf, type RotationAction, type TimelineScenario, type TimelineState, type GameData, type OperatorKit, type DamageMoments, type Predicate, landedHits } from "../core.ts";
-import { comboIcon, playRules, stepsOf, type PolicyFrameView, type PolicyPressView, type PolicyCue, type PolicyOptions, type PolicyRun, type RuleList } from "./policy.ts";
+import { attrTotal, advance, apply, buttonSkill, createContext, init, isStaggered, kitSkill, maxEnergy, memoised, panelAt, simulate, SP, spAt, Attr, activeAt, reaches, EngineError, allActions, Z_95, FPS, type RotationAction, type TimelineScenario, type TimelineState, type GameData, type OperatorKit, type DamageMoments, type Predicate, landedHits } from "../core.ts";
+import { comboIcon, playRules, rulesScenario, stepsOf, type PolicyFrameView, type PolicyPressView, type PolicyCue, type PolicyOptions, type PolicyRun, type RuleList } from "./policy.ts";
 
 /** Seconds an operator's ultimate was ready but not cast, by why. */
 export interface UltimateHeld {
@@ -468,17 +468,27 @@ export function checkRuleRun(data: GameData, scenario: Omit<TimelineScenario, "r
   const replays = replay.hits.length === landedHits(end).length && replay.total === run.total;
   // The presser's own ultimate state: its buffs applied since its last ultimate cast, within that cast's duration.
   const cutsOwnUltimate: RuleRunChecks["cutsOwnUltimate"][number][] = [];
-  const replayTo = (from: TimelineState, skip: number, until: number): TimelineState => {
+  // `broke`: a later press the run made couldn't be applied there (the rest of the rotation is left out).
+  const replayFrom = (from: TimelineState, skip: number, until: number): { readonly state: TimelineState; readonly broke: boolean } => {
     let s = from;
     for (let j = skip + 1; j < run.rotation.length && (run.rotation[j]?.at as number) <= until; j++) {
       try {
         s = apply(ctx, s, run.rotation[j] as RotationAction);
       } catch (e) {
         if (!(e instanceof EngineError)) throw e;
-        break;
+        return { state: advance(ctx, s, Math.max(s.frame, until)), broke: true };
       }
     }
-    return advance(ctx, s, Math.max(s.frame, until));
+    return { state: advance(ctx, s, Math.max(s.frame, until)), broke: false };
+  };
+  const replayTo = (from: TimelineState, skip: number, until: number): TimelineState => replayFrom(from, skip, until).state;
+  // A buff only damage modifiers read (cutByEffect) is lost only where a hit after the press would have read it: the run
+  // without the press, to the buff's own end, lands a hit after the press with its modifier (or the rest of the run
+  // can't be replayed there: a cut, as before).
+  const readAfter = (i: number, at: number, operator: string, id: string, ends: number): boolean => {
+    const until = Math.min(scenario.durationFrames, ends);
+    const { state, broke } = replayFrom(states[i] as TimelineState, i, until);
+    return broke || landedHits(state).some((h) => h.frame > at && h.modifiers.some((m) => m.kitBuff?.owner === operator && m.kitBuff.id === id));
   };
   run.rotation.forEach((a, i) => {
     const kind = kindOf(a.operator, a.skill);
@@ -497,7 +507,9 @@ export function checkRuleRun(data: GameData, scenario: Omit<TimelineScenario, "r
     for (const id of new Set(own.map((b) => b.id))) {
       const kept = live(without, id);
       if (kept.length === 0 || live(withPress, id).length > 0) continue;
-      cutsOwnUltimate.push({ frame: at, operator: a.operator, skill: a.skill, buff: id, rule: run.presses[i]?.rule ?? null, ultimate: ult.frame, ends: Math.max(...kept.map((b) => b.expiresAt)) });
+      const ends = Math.max(...kept.map((b) => b.expiresAt));
+      if (onlyModifiersRead(ctx.kits.get(a.operator), id) && !readAfter(i, at, a.operator, id, ends)) continue;
+      cutsOwnUltimate.push({ frame: at, operator: a.operator, skill: a.skill, buff: id, rule: run.presses[i]?.rule ?? null, ultimate: ult.frame, ends });
     }
   });
   return { wrongSkill, cutsOwnUltimate, replays };
@@ -506,8 +518,12 @@ export function checkRuleRun(data: GameData, scenario: Omit<TimelineScenario, "r
 /** Whether a run passes checkRuleRun: no wrong skill, no cut of an own ultimate's state, and `simulate` replays it. */
 export const checksPass = (c: RuleRunChecks): boolean => c.wrongSkill.length === 0 && c.cutsOwnUltimate.length === 0 && c.replays;
 
-/** The example checks' fight (tests/policy-checks.test.ts), in seconds. */
-export const EXAMPLE_CHECK_SECONDS = 120;
+/**
+ * The example checks' fight (tests/policy-checks.test.ts), in seconds: the lists' own (rulesScenario's 300 s), since
+ * round 72 (the round-71-rules-searches report point 1: at 120 s the test passed the Estella list, whose Akekuri combo
+ * cut her own ultimate's squad_atk only after two minutes, in the fight every number is quoted for).
+ */
+export const EXAMPLE_CHECK_SECONDS = 300;
 /** The example checks' runs: the given start on seeds 1 and 2, the second start (the zero-energy companion) on seed 3. */
 export const EXAMPLE_CHECK_RUNS: readonly { readonly start: 0 | 1; readonly seed: number }[] = [
   { start: 0, seed: 1 },
@@ -527,13 +543,14 @@ export interface ExampleCheckRun {
 /**
  * The checks every example list passes (tests/policy-checks.test.ts reads them here, round 71, the
  * si-mimino-rossi-endmin-team report point 1: a guided search confirmed a list the test then refused): checkRuleRun on
- * EXAMPLE_CHECK_RUNS, each a EXAMPLE_CHECK_SECONDS fight with the scenario's own crit mode. `second`: the second start
- * (the zero-energy companion); without one its run plays the given start.
+ * EXAMPLE_CHECK_RUNS, each the fight `efsim rules` plays (rulesScenario: EXAMPLE_CHECK_SECONDS, its crit mode, the
+ * seed's crits). `second`: the second start (the zero-energy companion); without one its run plays the given start.
  */
 export function exampleChecks(data: GameData, given: Omit<TimelineScenario, "rotation">, second: Omit<TimelineScenario, "rotation"> | undefined, list: RuleList): ExampleCheckRun[] {
   return EXAMPLE_CHECK_RUNS.map(({ start, seed }) => {
     const sc = start === 1 && second ? second : given;
-    const fight = { ...sc, durationFrames: framesOf(EXAMPLE_CHECK_SECONDS), rotation: [] };
+    const lists = rulesScenario(data, { ...sc, rotation: [] }, EXAMPLE_CHECK_SECONDS);
+    const fight = { ...lists, options: { ...lists.options, seed } };
     const run = playRules(data, fight, list, { seed });
     return { start, seed, checks: checkRuleRun(data, fight, run), pressesMatch: run.presses.length === run.rotation.length };
   });
@@ -607,14 +624,10 @@ export function ultimateBuffs(kit: OperatorKit | undefined, skill: string): Read
   }
   // A Link stack is there to be used by the next battle skill (Akekuri's Zone Link): using it isn't cutting it short.
   for (const id of [...out]) if (kit.buffs.find((b) => b.id === id)?.target === "enemy" || kit.buffs.find((b) => b.id === id)?.link) out.delete(id);
-  // A buff that ends with its cast and reaches only ultimate hits acts on that cast's own hits alone: a press that cuts
-  // the cast's recovery loses nothing of it (the hits a cut drops are the cut's, not the buff's). Rossi's
-  // ult_crit_damage (round 71: her stabs and slashes land by frame 131, her combo can start from 155, the end of her
-  // channel, as five of her logged combos do; it had made the example list hold her combo 7 s after her ultimate).
-  for (const id of [...out]) {
-    const def = kit.buffs.find((b) => b.id === id);
-    if (def?.endsWithCast && def.modifiers.length > 0 && def.modifiers.every((m) => m.onlyKinds !== undefined && m.onlyKinds.every((k) => k === "ultimate"))) out.delete(id);
-  }
+  // A buff whose only effect is damage modifiers that no later hit reaches (Rossi's ult_crit_damage: ultimate hits only,
+  // all landed by frame 131, her combo can start from 155) is judged in checkRuleRun by its effect: a cut only where a
+  // hit after the press would have read it (onlyModifiersRead; round 72, the round-71-rossi-combo-ultimate report point
+  // 3: round 71 had left out an `endsWithCast` buff whose modifiers all have `onlyKinds` ultimate here, by its flag).
   // A buff the kit ends into the ultimate's own follow-up isn't cut by the press that brings the follow-up on (Arcane's
   // gloompurger_array: her second Cluster Strike ends it and gives Gloompurge Arcana, which makes her ultimate sequence 2
   // castable; round 57's Kay team, the round-57 teams report point 4): a trigger whose actions end it and give another
@@ -627,6 +640,29 @@ export function ultimateBuffs(kit: OperatorKit | undefined, skill: string): Read
     for (const x of acts) if (x.kind === "endBuff" && !sequels.has(x.buff)) out.delete(x.buff);
   }
   return out;
+}
+
+/**
+ * Whether kit buff `id`'s only effect is its damage modifiers (a hit reads it, nothing else): it has modifiers, and the
+ * kit names it nowhere but its definition, its hits' applications and its triggers' `buff` / `endBuff` actions (no
+ * condition, value, swap or window reads it). A buff read some other way, or a kit naming it in a place this doesn't
+ * know, is judged by its end alone (checkRuleRun: a cut whenever the press ends it sooner). A teammate's kit reading it
+ * isn't looked for.
+ */
+export function onlyModifiersRead(kit: OperatorKit | undefined, id: string): boolean {
+  const def = kit?.buffs.find((b) => b.id === id);
+  if (!kit || !def || def.modifiers.length === 0) return false;
+  let named = 0;
+  const walk = (v: unknown): void => {
+    if (v === id) named++;
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === "object" && v !== def) Object.values(v).forEach(walk);
+  };
+  walk(kit);
+  const applied =
+    kit.skills.reduce((n, s) => n + (s.hits ?? []).reduce((m, h) => m + (h.buffs ?? []).filter((b) => b.buff === id).length, 0), 0) +
+    kit.triggers.reduce((n, t) => n + allActions(t.do).filter((x) => (x.kind === "buff" || x.kind === "endBuff") && x.buff === id).length, 0);
+  return named === applied;
 }
 
 /** The own buffs a predicate needs on (a `buffActive` it or its `all` parts name; not under `any` or `not`). */
