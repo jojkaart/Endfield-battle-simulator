@@ -513,7 +513,13 @@ within ±2.3% for every operator (measure's kept bias records at
    presses, Zhuang Fangyi's shared key aside: at c70d842, Si attack1 → attack2 8 of 132, Arcane attack4 → attack5 12
    of 123); a skill that keeps the chain keeping it longer than
    exclusive + 30 frames (past it, inside the skill's action, 13 the
-   next step against 12 not: no rule the logs show). **Still
+   next step against 12 not: no rule the logs show); the placement's
+   pick among a shared key's skills as the cause of its roots (round
+   71, `zmdlogs unaided --locks`' "another candidate on time",
+   UnaidedPress.otherFits: in 4bfc and c6d8 no such root had another
+   candidate that would have started on time; Zhuang Fangyi's attack2
+   is refused there as a chain step the chain isn't at, so her shared
+   key's roots are the chain's timing, not the pick). **Still
    possible:** attack 1 after the final strike comes 4–19 frames before
    the final strike's window and uncuttable end in many fights
    (Wulfgard 36 of 42, Typhoeus 24 of 86, Perlica's attack4 → attack1
