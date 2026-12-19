@@ -952,11 +952,26 @@ drivers.ts forceComboWindow, model.ts enemyOnlyOpener), never a copy;
 a count of held combos reads UnaidedPress.openerClass (`check-event`,
 `forced`, `ahead`, `none`), never the opener's words; a press its kit makes unavailable at its
 logged frame waits for the state up to the operator's next press, gate
-`other` "unavailable to frame n" (unaided.ts judgeFrom, round 69); `--windows <op>`
-on one fixture: why the simulation itself shut that operator's
-windows, the check's opener followed back press by press
-(unaided.ts openerChain); its teammate lines carry the forced run's
-count, teammatesteps.ts, beside their own, and the logged teammate
+`other` "unavailable to frame n (<the failed part>)" (unaided.ts judgeFrom, round 69; the
+part, e.g. `buffActive gloompurge_arcana`, is timing.ts unavailableBy,
+which earliestStart's refusal names too, round 70); a stage fight's
+simulation takes the fixture's stage factors as
+TimelineScenario.damageFactors (stage.ts stageDamageFactors, applied in
+situation.ts damageOptions; round 70: the 94 fights' mean −22.3 →
+−24.9%, −25.3% with one teammate chain after a pre-fight press), never
+a factor summed outside landedTotal; `--against <id>=<r>` (repeatable),
+`--against-patch <diff>`, `--against-edits <file>` or `--against-set
+<file>:<CONST>=<v>` on a few fixtures: the same fights under a reading
+or a code variant (scripts/unaided-at.ts: a copy of the working tree)
+paired with the plain runs, per fight and operator before → after and
+the gates (unaidedab.ts UnaidedAb; round 70); `--windows <op>` on one
+fixture: why the simulation itself shut that operator's windows (every
+opening and refresh from the simulation's own window events,
+TimelineScenario.recordWindows, round 70), the check's opener followed
+back press by press (unaided.ts openerChain); its teammate lines carry
+the forced run's count, teammatesteps.ts (its pre-fight press the
+check's too, round 70: Liino's free time 599 → 185 s), beside their
+own, and the logged teammate
 casts by skill ("never as a teammate", UnaidedRun.teammateSkills); its
 cast-lock holds by root and drift, each root's kind and skill pair
 against the log's gap: `--locks` (unaidedlocks.ts, round 69's
@@ -965,7 +980,8 @@ key's skills or opened beside its key's running cast is the
 placement's, UnaidedPress placedBy / sharedKey / split, counted apart),
 the logged basic pairs against a step's window and action:
 `--chain-pairs [--through-skill]`, two commits' kept runs side by side:
-`--against <ref>`, all from measure's kept unaided runs; per press of an
+`--against <ref>` (no "=": a reading is the variant above), all from
+measure's kept unaided runs; per press of an
 owner a kit stack's or kit buff's value on both sides: `--stack
 <owner:stack>` / `--kit-buff <owner:id>`, a kit trigger's firings
 paired, each unpaired one by the other side's refusal: `--trigger
