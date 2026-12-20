@@ -167,6 +167,12 @@ hold-out. The export lists none of her own buffs (no lane of `buff_chr_0039_mimi
   `buff_physical_no_guard` too): the Crush and Breach after an explosion read the replay's level in 5 cases (2523
   36.84, 93.81, 116.99 s; 9238 27.35, 102.86 s) and +50% over the log in 2 (9238 53.07, 73.58 s, `assumed`), a cap
   at 4 hiding the rest; in-game test 138.
+- **The unaided simulation (round 74, agent D; three fights, not built on):** −4.7% on her (`zmdlogs unaided
+  2523 4aa7 9238`), her combo −19.6%: of 13 presses one dropped by the icon queue (2523 27.97 s behind an
+  Endministrator icon only the simulation lit), one by a shut window (4aa7 90.75 s: the MOVE 2 item above), four
+  held by the queue 5.4 s (behind the Endministrator's or Lifeng's icon; 4aa7 65.17 s the check's too, opened inside
+  its cooldown: test 128's question). Under `--against combo-queue=free` −4.7% → −0.0%. No kit or window rule of
+  hers shows.
 
 ## The unaided simulation of the logs, round 65 (2026-12-08)
 
@@ -605,6 +611,88 @@ within ±2.3% for every operator (measure's kept bias records at
    later chain steps of ranged teammates deal 10–40% less a step than the
    logged ones with the same hits (point 1's buffs and Stagger, not the
    teammate model).
+7. **Si and Rossi (the owner's team): their kits' windows and triggers
+   follow the team's timing; the icon queue is the largest single part
+   (round 74, agent D).** At 63499072 (`zmdlogs unaided --all --kept-from
+   63499072 --json`, the 54 one-target fights with Si, Rossi or Mimino):
+   Si 46 fights −22.7% (logged 94.25 M, simulated 69.58 M: combo −32.2%,
+   63% of her deficit; Artful Intent's burst, kind trigger, −26.3%, 32%),
+   Rossi 16 fights −29.0% (58.01 → 41.76 M: ultimate −32.1%, 60% of hers;
+   basic 12%, trigger 12%, combo 9%), Mimino 3 fights −4.7%.
+   - **Si's combo: count and value, neither her kit's.** 162 presses, 35
+     dropped (window 25, queue 9, cooldown 1), 27 held (16.8 s); a
+     combo's value −13.5%, the count −21.6%. Her windows open on anyone's
+     consumed Cryst or Heat infliction, so a shut press follows a
+     teammate's reaction: of 36 window cases the check opened by an
+     event, the simulation had the same event later in 15 (median 1.43 s,
+     0.00–9.53 s; 6271 105.23 s: Kay's Heat burst at 104.93 s in the
+     check, 106.77 s in the simulation) and none within 10 s in 21 (the
+     check's openers Laevatain's 11, Last Rite's 5, Arcane's 3:
+     scripts/probes/unaided/late-openers.ts).
+   - **Si's Artful Intent burst follows the team's damage.** It is a
+     record of every hit on its target while Artful Intent lasts (the
+     kit's `records`), so its −26.3% is the team's deficit in those
+     stretches. 206 battle-skill presses, 7 dropped: three Final Strokes
+     (6a02 71.37, c779 59.93, f4d7 63.83 s) and two battle skills after
+     them, the check's Final Stroke made without an Initial Stroke (the
+     next item).
+   - **Rossi's ultimate: on time, lower in value.** 24 of 24 at their
+     logged frames; per-hit value: her own combo_crit (3.21 M over her
+     hits on the check's landings the simulation lacks, by
+     scripts/probes/unaided/modifier-census.ts; 9a80 0.94 M, a sequence 1
+     dropped behind Arcane's older icon and its sequence 2 with it),
+     Staggered (3.65 M, the Stagger's), Corrosion level 1 (0.81 M). Her
+     basic presses: 336, 106 held by a lock (56.6 s; the lock rules').
+     Her 18 dropped combos: 7 by the queue (four a sequence 2 behind an
+     older icon, 4e5e 56.57, 489c 51.90 and 79.10, 99fb 59.00 s:
+     [test 136](in-game-tests.md#test-136)), 11 by a shut window: 7 a
+     sequence 2 whose sequence 1 was dropped, 2fd9 11.47 and 34.37 s by
+     Snowshine's counter bash (Cryst at 10.40 and 33.80 s; her battle
+     skill bashes only through her counter's jump on an enemy attack,
+     which the simulation never has), 6a02 61.20 s by Tower 25's combo
+     cooldown buff (the simulation's fewer combos leave her cooldown
+     0.06 s past the window's end), 8f32 63.30 s not followed.
+   - **The icon queue.** Under `--against combo-queue=free` the 54 fights'
+     mean goes −23.3% → −16.6% (Si +6.8 points, Rossi +10.0, Mimino
+     +4.6; every operator's window drops 102 → 69: teammates' combos pressed on time open
+     Si's windows). The queue held or dropped 31 presses of the three (17
+     dropped); of Si's 9 drops, 3 are behind an icon the check too had up
+     before her press, opened inside its cooldown (c28e 49.23 and 100.80
+     s behind Arcane, c83c 82.33 s behind Laevatain: combo-window-cooldown
+     `trigger`, [test 128](in-game-tests.md#test-128)), 6 behind icons
+     only the simulation lit (a8fc 28.93 and 45.40, 1b17 80.97, 458b
+     151.53, a7a7 21.60, e989 6.93 s); Rossi's 8f32 35.07 s is the first
+     kind, 9a80 23.40 and d572 74.30 s the second.
+   **Ruled out:**
+   - A crit rate of theirs: logged crits against the model's rate on the
+     check's landings, Rossi 1641 of 2372 against 1660.2 expected (z
+     −0.90), Si 257 of 4853 against 244.9 (z +0.79).
+   - Si's combo count (combo-window-count `highest`, her final hit's
+     scale 4.025 + 1.15 × count): on 116 combos with a simulated final
+     within 3 s, the scale's mean 6.456 in the check and 6.425 in the
+     simulation (lower 16, the same 87, higher 13).
+   - A kit trigger or window of Si's or Rossi's missing or firing
+     differently: every shut window above has a teammate's event (or her
+     own sequence 1) as its check opener, none a trigger of her own that
+     fired in the check and not in the simulation.
+   **Still possible:**
+   - **Si's Initial Stroke taken by her next battle skill** (placement,
+     castassembly.ts loggedCastMatcher and pullingPresses): her one
+     logged `normal_skill` event before an Artful Intent end (the Initial
+     Stroke, no hit) matched to the battle skill placed from its hit
+     0.66–2.28 s later (6a02 69.98, c779 59.04, f4d7 63.82 s), so the
+     check made no Initial Stroke and forced the Final Stroke, though the
+     log's burst is inkmove_2 (the Inksoul's). Over the development logs
+     17 of Si's battle-skill events are 0.87–2.49 s before their placed
+     cast against 3 of every other operator's
+     (scripts/probes/placement/cast-event-lags.ts). Worth 6a02's and
+     f4d7's Si (−37.7%, −36.9%) in part; the check's own error small (the
+     Final Stroke is made either way).
+   - Snowshine's counter bash in a simulation of a log (2fd9, 04d4: 16
+     bashes): the counter at a logged bash, as the forced windows are.
+   - The queue's two classes: test 128 (an icon opened inside its
+     cooldown) and test 136 (Rossi's sequence 2); the simulation's own
+     icons (Si 6, Rossi 2 drops) follow its teammates' windows.
 
 **Ruled out:**
 - Kit energy values as the cause of the short later ultimates: the log

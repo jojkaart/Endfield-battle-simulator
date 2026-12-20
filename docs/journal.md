@@ -4,9 +4,29 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 395 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 396 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-20: Round 74 agent D: Si and Rossi in the unaided simulation
+
+Goal: split the unaided simulation's error on the owner's new team's operators (Si 46 fights −22.7%, Rossi 16
+−29.0%, Mimino 3 −4.7% at 63499072) into the simulation's own timing upstream and a kit or window rule of theirs.
+
+Found (docs/open-problems.md "The unaided simulation of the logs" item 7, and the Mimino section's last bullet): no
+kit change. Si's combo loses count (35 of 162 dropped) and value (−13.5% a combo); her windows open on teammates'
+consumed Cryst or Heat, and every shut window has a teammate's event as its check opener, the same event later in the
+simulation (15 of 36) or absent there (21). Her Artful Intent burst is a record of the team's damage, so it follows
+the team's deficit. Rossi's 24 ultimates are all on time; their loss is value (her combo_crit after dropped sequences,
+the Stagger). The icon queue is the largest single part: under `combo-queue=free` the 54 fights' mean −23.3% →
+−16.6% (Si +6.8 points, Rossi +10.0); of the three's 17 queue drops, 4 are an icon opened inside its cooldown in the
+check too (test 128), 4 Rossi's sequence 2 (test 136), the rest icons only the simulation lit. Ruled out: their crit
+rates (z −0.90, +0.79), Si's combo count (the final hit's scale 6.456 against 6.425).
+
+One placement lead left open: Si's Initial Stroke event matched to her next battle skill (6a02, c779, f4d7), so the
+check forces a Final Stroke the unaided run drops (no Inksoul). Not fixed: castassembly.ts is shared, the check's
+own error small, the unaided gain three presses. Two probes kept: scripts/probes/unaided/late-openers.ts and
+scripts/probes/placement/cast-event-lags.ts.
 
 ## 2026-12-20: Friction round 73: the paperwork
 
@@ -340,33 +360,3 @@ What was done, one commit a point:
 
 CLAUDE.md lines: docs/for-the-lead/round-72-lock-queue.md. No snapshot
 moved (tooling only).
-
-## 2026-12-19: Friction round 71: the paperwork
-
-Goal: friction round 71's paperwork (docs/friction/README.md step 5), on main after every branch merged (6afd70ca;
-the round's base d7384bdd).
-
-Done:
-- Outcomes of the nine processed reports (round 70's seven, the owner's Si-Mimino-Rossi-Endmin team report, round
-  70's backlog), drafted by `friction.ts outcomes --agents` and appended by `outcomes --apply`: 44 points, all done.
-  The drafts missed four of B's commits' points (63d2e05b, 9bdc84e5, ee676a15 name "the round-70-tests-reach report",
-  the slug without its `-lock`) and named agent E's commits "no agent's merge" (its merge's subject reads "Merge round
-  71 agent E: …"); both filled by hand.
-- The new backlog, docs/friction/2026-12-19-backlog-after-round-71.md: no numbered points; round 70's parked list,
-  Declined section and accuracy list carried as they were (`carry none --lists`).
-- The summary, docs/friction-done/2026-12-19-round-71.md; the reports moved; the roadmap's friction line.
-- docs/open-problems.md "Known model errors found by round 71": Laevatain's teammate chain doubled after her ultimate
-  takes control (C's tests/teammate-invariants.test.ts KNOWN_DOUBLED, antal-focus and gilberta-gravity-field) and the
-  Estella example list failing the example checks at 300 s (D; a 15 s guard on rule 10, −0.3%), each with its fix
-  and what it moves.
-
-Decisions: the round-70-friction-docs point 1's second half (lint:changed's log-reach line naming the files that
-reach the pending logs' check), which agent A left as B's file, was not carried: lint-changed.ts logReachLine has
-named the first four reaching files since 2301e09f (round 70), and `node scripts/test-inputs.ts --log-reach --since
-d7384bdd` prints them by file. The two model errors are accuracy items for a round that may move examples, so
-open-problems holds them, not the backlog; C's and D's round-71 reports (points 3 and 1) ask for the tooling around
-them. E's Hard 11 break phase worsened those fights' unaided numbers (the simulation never breaks the bar there); E's
-report point 1 has the next step.
-
-Final snapshots:update: "No log's verdicts moved", every group unchanged, no file changed (it ran the pending logs'
-step, since no kept run covered main's inputs at 6afd70ca: 4 files, 322 tests).
