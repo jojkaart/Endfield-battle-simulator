@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { addedLines, addedTexts, brokenLinks, danglingDocs, danglingNames, declaredNames, fixLinks, leadProposals, proposedLine, renumberTest, renumberTestLine, slug, staleCitations, testNumberClashes, writeProposals } from "../scripts/check-links.ts";
+import { addedLines, addedTexts, brokenLinks, danglingDocs, danglingNames, declaredNames, fixLinks, isStandingDoc, leadProposals, proposedLine, renumberTest, renumberTestLine, scratchCitations, scratchCites, slug, staleCitations, testNumberClashes, writeProposals } from "../scripts/check-links.ts";
 import { tempRepo } from "./helpers/git-repo.ts";
 
 describe("documentation links", () => {
@@ -162,6 +162,36 @@ describe("citations of a source file's identifier (round 15: round 14's own repo
 });
 
 // Round 68 (the round-67-teammates report point 4): two agents of one round took test 131.
+// Round 73 (the round-72-enemy-clock report point 2): docs/design/assumptions.md quoted counts from round 71's scratch
+// scripts, gone with their worktree.
+describe("scratch citations in the standing docs", () => {
+  it("no standing doc cites a scratch script it didn't cite at the merge base with main", () => {
+    expect(scratchCitations().filter((s) => s.added).map((s) => `${s.file}:${s.line}: "${s.cited}": move it to scripts/probes/ or name the command`)).toEqual([]);
+  });
+
+  it("finds a scratch path or the words, the placeholder aside, and counts a branch's new one by its key", () => {
+    expect(scratchCites("a `scratch/twl/fit.ts` grid; scripts/probes/x.ts; node scratch/x.ts\nScratch probes, not kept; a scratch-free scratch script").map((c) => [c.line, c.cited])).toEqual([
+      [1, "scratch/twl/fit.ts"],
+      [2, "Scratch probes"],
+      [2, "scratch script"],
+    ]);
+    expect(["docs/design/rules.md", "docs/open-problems.md", "docs/journal/2026-12-19-01-x.md", "docs/friction/x.md", "docs/tried/README.md", "docs/for-the-lead/x.md", "CLAUDE.md"].filter(isStandingDoc)).toEqual(["docs/design/rules.md", "docs/open-problems.md"]);
+    const repo = tempRepo("efsim-scratch-cites-");
+    const base = repo.commit("base", { "docs/a.md": "counts (scratch scripts, not kept)\nscratch/old.ts\n", "docs/journal/x.md": "scratch/j.ts\n" });
+    // A reflowed paragraph keeps its old citations; a new path, a second "scratch script" and a new doc's are added.
+    repo.write("docs/a.md", "counts\n(a scratch script,\nnot kept) scratch/old.ts and scratch/new.ts; a scratch probe\n");
+    repo.write("docs/b.md", "scratch/b.ts\n");
+    repo.write("docs/journal/x.md", "scratch/j.ts scratch/k.ts\n");
+    expect(scratchCitations(repo.root, base).map((s) => [s.file, s.line, s.cited, s.added])).toEqual([
+      ["docs/a.md", 2, "scratch script", false],
+      ["docs/a.md", 3, "scratch/old.ts", false],
+      ["docs/a.md", 3, "scratch/new.ts", true],
+      ["docs/a.md", 3, "scratch probe", true],
+      ["docs/b.md", 1, "scratch/b.ts", true],
+    ]);
+  });
+});
+
 describe("check-links --renumber-test", () => {
   it("renumbers a test's heading, links, queue row, reply and mentions, nothing longer", () => {
     expect(renumberTestLine('### <a id="test-131"></a>131. Liino as a teammate (ready)', 131, 132)).toBe('### <a id="test-132"></a>132. Liino as a teammate (ready)');
