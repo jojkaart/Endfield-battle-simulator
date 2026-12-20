@@ -13,6 +13,7 @@ import { buildVariant, caseGrid, controlledVariant, objectiveText, orders, readR
 import { normalized, readRules } from "../scripts/team-ab.ts";
 import { checksLines, compareGuided, COMPARE_SEED, deletionEdits, formatComparison, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, ruleListDiff, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
 import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
+import { testTimeout } from "./helpers/timeout.ts";
 
 const data = loadGameData();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -107,7 +108,7 @@ describe("efsim rules --json", () => {
     expect(readRules(json)).toEqual(readRules(text));
     expect(readRules(json).perSeed).toHaveLength(2);
     await expect(rulesCommand(data, owner, l, "owner", { ...o, json: true, compare: { list: l, file: "x" } })).rejects.toThrow(/--json is the plain report's record/);
-  }, 60_000);
+  }, testTimeout(60_000));
 });
 
 // Round 60 (the round-57-teams report point 1): several lists on common seeds and both starts, one table.
@@ -172,7 +173,7 @@ describe("efsim rules with several lists", () => {
     expect((derived[2] as TableCaseRecord).perSeed).toEqual((derived[1] as TableCaseRecord).perSeed);
     // The fight a list plays: 300 s, no rotation (an example scenario's 60 s is its timeline's).
     expect([rulesFight(owner).durationFrames, rulesFight(owner).rotation, rulesFight(owner, 20).durationFrames]).toEqual([300 * 30, [], 20 * 30]);
-  }, 120_000);
+  }, testTimeout(120_000));
 });
 
 // Round 60 (the round-57-teams report point 2): the searches' --out in the examples' form, and a never-fired rule.
@@ -220,7 +221,7 @@ describe("the rules searches' --out", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 120_000);
+  }, testTimeout(120_000));
 });
 
 // Round 71 (the si-mimino-rossi-endmin-team report point 3): one search scores a list under every scenario variant's
@@ -244,7 +245,7 @@ describe("the guided search over scenario variants and several start lists", () 
     const text = formatComparison(c).join("\n");
     expect(text).toMatch(/^The searches' final lists on 2 seeds from 3001 \(no search played them\), by the mean over 4 starts/);
     expect(text).toMatch(/\n\* (a|b|a again) +[\d,]+ .* best$/m);
-  }, 120_000);
+  }, testTimeout(120_000));
 });
 
 // Round 62 (the round-61-teams report point 2): what --out carries, rule by rule, and a kept edit that acted as a deletion.
