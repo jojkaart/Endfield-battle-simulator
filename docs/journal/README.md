@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-20: Round 76: the SP share in the contribution report](2026-12-20-10-round-76-the-sp-share-in-the-contribution-report.md)
 - [2026-12-20: Round 75: the contribution report](2026-12-20-09-round-75-the-contribution-report.md)
 - [2026-12-20: Round 74 agent B: the unaided simulation's Stagger shortfall](2026-12-20-08-round-74-agent-b-the-unaided-simulation-s-stagger-shortfall.md)
 - [2026-12-20: Round 74 agent D: Si and Rossi in the unaided simulation](2026-12-20-07-round-74-agent-d-si-and-rossi-in-the-unaided-simulation.md)

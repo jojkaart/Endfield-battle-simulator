@@ -15,6 +15,7 @@ import {
   RULE_SEARCH_PENALTY,
   checkProblems,
   checksPass,
+  controlledAttackSp,
   critTriggers,
   cueCost,
   cueSigns,
@@ -29,6 +30,7 @@ import {
   sourceLabel,
   searchRules,
   simulate,
+  spIncomeTotal,
   startsObjective,
   type ContributionReport,
   type GameData,
@@ -341,11 +343,56 @@ export interface ContributionOperatorRow {
   readonly name: string;
   /** Its own landings' damage (PolicyRun.perOperator), mean ± se and share of the team's. */
   readonly own: { readonly mean: number; readonly se: number; readonly share: number };
-  /** Its credits (engine contributionOf), mean ± se and share of the team's: what it is responsible for. */
+  /** Its credits of the per-landing split (ContributionReport.credits), before the SP share: mean ± se and share. */
+  readonly split: { readonly mean: number; readonly se: number; readonly share: number };
+  /** What the SP share moves to it (+) or from it (−) (ContributionReport.spCredits), mean and share of the team's. */
+  readonly spShare: { readonly mean: number; readonly share: number };
+  /** Its credits after the SP share (split + spShare), mean ± se and share of the team's: what it is responsible for. */
   readonly contribution: { readonly mean: number; readonly se: number; readonly share: number };
   /** Of its credits, the part on its own landings and on teammates' (means). */
   readonly onOwn: number;
   readonly onTeammates: number;
+}
+
+/** An operator's SP from one source over the seeds, SP a second (SpRecord.skills, .refunds). */
+export interface SpSourceRow {
+  readonly operator: string;
+  readonly name: string;
+  /** Engine contribution.ts's source key (SpGrant.source) and its words. */
+  readonly source: string;
+  readonly label: string;
+  readonly perSecond: number;
+  /** Its share of the team's SP income (0 for a refund: not income). */
+  readonly share: number;
+}
+
+/**
+ * The team's SP over the seeds (ContributionRecord.sp; engine SpIncome, docs/design/rules.md "The SP share"): SP a
+ * second, means over the seeds.
+ */
+export interface SpRecord {
+  /** The income: the common pool (regeneration, attack inputs, other) and the skill SP. */
+  readonly income: number;
+  readonly regenerated: number;
+  /** Per operator, its attack inputs' SP (the controlled operator's; another's after a control change). */
+  readonly attacks: readonly { readonly operator: string; readonly name: string; readonly perSecond: number }[];
+  readonly other: number;
+  /** The common pool's share of the income (credited as the per-landing split put it). */
+  readonly pool: number;
+  readonly skills: readonly SpSourceRow[];
+  /** Refunds, netted against their casts' cost: not income. */
+  readonly refunds: readonly SpSourceRow[];
+  /** The casts' SP cost, before their refunds, and the grants lost at the cap. */
+  readonly spent: number;
+  readonly overflow: number;
+  /** The SP-funded landings' share of the team's damage (ContributionReport.funded). */
+  readonly funded: number;
+  /**
+   * The controlled-operator effect (engine controlledAttackSp: each operator controlled with nonstop basic attacks,
+   * seed 1): its attack SP a second, the difference from the current controlled operator's, and that difference as a
+   * share of the team's income. Null: not computed.
+   */
+  readonly controlled: readonly { readonly operator: string; readonly name: string; readonly current: boolean; readonly perSecond: number; readonly difference: number; readonly share: number }[] | null;
 }
 
 /** One operator's credit from one source over the seeds (ContributionRecord.sources), with the hitters it is on. */
@@ -369,30 +416,78 @@ export interface ContributionRecord {
   readonly sources: readonly ContributionSourceRow[];
   /** The landings' mean damage no split could recompute (ContributionReport.unsplit; 0 expected). */
   readonly unsplit: number;
+  /** The team's SP income and the controlled-operator effect (round 76). */
+  readonly sp: SpRecord;
 }
 
-/** The seeds' contribution reports as means ± their standard errors, per operator and per (operator, source). */
-export function contributionRecord(data: GameData, reports: readonly ContributionReport[], perOperator: readonly PolicyRun["perOperator"][]): ContributionRecord {
+/** The SP record over the seeds' reports (SP a second), with the controlled-operator effect where it was computed. */
+function spRecord(data: GameData, reports: readonly ContributionReport[], controlled?: { readonly operator: string; readonly rates: Readonly<Record<string, number>> }): SpRecord {
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const perSecond = (f: (r: ContributionReport) => number) => mean(reports.map((r) => (r.sp.frames > 0 ? (f(r) * FPS) / r.sp.frames : 0)));
+  const income = perSecond((r) => spIncomeTotal(r.sp));
+  const share = (x: number) => (income > 0 ? x / income : 0);
+  const rows = (pick: (r: ContributionReport) => readonly { operator: string; source: string; sp: number }[], isIncome: boolean): SpSourceRow[] => {
+    const keys = new Map<string, { operator: string; source: string }>();
+    for (const r of reports) for (const g of pick(r)) keys.set(`${g.operator}\u0000${g.source}`, { operator: g.operator, source: g.source });
+    return [...keys.values()]
+      .map(({ operator, source }) => {
+        const v = perSecond((r) => pick(r).reduce((a, g) => a + (g.operator === operator && g.source === source ? g.sp : 0), 0));
+        return { operator, name: name(operator), source, label: sourceLabel(data, operator, source), perSecond: v, share: isIncome ? share(v) : 0 };
+      })
+      .sort((a, b) => b.perSecond - a.perSecond);
+  };
+  const attackers = [...new Set(reports.flatMap((r) => Object.keys(r.sp.attacks)))];
+  const attacks = attackers.map((op) => ({ operator: op, name: name(op), perSecond: perSecond((r) => r.sp.attacks[op] ?? 0) })).sort((a, b) => b.perSecond - a.perSecond);
+  const regenerated = perSecond((r) => r.sp.regenerated);
+  const other = perSecond((r) => r.sp.other);
+  const current = controlled ? (controlled.rates[controlled.operator] ?? 0) : 0;
+  return {
+    income,
+    regenerated,
+    attacks,
+    other,
+    pool: share(regenerated + other + attacks.reduce((a, x) => a + x.perSecond, 0)),
+    skills: rows((r) => r.sp.skills, true),
+    refunds: rows((r) => r.sp.refunds, false),
+    spent: perSecond((r) => r.sp.spent),
+    overflow: perSecond((r) => r.sp.overflow),
+    funded: mean(reports.map((r) => (r.total > 0 ? r.funded / r.total : 0))),
+    controlled: controlled
+      ? Object.entries(controlled.rates).map(([op, v]) => ({ operator: op, name: name(op), current: op === controlled.operator, perSecond: v, difference: v - current, share: share(v - current) })).sort((a, b) => b.perSecond - a.perSecond)
+      : null,
+  };
+}
+
+/**
+ * The seeds' contribution reports as means ± their standard errors, per operator (its split, SP share and credits after
+ * it) and per (operator, source), the SP share's sources included; `controlled`: the controlled operator and engine
+ * controlledAttackSp's rates, for SpRecord.controlled.
+ */
+export function contributionRecord(data: GameData, reports: readonly ContributionReport[], perOperator: readonly PolicyRun["perOperator"][], controlled?: { readonly operator: string; readonly rates: Readonly<Record<string, number>> }): ContributionRecord {
   const n = reports.length;
   const team = mean(reports.map((r) => r.total));
   const name = (op: string) => data.operators[op]?.name ?? op;
-  const ops = [...new Set([...perOperator.flatMap((p) => Object.keys(p)), ...reports.flatMap((r) => r.credits.map((c) => c.operator))])];
+  const all = (r: ContributionReport) => [...r.credits, ...r.spCredits];
+  const ops = [...new Set([...perOperator.flatMap((p) => Object.keys(p)), ...reports.flatMap((r) => all(r).map((c) => c.operator))])];
+  const of = (share: { mean: number }) => (team > 0 ? share.mean / team : 0);
   const operators = ops.map((op): ContributionOperatorRow => {
     const own = meanSe(perOperator.map((p) => p[op] ?? 0));
-    const credit = meanSe(reports.map((r) => r.credits.reduce((a, c) => a + (c.operator === op ? c.damage : 0), 0)));
-    const onOwn = mean(reports.map((r) => r.credits.reduce((a, c) => a + (c.operator === op && c.hitter === op ? c.damage : 0), 0)));
-    return { operator: op, name: name(op), own: { ...own, share: team > 0 ? own.mean / team : 0 }, contribution: { ...credit, share: team > 0 ? credit.mean / team : 0 }, onOwn, onTeammates: credit.mean - onOwn };
+    const split = meanSe(reports.map((r) => r.credits.reduce((a, c) => a + (c.operator === op ? c.damage : 0), 0)));
+    const spShare = mean(reports.map((r) => r.spCredits.reduce((a, c) => a + (c.operator === op ? c.damage : 0), 0)));
+    const credit = meanSe(reports.map((r) => all(r).reduce((a, c) => a + (c.operator === op ? c.damage : 0), 0)));
+    const onOwn = mean(reports.map((r) => all(r).reduce((a, c) => a + (c.operator === op && c.hitter === op ? c.damage : 0), 0)));
+    return { operator: op, name: name(op), own: { ...own, share: of(own) }, split: { ...split, share: of(split) }, spShare: { mean: spShare, share: of({ mean: spShare }) }, contribution: { ...credit, share: of(credit) }, onOwn, onTeammates: credit.mean - onOwn };
   }).sort((a, b) => b.contribution.mean - a.contribution.mean);
   const keys = new Map<string, { operator: string; source: string }>();
-  for (const r of reports) for (const c of r.credits) keys.set(`${c.operator}\u0000${c.source}`, { operator: c.operator, source: c.source });
+  for (const r of reports) for (const c of all(r)) keys.set(`${c.operator}\u0000${c.source}`, { operator: c.operator, source: c.source });
   const sources = [...keys.values()].map(({ operator, source }): ContributionSourceRow => {
-    const m = meanSe(reports.map((r) => r.credits.reduce((a, c) => a + (c.operator === operator && c.source === source ? c.damage : 0), 0)));
+    const m = meanSe(reports.map((r) => all(r).reduce((a, c) => a + (c.operator === operator && c.source === source ? c.damage : 0), 0)));
     const hitters = new Map<string, number>();
-    for (const r of reports) for (const c of r.credits) if (c.operator === operator && c.source === source) hitters.set(c.hitter, (hitters.get(c.hitter) ?? 0) + c.damage / n);
-    const on = [...hitters].sort((a, b) => b[1] - a[1]).map(([op, d]) => ({ operator: op, name: name(op), mean: d }));
+    for (const r of reports) for (const c of all(r)) if (c.operator === operator && c.source === source) hitters.set(c.hitter, (hitters.get(c.hitter) ?? 0) + c.damage / n);
+    const on = [...hitters].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map(([op, d]) => ({ operator: op, name: name(op), mean: d }));
     return { operator, name: name(operator), source, label: sourceLabel(data, operator, source), ...m, share: team > 0 ? m.mean / team : 0, on };
   }).sort((a, b) => b.mean - a.mean);
-  return { seeds: n, operators, sources, unsplit: mean(reports.map((r) => r.unsplit)) };
+  return { seeds: n, operators, sources, unsplit: mean(reports.map((r) => r.unsplit)), sp: spRecord(data, reports, controlled) };
 }
 
 /** Sources below this share of the team's damage are summed per operator in `rules --contribution`'s source table. */
@@ -402,22 +497,24 @@ const CONTRIBUTION_ROW_MIN = 0.001;
 function formatContribution(c: ContributionRecord, seconds: number): string[] {
   const s = c.seeds === 1 ? "" : "s";
   const lines = [
-    `Contribution (the whole ${seconds} s fight's damage, mean over ${c.seeds} seed${s} ± its standard error): each landing's damage split among the operators who made it, its hitter's base and every buff, debuff, status and Stagger by its owner (docs/design/rules.md "The contribution report"):`,
+    `Contribution (the whole ${seconds} s fight's damage, mean over ${c.seeds} seed${s} ± its standard error): each landing's damage split among the operators who made it, its hitter's base and every buff, debuff, status and Stagger by its owner (split), then the SP-funded damage shared by the team's SP income (SP share) (docs/design/rules.md "The contribution report", "The SP share"):`,
     table(
-      ["operator", "own DPS", "own share", "credited DPS", "± se", "share", "on own hits", "on teammates' hits"],
-      c.operators.map((r) => [r.name, n0(r.own.mean / seconds), pct(r.own.share), n0(r.contribution.mean / seconds), n0(r.contribution.se / seconds), pct(r.contribution.share), n0(r.onOwn / seconds), n0(r.onTeammates / seconds)]),
-      ["l", "r", "r", "r", "r", "r", "r", "r"],
+      ["operator", "own DPS", "own share", "split share", "SP share", "credited DPS", "± se", "share", "on own hits", "on teammates' hits"],
+      c.operators.map((r) => [r.name, n0(r.own.mean / seconds), pct(r.own.share), pct(r.split.share), signedPoints(r.spShare.share), n0(r.contribution.mean / seconds), n0(r.contribution.se / seconds), pct(r.contribution.share), n0(r.onOwn / seconds), n0(r.onTeammates / seconds)]),
+      ["l", "r", "r", "r", "r", "r", "r", "r", "r", "r"],
     ),
     "",
-    `Contribution by source (each source at least ${pct(CONTRIBUTION_ROW_MIN)} of the team's damage; on: whose landings it is part of):`,
+    ...formatSp(c.sp),
+    "",
+    `Contribution by source (each source at least ${pct(CONTRIBUTION_ROW_MIN)} of the team's damage either way; on: whose landings it is part of):`,
   ];
   const rows: string[][] = [];
   for (const op of c.operators) {
     const mine = c.sources.filter((r) => r.operator === op.operator);
-    const big = mine.filter((r) => r.share >= CONTRIBUTION_ROW_MIN);
-    const small = mine.filter((r) => r.share < CONTRIBUTION_ROW_MIN);
+    const big = mine.filter((r) => Math.abs(r.share) >= CONTRIBUTION_ROW_MIN);
+    const small = mine.filter((r) => Math.abs(r.share) < CONTRIBUTION_ROW_MIN);
     for (const r of big) {
-      const on = r.on.length === 1 && r.on[0]?.operator === r.operator ? "own" : r.on.filter((h) => h.mean > 0).map((h) => `${h.operator === r.operator ? "own" : h.name} ${pct(r.mean > 0 ? h.mean / r.mean : 0)}`).join(", ");
+      const on = r.on.length === 1 && r.on[0]?.operator === r.operator ? "own" : r.on.filter((h) => h.mean !== 0).map((h) => `${h.operator === r.operator ? "own" : h.name} ${pct(r.mean !== 0 ? h.mean / r.mean : 0)}`).join(", ");
       rows.push([r.name, r.label, n0(r.mean / seconds), n0(r.se / seconds), pct(r.share), on]);
     }
     if (small.length) {
@@ -427,6 +524,28 @@ function formatContribution(c: ContributionRecord, seconds: number): string[] {
   }
   lines.push(table(["operator", "source", "DPS", "± se", "share", "on"], rows, ["l", "l", "r", "r", "r", "l"]));
   if (c.unsplit > 0) lines.push(`Not split (landings without their inputs, credited whole to their hitter): ${n0(c.unsplit / seconds)} DPS.`);
+  return lines;
+}
+
+/** A share as signed percentage points, "+0.4 pp", "−1.2 pp", "0 pp". */
+const signedPoints = (x: number) => (Math.abs(x) < 5e-4 ? "0 pp" : `${x > 0 ? "+" : "−"}${num(Math.abs(x) * 100, 1)} pp`);
+const sp2 = (x: number) => num(x, 2);
+
+/** `rules --contribution`'s SP lines (SpRecord): the income by kind and source, the refunds, the controlled-operator effect. */
+function formatSp(sp: SpRecord): string[] {
+  const skill = sp.skills.reduce((a, r) => a + r.perSecond, 0);
+  const refunds = sp.refunds.reduce((a, r) => a + r.perSecond, 0);
+  const attacks = sp.attacks.map((a) => `${a.name}'s attacks ${sp2(a.perSecond)}`);
+  const lines = [
+    `SP income (SP a second, mean over the seeds): ${sp2(sp.income)}. The common pool ${sp2(sp.income * sp.pool)} (${pct(sp.pool)}; credited as the split put it): regeneration ${sp2(sp.regenerated)}${attacks.length ? `, ${attacks.join(", ")}` : ""}${sp.other > 0 ? `, other ${sp2(sp.other)}` : ""}. Skill SP ${sp2(skill)} (${pct(sp.income > 0 ? skill / sp.income : 0)})${sp.skills.length ? `: ${sp.skills.map((r) => `${r.name} ${r.label} ${sp2(r.perSecond)} (${pct(r.share)})`).join(", ")}` : ""}.`,
+    `Refunds, netted against their own casts' cost (not income): ${sp.refunds.length ? sp.refunds.map((r) => `${r.name} ${r.label} ${sp2(r.perSecond)}`).join(", ") : "none"}. Spent ${sp2(sp.spent)}${refunds > 0 ? ` (${sp2(sp.spent - refunds)} net of the refunds)` : ""}; lost at the cap ${sp2(sp.overflow)}.`,
+    `SP-funded damage (the SP-costing skills' own landings): ${pct(sp.funded)} of the team's; the skill SP's share of the income moves that share of it to the SP's operators (the SP share column).`,
+  ];
+  if (sp.controlled) {
+    lines.push(
+      `Controlled operator (each controlled with nonstop basic attacks, seed 1; its attacks' SP a second, against the current one's, and that difference as a share of this income): ${sp.controlled.map((r) => (r.current ? `${r.name} ${sp2(r.perSecond)} (controlled)` : `${r.name} ${sp2(r.perSecond)} (${r.difference >= 0 ? "+" : "−"}${sp2(Math.abs(r.difference))}, ${r.difference >= 0 ? "+" : "−"}${pct(Math.abs(r.share))})`)).join(", ")}. Credited to the whole team: a player's choice, not a skill's.`,
+    );
+  }
   return lines;
 }
 
@@ -528,7 +647,7 @@ export interface RulesRecord {
   readonly contribution?: ContributionRecord;
 }
 
-function rulesRecord(data: GameData, e: Evaluation, o: { file: string; team: readonly string[]; controlled: string; seconds: number; reaction: number; assume: Readonly<Record<string, string>>; reference: { total: number; seconds: number } | null }): RulesRecord {
+function rulesRecord(data: GameData, e: Evaluation, o: { file: string; team: readonly string[]; controlled: string; seconds: number; reaction: number; assume: Readonly<Record<string, string>>; reference: { total: number; seconds: number } | null; controlledSp?: Readonly<Record<string, number>> }): RulesRecord {
   const d = e.distribution;
   return {
     kind: RULES_RECORD_KIND,
@@ -555,7 +674,7 @@ function rulesRecord(data: GameData, e: Evaluation, o: { file: string; team: rea
     first60: mean(e.first60),
     learnability: e.learn,
     checks: e.checks ? checksRecord(data, e.checks) : null,
-    ...(e.contribution ? { contribution: contributionRecord(data, e.contribution, e.perOperator) } : {}),
+    ...(e.contribution ? { contribution: contributionRecord(data, e.contribution, e.perOperator, o.controlledSp ? { operator: o.controlled, rates: o.controlledSp } : undefined) } : {}),
   };
 }
 
@@ -588,13 +707,15 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
   ];
   const firstSeed = options.firstSeed ?? 1;
   const start = await evaluate(data, fight, list, reaction, seeds, workers, firstSeed, true, options.contribution === true);
+  // The controlled-operator effect on SP: each operator controlled with nonstop basic attacks (a few seconds).
+  const controlledSp = start.contribution ? controlledAttackSp(data, fight) : undefined;
   if (options.json) {
-    return JSON.stringify(rulesRecord(data, start, { file, team, controlled, seconds, reaction, assume: Object.fromEntries(assumed), reference }));
+    return JSON.stringify(rulesRecord(data, start, { file, team, controlled, seconds, reaction, assume: Object.fromEntries(assumed), reference, ...(controlledSp ? { controlledSp } : {}) }));
   }
   lines.push(...formatEvaluation(data, start, reaction, reference));
   if (noReference) lines.push(noReference);
   if (options.byKind) lines.push("", ...formatKinds(kindRows(data, start.byKind, start.totals), seconds, seeds));
-  if (start.contribution) lines.push("", ...formatContribution(contributionRecord(data, start.contribution, start.perOperator), seconds));
+  if (start.contribution) lines.push("", ...formatContribution(contributionRecord(data, start.contribution, start.perOperator, controlledSp ? { operator: controlled, rates: controlledSp } : undefined), seconds));
   if (options.perSeed) lines.push(`${PER_SEED_HEAD}, seeds ${firstSeed}–${firstSeed + seeds - 1}): ${start.dps.map((x) => Math.round(x)).join(" ")}`);
 
   // Another list on common seeds: the usual ones and fresh ones (a list found or judged on seeds 1…k is biased up there).

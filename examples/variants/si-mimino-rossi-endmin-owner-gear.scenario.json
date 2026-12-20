@@ -1,0 +1,240 @@
+{
+  "$schema": "../../schemas/scenario.schema.json",
+  "description": "Si, Mimino, Rossi, the Endministrator (docs/teams/si-mimino-rossi-endmin.md) on the owner's actual gear, as the owner reported it on 2026-12-20 and the lead read it: Si Type 50 Yinglung Soft Armor, Type 50 Yinglung Beacon ×2, Rift Trekker Gloves; Mimino Eternal Xiranite Light Armor, Eternal Xiranite HVY Gauntlets, Eternal Xiranite Bracing Slab, Pulser Labs Armor Slab; Rossi MI Security Armor T1, MI Security Gloves T1, MI Security Scope T1, Type 50 Yinglung Radar T1; the Endministrator Grizzled Edge Gauntlets T1, Grizzled Edge Push Knife T1 ×2, Qingbo Heavy Armor. Readings the owner hasn't confirmed: Mimino's armour and slab as the plain pieces (not T1), the Endministrator's Push Knives as Grizzled Edge, and every stat line fully artificed ([3, 3, 3]). Everything else is the team's example (examples/si-mimino-rossi-endmin.scenario.json: builds, weapons, team order, Si controlled, full energy). For rule lists only (efsim rules with examples/si-mimino-rossi-endmin.rules.json, --contribution): no timeline rotation.",
+  "team": [
+    {
+      "operator": "chr_0036_jsspsi",
+      "level": 90,
+      "promotion": 4,
+      "potential": 0,
+      "skillLevels": {
+        "basic": 12,
+        "battle": 12,
+        "combo": 12,
+        "ultimate": 12
+      },
+      "weapon": {
+        "id": "wpn_claym_0018",
+        "level": 90,
+        "skillLevels": [
+          9,
+          9,
+          4
+        ]
+      },
+      "gear": [
+        {
+          "id": "item_equip_t4_suit_atk02_body_05",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_atk02_edc_06",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_atk02_edc_06",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_parts_wuling02_hand_01",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "operator": "chr_0039_mimino",
+      "level": 90,
+      "promotion": 4,
+      "potential": 0,
+      "skillLevels": {
+        "basic": 9,
+        "battle": 12,
+        "combo": 12,
+        "ultimate": 12
+      },
+      "weapon": {
+        "id": "wpn_pistol_0013",
+        "level": 90,
+        "skillLevels": [
+          9,
+          9,
+          4
+        ]
+      },
+      "gear": [
+        {
+          "id": "item_equip_t4_suit_usp02_body_03",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_usp02_hand_06",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_usp02_edc_04",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_pulse_cryst01_edc_04",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "operator": "chr_0028_wulfa",
+      "level": 90,
+      "promotion": 4,
+      "potential": 0,
+      "skillLevels": {
+        "basic": 12,
+        "battle": 12,
+        "combo": 12,
+        "ultimate": 12
+      },
+      "weapon": {
+        "id": "wpn_sword_0022",
+        "level": 90,
+        "skillLevels": [
+          9,
+          9,
+          5
+        ]
+      },
+      "gear": [
+        {
+          "id": "item_equip_t4_suit_criti01_body_06",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_criti01_hand_04",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_criti01_edc_06",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_atk02_edc_02",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "operator": "chr_0003_endminf",
+      "level": 90,
+      "promotion": 4,
+      "potential": 4,
+      "skillLevels": {
+        "basic": 12,
+        "battle": 12,
+        "combo": 12,
+        "ultimate": 12
+      },
+      "weapon": {
+        "id": "wpn_sword_0008",
+        "level": 90,
+        "skillLevels": [
+          9,
+          9,
+          4
+        ]
+      },
+      "gear": [
+        {
+          "id": "item_equip_t4_suit_crush_fracture_hand_02",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_crush_fracture_edc_02",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_crush_fracture_edc_02",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_combo_cd01_body_01",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        }
+      ]
+    }
+  ],
+  "target": {
+    "enemy": "eny_0051_rodin",
+    "level": 90
+  },
+  "controlled": "chr_0036_jsspsi",
+  "startEnergy": {
+    "chr_0036_jsspsi": "full",
+    "chr_0039_mimino": "full",
+    "chr_0028_wulfa": "full",
+    "chr_0003_endminf": "full"
+  },
+  "durationSeconds": 60,
+  "crit": "expected",
+  "rotation": []
+}

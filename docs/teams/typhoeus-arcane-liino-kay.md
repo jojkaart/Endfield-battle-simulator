@@ -301,12 +301,17 @@ and Stagger by its owner; the credits sum to the team's total (the rules
 of credit: docs/design/rules.md
 ["The contribution report"](../design/rules.md#the-contribution-report-round-75)).
 
-| Operator | Own damage | Credited | of it on teammates' hits |
-|---|---|---|---|
-| Typhoeus | 73.6% | **36.2%** ± 0.2 | 1.3% |
-| Liino | 5.1% | **24.9%** ± 0.3 | 22.0% |
-| Arcane | 5.0% | **20.1%** ± 0.2 | 17.7% |
-| Kay | 16.4% | **18.8%** ± 0.1 | 10.9% |
+Round 76 re-ran it (the same seeds) with the SP share
+(docs/design/rules.md ["The SP share"](../design/rules.md#the-sp-share-round-76)):
+"split" is the per-landing split, as round 75 had it, "SP share" what
+the team's skill SP moves of the SP-funded damage.
+
+| Operator | Own damage | Credited (split) | SP share | Credited | of it on teammates' hits |
+|---|---|---|---|---|---|
+| Typhoeus | 73.6% | 36.2% | −0.10 pp | **36.1%** ± 0.2 | 1.3% |
+| Liino | 5.1% | 24.9% | −0.10 pp | **24.8%** ± 0.3 | 22.0% |
+| Arcane | 5.0% | 20.1% | −0.19 pp | **19.9%** ± 0.2 | 17.5% |
+| Kay | 16.4% | 18.8% | +0.38 pp | **19.2%** ± 0.1 | 11.1% |
 
 Typhoeus's basic attacks are two thirds of the damage, and over half of
 his landings' damage (53%) is his teammates': the team is three
@@ -326,6 +331,24 @@ Frigid Eventide's Arts Intensity and Arts DMG (5.1% + 4.6%), Deep
 Rampart's Arts Intensity (4.3%), the Stagger he deals (3.9%) and his
 Barrage Array's Nature Burst DMG taken (1.9%).
 
-Not in these numbers: the SP and ultimate energy the teammates give,
-the combo windows their hits open (docs/design/rules.md "Not
-credited").
+**SP (round 76).** The team's SP income is 14.71 a second: the passive
+regeneration 7.32 and Typhoeus's basic attacks 4.33 as the controlled
+operator (the common pool, 79.2%), then the skills' SP: Kay's combo
+2.05 (13.9% of the income) and ultimate 0.40 (2.7%), Liino's combo
+0.62 (4.2%). Typhoeus's battle skill returns 1.03 a second of its own
+cost (a refund, netted). The team spends 16.03 SP a second, none lost
+at the cap. Only 4.6% of the team's damage is SP-funded (the battle
+skills' own landings, two thirds of it Kay's): the SP buys mostly
+what that share doesn't follow (Kay's bursts, the inflictions, the
+ultimate energy a spend gives), so Kay's 16.7% of the SP moves 0.76
+points of it to her and Liino's 4.2% 0.19; every credit on those
+landings passes on 20.9% of itself (Kay's −0.38, Liino's −0.29,
+Arcane's −0.19, Typhoeus's −0.10), so Kay nets +0.38 and Liino −0.10.
+
+The controlled operator's effect (each controlled with nonstop basic
+attacks, 300 s): Liino 7.07 SP a second, Typhoeus 6.79, Kay 6.47,
+Arcane 6.15; against Typhoeus, Liino's +0.27 (+1.9% of the income),
+Kay's −0.33 (−2.2%), Arcane's −0.64 (−4.4%): shown, not credited.
+
+Not in these numbers: the ultimate energy the teammates give, the
+combo windows their hits open (docs/design/rules.md "Not credited").

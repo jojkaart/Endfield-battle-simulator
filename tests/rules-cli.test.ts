@@ -109,7 +109,17 @@ describe("efsim rules --json", () => {
     expect(cr.contribution?.operators.reduce((a, x) => a + x.contribution.mean, 0)).toBeCloseTo(cr.whole.total, 0);
     expect(cr.contribution?.sources.reduce((a, x) => a + x.share, 0)).toBeCloseTo(1, 9);
     expect(cr.contribution?.unsplit).toBe(0);
-    expect(await rulesCommand(data, owner, l, "owner", { ...o, contribution: true })).toMatch(/^Contribution \(the whole 20 s fight's damage, mean over 2 seeds ± its standard error\)/m);
+    // Round 76 (the owner: "have the effect size shown in the report"): the SP income, each operator's split and SP
+    // share, and the controlled-operator effect, one row per operator, the current one's difference 0.
+    for (const x of cr.contribution?.operators ?? []) expect(x.split.mean + x.spShare.mean).toBeCloseTo(x.contribution.mean, 3);
+    const sp = cr.contribution?.sp;
+    expect(sp?.income).toBeGreaterThan(0);
+    expect(sp?.controlled?.map((x) => x.operator).sort()).toEqual(owner.team.map((b) => b.operator).sort());
+    expect(sp?.controlled?.filter((x) => x.current).map((x) => [x.operator, x.difference])).toEqual([[owner.controlled ?? owner.team[0]?.operator, 0]]);
+    const contribution = await rulesCommand(data, owner, l, "owner", { ...o, contribution: true });
+    expect(contribution).toMatch(/^Contribution \(the whole 20 s fight's damage, mean over 2 seeds ± its standard error\)/m);
+    expect(contribution).toMatch(/^SP income \(SP a second, mean over the seeds\): \d+\.?\d*\. The common pool /m);
+    expect(contribution).toMatch(/^Controlled operator \(each controlled with nonstop basic attacks, seed 1; .*\(controlled\)/m);
     const text = await rulesCommand(data, owner, l, "owner", { ...o, perSeed: true });
     expect(text).toMatch(/^Example checks \(engine checkRuleRun, .*; these 2 runs\): pass \(2 runs\)$/m);
     expect(normalized(text)).not.toMatch(/Example checks/);
