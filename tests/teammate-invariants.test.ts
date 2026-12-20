@@ -39,19 +39,14 @@ describe("pendingAutos", () => {
 });
 
 /**
- * The examples whose teammate chain is doubled today, an engine error this file found and a tooling round left as it
- * is (round 71: fixing it moves these examples' totals): Laevatain's ultimate takes control (KitSkill.takesControl)
- * while her own teammate attack is still pending, pushed past the ultimate by her casts (antal-focus: `again` at frame
- * 319), and the swap away from her (drivers.ts applyAt's `swap`, teammateStart) schedules a second one beside it: from
- * the swap on she runs two chains. The fix drops the operator's pending `auto` where a swap or a takesControl cast
- * schedules a fresh one (drivers.ts applyAt, casting.ts's takesControl line), then empties this list and updates the
- * examples' snapshot. Each entry is the first doubled state, so a change that moves it says so. Its record in
- * docs/open-problems.md: known model error "Laevatain's teammate chain doubled after her ultimate takes control".
+ * The examples whose teammate chain is doubled today, an engine error this file found that a tooling round leaves as
+ * it is (an example file → its first doubled state, so a change that moves it says so). Empty since round 74: round
+ * 71 found Laevatain's ultimate (KitSkill.takesControl) taking control while her own teammate attack was pending,
+ * pushed past the ultimate by her casts (antal-focus: `again` at frame 319), and the swap away from her scheduling a
+ * second one beside it ("press 9 after chr_0016_laevat ×2" in antal-focus and gilberta-gravity-field); teammates.ts
+ * controlChange now drops both operators' pending `auto` where a swap or a takesControl cast changes control.
  */
-const KNOWN_DOUBLED: Readonly<Record<string, string>> = {
-  "antal-focus.scenario.json": "press 9 after chr_0016_laevat ×2",
-  "gilberta-gravity-field.scenario.json": "press 9 after chr_0016_laevat ×2",
-};
+const KNOWN_DOUBLED: Readonly<Record<string, string>> = {};
 
 describe("one pending teammate attack per operator", () => {
   it.each(files)("in every press's state of the example %s", (file) => {

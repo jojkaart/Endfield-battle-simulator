@@ -19,7 +19,7 @@ import { runTriggers } from "./actions.ts";
 import { castSkill, jumpToDive } from "./casting.ts";
 import { advance } from "./advance.ts";
 import { ofCast, ofKind, schedule, skippedBy } from "./schedule.ts";
-import { teammateStart } from "./teammates.ts";
+import { controlChange, teammateStart } from "./teammates.ts";
 import { chanceJumpsOf, hitLandingFrames, landingPathJumps, pathLandings, playedSpans, takenPathLandings } from "./paths.ts";
 import { endTarget, onTarget } from "./targets.ts";
 import { HitLog, landedHits } from "./hitlog.ts";
@@ -119,10 +119,9 @@ function applyAt(ctx: TimelineContext, state: TimelineState, action: RotationAct
   const start = { frame };
   const advanced = advance(ctx, state, start.frame);
   if (action.skill === "swap") {
-    // The operator left starts attacking on its own (teammates.ts).
+    // The operator left starts attacking on its own (teammates.ts controlChange).
     const left = advanced.controlled;
-    const swapped = { ...advanced, controlled: action.operator };
-    return ctx.scenario.options.teammateAttacks ? schedule(swapped, [teammateStart(left, start.frame)]) : swapped;
+    return { ...advanced, controlled: action.operator, scheduled: controlChange(ctx, advanced.scheduled, left, action.operator, start.frame) };
   }
   const dive = ctx.data.operators[action.operator]?.dive;
   if (dive?.end === action.skill) {
