@@ -12,6 +12,7 @@ import { pastBudget, stepExpectedMs, table, verdictOf, holdLabel, type Outcome, 
 import { PARTIAL } from "../scripts/done-line.ts";
 import { expectedMs, type Past } from "../scripts/lockqueue.ts";
 import { holdLock, queueDir } from "../scripts/testlock.ts";
+import { testTimeout } from "./helpers/timeout.ts";
 
 const MIN = 60_000;
 const hasFlock = spawnSync("flock", ["--version"]).status === 0;
@@ -109,7 +110,7 @@ describe.skipIf(!hasFlock)("holdLock: one ticket across several commands", () =>
     expect(history.map((p) => p.key)).toEqual(["premerge:suites test+logs"]);
     await hold.release(); // a second release (a signal's cleanup after the end) adds nothing
     expect(readFileSync(`${lock}.history.jsonl`, "utf8").trim().split("\n")).toHaveLength(1);
-  }, 30_000);
+  }, testTimeout(30_000));
 
   it("gives up the wait when its check says so, nothing held and its ticket gone", async () => {
     // Another holder: a flock on the main lane, with a live ticket ahead (this process's pid, claimed).
@@ -121,5 +122,5 @@ describe.skipIf(!hasFlock)("holdLock: one ticket across several commands", () =>
     expect(existsSync(`${lock}.history.jsonl`)).toBe(false);
     await other.release();
     expect(readdirSync(queueDir(lock)).filter((f) => f.endsWith(".json"))).toHaveLength(0);
-  }, 30_000);
+  }, testTimeout(30_000));
 });
