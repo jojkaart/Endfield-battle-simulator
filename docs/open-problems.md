@@ -116,6 +116,20 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
 2. **The Estella example list fails the example checks at 300 s**: fixed
    (the checks at the lists' 300 s, a 15 s guard on rule 10:
    docs/journal/2026-12-19-14-round-72-c-the-rules-tools.md).
+3. **Perlica's controlled chain restarts at its first step** (the lead,
+   2026-12-20). A rule run's basic-attack presses come every 15 frames
+   (the rotation's `at` 0, 15, 30…), and Perlica's attack1 is cuttable
+   from frame 15 but opens its attack2 window only at frame 16 (`efsim
+   kit Perlica`: windows 16–27), so every press casts attack1 again: 600
+   attack1 casts in 300 s of basic attacks, no Final Strike, no SP, no
+   finisher (the lead's every-operator SP table, Perlica controlled with
+   the Si team's three others; every other operator's chain completes).
+   It moves a rule run with Perlica controlled (no example team controls
+   her; as a teammate she follows teammates.ts). **Fix:** the basic press
+   waits for, or is buffered into, the chain's next window, as the game's
+   held attack input is (buttons.ts attackInputSkill and the rule
+   driver's filler press timing); check the other operators' chains with
+   the same table. No test pins it yet.
 
 ## Mimino (game 1.7.2): her first logs (batch 6, 2026-12-18)
 
