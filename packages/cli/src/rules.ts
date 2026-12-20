@@ -26,9 +26,11 @@ import {
   policyDistribution,
   resolveRuleList,
   rulesFight,
+  sourceLabel,
   searchRules,
   simulate,
   startsObjective,
+  type ContributionReport,
   type GameData,
   type Learnability,
   type PolicyCue,
@@ -157,6 +159,8 @@ export interface RulesOptions {
   readonly json?: boolean;
   /** Also the damage per operator and skill kind over the seeds (kindRows; RulesRecord.byKind has it always). */
   readonly byKind?: boolean;
+  /** Also the contribution report over the seeds (contributionRecord; in RulesRecord.contribution with --json). */
+  readonly contribution?: boolean;
   /** Worker threads (default: cores less one; 1: none). */
   readonly workers?: number;
   readonly progress?: (line: string) => void;
@@ -201,6 +205,10 @@ interface Evaluation {
   readonly checks: readonly RuleRunChecks[] | null;
   /** Each seed's damage per operator and skill kind over the whole fight (PolicyRun.byKind). */
   readonly byKind: readonly PolicyRun["byKind"][];
+  /** Each seed's contribution report (evaluate's `contribution`; null: not asked). */
+  readonly contribution: readonly ContributionReport[] | null;
+  /** Each seed's damage per operator (PolicyRun.perOperator). */
+  readonly perOperator: readonly PolicyRun["perOperator"][];
 }
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -213,12 +221,12 @@ const sd = (xs: readonly number[]) => {
  * The list's runs on seeds first…first + n − 1 at the delay (the battle's crit mode as `efsim rules` plays it); `check`:
  * the first that many with checkRuleRun (RulesJob.check).
  */
-function seedRuns(data: GameData, scenario: TimelineScenario, list: RuleList, reaction: number, seeds: number, first = 1, detailFirst = false, check = 0): RulesJob[] {
+function seedRuns(data: GameData, scenario: TimelineScenario, list: RuleList, reaction: number, seeds: number, first = 1, detailFirst = false, check = 0, contribution = false): RulesJob[] {
   const crit = distributionCritMode(data, scenario);
   return Array.from({ length: seeds }, (_, i) => ({
     scenario: { ...scenario, options: { ...scenario.options, crit, seed: first + i } },
     list,
-    options: { reactionSeconds: reaction, seed: first + i },
+    options: { reactionSeconds: reaction, seed: first + i, ...(contribution ? { contribution: true } : {}) },
     ...(detailFirst && i === 0 ? { detail: true } : {}),
     ...(i < check ? { check: true } : {}),
   }));
@@ -245,11 +253,11 @@ export const checksText = (c: ChecksRecord): string =>
  */
 export const CHECKS_HEAD = "Example checks (";
 
-async function evaluate(data: GameData, scenario: TimelineScenario, list: RuleList, reaction: number, seeds: number, workers: number, firstSeed = 1, check = false): Promise<Evaluation> {
+async function evaluate(data: GameData, scenario: TimelineScenario, list: RuleList, reaction: number, seeds: number, workers: number, firstSeed = 1, check = false, contribution = false): Promise<Evaluation> {
   const crit = distributionCritMode(data, scenario);
   const triggers = crit === "distribution" ? critTriggers(data, scenario) : [];
   const jobs: RulesJob[] = [
-    ...seedRuns(data, scenario, list, reaction, seeds, firstSeed, true, check ? seeds : 0),
+    ...seedRuns(data, scenario, list, reaction, seeds, firstSeed, true, check ? seeds : 0, contribution),
     { scenario, list, options: { reactionSeconds: 0 } },
     ...Array.from({ length: seeds }, (_, i): RulesJob => ({ scenario, list, options: { reactionSeconds: reaction * 2, seed: firstSeed + i } })),
   ];
@@ -270,6 +278,8 @@ async function evaluate(data: GameData, scenario: TimelineScenario, list: RuleLi
     totals: runs.map((r) => r.total),
     checks: check ? runs.map((r) => r.checks as RuleRunChecks) : null,
     byKind: runs.map((r) => r.byKind),
+    contribution: contribution ? runs.map((r) => r.contribution as ContributionReport) : null,
+    perOperator: runs.map((r) => r.perOperator),
   };
 }
 
@@ -277,8 +287,13 @@ async function evaluate(data: GameData, scenario: TimelineScenario, list: RuleLi
 export interface KindRow {
   readonly operator: string;
   readonly name: string;
-  /** The skill kind of the casts its hits belong to (PolicyRun.byKind: `triggered` for a hit no cast made). */
+  /**
+   * The skill kind of the casts its hits belong to, or for a hit no cast made what made it (PolicyRun.byKind; engine
+   * contribution.ts hitSource: `talent:<id>`, `weapon:<id>`, `gear:<id>`, `status:<status>`).
+   */
   readonly kind: string;
+  /** The kind in words (engine sourceLabel: a weapon's, gear set's or talent hit's name). */
+  readonly label: string;
   /** Mean damage over the seeds, and its standard error (the seeds' sd / √n). */
   readonly mean: number;
   readonly se: number;
@@ -296,7 +311,7 @@ export function kindRows(data: GameData, byKind: readonly PolicyRun["byKind"][],
     const xs = byKind.map((b) => b[operator]?.[kind] ?? 0);
     const m = mean(xs);
     const s = n > 1 ? Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / (n - 1)) / Math.sqrt(n) : 0;
-    return { operator, name: data.operators[operator]?.name ?? operator, kind, mean: m, se: s, share: team > 0 ? m / team : 0 };
+    return { operator, name: data.operators[operator]?.name ?? operator, kind, label: sourceLabel(data, operator, kind), mean: m, se: s, share: team > 0 ? m / team : 0 };
   });
   return rows.sort((a, b) => b.mean - a.mean);
 }
@@ -304,13 +319,115 @@ export function kindRows(data: GameData, byKind: readonly PolicyRun["byKind"][],
 /** `rules --by-kind`: the KindRow table, damage as DPS over the whole fight. */
 function formatKinds(rows: readonly KindRow[], seconds: number, seeds: number): string[] {
   return [
-    `By operator and skill kind (the whole ${seconds} s fight's damage, mean over ${seeds} seed${seeds === 1 ? "" : "s"} ± its standard error; triggered: hits no cast made):`,
+    `By operator and skill kind (the whole ${seconds} s fight's damage, mean over ${seeds} seed${seeds === 1 ? "" : "s"} ± its standard error; a hit no cast made under what made it: the skill kind, talent, weapon or gear set of its kit trigger, or the status whose damage it is):`,
     table(
       ["operator", "kind", "DPS", "± se", "share"],
-      rows.map((r) => [r.name, r.kind, n0(r.mean / seconds), n0(r.se / seconds), pct(r.share)]),
+      rows.map((r) => [r.name, r.label, n0(r.mean / seconds), n0(r.se / seconds), pct(r.share)]),
       ["l", "l", "r", "r", "r"],
     ),
   ];
+}
+
+/** A mean over the seeds and its standard error (the seeds' sd with n − 1, / √n). */
+function meanSe(xs: readonly number[]): { mean: number; se: number } {
+  const n = xs.length;
+  const m = mean(xs);
+  return { mean: m, se: n > 1 ? Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / (n - 1)) / Math.sqrt(n) : 0 };
+}
+
+/** One operator's whole-fight damage over the seeds (ContributionRecord.operators): its own hits' and what it is credited with. */
+export interface ContributionOperatorRow {
+  readonly operator: string;
+  readonly name: string;
+  /** Its own landings' damage (PolicyRun.perOperator), mean ± se and share of the team's. */
+  readonly own: { readonly mean: number; readonly se: number; readonly share: number };
+  /** Its credits (engine contributionOf), mean ± se and share of the team's: what it is responsible for. */
+  readonly contribution: { readonly mean: number; readonly se: number; readonly share: number };
+  /** Of its credits, the part on its own landings and on teammates' (means). */
+  readonly onOwn: number;
+  readonly onTeammates: number;
+}
+
+/** One operator's credit from one source over the seeds (ContributionRecord.sources), with the hitters it is on. */
+export interface ContributionSourceRow {
+  readonly operator: string;
+  readonly name: string;
+  /** Engine contribution.ts's source key, and its words (sourceLabel). */
+  readonly source: string;
+  readonly label: string;
+  readonly mean: number;
+  readonly se: number;
+  readonly share: number;
+  /** Per hitter whose landings it is part of (the operator's own included), the mean credit, largest first. */
+  readonly on: readonly { readonly operator: string; readonly name: string; readonly mean: number }[];
+}
+
+/** The contribution report over the seeds (`rules --contribution`; RulesRecord.contribution). */
+export interface ContributionRecord {
+  readonly seeds: number;
+  readonly operators: readonly ContributionOperatorRow[];
+  readonly sources: readonly ContributionSourceRow[];
+  /** The landings' mean damage no split could recompute (ContributionReport.unsplit; 0 expected). */
+  readonly unsplit: number;
+}
+
+/** The seeds' contribution reports as means ± their standard errors, per operator and per (operator, source). */
+export function contributionRecord(data: GameData, reports: readonly ContributionReport[], perOperator: readonly PolicyRun["perOperator"][]): ContributionRecord {
+  const n = reports.length;
+  const team = mean(reports.map((r) => r.total));
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const ops = [...new Set([...perOperator.flatMap((p) => Object.keys(p)), ...reports.flatMap((r) => r.credits.map((c) => c.operator))])];
+  const operators = ops.map((op): ContributionOperatorRow => {
+    const own = meanSe(perOperator.map((p) => p[op] ?? 0));
+    const credit = meanSe(reports.map((r) => r.credits.reduce((a, c) => a + (c.operator === op ? c.damage : 0), 0)));
+    const onOwn = mean(reports.map((r) => r.credits.reduce((a, c) => a + (c.operator === op && c.hitter === op ? c.damage : 0), 0)));
+    return { operator: op, name: name(op), own: { ...own, share: team > 0 ? own.mean / team : 0 }, contribution: { ...credit, share: team > 0 ? credit.mean / team : 0 }, onOwn, onTeammates: credit.mean - onOwn };
+  }).sort((a, b) => b.contribution.mean - a.contribution.mean);
+  const keys = new Map<string, { operator: string; source: string }>();
+  for (const r of reports) for (const c of r.credits) keys.set(`${c.operator}\u0000${c.source}`, { operator: c.operator, source: c.source });
+  const sources = [...keys.values()].map(({ operator, source }): ContributionSourceRow => {
+    const m = meanSe(reports.map((r) => r.credits.reduce((a, c) => a + (c.operator === operator && c.source === source ? c.damage : 0), 0)));
+    const hitters = new Map<string, number>();
+    for (const r of reports) for (const c of r.credits) if (c.operator === operator && c.source === source) hitters.set(c.hitter, (hitters.get(c.hitter) ?? 0) + c.damage / n);
+    const on = [...hitters].sort((a, b) => b[1] - a[1]).map(([op, d]) => ({ operator: op, name: name(op), mean: d }));
+    return { operator, name: name(operator), source, label: sourceLabel(data, operator, source), ...m, share: team > 0 ? m.mean / team : 0, on };
+  }).sort((a, b) => b.mean - a.mean);
+  return { seeds: n, operators, sources, unsplit: mean(reports.map((r) => r.unsplit)) };
+}
+
+/** Sources below this share of the team's damage are summed per operator in `rules --contribution`'s source table. */
+const CONTRIBUTION_ROW_MIN = 0.001;
+
+/** `rules --contribution`: per operator its own damage against what it is responsible for, then where that comes from. */
+function formatContribution(c: ContributionRecord, seconds: number): string[] {
+  const s = c.seeds === 1 ? "" : "s";
+  const lines = [
+    `Contribution (the whole ${seconds} s fight's damage, mean over ${c.seeds} seed${s} ± its standard error): each landing's damage split among the operators who made it, its hitter's base and every buff, debuff, status and Stagger by its owner (docs/design/rules.md "The contribution report"):`,
+    table(
+      ["operator", "own DPS", "own share", "credited DPS", "± se", "share", "on own hits", "on teammates' hits"],
+      c.operators.map((r) => [r.name, n0(r.own.mean / seconds), pct(r.own.share), n0(r.contribution.mean / seconds), n0(r.contribution.se / seconds), pct(r.contribution.share), n0(r.onOwn / seconds), n0(r.onTeammates / seconds)]),
+      ["l", "r", "r", "r", "r", "r", "r", "r"],
+    ),
+    "",
+    `Contribution by source (each source at least ${pct(CONTRIBUTION_ROW_MIN)} of the team's damage; on: whose landings it is part of):`,
+  ];
+  const rows: string[][] = [];
+  for (const op of c.operators) {
+    const mine = c.sources.filter((r) => r.operator === op.operator);
+    const big = mine.filter((r) => r.share >= CONTRIBUTION_ROW_MIN);
+    const small = mine.filter((r) => r.share < CONTRIBUTION_ROW_MIN);
+    for (const r of big) {
+      const on = r.on.length === 1 && r.on[0]?.operator === r.operator ? "own" : r.on.filter((h) => h.mean > 0).map((h) => `${h.operator === r.operator ? "own" : h.name} ${pct(r.mean > 0 ? h.mean / r.mean : 0)}`).join(", ");
+      rows.push([r.name, r.label, n0(r.mean / seconds), n0(r.se / seconds), pct(r.share), on]);
+    }
+    if (small.length) {
+      const d = small.reduce((a, r) => a + r.mean, 0);
+      rows.push([op.name, `${small.length} smaller source${small.length === 1 ? "" : "s"}`, n0(d / seconds), "", pct(op.contribution.mean > 0 ? (d / op.contribution.mean) * op.contribution.share : 0), ""]);
+    }
+  }
+  lines.push(table(["operator", "source", "DPS", "± se", "share", "on"], rows, ["l", "l", "r", "r", "r", "l"]));
+  if (c.unsplit > 0) lines.push(`Not split (landings without their inputs, credited whole to their hitter): ${n0(c.unsplit / seconds)} DPS.`);
+  return lines;
 }
 
 const n0 = (x: number) => num(Math.round(x), 0);
@@ -407,6 +524,8 @@ export interface RulesRecord {
   readonly learnability: Learnability;
   /** checkRuleRun on each seed's run (round 71, the si-mimino-rossi-endmin-team report point 1). */
   readonly checks: ChecksRecord | null;
+  /** With --contribution: the contribution report over the seeds (round 74). */
+  readonly contribution?: ContributionRecord;
 }
 
 function rulesRecord(data: GameData, e: Evaluation, o: { file: string; team: readonly string[]; controlled: string; seconds: number; reaction: number; assume: Readonly<Record<string, string>>; reference: { total: number; seconds: number } | null }): RulesRecord {
@@ -436,6 +555,7 @@ function rulesRecord(data: GameData, e: Evaluation, o: { file: string; team: rea
     first60: mean(e.first60),
     learnability: e.learn,
     checks: e.checks ? checksRecord(data, e.checks) : null,
+    ...(e.contribution ? { contribution: contributionRecord(data, e.contribution, e.perOperator) } : {}),
   };
 }
 
@@ -467,13 +587,14 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
     "",
   ];
   const firstSeed = options.firstSeed ?? 1;
-  const start = await evaluate(data, fight, list, reaction, seeds, workers, firstSeed, true);
+  const start = await evaluate(data, fight, list, reaction, seeds, workers, firstSeed, true, options.contribution === true);
   if (options.json) {
     return JSON.stringify(rulesRecord(data, start, { file, team, controlled, seconds, reaction, assume: Object.fromEntries(assumed), reference }));
   }
   lines.push(...formatEvaluation(data, start, reaction, reference));
   if (noReference) lines.push(noReference);
   if (options.byKind) lines.push("", ...formatKinds(kindRows(data, start.byKind, start.totals), seconds, seeds));
+  if (start.contribution) lines.push("", ...formatContribution(contributionRecord(data, start.contribution, start.perOperator), seconds));
   if (options.perSeed) lines.push(`${PER_SEED_HEAD}, seeds ${firstSeed}–${firstSeed + seeds - 1}): ${start.dps.map((x) => Math.round(x)).join(" ")}`);
 
   // Another list on common seeds: the usual ones and fresh ones (a list found or judged on seeds 1…k is biased up there).

@@ -174,7 +174,8 @@ export function createContext(raw: GameData, scenario: TimelineScenario): Timeli
     ...(scenario.loggedCrits ? { loggedCrits: loggedCritsByKey(scenario.loggedCrits), loggedCritRefs: new Map(scenario.loggedCrits.flatMap((x) => (x.ref !== undefined ? [[x.ref, x.crit] as const] : []))) } : {}),
     ...(scenario.pairedCrits?.length ? { pairedCrits: pairedCritsByKey(scenario.pairedCrits) } : {}),
     ...(scenario.loggedCrits || scenario.replayed ? { replayed: true as const } : {}),
-    ...(scenario.loggedCrits || scenario.replayed || scenario.keepInputs ? { keepInputs: true as const } : {}),
+    ...(scenario.loggedCrits || scenario.replayed || scenario.keepInputs || scenario.attribution ? { keepInputs: true as const } : {}),
+    ...(scenario.attribution ? { attribution: true as const } : {}),
     ...(scenario.loggedModifiers ? { loggedModifiers: byOperatorEvent(scenario.loggedModifiers) } : {}),
     ...(scenario.landingTargets ? { landingTargets: { byRef: new Map(scenario.landingTargets.flatMap((x) => (x.ref !== undefined ? [[x.ref, x.targets] as const] : []))), byKey: byOperatorEvent(scenario.landingTargets) } } : {}),
     // A recovery rate from a kit buff (attribute 93) or a stage team buff's cooldown layers (attribute 100: Tower 25's).

@@ -4,7 +4,7 @@
 
 import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
-import { checkRuleRun, diagnoseRules, guideRules, playRules, type DamageMoments, type RuleRunChecks, type GameData, type GearData, type GuideRun, type PolicyDiagnosis, type PolicyOptions, type PolicyRun, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { checkRuleRun, diagnoseRules, guideRules, playRules, type ContributionReport, type DamageMoments, type RuleRunChecks, type GameData, type GearData, type GuideRun, type PolicyDiagnosis, type PolicyOptions, type PolicyRun, type RuleList, type TimelineScenario } from "@efsim/engine";
 
 export interface RulesJob {
   readonly scenario: Omit<TimelineScenario, "rotation">;
@@ -37,6 +37,8 @@ export interface RulesResult {
   readonly detail?: Pick<PolicyRun, "byMinute" | "givenUp" | "openerEnd" | "durationFrames">;
   /** checkRuleRun on the run (RulesJob.check). */
   readonly checks?: RuleRunChecks;
+  /** The contribution report (PolicyOptions.contribution: PolicyRun.contribution). */
+  readonly contribution?: ContributionReport;
 }
 
 const withProbes = new WeakMap<GameData, Map<string, GameData>>();
@@ -64,6 +66,7 @@ export function runRulesJob(data: GameData, job: RulesJob): RulesResult {
     byKind: run.byKind,
     fired: run.fired,
     ...(job.detail ? { detail: { byMinute: run.byMinute, givenUp: run.givenUp, openerEnd: run.openerEnd, durationFrames: run.durationFrames } } : {}),
+    ...(run.contribution ? { contribution: run.contribution } : {}),
   });
   const withChecks = (run: PolicyRun, r: RulesResult): RulesResult => (job.check ? { ...r, checks: checkRuleRun(d, job.scenario, run) } : r);
   if (job.diagnose) {

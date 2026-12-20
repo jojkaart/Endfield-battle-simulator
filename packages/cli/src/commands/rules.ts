@@ -67,8 +67,15 @@ export default command({
                                           the example checks); with several lists, a JSON line per case (each
                                           start's per-seed sustained DPS and the paired change against the first)
                 [--by-kind]               Also the damage per operator and skill kind (basic, battle, combo,
-                                          ultimate, …; triggered: hits no cast made) over the seeds, as DPS over the
-                                          whole fight ± its standard error and share: "how much is her basic attack?"
+                                          ultimate, …; a hit no cast made under what made it: its kit trigger's
+                                          skill kind, talent, weapon or gear set, or its status) over the seeds, as
+                                          DPS over the whole fight ± its standard error and share: "how much is her
+                                          basic attack?"
+                [--contribution]          Also what each operator is responsible for: every landing's damage split
+                                          among the operators who made it (the hitter's base, each buff, debuff,
+                                          status and Stagger by its owner; docs/design/rules.md "The contribution
+                                          report"), per operator against its own damage and per source, over the
+                                          seeds ± the standard error (in --json's record too)
                 [--format] [--out file]   Only the list rewritten in the examples' form (operators by name, a bare
                                           do for one press, one rule a line; checked against the team), to stdout or
                                           --out; --search's and --guided's --out write it so too
@@ -130,6 +137,7 @@ export default command({
     "per-seed": { type: "boolean", default: false },
     json: { type: "boolean", default: false },
     "by-kind": { type: "boolean", default: false },
+    contribution: { type: "boolean", default: false },
     variant: { type: "string", multiple: true, default: [] },
     "scenario-variant": { type: "string", multiple: true, default: [] },
     "controlled-variant": { type: "string", multiple: true, default: [] },
@@ -195,7 +203,7 @@ export default command({
       return scenarios;
     };
     if (!values.guided && (args.length > 2 || isDir(args[1] as string) || values.priorities || variants.length || values["scenario-variant"].length || derived)) {
-      for (const o of ["search", "compare", "out", "format", "per-seed", "assumptions", "by-kind"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists, --priorities, --variant, --scenario-variant, --controlled-variant or --build-variant`);
+      for (const o of ["search", "compare", "out", "format", "per-seed", "assumptions", "by-kind", "contribution"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists, --priorities, --variant, --scenario-variant, --controlled-variant or --build-variant`);
       const files = listFiles();
       const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
       let rows: TableRow[] = files.map((f) => ({ label: f, list: readRuleList(f) }));
@@ -233,7 +241,7 @@ export default command({
       return `Wrote ${values.out} (the list in the examples' form).`;
     }
     if (values.guided) {
-      for (const o of ["search", "compare", "format", "per-seed", "by-kind", "priorities"] as const) if (values[o]) throw new Error(`--${o} is not a --guided option`);
+      for (const o of ["search", "compare", "format", "per-seed", "by-kind", "contribution", "priorities"] as const) if (values[o]) throw new Error(`--${o} is not a --guided option`);
       if (variants.length) throw new Error("--variant is the table's: --guided searches under the readings --assume gives");
       const count = wholeAtLeast;
       const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
@@ -313,6 +321,7 @@ export default command({
       assumptions: values.assumptions,
       perSeed: values["per-seed"],
       byKind: values["by-kind"],
+      contribution: values.contribution,
       json: values.json,
       progress: (line) => process.stderr.write(line + "\n"),
     });

@@ -100,8 +100,16 @@ describe("efsim rules --json", () => {
     expect(r.byKind.reduce((a, k) => a + k.share, 0)).toBeCloseTo(1, 9);
     expect(r.byKind.some((k) => k.name === "Si" && k.kind === "combo" && k.se >= 0)).toBe(true);
     const kinds = await rulesCommand(data, owner, l, "owner", { ...o, byKind: true });
-    expect(kinds).toMatch(/^By operator and skill kind \(the whole 20 s fight's damage, mean over 2 seeds ± its standard error; triggered: hits no cast made\):\n/m);
+    expect(kinds).toMatch(/^By operator and skill kind \(the whole 20 s fight's damage, mean over 2 seeds ± its standard error; a hit no cast made under what made it: [^)]*\):\n/m);
     expect(kinds).toMatch(/^Si +combo +[\d,]+ +[\d,]+ +\d+\.\d%$/m);
+    // Round 74 (the owner: "how much is this operator contributing to the total damage?"): the contribution report,
+    // asked for, its operators' credits summing to the team's damage.
+    expect(r.contribution).toBeUndefined();
+    const cr = JSON.parse(await rulesCommand(data, owner, l, "owner", { ...o, json: true, contribution: true })) as RulesRecord;
+    expect(cr.contribution?.operators.reduce((a, x) => a + x.contribution.mean, 0)).toBeCloseTo(cr.whole.total, 0);
+    expect(cr.contribution?.sources.reduce((a, x) => a + x.share, 0)).toBeCloseTo(1, 9);
+    expect(cr.contribution?.unsplit).toBe(0);
+    expect(await rulesCommand(data, owner, l, "owner", { ...o, contribution: true })).toMatch(/^Contribution \(the whole 20 s fight's damage, mean over 2 seeds ± its standard error\)/m);
     const text = await rulesCommand(data, owner, l, "owner", { ...o, perSeed: true });
     expect(text).toMatch(/^Example checks \(engine checkRuleRun, .*; these 2 runs\): pass \(2 runs\)$/m);
     expect(normalized(text)).not.toMatch(/Example checks/);
