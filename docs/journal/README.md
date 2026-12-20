@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-20: Round 74 agent B: the unaided simulation's Stagger shortfall](2026-12-20-08-round-74-agent-b-the-unaided-simulation-s-stagger-shortfall.md)
 - [2026-12-20: Friction round 73: the paperwork](2026-12-20-04-friction-round-73-the-paperwork.md)
 - [2026-12-20: Friction round 73 A: test timeouts, the tree a test reads, test-times labels, lint:changed --paths](2026-12-20-03-friction-round-73-a-test-timeouts-the-tree-a-test-reads-test.md)
 - [2026-12-20: Friction round 73 B: merge's saved tests, the lock history, verify-at's types, the snapshots run test](2026-12-20-02-friction-round-73-b-merge-s-saved-tests-the-lock-history.md)
