@@ -327,3 +327,10 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-09-laevatain-battle-skill-change-timer.diff](2026-12-09-laevatain-battle-skill-change-timer.diff): round 69
   agent C: Laevatain's battle-skill button on its own 15 s (the ring's ChangeSkillAction), the enhanced basic attacks
   on Twilight; the log check's FORCED battle skills 3 → 8 (2 plain ones unforced, 7 enhanced ones past 15 s forced).
+- [2026-12-20-unaided-typhoeus-no-lock.diff](2026-12-20-unaided-typhoeus-no-lock.diff): round 74 agent C, a bound:
+  Typhoeus's casts hold none of her presses in the unaided simulation; her mean −30.3% → −30.8% (fights swing both
+  ways by her combo and hover cascades): her cast locks are not her deficit.
+- [2026-12-20-unaided-typhoeus-forced-combo-windows.diff](2026-12-20-unaided-typhoeus-forced-combo-windows.diff): round
+  74 agent C, a bound: Typhoeus's combo window forced at each logged combo in the unaided run; her mean −30.3% →
+  −24.5% (1d91 −49.8 → −4.8%, af7c, 00ae): the Signs the simulation doesn't make, 8 of them the check's own forced
+  windows.

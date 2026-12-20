@@ -4,9 +4,36 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 395 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 396 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-20: Round 74 agent C: Typhoeus's unaided deficit, Signs not locks
+
+Goal: decide which of Typhoeus's cast-lock holds in the unaided simulation are roots and of which kind, and how much
+of her −30.3% (22 fights at 63499072, the check's bias −0.1%) follows from them against her dropped combos and her
+hover's end; fix a lock or chain rule with a mechanism.
+
+Done (diagnosis, no rule change):
+
+- `zmdlogs unaided --locks`: 526 holds (232 s), 200 roots of 46 s of their own; the largest kinds the placement's pick
+  inside her floating shots' shared key (85, 14 s), a chain step 1–3 frames before its window (74, 5 s) and the same
+  step again (9, 12 s; the dash of in-game test 133). `--chain-pairs` over every operator's kept pairs: the early side
+  is no window off by a constant (Arcane, Perlica, Chen show it too).
+- Bounds, the unaided view only (both kept in docs/tried/): no cast lock of hers −30.3 → −30.8% (fights swing both
+  ways); her combo window forced at each logged combo −30.3 → −24.5%; combo-queue `free` −30.3 → −25.0% (test 131).
+- By skill and hit (scripts/probes/unaided/skill-counts.ts, new): the check 84.80 M against 58.11 M, her Power Shots'
+  Nature bursts 372 against 283 and 21.7 M of the gap: a dropped combo converts no Signs into Hunting Arrows, her
+  next hovers shoot plain shots. The matched hits' −11.4% a hit is point 1's Stagger and buff cascade.
+- Her idle hover's end (57 frames after a shot) fits the logs: every logged floating gap over 42 frames has a
+  teammate's ultimate or combo between; the ended-hover refusals are 1–2-frame ties with drift behind them.
+
+Decisions: no lock or chain rule: nothing in the data or the logs' gaps gives one, and the no-lock bound shows the
+holds don't make her deficit. Her deficit is the combo windows (8 of 18 dropped combos at the check's own forced
+windows: a Sign neither side shows) and the queue (test 131), recorded in docs/open-problems.md's unaided points 2
+and 5.
+
+Dead ends: a tolerance for presses 1–3 frames before a chain window (a log-only fudge, and not hers alone).
 
 ## 2026-12-20: Friction round 73: the paperwork
 
@@ -340,33 +367,3 @@ What was done, one commit a point:
 
 CLAUDE.md lines: docs/for-the-lead/round-72-lock-queue.md. No snapshot
 moved (tooling only).
-
-## 2026-12-19: Friction round 71: the paperwork
-
-Goal: friction round 71's paperwork (docs/friction/README.md step 5), on main after every branch merged (6afd70ca;
-the round's base d7384bdd).
-
-Done:
-- Outcomes of the nine processed reports (round 70's seven, the owner's Si-Mimino-Rossi-Endmin team report, round
-  70's backlog), drafted by `friction.ts outcomes --agents` and appended by `outcomes --apply`: 44 points, all done.
-  The drafts missed four of B's commits' points (63d2e05b, 9bdc84e5, ee676a15 name "the round-70-tests-reach report",
-  the slug without its `-lock`) and named agent E's commits "no agent's merge" (its merge's subject reads "Merge round
-  71 agent E: …"); both filled by hand.
-- The new backlog, docs/friction/2026-12-19-backlog-after-round-71.md: no numbered points; round 70's parked list,
-  Declined section and accuracy list carried as they were (`carry none --lists`).
-- The summary, docs/friction-done/2026-12-19-round-71.md; the reports moved; the roadmap's friction line.
-- docs/open-problems.md "Known model errors found by round 71": Laevatain's teammate chain doubled after her ultimate
-  takes control (C's tests/teammate-invariants.test.ts KNOWN_DOUBLED, antal-focus and gilberta-gravity-field) and the
-  Estella example list failing the example checks at 300 s (D; a 15 s guard on rule 10, −0.3%), each with its fix
-  and what it moves.
-
-Decisions: the round-70-friction-docs point 1's second half (lint:changed's log-reach line naming the files that
-reach the pending logs' check), which agent A left as B's file, was not carried: lint-changed.ts logReachLine has
-named the first four reaching files since 2301e09f (round 70), and `node scripts/test-inputs.ts --log-reach --since
-d7384bdd` prints them by file. The two model errors are accuracy items for a round that may move examples, so
-open-problems holds them, not the backlog; C's and D's round-71 reports (points 3 and 1) ask for the tooling around
-them. E's Hard 11 break phase worsened those fights' unaided numbers (the simulation never breaks the bar there); E's
-report point 1 has the next step.
-
-Final snapshots:update: "No log's verdicts moved", every group unchanged, no file changed (it ran the pending logs'
-step, since no kept run covered main's inputs at 6afd70ca: 4 files, 322 tests).

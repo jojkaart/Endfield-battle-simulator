@@ -1,0 +1,32 @@
+unaided typhoeus forced combo windows (2026-12-20): a bound, never a rule: Typhoeus's combo window forced at every logged combo of hers.
+
+Base: 63499072ae1b01e94d70ea54f48f70778a9350ba
+
+What it does: unaided.ts unaidedRun counts Typhoeus as an enemy-only opener (model.ts enemyOnlyOpener's set), so the
+unaided run forces her combo window at each logged combo press, as it does for a window only an enemy's attack opens.
+Round 74 agent C: how much of her unaided deficit her shut combo windows make (the icon queue left as it is).
+
+Measured (the unaided view only, `npm run -s efsim -- zmdlogs unaided <her 22 one-target fights> --kept-from 63499072
+--against-patch docs/tried/2026-12-20-unaided-typhoeus-forced-combo-windows.diff --operator Typhoeus`): the 22
+fights' mean −27.6% → −23.4%; Typhoeus −30.3% → −24.5% (median −32.4 → −26.7%); 1d91 −49.8 → −4.8%, af7c −25.3 →
+−0.3%, 00ae −31.5 → −13.0%, fc63 −46.7 → −42.0%, 16 fights unmoved; window drops 29 → 13, queue drops 19 → 23.
+Not a scoreboard change.
+
+Why dropped: a bound: 8 of the windows it forces are the log check's own forced windows (no Sign event on either
+side), the rest a Sign the simulation's own state didn't make; no kit rule opens them (docs/open-problems.md "The
+unaided simulation of the logs", point 5, round 74). What would make it work: the event that opens those windows in
+the game (a Sign the export can't show).
+
+diff --git a/packages/logs/src/unaided.ts b/packages/logs/src/unaided.ts
+index 0ee6ffaf..86eb2152 100644
+--- a/packages/logs/src/unaided.ts
++++ b/packages/logs/src/unaided.ts
+@@ -671,7 +671,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts:
+   // opened at each logged combo of hers, as the log check forces it there (drivers.ts replayCast; round 67, 04d4's 37
+   // combos). Not as an enemy attack: one would open every such window, Snowshine's too (her kit's interim reading takes
+   // any attack for her HP threshold), whose unpressed icon then holds the newer ones in the queue.
+-  const enemyOnly = new Set(fx.team.map((b) => b.operator).filter((op) => enemyOnlyOpener(ctx.kits.get(op))));
++  const enemyOnly = new Set(fx.team.map((b) => b.operator).filter((op) => op === "chr_0034_typhoea" || enemyOnlyOpener(ctx.kits.get(op))));
+   const evidenced = new Set<Pending>();
+   // `watch` (round 68, the round-67-combo-windows report point 2): the watched operator's window openings (round 70:
+   // from the simulation's window events), and each of its combos a window or the queue held or dropped (UnaidedWindows).

@@ -1,0 +1,30 @@
+unaided typhoeus no lock (2026-12-20): a bound, never a rule: Typhoeus's casts hold none of her own presses.
+
+Base: 63499072ae1b01e94d70ea54f48f70778a9350ba
+
+What it does: timing.ts actionGate reads no current action for chr_0034_typhoea, so no cast of hers holds her next
+press (her cast-lock holds in the unaided simulation 543 → 198; the rest the teammates' and the engine's other gates).
+Round 74 agent C: how much of her unaided deficit her cast locks make.
+
+Measured (the unaided view only, `npm run -s efsim -- zmdlogs unaided <her 22 one-target fights> --kept-from 63499072
+--against-patch docs/tried/2026-12-20-unaided-typhoeus-no-lock.diff --operator Typhoeus`): the 22 fights' mean
+−27.6% → −26.8%; Typhoeus −30.3% → −30.8% (median −32.4 → −27.4%, mean |·| 30.3 → 31.0%); the fights swing both ways
+by her combo and hover cascades (a1aa −33.2 → +1.5%, d9e5 −15.8 → −40.1%, 543f −33.5 → −45.8%, c77c −38.0 → −48.9%).
+Not a scoreboard change (the check's replay places from the log).
+
+Why dropped: a bound: her lock holds are not her deficit (docs/open-problems.md "The unaided simulation of the logs",
+point 5, round 74). What would make it work: nothing; a lock rule needs its own mechanism.
+
+diff --git a/packages/engine/src/timeline/timing.ts b/packages/engine/src/timeline/timing.ts
+index 57710476..8f2b573f 100644
+--- a/packages/engine/src/timeline/timing.ts
++++ b/packages/engine/src/timeline/timing.ts
+@@ -187,7 +187,7 @@ function actionGate(ctx: TimelineContext, st: TimelineState, operator: string, s
+   const steps = chainSteps(st, operator);
+   let frame = base;
+   // A teammate's own attack doesn't hold the operator's own casts (teammates.ts).
+-  const cur = st.acting[operator]?.auto ? undefined : st.acting[operator];
++  const cur = st.acting[operator]?.auto || operator === "chr_0034_typhoea" ? undefined : st.acting[operator];
+   if (cur) {
+     const ct = timingOf(ctx, cur.skill);
+     const at = (x: number) => actionFrame(cur, x);
