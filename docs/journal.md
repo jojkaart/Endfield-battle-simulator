@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 398 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 399 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -41,6 +41,26 @@ phase, as the enrage is (stagerules.ts enrageCast), so the check's replay keeps 
 **Still open.** Si's combo slashes' Stagger (about 30 a combo in the bars, none in the kit; agent D's kit), Tower 15's
 Hammer Bear drops of 24–31, the interrupt's exact frame, the Rodin's refill. docs/open-problems.md, the unaided
 section's point 1.
+
+## 2026-12-20: Round 74 agent D: Si and Rossi in the unaided simulation
+
+Goal: split the unaided simulation's error on the owner's new team's operators (Si 46 fights −22.7%, Rossi 16
+−29.0%, Mimino 3 −4.7% at 63499072) into the simulation's own timing upstream and a kit or window rule of theirs.
+
+Found (docs/open-problems.md "The unaided simulation of the logs" item 7, and the Mimino section's last bullet): no
+kit change. Si's combo loses count (35 of 162 dropped) and value (−13.5% a combo); her windows open on teammates'
+consumed Cryst or Heat, and every shut window has a teammate's event as its check opener, the same event later in the
+simulation (15 of 36) or absent there (21). Her Artful Intent burst is a record of the team's damage, so it follows
+the team's deficit. Rossi's 24 ultimates are all on time; their loss is value (her combo_crit after dropped sequences,
+the Stagger). The icon queue is the largest single part: under `combo-queue=free` the 54 fights' mean −23.3% →
+−16.6% (Si +6.8 points, Rossi +10.0); of the three's 17 queue drops, 4 are an icon opened inside its cooldown in the
+check too (test 128), 4 Rossi's sequence 2 (test 136), the rest icons only the simulation lit. Ruled out: their crit
+rates (z −0.90, +0.79), Si's combo count (the final hit's scale 6.456 against 6.425).
+
+One placement lead left open: Si's Initial Stroke event matched to her next battle skill (6a02, c779, f4d7), so the
+check forces a Final Stroke the unaided run drops (no Inksoul). Not fixed: castassembly.ts is shared, the check's
+own error small, the unaided gain three presses. Two probes kept: scripts/probes/unaided/late-openers.ts and
+scripts/probes/placement/cast-event-lags.ts.
 
 ## 2026-12-20: Round 74 agent C: Typhoeus's unaided deficit, Signs not locks
 
@@ -289,59 +309,3 @@ Goal: friction round 72, agent D, four points (base 1f85bb17).
   frames `held` would add, and finds d572, 8555 53.70 s and f879 77.17 s as the presses `held` explains (of 148).
 
 A container restart killed the first identity and measure; both ran again at HEAD.
-
-## 2026-12-19: Round 72 C: the rules tools
-
-Goal: friction round 72, agent C: seven points of the round-71 reports
-on the rules searches, the rules command, policydiag and policy (base
-1f85bb17). A tooling round: no log moves; one example list (Estella's)
-changed within the noise, as the brief allowed.
-
-Done, one commit a point:
-
-- round-71-player-model point 1: diagnose.ts `PlayOptions` (seconds,
-  reaction, player, workers) is the record every search's options extend
-  and `playOptionsOf` its picker; every `playSettings` call takes it.
-  tests/play-options.test.ts scans packages/cli/src for the calls.
-- round-71-rossi-combo-ultimate point 3: round 71's narrow rule (an
-  `endsWithCast` buff whose modifiers are all `onlyKinds` ultimate, left
-  out of `ultimateBuffs`) is replaced by an effect check in
-  `checkRuleRun`: a buff only damage modifiers read (`onlyModifiersRead`)
-  is a cut only where the run without the press, to the buff's end, lands
-  a later hit that reads it. Rossi's three dismissed presses in the 300 s
-  runs are the same as before; Akekuri's squad_atk stays a cut.
-- round-71-rossi-combo-ultimate point 4: engine `cueSigns` (the kit's
-  `visible.why` of a cue's buff and stack parts): a "seen as" line under
-  the rule in `efsim rules`' list and an "On screen" block in `efsim
-  player <list>`. `efsim player` had printed "Si hasn't artful_intent up"
-  for the example list: the cue words now find a visible buff by an
-  unresolved list's operator name. `rules --format` writes the list file
-  only, so it is left as it is.
-- round-71-rossi-combo-ultimate point 5: the rules table's objective
-  column is "mean ± se" (`objectiveText`), on every table.
-- round-71-rules-searches point 1: `exampleChecks` plays the lists' own
-  fight (`rulesScenario`, 300 s, its crit mode, the seed's crits). The
-  Estella list then failed (Akekuri's combo cut squad_atk and zone_hold
-  in 7 of 16 runs, seeds 1–8 of both starts), so its rule 10 took round
-  71's 15 s `since` guard: none fail, and the objective moved +0.22% ±
-  0.48 (32 seeds from 1001: 59,744 ± 224 → 59,875 ± 196), within the
-  noise. The timer-free guard (not in her ultimate) was −0.28% ± 0.40
-  with one Si cut in 16 runs: written in the list and the team page for
-  the owner to weigh. tests/policy-checks.test.ts takes about 33 s (54 s
-  under a load of 13), near the 40 s split line: not split (14 lines
-  cite it as the example checks' test).
-- round-71-rules-searches point 2: scripts/probes/planning/guided-ab.ts,
-  the guided search per example team at two settings over round 71's
-  reduced preset, then the input and final lists paired on seeds from
-  3001; a code change as two runs (`--out` at the base via at-commit,
-  `--with` here).
-- round-71-rules-searches point 4: `controlledVariant` notes that a
-  list's filler follows the controlled operator (`variantNotes`), under
-  the table and before a `--guided` search. No `keep-filler` form: a
-  basic step is the controlled operator's only (policy.ts checkStep).
-
-No snapshot key and no log's verdict moved (the change reaches no log
-check). docs/open-problems.md's round-71 item 2 is fixed by this entry.
-
-Problems: a container restart killed a lint:changed run and a queued
-`efsim rules` ticket; both ran again (the rules ticket with `--at HEAD`).

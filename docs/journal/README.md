@@ -9,6 +9,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-20: Round 74 agent B: the unaided simulation's Stagger shortfall](2026-12-20-08-round-74-agent-b-the-unaided-simulation-s-stagger-shortfall.md)
+- [2026-12-20: Round 74 agent D: Si and Rossi in the unaided simulation](2026-12-20-07-round-74-agent-d-si-and-rossi-in-the-unaided-simulation.md)
 - [2026-12-20: Round 74 agent C: Typhoeus's unaided deficit, Signs not locks](2026-12-20-06-round-74-agent-c-typhoeus-s-unaided-deficit-signs-not-locks.md)
 - [2026-12-20: Round 74 agent A: the teammate model](2026-12-20-05-round-74-agent-a-the-teammate-model.md)
 - [2026-12-20: Friction round 73: the paperwork](2026-12-20-04-friction-round-73-the-paperwork.md)
