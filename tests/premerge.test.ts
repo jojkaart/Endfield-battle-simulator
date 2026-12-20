@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { LABELS_CLEAN_SINCE } from "../scripts/test-times.ts";
 import { filePassRecords, findPass, GATES, partialFile, partialPasses, PARTIAL_HOURS, holdKind, locked, missingJournal, namedEstimateMs, preflightProblems, recordPass, REUSED, SHORT_HOLD_MS, slowest, STEPS, stopsForMain, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
 import { mainMoved, mainMovedLine, stopForMain } from "../scripts/test-inputs.ts";
 import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, measureMoved, notMeasured, publishStaged, runMoved, runReads, snapshotsCount, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
@@ -105,7 +106,8 @@ describe("premerge's steps", () => {
 // Round 58 (the round-57-combo-windows report point 4): a docs-only premerge's 44 files (58 s) waited 29 min in the long
 // queue; a hold expected in two minutes or less queues as a short job, its named files estimated from their own times.
 describe("premerge's short hold", () => {
-  const rec = (at: number, files: [string, number][], suite: "test" | "logs" = "test") => ({ at, label: "premerge", suite, wallMs: 0, files, tests: [] });
+  // Since the label fix (test-times.ts LABELS_CLEAN_SINCE, round 73): every premerge record counts, a narrowed run's too.
+  const rec = (at: number, files: [string, number][], suite: "test" | "logs" = "test") => ({ at: LABELS_CLEAN_SINCE + at, label: "premerge", suite, wallMs: 0, files, tests: [] });
   it("estimates named files from their latest times over the workers, an unknown file at 20 s, nothing without a record", () => {
     const records = [rec(1, [["tests/a.test.ts", 90], ["tests/b.test.ts", 3]]), rec(2, [["tests/a.test.ts", 30]])];
     // (30 + 3 + 20) / 3 = 17.7 s, at least the slowest file (30 s), plus 20 s.
