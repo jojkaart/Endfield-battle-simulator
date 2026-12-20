@@ -80,3 +80,9 @@ scan and split-module. Branch: this worktree's.
   `--dry-run` on the for-the-lead file before committing it.
 - One commit a point made the container restart mid-run cost nothing but
   the run itself.
+
+## Outcome (round 73)
+
+- 1 (A timeout re-run can't lift a test's own timeout argument): done (6b0789b4, 7635c487, 5ff102b1, 22895304, b211dc72): agent A: tests/helpers/timeout.ts `testTimeout(ms)`, the longer of `ms` and EFSIM_TEST_TIMEOUT, which premerge's, smoke's and lint:changed's re-runs set (vitest-progress.ts RERUN_ARGS and RERUN_ENV: a 300 s test and hook timeout); the 21 explicit timeouts in 13 test files go through it (B's testlock-hold and C's rules-cli tests in commits of their own), and tests/test-timeout.test.ts holds every test, describe and hook to it (b211dc72: engine-assumptions' registry assertion takes the new scan).
+- 2 (A test reading `treeAt("HEAD")` fails before the commit that the guard wants lint:changed to pass first): done (4d7ad5b1): agent A: tests/test-inputs.test.ts's real-tree property tests read `onDisk()` (treeWithDisk), the rule tests on a fixed tree keep HEAD; docs/design/tests.md "A test of the real tree".
+- 3 (A module-level environment write in premerge.ts mislabelled other tools' test times): done (1b9cc64a, fc420ba0): agent A: test-times.ts premergeRecords counts a `premerge` record from before LABELS_CLEAN_SINCE (main's merge of round 72) only as a whole run; the cost, a decision: premerge's own narrowed runs of that time are dropped with the mislabelled ones. fc420ba0 moved tests/premerge.test.ts's short-hold records after the cutoff.

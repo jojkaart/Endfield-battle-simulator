@@ -64,3 +64,9 @@ worktree-agent-a158bce4795be9570, base 1f85bb17.
 - `node scripts/identity.ts --base <base>` gave "same" for every replay record and the compiled data from the answer
   cache in about 15 minutes. `measure --unaided` printed the per-fight before → after the brief asked for.
 - scripts/edit.ts block files for every TypeScript edit with template literals.
+
+## Outcome (round 73)
+
+- 1 (A record's `--record type:` misses the files that read it through its holder's field): done (18fcd9cb): agent C: `lead-files --record type:<Name>` lists the code files reading each holder field by its word (`type:EnemyActionSpec` names context.ts enemyActionsOf); a field typed with a member of the record (`EnemyActionSpec["kind"]`) is no holder.
+- 2 (A design doc's counts came from scratch scripts that left with their worktree): done (ac981419): agent C: check-links scratchCitations fails a standing doc's new `scratch/<file>.ts` or "scratch probe/script" citation, judged by count per file against the merge base with main rather than by added lines (a reflowed paragraph keeps its old ones, no allowlist); the 27 already there are notes, `check-links --scratch`.
+- 3 (A test that scans tests/ breaks a hard-coded list in another agent's registry test): done (bc92fd31): agent C: tests/engine-assumptions.test.ts's tests/ case asserts containment, and that every header-registered scan covering tests/ (registry-checks.ts headerChecks) is among them.

@@ -75,3 +75,8 @@ filler note). Branch worktree-agent-aa414eaae6ad8f679, base 1f85bb17.
   test files reading the changed example list, by path.
 - `node scripts/runstate.ts wait` from a sub-agent, and `with-lock --at
   HEAD` for a ticket queued while the tree kept changing.
+
+## Outcome (round 73)
+
+- 1 (One point's failing test blocks committing an unrelated point): done (aea424a8): agent A: `npm run lint:changed -- --paths <file>…` checks those changed files alone and adds their pass to the last pass record (scopedRecord), which the commit guard reads; its refusal names the option. The second idea, a record of the files behind each failing test, isn't built: --paths covers the case with less.
+- 2 (A slow test file can't be split without rewriting fourteen citations): done (d33e971a): agent C: rules.ts's and guided.ts's checks lines, the rules usage and policydiag.ts's comments name engine checkRuleRun and exampleChecks, never the test file (docs/design/rules.md "Checks on a run" names it once; the guided line prints EXAMPLE_CHECK_SECONDS, not a stale 120 s). Not split, a decision: tests/policy-checks.test.ts's median premerge time is 26.4 s (`node scripts/test-times.ts`), under the 40 s line; a split is now a test change alone.

@@ -1,41 +1,22 @@
-# Backlog after improvement round 72 (2026-12-19)
+# Backlog after improvement round 73 (2026-12-20)
 
-Task: the points of the reports round 72 read (docs/friction-done/2026-12-19-round-72.md lists them) that round 72
-didn't do: none. Round 72 ran as four agents on 1f85bb17, and a fifth did the paperwork after the merges. Agent A did
-lint:changed's timeouts, test reach, script side effects and splits (a timeout-only test file re-run alone, the
-log-reach test's cheaper graph, the pending test a tests/ change reaches, no process state outside a script's entry
-guard, the fixture-data scan first, a moved source's path-pinning tests, a top-level await in a split's cycle). Agent
-B did the lock and its jobs (a short job of several threads in the side lane, snapshots:update's one queue-time
-record, no estimate behind an overdue holder, `premerge --preflight`'s snapshots line, `verify-at --with-helpers`,
-KeptAnswer's seconds, `runstate --touching <file>:<name>`). Agent C did the rules tools (PlayOptions, a cut judged by
-its effect, a cue's on-screen signs, the objective's ±, the example checks at 300 s, guided-ab.ts, the
-controlled-operator variant's note). Agent D did a log-timed enemy action, the standing "Known model errors" section,
-`zmdlogs gates --earliest` and the own-channel probe.
+Task: the points of the reports round 73 read (docs/friction-done/2026-12-20-round-73.md lists them) that round 73
+didn't do: none. Round 73 ran as three agents on fbc28f03, and a fourth did the paperwork after the merges. Agent A did
+test timeouts and test reach (a test's own timeout lifted by the re-runs, testTimeout; a real-tree test reading the
+working tree; test-times' mislabelled premerge records; `lint:changed --paths`). Agent B did run records, the lock's
+history and verify-at (merge's saved test list outside scratch/runs/; the history's queued estimate, `--expect` and
+`--workers`; verify-at's type check at the base; snapshots:update's run under the lock tried by a test). Agent C did
+records, doc citations and checks lines (`lead-files --record type:`'s holder-field readers; check-links' scratch
+citations; engine-assumptions' tests/ scans by containment; the checks lines naming exampleChecks).
 
-All 29 points were done. The one point below is the lead's own, from the round's merge. The parked list, the Declined
-section and the accuracy list are round 71's; no report processed this round brought a parked entry back.
+All 12 points were done, so the backlog has no numbered point. The parked list, the Declined section and the accuracy
+list are round 72's; no report processed this round brought a parked entry back.
 
-The round's own four reports are the next round's: docs/friction/2026-12-19-round-72-lint-guard.md (A),
-docs/friction/2026-12-19-round-72-lock-queue.md (B), docs/friction/2026-12-19-round-72-rules-tools.md (C) and
-docs/friction/2026-12-19-round-72-enemy-clock.md (D).
+The round's own three reports are the next round's: docs/friction/2026-12-20-round-73-a-lint-guard.md (A),
+docs/friction/2026-12-20-round-73-b-runs-records.md (B) and docs/friction/2026-12-20-round-73-c-records-docs-checks.md
+(C).
 
 A branch that closes a point adds a line under it: "Closed by <branch>, <commit>: how".
-
-## 1. `npm run merge -- --tests` reads its saved list from the merge-tests job's own run record
-
-- **What happened:** at round 72's merge the lead's `npm run merge -- --tests` crashed with "Cannot read properties
-  of undefined (reading 'slice')". scripts/merge.ts SAVED_TESTS is `scratch/runs/merge-tests.json`, and the
-  merge-tests job's run-state record (scripts/runstate.ts writes `scratch/runs/<job>.json` for each `doneJob` job,
-  merge.ts's `doneJob("merge-tests", …)` call among them) is the same path: the previous `--tests` run's record had
-  overwritten the list the merge saved, and the record has no `head` field. The lead ran `npm run merge -- --tests
-  <the two files A and B both changed>` by hand.
-- **Suggestion:** move SAVED_TESTS out of scratch/runs/ (e.g. `scratch/merge/saved-tests.json`), have `--tests`
-  refuse a saved file without its `head` and `files` fields naming what it read, and add a test that no file a
-  script writes under scratch/runs/ shares a path with a `doneJob` job's record (runstate.ts's record path as a
-  function both read).
-- **Needs:** scripts/merge.ts (SAVED_TESTS, the `--tests` reader), scripts/runstate.ts (the record path),
-  tests/merge.test.ts or a new test of the scratch/runs/ paths.
-- **From:** the lead, round 72's merge
 
 ## Parked
 
