@@ -6,12 +6,13 @@ import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { playRules, withSeconds, type PolicyStartCheck, type RotationAction } from "@efsim/engine";
 import { agreesOnExample, example } from "./helpers/start-check.ts";
+import { testTimeout } from "./helpers/timeout.ts";
 
 const data = loadGameData();
 const EXAMPLE_TEAMS = ["estella-si-akekuri-arcane", "ink-melt"] as const;
 
 describe("one start check (canStartAt)", () => {
-  it.each(EXAMPLE_TEAMS)("%s: on the scenario's own rotation and on a rules run", (t) => agreesOnExample(t), 120_000);
+  it.each(EXAMPLE_TEAMS)("%s: on the scenario's own rotation and on a rules run", (t) => agreesOnExample(t), testTimeout(120_000));
 });
 
 describe("the observer's start-check and press hooks", () => {
@@ -28,5 +29,5 @@ describe("the observer's start-check and press hooks", () => {
     expect(checks.length).toBeGreaterThan(pressed.length);
     // Each press follows a passing check of that action at its frame (the basic attack's too since round 55).
     for (const p of pressed) expect(checks.some((c) => c.frame === p.at && c.action.skill === p.skill && c.result === true)).toBe(true);
-  }, 60_000);
+  }, testTimeout(60_000));
 });

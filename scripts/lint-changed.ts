@@ -70,6 +70,7 @@ import { registryChecks, type RegistryCheck } from "./registry-checks.ts";
 import { sameNewTests } from "./runstate.ts";
 import { declarations, ImportGraph, logCheckTests, logReach, namedTestsOf, pathPinningTests, textAt, tooCommonLine, treeAt, treeWithDisk, unregisteredScan } from "./test-inputs.ts";
 import { latestTimes, readTimes, timesFile } from "./test-times.ts";
+import { RERUN_ARGS, RERUN_ENV, rerunCommand } from "./vitest-progress.ts";
 import { importersOf, projectConfig, typeErrors } from "./typecheck-scratch.ts";
 import { printHelp } from "./usage.ts";
 
@@ -175,8 +176,11 @@ export function closingLines(failed: readonly FailedStep[]): string[] {
   return [...failed.map((f) => `lint:changed: FAIL: ${f.step}${f.detail ? ` (${f.detail})` : ""}`), doneLine("lint-changed", failed.length ? "fail" : "pass")];
 }
 
-/** One vitest run lint:changed makes (`args`: the files and options), with a JSON report written to `report`. */
-export type VitestRunner = (args: readonly string[], report: string) => { readonly status: number; readonly report?: VitestReport };
+/**
+ * One vitest run lint:changed makes (`args`: the files and options), with a JSON report written to `report`, `env`
+ * added to its environment (the re-run's RERUN_ENV).
+ */
+export type VitestRunner = (args: readonly string[], report: string, env?: Readonly<Record<string, string>>) => { readonly status: number; readonly report?: VitestReport };
 
 /** A vitest step's outcome under premerge's timeout rule (vitestWithRerun). */
 export interface VitestOutcome {
@@ -194,7 +198,9 @@ export interface VitestOutcome {
  * and the commit guard then refused the commit, four agents of one round going in with `--no-verify`): a run whose
  * only failures are timeouts (premerge.ts timeoutOnlyFiles) re-runs those files alone with a 300 s timeout (`-t`
  * kept: `filter`), and a pass there is a pass (`rerun`), which writes the pass record the guard reads. A file that
- * times out again alone is a failure (`again`): a change that hangs times out too.
+ * times out again alone is a failure (`again`): a change that hangs times out too. The re-run's options and
+ * environment are vitest-progress.ts RERUN_ARGS and RERUN_ENV, which lift a test's own timeout too (round 73, the
+ * round-72-lint-guard report point 1).
  */
 export function vitestWithRerun(files: readonly string[], filter: readonly string[], runner: VitestRunner, report: string, root = ROOT, say: (line: string) => void = (l) => process.stdout.write(`${l}\n`)): VitestOutcome {
   const first = runner([...files, ...filter], report);
@@ -205,7 +211,7 @@ export function vitestWithRerun(files: readonly string[], filter: readonly strin
   const names = timedOut.map(rel);
   say(`lint:changed: only timeouts failed (${names.join(", ")}); re-running those files alone with a 300 s timeout (premerge's rule)`);
   const logs = names.some((f) => f.startsWith("tests/slow/")) ? ["--config", "vitest.logs.config.ts"] : [];
-  const second = runner([...logs, "--testTimeout=300000", ...names, ...filter], report);
+  const second = runner([...logs, ...RERUN_ARGS, ...names, ...filter], report, RERUN_ENV);
   if (second.status === 0) return { status: 0, rerun: names, again: [] };
   const still = second.report ? timeoutOnlyFiles(second.report) : null;
   return { status: second.status, rerun: [], again: still ? still.map(rel) : [] };
@@ -218,13 +224,13 @@ export function rerunLine(rerun: readonly string[]): string | undefined {
 
 /** The FAIL detail of a step whose files timed out again alone (vitestWithRerun's `again`), or undefined. */
 export function againDetail(again: readonly string[]): string | undefined {
-  return again.length ? `${again.join(", ")} timed out again alone with a 300 s timeout: a hang the change made, or a load past it (npx vitest run --testTimeout=300000 ${again.join(" ")})` : undefined;
+  return again.length ? `${again.join(", ")} timed out again alone with a 300 s timeout: a hang the change made, or a load past it (${rerunCommand(again)})` : undefined;
 }
 
 /** The runner lint:changed uses: `npx vitest run` with the default reporter and a JSON report, its output inherited. */
-function npxVitest(args: readonly string[], report: string): { readonly status: number; readonly report?: VitestReport } {
+function npxVitest(args: readonly string[], report: string, env?: Readonly<Record<string, string>>): { readonly status: number; readonly report?: VitestReport } {
   rmSync(report, { force: true });
-  const r = spawnSync("npx", ["vitest", "run", "--reporter=default", "--reporter=json", `--outputFile.json=${report}`, ...args], { cwd: ROOT, stdio: "inherit" });
+  const r = spawnSync("npx", ["vitest", "run", "--reporter=default", "--reporter=json", `--outputFile.json=${report}`, ...args], { cwd: ROOT, stdio: "inherit", ...(env ? { env: { ...process.env, ...env } } : {}) });
   let parsed: VitestReport | undefined;
   try {
     parsed = existsSync(report) ? (JSON.parse(readFileSync(report, "utf8")) as VitestReport) : undefined;

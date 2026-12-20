@@ -22,7 +22,9 @@
 // `EFSIM-DONE vitest fail 11/13 (2 timed out, no other failure: re-run alone: npx vitest run --testTimeout=300000 a b)`.
 // Round 56 (the round-54-tools report point 2: the printed re-run kept the 60 s timeout, and two files timed out again
 // alone at load 8–10): the re-run command takes a 300 s timeout (premerge's and smoke's re-runs do too), and the logs
-// suite's config for a tests/slow/ file.
+// suite's config for a tests/slow/ file. Round 73 (the round-72-lint-guard report point 1): with a 300 s hook timeout,
+// and EFSIM_TEST_TIMEOUT=300000, which lifts a test's own timeout argument (tests/helpers/timeout.ts testTimeout) too:
+// RERUN_ARGS and RERUN_ENV, which those re-runs read.
 //
 // A wrapper whose own EFSIM-DONE line ends its output (premerge, snapshots, smoke, verify-at) runs vitest with
 // EFSIM_PROGRESS_DONE=0: no vitest line then, so its output's last EFSIM-DONE line stays its own (runstate.ts reads it).
@@ -86,9 +88,23 @@ export function vitestDoneLine(modules: readonly Pick<TestModule, "state">[], re
   return `EFSIM-DONE vitest ${verdict} ${passed}/${modules.length}${note}`;
 }
 
+/** The timeout of the re-run alone of files that only timed out (ms): premerge's, smoke's and lint:changed's, and rerunCommand's. */
+export const RERUN_TIMEOUT_MS = 300_000;
+
+/** The re-run's vitest options: every test's and every hook's default timeout (a hook's is 10 s otherwise). */
+export const RERUN_ARGS: readonly string[] = [`--testTimeout=${RERUN_TIMEOUT_MS}`, `--hookTimeout=${RERUN_TIMEOUT_MS}`];
+
+/**
+ * The re-run's environment (round 73, the round-72-lint-guard report point 1: vitest's per-test argument wins over
+ * `--testTimeout`, so a test with a timeout of its own timed out again on the re-run): a test's own timeout,
+ * tests/helpers/timeout.ts testTimeout, is lifted to the same.
+ */
+export const RERUN_ENV: Readonly<Record<string, string>> = { EFSIM_TEST_TIMEOUT: String(RERUN_TIMEOUT_MS) };
+
 /** The command that re-runs timed-out files alone: a 300 s timeout, and the logs suite's config for tests/slow/ files. */
 export function rerunCommand(files: readonly string[]): string {
-  return `npx vitest run ${files.some((f) => f.startsWith("tests/slow/")) ? "--config vitest.logs.config.ts " : ""}--testTimeout=300000 ${files.join(" ")}`;
+  const env = Object.entries(RERUN_ENV).map(([k, v]) => `${k}=${v} `).join("");
+  return `${env}npx vitest run ${files.some((f) => f.startsWith("tests/slow/")) ? "--config vitest.logs.config.ts " : ""}${RERUN_ARGS.join(" ")} ${files.join(" ")}`;
 }
 
 /** A file's time as its progress line prints it: collect, setup, prepare and its tests (seconds). */

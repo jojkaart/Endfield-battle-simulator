@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { loadEnemyAliases, loadGameData, loadOpeningShields } from "@efsim/data";
 import { devFixtures, logBuffReplay, SHIELD_SP_SOURCE, stageParamReads } from "@efsim/logs";
 import { engineHits, engineReport } from "@efsim/cli";
+import { testTimeout } from "./helpers/timeout.ts";
 
 const data = loadGameData();
 
@@ -46,5 +47,5 @@ describe("an opening number shield", () => {
     const st = replay.replay.stateAt(first + 1);
     const gained = Object.values(st?.spGained ?? {}).reduce((s, by) => s + (by[SHIELD_SP_SOURCE] ?? 0), 0);
     expect(gained).toBe(20);
-  }, 60_000);
+  }, testTimeout(60_000));
 });

@@ -109,6 +109,12 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   read the kept records the lead's base measure made, and failed at every round's base; its premerge key, test-inputs.ts,
   can't see such state). The guard's switch: `EFSIM_GUARD_KEPT_RECORDS=off` (bash-guard.ts viewLogsLeft judges a
   kept-records view by `--all` alone); a test of a cache's answer stubs it (viewLogsLeft's `subcommands`).
+- **A test's own timeout** (round 73, the round-72-lint-guard report point 1: vitest's per-test argument, `it(name,
+  fn, 30_000)`, wins over the command line's `--testTimeout`, so a timeout re-run alone timed such a test out again at
+  its own 30 s) is tests/helpers/timeout.ts `testTimeout(ms)`, never a bare number: the timeout re-runs of premerge,
+  smoke and lint:changed (scripts/vitest-progress.ts RERUN_ARGS and RERUN_ENV, which its printed re-run command
+  carries) set `EFSIM_TEST_TIMEOUT=300000`, which lifts it, and a 300 s hook timeout. tests/test-timeout.test.ts holds
+  every test, describe and hook under tests/ to it.
 - **Test output:** vitest 5 shows a file's `console.*` output only when
   the file fails (unless `--silent=false`). A line meant for every run (a
   shard's summary, a "keep the gain" hint) goes through

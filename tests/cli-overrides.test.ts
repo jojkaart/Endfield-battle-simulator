@@ -11,6 +11,7 @@ import { readScenario } from "@efsim/cli";
 import { ROOT } from "./logverdicts.ts";
 import { readRuleList } from "../packages/cli/src/rules.ts";
 import { openRulesPool, runRulesJob, setWorkerKitFiles } from "../packages/cli/src/rulespool.ts";
+import { testTimeout } from "./helpers/timeout.ts";
 
 const data = loadGameData();
 const dir = mkdtempSync(join(tmpdir(), "efsim-kit-"));
@@ -67,7 +68,7 @@ describe("--kit", () => {
       await pool.close();
       setWorkerKitFiles([]);
     }
-  }, 120_000);
+  }, testTimeout(120_000));
 });
 
 describe("--duration", () => {
