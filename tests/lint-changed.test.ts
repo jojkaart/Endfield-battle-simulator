@@ -4,12 +4,13 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { againDetail, budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, fixtureDataStep, helperReachLines, journalNote, logReachLine, moveSources, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, typecheckTargets, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
+import { againDetail, budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, fixtureDataStep, helperReachLines, inPaths, journalNote, lintArgs, logReachLine, moveSources, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, scopedRecord, typecheckTargets, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
 import { fixtureDataOffenders, takersOf } from "../scripts/fixture-data-scan.ts";
 import { missingJournal, type VitestReport } from "../scripts/premerge.ts";
 import { registryChecks } from "../scripts/registry-checks.ts";
 import { namedTestsOf, textAt } from "../scripts/test-inputs.ts";
 import { importersOf, typeErrors } from "../scripts/typecheck-scratch.ts";
+import { testTimeout, TIMEOUT_ENV } from "./helpers/timeout.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 
@@ -85,19 +86,24 @@ describe("lint:changed's timeout re-run", () => {
   });
   const fake = (outcomes: { readonly status: number; readonly report?: VitestReport }[]) => {
     const calls: (readonly string[])[] = [];
-    const runner: VitestRunner = (args) => {
+    const envs: (Readonly<Record<string, string>> | undefined)[] = [];
+    const runner: VitestRunner = (args, _report, env) => {
       calls.push(args);
+      envs.push(env);
       return outcomes[calls.length - 1] ?? { status: 1 };
     };
-    return { runner, calls };
+    return { runner, calls, envs };
   };
 
   it("re-runs the files that only timed out alone with a 300 s timeout, and counts a pass there as a pass", () => {
-    const { runner, calls } = fake([{ status: 1, report: reportOf({ "tests/a.test.ts": timeout, "tests/b.test.ts": null }) }, { status: 0 }]);
+    const { runner, calls, envs } = fake([{ status: 1, report: reportOf({ "tests/a.test.ts": timeout, "tests/b.test.ts": null }) }, { status: 0 }]);
     const said: string[] = [];
     expect(vitestWithRerun(["tests/a.test.ts", "tests/b.test.ts"], ["-t", "x"], runner, "/tmp/r.json", "/r", (l) => said.push(l))).toEqual({ status: 0, rerun: ["tests/a.test.ts"], again: [] });
     expect(said).toEqual(["lint:changed: only timeouts failed (tests/a.test.ts); re-running those files alone with a 300 s timeout (premerge's rule)"]);
-    expect(calls[1]).toEqual(["--testTimeout=300000", "tests/a.test.ts", "-t", "x"]);
+    expect(calls[1]).toEqual(["--testTimeout=300000", "--hookTimeout=300000", "tests/a.test.ts", "-t", "x"]);
+    // Round 73 (the round-72-lint-guard report point 1): the re-run lifts a test's own timeout argument too.
+    expect(envs).toEqual([undefined, { [TIMEOUT_ENV]: "300000" }]);
+    expect(testTimeout(30_000, envs[1])).toBe(300_000);
     expect(rerunLine(["tests/a.test.ts"])).toMatch(/^lint:changed: TIMEOUT \(passed alone\): tests\/a\.test\.ts: /);
     expect(rerunLine([])).toBeUndefined();
   });
@@ -108,10 +114,29 @@ describe("lint:changed's timeout re-run", () => {
     expect(real.calls).toHaveLength(1);
     const hang = fake([{ status: 1, report: reportOf({ "tests/slow/a.test.ts": timeout }) }, { status: 1, report: reportOf({ "tests/slow/a.test.ts": "Test timed out in 300000ms." }) }]);
     expect(vitestWithRerun(["tests/slow/a.test.ts"], [], hang.runner, "/tmp/r.json", "/r", () => {})).toEqual({ status: 1, rerun: [], again: ["tests/slow/a.test.ts"] });
-    expect(hang.calls[1]).toEqual(["--config", "vitest.logs.config.ts", "--testTimeout=300000", "tests/slow/a.test.ts"]);
+    expect(hang.calls[1]).toEqual(["--config", "vitest.logs.config.ts", "--testTimeout=300000", "--hookTimeout=300000", "tests/slow/a.test.ts"]);
     expect(againDetail(["tests/slow/a.test.ts"])).toMatch(/timed out again alone with a 300 s timeout: a hang the change made/);
     const passed = fake([{ status: 0 }]);
     expect(vitestWithRerun(["tests/a.test.ts"], [], passed.runner, "/tmp/r.json", "/r")).toEqual({ status: 0, rerun: [], again: [] });
+  });
+});
+
+// Round 73 (the round-72-rules-tools report point 1): one point's failing test failed every lint:changed run, and the
+// commit guard refused an unrelated point's commit; `--paths` checks a commit's files alone.
+describe("lint:changed --paths", () => {
+  it("reads the base, the budget and the paths up to the next option", () => {
+    expect(lintArgs([])).toEqual({ base: "main", budgetS: 30 });
+    expect(lintArgs(["HEAD~2", "--named-budget", "0"])).toEqual({ base: "HEAD~2", budgetS: 0 });
+    expect(lintArgs(["--paths", "./scripts/a.ts", "tests/", "--named-budget", "5", "dev"])).toEqual({ base: "dev", budgetS: 5, paths: ["scripts/a.ts", "tests/"] });
+    expect(lintArgs(["--paths", "/r/scripts/b.ts"], "/r").paths).toEqual(["scripts/b.ts"]);
+    expect(() => lintArgs(["--paths", "--named-budget", "5"])).toThrow(/--paths takes the files/);
+    expect(inPaths(["scripts/a.ts", "tests/"], "scripts/a.ts") && inPaths(["tests/"], "tests/x/y.test.ts")).toBe(true);
+    expect(inPaths(["scripts/a.ts"], "scripts/a.tsx") || inPaths(["tests/"], "testsx.ts")).toBe(false);
+  });
+
+  it("adds a scoped pass to the last record, the newer hash winning", () => {
+    expect(scopedRecord({ files: { "a.ts": "1", "b.ts": "2" }, rerun: ["tests/x.test.ts"] }, { files: { "b.ts": "3", "c.ts": "4" } })).toEqual({ files: { "a.ts": "1", "b.ts": "3", "c.ts": "4" }, rerun: ["tests/x.test.ts"] });
+    expect(scopedRecord(undefined, { files: { "c.ts": "4" } })).toEqual({ files: { "c.ts": "4" } });
   });
 });
 
@@ -204,7 +229,7 @@ describe("lint:changed's tests naming a changed declaration", () => {
     expect(r.names).toEqual(["closingLinesProbe"]);
     expect(r.named).toEqual(["tests/lint-changed.test.ts"]);
     expect(namedTestsOf(["scripts/lint-changed.ts"], since, (f) => textAt(since, f), () => "").named).toEqual([]);
-  }, 30_000);
+  }, testTimeout(30_000));
 });
 
 // Round 64 (the round-62-rules-lock report point 3): premerge's journal refusal came only at premerge.
@@ -264,5 +289,5 @@ describe("lint:changed's typecheck", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 30_000);
+  }, testTimeout(30_000));
 });

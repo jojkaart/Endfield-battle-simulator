@@ -6,6 +6,7 @@ import { loadGameData } from "@efsim/data";
 import { checkLog, logBuffReplay, readLogFixture, type HitVerdict } from "@efsim/cli";
 import { loggedCastFates, replayView } from "@efsim/logs";
 import { placeHits } from "../../packages/logs/src/logcasts.ts";
+import { testTimeout } from "../helpers/timeout.ts";
 
 const data = loadGameData();
 const fixtureFile = (path: string) => readLogFixture(new URL(`../../fixtures/${path}`, import.meta.url).pathname);
@@ -74,7 +75,7 @@ describe("a hitless press of a slot the log names by its button (Typhoeus's norm
     // With wpn_funnel_0019.intensityup and hovering_atk from the press: 141,114 as logged (106,923 without them).
     const burst = checkLog(data, fx, { replay: run }).find((v) => v.hit.t === 106897 && v.hit.event === "buff_common_natural_natural_triggered_typhoea");
     expect(burst?.kind === "match" && burst.class).toBe("plain");
-  }, 180_000);
+  }, testTimeout(180_000));
 });
 
 // From tests/arcane-int-logs.test.ts (round 65, the suites' time): c77c's replay is over a minute, the default suite's

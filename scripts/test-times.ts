@@ -8,8 +8,8 @@
 //     that failed for another reason is left out, premerge.ts StepRun);
 //   - the slowest files and single tests, each file's latest time in a premerge run (efsim-test-times.jsonl beside the
 //     lock: scripts/vitest-progress.ts writes a run's file and test times there when EFSIM_TEST_TIMES names the run,
-//     as premerge does). A hold-out log's test is never named: the pending shards' hold-out tests are one line, their
-//     sum and count;
+//     as premerge does; premergeRecords: before LABELS_CLEAN_SINCE only a whole run's, round 73). A hold-out log's test
+//     is never named: the pending shards' hold-out tests are one line, their sum and count;
 //   - the last review (docs/test-times.json: its date and each suite's median then) against the median of each
 //     suite's last RECENT_RUNS whole runs, and a flag when one grew by a quarter (GROWTH) or more: time for the next
 //     review (CLAUDE.md "Tests:"). premerge prints that flag line when it fires (reviewFlag).
@@ -185,10 +185,33 @@ export function readTimes(file: string | undefined): TimesRecord[] {
     .slice(-300);
 }
 
-/** Each file's (or test's) latest time in a suite's premerge records, the slowest first. */
+/**
+ * Until this moment (main's merge of round 72, 2026-12-19 20:45 UTC) premerge.ts set EFSIM_TEST_TIMES=premerge at its
+ * module's top, so lint:changed's, smoke's and snapshots.ts's vitest runs, which import it, wrote their records
+ * labelled `premerge` too (round 72, the round-71-guard-registries report point 4, moved it under the entry guard).
+ */
+export const LABELS_CLEAN_SINCE = Date.UTC(2026, 11, 19, 20, 45);
+
+/** The share of a suite's largest recorded file count that makes a record before LABELS_CLEAN_SINCE a whole run. */
+export const WHOLE_RUN_SHARE = 0.9;
+
+/**
+ * A suite's premerge records (round 73, the round-72-lint-guard report point 3: the mislabelled records of a few
+ * files, lint:changed's named tests or snapshots.ts's kit tests, read as premerge's in lint:changed's named-test budget
+ * and the slowest files): every record labelled `premerge` since LABELS_CLEAN_SINCE, and before it only a whole run,
+ * one of at least WHOLE_RUN_SHARE of the suite's largest recorded file count (premerge's narrowed runs of that time
+ * left out with them: their files can't be told from the others').
+ */
+export function premergeRecords(records: readonly TimesRecord[], suite: Suite): TimesRecord[] {
+  const own = records.filter((r) => r.suite === suite && r.label === "premerge");
+  const whole = Math.max(0, ...own.map((r) => r.files.length));
+  return own.filter((r) => r.at >= LABELS_CLEAN_SINCE || r.files.length >= WHOLE_RUN_SHARE * whole);
+}
+
+/** Each file's (or test's) latest time in a suite's premerge records (premergeRecords), the slowest first. */
 export function latestTimes(records: readonly TimesRecord[], suite: Suite, what: "files" | "tests"): { readonly name: string; readonly s: number; readonly at: number }[] {
   const latest = new Map<string, { s: number; at: number }>();
-  for (const r of records) if (r.suite === suite && r.label === "premerge") for (const [name, s] of r[what]) latest.set(name, { s, at: r.at });
+  for (const r of premergeRecords(records, suite)) for (const [name, s] of r[what]) latest.set(name, { s, at: r.at });
   return [...latest].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.s - a.s);
 }
 

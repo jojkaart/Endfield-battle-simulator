@@ -71,6 +71,7 @@ import { fileURLToPath } from "node:url";
 import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
 import { doneJob, type Runner } from "./done-line.ts";
 import { timeoutOnlyFiles, type VitestReport } from "./premerge.ts";
+import { RERUN_ARGS, RERUN_ENV } from "./vitest-progress.ts";
 import { fixtureTestLines, fixtureTests, ImportGraph, logIdsOf, mainMergeBase, namedSplit, pathReaders, relatedTests, runCommands, suiteFiles, textAt, treeAt } from "./test-inputs.ts";
 import { commitCodeKey, commitsBackWords, KEPT_ANCESTOR_DEPTH, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
 import { fixtureKey, keptFromCache } from "../packages/logs/src/measuredrecords.ts";
@@ -276,7 +277,8 @@ async function vitestRun(run: Runner, cwd: string, args: readonly string[], repo
     if (!files) return { status, rerun: [], failed };
     const names = files.map((f) => relative(cwd, f));
     process.stdout.write(`smoke: only timeouts failed (${names.join(", ")}); re-running those files alone with a 300 s timeout (premerge's rule)\n`);
-    const again = await run(["npx", "vitest", "run", ...logs, ...reporters, "--testTimeout=300000", ...names], { cwd });
+    // RERUN_ENV lifts a test's own timeout too (round 73, the round-72-lint-guard report point 1).
+    const again = await run(["npx", "vitest", "run", ...logs, ...reporters, ...RERUN_ARGS, ...names], { cwd, env: { ...process.env, ...RERUN_ENV } });
     return { status: again, rerun: again === 0 ? names : [], failed: again === 0 ? [] : names };
   } finally {
     rmSync(dir, { recursive: true, force: true });

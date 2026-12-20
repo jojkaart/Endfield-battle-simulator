@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { defaultedReads } from "../helpers/readings.ts";
+import { testTimeout } from "../helpers/timeout.ts";
 
 const data = loadGameData();
 
@@ -14,6 +15,6 @@ describe("assumption readers on longer logs", () => {
       expect(reads).toBeGreaterThan(0);
       expect(defaulted, "read at their defaults though the run gave every reading: a reader not handed the run's `assume`").toEqual([]);
       expect(simulationOnly, "an EngineAssumption.simulationOnly reading read in the log check").toEqual([]);
-    }, 120_000);
+    }, testTimeout(120_000));
   }
 });

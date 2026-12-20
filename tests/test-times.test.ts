@@ -2,7 +2,7 @@
 // whole-suite runs per day from the lock history and the step runs, the slowest files from the progress reporter's
 // records, and the flag when a suite grew by a quarter since the last review.
 import { describe, expect, it } from "vitest";
-import { currentMs, dailyMedians, diagAgainst, diagReport, latestTimes, report, reviewFlag, suiteRuns, type DiagRecord, type TimesRecord } from "../scripts/test-times.ts";
+import { currentMs, dailyMedians, diagAgainst, diagReport, LABELS_CLEAN_SINCE, latestTimes, report, reviewFlag, suiteRuns, type DiagRecord, type TimesRecord } from "../scripts/test-times.ts";
 import { diagRecord, timesRecord } from "../scripts/vitest-progress.ts";
 
 const DAY = 86_400_000;
@@ -76,12 +76,19 @@ describe("the suites' time", () => {
     ]);
     expect(JSON.stringify(logs)).not.toMatch(/hold-out log \d/);
     const a: TimesRecord = { at: T0, label: "premerge", suite: "test", wallMs: 1, files: [["tests/a.test.ts", 30], ["tests/b.test.ts", 5]], tests: [] };
-    const b: TimesRecord = { at: T0 + DAY, label: "premerge", suite: "test", wallMs: 1, files: [["tests/b.test.ts", 50]], tests: [] };
+    const b: TimesRecord = { at: T0 + DAY, label: "premerge", suite: "test", wallMs: 1, files: [["tests/a.test.ts", 20], ["tests/b.test.ts", 50]], tests: [] };
     const other: TimesRecord = { ...b, label: "snapshots", files: [["tests/a.test.ts", 99]] };
     expect(latestTimes([a, b, other], "test", "files").map((r) => [r.name, r.s])).toEqual([
       ["tests/b.test.ts", 50],
-      ["tests/a.test.ts", 30],
+      ["tests/a.test.ts", 20],
     ]);
+    // Round 73 (the round-72-lint-guard report point 3): before premerge.ts's label moved under its entry guard, a
+    // record of a few files labelled `premerge` may be another tool's (lint:changed's named tests): only a whole run
+    // counts then; since, every premerge record does.
+    const few: TimesRecord = { ...b, at: T0 + 2 * DAY, files: [["tests/a.test.ts", 77]] };
+    expect(T0 + 2 * DAY).toBeLessThan(LABELS_CLEAN_SINCE);
+    expect(latestTimes([a, b, few], "test", "files").find((r) => r.name === "tests/a.test.ts")?.s).toBe(20);
+    expect(latestTimes([a, b, { ...few, at: LABELS_CLEAN_SINCE }], "test", "files").find((r) => r.name === "tests/a.test.ts")?.s).toBe(77);
     const text = report(runs, [a, b, logs], { reviewed: "2026-11-30", medianMinutes: { test: 10 } }, { days: 30, top: 5, now: T0 + 2 * DAY });
     expect(text).toContain("  2026-12-02   16.0 min  (1 run)");
     expect(text).toContain("now 13.0 min (the last 5 whole runs' median); 10.0 min at the review of 2026-11-30, +30%");

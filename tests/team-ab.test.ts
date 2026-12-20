@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { assumeArgs, checkMode, compareSides, type CliResult, identity, identityOnlyLines, leftOutTeams, locked, type LockedDeps, movedTeams, normalized, parseRules, READER_FILES, readerChanged, readerTeam, readRules, seedsKind, seedsRows, seedTeams, SHORT_SEED_TEAMS, type Side, takesRulesJson, TEAMS, teamOperators, ticketPlan } from "../scripts/team-ab.ts";
 import { SMOKE_FILES } from "../scripts/smoke.ts";
+import { testTimeout } from "./helpers/timeout.ts";
 
 const sample = `Rules examples/x.rules.json: Akekuri, Si; Estella controlled; 60 s fight; reaction 0.3 s ± 50%; code at 70dc452 with uncommitted changes
 
@@ -96,7 +97,7 @@ describe("team-ab", () => {
     expect(await locked(["--base", "HEAD", "--identity-only"], deps([]))).toBe(0);
     expect(tickets.map((t) => t.phase)).toEqual(["identity"]);
     expect(out.at(-1)).toMatch(/--identity-only: unchanged/);
-  }, 30_000);
+  }, testTimeout(30_000));
 
   // Round 56 (the round-55-combo-order report point 3): every team page with a rules file runs by default, the owner's
   // team (Typhoeus, Arcane, Liino, Kay) among them; a --team list that leaves out a team whose kits changed says so.

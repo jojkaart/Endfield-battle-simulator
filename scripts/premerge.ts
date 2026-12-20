@@ -106,6 +106,7 @@ import { recordedMs, type Past } from "./lockqueue.ts";
 import { holdLock, lockHistory, queueEstimate, type LockHold } from "./testlock.ts";
 import { inputKeys, logCheckFileKeys, mainMoved, mainMovedLine, readFilePasses, recordFilePasses, stopForMain, suiteFiles, testFilePassesFile, treeAt, type FilePass, type InputKey, type SuiteName } from "./test-inputs.ts";
 import { latestTimes, premergeFlag, readTimes, timesFile, type Suite, type TimesRecord } from "./test-times.ts";
+import { RERUN_ARGS, RERUN_ENV } from "./vitest-progress.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -494,7 +495,8 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
         } else {
           process.stdout.write(`\npremerge: ${step.name}: only timeouts failed (${names.join(", ")}); re-running those files alone with a 300 s timeout (the same hold of the test lock)\n`);
           const rerun = performance.now();
-          ok = (await run(locked(["npx", "vitest", "run", ...(step.vitest.config ? ["--config", step.vitest.config] : []), ...reporters(), "--testTimeout=300000", ...names]), env)) === 0;
+          // RERUN_ENV lifts a test's own timeout too (round 73, the round-72-lint-guard report point 1).
+          ok = (await run(locked(["npx", "vitest", "run", ...(step.vitest.config ? ["--config", step.vitest.config] : []), ...reporters(), ...RERUN_ARGS, ...names]), { env: { ...process.env, ...(passedNotes ? { EFSIM_PASSED_FILES: passedNotes } : {}), ...RERUN_ENV } })) === 0;
           recordStepRun({ step: step.name, files: names.length, ms: performance.now() - rerun, at: Date.now(), commit: headCommit(), ok, rerun: true });
           const s = ((performance.now() - rerun) / 1000).toFixed(0);
           note = [note, ok ? `timeouts under load, passed on re-run (${s} s): ${names.join(", ")}` : `timed out, and failed again alone: ${names.join(", ")}`].filter(Boolean).join("; ");

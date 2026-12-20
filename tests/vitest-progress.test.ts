@@ -8,6 +8,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { DiagRecord } from "../scripts/test-times.ts";
 import { failureLines, slowestNote, timedOutOnly, vitestDoneLine } from "../scripts/vitest-progress.ts";
+import { testTimeout } from "./helpers/timeout.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 
@@ -35,7 +36,7 @@ describe("the progress reporter", () => {
     expect(timedOutOnly(mod("failed", [{ name: "a", message: "Test timed out in 60000ms." }, { name: "b", message: "expected 1 to be 2" }]))).toBe(false);
     expect(timedOutOnly(mod("failed", [{ name: "a", message: "Test timed out in 60000ms." }], [{ message: "boom" }]))).toBe(false);
     expect(timedOutOnly(mod("passed"))).toBe(false);
-    expect(vitestDoneLine([mod("passed"), mod("failed"), mod("failed")], "failed", 0, ["tests/a.test.ts", "tests/b.test.ts"])).toBe("EFSIM-DONE vitest fail 1/3 (2 timed out, no other failure: re-run alone: npx vitest run --testTimeout=300000 tests/a.test.ts tests/b.test.ts)");
+    expect(vitestDoneLine([mod("passed"), mod("failed"), mod("failed")], "failed", 0, ["tests/a.test.ts", "tests/b.test.ts"])).toBe("EFSIM-DONE vitest fail 1/3 (2 timed out, no other failure: re-run alone: EFSIM_TEST_TIMEOUT=300000 npx vitest run --testTimeout=300000 --hookTimeout=300000 tests/a.test.ts tests/b.test.ts)");
     expect(vitestDoneLine([mod("failed"), mod("failed")], "failed", 0, ["tests/a.test.ts"])).toMatch(/\(1 timed out, 1 other failure\(s\): re-run alone/);
   });
 });
@@ -78,5 +79,5 @@ describe("the reporter in a real vitest run (EFSIM_TEST_DIAG)", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 60_000);
+  }, testTimeout(60_000));
 });

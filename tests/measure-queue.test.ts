@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { testTimeout } from "./helpers/timeout.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -33,5 +34,5 @@ describe("measure --dry-queue", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 180_000);
+  }, testTimeout(180_000));
 });
