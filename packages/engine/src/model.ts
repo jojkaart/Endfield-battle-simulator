@@ -321,6 +321,13 @@ export interface EnemyData {
    */
   readonly breakPhases?: readonly EnemyBreakPhase[];
   /**
+   * The Stagger its interrupted weaknesses deal (packages/data stageRules.ts loadWeaknessPoise, round 74): each value
+   * once, ascending, over its skills that open a weakness (SkillData SetWeaknessAction, whose trigger creates an
+   * interrupted buff with a `poise_value`: Hard 11's boss 100, the Rodin's 20, the Si boss's 15 and 20). An enemy
+   * action `interrupt` deals one (timeline resources.ts interruptPoise). Absent: no such skill fetched.
+   */
+  readonly weaknessPoise?: readonly number[];
+  /**
    * A number shield that takes whole hits (Hard 33's slugs: packages/data enemyFacts.ts NUMBER_SHIELD_ENEMIES) and the
    * team SP its count reaching 0 gives (BuffData buff_common_enemy_numshield_zero's ObtainCostAction, of `spKind`; the
    * stage's own unshielding is buff_common_enemy_numshield_zero_first, which gives none). Absent: no such shield.
@@ -461,6 +468,12 @@ export interface EnemyBreakPhase {
   readonly damageTaken: Readonly<Record<Element, number>>;
   /** Its Stagger-damage-taken factor (PoiseDamageTakenScalar, formulaItem 1: × (1 + value); 1 where it has none). */
   readonly poiseDamageTaken: number;
+  /**
+   * The boss's Stagger-damage-taken factor outside the phase: the calm state its Stagger recovery (and its passive,
+   * from the fight's start) gives it, which the phase's buff finishes (packages/data stageRules.ts calmPoiseTaken;
+   * Hard 11: ×0.2, round 74). 1 where it has none.
+   */
+  readonly calmPoiseTaken: number;
 }
 
 /**

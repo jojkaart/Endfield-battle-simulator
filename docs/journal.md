@@ -4,9 +4,43 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 396 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 397 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-20: Round 74 agent B: the unaided simulation's Stagger shortfall
+
+**Goal.** Why the unaided simulation's Stagger falls short: Hard 11's three fights (c6d8 −81.8%, 8bca −80.1%, c627
+−85.1%) never left the boss's ×0.1 break phase, and "Staggered" was the census's largest key (+12.20 M; the simulation
+never Staggered in 12 of its 74 fights where the log did). How much is the cascade of dropped and held presses, how
+much a Stagger rule?
+
+**What was done.**
+- A probe, scripts/probes/stagger/unaided-poise.ts: per fight, the kit Stagger the check's replay and the unaided
+  run land up to the log's first break, by class, and the log's bar drops no kit Stagger explains. Over the 12 fights
+  the simulation never broke: bars 5780, the check's kit 3685, the simulation's 3275: 410 of the 2505 short is the
+  cascade, 2095 unlisted drops, 1800 of them Hard 11's (four drops of exactly 150 a fight inside the phase).
+- Rule 1, an interrupted weakness deals Stagger: a boss skill's SetWeaknessAction creates, when interrupted, a buff
+  whose DamageAction deals `poise_value` (Hard 11 100, ×1.5 in the phase; Rodin 20; Si boss 15, 20; babyents 10).
+  EnemyData.weaknessPoise (stageRules.ts loadWeaknessPoise), an enemy action `interrupt` (resources.ts
+  interruptPoise), placed by the unaided run at the log's bar drops it explains (stage.ts loggedInterrupts).
+- Rule 2, Hard 11's calm state: State_Normal_hdg010's PoiseDamageTakenScalar formulaItem 4 × 0.2 outside the phase
+  (EnemyBreakPhase.calmPoiseTaken), which the logs' Stagger before the phase shows; only where the scenario plays
+  the phase, so the log check's replay is untouched.
+
+**Results** (`npm run measure -- --base 63499072 --unaided`): no log's verdict moved; the unaided 97 fights' mean
+−26.2 → −25.6% (|·| 26.5 → 25.7%): c6d8 −81.8 → −32.7%, 8bca −80.1 → −39.4%, c627 unchanged (74 Stagger short: its
+cascade), d774 +9.0 → +1.8%, 1a77 −22.2 → −16.2%; worse 7e19 −19.3 → −35.5% (a break hold now pushes Chen Qianyu's
+final ultimate hit past the log's end: the Rodin's phase-move refill the simulation lacks) and 8056 −35.1 → −42.6%
+(offset undone: the base broke the Si boss inside her revival's burst, where the log didn't).
+
+**Decisions.** The interrupts are the log's (frame, count), not the AI's: when a boss is interrupted is the player's
+and the AI's, which no data gives; a simulation without the actions deals none. The calm factor is gated on a played
+phase, as the enrage is (stagerules.ts enrageCast), so the check's replay keeps ×1.
+
+**Still open.** Si's combo slashes' Stagger (about 30 a combo in the bars, none in the kit; agent D's kit), Tower 15's
+Hammer Bear drops of 24–31, the interrupt's exact frame, the Rodin's refill. docs/open-problems.md, the unaided
+section's point 1.
 
 ## 2026-12-20: Round 74 agent A: the teammate model
 
@@ -335,52 +369,3 @@ for fixtureData was not written: the scan already exists as a script, and
 lint:changed's step gives the same answer at edit time.
 
 The CLAUDE.md lines are in docs/for-the-lead/round-72-lint-guard.md.
-
-## 2026-12-19: Round 72 agent B: the lock's side lane, snapshots' record, preflight's snapshots line
-
-Goal: friction round 72's agent B points (the test lock, snapshots,
-premerge, runstate, verify-at, the answer cache), base 1f85bb17.
-
-What was done, one commit a point:
-
-- A job of several threads expected under 10 min runs in the side lane as
-  a short job (lockqueue.ts singleLane; beside a running single job only
-  while the cores cover both, coresCover); a plain job whose record is
-  under 10 min names `--workers <n>` (the round-71-player-model report
-  point 2 and the round-71-rossi-combo-ultimate report point 1). Measured
-  before it is lived with: `with-lock --history 72 --what-if` plays the
-  history's arrivals and run times through the queue's rules twice
-  (replayArrivals). Over the last 72 h, the 12 plain or single runs under
-  10 min waited 460 → 90 min, premerges 488 → 454, test suites 433 → 427,
-  short jobs 95 → 170 (the side lane's turns shared). The first replay
-  took each run's own time as its estimate and showed the moved runs
-  barely helped (551 → 473), because a 61-min short measure was never
-  "overrunning"; estimating from the key's earlier runs, as the queue
-  does, made the replay match the recorded waits for most runs. No
-  rules.ts option was needed: `with-lock --workers 3 --expect 3` does it.
-- snapshots:update hands its run under the lock one queue-time record,
-  QueuedRun, in the file EFSIM_SNAPSHOTS_RUN_FILE names, in place of five
-  environment variables; the run under the lock parses no flag (the
-  round-71-measure-queue report point 3).
-- `runstate.ts wait` reads a heartbeat behind an overdue holder as "behind
-  <job> (overdue by n min; no estimate …)" (the same report's point 4).
-- `premerge --preflight` (and `answer-cache.ts --snapshots`) says whether
-  snapshots:update is due, from the kept plain entries of HEAD's code
-  against tests/snapshots' log verdicts, hold-outs a count (the
-  round-71-versions-casts-leadfiles report point 3). At this branch it
-  says "matches" (133 logs) against the base's kept measure.
-- `verify-at --test --with-helpers` takes the test's tests/ helpers along
-  and names what the base still lacks (the round-71-unaided-views report
-  point 1). On the report's own case (teammate-invariants at e2971f42~1)
-  the test now loads and fails, but on its `states.length > 10` sanity
-  check, since the base has no `atPress` hook: the printed tail says which
-  assertion, and that one needs an at-commit probe still.
-- measure-jobs/context.ts KeptAnswer: the posted shape with the worker's
-  seconds; `answer-cache.ts --count` sums the kept seconds (the same
-  report's point 4). Types and comments only: no format bump.
-- `runstate.ts --touching <file>:<function>`: the other branches that
-  moved, deleted or edited a declaration, and main's move since the merge
-  base; docs/friction/README.md's brief rule (the same report's point 5).
-
-CLAUDE.md lines: docs/for-the-lead/round-72-lock-queue.md. No snapshot
-moved (tooling only).

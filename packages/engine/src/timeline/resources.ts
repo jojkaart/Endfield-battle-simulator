@@ -439,12 +439,16 @@ export function inBreakPhase(st: TimelineState, frame: number): boolean {
 
 /**
  * The Stagger-taken factor of a boss's break phase at a frame (EnemyData.breakPhases poiseDamageTaken, every phase's:
- * Hard 11's PoiseDamageTakenScalar +0.5, ×1.5), 1 outside it or where the scenario enters none (the backlog-after-
- * round-70 point 1: the simulation reaches the break the data gives).
+ * Hard 11's PoiseDamageTakenScalar +0.5, ×1.5), and outside it its calm state's (calmPoiseTaken: Hard 11's ×0.2, from
+ * the fight's start to the phase and again from its Stagger break: Staggered, it takes none, and its recovery gives the
+ * state back; round 74). 1 where the scenario enters no phase (no enemy action `breakPhase`: the log check's replay,
+ * which follows the log's bars, and a fight that plays no phase), as stagerules.ts enrageCast reads the enrage (the
+ * backlog-after-round-70 point 1: the simulation reaches the break the data gives).
  */
 export function breakPhasePoise(ctx: TimelineContext, st: TimelineState, frame: number): number {
-  if (!ctx.enemy.breakPhases?.length || !inBreakPhase(st, frame)) return 1;
-  return ctx.enemy.breakPhases.reduce((f, p) => f * p.poiseDamageTaken, 1);
+  const phases = ctx.enemy.breakPhases;
+  if (!phases?.length || !(ctx.scenario.enemyActions ?? []).some((a) => a.kind === "breakPhase")) return 1;
+  return inBreakPhase(st, frame) ? phases.reduce((f, p) => f * p.poiseDamageTaken, 1) : phases.reduce((f, p) => f * p.calmPoiseTaken, 1);
 }
 
 /**
@@ -466,9 +470,30 @@ export function dealPoise(ctx: TimelineContext, st: TimelineState, operator: str
   };
   const scalar = clampAttr(ctx.data, Attr.PoiseDamageOutputScalar, attrTotal(ctx, panel, Attr.PoiseDamageOutputScalar) +
     buffAttr(st.buffs, operator, frame, Attr.PoiseDamageOutputScalar, undefined, { accepts, ...(landing?.cast !== undefined ? { cast: landing.cast } : {}) }));
+  return takePoise(ctx, st, value * scalar, operator, frame);
+}
+
+/**
+ * An enemy's interrupted weakness (an enemy action `interrupt`, round 74): a skill of its that opens a weakness
+ * (SkillData SetWeaknessAction), which a hit of the team's interrupts, deals the enemy `poise` Stagger (its interrupted
+ * buff's DamageAction: Hard 11's buff_eny_0090_wgabyss_interrupted_face_to_attacker, the skills' poise_damage 100; the
+ * Rodin's buff_common_interrupted_face_to_attacker, 20), with no attacker scalar, through the enemy's own Stagger taken
+ * (a break phase's too). Credited to the controlled operator (the hit that interrupted isn't known): its `staggered`
+ * and `staggerNode` events name it. Nothing while Staggered.
+ */
+export function interruptPoise(ctx: TimelineContext, st: TimelineState, poise: number, frame: number): { state: TimelineState; events: BattleEvent[] } {
+  if (poise <= 0 || isStaggered(st, frame)) return { state: st, events: [] };
+  return takePoise(ctx, st, poise, st.controlled, frame);
+}
+
+/**
+ * Stagger to the enemy after the attacker's scalar (dealPoise's attribute 26; none for interruptPoise): × the enemy's
+ * attribute 24 and its break phase's factor, the bar's nodes passed and a break at 0.
+ */
+function takePoise(ctx: TimelineContext, st: TimelineState, value: number, operator: string, frame: number): { state: TimelineState; events: BattleEvent[] } {
   // A boss's break phase takes more Stagger (EnemyData.breakPhases poiseDamageTaken: Hard 11's ×1.5), where the
   // scenario enters it (breakPhasePoise above; the log check's replay never does).
-  const dealt = value * scalar * enemyAttr(ctx, Attr.PoiseDamageTakenScalar) * breakPhasePoise(ctx, st, frame);
+  const dealt = value * enemyAttr(ctx, Attr.PoiseDamageTakenScalar) * breakPhasePoise(ctx, st, frame);
   // A stagger that has ended refilled the bar.
   const before = st.stagger.until !== null ? maxPoise(ctx) : st.stagger.poise;
   const poise = before - dealt;

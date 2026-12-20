@@ -199,8 +199,11 @@ within ±2.3% for every operator (measure's kept bias records at
    against 352.64 M (−10.8%), the modifier keys explaining 48.80 M of
    it one at a time (the rest 0.44 M). By key: Staggered +12.20 M (the
    simulation never Staggers in 12 of its 74 fights: the log Staggers
-   once, late, and the simulation deals less poise: its dropped and held
-   presses; the engine's per-hit poise matches the log's), Corrosion
+   once, late, and the simulation deals less poise; the engine's per-hit
+   poise matches the log's; **round 74 (agent B) split it**, below: of
+   the 12 fights' shortfall to the log's first break, 2505 Stagger, 410
+   is the dropped and held presses and 2095 bar drops no kit hit
+   explains, 1800 of them Hard 11's interrupted weaknesses), Corrosion
    level 4 +4.15 M, Rossi's Moment of Blazing Shadow (combo_crit) +3.63
    M on 616 hits against 18 (her sequence 2 dropped behind a dropped or
    queue-held sequence 1: 9a80 23.4 s), Arcane's doubles and t1
@@ -264,6 +267,62 @@ within ±2.3% for every operator (measure's kept bias records at
    measure -- --base 1f85bb17 --unaided`). Earlier is worse: the
    ×0.1 phase now covers the 0.7–1.9 s the enemy clock had left it
    out, so the gap is the missing Stagger break, not the start.
+   **Round 74 (agent B,
+   docs/journal/2026-12-20-08-round-74-agent-b-the-unaided-simulation-s-stagger-shortfall.md):
+   the Stagger the simulation lacked was the boss's own, not the
+   presses'.** scripts/probes/stagger/unaided-poise.ts (per fight with
+   a bar, the kit Stagger the check's replay and the unaided run land up
+   to the log's first break, by class, and the log's bar drops no kit
+   Stagger of the check's explains, "unlisted"): over the 75 fights the
+   log breaks, bars 26440, the check's kit 23942 (91%), the simulation's
+   22264 (84%; the 1678 short mostly combos 6739 → 5746 and the
+   controlled operator's Final Strikes 9258 → 8818), unlisted 3011
+   (11%). In the 12 the simulation never broke: bars 5780, the check's
+   kit 3685, the simulation's 3275, so 410 of the 2505 short is the
+   cascade (per fight 0–136: a7a7 136, c627 56, 94e2 50, 5082 42, c6d8
+   42, 8bca 30, 9a80 25, others ≤ 10) and 2095 the unlisted drops: each
+   Hard 11 fight's four drops of exactly 150 inside the phase (600 of
+   its 980 bar), the Rodin's 20s (7e19 20, 20.4), 30s during Si's
+   combo slashes (207f 61, 5082 60, 9a80 62, ad7f 30). Two rules,
+   fixed: (1) **an interrupted weakness deals Stagger**: a boss skill's
+   SkillData SetWeaknessAction, interrupted, creates a buff whose
+   DamageAction deals its `poise_value` (Hard 11's boss 100 from the
+   skill's poise_damage, ×1.5 in the phase = 150; the Rodin 20; the Si
+   boss 15 and 20; babyents 10): EnemyData.weaknessPoise (stageRules.ts
+   loadWeaknessPoise), an enemy action `interrupt` (resources.ts
+   interruptPoise), which the unaided run places at the log's bar drops
+   one explains (stage.ts loggedInterrupts: the drop less the check's
+   kit Stagger, a count of the value × the Stagger taken within 1.5).
+   (2) **Hard 11's calm state takes ×0.2 Stagger**: State_Normal_hdg010
+   (PoiseDamageTakenScalar formulaItem 4, 0.2, a child of State_Normal,
+   which the passive gives from the start and the phase's buff
+   finishes; the logs' Stagger before the phase reads ×0.2: Perlica's
+   combo 2 for 10), EnemyBreakPhase.calmPoiseTaken, only where the
+   scenario plays the phase (the check's replay follows the bars). With
+   both the simulation's bar tracks the log's within a point to c6d8's
+   60.8 s; c6d8 −81.8 → −32.7% (broken at 91.9 s, the log 75.6 s),
+   8bca −80.1 → −39.4% (between 71.1 and 76.5 s, the log 69.8 s), c627 still
+   −85.1% (74 short at its last press: its cascade); 7e19 −19.3 →
+   −35.5% (a fight-end edge: the simulation now breaks the Rodin's bar
+   during Chen Qianyu's ultimate, whose break hold puts its 378k final
+   hit past the log's end; the log's bar refilled at 33.15 s, the
+   Rodin's phase move, which the simulation lacks), 8056 −35.1 →
+   −42.6% (offset undone: the base's simulation broke the Si boss at
+   112 s, inside her revival's burst, where the log didn't; the run now
+   breaks between 81.6 and 100 s, the log 75.3 s, and stays 20–40 above the log's bar after
+   the revival), d774 +9.0 → +1.8%; the 97 fights' mean −26.2 → −25.6%
+   (|·| 26.5 → 25.7%; `npm run measure -- --base 63499072 --unaided`,
+   the scoreboard unchanged). **Ruled out:** the engine's per-hit kit
+   Stagger in Hard 11's phase (×1.5 as the data's) and the phase's ×1.5;
+   the cascade as the main cause (16% of the 12 fights' shortfall).
+   **Still possible:** Si's combo slashes' Stagger (about 30 a combo in
+   the log's bars, none in the kit's hits: 207f, 5082, 9a80, ad7f; agent
+   D's kit, unmeasured); the Hammer Bear Tower 15's drops of 24–31
+   (klbear_tower015: neither a weakness value nor a listed hit); a
+   status's Stagger (Lift, Knock Down) the probe doesn't count; an
+   interrupt's frame (placed a frame before the bar that shows it, which
+   may be up to seconds after the interrupt); the Rodin's phase-move
+   refill as an enemy action (round 69's diff, before these rules).
 2. **The log's own holds: a measure gap and the perfect-dodge holds, no
    engine stop (round 67, agent A).** 2ca3's 7.23 s of log time for
    2.31 s of world time was its fixture's whole-game pause (`pauses`,
