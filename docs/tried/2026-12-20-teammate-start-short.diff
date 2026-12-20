@@ -1,0 +1,37 @@
+teammate start short (2026-12-20): the teammates' start delays shorter (melee 1.5 s, ranged and far 1 s), the
+logs' teammate steps counted with the check's presses forced at their logged frames.
+
+Base: 5f8281e0f69fdb62e577f5439a3a2ad5bec602aa
+
+What it does: teammates.ts TEAMMATE_START_FRAMES (engine assumption teammate-start `reach`) from melee 3.5 s, ranged
+and far 2 s to 1.5 s and 1 s, the pause at 6 s (the default), 7 s and 8 s, to see whether a shorter delay with a
+longer pause fits the logs' steps by stretch length better (the logs' rate a free second is near 0.45 steps in
+every stretch of 4 s and more; the default model fills no stretch under 2 s and half of the 2–4 s ones' steps).
+
+Measured (`node scripts/with-lock.ts --name ts-start15 --kind single --at worktree --set
+'packages/engine/src/timeline/teammates.ts:TEAMMATE_START_FRAMES={ melee: 1.5 * FPS, ranged: 1 * FPS, far: 1 * FPS }'
+node scripts/probes/teammates/teammate-steps.ts --against teammate-pause=7s --against teammate-pause=8s`, the 97
+one-target development fights at 5f8281e): all steps +19.6% / +10.5% / +2.0% (pause 6, 7, 8 s; the default
+readings +0.4%), but by stretch length 2–4 s +103% / +89% / +75% (default −45%), 4–8 s +45% / +38% / +31% (default
++19%), 16 s and over +1.7% / −8.1% / −15.8% (default −3.6%); per operator no better (pause 8 s: Kay +48%, Last Rite
++56%, Alesh +56%, Estella +36%, Xaihi −20%). No log moves: the log check has no teammate attacks.
+
+Why dropped: the logs' teammates don't start at one delay: half the 2–4 s stretches have no step at all, the
+others one soon after the start (the logs' `--log-timing`), so a shorter fixed delay overfills every short stretch
+and a longer pause starves the long ones. What would make it work: a model of which free stretches a teammate
+attacks in at all (the logs: after an own skill about 7 in 10 of the 4–8 s stretches, at the fight's start 1 in 4),
+which no data file read so far gives (Json/AIConfig/AIGlobalSetting.json, not fetched, holds only global character
+AI timers: characterAttackRandomDelay a 0–1 s curve, randomStopAttackTime 0–0.5 s, playerStopAtkTime 10 s).
+
+diff --git a/packages/engine/src/timeline/teammates.ts b/packages/engine/src/timeline/teammates.ts
+--- a/packages/engine/src/timeline/teammates.ts
++++ b/packages/engine/src/timeline/teammates.ts
+@@ -40,7 +40,7 @@
+  * for every class, no longer opening; any other value of its numeric range the same way, round 68) or `at-once`
+  * (none, the engine until round 67); the evidence in docs/design/assumptions.md "teammate-start".
+  */
+-export const TEAMMATE_START_FRAMES: Readonly<Record<"melee" | "ranged" | "far", number>> = { melee: 3.5 * FPS, ranged: 2 * FPS, far: 2 * FPS };
++export const TEAMMATE_START_FRAMES: Readonly<Record<"melee" | "ranged" | "far", number>> = { melee: 1.5 * FPS, ranged: 1 * FPS, far: 1 * FPS };
+ 
+ /**
+  * The fight's start: a teammate's start delay is this much longer (frames). The logs' first step after the fight's

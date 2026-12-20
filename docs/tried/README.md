@@ -327,3 +327,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-09-laevatain-battle-skill-change-timer.diff](2026-12-09-laevatain-battle-skill-change-timer.diff): round 69
   agent C: Laevatain's battle-skill button on its own 15 s (the ring's ChangeSkillAction), the enhanced basic attacks
   on Twilight; the log check's FORCED battle skills 3 → 8 (2 plain ones unforced, 7 enhanced ones past 15 s forced).
+- [2026-12-20-teammate-start-short.diff](2026-12-20-teammate-start-short.diff): round 74 agent A: the teammates'
+  start delays shorter (melee 1.5 s, ranged and far 1 s) with a 6, 7 or 8 s pause; the forced run's teammate steps
+  overfill every stretch of 2–8 s (+75 to +103% in 2–4 s), the per-operator spread no smaller.

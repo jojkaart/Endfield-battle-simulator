@@ -111,18 +111,8 @@ entry to a line naming its journal entry, as for a fixed item above.
 Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
 
 1. **Laevatain's teammate chain doubled after her ultimate takes
-   control** (agent C, tests/teammate-invariants.test.ts `KNOWN_DOUBLED`:
-   examples antal-focus and gilberta-gravity-field, "press 9 after
-   chr_0016_laevat ×2"). Her ultimate takes control (KitSkill.takesControl)
-   while her own teammate attack is still pending, pushed past the
-   ultimate by her casts (antal-focus: `again` at frame 319), and the swap
-   away from her (drivers.ts applyAt's `swap`, teammateStart) schedules a
-   second one beside it: from the swap on she runs two chains. **Fix:**
-   drop the operator's pending `auto` where a swap or a takesControl cast
-   schedules a fresh one (drivers.ts applyAt, casting.ts's takesControl
-   line), empty `KNOWN_DOUBLED` and update the examples' snapshot. Moves
-   every simulation of Laevatain with a teammate: smoke, team-ab, measure
-   (the unaided runs of her logs).
+   control**: fixed (teammates.ts controlChange;
+   docs/journal/2026-12-20-05-round-74-agent-a-the-teammate-model.md).
 2. **The Estella example list fails the example checks at 300 s**: fixed
    (the checks at the lists' 300 s, a 15 s guard on rule 10:
    docs/journal/2026-12-19-14-round-72-c-the-rules-tools.md).
@@ -605,6 +595,51 @@ within ±2.3% for every operator (measure's kept bias records at
    later chain steps of ranged teammates deal 10–40% less a step than the
    logged ones with the same hits (point 1's buffs and Stagger, not the
    teammate model).
+   **Round 74 (agent A,
+   docs/journal/2026-12-20-05-round-74-agent-a-the-teammate-model.md):
+   the remaining −6.0% split.** The unaided run's teammates: 8738 steps
+   against 8497, 27.04 M against 28.78 M (`zmdlogs unaided --all
+   --kept-from 63499072`); the forced run's, in the log's free time:
+   8121 against 8089 steps, 25.20 M against 26.75 M, −5.8% (`node
+   scripts/probes/teammates/teammate-steps.ts --rows <f>` under the lock,
+   the 97 one-target fights). So the unaided run's own free time is
+   about nothing in all (per operator a few points: Si +13.4% steps
+   forced, +20.6% unaided; Tangtang +31.6 → +39.4%; Rossi −23.8 →
+   −15.8%); the deficit is the teammate model's and the steps' value.
+   Its parts (`node scripts/probes/teammates/step-value.ts <f>`, each
+   factor of the log's replaced in turn per operator and skill): count
+   +1.7%, skill mix +3.5% (the model's runs reach the Final Strike
+   77% of the time against the log's 57%, Arcane), hits a step −4.3%
+   (287 of the model's steps land nothing: started a median 6 frames
+   before the operator's own press at its logged frame, 138 before a
+   combo; a log never shows such a step), value a hit −6.8%. The value
+   a hit on hits matched one to one (`node
+   scripts/probes/unaided/modifier-census.ts --teammates`: 15589 hits,
+   −4.8%): Staggered +0.33 M, the team's Vulnerable, Corrosion and
+   susceptibility buffs, a stage factor −0.32 M net; Tangtang's −20% a
+   hit is her 31.6% more steps landing outside the team's buffs (her
+   matched hits −12.2%, her damage +3.1%), Last Rite's her four-step
+   chain's Final Strikes (42 logged hits, 0.43 M, with no forced landing
+   within 20 s). **Ruled out:** the chain's pace (each step pair's
+   median start-to-start gap within 1–2 frames of the log's for Si,
+   Rossi, Tangtang, Xaihi, Estella, Last Rite; Alesh's attack3→4 16
+   against 22 frames); a shorter start delay with a longer pause
+   (docs/tried/2026-12-20-teammate-start-short.diff: the 2–8 s
+   stretches overfilled, the per-operator spread no smaller); a kit
+   reading a teammate's hit lacks (no key of the census explains more
+   than 0.04 M for one hitter but Stagger and the stage's). **Still
+   possible:** which free stretches a teammate attacks in at all (the
+   logs: about 3 in 10 of the 4–8 s stretches after an own skill have
+   no step, 3 in 4 at the fight's start, and after a full chain the
+   next comes a median 0.75 s later where one comes; the model's one
+   6 s pause stands for both), operator-consistent (Tangtang over the
+   log in 6 of 9 fights with 6 steps or more, under in none; Rossi
+   under in 5 of 8, Xaihi in 7 of 11): no data file read gives it
+   (Json/AIConfig/AIGlobalSetting.json, not fetched, has global timers
+   only: characterAttackRandomDelay, a 0–1 s curve peaking at 0.5 s,
+   randomStopAttackTime 0–0.5 s, playerStopAtkTime 10 s); whether the
+   game cuts a teammate's basic attack at its own skill press as the
+   engine does (the 287 hitless steps, −4.3%).
 
 **Ruled out:**
 - Kit energy values as the cause of the short later ultimates: the log
