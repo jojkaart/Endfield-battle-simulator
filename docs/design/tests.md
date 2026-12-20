@@ -115,6 +115,12 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   smoke and lint:changed (scripts/vitest-progress.ts RERUN_ARGS and RERUN_ENV, which its printed re-run command
   carries) set `EFSIM_TEST_TIMEOUT=300000`, which lifts it, and a 300 s hook timeout. tests/test-timeout.test.ts holds
   every test, describe and hook under tests/ to it.
+- **A test of the real tree** (a source scan, a closure, a header rule) reads the working tree, never the commit alone
+  (round 73, the round-72-lint-guard report point 2: a helper-header test that read `treeAt("HEAD")` failed in
+  lint:changed while the headers were only on disk, and the commit guard wants that pass before the commit that makes
+  it pass): files from the disk, or test-inputs.ts `treeWithDisk(treeAt("HEAD"))` for a Tree. Only a test of
+  test-inputs' own rules on a fixed tree (an edit the test makes to it) reads `treeAt("HEAD")` (tests/test-inputs.test.ts
+  "the log check's reach", its `onDisk()` and `head`).
 - **Test output:** vitest 5 shows a file's `console.*` output only when
   the file fails (unless `--silent=false`). A line meant for every run (a
   shard's summary, a "keep the gain" hint) goes through

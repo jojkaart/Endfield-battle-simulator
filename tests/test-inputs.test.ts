@@ -533,8 +533,17 @@ describe("the source-scan tests' registry (registry-checks.ts REGISTRY_CHECKS, t
 
 // Round 60 (the round-59-rule-driver report point 3): a change the pending logs' check doesn't read skips snapshots'
 // pending step. The real tree: planning/ is behind @efsim/engine's barrel, which the log check imports name by name.
+//
+// Which tree a test reads (round 73, the round-72-lint-guard report point 2: a new helper-header test read HEAD and
+// failed in lint:changed while the headers were only on disk, and the commit guard wants that pass before the commit
+// that would make it pass): a test of a property of the real tree, one a branch may be changing (a header, an import
+// path, a file a closure names), reads `onDisk()`, treeWithDisk(treeAt("HEAD")): the working tree's text, as
+// lint:changed runs it before the commit. Only a test of test-inputs' own rules on a fixed tree (logReach of an edit
+// made here) reads `head`, treeAt("HEAD").
 describe("the log check's reach (logReach, --log-reach)", () => {
   const head = treeAt("HEAD");
+  let disk: Tree | undefined;
+  const onDisk = () => (disk ??= treeWithDisk(head));
   const edited = (paths: readonly string[]): Tree => {
     const blobs = new Map(head.blobs);
     for (const p of paths) blobs.set(p, `edited-${p}`);
@@ -581,18 +590,18 @@ describe("the log check's reach (logReach, --log-reach)", () => {
   // loads, left out: an edit there reruns every test anyway).
   it("has every tests/ helper of the pending logs' check say so in its header", () => {
     // The working tree's text, so lint:changed passes a new helper's header before its commit.
-    const disk = treeWithDisk(head);
-    const graph = new ImportGraph(disk);
-    const helpers = new Set(logCheckTests(disk).flatMap((t) => [...graph.closure(t)]).filter((f) => f.startsWith("tests/") && !f.endsWith(".test.ts") && f !== "tests/setup-shared-data.ts"));
+    const tree = onDisk();
+    const graph = new ImportGraph(tree);
+    const helpers = new Set(logCheckTests(tree).flatMap((t) => [...graph.closure(t)]).filter((f) => f.startsWith("tests/") && !f.endsWith(".test.ts") && f !== "tests/setup-shared-data.ts"));
     expect(helpers.size).toBeGreaterThan(0);
-    const unmarked = [...helpers].filter((f) => !disk.text(f).slice(0, 400).includes("In the pending logs' check's closure"));
+    const unmarked = [...helpers].filter((f) => !tree.text(f).slice(0, 400).includes("In the pending logs' check's closure"));
     expect(unmarked, "start its header with lint:changed's words: \"In the pending logs' check's closure (test-inputs.ts logCheckKey): a change to this file's code, not a comment, makes snapshots:update replay the pending logs …\"").toEqual([]);
   });
 
   // Round 68 (the backlog-after-round-66 point 1): vitest.shared.ts imports the linking from worktree-links.ts, not
   // setup-worktree.ts, so a change to a script's help (scripts/usage.ts) reruns only the tests that import a script.
   it("reaches no script's help from the files every test loads", () => {
-    const graph = new ImportGraph(head);
+    const graph = new ImportGraph(onDisk());
     for (const f of ["vitest.shared.ts", "tests/setup-shared-data.ts"]) expect(graph.chain(f, "scripts/usage.ts"), `${f} reaches scripts/usage.ts`).toBeUndefined();
   });
 
@@ -600,13 +609,13 @@ describe("the log check's reach (logReach, --log-reach)", () => {
   // while their closure names no other snapshot file and lists no snapshots folder.
   it("names no other snapshot file in the pending logs' check, and lists no snapshots folder (LOG_CHECK_READS)", () => {
     // The key's own rule (test-inputs.ts snapshotReads, round 62): the files the closures name, or the folder whole.
-    const graph = new ImportGraph(head);
-    const reads = logCheckTests(head).map((t) => snapshotReads(graph, graph.closure(t)));
+    const graph = new ImportGraph(onDisk());
+    const reads = logCheckTests(onDisk()).map((t) => snapshotReads(graph, graph.closure(t)));
     expect(reads.filter((r) => r === "folder"), "a file of the pending logs' check lists a snapshots folder or builds a path there: premerge's narrow key (logCheckFileKeys) must read the folder whole").toEqual([]);
     const named = new Set(reads.flatMap((r) => (r === "folder" ? [] : r)));
     expect([...named].filter((s) => !(LOG_CHECK_READS as readonly string[]).includes(s)), "a file of the pending logs' check names another snapshot file: add it to test-inputs.ts LOG_CHECK_READS").toEqual([]);
     expect(named.size).toBeGreaterThan(0);
-    // The narrow key moves with a file it reads, not with examples.json.
+    // The narrow key moves with a file it reads, not with examples.json (test-inputs' own rule: the fixed tree).
     const keys = logCheckFileKeys(head);
     expect([...keys.values()].every((k) => k.startsWith("logcheck:"))).toBe(true);
     const moved = (p: string) => logCheckFileKeys(edited([p]));
