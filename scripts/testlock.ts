@@ -77,7 +77,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renam
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { printHelp } from "./usage.ts";
-import { LOCK_KINDS, type LockKind, OVERRUN_FACTOR, type Past, type Ticket, type TicketAnswers, describeTicket, estimateWait, expectedMs, historyReport, jobLabel, keyOf, mayGo, minutes, whatIfSideLane, overdueMs, overdueNote, overrunning, queueOrder, runSchedule, same, sideLaneHolders, startedAt, waitingFor } from "./lockqueue.ts";
+import { LOCK_KINDS, type LockKind, OVERRUN_FACTOR, type Past, type Ticket, type TicketAnswers, describeTicket, estimateWait, expectedMs, historyReport, jobLabel, keyOf, mayGo, minutes, whatIfSideLane, overdueMs, overdueNote, overrunning, pastOf, queueOrder, runSchedule, same, sideLaneHolders, startedAt, waitingFor } from "./lockqueue.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const HEARTBEAT_MS = 60_000;
@@ -580,7 +580,7 @@ class Waiter {
     rmSync(repointFile(this.file), { force: true });
     if (claimed === undefined) return;
     try {
-      const past: Past = { key: keyOf(this.mine), ms: Date.now() - claimed, waited: claimed - this.mine.arrival, at: claimed, worktree: this.mine.worktree, ahead: this.aheadAtArrival ?? [] };
+      const past = pastOf(this.mine, claimed, Date.now(), this.aheadAtArrival ?? []);
       appendFileSync(historyFile(this.lock), JSON.stringify(past) + "\n");
     } catch {
       // the history is only for estimates

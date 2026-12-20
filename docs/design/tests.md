@@ -743,7 +743,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   or a batch in order (snapshot conflicts taken from our side and
   regenerated once: `--snapshots`), then saves the related tests of the
   code both sides changed (source files of a package both touched, and
-  files both touched) to scratch/runs/merge-tests.json and prints the
+  files both touched) to scratch/merge/saved-tests.json and prints the
   lock's estimated wait and run; `npm run merge -- --tests` runs them
   (`npx vitest related --run`) under the lock as a job of its own, in
   background mode, ending `EFSIM-DONE merge-tests pass|fail|killed`

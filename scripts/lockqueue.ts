@@ -351,6 +351,19 @@ export interface Past {
   readonly worktree?: string;
   /** The job keys of the tickets it waited for when it arrived (waitingFor). */
   readonly ahead?: readonly string[];
+  /**
+   * What the queue knew of it when it was queued (round 73, the round-72-lock-queue report point 1: replayArrivals had
+   * to guess both): its estimate (Ticket.expected, ms; every line written since), whether that was declared
+   * (Ticket.declared: --expect), and its threads where declared (Ticket.workers, more than one).
+   */
+  readonly expected?: number;
+  readonly declared?: true;
+  readonly workers?: number;
+}
+
+/** A ticket's history line: its key, run, wait and what the queue knew of it when queued (Past). */
+export function pastOf(t: Ticket, claimed: number, now: number, ahead: readonly string[]): Past {
+  return { key: keyOf(t), ms: now - claimed, waited: claimed - t.arrival, at: claimed, worktree: t.worktree, ahead, ...(t.expected !== undefined ? { expected: Math.round(t.expected) } : {}), ...(t.declared ? { declared: true as const } : {}), ...(t.workers !== undefined && t.workers > 1 ? { workers: t.workers } : {}) };
 }
 export const keyOf = (t: Pick<Ticket, "kind" | "label" | "command">) => `${t.kind}:${t.label ?? jobLabel(t.command.split(" "))}`;
 
@@ -454,10 +467,11 @@ export interface ReplayedRun {
 /**
  * The history's runs played again through the queue's rules (queueOrder, mayGo; round 72, the round-71-player-model
  * report point 2: a lane rule's effect on the waits, measured before it is lived with): each timed run arrives when
- * it did (at − waited), as `kindOf` says, runs its recorded time, and is estimated as the queue would have (the median
- * of its key's last five runs in `history` before it, else its kind's default: the overrun rule and the quick short
- * jobs read it); a premerge, test suite or exclusive job claimed while a short job runs starts at that job's end. The
- * history keeps no threads, so every ticket is one thread. A run the queue never lets go is left out. It is no
+ * it did (at − waited), as `kindOf` says, runs its recorded time, and is estimated as the queue estimated it (Past.expected;
+ * a line before round 73 keeps none: the median of its key's last five runs in `history` before it, else its kind's
+ * default: the overrun rule and the quick short jobs read it); a premerge, test suite or exclusive job claimed while a
+ * short job runs starts at that job's end. A ticket takes its recorded threads (Past.workers; one where none is
+ * recorded, every line before round 73). A run the queue never lets go is left out. It is no
  * faithful copy of the waits (the tickets of older scripts, a run started outside the lock): played the same way on
  * both sides of a what-if, the difference is the rule's.
  */
@@ -470,8 +484,8 @@ export function replayArrivals(runs: readonly Past[], kindOf: (p: Past) => LockK
       const label = p.key.slice(p.key.indexOf(":") + 1);
       const arrival = (p.at as number) - (p.waited as number);
       const kind = kindOf(p);
-      const expected = median(history.filter((o) => o.key === p.key && o.at !== undefined && o.at < arrival).slice(-5).map((o) => o.ms)) || DEFAULT_MS[kind];
-      return { pid: i + 1, boot: "replay", kind, worktree: p.worktree ?? "?", command: label, label, arrival, expected, declared: true };
+      const expected = p.expected ?? (median(history.filter((o) => o.key === p.key && o.at !== undefined && o.at < arrival).slice(-5).map((o) => o.ms)) || DEFAULT_MS[kind]);
+      return { pid: i + 1, boot: "replay", kind, worktree: p.worktree ?? "?", command: label, label, arrival, expected, declared: true, ...(p.workers !== undefined && p.workers > 1 ? { workers: p.workers } : {}) };
     })
     .sort((a, b) => a.arrival - b.arrival || a.pid - b.pid);
   const out: ReplayedRun[] = [];
@@ -504,19 +518,26 @@ export function replayArrivals(runs: readonly Past[], kindOf: (p: Past) => LockK
 
 /**
  * A what-if over the lock's history (with-lock `--history [h] --what-if`; round 72): the last `hours`' runs played by
- * replayArrivals twice, as they were queued and with every plain or single job of a recorded run under SIDE_SINGLE_MS
- * a short job (singleLane's round-72 rule: a job of several threads under 10 min in the side lane; the history keeps no
- * threads, so the one-thread jobs a record would have sent there already count too). Per waiter kind as queued: the
- * runs, the waits' sum and median on each side.
+ * replayArrivals twice, as they were queued and with the plain or single jobs singleLane's round-72 rule sends to the
+ * side lane a short job (a job of several threads under 10 min). A run whose line keeps what the queue knew (Past.expected,
+ * round 73) moves when its threads (Past.workers above one) or its estimate (Past.declared: --expect) were declared and
+ * that estimate is under SIDE_SINGLE_MS; an older line keeps neither, so every plain or single run under SIDE_SINGLE_MS
+ * of run time moves, counted apart in the header. Per waiter kind as queued: the runs, the waits' sum and median on
+ * each side.
  */
 export function whatIfSideLane(history: readonly Past[], now = Date.now(), hours = 24): string[] {
   const since = now - hours * 3600_000;
   const recent = history.filter((p) => p.at !== undefined && p.waited !== undefined && (p.at as number) - (p.waited as number) >= since);
   const queued = (p: Past) => kindOfKey(p.key) as LockKind;
-  const moved = (p: Past) => (queued(p) === "job" || queued(p) === "single") && p.ms < SIDE_SINGLE_MS;
+  const guessed = (p: Past) => p.expected === undefined;
+  const moved = (p: Past) =>
+    (queued(p) === "job" || queued(p) === "single") && (guessed(p) ? p.ms < SIDE_SINGLE_MS : ((p.workers ?? 1) > 1 || p.declared === true) && (p.expected as number) < SIDE_SINGLE_MS);
   const before = replayArrivals(recent, queued, history);
   const after = replayArrivals(recent, (p) => (moved(p) ? "short" : queued(p)), history);
-  const out = [`what-if over the last ${hours} h (${recent.length} timed run(s)): the queue's rules played on the history's arrivals and run times, as queued → with every plain or single job under ${minutes(SIDE_SINGLE_MS)} (${recent.filter(moved).length} run(s)) a short job in the side lane`];
+  const byRunTime = recent.filter((p) => moved(p) && guessed(p)).length;
+  const out = [
+    `what-if over the last ${hours} h (${recent.length} timed run(s)): the queue's rules played on the history's arrivals and run times, as queued → with each plain or single job of declared threads or estimate under ${minutes(SIDE_SINGLE_MS)} (${recent.filter(moved).length} run(s)${byRunTime ? `, ${byRunTime} of them by run time: their lines, before round 73, keep no threads or estimate` : ""}) a short job in the side lane`,
+  ];
   const groups: [string, (p: Past) => boolean][] = [...LOCK_KINDS.map((k): [string, (p: Past) => boolean] => [k, (p) => queued(p) === k && !moved(p)]), ["moved to the side lane", moved]];
   out.push(`  ${"waiter".padEnd(22)}  runs  waits' sum (as queued → what-if)  median`);
   for (const [name, of] of groups) {

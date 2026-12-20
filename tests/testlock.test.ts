@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { claimPlace, claimSlot, keptPlaceLines, keptPlaces, limitAdvice, liveTickets, lockChain, PLACE_KEPT_MS, queueTotalLines, repointFile, repointTicket, statusLines, takeRepoint, ticketEndsIn } from "../scripts/testlock.ts";
-import { describeTicket, estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, mayGo, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SIDE_SINGLE_MS, sideLaneHolders, SINGLE_SLOTS, replayArrivals, singleLane, startedAt, waitingFor, waitOverlaps, weightOf, whatIfSideLane, type LockKind, type Ticket } from "../scripts/lockqueue.ts";
+import { describeTicket, estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, mayGo, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, pastOf, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SIDE_SINGLE_MS, sideLaneHolders, SINGLE_SLOTS, replayArrivals, singleLane, startedAt, waitingFor, waitOverlaps, weightOf, whatIfSideLane, type LockKind, type Ticket } from "../scripts/lockqueue.ts";
 import { coveringPeers } from "../scripts/measure-queue.ts";
 import { batchWarning, commandFiles, copyIntoCopy, type FileFacts, jsonPaths, parseOptions, plainJobHint, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
 
@@ -243,8 +243,30 @@ describe("a short job of several workers", () => {
     expect(waited(moved, "job:efsim rules")).toBe(19 * MIN);
     expect(waited(moved, "tests:snapshots")).toBe(17 * MIN);
     const lines = whatIfSideLane(runs, 40 * MIN, 1);
-    expect(lines[0]).toMatch(/1 run\(s\)\) a short job in the side lane/);
+    expect(lines[0]).toMatch(/\(1 run\(s\), 1 of them by run time: their lines, before round 73, keep no threads or estimate\) a short job in the side lane/);
     expect(lines.find((l) => l.includes("moved to the side lane"))).toMatch(/24 min → 19 min/);
+  });
+
+  // Round 73 (the round-72-lock-queue report point 1): the history keeps what the queue knew, so the replay estimates a
+  // run as it was estimated, and the what-if moves only the runs whose threads or estimate were declared.
+  it("keeps each run's estimate, declaration and threads, which the replay and the what-if read", () => {
+    const t = ticket(1, "short", 0, 2 * MIN, { expected: 5.4 * MIN + 0.4, declared: true, workers: 3, label: "efsim rules" });
+    expect(pastOf(t, 2 * MIN, 7 * MIN, ["job:x"])).toEqual({ key: "short:efsim rules", ms: 5 * MIN, waited: 2 * MIN, at: 2 * MIN, worktree: "w1", ahead: ["job:x"], expected: 5.4 * MIN, declared: true, workers: 3 });
+    expect(pastOf(ticket(2, "job", 0, 0, { expected: MIN }), 0, MIN, [])).toEqual({ key: "job:x", ms: MIN, waited: 0, at: 0, worktree: "w2", ahead: [], expected: MIN });
+    // A short job runs 0–10 min; A (estimated 8 min) arrives at 1 min, B (5 min, run 1 min) at 2: by arrival, A first.
+    const c = { key: "short:c", ms: 10 * MIN, waited: 0, at: 0, worktree: "c", expected: 10 * MIN };
+    const a = { key: "short:a", ms: 5 * MIN, waited: 9 * MIN, at: 10 * MIN, worktree: "a", expected: 8 * MIN };
+    const b = { key: "short:b", ms: MIN, waited: 13 * MIN, at: 15 * MIN, worktree: "b", expected: 5 * MIN };
+    const waits = (rs: ReturnType<typeof replayArrivals>) => Object.fromEntries(rs.map((r) => [r.past.key, r.waited / MIN]));
+    const kind = (p: { key: string }) => p.key.split(":")[0] as LockKind;
+    expect(waits(replayArrivals([c, a, b], kind))).toEqual({ "short:c": 0, "short:a": 9, "short:b": 13 });
+    // Without B's recorded estimate, its kind's default (2 min) makes it a quick short job, ahead of A.
+    const { expected: _, ...guessedB } = b;
+    expect(waits(replayArrivals([c, a, guessedB], kind))).toEqual({ "short:c": 0, "short:a": 10, "short:b": 8 });
+    // The what-if: a 2-min plain job of declared threads moves; one of one thread, or estimated past 10 min, stays.
+    const job = (name: string, more: object) => ({ key: `job:${name}`, ms: 2 * MIN, waited: MIN, at: 2 * MIN, worktree: name, ...more });
+    const lines = whatIfSideLane([job("three", { expected: 2 * MIN, workers: 3 }), job("one", { expected: 2 * MIN }), job("long", { expected: SIDE_SINGLE_MS + MIN, declared: true })], 10 * MIN, 1);
+    expect(lines[0]).toMatch(/\(1 run\(s\)\) a short job in the side lane/);
   });
 });
 

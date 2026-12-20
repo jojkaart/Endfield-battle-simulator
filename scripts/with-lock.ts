@@ -93,7 +93,11 @@
 //                                                  arrivals (lockqueue.ts replayArrivals): each waiter kind's waits
 //                                                  as queued → with every plain or single job under 10 min a short
 //                                                  job (72 h at round 72: those 12 runs 460 → 90 min, premerges
-//                                                  488 → 454, test suites 433 → 427, short jobs 95 → 170)
+//                                                  488 → 454, test suites 433 → 427, short jobs 95 → 170). Since round
+//                                                  73 a history line keeps the ticket's estimate, --expect and
+//                                                  --workers (lockqueue.ts Past): the replay estimates such a run as
+//                                                  queued, and the what-if moves it only for declared threads or
+//                                                  --expect under 10 min (older lines by run time, counted apart)
 // Exit code: the command's.
 
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";

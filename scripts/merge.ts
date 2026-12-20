@@ -19,7 +19,7 @@
 // related to the code both sides changed are due (`npx vitest related --run`, under the test lock): the source files
 // either side changed inside a package (packages/<name>/) both sides changed, and any file both changed. They are a
 // job of their own (round 25: run in the foreground behind the lock's queue, a merge outran the Bash tool's 30-min
-// background limit and was killed with nothing tested): the merge saves the list (scratch/runs/merge-tests.json),
+// background limit and was killed with nothing tested): the merge saves the list (scratch/merge/saved-tests.json),
 // prints the queue's estimated wait and run, and `npm run merge -- --tests` runs them, in the Bash tool's background
 // mode with the 2 h limit, ending with `EFSIM-DONE merge-tests pass|fail|killed`. --no-test only prints the command.
 //
@@ -47,8 +47,28 @@ import { doneJob } from "./done-line.ts";
 import { queueEstimate, runLockedAsync } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
-/** Where a merge saves the related tests' files for `--tests`. */
-export const SAVED_TESTS = "scratch/runs/merge-tests.json";
+/**
+ * Where a merge saves the related tests' files for `--tests`: never under scratch/runs/, whose files are the jobs' run
+ * records (runstate.ts runRecordFile; round 73, the backlog-after-round-72 point 1: as scratch/runs/merge-tests.json it
+ * was the merge-tests job's own record, which overwrote it, and `--tests` crashed on the record's missing `head`).
+ */
+export const SAVED_TESTS = "scratch/merge/saved-tests.json";
+
+/** A saved list's text read back for `--tests`: its `head` and `files`, or an error naming what the file held instead. */
+export function readSavedTests(text: string, file = SAVED_TESTS): { readonly head: string; readonly files: readonly string[] } {
+  let s: unknown;
+  try {
+    s = JSON.parse(text);
+  } catch {
+    throw new Error(`merge --tests: ${file} is no JSON: name the files, or merge again`);
+  }
+  const o = (s ?? {}) as { head?: unknown; files?: unknown };
+  if (typeof o.head !== "string" || !Array.isArray(o.files) || !o.files.every((f) => typeof f === "string")) {
+    const keys = s && typeof s === "object" ? Object.keys(s).join(", ") || "none" : typeof s;
+    throw new Error(`merge --tests: ${file} holds no saved list (a \`head\` string and a \`files\` list; its fields: ${keys}): name the files, or merge again`);
+  }
+  return { head: o.head, files: o.files as string[] };
+}
 
 const JOURNAL = ["docs/journal.md", "docs/journal/README.md"];
 const isSnapshot = (f: string) => /^tests\/snapshots\/[^/]+\.json$/.test(f) || f === "docs/accuracy.md";
@@ -269,7 +289,7 @@ function relatedTests(root: string, files: readonly string[], save: boolean, log
     log("merge: --no-test: run that before pushing");
     return;
   }
-  mkdirSync(join(root, "scratch/runs"), { recursive: true });
+  mkdirSync(dirname(join(root, SAVED_TESTS)), { recursive: true });
   const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
   writeFileSync(join(root, SAVED_TESTS), JSON.stringify({ head, files: present }, null, 1) + "\n");
   const est = queueEstimate("tests", "vitest related");
@@ -283,7 +303,7 @@ async function runSavedTests(root: string, named: readonly string[]): Promise<nu
   if (!files.length) {
     const saved = join(root, SAVED_TESTS);
     if (!existsSync(saved)) throw new Error(`merge --tests: nothing saved (${SAVED_TESTS}): name the files, or merge first`);
-    const s = JSON.parse(readFileSync(saved, "utf8")) as { head: string; files: string[] };
+    const s = readSavedTests(readFileSync(saved, "utf8"));
     const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
     if (s.head !== head) process.stdout.write(`merge --tests: saved at ${s.head.slice(0, 9)}, HEAD is ${head.slice(0, 9)} now: testing the tree as it is\n`);
     files = s.files.filter((f) => existsSync(join(root, f)));

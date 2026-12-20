@@ -52,6 +52,7 @@ import { ensurePins, gitlinkPins, SUBMODULES } from "./fetch-data.ts";
 import { setsPatchFile } from "./set-constants.ts";
 import { setupWorktree } from "./worktree-links.ts";
 import { printHelp } from "./usage.ts";
+import { runRecordFile } from "./runstate.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -240,7 +241,7 @@ export function snapshotLines(commit: string, taken: string, paths: number, snap
 /** This worktree's snapshots run when one is in flight (scratch/runs/snapshots.json unfinished, its process alive this boot): its start and pid. */
 function snapshotsInFlight(root: string): string | null {
   try {
-    const s = JSON.parse(readFileSync(join(root, "scratch", "runs", "snapshots.json"), "utf8")) as { started?: string; finished?: string; pid?: number; boot?: string };
+    const s = JSON.parse(readFileSync(runRecordFile("snapshots", root), "utf8")) as { started?: string; finished?: string; pid?: number; boot?: string };
     if (s.finished !== undefined || typeof s.pid !== "number") return null;
     const boot = existsSync("/proc/sys/kernel/random/boot_id") ? readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim() : "";
     if (s.boot && boot && s.boot !== boot) return null;

@@ -3,10 +3,11 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { classify, mergeBranch, proposalFiles, proposalLines, setWorkerBlobs, sharedCode, shownPaths, WORKER_FORMAT, workerBlobConflict, workerBlobLine } from "../scripts/merge.ts";
+import { classify, mergeBranch, proposalFiles, proposalLines, readSavedTests, SAVED_TESTS, setWorkerBlobs, sharedCode, shownPaths, WORKER_FORMAT, workerBlobConflict, workerBlobLine } from "../scripts/merge.ts";
 import { WORKER_FILES } from "../scripts/measure-format.ts";
+import { runRecordFile } from "../scripts/runstate.ts";
 import { copyScriptClosure } from "./helpers/script-copy.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "efsim-merge-"));
@@ -125,6 +126,23 @@ describe("the code both sides of a merge changed (scripts/merge.ts sharedCode)",
     const theirs = ["packages/logs/src/query.ts", "packages/data/kits/k.json", "scripts/a.ts", "docs/x.md"];
     expect(sharedCode(ours, theirs)).toEqual(["packages/logs/src/buffreplay.ts", "packages/logs/src/query.ts", "scripts/a.ts"]);
     expect(sharedCode(["packages/engine/src/x.ts"], ["packages/logs/src/y.ts"])).toEqual([]);
+  });
+});
+
+// Round 73 (the backlog-after-round-72 point 1): the saved list was the merge-tests job's own run record, which
+// overwrote it, and `--tests` crashed reading `head` of the record.
+describe("the related tests a merge saves (scripts/merge.ts SAVED_TESTS, readSavedTests)", () => {
+  it("lives outside scratch/runs/, the run records' folder", () => {
+    expect(SAVED_TESTS.startsWith("scratch/runs/")).toBe(false);
+    expect(resolve(import.meta.dirname, "..", SAVED_TESTS)).not.toBe(runRecordFile("merge-tests"));
+  });
+
+  it("reads a saved list back, and refuses a file without its head and files, naming its fields", () => {
+    expect(readSavedTests(JSON.stringify({ head: "abc", files: ["scripts/a.ts"] }))).toEqual({ head: "abc", files: ["scripts/a.ts"] });
+    const record = JSON.stringify({ job: "merge-tests", started: "2026-12-19T10:00:00Z", code: "fbc28f03", pid: 1, boot: "", finished: "x", result: "pass" });
+    expect(() => readSavedTests(record)).toThrow(/holds no saved list .*its fields: job, started, code, pid, boot, finished, result/);
+    expect(() => readSavedTests(JSON.stringify({ head: "abc", files: [1] }))).toThrow(/holds no saved list/);
+    expect(() => readSavedTests("{")).toThrow(/is no JSON/);
   });
 });
 

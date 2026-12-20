@@ -84,7 +84,11 @@ import { ownKeptPlaces } from "./testlock.ts";
 import { headerUsage, printSubcommandHelp, wantsHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-export const RUNS_DIR = join(ROOT, "scratch", "runs");
+/**
+ * The run records' folder: scratch/runs/, or EFSIM_RUNS_DIR's (a test that spawns a job's script, so its record never
+ * overwrites the worktree's own: round 73, the round-72-lock-queue report point 3's spawn of snapshots.ts).
+ */
+export const RUNS_DIR = process.env.EFSIM_RUNS_DIR || join(ROOT, "scratch", "runs");
 
 export interface RunState {
   readonly job: string;
@@ -134,7 +138,14 @@ export function codeId(): string {
   return diff ? `${head}+${createHash("sha1").update(diff).digest("hex").slice(0, 8)}` : head;
 }
 
-const fileOf = (job: string) => join(RUNS_DIR, `${job.replace(/[^\w.-]/g, "_")}.json`);
+/**
+ * A job's run record, `<root>/scratch/runs/<job>.json`: the one path under scratch/runs/ a script writes or reads, so
+ * nothing else shares it (round 73, the backlog-after-round-72 point 1: merge.ts's saved test list was
+ * scratch/runs/merge-tests.json, the merge-tests job's own record, which overwrote it; tests/runstate.test.ts keeps
+ * every other script's code off scratch/runs/).
+ */
+export const runRecordFile = (job: string, root = ROOT) => join(root === ROOT ? RUNS_DIR : join(root, "scratch", "runs"), `${job.replace(/[^\w.-]/g, "_")}.json`);
+const fileOf = (job: string) => runRecordFile(job);
 
 export function startRun(job: string, note?: string, pid = process.pid): RunState {
   mkdirSync(RUNS_DIR, { recursive: true });
