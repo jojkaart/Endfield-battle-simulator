@@ -25,7 +25,7 @@ import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
 import type { CastChoice, LoggedCast } from "./logcasts.ts";
 import { fixtureData } from "./fixturedata.ts";
-import { fixtureRevivals, fixtureStageSp, fixtureStartEnergy, stageBreakPhaseStarts, stageDamageFactors } from "./stage.ts";
+import { fixtureRevivals, fixtureStageSp, fixtureStartEnergy, kitStaggerBetween, loggedInterrupts, stageBreakPhaseStarts, stageDamageFactors } from "./stage.ts";
 import { loggedEnemyHp, withCastBeforeLog } from "./replayrun.ts";
 import { enemyAwaySpans, engineCheck, killGaps, KILL_EDGE_MS, landingCheckValue, openingAway } from "./enginecheck.ts";
 import { frameOf } from "./castassembly.ts";
@@ -641,7 +641,13 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   // `keepInputs`: each landing keeps its damage inputs (TimelineScenario.keepInputs), for a census that computes a
   // landing again with another side's modifiers (scripts/probes/unaided/modifier-census.ts; round 69 D).
   // `watch`: the simulation records its window events (TimelineScenario.recordWindows), the watched openings read from them.
-  const scenario: TimelineScenario = { ...unaidedScenario(data, fx, firstBasic?.cast.operator, opts.assume), ...(clockHolds.length ? { clockHolds } : {}), ...(opts.watchTriggers?.length ? { watchTriggers: opts.watchTriggers } : {}), ...(opts.keepInputs ? { keepInputs: true } : {}), ...(opts.watch !== undefined ? { recordWindows: true as const } : {}) };
+  // The enemy's interrupted weaknesses the log's bar shows (stage.ts loggedInterrupts, read against the log check's
+  // landings' kit Stagger; round 74: Hard 11's four a fight, 600 of its 980 bar), each an enemy action `interrupt` the
+  // frame before the logged bar that first shows it, at the log's frame (logTimed): its AI's skill and the team's
+  // interrupting hit are in neither the data nor the log.
+  const base = unaidedScenario(data, fx, firstBasic?.cast.operator, opts.assume);
+  const interrupts = loggedInterrupts(data, fx, kitStaggerBetween(data, replay.replay.hits)).flatMap((x) => Array.from({ length: x.count }, () => ({ kind: "interrupt" as const, at: [Math.max(0, frameOf(x.t) - 1)], poise: x.poise, logTimed: true as const })));
+  const scenario: TimelineScenario = { ...base, ...(interrupts.length ? { enemyActions: [...(base.enemyActions ?? []), ...interrupts] } : {}), ...(clockHolds.length ? { clockHolds } : {}), ...(opts.watchTriggers?.length ? { watchTriggers: opts.watchTriggers } : {}), ...(opts.keepInputs ? { keepInputs: true } : {}), ...(opts.watch !== undefined ? { recordWindows: true as const } : {}) };
   const ctx = createContext(data, scenario);
   const heldFrames = { pause: 0, hidden: 0 };
   for (const h of holds) heldFrames[h.kind] += h.frames;
