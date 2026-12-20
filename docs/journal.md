@@ -4,9 +4,48 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 391 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 392 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-20: Friction round 73 A: test timeouts, the tree a test reads, test-times labels, lint:changed --paths
+
+Goal: agent A of friction round 73 (base fbc28f03): the round-72-lint-guard
+report points 1–3 and the round-72-rules-tools report point 1. A tooling
+round: no log, unaided number or example total should move.
+
+- **A test's own timeout** (lint-guard point 1): vitest's per-test argument
+  wins over `--testTimeout`, so the timeout re-runs timed such a test out
+  again. tests/helpers/timeout.ts `testTimeout(ms)` takes the longer of `ms`
+  and EFSIM_TEST_TIMEOUT; premerge's, smoke's and lint:changed's re-runs and
+  the progress reporter's printed re-run command take scripts/vitest-progress.ts
+  RERUN_ARGS (a 300 s test and hook timeout: a hook's was still 10 s) and
+  RERUN_ENV. The 21 explicit timeouts in 13 test files go through it (B's
+  tests/testlock-hold.test.ts and C's tests/rules-cli.test.ts in commits of
+  their own), and tests/test-timeout.test.ts (`// scans: tests/`) holds every
+  test, describe and hook to it. An env variable, not the configs: the
+  vitest configs are in every test's closure (test-inputs.ts ALWAYS), so an
+  edit there would reach the pending logs' check. Checked end to end: a test
+  of 1.5 s at testTimeout(1000) failed and passed on vitestWithRerun's re-run.
+- **The tree a test reads** (point 2): tests/test-inputs.test.ts "the log
+  check's reach" says which tree a test reads; its tests of the real tree's
+  properties read `onDisk()` (treeWithDisk, once), the rule tests on a fixed
+  tree keep `head`; docs/design/tests.md "A test of the real tree".
+- **test-times labels** (point 3): test-times.ts premergeRecords: before
+  LABELS_CLEAN_SINCE (main's merge of round 72, 2026-12-19 20:45 UTC) a
+  `premerge` record counts only as a whole run (90% of the suite's largest
+  file count): the records file holds snapshots.ts's 3- and 4-file pairs
+  labelled premerge up to that day. Premerge's own narrowed runs of that time
+  go with them; since, every premerge record counts.
+- **lint:changed --paths** (rules-tools point 1): the checks of those changed
+  files alone, a pass added to the last pass record (scopedRecord), and the
+  guard's refusal names it. Checked: beside an untracked test file with a
+  type error, a scoped run over four files passed and kept the record's
+  other entries. The report's second idea (per-step results naming the files
+  behind a failing test) isn't built: --paths covers the case with less.
+
+For the lead: docs/for-the-lead/round-73-a-lint-guard.md (two CLAUDE.md
+lines: the re-runs' timeout and `--paths`).
 
 ## 2026-12-19: Friction round 72: the paperwork
 
@@ -401,58 +440,3 @@ Problems: the first otherFits replay test on 4bfc took 48 s; it moved to
 c6d8 in a file of its own (tests/unaided-other-fits.test.ts). Under
 load lint:changed failed one run of named tests that each passed alone;
 point 4's commit took `--no-verify` after they passed separately.
-
-## 2026-12-19: Round 71 D: the rules searches, the example checks and team-ab
-
-Goal: the six points of docs/friction/2026-12-19-si-mimino-rossi-endmin-team.md
-(friction round 71, agent D), behaviour-preserving: no example list or
-number changes.
-
-Done, one commit a point:
-
-- Point 1: the searches apply the example checks (engine policydiag.ts
-  checkRuleRun). The guided search refuses a candidate failing them on
-  more screening runs than the current list, and tries each rule whose
-  presses cut their operator's own ultimate state with a `since` guard
-  (`guardEdits`); `--out` is written only when the final list fails
-  `exampleChecks` (the test's runs) and the verify runs' checks no more
-  often than the input list. `efsim rules` and the table print the
-  verdict; team-ab's comparison leaves that line out. Finding: the
-  Estella example list fails the checks on 3 of 6 runs at 300 s
-  (Akekuri's combo, rule 10, cutting her own squad_atk and zone_hold);
-  it passes at the test's 120 s. A 15 s guard fixes it for −0.3%
-  (docs/design/rules.md "Checks on a run"); the list is left as it is.
-  The Rossi cut the report saw doesn't reproduce with the current list.
-- Point 2: rules.ts `exampleTeams` is the one list (team-ab, its
-  SHORT_SEED_TEAMS, tests/policy-checks and policy-stepping), and
-  tests/team-order and examples carry a `// scans: examples/` header;
-  docs/design/rules.md "Adding an example team" is the checklist.
-- Point 4: `rules --json` has each seed's whole-fight total and damage
-  by operator and skill kind (engine PolicyRun.byKind, tallied after the
-  run, no driver change), `--by-kind` prints it; engine `rulesScenario`
-  is the fight and crit mode `efsim rules` plays, named in the scratch
-  template.
-- Point 5: `--controlled-variant <op>` and `--build-variant
-  <op>.<path>=<value>` (checked against the build schema) derive a
-  variant of both starts without a file.
-- Point 3: `--guided` scores a list on every variant's starts, and with
-  several start lists searches from each and pairs the final lists on
-  seeds from 3001 (`compareGuided`). Measured on the five example teams
-  (rules.md "The objective across starts"): ×2.1–2.4 runs for one
-  variant, ×1.56 time over the five; the Estella plain search gained on
-  the given start and lost 2.1% with Akekuri controlled, which the
-  variant search avoided; Typhoeus-Perlica's variant search kept an
-  edit (+1.53% ± 0.35 over four starts) the plain one didn't find. Kept
-  as options; the default search is unchanged.
-- Point 6: the bias probe's `--operator Endministrator` is both ids;
-  an unknown name is a one-line error.
-
-Decisions: the example checks gate `--out` relative to the input list
-(no worse), not absolutely, since an example list may already fail at
-300 s (Estella); the guard is tried as an edit and judged like any
-other, so it never weakens the bar. CLAUDE.md lines are proposed in
-docs/for-the-lead/round-71-rules-searches.md.
-
-Problems: a policy-stepping test timed out (60 s) in lint:changed while
-the point-3 measurement held three cores; points 3 and 6 were
-committed with --no-verify after their own tests passed.
