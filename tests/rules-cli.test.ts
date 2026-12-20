@@ -102,7 +102,7 @@ describe("efsim rules --json", () => {
     const kinds = await rulesCommand(data, owner, l, "owner", { ...o, byKind: true });
     expect(kinds).toMatch(/^By operator and skill kind \(the whole 20 s fight's damage, mean over 2 seeds ± its standard error; a hit no cast made under what made it: [^)]*\):\n/m);
     expect(kinds).toMatch(/^Si +combo +[\d,]+ +[\d,]+ +\d+\.\d%$/m);
-    // Round 74 (the owner: "how much is this operator contributing to the total damage?"): the contribution report,
+    // Round 75 (the owner: "how much is this operator contributing to the total damage?"): the contribution report,
     // asked for, its operators' credits summing to the team's damage.
     expect(r.contribution).toBeUndefined();
     const cr = JSON.parse(await rulesCommand(data, owner, l, "owner", { ...o, json: true, contribution: true })) as RulesRecord;

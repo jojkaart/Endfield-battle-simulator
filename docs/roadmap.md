@@ -178,7 +178,7 @@ only where it hides such a mechanism.
 - **Gear:** `efsim gear-loop` under a player profile (round 71); next
   `rules --guided --player`, the owner's own profile file as they learn,
   dodging and a moving enemy (cues that cost a look, Initial Stroke).
-- **Contribution:** `efsim rules --contribution` (round 74) credits
+- **Contribution:** `efsim rules --contribution` (round 75) credits
   buffs, debuffs, statuses and Stagger; next a resources counterfactual
   (each operator's SP and energy to the others removed) and Si's
   recorded burst passing on its recorded hits' credit.

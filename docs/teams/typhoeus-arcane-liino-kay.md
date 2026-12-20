@@ -290,7 +290,7 @@ and rule 4 time the ultimates to the Staggers whatever the start bar.
 Kay's own share: 17.4% with the old list (seed 1001), 17.9% with the
 new.
 
-## Who contributes what (round 74)
+## Who contributes what (round 75)
 
 `efsim rules examples/typhoeus-arcane-liino-kay.scenario.json
 examples/typhoeus-arcane-liino-kay.rules.json --contribution`
@@ -299,7 +299,7 @@ whole 300 s fight: 95,074 DPS): each landing's damage split among the
 operators who made it, its hitter's base and every buff, debuff, status
 and Stagger by its owner; the credits sum to the team's total (the rules
 of credit: docs/design/rules.md
-["The contribution report"](../design/rules.md#the-contribution-report-round-74)).
+["The contribution report"](../design/rules.md#the-contribution-report-round-75)).
 
 | Operator | Own damage | Credited | of it on teammates' hits |
 |---|---|---|---|

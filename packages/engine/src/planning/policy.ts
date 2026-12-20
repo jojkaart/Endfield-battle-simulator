@@ -498,7 +498,7 @@ export interface PolicyRun {
   /**
    * Damage of every hit landed within the fight per operator and skill kind (round 71, the si-mimino-rossi-endmin-team
    * report point 4: "how much is her basic attack?" took a scratch replay): the kind of the cast a hit belongs to
-   * (basic, battle, combo, ultimate, finisher, dive), and for a hit no cast made what made it (round 74, the owner:
+   * (basic, battle, combo, ultimate, finisher, dive), and for a hit no cast made what made it (round 75, the owner:
    * "triggered hits are all related to a skill"): the kit trigger's skill kind, talent, weapon or gear set, or the
    * status whose damage it is (contribution.ts hitSource; sourceLabel its words). Sums to perOperator.
    */

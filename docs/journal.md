@@ -8,7 +8,7 @@ entry first; this page shows the last 10. All 400 entries: [journal/README.md](j
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
-## 2026-12-20: Round 74: the contribution report
+## 2026-12-20: Round 75: the contribution report
 
 **Goal.** The owner, reading `efsim rules --by-kind` for the Si team
 (Rossi 53% of the damage): "how much is this operator contributing to

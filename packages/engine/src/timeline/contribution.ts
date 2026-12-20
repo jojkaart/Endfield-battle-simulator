@@ -93,7 +93,7 @@ function sourceMap(ctx: TimelineContext, operator: string): Map<string, string> 
  * ultimate, finisher, dive), else the kit trigger behind it (a kit skill's kind where the trigger names one of the
  * operator's skills, `talent:<id>`, `weapon:<id>`, `gear:<set id>`), a status's damage (`status:<burst | combustion |
  * electrification | solidification | corrosion | lift | knockdown | crush | breach | shatter>`), else `other:<skillId>`.
- * PolicyRun.byKind's rows (round 74: its `triggered` row was all of these).
+ * PolicyRun.byKind's rows (round 75: its `triggered` row was all of these).
  */
 export function hitSource(ctx: TimelineContext, st: TimelineState, h: Pick<LandedHit, "cast" | "operator" | "skillId" | "hitId">): string {
   const c = h.cast === undefined ? undefined : st.casts[h.cast];

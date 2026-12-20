@@ -524,7 +524,7 @@ export interface RulesRecord {
   readonly learnability: Learnability;
   /** checkRuleRun on each seed's run (round 71, the si-mimino-rossi-endmin-team report point 1). */
   readonly checks: ChecksRecord | null;
-  /** With --contribution: the contribution report over the seeds (round 74). */
+  /** With --contribution: the contribution report over the seeds (round 75). */
   readonly contribution?: ContributionRecord;
 }
 

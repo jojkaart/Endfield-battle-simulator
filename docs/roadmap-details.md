@@ -39,7 +39,7 @@ Details: [open-problems.md](open-problems.md) "Resources".
 
 ## Rule-based rotations
 
-**The contribution report (round 74, docs/design/rules.md "The
+**The contribution report (round 75, docs/design/rules.md "The
 contribution report"):** each landing split among the operators who
 made it; what no hit's modifiers carry is next. A counterfactual per
 operator: the team's rule run on the same seeds with that operator's SP

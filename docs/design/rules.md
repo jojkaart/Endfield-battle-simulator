@@ -598,7 +598,7 @@ crits and gave 14.5M where `efsim rules` said 20.3M) the record also
 has each seed's whole-fight damage (`totals`) and the damage per
 operator and skill kind (`byKind`, `kindRows`: mean over the seeds ±
 its standard error and share; a hit's kind is its cast's, and for a hit
-no cast made what made it, round 74: below; engine `PolicyRun.byKind`),
+no cast made what made it, round 75: below; engine `PolicyRun.byKind`),
 which `--by-kind` prints as a table. A script that plays a list itself starts from engine
 `rulesScenario(data, scenario, seconds)`: `rulesFight` with `efsim
 rules`' crit mode (`distributionCritMode`: the crits a trigger reads
@@ -625,7 +625,7 @@ one. The opener-and-loop searches (`--loop --sync`) take hours per team
 loops for the owner's team (INT build, other team order) aren't
 comparable.
 
-### The contribution report (round 74)
+### The contribution report (round 75)
 
 The owner (2026-12-20), reading `--by-kind` for the Si team (Rossi 53%
 of the damage): "The key question I'm asking when looking at these
@@ -652,7 +652,7 @@ each hitter's to its own landings'.
 **The rules of credit.**
 
 1. *What made a landing* (contribution.ts `hitSource`, which `byKind`
-   files under too: until round 74 every hit no cast made was one
+   files under too: until round 75 every hit no cast made was one
    `triggered` row, the owner's first point: "Triggered hits are all
    related to a skill of some sort"). A cast's landing: its skill kind.
    A kit trigger's landing, by its skillId (events.ts triggerSkillId):
@@ -718,8 +718,8 @@ grants to the others removed (a scenario knob read where resources.ts
 gainSp and gainEnergy credit an obtainer from a source operator), the
 paired change reported apart from the split and labelled as such: it
 changes the rotation, so it doesn't add up with the split. The team
-pages quote the report: [the Si team's](../teams/si-mimino-rossi-endmin.md#who-contributes-what-round-74),
-[the Typhoeus, Arcane, Liino, Kay team's](../teams/typhoeus-arcane-liino-kay.md#who-contributes-what-round-74).
+pages quote the report: [the Si team's](../teams/si-mimino-rossi-endmin.md#who-contributes-what-round-75),
+[the Typhoeus, Arcane, Liino, Kay team's](../teams/typhoeus-arcane-liino-kay.md#who-contributes-what-round-75).
 
 ### Adding an example team (round 71)
 

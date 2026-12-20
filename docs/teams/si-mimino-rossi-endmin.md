@@ -234,7 +234,7 @@ is the examples' player, 0.3 s ± 50% for every cue):
 The casual player's team plays 21% below the precise one's on the same
 gear and list.
 
-## Who contributes what (round 74)
+## Who contributes what (round 75)
 
 `efsim rules <scenario> examples/si-mimino-rossi-endmin.rules.json
 --contribution` (2026-12-20, 32 seeds from 1001, the default player,
@@ -242,7 +242,7 @@ Si controlled, full energy, the whole 300 s fight): each landing's
 damage split among the operators who made it, its hitter's base and
 every buff, debuff, status and Stagger by its owner; the credits sum to
 the team's total (the rules of credit: docs/design/rules.md
-["The contribution report"](../design/rules.md#the-contribution-report-round-74)).
+["The contribution report"](../design/rules.md#the-contribution-report-round-75)).
 "Own" is the damage of the operator's own landings, "credited" what it
 is responsible for. On the owner's gear (the gear loop's set above; the
 owner's scenario, outside the repository: 69,316 sustained DPS):
@@ -281,7 +281,7 @@ teammate's hit opens (docs/design/rules.md "Not credited", a
 counterfactual still to build). The same run's `--by-kind` (owner's
 gear) files a hit no cast made under what made it: Rossi's 4.1%
 "status lift", her 0.6% Combustion ticks, Mimino's 0.2% Lift, where
-until round 74 such hits were one "triggered" row per operator.
+until round 75 such hits were one "triggered" row per operator.
 
 ## Caveats
 

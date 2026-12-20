@@ -1,4 +1,4 @@
-## 2026-12-20: Round 74: the contribution report
+## 2026-12-20: Round 75: the contribution report
 
 **Goal.** The owner, reading `efsim rules --by-kind` for the Si team
 (Rossi 53% of the damage): "how much is this operator contributing to
