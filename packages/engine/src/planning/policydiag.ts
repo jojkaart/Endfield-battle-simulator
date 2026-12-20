@@ -519,7 +519,7 @@ export function checkRuleRun(data: GameData, scenario: Omit<TimelineScenario, "r
 export const checksPass = (c: RuleRunChecks): boolean => c.wrongSkill.length === 0 && c.cutsOwnUltimate.length === 0 && c.replays;
 
 /**
- * The example checks' fight (tests/policy-checks.test.ts), in seconds: the lists' own (rulesScenario's 300 s), since
+ * The example checks' fight (exampleChecks), in seconds: the lists' own (rulesScenario's 300 s), since
  * round 72 (the round-71-rules-searches report point 1: at 120 s the test passed the Estella list, whose Akekuri combo
  * cut her own ultimate's squad_atk only after two minutes, in the fight every number is quoted for).
  */
@@ -541,8 +541,10 @@ export interface ExampleCheckRun {
 }
 
 /**
- * The checks every example list passes (tests/policy-checks.test.ts reads them here, round 71, the
- * si-mimino-rossi-endmin-team report point 1: a guided search confirmed a list the test then refused): checkRuleRun on
+ * The checks every example list passes (docs/design/rules.md "Checks on a run" names the test that holds the lists to
+ * them; the CLI's lines and these comments name this function, never that file: round 73, the round-72-rules-tools
+ * report point 2; round 71, the si-mimino-rossi-endmin-team report point 1: a guided search confirmed a list the test
+ * then refused): checkRuleRun on
  * EXAMPLE_CHECK_RUNS, each the fight `efsim rules` plays (rulesScenario: EXAMPLE_CHECK_SECONDS, its crit mode, the
  * seed's crits). `second`: the second start (the zero-energy companion); without one its run plays the given start.
  */

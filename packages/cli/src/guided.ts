@@ -13,11 +13,11 @@
 // old objective (the given start only, the second a veto) is `objective: "first"`.
 //
 // The example checks (round 71, the si-mimino-rossi-endmin-team report point 1: a confirmed list cut Rossi's own
-// ultimate buff, which tests/policy-checks.test.ts refused only after every number had been measured on it): a
+// ultimate buff, which the example checks refused only after every number had been measured on it): a
 // candidate is kept only when its runs on the screening seeds fail checkRuleRun (engine policydiag.ts) no more often
 // than the current list's; one that fails more is tried with a guard on each rule whose presses cut their operator's
 // own ultimate state (guardEdits: the rule read only so many seconds after that ultimate), judged as an edit. --out
-// is written only when the list it writes fails exampleChecks (the test's runs) no more than the input list, and the
+// is written only when the list it writes fails exampleChecks (every example list's runs) no more than the input list, and the
 // verify seeds' checks no more often.
 //
 // Scenario variants (round 71, the si-mimino-rossi-endmin-team report point 3: a team whose controlled operator is
@@ -48,6 +48,7 @@ import {
   checkProblems,
   checksPass,
   exampleChecks,
+  EXAMPLE_CHECK_SECONDS,
   guardEdits,
   type PolicyCue,
   type RuleRunChecks,
@@ -731,8 +732,8 @@ export function checksLines(c: NonNullable<GuidedResult["checks"]>): string[] {
   const part = (what: string, x: { runs: number; input: number; final: number; problems: readonly CheckProblem[] }) =>
     `  ${what}: the list --out writes fails ${x.final} of ${x.runs} runs, the input list ${x.input}${x.problems.length ? `: ${x.problems.map((p) => `${p.text} (${p.runs} run${p.runs === 1 ? "" : "s"})`).join("; ")}` : ""}`;
   return [
-    `Example checks (engine policydiag.ts checkRuleRun, which tests/policy-checks.test.ts holds every example list to): ${c.pass ? "the list --out writes fails them no more often than the input list" : "the list --out writes fails them more often than the input list, so --out is not written (the list goes beside it, <out>.unconfirmed)"}.`,
-    part("the test's runs (exampleChecks: 120 s, seeds 1 and 2 on the given start, 3 on the second)", c.example),
+    `Example checks (engine policydiag.ts checkRuleRun, which every example list passes on exampleChecks' runs): ${c.pass ? "the list --out writes fails them no more often than the input list" : "the list --out writes fails them more often than the input list, so --out is not written (the list goes beside it, <out>.unconfirmed)"}.`,
+    part(`the example lists' runs (exampleChecks: ${EXAMPLE_CHECK_SECONDS} s, seeds 1 and 2 on the given start, 3 on the second)`, c.example),
     ...(c.verify ? [part("the verify runs", c.verify)] : []),
   ];
 }

@@ -99,7 +99,7 @@ export default command({
                                           neither the search nor the check plays (default 48; 0: none): --out is
                                           written only when the gain clears twice its standard error, else the list
                                           goes to <out>.unconfirmed and --out stays as it was
-                                          The example checks (engine checkRuleRun, tests/policy-checks.test.ts): a
+                                          The example checks (engine checkRuleRun on exampleChecks' runs): a
                                           candidate failing them on more runs than the current list is refused (each
                                           rule whose presses cut its operator's own ultimate state tried with a
                                           "since" guard), and --out needs the final list to fail them no more often
