@@ -122,7 +122,10 @@ export function sourceLabel(data: GameData, operator: string, key: string): stri
       if (own) return `buff ${own.label}`;
       for (const eq of Object.values(data.kits.equipment)) {
         const b = eq.buffs.find((x) => x.id === id);
-        if (b) return `buff ${b.label} (${data.weapons[eq.id]?.name ?? data.gearSets[eq.id]?.name ?? eq.id})`;
+        if (!b) continue;
+        const name = data.weapons[eq.id]?.name ?? data.gearSets[eq.id]?.name ?? eq.id;
+        // A label naming its weapon or set already ("Arts DMG (Umbra of Frigid Eventide)") says it once.
+        return b.label.includes(name) ? `buff ${b.label}` : `buff ${b.label} (${name})`;
       }
       return `buff ${id}`;
     }

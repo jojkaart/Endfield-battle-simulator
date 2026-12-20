@@ -234,6 +234,55 @@ is the examples' player, 0.3 s ± 50% for every cue):
 The casual player's team plays 21% below the precise one's on the same
 gear and list.
 
+## Who contributes what (round 74)
+
+`efsim rules <scenario> examples/si-mimino-rossi-endmin.rules.json
+--contribution` (2026-12-20, 32 seeds from 1001, the default player,
+Si controlled, full energy, the whole 300 s fight): each landing's
+damage split among the operators who made it, its hitter's base and
+every buff, debuff, status and Stagger by its owner; the credits sum to
+the team's total (the rules of credit: docs/design/rules.md
+["The contribution report"](../design/rules.md#the-contribution-report-round-74)).
+"Own" is the damage of the operator's own landings, "credited" what it
+is responsible for. On the owner's gear (the gear loop's set above; the
+owner's scenario, outside the repository: 69,316 sustained DPS):
+
+| Operator | Own damage | Credited | of it on teammates' hits |
+|---|---|---|---|
+| Rossi | 53.2% | **39.7%** ± 0.5 | 1.6% |
+| Si | 35.3% | **38.3%** ± 0.5 | 8.0% |
+| Mimino | 3.5% | **12.2%** ± 0.1 | 9.8% |
+| Endministrator | 8.0% | **9.8%** ± 0.1 | 4.9% |
+
+On the example's own scenario (the placeholder gear, 67,681): Rossi
+52.7% → 41.9%, Si 37.0% → 40.1%, Mimino 5.5% → 9.3%, the
+Endministrator 4.8% → 8.7%.
+
+Rossi deals half the damage but over a quarter of her landings' damage
+(28%) is her teammates': Si's Jade Vessel DMG-taken debuff (5.7% of the
+team's damage, half of it on Rossi's hits), Si's ultimate Amp (4.6%,
+46% on Rossi's), Mimino's Eternal Xiranite and Star of Tomorrow (4.3%
+and 3.0%, over half on Rossi's), the Endministrator's Reflection of
+Authority ATK (4.0%, 55% on Rossi's) and the Stagger the others deal.
+Her own credit is her kit's: the ultimate's crit buff (6.9%), Wolven
+Blood at max stacks and below (5.4% + 4.1%), MI Security's ATK (4.5%),
+Razor Clawmark (3.4%, its debuff on the Endministrator's and Mimino's
+hits too). Mimino deals 3.5% and is credited 12.2%: Eternal Xiranite's
+teammates' DMG (4.3%) on the owner's gear, Star of Tomorrow (3.0%), her
+DEF-Zones' Physical Susceptibility and Amp (1.4% + 1.0%); on the
+placeholder gear (no Eternal Xiranite) 9.3%. Si's own hits are 35.3%
+and her credit 38.3%: her teammates' buffs on her hits about balance her
+debuffs and Amp on theirs. The Endministrator's Reflection of Authority
+is most of what she gives (4.0%).
+
+Not in these numbers: the SP Mimino's battle skill gives (Rossi's 25
+battle skills a fight), the ultimate energy, the combo windows a
+teammate's hit opens (docs/design/rules.md "Not credited", a
+counterfactual still to build). The same run's `--by-kind` (owner's
+gear) files a hit no cast made under what made it: Rossi's 4.1%
+"status lift", her 0.6% Combustion ticks, Mimino's 0.2% Lift, where
+until round 74 such hits were one "triggered" row per operator.
+
 ## Caveats
 
 - **The logs' fit per operator** (docs/accuracy.md By operator, the

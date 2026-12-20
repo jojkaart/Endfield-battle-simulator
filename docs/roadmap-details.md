@@ -39,6 +39,20 @@ Details: [open-problems.md](open-problems.md) "Resources".
 
 ## Rule-based rotations
 
+**The contribution report (round 74, docs/design/rules.md "The
+contribution report"):** each landing split among the operators who
+made it; what no hit's modifiers carry is next. A counterfactual per
+operator: the team's rule run on the same seeds with that operator's SP
+and ultimate energy grants to the others removed (a scenario knob read
+where resources.ts gainSp and gainEnergy credit an obtainer from another
+operator), its paired change reported apart from the split (it moves the
+rotation, so it doesn't add up with it): Mimino's battle skill's SP for
+Rossi's 25 battle skills a fight is the case the owner's team asks
+about. Also: a recording buff's Fixed DMG burst (Si's Artful Intent)
+credited as its recorded landings were, not wholly to the recorder;
+Link and combo windows another's hit opens, the same counterfactual
+shape.
+
 **Rule-based rotations (2026-11-16, phases 1 and 2 done: design/rules.md
 "Rule-based rotations", `efsim rules`, `efsim diagnose`, `efsim gear
 --rules`, examples/*.rules.json, each team page's "Rules" and "Gear"):**

@@ -289,3 +289,43 @@ and rule 4 time the ultimates to the Staggers whatever the start bar.
 
 Kay's own share: 17.4% with the old list (seed 1001), 17.9% with the
 new.
+
+## Who contributes what (round 74)
+
+`efsim rules examples/typhoeus-arcane-liino-kay.scenario.json
+examples/typhoeus-arcane-liino-kay.rules.json --contribution`
+(2026-12-20, 32 seeds from 1001, the default player, full energy, the
+whole 300 s fight: 95,074 DPS): each landing's damage split among the
+operators who made it, its hitter's base and every buff, debuff, status
+and Stagger by its owner; the credits sum to the team's total (the rules
+of credit: docs/design/rules.md
+["The contribution report"](../design/rules.md#the-contribution-report-round-74)).
+
+| Operator | Own damage | Credited | of it on teammates' hits |
+|---|---|---|---|
+| Typhoeus | 73.6% | **36.2%** ± 0.2 | 1.3% |
+| Liino | 5.1% | **24.9%** ± 0.3 | 22.0% |
+| Arcane | 5.0% | **20.1%** ± 0.2 | 17.7% |
+| Kay | 16.4% | **18.8%** ± 0.1 | 10.9% |
+
+Typhoeus's basic attacks are two thirds of the damage, and over half of
+his landings' damage (53%) is his teammates': the team is three
+buffers around him. Liino's Cosmovoice Stance Amp is the largest single
+credit (10.0% of the team's damage, 72% of it on Typhoeus's hits), then
+her Medicant ATK (Bedazzling Night Debut, 6.9%), the Electrification
+her inflictions make (2.1%), her Vocalist and Cosmovoice team ATK (1.9%
++ 1.7%). Arcane's are Susceptibility and DMG taken: Solemn Phalanx's
+WILL debuffs (4.5% + 3.4% after a burst), her talent's Susceptibility
+(3.3%), Tactical Doubles (2.2%) and Eternal Xiranite's teammates' DMG
+(4.1%). Kay's own landings (16.4%, most of it the Arts Bursts her
+battle skill sets off) are half her teammates' too; her credit is
+Frontiers' DMG (4.6%), Sweet Deal's ATK and Arts DMG (3.4% + 2.7%),
+Bottomless Arsenal's Arts DMG (2.3%) and her bursts' base (2.9%).
+Typhoeus's own credit: his basic attacks' base (14.6%), Umbra of
+Frigid Eventide's Arts Intensity and Arts DMG (5.1% + 4.6%), Deep
+Rampart's Arts Intensity (4.3%), the Stagger he deals (3.9%) and his
+Barrage Array's Nature Burst DMG taken (1.9%).
+
+Not in these numbers: the SP and ultimate energy the teammates give,
+the combo windows their hits open (docs/design/rules.md "Not
+credited").
