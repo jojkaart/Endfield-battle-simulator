@@ -6,7 +6,7 @@
 // operator's dive). The default action is the controlled operator's basic attack.
 
 import { distributionCritMode } from "./distribution.ts";
-import { EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, landedHits } from "../core.ts";
+import { contributionOf, hitSource, type ContributionReport, EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, landedHits } from "../core.ts";
 import { cueClassOf, cueDelaySeconds, earliestTimers, perceivedSeconds, timerLeaves, type CueClass, type PlayerProfile } from "./policyplayer.ts";
 
 // --- The format ----------------------------------------------------------------
@@ -478,6 +478,11 @@ export interface PolicyOptions {
    * `frames`: every frame, the reference the event stepping is checked against (the same run; slower).
    */
   readonly stepping?: "events" | "frames";
+  /**
+   * Also the contribution report (PolicyRun.contribution: timeline/contribution.ts contributionOf), played with its
+   * records (TimelineScenario.attribution): the same run, its landings kept with what they were computed from.
+   */
+  readonly contribution?: boolean;
 }
 
 export const POLICY_REACTION_SECONDS = 0.3;
@@ -493,10 +498,13 @@ export interface PolicyRun {
   /**
    * Damage of every hit landed within the fight per operator and skill kind (round 71, the si-mimino-rossi-endmin-team
    * report point 4: "how much is her basic attack?" took a scratch replay): the kind of the cast a hit belongs to
-   * (basic, battle, combo, ultimate, finisher, dive), `triggered` for a hit no cast made (a trigger's, a status's or a
-   * reaction's). Sums to perOperator.
+   * (basic, battle, combo, ultimate, finisher, dive), and for a hit no cast made what made it (round 75, the owner:
+   * "triggered hits are all related to a skill"): the kit trigger's skill kind, talent, weapon or gear set, or the
+   * status whose damage it is (contribution.ts hitSource; sourceLabel its words). Sums to perOperator.
    */
   readonly byKind: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  /** With PolicyOptions.contribution: who is responsible for the fight's damage, by source (contribution.ts contributionOf). */
+  readonly contribution?: ContributionReport;
   /** Damage landed in each minute of the fight (the last may be partial). */
   readonly byMinute: readonly number[];
   /** Damage landed in the first 60 s (comparable with a 60 s timeline's total under the same start). */
@@ -815,7 +823,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   // profile with a timer error reads each timer from its earliest perceived end (policyplayer.ts earliestTimers).
   const player = options.player;
   const list = effectiveRules(player ? earliestTimers(given, player) : given);
-  const ctx = memoised(createContext(data, { ...scenario, rotation: [] }));
+  const ctx = memoised(createContext(data, { ...scenario, rotation: [], ...(options.contribution ? { attribution: true } : {}) }));
   const reaction = Math.round((options.reactionSeconds ?? POLICY_REACTION_SECONDS) * FPS);
   const jitter = options.jitter ?? POLICY_JITTER;
   const wait = Math.round((options.waitSeconds ?? POLICY_WAIT_SECONDS) * FPS);
@@ -1053,13 +1061,6 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
 
   const perOperator: Record<string, number> = Object.fromEntries(scenario.team.map((b) => [b.operator, 0]));
   const byKind: Record<string, Record<string, number>> = Object.fromEntries(scenario.team.map((b) => [b.operator, {}]));
-  const kinds = new Map<string, string>();
-  const kindOf = (operator: string, skill: string): string => {
-    const k = `${operator} ${skill}`;
-    let v = kinds.get(k);
-    if (v === undefined) kinds.set(k, (v = ctx.kits.get(operator)?.skills.find((s) => s.skillId === skill)?.kind ?? "other"));
-    return v;
-  };
   const byMinute: number[] = Array.from({ length: Math.max(1, Math.ceil(end / (60 * FPS))) }, () => 0);
   // The fight's end: what's due by its last frame has landed (the frame-by-frame driver's last state).
   st = stateAt(end);
@@ -1070,8 +1071,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   for (const h of landedHits(st)) {
     total += h.exact;
     perOperator[h.operator] = (perOperator[h.operator] ?? 0) + h.exact;
-    const c = h.cast === undefined ? undefined : st.casts[h.cast];
-    const kind = c ? kindOf(c.operator, c.skill) : "triggered";
+    const kind = hitSource(ctx, st, h);
     const own = (byKind[h.operator] ??= {});
     own[kind] = (own[kind] ?? 0) + h.exact;
     const m = Math.min(byMinute.length - 1, Math.floor(h.frame / (60 * FPS)));
@@ -1081,5 +1081,5 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   }
   const seconds = (end - from) / FPS;
   const sustainedMoments = end > from ? scaleMoments(hitsMoments(landedHits(st).filter((h) => h.frame > from)), 1 / seconds) : NO_DAMAGE;
-  return { total, perOperator, byKind, byMinute, first60, openerEnd: from, sustainedDps: end > from ? after / seconds : 0, fired, givenUp, rotation, presses, durationFrames: end, sustainedMoments };
+  return { total, perOperator, byKind, byMinute, first60, openerEnd: from, sustainedDps: end > from ? after / seconds : 0, fired, givenUp, rotation, presses, durationFrames: end, sustainedMoments, ...(options.contribution ? { contribution: contributionOf(ctx, st) } : {}) };
 }

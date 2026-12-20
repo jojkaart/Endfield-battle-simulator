@@ -248,6 +248,7 @@ const STATE_KEY: KeyRules<TimelineState> = {
   },
   hits: "what has landed is the score (committedDamage), not what comes next; recording buffs keep their own totals (ActiveBuff.records)",
   reactions: "the record of what the enemy's arts state did; nothing reads it back",
+  poiseDealt: "the contribution report's record of who dealt the Stagger; nothing reads it back",
 };
 
 /** The parts of a record its rules say count (KeyRules), by field name. */

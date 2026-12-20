@@ -178,6 +178,10 @@ only where it hides such a mechanism.
 - **Gear:** `efsim gear-loop` under a player profile (round 71); next
   `rules --guided --player`, the owner's own profile file as they learn,
   dodging and a moving enemy (cues that cost a look, Initial Stroke).
+- **Contribution:** `efsim rules --contribution` (round 75) credits
+  buffs, debuffs, statuses and Stagger; next a resources counterfactual
+  (each operator's SP and energy to the others removed) and Si's
+  recorded burst passing on its recorded hits' credit.
 - **Planning after phase 3:** cheaper macros, a setup value that doesn't
   overvalue held pieces, skeletons that aren't greedy; the owner's opener
   and loop with Arcane in WILL; Ink Melt next to the owner's team.

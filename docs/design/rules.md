@@ -597,9 +597,9 @@ Mimino's basic attack?" took a scratch replay, which played expected
 crits and gave 14.5M where `efsim rules` said 20.3M) the record also
 has each seed's whole-fight damage (`totals`) and the damage per
 operator and skill kind (`byKind`, `kindRows`: mean over the seeds ±
-its standard error and share; a hit's kind is its cast's, `triggered`
-for a hit no cast made; engine `PolicyRun.byKind`), which `--by-kind`
-prints as a table. A script that plays a list itself starts from engine
+its standard error and share; a hit's kind is its cast's, and for a hit
+no cast made what made it, round 75: below; engine `PolicyRun.byKind`),
+which `--by-kind` prints as a table. A script that plays a list itself starts from engine
 `rulesScenario(data, scenario, seconds)`: `rulesFight` with `efsim
 rules`' crit mode (`distributionCritMode`: the crits a trigger reads
 rolled where the team has a crit trigger, Rossi's), never `rulesFight`
@@ -624,6 +624,102 @@ one. The opener-and-loop searches (`--loop --sync`) take hours per team
 (44 min to 5 h in their measurements) and weren't run again; their old
 loops for the owner's team (INT build, other team order) aren't
 comparable.
+
+### The contribution report (round 75)
+
+The owner (2026-12-20), reading `--by-kind` for the Si team (Rossi 53%
+of the damage): "The key question I'm asking when looking at these
+stats is 'how much is this operator contributing to the total
+damage?'. Their own personal damage is part of it, but we also need to
+attribute the buffs and debuffs they apply properly so they get credit
+for the damage." `efsim rules <scenario> <rules.json> --contribution`
+(with `--json`, RulesRecord.contribution: cli rules.ts
+`contributionRecord`) plays the seed runs with engine
+PolicyOptions.contribution and prints, over the seeds (mean ± standard
+error), per operator its own landings' damage against what it is
+credited with (and how much of that is on its own landings and on
+teammates'), then per operator and source the credits, each with the
+hitters whose landings it is part of. The run is the plain run:
+PolicyOptions.contribution plays it with its records
+(TimelineScenario.attribution: every landing keeps its inputs, a status
+landing its event, LandedHit.status, and the state who dealt the
+Stagger, TimelineState.poiseDealt), which nothing decides by
+(tests/contribution.test.ts checks the total and `byKind` against the
+plain run). Engine timeline/contribution.ts `contributionOf(ctx, state)`
+splits every landing; the credits sum to landedTotal of the landings,
+each hitter's to its own landings'.
+
+**The rules of credit.**
+
+1. *What made a landing* (contribution.ts `hitSource`, which `byKind`
+   files under too: until round 75 every hit no cast made was one
+   `triggered` row, the owner's first point: "Triggered hits are all
+   related to a skill of some sort"). A cast's landing: its skill kind.
+   A kit trigger's landing, by its skillId (events.ts triggerSkillId):
+   the kind of the operator's own skill where the trigger names one (an
+   entity's or a follow-up's hits are its skill's), `talent:<id>` for
+   the kit's other triggers (talents, potentials), `weapon:<id>` or
+   `gear:<set id>` for what the operator wears. A status's damage:
+   `status:<burst | combustion | electrification | solidification |
+   corrosion | lift | knockdown | crush | breach | shatter>`.
+2. *The base*: the landing recomputed (landingDamage on its inputs) with
+   its neutral modifiers only: the hitter's panel, its hit's own skill
+   bonuses, Link, a finisher's multiplier, the enemy's defence and
+   resistance, stage, enrage and break-phase factors, a random landed
+   count's expectation, a follower's reach, the scenario's modifiers.
+   A hit's base is its hitter's. A status's base goes to whoever made
+   the status, one share per stack: an Arts Burst to the stacks it
+   bursts on (StatusEvent `inflictionBy`) and the hit that set it off;
+   a reaction to the consumed infliction's stacks and the forming hit,
+   and so its Combustion ticks; Crush and Breach to the Vulnerable
+   stacks they consume (the `vulnerable` events in order) and their
+   hit; a Shatter to the Solidification's makers and its hit; Lift and
+   Knock Down to their hit. Why stacks: the game computes a status's
+   damage with the triggering operator's stats (its Arts Intensity,
+   combat-mechanics §3.7), but whether it happens at all, and its level,
+   come from the stacks; one share each makes a burst of two operators'
+   stacks half each, and credits a reaction's level to who stacked it.
+3. *The modifiers on top.* A kit buff's or debuff's modifier is its
+   owner's (Modifier.kitBuff: a weapon's or gear set's buff is its
+   wearer's); Stagger's multiplier the operators who dealt the Stagger
+   since the last break, by the Stagger each dealt (after the scalars, at
+   most what was left of the bar); a status's effect (Corrosion's
+   resistance shred, Electrification's and Breach's DMG Taken) its
+   makers as in 2. The damage above the base, D − B, is split by each
+   zone's log share (ln of the zone with the credited modifiers over the
+   zone without them: the logarithmic mean Divisia split, exact and
+   independent of order), each part's credit its log × the logarithmic
+   mean of D and B. Within a zone: an additive zone (DMG bonus, Amp,
+   Susceptibility, DMG Taken, resistance points, Arts Intensity through
+   the reaction's scale part) by the modifiers' values; the
+   multiplicative zone by ln(1 + v) each; the crit zone 1 + rate × crit
+   DMG by a two-way Shapley split between the rate and the damage
+   modifiers, then by value; ATK by the ATK each modifier adds alone (an
+   ATK% by its share of the base ATK, an attribute by its points'
+   attribute bonus). One credited modifier on a hit gets exactly what the
+   hit would lose without it, and its credit scales with its value
+   (tests/contribution.test.ts). The hitter's own buffs are its own
+   sources, so an operator's "battle" row is its battle skill's base and
+   each of its buffs a row of its own.
+4. *A rolled crit* (the crits a crit trigger reads, under `efsim rules`'
+   crit mode) is split in the proportions of its expected value.
+5. *Fixed DMG* (a recording buff's burst: Si's Artful Intent) has no
+   zones: its whole value is its base, the recorder's. Its value is the
+   team's recorded damage, which the teammates' buffs raised; the report
+   doesn't pass that on (a refinement: credit the burst as the recorded
+   landings were credited).
+
+**Not credited**: what changes the rotation rather than a hit's damage,
+the SP and ultimate energy a teammate gives (Mimino's battle skill
+feeding Rossi's), Link stacks, a combo window another's hit opens,
+control. Their measure is a counterfactual, the next step: per operator,
+the team's run on the same seeds with that operator's SP and energy
+grants to the others removed (a scenario knob read where resources.ts
+gainSp and gainEnergy credit an obtainer from a source operator), the
+paired change reported apart from the split and labelled as such: it
+changes the rotation, so it doesn't add up with the split. The team
+pages quote the report: [the Si team's](../teams/si-mimino-rossi-endmin.md#who-contributes-what-round-75),
+[the Typhoeus, Arcane, Liino, Kay team's](../teams/typhoeus-arcane-liino-kay.md#who-contributes-what-round-75).
 
 ### Adding an example team (round 71)
 

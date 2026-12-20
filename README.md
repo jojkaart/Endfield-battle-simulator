@@ -7,7 +7,10 @@ are checked hit by hit against real battle logs.
 
 **Useful if you want to:**
 - compare builds of one operator (weapons, gear, potentials, skill levels);
-- see what a team's rotation deals, hit by hit, and why;
+- see what a team's rotation deals, hit by hit, and why, and how much of
+  the team's damage each operator is responsible for, its buffs, debuffs,
+  statuses and Stagger on its teammates' hits included (`efsim rules
+  --contribution`);
 - find a strong rotation, or a simple rule list a player can follow, for a
   fixed team;
 - see which gear suits each operator, from the logs' loadouts or the
@@ -154,7 +157,10 @@ npm run efsim -- --help                                                   # ever
 
 - **Rule lists:** `rules` plays a rule list ("when cue X is visible, do Y")
   as a simulated player with a reaction delay over a long fight. It reports
-  sustained DPS, the spread over seeds and how hard the list is to learn.
+  sustained DPS, the spread over seeds and how hard the list is to learn;
+  `--by-kind` splits the damage by operator and skill kind, and
+  `--contribution` credits each operator with its own hits and the share
+  of every hit its buffs, debuffs, statuses and Stagger made.
 - **Examples:** [examples/](examples) holds about 75 builds, scenarios and
   rule lists.
 
