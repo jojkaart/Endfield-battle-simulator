@@ -354,6 +354,39 @@ within ±2.3% for every operator (measure's kept bias records at
    presses with an older icon up, 13 of the 36 floating ones (over a
    third, 3 of her 34 ground ones, 241 of 1640 over every operator): the queue
    question for the controlled operator's own combo is in-game test 131.
+   **Round 74 (agent C): her deficit is her Power Shots, through her
+   combos' Signs, not her locks.** At 63499072 she is −30.3% over 22
+   fights (the check's bias −0.1%). By skill and hit
+   (scripts/probes/unaided/skill-counts.ts): the check 84.80 M against
+   58.11 M; her Power Shots' Nature bursts 372 against 283 and 21.7 M of
+   the 26.7 M gap, her finisher's arrow 11 against 3 (2.42 M), while her
+   plain shots go 31 → 71: a dropped combo converts no Signs into Hunting
+   Arrows, and her next hovers shoot with none (1d91, `zmdlogs unaided
+   1d91 --stack chr_0034_typhoea:arrows`: three hovers at 0 arrows where
+   the check has 4). The matched hits are a further −11.4% a hit (the
+   census: Staggered 2.91 M, beff's Corrosion level 4 1.48 M, Ardelia's
+   susceptibility, Vulnerable, Xaihi's and the barrage's, about 0.5 M
+   each: point 1's cascade). Two bounds, the unaided view only: her combo
+   window forced at each logged combo of hers −30.3 → −24.5%
+   (docs/tried/2026-12-20-unaided-typhoeus-forced-combo-windows.diff:
+   1d91 −49.8 → −4.8%, af7c −25.3 → −0.3%, 00ae −31.5 → −13.0%), and
+   combo-queue `free` −30.3 → −25.0% (c77c, 543f, 1d91, 0eef, bb80; test
+   131), over mostly other fights; no cast lock of hers at all −30.3 →
+   −30.8% (point 5). Her 18 dropped combos: 8 at the check's own forced
+   windows (00ae 54.97 s, 1d91 28.7 and 70.2 s, 9090 60.63 s, af7c 49.7
+   s, fc63 35.97, 57.47 and 80.3 s: no Sign event on either side), 8 at a
+   check event (4 with her hover already ended: dbae 8.93 s, 543f 20.77
+   s, a1aa 6.23 s, c77c 112 s; 2 behind the queue, 1d91 50.3 s and af7b
+   91.83 s), one by her cooldown (c77c 60.03 s), one by an older window
+   ahead (8bca 59.33 s). **Ruled out:** the idle hover's length: it ends
+   57 frames after her last shot (floating_loop → floating_end), and every
+   logged gap between floating presses longer than 42 frames (26) has a
+   teammate's ultimate or combo between; the 15 runs of presses the
+   simulation's ended hover refused start at a 1–2-frame tie with the
+   check's own landing (a1aa 116 against 115, af7b 2122 against 2120):
+   drift from earlier presses, no rule. **Still possible:** the Sign that
+   opens the check's 8 forced windows (test 127 ruled out `ready`);
+   the queue (test 131).
 3. **Combo windows: an event the check has, not a trigger the kits
    lack.** Of 1669 combo presses, 786 were held or dropped by a shut
    window or the queue. The 193 round 65 counted as "neither side opens
@@ -623,6 +656,33 @@ within ±2.3% for every operator (measure's kept bias records at
    own hit-stop (HitStopAction on the attacker, unmodelled; 1–5 frame
    overruns); the 1-frame grain of the placement against a window's
    first frame.
+   **Round 74 (agent C), Typhoeus's holds** (`zmdlogs unaided <her 22
+   fights> --locks --kept-from 63499072 --operator Typhoeus`): 526 holds
+   (232 s), 200 roots (46 s of their own) and 326 drift (185 s). The
+   roots by kind: the placement's pick inside her floating shots' shared
+   key 85 (14 s; with their runs 184 holds, 62 s); a chain step before
+   its window opens 74 (5 s; with runs 93, 14 s); the same step again 9
+   (12 s; with runs 77, 69 s: attack4 → attack4 logged 33 frames apart
+   against its 75-frame action, the dash of test 133); a fill after her
+   ultimate or combo 3 (10 s); steps missing 7 (2 s). `--chain-pairs`:
+   610 pairs, the next step before its window 145, inside it 370, past it
+   inside the action 47; her early pairs sit 1–3 frames before the window
+   in a split mode (attack2 → attack3: 35 at 10–11 frames, the rest
+   13–14, the window at 12; attack4 → attack5 21–26 against 27+): over
+   every operator's kept pairs (the gap less the window's first frame),
+   1–3 frames early against 0–2 frames late, Typhoeus 125 against 268,
+   Arcane 94 against 268, Perlica 35 against 73, Chen 30 against 129, Si
+   31 against 115, Laevatain 11 against 126: no operator's window is off
+   by a constant, the early side small in seconds (her 74 roots, 5 s).
+   **Ruled out:** her cast locks as her deficit:
+   with none of her casts holding her presses
+   (docs/tried/2026-12-20-unaided-typhoeus-no-lock.diff, holds 543 →
+   198 in the view's count) her mean −30.3 → −30.8%, the fights swinging
+   both ways by her combo and hover cascades (a1aa −33.2 → +1.5%, d9e5
+   −15.8 → −40.1%, c77c −38.0 → −48.9%); a shift of her chain steps'
+   windows (most of her pairs start at the window's first 3 frames).
+   **Still possible:** the dash (test 133); the hit-stop and grain points
+   above. Her deficit is point 2's (her combos' Signs and the queue).
 6. **Teammates' own attacks: fixed in round 67**
    (docs/journal/2026-12-09-02-round-67-teammates-own-attacks.md; engine
    assumptions teammate-start and teammate-pause, docs/design/assumptions.md).

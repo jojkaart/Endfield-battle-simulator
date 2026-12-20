@@ -330,3 +330,10 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-20-teammate-start-short.diff](2026-12-20-teammate-start-short.diff): round 74 agent A: the teammates'
   start delays shorter (melee 1.5 s, ranged and far 1 s) with a 6, 7 or 8 s pause; the forced run's teammate steps
   overfill every stretch of 2–8 s (+75 to +103% in 2–4 s), the per-operator spread no smaller.
+- [2026-12-20-unaided-typhoeus-no-lock.diff](2026-12-20-unaided-typhoeus-no-lock.diff): round 74 agent C, a bound:
+  Typhoeus's casts hold none of her presses in the unaided simulation; her mean −30.3% → −30.8% (fights swing both
+  ways by her combo and hover cascades): her cast locks are not her deficit.
+- [2026-12-20-unaided-typhoeus-forced-combo-windows.diff](2026-12-20-unaided-typhoeus-forced-combo-windows.diff): round
+  74 agent C, a bound: Typhoeus's combo window forced at each logged combo in the unaided run; her mean −30.3% →
+  −24.5% (1d91 −49.8 → −4.8%, af7c, 00ae): the Signs the simulation doesn't make, 8 of them the check's own forced
+  windows.
