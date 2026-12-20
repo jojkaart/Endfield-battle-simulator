@@ -1,14 +1,16 @@
 // The contribution report (engine timeline/contribution.ts contributionOf; docs/design/rules.md "The contribution
 // report"): every landing's damage credited to the operators who made it. Its credits sum to the landings' total on
 // the example teams' rule runs; a buff's credit is what the hit would have lost without it; a status's damage goes to
-// its inflictions' appliers; a trigger's landing to the talent, weapon or gear set behind it.
+// its inflictions' appliers; a trigger's landing to the talent, weapon or gear set behind it. The SP share (round 76,
+// "The SP share"): a refund of a skill's own cost is netted, a skill-SP granter gets its share of the income of the
+// SP-funded damage, the common pool moves nothing, and the credits still sum to the total.
 // scans: examples/
 import { join, dirname, resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { contributionOf, createContext, hitSource, landedHits, landedTotal, landingDamage, playRules, recomputeHit, replayStates, resolveRuleList, rulesScenario, simulate, type Build, type GameData, type KitBuff, type KitTrigger, type OperatorKit, type TimelineScenario } from "@efsim/engine";
+import { contributionOf, controlledAttackSp, createContext, hitSource, landedHits, landedTotal, landingDamage, playRules, recomputeHit, replayStates, resolveRuleList, rulesScenario, simulate, spAt, spIncomeTotal, spStart, SP, type Build, type GameData, type KitBuff, type KitTrigger, type OperatorKit, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { exampleTeams, readRuleList } from "../packages/cli/src/rules.ts";
 
@@ -31,6 +33,8 @@ describe("the contribution report on the example teams' rule runs", () => {
     expect(c.unsplit).toBe(0);
     expect(c.total).toBe(run.total);
     expect(c.credits.reduce((a, x) => a + x.damage, 0)).toBeCloseTo(run.total, 0);
+    // The SP share moves credit and keeps the sum (round 76).
+    expect(c.spCredits.reduce((a, x) => a + x.damage, 0) / run.total).toBeCloseTo(0, 9);
     // Each hitter's credits sum to its own landings' damage.
     for (const [op, d] of Object.entries(run.perOperator)) expect(c.credits.filter((x) => x.hitter === op).reduce((a, x) => a + x.damage, 0) / Math.max(1, d)).toBeCloseTo(1, 9);
     // The split's recomputation of a landing (its inputs, expected crits) is the landing's own damage.
@@ -49,6 +53,37 @@ describe("the contribution report on the example teams' rule runs", () => {
     expect(kinds).not.toContain("triggered");
     expect(kinds.some((k) => k.startsWith("gear:"))).toBe(true);
     expect(kinds.some((k) => k.startsWith("status:"))).toBe(true);
+  });
+
+  it("the Si team's SP: the common pool and Mimino's MOVE 1 refund move nothing; a basic-attacks-only fight's SP is the controlled operator's", () => {
+    // Round 76, the owner: Mimino's 50 SP back "is really a discount on her own skill rather than producing SP for
+    // the team", and the controlled operator's SP is "credited equally to the whole team".
+    const sc = rulesScenario(data, readScenario(join(ROOT, "examples", "si-mimino-rossi-endmin.scenario.json")), 60);
+    const team = sc.team.map((b) => b.operator);
+    const list = resolveRuleList(data, team, readRuleList(join(ROOT, "examples", "si-mimino-rossi-endmin.rules.json")));
+    const c = playRules(data, sc, list, { seed: 1, contribution: true }).contribution;
+    if (!c) throw new Error("no contribution report");
+    const mimino = team.find((op) => op.includes("mimino"));
+    expect(c.sp.skills).toEqual([]);
+    expect(c.sp.refunds.filter((g) => g.operator === mimino).map((g) => g.source)).toEqual(["battle"]);
+    expect(c.sp.refunds.reduce((a, g) => a + g.sp, 0) % 50).toBe(0);
+    expect(Object.keys(c.sp.attacks)).toEqual([sc.controlled ?? team[0]]);
+    expect(c.spCredits).toEqual([]);
+    expect(c.funded).toBeGreaterThan(0);
+    // Each operator controlled with nothing but basic attacks: its own attacks' SP, a positive rate each.
+    const rates = controlledAttackSp(data, { ...sc, durationFrames: 30 * 30 });
+    expect(Object.keys(rates).sort()).toEqual([...team].sort());
+    for (const v of Object.values(rates)) expect(v).toBeGreaterThan(2);
+  });
+
+  it("the owner's gear variant (the team page's contribution table) is the example but for the gear", () => {
+    // Round 76: examples/variants/si-mimino-rossi-endmin-owner-gear.scenario.json, the owner's gear of 2026-12-20.
+    const example = readScenario(join(ROOT, "examples", "si-mimino-rossi-endmin.scenario.json"));
+    const owner = readScenario(join(ROOT, "examples", "variants", "si-mimino-rossi-endmin-owner-gear.scenario.json"));
+    const builds = (sc: TimelineScenario) => sc.team.map(({ gear: _gear, ...b }) => b);
+    expect(builds(owner)).toEqual(builds(example));
+    expect({ ...owner, team: [], description: "" }).toEqual({ ...example, team: [], description: "" });
+    expect(owner.team.map((b) => b.gear.map((g) => g.id))).not.toEqual(example.team.map((b) => b.gear.map((g) => g.id)));
   });
 });
 
@@ -131,5 +166,45 @@ describe("the contribution report's rules of credit, on a synthetic team", () =>
     if (!trig) throw new Error("no trigger landing");
     expect(hitSource(ctx, st, trig)).toBe("talent:heat");
     expect(simulate(d, sc).total).toBeCloseTo(landedTotal(landedHits(st)), 6);
+  });
+
+  // The SP share (round 76; docs/design/rules.md "The SP share"): the hitter's battle skill costs SP; the buffer's SP is
+  // a refund of its own cast's cost (netted: no share) or a grant of its own (exactly its share of the income).
+  const battle = { operator: hitter, skill: "chr_0016_laevat_normal_skill" };
+  const spRun = (d: GameData, rotation: TimelineScenario["rotation"]) => {
+    const sc = { ...fight(rotation), durationFrames: 240 };
+    const ctx = createContext(d, sc);
+    const st = replayStates(d, sc).final;
+    return { ctx, st, c: contributionOf(ctx, st) };
+  };
+
+  it("a skill's SP back on its own cast is a refund, netted against the cast's cost: no skill SP, no share", () => {
+    const own = "chr_0039_mimino_normal_skill";
+    const refund: KitTrigger = { id: "test_refund", on: { event: "cast", skills: [own] }, by: "self", skill: own, do: [{ kind: "sp", value: 40 }] };
+    const { c } = spRun(withKits({ triggers: [refund] }), [{ operator: buffer, skill: own }, battle]);
+    expect(c.sp.refunds).toEqual([{ operator: buffer, source: "battle", sp: 40 }]);
+    expect(c.sp.skills).toEqual([]);
+    expect(c.sp.spent).toBe(200);
+    expect(c.spCredits).toEqual([]);
+  });
+
+  it("an SP granter gets exactly its share of the income of the SP-funded damage, which its spenders' credits pass on", () => {
+    const { ctx, st, c } = spRun(withKits({ triggers: [onStart("test_sp", [{ kind: "sp", value: 30 }])] }), [battle]);
+    expect(c.sp.skills).toEqual([{ operator: buffer, source: "talent:test_sp", sp: 30 }]);
+    expect(c.sp.refunds).toEqual([]);
+    // The income from the SP balance: the end's SP − the start's + what the casts spent + what the cap took.
+    const income = spAt(st, st.frame) - spStart(ctx) + c.sp.spent + c.sp.overflow;
+    expect(spIncomeTotal(c.sp)).toBeCloseTo(income, 9);
+    expect(c.sp.regenerated).toBeGreaterThan(0);
+    expect(c.sp.regenerated).toBeLessThanOrEqual((SP.perSecond * st.frame) / 30 + 1e-9);
+    // The SP-funded damage: the battle skill's own landings.
+    const funded = landedHits(st).filter((h) => h.cast !== undefined && st.casts[h.cast]?.skill === battle.skill).reduce((a, h) => a + h.exact, 0);
+    expect(funded).toBeGreaterThan(0);
+    expect(c.funded).toBeCloseTo(funded, 6);
+    const credit = (op: string, source: string) => c.spCredits.filter((x) => x.operator === op && x.source === source).reduce((a, x) => a + x.damage, 0);
+    expect(credit(buffer, "sp:talent:test_sp")).toBeCloseTo((funded * 30) / income, 6);
+    expect(credit(hitter, "sp-funded")).toBeCloseTo((-funded * 30) / income, 6);
+    // The credits after the share still sum to the landings' total.
+    expect([...c.credits, ...c.spCredits].reduce((a, x) => a + x.damage, 0)).toBeCloseTo(c.total, 6);
   });
 });

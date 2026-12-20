@@ -9,7 +9,8 @@
 // split: exact and order-free), and within a zone to its credited modifiers by their values (an additive zone), by
 // ln(1 + v) (the multiplicative zone), or by a two-way Shapley split of the crit zone between crit rate and crit
 // damage. Needs a run with TimelineScenario.attribution (the landings' inputs, a status landing's event, who dealt the
-// Stagger).
+// Stagger). The SP share (spIncomeOf, spShareCredits) then passes the SP-funded landings' damage on by the team's SP
+// income: each operator's skill-SP share of it to that operator.
 
 import { atkAttributeBonus, percentOfLine, wornEquipment } from "../stats.ts";
 import type { DamageOptions, HitDamage, Zones } from "../damage.ts";
@@ -20,6 +21,8 @@ import { triggerSkillId, type KitTrigger } from "../events.ts";
 import type { GameData } from "../model.ts";
 import { landedHits } from "./hitlog.ts";
 import { landingDamage } from "./landing.ts";
+import { skillCosts } from "./context.ts";
+import { spAt, spStart } from "./resources.ts";
 import type { LandedHit, ReactionRecord, TimelineContext, TimelineState } from "./state.ts";
 
 /** One operator's credit from one source in the landings of one hitter (contributionOf). */
@@ -36,9 +39,58 @@ export interface ContributionCredit {
 export interface ContributionReport {
   /** The landings' total (landedTotal): the credits' sum. */
   readonly total: number;
+  /** The per-landing split (rules of credit 1–5): sums to `total`. */
   readonly credits: readonly ContributionCredit[];
   /** Damage of the landings the split couldn't recompute (no inputs; credited whole to their base's owners): 0 in a run with TimelineScenario.attribution. */
   readonly unsplit: number;
+  /** The team's SP income over the run, by kind and source (spIncomeOf). */
+  readonly sp: SpIncome;
+  /** The damage of the SP-funded landings (spFunded: the SP-costing skills' own landings). */
+  readonly funded: number;
+  /**
+   * The SP share (docs/design/rules.md "The SP share"): signed credits, summing to 0, that move each operator's
+   * skill-SP share of the income of the SP-funded damage from the credits on those landings (source `sp-funded`,
+   * negative) to the operator whose skills gave the SP (`sp:<its source key>`, positive), by hitter. The credits after
+   * it: `credits` and these.
+   */
+  readonly spCredits: readonly ContributionCredit[];
+}
+
+/** One operator's SP from one source over a run (SpIncome.skills, SpIncome.refunds); `source` a contribution source key. */
+export interface SpGrant {
+  readonly operator: string;
+  readonly source: string;
+  readonly sp: number;
+}
+
+/**
+ * The team's SP over a run (spIncomeOf; docs/design/rules.md "The SP share"). Income: `regenerated` + the `attacks`
+ * + `other` (the common pool) + the `skills`. A refund (`refunds`: SP a skill's own cast returns of what it costs) is
+ * netted against the cast's cost: in neither the income nor the skills. Grants count before the cap (`overflow`: the
+ * part of them past it).
+ */
+export interface SpIncome {
+  /** The run's length (the state's frame). */
+  readonly frames: number;
+  /** The passive regeneration the team got (SP.perSecond, paused after a spend, none at the cap): from the SP balance. */
+  readonly regenerated: number;
+  /** Per operator, the SP of its attack inputs (basic attacks, Final Strikes, finishers, dives, a perfect dodge): the controlled operator's. */
+  readonly attacks: Readonly<Record<string, number>>;
+  /** Grants of no operator's skill (a stage's, a revival's): the common pool. */
+  readonly other: number;
+  /** Each operator's skill SP: its skills', talents', weapon's and gear's grants (refunds aside), by source key. */
+  readonly skills: readonly SpGrant[];
+  /** Refunds, netted against their casts' cost (spRefund). */
+  readonly refunds: readonly SpGrant[];
+  /** The SP the casts cost (before their refunds). */
+  readonly spent: number;
+  /** Grants past the cap (TimelineState.spOverflow). */
+  readonly overflow: number;
+}
+
+/** An SpIncome's income: regeneration, attacks, other and skill SP (refunds netted out). */
+export function spIncomeTotal(sp: SpIncome): number {
+  return sp.regenerated + Object.values(sp.attacks).reduce((a, b) => a + b, 0) + sp.other + sp.skills.reduce((a, g) => a + g.sp, 0);
 }
 
 /** Who made a status or a Stagger, as weights (each applier by the stacks, levels or Stagger it gave). */
@@ -135,6 +187,10 @@ export function sourceLabel(data: GameData, operator: string, key: string): stri
       return `${id} (effect)`;
     case "stagger":
       return "Stagger";
+    case "sp":
+      return `SP: ${sourceLabel(data, operator, id)}`;
+    case "sp-funded":
+      return "SP-funded damage passed on";
     default:
       return key;
   }
@@ -361,6 +417,113 @@ function staggerLedger(st: TimelineState): { readonly frame: number; readonly ow
   return out;
 }
 
+const spCosts = new WeakMap<TimelineContext, Map<string, number>>();
+
+/** The SP a kit skill of the operator costs (skillCosts at the fight's start: its panel's cost); 0 for another skill id. */
+function spCostOf(ctx: TimelineContext, operator: string, skillId: string): number {
+  let m = spCosts.get(ctx);
+  if (!m) spCosts.set(ctx, (m = new Map()));
+  const k = `${operator}\u0000${skillId}`;
+  let cost = m.get(k);
+  if (cost === undefined) {
+    cost = ctx.kits.get(operator)?.skills.some((s) => s.skillId === skillId) ? skillCosts(ctx, operator, skillId, 0).spCost : 0;
+    m.set(k, cost);
+  }
+  return cost;
+}
+
+/**
+ * Whether a kit trigger's SP is a refund (docs/design/rules.md "The SP share"): a `cast` trigger on the owner's own
+ * casts (`by: self`) whose every skill it listens to (`skills`, or the owner's skills of its `kinds`) costs SP. Mimino's
+ * MOVE 1 (normal_skill_f0: 50 of its 100 back), the Endministrator's potential 1, a gear set's SP on its wearer's battle
+ * skill (suit_usp01). Not a trigger on anyone's casts (Liino's Starry Boost: her combo's, income) nor one on another
+ * event (Pogranichnik's SP on a Breach her battle skill makes: what it rewards is the Breach).
+ */
+function isRefundTrigger(ctx: TimelineContext, owner: string, t: KitTrigger): boolean {
+  if (t.on.event !== "cast" || t.by !== "self") return false;
+  const on = t.on;
+  const heard = (ctx.kits.get(owner)?.skills ?? []).filter((s) => (on.skills ? on.skills.includes(s.skillId) : true) && (on.kinds ? on.kinds.includes(s.kind) : true));
+  return (on.skills !== undefined || on.kinds !== undefined) && heard.length > 0 && heard.every((s) => spCostOf(ctx, owner, s.skillId) > 0);
+}
+
+/** A kit trigger by its id, among an operator's kit and what it wears (TimelineState.spGained's `kit:<id>`). */
+function triggerOf(ctx: TimelineContext, operator: string, id: string): KitTrigger | undefined {
+  const own = ctx.data.kits.operators[operator]?.triggers.find((t) => t.id === id);
+  if (own) return own;
+  const build = ctx.builds.get(operator);
+  for (const eq of build ? wornEquipment(ctx.data, build) : []) {
+    const t = ctx.data.kits.equipment[eq]?.triggers.find((x) => x.id === id);
+    if (t) return t;
+  }
+  return undefined;
+}
+
+/**
+ * The team's SP over a run (SpIncome; docs/design/rules.md "The SP share"), from TimelineState.spGained (each grant by
+ * its obtainer and source), the casts' costs and the SP balance. A grant is:
+ * - an attack input's (`hit` of a basic-kind skill: basic attacks, Final Strikes, finishers; a `dodge`): `attacks`;
+ * - a refund (spRefund): a `hit` of an SP-costing skill of the obtainer's own (its `atb`), or an isRefundTrigger's;
+ * - another `hit` or a kit trigger's (`kit:<id>`, its owner's: the obtainer, else a teammate whose kit holds it, as
+ *   Kay's touch salvage the controlled operator obtains): `skills`, by its source key (hitSource's: the skill kind,
+ *   `talent:`, `weapon:`, `gear:`);
+ * - anything else (a stage's, a level script's): `other`.
+ * The regeneration is what the balance leaves: SP at the end − at the start − level sets + spent − grants + overflow.
+ */
+export function spIncomeOf(ctx: TimelineContext, st: TimelineState): SpIncome {
+  const team = ctx.scenario.team.map((b) => b.operator);
+  const attacks: Record<string, number> = {};
+  const skills = new Map<string, SpGrant>();
+  const refunds = new Map<string, SpGrant>();
+  const put = (into: Map<string, SpGrant>, operator: string, source: string, sp: number) => {
+    const k = `${operator}\u0000${source}`;
+    const g = into.get(k);
+    into.set(k, { operator, source, sp: (g?.sp ?? 0) + sp });
+  };
+  let other = 0;
+  let granted = 0;
+  for (const [obtainer, bySource] of Object.entries(st.spGained)) {
+    for (const [source, sp] of Object.entries(bySource)) {
+      granted += sp;
+      if (source === "dodge") {
+        attacks[obtainer] = (attacks[obtainer] ?? 0) + sp;
+        continue;
+      }
+      if (source.startsWith("hit ")) {
+        const skillId = source.split(" ")[1] ?? "";
+        const key = sourceMap(ctx, obtainer).get(skillId) ?? `other:${skillId}`;
+        if (key === "basic") attacks[obtainer] = (attacks[obtainer] ?? 0) + sp;
+        else put(spCostOf(ctx, obtainer, skillId) > 0 ? refunds : skills, obtainer, key, sp);
+        continue;
+      }
+      if (source.startsWith("kit:")) {
+        const id = source.slice("kit:".length);
+        const owner = [obtainer, ...team.filter((op) => op !== obtainer)].find((op) => triggerOf(ctx, op, id));
+        const t = owner === undefined ? undefined : triggerOf(ctx, owner, id);
+        if (owner !== undefined && t) {
+          const key = sourceMap(ctx, owner).get(triggerSkillId(owner, t)) ?? `talent:${t.skill ?? t.id}`;
+          put(isRefundTrigger(ctx, owner, t) ? refunds : skills, owner, key, sp);
+          continue;
+        }
+      }
+      other += sp;
+    }
+  }
+  const spent = st.casts.reduce((a, c) => a + spCostOf(ctx, c.operator, c.skill), 0);
+  const sets = (st.spSets ?? []).reduce((a, s) => a + s.to - s.from, 0);
+  const regenerated = spAt(st, st.frame) - spStart(ctx) - sets + spent - granted + st.spOverflow;
+  return { frames: st.frame, regenerated: Math.max(0, regenerated), attacks, other, skills: [...skills.values()], refunds: [...refunds.values()], spent, overflow: st.spOverflow };
+}
+
+/**
+ * Whether a landing is SP-funded (the SP share's damage): its cast's skill costs SP, or, a landing no cast made, its
+ * skillId is an SP-costing kit skill of its operator (a trigger naming it: an entity's or a follow-up's hits). A
+ * status's damage it sets off isn't (its own source).
+ */
+function spFunded(ctx: TimelineContext, st: TimelineState, h: LandedHit): boolean {
+  const c = h.cast === undefined ? undefined : st.casts[h.cast];
+  return c ? spCostOf(ctx, c.operator, c.skill) > 0 : spCostOf(ctx, h.operator, h.skillId) > 0;
+}
+
 /** The last entry at or before a frame (entries in frame order). */
 function lastAt<T extends { readonly frame: number }>(list: readonly T[] | undefined, frame: number): T | undefined {
   let found: T | undefined;
@@ -381,12 +544,21 @@ export function contributionOf(ctx: TimelineContext, st: TimelineState): Contrib
   const statuses = statusLedger(st);
   const breaks = staggerLedger(st);
   const credits = new Map<string, { operator: string; source: string; hitter: string; damage: number }>();
+  // The credits on SP-funded landings, by operator and hitter (the SP share's), and those landings' damage by hitter.
+  const onFunded = new Map<string, { operator: string; hitter: string; damage: number }>();
+  const fundedBy = new Map<string, number>();
+  let fundedNow = false;
   const add = (operator: string, source: string, hitter: string, damage: number) => {
     if (damage === 0) return;
     const k = `${operator}\u0000${source}\u0000${hitter}`;
     const c = credits.get(k);
     if (c) c.damage += damage;
     else credits.set(k, { operator, source, hitter, damage });
+    if (!fundedNow) return;
+    const f = `${operator}\u0000${hitter}`;
+    const x = onFunded.get(f);
+    if (x) x.damage += damage;
+    else onFunded.set(f, { operator, hitter, damage });
   };
   const spread = (owners: Shares, source: string, hitter: string, damage: number) => {
     let w = 0;
@@ -401,6 +573,8 @@ export function contributionOf(ctx: TimelineContext, st: TimelineState): Contrib
   let unsplit = 0;
   for (const h of landedHits(st)) {
     total += h.exact;
+    fundedNow = h.exact !== 0 && spFunded(ctx, st, h);
+    if (fundedNow) fundedBy.set(h.operator, (fundedBy.get(h.operator) ?? 0) + h.exact);
     const event = h.status ? statuses.byEvent.get(h.status) : undefined;
     const baseSource = event ? `status:${event.status}` : hitSource(ctx, st, h);
     const baseOwners = event?.owners ?? one(h.operator);
@@ -424,5 +598,22 @@ export function contributionOf(ctx: TimelineContext, st: TimelineState): Contrib
     spread(baseOwners, baseSource, h.operator, h.exact * split.baseFraction);
     for (const p of split.parts) spread(p.owners, p.source, h.operator, h.exact * p.fraction);
   }
-  return { total, credits: [...credits.values()], unsplit };
+  const sp = spIncomeOf(ctx, st);
+  const funded = [...fundedBy.values()].reduce((a, b) => a + b, 0);
+  return { total, credits: [...credits.values()], unsplit, sp, funded, spCredits: spShareCredits(sp, fundedBy, [...onFunded.values()]) };
+}
+
+/**
+ * The SP share's credits (ContributionReport.spCredits): with I the income and K the skill SP, each operator's credits
+ * on the SP-funded landings of a hitter × ΣK / I pass on (`sp-funded`), and each skill-SP grant g gets those landings'
+ * damage × g / I (`sp:<g's source>`), by hitter. Sums to 0: the credits on a landing sum to its damage.
+ */
+function spShareCredits(sp: SpIncome, fundedBy: ReadonlyMap<string, number>, onFunded: readonly { operator: string; hitter: string; damage: number }[]): ContributionCredit[] {
+  const income = spIncomeTotal(sp);
+  const skill = sp.skills.reduce((a, g) => a + g.sp, 0);
+  if (!(income > 0) || !(skill > 0)) return [];
+  const out: ContributionCredit[] = [];
+  for (const c of onFunded) out.push({ operator: c.operator, source: "sp-funded", hitter: c.hitter, damage: (-c.damage * skill) / income });
+  for (const g of sp.skills) for (const [hitter, d] of fundedBy) out.push({ operator: g.operator, source: `sp:${g.source}`, hitter, damage: (d * g.sp) / income });
+  return out.filter((c) => c.damage !== 0);
 }

@@ -1083,3 +1083,20 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   const sustainedMoments = end > from ? scaleMoments(hitsMoments(landedHits(st).filter((h) => h.frame > from)), 1 / seconds) : NO_DAMAGE;
   return { total, perOperator, byKind, byMinute, first60, openerEnd: from, sustainedDps: end > from ? after / seconds : 0, fired, givenUp, rotation, presses, durationFrames: end, sustainedMoments, ...(options.contribution ? { contribution: contributionOf(ctx, st) } : {}) };
 }
+
+/**
+ * Each operator's attack-input SP a second as the controlled operator (the contribution report's controlled-operator
+ * effect, docs/design/rules.md "The SP share", round 76): the fight played with nothing but basic attacks (no opener,
+ * no rules), that operator controlled, on one seed: its SpIncome.attacks over the fight's seconds. What choosing whom
+ * to control can change of the team's SP, apart from the skills it frees or delays.
+ */
+export function controlledAttackSp(data: GameData, scenario: Omit<TimelineScenario, "rotation">, seed = 1): Readonly<Record<string, number>> {
+  const attacksOnly: RuleList = { opener: [], rules: [], filler: "basic" };
+  return Object.fromEntries(
+    scenario.team.map(({ operator }) => {
+      const run = playRules(data, { ...scenario, controlled: operator }, attacksOnly, { seed, contribution: true });
+      const sp = run.contribution?.sp;
+      return [operator, sp && sp.frames > 0 ? ((sp.attacks[operator] ?? 0) * FPS) / sp.frames : 0];
+    }),
+  );
+}
