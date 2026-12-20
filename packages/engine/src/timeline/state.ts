@@ -272,8 +272,14 @@ export interface EnemyActionSpec {
    * times, not in the data), which ends at the simulation's own first Stagger break after it (its born buff's
    * abilityEvent 21; stagerules.ts breakPhaseModifiers, its Stagger taken resources.ts breakPhasePoise; the
    * backlog-after-round-70 point 1: the unaided run had ended it at the log's break).
+   * `interrupt`: the team interrupts one of its weakness skills (SkillData SetWeaknessAction, EnemyData.weaknessPoise),
+   * which deals it `poise` Stagger (resources.ts interruptPoise; round 74: Hard 11's four a fight, 600 of its 980 bar
+   * in the logs, which the unaided simulation never made); when its AI casts such a skill and the team's hit lands in
+   * the weakness isn't in the data (the unaided run's are the log's: packages/logs stage.ts loggedInterrupts).
    */
-  readonly kind: "attack" | "charge" | "recover" | "enrage" | "revival" | "breakPhase";
+  readonly kind: "attack" | "charge" | "recover" | "enrage" | "revival" | "breakPhase" | "interrupt";
+  /** An `interrupt`'s Stagger, before the enemy's Stagger taken (EnemyData.weaknessPoise: one of its values). */
+  readonly poise?: number;
   readonly at?: readonly number[];
   readonly every?: number;
   readonly from?: number;
@@ -298,6 +304,8 @@ export interface EnemyAction {
   readonly element: Element;
   /** EnemyActionSpec.logTimed: at its frame whatever holds the enemy's clock. */
   readonly logTimed?: true;
+  /** EnemyActionSpec.poise: an `interrupt`'s Stagger. */
+  readonly poise?: number;
 }
 
 /**
@@ -465,6 +473,8 @@ export interface PendingEnemyAction extends ScheduledHeader {
   readonly act: EnemyActionSpec["kind"];
   readonly target: string;
   readonly element: Element;
+  /** EnemyActionSpec.poise: an `interrupt`'s Stagger. */
+  readonly poise?: number;
 }
 
 /** A teammate's next basic attack (teammates.ts), on its clock: its chain's first step, or the next one at its window. */

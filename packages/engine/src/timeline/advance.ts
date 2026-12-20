@@ -9,8 +9,8 @@ import { expireStatus, nextTick, tickStatus } from "../status.ts";
 import type { Cast, PendingEnemyAction, Scheduled, TimelineContext, TimelineState } from "./state.ts";
 import { DIVE, DODGE } from "./rules.ts";
 import { panelAt, timingOf } from "./context.ts";
-import { holdWorld, pauseHold, shiftOperator, slowDown } from "./clock.ts";
-import { gainEnergy, gainSp, levelRevivalAnswer, rebaseCooldowns, refillPoise, reviveTeam, spAt } from "./resources.ts";
+import { breakHold, holdWorld, pauseHold, shiftOperator, slowDown } from "./clock.ts";
+import { gainEnergy, gainSp, interruptPoise, levelRevivalAnswer, rebaseCooldowns, refillPoise, reviveTeam, spAt } from "./resources.ts";
 import { breakPhaseStart, enrageCast } from "./stagerules.ts";
 import { actionFrame, counters } from "./timing.ts";
 import { attackerSide, retakeTickSnapshots, situationAt } from "./situation.ts";
@@ -62,6 +62,12 @@ function enemyAct(ctx: TimelineContext, state: TimelineState, a: PendingEnemyAct
   if (a.act === "recover") return refillPoise(ctx, state);
   if (a.act === "enrage") return enrageCast(ctx, state, a.frame);
   if (a.act === "breakPhase") return breakPhaseStart(ctx, state, a.frame);
+  if (a.act === "interrupt") {
+    // Its Stagger (resources.ts interruptPoise); a break holds every clock, as a hit's (engine assumption break-hold).
+    const r = interruptPoise(ctx, state, a.poise ?? 0, a.frame);
+    const st = r.events.some((e) => e.type === "staggered") ? breakHold(ctx, r.state, a.frame) : r.state;
+    return r.events.length ? runTriggers(ctx, st, r.events, null) : st;
+  }
   // A simulation's revival: the level's answer (its cutscene's exit: combos reset, SP set) and the bars' refill at once.
   if (a.act === "revival") return reviveTeam(ctx, levelRevivalAnswer(ctx, state, a.frame), a.frame);
   const events = enemyActionEvents(ctx, state, a);

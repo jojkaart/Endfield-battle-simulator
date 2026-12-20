@@ -466,9 +466,30 @@ export function dealPoise(ctx: TimelineContext, st: TimelineState, operator: str
   };
   const scalar = clampAttr(ctx.data, Attr.PoiseDamageOutputScalar, attrTotal(ctx, panel, Attr.PoiseDamageOutputScalar) +
     buffAttr(st.buffs, operator, frame, Attr.PoiseDamageOutputScalar, undefined, { accepts, ...(landing?.cast !== undefined ? { cast: landing.cast } : {}) }));
+  return takePoise(ctx, st, value * scalar, operator, frame);
+}
+
+/**
+ * An enemy's interrupted weakness (an enemy action `interrupt`, round 74): a skill of its that opens a weakness
+ * (SkillData SetWeaknessAction), which a hit of the team's interrupts, deals the enemy `poise` Stagger (its interrupted
+ * buff's DamageAction: Hard 11's buff_eny_0090_wgabyss_interrupted_face_to_attacker, the skills' poise_damage 100; the
+ * Rodin's buff_common_interrupted_face_to_attacker, 20), with no attacker scalar, through the enemy's own Stagger taken
+ * (a break phase's too). Credited to the controlled operator (the hit that interrupted isn't known): its `staggered`
+ * and `staggerNode` events name it. Nothing while Staggered.
+ */
+export function interruptPoise(ctx: TimelineContext, st: TimelineState, poise: number, frame: number): { state: TimelineState; events: BattleEvent[] } {
+  if (poise <= 0 || isStaggered(st, frame)) return { state: st, events: [] };
+  return takePoise(ctx, st, poise, st.controlled, frame);
+}
+
+/**
+ * Stagger to the enemy after the attacker's scalar (dealPoise's attribute 26; none for interruptPoise): × the enemy's
+ * attribute 24 and its break phase's factor, the bar's nodes passed and a break at 0.
+ */
+function takePoise(ctx: TimelineContext, st: TimelineState, value: number, operator: string, frame: number): { state: TimelineState; events: BattleEvent[] } {
   // A boss's break phase takes more Stagger (EnemyData.breakPhases poiseDamageTaken: Hard 11's ×1.5), where the
   // scenario enters it (breakPhasePoise above; the log check's replay never does).
-  const dealt = value * scalar * enemyAttr(ctx, Attr.PoiseDamageTakenScalar) * breakPhasePoise(ctx, st, frame);
+  const dealt = value * enemyAttr(ctx, Attr.PoiseDamageTakenScalar) * breakPhasePoise(ctx, st, frame);
   // A stagger that has ended refilled the bar.
   const before = st.stagger.until !== null ? maxPoise(ctx) : st.stagger.poise;
   const poise = before - dealt;
