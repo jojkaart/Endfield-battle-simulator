@@ -544,9 +544,12 @@ background test run: add `--reporter=default
 line's failed tests and first error lines, and `EFSIM-DONE vitest
 pass|fail <passed>/<files>` at the end to wait on; a file whose only
 failures are timeouts prints TIMEOUT, counted apart in the done line
-with its re-run-alone command; that command, premerge's and smoke's
-re-runs take `--testTimeout=300000`, and smoke re-runs such a file once
-alone); a plain
+with its re-run-alone command; that command, premerge's, smoke's and
+lint:changed's re-runs take vitest-progress.ts RERUN_ARGS and RERUN_ENV,
+a 300 s test and hook timeout and EFSIM_TEST_TIMEOUT=300000, and smoke
+re-runs such a file once alone; a test's own timeout argument is
+tests/helpers/timeout.ts `testTimeout(ms)`, which that variable lifts,
+never a bare number: tests/test-timeout.test.ts, round 73); a plain
 `npx vitest run` reads the tree as it goes: don't edit meanwhile, or run it
 at a snapshot, `node scripts/verify-at.ts --snapshot --files <a,b>` (smoke
 fixes its code at queue time too). A test file
@@ -1159,7 +1162,9 @@ version of it (the ref's copy runs under scratch/cli-ab/;
 reads the answer cache: pass `--fresh`)). A new
 test that should fail before the change: `node scripts/verify-at.ts <base>
 --test <file> -t <name>` (`--with-helpers`: the tests/ helpers it imports
-go along from the tree; what the base still lacks is named, round 72). A build offset: `efsim zmdlogs offsets --all`
+go along from the tree; what the base still lacks is named, round 72; a
+failure there is checked against the test's type check at the base: an
+option or member the base's types lack is named, exit 2, round 73). A build offset: `efsim zmdlogs offsets --all`
 finds them, `efsim zmdlogs fit-build <fixture> --operator <op>` fits one
 (`--levels`: the operator's level too, for a broken roster entry: 99fb's
 Purrchena exported at level 1; a roster entry without skill levels, the
@@ -1361,8 +1366,10 @@ needs (Arcane's array into Gloompurge Arcana; Liino's End Stance stays a
 cut), and a buff only damage modifiers read (policydiag.ts
 `onlyModifiersRead`) is a cut only where the run without the press lands
 a later hit that reads it (Rossi's ult_crit_damage; round 72): the
-example teams are tests/policy-checks.test.ts's, played at the lists'
-own fight (`exampleChecks`: `rulesScenario`, 300 s; round 72). A kit stack a game buff shows names it as
+example checks are policydiag.ts `exampleChecks`, played at the lists'
+own fight (`rulesScenario`, 300 s; round 72), which
+tests/policy-checks.test.ts holds every example list to (the CLI's
+lines name the function, never the test file: round 73). A kit stack a game buff shows names it as
 `StackDef.gameBuff` (compiled against BuffData; `efsim kit`'s Stacks
 section and the events view read it, never the note); a kit file's raw
 JSON is @efsim/data `rawKitFile(id)`. A window opener whose game behaviour
@@ -1518,7 +1525,9 @@ complex to verify"):
   (a new file `git add`ed first; the guard refuses a commit by pathspec
   of a path git doesn't know, or of TypeScript `npm run lint:changed`
   didn't pass at those contents, scratch/lint-changed.json, a file
-  restored to the merge base's text counted as passed; `--no-verify`
+  restored to the merge base's text counted as passed; beside another
+  change's failure, `npm run lint:changed -- --paths <files>` checks
+  those alone and adds their pass to the record, round 73; `--no-verify`
   overrides; and a message file holding the last commit's message after
   git's cleanup, the subject of one of the branch's last ten commits, or
   written before HEAD was committed: a Write refused in the same batch,
@@ -1598,7 +1607,10 @@ complex to verify"):
   `efsim find --operators`. A scratch script a doc cites for a number the
   next step builds on moves to `scripts/probes/<topic>/` in that commit,
   with its line in [scripts/probes/README.md](scripts/probes/README.md)
-  (scratch/ is per worktree and goes with it); a probe is typechecked
+  (scratch/ is per worktree and goes with it; a standing doc's new
+  `scratch/<file>.ts` or "scratch script" fails tests/doc-links.test.ts,
+  check-links.ts scratchCitations, the older ones `check-links --scratch`
+  lists, round 73); a probe is typechecked
   and linted and answers `--help` from its header before any work
   (tests/script-help.test.ts).
 - Long runs: start them with the Bash tool's background mode (never `&` or
@@ -1846,8 +1858,11 @@ passes through, for an engine-record point, `kept[:<kind>]` those of a
 record kind measure keeps for a view, `ticket[:<field>]` the test
 lock's Ticket (the jobs whose runLockedAsync / holdLock calls make it),
 `type:<Name>` a sub-record other records hold (ChainStep: its
-declaration, its holders, every file naming it, where a field-by-field
-copy names its type; with its holder's `state:<field>`, round 70),
+declaration, its holders, the files reading a holder's field by its
+word, every file naming it, where a field-by-field copy names its type;
+with its holder's `state:<field>`, round 70; a spec or scenario record's
+new field too, EnemyActionSpec: context.ts reads `.enemyActions` without
+the type's name, round 73),
 a field's writers first (the brief pastes it, not the report's Files
 line; another shared record's brief names its writers by a grep, round
 68); `--files-line "<line>"`: a
