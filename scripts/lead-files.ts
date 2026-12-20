@@ -64,9 +64,12 @@
 //              whose runLockedAsync / holdLock calls make one, describeTicket; round 68, the round-66-lock report
 //              point 3: a brief named the field's readers, and it was written at measure.ts's runLockedAsync call);
 //              `type:<Name>`, a field of a sub-record other records hold (ChainStep in TimelineState.chainNext: its
-//              declaration, the records holding it, every file naming it, where a field-by-field copy names its type;
+//              declaration, the records holding it, the files reading a holder's field (TimelineScenario.enemyActions:
+//              context.ts enemyActionsOf reads `scenario.enemyActions` and never names EnemyActionSpec; round 73, the
+//              round-72-enemy-clock report point 1), every file naming it, where a field-by-field copy names its type;
 //              typeRecord; round 70, the round-69-cast-locks report point 4: a ChainStep field needed state.ts and
-//              clock.ts's copy, neither in the brief);
+//              clock.ts's copy, neither in the brief); paste it for any point adding a field to a spec or scenario
+//              record, not only to TimelineState;
 //              each step's file found by its declaration, so a module
 //              move keeps it right. With `:<field>`, the files that name the field now too, and for `state` and
 //              `scheduled` first the files that write it (an assignment's grep, writerPattern, under the timeline and
@@ -561,8 +564,10 @@ export const RECORD_PATHS: Readonly<Record<string, RecordKind>> = {
  * `--record type:<Name>`: a sub-record other records hold (ChainStep in TimelineState.chainNext; round 70, the
  * round-69-cast-locks report point 4: ChainStep.windowEnd needed state.ts and clock.ts shiftOperator, whose
  * field-by-field copy would have dropped it, and the brief named statekey.ts alone): its declaration, the records
- * holding it (their own `--record`, `state:<field>`), and every file naming it, where a function building or copying
- * one field by field names it as its type.
+ * holding it (their own `--record`, `state:<field>`), the files reading a holder's field (recordPath's `lines`; round
+ * 73, the round-72-enemy-clock report point 1: context.ts enemyActionsOf reads `scenario.enemyActions`, an
+ * EnemyActionSpec list, without naming the type), and every file naming it, where a function building or copying one
+ * field by field names it as its type.
  */
 export function typeRecord(name: string): RecordKind {
   if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name)) throw new Error(`lead-files --record type:${name}: a type's name (type:ChainStep)`);
@@ -571,10 +576,23 @@ export function typeRecord(name: string): RecordKind {
     about: `a field of ${name} ({decl}), a record other records hold: its object literals are built and copied field by field, and a copy that names each field drops a new one silently (a test with a Required<${name}> catches it: tests/chain-shift.test.ts)`,
     steps: [
       { what: `its declaration (${name})`, decl: `(interface|type) ${name}\\b`, under },
-      { what: `the records holding it (a field typed ${name}: its own --record too, e.g. state:<that field>)`, readers: `^\\s*(readonly )?[A-Za-z_$][A-Za-z0-9_$]*\\??: .*\\b${name}\\b`, under },
+      { what: `the records holding it (a field typed ${name}: its own --record too, e.g. state:<that field>)`, readers: holderPattern(name), under },
       { what: `the files naming it (where one is built, copied field by field, keyed or read)`, readers: `\\b${name}\\b`, under },
     ],
   };
+}
+
+/**
+ * A git grep -E pattern for a field typed with a record (`readonly enemyActions?: readonly EnemyActionSpec[];`), not
+ * one typed with a member of it (`kind: EnemyActionSpec["kind"]`).
+ */
+export function holderPattern(name: string): string {
+  return `^\\s*(readonly )?[A-Za-z_$][A-Za-z0-9_$]*\\??: .*\\b${name}\\b([^[]|\\[\\]|$)`;
+}
+
+/** The field names of holderPattern's lines (`enemyActions` of `  readonly enemyActions?: readonly EnemyActionSpec[];`). */
+export function holderFields(lines: readonly string[]): string[] {
+  return [...new Set(lines.map((l) => /^\s*(?:readonly )?([A-Za-z_$][A-Za-z0-9_$]*)\??:/.exec(l)?.[1]).filter((f): f is string => !!f))].sort();
 }
 
 /**
@@ -582,9 +600,11 @@ export function typeRecord(name: string): RecordKind {
  * git grep -E pattern (or naming a word, `words`). Unknown kinds throw with the known ones. A `state` or `scheduled`
  * field's writers come first (round 62, the round-60-records-paperwork report point 1: a brief named landing.ts as
  * where a window opens, and actions.ts runActions writes comboWindow): the engine's and the logs' files that assign it
- * (writerPattern), then the steps, then the files naming it.
+ * (writerPattern), then the steps, then the files naming it. With `lines(pattern, under)` (the matching lines), a
+ * `type:<Name>` adds after its holders the code files reading each holder's field by its word (round 73, the
+ * round-72-enemy-clock report point 1).
  */
-export function recordPath(spec: string, grep: (pattern: string, word: boolean, under?: readonly string[]) => readonly string[]): { readonly about: string; readonly steps: readonly { readonly what: string; readonly files: readonly string[] }[]; readonly field?: { readonly name: string; readonly files: readonly string[]; readonly writers?: readonly string[]; readonly writerDirs?: readonly string[] }; readonly files: readonly string[] } {
+export function recordPath(spec: string, grep: (pattern: string, word: boolean, under?: readonly string[]) => readonly string[], lines?: (pattern: string, under: readonly string[]) => readonly string[]): { readonly about: string; readonly steps: readonly { readonly what: string; readonly files: readonly string[] }[]; readonly field?: { readonly name: string; readonly files: readonly string[]; readonly writers?: readonly string[]; readonly writerDirs?: readonly string[] }; readonly files: readonly string[] } {
   const [kind, given] = spec.split(":", 2) as [string, string | undefined];
   if (kind === "type" && !given) throw new Error(`lead-files --record type: takes a type's name (type:ChainStep)`);
   const path = kind === "type" ? typeRecord(given as string) : RECORD_PATHS[kind];
@@ -592,6 +612,14 @@ export function recordPath(spec: string, grep: (pattern: string, word: boolean, 
   // A type's name is the record itself, no field of it.
   const name = kind === "type" ? undefined : given;
   const steps = path.steps.map((s) => ({ what: s.what, files: s.test ? [s.test] : s.decl ? grep(s.decl, false, s.under) : s.readers ? grep(s.readers, false, s.under) : [] }));
+  if (kind === "type" && lines) {
+    const holders = path.steps[1] as RecordStep;
+    const fields = holderFields(lines(holders.readers as string, holders.under ?? ["packages"]));
+    if (fields.length) {
+      const readers = grep(`\\b(${fields.join("|")})\\b`, false, holders.under).filter((f) => f.endsWith(".ts"));
+      steps.splice(2, 0, { what: `the files reading a holder's field (${fields.map((f) => `.${f}`).join(", ")}: where its values are read or converted without naming ${given})`, files: readers });
+    }
+  }
   const writers = name && path.writerDirs ? grep(writerPattern(name), false, path.writerDirs) : undefined;
   const stepFiles = new Set(steps.flatMap((s) => s.files));
   const named = name ? grep(name, true, path.writerDirs ?? ["packages"]).filter((f) => !path.fieldInSteps || stepFiles.has(f)) : [];
@@ -688,6 +716,12 @@ export function checkFilesLine(line: string): string[] {
   return filesLineFlags(line, { exists, declaring: declaringFiles, mentions });
 }
 
+/** recordPath's lines over this checkout (git grep -h -E: the matching lines themselves). */
+function packagesLines(pattern: string, under: readonly string[]): string[] {
+  const r = spawnSync("git", ["grep", "-h", "-E", "-e", pattern, "--", ...under, ":!scripts/lead-files.ts"], { cwd: ROOT, encoding: "utf8" });
+  return (r.stdout ?? "").split("\n").filter(Boolean);
+}
+
 /** recordPath's grep over this checkout's packages (git grep -l, -E or -w). */
 function packagesGrep(pattern: string, word: boolean, under: readonly string[] = ["packages"]): string[] {
   const r = spawnSync("git", ["grep", "-l", word ? "-w" : "-E", word ? "-F" : "-e", pattern, "--", ...under, ":!scripts/lead-files.ts"], { cwd: ROOT, encoding: "utf8" });
@@ -721,7 +755,7 @@ function main(argv: string[]): number {
   }
   if (values.record.length) {
     for (const spec of values.record) {
-      const r = recordPath(spec, packagesGrep);
+      const r = recordPath(spec, packagesGrep, packagesLines);
       process.stdout.write(`--record ${spec}: ${r.about}; the files it passes through on its way to a view:\n`);
       if (r.field?.writers) process.stdout.write(`  the files that write ${r.field.name} (first: where the record is made; an assignment's grep under ${(r.field.writerDirs ?? WRITER_DIRS).join(", ")}): ${r.field.writers.length ? r.field.writers.join(", ") : "none (a new field: the point names its writer)"}\n`);
       for (const s of r.steps) process.stdout.write(`  ${s.what}: ${s.files.length ? s.files.join(", ") : "(none found: its declaration moved? see RECORD_PATHS)"}\n`);
