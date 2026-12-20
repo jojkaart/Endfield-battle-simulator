@@ -2,11 +2,11 @@
 // per log and a git call each): a run's output file read back, its EFSIM-DONE line and its last lines.
 // scans: scripts/
 import { spawnSync } from "node:child_process";
-import { closeSync, existsSync, mkdtempSync, openSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { declarationFate, declarationText, DONE_FAILURE, DONE_SUCCESS, type DoneWorld, doneExit, doneLineOf, holdoutReach, openedBy, outputState, RUNS_DIR, rerunLines, sameNewTests, tailOf, touchingDeclaration, waitDone, waitDoneOptions, waitOptions, waitProgress, waitRef, where } from "../scripts/runstate.ts";
+import { declarationFate, declarationText, DONE_FAILURE, DONE_SUCCESS, type DoneWorld, doneExit, doneLineOf, holdoutReach, openedBy, outputState, RUNS_DIR, rerunLines, runRecordFile, sameNewTests, tailOf, touchingDeclaration, waitDone, waitDoneOptions, waitOptions, waitProgress, waitRef, where } from "../scripts/runstate.ts";
 import { tempRepo } from "./helpers/git-repo.ts";
 
 describe("runstate --where", () => {
@@ -165,6 +165,23 @@ describe("runstate --where", () => {
       expect(r.stdout).toContain(want);
     }
     expect(existsSync(join(RUNS_DIR, "--help.json"))).toBe(before);
+  });
+
+  // Round 73 (the backlog-after-round-72 point 1): merge.ts's saved test list was scratch/runs/merge-tests.json, the
+  // merge-tests job's own record; `--tests` then read the record as the list. scratch/runs/ holds the run records
+  // alone: every script reaches one through runstate.ts (RUNS_DIR, runRecordFile), none names the folder itself.
+  it("leaves scratch/runs/ to the run records: no script but runstate.ts names it in its code", () => {
+    const root = join(import.meta.dirname, "..");
+    const naming = (readdirSync(join(root, "scripts"), { recursive: true }) as string[])
+      .filter((f) => f.endsWith(".ts") && f !== "runstate.ts")
+      .filter((f) => {
+        const code = readFileSync(join(root, "scripts", f), "utf8")
+          .replace(/\/\*[\s\S]*?\*\//g, "")
+          .replace(/(^|\s)\/\/.*$/gm, "");
+        return /scratch\/runs|["']scratch["']\s*,\s*["']runs["']/.test(code);
+      });
+    expect(naming, "a file of its own outside scratch/runs/ (merge.ts SAVED_TESTS), or a job's record through runstate.ts runRecordFile").toEqual([]);
+    expect(runRecordFile("merge-tests")).toBe(join(RUNS_DIR, "merge-tests.json"));
   });
 
   it("gives a branch's hold-out reach as counts only", () => {

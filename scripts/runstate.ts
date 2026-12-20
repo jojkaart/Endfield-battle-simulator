@@ -134,7 +134,14 @@ export function codeId(): string {
   return diff ? `${head}+${createHash("sha1").update(diff).digest("hex").slice(0, 8)}` : head;
 }
 
-const fileOf = (job: string) => join(RUNS_DIR, `${job.replace(/[^\w.-]/g, "_")}.json`);
+/**
+ * A job's run record, `<root>/scratch/runs/<job>.json`: the one path under scratch/runs/ a script writes or reads, so
+ * nothing else shares it (round 73, the backlog-after-round-72 point 1: merge.ts's saved test list was
+ * scratch/runs/merge-tests.json, the merge-tests job's own record, which overwrote it; tests/runstate.test.ts keeps
+ * every other script's code off scratch/runs/).
+ */
+export const runRecordFile = (job: string, root = ROOT) => join(root, "scratch", "runs", `${job.replace(/[^\w.-]/g, "_")}.json`);
+const fileOf = (job: string) => runRecordFile(job);
 
 export function startRun(job: string, note?: string, pid = process.pid): RunState {
   mkdirSync(RUNS_DIR, { recursive: true });
