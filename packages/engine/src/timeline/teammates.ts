@@ -3,7 +3,7 @@
 // its basic-attack chain whenever its own action is over, and its own skills cut it at once (TimelineOptions.teammateAttacks).
 
 import { activeAt } from "../buffs.ts";
-import type { PendingAuto, TimelineContext, TimelineScenario, TimelineState } from "./state.ts";
+import type { PendingAuto, Scheduled, TimelineContext, TimelineScenario, TimelineState } from "./state.ts";
 import { timingOf } from "./context.ts";
 import { exclusiveUntil, ownHitsLanded } from "./timing.ts";
 import { runTriggers } from "./actions.ts";
@@ -62,12 +62,24 @@ export function teammateStartFrames(ctx: TimelineContext, operator: string, open
 /**
  * A teammate becoming free at `frame` (the fight's start at frame 0): its chain's first step after the start delay
  * (teammateAttack). A teammate runs one chain: a state holds at most one pending `auto` per operator
- * (tests/teammate-invariants.test.ts). Its callers that make an operator free again (drivers.ts applyAt's swap,
- * casting.ts's takesControl) don't yet drop an `auto` still pending from before it was controlled: round 71 found
- * two examples where Laevatain runs two chains after her ultimate (that test's KNOWN_DOUBLED).
+ * (tests/teammate-invariants.test.ts); a caller that makes an operator free again or takes it under control goes
+ * through controlChange, which drops what was pending.
  */
 export function teammateStart(operator: string, frame: number): PendingAuto {
   return { kind: "auto", frame, clock: { operator }, operator, step: frame === 0 ? "opening" : "start" };
+}
+
+/**
+ * A change of control at `frame` (drivers.ts applyAt's swap, casting.ts's takesControl cast): `left` becomes free and
+ * starts its chain afresh (teammateStart), `taken` is controlled. Both lose an `auto` still pending from before: the
+ * left operator's would run a second chain beside the fresh one, and the taken one's a second chain after a later swap
+ * away from it (round 74: Laevatain's ultimate takes control while her own attack is pending, pushed past the ultimate
+ * by her casts; from the swap away from her on she ran two chains, docs/open-problems.md's known model error of round
+ * 71). Without teammate attacks the list is returned as it is.
+ */
+export function controlChange(ctx: TimelineContext, scheduled: readonly Scheduled[], left: string, taken: string, frame: number): readonly Scheduled[] {
+  if (!ctx.scenario.options.teammateAttacks) return scheduled;
+  return [...scheduled.filter((x) => x.kind !== "auto" || (x.operator !== left && x.operator !== taken)), teammateStart(left, frame)];
 }
 
 /** The chain's first step: what a buff maps the basic-attack input to, else the operator's attack 1. */

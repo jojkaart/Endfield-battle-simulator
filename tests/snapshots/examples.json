@@ -31,21 +31,21 @@
   ]
  },
  "antal-focus.scenario.json": {
-  "total": 805451.705,
-  "hits": 160,
-  "casts": 89,
+  "total": 688333.851,
+  "hits": 125,
+  "casts": 64,
   "perOperator": {
    "chr_0023_antal": 55519.222,
    "chr_0013_aglina": 85068.669,
-   "chr_0016_laevat": 664863.814
+   "chr_0016_laevat": 547745.96
   },
-  "digest": "ad68be9c0a07",
+  "digest": "9bd11a6e9f08",
   "windows": [
    "ad22d5989dbc",
-   "7e83fe3397e1",
-   "d3f2ad3783fb",
-   "b1dae6c24aaa",
-   "f2891fd05a93"
+   "19e8e90fc490",
+   "598c1e365631",
+   "bad3883079d7",
+   "d6c08bc39ac6"
   ]
  },
  "arcane-will-solo.scenario.json": {
@@ -246,17 +246,17 @@
   ]
  },
  "gilberta-gravity-field.scenario.json": {
-  "total": 470714.634,
-  "hits": 57,
-  "casts": 27,
+  "total": 418083.053,
+  "hits": 45,
+  "casts": 18,
   "perOperator": {
    "chr_0013_aglina": 59675.771,
-   "chr_0016_laevat": 411038.863
+   "chr_0016_laevat": 358407.282
   },
-  "digest": "305658b54140",
+  "digest": "45ad64c84c57",
   "windows": [
    "426fd16d7d96",
-   "58ed44c0db81"
+   "c773957e36b2"
   ]
  },
  "ink-melt-zero.scenario.json": {
