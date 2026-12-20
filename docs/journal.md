@@ -4,9 +4,55 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 391 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 392 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-20: Friction round 73 B: merge's saved tests, the lock history, verify-at's types, the snapshots run test
+
+Goal: friction round 73's agent B points, on fbc28f03: the backlog-after-round-72
+point 1 and the round-72-lock-queue report points 1–3. A tooling round: no log,
+unaided number or example total moves.
+
+- **merge --tests' saved list** (the backlog point 1): it was
+  scratch/runs/merge-tests.json, the merge-tests job's own run record, so the
+  previous `--tests` run's record overwrote it and `--tests` crashed on the
+  record's missing `head`. merge.ts SAVED_TESTS is now
+  scratch/merge/saved-tests.json, and readSavedTests refuses a file without a
+  `head` string and a `files` list, naming its fields. runstate.ts
+  runRecordFile is the one path of a job's record (startRun, endRun, and
+  at-commit.ts snapshotsInFlight, its one read elsewhere), and
+  tests/runstate.test.ts holds every other script's code off scratch/runs/.
+- **The lock history** (point 1): a history line (lockqueue.ts Past, written
+  by pastOf) now keeps the ticket's estimate, `declared` (--expect) and
+  `workers`. replayArrivals estimates a run as it was queued where the line
+  keeps it, its ticket taking the recorded workers; `--what-if` moves only a
+  run of declared threads or estimate under 10 min. Older lines keep the old
+  guesses (the key's earlier runs; run time under 10 min), counted apart in
+  the what-if's header. The history is append-only and its older lines stay
+  readable: no format change.
+- **verify-at's types** (point 2): a test that fails at the base is now
+  typechecked there (typecheck-scratch.ts typeErrors on the copied test and
+  helpers, the base's tsconfig), with or without `--with-helpers`; an option,
+  member or export its types lack (verify-at.ts missingByTypes) makes the
+  verdict "can't run there", exit 2. The report's own case,
+  tests/teammate-invariants.test.ts at e2971f42~1 `--with-helpers`, now says
+  "type check: atPress missing at the base" (it had read "fails, as it
+  should", on its sanity check). Checked on "fails" only: a passing or
+  unloadable run needs no typecheck.
+- **The snapshots run under the lock** (point 3): tests/snapshot-file.test.ts
+  spawns scripts/snapshots.ts with a record whose code is the tree's with one
+  path more and an unknown flag: it refuses on that path, never reads the flag,
+  and ends `EFSIM-DONE snapshots fail` in about a second. The report's worry,
+  every tracked path printed, went away by naming only the extra path. The
+  spawn's run record would have overwritten the worktree's own
+  scratch/runs/snapshots.json (a real snapshots run's, which `--where` and
+  at-commit read; a premerge's suites run this file meanwhile), so runstate.ts
+  RUNS_DIR takes EFSIM_RUNS_DIR, which the test sets to a temporary folder.
+
+For the lead: docs/for-the-lead/round-73-b-lock-merge.md (CLAUDE.md's
+verify-at sentence). The backlog file's "Closed by" lines are left to the
+paperwork (the round's rule: the reports in docs/friction/ aren't edited).
 
 ## 2026-12-19: Friction round 72: the paperwork
 
@@ -401,58 +447,3 @@ Problems: the first otherFits replay test on 4bfc took 48 s; it moved to
 c6d8 in a file of its own (tests/unaided-other-fits.test.ts). Under
 load lint:changed failed one run of named tests that each passed alone;
 point 4's commit took `--no-verify` after they passed separately.
-
-## 2026-12-19: Round 71 D: the rules searches, the example checks and team-ab
-
-Goal: the six points of docs/friction/2026-12-19-si-mimino-rossi-endmin-team.md
-(friction round 71, agent D), behaviour-preserving: no example list or
-number changes.
-
-Done, one commit a point:
-
-- Point 1: the searches apply the example checks (engine policydiag.ts
-  checkRuleRun). The guided search refuses a candidate failing them on
-  more screening runs than the current list, and tries each rule whose
-  presses cut their operator's own ultimate state with a `since` guard
-  (`guardEdits`); `--out` is written only when the final list fails
-  `exampleChecks` (the test's runs) and the verify runs' checks no more
-  often than the input list. `efsim rules` and the table print the
-  verdict; team-ab's comparison leaves that line out. Finding: the
-  Estella example list fails the checks on 3 of 6 runs at 300 s
-  (Akekuri's combo, rule 10, cutting her own squad_atk and zone_hold);
-  it passes at the test's 120 s. A 15 s guard fixes it for −0.3%
-  (docs/design/rules.md "Checks on a run"); the list is left as it is.
-  The Rossi cut the report saw doesn't reproduce with the current list.
-- Point 2: rules.ts `exampleTeams` is the one list (team-ab, its
-  SHORT_SEED_TEAMS, tests/policy-checks and policy-stepping), and
-  tests/team-order and examples carry a `// scans: examples/` header;
-  docs/design/rules.md "Adding an example team" is the checklist.
-- Point 4: `rules --json` has each seed's whole-fight total and damage
-  by operator and skill kind (engine PolicyRun.byKind, tallied after the
-  run, no driver change), `--by-kind` prints it; engine `rulesScenario`
-  is the fight and crit mode `efsim rules` plays, named in the scratch
-  template.
-- Point 5: `--controlled-variant <op>` and `--build-variant
-  <op>.<path>=<value>` (checked against the build schema) derive a
-  variant of both starts without a file.
-- Point 3: `--guided` scores a list on every variant's starts, and with
-  several start lists searches from each and pairs the final lists on
-  seeds from 3001 (`compareGuided`). Measured on the five example teams
-  (rules.md "The objective across starts"): ×2.1–2.4 runs for one
-  variant, ×1.56 time over the five; the Estella plain search gained on
-  the given start and lost 2.1% with Akekuri controlled, which the
-  variant search avoided; Typhoeus-Perlica's variant search kept an
-  edit (+1.53% ± 0.35 over four starts) the plain one didn't find. Kept
-  as options; the default search is unchanged.
-- Point 6: the bias probe's `--operator Endministrator` is both ids;
-  an unknown name is a one-line error.
-
-Decisions: the example checks gate `--out` relative to the input list
-(no worse), not absolutely, since an example list may already fail at
-300 s (Estella); the guard is tried as an edit and judged like any
-other, so it never weakens the bar. CLAUDE.md lines are proposed in
-docs/for-the-lead/round-71-rules-searches.md.
-
-Problems: a policy-stepping test timed out (60 s) in lint:changed while
-the point-3 measurement held three cores; points 3 and 6 were
-committed with --no-verify after their own tests passed.
