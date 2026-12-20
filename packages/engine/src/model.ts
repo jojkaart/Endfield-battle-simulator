@@ -321,6 +321,13 @@ export interface EnemyData {
    */
   readonly breakPhases?: readonly EnemyBreakPhase[];
   /**
+   * The Stagger its interrupted weaknesses deal (packages/data stageRules.ts loadWeaknessPoise, round 74): each value
+   * once, ascending, over its skills that open a weakness (SkillData SetWeaknessAction, whose trigger creates an
+   * interrupted buff with a `poise_value`: Hard 11's boss 100, the Rodin's 20, the Si boss's 15 and 20). An enemy
+   * action `interrupt` deals one (timeline resources.ts interruptPoise). Absent: no such skill fetched.
+   */
+  readonly weaknessPoise?: readonly number[];
+  /**
    * A number shield that takes whole hits (Hard 33's slugs: packages/data enemyFacts.ts NUMBER_SHIELD_ENEMIES) and the
    * team SP its count reaching 0 gives (BuffData buff_common_enemy_numshield_zero's ObtainCostAction, of `spKind`; the
    * stage's own unshielding is buff_common_enemy_numshield_zero_first, which gives none). Absent: no such shield.

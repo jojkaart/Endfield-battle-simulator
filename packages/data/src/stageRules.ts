@@ -241,6 +241,7 @@ export function stageRulesNotRead(source: SourceName, aliases: Readonly<Record<s
     ["loadOpeningShields", loadOpeningShields(source, aliases), own],
     ["loadEnrageShields", loadEnrageShields(source, aliases), own],
     ["loadRevivals", loadRevivals(source, aliases), own],
+    ["loadWeaknessPoise", loadWeaknessPoise(source, aliases), own],
   ];
   return loads.flatMap(([loader, load, enemies]) => Object.entries(load.notRead).map(([id, why]) => ({ loader, id, enemies: enemies(id), why })));
 }
@@ -371,6 +372,53 @@ export function loadBreakPhases(source: SourceName, aliases: Readonly<Record<str
       }
       out[alias.id] = { phases, attributeScales };
     }
+  });
+}
+
+/**
+ * The Stagger an enemy's interrupted weaknesses deal (engine EnemyData.weaknessPoise; round 74): over the SkillData of
+ * its display template (`<template>_*`: which of them a variant casts is its AI's, not fetched), each enabled
+ * SetWeaknessAction's trigger creating a buff whose blackboard is assigned a `poise_value` (the buff's DamageAction
+ * reads it: buff_eny_0090_wgabyss_interrupted_face_to_attacker, buff_common_interrupted_face_to_attacker,
+ * buff_common_interrupted): a direct value (useDirectValue: the Rodin's 20) or the skill's blackboard key it names
+ * (Hard 11's poise_damage 100: its numericValue 120 is a fallback the logs refuse, four drops of 150 = 100 × the phase's
+ * 1.5 a fight). Each value once, ascending; none: no entry. A key the skill's blackboard lacks is refused.
+ */
+export function loadWeaknessPoise(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): StageLoad<readonly number[]> {
+  const dir = join(sourceDir("rmxlinux"), "Json", "SkillData");
+  const files = existsSync(dir) ? readdirSync(dir) : [];
+  const byTemplate = new Map<string, number[]>();
+  const valuesOf = (template: string): number[] => {
+    const kept = byTemplate.get(template);
+    if (kept) return kept;
+    const values = new Set<number>();
+    for (const file of files) {
+      if (!file.startsWith(`${template}_`) || !file.endsWith(".json")) continue;
+      const skillId = file.slice(0, -".json".length);
+      const skill = readSkill(source, skillId);
+      if (!skill) continue;
+      const board = new Map(((skill["blackboard"] ?? []) as Obj[]).map((b) => [String(b["key"]), b["valueDouble"]]));
+      for (const w of findAll(skill, "SetWeaknessAction")) {
+        for (const c of findAll(w["triggerActions"], "CreateBuffAction")) {
+          for (const made of (c["buffs"] ?? []) as Obj[]) {
+            for (const item of (made["assignItems"] ?? []) as Obj[]) {
+              if (item["targetKey"] !== "poise_value") continue;
+              const where = `SkillData/${skillId}: ${String(made["buffId"])}'s poise_value`;
+              const value = item["useDirectValue"] === true ? item["numericValue"] : board.get(String(item["inputValueKey"]));
+              if (typeof value !== "number") throw new DataError(source, where, `reads ${String(item["inputValueKey"])}, which the skill's blackboard lacks`);
+              values.add(Math.round(value * 1e6) / 1e6);
+            }
+          }
+        }
+      }
+    }
+    const out = [...values].sort((a, b) => a - b);
+    byTemplate.set(template, out);
+    return out;
+  };
+  return readEach<EnemyAlias, readonly number[]>(byEnemy(aliases), (_, alias, out) => {
+    const values = valuesOf(alias.displayTemplate);
+    if (values.length) out[alias.id] = values;
   });
 }
 
