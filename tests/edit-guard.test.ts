@@ -346,6 +346,8 @@ describe("scripts/bash-guard.ts", () => {
     const files = [{ path: "scripts/a.ts", hash: contentHash("a") }, { path: "tests/b.test.ts", hash: contentHash("b") }];
     expect(uncheckedCommitRefusal(files, undefined)).toMatch(/scripts\/a\.ts, tests\/b\.test\.ts.*npm run -s lint:changed.*--no-verify/);
     expect(uncheckedCommitRefusal(files, { "scripts/a.ts": contentHash("a"), "tests/b.test.ts": contentHash("old b") })).toMatch(/a file no passing lint:changed checked as it stands \(tests\/b\.test\.ts\)/);
+    // Round 73 (the round-72-rules-tools report point 1): the scoped run for a commit beside another change's failure.
+    expect(uncheckedCommitRefusal(files, undefined)).toContain("npm run -s lint:changed -- --paths scripts/a.ts tests/b.test.ts checks the commit's files alone");
     expect(uncheckedCommitRefusal(files, { "scripts/a.ts": contentHash("a"), "tests/b.test.ts": contentHash("b"), "x.ts": "0" })).toBeUndefined();
     expect(typedSource("scripts/a.ts") && !typedSource("scratch/x.ts") && !typedSource("docs/a.md")).toBe(true);
     // lint:changed records what it read, before its checks run.

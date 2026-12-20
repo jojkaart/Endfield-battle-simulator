@@ -21,3 +21,21 @@ tests/helpers/timeout.ts `testTimeout(ms)`, which that variable lifts,
 never a bare number: tests/test-timeout.test.ts, round 73); a plain
 >>>>>>>
 ```
+
+The commit guard's sentence ("Worktrees and sub-agents", the commit
+messages' item): a commit beside another change that fails lint:changed
+(a point whose test waits on a measurement) runs it on the commit's files
+alone (round 73, the round-72-rules-tools report point 1).
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+  didn't pass at those contents, scratch/lint-changed.json, a file
+  restored to the merge base's text counted as passed; `--no-verify`
+=======
+  didn't pass at those contents, scratch/lint-changed.json, a file
+  restored to the merge base's text counted as passed; beside another
+  change's failure, `npm run lint:changed -- --paths <files>` checks
+  those alone and adds their pass to the record, round 73; `--no-verify`
+>>>>>>>
+```

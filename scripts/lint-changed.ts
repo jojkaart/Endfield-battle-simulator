@@ -50,18 +50,25 @@
 // Round 72 (four round-71 reports): a vitest step whose only failures are timeouts re-runs those files alone with a
 // 300 s timeout, as premerge and smoke do (vitestWithRerun), and a pass there is a pass, its `TIMEOUT (passed alone)`
 // line said and its files in the pass record's `rerun`, so the commit guard takes the commit.
+// Round 73 (the round-72-rules-tools report point 1: one point's failing test, waiting on a 25 min measurement, failed
+// every lint:changed run, and the guard then refused an unrelated point's commit, its diff set aside by hand):
+// `--paths <file|folder/>…` checks those of the changed files alone (ESLint, the registry checks, the named tests,
+// the typecheck, at their working-tree text), and a pass adds their hashes to the last pass record (scopedRecord), so
+// the guard takes a commit of those paths while another point's test still fails.
 //
-// Usage: npm run lint:changed [-- <base-ref>] [--named-budget <s>]   (exit code: ESLint's, else the registry tests'; 0
-//                                                  when nothing changed; the last line EFSIM-DONE lint-changed
-//                                                  pass|fail; --named-budget: the named tests' seconds, 30 by
-//                                                  default, 0 names them only)
+// Usage: npm run lint:changed [-- <base-ref>] [--named-budget <s>] [--paths <file|folder/>…]
+//                                                  (exit code: ESLint's, else the registry tests'; 0 when nothing
+//                                                  changed; the last line EFSIM-DONE lint-changed pass|fail;
+//                                                  --named-budget: the named tests' seconds, 30 by default, 0 names
+//                                                  them only; --paths: only those changed files, e.g. a commit's
+//                                                  pathspecs, their pass added to the last record's)
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LINT_PASS_FILE, passRecord } from "./bash-guard.ts";
+import { LINT_PASS_FILE, passRecord, type LintPassRecord } from "./bash-guard.ts";
 import { doneLine } from "./done-line.ts";
 import { FIXTURE_DATA_DIR, fixtureDataOffenders } from "./fixture-data-scan.ts";
 import { kitApplierReport } from "./kit-appliers.ts";
@@ -388,11 +395,58 @@ export function budgetedTests(named: readonly string[], times: ReadonlyMap<strin
   return { run, left, own };
 }
 
-async function main(argv: string[]): Promise<number> {
-  const nb = argv.indexOf("--named-budget");
-  const budgetS = nb >= 0 ? Number(argv[nb + 1]) : NAMED_BUDGET_S;
+/**
+ * lint:changed's arguments: the base ref (the first other argument, main by default), `--named-budget <s>` and
+ * `--paths <file|folder/>…` (every argument after it up to the next option; repository-relative, `./` dropped).
+ */
+export function lintArgs(argv: readonly string[], root = ROOT): { readonly base: string; readonly budgetS: number; readonly paths?: readonly string[] } {
+  let base: string | undefined;
+  let budgetS = NAMED_BUDGET_S;
+  let paths: string[] | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i] as string;
+    if (a === "--named-budget") budgetS = Number(argv[++i]);
+    else if (a === "--paths") {
+      paths = [];
+      while (i + 1 < argv.length && !(argv[i + 1] as string).startsWith("--")) {
+        const p = argv[++i] as string;
+        paths.push((isAbsolute(p) ? relative(root, p) : p).replace(/^\.\//, ""));
+      }
+    } else if (!a.startsWith("--") && base === undefined) base = a;
+  }
   if (!(budgetS >= 0)) throw new Error("--named-budget takes seconds (0: name the tests only)");
-  const base = argv.find((a, i) => !a.startsWith("--") && (nb < 0 || i !== nb + 1)) ?? "main";
+  if (paths && !paths.length) throw new Error("--paths takes the files to check (a folder ending in /: the files under it)");
+  return { base: base ?? "main", budgetS, ...(paths ? { paths } : {}) };
+}
+
+/** Whether a repository-relative file is one of `--paths`' (a path ending in "/" is a folder). */
+export function inPaths(paths: readonly string[], file: string): boolean {
+  return paths.some((p) => (p.endsWith("/") ? file.startsWith(p) : file === p));
+}
+
+/**
+ * The pass record a `--paths` run writes (round 73, the round-72-rules-tools report point 1): the last record's files
+ * with this run's over them, so a scoped pass doesn't drop the files an earlier pass checked (the guard compares each
+ * hash with the file as it stands: an older entry of a file changed since is no pass), and the re-run files of both.
+ */
+export function scopedRecord(previous: Partial<LintPassRecord> | undefined, record: LintPassRecord): LintPassRecord {
+  const rerun = [...new Set([...(previous?.rerun ?? []), ...(record.rerun ?? [])])];
+  return { files: { ...(previous?.files ?? {}), ...record.files }, ...(rerun.length ? { rerun } : {}) };
+}
+
+/** The pass record on disk (LINT_PASS_FILE), or undefined. */
+function lastRecord(): Partial<LintPassRecord> | undefined {
+  try {
+    return JSON.parse(readFileSync(join(ROOT, LINT_PASS_FILE), "utf8")) as Partial<LintPassRecord>;
+  } catch {
+    return undefined;
+  }
+}
+
+async function main(argv: string[]): Promise<number> {
+  const { base, budgetS, paths } = lintArgs(argv);
+  // Round 73 (the round-72-rules-tools report point 1): `--paths` checks those changed files alone.
+  const scope = (f: string) => !paths || inPaths(paths, f);
   // Hashed before the checks run: a file edited meanwhile no longer matches its record (round 60, the
   // round-58-lock-and-test-tools report point 1).
   const read = (f: string) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f)) : undefined);
@@ -404,11 +458,15 @@ async function main(argv: string[]): Promise<number> {
     const r = spawnSync("git", ["show", `${mergeBase}:${f}`], { cwd: ROOT, maxBuffer: 64 << 20 });
     return now !== undefined && r.status === 0 && Buffer.compare(r.stdout, now) === 0;
   };
-  const record = passRecord(recordedFiles(changedFiles(base), fromHead, atBase), read);
+  const allCode = changedFiles(base);
+  const changedCode = allCode.filter(scope);
+  if (paths) process.stdout.write(`lint:changed: --paths: ${changedCode.length} of the ${allCode.length} .ts / .js files changed since the merge base with ${base} checked (${changedCode.join(", ") || "none"}); a pass adds their hashes to ${LINT_PASS_FILE}'s\n`);
+  const record = passRecord(recordedFiles(changedCode, fromHead.filter(scope), atBase), read);
   const failed: FailedStep[] = [];
-  const lint = lintMain(base);
+  const lint = lintMain(base, changedCode);
   if (lint.status !== 0) failed.push({ step: "eslint", ...(lint.detail ? { detail: lint.detail } : {}) });
-  const changed = changedAny(base);
+  const changed = changedAny(base).filter(scope);
+  const added = addedFiles(base).filter(scope);
   // Round 72 (the round-71-versions-casts-leadfiles report point 4): the fixture-data rule's scan, in milliseconds,
   // before the long steps (its test runs later too, with its replay check).
   const fixtureData = fixtureDataStep(changed, () => fixtureDataOffenders());
@@ -427,13 +485,13 @@ async function main(argv: string[]): Promise<number> {
         const tests = logCheckTests(now);
         for (const l of helperReachLines(reach.reasons, (f) => tests.map((t) => graph.chain(t, f)).find((c) => c !== undefined))) process.stdout.write(`${l}\n`);
       }
-      const planning = planningReach(reach.reasons);
+      const planning = planningReach(reach.reasons).filter(scope);
       if (planning.length) failed.push({ step: `the pending logs' check's reach names ${planning.join(", ")}`, detail: "the log check never imports planning/: a name followed to the wrong module (node scripts/test-inputs.ts --chain tests/slow/logs-pending-1.test.ts <file>); tests/test-inputs.test.ts would fail" });
     } catch (e) {
       process.stdout.write(`lint:changed: the pending logs' check's reach not read (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
     }
   }
-  const checks = registryChecks(changed, addedFiles(base), (f) => linesAdded(base, f), (f) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : undefined));
+  const checks = registryChecks(changed, added, (f) => linesAdded(base, f), (f) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : undefined));
   let status = lint.status;
   // Round 64 (the round-62-guards-paperwork report point 2): the source-scan registry's text match on each changed test
   // file (milliseconds), where only tests/test-inputs.test.ts ran it.
@@ -490,7 +548,7 @@ async function main(argv: string[]): Promise<number> {
   // Round 64 (the round-62-measure-reach report point 1: tests/identity.test.ts pinned a changed script's labels and
   // failed only at premerge, six commits on): the test files naming a declaration the changed scripts and packages
   // changed (test-inputs.ts namedTestsOf, --related --named's), run within NAMED_BUDGET_S of their premerge times.
-  const sources = changedFiles(base).filter(namesTests);
+  const sources = changedCode.filter(namesTests);
   if (sources.length) {
     const since = git("merge-base", base, "HEAD").trim();
     const disk = (f: string) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : "");
@@ -517,7 +575,7 @@ async function main(argv: string[]): Promise<number> {
   }
   // Round 72 (the round-71-measure-queue report point 1): a move's source (a changed file whose top-level names an
   // added file now declares) may be pinned by a test quoting its path, which no import or name leads to.
-  const moved = moveSources(addedFiles(base).filter((f) => /^(?:scripts|packages)\/.*\.ts$/.test(f) && existsSync(join(ROOT, f))), changedFiles(base).filter(namesTests), (f) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : ""), (f) => textAt(git("merge-base", base, "HEAD").trim(), f));
+  const moved = moveSources(added.filter((f) => /^(?:scripts|packages)\/.*\.ts$/.test(f) && existsSync(join(ROOT, f))), changedCode.filter(namesTests), (f) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : ""), (f) => textAt(git("merge-base", base, "HEAD").trim(), f));
   if (moved.length) {
     const tests = git("ls-files", "--cached", "--others", "--exclude-standard", "--", "tests").split("\n").filter((f) => f.endsWith(".test.ts") && existsSync(join(ROOT, f)));
     const pinning = [...new Set([...pathPinningTests(tests, moved, (t) => readFileSync(join(ROOT, t), "utf8")).values()].flat())].sort();
@@ -544,7 +602,7 @@ async function main(argv: string[]): Promise<number> {
   } else {
     // Round 54 (the round-52-tools report point 1): vitest strips types, so a test file's type error passed it and
     // this check, and only premerge's typecheck found it. The changed files and the project files importing them.
-    const s = typecheckChanged(changedFiles(base));
+    const s = typecheckChanged(changedCode);
     if (s.status !== 0) {
       failed.push({ step: "the typecheck of the changed files", ...(s.detail ? { detail: s.detail } : {}) });
       if (status === 0) status = s.status;
@@ -555,7 +613,8 @@ async function main(argv: string[]): Promise<number> {
   if (status === 0 && failed.length) status = 1;
   if (status === 0) {
     mkdirSync(join(ROOT, dirname(LINT_PASS_FILE)), { recursive: true });
-    writeFileSync(join(ROOT, LINT_PASS_FILE), `${JSON.stringify(reruns.length ? { ...record, rerun: reruns } : record, null, 1)}\n`);
+    const own: LintPassRecord = reruns.length ? { ...record, rerun: reruns } : record;
+    writeFileSync(join(ROOT, LINT_PASS_FILE), `${JSON.stringify(paths ? scopedRecord(lastRecord(), own) : own, null, 1)}\n`);
   }
   // Round 64 (the round-62-rules-lock report point 3): premerge's journal refusal, as a note while there is time.
   const note = journalNote(changed, missingJournal);
@@ -595,9 +654,8 @@ function typecheckChanged(changed: readonly string[]): { readonly status: number
   return { status: 1, detail: `${got.count} type error(s)` };
 }
 
-/** ESLint on the changed files: its exit status, and its errors in a few words (eslintSummary) for the closing lines. */
-function lintMain(base: string): { readonly status: number; readonly detail?: string } {
-  const files = changedFiles(base);
+/** ESLint on the changed files (`files`, changedFiles' or `--paths`' share of them): its exit status, and its errors in a few words (eslintSummary) for the closing lines. */
+function lintMain(base: string, files: readonly string[]): { readonly status: number; readonly detail?: string } {
   if (!files.length) {
     process.stdout.write(`lint:changed: no .ts / .js file changed since the merge base with ${base}\n`);
     return { status: 0 };

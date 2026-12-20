@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { againDetail, budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, fixtureDataStep, helperReachLines, journalNote, logReachLine, moveSources, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, typecheckTargets, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
+import { againDetail, budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, fixtureDataStep, helperReachLines, inPaths, journalNote, lintArgs, logReachLine, moveSources, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, scopedRecord, typecheckTargets, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
 import { fixtureDataOffenders, takersOf } from "../scripts/fixture-data-scan.ts";
 import { missingJournal, type VitestReport } from "../scripts/premerge.ts";
 import { registryChecks } from "../scripts/registry-checks.ts";
@@ -118,6 +118,25 @@ describe("lint:changed's timeout re-run", () => {
     expect(againDetail(["tests/slow/a.test.ts"])).toMatch(/timed out again alone with a 300 s timeout: a hang the change made/);
     const passed = fake([{ status: 0 }]);
     expect(vitestWithRerun(["tests/a.test.ts"], [], passed.runner, "/tmp/r.json", "/r")).toEqual({ status: 0, rerun: [], again: [] });
+  });
+});
+
+// Round 73 (the round-72-rules-tools report point 1): one point's failing test failed every lint:changed run, and the
+// commit guard refused an unrelated point's commit; `--paths` checks a commit's files alone.
+describe("lint:changed --paths", () => {
+  it("reads the base, the budget and the paths up to the next option", () => {
+    expect(lintArgs([])).toEqual({ base: "main", budgetS: 30 });
+    expect(lintArgs(["HEAD~2", "--named-budget", "0"])).toEqual({ base: "HEAD~2", budgetS: 0 });
+    expect(lintArgs(["--paths", "./scripts/a.ts", "tests/", "--named-budget", "5", "dev"])).toEqual({ base: "dev", budgetS: 5, paths: ["scripts/a.ts", "tests/"] });
+    expect(lintArgs(["--paths", "/r/scripts/b.ts"], "/r").paths).toEqual(["scripts/b.ts"]);
+    expect(() => lintArgs(["--paths", "--named-budget", "5"])).toThrow(/--paths takes the files/);
+    expect(inPaths(["scripts/a.ts", "tests/"], "scripts/a.ts") && inPaths(["tests/"], "tests/x/y.test.ts")).toBe(true);
+    expect(inPaths(["scripts/a.ts"], "scripts/a.tsx") || inPaths(["tests/"], "testsx.ts")).toBe(false);
+  });
+
+  it("adds a scoped pass to the last record, the newer hash winning", () => {
+    expect(scopedRecord({ files: { "a.ts": "1", "b.ts": "2" }, rerun: ["tests/x.test.ts"] }, { files: { "b.ts": "3", "c.ts": "4" } })).toEqual({ files: { "a.ts": "1", "b.ts": "3", "c.ts": "4" }, rerun: ["tests/x.test.ts"] });
+    expect(scopedRecord(undefined, { files: { "c.ts": "4" } })).toEqual({ files: { "c.ts": "4" } });
   });
 });
 

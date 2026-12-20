@@ -617,12 +617,13 @@ export const typedSource = (path: string) => /\.(?:ts|mts|cts)$/.test(path) && !
  * Why a commit's TypeScript files go in unchecked (round 60, the round-58-lock-and-test-tools report point 1: vitest
  * strips types, eslint here doesn't typecheck, and a commit passed both with three type errors that a later
  * `lint:changed` found): `files`, the TypeScript files the commit changes with their hashes as they stand; `passed`,
- * the last passing lint:changed's record (LINT_PASS_FILE), or undefined.
+ * the last passing lint:changed's record (LINT_PASS_FILE), or undefined. It names `lint:changed -- --paths` with the
+ * stale files (round 73, the round-72-rules-tools report point 1: another point's failing test blocked every commit).
  */
 export function uncheckedCommitRefusal(files: readonly { readonly path: string; readonly hash: string }[], passed: Readonly<Record<string, string>> | undefined): string | undefined {
   const stale = files.filter((f) => passed?.[f.path] !== f.hash).map((f) => f.path);
   if (!stale.length) return undefined;
-  return `git commit of TypeScript ${stale.length === 1 ? "a file" : "files"} no passing lint:changed checked as ${stale.length === 1 ? "it stands" : "they stand"} (${stale.slice(0, 4).join(", ")}${stale.length > 4 ? `, ${stale.length - 4} more` : ""}): vitest strips types, so a test run passes a type error. Run npm run -s lint:changed first (ESLint and the typecheck of the changed files, seconds; a pass records them in ${LINT_PASS_FILE}), then the same commit again. A commit that must go in as it is: add --no-verify.`;
+  return `git commit of TypeScript ${stale.length === 1 ? "a file" : "files"} no passing lint:changed checked as ${stale.length === 1 ? "it stands" : "they stand"} (${stale.slice(0, 4).join(", ")}${stale.length > 4 ? `, ${stale.length - 4} more` : ""}): vitest strips types, so a test run passes a type error. Run npm run -s lint:changed first (ESLint and the typecheck of the changed files, seconds; a pass records them in ${LINT_PASS_FILE}), then the same commit again; while another change in the tree fails it (a test waiting on a measurement), npm run -s lint:changed -- --paths ${stale.length <= 4 ? stale.join(" ") : "<the commit's files>"} checks the commit's files alone. A commit that must go in as it is: add --no-verify.`;
 }
 
 /**
