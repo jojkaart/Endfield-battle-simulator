@@ -19,12 +19,15 @@
 // Per key also whether the simulation ever applied it in that fight (any unaided landing's modifiers): a buff the
 // simulation never makes is a mechanism it lacks, not a timing.
 //
-// Usage: node scripts/probes/unaided/modifier-census.ts [ids…] [--rows <file.jsonl>] [--top n] [--fights] [--operator <op>]
+// Usage: node scripts/probes/unaided/modifier-census.ts [ids…] [--rows <file.jsonl>] [--top n] [--fights] [--operator <op>] [--teammates]
 //        node scripts/probes/unaided/modifier-census.ts --from <file.jsonl> [--top n] [--fights] [--operator <op>]
 //
 // --rows: each fight's census (CensusFight) one JSON line, written as the replays go; --from prints the tables from such
 // a file with no replay (seconds, no lock). --operator: only the logged hits of that operator (a name or id). --fights:
-// per fight its gap and top keys. --top: how many keys the tables print (default 40).
+// per fight its gap and top keys. --top: how many keys the tables print (default 40). --teammates: the teammates'
+// own attacks alone, the forced run's (packages/logs teammatesteps.ts forcedTeammateRun: the check's presses at their
+// logged frames) against the logged hits of the replay's teammate casts (round 74; CensusSide), the "unaided" columns
+// then the forced run's.
 //
 // Development logs only (devFixtures: verified and pending; never fixtures/holdout/); several-targets fights left out.
 // A replay and an unaided run per fight: run it under the lock in the background
@@ -35,7 +38,8 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadGameData, operatorId } from "@efsim/data";
 import { landingDamage, type DamageOptions, type GameData, type LandedHit, type LandingInputs, type Modifier } from "@efsim/engine";
-import { devFixtures, engineCheck, fixtureData, hitPlace, isStatusModifier, logBuffReplay, placeHits, readingBasis, unaidedRun, type LogFixture } from "@efsim/logs";
+import { landedHits } from "@efsim/engine/core";
+import { devFixtures, engineCheck, fixtureData, forcedTeammateRun, hitPlace, isStatusModifier, logBuffReplay, placeHits, readingBasis, unaidedRun, type LogBuffReplay, type LogFixture } from "@efsim/logs";
 import { printHelp } from "../../usage.ts";
 
 /** How far (frames) a logged hit's landing and an unaided landing of the same skill and hit may be apart and still pair. */
@@ -135,13 +139,28 @@ const expected = (o: DamageOptions): DamageOptions => {
   return rest;
 };
 
+/**
+ * Which simulation a census reads: the unaided run's landings against every logged hit, or (`teammates`) the forced
+ * run's teammate steps (packages/logs teammatesteps.ts forcedTeammateRun: the check's presses at their logged frames,
+ * the engine's teammates attacking) against the logged hits of the replay's teammate casts: the teammates' per-step
+ * value with the log's presses (round 74).
+ */
+export type CensusSide = "unaided" | "teammates";
+
+/** A forced run's teammate landings (casts marked teammate), with their inputs, up to the fight's end. */
+export function forcedTeammateLandings(data: GameData, fx: LogFixture, replay: LogBuffReplay): LandedHit[] {
+  const run = forcedTeammateRun(data, fx, { replay, keepInputs: true });
+  return landedHits(run.final).filter((h) => h.cast !== undefined && run.final.casts[h.cast]?.teammate === true && h.frame <= run.durationFrames);
+}
+
 /** One fight's census (CensusFight). */
-export function censusFight(data: GameData, short: string, fx: LogFixture, operators?: readonly string[]): CensusFight {
+export function censusFight(data: GameData, short: string, fx: LogFixture, operators?: readonly string[], side: CensusSide = "unaided"): CensusFight {
   data = fixtureData(data, fx);
   const placement = placeHits(data, fx);
   const lr = logBuffReplay(data, fx, placement);
   const c = engineCheck(data, fx, lr.replay);
-  const run = unaidedRun(data, short, fx, { replay: lr, landings: true, keepInputs: true });
+  const teammateRefs = side === "teammates" ? new Set(lr.replay.made.filter((m) => m.cast.teammate).flatMap((m) => m.cast.landings.map((l) => Number(l.ref)))) : undefined;
+  const landings = side === "teammates" ? forcedTeammateLandings(data, fx, lr) : (unaidedRun(data, short, fx, { replay: lr, landings: true, keepInputs: true }).landings ?? []);
   const unjudged = new Set(lr.replay.unjudgedKitBuffs.keys());
   // A listed game buff naming exactly one team kit buff: that kit buff's key.
   const owners = new Map<string, string[]>();
@@ -149,7 +168,7 @@ export function censusFight(data: GameData, short: string, fx: LogFixture, opera
   const kitOfGame = new Map([...owners].filter(([, ks]) => ks.length === 1).map(([n, ks]) => [n, ks[0] as string]));
   const shared = new Map([...owners].filter(([, ks]) => ks.length > 1).flatMap(([n, ks]) => ks.map((k) => [k, `game:${n}`] as const)));
   const keyOf = (m: Modifier) => censusKey(m, kitOfGame, shared);
-  const sims = (run.landings ?? []).filter((l) => l.inputs !== undefined);
+  const sims = landings.filter((l) => l.inputs !== undefined);
   const simEver = new Set(sims.flatMap((l) => l.modifiers.map(keyOf)));
   // The check's side: each logged hit's primary reading.
   type CheckHit = { readonly i: number; readonly operator: string; readonly frame: number; readonly k: string; readonly inputs: LandingInputs; readonly options: DamageOptions };
@@ -159,6 +178,7 @@ export function censusFight(data: GameData, short: string, fx: LogFixture, opera
   const checkEver = new Set<string>();
   fx.hits.forEach((hit, i) => {
     if (operators?.length && !operators.includes(hit.operator)) return;
+    if (teammateRefs && !teammateRefs.has(i)) return;
     logged += hit.uncapped ?? hit.value;
     const b = readingBasis(c, hit, hitPlace(data, fx, placement, lr, hit));
     if ("unknown" in b.landing || !("primary" in b)) {
@@ -344,7 +364,7 @@ function main(argv: readonly string[]): number {
     if (rows) writeFileSync(rows, "");
     for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
       if (fx.severalTargets) continue;
-      const f = censusFight(data, short, fx, op ? [op] : undefined);
+      const f = censusFight(data, short, fx, op ? [op] : undefined, argv.includes("--teammates") ? "teammates" : "unaided");
       fights.push(f);
       if (rows) appendFileSync(rows, `${JSON.stringify(f)}\n`);
       process.stderr.write(`${short} ${M(f.matched.check)} / ${M(f.matched.unaided)}\n`);

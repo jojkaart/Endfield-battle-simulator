@@ -190,14 +190,16 @@ export function forcedTeammateCounts(run: Pick<TeammateStepsRun, "rows">): Recor
 
 /**
  * The forced run (the top of this file): the replay's presses at their logged frames, ungated, the engine's teammates
- * attacking; each operator's busy stretches as it went.
+ * attacking; each operator's busy stretches as it went. `keepInputs`: the landings keep their inputs
+ * (TimelineScenario.keepInputs: scripts/probes/unaided/modifier-census.ts --teammates values them again).
  */
-export function forcedTeammateRun(data: GameData, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay } = {}): ForcedTeammateRun {
+export function forcedTeammateRun(data: GameData, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly keepInputs?: boolean } = {}): ForcedTeammateRun {
   data = fixtureData(data, fx);
   const replay = opts.replay ?? logBuffReplay(data, fx, opts.assume ? { assume: opts.assume } : {});
   const made = replay.replay.made;
   const firstBasic = made.find((m) => m.cast.kind === "basic" && !m.cast.teammate);
-  const scenario = unaidedScenario(data, fx, firstBasic?.cast.operator, opts.assume);
+  const plain = unaidedScenario(data, fx, firstBasic?.cast.operator, opts.assume);
+  const scenario = opts.keepInputs ? { ...plain, keepInputs: true } : plain;
   const ctx = createContext(data, scenario);
   const end = scenario.durationFrames;
   const team = fx.team.map((b) => b.operator);
