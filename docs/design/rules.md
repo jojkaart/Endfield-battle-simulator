@@ -709,17 +709,105 @@ each hitter's to its own landings'.
    doesn't pass that on (a refinement: credit the burst as the recorded
    landings were credited).
 
-**Not credited**: what changes the rotation rather than a hit's damage,
-the SP and ultimate energy a teammate gives (Mimino's battle skill
-feeding Rossi's), Link stacks, a combo window another's hit opens,
-control. Their measure is a counterfactual, the next step: per operator,
-the team's run on the same seeds with that operator's SP and energy
-grants to the others removed (a scenario knob read where resources.ts
-gainSp and gainEnergy credit an obtainer from a source operator), the
-paired change reported apart from the split and labelled as such: it
-changes the rotation, so it doesn't add up with the split. The team
-pages quote the report: [the Si team's](../teams/si-mimino-rossi-endmin.md#who-contributes-what-round-75),
+**Not credited**: the ultimate energy a teammate gives (not asked for:
+the owner asked for SP alone, round 76), Link stacks, a combo window
+another's hit opens, control. SP is the SP share's, below. Round 75
+proposed a counterfactual for SP and energy (per operator, the team's
+run on the same seeds with its grants to the others removed); the
+owner dropped it as too heavy (2026-12-20) for the SP share's cheaper
+estimate. The team pages quote the report: [the Si team's](../teams/si-mimino-rossi-endmin.md#who-contributes-what-round-75),
 [the Typhoeus, Arcane, Liino, Kay team's](../teams/typhoeus-arcane-liino-kay.md#who-contributes-what-round-75).
+
+### The SP share (round 76)
+
+The owner (2026-12-20): "I think we can estimate it more cheaply by
+calculating the percentage of the total SP regeneration the operator's
+skills are responsible for. The passive is the same for everyone, so
+that could be included. The thorny question is how to credit the basic
+attack SP, as players will usually choose the controlled operator based
+on playstyle preferences rather than tactically. So, I'm inclined to
+have the effect size shown in the report, but the SP from controlled
+operator attacks credited equally to the whole team. Only the skill SP
+should count as increasing the contribution percentage when there's no
+differences in the base rate between operators." And of Mimino's MOVE 1
+(100 SP, 50 back at once): "it's really a discount on her own skill
+rather than producing SP for the team".
+
+**The income** (engine contribution.ts `spIncomeOf`, from
+TimelineState.spGained, each grant by its obtainer and source, before
+the cap): every grant is one of
+
+1. *the common pool*: the passive regeneration (8 SP a second, paused
+   after a spend, none at the cap: the SP balance's rest, SP at the end
+   − at the start − a level's SP sets + the casts' costs − the grants +
+   the grants lost at the cap); the attack inputs' SP (a basic-kind
+   skill's hits: basic attacks, Final Strikes, finishers, dives; a
+   perfect dodge), which is the controlled operator's (a teammate's own
+   attacks give none: the Si team's runs, round 76); a grant of no
+   operator's skill (a stage's, a level script's);
+2. *a refund*, netted against its cast's cost, in neither the income nor
+   anyone's share: a kit trigger on the `cast` event, `by: self`, every
+   skill it listens to (its `skills`, or the owner's skills of its
+   `kinds`) costing SP (contribution.ts `isRefundTrigger`: Mimino's
+   MOVE 1, the Endministrator's potential 1, Liino's potential 1,
+   Aurora's, Purrchena's, Last Rite's, Tangtang's whirlpools, a gear
+   set's SP on its wearer's battle skill), or the own hit SP (`atb`) of
+   an SP-costing skill of the obtainer's (Typhoeus's battle skill);
+3. *an operator's skill SP*: every other grant of a kit skill's hit or a
+   kit trigger, credited to the trigger's owner (who holds it, also when
+   the controlled operator obtains it: Kay's touch salvage) by its
+   source key (the skill kind, `talent:`, `weapon:`, `gear:`): a combo's
+   SP, an ultimate's, a talent's on an event (Pogranichnik's on a Breach
+   her battle skill makes: it rewards the Breach), a trigger on anyone's
+   casts (Liino's Starry Boost, her combo's, on her own battle skill
+   too).
+
+The income I is the pool plus the skill SP; K_o is operator o's skill
+SP.
+
+**The SP-funded damage** (contribution.ts `spFunded`): the landings of
+casts whose skill costs SP (the battle skills), and a trigger's landings
+that name such a skill (its entities and follow-ups); not the statuses
+they set off (their own sources, rule 2), nor what the SP buys later
+(the ultimate energy a natural SP spend gives, Link).
+
+**The credit** (contribution.ts `spShareCredits`; ContributionReport.
+spCredits, signed, summing to 0): with F the SP-funded damage, operator
+o gets F × K_o / I (`sp:<source>`, by the hitters of the funded
+landings), and every credit on a funded landing gives up the share
+ΣK / I of itself (`sp-funded`: the hitter's base, a teammate's buff on
+the battle skill, a debuff, alike). The pool's share (1 − ΣK / I) stays
+where the per-landing split put it: the controlled operator's attacks
+and the passive are everyone's, so they move nobody's percentage. The
+credits after it, split + SP share, still sum to the team's total.
+
+*Worked example* (the Typhoeus, Arcane, Liino, Kay team, 32 seeds from
+1001): I = 14.71 SP/s, the pool's regeneration 7.32 and Typhoeus's
+attacks 4.33, then Kay's combo 2.05 and ultimate 0.40 and Liino's combo
+0.62; Typhoeus's battle skill's own 1.03 back is a refund, outside I.
+ΣK / I = 3.07 / 14.71 = 20.9%: Kay 16.7%, Liino 4.2%. The SP-funded
+landings deal F = 4.6% of the team's damage, which the split credits to
+Kay (1.82 points), Liino (1.39), Arcane (0.91) and Typhoeus (0.48).
+Each of those credits passes on 20.9% of itself (Kay −0.38, Liino
+−0.29, Arcane −0.19, Typhoeus −0.10: 0.96 points, 20.9% of F); Kay gets
+16.7% × 4.6 = 0.76 points and Liino 4.2% × 4.6 = 0.19. Net: Kay +0.38,
+Liino −0.10, Arcane −0.19, Typhoeus −0.10, summing to 0. On the Si team
+no skill gives SP (Mimino's MOVE 1 50 is a refund), so nothing moves.
+
+**What the report prints** (`rules --contribution`; RulesRecord.
+contribution.sp, cli rules.ts `SpRecord`): per operator its split share,
+its SP share in percentage points and the credit after it; the income a
+second (regeneration, each operator's attacks, other, each skill-SP
+source with its share of the income), the refunds and what was spent net
+of them, the grants lost at the cap, the SP-funded share of the damage;
+and **the controlled-operator effect** (engine planning/policy.ts
+`controlledAttackSp`): each operator controlled with nothing but basic
+attacks for the fight (seed 1, a few seconds), its attacks' SP a
+second, the difference from the current controlled operator's and that
+difference as a share of the income. It is shown, not credited: the
+choice of whom to control is the player's (the owner). The Si team (300
+s): the Endministrator 7.80, Rossi 7.35, Si 7.07 (controlled), Mimino
+5.87 SP/s (−1.20, −9% of the income).
 
 ### Adding an example team (round 71)
 

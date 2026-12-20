@@ -244,8 +244,13 @@ every buff, debuff, status and Stagger by its owner; the credits sum to
 the team's total (the rules of credit: docs/design/rules.md
 ["The contribution report"](../design/rules.md#the-contribution-report-round-75)).
 "Own" is the damage of the operator's own landings, "credited" what it
-is responsible for. On the owner's gear (the gear loop's set above; the
-owner's scenario, outside the repository: 69,316 sustained DPS):
+is responsible for. On the owner's gear (as the owner reported it on
+2026-12-20:
+[examples/variants/si-mimino-rossi-endmin-owner-gear.scenario.json](../../examples/variants/si-mimino-rossi-endmin-owner-gear.scenario.json),
+its description names the pieces and the readings not yet confirmed;
+69,316 DPS over the whole fight). Round 76 re-ran it with the SP share
+(docs/design/rules.md ["The SP share"](../design/rules.md#the-sp-share-round-76)):
+it moves nothing on this team, so the table stands:
 
 | Operator | Own damage | Credited | of it on teammates' hits |
 |---|---|---|---|
@@ -275,13 +280,32 @@ and her credit 38.3%: her teammates' buffs on her hits about balance her
 debuffs and Amp on theirs. The Endministrator's Reflection of Authority
 is most of what she gives (4.0%).
 
-Not in these numbers: the SP Mimino's battle skill gives (Rossi's 25
-battle skills a fight), the ultimate energy, the combo windows a
-teammate's hit opens (docs/design/rules.md "Not credited", a
-counterfactual still to build). The same run's `--by-kind` (owner's
-gear) files a hit no cast made under what made it: Rossi's 4.1%
-"status lift", her 0.6% Combustion ticks, Mimino's 0.2% Lift, where
-until round 75 such hits were one "triggered" row per operator.
+**SP (round 76).** The team's SP income on the owner's gear is 13.06 a
+second: the passive regeneration 7.38 (8 a second, paused a second
+after each spend) and Si's basic attacks 5.68 as the controlled
+operator, the whole of it the common pool. No operator's skill gives
+the team SP: Mimino's MOVE 1 returns 50 of its 100 SP at once (2.40 a
+second), a refund netted against her own cast's cost (the owner: "a
+discount on her own skill rather than producing SP for the team"), so
+the SP share of the SP-funded damage (the battle skills' landings,
+30.8% of the team's) moves nothing. The team spends 15.94 SP a second
+(13.54 net of her refunds) and loses none at the cap. On the
+placeholder gear the same: income 13.18, Mimino's refunds 2.30.
+
+The controlled operator's effect (each controlled with nonstop basic
+attacks, 300 s): the Endministrator 7.80 SP a second, Rossi 7.35, Si
+7.07, Mimino 5.87. Against Si, the Endministrator's attacks would give
+the team +0.73 SP a second (+5.6% of the income), Rossi's +0.29
+(+2.2%), Mimino's −1.20 (−9.2%): shown, not credited, the choice of
+whom to control being the player's. Mimino's −9% SP fits her −10.3%
+sustained DPS as the controlled operator in the table above.
+
+Not in these numbers: the ultimate energy, the combo windows a
+teammate's hit opens (docs/design/rules.md "Not credited"). The same
+run's `--by-kind` (owner's gear) files a hit no cast made under what
+made it: Rossi's 4.1% "status lift", her 0.6% Combustion ticks,
+Mimino's 0.2% Lift, where until round 75 such hits were one "triggered"
+row per operator.
 
 ## Caveats
 
