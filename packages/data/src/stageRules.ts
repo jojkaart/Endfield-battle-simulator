@@ -360,9 +360,11 @@ export function loadBreakPhases(source: SourceName, aliases: Readonly<Record<str
           else if (m.attr === Attr.PoiseDamageTakenScalar && m.slot === 1) poiseDamageTaken *= 1 + m.value;
           else throw new DataError(source, `BuffData/${id}`, `a break phase's attribute ${m.attr} in formulaItem ${m.slot}: not read`);
         }
-        phases.push({ buff: id, damageTaken, poiseDamageTaken });
+        phases.push({ buff: id, damageTaken, poiseDamageTaken, calmPoiseTaken: 1 });
       }
       if (phases.length === 0) continue;
+      const calm = calmPoiseTaken(source, where, events);
+      for (let i = 0; i < phases.length; i++) phases[i] = { ...(phases[i] as EnemyBreakPhase), calmPoiseTaken: calm };
       if (out[alias.id]) throw new DataError(source, `EnemyTable.${alias.id}.bornBuffs`, "two born buffs with break phases: which comes first?");
       const attributeScales: Record<number, number> = {};
       for (const m of attributeModifiersOf(source, bornId, born)) {
@@ -373,6 +375,38 @@ export function loadBreakPhases(source: SourceName, aliases: Readonly<Record<str
       out[alias.id] = { phases, attributeScales };
     }
   });
+}
+
+/** abilityEvent 22: the holder's Stagger recovery (STAGGER_BREAK_EVENT's pair). */
+const STAGGER_RECOVERY_EVENT = 22;
+
+/**
+ * A break-phase boss's Stagger-taken factor outside its phase (EnemyBreakPhase.calmPoiseTaken; round 74): the state its
+ * born buff creates at its Stagger recovery (Hard 11: buff_eny_0090_wgabyss_State_Normal, which its passive skill also
+ * gives from the fight's start and the phase's buff finishes) and that state's child buffs (asChildBuff, created on its
+ * start: State_Normal_hdg010, PoiseDamageTakenScalar formulaItem 4, param 0.2, a factor as written: the logs' Stagger
+ * before the phase reads ×0.2, Perlica's combo 2 for 10, Zhuang Fangyi's attack5 3.6 for 18). 1 where none; a
+ * PoiseDamageTakenScalar in another formulaItem is refused (not read).
+ */
+function calmPoiseTaken(source: SourceName, where: string, events: readonly Obj[]): number {
+  const created = (node: unknown, child: boolean): string[] =>
+    findAll(node, "CreateBuffAction").filter((c) => !child || c["asChildBuff"] === true).flatMap((c) => ((c["buffs"] ?? []) as Obj[]).map((b) => String(b["buffId"])));
+  let factor = 1;
+  for (const id of events.filter((e) => e["abilityEvent"] === STAGGER_RECOVERY_EVENT).flatMap((e) => created(e, false))) {
+    const state = readBuff(source, id);
+    if (!state) throw new DataError(source, where, `creates ${id} at its Stagger recovery, which has no BuffData`);
+    const children = created(eventsOf(state, "buffEventAction", "buffEvent", 0), true);
+    for (const cid of [id, ...children]) {
+      const b = cid === id ? state : readBuff(source, cid);
+      if (!b) throw new DataError(source, `BuffData/${id}`, `creates ${cid} on its start, which has no BuffData`);
+      for (const m of attributeModifiersOf(source, cid, b)) {
+        if (m.attr !== Attr.PoiseDamageTakenScalar) continue;
+        if (m.slot !== 4) throw new DataError(source, `BuffData/${cid}`, `Stagger taken in formulaItem ${m.slot}: only formulaItem 4 (× its value) is read`);
+        factor *= m.value;
+      }
+    }
+  }
+  return factor;
 }
 
 /**

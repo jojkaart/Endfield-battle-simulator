@@ -468,6 +468,12 @@ export interface EnemyBreakPhase {
   readonly damageTaken: Readonly<Record<Element, number>>;
   /** Its Stagger-damage-taken factor (PoiseDamageTakenScalar, formulaItem 1: × (1 + value); 1 where it has none). */
   readonly poiseDamageTaken: number;
+  /**
+   * The boss's Stagger-damage-taken factor outside the phase: the calm state its Stagger recovery (and its passive,
+   * from the fight's start) gives it, which the phase's buff finishes (packages/data stageRules.ts calmPoiseTaken;
+   * Hard 11: ×0.2, round 74). 1 where it has none.
+   */
+  readonly calmPoiseTaken: number;
 }
 
 /**

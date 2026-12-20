@@ -45,6 +45,15 @@ describe("an enemy action `interrupt`", () => {
     expect(st.stagger.poise).toBeCloseTo(830, 6);
   });
 
+  // Hard 11's boss before its phase: State_Normal_hdg010's PoiseDamageTakenScalar formulaItem 4 × 0.2 (the logs'
+  // Stagger before the phase: Perlica's combo 2 for 10). Only where the scenario plays the phase (an enemy action
+  // `breakPhase`): the log check's replay, which follows the log's bars, keeps ×1.
+  it("takes the calm state's ×0.2 before a phase the scenario plays", () => {
+    expect(data.enemies[HARD11]?.breakPhases?.map((p) => p.calmPoiseTaken)).toEqual([0.2]);
+    const st = barAt([{ kind: "breakPhase", at: [100], logTimed: true }, { kind: "interrupt", at: [10], poise: 100, logTimed: true }]);
+    expect(st.stagger.poise).toBeCloseTo(960, 6);
+  });
+
   it("breaks the bar, ending the break phase, and deals nothing while the enemy is Staggered", () => {
     const st = barAt([{ kind: "breakPhase", at: [0], logTimed: true }, { kind: "interrupt", at: [10, 20], poise: 100, logTimed: true }], 100);
     expect(st.stagger.until).not.toBeNull();

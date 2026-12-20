@@ -40,7 +40,7 @@ describe("a break phase (round 32: Hard 11's ×0.1, ended by the Stagger break)"
     const withPhases = Object.values(data.enemies).filter((e) => e.breakPhases).map((e) => e.id).sort();
     expect(withPhases).toEqual(["eny_0090_wgabyss_hdg011", "eny_0091_wgshoal_hdg010"]);
     expect(data.enemies["eny_0090_wgabyss_hdg011"]?.breakPhases).toEqual([
-      { buff: COLD, damageTaken: { physical: 0.1, fire: 0.1, pulse: 0.1, cryst: 0.1, natural: 0.1, ether: 1 }, poiseDamageTaken: 1.5 },
+      { buff: COLD, damageTaken: { physical: 0.1, fire: 0.1, pulse: 0.1, cryst: 0.1, natural: 0.1, ether: 1 }, poiseDamageTaken: 1.5, calmPoiseTaken: 0.2 },
     ]);
   });
 

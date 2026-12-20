@@ -110,7 +110,8 @@ describe("a break phase in a simulation", () => {
     // It takes the phase's Stagger (PoiseDamageTakenScalar +0.5) while it lasts.
     expect(phases[0]?.poiseDamageTaken).toBeCloseTo(1.5, 6);
     expect(breakPhasePoise(ctx, st, until - 1)).toBeCloseTo(1.5, 6);
-    expect(breakPhasePoise(ctx, st, until)).toBe(1);
+    // After its break, its calm state's ×0.2 (round 74: EnemyBreakPhase.calmPoiseTaken), as before the phase.
+    expect(breakPhasePoise(ctx, st, until)).toBeCloseTo(0.2, 6);
   });
 
   // The round-71-versions-casts-leadfiles report point 1: the unaided run's phase starts at the log's frame

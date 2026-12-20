@@ -243,7 +243,10 @@ export function loggedInterrupts(data: GameData, fx: LogFixture, kitStagger: (fr
   const attr = enemy.staticAttrs[Attr.PoiseDamageTakenScalar] ?? data.attributeDefaults[Attr.PoiseDamageTakenScalar] ?? 1;
   const phaseFactor = (enemy.breakPhases ?? []).reduce((f, p) => f * p.poiseDamageTaken, 1);
   const phases = stageFactorsOf(fx).filter((w) => w.endsAtBreak !== undefined);
-  const taken = (ms: number) => attr * (phases.some((w) => ms >= w.from && ms <= w.to) ? phaseFactor : 1);
+  // Outside a phase the fixture enters, the boss's calm state (EnemyBreakPhase.calmPoiseTaken), as the simulation's
+  // resources.ts breakPhasePoise reads it.
+  const calmFactor = phases.length ? (enemy.breakPhases ?? []).reduce((f, p) => f * p.calmPoiseTaken, 1) : 1;
+  const taken = (ms: number) => attr * (phases.some((w) => ms >= w.from && ms <= w.to) ? phaseFactor : calmFactor);
   const groups: { t: number; before: number; bar: number }[] = [];
   for (const h of fx.hits.filter((x) => x.poise).sort((a, b) => a.t - b.t)) {
     const p = h.poise as NonNullable<LogHit["poise"]>;

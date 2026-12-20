@@ -439,12 +439,16 @@ export function inBreakPhase(st: TimelineState, frame: number): boolean {
 
 /**
  * The Stagger-taken factor of a boss's break phase at a frame (EnemyData.breakPhases poiseDamageTaken, every phase's:
- * Hard 11's PoiseDamageTakenScalar +0.5, ×1.5), 1 outside it or where the scenario enters none (the backlog-after-
- * round-70 point 1: the simulation reaches the break the data gives).
+ * Hard 11's PoiseDamageTakenScalar +0.5, ×1.5), and outside it its calm state's (calmPoiseTaken: Hard 11's ×0.2, from
+ * the fight's start to the phase and again from its Stagger break: Staggered, it takes none, and its recovery gives the
+ * state back; round 74). 1 where the scenario enters no phase (no enemy action `breakPhase`: the log check's replay,
+ * which follows the log's bars, and a fight that plays no phase), as stagerules.ts enrageCast reads the enrage (the
+ * backlog-after-round-70 point 1: the simulation reaches the break the data gives).
  */
 export function breakPhasePoise(ctx: TimelineContext, st: TimelineState, frame: number): number {
-  if (!ctx.enemy.breakPhases?.length || !inBreakPhase(st, frame)) return 1;
-  return ctx.enemy.breakPhases.reduce((f, p) => f * p.poiseDamageTaken, 1);
+  const phases = ctx.enemy.breakPhases;
+  if (!phases?.length || !(ctx.scenario.enemyActions ?? []).some((a) => a.kind === "breakPhase")) return 1;
+  return inBreakPhase(st, frame) ? phases.reduce((f, p) => f * p.poiseDamageTaken, 1) : phases.reduce((f, p) => f * p.calmPoiseTaken, 1);
 }
 
 /**
