@@ -20,6 +20,10 @@
 //   at the base, so its "fails before" meant nothing). Where it still can't run, the export or module the base lacks
 //   is named ("import failed: <name> missing at the base"): that test needs code only the branch has, and the proof
 //   is an `at-commit.ts <base> --run <script>` probe.
+//   With or without it, a test that fails at the base is typechecked there too (the test file and the helpers put
+//   there, the base's tsconfig; seconds): a property or option the base's types lack, or an export, turns the verdict
+//   into "can't run there" (exit 2), naming them (round 73, the round-72-lock-queue report point 2: vitest strips types,
+//   so the base's unaidedRun ignored the branch's `atPress` option and the test failed on its sanity check instead).
 //
 //        node scripts/verify-at.ts --snapshot [--steps …] [--files <test file,…>]
 //   The working tree as it is now, at a snapshot commit (scripts/at-commit.ts snapshotCommit: tracked changes and new
@@ -37,6 +41,7 @@ import { parseArgs } from "node:util";
 import { printHelp } from "./usage.ts";
 import { atCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { endRun, startRun } from "./runstate.ts";
+import { typeErrors } from "./typecheck-scratch.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -77,6 +82,18 @@ export function testHelperClosure(file: string, read: (path: string) => string |
   return [...seen].sort();
 }
 
+/**
+ * What the base lacks by the test's type check there (tsc's text, typecheck-scratch.ts typeErrors): the properties an
+ * object literal or a member access names that don't exist on the base's types, and the exports its modules lack.
+ * Vitest strips types, so an option the base's function doesn't declare is no error at run time (round 73, the
+ * round-72-lock-queue report point 2: the base's unaidedRun ignored the branch's `atPress` hook, and the test "failed
+ * as it should" on its sanity check, not on the assertion it is about).
+ */
+export function missingByTypes(text: string): string[] {
+  const names = [...text.matchAll(/'([^']+)' does not exist (?:in|on) type/g), ...text.matchAll(/has no exported member(?: named)? '([^']+)'/g)].map((m) => m[1] as string);
+  return [...new Set(names)];
+}
+
 /** What the base lacks, from a run that couldn't load: the exports and modules vitest named, or none. */
 export function missingAtBase(output: string): string[] {
   const names = [...output.matchAll(/does not provide an export named '([^']+)'/g), ...output.matchAll(/Cannot find module '([^']+)'/g), ...output.matchAll(/Failed to load url (\S+)/g)].map((m) => m[1] as string);
@@ -96,8 +113,12 @@ function testAtBase(ref: string, tree: string, file: string, name: string | unde
   }
   if (helpers.length) process.stdout.write(`verify-at: the working tree's ${helpers.join(", ")} put in ${ref}'s copy beside the test (restored after)\n`);
   let r;
+  let types = { count: 0, text: "" };
   try {
     r = spawnSync("npx", ["vitest", "run", rel, ...(name !== undefined ? ["-t", name] : [])], { cwd: tree, encoding: "utf8", maxBuffer: 64 << 20 });
+    // A failure there is checked against the test's type check at the base: an option or member the base lacks fails
+    // the test on whatever it breaks first (missingByTypes). Seconds.
+    if (baseOutcome(r.status, `${r.stdout}\n${r.stderr}`) === "fails") types = typeErrors(copied, tree);
   } finally {
     for (const p of copied) {
       if (tracked.get(p)) spawnSync("git", ["checkout", "--", p], { cwd: tree });
@@ -105,10 +126,14 @@ function testAtBase(ref: string, tree: string, file: string, name: string | unde
     }
   }
   const output = `${r.stdout}\n${r.stderr}`;
-  const outcome = baseOutcome(r.status, output);
+  const lacking = missingByTypes(types.text);
+  const outcome = lacking.length ? "unrunnable" : baseOutcome(r.status, output);
   const tail = output.trim().split("\n").filter((l) => l.trim()).slice(-12).join("\n");
   const what = `${rel}${name !== undefined ? ` -t "${name}"` : ""} at ${ref}${helpers.length ? " with the branch's helpers" : ""}`;
-  if (outcome === "fails") process.stdout.write(`verify-at: ${what} fails, as it should: the test tells the change apart\n${withHelpers ? `${tail}\n` : ""}`);
+  if (lacking.length) {
+    const errors = types.text.trim().split("\n").filter((l) => /error TS\d+/.test(l)).slice(0, 8).join("\n");
+    process.stdout.write(`verify-at: ${what} fails, but can't run there as the branch means it (type check: ${lacking.join(", ")} missing at the base): vitest strips types, so the test failed on whatever that breaks first, not on what it asserts; test through what the base has, or prove it with a probe at the base (node scripts/at-commit.ts ${ref} --run <script>):\n${errors}\n${tail}\n`);
+  } else if (outcome === "fails") process.stdout.write(`verify-at: ${what} fails, as it should: the test tells the change apart\n${withHelpers ? `${tail}\n` : ""}`);
   else if (outcome === "passes") process.stdout.write(`verify-at: ${what} PASSES: the test doesn't tell the change apart (assert what the change moves, e.g. the hits after the one it decides)\n${tail}\n`);
   else {
     const missing = missingAtBase(output);
