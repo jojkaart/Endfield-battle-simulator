@@ -41,7 +41,14 @@
 // (knownErrorCitations; round 72, the round-71-unaided-views report point 3). An entry no source cites is a note.
 // tests/known-model-errors.test.ts holds the tree to no dangling citation.
 //
+// A standing doc (docs/ outside its history) that cites a scratch script for a count, a `scratch/<file>.ts` path or
+// "scratch probe(s)/script(s)", cites what leaves with its worktree (scratchCitations; round 73, the
+// round-72-enemy-clock report point 2): a branch that adds one fails tests/doc-links.test.ts, the ones already there
+// are notes (`--scratch` lists them) until a probe under scripts/probes/ or a command replaces each.
+//
 // Usage: node scripts/check-links.ts      (prints each broken link as file:line: target — why; exit 1 if any)
+//        node scripts/check-links.ts --scratch   lists every scratch citation of the standing docs, not only the
+//                                           ones this branch added
 //        node scripts/check-links.ts --fix   rewrites the links it can: a heading's slug to its own id, and a missing
 //                                           anchor that starts with a number ("#100-…") to the one heading of that
 //                                           number there (its id, else its slug); then checks again
@@ -357,6 +364,59 @@ export function knownErrorCitations(root: string = ROOT): { readonly dangling: (
 
 /** Docs whose citations are history (an entry or report cites the code as it was then). */
 const HISTORY = /^docs\/(journal\/|journal\.md$|friction\/|friction-done\/|tried\/|analysis\/|kit-batches\/)/;
+
+/**
+ * A scratch script cited in a standing doc (round 73, the round-72-enemy-clock report point 2: docs/design/
+ * assumptions.md quoted round 71's counts from scratch scripts that left with their worktree, and the next agent
+ * rebuilt the criterion from the prose): a `scratch/<file>.ts` path (the placeholder `scratch/x.ts` aside) or the
+ * words "scratch probe(s)" / "scratch script(s)". A count a later round builds on comes with a probe under
+ * scripts/probes/ or a command instead (CLAUDE.md "Scripts as files in scratch/").
+ */
+const SCRATCH_CITE = /(?<![\w/.-])scratch\/(?!x\.ts\b)[\w./-]*\.ts\b|\bscratch (?:probe|script)s?\b/gi;
+
+/** The standing docs scratchCitations reads: docs/ outside its history and the lead's proposals. */
+export const isStandingDoc = (file: string): boolean => file.startsWith("docs/") && !HISTORY.test(file) && !file.startsWith(`${FOR_THE_LEAD}/`);
+
+/** A scratch citation's key: its path, or its words without the plural, lower case (a reflowed line keeps its key). */
+const scratchKey = (cited: string) => (/\//.test(cited) ? cited : cited.toLowerCase().replace(/s$/, ""));
+
+/** The scratch citations of a text (SCRATCH_CITE), by line (1-based); inline code and code blocks included. */
+export function scratchCites(text: string): { readonly line: number; readonly cited: string }[] {
+  return text.split("\n").flatMap((l, i) => [...l.matchAll(SCRATCH_CITE)].map((m) => ({ line: i + 1, cited: m[0] })));
+}
+
+/** A scratch citation of a standing doc (scratchCitations): `added` where the doc has more of its key than at the base. */
+export interface ScratchCitation {
+  readonly file: string;
+  readonly line: number;
+  readonly cited: string;
+  readonly added: boolean;
+}
+
+/**
+ * Every scratch citation in the standing docs, each marked `added` where its file holds more citations of its key
+ * than at `base` (default: the merge base with main, else HEAD; the working tree's changes and untracked docs
+ * included): a count, not a line, so a reflowed paragraph keeps its old citations and a branch's new one fails
+ * (tests/doc-links.test.ts). The ones the docs held before this check are warnings until a probe or a command
+ * replaces them.
+ */
+export function scratchCitations(root: string = ROOT, base?: string): ScratchCitation[] {
+  const git = (...args: string[]) => spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
+  const ref = base ?? ([git("merge-base", "HEAD", "main"), git("rev-parse", "HEAD")].find((r) => r.status === 0)?.stdout.trim() || undefined);
+  const out: ScratchCitation[] = [];
+  for (const file of markdownFiles(root).filter(isStandingDoc).sort()) {
+    const cites = scratchCites(readFileSync(join(root, file), "utf8"));
+    if (!cites.length) continue;
+    const before = new Map<string, number>();
+    const shown = ref ? git("show", `${ref}:${file}`) : undefined;
+    for (const c of shown?.status === 0 ? scratchCites(shown.stdout) : []) before.set(scratchKey(c.cited), (before.get(scratchKey(c.cited)) ?? 0) + 1);
+    const now = new Map<string, number>();
+    for (const c of cites) now.set(scratchKey(c.cited), (now.get(scratchKey(c.cited)) ?? 0) + 1);
+    // No base (a copy outside git): nothing is called added.
+    for (const c of cites) out.push({ file, ...c, added: ref !== undefined && (now.get(scratchKey(c.cited)) ?? 0) > (before.get(scratchKey(c.cited)) ?? 0) });
+  }
+  return out;
+}
 
 /** Keywords a backticked citation may start with (`case "jump"`, `if`): not identifiers. */
 const KEYWORDS = new Set(["case", "if", "else", "return", "const", "let", "function", "for", "while", "new", "typeof", "await"]);
@@ -769,6 +829,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const known = knownErrorCitations();
   for (const d of known.dangling) process.stdout.write(`${d.file}:${d.line}: warning: the known model error citation "${d.name}" opens no bold item under a "${KNOWN_ERRORS.heading}" heading of ${KNOWN_ERRORS.file} (tests/known-model-errors.test.ts fails on it)\n`);
   for (const n of known.unpinned) process.stdout.write(`check-links: note: the known model error entry "${n}" (${KNOWN_ERRORS.file}) has no test citing it\n`);
+  const scratch = scratchCitations();
+  const scratchAdded = scratch.filter((s) => s.added);
+  for (const s of process.argv.includes("--scratch") ? scratch : scratchAdded) process.stdout.write(`${s.file}:${s.line}: ${s.added ? "warning" : "note"}: "${s.cited}" cites a scratch script${s.added ? ", added since the merge base with main (tests/doc-links.test.ts fails on it)" : ""}: move it to scripts/probes/ or name the command that reproduces the count\n`);
+  if (scratch.length) process.stdout.write(`check-links: ${scratch.length} scratch citation(s) in the standing docs, ${scratchAdded.length} added by this branch (--scratch lists them all)\n`);
   const damaged = damagedDocs();
   for (const d of damaged) process.stdout.write(`${d.file}:${d.line}: ${d.why} (a shell substitution's damage?): ${d.text}\n`);
   process.stdout.write(`check-links: ${broken.length} broken relative link${broken.length === 1 ? "" : "s"}, ${damaged.length} damaged-looking line${damaged.length === 1 ? "" : "s"} in ${markdownFiles().length} Markdown files\n`);

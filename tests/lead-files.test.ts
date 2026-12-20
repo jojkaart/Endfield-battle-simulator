@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { sharedCliLines, sharedCliModules, briefFiles, checkFilesLine, commandModule, commandSources, exportedDeclarations, filesLineFlags, KINDS, kindsFor, mayTouchLine, namedImports, profileSourceFiles, RECORD_PATHS, recordPath, writerPattern } from "../scripts/lead-files.ts";
+import { sharedCliLines, sharedCliModules, briefFiles, checkFilesLine, commandModule, commandSources, exportedDeclarations, filesLineFlags, holderFields, holderPattern, KINDS, kindsFor, mayTouchLine, namedImports, profileSourceFiles, RECORD_PATHS, recordPath, writerPattern } from "../scripts/lead-files.ts";
 import { execFileSync } from "node:child_process";
 import { changedFunctions, declaredIn, FAMILIES, FAMILY_DIRS, NO_FAMILY, withDefaults, withFamilyMembers, familyCounts, isCode, leadFiles, parseSplit, splitSpans, unclaimedFiles, unheldFamilyFiles } from "../scripts/lead-files.ts";
 import { ROOT } from "./logverdicts.ts";
@@ -144,6 +144,25 @@ describe("lead-files --record", () => {
     expect(chain.field).toBeUndefined();
     expect(() => recordPath("type", grep)).toThrow(/type:ChainStep/);
     expect(() => recordPath("type:Chain Step", grep)).toThrow(/a type's name/);
+  });
+
+  // Round 73 (the round-72-enemy-clock report point 1): context.ts enemyActionsOf reads `scenario.enemyActions` and
+  // never names EnemyActionSpec, so the type's files left it out of the brief.
+  it("adds the files reading a holder's field (type:<Name> with lines)", () => {
+    const lines = (pattern: string, under: readonly string[]) => (execFileSync("git", ["grep", "-h", "-E", "-e", pattern, "--", ...under, ":!scripts/lead-files.ts"], { cwd: ROOT, encoding: "utf8" }) || "").split("\n").filter(Boolean);
+    const spec = recordPath("type:EnemyActionSpec", grep, lines);
+    const readers = spec.steps.find((s) => s.what.startsWith("the files reading a holder's field"));
+    expect(readers?.what).toContain(".enemyActions");
+    expect(readers?.files).toContain("packages/engine/src/timeline/context.ts");
+    expect(readers?.files.every((f) => f.endsWith(".ts"))).toBe(true);
+    expect(spec.files).toContain("packages/engine/src/timeline/context.ts");
+    // Without lines (a fake grep's test), the step isn't there.
+    expect(recordPath("type:EnemyActionSpec", grep).steps.map((s) => s.what).filter((w) => w.includes("holder's field"))).toEqual([]);
+    // A field typed with the record or a list of it holds it; one typed with a member of it doesn't.
+    const re = new RegExp(holderPattern("EnemyActionSpec"));
+    for (const l of ["  readonly enemyActions?: readonly EnemyActionSpec[];", "  spec: EnemyActionSpec;", "  readonly next?: EnemyActionSpec"]) expect(re.test(l), l).toBe(true);
+    for (const l of ['  readonly kind: EnemyActionSpec["kind"];', "  readonly other: EnemyActionSpecs;"]) expect(re.test(l), l).toBe(false);
+    expect(holderFields(["  readonly enemyActions?: readonly EnemyActionSpec[];", "  spec: EnemyActionSpec;", "  spec?: EnemyActionSpec;"])).toEqual(["enemyActions", "spec"]);
   });
 
   it("adds the files naming a field, and refuses an unknown kind", () => {

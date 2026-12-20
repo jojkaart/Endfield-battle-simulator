@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 393 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 394 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -92,6 +92,29 @@ unaided number or example total moves.
 For the lead: docs/for-the-lead/round-73-b-lock-merge.md (CLAUDE.md's
 verify-at sentence). The backlog file's "Closed by" lines are left to the
 paperwork (the round's rule: the reports in docs/friction/ aren't edited).
+
+## 2026-12-20: Round 73 C: record holders, scratch citations, a scan test's list, the checks lines
+
+Goal: friction round 73, agent C, base fbc28f03: the round-72-enemy-clock report points 1–3 and the
+round-72-rules-tools report point 2. A tooling round: no verdict, unaided number or example total moves.
+
+- **`lead-files --record type:<Name>`** now lists, after the records holding the type, the code files reading each
+  holder field by its word (recordPath's `lines`, holderFields): `type:EnemyActionSpec` names context.ts, whose
+  enemyActionsOf reads `scenario.enemyActions` without the type's name. The holders' pattern (holderPattern) leaves
+  out a field typed with a member of the record (`kind: EnemyActionSpec["kind"]`), keeping `EnemyActionSpec[]`.
+- **check-links scratchCitations**: a standing doc (docs/ outside its history and docs/for-the-lead/) citing a
+  `scratch/<file>.ts` path (the placeholder `scratch/x.ts` aside) or "scratch probe(s)/script(s)". Decision: a
+  branch's new one is judged by count per file and key against the merge base with main, not by added line numbers
+  (the report's suggestion), so a reflowed paragraph keeps its old citations and no allowlist is kept; the 27 already
+  there are notes (`check-links --scratch`). tests/doc-links.test.ts fails on an added one.
+- **tests/engine-assumptions.test.ts**: the tests/ case asserts containment, and that every header-registered scan
+  covering tests/ (registry-checks.ts headerChecks) is among them.
+- **The example checks' lines**: rules.ts's plain report and table lines, guided.ts checksLines, the rules usage
+  and policydiag.ts's comments name engine checkRuleRun and exampleChecks, never tests/policy-checks.test.ts;
+  docs/design/rules.md "Checks on a run" names the test. The guided line's "120 s" (stale since round 72) prints
+  EXAMPLE_CHECK_SECONDS. Not split: the file's median premerge time is 26.4 s (`node scripts/test-times.ts`), under
+  the 40 s line; a split is now a test change alone.
+- CLAUDE.md's three lines on these: docs/for-the-lead/round-73-c-records-docs-checks.md.
 
 ## 2026-12-19: Friction round 72: the paperwork
 
@@ -380,45 +403,3 @@ Inksoul and Gilberta remarks) aren't modelled, so a corner-bar cue costs
 nothing but its delay and Initial Stroke has no damage case; enemy-status
 miscounts that press early aren't modelled; `rules --guided` itself
 takes no `--player` (rules.ts is agent D's; gear-loop passes it).
-
-## 2026-12-19: Round 71 F: Rossi's combo during her ultimate
-
-**Goal.** The owner: "Rossi's Combo trigger stays visible, but greyed out
-while she's performing her ultimate." Decide from the logs whether a combo
-can be pressed during an operator's own ultimate and what happens to its
-window, then whether the Si-Mimino-Rossi-Endministrator list still needs
-rule 6's 7 s guard after Rossi's ultimate.
-
-**The logs.** Of the 160 development combos started inside their
-operator's own ultimate's action, 153 start after its cantCastSkill
-channel and the 7 others are the placement's; Rossi's five start at her
-ultimate's frames 165–216 of 311 (channel 0–155), in the recovery the
-combo cuts. "Performing" is the channel, where the engine already refused
-every cast: no new press rule. Whether the greyed icon's countdown runs on
-the logs don't decide (33 windows ran out in a channel's reach: two
-presses right after it, d572 128.00 and 8555 53.70, fit a paused timer;
-four non-presses don't).
-
-**Done.** Engine assumption `combo-window-ultimate` (default `runs`,
-`held`: the window's timer paused for its operator's own channel;
-timeline/casting.ts ultimateChannelHold, read in castSkill and openCombo),
-docs/design/assumptions.md, in-game test 140. Measured (`measure --base
-d7384bdd --unaided --variant combo-window-ultimate=held`): the plain tree
-moves no log; `held` moves no verdict, total or bias, turns d572 128.00
-open, adds 18 development presses past an older icon (Liino's long
-channel mostly) and takes the unaided simulation −25.2 → −26.1%. `runs`
-kept. planning/policydiag.ts ultimateBuffs (agent D's file, one function)
-leaves out a buff that ends with its cast and reaches only ultimate hits:
-Rossi's ult_crit_damage, whose hits all land by frame 131, so a combo
-after the channel cuts nothing; tests/policy-checks.test.ts pins it.
-
-**The team.** Without the guard: −2.06% ± 1.28 (32 seeds from 1001),
-−0.68% ± 1.05 (48 from 2001), noise, for complexity 64 → 44; kept, and
-checkRuleRun's cutsOwnUltimate finds nothing on the five teams
-(team-ab against d7384bdd: the other four teams' fights unchanged). Si
-controlled 68,084 (was 69,515 ± 639); the Endministrator ties (+0.81% ±
-1.15), Rossi −2.61%, Mimino −10.29%. The team page now reads as a player's
-priority list (≥ 100 SP, MOVE 1's return, Si's battle skill by her
-button, the opener from zero, the owner's Inksoul note). Opening with
-Si's battle skill alone is noise at full energy but −2.68% ± 1.61 and
-−3.45% ± 1.15 from zero (why not followed).

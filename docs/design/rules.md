@@ -632,7 +632,7 @@ its zero-energy companion `<team>-zero.scenario.json` (the same but its
 `startEnergy`) and `<team>.rules.json`; with all three it is one of
 cli rules.ts `exampleTeams`, which scripts/team-ab.ts's default teams
 (and its short seeds ticket, `SHORT_SEED_TEAMS`), the example checks
-(tests/policy-checks.test.ts) and the event stepping's reference
+(policydiag.ts `exampleChecks`, "Checks on a run") and the event stepping's reference
 (tests/policy-stepping.test.ts) read, so no list needs an edit (round
 71, the si-mimino-rossi-endmin-team report point 2: five hand-kept
 lists, one found only by a premerge). What is left by hand:

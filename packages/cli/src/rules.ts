@@ -237,7 +237,12 @@ const checksRecord = (data: GameData, cs: readonly RuleRunChecks[]): ChecksRecor
 /** A ChecksRecord in words: "pass (5 runs)", or the failing runs and each problem. */
 export const checksText = (c: ChecksRecord): string =>
   c.failing === 0 ? `pass (${c.runs} run${c.runs === 1 ? "" : "s"})` : `${c.failing} of ${c.runs} runs fail: ${c.problems.map((p) => `${p.text} (${p.runs} run${p.runs === 1 ? "" : "s"})`).join("; ")}`;
-/** The plain report's checks line's head (scripts/team-ab.ts normalized leaves it out: it describes the list, not the fight). */
+/**
+ * The plain report's checks line's head (scripts/team-ab.ts normalized leaves it out: it describes the list, not the
+ * fight). The line names engine policydiag.ts checkRuleRun and exampleChecks, never the test file that holds the
+ * example lists to them (round 73, the round-72-rules-tools report point 2: a printed test path kept the file from a
+ * split).
+ */
 export const CHECKS_HEAD = "Example checks (";
 
 async function evaluate(data: GameData, scenario: TimelineScenario, list: RuleList, reaction: number, seeds: number, workers: number, firstSeed = 1, check = false): Promise<Evaluation> {
@@ -352,7 +357,7 @@ function formatEvaluation(data: GameData, e: Evaluation, reaction: number, refer
   if (g) lines.push(`Given up (seed 1): ${e.run.givenUp.length} press${e.run.givenUp.length === 1 ? "" : "es"} that couldn't start within the wait (first at ${(g.frame / FPS).toFixed(1)} s: ${describeStep(data, g.step)})`);
   const shares = Object.entries(e.run.perOperator).sort((a, b) => b[1] - a[1]).map(([op, d]) => `${data.operators[op]?.name ?? op} ${pct(d / e.run.total)}`);
   lines.push(`Shares (seed 1): ${shares.join(", ")}`);
-  if (e.checks) lines.push(`${CHECKS_HEAD}engine checkRuleRun, which tests/policy-checks.test.ts holds every example list to; these ${e.checks.length} runs): ${checksText(checksRecord(data, e.checks))}`);
+  if (e.checks) lines.push(`${CHECKS_HEAD}engine checkRuleRun, which every example list passes on exampleChecks' runs; these ${e.checks.length} runs): ${checksText(checksRecord(data, e.checks))}`);
   if (reference) {
     const f60 = mean(e.first60);
     lines.push(`Reference: the scenario's own rotation on the timeline (${reference.seconds} s): ${n0(reference.total)} (${n0(reference.total / reference.seconds)} DPS over its ${reference.seconds} s); the rules' first 60 s: ${n0(f60)} (${signedPct(f60 / reference.total - 1)}${reference.seconds === 60 ? "" : ", different lengths"})`);
@@ -828,7 +833,7 @@ export async function rulesTable(data: GameData, scenario: TimelineScenario, row
       ["r", "l", ...starts.map(() => "r" as const), "r", "r", "l"],
     ),
     "",
-    `${CHECKS_HEAD}engine checkRuleRun, which tests/policy-checks.test.ts holds every example list to): seeds ${first}–${first + checkSeeds - 1} of each start; ${checks.some((c) => c.failing) ? "failing:" : "every list passes."}`,
+    `${CHECKS_HEAD}engine checkRuleRun, which every example list passes on exampleChecks' runs): seeds ${first}–${first + checkSeeds - 1} of each start; ${checks.some((c) => c.failing) ? "failing:" : "every list passes."}`,
     ...resolved.flatMap((r, i) => (checks[i]?.failing ? [`  #${i + 1} ${r.label}: ${checksText(checks[i] as ChecksRecord)}`] : [])),
     "",
     `Paired against #1 (${resolved[0]?.label}), on the same seeds:`,

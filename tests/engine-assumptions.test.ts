@@ -7,7 +7,7 @@ import { advance, allAssumptions, apply, COMBO_CURVE, COMBO_CURVES, createContex
 import { loadGameData } from "@efsim/data";
 import { parseAssume } from "../packages/cli/src/assume.ts";
 import { assumptionNotes, assumptionSection, cheapestReaders } from "../packages/cli/src/commands/assumptions.ts";
-import { registryChecks } from "../scripts/registry-checks.ts";
+import { headerChecks, registryChecks } from "../scripts/registry-checks.ts";
 
 const data = loadGameData();
 const read = (f: string) => JSON.parse(readFileSync(new URL(`../examples/${f}`, import.meta.url), "utf8")) as Build;
@@ -120,8 +120,14 @@ describe("the engine's assumptions", () => {
     // A change to the registry itself runs the tests that read its answers (this one, test-inputs').
     expect(registryChecks(["scripts/registry-checks.ts"]).map((x) => `${x.test} ${x.names}`)).toEqual(expect.arrayContaining(["tests/engine-assumptions.test.ts are checked by lint:changed when a registry changes", "tests/test-inputs.test.ts source-scan tests' registry"]));
     // Round 72: and the known model errors' citations (the round-71-unaided-views report point 3), which read tests/ too.
-    // Among the scans of tests/, not the whole list (round 73: tests/test-timeout.test.ts joined them).
-    expect(registryChecks(["tests/x.test.ts"]).map((x) => x.test)).toEqual(expect.arrayContaining(["tests/stage-factor-readers.test.ts", "tests/known-model-errors.test.ts"]));
+    // Round 73 (the round-72-enemy-clock report point 3): among them, not the whole list, as for packages/logs/src
+    // above; every test registering a scan of tests/ by its header (registry-checks.ts headerChecks) is there, so a new
+    // one needs no edit here.
+    const testsSource = registryChecks(["tests/x.test.ts"]).map((x) => x.test);
+    expect(testsSource).toEqual(expect.arrayContaining(["tests/stage-factor-readers.test.ts", "tests/known-model-errors.test.ts"]));
+    expect(testsSource).toEqual(expect.arrayContaining(headerChecks().filter((c) => c.files.some((p) => "tests/x.test.ts".startsWith(p))).map((c) => c.test)));
+    // A tests/ file the assumptions index doesn't cite runs no registry test of its own.
+    expect(testsSource).not.toContain("tests/engine-assumptions.test.ts");
     // Round 35 (the round-34-friction report point 4): a file added under a lead-files family directory, the family test.
     expect(registryChecks(["packages/logs/src/new.ts"], ["packages/logs/src/new.ts"]).map((x) => x.test)).toContain("tests/lead-files.test.ts");
     expect(registryChecks(["packages/engine/src/timeline/x.ts"], ["packages/engine/src/timeline/x.ts"]).map((x) => x.test)).toContain("tests/lead-files.test.ts");
