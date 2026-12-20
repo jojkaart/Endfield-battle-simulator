@@ -4,9 +4,30 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 394 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 395 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-20: Friction round 73: the paperwork
+
+Goal: friction round 73's paperwork (docs/friction/README.md step 5), after the three agents' branches merged into
+main (9e983351, the CLAUDE.md proposals applied in ecddac18). Base of the round: fbc28f03.
+
+- **The new backlog**, docs/friction/2026-12-20-backlog-after-round-73.md: no numbered point. All 12 of the round's
+  points (round 72's four reports and its backlog's one) were done; `friction.ts carry … none --lists` carried the
+  parked list, the Declined section and the accuracy list unchanged, no report having brought a parked entry back.
+- **The old backlog's point 1** got its "Closed by" line here (agent B's 0dc650a3 and 62905396: merge's saved test
+  list at scratch/merge/saved-tests.json), since the round's agents don't edit the reports.
+- **The outcomes**: `friction.ts outcomes --agents` drafted all 12 as done; each line edited to say what was built,
+  and two decisions named: test-times' premerge records before the label fix count only as whole runs, which drops
+  premerge's own narrowed runs of that time too (A), and tests/policy-checks.test.ts stays whole at a 26.4 s median
+  (C). Applied with `outcomes --apply`, the five reports moved to docs/friction-done/.
+- **The summary**, docs/friction-done/2026-12-20-round-73.md, and the roadmap's friction line pointing at the new
+  backlog.
+- **Problem**: the brief carried no final-checks line per agent, and the agents' worktrees were gone, so the
+  summary's "How behaviour was checked" is pieced together from their journals and round-73 reports (A's and C's
+  premerge reuse counts, B's preflight line), which the README's step 5 says it shouldn't be. No snapshots:update ran
+  here: a docs-only change, and every agent's check said none was due.
 
 ## 2026-12-20: Friction round 73 A: test timeouts, the tree a test reads, test-times labels, lint:changed --paths
 
@@ -349,57 +370,3 @@ report point 1 has the next step.
 
 Final snapshots:update: "No log's verdicts moved", every group unchanged, no file changed (it ran the pending logs'
 step, since no kept run covered main's inputs at 6afd70ca: 4 files, 322 tests).
-
-## 2026-12-19: The player model and the gear loop
-
-**Goal** (round 71 agent G, the owner's request of 2026-12-19): an
-iterative gear optimiser that re-searches the rotation with the new gear
-until gear and list settle, played by a simulated casual player (reaction
-and noticing delays) rather than a perfect one.
-
-**Done.**
-
-- **Player profiles** (engine planning/policyplayer.ts, PolicyOptions.player;
-  policy.ts's delay draw reads it, one function, agent D's file): each
-  cue class (icon, ultimate, gauge, corner, stagger, status, mental,
-  timer) a lognormal body plus a share missed at first with a slower
-  lognormal, the mixture's quantile at the rule onset's common random
-  draw (monotone, so lists and loadouts stay paired); a `since` timer
-  perceived with a symmetric error. `tight` (no profile, the old 0.3 s ±
-  50%) stays every command's default: no example, test or team-ab number
-  moves. `--player tight|logs|casual|<profile.json>` on `gear --rules`,
-  `diagnose`, guided search (GuidedOptions.player) and `gear-loop`;
-  `efsim player` prints the profiles and a list's rules by class.
-- **Calibration** (scripts/probes/player/reaction-delays.ts, 103
-  development logs, 3781 presses): per logged press, the first frame of
-  the run the engine's startsNow allowed it; icon p50 0.87 s (n 1039),
-  ultimate 1.87 s (177), SP-gated battle skill 2.00 s (53, 38% past 5 s:
-  holds), finisher after a break 0.98 s (38). `logs` is that fit;
-  `casual` is judgement on top (medians ×1.3, misses where the owner
-  says they don't look), from the owner's account of the HUD
-  (docs/design/rules.md "The player model": the table, the cue classes
-  with their words, the example lists by class).
-- **Candidates per slot** (gearrules.ts slotPicks, set screens split
-  into own and team gain) and **`efsim gear-loop`** (gearloop.ts):
-  gear ascent → guided re-search (kept only when verified on fresh
-  seeds) → repeat until settled or a cycle; final comparison and
-  runner-ups on seeds from 3001; one clear best or the tied set.
-- **Results** (casual): Si–Mimino–Rossi–Endministrator, placeholder gear
-  → MI Security on Si, Eternal Xiranite on Mimino, Type 50 Yinglung on
-  the Endministrator, list unchanged: +12.36% ± 1.34, five tied
-  runner-ups (3 rounds, 19 min). Typhoeus–Kay: the round-61 gear
-  advice again, plus a last rule "Arcane's battle skill at 200 SP":
-  +12.90% ± 1.01 (2 rounds, 20 min). Pages: docs/teams/.
-
-**Decisions.** The calibration's delay is measured from the engine's
-earliest start, so engine timing errors and deliberate holds count as
-delay: the ultimate and gauge classes are upper bounds, said in the doc.
-A visible buff (each has a button or world sign) is the gauge's class,
-the owner's "comparable to the SP bar". The loop's outputs are refused
-inside examples/.
-
-**Not done / open.** Dodging and an enemy that moves (the owner's
-Inksoul and Gilberta remarks) aren't modelled, so a corner-bar cue costs
-nothing but its delay and Initial Stroke has no damage case; enemy-status
-miscounts that press early aren't modelled; `rules --guided` itself
-takes no `--player` (rules.ts is agent D's; gear-loop passes it).

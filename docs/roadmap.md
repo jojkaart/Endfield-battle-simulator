@@ -63,22 +63,19 @@ only where it hides such a mechanism.
   the hits list since round 66 (a persistent append-only list: rules
   ×1.10–1.20, rules.md "Speed, round 66"); what is left: the
   triggerState spread, GC.
-- **Friction rounds** ([friction/](friction/README.md)): rounds up to 72
-  done (round 72, 2026-12-19, four agents and a fresh paperwork agent,
-  29 points, all done; summary
-  [2026-12-19-round-72.md](friction-done/2026-12-19-round-72.md): A:
-  lint:changed re-runs a timeout-only test file alone, no process state
-  outside a script's entry guard, a split's path-pinning tests and
-  top-level-await cycles; B: a short job of several threads in the side
-  lane, `premerge --preflight`'s snapshots line, `verify-at
-  --with-helpers`, `runstate --touching <file>:<name>`; C: PlayOptions,
-  the example checks at 300 s, a cue's on-screen signs, the objective's
-  ±; D: a log-timed enemy action, open-problems' standing "Known model
-  errors", `zmdlogs gates --earliest`); the backlog
-  ([2026-12-19-backlog-after-round-72.md](friction/2026-12-19-backlog-after-round-72.md):
-  one point, `merge -- --tests`' saved list and its run record on one
-  path) and round 72's four reports are the next round's; its accuracy
-  list
+- **Friction rounds** ([friction/](friction/README.md)): rounds up to 73
+  done (round 73, 2026-12-20, three agents and a fresh paperwork agent,
+  12 points, all done; summary
+  [2026-12-20-round-73.md](friction-done/2026-12-20-round-73.md): A: a
+  test's own timeout lifted by the re-runs (testTimeout), a real-tree
+  test reading the working tree, `lint:changed --paths`; B: merge's
+  saved test list off scratch/runs/, the lock history's estimate and
+  threads, verify-at's type check at the base; C: `lead-files --record
+  type:`'s holder-field readers, check-links' scratch citations, the
+  checks lines naming exampleChecks); the backlog
+  ([2026-12-20-backlog-after-round-73.md](friction/2026-12-20-backlog-after-round-73.md):
+  no numbered point) and round 73's three reports are the next round's;
+  its accuracy list
   adds the landing phases that read only the first target, a tail cut whose cast's own
   actions run on and one rule for what a jump skips (Laevatain),
   Typhoeus's slot-named cast events read by slot,

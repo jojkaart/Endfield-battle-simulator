@@ -78,3 +78,9 @@ runstate wait's overdue line, preflight's snapshots line, verify-at
 - The answer cache made point 4 checkable at once: the base's kept measure
   (133 logs) matched tests/snapshots, so the "matches" line was tried on
   real data, not only on a fixture.
+
+## Outcome (round 73)
+
+- 1 (The lock's history keeps no threads and no queued estimate, so a lane rule's what-if guesses both): done (3a3457a0): agent B: a history line (lockqueue.ts Past) keeps the ticket's estimate, `declared` (--expect) and `workers`; replayArrivals reads them where present, and `--what-if` moves only a run of declared threads or an estimate under 10 min; older lines keep the old guesses, counted apart.
+- 2 (verify-at at the base silently passes options the base doesn't know): done (10650757): agent B: a test that fails at the base is typechecked there (typecheck-scratch.ts typeErrors, the base's tsconfig), with or without `--with-helpers`; an option, member or export its types lack makes the verdict "can't run there", exit 2 (the report's case now says "type check: atPress missing at the base").
+- 3 (The run under the lock of snapshots:update can be tried only by hand): done (518274f7): agent B: tests/snapshot-file.test.ts spawns scripts/snapshots.ts with a record whose code has one path more and an unknown flag: it refuses on that path in about a second; runstate.ts RUNS_DIR takes EFSIM_RUNS_DIR so the spawn's run record goes to a temporary folder.
