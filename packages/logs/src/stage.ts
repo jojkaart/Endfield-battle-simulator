@@ -2,7 +2,7 @@
 // round, 2026-11-28, in-game test 113: "there are some special battles that change either what you start with or the
 // maximum or both"; the tower's Glaiver File starts at 700 SP of 700 and halves every gain).
 
-import { Attr, type DamageFactor, enrageWindows, FPS, type GameData, type StageSp } from "@efsim/engine";
+import { Attr, type DamageFactor, enrageWindows, FPS, type GameData, type LandedHit, resolveValue, type StageSp } from "@efsim/engine";
 import { gameDataFor } from "@efsim/data";
 import type { LogFixture, LogHit, StageFactor, StagePhaseEntry, StageSkillEntry } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
@@ -185,6 +185,92 @@ export function stageBreakPhaseStarts(fx: StageFactorFixture): number[] {
   return stageFactorsOf(fx)
     .filter((w) => w.endsAtBreak !== undefined)
     .map((w) => Math.round((w.from * FPS) / 1000));
+}
+
+/**
+ * A landing's kit Stagger (its KitHit.poise resolved as it landed, × a random count's scale), before the attacker's
+ * and the enemy's scalars; 0 for a landing without its inputs (a status's) or without Stagger, or a Final Strike's
+ * Stagger off its operator's control (poiseControlledOnly). Round 74: what the log check's landings could deal between
+ * two logged bars (loggedInterrupts), and the probe scripts/probes/stagger/unaided-poise.ts.
+ */
+export function landingKitStagger(data: GameData, h: LandedHit): number {
+  const i = h.inputs;
+  if (!i || i.kind !== "hit" || i.hit.poise === undefined) return 0;
+  if (i.hit.poiseControlledOnly && i.options.situation?.controlled !== h.operator) return 0;
+  return resolveValue(data, i.build, i.panel, h.skillId, i.hit.poise, i.options.situation ?? {}) * (h.landed?.scale ?? 1);
+}
+
+/** The kit Stagger (landingKitStagger) of the landings strictly between two logged moments (ms), the later one's frame left out. */
+export function kitStaggerBetween(data: GameData, hits: readonly LandedHit[]): (fromMs: number, toMs: number) => number {
+  return (fromMs, toMs) => {
+    const [a, b] = [Math.round((fromMs * FPS) / 1000), Math.round((toMs * FPS) / 1000)];
+    return hits.reduce((s, h) => (h.frame > a && h.frame < b - 1 ? s + landingKitStagger(data, h) : s), 0);
+  };
+}
+
+/** How far a bar drop may sit from a whole number of interrupts and still be read as them (loggedInterrupts). */
+export const INTERRUPT_TOLERANCE = 1.5;
+
+/** An interrupted weakness the log's Stagger bar shows (loggedInterrupts). */
+export interface LoggedInterrupt {
+  /** The logged moment (ms) whose bar first shows it: the interrupt came after `from` and by then. */
+  readonly t: number;
+  readonly from: number;
+  /** The enemy's weakness Stagger (EnemyData.weaknessPoise), before its Stagger taken; `count` of them in the drop. */
+  readonly poise: number;
+  readonly count: number;
+  /** The bar's drop between the two logged moments, and the kit Stagger the caller found there. */
+  readonly drop: number;
+  readonly kit: number;
+}
+
+/**
+ * The interrupted weaknesses a fight's log shows (round 74; engine EnemyData.weaknessPoise, an enemy action
+ * `interrupt`): between two logged Stagger bars (the hits at one ms with a logged Stagger: the bar before them, the
+ * bar after) a drop that the hits' own kit Stagger there (`kitStagger(from ms, to ms)`, the caller's: the log check's
+ * landings, whose logged Stagger the export lists on few hits) leaves as a whole number of one of the enemy's weakness
+ * values × its Stagger taken at the time (attribute 24, × a break phase's factor inside a stageFactors phase window),
+ * within INTERRUPT_TOLERANCE. Hard 11's three development fights: four each, 150 = 100 × 1.5 inside the ×0.1 phase
+ * (600 of the 980 bar, which the unaided simulation had never made: it never broke the bar). The game's interrupting
+ * hit isn't in the log (the interrupted buff's DamageAction deals no damage): the interrupt is read at the later bar.
+ * None for an enemy without weakness values, or while the bar is empty (Staggered).
+ */
+export function loggedInterrupts(data: GameData, fx: LogFixture, kitStagger: (fromMs: number, toMs: number) => number): LoggedInterrupt[] {
+  data = fixtureData(data, fx);
+  const enemy = data.enemies[fx.enemy.id];
+  const values = enemy?.weaknessPoise ?? [];
+  if (!enemy || !values.length) return [];
+  const attr = enemy.staticAttrs[Attr.PoiseDamageTakenScalar] ?? data.attributeDefaults[Attr.PoiseDamageTakenScalar] ?? 1;
+  const phaseFactor = (enemy.breakPhases ?? []).reduce((f, p) => f * p.poiseDamageTaken, 1);
+  const phases = stageFactorsOf(fx).filter((w) => w.endsAtBreak !== undefined);
+  const taken = (ms: number) => attr * (phases.some((w) => ms >= w.from && ms <= w.to) ? phaseFactor : 1);
+  const groups: { t: number; before: number; bar: number }[] = [];
+  for (const h of fx.hits.filter((x) => x.poise).sort((a, b) => a.t - b.t)) {
+    const p = h.poise as NonNullable<LogHit["poise"]>;
+    const g = groups.at(-1);
+    if (g && g.t === h.t) {
+      g.before = Math.max(g.before, p.bar + p.dealt);
+      g.bar = Math.min(g.bar, p.bar);
+    } else groups.push({ t: h.t, before: p.bar + p.dealt, bar: p.bar });
+  }
+  const out: LoggedInterrupt[] = [];
+  groups.forEach((g, i) => {
+    const prev = groups[i - 1];
+    if (!prev || prev.bar <= 0) return;
+    const drop = prev.bar - g.before;
+    if (drop <= INTERRUPT_TOLERANCE) return;
+    const kit = kitStagger(prev.t, g.t) * taken(g.t);
+    const left = drop - kit;
+    for (const poise of [...values].reverse()) {
+      const one = poise * taken(g.t);
+      const count = Math.round(left / one);
+      if (count >= 1 && Math.abs(left - count * one) <= INTERRUPT_TOLERANCE) {
+        out.push({ t: g.t, from: prev.t, poise, count, drop: Math.round(drop * 1000) / 1000, kit: Math.round(kit * 1000) / 1000 });
+        return;
+      }
+    }
+  });
+  return out;
 }
 
 /**
