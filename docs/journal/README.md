@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-20: Round 73 C: record holders, scratch citations, a scan test's list, the checks lines](2026-12-20-01-round-73-c-record-holders-scratch-citations-a-scan-test-s.md)
 - [2026-12-19: Friction round 72: the paperwork](2026-12-19-16-friction-round-72-the-paperwork.md)
 - [2026-12-19: Round 72 D: a log-timed enemy action, known model errors, gates --earliest, the own-channel probe](2026-12-19-15-round-72-d-a-log-timed-enemy-action-known-model-errors-gates.md)
 - [2026-12-19: Round 72 C: the rules tools](2026-12-19-14-round-72-c-the-rules-tools.md)
