@@ -941,8 +941,8 @@ fights with OBJ Razorhorn) and c4f3's same-ms order with Chen Qianyu (assumed hi
   burst, no effect of its own: undecided; `zmdlogs totals 1a77 --whiffs`), f574's two combo mismatches (several
   targets, the f574 section). Resources over her five fights (`zmdlogs resources … --kept-from 2737b5a`): no TOPUP
   cast, no short ultimate (her least ratio 1.02 over 4 later presses). The one open part is 8056's first ultimate's
-  second and third flares at the replay's full SP (Positive Feedback layers the log lacks, 25.0–30.2 s ×0.862): in-game
-  test 112 ("Akekuri: her SP grants" below).
+  second and third flares (Positive Feedback layers the log lacks, 25.0–30.2 s ×0.862): not the full SP, which test 112
+  ruled out (2026-12-21); its cause is open ("Akekuri: her SP grants" below).
 
 ## Gilberta and Camille, round 63: the widest bias spreads (2026-12-08)
 
@@ -6768,7 +6768,12 @@ condition: `efsim gamedata tree chr_0019_karin_ultimate_skill`); a cut ultimate 
 exclusiveFrame 150, and nothing of hers is logged until 25.0 s); the trigger's timing (every buff her SP makes is
 missing, not late).
 
-**Still possible:** a grant that recovers nothing at full SP gives no "recovers SP" event (abilityEvent 142): the
+**Ruled out (2026-12-21, in-game test 112 by the owner's rule):** a grant at full SP that gives no "recovers SP"
+event: every trigger fires on the event that applies its thing, whether or not the resource changes anything, so the
+engine's reading stands and 458b's 22 capped firings agree. What follows is the earlier reasoning, kept for its
+probe.
+
+**Was possible:** a grant that recovers nothing at full SP gives no "recovers SP" event (abilityEvent 142): the
 replay's SP is 284 before the second grant and 300 before the third, and it is known to run short of the game's
 ("Team SP" below), so the game may have been at 300 for both; against it, 22 firings of such triggers where the
 replay is at 300 and the log shows the buff (458b's third ultimate, 227.5–229.5 s, all three), each only as good as
@@ -6779,8 +6784,11 @@ the game didn't (its own SP runs short, never over); with that, a firing at the 
 and 458b's three (the buffs shown) say a grant at full SP counts, 8056's 17.06 s (one of three shown) that it
 doesn't. 458b's team (no Purrchena) had none of the spends the round removed, so the two still disagree: test 112.
 
-**Next check:** test 112; then, if a grant at full SP gives nothing, the replay's SP at each of the 11 capped
-replay-only firings (a9d7 Pogranichnik 92.6, 200.6, 211.1, 244.8 s; 458b 88.2, 88.9 s; a9d7 Alesh 209.4 s).
+**Still possible for 8056's 17.06 s:** an export gap (the second and third grants' buffs made but not listed: check by
+damage, `zmdlogs clock --kit-buff <owner:id> 8056 --by-damage` on Positive Feedback, as CLAUDE.md asks before calling
+a buff absent), or a flare that missed (each flare's ObtainCostAction needs no target, ruled out above, but a flare
+the game never spawned would give nothing). The 11 capped replay-only firings (a9d7 Pogranichnik 92.6, 200.6, 211.1,
+244.8 s; 458b 88.2, 88.9 s; a9d7 Alesh 209.4 s) are then not explained by the cap either.
 
 ## Type 50 Yinglung's Edge: how many stacks a combo gets (Estella, Si)
 

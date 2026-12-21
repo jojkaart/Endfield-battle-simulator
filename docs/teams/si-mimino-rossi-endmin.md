@@ -506,7 +506,9 @@ taken (0.7%).
   Akekuri`; bias −0.9%, docs/accuracy.md By operator) and on her SP:
   in-game test [112](../in-game-tests.md#test-112) (her ultimate at
   full SP: do its flares still give Thermite Cutter's layers?) is
-  ready; here the team's SP was never lost at the cap. Perlica 15 logs
+  answered as the engine plays it (the owner, 2026-12-21: a trigger
+  fires on its event whether or not the SP changes anything), so her
+  result stands. Perlica 15 logs
   (bias +0.0%; tests [66](../in-game-tests.md#test-66) and
   [68](../in-game-tests.md#test-68) ready), Arcane 83 (−0.5%),
   Pogranichnik 13 (−0.2%), Da Pan 1.

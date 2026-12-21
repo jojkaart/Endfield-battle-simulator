@@ -370,9 +370,9 @@ only where it hides such a mechanism.
   combo after MOVE 2, and Argent Flow's kit (10 of 20 screened 1.7.2
   exports had her).
 - **The owner's team's logs** (2026-11-28): Estella 6 fights, Akekuri 5 (four
-  imports; a stage variant's rank, Akekuri's combo SP on its landings); next
-  in-game test 112 (her flares at full SP), the towers 21–24 fights after a
-  data pin.
+  imports; a stage variant's rank, Akekuri's combo SP on its landings); test
+  112 answered (2026-12-21: her flares count at full SP); next the towers
+  21–24 fights after a data pin.
 - **Game versions** (2026-12-01): each log replays with its own game
   version's data (1.6 and 1.7 kept, simulations on 1.7; data/README.md
   "Game versions"); 2026-12-01 the 1.7 refresh: 25 logs (17 development,

@@ -82,7 +82,7 @@ inserts conflict on the whole table).
 | [100](#test-100) what sets off Rhodagn's bar snapping back | anyone, vs Rhodagn | what he does isn't logged (the data: his phase-change move refills it) | `100: yes, at the model change` |
 | [98](#test-98) Bottled Milk's DEF on the stat panel | anyone | DEF changes no logged damage | `98: DEF 140 → 167` |
 | [111](#test-111) perfect dodges during Si's Amp | Si; a ZMDLogs upload | dodges aren't logged | `111: 4 perfect dodges, uploaded; 0, uploaded` |
-| [112](#test-112) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
+
 | [115](#test-115) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
 | [117](#test-117) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
 | [121](#test-121) Laevatain's attack after her combo | Laevatain; a ZMDLogs upload | dodges and jumps aren't logged | `121: uploaded, no dodges; 3 outside, 3 in Twilight` |
@@ -3281,7 +3281,12 @@ about 2 s more (0.512 s each): the holds are dodges. 12 s both times: they
 aren't, and the holds are something else the fights do.
 **Reply, e.g.:** `111: 4 perfect dodges, uploaded; 0 dodges, uploaded`.
 
-### <a id="test-112"></a>112. Akekuri's ultimate at full SP: do its flares still give Thermite Cutter's and Positive Feedback's layers? (ready, if you have Akekuri at P1+; higher priority: the owner's team)
+### <a id="test-112"></a>112. Akekuri's ultimate at full SP: do its flares still give Thermite Cutter's and Positive Feedback's layers? (answered, 2026-12-21, by the owner's rule: yes, the engine)
+
+**Answer (the owner, 2026-12-21):** every trigger in the game they know of fires on the event that applies the
+triggering thing, whether or not the resource it gives makes a difference: a grant that recovers nothing at full SP is
+still a grant. So all three flares give their layers at the cap, as the engine does; 8056's 17.06 s (one grant's
+buffs of three) has another cause (open-problems "Akekuri: her SP grants and the buffs they make").
 
 **Why:** her ultimate grants SP three times (three flares, about 2, 3 and 4 s in), and every grant is an "after her
 skill recovers SP" event for Positive Feedback (P1: +10% ATK a layer), Thermite Cutter's team ATK and Frontiers.
