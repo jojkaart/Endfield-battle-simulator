@@ -57,7 +57,9 @@
 //               (on top of its own, as `efsim simulate --assume`); only those that stop playing under them, play only
 //               under them, or whose total moves are listed, the rest counted; exit 1 when one stops (round 60, the
 //               round-59-combo-windows report point 5: a kit assumption's default flip judged without editing the kit)
-// Last line: `EFSIM-DONE smoke pass|fail|killed` (scripts/done-line.ts).
+// Last line: `EFSIM-DONE smoke pass|fail|killed` (scripts/done-line.ts); --examples prints it too, pass or fail alone and
+// with no run record of its own, so it never overwrites that of a smoke waiting in the queue (round 84, the
+// round-75-contribution report point 2: runstate.ts wait ended a passed --examples as STOPPED).
 //
 // The code is fixed when it is queued (round 20, round 6's parked point 14, brought back by round 19's own report
 // point 1): a snapshot commit of the working tree (scripts/at-commit.ts snapshotCommit) in its own worktree under
@@ -69,7 +71,7 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
-import { doneJob, type Runner } from "./done-line.ts";
+import { doneJob, doneLine, type Runner } from "./done-line.ts";
 import { timeoutOnlyFiles, type VitestReport } from "./premerge.ts";
 import { RERUN_ARGS, RERUN_ENV } from "./vitest-progress.ts";
 import { fixtureTestLines, fixtureTests, ImportGraph, logIdsOf, mainMergeBase, namedSplit, pathReaders, relatedTests, runCommands, suiteFiles, textAt, treeAt } from "./test-inputs.ts";
@@ -515,16 +517,20 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const plays = await playExamples();
       if (!values.length) {
         for (const l of examplesLines(plays, (f) => exampleReaders(f))) process.stdout.write(l + "\n");
-        process.exitCode = plays.some((p) => p.error !== null) ? 1 : 0;
-        return;
+        return plays.some((p) => p.error !== null) ? 1 : 0;
       }
       const under = await playExamples(ROOT, assume);
       for (const l of assumeLines(plays, under, assume, (f) => exampleReaders(f))) process.stdout.write(l + "\n");
-      process.exitCode = plays.some((p, i) => p.error === null && under[i]?.error !== null) ? 1 : 0;
-    })().catch((e: unknown) => {
-      process.stderr.write(`smoke --examples: ${e instanceof Error ? e.message : String(e)}\n`);
-      process.exitCode = 2;
-    });
+      return plays.some((p, i) => p.error === null && under[i]?.error !== null) ? 1 : 0;
+    })()
+      .catch((e: unknown) => {
+        process.stderr.write(`smoke --examples: ${e instanceof Error ? e.message : String(e)}\n`);
+        return 2;
+      })
+      .then((code) => {
+        process.stdout.write(`${doneLine("smoke", code === 0 ? "pass" : "fail")}\n`);
+        process.exitCode = code;
+      });
   } else {
     // The progress reporter's `EFSIM-DONE vitest …` line stays out (EFSIM_PROGRESS_DONE=0): the last line is smoke's.
     const argv = process.argv.slice(2);
