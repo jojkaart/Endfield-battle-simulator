@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "scripts/probes/planning/guided-ab.ts --weak: examples/ink-melt.rules.json as of round 84, weakened: Si's battle skill before Laevatain's combo without its `shows` (Artful Intent). Not a list to play.",
+  "opener": [{"operator": "Ardelia", "cast": "battle"}, {"operator": "Si", "cast": "battle"}, {"operator": "Laevatain", "cast": "battle"}],
+  "rules": [
+    {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Laevatain"}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "ultimate"}]},
+    {"when": {"all": [{"ultimate": "Laevatain"}, {"status": "corrosion"}]}, "do": {"operator": "Laevatain", "cast": "ultimate"}},
+    {"when": {"ultimate": "Wulfgard"}, "do": {"operator": "Wulfgard", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"status": "combustion"}, {"buff": {"operator": "Laevatain", "buff": "twilight"}}]}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"combo": "Laevatain"}, "do": [{"operator": "Si", "cast": "battle"}, {"operator": "Laevatain", "cast": "combo"}]},
+    {"when": {"combo": "Laevatain"}, "do": {"operator": "Laevatain", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Wulfgard"}, "do": [{"operator": "Ardelia", "cast": "battle"}, {"operator": "Wulfgard", "cast": "combo"}]},
+    {"when": {"combo": "Ardelia"}, "do": [{"operator": "Si", "cast": "battle"}, {"operator": "Ardelia", "cast": "combo"}]},
+    {"when": {"sp": {"atLeast": 150}}, "do": {"operator": "Laevatain", "cast": "battle"}}
+  ]
+}

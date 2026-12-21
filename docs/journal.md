@@ -4,9 +4,47 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 414 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 415 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-21: Round 84 C: the example checks' false cuts, team cases for efsim rules, the guided search's and rule-runs' proofs
+
+**Goal.** Friction round 84, agent C: nine points of the round-80-slot-swap, round-81-c-search-speed,
+round-78-b-rule-run-speed and round-81-a-buffs-per-hit reports, in the rule tools.
+
+**Done.**
+- Checks (slot-swap 3). On the owner-gear Si team 11 of 32 runs (seeds 1001–1032) "cut" Rossi's ult_crit_damage, 13
+  presses 155–260 frames after her ultimate: all 13 were the check's error, none a real cut. Its run without the press
+  stopped at the first later press that needed it (the combo its hit lit, her combo's second stage) and called that a
+  hit lost; such a press is left out alone now. A buff the pressed skill spends by design (`spentByPress`: Da Pan's,
+  Avywenna's, and by the same shapes Zhuang Fangyi's, Mi Fu's, Camille's) is no cut. Akekuri's unguarded combo is
+  still caught (3 of 8 runs). The owner's grey combo icon during Rossi's ultimate is the channel, which the engine
+  refuses too: none of 290 combos within her ultimate's 311 frames starts before 155.
+- The guided search guards an input list's own cuts before round 1 (slot-swap 4, guided.ts `repairInput`), whatever
+  they cost, and names what the final list still fails.
+- `efsim rules <scenario>:<rules> <scenario>:<rules>…` pairs lists on different teams, and `rules` takes `--player`
+  (slot-swap 1); scripts/probes/teams/slot-swap.ts is gone (the same numbers to the last digit).
+- guided-ab (search-speed 1, 2): a weakened list per example team (`--weak`), whose known edit each side should keep;
+  each side's CPU and runs.
+- The guide record counts a buff's application by its value (rule-run-speed 3): the same digest under both steppings,
+  and the same directed edits on the five example teams.
+- rule-runs: the CPU of play, checks and guide apart (rule-run-speed 4), the play's µs per landing (buffs-per-hit 3, new
+  `PolicyRun.landings`: 379 µs over the five lists, both starts, 2 seeds, under load), and the part a difference is in;
+  measure `--with-rule-runs` runs it with `--check --guide` (rule-run-speed 1).
+
+**Decisions.** The guards of a failing input list are kept at a loss: a list that fails the checks is refused in the
+end anyway, so the search should start from one that passes. The `--out` gate stays at three example runs a side beside
+the verify runs: the noise that flipped it was the false cut. `--with-rule-runs` takes both flags always, not by the
+files a change touches: a rule about files would be the thing to forget.
+
+**Found, for a later round.** 47 of those 290 combos start on frame 155 itself, the frame her channel ends: the combo
+was lit during the ultimate, its reaction delay ran out behind the greyed icon, and the simulated player presses at once
+when the icon comes back. A player holding the key does too; one who watches for it needs their delay again.
+
+**Dead ends.** A weakening written by operator name changes nothing in a resolved list (ids): six trial weak lists
+came back unchanged after an hour in the queue. CPU ratios of `rule-runs --base` moved ±20% between runs under this
+round's load, the second side as often slower as faster: the digests are exact, the CPU needs a quiet machine.
 
 ## 2026-12-21: Round 84 B: speed measurements that say their noise, and the lock's copies
 
@@ -381,53 +419,3 @@ start-up 16%. The levers are work not done, not cheaper copies.
 (the same size 0.03–0.5 µs by what the site had seen before; one run showed
 an edge between 25 and 26 keys, the next didn't): the in-place doubling is
 the number to read, not a microbenchmark.
-
-## 2026-12-21: Round 78 C: the per-landing core's caches and the young generation
-
-**Goal.** The speed round's agent C: the shared per-landing core (landHit,
-runTriggers / runActions, situationAt, buffModifiers, computeDamage), from
-allocation and line profiles of a rule run and of `zmdlogs totals c77c`,
-every change behaviour-preserving to the last digit.
-
-**Done.** Engine: context.ts `enemyHpAt` reads a sorted copy kept per
-scenario list by binary search (it sorted a copy per call: 1.3% of c77c);
-damage.ts computeDamage sums its zones in one pass (`zoneTotals`, the same
-order of additions and products); actions.ts addBuff looks for the owner's
-last cast only for a skill the owner can cast (`castableSkill`), and
-runTriggers / eventMatches allocate nothing per trigger asked (`NO_STACKS`,
-a module-level `has`); situation.ts situationAt reads its buff parts from
-`buffPartsOf`'s last eight answers (half of a log replay's situations were
-at a frame and buffs list asked before) and buffs.ts buffModifiers keeps
-its last eight answers too (a third of its calls repeated one). Both are
-rings of plain entries keyed by the buffs list (never changed in place),
-operator, frame and context or cast: a WeakMap by list made an insert for
-every new list, and the ring measured ×0.97 against it on c77c. Then the
-largest single cost: GC was 14–18% of a log's replay and 7–8% of a rule
-run, the default 16 MB semi-spaces scavenging the live states again and
-again. packages/data heap.ts `SEMI_SPACE_MB` (64) goes to the CLI
-(package.json's `efsim` script, main.ts's shebang), the test forks
-(vitest configs' `execArgv`) and every replaying or rule-playing worker
-(`WORKER_RESOURCE_LIMITS`: measure's, the rule pool's, the hits workers');
-tests/young-generation.test.ts keeps the places in step. A flag set at run
-time (v8.setFlagsFromString) reaches only isolates made later, so it is a
-command-line flag and a worker's resourceLimits, never a call.
-
-**Numbers** (unlocked benches, load 6–8 on 4 cores; `to quote` lines in
-the hand-back): `zmdlogs totals c77c` base → head wall 58.5 → 42.7 s, CPU
-65.1 → 51.6 s (×0.79; the engine changes alone ×0.97 and ×0.97 for the
-ring, the young generation ×0.82 of the rest); the 32-seed Si-Mimino-
-Rossi-Endmin `efsim rules` CPU 28.6 → 27.2 s (×0.95); four replay-heavy
-test files CPU ×0.76 from the young generation. 128 and 256 MB semi-spaces
-measured the same as 64 within the noise. Identity against 17fc5628:
-same (every development log and hold-out, the compiled data); rule-runs
-digests the same.
-
-**Left.** What remains in the per-landing core is flat: runTriggers 3.6%
-of c77c (its triggerState spread per firing a third of that: a persistent
-triggerState has 53 readers), landHit 3.1% (its landing record's
-conditional spreads), situationAt 1.7%, buffModifiers 2.4% with its
-uncached body, computeDamage and computeHit under 1% each. The c77c
-profile's large costs are the replay's own (resources.ts `sig` 12%,
-replayrecord.ts `sample` 10%, agent A's) and GC; the state records'
-per-step spreads (34–36 keys, triggerState about 63) are what the young
-generation now absorbs.

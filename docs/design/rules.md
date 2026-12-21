@@ -214,6 +214,11 @@ and their CPU seconds; the check per step of a behaviour-preserving
 change is its `--team <name> --seeds 4 --quiet` outside the lock,
 seconds per team, its digests against the base's (round 66, the
 round-65-speed report point 5), the locked `--base` the final proof.
+With `--check` and `--guide` its CPU lines tell the play, the checks and
+the guide's own cost apart, on both sides (round 84). A speed round's
+"µs per landing" is its total's play for each landing (`playRules`
+alone, no start-up; round 84, the round-81-a-buffs-per-hit report point
+3), quoted with the arguments it ran.
 
 **Speed, round 57** (2026-12-07; behaviour-preserving: the same digests
 on the example lists, team-ab's identity check, the logs unmoved).
@@ -412,7 +417,22 @@ round-71-rossi-combo-ultimate report point 3: Rossi's `ult_crit_damage`
 reaches only her ultimate's hits, all landed by frame 131, and her combo
 starts from 155; round 71 had left it out of `ultimateBuffs` by its
 flags). Akekuri's `squad_atk` is such a buff too, and stays a cut: her
-team's later hits read it. tests/policy-checks.test.ts runs every example list
+team's later hits read it. In that run without the press, a later press
+that needed it (the combo its hit lit, her own combo's second stage) is
+left out alone and the rest goes on; until round 84 (the
+round-80-slot-swap report point 3) any such press counted as a cut, and
+the Si team's list on the owner's gear "cut" `ult_crit_damage` in 11 of
+32 runs (13 presses, 155–260 frames after her ultimate), none of them a
+hit lost. Rossi's combo icon stays greyed out through her ultimate's
+channel in the game; the engine refuses the press there too (0–155: of
+the 290 combos within her ultimate's 311 frames none starts before 155,
+47 on that very frame). A buff the pressed skill spends by design
+(`spentByPress`) isn't cut by it either: a hit of the skill lands once a
+layer (Avywenna's Thunderlances EX), or a buff with no modifiers but an
+SP cost's that the skill needs, or that a trigger of its cast or hit
+pays for (Da Pan's Prep Ingredients, Zhuang Fangyi's free battle skill,
+Mi Fu's Trail and Mangle, Camille's Hunter Pursuit); a test lists them
+all, so a new kit's is read once. tests/policy-checks.test.ts runs every example list
 (`exampleChecks`, `EXAMPLE_CHECK_RUNS`: 2 seeds full energy, 1 from zero,
 the lists' own fight, `rulesScenario`'s 300 s and crit mode, since round
 72) and expects none of the first two, and a constructed End Stance
@@ -434,7 +454,14 @@ several lists a `checks` column from each list's first
 candidate only when its screening runs fail the checks no more often
 than the current list's; one that fails more is tried with each guard
 (played on the confirm seeds and judged as an edit), and the report
-names it under "Refused". `--out` is written only when the list it
+names it under "Refused". An input list that fails them itself (a list
+by rule of thumb for a new team) gets its guards before the first round
+(round 84, the round-80-slot-swap report point 4; guided.ts
+`repairInput`): one at a time, the guard that leaves the fewest cuts,
+kept whatever it costs, the cost said (round 80's Akekuri list without
+her guard, 4 seeds: 3 of 4 runs failing → 0 with her combo only 13 s
+after her ultimate, +1.41% ± 1.30); the report says so, and names what
+the final list still fails. `--out` is written only when the list it
 writes fails `exampleChecks` and the verify runs no more often than the
 input list (else `<out>.unconfirmed`, as a lost confirmation). The
 checks cost about 1.5 runs' time a run.
@@ -576,6 +603,15 @@ its own `-zero` companion, else it with the second start's start energy,
 `variantSecondStart`), each case paired against the first (the first
 list, plain, on the given scenario) on the same seeds and starts
 (`caseGrid`); one list with a `--variant` is the list against itself.
+Lists on different teams ("who in this slot?", "which team?") are cases
+of their own since round 84 (the round-80-slot-swap report point 1: a
+probe had copied the command's run setup): `efsim rules
+<scenario.json>:<rules.json> <scenario.json>:<rules.json>…`
+(`teamCases`), each on its own scenario and that from zero energy (its
+`-zero` companion, else it without its `startEnergy`), its list resolved
+for its own team, paired seed by seed against the first case; `--player`
+plays them, like the plain report and `--guided`, under a profile ("The
+player model"; `--search` keeps the one delay).
 Since round 71 (the si-mimino-rossi-endmin-team report point 5: "which
 operator to control" and "her basic attack at 9–12" took eight scenario
 files, each with its `-zero` companion, written with jq) two kinds of
@@ -973,7 +1009,11 @@ a list, as `--search` does):
    a reaction or physical status (Corrosion, Electrification, Breach);
    not the stat panel, a finisher's or Link's. Its **giver** is the press
    that created the buff: its owner's latest cast at or before it, by
-   kind (Si's Amp ← Si's ultimate). The window's **ideal combo** is every
+   kind (Si's Amp ← Si's ultimate), each application counted once by its
+   value (owner, buff, frame; round 84, the round-78-b-rule-run-speed
+   report point 3: by its object, a state rebuilt between two frames
+   counted it again, up to twice, and the record differed between the
+   steppings), so rule-runs.ts `--guide`'s digest is the fight's. The window's **ideal combo** is every
    multiplier the team puts on that window at least once, on every hit
    (Stagger always); a missing multiplier's **loss** is what the hits
    without it would gain with it: its modifiers as they were on a hit of
@@ -1162,7 +1202,20 @@ four lists each one rule worse (`--rules`: Estella's Akekuri combo
 without its guard, Ink Melt's Si battle skill without `shows`, Si's
 without Rossi's combo rule, Kay's Typhoeus ultimate without its hover
 cue; each side kept the same edit): the same final list on all nine,
-runs 7,032 → 5,910 (−16%).
+runs 7,032 → 5,910 (−16%). Since round 84 (the round-81-c-search-speed
+report points 1 and 2) such lists are kept, one per example team, in
+scripts/probes/planning/weak/ (index.json: what was weakened and what the
+edit the search keeps from it brings): `guided-ab.ts --weak` searches from them too
+and says per side whether the known edit was kept, and its last lines
+give each side's CPU and runs over the searches, a search change's speed
+claim without a bench. A weak list whose unchanged side no longer keeps
+its edit (a kit or engine change moved the optimum) needs another
+weakening. At round 84 with the preset: Estella's +29.2% (a setup set
+with her battle skill), Ink Melt's `shows` back, Si's +50.5% (Rossi's
+combo, by one of the two random edits a round: the one a change of the
+candidates' random stream may lose), Kay's another edit than the one
+taken out (Typhoeus's combo only as "Combo skill"), Perlica's +9.5% (the
+corrosion setup back): 1,940 runs, 14 min of CPU a side.
 
 Speed (`npm run bench -- -n 1 --lock` at 17c275af and the tree, one
 exclusive ticket, 3 workers): `rules --guided` on the Si example wall

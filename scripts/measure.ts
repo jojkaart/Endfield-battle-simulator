@@ -159,7 +159,9 @@
 //                       `EFSIM-DONE measure pass (named tests failed: tests/a.test.ts, …)`; its pass/fail stays its own
 //   --with-identity <ref>  and identity (scripts/identity.ts --base <ref> --tree <the measured code>) there
 //   --with-rule-runs <ref>  and the rule driver's runs at <ref> and at the measured code (scripts/probes/planning/
-//                       rule-runs.ts --base <ref> --all --zero --quiet, through with-lock --at <the code>): a speed
+//                       rule-runs.ts --base <ref> --all --zero --check --guide --quiet, through with-lock --at <the
+//                       code>: the plays, the example checks' verdicts and the guided search's record, each list's
+//                       difference named by which of them moved; about 1.5 min of CPU a side, round 84): a speed
 //                       change's whole sameness proof in one ticket with --with-smoke --with-team-ab (round 58, the
 //                       round-57-speed report point 1: four tickets, two of which ran the wrong code)
 //   --logs-moved-by "<view> [args]"  with one --variant-patch: `zmdlogs <view> <id> [args]` per development log at
@@ -1394,11 +1396,13 @@ export function extraJobsOf(argv: readonly string[], out?: string, failedOut?: s
   const variants = values["with-team-ab-variant"];
   if (variants.length) jobs.push({ name: "team-ab", argv: [process.execPath, join(dirname(fileURLToPath(import.meta.url)), "team-ab.ts"), ...variants.flatMap((v) => ["--variant", v]), ...(code !== undefined ? ["--now", code] : [])] });
   // --with-identity, --with-rule-runs (round 58, the round-57-speed report point 1): a speed change's proof in this ticket.
+  // rule-runs with --check and --guide (round 84, the round-78-b-rule-run-speed report point 1): the plays' digests read
+  // neither checkRuleRun nor guideRules, identity neither too, so a change to either had passed the whole proof.
   const scripts = dirname(fileURLToPath(import.meta.url));
   const identity = values["with-identity"];
   if (identity !== undefined) jobs.push({ name: "identity", argv: [process.execPath, join(scripts, "identity.ts"), "--base", identity, ...(code !== undefined ? ["--tree", code] : [])] });
   const ruleRuns = values["with-rule-runs"];
-  if (ruleRuns !== undefined) jobs.push({ name: "rule-runs", argv: [process.execPath, join(scripts, "with-lock.ts"), "--name", "rule-runs", ...(code !== undefined ? ["--at", code] : []), process.execPath, "scripts/probes/planning/rule-runs.ts", "--base", ruleRuns, "--all", "--zero", "--quiet"] });
+  if (ruleRuns !== undefined) jobs.push({ name: "rule-runs", argv: [process.execPath, join(scripts, "with-lock.ts"), "--name", "rule-runs", ...(code !== undefined ? ["--at", code] : []), process.execPath, "scripts/probes/planning/rule-runs.ts", "--base", ruleRuns, "--all", "--zero", "--check", "--guide", "--quiet"] });
   return jobs;
 }
 

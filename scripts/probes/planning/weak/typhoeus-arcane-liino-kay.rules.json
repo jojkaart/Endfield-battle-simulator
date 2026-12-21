@@ -1,0 +1,20 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "scripts/probes/planning/guided-ab.ts --weak: examples/typhoeus-arcane-liino-kay.rules.json as of round 84, weakened: Typhoeus's ultimate when ready without its hover cue. Not a list to play.",
+  "opener": [{"operator": "Liino", "cast": "battle"}],
+  "rules": [
+    {"when": {"all": [{"ultimate": "Liino"}, {"buff": {"operator": "Typhoeus", "buff": "hovering"}}, {"stagger": {"atLeast": 70}}]}, "do": {"operator": "Liino", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Arcane"}, {"buff": {"operator": "Typhoeus", "buff": "hovering"}}]}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"ultimate": "Typhoeus"}, "do": {"operator": "Typhoeus", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Kay"}, {"staggered": true}]}, "do": {"operator": "Kay", "cast": "ultimate"}},
+    {"when": {"all": [{"combo": "Typhoeus"}, {"buff": {"operator": "Typhoeus", "buff": "hovering"}}]}, "do": {"operator": "Typhoeus", "cast": "combo"}},
+    {"when": {"energy": {"operator": "Arcane", "below": 50}}, "do": {"operator": "Typhoeus", "cast": "ultimate"}},
+    {"when": {"combo": "Kay"}, "do": {"operator": "Kay", "cast": "combo"}},
+    {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
+    {"when": {"stacks": {"operator": "Kay", "stack": "weapons", "below": 1}}, "do": {"operator": "Kay", "cast": "battle"}},
+    {"when": {"stagger": {"below": 50}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"not": {"buff": {"operator": "Typhoeus", "buff": "hovering"}}}, "do": {"operator": "Typhoeus", "cast": "battle"}},
+    {"when": {"not": {"buff": {"operator": "Typhoeus", "buff": "hovering"}}}, "do": {"operator": "Typhoeus", "cast": "combo"}}
+  ]
+}
