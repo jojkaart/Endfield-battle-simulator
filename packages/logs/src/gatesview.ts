@@ -215,19 +215,45 @@ export function pressIcons(qc: QueueContext, replay: Pick<BuffReplay, "stateAt">
   const older = olderIcons.map((x) => x.key.split(">")[0] as string);
   const newer = others.filter((x) => x.at > mine.at).map((x) => x.key.split(">")[0] as string);
   if (!older.length && !newer.length) return undefined;
-  // Why each older icon was up (OlderWhy), where the replay keeps its window history and its applied stops.
+  const why = older.length ? olderIcons.map((x) => olderWhy(replay, st, x, frame)).filter((w) => w !== undefined) : [];
+  return { older, newer, ...(why.length ? { why } : {}) };
+}
+
+/** Why an older icon was up at a press (OlderWhy), where the replay keeps its window history and its applied stops. */
+function olderWhy(replay: Partial<Pick<BuffReplay, "windowHistory" | "appliedStops">>, st: TimelineState, x: { readonly key: string; readonly at: number }, frame: number): OlderWhy | undefined {
   const history = replay.windowHistory;
   const stops = replay.appliedStops;
-  const why = older.length && history && stops ? olderIcons.map((x): OlderWhy => {
-    const stretch = history.find((w) => w.key === x.key && w.first.frame <= frame - 1 && w.end.frame >= frame - 1);
-    if (!stretch || stretch.first.kind === "forced" || stretch.presses.some((p) => p.frame < frame)) return "pressed";
-    const later = stretch.presses.find((p) => p.frame >= frame)?.frame;
-    if (later !== undefined && worldFramesBetween({ appliedStops: stops }, frame, later) <= SAME_SLOWDOWN) return "slow-down";
-    // Its icon's availability (engine queueFrame) past its latest opening: the opening came inside the cooldown.
-    const from = st.comboWindow[x.key]?.from;
-    return from !== undefined && x.at > from ? "cooldown" : "other";
-  }) : undefined;
-  return { older, newer, ...(why ? { why } : {}) };
+  if (!history || !stops) return undefined;
+  const stretch = history.find((w) => w.key === x.key && w.first.frame <= frame - 1 && w.end.frame >= frame - 1);
+  if (!stretch || stretch.first.kind === "forced" || stretch.presses.some((p) => p.frame < frame)) return "pressed";
+  const later = stretch.presses.find((p) => p.frame >= frame)?.frame;
+  if (later !== undefined && worldFramesBetween({ appliedStops: stops }, frame, later) <= SAME_SLOWDOWN) return "slow-down";
+  // Its icon's availability (engine queueFrame) past its latest opening: the opening came inside the cooldown.
+  const from = st.comboWindow[x.key]?.from;
+  return from !== undefined && x.at > from ? "cooldown" : "other";
+}
+
+/**
+ * What a log check's replay has of an icon the unaided simulation's queue held a press behind (UnaidedPress.ahead;
+ * round 84, the round-74-d-si-rossi report point 1), at the same logged press: `down`, no such icon there; `newer`, up
+ * but after the press's own; `tie`, available on the same frame; `own-shut`, the press's own window shut there (the
+ * check has no order); else older there too, by OLDER_WHY. The first two are the simulation's timing; an older one the
+ * check has too is the queue reading's own question (in-game tests 128, 136), a tie its tie rule's. Least the check's
+ * first.
+ */
+export const CHECK_ICONS = ["down", "newer", "tie", "own-shut", ...OLDER_WHY] as const;
+export type CheckIcon = (typeof CHECK_ICONS)[number];
+
+/** The check's side (CheckIcon) of the icon `key` at an operator's combo press at `frame` of its replay. */
+export function checkIcon(qc: QueueContext, replay: Pick<BuffReplay, "stateAt"> & Partial<Pick<BuffReplay, "windowHistory" | "appliedStops">>, operator: string, skillId: string, frame: number, key: string): CheckIcon {
+  const st = replay.stateAt(frame - 1);
+  const icons = st ? iconQueue(qc, st, frame - 1) : [];
+  const mine = icons.find((x) => x.key === windowKey(qc, operator, skillId));
+  if (!st || !mine) return "own-shut";
+  const x = icons.find((i) => i.key === key);
+  if (!x) return "down";
+  if (x.at !== mine.at) return x.at > mine.at ? "newer" : (olderWhy(replay, st, x, frame) ?? "other");
+  return "tie";
 }
 
 /**

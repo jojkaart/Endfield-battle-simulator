@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { chainPairLines, chainPairs, lockRootKind, placementMarks, pressPlacementWords, refusalClass, sumTeammateSkills, teammateSkillWords, triggerPairLines, triggerPairs, unaidedAgainstLines, unaidedLockLines, unaidedLocks, unaidedRun, unaidedStateLines, unaidedStateRows, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
+import { chainPairLines, chainPairs, checkIcon, lockRootKind, placementMarks, pressPlacementWords, queueContextOf, queueWords, refusalClass, sumTeammateSkills, teammateSkillWords, triggerPairLines, triggerPairs, unaidedAgainstLines, unaidedLockLines, unaidedLocks, unaidedRun, unaidedStateLines, unaidedStateRows, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
 import type { TriggerRefusal, WatchedFiring } from "@efsim/engine";
 import { devFixture } from "./helpers/fixtures.ts";
 
@@ -192,6 +192,38 @@ describe("the view's options", () => {
     // Round 71 (the round-70-unaided-variants report point 4): --replay's fights at this code, the rest a commit's kept runs.
     refused(["40d9", "--replay", "40d9"], /--replay goes with --kept-from/);
     refused(["40d9", "--kept-from", "HEAD", "--replay", "1d91"], /--replay 1d91: not one of the run's fights/);
+  });
+});
+
+// Round 84 (the round-74-d-si-rossi report point 1): a queue-held press against the same icon in the log check's replay.
+describe("a queue-held press's icons (UnaidedPress.ahead)", () => {
+  it("keeps the icons as data beside the words, on the queue gate alone (3f78)", () => {
+    const r = unaidedRun(data, "3f78", { ...devFixture("3f78") });
+    const held = r.presses.filter((p) => p.gate === "queue");
+    expect(held.length).toBeGreaterThan(0);
+    for (const p of held) expect(p.words).toContain(`older icons up: ${p.ahead?.map((a) => (a.skill !== undefined ? `${a.operator}>${a.skill}` : a.operator)).join(", ")}`);
+    for (const p of r.presses) if (p.gate !== "queue") expect(p.ahead).toBeUndefined();
+  });
+
+  it("reads the check's side of an icon: down, newer, a tie, its own window shut, or older and why", () => {
+    const [A, B] = ["chr_0032_lizhiyan", "chr_0016_laevat"];
+    const qc = queueContextOf(data, [A, B]);
+    const combo = data.kits.operators[A]?.skills.find((s) => s.kind === "combo")?.skillId ?? "";
+    const at = (windows: Record<string, number>, history: unknown[] = []) =>
+      checkIcon(qc, { stateAt: () => ({ frame: 99, comboWindow: Object.fromEntries(Object.entries(windows).map(([k, from]) => [k, { from, until: 500, count: 1 }])), readyAt: {} }), windowHistory: history, appliedStops: [] } as unknown as Parameters<typeof checkIcon>[1], A, combo, 100, B);
+    expect(at({ [B]: 50 })).toBe("own-shut");
+    expect(at({ [A]: 60 })).toBe("down");
+    expect(at({ [A]: 60, [B]: 70 })).toBe("newer");
+    expect(at({ [A]: 60, [B]: 60 })).toBe("tie");
+    expect(at({ [A]: 60, [B]: 50 })).toBe("pressed");
+    expect(at({ [A]: 60, [B]: 50 }, [{ key: B, first: { frame: 50, kind: "opened" }, refreshes: [], presses: [], end: { frame: 500 } }])).toBe("other");
+  });
+
+  it("splits the held and dropped presses by the check's most, and counts whom they waited behind", () => {
+    const p = (start: number | null, ...ahead: NonNullable<UnaidedPress["ahead"]>[number][]) => press("combo_skill", "combo", 100, start, { gate: "queue", own: 9, ahead });
+    const icon = (operator: string, check: NonNullable<UnaidedPress["ahead"]>[number]["check"]) => ({ operator, check });
+    expect(queueWords([p(null, icon("a", "down"), icon("b", "cooldown")), p(120, icon("a", "down")), p(null, icon("a", "tie")), press("combo_skill", "combo", 9, null, { gate: "window" })], (x) => x)).toBe("3 press(es) behind an older icon: older in the check too, pressed past there 1 (1 dropped; cooldown 1); a tie in the check 1 (1 dropped); the simulation's alone 1 (0 dropped; down 1); behind a 3, b 1");
+    expect(queueWords([press("combo_skill", "combo", 9, null, { gate: "queue" })], (x) => x)).toBe("");
   });
 });
 

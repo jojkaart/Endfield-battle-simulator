@@ -34,7 +34,15 @@ import { logClockHolds, type LogClockHold } from "./replaysteps.ts";
 import { openerWords, stretchAt } from "./windowhistory.ts";
 import { shortSkill } from "./labels.ts";
 import { landedHits } from "@efsim/engine/core";
+import { CHECK_ICONS, checkIcon, OLDER_WHY, queueContextOf, type CheckIcon } from "./gatesview.ts";
 import { byHitOf, PAST_END_FRAMES, type UnaidedByHit } from "./unaidedbyhit.ts";
+
+/** An icon the queue held a press behind (UnaidedPress.ahead): its operator, its skill where the window is a skill's own, and what the check has of it. */
+export interface UnaidedIcon {
+  readonly operator: string;
+  readonly skill?: string;
+  readonly check: CheckIcon;
+}
 
 /** The gate that held a press past its logged frame (or past its operator's previous press). */
 export type UnaidedGate = "cooldown" | "lock" | "sp" | "energy" | "window" | "queue" | "control" | "other";
@@ -56,6 +64,13 @@ export interface UnaidedPress {
   readonly gate?: UnaidedGate;
   /** The gate in words (startGateWords, an engine error), where one held or dropped it. */
   readonly words?: string;
+  /**
+   * Gate `queue`: the older icons up where it was judged (timing.ts windowsAhead), each with what the log check's replay
+   * has of the same icon at the logged press (gatesview.ts CheckIcon; round 84, the round-74-d-si-rossi report point 1:
+   * a press the log itself made past an older icon is the queue reading's question, one behind an icon only the
+   * simulation lit its timing's). Absent on runs kept before round 84.
+   */
+  readonly ahead?: readonly UnaidedIcon[];
   /** Why it was dropped: never startable (an engine error), or held past its operator's next logged press. */
   readonly dropped?: string;
   /** The attack-input presses made before it (a chain step: chainPresses). */
@@ -314,6 +329,8 @@ interface Judged {
   readonly as?: string;
   readonly short?: number;
   readonly unavailable?: string;
+  /** Gate `queue`: the icons' window keys (windowsAhead). */
+  readonly ahead?: readonly string[];
 }
 
 /** Per gate: the presses it held (count, own frames summed), dropped, topped up (count, the energy or SP lacked) and cast as the attack input's step instead. */
@@ -398,7 +415,7 @@ function needsControl(ctx: TimelineContext, p: Pending): boolean {
 }
 
 /** The gate of its own that holds a press from `from` (the state advanced there), in words: the first in startFrom's order that holds. */
-function gateAt(ctx: TimelineContext, st: TimelineState, p: Pending, from: number): { gate: UnaidedGate; words: string } {
+function gateAt(ctx: TimelineContext, st: TimelineState, p: Pending, from: number): { gate: UnaidedGate; words: string; ahead?: readonly string[] } {
   const at = advance(ctx, st, from);
   const ready = Math.ceil(at.readyAt[p.skillId] ?? 0);
   if (ready > from) return { gate: "cooldown", words: `its cooldown, ready at frame ${ready}` };
@@ -412,7 +429,7 @@ function gateAt(ctx: TimelineContext, st: TimelineState, p: Pending, from: numbe
   if (needsWindow(ctx, p.operator, skill)) {
     if (!windowOpen(at, p.operator, windowKey(ctx, p.operator, p.skillId), from)) return { gate: "window", words: "its combo window shut" };
     const ahead = windowsAhead(ctx, at, p.operator, p.skillId, from);
-    if (ahead.length) return { gate: "queue", words: `older icons up: ${ahead.join(", ")}` };
+    if (ahead.length) return { gate: "queue", words: `older icons up: ${ahead.join(", ")}`, ahead };
   }
   return { gate: "other", words: "a later gate" };
 }
@@ -586,7 +603,7 @@ function judgeFrom(ctx: TimelineContext, pre: TimelineState, p: Pending, base: n
     if (gate !== "energy") {
       // The gate that holds it at its frame where one does (an error after a wait names the wait's end, not the gate).
       const g = gateAt(ctx, pre, p, Math.max(pre.frame, base));
-      return { p, pre, start: null, own: 0, gate: g.gate === "other" ? gate : g.gate, words: g.gate === "other" ? r.error : `${g.words} (${r.error})`, dropped: r.error, ...(unavailable !== undefined && g.gate === "other" ? { unavailable } : {}) };
+      return { p, pre, start: null, own: 0, gate: g.gate === "other" ? gate : g.gate, words: g.gate === "other" ? r.error : `${g.words} (${r.error})`, dropped: r.error, ...(g.ahead ? { ahead: g.ahead } : {}), ...(unavailable !== undefined && g.gate === "other" ? { unavailable } : {}) };
     }
     // Too little ultimate energy: wait for it (the engine's earliestStart doesn't), up to the operator's next press.
     const cost = skillCosts(ctx, p.operator, p.skillId, base).energyCost;
@@ -614,7 +631,8 @@ function held(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number
   if (own <= 0) return { p, pre, start, own: 0 };
   // The chain's presses before it (judge) may have run past its frame: a lock of its own operator's.
   const found = known ?? gateAt(ctx, pre, p, Math.max(pre.frame, base));
-  const g = found.gate === "other" && pre.frame > base ? { gate: "lock" as const, words: "the attack-input presses before it" } : found;
+  const g: ReturnType<typeof gateAt> = found.gate === "other" && pre.frame > base ? { gate: "lock", words: "the attack-input presses before it" } : found;
+  const ahead = g.ahead ? { ahead: g.ahead } : {};
   if (start > until && g.gate === "sp" && topUp) {
     // The team's SP topped up to the cost at its frame (the log check's replay does the same: TOPUP).
     const from = Math.max(pre.frame, base);
@@ -625,8 +643,8 @@ function held(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number
     const t = earliestStart(ctx, filled, { operator: p.operator, skill: p.skillId, at: base });
     if (!("error" in t) && t.frame <= until) return { p, pre: filled, start: t.frame, own: t.frame - base, gate: "sp", words: `${g.words}, topped up`, short: cost - has };
   }
-  if (start > until && g.gate !== "lock") return { p, pre, start: null, own, gate: g.gate, words: g.words, dropped: `held ${own} frames, past the operator's next press` };
-  return { p, pre, start, own, gate: g.gate, words: g.words };
+  if (start > until && g.gate !== "lock") return { p, pre, start: null, own, gate: g.gate, words: g.words, ...ahead, dropped: `held ${own} frames, past the operator's next press` };
+  return { p, pre, start, own, gate: g.gate, words: g.words, ...ahead };
 }
 
 /**
@@ -686,6 +704,8 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   // any attack for her HP threshold), whose unpressed icon then holds the newer ones in the queue.
   const enemyOnly = new Set(fx.team.map((b) => b.operator).filter((op) => enemyOnlyOpener(ctx.kits.get(op))));
   const evidenced = new Set<Pending>();
+  // What the check's icons are read with at a queue-held press (UnaidedPress.ahead).
+  const checkQueue = replay.replay.context?.() ?? queueContextOf(data, fx.team.map((b) => b.operator));
   // `watch` (round 68, the round-67-combo-windows report point 2): the watched operator's window openings (round 70:
   // from the simulation's window events), and each of its combos a window or the queue held or dropped (UnaidedWindows).
   const watchKeys = opts.watch !== undefined ? new Set(windowCombos(ctx.kits.get(opts.watch)).map((s) => windowKey(ctx, opts.watch as string, s.skillId))) : null;
@@ -748,9 +768,13 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     const why = own > 0 && best.start !== null && !best.gate ? first.j : best;
     const opener = p.kind === "combo" && (why.gate === "window" || why.gate === "queue") && (best.start === null || own > 0) ? replayOpener(ctx, replay, p) : undefined;
     const cast = (made[p.index] as (typeof made)[number]).cast;
+    const ahead = why.gate === "queue" ? why.ahead?.map((key): UnaidedIcon => {
+      const [operator, skill] = key.split(">") as [string, string | undefined];
+      return { operator, ...(skill !== undefined ? { skill } : {}), check: checkIcon(checkQueue, replay.replay, p.operator, p.skillId, p.logged, key) };
+    }) : undefined;
     // A shared key's press the lock held: would another of its key's skills have started on time from the same state?
     const otherFits = cast.chosen && why.gate === "lock" && own > 0 && best.start !== null ? otherCandidateFits(ctx, first.j.pre, p, cast.chosen.candidates, first.base) : undefined;
-    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...placementMarks((made[p.index] as (typeof made)[number]).cast), ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(why.unavailable !== undefined ? { unavailable: why.unavailable } : {}), ...(otherFits !== undefined ? { otherFits } : {}), ...(opener ? { opener: opener.words, openerClass: opener.cls, ...(opener.by !== undefined ? { openerBy: opener.by } : {}) } : {}) });
+    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...placementMarks((made[p.index] as (typeof made)[number]).cast), ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(ahead ? { ahead } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(why.unavailable !== undefined ? { unavailable: why.unavailable } : {}), ...(otherFits !== undefined ? { otherFits } : {}), ...(opener ? { opener: opener.words, openerClass: opener.cls, ...(opener.by !== undefined ? { openerBy: opener.by } : {}) } : {}) });
     if (watchKeys && p.operator === opts.watch && opener) {
       // The window the simulation's state showed where the press was first judged (what its gate saw).
       const at = advance(ctx, first.j.pre, Math.max(first.j.pre.frame, first.base));
@@ -903,6 +927,33 @@ export function unaidedWindowLines(data: GameData, run: Pick<UnaidedRun, "log" |
   return out;
 }
 
+/** A queue-held or dropped press's least explained icon: the last of CHECK_ICONS among its `ahead` (the most the check's own). */
+export function queueClass(p: Pick<UnaidedPress, "ahead">): CheckIcon | undefined {
+  return p.ahead?.length ? p.ahead.map((a) => a.check).reduce((a, b) => (CHECK_ICONS.indexOf(b) > CHECK_ICONS.indexOf(a) ? b : a)) : undefined;
+}
+
+/**
+ * The presses the icon queue held or dropped in words: how many the check made past the same older icon (by OLDER_WHY:
+ * the queue reading's), how many behind one of the same frame there (the reading's tie rule), how many behind an icon
+ * only the simulation had up, or older (its timing's), and behind whom;
+ * empty where there is none (or none kept since round 84).
+ */
+export function queueWords(presses: readonly UnaidedPress[], name: (op: string) => string): string {
+  const mine = presses.filter((p) => p.gate === "queue" && p.ahead?.length);
+  if (!mine.length) return "";
+  const count = (keys: readonly (string | undefined)[]) => {
+    const m = new Map<string, number>();
+    for (const k of keys) if (k !== undefined) m.set(k, (m.get(k) ?? 0) + 1);
+    return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, n]) => `${k} ${n}`).join(", ");
+  };
+  const part = (what: string, cs: readonly CheckIcon[]) => {
+    const ps = mine.filter((p) => cs.includes(queueClass(p) as CheckIcon));
+    return ps.length ? [`${what} ${ps.length} (${ps.filter((p) => p.start === null).length} dropped${cs.length > 1 ? `; ${count(ps.map(queueClass))}` : ""})`] : [];
+  };
+  const parts = [...part("older in the check too, pressed past there", OLDER_WHY), ...part("a tie in the check", ["tie"]), ...part("the simulation's alone", ["down", "newer"]), ...part("the check's own window shut", ["own-shut"])];
+  return `${mine.length} press(es) behind an older icon: ${parts.join("; ")}; behind ${count(mine.flatMap((p) => (p.ahead ?? []).map((a) => name(a.operator))))}`;
+}
+
 /** Presses' openers counted by class (UnaidedPress.openerClass), and per class its words by count (the class's own word alone for forced, ahead, none). */
 export function openerCounts(presses: readonly UnaidedPress[]): Map<UnaidedOpenerClass, { n: number; words: Map<string, number> }> {
   const out = new Map<UnaidedOpenerClass, { n: number; words: Map<string, number> }>();
@@ -1051,6 +1102,8 @@ export function unaidedFightLines(data: GameData, r: UnaidedRun, opts: { readonl
     out.push(`      ${kinds.map((k) => `${k} ${Math.round(r.simulated.perKind[`${op}:${k}`] ?? 0)}/${Math.round(r.logged.perKind[`${op}:${k}`] ?? 0)}`).join(", ")}`);
     const openers = openerCounts(mine);
     if (openers.size) out.push(`      combos a window or the queue held or dropped, by what opened the check's window: ${openerCountWords(openers)}`);
+    const queue = queueWords(mine, name);
+    if (queue) out.push(`      ${queue}`);
     const [t, f] = [r.teammates?.[op], r.forcedTeammates?.[op]];
     if (t && (t.simulated.casts || t.logged.casts || hasSteps(f))) out.push(`      own attacks while not controlled: ${t.simulated.casts} chain steps (${Math.round(t.simulated.damage)} damage) simulated against ${t.logged.casts} (${Math.round(t.logged.damage)}) logged${forcedWords(f, true)}`);
     const bySkill = teammateSkillWords(r.teammateSkills?.[op]);
@@ -1059,7 +1112,7 @@ export function unaidedFightLines(data: GameData, r: UnaidedRun, opts: { readonl
     for (const p of mine) {
       if (!p.own && p.start !== null && !p.as && p.short === undefined) continue;
       const placed = pressPlacementWords(p);
-      out.push(`      ${sec(p.logged)} → ${p.start === null ? "dropped" : `${sec(p.start)} s`} ${p.skillId}${p.as ? ` as ${p.as}` : ""}${p.own ? ` held ${sec(p.own)} s` : ""}${p.short !== undefined ? ` topped up ${p.short.toFixed(1)}` : ""} by ${p.gate ?? "?"}${p.fillers ? ` (${p.fillers} attack presses before it)` : ""}${p.opener ? ` [the check's window: ${p.openerClass === "check-event" ? `${p.opener} (check-event)` : p.opener}]` : ""}${placed ? ` [${placed}]` : ""}: ${p.dropped && p.start === null ? `${p.dropped}; ` : ""}${p.words ?? ""}`);
+      out.push(`      ${sec(p.logged)} → ${p.start === null ? "dropped" : `${sec(p.start)} s`} ${p.skillId}${p.as ? ` as ${p.as}` : ""}${p.own ? ` held ${sec(p.own)} s` : ""}${p.short !== undefined ? ` topped up ${p.short.toFixed(1)}` : ""} by ${p.gate ?? "?"}${p.fillers ? ` (${p.fillers} attack presses before it)` : ""}${p.opener ? ` [the check's window: ${p.openerClass === "check-event" ? `${p.opener} (check-event)` : p.opener}]` : ""}${p.ahead?.length ? ` [the check's icons: ${p.ahead.map((a) => `${name(a.operator)} ${a.check}`).join(", ")}]` : ""}${placed ? ` [${placed}]` : ""}: ${p.dropped && p.start === null ? `${p.dropped}; ` : ""}${p.words ?? ""}`);
     }
   }
   return out;
@@ -1141,6 +1194,7 @@ export function unaidedOperatorLines(data: GameData, runs: readonly UnaidedRun[]
       sumTeammates(one.flatMap((r) => Object.values(r.teammates ?? {}))),
     ),
     `Combos a window or the queue held or dropped, by what opened the log check's window (UnaidedPress.openerClass: check-event, an event the simulation lacks; forced, the check's own forced window; ahead; none, no window of the check's): ${openerCountWords(openerCounts(all)) || "none"}`,
+    ...((q) => (q ? [`Presses the icon queue held or dropped, by what the log check's replay has of the same icon at the logged press (UnaidedPress.ahead; gatesview.ts CheckIcon): ${q}`] : []))(queueWords(all, (op) => data.operators[op]?.name ?? op)),
     "Per operator (fights; the error of its damage per fight: mean, median, mean |·|; the log check's mean bias in the same fights; per kind the error summed over the fights; held and dropped presses by gate):",
   ];
   for (const row of unaidedOperatorRows(runs)) {
@@ -1155,6 +1209,8 @@ export function unaidedOperatorLines(data: GameData, runs: readonly UnaidedRun[]
     out.push(`      ${row.presses} presses: ${gateWords(row.gates)}`);
     const openers = openerCounts(row.pressList);
     if (openers.size) out.push(`      combos a window or the queue held or dropped, by what opened the check's window: ${openerCountWords(openers)}`);
+    const queue = queueWords(row.pressList, (op) => data.operators[op]?.name ?? op);
+    if (queue) out.push(`      ${queue}`);
     const t = row.teammates;
     if (t.simulated.casts || t.logged.casts || hasSteps(row.forced)) out.push(`      own attacks while not controlled: ${t.simulated.casts} chain steps (${Math.round(t.simulated.damage)} damage) simulated against ${t.logged.casts} (${Math.round(t.logged.damage)}) logged${forcedWords(row.forced, true)}`);
     const bySkill = teammateSkillWords(sumTeammateSkills(one.map((r) => r.teammateSkills?.[row.operator])));

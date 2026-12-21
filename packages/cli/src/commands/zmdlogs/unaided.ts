@@ -103,7 +103,10 @@ export default subcommand({
                                           casts by skill (the top three by damage, the simulation's count of the
                                           same skill beside, "never as a teammate" where it cast none:
                                           UnaidedRun.teammateSkills), the held combos by what opened the
-                                          check's window (openerClass), and per skill the presses its kit's
+                                          check's window (openerClass), those behind an older icon by whether the
+                                          check pressed past the same icon there (the combo-queue reading's
+                                          question), had it on the same frame, or only the simulation had it
+                                          (UnaidedPress.ahead), and per skill the presses its kit's
                                           \`available\` held or dropped, by the failed part (UnaidedPress.unavailable;
                                           a run kept before round 71 carries none)
                 [--operator <op>[,<op>…]] [--presses] [--json]  Only these operators (repeatable) / each held or dropped press with
