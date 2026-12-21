@@ -304,6 +304,8 @@ export function replayRecorder(o: RecorderInput): ReplayRecorder {
     kitInstances.set(rec.key, [...(kitInstances.get(rec.key) ?? []), { start: rec.start, end, expired, ...(rec.replaces !== undefined ? { replaces: rec.replaces } : {}) }]);
   let staggerOpen: { start: number; until: number } | null = null;
   let lastSample = 0;
+  let lastBuffs: TimelineState["buffs"] | null = null;
+  let lastBuffsFrame = 0;
   const traced = new Set(o.trace.filter((x) => !x.startsWith("status:") && !x.startsWith("trigger:") && !x.startsWith("stack:") && !x.startsWith("window:")));
   const tracedWindows = o.trace.filter((x) => x.startsWith("window:")).map((x) => x.slice("window:".length));
   const windowTraces: WindowTrace[] = [];
@@ -358,6 +360,28 @@ export function replayRecorder(o: RecorderInput): ReplayRecorder {
   });
   return {
     sample(st, frame) {
+      // The Stagger window (TimelineState.stagger: until when the enemy is Staggered).
+      // One window while it lasts: a time stop or freeze moving its end keeps it (its new end); it closes where it ran
+      // out or was ended (a refill, the log's calm hit), and a Stagger after that is a new one.
+      // (A Stagger that began after the last sample's ended is a new one: its end less its length is past that end; a
+      // stop between the samples only moved the running one's.)
+      const until = st.stagger.until !== null && st.stagger.until > frame ? st.stagger.until : null;
+      if (staggerOpen && (until === null || (staggerOpen.until <= frame && until - o.staggerFrames() >= staggerOpen.until))) {
+        staggerWindows.push({ start: staggerOpen.start, end: Math.min(staggerOpen.until, frame), expired: staggerOpen.until <= frame });
+        staggerOpen = null;
+      }
+      if (until !== null && staggerOpen) staggerOpen.until = until;
+      // Its start: its end less its length, but not before the last sample, which had none (a Stagger the log's listing
+      // held, holdStagger, ends at the listing's next moment: pending/zmdlogs-d4fb69b036fe.json's from 97.26 s read 86.50 s).
+      if (until !== null && !staggerOpen) staggerOpen = { start: Math.max(0, lastSample, until - o.staggerFrames()), until };
+      lastSample = frame;
+      // Nothing of the buffs moved since the last sample (the same buffs, each live or not as then): every instance seen
+      // then is seen again, as it was (round 78: most samples come between two steps). An ActiveBuff list is never changed
+      // in place, so the same list holds the same buffs.
+      const sameBuffs = st.buffs === lastBuffs && st.buffs.every((b) => b.cast !== undefined || activeAt(b, frame) === activeAt(b, lastBuffsFrame));
+      lastBuffs = st.buffs;
+      lastBuffsFrame = frame;
+      if (sameBuffs) return;
       const seen = new Map<string, Open>();
       // The live buffs (no cast's, active at the frame) by owner and id, in the state's order: one pass per sample,
       // not a filter of every buff per kit id (round 78: 9.5% of c77c's replay).
@@ -417,21 +441,6 @@ export function replayRecorder(o: RecorderInput): ReplayRecorder {
         closeKit(rec, expired ? rec.expiresAt : frame, expired);
       }
       openKit = seenKit;
-      // The Stagger window (TimelineState.stagger: until when the enemy is Staggered).
-      // One window while it lasts: a time stop or freeze moving its end keeps it (its new end); it closes where it ran
-      // out or was ended (a refill, the log's calm hit), and a Stagger after that is a new one.
-      // (A Stagger that began after the last sample's ended is a new one: its end less its length is past that end; a
-      // stop between the samples only moved the running one's.)
-      const until = st.stagger.until !== null && st.stagger.until > frame ? st.stagger.until : null;
-      if (staggerOpen && (until === null || (staggerOpen.until <= frame && until - o.staggerFrames() >= staggerOpen.until))) {
-        staggerWindows.push({ start: staggerOpen.start, end: Math.min(staggerOpen.until, frame), expired: staggerOpen.until <= frame });
-        staggerOpen = null;
-      }
-      if (until !== null && staggerOpen) staggerOpen.until = until;
-      // Its start: its end less its length, but not before the last sample, which had none (a Stagger the log's listing
-      // held, holdStagger, ends at the listing's next moment: pending/zmdlogs-d4fb69b036fe.json's from 97.26 s read 86.50 s).
-      if (until !== null && !staggerOpen) staggerOpen = { start: Math.max(0, lastSample, until - o.staggerFrames()), until };
-      lastSample = frame;
       for (const [k, rec] of open) {
         if (seen.has(k)) continue;
         // Gone: it ran out, or ended early (used up, or replaced by a new instance at its start: the replacement's start is its end).
