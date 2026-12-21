@@ -18,7 +18,10 @@
 // than the current list's; one that fails more is tried with a guard on each rule whose presses cut their operator's
 // own ultimate state (guardEdits: the rule read only so many seconds after that ultimate), judged as an edit. --out
 // is written only when the list it writes fails exampleChecks (every example list's runs) no more than the input list, and the
-// verify seeds' checks no more often.
+// verify seeds' checks no more often. An input list that fails them itself gets the same guards before the first round
+// (round 0, repairInput: round 84, the round-80-slot-swap report point 4: Akekuri's starting list cut her own ultimate in
+// 4 runs of 6, no edit failed more often than that, and the search handed back a list still cutting it): the guards
+// that take cuts away are kept whatever they cost, their cost said, since a list that fails would be refused anyway.
 //
 // Scenario variants (round 71, the si-mimino-rossi-endmin-team report point 3: a team whose controlled operator is
 // open needed one search per operator, and each found its own local optimum): GuidedOptions.variants adds each
@@ -162,7 +165,7 @@ type Played = readonly (readonly RulesResult[])[];
 
 interface Tried {
   readonly text: string;
-  readonly kind: GuidedEditKind | "merge";
+  readonly kind: GuidedEditKind | "merge" | "guard";
   readonly list: RuleList;
   readonly learn: Learnability;
   /** On the screening seeds (the objective). */
@@ -180,6 +183,7 @@ interface Tried {
 }
 
 export interface GuidedRound {
+  /** From 1; 0: the guards on an input list that fails the example checks (GuidedResult.screenChecks), kept before the first. */
   readonly round: number;
   readonly base: number;
   readonly tried: readonly Tried[];
@@ -215,6 +219,11 @@ export interface GuidedResult {
    */
   readonly unfired: readonly { readonly index: number; readonly same: boolean }[];
   readonly rounds: readonly GuidedRound[];
+  /**
+   * The example checks (checkRuleRun) on the screening seeds' runs of every start: the runs the input list fails and
+   * the final list, and the final list's problems. What the guards of round 0 answer.
+   */
+  readonly screenChecks: { readonly runs: number; readonly input: number; readonly final: number; readonly problems: readonly CheckProblem[] };
   /** The second start's label (GuidedOptions.also), if any. */
   readonly also?: string;
   /** Final against start on fresh seeds (1001…), paired: the objective, and each start's own. */
@@ -313,6 +322,33 @@ function guidedStarts(scenario: Omit<TimelineScenario, "rotation">, o: GuidedOpt
   ];
 }
 
+type ListChecks = { readonly fails: number; readonly checks: readonly RuleRunChecks[] };
+
+/**
+ * The guards (guardEdits) that take an input list's own cuts away, one at a time: of the current list's guarded
+ * versions the one with the fewest cuts (the shorter wait on a tie) that fails no more runs, until none has fewer.
+ * `checksOf`: a list's checks on the screening runs.
+ */
+export async function repairInput(list: RuleList, checks: ListChecks, checksOf: (l: RuleList) => Promise<ListChecks>): Promise<{ readonly list: RuleList; readonly fails: number; readonly guards: ReturnType<typeof guardEdits> }> {
+  const cuts = (c: ListChecks) => c.checks.reduce((n, x) => n + x.cutsOwnUltimate.length, 0);
+  const guards: ReturnType<typeof guardEdits> = [];
+  let at = { list, checks };
+  while (at.checks.fails > 0) {
+    let best: { g: ReturnType<typeof guardEdits>[number]; checks: ListChecks } | null = null;
+    for (const g of guardEdits(at.list, at.checks.checks)) {
+      const c = await checksOf(g.list);
+      if (c.fails <= at.checks.fails && cuts(c) < cuts(best?.checks ?? at.checks)) best = { g, checks: c };
+    }
+    if (!best) break;
+    // A longer guard on a rule guarded before replaces that guard (guardEdits rewrites the rule's `since`).
+    const same = guards.findIndex((x) => x.rule === best.g.rule && x.operator === best.g.operator);
+    if (same >= 0) guards.splice(same, 1);
+    guards.push(best.g);
+    at = { list: best.g.list, checks: best.checks };
+  }
+  return { list: at.list, fails: at.checks.fails, guards };
+}
+
 /** The guided search (module comment). */
 export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "rotation">, rawList: RuleList, o: GuidedOptions = {}): Promise<GuidedResult> {
   const t0 = performance.now();
@@ -402,6 +438,39 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   // "The objective across starts"). After a round that kept nothing, its disagreeing edits of the current list; after
   // one that kept a disagreeing edit, that edit (the split of it is then an edit of the new list too).
   let split: { readonly base: RuleList; readonly t: Tried }[] = [];
+  /** A guarded list's runs on the confirm seeds as an edit of the current list. */
+  const guardTry = async (list: RuleList, text: string, kind: Tried["kind"], curDps: readonly number[]): Promise<Tried> => {
+    const runs = await play("guards", list, C, 1, false);
+    return {
+      text,
+      kind,
+      list,
+      learn: learnability(list),
+      screen: pairedGain(curDps.slice(0, S), objectiveOf(runs, S)),
+      screened: S,
+      judged: judgeEdit(curDps, objectiveOf(runs), S),
+      ...(starts.length > 1 ? { perStart: perStartGains(curRuns, runs) } : {}),
+      runs,
+    };
+  };
+  const guardWords = (g: ReturnType<typeof guardEdits>[number]) => `rule ${g.rule + 1} only ${g.seconds} s after ${data.operators[g.operator]?.name ?? g.operator}'s ultimate`;
+  // Round 0: an input list that fails the example checks, guarded until no guard takes a cut away (module comment).
+  const inputChecks = await checksOf(cur);
+  if (inputChecks.fails > 0) {
+    o.progress?.(`checks: the input list fails the example checks on ${inputChecks.fails} of ${inputChecks.checks.length} runs: its rules' guards (${elapsed()})`);
+    const repair = await repairInput(cur, inputChecks, checksOf);
+    if (repair.guards.length) {
+      const curDps = objectiveOf(curRuns);
+      const kept = await guardTry(repair.list, `Guards: ${repair.guards.map(guardWords).join("; ")}`, "guard", curDps);
+      tried.add(JSON.stringify(kept.list));
+      const { runs: _r, ...said } = kept;
+      rounds.push({ round: 0, base: mean(curDps), tried: [said], kept: { ...kept, runs: [] }, alternatives: [], refused: [] });
+      cur = kept.list;
+      curRuns = await withGuides(cur, kept.runs as Played);
+      o.progress?.(`checks: ${repair.guards.map(guardWords).join("; ")}: ${repair.fails} of ${inputChecks.checks.length} runs fail now, ${pm(kept.judged as EditJudgement)} (${elapsed()})`);
+      if (o.out) writeFileSync(partialPath(o.out), ruleListText(data, cur, `Partial result of efsim rules --guided (the input list's own cuts guarded, ${elapsed()}).`));
+    }
+  }
   const disagrees = (t: Tried) => t.perStart !== undefined && t.perStart.length > 1 && t.perStart.some((g) => g.gain > g.se) && t.perStart.some((g) => g.gain < -g.se);
   for (let round = 1; round <= (o.rounds ?? 6); round++) {
     let curDps = objectiveOf(curRuns);
@@ -550,18 +619,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
       o.progress?.(`round ${round}: "${t.text.slice(0, 80)}" fails the example checks on ${c.fails} of ${c.checks.length} runs (the current list on ${baseFails})${guards.length ? `: ${guards.length} guarded version${guards.length === 1 ? "" : "s"} on ${C} seeds` : ""} (${elapsed()})`);
       for (const g of guards) {
         tried.add(JSON.stringify(g.list));
-        const runs = await play("guards", g.list, C, 1, false);
-        const gt: Tried = {
-          text: `${t.text}; guarded: rule ${g.rule + 1} only ${g.seconds} s after ${data.operators[g.operator]?.name ?? g.operator}'s ultimate`,
-          kind: t.kind,
-          list: g.list,
-          learn: learnability(g.list),
-          screen: pairedGain(curDps.slice(0, S), objectiveOf(runs, S)),
-          screened: S,
-          judged: judgeEdit(curDps, objectiveOf(runs), S),
-          ...(starts.length > 1 ? { perStart: perStartGains(curRuns, runs) } : {}),
-          runs,
-        };
+        const gt = await guardTry(g.list, `${t.text}; guarded: ${guardWords(g)}`, t.kind, curDps);
         triedRound.push(gt);
         if (!(gt.judged as EditJudgement).pass) continue;
         const gc = await checksOf(g.list);
@@ -607,6 +665,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
       unfired.push({ index: i, same: p.every((rs, s) => rs.every((r, n) => r.sustainedDps === ((curRuns[s] as readonly RulesResult[])[n] as RulesResult).sustainedDps)) });
     });
   }
+  const finalChecks = await checksOf(cur);
   let check: GuidedResult["check"] = null;
   const K = o.checkSeeds ?? C;
   if (K > 0 && rounds.some((r) => r.kept)) {
@@ -663,6 +722,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     final,
     unfired,
     rounds,
+    screenChecks: { runs: inputChecks.checks.length, input: inputChecks.fails, final: finalChecks.fails, problems: checkProblems(data, finalChecks.checks.filter((x) => !checksPass(x))) },
     check,
     verify,
     checks,
@@ -746,6 +806,11 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
     ...formatIdeal(data, r.start.summary),
   ];
   for (const rd of r.rounds) {
+    if (rd.round === 0 && rd.kept) {
+      const k = rd.kept;
+      lines.push("", `The input list fails the example checks on ${r.screenChecks.input} of ${r.screenChecks.runs} runs, so the search starts from it with its cuts guarded, whatever that costs (${pm(k.judged as EditJudgement)} over ${(k.judged as EditJudgement).seeds} seeds${k.perStart ? `; by start ${byStart(r, k.perStart.map(pm))}` : ""}). ${k.text}; ${learnWords(k.learn)}.`);
+      continue;
+    }
     lines.push("", `Round ${rd.round} (base ${n0(rd.base)}): ${rd.tried.length} edits tried on seeds 1–${r.screenSeeds}${rd.tried.some((t) => t.judged) ? `, the best played on 1–${r.confirmSeeds}` : ""}:`);
     const sorted = [...rd.tried].sort((a, b) => b.screen.gain - a.screen.gain);
     lines.push(
@@ -780,6 +845,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
     lines.push(`${v.confirmed ? "Confirmed" : "Not confirmed"} on ${v.seeds} seeds from ${v.first} (never played by the search or the check), the list --out writes against the input list: ${n0(v.start)} → ${n0(v.final)}: ${pm(v)}${r.starts.length > 1 ? " (the objective)" : ""}: ${v.confirmed ? "a gain beyond twice its standard error" : "not a gain beyond twice its standard error, so --out is not written (the list goes beside it, <out>.unconfirmed)"}.`);
   }
   if (r.checks) lines.push(...checksLines(r.checks));
+  if (r.screenChecks.final > 0) lines.push(`The final list still fails the example checks on ${r.screenChecks.final} of the ${r.screenChecks.runs} screening runs (the input list on ${r.screenChecks.input}): ${r.screenChecks.problems.map((p) => `${p.text} (${p.runs} run${p.runs === 1 ? "" : "s"})`).join("; ")}.`);
   if (r.assumptions) {
     lines.push(r.assumptions.length ? "The check under the kits' open assumptions (each other reading of an in-game test; the same fresh seeds):" : "The kits' open assumptions: none for this team (or no change to check).");
     for (const a of r.assumptions) lines.push(`- ${a.label}: ${pm(a)}: ${a.holds}`);
@@ -792,7 +858,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
         ["list", "sustained DPS", "complexity", "hardest cue"],
         [
           ["start", n0(mean(r.start.dps)), String(r.start.learn.complexity), String(r.start.learn.hardestRank)],
-          ...kept.map((x) => [`after round ${x.round}: ${(x.kept as Tried).text.slice(0, 80)}`, n0(x.base * (1 + ((x.kept as Tried).judged as EditJudgement).gain)), String((x.kept as Tried).learn.complexity), String((x.kept as Tried).learn.hardestRank)]),
+          ...kept.map((x) => [`after ${x.round === 0 ? "the guards" : `round ${x.round}`}: ${(x.kept as Tried).text.slice(0, 80)}`, n0(x.base * (1 + ((x.kept as Tried).judged as EditJudgement).gain)), String((x.kept as Tried).learn.complexity), String((x.kept as Tried).learn.hardestRank)]),
         ],
         ["l", "r", "r", "r"],
       ),
@@ -901,7 +967,7 @@ export function deletionEdits(r: GuidedResult): { readonly round: number; readon
 export function outChangeLines(data: GameData, r: GuidedResult): string[] {
   const diff = ruleListDiff(data, r.start.list, guidedOutList(r));
   const lines = ["", "What --out carries (the input list against the list --out writes, rule by rule; never-fired rules left out):", ...(diff.length ? diff.map((l) => `  ${l}`) : ["  nothing: the input list's opener, sets and rules as they were"])];
-  for (const d of deletionEdits(r)) lines.push(`  Round ${d.round}'s kept edit acted as a deletion ("${d.text.length > 110 ? `${d.text.slice(0, 107)}...` : d.text}"): what it wrote never fired and is left out of --out, so --out carries only what it removed.`);
+  for (const d of deletionEdits(r).filter((x) => x.round > 0)) lines.push(`  Round ${d.round}'s kept edit acted as a deletion ("${d.text.length > 110 ? `${d.text.slice(0, 107)}...` : d.text}"): what it wrote never fired and is left out of --out, so --out carries only what it removed.`);
   return lines;
 }
 

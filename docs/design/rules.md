@@ -449,7 +449,14 @@ several lists a `checks` column from each list's first
 candidate only when its screening runs fail the checks no more often
 than the current list's; one that fails more is tried with each guard
 (played on the confirm seeds and judged as an edit), and the report
-names it under "Refused". `--out` is written only when the list it
+names it under "Refused". An input list that fails them itself (a list
+by rule of thumb for a new team) gets its guards before the first round
+(round 84, the round-80-slot-swap report point 4; guided.ts
+`repairInput`): one at a time, the guard that leaves the fewest cuts,
+kept whatever it costs, the cost said (round 80's Akekuri list without
+her guard, 4 seeds: 3 of 4 runs failing → 0 with her combo only 13 s
+after her ultimate, +1.41% ± 1.30); the report says so, and names what
+the final list still fails. `--out` is written only when the list it
 writes fails `exampleChecks` and the verify runs no more often than the
 input list (else `<out>.unconfirmed`, as a lost confirmation). The
 checks cost about 1.5 runs' time a run.

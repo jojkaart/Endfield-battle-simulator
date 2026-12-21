@@ -112,8 +112,10 @@ export default command({
                                           The example checks (engine checkRuleRun on exampleChecks' runs): a
                                           candidate failing them on more runs than the current list is refused (each
                                           rule whose presses cut its operator's own ultimate state tried with a
-                                          "since" guard), and --out needs the final list to fail them no more often
-                                          than the input list; the plain report and the table print their verdict
+                                          "since" guard), an input list failing them gets such guards before the
+                                          first round (their cost said), and --out needs the final list to fail them
+                                          no more often than the input list; the plain report and the table print
+                                          their verdict
                                           --controlled-variant, --build-variant and --scenario-variant: every list
                                           played on each variant's starts too, scored by the mean over all starts (the
                                           check's per-start lines: which variant a list wins on); several lists (or a

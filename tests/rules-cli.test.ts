@@ -11,7 +11,7 @@ import { advance, apply, createContext, init, kitAssumptions, resolveRuleList, r
 import { readScenario } from "@efsim/cli";
 import { buildVariant, caseGrid, controlledVariant, objectiveText, orders, readRuleList, ruleListText, rulesCommand, rulesTable, variantNotes, variantSecondStart, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
 import { normalized, readRules } from "../scripts/team-ab.ts";
-import { checksLines, compareGuided, COMPARE_SEED, deletionEdits, formatComparison, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, ruleListDiff, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
+import { checksLines, compareGuided, COMPARE_SEED, deletionEdits, formatComparison, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, repairInput, ruleListDiff, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
 import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
@@ -288,6 +288,40 @@ describe("the guided search's staged seeds", () => {
     const digest = (g: GuidedResult) => JSON.stringify([g.runs, g.rounds, g.final.list, g.final.dps]);
     expect(digest(again)).toBe(digest(staged));
   }, testTimeout(120_000));
+});
+
+// Round 84 (the round-80-slot-swap report point 4): an input list that fails the example checks starts the search with its
+// own cuts guarded, whatever that costs: Liino's battle button in Cosmovoice ends her stance (tests/policy-checks.test.ts).
+describe("the guided search from a list that cuts its operator's own ultimate state", () => {
+  it("guards the input list's cuts before the first round and says so", async () => {
+    const sc = { ...readScenario(join(ROOT, "examples/typhoeus-arcane-liino-perlica.scenario.json")), startEnergy: { chr_0035_liino: "full" as const } };
+    const cuts: RuleList = { opener: [{ operator: "Liino", cast: "ultimate" }], rules: [{ when: { buff: { operator: "Liino", buff: "cosmovoice_amp" } }, do: { operator: "Liino", cast: "battle" } }] };
+    const g = await guidedSearch(data, sc, cuts, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, candidates: 1, random: 0, extend: 1, checkSeeds: 0, verifySeeds: 0, workers: 1 });
+    expect(g.screenChecks).toEqual({ runs: 2, input: 2, final: 0, problems: [] });
+    const zero = g.rounds[0];
+    expect([zero?.round, zero?.kept?.kind]).toEqual([0, "guard"]);
+    expect(zero?.kept?.text).toMatch(/^Guards: rule 1 only \d+ s after Liino's ultimate$/);
+    expect(JSON.stringify(g.final.list.rules[0]?.when)).toContain('"since"');
+    const text = formatGuided(data, g, "t", "in");
+    expect(text).toMatch(/\nThe input list fails the example checks on 2 of 2 runs, so the search starts from it with its cuts guarded, whatever that costs \([^)]*\)\. Guards: rule 1 only/);
+    expect(text).toMatch(/\nafter the guards: /);
+    expect(text).not.toMatch(/still fails/);
+    expect(formatGuided(data, { ...g, screenChecks: { runs: 2, input: 2, final: 1, problems: [{ text: "x", runs: 1 }] } }, "t", "in")).toMatch(/The final list still fails the example checks on 1 of the 2 screening runs \(the input list on 2\): x \(1 run\)\./);
+  }, testTimeout(120_000));
+
+  it("takes the guards one at a time while a cut goes away, and a longer guard replaces the rule's own", async () => {
+    const list: RuleList = { opener: [], rules: ["a", "b"].map((operator) => ({ when: { combo: operator }, do: { operator, cast: "combo" as const } })) };
+    const wait = (l: RuleList, i: number) => Number(/"atLeast":(\d+)/.exec(JSON.stringify(l.rules[i]))?.[1] ?? 0);
+    // Rule 1 cuts until it waits 6 s (its first guard is 5), rule 2 until 3; a run fails while either cuts.
+    const checksOf = (l: RuleList) => {
+      const cut = (rule: number, operator: string, until: number, ends: number) => (wait(l, rule) < until ? [{ frame: 60, operator, skill: "s", buff: "x", rule, ultimate: 0, ends }] : []);
+      const checks = [{ wrongSkill: [], cutsOwnUltimate: [...cut(0, "a", 6, 150), ...cut(1, "b", 3, 90)], replays: true }];
+      return Promise.resolve({ fails: checks[0]?.cutsOwnUltimate.length ? 1 : 0, checks });
+    };
+    const r = await repairInput(list, await checksOf(list), checksOf);
+    expect([r.fails, wait(r.list, 0), wait(r.list, 1)]).toEqual([0, 7, 3]);
+    expect(r.guards.map((x) => [x.rule, x.operator, x.seconds])).toEqual([[0, "a", 7], [1, "b", 3]]);
+  });
 });
 
 // Round 62 (the round-61-teams report point 2): what --out carries, rule by rule, and a kept edit that acted as a deletion.
