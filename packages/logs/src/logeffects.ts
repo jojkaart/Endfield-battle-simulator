@@ -200,18 +200,27 @@ export function effectElements(at: RunVersion, e: LogEffect): readonly Element[]
 
 /** The log's effects as modifiers, counted and filtered by their BuffData files of the run's game version (RunVersion). */
 export function logModifiers(at: RunVersion, effects: readonly LogEffect[], category: HitCategory | null = null, cap?: StackCap): Modifier[] {
-  return countedInstances(at, effects.filter((e) => maskReaches(at, e.buff, category)), cap).flatMap((e) => {
+  // Loops, no flatMap and no closure per effect (round 83); the same modifiers in the same order, keys included.
+  const reaching: LogEffect[] = [];
+  for (const e of effects) if (maskReaches(at, e.buff, category)) reaching.push(e);
+  const out: Modifier[] = [];
+  for (const e of countedInstances(at, reaching, cap)) {
     const skillType = buffSkillType(at, e.buff);
-    const of = (element: Element | null): Modifier => ({
-      zone: e.zone,
-      value: e.value,
-      ...(element ? { element } : {}),
-      ...(skillType ? { skillType } : {}),
-      source: `log buff ${e.buff}`,
-      gameBuff: e.buff,
-    });
-    return (effectElements(at, e) ?? [null]).map(of);
-  });
+    const elements = effectElements(at, e);
+    if (elements === null) out.push(logModifier(e, null, skillType));
+    else for (const element of elements) out.push(logModifier(e, element, skillType));
+  }
+  return out;
+}
+function logModifier(e: LogEffect, element: Element | null, skillType: ReturnType<typeof buffSkillType>): Modifier {
+  return {
+    zone: e.zone,
+    value: e.value,
+    ...(element ? { element } : {}),
+    ...(skillType ? { skillType } : {}),
+    source: `log buff ${e.buff}`,
+    gameBuff: e.buff,
+  };
 }
 
 
