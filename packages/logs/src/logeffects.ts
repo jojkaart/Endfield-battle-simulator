@@ -7,7 +7,8 @@ import { isBuffFileListed, readBuffFile, type RawBuffFile } from "@efsim/data";
 import { fixtureData, readsIn, runVersion, type RunVersion } from "./fixturedata.ts";
 import { type LogEffect, type LogFixture, type LogHit } from "./zmdlogs.ts";
 
-const skillTypeCache = new Map<string, SkillType | null>();
+/** buffSkillType's answers by game version, then buff id (no key string per call, round 83); nothing invalidates them. */
+const skillTypeCache = new Map<string, Map<string, SkillType | null>>();
 
 /**
  * Logged effects say zone and element but not skill type. A buff's own
@@ -15,18 +16,19 @@ const skillTypeCache = new Map<string, SkillType | null>();
  * comes from its BuffData file when there is one (the run's game version's: RunVersion).
  */
 export function buffSkillType(at: RunVersion, buffId: string): SkillType | null {
-  const key = `${runVersion(at)}\0${buffId}`;
-  const cached = skillTypeCache.get(key);
-  if (cached !== undefined) return cached;
-  let result: SkillType | null = null;
-  if (isBuffFileListed(buffId)) {
-    const types = new Set(
-      (buffFile(at, buffId)?.attributeModifiers ?? []).map((m) => attrModifier(m.attr, 0, "")?.skillType).filter((t) => t !== undefined),
-    );
-    if (types.size === 1) result = [...types][0] as SkillType;
-  }
-  skillTypeCache.set(key, result);
+  const version = runVersion(at);
+  let types = skillTypeCache.get(version);
+  if (types === undefined) skillTypeCache.set(version, (types = new Map()));
+  let result = types.get(buffId);
+  if (result === undefined) types.set(buffId, (result = buffFileSkillType(at, buffId)));
   return result;
+}
+function buffFileSkillType(at: RunVersion, buffId: string): SkillType | null {
+  if (!isBuffFileListed(buffId)) return null;
+  const types = new Set(
+    (buffFile(at, buffId)?.attributeModifiers ?? []).map((m) => attrModifier(m.attr, 0, "")?.skillType).filter((t) => t !== undefined),
+  );
+  return types.size === 1 ? ([...types][0] as SkillType) : null;
 }
 
 /** What kind of damage a hit is, for buffs limited to some kinds (BuffData decorate masks). */
