@@ -171,12 +171,15 @@ export function cooldownEnd(ctx: TimelineContext, buffs: readonly ActiveBuff[], 
  */
 export function rebaseCooldowns(ctx: TimelineContext, before: TimelineState, after: TimelineState, frame: number): TimelineState {
   if (!ctx.comboRates || before.buffs === after.buffs) return after;
-  const rated = (buffs: readonly ActiveBuff[], op: string) => buffs.filter((b) => b.attrs?.some((a) => RATE_ATTRS.includes(a.attr)) && reaches(b, op) && b.cast === undefined && !b.consumedBy);
-  const sig = (buffs: readonly ActiveBuff[], op: string) => JSON.stringify(rated(buffs, op).map((b) => [b.owner, b.id, b.appliedAt, b.expiresAt, b.attrs]));
+  // The rate buffs of each side, once (round 78: a JSON signature per operator per buff change was 12% of c77c's replay);
+  // with none on either side no operator's rate changed.
+  const [wasAll, nowAll] = [ratedBuffs(before.buffs), ratedBuffs(after.buffs)];
+  if (!wasAll.length && !nowAll.length) return after;
   let out = after;
   for (const m of ctx.scenario.team) {
     const op = m.operator;
-    if (sig(before.buffs, op) === sig(after.buffs, op)) continue;
+    const [was, now] = [wasAll.filter((b) => reaches(b, op)), nowAll.filter((b) => reaches(b, op))];
+    if (sameRated(was, now)) continue;
     let readyAt = out.readyAt;
     for (const s of ctx.kits.get(op)?.skills ?? []) {
       const r = after.readyAt[s.skillId];
@@ -187,11 +190,35 @@ export function rebaseCooldowns(ctx: TimelineContext, before: TimelineState, aft
     if (readyAt === out.readyAt) continue;
     // What began or ended (TimelineState.readySets' `rate <buff id,…>`).
     const key = (b: ActiveBuff) => `${b.owner} ${b.id} ${b.appliedAt} ${b.expiresAt}`;
-    const [was, now] = [rated(before.buffs, op), rated(after.buffs, op)];
     const changed = [...now.filter((b) => !was.some((x) => key(x) === key(b))), ...was.filter((b) => !now.some((x) => key(x) === key(b)))];
     out = { ...out, ...readySettings(out, readyAt, op, frame, () => `rate ${[...new Set(changed.map((b) => b.id))].join(",")}`) };
   }
   return out;
+}
+
+const NO_BUFFS: readonly ActiveBuff[] = [];
+
+/** The buffs that set a combo cooldown's rate (RATE_ATTRS), neither consumed by a cast nor consumable, in order. */
+function ratedBuffs(buffs: readonly ActiveBuff[]): readonly ActiveBuff[] {
+  let out: ActiveBuff[] | null = null;
+  for (const b of buffs) if (b.cast === undefined && !b.consumedBy && b.attrs?.some((a) => RATE_ATTRS.includes(a.attr))) (out ??= []).push(b);
+  return out ?? NO_BUFFS;
+}
+
+/**
+ * Whether two lists of rate buffs are the same as their owner, id, times and attributes, as JSON compares them (what
+ * rebaseCooldowns compared until round 78: a non-finite time is JSON's `null`, so Infinity equals NaN).
+ */
+function sameRated(a: readonly ActiveBuff[], b: readonly ActiveBuff[]): boolean {
+  if (a.length !== b.length) return false;
+  const sameTime = (x: number, y: number) => x === y || (!Number.isFinite(x) && !Number.isFinite(y));
+  for (let i = 0; i < a.length; i++) {
+    const [x, y] = [a[i] as ActiveBuff, b[i] as ActiveBuff];
+    if (x === y) continue;
+    if (x.owner !== y.owner || x.id !== y.id || !sameTime(x.appliedAt, y.appliedAt) || !sameTime(x.expiresAt, y.expiresAt)) return false;
+    if (x.attrs !== y.attrs && JSON.stringify(x.attrs) !== JSON.stringify(y.attrs)) return false;
+  }
+  return true;
 }
 
 /**
