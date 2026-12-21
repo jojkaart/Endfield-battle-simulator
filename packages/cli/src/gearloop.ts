@@ -33,7 +33,7 @@ export interface GearLoopOptions extends PlayOptions {
   /** The gear ascent's settings (gearOnRules; default 6 seeds, 2 passes, no diagnosis after). */
   readonly gear?: Pick<RuleGearOptions, "seeds" | "passes" | "generated" | "sets" | "screenSeeds" | "maxSeeds" | "marginalSeeds" | "slotTop">;
   /** The guided search's settings (guidedSearch; default 3 rounds, 16 candidates, 24 confirm seeds, 32 verify seeds; 0 rounds: no list search). */
-  readonly guided?: Pick<GuidedOptions, "census" | "rounds" | "screenSeeds" | "screenFirst" | "confirmFirst" | "confirmSeeds" | "maxSeeds" | "candidates" | "random" | "extend" | "verifySeeds">;
+  readonly guided?: Pick<GuidedOptions, "census" | "rounds" | "screenSeeds" | "screenFirst" | "confirmSeeds" | "maxSeeds" | "candidates" | "random" | "extend" | "verifySeeds">;
   /** Seeds of the final comparisons (default 32). */
   readonly finalSeeds?: number;
   /** Runner-up loadouts per operator played against the chosen one at the end (default 2). */

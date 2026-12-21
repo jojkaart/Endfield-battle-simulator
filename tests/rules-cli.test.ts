@@ -273,8 +273,8 @@ describe("the guided search's staged seeds", () => {
   it("drops only candidates below the bar on the first seeds, keeps the others' gains, and plays the same twice", async () => {
     const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
     const base = { seconds: 20, screenSeeds: 4, confirmSeeds: 6, maxSeeds: 6, rounds: 1, candidates: 6, random: 1, extend: 2, checkSeeds: 0, verifySeeds: 0, workers: 1 };
-    const staged = await guidedSearch(data, owner, l, { ...base, screenFirst: 2, confirmFirst: 6 });
-    const whole = await guidedSearch(data, owner, l, { ...base, screenFirst: 4, confirmFirst: 6 });
+    const staged = await guidedSearch(data, owner, l, { ...base, screenFirst: 2 });
+    const whole = await guidedSearch(data, owner, l, { ...base, screenFirst: 4 });
     const tried = (g: GuidedResult) => g.rounds.flatMap((r) => r.tried);
     expect(tried(whole).every((t) => t.screened === 4)).toBe(true);
     expect(tried(staged).length).toBe(tried(whole).length);
@@ -284,7 +284,7 @@ describe("the guided search's staged seeds", () => {
       if (t.screened === 4) expect(t.screen).toEqual(w?.screen);
       else expect([t.screened, t.screen.gain + 2 * t.screen.se < 0]).toEqual([2, true]);
     }
-    const again = await guidedSearch(data, owner, l, { ...base, screenFirst: 2, confirmFirst: 6 });
+    const again = await guidedSearch(data, owner, l, { ...base, screenFirst: 2 });
     const digest = (g: GuidedResult) => JSON.stringify([g.runs, g.rounds, g.final.list, g.final.dps]);
     expect(digest(again)).toBe(digest(staged));
   }, testTimeout(120_000));
