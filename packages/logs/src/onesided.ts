@@ -549,9 +549,18 @@ function logIndex(fx: LogFixture): LogIndex {
   for (const h of fx.hits) {
     for (const e of [...h.effects, ...h.boundaryEffects, ...h.unquantified]) {
       listed.add(e.buff);
-      if (e.since !== undefined) lanes.set(e.buff, [...(lanes.get(e.buff) ?? []), { since: e.since, t: h.t }]);
+      // Appended in place (round 78: a copy per entry made this 23% of c77c's allocations).
+      if (e.since !== undefined) {
+        const lane = lanes.get(e.buff);
+        if (lane) lane.push({ since: e.since, t: h.t });
+        else lanes.set(e.buff, [{ since: e.since, t: h.t }]);
+      }
     }
-    if (h.poise) bars.set(h.target ?? "", [...(bars.get(h.target ?? "") ?? []), h]);
+    if (h.poise) {
+      const bar = bars.get(h.target ?? "");
+      if (bar) bar.push(h);
+      else bars.set(h.target ?? "", [h]);
+    }
   }
   const out = { lanes, listed, bars, times: fx.hits.map((h) => h.t).sort((a, b) => a - b) };
   indexes.set(fx, out);
