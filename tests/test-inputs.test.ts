@@ -544,6 +544,10 @@ describe("the source-scan tests' registry (registry-checks.ts REGISTRY_CHECKS, t
     // The working tree's self-registered tests join lint:changed's list (tests/holdout-paths.test.ts is one).
     expect(headerChecks().map((c) => c.test)).toContain("tests/holdout-paths.test.ts");
     expect(registryChecks(["scripts/journal.ts"]).map((c) => c.test)).toContain("tests/holdout-paths.test.ts");
+    // Round 84 (the round-73-a-lint-guard report point 2): a header line a diff adds runs the registry's own tests.
+    const own = (line: string) => registryChecks(["tests/own.test.ts"], [], () => ["// A new scan.", line]).map((c) => c.test).filter((x) => x === "tests/engine-assumptions.test.ts" || x === "tests/test-inputs.test.ts");
+    expect(own("// scans: tests/")).toEqual(["tests/engine-assumptions.test.ts", "tests/test-inputs.test.ts"]);
+    expect(own("  // scans: tests/ (quoted in a test)")).toEqual([]);
   });
 
   it("runs the scan of a changed tree, and keys the scan test by it", () => {

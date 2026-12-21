@@ -183,6 +183,12 @@ export const REGISTRY_CHECKS: readonly RegistryCheck[] = [
     test: "tests/test-inputs.test.ts",
     names: "source-scan tests' registry",
   },
+  // Round 84 (the round-73-a-lint-guard report point 2): a test file's new `// scans:` header line (headerScans) is an
+  // entry of this list too; one of tests/test-timeout.test.ts failed the same two only at premerge.
+  ...[
+    { test: "tests/engine-assumptions.test.ts", names: "are checked by lint:changed when a registry changes" },
+    { test: "tests/test-inputs.test.ts", names: "source-scan tests' registry" },
+  ].map((t) => ({ files: ["tests/"], ...t, adding: /^\/\/\s*scans:/ })),
   // Round 66 (the round-64-measure-identity-friction report point 3): measure.ts's importers' "Also imported by"
   // comments, read from every script's text; test-inputs.ts unregisteredScan names a test listing scripts/ since.
   {
