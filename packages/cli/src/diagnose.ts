@@ -28,6 +28,7 @@ import {
   stepsOf,
   type SustainedDistribution,
   type TimelineScenario,
+  withEnemyAttacks,
 } from "@efsim/engine";
 import { num, pct, table } from "./format.ts";
 import { defaultWorkers, runRulesJobs, type RulesJob, type RulesResult } from "./rulespool.ts";
@@ -126,10 +127,15 @@ export interface PlaySettings {
   readonly crit: TimelineScenario["options"]["crit"];
 }
 
-/** Jobs for seeds first…first + n − 1 (default 1…n) of a list on a scenario (the fight at the settings' length). */
+/**
+ * Jobs for seeds first…first + n − 1 (default 1…n) of a list on a scenario (the fight at the settings' length), the
+ * enemy's typical attacks in it (engine withEnemyAttacks, round 82: the job's own checks replay its scenario, so they
+ * are there, not only in playRules).
+ */
 export function seedJobs(scenario: Omit<TimelineScenario, "rotation">, list: RuleList, s: PlaySettings, seeds: number, extra: Partial<RulesJob> = {}, first = 1): RulesJob[] {
+  const fight = withEnemyAttacks(scenario);
   return Array.from({ length: seeds }, (_, i) => ({
-    scenario: { ...scenario, durationFrames: framesOf(s.seconds), options: { ...scenario.options, crit: s.crit, seed: first + i } },
+    scenario: { ...fight, durationFrames: framesOf(s.seconds), options: { ...fight.options, crit: s.crit, seed: first + i } },
     list,
     options: { reactionSeconds: s.reaction, seed: first + i, ...(s.player ? { player: s.player } : {}) },
     ...extra,

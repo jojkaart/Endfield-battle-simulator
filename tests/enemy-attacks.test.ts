@@ -23,6 +23,7 @@ import {
   type TimelineScenario,
 } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
+import { seedJobs } from "../packages/cli/src/diagnose.ts";
 
 const data = loadGameData();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -116,10 +117,15 @@ describe("the attacks light what an attack lights", () => {
     expect(run("none")).toBe(0);
   });
 
-  it("playRules adds them without rulesFight (the guided search's and the gear loop's runs: round 82)", () => {
-    const list: RuleList = { opener: [], rules: [{ when: { combo: "Ember" }, do: { operator: "Ember", cast: "combo" } }] } as unknown as RuleList;
-    const sc = { ...withSeconds({ ...ember, enemyActions: [] }, 60), options: { ...ember.options, seed: 1001 } };
-    expect(playRules(data, sc, resolveRuleList(data, sc.team.map((b) => b.operator), list), { seed: 1001 }).fired[0]).toBeGreaterThan(0);
+  it("the CLI's seedJobs adds them too (the guided search's, the gear loop's and the diagnosis' runs skip rulesFight: round 82)", () => {
+    const list: RuleList = { opener: [], rules: [] } as unknown as RuleList;
+    const [job] = seedJobs({ ...ember, enemyActions: [] }, list, { seconds: 60, reaction: 0.3, workers: 1, crit: "expected" }, 1, {}, 1001);
+    expect(job?.scenario.enemyActions?.map((s) => [s.kind, s.typical])).toEqual([
+      ["attack", true],
+      ["charge", true],
+    ]);
+    // A scenario timing its own attacks keeps them alone.
+    expect(seedJobs(ember, list, { seconds: 60, reaction: 0.3, workers: 1, crit: "expected" }, 1)[0]?.scenario.enemyActions).toEqual(ember.enemyActions);
   });
 
   it("Snowshine's battle skill on the `attack` cue (wind-up seen) meets attacks inside its listener: her bash lands", () => {

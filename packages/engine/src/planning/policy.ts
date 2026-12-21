@@ -467,9 +467,9 @@ export const TYPICAL_ENEMY_ACTIONS: readonly EnemyActionSpec[] = [
 /**
  * A rules run's enemy attacks and charges as the logs show (round 82, the owner: "add enemy attacks so those combos
  * light"; EnemyActionSpec.typical, engine assumption enemy-attacks): TYPICAL_ENEMY_ACTIONS added, unless the scenario
- * times attacks or charges of its own (an example's `at` list, a kit test's) or already asks for them. rulesFight and
- * playRules both add them, so every rules run meets them (the guided search, the gear loop and the diagnosis play
- * their scenarios through playRules without rulesFight).
+ * times attacks or charges of its own (an example's `at` list, a kit test's) or already asks for them. rulesFight
+ * adds them, and so does the CLI's seedJobs (the guided search's, the gear loop's and the diagnosis' runs, which skip
+ * rulesFight). playRules plays the scenario it is given, so a run's checks (checkRuleRun) replay the same fight.
  */
 export function withEnemyAttacks<S extends Pick<TimelineScenario, "enemyActions">>(scenario: S): S {
   const own = scenario.enemyActions ?? [];
@@ -974,8 +974,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   // profile with a timer error reads each timer from its earliest perceived end (policyplayer.ts earliestTimers).
   const player = options.player;
   const list = effectiveRules(player ? earliestTimers(given, player) : given);
-  // The enemy's typical attacks (withEnemyAttacks): the searches play their scenarios here without rulesFight.
-  const ctx = memoised(createContext(data, { ...withEnemyAttacks(scenario), rotation: [], ...(options.contribution ? { attribution: true } : {}) }));
+  const ctx = memoised(createContext(data, { ...scenario, rotation: [], ...(options.contribution ? { attribution: true } : {}) }));
   const reaction = Math.round((options.reactionSeconds ?? POLICY_REACTION_SECONDS) * FPS);
   const jitter = options.jitter ?? POLICY_JITTER;
   const wait = Math.round((options.waitSeconds ?? POLICY_WAIT_SECONDS) * FPS);
