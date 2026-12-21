@@ -145,6 +145,23 @@ function withRefusal(st: TimelineState, e: BattleEvent, owner: string, t: KitTri
 /** At most this many events in one chain of triggers (a loop in kit data is an error, not a hang). */
 const MAX_CHAIN = 500;
 
+/** Whether a probe watches the trigger (TimelineScenario.watchTriggers). */
+function isWatched(watching: readonly string[], owner: string, id: string): boolean {
+  for (const w of watching) if (w === `${owner}:${id}` || w === `${owner}:*`) return true;
+  return false;
+}
+
+/** Whether any combo window lasts while the buff is active (and so closes at its end). */
+function windowsWhile(windows: TimelineState["comboWindow"], buff: string): boolean {
+  for (const k in windows) if (windows[k]?.whileBuff === buff) return true;
+  return false;
+}
+
+/** Whether a window that lasts while a buff is active is one of the event operator's own (`op` or `op>…`) that ends now. */
+function endsWithBuff(k: string, w: TimelineState["comboWindow"][string], e: Extract<BattleEvent, { type: "buffEnded" }>): boolean {
+  return w.whileBuff === e.buff && (k === e.operator || k.startsWith(`${e.operator}>`));
+}
+
 /**
  * Runs every team member's triggers on a chain of events, in order; what
  * they do can add events to the chain. `only` limits which triggers the
@@ -154,15 +171,19 @@ const MAX_CHAIN = 500;
  */
 export function runTriggers(ctx: TimelineContext, state: TimelineState, initial: readonly BattleEvent[], origin: Origin | null, only?: (t: KitTrigger) => boolean, reactOnInitial = true): TimelineState {
   let st = state;
-  const queue = [...initial];
-  const first = new Set(initial);
+  // The events in the order they run: the initial ones, then what their triggers emit (read from `next`, never shifted).
+  // No closure in this function: a closure over its loops' variables makes V8 allocate their contexts at every
+  // iteration, for every trigger looked at (round 83: about 100 bytes a trigger, 15 triggers a landing).
+  const queue: BattleEvent[] = initial.length ? [...initial] : [];
   const watching = ctx.scenario.watchTriggers;
-  for (let n = 0; queue.length > 0; n++) {
-    if (n > MAX_CHAIN) throw new EngineError(`more than ${MAX_CHAIN} chained events at frame ${queue[0]?.frame}: a trigger loop in the kits?`);
-    const e = queue.shift() as BattleEvent;
+  for (let n = 0; n < queue.length; n++) {
+    if (n > MAX_CHAIN) throw new EngineError(`more than ${MAX_CHAIN} chained events at frame ${queue[n]?.frame}: a trigger loop in the kits?`);
+    const e = queue[n] as BattleEvent;
+    // One of the initial events (the queue's first ones, in order; an initial event repeated later counts as one too).
+    const isFirst = n < initial.length || initial.includes(e);
     // The engine's own reactions to an event (freezes, Lift stagger) happen once: for a hit's own status events
     // after its damage, not in the before-damage run, so buffs the hit applies are frozen with the enemy too.
-    const engine = reactOnInitial || !first.has(e);
+    const engine = reactOnInitial || !isFirst;
     // A control status that freezes the enemy stops its clock and every debuff on it (clock.ts freezeEnemy: the
     // control-immune, the evidence, the record an early end gives back from).
     if (engine && e.type === "status" && e.event.kind === "control" && e.event.freezes) st = freezeEnemy(ctx, st, e.event);
@@ -171,11 +192,12 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
     // 10 × (1 + AI/200)). The one exception (4e5e1390085e at 12219 ms: Estella's Lift 10 apart from her ultimate's 24)
     // is open (accuracy plan).
     // A combo window that lasts while a buff is active closes when it ends (and doesn't reopen with a new instance).
-    if (e.type === "buffEnded" && Object.values(st.comboWindow).some((w) => w.whileBuff === e.buff)) {
-      const prefix = `${e.operator}>`;
-      const ends = (k: string, w: TimelineState["comboWindow"][string]) => w.whileBuff === e.buff && (k === e.operator || k.startsWith(prefix));
-      for (const [k, w] of Object.entries(st.comboWindow)) if (ends(k, w)) st = withWindowEvent(ctx, st, { frame: e.frame, key: k, kind: "closed", ...windowBefore(w) });
-      st = { ...st, comboWindow: Object.fromEntries(Object.entries(st.comboWindow).filter(([k, w]) => !ends(k, w))) };
+    if (e.type === "buffEnded" && windowsWhile(st.comboWindow, e.buff)) {
+      const windows = st.comboWindow;
+      for (const [k, w] of Object.entries(windows)) if (endsWithBuff(k, w, e)) st = withWindowEvent(ctx, st, { frame: e.frame, key: k, kind: "closed", ...windowBefore(w) });
+      const left: Record<string, TimelineState["comboWindow"][string]> = {};
+      for (const [k, w] of Object.entries(windows)) if (!endsWithBuff(k, w, e)) left[k] = w;
+      st = { ...st, comboWindow: left };
     }
     // A stage team buff's listener on casts (EnemyData.teamBuff.onCast: Tower 25's SP and cooldown layer per combo),
     // before the kits' triggers on the cast.
@@ -189,12 +211,12 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
       const owner = b.operator;
       // Only the triggers whose `on` can match an event of its type (eventMatches would refuse the others), in kit order.
       for (const t of triggersOn(ctx, owner, e.type)) {
-        if (only && first.has(e) && !only(t)) continue;
+        if (only && isFirst && !only(t)) continue;
         if (!eventMatches(t.on, e, owner, st.stacks[owner] ?? NO_STACKS)) continue;
         // A watched trigger's refusal of an event its `on` matched (TimelineScenario.watchTriggers: a probe's record);
         // its detail is worked out only for a watched trigger (round 65: a refused `if`'s failingLeaf and JSON for every
         // refusal of a simulation that watches none).
-        const watched = watching !== undefined && watching.some((w) => w === `${owner}:${t.id}` || w === `${owner}:*`);
+        const watched = watching !== undefined && isWatched(watching, owner, t.id);
         if (!causeMatches(t.by, e, owner, t.on)) {
           if (watched) {
             const who = t.by === "self" ? `the event is ${e.operator}'s, not ${owner}'s` : t.by === "teammate" ? `the event is ${owner}'s own` : "controlled" in e ? `${e.operator} wasn't the controlled one (${st.controlled} was)` : `a ${e.type} event has no controlled operator`;
@@ -217,18 +239,17 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
           continue;
         }
         // Its condition, chance and cooldown read the situation at the event; a trigger with none of them doesn't
-        // work it out (round 57: most don't, and two situations per firing were a tenth of this function).
+        // work it out (round 57: most don't, and two situations per firing were a tenth of this function). Its fields
+        // computed as the condition reads them (triggerCheckContext: it never leaves this loop).
         let atEventEc: EvalContext | undefined;
-        // Its fields computed as the condition reads them (triggerCheckContext: it never leaves this loop).
-        const ec = () => (atEventEc ??= triggerCheckContext(ctx, owner, atEvent, e, triggerSkillId(owner, t)));
-        if (t.if && !decide(t.if, ec())) {
-          if (watched) st = withRefusal(st, e, owner, t, "if", JSON.stringify(failingLeaf(t.if, ec())));
+        if (t.if && !decide(t.if, (atEventEc ??= triggerCheckContext(ctx, owner, atEvent, e, triggerSkillId(owner, t))))) {
+          if (watched) st = withRefusal(st, e, owner, t, "if", JSON.stringify(failingLeaf(t.if, atEventEc)));
           continue;
         }
         if (t.chance !== undefined) {
           const roll = draw(ctx, st, "chance");
           st = roll.state;
-          const passed = roll.value < evaluate(t.chance, ec());
+          const passed = roll.value < evaluate(t.chance, (atEventEc ??= triggerCheckContext(ctx, owner, atEvent, e, triggerSkillId(owner, t))));
           if (ctx.replayed) st = { ...st, rolls: [...(st.rolls ?? []), { frame: e.frame, owner, trigger: t.id, kind: "chance", outcome: passed ? 1 : 0 }] };
           if (!passed) {
             if (watched) st = withRefusal(st, e, owner, t, "chance", `rolled ${roll.value.toFixed(3)}`);
@@ -236,7 +257,7 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
           }
         }
         if (watched) st = { ...st, triggerFirings: [...(st.triggerFirings ?? []), { frame: e.frame, owner, trigger: t.id, event: firingLabel(e) }] };
-        const cooldown = t.cooldown === undefined ? 0 : Math.round(evaluate(t.cooldown, ec()) * FPS);
+        const cooldown = t.cooldown === undefined ? 0 : Math.round(evaluate(t.cooldown, (atEventEc ??= triggerCheckContext(ctx, owner, atEvent, e, triggerSkillId(owner, t)))) * FPS);
         // A cooldown on the world's clock (KitTrigger.cooldownClock; engine assumption trigger-cooldowns) is held by
         // every later stop and hold (clock.ts shiftTriggerCooldowns) and, started inside a running one, by the rest of
         // it, as a buff created then is (buff-in-stop).
@@ -257,7 +278,7 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
         }
         const r = runActions(ctx, st, t, owner, e, origin, atEvent);
         st = r.state;
-        queue.push(...r.events);
+        for (const x of r.events) queue.push(x);
       }
     }
   }
