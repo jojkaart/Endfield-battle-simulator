@@ -172,15 +172,20 @@ const TICK_HOLD_FRAMES = 30;
 export function heldTicks(st: TimelineState, frame: number, ticks: TickEvents): TimelineState {
   const { events, landings } = ticks;
   if (events.size === 0 && landings.size === 0) return st;
+  // No ticking buff: nothing to hold (round 78: most steps; the list below was made at every step).
+  if (!st.buffs.some((b) => b.nextTick !== undefined && b.every !== undefined && b.cast === undefined)) return st;
   let changed = false;
   const moves: { b: ActiveBuff; moved: ActiveBuff; children: ReadonlySet<string> }[] = [];
   const buffs0 = st.buffs.map((b) => {
-    const [n, every] = [b.nextTick, b.every];
+    const n = b.nextTick;
+    const every = b.every;
     if (n === undefined || every === undefined || b.cast !== undefined) return b;
     const key = `${b.owner}|${b.id}`;
     const shown = landings.get(key);
     const joined = ticks.joined?.get(key) ?? [];
     const early = shown?.find((x) => x <= frame && x >= st.frame && x < n && n - x <= every / 2) ?? joined.find((x) => x <= frame && x >= st.frame && x < n && n - x <= JOINED_EARLY_FRAMES);
+    // Not due by the frame and none early: kept (before the frames below are built, round 78).
+    if (early === undefined && n > frame) return b;
     const children = ticks.endFollows?.get(key);
     const move = (to: number) => {
       changed = true;
@@ -189,8 +194,6 @@ export function heldTicks(st: TimelineState, frame: number, ticks: TickEvents): 
       return moved;
     };
     if (early !== undefined) return move(Math.max(early, st.frame));
-    // Not due by the frame: kept (before building the frames below, round 78).
-    if (n > frame) return b;
     // The longer hold (TICK_HOLD_FRAMES) is for ticks logged as cast events (ticksLoggedAs); a tick its hits show
     // (ticksShownByHits) waits at most half an interval, or a short-interval buff's tick takes the next one's hit
     // (Rossi's bleed in 489c0be3e162).
