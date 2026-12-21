@@ -133,6 +133,9 @@ function triggersOn(ctx: TimelineContext, owner: string, type: BattleEvent["type
 
 const NO_TRIGGERS: readonly KitTrigger[] = [];
 
+/** An operator's stacks where the state has none of hers (eventMatches reads it, never changes it). */
+const NO_STACKS: Readonly<Record<string, number>> = Object.freeze({});
+
 /** The state with a watched trigger's refusal of an event recorded (TimelineState.triggerRefusals). */
 function withRefusal(st: TimelineState, e: BattleEvent, owner: string, t: KitTrigger, reason: TriggerRefusal["reason"], detail: string): TimelineState {
   return { ...st, triggerRefusals: [...(st.triggerRefusals ?? []), { frame: e.frame, owner, trigger: t.id, event: firingLabel(e), reason, detail }] };
@@ -186,7 +189,7 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
       // Only the triggers whose `on` can match an event of its type (eventMatches would refuse the others), in kit order.
       for (const t of triggersOn(ctx, owner, e.type)) {
         if (only && first.has(e) && !only(t)) continue;
-        if (!eventMatches(t.on, e, owner, st.stacks[owner] ?? {})) continue;
+        if (!eventMatches(t.on, e, owner, st.stacks[owner] ?? NO_STACKS)) continue;
         // A watched trigger's refusal of an event its `on` matched (TimelineScenario.watchTriggers: a probe's record);
         // its detail is worked out only for a watched trigger (round 65: a refused `if`'s failingLeaf and JSON for every
         // refusal of a simulation that watches none).

@@ -561,8 +561,10 @@ export function onEventTypes(on: TriggerOn): readonly BattleEvent["type"][] {
   }
 }
 
+/** Whether a trigger's list filter lets a value through: no list, or one that has it. */
+const has = <T>(list: readonly T[] | undefined, x: T): boolean => !list || list.includes(x);
+
 export function eventMatches(on: TriggerOn, e: BattleEvent, owner: string, ownStacks: Readonly<Record<string, number>>): boolean {
-  const has = <T>(list: readonly T[] | undefined, x: T) => !list || list.includes(x);
   switch (on.event) {
     case "hit":
       if (e.type === "status") return statusCritMatches(on, e);
