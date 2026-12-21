@@ -6,6 +6,7 @@ import { loadGameData } from "@efsim/data";
 import { createContext, init, reachClass, TEAMMATE_START_FRAMES } from "@efsim/engine";
 import { forcedTeammateCounts, forcedTeammateRun, logBuffReplay, unaidedScenario, withCastBeforeLog, freeStretches, stretchLengthClass, tallyTeammates, teammateSide, teammateSteps, unaidedFightLines, unaidedOperatorLines, type TeammateStep, type TeammateStepsRun, type UnaidedRun } from "@efsim/logs";
 import { compareLines, movedRows, parseArgs, quantile, shareWords, stretchTimings, timingLines } from "../scripts/probes/teammates/teammate-steps.ts";
+import { consistencyLines, lengthLines, paceLines, runLines } from "../scripts/probes/teammates/step-value.ts";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -156,6 +157,28 @@ describe("the probe", () => {
     expect(quantile([3, 1, 2], 0.5)).toBe(2);
     const lines = timingLines(t, () => "all");
     expect(lines[0]).toMatch(/all +2 stretches {2}first step +1: median 2\.00 s .* after a full chain +1: median 1\.00 s .* 4–8 s 1\/1, 8–16 s 0\/1$/);
+  });
+});
+
+// Round 84 (the round-74-a-teammates report point 2): step-value.ts's tables from the rows, round 74's scratch scripts.
+describe("step-value.ts's tables", () => {
+  const run = (log: string, model: readonly TeammateStep[]): TeammateStepsRun => ({
+    log, durationFrames: 900, failed: [],
+    rows: [{ operator: "op", freeFrames: 900, outside: { log: 0, model: 0 }, free: [{ from: 0, to: 900, after: "start" }], log: teammateSide([step(0, "a1"), step(20, "a2"), step(44, "a3", true), step(200, "a1"), step(222, "a2"), step(250, "a3", true)]), model: teammateSide(model) }],
+  });
+  const same = run("aaaa", [step(0, "a1"), step(24, "a2"), step(48, "a3", true), step(200, "a1"), step(224, "a2"), step(248, "a3", true)]);
+  const few = run("bbbb", [step(0, "a1"), step(24, "a2"), { ...step(48, "a3", true), hits: 0, damage: 0 }]);
+
+  it("gives the pace of each pair of steps inside a run, the gap between two runs left out", () => {
+    const lines = paceLines([same], (x) => x);
+    expect(lines.slice(1).map((l) => l.replace(/\s+/g, " ").trim())).toEqual(["op a1 → a2 22 ×2 | 24 ×2 +2", "op a2 → a3 28 ×2 | 24 ×2 -4"]);
+  });
+
+  it("gives runs a free minute, steps a run and full chains, and the fights the model is off in", () => {
+    expect(runLines([same, few], (x) => x)[1]).toMatch(/^ {2}op +60 s {2} 4\.00 runs\/min, 3\.00 steps a run, 100% full \| {2}3\.00 runs\/min, 3\.00 steps a run, 100% full$/);
+    // bbbb: two of the log's six steps land a hit in the model.
+    expect(consistencyLines([same, few], (x) => x)[1]).toMatch(/^ {2}op +2 fights {2}steps 0 over, 1 near, 1 under .*; damage 0 over, 1 near, 1 under .*; bbbb -66\.7%, aaaa \+0\.0%$/);
+    expect(lengthLines([same])[1]).toMatch(/^ {2}16 s and over .* log +6 steps/);
   });
 });
 
