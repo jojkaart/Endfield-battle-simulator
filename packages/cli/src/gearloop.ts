@@ -46,6 +46,8 @@ export interface GearLoopRound {
   readonly gear: RuleGearResult;
   /** The guided search on the round's gear; null when it didn't run. */
   readonly guided: GuidedResult | null;
+  /** The earlier round whose search had the same gear and list (guidedSearch is deterministic): its result, not played again. */
+  readonly guidedFrom?: number;
   /** The list the round ends with (the guided one when confirmed, else the round's start). */
   readonly list: RuleList;
   readonly team: readonly Build[];
@@ -98,6 +100,10 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
   let list = startList;
   const seen = new Set([`${teamKey(team)}#${JSON.stringify(list)}`]);
   const rounds: GearLoopRound[] = [];
+  // The guided searches by their gear and list (round 81 C: a loop whose first round's list isn't confirmed and whose
+  // second round's ascent keeps the gear searched the same list on the same gear twice). guidedSearch is deterministic
+  // (its seeds, its random edits' stream), so a search on a setup seen before is that one's result.
+  const searched = new Map<string, { round: number; guided: GuidedResult }>();
   let runs = 0;
   let stop: GearLoopResult["stop"] = "rounds";
   for (let round = 1; round <= (o.rounds ?? 3); round++) {
@@ -111,15 +117,25 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
     team = gear.team;
     let guided: GuidedResult | null = null;
     let next = list;
+    let guidedFrom: number | undefined;
     if ((o.guided?.rounds ?? 3) > 0) {
-      o.progress?.(`gear-loop round ${round}: the list re-searched with that gear`);
-      guided = await guidedSearch(data, withTeam(team), list, { rounds: 3, candidates: 16, confirmSeeds: 24, verifySeeds: 32, checkSeeds: 0, ...o.guided, ...common, ...alsoWith(team), ...(o.progress ? { progress: (l: string) => o.progress?.(`  ${l}`) } : {}) });
-      runs += guided.runs;
+      const setup = `${teamKey(team)}#${JSON.stringify(list)}`;
+      const seenSearch = searched.get(setup);
+      if (seenSearch) {
+        o.progress?.(`gear-loop round ${round}: the same gear and list as round ${seenSearch.round}: its search's result`);
+        guided = seenSearch.guided;
+        guidedFrom = seenSearch.round;
+      } else {
+        o.progress?.(`gear-loop round ${round}: the list re-searched with that gear`);
+        guided = await guidedSearch(data, withTeam(team), list, { rounds: 3, candidates: 16, confirmSeeds: 24, verifySeeds: 32, checkSeeds: 0, ...o.guided, ...common, ...alsoWith(team), ...(o.progress ? { progress: (l: string) => o.progress?.(`  ${l}`) } : {}) });
+        runs += guided.runs;
+        searched.set(setup, { round, guided });
+      }
       if (guided.verify?.confirmed) next = resolveRuleList(data, ops, guidedOutList(guided));
     }
     const listChanged = JSON.stringify(next) !== JSON.stringify(list);
     list = next;
-    rounds.push({ round, gear, guided, list, team, gearChanged, listChanged });
+    rounds.push({ round, gear, guided, ...(guidedFrom !== undefined ? { guidedFrom } : {}), list, team, gearChanged, listChanged });
     if (!gearChanged && !listChanged) {
       stop = "settled";
       break;
@@ -143,7 +159,11 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
   };
   const objective = (per: readonly (readonly number[])[]) => Array.from({ length: n }, (_, s) => mean(per.map((p) => p[s] as number)));
   o.progress?.(`gear-loop: the final setup against the start on ${n} seeds from ${FINAL_SEED}`);
-  const [a, b] = (await play([{ team: scenario.team, list: startList }, { team, list }])) as [number[][], number[][]];
+  // A loop that changed nothing plays the start once: the same setup's runs are the same (round 81 C).
+  const same = teamKey(team) === teamKey(scenario.team) && JSON.stringify(list) === JSON.stringify(startList);
+  const setups = await play(same ? [{ team: scenario.team, list: startList }] : [{ team: scenario.team, list: startList }, { team, list }]);
+  const a = setups[0] as number[][];
+  const b = setups[same ? 0 : 1] as number[][];
   const gain = {
     ...paired(objective(a), objective(b)),
     start: mean(objective(a)),
@@ -183,6 +203,7 @@ export function formatGearLoop(data: GameData, r: GearLoopResult, title: string)
     if (rd.guided) {
       const v = rd.guided.verify;
       const kept = rd.guided.rounds.filter((x) => x.kept).map((x) => x.kept?.text ?? "");
+      if (rd.guidedFrom !== undefined) lines.push(`  list: the same gear and list as round ${rd.guidedFrom}, so its search's result (not played again):`);
       lines.push(`  list: ${kept.length ? `${kept.length} edit${kept.length === 1 ? "" : "s"} kept (${kept.join("; ")})` : "no edit kept"}${v ? `, ${v.confirmed ? "confirmed" : "not confirmed, so not taken"} on ${v.seeds} seeds from ${v.first} (${pm(v)})` : ""}.`);
     }
   }
