@@ -116,6 +116,20 @@
           "description": "Rank 7: seconds since the operator's last press of that button (a timer in the head).",
           "properties": { "operator": { "type": "string" }, "cast": { "enum": ["battle", "combo", "ultimate", "dive", "basic", "finisher"] }, "atLeast": { "type": "number", "minimum": 0 } }
         },
+        "attack": {
+          "type": "object",
+          "required": ["within"],
+          "additionalProperties": false,
+          "description": "Rank 3: the enemy's next attack lands within this many seconds, its wind-up seen (no earlier than its skill's start).",
+          "properties": { "within": { "type": "number", "exclusiveMinimum": 0, "maximum": 20 } }
+        },
+        "rhythm": {
+          "type": "object",
+          "required": ["within"],
+          "additionalProperties": false,
+          "description": "Rank 5: an enemy attack is due within this many seconds by its rhythm (its previous skill's last hit plus the mean gap; once its skill has started, its own time).",
+          "properties": { "within": { "type": "number", "exclusiveMinimum": 0, "maximum": 20 } }
+        },
         "all": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/cue" } },
         "any": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/cue" } },
         "not": { "$ref": "#/$defs/cue" }

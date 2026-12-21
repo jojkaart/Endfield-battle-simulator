@@ -5,7 +5,7 @@
 // against learnability (Learnability.complexity), for the owner to choose from, and the best by DPS less a small
 // penalty per complexity point. A search heuristic, never part of a battle's result.
 
-import { EngineError, type GameData, type TimelineScenario } from "../core.ts";
+import { EngineError, readsEnemyAttacks, type GameData, type TimelineScenario } from "../core.ts";
 import { learnability, playRules, visibleBuffs, visibleStacks, resolveRuleList, stepsOf, type Learnability, type PolicyCue, type PolicyOptions, type PolicyRule, type PolicyStep, type RuleList, type RuleSet } from "./policy.ts";
 
 export interface RuleSearchOptions {
@@ -102,6 +102,8 @@ export function rulePool(data: GameData, team: readonly string[], controlled: st
   for (const n of [50, 70, 85]) cues.push({ stagger: { atLeast: n } });
   cues.push({ stagger: { below: 50 } });
   cues.push({ ultimates: { atLeast: 2 } }, { ultimates: { below: 2 } });
+  // An enemy attack coming (round 82): only in a team whose kits read one (a shield to raise for its bash).
+  if (team.some((op) => readsEnemyAttacks(data.kits.operators[op]))) cues.push({ attack: { within: 1 } }, { attack: { within: 2 } }, { rhythm: { within: 2 } });
   const setCues: PolicyCue[] = [];
   for (const status of ["corrosion", "electrification", "combustion", "solidification"]) setCues.push({ statusLevel: { status, atLeast: 4 } }, { statusLevel: { status, below: 4 } }, { status }, { not: { status } });
   setCues.push({ statusLevel: { status: "breach", atLeast: 1 } }, { not: { statusLevel: { status: "breach", atLeast: 1 } } });
@@ -136,6 +138,8 @@ function tweak(rng: () => number, c: PolicyCue): PolicyCue | null {
   if ("stagger" in c) return { stagger: { ...(c.stagger.atLeast !== undefined ? { atLeast: step(c.stagger.atLeast, 10, 0, 100) } : {}), ...(c.stagger.below !== undefined ? { below: step(c.stagger.below, 10, 10, 100) } : {}) } };
   if ("stacks" in c) return { stacks: { ...c.stacks, ...(c.stacks.atLeast !== undefined ? { atLeast: step(c.stacks.atLeast, 1, 0, 8) } : {}), ...(c.stacks.below !== undefined ? { below: step(c.stacks.below, 1, 1, 9) } : {}) } };
   if ("finalStrikes" in c) return { finalStrikes: { atLeast: step(c.finalStrikes.atLeast, 1, 1, 4) } };
+  if ("attack" in c) return { attack: { within: step(c.attack.within, 0.5, 0.5, 10) } };
+  if ("rhythm" in c) return { rhythm: { within: step(c.rhythm.within, 0.5, 0.5, 10) } };
   if ("ultimates" in c) return { ultimates: { ...(c.ultimates.atLeast !== undefined ? { atLeast: step(c.ultimates.atLeast, 1, 1, 4) } : {}), ...(c.ultimates.below !== undefined ? { below: step(c.ultimates.below, 1, 1, 4) } : {}) } };
   if ("energy" in c) return { energy: { ...c.energy, ...(c.energy.atLeast !== undefined ? { atLeast: step(c.energy.atLeast, 25, 25, 100) } : {}), ...(c.energy.below !== undefined ? { below: step(c.energy.below, 25, 25, 100) } : {}) } };
   if ("vulnerable" in c) return { vulnerable: { atLeast: step(c.vulnerable.atLeast ?? 1, 1, 1, 4) } };
