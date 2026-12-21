@@ -40,6 +40,7 @@ used), **blocked by site** (allowed, but the site rejects our requests),
 | wiki.biligame.com | CN wiki | yes, but returns Tencent EdgeOne "567 Restricted Access" after a few requests; title search disabled | blocked by site (licence read before the block) |
 | note.com | Rounding article (note.com/at67275) | yes; `/api/v3/notes/{id}` returns the full article | useful |
 | arknightsendfield.gg | "Datafield runs": in-game damage totals | yes | useful (run figures confirmed) |
+| datafield.cc, api.datafield.cc | Recommended builds, computed team results (the site the owner follows for gear) | yes (added by the owner 2026-12-21); a script-built page over the `api.datafield.cc/v1/…` JSON; robots.txt allows all | useful: builds; its team results (474 teams, 56 with Si) end before Mimino |
 | www.gamekee.com | CN wiki, damage formula (article updated 2026-04-12) | pages are a JS shell; JSON API `/v1/content/detail/{id}` with header `game-alias: zmd` works | useful |
 | end.canmoe.com | Datamine-style IDs and level tables (CEP planner, AGPL) | yes | not useful (display strings only, no Si) |
 | www.endfieldsimulations.dev | Zero Sanity live site (source is in `reference/`) | yes | not useful (devlog older than the repo; use the repo) |
