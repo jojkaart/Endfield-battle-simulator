@@ -778,7 +778,12 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   Bash tool's limit with nothing tested; `--no-test` only prints the
   command): branches that each pass premerge can still break each other
   (round 5's batch: a tick hold from one, hit-shown bleed ticks from the
-  other).
+  other). A Markdown file where both sides only added lines at one place
+  (parallel agents' rows in scripts/probes/README.md, their sections in a
+  design doc) keeps both, ours first, and is named to read; an agent's
+  `git merge --no-stat main` stopped at conflicts gets the same rules
+  from `npm run merge -- --resolve` (round 84, the
+  round-81-b-compiled-kits report point 3).
 - **What the queue costs, and what it's spent behind** (round 25: every
   agent of round 24 waited 20–66 min per locked job): `node
   scripts/with-lock.ts --history [hours]` reads the lock's history (each
