@@ -23,10 +23,12 @@
 // 3 --search guided`. Its last line `EFSIM-DONE search-census pass`.
 //
 // Usage: node scripts/probes/speed/search-census.ts [--team <name>] [--search guided|loop|both] [--guided <json>]
-//          [--loop <json>] [--workers n] [--ratio-seeds n] [--divergence-seeds n] [--out <file>]
+//          [--loop <json>] [--rules <file>] [--workers n] [--ratio-seeds n] [--divergence-seeds n] [--out <file>]
 //   --team               an examples/ team with a rules list (default si-mimino-rossi-endmin)
+//   --rules              another start list for the team (default its example list)
 //   --search             which search (default both)
-//   --guided             GuidedOptions numbers over the command's defaults (e.g. {"rounds":2})
+//   --guided             GuidedOptions numbers over the command's defaults (e.g. {"rounds":2}); repeatable: a
+//                        search and its census per setting, the divergence census on the first's
 //   --loop               GearLoopOptions over gear-loop's defaults (e.g. {"rounds":1,"guided":{"rounds":2}}); the
 //                        player is gear-loop's default, casual
 //   --workers            worker threads (default: cores less one)
@@ -42,7 +44,7 @@ import { checkRuleRun, pairedGain, playRules, resolveRuleList, type GameData, ty
 import { logFixtureFiles } from "@efsim/logs";
 import { readScenario } from "@efsim/cli";
 import { guidedSearch, type GuidedOptions, type GuidedRoundCensus } from "../../../packages/cli/src/guided.ts";
-import { gearLoop, type GearLoopOptions } from "../../../packages/cli/src/gearloop.ts";
+import { gearLoop, type GearLoopOptions, type GearLoopResult } from "../../../packages/cli/src/gearloop.ts";
 import { gearCandidates } from "../../../packages/cli/src/gear.ts";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
 import { playSettings, seedJobs } from "../../../packages/cli/src/diagnose.ts";
@@ -176,6 +178,21 @@ export function divergence(data: GameData, starts: readonly Omit<TimelineScenari
   return shares;
 }
 
+/**
+ * The gear ascent's last pass per operator and round (RuleGearResult.tables): its loadouts, and those below zero by
+ * more than twice their standard error on the seeds they were scored on: what a staged ascent could have stopped
+ * early (an upper bound: on its first seeds fewer are so).
+ */
+export function gearLines(r: GearLoopResult): string[] {
+  return r.rounds.flatMap((rd) => [
+    `gear-loop round ${rd.round}'s ascent: ${rd.gear.runs} runs; its last pass's loadouts per operator, those below zero by 2 se, and their seeds:`,
+    ...[...rd.gear.tables].map(([op, rows]) => {
+      const out = rows.filter((x) => x.gain + 2 * x.se < 0);
+      return `  ${op}: ${rows.length} loadouts, ${out.length} below (${out.reduce((a, x) => a + x.seeds, 0)} seeds of a start's runs between them)`;
+    }),
+  ]);
+}
+
 const quantile = (xs: readonly number[], q: number) => {
   const s = [...xs].sort((a, b) => a - b);
   return s.length ? (s[Math.min(s.length - 1, Math.floor(q * s.length))] as number) : 0;
@@ -187,11 +204,12 @@ async function main(argv: readonly string[]): Promise<number> {
     options: {
       team: { type: "string", default: "si-mimino-rossi-endmin" },
       search: { type: "string", default: "both" },
-      guided: { type: "string", default: "{}" },
+      guided: { type: "string", multiple: true },
       loop: { type: "string", default: "{}" },
       workers: { type: "string" },
       "ratio-seeds": { type: "string", default: "4" },
       "divergence-seeds": { type: "string", default: "2" },
+      rules: { type: "string" },
       out: { type: "string" },
     },
   });
@@ -199,31 +217,35 @@ async function main(argv: readonly string[]): Promise<number> {
   const team = values.team;
   const scenario = readScenario(join(ROOT, "examples", `${team}.scenario.json`));
   const zero = readScenario(join(ROOT, "examples", `${team}-zero.scenario.json`));
-  const input = readRuleList(join(ROOT, "examples", `${team}.rules.json`));
+  const input = readRuleList(values.rules ?? join(ROOT, "examples", `${team}.rules.json`));
   const also = { scenario: zero as Omit<TimelineScenario, "rotation">, label: `${team}-zero` };
   const workers = values.workers ? { workers: Number(values.workers) } : {};
   const progress = (l: string) => process.stderr.write(`${l}\n`);
   const out: SearchCensus[] = [];
   const say = (ls: readonly string[]) => process.stdout.write(`${ls.join("\n")}\n`);
-  if (values.search === "guided" || values.search === "both") {
-    const g = JSON.parse(values.guided) as GuidedOptions;
-    const c = await withCensus("rules --guided", (rounds) => guidedSearch(data, scenario, input, { ...g, ...workers, also, census: (r) => rounds.push(r), progress: (l) => progress(`  ${l}`) }));
-    out.push(c);
-    say(["", ...kindLines(c), "", ...pruneLines(c).lines]);
-    const d = Number(values["divergence-seeds"]);
-    if (d > 0) {
-      progress(`divergence: ${c.rounds.reduce((a, r) => a + r.candidates.length, 0)} candidates × ${d} seeds × 2 starts, in-process`);
-      const shares = divergence(data, [scenario, zero], c.rounds, d);
-      say(["", `Divergence (${shares.length} candidate runs against the current list's, same seed and start): the share of the fight before the first differing press: mean ${(100 * shares.reduce((a, b) => a + b, 0) / Math.max(1, shares.length)).toFixed(1)}%, median ${(100 * quantile(shares, 0.5)).toFixed(1)}%, p10 ${(100 * quantile(shares, 0.1)).toFixed(1)}%, p90 ${(100 * quantile(shares, 0.9)).toFixed(1)}%; the same whole fight ${shares.filter((x) => x >= 1).length}`]);
+  if (values.search === "guided" || values.search === "both")
+    for (const json of values.guided ?? ["{}"]) {
+      const g = JSON.parse(json) as GuidedOptions;
+      const c = await withCensus(`rules --guided ${json}`, (rounds) => guidedSearch(data, scenario, input, { ...g, ...workers, also, census: (r) => rounds.push(r), progress: (l) => progress(`  ${l}`) }));
+      out.push(c);
+      say(["", ...kindLines(c), "", ...pruneLines(c).lines]);
+      const d = Number(values["divergence-seeds"]);
+      if (d > 0 && json === (values.guided ?? ["{}"])[0]) {
+        progress(`divergence: ${c.rounds.reduce((a, r) => a + r.candidates.length, 0)} candidates × ${d} seeds × 2 starts, in-process`);
+        const shares = divergence(data, [scenario, zero], c.rounds, d);
+        say(["", `Divergence (${shares.length} candidate runs against the current list's, same seed and start): the share of the fight before the first differing press: mean ${(100 * shares.reduce((a, b) => a + b, 0) / Math.max(1, shares.length)).toFixed(1)}%, median ${(100 * quantile(shares, 0.5)).toFixed(1)}%, p10 ${(100 * quantile(shares, 0.1)).toFixed(1)}%, p90 ${(100 * quantile(shares, 0.9)).toFixed(1)}%; the same whole fight ${shares.filter((x) => x >= 1).length}`]);
+      }
     }
-  }
   if (values.search === "loop" || values.search === "both") {
     const l = JSON.parse(values.loop) as GearLoopOptions;
     const candidates = gearCandidates(data, scenario, { files: logFixtureFiles(ROOT) });
     const player = readPlayer("casual");
-    const c = await withCensus("gear-loop", (rounds) => gearLoop(data, scenario, input, candidates, { ...(player ? { player } : {}), ...l, ...workers, also, guided: { ...l.guided, census: (r: GuidedRoundCensus) => rounds.push(r) }, progress: (x) => progress(`  ${x}`) }));
+    let result: GearLoopResult | undefined;
+    const c = await withCensus("gear-loop", async (rounds) => {
+      result = await gearLoop(data, scenario, input, candidates, { ...(player ? { player } : {}), ...l, ...workers, also, guided: { ...l.guided, census: (r: GuidedRoundCensus) => rounds.push(r) }, progress: (x) => progress(`  ${x}`) });
+    });
     out.push(c);
-    say(["", ...kindLines(c), "", ...pruneLines(c).lines]);
+    say(["", ...kindLines(c), "", ...pruneLines(c).lines, "", ...gearLines(result as GearLoopResult)]);
   }
   const rs = Number(values["ratio-seeds"]);
   if (rs > 0) {
