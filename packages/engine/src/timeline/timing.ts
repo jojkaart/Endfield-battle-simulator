@@ -524,6 +524,51 @@ export function earliestStart(ctx: TimelineContext, state: TimelineState, action
 }
 
 /**
+ * Whether earliestStart's frame is at or before `limit` (false on its error), without finding a frame past it (round 78:
+ * the log replay's replayedSkill asks this of every basic attack and chain step it tries, and earliestStart's search
+ * for the frame, advancing to a cooldown's or an action's end, was 42% of c77c's replay). It mirrors earliestStart step
+ * by step, with two shortcuts: startFrom stops at the first gate past the limit, and the current action is followed only
+ * up to the limit. The second reads the frames where the action is still the same as a prefix, as earliestStart's
+ * bisection does (an action once over, replaced or moved on by a jump doesn't come back); where it can't tell
+ * earliestStart's horizon (a gate past the limit or an error, the action ending before the limit) it asks earliestStart.
+ */
+export function startsBy(ctx: TimelineContext, state: TimelineState, action: RotationAction, limit: number): boolean {
+  // Every start is at or after the state's frame.
+  if (limit < state.frame) return false;
+  if (action.at !== undefined && action.at > state.frame && action.at <= ctx.scenario.durationFrames) return startsBy(ctx, advance(ctx, state, action.at), action, limit);
+  const r = startFrom(ctx, state, action, limit);
+  const by = "frame" in r && r.frame <= limit;
+  const cur = state.acting[action.operator];
+  const ends =
+    ctx.kits.get(action.operator)?.triggers.some((t) => allActions(t.do).some((a) => a.kind === "endAction" || a.kind === "cast")) ||
+    state.scheduled.some((x) => x.kind === "jump" && x.operator === action.operator) ||
+    (ctx.scenario.options.dodge !== undefined && state.scheduled.some((x) => x.kind === "enemyAction" && x.act === "attack"));
+  if (!cur || cur.auto || ("frame" in r && r.frame <= state.frame) || !ends) return by;
+  const actionEnd = actionFrame(cur, timingOf(ctx, cur.skill).durationFrames);
+  const duration = ctx.scenario.durationFrames;
+  // earliestStart's horizon where r is its own (at or before the limit, or the same error), capped at the limit: past
+  // it, the action still the same means a start past the limit.
+  let until: number;
+  if (by || "error" in r) until = Math.min(limit, duration, "frame" in r ? r.frame : actionEnd);
+  // A gate past the limit: earliestStart's horizon is its frame (past the limit) or, on an error past it, the action's end.
+  else if (actionEnd >= Math.min(limit, duration)) until = Math.min(limit, duration);
+  else {
+    const full = earliestStart(ctx, state, action);
+    return "frame" in full && full.frame <= limit;
+  }
+  const same = (x: TimelineState) => x.acting[action.operator]?.frame === cur.frame && x.acting[action.operator]?.skill === cur.skill && (x.acting[action.operator]?.skips?.length ?? 0) === (cur.skips?.length ?? 0);
+  if (until <= state.frame || same(advance(ctx, state, until))) return by;
+  let lo = state.frame;
+  let hi = until;
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (same(advance(ctx, state, mid))) lo = mid;
+    else hi = mid;
+  }
+  return startsBy(ctx, advance(ctx, state, hi), action, limit);
+}
+
+/**
  * The frame an action's gates allow from the state on (a later one or an error never comes sooner), without judging
  * whether its current action may end sooner (earliestStart). `limit`: past it, any later frame will do (gatesFrom's).
  */
