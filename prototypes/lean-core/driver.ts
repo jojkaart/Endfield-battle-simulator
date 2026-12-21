@@ -43,7 +43,6 @@ export function createDriver(core: Core, model: Model, given: RuleList, labels: 
   };
   const controlled = model.i["controlled"]?.[0] as number;
   const skOp = model.i["skOp"] as Int32Array;
-  const skFinalStrike = model.i["skFinalStrike"] as Int32Array;
   const skSpec = model.i["skSpec"] as Int32Array;
   const heads: number[] = [];
   const finishers: number[] = [];

@@ -357,7 +357,7 @@ export function compileContext(ctx: TimelineContext): Model {
       t.num("skGain", ownGain + finisherSp);
       t.int("skGainNatural", atb.natural);
       t.int("skGainSource", atb.source);
-      t.int("skFinalStrike", s.kind === "basic" && x.specification === 1 && skillSpGain(ctx, b.operator, s.skillId) > 0 ? 1 : 0);
+
       t.int("skEnergy0", t.len("teFrame"));
       for (const p of s.teamEnergy ?? []) t.int("teFrame", p.frame), t.num("teRatio", p.ratio), t.int("teDetached", p.detached ? 1 : 0);
       t.int("skEnergy1", s.teamEnergy === undefined || s.beside ? -1 : t.len("teFrame"));

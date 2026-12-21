@@ -4,7 +4,11 @@
 //   match    the engine's rule run gives the press schedule; both cores play it; every landing and the end state compared
 //              (--generated: the core with codegen.ts's JavaScript in place of the tables' walk)
 //   source   the JavaScript codegen.ts makes for the team
+//   wasm <lean_core.wasm> <file>  the Rust kernel in Node: an exported file checked and timed
+//   export <file>  the compiled tables, the press schedules and this core's landings, for rust/ (its main.rs header)
 //   rules    both cores play the rule list themselves: the presses, their frames, the landings and the report's numbers
+//   gear     match again with every weapon and gear set the compiler supports on each operator who can wear it, and with
+//            every operator controlled: builds the prototype wasn't written against
 //   fork     a snapshot's size and cost, and a search's branches (a state, 4 continuations of 60 frames each) on both cores
 //   census   the kit features the compiler lacks, over every operator's and equipment kit
 //   compile  the compiler alone: milliseconds per team, the tables' size
@@ -17,6 +21,7 @@
 //   --team     a scenario without .scenario.json, its rules beside it (default examples/variants/si-mimino-rossi-akekuri)
 //   --cores    lean cores of the team made and warmed first (default 1): what V8 loses when a process holds several
 //   --warm     seconds each side runs before it is measured (default 4); --repeat: passes over the seeds measured
+import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -31,7 +36,7 @@ import { createDriver, type LeanDriver, type LeanRun } from "./driver.ts";
 import { kitGaps, timingGaps } from "./features.ts";
 import { applyNow } from "../../packages/engine/src/timeline/drivers.ts";
 import { compare, engineReplay, leanReplay, pressesOf, type Presses } from "./match.ts";
-import type { Model } from "./model.ts";
+import { modelText, type Model } from "./model.ts";
 
 export const TEAM = "examples/variants/si-mimino-rossi-akekuri";
 
@@ -78,6 +83,57 @@ function match(f: Fight, seeds: number, generated: boolean): boolean {
   }
   say(`${ok ? "match" : "DIFFERS"}: ${landings} landings over ${seeds} seeds`);
   return ok;
+}
+
+/** The team's fight in other builds: one wearer's weapon or set changed, or another operator controlled. */
+function gear(f: Fight): boolean {
+  const { data } = f;
+  const cases: { readonly name: string; readonly scenario: TimelineScenario }[] = [];
+  f.scenario.team.forEach((b, i) => {
+    const op = data.operators[b.operator] as NonNullable<(typeof data.operators)[string]>;
+    const wearing = (change: Partial<typeof b>) => ({ ...f.scenario, team: f.scenario.team.map((x, j) => (j === i ? { ...x, ...change } : x)) });
+    cases.push({ name: `${op.name} controlled`, scenario: { ...f.scenario, controlled: b.operator } });
+    for (const w of Object.values(data.weapons)) {
+      const kit = data.kits.equipment[w.id];
+      if (w.weaponType !== op.weaponType || !kit || w.id === b.weapon?.id || kitGaps(kit).length || !b.weapon) continue;
+      cases.push({ name: `${op.name} with ${w.name}`, scenario: wearing({ weapon: { ...b.weapon, id: w.id, skillLevels: w.skills.map((_, k) => b.weapon?.skillLevels[k] ?? 1) } }) });
+    }
+    for (const s of Object.values(data.gearSets)) {
+      const kit = data.kits.equipment[s.id];
+      if (!kit || kitGaps(kit).length) continue;
+      const pieces = Object.values(data.gear).filter((g) => g.setId === s.id);
+      const worn = b.gear.map((g, k) => pieces.find((p) => p.part === data.gear[g.id]?.part && k < 3)?.id ?? g.id);
+      cases.push({ name: `${op.name} in ${s.name}`, scenario: wearing({ gear: b.gear.map((g, k) => ({ ...g, id: worn[k] as string })) }) });
+    }
+  });
+  let matched = 0;
+  const refused: string[] = [];
+  let landings = 0;
+  for (const { name, scenario: s } of cases) {
+    const scenario = seeded(s, 1001);
+    try {
+      const { model, ctx } = compileFight(data, scenario);
+      const core = createCore(model);
+      // The list is written for Si: another operator controlled presses only its own attacks and the buttons still there.
+      const run = playRules(data, scenario, f.list, { seed: 1001 });
+      const st = engineReplay(createContext(data, { ...scenario, rotation: [] }), run.rotation);
+      leanReplay(core, 1001, pressesOf(model, run.rotation), scenario.durationFrames, attacksOf(ctx, 1001));
+      const r = compare(st, core);
+      const lean = leanDriver(f, core, model, ctx).play(1001, attacksOf(ctx, 1001));
+      const problems = [...r.problems, ...ruleDifferences(f, run, lean, model)];
+      landings += r.landings;
+      if (problems.length === 0) matched++;
+      else {
+        say(`${name}: DIFFERS`);
+        for (const p of problems.slice(0, 4)) say(`  ${p}`);
+      }
+    } catch (e) {
+      refused.push(`${name}: ${(e as Error).message.split("\n").slice(0, 3).join(" ")}`);
+    }
+  }
+  say(`${matched} of ${cases.length} builds match (${landings} landings, press schedule and rules); ${refused.length} refused`);
+  for (const r of refused) say(`  ${r}`);
+  return matched + refused.length === cases.length;
 }
 
 /** What differs between the engine's rule run and the lean driver's, in words. */
@@ -277,15 +333,52 @@ function bench(f: Fight, sides: readonly string[], seeds: number, warm: number, 
   }
 }
 
-function main(argv: readonly string[]): number {
+function exportFights(f: Fight, seeds: number, file: string): void {
+  const { model, ctx } = compileFight(f.data, f.scenario);
+  const core = createCore(model);
+  const lines = ["fights"];
+  for (let seed = 1001; seed < 1001 + seeds; seed++) {
+    const presses = pressesOf(model, playRules(f.data, seeded(f.scenario, seed), f.list, { seed }).rotation);
+    const a = attacksOf(ctx, seed);
+    leanReplay(core, seed, presses, f.scenario.durationFrames, a);
+    const { log } = core;
+    lines.push(`seed ${seed}`, `attacks ${a.attacks.join(" ")}`, `charges ${a.charges.join(" ")}`, `presses ${[...presses.frame].map((x, i) => `${x} ${presses.skill[i]}`).join(" ")}`);
+    lines.push(`landings ${Array.from({ length: core.hits() }, (_, i) => `${log.frame[i]} ${log.hit[i]} ${log.op[i]} ${log.cast[i]} ${log.crit[i]} ${log.exact[i]}`).join(" ")}`);
+  }
+  writeFileSync(file, modelText(model) + lines.join("\n") + "\n");
+  say(`${file}: the tables and ${seeds} fights`);
+}
+
+async function wasm(module: string, file: string, passes: number): Promise<void> {
+  const { instance } = await WebAssembly.instantiate(readFileSync(module), {});
+  const x = instance.exports as unknown as { memory: { buffer: ArrayBuffer }; buffer(n: number): number; load(at: number, n: number): number; play(passes: number): number };
+  const text = readFileSync(file);
+  const at = x.buffer(text.length);
+  new Uint8Array(x.memory.buffer).set(text, at);
+  const landings = x.load(at, text.length);
+  say(`wasm: ${landings} landings, every one the TypeScript core's to the bit`);
+  x.play(passes);
+  const times = Array.from({ length: 5 }, () => {
+    const c = process.cpuUsage();
+    x.play(passes);
+    const d = process.cpuUsage(c);
+    return (d.user + d.system) / (landings * passes);
+  }).sort((a, b) => a - b);
+  say(`wasm-presses: ${(times[2] as number).toFixed(3)} µs CPU a landing (${(times[0] as number).toFixed(3)}–${(times[4] as number).toFixed(3)}, five times ${landings * passes} landings)`);
+}
+
+async function main(argv: readonly string[]): Promise<number> {
   const { values, positionals } = parseArgs({ args: [...argv], allowPositionals: true, options: { seeds: { type: "string", default: "4" }, seconds: { type: "string", default: "300" }, team: { type: "string", default: TEAM }, warm: { type: "string", default: "4" }, repeat: { type: "string", default: "2" }, generated: { type: "boolean", default: false }, cores: { type: "string", default: "1" } } });
   const [what, ...rest] = positionals;
   const seeds = Number(values.seeds);
   if (what === "census") return census(loadGameData()), 0;
+  if (what === "wasm") return await wasm(rest[0] as string, rest[1] as string, 100 * Number(values.repeat)), 0;
   const f = readFight(values.team, Number(values.seconds));
   switch (what) {
     case "match":
       return match(f, seeds, values.generated) ? 0 : 1;
+    case "export":
+      return exportFights(f, seeds, rest[0] ?? "scratch/lean-core.txt"), 0;
     case "source":
       return say(generatedSource(compileFight(f.data, f.scenario).model)), 0;
     case "rules":
@@ -294,6 +387,8 @@ function main(argv: readonly string[]): number {
       return compileBench(f, Math.max(5, Number(values.repeat))), 0;
     case "bench":
       return bench(f, rest.length ? rest : ["engine-presses", "lean-presses", "engine-rules", "lean-rules"], seeds, Number(values.warm), Number(values.repeat), Number(values.cores)), 0;
+    case "gear":
+      return gear(f) ? 0 : 1;
     case "fork":
       return fork(f, Number(values.repeat)), 0;
     default:
@@ -302,4 +397,4 @@ function main(argv: readonly string[]): number {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main(process.argv.slice(2));
