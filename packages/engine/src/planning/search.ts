@@ -946,7 +946,16 @@ function search(data: GameData, given: Omit<TimelineScenario, "rotation">, optio
                 legal = false;
                 break;
               }
-              si = apply(ci, si, step);
+              // A choice judged without `at` can turn out unable to start at its own frame near the fight's end (the
+              // state then reads the current skill's hits, as earliestStart's `at` does): dropped too, never a crash
+              // (round 85: a branch a few seconds long meets its end at every decision).
+              try {
+                si = apply(ci, si, step);
+              } catch (e) {
+                if (!(e instanceof EngineError)) throw e;
+                legal = false;
+                break;
+              }
             }
             if (!legal) break;
             states.push(si);

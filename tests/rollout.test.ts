@@ -86,6 +86,19 @@ describe("rule proposals", () => {
     expect(best?.support).toBe(24);
   });
 
+  it("makes a sequence of a rule whose hold gains unless another button was just pressed", () => {
+    const list2: RuleList = { opener: [], rules: [...rules.rules, { when: { combo: "C" }, do: { operator: "C", cast: "combo" } }] };
+    const first = { operator: "C", cast: "combo", shows: "sequence 2" } as const;
+    const samples: DeviationSample[] = Array.from({ length: 48 }, (_, i) => ({ ...at(i), cues: [false, false], recent: i % 4 === 0 ? [first] : [], rule: 0, hold: 5, gain: (i % 4 === 0 ? -0.03 : 0.01) + wobble(i) }));
+    const [best] = proposeRules(data, list2, pool, samples);
+    expect(best?.kind).toBe("sequence");
+    expect(best?.list.rules).toEqual([
+      rules.rules[1],
+      { when: { all: [{ combo: "C" }, { ultimate: "A" }] }, do: [first, { operator: "A", cast: "ultimate" }] },
+      list2.rules[2],
+    ]);
+  });
+
   it("turns a press that gains under a cue into a rule before the one it went before, and says nothing of a losing one", () => {
     const press = { operator: "C", cast: "battle" } as const;
     const samples: DeviationSample[] = Array.from({ length: 48 }, (_, i) => ({ ...at(i), rule: 1, press, gain: (i % 3 === 0 ? 0.02 : -0.02) + wobble(i) }));

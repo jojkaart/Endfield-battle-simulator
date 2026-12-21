@@ -24,6 +24,8 @@ export interface Decision {
   readonly fork: PolicyFork;
   /** The battle, combo and ultimate buttons that could start there (each with the skill it showed where the button changes). */
   readonly startable: readonly PolicyStep[];
+  /** The battle, combo and ultimate buttons pressed in the last RECENT_SECONDS (each as `startable`'s), the newest first. */
+  readonly recent: readonly PolicyStep[];
   /** For each cue asked for (TraceOptions.cues), whether it held there. */
   readonly cues: readonly boolean[];
   /** What the state held that no cue reads whole: how long each buff and cooldown still runs (hiddenFeatures). */
@@ -43,6 +45,27 @@ export interface TracedRun {
   readonly decisions: readonly Decision[];
   /** Damage landed up to and with a frame. */
   readonly damageAt: (frame: number) => number;
+}
+
+/** How long a press counts as just made (Decision.recent): what a rule's sequence ("combo A, then ultimate B") can follow. */
+export const RECENT_SECONDS = 5;
+
+/** The team's battle, combo and ultimate presses of the last RECENT_SECONDS, the newest first, each once (`shows` where the operator's button shows more than one skill). */
+export function recentSteps(ctx: TimelineContext, st: TimelineState): PolicyStep[] {
+  const out = new Map<string, PolicyStep>();
+  for (let i = st.casts.length - 1; i >= 0; i--) {
+    const c = st.casts[i] as TimelineState["casts"][number];
+    if (st.frame - c.frame > RECENT_SECONDS * FPS) break;
+    if (c.teammate) continue;
+    for (const cast of ["battle", "combo", "ultimate"] as const) {
+      const shown = buttonSkills(ctx, c.operator, cast);
+      const skill = shown.find((k) => k.skillId === c.skill);
+      if (!skill) continue;
+      const key = `${c.operator}:${c.skill}`;
+      if (!out.has(key)) out.set(key, { operator: c.operator, cast, ...(shown.length > 1 ? { shows: skill.label ?? skill.skillId } : {}) });
+    }
+  }
+  return [...out.values()];
 }
 
 /** The team's buttons that can start now, as steps a rule could press (`shows` where the operator's button shows more than one skill). */
@@ -126,8 +149,8 @@ export function traceList(data: GameData, scenario: Omit<TimelineScenario, "rota
         // Nothing is a decision before the opener is over or while a rule's sequence is playing.
         if (fork.openerEnd < 0 || fork.queue.length > 0) return;
         let made: Omit<Decision, "rule" | "frame" | "fork"> | null = null;
-        const look = () => (made ??= { startable: startableSteps(v.ctx, v.st), cues: cues.map(v.cueHolds), hidden: hiddenFeatures(v.ctx, v.st) });
-        const later = { frame: v.frame, fork, get startable() { return look().startable; }, get cues() { return look().cues; }, get hidden() { return look().hidden; } };
+        const look = () => (made ??= { startable: startableSteps(v.ctx, v.st), recent: recentSteps(v.ctx, v.st), cues: cues.map(v.cueHolds), hidden: hiddenFeatures(v.ctx, v.st) });
+        const later = { frame: v.frame, fork, get startable() { return look().startable; }, get recent() { return look().recent; }, get cues() { return look().cues; }, get hidden() { return look().hidden; } };
         at = later;
       },
       press: (_a, frame, _step, rule, p) => {
@@ -179,7 +202,7 @@ export interface Deviation {
  */
 export function treeBranch(data: GameData, scenario: Omit<TimelineScenario, "rotation">, run: PolicyRun, frame: number, seconds: number, options: SearchOptions = {}): readonly RotationAction[] {
   const prefix = run.rotation.filter((a) => (a.at as number) < frame);
-  const r = searchRotation(data, { ...scenario, durationFrames: frame + Math.round(seconds * FPS) }, { beamWidth: 6, seeds: 1, runs: 0, ...options }, { prefix, fromFrame: frame, hitsFrom: frame });
+  const r = searchRotation(data, { ...scenario, durationFrames: frame + Math.round(seconds * FPS) }, { beamWidth: 6, seeds: 1, runs: 0, maxExpansions: 1500, ...options }, { prefix, fromFrame: frame, hitsFrom: frame });
   return r.rotation.slice(prefix.length);
 }
 
