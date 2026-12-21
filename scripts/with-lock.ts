@@ -29,8 +29,10 @@
 //                        packages linked, its own commit's game data), its cwd that copy, removed after the run (a
 //                        signal included); `--at worktree`: the tree as it is now, uncommitted changes included (a
 //                        snapshot commit); `--at HEAD` with a dirty tree says what it leaves out. Relative paths in the
-//                        command are the copy's: an output file or an EFSIM_TEST_TIMES / EFSIM_REPLAY_LOG file that
-//                        must outlive it takes an absolute path. The command's own files are checked at queue time
+//                        command are the copy's, and what it writes there under scratch/, or at a path it names, comes
+//                        back to this checkout after the run (scripts/copy-outputs.ts bringBack; round 84): to the same
+//                        path, or under scratch/from-copy/ where that would overwrite a tracked file or one that isn't
+//                        what was copied in; the lines say where. The command's own files are checked at queue time
 //                        (round 60, the round-59-rule-driver report point 2 and the round-59-cooldowns report point 5):
 //                        a git-ignored one (a scratch/ script or input) is copied into the copy now, as at-commit
 //                        --run does; one the copy's commit hasn't (a probe not committed yet) is refused, nothing
@@ -106,6 +108,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { pinCopy, removeAtCommit, type PinnedCopy } from "./at-commit.ts";
+import { bringBack, bringBackLines, copyState } from "./copy-outputs.ts";
 import { jobLabel, LOCK_KINDS, singleLane, type LockKind, type Past } from "./lockqueue.ts";
 import { historyStatus, liveTickets, lockHistory, queueDir, queueEstimate, queueStatus, runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
@@ -447,6 +450,8 @@ async function main(argv: string[]): Promise<number> {
   if (warning) process.stderr.write(warning + "\n");
   // The code: a copy made now (--at), or the tree when the turn comes (said when a wait is expected).
   let copy: PinnedCopy | undefined;
+  /** The command's files moved from the copy back to this checkout (once: before the done line, or at a signal's exit). */
+  let outputsBack = () => {};
   if (at !== undefined) {
     copy = pinCopy(at, patches, "lock", 0, undefined, sets);
     for (const l of copy.lines) process.stderr.write(`with-lock: ${l}\n`);
@@ -462,10 +467,18 @@ async function main(argv: string[]): Promise<number> {
     for (const l of files.warn) process.stderr.write(`with-lock: warning: ${l}\n`);
     copyIntoCopy(files.copy, dir);
     if (files.copy.length) process.stderr.write(`with-lock: copied into the copy now (git-ignored, so in no commit): ${files.copy.join(", ")}\n`);
-    process.stderr.write(`with-lock: the command runs there (its cwd) when its turn comes: keep editing meanwhile; relative paths in it are the copy's${keep ? `; kept after (node scripts/at-commit.ts --remove ${dir})` : ", removed after"}\n`);
+    process.stderr.write(`with-lock: the command runs there (its cwd) when its turn comes: keep editing meanwhile; relative paths in it are the copy's${keep ? `; kept after (node scripts/at-commit.ts --remove ${dir})` : ", removed after; what it writes under scratch/ comes back here"}\n`);
+    if (!keep) {
+      const state = copyState(argv, dir, ROOT);
+      outputsBack = () => {
+        outputsBack = () => {};
+        for (const l of bringBackLines(bringBack(state, dir, ROOT))) process.stderr.write(`with-lock: ${l}\n`);
+      };
+    }
     // Removed when the job ends, a signal included (runLockedAsync exits on one).
     if (!keep) process.on("exit", () => {
       try {
+        outputsBack();
         removeAtCommit(dir);
       } catch (e) {
         process.stderr.write(`with-lock: ${e instanceof Error ? e.message : String(e)}\n`);
@@ -478,6 +491,7 @@ async function main(argv: string[]): Promise<number> {
   const start = performance.now();
   const before = load();
   const status = await runLockedAsync(argv, { kind: lockKind, who: `with-lock ${name}`, cwd: copy?.dir ?? process.cwd(), env: youngGenerationEnv(process.env), exclusive, done: name, doneTo: "stderr", ...(workers !== undefined && (lockKind === "single" || lockKind === "short") ? { workers } : {}), ...(expected !== undefined ? { expected, declared: expect !== undefined } : {}) });
+  outputsBack();
   process.stderr.write(`with-lock: ${argv.join(" ")}: exit ${status} after ${((performance.now() - start) / 1000).toFixed(0)} s (load ${before} → ${load()})\n`);
   process.stderr.write(`EFSIM-DONE ${name} exit ${status}\n`);
   return status;

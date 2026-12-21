@@ -306,8 +306,13 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   the command there, its cwd, removing the copy after; `--at worktree`
   is the tree as it is now (a snapshot commit), and `--at HEAD` on a
   dirty tree says what it leaves out. Relative paths in the command are
-  the copy's: an output or `EFSIM_TEST_TIMES` file that must outlive it
-  is absolute. A plain with-lock command says at queue time, when a wait
+  the copy's; what it writes under scratch/, or at a path it names, moves
+  back to the checkout after the run, to the same path or, where that
+  would overwrite a tracked file or one that isn't what was copied in,
+  under scratch/from-copy/ (scripts/copy-outputs.ts; round 84, the
+  round-81-c-search-speed report point 4 and the round-74-d-si-rossi
+  report point 3: a census's `--out scratch/census-1.json` went with the
+  copy). A plain with-lock command says at queue time, when a wait
   is expected, that it reads the tree when its turn comes. `npm run
   bench -- --lock --at <A> "<cmd>" --at <B> "<cmd>"` is a paired A/B of
   two commits' code in one exclusive ticket (its copies made before it
