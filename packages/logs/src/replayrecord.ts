@@ -4,7 +4,7 @@
 // views were one 800-line closure, so a view's new field locked out every rule change in buffreplay.ts): a view's new
 // output is an edit here, not in the replay's run.
 
-import { activeAt, everyTarget, reaches, type EventSource, type TimelineState } from "@efsim/engine";
+import { activeAt, everyTarget, reaches, type ActiveBuff, type EventSource, type TimelineState } from "@efsim/engine";
 
 /**
  * How sure the replay is of when its buffs start and end. A start is a
@@ -288,15 +288,18 @@ export interface ReplayRecorder {
 
 type Open = { key: string; owner: string; id: string; start: number; expiresAt: number };
 type OpenKit = { key: string; start: number; expiresAt: number; replaces?: number };
+/** A buff's identity at a sample without its `|n`, and with `|0`. */
+type Ident = { readonly base: string; readonly first: string } | null;
+type KitIdent = { readonly base: string; readonly first: string; readonly key: string } | null;
 
 export function replayRecorder(o: RecorderInput): ReplayRecorder {
   const instances = new Map<string, Instance[]>();
   const kitInstances = new Map<string, KitInstance[]>();
   const staggerWindows: Instance[] = [];
   // The instances seen at the last sample, by identity (kit buff, owner, start, recipients, and which of several at one start).
-  const open = new Map<string, Open>();
+  let open = new Map<string, Open>();
   const close = (key: string, start: number, end: number, expired: boolean) => instances.set(key, [...(instances.get(key) ?? []), { start, end, expired }]);
-  const openKit = new Map<string, OpenKit>();
+  let openKit = new Map<string, OpenKit>();
   const closeKit = (rec: OpenKit, end: number, expired: boolean) =>
     kitInstances.set(rec.key, [...(kitInstances.get(rec.key) ?? []), { start: rec.start, end, expired, ...(rec.replaces !== undefined ? { replaces: rec.replaces } : {}) }]);
   let staggerOpen: { start: number; until: number } | null = null;
@@ -319,34 +322,87 @@ export function replayRecorder(o: RecorderInput): ReplayRecorder {
   let tracedNow = new Map<string, number>();
   let statusesNow = new Map<string, TracedStatus>();
   const stops = new Map<string, { readonly first: number; stop: AppliedStop }[]>();
+  // A buff's identity strings per teammate (null: it doesn't reach them), kept per buff object (round 78: building them
+  // at every sample was most of `sample`'s time). Nothing invalidates them: an ActiveBuff is never changed in place (a
+  // changed buff is a new object), and the strings read only its owner, id, start, recipients and reach.
+  const recipientsOf = (b: ActiveBuff) => b.recipients?.join(",") ?? "";
+  const kitIdentCache = new WeakMap<ActiveBuff, readonly KitIdent[]>();
+  const kitIdents = (b: ActiveBuff): readonly KitIdent[] => {
+    let x = kitIdentCache.get(b);
+    if (!x) {
+      x = o.team.map((op) => {
+        if (!reaches(b, op)) return null;
+        const base = `${b.owner}:${b.id}|${op}#${b.appliedAt}|${recipientsOf(b)}`;
+        return { base, first: `${base}|0`, key: `${b.owner}:${b.id}|${op}` };
+      });
+      kitIdentCache.set(b, x);
+    }
+    return x;
+  };
+  // The same for each decided kit buff (RecorderInput.kitIds), its game buff first; and its keys per teammate.
+  const gameKeys = o.kitIds.map(({ g }) => o.team.map((op) => `${g}|${op}`));
+  const gameIdents = o.kitIds.map(({ g, owner, id }) => {
+    const cache = new WeakMap<ActiveBuff, readonly Ident[]>();
+    return (b: ActiveBuff): readonly Ident[] => {
+      let x = cache.get(b);
+      if (!x) {
+        x = o.team.map((op) => {
+          if (!reaches(b, op)) return null;
+          const base = `${g}|${op}#${owner}|${id}|${b.appliedAt}|${recipientsOf(b)}`;
+          return { base, first: `${base}|0` };
+        });
+        cache.set(b, x);
+      }
+      return x;
+    };
+  });
   return {
     sample(st, frame) {
       const seen = new Map<string, Open>();
-      for (const { g, owner, id } of o.kitIds) {
-        const live = st.buffs.filter((b) => b.id === id && b.owner === owner && b.cast === undefined && activeAt(b, frame));
-        for (const op of o.team) {
-          const counted = new Map<string, number>();
-          for (const b of live) {
-            if (!reaches(b, op)) continue;
-            const base = `${g}|${op}#${owner}|${id}|${b.appliedAt}|${b.recipients?.join(",") ?? ""}`;
-            const n = counted.get(base) ?? 0;
-            counted.set(base, n + 1);
-            seen.set(`${base}|${n}`, { key: `${g}|${op}`, owner, id, start: b.appliedAt, expiresAt: b.expiresAt });
-          }
-        }
-      }
-      // Every kit buff (KitBuff.gameBuff or not), by identity as above.
-      const seenKit = new Map<string, OpenKit>();
+      // The live buffs (no cast's, active at the frame) by owner and id, in the state's order: one pass per sample,
+      // not a filter of every buff per kit id (round 78: 9.5% of c77c's replay).
+      const liveBy = new Map<string, Map<string, ActiveBuff[]>>();
       for (const b of st.buffs) {
         if (b.cast !== undefined || !activeAt(b, frame)) continue;
-        for (const op of o.team) {
-          if (!reaches(b, op)) continue;
-          const base = `${b.owner}:${b.id}|${op}#${b.appliedAt}|${b.recipients?.join(",") ?? ""}`;
-          let n = 0;
-          while (seenKit.has(`${base}|${n}`)) n++;
-          const k = `${base}|${n}`;
-          const was = openKit.get(k)?.replaces;
-          seenKit.set(k, { key: `${b.owner}:${b.id}|${op}`, start: b.appliedAt, expiresAt: b.expiresAt, ...(was !== undefined ? { replaces: was } : {}) });
+        let byId = liveBy.get(b.owner);
+        if (!byId) liveBy.set(b.owner, (byId = new Map()));
+        const list = byId.get(b.id);
+        if (list) list.push(b);
+        else byId.set(b.id, [b]);
+      }
+      // An identity's `|n` (which of several at one start): the count of the same base before it in this sample.
+      const counted = new Map<string, number>();
+      o.kitIds.forEach(({ owner, id }, i) => {
+        const live = liveBy.get(owner)?.get(id);
+        if (!live) return;
+        counted.clear();
+        for (let t = 0; t < o.team.length; t++) {
+          const key = gameKeys[i]?.[t] as string;
+          for (const b of live) {
+            const ident = (gameIdents[i] as (b: ActiveBuff) => readonly Ident[])(b)[t];
+            if (ident == null) continue;
+            const n = counted.get(ident.base) ?? 0;
+            counted.set(ident.base, n + 1);
+            seen.set(n === 0 ? ident.first : `${ident.base}|${n}`, { key, owner, id, start: b.appliedAt, expiresAt: b.expiresAt });
+          }
+        }
+      });
+      // Every kit buff (KitBuff.gameBuff or not), by identity as above.
+      const seenKit = new Map<string, OpenKit>();
+      counted.clear();
+      for (const b of st.buffs) {
+        if (b.cast !== undefined || !activeAt(b, frame)) continue;
+        const idents = kitIdents(b);
+        for (const ident of idents) {
+          if (ident === null) continue;
+          const n = counted.get(ident.base) ?? 0;
+          counted.set(ident.base, n + 1);
+          const k = n === 0 ? ident.first : `${ident.base}|${n}`;
+          const prev = openKit.get(k);
+          // The same instance as at the last sample, unchanged: its record (a record a later sample marks `replaces`
+          // is only ever a new one).
+          if (prev && prev.expiresAt === b.expiresAt) seenKit.set(k, prev);
+          else seenKit.set(k, prev?.replaces !== undefined ? { key: ident.key, start: b.appliedAt, expiresAt: b.expiresAt, replaces: prev.replaces } : { key: ident.key, start: b.appliedAt, expiresAt: b.expiresAt });
         }
       }
       for (const [k, rec] of openKit) {
@@ -360,8 +416,7 @@ export function replayRecorder(o: RecorderInput): ReplayRecorder {
         }
         closeKit(rec, expired ? rec.expiresAt : frame, expired);
       }
-      openKit.clear();
-      for (const [k, v] of seenKit) openKit.set(k, v);
+      openKit = seenKit;
       // The Stagger window (TimelineState.stagger: until when the enemy is Staggered).
       // One window while it lasts: a time stop or freeze moving its end keeps it (its new end); it closes where it ran
       // out or was ended (a refill, the log's calm hit), and a Stagger after that is a new one.
@@ -384,8 +439,7 @@ export function replayRecorder(o: RecorderInput): ReplayRecorder {
         const replacement = [...seen.values()].filter((x) => x.key === rec.key && x.owner === rec.owner && x.id === rec.id && x.start > rec.start && x.start <= frame).map((x) => x.start);
         close(rec.key, rec.start, expired ? rec.expiresAt : replacement.length ? Math.max(...replacement) : frame, expired);
       }
-      open.clear();
-      for (const [k, v] of seen) open.set(k, v);
+      open = seen;
     },
     step(st, words, cause) {
       // Per start, caster, priority and kind; a cast may start two there (Purrchena's shielded combo: its frame-0
