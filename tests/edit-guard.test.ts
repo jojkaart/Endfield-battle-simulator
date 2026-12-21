@@ -393,6 +393,16 @@ describe("scripts/bash-guard.ts", () => {
     expect(zmdlogsView("npm run -s efsim -- zmdlogs decisions --all --kind COOLDOWN > scratch/x.log")).toEqual({ sub: "decisions", args: ["--all", "--kind", "COOLDOWN"], env: {} });
     expect(zmdlogsView("EFSIM_NO_TEST_LOCK=1 efsim zmdlogs replay 6339")).toEqual({ sub: "replay", args: ["6339"], env: { EFSIM_NO_TEST_LOCK: "1" } });
     expect(zmdlogsView("node scripts/bash-guard.ts --check 'efsim zmdlogs replay --all'")).toBeUndefined();
+    // Round 84 (the round-74-a-teammates report point 3): a redirection is no argument, wherever it stands.
+    const args = ["--all", "--kept-from", "63499072", "--json"];
+    for (const c of [
+      "zmdlogs unaided --all --kept-from 63499072 --json 2>/dev/null > scratch/u.jsonl",
+      "zmdlogs unaided --all --kept-from 63499072 --json > scratch/u.jsonl 2>&1",
+      "zmdlogs unaided 2>/dev/null --all --kept-from 63499072 --json",
+      "zmdlogs unaided --all --kept-from 63499072 --json &>> scratch/u.log",
+      "zmdlogs unaided --all --kept-from 63499072 --json 2>/dev/null | jq .log",
+      "zmdlogs unaided --all --kept-from 63499072 --json>scratch/u.jsonl; ls",
+    ]) expect(zmdlogsView(`npm run -s efsim -- ${c}`), c).toEqual({ sub: "unaided", args, env: {} });
     expect(namedFixtures(["6339", "--operator", "Kay", "fixtures/pending/zmdlogs-7b54.json", "--at", "12.5"])).toBe(2);
     expect(lockedViewRefusal("npm run -s efsim -- zmdlogs decisions --all --kind COOLDOWN", false, kind)).toMatch(/^a foreground zmdlogs decisions that takes the test lock.*run_in_background/);
     expect(lockedViewRefusal(`efsim zmdlogs replay ${ids.join(" ")} --sp`, false, kind)).toMatch(/foreground zmdlogs replay/);
