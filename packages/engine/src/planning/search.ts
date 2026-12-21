@@ -764,6 +764,8 @@ export function searchRotation(data: GameData, scenario: Omit<TimelineScenario, 
 export interface SearchHooks {
   /** Actions every rotation starts with, applied as recorded from the fight's start: the search goes on from there. */
   readonly prefix?: readonly RotationAction[];
+  /** With `prefix`: the frame the search goes on from (default its last action's): nothing it adds starts before it (planning/rollout.ts treeBranch, round 85). */
+  readonly fromFrame?: number;
   /**
    * A rotation the beam keeps a place for, so that the search finds at least as much (searchBeams: the best of the
    * narrower widths). It must be one this search can make (the same scenario and options: a found rotation).
@@ -874,7 +876,10 @@ function search(data: GameData, given: Omit<TimelineScenario, "rotation">, optio
   // Hits landed before hooks.hitsFrom (the leading run of the root's hits, in the order they landed) are dropped from the
   // root: nothing in the fight reads landed hits, and every node would otherwise carry its own copy of them all (a
   // loop's late rounds ran out of memory). Their sum, in the same order, starts each node's (committedDamage).
-  const starts = ctxs.map((c) => prefix.reduce((st, a) => apply(c, st, a), init(c)));
+  const starts = ctxs.map((c) => {
+    const st = prefix.reduce((x, a) => apply(c, x, a), init(c));
+    return hooks.fromFrame !== undefined && hooks.fromFrame > st.frame ? advance(c, st, hooks.fromFrame) : st;
+  });
   const cuts = starts.map((st) => (hooks.hitsFrom === undefined ? 0 : ((i) => (i < 0 ? landedHits(st).length : i))(landedHits(st).findIndex((h) => h.frame >= (hooks.hitsFrom as number)))));
   const landedBefore = starts.map((st, i) => {
     let sum = 0;
