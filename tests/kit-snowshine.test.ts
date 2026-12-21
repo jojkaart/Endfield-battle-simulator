@@ -127,14 +127,24 @@ describe("Snowshine's basic attacks", () => {
   });
 });
 
-describe("Snowshine's combo (interim trigger: any attack on the controlled operator)", () => {
+describe("Snowshine's combo (kit assumption snowshine-combo-hp: never by default; any-attack the old interim)", () => {
+  /** Under kit assumption snowshine-combo-hp's `any-attack`: any attack on the controlled operator opens it. */
+  const anyAttack = (sc: TimelineScenario): TimelineScenario => ({ ...sc, options: { ...sc.options, assume: { ...sc.options.assume, "snowshine-combo-hp": "any-attack" } } });
+
   it("isn't available without an enemy attack", () => {
-    const ctx = createContext(data, scenario({}));
+    const ctx = createContext(data, anyAttack(scenario({})));
     expect(earliestStart(ctx, init(ctx), op("combo_skill"))).toEqual({ error: `${P}combo_skill: its combo trigger hasn't happened (no open window at frame 0)` });
   });
 
-  it("opens on an attack on her as the controlled operator; usp (10) energy at frame 12, no damage, no Link (her combo has no ComboAction)", () => {
+  it("by default an attack doesn't open it (her HP threshold, which a dodging player never reaches; round 82)", () => {
     const sc = scenario({}, attackAt(1));
+    const ctx = createContext(data, sc);
+    const s = advance(ctx, init(ctx), 31);
+    expect(earliestStart(ctx, s, op("combo_skill"))).toEqual({ error: `${P}combo_skill: its combo trigger hasn't happened (no open window at frame 31)` });
+  });
+
+  it("under any-attack opens on an attack on her as the controlled operator; usp (10) energy at frame 12, no damage, no Link (her combo has no ComboAction)", () => {
+    const sc = anyAttack(scenario({}, attackAt(1)));
     const s = run(sc, [op("combo_skill", 1)], 60);
     expect(s.casts.find((c) => c.skill === P + "combo_skill")?.frame).toBe(30);
     expect(hitsOf(s, P + "combo_skill")).toHaveLength(0);

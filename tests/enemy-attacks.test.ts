@@ -1,0 +1,129 @@
+// The enemy's typical attacks in a simulation (round 82, the owner: "add enemy attacks so those combos light";
+// engine timeline/enemyattacks.ts, packages/data enemyAttacks.ts, docs/design/timeline.md "The enemy's attacks"): the
+// schedule from the enemy's attack skills and the logs' rhythm, common to every list on a seed, on by default in
+// rulesFight (engine assumption enemy-attacks), and the rule driver's `attack` and `rhythm` cues.
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { loadGameData } from "@efsim/data";
+import {
+  FPS,
+  advance,
+  createContext,
+  earliestStart,
+  init,
+
+  playRules,
+  resolveRuleList,
+  rulesFight,
+  typicalActionsOf,
+  typicalAttacks,
+  withSeconds,
+  type RuleList,
+  type TimelineScenario,
+} from "@efsim/engine";
+import { readScenario } from "@efsim/cli";
+
+const data = loadGameData();
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const EMBER = "chr_0009_azrila";
+const SNOW = "chr_0014_aurora";
+const ember = readScenario(join(ROOT, "examples/ember-guard.scenario.json"));
+const snow = readScenario(join(ROOT, "examples/snowshine-counter.scenario.json"));
+
+/** A scenario's fight as rulesFight plays it, `seconds` long, on `seed`, under `reading` of enemy-attacks. */
+const fight = (sc: TimelineScenario, { seconds = 60, seed = 1001, reading }: { seconds?: number; seed?: number; reading?: string } = {}): TimelineScenario => {
+  const f = rulesFight({ ...sc, enemyActions: [] }, seconds);
+  return { ...f, options: { ...f.options, seed, assume: { ...f.options.assume, ...(reading ? { "enemy-attacks": reading } : {}) } } };
+};
+
+describe("the enemy's attack skills (EnemyData.attacks)", () => {
+  it("Rhodagn's: its SkillData's damage frames from each skill's start, the Heat ones by their damage type", () => {
+    const a = data.enemies.eny_0051_rodin?.attacks;
+    expect(a?.skills.length).toBeGreaterThan(5);
+    expect(a?.skills.find((s) => s.skill === "eny_0051_rodin_skill01")?.hits).toEqual([
+      { frame: 204, element: "physical" },
+      { frame: 340, element: "physical" },
+    ]);
+    expect(a?.skills.some((s) => s.hits.some((h) => h.element === "fire"))).toBe(true);
+    expect(a?.target).toBe("team");
+  });
+});
+
+describe("the schedule (typicalAttacks)", () => {
+  /** Attack moments a minute (hits 1 s apart or more) over 32 seeds of a 300 s fight. */
+  const momentsPerMinute = (enemy: string): number => {
+    const a = data.enemies[enemy]?.attacks;
+    if (!a) throw new Error(`no attacks for ${enemy}`);
+    let moments = 0;
+    for (let seed = 1001; seed < 1033; seed++) {
+      let last = -Infinity;
+      for (const x of typicalAttacks(a, seed, 300 * FPS)) {
+        if (x.frame - last > FPS) moments++;
+        last = x.frame;
+      }
+    }
+    return moments / 32 / 5;
+  };
+
+  it("comes as often as the logs' evidence (6.4 moments a minute pooled; 6.6 in Rhodagn's 7e19, 6.8 in 04d4)", () => {
+    expect(momentsPerMinute("eny_0051_rodin")).toBeGreaterThan(6.2);
+    expect(momentsPerMinute("eny_0051_rodin")).toBeLessThan(7.4);
+    expect(momentsPerMinute("eny_0125_fdcentur")).toBeGreaterThan(6.2);
+    expect(momentsPerMinute("eny_0125_fdcentur")).toBeLessThan(7.4);
+  });
+
+  it("depends on the seed alone: two teams on one seed meet the same attacks, another seed others", () => {
+    const frames = (sc: TimelineScenario) => typicalActionsOf(createContext(data, sc)).attack.map((x) => x.frame);
+    const a = frames(fight(ember));
+    expect(a.length).toBeGreaterThan(3);
+    expect(frames(fight(snow))).toEqual(a);
+    expect(frames(fight(ember, { seed: 1002 }))).not.toEqual(a);
+    expect(typicalActionsOf(createContext(data, fight(ember, { reading: "none" }))).attack).toEqual([]);
+  });
+
+  it("rulesFight adds it unless the scenario times its own attacks", () => {
+    expect(rulesFight(snow).enemyActions).toEqual(snow.enemyActions);
+    const without: TimelineScenario = { ...snow, enemyActions: [] };
+    expect(rulesFight(without).enemyActions?.map((s) => [s.kind, s.typical])).toEqual([
+      ["attack", true],
+      ["charge", true],
+    ]);
+  });
+});
+
+describe("the attacks light what an attack lights", () => {
+  it("Ember's combo window opens at the first typical attack, never under enemy-attacks none", () => {
+    const sc = fight(ember);
+    const ctx = createContext(data, sc);
+    const first = typicalActionsOf(ctx).attack[0]?.frame ?? NaN;
+    const combo = { operator: EMBER, skill: `${EMBER}_combo_skill` };
+    // Judged at the start, the combo waits for the attack's frame (the window the attack opens).
+    const start = earliestStart(ctx, init(ctx), combo);
+    expect("frame" in start ? start.frame : NaN).toBeGreaterThanOrEqual(first);
+    expect("frame" in start ? start.frame : NaN).toBeLessThan(first + FPS);
+    const none = createContext(data, fight(ember, { reading: "none" }));
+    expect("error" in earliestStart(none, advance(none, init(none), first + 1), combo)).toBe(true);
+  });
+
+  it("a list pressing Ember's combo when lit presses it only with the attacks on", () => {
+    const list: RuleList = { opener: [], rules: [{ when: { combo: "Ember" }, do: { operator: "Ember", cast: "combo" } }] } as unknown as RuleList;
+    const run = (reading?: string) => {
+      const sc = fight(ember, reading ? { reading } : {});
+      return playRules(data, sc, resolveRuleList(data, sc.team.map((b) => b.operator), list), { seed: 1001 }).fired[0];
+    };
+    expect(run()).toBeGreaterThan(0);
+    expect(run("none")).toBe(0);
+  });
+
+  it("Snowshine's battle skill on the `attack` cue (wind-up seen) meets attacks inside its listener: her bash lands", () => {
+    const list: RuleList = { opener: [], rules: [{ when: { attack: { within: 1 } }, do: { operator: "Snowshine", cast: "battle" } }] } as unknown as RuleList;
+    const sc = withSeconds(fight(snow), 120);
+    const r = playRules(data, sc, resolveRuleList(data, [SNOW], list), { seed: 1001 });
+    expect(r.fired[0]).toBeGreaterThan(0);
+    // Her battle skill deals damage only by the bash (tests/kit-snowshine.test.ts: not attacked, no bash).
+    expect(r.byKind[SNOW]?.battle ?? 0).toBeGreaterThan(0);
+    const off = playRules(data, fight(snow, { seconds: 120, reading: "none" }), resolveRuleList(data, [SNOW], list), { seed: 1001 });
+    expect(off.fired[0]).toBe(0);
+  });
+});
