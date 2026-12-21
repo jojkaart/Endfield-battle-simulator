@@ -23,6 +23,8 @@
 //                       `bench <names>`; `--status` shows which run it is at (`at [tree-test 1/2]`). An exclusive
 //                       ticket stops the side lane too: a bench of whole suites is better one ticket per pair
 //   --expect <min>      (with --lock) the bench's expected minutes, declared: the estimate instead of the sum
+//                       Each command runs with the CLI's young generation (young-generation.ts youngGenerationEnv: in
+//                       NODE_OPTIONS, a copy's too), as `npm run efsim` does: two sides differ by their code alone
 //   --keep-output <dir> each run's stdout and stderr in <dir>/<name>-<k>.log (k from 1), to follow a long run (a
 //                       vitest-progress reporter inside the command); otherwise a command's output is discarded, a
 //                       failing run's last stderr lines printed
@@ -41,6 +43,7 @@ import { doneJob } from "./done-line.ts";
 import { commandMs, type Past } from "./lockqueue.ts";
 import { holdLock, lockHistory } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
+import { youngGenerationEnv } from "./young-generation.ts";
 
 /** CPU seconds this process's waited-for children have used (/proc/self/stat cutime + cstime; Linux). */
 function childCpu(): number {
@@ -231,7 +234,7 @@ async function main(argv: readonly string[]): Promise<number> {
           const t0 = performance.now();
           let status: number;
           try {
-            status = await run(["bash", "-c", v.command], { cwd: v.dir ?? process.cwd(), stdio: ["ignore", fd, fd] });
+            status = await run(["bash", "-c", v.command], { cwd: v.dir ?? process.cwd(), stdio: ["ignore", fd, fd], env: youngGenerationEnv(process.env) });
           } finally {
             closeSync(fd);
           }

@@ -44,9 +44,11 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { YOUNG_GENERATION_FLAG } from "../packages/data/src/heap.ts";
 import { atCommit, atDir } from "./at-commit.ts";
 import { runLockedAsync } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
+import { youngGenerationEnv } from "./young-generation.ts";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
@@ -330,9 +332,9 @@ export function commandOf(words: readonly string[], root: string): string[] {
 /** The file in a base profile's folder that keeps its key (baseKey). */
 export const BASE_KEY_FILE = "efsim-base-key";
 
-/** A base profile's key: the base commit's tree (a commit of the same code, the same key) and the command's words. */
+/** A base profile's key: the base commit's tree (a commit of the same code, the same key), the young generation it ran with (none before round 84) and the command's words. */
 export function baseKey(tree: string, words: readonly string[]): string {
-  return createHash("sha256").update(tree).update("\0").update(words.join("\0")).digest("hex").slice(0, 16);
+  return createHash("sha256").update(tree).update("\0").update(YOUNG_GENERATION_FLAG).update("\0").update(words.join("\0")).digest("hex").slice(0, 16);
 }
 
 /** The newest kept base folder (`<profiles>/<time>/base`) whose key file holds `key` and which has profiles, or undefined. */
@@ -357,7 +359,9 @@ async function profileRunFiles(words: readonly string[], root: string, out: stri
   const flags = mode === "cpu" ? ["--cpu-prof", `--cpu-prof-dir=${out}`] : [allocPreload(out)];
   const cmd = [process.execPath, ...flags, ...commandOf(words, root)];
   process.stderr.write(`profile: ${label}${mode === "alloc" ? " (allocations)" : ""}: ${cmd.slice(1 + flags.length).map((w) => relative(ROOT, w) || w).join(" ")}\n`);
-  const status = lock ? await runLockedAsync(cmd, { kind: "single", who: "profile", label: "profile", cwd: ROOT }) : (spawnSync(cmd[0] as string, cmd.slice(1), { cwd: ROOT, stdio: "inherit" }).status ?? 1);
+  // The young generation `npm run efsim` gives (young-generation.ts): GC's share is then the one its users pay.
+  const env = youngGenerationEnv(process.env);
+  const status = lock ? await runLockedAsync(cmd, { kind: "single", who: "profile", label: "profile", cwd: ROOT, env }) : (spawnSync(cmd[0] as string, cmd.slice(1), { cwd: ROOT, stdio: "inherit", env }).status ?? 1);
   if (status !== 0) process.stderr.write(`profile: ${label}: the command exited ${status} (its profile is read all the same)\n`);
   const files = profileFiles(out, mode === "cpu" ? ".cpuprofile" : ".heapprofile");
   if (!files.length) throw new Error(`profile: ${label}: no profile written under ${relative(ROOT, out)}`);

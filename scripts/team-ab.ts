@@ -67,6 +67,7 @@ import { atCommit, dataLine, removeAtCommit, snapshotCommit, treeDataLine } from
 import { recordedMs } from "./lockqueue.ts";
 import { lockHistory, runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
+import { youngGenerationEnv } from "./young-generation.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -208,7 +209,7 @@ export const takesPerSeed = (tree: string): boolean => {
 export type CliResult = { readonly ok: true; readonly text: string } | { readonly ok: false; readonly error: string };
 
 function cli(tree: string, args: readonly string[]): CliResult {
-  const r = spawnSync(process.execPath, [join(tree, "packages/cli/src/main.ts"), ...args], { cwd: tree, encoding: "utf8", maxBuffer: 256 << 20, env: { ...process.env, EFSIM_TEST_LOCK_HELD: "1" } });
+  const r = spawnSync(process.execPath, [join(tree, "packages/cli/src/main.ts"), ...args], { cwd: tree, encoding: "utf8", maxBuffer: 256 << 20, env: youngGenerationEnv({ ...process.env, EFSIM_TEST_LOCK_HELD: "1" }) });
   if (r.status !== 0) return { ok: false, error: (r.stderr || r.stdout).trim().split("\n").filter(Boolean).at(-1) ?? `exit ${r.status}` };
   return { ok: true, text: r.stdout };
 }

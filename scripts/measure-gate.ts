@@ -17,6 +17,7 @@ import { spawn } from "node:child_process";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { printHelp } from "./usage.ts";
+import { youngGenerationEnv } from "./young-generation.ts";
 
 /** The commands --with-smoke and --with-team-ab add after a measure's replays: smoke and team-ab at the measured `code`. */
 export function extraCommands(o: { readonly smoke: boolean; readonly teamAb?: string | undefined; readonly code?: string | undefined }, scripts: string): { readonly name: "smoke" | "team-ab"; readonly argv: readonly string[] }[] {
@@ -49,7 +50,7 @@ export function sideOutput(r: { readonly status: number | null; readonly stdout:
 
 function run(tree: string, args: readonly string[]): Promise<{ status: number | null; stdout: string; stderr: string }> {
   return new Promise((done) => {
-    const child = spawn(process.execPath, [join(tree, "packages/cli/src/main.ts"), ...args], { cwd: tree, env: { ...process.env, EFSIM_NO_TEST_LOCK: "1" } });
+    const child = spawn(process.execPath, [join(tree, "packages/cli/src/main.ts"), ...args], { cwd: tree, env: youngGenerationEnv({ ...process.env, EFSIM_NO_TEST_LOCK: "1" }) });
     const [out, err]: [Buffer[], Buffer[]] = [[], []];
     child.stdout.on("data", (b: Buffer) => out.push(b));
     child.stderr.on("data", (b: Buffer) => err.push(b));

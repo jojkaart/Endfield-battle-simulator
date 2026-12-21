@@ -322,6 +322,14 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   every bench's shared median); `--status` shows its run (`at [tree-test
   1/2]`). An exclusive ticket stops the side lane too: a bench of whole
   suites is better one ticket per pair.
+- **Speed: the process measured.** Every script that starts the CLI or a
+  command itself (bench, profile, cli-ab, team-ab, tried, with-lock,
+  at-commit) gives it the CLI's young generation through `NODE_OPTIONS`
+  (scripts/young-generation.ts `youngGenerationEnv`), an older commit's
+  copy too: a profile's GC is the one a user pays, and two sides of a bench
+  differ by their code alone (round 84, the round-78-c-per-landing-core
+  report point 1 and the round-79-state-sharing report point 3: a
+  profile put GC at 13.0% where the CLI's own was 6.8%).
 - **Which hits moved:** `--hits` lists, for each development log whose
   entry moved, the hits whose verdict changed (time, operator, event,
   verdict and logged ÷ primary before and after): a few per kind of

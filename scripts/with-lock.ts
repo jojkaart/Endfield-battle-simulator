@@ -109,6 +109,7 @@ import { pinCopy, removeAtCommit, type PinnedCopy } from "./at-commit.ts";
 import { jobLabel, LOCK_KINDS, singleLane, type LockKind, type Past } from "./lockqueue.ts";
 import { historyStatus, liveTickets, lockHistory, queueDir, queueEstimate, queueStatus, runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
+import { youngGenerationEnv } from "./young-generation.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const load = () => loadavg().map((x) => x.toFixed(1)).join(" ");
@@ -474,7 +475,7 @@ async function main(argv: string[]): Promise<number> {
   }
   const start = performance.now();
   const before = load();
-  const status = await runLockedAsync(argv, { kind: lockKind, who: `with-lock ${name}`, cwd: copy?.dir ?? process.cwd(), exclusive, done: name, doneTo: "stderr", ...(workers !== undefined && (lockKind === "single" || lockKind === "short") ? { workers } : {}), ...(expected !== undefined ? { expected, declared: expect !== undefined } : {}) });
+  const status = await runLockedAsync(argv, { kind: lockKind, who: `with-lock ${name}`, cwd: copy?.dir ?? process.cwd(), env: youngGenerationEnv(process.env), exclusive, done: name, doneTo: "stderr", ...(workers !== undefined && (lockKind === "single" || lockKind === "short") ? { workers } : {}), ...(expected !== undefined ? { expected, declared: expect !== undefined } : {}) });
   process.stderr.write(`with-lock: ${argv.join(" ")}: exit ${status} after ${((performance.now() - start) / 1000).toFixed(0)} s (load ${before} → ${load()})\n`);
   process.stderr.write(`EFSIM-DONE ${name} exit ${status}\n`);
   return status;
