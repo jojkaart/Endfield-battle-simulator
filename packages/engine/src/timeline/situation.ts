@@ -6,7 +6,7 @@ import { activeModifiers, decide, evalContext, type Situation, skillValue } from
 import { type Modifier, SNAPSHOT_ZONES, type Zone, zoneSum } from "../effects.ts";
 import type { EventSource, GameData } from "../model.ts";
 import type { BattleEvent } from "../events.ts";
-import { type EvalContext, evaluate, failingLeaf, type Predicate, test } from "../expr.ts";
+import { type BuffLists, type EvalContext, evaluate, failingLeaf, type Predicate, test } from "../expr.ts";
 import type { StatPanel } from "../stats.ts";
 import { activeAt, type ActiveBuff, buffAttr, buffModifiers, reaches } from "../buffs.ts";
 import { type EnemyStatus, expireStatus, type StatusEvent, statusModifiers, type StatusTweaks, withCombustionSnapshot } from "../status.ts";
@@ -125,11 +125,8 @@ export function situationAt(ctx: TimelineContext, operator: string, st: Timeline
     controlled: st.controlled,
     staggered,
     enemyHp: enemyHpAt(ctx.scenario, frame),
-    enemyModifiers: p.enemyModifiers,
     attrBonus: p.attrBonus,
-    enemyGameBuffs: p.enemyGameBuffs,
-    operatorModifiers: p.operatorModifiers,
-    operatorBuffs: p.operatorBuffs,
+    buffLists: p.buffLists,
     currentAction: currentActionOf(ctx, st, operator, frame),
     ...enemyStanding(ctx, staggered),
     ...(consumed !== undefined ? { consumed } : {}),
@@ -142,10 +139,8 @@ interface BuffParts {
   readonly buffs: readonly ActiveBuff[];
   readonly operator: string;
   readonly frame: number;
-  readonly enemyModifiers: readonly Modifier[];
-  readonly enemyGameBuffs: ReadonlySet<string>;
-  readonly operatorModifiers: readonly Modifier[];
-  readonly operatorBuffs: readonly ActiveBuff[];
+  /** The buffs on the enemy and those reaching the operator, worked out on the first call (EvalContext.buffLists). */
+  readonly buffLists: () => BuffLists;
   readonly buffActive: (id: string) => boolean;
   readonly buffLayers: (id: string) => number;
   readonly attrBonus: (attr: AttrType) => number;
@@ -166,6 +161,27 @@ let buffPartsNext = 0;
 /** The buff lists of an operator's situation at a frame, in one pass over the buffs (round 57: four filters before; the same lists, in the same order). */
 function buffPartsOf(ctx: TimelineContext, buffs: readonly ActiveBuff[], operator: string, frame: number): BuffParts {
   for (const kept of buffPartsKept) if (kept.buffs === buffs && kept.frame === frame && kept.operator === operator && kept.ctx === ctx) return kept;
+  let lists: BuffLists | undefined;
+  const parts: BuffParts = {
+    ctx,
+    buffs,
+    operator,
+    frame,
+    buffLists: () => (lists ??= buffListsOf(buffs, operator, frame)),
+    buffActive: (id) => ownBuffActive(buffs, operator, frame, id),
+    buffLayers: (id) => ownBuffLayers(buffs, operator, frame, id),
+    attrBonus: (attr) => buffAttr(buffs, operator, frame, attr, panelAt(ctx, operator, frame).attrs[attr]),
+  };
+  buffPartsKept[buffPartsNext] = parts;
+  buffPartsNext = (buffPartsNext + 1) % BUFF_PARTS_KEPT;
+  return parts;
+}
+
+/**
+ * The buffs on the enemy (their modifiers, their BuffData ids) and those reaching the operator (their modifiers and
+ * themselves) at a frame, in one pass over the buffs, in the buffs' order (round 57: four filters before).
+ */
+function buffListsOf(buffs: readonly ActiveBuff[], operator: string, frame: number): BuffLists {
   const enemyModifiers: Modifier[] = [];
   const enemyGameBuffs = new Set<string>();
   const operatorModifiers: Modifier[] = [];
@@ -180,22 +196,7 @@ function buffPartsOf(ctx: TimelineContext, buffs: readonly ActiveBuff[], operato
       operatorBuffs.push(b);
     }
   }
-  const parts: BuffParts = {
-    ctx,
-    buffs,
-    operator,
-    frame,
-    enemyModifiers,
-    enemyGameBuffs,
-    operatorModifiers,
-    operatorBuffs,
-    buffActive: (id) => ownBuffActive(buffs, operator, frame, id),
-    buffLayers: (id) => ownBuffLayers(buffs, operator, frame, id),
-    attrBonus: (attr) => buffAttr(buffs, operator, frame, attr, panelAt(ctx, operator, frame).attrs[attr]),
-  };
-  buffPartsKept[buffPartsNext] = parts;
-  buffPartsNext = (buffPartsNext + 1) % BUFF_PARTS_KEPT;
-  return parts;
+  return { enemyModifiers, enemyGameBuffs, operatorModifiers, operatorBuffs };
 }
 
 /** The `buffActive` predicate: one of the operator's own kit buffs (not one a cast holds) is active. */
@@ -405,6 +406,7 @@ export function buffSituation(s: Situation): Situation {
     ...(s.attrBonus ? { attrBonus: s.attrBonus } : {}),
     ...(s.operatorModifiers ? { operatorModifiers: s.operatorModifiers } : {}),
     ...(s.operatorBuffs ? { operatorBuffs: s.operatorBuffs } : {}),
+    ...(s.buffLists ? { buffLists: s.buffLists } : {}),
   };
 }
 
