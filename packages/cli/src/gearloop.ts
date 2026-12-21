@@ -18,7 +18,7 @@ import { hardCueLines, playerWords } from "./player.ts";
 import { codeProvenance } from "./provenance.ts";
 import { ruleListText } from "./rules.ts";
 import { num } from "./format.ts";
-import { runRulesJobs } from "./rulespool.ts";
+import { censusPhase, runRulesJobs } from "./rulespool.ts";
 
 /** The first seed of the loop's final comparisons: past the ascent's (1…), the checks' (1001…) and the guided search's confirmation (2001…). */
 export const FINAL_SEED = 3001;
@@ -33,7 +33,7 @@ export interface GearLoopOptions extends PlayOptions {
   /** The gear ascent's settings (gearOnRules; default 6 seeds, 2 passes, no diagnosis after). */
   readonly gear?: Pick<RuleGearOptions, "seeds" | "passes" | "generated" | "sets" | "screenSeeds" | "maxSeeds" | "marginalSeeds" | "slotTop">;
   /** The guided search's settings (guidedSearch; default 3 rounds, 16 candidates, 24 confirm seeds, 32 verify seeds; 0 rounds: no list search). */
-  readonly guided?: Pick<GuidedOptions, "rounds" | "screenSeeds" | "confirmSeeds" | "maxSeeds" | "candidates" | "random" | "extend" | "verifySeeds">;
+  readonly guided?: Pick<GuidedOptions, "census" | "rounds" | "screenSeeds" | "confirmSeeds" | "maxSeeds" | "candidates" | "random" | "extend" | "verifySeeds">;
   /** Seeds of the final comparisons (default 32). */
   readonly finalSeeds?: number;
   /** Runner-up loadouts per operator played against the chosen one at the end (default 2). */
@@ -102,8 +102,11 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
   let stop: GearLoopResult["stop"] = "rounds";
   for (let round = 1; round <= (o.rounds ?? 3); round++) {
     o.progress?.(`gear-loop round ${round}: the gear on the current list`);
+    // The ascent's batches name nothing (gearrules.ts): the census reports them under this phase (rulespool.ts observeBatches).
+    censusPhase("gear ascent");
     const gear = await gearOnRules(data, withTeam(team), list, candidates, { seeds: 6, passes: 2, noAfter: true, ...o.gear, ...common, ...alsoWith(team), ...(o.keep ? { keep: o.keep } : {}), ...(o.progress ? { progress: (l: string) => o.progress?.(`  ${l}`) } : {}) });
     runs += gear.runs;
+    censusPhase("other");
     const gearChanged = teamKey(gear.team) !== teamKey(team);
     team = gear.team;
     let guided: GuidedResult | null = null;
@@ -134,7 +137,7 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
   const starts = [{ label: "the given start", scenario: scenario as Omit<TimelineScenario, "rotation"> }, ...(o.also ? [{ label: o.also.label, scenario: o.also.scenario }] : [])];
   const play = async (setups: readonly { team: readonly Build[]; list: RuleList }[]) => {
     const jobs = setups.flatMap((x) => starts.flatMap((st) => seedJobs({ ...st.scenario, team: [...x.team] }, x.list, settings, n, {}, FINAL_SEED)));
-    const res = await runRulesJobs(data, jobs, settings.workers);
+    const res = await runRulesJobs(data, jobs, settings.workers, undefined, "loop final");
     runs += res.length;
     return setups.map((_, i) => starts.map((_s, j) => res.slice((i * starts.length + j) * n, (i * starts.length + j + 1) * n).map((r) => r.sustainedDps)));
   };
