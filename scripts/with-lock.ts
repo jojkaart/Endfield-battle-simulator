@@ -75,6 +75,12 @@
 //                        beside: `with-lock --workers 3 --expect 3 npm run -s efsim -- rules …`. A plain job (no
 //                        --kind, no --workers) whose record is under 10 min stays in the main lane and says so
 //        --exclusive     a timing run (npm run bench): no short job runs beside it
+//        node scripts/with-lock.ts --each <file> [--out-dir <dir>] --name <prefix> [the options above]
+//                        many jobs from one call (round 84, scripts/lock-each.ts): each line of the file is one command
+//                        (no shell in it; blank and `#` lines skipped) and its own ticket `<prefix>-<n>` with these
+//                        options, its output in <dir>/<prefix>-<n>.log (default scratch/each/<prefix>/). The next line
+//                        queues only when the one before has its turn, so others' jobs go between them; `--at`'s code
+//                        is the first line's for all. Ends `EFSIM-DONE <prefix> exit 0|1`; a signal stops them all
 //        node scripts/with-lock.ts --status        the queue now: who holds the lock, who waits, for how long, estimates;
 //                                                  a holder past its expected time "overdue by m min", and each ticket
 //                                                  waiting for it says so (its estimate is then a floor: stop and
@@ -109,6 +115,7 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { pinCopy, removeAtCommit, type PinnedCopy } from "./at-commit.ts";
 import { bringBack, bringBackLines, copyState } from "./copy-outputs.ts";
+import { eachCommands, pinnedRef, runEach } from "./lock-each.ts";
 import { jobLabel, LOCK_KINDS, singleLane, type LockKind, type Past } from "./lockqueue.ts";
 import { historyStatus, liveTickets, lockHistory, queueDir, queueEstimate, queueStatus, runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
@@ -300,11 +307,29 @@ export interface WithLockOptions {
   keep: boolean;
   /** `--expect <minutes>`: the job's expected run time (ms), for its estimate and a single job's lane (singleLane). */
   expect: number | undefined;
+  /** `--each <file>`: a file of commands in place of one, a ticket each (lock-each.ts), their logs in `--out-dir <dir>`. */
+  each: string | undefined;
+  outDir: string | undefined;
+}
+
+/** The options as with-lock takes them, but the name and --each's own: each line's (runEach); `at` in place of the ref given. */
+export function optionWords(o: WithLockOptions, at = o.at): string[] {
+  return [
+    ...(o.kind !== undefined ? ["--kind", o.kind] : []),
+    ...(o.workers !== undefined ? ["--workers", String(o.workers)] : []),
+    ...(o.expect !== undefined ? ["--expect", String(o.expect / 60_000)] : []),
+    ...(o.batch ? ["--batch"] : []),
+    ...(o.exclusive ? ["--exclusive"] : []),
+    ...(at !== undefined ? ["--at", at] : []),
+    ...o.patches.flatMap((p) => ["--patch", p]),
+    ...o.sets.flatMap((s) => ["--set", s]),
+    ...(o.keep ? ["--keep"] : []),
+  ];
 }
 
 /** Parses with-lock's options off the front of `argv` (mutated: the command is what is left). */
 export function parseOptions(argv: string[]): WithLockOptions {
-  const o: WithLockOptions = { kind: undefined, workers: undefined, batch: false, exclusive: false, name: "with-lock", at: undefined, patches: [], sets: [], keep: false, expect: undefined };
+  const o: WithLockOptions = { kind: undefined, workers: undefined, batch: false, exclusive: false, name: "with-lock", at: undefined, patches: [], sets: [], keep: false, expect: undefined, each: undefined, outDir: undefined };
   while (argv[0]?.startsWith("--")) {
     const flag = argv.shift() as string;
     if (flag === "--kind") {
@@ -332,11 +357,18 @@ export function parseOptions(argv: string[]): WithLockOptions {
       const s = argv.shift();
       if (!s || !/^[^=:]+:[A-Za-z_$][\w$]*=/.test(s)) throw new Error("--set takes <file>:<CONST>=<value>");
       o.sets.push(s);
+    } else if (flag === "--each" || flag === "--out-dir") {
+      const f = argv.shift();
+      if (!f || f.startsWith("--")) throw new Error(`${flag} takes a ${flag === "--each" ? "file of commands, one a line" : "folder"}`);
+      if (flag === "--each") o.each = f;
+      else o.outDir = f;
     } else if (flag === "--keep") o.keep = true;
     else if (flag === "--") break;
     else throw new Error(`with-lock: unknown option ${flag}`);
   }
   if (o.at === undefined && (o.patches.length || o.sets.length || o.keep)) throw new Error(`with-lock: ${o.patches.length ? "--patch" : o.sets.length ? "--set" : "--keep"} goes with --at <ref>`);
+  if (o.outDir !== undefined && o.each === undefined) throw new Error("with-lock: --out-dir goes with --each <file>");
+  if (o.each !== undefined && argv.length) throw new Error(`with-lock: --each's commands are its file's lines: not with a command (${argv.join(" ")})`);
   return o;
 }
 
@@ -426,9 +458,16 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(historyStatus(hours, Date.now(), { byKind: argv.includes("--by-kind"), whatIf: argv.includes("--what-if") }) + "\n");
     return 0;
   }
-  const { kind, workers, batch, exclusive, name, at, patches, sets, keep, expect } = parseOptions(argv);
+  const options = parseOptions(argv);
+  const { kind, workers, batch, exclusive, name, at, patches, sets, keep, expect } = options;
+  if (options.each !== undefined) {
+    const commands = eachCommands(readFileSync(options.each, "utf8"));
+    const failed = await runEach({ commands, name, options: optionWords(options, at === undefined ? undefined : pinnedRef(at)), outDir: resolve(options.outDir ?? join(ROOT, "scratch", "each", name)) });
+    process.stderr.write(`EFSIM-DONE ${name} exit ${failed ? 1 : 0}\n`);
+    return failed ? 1 : 0;
+  }
   if (!argv.length) {
-    process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--expect <min>] [--exclusive] [--name <job>] [--batch] [--at <ref>|worktree [--patch <diff>]… [--set <file>:<CONST>=<value>]… [--keep]] <command> [args…] | --status | --history [hours]\n");
+    process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--expect <min>] [--exclusive] [--name <job>] [--batch] [--at <ref>|worktree [--patch <diff>]… [--set <file>:<CONST>=<value>]… [--keep]] <command> [args…] | --each <file> [--out-dir <dir>] … | --status | --history [hours]\n");
     return 2;
   }
   if (workers !== undefined && kind !== undefined && kind !== "single") throw new Error(`--workers declares a single-threaded job's threads: not with --kind ${kind}`);

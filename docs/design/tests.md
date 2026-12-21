@@ -312,7 +312,11 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   under scratch/from-copy/ (scripts/copy-outputs.ts; round 84, the
   round-81-c-search-speed report point 4 and the round-74-d-si-rossi
   report point 3: a census's `--out scratch/census-1.json` went with the
-  copy). A plain with-lock command says at queue time, when a wait
+  copy). Many short jobs of one kind (a list per candidate, per gear) are
+  `with-lock --each <file> --name <prefix>`: a command a line, each its
+  own ticket and log, the next queued when the one before has its turn
+  (scripts/lock-each.ts; round 84, the round-80-slot-swap report point 5:
+  27 one-minute searches were 27 calls paced by hand). A plain with-lock command says at queue time, when a wait
   is expected, that it reads the tree when its turn comes. `npm run
   bench -- --lock --at <A> "<cmd>" --at <B> "<cmd>"` is a paired A/B of
   two commits' code in one exclusive ticket (its copies made before it

@@ -4,9 +4,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { benchExpected, commandWords, comparisons, median, parseArgs, quoteLine, report, runLine, UNKNOWN_COMMAND_MIN } from "../scripts/bench.ts";
+import { benchExpected, comparisons, median, parseArgs, quoteLine, report, runLine, UNKNOWN_COMMAND_MIN } from "../scripts/bench.ts";
 import { cpuTimes, otherCpu, othersLine, pairedRatio, pairWords, verdictWords, type CpuTimes } from "../scripts/bench-noise.ts";
 import { commandMs, expectedMs, shellLabel } from "../scripts/lockqueue.ts";
+import { commandWords } from "../scripts/shell-words.ts";
 
 describe("bench", () => {
   it("takes runs, names and commands", () => {

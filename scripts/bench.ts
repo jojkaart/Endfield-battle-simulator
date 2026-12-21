@@ -49,6 +49,7 @@ import { pinCopy, removeAtCommit } from "./at-commit.ts";
 import { cpuTimes, otherCpu, othersLine, pairedRatio, pairWords, verdictWords, type OtherCpu } from "./bench-noise.ts";
 import { doneJob } from "./done-line.ts";
 import { commandMs, type Past } from "./lockqueue.ts";
+import { commandWords } from "./shell-words.ts";
 import { holdLock, lockHistory } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 import { commandFiles, copyIntoCopy, gitFileFacts } from "./with-lock.ts";
@@ -98,10 +99,6 @@ export interface BenchArgs {
 
 const shortCommand = (c: string) => (c.length > 40 ? `${c.slice(0, 37)}…` : c);
 
-/** A shell command's words, quotes and operators off: what commandFiles reads its files from. */
-export function commandWords(command: string): string[] {
-  return [...command.matchAll(/(?:"(?:\\.|[^"\\])*"|'[^']*'|\\.|[^\s"'\\;&|<>()])+/g)].map((m) => m[0].replace(/"((?:\\.|[^"\\])*)"|'([^']*)'|\\(.)/g, (_, d?: string, s?: string, c?: string) => (d !== undefined ? d.replace(/\\(["\\$`])/g, "$1") : (s ?? c ?? ""))));
-}
 
 /** A command bench has no recorded run of counts this many minutes a run in its ticket's estimate (round 66). */
 export const UNKNOWN_COMMAND_MIN = 10;
