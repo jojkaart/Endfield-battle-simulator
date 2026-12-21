@@ -380,9 +380,16 @@ export const isStandingDoc = (file: string): boolean => file.startsWith("docs/")
 /** A scratch citation's key: its path, or its words without the plural, lower case (a reflowed line keeps its key). */
 const scratchKey = (cited: string) => (/\//.test(cited) ? cited : cited.toLowerCase().replace(/s$/, ""));
 
-/** The scratch citations of a text (SCRATCH_CITE), by line (1-based); inline code and code blocks included. */
+/**
+ * The scratch citations of a text (SCRATCH_CITE), by line (1-based); inline code and code blocks included. The words
+ * in a table row's first cell are no citation (round 84, the round-73-c-records-docs-checks report point 2: a question
+ * table's "Which hit-record cache a scratch script should read" asks, its answer is the next cell); a path there is.
+ */
 export function scratchCites(text: string): { readonly line: number; readonly cited: string }[] {
-  return text.split("\n").flatMap((l, i) => [...l.matchAll(SCRATCH_CITE)].map((m) => ({ line: i + 1, cited: m[0] })));
+  return text.split("\n").flatMap((l, i) => {
+    const firstCell = /^\s*\|[^|]*\|/.exec(l)?.[0].length ?? 0;
+    return [...l.matchAll(SCRATCH_CITE)].filter((m) => m[0].includes("/") || m.index >= firstCell).map((m) => ({ line: i + 1, cited: m[0] }));
+  });
 }
 
 /** A scratch citation of a standing doc (scratchCitations): `added` where the doc has more of its key than at the base. */
