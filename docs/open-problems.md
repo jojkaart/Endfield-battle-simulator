@@ -196,6 +196,21 @@ within ±2.3% for every operator (measure's kept bias records at
 459 combos held or dropped by a shut window and 328 by the icon queue,
 66 by a cooldown, 26 by SP; 173 ultimates topped up (5636 energy).
 
+**The gap split, round 84 (agent D's tools; not diagnosed)**, the 97
+fights at bc557a4d's rules, −153.5 M of 572.3 M (−26.8%): fewer
+landings −13.9%, weaker ones −10.9%, the check's own −2.1% (`zmdlogs
+unaided --all --by-hit`). Two landing keys that look like a mechanism of
+their own, not late presses: Rossi's combo sequence 2 lands its perfect
+hit 46 times in the check and 4 in the simulation, its late one 7 and 39
+(`combo_3_skill:perfect` / `:late`: her ring isn't up at the simulated
+press; −1.3 M together), and Tangtang's `ultimate_skill:riot_spout2`
+172 against 36 (−2.2 M: her whirlpool layers at the cast). The icon
+queue's 306 held or dropped presses: 108 the check pressed past the same
+older icon (28 dropped), 119 a tie there (16), 74 behind an icon only
+the simulation had (41). Of 270 shut windows the check's event opened,
+the simulation had the same event later in 112 and none within 10 s in
+79 (`--windows all --summary`).
+
 **Ranked by cause** (each with the check that shows it):
 
 1. **Per-hit value, not count: the team's buffs and statuses the
