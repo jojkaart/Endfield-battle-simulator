@@ -175,9 +175,9 @@ export function heldTicks(st: TimelineState, frame: number, ticks: TickEvents): 
   let changed = false;
   const moves: { b: ActiveBuff; moved: ActiveBuff; children: ReadonlySet<string> }[] = [];
   const buffs0 = st.buffs.map((b) => {
-    const key = `${b.owner}|${b.id}`;
     const [n, every] = [b.nextTick, b.every];
     if (n === undefined || every === undefined || b.cast !== undefined) return b;
+    const key = `${b.owner}|${b.id}`;
     const shown = landings.get(key);
     const joined = ticks.joined?.get(key) ?? [];
     const early = shown?.find((x) => x <= frame && x >= st.frame && x < n && n - x <= every / 2) ?? joined.find((x) => x <= frame && x >= st.frame && x < n && n - x <= JOINED_EARLY_FRAMES);
@@ -189,6 +189,8 @@ export function heldTicks(st: TimelineState, frame: number, ticks: TickEvents): 
       return moved;
     };
     if (early !== undefined) return move(Math.max(early, st.frame));
+    // Not due by the frame: kept (before building the frames below, round 78).
+    if (n > frame) return b;
     // The longer hold (TICK_HOLD_FRAMES) is for ticks logged as cast events (ticksLoggedAs); a tick its hits show
     // (ticksShownByHits) waits at most half an interval, or a short-interval buff's tick takes the next one's hit
     // (Rossi's bleed in 489c0be3e162).
