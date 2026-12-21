@@ -8,6 +8,11 @@ example teams. Examples:
 (no timeline rotation: the rule list plays the team),
 [si-mimino-rossi-endmin.rules.json](../../examples/si-mimino-rossi-endmin.rules.json).
 
+Round 80: Akekuri in the Endministrator's slot plays the team +12% (her
+SP feeds Rossi's battle skill); Perlica, Arcane and Pogranichnik +2–3%,
+Da Pan ties her, the other 21 of the owner's operators do worse:
+[Who could take the Endministrator's slot](#who-could-take-the-endministrators-slot-round-80).
+
 ## Builds
 
 The owner's (2026-12-19): level 90, promotion 4, each operator on its
@@ -347,6 +352,182 @@ run's `--by-kind` (owner's gear) files a hit no cast made under what
 made it: Rossi's 4.1% "status lift", her 0.6% Combustion ticks,
 Mimino's 0.2% Lift, where until round 75 such hits were one "triggered"
 row per operator.
+
+## Who could take the Endministrator's slot (round 80)
+
+The owner (2026-12-21): "there's other operators Endmin can be swapped
+with who will give significant boosts for both Rossi and Si." Every
+operator with a kit the owner has (all but Argent Flow, Camille, Mi Fu,
+Tangtang, Yvonne and Zhuang Fangyi), 26 of them, in the fourth slot of
+the owner-gear team
+([si-mimino-rossi-endmin-owner-gear.scenario.json](../../examples/variants/si-mimino-rossi-endmin-owner-gear.scenario.json):
+Si, Mimino and Rossi on the owner's builds and gear, Si controlled, team
+order kept).
+
+**Builds** (the owner, 2026-12-21): every 4★ and 5★ at P5, the 6★ at P0
+but Gilberta at P2. Each candidate's skills, weapon and gear are its
+build in the examples: the owner's team examples where it is in one
+(Akekuri, Estella and Arcane from the Estella team, Perlica, Typhoeus,
+Liino and Kay from the Typhoeus teams, Wulfgard, Laevatain and Ardelia
+from Ink Melt, Gilberta's gilberta-usp02.json), else its
+`examples/<op>-p5.json` (a 6★ there with its weapon's third skill at 4,
+no dupe, as the owner's). The gear is a **placeholder** (full artifice):
+the build's own, but where it has none or T3 pieces (Arclight, Alesh,
+Snowshine, Purrchena, Fluorite) the development logs' most common
+loadout for it. The 5★ at P5: Perlica, Chen Qianyu, Wulfgard, Arclight,
+Xaihi, Avywenna, Snowshine, Da Pan, Alesh, Purrchena; the 4★ at P5:
+Akekuri, Catcher, Estella, Fluorite, Antal; the 6★: Ember, Gilberta (P2),
+Lifeng, Laevatain, Ardelia, Last Rite, Pogranichnik, Arcane, Typhoeus,
+Liino, Kay.
+
+**Method.** Each candidate's starting list is the example's with the
+candidate in the Endministrator's rules (its ultimate when ready, its
+combo when lit) and its battle skill from 200 SP just before Rossi's
+(Typhoeus's when not Hovering, Kay's at no Weapon, Akekuri's outside her
+ultimate, as their example lists), opener Si's battle skill. Then `efsim
+rules --guided` from it, the same budget for every team and for the
+current one (both starts, `--rounds 4 --edits 14 --random 2
+--screen-seeds 4 --confirm-seeds 16 --extend 3 --max-seeds 32
+--check-seeds 0 --verify-seeds 0`; seeds 1–32 only, so the ranking's
+seeds are fresh): 22 of 27 searches kept nothing; Chen's and Alesh's
+kept Mimino's ultimate before Rossi's when both are ready (+1.20% ±
+0.58 and +0.61% ± 0.29 in the search; Alesh's final list failed the
+example checks, so his input list stayed), Akekuri's kept her ultimate
+waiting for Rossi's to be ready (+2.48% ± 1.01), Typhoeus's her battle
+skill waiting for a Stagger (+53.58% ± 2.85 on a poor start); the
+current list kept nothing. Each final list against the current team
+(the example list, 70,277 sustained DPS over both starts) on common
+seeds, the objective across both starts (full energy and from zero, the
+mean per seed), by `node scripts/probes/teams/slot-swap.ts` (`efsim
+rules` with several lists plays them on one scenario, so another
+team's list can't be paired there).
+
+| # | In the slot | Element | 32 seeds from 1001 | 48 from 2001 | casual, 48 from 2001 | In this team |
+|---|---|---|---|---|---|---|
+| 1 | **Akekuri** (4★ P5) | Heat | **+12.01% ± 0.82** | **+11.77% ± 0.80** | **+10.44% ± 0.94** | SP from her combo (on a Stagger) and her ultimate's flares, Thermite Cutter's team ATK per skill SP |
+| 2 | Perlica (5★ P5) | Electric | +4.04% ± 0.98 | +2.19% ± 0.77 | +5.12% ± 0.97 | her combo on Si's Final Strikes: Electrification on the enemy; Stanza of Memorials' ATK |
+| 3 | Arcane (6★ P0) | Nature | +2.39% ± 1.18 | +2.08% ± 0.80 | +5.67% ± 0.73 | Arts Susceptibility (Solemn Phalanx, her talent), on Si's Cryo hits most |
+| 4 | Pogranichnik (6★ P0) | Physical | +1.54% ± 1.31 | +3.09% ± 0.78 | +4.95% ± 0.75 | his ultimate's Shieldguards on each Physical Status (Rossi's Lifts); his combo rarely (17 in 32 fights: it needs a Crush or Breach to eat Vulnerable) |
+| 5 | Da Pan (5★ P5) | Physical | −0.64% ± 0.85 | −0.44% ± 0.83 | +4.19% ± 0.80 | his combo at 4 Vulnerable stacks, Lift |
+| 6 | Chen Qianyu (5★ P5) | Physical | −2.07% ± 1.18 | | | combo on Vulnerable: Lift |
+| 7 | Gilberta (6★ P2) | Nature | −2.36% ± 1.23 | | | her field's Arts Susceptibility; few reactions to light her combo |
+| 8 | Wulfgard (5★ P5) | Heat | −4.53% ± 1.00 | | | Heat inflictions and Combustion: Heat, which no teammate amplifies |
+| 9 | Arclight (5★ P5) | Electric | −6.57% ± 0.92 | | | needs Electrification no teammate gives |
+| 10 | Lifeng (6★ P0) | Physical | −7.60% ± 0.94 | | | Physical Susceptibility only on an enemy without Vulnerable (it nearly always has it) |
+| 11 | Kay (6★ P0) | Nature | −8.08% ± 0.96 | | | her Picnic Snacks are never picked up in a simulation |
+| 12 | Alesh (5★ P5) | Cryo | −8.94% ± 1.13 | | | Solidification from Si's Cryo, SP |
+| 13 | Liino (6★ P0) | Electric | −9.03% ± 0.80 | | | team ATK in Vocalist Stance; her combo wants Arts Reactions |
+| 14 | Last Rite (6★ P0) | Cryo | −10.08% ± 0.88 | | | Cryo damage of her own |
+| 15 | Estella (4★ P5) | Cryo | −10.44% ± 0.84 | | | her combo wants Solidification |
+| 16 | Catcher (4★ P5) | Physical | −12.14% ± 0.98 | | | combo never lit (no enemy attack in the simulation) |
+| 17 | Xaihi (5★ P5) | Cryo | −12.68% ± 0.79 | | | Cryo and Nature Amp: Si's Cryo only |
+| 18 | Ember (6★ P0) | Heat | −12.68% ± 0.92 | | | combo never lit (no enemy attack); shields not valued |
+| 19 | Antal (4★ P5) | Electric | −13.85% ± 1.03 | | | Electric and Heat Susceptibility and Amp: neither is this team's |
+| 20 | Ardelia (6★ P0) | Nature | −13.99% ± 0.72 | | | her combo wants an enemy without Vulnerable |
+| 21 | Avywenna (5★ P5) | Electric | −14.63% ± 0.80 | | | needs Electric inflictions no teammate gives |
+| 22 | Purrchena (5★ P5) | Physical | −15.30% ± 1.12 | | | combo never lit (no enemy attack) |
+| 23 | Snowshine (5★ P5) | Cryo | −15.34% ± 0.91 | | | combo never lit (no enemy attack); heals not valued |
+| 24 | Fluorite (4★ P5) | Nature | −15.83% ± 1.03 | | | |
+| 25 | Typhoeus (6★ P0) | Nature | −20.98% ± 1.09 | | | wants Nature inflictions no teammate gives |
+| 26 | Laevatain (6★ P0) | Heat | −35.43% ± 1.06 | | | her ultimate takes control for the rest of the fight (no swap back); without it −14.13% ± 1.04 |
+
+The Endministrator's place is between Pogranichnik and Da Pan: four
+operators beat her on the 48 seeds, Akekuri by far. Perlica, Arcane and
+Pogranichnik are one tie (each within the others' noise on 80 seeds and
+under the casual player). Under the casual player (docs/design/rules.md
+"The player model"; the same lists, searched under `tight`; the current
+team 55,521) the Endministrator loses more than the others: Perlica,
+Arcane, Pogranichnik and Da Pan each gain about 3 to 5 points more
+against her than under `tight` (Da Pan −0.44% → +4.19%), Akekuri a
+little less (+11.77% → +10.44%). Akekuri's list
+([si-mimino-rossi-akekuri.rules.json](../../examples/variants/si-mimino-rossi-akekuri.rules.json))
+guards her combo with "not while her ultimate plays": the search's own
+list pressed it inside her ultimate, cutting its team ATK and zone
+(squad_atk, zone_hold), which the example checks refuse; that list was
++13.63% ± 0.87 on the seeds from 1001.
+
+**What the top three give Rossi and Si** (`efsim rules <scenario>
+<list> --contribution --by-kind`, 32 seeds from 1001, full energy, the
+whole 300 s fight; the scenarios and lists:
+[Akekuri](../../examples/variants/si-mimino-rossi-akekuri.scenario.json),
+[Perlica](../../examples/variants/si-mimino-rossi-perlica.scenario.json),
+[Arcane](../../examples/variants/si-mimino-rossi-arcane.scenario.json),
+each with its `.rules.json` and `-zero` companion beside it):
+
+| DPS (share) | Endministrator | Akekuri | Perlica | Arcane |
+|---|---|---|---|---|
+| Team | 69,316 | 79,544 | 74,089 | 71,963 |
+| Rossi own | 36,842 (53.2%) | **45,764** (57.5%) | 39,517 (53.3%) | 37,952 (52.7%) |
+| Rossi credited | 27,507 (39.7%) | 29,715 (37.4%) | 28,075 (37.9%) | 27,841 (38.7%) |
+| Si own | 24,459 (35.3%) | 27,802 (35.0%) | 27,231 (36.8%) | **28,374** (39.4%) |
+| Si credited | 26,562 (38.3%) | 27,724 (34.9%) | 27,605 (37.3%) | 27,472 (38.2%) |
+| Mimino own / credited | 2,460 / 8,425 | 3,005 / 8,891 | 2,343 / 8,182 | 2,383 / 7,009 |
+| The slot's own / credited | 5,555 / 6,822 (9.8%) | 2,974 / **13,215** (16.6%) | 4,998 / 10,228 (13.8%) | 3,255 / 9,641 (13.4%) |
+| Rossi's battle skill / ultimate (by kind) | 13,975 / 13,552 | 18,232 / 17,289 | 14,527 / 15,501 | 13,452 / 14,487 |
+| Si's combo / basic (by kind) | 8,312 / 7,998 | 8,985 / 9,362 | 9,595 / 8,831 | 10,715 / 9,058 |
+| Team SP income (a second) | 13.06 | **15.31** | 13.02 | 12.92 |
+
+Every one of the three raises both Rossi's and Si's own damage. What
+each feeds:
+
+- **Akekuri: SP.** Her combo (lit by every Stagger node and break,
+  17 in seed 1) and her ultimate's three flares give the team 2.27 SP a
+  second (+17% of the income, 5.0% of the team's damage by the SP
+  share), which Rossi spends: 30 battle skills a fight against 25
+  (seed 1), her battle skill +30% and her ultimate +28%. Thermite
+  Cutter's team ATK per skill SP is 5.6% of the team's damage (56% of
+  it on Rossi's hits, 34% on Si's), the Frontiers set's DMG 3.9%, SQUAD!
+  ON ME! (P3) 0.6%. She adds no Vulnerable, Physical Susceptibility or
+  Amp, and her own hits are 3.7%.
+- **Perlica: Electrification.** Her combo lights on each Final Strike
+  of the controlled Si (15 in seed 1) and forces Electrification, 5.2% of
+  the team's damage (47% on Si's hits, 40% on Rossi's); Stanza of
+  Memorials' ATK 3.6%; Stagger 0.6%.
+- **Arcane: Arts Susceptibility.** Solemn Phalanx's WILL Susceptibility
+  and its burst (3.2% + 2.8%) and her talent's (1.3%), about half on
+  Si's Cryo hits; her placeholder Eternal Xiranite set 2.0%, which
+  Mimino wears too (Mimino's credit falls from 12.2% to 9.7%: the
+  same team effect twice is not twice the effect).
+
+Rossi's combos don't need the Endministrator: 24 a fight (seed 1) with
+her and with Akekuri, Mimino's Vulnerable and Si's Cryo opening them. What the
+Endministrator gives is Reflection of Authority's ATK (4.0% of the
+team's damage), her own hits (8.0%) and her Crystals' Physical DMG
+taken (0.7%).
+
+**Caveats.**
+
+- **Placeholder builds for the candidate**: its example build's gear
+  and weapon, not the owner's (unknown); a 4★ or 5★ weapon in a
+  `-p5.json` build at 9/9/9. Akekuri's Thermite Cutter at 9/9/5 and
+  Frontiers gear are her build in the owner's Estella team. A gear
+  search (`efsim gear-loop`) for the slot was not run.
+- **Akekuri rests on 6 development logs** (`efsim zmdlogs list --with
+  Akekuri`; bias −0.9%, docs/accuracy.md By operator) and on her SP:
+  in-game test [112](../in-game-tests.md#test-112) (her ultimate at
+  full SP: do its flares still give Thermite Cutter's layers?) is
+  ready; here the team's SP was never lost at the cap. Perlica 15 logs
+  (bias +0.0%; tests [66](../in-game-tests.md#test-66) and
+  [68](../in-game-tests.md#test-68) ready), Arcane 83 (−0.5%),
+  Pogranichnik 13 (−0.2%), Da Pan 1.
+- **Not valued**: shields, heals and Protection (Ember, Snowshine,
+  Catcher, Purrchena, Xaihi, Liino), and the combos the controlled
+  operator's being attacked lights: the simulated Rhodagn attacks no
+  one, so those combos never light. Kay's Picnic Snacks are never
+  picked up in a simulation. Laevatain's ultimate keeps her the
+  controlled operator to the fight's end (the rule driver has no swap
+  back).
+- **The example checks**: Rossi's combo and battle skill are flagged
+  as cutting her ultimate's Crit DMG buff (ult_crit_damage) in about a
+  third of the runs on this owner-gear scenario, the current team's
+  list included (11 of 32 runs), so it is the same for every list
+  here. Da Pan's combo is flagged as cutting his ultimate's Prep
+  Ingredients, which his talent's combo is meant to spend (a cooldown
+  cut), and Avywenna's battle skill her ultimate's Thunderlance EX,
+  which it pulls back by design: both lists kept as found.
+- The searches used a small budget (one to four rounds of 16 edits);
+  the top lists are near the example's, so a larger search may find
+  more for any of them, the current team included.
 
 ## Caveats
 

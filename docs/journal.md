@@ -4,9 +4,43 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 405 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 406 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-21: Round 80: who takes the Endministrator's slot in the Si team
+
+**Goal.** The owner: "there's other operators Endmin can be swapped with who will give significant boosts for both
+Rossi and Si." Which of the owner's operators in the Endministrator's slot of the owner-gear Si, Mimino, Rossi team
+gives the most damage.
+
+**Done.** 26 candidates (every kit the owner has), each on its example build (4★ and 5★ at P5, 6★ at P0, Gilberta
+P2, the owner's 2026-12-21 roster), placeholder gear (the build's own; the logs' most common loadout for the five
+builds without gear or with T3), a starting list (the example's with the candidate's ultimate when ready, combo when
+lit, battle skill from 200 SP) and one guided search each, the same budget for all and for the current list (4 rounds
+of 14 edits, 4 screen and 16 confirm seeds, both starts). The final lists against the current team on seeds from 1001,
+the top five on 48 from 2001 and under the casual player, the top three's contribution reports. Write-up:
+docs/teams/si-mimino-rossi-endmin.md "Who could take the Endministrator's slot (round 80)"; the top three's
+scenarios and lists in examples/variants/si-mimino-rossi-{akekuri,perlica,arcane}.*; the pairing probe
+scripts/probes/teams/slot-swap.ts.
+
+**Result.** Akekuri +12.01% ± 0.82 (32 seeds), +11.77% ± 0.80 (48 from 2001), casual +10.44% ± 0.94: her SP (combo on
+Stagger, ultimate flares: +17% of the team's income) buys Rossi five more battle skills (seed 1: 30 against 25), and Thermite Cutter's
+team ATK per skill SP is 5.6% of the team's damage. Perlica, Arcane and Pogranichnik +2–3% (a tie), Da Pan ties the
+Endministrator, the other 21 lose 2–35%. Each of the top three raises both Rossi's and Si's own damage.
+
+**Decisions.** Akekuri's list guards her combo outside her ultimate by hand: the search's list pressed it inside her
+ultimate (+13.63%), which the example checks refuse (squad_atk, zone_hold cut). Laevatain was also played without her
+ultimate (it keeps her controlled to the end: no swap back in the rule driver). Alesh's search's final list failed the
+example checks, so his input list stayed.
+
+**Gaps, named for the lead.** `efsim rules` has no `--player` (the casual numbers came through the probe, which
+builds the rules jobs itself) and pairs lists only on one scenario (another team's list can't be compared: the
+probe). On the owner-gear scenario the example checks flag Rossi's combo and battle skill as cutting ult_crit_damage
+in about a third of runs at seeds 1001+, the current list included (11 of 32). The checks flag Da Pan's combo
+spending Prep Ingredients and Avywenna's battle skill pulling back her Thunderlance EX, both by design. The
+simulated enemy attacks no one, so the combos of Ember, Snowshine, Catcher and Purrchena never light. Every list's
+robustness line has the bot (no delay) 25–35% below the 0.3 s player (not followed).
 
 ## 2026-12-21: Round 78 C: the per-landing core's caches and the young generation
 
@@ -376,47 +410,3 @@ windows: a Sign neither side shows) and the queue (test 131), recorded in docs/o
 and 5.
 
 Dead ends: a tolerance for presses 1–3 frames before a chain window (a log-only fudge, and not hers alone).
-
-## 2026-12-20: Round 74 agent A: the teammate model
-
-Goal: accuracy round 74, agent A (base 63499072): fix the known model
-error "Laevatain's teammate chain doubled after her ultimate takes
-control", then split the teammates' remaining damage deficit in the
-unaided simulation (−6.0%: 8738 steps, 27.04 M against 8497, 28.78 M)
-into step count, the steps' value and the forced run's free time.
-
-Done:
-
-- The fix: teammates.ts `controlChange` (drivers.ts applyAt's swap,
-  casting.ts's takesControl cast) drops both the left and the taken
-  operator's pending `auto` before the left one's fresh start.
-  tests/teammate-invariants.test.ts KNOWN_DOUBLED is empty. Moved: the
-  examples antal-focus 805451.705 → 688333.851 (−14.5%) and
-  gilberta-gravity-field 470714.634 → 418083.053 (−11.2%), Laevatain's
-  second chain gone; team-ab: every default team's fight the same (no
-  team has Laevatain); measure --unaided: no log's verdict moved, the 97
-  fights' mean −26.2% → −26.2% (c627, 79cc, bb80, d469 by 0.1 point).
-- The split (docs/open-problems.md "The unaided simulation of the
-  logs" point 6, round 74): the forced run is −5.8% too, so the
-  unaided run's own free time is about nothing in all. Its parts, new
-  probe scripts/probes/teammates/step-value.ts from teammate-steps.ts's
-  rows: count +1.7%, mix +3.5%, hits a step −4.3% (287 steps cut by the
-  operator's own press a median 6 frames after they start), value a hit
-  −6.8%, of which the matched hits' −4.8% is the team's cascade
-  (modifier-census.ts `--teammates`, new: the forced run's teammate
-  landings against the logged teammate hits; Staggered +0.33 M).
-- Tried and dropped: shorter start delays with a longer pause
-  (docs/tried/2026-12-20-teammate-start-short.diff): every 2–8 s free
-  stretch overfilled.
-
-Decisions: no teammate-model change for the deficit. The logs'
-teammates attack in some free stretches and not at all in others
-(about 3 in 10 after an own skill, 3 in 4 at the fight's start), each
-operator the same way across fights (Tangtang over the model's count in
-none of 9 fights, Rossi under in 5 of 8): a mechanism no data file read
-so far gives (Json/AIConfig/AIGlobalSetting.json, not fetched, holds
-only global timers), so no per-operator fit.
-
-Dead ends: the chain's pace (step to step within 1–2 frames of the
-logs'); the stretch-length shape is a deterministic model's compromise
-(no stretch under 2 s filled, 4–8 s overfilled by 19%).
