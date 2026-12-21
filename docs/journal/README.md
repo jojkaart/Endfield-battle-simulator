@@ -9,6 +9,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-21: Round 78 C: the per-landing core's caches and the young generation](2026-12-21-03-round-78-c-the-per-landing-core-s-caches-and-the-young.md)
+- [2026-12-21: Round 77: Rossi's Wolven Ambrage judged at frame 35; Crush against her battle skill](2026-12-21-01-round-77-rossi-s-wolven-ambrage-judged-at-frame-35-crush.md)
 - [2026-12-20: Round 76: the SP share in the contribution report](2026-12-20-10-round-76-the-sp-share-in-the-contribution-report.md)
 - [2026-12-20: Round 75: the contribution report](2026-12-20-09-round-75-the-contribution-report.md)
 - [2026-12-20: Round 74 agent B: the unaided simulation's Stagger shortfall](2026-12-20-08-round-74-agent-b-the-unaided-simulation-s-stagger-shortfall.md)

@@ -571,6 +571,8 @@ interface KitScope {
   readonly isSkill: (id: string) => boolean;
   /** Whether a skill ID is a combo-kind skill of the owner's kit cast with the combo window (`openCombo` `skills` name them); none for equipment. */
   readonly isComboSkill?: (id: string) => boolean;
+  /** Whether a skill of the owner's kit has a kit jump at that skill frame (`judgeJump` names one); none for equipment. */
+  readonly hasKitJump?: (id: string, at: number) => boolean;
   /** Whether a skill or source ID is one the kit can read values from. */
   readonly isSource: (id: string) => boolean;
   /** Throws unless the source has the key (at every level, for skills). */
@@ -858,6 +860,11 @@ function kitChecker(scope: KitScope) {
         case "cancelHits":
         case "endAction":
           break;
+        case "judgeJump": {
+          if (!scope.isSkill(a.skill)) throw new Error(`${where}: ${a.skill} isn't one of ${scope.owner}'s skills`);
+          if (!scope.hasKitJump?.(a.skill, a.at)) throw new Error(`${where}: judgeJump: ${a.skill} has no kit jump at frame ${a.at} (KitSkill.jumps)`);
+          break;
+        }
         case "endControl":
           if (!a.status) throw new Error(`${where}: endControl names the control status it ends`);
           break;
@@ -1177,6 +1184,7 @@ function loadOperatorKit(data: KitData, file: string, kit: RawKit, options: KitL
     buffDefs: new Map((kit.buffs ?? []).map((b) => [b.id, b])),
     isSkill: ownSkill,
     isComboSkill: (id) => kit.skills.some((x) => x.skillId === id && x.damageType === "combo" && x.comboWindow !== false),
+    hasKitJump: (id, at) => kit.skills.some((x) => x.skillId === id && (x.jumps ?? []).some((k) => k.at === at)),
     isSource: (id) => attached.has(id) || ownSkill(id),
     talentSources: (i) => {
       const index = [...new Set((op.talentNodes ?? []).map((n) => n.index))].sort((a, b) => a - b)[i];
