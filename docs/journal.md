@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 407 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 408 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -29,6 +29,40 @@ Decision: the suspicions hold as counts but not as CPU: removing the avoidable
 half saves at most 2–3% of a rule run, 1–1.5% of a log replay; nothing built
 (the brief's stop rule). The owner's later relaxation (small floating-point
 drift allowed) doesn't change it: the bound is on the work, not on its order.
+
+## 2026-12-21: Round 80: who takes the Endministrator's slot in the Si team
+
+**Goal.** The owner: "there's other operators Endmin can be swapped with who will give significant boosts for both
+Rossi and Si." Which of the owner's operators in the Endministrator's slot of the owner-gear Si, Mimino, Rossi team
+gives the most damage.
+
+**Done.** 26 candidates (every kit the owner has), each on its example build (4★ and 5★ at P5, 6★ at P0, Gilberta
+P2, the owner's 2026-12-21 roster), placeholder gear (the build's own; the logs' most common loadout for the five
+builds without gear or with T3), a starting list (the example's with the candidate's ultimate when ready, combo when
+lit, battle skill from 200 SP) and one guided search each, the same budget for all and for the current list (4 rounds
+of 14 edits, 4 screen and 16 confirm seeds, both starts). The final lists against the current team on seeds from 1001,
+the top five on 48 from 2001 and under the casual player, the top three's contribution reports. Write-up:
+docs/teams/si-mimino-rossi-endmin.md "Who could take the Endministrator's slot (round 80)"; the top three's
+scenarios and lists in examples/variants/si-mimino-rossi-{akekuri,perlica,arcane}.*; the pairing probe
+scripts/probes/teams/slot-swap.ts.
+
+**Result.** Akekuri +12.01% ± 0.82 (32 seeds), +11.77% ± 0.80 (48 from 2001), casual +10.44% ± 0.94: her SP (combo on
+Stagger, ultimate flares: +17% of the team's income) buys Rossi five more battle skills (seed 1: 30 against 25), and Thermite Cutter's
+team ATK per skill SP is 5.6% of the team's damage. Perlica, Arcane and Pogranichnik +2–3% (a tie), Da Pan ties the
+Endministrator, the other 21 lose 2–35%. Each of the top three raises both Rossi's and Si's own damage.
+
+**Decisions.** Akekuri's list guards her combo outside her ultimate by hand: the search's list pressed it inside her
+ultimate (+13.63%), which the example checks refuse (squad_atk, zone_hold cut). Laevatain was also played without her
+ultimate (it keeps her controlled to the end: no swap back in the rule driver). Alesh's search's final list failed the
+example checks, so his input list stayed.
+
+**Gaps, named for the lead.** `efsim rules` has no `--player` (the casual numbers came through the probe, which
+builds the rules jobs itself) and pairs lists only on one scenario (another team's list can't be compared: the
+probe). On the owner-gear scenario the example checks flag Rossi's combo and battle skill as cutting ult_crit_damage
+in about a third of runs at seeds 1001+, the current list included (11 of 32). The checks flag Da Pan's combo
+spending Prep Ingredients and Avywenna's battle skill pulling back her Thunderlance EX, both by design. The
+simulated enemy attacks no one, so the combos of Ember, Snowshine, Catcher and Purrchena never light. Every list's
+robustness line has the bot (no delay) 25–35% below the 0.3 s player (not followed).
 
 ## 2026-12-21: Round 79: state sharing measured, not redesigned
 
@@ -393,23 +427,3 @@ phase, as the enrage is (stagerules.ts enrageCast), so the check's replay keeps 
 **Still open.** Si's combo slashes' Stagger (about 30 a combo in the bars, none in the kit; agent D's kit), Tower 15's
 Hammer Bear drops of 24–31, the interrupt's exact frame, the Rodin's refill. docs/open-problems.md, the unaided
 section's point 1.
-
-## 2026-12-20: Round 74 agent D: Si and Rossi in the unaided simulation
-
-Goal: split the unaided simulation's error on the owner's new team's operators (Si 46 fights −22.7%, Rossi 16
-−29.0%, Mimino 3 −4.7% at 63499072) into the simulation's own timing upstream and a kit or window rule of theirs.
-
-Found (docs/open-problems.md "The unaided simulation of the logs" item 7, and the Mimino section's last bullet): no
-kit change. Si's combo loses count (35 of 162 dropped) and value (−13.5% a combo); her windows open on teammates'
-consumed Cryst or Heat, and every shut window has a teammate's event as its check opener, the same event later in the
-simulation (15 of 36) or absent there (21). Her Artful Intent burst is a record of the team's damage, so it follows
-the team's deficit. Rossi's 24 ultimates are all on time; their loss is value (her combo_crit after dropped sequences,
-the Stagger). The icon queue is the largest single part: under `combo-queue=free` the 54 fights' mean −23.3% →
-−16.6% (Si +6.8 points, Rossi +10.0); of the three's 17 queue drops, 4 are an icon opened inside its cooldown in the
-check too (test 128), 4 Rossi's sequence 2 (test 136), the rest icons only the simulation lit. Ruled out: their crit
-rates (z −0.90, +0.79), Si's combo count (the final hit's scale 6.456 against 6.425).
-
-One placement lead left open: Si's Initial Stroke event matched to her next battle skill (6a02, c779, f4d7), so the
-check forces a Final Stroke the unaided run drops (no Inksoul). Not fixed: castassembly.ts is shared, the check's
-own error small, the unaided gain three presses. Two probes kept: scripts/probes/unaided/late-openers.ts and
-scripts/probes/placement/cast-event-lags.ts.
