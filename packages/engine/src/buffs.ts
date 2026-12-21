@@ -108,12 +108,18 @@ export function buffEndedEvent(instances: readonly ActiveBuff[], frame: number, 
 
 /** One buffEnded event per owner and buff among instances that end together at a frame (buffEndedEvent), in order of first appearance. */
 export function buffEndedEvents(instances: readonly ActiveBuff[], frame: number, consumed: boolean): BuffEndedEvent[] {
+  if (instances.length === 0) return [];
+  if (instances.length === 1) return [buffEndedEvent(instances, frame, consumed)];
   const groups = new Map<string, ActiveBuff[]>();
   for (const b of instances) {
     const k = `${b.owner}:${b.id}`;
-    groups.set(k, [...(groups.get(k) ?? []), b]);
+    const g = groups.get(k);
+    if (g) g.push(b);
+    else groups.set(k, [b]);
   }
-  return [...groups.values()].map((g) => buffEndedEvent(g, frame, consumed));
+  const out: BuffEndedEvent[] = [];
+  for (const g of groups.values()) out.push(buffEndedEvent(g, frame, consumed));
+  return out;
 }
 
 /** A buff attribute's hit filters (its KitBuffModifier's), judged by readers of the attribute per landing. */
