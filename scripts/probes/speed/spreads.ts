@@ -15,16 +15,13 @@
 //       --workers 1: ≥ 26 keys 0.25 s of 12.0 s, every spread at most 0.43 s; c77c: 0.23 s and 0.33 s of 17.7 s). The
 //       added copies run at one megamorphic site, so a bound: the small objects' share most of all.
 // Writes nothing; the command's own output is dropped.
-import { spawnSync } from "node:child_process";
-import { register } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-// heap.ts by path, not @efsim/data: that would load the engine in the measured process before the hook is registered.
-import { YOUNG_GENERATION_FLAG } from "../../../packages/data/src/heap.ts";
 import { printHelp } from "../../usage.ts";
+import { alternate, atExit, boundLines, commandArgs, install, measured, probeMode } from "./hook.ts";
 
-if (printHelp(process.env.EFSIM_SPREADS_MODE ? [] : process.argv.slice(2), import.meta.url)) process.exit(0);
+if (printHelp(probeMode() ? [] : process.argv.slice(2), import.meta.url)) process.exit(0);
 
 /** The loader hook's source, registered as a data: URL in the measured process. */
 const HOOKS = String.raw`
@@ -51,8 +48,8 @@ export async function load(url, context, nextLoad) {
 
 interface Site { calls: number; keys: number; state: number; arrays: number }
 
-/** In the measured process (EFSIM_SPREADS_MODE set): the counters, the hook, and the report at exit (stderr). */
-function install(mode: string): void {
+/** In the measured process: the counters, the hook, and the payload at its exit. */
+function start(mode: string): void {
   const g = globalThis as unknown as { __efsimSpread: (v: unknown, site: string) => unknown };
   const isState = (v: object) => "scheduled" in v && "triggerState" in v;
   if (mode.startsWith("double:")) {
@@ -69,10 +66,7 @@ function install(mode: string): void {
       }
       return v;
     };
-    process.on("exit", () => {
-      const c = process.cpuUsage();
-      process.stderr.write(`EFSIM-SPREADS doubled ${doubled} cpu ${((c.user + c.system) / 1e6).toFixed(2)}${sink === undefined ? "" : ""}\n`);
-    });
+    atExit(() => ({ doubled, sunk: sink === undefined ? 0 : 1 }));
   } else {
     const sites = new Map<string, Site>();
     // %HaveSameMap needs --allow-natives-syntax, which the --maps run passes.
@@ -100,25 +94,12 @@ function install(mode: string): void {
       }
       return v;
     };
-    process.on("exit", () => {
-      const rows = [...sites].map(([site, s]) => ({ site, ...s }));
-      process.stderr.write(`EFSIM-SPREADS ${JSON.stringify({ rows, maps: maps.map((m) => m.n).sort((a, b) => b - a) })}\n`);
-    });
+    atExit(() => ({ rows: [...sites].map(([site, s]) => ({ site, ...s })), maps: maps.map((m) => m.n).sort((a, b) => b - a) }));
   }
-  register(`data:text/javascript,${encodeURIComponent(HOOKS)}`);
+  install(HOOKS);
 }
 
-/** Runs the command once under the counters; the EFSIM-SPREADS line's payload. */
-function measured(mode: string, args: readonly string[]): string {
-  const flags = [YOUNG_GENERATION_FLAG, ...(mode === "maps" ? ["--allow-natives-syntax"] : []), "--import", fileURLToPath(import.meta.url)];
-  const r = spawnSync(process.execPath, [...flags, "packages/cli/src/main.ts", ...args], { env: { ...process.env, EFSIM_SPREADS_MODE: mode }, encoding: "utf8", maxBuffer: 1 << 30 });
-  const line = r.stderr.split("\n").find((l) => l.startsWith("EFSIM-SPREADS "));
-  if (r.status !== 0 || !line) throw new Error(`the command failed (exit ${r.status}): ${r.stderr.slice(-800)}`);
-  return line.slice("EFSIM-SPREADS ".length);
-}
-
-function report(payload: string, top: number): void {
-  const { rows, maps } = JSON.parse(payload) as { rows: (Site & { site: string })[]; maps: number[] };
+function report({ rows, maps }: { readonly rows: (Site & { site: string })[]; readonly maps: number[] }, top: number): void {
   const sum = (f: (s: Site) => number) => rows.reduce((a, s) => a + f(s), 0);
   const out: string[] = [];
   out.push(`${rows.length} sites; ${sum((s) => s.calls)} spreads, ${sum((s) => s.keys)} keys copied; ${sum((s) => s.state)} of a TimelineState`);
@@ -137,31 +118,15 @@ function report(payload: string, top: number): void {
 }
 
 function main(): void {
-  const argv = process.argv.slice(2);
-  const dash = argv.indexOf("--");
-  if (dash < 0) throw new Error("usage: the efsim command after `--` (see --help)");
-  const { values } = parseArgs({ args: argv.slice(0, dash), options: { top: { type: "string" }, maps: { type: "boolean" }, double: { type: "string" }, repeat: { type: "string" }, runs: { type: "string" } } });
-  const args = argv.slice(dash + 1);
-  if (values.double === undefined) return report(measured(values.maps ? "maps" : "count", args), Number(values.top ?? 30));
+  const { own, command } = commandArgs();
+  const { values } = parseArgs({ args: own, options: { top: { type: "string" }, maps: { type: "boolean" }, double: { type: "string" }, repeat: { type: "string" }, runs: { type: "string" } } });
+  // %HaveSameMap, the --maps mode's.
+  if (values.double === undefined) return report(measured(import.meta.url, values.maps ? "maps" : "count", command, values.maps ? ["--allow-natives-syntax"] : []), Number(values.top ?? 30));
   const repeat = Number(values.repeat ?? 10);
-  const runs = Number(values.runs ?? 2);
-  const cpu = { plain: [] as number[], doubled: [] as number[] };
-  let doubled = 0;
-  for (let i = 0; i < runs; i++) {
-    for (const side of ["plain", "doubled"] as const) {
-      const line = measured(`double:${side === "plain" ? 1e9 : Number(values.double)}:${repeat}`, args);
-      const [, n, s] = /doubled (\d+) cpu ([\d.]+)/.exec(line) ?? [];
-      cpu[side].push(Number(s));
-      if (side === "doubled") doubled = Number(n);
-      process.stderr.write(`spreads: ${side} run ${i + 1}: ${s} s CPU\n`);
-    }
-  }
-  const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
-  const added = mean(cpu.doubled) - mean(cpu.plain);
-  process.stdout.write(`plain ${cpu.plain.join(", ")} s CPU; ${doubled} spreads of ≥ ${values.double} keys each made ${repeat} more times: ${cpu.doubled.join(", ")} s\n`);
-  process.stdout.write(`those spreads cost the run about ${(added / repeat).toFixed(3)} s (${((100 * added) / repeat / mean(cpu.plain)).toFixed(1)}% of ${mean(cpu.plain).toFixed(2)} s)\n`);
+  const r = alternate("spreads", Number(values.runs ?? 2), (side) => measured<{ doubled: number }>(import.meta.url, `double:${side === "plain" ? 1e9 : Number(values.double)}:${repeat}`, command), { plain: "plain", added: "doubled" });
+  process.stdout.write(boundLines(r.plain.map((x) => x.cpu), r.added.map((x) => x.cpu), repeat, { head: `plain {plain} s CPU; ${r.added.at(-1)?.doubled ?? 0} spreads of ≥ ${values.double} keys each made ${repeat} more times: {added} s`, what: "those spreads" }).join("\n") + "\n");
 }
 
-const mode = process.env.EFSIM_SPREADS_MODE;
-if (mode) install(mode);
+const mode = probeMode();
+if (mode) start(mode);
 else if (resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)) main();

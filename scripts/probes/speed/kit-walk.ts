@@ -18,16 +18,13 @@
 //       hasComboTrigger, actions.ts castableSkill, snapshotTicks), `all` (every group at once; default).
 //   Round 81 numbers: docs/design/timeline.md "Compiled kits (round 81)".
 // Writes nothing; the command's own output is dropped.
-import { spawnSync } from "node:child_process";
-import { register } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-// heap.ts by path, not @efsim/data: that would load the engine in the measured process before the hook is registered.
-import { YOUNG_GENERATION_FLAG } from "../../../packages/data/src/heap.ts";
 import { printHelp } from "../../usage.ts";
+import { alternate, atExit, boundLines, commandArgs, countCalls, measured, probeMode, repeatCalls, type Calls, type Target } from "./hook.ts";
 
-if (printHelp(process.env.EFSIM_KITWALK_MODE ? [] : process.argv.slice(2), import.meta.url)) process.exit(0);
+if (printHelp(probeMode() ? [] : process.argv.slice(2), import.meta.url)) process.exit(0);
 
 /** The wrapped functions by group, each by its file under packages/engine/src. */
 export const GROUPS: Readonly<Record<string, readonly (readonly [string, string])[]>> = {
@@ -59,100 +56,35 @@ export const GROUPS: Readonly<Record<string, readonly (readonly [string, string]
 /** Counted only (the census's per-landing denominator), never repeated. */
 const COUNTED: readonly (readonly [string, string])[] = [["timeline/landing.ts", "landHit"]];
 
-/** The loader hook's source: `function f(` → `function __walk_f(`, and a wrapper `f` (exported as f was) appended. */
-function hooks(targets: readonly (readonly [string, string])[]): string {
-  return String.raw`
-const TARGETS = ${JSON.stringify(targets)};
-export async function load(url, context, nextLoad) {
-  const r = await nextLoad(url, context);
-  if (!url.startsWith("file:") || !url.includes("/packages/engine/src/")) return r;
-  const file = url.slice(url.indexOf("/packages/engine/src/") + "/packages/engine/src/".length);
-  const names = TARGETS.filter(([f]) => f === file).map(([, n]) => n);
-  if (!names.length) return r;
-  let source = typeof r.source === "string" ? r.source : Buffer.from(r.source).toString("utf8");
-  for (const name of names) {
-    const re = new RegExp("(^|\\n)(export )?function " + name + "\\(");
-    const m = re.exec(source);
-    if (!m) throw new Error("kit-walk: no function " + name + " in " + file);
-    source = source.replace(re, m[1] + "function __walk_" + name + "(");
-    source += "\n" + (m[2] ?? "") + "function " + name + "(...a) { return globalThis.__efsimWalk(" + JSON.stringify(name) + ", __walk_" + name + ", a); }\n";
-  }
-  return { ...r, source };
-}`;
-}
+const engine = (ts: readonly (readonly [string, string])[]): Target[] => ts.map(([f, n]) => [`packages/engine/src/${f}`, n]);
 
-interface Calls {
-  all: number;
-  outer: number;
-}
-
-/** In the measured process (EFSIM_KITWALK_MODE set): the counters or the repeats, the hook, and the report at exit (stderr). */
-function install(mode: string, group: string): void {
-  const g = globalThis as unknown as { __efsimWalk: (name: string, f: (...a: unknown[]) => unknown, a: unknown[]) => unknown };
-  const wrapped = group === "all" ? Object.values(GROUPS).flat() : (GROUPS[group] ?? []);
-  if (!wrapped.length) throw new Error(`kit-walk: no group ${group}`);
-  let depth = 0;
-  if (mode.startsWith("repeat:")) {
-    const k = Number(mode.slice("repeat:".length));
-    let repeated = 0;
-    g.__efsimWalk = (_name, f, a) => {
-      if (depth > 0) return f(...a);
-      depth++;
-      try {
-        const out = f(...a);
-        for (let i = 0; i < k; i++) f(...a);
-        if (k > 0) repeated++;
-        return out;
-      } finally {
-        depth--;
-      }
-    };
-    process.on("exit", () => {
-      const c = process.cpuUsage();
-      process.stderr.write(`EFSIM-KITWALK repeated ${repeated} cpu ${((c.user + c.system) / 1e6).toFixed(2)}\n`);
-    });
-    register(`data:text/javascript,${encodeURIComponent(hooks(wrapped))}`);
-    return;
+/** In the measured process: the counters or the repeats (hook.ts), printed at its exit. */
+function start(o: Mode): void {
+  const wrapped = engine(o.group === "all" ? Object.values(GROUPS).flat() : (GROUPS[o.group] ?? []));
+  if (!wrapped.length) throw new Error(`kit-walk: no group ${o.group}`);
+  if (o.repeat !== undefined) {
+    const n = repeatCalls("kit-walk", wrapped, o.repeat);
+    return atExit(() => n);
   }
-  const calls = new Map<string, Calls>();
   const kinds = new Map<string, number>();
   const kindOf = (fn: string, x: unknown) => `${fn} ${x === null || typeof x !== "object" ? typeof x : Array.isArray(x) ? "array" : (Object.keys(x)[0] ?? "{}")}`;
-  g.__efsimWalk = (name, f, a) => {
-    let c = calls.get(name);
-    if (!c) calls.set(name, (c = { all: 0, outer: 0 }));
-    c.all++;
-    if (depth === 0) c.outer++;
-    if (name === "test" || name === "evaluate") {
-      const key = kindOf(name, a[0]);
-      kinds.set(key, (kinds.get(key) ?? 0) + 1);
-    }
-    // landHit's own calls nest the interpreter's: it's no wrapped function of a group.
-    if (name === "landHit") return f(...a);
-    depth++;
-    try {
-      return f(...a);
-    } finally {
-      depth--;
-    }
-  };
-  process.on("exit", () => {
-    const c = process.cpuUsage();
-    process.stderr.write(`EFSIM-KITWALK ${JSON.stringify({ calls: [...calls], kinds: [...kinds], cpu: (c.user + c.system) / 1e6 })}\n`);
+  // landHit's own calls nest the interpreter's: it's no wrapped function of a group.
+  const calls = countCalls("kit-walk", wrapped, engine(COUNTED), (name, a) => {
+    if (name !== "test" && name !== "evaluate") return;
+    const key = kindOf(name, a[0]);
+    kinds.set(key, (kinds.get(key) ?? 0) + 1);
   });
-  register(`data:text/javascript,${encodeURIComponent(hooks([...wrapped, ...COUNTED]))}`);
+  atExit(() => ({ calls: [...calls], kinds: [...kinds] }));
 }
 
-/** Runs the command once under the hook; the EFSIM-KITWALK line's payload. */
-function measured(mode: string, group: string, args: readonly string[]): string {
-  const flags = [YOUNG_GENERATION_FLAG, "--import", fileURLToPath(import.meta.url)];
-  const r = spawnSync(process.execPath, [...flags, "packages/cli/src/main.ts", ...args], { env: { ...process.env, EFSIM_KITWALK_MODE: mode, EFSIM_KITWALK_GROUP: group }, encoding: "utf8", maxBuffer: 1 << 30 });
-  const line = r.stderr.split("\n").find((l) => l.startsWith("EFSIM-KITWALK "));
-  if (r.status !== 0 || !line) throw new Error(`the command failed (exit ${r.status}): ${r.stderr.slice(-800)}`);
-  return line.slice("EFSIM-KITWALK ".length);
+/** The measured process's mode: a group's functions counted, or each outermost call made `repeat` more times. */
+interface Mode {
+  readonly group: string;
+  readonly repeat?: number;
 }
+const run = <T extends object>(o: Mode, args: readonly string[]) => measured<T>(import.meta.url, JSON.stringify(o), args);
 
-function report(payload: string, top: number): void {
-  const { calls, kinds, cpu } = JSON.parse(payload) as { calls: [string, Calls][]; kinds: [string, number][]; cpu: number };
+function report({ calls, kinds, cpu }: { readonly calls: [string, Calls][]; readonly kinds: [string, number][]; readonly cpu: number }, top: number): void {
   const landings = calls.find(([n]) => n === "landHit")?.[1].all ?? 0;
   const out: string[] = [`${landings} landings (landHit calls); ${cpu.toFixed(2)} s CPU with the counters (${landings ? ((1e6 * cpu) / landings).toFixed(1) : "?"} µs a landing, counters and start-up included)`, "", "calls (all, outermost, all per landing):"];
   for (const [n, c] of calls.filter(([n]) => n !== "landHit").sort((a, b) => b[1].all - a[1].all)) out.push(`  ${String(c.all).padStart(10)} ${String(c.outer).padStart(10)} ${(c.all / Math.max(1, landings)).toFixed(1).padStart(7)}  ${n}`);
@@ -163,33 +95,16 @@ function report(payload: string, top: number): void {
 }
 
 function main(): void {
-  const argv = process.argv.slice(2);
-  const dash = argv.indexOf("--");
-  if (dash < 0) throw new Error("usage: the efsim command after `--` (see --help)");
-  const { values } = parseArgs({ args: argv.slice(0, dash), options: { top: { type: "string" }, repeat: { type: "string" }, group: { type: "string" }, runs: { type: "string" } } });
-  const args = argv.slice(dash + 1);
+  const { own, command } = commandArgs();
+  const { values } = parseArgs({ args: own, options: { top: { type: "string" }, repeat: { type: "string" }, group: { type: "string" }, runs: { type: "string" } } });
   const group = values.group ?? "all";
   if (group !== "all" && !GROUPS[group]) throw new Error(`no group ${group}: ${Object.keys(GROUPS).join(", ")} or all`);
-  if (values.repeat === undefined) return report(measured("count", group, args), Number(values.top ?? 30));
+  if (values.repeat === undefined) return report(run({ group }, command), Number(values.top ?? 30));
   const repeat = Number(values.repeat);
-  const runs = Number(values.runs ?? 2);
-  const cpu = { plain: [] as number[], repeated: [] as number[] };
-  let repeated = 0;
-  for (let i = 0; i < runs; i++) {
-    for (const side of ["plain", "repeated"] as const) {
-      const line = measured(`repeat:${side === "plain" ? 0 : repeat}`, group, args);
-      const [, n, s] = /repeated (\d+) cpu ([\d.]+)/.exec(line) ?? [];
-      cpu[side].push(Number(s));
-      if (side === "repeated") repeated = Number(n);
-      process.stderr.write(`kit-walk: ${side} run ${i + 1}: ${s} s CPU\n`);
-    }
-  }
-  const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
-  const added = mean(cpu.repeated) - mean(cpu.plain);
-  process.stdout.write(`group ${group}: plain ${cpu.plain.join(", ")} s CPU; ${repeated} outermost calls each made ${repeat} more times: ${cpu.repeated.join(", ")} s\n`);
-  process.stdout.write(`those calls cost the run about ${(added / repeat).toFixed(3)} s (${((100 * added) / repeat / mean(cpu.plain)).toFixed(1)}% of ${mean(cpu.plain).toFixed(2)} s)\n`);
+  const r = alternate("kit-walk", Number(values.runs ?? 2), (side) => run<{ repeated: number }>({ group, repeat: side === "plain" ? 0 : repeat }, command));
+  process.stdout.write(boundLines(r.plain.map((x) => x.cpu), r.added.map((x) => x.cpu), repeat, { head: `group ${group}: plain {plain} s CPU; ${r.added.at(-1)?.repeated ?? 0} outermost calls each made ${repeat} more times: {added} s`, what: "those calls" }).join("\n") + "\n");
 }
 
-const mode = process.env.EFSIM_KITWALK_MODE;
-if (mode) install(mode, process.env.EFSIM_KITWALK_GROUP ?? "all");
+const mode = probeMode();
+if (mode) start(JSON.parse(mode) as Mode);
 else if (resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)) main();

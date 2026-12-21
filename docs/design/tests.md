@@ -347,7 +347,11 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   of a few percent that stays undecided is settled by the changed
   functions' own times at both commits, `node scripts/profile.ts --base
   <ref> -- <command>`, that function's line quoted, or bounded by a k×
-  run (scripts/probes/speed/). A bench that wasn't alone says which
+  run: `node scripts/probes/speed/repeat-bound.ts --fn <file>:<function>
+  -- <efsim args>` makes its calls k more times in place, and the CPU
+  added ÷ k is their cost, with its interval (a probe with counters of its
+  own: scripts/probes/speed/hook.ts; round 84, the round-81-a-buffs-per-hit
+  report point 2 and the round-81-b-compiled-kits report point 1). A bench that wasn't alone says which
   processes used the CPU: jobs outside the lock run beside a locked one.
 - **Which hits moved:** `--hits` lists, for each development log whose
   entry moved, the hits whose verdict changed (time, operator, event,
