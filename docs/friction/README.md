@@ -110,7 +110,12 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    option names, since a view's options are its module's own (round 70,
    the round-70-unaided-variants report point 3: A and B both added
    `--against` to `zmdlogs unaided`, and the merge changed one agent's
-   documented usage after its premerge). Each theme the lead's brief adds beyond the reports names its
+   documented usage after its premerge). Every brief, a one-off task's
+   too, names the round's number beside its base commit: `node
+   scripts/journal.ts round` prints the last one in use, over every
+   branch's entries and commits (round 84, the round-75-contribution
+   report point 1: a brief without a number, and a second "round 74" in
+   12 files). Each theme the lead's brief adds beyond the reports names its
    episode in one line (a journal file, a commit, a command that failed),
    or goes in as a report of the lead's own (round 23, round 22's own
    report point 3: a theme without one was built as a guess). A brief that
