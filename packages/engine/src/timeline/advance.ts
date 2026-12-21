@@ -200,18 +200,21 @@ class LazyConsumers {
  * status ticks; buffs' ends and periodic ticks), or null: the frames at which a state can change on its own.
  */
 export function nextEventAfter(st: TimelineState, frame: number): number | null {
+  // No arrow over `next` and `frame` (round 83: its context and closure at every call): each time through laterOf.
   let next: number | null = null;
-  const consider = (f: number | null | undefined) => {
-    if (f !== null && f !== undefined && Number.isFinite(f) && f > frame && (next === null || f < next)) next = f;
-  };
-  for (const x of st.scheduled) consider(x.frame);
-  for (const x of st.enemy.statuses) if (x.nextTickAt !== undefined && x.nextTickAt <= x.expiresAt) consider(x.nextTickAt);
-  consider(otherTargetTick(st)?.frame);
+  for (const x of st.scheduled) next = laterOf(next, frame, x.frame);
+  for (const x of st.enemy.statuses) if (x.nextTickAt !== undefined && x.nextTickAt <= x.expiresAt) next = laterOf(next, frame, x.nextTickAt);
+  next = laterOf(next, frame, otherTargetTick(st)?.frame);
   for (const b of st.buffs) {
-    consider(b.expiresAt);
-    if (tickDueBeforeEnd(b)) consider(b.nextTick);
+    next = laterOf(next, frame, b.expiresAt);
+    if (tickDueBeforeEnd(b)) next = laterOf(next, frame, b.nextTick);
   }
   return next;
+}
+
+/** nextEventAfter's earliest frame so far after `frame`, with another time (none: null, undefined or not finite). */
+function laterOf(next: number | null, frame: number, f: number | null | undefined): number | null {
+  return f !== null && f !== undefined && Number.isFinite(f) && f > frame && (next === null || f < next) ? f : next;
 }
 
 /**
