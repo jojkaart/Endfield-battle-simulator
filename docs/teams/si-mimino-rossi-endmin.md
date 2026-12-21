@@ -418,18 +418,47 @@ team's list can't be paired there).
 | 12 | Alesh (5★ P5) | Cryo | −8.94% ± 1.13 | | | Solidification from Si's Cryo, SP |
 | 13 | Liino (6★ P0) | Electric | −9.03% ± 0.80 | | | team ATK in Vocalist Stance; her combo wants Arts Reactions |
 | 14 | Last Rite (6★ P0) | Cryo | −10.08% ± 0.88 | | | Cryo damage of her own |
-| 15 | Estella (4★ P5) | Cryo | −10.44% ± 0.84 | | | her combo wants Solidification |
-| 16 | Catcher (4★ P5) | Physical | −12.14% ± 0.98 | | | combo never lit (no enemy attack in the simulation) |
+| 15 | Ember (6★ P0) | Heat | −10.40% ± 1.05 (round 80: −12.68%) | | | round 82: her combo lit by the enemy's attacks, about 14 a fight; her ATK talent on hits taken; shields not valued |
+| 16 | Estella (4★ P5) | Cryo | −10.44% ± 0.84 | | | her combo wants Solidification |
 | 17 | Xaihi (5★ P5) | Cryo | −12.68% ± 0.79 | | | Cryo and Nature Amp: Si's Cryo only |
-| 18 | Ember (6★ P0) | Heat | −12.68% ± 0.92 | | | combo never lit (no enemy attack); shields not valued |
-| 19 | Antal (4★ P5) | Electric | −13.85% ± 1.03 | | | Electric and Heat Susceptibility and Amp: neither is this team's |
-| 20 | Ardelia (6★ P0) | Nature | −13.99% ± 0.72 | | | her combo wants an enemy without Vulnerable |
-| 21 | Avywenna (5★ P5) | Electric | −14.63% ± 0.80 | | | needs Electric inflictions no teammate gives |
-| 22 | Purrchena (5★ P5) | Physical | −15.30% ± 1.12 | | | combo never lit (no enemy attack) |
-| 23 | Snowshine (5★ P5) | Cryo | −15.34% ± 0.91 | | | combo never lit (no enemy attack); heals not valued |
-| 24 | Fluorite (4★ P5) | Nature | −15.83% ± 1.03 | | | |
+| 18 | Catcher (4★ P5) | Physical | −13.77% ± 0.98 (round 80: −12.14%) | | | round 82: her combo lit by the enemy's charges, about 4 a fight (0.3% of the team's damage); her counter on the `attack` cue costs Rossi SP (−18.30% with it) |
+| 19 | Purrchena (5★ P5) | Physical | −13.80% ± 0.99 (round 80: −15.30%) | | | round 82: her combo lit by attacks on Si, about 12 a fight |
+| 20 | Antal (4★ P5) | Electric | −13.85% ± 1.03 | | | Electric and Heat Susceptibility and Amp: neither is this team's (his attacked trigger only heals) |
+| 21 | Ardelia (6★ P0) | Nature | −13.99% ± 0.72 | | | her combo wants an enemy without Vulnerable |
+| 22 | Avywenna (5★ P5) | Electric | −14.63% ± 0.80 | | | needs Electric inflictions no teammate gives |
+| 23 | Snowshine (5★ P5) | Cryo | −15.34% ± 0.91 | | | her combo stays dark (her HP threshold); meeting attacks with her shield's bash costs Rossi SP (−17.22% on the `attack` cue); heals not valued |
+| 24 | Fluorite (4★ P5) | Nature | −15.80% ± 1.03 (round 80: −15.83%) | | | her ATK on an Arts hit taken: Rhodagn's two Heat skills only |
 | 25 | Typhoeus (6★ P0) | Nature | −20.98% ± 1.09 | | | wants Nature inflictions no teammate gives |
 | 26 | Laevatain (6★ P0) | Heat | −35.43% ± 1.06 | | | her ultimate takes control for the rest of the fight (no swap back); without it −14.13% ± 1.04 |
+
+**Round 82: with the enemy's attacks.** Round 80's simulations had
+Rhodagn attack no one, so every combo or trigger an attack or a charge
+sets off stayed dark. Since round 82 every rules run meets the enemy's
+typical attacks and charges (docs/design/timeline.md "The enemy's
+attacks": his SkillData skills on the logs' rhythm, about 6.8 attack
+moments a minute, a charge every 75 s, every operator attacked, the
+attacks taken). The six candidates whose kits read one (Ember,
+Purrchena, Catcher, Snowshine, Fluorite, Antal) were played again: their
+round-80 starting lists, Snowshine's and Catcher's with a rule raising
+the shield on the new `attack` cue (the enemy's wind-up seen: an attack
+landing within 1 s), each searched with round 80's budget (Ember's,
+Purrchena's, Fluorite's and Antal's kept nothing; Snowshine's dropped the
+shield rule and kept Si's battle skill only while its button shows
+Artful Intent; Catcher's kept two ultimate orders and her counter rule),
+then paired on the same 32 seeds against the same reference, which,
+like Akekuri's team and the twenty others, reads no attack and plays the
+same (70,277; Akekuri +12.01% ± 0.82 again). Ember gains 2.3 points
+(her combo now about 14 a fight), Purrchena 1.5; Snowshine, Fluorite and
+Antal are where they were (Snowshine's combo needs her HP below 60%,
+which a dodging player never reaches: kit assumption
+`snowshine-combo-hp`; Antal's attacked trigger only heals); Catcher
+loses 1.6 points (her combo lights on charges but adds 0.3% of the
+team's damage; the attacks paired off on her list: −1.50% ± 0.94, within
+the noise). Raising a shield to meet attacks costs this team more than
+the bash gives: Rossi's SP pays for it (Snowshine −17.22% ± 0.91 and
+Catcher −18.30% ± 0.92 with the rule, −15.34% and −13.77% without). No
+re-run candidate reaches the top five (Da Pan's −0.64% is fifth), so the
+48-seed and casual columns stay round 80's.
 
 The Endministrator's place is between Pogranichnik and Da Pan: four
 operators beat her on the 48 seeds, Akekuri by far. Perlica, Arcane and

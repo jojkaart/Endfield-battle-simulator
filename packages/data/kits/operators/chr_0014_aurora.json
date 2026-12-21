@@ -7,6 +7,17 @@
     "INTERIM (combo trigger, report G2; E2 dropped by the owner 2026-10-20: operator HP isn't tracked): \"After controlled operator gets attacked and drops below {trigger_hp_ratio} HP\" is taken as every enemy attack on the controlled operator (trigger combo_window). With no enemyActions in a scenario the combo never opens; with attacks, each one opens it as if it took the controlled operator below 60%.",
     "Not modelled: damage taken and heal amounts (Protection, talent 1's Treatment Effect, P1's infliction immunity for Protected allies, the combo's heals: kept as buffs and heal events only); the layer-1 TimeDilationAction at the counter's frame 107 (0.7 s on Snowshine and the attacker) and the hit-stops (Ti1b); the enemy being interrupted (InterruptAction) and the ultimate's TakeDownAction 0.5 s; the listener's abilityEvent 9 branch (one enemy's grab, buff_eny_0018_lbtough_pre_catch); the Snow Zone's slow-down of enemies with super armour below 30, and buff_chr_0014_aurora_ultimate_skill_limit (created by nothing in the checkout); P2's +20% radius (one enemy). The dash attack (not in the NormalAttack skill group) is left out."
   ],
+  "assumptions": [
+    {
+      "id": "snowshine-combo-hp",
+      "question": "Does an enemy attack on the controlled operator bring Snowshine's combo? CharGrowthTable: \"After controlled operator gets attacked and drops below {trigger_hp_ratio} HP\" (0.6); operator HP isn't tracked (report G2). The owner (2026-12-21): her combo only heals, and a player who dodges well never drops below the threshold; a player who doesn't won't play a team without a healer, so it is a playability condition, not damage.",
+      "default": "never",
+      "readings": {
+        "never": "no attack brings it: the controlled operator never falls below 60% (a player who dodges; round 82, the owner). A logged combo of hers still plays: the log check forces a window a logged press found shut (drivers.ts forceComboWindow; 04d4 406.81 and 434.91 s, 2fd9 60.34 s)",
+        "any-attack": "every enemy attack on the controlled operator opens it, as if it took her below 60% (the kit's interim reading until round 82; it overstates)"
+      }
+    }
+  ],
   "element": "cryst",
   "buffs": [
     {
@@ -62,8 +73,8 @@
       "id": "combo_window",
       "on": { "event": "attacked" },
       "by": "controlled",
-      "do": [{ "kind": "openCombo" }],
-      "note": "INTERIM (report G2; E2 dropped, operator HP isn't tracked): CharGrowthTable chr_0014_aurora_ComboSkill \"After controlled operator gets attacked and drops below {trigger_hp_ratio} HP\" (0.6): every enemy attack on the controlled operator is taken to drop it below 60%. Without enemy attacks the combo is never available; with them it overstates (any attack opens it). Her only combo trigger."
+      "do": [{ "kind": "openCombo", "reading": { "assumption": "snowshine-combo-hp", "reading": "any-attack" } }],
+      "note": "Kit assumption snowshine-combo-hp (default never, round 82). INTERIM (report G2; E2 dropped, operator HP isn't tracked): CharGrowthTable chr_0014_aurora_ComboSkill \"After controlled operator gets attacked and drops below {trigger_hp_ratio} HP\" (0.6): every enemy attack on the controlled operator is taken to drop it below 60%. Without enemy attacks the combo is never available; with them it overstates (any attack opens it). Her only combo trigger."
     },
     {
       "id": "combo_cast",

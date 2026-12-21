@@ -88,10 +88,14 @@ team next to its scenario):
   available, and the combo the shared combo key fires next: "The combo
   cue under the queue" below; rank 1), `stacks` and `sp` (2), `infliction`, `status`
   (reaction and physical statuses), `statusLevel` (a status at a level, 0
-  while it isn't on), `vulnerable`, `staggered`, `buff` (3), `ultimate`
+  while it isn't on), `vulnerable`, `staggered`, `buff`, `attack` (the
+  enemy's attack lands within `within` seconds, its wind-up seen: round
+  82; 3), `ultimate`
   and `ultimates` (how many are ready; 4), `energy` (an ultimate's gauge
-  in percent of its cost) and `finalStrikes` (the controlled operator's
-  since the rule last fired; 5), `comboCooldown` (6), `since` (seconds
+  in percent of its cost), `finalStrikes` (the controlled operator's
+  since the rule last fired) and `rhythm` (the enemy's next attack
+  expected within `within` seconds by its rhythm, before its wind-up
+  shows: round 82; 5), `comboCooldown` (6), `since` (seconds
   since an operator's last press of a button: a timer; 7), and `all` /
   `any` / `not`.
 - *Sets* (`sets`, a rule's `set`; 2026-11-22): rules read only while a
@@ -1455,7 +1459,8 @@ takes the player's wording from there, not from the kit file).
 | stagger | `staggered`, `stagger` | the enemy's Stagger bar and its Staggered state |
 | status | `infliction`, `status`, `vulnerable`, `statusLevel` | "vulnerable and infliction status can be seen as icons on the enemy … easy to see whenever you want, but I'm still getting used to paying attention to those too … I learned to just count in my head": a moderate delay with misses |
 | mental | `finalStrikes` | a count kept in mind |
-| timer | `since` | "timers are pretty much impossible to do in my head": a wait timed in the head, misjudged both ways |
+| timer | `since`, `rhythm` | "timers are pretty much impossible to do in my head": a wait timed in the head, misjudged both ways (`rhythm`, the enemy's next attack anticipated, takes the class's delay without the timer's error) |
+| windup | `attack` | "most attacks are preceded by visual cues from the enemy's movement animation" (the owner, 2026-12-21): the enemy's wind-up seen, at most its skill's lead before the hit (round 82) |
 
 A rule's class is the slowest (by the profile's mean delay) of its
 leaves that come true (not under a `not`: a `not` is a guard the player
@@ -1529,7 +1534,7 @@ reads as delay too. Classes no log isolates take an analogy: status and
 mental the condition presses' fit (a kit condition is mostly a status or
 a buff), corner the gauge's body with a fifth of the onsets missed (the
 owner: "I tend to not look"), timer the icon's reaction once the counted
-time has run, with a 15% timing sd.
+time has run, with a 15% timing sd, and windup the Stagger class's fit (round 82: no log records an enemy's attack; the Stagger bar is the other cue read off the enemy itself).
 
 Every profile's numbers (`efsim player --player <name>` prints median,
 mean, 90th and 99th percentiles and the miss share per class):
@@ -1544,6 +1549,7 @@ mean, 90th and 99th percentiles and the miss share per class):
 | status | 1.95 / 3.08 s / 2% | 2.79 / 4.24 s / 8% |
 | mental | 2.03 / 3.28 s / 5% | 2.97 / 4.46 s / 12% |
 | timer | 0.89 / 1.38 s / 2%, sd 15% | 1.21 / 1.94 s / 4%, sd 35% |
+| windup | 0.98 / 1.36 s / 0% | 1.34 / 2.03 s / 3% |
 
 **`casual` is judgement, not measurement**: no log records a casual
 player (uploaders who export their fights are likely better than

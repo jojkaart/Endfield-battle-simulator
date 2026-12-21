@@ -300,6 +300,13 @@ export interface EnemyActionSpec {
    * team's stops had opened Hard 11's break phase 0.7–1.9 s after the log's start (8bca 12.71 → 13.40 s).
    */
   readonly logTimed?: true;
+  /**
+   * An `attack` or `charge` schedule drawn from the enemy's typical attacks (EnemyData.attacks; timeline/enemyattacks.ts,
+   * round 82): its skills' hits on the logs' rhythm, its charges, per the scenario's seed; `at`, `every` and `target` are
+   * not read (the enemy's own target: its data's). planning/policy.ts withEnemyAttacks (rulesFight, the CLI's seedJobs)
+   * adds both kinds to a fight without an attack or charge of its own.
+   */
+  readonly typical?: true;
 }
 
 /** One enemy action still to come. */
@@ -481,6 +488,12 @@ export interface PendingEnemyAction extends ScheduledHeader {
   readonly element: Element;
   /** EnemyActionSpec.poise: an `interrupt`'s Stagger. */
   readonly poise?: number;
+  /**
+   * A typical action's (EnemyActionSpec.typical; timeline/enemyattacks.ts): `seq` its index in its kind's schedule (the
+   * next is scheduled as it acts), `lead` the frames from its skill's start (its wind-up), `expectedOffset` where a
+   * player who knows the rhythm expects it, less its frame (TypicalAction).
+   */
+  readonly typical?: { readonly seq: number; readonly lead: number; readonly expectedOffset: number };
 }
 
 /** A teammate's next basic attack (teammates.ts), on its clock: its chain's first step, or the next one at its window. */

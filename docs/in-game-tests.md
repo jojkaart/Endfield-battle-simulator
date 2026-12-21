@@ -1764,6 +1764,16 @@ Cast it (or let the window pass) and wait until it's ready and dark
 again. Then perfectly dodge the next attack: lit means a perfectly dodged
 hit counts as "attacked"; dark means it doesn't (engine).
 
+**Round 82 (2026-12-21):** simulations now meet the enemy's typical
+attacks, taken, never dodged (docs/design/timeline.md "The enemy's
+attacks"), so these combos light in every rules run. The logs can't see
+a dodge, but they agree with "taken" for Ember: each of her 8 combos in
+04d4 comes 1.8 to 2.7 s after a listed start of her ATK talent, which only
+a hit taken gives. If a perfect dodge counts as attacked, a player who
+dodges lights them as the simulation does; if not, a team relying on
+Ember's or Purrchena's combo pays a hit per press (not
+valued). Still out of the queue (the owner doesn't use them).
+
 ### <a id="test-54"></a>54. Can a dash cancel a battle skill or combo at any moment? (ready; higher priority: affects every operator)
 
 **Why:** the engine lets a dash (the perfect dodge at an enemy attack) end
