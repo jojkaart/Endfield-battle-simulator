@@ -513,9 +513,14 @@ taken (0.7%).
   [68](../in-game-tests.md#test-68) ready), Arcane 83 (−0.5%),
   Pogranichnik 13 (−0.2%), Da Pan 1.
 - **Not valued**: shields, heals and Protection (Ember, Snowshine,
-  Catcher, Purrchena, Xaihi, Liino), and the combos the controlled
-  operator's being attacked lights: the simulated Rhodagn attacks no
-  one, so those combos never light. Kay's Picnic Snacks are never
+  Catcher, Purrchena, Xaihi, Liino). That is as it should be (the
+  owner, 2026-12-21): they matter only to a player who doesn't dodge
+  well, and such a player won't play a team without an operator that
+  makes it playable, so they are a yes/no condition on the team, not
+  damage. Typhoeus's hovering avoids most attacks outright and counts
+  as such an operator. What is missing is the damage of the combos the
+  controlled operator's being attacked lights: the simulated Rhodagn
+  attacks no one, so those combos never light. Kay's Picnic Snacks are never
   picked up in a simulation. Laevatain's ultimate keeps her the
   controlled operator to the fight's end (the rule driver has no swap
   back).
