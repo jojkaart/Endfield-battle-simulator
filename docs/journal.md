@@ -4,9 +4,48 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 412 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 413 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-21: Round 87: a lean core, prototyped
+
+**Goal.** The owner believes per-hit work can fall by one or two orders of
+magnitude; rounds 79, 81 and 83 measured the engine's suspects one by one
+and found no single part to blame. Build the smallest prototype that says
+what a lean core costs per landing on the same fight, giving the same hits.
+Midway the owner proposed a compiler for the kits that keeps the kit file
+format: the prototype's compiler was reported on as its own result.
+
+**Done.** prototypes/lean-core/ (a measurement, imported by nothing):
+- A kit compiler: a team's TimelineContext to flat tables, by asking the
+  engine's own evaluate, test, eventMatches and skillCosts once; a feature
+  it lacks is refused with its kit, trigger and field.
+- The kernel: one 40 KB block changed in place. On Si, Mimino, Rossi and
+  Akekuri (300 s) every landing and the end state match the engine's over
+  32 seeds (worst relative difference 8e-16), and over 96 builds of other
+  weapons, gear sets and controlled operators it was never fitted to.
+- The rule driver: the same presses at the same frames and the same report,
+  32 seeds from both starts. Snapshots and a search's branches. The kernel
+  in Rust, native and as WASM, the same to the bit.
+- The locked bench: 77.8 → 1.22 µs of CPU a landing for the press schedule
+  (÷64), 137 → 2.15 µs for the whole rule run (÷64), 47 to 68 KB → 0.1 to
+  0.2 KB allocated; Rust 0.52 µs, WASM 0.77. A snapshot 0.9 µs, a search's
+  branch ÷71.
+- docs/design/timeline.md "A lean core, prototyped (round 87)": the table,
+  what the gain is made of, the compiler, forking, a migration's size and
+  order, what it would cost to keep.
+
+**Decisions.** Go for simulations (rules runs, the gear loop, searches); the
+log check keeps today's engine, which stays the reference the lean core is
+proven against. Tables rather than generated JavaScript: specialised code
+for a hit's triggers and conditions gained a tenth at most. TypeScript
+first: the design gives the gain, Rust adds little.
+
+**Problems.** Several cores made by one module in a process run at half
+speed (V8 shares their feedback): one core that loads any team's tables, or
+a module instance each. The bench waited over an hour behind other rounds'
+tickets; the matching and profiling ran outside the lock.
 
 ## 2026-12-21: Round 83: allocations per landing
 
@@ -398,21 +437,3 @@ gatesFrom, nextChangeAfter, comboIcon, buttonSkill, its loop) about a
 quarter, spread over functions rounds 55, 57 and 65 already cut, none above
 10%. checkRuleRun is now about one simulation (its replay, which `replays`
 needs) and a fifth more (the runs without a press).
-
-## 2026-12-21: Round 78 A: the log replay path faster
-
-Goal: a faster log replay (`zmdlogs totals`, measure, the suites' replays) with every number the same, base 17fc5628. Proof: `node scripts/identity.ts --base 17fc5628 --full` "same" (0 of 103 development logs, 0 of 30 hold-outs, data the same) at the final commit.
-
-What was done, by profile (`node scripts/profile.ts --no-lock -- zmdlogs totals c77c`):
-
-- resources.ts rebaseCooldowns: the rate buffs compared by identity per operator, not a JSON signature per operator per buff change; the rated list kept per buff list (a WeakMap: state buff lists are never changed in place), an unchanged list returning at once.
-- replayrecord.ts sample: one pass for the live buffs, indexed by owner and id for the decided kit ids only; a sample where the buff list and every buff's activity are the same as the last one returns at once; open records reused where their expiry didn't move.
-- timing.ts startsBy (agent B's file, its own commit): whether earliestStart's frame is by a limit, without searching past it. replayedSkill, inferredPress and the unlogged step ask it; a refused press's words are made when read.
-- Resumable replays: cutTails' reruns (12 of c77c's 20 replays, 32 of d572's 40) start from a snapshot of the run without the cut, taken every 8 cast steps, at the last one before the first step that differs (replayrun.ts resumePoint; the recorder and the landing watch save their state too). A rerun only resumes when the casts differ in cutAt/whiffs alone and the run's inputs, crit mode and holds are the same objects.
-- onesided.ts logIndex appended in place (3.5 GB of quadratic allocation on c77c); holds.ts Bellman-Ford by index; holdinputs.ts heldTicks returns before building a buff's key and frames unless it ticks by the frame.
-
-Numbers (bench, base → head): c77c `zmdlogs totals` CPU 60.96 → 19.03 s (×0.31); d572 36.54 → 22.55 s (×0.62); measure's replay seconds over the 103 development logs 581 → 431 s (`zmdlogs list --costs`, both under load). c77c's allocation 15.4 → 9.3 GB.
-
-What is left: of c77c's 16.8 s sampled, replayOnce's casts (castSkill, runTriggers, advanceHeld: the engine's per-frame work, B's and C's files) and GC (about 13%); sample is 1.3 s. The second replayKitBuffs pass (reaction levels) repeats the whole cutTails sequence; sharing it across passes needs the pass's inputs proven equal and was left.
-
-Dead ends: none dropped. The last pair (77eade61, a refused press's lazy words and startsBy for the unlogged step; 1f10f60a, heldTicks' early return) benched ×0.98 CPU on c77c under load, below the round's 3% bar, though the profile put makeCast at 4.17 → 2.95 s: kept, the lead's call.

@@ -92,7 +92,7 @@ function gear(f: Fight): boolean {
   f.scenario.team.forEach((b, i) => {
     const op = data.operators[b.operator] as NonNullable<(typeof data.operators)[string]>;
     const wearing = (change: Partial<typeof b>) => ({ ...f.scenario, team: f.scenario.team.map((x, j) => (j === i ? { ...x, ...change } : x)) });
-    cases.push({ name: `${op.name} controlled`, scenario: { ...f.scenario, controlled: b.operator } });
+    if (b.operator !== f.scenario.controlled) cases.push({ name: `${op.name} controlled`, scenario: { ...f.scenario, controlled: b.operator } });
     for (const w of Object.values(data.weapons)) {
       const kit = data.kits.equipment[w.id];
       if (w.weaponType !== op.weaponType || !kit || w.id === b.weapon?.id || kitGaps(kit).length || !b.weapon) continue;
