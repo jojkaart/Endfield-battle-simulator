@@ -3,7 +3,7 @@
 // engine's; per fight the presses its gates held or dropped and the damage against the log's, over several fights per
 // operator beside the log check's own bias (measure's kept bias records, nothing replayed for them).
 
-import { biasPct, byHitLines, byHitRows, chainPairLines, chainPairs, devFixtures, kitBuffKey, triggerPairLines, unaidedElementLines, unaidedElementRows, unaidedHitStateLines, unaidedHitStateRows, unaidedStateLines, unaidedStateRows, unaidedTriggerPairs, type UnaidedElementRow, type UnaidedHitStateRow, type TriggerPair, type UnaidedStateRow, forcedTeammateCounts, keptElsewhere, keptUnaided, keptUnaidedLine, logBuffReplay, operatorNamed, teammateSteps, unaidedAgainstLines, unaidedLockLines, unaidedWindowLines, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedAb, unaidedAbLines, unaidedRun, type LogFixture, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
+import { biasPct, byHitLines, byHitRows, chainPairLines, chainPairs, devFixtures, kitBuffKey, triggerPairLines, unaidedStaggerLines, unaidedStaggerRows, type UnaidedStaggerFight, unaidedElementLines, unaidedElementRows, unaidedHitStateLines, unaidedHitStateRows, unaidedStateLines, unaidedStateRows, unaidedTriggerPairs, type UnaidedElementRow, type UnaidedHitStateRow, type TriggerPair, type UnaidedStateRow, forcedTeammateCounts, keptElsewhere, keptUnaided, keptUnaidedLine, logBuffReplay, operatorNamed, teammateSteps, unaidedAgainstLines, unaidedLockLines, unaidedWindowLines, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedAb, unaidedAbLines, unaidedRun, type LogFixture, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -190,6 +190,12 @@ export default subcommand({
                 [--element <element>]     Both sides' status events of one element (inflictions, consumptions,
                                           reactions with their level, bursts) in time order, per side a count by
                                           kind (--json: a record each, UnaidedElementRow)
+                [--stagger] [--diff]      Per press the enemy's Stagger bar: the log's last listed one (and whether
+                                          the check's replay has it Staggered) against the simulation's at the
+                                          press's start (Staggered, inside a boss's break phase), DIFF where they
+                                          part (--diff: those alone); per fight and over the fights each side's
+                                          spans of Staggered landings and their share of its damage (--json: a
+                                          record a fight, UnaidedStaggerFight)
                 [--trigger <owner:trigger>] [--within s] [--list]  A kit trigger's firings in the check's replay and
                                           the simulation, paired nearest first within s (1); each unpaired one
                                           classed by the other side's refusal of the trigger near it (its reason and
@@ -224,6 +230,7 @@ export default subcommand({
     stack: { type: "string" },
     "kit-buff": { type: "string" },
     diff: { type: "boolean", default: false },
+    stagger: { type: "boolean", default: false },
     trigger: { type: "string" },
     within: { type: "string" },
     replay: { type: "string", multiple: true, default: [] },
@@ -233,7 +240,7 @@ export default subcommand({
   // Round 68 (the round-67-teammates report point 3): the runs measure --unaided kept (keptUnaided) replay nothing.
   replays: async ({ values, args, assume, operators, selection }) => {
     const files = selected(args, selection.all === true, operators).map((d) => d.file);
-    if (values.hits || (values.holds ?? "").includes(",") || values.stack !== undefined || values["kit-buff"] !== undefined || values.trigger !== undefined || values.element !== undefined) return files.length;
+    if (values.hits || (values.holds ?? "").includes(",") || values.stack !== undefined || values["kit-buff"] !== undefined || values.trigger !== undefined || values.element !== undefined || values.stagger) return files.length;
     // --against <id>=<r> and --against-patch/-edits/-set: the variant side replays every fight (a code variant in its
     // copy), beside the plain side; --against <ref> reads that commit's kept runs.
     const variant = againstOf(values.against).readings.length + values["against-patch"].length + values["against-edits"].length + values["against-set"].length > 0 ? files.length : 0;
@@ -251,7 +258,7 @@ export default subcommand({
     const holds = holdsList[0] as UnaidedHolds;
     // Round 70 (the round-69-cast-locks report point 2): the chain and lock questions over the runs' presses.
     // Round 70 (the round-69-fire-chains report points 1 and 2): the simulation's state and a trigger's firings per press.
-    const states = [values.stack !== undefined && "--stack", values["kit-buff"] !== undefined && "--kit-buff", values.trigger !== undefined && "--trigger", values.element !== undefined && "--element"].filter((q): q is string => typeof q === "string");
+    const states = [values.stack !== undefined && "--stack", values["kit-buff"] !== undefined && "--kit-buff", values.trigger !== undefined && "--trigger", values.element !== undefined && "--element", values.stagger && "--stagger"].filter((q): q is string => typeof q === "string");
     if (values["at-hits"] !== undefined && values.stack === undefined && values["kit-buff"] === undefined) throw new Error("zmdlogs unaided --at-hits goes with --stack or --kit-buff");
     if (values["at-hits"] !== undefined && values.diff) throw new Error("zmdlogs unaided --at-hits prints every landing (--diff goes with the per-press rows)");
     // `--against <ref>` (A's: the kept runs there) and a variant (B's: `--against <id>=<r>`, --against-patch/-edits/-set)
@@ -265,7 +272,7 @@ export default subcommand({
     if (states.length && (values["kept-from"] !== undefined || values.fresh)) throw new Error(`zmdlogs unaided ${states[0]} replays each fight (a kept run has no state): not with --kept-from or --fresh`);
     if (values["through-skill"] && !values["chain-pairs"]) throw new Error("zmdlogs unaided --through-skill goes with --chain-pairs");
     if (values.list && !values["chain-pairs"] && values.trigger === undefined) throw new Error("zmdlogs unaided --list goes with --chain-pairs or --trigger");
-    if (values.diff && values.stack === undefined && values["kit-buff"] === undefined) throw new Error("zmdlogs unaided --diff goes with --stack or --kit-buff");
+    if (values.diff && values.stack === undefined && values["kit-buff"] === undefined && !values.stagger) throw new Error("zmdlogs unaided --diff goes with --stack or --kit-buff, or --stagger");
     if (values.within !== undefined && values.trigger === undefined) throw new Error("zmdlogs unaided --within goes with --trigger");
     const readings = Object.keys(assume).length ? { assume } : {};
     // Round 71 (the round-70-unaided-views report point 6): unaided-stack.ts's --consumer/--hit and --element as the view's.
@@ -277,6 +284,17 @@ export default subcommand({
         rows.push(...unaidedElementRows(data(), short, fx, values.element, { ...readings, topUp: !values.strict, holds }));
       }
       return values.json ? rows.map((r) => JSON.stringify(r)).join("\n") : unaidedElementLines(data(), rows, values.element).join("\n");
+    }
+    if (values.stagger) {
+      const fights: UnaidedStaggerFight[] = [];
+      let k = 0;
+      for (const { short, fx } of logs) {
+        progress(`unaided --stagger: ${short} (${++k}/${logs.length})`);
+        const f = fx.severalTargets ? null : unaidedStaggerRows(data(), short, fx, { ...readings, topUp: !values.strict, holds, operators });
+        if (f) fights.push(f);
+        else progress(`unaided --stagger: ${short} left out (${fx.severalTargets ? "several targets" : "no Stagger bar"})`);
+      }
+      return values.json ? fights.map((f) => JSON.stringify(f)).join("\n") : unaidedStaggerLines(data(), fights, { diff: values.diff }).join("\n");
     }
     if ((values.stack !== undefined || values["kit-buff"] !== undefined) && values["at-hits"] !== undefined) {
       const q = values.stack !== undefined ? { stack: kitBuffKey(data(), values.stack) } : { kitBuff: kitBuffKey(data(), values["kit-buff"] as string) };

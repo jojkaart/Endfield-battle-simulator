@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { chainPairLines, chainPairs, checkIcon, lockRootKind, placementMarks, pressPlacementWords, queueContextOf, queueWords, refusalClass, sumTeammateSkills, teammateSkillWords, triggerPairLines, triggerPairs, unaidedAgainstLines, unaidedLockLines, unaidedLocks, unaidedRun, unaidedStateLines, unaidedStateRows, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
+import { chainPairLines, chainPairs, checkIcon, lockRootKind, placementMarks, pressPlacementWords, queueContextOf, queueWords, refusalClass, staggeredSide, sumTeammateSkills, teammateSkillWords, triggerPairLines, triggerPairs, unaidedAgainstLines, unaidedLockLines, unaidedLocks, unaidedRun, unaidedStaggerLines, unaidedStaggerRows, unaidedStateLines, unaidedStateRows, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
 import type { TriggerRefusal, WatchedFiring } from "@efsim/engine";
 import { devFixture } from "./helpers/fixtures.ts";
 
@@ -148,6 +148,28 @@ describe("the simulation's state per press (unaidedStateRows)", () => {
     for (const r of on) expect(r.sim).toMatchObject({ layers: 1 });
     expect(unaidedStateLines(data, on).some((l) => /check 1 layer [\d.]+ s left {2}sim 1 layer [\d.]+ s left$/.test(l))).toBe(true);
     expect(() => unaidedStateRows(data, "40d9", { ...fx }, { kitBuff: "twilight" })).toThrow(/owner:id/);
+  });
+});
+
+// Round 84 (the round-74-b-stagger report point 1).
+describe("the Stagger bar per press (unaidedStaggerRows)", () => {
+  it("makes a span of Staggered landings end at one on an unstaggered enemy, their damage a share of the side's", () => {
+    const at = (frame: number, staggered: boolean, damage = 10) => ({ frame, staggered, damage });
+    expect(staggeredSide([at(30, true), at(10, false), at(20, true), at(40, false), at(50, true, 20)])).toEqual({ spans: [[20, 30], [50, 50]], share: 40 / 60 });
+    expect(staggeredSide([])).toEqual({ spans: [], share: 0 });
+  });
+
+  it("sets the log's last listed bar beside the simulation's at each press's start (c6d8)", () => {
+    const f = unaidedStaggerRows(data, "c6d8", { ...devFixture("c6d8") });
+    if (!f) throw new Error("c6d8's enemy has a Stagger bar");
+    expect(f.rows.length).toBeGreaterThan(20);
+    // The first presses, before either side deals much: both bars full; later the bars go down on both.
+    expect(f.rows[0]).toMatchObject({ staggered: false, sim: { bar: f.rows[0]?.full, staggered: false } });
+    expect(f.rows.some((r) => r.logged && r.logged.bar < r.full && r.sim && r.sim.bar < r.full)).toBe(true);
+    for (const r of f.rows) if (r.sim?.staggered) expect(r.sim.bar).toBe(0);
+    const lines = unaidedStaggerLines(data, [f], { diff: true });
+    expect(lines).toHaveLength(1 + f.rows.filter((r) => r.diff).length);
+    expect(lines[0]).toMatch(/^c6d8: bar \d+; spans of Staggered landings: the check's \d+/);
   });
 });
 
