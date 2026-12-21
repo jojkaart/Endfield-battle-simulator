@@ -41,12 +41,24 @@ export type HitCategory = SkillType | "none" | ReactionKind;
 const MASK_BITS: Readonly<Record<string, number>> = { basic: 128, battle: 256, ultimate: 512, combo: 8192, burst: 33554432 };
 const KNOWN_MASK = Object.values(MASK_BITS).reduce((a, b) => a | b, 0);
 
-const buffCache = new Map<string, RawBuffFile | null>();
+/**
+ * The read BuffData files by game version, then buff id (a two-level map: a
+ * key string built per call had been 150 MB of c77c's check, round 83).
+ * Nothing invalidates it: a kept version's files never change in a process.
+ */
+const buffCache = new Map<string, Map<string, RawBuffFile | null>>();
 /** A BuffData file of the run's game version (RunVersion: its data or its fixture), or null; once per version and id. */
 export function buffFile(at: RunVersion, buffId: string): RawBuffFile | null {
-  const key = `${runVersion(at)}\0${buffId}`;
-  if (!buffCache.has(key)) buffCache.set(key, isBuffFileListed(buffId) ? readsIn(at, () => readBuffFile(buffId)) : null);
-  return buffCache.get(key) ?? null;
+  const version = runVersion(at);
+  let files = buffCache.get(version);
+  if (files === undefined) buffCache.set(version, (files = new Map()));
+  let file = files.get(buffId);
+  if (file === undefined) files.set(buffId, (file = readListedBuffFile(at, buffId)));
+  return file;
+}
+/** buffFile's read on a miss, apart: a closure over buffFile's parameters would build its context at every call. */
+function readListedBuffFile(at: RunVersion, buffId: string): RawBuffFile | null {
+  return isBuffFileListed(buffId) ? readsIn(at, () => readBuffFile(buffId)) : null;
 }
 
 /** Whether a buff's damage modifiers reach this kind of hit. Masks with unknown bits or other check types aren't filtered. */
