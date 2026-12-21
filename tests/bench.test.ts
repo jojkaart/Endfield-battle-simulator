@@ -1,10 +1,10 @@
 // scripts/bench.ts: alternating timing runs; its argument parsing and report.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { benchExpected, comparisons, median, parseArgs, quoteLine, report, runLine, UNKNOWN_COMMAND_MIN } from "../scripts/bench.ts";
+import { benchExpected, commandWords, comparisons, median, parseArgs, quoteLine, report, runLine, UNKNOWN_COMMAND_MIN } from "../scripts/bench.ts";
 import { cpuTimes, otherCpu, othersLine, pairedRatio, pairWords, verdictWords, type CpuTimes } from "../scripts/bench-noise.ts";
 import { commandMs, expectedMs, shellLabel } from "../scripts/lockqueue.ts";
 
@@ -79,6 +79,28 @@ describe("bench", () => {
     ], "1.0", "2.0");
     expect(text).toContain("CPU ×0.97 (CPU pairs ×0.97–×0.97, 3 of 3 below 1");
     expect(text).toContain("\n    decided: CPU less");
+  });
+
+  // Round 84 (the round-78-b-rule-run-speed report point 2): a scratch probe wasn't in the copy, and every run failed.
+  it("copies a command's git-ignored files into its --at copy", () => {
+    expect(commandWords(`cd x && FOO=1 node "scratch/a b.ts" 'it'\\''s' --in=scratch/l.json | tail -2`)).toEqual(["cd", "x", "FOO=1", "node", "scratch/a b.ts", "it's", "--in=scratch/l.json", "tail", "-2"]);
+    const root = resolve(import.meta.dirname, "..");
+    mkdirSync(join(root, "scratch"), { recursive: true });
+    const dir = mkdtempSync(join(root, "scratch", "bench-test-"));
+    const rel = dir.slice(root.length + 1);
+
+    try {
+      writeFileSync(join(dir, "probe.ts"), `import { readFileSync } from "node:fs";\nprocess.stdout.write(process.cwd() + readFileSync(process.argv[2] ?? "", "utf8"));\n`);
+      writeFileSync(join(dir, "in.txt"), " read");
+      const bench = (...args: string[]) => spawnSync(process.execPath, [join(root, "scripts/bench.ts"), "-n", "1", ...args], { cwd: root, encoding: "utf8" });
+      const r = bench("--keep-output", dir, "--at", "HEAD", `node ${rel}/probe.ts ${rel}/in.txt`);
+      expect(r.stderr).toContain(`git-ignored, copied into the copy now: ${rel}/probe.ts, ${rel}/in.txt`);
+      expect(readFileSync(join(dir, "A-1.log"), "utf8")).toMatch(/scratch\/at\/bench-[\w-]+ read$/);
+      expect(r.status).toBe(0);
+
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("compares two commands, and of more those running the same command at another commit", () => {

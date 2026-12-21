@@ -10,8 +10,13 @@
 //        node scripts/bench.ts -n 2 --lock --names base,tree --at 37962eb "npx vitest run" --at worktree "npx vitest run"
 //   --at <ref>          the next command runs in an at-commit copy of <ref> made when bench starts (scripts/at-commit.ts
 //                       pinCopy; `worktree`: the tree as it is now, uncommitted changes included), its cwd that copy,
-//                       removed at the end (--keep keeps it); --patch <diff> (repeatable) applies a diff on it. A paired
-//                       A/B of two commits' code in one run (round 58, the round-57-test-time report point 1)
+//                       removed at the end (--keep keeps it), a file the command writes under a relative path with it;
+//                       --patch <diff> (repeatable) applies a diff on it. A paired A/B of two commits' code in one run
+//                       (round 58, the round-57-test-time report point 1). The command's own files are checked before
+//                       any run, as with-lock --at does (with-lock.ts commandFiles): a git-ignored one (a scratch/ probe
+//                       or list, the paths a scratch JSON names) is copied into the copy, one the commit lacks refused
+//                       (round 84, the round-78-b-rule-run-speed report point 2: every run failed, Node's version line
+//                       the only word of it)
 //   --lock              take the test lock as one exclusive ticket (scripts/testlock.ts holdLock: no short job beside a
 //                       timing run) after the copies are made, so the code is the code of the moment it was queued; a
 //                       bench wrapped in `with-lock --exclusive` makes its copies when its turn comes instead. Its
@@ -46,7 +51,10 @@ import { doneJob } from "./done-line.ts";
 import { commandMs, type Past } from "./lockqueue.ts";
 import { holdLock, lockHistory } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
+import { commandFiles, copyIntoCopy, gitFileFacts } from "./with-lock.ts";
 import { youngGenerationEnv } from "./young-generation.ts";
+
+const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 /** CPU seconds this process's waited-for children have used (/proc/self/stat cutime + cstime; Linux). */
 function childCpu(): number {
@@ -89,6 +97,11 @@ export interface BenchArgs {
 }
 
 const shortCommand = (c: string) => (c.length > 40 ? `${c.slice(0, 37)}…` : c);
+
+/** A shell command's words, quotes and operators off: what commandFiles reads its files from. */
+export function commandWords(command: string): string[] {
+  return [...command.matchAll(/(?:"(?:\\.|[^"\\])*"|'[^']*'|\\.|[^\s"'\\;&|<>()])+/g)].map((m) => m[0].replace(/"((?:\\.|[^"\\])*)"|'([^']*)'|\\(.)/g, (_, d?: string, s?: string, c?: string) => (d !== undefined ? d.replace(/\\(["\\$`])/g, "$1") : (s ?? c ?? ""))));
+}
 
 /** A command bench has no recorded run of counts this many minutes a run in its ticket's estimate (round 66). */
 export const UNKNOWN_COMMAND_MIN = 10;
@@ -224,6 +237,15 @@ async function main(argv: readonly string[]): Promise<number> {
       v.dir = c.dir;
       v.commit = c.commit;
       for (const l of c.lines) process.stderr.write(`bench: ${v.name}: ${l}\n`);
+      const files = commandFiles(commandWords(v.command), c.commit, gitFileFacts(ROOT, c.dir));
+      if (files.refuse.length) {
+        cleanup();
+        for (const l of files.refuse) process.stderr.write(`bench: ${v.name}: refused, nothing run: ${l}${/isn't in the copy's commit/.test(l) ? "; for a base older than the script: its diff as this side's --patch, or a copy of it under scratch/ (git-ignored, copied in)" : ""}\n`);
+        return 1;
+      }
+      for (const l of files.warn) process.stderr.write(`bench: ${v.name}: ${l}\n`);
+      copyIntoCopy(files.copy, c.dir);
+      if (files.copy.length) process.stderr.write(`bench: ${v.name}: git-ignored, copied into the copy now: ${files.copy.join(", ")}\n`);
     }
     const outDir = keepOutput !== undefined ? resolve(keepOutput) : mkdtempSync(join(tmpdir(), "efsim-bench-"));
     mkdirSync(outDir, { recursive: true });

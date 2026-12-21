@@ -145,16 +145,18 @@ export function treeNote(argv: readonly string[], waitMs: number | undefined): s
 export interface FileFacts {
   /** Whether git ignores the path (scratch/…): no commit has it. */
   readonly ignored: (rel: string) => boolean;
-  /** The path's blob at a commit, null when the commit hasn't it. */
+  /** The path's blob at a commit (or in the copy made of it, its patches applied), null when it isn't there. */
   readonly blobAt: (commit: string, rel: string) => string | null;
   /** The path's blob as it is in the tree now. */
   readonly blobNow: (rel: string) => string;
 }
 
 const gitOut = (args: readonly string[], root: string) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
-export const gitFileFacts = (root: string): FileFacts => ({
+/** git's answers for `root`; with `dir`, blobAt reads the at-commit copy there, so a file its --patch adds counts as in it (round 84). */
+export const gitFileFacts = (root: string, dir?: string): FileFacts => ({
   ignored: (rel) => gitOut(["check-ignore", "-q", "--", rel], root).status === 0,
   blobAt: (commit, rel) => {
+    if (dir !== undefined) return existsSync(join(dir, rel)) ? gitOut(["hash-object", "--", rel], dir).stdout.trim() : null;
     const r = gitOut(["rev-parse", "--verify", "--quiet", `${commit}:${rel}`], root);
     return r.status === 0 ? r.stdout.trim() : null;
   },
@@ -450,7 +452,7 @@ async function main(argv: string[]): Promise<number> {
     for (const l of copy.lines) process.stderr.write(`with-lock: ${l}\n`);
     const dir = copy.dir;
     // The command's own files against the copy (round 60): a git-ignored script copied in now, one the commit lacks refused.
-    const files = commandFiles(argv, copy.commit, gitFileFacts(ROOT));
+    const files = commandFiles(argv, copy.commit, gitFileFacts(ROOT, dir));
     if (files.refuse.length) {
       removeAtCommit(dir);
       for (const l of files.refuse) process.stderr.write(`with-lock: refused at queue time: ${l}\n`);
