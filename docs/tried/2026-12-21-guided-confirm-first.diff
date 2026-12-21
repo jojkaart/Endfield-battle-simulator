@@ -1,0 +1,150 @@
+guided confirm first (2026-12-21): the guided search's confirm seeds in two stages, as its screen (round 81 C, speed).
+
+Base: 8635da0f92276eb6208e37fee1d0aafd7482e7f3
+
+What it does: guided.ts guidedSearch plays the best screened candidates on twice the screen seeds first
+(GuidedOptions.confirmFirst, `--confirm-first k`), and only those not below zero by over DROP_Z standard errors there
+on the rest of the confirm seeds (a candidate below that bar can't pass; it is judged on the seeds it has).
+
+Measured: scripts/probes/speed/search-census.ts's confirm-seed lines: no candidate sent on was below the bar after
+12 seeds (nor after halfway): 0 of 3 (the Si example's search), 0 of 6 (the Si list without Rossi's combo rule), 0 of
+4 (a two-round gear-loop's two searches). No runs saved.
+
+Why dropped: a candidate is sent on for a positive screened gain, so on twice the seeds it is rarely below zero by two
+standard errors; the stage only splits a batch. What would make it work: a bar on the gain the keep needs (over 2
+se and 0.2%) rather than on zero, judged as a sequential test.
+
+diff --git a/packages/cli/src/commands/rules.ts b/packages/cli/src/commands/rules.ts
+index aada339b..16af74ad 100644
+--- a/packages/cli/src/commands/rules.ts
++++ b/packages/cli/src/commands/rules.ts
+@@ -90,9 +90,9 @@ export default command({
+                                           (default 28), random ones added (default 4)
+                 [--screen-seeds k] [--confirm-seeds k] [--extend n]  Seeds each edit is screened on (default 6),
+                                           the best n (default 4) are played on (default 32)
+-                [--screen-first k]        The seeds every edit is screened on first (default 3): one below zero
+-                                          there by over twice its standard error isn't played on the other screen
+-                                          seeds (--screen-seeds' count: none dropped early)
++                [--screen-first k] [--confirm-first k]  Each stage's first seeds (default 3 and twice the screen
++                                          seeds): an edit below zero there by over twice its standard error isn't
++                                          played on the stage's other seeds (the stage's seeds: no early drop)
+                 [--max-seeds k]           Seeds a close call (1.2 to 2 standard errors) is taken to (default 64)
+                 [--also <scenario.json>]  A second start of the fight (default: the zero-energy companion,
+                                           <team>-zero.scenario.json, if there is one; "none": no second start)
+@@ -155,7 +155,7 @@ export default command({
+     "screen-seeds": { type: "string" },
+     "confirm-seeds": { type: "string" },
+     "screen-first": { type: "string" },
+-
++    "confirm-first": { type: "string" },
+     extend: { type: "string" },
+     "max-seeds": { type: "string" },
+     also: { type: "string" },
+@@ -262,7 +262,7 @@ export default command({
+         ...opt("screenSeeds", count(values["screen-seeds"], "screen-seeds", 2)),
+         ...opt("confirmSeeds", count(values["confirm-seeds"], "confirm-seeds", 2)),
+         ...opt("screenFirst", count(values["screen-first"], "screen-first", 2)),
+-
++        ...opt("confirmFirst", count(values["confirm-first"], "confirm-first", 2)),
+         ...opt("checkSeeds", count(values["check-seeds"], "check-seeds", 0)),
+         ...opt("verifySeeds", count(values["verify-seeds"], "verify-seeds", 0)),
+         ...opt("maxSeeds", count(values["max-seeds"], "max-seeds", 2)),
+diff --git a/packages/cli/src/gearloop.ts b/packages/cli/src/gearloop.ts
+index dced9985..4d843401 100644
+--- a/packages/cli/src/gearloop.ts
++++ b/packages/cli/src/gearloop.ts
+@@ -33,7 +33,7 @@ export interface GearLoopOptions extends PlayOptions {
+   /** The gear ascent's settings (gearOnRules; default 6 seeds, 2 passes, no diagnosis after). */
+   readonly gear?: Pick<RuleGearOptions, "seeds" | "passes" | "generated" | "sets" | "screenSeeds" | "maxSeeds" | "marginalSeeds" | "slotTop">;
+   /** The guided search's settings (guidedSearch; default 3 rounds, 16 candidates, 24 confirm seeds, 32 verify seeds; 0 rounds: no list search). */
+-  readonly guided?: Pick<GuidedOptions, "census" | "rounds" | "screenSeeds" | "screenFirst" | "confirmSeeds" | "maxSeeds" | "candidates" | "random" | "extend" | "verifySeeds">;
++  readonly guided?: Pick<GuidedOptions, "census" | "rounds" | "screenSeeds" | "screenFirst" | "confirmFirst" | "confirmSeeds" | "maxSeeds" | "candidates" | "random" | "extend" | "verifySeeds">;
+   /** Seeds of the final comparisons (default 32). */
+   readonly finalSeeds?: number;
+   /** Runner-up loadouts per operator played against the chosen one at the end (default 2). */
+diff --git a/packages/cli/src/guided.ts b/packages/cli/src/guided.ts
+index 8b2317c6..ecf1ddf5 100644
+--- a/packages/cli/src/guided.ts
++++ b/packages/cli/src/guided.ts
+@@ -95,6 +95,12 @@ export interface GuidedOptions extends PlayOptions {
+   readonly screenFirst?: number;
+   /** Seeds the best screened candidates are played on before one is kept (default 32). */
+   readonly confirmSeeds?: number;
++  /**
++   * Seeds the best screened candidates are played on first (default twice the screen seeds; the confirm seeds or more:
++   * none apart): one below zero there by more than twice its standard error (DROP_Z), which can't pass, isn't played
++   * on the rest of the confirm seeds (judged on those it has).
++   */
++  readonly confirmFirst?: number;
+   /** Seeds a close call (over 1.2 standard errors at the confirm seeds, not 2) is taken to (default 64). */
+   readonly maxSeeds?: number;
+   /** Screened candidates played on the confirm seeds each round (default 4). */
+@@ -200,8 +206,9 @@ export interface GuidedResult {
+   readonly settings: PlaySettings;
+   readonly screenSeeds: number;
+   readonly confirmSeeds: number;
+-  /** The screen's first seeds (GuidedOptions.screenFirst) as played. */
++  /** The staged seeds (GuidedOptions.screenFirst, confirmFirst) as played. */
+   readonly screenFirst: number;
++  readonly confirmFirst: number;
+   readonly objective: GuidedObjective;
+   /** The starts scored (the given one first); with the `first` objective only the given one. */
+   readonly starts: readonly string[];
+@@ -248,8 +255,8 @@ export interface GuidedResult {
+ const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+ 
+ /**
+- * The staged screen's bar (GuidedOptions.screenFirst): a candidate whose paired gain is below zero by more than this
+- * many standard errors on its first seeds isn't played on the rest.
++ * The staged seeds' bar (GuidedOptions.screenFirst, confirmFirst): a candidate whose paired gain is below zero by more
++ * than this many standard errors on its first seeds isn't played on the rest.
+  */
+ export const DROP_Z = 2;
+ /** Below the bar (DROP_Z): `g`'s gain is under zero by more than DROP_Z standard errors. */
+@@ -322,8 +329,9 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
+   const S = o.screenSeeds ?? 6;
+   const C = Math.max(S, o.confirmSeeds ?? 32);
+   const M = Math.max(C, o.maxSeeds ?? 64);
+-  // The staged screen (GuidedOptions.screenFirst): at least 2 seeds (a standard error), the screen seeds or more: none.
++  // The staged seeds (GuidedOptions.screenFirst, confirmFirst): at least 2 (a standard error), the full stage or more: none.
+   const F = Math.min(S, Math.max(2, o.screenFirst ?? 3));
++  const CF = Math.min(C, Math.max(S + 2, o.confirmFirst ?? 2 * S));
+   const penalty = o.penalty ?? RULE_SEARCH_PENALTY;
+   const objective: GuidedObjective = o.also ? (o.objective ?? "mean") : "first";
+   const starts = guidedStarts(scenario, o, objective);
+@@ -507,9 +515,14 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
+         triedRound[idx] = { ...t, judged: judgeEdit(curDps, objectiveOf(all), S), ...(starts.length > 1 ? { perStart: perStartGains(curRuns, all) } : {}), runs: all };
+       });
+     };
+-    // One stage (round 81: staged like the screen, after twice the screen seeds, no candidate sent on was below the bar
+-    // in the censuses, 0 of 13: docs/tried/2026-12-21-guided-confirm-first.diff).
+-    if (top.length && C > S) await extendTo("confirm", top, C);
++    // The confirm seeds in two stages (GuidedOptions.confirmFirst): every one of the best to the first, then only those
++    // not below the bar there (DROP_Z): those below it can't pass, and are judged on the seeds they have.
++    if (top.length && CF < C) await extendTo("confirm", top, CF);
++    const onward = top.filter((t0) => {
++      const t = triedRound.find((x) => x.list === t0.list) as Tried;
++      return !(t.judged && t.judged.seeds >= CF && dropped(t.judged));
++    });
++    if (onward.length && C > S) await extendTo("confirm", onward.map((t0) => triedRound.find((x) => x.list === t0.list) as Tried), C);
+     if (veto && top.length) {
+       alsoBase ??= (await pool.run(seedJobs(veto.scenario, cur, settings, C), undefined, "veto")).map((r) => r.sustainedDps);
+       const res = await pool.run(top.flatMap((t) => seedJobs(veto.scenario, t.list, settings, C)), undefined, "veto");
+@@ -656,7 +669,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
+     screenSeeds: S,
+     confirmSeeds: C,
+     screenFirst: F,
+-
++    confirmFirst: CF,
+     objective,
+     starts: starts.map((s) => s.label),
+     start,
+@@ -733,7 +746,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
+   const perStart = r.starts.length > 1;
+   const lines = [
+     title,
+-    `${r.code}; ${r.settings.seconds} s fights, ${r.settings.player ? playerWords(r.settings.player) : `reaction ${r.settings.reaction} s ± 50%`}; common random numbers: candidates screened on seeds 1–${r.screenSeeds} (one below zero by over ${DROP_Z} standard errors on the first ${r.screenFirst} isn't played on the rest: [n seeds]), the best few played on 1–${r.confirmSeeds} (close calls on more); kept when the paired gain is over twice its standard error (and 0.2%) and positive on seeds ${r.screenSeeds + 1}–${r.confirmSeeds} alone; ${r.runs} runs in ${r.secondsTaken.toFixed(0)} s on ${r.settings.workers} worker${r.settings.workers === 1 ? "" : "s"}.`,
++    `${r.code}; ${r.settings.seconds} s fights, ${r.settings.player ? playerWords(r.settings.player) : `reaction ${r.settings.reaction} s ± 50%`}; common random numbers: candidates screened on seeds 1–${r.screenSeeds} (one below zero by over ${DROP_Z} standard errors on the first ${r.screenFirst} isn't played on the rest: [n seeds]), the best few played on 1–${r.confirmSeeds} (close calls on more; dropped likewise after ${r.confirmFirst}); kept when the paired gain is over twice its standard error (and 0.2%) and positive on seeds ${r.screenSeeds + 1}–${r.confirmSeeds} alone; ${r.runs} runs in ${r.secondsTaken.toFixed(0)} s on ${r.settings.workers} worker${r.settings.workers === 1 ? "" : "s"}.`,
+     r.objective === "mean"
+       ? `Objective: the mean sustained DPS over ${r.starts.length} starts (${r.starts.join("; ")}), every list played on each, paired per seed (docs/design/rules.md "The objective across starts").`
+       : r.also
