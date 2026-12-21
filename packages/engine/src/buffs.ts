@@ -108,12 +108,18 @@ export function buffEndedEvent(instances: readonly ActiveBuff[], frame: number, 
 
 /** One buffEnded event per owner and buff among instances that end together at a frame (buffEndedEvent), in order of first appearance. */
 export function buffEndedEvents(instances: readonly ActiveBuff[], frame: number, consumed: boolean): BuffEndedEvent[] {
+  if (instances.length === 0) return [];
+  if (instances.length === 1) return [buffEndedEvent(instances, frame, consumed)];
   const groups = new Map<string, ActiveBuff[]>();
   for (const b of instances) {
     const k = `${b.owner}:${b.id}`;
-    groups.set(k, [...(groups.get(k) ?? []), b]);
+    const g = groups.get(k);
+    if (g) g.push(b);
+    else groups.set(k, [b]);
   }
-  return [...groups.values()].map((g) => buffEndedEvent(g, frame, consumed));
+  const out: BuffEndedEvent[] = [];
+  for (const g of groups.values()) out.push(buffEndedEvent(g, frame, consumed));
+  return out;
 }
 
 /** A buff attribute's hit filters (its KitBuffModifier's), judged by readers of the attribute per landing. */
@@ -134,6 +140,40 @@ export interface AttrFilters {
  * element: Shield, set by the loader from the game buff's tag).
  */
 export function buffReach(def: Pick<KitBuff, "modifiers" | "categories">): Partial<Record<BuffCategory, Element[]>> {
+  return reachOf(def).reach;
+}
+
+/** The categories of buffReach, in its order (an ActiveBuff's `categories`). */
+function reachCategories(def: Pick<KitBuff, "modifiers" | "categories">): readonly BuffCategory[] {
+  return reachOf(def).categoriesOf;
+}
+
+/** A kit buff's reach (buffReach) and its categories, kept by reachOf. */
+interface Reach {
+  readonly categories: KitBuff["categories"];
+  readonly reach: Partial<Record<BuffCategory, Element[]>>;
+  readonly categoriesOf: readonly BuffCategory[];
+}
+
+/**
+ * buffReach's answers, by a kit buff's modifiers list and its categories (a KitBuff is never changed in place, and an
+ * application's copy with its own duration keeps both lists: runActions' `applying`), so nothing goes stale (round 83:
+ * worked out at every application and buffApplied event, a Map and Sets each time). Frozen: the events share them.
+ */
+const reachKept = new WeakMap<readonly unknown[], Reach>();
+
+function reachOf(def: Pick<KitBuff, "modifiers" | "categories">): Reach {
+  const kept = reachKept.get(def.modifiers);
+  if (kept && kept.categories === def.categories) return kept;
+  const reach = reachOfNew(def);
+  for (const els of Object.values(reach)) Object.freeze(els);
+  Object.freeze(reach);
+  const entry: Reach = { categories: def.categories, reach, categoriesOf: Object.freeze(Object.keys(reach) as BuffCategory[]) };
+  reachKept.set(def.modifiers, entry);
+  return entry;
+}
+
+function reachOfNew(def: Pick<KitBuff, "modifiers" | "categories">): Partial<Record<BuffCategory, Element[]>> {
   const inferred = new Map<BuffCategory, Set<Element>>();
   const add = (c: BuffCategory, els: readonly Element[]) => inferred.set(c, new Set([...(inferred.get(c) ?? []), ...els]));
   for (const m of def.modifiers) {
@@ -223,7 +263,7 @@ export function applyBuff(data: GameData, build: Build, panel: StatPanel, skillI
     ...(buff.gameBuff ? { gameBuff: buff.gameBuff } : {}),
     ...(buff.sharedTimer ? { sharedTimer: true } : {}),
     ...(buff.link ? { link: true } : {}),
-    ...(((c) => (c.length ? { categories: c } : {}))(Object.keys(buffReach(buff)) as BuffCategory[])),
+    ...(((c) => (c.length ? { categories: c } : {}))(reachCategories(buff))),
     ...(buff.basicAttack ? { basicAttack: buff.basicAttack } : {}),
     owner: build.operator,
     target: buff.target,
@@ -464,8 +504,23 @@ export function buffAttr(
   landing?: { readonly accepts: (f: AttrFilters) => boolean; readonly cast?: number },
 ): number {
   // No buff has the attribute at all: nothing to add (round 57: the SP cost's attribute 45 is read for every skill as
-  // the rule driver steps, and almost no buff has it).
-  if (!buffs.some((b) => b.attrs?.some((a) => a.attr === attr))) return 0;
+  // the rule driver steps, and almost no buff has it). The rest is a function of its own: its arrows made V8 allocate
+  // this one's context at every call, the early answer's too (round 83: 2 calls a landing).
+  if (!anyHasAttr(buffs, attr)) return 0;
+  return buffAttrOn(buffs, operator, frame, attr, line, landing);
+}
+
+/** Whether any of the buffs has an entry of the attribute. */
+function anyHasAttr(buffs: readonly ActiveBuff[], attr: AttrType): boolean {
+  for (const b of buffs) if (b.attrs) for (const a of b.attrs) if (a.attr === attr) return true;
+  return false;
+}
+
+/** buffAttr where a buff has the attribute. */
+function buffAttrOn(
+  buffs: readonly ActiveBuff[], operator: string, frame: number, attr: AttrType, line?: Pick<StatLine, "base" | "add" | "multiply">,
+  landing?: { readonly accepts: (f: AttrFilters) => boolean; readonly cast?: number },
+): number {
   const on = buffs.filter((b) => {
     const ofCast = landing !== undefined && b.cast !== undefined && b.cast === landing.cast;
     return activeAt(b, frame) && reaches(b, operator) && ((b.cast === undefined && !b.consumedBy) || ofCast);

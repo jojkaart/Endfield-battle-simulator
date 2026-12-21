@@ -41,7 +41,7 @@ export interface DamageOptions {
 }
 
 /** The parts of an EvalContext that describe the moment rather than the build. */
-export type Situation = Partial<Pick<EvalContext, "team" | "enemy" | "stacks" | "buffActive" | "buffLayers" | "consumed" | "eventCount" | "eventRemaining" | "eventRecorded" | "attrBonus" | "enemyGameBuffs" | "operatorModifiers" | "operatorBuffs" | "castLink" | "currentAction" | "enemySuperArmor" | "enemyRank" | "controlled" | "staggered" | "enemyHp" | "enemyModifiers" | "owner" | "eventOperator">>;
+export type Situation = Partial<Pick<EvalContext, "team" | "enemy" | "stacks" | "buffActive" | "buffLayers" | "consumed" | "eventCount" | "eventRemaining" | "eventRecorded" | "attrBonus" | "enemyGameBuffs" | "operatorModifiers" | "operatorBuffs" | "castLink" | "currentAction" | "enemySuperArmor" | "enemyRank" | "controlled" | "staggered" | "enemyHp" | "enemyModifiers" | "buffLists" | "owner" | "eventOperator">>;
 
 /**
  * The fields of a Situation that are its target's own (round 42, the round-41-several-targets report point 2): a landing
