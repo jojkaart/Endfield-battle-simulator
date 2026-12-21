@@ -1177,7 +1177,7 @@ none, against 11–15% after an own skill. A teammate with a delay also waits ou
 Round 82 (the owner: "add enemy attacks so those combos light"): a simulation's enemy attacks and charges on the
 logs' rhythm ([timeline.md](timeline.md#the-enemys-attacks-round-82), "The enemy's attacks": the schedule, its
 evidence from scripts/probes/enemy/attack-evidence.ts, why the attacks are taken). Read only where a scenario asks
-for the typical actions (planning/policy.ts rulesFight adds them), never by the log check (simulationOnly).
+for the typical actions (planning/policy.ts withEnemyAttacks adds them, in rulesFight and the CLI's seedJobs), never by the log check (simulationOnly).
 - `typical`: the enemy's SkillData attack skills one after another, the gap after each skill's last hit set per
   enemy to the logs' rate of attack moments (Rhodagn 8.5 s: 6.8 moments a minute against the logs' 6.4 pooled and
   7e19's 6.6), charges every 75 s; every operator attacked, each draw by the seed alone.

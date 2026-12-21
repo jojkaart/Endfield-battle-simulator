@@ -4,9 +4,67 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 407 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 408 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-21: Round 82: the enemy's attacks in simulations
+
+**Goal** (the owner): "add enemy attacks so those combos light". A rules
+run's enemy attacked no one, so round 80's slot ranking scored Ember,
+Catcher, Purrchena and Snowshine with their attack-lit combos dark.
+
+**Done.**
+- EnemyData.attacks (packages/data enemyAttacks.ts): an enemy's attack
+  skills from its SkillData (each DamageAction's frame from the skill's
+  start and its element; Rhodagn ten skills, two of them Heat) and its
+  rhythm from the logs. The logs record no enemy action; what attacks set
+  off (Ember's listed ATK talent runs, Ember's and Purrchena's combos,
+  Snowshine's and Catcher's bashes, Purrchena's blocks, Fluorite's
+  Unpredictable) merged within 1 s gives 6.4 attack moments a minute pooled
+  over 04d4, 7e19, 99fb and 2fd9 (04d4 6.8, Rhodagn's 7e19 6.6), a lower
+  bound; the gap after a skill's last hit is set per enemy to that rate
+  (Rhodagn 8.5 s, the Centurion 6.5 s). Charges every 75 s (04d4's Catcher
+  combos 74.5 s apart; Rhodagn's interrupted charges one per 84 s, a lower
+  bound). Every operator is attacked (04d4's blocks and bashes with Ember
+  controlled). scripts/probes/enemy/attack-evidence.ts.
+- An EnemyActionSpec `typical` (timeline/enemyattacks.ts): drawn by the
+  seed alone, so every list on a seed meets the same attacks; one of each
+  kind scheduled at a time (advance.ts schedules the next as one acts).
+  rulesFight and the CLI's seedJobs add them unless the scenario times its
+  own; engine assumption `enemy-attacks` (`typical`; `none` the old
+  engine), simulation-only.
+- The attacks are taken, never dodged: the logs agree where they can
+  (each of Ember's 8 combos in 04d4 comes 1.8–2.7 s after a hit she took);
+  whether a perfect dodge lights them is test 53 (a note added). Being hit
+  changes nothing of the player's.
+- Snowshine's combo needs her HP below 60%, which a dodging player never
+  reaches (the owner): kit assumption `snowshine-combo-hp`, default
+  `never` (the old interim trigger is `any-attack`); the snowshine-counter
+  example no longer presses it.
+- The rule driver's cues `attack` (an attack lands within `within`
+  seconds, seen by its wind-up: no earlier than its skill's start, the
+  SkillData lead; rank 3, player class `windup`, the Stagger class's fit)
+  and `rhythm` (expected by the enemy's rhythm; rank 5, class `timer`),
+  in the search's pool where a team kit reads an attack.
+
+**Numbers.** measure --base 434e7538: no log's verdicts moved. team-ab:
+all five example teams +0.00% (none reads an attack or charge; Rossi and
+Da Pan only have a hit named "charge"). The slot ranking's re-runs (32
+seeds from 1001, each list searched with round 80's budget; the reference
+70,277 and Akekuri +12.01% as round 80): Ember −12.68 → −10.40%, Purrchena
+−15.30 → −13.80%, Catcher −12.14 → −13.77% (her combo on charges adds
+0.3%), Snowshine −15.34 → −15.34%, Fluorite −15.83 → −15.80%, Antal −13.85
+→ −13.85%; the top five unchanged. Raising Snowshine's or Catcher's shield
+on the `attack` cue lands the bash but costs Rossi's SP (−17.22% and
+−18.30% with the rule); the searches drop or keep it accordingly.
+
+**Problems.** The guided search, the gear loop and the diagnosis play
+their jobs through diagnose.ts seedJobs, not rulesFight: the first Ember
+search pressed her combo 0 times. Adding the attacks in playRules instead
+broke the run checks (policydiag.ts checkRuleRun replays the job's own
+scenario: "its combo trigger hasn't happened"); seedJobs puts them in the
+job's scenario, which both read.
 
 ## 2026-12-21: Round 80: who takes the Endministrator's slot in the Si team
 
@@ -405,23 +463,3 @@ phase, as the enrage is (stagerules.ts enrageCast), so the check's replay keeps 
 **Still open.** Si's combo slashes' Stagger (about 30 a combo in the bars, none in the kit; agent D's kit), Tower 15's
 Hammer Bear drops of 24–31, the interrupt's exact frame, the Rodin's refill. docs/open-problems.md, the unaided
 section's point 1.
-
-## 2026-12-20: Round 74 agent D: Si and Rossi in the unaided simulation
-
-Goal: split the unaided simulation's error on the owner's new team's operators (Si 46 fights −22.7%, Rossi 16
-−29.0%, Mimino 3 −4.7% at 63499072) into the simulation's own timing upstream and a kit or window rule of theirs.
-
-Found (docs/open-problems.md "The unaided simulation of the logs" item 7, and the Mimino section's last bullet): no
-kit change. Si's combo loses count (35 of 162 dropped) and value (−13.5% a combo); her windows open on teammates'
-consumed Cryst or Heat, and every shut window has a teammate's event as its check opener, the same event later in the
-simulation (15 of 36) or absent there (21). Her Artful Intent burst is a record of the team's damage, so it follows
-the team's deficit. Rossi's 24 ultimates are all on time; their loss is value (her combo_crit after dropped sequences,
-the Stagger). The icon queue is the largest single part: under `combo-queue=free` the 54 fights' mean −23.3% →
-−16.6% (Si +6.8 points, Rossi +10.0); of the three's 17 queue drops, 4 are an icon opened inside its cooldown in the
-check too (test 128), 4 Rossi's sequence 2 (test 136), the rest icons only the simulation lit. Ruled out: their crit
-rates (z −0.90, +0.79), Si's combo count (the final hit's scale 6.456 against 6.425).
-
-One placement lead left open: Si's Initial Stroke event matched to her next battle skill (6a02, c779, f4d7), so the
-check forces a Final Stroke the unaided run drops (no Inksoul). Not fixed: castassembly.ts is shared, the check's
-own error small, the unaided gain three presses. Two probes kept: scripts/probes/unaided/late-openers.ts and
-scripts/probes/placement/cast-event-lags.ts.

@@ -447,7 +447,7 @@ Ember's guard and her ATK talent, Snowshine's and Catcher's retaliation
 bashes, Purrchena's blocks, Fluorite's Unpredictable (round 80's slot
 ranking scored those candidates with their combos never lit). An
 EnemyActionSpec `{kind: "attack" | "charge", typical: true}` now asks for
-the enemy's **typical** actions, and planning/policy.ts rulesFight adds
+the enemy's **typical** actions, and planning/policy.ts withEnemyAttacks (in rulesFight and the CLI's seedJobs) adds
 both unless the scenario times attacks or charges of its own (an
 example's `at` list, a kit test's): every rules run, search and gear loop
 meets them. Engine assumption `enemy-attacks` (`typical`, the default;

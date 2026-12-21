@@ -180,7 +180,11 @@ only where it hides such a mechanism.
   the stance's end; next the lead's call on the opening and on unshown beats (two held-back diffs).
 - **Gear:** `efsim gear-loop` under a player profile (round 71); next
   `rules --guided --player`, the owner's own profile file as they learn,
-  dodging and a moving enemy (cues that cost a look, Initial Stroke).
+  dodging and a moving enemy (cues that cost a look, Initial Stroke);
+  round 82: every rules run meets the enemy's typical attacks and charges
+  (taken; Ember's and Purrchena's combos light), next whether a perfect
+  dodge lights them too (test 53) and an attack's cost to a player who
+  takes it.
 - **Contribution:** `efsim rules --contribution` (round 75) credits
   buffs, debuffs, statuses and Stagger, and (round 76) the SP-funded
   damage by the team's skill SP, with the SP rate and the controlled

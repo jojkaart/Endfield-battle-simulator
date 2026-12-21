@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-21: Round 82: the enemy's attacks in simulations](2026-12-21-09-round-82-the-enemy-s-attacks-in-simulations.md)
 - [2026-12-21: Round 80: who takes the Endministrator's slot in the Si team](2026-12-21-06-round-80-who-takes-the-endministrator-s-slot-in-the-si-team.md)
 - [2026-12-21: Round 79: state sharing measured, not redesigned](2026-12-21-05-round-79-state-sharing-measured-not-redesigned.md)
 - [2026-12-21: Round 78 C: the per-landing core's caches and the young generation](2026-12-21-04-round-78-c-the-per-landing-core-s-caches-and-the-young.md)
