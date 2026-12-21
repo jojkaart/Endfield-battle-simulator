@@ -4,9 +4,27 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 401 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 402 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-21: Round 78 A: the log replay path faster
+
+Goal: a faster log replay (`zmdlogs totals`, measure, the suites' replays) with every number the same, base 17fc5628. Proof: `node scripts/identity.ts --base 17fc5628 --full` "same" (0 of 103 development logs, 0 of 30 hold-outs, data the same) at the final commit.
+
+What was done, by profile (`node scripts/profile.ts --no-lock -- zmdlogs totals c77c`):
+
+- resources.ts rebaseCooldowns: the rate buffs compared by identity per operator, not a JSON signature per operator per buff change; the rated list kept per buff list (a WeakMap: state buff lists are never changed in place), an unchanged list returning at once.
+- replayrecord.ts sample: one pass for the live buffs, indexed by owner and id for the decided kit ids only; a sample where the buff list and every buff's activity are the same as the last one returns at once; open records reused where their expiry didn't move.
+- timing.ts startsBy (agent B's file, its own commit): whether earliestStart's frame is by a limit, without searching past it. replayedSkill, inferredPress and the unlogged step ask it; a refused press's words are made when read.
+- Resumable replays: cutTails' reruns (12 of c77c's 20 replays, 32 of d572's 40) start from a snapshot of the run without the cut, taken every 8 cast steps, at the last one before the first step that differs (replayrun.ts resumePoint; the recorder and the landing watch save their state too). A rerun only resumes when the casts differ in cutAt/whiffs alone and the run's inputs, crit mode and holds are the same objects.
+- onesided.ts logIndex appended in place (3.5 GB of quadratic allocation on c77c); holds.ts Bellman-Ford by index; holdinputs.ts heldTicks returns before building a buff's key and frames unless it ticks by the frame.
+
+Numbers (bench, base → head): c77c `zmdlogs totals` CPU 60.96 → 19.03 s (×0.31); d572 36.54 → 22.55 s (×0.62); measure's replay seconds over the 103 development logs 581 → 431 s (`zmdlogs list --costs`, both under load). c77c's allocation 15.4 → 9.3 GB.
+
+What is left: of c77c's 16.8 s sampled, replayOnce's casts (castSkill, runTriggers, advanceHeld: the engine's per-frame work, B's and C's files) and GC (about 13%); sample is 1.3 s. The second replayKitBuffs pass (reaction levels) repeats the whole cutTails sequence; sharing it across passes needs the pass's inputs proven equal and was left.
+
+Dead ends: none dropped. The last pair (77eade61, a refused press's lazy words and startsBy for the unlogged step; 1f10f60a, heldTicks' early return) benched ×0.98 CPU on c77c under load, below the round's 3% bar, though the profile put makeCast at 4.17 → 2.95 s: kept, the lead's call.
 
 ## 2026-12-20: Round 76: the SP share in the contribution report
 
@@ -335,26 +353,3 @@ unaided number or example total moves.
 For the lead: docs/for-the-lead/round-73-b-lock-merge.md (CLAUDE.md's
 verify-at sentence). The backlog file's "Closed by" lines are left to the
 paperwork (the round's rule: the reports in docs/friction/ aren't edited).
-
-## 2026-12-20: Round 73 C: record holders, scratch citations, a scan test's list, the checks lines
-
-Goal: friction round 73, agent C, base fbc28f03: the round-72-enemy-clock report points 1–3 and the
-round-72-rules-tools report point 2. A tooling round: no verdict, unaided number or example total moves.
-
-- **`lead-files --record type:<Name>`** now lists, after the records holding the type, the code files reading each
-  holder field by its word (recordPath's `lines`, holderFields): `type:EnemyActionSpec` names context.ts, whose
-  enemyActionsOf reads `scenario.enemyActions` without the type's name. The holders' pattern (holderPattern) leaves
-  out a field typed with a member of the record (`kind: EnemyActionSpec["kind"]`), keeping `EnemyActionSpec[]`.
-- **check-links scratchCitations**: a standing doc (docs/ outside its history and docs/for-the-lead/) citing a
-  `scratch/<file>.ts` path (the placeholder `scratch/x.ts` aside) or "scratch probe(s)/script(s)". Decision: a
-  branch's new one is judged by count per file and key against the merge base with main, not by added line numbers
-  (the report's suggestion), so a reflowed paragraph keeps its old citations and no allowlist is kept; the 27 already
-  there are notes (`check-links --scratch`). tests/doc-links.test.ts fails on an added one.
-- **tests/engine-assumptions.test.ts**: the tests/ case asserts containment, and that every header-registered scan
-  covering tests/ (registry-checks.ts headerChecks) is among them.
-- **The example checks' lines**: rules.ts's plain report and table lines, guided.ts checksLines, the rules usage
-  and policydiag.ts's comments name engine checkRuleRun and exampleChecks, never tests/policy-checks.test.ts;
-  docs/design/rules.md "Checks on a run" names the test. The guided line's "120 s" (stale since round 72) prints
-  EXAMPLE_CHECK_SECONDS. Not split: the file's median premerge time is 26.4 s (`node scripts/test-times.ts`), under
-  the 40 s line; a split is now a test change alone.
-- CLAUDE.md's three lines on these: docs/for-the-lead/round-73-c-records-docs-checks.md.
