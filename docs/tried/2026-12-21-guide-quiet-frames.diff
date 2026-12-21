@@ -1,0 +1,84 @@
+Guide quiet frames (2026-12-21): the guided search's analysis copies its cues' answers over frames the driver didn't visit.
+
+Base: 60df7759e165c69dd0c9f7ae6b2a853a1c229f0f
+
+What it does: playRules marks a frame it observes without visiting it (PolicyFrameView.quiet: nothing came due,
+nothing pressed since the frame before), and guideRules' frame observer copies the frame before's answer for every
+guide cue but those time alone changes at frames nothing marks (SP, a since timer).
+
+Measured (round 78 agent B): the guide records the same (rule-runs --guide, the Si and Estella teams, 3 seeds, against
+HEAD); CPU no gain: `npm run bench -- -n 3 --lock --names cues,quiet --at HEAD 'node
+scripts/probes/planning/rule-runs.ts --team si-mimino-rossi-endmin --team estella-si-akekuri-arcane --seeds 3 --guide
+--quiet' --at worktree '…'`: 8.83 → 8.88 s CPU.
+
+Why dropped: the driver visits most frames (a basic attack pressed makes the next frame a visit), and after compileCue
+the cues' share of a guided run was small. Note: the guide record differs between the frames and events steppings at
+the base already, in its givers' counts alone (the frames stepping's states are new objects every frame, so
+guideRules' `seen` set counts a buff applied the frame before twice); its cue bits agree.
+
+diff --git a/packages/engine/src/planning/policy.ts b/packages/engine/src/planning/policy.ts
+index 38858a66..8f2be8f5 100644
+--- a/packages/engine/src/planning/policy.ts
++++ b/packages/engine/src/planning/policy.ts
+@@ -542,6 +542,13 @@ export interface PolicyFrameView {
+   readonly ruleState: (i: number) => "off" | "waiting" | "seen";
+   /** A press of the opener or of a fired rule's sequence is still waiting to start. */
+   readonly queued: boolean;
++  /**
++   * A frame the event stepping didn't visit, observed after the one before it (the frames between two the driver
++   * visits: nothing came due and nothing was pressed since): every cue reads as it did then, but for what changes with
++   * time alone at times nothing marks, team SP's regeneration (wake.ts nextChangeAfter marks only the SP levels the
++   * list's cues and the team's costs name). Round 78: the guided search's analysis copies its other cues' answers.
++   */
++  readonly quiet?: true;
+ }
+ 
+ /**
+@@ -1053,7 +1060,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
+     if (queue.length > 0) mark((queue[0] as (typeof queue)[number]).since + wait);
+     return w;
+   };
+-  const observe = (f: number) => {
++  const observe = (f: number, quiet = false) => {
+     if (!observer?.frame) return;
+     const view = f === st.frame ? st : stateAt(f);
+     // One view for every cue the observer reads at this frame (cueHolds reads an env and keeps nothing in this one).
+@@ -1066,6 +1073,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
+       cueHolds: (cue) => cueHolds(env, cue),
+       ruleState: (i) => (onset[i] === null ? "off" : f < (readyAt[i] as number) ? "waiting" : "seen"),
+       queued: queue.length > 0,
++      ...(quiet ? { quiet: true as const } : {}),
+     });
+   };
+ 
+@@ -1138,7 +1146,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
+     observe(frame);
+     if (frame === end) break;
+     const next = everyFrame || pressedNow ? frame + 1 : nextWake(frame);
+-    for (let g = frame + 1; g < next; g++) observe(g);
++    for (let g = frame + 1; g < next; g++) observe(g, true);
+     frame = next;
+   }
+ 
+diff --git a/packages/engine/src/planning/policyguide.ts b/packages/engine/src/planning/policyguide.ts
+index 6201588f..47ccd417 100644
+--- a/packages/engine/src/planning/policyguide.ts
++++ b/packages/engine/src/planning/policyguide.ts
+@@ -194,11 +194,16 @@ export function guideRules(data: GameData, scenario: Omit<TimelineScenario, "rot
+     }
+     return kind;
+   };
++  // A frame the driver didn't visit (PolicyFrameView.quiet) reads every cue as the frame before, but those time alone
++  // may change at a frame nothing marks: SP's, a `since` timer's; those are read again.
++  const byTime = (c: PolicyCue): boolean => ("all" in c ? c.all.some(byTime) : "any" in c ? c.any.some(byTime) : "not" in c ? byTime(c.not) : "sp" in c || "since" in c);
++  const reread = cues.map(byTime);
+   const frame = (v: PolicyFrameView) => {
+     last = v;
+     const f = v.frame;
++    const copy = v.quiet === true && f > 0;
+     for (let i = 0; i < n; i++) {
+-      if (v.cueHolds(cues[i] as PolicyCue)) {
++      if (copy && !reread[i] ? bits[(f - 1) * n + i] === 1 : v.cueHolds(cues[i] as PolicyCue)) {
+         bits[f * n + i] = 1;
+         cueFrames[i] = (cueFrames[i] as number) + 1;
+       }

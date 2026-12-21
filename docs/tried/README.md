@@ -340,3 +340,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-21-check-run-chain-sharing.diff](2026-12-21-check-run-chain-sharing.diff): round 78 agent B, speed:
   checkRuleRun's run without a press shared by its 2 s check and readAfter; the verdicts the same, no CPU gain (readAfter
   runs on few presses).
+- [2026-12-21-guide-quiet-frames.diff](2026-12-21-guide-quiet-frames.diff): round 78 agent B, speed: the guided
+  search's analysis copying its cues' answers over the frames the rule driver didn't visit; the same records, no CPU
+  gain (the driver visits most frames).
