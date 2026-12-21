@@ -1202,7 +1202,20 @@ four lists each one rule worse (`--rules`: Estella's Akekuri combo
 without its guard, Ink Melt's Si battle skill without `shows`, Si's
 without Rossi's combo rule, Kay's Typhoeus ultimate without its hover
 cue; each side kept the same edit): the same final list on all nine,
-runs 7,032 → 5,910 (−16%).
+runs 7,032 → 5,910 (−16%). Since round 84 (the round-81-c-search-speed
+report points 1 and 2) such lists are kept, one per example team, in
+scripts/probes/planning/weak/ (index.json: what was weakened and what the
+edit the search keeps from it brings): `guided-ab.ts --weak` searches from them too
+and says per side whether the known edit was kept, and its last lines
+give each side's CPU and runs over the searches, a search change's speed
+claim without a bench. A weak list whose unchanged side no longer keeps
+its edit (a kit or engine change moved the optimum) needs another
+weakening. At round 84 with the preset: Estella's +29.2% (a setup set
+with her battle skill), Ink Melt's `shows` back, Si's +50.5% (Rossi's
+combo, by one of the two random edits a round: the one a change of the
+candidates' random stream may lose), Kay's another edit than the one
+taken out (Typhoeus's combo only as "Combo skill"), Perlica's +9.5% (the
+corrosion setup back): 1,940 runs, 14 min of CPU a side.
 
 Speed (`npm run bench -- -n 1 --lock` at 17c275af and the tree, one
 exclusive ticket, 3 workers): `rules --guided` on the Si example wall

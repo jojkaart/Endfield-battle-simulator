@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "scripts/probes/planning/guided-ab.ts --weak: examples/si-mimino-rossi-endmin.rules.json as of round 84, weakened: Rossi's combo rule removed. Not a list to play.",
+  "opener": [{"operator": "Endministrator", "cast": "ultimate"}, {"operator": "Si", "cast": "battle"}],
+  "rules": [
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"ultimate": "Rossi"}, "do": {"operator": "Rossi", "cast": "ultimate"}},
+    {"when": {"ultimate": "Endministrator"}, "do": {"operator": "Endministrator", "cast": "ultimate"}},
+    {"when": {"ultimate": "Mimino"}, "do": {"operator": "Mimino", "cast": "ultimate"}},
+    {"when": {"combo": "Mimino"}, "do": {"operator": "Mimino", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Endministrator"}, "do": {"operator": "Endministrator", "cast": "combo"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Mimino", "cast": "battle", "shows": "Battle skill MOVE 1: \"Zone Marking\""}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Rossi", "cast": "battle"}}
+  ]
+}

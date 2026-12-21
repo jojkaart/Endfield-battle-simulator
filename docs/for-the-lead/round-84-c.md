@@ -45,3 +45,36 @@ tight|logs|casual|<profile.json>` on `rules` (but `--search`), `gear
 --rules`, `diagnose` and `gear-loop`;
 >>>>>>>
 ```
+
+The timing-claims paragraph, the rule driver's final proof: its flags and
+its per-landing number.
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+  scripts/probes/planning/rule-runs.ts --base <base> --all --zero
+  --quiet` (both sides, every "all" digest side by side, and playRules'
+  CPU seconds), or the whole proof in one ticket: `npm run measure --
+=======
+  scripts/probes/planning/rule-runs.ts --base <base> --all --zero
+  --check --guide --quiet` (both sides, every "all" digest side by side,
+  a difference named by part (play, check, guide), the CPU of each part
+  and the play's µs per landing, the one a speed round quotes; round 84),
+  or the whole proof in one ticket: `npm run measure --
+>>>>>>>
+```
+
+The guided search's measure (the play options paragraph): the weakened
+lists.
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+scripts/probes/planning/guided-ab.ts --a <json> --b <json>` (under
+=======
+scripts/probes/planning/guided-ab.ts --a <json> --b <json> --weak` (the
+example lists are at their optimum: `--weak` also searches from each
+team's weakened list, whose known edit each side should keep; its last
+lines each side's CPU and runs, a search's speed claim; round 84; under
+>>>>>>>
+```
