@@ -215,7 +215,10 @@ change is its `--team <name> --seeds 4 --quiet` outside the lock,
 seconds per team, its digests against the base's (round 66, the
 round-65-speed report point 5), the locked `--base` the final proof.
 With `--check` and `--guide` its CPU lines tell the play, the checks and
-the guide's own cost apart, on both sides (round 84).
+the guide's own cost apart, on both sides (round 84). A speed round's
+"µs per landing" is its total's play for each landing (`playRules`
+alone, no start-up; round 84, the round-81-a-buffs-per-hit report point
+3), quoted with the arguments it ran.
 
 **Speed, round 57** (2026-12-07; behaviour-preserving: the same digests
 on the example lists, team-ab's identity check, the logs unmoved).

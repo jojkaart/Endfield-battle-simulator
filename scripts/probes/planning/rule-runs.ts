@@ -39,6 +39,11 @@
 // plain playRules), `check` (checkRuleRun) and `guide` (guideRules' run less a plain one's: a plain play beside it, not
 // in the total). --base ends with each phase's seconds on both sides. The first list's first fight is played once
 // untimed before all of it, so no phase holds the compiler's warm-up (it had put the guide's own cost below zero).
+//
+// "µs per landing" (round 84, the round-81-a-buffs-per-hit report point 3: two rounds' numbers couldn't be compared,
+// one the play alone, one a command with its start-up and checks): each list's line and the total's give the runs'
+// landings (PolicyRun.landings) and the CPU of `play` for each, with --check the checks' beside it, on the same
+// landings: playRules alone, no start-up, no warm-up. A speed round quotes the total's, or --base's two sides.
 //   --rules <file>  this list in place of the team's (one --team): a list whose checks fail (a guard taken out)
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
@@ -46,7 +51,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
-import { checkRuleRun, framesOf, guideRules, playRules } from "@efsim/engine";
+import { checkRuleRun, framesOf, guideRules, playRules, simulate } from "@efsim/engine";
 import { readRules, readScenario } from "@efsim/cli";
 // By namespace: this script runs in a base copy too, whose at-commit.ts may predate pinCopy (a named import would fail to link).
 import * as atc from "../../at-commit.ts";
@@ -62,20 +67,26 @@ export interface ListRuns {
   readonly digest: string;
   readonly cpu: number;
   readonly phases: PhaseCpu;
+  /** The runs' landings together (absent: an output from before round 84). */
+  readonly landings?: number;
 }
 
-/** A list's "all" line, and its phases' words: "x: all 0123456789ab, cpu 2.00 s (play 1.50, check 0.50)"; a play alone names no phase. */
-export const allLine = (list: string, r: ListRuns): string => `${list}: all ${r.digest}, cpu ${r.cpu.toFixed(2)} s${phaseWords(r.phases)}`;
+/** A list's "all" line, and its phases' words: "x: all 0123456789ab, cpu 2.00 s (play 1.50, check 0.50); 5000 landings: play 300 µs each, check 100"; a play alone names no phase. */
+export const allLine = (list: string, r: ListRuns): string => `${list}: all ${r.digest}, cpu ${r.cpu.toFixed(2)} s${phaseWords(r.phases)}${landingWords(r)}`;
+/** A phase's CPU for each landing, in µs. */
+const perLanding = (seconds: number, landings: number) => Math.round((seconds * 1e6) / landings);
+const landingWords = (r: Pick<ListRuns, "phases" | "landings">): string =>
+  r.landings ? `; ${r.landings} landings: play ${perLanding(r.phases.play ?? 0, r.landings)} µs each${r.phases.check === undefined ? "" : `, check ${perLanding(r.phases.check, r.landings)}`}` : "";
 const phaseWords = (p: PhaseCpu): string => (p.check === undefined && p.guide === undefined ? "" : ` (${PHASES.flatMap((k) => (p[k] === undefined ? [] : [`${k} ${p[k].toFixed(2)}`])).join(", ")})`);
 
 /** Each list's "all" line of a run's output (allLine): list → digest, CPU seconds and phases (a play alone: its CPU). */
 export function allLines(out: string): Map<string, ListRuns> {
   const m = new Map<string, ListRuns>();
   for (const l of out.split("\n")) {
-    const r = /^(.+): all ([0-9a-f]{12}), cpu ([\d.]+) s(?: \(([^)]*)\))?$/.exec(l);
+    const r = /^(.+): all ([0-9a-f]{12}), cpu ([\d.]+) s(?: \(([^)]*)\))?(?:; (\d+) landings: .*)?$/.exec(l);
     if (!r) continue;
     const phases = r[4] === undefined ? { play: Number(r[3]) } : (Object.fromEntries(r[4].split(", ").map((x) => [x.split(" ")[0], Number(x.split(" ")[1])])) as PhaseCpu);
-    m.set(r[1] as string, { digest: r[2] as string, cpu: Number(r[3]), phases });
+    m.set(r[1] as string, { digest: r[2] as string, cpu: Number(r[3]), phases, ...(r[5] === undefined ? {} : { landings: Number(r[5]) }) });
   }
   return m;
 }
@@ -100,6 +111,13 @@ export function compareLines(base: string, baseRuns: ReturnType<typeof allLines>
     lines.push(`  ${list}: ${a?.digest ?? "(none)"} → ${b?.digest ?? "(none)"} ${same ? "same" : "DIFFERS"}, cpu ${a?.cpu.toFixed(2) ?? "-"} → ${b?.cpu.toFixed(2) ?? "-"} s`);
   }
   const ratio = cpuBase > 0 ? ` (×${(cpuTree / cpuBase).toFixed(2)})` : "";
+  // The play's CPU for each landing, over the lists; the landings are the runs', the same on both sides where they are.
+  const landed = (runs: ReturnType<typeof allLines>) => ([...runs.values()].every((r) => r.landings) ? [...runs.values()].reduce((a, r) => a + (r.landings ?? 0), 0) : 0);
+  const [la, lb] = [landed(baseRuns), landed(tree)];
+  if (la && lb) {
+    const [pa, pb] = [phaseSum(baseRuns, "play") ?? 0, phaseSum(tree, "play") ?? 0];
+    lines.push(`  play per landing: ${perLanding(pa, la)} → ${perLanding(pb, lb)} µs (×${(pb / lb / (pa / la)).toFixed(2)}; ${la === lb ? `${la} landings` : `${la} → ${lb} landings`})`);
+  }
   // By phase, where either side ran more than the play.
   if ([baseRuns, tree].some((r) => phaseSum(r, "check") !== undefined || phaseSum(r, "guide") !== undefined)) {
     const words = PHASES.flatMap((k) => {
@@ -168,6 +186,7 @@ function runHere(args: readonly string[]): string {
         warm = true;
       }
       const all = createHash("sha256");
+      let landings = 0;
       const cpu = { play: 0, check: 0, guide: 0 };
       /** f's result, its CPU seconds added to a phase (`less` taken off: the plain play a guided run holds). */
       const timed = <T>(phase: keyof typeof cpu, f: () => T, less = 0): { readonly r: T; readonly seconds: number } => {
@@ -184,6 +203,8 @@ function runHere(args: readonly string[]): string {
         const plain = timed("play", () => playRules(data, fight, list, { seed, stepping }));
         const guided = values.guide ? timed("guide", () => guideRules(data, fight, list, { seed, stepping }), plain.seconds).r : undefined;
         const r = guided?.run ?? plain.r;
+        // A base older than PolicyRun.landings: its rotation simulated, untimed, for the count.
+        landings += (r as Partial<typeof r>).landings ?? simulate(data, { ...fight, rotation: r.rotation }).hits.length;
         const checks = values.check ? timed("check", () => checkRuleRun(data, fight, r)).r : undefined;
         const digest = createHash("sha256")
           .update(JSON.stringify({ rotation: r.rotation, fired: r.fired, givenUp: r.givenUp, total: r.total, perOperator: r.perOperator, moments: r.sustainedMoments, ...(guided ? { guide: guided.guide } : {}), ...(checks ? { checks } : {}) }))
@@ -195,12 +216,12 @@ function runHere(args: readonly string[]): string {
       }
       const name = `${t}${zero ? " zero" : ""}`;
       const phases: PhaseCpu = { play: cpu.play, ...(values.check ? { check: cpu.check } : {}), ...(values.guide ? { guide: cpu.guide } : {}) };
-      lists.set(name, { digest: all.digest("hex").slice(0, 12), cpu: cpu.play + cpu.check + cpu.guide, phases });
+      lists.set(name, { digest: all.digest("hex").slice(0, 12), cpu: cpu.play + cpu.check + cpu.guide, phases, landings });
       write(`${allLine(name, lists.get(name) as ListRuns)}\n`);
     }
   }
   const phases = Object.fromEntries(PHASES.flatMap((k) => (phaseSum(lists, k) === undefined ? [] : [[k, phaseSum(lists, k)]]))) as PhaseCpu;
-  write(`cpu ${[...lists.values()].reduce((a, r) => a + r.cpu, 0).toFixed(2)} s${phaseWords(phases)}\n`);
+  write(`cpu ${[...lists.values()].reduce((a, r) => a + r.cpu, 0).toFixed(2)} s${phaseWords(phases)}${landingWords({ phases, landings: [...lists.values()].reduce((a, r) => a + (r.landings ?? 0), 0) })}\n`);
   return printed.join("");
 }
 

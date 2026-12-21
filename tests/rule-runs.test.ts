@@ -25,6 +25,12 @@ describe("rule-runs --base", () => {
     expect(allLine("x", runs)).toBe("x: all 0123456789ab, cpu 3.00 s (play 1.50, check 0.50, guide 1.00)");
     expect(allLines(allLine("x", runs)).get("x")).toEqual(runs);
     expect(allLine("x", { ...runs, cpu: 1.5, phases: { play: 1.5 } })).toBe("x: all 0123456789ab, cpu 1.50 s");
+    // Round 84 (the round-81-a-buffs-per-hit report point 3): the play's CPU for each landing.
+    const landed = { ...runs, landings: 5000 };
+    expect(allLine("x", landed)).toBe("x: all 0123456789ab, cpu 3.00 s (play 1.50, check 0.50, guide 1.00); 5000 landings: play 300 µs each, check 100");
+    expect(allLines(allLine("x", landed)).get("x")).toEqual(landed);
+    const plain = (cpu: number) => allLines(allLine("x", { digest: "0123456789ab", cpu, phases: { play: cpu }, landings: 5000 }));
+    expect(compareLines("b", plain(1.5), plain(1.2)).lines.at(-1)).toBe("  play per landing: 300 → 240 µs (×0.80; 5000 landings)");
     const tree = allLines("x: all 0123456789ab, cpu 2.00 s (play 1.50, check 0.25, guide 0.25)");
     expect(compareLines("b", allLines(allLine("x", runs)), tree).lines.at(-1)).toBe("  cpu by phase: play 1.50 → 1.50 s (×1.00), check 0.50 → 0.25 s (×0.50), guide 1.00 → 0.25 s (×0.25)");
   });
