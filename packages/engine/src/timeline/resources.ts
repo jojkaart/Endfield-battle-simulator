@@ -190,7 +190,8 @@ export function rebaseCooldowns(ctx: TimelineContext, before: TimelineState, aft
     if (readyAt === out.readyAt) continue;
     // What began or ended (TimelineState.readySets' `rate <buff id,…>`).
     const key = (b: ActiveBuff) => `${b.owner} ${b.id} ${b.appliedAt} ${b.expiresAt}`;
-    const changed = [...now.filter((b) => !was.some((x) => key(x) === key(b))), ...was.filter((b) => !now.some((x) => key(x) === key(b)))];
+    const [wasKeys, nowKeys] = [new Set(was.map(key)), new Set(now.map(key))];
+    const changed = [...now.filter((b) => !wasKeys.has(key(b))), ...was.filter((b) => !nowKeys.has(key(b)))];
     out = { ...out, ...readySettings(out, readyAt, op, frame, () => `rate ${[...new Set(changed.map((b) => b.id))].join(",")}`) };
   }
   return out;
@@ -200,10 +201,16 @@ const NO_BUFFS: readonly ActiveBuff[] = [];
 
 /** The buffs that set a combo cooldown's rate (RATE_ATTRS), neither consumed by a cast nor consumable, in order. */
 function ratedBuffs(buffs: readonly ActiveBuff[]): readonly ActiveBuff[] {
+  const kept = ratedCache.get(buffs);
+  if (kept) return kept;
   let out: ActiveBuff[] | null = null;
   for (const b of buffs) if (b.cast === undefined && !b.consumedBy && b.attrs?.some((a) => RATE_ATTRS.includes(a.attr))) (out ??= []).push(b);
+  ratedCache.set(buffs, out ?? NO_BUFFS);
   return out ?? NO_BUFFS;
 }
+
+/** ratedBuffs per buff list: a state's list is never changed in place (a change is a new list), so nothing invalidates it; one call's `after` is often the next one's `before`. */
+const ratedCache = new WeakMap<readonly ActiveBuff[], readonly ActiveBuff[]>();
 
 /**
  * Whether two lists of rate buffs are the same as their owner, id, times and attributes, as JSON compares them (what
