@@ -21,9 +21,9 @@ as the wall left. Base 17c275af.
 packages/logs/src per site; `--maps` the state's hidden classes; `--double
 <min keys> --repeat k` makes each such spread k more times and reads the CPU
 it adds). The 4-seed Si rules run: 1.47 M spreads, 302 k of a TimelineState,
-341 k of 26 keys or more; c77c's `zmdlogs totals`: 0.79 M, 121 k, 134 k. V8
-clones an object of 26 keys or more on its slow path (about 0.4–0.6 µs, ten
-times a 25-key one), so the state's spreads are the dear kind, but there are
+341 k of 26 keys or more; c77c's `zmdlogs totals`: 0.79 M, 121 k, 134 k. A
+spread of a 34-key object takes 0.2–0.7 µs in a microbenchmark, several
+times a 10-key one, so the state's spreads are the dear kind, but there are
 few of them: under the lock, every spread of 26 keys or more costs 2.1% of
 the rules run's CPU and 1.3% of c77c's, every spread at all at most 3.4% and
 1.9%. The state's hidden classes: 9 in the rules run, one 93% of its spreads
@@ -45,9 +45,10 @@ of the rules run and 7.2% of c77c with the 64 MB young generation): about
 triggers and actions a third of that), earliestStart 20%, checkRuleRun 29%,
 start-up 16%. The levers are work not done, not cheaper copies.
 
-**Dead end.** Microbenchmarks of the clone cliff in one shared loop read
-polymorphic sites as the slow path at every size; a monomorphic loop per size
-shows the 25/26-key edge.
+**Dead end.** Microbenchmarks of V8's object clone by size were unstable
+(the same size 0.03–0.5 µs by what the site had seen before; one run showed
+an edge between 25 and 26 keys, the next didn't): the in-place doubling is
+the number to read, not a microbenchmark.
 
 ## 2026-12-21: Round 78 C: the per-landing core's caches and the young generation
 
