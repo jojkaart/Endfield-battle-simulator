@@ -400,8 +400,16 @@ function inferredPress(ctx: TimelineContext, st: TimelineState, c: ReplayedCast,
   const first = Math.min(...(skill?.hits ?? []).flatMap((h) => loggedFrames(h) ?? []));
   if (!skill || !Number.isFinite(first)) return { refused: "its skill has no logged hit frame to land at" };
   if (!skillAvailable(ctx, st, c.operator, c.skillId, f)) return { refused: "its skill isn't available then (the kit's availability)" };
-  const r = earliestStart(ctx, st, { operator: c.operator, skill: c.skillId });
-  if ("error" in r || r.frame > f + 1) return { refused: `its skill can't start then (${"error" in r ? r.error : `earliest at ${(r.frame / FPS).toFixed(2)} s`})` };
+  // Its words read earliestStart's frame or error, found only when they are read (round 78: earliestStart's search past
+  // the press under every refused press was 7% of c77c's replay).
+  if (!startsByLimit(ctx, st, { operator: c.operator, skill: c.skillId }, f + 1)) {
+    return {
+      get refused() {
+        const r = earliestStart(ctx, st, { operator: c.operator, skill: c.skillId });
+        return `its skill can't start then (${"error" in r ? r.error : `earliest at ${(r.frame / FPS).toFixed(2)} s`})`;
+      },
+    };
+  }
   const landsAt = ((f + first) * 1000) / FPS;
   // The first logged hit after the landing, and the operator's own first: a buff on the operator alone is listed only
   // on its own hits (round 47, c77c 104.88 s: Typhoeus's battle skill, its arrows unlogged; the next hit, 105.09 s,
@@ -449,8 +457,7 @@ function unloggedStep(ctx: TimelineContext, st: TimelineState, operator: string,
   const steps = [...(chain ? [chain, ...(chain.alternatives ?? [])].filter((x) => x.until >= f).map((x) => x.skill) : []), ...basic].filter((x) => basic.includes(x));
   for (const skill of steps) {
     if (!skillAvailable(ctx, st, operator, skill, f)) continue;
-    const r = earliestStart(ctx, st, { operator, skill });
-    if (!("error" in r) && r.frame <= f + 1) return skill;
+    if (startsByLimit(ctx, st, { operator, skill }, f + 1)) return skill;
   }
   return null;
 }
@@ -1219,7 +1226,11 @@ export function makeCast(ctx: TimelineContext, st0: TimelineState, c: ReplayedCa
   // A hitless press the log's listing shows (engine assumption hitless-presses `inferred`).
   const inferred = chosen.skill === null && ev ? inferredPress(ctx, st, c, f, ev, list) : null;
   if (inferred && "skill" in inferred) chosen = inferred;
-  else if (inferred) chosen = { ...chosen, why: `${chosen.why ?? "skipped"}; not inferred from the listing (hitless-presses inferred): ${inferred.refused}` };
+  else if (inferred) {
+    // A skip (inferred is asked only of one); its words when read (inferredPress's refusal may be).
+    const was = chosen.why;
+    return { st, skillId: null, pre, windowCount, get why() { return `${was ?? "skipped"}; not inferred from the listing (hitless-presses inferred): ${inferred.refused}`; } };
+  }
   const skillId = chosen.skill;
   if (skillId === null) return { st, skillId, pre, windowCount, ...(chosen.why !== undefined ? { why: chosen.why } : {}) };
   const flag = castFlag(ctx, st, c, skillId, f);
@@ -1565,9 +1576,10 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
         }
         if ("flag" in r && r.flag) flags.push(r.flag);
         st = r.st;
-        landings.after(before, st, s, r.skillId, "why" in r ? r.why : undefined);
+        landings.after(before, st, s, r.skillId, () => ("why" in r ? r.why : undefined));
         if (r.skillId === null) {
-          if (!c.unlogged) skipped.push({ cast: c, frame: f, why: ("why" in r ? r.why : undefined) ?? "not made" });
+          // Its words when read (makeCast's may be made then).
+          if (!c.unlogged) skipped.push({ cast: c, frame: f, get why() { return ("why" in r ? r.why : undefined) ?? "not made"; } });
           continue;
         }
         const skillId = r.skillId;
@@ -1692,8 +1704,8 @@ function landingWatch(ctx: TimelineContext, from?: LandingWatchState) {
     save(): LandingWatchState {
       return { dropped: new Map(dropped), landed: new Set(landed), seen, live };
     },
-    /** After a step (`made`/`why`: a cast step's skill, or null and why it wasn't made). */
-    after(prev: TimelineState, now: TimelineState, s: ReplayStep, made?: string | null, why?: string): void {
+    /** After a step (`made`/`why`: a cast step's skill, or null and why it wasn't made, read only where a landing it pinned is dropped). */
+    after(prev: TimelineState, now: TimelineState, s: ReplayStep, made?: string | null, why?: () => string | undefined): void {
       for (; seen < hitCount(now); seen++) {
         const r = hitAt(now, seen)?.ref;
         if (r !== undefined) landed.add(r);
@@ -1706,7 +1718,7 @@ function landingWatch(ctx: TimelineContext, from?: LandingWatchState) {
       if (s.cast) {
         for (const l of s.cast.landings) {
           if (next.has(l.ref) || landed.has(l.ref) || live.has(l.ref) || dropped.has(l.ref)) continue;
-          dropped.set(l.ref, made === null ? `its cast wasn't made: ${why ?? "skipped"}` : made !== undefined && made !== s.cast.skillId ? `its cast was made as ${made}, which has no ${l.hitId} landing ${l.nth + 1}` : `never pinned: ${s.cast.skillId}'s ${l.hitId} has no landing ${l.nth + 1} on the path the cast took`);
+          dropped.set(l.ref, made === null ? `its cast wasn't made: ${why?.() ?? "skipped"}` : made !== undefined && made !== s.cast.skillId ? `its cast was made as ${made}, which has no ${l.hitId} landing ${l.nth + 1}` : `never pinned: ${s.cast.skillId}'s ${l.hitId} has no landing ${l.nth + 1} on the path the cast took`);
         }
       }
       live = next;
