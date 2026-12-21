@@ -7,9 +7,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { advance, apply, createContext, init, kitAssumptions, resolveRuleList, rulesFight, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { advance, apply, createContext, init, kitAssumptions, PLAYER_PROFILES, resolveRuleList, rulesFight, type PlayerProfile, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
-import { buildVariant, caseGrid, controlledVariant, objectiveText, orders, readRuleList, ruleListText, rulesCommand, rulesTable, variantNotes, variantSecondStart, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
+import { buildVariant, caseGrid, controlledVariant, objectiveText, orders, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
 import { normalized, readRules } from "../scripts/team-ab.ts";
 import { checksLines, compareGuided, COMPARE_SEED, deletionEdits, formatComparison, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, repairInput, ruleListDiff, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
 import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
@@ -288,6 +288,43 @@ describe("the guided search's staged seeds", () => {
     const digest = (g: GuidedResult) => JSON.stringify([g.runs, g.rounds, g.final.list, g.final.dps]);
     expect(digest(again)).toBe(digest(staged));
   }, testTimeout(120_000));
+});
+
+// Round 84 (the round-80-slot-swap report point 1): lists on different teams, each case its own scenario and list, paired
+// against the first seed by seed, and the player profile (`--player`) for the table and the plain report.
+describe("efsim rules on several teams, under a player", () => {
+  const files = (t: string) => ({ scenario: join(ROOT, `examples/${t}.scenario.json`), rules: join(ROOT, `examples/${t}.rules.json`) });
+  it("reads <scenario.json>:<rules.json> cases, each with its own start from zero", () => {
+    expect(splitCase("a/x.scenario.json:b/y.rules.json")).toEqual({ scenario: "a/x.scenario.json", rules: "b/y.rules.json" });
+    expect(splitCase("a/x.scenario.json")).toBeUndefined();
+    const ownGear = { scenario: join(ROOT, "examples/variants/si-mimino-rossi-endmin-owner-gear.scenario.json"), rules: files("si-mimino-rossi-endmin").rules };
+    const rows = teamCases([files("ink-melt"), ownGear], readScenario, true);
+    expect(rows.map((r) => r.label)).toEqual(["ink-melt", "si-mimino-rossi-endmin-owner-gear (si-mimino-rossi-endmin)"]);
+    // Its companion where it has one, else the scenario without its start energy.
+    expect(rows.map((r) => [r.scenario?.startEnergy !== undefined, r.alsoScenario?.startEnergy])).toEqual([[true, undefined], [true, undefined]]);
+    expect(rows[1]?.alsoScenario?.team).toEqual(rows[1]?.scenario?.team);
+    expect(teamCases([files("ink-melt")], readScenario, false)[0]?.alsoScenario).toBeUndefined();
+    const zero = { ...files("ink-melt"), scenario: join(ROOT, "examples/ink-melt-zero.scenario.json") };
+    expect(() => teamCases([files("ink-melt"), zero], readScenario, true)).toThrow(/ink-melt-zero.scenario.json already starts from zero energy/);
+  });
+  it("plays each case on its own team, as the plain report plays it, under the player", async () => {
+    const player = PLAYER_PROFILES["casual"] as PlayerProfile;
+    const rows = teamCases([files("ink-melt"), files("estella-si-akekuri-arcane")], readScenario, false);
+    const [first, second] = rows as [(typeof rows)[number], (typeof rows)[number]];
+    const o = { seconds: 20, seeds: 2, firstSeed: 1001, workers: 1, player };
+    const json = (await rulesTable(data, first.scenario as TimelineScenario, rows, { ...o, json: true })).split("\n").map((x) => JSON.parse(x) as TableCaseRecord & { player?: string });
+    expect([json[0]?.player, json[1]?.team, json[2]?.team]).toEqual(["casual", first.scenario?.team.map((b) => b.operator), second.scenario?.team.map((b) => b.operator)]);
+    const plain = async (r: typeof first, p = {}) => JSON.parse(await rulesCommand(data, r.scenario as TimelineScenario, r.list, "x", { ...o, ...p, json: true })) as RulesRecord;
+    const b = await plain(second);
+    expect([b.player, json[2]?.perSeed[0]]).toEqual(["casual", b.perSeed]);
+    const { player: _p, ...tight } = o;
+    expect((JSON.parse(await rulesCommand(data, second.scenario as TimelineScenario, second.list, "x", { ...tight, json: true })) as RulesRecord).perSeed).not.toEqual(b.perSeed);
+    const text = await rulesTable(data, first.scenario as TimelineScenario, rows, o);
+    expect(text).toMatch(/^Rules lists compared: each case on its own team \(below the table\); 20 s fight; player casual \(/);
+    expect(text).toMatch(/\nTeams:\n {2}#1 ink-melt: Laevatain, .*\n {2}#2 estella-si-akekuri-arcane: /);
+    expect(text).toMatch(/\n {2}#2 estella-si-akekuri-arcane: [+-]\d/);
+    await expect(rulesCommand(data, owner, first.list, "x", { ...o, search: true })).rejects.toThrow(/--search plays every list at the one reaction delay/);
+  }, testTimeout(60_000));
 });
 
 // Round 84 (the round-80-slot-swap report point 4): an input list that fails the example checks starts the search with its

@@ -598,6 +598,15 @@ its own `-zero` companion, else it with the second start's start energy,
 `variantSecondStart`), each case paired against the first (the first
 list, plain, on the given scenario) on the same seeds and starts
 (`caseGrid`); one list with a `--variant` is the list against itself.
+Lists on different teams ("who in this slot?", "which team?") are cases
+of their own since round 84 (the round-80-slot-swap report point 1: a
+probe had copied the command's run setup): `efsim rules
+<scenario.json>:<rules.json> <scenario.json>:<rules.json>…`
+(`teamCases`), each on its own scenario and that from zero energy (its
+`-zero` companion, else it without its `startEnergy`), its list resolved
+for its own team, paired seed by seed against the first case; `--player`
+plays them, like the plain report and `--guided`, under a profile ("The
+player model"; `--search` keeps the one delay).
 Since round 71 (the si-mimino-rossi-endmin-team report point 5: "which
 operator to control" and "her basic attack at 9–12" took eight scenario
 files, each with its `-zero` companion, written with jq) two kinds of

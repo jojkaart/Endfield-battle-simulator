@@ -398,9 +398,9 @@ skill waiting for a Stagger (+53.58% ± 2.85 on a poor start); the
 current list kept nothing. Each final list against the current team
 (the example list, 70,277 sustained DPS over both starts) on common
 seeds, the objective across both starts (full energy and from zero, the
-mean per seed), by `node scripts/probes/teams/slot-swap.ts` (`efsim
-rules` with several lists plays them on one scenario, so another
-team's list can't be paired there).
+mean per seed), by a probe that `efsim rules
+<scenario.json>:<rules.json> <scenario.json>:<rules.json>… --player
+casual` replaced in round 84 (the same runs).
 
 | # | In the slot | Element | 32 seeds from 1001 | 48 from 2001 | casual, 48 from 2001 | In this team |
 |---|---|---|---|---|---|---|

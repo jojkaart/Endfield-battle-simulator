@@ -15,3 +15,33 @@ buff the pressed skill spends by design is none (policydiag.ts
 Avywenna's Thunderlances EX): the
 >>>>>>>
 ```
+
+The paragraph on rules lists against each other ("Rules lists against
+each other on one tree"): lists on different teams.
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+variant of both starts without a file, round 71; `--json`: the
+per-seed rows, and with one list the report's RulesRecord, which
+=======
+variant of both starts without a file, round 71; lists on different
+teams, "who in this slot?": `efsim rules <scenario.json>:<rules.json>
+<scenario.json>:<rules.json>…`, each on its own scenario and that from
+zero, paired against the first case, round 84; `--json`: the
+per-seed rows, and with one list the report's RulesRecord, which
+>>>>>>>
+```
+
+The same paragraph, the player profile: `rules` takes `--player` too.
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+tight|logs|casual|<profile.json>` on `gear --rules`, `diagnose` and
+`gear-loop`;
+=======
+tight|logs|casual|<profile.json>` on `rules` (but `--search`), `gear
+--rules`, `diagnose` and `gear-loop`;
+>>>>>>>
+```

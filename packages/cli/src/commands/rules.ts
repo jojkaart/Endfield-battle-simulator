@@ -6,7 +6,8 @@ import { resolveRuleList, type TimelineScenario } from "@efsim/engine";
 import { command } from "../command.ts";
 import { parseAssume, underAssume, zeroCompanion } from "../assume.ts";
 import { compareGuided, formatComparison, formatGuided, guidedOutList, guidedSearch, writeGuided, type GuidedOptions, type GuidedResult } from "../guided.ts";
-import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, variantNotes, variantSecondStart, type ScenarioVariant, type TableRow } from "../rules.ts";
+import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type ScenarioVariant, type TableRow } from "../rules.ts";
+import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { readScenario } from "../simulate.ts";
 import { BATTLE_OPTIONS, opt, wholeAtLeast, withBattleOptions } from "./shared.ts";
 
@@ -39,6 +40,14 @@ export default command({
                 [--build-variant <op>.<path>=<value>]  (repeatable) every list with one build field set too, on
                                           both starts, e.g. Mimino.skillLevels.basic=12 or Rossi.weapon.skillLevels.2=5
                                           (a number indexes an array; the build is checked against its schema)
+  efsim rules <scenario.json>:<rules.json> <scenario.json>:<rules.json>…   Lists on different teams ("who in this
+                                          slot?", "which team?"): each case its own scenario and that from zero energy (its
+                                          -zero companion, else it without its startEnergy; --also none: the given
+                                          starts alone), the same table, the changes paired seed by seed against the
+                                          first case; --variant plays each case under readings too
+                [--player ${PLAYER_NAMES.join("|")}|<profile.json>]  The player model (default tight, the one --reaction
+                                          delay for every cue; efsim player prints them): the report, --compare,
+                                          several lists or cases, and --guided; not --search
                 [--duration s]            Fight length (default 300)
                 [--reaction s]            Reaction delay (default 0.3, jittered ±50%, seeded; 0: a bot)
                 [--seeds k]               Delay seeds (default 5)
@@ -125,6 +134,7 @@ export default command({
   options: {
     ...BATTLE_OPTIONS,
     duration: { type: "string" },
+    player: { type: "string" },
     reaction: { type: "string" },
     seeds: { type: "string" },
     "first-seed": { type: "string" },
@@ -166,8 +176,13 @@ export default command({
     "verify-seeds": { type: "string" },
   },
   run: async (ctx) => {
-    ctx.need(2, { atLeast: true });
-    const { values, args, data } = ctx;
+    const { values, data } = ctx;
+    // Cases on teams of their own, `<scenario.json>:<rules.json>` each; one alone is the plain two arguments.
+    const pairs = ctx.args.flatMap((a) => splitCase(a) ?? []);
+    if (pairs.length && pairs.length < ctx.args.length) throw new Error(`rules: every case is <scenario.json>:<rules.json>, or none is (${ctx.args.find((a) => !splitCase(a))} isn't)`);
+    const args = pairs.length ? [pairs[0]?.scenario as string, ...pairs.map((p) => p.rules)] : ctx.args;
+    if (pairs.length === 0) ctx.need(2, { atLeast: true });
+    const player = readPlayer(values.player);
     const positive = (v: string | undefined, name: string, whole = false) => {
       if (v === undefined) return undefined;
       const x = Number(v);
@@ -209,11 +224,19 @@ export default command({
       for (const spec of values["build-variant"]) scenarios.push(buildVariant(data(), scenario, second, spec));
       return scenarios;
     };
+    if (pairs.length > 1) {
+      for (const o of ["guided", "priorities"] as const) if (values[o]) throw new Error(`--${o} plays one scenario: not with several <scenario.json>:<rules.json> cases`);
+      for (const o of ["scenario-variant", "controlled-variant", "build-variant"] as const) if (values[o].length) throw new Error(`--${o} varies one scenario: not with several <scenario.json>:<rules.json> cases (give the varied scenario as a case)`);
+      if (values.also !== undefined && values.also !== "none") throw new Error("--also: each <scenario.json>:<rules.json> case's second start is its own -zero companion (or --also none)");
+    }
     if (!values.guided && (args.length > 2 || isDir(args[1] as string) || values.priorities || variants.length || values["scenario-variant"].length || derived)) {
       for (const o of ["search", "compare", "out", "format", "per-seed", "assumptions", "by-kind", "contribution"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists, --priorities, --variant, --scenario-variant, --controlled-variant or --build-variant`);
       const files = listFiles();
       const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
-      let rows: TableRow[] = files.map((f) => ({ label: f, list: readRuleList(f) }));
+      const read = (f: string) => underAssume(withBattleOptions(values, readScenario(f)), parseAssume(data(), values.assume));
+      const cases = pairs.length > 1 ? teamCases(pairs, read, values.also !== "none") : [];
+      const caseSecond = cases[0]?.alsoScenario;
+      let rows: TableRow[] = cases.length ? cases : files.map((f) => ({ label: f, list: readRuleList(f) }));
       if (values.priorities) {
         if (files.length !== 1) throw new Error("--priorities plays one list under every combo priority order");
         const name = (op: string) => data().operators[op]?.name ?? op;
@@ -232,7 +255,8 @@ export default command({
         ...opt("reactionSeconds", reaction),
         ...opt("seeds", positive(values.seeds, "seeds", true)),
         ...opt("firstSeed", positive(values["first-seed"], "first-seed", true)),
-        ...(also ? { also: { scenario: alsoScenario(), label: also } } : {}),
+        ...(cases.length ? (caseSecond ? { also: { scenario: caseSecond, label: "each scenario from zero energy" } } : {}) : also ? { also: { scenario: alsoScenario(), label: also } } : {}),
+        ...(player ? { player } : {}),
         ...opt("workers", positive(values.workers, "workers", true)),
         json: values.json,
         progress: (line) => process.stderr.write(line + "\n"),
@@ -261,6 +285,7 @@ export default command({
       const options: GuidedOptions = {
         ...opt("seconds", positive(values.duration, "duration")),
         ...opt("reaction", reaction),
+        ...(player ? { player } : {}),
         ...opt("screenSeeds", count(values["screen-seeds"], "screen-seeds", 2)),
         ...opt("confirmSeeds", count(values["confirm-seeds"], "confirm-seeds", 2)),
         ...opt("screenFirst", count(values["screen-first"], "screen-first", 2)),
@@ -314,6 +339,7 @@ export default command({
     return rulesCommand(data(), underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume)), readRuleList(args[1] as string), args[1] as string, {
       ...opt("seconds", positive(values.duration, "duration")),
       ...opt("reactionSeconds", reaction),
+      ...(player ? { player } : {}),
       ...opt("seeds", positive(values.seeds, "seeds", true)),
       search: values.search,
       ...opt("iterations", positive(values.iterations, "iterations", true)),
