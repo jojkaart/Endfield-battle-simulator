@@ -15,7 +15,7 @@ guide where it isn't read.
 
 Branch: worktree-agent-aaccd761446c660b0, base 17fc5628. The journal
 entry is
-[2026-12-21-02](../journal/2026-12-21-02-round-78-b-the-rule-run-path-s-speed.md).
+[2026-12-21-03](../journal/2026-12-21-03-round-78-b-the-rule-run-path-s-speed.md).
 
 ## 1. The final proof's rule runs check neither the example checks nor the guide
 
