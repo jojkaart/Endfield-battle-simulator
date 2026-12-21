@@ -455,18 +455,27 @@ export function resolveRuleList(data: GameData, team: readonly string[], list: R
  * at `seconds` (`efsim rules`' 300 by default) with its rotation emptied, as `efsim rules` plays it.
  */
 export function rulesFight<S extends TimelineScenario>(scenario: S, seconds = 300): S {
-  // The enemy attacks and charges as the logs show (round 82, the owner: "add enemy attacks so those combos light";
-  // EnemyActionSpec.typical, engine assumption enemy-attacks): unless the scenario times its own.
-  const own = scenario.enemyActions ?? [];
-  const typical = own.some((a) => a.kind === "attack" || a.kind === "charge") ? [] : TYPICAL_ENEMY_ACTIONS;
-  return { ...withSeconds(scenario, seconds), rotation: [], ...(typical.length ? { enemyActions: [...own, ...typical] } : {}) };
+  return withEnemyAttacks({ ...withSeconds(scenario, seconds), rotation: [] });
 }
 
-/** The enemy actions rulesFight adds: the enemy's typical attacks and charges (timeline/enemyattacks.ts). */
+/** The enemy actions a rules run adds: the enemy's typical attacks and charges (timeline/enemyattacks.ts). */
 export const TYPICAL_ENEMY_ACTIONS: readonly EnemyActionSpec[] = [
   { kind: "attack", typical: true },
   { kind: "charge", typical: true },
 ];
+
+/**
+ * A rules run's enemy attacks and charges as the logs show (round 82, the owner: "add enemy attacks so those combos
+ * light"; EnemyActionSpec.typical, engine assumption enemy-attacks): TYPICAL_ENEMY_ACTIONS added, unless the scenario
+ * times attacks or charges of its own (an example's `at` list, a kit test's) or already asks for them. rulesFight and
+ * playRules both add them, so every rules run meets them (the guided search, the gear loop and the diagnosis play
+ * their scenarios through playRules without rulesFight).
+ */
+export function withEnemyAttacks<S extends Pick<TimelineScenario, "enemyActions">>(scenario: S): S {
+  const own = scenario.enemyActions ?? [];
+  if (own.some((a) => a.kind === "attack" || a.kind === "charge")) return scenario;
+  return { ...scenario, enemyActions: [...own, ...TYPICAL_ENEMY_ACTIONS] };
+}
 
 /**
  * The fight a rules list plays with `efsim rules`' crit mode (round 71, the si-mimino-rossi-endmin-team report point 4:
@@ -965,7 +974,8 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   // profile with a timer error reads each timer from its earliest perceived end (policyplayer.ts earliestTimers).
   const player = options.player;
   const list = effectiveRules(player ? earliestTimers(given, player) : given);
-  const ctx = memoised(createContext(data, { ...scenario, rotation: [], ...(options.contribution ? { attribution: true } : {}) }));
+  // The enemy's typical attacks (withEnemyAttacks): the searches play their scenarios here without rulesFight.
+  const ctx = memoised(createContext(data, { ...withEnemyAttacks(scenario), rotation: [], ...(options.contribution ? { attribution: true } : {}) }));
   const reaction = Math.round((options.reactionSeconds ?? POLICY_REACTION_SECONDS) * FPS);
   const jitter = options.jitter ?? POLICY_JITTER;
   const wait = Math.round((options.waitSeconds ?? POLICY_WAIT_SECONDS) * FPS);

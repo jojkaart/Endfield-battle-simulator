@@ -116,6 +116,12 @@ describe("the attacks light what an attack lights", () => {
     expect(run("none")).toBe(0);
   });
 
+  it("playRules adds them without rulesFight (the guided search's and the gear loop's runs: round 82)", () => {
+    const list: RuleList = { opener: [], rules: [{ when: { combo: "Ember" }, do: { operator: "Ember", cast: "combo" } }] } as unknown as RuleList;
+    const sc = { ...withSeconds({ ...ember, enemyActions: [] }, 60), options: { ...ember.options, seed: 1001 } };
+    expect(playRules(data, sc, resolveRuleList(data, sc.team.map((b) => b.operator), list), { seed: 1001 }).fired[0]).toBeGreaterThan(0);
+  });
+
   it("Snowshine's battle skill on the `attack` cue (wind-up seen) meets attacks inside its listener: her bash lands", () => {
     const list: RuleList = { opener: [], rules: [{ when: { attack: { within: 1 } }, do: { operator: "Snowshine", cast: "battle" } }] } as unknown as RuleList;
     const sc = withSeconds(fight(snow), 120);
