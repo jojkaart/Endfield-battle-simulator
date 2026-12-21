@@ -337,3 +337,9 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   74 agent C, a bound: Typhoeus's combo window forced at each logged combo in the unaided run; her mean −30.3% →
   −24.5% (1d91 −49.8 → −4.8%, af7c, 00ae): the Signs the simulation doesn't make, 8 of them the check's own forced
   windows.
+- [2026-12-21-check-run-chain-sharing.diff](2026-12-21-check-run-chain-sharing.diff): round 78 agent B, speed:
+  checkRuleRun's run without a press shared by its 2 s check and readAfter; the verdicts the same, no CPU gain (readAfter
+  runs on few presses).
+- [2026-12-21-guide-quiet-frames.diff](2026-12-21-guide-quiet-frames.diff): round 78 agent B, speed: the guided
+  search's analysis copying its cues' answers over the frames the rule driver didn't visit; the same records, no CPU
+  gain (the driver visits most frames).

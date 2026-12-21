@@ -1,0 +1,74 @@
+Check run chain sharing (2026-12-21): checkRuleRun's run without a press applied once for the 2 s check and readAfter.
+
+Base: 070309f528e6c97dcd0c691f7894bbe2a185abbf
+
+What it does: policydiag.ts checkRuleRun keeps, per press, the run without it as far as it was replayed (its states
+after each later press), so readAfter's replay to the buff's end goes on from where the 2 s check stopped instead of
+replaying the presses after the skipped one again.
+
+Measured (round 78 agent B): the verdicts the same (rule-runs --check --base 17fc5628, every example list and an
+Estella list without its guard, 8 seeds of both starts); CPU no gain: `npm run bench -- -n 3 --lock --names
+check1,check2 --at 070309f5 --patch scratch/rr-probe.diff 'node scripts/probes/planning/rule-runs.ts --team
+si-mimino-rossi-endmin --team estella-si-akekuri-arcane --zero --seeds 3 --check --quiet' --at 4c3e019b --patch …`:
+15.05 → 15.67 s CPU (noise).
+
+Why dropped: readAfter runs only for a buff only damage modifiers read whose press cut it (Rossi's ult_crit_damage),
+a few presses a run; most of the counterfactual time is the 2 s replay without the press, which this doesn't share.
+What would make it work: a list where readAfter runs on most presses.
+
+diff --git a/packages/engine/src/planning/policydiag.ts b/packages/engine/src/planning/policydiag.ts
+index 03b778f8..99ba66e1 100644
+--- a/packages/engine/src/planning/policydiag.ts
++++ b/packages/engine/src/planning/policydiag.ts
+@@ -472,26 +472,33 @@ export function checkRuleRun(data: GameData, scenario: Omit<TimelineScenario, "r
+   const stateBefore = (j: number): TimelineState => (j < states.length ? (states[j] as TimelineState) : st);
+   // The presser's own ultimate state: its buffs applied since its last ultimate cast, within that cast's duration.
+   const cutsOwnUltimate: RuleRunChecks["cutsOwnUltimate"][number][] = [];
+-  // `broke`: a later press the run made couldn't be applied there (the rest of the rotation is left out).
+-  const replayFrom = (from: TimelineState, skip: number, until: number): { readonly state: TimelineState; readonly broke: boolean } => {
+-    let s = from;
+-    for (let j = skip + 1; j < run.rotation.length && (run.rotation[j]?.at as number) <= until; j++) {
++  // The run without press `skip`, from the state before it to `until`: its later presses with frames up to `until`
++  // applied, then advanced there. `broke`: a later press the run made couldn't be applied there (the rest of the
++  // rotation is left out). Each press's replay is kept as far as it went (`chains`), so the 2 s check and readAfter's
++  // longer one apply its presses once (apply is pure: the same states); a shorter `until` than one already reached
++  // replays afresh.
++  const chains = new Map<number, { s: TimelineState; next: number; broke: boolean }>();
++  const replayFrom = (skip: number, until: number): { readonly state: TimelineState; readonly broke: boolean } => {
++    const kept = chains.get(skip);
++    const c = kept && (kept.next === skip + 1 || (run.rotation[kept.next - 1]?.at as number) <= until) ? kept : { s: states[skip] as TimelineState, next: skip + 1, broke: false };
++    chains.set(skip, c);
++    for (; !c.broke && c.next < run.rotation.length && (run.rotation[c.next]?.at as number) <= until; c.next++) {
+       try {
+-        s = apply(ctx, s, run.rotation[j] as RotationAction);
++        c.s = apply(ctx, c.s, run.rotation[c.next] as RotationAction);
+       } catch (e) {
+         if (!(e instanceof EngineError)) throw e;
+-        return { state: advance(ctx, s, Math.max(s.frame, until)), broke: true };
++        c.broke = true;
+       }
+     }
+-    return { state: advance(ctx, s, Math.max(s.frame, until)), broke: false };
++    return { state: advance(ctx, c.s, Math.max(c.s.frame, until)), broke: c.broke };
+   };
+-  const replayTo = (from: TimelineState, skip: number, until: number): TimelineState => replayFrom(from, skip, until).state;
++  const replayTo = (skip: number, until: number): TimelineState => replayFrom(skip, until).state;
+   // A buff only damage modifiers read (cutByEffect) is lost only where a hit after the press would have read it: the run
+   // without the press, to the buff's own end, lands a hit after the press with its modifier (or the rest of the run
+   // can't be replayed there: a cut, as before).
+   const readAfter = (i: number, at: number, operator: string, id: string, ends: number): boolean => {
+     const until = Math.min(scenario.durationFrames, ends);
+-    const { state, broke } = replayFrom(states[i] as TimelineState, i, until);
++    const { state, broke } = replayFrom(i, until);
+     return broke || landedHits(state).some((h) => h.frame > at && h.modifiers.some((m) => m.kitBuff?.owner === operator && m.kitBuff.id === id));
+   };
+   run.rotation.forEach((a, i) => {
+@@ -515,7 +522,7 @@ export function checkRuleRun(data: GameData, scenario: Omit<TimelineScenario, "r
+     const live = (s: TimelineState, id: string) => s.buffs.filter((b) => b.id === id && b.owner === a.operator && b.cast === undefined && activeAt(b, h));
+     const ids = [...new Set(own.map((b) => b.id))].filter((id) => live(withPress, id).length === 0);
+     if (ids.length === 0) return;
+-    const without = replayTo(states[i] as TimelineState, i, h);
++    const without = replayTo(i, h);
+     for (const id of ids) {
+       const kept = live(without, id);
+       if (kept.length === 0 || live(withPress, id).length > 0) continue;

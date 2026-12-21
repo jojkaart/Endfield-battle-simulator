@@ -17,7 +17,7 @@ export interface RulesJob {
   readonly guide?: boolean;
   /** The run's details for a report (RulesResult.detail). */
   readonly detail?: boolean;
-  /** The example checks on the run (engine policydiag.ts checkRuleRun; RulesResult.checks): about 1.5 runs' time more. */
+  /** The example checks on the run (engine policydiag.ts checkRuleRun; RulesResult.checks): about three quarters of a run's time more (round 78; 1.5 runs before). */
   readonly check?: boolean;
 }
 

@@ -735,52 +735,133 @@ function ultimateReady(env: CueEnv, op: string): boolean {
   return (st.energy[op] ?? 0) >= Math.min(cost, maxEnergy(ctx, op)) - 1e-9;
 }
 
+/** A cue's test on a frame's view (compileCue). */
+type CueTest = (env: CueEnv) => boolean;
+
+/**
+ * Each cue's test, built once per cue object (round 78: the guided search's analysis reads every guide cue at every
+ * frame, and the kind dispatch, a chain of `in` checks on cues of many shapes, was most of its time). A cue is never
+ * changed once read (lists and the guide's cues are read-only), so its object keys its test; nothing invalidates it.
+ */
+const cueTests = new WeakMap<PolicyCue, CueTest>();
+
 function cueHolds(env: CueEnv, cue: PolicyCue): boolean {
-  const { ctx, st, frame } = env;
-  if ("all" in cue) return cue.all.every((c) => cueHolds(env, c));
-  if ("any" in cue) return cue.any.some((c) => cueHolds(env, c));
-  if ("not" in cue) return !cueHolds(env, cue.not);
-  if ("combo" in cue) return comboNext(env, cue.combo);
-  if ("comboCooldown" in cue) return comboReady(env, cue.comboCooldown);
-  if ("ultimate" in cue) return ultimateReady(env, cue.ultimate);
-  if ("ultimates" in cue) return inRange(ctx.scenario.team.filter((b) => ultimateReady(env, b.operator)).length, cue.ultimates);
-  if ("energy" in cue) {
-    const max = maxEnergy(ctx, cue.energy.operator);
-    // Percent of the gauge, snapped to a hundredth of a percent (energy comes in fractions: no 49.99999 at a half).
-    const full = max > 0 ? Math.round((10000 * (st.energy[cue.energy.operator] ?? 0)) / max) / 100 : 0;
-    return inRange(full, cue.energy);
+  let t = cueTests.get(cue);
+  if (t === undefined) cueTests.set(cue, (t = compileCue(cue)));
+  return t(env);
+}
+
+/** A cue's test: what cueHolds answered by reading the cue's kind at every call, its kind read once. */
+function compileCue(cue: PolicyCue): CueTest {
+  if ("all" in cue) {
+    const parts = cue.all.map(compileCue);
+    return (env) => {
+      for (const p of parts) if (!p(env)) return false;
+      return true;
+    };
   }
-  if ("stacks" in cue) return inRange(st.stacks[cue.stacks.operator]?.[cue.stacks.stack] ?? 0, cue.stacks);
-  if ("sp" in cue) return inRange(spAt(st, frame), cue.sp);
+  if ("any" in cue) {
+    const parts = cue.any.map(compileCue);
+    return (env) => {
+      for (const p of parts) if (p(env)) return true;
+      return false;
+    };
+  }
+  if ("not" in cue) {
+    const inner = compileCue(cue.not);
+    return (env) => !inner(env);
+  }
+  if ("combo" in cue) {
+    const op = cue.combo;
+    return (env) => comboNext(env, op);
+  }
+  if ("comboCooldown" in cue) {
+    const op = cue.comboCooldown;
+    return (env) => comboReady(env, op);
+  }
+  if ("ultimate" in cue) {
+    const op = cue.ultimate;
+    return (env) => ultimateReady(env, op);
+  }
+  if ("ultimates" in cue) {
+    const r = cue.ultimates;
+    return (env) => inRange(env.ctx.scenario.team.filter((b) => ultimateReady(env, b.operator)).length, r);
+  }
+  if ("energy" in cue) {
+    const r = cue.energy;
+    return ({ ctx, st }) => {
+      const max = maxEnergy(ctx, r.operator);
+      // Percent of the gauge, snapped to a hundredth of a percent (energy comes in fractions: no 49.99999 at a half).
+      const full = max > 0 ? Math.round((10000 * (st.energy[r.operator] ?? 0)) / max) / 100 : 0;
+      return inRange(full, r);
+    };
+  }
+  if ("stacks" in cue) {
+    const r = cue.stacks;
+    return ({ st }) => inRange(st.stacks[r.operator]?.[r.stack] ?? 0, r);
+  }
+  if ("sp" in cue) {
+    const r = cue.sp;
+    return ({ st, frame }) => inRange(spAt(st, frame), r);
+  }
   if ("infliction" in cue) {
-    const inf = st.enemy.infliction;
-    const want = cue.infliction.element === undefined ? undefined : ELEMENTS[cue.infliction.element];
-    const stacks = inf && inf.expiresAt > frame && (want === undefined || inf.element === want) ? inf.stacks : 0;
-    return cue.infliction.atLeast === undefined && cue.infliction.below === undefined ? stacks > 0 : inRange(stacks, cue.infliction);
+    const r = cue.infliction;
+    const want = r.element === undefined ? undefined : ELEMENTS[r.element];
+    const any = r.atLeast === undefined && r.below === undefined;
+    return ({ st, frame }) => {
+      const inf = st.enemy.infliction;
+      const stacks = inf && inf.expiresAt > frame && (want === undefined || inf.element === want) ? inf.stacks : 0;
+      return any ? stacks > 0 : inRange(stacks, r);
+    };
   }
   if ("status" in cue) {
     const s = cue.status;
-    return st.enemy.statuses.some((x) => x.status === s && x.expiresAt > frame) || st.enemy.physical.some((x) => x.status === s && x.expiresAt > frame);
+    return ({ st, frame }) => st.enemy.statuses.some((x) => x.status === s && x.expiresAt > frame) || st.enemy.physical.some((x) => x.status === s && x.expiresAt > frame);
   }
-  if ("vulnerable" in cue) return inRange(st.enemy.vulnerable && st.enemy.vulnerable.expiresAt > frame ? st.enemy.vulnerable.stacks : 0, cue.vulnerable);
+  if ("vulnerable" in cue) {
+    const r = cue.vulnerable;
+    return ({ st, frame }) => inRange(st.enemy.vulnerable && st.enemy.vulnerable.expiresAt > frame ? st.enemy.vulnerable.stacks : 0, r);
+  }
   if ("statusLevel" in cue) {
-    const x = cue.statusLevel.status;
-    const on = [...st.enemy.statuses, ...st.enemy.physical].find((y) => y.status === x && y.expiresAt > frame);
-    return inRange(on ? on.level : 0, cue.statusLevel);
+    const r = cue.statusLevel;
+    const x = r.status;
+    return ({ st, frame }) => {
+      const on = [...st.enemy.statuses, ...st.enemy.physical].find((y) => y.status === x && y.expiresAt > frame);
+      return inRange(on ? on.level : 0, r);
+    };
   }
-  if ("staggered" in cue) return isStaggered(st, frame) === cue.staggered;
+  if ("staggered" in cue) {
+    const want = cue.staggered;
+    return ({ st, frame }) => isStaggered(st, frame) === want;
+  }
   if ("stagger" in cue) {
-    const max = maxPoise(ctx);
-    const full = isStaggered(st, frame) || max <= 0 ? 100 : (100 * (max - st.stagger.poise)) / max;
-    return inRange(full, cue.stagger);
+    const r = cue.stagger;
+    return ({ ctx, st, frame }) => {
+      const max = maxPoise(ctx);
+      const full = isStaggered(st, frame) || max <= 0 ? 100 : (100 * (max - st.stagger.poise)) / max;
+      return inRange(full, r);
+    };
   }
-  if ("buff" in cue) return st.buffs.some((b) => b.id === cue.buff.buff && b.owner === cue.buff.operator && b.cast === undefined && activeAt(b, frame));
-  if ("finalStrikes" in cue) return env.strikes >= cue.finalStrikes.atLeast;
+  if ("buff" in cue) {
+    const { buff, operator } = cue.buff;
+    return ({ st, frame }) => st.buffs.some((b) => b.id === buff && b.owner === operator && b.cast === undefined && activeAt(b, frame));
+  }
+  if ("finalStrikes" in cue) {
+    const n = cue.finalStrikes.atLeast;
+    return (env) => env.strikes >= n;
+  }
   if ("since" in cue) {
-    const last = env.lastPress.get(`${cue.since.operator}:${cue.since.cast}`);
-    return last === undefined || frame - last >= cue.since.atLeast * FPS;
+    const key = `${cue.since.operator}:${cue.since.cast}`;
+    const frames = cue.since.atLeast * FPS;
+    return (env) => {
+      const last = env.lastPress.get(key);
+      return last === undefined || env.frame - last >= frames;
+    };
   }
-  throw new EngineError(`unknown cue ${JSON.stringify(cue)}`);
+  // Refused when read, as before: a cue an `all` never reaches doesn't throw.
+  return () => {
+    throw new EngineError(`unknown cue ${JSON.stringify(cue)}`);
+  };
 }
 
 /** Every SP level a list's cues compare with, and every `since` timer (operator:cast → seconds): what changes a cue with time alone. */
@@ -975,12 +1056,14 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   const observe = (f: number) => {
     if (!observer?.frame) return;
     const view = f === st.frame ? st : stateAt(f);
+    // One view for every cue the observer reads at this frame (cueHolds reads an env and keeps nothing in this one).
+    const env: CueEnv = { ctx, st: view, frame: f, strikes: Infinity, lastPress };
     observer.frame({
       ctx,
       st: view,
       frame: f,
       list,
-      cueHolds: (cue) => cueHolds({ ctx, st: view, frame: f, strikes: Infinity, lastPress }, cue),
+      cueHolds: (cue) => cueHolds(env, cue),
       ruleState: (i) => (onset[i] === null ? "off" : f < (readyAt[i] as number) ? "waiting" : "seen"),
       queued: queue.length > 0,
     });

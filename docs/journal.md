@@ -4,9 +4,76 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 403 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 404 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-21: Round 78 B: the rule run path's speed
+
+**Goal.** The owner asked for a much faster simulator; round 78 optimises
+the TypeScript. Agent B's part: the rule run path (`efsim rules`, `rules
+--guided`, gear-loop): checkRuleRun, the rule driver (policy.ts), timing.ts's
+gates and advance.ts as the driver calls them. Every change the same
+numbers to the last digit.
+
+**Done.**
+- checkRuleRun (policydiag.ts) cost twice the play it checks (the lead's
+  profile: 30% of a rules run against playRules' 25%). Its own replay loop
+  is simulate's (init, apply each press, advance to the end), so `replays`
+  now reads that loop's end state instead of running simulate again; a
+  press's counterfactual with the press is the replay itself (the state
+  before the first press past the 2 s horizon, advanced there); the run
+  without the press is played only where some buff of the ultimate isn't
+  live with it. The checks' CPU ×0.33–0.36 (scratch probe, the Si team's
+  seeds 1001–1008 and an Estella list without its guard, 1–8, both
+  starts); the verdicts the same.
+- The rule-runs probe takes `--check` (checkRuleRun's verdicts in each
+  digest), `--guide` (the run through guideRules, its record in the
+  digest) and `--rules <file>` (another list for one team): the checks and
+  the guided search's analysis had no digest of their own. Every example
+  list, both starts, 3 seeds, `--check --guide`, and the unguarded Estella
+  list's 8 seeds `--check`: the same as at 17fc5628.
+- policy.ts compileCue: each cue's test built once per cue object (the
+  kind dispatch was a chain of `in` checks at every read; the guided
+  search's analysis reads about 45 cues at every frame). Guided runs' CPU
+  9.50 → 9.17 s (×0.965).
+- guided.ts: candidates are played without guide records (guideRules'
+  analysis costs ×1.20 a run's CPU: bench, rule-runs `--guide` against
+  plain); only the current list's are read, so the list a round keeps gets
+  them by playing its runs again with them (withGuides, which checks each
+  run's sustained DPS). The search's output the same but its run count and
+  time.
+
+**Numbers** (`npm run bench -- -n 2 --lock` at 17fc5628 and 8e46415f): `efsim
+rules` on the Si team's example (32 seeds and their checks, the 0.6 s and
+bot runs) CPU 29.08 → 23.50 s (×0.81); a small guided search (the Si list
+without Rossi's combo rule, `--guided --rounds 2 --edits 6 --random 2
+--screen-seeds 4 --confirm-seeds 8 --check-seeds 0 --verify-seeds 0`, one
+round kept) CPU 209.2 → 141.3 s (×0.68), wall 119 → 55 s. Proof: `npm run
+measure -- --base 17fc5628 --with-smoke --with-team-ab 17fc5628
+--with-identity 17fc5628 --with-rule-runs 17fc5628` (identity same,
+team-ab unchanged, rule-runs every list the same, smoke passed); rule-runs
+`--base 17fc5628 --all --zero --seeds 3 --check --guide` every list the
+same (CPU 59.7 → 43.6 s); the guided search's output the same (cli-ab).
+
+**Dropped** (docs/tried/): sharing the run without a press between the 2 s
+check and readAfter (2026-12-21-check-run-chain-sharing.diff: 15.05 →
+15.67 s, noise; readAfter runs on few presses); copying the guide's cue
+answers over frames the driver didn't visit
+(2026-12-21-guide-quiet-frames.diff: 8.83 → 8.88 s; the driver visits most
+frames, a basic attack pressed makes the next frame a visit). Found on the
+way: the guide record differs between the `frames` and `events` steppings
+at the base already, in its buff givers' counts alone (the frames
+stepping's states are new objects every frame, so guideRules' `seen` set
+counts a buff applied the frame before twice); the cue bits agree.
+
+**What's left.** A rule run's play is the timeline's own work: in a 4-seed
+Si profile of playRules, advance (stateAt) 50% and applyNow 17.5%, landHit
+alone a third of the play; the driver's own judgements (startsNow and
+gatesFrom, nextChangeAfter, comboIcon, buttonSkill, its loop) about a
+quarter, spread over functions rounds 55, 57 and 65 already cut, none above
+10%. checkRuleRun is now about one simulation (its replay, which `replays`
+needs) and a fifth more (the runs without a press).
 
 ## 2026-12-21: Round 78 A: the log replay path faster
 
@@ -324,42 +391,3 @@ main (9e983351, the CLAUDE.md proposals applied in ecddac18). Base of the round:
   summary's "How behaviour was checked" is pieced together from their journals and round-73 reports (A's and C's
   premerge reuse counts, B's preflight line), which the README's step 5 says it shouldn't be. No snapshots:update ran
   here: a docs-only change, and every agent's check said none was due.
-
-## 2026-12-20: Friction round 73 A: test timeouts, the tree a test reads, test-times labels, lint:changed --paths
-
-Goal: agent A of friction round 73 (base fbc28f03): the round-72-lint-guard
-report points 1–3 and the round-72-rules-tools report point 1. A tooling
-round: no log, unaided number or example total should move.
-
-- **A test's own timeout** (lint-guard point 1): vitest's per-test argument
-  wins over `--testTimeout`, so the timeout re-runs timed such a test out
-  again. tests/helpers/timeout.ts `testTimeout(ms)` takes the longer of `ms`
-  and EFSIM_TEST_TIMEOUT; premerge's, smoke's and lint:changed's re-runs and
-  the progress reporter's printed re-run command take scripts/vitest-progress.ts
-  RERUN_ARGS (a 300 s test and hook timeout: a hook's was still 10 s) and
-  RERUN_ENV. The 21 explicit timeouts in 13 test files go through it (B's
-  tests/testlock-hold.test.ts and C's tests/rules-cli.test.ts in commits of
-  their own), and tests/test-timeout.test.ts (`// scans: tests/`) holds every
-  test, describe and hook to it. An env variable, not the configs: the
-  vitest configs are in every test's closure (test-inputs.ts ALWAYS), so an
-  edit there would reach the pending logs' check. Checked end to end: a test
-  of 1.5 s at testTimeout(1000) failed and passed on vitestWithRerun's re-run.
-- **The tree a test reads** (point 2): tests/test-inputs.test.ts "the log
-  check's reach" says which tree a test reads; its tests of the real tree's
-  properties read `onDisk()` (treeWithDisk, once), the rule tests on a fixed
-  tree keep `head`; docs/design/tests.md "A test of the real tree".
-- **test-times labels** (point 3): test-times.ts premergeRecords: before
-  LABELS_CLEAN_SINCE (main's merge of round 72, 2026-12-19 20:45 UTC) a
-  `premerge` record counts only as a whole run (90% of the suite's largest
-  file count): the records file holds snapshots.ts's 3- and 4-file pairs
-  labelled premerge up to that day. Premerge's own narrowed runs of that time
-  go with them; since, every premerge record counts.
-- **lint:changed --paths** (rules-tools point 1): the checks of those changed
-  files alone, a pass added to the last pass record (scopedRecord), and the
-  guard's refusal names it. Checked: beside an untracked test file with a
-  type error, a scoped run over four files passed and kept the record's
-  other entries. The report's second idea (per-step results naming the files
-  behind a failing test) isn't built: --paths covers the case with less.
-
-For the lead: docs/for-the-lead/round-73-a-lint-guard.md (two CLAUDE.md
-lines: the re-runs' timeout and `--paths`).
