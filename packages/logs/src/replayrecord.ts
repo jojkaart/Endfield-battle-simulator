@@ -367,6 +367,9 @@ export function replayRecorder(o: RecorderInput, from?: RecorderState): ReplayRe
     }
     return x;
   };
+  // The decided kit buffs' ids by owner (RecorderInput.kitIds).
+  const decidedIds = new Map<string, Set<string>>();
+  for (const { owner, id } of o.kitIds) decidedIds.set(owner, (decidedIds.get(owner) ?? new Set()).add(id));
   // The same for each decided kit buff (RecorderInput.kitIds), its game buff first; and its keys per teammate.
   const gameKeys = o.kitIds.map(({ g }) => o.team.map((op) => `${g}|${op}`));
   const gameIdents = o.kitIds.map(({ g, owner, id }) => {
@@ -409,11 +412,14 @@ export function replayRecorder(o: RecorderInput, from?: RecorderState): ReplayRe
       lastBuffsFrame = frame;
       if (sameBuffs) return;
       const seen = new Map<string, Open>();
-      // The live buffs (no cast's, active at the frame) by owner and id, in the state's order: one pass per sample,
-      // not a filter of every buff per kit id (round 78: 9.5% of c77c's replay).
+      // The live buffs (no cast's, active at the frame) in the state's order, and those of a decided kit buff by owner and
+      // id: one pass per sample, not a filter of every buff per kit id (round 78: 9.5% of c77c's replay).
+      const live: ActiveBuff[] = [];
       const liveBy = new Map<string, Map<string, ActiveBuff[]>>();
       for (const b of st.buffs) {
         if (b.cast !== undefined || !activeAt(b, frame)) continue;
+        live.push(b);
+        if (!decidedIds.get(b.owner)?.has(b.id)) continue;
         let byId = liveBy.get(b.owner);
         if (!byId) liveBy.set(b.owner, (byId = new Map()));
         const list = byId.get(b.id);
@@ -423,25 +429,29 @@ export function replayRecorder(o: RecorderInput, from?: RecorderState): ReplayRe
       // An identity's `|n` (which of several at one start): the count of the same base before it in this sample.
       const counted = new Map<string, number>();
       o.kitIds.forEach(({ owner, id }, i) => {
-        const live = liveBy.get(owner)?.get(id);
-        if (!live) return;
+        const ofKit = liveBy.get(owner)?.get(id);
+        if (!ofKit) return;
         counted.clear();
+        const idents = ofKit.map(gameIdents[i] as (b: ActiveBuff) => readonly Ident[]);
         for (let t = 0; t < o.team.length; t++) {
           const key = gameKeys[i]?.[t] as string;
-          for (const b of live) {
-            const ident = (gameIdents[i] as (b: ActiveBuff) => readonly Ident[])(b)[t];
+          for (let j = 0; j < ofKit.length; j++) {
+            const b = ofKit[j] as ActiveBuff;
+            const ident = (idents[j] as readonly Ident[])[t];
             if (ident == null) continue;
             const n = counted.get(ident.base) ?? 0;
             counted.set(ident.base, n + 1);
-            seen.set(n === 0 ? ident.first : `${ident.base}|${n}`, { key, owner, id, start: b.appliedAt, expiresAt: b.expiresAt });
+            const k = n === 0 ? ident.first : `${ident.base}|${n}`;
+            // The same instance as at the last sample, unchanged: its record (an Open record is never changed).
+            const prev = open.get(k);
+            seen.set(k, prev && prev.expiresAt === b.expiresAt ? prev : { key, owner, id, start: b.appliedAt, expiresAt: b.expiresAt });
           }
         }
       });
       // Every kit buff (KitBuff.gameBuff or not), by identity as above.
       const seenKit = new Map<string, OpenKit>();
       counted.clear();
-      for (const b of st.buffs) {
-        if (b.cast !== undefined || !activeAt(b, frame)) continue;
+      for (const b of live) {
         const idents = kitIdents(b);
         for (const ident of idents) {
           if (ident === null) continue;
