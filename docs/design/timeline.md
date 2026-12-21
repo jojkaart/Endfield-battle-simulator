@@ -745,6 +745,123 @@ elsewhere: its situation and modifiers (round 81 A), its counterfactual and
 search re-plays (round 81 C), GC (15% of the profile) and the state's
 persistence (round 79).
 
+## Allocations per landing (round 83)
+
+Round 79's sampled heap profile put 3.8 GB on the Si team's `rules` run (4
+seeds and their checks, `--workers 1`), about 80 KB for each of its 47,660
+landings; the owner: "80kb per hit sounds like a ridiculously high
+number... definitely look deeper into what that is."
+
+**The count, verified** (`node scripts/probes/speed/alloc-census.ts --
+<efsim args>`: V8's GCProfiler, each GC's used heap before it against the
+last GC's after; base 9dc99f6d). Three counts agree: GCProfiler 3793 MB,
+`--trace-gc-nvp`'s `allocated=` 3814 MB, the sampling profiler 3770 MB. The
+landings, counted at landing.ts landHit's entry: 47,660, so 79.6 KB a
+landing (76.2 KB without the 161 MB of start-up): 25,361 landings in the
+rule driver's runs (82.8 KB each) and 22,299 in checkRuleRun's replays (68.6
+KB each; the four checked runs end with 12,362 hits, so a check lands each
+hit about 1.8 times: its counterfactuals). `zmdlogs totals c77c`: 6263 MB,
+18,135 landings, 345 KB a landing, 302 KB without the 779 MB of start-up:
+the log check's own work (replayrun.ts replayOnce's placement and casts,
+logeffects.ts countedInstances 694 MB, logcasts.ts placeWith and heldMs,
+holdinputs.ts heldTicks, logeffects.ts buffFile's key strings 150 MB) more
+than the engine's.
+
+**What it is.** No big object: about a thousand small ones a landing. By size
+(the sampled profile's object sizes, calibrated with known shapes: a
+sample's size less 32 KB), 32-byte objects (a one- or
+two-field record, an empty array) were 21% of the bytes, 64-byte (a closure,
+a five-field record) 18%, 16-byte HeapNumbers 17.5%, 48-byte 15%, then 56,
+160, 352, 128 and 640 bytes. By site the bytes are flat: at the base the
+innermost wrapped functions (`--functions`, the heap's used size read at each
+call's entry and exit, nothing sampled) were situation.ts buffPartsOf 11%,
+casting.ts castSkill 7%, actions.ts runTriggers 6.8%, landing.ts landHit
+5.6%, policy.ts playRules 3.7%, wake.ts nextChangeAfter 3.4%, damage.ts
+evalContext 3.3%, buffs.ts activeAt 3.3% (32 bytes a call, 76 calls a
+landing: a HeapNumber), teammates.ts teammateAttack 3.2%. The state's copies
+(round 79) are about 1% of the bytes: one fight's final state holds 3115
+hits, 730 casts, about 31 buffs, 15 scheduled entries.
+
+Two kinds of waste were most of what could go:
+
+- **Closure contexts.** A function holding an arrow that captures its
+  parameters or locals allocates its context at every call, whether or not
+  the arrow is ever made; inside a loop body, a block context per iteration.
+  buffPartsOf, runTriggers, eventMatches, effects.ts applies, kitSkill,
+  expireStatus, advance.ts nextDue, wake.ts nextChangeAfter and the buffs.ts
+  scans did so on every call. Module-level helpers, plain loops and `??=`
+  instead.
+- **Lists built to be read once.** A filter or map whose result one loop
+  reads, a whole casts list copied for a teammate's attack (castSkill now
+  takes `teammate: true`), the buff lists a situation builds for every
+  condition when few read them (expr.ts `buffLists`, built when read), a
+  group copied, sorted, sliced and spread per logged hit (countedInstances).
+
+**HeapNumbers.** About 700 a landing, 17.5% of the bytes, are doubles boxed
+by a load: a megamorphic read of a field V8 stores as a double makes a new
+HeapNumber at each read. ActiveBuff.expiresAt is such a field (55% of a
+fight's buffs end at Infinity, UNTIL_CAST_LANDS among them), as are a
+modifier's fractional value and TimelineState.sp (fractional in 8376 of a
+fight's 9001 frames). A loop over 34 real buffs reading expiresAt allocated
+16 bytes a buff. Taking them out needs a sentinel for Infinity in every
+expiry or fixed shapes for every buff and modifier: worth about 0.5 GB, 2.7%
+of the run's CPU at the bound below, so not done.
+
+**The bound.** `alloc-census.ts --bound-garbage 80 --runs 3` (under the
+lock) adds 80 KB of short-lived 72-byte records at each landing: +3810 MB
+cost +1.9 s CPU over the plain 9.81 s, 0.50 s a GB, so the run's own 3.40
+GB were worth 1.69 s, 17.2% of its CPU: over the 10% bar. GC itself isn't
+the lever (`--max-semi-space-size` 512 against 64: CPU ×1.01): the cost is
+building the objects and the young generation's scavenges together, which
+only fewer objects cut.
+
+**The cuts** (one function or rule a commit; every change exact:
+`node scripts/identity.ts --base 9dc99f6d` "same", the rule runs' digests
+unchanged). Allocated MB on the Si run, 4 seeds, by GCProfiler:
+
+| after | MB | KB a landing |
+|---|---|---|
+| base 9dc99f6d | 3793 | 79.6 |
+| castSkill's `teammate` flag (no casts copy) | 3690 | |
+| lazy buff lists (expr.ts `buffLists`) | 3396 | 71.3 |
+| eventMatches, runTriggers, applies, actionFrame, kitSkill without closures | 3174 | 66.6 |
+| expireStatus, nextDue, nextChangeAfter, buffEndedEvents, buffAttr, buffReach kept per kit buff | 3011 | 63.2 |
+| nextExpiry and nextBuffTick from one buffDueOf per list, nextEventAfter | 2976 | 62.4 |
+
+c77c, the log check's cuts on top (logeffects.ts countedInstances by a scan
+of groups, buffFile and buffSkillType by version then buff id, teamStackCaps'
+answers kept, logModifiers by loops): 6263 → 5060 MB, 345 → 279 KB a
+landing (302 → 236 KB without the start-up).
+
+The 32 seeds of the Si run (340,216 landings, 156,012 of them the checks'):
+25,329 → 19,566 MB, 74.5 → 57.5 KB a landing (GCProfiler, each under the
+lock). CPU (`npm run bench -- -n 3 --lock --names
+base-si32,tree-si32,base-c77c,tree-c77c --at 9dc99f6d 'node
+packages/cli/src/main.ts rules examples/si-mimino-rossi-endmin.scenario.json
+examples/si-mimino-rossi-endmin.rules.json --seeds 32 --workers 1' --at
+worktree '…the same…' --at 9dc99f6d 'node packages/cli/src/main.ts zmdlogs
+totals c77c' --at worktree '…the same…'`, medians of 3, load 13 to 15 from
+other worktrees' unlocked jobs):
+
+| run | CPU base → tree | µs a landing | GC pauses (alloc-census) |
+|---|---|---|---|
+| Si `rules`, 32 seeds, `--workers 1` | 53.27 → 47.31 s (×0.89) | 157 → 139 | 19.9% → 9.9% of the CPU (load 18 to 22) |
+| `zmdlogs totals c77c` | 18.80 → 17.75 s (×0.94) | 1037 → 979 | 7.6% → 7.9% |
+
+The GC pause shares move with the load (the 4-seed run's plain runs under the
+bound's ticket: 4.6%); the bytes don't.
+
+**What's left.** The census is flat now: castSkill 8.7%, landHit 8.0%,
+runTriggers 6.6%, nextChangeAfter 3.5%, withBuff 3.3%, evalContext 3.2% (a
+spread of the situation and a skillValue closure per call), computeHit
+2.7%, applyBuff 2.6%, damageOptions 2.6%, no site above 9% of the 3.0 GB,
+and at 0.5 s a GB the whole remaining garbage is about 1.5 s of the 4-seed
+run. The rest is the shapes: the state's and the landing's records (round
+79 kept them: persistence), the HeapNumbers above, the situation spread
+evalContext makes for every condition. None is necessary for a team
+comparison's speed today; a further round would start from the HeapNumbers
+(a finite sentinel for an endless buff's expiry) and evalContext's spread.
+
 ## Order within a frame
 
 What's due at one frame runs in this order (`schedule.ts` `IN_FRAME`);

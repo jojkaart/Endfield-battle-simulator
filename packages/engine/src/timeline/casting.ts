@@ -48,6 +48,12 @@ export interface CastSkillOptions {
    * `combo-press-in-stop`; round 59).
    */
   readonly cooldownFrom?: number;
+  /**
+   * A teammate's own basic attack (teammates.ts teammateAttack): its acting record is `auto` and its cast record
+   * `teammate`, both made so here (round 83: teammateAttack rewrote both after the cast, the fight's whole cast list
+   * copied twice per teammate attack, 2.4 KB a landing of the Si team's rule run).
+   */
+  readonly teammate?: true;
 }
 
 /**
@@ -419,7 +425,7 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
     frame: Math.max(s.frame, frame),
     // A spend never shortens a pause running longer (one a slow-down lengthened).
     spPausedUntil: costs.spCost > 0 ? Math.max(s.spPausedUntil, frame + SP.pauseAfterSpendFrames) : s.spPausedUntil,
-    acting: beside ? s.acting : { ...s.acting, [operator]: { skill: skillId, frame, cast: castIndex, ...(openWindows.length ? { windows: openWindows } : {}) } },
+    acting: beside ? (_opts.teammate && s.acting[operator] ? { ...s.acting, [operator]: { ...s.acting[operator], auto: true as const } } : s.acting) : { ...s.acting, [operator]: { skill: skillId, frame, cast: castIndex, ...(openWindows.length ? { windows: openWindows } : {}), ...(_opts.teammate ? { auto: true as const } : {}) } },
     ...(full.timing.specification === 8 ? { stagger: { ...s.stagger, finisherUsed: true } } : {}),
     chainNext: beside ? next.chainNext : chainAfter(ctx, next, operator, skill, frame, openWindows),
     ...readySettings(next, castCooldowns(ctx, next.readyAt, operator, skill, costs.cooldownFrames, Math.min(frame, _opts.cooldownFrom ?? frame), s.buffs), operator, frame, (id) => `${id === skillId ? "cast" : "group"} ${skillId}`),
@@ -427,7 +433,7 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
     // A skill that takes control leaves the operator it replaces attacking on its own (teammates.ts controlChange).
     scheduled: ((all) => (skill.takesControl && s.controlled !== operator ? controlChange(ctx, all, s.controlled, operator, frame) : all))([...next.scheduled, ...landed.pending, ...(beside ? [] : planned)]),
     stacks,
-    casts: [...s.casts, { frame, operator, skill: skillId, spAfter: spAtCast - costs.spCost, energyAfter: next.energy[operator] ?? 0, ...(linkUsed > 0 ? { link: linkUsed } : {}) }],
+    casts: [...s.casts, { frame, operator, skill: skillId, spAfter: spAtCast - costs.spCost, energyAfter: next.energy[operator] ?? 0, ...(linkUsed > 0 ? { link: linkUsed } : {}), ...(_opts.teammate ? { teammate: true as const } : {}) }],
   };
   const castEvent: BattleEvent = {
     type: "cast", frame, operator, skillId, kind: costs.kind, finisher: full.timing.specification === 8, controlled: s.controlled === operator, cast: castIndex,

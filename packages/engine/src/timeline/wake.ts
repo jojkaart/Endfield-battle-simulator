@@ -22,65 +22,68 @@ import { buttonSkills, SKILL_BUTTONS } from "./buttons.ts";
  * harmless; a missed frame would change a driver's run (policy.ts checks the stepping against every frame).
  */
 export function nextChangeAfter(ctx: TimelineContext, st: TimelineState, frame: number, until: number, spLevels: Iterable<number> = []): number {
+  // Each time read through marked (no arrow over `w` and `frame`, and no Object.values copies: round 83, they were most
+  // of what this function allocated at each of its calls).
   let w = until;
-  // A frame from which something may differ (a time in the past changes nothing more).
-  const mark = (g: number | null | undefined) => {
-    if (g === null || g === undefined || !Number.isFinite(g)) return;
-    const c = Math.ceil(g);
-    if (c > frame && c < w) w = c;
-  };
   for (const x of st.scheduled) {
-    mark(Math.max(frame + 1, x.frame));
-    mark(castBound(x));
+    w = marked(w, frame, Math.max(frame + 1, x.frame));
+    w = marked(w, frame, castBound(x));
   }
   if (w === frame + 1) return w;
-  mark(nextEventAfter(st, frame));
+  w = marked(w, frame, nextEventAfter(st, frame));
   // The scenario's next clock hold (TimelineScenario.clockHolds): the state's timers move there.
   for (const h of ctx.scenario.clockHolds ?? []) {
     if (h.frame <= frame) continue;
-    mark(h.frame);
+    w = marked(w, frame, h.frame);
     break;
   }
   for (const b of st.buffs) {
-    mark(b.appliedAt);
-    mark(b.expiresAt);
+    w = marked(w, frame, b.appliedAt);
+    w = marked(w, frame, b.expiresAt);
   }
   const e = st.enemy;
-  mark(e.infliction?.expiresAt);
-  mark(e.vulnerable?.expiresAt);
-  for (const x of e.statuses) mark(x.expiresAt);
-  for (const x of e.physical) mark(x.expiresAt);
+  w = marked(w, frame, e.infliction?.expiresAt);
+  w = marked(w, frame, e.vulnerable?.expiresAt);
+  for (const x of e.statuses) w = marked(w, frame, x.expiresAt);
+  for (const x of e.physical) w = marked(w, frame, x.expiresAt);
   if (st.stagger.until !== null) {
-    mark(st.stagger.until);
-    mark(st.stagger.until + 1);
+    w = marked(w, frame, st.stagger.until);
+    w = marked(w, frame, st.stagger.until + 1);
   }
-  for (const v of Object.values(st.readyAt)) mark(v);
-  for (const v of Object.values(st.comboWindow)) {
-    mark(v.from);
-    mark(v.until + 1);
+  for (const k in st.readyAt) w = marked(w, frame, st.readyAt[k]);
+  for (const k in st.comboWindow) {
+    const v = st.comboWindow[k];
+    if (!v) continue;
+    w = marked(w, frame, v.from);
+    w = marked(w, frame, v.until + 1);
   }
-  for (const c of Object.values(st.chainNext)) {
-    for (const x of [c, ...(c.alternatives ?? [])]) {
-      mark(x.from);
-      mark(x.until + 1);
+  for (const k in st.chainNext) {
+    const c = st.chainNext[k];
+    if (!c) continue;
+    w = marked(w, frame, c.from);
+    w = marked(w, frame, c.until + 1);
+    for (const x of c.alternatives ?? []) {
+      w = marked(w, frame, x.from);
+      w = marked(w, frame, x.until + 1);
     }
   }
-  for (const cur of Object.values(st.acting)) {
+  for (const k in st.acting) {
+    const cur = st.acting[k];
+    if (!cur) continue;
     const t = timingOf(ctx, cur.skill);
-    const at = (x: number) => mark(actionFrame(cur, x));
-    at(t.durationFrames);
-    at(t.exclusiveFrames);
-    for (const m of t.interruptibleFrom ?? []) at(m);
+    w = marked(w, frame, actionFrame(cur, t.durationFrames));
+    w = marked(w, frame, actionFrame(cur, t.exclusiveFrames));
+    for (const m of t.interruptibleFrom ?? []) w = marked(w, frame, actionFrame(cur, m));
     for (const x of t.windows) {
-      at(x.from);
-      at(x.to + 1);
+      w = marked(w, frame, actionFrame(cur, x.from));
+      w = marked(w, frame, actionFrame(cur, x.to + 1));
     }
     for (const x of t.channels) {
-      at(x.from);
-      at(x.to);
+      w = marked(w, frame, actionFrame(cur, x.from));
+      w = marked(w, frame, actionFrame(cur, x.to));
     }
   }
-  mark(st.spPausedUntil);
+  w = marked(w, frame, st.spPausedUntil);
   const sp = spAt(st, frame);
   if (sp < spMax(st)) {
     const levels = new Set(spLevels);
@@ -93,10 +96,17 @@ export function nextChangeAfter(ctx: TimelineContext, st: TimelineState, frame: 
     for (const level of levels) {
       if (sp >= level || level > spMax(st)) continue;
       // Under engine assumption sp-regen `ticks` the tick that reaches the level.
-      mark(st.spTick ? Math.max(frame + 1, spReachedAt(st, frame, level)) : Math.max(frame + 1, Math.max(frame, st.spPausedUntil) + Math.floor(((level - sp) * FPS) / spRegenRate(st)) - 1));
+      w = marked(w, frame, st.spTick ? Math.max(frame + 1, spReachedAt(st, frame, level)) : Math.max(frame + 1, Math.max(frame, st.spPausedUntil) + Math.floor(((level - sp) * FPS) / spRegenRate(st)) - 1));
     }
   }
   return w;
+}
+
+/** nextChangeAfter's earliest frame so far with a time from which something may differ (a time in the past changes nothing more). */
+function marked(w: number, frame: number, g: number | null | undefined): number {
+  if (g === null || g === undefined || !Number.isFinite(g)) return w;
+  const c = Math.ceil(g);
+  return c > frame && c < w ? c : w;
 }
 
 /** Per context and operator: the skillCosts of its buttons' skills (SKILL_BUTTONS, buttonSkills), for the panel they were read on. */

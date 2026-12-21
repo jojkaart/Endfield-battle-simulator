@@ -573,13 +573,23 @@ export function onEventTypes(on: TriggerOn): readonly BattleEvent["type"][] {
 /** Whether a trigger's list filter lets a value through: no list, or one that has it. */
 const has = <T>(list: readonly T[] | undefined, x: T): boolean => !list || list.includes(x);
 
+/**
+ * Whether a hit event carries any of the decorations. A loop of its own, not a closure over the event in
+ * eventMatches: a closure capturing a parameter makes V8 allocate the function's context at every call, whether the
+ * closure is made or not (round 83: eventMatches runs 15 times a landing, its context 40 bytes each).
+ */
+function decorationsMatch(decorations: readonly HitDecoration[], e: Extract<BattleEvent, { type: "hit" }>): boolean {
+  for (const d of decorations) if (d === "finisher" ? e.finisher : d === "dive" ? e.dive === true : e.finalStrike) return true;
+  return false;
+}
+
 export function eventMatches(on: TriggerOn, e: BattleEvent, owner: string, ownStacks: Readonly<Record<string, number>>): boolean {
   switch (on.event) {
     case "hit":
       if (e.type === "status") return statusCritMatches(on, e);
       return (
         e.type === "hit" && has(on.kinds, e.kind) && has(on.elements, e.element) && has(on.skills, e.skillId) && (on.finalStrike === undefined || on.finalStrike === e.finalStrike) &&
-        (!on.decorations || on.decorations.some((d) => (d === "finisher" ? e.finisher : d === "dive" ? e.dive === true : e.finalStrike))) && (on.reaction === undefined || on.reaction === (e.reaction ?? false)) &&
+        (!on.decorations || decorationsMatch(on.decorations, e)) && (on.reaction === undefined || on.reaction === (e.reaction ?? false)) &&
         (on.crit === undefined || on.crit === (e.crit ?? false))
       );
     case "cast":
