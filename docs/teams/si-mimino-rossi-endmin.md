@@ -124,7 +124,8 @@ zero, Si controlled). Screened by hand (16 seeds, Rossi controlled): Si's
 battle skill from 100 SP with Initial Stroke after it +7.53% ± 1.01;
 Rossi's battle skill only from 200 SP −8.93% ± 1.09; the Endministrator's
 from 100 SP −27.28% ± 1.37 (likely her Crush spending the Vulnerable
-stacks Rossi's combo window and battle skill read; not followed); combos before ultimates +0.64% ± 0.69 and
+stacks Rossi's combo window and battle skill read; followed in round
+77: [Crush](#the-endministrators-battle-skill-crush-never-pressed)); combos before ultimates +0.64% ± 0.69 and
 Rossi's ultimate right after Mimino's combo +0.14% ± 0.14 (noise; her
 ultimate is Heat, which her Physical Amp doesn't raise). Then `efsim
 rules --guided` (both starts, Rossi controlled; 3 rounds kept): Initial
@@ -138,6 +139,46 @@ skill waiting for a 70% Stagger bar: −7.37% ± 1.22 on this one).
 `efsim diagnose`: every combo has a rule (no icon held by one no rule
 presses); Rossi's combo sits lit and unused 25.6 s of 300 (30.6 s on
 the round-70 list with its 7 s guard).
+
+## The Endministrator's battle skill (Crush): never pressed
+
+Round 77 (the owner's question: is Crush worth pressing here, or does
+Rossi's battle skill out-damage it even at 4 Vulnerable stacks?). Both
+cost 100 SP of the one team pool, so a Crush is a Rossi battle skill
+not pressed. Pressed alone, on the states of the example's Rossi
+battle-skill presses (195 of them, seeds 1001–1008, owner gear), each
+press's damage over the next 27 s with nothing else pressed (her
+bleed's 25 s included), against the same state without it
+(scripts/probes/planning/press-value.ts):
+
+| Press (100 SP) | Damage |
+|---|---|
+| Rossi's battle skill, Vulnerable up (Wolven Ambrage) | 122,459 ± 4,460 |
+| Rossi's battle skill, no Vulnerable (no Ambrage) | 34,054 ± 3,043 |
+| Crush at 1 / 2 / 3 / 4 stacks | 86,670 / 116,125 / 147,368 / 179,586 (± 2,201–3,583) |
+
+Alone, Crush at 4 stacks beats her battle skill by about 57k a press
+(and ties it at 2). In the fight it loses, because the stacks it
+cashes in are what Rossi's combo window and her next Ambrage read (32
+seeds from 1001, presses a fight):
+
+| List | Against the example | Crush | Rossi battle (on no Vulnerable) | Rossi combo seq. 1 + 2 | Rossi ultimate | Mimino combo |
+|---|---|---|---|---|---|---|
+| The example | | 0 | 24.7 (0.4) | 14.4 + 13.4 | 8.1 | 13.0 |
+| Crush at 4 stacks before Rossi's battle skill | −7.62% ± 1.46 | 7.5 | 18.8 (4.6) | 12.7 + 11.7 | 6.9 | 10.7 |
+| the same, Rossi's battle skill waiting for Vulnerable | −8.37% ± 1.56 | 7.3 | 16.8 (0) | 11.3 + 10.2 | 7.0 | 11.5 |
+| Crush, then Mimino's combo (icon lit), at 4 stacks | +0.51% ± 0.83 | 0.6 | 23.9 (0.4) | 14.3 + 13.4 | 8.0 | 13.0 |
+| the same at any stack count | +0.43% ± 0.61 | 0.5 | 24.2 (0.4) | 14.4 + 13.5 | 8.1 | 13.0 |
+
+So each Crush at 4 stacks costs about 265k downstream against the 57k
+it gains (−7.62% of the fight over 7.5 Crushes). Mimino's combo puts a
+stack back (her Armed DEF-Zone explosion; Crush itself doesn't open her
+window: her openers are a Lift, a Knockdown, Solidification and
+Immobilization while Defender is up), but a lit combo icon and 100 SP
+rarely meet: half a Crush a fight, noise. The lead's round-76 variants
+that make Rossi's battle skill wait for Vulnerable and set it up with
+Crush or MOVE 2 tie the example (+0.44% ± 1.38): the enemy has
+Vulnerable at all but her first press. The list doesn't change.
 
 ## The controlled operator: open
 
