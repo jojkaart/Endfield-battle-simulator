@@ -284,6 +284,25 @@ export interface ReplayRecorder {
   step(st: TimelineState, words: string, cause: StepCause): void;
   /** The instances still open closed at the end (or where the replay broke off), and the record. */
   finish(brokenAt: number | null): ReplayRecord;
+  /**
+   * Its state now, for a replay that resumes from here (replayRecorder's `from`; replayrun.ts replayOnce, ReplayPass.from),
+   * or null when it traces anything (its traces aren't kept).
+   */
+  save(): RecorderState | null;
+}
+
+/** A recorder's state between two steps (ReplayRecorder.save): a copy, which later steps of either recorder don't change. */
+export interface RecorderState {
+  readonly instances: ReadonlyMap<string, Instance[]>;
+  readonly kitInstances: ReadonlyMap<string, KitInstance[]>;
+  readonly staggerWindows: readonly Instance[];
+  readonly staggerOpen: { readonly start: number; readonly until: number } | null;
+  readonly lastSample: number;
+  readonly lastBuffs: TimelineState["buffs"] | null;
+  readonly lastBuffsFrame: number;
+  readonly open: ReadonlyMap<string, Open>;
+  readonly openKit: ReadonlyMap<string, OpenKit>;
+  readonly stops: ReadonlyMap<string, readonly { readonly first: number; readonly stop: AppliedStop }[]>;
 }
 
 type Open = { key: string; owner: string; id: string; start: number; expiresAt: number };
@@ -292,20 +311,25 @@ type OpenKit = { key: string; start: number; expiresAt: number; replaces?: numbe
 type Ident = { readonly base: string; readonly first: string } | null;
 type KitIdent = { readonly base: string; readonly first: string; readonly key: string } | null;
 
-export function replayRecorder(o: RecorderInput): ReplayRecorder {
-  const instances = new Map<string, Instance[]>();
-  const kitInstances = new Map<string, KitInstance[]>();
-  const staggerWindows: Instance[] = [];
+/**
+ * A replay's recorder, from its start or (`from`) from a state another recorder saved. What a saved state shares with
+ * the recorder it came from, neither changes: the instance lists (each close makes a new one), the open maps (a sample
+ * makes new ones, and a record is changed only in the sample that made it: `replaces`) and the buff list.
+ */
+export function replayRecorder(o: RecorderInput, from?: RecorderState): ReplayRecorder {
+  const instances = new Map<string, Instance[]>(from?.instances ?? []);
+  const kitInstances = new Map<string, KitInstance[]>(from?.kitInstances ?? []);
+  const staggerWindows: Instance[] = [...(from?.staggerWindows ?? [])];
   // The instances seen at the last sample, by identity (kit buff, owner, start, recipients, and which of several at one start).
-  let open = new Map<string, Open>();
+  let open = from ? (from.open as Map<string, Open>) : new Map<string, Open>();
   const close = (key: string, start: number, end: number, expired: boolean) => instances.set(key, [...(instances.get(key) ?? []), { start, end, expired }]);
-  let openKit = new Map<string, OpenKit>();
+  let openKit = from ? (from.openKit as Map<string, OpenKit>) : new Map<string, OpenKit>();
   const closeKit = (rec: OpenKit, end: number, expired: boolean) =>
     kitInstances.set(rec.key, [...(kitInstances.get(rec.key) ?? []), { start: rec.start, end, expired, ...(rec.replaces !== undefined ? { replaces: rec.replaces } : {}) }]);
-  let staggerOpen: { start: number; until: number } | null = null;
-  let lastSample = 0;
-  let lastBuffs: TimelineState["buffs"] | null = null;
-  let lastBuffsFrame = 0;
+  let staggerOpen: { start: number; until: number } | null = from?.staggerOpen ? { ...from.staggerOpen } : null;
+  let lastSample = from?.lastSample ?? 0;
+  let lastBuffs: TimelineState["buffs"] | null = from?.lastBuffs ?? null;
+  let lastBuffsFrame = from?.lastBuffsFrame ?? 0;
   const traced = new Set(o.trace.filter((x) => !x.startsWith("status:") && !x.startsWith("trigger:") && !x.startsWith("stack:") && !x.startsWith("window:")));
   const tracedWindows = o.trace.filter((x) => x.startsWith("window:")).map((x) => x.slice("window:".length));
   const windowTraces: WindowTrace[] = [];
@@ -323,7 +347,9 @@ export function replayRecorder(o: RecorderInput): ReplayRecorder {
   let triggersNow: TimelineState["triggerState"] = {};
   let tracedNow = new Map<string, number>();
   let statusesNow = new Map<string, TracedStatus>();
-  const stops = new Map<string, { readonly first: number; stop: AppliedStop }[]>();
+  // Its records are changed in place (a shorter stop at a start replaces a record's): copied both ways.
+  const copyStops = (m: ReadonlyMap<string, readonly { readonly first: number; readonly stop: AppliedStop }[]>) => new Map([...m].map(([k, recs]) => [k, recs.map((r) => ({ ...r }))]));
+  const stops: Map<string, { readonly first: number; stop: AppliedStop }[]> = from ? copyStops(from.stops) : new Map();
   // A buff's identity strings per teammate (null: it doesn't reach them), kept per buff object (round 78: building them
   // at every sample was most of `sample`'s time). Nothing invalidates them: an ActiveBuff is never changed in place (a
   // changed buff is a new object), and the strings read only its owner, id, start, recipients and reach.
@@ -538,6 +564,10 @@ export function replayRecorder(o: RecorderInput): ReplayRecorder {
         }
         stacksNow = st.stacks;
       }
+    },
+    save() {
+      if (o.trace.length) return null;
+      return { instances: new Map(instances), kitInstances: new Map(kitInstances), staggerWindows: [...staggerWindows], staggerOpen: staggerOpen ? { ...staggerOpen } : null, lastSample, lastBuffs, lastBuffsFrame, open, openKit, stops: copyStops(stops) };
     },
     finish(brokenAt) {
       for (const rec of open.values()) close(rec.key, rec.start, brokenAt ?? rec.expiresAt, brokenAt === null && Number.isFinite(rec.expiresAt));
