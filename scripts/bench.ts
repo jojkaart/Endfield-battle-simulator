@@ -29,7 +29,9 @@
 //                       vitest-progress reporter inside the command); otherwise a command's output is discarded, a
 //                       failing run's last stderr lines printed
 // On stderr: a line as each run starts and ends (`bench: [A 1/2] 812.3 s, CPU 2504.1 s, load 3.8, exit 0`). On stdout:
-// the table, its last line the bench's whole command to quote beside its numbers (quoteLine; round 68, the
+// the table (two commands, or of more each later one that repeats an earlier one's command at another --at: the ratio of
+// the medians, then the CPU's pair by pair with its 95% interval and whether that decides the change, bench-noise.ts,
+// round 84; a line naming what else used the CPU meanwhile, a locked bench's too), its last line the bench's whole command to quote beside its numbers (quoteLine; round 68, the
 // round-66-engine report point 2: a speed section quoted its CPU seconds and a short form, and the next round's bench
 // measured `efsim rules`' defaults instead of 32 seeds), then `EFSIM-DONE bench pass|fail|killed` (scripts/done-line.ts; fail when a run failed): a long pair is
 // waited on like every other long job (round 58, the round-57-test-time report point 3).
@@ -39,6 +41,7 @@ import { loadavg, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pinCopy, removeAtCommit } from "./at-commit.ts";
+import { cpuTimes, otherCpu, othersLine, pairedRatio, pairWords, verdictWords, type OtherCpu } from "./bench-noise.ts";
 import { doneJob } from "./done-line.ts";
 import { commandMs, type Past } from "./lockqueue.ts";
 import { holdLock, lockHistory } from "./testlock.ts";
@@ -64,6 +67,8 @@ export interface Variant {
   readonly command: string;
   readonly wall: number[];
   readonly cpu: number[];
+  /** What other processes used beside each run (bench-noise.ts otherCpu; none where /proc can't say). */
+  readonly others?: OtherCpu[];
   failed: number;
   /** --at's ref and --patch's diffs for this command (a pinned copy, pinCopy). */
   readonly at?: string;
@@ -139,7 +144,7 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
   if (at !== undefined || patches.length) throw new Error(`bench: --at and --patch go before the command they pin. ${USAGE}`);
   if (commands.some((c) => c.patches.length && c.at === undefined)) throw new Error("bench: --patch goes with --at <ref> before the same command");
   if (expect !== undefined && !lock) throw new Error("bench: --expect sizes the lock's ticket: it goes with --lock");
-  const variants = commands.map((c, i): Variant => ({ name: names[i] ?? String.fromCharCode(65 + i), command: c.command, wall: [], cpu: [], failed: 0, ...(c.at !== undefined ? { at: c.at, patches: c.patches } : {}) }));
+  const variants = commands.map((c, i): Variant => ({ name: names[i] ?? String.fromCharCode(65 + i), command: c.command, wall: [], cpu: [], others: [], failed: 0, ...(c.at !== undefined ? { at: c.at, patches: c.patches } : {}) }));
   return { runs, variants, keepOutput, lock, keep, ...(expect !== undefined ? { expect } : {}) };
 }
 
@@ -155,14 +160,30 @@ export function quoteLine(argv: readonly string[], variants: readonly Pick<Varia
   return `to quote: npm run bench -- ${argv.map(shellWord).join(" ")}${trees.length ? ` (${trees.join("; ")})` : ""}`;
 }
 
-export function report(variants: readonly Variant[], loadStart: string, loadEnd: string, argv?: readonly string[]): string {
+/**
+ * The pairs a table compares: two commands against each other; of more, each later one against the first earlier one
+ * running the same command (at another commit's code), so a bench of two commands at two commits compares each.
+ */
+export function comparisons<T extends Pick<Variant, "command">>(variants: readonly T[]): (readonly [T, T])[] {
+  if (variants.length === 2) return [[variants[0] as T, variants[1] as T]];
+  return variants.flatMap((b, i): (readonly [T, T])[] => {
+    const a = variants.slice(0, i).find((v) => v.command === b.command);
+    return a ? [[a, b]] : [];
+  });
+}
+
+export function report(variants: readonly Variant[], loadStart: string, loadEnd: string, argv?: readonly string[], locked = false): string {
   const lines = variants.map((v) => {
     const w = median(v.wall);
     const pinned = v.commit !== undefined ? ` [at ${v.at === "worktree" ? "the tree" : v.at} ${v.commit.slice(0, 9)}${v.patches?.length ? ` + ${v.patches.join(", ")}` : ""}]` : "";
-    return `  ${v.name}: wall ${w.toFixed(2)} s (min ${Math.min(...v.wall).toFixed(2)}, max ${Math.max(...v.wall).toFixed(2)}), CPU ${median(v.cpu).toFixed(2)} s, ${v.wall.length} run(s)${v.failed ? `, ${v.failed} FAILED` : ""}  ${v.command}${pinned}`;
+    return `  ${v.name}: wall ${w.toFixed(2)} s (min ${Math.min(...v.wall).toFixed(2)}, max ${Math.max(...v.wall).toFixed(2)}), CPU ${median(v.cpu).toFixed(2)} s (${Math.min(...v.cpu).toFixed(2)}–${Math.max(...v.cpu).toFixed(2)}), ${v.wall.length} run(s)${v.failed ? `, ${v.failed} FAILED` : ""}  ${v.command}${pinned}`;
   });
-  const [a, b] = variants;
-  if (a && b && variants.length === 2) lines.push(`  ${b.name} / ${a.name}: wall ×${(median(b.wall) / median(a.wall)).toFixed(2)}, CPU ×${(median(b.cpu) / median(a.cpu)).toFixed(2)}`);
+  for (const [a, b] of comparisons(variants)) {
+    const cpu = pairedRatio(a.cpu, b.cpu);
+    lines.push(`  ${b.name} / ${a.name}: wall ×${(median(b.wall) / median(a.wall)).toFixed(2)}, CPU ×${(median(b.cpu) / median(a.cpu)).toFixed(2)} (CPU ${pairWords(cpu)})`, `    ${verdictWords(cpu)}`);
+  }
+  const others = othersLine(variants.flatMap((v) => v.others ?? []), locked);
+  if (others !== undefined) lines.push(others);
   return [`bench (medians; load ${loadStart} → ${loadEnd}):`, ...lines, ...(argv ? [quoteLine(argv, variants)] : [])].join("\n");
 }
 
@@ -230,6 +251,7 @@ async function main(argv: readonly string[]): Promise<number> {
           process.stderr.write(`bench: [${v.name} ${r + 1}/${runs}] start${keepOutput !== undefined ? `, output in ${file}` : ""}\n`);
           progress?.(`[${v.name} ${r + 1}/${runs}]`);
           const fd = openSync(file, "w");
+          const before = cpuTimes();
           const cpu0 = childCpu();
           const t0 = performance.now();
           let status: number;
@@ -240,6 +262,8 @@ async function main(argv: readonly string[]): Promise<number> {
           }
           v.wall.push((performance.now() - t0) / 1000);
           v.cpu.push(childCpu() - cpu0);
+          const after = cpuTimes();
+          if (before && after) v.others?.push(otherCpu(before, after, v.cpu.at(-1) as number, v.wall.at(-1) as number, process.pid));
           if (status !== 0) {
             v.failed++;
             process.stderr.write(`bench: ${v.name} failed (exit ${status}): ${tail(file)}\n`);
@@ -247,7 +271,7 @@ async function main(argv: readonly string[]): Promise<number> {
           process.stderr.write(runLine(v, r + 1, runs, v.wall.at(-1) as number, v.cpu.at(-1) as number, loadNow(), status) + "\n");
         }
       }
-      process.stdout.write(report(variants, start, loadNow(), argv) + "\n");
+      process.stdout.write(report(variants, start, loadNow(), argv, lock) + "\n");
       return variants.some((v) => v.failed) ? 1 : 0;
     } finally {
       await release?.();

@@ -330,6 +330,16 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   differ by their code alone (round 84, the round-78-c-per-landing-core
   report point 1 and the round-79-state-sharing report point 3: a
   profile put GC at 13.0% where the CLI's own was 6.8%).
+- **Speed: a ratio and its noise.** bench runs its sides in turn and
+  prints, under the medians' ratio, the CPU's ratio pair by pair, its mean
+  with a 95% interval, and `decided` or `UNDECIDED` with about how many
+  pairs would decide at that noise (scripts/bench-noise.ts, round 84: a
+  ×0.90 of 3 pairs under the lock was a change bounded at 1.3%). A change
+  of a few percent that stays undecided is settled by the changed
+  functions' own times at both commits, `node scripts/profile.ts --base
+  <ref> -- <command>`, that function's line quoted, or bounded by a k×
+  run (scripts/probes/speed/). A bench that wasn't alone says which
+  processes used the CPU: jobs outside the lock run beside a locked one.
 - **Which hits moved:** `--hits` lists, for each development log whose
   entry moved, the hits whose verdict changed (time, operator, event,
   verdict and logged ÷ primary before and after): a few per kind of
