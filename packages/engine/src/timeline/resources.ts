@@ -172,13 +172,15 @@ export function cooldownEnd(ctx: TimelineContext, buffs: readonly ActiveBuff[], 
 export function rebaseCooldowns(ctx: TimelineContext, before: TimelineState, after: TimelineState, frame: number): TimelineState {
   if (!ctx.comboRates || before.buffs === after.buffs) return after;
   // The rate buffs of each side, once (round 78: a JSON signature per operator per buff change was 12% of c77c's replay);
-  // with none on either side no operator's rate changed.
-  const [wasAll, nowAll] = [ratedBuffs(before.buffs), ratedBuffs(after.buffs)];
-  if (!wasAll.length && !nowAll.length) return after;
+  // with the same ones on both sides (none included) no operator's rate changed.
+  const wasAll = ratedBuffs(before.buffs);
+  const nowAll = ratedBuffs(after.buffs);
+  if (wasAll.length === nowAll.length && wasAll.every((b, i) => b === nowAll[i])) return after;
   let out = after;
   for (const m of ctx.scenario.team) {
     const op = m.operator;
-    const [was, now] = [wasAll.filter((b) => reaches(b, op)), nowAll.filter((b) => reaches(b, op))];
+    const was = wasAll.filter((b) => reaches(b, op));
+    const now = nowAll.filter((b) => reaches(b, op));
     if (sameRated(was, now)) continue;
     let readyAt = out.readyAt;
     for (const s of ctx.kits.get(op)?.skills ?? []) {
