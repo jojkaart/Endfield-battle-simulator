@@ -6,7 +6,7 @@
 // the enemy's statuses) and how much of its damage, and of its ultimate's, they cover; damage shares. Plus the
 // distribution of sustained DPS over reaction-delay seeds and crits (policyDistribution).
 
-import { attrTotal, advance, apply, buttonSkill, createContext, init, isStaggered, kitSkill, maxEnergy, memoised, panelAt, simulate, SP, spAt, Attr, activeAt, reaches, EngineError, allActions, Z_95, FPS, type RotationAction, type TimelineScenario, type TimelineState, type GameData, type OperatorKit, type DamageMoments, type Predicate, landedHits } from "../core.ts";
+import { attrTotal, advance, apply, buttonSkill, createContext, init, isStaggered, kitSkill, maxEnergy, memoised, panelAt, SP, spAt, Attr, activeAt, reaches, EngineError, allActions, Z_95, FPS, type RotationAction, type TimelineScenario, type TimelineState, type GameData, type OperatorKit, type DamageMoments, type Predicate, landedHits, landedTotal } from "../core.ts";
 import { comboIcon, playRules, rulesScenario, stepsOf, type PolicyFrameView, type PolicyPressView, type PolicyCue, type PolicyOptions, type PolicyRun, type RuleList } from "./policy.ts";
 
 /** Seconds an operator's ultimate was ready but not cast, by why. */
@@ -464,8 +464,12 @@ export function checkRuleRun(data: GameData, scenario: Omit<TimelineScenario, "r
     st = apply(ctx, st, a);
   });
   const end = advance(ctx, st, scenario.durationFrames);
-  const replay = simulate(data, fight);
-  const replays = replay.hits.length === landedHits(end).length && replay.total === run.total;
+  // The loop above is simulate's own (init, apply each press, advance to the fight's end; drivers.ts simulate), so `end`
+  // is the state simulate ends in and its total simulate's: simulate itself isn't run again (round 78: a third of the
+  // checks' time).
+  const replays = landedTotal(landedHits(end)) === run.total;
+  // The state before press j of the run's own replay (`states`), and after the last press at the rotation's length.
+  const stateBefore = (j: number): TimelineState => (j < states.length ? (states[j] as TimelineState) : st);
   // The presser's own ultimate state: its buffs applied since its last ultimate cast, within that cast's duration.
   const cutsOwnUltimate: RuleRunChecks["cutsOwnUltimate"][number][] = [];
   // `broke`: a later press the run made couldn't be applied there (the rest of the rotation is left out).
@@ -501,10 +505,18 @@ export function checkRuleRun(data: GameData, scenario: Omit<TimelineScenario, "r
     const own = before.buffs.filter((b) => b.owner === a.operator && given.has(b.id) && b.cast === undefined && activeAt(b, at) && b.appliedAt >= ult.frame);
     if (own.length === 0) return;
     const h = Math.min(scenario.durationFrames, at + CUT_HORIZON_FRAMES);
-    const withPress = replayTo(apply(ctx, states[i] as TimelineState, a), i, h);
-    const without = replayTo(states[i] as TimelineState, i, h);
+    // With the press, the run itself: replaying the presses after it up to h from apply(states[i], a) is the loop above
+    // from states[i + 1], up to the state before the first press after h (apply is pure: the same states), then advanced
+    // to h. Without it, only where a buff isn't live with it (a cut needs both).
+    let k = i + 1;
+    while (k < run.rotation.length && (run.rotation[k]?.at as number) <= h) k++;
+    const last = stateBefore(k);
+    const withPress = advance(ctx, last, Math.max(last.frame, h));
     const live = (s: TimelineState, id: string) => s.buffs.filter((b) => b.id === id && b.owner === a.operator && b.cast === undefined && activeAt(b, h));
-    for (const id of new Set(own.map((b) => b.id))) {
+    const ids = [...new Set(own.map((b) => b.id))].filter((id) => live(withPress, id).length === 0);
+    if (ids.length === 0) return;
+    const without = replayTo(states[i] as TimelineState, i, h);
+    for (const id of ids) {
       const kept = live(without, id);
       if (kept.length === 0 || live(withPress, id).length > 0) continue;
       const ends = Math.max(...kept.map((b) => b.expiresAt));
