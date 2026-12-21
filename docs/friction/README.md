@@ -137,9 +137,13 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    goes into scripts/accuracy.ts `isDescribingKey` (round 17: `other-hit
    operator <id>`, `stage`), so `direction` leaves it out and a hold-out's
    moved key is printed by its kind, never its operator.
-4. **The backlog stays short** (round 6): a branch that closes a backlog
-   point (any task, not only an improvement round) adds one line under it
-   in the same branch: "Closed by <branch>, <commit>: how". A point carried
+4. **The backlog stays short** (round 6): a branch outside an improvement
+   round that closes a backlog point adds one line under it in the same
+   branch: "Closed by <branch>, <commit>: how". An improvement round's
+   agent doesn't edit the backlog, a report like the others: its commit
+   names the point, and the paperwork's outcomes say what closed it (round
+   84, the round-73-b-runs-records report point 2: this line and the
+   round's "don't edit the reports" told an agent opposite things). A point carried
    through two rounds without a new report hitting it moves to the
    backlog's "Parked" list (one line: title, where its full text is); a
    new report that hits it again brings it back, its text from there.
