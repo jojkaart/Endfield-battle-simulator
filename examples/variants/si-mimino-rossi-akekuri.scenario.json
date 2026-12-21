@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/scenario.schema.json",
-  "description": "Si, Mimino, Rossi and Akekuri in the Endministrator's slot (round 80, docs/teams/si-mimino-rossi-endmin.md \"Who could take the Endministrator's slot (round 80)\"). Si, Mimino and Rossi as examples/variants/si-mimino-rossi-endmin-owner-gear.scenario.json (the owner's builds and gear); Akekuri (4★) P5, skills 12/12/12/12, Thermite Cutter 9/9/5 (her build in examples/estella-si-akekuri-arcane.scenario.json), its placeholder gear: Frontiers Protection Suit, Gloves and Slab with a Redeemer Seal, full artifice. Team order as the example's (the fourth slot), Si controlled, full ultimate energy (its -zero companion: from zero). For rule lists only (efsim rules with si-mimino-rossi-akekuri.rules.json; no timeline rotation). Against the Endministrator (the owner-gear team, its example list), the objective across both starts: +12.01% ± 0.82 (32 seeds from 1001), +11.77% ± 0.80 (48 from 2001), casual player +10.44% ± 0.94 (48 from 2001).",
+  "description": "Si, Mimino, Rossi and Akekuri in the Endministrator's slot (round 80, docs/teams/si-mimino-rossi-endmin.md \"Who could take the Endministrator's slot (round 80)\"). Si, Mimino and Rossi as examples/variants/si-mimino-rossi-endmin-owner-gear.scenario.json (the owner's builds and gear); Akekuri (4★) P5, skills 12/12/12/12, Thermite Cutter 9/9/5 (her build in examples/estella-si-akekuri-arcane.scenario.json), full artifice, the Frontiers set (both the owner's, 2026-12-21); the pieces: Frontiers Protection Suit, Frontiers Fiber Gloves T1, Frontiers Extra O2 Tube T1 and Redeemer Seal, the owner's likely set (datafield.cc's recommendation), not confirmed piece by piece. Team order as the example's (the fourth slot), Si controlled, full ultimate energy (its -zero companion: from zero). For rule lists only (efsim rules with si-mimino-rossi-akekuri.rules.json; no timeline rotation). Against the Endministrator (the owner-gear team, its example list), the objective across both starts: +12.01% ± 0.82 (32 seeds from 1001), +11.77% ± 0.80 (48 from 2001), casual player +10.44% ± 0.94 (48 from 2001).",
   "team": [
     {
       "operator": "chr_0036_jsspsi",
@@ -201,7 +201,7 @@
           ]
         },
         {
-          "id": "item_equip_t4_suit_atb01_hand_01",
+          "id": "item_equip_t4_suit_atb01_hand_03",
           "artifice": [
             3,
             3,
@@ -217,7 +217,7 @@
           ]
         },
         {
-          "id": "item_equip_t4_suit_atb01_edc_04",
+          "id": "item_equip_t4_suit_atb01_edc_06",
           "artifice": [
             3,
             3,
