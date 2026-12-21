@@ -523,6 +523,31 @@ export interface PolicyOptions {
    * records (TimelineScenario.attribution): the same run, its landings kept with what they were computed from.
    */
   readonly contribution?: boolean;
+  /** Goes on from a fork of a run of this list (PolicyObserver.visit) instead of the fight's start; the run's rotation, presses and firings are those after it. */
+  readonly from?: PolicyFork;
+  /** The last frame played (default the fight's end): a rollout's horizon (planning/rollout.ts). The context stays the whole fight's. */
+  readonly until?: number;
+}
+
+/**
+ * The rule driver's state at a frame it visits, before it reads the cues there (round 85: planning/rollout.ts goes on
+ * from it with another press, or with a rule held): everything playRules carries from frame to frame, so a run from an
+ * unchanged fork on the same seed is the run it was taken from (tests/rollout.test.ts). Arrays are per rule of the list.
+ */
+export interface PolicyFork {
+  readonly frame: number;
+  readonly st: TimelineState;
+  readonly onsets: readonly number[];
+  readonly onset: readonly (number | null)[];
+  readonly readyAt: readonly number[];
+  readonly strikesSince: readonly number[];
+  readonly lastPress: ReadonlyMap<string, number>;
+  /** Presses waiting to start, each with its rule (null: the opener's, or one a rollout put there) and the frame it waits from. */
+  readonly queue: readonly { readonly step: PolicyStep; readonly rule: number | null; readonly since: number }[];
+  /** Frame the opener ended (−1: it hasn't). */
+  readonly openerEnd: number;
+  /** Per rule, the frame before which it doesn't fire (a rollout's hold); its cue is watched meanwhile. */
+  readonly heldUntil?: readonly number[];
 }
 
 export const POLICY_REACTION_SECONDS = 0.3;
@@ -594,6 +619,19 @@ export interface PolicyObserver {
   readonly frame?: (view: PolicyFrameView) => void;
   readonly check?: (check: PolicyStartCheck) => void;
   readonly press?: (action: RotationAction, frame: number, step: PolicyStep | null, rule: number | null, at: PolicyPressView) => void;
+  /** Each frame the driver visits, before it reads the cues there. */
+  readonly visit?: (at: PolicyVisit) => void;
+  /** The run's last state (at the fight's end, or at PolicyOptions.until). */
+  readonly end?: (ctx: TimelineContext, st: TimelineState) => void;
+}
+
+/** What a visit hook sees: `take` copies the driver's state (PolicyFork), at a cost only when called; `cueHolds` as PolicyFrameView's. */
+export interface PolicyVisit {
+  readonly ctx: TimelineContext;
+  readonly st: TimelineState;
+  readonly frame: number;
+  readonly take: () => PolicyFork;
+  readonly cueHolds: (cue: PolicyCue) => boolean;
 }
 
 /** What a press hook sees beside the press: the state it is made on (the read state at its frame) and whether it is a rule's first press (the rule fired). */
@@ -1000,7 +1038,9 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     });
     return d;
   };
-  const end = scenario.durationFrames;
+  const from = options.from;
+  const end = Math.min(scenario.durationFrames, options.until ?? Infinity);
+  if (from && from.onsets.length !== list.rules.length) throw new EngineError("a fork goes on with the list it was taken from (one entry per rule)");
 
   const everyFrame = options.stepping === "frames";
   const observer = options.observer;
@@ -1013,7 +1053,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   // on it and applies a press to it (apply from the last press would advance that one to the frame again: a quarter of
   // a run, round 55); the `frames` stepping, the reference, advances from the last press at every frame, asks
   // canStartAt and applies a press to the last press's state, as `simulate` does.
-  let pressed = init(ctx);
+  let pressed = from ? from.st : init(ctx);
   let st = pressed;
   // (Round 55 tried going on from the furthest state any read state since the last press had been advanced to, the
   // memo's: 2% on the team runs and the diagnosis once the start checks stopped advancing ahead; dropped.)
@@ -1037,10 +1077,20 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   const queueNext: boolean[] = list.rules.map(() => false);
   const readyAt: number[] = list.rules.map(() => 0);
   const strikesSince: number[] = list.rules.map(() => 0);
-  const lastPress = new Map<string, number>();
+  const lastPress = new Map<string, number>(from?.lastPress);
   // Presses queued: the opener's, then a fired rule's later ones; each with the frame it started waiting.
-  let queue: { step: PolicyStep; rule: number | null; since: number }[] = list.opener.map((step) => ({ step, rule: null, since: 0 }));
-  let openerEnd = list.opener.length === 0 ? 0 : -1;
+  let queue: { step: PolicyStep; rule: number | null; since: number }[] = from ? [...from.queue] : list.opener.map((step) => ({ step, rule: null, since: 0 }));
+  let openerEnd = from ? from.openerEnd : list.opener.length === 0 ? 0 : -1;
+  const heldUntil = from?.heldUntil;
+  if (from) {
+    for (let i = 0; i < list.rules.length; i++) {
+      onsets[i] = from.onsets[i] as number;
+      onset[i] = from.onset[i] as number | null;
+      readyAt[i] = from.readyAt[i] as number;
+      strikesSince[i] = from.strikesSince[i] as number;
+    }
+  }
+  const take = (): PolicyFork => ({ frame: st.frame, st, onsets: [...onsets], onset: [...onset], readyAt: [...readyAt], strikesSince: [...strikesSince], lastPress: new Map(lastPress), queue, openerEnd, ...(heldUntil ? { heldUntil } : {}) });
 
   const checkHook = observer?.check;
   const canPress = (a: RotationAction): boolean => {
@@ -1132,6 +1182,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
       }
     }
     for (let i = 0; i < list.rules.length; i++) if (onset[i] !== null) mark(readyAt[i]);
+    if (heldUntil) for (const g of heldUntil) mark(g);
     if (queue.length > 0) mark((queue[0] as (typeof queue)[number]).since + wait);
     return w;
   };
@@ -1151,8 +1202,12 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     });
   };
 
-  for (let frame = 0; frame <= end; ) {
+  for (let frame = from ? from.frame : 0; frame <= end; ) {
     st = stateAt(frame);
+    if (observer?.visit) {
+      const env: CueEnv = { ctx, st, frame, strikes: Infinity, lastPress, icons: new Map() };
+      observer.visit({ ctx, st, frame, take, cueHolds: (cue) => cueHolds(env, cue) });
+    }
     // What the player sees now: each rule's cue, its onset and the delay to it (watched during the opener too). A
     // `combo` cue's onset is its icon's coming up, wherever it stands in the queue: the player has seen it; the rule
     // fires once its combo is also the one the key fires next (`next`; round 59: no second reaction delay after the
@@ -1193,7 +1248,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
       if (openerEnd < 0 && queue.every((q) => q.rule !== null)) openerEnd = frame;
       if (action === null && queue.length === 0) {
         for (let i = 0; i < list.rules.length && action === null; i++) {
-          if (onset[i] === null || frame < (readyAt[i] as number) || !queueNext[i]) continue;
+          if (onset[i] === null || frame < (readyAt[i] as number) || !queueNext[i] || (heldUntil !== undefined && frame < (heldUntil[i] ?? 0))) continue;
           const rule = list.rules[i] as PolicyRule;
           const [first, ...rest] = stepsOf(rule);
           const next = startable(first as PolicyStep);
@@ -1229,10 +1284,11 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   const byMinute: number[] = Array.from({ length: Math.max(1, Math.ceil(end / (60 * FPS))) }, () => 0);
   // The fight's end: what's due by its last frame has landed (the frame-by-frame driver's last state).
   st = stateAt(end);
+  observer?.end?.(ctx, st);
   let total = 0;
   let first60 = 0;
   let after = 0;
-  const from = Math.max(0, openerEnd);
+  const sustainedFrom = Math.max(0, openerEnd);
   for (const h of landedHits(st)) {
     total += h.exact;
     perOperator[h.operator] = (perOperator[h.operator] ?? 0) + h.exact;
@@ -1242,11 +1298,11 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     const m = Math.min(byMinute.length - 1, Math.floor(h.frame / (60 * FPS)));
     byMinute[m] = (byMinute[m] as number) + h.exact;
     if (h.frame <= 60 * FPS) first60 += h.exact;
-    if (h.frame > from) after += h.exact;
+    if (h.frame > sustainedFrom) after += h.exact;
   }
-  const seconds = (end - from) / FPS;
-  const sustainedMoments = end > from ? scaleMoments(hitsMoments(landedHits(st).filter((h) => h.frame > from)), 1 / seconds) : NO_DAMAGE;
-  return { total, perOperator, byKind, byMinute, first60, openerEnd: from, sustainedDps: end > from ? after / seconds : 0, fired, givenUp, rotation, presses, durationFrames: end, sustainedMoments, ...(options.contribution ? { contribution: contributionOf(ctx, st) } : {}) };
+  const seconds = (end - sustainedFrom) / FPS;
+  const sustainedMoments = end > sustainedFrom ? scaleMoments(hitsMoments(landedHits(st).filter((h) => h.frame > sustainedFrom)), 1 / seconds) : NO_DAMAGE;
+  return { total, perOperator, byKind, byMinute, first60, openerEnd: sustainedFrom, sustainedDps: end > sustainedFrom ? after / seconds : 0, fired, givenUp, rotation, presses, durationFrames: end, sustainedMoments, ...(options.contribution ? { contribution: contributionOf(ctx, st) } : {}) };
 }
 
 /**
