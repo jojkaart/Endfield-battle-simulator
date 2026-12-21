@@ -48,7 +48,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 /** The reduced search every side starts from (round 71's harness's settings). */
 export const GUIDED_AB_PRESET: GuidedOptions = { rounds: 2, candidates: 12, random: 2, screenSeeds: 4, confirmSeeds: 12, maxSeeds: 16, checkSeeds: 0, verifySeeds: 0 };
 
-const NUMBER_FIELDS = ["rounds", "candidates", "random", "screenSeeds", "confirmSeeds", "maxSeeds", "extend", "penalty", "seconds", "reaction"] as const;
+const NUMBER_FIELDS = ["rounds", "candidates", "random", "screenSeeds", "screenFirst", "confirmSeeds", "confirmFirst", "maxSeeds", "extend", "penalty", "seconds", "reaction"] as const;
 
 /** A side's JSON as search options over the preset: its numbers, its objective and its controlled variants (refusing any other field). */
 export function sideOptions(data: GameData, json: string, scenario: TimelineScenario, also: TimelineScenario): GuidedOptions {

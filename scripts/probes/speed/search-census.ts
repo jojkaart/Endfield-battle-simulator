@@ -110,9 +110,12 @@ export function pruneLines(c: SearchCensus): { lines: string[]; savedRuns: Map<s
   const savedRuns = new Map<string, number>();
   if (!c.rounds.length) return { lines, savedRuns };
   const S = (c.rounds[0] as GuidedRoundCensus).screenSeeds;
+  const C = (c.rounds[0] as GuidedRoundCensus).confirmSeeds;
   const starts = (c.rounds[0] as GuidedRoundCensus).starts;
-  const all = c.rounds.flatMap((r) => r.candidates.map((x) => ({ ...x, base: r.base })));
-  lines.push(`${c.search}: ${all.length} candidates over ${c.rounds.length} rounds, screened on ${S} seeds × ${starts} starts; ${all.filter((x) => x.extended).length} sent on to the confirm seeds, ${all.filter((x) => x.passed).length} passed, ${all.filter((x) => x.kept).length} kept`);
+  const every = c.rounds.flatMap((r) => r.candidates.map((x) => ({ ...x, base: r.base })));
+  // A candidate the staged screen dropped (guided.ts GuidedOptions.screenFirst) has fewer seeds: counted apart.
+  const all = every.filter((x) => x.obj.length >= S);
+  lines.push(`${c.search}: ${every.length} candidates over ${c.rounds.length} rounds, screened on ${S} seeds × ${starts} starts (${every.length - all.length} dropped on fewer by the staged screen); ${every.filter((x) => x.extended).length} sent on to the confirm seeds, ${every.filter((x) => x.passed).length} passed, ${every.filter((x) => x.kept).length} kept`);
   for (let k = 2; k < S; k++)
     for (const z of [1, 2]) {
       const dropped = all.filter((x) => {
@@ -122,6 +125,16 @@ export function pruneLines(c: SearchCensus): { lines: string[]; savedRuns: Map<s
       const saved = dropped.length * (S - k) * starts;
       savedRuns.set(`${k}:${z}`, saved);
       lines.push(`  after ${k} seeds, gain + ${z}·se < 0: ${dropped.length} dropped (${((100 * dropped.length) / all.length).toFixed(0)}%), ${saved} screening runs saved; of them ${dropped.filter((x) => x.extended).length} the full screen sent on, ${dropped.filter((x) => x.passed).length} passed, ${dropped.filter((x) => x.kept).length} kept`);
+    }
+  // The confirm seeds: a candidate sent on, below the bar after k seeds (z 2), and what it would have saved.
+  const sent = every.filter((x) => x.extended && x.obj.length >= C);
+  for (const k of [2 * S, Math.round((S + C) / 2)])
+    if (k > S && k < C) {
+      const out = sent.filter((x) => {
+        const g = pairedGain(x.base.slice(0, k), x.obj.slice(0, k));
+        return g.gain + 2 * g.se < 0;
+      });
+      lines.push(`  confirm seeds (${sent.length} sent on to all ${C}): after ${k}, gain + 2·se < 0: ${out.length} dropped, ${out.length * (C - k) * starts} runs saved; of them ${out.filter((x) => x.passed).length} passed, ${out.filter((x) => x.kept).length} kept`);
     }
   return { lines, savedRuns };
 }

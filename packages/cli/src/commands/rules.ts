@@ -90,6 +90,9 @@ export default command({
                                           (default 28), random ones added (default 4)
                 [--screen-seeds k] [--confirm-seeds k] [--extend n]  Seeds each edit is screened on (default 6),
                                           the best n (default 4) are played on (default 32)
+                [--screen-first k] [--confirm-first k]  Each stage's first seeds (default 3 and twice the screen
+                                          seeds): an edit below zero there by over twice its standard error isn't
+                                          played on the stage's other seeds (the stage's seeds: no early drop)
                 [--max-seeds k]           Seeds a close call (1.2 to 2 standard errors) is taken to (default 64)
                 [--also <scenario.json>]  A second start of the fight (default: the zero-energy companion,
                                           <team>-zero.scenario.json, if there is one; "none": no second start)
@@ -151,6 +154,8 @@ export default command({
     random: { type: "string" },
     "screen-seeds": { type: "string" },
     "confirm-seeds": { type: "string" },
+    "screen-first": { type: "string" },
+    "confirm-first": { type: "string" },
     extend: { type: "string" },
     "max-seeds": { type: "string" },
     also: { type: "string" },
@@ -256,6 +261,8 @@ export default command({
         ...opt("reaction", reaction),
         ...opt("screenSeeds", count(values["screen-seeds"], "screen-seeds", 2)),
         ...opt("confirmSeeds", count(values["confirm-seeds"], "confirm-seeds", 2)),
+        ...opt("screenFirst", count(values["screen-first"], "screen-first", 2)),
+        ...opt("confirmFirst", count(values["confirm-first"], "confirm-first", 2)),
         ...opt("checkSeeds", count(values["check-seeds"], "check-seeds", 0)),
         ...opt("verifySeeds", count(values["verify-seeds"], "verify-seeds", 0)),
         ...opt("maxSeeds", count(values["max-seeds"], "max-seeds", 2)),

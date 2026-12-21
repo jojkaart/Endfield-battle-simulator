@@ -86,8 +86,21 @@ export type GuidedObjective = "mean" | "first";
 export interface GuidedOptions extends PlayOptions {
   /** Seeds every candidate is screened on (default 6). */
   readonly screenSeeds?: number;
+  /**
+   * Seeds every candidate is played on first (default 3; the screen seeds or more: none apart): one whose paired gain
+   * there is below zero by more than twice its standard error (DROP_Z) isn't played on the rest of the screen seeds
+   * (round 81 C, the lead's suspicion 4: on the Si team's search three candidates in four were so, none of which the
+   * full screen sent on; docs/design/rules.md "The search's staged seeds").
+   */
+  readonly screenFirst?: number;
   /** Seeds the best screened candidates are played on before one is kept (default 32). */
   readonly confirmSeeds?: number;
+  /**
+   * Seeds the best screened candidates are played on first (default twice the screen seeds; the confirm seeds or more:
+   * none apart): one below zero there by more than twice its standard error (DROP_Z), which can't pass, isn't played
+   * on the rest of the confirm seeds (judged on those it has).
+   */
+  readonly confirmFirst?: number;
   /** Seeds a close call (over 1.2 standard errors at the confirm seeds, not 2) is taken to (default 64). */
   readonly maxSeeds?: number;
   /** Screened candidates played on the confirm seeds each round (default 4). */
@@ -137,6 +150,7 @@ export interface GuidedOptions extends PlayOptions {
 export interface GuidedRoundCensus {
   readonly round: number;
   readonly screenSeeds: number;
+  readonly confirmSeeds: number;
   readonly starts: number;
   readonly base: readonly number[];
   readonly list: RuleList;
@@ -159,6 +173,8 @@ interface Tried {
   readonly learn: Learnability;
   /** On the screening seeds (the objective). */
   readonly screen: Gain;
+  /** The seeds `screen` is over: the screen seeds, or GuidedOptions.screenFirst for a candidate dropped there. */
+  readonly screened: number;
   /** On the confirm seeds, when extended (the objective). */
   readonly judged?: EditJudgement;
   /** With the `mean` objective: each start's own paired gain on the confirm seeds (the given start first). */
@@ -190,6 +206,9 @@ export interface GuidedResult {
   readonly settings: PlaySettings;
   readonly screenSeeds: number;
   readonly confirmSeeds: number;
+  /** The staged seeds (GuidedOptions.screenFirst, confirmFirst) as played. */
+  readonly screenFirst: number;
+  readonly confirmFirst: number;
   readonly objective: GuidedObjective;
   /** The starts scored (the given one first); with the `first` objective only the given one. */
   readonly starts: readonly string[];
@@ -234,6 +253,14 @@ export interface GuidedResult {
 }
 
 const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+
+/**
+ * The staged seeds' bar (GuidedOptions.screenFirst, confirmFirst): a candidate whose paired gain is below zero by more
+ * than this many standard errors on its first seeds isn't played on the rest.
+ */
+export const DROP_Z = 2;
+/** Below the bar (DROP_Z): `g`'s gain is under zero by more than DROP_Z standard errors. */
+const dropped = (g: Gain) => g.gain + DROP_Z * g.se < 0;
 
 /** A small seeded generator (mulberry32) for the random complement. */
 function stream(seed: number): () => number {
@@ -302,6 +329,9 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   const S = o.screenSeeds ?? 6;
   const C = Math.max(S, o.confirmSeeds ?? 32);
   const M = Math.max(C, o.maxSeeds ?? 64);
+  // The staged seeds (GuidedOptions.screenFirst, confirmFirst): at least 2 (a standard error), the full stage or more: none.
+  const F = Math.min(S, Math.max(2, o.screenFirst ?? 3));
+  const CF = Math.min(C, Math.max(S + 2, o.confirmFirst ?? 2 * S));
   const penalty = o.penalty ?? RULE_SEARCH_PENALTY;
   const objective: GuidedObjective = o.also ? (o.objective ?? "mean") : "first";
   const starts = guidedStarts(scenario, o, objective);
@@ -417,28 +447,45 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     }
     if (cands.length === 0) break;
     o.progress?.(`round ${round}: ${cands.length} candidates × ${S} seeds${starts.length > 1 ? ` × ${starts.length} starts` : ""}${widen ? " (widened)" : ""} (${elapsed()})`);
-    const screen = async (cs: { text: string; kind: GuidedEditKind | "merge"; list: RuleList }[]): Promise<Tried[]> => {
-      let res: RulesResult[][][] = [];
+    /** The candidates on seeds first…first + n − 1; a candidate the team can't play left out (its run fails). */
+    const playOrDrop = async <T extends { list: RuleList }>(cs: readonly T[], n: number, first: number): Promise<{ cs: T[]; res: RulesResult[][][] }> => {
       try {
-        res = await playMany("screen", cs.map((c) => c.list), S, 1, false);
+        return { cs: [...cs], res: await playMany("screen", cs.map((c) => c.list), n, first, false) };
       } catch (e) {
         // A candidate the team can't play fails its run: each judged alone, those that fail dropped.
         if (!(e instanceof Error)) throw e;
-        const ok: typeof cs = [];
-        res = [];
+        const ok: T[] = [];
+        const res: RulesResult[][][] = [];
         for (const c of cs) {
           try {
-            res.push(await play("screen", c.list, S, 1, false));
+            res.push(await play("screen", c.list, n, first, false));
             ok.push(c);
           } catch {
             // dropped
           }
         }
-        cs = ok;
+        return { cs: ok, res };
       }
-      return cs.map((c, i) => {
-        const p = res[i] as RulesResult[][];
-        return { text: c.text, kind: c.kind, list: c.list, learn: learnability(c.list), screen: pairedGain(curDps.slice(0, S), objectiveOf(p)), runs: p };
+    };
+    // The screen in two stages (GuidedOptions.screenFirst): every candidate on the first seeds, then only those not
+    // below the bar there (DROP_Z) on the rest. A dropped one's gain is negative, so neither the merges (a gain over
+    // 0.2%) nor the confirm seeds (the best positive gains) would have taken it on its first seeds' numbers; on the
+    // full screen it could have (a false drop), which the census (scripts/probes/speed/search-census.ts) counts.
+    const screen = async (cs0: { text: string; kind: GuidedEditKind | "merge"; list: RuleList }[]): Promise<Tried[]> => {
+      const first = await playOrDrop(cs0, F, 1);
+      const gainOf = (p: Played) => pairedGain(curDps.slice(0, S), objectiveOf(p));
+      const go = first.cs.flatMap((c, i) => (F < S && !dropped(gainOf(first.res[i] as Played)) ? [{ ...c, at: i }] : []));
+      const rest = go.length ? await playOrDrop(go, S - F, F + 1) : { cs: [], res: [] };
+      const runs = first.res.map((p) => p as Played);
+      rest.cs.forEach((c, j) => {
+        runs[c.at] = (runs[c.at] as Played).map((rs, s) => [...rs, ...((rest.res[j] as RulesResult[][])[s] as RulesResult[])]);
+      });
+      // A candidate whose later seeds failed to play is left out, as the one-stage screen left it out.
+      const failed = new Set(go.filter((g) => !rest.cs.includes(g)).map((g) => g.at));
+      return first.cs.flatMap((c, i) => {
+        if (failed.has(i)) return [];
+        const p = runs[i] as Played;
+        return [{ text: c.text, kind: c.kind, list: c.list, learn: learnability(c.list), screen: gainOf(p), screened: (p[0] as readonly RulesResult[]).length, runs: p }];
       });
     };
     const triedRound: Tried[] = await screen(cands);
@@ -468,7 +515,14 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
         triedRound[idx] = { ...t, judged: judgeEdit(curDps, objectiveOf(all), S), ...(starts.length > 1 ? { perStart: perStartGains(curRuns, all) } : {}), runs: all };
       });
     };
-    if (top.length && C > S) await extendTo("confirm", top, C);
+    // The confirm seeds in two stages (GuidedOptions.confirmFirst): every one of the best to the first, then only those
+    // not below the bar there (DROP_Z): those below it can't pass, and are judged on the seeds they have.
+    if (top.length && CF < C) await extendTo("confirm", top, CF);
+    const onward = top.filter((t0) => {
+      const t = triedRound.find((x) => x.list === t0.list) as Tried;
+      return !(t.judged && t.judged.seeds >= CF && dropped(t.judged));
+    });
+    if (onward.length && C > S) await extendTo("confirm", onward.map((t0) => triedRound.find((x) => x.list === t0.list) as Tried), C);
     if (veto && top.length) {
       alsoBase ??= (await pool.run(seedJobs(veto.scenario, cur, settings, C), undefined, "veto")).map((r) => r.sustainedDps);
       const res = await pool.run(top.flatMap((t) => seedJobs(veto.scenario, t.list, settings, C)), undefined, "veto");
@@ -516,6 +570,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
           list: g.list,
           learn: learnability(g.list),
           screen: pairedGain(curDps.slice(0, S), objectiveOf(runs, S)),
+          screened: S,
           judged: judgeEdit(curDps, objectiveOf(runs), S),
           ...(starts.length > 1 ? { perStart: perStartGains(curRuns, runs) } : {}),
           runs,
@@ -532,7 +587,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
       if (kept) break;
     }
     rounds.push({ round, base: mean(curDps), tried: triedRound.map(({ runs: _r, ...t }) => t), kept: kept ? { ...kept, runs: [] } : null, alternatives: passed.filter((t) => t !== kept).map(({ runs: _r, ...t }) => t), refused });
-    o.census?.({ round, screenSeeds: S, starts: starts.length, base: curDps, list: cur, candidates: triedRound.map((t) => ({ kind: t.kind, list: t.list, obj: objectiveOf(t.runs as Played), extended: t.judged !== undefined, passed: passed.includes(t), kept: t === kept })) });
+    o.census?.({ round, screenSeeds: S, confirmSeeds: C, starts: starts.length, base: curDps, list: cur, candidates: triedRound.map((t) => ({ kind: t.kind, list: t.list, obj: objectiveOf(t.runs as Played), extended: t.judged !== undefined, passed: passed.includes(t), kept: t === kept })) });
     if (!kept) {
       split = triedRound.filter(disagrees).sort((a, b) => b.screen.gain - a.screen.gain).map((t) => ({ base: cur, t }));
       o.progress?.(`round ${round}: nothing clears the bar (${elapsed()})${split.length ? `; ${split.length} edit${split.length === 1 ? "" : "s"} split by the start next` : ""}`);
@@ -613,6 +668,8 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     settings,
     screenSeeds: S,
     confirmSeeds: C,
+    screenFirst: F,
+    confirmFirst: CF,
     objective,
     starts: starts.map((s) => s.label),
     start,
@@ -689,7 +746,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
   const perStart = r.starts.length > 1;
   const lines = [
     title,
-    `${r.code}; ${r.settings.seconds} s fights, ${r.settings.player ? playerWords(r.settings.player) : `reaction ${r.settings.reaction} s ± 50%`}; common random numbers: candidates screened on seeds 1–${r.screenSeeds}, the best few played on 1–${r.confirmSeeds} (close calls on more); kept when the paired gain is over twice its standard error (and 0.2%) and positive on seeds ${r.screenSeeds + 1}–${r.confirmSeeds} alone; ${r.runs} runs in ${r.secondsTaken.toFixed(0)} s on ${r.settings.workers} worker${r.settings.workers === 1 ? "" : "s"}.`,
+    `${r.code}; ${r.settings.seconds} s fights, ${r.settings.player ? playerWords(r.settings.player) : `reaction ${r.settings.reaction} s ± 50%`}; common random numbers: candidates screened on seeds 1–${r.screenSeeds} (one below zero by over ${DROP_Z} standard errors on the first ${r.screenFirst} isn't played on the rest: [n seeds]), the best few played on 1–${r.confirmSeeds} (close calls on more; dropped likewise after ${r.confirmFirst}); kept when the paired gain is over twice its standard error (and 0.2%) and positive on seeds ${r.screenSeeds + 1}–${r.confirmSeeds} alone; ${r.runs} runs in ${r.secondsTaken.toFixed(0)} s on ${r.settings.workers} worker${r.settings.workers === 1 ? "" : "s"}.`,
     r.objective === "mean"
       ? `Objective: the mean sustained DPS over ${r.starts.length} starts (${r.starts.join("; ")}), every list played on each, paired per seed (docs/design/rules.md "The objective across starts").`
       : r.also
@@ -710,7 +767,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
         sorted.map((t) => [
           t.text.length > 110 ? `${t.text.slice(0, 107)}...` : t.text,
           t.kind,
-          pm(t.screen),
+          `${pm(t.screen)}${t.screened < r.screenSeeds ? ` [${t.screened} seeds]` : ""}`,
           t.judged ? `${pm(t.judged)}${t.judged.seeds !== r.confirmSeeds ? ` [${t.judged.seeds} seeds]` : ""}${t.judged.pass ? (t === rd.kept || (rd.kept && t.text === rd.kept.text) ? " kept" : veto && !(t.also && t.also.gain > -t.also.se) ? " (not on the second start)" : " passed") : ""}` : "",
           t.judged ? signed(t.judged.freshGain) : "",
           ...(veto ? [t.also ? pm(t.also) : ""] : []),
