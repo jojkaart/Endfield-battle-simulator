@@ -377,7 +377,7 @@ within ±2.3% for every operator (measure's kept bias records at
    **Round 74 (agent C): her deficit is her Power Shots, through her
    combos' Signs, not her locks.** At 63499072 she is −30.3% over 22
    fights (the check's bias −0.1%). By skill and hit
-   (scripts/probes/unaided/skill-counts.ts): the check 84.80 M against
+   (now `zmdlogs unaided --by-hit --operator Typhoeus`): the check 84.80 M against
    58.11 M; her Power Shots' Nature bursts 372 against 283 and 21.7 M of
    the 26.7 M gap, her finisher's arrow 11 against 3 (2.42 M), while her
    plain shots go 31 → 71: a dropped combo converts no Signs into Hunting

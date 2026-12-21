@@ -106,5 +106,6 @@ export * from "./passesview.ts";
 export * from "./unaided.ts";
 export * from "./unaidedab.ts";
 export * from "./unaidedlocks.ts";
+export * from "./unaidedbyhit.ts";
 export * from "./unaidedstate.ts";
 export * from "./teammatesteps.ts";

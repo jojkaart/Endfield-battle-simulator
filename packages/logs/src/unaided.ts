@@ -34,6 +34,7 @@ import { logClockHolds, type LogClockHold } from "./replaysteps.ts";
 import { openerWords, stretchAt } from "./windowhistory.ts";
 import { shortSkill } from "./labels.ts";
 import { landedHits } from "@efsim/engine/core";
+import { byHitOf, PAST_END_FRAMES, type UnaidedByHit } from "./unaidedbyhit.ts";
 
 /** The gate that held a press past its logged frame (or past its operator's previous press). */
 export type UnaidedGate = "cooldown" | "lock" | "sp" | "energy" | "window" | "queue" | "control" | "other";
@@ -204,6 +205,12 @@ export interface UnaidedRun {
    * teammate casts were Yvonne's ult_attack3_2, an enhanced attack no teammate model casts, behind a count).
    */
   readonly teammateSkills?: Readonly<Record<string, Readonly<Record<string, UnaidedTeammates>>>>;
+  /**
+   * Per operator, skill and hit, the logged hits, the check's landings of them and the simulation's landings, as frames
+   * and values (unaidedbyhit.ts; round 84, the round-74-c-typhoeus-signs report point 2): `--by-hit`. Absent in a run
+   * kept before round 84.
+   */
+  readonly byHit?: UnaidedByHit;
   /** With `landings`: the simulation's landings over the log's length (a view's detail; never in a kept record). */
   readonly landings?: readonly LandedHit[];
   /** With `landings`: the simulation's status events over the log's length (TimelineState.reactions; round 69, a probe's detail). */
@@ -801,8 +808,12 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     const skills = [...new Set([...logCasts.map((m) => m.skillId), ...[...own].map((i) => (final.casts[i] as (typeof final.casts)[number]).skill)])].sort();
     if (skills.length) teammateSkills[op] = Object.fromEntries(skills.map((s) => [s, count(new Set([...own].filter((i) => final.casts[i]?.skill === s)), logCasts.filter((m) => m.skillId === s))]));
   }
+  // The landings of casts the simulation had begun by the log's end that land past it (byHit's `past`): a hit a hold
+  // pushed out of the fight, which a pairing of two runs would else call lost (the round-74-b-stagger report point 3).
+  const begun = final.casts.length;
+  const past = landedHits(advance(ctx, final, end + PAST_END_FRAMES)).filter((h) => h.frame > end && (h.cast === undefined || h.cast < begun));
   return {
-    log: short, team, ...(holds.length ? { holds: heldFrames } : {}), several: !!fx.severalTargets, durationFrames: end, presses, notPressed, teammates, ...(Object.keys(teammateSkills).length ? { teammateSkills } : {}), ...(opts.landings ? { landings: landed, reactions: final.reactions.filter((r) => r.frame <= end) } : {}),
+    log: short, team, byHit: byHitOf(data, fx, replay.replay, landed, past), ...(holds.length ? { holds: heldFrames } : {}), several: !!fx.severalTargets, durationFrames: end, presses, notPressed, teammates, ...(Object.keys(teammateSkills).length ? { teammateSkills } : {}), ...(opts.landings ? { landings: landed, reactions: final.reactions.filter((r) => r.frame <= end) } : {}),
     ...(opts.watch !== undefined ? { windows: { operator: opts.watch, openings: openings.sort((a, b) => a.frame - b.frame || a.key.localeCompare(b.key)), combos: watched.map((w) => ({ ...w, chain: openerChain(presses, w.press) })) } } : {}),
 
     ...(opts.watchTriggers?.length ? { firings: final.triggerFirings ?? [], refusals: final.triggerRefusals ?? [] } : {}),
