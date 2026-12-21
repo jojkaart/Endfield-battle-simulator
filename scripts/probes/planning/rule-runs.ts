@@ -15,7 +15,8 @@
 // final proof.
 //
 // Usage: node scripts/probes/planning/rule-runs.ts [--team <name>… | --all] [--seeds n] [--first-seed n] [--seconds s]
-//          [--stepping events|frames] [--zero] [--quiet] [--base <ref>]   (writes nothing)
+//          [--stepping events|frames] [--zero] [--quiet] [--check] [--guide] [--rules <file>] [--base <ref>]
+//          (writes nothing)
 //   --base   both sides in one run: the same lists at an at-commit copy of <ref> (this script copied there, at-commit.ts
 //            pinCopy, removed after) and here, then each list's "all" digest side by side, "same" or DIFFERS, and the
 //            CPU seconds per side; exit 1 when one differs. The tree side is the code this script runs in: queue it as
@@ -27,13 +28,18 @@
 //   --all    every examples/<name>.rules.json with its <name>.scenario.json, in name order
 //   --zero   also from zero energy (the -zero companion, where the list has one)
 //   --quiet  only each list's "all" line and the CPU total, not a line per seed
+//   --check  also engine checkRuleRun on each run: its verdicts in the digest, its time in the CPU (round 78: the
+//            example checks cost more than the play, and no digest held their verdicts)
+//   --guide  each run played with the guided search's analysis (engine guideRules): its record in the digest, its
+//            time in the CPU
+//   --rules <file>  this list in place of the team's (one --team): a list whose checks fail (a guard taken out)
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
-import { framesOf, playRules } from "@efsim/engine";
+import { checkRuleRun, framesOf, guideRules, playRules } from "@efsim/engine";
 import { readRules, readScenario } from "@efsim/cli";
 // By namespace: this script runs in a base copy too, whose at-commit.ts may predate pinCopy (a named import would fail to link).
 import * as atc from "../../at-commit.ts";
@@ -90,8 +96,12 @@ function runHere(args: readonly string[]): string {
       all: { type: "boolean", default: false },
       zero: { type: "boolean", default: false },
       quiet: { type: "boolean", default: false },
+      check: { type: "boolean", default: false },
+      guide: { type: "boolean", default: false },
+      rules: { type: "string" },
     },
   });
+  if (values.rules !== undefined && (values.all || (values.team?.length ?? 0) !== 1)) throw new Error("--rules takes one --team");
   if (values.stepping !== "events" && values.stepping !== "frames") throw new Error("--stepping events|frames");
   const stepping = values.stepping;
   const root = process.cwd();
@@ -113,22 +123,26 @@ function runHere(args: readonly string[]): string {
   for (const t of teams) {
     for (const zero of values.zero && listed(`${t}-zero`) ? [false, true] : [false]) {
       const sc = readScenario(join(root, "examples", `${t}${zero ? "-zero" : ""}.scenario.json`));
-      const list = readRules(join(root, "examples", `${t}.rules.json`), data, sc.team);
+      const list = readRules(values.rules ?? join(root, "examples", `${t}.rules.json`), data, sc.team);
       const fight = { ...sc, durationFrames: framesOf(Number(values.seconds)) };
       const all = createHash("sha256");
       let listCpu = 0;
       for (let i = 0; i < Number(values.seeds); i++) {
         const seed = Number(values["first-seed"]) + i;
         const c0 = process.cpuUsage();
-        const r = playRules(data, fight, list, { seed, stepping });
+        // --guide: the run with the guided search's analysis (guideRules: the same run, watched); --check: checkRuleRun on it.
+        const guided = values.guide ? guideRules(data, fight, list, { seed, stepping }) : undefined;
+        const r = guided?.run ?? playRules(data, fight, list, { seed, stepping });
+        const checks = values.check ? checkRuleRun(data, fight, r) : undefined;
         const c = process.cpuUsage(c0);
         listCpu += (c.user + c.system) / 1e6;
         const digest = createHash("sha256")
-          .update(JSON.stringify({ rotation: r.rotation, fired: r.fired, givenUp: r.givenUp, total: r.total, perOperator: r.perOperator, moments: r.sustainedMoments }))
+          .update(JSON.stringify({ rotation: r.rotation, fired: r.fired, givenUp: r.givenUp, total: r.total, perOperator: r.perOperator, moments: r.sustainedMoments, ...(guided ? { guide: guided.guide } : {}), ...(checks ? { checks } : {}) }))
           .digest("hex")
           .slice(0, 12);
         all.update(digest);
-        if (!values.quiet) write(`${t}${zero ? " zero" : ""} seed ${seed}: total ${r.total.toFixed(3)}, ${r.rotation.length} presses, ${digest}\n`);
+        const failed = checks ? `, checks ${checks.wrongSkill.length} wrong skill, ${checks.cutsOwnUltimate.length} cuts, ${checks.replays ? "replays" : "DOESN'T REPLAY"}` : "";
+        if (!values.quiet) write(`${t}${zero ? " zero" : ""} seed ${seed}: total ${r.total.toFixed(3)}, ${r.rotation.length} presses${failed}, ${digest}\n`);
       }
       cpu += listCpu;
       write(`${t}${zero ? " zero" : ""}: all ${all.digest("hex").slice(0, 12)}, cpu ${listCpu.toFixed(2)} s\n`);
