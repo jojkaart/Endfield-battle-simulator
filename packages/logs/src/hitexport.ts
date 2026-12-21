@@ -11,6 +11,7 @@
 
 import { basename } from "node:path";
 import { activeAt, effectiveKit, FPS, landingDamage, parseReactionEvent, readingDoesNotApply, reaches, roundDamage, type ActiveBuff, type AttrType, type GameData, type KitHit, type LandedHit, type LandingInputs, type Situation, type StatPanel, type Zones } from "@efsim/engine";
+import { WORKER_RESOURCE_LIMITS } from "@efsim/data";
 import type { LogFixture } from "./zmdlogs.ts";
 import { fightTargets, logDifferences, loggedEntries, type EngineCheck, type LogDifference, type ReadingBasis, type TotalsCrit } from "./enginecheck.ts";
 import type { LogHit } from "./zmdlogs.ts";
@@ -589,7 +590,7 @@ export async function exportHitsParallel(files: readonly string[], workers: numb
   let n = 0;
   const one = () =>
     new Promise<void>((resolveAll, reject) => {
-      const w = new Worker(new URL("./hitsworker.ts", import.meta.url));
+      const w = new Worker(new URL("./hitsworker.ts", import.meta.url), { resourceLimits: WORKER_RESOURCE_LIMITS });
       const next = () => {
         const file = queue.shift();
         if (file === undefined) {

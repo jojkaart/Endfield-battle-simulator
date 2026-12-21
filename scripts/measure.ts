@@ -297,6 +297,7 @@ import { applyFileHunks, diffSections, totalsOnly, totalsOnlyOf, treeSources, wo
 import { codeKey, codeKeyAt, MEASURED_CODE } from "./snapshots.ts";
 import { printHelp } from "./usage.ts";
 import { FPS } from "../packages/engine/src/units.ts";
+import { WORKER_RESOURCE_LIMITS } from "../packages/data/src/heap.ts";
 import { pairCasts } from "../packages/logs/src/castpairs.ts";
 import { gateRowKey, leastExplained, type GateRow } from "../packages/logs/src/gatesview.ts";
 import { landingMoveCounts, landingMoves } from "../packages/logs/src/landingmoves.ts";
@@ -429,7 +430,8 @@ export async function pool(tree: string, jobs: readonly MeasureJob[], workers: n
   const url = worker ?? new URL("./measure-worker.ts", import.meta.url);
   await Promise.all(
     Array.from({ length: Math.min(workers, queue.length) }, () => {
-      const w = new Worker(url, { workerData: { tree, assume } });
+      // Its young generation (packages/data/src/heap.ts: GC was 14–18% of a replay at the default).
+      const w = new Worker(url, { workerData: { tree, assume }, resourceLimits: WORKER_RESOURCE_LIMITS });
       let current: MeasureJob | undefined;
       return new Promise<void>((res, rej) => {
         const next = () => {
