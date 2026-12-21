@@ -412,7 +412,22 @@ round-71-rossi-combo-ultimate report point 3: Rossi's `ult_crit_damage`
 reaches only her ultimate's hits, all landed by frame 131, and her combo
 starts from 155; round 71 had left it out of `ultimateBuffs` by its
 flags). Akekuri's `squad_atk` is such a buff too, and stays a cut: her
-team's later hits read it. tests/policy-checks.test.ts runs every example list
+team's later hits read it. In that run without the press, a later press
+that needed it (the combo its hit lit, her own combo's second stage) is
+left out alone and the rest goes on; until round 84 (the
+round-80-slot-swap report point 3) any such press counted as a cut, and
+the Si team's list on the owner's gear "cut" `ult_crit_damage` in 11 of
+32 runs (13 presses, 155–260 frames after her ultimate), none of them a
+hit lost. Rossi's combo icon stays greyed out through her ultimate's
+channel in the game; the engine refuses the press there too (0–155: of
+the 290 combos within her ultimate's 311 frames none starts before 155,
+47 on that very frame). A buff the pressed skill spends by design
+(`spentByPress`) isn't cut by it either: a hit of the skill lands once a
+layer (Avywenna's Thunderlances EX), or a buff with no modifiers but an
+SP cost's that the skill needs, or that a trigger of its cast or hit
+pays for (Da Pan's Prep Ingredients, Zhuang Fangyi's free battle skill,
+Mi Fu's Trail and Mangle, Camille's Hunter Pursuit); a test lists them
+all, so a new kit's is read once. tests/policy-checks.test.ts runs every example list
 (`exampleChecks`, `EXAMPLE_CHECK_RUNS`: 2 seeds full energy, 1 from zero,
 the lists' own fight, `rulesScenario`'s 300 s and crit mode, since round
 72) and expects none of the first two, and a constructed End Stance

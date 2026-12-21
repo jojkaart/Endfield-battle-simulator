@@ -8,7 +8,7 @@ import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { checkProblems, checkRuleRun, exampleChecks, guardEdits, onlyModifiersRead, playRules, resolveRuleList, rulesScenario, ultimateBuffs } from "@efsim/engine";
+import { checkProblems, checkRuleRun, exampleChecks, guardEdits, onlyModifiersRead, playRules, resolveRuleList, rulesScenario, spentByPress, ultimateBuffs } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { exampleTeams, readRuleList } from "../packages/cli/src/rules.ts";
 
@@ -91,5 +91,47 @@ describe("rules runs: what a player of the list would do", () => {
     const ults = at("ultimate");
     expect(at("combo").some((f) => ults.some((u) => f > u && f - u < 7 * 30))).toBe(true);
     expect(checkRuleRun(data, fight, r).cutsOwnUltimate).toEqual([]);
+  });
+  // Round 84 (the round-80-slot-swap report point 3): without the press, a later press that needed it (the combo its hit
+  // lit, her combo's second stage) can't be replayed. That had counted as a hit that reads the buff: 11 of 32 runs of
+  // the team's list on the owner's gear "cut" ult_crit_damage after the ultimate's last hit. The list as it was then.
+  it("a press the run can't make without the judged one is no hit that would have read the buff: Rossi's ult_crit_damage on the owner's gear", () => {
+    const sc = readScenario(join(ROOT, "examples/variants/si-mimino-rossi-endmin-owner-gear.scenario.json"));
+    const press = (cast: "ultimate" | "combo", ...ops: string[]) => ops.map((operator) => ({ when: cast === "combo" ? { combo: operator } : { ultimate: operator }, do: { operator, cast } }));
+    const l = resolveRuleList(data, sc.team.map((b) => b.operator), {
+      opener: [{ operator: "Endministrator", cast: "ultimate" }, { operator: "Si", cast: "battle" }],
+      rules: [
+        ...press("ultimate", "Si", "Rossi", "Endministrator", "Mimino"),
+        ...press("combo", "Mimino", "Rossi", "Si", "Endministrator"),
+        { when: { sp: { atLeast: 100 } }, do: { operator: "Mimino", cast: "battle", shows: "Battle skill MOVE 1: \"Zone Marking\"" } },
+        { when: { not: { buff: { operator: "Si", buff: "artful_intent" } } }, do: { operator: "Si", cast: "battle" } },
+        { when: { sp: { atLeast: 100 } }, do: { operator: "Rossi", cast: "battle" } },
+      ],
+    });
+    const rossi = data.kits.operators.chr_0028_wulfa;
+    let shaped = 0;
+    for (let seed = 1001; seed <= 1016 && shaped < 2; seed++) {
+      const f = rulesScenario(data, sc, 150);
+      const fight = { ...f, options: { ...f.options, seed } };
+      const r = playRules(data, fight, l, { seed });
+      const frames = (kind: string) => r.rotation.filter((a) => a.operator === "chr_0028_wulfa" && rossi?.skills.find((s) => s.skillId === a.skill)?.kind === kind).map((a) => a.at as number);
+      // Her combo and its second stage inside the buff's own time after her ultimate: the shape of the false cuts.
+      if (!frames("ultimate").some((u) => frames("combo").filter((c) => c > u && c < u + 222).length >= 2)) continue;
+      shaped++;
+      expect(checkRuleRun(data, fight, r).cutsOwnUltimate).toEqual([]);
+    }
+    expect(shaped).toBe(2);
+  });
+  it("a buff the pressed skill spends by design isn't cut by it; Liino's End Stance spends nothing", () => {
+    const spent = Object.entries(data.kits.operators).flatMap(([op, kit]) =>
+      (kit?.skills ?? []).filter((u) => u.kind === "ultimate").flatMap((u) => [...ultimateBuffs(kit, u.skillId)].flatMap((b) => (kit?.skills ?? []).filter((s) => (s.kind === "battle" || s.kind === "combo") && spentByPress(kit, s.skillId, b)).map((s) => `${data.operators[op]?.name}: ${s.skillId.replace(`${op}_`, "")} ${b}`))));
+    // A new kit's line here is read against its game text: is the press the buff's use, or a cut?
+    expect([...new Set(spent)].sort()).toEqual([
+      "Avywenna: normal_skill thunderlance_ex",
+      "Camille: combo_skill_2 hunter_state",
+      "Da Pan: combo_skill prep_ingredients",
+      "Mi Fu: normalskill_2 trail_ready",
+      "Zhuang Fangyi: normal_skill_ult ult_free",
+    ]);
   });
 });
