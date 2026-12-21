@@ -4,9 +4,50 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 405 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 406 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-21: Round 79: state sharing measured, not redesigned
+
+**Goal.** The owner's speed redesign: keep TimelineState persistent but stop
+paying a full copy per change (transient steps, grouped sub-records or
+persistent maps), chosen by measurement. Round 78's three agents had named
+the state's per-step spreads (34–36 keys, triggerState's per firing) and GC
+as the wall left. Base 17c275af.
+
+**Done.** A census first, as the brief asked: scripts/probes/speed/spreads.ts
+(a loader hook counts every object spread of packages/engine/src and
+packages/logs/src per site; `--maps` the state's hidden classes; `--double
+<min keys> --repeat k` makes each such spread k more times and reads the CPU
+it adds). The 4-seed Si rules run: 1.47 M spreads, 302 k of a TimelineState,
+341 k of 26 keys or more; c77c's `zmdlogs totals`: 0.79 M, 121 k, 134 k. V8
+clones an object of 26 keys or more on its slow path (about 0.4–0.6 µs, ten
+times a 25-key one), so the state's spreads are the dear kind, but there are
+few of them: under the lock, every spread of 26 keys or more costs 2.1% of
+the rules run's CPU and 1.3% of c77c's, every spread at all at most 3.4% and
+1.9%. The state's hidden classes: 9 in the rules run, one 93% of its spreads
+(12 in c77c, 93%): its readers are near monomorphic already. The tables and
+the designs' bound are docs/design/timeline.md "State sharing (round 79)".
+
+**Decision.** No design kept: each can win at most what the copies cost, for a
+change through 142 spread sites and the logs' readers. The cheapest stand-in,
+an eager literal of every field at the five hottest state sites, benched
+within the noise (the 32-seed Si rules run CPU 58.73 → 58.07 s; c77c 18.14 →
+17.78 s over six pairs, one earlier bench's ×0.90 noise):
+docs/tried/2026-12-21-state-copy-literal.diff. No engine code changed, so
+identity, rule-runs and measure have nothing to prove; the probe, the docs
+and the tried diff are the commit.
+
+**What's left.** Both profiles are flat (no function above 6% self; GC 6.8%
+of the rules run and 7.2% of c77c with the 64 MB young generation): about
+50 µs of CPU per landing (landHit 37% of the rules run inclusive, its
+triggers and actions a third of that), earliestStart 20%, checkRuleRun 29%,
+start-up 16%. The levers are work not done, not cheaper copies.
+
+**Dead end.** Microbenchmarks of the clone cliff in one shared loop read
+polymorphic sites as the slow path at every size; a monomorphic loop per size
+shows the 25/26-key edge.
 
 ## 2026-12-21: Round 78 C: the per-landing core's caches and the young generation
 
@@ -376,47 +417,3 @@ windows: a Sign neither side shows) and the queue (test 131), recorded in docs/o
 and 5.
 
 Dead ends: a tolerance for presses 1–3 frames before a chain window (a log-only fudge, and not hers alone).
-
-## 2026-12-20: Round 74 agent A: the teammate model
-
-Goal: accuracy round 74, agent A (base 63499072): fix the known model
-error "Laevatain's teammate chain doubled after her ultimate takes
-control", then split the teammates' remaining damage deficit in the
-unaided simulation (−6.0%: 8738 steps, 27.04 M against 8497, 28.78 M)
-into step count, the steps' value and the forced run's free time.
-
-Done:
-
-- The fix: teammates.ts `controlChange` (drivers.ts applyAt's swap,
-  casting.ts's takesControl cast) drops both the left and the taken
-  operator's pending `auto` before the left one's fresh start.
-  tests/teammate-invariants.test.ts KNOWN_DOUBLED is empty. Moved: the
-  examples antal-focus 805451.705 → 688333.851 (−14.5%) and
-  gilberta-gravity-field 470714.634 → 418083.053 (−11.2%), Laevatain's
-  second chain gone; team-ab: every default team's fight the same (no
-  team has Laevatain); measure --unaided: no log's verdict moved, the 97
-  fights' mean −26.2% → −26.2% (c627, 79cc, bb80, d469 by 0.1 point).
-- The split (docs/open-problems.md "The unaided simulation of the
-  logs" point 6, round 74): the forced run is −5.8% too, so the
-  unaided run's own free time is about nothing in all. Its parts, new
-  probe scripts/probes/teammates/step-value.ts from teammate-steps.ts's
-  rows: count +1.7%, mix +3.5%, hits a step −4.3% (287 steps cut by the
-  operator's own press a median 6 frames after they start), value a hit
-  −6.8%, of which the matched hits' −4.8% is the team's cascade
-  (modifier-census.ts `--teammates`, new: the forced run's teammate
-  landings against the logged teammate hits; Staggered +0.33 M).
-- Tried and dropped: shorter start delays with a longer pause
-  (docs/tried/2026-12-20-teammate-start-short.diff): every 2–8 s free
-  stretch overfilled.
-
-Decisions: no teammate-model change for the deficit. The logs'
-teammates attack in some free stretches and not at all in others
-(about 3 in 10 after an own skill, 3 in 4 at the fight's start), each
-operator the same way across fights (Tangtang over the model's count in
-none of 9 fights, Rossi under in 5 of 8): a mechanism no data file read
-so far gives (Json/AIConfig/AIGlobalSetting.json, not fetched, holds
-only global timers), so no per-operator fit.
-
-Dead ends: the chain's pace (step to step within 1–2 frames of the
-logs'); the stretch-length shape is a deterministic model's compromise
-(no stretch under 2 s filled, 4–8 s overfilled by 19%).
