@@ -184,6 +184,18 @@ describe("runstate --where", () => {
     expect(runRecordFile("merge-tests")).toBe(join(RUNS_DIR, "merge-tests.json"));
   });
 
+  // Round 84 (the round-73-b-runs-records report point 1): the suites' spawned jobs wrote this worktree's own records.
+  it("keeps the suites' run records out of the checkout's scratch/runs/, a spawned job's too", () => {
+    const root = join(import.meta.dirname, "..");
+    const own = join(root, "scratch", "runs");
+    expect(RUNS_DIR.startsWith(root)).toBe(false);
+    const child = (env: NodeJS.ProcessEnv) => spawnSync(process.execPath, ["-e", `import("./scripts/runstate.ts").then((m) => process.stdout.write(m.RUNS_DIR))`], { cwd: root, encoding: "utf8", env }).stdout;
+    expect(child(process.env)).toBe(RUNS_DIR);
+    // Outside vitest a job's record is the worktree's.
+    const { VITEST: _vitest, EFSIM_RUNS_DIR: _dir, ...plain } = process.env;
+    expect(child(plain)).toBe(own);
+  });
+
   it("gives a branch's hold-out reach as counts only", () => {
     expect(holdoutReach("HEAD")).toMatch(/^holdout reach of HEAD since its merge base with main \([0-9a-f]{9}\): \d+ file\(s\) under fixtures\/holdout\/ changed; the hold-outs' verdict file (changed|unchanged) \(counts only\)$/);
   });
