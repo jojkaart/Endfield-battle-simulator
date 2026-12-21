@@ -31,10 +31,10 @@ const QF_SP = 2; // the cast's own SP comes with this landing
 const QF_SNAPSHOT = 4;
 const QF_END = 8; // a jump item that ends the cast
 const QF_AWAITED = 16;
-const QF_TRIGGER = 32; // a trigger's hit, not the cast's
+export const QF_TRIGGER = 32; // a trigger's hit, not the cast's
 
 // Integer scalars of the state.
-const FRAME_NOW = 0;
+export const FRAME_NOW = 0;
 const SP_FRAME = 1;
 const SP_PAUSED = 2;
 const QN = 3;
@@ -42,7 +42,7 @@ const SEQ = 4;
 const BN = 5;
 const CASTS = 6;
 const HITS = 7;
-const STAGGER_UNTIL = 8;
+export const STAGGER_UNTIL = 8;
 const FINISHER_USED = 9;
 const RNG = 10;
 const NEXT_EXPIRY = 11;
@@ -52,15 +52,15 @@ const UNSETTLED = 14;
 const RECORDING = 15;
 const SN = 16;
 const STOP_END = 17;
-const IN_ELEMENT = 18;
-const IN_STACKS = 19;
-const IN_END = 20;
-const VU_STACKS = 21;
-const VU_END = 22;
+export const IN_ELEMENT = 18;
+export const IN_STACKS = 19;
+export const IN_END = 20;
+export const VU_STACKS = 21;
+export const VU_END = 22;
 const VU_BY = 23;
 const FROZEN = 24;
 const CONSUMERS = 25;
-const CONTROLLED = 26;
+export const CONTROLLED = 26;
 const N_INTS = 32;
 // Float scalars.
 const SP_NOW = 0;
@@ -141,8 +141,20 @@ export interface StateView {
   readonly rng: number;
 }
 
+/** What generated code (codegen.ts) reaches of a core: its state's arrays and the functions it calls. */
+export interface Internals {
+  readonly arrays: Readonly<Record<string, Int32Array | Float64Array>>;
+  readonly calls: Readonly<Record<string, (...args: never[]) => unknown>>;
+}
+/** A hit's triggers as functions of its listener list, and each condition as a function, in place of the tables' walk. */
+export interface GeneratedCode {
+  readonly hears: readonly (((e: number, filter: number, origin: number, originKind: number, frame: number) => void) | null)[];
+  readonly conds: readonly (((frame: number, consumed: number) => boolean) | null)[];
+}
+export type Generate = (model: Model, inside: Internals) => GeneratedCode;
+
 /** One core over one compiled fight; `reset` starts it again on a seed, so a warm core plays any number of fights. */
-export function createCore(model: Model): Core {
+export function createCore(model: Model, generate?: Generate): Core {
   const I = (k: string): Int32Array => model.i[k] ?? fail(k);
   const F = (k: string): Float64Array => model.f[k] ?? fail(k);
   const one = (k: string): number => I(k)[0] as number;
@@ -250,6 +262,9 @@ export function createCore(model: Model): Core {
   let rRecorded = 0;
   let rRemaining = 0;
 
+  let hears: GeneratedCode["hears"] | null = null;
+  let conds: GeneratedCode["conds"] | null = null;
+
   // ------------------------------------------------------------------ conditions and values
 
   function buffLive(def: number, frame: number): boolean {
@@ -270,6 +285,7 @@ export function createCore(model: Model): Core {
     return n;
   }
   function cond(c: number): boolean {
+    if (conds !== null) return conds[c]!(rFrame, rConsumed);
     switch (code[c]!) {
       case M.C_TRUE:
         return true;
@@ -1143,6 +1159,10 @@ export function createCore(model: Model): Core {
       else if (eType[e] === M.E_BUFF_ENDED && bfWindows[eA[e]!] !== 0) for (let k = 0; k < nWindows; k++) if (wUntil[k] !== -1 && wBuff[k] === eA[e]) wUntil[k] = -1;
     }
     const list = eList[e]!;
+    if (hears !== null) {
+      const own = hears[list];
+      if (own) return own(e, filter, origin, originKind, frame);
+    }
     const from = list0[list]!;
     const to = list0[list + 1]!;
     if (from === to || (filter === F_AFTER ? (listFlags[list]! & 2) === 0 : filter !== F_ALL && (listFlags[list]! & 1) === 0)) return;
@@ -1852,8 +1872,15 @@ export function createCore(model: Model): Core {
     if (c >= 0) for (let p = 0, n = N[BN]!; p < n; p++) if (bDef[bo[p]!] === def && bApp[bo[p]!] === applied) bSnap[bo[p]!] = sums(c, frame)[c * NZ + M.Z_ATK]!;
   }
   function runItem(i: number, frame: number): void {
-    const [kind, op, cast, a, b, flag, v] = [qKind[i]!, qOp[i]!, qCast[i]!, qA[i]!, qB[i]!, qFlag[i]!, qV[i]!];
-    const [c, d] = [qC[i]!, qD[i]!];
+    const kind = qKind[i]!;
+    const op = qOp[i]!;
+    const cast = qCast[i]!;
+    const a = qA[i]!;
+    const b = qB[i]!;
+    const c = qC[i]!;
+    const d = qD[i]!;
+    const flag = qFlag[i]!;
+    const v = qV[i]!;
     drop(i);
     switch (kind) {
       case Q_HIT:
@@ -1983,14 +2010,16 @@ export function createCore(model: Model): Core {
     return best;
   }
   /** Whether an operator's combo icon is lit, and (`next`) the one the shared key fires (policy.ts comboIcon). */
+  function lit(s: number, frame: number): boolean {
+    return ready[s]! <= frame && (skNeedsWindow[s] === 0 || windowOpen(skWindow[s]!, frame));
+  }
   function comboIcon(op: number, which: "up" | "next"): boolean {
     const frame = N[FRAME_NOW]!;
-    const lit = (s: number) => ready[s]! <= frame && (skNeedsWindow[s] === 0 || windowOpen(skWindow[s]!, frame));
     let any = false;
-    for (let s = opSkills0[op]!; s < opSkills1[op]! && !any; s++) any = skKind[s] === M.K_COMBO && skFollowUpOnly[s] === 0 && lit(s);
+    for (let s = opSkills0[op]!; s < opSkills1[op]! && !any; s++) any = skKind[s] === M.K_COMBO && skFollowUpOnly[s] === 0 && lit(s, frame);
     if (!any) return false;
     const s = buttonSkill(op, M.K_COMBO);
-    if (s < 0 || !lit(s)) return false;
+    if (s < 0 || !lit(s, frame)) return false;
     return which === "up" || !behind(s, frame);
   }
   function ultimateReady(op: number): boolean {
@@ -2001,19 +2030,24 @@ export function createCore(model: Model): Core {
   const leastEnergy = new Float64Array(nOps).fill(Infinity);
   for (let s = 0; s < nSkills; s++) if (skKind[s] === M.K_ULTIMATE && skFollowUpOnly[s] === 0) leastEnergy[skOp[s]!] = Math.min(leastEnergy[skOp[s]!]!, skEnergy[s]!, opMaxEnergy[skOp[s]!]!);
   const buttonCosts = [...new Set([...skSp].filter((x, s) => skKind[s]! >= M.K_BATTLE && skKind[s]! <= M.K_ULTIMATE && x > 0))];
+  let wake = 0;
+  let wakeFrom = 0;
+  function mark(g: number): void {
+    if (g > wakeFrom && g < wake) wake = g;
+  }
+  function markLevel(level: number, sp: number): void {
+    if (sp < level && level <= spMax) mark(Math.max(wakeFrom + 1, Math.max(wakeFrom, N[SP_PAUSED]!) + Math.floor(((level - sp) * 30) / spRate) - 1));
+  }
   /** The next frame anything a cue or a gate reads may change (wake.ts nextChangeAfter). */
   function nextChange(until: number, levels: readonly number[]): number {
     const frame = N[FRAME_NOW]!;
-    let w = until;
+    wake = until;
+    wakeFrom = frame;
     for (let i = 0, n = N[QN]!; i < n; i++) {
-      if (qF[i]! < w) w = Math.max(frame + 1, qF[i]!);
-      const b = bound(i);
-      if (b > frame && b < w) w = b;
+      if (qF[i]! < wake) wake = Math.max(frame + 1, qF[i]!);
+      mark(bound(i));
     }
-    if (w === frame + 1) return w;
-    const mark = (g: number): void => {
-      if (g > frame && g < w) w = g;
-    };
+    if (wake === frame + 1) return wake;
     if (N[DUE_KNOWN] === 0) dueScan();
     mark(N[NEXT_EXPIRY]!);
     mark(N[NEXT_TICK]!);
@@ -2040,13 +2074,10 @@ export function createCore(model: Model): Core {
     mark(N[SP_PAUSED]!);
     const sp = S[SP_NOW]!;
     if (sp < spMax) {
-      const reach = (level: number): void => {
-        if (sp < level && level <= spMax) mark(Math.max(frame + 1, Math.max(frame, N[SP_PAUSED]!) + Math.floor(((level - sp) * 30) / spRate) - 1));
-      };
-      for (let i = 0; i < buttonCosts.length; i++) reach(buttonCosts[i]!);
-      for (let i = 0; i < levels.length; i++) reach(levels[i]!);
+      for (let i = 0; i < buttonCosts.length; i++) markLevel(buttonCosts[i]!, sp);
+      for (let i = 0; i < levels.length; i++) markLevel(levels[i]!, sp);
     }
-    return w;
+    return wake;
   }
 
   // ------------------------------------------------------------------ the fight's start
@@ -2115,6 +2146,12 @@ export function createCore(model: Model): Core {
       rng: N[RNG]! >>> 0,
     };
   }
+  // Last, when all it reaches exists.
+  const made: GeneratedCode | null = generate
+    ? generate(model, { arrays: { N, dfCount, rsLevel, rsEnd, phEnd, bo, bDef, bCast, bEnd }, calls: { buffLive, buffLayers, addBuff, tell, landHit, act, regs } })
+    : null;
+  hears = made?.hears ?? null;
+  conds = made?.conds ?? null;
   return {
     model, bytes, reset, advance, cast, startsNow, buttonSkill, comboIcon, ultimateReady, nextChange, view, log, castLog,
     snapshot: (into) => into.set(block),
