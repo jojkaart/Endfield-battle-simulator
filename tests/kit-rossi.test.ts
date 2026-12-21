@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { advance, apply, createContext, init, type Build, type CritMode, type GameData, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
+import { playRotation } from "./helpers/rotation.ts";
 
 const data = loadGameData();
 const R = "chr_0028_wulfa";
@@ -88,6 +89,26 @@ describe("Rossi's battle skill and talent 1", () => {
     const energy = (until: number) => run(scenario({}, "never", { startEnergy: {} }), [r("normal_skill")], cast + until).energy[G] ?? 0;
     expect(energy(34)).toBe(0);
     expect(energy(36)).toBeGreaterThan(0);
+  });
+
+  // The owner in game (2026-12-21): "Rossi's battle skill definitely doesn't do Wolven Ambrage if used on a target
+  // without vulnerability"; the data checks Vulnerable at frame 35, before her own Lift's stack (round 77).
+  it("Wolven Ambrage only on Vulnerable at frame 35, before the skill's own Lift: not from that Lift, not on a stack running out inside frames 0–35, yes on one still up", () => {
+    const wolves = (s: TimelineState, n: number) => {
+      const cast = castAt(s, "normal_skill", n);
+      const next = castAt(s, "normal_skill", n + 1);
+      return mine(s, "normal_skill").filter((h) => h.hitId.startsWith("wolf_") && h.frame >= cast && !(h.frame >= next)).length;
+    };
+    const play = (gap: number) => playRotation(data, scenario(), [r("normal_skill", 0), r("normal_skill", gap)], gap + 300, { teammates: "off" });
+    // Her first press: a clean enemy, her own Lift gives its first Vulnerable stack but no Ambrage.
+    const late = play(21 * 30);
+    expect(wolves(late, 0)).toBe(0);
+    // 21 s later that stack (from her Lift at frame 35, VULNERABLE_FRAMES 20 s: to frame 635) is still up at the press
+    // (630) but gone at its frame 35 (665), where the data reads it: no Ambrage (the cast's own judgement at 630 had it).
+    expect(late.enemy.vulnerable?.stacks).toBe(1);
+    expect(wolves(late, 1)).toBe(0);
+    // 15 s later it is still up: four projectiles.
+    expect(wolves(play(15 * 30), 1)).toBe(4);
   });
 
   it("on a Vulnerable enemy: four Heat projectiles at frame 52 (jump 37 → 215, launch 230); the first gives 10 energy, P1's 10 returned SP and Razor Clawmark", () => {

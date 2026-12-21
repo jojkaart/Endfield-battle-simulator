@@ -133,6 +133,14 @@
       "note": "chr_0028_wulfa_power_attack timeline action 17 (frames 0–65): CheckBuffStackNumAdvanced buff_chr_0028_wulfa_combo_2_qte_timerlistening > 0.5, PauseComboSkillTime, CreateBuff buff_chr_0028_wulfa_powerattack_resumecombo (autoFinishByAction); combo_usetimer's abilityEvent 30 (the finisher's cast) pauses its time and abilityEvent 203 (resumecombo's end) resumes it. Interim: the window is extended by the whole 65 frames (2.1667 s) at the cast; a finisher cut short before frame 65 gives a few frames too many. The listener lives 6 s like the timer, so the check is the same as seq2_ready."
     },
     {
+      "id": "follow_attack_check",
+      "on": { "event": "cast", "skills": ["chr_0028_wulfa_normal_skill"] },
+      "by": "self",
+      "delay": 35,
+      "do": [{ "kind": "judgeJump", "skill": "chr_0028_wulfa_normal_skill", "at": 37 }],
+      "note": "normal_skill frame 35: CheckBuffStackNumAdvanced tag 1075718177 (Vulnerable) ≥ 1 sets FollowAttackTrigger, which the JumpToAction 37 → 215 (the Wolven Ambrage) reads; the same frame's DamageAction and AirborneAction (the Lift, its own Vulnerable stack) come after it in the clip. The cast's judgement at frame 0 (the kit jump) stays its forecast; this one, before frame 35's landings (a delayed action runs before its frame's hits), decides: a stack that runs out in the 35 frames gives none, one a teammate adds in them gives it, her own Lift never (the game's text: \"If the target already has Vulnerability stack(s)\"; the owner in game, 2026-12-21: no Wolven Ambrage on a target without Vulnerable; round 77)."
+    },
+    {
       "id": "ult_crit",
       "on": { "event": "cast", "skills": ["chr_0028_wulfa_ultimate_skill"] },
       "by": "self",
@@ -273,7 +281,7 @@
           "scale": ["atk_scale_1"],
           "frames": [35],
           "applies": [{ "kind": "physicalStatus", "status": "lift" }],
-          "note": "Frame 35: CheckBuffStackNumAdvanced tag 1075718177 (Vulnerable) ≥ 1 sets FollowAttackTrigger before this landing's AirborneAction (Lift, forceAirborne false), so the follow-up depends on Vulnerable from before the skill; its two IfElse sides land the same. ObtainUspInNormalSkill at 35 (teamEnergy)."
+          "note": "Frame 35: CheckBuffStackNumAdvanced tag 1075718177 (Vulnerable) ≥ 1 sets FollowAttackTrigger before this landing's AirborneAction (Lift, forceAirborne false), so the follow-up depends on Vulnerable from before the skill; its two IfElse sides land the same. The kit's jump reads Vulnerable at the cast (casting.ts castJumps: the forecast) and again at frame 35 before this landing (trigger follow_attack_check), so this Lift's own stack never gives the Ambrage: the game's text (\"If the target already has Vulnerability stack(s)\") and the owner in game (2026-12-21: no Wolven Ambrage on a target without Vulnerable) agree; the logs too (round 77: every logged Ambrage, 33 in 16 fights, matched with no replay-only or log-only projectile, and the casts on an enemy without Vulnerable, six of 0c14's eight, without one). ObtainUspInNormalSkill at 35 (teamEnergy)."
         },
         {
           "id": "wolf_1",
@@ -286,7 +294,7 @@
           "events": ["chr_0028_wulfa_normal_skill_projhit5"],
           "buffs": [{ "buff": "razor_clawmark", "beforeDamage": true, "if": { "talentAtLeast": [0, 1] } }],
           "dataOverride": { "sp": "The compiler reports no SP grant at this landing: P1's ObtainCostAction atb_return (returned SP, the first projectile to land, behind the wolf_timer gate) is in the projhit files behind an IfElse it doesn't reach; the kit's potentialAtLeast 1 is the description's (see the hit's note)." },
-          "note": "Frame 37 JumpToAction → 215 when FollowAttackTrigger is set (jumps: judged at the cast, the data at frame 35: a Vulnerable stack added or expiring in those 35 frames flips it); frame 230 four LaunchProjectiles (projhit2–5), each atk_scale_3 × 0.25 Heat (damageType 2, mask 4352), poise_2 × 0.25. The first one to land (gate: buff_chr_0028_wulfa_normal_wolf_timer = 1, then finished) gives Rossi usp_2 and P1's atb_return (atbGainMethod 1: returned SP) and, with talent 1 (talent_1_x > 0.5), creates Razor Clawmark before its DamageAction. Landing order projhit5, projhit3, projhit4, projhit2 (wolf_1–4): the data has no flight times (the projectiles' definitions aren't in it), the logs show the order: {3, 5} at one logged ms and {2, 4} at the next where they split (2fd9, 3f78, 4e5e, d572), and within a ms the Wolven Blood layers each reads rise in that order wherever the values can read them (2fd9 43.68 / 44.34, 3f78 17.18, 4a64 18.78 / 61.13, 4e5e 13.31, 8f32 11.02, 9a80 10.84 s; scripts/probes/same-ms/wolves.ts)."
+          "note": "Frame 37 JumpToAction → 215 when FollowAttackTrigger is set (jumps: judged at the cast as a forecast, then at frame 35 as the data does, trigger follow_attack_check: a Vulnerable stack added or expiring in those 35 frames flips it); frame 230 four LaunchProjectiles (projhit2–5), each atk_scale_3 × 0.25 Heat (damageType 2, mask 4352), poise_2 × 0.25. The first one to land (gate: buff_chr_0028_wulfa_normal_wolf_timer = 1, then finished) gives Rossi usp_2 and P1's atb_return (atbGainMethod 1: returned SP) and, with talent 1 (talent_1_x > 0.5), creates Razor Clawmark before its DamageAction. Landing order projhit5, projhit3, projhit4, projhit2 (wolf_1–4): the data has no flight times (the projectiles' definitions aren't in it), the logs show the order: {3, 5} at one logged ms and {2, 4} at the next where they split (2fd9, 3f78, 4e5e, d572), and within a ms the Wolven Blood layers each reads rise in that order wherever the values can read them (2fd9 43.68 / 44.34, 3f78 17.18, 4a64 18.78 / 61.13, 4e5e 13.31, 8f32 11.02, 9a80 10.84 s; scripts/probes/same-ms/wolves.ts)."
         },
         { "id": "wolf_2", "label": "Wolven Ambrage", "scale": ["atk_scale_3"], "frames": [230], "launch": 230, "events": ["chr_0028_wulfa_normal_skill_projhit3"] },
         { "id": "wolf_3", "label": "Wolven Ambrage", "scale": ["atk_scale_3"], "frames": [230], "launch": 230, "events": ["chr_0028_wulfa_normal_skill_projhit4"] },
