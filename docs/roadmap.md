@@ -61,8 +61,11 @@ only where it hides such a mechanism.
   (rules.md "Speed, round 57"), the simulation's landings, triggers and
   modifiers since round 65 (×1.15–1.27, rules.md "Speed, round 65"),
   the hits list since round 66 (a persistent append-only list: rules
-  ×1.10–1.20, rules.md "Speed, round 66"); what is left: the
-  triggerState spread, GC.
+  ×1.10–1.20, rules.md "Speed, round 66"); round 79 measured the state's
+  copies at about 2% of a rule run and 1% of a log replay
+  (timeline.md "State sharing (round 79)": no redesign kept); what is
+  left is work not done: the checks' counterfactual runs, the driver's
+  gates, the replay's passes, start-up.
 - **Friction rounds** ([friction/](friction/README.md)): rounds up to 73
   done (round 73, 2026-12-20, three agents and a fresh paperwork agent,
   12 points, all done; summary
@@ -367,9 +370,9 @@ only where it hides such a mechanism.
   combo after MOVE 2, and Argent Flow's kit (10 of 20 screened 1.7.2
   exports had her).
 - **The owner's team's logs** (2026-11-28): Estella 6 fights, Akekuri 5 (four
-  imports; a stage variant's rank, Akekuri's combo SP on its landings); next
-  in-game test 112 (her flares at full SP), the towers 21–24 fights after a
-  data pin.
+  imports; a stage variant's rank, Akekuri's combo SP on its landings); test
+  112 answered (2026-12-21: her flares count at full SP); next the towers
+  21–24 fights after a data pin.
 - **Game versions** (2026-12-01): each log replays with its own game
   version's data (1.6 and 1.7 kept, simulations on 1.7; data/README.md
   "Game versions"); 2026-12-01 the 1.7 refresh: 25 logs (17 development,

@@ -4,9 +4,133 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 405 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 409 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-21: Round 81 B: compiled kits measured, not built
+
+**Goal.** Speed round 81, the lead's suspicion 3: the kits are interpreted
+(each trigger, condition and value walks the kit's data every time it runs), so
+a compile step where kits load could cut the work per hit. Measure first; stop
+under about 10%.
+
+**Done.** scripts/probes/speed/kit-walk.ts: a loader hook wraps the
+interpreter's functions (expr.ts test, evaluate; decide, skillValue,
+evalContext; eventMatches, causeMatches, triggersOn; the kit facts derived
+again per call: allActions, valueKeys, kitSkill, timingOf, hasComboTrigger)
+and counts their calls per landing, or makes every outermost call k more
+times and reads the CPU it adds. About 60 calls a landing, mostly leaves and
+lookups; 2.51 M outermost calls cost 0.25 s of the 4-seed Si rules run (about
+9.5 s: at most 2.6%, 5.1 µs a landing) and 1.12 M cost 0.22 s of `zmdlogs
+totals c77c` (17 s: 1.3%), the leaf reads a compiled kit still does
+included. The profile agrees. The rule cues were compiled in round 78 and
+earliestStart's conditions are 0.02 s. Numbers: docs/design/timeline.md
+"Compiled kits (round 81)".
+
+**Decision.** No compile step: its whole bound is under the round's 3% bar
+for a change on its target, so the bit-exactness question never came up. The
+re-derived kit facts (hasComboTrigger's scan with an evalContext per trigger,
+33.7 k calls in the run; kitSkill's `find`, 9.5 a landing; earliestStart's and
+startsBy's `ends` scan) are the cheapest leftovers, inside that bound.
+
+## 2026-12-21: Round 81 A: buffs per hit measured, under the bar
+
+Goal: the speed brief's suspicions 1 and 2 (every landing scans every buff;
+the modifier totals are recomputed per hit though they change only with the
+buffs), measured first, built only above a 10% bound.
+
+Done: scripts/probes/speed/buff-scans.ts, a loader hook (round 79's spreads.ts
+pattern) that counts per damage computation the buffs listed, active and
+reaching, and that changed the damage, and how often the totals' inputs repeat
+the last computation's; `--bound` makes the scans and totals ten more times and
+reads the added CPU. Base 17c275af, under the lock: the Si team's 4-seed rules
+run 23.4 buffs listed, 11.9 reaching, 4.8 changing the damage, 44.5% of the
+totals repeats, the four parts whole 0.55 s of 11.23 s (4.9%, 11.6 µs a
+landing of 236 µs); c77c 71.4 listed, 49.4 reaching, 5.0 changing, 14% repeats,
+0.43 s of 17.08 s (2.5%). The numbers in docs/design/damage.md "Buffs per hit
+(round 81)".
+
+Decision: the suspicions hold as counts but not as CPU: removing the avoidable
+half saves at most 2–3% of a rule run, 1–1.5% of a log replay; nothing built
+(the brief's stop rule). The owner's later relaxation (small floating-point
+drift allowed) doesn't change it: the bound is on the work, not on its order.
+
+## 2026-12-21: Round 80: who takes the Endministrator's slot in the Si team
+
+**Goal.** The owner: "there's other operators Endmin can be swapped with who will give significant boosts for both
+Rossi and Si." Which of the owner's operators in the Endministrator's slot of the owner-gear Si, Mimino, Rossi team
+gives the most damage.
+
+**Done.** 26 candidates (every kit the owner has), each on its example build (4★ and 5★ at P5, 6★ at P0, Gilberta
+P2, the owner's 2026-12-21 roster), placeholder gear (the build's own; the logs' most common loadout for the five
+builds without gear or with T3), a starting list (the example's with the candidate's ultimate when ready, combo when
+lit, battle skill from 200 SP) and one guided search each, the same budget for all and for the current list (4 rounds
+of 14 edits, 4 screen and 16 confirm seeds, both starts). The final lists against the current team on seeds from 1001,
+the top five on 48 from 2001 and under the casual player, the top three's contribution reports. Write-up:
+docs/teams/si-mimino-rossi-endmin.md "Who could take the Endministrator's slot (round 80)"; the top three's
+scenarios and lists in examples/variants/si-mimino-rossi-{akekuri,perlica,arcane}.*; the pairing probe
+scripts/probes/teams/slot-swap.ts.
+
+**Result.** Akekuri +12.01% ± 0.82 (32 seeds), +11.77% ± 0.80 (48 from 2001), casual +10.44% ± 0.94: her SP (combo on
+Stagger, ultimate flares: +17% of the team's income) buys Rossi five more battle skills (seed 1: 30 against 25), and Thermite Cutter's
+team ATK per skill SP is 5.6% of the team's damage. Perlica, Arcane and Pogranichnik +2–3% (a tie), Da Pan ties the
+Endministrator, the other 21 lose 2–35%. Each of the top three raises both Rossi's and Si's own damage.
+
+**Decisions.** Akekuri's list guards her combo outside her ultimate by hand: the search's list pressed it inside her
+ultimate (+13.63%), which the example checks refuse (squad_atk, zone_hold cut). Laevatain was also played without her
+ultimate (it keeps her controlled to the end: no swap back in the rule driver). Alesh's search's final list failed the
+example checks, so his input list stayed.
+
+**Gaps, named for the lead.** `efsim rules` has no `--player` (the casual numbers came through the probe, which
+builds the rules jobs itself) and pairs lists only on one scenario (another team's list can't be compared: the
+probe). On the owner-gear scenario the example checks flag Rossi's combo and battle skill as cutting ult_crit_damage
+in about a third of runs at seeds 1001+, the current list included (11 of 32). The checks flag Da Pan's combo
+spending Prep Ingredients and Avywenna's battle skill pulling back her Thunderlance EX, both by design. The
+simulated enemy attacks no one, so the combos of Ember, Snowshine, Catcher and Purrchena never light. Every list's
+robustness line has the bot (no delay) 25–35% below the 0.3 s player (not followed).
+
+## 2026-12-21: Round 79: state sharing measured, not redesigned
+
+**Goal.** The owner's speed redesign: keep TimelineState persistent but stop
+paying a full copy per change (transient steps, grouped sub-records or
+persistent maps), chosen by measurement. Round 78's three agents had named
+the state's per-step spreads (34–36 keys, triggerState's per firing) and GC
+as the wall left. Base 17c275af.
+
+**Done.** A census first, as the brief asked: scripts/probes/speed/spreads.ts
+(a loader hook counts every object spread of packages/engine/src and
+packages/logs/src per site; `--maps` the state's hidden classes; `--double
+<min keys> --repeat k` makes each such spread k more times and reads the CPU
+it adds). The 4-seed Si rules run: 1.47 M spreads, 302 k of a TimelineState,
+341 k of 26 keys or more; c77c's `zmdlogs totals`: 0.79 M, 121 k, 134 k. A
+spread of a 34-key object takes 0.2–0.7 µs in a microbenchmark, several
+times a 10-key one, so the state's spreads are the dear kind, but there are
+few of them: under the lock, every spread of 26 keys or more costs 2.1% of
+the rules run's CPU and 1.3% of c77c's, every spread at all at most 3.4% and
+1.9%. The state's hidden classes: 9 in the rules run, one 93% of its spreads
+(12 in c77c, 93%): its readers are near monomorphic already. The tables and
+the designs' bound are docs/design/timeline.md "State sharing (round 79)".
+
+**Decision.** No design kept: each can win at most what the copies cost, for a
+change through 142 spread sites and the logs' readers. The cheapest stand-in,
+an eager literal of every field at the five hottest state sites, benched
+within the noise (the 32-seed Si rules run CPU 58.73 → 58.07 s; c77c 18.14 →
+17.78 s over six pairs, one earlier bench's ×0.90 noise):
+docs/tried/2026-12-21-state-copy-literal.diff. No engine code changed, so
+identity, rule-runs and measure have nothing to prove; the probe, the docs
+and the tried diff are the commit.
+
+**What's left.** Both profiles are flat (no function above 6% self; GC 6.8%
+of the rules run and 7.2% of c77c with the 64 MB young generation): about
+50 µs of CPU per landing (landHit 37% of the rules run inclusive, its
+triggers and actions a third of that), earliestStart 20%, checkRuleRun 29%,
+start-up 16%. The levers are work not done, not cheaper copies.
+
+**Dead end.** Microbenchmarks of V8's object clone by size were unstable
+(the same size 0.03–0.5 µs by what the site had seen before; one run showed
+an edge between 25 and 26 keys, the next didn't): the in-place doubling is
+the number to read, not a microbenchmark.
 
 ## 2026-12-21: Round 78 C: the per-landing core's caches and the young generation
 
@@ -295,128 +419,3 @@ the Endministrator 8.0 → 9.8%; the Typhoeus team Typhoeus 73.6 →
 are in no hit's modifiers: a counterfactual (each operator's grants to
 the others removed, on the same seeds), designed in rules.md "Not
 credited", not built.
-
-## 2026-12-20: Round 74 agent B: the unaided simulation's Stagger shortfall
-
-**Goal.** Why the unaided simulation's Stagger falls short: Hard 11's three fights (c6d8 −81.8%, 8bca −80.1%, c627
-−85.1%) never left the boss's ×0.1 break phase, and "Staggered" was the census's largest key (+12.20 M; the simulation
-never Staggered in 12 of its 74 fights where the log did). How much is the cascade of dropped and held presses, how
-much a Stagger rule?
-
-**What was done.**
-- A probe, scripts/probes/stagger/unaided-poise.ts: per fight, the kit Stagger the check's replay and the unaided
-  run land up to the log's first break, by class, and the log's bar drops no kit Stagger explains. Over the 12 fights
-  the simulation never broke: bars 5780, the check's kit 3685, the simulation's 3275: 410 of the 2505 short is the
-  cascade, 2095 unlisted drops, 1800 of them Hard 11's (four drops of exactly 150 a fight inside the phase).
-- Rule 1, an interrupted weakness deals Stagger: a boss skill's SetWeaknessAction creates, when interrupted, a buff
-  whose DamageAction deals `poise_value` (Hard 11 100, ×1.5 in the phase; Rodin 20; Si boss 15, 20; babyents 10).
-  EnemyData.weaknessPoise (stageRules.ts loadWeaknessPoise), an enemy action `interrupt` (resources.ts
-  interruptPoise), placed by the unaided run at the log's bar drops it explains (stage.ts loggedInterrupts).
-- Rule 2, Hard 11's calm state: State_Normal_hdg010's PoiseDamageTakenScalar formulaItem 4 × 0.2 outside the phase
-  (EnemyBreakPhase.calmPoiseTaken), which the logs' Stagger before the phase shows; only where the scenario plays
-  the phase, so the log check's replay is untouched.
-
-**Results** (`npm run measure -- --base 63499072 --unaided`): no log's verdict moved; the unaided 97 fights' mean
-−26.2 → −25.6% (|·| 26.5 → 25.7%): c6d8 −81.8 → −32.7%, 8bca −80.1 → −39.4%, c627 unchanged (74 Stagger short: its
-cascade), d774 +9.0 → +1.8%, 1a77 −22.2 → −16.2%; worse 7e19 −19.3 → −35.5% (a break hold now pushes Chen Qianyu's
-final ultimate hit past the log's end: the Rodin's phase-move refill the simulation lacks) and 8056 −35.1 → −42.6%
-(offset undone: the base broke the Si boss inside her revival's burst, where the log didn't).
-
-**Decisions.** The interrupts are the log's (frame, count), not the AI's: when a boss is interrupted is the player's
-and the AI's, which no data gives; a simulation without the actions deals none. The calm factor is gated on a played
-phase, as the enrage is (stagerules.ts enrageCast), so the check's replay keeps ×1.
-
-**Still open.** Si's combo slashes' Stagger (about 30 a combo in the bars, none in the kit; agent D's kit), Tower 15's
-Hammer Bear drops of 24–31, the interrupt's exact frame, the Rodin's refill. docs/open-problems.md, the unaided
-section's point 1.
-
-## 2026-12-20: Round 74 agent D: Si and Rossi in the unaided simulation
-
-Goal: split the unaided simulation's error on the owner's new team's operators (Si 46 fights −22.7%, Rossi 16
-−29.0%, Mimino 3 −4.7% at 63499072) into the simulation's own timing upstream and a kit or window rule of theirs.
-
-Found (docs/open-problems.md "The unaided simulation of the logs" item 7, and the Mimino section's last bullet): no
-kit change. Si's combo loses count (35 of 162 dropped) and value (−13.5% a combo); her windows open on teammates'
-consumed Cryst or Heat, and every shut window has a teammate's event as its check opener, the same event later in the
-simulation (15 of 36) or absent there (21). Her Artful Intent burst is a record of the team's damage, so it follows
-the team's deficit. Rossi's 24 ultimates are all on time; their loss is value (her combo_crit after dropped sequences,
-the Stagger). The icon queue is the largest single part: under `combo-queue=free` the 54 fights' mean −23.3% →
-−16.6% (Si +6.8 points, Rossi +10.0); of the three's 17 queue drops, 4 are an icon opened inside its cooldown in the
-check too (test 128), 4 Rossi's sequence 2 (test 136), the rest icons only the simulation lit. Ruled out: their crit
-rates (z −0.90, +0.79), Si's combo count (the final hit's scale 6.456 against 6.425).
-
-One placement lead left open: Si's Initial Stroke event matched to her next battle skill (6a02, c779, f4d7), so the
-check forces a Final Stroke the unaided run drops (no Inksoul). Not fixed: castassembly.ts is shared, the check's
-own error small, the unaided gain three presses. Two probes kept: scripts/probes/unaided/late-openers.ts and
-scripts/probes/placement/cast-event-lags.ts.
-
-## 2026-12-20: Round 74 agent C: Typhoeus's unaided deficit, Signs not locks
-
-Goal: decide which of Typhoeus's cast-lock holds in the unaided simulation are roots and of which kind, and how much
-of her −30.3% (22 fights at 63499072, the check's bias −0.1%) follows from them against her dropped combos and her
-hover's end; fix a lock or chain rule with a mechanism.
-
-Done (diagnosis, no rule change):
-
-- `zmdlogs unaided --locks`: 526 holds (232 s), 200 roots of 46 s of their own; the largest kinds the placement's pick
-  inside her floating shots' shared key (85, 14 s), a chain step 1–3 frames before its window (74, 5 s) and the same
-  step again (9, 12 s; the dash of in-game test 133). `--chain-pairs` over every operator's kept pairs: the early side
-  is no window off by a constant (Arcane, Perlica, Chen show it too).
-- Bounds, the unaided view only (both kept in docs/tried/): no cast lock of hers −30.3 → −30.8% (fights swing both
-  ways); her combo window forced at each logged combo −30.3 → −24.5%; combo-queue `free` −30.3 → −25.0% (test 131).
-- By skill and hit (scripts/probes/unaided/skill-counts.ts, new): the check 84.80 M against 58.11 M, her Power Shots'
-  Nature bursts 372 against 283 and 21.7 M of the gap: a dropped combo converts no Signs into Hunting Arrows, her
-  next hovers shoot plain shots. The matched hits' −11.4% a hit is point 1's Stagger and buff cascade.
-- Her idle hover's end (57 frames after a shot) fits the logs: every logged floating gap over 42 frames has a
-  teammate's ultimate or combo between; the ended-hover refusals are 1–2-frame ties with drift behind them.
-
-Decisions: no lock or chain rule: nothing in the data or the logs' gaps gives one, and the no-lock bound shows the
-holds don't make her deficit. Her deficit is the combo windows (8 of 18 dropped combos at the check's own forced
-windows: a Sign neither side shows) and the queue (test 131), recorded in docs/open-problems.md's unaided points 2
-and 5.
-
-Dead ends: a tolerance for presses 1–3 frames before a chain window (a log-only fudge, and not hers alone).
-
-## 2026-12-20: Round 74 agent A: the teammate model
-
-Goal: accuracy round 74, agent A (base 63499072): fix the known model
-error "Laevatain's teammate chain doubled after her ultimate takes
-control", then split the teammates' remaining damage deficit in the
-unaided simulation (−6.0%: 8738 steps, 27.04 M against 8497, 28.78 M)
-into step count, the steps' value and the forced run's free time.
-
-Done:
-
-- The fix: teammates.ts `controlChange` (drivers.ts applyAt's swap,
-  casting.ts's takesControl cast) drops both the left and the taken
-  operator's pending `auto` before the left one's fresh start.
-  tests/teammate-invariants.test.ts KNOWN_DOUBLED is empty. Moved: the
-  examples antal-focus 805451.705 → 688333.851 (−14.5%) and
-  gilberta-gravity-field 470714.634 → 418083.053 (−11.2%), Laevatain's
-  second chain gone; team-ab: every default team's fight the same (no
-  team has Laevatain); measure --unaided: no log's verdict moved, the 97
-  fights' mean −26.2% → −26.2% (c627, 79cc, bb80, d469 by 0.1 point).
-- The split (docs/open-problems.md "The unaided simulation of the
-  logs" point 6, round 74): the forced run is −5.8% too, so the
-  unaided run's own free time is about nothing in all. Its parts, new
-  probe scripts/probes/teammates/step-value.ts from teammate-steps.ts's
-  rows: count +1.7%, mix +3.5%, hits a step −4.3% (287 steps cut by the
-  operator's own press a median 6 frames after they start), value a hit
-  −6.8%, of which the matched hits' −4.8% is the team's cascade
-  (modifier-census.ts `--teammates`, new: the forced run's teammate
-  landings against the logged teammate hits; Staggered +0.33 M).
-- Tried and dropped: shorter start delays with a longer pause
-  (docs/tried/2026-12-20-teammate-start-short.diff): every 2–8 s free
-  stretch overfilled.
-
-Decisions: no teammate-model change for the deficit. The logs'
-teammates attack in some free stretches and not at all in others
-(about 3 in 10 after an own skill, 3 in 4 at the fight's start), each
-operator the same way across fights (Tangtang over the model's count in
-none of 9 fights, Rossi under in 5 of 8): a mechanism no data file read
-so far gives (Json/AIConfig/AIGlobalSetting.json, not fetched, holds
-only global timers), so no per-operator fit.
-
-Dead ends: the chain's pace (step to step within 1–2 frames of the
-logs'); the stretch-length shape is a deterministic model's compromise
-(no stretch under 2 s filled, 4–8 s overfilled by 19%).

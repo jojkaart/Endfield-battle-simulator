@@ -1,0 +1,19 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Si, Mimino, Rossi and Arcane (round 80, docs/teams/si-mimino-rossi-endmin.md \"Who could take the Endministrator's slot (round 80)\"). A priority list: at every moment the first rule whose condition holds and whose skill can start now; otherwise the controlled operator's basic attacks. The example list with Arcane in the Endministrator's rules (ultimate when ready, combo when lit, battle skill from 200 SP before Rossi's; opener Si's battle skill); efsim rules --guided (4 rounds, 14 edits, 2 random, 4 screen and 16 confirm seeds, both starts, Si controlled) kept no edit. Against the Endministrator (the owner-gear team, its example list), the objective across both starts: +2.39% ± 1.18 (32 seeds from 1001), +2.08% ± 0.80 (48 from 2001), casual player +5.67% ± 0.73 (48 from 2001).",
+  "opener": [{"operator":"Si","cast":"battle"}],
+  "rules": [
+    {"when":{"ultimate":"Si"},"do":{"operator":"Si","cast":"ultimate"}},
+    {"when":{"ultimate":"Rossi"},"do":{"operator":"Rossi","cast":"ultimate"}},
+    {"when":{"ultimate":"Arcane"},"do":{"operator":"Arcane","cast":"ultimate"}},
+    {"when":{"ultimate":"Mimino"},"do":{"operator":"Mimino","cast":"ultimate"}},
+    {"when":{"combo":"Mimino"},"do":{"operator":"Mimino","cast":"combo"}},
+    {"when":{"combo":"Rossi"},"do":{"operator":"Rossi","cast":"combo"}},
+    {"when":{"combo":"Si"},"do":{"operator":"Si","cast":"combo"}},
+    {"when":{"combo":"Arcane"},"do":{"operator":"Arcane","cast":"combo"}},
+    {"when":{"sp":{"atLeast":100}},"do":{"operator":"Mimino","cast":"battle","shows":"Battle skill MOVE 1: \"Zone Marking\""}},
+    {"when":{"not":{"buff":{"operator":"Si","buff":"artful_intent"}}},"do":{"operator":"Si","cast":"battle"}},
+    {"when":{"sp":{"atLeast":200}},"do":{"operator":"Arcane","cast":"battle"}},
+    {"when":{"sp":{"atLeast":100}},"do":{"operator":"Rossi","cast":"battle"}}
+  ]
+}

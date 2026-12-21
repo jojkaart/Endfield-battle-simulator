@@ -846,8 +846,9 @@ and stays one battle), then `--percentile` from the distribution.
 ZMDLogs lists every battle with an operator in its profile (Estella 45, Akekuri 75, most before game 1.6); four
 imported (8f32 Estella on Valiant, 1a77 and 8056 Akekuri with Si P0, f574 Akekuri on Hard 33's slugs). Estella 5 → 6
 fights, Akekuri 2 → 5; no fight yet with Estella and Akekuri together on 1.6 tables, nor Estella on JET (one on Tower
-24, waits on a data pin with towers 21–24: the "Patch update routine" below). Next: in-game test 112 (Akekuri's
-flares at full SP: 8056's first ultimate, open-problems "Akekuri: her SP grants"); a Razorhorn log for Estella's
+24, waits on a data pin with towers 21–24: the "Patch update routine" below). In-game test 112 answered (2026-12-21:
+Akekuri's flares count at full SP; 8056's first ultimate's missing grants are open, open-problems "Akekuri: her SP
+grants"). Next: a Razorhorn log for Estella's
 Lift half; the profiles again after the next data pin (towers 21 and 24 have 1.6+ Estella and Akekuri fights).
 
 **Game 1.7 and Kay** (2026-12-01, docs/journal/2026-12-01-03-kay-s-pickups-none-again-the-owner-the-logs-show-no-detour-a.md):
