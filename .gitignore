@@ -5,5 +5,8 @@ node_modules/
 # Scratch scripts (scratch/README.md): yours for the session, never committed, ignored by lint and typecheck.
 scratch/*
 !scratch/README.md
+# tests/lint-changed.test.ts's throwaway folders at the root (the typecheck reaches them there); ignored so a
+# `git add -A` another test runs meanwhile (at-commit.ts snapshotCommit) never stats one being removed.
+/scratch-lint-changed-*/
 # Python's byte-code caches (a probe importing analyze.py writes one beside it; round 11).
 __pycache__/
