@@ -133,11 +133,11 @@ export default subcommand({
                                           followed back in the simulation, press by press (--json: a record each,
                                           UnaidedWindowCombo)
                 [--windows <op>[,<op>…]|all --summary [--list]]  Over the fights (kept runs serve: --kept-from,
-                                          seconds): per operator the combos its shut window held or dropped where an
-                                          event opened the check's, by what opened the simulation's own: the same
-                                          event later (median s), another first, only an earlier one, or none within
-                                          10 s and whose events the check's were (UnaidedPress.simOpener; --list:
-                                          each press; --json: each press as a record)
+                                          seconds): per operator the combos held or dropped shut where an event
+                                          opened the check's window, late openers counted: the same event later
+                                          (median s), a different one first, only an earlier one, or none within
+                                          10 s and whose events the check's were (UnaidedPress.simOpener; --list
+                                          each; --json: a record each)
                 [--holds <h>[,<h>…]]    The log's clock holds the simulation applies: none; pauses (the default:
                                           the fixture's whole-game pauses, every clock held); hidden (the pauses and
                                           the log check's hidden holds on the world's clock, engine assumption
