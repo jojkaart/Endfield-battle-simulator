@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-21: Round 81 B: compiled kits measured, not built](2026-12-21-08-round-81-b-compiled-kits-measured-not-built.md)
 - [2026-12-21: Round 81 A: buffs per hit measured, under the bar](2026-12-21-07-round-81-a-buffs-per-hit-measured-under-the-bar.md)
 - [2026-12-21: Round 80: who takes the Endministrator's slot in the Si team](2026-12-21-06-round-80-who-takes-the-endministrator-s-slot-in-the-si-team.md)
 - [2026-12-21: Round 79: state sharing measured, not redesigned](2026-12-21-05-round-79-state-sharing-measured-not-redesigned.md)
