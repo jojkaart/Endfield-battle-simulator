@@ -4,9 +4,62 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 408 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 411 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-21: Round 81 C: work not done (the rule searches' staged screen)
+
+**Goal.** The owner wants the simulator much faster; round 81 goes after
+work the engine needn't do. Agent C's part, the lead's suspicion 4:
+whole fights played more than once (the example checks' counterfactual
+re-plays, and every search candidate played in full on every seed), on
+`efsim rules --guided` and `gear-loop` with the Si team.
+
+**Done.**
+- A census first: scripts/probes/speed/search-census.ts runs the
+  searches with every batch of runs reported (rulespool.ts
+  `observeBatches`: kind, runs, checked runs, CPU over every thread) and
+  each round's candidates per seed (GuidedOptions.census). The screen was
+  57.5% of the Si example's guided search (28.6% of one that keeps an
+  edit, 16% of gear-loop's CPU); after 3 of its 6 seeds 27 of 36, 25 of
+  45 and 10 of 34 candidates were below zero by over two standard errors,
+  none of which the full screen sent on. checkRuleRun costs 0.89 of a
+  plain run but is played only for the kept list's checks (passed
+  candidates 3.8%, the verify runs, the example checks). A candidate's
+  run is the current list's up to a median 4.6% of the fight (mean 23.6%):
+  a fork from the current list's run would save at most a quarter of a
+  candidate's run, not built. docs/design/rules.md "The search's staged
+  seeds (round 81)" has the tables.
+- guided.ts screens every candidate on 3 seeds first (`--screen-first`)
+  and plays only those not below the bar (DROP_Z 2) on the other three;
+  a survivor's numbers are the one-stage screen's. gear-loop reuses a
+  search on a gear and list it has searched (deterministic), and plays
+  the start once when the loop changed nothing.
+- guided-ab.ts takes `--rules <team>=<file>`: every example list is at its
+  optimum, so a search change kept nothing on them.
+
+**Proof and numbers.** guided-ab, the stage off against on (screen 6,
+confirm 24, max 32 seeds): the five example lists and four lists one rule
+worse, the same final list on all nine, runs 7,032 → 5,910. Bench (one
+exclusive ticket, at 17c275af and the tree): `rules --guided` on the Si
+example CPU 295.6 → 225.5 s (×0.76, wall 93.9 → 75.8 s), from the list
+without Rossi's combo rule 719.3 → 623.8 s (×0.87); `gear-loop --rounds
+2` 1,728.6 → 1,801.1 s (one run each: noise; about 3% of its runs saved).
+No engine change: µs per landing, the plain `efsim rules` runs and the
+log replay are the base's.
+
+**Dropped.** The confirm seeds staged the same way after twice the screen
+seeds: no candidate sent on was below the bar there (0 of 13),
+docs/tried/2026-12-21-guided-confirm-first.diff.
+
+**Left.** gear-loop's CPU is its gear ascent (46–54%: gearrules.ts, not
+this round's file; its marginal values and loadouts, few of them below
+the bar) and its final comparisons (the runner-ups are within twice
+their standard error by construction). A fork of the current list's run
+at a candidate's first differing press is the one bit-exact saving left
+in the guided search (about a fifth of its CPU), at the price of the rule
+driver's state kept at every decision.
 
 ## 2026-12-21: Round 82: the enemy's attacks in simulations
 
@@ -65,6 +118,54 @@ search pressed her combo 0 times. Adding the attacks in playRules instead
 broke the run checks (policydiag.ts checkRuleRun replays the job's own
 scenario: "its combo trigger hasn't happened"); seedJobs puts them in the
 job's scenario, which both read.
+
+## 2026-12-21: Round 81 B: compiled kits measured, not built
+
+**Goal.** Speed round 81, the lead's suspicion 3: the kits are interpreted
+(each trigger, condition and value walks the kit's data every time it runs), so
+a compile step where kits load could cut the work per hit. Measure first; stop
+under about 10%.
+
+**Done.** scripts/probes/speed/kit-walk.ts: a loader hook wraps the
+interpreter's functions (expr.ts test, evaluate; decide, skillValue,
+evalContext; eventMatches, causeMatches, triggersOn; the kit facts derived
+again per call: allActions, valueKeys, kitSkill, timingOf, hasComboTrigger)
+and counts their calls per landing, or makes every outermost call k more
+times and reads the CPU it adds. About 60 calls a landing, mostly leaves and
+lookups; 2.51 M outermost calls cost 0.25 s of the 4-seed Si rules run (about
+9.5 s: at most 2.6%, 5.1 µs a landing) and 1.12 M cost 0.22 s of `zmdlogs
+totals c77c` (17 s: 1.3%), the leaf reads a compiled kit still does
+included. The profile agrees. The rule cues were compiled in round 78 and
+earliestStart's conditions are 0.02 s. Numbers: docs/design/timeline.md
+"Compiled kits (round 81)".
+
+**Decision.** No compile step: its whole bound is under the round's 3% bar
+for a change on its target, so the bit-exactness question never came up. The
+re-derived kit facts (hasComboTrigger's scan with an evalContext per trigger,
+33.7 k calls in the run; kitSkill's `find`, 9.5 a landing; earliestStart's and
+startsBy's `ends` scan) are the cheapest leftovers, inside that bound.
+
+## 2026-12-21: Round 81 A: buffs per hit measured, under the bar
+
+Goal: the speed brief's suspicions 1 and 2 (every landing scans every buff;
+the modifier totals are recomputed per hit though they change only with the
+buffs), measured first, built only above a 10% bound.
+
+Done: scripts/probes/speed/buff-scans.ts, a loader hook (round 79's spreads.ts
+pattern) that counts per damage computation the buffs listed, active and
+reaching, and that changed the damage, and how often the totals' inputs repeat
+the last computation's; `--bound` makes the scans and totals ten more times and
+reads the added CPU. Base 17c275af, under the lock: the Si team's 4-seed rules
+run 23.4 buffs listed, 11.9 reaching, 4.8 changing the damage, 44.5% of the
+totals repeats, the four parts whole 0.55 s of 11.23 s (4.9%, 11.6 µs a
+landing of 236 µs); c77c 71.4 listed, 49.4 reaching, 5.0 changing, 14% repeats,
+0.43 s of 17.08 s (2.5%). The numbers in docs/design/damage.md "Buffs per hit
+(round 81)".
+
+Decision: the suspicions hold as counts but not as CPU: removing the avoidable
+half saves at most 2–3% of a rule run, 1–1.5% of a log replay; nothing built
+(the brief's stop rule). The owner's later relaxation (small floating-point
+drift allowed) doesn't change it: the bound is on the work, not on its order.
 
 ## 2026-12-21: Round 80: who takes the Endministrator's slot in the Si team
 
@@ -332,134 +433,3 @@ stays; docs/teams/si-mimino-rossi-endmin.md has the tables.
 decision off the cast: castJumps' forecast feeds the cast's plans,
 windows and the search's paths, which a later decision would have broken.
 The replay guard keeps log-pinned landings from reading as "before".
-
-## 2026-12-20: Round 76: the SP share in the contribution report
-
-**Goal.** The owner dropped round 75's next step, a counterfactual per
-operator with its SP and energy grants to the others removed, as too
-heavy, and asked for a cheaper estimate: each operator's skills' share
-of the team's SP income, the passive and the controlled operator's
-basic-attack SP credited to the whole team (the controlled operator is
-a player's choice), its effect size shown; Mimino's 50 SP back on her
-100-SP MOVE 1 is a discount on her own skill, not SP for the team.
-
-**Done.** Engine contribution.ts `spIncomeOf` splits the SP the team
-got (TimelineState.spGained, the casts' costs and the SP balance) into
-the common pool (the regeneration the balance leaves, attack inputs, a
-stage's grants), refunds (a `cast` trigger `by: self` whose every heard
-skill costs SP, or an SP-costing skill's own hit SP: netted against the
-cost) and each operator's skill SP by source. `spShareCredits` gives
-each skill-SP operator its share of the income of the SP-funded damage
-(the SP-costing skills' own landings) and takes the same total from the
-credits on those landings in proportion (ContributionReport.spCredits,
-signed, summing to 0). planning/policy.ts `controlledAttackSp`: each
-operator controlled with nothing but basic attacks, its attacks' SP a
-second. The CLI's `--contribution` prints split, SP share and credited
-columns, the SP income lines and the controlled-operator effect
-(RulesRecord.contribution.sp). The owner's gear is
-examples/variants/si-mimino-rossi-endmin-owner-gear.scenario.json (its
-unconfirmed readings in its description); a test holds it to the
-example but for the gear. Docs: docs/design/rules.md "The SP share"
-(the rule and a worked example), "Not credited", the roadmap, both team
-pages, the README.
-
-**Numbers** (32 seeds from 1001, 300 s). The Si team: income 13.06 SP/s
-on the owner's gear, all of it the pool (regeneration 7.38, Si's attacks
-5.68); Mimino's refunds 2.40 netted; nothing moves (the split stands:
-Rossi 39.7%, Si 38.3%, Mimino 12.2%, the Endministrator 9.8%). The
-controlled operator: the Endministrator 7.80, Rossi 7.35, Si 7.07,
-Mimino 5.87 SP/s (−9.2% of the income against Si). The Typhoeus, Kay
-team: income 14.71, the pool 79.2%, Kay's combo and ultimate 16.7%,
-Liino's combo 4.2%; only 4.6% of the damage is SP-funded, so Kay +0.38
-points, Liino −0.10, Arcane −0.19, Typhoeus −0.10.
-
-**Decisions.** The pool's share stays where the split put it, and the
-skill SP's share is taken from every credit on an SP-funded landing in
-proportion (the hitter's base and its teammates' buffs alike: they all
-needed the SP to happen), not from the hitter's credit alone. A trigger
-on anyone's casts (Liino's Starry Boost) is income even on her own cast:
-it is her combo's. Energy left out (not asked for).
-
-**Open.** The SP-funded damage is the battle skills' own landings: what
-they buy beyond that (Kay's bursts, inflictions, the ultimate energy of
-a natural SP spend) isn't followed, so on the Typhoeus team the skill SP
-moves under a point.
-
-## 2026-12-20: Round 75: the contribution report
-
-**Goal.** The owner, reading `efsim rules --by-kind` for the Si team
-(Rossi 53% of the damage): "how much is this operator contributing to
-the total damage?", their buffs and debuffs on others' hits credited,
-and the "triggered" row filed under the skill that made those hits.
-
-**Done.** Engine timeline/contribution.ts `contributionOf(ctx, state)`
-splits every landing of a run among the operators who made it (the
-hitter's base; each kit buff's and debuff's owner; a status's makers,
-one share per stack; Stagger's dealers since the last break, by the
-Stagger each dealt), per source; the credits sum to landedTotal, each
-hitter's to its own landings' (tests/contribution.test.ts, on three
-example teams and synthetic kits: one buff on a hit gets exactly what
-the hit loses without it, and twice the value twice the credit).
-`hitSource` files a hit no cast made under its trigger's skill kind,
-talent, weapon or gear set, or its status; `--by-kind` reads it. `efsim
-rules --contribution` (RulesRecord.contribution) prints both tables over
-the seeds. The run keeps its records under TimelineScenario.attribution
-(the landings' inputs, LandedHit.status, TimelineState.poiseDealt),
-which nothing decides by: the total and byKind equal the plain run's.
-The rules of credit: docs/design/rules.md "The contribution report".
-
-**Decisions.** Across zones the damage above the base is split by each
-zone's log share (the logarithmic mean Divisia split: exact, order-free,
-a Shapley split of independent factors), within a zone by value (crit:
-a two-way Shapley split of rate and crit DMG first; ATK by the ATK each
-modifier adds). A status's base goes to its stacks' makers and the hit
-that set it off, not to the trigger's stats alone: whether a burst or
-reaction happens, and its level, is the stacks'. Fixed DMG (Si's
-recorded burst) is its recorder's whole; passing the recorded hits'
-credit on is a refinement left.
-
-**Results** (32 seeds from 1001, own → credited): the Si team on the
-owner's gear Rossi 53.2 → 39.7%, Si 35.3 → 38.3%, Mimino 3.5 → 12.2%,
-the Endministrator 8.0 → 9.8%; the Typhoeus team Typhoeus 73.6 →
-36.2%, Liino 5.1 → 24.9%, Arcane 5.0 → 20.1%, Kay 16.4 → 18.8%
-(docs/teams/si-mimino-rossi-endmin.md, typhoeus-arcane-liino-kay.md
-"Who contributes what").
-
-**Left.** The SP and energy a teammate gives, Link and combo windows
-are in no hit's modifiers: a counterfactual (each operator's grants to
-the others removed, on the same seeds), designed in rules.md "Not
-credited", not built.
-
-## 2026-12-20: Round 74 agent B: the unaided simulation's Stagger shortfall
-
-**Goal.** Why the unaided simulation's Stagger falls short: Hard 11's three fights (c6d8 −81.8%, 8bca −80.1%, c627
-−85.1%) never left the boss's ×0.1 break phase, and "Staggered" was the census's largest key (+12.20 M; the simulation
-never Staggered in 12 of its 74 fights where the log did). How much is the cascade of dropped and held presses, how
-much a Stagger rule?
-
-**What was done.**
-- A probe, scripts/probes/stagger/unaided-poise.ts: per fight, the kit Stagger the check's replay and the unaided
-  run land up to the log's first break, by class, and the log's bar drops no kit Stagger explains. Over the 12 fights
-  the simulation never broke: bars 5780, the check's kit 3685, the simulation's 3275: 410 of the 2505 short is the
-  cascade, 2095 unlisted drops, 1800 of them Hard 11's (four drops of exactly 150 a fight inside the phase).
-- Rule 1, an interrupted weakness deals Stagger: a boss skill's SetWeaknessAction creates, when interrupted, a buff
-  whose DamageAction deals `poise_value` (Hard 11 100, ×1.5 in the phase; Rodin 20; Si boss 15, 20; babyents 10).
-  EnemyData.weaknessPoise (stageRules.ts loadWeaknessPoise), an enemy action `interrupt` (resources.ts
-  interruptPoise), placed by the unaided run at the log's bar drops it explains (stage.ts loggedInterrupts).
-- Rule 2, Hard 11's calm state: State_Normal_hdg010's PoiseDamageTakenScalar formulaItem 4 × 0.2 outside the phase
-  (EnemyBreakPhase.calmPoiseTaken), which the logs' Stagger before the phase shows; only where the scenario plays
-  the phase, so the log check's replay is untouched.
-
-**Results** (`npm run measure -- --base 63499072 --unaided`): no log's verdict moved; the unaided 97 fights' mean
-−26.2 → −25.6% (|·| 26.5 → 25.7%): c6d8 −81.8 → −32.7%, 8bca −80.1 → −39.4%, c627 unchanged (74 Stagger short: its
-cascade), d774 +9.0 → +1.8%, 1a77 −22.2 → −16.2%; worse 7e19 −19.3 → −35.5% (a break hold now pushes Chen Qianyu's
-final ultimate hit past the log's end: the Rodin's phase-move refill the simulation lacks) and 8056 −35.1 → −42.6%
-(offset undone: the base broke the Si boss inside her revival's burst, where the log didn't).
-
-**Decisions.** The interrupts are the log's (frame, count), not the AI's: when a boss is interrupted is the player's
-and the AI's, which no data gives; a simulation without the actions deals none. The calm factor is gated on a played
-phase, as the enrage is (stagerules.ts enrageCast), so the check's replay keeps ×1.
-
-**Still open.** Si's combo slashes' Stagger (about 30 a combo in the bars, none in the kit; agent D's kit), Tower 15's
-Hammer Bear drops of 24–31, the interrupt's exact frame, the Rodin's refill. docs/open-problems.md, the unaided
-section's point 1.

@@ -684,6 +684,67 @@ of CPU per landing. c77c (10.6 s): the engine's advance 24%, replayrecord.ts
 The levers left are work not done (fewer landings evaluated per decision, the
 checks' counterfactual runs, the replay's passes), not cheaper copies.
 
+## Compiled kits (round 81)
+
+Round 81's lead suspected the kits' interpretation: every trigger, condition
+and value walks the kit's JSON again each time it runs (a Predicate's or
+ValueExpr's kind found by a chain of `in` checks, a trigger's `on` matched
+field by field, skill values and kit facts looked up by id), so a compile step
+where kits load could cut the work per hit. Measured first, it doesn't pay: no
+compile step was built.
+
+**The census** (`node scripts/probes/speed/kit-walk.ts -- <efsim args>`: a
+loader hook wraps each interpreter function of packages/engine/src and counts
+its calls; base 17c275af). The Si team's `rules`, 4 seeds and their checks,
+`--workers 1`: 47,660 landings (landing.ts landHit calls), and per landing
+15.4 eventMatches, 9.5 kitSkill (a `find` over the kit's skills), 9.4
+triggersOn (a map lookup), 6.3 timingOf, 4.2 test and 2.6 evaluate nodes
+(by outermost call: one decide, a node or two below it), 3.3 evalContext, 2.9
+skillValue, 2.3 causeMatches, 1.6 allActions, 0.7 hasComboTrigger (a scan of
+the kit's triggers with an evalContext and a test each, a fact of the build);
+about 60 calls a landing in all. The nodes are leaves for the most part
+(`evaluate` of a skill value's key 81 k, `buffActive` 49 k,
+`enemyInfliction` 44 k, `not` 29 k, a number 23 k, `buffLayers` 20 k, `all`
+18 k). `zmdlogs totals c77c`: 18,135 landings, the same 60 calls a landing
+(eventMatches 23, triggersOn 11, allActions 7.6, kitSkill 5.2), 5.3 nodes.
+The rule driver's cues were compiled to closures in round 78
+(planning/policy.ts compileCue); the conditions in earliestStart (a skill's
+`available`, through situation.ts decideAt) are 0.02 s of the profile below.
+
+**The bound.** `kit-walk.ts --repeat 10` makes every outermost call of those
+functions ten more times after its own (they are pure; a lazy context's field
+read again is cheaper, so a repeat costs at most the first) and reads the CPU
+it adds, under the lock, alternating with the plain run:
+
+| run | plain CPU (wrapped) | outermost calls | their cost | per landing |
+|---|---|---|---|---|
+| Si `rules`, 4 seeds, `--workers 1` (3 runs a side) | 12.7 s | 2.51 M | 0.25 s | 5.1 µs |
+| `zmdlogs totals c77c` (2 runs a side) | 17.1 s | 1.12 M | 0.22 s | 12 µs |
+
+The wrappers themselves slow the plain run (about 9.5 s unwrapped for the
+rules run), so against the real run the interpreter is at most 2.6% of the
+rules run and 1.3% of c77c's, its leaf reads (a buff's layers, the enemy's
+statuses: work a compiled kit still does) included; the plain runs' spread
+(11.7 to 13.7 s) puts the rules run's bound at ±0.1 s. The profile agrees
+(scripts/profile.ts, the same rules run, 9.02 s sampled): test 0.12 s
+inclusive, evaluate 0.06 s, evalContext 0.15 s, eventMatches 0.05 s,
+skillValue 0.05 s, timingOf 0.05 s, talentLevel and talentSource 0.04 s,
+allActions, valueKeys and triggersOn 0.03 s each, kitSkill 0.02 s. In
+actions.ts runTriggers (0.41 s self) the trigger lookup and `on` match lines
+are 61 of its 229 ticks and the cooldown key's string and lookup 23; its
+largest line is the triggerState copy of a firing (56 ticks: round 79's state
+copies, about 2% of a run in all).
+
+**What that leaves.** A compiled kit (closures for each Predicate and
+ValueExpr, an event match per trigger, skill values resolved per build,
+hasComboTrigger and the `ends` scans of earliestStart and startsBy kept per
+context) would save part of those 2.6%: the match still compares, the leaves
+still read the state, a closure call still costs a call. Under the round's 3%
+bar for a change on its target, so none was built. A landing's cost is
+elsewhere: its situation and modifiers (round 81 A), its counterfactual and
+search re-plays (round 81 C), GC (15% of the profile) and the state's
+persistence (round 79).
+
 ## Order within a frame
 
 What's due at one frame runs in this order (`schedule.ts` `IN_FRAME`);

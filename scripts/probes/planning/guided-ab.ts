@@ -24,7 +24,7 @@
 // scratch/guided-ab/base.json`: that run's final lists join the comparison as rows "base:<side>".
 //
 // Usage: node scripts/probes/planning/guided-ab.ts --a <json> [--b <json>] [--teams <team,…>] [--compare-seeds n]
-//          [--workers n] [--out <file>] [--with <file>…] [--label <name>]
+//          [--workers n] [--out <file>] [--with <file>…] [--label <name>] [--rules <team>=<file>…]
 //   --a, --b          the two sides' options (JSON; `{}` is the preset alone); without --b only side A is searched
 //   --teams           examples/ teams by name (default every example team with a rules list)
 //   --compare-seeds   the comparison's seeds from 3001 (default 24)
@@ -32,6 +32,8 @@
 //   --out             this run's final lists as JSON ({label, teams: {team: {A, B}}}) for a later run's --with
 //   --with            (repeatable) an earlier run's --out: its final lists as more rows of each team's comparison
 //   --label           this run's name in --out (default "tree")
+//   --rules           (repeatable) <team>=<rules.json>: that team's searches start from this list, not its example
+//                     (round 81: every example list was at its optimum, so a search change kept nothing on them)
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,7 +50,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 /** The reduced search every side starts from (round 71's harness's settings). */
 export const GUIDED_AB_PRESET: GuidedOptions = { rounds: 2, candidates: 12, random: 2, screenSeeds: 4, confirmSeeds: 12, maxSeeds: 16, checkSeeds: 0, verifySeeds: 0 };
 
-const NUMBER_FIELDS = ["rounds", "candidates", "random", "screenSeeds", "confirmSeeds", "maxSeeds", "extend", "penalty", "seconds", "reaction"] as const;
+const NUMBER_FIELDS = ["rounds", "candidates", "random", "screenSeeds", "screenFirst", "confirmSeeds", "maxSeeds", "extend", "penalty", "seconds", "reaction"] as const;
 
 /** A side's JSON as search options over the preset: its numbers, its objective and its controlled variants (refusing any other field). */
 export function sideOptions(data: GameData, json: string, scenario: TimelineScenario, also: TimelineScenario): GuidedOptions {
@@ -93,8 +95,14 @@ async function main(argv: readonly string[]): Promise<number> {
       out: { type: "string" },
       with: { type: "string", multiple: true },
       label: { type: "string", default: "tree" },
+      rules: { type: "string", multiple: true },
     },
   });
+  const startLists = new Map((values.rules ?? []).map((x) => {
+    const at = x.indexOf("=");
+    if (at <= 0) throw new Error(`guided-ab: --rules is <team>=<rules.json>, not ${x}`);
+    return [x.slice(0, at), x.slice(at + 1)] as const;
+  }));
   if (!values.a) throw new Error("guided-ab: --a <json> is required (`{}`: the preset alone)");
   const data = loadGameData();
   const teams = values.teams ? values.teams.split(",") : exampleTeams();
@@ -107,7 +115,7 @@ async function main(argv: readonly string[]): Promise<number> {
   for (const team of teams) {
     const scenario = readScenario(join(ROOT, "examples", `${team}.scenario.json`));
     const zero = readScenario(join(ROOT, "examples", `${team}-zero.scenario.json`));
-    const input = readRuleList(join(ROOT, "examples", `${team}.rules.json`));
+    const input = readRuleList(startLists.get(team) ?? join(ROOT, "examples", `${team}.rules.json`));
     const also = { scenario: zero as Omit<TimelineScenario, "rotation">, label: "from zero" };
     process.stdout.write(`\n${team}:\n`);
     const finals: { file: string; list: RuleList }[] = [{ file: "input", list: input }];

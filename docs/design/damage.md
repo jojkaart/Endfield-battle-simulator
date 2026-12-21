@@ -134,3 +134,49 @@ The two parts are kept apart (`packages/engine/src/planning/distribution.ts`):
 replaces `fightMoments`' K battles by one deterministic battle with
 crit-triggered buffs at their expected state (probability up, expected
 stacks), so the search stays one battle.
+
+## Buffs per hit (round 81)
+
+Two suspicions of round 81's speed brief, measured before anything was built:
+every landing checks every buff in the state's list though most can't reach it,
+and its modifier totals are worked out again though they change only when a
+buff starts, ends or changes. `node scripts/probes/speed/buff-scans.ts --
+<efsim args>` counts both (a loader hook on buffs.ts buffModifiers' scan,
+damage.ts computeDamage's hitModifiers, situation.ts damageOptions and
+buffPartsOf's miss, landing.ts landHit); `--bound <parts> --repeat 10 --runs 3`
+makes those parts ten more times at their site and reads the CPU they add
+(base 17c275af).
+
+**The census** (per damage computation, computeDamage):
+
+| run | landings | buffs listed | active, reaching the hitter | changed the damage | modifiers judged → reached | reaching list as the last one's | whole input as the last one's |
+|---|---|---|---|---|---|---|---|
+| Si team `rules`, 4 seeds, its checks (`--workers 1`) | 47.7 k | 23.4 | 11.9 | 4.8 | 19.0 → 13.2 | 44.5% | 59.2% |
+| `zmdlogs totals c77c` | 18.1 k (40.2 k computations) | 71.4 | 49.4 | 5.0 | 35.6 → 19.7 | 14.3% | 14.9% |
+
+("as the last one's": the same modifier objects as the last computation at the
+same panel and hit context, so its zone totals were worked out again with
+nothing they read changed.) No modifier in either run has a `when`. So the
+suspicions hold as counts: about half (Si) to two thirds (c77c) of the buffs a
+landing scans can't reach it, about 5 change its damage, and in the rules run
+half the totals are repeats.
+
+**What it costs.** Under the lock, every one of those parts (buffModifiersOf on
+a miss, hitModifiers with scaleZones and zoneTotals on every computation,
+buffPartsOf on a miss, damageOptions whole) made ten more times:
+
+| run | plain CPU | all four parts | per landing |
+|---|---|---|---|
+| Si `rules`, 4 seeds, `--workers 1` | 11.23 s (236 µs a landing, start-up and checks included) | 0.55 s (4.9%) | 11.6 µs |
+| `zmdlogs totals c77c` | 17.08 s (942 µs a landing: the check's own work most of it) | 0.43 s (2.5%) | 24 µs |
+
+That is the whole cost of the scans and totals, not only their avoidable part:
+an index by operator and a cache of the totals by what they read would save at
+most about half of it, 2–3% of a rule run and 1–1.5% of a log replay. The
+profile agrees (Si rules, 10.7 s sampled, not under the lock): landingDamage
+5.7% inclusive, damageOptions 2.9%, buffPartsOf 1.8%, hitModifiers 0.9%,
+zoneTotals 0.2%. Under the brief's 10% bar, so nothing was built. A landing's
+cost is elsewhere: its triggers (runTriggers and runActions, about a third of
+landHit), the situations and evaluation contexts they build, earliestStart's
+gates and the example checks' re-plays (round 79's table in
+[timeline.md](timeline.md)).

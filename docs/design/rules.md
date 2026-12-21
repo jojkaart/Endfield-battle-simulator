@@ -1097,6 +1097,89 @@ window's own trigger for a multiplier loses 7–57% on every team; holding
 Liino's ultimate for Typhoeus's hover, the obvious move for the biggest
 miss of all, gains nothing).
 
+#### The search's staged seeds (round 81)
+
+Round 81's speed work, agent C: the lead's suspicion 4, whole fights
+played more than once (the example checks' counterfactual re-plays, and
+every search candidate played in full on every seed).
+`scripts/probes/speed/search-census.ts` reports every batch of runs a
+search plays (rulespool.ts `observeBatches`: what it is for, its runs,
+those with checkRuleRun, its CPU over every thread) and each round's
+candidates per seed (GuidedOptions.census). The census, on the Si team
+(`examples/si-mimino-rossi-endmin*`, 3 workers; `--guided` with the tight
+player, gear-loop with its casual one), each kind's share of the CPU:
+
+| Search | Runs | CPU | Shares |
+|---|---|---|---|
+| `--guided`, the example list (2 rounds, nothing kept) | 652 | 353 s | screen 57.5%, confirm 21.9%, start 20.5% (the pool's warm-up in it) |
+| `--guided`, the list without Rossi's combo rule (3 rounds, one edit kept) | 1,470 | 662 s | screen 28.6%, verify 17.6% (192 runs with the checks), confirm 13.9%, start 9.9%, close calls 8.6%, guides 6.6%, check 6.1%, checks of passed candidates 3.8%, guards 3.7%, example checks 1.3% |
+| gear-loop, one round | 2,304 | 1,074 s | gear ascent 45.8%, final comparisons 22.9%, screen 16.2%, close calls 8.5%, start 3.6%, confirm 2.9% |
+| gear-loop, two rounds | 4,086 | 1,780 s | gear ascent 54.3%, screen 16.2%, final comparisons 11.7%, close calls 10.2%, start 4.2%, confirm 3.4% |
+
+- **Candidates a few seeds rule out.** After 3 of the 6 screen seeds, a
+  candidate below zero by more than twice its standard error: 27 of 36
+  (the example list's search), 25 of 45 (the list without Rossi's
+  combo), 10 of 34 (gear-loop's first search); not one of them did the
+  full screen send on to the confirm seeds. Their other screen seeds are
+  162 of 432 screen runs (21.5% of that search's CPU), 150 of 528 (8%),
+  60 of 408 (2.4% of the loop): over the round's 10% bar on the search.
+  After 2 seeds the drops are about as many (25, 24, 17), the bar
+  noisier.
+- **The checks** (checkRuleRun: 0.89 of a plain run, in-process on 4
+  seeds) are played only for the candidates that passed (3.8%), the
+  verify runs and the example checks: the kept list's own checks, kept
+  whole.
+- **A fork's bound.** A candidate's run is the current list's until its
+  first press that differs: of 72 candidate runs (the example list's
+  search, a seed on each start), the median 4.6% of the fight, the mean
+  23.6% (11 the same to the end). Forking the current list's run there
+  would save at most about a quarter of a candidate's run, at the price of
+  the rule driver's state kept at every decision: not built.
+
+What changed (guided.ts): every candidate is screened on its first 3
+seeds (`GuidedOptions.screenFirst`, `--screen-first k`; the screen seeds:
+one stage), and only those not below zero by more than `DROP_Z` (2)
+standard errors there are played on the other screen seeds. A dropped
+candidate's gain is negative, so neither a merge (a gain over 0.2%) nor
+the confirm seeds (the best positive gains) would take it on its first
+seeds' numbers; the full screen could have (a false drop: for a
+candidate with no true gain the bar's chance is about 9% at 3 seeds, t
+with 2 degrees of freedom; less for one worth keeping). The report marks
+a gain on fewer seeds `[3 seeds]`; a survivor's gain is the one-stage
+screen's (the same seeds: tests/rules-cli.test.ts "the guided search's
+staged seeds"). The confirm seeds staged the same way after twice the
+screen seeds saved nothing (0 of 13 candidates sent on were below the
+bar there: docs/tried/2026-12-21-guided-confirm-first.diff). gear-loop
+reuses a search on a gear and list it has searched before
+(`guidedSearch` is deterministic; a loop whose first round's list isn't
+confirmed and whose second ascent keeps the gear searched the same
+setup twice) and plays the start once when the loop changed nothing.
+
+Proof: `scripts/probes/planning/guided-ab.ts` on one tree, the stage off
+(`screenFirst` 6) against on, screen 6, confirm 24, max 32 seeds: the
+five example lists (each at its optimum: neither side kept anything) and
+four lists each one rule worse (`--rules`: Estella's Akekuri combo
+without its guard, Ink Melt's Si battle skill without `shows`, Si's
+without Rossi's combo rule, Kay's Typhoeus ultimate without its hover
+cue; each side kept the same edit): the same final list on all nine,
+runs 7,032 → 5,910 (−16%).
+
+Speed (`npm run bench -- -n 1 --lock` at 17c275af and the tree, one
+exclusive ticket, 3 workers): `rules --guided` on the Si example wall
+93.9 → 75.8 s, CPU 295.6 → 225.5 s (×0.76); from the list without
+Rossi's combo rule wall 219.6 → 195.6 s, CPU 719.3 → 623.8 s (×0.87);
+`gear-loop --rounds 2` wall 566.7 → 596.4 s, CPU 1,728.6 → 1,801.1 s
+(×1.04, one run each: the noise; its searches' screen is 16% of it and a
+third of that is saved, about 3% of its runs: 4,086 played where the
+one-stage screen plays about 4,200).
+
+Not done: the gear ascent (gearrules.ts, outside this round's files; its
+last passes had 5 of 24 and 6 of 34 loadouts below the bar, little to
+stop early, most of its runs the marginal values and the loadouts
+worth scoring), gear-loop's runner-ups (each within twice its standard
+error of the chosen loadout by construction, few to drop), and shorter
+screening fights (another objective, not work saved).
+
 ### The objective across starts (2026-11-22)
 
 The owner (2026-11-22): "The whole point of this simulator is to discover

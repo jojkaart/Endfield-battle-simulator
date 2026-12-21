@@ -343,6 +343,9 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-21-guide-quiet-frames.diff](2026-12-21-guide-quiet-frames.diff): round 78 agent B, speed: the guided
   search's analysis copying its cues' answers over the frames the rule driver didn't visit; the same records, no CPU
   gain (the driver visits most frames).
+- [2026-12-21-guided-confirm-first.diff](2026-12-21-guided-confirm-first.diff): round 81 agent C, speed: the guided
+  search's confirm seeds in two stages as its screen; no candidate sent on was below the bar after twice the screen
+  seeds (0 of 13 in three censuses), so no run saved.
 - [2026-12-21-state-copy-literal.diff](2026-12-21-state-copy-literal.diff): round 79, speed: a TimelineState copied
   as one eager literal of every field (copyState) at the five hottest state spread sites, in place of the
   spread of the 34-key state; the digests the same, CPU ×0.98–×0.99 within the noise: the state's copies cost about
