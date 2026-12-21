@@ -29,6 +29,11 @@ describe("rule-runs --base", () => {
     const landed = { ...runs, landings: 5000 };
     expect(allLine("x", landed)).toBe("x: all 0123456789ab, cpu 3.00 s (play 1.50, check 0.50, guide 1.00); 5000 landings: play 300 µs each, check 100");
     expect(allLines(allLine("x", landed)).get("x")).toEqual(landed);
+    // Round 84 (the round-78-b-rule-run-speed report point 1): which part of a list's run moved.
+    const parts = (check: string) => ({ ...landed, digest: check === "bbbbbbbb" ? "0123456789ab" : "ba9876543210", parts: { play: "aaaaaaaa", check, guide: "cccccccc" } });
+    expect(allLine("x", parts("bbbbbbbb"))).toMatch(/, check 100; parts play aaaaaaaa, check bbbbbbbb, guide cccccccc$/);
+    expect(allLines(allLine("x", parts("bbbbbbbb"))).get("x")).toEqual(parts("bbbbbbbb"));
+    expect(compareLines("b", allLines(allLine("x", parts("bbbbbbbb"))), allLines(allLine("x", parts("dddddddd")))).lines[1]).toContain(" DIFFERS (check alone), cpu ");
     const plain = (cpu: number) => allLines(allLine("x", { digest: "0123456789ab", cpu, phases: { play: cpu }, landings: 5000 }));
     expect(compareLines("b", plain(1.5), plain(1.2)).lines.at(-1)).toBe("  play per landing: 300 → 240 µs (×0.80; 5000 landings)");
     const tree = allLines("x: all 0123456789ab, cpu 2.00 s (play 1.50, check 0.25, guide 0.25)");
