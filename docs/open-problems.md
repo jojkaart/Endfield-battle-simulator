@@ -796,7 +796,7 @@ within ±2.3% for every operator (measure's kept bias records at
      0.00–9.53 s; 6271 105.23 s: Kay's Heat burst at 104.93 s in the
      check, 106.77 s in the simulation) and none within 10 s in 21 (the
      check's openers Laevatain's 11, Last Rite's 5, Arcane's 3:
-     scripts/probes/unaided/late-openers.ts).
+     now `zmdlogs unaided --all --kept-from <ref> --windows Si --summary`).
    - **Si's Artful Intent burst follows the team's damage.** It is a
      record of every hit on its target while Artful Intent lasts (the
      kit's `records`), so its −26.3% is the team's deficit in those

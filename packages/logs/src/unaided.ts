@@ -87,6 +87,11 @@ export interface UnaidedPress {
   readonly opener?: string;
   /** With `opener`: its class, which a count reads (never the words; round 68, the round-67-combo-windows report point 1). */
   readonly openerClass?: UnaidedOpenerClass;
+  /**
+   * With a `check-event` opener and gate `window`: when the simulation itself opened that window (SimOpener; round 84,
+   * the round-74-d-si-rossi report point 2). Absent on runs kept before round 84.
+   */
+  readonly simOpener?: SimOpener;
   /** With a `check-event` opener: the operator whose event it was (WindowOpener.operator), where the engine recorded one. */
   readonly openerBy?: string;
   /**
@@ -119,6 +124,37 @@ export interface UnaidedPress {
    * attack4 as two casts in eight fights).
    */
   readonly split?: true;
+}
+
+/**
+ * The simulation's side of a window the check opened by an event and the simulation had shut at the press
+ * (UnaidedPress.simOpener), from its own window events: `alike`, the same event opened it with the check's (within
+ * LOCK_ON_TIME: used, run out or not yet open at the press's frame); `late`, that event later, within OPENER_LATE of the
+ * check's opening; `other`, another event did first; `earlier`, only an opening in the OPENER_LATE before it (used
+ * or run out by the press); `none`. `after`: that opening's frames after the check's; `event`: its words.
+ */
+export interface SimOpener {
+  readonly cls: "alike" | "late" | "other" | "earlier" | "none";
+  readonly after?: number;
+  readonly event?: string;
+}
+
+/** How far (frames) after the check's opening the simulation's still counts (SimOpener), and before it as `earlier`. */
+export const OPENER_LATE = 10 * FPS;
+/** How far (frames) before the check's opening the simulation's own is still the same one. */
+const OPENER_EARLY = FPS / 2;
+
+/** SimOpener of a window the check opened at `opened` by `opener` (its words), from the simulation's openings of the same key. */
+export function simOpener(openings: readonly Pick<UnaidedSimOpening, "frame" | "event" | "kind">[], opener: string, opened: number): SimOpener {
+  const mine = openings.filter((o) => o.kind !== "refreshed").sort((a, b) => a.frame - b.frame);
+  const event = (words: string | undefined) => (words ?? "").split(" by ")[0];
+  const after = mine.filter((o) => o.frame >= opened - OPENER_EARLY && o.frame <= opened + OPENER_LATE);
+  const first = after[0];
+  const same = after.find((o) => event(o.event) === event(opener));
+  const as = (cls: SimOpener["cls"], o: (typeof mine)[number]): SimOpener => ({ cls, after: o.frame - opened, ...(o.event !== undefined ? { event: o.event } : {}) });
+  if (first) return same && same.frame <= first.frame + 1 ? as(same.frame <= opened + LOCK_ON_TIME ? "alike" : "late", same) : as("other", first);
+  const before = mine.findLast((o) => o.frame >= opened - OPENER_LATE && o.frame < opened);
+  return before ? as("earlier", before) : { cls: "none" };
 }
 
 /** Frames a press may start after its logged frame (or the frame it was judged from) and still count as on time (the placement's grain). */
@@ -668,14 +704,15 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   const clockHolds = unaidedClockHolds(holds);
   // `keepInputs`: each landing keeps its damage inputs (TimelineScenario.keepInputs), for a census that computes a
   // landing again with another side's modifiers (scripts/probes/unaided/modifier-census.ts; round 69 D).
-  // `watch`: the simulation records its window events (TimelineScenario.recordWindows), the watched openings read from them.
+  // The simulation records its window events (TimelineScenario.recordWindows): UnaidedPress.simOpener and the `watch`ed
+  // openings read them.
   // The enemy's interrupted weaknesses the log's bar shows (stage.ts loggedInterrupts, read against the log check's
   // landings' kit Stagger; round 74: Hard 11's four a fight, 600 of its 980 bar), each an enemy action `interrupt` the
   // frame before the logged bar that first shows it, at the log's frame (logTimed): its AI's skill and the team's
   // interrupting hit are in neither the data nor the log.
   const base = unaidedScenario(data, fx, firstBasic?.cast.operator, opts.assume);
   const interrupts = loggedInterrupts(data, fx, kitStaggerBetween(data, replay.replay.hits)).flatMap((x) => Array.from({ length: x.count }, () => ({ kind: "interrupt" as const, at: [Math.max(0, frameOf(x.t) - 1)], poise: x.poise, logTimed: true as const })));
-  const scenario: TimelineScenario = { ...base, ...(interrupts.length ? { enemyActions: [...(base.enemyActions ?? []), ...interrupts] } : {}), ...(clockHolds.length ? { clockHolds } : {}), ...(opts.watchTriggers?.length ? { watchTriggers: opts.watchTriggers } : {}), ...(opts.keepInputs ? { keepInputs: true } : {}), ...(opts.watch !== undefined ? { recordWindows: true as const } : {}) };
+  const scenario: TimelineScenario = { ...base, ...(interrupts.length ? { enemyActions: [...(base.enemyActions ?? []), ...interrupts] } : {}), ...(clockHolds.length ? { clockHolds } : {}), ...(opts.watchTriggers?.length ? { watchTriggers: opts.watchTriggers } : {}), ...(opts.keepInputs ? { keepInputs: true } : {}), recordWindows: true };
   const ctx = createContext(data, scenario);
   const heldFrames = { pause: 0, hidden: 0 };
   for (const h of holds) heldFrames[h.kind] += h.frames;
@@ -713,7 +750,9 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   // from the simulation's window events), and each of its combos a window or the queue held or dropped (UnaidedWindows).
   const watchKeys = opts.watch !== undefined ? new Set(windowCombos(ctx.kits.get(opts.watch)).map((s) => windowKey(ctx, opts.watch as string, s.skillId))) : null;
   const watched: Omit<UnaidedWindowCombo, "chain">[] = [];
-  const eventWords = (e: NonNullable<TimelineState["comboWindow"][string]["event"]>) => openerWords({ event: e }, (op) => ctx.data.operators[op]?.name ?? op, opts.watch);
+  const eventWords = (e: NonNullable<TimelineState["comboWindow"][string]["event"]>, own = opts.watch) => openerWords({ event: e }, (op) => ctx.data.operators[op]?.name ?? op, own);
+  // Per press (by its index) a shut window of whose check opening the simulation's is looked up at the end (simOpener).
+  const checkOpened = new Map<number, number>();
   const simOpening = (key: string, w: TimelineState["comboWindow"][string]): UnaidedSimOpening => {
     const event = w.event ? eventWords(w.event) : undefined;
     return { key, frame: w.from, until: w.until, ...(w.by !== undefined ? { by: w.by } : {}), ...(event ? { event } : {}), ...(w.forced ? { forced: true as const } : {}) };
@@ -778,6 +817,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     // A shared key's press the lock held: would another of its key's skills have started on time from the same state?
     const otherFits = cast.chosen && why.gate === "lock" && own > 0 && best.start !== null ? otherCandidateFits(ctx, first.j.pre, p, cast.chosen.candidates, first.base) : undefined;
     presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...placementMarks((made[p.index] as (typeof made)[number]).cast), ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(ahead ? { ahead } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(why.unavailable !== undefined ? { unavailable: why.unavailable } : {}), ...(otherFits !== undefined ? { otherFits } : {}), ...(opener ? { opener: opener.words, openerClass: opener.cls, ...(opener.by !== undefined ? { openerBy: opener.by } : {}) } : {}) });
+    if (opener?.cls === "check-event" && why.gate === "window" && opener.stretch) checkOpened.set(presses.length - 1, opener.stretch.opened);
     if (watchKeys && p.operator === opts.watch && opener) {
       // The window the simulation's state showed where the press was first judged (what its gate saw).
       const at = advance(ctx, first.j.pre, Math.max(first.j.pre.frame, first.base));
@@ -800,6 +840,17 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
         return [{ key: e.key, frame: e.frame, until: e.until, ...(e.by !== undefined ? { by: e.by } : {}), ...(event ? { event } : {}), ...(e.kind === "forced" ? { forced: true as const } : {}), kind: e.kind as NonNullable<UnaidedSimOpening["kind"]> }];
       })
     : [];
+  const pressesOut = presses.map((p, i): UnaidedPress => {
+    const opened = checkOpened.get(i);
+    if (opened === undefined || p.opener === undefined) return p;
+    const key = windowKey(ctx, p.operator, p.skillId);
+    const mine = (final.windowEvents ?? []).flatMap((e) => {
+      if (e.key !== key || !OPENING_KINDS.has(e.kind)) return [];
+      const event = e.event ? eventWords(e.event, p.operator) : undefined;
+      return [{ frame: e.frame, kind: e.kind as NonNullable<UnaidedSimOpening["kind"]>, ...(event ? { event } : {}) }];
+    });
+    return { ...p, simOpener: simOpener(mine, p.opener, opened) };
+  });
   const team = fx.team.map((b) => b.operator);
   const landed = landedHits(final).filter((h) => h.frame <= end);
   const simulated = Object.fromEntries(team.map((op) => [op, landedTotal(landed.filter((h) => h.operator === op))]));
@@ -841,7 +892,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   const begun = final.casts.length;
   const past = landedHits(advance(ctx, final, end + PAST_END_FRAMES)).filter((h) => h.frame > end && (h.cast === undefined || h.cast < begun));
   return {
-    log: short, team, byHit: byHitOf(data, fx, replay.replay, landed, past), ...(holds.length ? { holds: heldFrames } : {}), several: !!fx.severalTargets, durationFrames: end, presses, notPressed, teammates, ...(Object.keys(teammateSkills).length ? { teammateSkills } : {}), ...(opts.landings ? { landings: landed, reactions: final.reactions.filter((r) => r.frame <= end) } : {}),
+    log: short, team, byHit: byHitOf(data, fx, replay.replay, landed, past), ...(holds.length ? { holds: heldFrames } : {}), several: !!fx.severalTargets, durationFrames: end, presses: pressesOut, notPressed, teammates, ...(Object.keys(teammateSkills).length ? { teammateSkills } : {}), ...(opts.landings ? { landings: landed, reactions: final.reactions.filter((r) => r.frame <= end) } : {}),
     ...(opts.watch !== undefined ? { windows: { operator: opts.watch, openings: openings.sort((a, b) => a.frame - b.frame || a.key.localeCompare(b.key)), combos: watched.map((w) => ({ ...w, chain: openerChain(presses, w.press) })) } } : {}),
 
     ...(opts.watchTriggers?.length ? { firings: final.triggerFirings ?? [], refusals: final.triggerRefusals ?? [] } : {}),
@@ -956,6 +1007,41 @@ export function queueWords(presses: readonly UnaidedPress[], name: (op: string) 
   };
   const parts = [...part("older in the check too, pressed past there", OLDER_WHY), ...part("a tie in the check", ["tie"]), ...part("the simulation's alone", ["down", "newer"]), ...part("the check's own window shut", ["own-shut"])];
   return `${mine.length} press(es) behind an older icon: ${parts.join("; ")}; behind ${count(mine.flatMap((p) => (p.ahead ?? []).map((a) => name(a.operator))))}`;
+}
+
+/** SimOpener's classes in the order the lines print them, in words. */
+const SIM_OPENER_WORDS: readonly (readonly [SimOpener["cls"], string])[] = [["alike", "opened with the check's, shut at the press"], ["late", "the same event later"], ["other", "another event first"], ["earlier", "only an earlier opening, used or run out"], ["none", "none"]];
+
+/**
+ * `zmdlogs unaided … --windows <op>[,…]|all --summary`: over the fights, per operator the combos its shut window held or
+ * dropped where the check's was opened by an event, by what the simulation's own window did (SimOpener): counts, the
+ * median lateness and range, and whose events the check's openers without one were; `list`: each press.
+ */
+export function simOpenerLines(data: GameData, runs: readonly Pick<UnaidedRun, "log" | "several" | "presses">[], opts: { readonly operators?: readonly string[]; readonly list?: boolean } = {}): string[] {
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const by = new Map<string, { log: string; p: UnaidedPress }[]>();
+  let old = 0;
+  for (const r of runs) for (const p of r.several ? [] : r.presses) {
+    if (p.gate !== "window" || p.openerClass !== "check-event" || (opts.operators?.length && !opts.operators.includes(p.operator))) continue;
+    if (p.simOpener) by.set(p.operator, [...(by.get(p.operator) ?? []), { log: r.log, p }]);
+    else old++;
+  }
+  const out = [`Combos a shut window held or dropped where an event opened the log check's window, ${runs.filter((r) => !r.several).length} fights against one target: what opened the simulation's within ${OPENER_LATE / FPS} s of the check's opening (median seconds after it, range)${old ? `; ${old} not read (runs kept before round 84)` : ""}:`];
+  for (const [op, ps] of [...by].sort((a, b) => b[1].length - a[1].length || name(a[0]).localeCompare(name(b[0])))) {
+    const parts = SIM_OPENER_WORDS.flatMap(([cls, words]) => {
+      const mine = ps.filter((x) => x.p.simOpener?.cls === cls);
+      if (!mine.length) return [];
+      const lags = mine.flatMap((x) => (x.p.simOpener?.after !== undefined ? [x.p.simOpener.after] : [])).sort((a, b) => a - b);
+      if (lags.length) return [`${words} ${mine.length} (${sec(lags[Math.floor((lags.length - 1) / 2)] as number)} s, ${sec(lags[0] as number)}–${sec(lags.at(-1) as number)})`];
+      const whose = new Map<string, number>();
+      for (const x of mine) whose.set(name(x.p.openerBy ?? "?"), (whose.get(name(x.p.openerBy ?? "?")) ?? 0) + 1);
+      return [`${words} ${mine.length} (the check's openers: ${[...whose].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([w, n]) => `${w} ${n}`).join(", ")})`];
+    });
+    out.push(`  ${name(op).padEnd(16)} ${String(ps.length).padStart(3)} (${ps.filter((x) => x.p.start === null).length} dropped): ${parts.join("; ")}`);
+    if (opts.list) for (const { log, p } of ps) out.push(`      ${log} ${sec(p.logged).padStart(7)} s ${shortSkill(p.skillId)} ${p.start === null ? "dropped" : `held ${sec(p.own)} s`}: the check by ${p.opener}; the simulation ${p.simOpener?.after === undefined ? "none" : `${p.simOpener.after >= 0 ? "+" : "−"}${sec(Math.abs(p.simOpener.after))} s${p.simOpener.event ? ` by ${p.simOpener.event}` : ""} (${p.simOpener.cls})`}`);
+  }
+  if (!by.size) out.push("  none");
+  return out;
 }
 
 /** Presses' openers counted by class (UnaidedPress.openerClass), and per class its words by count (the class's own word alone for forced, ahead, none). */

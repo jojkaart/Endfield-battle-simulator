@@ -3,7 +3,7 @@
 // engine's; per fight the presses its gates held or dropped and the damage against the log's, over several fights per
 // operator beside the log check's own bias (measure's kept bias records, nothing replayed for them).
 
-import { biasPct, byHitLines, byHitRows, chainPairLines, chainPairs, devFixtures, kitBuffKey, runMoveLines, triggerPairLines, unaidedStaggerLines, unaidedStaggerRows, type UnaidedStaggerFight, unaidedElementLines, unaidedElementRows, unaidedHitStateLines, unaidedHitStateRows, unaidedStateLines, unaidedStateRows, unaidedTriggerPairs, type UnaidedElementRow, type UnaidedHitStateRow, type TriggerPair, type UnaidedStateRow, forcedTeammateCounts, keptElsewhere, keptUnaided, keptUnaidedLine, logBuffReplay, operatorNamed, teammateSteps, unaidedAgainstLines, unaidedLockLines, unaidedWindowLines, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedAb, unaidedAbLines, unaidedRun, type LogFixture, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
+import { biasPct, byHitLines, byHitRows, chainPairLines, chainPairs, devFixtures, kitBuffKey, runMoveLines, triggerPairLines, unaidedStaggerLines, unaidedStaggerRows, type UnaidedStaggerFight, unaidedElementLines, unaidedElementRows, unaidedHitStateLines, unaidedHitStateRows, unaidedStateLines, unaidedStateRows, unaidedTriggerPairs, type UnaidedElementRow, type UnaidedHitStateRow, type TriggerPair, type UnaidedStateRow, forcedTeammateCounts, keptElsewhere, keptUnaided, keptUnaidedLine, logBuffReplay, operatorNamed, teammateSteps, unaidedAgainstLines, simOpenerLines, unaidedLockLines, unaidedWindowLines, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedAb, unaidedAbLines, unaidedRun, type LogFixture, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -132,6 +132,12 @@ export default subcommand({
                                           it read), the simulation's window at its frame, and the check's opener
                                           followed back in the simulation, press by press (--json: a record each,
                                           UnaidedWindowCombo)
+                [--windows <op>[,<op>…]|all --summary [--list]]  Over the fights (kept runs serve: --kept-from,
+                                          seconds): per operator the combos its shut window held or dropped where an
+                                          event opened the check's, by what opened the simulation's own: the same
+                                          event later (median s), another first, only an earlier one, or none within
+                                          10 s and whose events the check's were (UnaidedPress.simOpener; --list:
+                                          each press; --json: each press as a record)
                 [--holds <h>[,<h>…]]    The log's clock holds the simulation applies: none; pauses (the default:
                                           the fixture's whole-game pauses, every clock held); hidden (the pauses and
                                           the log check's hidden holds on the world's clock, engine assumption
@@ -217,6 +223,7 @@ export default subcommand({
     hits: { type: "boolean", default: false },
     // As `zmdlogs replay --windows` declares it (one name, the options are parsed together); this view takes one.
     windows: { type: "string", multiple: true, default: [] },
+    summary: { type: "boolean", default: false },
     from: { type: "string" },
     to: { type: "string" },
     // `<id>=<r>` (repeatable: a reading's variant) or one `<ref>` (the runs measure kept there): againstOf.
@@ -274,7 +281,8 @@ export default subcommand({
     if (questions.length && (values.hits || (values.windows as string[]).length || holdsList.length > 1 || values.fights || (values.presses && !variant))) throw new Error(`zmdlogs unaided ${questions[0]} reads the runs' presses over the fights: not with --hits, --windows, several --holds, --fights${variant ? "" : " or --presses"}`);
     if (states.length && (values["kept-from"] !== undefined || values.fresh)) throw new Error(`zmdlogs unaided ${states[0]} replays each fight (a kept run has no state): not with --kept-from or --fresh`);
     if (values["through-skill"] && !values["chain-pairs"]) throw new Error("zmdlogs unaided --through-skill goes with --chain-pairs");
-    if (values.list && !values["chain-pairs"] && values.trigger === undefined) throw new Error("zmdlogs unaided --list goes with --chain-pairs or --trigger");
+    if (values.summary && !(values.windows as string[]).length) throw new Error("zmdlogs unaided --summary goes with --windows <op>[,<op>…] or --windows all");
+    if (values.list && !values["chain-pairs"] && values.trigger === undefined && !values.summary) throw new Error("zmdlogs unaided --list goes with --chain-pairs, --trigger or --windows … --summary");
     if (values.diff && values.stack === undefined && values["kit-buff"] === undefined && !values.stagger) throw new Error("zmdlogs unaided --diff goes with --stack or --kit-buff, or --stagger");
     if (values.within !== undefined && values.trigger === undefined) throw new Error("zmdlogs unaided --within goes with --trigger");
     const readings = Object.keys(assume).length ? { assume } : {};
@@ -354,9 +362,9 @@ export default subcommand({
     }
     // Round 68 (the round-67-combo-windows report point 2): why the simulation itself shut a window, one fight.
     const windows = values.windows as string[];
-    if (windows.length) {
+    if (windows.length && !values.summary) {
       const one = logs[0];
-      if (logs.length !== 1 || !one || selection.all || windows.length > 1) throw new Error("zmdlogs unaided --windows takes one fixture and one operator (an id such as 3f78; --windows Liino)");
+      if (logs.length !== 1 || !one || selection.all || windows.length > 1) throw new Error("zmdlogs unaided --windows takes one fixture and one operator (an id such as 3f78; --windows Liino), or --summary over several");
       const watch = operatorNamed(data(), windows[0] as string);
       if (!one.fx.team.some((b) => b.operator === watch)) throw new Error(`zmdlogs unaided --windows: ${windows[0]} isn't in ${one.short}'s team`);
       progress(`unaided --windows: ${one.short}`);
@@ -398,13 +406,19 @@ export default subcommand({
       const run = unaidedRun(data(), short, fx, { ...readings, replay, topUp: !values.strict, holds });
       // Round 68 (the round-67-teammates report point 2): the teammate model's own count beside the run's, from the
       // forced run on the same replay (teammatesteps.ts; about a tenth more time).
-      runs.push(variant ? run : { ...run, forcedTeammates: forcedTeammateCounts(teammateSteps(data(), short, fx, { ...readings, replay })) });
+      runs.push(variant || questions.length || values.summary ? run : { ...run, forcedTeammates: forcedTeammateCounts(teammateSteps(data(), short, fx, { ...readings, replay })) });
     }
     // Round 70 (the round-69-team-chains report point 1): the same fights under a reading or a code variant, paired.
     if (variant) {
       const after = variant.kind === "reading" ? readingRuns(data(), logs, { ...assume, ...variant.readings }, values.strict, holds, progress) : codeRuns(logs.map((d) => d.short), values, assume, holds, progress);
       const ab = unaidedAb(variant.label, runs, after);
       return values.json ? JSON.stringify(ab) : [...replayLine, ...unaidedAbLines(data(), ab, { presses: values.presses, operators }), ...runMoveLines(data(), runs, after, { operators })].join("\n");
+    }
+    if (values.summary) {
+      const named = windows.flatMap((w) => w.split(",")).map((w) => w.trim()).filter(Boolean);
+      const ops = named.includes("all") ? operators : named.map((w) => operatorNamed(data(), w));
+      if (values.json) return runs.flatMap((r) => (r.several ? [] : r.presses.filter((p) => p.simOpener && (!ops.length || ops.includes(p.operator))).map((p) => JSON.stringify({ log: r.log, ...p })))).join("\n");
+      return [...replayLine, ...simOpenerLines(data(), runs, { operators: ops, list: values.list })].join("\n");
     }
     if (values.locks) return [...replayLine, ...unaidedLockLines(data(), runs, { operators, ...(top !== undefined ? { top } : {}) })].join("\n");
     if (values["by-hit"]) return values.json ? byHitRows(runs, { operators }).map((r) => JSON.stringify(r)).join("\n") : [...replayLine, ...byHitLines(data(), runs, { operators, ...(top !== undefined ? { top } : {}) })].join("\n");
