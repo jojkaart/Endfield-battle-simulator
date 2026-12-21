@@ -10,7 +10,7 @@ import { type EvalContext, evaluate, failingLeaf } from "../expr.ts";
 import { type ActiveBuff, applyBuff, buffEndedEvent, buffReach, endBuff, endBuffFor, extendBuff, reaches, withBuff } from "../buffs.ts";
 import { applyToEnemy, expireStatus } from "../status.ts";
 import { FPS } from "../units.ts";
-import { type Clock, type Origin, type PendingHit, type Stacks, type TimelineContext, type TimelineState, type TriggerRefusal, type WindowOpener, windowBefore, withWindowEvent } from "./state.ts";
+import { type Clock, type LandedHit, type Origin, type PendingHit, type Stacks, type TimelineContext, type TimelineState, type TriggerRefusal, type WindowOpener, windowBefore, withWindowEvent } from "./state.ts";
 import { COMBO_WINDOW_FRAMES, LINK_FRAMES } from "./rules.ts";
 import { panelAt, skillCosts, timingOf } from "./context.ts";
 import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, spareOf } from "./clock.ts";
@@ -21,6 +21,7 @@ import { artsIntensity, attackerSide, eventCountOf, eventSourceOf, healEvents, r
 import { asEvents, delayBursts, draw, landHit, recordStatus, type StatusCrits, withLoggedReactionLevel } from "./landing.ts";
 import { castSkill, endCurrentSkill, takeJump, ultimateChannelHold } from "./casting.ts";
 import { ofCast, schedule } from "./schedule.ts";
+import { hitAt, hitCount } from "./hitlog.ts";
 import { withStageCast, withStageRules } from "./stagerules.ts";
 
 /**
@@ -454,10 +455,22 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         if (!cur || cur.skill !== a.skill || cur.cast === undefined) break;
         const playhead = playheadOf(cur, frame);
         if (playhead >= a.at) break;
-        const kit = ctx.kits.get(owner)?.skills.find((s) => s.skillId === a.skill)?.jumps?.find((k) => k.at === a.at && !k.off);
+        const skill = ctx.kits.get(owner)?.skills.find((s) => s.skillId === a.skill);
+        const kit = skill?.jumps?.find((k) => k.at === a.at && !k.off);
         const data = timingOf(ctx, a.skill).jumps.find((j) => j.conditional && j.at === a.at && (kit?.to === undefined || kit.to === j.to));
-        if (!kit || !data) break;
+        if (!skill || !kit || !data) break;
         const index = cur.cast;
+        // A replayed cast whose landing from this frame on the log pinned before it has passed the data's check already,
+        // that landing after it (0c14 187.95 s: Rossi's Lift logged 3 frames before the kit's 35, its own Vulnerable
+        // stack then read as one from before): the cast's own judgement stands.
+        const after = new Set(skill.hits.filter((h) => (h.frames ?? []).some((f) => f >= playhead && f <= a.at)).map((h) => h.id));
+        let passed = false;
+        for (let i = hitCount(st) - 1; i >= 0 && !passed; i--) {
+          const h = hitAt(st, i) as LandedHit;
+          if (h.frame < cur.frame) break;
+          passed = h.operator === owner && h.cast === index && after.has(h.hitId);
+        }
+        if (passed) break;
         const taken = kit.if === undefined || decide(kit.if, ec());
         const mine = (x: (typeof st.scheduled)[number]) => x.kind === "jump" && !x.end && x.then === undefined && ofCast(x, owner, index) && x.from === a.at && x.to === data.to;
         const has = st.scheduled.some(mine);
