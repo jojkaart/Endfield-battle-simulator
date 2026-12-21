@@ -1,11 +1,11 @@
 // scripts/profile.ts (round 56, the round-55-rule-driver report point 2): a .cpuprofile read as self and inclusive time
 // per function, recursion counted once per stack, a function's callees, two trees side by side.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { allocations, allocCompareLines, allocLines, allocPreload, BASE_KEY_FILE, baseKey, childrenOf, commandOf, compareLines, fileOfUrl, heapProfileFiles, keptBase, lineTickLines, lineTicks, readHeapProfile, summarize, type CpuProfile, type HeapProfile } from "../scripts/profile.ts";
+import { allocations, allocCompareLines, allocLines, allocNote, allocPreload, allocWords, BASE_KEY_FILE, baseKey, childrenOf, commandOf, compareLines, fileOfUrl, heapProfileFiles, keptBase, lineTickLines, lineTicks, POOL_COMMANDS, readHeapProfile, summarize, type CpuProfile, type HeapProfile } from "../scripts/profile.ts";
 
 const url = (f: string) => `file:///home/u/repo/.claude/worktrees/w/packages/engine/src/${f}`;
 const node = (id: number, functionName: string, file: string, children: number[] = []) => ({ id, callFrame: { functionName, url: file ? url(file) : "", lineNumber: id * 10 }, children });
@@ -104,6 +104,16 @@ describe("profile.ts --alloc and --lines", () => {
     expect(allocLines(a, 5)[1]).toMatch(/5\.0 MB\s+83\.3%\s+addHits packages\/engine\/src\/landing\.ts:1/);
     const base = allocations([{ head: h("(root)", "", 0, [h("addHits", "landing.ts", 9e6)]) }]);
     expect(allocCompareLines(a, base, 5, "base").find((l) => l.includes("addHits"))).toMatch(/5\.0\s+9\.0\s+-4\.0\s+addHits/);
+  });
+
+  // Round 84 (the round-78-c-per-landing-core report point 2): a rules command's table was the main thread's module loading.
+  it("runs a pool command's allocations on one thread, and says when threads are missing", () => {
+    expect(allocWords(["rules", "a.json", "b.json"])).toEqual(["rules", "a.json", "b.json", "--workers", "1"]);
+    for (const words of [["rules", "a.json", "--workers", "2"], ["rules", "--workers=2"], ["gear", "a.json"], ["zmdlogs", "totals", "c77c"], ["scripts/probes/p.ts"]]) expect(allocWords(words)).toBe(words);
+    expect(allocNote(["rules", "a.json"], 4, 1)).toMatch(/with --workers 1/);
+    expect(allocNote(["rules", "a.json", "--workers", "3"], 4, 1)).toMatch(/1 heap profile\(s\) against 4 thread\(s\)/);
+    expect(allocNote(["zmdlogs", "totals", "c77c"], 1, 1)).toBeUndefined();
+    for (const c of POOL_COMMANDS) expect(readFileSync(join(import.meta.dirname, `../packages/cli/src/commands/${c}.ts`), "utf8"), c).toMatch(/\bworkers: \{ type: "string" \}/);
   });
 
   it("samples a command's allocations in its own process through the preload, collected objects included", () => {
