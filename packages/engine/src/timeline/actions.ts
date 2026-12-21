@@ -11,7 +11,7 @@ import { type ActiveBuff, applyBuff, buffEndedEvent, buffReach, endBuff, endBuff
 import { applyToEnemy, expireStatus } from "../status.ts";
 import { FPS } from "../units.ts";
 import { type Clock, type Origin, type PendingHit, type Stacks, type TimelineContext, type TimelineState, type TriggerRefusal, type WindowOpener, windowBefore, withWindowEvent } from "./state.ts";
-import { COMBO_WINDOW_FRAMES, LINK_FRAMES } from "./rules.ts";
+import { COMBO_WINDOW_FRAMES, DODGE, JUMP, LINK_FRAMES } from "./rules.ts";
 import { panelAt, skillCosts, timingOf } from "./context.ts";
 import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, spareOf } from "./clock.ts";
 import { engineReading } from "../assumptions.ts";
@@ -66,13 +66,29 @@ export function addBuff(ctx: TimelineContext, st: TimelineState, owner: string, 
   const held = b.endsWithCast === undefined && inStop !== "runs" ? heldFromNow(st, frame, inStop === "ultimates", spareOf(ctx, b)) : 0;
   if (held > 0) b = { ...b, expiresAt: b.expiresAt + held, ...(b.nextTick !== undefined && b.nextTick > frame ? { nextTick: b.nextTick + held } : {}) };
   // What made it (ActiveBuff.createdBy): the skill, and its owner's latest cast of it.
-  const made = st.casts.findLastIndex((c) => c.operator === owner && c.skill === skillId);
+  const made = castableSkill(ctx, owner, skillId) ? st.casts.findLastIndex((c) => c.operator === owner && c.skill === skillId) : -1;
   b = { ...b, createdBy: { skill: skillId, ...(made >= 0 ? { cast: made } : {}) } };
   // A ticking buff whose tick hits keep an ATK snapshot (KitHit.atkSnapshot) takes its owner's attacker side now.
   if (b.every !== undefined && snapshotTicks(ctx, owner, def.id)) b = { ...b, snapshot: attackerSide(st, owner, frame) };
   const buffs = withBuff(st.buffs, b);
   // An instance weaker than the ones a buff keeps isn't applied (KitBuff.instances).
   return { state: rebaseCooldowns(ctx, st, { ...st, buffs }, frame), applied: buffs.includes(b), buff: b };
+}
+
+/**
+ * Whether a cast of the operator's can be of this skill: a kit skill of hers, a dodge or a jump (the skills
+ * TimelineState.casts holds: casting.ts castSkill takes a kit skill, advance.ts and casting.ts add dodges and jumps). A
+ * buff a weapon, gear set or talent skill makes is of none, and addBuff's search of every cast for one found nothing
+ * (round 78: a search of the whole fight's casts at every such buff, 1% of a rule run). Per context and operator.
+ */
+const castableCache = new WeakMap<TimelineContext, Map<string, ReadonlySet<string>>>();
+
+function castableSkill(ctx: TimelineContext, operator: string, skillId: string): boolean {
+  let byOperator = castableCache.get(ctx);
+  if (!byOperator) castableCache.set(ctx, (byOperator = new Map()));
+  let skills = byOperator.get(operator);
+  if (!skills) byOperator.set(operator, (skills = new Set([...(ctx.kits.get(operator)?.skills ?? []).map((s) => s.skillId), DODGE, JUMP])));
+  return skills.has(skillId);
 }
 
 /** Whether one of an owner's buffTick triggers on a buff lands a hit with an ATK snapshot (KitHit.atkSnapshot). */
