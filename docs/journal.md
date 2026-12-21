@@ -4,9 +4,55 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 411 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 412 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-21: Round 84 A: test run records, lint's callers, scan tests' code, the guard, small tools
+
+Goal: friction round 84's agent A, eleven weighted points of the round-73, 74, 75 and 81 reports (branch
+worktree-agent-ade29cf05fdcdf8fa, base bc557a4d). Tooling only: nothing under packages/ or docs/design changed. All
+points still held at the base and all are done.
+
+- **The suites' run records** (round-73-b-runs-records 1): runstate.ts `RUNS_DIR` is a folder in the temporary
+  directory under vitest, so a premerge no longer leaves `done-line-test.json` or `bench.json` in the checkout's
+  scratch/runs/, nor writes over a real job's record. The report suggested vitest.shared.ts; that file is an input of
+  every test file and of the pending logs' check, so changing it would have run both suites and snapshots' pending step
+  again on every branch. runstate.ts reads the `VITEST` variable instead, which vitest sets in its workers and a job a
+  test spawns inherits.
+- **lint:changed's named tests** (round-73-a-lint-guard 1, round-73-c-records-docs-checks 1): test-inputs.ts
+  `callersOf` adds the test files naming an exported caller of a changed function, one hop. On the report's own commit
+  (1b9cc64a, `latestTimes`) it names tests/premerge.test.ts. Two limits came from running it over the last 40 code
+  commits: a function with more than 8 callers is a hub, and a caller more than 8 test files name is left out (without
+  the second, a change to `runActions` named 74 files through `advance`). `--related` prints them as "by callers". The
+  line says what becomes of each file: "running 2 as the changed sources' own tests (…), 1 more within the 30 s
+  budget", in place of "running 0".
+- **A new `// scans:` header** (round-73-a-lint-guard 2) runs the registry's own tests, as an edit of
+  registry-checks.ts does.
+- **Scratch citations** (round-73-c-records-docs-checks 2): the words "scratch script" in a table row's first cell, a
+  question, are no citation; docs/design/data.md's two rows were the only false notes. Every other prose form counts as
+  before.
+- **Code without comments** (round-73-b-runs-records 3): tests/helpers/code-text.ts `codeText` / `codeLines`, by the
+  parser's tokens; the seven scan tests with a comment regex of their own use it. A helper of tests/ rather than of
+  test-inputs.ts, which would have joined those tests' input keys with all it imports.
+- **The guard** (round-74-a-teammates 3) leaves redirections out of a zmdlogs view's arguments wherever they stand:
+  `2>/dev/null` had left a `2`, read as a fixture's name.
+- **The --help test** (round-74-d-si-rossi 4, round-81-b-compiled-kits 2) takes any line comparing `process.argv[1]`
+  with `import.meta.url` as an entry guard, and its message quotes scratch-template.ts's.
+- **smoke --examples** (round-75-contribution 2) ends with `EFSIM-DONE smoke pass|fail`. The line alone, no run
+  record: lint:changed and measure play the examples while a queued smoke waits, and doneJob would have written over
+  its record.
+- **The next round's number** (round-75-contribution 1): `node scripts/journal.ts round`, over every branch's and
+  worktree's entries and the branches' recent commit subjects, so a round still running counts; `new` prints it too.
+  The report's optional clash check isn't built: agents of one round share its number, so a check couldn't tell them
+  from a clash.
+- **"Closed by"** (round-73-b-runs-records 2): docs/friction/README.md step 4 leaves the line to the paperwork in an
+  improvement round.
+
+Seen and left: `test-inputs.ts --related` takes about 47 s of CPU for two scripts' files at the base too (its header
+says about 15 s for the related set).
+
+CLAUDE.md lines: [docs/for-the-lead/round-84-a.md](for-the-lead/round-84-a.md).
 
 ## 2026-12-21: Round 81 C: work not done (the rule searches' staged screen)
 
@@ -377,59 +423,3 @@ Numbers (bench, base → head): c77c `zmdlogs totals` CPU 60.96 → 19.03 s (×0
 What is left: of c77c's 16.8 s sampled, replayOnce's casts (castSkill, runTriggers, advanceHeld: the engine's per-frame work, B's and C's files) and GC (about 13%); sample is 1.3 s. The second replayKitBuffs pass (reaction levels) repeats the whole cutTails sequence; sharing it across passes needs the pass's inputs proven equal and was left.
 
 Dead ends: none dropped. The last pair (77eade61, a refused press's lazy words and startsBy for the unlogged step; 1f10f60a, heldTicks' early return) benched ×0.98 CPU on c77c under load, below the round's 3% bar, though the profile put makeCast at 4.17 → 2.95 s: kept, the lead's call.
-
-## 2026-12-21: Round 77: Rossi's Wolven Ambrage judged at frame 35; Crush against her battle skill
-
-**Goal.** The owner, in game (2026-12-21): "Rossi's battle skill definitely
-doesn't do Wolven Ambrage if used on a target without vulnerability." The
-brief suspected the engine gave her the Ambrage from her own Lift (frame
-35, before the jump at 37). Then the owner's question: is the
-Endministrator's Crush worth pressing in the Si team at all?
-
-**What the engine did.** Not that: the kit's jump (`jumps: [{at: 37, if:
-{enemyVulnerable: 1}}]`) was judged at the cast (casting.ts castJumps),
-before her Lift, and tests/kit-rossi.test.ts already pinned "no Ambrage on
-an enemy without Vulnerable". The owner's team runs agreed: of 97 presses
-(seeds 1001–1004) the one without Vulnerable had no Ambrage and the 96 with
-it had theirs. The logs agree too: every logged Ambrage (33 in 16 Rossi
-fights) matched one to one, no replay-only or log-only projectile, and
-the casts on a clean enemy (six of 0c14's eight) without one.
-
-**What was off, and the fix.** The data reads Vulnerable at frame 35
-(CheckBuffStackNumAdvanced, before that frame's Lift), not at the cast: a
-stack running out (or a teammate's arriving) in those 35 frames flips it.
-A new trigger action `judgeJump` (events.ts) judges a kit jump again from
-a delayed cast trigger, before that frame's landings; the cast's own
-judgement stays the forecast its plans read. Rossi's kit:
-`follow_attack_check` (delay 35). The test: a stack from her first Lift
-(to frame 635) still up at a press at 630 gives no Ambrage now. A replayed
-cast whose landing from the judged frame on the log pinned earlier has
-passed the check (0c14 187.95 s: her Lift logged 3 frames before the
-kit's 35 read its own stack as one from before, an unlogged tail cut,
-tests/tail-cuts.test.ts): the cast's judgement stands there.
-
-**Measured.** `npm run measure -- --base 17fc5628 --hits --unaided
---with-smoke --with-team-ab 17fc5628`: no log's verdicts moved, no
-development log moved, the unaided runs the same (−25.6%), team-ab every
-team's fight the same. The owner's team (owner gear, 32 seeds from 1001):
-the example list 69,316 before and after; of the variants only Crush at 4
-stacks before Rossi's battle skill moved (−8.45% → −7.62% ± 1.46), where
-her presses meet a stack running out.
-
-**Crush.** scripts/probes/planning/press-value.ts (new): one press alone on
-the example's Rossi battle-skill states, 27 s, nothing else pressed: Rossi
-122,459 with her Ambrage, 34,054 without; Crush 86,670 / 116,125 / 147,368
-/ 179,586 at 1–4 stacks. Alone Crush at 4 beats her by ~57k; in the fight
-each costs ~265k downstream (Rossi's battle skills 24.7 → 18.8 a fight, 4.6
-of them on a clean enemy, combos 27.8 → 24.4, ultimates 8.1 → 6.9,
-Mimino's combos 13.0 → 10.7). Rossi waiting for Vulnerable after it:
-−8.37% ± 1.56. Crush then Mimino's combo (her explosion puts a stack back;
-Crush doesn't open her window) when her icon is lit: +0.51% ± 0.83 at 4
-stacks, +0.43% ± 0.61 at any, half a Crush a fight. The lead's round-76
-set-up variants tie (+0.44% ± 1.38). No variant wins: the example list
-stays; docs/teams/si-mimino-rossi-endmin.md has the tables.
-
-**Decisions.** judgeJump re-judges a kit jump rather than moving its
-decision off the cast: castJumps' forecast feeds the cast's plans,
-windows and the search's paths, which a later decision would have broken.
-The replay guard keeps log-pinned landings from reading as "before".
