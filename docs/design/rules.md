@@ -214,6 +214,8 @@ and their CPU seconds; the check per step of a behaviour-preserving
 change is its `--team <name> --seeds 4 --quiet` outside the lock,
 seconds per team, its digests against the base's (round 66, the
 round-65-speed report point 5), the locked `--base` the final proof.
+With `--check` and `--guide` its CPU lines tell the play, the checks and
+the guide's own cost apart, on both sides (round 84).
 
 **Speed, round 57** (2026-12-07; behaviour-preserving: the same digests
 on the example lists, team-ab's identity check, the logs unmoved).

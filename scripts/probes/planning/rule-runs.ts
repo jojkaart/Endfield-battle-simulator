@@ -33,6 +33,12 @@
 //   --guide  each run played with the guided search's analysis (engine guideRules): its record in the digest (the same
 //            under both steppings since round 84: a change to how states are copied or reused leaves it), its time in
 //            the CPU
+//
+// The CPU by phase (round 84, the round-78-b-rule-run-speed report point 4: a speed lead into one phase wrote its own
+// timer each round): with --check or --guide each list's line and the total's say how much of the CPU was `play` (a
+// plain playRules), `check` (checkRuleRun) and `guide` (guideRules' run less a plain one's: a plain play beside it, not
+// in the total). --base ends with each phase's seconds on both sides. The first list's first fight is played once
+// untimed before all of it, so no phase holds the compiler's warm-up (it had put the guide's own cost below zero).
 //   --rules <file>  this list in place of the team's (one --team): a list whose checks fail (a guard taken out)
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
@@ -46,15 +52,37 @@ import { readRules, readScenario } from "@efsim/cli";
 import * as atc from "../../at-commit.ts";
 import { printHelp } from "../../usage.ts";
 
-/** Each list's "all" line of a run's output: list → digest and CPU seconds. */
-export function allLines(out: string): Map<string, { readonly digest: string; readonly cpu: number }> {
-  const m = new Map<string, { digest: string; cpu: number }>();
+/** The phases a run's CPU is told apart by (the module comment). */
+const PHASES = ["play", "check", "guide"] as const;
+/** CPU seconds per phase. */
+export type PhaseCpu = Readonly<Partial<Record<(typeof PHASES)[number], number>>>;
+
+/** One list's runs: its digest, its CPU seconds and those by phase. */
+export interface ListRuns {
+  readonly digest: string;
+  readonly cpu: number;
+  readonly phases: PhaseCpu;
+}
+
+/** A list's "all" line, and its phases' words: "x: all 0123456789ab, cpu 2.00 s (play 1.50, check 0.50)"; a play alone names no phase. */
+export const allLine = (list: string, r: ListRuns): string => `${list}: all ${r.digest}, cpu ${r.cpu.toFixed(2)} s${phaseWords(r.phases)}`;
+const phaseWords = (p: PhaseCpu): string => (p.check === undefined && p.guide === undefined ? "" : ` (${PHASES.flatMap((k) => (p[k] === undefined ? [] : [`${k} ${p[k].toFixed(2)}`])).join(", ")})`);
+
+/** Each list's "all" line of a run's output (allLine): list → digest, CPU seconds and phases (a play alone: its CPU). */
+export function allLines(out: string): Map<string, ListRuns> {
+  const m = new Map<string, ListRuns>();
   for (const l of out.split("\n")) {
-    const r = /^(.+): all ([0-9a-f]{12}), cpu ([\d.]+) s$/.exec(l);
-    if (r) m.set(r[1] as string, { digest: r[2] as string, cpu: Number(r[3]) });
+    const r = /^(.+): all ([0-9a-f]{12}), cpu ([\d.]+) s(?: \(([^)]*)\))?$/.exec(l);
+    if (!r) continue;
+    const phases = r[4] === undefined ? { play: Number(r[3]) } : (Object.fromEntries(r[4].split(", ").map((x) => [x.split(" ")[0], Number(x.split(" ")[1])])) as PhaseCpu);
+    m.set(r[1] as string, { digest: r[2] as string, cpu: Number(r[3]), phases });
   }
   return m;
 }
+
+/** Each phase's seconds over the lists. */
+const phaseSum = (runs: ReadonlyMap<string, ListRuns>, k: (typeof PHASES)[number]): number | undefined =>
+  [...runs.values()].some((r) => r.phases[k] !== undefined) ? [...runs.values()].reduce((a, r) => a + (r.phases[k] ?? 0), 0) : undefined;
 
 /** --base's table: per list the two digests, "same" or DIFFERS, and each side's CPU; a list on one side only DIFFERS. */
 export function compareLines(base: string, baseRuns: ReturnType<typeof allLines>, tree: ReturnType<typeof allLines>): { readonly lines: string[]; readonly differ: number } {
@@ -72,6 +100,14 @@ export function compareLines(base: string, baseRuns: ReturnType<typeof allLines>
     lines.push(`  ${list}: ${a?.digest ?? "(none)"} → ${b?.digest ?? "(none)"} ${same ? "same" : "DIFFERS"}, cpu ${a?.cpu.toFixed(2) ?? "-"} → ${b?.cpu.toFixed(2) ?? "-"} s`);
   }
   const ratio = cpuBase > 0 ? ` (×${(cpuTree / cpuBase).toFixed(2)})` : "";
+  // By phase, where either side ran more than the play.
+  if ([baseRuns, tree].some((r) => phaseSum(r, "check") !== undefined || phaseSum(r, "guide") !== undefined)) {
+    const words = PHASES.flatMap((k) => {
+      const [a, b] = [phaseSum(baseRuns, k), phaseSum(tree, k)];
+      return a === undefined && b === undefined ? [] : [`${k} ${a?.toFixed(2) ?? "-"} → ${b?.toFixed(2) ?? "-"} s${a && b ? ` (×${(b / a).toFixed(2)})` : ""}`];
+    });
+    lines.push(`  cpu by phase: ${words.join(", ")}`);
+  }
   return { lines: [`rule-runs at ${base} → here: ${differ ? `${differ} list(s) DIFFER` : "every list the same"}; cpu ${cpuBase.toFixed(2)} → ${cpuTree.toFixed(2)} s${ratio}`, ...lines], differ };
 }
 
@@ -115,7 +151,8 @@ function runHere(args: readonly string[]): string {
         .sort()
     : (values.team ?? ["estella-si-akekuri-arcane", "typhoeus-arcane-liino-perlica"]);
   const data = loadGameData();
-  let cpu = 0;
+  const lists = new Map<string, ListRuns>();
+  let warm = false;
   const printed: string[] = [];
   const write = (l: string) => {
     printed.push(l);
@@ -126,17 +163,28 @@ function runHere(args: readonly string[]): string {
       const sc = readScenario(join(root, "examples", `${t}${zero ? "-zero" : ""}.scenario.json`));
       const list = readRules(values.rules ?? join(root, "examples", `${t}.rules.json`), data, sc.team);
       const fight = { ...sc, durationFrames: framesOf(Number(values.seconds)) };
+      if (!warm) {
+        playRules(data, fight, list, { seed: Number(values["first-seed"]), stepping });
+        warm = true;
+      }
       const all = createHash("sha256");
-      let listCpu = 0;
+      const cpu = { play: 0, check: 0, guide: 0 };
+      /** f's result, its CPU seconds added to a phase (`less` taken off: the plain play a guided run holds). */
+      const timed = <T>(phase: keyof typeof cpu, f: () => T, less = 0): { readonly r: T; readonly seconds: number } => {
+        const c0 = process.cpuUsage();
+        const r = f();
+        const c = process.cpuUsage(c0);
+        const seconds = (c.user + c.system) / 1e6;
+        cpu[phase] += seconds - less;
+        return { r, seconds };
+      };
       for (let i = 0; i < Number(values.seeds); i++) {
         const seed = Number(values["first-seed"]) + i;
-        const c0 = process.cpuUsage();
         // --guide: the run with the guided search's analysis (guideRules: the same run, watched); --check: checkRuleRun on it.
-        const guided = values.guide ? guideRules(data, fight, list, { seed, stepping }) : undefined;
-        const r = guided?.run ?? playRules(data, fight, list, { seed, stepping });
-        const checks = values.check ? checkRuleRun(data, fight, r) : undefined;
-        const c = process.cpuUsage(c0);
-        listCpu += (c.user + c.system) / 1e6;
+        const plain = timed("play", () => playRules(data, fight, list, { seed, stepping }));
+        const guided = values.guide ? timed("guide", () => guideRules(data, fight, list, { seed, stepping }), plain.seconds).r : undefined;
+        const r = guided?.run ?? plain.r;
+        const checks = values.check ? timed("check", () => checkRuleRun(data, fight, r)).r : undefined;
         const digest = createHash("sha256")
           .update(JSON.stringify({ rotation: r.rotation, fired: r.fired, givenUp: r.givenUp, total: r.total, perOperator: r.perOperator, moments: r.sustainedMoments, ...(guided ? { guide: guided.guide } : {}), ...(checks ? { checks } : {}) }))
           .digest("hex")
@@ -145,11 +193,14 @@ function runHere(args: readonly string[]): string {
         const failed = checks ? `, checks ${checks.wrongSkill.length} wrong skill, ${checks.cutsOwnUltimate.length} cuts, ${checks.replays ? "replays" : "DOESN'T REPLAY"}` : "";
         if (!values.quiet) write(`${t}${zero ? " zero" : ""} seed ${seed}: total ${r.total.toFixed(3)}, ${r.rotation.length} presses${failed}, ${digest}\n`);
       }
-      cpu += listCpu;
-      write(`${t}${zero ? " zero" : ""}: all ${all.digest("hex").slice(0, 12)}, cpu ${listCpu.toFixed(2)} s\n`);
+      const name = `${t}${zero ? " zero" : ""}`;
+      const phases: PhaseCpu = { play: cpu.play, ...(values.check ? { check: cpu.check } : {}), ...(values.guide ? { guide: cpu.guide } : {}) };
+      lists.set(name, { digest: all.digest("hex").slice(0, 12), cpu: cpu.play + cpu.check + cpu.guide, phases });
+      write(`${allLine(name, lists.get(name) as ListRuns)}\n`);
     }
   }
-  write(`cpu ${cpu.toFixed(2)} s\n`);
+  const phases = Object.fromEntries(PHASES.flatMap((k) => (phaseSum(lists, k) === undefined ? [] : [[k, phaseSum(lists, k)]]))) as PhaseCpu;
+  write(`cpu ${[...lists.values()].reduce((a, r) => a + r.cpu, 0).toFixed(2)} s${phaseWords(phases)}\n`);
   return printed.join("");
 }
 
