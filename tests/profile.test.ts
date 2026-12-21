@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { allocations, allocCompareLines, allocLines, allocNote, allocPreload, allocWords, BASE_KEY_FILE, baseKey, childrenOf, commandOf, compareLines, fileOfUrl, heapProfileFiles, keptBase, lineTickLines, lineTicks, POOL_COMMANDS, readHeapProfile, summarize, type CpuProfile, type HeapProfile } from "../scripts/profile.ts";
+import { allocations, allocCompareLines, allocLines, allocNote, allocPreload, allocWords, BASE_KEY_FILE, baseKey, childrenOf, commandOf, compareLines, fileOfUrl, heapProfileFiles, keptBase, lineTickLines, lineTicks, POOL_COMMANDS, readHeapProfile, readLines, summarize, type CpuProfile, type HeapProfile } from "../scripts/profile.ts";
 
 const url = (f: string) => `file:///home/u/repo/.claude/worktrees/w/packages/engine/src/${f}`;
 const node = (id: number, functionName: string, file: string, children: number[] = []) => ({ id, callFrame: { functionName, url: file ? url(file) : "", lineNumber: id * 10 }, children });
@@ -93,6 +93,36 @@ describe("profile.ts --alloc and --lines", () => {
     expect(r.ticks).toBe(8);
     expect(r.rows).toEqual([{ line: "packages/engine/src/timing.ts:7", ticks: 4 }, { line: "packages/engine/src/timing.ts:9", ticks: 4 }]);
     expect(lineTickLines([withTicks], "nothing", 5)[0]).toMatch(/no self ticks/);
+  });
+
+  // Round 84 (the round-78-c-per-landing-core report point 5).
+  it("prints only the table asked for of a kept profile, and ends a run with its done line", () => {
+    const dir = mkdtempSync(join(tmpdir(), "efsim-profile-read-"));
+    try {
+      const file = join(dir, "x.cpuprofile");
+      writeFileSync(file, JSON.stringify(PROFILE));
+      const heads = (o: Omit<Parameters<typeof readLines>[2], "top">) => readLines([file], [], { top: 5, ...o }).filter((l) => /:$/.test(l)).map((l) => l.replace(/ \(.*/, ""));
+      expect(heads({})).toEqual(["Self time", "Inclusive time"]);
+      expect(heads({ children: { fn: "run", depth: 1 } })).toEqual(["Under run"]);
+      expect(heads({ children: { fn: "run", depth: 1 }, tables: true })).toEqual(["Self time", "Inclusive time", "Under run"]);
+      expect(readLines([file], [], { top: 5, fnLines: "run" })).toHaveLength(1);
+      expect(readLines([file], [], { top: 5, alloc: true })[0]).toMatch(/no \.heapprofile/);
+      const work = join(dir, "work.mjs");
+      writeFileSync(work, "process.exitCode = Number(process.argv[2]);\n");
+      const run = (code: string) => {
+        const r = spawnSync(process.execPath, [join(import.meta.dirname, "../scripts/profile.ts"), "--no-lock", "--top", "1", "--", work, code], { encoding: "utf8" });
+        const kept = /in (scratch\/profile\/[\w-]+)\/tree\)/.exec(r.stdout)?.[1];
+        if (kept) rmSync(join(import.meta.dirname, "..", kept), { recursive: true, force: true });
+        return r;
+      };
+      expect(run("0").stdout.trim().split("\n").at(-1)).toBe("EFSIM-DONE profile pass");
+      const failed = run("3");
+      expect([failed.status, failed.stdout.trim().split("\n").at(-1)]).toEqual([1, "EFSIM-DONE profile fail"]);
+      const read = spawnSync(process.execPath, [join(import.meta.dirname, "../scripts/profile.ts"), "--read", file], { encoding: "utf8" });
+      expect([read.status, read.stdout.includes("EFSIM-DONE")]).toEqual([0, false]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("sums a heap profile's own bytes per allocating function, and compares two trees", () => {

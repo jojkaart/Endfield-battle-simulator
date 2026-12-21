@@ -40,8 +40,12 @@
 //                           round-78-c-per-landing-core report point 2). A run whose heap profiles cover fewer threads
 //                           than its CPU ones says so
 //          --lines <f>      function f's self time by source line (several functions of that name summed per file:line)
-//        node scripts/profile.ts --read <file.cpuprofile|.heapprofile|dir> [--top <n>] [--children <f>[:<d>]] [--lines <f>]
-//          read profiles made earlier (node --cpu-prof, or --alloc's .heapprofile files), nothing run
+//        node scripts/profile.ts --read <file.cpuprofile|.heapprofile|dir> [--top <n>] [--children <f>[:<d>]] [--lines <f>] [--alloc] [--tables]
+//          read profiles made earlier (node --cpu-prof, or --alloc's .heapprofile files), nothing run: every table, or
+//          with --children, --lines or --alloc only those (--tables: every table too; round 84)
+// A run's last line on stdout is `EFSIM-DONE profile pass|fail|killed` (fail: the command failed, its tables printed all
+// the same; round 84, the round-78-c-per-landing-core report point 5: `runstate.ts wait <file> profile` called a finished
+// profile STOPPED). --read prints none.
 // scripts/lead-files.ts --profile <file|dir> names the source files of a profile's top functions (a speed brief's files).
 
 import { spawnSync } from "node:child_process";
@@ -51,6 +55,7 @@ import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { YOUNG_GENERATION_FLAG } from "../packages/data/src/heap.ts";
 import { atCommit, atDir } from "./at-commit.ts";
+import { doneLine } from "./done-line.ts";
 import { runLockedAsync } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 import { youngGenerationEnv } from "./young-generation.ts";
@@ -376,6 +381,9 @@ export function keptBase(profiles: string, key: string, sub = "base", ext = ".cp
   return undefined;
 }
 
+/** The runs whose command failed (their profiles are read all the same): the done line's verdict. */
+let failedRuns = 0;
+
 /** Runs the command once under a profiler (CPU, or `alloc`: the heap sampler of allocPreload) and returns its profile files. */
 async function profileRunFiles(words: readonly string[], root: string, out: string, lock: boolean, label: string, mode: "cpu" | "alloc"): Promise<string[]> {
   mkdirSync(out, { recursive: true });
@@ -384,8 +392,11 @@ async function profileRunFiles(words: readonly string[], root: string, out: stri
   process.stderr.write(`profile: ${label}${mode === "alloc" ? " (allocations)" : ""}: ${cmd.slice(1 + flags.length).map((w) => relative(ROOT, w) || w).join(" ")}\n`);
   // The young generation `npm run efsim` gives (young-generation.ts): GC's share is then the one its users pay.
   const env = youngGenerationEnv(process.env);
-  const status = lock ? await runLockedAsync(cmd, { kind: "single", who: "profile", label: "profile", cwd: ROOT, env }) : (spawnSync(cmd[0] as string, cmd.slice(1), { cwd: ROOT, stdio: "inherit", env }).status ?? 1);
-  if (status !== 0) process.stderr.write(`profile: ${label}: the command exited ${status} (its profile is read all the same)\n`);
+  const status = lock ? await runLockedAsync(cmd, { kind: "single", who: "profile", label: "profile", cwd: ROOT, env, done: "profile" }) : (spawnSync(cmd[0] as string, cmd.slice(1), { cwd: ROOT, stdio: "inherit", env }).status ?? 1);
+  if (status !== 0) {
+    failedRuns++;
+    process.stderr.write(`profile: ${label}: the command exited ${status} (its profile is read all the same)\n`);
+  }
   const files = profileFiles(out, mode === "cpu" ? ".cpuprofile" : ".heapprofile");
   if (!files.length) throw new Error(`profile: ${label}: no profile written under ${relative(ROOT, out)}`);
   return files;
@@ -410,6 +421,20 @@ function childLines(profiles: readonly CpuProfile[], c: { fn: string; depth: num
   return [`Under ${c.fn} (${(r.totalMs / 1000).toFixed(2)} s, its callees ${c.depth} deep):`, ...r.chains.slice(0, top).map((x) => `${secs(x.ms)} s ${share(x.ms, r.totalMs)}  ${x.chain}`)];
 }
 
+/** `--read`'s tables: every one, or only the ones asked for (`--children`, `--lines`, `--alloc`) without `tables`. */
+export function readLines(files: readonly string[], heapFiles: readonly string[], o: { readonly top: number; readonly children?: { readonly fn: string; readonly depth: number } | undefined; readonly fnLines?: string | undefined; readonly alloc?: boolean; readonly tables?: boolean }): string[] {
+  const profiles = files.map(readProfile);
+  const every = o.tables === true || (!o.children && o.fnLines === undefined && !o.alloc);
+  const sections = [
+    ...(every && files.length ? [summaryLines(summarize(profiles), o.top, `${files.length} profile(s)`)] : []),
+    ...(o.children ? [childLines(profiles, o.children, o.top)] : []),
+    ...(o.fnLines !== undefined ? [lineTickLines(profiles, o.fnLines, o.top)] : []),
+    ...((every || o.alloc) && heapFiles.length ? [allocLines(allocations(heapFiles.map(readHeapProfile)), o.top, `${heapFiles.length} heap profile(s)`)] : []),
+    ...(o.alloc && !heapFiles.length ? [["no .heapprofile there: profile the command with --alloc"]] : []),
+  ];
+  return sections.flatMap((s, i) => (i ? ["", ...s] : s));
+}
+
 async function main(argv: string[]): Promise<number> {
   const sep = argv.indexOf("--");
   const opts = sep >= 0 ? argv.slice(0, sep) : argv;
@@ -427,23 +452,17 @@ async function main(argv: string[]): Promise<number> {
     const files = profileFiles(read);
     const heaps = heapProfileFiles(read);
     if (!files.length && !heaps.length) throw new Error(`profile: no .cpuprofile or .heapprofile under ${read}`);
-    const profiles = files.map(readProfile);
-    const lines = [
-      ...(files.length ? summaryLines(summarize(profiles), top, `${files.length} profile(s)`) : []),
-      ...(children ? ["", ...childLines(profiles, children, top)] : []),
-      ...(fnLines !== undefined ? ["", ...lineTickLines(profiles, fnLines, top)] : []),
-      ...(heaps.length ? ["", ...allocLines(allocations(heaps.map(readHeapProfile)), top, `${heaps.length} heap profile(s)`)] : []),
-    ];
-    process.stdout.write(lines.join("\n").replace(/^\n/, "") + "\n");
+    process.stdout.write(readLines(files, heaps, { top, children, fnLines, alloc, tables: opts.includes("--tables") }).join("\n") + "\n");
     return 0;
   }
   if (!words.length) {
-    process.stderr.write("usage: node scripts/profile.ts [--top n] [--children f[:d]] [--alloc] [--lines f] [--base <ref> [--fresh | --base-from <dir>]] [--no-lock] -- <efsim args | script args> | --read <file|dir> (--help)\n");
+    process.stderr.write("usage: node scripts/profile.ts [--top n] [--children f[:d]] [--alloc] [--lines f] [--base <ref> [--fresh | --base-from <dir>]] [--no-lock] -- <efsim args | script args> | --read <file|dir> [--children f[:d]] [--lines f] [--alloc] [--tables] (--help)\n");
     return 2;
   }
   const lock = !opts.includes("--no-lock");
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-  const dir = join(ROOT, "scratch", "profile", stamp);
+  // Two runs of one second don't share a folder: each would read the other's profiles too.
+  const dir = join(ROOT, "scratch", "profile", existsSync(join(ROOT, "scratch", "profile", stamp)) ? `${stamp}-${process.pid}` : stamp);
   const tree = await profileRun(words, ROOT, join(dir, "tree"), lock, "this tree");
   const s = summarize(tree);
   const lines = [
@@ -498,18 +517,20 @@ async function main(argv: string[]): Promise<number> {
     }
   }
   process.stdout.write(lines.join("\n") + "\n");
-  return 0;
+  return failedRuns ? 1 : 0;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   // --help before `--` only: after it, the words are the profiled command's.
   const sep = process.argv.indexOf("--");
   if (printHelp(process.argv.slice(2, sep < 0 ? undefined : sep), import.meta.url)) process.exit(0);
-  void main(process.argv.slice(2)).then(
-    (c) => (process.exitCode = c),
-    (e: unknown) => {
-      process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`);
-      process.exitCode = 1;
-    },
-  );
+  // A run (words after `--`) ends with its done line; --read runs nothing.
+  const done = (code: number) => {
+    if (sep >= 0) process.stdout.write(doneLine("profile", code === 0 ? "pass" : "fail") + "\n");
+    process.exitCode = code;
+  };
+  void main(process.argv.slice(2)).then(done, (e: unknown) => {
+    process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`);
+    done(1);
+  });
 }
