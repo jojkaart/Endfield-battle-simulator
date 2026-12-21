@@ -248,8 +248,9 @@ control (KitSkill.takesControl: Yvonne's and Laevatain's ultimates),
 from its start (round 69: abfd's Yvonne chain had been her teammate's
 own attacks, which the unaided run never pressed). Which modifiers the
 unaided simulation's hits lack against the check's, by key and kind:
-`node scripts/probes/unaided/modifier-census.ts` (under the lock, `--rows`;
-`--from` re-prints). A cast's no-jump path waits
+`node scripts/probes/unaided/modifier-census.ts` (under the lock, `--rows
+<an absolute path>`; `--from` re-prints, one operator's too: `--operator`,
+round 84). A cast's no-jump path waits
 for the buff its kit jump's `not buffActive` condition reads when the
 operator's own trigger on her previous cast gives it with a delay
 (logcasts.ts skipNeeds: Rossi's ring, round 49). A
@@ -399,7 +400,9 @@ whole one doesn't run, the test files naming a declaration a changed
 script or package changed (test-inputs.ts namedTestsOf: by its code
 uses, comments and prose left out; a name more than eight files use
 without importing it, "too common", by its importers, `--related
---named` too) within 30 s of their premerge times, a changed source's
+--named` too; after them the test files naming an exported caller of a
+changed function, one hop, callersOf, round 84) within 30 s of their
+premerge times, a changed source's
 own test file (tests/<base>.test.ts) beside that budget, the rest named
 (`--named-budget <s>`, 0 names them only; a vitest step whose only
 failures are timeouts re-runs those files alone with a 300 s timeout, as
@@ -496,7 +499,10 @@ combo priority order; `--variant <id>=<r>[,…]` and `--scenario-variant
 <file>`, repeatable: every list under a reading or on a scenario, a
 gear loadout, too, each case paired against the first;
 `--controlled-variant <op>` and `--build-variant <op>.<path>=<v>`: a
-variant of both starts without a file, round 71; `--json`: the
+variant of both starts without a file, round 71; lists on different
+teams, "who in this slot?": `efsim rules <scenario.json>:<rules.json>
+<scenario.json>:<rules.json>…`, each on its own scenario and that from
+zero, paired against the first case, round 84; `--json`: the
 per-seed rows, and with one list the report's RulesRecord, which
 team-ab reads, its per-seed totals and `byKind`; `--by-kind`: damage by
 operator and skill kind; every report prints the example checks'
@@ -505,8 +511,8 @@ one batch, the paired change ± se against the first list by start and
 on the objective; the fight a list plays is engine `rulesFight` (300 s,
 no rotation), never an example's 60 s; a list's player is engine
 planning/policyplayer.ts's PlayerProfile (PolicyOptions.player; `--player
-tight|logs|casual|<profile.json>` on `gear --rules`, `diagnose` and
-`gear-loop`; `efsim player [<rules.json>…]` prints the profiles and a
+tight|logs|casual|<profile.json>` on `rules` (but `--search`), `gear
+--rules`, `diagnose` and `gear-loop`; `efsim player [<rules.json>…]` prints the profiles and a
 list's rules by cue class): `tight`, no profile, the 0.3 s ± 50% every
 cue alike, stays every command's default (the examples', tests' and
 team-ab's numbers), and a new delay rule is a profile class, never a
@@ -516,7 +522,10 @@ packages/cli/src/diagnose.ts `PlayOptions` and a key of
 `PLAY_OPTION_KEYS`, and every `playSettings` call takes
 `playOptionsOf(o)` (tests/play-options.test.ts; round 72); a change to
 the guided search is measured on the example teams with `node
-scripts/probes/planning/guided-ab.ts --a <json> --b <json>` (under
+scripts/probes/planning/guided-ab.ts --a <json> --b <json> --weak` (the
+example lists are at their optimum: `--weak` also searches from each
+team's weakened list, whose known edit each side should keep; its last
+lines each side's CPU and runs, a search's speed claim; round 84; under
 `with-lock --workers 3 --at worktree`; a code change: `--out` at the
 base through at-commit, `--with` here; round 72);
 `efsim gear-loop <scenario> <rules.json>` plays gear and list in turn
@@ -580,7 +589,9 @@ to `tests/slow/` (one file alone: `npx vitest run --config
 vitest.logs.config.ts tests/slow/<file>`; round 56: replay-only-cases,
 replayrecord-cases, several-targets-cases, arcane-window-cases). Shared test builders live in `tests/helpers/` (synthetic
 kits and logs, buff history; a script a test runs in a throwaway repository,
-its imports along: tests/helpers/script-copy.ts copyScriptClosure, round 70; a landing's kit-buff modifier by kitBuffKey's
+its imports along: tests/helpers/script-copy.ts copyScriptClosure, round 70; a source
+read as text without its comments: tests/helpers/code-text.ts codeLines / codeText, never a comment regex, round 84;
+a landing's kit-buff modifier by kitBuffKey's
 spec, its owner checked: tests/helpers/landings.ts hasKitBuff / kitBuffValue,
 never `kitBuff?.id` alone; a combo window's timing without its record
 fields, tests/helpers/state.ts windowOf (statekey.ts windowKeyPart): never an exact
@@ -1035,7 +1046,16 @@ breaking the bar); `--against <id>=<r>` (repeatable),
 <file>:<CONST>=<v>` on a few fixtures: the same fights under a reading
 or a code variant (scripts/unaided-at.ts: a copy of the working tree)
 paired with the plain runs, per fight and operator before → after and
-the gates (unaidedab.ts UnaidedAb; round 70); `--windows <op>` on one
+the gates (unaidedab.ts UnaidedAb; round 70) and, there and under
+`--against <ref>`, the landings only one side has, "past the fight's end"
+marked (unaidedbyhit.ts runLandingMoves, round 84); fewer hits or weaker
+hits, the first question of any deficit: `--by-hit [--operator <op>]` (the
+gap split exactly in count, value and the check's own error, per operator
+and per skill and hit; UnaidedRun.byHit; round 84); `--windows <op>|all
+--summary`: whether the shut windows' opener came late, another first or
+never (UnaidedPress.simOpener; round 84); `--stagger`: the Stagger bar per
+press against the log's; a queue-held press says whether the check pressed
+past the same icon (UnaidedPress.ahead; round 84); `--windows <op>` on one
 fixture: why the simulation itself shut that operator's windows (every
 opening and refresh from the simulation's own window events,
 TimelineScenario.recordWindows, round 70), the check's opener followed
@@ -1050,7 +1070,8 @@ lock-roots.ts; a root whose press the placement chose among a shared
 key's skills or opened beside its key's running cast is the
 placement's, UnaidedPress placedBy / sharedKey / split, counted apart),
 the logged basic pairs against a step's window and action:
-`--chain-pairs [--through-skill]`, two commits' kept runs side by side:
+`--chain-pairs [--through-skill]` (`--offsets`: by the frames from the
+window's first, per operator and step), two commits' kept runs side by side:
 `--against <ref>` (no "=": a reading is the variant above), all from
 measure's kept unaided runs; per press of an
 owner a kit stack's or kit buff's value on both sides: `--stack
@@ -1074,7 +1095,10 @@ free time the log's, packages/logs teammatesteps.ts; per operator,
 stretch length, cause and reach class, `--against <id>=<r>,…` a column
 per reading, `--log-timing` the log's first-step delays, `--from
 <after.jsonl> --compare <before.jsonl>` two codes' rows before → after
-and the fights that moved; round 67: a share of free time hid +41.8%
+and the fights that moved, the model's share from its steps with a hit
+(landedSteps, round 84); the rows' other tables, `node
+scripts/probes/teammates/step-value.ts <rows> [--pace] [--runs]
+[--consistency] [--by-length] [--operator <op>]`; round 67: a share of free time hid +41.8%
 steps); which view
 answers a question: `zmdlogs which "<question>"` (the views, scripts/
 and scripts/probes/); `zmdlogs events
@@ -1365,7 +1389,11 @@ buff a trigger ends while giving a buff another ultimate of the kit
 needs (Arcane's array into Gloompurge Arcana; Liino's End Stance stays a
 cut), and a buff only damage modifiers read (policydiag.ts
 `onlyModifiersRead`) is a cut only where the run without the press lands
-a later hit that reads it (Rossi's ult_crit_damage; round 72): the
+a later hit that reads it (Rossi's ult_crit_damage; round 72; a later
+press that needed the one left out is left out alone, round 84), and a
+buff the pressed skill spends by design is none (policydiag.ts
+`spentByPress`, its test lists every kit's: Da Pan's Prep Ingredients,
+Avywenna's Thunderlances EX): the
 example checks are policydiag.ts `exampleChecks`, played at the lists'
 own fight (`rulesScenario`, 300 s; round 72), which
 tests/policy-checks.test.ts holds every example list to (the CLI's
@@ -1669,7 +1697,13 @@ complex to verify"):
   the copy's: a git-ignored file or folder it names (a scratch/ script,
   scratch/r61/), and the git-ignored paths a git-ignored JSON file of it
   names, are copied in at queue time (a path in a script's own code
-  isn't: give it absolute), one the commit lacks refused before the queue; `--history [hours]`: what the queue's waits were spent
+  isn't: give it absolute), one the commit lacks refused before the queue;
+  what it writes there under scratch/, or at a path it names, comes back
+  after the run, under scratch/from-copy/ where that would overwrite
+  another file (copy-outputs.ts bringBack, round 84); many short jobs from
+  one call: `with-lock --each <file> --name <prefix>`, a command a line,
+  each its own ticket and log, the next queued when the one before has its
+  turn (lock-each.ts, round 84); `--history [hours]`: what the queue's waits were spent
   behind; `--by-kind`: by waiter kind and the kind running meanwhile;
   `--kind single` for a single-threaded job: up to three run
   side by side, and one of one thread expected under 10 min (`--expect
@@ -1704,9 +1738,17 @@ complex to verify"):
   round 70).
 - Timing claims: `npm run bench -- "<cmd A>" "<cmd B>"` (alternating runs,
   CPU seconds and load; `--lock --at <A> "<cmd>" --at <B> "<cmd>"`: two
-  commits' code in one exclusive ticket; `--keep-output <dir>`; it ends
+  commits' code in one exclusive ticket, a git-ignored script it names
+  copied in; `--keep-output <dir>`; it ends
   with a `to quote:` line, the command a doc's speed claim quotes), never
-  two runs at different times. Another
+  two runs at different times. Quote a ratio only where bench says
+  `decided` (the pairs' 95% interval leaves 1 out, bench-noise.ts; round
+  84: a locked ×0.90 of 3 pairs was a change of at most 1.3%); an
+  UNDECIDED change of a few percent takes the pairs it names or the
+  changed functions' times (`profile.ts --base <ref>`). A script that
+  starts the CLI or a measured command passes young-generation.ts
+  `youngGenerationEnv` (tests/young-generation.test.ts; round 84: a
+  profile's GC read twice the CLI's). Another
   commit's code beside this one: `node scripts/at-commit.ts <ref>
   [--patch f] [--set <file>:<CONST>=<value>]` (a worktree under
   scratch/at/ with its own packages linked; `--set` as measure's,
@@ -1719,7 +1761,12 @@ complex to verify"):
   args]`. Never copy older source files over the tree for an A/B. Where
   the time goes: `node scripts/profile.ts -- <efsim args|script>` (self
   and inclusive time per function; `--children f`, `--base <ref>`: the
-  base's profiles kept by commit tree and command, `--fresh`); a
+  base's profiles kept by commit tree and command, `--fresh`; `--read
+  <dir> --lines f` prints that table alone; `EFSIM-DONE profile`); what a
+  named function costs a run, a cost no profile line shows: `node
+  scripts/probes/speed/repeat-bound.ts --fn <file>:<function> -- <efsim
+  args>` (its calls made k more times in place; `--count`; a probe with
+  counters of its own starts from speed/hook.ts; round 84); a
   speed lead's files: `node scripts/lead-files.ts --profile
   scratch/profile/<time> --split …`. A
   behaviour-preserving change to the rule driver or the timeline: per
@@ -1728,8 +1775,10 @@ complex to verify"):
   base's), and at the end `node
   scripts/with-lock.ts --kind single --at worktree node
   scripts/probes/planning/rule-runs.ts --base <base> --all --zero
-  --quiet` (both sides, every "all" digest side by side, and playRules'
-  CPU seconds), or the whole proof in one ticket: `npm run measure --
+  --check --guide --quiet` (both sides, every "all" digest side by side,
+  a difference named by part (play, check, guide), the CPU of each part
+  and the play's µs per landing, the one a speed round quotes; round 84),
+  or the whole proof in one ticket: `npm run measure --
   --base <ref> --with-smoke --with-team-ab <ref> --with-identity <ref>
   --with-rule-runs <ref>`.
   Game-data questions: `efsim gamedata tree <id>` (`--path` for one
@@ -1834,6 +1883,8 @@ brief that calls a logged hit a recorded burst checks it with `efsim
 zmdlogs record <fixture>` first (round 41: e82d's 9.12 s final was a
 fallback at the expected crit; the recorded burst was the capped
 11.11 s killing blow). Name
+the round's number (`node scripts/journal.ts round`: the last one in
+use, a one-off task's brief too, round 84) and
 the base commit (or branch) in a sub-agent's brief (check
 each accuracy lead first: `node scripts/lead-status.ts <id@time|words>…`
 says whether docs/open-problems.md marks it fixed, open or both, and the
@@ -1895,7 +1946,10 @@ back", for the lead to apply after the merge), and
 merge with `npm run merge -- <branch>…` (`node scripts/test-inputs.ts
 --merge <commit>` / `--merges <base>..<ref>`: what a premerge at a merge
 runs again, and why) (one or a batch; rebuilds the
-journal, saves the tests related to code both sides changed for `npm run
+journal, keeps both sides of a Markdown file where each only added lines,
+naming it to read; an agent's `git merge --no-stat main` stopped at
+conflicts gets the same from `npm run merge -- --resolve`, round 84;
+saves the tests related to code both sides changed for `npm run
 merge -- --tests` (background mode, 2 h, `EFSIM-DONE merge-tests`), says when
 snapshots need `npm run snapshots:update`: once per batch). A round's
 branches merge as one batch once each passed its premerge, and an agent
