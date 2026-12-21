@@ -19,6 +19,12 @@
 //       KB a landing. `--top n` rows (default 40); `--callers <function>`: that function's bytes by its caller.
 //   --sites <spec>     also count calls at sites: `<file>:<line text>` pairs joined by `;;`, a counter put at each
 //                      line's start (`packages/engine/src/x.ts:  const a = f(`), printed per landing
+//   --lines <file>:<function>,…   the bytes between line marks inside those functions (a file relative to its
+//                      package's src: `timeline/landing.ts:landHit`, `logeffects.ts:countedInstances`): each line's
+//                      stretch to the next mark, its callees included, as `<function>:<line>` rows
+//   --bound-garbage <KB> [--runs n]   the CPU a GB of garbage costs this run: the command plain and with <KB> of
+//                      short-lived 72-byte records made at every landing, alternating, n runs each (default 3; run it
+//                      under `node scripts/with-lock.ts --kind single`); prints CPU and MB per side and s per GB
 // Writes nothing; the command's own output is dropped. Results: docs/design/timeline.md "Allocations per landing (round 83)".
 import { spawnSync } from "node:child_process";
 import { createRequire, register } from "node:module";
@@ -64,18 +70,20 @@ SITES.forEach(([file, line], i) => {
 });
 const FUNCTIONS = ${JSON.stringify(mode.functions)};
 const LINES = ${JSON.stringify(mode.lines)};
+// A --lines file names a module relative to a package's src (buffs.ts is packages/engine/src/buffs.ts, not timeline/buffs.ts).
+const inSrc = (url, f) => /\/packages\/[a-z]+\/src\//.test(url) && url.split(/\/packages\/[a-z]+\/src\//)[1] === f;
 export async function load(url, context, nextLoad) {
   const r = await nextLoad(url, context);
   if (!url.startsWith("file:")) return r;
   const file = Object.keys(EDITS).find((f) => url.endsWith("/" + f));
   const tree = FUNCTIONS?.find((p) => url.includes("/" + p));
-  if (!file && !tree && !LINES.some(([f]) => url.endsWith("/" + f))) return r;
+  if (!file && !tree && !LINES.some(([f]) => inSrc(url, f))) return r;
   let source = typeof r.source === "string" ? r.source : Buffer.from(r.source).toString("utf8");
   for (const [from, to] of file ? EDITS[file] : []) {
     if (source.split(from).length !== 2) throw new Error("alloc-census: " + file + " hasn't exactly one " + JSON.stringify(from.slice(0, 80)));
     source = source.replace(from, () => to);
   }
-  const lined = LINES.filter(([f]) => url.endsWith("/" + f));
+  const lined = LINES.filter(([f]) => inSrc(url, f));
   if (lined.length) {
     // Marks inside a function (a top-level declaration, its body to the first "}" at column 0): before each line that
     // starts a statement (const, let, if, for, return, …, after a line ending in ";", "{" or "}"), a call naming the
@@ -310,7 +318,7 @@ export function measured(mode: Mode, args: readonly string[]): { census: Census;
   const flags = [YOUNG_GENERATION_FLAG, "--trace-gc-nvp", ...(mode.functions || mode.lines.length ? ["--expose-internals", "--no-warnings"] : []), "--import", fileURLToPath(import.meta.url)];
   const r = spawnSync(process.execPath, [...flags, "packages/cli/src/main.ts", ...args], { env: { ...process.env, EFSIM_ALLOC_MODE: JSON.stringify(mode) }, encoding: "utf8", maxBuffer: 1 << 30 });
   const line = r.stderr.split("\n").find((l) => l.startsWith("EFSIM-ALLOC "));
-  if (r.status !== 0 || !line) throw new Error(`the command failed (exit ${r.status}): ${r.stderr.slice(-800)}`);
+  if (r.status !== 0 || !line) throw new Error(`the command failed (exit ${r.status}): ${r.stderr.split("\n").filter((l) => /Error|error/.test(l)).map((l) => l.slice(0, 300)).join("\n") || r.stderr.slice(-800)}`);
   let traced = 0;
   for (const m of r.stdout.matchAll(/ allocated=(\d+) /g)) traced += Number(m[1]);
   return { census: JSON.parse(line.slice("EFSIM-ALLOC ".length)) as Census, traced };
