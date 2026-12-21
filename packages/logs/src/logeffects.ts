@@ -2,12 +2,13 @@
 // types from BuffData), counted as the game counts instances (stacking keys, caps), the team's panels and food. The
 // log check (logcheck.ts) takes from these only what the engine doesn't model, and compares the rest with the engine.
 
-import { allActions, applyBuff, attrModifier, computeStats, DEFAULT_STAT_OPTIONS, effectiveKit, foodOf, readingDoesNotApply, SNAPSHOT_ZONES, triggerSkillId, type Build, type Element, type GameData, type Modifier, type OperatorKit, type ReactionKind, type SkillType, type StatPanel } from "@efsim/engine";
+import { allActions, applyBuff, attrModifier, computeStats, DEFAULT_STAT_OPTIONS, effectiveKit, foodOf, readingDoesNotApply, SNAPSHOT_ZONES, triggerSkillId, type Build, type Element, type GameData, type Modifier, type OperatorKit, type ReactionKind, type SkillType, type StatPanel, type Zone } from "@efsim/engine";
 import { isBuffFileListed, readBuffFile, type RawBuffFile } from "@efsim/data";
 import { fixtureData, readsIn, runVersion, type RunVersion } from "./fixturedata.ts";
 import { type LogEffect, type LogFixture, type LogHit } from "./zmdlogs.ts";
 
-const skillTypeCache = new Map<string, SkillType | null>();
+/** buffSkillType's answers by game version, then buff id (no key string per call, round 83); nothing invalidates them. */
+const skillTypeCache = new Map<string, Map<string, SkillType | null>>();
 
 /**
  * Logged effects say zone and element but not skill type. A buff's own
@@ -15,18 +16,19 @@ const skillTypeCache = new Map<string, SkillType | null>();
  * comes from its BuffData file when there is one (the run's game version's: RunVersion).
  */
 export function buffSkillType(at: RunVersion, buffId: string): SkillType | null {
-  const key = `${runVersion(at)}\0${buffId}`;
-  const cached = skillTypeCache.get(key);
-  if (cached !== undefined) return cached;
-  let result: SkillType | null = null;
-  if (isBuffFileListed(buffId)) {
-    const types = new Set(
-      (buffFile(at, buffId)?.attributeModifiers ?? []).map((m) => attrModifier(m.attr, 0, "")?.skillType).filter((t) => t !== undefined),
-    );
-    if (types.size === 1) result = [...types][0] as SkillType;
-  }
-  skillTypeCache.set(key, result);
+  const version = runVersion(at);
+  let types = skillTypeCache.get(version);
+  if (types === undefined) skillTypeCache.set(version, (types = new Map()));
+  let result = types.get(buffId);
+  if (result === undefined) types.set(buffId, (result = buffFileSkillType(at, buffId)));
   return result;
+}
+function buffFileSkillType(at: RunVersion, buffId: string): SkillType | null {
+  if (!isBuffFileListed(buffId)) return null;
+  const types = new Set(
+    (buffFile(at, buffId)?.attributeModifiers ?? []).map((m) => attrModifier(m.attr, 0, "")?.skillType).filter((t) => t !== undefined),
+  );
+  return types.size === 1 ? ([...types][0] as SkillType) : null;
 }
 
 /** What kind of damage a hit is, for buffs limited to some kinds (BuffData decorate masks). */
@@ -41,12 +43,24 @@ export type HitCategory = SkillType | "none" | ReactionKind;
 const MASK_BITS: Readonly<Record<string, number>> = { basic: 128, battle: 256, ultimate: 512, combo: 8192, burst: 33554432 };
 const KNOWN_MASK = Object.values(MASK_BITS).reduce((a, b) => a | b, 0);
 
-const buffCache = new Map<string, RawBuffFile | null>();
+/**
+ * The read BuffData files by game version, then buff id (a two-level map: a
+ * key string built per call had been 150 MB of c77c's check, round 83).
+ * Nothing invalidates it: a kept version's files never change in a process.
+ */
+const buffCache = new Map<string, Map<string, RawBuffFile | null>>();
 /** A BuffData file of the run's game version (RunVersion: its data or its fixture), or null; once per version and id. */
 export function buffFile(at: RunVersion, buffId: string): RawBuffFile | null {
-  const key = `${runVersion(at)}\0${buffId}`;
-  if (!buffCache.has(key)) buffCache.set(key, isBuffFileListed(buffId) ? readsIn(at, () => readBuffFile(buffId)) : null);
-  return buffCache.get(key) ?? null;
+  const version = runVersion(at);
+  let files = buffCache.get(version);
+  if (files === undefined) buffCache.set(version, (files = new Map()));
+  let file = files.get(buffId);
+  if (file === undefined) files.set(buffId, (file = readListedBuffFile(at, buffId)));
+  return file;
+}
+/** buffFile's read on a miss, apart: a closure over buffFile's parameters would build its context at every call. */
+function readListedBuffFile(at: RunVersion, buffId: string): RawBuffFile | null {
+  return isBuffFileListed(buffId) ? readsIn(at, () => readBuffFile(buffId)) : null;
 }
 
 /** Whether a buff's damage modifiers reach this kind of hit. Masks with unknown bits or other check types aren't filtered. */
@@ -73,12 +87,25 @@ export type StackCap = (buffId: string, key: string) => number | null;
  * buff_wpn_lance_0014_damageup).
  */
 export function teamStackCaps(panels: readonly StatPanel[]): StackCap {
-  const norm = (id: string) => id.replace(/^(sk_|passive_|buff_)/, "").replace(/_/g, "");
+  // The answers by buff id, then key (round 83: every call normalised every panel source's id again, 2.9 KB a call,
+  // eight calls a landing in c77c's check). Nothing invalidates it: the panels are the closure's, never changed after.
+  const answers = new Map<string, Map<string, number | null>>();
   return (buffId, key) => {
-    const b = norm(buffId);
-    for (const p of panels) for (const [id, bb] of Object.entries(p.sources)) if (b.startsWith(norm(id)) && bb[key] !== undefined) return bb[key] as number;
-    return null;
+    let byKey = answers.get(buffId);
+    if (byKey === undefined) answers.set(buffId, (byKey = new Map()));
+    let cap = byKey.get(key);
+    if (cap === undefined) byKey.set(key, (cap = prefixCap(panels, buffId, key)));
+    return cap;
   };
+}
+function normSourceId(id: string): string {
+  return id.replace(/^(sk_|passive_|buff_)/, "").replace(/_/g, "");
+}
+/** teamStackCaps's answer: the value of `key` in the first panel source whose id prefixes the buff's. */
+function prefixCap(panels: readonly StatPanel[], buffId: string, key: string): number | null {
+  const b = normSourceId(buffId);
+  for (const p of panels) for (const [id, bb] of Object.entries(p.sources)) if (b.startsWith(normSourceId(id)) && bb[key] !== undefined) return bb[key] as number;
+  return null;
 }
 
 /** The skill that applies one of a kit's buffs (a hit's skill or a trigger's source), as kitBuffModifiers finds it. */
@@ -129,20 +156,36 @@ export function kitStackCaps(data: GameData, panels: ReadonlyMap<string, { reado
 }
 
 export function countedInstances(at: RunVersion, effects: readonly LogEffect[], cap: StackCap = () => null): LogEffect[] {
-  const groups = new Map<string, LogEffect[]>();
+  // Groups by a scan of the groups so far, not a Map by a key string built per effect, each group growing in place; a
+  // group of one isn't sorted or copied, and the kept ones are pushed one by one (round 83: the key strings, the Map,
+  // every effect's copy of its group and every group's sort, slice and spread were 32 KB a call in a log check, a
+  // call per hit). The same instances in the same order: groups in their first effect's order (a group is the same
+  // stacking key or buff, zone and element, as the key was), each strongest first (a stable sort), its first `limit`
+  // (slice's reading of it).
+  const groups: { readonly keyed: boolean; readonly name: string; readonly zone: Zone; readonly element: Element | null; readonly list: LogEffect[] }[] = [];
   for (const e of effects) {
     // Strongest-only buffs of different files with one stacking key are one buff (BuffData stackingKey).
     const st = buffFile(at, e.buff)?.stacking;
-    const k = `${st?.type === 1 && st.key ? `key:${st.key}` : e.buff}|${e.zone}|${e.element}`;
-    groups.set(k, [...(groups.get(k) ?? []), e]);
+    const keyed = st?.type === 1 && !!st.key;
+    const name = keyed ? (st.key as string) : e.buff;
+    let g: LogEffect[] | undefined;
+    for (const x of groups) {
+      if (x.keyed === keyed && x.name === name && x.zone === e.zone && x.element === e.element) {
+        g = x.list;
+        break;
+      }
+    }
+    if (g) g.push(e);
+    else groups.push({ keyed, name, zone: e.zone, element: e.element, list: [e] });
   }
   const out: LogEffect[] = [];
-  for (const g of groups.values()) {
-    const stacking = buffFile(at, (g[0] as LogEffect).buff)?.stacking;
-    const sorted = [...g].sort((a, b) => b.value - a.value);
-    const keyed = stacking?.maxStacksKey ? cap((g[0] as LogEffect).buff, stacking.maxStacksKey) : null;
+  for (const { list: g } of groups) {
+    const first = g[0] as LogEffect;
+    const stacking = buffFile(at, first.buff)?.stacking;
+    const sorted = g.length > 1 ? g.sort((a, b) => b.value - a.value) : g;
+    const keyed = stacking?.maxStacksKey ? cap(first.buff, stacking.maxStacksKey) : null;
     const limit = stacking?.type === 1 ? 1 : (stacking?.maxStacks ?? keyed ?? sorted.length);
-    out.push(...sorted.slice(0, limit));
+    for (const e of limit >= sorted.length ? sorted : sorted.slice(0, limit)) out.push(e);
   }
   return out;
 }
@@ -159,18 +202,27 @@ export function effectElements(at: RunVersion, e: LogEffect): readonly Element[]
 
 /** The log's effects as modifiers, counted and filtered by their BuffData files of the run's game version (RunVersion). */
 export function logModifiers(at: RunVersion, effects: readonly LogEffect[], category: HitCategory | null = null, cap?: StackCap): Modifier[] {
-  return countedInstances(at, effects.filter((e) => maskReaches(at, e.buff, category)), cap).flatMap((e) => {
+  // Loops, no flatMap and no closure per effect (round 83); the same modifiers in the same order, keys included.
+  const reaching: LogEffect[] = [];
+  for (const e of effects) if (maskReaches(at, e.buff, category)) reaching.push(e);
+  const out: Modifier[] = [];
+  for (const e of countedInstances(at, reaching, cap)) {
     const skillType = buffSkillType(at, e.buff);
-    const of = (element: Element | null): Modifier => ({
-      zone: e.zone,
-      value: e.value,
-      ...(element ? { element } : {}),
-      ...(skillType ? { skillType } : {}),
-      source: `log buff ${e.buff}`,
-      gameBuff: e.buff,
-    });
-    return (effectElements(at, e) ?? [null]).map(of);
-  });
+    const elements = effectElements(at, e);
+    if (elements === null) out.push(logModifier(e, null, skillType));
+    else for (const element of elements) out.push(logModifier(e, element, skillType));
+  }
+  return out;
+}
+function logModifier(e: LogEffect, element: Element | null, skillType: ReturnType<typeof buffSkillType>): Modifier {
+  return {
+    zone: e.zone,
+    value: e.value,
+    ...(element ? { element } : {}),
+    ...(skillType ? { skillType } : {}),
+    source: `log buff ${e.buff}`,
+    gameBuff: e.buff,
+  };
 }
 
 

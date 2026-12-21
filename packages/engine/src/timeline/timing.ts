@@ -122,7 +122,8 @@ export function needsWindow(ctx: TimelineContext, operator: string, skill: KitSk
 /** The real frame of an action's skill frame `x`: from its start, less what its jumps skipped (a skipped frame is its jump's). */
 export function actionFrame(cur: Acting, x: number): number {
   let f = cur.frame + x;
-  for (const j of cur.skips ?? []) {
+  if (!cur.skips) return f;
+  for (const j of cur.skips) {
     if (x <= j.from) continue;
     if (x < j.to) return j.at;
     f -= j.length;

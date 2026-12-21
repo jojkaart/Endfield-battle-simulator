@@ -121,14 +121,10 @@ export function teammateAttack(ctx: TimelineContext, st: TimelineState, x: Pendi
   if (next && next.from > x.frame) return schedule(st, [{ ...x, frame: next.from }]);
   const skill = next?.skill ?? chainHead(ctx, st, op, x.frame);
   if (!skill) return st;
-  const r = castSkill(ctx, st, op, skill, x.frame, false);
-  const acting = r.state.acting[op];
-  const cast = r.state.casts.at(-1);
-  let s: TimelineState = {
-    ...r.state,
-    ...(acting ? { acting: { ...r.state.acting, [op]: { ...acting, auto: true as const } } } : {}),
-    ...(cast?.operator === op ? { casts: [...r.state.casts.slice(0, -1), { ...cast, teammate: true as const }] } : {}),
-  };
+  // Its acting record `auto` and its cast record `teammate`, made so by the cast itself (round 83: a rewrite here
+  // copied the fight's whole cast list twice per attack).
+  const r = castSkill(ctx, st, op, skill, x.frame, false, false, { teammate: true });
+  let s: TimelineState = r.state;
   const after = s.chainNext[op];
   s = schedule(s, [after ? { ...x, frame: Math.max(x.frame + 1, after.from), step: "next" } : { ...x, frame: exclusiveUntil(ctx, s, op) + teammatePauseFrames(ctx), step: "again" }]);
   return runTriggers(ctx, s, r.events, r.origin);

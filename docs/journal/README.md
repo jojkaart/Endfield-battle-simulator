@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-21: Round 83: allocations per landing](2026-12-21-11-round-83-allocations-per-landing.md)
 - [2026-12-21: Round 81 C: work not done (the rule searches' staged screen)](2026-12-21-10-round-81-c-work-not-done-the-rule-searches-staged-screen.md)
 - [2026-12-21: Round 82: the enemy's attacks in simulations](2026-12-21-09-round-82-the-enemy-s-attacks-in-simulations.md)
 - [2026-12-21: Round 81 B: compiled kits measured, not built](2026-12-21-08-round-81-b-compiled-kits-measured-not-built.md)
