@@ -175,6 +175,11 @@ describe("scratch citations in the standing docs", () => {
       [2, "Scratch probes"],
       [2, "scratch script"],
     ]);
+    // Round 84 (the round-73-c-records-docs-checks report point 2): a question table's first cell asks, it cites nothing.
+    expect(scratchCites("| Which cache a scratch script should read | `efsim zmdlogs hits --cache-dir` |\n| Counts of scratch/a.ts | 12 (a scratch probe) |").map((c) => [c.line, c.cited])).toEqual([
+      [2, "scratch/a.ts"],
+      [2, "scratch probe"],
+    ]);
     expect(["docs/design/rules.md", "docs/open-problems.md", "docs/journal/2026-12-19-01-x.md", "docs/friction/x.md", "docs/tried/README.md", "docs/for-the-lead/x.md", "CLAUDE.md"].filter(isStandingDoc)).toEqual(["docs/design/rules.md", "docs/open-problems.md"]);
     const repo = tempRepo("efsim-scratch-cites-");
     const base = repo.commit("base", { "docs/a.md": "counts (scratch scripts, not kept)\nscratch/old.ts\n", "docs/journal/x.md": "scratch/j.ts\n" });

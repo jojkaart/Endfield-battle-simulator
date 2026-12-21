@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { declarationFate, declarationText, DONE_FAILURE, DONE_SUCCESS, type DoneWorld, doneExit, doneLineOf, holdoutReach, openedBy, outputState, RUNS_DIR, rerunLines, runRecordFile, sameNewTests, tailOf, touchingDeclaration, waitDone, waitDoneOptions, waitOptions, waitProgress, waitRef, where } from "../scripts/runstate.ts";
+import { codeLines } from "./helpers/code-text.ts";
 import { tempRepo } from "./helpers/git-repo.ts";
 
 describe("runstate --where", () => {
@@ -174,14 +175,21 @@ describe("runstate --where", () => {
     const root = join(import.meta.dirname, "..");
     const naming = (readdirSync(join(root, "scripts"), { recursive: true }) as string[])
       .filter((f) => f.endsWith(".ts") && f !== "runstate.ts")
-      .filter((f) => {
-        const code = readFileSync(join(root, "scripts", f), "utf8")
-          .replace(/\/\*[\s\S]*?\*\//g, "")
-          .replace(/(^|\s)\/\/.*$/gm, "");
-        return /scratch\/runs|["']scratch["']\s*,\s*["']runs["']/.test(code);
-      });
+      .filter((f) => codeLines(readFileSync(join(root, "scripts", f), "utf8"), /scratch\/runs|["']scratch["']\s*,\s*["']runs["']/).length > 0);
     expect(naming, "a file of its own outside scratch/runs/ (merge.ts SAVED_TESTS), or a job's record through runstate.ts runRecordFile").toEqual([]);
     expect(runRecordFile("merge-tests")).toBe(join(RUNS_DIR, "merge-tests.json"));
+  });
+
+  // Round 84 (the round-73-b-runs-records report point 1): the suites' spawned jobs wrote this worktree's own records.
+  it("keeps the suites' run records out of the checkout's scratch/runs/, a spawned job's too", () => {
+    const root = join(import.meta.dirname, "..");
+    const own = join(root, "scratch", "runs");
+    expect(RUNS_DIR.startsWith(root)).toBe(false);
+    const child = (env: NodeJS.ProcessEnv) => spawnSync(process.execPath, ["-e", `import("./scripts/runstate.ts").then((m) => process.stdout.write(m.RUNS_DIR))`], { cwd: root, encoding: "utf8", env }).stdout;
+    expect(child(process.env)).toBe(RUNS_DIR);
+    // Outside vitest a job's record is the worktree's.
+    const { VITEST: _vitest, EFSIM_RUNS_DIR: _dir, ...plain } = process.env;
+    expect(child(plain)).toBe(own);
   });
 
   it("gives a branch's hold-out reach as counts only", () => {

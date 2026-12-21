@@ -9,6 +9,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { codeLines } from "./helpers/code-text.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const sources = (dir: string) =>
@@ -25,11 +26,7 @@ describe("stage factor readers", () => {
       .flatMap(sources)
       .filter((f) => !f.endsWith("logs/src/stage.ts") && !f.endsWith("tests/stage-factor-readers.test.ts"))
       .flatMap((f) =>
-        readFileSync(join(ROOT, f), "utf8")
-          .split("\n")
-          .map((line, i) => ({ i, line }))
-          .filter(({ line }) => FIELD_READ.test(line) && !/^\s*(\/\/|\*)/.test(line))
-          .map(({ i, line }) => `${f}:${i + 1}: ${line.trim().slice(0, 120)}`),
+        codeLines(readFileSync(join(ROOT, f), "utf8"), FIELD_READ).map(({ i, line }) => `${f}:${i + 1}: ${line.trim().slice(0, 120)}`),
       );
     expect(offenders, "a fixture's stageFactors read outside stage.ts: stageFactorAt(fx, hitOrMs) for the window at a logged hit (a break phase's breaking hit is inside it), stageFactorsOf(fx) for every window (a skill entry expanded), stageSkillEntries(fx) for a skill entry as written").toEqual([]);
   });

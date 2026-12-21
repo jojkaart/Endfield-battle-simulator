@@ -77,6 +77,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
@@ -85,10 +86,13 @@ import { headerUsage, printSubcommandHelp, wantsHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /**
- * The run records' folder: scratch/runs/, or EFSIM_RUNS_DIR's (a test that spawns a job's script, so its record never
- * overwrites the worktree's own: round 73, the round-72-lock-queue report point 3's spawn of snapshots.ts).
+ * The run records' folder: scratch/runs/; EFSIM_RUNS_DIR's (round 73, the round-72-lock-queue report point 3); or,
+ * under vitest (it sets VITEST in every worker, and what a test spawns inherits it), a folder of the checkout's own in
+ * the temporary directory, so no test's job lands among the worktree's records or over one of a real job in flight
+ * (round 84, the round-73-b-runs-records report point 1: a premerge left done-line-test.json and bench.json there).
  */
-export const RUNS_DIR = process.env.EFSIM_RUNS_DIR || join(ROOT, "scratch", "runs");
+export const RUNS_DIR =
+  process.env.EFSIM_RUNS_DIR || (process.env.VITEST ? join(tmpdir(), `efsim-test-runs-${createHash("sha1").update(ROOT).digest("hex").slice(0, 8)}`) : join(ROOT, "scratch", "runs"));
 
 export interface RunState {
   readonly job: string;

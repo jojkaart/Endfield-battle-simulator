@@ -12,6 +12,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { codeLines } from "./helpers/code-text.ts";
 import { loadGameData } from "@efsim/data";
 import { readingOf, SIMULATION_ASSUMPTIONS, traceReadings } from "@efsim/engine";
 import { checkSide, readerLines, readingSites, siteName, sitesIn } from "../packages/cli/src/readingsites.ts";
@@ -33,13 +34,7 @@ describe("assumption readers", () => {
     const offenders = ["packages/engine/src", "packages/logs/src", "packages/cli/src", "packages/data/src"]
       .flatMap(sources)
       .filter((f) => !f.endsWith("engine/src/assumptions.ts"))
-      .flatMap((f) =>
-        readFileSync(join(ROOT, f), "utf8")
-          .split("\n")
-          .map((line, i) => ({ i, line }))
-          .filter(({ line }) => byHand.test(line) && !/^\s*(\/\/|\*)/.test(line))
-          .map(({ i, line }) => `${f}:${i + 1}: ${line.trim().slice(0, 120)}`),
-      );
+      .flatMap((f) => codeLines(readFileSync(join(ROOT, f), "utf8"), byHand).map(({ i, line }) => `${f}:${i + 1}: ${line.trim().slice(0, 120)}`));
     expect(offenders, "a run's reading goes through readingOf / engineReading; a registry entry's metadata (question, readings, checkReaders) through engineAssumption(id)").toEqual([]);
   });
 

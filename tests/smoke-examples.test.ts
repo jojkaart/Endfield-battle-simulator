@@ -2,6 +2,8 @@
 // the defaults (round 60, the round-59-combo-windows report point 5: a kit assumption's default flip broke an example,
 // found by editing the kit, since smoke took no reading).
 import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { assumeLines, assumeValues, exampleReaders, examplesAssume, examplesLines } from "../scripts/smoke.ts";
@@ -51,6 +53,17 @@ describe("smoke --examples --assume", () => {
       "  d.scenario.json: plays only under them (at the defaults: step 2: shut)",
     ]);
     expect(() => assumeLines(plain, under.slice(1), {}, () => [])).toThrow(/the plays differ/);
+  });
+
+  // Round 84 (the round-75-contribution report point 2): a background --examples waited on for smoke's done line.
+  it("ends with smoke's done line and leaves no run record", () => {
+    const runs = mkdtempSync(join(tmpdir(), "efsim-smoke-runs-"));
+    const r = spawnSync(process.execPath, [join(import.meta.dirname, "..", "scripts", "smoke.ts"), "--examples", "--assume", "liino-combo-cosmovoice=never"], { encoding: "utf8", env: { ...process.env, EFSIM_RUNS_DIR: runs } });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(/no reading never/);
+    expect(r.stdout).toBe("EFSIM-DONE smoke fail\n");
+    expect(existsSync(join(runs, "smoke.json"))).toBe(false);
+    rmSync(runs, { recursive: true, force: true });
   });
 
   it("refuses --assume without --examples", () => {

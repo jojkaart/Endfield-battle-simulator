@@ -4,9 +4,55 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 412 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 413 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-21: Round 84 A: test run records, lint's callers, scan tests' code, the guard, small tools
+
+Goal: friction round 84's agent A, eleven weighted points of the round-73, 74, 75 and 81 reports (branch
+worktree-agent-ade29cf05fdcdf8fa, base bc557a4d). Tooling only: nothing under packages/ or docs/design changed. All
+points still held at the base and all are done.
+
+- **The suites' run records** (round-73-b-runs-records 1): runstate.ts `RUNS_DIR` is a folder in the temporary
+  directory under vitest, so a premerge no longer leaves `done-line-test.json` or `bench.json` in the checkout's
+  scratch/runs/, nor writes over a real job's record. The report suggested vitest.shared.ts; that file is an input of
+  every test file and of the pending logs' check, so changing it would have run both suites and snapshots' pending step
+  again on every branch. runstate.ts reads the `VITEST` variable instead, which vitest sets in its workers and a job a
+  test spawns inherits.
+- **lint:changed's named tests** (round-73-a-lint-guard 1, round-73-c-records-docs-checks 1): test-inputs.ts
+  `callersOf` adds the test files naming an exported caller of a changed function, one hop. On the report's own commit
+  (1b9cc64a, `latestTimes`) it names tests/premerge.test.ts. Two limits came from running it over the last 40 code
+  commits: a function with more than 8 callers is a hub, and a caller more than 8 test files name is left out (without
+  the second, a change to `runActions` named 74 files through `advance`). `--related` prints them as "by callers". The
+  line says what becomes of each file: "running 2 as the changed sources' own tests (…), 1 more within the 30 s
+  budget", in place of "running 0".
+- **A new `// scans:` header** (round-73-a-lint-guard 2) runs the registry's own tests, as an edit of
+  registry-checks.ts does.
+- **Scratch citations** (round-73-c-records-docs-checks 2): the words "scratch script" in a table row's first cell, a
+  question, are no citation; docs/design/data.md's two rows were the only false notes. Every other prose form counts as
+  before.
+- **Code without comments** (round-73-b-runs-records 3): tests/helpers/code-text.ts `codeText` / `codeLines`, by the
+  parser's tokens; the seven scan tests with a comment regex of their own use it. A helper of tests/ rather than of
+  test-inputs.ts, which would have joined those tests' input keys with all it imports.
+- **The guard** (round-74-a-teammates 3) leaves redirections out of a zmdlogs view's arguments wherever they stand:
+  `2>/dev/null` had left a `2`, read as a fixture's name.
+- **The --help test** (round-74-d-si-rossi 4, round-81-b-compiled-kits 2) takes any line comparing `process.argv[1]`
+  with `import.meta.url` as an entry guard, and its message quotes scratch-template.ts's.
+- **smoke --examples** (round-75-contribution 2) ends with `EFSIM-DONE smoke pass|fail`. The line alone, no run
+  record: lint:changed and measure play the examples while a queued smoke waits, and doneJob would have written over
+  its record.
+- **The next round's number** (round-75-contribution 1): `node scripts/journal.ts round`, over every branch's and
+  worktree's entries and the branches' recent commit subjects, so a round still running counts; `new` prints it too.
+  The report's optional clash check isn't built: agents of one round share its number, so a check couldn't tell them
+  from a clash.
+- **"Closed by"** (round-73-b-runs-records 2): docs/friction/README.md step 4 leaves the line to the paperwork in an
+  improvement round.
+
+Seen and left: `test-inputs.ts --related` takes about 47 s of CPU for two scripts' files at the base too (its header
+says about 15 s for the related set).
+
+CLAUDE.md lines: [docs/for-the-lead/round-84-a.md](for-the-lead/round-84-a.md).
 
 ## 2026-12-21: Round 83: allocations per landing
 
@@ -398,21 +444,3 @@ gatesFrom, nextChangeAfter, comboIcon, buttonSkill, its loop) about a
 quarter, spread over functions rounds 55, 57 and 65 already cut, none above
 10%. checkRuleRun is now about one simulation (its replay, which `replays`
 needs) and a fifth more (the runs without a press).
-
-## 2026-12-21: Round 78 A: the log replay path faster
-
-Goal: a faster log replay (`zmdlogs totals`, measure, the suites' replays) with every number the same, base 17fc5628. Proof: `node scripts/identity.ts --base 17fc5628 --full` "same" (0 of 103 development logs, 0 of 30 hold-outs, data the same) at the final commit.
-
-What was done, by profile (`node scripts/profile.ts --no-lock -- zmdlogs totals c77c`):
-
-- resources.ts rebaseCooldowns: the rate buffs compared by identity per operator, not a JSON signature per operator per buff change; the rated list kept per buff list (a WeakMap: state buff lists are never changed in place), an unchanged list returning at once.
-- replayrecord.ts sample: one pass for the live buffs, indexed by owner and id for the decided kit ids only; a sample where the buff list and every buff's activity are the same as the last one returns at once; open records reused where their expiry didn't move.
-- timing.ts startsBy (agent B's file, its own commit): whether earliestStart's frame is by a limit, without searching past it. replayedSkill, inferredPress and the unlogged step ask it; a refused press's words are made when read.
-- Resumable replays: cutTails' reruns (12 of c77c's 20 replays, 32 of d572's 40) start from a snapshot of the run without the cut, taken every 8 cast steps, at the last one before the first step that differs (replayrun.ts resumePoint; the recorder and the landing watch save their state too). A rerun only resumes when the casts differ in cutAt/whiffs alone and the run's inputs, crit mode and holds are the same objects.
-- onesided.ts logIndex appended in place (3.5 GB of quadratic allocation on c77c); holds.ts Bellman-Ford by index; holdinputs.ts heldTicks returns before building a buff's key and frames unless it ticks by the frame.
-
-Numbers (bench, base → head): c77c `zmdlogs totals` CPU 60.96 → 19.03 s (×0.31); d572 36.54 → 22.55 s (×0.62); measure's replay seconds over the 103 development logs 581 → 431 s (`zmdlogs list --costs`, both under load). c77c's allocation 15.4 → 9.3 GB.
-
-What is left: of c77c's 16.8 s sampled, replayOnce's casts (castSkill, runTriggers, advanceHeld: the engine's per-frame work, B's and C's files) and GC (about 13%); sample is 1.3 s. The second replayKitBuffs pass (reaction levels) repeats the whole cutTails sequence; sharing it across passes needs the pass's inputs proven equal and was left.
-
-Dead ends: none dropped. The last pair (77eade61, a refused press's lazy words and startsBy for the unlogged step; 1f10f60a, heldTicks' early return) benched ×0.98 CPU on c77c under load, below the round's 3% bar, though the profile put makeCast at 4.17 → 2.95 s: kept, the lead's call.
