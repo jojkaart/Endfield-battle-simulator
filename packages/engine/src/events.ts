@@ -323,6 +323,15 @@ export type TriggerActionKind =
    * as for the data's own jumps (SkillTiming.jumps).
    */
   | { readonly kind: "jump"; readonly skill: string; readonly from: number; readonly until: number; readonly to: number }
+  /**
+   * Judge again, now, the kit jump at skill frame `at` (KitSkill.jumps: its own `if`) of the owner's current cast of
+   * `skill`, taking it or dropping it: where the data's check that decides a jump runs at a later frame than the cast's
+   * start, before that frame's landings (a `delay` trigger on the cast runs before them). The cast's own judgement at
+   * its start stays the forecast its plans read (casting.ts castJumps). Rossi's battle skill: Vulnerable read at frame
+   * 35 (CheckBuffStackNumAdvanced), before that frame's Lift, for the JumpToAction at 37 (round 77: a stack running out
+   * in those 35 frames gives no Wolven Ambrage). Past `at`, or another skill: nothing.
+   */
+  | { readonly kind: "judgeJump"; readonly skill: string; readonly at: number }
   /** Drop the owner's hits still to land from one of its triggers (a cast ending a volley on its way: FinishBuff of its launcher). */
   | { readonly kind: "cancelHits"; readonly trigger: string }
   /**

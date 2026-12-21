@@ -20,7 +20,7 @@ import { actionFrame, ownWindowSkills, playheadOf } from "./timing.ts";
 import { artsIntensity, attackerSide, eventCountOf, eventSourceOf, healEvents, retakeCombustionSnapshots, situationAt, statusTweaks, triggerCheckContext, triggerSituation } from "./situation.ts";
 import { asEvents, delayBursts, draw, landHit, recordStatus, type StatusCrits, withLoggedReactionLevel } from "./landing.ts";
 import { castSkill, endCurrentSkill, takeJump, ultimateChannelHold } from "./casting.ts";
-import { schedule } from "./schedule.ts";
+import { ofCast, schedule } from "./schedule.ts";
 import { withStageCast, withStageRules } from "./stagerules.ts";
 
 /**
@@ -447,6 +447,22 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         const r = takeJump(st, { kind: "jump", frame, clock: { operator: owner }, cast: { operator: owner, index: cur.cast }, operator: owner, from: playhead, to: a.to });
         st = rebaseCooldowns(ctx, st, r.state, frame);
         events.push(...r.events);
+        break;
+      }
+      case "judgeJump": {
+        const cur = st.acting[owner];
+        if (!cur || cur.skill !== a.skill || cur.cast === undefined) break;
+        const playhead = playheadOf(cur, frame);
+        if (playhead >= a.at) break;
+        const kit = ctx.kits.get(owner)?.skills.find((s) => s.skillId === a.skill)?.jumps?.find((k) => k.at === a.at && !k.off);
+        const data = timingOf(ctx, a.skill).jumps.find((j) => j.conditional && j.at === a.at && (kit?.to === undefined || kit.to === j.to));
+        if (!kit || !data) break;
+        const index = cur.cast;
+        const taken = kit.if === undefined || decide(kit.if, ec());
+        const mine = (x: (typeof st.scheduled)[number]) => x.kind === "jump" && !x.end && x.then === undefined && ofCast(x, owner, index) && x.from === a.at && x.to === data.to;
+        const has = st.scheduled.some(mine);
+        if (!taken && has) st = { ...st, scheduled: st.scheduled.filter((x) => !mine(x)) };
+        else if (taken && !has) st = schedule(st, [{ kind: "jump", frame: frame + (a.at - playhead), clock: { operator: owner }, cast: { operator: owner, index }, operator: owner, from: a.at, to: data.to }]);
         break;
       }
       case "cancelHits":
