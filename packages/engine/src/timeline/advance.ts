@@ -20,6 +20,7 @@ import { asEvents, draw, landBurst, landHit, recordStatus, type StatusCrits } fr
 import { castSkill, endCurrentSkill, settleCastBuffs, takeJump } from "./casting.ts";
 import { consumerOperators, dueBefore, IN_FRAME_RANK, ofCast, schedule, stepOf, unschedule, type OrderAt } from "./schedule.ts";
 import { teammateAttack } from "./teammates.ts";
+import { nextTypical } from "./enemyattacks.ts";
 import { otherTargetTick, withTarget } from "./targets.ts";
 
 /**
@@ -313,8 +314,11 @@ function runScheduled(ctx: TimelineContext, st: TimelineState, x: Scheduled): Ti
       const holds = !x.if || decide(x.if, evalContext(ctx.data, ctx.builds.get(caster) as Build, panelAt(ctx, caster, x.frame), "", situationAt(ctx, caster, st, x.frame)));
       return holds ? gainEnergy(ctx, st, x.operator, x.amount, x.frame, { source: "sp" }) : st;
     }
-    case "enemyAction":
-      return enemyAct(ctx, st, x);
+    case "enemyAction": {
+      // A typical attack or charge schedules the next of its kind as it acts (enemyattacks.ts nextTypical, round 82).
+      const next = nextTypical(ctx, x);
+      return enemyAct(ctx, next ? schedule(st, [next]) : st, x);
+    }
     case "auto":
       return teammateAttack(ctx, st, x);
     case "hit":

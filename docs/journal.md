@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 410 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 412 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -46,6 +46,117 @@ no lever (a larger young generation: CPU ×1.01).
 **Problems.** The machine's load (13 to 22 under the lock, other worktrees'
 unlocked jobs) made the GC pause shares and the bench noisy; the CPU medians
 are quoted with their load.
+
+## 2026-12-21: Round 81 C: work not done (the rule searches' staged screen)
+
+**Goal.** The owner wants the simulator much faster; round 81 goes after
+work the engine needn't do. Agent C's part, the lead's suspicion 4:
+whole fights played more than once (the example checks' counterfactual
+re-plays, and every search candidate played in full on every seed), on
+`efsim rules --guided` and `gear-loop` with the Si team.
+
+**Done.**
+- A census first: scripts/probes/speed/search-census.ts runs the
+  searches with every batch of runs reported (rulespool.ts
+  `observeBatches`: kind, runs, checked runs, CPU over every thread) and
+  each round's candidates per seed (GuidedOptions.census). The screen was
+  57.5% of the Si example's guided search (28.6% of one that keeps an
+  edit, 16% of gear-loop's CPU); after 3 of its 6 seeds 27 of 36, 25 of
+  45 and 10 of 34 candidates were below zero by over two standard errors,
+  none of which the full screen sent on. checkRuleRun costs 0.89 of a
+  plain run but is played only for the kept list's checks (passed
+  candidates 3.8%, the verify runs, the example checks). A candidate's
+  run is the current list's up to a median 4.6% of the fight (mean 23.6%):
+  a fork from the current list's run would save at most a quarter of a
+  candidate's run, not built. docs/design/rules.md "The search's staged
+  seeds (round 81)" has the tables.
+- guided.ts screens every candidate on 3 seeds first (`--screen-first`)
+  and plays only those not below the bar (DROP_Z 2) on the other three;
+  a survivor's numbers are the one-stage screen's. gear-loop reuses a
+  search on a gear and list it has searched (deterministic), and plays
+  the start once when the loop changed nothing.
+- guided-ab.ts takes `--rules <team>=<file>`: every example list is at its
+  optimum, so a search change kept nothing on them.
+
+**Proof and numbers.** guided-ab, the stage off against on (screen 6,
+confirm 24, max 32 seeds): the five example lists and four lists one rule
+worse, the same final list on all nine, runs 7,032 → 5,910. Bench (one
+exclusive ticket, at 17c275af and the tree): `rules --guided` on the Si
+example CPU 295.6 → 225.5 s (×0.76, wall 93.9 → 75.8 s), from the list
+without Rossi's combo rule 719.3 → 623.8 s (×0.87); `gear-loop --rounds
+2` 1,728.6 → 1,801.1 s (one run each: noise; about 3% of its runs saved).
+No engine change: µs per landing, the plain `efsim rules` runs and the
+log replay are the base's.
+
+**Dropped.** The confirm seeds staged the same way after twice the screen
+seeds: no candidate sent on was below the bar there (0 of 13),
+docs/tried/2026-12-21-guided-confirm-first.diff.
+
+**Left.** gear-loop's CPU is its gear ascent (46–54%: gearrules.ts, not
+this round's file; its marginal values and loadouts, few of them below
+the bar) and its final comparisons (the runner-ups are within twice
+their standard error by construction). A fork of the current list's run
+at a candidate's first differing press is the one bit-exact saving left
+in the guided search (about a fifth of its CPU), at the price of the rule
+driver's state kept at every decision.
+
+## 2026-12-21: Round 82: the enemy's attacks in simulations
+
+**Goal** (the owner): "add enemy attacks so those combos light". A rules
+run's enemy attacked no one, so round 80's slot ranking scored Ember,
+Catcher, Purrchena and Snowshine with their attack-lit combos dark.
+
+**Done.**
+- EnemyData.attacks (packages/data enemyAttacks.ts): an enemy's attack
+  skills from its SkillData (each DamageAction's frame from the skill's
+  start and its element; Rhodagn ten skills, two of them Heat) and its
+  rhythm from the logs. The logs record no enemy action; what attacks set
+  off (Ember's listed ATK talent runs, Ember's and Purrchena's combos,
+  Snowshine's and Catcher's bashes, Purrchena's blocks, Fluorite's
+  Unpredictable) merged within 1 s gives 6.4 attack moments a minute pooled
+  over 04d4, 7e19, 99fb and 2fd9 (04d4 6.8, Rhodagn's 7e19 6.6), a lower
+  bound; the gap after a skill's last hit is set per enemy to that rate
+  (Rhodagn 8.5 s, the Centurion 6.5 s). Charges every 75 s (04d4's Catcher
+  combos 74.5 s apart; Rhodagn's interrupted charges one per 84 s, a lower
+  bound). Every operator is attacked (04d4's blocks and bashes with Ember
+  controlled). scripts/probes/enemy/attack-evidence.ts.
+- An EnemyActionSpec `typical` (timeline/enemyattacks.ts): drawn by the
+  seed alone, so every list on a seed meets the same attacks; one of each
+  kind scheduled at a time (advance.ts schedules the next as one acts).
+  rulesFight and the CLI's seedJobs add them unless the scenario times its
+  own; engine assumption `enemy-attacks` (`typical`; `none` the old
+  engine), simulation-only.
+- The attacks are taken, never dodged: the logs agree where they can
+  (each of Ember's 8 combos in 04d4 comes 1.8–2.7 s after a hit she took);
+  whether a perfect dodge lights them is test 53 (a note added). Being hit
+  changes nothing of the player's.
+- Snowshine's combo needs her HP below 60%, which a dodging player never
+  reaches (the owner): kit assumption `snowshine-combo-hp`, default
+  `never` (the old interim trigger is `any-attack`); the snowshine-counter
+  example no longer presses it.
+- The rule driver's cues `attack` (an attack lands within `within`
+  seconds, seen by its wind-up: no earlier than its skill's start, the
+  SkillData lead; rank 3, player class `windup`, the Stagger class's fit)
+  and `rhythm` (expected by the enemy's rhythm; rank 5, class `timer`),
+  in the search's pool where a team kit reads an attack.
+
+**Numbers.** measure --base 434e7538: no log's verdicts moved. team-ab:
+all five example teams +0.00% (none reads an attack or charge; Rossi and
+Da Pan only have a hit named "charge"). The slot ranking's re-runs (32
+seeds from 1001, each list searched with round 80's budget; the reference
+70,277 and Akekuri +12.01% as round 80): Ember −12.68 → −10.40%, Purrchena
+−15.30 → −13.80%, Catcher −12.14 → −13.77% (her combo on charges adds
+0.3%), Snowshine −15.34 → −15.34%, Fluorite −15.83 → −15.80%, Antal −13.85
+→ −13.85%; the top five unchanged. Raising Snowshine's or Catcher's shield
+on the `attack` cue lands the bash but costs Rossi's SP (−17.22% and
+−18.30% with the rule); the searches drop or keep it accordingly.
+
+**Problems.** The guided search, the gear loop and the diagnosis play
+their jobs through diagnose.ts seedJobs, not rulesFight: the first Ember
+search pressed her combo 0 times. Adding the attacks in playRules instead
+broke the run checks (policydiag.ts checkRuleRun replays the job's own
+scenario: "its combo trigger hasn't happened"); seedJobs puts them in the
+job's scenario, which both read.
 
 ## 2026-12-21: Round 81 B: compiled kits measured, not built
 
@@ -305,111 +416,3 @@ Numbers (bench, base → head): c77c `zmdlogs totals` CPU 60.96 → 19.03 s (×0
 What is left: of c77c's 16.8 s sampled, replayOnce's casts (castSkill, runTriggers, advanceHeld: the engine's per-frame work, B's and C's files) and GC (about 13%); sample is 1.3 s. The second replayKitBuffs pass (reaction levels) repeats the whole cutTails sequence; sharing it across passes needs the pass's inputs proven equal and was left.
 
 Dead ends: none dropped. The last pair (77eade61, a refused press's lazy words and startsBy for the unlogged step; 1f10f60a, heldTicks' early return) benched ×0.98 CPU on c77c under load, below the round's 3% bar, though the profile put makeCast at 4.17 → 2.95 s: kept, the lead's call.
-
-## 2026-12-21: Round 77: Rossi's Wolven Ambrage judged at frame 35; Crush against her battle skill
-
-**Goal.** The owner, in game (2026-12-21): "Rossi's battle skill definitely
-doesn't do Wolven Ambrage if used on a target without vulnerability." The
-brief suspected the engine gave her the Ambrage from her own Lift (frame
-35, before the jump at 37). Then the owner's question: is the
-Endministrator's Crush worth pressing in the Si team at all?
-
-**What the engine did.** Not that: the kit's jump (`jumps: [{at: 37, if:
-{enemyVulnerable: 1}}]`) was judged at the cast (casting.ts castJumps),
-before her Lift, and tests/kit-rossi.test.ts already pinned "no Ambrage on
-an enemy without Vulnerable". The owner's team runs agreed: of 97 presses
-(seeds 1001–1004) the one without Vulnerable had no Ambrage and the 96 with
-it had theirs. The logs agree too: every logged Ambrage (33 in 16 Rossi
-fights) matched one to one, no replay-only or log-only projectile, and
-the casts on a clean enemy (six of 0c14's eight) without one.
-
-**What was off, and the fix.** The data reads Vulnerable at frame 35
-(CheckBuffStackNumAdvanced, before that frame's Lift), not at the cast: a
-stack running out (or a teammate's arriving) in those 35 frames flips it.
-A new trigger action `judgeJump` (events.ts) judges a kit jump again from
-a delayed cast trigger, before that frame's landings; the cast's own
-judgement stays the forecast its plans read. Rossi's kit:
-`follow_attack_check` (delay 35). The test: a stack from her first Lift
-(to frame 635) still up at a press at 630 gives no Ambrage now. A replayed
-cast whose landing from the judged frame on the log pinned earlier has
-passed the check (0c14 187.95 s: her Lift logged 3 frames before the
-kit's 35 read its own stack as one from before, an unlogged tail cut,
-tests/tail-cuts.test.ts): the cast's judgement stands there.
-
-**Measured.** `npm run measure -- --base 17fc5628 --hits --unaided
---with-smoke --with-team-ab 17fc5628`: no log's verdicts moved, no
-development log moved, the unaided runs the same (−25.6%), team-ab every
-team's fight the same. The owner's team (owner gear, 32 seeds from 1001):
-the example list 69,316 before and after; of the variants only Crush at 4
-stacks before Rossi's battle skill moved (−8.45% → −7.62% ± 1.46), where
-her presses meet a stack running out.
-
-**Crush.** scripts/probes/planning/press-value.ts (new): one press alone on
-the example's Rossi battle-skill states, 27 s, nothing else pressed: Rossi
-122,459 with her Ambrage, 34,054 without; Crush 86,670 / 116,125 / 147,368
-/ 179,586 at 1–4 stacks. Alone Crush at 4 beats her by ~57k; in the fight
-each costs ~265k downstream (Rossi's battle skills 24.7 → 18.8 a fight, 4.6
-of them on a clean enemy, combos 27.8 → 24.4, ultimates 8.1 → 6.9,
-Mimino's combos 13.0 → 10.7). Rossi waiting for Vulnerable after it:
-−8.37% ± 1.56. Crush then Mimino's combo (her explosion puts a stack back;
-Crush doesn't open her window) when her icon is lit: +0.51% ± 0.83 at 4
-stacks, +0.43% ± 0.61 at any, half a Crush a fight. The lead's round-76
-set-up variants tie (+0.44% ± 1.38). No variant wins: the example list
-stays; docs/teams/si-mimino-rossi-endmin.md has the tables.
-
-**Decisions.** judgeJump re-judges a kit jump rather than moving its
-decision off the cast: castJumps' forecast feeds the cast's plans,
-windows and the search's paths, which a later decision would have broken.
-The replay guard keeps log-pinned landings from reading as "before".
-
-## 2026-12-20: Round 76: the SP share in the contribution report
-
-**Goal.** The owner dropped round 75's next step, a counterfactual per
-operator with its SP and energy grants to the others removed, as too
-heavy, and asked for a cheaper estimate: each operator's skills' share
-of the team's SP income, the passive and the controlled operator's
-basic-attack SP credited to the whole team (the controlled operator is
-a player's choice), its effect size shown; Mimino's 50 SP back on her
-100-SP MOVE 1 is a discount on her own skill, not SP for the team.
-
-**Done.** Engine contribution.ts `spIncomeOf` splits the SP the team
-got (TimelineState.spGained, the casts' costs and the SP balance) into
-the common pool (the regeneration the balance leaves, attack inputs, a
-stage's grants), refunds (a `cast` trigger `by: self` whose every heard
-skill costs SP, or an SP-costing skill's own hit SP: netted against the
-cost) and each operator's skill SP by source. `spShareCredits` gives
-each skill-SP operator its share of the income of the SP-funded damage
-(the SP-costing skills' own landings) and takes the same total from the
-credits on those landings in proportion (ContributionReport.spCredits,
-signed, summing to 0). planning/policy.ts `controlledAttackSp`: each
-operator controlled with nothing but basic attacks, its attacks' SP a
-second. The CLI's `--contribution` prints split, SP share and credited
-columns, the SP income lines and the controlled-operator effect
-(RulesRecord.contribution.sp). The owner's gear is
-examples/variants/si-mimino-rossi-endmin-owner-gear.scenario.json (its
-unconfirmed readings in its description); a test holds it to the
-example but for the gear. Docs: docs/design/rules.md "The SP share"
-(the rule and a worked example), "Not credited", the roadmap, both team
-pages, the README.
-
-**Numbers** (32 seeds from 1001, 300 s). The Si team: income 13.06 SP/s
-on the owner's gear, all of it the pool (regeneration 7.38, Si's attacks
-5.68); Mimino's refunds 2.40 netted; nothing moves (the split stands:
-Rossi 39.7%, Si 38.3%, Mimino 12.2%, the Endministrator 9.8%). The
-controlled operator: the Endministrator 7.80, Rossi 7.35, Si 7.07,
-Mimino 5.87 SP/s (−9.2% of the income against Si). The Typhoeus, Kay
-team: income 14.71, the pool 79.2%, Kay's combo and ultimate 16.7%,
-Liino's combo 4.2%; only 4.6% of the damage is SP-funded, so Kay +0.38
-points, Liino −0.10, Arcane −0.19, Typhoeus −0.10.
-
-**Decisions.** The pool's share stays where the split put it, and the
-skill SP's share is taken from every credit on an SP-funded landing in
-proportion (the hitter's base and its teammates' buffs alike: they all
-needed the SP to happen), not from the hitter's credit alone. A trigger
-on anyone's casts (Liino's Starry Boost) is income even on her own cast:
-it is her combo's. Energy left out (not asked for).
-
-**Open.** The SP-funded damage is the battle skills' own landings: what
-they buy beyond that (Kay's bursts, inflictions, the ultimate energy of
-a natural SP spend) isn't followed, so on the Typhoeus team the skill SP
-moves under a point.

@@ -87,19 +87,72 @@ export function defaultWorkers(): number {
 }
 
 /**
- * Runs the jobs, in order of the results; with `workers` > 1 on the command's pool of that many threads (commandPool:
- * started once, each thread loading the game data once).
+ * One batch of runs as the census sees it (observeBatches): what it was for (the caller's word, else the phase
+ * censusPhase set), its jobs, those with checkRuleRun and those with the guide's analysis, and its wall and CPU
+ * milliseconds (process.cpuUsage: every thread of the process, the workers' too).
  */
-export async function runRulesJobs(data: GameData, jobs: readonly RulesJob[], workers = 1, progress?: (done: number, of: number) => void): Promise<RulesResult[]> {
+export interface RulesBatch {
+  readonly what: string;
+  readonly jobs: number;
+  readonly checks: number;
+  readonly guides: number;
+  readonly wallMs: number;
+  readonly cpuMs: number;
+}
+
+let batchObserver: ((b: RulesBatch) => void) | null = null;
+let phase = "other";
+
+/** Every later batch of runs reported to `f` (null: none): the speed probe's census (scripts/probes/speed/search-census.ts). */
+export function observeBatches(f: ((b: RulesBatch) => void) | null): void {
+  batchObserver = f;
+}
+
+/** The word a batch that names none is reported under (observeBatches), e.g. gear-loop's gear ascent. */
+export function censusPhase(what: string): void {
+  phase = what;
+}
+
+/** Times a batch for the observer (observeBatches); without one, the batch alone. */
+async function observed(jobs: readonly RulesJob[], what: string | undefined, f: () => Promise<RulesResult[]>): Promise<RulesResult[]> {
+  const obs = batchObserver;
+  if (!obs) return f();
+  const t0 = performance.now();
+  const c0 = process.cpuUsage();
+  const out = await f();
+  const c = process.cpuUsage(c0);
+  obs({ what: what ?? phase, jobs: jobs.length, checks: jobs.filter((j) => j.check).length, guides: jobs.filter((j) => j.guide).length, wallMs: performance.now() - t0, cpuMs: (c.user + c.system) / 1000 });
+  return out;
+}
+
+/** Runs played here and not through runRulesJobs (exampleChecks' runs), timed for the observer as one batch. */
+export function observedHere<T>(what: string, jobs: number, checks: number, f: () => T): T {
+  const obs = batchObserver;
+  if (!obs) return f();
+  const t0 = performance.now();
+  const c0 = process.cpuUsage();
+  const out = f();
+  const c = process.cpuUsage(c0);
+  obs({ what, jobs, checks, guides: 0, wallMs: performance.now() - t0, cpuMs: (c.user + c.system) / 1000 });
+  return out;
+}
+
+/**
+ * Runs the jobs, in order of the results; with `workers` > 1 on the command's pool of that many threads (commandPool:
+ * started once, each thread loading the game data once). `what`: the batch's word for the census (observeBatches).
+ */
+export async function runRulesJobs(data: GameData, jobs: readonly RulesJob[], workers = 1, progress?: (done: number, of: number) => void, what?: string): Promise<RulesResult[]> {
   if (workers <= 1 || jobs.length <= 1) {
-    const out: RulesResult[] = [];
-    jobs.forEach((j, i) => {
-      out.push(runRulesJob(data, j));
-      progress?.(i + 1, jobs.length);
+    return observed(jobs, what, async () => {
+      const out: RulesResult[] = [];
+      jobs.forEach((j, i) => {
+        out.push(runRulesJob(data, j));
+        progress?.(i + 1, jobs.length);
+      });
+      return out;
     });
-    return out;
   }
-  return commandPool(data, workers).run(jobs, progress);
+  return commandPool(data, workers).run(jobs, progress, what);
 }
 
 let shared: RulesPool | null = null;
@@ -128,13 +181,14 @@ export function commandPool(data: GameData, workers = defaultWorkers()): RulesPo
 /** Worker threads kept alive across batches of runs (each loads the game data once): the guided search's many small batches. */
 export interface RulesPool {
   readonly workers: number;
-  readonly run: (jobs: readonly RulesJob[], progress?: (done: number, of: number) => void) => Promise<RulesResult[]>;
+  /** `what`: the batch's word for the census (observeBatches). */
+  readonly run: (jobs: readonly RulesJob[], progress?: (done: number, of: number) => void, what?: string) => Promise<RulesResult[]>;
   readonly close: () => Promise<void>;
 }
 
 /** A pool of `workers` threads (1: every run here, no threads). One batch at a time. */
 export function openRulesPool(data: GameData, workers = defaultWorkers()): RulesPool {
-  if (workers <= 1) return { workers: 1, run: (jobs, progress) => runRulesJobs(data, jobs, 1, progress), close: () => Promise.resolve() };
+  if (workers <= 1) return { workers: 1, run: (jobs, progress, what) => runRulesJobs(data, jobs, 1, progress, what), close: () => Promise.resolve() };
   // Each with its young generation (@efsim/data heap.ts: GC was a twelfth of a rule run at the default).
   const threads = Array.from({ length: workers }, () => new Worker(new URL("./rulesworker.ts", import.meta.url), { workerData: { kitFiles }, resourceLimits: WORKER_RESOURCE_LIMITS }));
   // Idle threads don't keep the process alive (a command ends without closing its pool); a batch holds them.
@@ -142,7 +196,8 @@ export function openRulesPool(data: GameData, workers = defaultWorkers()): Rules
   let busy = false;
   // Each batch's job IDs carry its number: a worker still busy with a failed batch's job answers it later, ignored.
   let batches = 0;
-  const run = (jobs: readonly RulesJob[], progress?: (done: number, of: number) => void): Promise<RulesResult[]> => {
+  const run = (jobs: readonly RulesJob[], progress?: (done: number, of: number) => void, what?: string): Promise<RulesResult[]> => observed(jobs, what, () => runBatch(jobs, progress));
+  const runBatch = (jobs: readonly RulesJob[], progress?: (done: number, of: number) => void): Promise<RulesResult[]> => {
     if (busy) return Promise.reject(new Error("the pool runs one batch at a time"));
     const out: RulesResult[] = new Array(jobs.length);
     if (jobs.length === 0) return Promise.resolve(out);

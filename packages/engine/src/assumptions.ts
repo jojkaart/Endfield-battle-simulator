@@ -238,6 +238,17 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     },
   },
   {
+    id: "enemy-attacks",
+    question:
+      "Does a simulation's enemy attack and charge as the logs show it (EnemyActionSpec `typical`: its SkillData skills' hits on the logs' rhythm, timeline/enemyattacks.ts; what an attack or charge sets off: Ember's, Purrchena's and Catcher's combos, the shields' bashes and blocks), or not at all (round 82, the owner: \"add enemy attacks so those combos light\")?",
+    default: "typical",
+    simulationOnly: true,
+    readings: {
+      typical: "the enemy's typical attacks and charges where the scenario asks for them (planning/policy.ts withEnemyAttacks: every rules run), drawn per seed",
+      none: "no typical attack or charge (the engine until round 81): only the scenario's own enemy actions",
+    },
+  },
+  {
     id: "teammate-pause",
     test: "101",
     question: "How long does a teammate (an operator not controlled) pause after a full basic-attack chain (timeline/teammates.ts)?",

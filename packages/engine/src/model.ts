@@ -366,6 +366,40 @@ export interface EnemyData {
    * log (packages/logs stage.ts fixtureRevivals: where the enemy goes away as the damage reaches its Max HP). Absent: none.
    */
   readonly revival?: EnemyRevival;
+  /**
+   * How it attacks (round 82, the owner: "add enemy attacks so those combos light"): its attack skills from its
+   * SkillData (packages/data enemyAttacks.ts attackSkillsOf: each skill's hit frames and elements) and its rhythm from
+   * the logs (enemyAttacks.ts ATTACK_RHYTHMS: the gap between skills, the first attack, its charges). A simulation's
+   * typical enemy actions (EnemyActionSpec `typical`, engine timeline/enemyattacks.ts) are drawn from it per seed.
+   * Every enemy has one (the rhythm a default where no log measured it; no skill fetched: one hit at the pooled lead).
+   */
+  readonly attacks?: EnemyAttacks;
+}
+
+/** One of an enemy's attack skills (EnemyData.attacks): its hits' frames from the skill's start, and their elements. */
+export interface EnemyAttackSkill {
+  readonly skill: string;
+  readonly hits: readonly { readonly frame: number; readonly element: Element }[];
+}
+
+/**
+ * An enemy's attacks (EnemyData.attacks): its attack skills (the data) and when it casts them (the logs). The AI that
+ * picks a skill and its moment isn't in the data: a typical schedule draws the skills uniformly, each skill's start
+ * `gapSeconds` (a lognormal of coefficient of variation `gapCv`) after the previous skill's last hit, the first at
+ * `firstSeconds`; a charge (Catcher's combo trigger) at `chargeFirstSeconds`, then every `chargeGapSeconds` (cv
+ * `chargeGapCv`). `target`: whom an attack hits (`team`: every operator; a boss's area attacks around it).
+ */
+export interface EnemyAttacks {
+  readonly skills: readonly EnemyAttackSkill[];
+  readonly firstSeconds: number;
+  readonly gapSeconds: number;
+  readonly gapCv: number;
+  readonly chargeFirstSeconds: number;
+  readonly chargeGapSeconds: number;
+  readonly chargeGapCv: number;
+  readonly target: "team" | "controlled";
+  /** Where the rhythm's numbers come from (the logs it was measured on, or the default's). */
+  readonly evidence: string;
 }
 
 /**
@@ -1331,6 +1365,15 @@ export function enemyOnlyOpener(kit: Pick<OperatorKit, "triggers"> | undefined):
   const opens = (actions: readonly KitTrigger["do"][number][]): boolean => actions.some((a) => a.kind === "openCombo" || (a.kind === "choose" && a.options.some((o) => opens(o.do))));
   const openers = (kit?.triggers ?? []).filter((t) => opens(t.do));
   return openers.length > 0 && openers.every((t) => t.on.event === "attacked" || t.on.event === "enemyCharge");
+}
+
+/**
+ * Whether a kit has a trigger on an enemy's attack on someone (`attacked`: Ember's, Purrchena's and Snowshine's combo
+ * windows, the shields' bashes and blocks, Fluorite's and Antal's talents; round 82): the rules' attack cues are worth
+ * a search's try only in a team with one (planning/policysearch.ts rulePool).
+ */
+export function readsEnemyAttacks(kit: Pick<OperatorKit, "triggers"> | undefined): boolean {
+  return (kit?.triggers ?? []).some((t) => t.on.event === "attacked");
 }
 
 /**

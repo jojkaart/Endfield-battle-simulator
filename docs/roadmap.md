@@ -63,12 +63,14 @@ only where it hides such a mechanism.
   the hits list since round 66 (a persistent append-only list: rules
   ×1.10–1.20, rules.md "Speed, round 66"); round 79 measured the state's
   copies at about 2% of a rule run and 1% of a log replay
-  (timeline.md "State sharing (round 79)": no redesign kept); round 83
-  cut the allocations a landing by about a fifth (×0.89 rules CPU,
+  (timeline.md "State sharing (round 79)": no redesign kept); round 81 C
+  screens a guided search's candidates on 3 seeds first (CPU ×0.76–0.87,
+  the same lists; rules.md "The search's staged seeds (round 81)"); round
+  83 cut the allocations a landing by about a fifth (×0.89 rules CPU,
   timeline.md "Allocations per landing (round 83)": the HeapNumbers
-  left); what is
-  left is work not done: the checks' counterfactual runs, the driver's
-  gates, the replay's passes, start-up.
+  left); what is left is work not done: a fork of the current list's run
+  at a candidate's first differing press, the driver's gates, the
+  replay's passes, start-up.
 - **Friction rounds** ([friction/](friction/README.md)): rounds up to 73
   done (round 73, 2026-12-20, three agents and a fresh paperwork agent,
   12 points, all done; summary
@@ -183,7 +185,11 @@ only where it hides such a mechanism.
   the stance's end; next the lead's call on the opening and on unshown beats (two held-back diffs).
 - **Gear:** `efsim gear-loop` under a player profile (round 71); next
   `rules --guided --player`, the owner's own profile file as they learn,
-  dodging and a moving enemy (cues that cost a look, Initial Stroke).
+  dodging and a moving enemy (cues that cost a look, Initial Stroke);
+  round 82: every rules run meets the enemy's typical attacks and charges
+  (taken; Ember's and Purrchena's combos light), next whether a perfect
+  dodge lights them too (test 53) and an attack's cost to a player who
+  takes it.
 - **Contribution:** `efsim rules --contribution` (round 75) credits
   buffs, debuffs, statuses and Stagger, and (round 76) the SP-funded
   damage by the team's skill SP, with the SP rate and the controlled

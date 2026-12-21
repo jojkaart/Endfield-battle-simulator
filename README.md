@@ -36,7 +36,9 @@ the 2026-12-16 update that added Mimino).
     bursts, physical statuses, Stagger, buffs and debuffs with their stacking
     rules.
   - Fight resources: SP, ultimate energy, Link, cooldowns, time stops,
-    slow-downs and a kit's own hit-stops, enemy attacks and dodges, food.
+    slow-downs and a kit's own hit-stops, enemy attacks and dodges (since
+    round 82 a simulated enemy attacks and charges on its own skills'
+    timing at the logs' rhythm, so attack-lit combos light), food.
   - Assumptions: mechanics the data and logs don't settle are named
     assumptions you can switch (`efsim assumptions`).
 - **Accuracy:** 133 ZMDLogs battle logs replay against the engine, 55 of

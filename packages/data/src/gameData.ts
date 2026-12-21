@@ -39,6 +39,7 @@ import { loadWeaponCurves, loadWeapons } from "./tables/weapons.ts";
 import { loadUseItems } from "./tables/useItems.ts";
 import { loadFoods } from "./foods.ts";
 import { CONTROL_IMMUNE_ENEMIES, LOGGED_RESISTANCES, NUMBER_SHIELD_ENEMIES } from "./enemyFacts.ts";
+import { loadEnemyAttacks } from "./enemyAttacks.ts";
 import { loadBreakPhases, loadEnrageShields, loadNumberShieldSp, loadOpeningShields, loadRevivals, loadStageBornBuffs, loadStageTeamBuffs, loadWeaknessPoise } from "./stageRules.ts";
 
 // CharGrowthTable skillGroupType → the build's skill level that applies.
@@ -329,6 +330,11 @@ function build(): GameData {
     const e = enemies[id];
     if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "a revival, but no attributes");
     enemies[id] = { ...e, revival };
+  }
+  // How it attacks (enemyAttacks.ts: its attack skills from its SkillData, its rhythm from the logs; round 82).
+  for (const [id, attacks] of Object.entries(loadEnemyAttacks(enemyAliases))) {
+    const e = enemies[id];
+    if (e) enemies[id] = { ...e, attacks };
   }
   // Resistances the logs show where the tables give others (enemyFacts.ts LOGGED_RESISTANCES).
   for (const [id, fact] of Object.entries(LOGGED_RESISTANCES)) {

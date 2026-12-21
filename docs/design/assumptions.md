@@ -1172,6 +1172,18 @@ none, against 11–15% after an own skill. A teammate with a delay also waits ou
   +41.8% steps and +40.9% damage in the logs' free time with the 6.5 s pause; in the unaided simulation of the logs
   12371 steps against 8052 logged, +31.2% damage (round 65's point 6).
 
+## enemy-attacks
+
+Round 82 (the owner: "add enemy attacks so those combos light"): a simulation's enemy attacks and charges on the
+logs' rhythm ([timeline.md](timeline.md#the-enemys-attacks-round-82), "The enemy's attacks": the schedule, its
+evidence from scripts/probes/enemy/attack-evidence.ts, why the attacks are taken). Read only where a scenario asks
+for the typical actions (planning/policy.ts withEnemyAttacks adds them, in rulesFight and the CLI's seedJobs), never by the log check (simulationOnly).
+- `typical`: the enemy's SkillData attack skills one after another, the gap after each skill's last hit set per
+  enemy to the logs' rate of attack moments (Rhodagn 8.5 s: 6.8 moments a minute against the logs' 6.4 pooled and
+  7e19's 6.6), charges every 75 s; every operator attacked, each draw by the seed alone.
+- `none`: no attack or charge but the scenario's own (the engine until round 81): every attack-lit combo, bash and
+  block dark.
+
 # Kit assumptions
 
 A kit assumption (a kit file's `assumptions` entry: one operator's open reading, `--assume` like the engine's) keeps
@@ -1196,3 +1208,4 @@ narrows, if any.
 - `kay-pickups`: chr_0040_sweetpie.json; tests/kit-kay.test.ts.
 - `kay-combo-path`: chr_0040_sweetpie.json; tests/kit-kay.test.ts.
 - `mimino-zone-reach`: chr_0039_mimino.json; tests/kit-mimino.test.ts.
+- `snowshine-combo-hp`: chr_0014_aurora.json; tests/kit-snowshine.test.ts.

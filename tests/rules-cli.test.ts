@@ -266,6 +266,30 @@ describe("the guided search over scenario variants and several start lists", () 
   }, testTimeout(120_000));
 });
 
+// Round 81 C (the lead's suspicion 4): the staged screen plays a candidate below the bar on its first seeds no further,
+// the others' numbers are the one-stage screen's (the same seeds), and a search is deterministic (gearloop.ts reuses a
+// search on a setup it has seen).
+describe("the guided search's staged seeds", () => {
+  it("drops only candidates below the bar on the first seeds, keeps the others' gains, and plays the same twice", async () => {
+    const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+    const base = { seconds: 20, screenSeeds: 4, confirmSeeds: 6, maxSeeds: 6, rounds: 1, candidates: 6, random: 1, extend: 2, checkSeeds: 0, verifySeeds: 0, workers: 1 };
+    const staged = await guidedSearch(data, owner, l, { ...base, screenFirst: 2 });
+    const whole = await guidedSearch(data, owner, l, { ...base, screenFirst: 4 });
+    const tried = (g: GuidedResult) => g.rounds.flatMap((r) => r.tried);
+    expect(tried(whole).every((t) => t.screened === 4)).toBe(true);
+    expect(tried(staged).length).toBe(tried(whole).length);
+    expect(tried(staged).some((t) => t.screened === 2)).toBe(true);
+    for (const t of tried(staged)) {
+      const w = tried(whole).find((x) => x.text === t.text);
+      if (t.screened === 4) expect(t.screen).toEqual(w?.screen);
+      else expect([t.screened, t.screen.gain + 2 * t.screen.se < 0]).toEqual([2, true]);
+    }
+    const again = await guidedSearch(data, owner, l, { ...base, screenFirst: 2 });
+    const digest = (g: GuidedResult) => JSON.stringify([g.runs, g.rounds, g.final.list, g.final.dps]);
+    expect(digest(again)).toBe(digest(staged));
+  }, testTimeout(120_000));
+});
+
 // Round 62 (the round-61-teams report point 2): what --out carries, rule by rule, and a kept edit that acted as a deletion.
 describe("the guided search's effective change", () => {
   it("diffs the input list against the --out list and flags a kept edit whose own rule --out left out", () => {

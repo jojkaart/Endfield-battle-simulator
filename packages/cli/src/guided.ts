@@ -64,7 +64,7 @@ import {
 import { num, pct, table } from "./format.ts";
 import { playOptionsOf, playSettings, seedJobs, type PlayOptions, type PlaySettings } from "./diagnose.ts";
 import { describeRuleList, ruleListText, type ScenarioVariant } from "./rules.ts";
-import { commandPool, type RulesJob, type RulesPool, type RulesResult } from "./rulespool.ts";
+import { commandPool, observedHere, type RulesJob, type RulesPool, type RulesResult } from "./rulespool.ts";
 import { codeProvenance } from "./provenance.ts";
 import { playerWords } from "./player.ts";
 import { alternatives, holds, underAssume, verdict } from "./assume.ts";
@@ -86,6 +86,13 @@ export type GuidedObjective = "mean" | "first";
 export interface GuidedOptions extends PlayOptions {
   /** Seeds every candidate is screened on (default 6). */
   readonly screenSeeds?: number;
+  /**
+   * Seeds every candidate is played on first (default 3; the screen seeds or more: none apart): one whose paired gain
+   * there is below zero by more than twice its standard error (DROP_Z) isn't played on the rest of the screen seeds
+   * (round 81 C, the lead's suspicion 4: on the Si team's search three candidates in four were so, none of which the
+   * full screen sent on; docs/design/rules.md "The search's staged seeds").
+   */
+  readonly screenFirst?: number;
   /** Seeds the best screened candidates are played on before one is kept (default 32). */
   readonly confirmSeeds?: number;
   /** Seeds a close call (over 1.2 standard errors at the confirm seeds, not 2) is taken to (default 64). */
@@ -126,6 +133,22 @@ export interface GuidedOptions extends PlayOptions {
   /** The final list against the start, on the fresh seeds, under each other reading of the team's kits' open assumptions (assume.ts). */
   readonly assumptions?: boolean;
   readonly progress?: (line: string) => void;
+  /** Each round's candidates as played, for the speed probe's census (scripts/probes/speed/search-census.ts). */
+  readonly census?: (r: GuidedRoundCensus) => void;
+}
+
+/**
+ * One round's candidates for the census (GuidedOptions.census): the current list's objective per seed (as many as it
+ * has been played on), and each candidate's, its screened seeds first, with what the round made of it.
+ */
+export interface GuidedRoundCensus {
+  readonly round: number;
+  readonly screenSeeds: number;
+  readonly confirmSeeds: number;
+  readonly starts: number;
+  readonly base: readonly number[];
+  readonly list: RuleList;
+  readonly candidates: readonly { readonly kind: string; readonly list: RuleList; readonly obj: readonly number[]; readonly extended: boolean; readonly passed: boolean; readonly kept: boolean }[];
 }
 
 /** A gain and its standard error. */
@@ -144,6 +167,8 @@ interface Tried {
   readonly learn: Learnability;
   /** On the screening seeds (the objective). */
   readonly screen: Gain;
+  /** The seeds `screen` is over: the screen seeds, or GuidedOptions.screenFirst for a candidate dropped there. */
+  readonly screened: number;
   /** On the confirm seeds, when extended (the objective). */
   readonly judged?: EditJudgement;
   /** With the `mean` objective: each start's own paired gain on the confirm seeds (the given start first). */
@@ -175,6 +200,8 @@ export interface GuidedResult {
   readonly settings: PlaySettings;
   readonly screenSeeds: number;
   readonly confirmSeeds: number;
+  /** The screen's first seeds (GuidedOptions.screenFirst) as played. */
+  readonly screenFirst: number;
   readonly objective: GuidedObjective;
   /** The starts scored (the given one first); with the `first` objective only the given one. */
   readonly starts: readonly string[];
@@ -219,6 +246,14 @@ export interface GuidedResult {
 }
 
 const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+
+/**
+ * The staged screen's bar (GuidedOptions.screenFirst): a candidate whose paired gain is below zero by more than this
+ * many standard errors on its first seeds isn't played on the rest.
+ */
+export const DROP_Z = 2;
+/** Below the bar (DROP_Z): `g`'s gain is under zero by more than DROP_Z standard errors. */
+const dropped = (g: Gain) => g.gain + DROP_Z * g.se < 0;
 
 /** A small seeded generator (mulberry32) for the random complement. */
 function stream(seed: number): () => number {
@@ -287,6 +322,8 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   const S = o.screenSeeds ?? 6;
   const C = Math.max(S, o.confirmSeeds ?? 32);
   const M = Math.max(C, o.maxSeeds ?? 64);
+  // The staged screen (GuidedOptions.screenFirst): at least 2 seeds (a standard error), the screen seeds or more: none.
+  const F = Math.min(S, Math.max(2, o.screenFirst ?? 3));
   const penalty = o.penalty ?? RULE_SEARCH_PENALTY;
   const objective: GuidedObjective = o.also ? (o.objective ?? "mean") : "first";
   const starts = guidedStarts(scenario, o, objective);
@@ -296,11 +333,11 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   const elapsed = () => `${((performance.now() - t0) / 1000).toFixed(0)} s`;
   let runs = 0;
   /** Lists on every start, seeds first…first + n − 1, one batch: per list, per start (`check`: with checkRuleRun on each run). */
-  const playMany = async (lists: readonly RuleList[], n: readonly number[] | number, first: readonly number[] | number = 1, guide = true, check = false): Promise<RulesResult[][][]> => {
+  const playMany = async (what: string, lists: readonly RuleList[], n: readonly number[] | number, first: readonly number[] | number = 1, guide = true, check = false): Promise<RulesResult[][][]> => {
     const ns = typeof n === "number" ? lists.map(() => n) : n;
     const fs = typeof first === "number" ? lists.map(() => first) : first;
     const jobs = lists.flatMap((l, i) => starts.flatMap((st) => seedJobs(st.scenario, l, settings, ns[i] as number, { ...(guide ? { guide: true } : {}), ...(check ? { check: true } : {}) }, fs[i] as number)));
-    const r = jobs.length ? await pool.run(jobs) : [];
+    const r = jobs.length ? await pool.run(jobs, undefined, what) : [];
     runs += r.length;
     let at = 0;
     return lists.map((_, i) =>
@@ -312,7 +349,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
       }),
     );
   };
-  const play = async (list: RuleList, n: number, first = 1, guide = true): Promise<RulesResult[][]> => (await playMany([list], n, first, guide))[0] as RulesResult[][];
+  const play = async (what: string, list: RuleList, n: number, first = 1, guide = true): Promise<RulesResult[][]> => (await playMany(what, [list], n, first, guide))[0] as RulesResult[][];
   /**
    * The runs with their guide records (RulesResult.guide), each run that lacks one played again with it (round 78: a
    * guided run costs half a run more than a plain one, and only the current list's are read, by guidesOf and
@@ -322,7 +359,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   const withGuides = async (list: RuleList, p: Played): Promise<Played> => {
     const missing = p.flatMap((rs, s) => rs.flatMap((r, i) => (r.guide === undefined ? [{ s, i }] : [])));
     if (missing.length === 0) return p;
-    const res = await pool.run(missing.map(({ s, i }) => seedJobs((starts[s] as GuidedStart).scenario, list, settings, 1, { guide: true }, i + 1)[0] as RulesJob));
+    const res = await pool.run(missing.map(({ s, i }) => seedJobs((starts[s] as GuidedStart).scenario, list, settings, 1, { guide: true }, i + 1)[0] as RulesJob), undefined, "guides");
     runs += res.length;
     const out = p.map((rs) => [...rs]);
     missing.forEach(({ s, i }, k) => {
@@ -338,7 +375,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     const k = JSON.stringify(list);
     const have = checked.get(k);
     if (have) return have;
-    const checks = ((await playMany([list], S, 1, false, true))[0] as RulesResult[][]).flat().map((r) => r.checks as RuleRunChecks);
+    const checks = ((await playMany("checks", [list], S, 1, false, true))[0] as RulesResult[][]).flat().map((r) => r.checks as RuleRunChecks);
     const c = { fails: checks.filter((x) => !checksPass(x)).length, checks };
     checked.set(k, c);
     return c;
@@ -349,7 +386,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   const randomPool = rulePool(data, team, controlled);
   let cur = resolveRuleList(data, team, rawList);
   o.progress?.(`start: ${C} seeds of the list on ${starts.length === 1 ? "one start" : `${starts.length} starts (objective: their mean)`}`);
-  let curRuns: Played = await play(cur, C);
+  let curRuns: Played = await play("start", cur, C);
   const start = { list: cur, dps: objectiveOf(curRuns), perStart: meanPerStart(curRuns), summary: summariseGuide(guidesOf(curRuns)), learn: learnability(cur) };
   // A round's runs from the start's time per run (round 60, the round-57-teams report point 2: a search queued under
   // the lock had to be stopped and queued again with fewer rounds, its wait plus its run past the Bash tool's 2 h).
@@ -402,28 +439,45 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     }
     if (cands.length === 0) break;
     o.progress?.(`round ${round}: ${cands.length} candidates × ${S} seeds${starts.length > 1 ? ` × ${starts.length} starts` : ""}${widen ? " (widened)" : ""} (${elapsed()})`);
-    const screen = async (cs: { text: string; kind: GuidedEditKind | "merge"; list: RuleList }[]): Promise<Tried[]> => {
-      let res: RulesResult[][][] = [];
+    /** The candidates on seeds first…first + n − 1; a candidate the team can't play left out (its run fails). */
+    const playOrDrop = async <T extends { list: RuleList }>(cs: readonly T[], n: number, first: number): Promise<{ cs: T[]; res: RulesResult[][][] }> => {
       try {
-        res = await playMany(cs.map((c) => c.list), S, 1, false);
+        return { cs: [...cs], res: await playMany("screen", cs.map((c) => c.list), n, first, false) };
       } catch (e) {
         // A candidate the team can't play fails its run: each judged alone, those that fail dropped.
         if (!(e instanceof Error)) throw e;
-        const ok: typeof cs = [];
-        res = [];
+        const ok: T[] = [];
+        const res: RulesResult[][][] = [];
         for (const c of cs) {
           try {
-            res.push(await play(c.list, S, 1, false));
+            res.push(await play("screen", c.list, n, first, false));
             ok.push(c);
           } catch {
             // dropped
           }
         }
-        cs = ok;
+        return { cs: ok, res };
       }
-      return cs.map((c, i) => {
-        const p = res[i] as RulesResult[][];
-        return { text: c.text, kind: c.kind, list: c.list, learn: learnability(c.list), screen: pairedGain(curDps.slice(0, S), objectiveOf(p)), runs: p };
+    };
+    // The screen in two stages (GuidedOptions.screenFirst): every candidate on the first seeds, then only those not
+    // below the bar there (DROP_Z) on the rest. A dropped one's gain is negative, so neither the merges (a gain over
+    // 0.2%) nor the confirm seeds (the best positive gains) would have taken it on its first seeds' numbers; on the
+    // full screen it could have (a false drop), which the census (scripts/probes/speed/search-census.ts) counts.
+    const screen = async (cs0: { text: string; kind: GuidedEditKind | "merge"; list: RuleList }[]): Promise<Tried[]> => {
+      const first = await playOrDrop(cs0, F, 1);
+      const gainOf = (p: Played) => pairedGain(curDps.slice(0, S), objectiveOf(p));
+      const go = first.cs.flatMap((c, i) => (F < S && !dropped(gainOf(first.res[i] as Played)) ? [{ ...c, at: i }] : []));
+      const rest = go.length ? await playOrDrop(go, S - F, F + 1) : { cs: [], res: [] };
+      const runs = first.res.map((p) => p as Played);
+      rest.cs.forEach((c, j) => {
+        runs[c.at] = (runs[c.at] as Played).map((rs, s) => [...rs, ...((rest.res[j] as RulesResult[][])[s] as RulesResult[])]);
+      });
+      // A candidate whose later seeds failed to play is left out, as the one-stage screen left it out.
+      const failed = new Set(go.filter((g) => !rest.cs.includes(g)).map((g) => g.at));
+      return first.cs.flatMap((c, i) => {
+        if (failed.has(i)) return [];
+        const p = runs[i] as Played;
+        return [{ text: c.text, kind: c.kind, list: c.list, learn: learnability(c.list), screen: gainOf(p), screened: (p[0] as readonly RulesResult[]).length, runs: p }];
       });
     };
     const triedRound: Tried[] = await screen(cands);
@@ -444,19 +498,21 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     if (merges.length) triedRound.push(...(await screen(merges.slice(0, 3))));
     // The best few by screened gain are played on the confirm seeds (one batch).
     const top = [...triedRound].filter((t) => t.screen.gain > 0).sort((a, b) => b.screen.gain - a.screen.gain).slice(0, o.extend ?? 4);
-    const extendTo = async (ts: readonly Tried[], to: number) => {
+    const extendTo = async (what: string, ts: readonly Tried[], to: number) => {
       const have = ts.map((t) => ((t.runs as Played)[0] as readonly RulesResult[]).length);
-      const res = await playMany(ts.map((t) => t.list), have.map((h) => to - h), have.map((h) => h + 1), false);
+      const res = await playMany(what, ts.map((t) => t.list), have.map((h) => to - h), have.map((h) => h + 1), false);
       ts.forEach((t, i) => {
         const all: Played = (t.runs as Played).map((rs, s) => [...rs, ...((res[i] as RulesResult[][])[s] as RulesResult[])]);
         const idx = triedRound.indexOf(t);
         triedRound[idx] = { ...t, judged: judgeEdit(curDps, objectiveOf(all), S), ...(starts.length > 1 ? { perStart: perStartGains(curRuns, all) } : {}), runs: all };
       });
     };
-    if (top.length && C > S) await extendTo(top, C);
+    // One stage (round 81: staged like the screen, after twice the screen seeds, no candidate sent on was below the bar
+    // in the censuses, 0 of 13: docs/tried/2026-12-21-guided-confirm-first.diff).
+    if (top.length && C > S) await extendTo("confirm", top, C);
     if (veto && top.length) {
-      alsoBase ??= (await pool.run(seedJobs(veto.scenario, cur, settings, C))).map((r) => r.sustainedDps);
-      const res = await pool.run(top.flatMap((t) => seedJobs(veto.scenario, t.list, settings, C)));
+      alsoBase ??= (await pool.run(seedJobs(veto.scenario, cur, settings, C), undefined, "veto")).map((r) => r.sustainedDps);
+      const res = await pool.run(top.flatMap((t) => seedJobs(veto.scenario, t.list, settings, C)), undefined, "veto");
       runs += res.length;
       top.forEach((t0, i) => {
         const t = triedRound.find((x) => x.list === t0.list) as Tried;
@@ -470,11 +526,11 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
       o.progress?.(`round ${round}: ${close.length} close call${close.length === 1 ? "" : "s"}: ${M} seeds (${elapsed()})`);
       const have = (curRuns[0] as readonly RulesResult[]).length;
       if (have < M) {
-        const more = await play(cur, M - have, have + 1);
+        const more = await play("close calls", cur, M - have, have + 1);
         curRuns = curRuns.map((rs, s) => [...rs, ...(more[s] as RulesResult[])]);
         curDps = objectiveOf(curRuns);
       }
-      await extendTo(close, M);
+      await extendTo("close calls", close, M);
     }
     const passed = triedRound.filter((t) => t.judged?.pass && (!veto || (t.also !== undefined && t.also.gain > -t.also.se)));
     const score = (t: Tried) => (t.judged as EditJudgement).gain - penalty * (t.learn.complexity - learnability(cur).complexity);
@@ -494,13 +550,14 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
       o.progress?.(`round ${round}: "${t.text.slice(0, 80)}" fails the example checks on ${c.fails} of ${c.checks.length} runs (the current list on ${baseFails})${guards.length ? `: ${guards.length} guarded version${guards.length === 1 ? "" : "s"} on ${C} seeds` : ""} (${elapsed()})`);
       for (const g of guards) {
         tried.add(JSON.stringify(g.list));
-        const runs = await play(g.list, C, 1, false);
+        const runs = await play("guards", g.list, C, 1, false);
         const gt: Tried = {
           text: `${t.text}; guarded: rule ${g.rule + 1} only ${g.seconds} s after ${data.operators[g.operator]?.name ?? g.operator}'s ultimate`,
           kind: t.kind,
           list: g.list,
           learn: learnability(g.list),
           screen: pairedGain(curDps.slice(0, S), objectiveOf(runs, S)),
+          screened: S,
           judged: judgeEdit(curDps, objectiveOf(runs), S),
           ...(starts.length > 1 ? { perStart: perStartGains(curRuns, runs) } : {}),
           runs,
@@ -517,6 +574,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
       if (kept) break;
     }
     rounds.push({ round, base: mean(curDps), tried: triedRound.map(({ runs: _r, ...t }) => t), kept: kept ? { ...kept, runs: [] } : null, alternatives: passed.filter((t) => t !== kept).map(({ runs: _r, ...t }) => t), refused });
+    o.census?.({ round, screenSeeds: S, confirmSeeds: C, starts: starts.length, base: curDps, list: cur, candidates: triedRound.map((t) => ({ kind: t.kind, list: t.list, obj: objectiveOf(t.runs as Played), extended: t.judged !== undefined, passed: passed.includes(t), kept: t === kept })) });
     if (!kept) {
       split = triedRound.filter(disagrees).sort((a, b) => b.screen.gain - a.screen.gain).map((t) => ({ base: cur, t }));
       o.progress?.(`round ${round}: nothing clears the bar (${elapsed()})${split.length ? `; ${split.length} edit${split.length === 1 ? "" : "s"} split by the start next` : ""}`);
@@ -543,7 +601,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   if (never.length) {
     o.progress?.(`final: ${never.length} rule${never.length === 1 ? "" : "s"} never fired: each left out on ${C} seeds (${elapsed()})`);
     const without = never.map((i) => ({ ...cur, rules: cur.rules.filter((_, j) => j !== i) }));
-    const res = await playMany(without, C, 1, false);
+    const res = await playMany("unfired", without, C, 1, false);
     never.forEach((i, k) => {
       const p = res[k] as RulesResult[][];
       unfired.push({ index: i, same: p.every((rs, s) => rs.every((r, n) => r.sustainedDps === ((curRuns[s] as readonly RulesResult[])[n] as RulesResult).sustainedDps)) });
@@ -553,7 +611,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   const K = o.checkSeeds ?? C;
   if (K > 0 && rounds.some((r) => r.kept)) {
     o.progress?.(`check: start and final on ${K} fresh seeds (${elapsed()})`);
-    const [a, b] = (await playMany([start.list, cur], K, 1001, false)) as [RulesResult[][], RulesResult[][]];
+    const [a, b] = (await playMany("check", [start.list, cur], K, 1001, false)) as [RulesResult[][], RulesResult[][]];
     const pa = objectiveOf(a);
     const pb = objectiveOf(b);
     const perStart = perStartGains(a, b).map((g, s) => ({ ...g, start: mean((a[s] as RulesResult[]).map((r) => r.sustainedDps)), final: mean((b[s] as RulesResult[]).map((r) => r.sustainedDps)) }));
@@ -567,7 +625,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   let verifyChecks: NonNullable<GuidedResult["checks"]>["verify"] = null;
   if (V > 0 && rounds.some((r) => r.kept)) {
     o.progress?.(`verify: the input list and the list --out writes on ${V} seeds from ${VERIFY_SEED}, with the example checks (${elapsed()})`);
-    const [a, b] = (await playMany([start.list, outList], V, VERIFY_SEED, false, true)) as [RulesResult[][], RulesResult[][]];
+    const [a, b] = (await playMany("verify", [start.list, outList], V, VERIFY_SEED, false, true)) as [RulesResult[][], RulesResult[][]];
     const g = pairedGain(objectiveOf(a), objectiveOf(b));
     verify = { seeds: V, first: VERIFY_SEED, ...g, start: mean(objectiveOf(a)), final: mean(objectiveOf(b)), confirmed: verdict(g) === "gain" };
     const failing = (p: RulesResult[][]) => p.flat().map((r) => r.checks as RuleRunChecks).filter((x) => !checksPass(x));
@@ -575,7 +633,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   }
   if (rounds.some((r) => r.kept)) {
     o.progress?.(`checks: the example checks' runs (exampleChecks) of the input list and the list --out writes (${elapsed()})`);
-    const ex = (l: RuleList) => exampleChecks(data, scenario, o.also?.scenario, l).map((r) => r.checks).filter((x) => !checksPass(x));
+    const ex = (l: RuleList) => observedHere("example checks", 3, 3, () => exampleChecks(data, scenario, o.also?.scenario, l)).map((r) => r.checks).filter((x) => !checksPass(x));
     const exIn = ex(start.list);
     const exOut = ex(outList);
     const example = { runs: 3, input: exIn.length, final: exOut.length, problems: checkProblems(data, exOut) };
@@ -586,7 +644,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     for (const alt of alternatives(data, scenario)) {
       o.progress?.(`assumption ${alt.id}=${alt.reading}: start and final on ${K} fresh seeds (${elapsed()})`);
       const jobs = (l: RuleList) => starts.flatMap((st) => seedJobs(underAssume(st.scenario, alt.assume), l, settings, K, {}, 1001));
-      const r = await pool.run([...jobs(start.list), ...jobs(cur)]);
+      const r = await pool.run([...jobs(start.list), ...jobs(cur)], undefined, "assumptions");
       runs += r.length;
       const half = (xs: RulesResult[]) => starts.map((_, s) => xs.slice(s * K, (s + 1) * K));
       const g = pairedGain(objectiveOf(half(r.slice(0, K * starts.length))), objectiveOf(half(r.slice(K * starts.length))));
@@ -597,6 +655,8 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     settings,
     screenSeeds: S,
     confirmSeeds: C,
+    screenFirst: F,
+
     objective,
     starts: starts.map((s) => s.label),
     start,
@@ -673,7 +733,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
   const perStart = r.starts.length > 1;
   const lines = [
     title,
-    `${r.code}; ${r.settings.seconds} s fights, ${r.settings.player ? playerWords(r.settings.player) : `reaction ${r.settings.reaction} s ± 50%`}; common random numbers: candidates screened on seeds 1–${r.screenSeeds}, the best few played on 1–${r.confirmSeeds} (close calls on more); kept when the paired gain is over twice its standard error (and 0.2%) and positive on seeds ${r.screenSeeds + 1}–${r.confirmSeeds} alone; ${r.runs} runs in ${r.secondsTaken.toFixed(0)} s on ${r.settings.workers} worker${r.settings.workers === 1 ? "" : "s"}.`,
+    `${r.code}; ${r.settings.seconds} s fights, ${r.settings.player ? playerWords(r.settings.player) : `reaction ${r.settings.reaction} s ± 50%`}; common random numbers: candidates screened on seeds 1–${r.screenSeeds} (one below zero by over ${DROP_Z} standard errors on the first ${r.screenFirst} isn't played on the rest: [n seeds]), the best few played on 1–${r.confirmSeeds} (close calls on more); kept when the paired gain is over twice its standard error (and 0.2%) and positive on seeds ${r.screenSeeds + 1}–${r.confirmSeeds} alone; ${r.runs} runs in ${r.secondsTaken.toFixed(0)} s on ${r.settings.workers} worker${r.settings.workers === 1 ? "" : "s"}.`,
     r.objective === "mean"
       ? `Objective: the mean sustained DPS over ${r.starts.length} starts (${r.starts.join("; ")}), every list played on each, paired per seed (docs/design/rules.md "The objective across starts").`
       : r.also
@@ -694,7 +754,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
         sorted.map((t) => [
           t.text.length > 110 ? `${t.text.slice(0, 107)}...` : t.text,
           t.kind,
-          pm(t.screen),
+          `${pm(t.screen)}${t.screened < r.screenSeeds ? ` [${t.screened} seeds]` : ""}`,
           t.judged ? `${pm(t.judged)}${t.judged.seeds !== r.confirmSeeds ? ` [${t.judged.seeds} seeds]` : ""}${t.judged.pass ? (t === rd.kept || (rd.kept && t.text === rd.kept.text) ? " kept" : veto && !(t.also && t.also.gain > -t.also.se) ? " (not on the second start)" : " passed") : ""}` : "",
           t.judged ? signed(t.judged.freshGain) : "",
           ...(veto ? [t.also ? pm(t.also) : ""] : []),

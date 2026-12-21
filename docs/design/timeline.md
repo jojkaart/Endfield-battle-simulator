@@ -438,6 +438,91 @@ State is **plain data** (flat records and arrays, no object graph), so a
 simulation can be forked by copying: search can simulate a shared opening
 once and branch from it.
 
+### The enemy's attacks (round 82)
+
+The owner: "add enemy attacks so those combos light". Until round 82 a
+rules run's enemy attacked no one, so whatever an enemy's attack or
+charge sets off never fired: Ember's, Purrchena's and Catcher's combos,
+Ember's guard and her ATK talent, Snowshine's and Catcher's retaliation
+bashes, Purrchena's blocks, Fluorite's Unpredictable (round 80's slot
+ranking scored those candidates with their combos never lit). An
+EnemyActionSpec `{kind: "attack" | "charge", typical: true}` now asks for
+the enemy's **typical** actions, and planning/policy.ts withEnemyAttacks (in rulesFight and the CLI's seedJobs) adds
+both unless the scenario times attacks or charges of its own (an
+example's `at` list, a kit test's): every rules run, search and gear loop
+meets them. Engine assumption `enemy-attacks` (`typical`, the default;
+`none`: the engine until round 81) is read only where a scenario asks for
+them, so the log check never reads it.
+
+**The schedule** (timeline/enemyattacks.ts, from EnemyData.attacks:
+packages/data enemyAttacks.ts). The attacks are the enemy's own skills:
+each SkillData `<template>_skill<n>` with an enabled DamageAction (else its
+first `_skill<n>_<k>` variant that has one) is a list of hits at their
+frames from the skill's start, each hit's element its damage type's
+(Rhodagn: ten skills, 1 to 5 hits, the first hit 46 to 218 frames in,
+two of them Heat). The enemy casts one after another, each picked
+uniformly; the first starts a lognormal 2 s (cv 0.5) into the fight, each
+next one a lognormal gap (mean `gapSeconds`, cv 0.5) after the last hit of
+the one before. Its charges run on their own rhythm: the first a lognormal
+6 s in, then every 75 s (cv 0.35); a charge is the `enemyCharge` event
+alone (no interrupt, no weakness Stagger). Every target is attacked
+(`target: "team"`: each operator's `attacked` event, the controlled one
+marked): the logs show teammates attacked too (04d4's 20 Purrchena blocks
+and 14 Snowshine bashes with Ember controlled throughout; abfd's
+Fluorite hit by Heat while Si was controlled), and Rhodagn's
+DamageActions find their targets in a radius of 8 around him. The draws
+depend on the scenario's seed alone (keyedUnit; never the battle's random
+streams), so every rules list played on a seed meets the same attacks: a
+paired comparison's attacks are common to both lists. The scheduled list
+holds one attack and one charge at a time: as one acts, advance.ts enemyAct
+schedules the next (nextTypical) at its own frame plus the schedule's
+frames between them, so the team's stops delay what is still to come on
+the enemy's clock. Being attacked changes nothing of the player's: no
+interruption, no slow-down, no damage taken (heals and shields stay
+unvalued).
+
+**The evidence** (scripts/probes/enemy/attack-evidence.ts). No log records
+an enemy action or damage taken; the logs show what the attacks set off:
+Ember's listed ATK talent runs (she took damage), Ember's and Purrchena's
+combos (the controlled operator attacked), Snowshine's and Catcher's bashes
+and Purrchena's blocks (a teammate attacked in her shield), Fluorite's
+listed Unpredictable; for a charge, Catcher's combo and Rhodagn's
+interrupted weaknesses. Merged within 1 s into attack moments: 04d4
+(the Centurion, 528 s, Ember, Snowshine, Purrchena and Catcher) 60, 6.8 a
+minute, gaps mean 8.8 s, sd 9.5 s, median 5.6 s; Rhodagn's 7e19 (36 s,
+Ember) 6.6 a minute; 99fb 6.0 and 2fd9 3.4 a minute; pooled 74 in 694 s,
+6.4 a minute. These are lower bounds (a dodged attack, or one on an
+operator whose kit reads none, leaves nothing), so `gapSeconds` is set per
+enemy to give the schedule the logs' rate of moments, no more: Rhodagn's
+8.5 s gives 6.8 a minute over 32 seeds (its skills are long, up to 473
+frames), the Centurion's 6.5 s 6.6 (its skills are one hit each); an enemy
+without a measured rhythm takes 8.5 s (tests/enemy-attacks.test.ts holds
+both rates). Charges: Catcher's combos in 04d4, 74.5 s apart (sd 27 s), the
+first at 6.2 s; Rhodagn's interrupted charges, 6 in 505 s of his 7 fights
+of 36 s or more (7e19's at 6.32 and 25.81 s): one per 84 s, a lower bound.
+
+**Taken, not dodged.** The schedule's attacks hit: `attacked` on every
+target, never a perfect dodge (options.dodge stays off). The logs agree for
+the one kit they can judge: each of Ember's 8 combos in 04d4 comes 1.8 to
+2.7 s after a listed start of her ATK talent, which only a hit taken
+gives, so its players took the hit that lights her combo. Whether a
+perfect dodge would light it too is in-game test 53 (the engine's
+assumption: it doesn't). A shield's bash or block (Snowshine, Catcher,
+Purrchena, Ember's guard) is the defence itself: the attack meets the
+shield, no dodge. Snowshine's combo also needs her HP below a threshold,
+which a dodging player never reaches: it stays unlit (kit assumption
+`snowshine-combo-hp`, default `never`; `any-attack` the interim trigger
+before round 82).
+
+**The player's cues** (planning/policy.ts; docs/design/rules.md "The
+player model"): `attack` (an attack lands within `within` seconds, seen
+by its wind-up: no earlier than its skill's start, the hit's lead in the
+SkillData, rank 3, class `windup`) and `rhythm` (the next attack is
+expected within `within` seconds by the enemy's rhythm: the previous
+skill's last hit plus the mean gap and the hit's lead until its skill
+starts, then the hit's own frame; rank 5, class `timer`), so a list can
+raise Snowshine's or Catcher's shield to meet an attack.
+
 ## Engine modules
 
 **Core and planning** (2026-11-16, architecture review item 12): the
@@ -484,6 +569,7 @@ stepping API as `@efsim/engine` exports it) is split by concern under
 | `casting.ts` | casting a skill, ending one, jumps, a dive's jump |
 | `advance.ts` | `advance`: everything due up to a frame, in order; enemy actions and perfect dodges; `memoised` |
 | `drivers.ts` | `init`, `apply`, `replayCast`, `simulate`, `simulateRuns`, `startsNow` |
+| `enemyattacks.ts` | the enemy's typical attacks and charges in a simulation ([above](#the-enemys-attacks-round-82)): the schedule per seed, its next item as one acts |
 | `teammates.ts` | teammates' own basic attacks: the chain at its windows, the pause after a full chain, held by the operator's own action |
 
 The modules import each other in cycles (casting runs triggers, triggers

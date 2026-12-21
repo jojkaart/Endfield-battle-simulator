@@ -23,11 +23,13 @@ import type { PolicyCue, RuleList } from "./policy.ts";
  * bottom-left corner (a combo's cooldown, an ultimate gauge read partway), mostly not watched; `stagger` the enemy's
  * Stagger bar and its Staggered state; `status` the enemy's status icons (inflictions, Vulnerable, reactions), which
  * this player still partly counts in their head; `mental` a count kept in mind (Final Strikes); `timer` a wait timed
- * in the head (`since`).
+ * in the head (`since`, and an attack expected from the enemy's rhythm: `rhythm`); `windup` the enemy's attack
+ * animation, a wind-up the player sees coming (the owner, 2026-12-21: "most attacks are preceded by visual cues from
+ * the enemy's movement animation"; round 82).
  */
-export type CueClass = "icon" | "ultimate" | "gauge" | "corner" | "stagger" | "status" | "mental" | "timer";
+export type CueClass = "icon" | "ultimate" | "gauge" | "corner" | "stagger" | "status" | "mental" | "timer" | "windup";
 
-export const CUE_CLASSES: readonly CueClass[] = ["icon", "ultimate", "gauge", "corner", "stagger", "status", "mental", "timer"];
+export const CUE_CLASSES: readonly CueClass[] = ["icon", "ultimate", "gauge", "corner", "stagger", "status", "mental", "timer", "windup"];
 
 /** Each leaf cue kind's class (PolicyCue). */
 export const PLAYER_CUE_CLASSES = {
@@ -47,6 +49,8 @@ export const PLAYER_CUE_CLASSES = {
   buff: "gauge",
   finalStrikes: "mental",
   since: "timer",
+  attack: "windup",
+  rhythm: "timer",
 } as const satisfies Readonly<Record<string, CueClass>>;
 
 /** One class's delay from a cue's onset to the press, in seconds. */
@@ -223,6 +227,8 @@ export const PLAYER_PROFILES: Readonly<Record<string, PlayerProfile>> = {
       status: cue(1.9, 0.99, 0.02, 9, 0.4),
       mental: cue(1.9, 0.99, 0.05, 9, 0.4),
       timer: cue(0.87, 0.87, 0.02, 6.4, 0.27),
+      // By analogy (no log records an enemy's wind-up): the Stagger class's fit, the other cue read off the enemy.
+      windup: cue(0.98, 0.81),
     },
     timerError: 0.15,
     maxSeconds: 15,
@@ -243,6 +249,7 @@ export const PLAYER_PROFILES: Readonly<Record<string, PlayerProfile>> = {
       status: cue(2.5, 1, 0.08, 9, 0.4),
       mental: cue(2.5, 1, 0.12, 9, 0.4),
       timer: cue(1.15, 0.9, 0.04, 7, 0.35),
+      windup: cue(1.3, 0.85, 0.03, 7, 0.4),
     },
     timerError: 0.35,
     maxSeconds: 15,

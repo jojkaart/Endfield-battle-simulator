@@ -6,7 +6,7 @@
 // operator's dive). The default action is the controlled operator's basic attack.
 
 import { distributionCritMode } from "./distribution.ts";
-import { contributionOf, hitSource, type ContributionReport, EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, landedHits } from "../core.ts";
+import { contributionOf, hitSource, type ContributionReport, EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, type EnemyActionSpec, type PendingEnemyAction, FALLBACK_LEAD_FRAMES, landedHits } from "../core.ts";
 import { cueClassOf, cueDelaySeconds, earliestTimers, perceivedSeconds, timerLeaves, type CueClass, type PlayerProfile } from "./policyplayer.ts";
 
 // --- The format ----------------------------------------------------------------
@@ -78,6 +78,20 @@ export type PolicyCue =
   | { readonly comboCooldown: string }
   /** Rank 7: seconds since the operator last pressed that button (a timer in the player's head; never pressed: true). */
   | { readonly since: { readonly operator: string; readonly cast: PolicyStep["cast"]; readonly atLeast: number } }
+  /**
+   * Rank 3: the enemy's next attack lands within this many seconds, its wind-up seen (round 82, the owner: "most attacks
+   * are preceded by visual cues from the enemy's movement animation"): no earlier than its skill's start (the enemy's
+   * SkillData: the hit's frame in its skill, timeline/enemyattacks.ts TypicalAction.lead), so a hit later in a skill
+   * the player knows can be met ahead of it (a shield raised for a retaliation bash).
+   */
+  | { readonly attack: { readonly within: number } }
+  /**
+   * Rank 5: an attack is due within this many seconds by the enemy's rhythm, before its skill has started (the owner:
+   * "players are likely to also anticipate the attacks"): the previous skill's last hit plus the logs' mean gap plus
+   * the hit's lead (TypicalAction.expectedOffset), not the gap the schedule drew; once its skill has started, its own
+   * frame. A timer in the head (the `timer` class).
+   */
+  | { readonly rhythm: { readonly within: number } }
   | { readonly all: readonly PolicyCue[] }
   | { readonly any: readonly PolicyCue[] }
   | { readonly not: PolicyCue };
@@ -128,7 +142,7 @@ export interface RuleList {
  * up, 2 Typhoeus's arrows and Signs, SP, 3 the enemy's inflictions and statuses, 4 an ultimate ready (corner of the
  * screen), 5 counting Final Strikes, 6 a combo's cooldown, 7 a timer in the head.
  */
-export const POLICY_CUE_RANKS = { combo: 1, stacks: 2, sp: 2, infliction: 3, status: 3, vulnerable: 3, staggered: 3, stagger: 3, buff: 3, statusLevel: 3, ultimate: 4, ultimates: 4, energy: 5, finalStrikes: 5, comboCooldown: 6, since: 7 } as const;
+export const POLICY_CUE_RANKS = { combo: 1, stacks: 2, sp: 2, infliction: 3, status: 3, vulnerable: 3, staggered: 3, stagger: 3, buff: 3, statusLevel: 3, attack: 3, ultimate: 4, ultimates: 4, energy: 5, finalStrikes: 5, rhythm: 5, comboCooldown: 6, since: 7 } as const;
 
 /** What a cue of each rank costs to learn and watch: the rank itself up to 3, steeper after; a timer counts heavily (owner: "avoid, or count heavily against"). */
 export const POLICY_RANK_COST: Readonly<Record<number, number>> = { 1: 1, 2: 2, 3: 3, 4: 5, 5: 6, 6: 7, 7: 20 };
@@ -294,6 +308,8 @@ export function describeCue(data: GameData, cue: PolicyCue): string {
   if ("buff" in cue) return buffWords(data, cue.buff, true);
   if ("finalStrikes" in cue) return `${cue.finalStrikes.atLeast} Final Strike${cue.finalStrikes.atLeast === 1 ? "" : "s"} since this rule last fired`;
   if ("since" in cue) return `${cue.since.atLeast} s since ${name(cue.since.operator)}'s last ${CAST_NAMES[cue.since.cast]}`;
+  if ("attack" in cue) return `the enemy's attack lands within ${cue.attack.within} s (its wind-up seen)`;
+  if ("rhythm" in cue) return `an enemy attack is due within ${cue.rhythm.within} s by its rhythm`;
   return JSON.stringify(cue);
 }
 
@@ -405,6 +421,11 @@ export function resolveRuleList(data: GameData, team: readonly string[], list: R
       return c;
     }
     if ("since" in c) return { since: { ...c.since, operator: opId(c.since.operator, where) } };
+    if ("attack" in c || "rhythm" in c) {
+      const w = "attack" in c ? c.attack.within : c.rhythm.within;
+      if (!(w > 0 && w <= 20)) throw new EngineError(`${where}: within is seconds, more than 0 and at most 20`);
+      return c;
+    }
     throw new EngineError(`${where}: unknown cue ${keys[0]}`);
   };
   if (list.filler !== undefined && list.filler !== "basic" && list.filler !== "dive") throw new EngineError(`filler must be basic or dive, not ${String(list.filler)}`);
@@ -434,7 +455,26 @@ export function resolveRuleList(data: GameData, team: readonly string[], list: R
  * at `seconds` (`efsim rules`' 300 by default) with its rotation emptied, as `efsim rules` plays it.
  */
 export function rulesFight<S extends TimelineScenario>(scenario: S, seconds = 300): S {
-  return { ...withSeconds(scenario, seconds), rotation: [] };
+  return withEnemyAttacks({ ...withSeconds(scenario, seconds), rotation: [] });
+}
+
+/** The enemy actions a rules run adds: the enemy's typical attacks and charges (timeline/enemyattacks.ts). */
+export const TYPICAL_ENEMY_ACTIONS: readonly EnemyActionSpec[] = [
+  { kind: "attack", typical: true },
+  { kind: "charge", typical: true },
+];
+
+/**
+ * A rules run's enemy attacks and charges as the logs show (round 82, the owner: "add enemy attacks so those combos
+ * light"; EnemyActionSpec.typical, engine assumption enemy-attacks): TYPICAL_ENEMY_ACTIONS added, unless the scenario
+ * times attacks or charges of its own (an example's `at` list, a kit test's) or already asks for them. rulesFight
+ * adds them, and so does the CLI's seedJobs (the guided search's, the gear loop's and the diagnosis' runs, which skip
+ * rulesFight). playRules plays the scenario it is given, so a run's checks (checkRuleRun) replay the same fight.
+ */
+export function withEnemyAttacks<S extends Pick<TimelineScenario, "enemyActions">>(scenario: S): S {
+  const own = scenario.enemyActions ?? [];
+  if (own.some((a) => a.kind === "attack" || a.kind === "charge")) return scenario;
+  return { ...scenario, enemyActions: [...own, ...TYPICAL_ENEMY_ACTIONS] };
 }
 
 /**
@@ -858,25 +898,55 @@ function compileCue(cue: PolicyCue): CueTest {
       return last === undefined || env.frame - last >= frames;
     };
   }
+  if ("attack" in cue) {
+    const within = cue.attack.within * FPS;
+    return ({ st, frame }) => {
+      for (const x of st.scheduled) if (x.kind === "enemyAction" && x.act === "attack" && x.frame >= frame && x.frame - frame <= Math.min(within, attackLead(x))) return true;
+      return false;
+    };
+  }
+  if ("rhythm" in cue) {
+    const within = cue.rhythm.within * FPS;
+    return ({ st, frame }) => {
+      for (const x of st.scheduled) if (x.kind === "enemyAction" && x.act === "attack" && x.frame >= frame && expectedAttack(x, frame) - frame <= within) return true;
+      return false;
+    };
+  }
   // Refused when read, as before: a cue an `all` never reaches doesn't throw.
   return () => {
     throw new EngineError(`unknown cue ${JSON.stringify(cue)}`);
   };
 }
 
-/** Every SP level a list's cues compare with, and every `since` timer (operator:cast → seconds): what changes a cue with time alone. */
-function cueClocks(list: RuleList): { readonly sp: readonly number[]; readonly since: readonly { readonly key: string; readonly frames: number }[] } {
+/** An attack's lead (its frames from its skill's start: TypicalAction.lead); a scenario's own attack: the fallback's. */
+function attackLead(x: PendingEnemyAction): number {
+  return x.typical?.lead ?? FALLBACK_LEAD_FRAMES;
+}
+
+/** Where a player who knows the enemy's rhythm expects an attack, at a frame (the `rhythm` cue: PolicyCue). */
+function expectedAttack(x: PendingEnemyAction, frame: number): number {
+  return x.frame - frame <= attackLead(x) ? x.frame : x.frame + (x.typical?.expectedOffset ?? 0);
+}
+
+/**
+ * Every SP level a list's cues compare with, every `since` timer (operator:cast → seconds) and every attack cue's
+ * seconds (frames): what changes a cue with time alone.
+ */
+function cueClocks(list: RuleList): { readonly sp: readonly number[]; readonly since: readonly { readonly key: string; readonly frames: number }[]; readonly attack: readonly number[] } {
   const sp = new Set<number>();
   const since: { key: string; frames: number }[] = [];
+  const attack = new Set<number>();
   const walk = (c: PolicyCue): void => {
     if ("all" in c) return c.all.forEach(walk);
     if ("any" in c) return c.any.forEach(walk);
     if ("not" in c) return walk(c.not);
     if ("sp" in c) for (const v of [c.sp.atLeast, c.sp.below]) if (v !== undefined) sp.add(v);
     if ("since" in c) since.push({ key: `${c.since.operator}:${c.since.cast}`, frames: c.since.atLeast * FPS });
+    if ("attack" in c) attack.add(c.attack.within * FPS);
+    if ("rhythm" in c) attack.add(c.rhythm.within * FPS);
   };
   for (const r of list.rules) walk(r.when);
-  return { sp: [...sp], since };
+  return { sp: [...sp], since, attack: [...attack] };
 }
 
 /**
@@ -1048,6 +1118,18 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     for (const c of clocks.since) {
       const last = lastPress.get(c.key);
       if (last !== undefined) mark(Math.ceil(last + c.frames));
+    }
+    // An attack cue turns on as an attack comes within its seconds, its skill starts, or its expected frame nears.
+    if (clocks.attack.length) {
+      for (const x of st.scheduled) {
+        if (x.kind !== "enemyAction" || x.act !== "attack") continue;
+        mark(x.frame - attackLead(x));
+        mark(x.frame + 1);
+        for (const w of clocks.attack) {
+          mark(Math.ceil(x.frame - w));
+          mark(Math.ceil(x.frame + (x.typical?.expectedOffset ?? 0) - w));
+        }
+      }
     }
     for (let i = 0; i < list.rules.length; i++) if (onset[i] !== null) mark(readyAt[i]);
     if (queue.length > 0) mark((queue[0] as (typeof queue)[number]).since + wait);
