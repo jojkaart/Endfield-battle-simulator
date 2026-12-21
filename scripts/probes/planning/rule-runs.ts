@@ -30,8 +30,9 @@
 //   --quiet  only each list's "all" line and the CPU total, not a line per seed
 //   --check  also engine checkRuleRun on each run: its verdicts in the digest, its time in the CPU (round 78: the
 //            example checks cost more than the play, and no digest held their verdicts)
-//   --guide  each run played with the guided search's analysis (engine guideRules): its record in the digest, its
-//            time in the CPU
+//   --guide  each run played with the guided search's analysis (engine guideRules): its record in the digest (the same
+//            under both steppings since round 84: a change to how states are copied or reused leaves it), its time in
+//            the CPU
 //   --rules <file>  this list in place of the team's (one --team): a list whose checks fail (a guard taken out)
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";

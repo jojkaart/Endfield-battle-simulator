@@ -1004,7 +1004,11 @@ a list, as `--search` does):
    a reaction or physical status (Corrosion, Electrification, Breach);
    not the stat panel, a finisher's or Link's. Its **giver** is the press
    that created the buff: its owner's latest cast at or before it, by
-   kind (Si's Amp ← Si's ultimate). The window's **ideal combo** is every
+   kind (Si's Amp ← Si's ultimate), each application counted once by its
+   value (owner, buff, frame; round 84, the round-78-b-rule-run-speed
+   report point 3: by its object, a state rebuilt between two frames
+   counted it again, up to twice, and the record differed between the
+   steppings), so rule-runs.ts `--guide`'s digest is the fight's. The window's **ideal combo** is every
    multiplier the team puts on that window at least once, on every hit
    (Stagger always); a missing multiplier's **loss** is what the hits
    without it would gain with it: its modifiers as they were on a hit of
