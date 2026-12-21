@@ -4,9 +4,43 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 406 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 407 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-21: Round 80: who takes the Endministrator's slot in the Si team
+
+**Goal.** The owner: "there's other operators Endmin can be swapped with who will give significant boosts for both
+Rossi and Si." Which of the owner's operators in the Endministrator's slot of the owner-gear Si, Mimino, Rossi team
+gives the most damage.
+
+**Done.** 26 candidates (every kit the owner has), each on its example build (4★ and 5★ at P5, 6★ at P0, Gilberta
+P2, the owner's 2026-12-21 roster), placeholder gear (the build's own; the logs' most common loadout for the five
+builds without gear or with T3), a starting list (the example's with the candidate's ultimate when ready, combo when
+lit, battle skill from 200 SP) and one guided search each, the same budget for all and for the current list (4 rounds
+of 14 edits, 4 screen and 16 confirm seeds, both starts). The final lists against the current team on seeds from 1001,
+the top five on 48 from 2001 and under the casual player, the top three's contribution reports. Write-up:
+docs/teams/si-mimino-rossi-endmin.md "Who could take the Endministrator's slot (round 80)"; the top three's
+scenarios and lists in examples/variants/si-mimino-rossi-{akekuri,perlica,arcane}.*; the pairing probe
+scripts/probes/teams/slot-swap.ts.
+
+**Result.** Akekuri +12.01% ± 0.82 (32 seeds), +11.77% ± 0.80 (48 from 2001), casual +10.44% ± 0.94: her SP (combo on
+Stagger, ultimate flares: +17% of the team's income) buys Rossi five more battle skills (seed 1: 30 against 25), and Thermite Cutter's
+team ATK per skill SP is 5.6% of the team's damage. Perlica, Arcane and Pogranichnik +2–3% (a tie), Da Pan ties the
+Endministrator, the other 21 lose 2–35%. Each of the top three raises both Rossi's and Si's own damage.
+
+**Decisions.** Akekuri's list guards her combo outside her ultimate by hand: the search's list pressed it inside her
+ultimate (+13.63%), which the example checks refuse (squad_atk, zone_hold cut). Laevatain was also played without her
+ultimate (it keeps her controlled to the end: no swap back in the rule driver). Alesh's search's final list failed the
+example checks, so his input list stayed.
+
+**Gaps, named for the lead.** `efsim rules` has no `--player` (the casual numbers came through the probe, which
+builds the rules jobs itself) and pairs lists only on one scenario (another team's list can't be compared: the
+probe). On the owner-gear scenario the example checks flag Rossi's combo and battle skill as cutting ult_crit_damage
+in about a third of runs at seeds 1001+, the current list included (11 of 32). The checks flag Da Pan's combo
+spending Prep Ingredients and Avywenna's battle skill pulling back her Thunderlance EX, both by design. The
+simulated enemy attacks no one, so the combos of Ember, Snowshine, Catcher and Purrchena never light. Every list's
+robustness line has the bot (no delay) 25–35% below the 0.3 s player (not followed).
 
 ## 2026-12-21: Round 79: state sharing measured, not redesigned
 
@@ -391,30 +425,3 @@ One placement lead left open: Si's Initial Stroke event matched to her next batt
 check forces a Final Stroke the unaided run drops (no Inksoul). Not fixed: castassembly.ts is shared, the check's
 own error small, the unaided gain three presses. Two probes kept: scripts/probes/unaided/late-openers.ts and
 scripts/probes/placement/cast-event-lags.ts.
-
-## 2026-12-20: Round 74 agent C: Typhoeus's unaided deficit, Signs not locks
-
-Goal: decide which of Typhoeus's cast-lock holds in the unaided simulation are roots and of which kind, and how much
-of her −30.3% (22 fights at 63499072, the check's bias −0.1%) follows from them against her dropped combos and her
-hover's end; fix a lock or chain rule with a mechanism.
-
-Done (diagnosis, no rule change):
-
-- `zmdlogs unaided --locks`: 526 holds (232 s), 200 roots of 46 s of their own; the largest kinds the placement's pick
-  inside her floating shots' shared key (85, 14 s), a chain step 1–3 frames before its window (74, 5 s) and the same
-  step again (9, 12 s; the dash of in-game test 133). `--chain-pairs` over every operator's kept pairs: the early side
-  is no window off by a constant (Arcane, Perlica, Chen show it too).
-- Bounds, the unaided view only (both kept in docs/tried/): no cast lock of hers −30.3 → −30.8% (fights swing both
-  ways); her combo window forced at each logged combo −30.3 → −24.5%; combo-queue `free` −30.3 → −25.0% (test 131).
-- By skill and hit (scripts/probes/unaided/skill-counts.ts, new): the check 84.80 M against 58.11 M, her Power Shots'
-  Nature bursts 372 against 283 and 21.7 M of the gap: a dropped combo converts no Signs into Hunting Arrows, her
-  next hovers shoot plain shots. The matched hits' −11.4% a hit is point 1's Stagger and buff cascade.
-- Her idle hover's end (57 frames after a shot) fits the logs: every logged floating gap over 42 frames has a
-  teammate's ultimate or combo between; the ended-hover refusals are 1–2-frame ties with drift behind them.
-
-Decisions: no lock or chain rule: nothing in the data or the logs' gaps gives one, and the no-lock bound shows the
-holds don't make her deficit. Her deficit is the combo windows (8 of 18 dropped combos at the check's own forced
-windows: a Sign neither side shows) and the queue (test 131), recorded in docs/open-problems.md's unaided points 2
-and 5.
-
-Dead ends: a tolerance for presses 1–3 frames before a chain window (a log-only fudge, and not hers alone).
