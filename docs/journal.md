@@ -4,9 +4,48 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 409 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 410 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-21: Round 83: allocations per landing
+
+**Goal.** Round 79's sampled heap profile put about 80 KB on each landing of
+the Si team's `rules` run; the owner asked what that is. Verify it, attribute
+it, bound it, cut the largest sources.
+
+**Done.**
+- scripts/probes/speed/alloc-census.ts: the bytes from V8's GC accounting
+  (GCProfiler, with --trace-gc-nvp beside it) per phase and landing, by
+  innermost function (`--functions`, the heap's used size at each wrapped
+  call, nothing sampled), by line (`--lines`), and the CPU a GB of garbage
+  costs (`--bound-garbage`).
+- The number is real: 3793 MB by GCProfiler, 3814 by the tracer, 3770 by
+  the sampler, over 47,660 landings, 79.6 KB each (22,299 of them the
+  checks' replays). c77c: 345 KB a landing, the log check's own work most
+  of it. About a thousand small objects a landing, no big one: closure
+  contexts made at every call of a function holding a capturing arrow, lists
+  built to be read once, and HeapNumbers (17.5% of the bytes: double fields
+  read megamorphically, ActiveBuff.expiresAt's Infinity among them).
+- The bound: 0.50 s of CPU a GB, so the run's 3.4 GB were 17% of its CPU.
+- Cuts, each exact (identity "same", the rule runs' digests unchanged):
+  castSkill's teammate flag, lazy buff lists, closures out of eventMatches,
+  runTriggers, applies, kitSkill, expireStatus, nextDue, nextChangeAfter and
+  the buffs.ts scans, one buffDueOf per buff list, and in the log check
+  countedInstances, buffFile, buffSkillType, teamStackCaps and logModifiers.
+  Si run 79.6 → 62.4 KB a landing (32 seeds: 74.5 → 57.5), c77c 345 → 279
+  KB; CPU, 32 seeds 53.3 → 47.3 s (×0.89), c77c 18.8 → 17.8 s (×0.94); the
+  numbers and the bench in docs/design/timeline.md "Allocations per landing
+  (round 83)".
+
+**Decisions.** The HeapNumbers (about 0.5 GB, 2.7% of the CPU at the bound)
+were left: a sentinel for an endless expiry or fixed shapes for every buff
+and modifier is a shape change across the engine for under 3%. GC tuning is
+no lever (a larger young generation: CPU ×1.01).
+
+**Problems.** The machine's load (13 to 22 under the lock, other worktrees'
+unlocked jobs) made the GC pause shares and the bench noisy; the CPU medians
+are quoted with their load.
 
 ## 2026-12-21: Round 81 B: compiled kits measured, not built
 
@@ -374,48 +413,3 @@ it is her combo's. Energy left out (not asked for).
 they buy beyond that (Kay's bursts, inflictions, the ultimate energy of
 a natural SP spend) isn't followed, so on the Typhoeus team the skill SP
 moves under a point.
-
-## 2026-12-20: Round 75: the contribution report
-
-**Goal.** The owner, reading `efsim rules --by-kind` for the Si team
-(Rossi 53% of the damage): "how much is this operator contributing to
-the total damage?", their buffs and debuffs on others' hits credited,
-and the "triggered" row filed under the skill that made those hits.
-
-**Done.** Engine timeline/contribution.ts `contributionOf(ctx, state)`
-splits every landing of a run among the operators who made it (the
-hitter's base; each kit buff's and debuff's owner; a status's makers,
-one share per stack; Stagger's dealers since the last break, by the
-Stagger each dealt), per source; the credits sum to landedTotal, each
-hitter's to its own landings' (tests/contribution.test.ts, on three
-example teams and synthetic kits: one buff on a hit gets exactly what
-the hit loses without it, and twice the value twice the credit).
-`hitSource` files a hit no cast made under its trigger's skill kind,
-talent, weapon or gear set, or its status; `--by-kind` reads it. `efsim
-rules --contribution` (RulesRecord.contribution) prints both tables over
-the seeds. The run keeps its records under TimelineScenario.attribution
-(the landings' inputs, LandedHit.status, TimelineState.poiseDealt),
-which nothing decides by: the total and byKind equal the plain run's.
-The rules of credit: docs/design/rules.md "The contribution report".
-
-**Decisions.** Across zones the damage above the base is split by each
-zone's log share (the logarithmic mean Divisia split: exact, order-free,
-a Shapley split of independent factors), within a zone by value (crit:
-a two-way Shapley split of rate and crit DMG first; ATK by the ATK each
-modifier adds). A status's base goes to its stacks' makers and the hit
-that set it off, not to the trigger's stats alone: whether a burst or
-reaction happens, and its level, is the stacks'. Fixed DMG (Si's
-recorded burst) is its recorder's whole; passing the recorded hits'
-credit on is a refinement left.
-
-**Results** (32 seeds from 1001, own → credited): the Si team on the
-owner's gear Rossi 53.2 → 39.7%, Si 35.3 → 38.3%, Mimino 3.5 → 12.2%,
-the Endministrator 8.0 → 9.8%; the Typhoeus team Typhoeus 73.6 →
-36.2%, Liino 5.1 → 24.9%, Arcane 5.0 → 20.1%, Kay 16.4 → 18.8%
-(docs/teams/si-mimino-rossi-endmin.md, typhoeus-arcane-liino-kay.md
-"Who contributes what").
-
-**Left.** The SP and energy a teammate gives, Link and combo windows
-are in no hit's modifiers: a counterfactual (each operator's grants to
-the others removed, on the same seeds), designed in rules.md "Not
-credited", not built.

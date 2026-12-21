@@ -63,7 +63,10 @@ only where it hides such a mechanism.
   the hits list since round 66 (a persistent append-only list: rules
   ×1.10–1.20, rules.md "Speed, round 66"); round 79 measured the state's
   copies at about 2% of a rule run and 1% of a log replay
-  (timeline.md "State sharing (round 79)": no redesign kept); what is
+  (timeline.md "State sharing (round 79)": no redesign kept); round 83
+  cut the allocations a landing by about a fifth (×0.89 rules CPU,
+  timeline.md "Allocations per landing (round 83)": the HeapNumbers
+  left); what is
   left is work not done: the checks' counterfactual runs, the driver's
   gates, the replay's passes, start-up.
 - **Friction rounds** ([friction/](friction/README.md)): rounds up to 73
