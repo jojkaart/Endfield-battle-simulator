@@ -6,7 +6,7 @@
 // (improvement round 14).
 
 import {
-  activeAt, advance, allActions, damageOptions, breakHold, breakHoldFrames, readingOf, holdWorld, pauseHold, ownHitsLanded, earliestStart, exclusiveUntil, startGateWords, Attr, setPoise, holdStagger, isStaggered, buffModifiers, createContext, refillPoise, skillAvailable, skillCosts, staggerFrames, FPS, init, replayCast, replayWindowCount, windowBefore, windowKey, withWindowEvent, kitHitEntries, parseReactionEvent,
+  activeAt, advance, allActions, damageOptions, breakHold, breakHoldFrames, readingOf, holdWorld, pauseHold, ownHitsLanded, earliestStart, startsBy as startsByLimit, exclusiveUntil, startGateWords, Attr, setPoise, holdStagger, isStaggered, buffModifiers, createContext, refillPoise, skillAvailable, skillCosts, staggerFrames, FPS, init, replayCast, replayWindowCount, windowBefore, windowKey, withWindowEvent, kitHitEntries, parseReactionEvent,
   type ActiveBuff, type GameData, type PlannedJump, type LandedHit, type Modifier, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState, type WindowOpener as TimelineWindowOpener,
 } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
@@ -254,7 +254,8 @@ function replayedSkill(ctx: TimelineContext, st: TimelineState, c: ReplayedCast,
     if ("error" in r) return r.error;
     return r.frame <= f + 1 ? null : `${skill} can start only at ${at(r.frame)}, ${r.frame - f} frame(s) after the logged press`;
   };
-  const startsBy = (skill: string) => lateBy(skill) === null;
+  // lateBy(skill) === null without lateBy's search for the frame past the logged press (engine startsBy).
+  const startsBy = (skill: string) => startsByLimit(ctx, st, { operator: c.operator, skill }, f + 1);
   const skip = (why: string) => ({ skill: null, why });
   const made = (skill: string | null, rule: MadeRule) => ({ skill, rule });
   const kit = ctx.kits.get(c.operator);
