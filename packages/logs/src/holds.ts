@@ -489,7 +489,9 @@ function negativeCycle(n: number, edges: readonly Edge[]): { bounds: HoldBound[]
   let last = -1;
   for (let it = 0; it <= n; it++) {
     last = -1;
-    for (const [k, e] of edges.entries()) {
+    // Indexed: edges.entries() allocated a pair per edge per pass (round 78: 12% of c77c's allocations).
+    for (let k = 0; k < edges.length; k++) {
+      const e = edges[k] as Edge;
       if ((dist[e.u] as number) + e.w < (dist[e.v] as number) - 1e-6) {
         dist[e.v] = (dist[e.u] as number) + e.w;
         pred[e.v] = k;
@@ -524,7 +526,8 @@ function shortestPaths(n: number, edges: readonly Edge[], s: number): { dist: nu
   dist[s] = 0;
   for (let it = 0; it < n; it++) {
     let changed = false;
-    for (const [k, e] of edges.entries()) {
+    for (let k = 0; k < edges.length; k++) {
+      const e = edges[k] as Edge;
       if ((dist[e.u] as number) + e.w < (dist[e.v] as number) - 1e-9) {
         dist[e.v] = (dist[e.u] as number) + e.w;
         pred[e.v] = k;

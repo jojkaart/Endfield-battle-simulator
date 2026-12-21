@@ -4,9 +4,27 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 402 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 403 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-21: Round 78 A: the log replay path faster
+
+Goal: a faster log replay (`zmdlogs totals`, measure, the suites' replays) with every number the same, base 17fc5628. Proof: `node scripts/identity.ts --base 17fc5628 --full` "same" (0 of 103 development logs, 0 of 30 hold-outs, data the same) at the final commit.
+
+What was done, by profile (`node scripts/profile.ts --no-lock -- zmdlogs totals c77c`):
+
+- resources.ts rebaseCooldowns: the rate buffs compared by identity per operator, not a JSON signature per operator per buff change; the rated list kept per buff list (a WeakMap: state buff lists are never changed in place), an unchanged list returning at once.
+- replayrecord.ts sample: one pass for the live buffs, indexed by owner and id for the decided kit ids only; a sample where the buff list and every buff's activity are the same as the last one returns at once; open records reused where their expiry didn't move.
+- timing.ts startsBy (agent B's file, its own commit): whether earliestStart's frame is by a limit, without searching past it. replayedSkill, inferredPress and the unlogged step ask it; a refused press's words are made when read.
+- Resumable replays: cutTails' reruns (12 of c77c's 20 replays, 32 of d572's 40) start from a snapshot of the run without the cut, taken every 8 cast steps, at the last one before the first step that differs (replayrun.ts resumePoint; the recorder and the landing watch save their state too). A rerun only resumes when the casts differ in cutAt/whiffs alone and the run's inputs, crit mode and holds are the same objects.
+- onesided.ts logIndex appended in place (3.5 GB of quadratic allocation on c77c); holds.ts Bellman-Ford by index; holdinputs.ts heldTicks returns before building a buff's key and frames unless it ticks by the frame.
+
+Numbers (bench, base → head): c77c `zmdlogs totals` CPU 60.96 → 19.03 s (×0.31); d572 36.54 → 22.55 s (×0.62); measure's replay seconds over the 103 development logs 581 → 431 s (`zmdlogs list --costs`, both under load). c77c's allocation 15.4 → 9.3 GB.
+
+What is left: of c77c's 16.8 s sampled, replayOnce's casts (castSkill, runTriggers, advanceHeld: the engine's per-frame work, B's and C's files) and GC (about 13%); sample is 1.3 s. The second replayKitBuffs pass (reaction levels) repeats the whole cutTails sequence; sharing it across passes needs the pass's inputs proven equal and was left.
+
+Dead ends: none dropped. The last pair (77eade61, a refused press's lazy words and startsBy for the unlogged step; 1f10f60a, heldTicks' early return) benched ×0.98 CPU on c77c under load, below the round's 3% bar, though the profile put makeCast at 4.17 → 2.95 s: kept, the lead's call.
 
 ## 2026-12-21: Round 77: Rossi's Wolven Ambrage judged at frame 35; Crush against her battle skill
 
@@ -345,49 +363,3 @@ round: no log, unaided number or example total should move.
 
 For the lead: docs/for-the-lead/round-73-a-lint-guard.md (two CLAUDE.md
 lines: the re-runs' timeout and `--paths`).
-
-## 2026-12-20: Friction round 73 B: merge's saved tests, the lock history, verify-at's types, the snapshots run test
-
-Goal: friction round 73's agent B points, on fbc28f03: the backlog-after-round-72
-point 1 and the round-72-lock-queue report points 1–3. A tooling round: no log,
-unaided number or example total moves.
-
-- **merge --tests' saved list** (the backlog point 1): it was
-  scratch/runs/merge-tests.json, the merge-tests job's own run record, so the
-  previous `--tests` run's record overwrote it and `--tests` crashed on the
-  record's missing `head`. merge.ts SAVED_TESTS is now
-  scratch/merge/saved-tests.json, and readSavedTests refuses a file without a
-  `head` string and a `files` list, naming its fields. runstate.ts
-  runRecordFile is the one path of a job's record (startRun, endRun, and
-  at-commit.ts snapshotsInFlight, its one read elsewhere), and
-  tests/runstate.test.ts holds every other script's code off scratch/runs/.
-- **The lock history** (point 1): a history line (lockqueue.ts Past, written
-  by pastOf) now keeps the ticket's estimate, `declared` (--expect) and
-  `workers`. replayArrivals estimates a run as it was queued where the line
-  keeps it, its ticket taking the recorded workers; `--what-if` moves only a
-  run of declared threads or estimate under 10 min. Older lines keep the old
-  guesses (the key's earlier runs; run time under 10 min), counted apart in
-  the what-if's header. The history is append-only and its older lines stay
-  readable: no format change.
-- **verify-at's types** (point 2): a test that fails at the base is now
-  typechecked there (typecheck-scratch.ts typeErrors on the copied test and
-  helpers, the base's tsconfig), with or without `--with-helpers`; an option,
-  member or export its types lack (verify-at.ts missingByTypes) makes the
-  verdict "can't run there", exit 2. The report's own case,
-  tests/teammate-invariants.test.ts at e2971f42~1 `--with-helpers`, now says
-  "type check: atPress missing at the base" (it had read "fails, as it
-  should", on its sanity check). Checked on "fails" only: a passing or
-  unloadable run needs no typecheck.
-- **The snapshots run under the lock** (point 3): tests/snapshot-file.test.ts
-  spawns scripts/snapshots.ts with a record whose code is the tree's with one
-  path more and an unknown flag: it refuses on that path, never reads the flag,
-  and ends `EFSIM-DONE snapshots fail` in about a second. The report's worry,
-  every tracked path printed, went away by naming only the extra path. The
-  spawn's run record would have overwritten the worktree's own
-  scratch/runs/snapshots.json (a real snapshots run's, which `--where` and
-  at-commit read; a premerge's suites run this file meanwhile), so runstate.ts
-  RUNS_DIR takes EFSIM_RUNS_DIR, which the test sets to a temporary folder.
-
-For the lead: docs/for-the-lead/round-73-b-lock-merge.md (CLAUDE.md's
-verify-at sentence). The backlog file's "Closed by" lines are left to the
-paperwork (the round's rule: the reports in docs/friction/ aren't edited).

@@ -34,7 +34,7 @@ import { comboHoldSpans, placeHolds, withoutGaps, statusBounds, statusLanes, tic
 import { type ReplayedCast, assembleCasts, batchedFrame, controlledFromLog, frameOf, listedWithValues, pullingPresses, replayedCasts, replayStops } from "./castassembly.ts";
 import { HIDDEN_HOLD_SHARE, type LoggedLaneEnds, type TickEvents, consumedStatuses, endFollowsTick, heldStatusTicks, heldTicks, heldToLoggedEnds, loggedJoinedTicks, loggedStatusTicks, loggedLaneEnds, loggedPurges, loggedTickFrames, loggedTickLandings, msOfFrame, purgedByLog, runBounds, statusInstances } from "./holdinputs.ts";
 import { type CritSource, buffDecidability, critTriggers, layerCrits, shownCrits, valueCrits } from "./replaycrits.ts";
-import { type CastFlag, type ConsumedBuffs, type JumpDrop, type MadeRule, UNLOGGED_ROUNDS, type UnloggedCast, type WindowOpener, type EarlyCast, type ReplayInput, type ReplayRun, type SkippedCast, type TailKept, cutTails, loggedEnemyHp, makeCast, unloggedCasts, replayOnce, runOptionsAt, runStateAt } from "./replayrun.ts";
+import { type CastFlag, type ConsumedBuffs, type JumpDrop, type MadeRule, UNLOGGED_ROUNDS, type UnloggedCast, type WindowOpener, type EarlyCast, type ReplayInput, type ReplayRun, type SkippedCast, type TailKept, cutTails, forgetResume, loggedEnemyHp, makeCast, unloggedCasts, replayOnce, runOptionsAt, runStateAt } from "./replayrun.ts";
 import { NO_LANDING } from "./replaykeys.ts";
 import { type CheckSide, checkSide, killPurges, loggedNames, primaryParts } from "./enginecheck.ts";
 import { awayWindows } from "./logtimes.ts";
@@ -694,7 +694,8 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
   /** A replay of the casts (by default the logged ones with the unlogged casts found so far), the holds as placed so far. */
   // The landings' crits the check's pairing gives (critPairs), once the casts are settled: every run after takes them.
   let pairedCrits: NonNullable<TimelineScenario["pairedCrits"]> = [];
-  const run = (crit: "never" | "always", list: readonly ReplayedCast[] = casts) => replayOnce(input, { crit, casts: list, worldHolds, held, pairedCrits });
+  // `resume`: a run cutTails' replays may resume from, or one of them (replayrun.ts ReplayPass.resumable and from).
+  const run = (crit: "never" | "always", list: readonly ReplayedCast[] = casts, resume: { readonly resumable?: true; readonly from?: ReplayRun } = {}) => replayOnce(input, { crit, casts: list, worldHolds, held, pairedCrits, ...resume });
   /**
    * The pairs whose logged hit's crit the log gives or the replay reads (ReplayInput.crits), on landings no ref pins
    * and with damage of their own (not Fixed DMG: Si's Inksoul burst, a record's share, never crits). The engine finds a
@@ -729,13 +730,13 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     for (const { key, ...p } of statusPairs) if (paired.get(key) === landings.get(key)) out.push(p);
     return out;
   };
-  let main = kits.length > 0 ? run("never") : null;
+  let main = kits.length > 0 ? run("never", casts, { resumable: true }) : null;
   // Hitless presses the first replay made from the listing (inferredPress): marked, so the press after one is the
   // variant it pulls (pullingPresses: Si's Initial Stroke after an inferred battle skill), and the replay made again.
   const inferredPresses = new Set(main?.made.filter((m) => m.inferred !== undefined).map((m) => m.c) ?? []);
   if (main && inferredPresses.size) {
     casts = pullingPresses(kits, placement, casts.map((c) => (inferredPresses.has(c) ? { ...c, inferred: true as const } : c)));
-    main = run("never");
+    main = run("never", casts, { resumable: true });
   }
   // Engine assumption unlogged-tails: with `cut`, a cast whose later landings the log has none of ends after its last
   // logged one (replayrun.ts cutTails: one cast at a time, the replay made again after each, a cut undone where its
@@ -743,7 +744,9 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
   const tailsReading = readingOf(opts.assume, "unlogged-tails");
   let cuts = new Map<ReplayedCast, number>();
   let tailsKept: TailKept[] = [];
-  if (main) ({ main, casts, cuts, kept: tailsKept } = cutTails(main, casts, (list) => run("never", list), fx, placement, tailsReading));
+  if (main) ({ main, casts, cuts, kept: tailsKept } = cutTails(main, casts, (list, from) => run("never", list, { resumable: true, from }), fx, placement, tailsReading));
+  // No replay resumes from the last one: its saved states go.
+  if (main) forgetResume(main);
   // The counterfactual's cuts (ReplayProbe.cutCasts), each at its cast's last logged landing as tailCuts would.
   if (main && opts.probe?.cutCasts?.length) {
     const wanted = (c: ReplayedCast) => opts.probe?.cutCasts?.some((x) => x.operator === c.operator && x.skillId === c.skillId && Math.abs(x.start - c.start) <= 1);

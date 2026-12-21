@@ -6,7 +6,7 @@
 // (improvement round 14).
 
 import {
-  activeAt, advance, allActions, damageOptions, breakHold, breakHoldFrames, readingOf, holdWorld, pauseHold, ownHitsLanded, earliestStart, exclusiveUntil, startGateWords, Attr, setPoise, holdStagger, isStaggered, buffModifiers, createContext, refillPoise, skillAvailable, skillCosts, staggerFrames, FPS, init, replayCast, replayWindowCount, windowBefore, windowKey, withWindowEvent, kitHitEntries, parseReactionEvent,
+  activeAt, advance, allActions, damageOptions, breakHold, breakHoldFrames, readingOf, holdWorld, pauseHold, ownHitsLanded, earliestStart, startsBy as startsByLimit, exclusiveUntil, startGateWords, Attr, setPoise, holdStagger, isStaggered, buffModifiers, createContext, refillPoise, skillAvailable, skillCosts, staggerFrames, FPS, init, replayCast, replayWindowCount, windowBefore, windowKey, withWindowEvent, kitHitEntries, parseReactionEvent,
   type ActiveBuff, type GameData, type PlannedJump, type LandedHit, type Modifier, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState, type WindowOpener as TimelineWindowOpener,
 } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
@@ -14,8 +14,8 @@ import { enemyAwaySpans, KILL_EDGE_MS, killGaps, lastLifeKilled, openingAway, st
 import { awayWindows } from "./logtimes.ts";
 import { gapsWithTargetsLeft, keepsKillGaps, shieldBreaks, targetDeaths } from "./targets.ts";
 import { buttonVariants, excludes, loggedFrames, OWN_STOP_SCALE, skillStops, type Placement } from "./logcasts.ts"; // split:event-variant
-import { deathEvent, logClockHolds, replaySteps, revivalEvents, runEventStep, shieldSpEvent, stepCause, stepWords, type LoggedStagger, type ReplayStep } from "./replaysteps.ts";
-import { replayRecorder, type ReplayRecord } from "./replayrecord.ts";
+import { deathEvent, logClockHolds, replaySteps, revivalEvents, runEventStep, shieldSpEvent, stepCause, stepRank, stepWords, type LoggedStagger, type ReplayStep } from "./replaysteps.ts";
+import { replayRecorder, type RecorderState, type ReplayRecord } from "./replayrecord.ts";
 import type { ReplayOptions } from "./buffreplay.ts";
 import { type ReplayedCast, frameOf, keptPrevious } from "./castassembly.ts";
 import { LANDING_NEAR_FRAMES, pairKitLandings } from "./landingpairs.ts";
@@ -254,7 +254,8 @@ function replayedSkill(ctx: TimelineContext, st: TimelineState, c: ReplayedCast,
     if ("error" in r) return r.error;
     return r.frame <= f + 1 ? null : `${skill} can start only at ${at(r.frame)}, ${r.frame - f} frame(s) after the logged press`;
   };
-  const startsBy = (skill: string) => lateBy(skill) === null;
+  // lateBy(skill) === null without lateBy's search for the frame past the logged press (engine startsBy).
+  const startsBy = (skill: string) => startsByLimit(ctx, st, { operator: c.operator, skill }, f + 1);
   const skip = (why: string) => ({ skill: null, why });
   const made = (skill: string | null, rule: MadeRule) => ({ skill, rule });
   const kit = ctx.kits.get(c.operator);
@@ -399,8 +400,16 @@ function inferredPress(ctx: TimelineContext, st: TimelineState, c: ReplayedCast,
   const first = Math.min(...(skill?.hits ?? []).flatMap((h) => loggedFrames(h) ?? []));
   if (!skill || !Number.isFinite(first)) return { refused: "its skill has no logged hit frame to land at" };
   if (!skillAvailable(ctx, st, c.operator, c.skillId, f)) return { refused: "its skill isn't available then (the kit's availability)" };
-  const r = earliestStart(ctx, st, { operator: c.operator, skill: c.skillId });
-  if ("error" in r || r.frame > f + 1) return { refused: `its skill can't start then (${"error" in r ? r.error : `earliest at ${(r.frame / FPS).toFixed(2)} s`})` };
+  // Its words read earliestStart's frame or error, found only when they are read (round 78: earliestStart's search past
+  // the press under every refused press was 7% of c77c's replay).
+  if (!startsByLimit(ctx, st, { operator: c.operator, skill: c.skillId }, f + 1)) {
+    return {
+      get refused() {
+        const r = earliestStart(ctx, st, { operator: c.operator, skill: c.skillId });
+        return `its skill can't start then (${"error" in r ? r.error : `earliest at ${(r.frame / FPS).toFixed(2)} s`})`;
+      },
+    };
+  }
   const landsAt = ((f + first) * 1000) / FPS;
   // The first logged hit after the landing, and the operator's own first: a buff on the operator alone is listed only
   // on its own hits (round 47, c77c 104.88 s: Typhoeus's battle skill, its arrows unlogged; the next hit, 105.09 s,
@@ -448,8 +457,7 @@ function unloggedStep(ctx: TimelineContext, st: TimelineState, operator: string,
   const steps = [...(chain ? [chain, ...(chain.alternatives ?? [])].filter((x) => x.until >= f).map((x) => x.skill) : []), ...basic].filter((x) => basic.includes(x));
   for (const skill of steps) {
     if (!skillAvailable(ctx, st, operator, skill, f)) continue;
-    const r = earliestStart(ctx, st, { operator, skill });
-    if (!("error" in r) && r.frame <= f + 1) return skill;
+    if (startsByLimit(ctx, st, { operator, skill }, f + 1)) return skill;
   }
   return null;
 }
@@ -786,7 +794,7 @@ function neededLoss(fx: LogFixture, i: number, main: ReplayRun, mainShown: Reado
  * its last logged projectile, whose volleys the log has from 78.36 s). Returns the last run, its casts, the cuts and what
  * the guards kept on that run (TAILKEPT).
  */
-export function cutTails(first: ReplayRun, casts: readonly ReplayedCast[], rerun: (casts: readonly ReplayedCast[]) => ReplayRun, fx: LogFixture, placement: Placement, reading: string): { main: ReplayRun; casts: readonly ReplayedCast[]; cuts: Map<ReplayedCast, number>; kept: TailKept[] } {
+export function cutTails(first: ReplayRun, casts: readonly ReplayedCast[], rerun: (casts: readonly ReplayedCast[], from: ReplayRun) => ReplayRun, fx: LogFixture, placement: Placement, reading: string): { main: ReplayRun; casts: readonly ReplayedCast[]; cuts: Map<ReplayedCast, number>; kept: TailKept[] } {
   let main = first;
   let list = casts;
   const cuts = new Map<ReplayedCast, number>();
@@ -799,7 +807,8 @@ export function cutTails(first: ReplayRun, casts: readonly ReplayedCast[], rerun
     const [cast, frame] = next;
     const cut = { ...cast, cutAt: frame, ...(whiffs.has(cast) ? { whiffs: true as const } : {}) };
     const tried = list.map((c) => (c === cast ? cut : c));
-    const run = rerun(tried);
+    // The replay with the cut, from the run without it (rerun's `from`: it resumes there, replayOnce's ReplayPass.from).
+    const run = rerun(tried, main);
     const shown = loggedShownLandings(run, fx, tried);
     const mainShown = loggedShownLandings(main, fx, list);
     // Only a logged hit after the cut (its frame past the cast's last logged landing): the tail's landings and what they
@@ -1217,7 +1226,11 @@ export function makeCast(ctx: TimelineContext, st0: TimelineState, c: ReplayedCa
   // A hitless press the log's listing shows (engine assumption hitless-presses `inferred`).
   const inferred = chosen.skill === null && ev ? inferredPress(ctx, st, c, f, ev, list) : null;
   if (inferred && "skill" in inferred) chosen = inferred;
-  else if (inferred) chosen = { ...chosen, why: `${chosen.why ?? "skipped"}; not inferred from the listing (hitless-presses inferred): ${inferred.refused}` };
+  else if (inferred) {
+    // A skip (inferred is asked only of one); its words when read (inferredPress's refusal may be).
+    const was = chosen.why;
+    return { st, skillId: null, pre, windowCount, get why() { return `${was ?? "skipped"}; not inferred from the listing (hitless-presses inferred): ${inferred.refused}`; } };
+  }
   const skillId = chosen.skill;
   if (skillId === null) return { st, skillId, pre, windowCount, ...(chosen.why !== undefined ? { why: chosen.why } : {}) };
   const flag = castFlag(ctx, st, c, skillId, f);
@@ -1264,6 +1277,83 @@ interface ReplayPass {
   readonly held: (st: TimelineState, frame: number) => TimelineState;
   /** The landings' crits an earlier run's pairing gave (buffreplay.ts critPairs; TimelineScenario.pairedCrits). */
   readonly pairedCrits?: TimelineScenario["pairedCrits"];
+  /** Save its state every RESUME_EVERY cast steps, so a later run of the same fight can resume from it (`from`). */
+  readonly resumable?: true;
+  /**
+   * A resumable run of the same fight, whose casts are these but for cut tails (ReplayedCast.cutAt, whiffs: cutTails'
+   * replays): this run goes on from its last saved state before the first step that differs. Any other run is made whole.
+   */
+  readonly from?: ReplayRun;
+}
+
+/** How many cast steps apart a resumable replay saves its state (ReplayPass.resumable). */
+const RESUME_EVERY = 8;
+
+/** A replay's state at the top of its step `i`, before that step (ReplayPass.resumable): copies, which the run goes on without changing. */
+interface ReplaySnapshot {
+  readonly i: number;
+  readonly st: TimelineState;
+  readonly checkpoints: readonly TimelineState[];
+  readonly made: readonly Made[];
+  readonly needs: readonly Need[];
+  readonly castErrors: readonly { readonly cast: ReplayedCast; readonly error: string }[];
+  readonly flags: readonly CastFlag[];
+  readonly skipped: readonly SkippedCast[];
+  readonly staggerHolds: readonly { readonly frame: number; readonly engineUntil: number | null }[];
+  readonly staggerCuts: readonly { readonly frame: number; readonly engineUntil: number }[];
+  readonly heldUntil: number | null;
+  readonly rec: RecorderState;
+  readonly watch: LandingWatchState;
+}
+
+/** What a resumable run keeps for a later one (ReplayPass.from): its inputs, context, steps and saved states. */
+interface ReplayResume {
+  readonly input: ReplayInput;
+  readonly pass: ReplayPass;
+  readonly controlled: string | undefined;
+  readonly ctx: TimelineContext;
+  readonly steps: readonly ReplayStep[];
+  readonly snapshots: readonly ReplaySnapshot[];
+}
+
+/**
+ * The resumable runs' saved states, by run: dropped with the run (a WeakMap), or once no later run resumes from it
+ * (forgetResume: the run a replay keeps would otherwise keep them).
+ */
+const resumes = new WeakMap<ReplayRun, ReplayResume>();
+
+/** Drop a run's saved states (ReplayPass.resumable): no later run resumes from it. */
+export function forgetResume(run: ReplayRun): void {
+  resumes.delete(run);
+}
+
+/**
+ * Whether two cast lists differ only in cut tails (ReplayedCast.cutAt, whiffs), which a cast's own step alone reads (the
+ * other readers of the list, withoutFollowUps, inferredPress, awaySince and the first basic attack, read neither); a cast
+ * made before the log never (its state is the run's start).
+ */
+function sameButCuts(a: readonly ReplayedCast[], b: readonly ReplayedCast[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const [x, y] = [a[i] as ReplayedCast, b[i] as ReplayedCast];
+    if (x === y) continue;
+    if (x.beforeLog || y.beforeLog) return false;
+    for (const k of new Set([...Object.keys(x), ...Object.keys(y)]) as Set<keyof ReplayedCast>) if (k !== "cutAt" && k !== "whiffs" && x[k] !== y[k]) return false;
+  }
+  return true;
+}
+
+/** The saved state a run with these steps resumes from: the last one at or before the first step that differs from the saved run's. */
+function resumePoint(r: ReplayResume, steps: readonly ReplayStep[]): ReplaySnapshot | undefined {
+  const n = Math.min(steps.length, r.steps.length);
+  let d = 0;
+  for (; d < n; d++) {
+    const [a, b] = [steps[d] as ReplayStep, r.steps[d] as ReplayStep];
+    if (a.frame !== b.frame || a.cast !== b.cast || stepRank(a) !== stepRank(b)) break;
+  }
+  let at: ReplaySnapshot | undefined;
+  for (const x of r.snapshots) if (x.i <= d) at = x;
+  return at;
 }
 
 /**
@@ -1397,12 +1487,15 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
     // The chance outcomes the log shows (choices.ts: Purrchena's giftbox items and Prezzies), the rolls drawn as before.
     ...((choices) => (choices.length ? { loggedChoices: choices } : {}))(loggedChoices(data, fx)),
   };
-  const ctx = createContext(data, scenario);
+  // A run of the same fight with cut tails resumes from the run it names (ReplayPass.from) and takes its context, the same
+  // scenario's (round 78: cutTails' replays were most of the log replays' time, each the whole fight for one cast's cut).
+  const earlier = pass.from ? resumes.get(pass.from) : undefined;
+  const resumed = earlier && earlier.input === input && earlier.pass.crit === crit && earlier.pass.worldHolds === pass.worldHolds && earlier.pass.held === held && earlier.pass.pairedCrits === pass.pairedCrits && earlier.controlled === firstBasic?.operator && sameButCuts(earlier.pass.casts, list) ? earlier : undefined;
+  const ctx = resumed ? resumed.ctx : createContext(data, scenario);
   // Engine assumption hitless-presses: with `inferred`, a press the log shows no hit of is made where its listing shows what only it gives.
   const pressEvidence: PressEvidence | undefined = readingOf(opts.assume, "hitless-presses") === "inferred" ? { hits: input.hitsInOrder, kitIds: input.kitIds } : undefined;
   let st: TimelineState = init(ctx);
   for (const c of list) if (c.beforeLog) st = withCastBeforeLog(ctx, st, c);
-  const rec = replayRecorder({ kitIds: input.kitIds, team: input.team, trace: opts.trace ?? [], staggerFrames: () => staggerFrames(ctx), edge: input.edge });
   // The targets' deaths (targets.ts targetDeaths, replay assumption target-deaths): where a kit's targetDeath trigger's
   // hit is logged (Camille's Vesperwings moving to the next slug), at the logged kill before it (else the trigger's lead
   // before it), and under `kills` / `statuses` at each logged kill of a fight read per target; the moves' landings
@@ -1431,15 +1524,38 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   const revivals = fixtureRevivals(data, fx).flatMap((r) => revivalEvents(r, frameOf));
   const events = [...deaths, ...valueFiringEvents(data, fx, opts.assume), ...loggedPickupEvents(data, fx), ...shieldSp, ...revivals];
   const steps = replaySteps(input.stagger, holds, list, sampleFrames, events);
-  const checkpoints: TimelineState[] = [st];
-  const made: Made[] = [];
-  const needs: Need[] = [];
-  const castErrors: { cast: ReplayedCast; error: string }[] = [];
-  const flags: CastFlag[] = [];
-  const skipped: SkippedCast[] = [];
-  const landings = landingWatch(ctx);
-  let prevStep: ReplayStep | null = null;
-  for (const s of steps) {
+  const start = resumed ? resumePoint(resumed, steps) : undefined;
+  if (start) {
+    st = start.st;
+    staggerHolds.push(...start.staggerHolds);
+    staggerCuts.push(...start.staggerCuts);
+    heldUntil = start.heldUntil;
+  }
+  const checkpoints: TimelineState[] = start ? [...start.checkpoints] : [st];
+  const made: Made[] = start ? [...start.made] : [];
+  const needs: Need[] = start ? [...start.needs] : [];
+  const castErrors: { cast: ReplayedCast; error: string }[] = start ? [...start.castErrors] : [];
+  const flags: CastFlag[] = start ? [...start.flags] : [];
+  const skipped: SkippedCast[] = start ? [...start.skipped] : [];
+  const rec = replayRecorder({ kitIds: input.kitIds, team: input.team, trace: opts.trace ?? [], staggerFrames: () => staggerFrames(ctx), edge: input.edge }, start?.rec);
+  const landings = landingWatch(ctx, start?.watch);
+  // The saved states (ReplayPass.resumable): the resumed run's up to where this one began, which are this one's too.
+  const snapshots: ReplaySnapshot[] = start && resumed ? resumed.snapshots.filter((x) => x.i <= start.i) : [];
+  let resumable = pass.resumable === true;
+  let sinceSaved = start ? 0 : RESUME_EVERY;
+  const first = start?.i ?? 0;
+  let prevStep: ReplayStep | null = first > 0 ? (steps[first - 1] as ReplayStep) : null;
+  for (let i = first; i < steps.length; i++) {
+    const s = steps[i] as ReplayStep;
+    if (s.cast && resumable) {
+      if (sinceSaved >= RESUME_EVERY && i !== start?.i) {
+        const saved = rec.save();
+        if (saved === null) resumable = false;
+        else snapshots.push({ i, st, checkpoints: [...checkpoints], made: [...made], needs: [...needs], castErrors: [...castErrors], flags: [...flags], skipped: [...skipped], staggerHolds: [...staggerHolds], staggerCuts: [...staggerCuts], heldUntil, rec: saved, watch: landings.save() });
+        sinceSaved = 0;
+      }
+      sinceSaved++;
+    }
     // The state after the step before this one: its changes are that step's.
     if (prevStep) rec.step(st, stepWords(prevStep), stepCause(prevStep));
     prevStep = s;
@@ -1460,9 +1576,10 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
         }
         if ("flag" in r && r.flag) flags.push(r.flag);
         st = r.st;
-        landings.after(before, st, s, r.skillId, "why" in r ? r.why : undefined);
+        landings.after(before, st, s, r.skillId, () => ("why" in r ? r.why : undefined));
         if (r.skillId === null) {
-          if (!c.unlogged) skipped.push({ cast: c, frame: f, why: ("why" in r ? r.why : undefined) ?? "not made" });
+          // Its words when read (makeCast's may be made then).
+          if (!c.unlogged) skipped.push({ cast: c, frame: f, get why() { return ("why" in r ? r.why : undefined) ?? "not made"; } });
           continue;
         }
         const skillId = r.skillId;
@@ -1528,7 +1645,9 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   if (prevStep) rec.step(st, stepWords(prevStep), stepCause(prevStep));
   const record = rec.finish(brokenAt);
   if (checkpoints.at(-1) !== st) checkpoints.push(st);
-  return { ...record, ctx, st, brokenAt, made, needs, steps, checkpoints, castErrors, flags, staggerHolds, staggerCuts, skipped, dropped: landings.dropped, beforeLog: list.filter((c) => c.beforeLog).map((c) => ({ operator: c.operator, skillId: c.skillId, start: c.start })) };
+  const run: ReplayRun = { ...record, ctx, st, brokenAt, made, needs, steps, checkpoints, castErrors, flags, staggerHolds, staggerCuts, skipped, dropped: landings.dropped, beforeLog: list.filter((c) => c.beforeLog).map((c) => ({ operator: c.operator, skillId: c.skillId, start: c.start })) };
+  if (resumable) resumes.set(run, { input, pass, controlled: firstBasic?.operator, ctx, steps, snapshots });
+  return run;
 }
 
 /** A logged cast the replay didn't make (BuffReplay.skipped): its frame and why (makeCast: a tick, the slot's variant, its energy, …). */
@@ -1546,12 +1665,20 @@ export interface SkippedCast {
  * its kit hit's `if` at its frame, the operator's next cast, the end of its cast's action, a jump of its cast), or why
  * it was never pinned (its cast skipped, made as another skill, or no such landing on the cast's path).
  */
-function landingWatch(ctx: TimelineContext) {
+/** A landingWatch's state between two steps (its `save`): copies, but `live`, which a step replaces whole. */
+interface LandingWatchState {
+  readonly dropped: ReadonlyMap<string, string>;
+  readonly landed: ReadonlySet<string>;
+  readonly seen: number;
+  readonly live: ReadonlyMap<string, TimelineState["scheduled"][number]>;
+}
+
+function landingWatch(ctx: TimelineContext, from?: LandingWatchState) {
   type Sched = TimelineState["scheduled"][number];
-  const dropped = new Map<string, string>();
-  const landed = new Set<string>();
-  let seen = 0;
-  let live = new Map<string, Sched>();
+  const dropped = new Map<string, string>(from?.dropped ?? []);
+  const landed = new Set<string>(from?.landed ?? []);
+  let seen = from?.seen ?? 0;
+  let live = (from?.live as Map<string, Sched> | undefined) ?? new Map<string, Sched>();
   const sec = (f: number) => `${((f * 1000) / FPS / 1000).toFixed(2)} s`;
   const cause = (prev: TimelineState, x: Sched, s: ReplayStep, now: TimelineState, made: string | null | undefined): string => {
     const op = x.cast?.operator;
@@ -1573,8 +1700,12 @@ function landingWatch(ctx: TimelineContext) {
   };
   return {
     dropped: dropped as ReadonlyMap<string, string>,
-    /** After a step (`made`/`why`: a cast step's skill, or null and why it wasn't made). */
-    after(prev: TimelineState, now: TimelineState, s: ReplayStep, made?: string | null, why?: string): void {
+    /** Its state now, for a replay that resumes from here (ReplayPass.from). */
+    save(): LandingWatchState {
+      return { dropped: new Map(dropped), landed: new Set(landed), seen, live };
+    },
+    /** After a step (`made`/`why`: a cast step's skill, or null and why it wasn't made, read only where a landing it pinned is dropped). */
+    after(prev: TimelineState, now: TimelineState, s: ReplayStep, made?: string | null, why?: () => string | undefined): void {
       for (; seen < hitCount(now); seen++) {
         const r = hitAt(now, seen)?.ref;
         if (r !== undefined) landed.add(r);
@@ -1587,7 +1718,7 @@ function landingWatch(ctx: TimelineContext) {
       if (s.cast) {
         for (const l of s.cast.landings) {
           if (next.has(l.ref) || landed.has(l.ref) || live.has(l.ref) || dropped.has(l.ref)) continue;
-          dropped.set(l.ref, made === null ? `its cast wasn't made: ${why ?? "skipped"}` : made !== undefined && made !== s.cast.skillId ? `its cast was made as ${made}, which has no ${l.hitId} landing ${l.nth + 1}` : `never pinned: ${s.cast.skillId}'s ${l.hitId} has no landing ${l.nth + 1} on the path the cast took`);
+          dropped.set(l.ref, made === null ? `its cast wasn't made: ${why?.() ?? "skipped"}` : made !== undefined && made !== s.cast.skillId ? `its cast was made as ${made}, which has no ${l.hitId} landing ${l.nth + 1}` : `never pinned: ${s.cast.skillId}'s ${l.hitId} has no landing ${l.nth + 1} on the path the cast took`);
         }
       }
       live = next;
