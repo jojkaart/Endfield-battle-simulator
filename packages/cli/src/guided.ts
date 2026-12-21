@@ -64,7 +64,7 @@ import {
 import { num, pct, table } from "./format.ts";
 import { playOptionsOf, playSettings, seedJobs, type PlayOptions, type PlaySettings } from "./diagnose.ts";
 import { describeRuleList, ruleListText, type ScenarioVariant } from "./rules.ts";
-import { commandPool, type RulesPool, type RulesResult } from "./rulespool.ts";
+import { commandPool, type RulesJob, type RulesPool, type RulesResult } from "./rulespool.ts";
 import { codeProvenance } from "./provenance.ts";
 import { playerWords } from "./player.ts";
 import { alternatives, holds, underAssume, verdict } from "./assume.ts";
@@ -313,6 +313,25 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     );
   };
   const play = async (list: RuleList, n: number, first = 1, guide = true): Promise<RulesResult[][]> => (await playMany([list], n, first, guide))[0] as RulesResult[][];
+  /**
+   * The runs with their guide records (RulesResult.guide), each run that lacks one played again with it (round 78: a
+   * guided run costs half a run more than a plain one, and only the current list's are read, by guidesOf and
+   * startCues, so a candidate is played without them and the one kept gets them here). The same runs: guideRules
+   * only watches the run (checked: each sustained DPS the same).
+   */
+  const withGuides = async (list: RuleList, p: Played): Promise<Played> => {
+    const missing = p.flatMap((rs, s) => rs.flatMap((r, i) => (r.guide === undefined ? [{ s, i }] : [])));
+    if (missing.length === 0) return p;
+    const res = await pool.run(missing.map(({ s, i }) => seedJobs((starts[s] as GuidedStart).scenario, list, settings, 1, { guide: true }, i + 1)[0] as RulesJob));
+    runs += res.length;
+    const out = p.map((rs) => [...rs]);
+    missing.forEach(({ s, i }, k) => {
+      const r = res[k] as RulesResult;
+      if (r.sustainedDps !== (p[s]?.[i] as RulesResult).sustainedDps) throw new Error(`guided search: a run played again with its guide record differs (start ${s + 1}, seed ${i + 1})`);
+      (out[s] as RulesResult[])[i] = r;
+    });
+    return out;
+  };
   /** A list's example checks on the screening seeds' runs (every start), kept per list. */
   const checked = new Map<string, { fails: number; checks: RuleRunChecks[] }>();
   const checksOf = async (list: RuleList): Promise<{ fails: number; checks: RuleRunChecks[] }> => {
@@ -386,7 +405,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     const screen = async (cs: { text: string; kind: GuidedEditKind | "merge"; list: RuleList }[]): Promise<Tried[]> => {
       let res: RulesResult[][][] = [];
       try {
-        res = await playMany(cs.map((c) => c.list), S);
+        res = await playMany(cs.map((c) => c.list), S, 1, false);
       } catch (e) {
         // A candidate the team can't play fails its run: each judged alone, those that fail dropped.
         if (!(e instanceof Error)) throw e;
@@ -394,7 +413,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
         res = [];
         for (const c of cs) {
           try {
-            res.push(await play(c.list, S));
+            res.push(await play(c.list, S, 1, false));
             ok.push(c);
           } catch {
             // dropped
@@ -427,7 +446,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     const top = [...triedRound].filter((t) => t.screen.gain > 0).sort((a, b) => b.screen.gain - a.screen.gain).slice(0, o.extend ?? 4);
     const extendTo = async (ts: readonly Tried[], to: number) => {
       const have = ts.map((t) => ((t.runs as Played)[0] as readonly RulesResult[]).length);
-      const res = await playMany(ts.map((t) => t.list), have.map((h) => to - h), have.map((h) => h + 1));
+      const res = await playMany(ts.map((t) => t.list), have.map((h) => to - h), have.map((h) => h + 1), false);
       ts.forEach((t, i) => {
         const all: Played = (t.runs as Played).map((rs, s) => [...rs, ...((res[i] as RulesResult[][])[s] as RulesResult[])]);
         const idx = triedRound.indexOf(t);
@@ -475,7 +494,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
       o.progress?.(`round ${round}: "${t.text.slice(0, 80)}" fails the example checks on ${c.fails} of ${c.checks.length} runs (the current list on ${baseFails})${guards.length ? `: ${guards.length} guarded version${guards.length === 1 ? "" : "s"} on ${C} seeds` : ""} (${elapsed()})`);
       for (const g of guards) {
         tried.add(JSON.stringify(g.list));
-        const runs = await play(g.list, C);
+        const runs = await play(g.list, C, 1, false);
         const gt: Tried = {
           text: `${t.text}; guarded: rule ${g.rule + 1} only ${g.seconds} s after ${data.operators[g.operator]?.name ?? g.operator}'s ultimate`,
           kind: t.kind,
@@ -510,7 +529,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     o.progress?.(`round ${round}: kept "${kept.text}" ${signed((kept.judged as EditJudgement).gain)} ± ${((kept.judged as EditJudgement).se * 100).toFixed(2)}${kept.perStart ? ` (${kept.perStart.map(pm).join(" / ")} by start)` : ""} (${elapsed()})`);
     if (disagrees(kept)) split = [{ base: cur, t: kept }];
     cur = kept.list;
-    curRuns = kept.runs as Played;
+    curRuns = await withGuides(cur, kept.runs as Played);
     alsoBase = kept.alsoRuns ? [...kept.alsoRuns] : null;
     // A long run's partial result: the list kept so far, saved as it goes beside --out (round 62: --out itself takes only
     // a confirmed final list, GuidedResult.verify; writeGuided removes the partial).
