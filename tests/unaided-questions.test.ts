@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { chainPairLines, chainPairs, checkIcon, lockRootKind, placementMarks, pressPlacementWords, queueContextOf, queueWords, refusalClass, simOpener, simOpenerLines, staggeredSide, sumTeammateSkills, teammateSkillWords, triggerPairLines, triggerPairs, unaidedAgainstLines, unaidedLockLines, unaidedLocks, unaidedRun, unaidedStaggerLines, unaidedStaggerRows, unaidedStateLines, unaidedStateRows, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
+import { chainOffsetLines, chainPairLines, chainPairs, checkIcon, lockRootKind, placementMarks, pressPlacementWords, queueContextOf, queueWords, refusalClass, simOpener, simOpenerLines, staggeredSide, sumTeammateSkills, teammateSkillWords, triggerPairLines, triggerPairs, unaidedAgainstLines, unaidedLockLines, unaidedLocks, unaidedRun, unaidedStaggerLines, unaidedStaggerRows, unaidedStateLines, unaidedStateRows, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
 import type { TriggerRefusal, WatchedFiring } from "@efsim/engine";
 import { devFixture } from "./helpers/fixtures.ts";
 
@@ -124,7 +124,21 @@ describe("chain pairs", () => {
     expect(through[0]).toMatchObject({ skill: `${ARCANE}_combo_skill`, gap: 30, position: "by the skill's exclusive end + 30", what: "the next step", keepsChain: true });
     const lines = chainPairLines(data, pairs, { list: true });
     expect(lines.at(-4)).toBe("  3 pairs");
-    expect(lines.at(-1)).toMatch(/bbbb\s+3\.33 s Arcane: attack2 → attack1 \+300 frames: after the first's action, a chain head/);
+    expect(lines.at(-1)).toMatch(/bbbb\s+3\.33 s Arcane: attack2 → attack1 \+300 frames: after the first's action \(\+\d+ from its first frame\), a chain head/);
+  });
+
+  // Round 84 (the round-74-c-typhoeus-signs report point 3): is one operator's window late, or every operator's grain?
+  it("carries the window's frames and the gap's offset from its first, and counts the next steps by it", () => {
+    const from = data.skills[`${ARCANE}_attack1`]?.timing?.windows.find((w) => !w.conditional && w.skills.includes(`${ARCANE}_attack2`))?.from as number;
+    const pair = (gap: number, at: number) => [press("attack1", "basic", at, at), press("attack2", "basic", at + gap, at + gap)];
+    const pairs = chainPairs(data, [run("bbbb", [...pair(from - 2, 0), ...pair(from, 500), ...pair(from + 9, 1000)])]).filter((p) => p.what === "the next step");
+    expect(pairs.map((p) => [p.windowFrom, p.offset])).toEqual([[from, -2], [from, 0], [from, 9]]);
+    const lines = chainOffsetLines(data, pairs).map((l) => l.replace(/\s+/g, " ").trim());
+    expect(lines[1]).toBe("pairs <-4 -4 -3 -2 -1 0 +1 +2 +3 +4 >+4");
+    expect(lines[2]).toBe("every operator 3 0 0 0 1 0 1 0 0 0 0 1");
+    expect(lines[3]).toBe("Arcane 3 0 0 0 1 0 1 0 0 0 0 1");
+    expect(lines[4]).toMatch(/^attack1 → attack2 \(window \d+–\d+\) 3 0 0 0 1 0 1 0 0 0 0 1$/);
+    expect(chainPairs(data, [run("bbbb", [press("attack1", "basic", 400, 400), press("combo_skill", "combo", 410, 410), press("attack2", "basic", 440, 440)])], { throughSkill: true })[0]?.offset).toBeUndefined();
   });
 });
 
@@ -210,6 +224,7 @@ describe("the view's options", () => {
     refused(["40d9", "--locks", "--chain-pairs"], /one of --locks, --chain-pairs/);
     refused(["40d9", "--locks", "--json"], /--json goes with --chain-pairs/);
     refused(["40d9", "--by-hit", "--locks"], /one of --locks, --by-hit/);
+    refused(["40d9", "--offsets"], /--offsets goes with --chain-pairs alone/);
     refused(["40d9", "--summary"], /--summary goes with --windows/);
     refused(["40d9", "--stack", "chr_0016_laevat:melting_flame", "--kept-from", "HEAD"], /a kept run has no state/);
     // Round 71 (the round-70-unaided-variants report point 4): --replay's fights at this code, the rest a commit's kept runs.

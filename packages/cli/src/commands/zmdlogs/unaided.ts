@@ -3,7 +3,7 @@
 // engine's; per fight the presses its gates held or dropped and the damage against the log's, over several fights per
 // operator beside the log check's own bias (measure's kept bias records, nothing replayed for them).
 
-import { biasPct, byHitLines, byHitRows, chainPairLines, chainPairs, devFixtures, kitBuffKey, runMoveLines, triggerPairLines, unaidedStaggerLines, unaidedStaggerRows, type UnaidedStaggerFight, unaidedElementLines, unaidedElementRows, unaidedHitStateLines, unaidedHitStateRows, unaidedStateLines, unaidedStateRows, unaidedTriggerPairs, type UnaidedElementRow, type UnaidedHitStateRow, type TriggerPair, type UnaidedStateRow, forcedTeammateCounts, keptElsewhere, keptUnaided, keptUnaidedLine, logBuffReplay, operatorNamed, teammateSteps, unaidedAgainstLines, simOpenerLines, unaidedLockLines, unaidedWindowLines, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedAb, unaidedAbLines, unaidedRun, type LogFixture, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
+import { biasPct, byHitLines, byHitRows, chainOffsetLines, chainPairLines, chainPairs, devFixtures, kitBuffKey, runMoveLines, triggerPairLines, unaidedStaggerLines, unaidedStaggerRows, type UnaidedStaggerFight, unaidedElementLines, unaidedElementRows, unaidedHitStateLines, unaidedHitStateRows, unaidedStateLines, unaidedStateRows, unaidedTriggerPairs, type UnaidedElementRow, type UnaidedHitStateRow, type TriggerPair, type UnaidedStateRow, forcedTeammateCounts, keptElsewhere, keptUnaided, keptUnaidedLine, logBuffReplay, operatorNamed, teammateSteps, unaidedAgainstLines, simOpenerLines, unaidedLockLines, unaidedWindowLines, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedAb, unaidedAbLines, unaidedRun, type LogFixture, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -176,7 +176,11 @@ export default subcommand({
                                           gap against the first's chain window and action, by what it was (the next
                                           step, the same step, a chain head, another basic); --through-skill: basic →
                                           skill → basic, the gap from the skill against its exclusive end + 30 and
-                                          its action, by its keepsChain; --list each pair (--json: a record each)
+                                          its action, by its keepsChain; --list each pair (--json: a record each,
+                                          its window's frames and offset too)
+                [--chain-pairs --offsets]  The next chain steps by their gap less the window's first frame (each
+                                          offset from −4 to +4), over every operator, per operator and pair of
+                                          steps: a window off by a constant, or a grain every operator shares
                 [--against <ref>]         (A commit, no "=": an <id>=<r> is a reading's variant, above.)
                                           The runs measure kept at <ref> (\`measure --at <ref> --unaided\`) against
                                           these (--kept-from's or this code's): the fights' mean error, the lock
@@ -235,6 +239,7 @@ export default subcommand({
     "by-hit": { type: "boolean", default: false },
     "chain-pairs": { type: "boolean", default: false },
     "through-skill": { type: "boolean", default: false },
+    offsets: { type: "boolean", default: false },
     list: { type: "boolean", default: false },
     top: { type: "string" },
     stack: { type: "string" },
@@ -280,6 +285,7 @@ export default subcommand({
     // A variant's --presses lists the presses it moved (unaidedAbLines); the other questions take none.
     if (questions.length && (values.hits || (values.windows as string[]).length || holdsList.length > 1 || values.fights || (values.presses && !variant))) throw new Error(`zmdlogs unaided ${questions[0]} reads the runs' presses over the fights: not with --hits, --windows, several --holds, --fights${variant ? "" : " or --presses"}`);
     if (states.length && (values["kept-from"] !== undefined || values.fresh)) throw new Error(`zmdlogs unaided ${states[0]} replays each fight (a kept run has no state): not with --kept-from or --fresh`);
+    if (values.offsets && (!values["chain-pairs"] || values["through-skill"] || values.list || values.json)) throw new Error("zmdlogs unaided --offsets goes with --chain-pairs alone (--json's rows carry each pair's offset)");
     if (values["through-skill"] && !values["chain-pairs"]) throw new Error("zmdlogs unaided --through-skill goes with --chain-pairs");
     if (values.summary && !(values.windows as string[]).length) throw new Error("zmdlogs unaided --summary goes with --windows <op>[,<op>…] or --windows all");
     if (values.list && !values["chain-pairs"] && values.trigger === undefined && !values.summary) throw new Error("zmdlogs unaided --list goes with --chain-pairs, --trigger or --windows … --summary");
@@ -424,7 +430,7 @@ export default subcommand({
     if (values["by-hit"]) return values.json ? byHitRows(runs, { operators }).map((r) => JSON.stringify(r)).join("\n") : [...replayLine, ...byHitLines(data(), runs, { operators, ...(top !== undefined ? { top } : {}) })].join("\n");
     if (values["chain-pairs"]) {
       const pairs = chainPairs(data(), runs, { throughSkill: values["through-skill"], operators });
-      return values.json ? pairs.map((p) => JSON.stringify(p)).join("\n") : [...replayLine, ...chainPairLines(data(), pairs, { throughSkill: values["through-skill"], list: values.list })].join("\n");
+      return values.json ? pairs.map((p) => JSON.stringify(p)).join("\n") : values.offsets ? [...replayLine, ...chainOffsetLines(data(), pairs)].join("\n") : [...replayLine, ...chainPairLines(data(), pairs, { throughSkill: values["through-skill"], list: values.list })].join("\n");
     }
     if (againstRef !== undefined) {
       const ref = againstRef;
