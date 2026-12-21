@@ -4,9 +4,63 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 413 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 414 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-21: Round 84 B: speed measurements that say their noise, and the lock's copies
+
+**Goal.** Friction round 84's agent B: the speed rounds' tools (bench,
+profile, the speed probes), with-lock's copies and queue, and the merge
+script; nine points from the reports of rounds 74 and 78–81.
+
+**Done.**
+
+- **The process measured** (round-78-c-per-landing-core 1,
+  round-79-state-sharing 3): bench, profile, cli-ab, team-ab, tried,
+  with-lock, at-commit, unaided-at and measure-gate start their commands
+  with the CLI's 64 MB young generation (scripts/young-generation.ts
+  `youngGenerationEnv`, through NODE_OPTIONS), an older commit's copy too.
+  The helper is a script of its own, not in packages/data heap.ts as
+  proposed: there it would have changed the key of every log's replay.
+- **`profile.ts --alloc` of a rules command** (round-78-c-per-landing-core
+  2) runs it with `--workers 1`: the pool's threads die before writing
+  their heap profile. Fewer heap profiles than threads is said.
+- **bench's noise** (round-78-c-per-landing-core 4, round-78-a-replay-speed
+  1, round-79-state-sharing 2): each pair's CPU ratio, the mean's 95%
+  interval, `decided` or `UNDECIDED` with about how many pairs would decide
+  (scripts/bench-noise.ts), and what else used the CPU, under `--lock` too.
+- **profile's done line** and `--read` printing only the table asked for
+  (round-78-c-per-landing-core 5).
+- **`bench --at`** copies a command's git-ignored files into its copy and
+  refuses one the commit lacks (round-78-b-rule-run-speed 2), as with-lock
+  does; a file `--patch` adds now counts as there in both.
+- **`with-lock --at`** brings back what the command wrote under scratch/ or
+  at a path it names (round-81-c-search-speed 4, round-74-d-si-rossi 3),
+  never over a tracked file or one that isn't what was copied in.
+- **`with-lock --each <file>`** (round-80-slot-swap 5): a ticket and a log a
+  line, one of them waiting at a time.
+- **merge** (round-81-b-compiled-kits 3) keeps both sides of a Markdown file
+  where each only added lines; `npm run merge -- --resolve` for a plain git
+  merge. Round 81's two merges of main, made again, left nothing by hand.
+- **scripts/probes/speed/hook.ts** (round-81-a-buffs-per-hit 2,
+  round-81-b-compiled-kits 1): what spreads.ts, buff-scans.ts and
+  kit-walk.ts each copied; their censuses print the same counts.
+  `repeat-bound.ts --fn <file>:<function>` bounds a function's cost with no
+  probe to write.
+
+**Decisions.**
+
+- The noise rule is a paired t interval, not the reports' "distance from 1
+  against each side's spread": a spread never shrinks with more runs, so
+  that rule could not say what would decide.
+- The other processes' CPU is /proc/stat's busy time less the runs' own,
+  not a load average: a command with workers raises its own load.
+- repeat-bound.ts refuses a function that writes its module's ring or
+  cache; the check reads the function's own text only.
+
+**Problems.** None left open. The docs/design/rules.md half of the
+round-79-state-sharing report (its points 1 and 4) is not in this list.
 
 ## 2026-12-21: Round 84 A: test run records, lint's callers, scan tests' code, the guard, small tools
 
@@ -377,70 +431,3 @@ profile's large costs are the replay's own (resources.ts `sig` 12%,
 replayrecord.ts `sample` 10%, agent A's) and GC; the state records'
 per-step spreads (34–36 keys, triggerState about 63) are what the young
 generation now absorbs.
-
-## 2026-12-21: Round 78 B: the rule run path's speed
-
-**Goal.** The owner asked for a much faster simulator; round 78 optimises
-the TypeScript. Agent B's part: the rule run path (`efsim rules`, `rules
---guided`, gear-loop): checkRuleRun, the rule driver (policy.ts), timing.ts's
-gates and advance.ts as the driver calls them. Every change the same
-numbers to the last digit.
-
-**Done.**
-- checkRuleRun (policydiag.ts) cost twice the play it checks (the lead's
-  profile: 30% of a rules run against playRules' 25%). Its own replay loop
-  is simulate's (init, apply each press, advance to the end), so `replays`
-  now reads that loop's end state instead of running simulate again; a
-  press's counterfactual with the press is the replay itself (the state
-  before the first press past the 2 s horizon, advanced there); the run
-  without the press is played only where some buff of the ultimate isn't
-  live with it. The checks' CPU ×0.33–0.36 (scratch probe, the Si team's
-  seeds 1001–1008 and an Estella list without its guard, 1–8, both
-  starts); the verdicts the same.
-- The rule-runs probe takes `--check` (checkRuleRun's verdicts in each
-  digest), `--guide` (the run through guideRules, its record in the
-  digest) and `--rules <file>` (another list for one team): the checks and
-  the guided search's analysis had no digest of their own. Every example
-  list, both starts, 3 seeds, `--check --guide`, and the unguarded Estella
-  list's 8 seeds `--check`: the same as at 17fc5628.
-- policy.ts compileCue: each cue's test built once per cue object (the
-  kind dispatch was a chain of `in` checks at every read; the guided
-  search's analysis reads about 45 cues at every frame). Guided runs' CPU
-  9.50 → 9.17 s (×0.965).
-- guided.ts: candidates are played without guide records (guideRules'
-  analysis costs ×1.20 a run's CPU: bench, rule-runs `--guide` against
-  plain); only the current list's are read, so the list a round keeps gets
-  them by playing its runs again with them (withGuides, which checks each
-  run's sustained DPS). The search's output the same but its run count and
-  time.
-
-**Numbers** (`npm run bench -- -n 2 --lock` at 17fc5628 and 8e46415f): `efsim
-rules` on the Si team's example (32 seeds and their checks, the 0.6 s and
-bot runs) CPU 29.08 → 23.50 s (×0.81); a small guided search (the Si list
-without Rossi's combo rule, `--guided --rounds 2 --edits 6 --random 2
---screen-seeds 4 --confirm-seeds 8 --check-seeds 0 --verify-seeds 0`, one
-round kept) CPU 209.2 → 141.3 s (×0.68), wall 119 → 55 s. Proof: `npm run
-measure -- --base 17fc5628 --with-smoke --with-team-ab 17fc5628
---with-identity 17fc5628 --with-rule-runs 17fc5628` (identity same,
-team-ab unchanged, rule-runs every list the same, smoke passed); rule-runs
-`--base 17fc5628 --all --zero --seeds 3 --check --guide` every list the
-same (CPU 59.7 → 43.6 s); the guided search's output the same (cli-ab).
-
-**Dropped** (docs/tried/): sharing the run without a press between the 2 s
-check and readAfter (2026-12-21-check-run-chain-sharing.diff: 15.05 →
-15.67 s, noise; readAfter runs on few presses); copying the guide's cue
-answers over frames the driver didn't visit
-(2026-12-21-guide-quiet-frames.diff: 8.83 → 8.88 s; the driver visits most
-frames, a basic attack pressed makes the next frame a visit). Found on the
-way: the guide record differs between the `frames` and `events` steppings
-at the base already, in its buff givers' counts alone (the frames
-stepping's states are new objects every frame, so guideRules' `seen` set
-counts a buff applied the frame before twice); the cue bits agree.
-
-**What's left.** A rule run's play is the timeline's own work: in a 4-seed
-Si profile of playRules, advance (stateAt) 50% and applyNow 17.5%, landHit
-alone a third of the play; the driver's own judgements (startsNow and
-gatesFrom, nextChangeAfter, comboIcon, buttonSkill, its loop) about a
-quarter, spread over functions rounds 55, 57 and 65 already cut, none above
-10%. checkRuleRun is now about one simulation (its replay, which `replays`
-needs) and a fifth more (the runs without a press).

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { claimPlace, claimSlot, keptPlaceLines, keptPlaces, limitAdvice, liveTickets, lockChain, PLACE_KEPT_MS, queueTotalLines, repointFile, repointTicket, statusLines, takeRepoint, ticketEndsIn } from "../scripts/testlock.ts";
 import { describeTicket, estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, mayGo, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, pastOf, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SIDE_SINGLE_MS, sideLaneHolders, SINGLE_SLOTS, replayArrivals, singleLane, startedAt, waitingFor, waitOverlaps, weightOf, whatIfSideLane, type LockKind, type Ticket } from "../scripts/lockqueue.ts";
 import { coveringPeers } from "../scripts/measure-queue.ts";
+import { bringBack, bringBackLines, copyState, namedPaths } from "../scripts/copy-outputs.ts";
 import { batchWarning, commandFiles, copyIntoCopy, type FileFacts, jsonPaths, parseOptions, plainJobHint, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
@@ -541,6 +542,51 @@ describe("with-lock --at and the tree note", () => {
       }
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+// Round 84 (the round-81-c-search-speed report point 4, the round-74-d-si-rossi report point 3): `--out scratch/x.json`
+// under --at went with the copy.
+describe("what a command writes in its at-commit copy", () => {
+  it("comes back to the same scratch/ path, or apart where that would overwrite something else", () => {
+    const [root, base] = [mkdtempSync(join(tmpdir(), "efsim-outputs-root-")), mkdtempSync(join(tmpdir(), "efsim-outputs-copy-"))];
+    const dir = join(base, "lock-abc-1");
+    const put = (d: string, path: string, text: string) => {
+      mkdirSync(join(d, path, ".."), { recursive: true });
+      writeFileSync(join(d, path), text);
+    };
+    try {
+      expect(namedPaths(["node", "x.ts", "--out", "scratch/o.json", "--rows=scratch/r84/rows.jsonl", "/abs/x", "../y", "-n"], dir)).toEqual(["node", "x.ts", "scratch/o.json", "scratch/r84/rows.jsonl"]);
+      // Here: an input copied in and rewritten, one edited here meanwhile, a file of the command's default name, a folder.
+      for (const f of ["in.json", "edited.json"]) for (const d of [root, dir]) put(d, `scratch/${f}`, "input");
+      put(root, "scratch/default.json", "mine");
+      put(root, "scratch/r84/old.txt", "old");
+      put(root, "examples/a.json", "tracked");
+      put(dir, "examples/a.json", "tracked");
+      put(dir, "scratch/README.md", "readme");
+      const argv = ["node", "x.ts", "scratch/in.json", "scratch/edited.json", "examples/a.json", "--rows=scratch/r84/rows.jsonl"];
+      const state = copyState(argv, dir, root);
+      expect(existsSync(join(dir, "scratch/r84"))).toBe(true);
+      for (const f of ["scratch/in.json", "scratch/edited.json", "scratch/default.json", "scratch/r84/rows.jsonl", "scratch/new/deep.txt", "scratch/runs/x.json", "examples/a.json"]) put(dir, f, "written by the command");
+      put(root, "scratch/edited.json", "edited here while it ran");
+      const back = bringBack(state, dir, root);
+      expect(Object.fromEntries(back.map((b) => [b.path, b.to]))).toEqual({
+        "scratch/in.json": "scratch/in.json",
+        "scratch/edited.json": "scratch/from-copy/lock-abc-1/scratch/edited.json",
+        "scratch/default.json": "scratch/from-copy/lock-abc-1/scratch/default.json",
+        "scratch/r84/rows.jsonl": "scratch/r84/rows.jsonl",
+        "scratch/new/deep.txt": "scratch/new/deep.txt",
+        "examples/a.json": "scratch/from-copy/lock-abc-1/examples/a.json",
+      });
+      expect(readFileSync(join(root, "scratch/in.json"), "utf8")).toBe("written by the command");
+      expect(readFileSync(join(root, "scratch/edited.json"), "utf8")).toBe("edited here while it ran");
+      expect(readFileSync(join(root, "examples/a.json"), "utf8")).toBe("tracked");
+      expect(bringBackLines(back, 1)).toEqual([expect.stringMatching(/^the command's output, brought back from the copy: scratch\/\S+ and 2 more$/), expect.stringMatching(/kept apart .*: scratch\/from-copy\/\S+ and 2 more$/)]);
+      expect(bringBack(state, dir, root)).toEqual([]);
+      expect(bringBackLines([])).toEqual([]);
+    } finally {
+      for (const d of [root, base]) rmSync(d, { recursive: true, force: true });
     }
   });
 });

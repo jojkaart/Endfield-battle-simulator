@@ -18,20 +18,16 @@
 //       its buffModifiers answered from the ring after the first), comma-joined. Run it under the lock:
 //       `node scripts/with-lock.ts --kind single node scripts/probes/speed/buff-scans.ts --bound scan,totals,parts,options --runs 3 -- <efsim args>`
 // Writes nothing; the command's own output is dropped. Results: docs/design/damage.md "Buffs per hit (round 81)".
-import { spawnSync } from "node:child_process";
-import { register } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-// heap.ts by path, not @efsim/data: that would load the engine in the measured process before the hook is registered.
-import { YOUNG_GENERATION_FLAG } from "../../../packages/data/src/heap.ts";
 import { printHelp } from "../../usage.ts";
+import { alternate, atExit, boundLines, commandArgs, editsHook, install, measured, probeMode } from "./hook.ts";
 
-if (printHelp(process.env.EFSIM_BUFFSCANS_MODE ? [] : process.argv.slice(2), import.meta.url)) process.exit(0);
+if (printHelp(probeMode() ? [] : process.argv.slice(2), import.meta.url)) process.exit(0);
 
-/** The loader hook's source: exact replacements per file, each one required (a moved line fails the run). */
-const HOOKS = String.raw`
-const EDITS = {
+/** The call sites rewritten (hook.ts editsHook: a moved line fails the run). */
+const EDITS: Readonly<Record<string, readonly (readonly [string, string])[]>> = {
   "packages/engine/src/buffs.ts": [
     ["  const mods = buffModifiersOf(buffs, operator, frame, cast);", "  const mods = globalThis.__efsimBuffs.scan(buffModifiersOf, buffs, operator, frame, cast);"],
   ],
@@ -48,24 +44,12 @@ const EDITS = {
     ["export function landHit(ctx: TimelineContext, state: TimelineState, hit: PendingHit): TimelineState {", "export function landHit(ctx: TimelineContext, state: TimelineState, hit: PendingHit): TimelineState {\n  globalThis.__efsimBuffs.landings++;"],
   ],
 };
-export async function load(url, context, nextLoad) {
-  const r = await nextLoad(url, context);
-  if (!url.startsWith("file:")) return r;
-  const file = Object.keys(EDITS).find((f) => url.endsWith("/" + f));
-  if (!file) return r;
-  let source = typeof r.source === "string" ? r.source : Buffer.from(r.source).toString("utf8");
-  for (const [from, to] of EDITS[file]) {
-    if (source.split(from).length !== 2) throw new Error("buff-scans: " + file + " hasn't exactly one " + JSON.stringify(from.slice(0, 80)));
-    source = source.replace(from, () => to);
-  }
-  return { ...r, source };
-}`;
 
 type Fn = (...a: never[]) => unknown;
 interface ProbeBuff { readonly id: string; readonly owner: string; readonly target: string; readonly appliedAt: number; readonly expiresAt: number; readonly recipients?: readonly string[]; readonly excluded?: readonly string[]; readonly cast?: number }
 interface ProbeModifier { readonly zone: string; readonly value: number; readonly when?: unknown; readonly kitBuff?: { readonly owner: string; readonly id: string } }
 
-/** The census's sums (EFSIM-BUFFSCANS payload). */
+/** The census's sums (the measured process's payload). */
 interface Census {
   landings: number;
   computations: number;
@@ -84,8 +68,8 @@ interface Census {
   options: number;
 }
 
-/** In the measured process (EFSIM_BUFFSCANS_MODE set): the counters, the hook, and the report at exit (stderr). */
-function install(mode: string): void {
+/** In the measured process: the counters, the hook, and the payload at its exit. */
+function start(mode: string): void {
   const [kind, partsList, repeatText] = mode.split(":");
   const repeat = kind === "bound" ? Number(repeatText) : 0;
   const parts = new Set((partsList ?? "").split(",").filter(Boolean));
@@ -174,21 +158,8 @@ function install(mode: string): void {
     },
   };
   (globalThis as unknown as { __efsimBuffs: typeof probe }).__efsimBuffs = probe;
-  process.on("exit", () => {
-    c.landings = probe.landings;
-    const u = process.cpuUsage();
-    process.stderr.write(`EFSIM-BUFFSCANS ${JSON.stringify({ ...c, cpu: (u.user + u.system) / 1e6, sunk: sink === undefined ? 0 : 1 })}\n`);
-  });
-  register(`data:text/javascript,${encodeURIComponent(HOOKS)}`);
-}
-
-/** Runs the command once under the counters; the EFSIM-BUFFSCANS line's payload. */
-function measured(mode: string, args: readonly string[]): Census & { cpu: number } {
-  const flags = [YOUNG_GENERATION_FLAG, "--import", fileURLToPath(import.meta.url)];
-  const r = spawnSync(process.execPath, [...flags, "packages/cli/src/main.ts", ...args], { env: { ...process.env, EFSIM_BUFFSCANS_MODE: mode }, encoding: "utf8", maxBuffer: 1 << 30 });
-  const line = r.stderr.split("\n").find((l) => l.startsWith("EFSIM-BUFFSCANS "));
-  if (r.status !== 0 || !line) throw new Error(`the command failed (exit ${r.status}): ${r.stderr.slice(-800)}`);
-  return JSON.parse(line.slice("EFSIM-BUFFSCANS ".length)) as Census & { cpu: number };
+  atExit(() => ({ ...c, landings: probe.landings, sunk: sink === undefined ? 0 : 1 }));
+  install(editsHook("buff-scans", EDITS));
 }
 
 function report(c: Census & { cpu: number }): void {
@@ -206,28 +177,14 @@ function report(c: Census & { cpu: number }): void {
 }
 
 function main(): void {
-  const argv = process.argv.slice(2);
-  const dash = argv.indexOf("--");
-  if (dash < 0) throw new Error("usage: the efsim command after `--` (see --help)");
-  const { values } = parseArgs({ args: argv.slice(0, dash), options: { bound: { type: "string" }, repeat: { type: "string" }, runs: { type: "string" } } });
-  const args = argv.slice(dash + 1);
-  if (values.bound === undefined) return report(measured("count", args));
+  const { own, command } = commandArgs();
+  const { values } = parseArgs({ args: own, options: { bound: { type: "string" }, repeat: { type: "string" }, runs: { type: "string" } } });
+  if (values.bound === undefined) return report(measured<Census>(import.meta.url, "count", command));
   const repeat = Number(values.repeat ?? 10);
-  const runs = Number(values.runs ?? 2);
-  const cpu = { plain: [] as number[], repeated: [] as number[] };
-  for (let i = 0; i < runs; i++) {
-    for (const side of ["plain", "repeated"] as const) {
-      const r = measured(side === "plain" ? "bound::0" : `bound:${values.bound}:${repeat}`, args);
-      cpu[side].push(r.cpu);
-      process.stderr.write(`buff-scans: ${side} run ${i + 1}: ${r.cpu.toFixed(2)} s CPU\n`);
-    }
-  }
-  const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
-  const added = mean(cpu.repeated) - mean(cpu.plain);
-  process.stdout.write(`plain ${cpu.plain.map((x) => x.toFixed(2)).join(", ")} s CPU; ${values.bound} made ${repeat} more times: ${cpu.repeated.map((x) => x.toFixed(2)).join(", ")} s\n`);
-  process.stdout.write(`${values.bound} cost the run about ${(added / repeat).toFixed(3)} s (${((100 * added) / repeat / mean(cpu.plain)).toFixed(1)}% of ${mean(cpu.plain).toFixed(2)} s)\n`);
+  const r = alternate("buff-scans", Number(values.runs ?? 2), (side) => measured<Census>(import.meta.url, side === "plain" ? "bound::0" : `bound:${values.bound}:${repeat}`, command));
+  process.stdout.write(boundLines(r.plain.map((x) => x.cpu), r.added.map((x) => x.cpu), repeat, { head: `plain {plain} s CPU; ${values.bound} made ${repeat} more times: {added} s`, what: values.bound }).join("\n") + "\n");
 }
 
-const mode = process.env.EFSIM_BUFFSCANS_MODE;
-if (mode) install(mode);
+const mode = probeMode();
+if (mode) start(mode);
 else if (resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)) main();

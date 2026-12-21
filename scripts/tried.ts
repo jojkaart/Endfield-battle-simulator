@@ -79,6 +79,7 @@ import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
 import { editAll, parseEditSpec, textDiff } from "./kit-edit.ts";
 import { combinedPatch, parseSet } from "./set-constants.ts";
 import { headerUsage, printSubcommandHelp } from "./usage.ts";
+import { youngGenerationEnv } from "./young-generation.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const TRIED_DIR = join(ROOT, "docs/tried");
@@ -258,7 +259,7 @@ function runTried(file: string | undefined, withs: readonly string[], base: stri
     if (sets.length) writeFileSync(setFile, setsDiff(sets, base));
     atCommit(base, dir, [...(file !== undefined ? [file] : []), ...(sets.length ? [setFile] : []), ...withs]);
     process.stderr.write(`tried run: ${[...(file !== undefined ? [file] : []), ...sets.map((s) => `--set ${s}`)].join(" and ")}${withs.length ? ` with ${withs.join(", ")}` : ""} on ${base}, in ${dir}: efsim ${args.join(" ")}\n`);
-    const r = spawnSync(process.execPath, [join(dir, "packages/cli/src/main.ts"), ...args], { cwd: dir, stdio: "inherit" });
+    const r = spawnSync(process.execPath, [join(dir, "packages/cli/src/main.ts"), ...args], { cwd: dir, env: youngGenerationEnv(process.env), stdio: "inherit" });
     return r.status ?? 1;
   } finally {
     if (existsSync(dir)) removeAtCommit(dir);

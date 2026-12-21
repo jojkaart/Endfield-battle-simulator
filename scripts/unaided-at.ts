@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { pinCopy, removeAtCommit } from "./at-commit.ts";
 import { editsDiff } from "./edit.ts";
 import { printHelp } from "./usage.ts";
+import { youngGenerationEnv } from "./young-generation.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -68,7 +69,7 @@ function main(argv: readonly string[]): number {
   const copy = pinCopy("worktree", patches, "unaided", 0, ROOT, o.sets);
   for (const l of copy.lines) process.stderr.write(`unaided-at: ${l}\n`);
   try {
-    const r = spawnSync(process.execPath, [join(copy.dir, "packages", "cli", "src", "main.ts"), "zmdlogs", "unaided", ...o.rest, "--fresh", "--json"], { cwd: copy.dir, encoding: "utf8", maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "inherit"] });
+    const r = spawnSync(process.execPath, [join(copy.dir, "packages", "cli", "src", "main.ts"), "zmdlogs", "unaided", ...o.rest, "--fresh", "--json"], { cwd: copy.dir, env: youngGenerationEnv(process.env), encoding: "utf8", maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "inherit"] });
     if (r.status !== 0) throw new Error(`unaided-at: zmdlogs unaided failed in ${relative(ROOT, copy.dir)} (exit ${r.status})`);
     process.stdout.write(r.stdout);
   } finally {

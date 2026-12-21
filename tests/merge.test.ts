@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { classify, mergeBranch, proposalFiles, proposalLines, readSavedTests, SAVED_TESTS, setWorkerBlobs, sharedCode, shownPaths, WORKER_FORMAT, workerBlobConflict, workerBlobLine } from "../scripts/merge.ts";
+import { classify, keepBoth, mergeBranch, proposalFiles, proposalLines, readSavedTests, resolveConflicts, SAVED_TESTS, setWorkerBlobs, sharedCode, shownPaths, WORKER_FORMAT, workerBlobConflict, workerBlobLine } from "../scripts/merge.ts";
 import { WORKER_FILES } from "../scripts/measure-format.ts";
 import { runRecordFile } from "../scripts/runstate.ts";
 import { copyScriptClosure } from "./helpers/script-copy.ts";
@@ -65,6 +65,40 @@ describe("merging a branch (scripts/merge.ts)", () => {
     const r = mergeBranch(root, "side", { log: () => {} });
     expect(r).toMatchObject({ committed: false, left: ["notes.txt"] });
     git("merge", "--abort");
+  });
+
+  // Round 84 (the round-81-b-compiled-kits report point 3): each parallel agent's row at the table's end, its section
+  // at one place, conflicted at every merge of main.
+  it("keeps both sides' rows and sections of a Markdown file where both only added, and leaves a changed line", () => {
+    const { root, git } = repo("both");
+    const commit = (files: Record<string, string>) => {
+      for (const [f, text] of Object.entries(files)) writeFileSync(join(root, f), text);
+      git("add", "-A");
+      git("commit", "-q", "-m", "edit");
+    };
+    const table = "# Probes\n\n| Script | What |\n| --- | --- |\n| a.ts | a |\n";
+    const doc = "# Doc\n\nText.\n\n## Order\n\nLast.\n";
+    commit({ "README.md": table, "doc.md": doc });
+    git("checkout", "-q", "-b", "side");
+    commit({ "README.md": `${table}| side.ts | side |\n`, "doc.md": doc.replace("## Order", "## Side\n\nSide's.\n\n## Order") });
+    git("checkout", "-q", "main");
+    commit({ "README.md": `${table}| main.ts | main |\n`, "doc.md": doc.replace("## Order", "## Main\n\nMain's.\n\n## Order") });
+    const log: string[] = [];
+    expect(mergeBranch(root, "side", { log: (l) => log.push(l) })).toMatchObject({ committed: true, left: [] });
+    expect(readFileSync(join(root, "README.md"), "utf8")).toBe(`${table}| main.ts | main |\n| side.ts | side |\n`);
+    expect(readFileSync(join(root, "doc.md"), "utf8")).toBe(doc.replace("## Order", "## Main\n\nMain's.\n\n## Side\n\nSide's.\n\n## Order"));
+    expect(log.join("\n")).toContain("kept both sides' added lines, ours first, in README.md, doc.md");
+    // One row changed on both sides: a person's, and a plain git merge's --resolve leaves it too, the other file done.
+    git("checkout", "-q", "-b", "side2");
+    commit({ "README.md": table.replace("| a |", "| side's a |"), "doc.md": `${doc}\nMore from side.\n` });
+    git("checkout", "-q", "main");
+    commit({ "README.md": table.replace("| a |", "| main's a |"), "doc.md": `${doc}\nMore from main.\n` });
+    expect(() => git("merge", "--no-stat", "side2")).toThrow();
+    expect(resolveConflicts(root, "it", { log: () => {} })).toMatchObject({ committed: false, left: ["README.md"] });
+    expect(readFileSync(join(root, "doc.md"), "utf8")).toBe(`${doc}\nMore from main.\n\nMore from side.\n`);
+    git("merge", "--abort");
+    expect(keepBoth("a\n<<<<<<< ours\nx\n||||||| base\nold\n=======\ny\n>>>>>>> theirs\n")).toBeUndefined();
+    expect(keepBoth("no conflict\n")).toBeUndefined();
   });
 
   it("sorts conflicts into journal, snapshots and the rest", () => {

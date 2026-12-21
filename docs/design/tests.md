@@ -306,8 +306,17 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   the command there, its cwd, removing the copy after; `--at worktree`
   is the tree as it is now (a snapshot commit), and `--at HEAD` on a
   dirty tree says what it leaves out. Relative paths in the command are
-  the copy's: an output or `EFSIM_TEST_TIMES` file that must outlive it
-  is absolute. A plain with-lock command says at queue time, when a wait
+  the copy's; what it writes under scratch/, or at a path it names, moves
+  back to the checkout after the run, to the same path or, where that
+  would overwrite a tracked file or one that isn't what was copied in,
+  under scratch/from-copy/ (scripts/copy-outputs.ts; round 84, the
+  round-81-c-search-speed report point 4 and the round-74-d-si-rossi
+  report point 3: a census's `--out scratch/census-1.json` went with the
+  copy). Many short jobs of one kind (a list per candidate, per gear) are
+  `with-lock --each <file> --name <prefix>`: a command a line, each its
+  own ticket and log, the next queued when the one before has its turn
+  (scripts/lock-each.ts; round 84, the round-80-slot-swap report point 5:
+  27 one-minute searches were 27 calls paced by hand). A plain with-lock command says at queue time, when a wait
   is expected, that it reads the tree when its turn comes. `npm run
   bench -- --lock --at <A> "<cmd>" --at <B> "<cmd>"` is a paired A/B of
   two commits' code in one exclusive ticket (its copies made before it
@@ -322,6 +331,28 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   every bench's shared median); `--status` shows its run (`at [tree-test
   1/2]`). An exclusive ticket stops the side lane too: a bench of whole
   suites is better one ticket per pair.
+- **Speed: the process measured.** Every script that starts the CLI or a
+  command itself (bench, profile, cli-ab, team-ab, tried, with-lock,
+  at-commit) gives it the CLI's young generation through `NODE_OPTIONS`
+  (scripts/young-generation.ts `youngGenerationEnv`), an older commit's
+  copy too: a profile's GC is the one a user pays, and two sides of a bench
+  differ by their code alone (round 84, the round-78-c-per-landing-core
+  report point 1 and the round-79-state-sharing report point 3: a
+  profile put GC at 13.0% where the CLI's own was 6.8%).
+- **Speed: a ratio and its noise.** bench runs its sides in turn and
+  prints, under the medians' ratio, the CPU's ratio pair by pair, its mean
+  with a 95% interval, and `decided` or `UNDECIDED` with about how many
+  pairs would decide at that noise (scripts/bench-noise.ts, round 84: a
+  ×0.90 of 3 pairs under the lock was a change bounded at 1.3%). A change
+  of a few percent that stays undecided is settled by the changed
+  functions' own times at both commits, `node scripts/profile.ts --base
+  <ref> -- <command>`, that function's line quoted, or bounded by a k×
+  run: `node scripts/probes/speed/repeat-bound.ts --fn <file>:<function>
+  -- <efsim args>` makes its calls k more times in place, and the CPU
+  added ÷ k is their cost, with its interval (a probe with counters of its
+  own: scripts/probes/speed/hook.ts; round 84, the round-81-a-buffs-per-hit
+  report point 2 and the round-81-b-compiled-kits report point 1). A bench that wasn't alone says which
+  processes used the CPU: jobs outside the lock run beside a locked one.
 - **Which hits moved:** `--hits` lists, for each development log whose
   entry moved, the hits whose verdict changed (time, operator, event,
   verdict and logged ÷ primary before and after): a few per kind of
@@ -751,7 +782,12 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   Bash tool's limit with nothing tested; `--no-test` only prints the
   command): branches that each pass premerge can still break each other
   (round 5's batch: a tick hold from one, hit-shown bleed ticks from the
-  other).
+  other). A Markdown file where both sides only added lines at one place
+  (parallel agents' rows in scripts/probes/README.md, their sections in a
+  design doc) keeps both, ours first, and is named to read; an agent's
+  `git merge --no-stat main` stopped at conflicts gets the same rules
+  from `npm run merge -- --resolve` (round 84, the
+  round-81-b-compiled-kits report point 3).
 - **What the queue costs, and what it's spent behind** (round 25: every
   agent of round 24 waited 20–66 min per locked job): `node
   scripts/with-lock.ts --history [hours]` reads the lock's history (each

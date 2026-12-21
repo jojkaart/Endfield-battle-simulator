@@ -86,6 +86,7 @@ import { CASTS_RECORD_ADDED, HOLDS_KEY, outputDiff } from "@efsim/logs";
 import { atCommit, outputInTree, removeAtCommit, treeDataLine } from "./at-commit.ts";
 import { runCommands } from "./test-inputs.ts";
 import { printHelp } from "./usage.ts";
+import { youngGenerationEnv } from "./young-generation.ts";
 
 // The line diff and the holds view's keys live in packages/logs (outputdiff.ts) since round 30, where `zmdlogs holds
 // --against` reads them too; re-exported for this script's callers.
@@ -528,7 +529,7 @@ function scriptMain(ref: string, short: string, script: string, own: readonly st
     const run = (side: "ref" | "here") => {
       const file = side === "ref" ? copy : join(ROOT, rel);
       process.stderr.write(`cli-ab --script: ${rel} at ${side === "ref" ? ref : "this tree"}…\n`);
-      const r = spawnSync(process.execPath, [file, ...args, ...(outs ? ["--out", outOf(side)] : [])], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20 });
+      const r = spawnSync(process.execPath, [file, ...args, ...(outs ? ["--out", outOf(side)] : [])], { cwd: ROOT, env: youngGenerationEnv(process.env), encoding: "utf8", maxBuffer: 256 << 20 });
       return { r, text: sideText(r) };
     };
     const [a, b] = [run("ref"), run("here")];
@@ -599,7 +600,7 @@ function main(argv: string[]): number {
     const valued = new Set(["--patch", "--operator", "--key"]);
     const ids = own.slice(1).filter((x, i, all) => !x.startsWith("--") && !valued.has(all[i - 1] ?? ""));
     const script = join(ROOT, "scripts", "placement-lines.ts");
-    const now = spawnSync(process.execPath, [script, ...ids], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20 });
+    const now = spawnSync(process.execPath, [script, ...ids], { cwd: ROOT, env: youngGenerationEnv(process.env), encoding: "utf8", maxBuffer: 256 << 20 });
     if (now.status !== 0) throw new Error(`cli-ab: placement-lines failed in this tree: ${(now.stderr || now.stdout).trim().split("\n").slice(-5).join("\n")}`);
     const was = outputInTree(tree, script, ids);
     const fields = parseRecords(was) !== null && parseRecords(now.stdout) !== null;
@@ -611,7 +612,7 @@ function main(argv: string[]): number {
   }
   const allowFail = own.includes("--allow-fail");
   const run = (root: string) => {
-    const r = spawnSync(process.execPath, [join(root, "packages/cli/src/main.ts"), ...efsim], { cwd: root, encoding: "utf8", maxBuffer: 256 << 20 });
+    const r = spawnSync(process.execPath, [join(root, "packages/cli/src/main.ts"), ...efsim], { cwd: root, env: youngGenerationEnv(process.env), encoding: "utf8", maxBuffer: 256 << 20 });
     if (r.status !== 0 && !allowFail) throw new Error(`cli-ab: efsim ${efsim.join(" ")} failed at ${root === ROOT ? "this tree" : ref}: ${(r.stderr || r.stdout).trim().split("\n").slice(-5).join("\n")}\n(--allow-fail compares a refusal: the exit status and its error line)`);
     return sideText(r);
   };
