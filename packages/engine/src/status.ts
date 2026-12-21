@@ -390,12 +390,25 @@ export function isStatusEventKey(key: string): boolean {
   return statusKeys.has(key);
 }
 
+/** Whether any of the list has expired by a frame (not `expiresAt > frame`). */
+function anyEnded(list: readonly { readonly expiresAt: number }[], frame: number): boolean {
+  for (const x of list) if (!(x.expiresAt > frame)) return true;
+  return false;
+}
+
 /** Drops what has expired by a frame. Doesn't emit ticks; use tickStatus for those. */
 export function expireStatus(s: EnemyStatus, frame: number): EnemyStatus {
   // Nothing ended: the same status, without the three filtered copies (round 65: read for every situation and landing).
-  const ended = (x: { readonly expiresAt: number }) => !(x.expiresAt > frame);
-  const kept = (x: { readonly expiresAt: number } | null) => x === null || (!!x && x.expiresAt > frame);
-  if (kept(s.infliction) && kept(s.vulnerable) && !s.statuses.some(ended) && !s.physical.some(ended) && !s.controls.some(ended)) return s;
+  // No arrow over `frame` on this path: it made V8 allocate the context and two closures at every call (round 83: 7
+  // calls a landing).
+  const keptInfliction = s.infliction === null || (!!s.infliction && s.infliction.expiresAt > frame);
+  const keptVulnerable = s.vulnerable === null || (!!s.vulnerable && s.vulnerable.expiresAt > frame);
+  if (keptInfliction && keptVulnerable && !anyEnded(s.statuses, frame) && !anyEnded(s.physical, frame) && !anyEnded(s.controls, frame)) return s;
+  return expiredStatus(s, frame);
+}
+
+/** expireStatus's copy of what's left when something has ended. */
+function expiredStatus(s: EnemyStatus, frame: number): EnemyStatus {
   const infliction = s.infliction && s.infliction.expiresAt > frame ? s.infliction : null;
   const statuses = s.statuses.filter((x) => x.expiresAt > frame);
   const vulnerable = s.vulnerable && s.vulnerable.expiresAt > frame ? s.vulnerable : null;
