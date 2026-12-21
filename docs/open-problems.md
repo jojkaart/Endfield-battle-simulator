@@ -196,6 +196,21 @@ within ±2.3% for every operator (measure's kept bias records at
 459 combos held or dropped by a shut window and 328 by the icon queue,
 66 by a cooldown, 26 by SP; 173 ultimates topped up (5636 energy).
 
+**The gap split, round 84 (agent D's tools; not diagnosed)**, the 97
+fights at bc557a4d's rules, −153.5 M of 572.3 M (−26.8%): fewer
+landings −13.9%, weaker ones −10.9%, the check's own −2.1% (`zmdlogs
+unaided --all --by-hit`). Two landing keys that look like a mechanism of
+their own, not late presses: Rossi's combo sequence 2 lands its perfect
+hit 46 times in the check and 4 in the simulation, its late one 7 and 39
+(`combo_3_skill:perfect` / `:late`: her ring isn't up at the simulated
+press; −1.3 M together), and Tangtang's `ultimate_skill:riot_spout2`
+172 against 36 (−2.2 M: her whirlpool layers at the cast). The icon
+queue's 306 held or dropped presses: 108 the check pressed past the same
+older icon (28 dropped), 119 a tie there (16), 74 behind an icon only
+the simulation had (41). Of 270 shut windows the check's event opened,
+the simulation had the same event later in 112 and none within 10 s in
+79 (`--windows all --summary`).
+
 **Ranked by cause** (each with the check that shows it):
 
 1. **Per-hit value, not count: the team's buffs and statuses the
@@ -377,7 +392,7 @@ within ±2.3% for every operator (measure's kept bias records at
    **Round 74 (agent C): her deficit is her Power Shots, through her
    combos' Signs, not her locks.** At 63499072 she is −30.3% over 22
    fights (the check's bias −0.1%). By skill and hit
-   (scripts/probes/unaided/skill-counts.ts): the check 84.80 M against
+   (now `zmdlogs unaided --by-hit --operator Typhoeus`): the check 84.80 M against
    58.11 M; her Power Shots' Nature bursts 372 against 283 and 21.7 M of
    the 26.7 M gap, her finisher's arrow 11 against 3 (2.42 M), while her
    plain shots go 31 → 71: a dropped combo converts no Signs into Hunting
@@ -796,7 +811,7 @@ within ±2.3% for every operator (measure's kept bias records at
      0.00–9.53 s; 6271 105.23 s: Kay's Heat burst at 104.93 s in the
      check, 106.77 s in the simulation) and none within 10 s in 21 (the
      check's openers Laevatain's 11, Last Rite's 5, Arcane's 3:
-     scripts/probes/unaided/late-openers.ts).
+     now `zmdlogs unaided --all --kept-from <ref> --windows Si --summary`).
    - **Si's Artful Intent burst follows the team's damage.** It is a
      record of every hit on its target while Artful Intent lasts (the
      kit's `records`), so its −26.3% is the team's deficit in those

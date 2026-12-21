@@ -141,7 +141,7 @@ export function compareLines(data: GameData, labels: readonly [string, string], 
   const [allB, allA] = [b, a].map((runs) => tallyTeammates(runs, () => "all").get("all")) as [TeammateTally | undefined, TeammateTally | undefined];
   const sec = (f: number) => (f / 30).toFixed(0);
   const line = (k: string, x: TeammateTally | undefined, y: TeammateTally | undefined) =>
-    `  ${k.padEnd(22)} free ${sec(x?.freeFrames ?? 0).padStart(5)} → ${sec(y?.freeFrames ?? 0).padStart(5)} s  model ${String(x?.model.steps ?? 0).padStart(5)} → ${String(y?.model.steps ?? 0).padStart(5)} steps (${shareWords(x?.model.steps ?? 0, x?.log.steps ?? 0)} → ${shareWords(y?.model.steps ?? 0, y?.log.steps ?? 0)} of the log's ${y?.log.steps ?? 0})`;
+    `  ${k.padEnd(22)} free ${sec(x?.freeFrames ?? 0).padStart(5)} → ${sec(y?.freeFrames ?? 0).padStart(5)} s  model ${String(x?.model.steps ?? 0).padStart(5)} → ${String(y?.model.steps ?? 0).padStart(5)} steps (those with a hit ${shareWords(x?.model.landed ?? 0, x?.log.landed ?? 0)} → ${shareWords(y?.model.landed ?? 0, y?.log.landed ?? 0)} of the log's ${y?.log.landed ?? 0})`;
   const keys = [...new Set([...tb.keys(), ...ta.keys()])].sort((p, q) => (ta.get(q)?.freeFrames ?? 0) - (ta.get(p)?.freeFrames ?? 0));
   const moved = movedRows(b, a);
   const only = (xs: readonly TeammateStepsRun[]) => xs.filter((r) => !both.has(r.log)).map((r) => r.log);
@@ -239,7 +239,8 @@ export function shareWords(model: number, log: number): string {
 export function tallyLine(key: string, tallies: readonly (TeammateTally | undefined)[]): string {
   const first = tallies.find((t) => t !== undefined);
   if (!first) return `  ${key}`;
-  const cols = tallies.map((t) => (t ? `${String(t.model.steps).padStart(6)} ${shareWords(t.model.steps, t.log.steps).padStart(7)} dmg ${shareWords(t.model.damage, t.log.damage).padStart(7)}` : "     —"));
+  // The share is of the model's steps with a hit: a log shows no other (TeammateSide.landedSteps).
+  const cols = tallies.map((t) => (t ? `${String(t.model.steps).padStart(6)} ${`(${t.model.landed} landed)`.padStart(13)} ${shareWords(t.model.landed, t.log.landed).padStart(7)} dmg ${shareWords(t.model.damage, t.log.damage).padStart(7)}` : "     —"));
   return `  ${key.padEnd(22)} ${String(first.rows).padStart(4)} ${(first.freeFrames / 30).toFixed(0).padStart(6)} s  log ${String(first.log.steps).padStart(5)} steps ${String(first.log.hits).padStart(6)} hits ${(first.log.damage / 1e6).toFixed(2).padStart(6)} M  model ${cols.join("  |")}`;
 }
 
@@ -253,7 +254,7 @@ export function report(data: GameData, readings: readonly string[], runs: readon
     ["by reach class", (row) => reachClass(data, row.operator) ?? "none"],
     ["all", () => "all"],
   ];
-  const lines = [`Readings, a model column each: ${readings.join(" | ")}`, "  key                    rows   free   the log                              the model: steps, share of the log's steps and damage"];
+  const lines = [`Readings, a model column each: ${readings.join(" | ")}`, "  key                    rows   free   the log                              the model: steps, those with a hit, their share of the log's steps with a hit, and damage"];
   for (const [title, key] of sections) {
     const tallies = runs.map((r) => tallyTeammates(r, (row, w) => key(row, w)));
     const keys = [...new Set(tallies.flatMap((t) => [...t.keys()]))].sort((a, b) => (tallies[0]?.get(b)?.freeFrames ?? 0) - (tallies[0]?.get(a)?.freeFrames ?? 0));

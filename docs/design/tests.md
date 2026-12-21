@@ -1010,6 +1010,21 @@ under each with one replay and sets the per-operator mean errors side by
 side (unaidedHoldsLines): what the hidden holds explain of a simulation's
 error.
 
+Round 84 (agent D): the first questions of an unaided deficit read
+measure's kept runs (`measure --unaided`, then `--kept-from <ref>`:
+seconds, no lock). `--by-hit` (unaidedbyhit.ts, UnaidedRun.byHit): fewer
+hits or weaker hits; the gap is exactly count + value + the check's own
+error, over the fights, per operator and per landing key. The
+queue's holds by what the check has of the same icon at the same press
+(UnaidedPress.ahead, gatesview.ts checkIcon): the combo-queue reading's
+share told from the simulation's own late or early windows. `--windows
+<op>|all --summary` (UnaidedPress.simOpener): a shut window's opener late,
+another first, or never. `--chain-pairs --offsets`: presses against the
+chain window's first frame. After `--against…`, the landings one side
+lacks, those pushed past the fight's end marked (runLandingMoves).
+`--stagger` (the bar per press) replays its fights, as the other state
+questions of unaidedstate.ts do.
+
 ## The measure worker
 
 Round 56 (the round-54-tools report point 3: a totals-only measure point

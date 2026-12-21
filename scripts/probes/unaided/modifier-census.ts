@@ -23,7 +23,8 @@
 //        node scripts/probes/unaided/modifier-census.ts --from <file.jsonl> [--top n] [--fights] [--operator <op>]
 //
 // --rows: each fight's census (CensusFight) one JSON line, written as the replays go; --from prints the tables from such
-// a file with no replay (seconds, no lock). --operator: only the logged hits of that operator (a name or id). --fights:
+// a file with no replay (seconds, no lock). --operator: only the logged hits of that operator (a name or id); with
+// --from too, a whole run's rows holding each operator's own numbers (censusOf; round 84). --fights:
 // per fight its gap and top keys. --top: how many keys the tables print (default 40). --teammates: the teammates'
 // own attacks alone, the forced run's (packages/logs teammatesteps.ts forcedTeammateRun: the check's presses at their
 // logged frames) against the logged hits of the replay's teammate casts (round 74; CensusSide), the "unaided" columns
@@ -63,15 +64,28 @@ export interface CensusKey {
   readonly both: number;
   /** Per hitting operator, the damage explained. */
   readonly byHitter: Readonly<Record<string, number>>;
+  /** Per hitting operator, the key's numbers on that operator's hits (round 84: censusOf); absent in rows written before. */
+  readonly hitters?: Readonly<Record<string, HitterKey>>;
   /** Whether any unaided landing of the fight has it; any check landing. */
   readonly simEver: boolean;
   readonly checkEver: boolean;
 }
 
+/** A key's numbers over one operator's matched hits (CensusKey.hitters). */
+export type HitterKey = Pick<CensusKey, "explained" | "plus" | "minus" | "onlyCheck" | "onlyUnaided" | "both" | "checkEver">;
+
+/** A fight's census totals: over every hit read, or one operator's (CensusFight.operators). */
+export type CensusTally = Pick<CensusFight, "logged" | "matched" | "unmatchedCheck" | "unmatchedUnaided" | "noLanding">;
+
 /** One fight's census. */
 export interface CensusFight {
   readonly log: string;
   readonly team: readonly string[];
+  /**
+   * The same totals per hitting operator (round 84, the round-74-a-teammates report point 1: one operator's census from
+   * a whole run's rows, where it had been a locked replay of its fights again); absent in rows written before.
+   */
+  readonly operators?: Readonly<Record<string, CensusTally>>;
   /** Logged damage of the hits read (uncapped), the check's value of the matched ones, the simulation's of the same. */
   readonly logged: number;
   readonly matched: { readonly n: number; readonly check: number; readonly unaided: number; readonly rest: number };
@@ -171,18 +185,27 @@ export function censusFight(data: GameData, short: string, fx: LogFixture, opera
   const sims = landings.filter((l) => l.inputs !== undefined);
   const simEver = new Set(sims.flatMap((l) => l.modifiers.map(keyOf)));
   // The check's side: each logged hit's primary reading.
+  // The totals over every hit read and per hitting operator, added to together.
+  type Tally = { logged: number; matched: { n: number; check: number; unaided: number; rest: number }; unmatchedCheck: { n: number; check: number }; unmatchedUnaided: { n: number; unaided: number }; noLanding: number };
+  const newTally = (): Tally => ({ logged: 0, matched: { n: 0, check: 0, unaided: 0, rest: 0 }, unmatchedCheck: { n: 0, check: 0 }, unmatchedUnaided: { n: 0, unaided: 0 }, noLanding: 0 });
+  const whole = newTally();
+  const perOperator: Record<string, Tally> = {};
+  const tally = (op: string, f: (t: Tally) => void) => {
+    f(whole);
+    f((perOperator[op] ??= newTally()));
+  };
   type CheckHit = { readonly i: number; readonly operator: string; readonly frame: number; readonly k: string; readonly inputs: LandingInputs; readonly options: DamageOptions };
   const checks: CheckHit[] = [];
-  let noLanding = 0;
-  let logged = 0;
   const checkEver = new Set<string>();
+  /** The keys on one operator's matched check landings (`<operator>|<key>`: HitterKey.checkEver). */
+  const checkEverOf = new Set<string>();
   fx.hits.forEach((hit, i) => {
     if (operators?.length && !operators.includes(hit.operator)) return;
     if (teammateRefs && !teammateRefs.has(i)) return;
-    logged += hit.uncapped ?? hit.value;
+    tally(hit.operator, (t) => (t.logged += hit.uncapped ?? hit.value));
     const b = readingBasis(c, hit, hitPlace(data, fx, placement, lr, hit));
     if ("unknown" in b.landing || !("primary" in b)) {
-      noLanding++;
+      tally(hit.operator, (t) => t.noLanding++);
       return;
     }
     const l = b.landing;
@@ -202,22 +225,19 @@ export function censusFight(data: GameData, short: string, fx: LogFixture, opera
     byK.set(k, e);
   }
   const target = c.target;
-  const acc = new Map<string, { kind: CensusKind; explained: number; plus: number; minus: number; onlyCheck: number; onlyUnaided: number; both: number; byHitter: Record<string, number> }>();
-  const matched = { n: 0, check: 0, unaided: 0, rest: 0 };
-  const unmatchedCheck = { n: 0, check: 0 };
-  const unmatchedUnaided = { n: 0, unaided: 0 };
+  const acc = new Map<string, { kind: CensusKind; explained: number; plus: number; minus: number; onlyCheck: number; onlyUnaided: number; both: number; byHitter: Record<string, number>; hitters: Record<string, { explained: number; plus: number; minus: number; onlyCheck: number; onlyUnaided: number; both: number }> }>();
   for (const { c: cs, s: ss } of byK.values()) {
     const pairs = pairNearest(cs.map((x) => x.frame), ss.map((x) => x.frame), MATCH_FRAMES);
     const [pc, ps] = [new Set(pairs.map((p) => p[0])), new Set(pairs.map((p) => p[1]))];
     cs.forEach((x, i) => {
       if (pc.has(i)) return;
-      unmatchedCheck.n++;
-      unmatchedCheck.check += landingDamage(data, target, x.inputs, x.options).exact;
+      const v = landingDamage(data, target, x.inputs, x.options).exact;
+      tally(x.operator, ({ unmatchedCheck: t }) => ((t.n += 1), (t.check += v)));
     });
     ss.forEach((l, j) => {
       if (ps.has(j)) return;
-      unmatchedUnaided.n++;
-      unmatchedUnaided.unaided += landingDamage(data, target, l.inputs as LandingInputs, expected((l.inputs as LandingInputs).options)).exact;
+      const v = landingDamage(data, target, l.inputs as LandingInputs, expected((l.inputs as LandingInputs).options)).exact;
+      tally(l.operator, ({ unmatchedUnaided: t }) => ((t.n += 1), (t.unaided += v)));
     });
     for (const [i, j] of pairs) {
       const x = cs[i] as CheckHit;
@@ -226,10 +246,11 @@ export function censusFight(data: GameData, short: string, fx: LogFixture, opera
       const uo = expected(ui.options);
       const hc = landingDamage(data, target, x.inputs, x.options);
       const hu = landingDamage(data, target, ui, uo);
-      for (const m of hc.modifiers) checkEver.add(keyOf(m));
-      matched.n++;
-      matched.check += hc.exact;
-      matched.unaided += hu.exact;
+      for (const m of hc.modifiers) {
+        checkEver.add(keyOf(m));
+        checkEverOf.add(`${x.operator}|${keyOf(m)}`);
+      }
+      tally(x.operator, ({ matched: t }) => ((t.n += 1), (t.check += hc.exact), (t.unaided += hu.exact)));
       const values = (ms: readonly Modifier[]) => {
         const out = new Map<string, { vals: string[]; sample: Modifier }>();
         for (const m of ms) {
@@ -251,24 +272,43 @@ export function censusFight(data: GameData, short: string, fx: LogFixture, opera
       for (const k of diff) {
         const v = hc.exact - landingDamage(data, target, x.inputs, swap(x.options, new Set([k]))).exact;
         const sample = (vc.get(k) ?? vu.get(k))?.sample as Modifier;
-        const a = acc.get(k) ?? { kind: censusKind(k, sample, unjudged, owners), explained: 0, plus: 0, minus: 0, onlyCheck: 0, onlyUnaided: 0, both: 0, byHitter: {} };
-        a.explained += v;
-        if (v >= 0) a.plus += v;
-        else a.minus += v;
-        if (!vu.has(k)) a.onlyCheck++;
-        else if (!vc.has(k)) a.onlyUnaided++;
-        else a.both++;
+        const a = acc.get(k) ?? { kind: censusKind(k, sample, unjudged, owners), explained: 0, plus: 0, minus: 0, onlyCheck: 0, onlyUnaided: 0, both: 0, byHitter: {}, hitters: {} };
+        for (const t of [a, (a.hitters[x.operator] ??= { explained: 0, plus: 0, minus: 0, onlyCheck: 0, onlyUnaided: 0, both: 0 })]) {
+          t.explained += v;
+          if (v >= 0) t.plus += v;
+          else t.minus += v;
+          if (!vu.has(k)) t.onlyCheck++;
+          else if (!vc.has(k)) t.onlyUnaided++;
+          else t.both++;
+        }
         a.byHitter[x.operator] = (a.byHitter[x.operator] ?? 0) + v;
         acc.set(k, a);
       }
       // What the keys don't explain: the check's value with every differing key the simulation's, against the simulation's own.
       const all = diff.length ? landingDamage(data, target, x.inputs, swap(x.options, new Set(diff))).exact : hc.exact;
-      matched.rest += all - hu.exact;
+      tally(x.operator, ({ matched: t }) => (t.rest += all - hu.exact));
     }
   }
-  const keys: CensusKey[] = [...acc].map(([key, a]) => ({ key, ...a, simEver: simEver.has(key), checkEver: checkEver.has(key) }));
+  const keys: CensusKey[] = [...acc].map(([key, a]) => ({ key, ...a, hitters: Object.fromEntries(Object.entries(a.hitters).map(([op, h]) => [op, { ...h, checkEver: checkEverOf.has(`${op}|${key}`) }])), simEver: simEver.has(key), checkEver: checkEver.has(key) }));
   keys.sort((a, b) => Math.abs(b.explained) - Math.abs(a.explained));
-  return { log: short, team: fx.team.map((b) => b.operator), logged, matched, unmatchedCheck, unmatchedUnaided, noLanding, keys };
+  return { log: short, team: fx.team.map((b) => b.operator), operators: perOperator, ...whole, keys };
+}
+
+/**
+ * One operator's census of a fight from the whole one (CensusFight.operators, CensusKey.hitters): what
+ * `censusFight(…, [operator])` replays the fight for. Null for a fight without the operator's hits; throws on rows
+ * written before round 84.
+ */
+export function censusOf(f: CensusFight, operator: string): CensusFight | null {
+  if (!f.operators) throw new Error(`${f.log}: these rows predate per-operator totals (round 84): replay with --operator`);
+  const own = f.operators[operator];
+  if (!own) return null;
+  const keys = f.keys.flatMap((k): CensusKey[] => {
+    const h = k.hitters?.[operator];
+    return h ? [{ ...k, ...h, byHitter: { [operator]: h.explained }, hitters: { [operator]: h } }] : [];
+  });
+  keys.sort((a, b) => Math.abs(b.explained) - Math.abs(a.explained));
+  return { log: f.log, team: f.team, operators: { [operator]: own }, ...own, keys };
 }
 
 /** A key summed over fights. */
@@ -360,6 +400,7 @@ function main(argv: readonly string[]): number {
   if (from) {
     fights = readFileSync(from, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as CensusFight);
     if (ids.length) fights = fights.filter((f) => ids.some((id) => f.log.startsWith(id)));
+    if (op) fights = fights.map((f) => censusOf(f, op)).filter((f) => f !== null);
   } else {
     if (rows) writeFileSync(rows, "");
     for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
@@ -370,7 +411,7 @@ function main(argv: readonly string[]): number {
       process.stderr.write(`${short} ${M(f.matched.check)} / ${M(f.matched.unaided)}\n`);
     }
   }
-  if (op && from) process.stderr.write("--operator with --from: the rows file's own selection is printed\n");
+
   process.stdout.write(`${censusLines(data, fights, { top, fights: argv.includes("--fights") }).join("\n")}\n`);
   process.stdout.write("EFSIM-DONE modifier-census pass\n");
   return 0;

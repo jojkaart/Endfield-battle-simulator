@@ -9,6 +9,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-21: Round 84 C: the example checks' false cuts, team cases for efsim rules, the guided search's and rule-runs' proofs](2026-12-21-15-round-84-c-the-example-checks-false-cuts-team-cases-for.md)
+- [2026-12-21: Round 84 D: the unaided simulation's questions from kept runs](2026-12-21-14-round-84-d-the-unaided-simulation-s-questions-from-kept-runs.md)
 - [2026-12-21: Round 84 B: speed measurements that say their noise, and the lock's copies](2026-12-21-13-round-84-b-speed-measurements-that-say-their-noise-and-the.md)
 - [2026-12-21: Round 84 A: test run records, lint's callers, scan tests' code, the guard, small tools](2026-12-21-12-round-84-a-test-run-records-lint-s-callers-scan-tests-code.md)
 - [2026-12-21: Round 83: allocations per landing](2026-12-21-11-round-83-allocations-per-landing.md)

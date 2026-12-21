@@ -218,6 +218,13 @@ export interface ChainPair {
   /** Where the gap lies against the first's timing (its chain window, its action), or the skill's (its exclusive end + 30, its action). */
   readonly position: string;
   readonly what: ChainNext;
+  /**
+   * The first's chain window (frames from its start) and the gap less its first frame (negative: pressed before it
+   * opens); round 84, the round-74-c-typhoeus-signs report point 3. Not with `throughSkill`, whose gap is the skill's.
+   */
+  readonly windowFrom?: number;
+  readonly windowTo?: number;
+  readonly offset?: number;
   /** With `throughSkill`: the skill keeps the basic-attack chain (SkillTiming.keepsChain). */
   readonly keepsChain?: boolean;
 }
@@ -255,7 +262,7 @@ export function chainPairs(data: GameData, runs: readonly Pick<UnaidedRun, "log"
         if (!w) continue;
         const gap = y.logged - x.logged;
         const position = gap < w.from ? "before the first's window" : gap <= w.to ? "inside the first's window" : gap <= tx.durationFrames ? "after its window, inside its action" : "after the first's action";
-        out.push({ log: r.log, operator: op, first: x.skillId, at: x.logged, next: y.skillId, gap, position, what });
+        out.push({ log: r.log, operator: op, first: x.skillId, at: x.logged, next: y.skillId, gap, position, what, windowFrom: w.from, windowTo: w.to, offset: gap - w.from });
       }
     }
   }
@@ -283,7 +290,41 @@ export function chainPairLines(data: GameData, pairs: readonly ChainPair[], opts
   const rank = (k: string) => (k.startsWith("ends") ? POSITIONS.length : 0) + order(k);
   for (const [k, row] of [...rows].sort((a, b) => rank(a[0]) - rank(b[0]))) out.push(`  ${k.padEnd(56)} ${row.map((n) => String(n).padStart(14)).join("")}`);
   out.push(`  ${pairs.length} pairs`);
-  if (opts.list) for (const p of pairs) out.push(`    ${p.log} ${(p.at / FPS).toFixed(2).padStart(7)} s ${name(p.operator)}: ${shortSkill(p.first)}${p.skill ? ` → ${shortSkill(p.skill)}` : ""} → ${shortSkill(p.next)} +${p.gap} frames: ${p.position}, ${p.what}`);
+  if (opts.list) for (const p of pairs) out.push(`    ${p.log} ${(p.at / FPS).toFixed(2).padStart(7)} s ${name(p.operator)}: ${shortSkill(p.first)}${p.skill ? ` → ${shortSkill(p.skill)}` : ""} → ${shortSkill(p.next)} +${p.gap} frames: ${p.position}${p.offset !== undefined ? ` (${p.offset >= 0 ? "+" : "−"}${Math.abs(p.offset)} from its first frame)` : ""}, ${p.what}`);
+  return out;
+}
+
+/** The offsets (frames from the window's first) chainOffsetLines counts one by one; the rest are "before" and "after". */
+const OFFSETS = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
+
+/**
+ * `zmdlogs unaided --chain-pairs --offsets`'s lines: over the pairs whose second press is the next step of the first's
+ * window, how many came at each offset from the window's first frame, over every operator, per operator and per pair of
+ * steps: a window late by a constant shows as one operator's peak moved, the placement's grain as every operator's
+ * spread alike.
+ */
+export function chainOffsetLines(data: GameData, pairs: readonly ChainPair[]): string[] {
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const mine = pairs.filter((p) => p.what === "the next step" && p.offset !== undefined);
+  const cells = (ps: readonly ChainPair[]) => {
+    const at = (f: (o: number) => boolean) => String(ps.filter((p) => f(p.offset as number)).length).padStart(5);
+    return [at((o) => o < (OFFSETS[0] as number)), ...OFFSETS.map((x) => at((o) => o === x)), at((o) => o > (OFFSETS.at(-1) as number))].join("");
+  };
+  const line = (label: string, ps: readonly ChainPair[]) => `  ${label.padEnd(44)} ${String(ps.length).padStart(5)}  ${cells(ps)}`;
+  const group = (ps: readonly ChainPair[], k: (p: ChainPair) => string) => {
+    const by = new Map<string, ChainPair[]>();
+    for (const p of ps) by.set(k(p), [...(by.get(k(p)) ?? []), p]);
+    return [...by].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  };
+  const out = [
+    "The next chain step's logged gap less its window's first frame (frames; negative: pressed before the window opens), pairs at each offset:",
+    `  ${"".padEnd(44)} ${"pairs".padStart(5)}  ${[`<${OFFSETS[0]}`, ...OFFSETS.map((x) => (x > 0 ? `+${x}` : String(x))), `>+${OFFSETS.at(-1)}`].map((h) => h.padStart(5)).join("")}`,
+    line("every operator", mine),
+  ];
+  for (const [op, ps] of group(mine, (p) => p.operator)) {
+    out.push(line(name(op), ps));
+    for (const [step, xs] of group(ps, (p) => `${shortSkill(p.first)} → ${shortSkill(p.next)} (window ${p.windowFrom}–${p.windowTo})`)) out.push(line(`  ${step}`, xs));
+  }
   return out;
 }
 

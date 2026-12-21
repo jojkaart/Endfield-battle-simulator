@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { chainPairLines, chainPairs, lockRootKind, placementMarks, pressPlacementWords, refusalClass, sumTeammateSkills, teammateSkillWords, triggerPairLines, triggerPairs, unaidedAgainstLines, unaidedLockLines, unaidedLocks, unaidedRun, unaidedStateLines, unaidedStateRows, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
+import { chainOffsetLines, chainPairLines, chainPairs, checkIcon, lockRootKind, placementMarks, pressPlacementWords, queueContextOf, queueWords, refusalClass, simOpener, simOpenerLines, staggeredSide, sumTeammateSkills, teammateSkillWords, triggerPairLines, triggerPairs, unaidedAgainstLines, unaidedLockLines, unaidedLocks, unaidedRun, unaidedStaggerLines, unaidedStaggerRows, unaidedStateLines, unaidedStateRows, type UnaidedPress, type UnaidedRun } from "@efsim/logs";
 import type { TriggerRefusal, WatchedFiring } from "@efsim/engine";
 import { devFixture } from "./helpers/fixtures.ts";
 
@@ -124,7 +124,21 @@ describe("chain pairs", () => {
     expect(through[0]).toMatchObject({ skill: `${ARCANE}_combo_skill`, gap: 30, position: "by the skill's exclusive end + 30", what: "the next step", keepsChain: true });
     const lines = chainPairLines(data, pairs, { list: true });
     expect(lines.at(-4)).toBe("  3 pairs");
-    expect(lines.at(-1)).toMatch(/bbbb\s+3\.33 s Arcane: attack2 → attack1 \+300 frames: after the first's action, a chain head/);
+    expect(lines.at(-1)).toMatch(/bbbb\s+3\.33 s Arcane: attack2 → attack1 \+300 frames: after the first's action \(\+\d+ from its first frame\), a chain head/);
+  });
+
+  // Round 84 (the round-74-c-typhoeus-signs report point 3): is one operator's window late, or every operator's grain?
+  it("carries the window's frames and the gap's offset from its first, and counts the next steps by it", () => {
+    const from = data.skills[`${ARCANE}_attack1`]?.timing?.windows.find((w) => !w.conditional && w.skills.includes(`${ARCANE}_attack2`))?.from as number;
+    const pair = (gap: number, at: number) => [press("attack1", "basic", at, at), press("attack2", "basic", at + gap, at + gap)];
+    const pairs = chainPairs(data, [run("bbbb", [...pair(from - 2, 0), ...pair(from, 500), ...pair(from + 9, 1000)])]).filter((p) => p.what === "the next step");
+    expect(pairs.map((p) => [p.windowFrom, p.offset])).toEqual([[from, -2], [from, 0], [from, 9]]);
+    const lines = chainOffsetLines(data, pairs).map((l) => l.replace(/\s+/g, " ").trim());
+    expect(lines[1]).toBe("pairs <-4 -4 -3 -2 -1 0 +1 +2 +3 +4 >+4");
+    expect(lines[2]).toBe("every operator 3 0 0 0 1 0 1 0 0 0 0 1");
+    expect(lines[3]).toBe("Arcane 3 0 0 0 1 0 1 0 0 0 0 1");
+    expect(lines[4]).toMatch(/^attack1 → attack2 \(window \d+–\d+\) 3 0 0 0 1 0 1 0 0 0 0 1$/);
+    expect(chainPairs(data, [run("bbbb", [press("attack1", "basic", 400, 400), press("combo_skill", "combo", 410, 410), press("attack2", "basic", 440, 440)])], { throughSkill: true })[0]?.offset).toBeUndefined();
   });
 });
 
@@ -148,6 +162,28 @@ describe("the simulation's state per press (unaidedStateRows)", () => {
     for (const r of on) expect(r.sim).toMatchObject({ layers: 1 });
     expect(unaidedStateLines(data, on).some((l) => /check 1 layer [\d.]+ s left {2}sim 1 layer [\d.]+ s left$/.test(l))).toBe(true);
     expect(() => unaidedStateRows(data, "40d9", { ...fx }, { kitBuff: "twilight" })).toThrow(/owner:id/);
+  });
+});
+
+// Round 84 (the round-74-b-stagger report point 1).
+describe("the Stagger bar per press (unaidedStaggerRows)", () => {
+  it("makes a span of Staggered landings end at one on an unstaggered enemy, their damage a share of the side's", () => {
+    const at = (frame: number, staggered: boolean, damage = 10) => ({ frame, staggered, damage });
+    expect(staggeredSide([at(30, true), at(10, false), at(20, true), at(40, false), at(50, true, 20)])).toEqual({ spans: [[20, 30], [50, 50]], share: 40 / 60 });
+    expect(staggeredSide([])).toEqual({ spans: [], share: 0 });
+  });
+
+  it("sets the log's last listed bar beside the simulation's at each press's start (c6d8)", () => {
+    const f = unaidedStaggerRows(data, "c6d8", { ...devFixture("c6d8") });
+    if (!f) throw new Error("c6d8's enemy has a Stagger bar");
+    expect(f.rows.length).toBeGreaterThan(20);
+    // The first presses, before either side deals much: both bars full; later the bars go down on both.
+    expect(f.rows[0]).toMatchObject({ staggered: false, sim: { bar: f.rows[0]?.full, staggered: false } });
+    expect(f.rows.some((r) => r.logged && r.logged.bar < r.full && r.sim && r.sim.bar < r.full)).toBe(true);
+    for (const r of f.rows) if (r.sim?.staggered) expect(r.sim.bar).toBe(0);
+    const lines = unaidedStaggerLines(data, [f], { diff: true });
+    expect(lines).toHaveLength(1 + f.rows.filter((r) => r.diff).length);
+    expect(lines[0]).toMatch(/^c6d8: bar \d+; spans of Staggered landings: the check's \d+/);
   });
 });
 
@@ -187,10 +223,72 @@ describe("the view's options", () => {
     refused(["40d9", "--diff"], /--diff goes with --stack or --kit-buff/);
     refused(["40d9", "--locks", "--chain-pairs"], /one of --locks, --chain-pairs/);
     refused(["40d9", "--locks", "--json"], /--json goes with --chain-pairs/);
+    refused(["40d9", "--by-hit", "--locks"], /one of --locks, --by-hit/);
+    refused(["40d9", "--offsets"], /--offsets goes with --chain-pairs alone/);
+    refused(["40d9", "--summary"], /--summary goes with --windows/);
     refused(["40d9", "--stack", "chr_0016_laevat:melting_flame", "--kept-from", "HEAD"], /a kept run has no state/);
     // Round 71 (the round-70-unaided-variants report point 4): --replay's fights at this code, the rest a commit's kept runs.
     refused(["40d9", "--replay", "40d9"], /--replay goes with --kept-from/);
     refused(["40d9", "--kept-from", "HEAD", "--replay", "1d91"], /--replay 1d91: not one of the run's fights/);
+  });
+});
+
+// Round 84 (the round-74-d-si-rossi report point 1): a queue-held press against the same icon in the log check's replay.
+describe("a queue-held press's icons (UnaidedPress.ahead)", () => {
+  it("keeps the icons as data beside the words, on the queue gate alone (3f78)", () => {
+    const r = unaidedRun(data, "3f78", { ...devFixture("3f78") });
+    const held = r.presses.filter((p) => p.gate === "queue");
+    expect(held.length).toBeGreaterThan(0);
+    for (const p of held) expect(p.words).toContain(`older icons up: ${p.ahead?.map((a) => (a.skill !== undefined ? `${a.operator}>${a.skill}` : a.operator)).join(", ")}`);
+    for (const p of r.presses) if (p.gate !== "queue") expect(p.ahead).toBeUndefined();
+  });
+
+  it("reads the check's side of an icon: down, newer, a tie, its own window shut, or older and why", () => {
+    const [A, B] = ["chr_0032_lizhiyan", "chr_0016_laevat"];
+    const qc = queueContextOf(data, [A, B]);
+    const combo = data.kits.operators[A]?.skills.find((s) => s.kind === "combo")?.skillId ?? "";
+    const at = (windows: Record<string, number>, history: unknown[] = []) =>
+      checkIcon(qc, { stateAt: () => ({ frame: 99, comboWindow: Object.fromEntries(Object.entries(windows).map(([k, from]) => [k, { from, until: 500, count: 1 }])), readyAt: {} }), windowHistory: history, appliedStops: [] } as unknown as Parameters<typeof checkIcon>[1], A, combo, 100, B);
+    expect(at({ [B]: 50 })).toBe("own-shut");
+    expect(at({ [A]: 60 })).toBe("down");
+    expect(at({ [A]: 60, [B]: 70 })).toBe("newer");
+    expect(at({ [A]: 60, [B]: 60 })).toBe("tie");
+    expect(at({ [A]: 60, [B]: 50 })).toBe("pressed");
+    expect(at({ [A]: 60, [B]: 50 }, [{ key: B, first: { frame: 50, kind: "opened" }, refreshes: [], presses: [], end: { frame: 500 } }])).toBe("other");
+  });
+
+  it("splits the held and dropped presses by the check's most, and counts whom they waited behind", () => {
+    const p = (start: number | null, ...ahead: NonNullable<UnaidedPress["ahead"]>[number][]) => press("combo_skill", "combo", 100, start, { gate: "queue", own: 9, ahead });
+    const icon = (operator: string, check: NonNullable<UnaidedPress["ahead"]>[number]["check"]) => ({ operator, check });
+    expect(queueWords([p(null, icon("a", "down"), icon("b", "cooldown")), p(120, icon("a", "down")), p(null, icon("a", "tie")), press("combo_skill", "combo", 9, null, { gate: "window" })], (x) => x)).toBe("3 press(es) behind an older icon: older in the check too, pressed past there 1 (1 dropped; cooldown 1); a tie in the check 1 (1 dropped); the simulation's alone 1 (0 dropped; down 1); behind a 3, b 1");
+    expect(queueWords([press("combo_skill", "combo", 9, null, { gate: "queue" })], (x) => x)).toBe("");
+  });
+});
+
+// Round 84 (the round-74-d-si-rossi report point 2): over many fights, was a shut window's opener late or never there?
+describe("the simulation's own opener of a shut window (UnaidedPress.simOpener)", () => {
+  const o = (frame: number, event: string, kind: "opened" | "refreshed" = "opened") => ({ frame, event, kind });
+
+  it("classes the first opening near the check's: the same event later, another first, an earlier one, none", () => {
+    expect(simOpener([o(140, "a hit by Arcane")], "a hit by Laevatain", 100)).toEqual({ cls: "late", after: 40, event: "a hit by Arcane" });
+    expect(simOpener([o(98, "a hit"), o(140, "a hit")], "a hit", 100)).toMatchObject({ cls: "alike", after: -2 });
+    expect(simOpener([o(120, "a burst"), o(140, "a hit")], "a hit", 100)).toEqual({ cls: "other", after: 20, event: "a burst" });
+    expect(simOpener([o(60, "a hit"), o(120, "a hit", "refreshed")], "a hit", 100)).toEqual({ cls: "earlier", after: -40, event: "a hit" });
+    expect(simOpener([o(401, "a hit")], "a hit", 100)).toEqual({ cls: "none" });
+  });
+
+  it("sums them per operator over the fights, with whose events the missing openers were", () => {
+    const p = (start: number | null, sim: NonNullable<UnaidedPress["simOpener"]>) => press("combo_skill", "combo", 100, start, { gate: "window", openerClass: "check-event", opener: "a hit", openerBy: ARCANE, simOpener: sim });
+    const lines = simOpenerLines(data, [run("aaaa", [p(null, { cls: "none" }), p(190, { cls: "late", after: 90 }), press("combo_skill", "combo", 300, null, { gate: "window", openerClass: "check-event" })])], { list: true });
+    expect(lines[0]).toMatch(/1 fights against one target.*; 1 not read \(runs kept before round 84\):$/);
+    expect(lines[1]).toBe("  Arcane             2 (1 dropped): the same event later 1 (3.00 s, 3.00–3.00); none 1 (the check's openers: Arcane 1)");
+    expect(lines).toHaveLength(4);
+  });
+
+  it("is set on a fight's shut windows the check opened by an event, and only there (3f78)", () => {
+    const r = unaidedRun(data, "3f78", { ...devFixture("3f78") });
+    for (const x of r.presses) expect(x.simOpener !== undefined).toBe(x.gate === "window" && x.openerClass === "check-event");
+    expect(r.presses.some((x) => x.simOpener)).toBe(true);
   });
 });
 

@@ -38,6 +38,12 @@ export interface TeammateStep {
 /** One side's steps of an operator's own attacks in a fight, and their runs. */
 export interface TeammateSide {
   readonly steps: number;
+  /**
+   * Its steps with a hit: all a log can show, so what the model's count is held against (round 84, the
+   * round-74-a-teammates report point 4: 287 of the model's 8121 steps landed nothing, cut by the operator's own press,
+   * and hid a −3.2% behind +0.4%). Absent in rows written before.
+   */
+  readonly landedSteps?: number;
   readonly hits: number;
   readonly damage: number;
   /** Runs of steps (TEAMMATE_RUN_GAP_MS apart). */
@@ -114,7 +120,7 @@ export function teammateSide(list: readonly TeammateStep[]): TeammateSide {
     bySkill[s.skill] = (bySkill[s.skill] ?? 0) + 1;
   }
   if (runs && full) fullRuns++;
-  return { steps: sorted.length, hits: sorted.reduce((a, s) => a + s.hits, 0), damage: sorted.reduce((a, s) => a + s.damage, 0), runs, fullRuns, bySkill, list: sorted };
+  return { steps: sorted.length, landedSteps: sorted.filter((s) => s.hits > 0).length, hits: sorted.reduce((a, s) => a + s.hits, 0), damage: sorted.reduce((a, s) => a + s.damage, 0), runs, fullRuns, bySkill, list: sorted };
 }
 
 /** A press applied ungated at the state's frame: energy and SP filled to its costs first where short. */
@@ -181,11 +187,11 @@ export function teammateSteps(data: GameData, short: string, fx: LogFixture, opt
 /**
  * A fight's teammate steps as the unaided run's per-operator counts (UnaidedRun.forcedTeammates; round 68, the
  * round-67-teammates report point 2): per operator its steps and their damage in its free stretches, the model's as
- * `simulated`, the log's as `logged`, so `zmdlogs unaided` prints the count beside its own teammate line, a teammate gap
+ * `simulated` (its steps with a hit as `landed`), the log's as `logged`, so `zmdlogs unaided` prints the count beside its own teammate line, a teammate gap
  * told from a control or stop gap of the simulation's.
  */
 export function forcedTeammateCounts(run: Pick<TeammateStepsRun, "rows">): Record<string, UnaidedTeammates> {
-  return Object.fromEntries(run.rows.map((r) => [r.operator, { simulated: { casts: r.model.steps, damage: r.model.damage }, logged: { casts: r.log.steps, damage: r.log.damage } }]));
+  return Object.fromEntries(run.rows.map((r) => [r.operator, { simulated: { casts: r.model.steps, landed: r.model.landedSteps ?? r.model.steps, damage: r.model.damage }, logged: { casts: r.log.steps, damage: r.log.damage } }]));
 }
 
 /**
@@ -311,8 +317,9 @@ export interface TeammateTally {
   readonly rows: number;
   readonly stretches: number;
   readonly freeFrames: number;
-  readonly log: { readonly steps: number; readonly hits: number; readonly damage: number };
-  readonly model: { readonly steps: number; readonly hits: number; readonly damage: number };
+  /** `landed`: the steps with a hit (TeammateSide.landedSteps). */
+  readonly log: { readonly steps: number; readonly landed: number; readonly hits: number; readonly damage: number };
+  readonly model: { readonly steps: number; readonly landed: number; readonly hits: number; readonly damage: number };
 }
 
 /**
@@ -320,7 +327,7 @@ export interface TeammateTally {
  * stretch out): the free time, each side's steps that start in it, their hits and damage.
  */
 export function tallyTeammates(runs: readonly TeammateStepsRun[], keyOf: (row: TeammateRow, w: FreeStretch, run: TeammateStepsRun) => string | null): Map<string, TeammateTally> {
-  type Acc = { rows: Set<string>; stretches: number; freeFrames: number; log: { steps: number; hits: number; damage: number }; model: { steps: number; hits: number; damage: number } };
+  type Acc = { rows: Set<string>; stretches: number; freeFrames: number; log: { steps: number; landed: number; hits: number; damage: number }; model: { steps: number; landed: number; hits: number; damage: number } };
   const by = new Map<string, Acc>();
   for (const run of runs) {
     for (const row of run.rows) {
@@ -328,7 +335,7 @@ export function tallyTeammates(runs: readonly TeammateStepsRun[], keyOf: (row: T
         const k = keyOf(row, w, run);
         if (k === null) continue;
         let a = by.get(k);
-        if (!a) by.set(k, (a = { rows: new Set(), stretches: 0, freeFrames: 0, log: { steps: 0, hits: 0, damage: 0 }, model: { steps: 0, hits: 0, damage: 0 } }));
+        if (!a) by.set(k, (a = { rows: new Set(), stretches: 0, freeFrames: 0, log: { steps: 0, landed: 0, hits: 0, damage: 0 }, model: { steps: 0, landed: 0, hits: 0, damage: 0 } }));
         a.rows.add(`${run.log}|${row.operator}`);
         a.stretches++;
         a.freeFrames += w.to - w.from;
@@ -336,6 +343,7 @@ export function tallyTeammates(runs: readonly TeammateStepsRun[], keyOf: (row: T
           for (const s of row[side].list) {
             if (s.frame < w.from || s.frame >= w.to) continue;
             a[side].steps++;
+            if (s.hits > 0) a[side].landed++;
             a[side].hits += s.hits;
             a[side].damage += s.damage;
           }

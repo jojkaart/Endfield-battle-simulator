@@ -5,6 +5,8 @@
 //   (BuffReplay.stateAt the frame before its logged one) and in the simulation (unaidedRun `atPress`: its state at
 //   the press's start), DIFF where they part (round 69's Melting Flame and Kay's Naives each took a scratch script and
 //   a record in unaided.ts; scripts/probes/kits/unaided-stack.ts, a thin caller since round 71, reads these rows).
+// - unaidedStaggerRows (`--stagger`; round 84, the round-74-b-stagger report point 1): the simulation's Stagger bar at
+//   each press beside the log's last listed one, and both sides' spans of Staggered landings.
 // - unaidedHitStateRows (`--stack|--kit-buff … --at-hits <regex>`; round 71, the round-70-unaided-views report point
 //   6): the same value the frame before each landing whose `skillId:hitId` matches, on both sides (what a consuming
 //   hit read), and unaidedElementRows (`--element <element>`): both sides' status events of one element in time order;
@@ -15,12 +17,12 @@
 //   condition, TriggerRefusal) or "no event", counted per class over the fixtures (round 69 classed Laevatain's
 //   final_strike_absorb by hand).
 
-import { advance, FPS, remainingOf, type GameData, type TimelineContext, type TimelineState, type TriggerRefusal, type WatchedFiring } from "@efsim/engine";
+import { advance, createContext, FPS, isStaggered, landedTotal, maxPoise, remainingOf, type GameData, type LandedHit, type TimelineContext, type TimelineState, type TriggerRefusal, type WatchedFiring } from "@efsim/engine";
 import type { LogFixture } from "./zmdlogs.ts";
 import type { LogBuffReplay } from "./logcheck.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import { fixtureData } from "./fixturedata.ts";
-import { unaidedRun, type UnaidedHolds, type UnaidedPress } from "./unaided.ts";
+import { unaidedRun, unaidedScenario, type UnaidedHolds, type UnaidedPress } from "./unaided.ts";
 
 /** What a state row reads: a kit stack (`owner:stack`) or a kit buff (`owner:id`, a KitBuffKey). */
 export type UnaidedStateQuestion = { readonly stack: string } | { readonly kitBuff: string };
@@ -103,6 +105,114 @@ export function unaidedStateLines(data: GameData, rows: readonly UnaidedStateRow
   }
   const all = rows.filter((r) => "sim" in r);
   if (new Set(rows.map((r) => r.log)).size > 1) out.push(`${all.length} presses compared over the fights, ${all.filter((r) => r.diff).length} differ`);
+  return out;
+}
+
+/** One press's Stagger on both sides (unaidedStaggerRows). */
+export interface UnaidedStaggerRow {
+  readonly log: string;
+  readonly press: UnaidedPress;
+  /** The enemy's whole Stagger bar. */
+  readonly full: number;
+  /** The log's last listed bar at or before the press's logged ms and its ms (LogHit.poise); absent before the first. */
+  readonly logged?: { readonly bar: number; readonly t: number };
+  /** Whether the enemy is Staggered in the log check's replay at the logged frame (held to the log's listing). */
+  readonly staggered: boolean;
+  /** The simulation's at the press's start: the bar left (0 Staggered), Staggered, inside a boss's break phase (EnemyData.breakPhases); absent: dropped. */
+  readonly sim?: { readonly bar: number; readonly staggered: boolean; readonly phase?: true };
+  /** The simulation's bar less the log's (positive: the simulation has dealt less); a logged bar of 0 past the check's Stagger is a full one. */
+  readonly behind?: number;
+  readonly diff: boolean;
+}
+
+/** One fight's Staggered landings on one side (UnaidedStaggerFight): the spans they make and their damage's share of the side's. */
+export interface StaggeredSide {
+  /** First and last Staggered landing (frames) of each span (a landing on an unstaggered enemy between ends one). */
+  readonly spans: readonly (readonly [number, number])[];
+  readonly share: number;
+}
+
+/** One fight's Stagger on both sides (unaidedStaggerRows): its presses' bars and each side's Staggered landings. */
+export interface UnaidedStaggerFight {
+  readonly log: string;
+  readonly rows: readonly UnaidedStaggerRow[];
+  readonly check: StaggeredSide;
+  readonly sim: StaggeredSide;
+}
+
+/** A bar this share of the whole apart counts as different (UnaidedStaggerRow.diff). */
+const STAGGER_DIFF = 0.05;
+
+/** The spans of Staggered landings among a side's, in frame order, and their damage's share. */
+export function staggeredSide(landings: readonly { readonly frame: number; readonly staggered: boolean; readonly damage: number }[]): StaggeredSide {
+  const spans: [number, number][] = [];
+  let open = false;
+  for (const l of [...landings].sort((a, b) => a.frame - b.frame)) {
+    if (l.staggered && open) (spans.at(-1) as [number, number])[1] = l.frame;
+    else if (l.staggered) spans.push([l.frame, l.frame]);
+    open = l.staggered;
+  }
+  const total = landings.reduce((a, l) => a + l.damage, 0);
+  return { spans, share: total > 0 ? landings.reduce((a, l) => a + (l.staggered ? l.damage : 0), 0) / total : 0 };
+}
+
+/**
+ * One fight's Stagger bar press by press (`zmdlogs unaided … --stagger`; round 84, the round-74-b-stagger report point
+ * 1: round 74 found where the simulation's bar falls behind the log's with three scratch scripts): per press the log's
+ * last listed bar and whether the check's replay has the enemy Staggered, against the simulation's bar at the press's
+ * start; and each side's spans of Staggered landings. Null for an enemy without a Stagger bar.
+ */
+export function unaidedStaggerRows(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly topUp?: boolean; readonly holds?: UnaidedHolds; readonly operators?: readonly string[] } = {}): UnaidedStaggerFight | null {
+  data = fixtureData(data, fx);
+  const full = maxPoise(createContext(data, unaidedScenario(data, fx, undefined, opts.assume)));
+  if (!Number.isFinite(full) || full <= 0) return null;
+  const replay = opts.replay ?? logBuffReplay(data, fx, opts.assume ? { assume: opts.assume } : {});
+  const sim = new Map<number, NonNullable<UnaidedStaggerRow["sim"]>>();
+  const run = unaidedRun(data, short, fx, {
+    ...(opts.assume ? { assume: opts.assume } : {}), replay, landings: true, keepInputs: true, ...(opts.topUp !== undefined ? { topUp: opts.topUp } : {}), ...(opts.holds ? { holds: opts.holds } : {}),
+    atPress: (st, i) => {
+      const staggered = isStaggered(st, st.frame);
+      const phase = st.breakPhase?.at(-1);
+      // A Stagger over by then (`until` past) has its bar full again (resources.ts reads it so).
+      sim.set(i, { bar: staggered ? 0 : st.stagger.until !== null ? full : st.stagger.poise, staggered, ...(phase && phase.until === undefined ? { phase: true as const } : {}) });
+    },
+  });
+  const listed = fx.hits.flatMap((h) => (h.poise ? [{ t: h.t, bar: h.poise.bar }] : [])).sort((a, b) => a.t - b.t || b.bar - a.bar);
+  const rows: UnaidedStaggerRow[] = [];
+  run.presses.forEach((p, i) => {
+    if (opts.operators?.length && !opts.operators.includes(p.operator)) return;
+    const logged = listed.findLast((x) => x.t <= (p.logged / FPS) * 1000);
+    const st = replay.replay.stateAt(p.logged);
+    const staggered = st ? isStaggered(st, p.logged) : false;
+    const s = sim.get(i);
+    const behind = s ? s.bar - (staggered ? 0 : logged && logged.bar > 0 ? logged.bar : full) : undefined;
+    rows.push({ log: short, press: p, full, ...(logged ? { logged } : {}), staggered, ...(s ? { sim: s } : {}), ...(behind !== undefined ? { behind } : {}), diff: s !== undefined && (s.staggered !== staggered || Math.abs(behind as number) >= STAGGER_DIFF * full) });
+  });
+  const side = (hs: readonly LandedHit[]) => staggeredSide(hs.flatMap((h) => (h.inputs ? [{ frame: h.frame, staggered: h.inputs.options.staggered === true, damage: landedTotal([h]) }] : [])));
+  return { log: short, rows, check: side(replay.replay.hits.filter((h) => h.frame <= run.durationFrames)), sim: side(run.landings ?? []) };
+}
+
+/** `--stagger`'s lines: per fight both sides' Staggered spans and shares, then each press (`diff`: those that part). */
+export function unaidedStaggerLines(data: GameData, fights: readonly UnaidedStaggerFight[], opts: { readonly diff?: boolean } = {}): string[] {
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const out: string[] = [];
+  const spans = (s: StaggeredSide) => `${s.spans.length}${s.spans.length ? ` (${s.spans.map(([a, b]) => `${sec(a)}–${sec(b)}`).join(", ")} s)` : ""}, ${(100 * s.share).toFixed(1)}% of its damage`;
+  for (const f of fights) {
+    const started = f.rows.filter((r) => r.sim);
+    out.push(`${f.log}: bar ${f.rows[0]?.full ?? "?"}; spans of Staggered landings: the check's ${spans(f.check)}; the simulation's ${spans(f.sim)}; ${started.length} presses started, ${started.filter((r) => r.diff).length} differ (Staggered on one side, or the bar by ${100 * STAGGER_DIFF}% of it)`);
+    for (const r of f.rows) {
+      if (opts.diff && !r.diff) continue;
+      const p = r.press;
+      const logged = `${r.logged ? `${r.logged.bar.toFixed(0)} at ${(r.logged.t / 1000).toFixed(2)} s` : "none listed yet"}${r.staggered ? " Staggered" : ""}`;
+      const s = r.sim ? `${r.sim.bar.toFixed(0)}${r.sim.staggered ? " Staggered" : ""}${r.sim.phase ? " in its break phase" : ""}` : "-";
+      out.push(`  ${sec(p.logged).padStart(7)} → ${p.start === null ? "dropped" : sec(p.start).padStart(7)}  ${name(p.operator)} ${shortSkill(p.skillId)}  log ${logged}  sim ${s}${r.behind ? `  ${r.behind > 0 ? "+" : "−"}${Math.abs(r.behind).toFixed(0)}` : ""}${r.diff ? "  DIFF" : ""}`);
+    }
+  }
+  if (fights.length > 1) {
+    const mean = (g: (f: UnaidedStaggerFight) => number) => fights.reduce((a, f) => a + g(f), 0) / fights.length;
+    out.push(`${fights.length} fights with a Stagger bar: spans of Staggered landings, the check's ${fights.reduce((a, f) => a + f.check.spans.length, 0)}, the simulation's ${fights.reduce((a, f) => a + f.sim.spans.length, 0)}; their mean share of a side's damage ${(100 * mean((f) => f.check.share)).toFixed(1)}% against ${(100 * mean((f) => f.sim.share)).toFixed(1)}%; fights the check Staggers and the simulation never: ${fights.filter((f) => f.check.spans.length && !f.sim.spans.length).map((f) => f.log).join(" ") || "none"}`);
+  }
+  if (!fights.length) out.push("no fight against an enemy with a Stagger bar");
   return out;
 }
 

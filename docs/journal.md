@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 415 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 416 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -45,6 +45,53 @@ when the icon comes back. A player holding the key does too; one who watches for
 **Dead ends.** A weakening written by operator name changes nothing in a resolved list (ids): six trial weak lists
 came back unchanged after an hour in the queue. CPU ratios of `rule-runs --base` moved ±20% between runs under this
 round's load, the second side as often slower as faster: the digests are exact, the CPU needs a quiet machine.
+
+## 2026-12-21: Round 84 D: the unaided simulation's questions from kept runs
+
+**Goal.** Friction round 84, agent D: nine points of the round-74 reports
+(a-teammates 1, 2, 4; b-stagger 1, 3; c-typhoeus-signs 2, 3; d-si-rossi 1,
+2), tools for the next accuracy round's question: why the unaided
+simulation of the logs comes out about 25% low.
+
+**Done** (one commit a point; options of `efsim zmdlogs unaided` but for
+the last two):
+- `--by-hit`: the gap split exactly in count, value and the check's own
+  error, per operator and per skill and hit. Every UnaidedRun carries its
+  hits (UnaidedRun.byHit, unaidedbyhit.ts: a frame and a value a landing),
+  so kept runs answer in seconds. scripts/probes/unaided/skill-counts.ts
+  is gone.
+- A queue-held press says what the check has of the same icon at the same
+  press (UnaidedPress.ahead, gatesview.ts checkIcon).
+- `--stagger`: the Stagger bar per press against the log's, and each
+  side's spans of Staggered landings (a replay a fight).
+- After `--against…`: the landings only one run has, those pushed past
+  the fight's end marked.
+- `--windows <op>|all --summary`: a shut window's opener late, another
+  first, an earlier one or none (UnaidedPress.simOpener), from kept runs;
+  scripts/probes/unaided/late-openers.ts is gone.
+- `--chain-pairs --offsets`: presses by their frames from the window's
+  first, per operator and step.
+- step-value.ts `--pace --runs --consistency --by-length --operator`, and
+  modifier-census.ts `--from --operator`, from rows files; the teammate
+  tables hold the model's steps with a hit against the log's
+  (landedSteps).
+
+**Decisions.** What a question reads is computed in the run and kept, not
+joined later: the check's icon class and the simulation's openers cost
+nothing where the replay is at hand. Every unaided run now records its
+window events. The kept run grew to a median 32 KB a fight (largest 78,
+budget 100). No format bump: a run kept before says it carries no hits.
+
+**Seen on the way** (docs/open-problems.md, the unaided section, "The gap
+split"): −26.8% = count −13.9%, value −10.9%, the check's own −2.1%;
+Rossi's combo sequence 2 lands late in 39 of 43 casts (7 of 53 in the
+check), Tangtang's riot_spout2 172 → 36. The census keys a Hard 11 fight's
+×0.1 as "stage factor" on the check's side and "break phase …" on the
+simulation's, two large keys that cancel (c6d8 −0.91 M and +0.16 M):
+not fixed, no point asked it.
+
+**Checks.** measure --base bc557a4d --unaided: no log's verdicts moved, no
+unaided total moved (97 fights, −25.6%).
 
 ## 2026-12-21: Round 84 B: speed measurements that say their noise, and the lock's copies
 
@@ -377,45 +424,3 @@ in about a third of runs at seeds 1001+, the current list included (11 of 32). T
 spending Prep Ingredients and Avywenna's battle skill pulling back her Thunderlance EX, both by design. The
 simulated enemy attacks no one, so the combos of Ember, Snowshine, Catcher and Purrchena never light. Every list's
 robustness line has the bot (no delay) 25–35% below the 0.3 s player (not followed).
-
-## 2026-12-21: Round 79: state sharing measured, not redesigned
-
-**Goal.** The owner's speed redesign: keep TimelineState persistent but stop
-paying a full copy per change (transient steps, grouped sub-records or
-persistent maps), chosen by measurement. Round 78's three agents had named
-the state's per-step spreads (34–36 keys, triggerState's per firing) and GC
-as the wall left. Base 17c275af.
-
-**Done.** A census first, as the brief asked: scripts/probes/speed/spreads.ts
-(a loader hook counts every object spread of packages/engine/src and
-packages/logs/src per site; `--maps` the state's hidden classes; `--double
-<min keys> --repeat k` makes each such spread k more times and reads the CPU
-it adds). The 4-seed Si rules run: 1.47 M spreads, 302 k of a TimelineState,
-341 k of 26 keys or more; c77c's `zmdlogs totals`: 0.79 M, 121 k, 134 k. A
-spread of a 34-key object takes 0.2–0.7 µs in a microbenchmark, several
-times a 10-key one, so the state's spreads are the dear kind, but there are
-few of them: under the lock, every spread of 26 keys or more costs 2.1% of
-the rules run's CPU and 1.3% of c77c's, every spread at all at most 3.4% and
-1.9%. The state's hidden classes: 9 in the rules run, one 93% of its spreads
-(12 in c77c, 93%): its readers are near monomorphic already. The tables and
-the designs' bound are docs/design/timeline.md "State sharing (round 79)".
-
-**Decision.** No design kept: each can win at most what the copies cost, for a
-change through 142 spread sites and the logs' readers. The cheapest stand-in,
-an eager literal of every field at the five hottest state sites, benched
-within the noise (the 32-seed Si rules run CPU 58.73 → 58.07 s; c77c 18.14 →
-17.78 s over six pairs, one earlier bench's ×0.90 noise):
-docs/tried/2026-12-21-state-copy-literal.diff. No engine code changed, so
-identity, rule-runs and measure have nothing to prove; the probe, the docs
-and the tried diff are the commit.
-
-**What's left.** Both profiles are flat (no function above 6% self; GC 6.8%
-of the rules run and 7.2% of c77c with the 64 MB young generation): about
-50 µs of CPU per landing (landHit 37% of the rules run inclusive, its
-triggers and actions a third of that), earliestStart 20%, checkRuleRun 29%,
-start-up 16%. The levers are work not done, not cheaper copies.
-
-**Dead end.** Microbenchmarks of V8's object clone by size were unstable
-(the same size 0.03–0.5 µs by what the site had seen before; one run showed
-an edge between 25 and 26 keys, the next didn't): the in-place doubling is
-the number to read, not a microbenchmark.
