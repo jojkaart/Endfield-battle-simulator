@@ -204,9 +204,10 @@ export function attrTotal(ctx: TimelineContext, panel: StatPanel, attr: AttrType
 export function kitSkill(ctx: TimelineContext, operator: string, skillId: string): KitSkill {
   const kit = ctx.kits.get(operator);
   if (!kit) throw new EngineError(`no kit for ${operator}`);
-  const s = kit.skills.find((x) => x.skillId === skillId);
-  if (!s) throw new EngineError(`${operator}'s kit has no skill ${skillId}`);
-  return s;
+  // A loop, not find with an arrow over skillId: that closure makes V8 allocate this function's context at every call
+  // (round 83: 9 calls a landing).
+  for (const s of kit.skills) if (s.skillId === skillId) return s;
+  throw new EngineError(`${operator}'s kit has no skill ${skillId}`);
 }
 
 export function skillGroup(ctx: TimelineContext, operator: string, skillId: string): SkillType {
