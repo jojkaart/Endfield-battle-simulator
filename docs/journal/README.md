@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-21: Round 78 C: the per-landing core's caches and the young generation](2026-12-21-04-round-78-c-the-per-landing-core-s-caches-and-the-young.md)
 - [2026-12-21: Round 78 B: the rule run path's speed](2026-12-21-03-round-78-b-the-rule-run-path-s-speed.md)
 - [2026-12-21: Round 78 A: the log replay path faster](2026-12-21-02-round-78-a-the-log-replay-path-faster.md)
 - [2026-12-21: Round 77: Rossi's Wolven Ambrage judged at frame 35; Crush against her battle skill](2026-12-21-01-round-77-rossi-s-wolven-ambrage-judged-at-frame-35-crush.md)

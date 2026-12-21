@@ -4,6 +4,7 @@
 
 import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
+import { WORKER_RESOURCE_LIMITS } from "@efsim/data";
 import { checkRuleRun, diagnoseRules, guideRules, playRules, type ContributionReport, type DamageMoments, type RuleRunChecks, type GameData, type GearData, type GuideRun, type PolicyDiagnosis, type PolicyOptions, type PolicyRun, type RuleList, type TimelineScenario } from "@efsim/engine";
 
 export interface RulesJob {
@@ -134,7 +135,8 @@ export interface RulesPool {
 /** A pool of `workers` threads (1: every run here, no threads). One batch at a time. */
 export function openRulesPool(data: GameData, workers = defaultWorkers()): RulesPool {
   if (workers <= 1) return { workers: 1, run: (jobs, progress) => runRulesJobs(data, jobs, 1, progress), close: () => Promise.resolve() };
-  const threads = Array.from({ length: workers }, () => new Worker(new URL("./rulesworker.ts", import.meta.url), { workerData: { kitFiles } }));
+  // Each with its young generation (@efsim/data heap.ts: GC was a twelfth of a rule run at the default).
+  const threads = Array.from({ length: workers }, () => new Worker(new URL("./rulesworker.ts", import.meta.url), { workerData: { kitFiles }, resourceLimits: WORKER_RESOURCE_LIMITS }));
   // Idle threads don't keep the process alive (a command ends without closing its pool); a batch holds them.
   for (const w of threads) w.unref();
   let busy = false;

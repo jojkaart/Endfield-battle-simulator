@@ -1,5 +1,6 @@
 import { configDefaults, defineConfig } from "vitest/config";
 import { efsimAlias } from "./vitest.shared.ts";
+import { YOUNG_GENERATION_FLAG } from "./packages/data/src/heap.ts";
 
 export default defineConfig({
   resolve: { alias: efsimAlias },
@@ -12,6 +13,8 @@ export default defineConfig({
     // and the setup file freezes it so no test can change what later files see.
     isolate: false,
     setupFiles: ["tests/setup-shared-data.ts"],
+    // The forks' young generation (packages/data/src/heap.ts: four replay-heavy files' CPU ×0.76).
+    execArgv: [YOUNG_GENERATION_FLAG],
     testTimeout: 60_000,
   },
 });

@@ -10,7 +10,7 @@ import { fixtureTiming, formatTimingReport } from "./bufftiming.ts";
 import { exportHits, exportHitsParallel, filterRecords, formatRecord, keptKitWindows, layerCastLines, layerLines, layerRows, layerSourceLines, layerTraceWords, recordChanges, targetDisagreements, withKitLayers, zoneDifference, type HitRecord, type KitWindowsRecord } from "./hitexport.ts";
 import type { BuffReplay } from "./buffreplay.ts";
 import { checkLog, engineHits, engineReport, findScales, formatLogCheck, formatSimulatedLog, impliedScales, logBuffReplay, offsetExplanations, simulateLog } from "./logcheck.ts";
-import { allVersionsCacheKey, mainCheckoutOf, operatorId, REPO_ROOT } from "@efsim/data";
+import { allVersionsCacheKey, mainCheckoutOf, operatorId, REPO_ROOT, WORKER_RESOURCE_LIMITS } from "@efsim/data";
 import { fixtureData } from "./fixturedata.ts";
 import { isMultiTarget, listLogs, LOG_DIRS, logFixtureFiles, readLogFixture, readLogSplit, resolveFixture, resolveFixtures, shortId } from "./logs.ts";
 import { castsView, differencesReport, groupsReport, replayView, staggerRuns, staggerSummary, staggerView, totalsAllView, totalsKindsView, type CastsFilter, type ReplayViewFilter, type TotalsGroup } from "./views.ts";
@@ -696,7 +696,7 @@ async function sharesParallel(files: readonly string[], workers: number, got: (f
   const queue = [...files];
   const one = () =>
     new Promise<void>((done, reject) => {
-      const w = new Worker(new URL("./hitsworker.ts", import.meta.url));
+      const w = new Worker(new URL("./hitsworker.ts", import.meta.url), { resourceLimits: WORKER_RESOURCE_LIMITS });
       const next = () => {
         const file = queue.shift();
         if (file === undefined) {

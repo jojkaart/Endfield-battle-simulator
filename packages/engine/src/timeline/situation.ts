@@ -114,11 +114,63 @@ export function scenarioFactorModifiers(ctx: TimelineContext, frame: number): Mo
  * reads the same fields lazily through decideAt.
  */
 export function situationAt(ctx: TimelineContext, operator: string, st: TimelineState, frame: number, consumed?: number): Situation {
+  const p = buffPartsOf(ctx, st.buffs, operator, frame);
+  const staggered = isStaggered(st, frame);
+  return {
+    team: ctx.scenario.team,
+    enemy: expireStatus(st.enemy, frame),
+    stacks: st.stacks[operator] ?? {},
+    buffActive: p.buffActive,
+    buffLayers: p.buffLayers,
+    controlled: st.controlled,
+    staggered,
+    enemyHp: enemyHpAt(ctx.scenario, frame),
+    enemyModifiers: p.enemyModifiers,
+    attrBonus: p.attrBonus,
+    enemyGameBuffs: p.enemyGameBuffs,
+    operatorModifiers: p.operatorModifiers,
+    operatorBuffs: p.operatorBuffs,
+    currentAction: currentActionOf(ctx, st, operator, frame),
+    ...enemyStanding(ctx, staggered),
+    ...(consumed !== undefined ? { consumed } : {}),
+  };
+}
+
+/** The parts of an operator's situation at a frame that read only the buffs (situationAt; buffPartsOf). */
+interface BuffParts {
+  readonly ctx: TimelineContext;
+  readonly buffs: readonly ActiveBuff[];
+  readonly operator: string;
+  readonly frame: number;
+  readonly enemyModifiers: readonly Modifier[];
+  readonly enemyGameBuffs: ReadonlySet<string>;
+  readonly operatorModifiers: readonly Modifier[];
+  readonly operatorBuffs: readonly ActiveBuff[];
+  readonly buffActive: (id: string) => boolean;
+  readonly buffLayers: (id: string) => number;
+  readonly attrBonus: (attr: AttrType) => number;
+}
+
+/**
+ * The last BUFF_PARTS_KEPT BuffParts worked out, by context, buffs list (TimelineState.buffs: a list is never changed
+ * in place, a change is a new list), operator and frame. A state's later step (its stacks, enemy, SP) keeps its buffs
+ * list, so the situations a landing and its triggers work out at one frame read their buffs once (round 78: half of a
+ * log replay's situations were at a frame and buffs list asked before). What goes stale: nothing; a new list or frame
+ * is a new entry. A ring of plain entries, not a WeakMap by list: a WeakMap's insert for every new list cost a third
+ * of what it saved.
+ */
+const BUFF_PARTS_KEPT = 8;
+const buffPartsKept: BuffParts[] = [];
+let buffPartsNext = 0;
+
+/** The buff lists of an operator's situation at a frame, in one pass over the buffs (round 57: four filters before; the same lists, in the same order). */
+function buffPartsOf(ctx: TimelineContext, buffs: readonly ActiveBuff[], operator: string, frame: number): BuffParts {
+  for (const kept of buffPartsKept) if (kept.buffs === buffs && kept.frame === frame && kept.operator === operator && kept.ctx === ctx) return kept;
   const enemyModifiers: Modifier[] = [];
   const enemyGameBuffs = new Set<string>();
   const operatorModifiers: Modifier[] = [];
   const operatorBuffs: ActiveBuff[] = [];
-  for (const b of st.buffs) {
+  for (const b of buffs) {
     if (!activeAt(b, frame)) continue;
     if (b.target === "enemy") {
       for (const m of b.modifiers) enemyModifiers.push(m);
@@ -128,37 +180,33 @@ export function situationAt(ctx: TimelineContext, operator: string, st: Timeline
       operatorBuffs.push(b);
     }
   }
-  const staggered = isStaggered(st, frame);
-  return {
-    team: ctx.scenario.team,
-    enemy: expireStatus(st.enemy, frame),
-    stacks: st.stacks[operator] ?? {},
-    buffActive: (id) => ownBuffActive(st, operator, frame, id),
-    buffLayers: (id) => ownBuffLayers(st, operator, frame, id),
-    controlled: st.controlled,
-    staggered,
-    enemyHp: enemyHpAt(ctx.scenario, frame),
+  const parts: BuffParts = {
+    ctx,
+    buffs,
+    operator,
+    frame,
     enemyModifiers,
-    attrBonus: (attr) => buffAttr(st.buffs, operator, frame, attr, panelAt(ctx, operator, frame).attrs[attr]),
     enemyGameBuffs,
     operatorModifiers,
     operatorBuffs,
-    currentAction: currentActionOf(ctx, st, operator, frame),
-    ...enemyStanding(ctx, staggered),
-    ...(consumed !== undefined ? { consumed } : {}),
+    buffActive: (id) => ownBuffActive(buffs, operator, frame, id),
+    buffLayers: (id) => ownBuffLayers(buffs, operator, frame, id),
+    attrBonus: (attr) => buffAttr(buffs, operator, frame, attr, panelAt(ctx, operator, frame).attrs[attr]),
   };
+  buffPartsKept[buffPartsNext] = parts;
+  buffPartsNext = (buffPartsNext + 1) % BUFF_PARTS_KEPT;
+  return parts;
 }
 
-
 /** The `buffActive` predicate: one of the operator's own kit buffs (not one a cast holds) is active. */
-function ownBuffActive(st: TimelineState, operator: string, frame: number, id: string): boolean {
-  return st.buffs.some((b) => b.id === id && b.owner === operator && b.cast === undefined && activeAt(b, frame));
+function ownBuffActive(buffs: readonly ActiveBuff[], operator: string, frame: number, id: string): boolean {
+  return buffs.some((b) => b.id === id && b.owner === operator && b.cast === undefined && activeAt(b, frame));
 }
 
 /** The `buffLayers` predicate: the active layers of one of the operator's own kit buffs. */
-function ownBuffLayers(st: TimelineState, operator: string, frame: number, id: string): number {
+function ownBuffLayers(buffs: readonly ActiveBuff[], operator: string, frame: number, id: string): number {
   let n = 0;
-  for (const b of st.buffs) if (b.id === id && b.owner === operator && b.cast === undefined && activeAt(b, frame)) n++;
+  for (const b of buffs) if (b.id === id && b.owner === operator && b.cast === undefined && activeAt(b, frame)) n++;
   return n;
 }
 
@@ -240,11 +288,11 @@ class LazyContext implements EvalContext {
   }
 
   buffActive(id: string): boolean {
-    return ownBuffActive(this.st, this.operator, this.frame, id);
+    return ownBuffActive(this.st.buffs, this.operator, this.frame, id);
   }
 
   buffLayers(id: string): number {
-    return ownBuffLayers(this.st, this.operator, this.frame, id);
+    return ownBuffLayers(this.st.buffs, this.operator, this.frame, id);
   }
 
   get staggered(): boolean {

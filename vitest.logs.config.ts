@@ -1,5 +1,6 @@
 import { defineConfig } from "vitest/config";
 import { efsimAlias } from "./vitest.shared.ts";
+import { YOUNG_GENERATION_FLAG } from "./packages/data/src/heap.ts";
 
 // `npm run test:logs`: the log checks too slow for the default `npm test` (several minutes): every pending
 // fixture's verdict snapshot, and the negative control on the verified fixtures; the rotation search's
@@ -18,6 +19,8 @@ export default defineConfig({
     // a log's replay for the next test that makes the same one (log-cases' checks of one fixture after another).
     isolate: false,
     setupFiles: ["tests/setup-shared-data.ts"],
+    // The forks' young generation (packages/data/src/heap.ts).
+    execArgv: [YOUNG_GENERATION_FLAG],
     testTimeout: 1_800_000,
     hookTimeout: 1_800_000,
   },

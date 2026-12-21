@@ -4,7 +4,7 @@
 
 import { Attr, attrName, type AttrType, type Element, type SkillType } from "./attributes.ts";
 import type { Build } from "./build.ts";
-import { applies, attrModifier, UNMODELLED_DAMAGE_ATTRS, zoneProduct, zoneSum, type HitContext, type HitDecoration, type HitKind, type Modifier, type Zone } from "./effects.ts";
+import { applies, attrModifier, UNMODELLED_DAMAGE_ATTRS, zoneSum, type HitContext, type HitDecoration, type HitKind, type Modifier, type Zone } from "./effects.ts";
 import { EngineError, HitRuledOut } from "./errors.ts";
 import type { GameData, KitHit, KitSkill } from "./model.ts";
 import { artsIntensityDamage, levelCoefficientAttr, reactionBase, type ReactionKind } from "./reactions.ts";
@@ -301,6 +301,47 @@ function buffedAttributeBonus(data: GameData, panel: StatPanel, mods: readonly M
   return atkAttributeBonus(data, panel, panel.atk.floorAttributes, (attr) => points.get(attr) ?? 0).attributeBonus;
 }
 
+/** A hit's zone totals (computeDamage): each zone's sum from 0, the multiplicative zone's product of (1 + v) from 1; `attribute` whether any modifier is of that zone. */
+interface ZoneTotals {
+  atk: number;
+  damageBonus: number;
+  amp: number;
+  susceptibility: number;
+  damageTaken: number;
+  multiplicative: number;
+  ignoreResistance: number;
+  critRate: number;
+  critDamage: number;
+  attribute: boolean;
+}
+
+/** zoneSum / zoneProduct of every zone computeDamage reads, in one pass (the modifiers already reach the hit). */
+function zoneTotals(mods: readonly Modifier[]): ZoneTotals {
+  const t: ZoneTotals = { atk: 0, damageBonus: 0, amp: 0, susceptibility: 0, damageTaken: 0, multiplicative: 1, ignoreResistance: 0, critRate: 0, critDamage: 0, attribute: false };
+  for (const m of mods) {
+    switch (m.zone) {
+      case "multiplicative":
+        t.multiplicative *= 1 + m.value;
+        break;
+      case "attribute":
+        t.attribute = true;
+        break;
+      case "artsIntensity":
+        break;
+      default:
+        t[m.zone] += m.value;
+    }
+  }
+  return t;
+}
+
+/** The product of a hit's zones in Zones' key order (Object.values' order: the same rounding), with or without the crit zone. */
+function zonesProduct(z: Zones, withCrit: boolean): number {
+  let p = 1 * z.atk * z.scale * z.damageBonus;
+  if (withCrit) p *= z.crit;
+  return p * z.amp * z.susceptibility * z.damageTaken * z.multiplicative * z.defense * z.resistance;
+}
+
 /** The shared damage pipeline: ATK × multiplier × zones (docs/data-sources.md#3-damage-formula). */
 export function computeDamage(
   data: GameData,
@@ -318,12 +359,15 @@ export function computeDamage(
   const ctx: HitContext = { element: spec.element, skillType: spec.skillType, staggered: options.staggered, kind: spec.kind, ...(spec.decorations?.length ? { decorations: spec.decorations } : {}) };
   const reaching = hitModifiers(data, build, panel, options, ctx);
   const mods = spec.zoneScale?.length ? scaleZones(reaching, spec.zoneScale) : reaching;
-  const sum = (zone: Zone) => zoneSum(mods, zone, ctx);
+  // Each zone's sum (the multiplicative zone's product) in one pass over the list, each in the list's order, as
+  // zoneSum and zoneProduct take them (round 78: a pass per zone, nine over one list for every hit). Every modifier here
+  // reaches the hit already (hitModifiers judged `applies` on this context).
+  const sums = zoneTotals(mods);
 
   const scale = spec.scaleParts.reduce((p, s) => p * s.value, 1);
 
-  const critRate = Math.min(1, Math.max(0, sum("critRate")));
-  const critDamage = sum("critDamage");
+  const critRate = Math.min(1, Math.max(0, sums.critRate));
+  const critDamage = sums.critDamage;
   // `distribution`: rolled for a hit given a roll, else expected.
   const mode = options.crit === "distribution" ? (options.critRoll !== undefined ? "rolled" : "expected") : options.crit;
   if (mode === "rolled" && options.critRoll === undefined) throw new EngineError("rolled crits need a roll for each hit (the timeline rolls them)");
@@ -337,26 +381,26 @@ export function computeDamage(
 
   // ATK% from buffs joins the panel's ATK% before the attribute bonus; buffs' attributes join the panel's in it.
   const a = panel.atk;
-  const atkBuff = sum("atk");
-  const attributeBonus = buffedAttributeBonus(data, panel, mods);
+  const atkBuff = sums.atk;
+  const attributeBonus = sums.attribute ? buffedAttributeBonus(data, panel, mods) : a.attributeBonus;
   const atk = spec.base !== undefined ? spec.base : atkBuff === 0 && attributeBonus === a.attributeBonus ? a.total : ((a.operatorBase + a.weaponBase) * (1 + a.percent + atkBuff) + a.flat) * attributeBonus;
 
   const zones: Zones = {
     atk,
     scale,
-    damageBonus: 1 + sum("damageBonus"),
+    damageBonus: 1 + sums.damageBonus,
     crit,
-    amp: 1 + sum("amp"),
-    susceptibility: 1 + sum("susceptibility"),
-    damageTaken: 1 + sum("damageTaken"),
-    multiplicative: zoneProduct(mods, "multiplicative", ctx),
+    amp: 1 + sums.amp,
+    susceptibility: 1 + sums.susceptibility,
+    damageTaken: 1 + sums.damageTaken,
+    multiplicative: sums.multiplicative,
     defense,
-    resistance: (100 - enemy.resistance[spec.element] + sum("ignoreResistance")) / 100,
+    resistance: (100 - enemy.resistance[spec.element] + sums.ignoreResistance) / 100,
   };
-  const exact = Object.values(zones).reduce((p, z) => p * z, 1);
+  const exact = zonesProduct(zones, true);
   // A hit that may crit or not under expected crits: its value without the crit zone, and with the full crit.
   const spread = mode === "expected" && spec.canCrit && critRate > 0 && critRate < 1 && critDamage !== 0;
-  const low = spread ? (Object.keys(zones) as (keyof Zones)[]).reduce((p, k) => (k === "crit" ? p : p * zones[k]), 1) : 0;
+  const low = spread ? zonesProduct(zones, false) : 0;
   return {
     skillId: spec.skillId,
     hitId: spec.hitId,

@@ -315,7 +315,26 @@ export function enemyAwayAt(scenario: TimelineScenario, frame: number): boolean 
 
 /** The enemy's HP fraction at a frame (TimelineScenario.enemyHp; 1 before the first entry). */
 export function enemyHpAt(scenario: TimelineScenario, frame: number): number {
-  let hp = 1;
-  for (const e of [...(scenario.enemyHp ?? [])].sort((a, b) => a.from - b.from)) if (e.from <= frame) hp = e.fraction;
-  return hp;
+  const list = scenario.enemyHp;
+  if (!list?.length) return 1;
+  // The last entry by `from` (a stable sort: among equal ones the scenario's last) that has begun; binary search on the
+  // sorted copy (round 78: the list was copied and sorted at every situation, 1.3% of a log's replay).
+  const sorted = sortedEnemyHp(list);
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if ((sorted[mid] as { from: number }).from <= frame) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo === 0 ? 1 : (sorted[lo - 1] as { fraction: number }).fraction;
+}
+
+/** TimelineScenario.enemyHp sorted by `from`, per list (a scenario's list is never changed in place: a new one is a new key). */
+const enemyHpSorted = new WeakMap<object, readonly { readonly from: number; readonly fraction: number }[]>();
+
+function sortedEnemyHp(list: NonNullable<TimelineScenario["enemyHp"]>): readonly { readonly from: number; readonly fraction: number }[] {
+  let sorted = enemyHpSorted.get(list);
+  if (sorted === undefined) enemyHpSorted.set(list, (sorted = [...list].sort((a, b) => a.from - b.from)));
+  return sorted;
 }
