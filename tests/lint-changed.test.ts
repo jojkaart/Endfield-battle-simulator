@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { againDetail, budgetedTests, changedKitIds, closingLines, eslintSummary, examplesDue, fixtureDataStep, helperReachLines, inPaths, journalNote, lintArgs, logReachLine, moveSources, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, scopedRecord, typecheckTargets, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
+import { againDetail, budgetedTests, budgetWords, changedKitIds, closingLines, eslintSummary, examplesDue, fixtureDataStep, helperReachLines, inPaths, journalNote, lintArgs, logReachLine, moveSources, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, scopedRecord, typecheckTargets, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
 import { fixtureDataOffenders, takersOf } from "../scripts/fixture-data-scan.ts";
 import { missingJournal, type VitestReport } from "../scripts/premerge.ts";
 import { registryChecks } from "../scripts/registry-checks.ts";
@@ -217,6 +217,17 @@ describe("lint:changed's tests naming a changed declaration", () => {
     expect(ownTest("tests/test-inputs.test.ts", ["scripts/test-inputs.ts"])).toBe(true);
     expect(ownTest("tests/test-inputsx.test.ts", ["scripts/test-inputs.ts"])).toBe(false);
     expect(ownTest("tests/lint-changed.test.ts", ["packages/logs/src/lint-changed.ts"])).toBe(true);
+  });
+
+  // Round 84 (the round-73-c-records-docs-checks report point 1): "running 0 within the 30 s budget" of two files that
+  // both ran beside it.
+  it("says what becomes of each named file, an empty part left out, a changed function's callers' tests last", () => {
+    const times = new Map([["tests/x.test.ts", 13], ["tests/a.test.ts", 4], ["tests/b.test.ts", 1], ["tests/c.test.ts", 40]]);
+    const words = (named: readonly string[]) => budgetWords(budgetedTests(named, times, 30, ["scripts/x.ts"]), times, 30);
+    expect(words(["tests/x.test.ts"])).toBe("running 1 as the changed sources' own tests (tests/x.test.ts, ~13 s)");
+    expect(words(["tests/x.test.ts", "tests/a.test.ts", "tests/c.test.ts"])).toBe("running 1 as the changed sources' own tests (tests/x.test.ts, ~13 s), 1 more within the 30 s budget of their premerge times, 1 left for before premerge");
+    expect(words(["tests/a.test.ts"])).toBe("running 1 within the 30 s budget of their premerge times");
+    expect(budgetedTests(["tests/a.test.ts", "tests/b.test.ts"], times, 30, [], new Set(["tests/b.test.ts"])).run).toEqual(["tests/a.test.ts", "tests/b.test.ts"]);
   });
 
   it("names the tests of a changed declaration the quick way, as --related --named does", () => {

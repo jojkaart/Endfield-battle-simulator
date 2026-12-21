@@ -47,7 +47,9 @@
 //          whose element changed (an assumption's entry in assumptions.ts), each searched as a word in the test
 //          files; the rest "imports only". --named prints the named ones alone (`npm run smoke` prints them too;
 //          lint:changed runs them within a budget, namedTestsOf: round 64). A name more than TOO_COMMON_TESTS test
-//          files use without importing it names only its importers, in both ("too common: …", round 68).
+//          files use without importing it names only its importers, in both ("too common: …", round 68). "by callers"
+//          adds the tests naming an exported function that calls a changed one, one hop (callersOf; round 84, the
+//          round-73-a-lint-guard report point 1), a function with more than HUB_CALLERS callers left out.
 //          A changed file every test file of the suites reaches gets a line with the import path from one of them
 //          (round 66, the round-64-check-links-friction report point 1: two helpers added to scripts/usage.ts reran
 //          both suites in full, every test reaching it through vitest.shared.ts → scripts/setup-worktree.ts).
@@ -751,10 +753,10 @@ const BARE_PRINTER = ts.createPrinter({ removeComments: true });
  * comments (round 68, the round-66-log-views report point 4: a doc-only pass over an interface's members named 18
  * test files, since a member's comment sits inside the declaration's getText), so a comment-only change names nothing.
  */
-export function declarations(path: string, text: string): Map<string, { readonly text: string; readonly exported: boolean; readonly refs: ReadonlySet<string> }> {
+export function declarations(path: string, text: string): Map<string, { readonly text: string; readonly exported: boolean; readonly refs: ReadonlySet<string>; readonly fn?: true }> {
   const src = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
   const bare = (n: ts.Node) => BARE_PRINTER.printNode(ts.EmitHint.Unspecified, n, src);
-  const out = new Map<string, { text: string; exported: boolean; refs: Set<string> }>();
+  const out = new Map<string, { text: string; exported: boolean; refs: Set<string>; fn?: true }>();
   const refsOf = (n: ts.Node, into = new Set<string>()): Set<string> => {
     if (ts.isIdentifier(n)) into.add(n.text);
     n.forEachChild((c) => void refsOf(c, into));
@@ -767,13 +769,13 @@ export function declarations(path: string, text: string): Map<string, { readonly
     if (ts.isExportDeclaration(s) && !s.moduleSpecifier && s.exportClause && ts.isNamedExports(s.exportClause)) for (const e of s.exportClause.elements) named.add((e.propertyName ?? e.name).text);
     if ((ts.isFunctionDeclaration(s) || ts.isClassDeclaration(s) || ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s) || ts.isEnumDeclaration(s)) && s.name) {
       const was = out.get(s.name.text);
-      out.set(s.name.text, { text: (was ? was.text + "\n" : "") + bare(s), exported: isExported(s) || was?.exported === true, refs: refsOf(s, was?.refs) });
+      out.set(s.name.text, { text: (was ? was.text + "\n" : "") + bare(s), exported: isExported(s) || was?.exported === true, refs: refsOf(s, was?.refs), ...(ts.isFunctionDeclaration(s) ? { fn: true as const } : {}) });
     }
     if (ts.isVariableStatement(s)) {
       for (const d of s.declarationList.declarations) {
         if (!ts.isIdentifier(d.name)) continue;
-        out.set(d.name.text, { text: bare(d), exported: isExported(s), refs: refsOf(d) });
         const init = d.initializer ? unwrap(d.initializer) : undefined;
+        out.set(d.name.text, { text: bare(d), exported: isExported(s), refs: refsOf(d), ...(init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) ? { fn: true as const } : {}) });
         if (!init || !ts.isArrayLiteralExpression(init)) continue;
         for (const el of init.elements) {
           if (!ts.isObjectLiteralExpression(el)) continue;
@@ -892,6 +894,77 @@ function pickNamed(tests: readonly string[], byName: ReadonlyMap<string, readonl
   return { picked, common };
 }
 
+/** More exported callers than this make a changed function a hub: its callers name no test (callersOf). */
+export const HUB_CALLERS = 8;
+
+/**
+ * The exported declarations calling each changed function, one hop (round 84, the round-73-a-lint-guard report point 1:
+ * tests/premerge.test.ts reached a changed test-times.ts latestTimes only through premerge.ts namedEstimateMs, and
+ * failed first at premerge): in the function's own file and in every scripts/ and packages/<p>/src file importing it
+ * (through barrels), a use in an unexported helper through the exported declarations mentioning it, as changedNames.
+ * `names` are the callers with their files, those changed themselves left out; `by` the callers per changed function;
+ * a function with more than HUB_CALLERS is a hub, its callers' count alone.
+ */
+export function callersOf(changed: ReadonlyMap<string, readonly string[]>, graph: ImportGraph, textOf: (file: string) => string): { readonly names: ReadonlyMap<string, readonly string[]>; readonly by: ReadonlyMap<string, readonly string[]>; readonly hubs: readonly { readonly name: string; readonly callers: number }[] } {
+  const parsed = new Map<string, ReturnType<typeof declarations>>();
+  const declared = (f: string) => {
+    let d = parsed.get(f);
+    if (!d) parsed.set(f, (d = declarations(f, textOf(f))));
+    return d;
+  };
+  const users = (f: string, locals: readonly string[]): string[] => {
+    const d = declared(f);
+    const seen = new Set(locals);
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const [n, x] of d) {
+        if (seen.has(n) || ![...seen].some((s) => (locals.includes(s) || !d.get(s)?.exported) && x.refs.has(s))) continue;
+        seen.add(n);
+        grew = true;
+      }
+    }
+    return [...seen].filter((n) => !locals.includes(n) && d.get(n)?.exported);
+  };
+  const code = [...graph.tree.blobs.keys()].filter((p) => /^(?:scripts|packages\/[^/]+\/src)\/.*\.ts$/.test(p));
+  const texts = new Map<string, string>();
+  const text = (f: string) => texts.get(f) ?? (texts.set(f, textOf(f)), texts.get(f) as string);
+  const names = new Map<string, string[]>();
+  const by = new Map<string, string[]>();
+  const hubs: { name: string; callers: number }[] = [];
+  for (const [name, files] of changed) {
+    const found: [string, string][] = [];
+    for (const f of files) {
+      if (!declared(f).get(name)?.fn) continue;
+      for (const n of users(f, [name])) found.push([n, f]);
+      for (const c of code) {
+        if (c === f || !text(c).includes(name)) continue;
+        const locals = [...graph.info(c).bindings].filter(([, b]) => {
+          const from = b.name === name ? graph.resolve(c, b.from) : undefined;
+          return from !== undefined && graph.declaring(from, name).includes(f);
+        });
+        if (locals.length) for (const n of users(c, locals.map(([l]) => l))) found.push([n, c]);
+      }
+    }
+    const fresh = found.filter(([n, f]) => !changed.get(n)?.includes(f));
+    if (!fresh.length) continue;
+    if (fresh.length > HUB_CALLERS) {
+      hubs.push({ name, callers: fresh.length });
+      continue;
+    }
+    by.set(name, [...new Set(fresh.map(([n]) => n))].sort());
+    for (const [n, f] of fresh) names.set(n, [...new Set([...(names.get(n) ?? []), f])]);
+  }
+  return { names, by, hubs };
+}
+
+/** callersOf's words for lint:changed's and --related's lines: each function with its callers, then the hubs. */
+export function callerWords(c: Pick<ReturnType<typeof callersOf>, "by" | "hubs">, max = 6): string {
+  const each = [...c.by].map(([n, cs]) => `${n} ← ${cs.join(", ")}`);
+  const more = each.length > max ? `; … ${each.length - max} more` : "";
+  const hubs = c.hubs.length ? `${each.length ? "; " : ""}too many callers: ${c.hubs.map((h) => `${h.name} (${h.callers})`).join(", ")}` : "";
+  return `${each.slice(0, max).join("; ")}${more}${hubs}`;
+}
+
 /**
  * --related's split (round 48): the related test files that name a changed exported declaration of `files` since
  * `since` (the files' text then, "" where new) against `now` (their text in the tree read), and the names. With `all`
@@ -916,17 +989,36 @@ export function namedSplit(related: readonly string[], files: readonly string[],
  * against `now`), the test files of both suites at HEAD whose code names one (namingTests), and of those the ones whose
  * closure reaches a changed file (the import graph only for those, not every test: seconds, where --related takes about
  * 15). A name more than TOO_COMMON_TESTS such files name without importing it is `common` (round 66, the
- * round-64-lint-premerge-friction report point 2): its tests are only those importing it.
+ * round-64-lint-premerge-friction report point 2): its tests are only those importing it. `viaCallers` are the test
+ * files naming no changed declaration but an exported caller of a changed function (callersOf, `callers`: round 84), a
+ * caller more than TOO_COMMON_TESTS test files name left out.
  */
-export function namedTestsOf(files: readonly string[], since: string, now: (f: string) => string, textOf: (test: string) => string, tree: Tree = treeAt("HEAD")): { readonly names: readonly string[]; readonly named: readonly string[]; readonly common: readonly { readonly name: string; readonly files: number }[] } {
+export function namedTestsOf(files: readonly string[], since: string, now: (f: string) => string, textOf: (file: string) => string, tree: Tree = treeAt("HEAD")): NamedTests {
   const ts = files.filter((f) => f.endsWith(".ts"));
   const byName = changedByName(ts, (f) => textAt(since, f), now);
   const names = [...byName.keys()];
-  if (!names.length) return { names, named: [], common: [] };
+  if (!names.length) return { names, named: [], common: [], viaCallers: [], callers: { by: new Map(), hubs: [] } };
   const graph = new ImportGraph(tree);
-  const { picked, common } = pickNamed(suiteFiles(tree), byName, textOf, graph);
-  if (!picked.size) return { names, named: [], common };
-  return { names, named: relatedTests(graph, [...picked].sort(), ts), common };
+  const tests = suiteFiles(tree);
+  const { picked, common } = pickNamed(tests, byName, textOf, graph);
+  const named = picked.size ? relatedTests(graph, [...picked].sort(), ts) : [];
+  const { tests: via, callers } = callerTests(byName, graph, tests, (f) => (ts.includes(f) ? now(f) : textOf(f)));
+  return { names, named, common, viaCallers: relatedTests(graph, via.filter((t) => !named.includes(t)), ts), callers };
+}
+
+/** The test files naming an exported caller of a changed function (callersOf), a caller more than TOO_COMMON_TESTS name left out (advance: half the suite plays through it). */
+function callerTests(byName: ReadonlyMap<string, readonly string[]>, graph: ImportGraph, tests: readonly string[], textOf: (file: string) => string): { readonly tests: readonly string[]; readonly callers: ReturnType<typeof callersOf> } {
+  const callers = callersOf(byName, graph, textOf);
+  const via = new Set([...callers.names.keys()].map((n) => namingTests(tests, [n], textOf)).filter((t) => t.length <= TOO_COMMON_TESTS).flat());
+  return { tests: [...via].sort(), callers };
+}
+
+export interface NamedTests {
+  readonly names: readonly string[];
+  readonly named: readonly string[];
+  readonly common: readonly { readonly name: string; readonly files: number }[];
+  readonly viaCallers: readonly string[];
+  readonly callers: Pick<ReturnType<typeof callersOf>, "by" | "hubs">;
 }
 
 /** namedTestsOf's line for its `common` names, or undefined. */
@@ -1381,8 +1473,12 @@ async function main(argv: readonly string[]): Promise<number> {
     const split = namedSplit(related, files, (f) => textAt(since, f), now, at !== undefined ? (t) => tree.text(t) : disk, { tests, graph });
     // A changed example, schema or doc's readers by path (round 56): named, no import reaches them.
     const byPath = pathReaders(graph, tests, files, at !== undefined ? (t) => tree.text(t) : disk).filter((t) => !split.named.includes(t));
-    const named = [...split.named, ...byPath];
-    const rest = split.rest.filter((t) => !byPath.includes(t));
+    const direct = [...split.named, ...byPath];
+    const code = at !== undefined ? (t: string) => tree.text(t) : disk;
+    const callers = callerTests(changedByName(files, (f) => textAt(since, f), now), graph, tests, (f) => (files.includes(f) ? now(f) : code(f)));
+    const via = callers.tests.filter((t) => related.includes(t) && !direct.includes(t));
+    const named = [...direct, ...via];
+    const rest = split.rest.filter((t) => !named.includes(t));
     const onlyNamed = argv.includes("--named");
     if (argv.includes("--files-only")) {
       const list = onlyNamed ? named : [...named, ...rest];
@@ -1398,6 +1494,7 @@ async function main(argv: readonly string[]): Promise<number> {
     const commonLine = tooCommonLine(split.common);
     if (commonLine) process.stdout.write(`${commonLine}\n`);
     if (byPath.length) process.stdout.write(`by path: ${byPath.length} read a changed example, schema or doc by its name or list its folder (pathReaders):\n${byPath.map((t) => `  ${t}`).join("\n")}\n`);
+    if (via.length) process.stdout.write(`by callers: ${via.length} name an exported caller of a changed function (${callerWords(callers.callers)}):\n${via.map((t) => `  ${t}`).join("\n")}\n`);
     if (!onlyNamed) process.stdout.write(`imports only: ${rest.length}:\n${rest.map((t) => `  ${t}${scans(t)}`).join("\n")}${rest.length ? "\n" : ""}`);
     for (const l of runCommands(named, "run the named first")) process.stdout.write(l + "\n");
     if (!onlyNamed) for (const l of runCommands(rest, named.length ? "then the rest" : "run")) process.stdout.write(l + "\n");
