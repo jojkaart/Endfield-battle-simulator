@@ -85,12 +85,25 @@ export type StackCap = (buffId: string, key: string) => number | null;
  * buff_wpn_lance_0014_damageup).
  */
 export function teamStackCaps(panels: readonly StatPanel[]): StackCap {
-  const norm = (id: string) => id.replace(/^(sk_|passive_|buff_)/, "").replace(/_/g, "");
+  // The answers by buff id, then key (round 83: every call normalised every panel source's id again, 2.9 KB a call,
+  // eight calls a landing in c77c's check). Nothing invalidates it: the panels are the closure's, never changed after.
+  const answers = new Map<string, Map<string, number | null>>();
   return (buffId, key) => {
-    const b = norm(buffId);
-    for (const p of panels) for (const [id, bb] of Object.entries(p.sources)) if (b.startsWith(norm(id)) && bb[key] !== undefined) return bb[key] as number;
-    return null;
+    let byKey = answers.get(buffId);
+    if (byKey === undefined) answers.set(buffId, (byKey = new Map()));
+    let cap = byKey.get(key);
+    if (cap === undefined) byKey.set(key, (cap = prefixCap(panels, buffId, key)));
+    return cap;
   };
+}
+function normSourceId(id: string): string {
+  return id.replace(/^(sk_|passive_|buff_)/, "").replace(/_/g, "");
+}
+/** teamStackCaps's answer: the value of `key` in the first panel source whose id prefixes the buff's. */
+function prefixCap(panels: readonly StatPanel[], buffId: string, key: string): number | null {
+  const b = normSourceId(buffId);
+  for (const p of panels) for (const [id, bb] of Object.entries(p.sources)) if (b.startsWith(normSourceId(id)) && bb[key] !== undefined) return bb[key] as number;
+  return null;
 }
 
 /** The skill that applies one of a kit's buffs (a hit's skill or a trigger's source), as kitBuffModifiers finds it. */
