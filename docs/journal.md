@@ -4,9 +4,76 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 401 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 402 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-21: Round 78 B: the rule run path's speed
+
+**Goal.** The owner asked for a much faster simulator; round 78 optimises
+the TypeScript. Agent B's part: the rule run path (`efsim rules`, `rules
+--guided`, gear-loop): checkRuleRun, the rule driver (policy.ts), timing.ts's
+gates and advance.ts as the driver calls them. Every change the same
+numbers to the last digit.
+
+**Done.**
+- checkRuleRun (policydiag.ts) cost twice the play it checks (the lead's
+  profile: 30% of a rules run against playRules' 25%). Its own replay loop
+  is simulate's (init, apply each press, advance to the end), so `replays`
+  now reads that loop's end state instead of running simulate again; a
+  press's counterfactual with the press is the replay itself (the state
+  before the first press past the 2 s horizon, advanced there); the run
+  without the press is played only where some buff of the ultimate isn't
+  live with it. The checks' CPU ×0.33–0.36 (scratch probe, the Si team's
+  seeds 1001–1008 and an Estella list without its guard, 1–8, both
+  starts); the verdicts the same.
+- The rule-runs probe takes `--check` (checkRuleRun's verdicts in each
+  digest), `--guide` (the run through guideRules, its record in the
+  digest) and `--rules <file>` (another list for one team): the checks and
+  the guided search's analysis had no digest of their own. Every example
+  list, both starts, 3 seeds, `--check --guide`, and the unguarded Estella
+  list's 8 seeds `--check`: the same as at 17fc5628.
+- policy.ts compileCue: each cue's test built once per cue object (the
+  kind dispatch was a chain of `in` checks at every read; the guided
+  search's analysis reads about 45 cues at every frame). Guided runs' CPU
+  9.50 → 9.17 s (×0.965).
+- guided.ts: candidates are played without guide records (guideRules'
+  analysis costs ×1.20 a run's CPU: bench, rule-runs `--guide` against
+  plain); only the current list's are read, so the list a round keeps gets
+  them by playing its runs again with them (withGuides, which checks each
+  run's sustained DPS). The search's output the same but its run count and
+  time.
+
+**Numbers** (`npm run bench -- -n 2 --lock` at 17fc5628 and 8e46415f): `efsim
+rules` on the Si team's example (32 seeds and their checks, the 0.6 s and
+bot runs) CPU 29.08 → 23.50 s (×0.81); a small guided search (the Si list
+without Rossi's combo rule, `--guided --rounds 2 --edits 6 --random 2
+--screen-seeds 4 --confirm-seeds 8 --check-seeds 0 --verify-seeds 0`, one
+round kept) CPU 209.2 → 141.3 s (×0.68), wall 119 → 55 s. Proof: `npm run
+measure -- --base 17fc5628 --with-smoke --with-team-ab 17fc5628
+--with-identity 17fc5628 --with-rule-runs 17fc5628` (identity same,
+team-ab unchanged, rule-runs every list the same, smoke passed); rule-runs
+`--base 17fc5628 --all --zero --seeds 3 --check --guide` every list the
+same (CPU 59.7 → 43.6 s); the guided search's output the same (cli-ab).
+
+**Dropped** (docs/tried/): sharing the run without a press between the 2 s
+check and readAfter (2026-12-21-check-run-chain-sharing.diff: 15.05 →
+15.67 s, noise; readAfter runs on few presses); copying the guide's cue
+answers over frames the driver didn't visit
+(2026-12-21-guide-quiet-frames.diff: 8.83 → 8.88 s; the driver visits most
+frames, a basic attack pressed makes the next frame a visit). Found on the
+way: the guide record differs between the `frames` and `events` steppings
+at the base already, in its buff givers' counts alone (the frames
+stepping's states are new objects every frame, so guideRules' `seen` set
+counts a buff applied the frame before twice); the cue bits agree.
+
+**What's left.** A rule run's play is the timeline's own work: in a 4-seed
+Si profile of playRules, advance (stateAt) 50% and applyNow 17.5%, landHit
+alone a third of the play; the driver's own judgements (startsNow and
+gatesFrom, nextChangeAfter, comboIcon, buttonSkill, its loop) about a
+quarter, spread over functions rounds 55, 57 and 65 already cut, none above
+10%. checkRuleRun is now about one simulation (its replay, which `replays`
+needs) and a fifth more (the runs without a press).
 
 ## 2026-12-20: Round 76: the SP share in the contribution report
 
@@ -335,26 +402,3 @@ unaided number or example total moves.
 For the lead: docs/for-the-lead/round-73-b-lock-merge.md (CLAUDE.md's
 verify-at sentence). The backlog file's "Closed by" lines are left to the
 paperwork (the round's rule: the reports in docs/friction/ aren't edited).
-
-## 2026-12-20: Round 73 C: record holders, scratch citations, a scan test's list, the checks lines
-
-Goal: friction round 73, agent C, base fbc28f03: the round-72-enemy-clock report points 1–3 and the
-round-72-rules-tools report point 2. A tooling round: no verdict, unaided number or example total moves.
-
-- **`lead-files --record type:<Name>`** now lists, after the records holding the type, the code files reading each
-  holder field by its word (recordPath's `lines`, holderFields): `type:EnemyActionSpec` names context.ts, whose
-  enemyActionsOf reads `scenario.enemyActions` without the type's name. The holders' pattern (holderPattern) leaves
-  out a field typed with a member of the record (`kind: EnemyActionSpec["kind"]`), keeping `EnemyActionSpec[]`.
-- **check-links scratchCitations**: a standing doc (docs/ outside its history and docs/for-the-lead/) citing a
-  `scratch/<file>.ts` path (the placeholder `scratch/x.ts` aside) or "scratch probe(s)/script(s)". Decision: a
-  branch's new one is judged by count per file and key against the merge base with main, not by added line numbers
-  (the report's suggestion), so a reflowed paragraph keeps its old citations and no allowlist is kept; the 27 already
-  there are notes (`check-links --scratch`). tests/doc-links.test.ts fails on an added one.
-- **tests/engine-assumptions.test.ts**: the tests/ case asserts containment, and that every header-registered scan
-  covering tests/ (registry-checks.ts headerChecks) is among them.
-- **The example checks' lines**: rules.ts's plain report and table lines, guided.ts checksLines, the rules usage
-  and policydiag.ts's comments name engine checkRuleRun and exampleChecks, never tests/policy-checks.test.ts;
-  docs/design/rules.md "Checks on a run" names the test. The guided line's "120 s" (stale since round 72) prints
-  EXAMPLE_CHECK_SECONDS. Not split: the file's median premerge time is 26.4 s (`node scripts/test-times.ts`), under
-  the 40 s line; a split is now a test change alone.
-- CLAUDE.md's three lines on these: docs/for-the-lead/round-73-c-records-docs-checks.md.
