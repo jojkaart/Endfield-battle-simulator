@@ -2,7 +2,7 @@
 // types from BuffData), counted as the game counts instances (stacking keys, caps), the team's panels and food. The
 // log check (logcheck.ts) takes from these only what the engine doesn't model, and compares the rest with the engine.
 
-import { allActions, applyBuff, attrModifier, computeStats, DEFAULT_STAT_OPTIONS, effectiveKit, foodOf, readingDoesNotApply, SNAPSHOT_ZONES, triggerSkillId, type Build, type Element, type GameData, type Modifier, type OperatorKit, type ReactionKind, type SkillType, type StatPanel } from "@efsim/engine";
+import { allActions, applyBuff, attrModifier, computeStats, DEFAULT_STAT_OPTIONS, effectiveKit, foodOf, readingDoesNotApply, SNAPSHOT_ZONES, triggerSkillId, type Build, type Element, type GameData, type Modifier, type OperatorKit, type ReactionKind, type SkillType, type StatPanel, type Zone } from "@efsim/engine";
 import { isBuffFileListed, readBuffFile, type RawBuffFile } from "@efsim/data";
 import { fixtureData, readsIn, runVersion, type RunVersion } from "./fixturedata.ts";
 import { type LogEffect, type LogFixture, type LogHit } from "./zmdlogs.ts";
@@ -129,20 +129,36 @@ export function kitStackCaps(data: GameData, panels: ReadonlyMap<string, { reado
 }
 
 export function countedInstances(at: RunVersion, effects: readonly LogEffect[], cap: StackCap = () => null): LogEffect[] {
-  const groups = new Map<string, LogEffect[]>();
+  // Groups by a scan of the groups so far, not a Map by a key string built per effect, each group growing in place; a
+  // group of one isn't sorted or copied, and the kept ones are pushed one by one (round 83: the key strings, the Map,
+  // every effect's copy of its group and every group's sort, slice and spread were 32 KB a call in a log check, a
+  // call per hit). The same instances in the same order: groups in their first effect's order (a group is the same
+  // stacking key or buff, zone and element, as the key was), each strongest first (a stable sort), its first `limit`
+  // (slice's reading of it).
+  const groups: { readonly keyed: boolean; readonly name: string; readonly zone: Zone; readonly element: Element | null; readonly list: LogEffect[] }[] = [];
   for (const e of effects) {
     // Strongest-only buffs of different files with one stacking key are one buff (BuffData stackingKey).
     const st = buffFile(at, e.buff)?.stacking;
-    const k = `${st?.type === 1 && st.key ? `key:${st.key}` : e.buff}|${e.zone}|${e.element}`;
-    groups.set(k, [...(groups.get(k) ?? []), e]);
+    const keyed = st?.type === 1 && !!st.key;
+    const name = keyed ? (st.key as string) : e.buff;
+    let g: LogEffect[] | undefined;
+    for (const x of groups) {
+      if (x.keyed === keyed && x.name === name && x.zone === e.zone && x.element === e.element) {
+        g = x.list;
+        break;
+      }
+    }
+    if (g) g.push(e);
+    else groups.push({ keyed, name, zone: e.zone, element: e.element, list: [e] });
   }
   const out: LogEffect[] = [];
-  for (const g of groups.values()) {
-    const stacking = buffFile(at, (g[0] as LogEffect).buff)?.stacking;
-    const sorted = [...g].sort((a, b) => b.value - a.value);
-    const keyed = stacking?.maxStacksKey ? cap((g[0] as LogEffect).buff, stacking.maxStacksKey) : null;
+  for (const { list: g } of groups) {
+    const first = g[0] as LogEffect;
+    const stacking = buffFile(at, first.buff)?.stacking;
+    const sorted = g.length > 1 ? g.sort((a, b) => b.value - a.value) : g;
+    const keyed = stacking?.maxStacksKey ? cap(first.buff, stacking.maxStacksKey) : null;
     const limit = stacking?.type === 1 ? 1 : (stacking?.maxStacks ?? keyed ?? sorted.length);
-    out.push(...sorted.slice(0, limit));
+    for (const e of limit >= sorted.length ? sorted : sorted.slice(0, limit)) out.push(e);
   }
   return out;
 }
