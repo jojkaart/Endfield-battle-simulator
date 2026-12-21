@@ -395,22 +395,23 @@ function acting(buffs: readonly ActiveBuff[]): ActiveBuff[] {
  * cast act only on that cast's hits (`cast`).
  */
 export function buffModifiers(buffs: readonly ActiveBuff[], operator: string, frame: number, cast?: number): readonly Modifier[] {
-  const kept = buffModifiersCache.get(buffs)?.get(operator);
-  if (kept !== undefined && kept.frame === frame && kept.cast === cast) return kept.mods;
+  for (const k of buffModifiersKept) if (k.buffs === buffs && k.frame === frame && k.operator === operator && k.cast === cast) return k.mods;
   const mods = buffModifiersOf(buffs, operator, frame, cast);
-  let byOperator = buffModifiersCache.get(buffs);
-  if (!byOperator) buffModifiersCache.set(buffs, (byOperator = new Map()));
-  byOperator.set(operator, { frame, cast, mods });
+  buffModifiersKept[buffModifiersNext] = { buffs, operator, frame, cast, mods };
+  buffModifiersNext = (buffModifiersNext + 1) % BUFF_MODIFIERS_KEPT;
   return mods;
 }
 
 /**
- * Per buffs list (never changed in place: a change is a new list) and operator, buffModifiers' last answer, for its
- * frame and cast (round 78: a landing's damage, Arts Intensity and attacker side, and the landings after it at the same
- * frame, read one list again; a third of a log replay's calls were asked before). A new list, frame or cast is a new
- * answer: nothing goes stale. Its readers never change the list.
+ * buffModifiers' last BUFF_MODIFIERS_KEPT answers, by buffs list (never changed in place: a change is a new list),
+ * operator, frame and cast (round 78: a landing's damage, Arts Intensity and attacker side, and the landings after it
+ * at the same frame, read one list again; a third of a log replay's calls were asked before). A new list, frame or
+ * cast is a new answer: nothing goes stale. Its readers never change the list. A ring of plain entries: a WeakMap's
+ * insert for every new list cost a third of what it saved.
  */
-const buffModifiersCache = new WeakMap<readonly ActiveBuff[], Map<string, { readonly frame: number; readonly cast: number | undefined; readonly mods: readonly Modifier[] }>>();
+const BUFF_MODIFIERS_KEPT = 8;
+const buffModifiersKept: { readonly buffs: readonly ActiveBuff[]; readonly operator: string; readonly frame: number; readonly cast: number | undefined; readonly mods: readonly Modifier[] }[] = [];
+let buffModifiersNext = 0;
 
 function buffModifiersOf(buffs: readonly ActiveBuff[], operator: string, frame: number, cast?: number): Modifier[] {
   // In loops, a buff's attribute modifiers kept with it (round 65: a filter, a flatMap and each buff's modifiers built

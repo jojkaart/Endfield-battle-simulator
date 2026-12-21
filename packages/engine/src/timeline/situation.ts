@@ -139,6 +139,8 @@ export function situationAt(ctx: TimelineContext, operator: string, st: Timeline
 /** The parts of an operator's situation at a frame that read only the buffs (situationAt; buffPartsOf). */
 interface BuffParts {
   readonly ctx: TimelineContext;
+  readonly buffs: readonly ActiveBuff[];
+  readonly operator: string;
   readonly frame: number;
   readonly enemyModifiers: readonly Modifier[];
   readonly enemyGameBuffs: ReadonlySet<string>;
@@ -150,18 +152,20 @@ interface BuffParts {
 }
 
 /**
- * Per buffs list (TimelineState.buffs: a list is never changed in place, a change is a new list) and operator, the
- * last frame's BuffParts. A state's later step (its stacks, enemy, SP) keeps its buffs list, so the situations a
- * landing and its triggers work out at one frame read their buffs once (round 78: half of a log replay's situations
- * were at a frame and buffs list asked before). What goes stale: nothing; a new list or frame is a new entry.
+ * The last BUFF_PARTS_KEPT BuffParts worked out, by context, buffs list (TimelineState.buffs: a list is never changed
+ * in place, a change is a new list), operator and frame. A state's later step (its stacks, enemy, SP) keeps its buffs
+ * list, so the situations a landing and its triggers work out at one frame read their buffs once (round 78: half of a
+ * log replay's situations were at a frame and buffs list asked before). What goes stale: nothing; a new list or frame
+ * is a new entry. A ring of plain entries, not a WeakMap by list: a WeakMap's insert for every new list cost a third
+ * of what it saved.
  */
-const buffPartsCache = new WeakMap<readonly ActiveBuff[], Map<string, BuffParts>>();
+const BUFF_PARTS_KEPT = 8;
+const buffPartsKept: BuffParts[] = [];
+let buffPartsNext = 0;
 
 /** The buff lists of an operator's situation at a frame, in one pass over the buffs (round 57: four filters before; the same lists, in the same order). */
 function buffPartsOf(ctx: TimelineContext, buffs: readonly ActiveBuff[], operator: string, frame: number): BuffParts {
-  let byOperator = buffPartsCache.get(buffs);
-  const kept = byOperator?.get(operator);
-  if (kept !== undefined && kept.frame === frame && kept.ctx === ctx) return kept;
+  for (const kept of buffPartsKept) if (kept.buffs === buffs && kept.frame === frame && kept.operator === operator && kept.ctx === ctx) return kept;
   const enemyModifiers: Modifier[] = [];
   const enemyGameBuffs = new Set<string>();
   const operatorModifiers: Modifier[] = [];
@@ -178,6 +182,8 @@ function buffPartsOf(ctx: TimelineContext, buffs: readonly ActiveBuff[], operato
   }
   const parts: BuffParts = {
     ctx,
+    buffs,
+    operator,
     frame,
     enemyModifiers,
     enemyGameBuffs,
@@ -187,8 +193,8 @@ function buffPartsOf(ctx: TimelineContext, buffs: readonly ActiveBuff[], operato
     buffLayers: (id) => ownBuffLayers(buffs, operator, frame, id),
     attrBonus: (attr) => buffAttr(buffs, operator, frame, attr, panelAt(ctx, operator, frame).attrs[attr]),
   };
-  if (!byOperator) buffPartsCache.set(buffs, (byOperator = new Map()));
-  byOperator.set(operator, parts);
+  buffPartsKept[buffPartsNext] = parts;
+  buffPartsNext = (buffPartsNext + 1) % BUFF_PARTS_KEPT;
   return parts;
 }
 
