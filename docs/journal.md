@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 406 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 407 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -29,6 +29,48 @@ Decision: the suspicions hold as counts but not as CPU: removing the avoidable
 half saves at most 2–3% of a rule run, 1–1.5% of a log replay; nothing built
 (the brief's stop rule). The owner's later relaxation (small floating-point
 drift allowed) doesn't change it: the bound is on the work, not on its order.
+
+## 2026-12-21: Round 79: state sharing measured, not redesigned
+
+**Goal.** The owner's speed redesign: keep TimelineState persistent but stop
+paying a full copy per change (transient steps, grouped sub-records or
+persistent maps), chosen by measurement. Round 78's three agents had named
+the state's per-step spreads (34–36 keys, triggerState's per firing) and GC
+as the wall left. Base 17c275af.
+
+**Done.** A census first, as the brief asked: scripts/probes/speed/spreads.ts
+(a loader hook counts every object spread of packages/engine/src and
+packages/logs/src per site; `--maps` the state's hidden classes; `--double
+<min keys> --repeat k` makes each such spread k more times and reads the CPU
+it adds). The 4-seed Si rules run: 1.47 M spreads, 302 k of a TimelineState,
+341 k of 26 keys or more; c77c's `zmdlogs totals`: 0.79 M, 121 k, 134 k. A
+spread of a 34-key object takes 0.2–0.7 µs in a microbenchmark, several
+times a 10-key one, so the state's spreads are the dear kind, but there are
+few of them: under the lock, every spread of 26 keys or more costs 2.1% of
+the rules run's CPU and 1.3% of c77c's, every spread at all at most 3.4% and
+1.9%. The state's hidden classes: 9 in the rules run, one 93% of its spreads
+(12 in c77c, 93%): its readers are near monomorphic already. The tables and
+the designs' bound are docs/design/timeline.md "State sharing (round 79)".
+
+**Decision.** No design kept: each can win at most what the copies cost, for a
+change through 142 spread sites and the logs' readers. The cheapest stand-in,
+an eager literal of every field at the five hottest state sites, benched
+within the noise (the 32-seed Si rules run CPU 58.73 → 58.07 s; c77c 18.14 →
+17.78 s over six pairs, one earlier bench's ×0.90 noise):
+docs/tried/2026-12-21-state-copy-literal.diff. No engine code changed, so
+identity, rule-runs and measure have nothing to prove; the probe, the docs
+and the tried diff are the commit.
+
+**What's left.** Both profiles are flat (no function above 6% self; GC 6.8%
+of the rules run and 7.2% of c77c with the 64 MB young generation): about
+50 µs of CPU per landing (landHit 37% of the rules run inclusive, its
+triggers and actions a third of that), earliestStart 20%, checkRuleRun 29%,
+start-up 16%. The levers are work not done, not cheaper copies.
+
+**Dead end.** Microbenchmarks of V8's object clone by size were unstable
+(the same size 0.03–0.5 µs by what the site had seen before; one run showed
+an edge between 25 and 26 keys, the next didn't): the in-place doubling is
+the number to read, not a microbenchmark.
 
 ## 2026-12-21: Round 78 C: the per-landing core's caches and the young generation
 
@@ -371,30 +413,3 @@ One placement lead left open: Si's Initial Stroke event matched to her next batt
 check forces a Final Stroke the unaided run drops (no Inksoul). Not fixed: castassembly.ts is shared, the check's
 own error small, the unaided gain three presses. Two probes kept: scripts/probes/unaided/late-openers.ts and
 scripts/probes/placement/cast-event-lags.ts.
-
-## 2026-12-20: Round 74 agent C: Typhoeus's unaided deficit, Signs not locks
-
-Goal: decide which of Typhoeus's cast-lock holds in the unaided simulation are roots and of which kind, and how much
-of her −30.3% (22 fights at 63499072, the check's bias −0.1%) follows from them against her dropped combos and her
-hover's end; fix a lock or chain rule with a mechanism.
-
-Done (diagnosis, no rule change):
-
-- `zmdlogs unaided --locks`: 526 holds (232 s), 200 roots of 46 s of their own; the largest kinds the placement's pick
-  inside her floating shots' shared key (85, 14 s), a chain step 1–3 frames before its window (74, 5 s) and the same
-  step again (9, 12 s; the dash of in-game test 133). `--chain-pairs` over every operator's kept pairs: the early side
-  is no window off by a constant (Arcane, Perlica, Chen show it too).
-- Bounds, the unaided view only (both kept in docs/tried/): no cast lock of hers −30.3 → −30.8% (fights swing both
-  ways); her combo window forced at each logged combo −30.3 → −24.5%; combo-queue `free` −30.3 → −25.0% (test 131).
-- By skill and hit (scripts/probes/unaided/skill-counts.ts, new): the check 84.80 M against 58.11 M, her Power Shots'
-  Nature bursts 372 against 283 and 21.7 M of the gap: a dropped combo converts no Signs into Hunting Arrows, her
-  next hovers shoot plain shots. The matched hits' −11.4% a hit is point 1's Stagger and buff cascade.
-- Her idle hover's end (57 frames after a shot) fits the logs: every logged floating gap over 42 frames has a
-  teammate's ultimate or combo between; the ended-hover refusals are 1–2-frame ties with drift behind them.
-
-Decisions: no lock or chain rule: nothing in the data or the logs' gaps gives one, and the no-lock bound shows the
-holds don't make her deficit. Her deficit is the combo windows (8 of 18 dropped combos at the check's own forced
-windows: a Sign neither side shows) and the queue (test 131), recorded in docs/open-problems.md's unaided points 2
-and 5.
-
-Dead ends: a tolerance for presses 1–3 frames before a chain window (a log-only fudge, and not hers alone).

@@ -343,3 +343,7 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-21-guide-quiet-frames.diff](2026-12-21-guide-quiet-frames.diff): round 78 agent B, speed: the guided
   search's analysis copying its cues' answers over the frames the rule driver didn't visit; the same records, no CPU
   gain (the driver visits most frames).
+- [2026-12-21-state-copy-literal.diff](2026-12-21-state-copy-literal.diff): round 79, speed: a TimelineState copied
+  as one eager literal of every field (copyState) at the five hottest state spread sites, in place of the
+  spread of the 34-key state; the digests the same, CPU ×0.98–×0.99 within the noise: the state's copies cost about
+  2% of a rule run and 1% of a log replay (scripts/probes/speed/spreads.ts), so no state-sharing redesign was kept.

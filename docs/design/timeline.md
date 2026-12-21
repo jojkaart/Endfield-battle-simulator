@@ -519,6 +519,85 @@ nor lengthens the hold past the cast's own real length (round 70, the
 round-69-fire-chains report point 4: round 69 first suspected this for an
 early Twilight end at 8555 125.00 s; it isn't this).
 
+## State sharing (round 79)
+
+TimelineState is persistent: every change is a new record, `{ ...st, field }`,
+and the callers rely on it (forks for counterfactuals, the rule driver's
+lookahead, kept prefixes, replaymemo's frozen replays, statekey.ts
+STATE_KEY). Round 78's three speed agents ended at a flat profile and named
+the state's per-step copies as the wall (34–36 keys spread per step,
+`triggerState` about 31–51 keys per trigger firing, actions.ts runTriggers).
+Round 79 measured that before redesigning it, and dropped the redesign: the
+copies cost under 2% of a run.
+
+**The census** (`node scripts/probes/speed/spreads.ts -- <efsim args>`: a
+loader hook counts every object spread of packages/engine/src and
+packages/logs/src per site; base 17c275af):
+
+| run | spreads | keys copied | of a TimelineState | ≥ 26 keys |
+|---|---|---|---|---|
+| Si team `rules`, 4 seeds, its checks (`--workers 1`) | 1.47 M | 19.0 M | 302 k (34 keys each) | 341 k |
+| `zmdlogs totals c77c` | 0.79 M | 9.4 M | 121 k (36 keys) | 134 k |
+
+The state's sites, by keys copied in the rules run: actions.ts runTriggers'
+triggerState firing (81 k spreads, the state's 34 keys and triggerState's
+about 31), schedule.ts `schedule` (58 k) and `unschedule` (15 k), landing.ts
+addHits (48 k), actions.ts addBuff (32 k), clock.ts slowDown (2 × 14 k),
+casting.ts castSkill (2 × 14 k); the largest record spread that isn't a state
+is damage.ts evalContext's (157 k × 16 keys). `--maps`: the spreads saw 9
+TimelineState hidden classes, one of them 93% of the spreads, so the state's
+readers are near monomorphic. The scheduled list at advance.ts nextDue (a
+temporary counter there) averages 12 items (c77c: 17), the buffs list 21
+(c77c: 60).
+
+**What they cost.** Microbenchmarks (Node 22) put a spread of a 34-key
+object at 0.2–0.7 µs and of a 10-key one at 0.03–0.1 µs, by the site's
+history (how many hidden classes it has seen, which a loop shared between
+sizes distorts: one run showed an edge between 25 and 26 keys that the next
+didn't), and an eager literal of all 34 fields at about 0.05 µs. So the
+state's spreads are the dear kind. But their number is small against the run:
+`spreads.ts --double <min keys> --repeat 10` makes every spread of at least
+that many keys ten more times at its site and reads the CPU it adds (the
+added copies are made at one megamorphic site, the slow path, so an upper
+bound; `node scripts/with-lock.ts --kind single node
+scripts/probes/speed/spreads.ts --double 26 --repeat 10 --runs 3 -- <efsim
+args>`, three runs a side, and `--double 1` for every spread):
+
+| run | plain CPU | ≥ 26 keys | every spread |
+|---|---|---|---|
+| Si `rules`, 4 seeds, `--workers 1` | 12.0 s | 0.25 s (2.1%) | ≤ 0.43 s (3.4%) |
+| `zmdlogs totals c77c` | 17.7 s | 0.23 s (1.3%) | ≤ 0.33 s (1.9%) |
+
+Their garbage dies young, so GC adds little to that (the doubled copies
+are garbage too, counted in the added CPU). GC is 6.8% of the rules run and
+7.2% of c77c's with the 64 MB young generation (packages/data heap.ts), fed
+by allocations the state copies are a small part of (3.8 GB sampled over the
+rules run: buffPartsOf 7%, runTriggers, landHit and castSkill 5% each).
+
+**The designs.** Transient steps (one private copy per engine step,
+mutated, frozen on the way out), grouped sub-records (a smaller top-level state, the
+rarely changed records in a few sub-records) and
+persistent maps for triggerState, stacks or readyAt can each win at most
+what the copies cost: about 2% of a rule run, about 1% of a log replay,
+for a change through every writer of the state (142 spread sites in the
+engine, the readers of each moved field in packages/logs). The cheapest of
+them, an eager literal of every field at the five hottest state sites
+(the diff's copyState), benched
+[docs/tried/2026-12-21-state-copy-literal.diff](../tried/2026-12-21-state-copy-literal.diff):
+the 32-seed Si `rules` run CPU 58.73 → 58.07 s (×0.99), c77c 18.14 → 17.78 s
+(×0.98, six pairs from ×0.88 to ×1.07: the noise is larger than the
+change; the digests the same). None was kept; the state stays as it is.
+
+**Where the time is.** The rules run's profile (4 seeds, `--workers 1`,
+the young generation flag, 6.95 s sampled): 16% start-up (module compile,
+the data's deserialize), the rest the engine's own work, flat: landHit 37%
+inclusive (runTriggers and runActions under it 31% of that, computeHit 16%),
+earliestStart 20%, checkRuleRun 29%; no function above 4.5% self. About 50 µs
+of CPU per landing. c77c (10.6 s): the engine's advance 24%, replayrecord.ts
+`sample` 5.8% self, holds.ts negativeCycle 3%, logeffects.ts's string work 4%.
+The levers left are work not done (fewer landings evaluated per decision, the
+checks' counterfactual runs, the replay's passes), not cheaper copies.
+
 ## Order within a frame
 
 What's due at one frame runs in this order (`schedule.ts` `IN_FRAME`);

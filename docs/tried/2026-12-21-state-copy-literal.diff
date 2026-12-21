@@ -1,0 +1,151 @@
+State copy literal (2026-12-21): a TimelineState copied as one eager literal of every field at its hottest spread sites.
+
+Base: 17c275af8d6ccafd3b56783c449934c4c29d825d
+
+What it does: state.ts copyState builds a state's copy as one object literal of all 46 fields (an absent optional
+field an own field set to undefined), and the caller sets the changed fields on it before it escapes, in place of
+`{ ...st, field }` at the five hottest state spread sites of round 79's census (scripts/probes/speed/spreads.ts):
+runTriggers' triggerState firing (both spreads made one), schedule.ts schedule and unschedule, landing.ts addHits,
+actions.ts addBuff. A spread of a 34-key object takes 0.2–0.7 µs in a microbenchmark (by the site's history), the
+literal about 0.05 µs. The cheapest stand-in for the state-sharing redesigns (transient
+steps, grouped sub-records, persistent maps): each can win at most what these copies cost.
+
+Measured (round 79): the Si team's rule-run digest the same (rule-runs --base 17c275af --team si-mimino-rossi-endmin
+--seeds 4 --check). CPU: `npm run bench -- -n 3 --lock --names base-c77c,proto-c77c,base-rules,proto-rules --at
+17c275af 'npm run -s efsim -- zmdlogs totals c77c' --at worktree 'npm run -s efsim -- zmdlogs totals c77c' --at
+17c275af 'npm run -s efsim -- rules examples/si-mimino-rossi-endmin.scenario.json
+examples/si-mimino-rossi-endmin.rules.json --seeds 32 --first-seed 1001' --at worktree '…the same rules command'`:
+c77c 17.81 → 16.08 s (pairs 18.1/16.0, 17.5/16.1, 17.8/17.7), the 32-seed rules run 58.73 → 58.07 s (×0.99); c77c
+again, six pairs (`npm run bench -- -n 6 --lock --names base,proto --at 17c275af 'npm run -s efsim -- zmdlogs totals
+c77c' --at 17c275af --patch docs/tried/2026-12-21-state-copy-literal.diff 'npm run -s efsim -- zmdlogs totals
+c77c'`): 18.14 → 17.78 s (×0.98; pairs from ×0.88 to ×1.07, load 3–4 throughout): the first bench's ×0.90 was noise.
+
+Why dropped: under the 5% bar, as the census bounds it: spreads.ts --double 26 --repeat 10 (under the lock) puts every
+spread of 26 keys or more at 0.25 s of a 12.0 s rules run (4 seeds, 2.1%) and 0.23 s of c77c's 17.7 s (1.3%); this
+diff takes about 195 k of the rules run's 341 k. What would make it work: nothing in the copies; the run's time is the engine's
+own work per landing and per decision (docs/design/timeline.md "State sharing (round 79)").
+
+diff --git a/packages/engine/src/timeline/actions.ts b/packages/engine/src/timeline/actions.ts
+index 8e46fd5d..cda314fa 100644
+--- a/packages/engine/src/timeline/actions.ts
++++ b/packages/engine/src/timeline/actions.ts
+@@ -10,7 +10,7 @@ import { type EvalContext, evaluate, failingLeaf } from "../expr.ts";
+ import { type ActiveBuff, applyBuff, buffEndedEvent, buffReach, endBuff, endBuffFor, extendBuff, reaches, withBuff } from "../buffs.ts";
+ import { applyToEnemy, expireStatus } from "../status.ts";
+ import { FPS } from "../units.ts";
+-import { type Clock, type LandedHit, type Origin, type PendingHit, type Stacks, type TimelineContext, type TimelineState, type TriggerRefusal, type WindowOpener, windowBefore, withWindowEvent } from "./state.ts";
++import { type Clock, copyState, type LandedHit, type Origin, type PendingHit, type Stacks, type TimelineContext, type TimelineState, type TriggerRefusal, type WindowOpener, windowBefore, withWindowEvent } from "./state.ts";
+ import { COMBO_WINDOW_FRAMES, DODGE, JUMP, LINK_FRAMES } from "./rules.ts";
+ import { panelAt, skillCosts, timingOf } from "./context.ts";
+ import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, spareOf } from "./clock.ts";
+@@ -73,7 +73,9 @@ export function addBuff(ctx: TimelineContext, st: TimelineState, owner: string,
+   if (b.every !== undefined && snapshotTicks(ctx, owner, def.id)) b = { ...b, snapshot: attackerSide(st, owner, frame) };
+   const buffs = withBuff(st.buffs, b);
+   // An instance weaker than the ones a buff keeps isn't applied (KitBuff.instances).
+-  return { state: rebaseCooldowns(ctx, st, { ...st, buffs }, frame), applied: buffs.includes(b), buff: b };
++  const withIt = copyState(st);
++  withIt.buffs = buffs;
++  return { state: rebaseCooldowns(ctx, st, withIt, frame), applied: buffs.includes(b), buff: b };
+ }
+ 
+ /**
+@@ -244,8 +246,10 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
+         const world = cooldown > 0 && (clocks === "world" || (clocks === "kit" && t.cooldownClock === "world"));
+         const inStop = world ? engineReading(ctx.scenario, "buff-in-stop") : "runs";
+         const heldNow = inStop !== "runs" ? heldFromNow(st, e.frame, inStop === "ultimates") : 0;
+-        st = { ...st, triggerState: { ...st.triggerState, [key]: { readyAt: e.frame + cooldown + heldNow, count: (ts?.count ?? 0) + 1, ...(world ? { world: true as const } : {}) } } };
+-        if (castKey) st = { ...st, triggerState: { ...st.triggerState, [castKey]: { readyAt: 0, count: (st.triggerState[castKey]?.count ?? 0) + 1 } } };
++        const fired = copyState(st);
++        fired.triggerState = { ...st.triggerState, [key]: { readyAt: e.frame + cooldown + heldNow, count: (ts?.count ?? 0) + 1, ...(world ? { world: true as const } : {}) } };
++        if (castKey) fired.triggerState = { ...fired.triggerState, [castKey]: { readyAt: 0, count: (fired.triggerState[castKey]?.count ?? 0) + 1 } };
++        st = fired;
+         // Delayed, or at the event's frame after that frame's hits (afterHits with delay 0).
+         if (t.delay || t.afterHits) {
+           // A detached trigger's actions are the cast's own until their launch.
+diff --git a/packages/engine/src/timeline/landing.ts b/packages/engine/src/timeline/landing.ts
+index f7fca992..4ed694ac 100644
+--- a/packages/engine/src/timeline/landing.ts
++++ b/packages/engine/src/timeline/landing.ts
+@@ -12,7 +12,7 @@ import { type BattleEvent, causeMatches, eventMatches, type KitTrigger, triggerA
+ import { type EvalContext, evaluate } from "../expr.ts";
+ import { activeAt, resolveValue } from "../buffs.ts";
+ import { applyToEnemy, type EnemyStatus, expireStatus, type HitApplication, MAX_INFLICTION_STACKS, NO_STATUS, ownHitEnemy, type StatusEvent } from "../status.ts";
+-import type { LandedHit, LandingFacts, LandingInputs, PendingBurst, PendingHit, ReactionRecord, TargetLanding, TimelineContext, TimelineState } from "./state.ts";
++import { copyState, type LandedHit, type LandingFacts, type LandingInputs, type PendingBurst, type PendingHit, type ReactionRecord, type TargetLanding, type TimelineContext, type TimelineState } from "./state.ts";
+ import { enemyAwayAt, kitSkill, pairedCritKey, panelAt } from "./context.ts";
+ import { dealPoise, gainEnergy, gainSp, isStaggered, spGrantOf } from "./resources.ts";
+ import { artsIntensity, attackerSide, buffSituation, damageOptions, healEvents, retakeCombustionSnapshots, situationAt, statusTweaks } from "./situation.ts";
+@@ -208,7 +208,10 @@ function addHits(st: TimelineState, landed: readonly LandedHit[]): TimelineState
+         return total === b.records.total ? b : { ...b, records: { ...b.records, total } };
+       })
+     : st.buffs;
+-  return { ...st, buffs, hits: st.hits.append(landed) };
++  const n = copyState(st);
++  n.buffs = buffs;
++  n.hits = st.hits.append(landed);
++  return n;
+ }
+ 
+ /**
+diff --git a/packages/engine/src/timeline/schedule.ts b/packages/engine/src/timeline/schedule.ts
+index 5cdebdf3..cd387979 100644
+--- a/packages/engine/src/timeline/schedule.ts
++++ b/packages/engine/src/timeline/schedule.ts
+@@ -1,7 +1,7 @@
+ // The scheduled list (TimelineState.scheduled): one pass each to shift a clock, end a cast and jump on a cast's
+ // timeline, for every kind of item alike (docs/design/timeline.md "Order within a frame").
+ 
+-import type { Clock, Scheduled, TimelineContext, TimelineScenario, TimelineState } from "./state.ts";
++import { type Clock, copyState, type Scheduled, type TimelineContext, type TimelineScenario, type TimelineState } from "./state.ts";
+ 
+ /**
+  * The order of what's due at one frame (docs/design/timeline.md "Order within a frame"): each step runs once everything before
+@@ -172,12 +172,17 @@ export function ofKind<K extends Scheduled["kind"]>(list: readonly Scheduled[],
+ 
+ /** Items added at the end of the list (after everything scheduled before them). */
+ export function schedule(st: TimelineState, items: readonly Scheduled[]): TimelineState {
+-  return items.length ? { ...st, scheduled: [...st.scheduled, ...items] } : st;
++  if (!items.length) return st;
++  const n = copyState(st);
++  n.scheduled = [...st.scheduled, ...items];
++  return n;
+ }
+ 
+ /** An item without it. */
+ export function unschedule(st: TimelineState, item: Scheduled): TimelineState {
+-  return { ...st, scheduled: st.scheduled.filter((x) => x !== item) };
++  const n = copyState(st);
++  n.scheduled = st.scheduled.filter((x) => x !== item);
++  return n;
+ }
+ 
+ /** Whether an item belongs to an operator's cast (by its index in the cast list). */
+diff --git a/packages/engine/src/timeline/state.ts b/packages/engine/src/timeline/state.ts
+index 59ea03ed..07a60afc 100644
+--- a/packages/engine/src/timeline/state.ts
++++ b/packages/engine/src/timeline/state.ts
+@@ -1046,3 +1046,24 @@ export interface Origin {
+   readonly operator: string;
+   readonly kind: SkillType | "none";
+ }
++/** A state's fields, writable: copyState's copy, which its caller sets fields of before it escapes. */
++export type StateCopy = { -readonly [K in keyof TimelineState]: TimelineState[K] };
++
++/**
++ * A copy of a state as one eager literal of every field (round 79 prototype: a spread of the 34-key state takes V8's
++ * slow clone path, about 0.4 µs; this literal about 0.06 µs). An absent optional field is an own field set to undefined.
++ */
++export function copyState(s: TimelineState): StateCopy {
++  return {
++    frame: s.frame, rng: s.rng, sp: s.sp, spReturned: s.spReturned, energy: s.energy, energyBlockedUntil: s.energyBlockedUntil,
++    energyOverflow: s.energyOverflow, energyGained: s.energyGained, energyBlocked: s.energyBlocked, energySpent: s.energySpent,
++    spOverflow: s.spOverflow, spGained: s.spGained, comboWindow: s.comboWindow, comboTrigger: s.comboTrigger,
++    spPausedUntil: s.spPausedUntil, controlled: s.controlled, acting: s.acting, chainNext: s.chainNext, readyAt: s.readyAt,
++    scheduled: s.scheduled, slowdowns: s.slowdowns, stagger: s.stagger, enemyFrozenUntil: s.enemyFrozenUntil,
++    enemyFrozenBy: s.enemyFrozenBy, link: s.link, enemy: s.enemy, buffs: s.buffs, triggerState: s.triggerState,
++    stacks: s.stacks, casts: s.casts, hits: s.hits, reactions: s.reactions, readySets: s.readySets, resets: s.resets,
++    spSets: s.spSets, rolls: s.rolls, windowEvents: s.windowEvents, triggerRefusals: s.triggerRefusals,
++    triggerFirings: s.triggerFirings, spTick: s.spTick, spStage: s.spStage, stageElement: s.stageElement, enrage: s.enrage,
++    breakPhase: s.breakPhase, targets: s.targets, poiseDealt: s.poiseDealt,
++  };
++}

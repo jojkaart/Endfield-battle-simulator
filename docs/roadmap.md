@@ -61,8 +61,11 @@ only where it hides such a mechanism.
   (rules.md "Speed, round 57"), the simulation's landings, triggers and
   modifiers since round 65 (×1.15–1.27, rules.md "Speed, round 65"),
   the hits list since round 66 (a persistent append-only list: rules
-  ×1.10–1.20, rules.md "Speed, round 66"); what is left: the
-  triggerState spread, GC.
+  ×1.10–1.20, rules.md "Speed, round 66"); round 79 measured the state's
+  copies at about 2% of a rule run and 1% of a log replay
+  (timeline.md "State sharing (round 79)": no redesign kept); what is
+  left is work not done: the checks' counterfactual runs, the driver's
+  gates, the replay's passes, start-up.
 - **Friction rounds** ([friction/](friction/README.md)): rounds up to 73
   done (round 73, 2026-12-20, three agents and a fresh paperwork agent,
   12 points, all done; summary
