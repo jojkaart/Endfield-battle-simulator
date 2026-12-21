@@ -8,6 +8,8 @@
 //   operator, then the landing keys with the largest gaps: `count` (the simulation's landings less the check's, at the
 //   check's value a hit), `value` (the simulation's landings at their value less the check's a hit) and `check` (what
 //   the check itself is off by: its landings' value less the logged damage, and the logged hits no landing takes).
+// - runLandingMoves / runMoveLines (after `--against…`'s lines): two runs of a fight landing by landing, the ones only
+//   one has, those the other lands past the fight's end marked, and the ones whose value changed.
 
 import type { GameData, LandedHit } from "@efsim/engine";
 import { FPS, landedTotal, parseReactionEvent } from "@efsim/engine";
@@ -145,5 +147,88 @@ export function byHitLines(data: Pick<GameData, "operators">, runs: readonly Pic
     const label = `${name(k.operator)} ${shortSkill(k.skillId)}:${k.hitId}`;
     out.push(`  ${label.padEnd(52)} ${`${r.check.n} / ${r.sim.n}`.padStart(13)} ${`${millions(r.check.v)} / ${millions(r.sim.v)}`.padStart(15)}  a hit ${`${each(r.check)} / ${each(r.sim)}`.padStart(17)}  gap ${signed(byHitGap(r)).padStart(7)} = count ${signed(r.count)}, value ${signed(r.value)}, check ${signed(r.own)}`);
   }
+  return out;
+}
+
+/** How far apart (frames) two runs' landings of one key may be and still be the same hit (runLandingMoves). */
+export const RUN_MOVE_FRAMES = 5 * FPS;
+
+/** A landing one of two runs of a fight has and the other lacks, or both have at another value (runLandingMoves). */
+export interface RunLandingMove {
+  readonly log: string;
+  readonly key: string;
+  /** `lost`: the before run's alone; `gained`: the after run's; `changed`: both, its value apart. */
+  readonly move: "lost" | "gained" | "changed";
+  /** Its frame in the run that has it (`changed`: the after run's; `from` the before run's where it differs). */
+  readonly frame: number;
+  readonly from?: number;
+  /** The after run's damage less the before run's. */
+  readonly delta: number;
+  /** The run that lacks it lands it past the fight's end, at this frame (UnaidedHits.past). */
+  readonly pastEnd?: number;
+}
+
+/**
+ * Two runs of one fight compared landing by landing (round 84, the round-74-b-stagger report point 3: a variant's worse
+ * fight took four commands to trace to one final hit a break hold had pushed past the fight's end): each key's landings
+ * paired nearest first within RUN_MOVE_FRAMES; the rest lost or gained, each with the other run's landing of the
+ * key past the end where it has one left; the largest |delta| first. Empty where either run carries no hits.
+ */
+export function runLandingMoves(before: Pick<UnaidedRun, "log" | "byHit">, after: Pick<UnaidedRun, "log" | "byHit">, opts: { readonly operators?: readonly string[] } = {}): RunLandingMove[] {
+  if (!before.byHit || !after.byHit) return [];
+  const list = (xs: readonly number[] | undefined) => Array.from({ length: (xs?.length ?? 0) / 2 }, (_, i) => ({ frame: xs?.[2 * i] as number, value: xs?.[2 * i + 1] as number }));
+  const out: RunLandingMove[] = [];
+  for (const key of new Set([...Object.keys(before.byHit), ...Object.keys(after.byHit)])) {
+    if (opts.operators?.length && !opts.operators.includes(hitKeyParts(key).operator)) continue;
+    const [hb, ha] = [before.byHit[key], after.byHit[key]];
+    // The landings past the end pair too: one side's inside the fight against the other's past it is a hit pushed out.
+    const [b, a] = [[...list(hb?.sim), ...list(hb?.past)], [...list(ha?.sim), ...list(ha?.past)]];
+    const [bIn, aIn] = [list(hb?.sim).length, list(ha?.sim).length];
+    const [pb, pa] = [new Map<number, number>(), new Set<number>()];
+    const near = b.flatMap((x, i) => a.map((y, j) => ({ i, j, d: Math.abs(x.frame - y.frame) }))).filter((x) => x.d <= RUN_MOVE_FRAMES).sort((x, y) => x.d - y.d || x.i - y.i || x.j - y.j);
+    for (const { i, j } of near) if (!pb.has(i) && !pa.has(j)) {
+      pb.set(i, j);
+      pa.add(j);
+    }
+    const alone = (move: "lost" | "gained", x: { frame: number; value: number }, past?: { frame: number }) => out.push({ log: after.log, key, move, frame: x.frame, delta: move === "lost" ? -x.value : x.value, ...(past ? { pastEnd: past.frame } : {}) });
+    b.slice(0, bIn).forEach((x, i) => !pb.has(i) && alone("lost", x));
+    a.slice(0, aIn).forEach((y, j) => !pa.has(j) && alone("gained", y));
+    for (const [i, j] of pb) {
+      const [x, y] = [b[i], a[j]] as [(typeof b)[number], (typeof a)[number]];
+      if (i >= bIn && j >= aIn) continue;
+      if (j >= aIn) alone("lost", x, y);
+      else if (i >= bIn) alone("gained", y, x);
+      else if (x.value !== y.value) out.push({ log: after.log, key, move: "changed", frame: y.frame, ...(x.frame !== y.frame ? { from: x.frame } : {}), delta: y.value - x.value });
+    }
+  }
+  return out.sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta) || x.frame - y.frame || x.key.localeCompare(y.key));
+}
+
+/**
+ * The landings two sides' runs of the same fights part by, in lines (after `--against…`'s): the damage lost, gained and
+ * changed in value; one fight: its `top` (20) moves, each with its frame (`past the fight's end` where the other run
+ * lands it after); several: the keys whose damage moved most.
+ */
+export function runMoveLines(data: Pick<GameData, "operators">, before: readonly Pick<UnaidedRun, "log" | "several" | "byHit">[], after: readonly Pick<UnaidedRun, "log" | "several" | "byHit">[], opts: { readonly operators?: readonly string[]; readonly top?: number } = {}): string[] {
+  const of = new Map(before.map((r) => [r.log, r]));
+  const pairs = after.flatMap((r) => (of.has(r.log) && (!r.several || after.length === 1) ? [[of.get(r.log) as (typeof before)[number], r] as const] : []));
+  const read = pairs.filter(([x, y]) => x.byHit && y.byHit);
+  if (!read.length) return pairs.length ? ["Landings: a side's runs were kept before round 84 and carry no hits (measure --unaided there again)"] : [];
+  const moves = read.flatMap(([x, y]) => runLandingMoves(x, y, opts));
+  const top = opts.top ?? 20;
+  const name = (k: string) => ((p) => `${data.operators[p.operator]?.name ?? p.operator} ${shortSkill(p.skillId)}:${p.hitId}`)(hitKeyParts(k));
+  const sum = (ms: readonly RunLandingMove[]) => `${ms.length} (${signed(ms.reduce((a, m) => a + m.delta, 0))} M)`;
+  const kind = (ms: readonly RunLandingMove[], move: RunLandingMove["move"]) => ms.filter((m) => m.move === move);
+  const sec = (f: number) => (f / FPS).toFixed(2);
+  const past = moves.filter((m) => m.pastEnd !== undefined);
+  const out = [`The simulation's landings over ${read.length} fight(s)${pairs.length > read.length ? ` (${pairs.length - read.length} left out: kept before round 84)` : ""}, before → after: lost ${sum(kind(moves, "lost"))}, gained ${sum(kind(moves, "gained"))}, at another value ${sum(kind(moves, "changed"))}${past.length ? `; of the lost and gained, ${sum(past)} land past the fight's end in the other run` : ""}`];
+  if (read.length === 1) {
+    for (const m of moves.slice(0, top)) out.push(`  ${sec(m.frame).padStart(7)} s  ${name(m.key).padEnd(48)} ${m.move}${m.from !== undefined ? ` (from ${sec(m.from)} s)` : ""}  ${signed(m.delta)} M${m.pastEnd !== undefined ? `  past the fight's end ${m.move === "lost" ? "after" : "before"} (${sec(m.pastEnd)} s)` : ""}`);
+    return out;
+  }
+  const by = new Map<string, RunLandingMove[]>();
+  for (const m of moves) by.set(m.key, [...(by.get(m.key) ?? []), m]);
+  const total = (ms: readonly RunLandingMove[]) => Math.abs(ms.reduce((a, m) => a + m.delta, 0));
+  for (const [k, ms] of [...by].sort((x, y) => total(y[1]) - total(x[1]) || x[0].localeCompare(y[0])).slice(0, top)) out.push(`  ${name(k).padEnd(48)} ${signed(ms.reduce((a, m) => a + m.delta, 0))} M: lost ${sum(kind(ms, "lost"))}, gained ${sum(kind(ms, "gained"))}, at another value ${sum(kind(ms, "changed"))}`);
   return out;
 }

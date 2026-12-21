@@ -3,7 +3,7 @@
 // and the check's own error, which must add up to the simulated less the logged damage.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { byHitGap, byHitLines, byHitRows, byHitSum, flatSum, hitKey, hitKeyParts, UNPLACED_HIT, unaidedRun, type UnaidedByHit } from "@efsim/logs";
+import { byHitGap, byHitLines, byHitRows, byHitSum, flatSum, hitKey, hitKeyParts, runMoveLines, runLandingMoves, UNPLACED_HIT, unaidedRun, type UnaidedByHit } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -26,6 +26,28 @@ describe("the kept hits (UnaidedRun.byHit)", () => {
     const all = byHitSum("all", byHitRows([r]));
     expect(all.count + all.value + all.own).toBeCloseTo(byHitGap(all), 3);
     expect(Math.abs(byHitGap(all) - (r.simulated.total - r.logged.total))).toBeLessThan(fx.hits.length + (r.landings?.length ?? 0));
+  });
+});
+
+// Round 84 (the round-74-b-stagger report point 3): 7e19's worse fight was one final hit pushed past the fight's end.
+describe("two runs' landings (runLandingMoves)", () => {
+  const key = hitKey(ARCANE, `${ARCANE}_attack1`, "hit");
+  const run = (sim: number[], past?: number[]) => ({ log: "aaaa", several: false, byHit: { [key]: { log: [0, 0] as const, check: [], sim, ...(past ? { past } : {}) } } });
+
+  it("pairs them nearest first, and marks a lost one the other run lands past the fight's end", () => {
+    const [before, after] = [run([100, 10, 400, 20, 880, 500]), run([110, 10, 410, 25, 600, 30], [905, 500])];
+    expect(runLandingMoves(before, after)).toEqual([
+      { log: "aaaa", key, move: "lost", frame: 880, delta: -500, pastEnd: 905 },
+      { log: "aaaa", key, move: "gained", frame: 600, delta: 30 },
+      { log: "aaaa", key, move: "changed", frame: 410, from: 400, delta: 5 },
+    ]);
+    expect(runLandingMoves(before, before)).toEqual([]);
+    const lines = runMoveLines(data, [before], [after]);
+    expect(lines[0]).toBe("The simulation's landings over 1 fight(s), before → after: lost 1 (−0.00 M), gained 1 (+0.00 M), at another value 1 (+0.00 M); of the lost and gained, 1 (−0.00 M) land past the fight's end in the other run");
+    expect(lines[1]).toMatch(/^ {4}29\.33 s {2}Arcane attack1:hit +lost {2}−0\.00 M {2}past the fight's end after \(30\.17 s\)$/);
+    expect(runMoveLines(data, [{ log: "aaaa", several: false }], [after])).toEqual(["Landings: a side's runs were kept before round 84 and carry no hits (measure --unaided there again)"]);
+    const other = { ...before, log: "bbbb" };
+    expect(runMoveLines(data, [before, other], [after, other])[1]).toMatch(/^ {2}Arcane attack1:hit +−0\.00 M: lost 1 .*, gained 1 .*, at another value 1 /);
   });
 });
 

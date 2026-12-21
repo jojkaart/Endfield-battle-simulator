@@ -3,7 +3,7 @@
 // engine's; per fight the presses its gates held or dropped and the damage against the log's, over several fights per
 // operator beside the log check's own bias (measure's kept bias records, nothing replayed for them).
 
-import { biasPct, byHitLines, byHitRows, chainPairLines, chainPairs, devFixtures, kitBuffKey, triggerPairLines, unaidedStaggerLines, unaidedStaggerRows, type UnaidedStaggerFight, unaidedElementLines, unaidedElementRows, unaidedHitStateLines, unaidedHitStateRows, unaidedStateLines, unaidedStateRows, unaidedTriggerPairs, type UnaidedElementRow, type UnaidedHitStateRow, type TriggerPair, type UnaidedStateRow, forcedTeammateCounts, keptElsewhere, keptUnaided, keptUnaidedLine, logBuffReplay, operatorNamed, teammateSteps, unaidedAgainstLines, unaidedLockLines, unaidedWindowLines, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedAb, unaidedAbLines, unaidedRun, type LogFixture, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
+import { biasPct, byHitLines, byHitRows, chainPairLines, chainPairs, devFixtures, kitBuffKey, runMoveLines, triggerPairLines, unaidedStaggerLines, unaidedStaggerRows, type UnaidedStaggerFight, unaidedElementLines, unaidedElementRows, unaidedHitStateLines, unaidedHitStateRows, unaidedStateLines, unaidedStateRows, unaidedTriggerPairs, type UnaidedElementRow, type UnaidedHitStateRow, type TriggerPair, type UnaidedStateRow, forcedTeammateCounts, keptElsewhere, keptUnaided, keptUnaidedLine, logBuffReplay, operatorNamed, teammateSteps, unaidedAgainstLines, unaidedLockLines, unaidedWindowLines, UNAIDED_HOLDS, unaidedFightLines, unaidedHitLines, unaidedHitRows, unaidedHoldsLines, unaidedOperatorLines, unaidedAb, unaidedAbLines, unaidedRun, type LogFixture, type UnaidedHolds, type UnaidedRun } from "@efsim/logs";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -175,7 +175,10 @@ export default subcommand({
                                           The runs measure kept at <ref> (\`measure --at <ref> --unaided\`) against
                                           these (--kept-from's or this code's): the fights' mean error, the lock
                                           holds and gates at each, each fight whose error moved (--top n, 20), each
-                                          operator whose mean moved
+                                          operator whose mean moved; and, here and after a variant's, the landings
+                                          only one side has or both have at another value (runLandingMoves): one fight,
+                                          each of the largest with its frame, "past the fight's end" where the other
+                                          side lands it after the log ends; several, by landing key
                 [--stack <owner:stack> | --kit-buff <owner:id>] [--diff]  Per press of the owner (--operator: of
                                           these), the kit stack's value (the kit buff's layers and time left) the
                                           frame before its logged press in the log check's replay and at its start
@@ -401,7 +404,7 @@ export default subcommand({
     if (variant) {
       const after = variant.kind === "reading" ? readingRuns(data(), logs, { ...assume, ...variant.readings }, values.strict, holds, progress) : codeRuns(logs.map((d) => d.short), values, assume, holds, progress);
       const ab = unaidedAb(variant.label, runs, after);
-      return values.json ? JSON.stringify(ab) : [...replayLine, ...unaidedAbLines(data(), ab, { presses: values.presses, operators })].join("\n");
+      return values.json ? JSON.stringify(ab) : [...replayLine, ...unaidedAbLines(data(), ab, { presses: values.presses, operators }), ...runMoveLines(data(), runs, after, { operators })].join("\n");
     }
     if (values.locks) return [...replayLine, ...unaidedLockLines(data(), runs, { operators, ...(top !== undefined ? { top } : {}) })].join("\n");
     if (values["by-hit"]) return values.json ? byHitRows(runs, { operators }).map((r) => JSON.stringify(r)).join("\n") : [...replayLine, ...byHitLines(data(), runs, { operators, ...(top !== undefined ? { top } : {}) })].join("\n");
@@ -414,7 +417,7 @@ export default subcommand({
       const base = keptUnaided(logs.map((d) => d.file), assume, { holds, strict: values.strict, from: ref });
       progress(keptUnaidedLine(base.kept.size, logs.length, ref));
       if (!base.kept.size) throw new Error(`zmdlogs unaided --against ${ref}: no unaided run kept at ${ref} (\`npm run measure -- --at ${ref} --unaided\` keeps them)`);
-      return [...replayLine, ...unaidedAgainstLines(data(), [...base.kept.values()], runs, { labels: [ref, keptFrom ?? "this code"], operators, ...(top !== undefined ? { top } : {}) })].join("\n");
+      return [...replayLine, ...unaidedAgainstLines(data(), [...base.kept.values()], runs, { labels: [ref, keptFrom ?? "this code"], operators, ...(top !== undefined ? { top } : {}) }), ...runMoveLines(data(), [...base.kept.values()], runs, { operators, ...(top !== undefined ? { top } : {}) })].join("\n");
     }
     if (values.json) return runs.map((r) => JSON.stringify(r)).join("\n");
     const fights = logs.length === 1 || values.fights ? runs.flatMap((r) => [...unaidedFightLines(data(), r, { presses: values.presses, operators }), ""]) : [];
