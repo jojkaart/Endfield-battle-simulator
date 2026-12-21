@@ -15,7 +15,18 @@
 // at a time, where the edited list deviates again and again and reaches other states.
 
 import { type GameData } from "../core.ts";
+import { guideCues } from "./policyguide.ts";
 import { cueCost, describeCue, describeStep, learnability, stepsOf, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList } from "./policy.ts";
+
+/** The cues a guard may read: the guided search's (policyguide.ts guideCues) and finer SP, Stagger, gauge and stack levels, and the combos' cooldowns. */
+export function rolloutCues(data: GameData, team: readonly string[]): PolicyCue[] {
+  const more: PolicyCue[] = [{ sp: { atLeast: 150 } }, { sp: { atLeast: 250 } }, { stagger: { atLeast: 30 } }];
+  for (const n of [2, 3, 4]) more.push({ vulnerable: { atLeast: n } });
+  for (const n of [1, 2, 3, 4]) more.push({ infliction: { atLeast: n } });
+  for (const op of team) for (const n of [25, 75]) more.push({ energy: { operator: op, atLeast: n } });
+  for (const op of team) more.push({ comboCooldown: op });
+  return [...guideCues(data, team), ...more];
+}
 
 /** One deviation played: where, what, and its gain. */
 export interface DeviationSample {
@@ -33,6 +44,8 @@ export interface DeviationSample {
   readonly press?: PolicyStep;
   /** Damage against the list's own decision, as a share of a whole fight's damage. */
   readonly gain: number;
+  /** How many moments of its kind it stands for (rollout.ts sampleDeviations thins the frequent ones; default 1). */
+  readonly weight?: number;
 }
 
 export interface ProposalOptions {
@@ -123,8 +136,9 @@ function bestSplits(samples: readonly DeviationSample[], literals: readonly Lite
     if (covered.length < o.minSupport) return null;
     if (ls.length > 0 && covered.length === samples.length) return null;
     const { mean, se } = stats(covered.map((s) => s.gain));
-    const perFight = (mean * chances(covered, o.gap) * o.weight) / fights;
-    const seFight = (se * chances(covered, o.gap) * o.weight) / fights;
+    const often = (chances(covered, o.gap) * o.weight * (covered.reduce((a, s) => a + (s.weight ?? 1), 0) / covered.length)) / fights;
+    const perFight = mean * often;
+    const seFight = se * often;
     const split = { literals: ls, covered, mean, se, perFight, score: perFight - seFight - o.penalty * ls.reduce((a, l) => a + l.cost, 0) };
     const key = covered.map((s) => `${s.fight}:${s.frame}`).join(" ");
     const was = seen.get(key);

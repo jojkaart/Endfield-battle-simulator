@@ -5,7 +5,7 @@
 import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
 import { WORKER_RESOURCE_LIMITS } from "@efsim/data";
-import { checkRuleRun, diagnoseRules, guideRules, playRules, type ContributionReport, type DamageMoments, type RuleRunChecks, type GameData, type GearData, type GuideRun, type PolicyDiagnosis, type PolicyOptions, type PolicyRun, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { checkRuleRun, diagnoseRules, guideRules, playRules, sampleDeviations, type DeviationSample, type PolicyCue, type SampleOptions, type ContributionReport, type DamageMoments, type RuleRunChecks, type GameData, type GearData, type GuideRun, type PolicyDiagnosis, type PolicyOptions, type PolicyRun, type RuleList, type TimelineScenario } from "@efsim/engine";
 
 export interface RulesJob {
   readonly scenario: Omit<TimelineScenario, "rotation">;
@@ -20,6 +20,11 @@ export interface RulesJob {
   readonly detail?: boolean;
   /** The example checks on the run (engine policydiag.ts checkRuleRun; RulesResult.checks): about three quarters of a run's time more (round 78; 1.5 runs before). */
   readonly check?: boolean;
+  /**
+   * What other decisions along the run gain (engine planning/rollout.ts sampleDeviations, round 85) instead of the run's
+   * numbers: hundreds of rollouts, about 80 runs' time (docs/design/rules.md "Rollouts from the list's own fight").
+   */
+  readonly rollouts?: { readonly cues: readonly PolicyCue[]; readonly fight: string; readonly options?: SampleOptions };
 }
 
 export interface RulesResult {
@@ -40,6 +45,8 @@ export interface RulesResult {
   readonly checks?: RuleRunChecks;
   /** The contribution report (PolicyOptions.contribution: PolicyRun.contribution). */
   readonly contribution?: ContributionReport;
+  /** The run's deviations and how many rollouts they took (RulesJob.rollouts). */
+  readonly rollouts?: { readonly samples: readonly DeviationSample[]; readonly rollouts: number };
 }
 
 const withProbes = new WeakMap<GameData, Map<string, GameData>>();
@@ -78,7 +85,8 @@ export function runRulesJob(data: GameData, job: RulesJob): RulesResult {
     const { run, guide } = guideRules(d, job.scenario, job.list, job.options);
     return { ...of(run), guide };
   }
-  return of(playRules(d, job.scenario, job.list, job.options));
+  const run = of(playRules(d, job.scenario, job.list, job.options));
+  return job.rollouts ? { ...run, rollouts: sampleDeviations(d, job.scenario, job.list, job.options, job.rollouts.cues, job.rollouts.fight, job.rollouts.options) } : run;
 }
 
 /** Worker threads for rule runs (default: the machine's cores less one, at least 1; 1: every run here, no threads). */

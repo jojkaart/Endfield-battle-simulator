@@ -22,10 +22,12 @@
 //   propose   reads files of collect, prints the rule edits their deviations speak for (engine planning/
 //             ruleproposals.ts), and with --play plays them against the list: 3 seeds each, those not below zero there
 //             6, the best four 32 (both starts, common seeds from 1), and the best one that passes 48 from 3001.
+//   search    the same in rounds from a list, the deviations sampled afresh on each kept list (cli rolloutedits.ts: the
+//             guided search's own source of them), nothing else proposing; then 48 seeds from 3001 and the example checks.
 //
 // Usage: node scripts/probes/planning/rollouts.ts collect --team <example> | --scenario <file> --rules <file> --out <file.jsonl>
 //          [--zero-of <example>] [--seeds n] [--first s] [--sample s] [--holds 2,5,10] [--horizons 10,20,30,45,60]
-//          [--every n] [--fresh k] [--tree s] [--max-presses n] [--workers n]
+//          [--every n] [--fresh k] [--tree s] [--workers n]
 //        node scripts/probes/planning/rollouts.ts report|headroom <file.jsonl>…
 //        node scripts/probes/planning/rollouts.ts propose <file.jsonl>… --team … [--horizon s] [--most n] [--play] [--workers n] [--save <file.rules.json>]
 //   --team        an examples/ team (its scenario, its -zero companion and its rules)
@@ -38,6 +40,9 @@
 //   --fresh       futures per deviation the list's run hasn't seen (default 0), beside the run's own
 //   --tree        also the beam search's best rotation of so many seconds from there (treeBranch), then the list
 //        node scripts/probes/planning/rollouts.ts improve --team … --out <file.jsonl> [--seeds n] [--first s] [--horizon 45] [--first-futures 4] [--futures 12] [--holds …] [--sample s] [--workers n]
+//        node scripts/probes/planning/rollouts.ts search --team … [--rules <list>] [--rounds 3] [--fights 2] [--most 24] [--guided] [--workers n] [--save <file.rules.json>]
+//   --fights      (search) the fights sampled per start and round
+//   --guided      (search) the guided search at its defaults from the same list instead, for its CPU and its list's gain
 //   --horizon     (improve: one horizon, default 45) the horizons a deviation's gain is read at, their mean (default 30,45,60: a taper, less of the last
 //                 seconds' noise)
 //   --workers     processes (default 1). Heavy: under `node scripts/with-lock.ts --workers <n> --expect <min>`
@@ -47,11 +52,13 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
-import { describeCue, describeRule, describeStep, framesOf, guideCues, judgeEdit, learnability, pairedGain, proposeRules, resolveRuleList, startsObjective, deviate, playRules, type DeviationSample, type PolicyFork, type PolicyStep, type RuleProposal, rollout, rulesScenario, stepsOf, traceList, treeBranch, type Decision, type Deviation, type GameData, type PolicyCue, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { describeCue, describeRule, describeStep, deviationsAt, framesOf, judgeEdit, rolloutCues, checksPass, exampleChecks, learnability, pairedGain, proposeRules, resolveRuleList, startsObjective, deviate, playRules, type DeviationSample, type PolicyFork, type PolicyStep, type RuleProposal, rollout, rulesScenario, traceList, treeBranch, type Decision, type Deviation, type GameData, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readRules, readScenario } from "@efsim/cli";
 import { ruleListText, variantSecondStart } from "../../../packages/cli/src/rules.ts";
 import { playSettings, seedJobs } from "../../../packages/cli/src/diagnose.ts";
-import { runRulesJobs } from "../../../packages/cli/src/rulespool.ts";
+import { runRulesJobs, type RulesJob } from "../../../packages/cli/src/rulespool.ts";
+import { rolloutEdits } from "../../../packages/cli/src/rolloutedits.ts";
+import { guidedOutList, guidedSearch } from "../../../packages/cli/src/guided.ts";
 import { printHelp } from "../../usage.ts";
 
 const ROOT = resolve(fileURLToPath(import.meta.url), "../../../..");
@@ -99,26 +106,13 @@ export interface FightRow {
   readonly rollouts: number;
 }
 
-/** The cues a guard may read: the guided search's and finer SP, Stagger, gauge and stack levels. */
-export function rolloutCues(data: GameData, team: readonly string[]): PolicyCue[] {
-  const base = guideCues(data, team);
-  const more: PolicyCue[] = [{ sp: { atLeast: 150 } }, { sp: { atLeast: 250 } }, { stagger: { atLeast: 30 } }, { vulnerable: { atLeast: 2 } }, { vulnerable: { atLeast: 3 } }, { vulnerable: { atLeast: 4 } }, { infliction: { atLeast: 1 } }, { infliction: { atLeast: 2 } }, { infliction: { atLeast: 3 } }, { infliction: { atLeast: 4 } }];
-  for (const op of team) for (const n of [25, 75]) more.push({ energy: { operator: op, atLeast: n } });
-  for (const op of team) more.push({ comboCooldown: op });
-  return [...base, ...more];
-}
 
 /** A press as a deviation's name. */
 const pressName = (data: GameData, s: Decision["startable"][number]) => describeStep(data, s);
 
-/** The deviations tried at a decision: the rule that fired held, and each button that could start pressed first (but the rule's own). */
-export function deviationsAt(data: GameData, list: RuleList, d: Decision, holds: readonly number[], maxPresses = Infinity): { readonly what: string; readonly dev: Deviation }[] {
-  const out: { what: string; dev: Deviation }[] = [];
-  const own = d.rule === null ? undefined : stepsOf(list.rules[d.rule] as RuleList["rules"][number])[0];
-  if (d.rule !== null) for (const s of holds) out.push({ what: `hold ${s}`, dev: { hold: [{ rule: d.rule, frames: framesOf(s) }] } });
-  for (const step of d.startable.filter((s) => !(own && own.operator === s.operator && own.cast === s.cast)).slice(0, maxPresses)) out.push({ what: `press ${pressName(data, step)}`, dev: { press: [step] } });
-  return out;
-}
+/** deviationsAt's deviations with the names the rows carry. */
+const named = (data: GameData, list: RuleList, d: Decision, holds: readonly number[]): { readonly what: string; readonly dev: Deviation }[] =>
+  deviationsAt(list, d, holds).map((x) => ({ what: x.press ? `press ${pressName(data, x.press)}` : `hold ${x.hold}`, dev: x.dev }));
 
 interface Setup {
   readonly data: GameData;
@@ -147,7 +141,6 @@ interface CollectOptions {
   readonly every: number;
   readonly fresh: number;
   readonly tree: number;
-  readonly maxPresses: number;
 }
 
 /** One traced fight and its rollouts, as rows. */
@@ -167,7 +160,7 @@ export function collectFight(s: Setup, start: Setup["starts"][number], seed: num
     rows.push({ kind: "decision", id, start: start.name, seed, frame: d.frame, rule: d.rule, startable: d.startable.map((x) => pressName(data, x)), recent: d.recent.map((x) => pressName(data, x)), cues: d.cues.flatMap((x, j) => (x ? [j] : [])), hidden: Object.fromEntries(Object.entries(d.hidden).map(([k, v]) => [k, Math.round(v * 100) / 100])) });
     const futures: (number | "own")[] = ["own", ...Array.from({ length: o.fresh }, (_, k) => 100_000 + seed * 1000 + i * 50 + k)];
     const base = futures.map((f) => (f === "own" ? frames.map((h) => t.damageAt(d.frame + h) - t.damageAt(d.frame)) : (n++, rollout(data, scenario, list, { seed }, d.fork, null, frames, f))));
-    const devs = [...deviationsAt(data, list, d, o.holds, o.maxPresses), ...(o.tree > 0 ? [{ what: `tree ${o.tree} s`, dev: { rotation: treeBranch(data, scenario, t.run, d.frame, o.tree) } }] : [])];
+    const devs = [...named(data, list, d, o.holds), ...(o.tree > 0 ? [{ what: `tree ${o.tree} s`, dev: { rotation: treeBranch(data, scenario, t.run, d.frame, o.tree) } }] : [])];
     for (const { what, dev } of devs) {
       futures.forEach((f, k) => {
         n++;
@@ -184,9 +177,9 @@ export function collectFight(s: Setup, start: Setup["starts"][number], seed: num
 const numbers = (s: string) => s.split(",").map(Number);
 
 async function collect(argv: readonly string[]): Promise<void> {
-  const { values: v } = parseArgs({ args: [...argv], options: { team: { type: "string" }, scenario: { type: "string" }, rules: { type: "string" }, out: { type: "string" }, seeds: { type: "string" }, first: { type: "string" }, sample: { type: "string" }, holds: { type: "string" }, horizons: { type: "string" }, every: { type: "string" }, fresh: { type: "string" }, tree: { type: "string" }, "max-presses": { type: "string" }, workers: { type: "string" }, shard: { type: "string" } } });
+  const { values: v } = parseArgs({ args: [...argv], options: { team: { type: "string" }, scenario: { type: "string" }, rules: { type: "string" }, out: { type: "string" }, seeds: { type: "string" }, first: { type: "string" }, sample: { type: "string" }, holds: { type: "string" }, horizons: { type: "string" }, every: { type: "string" }, fresh: { type: "string" }, tree: { type: "string" }, workers: { type: "string" }, shard: { type: "string" } } });
   if (!v.out) throw new Error("--out <file.jsonl>");
-  const o: CollectOptions = { seeds: Number(v.seeds ?? 4), first: Number(v.first ?? 5001), sample: Number(v.sample ?? 3), holds: numbers(v.holds ?? "2,5,10"), horizons: numbers(v.horizons ?? "10,20,30,45,60"), every: Number(v.every ?? 1), fresh: Number(v.fresh ?? 0), tree: Number(v.tree ?? 0), maxPresses: Number(v["max-presses"] ?? 99) };
+  const o: CollectOptions = { seeds: Number(v.seeds ?? 4), first: Number(v.first ?? 5001), sample: Number(v.sample ?? 3), holds: numbers(v.holds ?? "2,5,10"), horizons: numbers(v.horizons ?? "10,20,30,45,60"), every: Number(v.every ?? 1), fresh: Number(v.fresh ?? 0), tree: Number(v.tree ?? 0) };
   const workers = Number(v.workers ?? 1);
   if (v.shard === undefined) {
     const s = setupOf(v);
@@ -399,7 +392,7 @@ export function improveFight(s: Setup, start: Setup["starts"][number], seed: num
     const h = [framesOf(o.horizon)];
     const seeds = Array.from({ length: o.firstFutures + o.futures }, (_, k) => 200_000 + seed * 100_000 + decisions * 50 + k);
     const value = (dev: Deviation | null, k: number) => (n++, rollout(data, scenario, list, { seed }, d.fork, dev, h, seeds[k] as number)[0] as number);
-    const devs = deviationsAt(data, list, d, o.holds).map((x) => ({ ...x, gains: [] as number[] }));
+    const devs = named(data, list, d, o.holds).map((x) => ({ ...x, gains: [] as number[] }));
     const own: number[] = [];
     let ahead = devs;
     for (const [a, b] of [[0, o.firstFutures], [o.firstFutures, seeds.length]] as const) {
@@ -497,6 +490,67 @@ function withRecent(s: Setup, c: Collected): Collected {
   return { ...c, decisions };
 }
 
+const share = (x: number, d = 2) => `${x >= 0 ? "+" : ""}${(100 * x).toFixed(d)}%`;
+const gainWords = (g: { readonly gain: number; readonly se: number }) => `${share(g.gain)} ± ${(100 * g.se).toFixed(2)}`;
+
+function printProposals(props: readonly RuleProposal[]): void {
+  process.stdout.write(`${props.length} edits (first order, biased up by the pick), gains as shares of a fight's damage:\n`);
+  for (const p of props) process.stdout.write(`  ${share(p.perFight)} a fight; ${p.support} moments at ${share(p.mean, 3)} ± ${(100 * p.se).toFixed(3)}; complexity ${learnability(p.list).complexity}: ${p.text}\n`);
+}
+
+/** Lists played for the search: the objective (both starts' mean sustained DPS) per seed, runs counted. */
+class Player {
+  readonly s: Setup;
+  readonly workers: number;
+  runs = 0;
+  constructor(s: Setup, workers: number) {
+    this.s = s;
+    this.workers = workers;
+  }
+  get settings() {
+    return playSettings(this.s.data, (this.s.starts[0] as Setup["starts"][number]).scenario, { seconds: 300, workers: this.workers }).settings;
+  }
+  async jobs(jobs: readonly RulesJob[]) {
+    this.runs += jobs.length;
+    return runRulesJobs(this.s.data, jobs, this.workers);
+  }
+  async play(lists: readonly RuleList[], n: number, first: number): Promise<number[][]> {
+    const { starts } = this.s;
+    const r = (await this.jobs(lists.flatMap((l) => starts.flatMap((x) => seedJobs(x.scenario, l, this.settings, n, {}, first))))).map((x) => x.sustainedDps);
+    return lists.map((_, i) => startsObjective(starts.map((__, k) => r.slice((i * starts.length + k) * n, (i * starts.length + k + 1) * n))));
+  }
+}
+
+/** One round: the edits on 3 seeds, those not below zero there on 6, the best four on 32; the best that passes (judgeEdit) and its text. */
+async function judgeRound(p: Player, list: RuleList, props: readonly RuleProposal[]): Promise<{ readonly list: RuleList; readonly text: string } | null> {
+  const team = (p.s.starts[0] as Setup["starts"][number]).scenario.team.map((b) => b.operator);
+  const cands = props.map((x) => ({ text: x.text, list: resolveRuleList(p.s.data, team, x.list), dps: [] as number[] }));
+  const base = (await p.play([list], 32, 1))[0] as number[];
+  const more = async (xs: typeof cands, n: number, first: number) => {
+    const got = await p.play(xs.map((x) => x.list), n, first);
+    xs.forEach((x, i) => (x.dps = [...x.dps, ...(got[i] as number[])]));
+  };
+  const gain = (x: (typeof cands)[number]) => pairedGain(base, x.dps);
+  await more(cands, 3, 1);
+  const go = cands.filter((x) => gain(x).gain > -2 * gain(x).se);
+  await more(go, 3, 4);
+  const top = go.filter((x) => gain(x).gain > 0).sort((a, b) => gain(b).gain - gain(a).gain).slice(0, 4);
+  await more(top, 26, 7);
+  process.stdout.write("Played against the list (objective over both starts, paired):\n");
+  for (const x of cands) process.stdout.write(`  ${gainWords(gain(x))} [${x.dps.length} seeds]${x.dps.length > 6 && judgeEdit(base, x.dps, 6).pass ? " passes" : ""}: ${x.text}\n`);
+  return top.filter((x) => judgeEdit(base, x.dps, 6).pass).sort((a, b) => gain(b).gain - gain(a).gain)[0] ?? null;
+}
+
+/** The found list against the given one on 48 seeds from 3001, with the example checks of both, and saved. */
+async function confirm(p: Player, found: RuleList, text: string, save: string | undefined): Promise<void> {
+  const [a, b] = (await p.play([p.s.list, found], 48, 3001)) as [number[], number[]];
+  const fails = (l: RuleList) => exampleChecks(p.s.data, (p.s.starts[0] as Setup["starts"][number]).scenario, p.s.starts[1]?.scenario, l).filter((x) => !checksPass(x.checks)).length;
+  process.stdout.write(`\nOn 48 seeds from 3001: ${gainWords(pairedGain(a, b))} (complexity ${learnability(p.s.list).complexity} -> ${learnability(found).complexity}; example checks failing ${fails(p.s.list)} -> ${fails(found)} of 3): ${text}\n`);
+  if (save) writeFileSync(save, ruleListText(p.s.data, found, text));
+}
+
+const cpuWords = (p: Player, from: NodeJS.CpuUsage) => ((c) => `${p.runs} runs, ${((c.user + c.system) / 1e6).toFixed(0)} s CPU`)(process.cpuUsage(from));
+
 async function propose(argv: readonly string[]): Promise<void> {
   const { values: v, positionals } = parseArgs({ args: [...argv], allowPositionals: true, options: { team: { type: "string" }, scenario: { type: "string" }, rules: { type: "string" }, horizon: { type: "string" }, most: { type: "string" }, play: { type: "boolean" }, workers: { type: "string" }, save: { type: "string" } } });
   const s = setupOf(v);
@@ -505,38 +559,43 @@ async function propose(argv: readonly string[]): Promise<void> {
   // Moments were traced to 300 s less the last horizon; a fight has as many more in proportion.
   const span = 300 / (300 - (c.head.horizons.at(-1) as number));
   const props = proposeRules(s.data, s.list, rolloutCues(s.data, team), samplesOf(c, stepsByName(s.data, team), numbers(v.horizon ?? "30,45,60")), { weight: span, most: Number(v.most ?? 16) });
-  const pc = (x: number, d = 2) => `${x >= 0 ? "+" : ""}${(100 * x).toFixed(d)}%`;
-  process.stdout.write(`${props.length} edits (first order, biased up by the pick), gains as shares of a fight's damage:\n`);
-  for (const p of props) process.stdout.write(`  ${pc(p.perFight)} a fight; ${p.support} moments at ${pc(p.mean, 3)} ± ${(100 * p.se).toFixed(3)}; complexity ${learnability(p.list).complexity}: ${p.text}\n`);
+  printProposals(props);
   if (!v.play || props.length === 0) return;
   const c0 = process.cpuUsage();
-  const { settings } = playSettings(s.data, (s.starts[0] as Setup["starts"][number]).scenario, { seconds: 300, workers: Number(v.workers ?? 1) });
-  let runs = 0;
-  const play = async (lists: readonly RuleList[], n: number, first: number): Promise<number[][]> => {
-    const jobs = lists.flatMap((l) => s.starts.flatMap((x) => seedJobs(x.scenario, l, settings, n, {}, first)));
-    runs += jobs.length;
-    const r = (await runRulesJobs(s.data, jobs, settings.workers)).map((x) => x.sustainedDps);
-    return lists.map((_, i) => startsObjective(s.starts.map((__, k) => r.slice((i * s.starts.length + k) * n, (i * s.starts.length + k + 1) * n))));
-  };
-  const words = (g: { readonly gain: number; readonly se: number }) => `${pc(g.gain)} ± ${(100 * g.se).toFixed(2)}`;
-  const cands = props.map((p: RuleProposal) => ({ p, list: resolveRuleList(s.data, team, p.list), dps: [] as number[] }));
-  const [base3] = await play([s.list], 32, 1);
-  const base = base3 as number[];
-  (await play(cands.map((x) => x.list), 3, 1)).forEach((d, i) => ((cands[i] as (typeof cands)[number]).dps = d));
-  const go = cands.filter((x) => ((g) => g.gain > -2 * g.se)(pairedGain(base.slice(0, 3), x.dps)));
-  (await play(go.map((x) => x.list), 3, 4)).forEach((d, i) => ((go[i] as (typeof cands)[number]).dps = [...(go[i] as (typeof cands)[number]).dps, ...d]));
-  const top = go.filter((x) => pairedGain(base, x.dps).gain > 0).sort((a, b) => pairedGain(base, b.dps).gain - pairedGain(base, a.dps).gain).slice(0, 4);
-  (await play(top.map((x) => x.list), 26, 7)).forEach((d, i) => ((top[i] as (typeof cands)[number]).dps = [...(top[i] as (typeof cands)[number]).dps, ...d]));
-  process.stdout.write("\nPlayed against the list (objective over both starts, paired):\n");
-  for (const x of cands) process.stdout.write(`  ${words(pairedGain(base, x.dps))} [${x.dps.length} seeds]${x.dps.length > 6 && judgeEdit(base, x.dps, 6).pass ? " passes" : ""}: ${x.p.text}\n`);
-  const best = top.filter((x) => judgeEdit(base, x.dps, 6).pass).sort((a, b) => pairedGain(base, b.dps).gain - pairedGain(base, a.dps).gain)[0];
-  if (best) {
-    const [a, b] = (await play([s.list, best.list], 48, 3001)) as [number[], number[]];
-    process.stdout.write(`\nThe best, on 48 seeds from 3001: ${words(pairedGain(a, b))}: ${best.p.text}\n`);
-    if (v.save) writeFileSync(v.save, ruleListText(s.data, best.list, best.p.text));
+  const p = new Player(s, Number(v.workers ?? 1));
+  const best = await judgeRound(p, s.list, props);
+  if (best) await confirm(p, best.list, best.text, v.save);
+  process.stdout.write(`${cpuWords(p, c0)}\n`);
+}
+
+async function search(argv: readonly string[]): Promise<void> {
+  const { values: v } = parseArgs({ args: [...argv], options: { team: { type: "string" }, scenario: { type: "string" }, rules: { type: "string" }, rounds: { type: "string" }, fights: { type: "string" }, most: { type: "string" }, guided: { type: "boolean" }, workers: { type: "string" }, save: { type: "string" } } });
+  const s = setupOf(v);
+  const c0 = process.cpuUsage();
+  const p = new Player(s, Number(v.workers ?? 1));
+  let list = s.list;
+  const kept: string[] = [];
+  if (v.guided) {
+    const [full, zero] = s.starts as [Setup["starts"][number], Setup["starts"][number]];
+    const g = await guidedSearch(s.data, full.scenario, s.list, { workers: p.workers, checkSeeds: 0, verifySeeds: 0, also: { scenario: zero.scenario, label: "from zero" }, progress: (l) => process.stderr.write(`${l}\n`) });
+    p.runs += g.runs;
+    for (const r of g.rounds) process.stdout.write(`Round ${r.round}: ${r.tried.length} edits, ${r.kept ? `kept "${r.kept.text}" ${gainWords(r.kept.judged ?? r.kept.screen)}` : "nothing passes"}\n`);
+    process.stdout.write(`${cpuWords(p, c0)}\n`);
+    kept.push(...g.rounds.flatMap((r) => (r.kept ? [r.kept.text] : [])));
+    if (kept.length) await confirm(p, guidedOutList(g), kept.join("; then "), v.save);
+    return;
   }
-  const cpu = process.cpuUsage(c0);
-  process.stdout.write(`${runs} runs, ${((cpu.user + cpu.system) / 1e6).toFixed(0)} s CPU\n`);
+  for (let round = 1; round <= Number(v.rounds ?? 3); round++) {
+    const e = await rolloutEdits(s.data, s.starts, list, p.settings, (jobs) => p.jobs(jobs), { seeds: Number(v.fights ?? 2), most: Number(v.most ?? 24) });
+    process.stdout.write(`\nRound ${round}: ${e.fights} fights, ${e.moments} moments, ${e.rollouts} rollouts (${cpuWords(p, c0)})\n`);
+    printProposals(e.proposals);
+    const best = e.proposals.length ? await judgeRound(p, list, e.proposals) : null;
+    process.stdout.write(`Round ${round}: ${best ? `kept "${best.text}"` : "nothing passes"} (${cpuWords(p, c0)})\n`);
+    if (!best) break;
+    list = best.list;
+    kept.push(best.text);
+  }
+  if (kept.length) await confirm(p, list, kept.join("; then "), v.save);
 }
 
 async function main(argv: readonly string[]): Promise<void> {
@@ -547,7 +606,8 @@ async function main(argv: readonly string[]): Promise<void> {
   else if (cmd === "propose") await propose(rest);
   else if (cmd === "improve") await improve(rest);
   else if (cmd === "explain") explain(rest);
-  else throw new Error("collect, report, headroom, improve, explain or propose (--help)");
+  else if (cmd === "search") await search(rest);
+  else throw new Error("collect, report, headroom, improve, explain, propose or search (--help)");
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -14,7 +14,8 @@
 
 import { apply, createContext, earliestStart, buttonSkill, buttonSkills, FPS, isStaggered, landedHits, maxEnergy, maxPoise, spAt, startsNow, activeAt, type GameData, type LandedHit, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState } from "../core.ts";
 import { searchRotation, type SearchOptions } from "./search.ts";
-import { playRules, type PolicyCue, type PolicyFork, type PolicyOptions, type PolicyRun, type PolicyStep, type RuleList } from "./policy.ts";
+import type { DeviationSample } from "./ruleproposals.ts";
+import { playRules, stepsOf, type PolicyCue, type PolicyFork, type PolicyOptions, type PolicyRun, type PolicyStep, type RuleList } from "./policy.ts";
 
 /** A moment of a list's run a rollout branches from. */
 export interface Decision {
@@ -204,6 +205,62 @@ export function treeBranch(data: GameData, scenario: Omit<TimelineScenario, "rot
   const prefix = run.rotation.filter((a) => (a.at as number) < frame);
   const r = searchRotation(data, { ...scenario, durationFrames: frame + Math.round(seconds * FPS) }, { beamWidth: 6, seeds: 1, runs: 0, maxExpansions: 1500, ...options }, { prefix, fromFrame: frame, hitsFrom: frame });
   return r.rotation.slice(prefix.length);
+}
+
+/** What sampleDeviations plays at each decision, and how many. */
+export interface SampleOptions {
+  /** Seconds a rule that fired is held (default 5 and 10: the shorter holds said little apart from the longer, round 85). */
+  readonly holds?: readonly number[];
+  /** Seconds after the moment the gain is read at, their mean taken (default 30, 45, 60: a taper, less of the last seconds' noise). */
+  readonly horizons?: readonly number[];
+  /** Seconds between the moments sampled where no rule fired (default 6). */
+  readonly sample?: number;
+  /** At most so many firings of one rule a fight, evenly thinned (default 12), each standing for its share. */
+  readonly perRule?: number;
+}
+
+export const SAMPLE_DEFAULTS: Required<SampleOptions> = { holds: [5, 10], horizons: [30, 45, 60], sample: 6, perRule: 12 };
+
+/** The deviations tried at a decision: the rule that fired held, and each button that could start pressed first (but the rule's own). */
+export function deviationsAt(list: RuleList, d: Pick<Decision, "rule" | "startable">, holds: readonly number[]): { readonly hold?: number; readonly press?: PolicyStep; readonly dev: Deviation }[] {
+  const own = d.rule === null ? undefined : stepsOf(list.rules[d.rule] as RuleList["rules"][number])[0];
+  return [
+    ...(d.rule === null ? [] : holds.map((hold) => ({ hold, dev: { hold: [{ rule: d.rule as number, frames: Math.round(hold * FPS) }] } }))),
+    ...d.startable.filter((s) => !(own && own.operator === s.operator && own.cast === s.cast)).map((press) => ({ press, dev: { press: [press] } })),
+  ];
+}
+
+/**
+ * One fight of the list and what other decisions along it gain, as proposeRules reads them: each on the fight's own
+ * future (one draw a moment: an edit is judged over many moments by what a player sees there, never picked per moment,
+ * so the future isn't seen by the choice).
+ */
+export function sampleDeviations(data: GameData, scenario: Omit<TimelineScenario, "rotation">, list: RuleList, options: PolicyOptions, cues: readonly PolicyCue[], fight: string, o: SampleOptions = {}): { readonly samples: readonly DeviationSample[]; readonly rollouts: number } {
+  const s = { ...SAMPLE_DEFAULTS, ...o };
+  const frames = s.horizons.map((h) => Math.round(h * FPS));
+  const t = traceList(data, scenario, list, options, { cues, sampleEvery: Math.round(s.sample * FPS), before: scenario.durationFrames - (frames.at(-1) as number) });
+  const whole = t.run.total;
+  const of = new Map<number | null, number>();
+  for (const d of t.decisions) of.set(d.rule, (of.get(d.rule) ?? 0) + 1);
+  const nth = new Map<number | null, number>();
+  const samples: DeviationSample[] = [];
+  let rollouts = 0;
+  for (const d of t.decisions) {
+    const i = nth.get(d.rule) ?? 0;
+    nth.set(d.rule, i + 1);
+    const n = of.get(d.rule) as number;
+    const keep = d.rule === null ? n : Math.min(n, s.perRule);
+    // The i-th of n is kept when it crosses a multiple of n / keep.
+    if (Math.floor(((i + 1) * keep) / n) === Math.floor((i * keep) / n)) continue;
+    const base = frames.map((h) => t.damageAt(d.frame + h) - t.damageAt(d.frame));
+    for (const { dev, ...what } of deviationsAt(list, d, s.holds)) {
+      rollouts++;
+      const r = rollout(data, scenario, list, options, d.fork, dev, frames);
+      const gain = r.reduce((a, x, j) => a + x - (base[j] as number), 0) / frames.length / whole;
+      samples.push({ fight, frame: d.frame, rule: d.rule, cues: d.cues, recent: d.recent, ...what, gain, weight: n / keep });
+    }
+  }
+  return { samples, rollouts };
 }
 
 /** The fork with a deviation's presses queued and its rules held (its `rotation` isn't played here: rollout). */
