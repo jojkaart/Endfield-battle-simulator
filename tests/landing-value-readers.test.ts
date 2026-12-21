@@ -9,6 +9,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { codeLines } from "./helpers/code-text.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const sources = (dir: string) =>
@@ -54,10 +55,9 @@ const ON_CALL = /\)\.exact\b/;
 
 describe("a landing's two damage values", () => {
   const lines = ["packages/logs/src", "packages/cli/src"].flatMap(sources).flatMap((f) =>
-    readFileSync(join(ROOT, f), "utf8")
-      .split("\n")
-      .map((line, i) => ({ f, i, line }))
-      .filter(({ line }) => /\.exact\b/.test(line.replace(ON_CALL, "")) && !/^\s*(\/\/|\/?\*)/.test(line)),
+    codeLines(readFileSync(join(ROOT, f), "utf8"), /\.exact\b/)
+      .filter(({ line }) => /\.exact\b/.test(line.replace(ON_CALL, "")))
+      .map((l) => ({ f, ...l })),
   );
 
   it("lists every reader of `.exact` outside a damage path's own result, with why (else: enginecheck.ts landingCheckValue)", () => {

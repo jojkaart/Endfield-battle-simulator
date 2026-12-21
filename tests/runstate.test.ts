@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { declarationFate, declarationText, DONE_FAILURE, DONE_SUCCESS, type DoneWorld, doneExit, doneLineOf, holdoutReach, openedBy, outputState, RUNS_DIR, rerunLines, runRecordFile, sameNewTests, tailOf, touchingDeclaration, waitDone, waitDoneOptions, waitOptions, waitProgress, waitRef, where } from "../scripts/runstate.ts";
+import { codeLines } from "./helpers/code-text.ts";
 import { tempRepo } from "./helpers/git-repo.ts";
 
 describe("runstate --where", () => {
@@ -174,12 +175,7 @@ describe("runstate --where", () => {
     const root = join(import.meta.dirname, "..");
     const naming = (readdirSync(join(root, "scripts"), { recursive: true }) as string[])
       .filter((f) => f.endsWith(".ts") && f !== "runstate.ts")
-      .filter((f) => {
-        const code = readFileSync(join(root, "scripts", f), "utf8")
-          .replace(/\/\*[\s\S]*?\*\//g, "")
-          .replace(/(^|\s)\/\/.*$/gm, "");
-        return /scratch\/runs|["']scratch["']\s*,\s*["']runs["']/.test(code);
-      });
+      .filter((f) => codeLines(readFileSync(join(root, "scripts", f), "utf8"), /scratch\/runs|["']scratch["']\s*,\s*["']runs["']/).length > 0);
     expect(naming, "a file of its own outside scratch/runs/ (merge.ts SAVED_TESTS), or a job's record through runstate.ts runRecordFile").toEqual([]);
     expect(runRecordFile("merge-tests")).toBe(join(RUNS_DIR, "merge-tests.json"));
   });

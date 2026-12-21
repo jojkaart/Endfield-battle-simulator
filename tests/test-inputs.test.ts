@@ -7,6 +7,7 @@ import { join } from "node:path";
 import type { VitestReport } from "../scripts/premerge.ts";
 import { describe, expect, it } from "vitest";
 import { changedLines, keyReach, keyReasons, NOT_SCANS, registeredScan, SCAN_FOLDER_LITERALS, SCAN_LISTS, scanLiteralLines, snapshotListing, snapshotReads, unregisteredScan, type InputKey } from "../scripts/test-inputs.ts";
+import { codeLines, codeText } from "./helpers/code-text.ts";
 import { callersOf, callerWords, changedNames, codeIds, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namedTestsOf, namesInCode, namesWord, reachesAllLines, tooCommonLine, pathReaders, relatedTests, runCommands, scansAt, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, treeWithDisk, type Tree } from "../scripts/test-inputs.ts";
 import { headerChecks, headerScans, REGISTRY_CHECKS, registryChecks } from "../scripts/registry-checks.ts";
 import { exampleReadersOf, failedFiles, inSmoke, keptMovedLines, keptMoves, movedFromLines, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
@@ -263,6 +264,27 @@ describe("the tests that name a change", () => {
     expect(namesInCode("// castCooldowns\nconst s = `castCooldowns: ${x}`;", "castCooldowns")).toBe(true);
     expect(namesInCode("// castCooldowns only here", "castCooldowns")).toBe(false);
     expect(namesInCode('assume: { "combo-window-cooldown": "open" }', "combo-window-cooldown")).toBe(true);
+  });
+
+  // Round 84 (the round-73-b-runs-records report point 3): what a source-scan test reads (tests/helpers/code-text.ts).
+  it("blanks a source's comments and keeps its literals, each line at its number", () => {
+    const text = [
+      "// scratch/runs in a header",
+      "/** a doc comment",
+      " plain line: x.secret.call",
+      " */",
+      "const url = \"https://a//b\"; // x.secret.call",
+      "const t = `// ${/* why */ url} /* kept */`;",
+      "const re = /\\/\\/.*$/; /* out */ call(url /* arg */);",
+      "",
+      "// the end",
+    ].join("\n");
+    const code = codeText(text);
+    expect(code).toHaveLength(text.length);
+    expect(code.split("\n").map((l) => l.trimEnd())).toEqual(["", "", "", "", "const url = \"https://a//b\";", "const t = `// ${          url} /* kept */`;", "const re = /\\/\\/.*$/;           call(url          );", "", ""]);
+    expect(codeLines(text, /url/).map((l) => l.i)).toEqual([4, 5, 6]);
+    expect(codeLines(text, /\.secret\.call/)).toEqual([]);
+    expect(() => codeLines(text, /url/g)).toThrow(/no g or y flag/);
   });
 
   it("leaves a name more than TOO_COMMON_TESTS test files use without importing it to those importing it", () => {
