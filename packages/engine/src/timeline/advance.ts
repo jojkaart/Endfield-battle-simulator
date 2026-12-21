@@ -122,24 +122,47 @@ type Due =
  */
 function nextDue(ctx: TimelineContext, st: TimelineState, frame: number, orderAt?: OrderAt): Due | null {
   let item: Scheduled | null = null;
-  // Read only where two operators' hits at one frame are compared (dueBefore), built once per call then.
-  let byFrame: ReturnType<typeof consumerOperators> | undefined;
-  const consumers = { get: (f: number) => (byFrame ??= consumerOperators(ctx, st.scheduled, frame)).get(f) };
+  // The consumers are read only where two operators' hits at one frame are compared (dueBefore), built once per call
+  // then (LazyConsumers). No arrow in this function: one over its variables made V8 allocate its context and the
+  // closures at every call (round 83: 2.6 calls a landing).
+  const consumers = new LazyConsumers(ctx, st.scheduled, frame);
   for (const x of st.scheduled) if (x.frame <= frame && (!item || dueBefore(x, item, orderAt, consumers))) item = x;
   let due: Due | null = item ? { step: "scheduled", frame: item.frame, item } : null;
-  const rank = (d: Due) => IN_FRAME_RANK[d.step === "scheduled" ? stepOf(d.item) : d.step];
-  const consider = (d: Due) => {
-    if (!due || d.frame < due.frame || (d.frame === due.frame && rank(d) < rank(due))) due = d;
-  };
   const tick = nextTick(st.enemy);
-  if (tick !== null && tick <= frame) consider({ step: "statusTick", frame: tick });
+  if (tick !== null && tick <= frame) due = earlierDue(due, { step: "statusTick", frame: tick });
   const other = otherTargetTick(st);
-  if (other !== null && other.frame <= frame) consider({ step: "statusTick", frame: other.frame, target: other.target });
+  if (other !== null && other.frame <= frame) due = earlierDue(due, { step: "statusTick", frame: other.frame, target: other.target });
   const expiry = nextExpiry(st.buffs, frame);
-  if (expiry !== null) consider({ step: "buffExpiry", frame: expiry });
+  if (expiry !== null) due = earlierDue(due, { step: "buffExpiry", frame: expiry });
   const buffTick = nextBuffTick(st.buffs, frame);
-  if (buffTick) consider({ step: "buffTick", frame: buffTick.frame, buff: buffTick.b });
+  if (buffTick) due = earlierDue(due, { step: "buffTick", frame: buffTick.frame, buff: buffTick.b });
   return due;
+}
+
+/** A Due's place in the in-frame order (IN_FRAME_RANK). */
+function dueRank(d: Due): number {
+  return IN_FRAME_RANK[d.step === "scheduled" ? stepOf(d.item) : d.step];
+}
+
+/** The one of two that runs first (the one held on a tie of frame and rank). */
+function earlierDue(due: Due | null, d: Due): Due {
+  return !due || d.frame < due.frame || (d.frame === due.frame && dueRank(d) < dueRank(due)) ? d : due;
+}
+
+/** consumerOperators of a scheduled list up to a frame, worked out on the first read (nextDue: most calls read none). */
+class LazyConsumers {
+  private byFrame: ReturnType<typeof consumerOperators> | undefined;
+  private readonly ctx: TimelineContext;
+  private readonly scheduled: TimelineState["scheduled"];
+  private readonly frame: number;
+  constructor(ctx: TimelineContext, scheduled: TimelineState["scheduled"], frame: number) {
+    this.ctx = ctx;
+    this.scheduled = scheduled;
+    this.frame = frame;
+  }
+  get(f: number): ReadonlyMap<string, number> | undefined {
+    return (this.byFrame ??= consumerOperators(this.ctx, this.scheduled, this.frame)).get(f);
+  }
 }
 
 /**
