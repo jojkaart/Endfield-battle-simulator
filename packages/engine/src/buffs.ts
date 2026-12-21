@@ -140,6 +140,40 @@ export interface AttrFilters {
  * element: Shield, set by the loader from the game buff's tag).
  */
 export function buffReach(def: Pick<KitBuff, "modifiers" | "categories">): Partial<Record<BuffCategory, Element[]>> {
+  return reachOf(def).reach;
+}
+
+/** The categories of buffReach, in its order (an ActiveBuff's `categories`). */
+function reachCategories(def: Pick<KitBuff, "modifiers" | "categories">): readonly BuffCategory[] {
+  return reachOf(def).categoriesOf;
+}
+
+/** A kit buff's reach (buffReach) and its categories, kept by reachOf. */
+interface Reach {
+  readonly categories: KitBuff["categories"];
+  readonly reach: Partial<Record<BuffCategory, Element[]>>;
+  readonly categoriesOf: readonly BuffCategory[];
+}
+
+/**
+ * buffReach's answers, by a kit buff's modifiers list and its categories (a KitBuff is never changed in place, and an
+ * application's copy with its own duration keeps both lists: runActions' `applying`), so nothing goes stale (round 83:
+ * worked out at every application and buffApplied event, a Map and Sets each time). Frozen: the events share them.
+ */
+const reachKept = new WeakMap<readonly unknown[], Reach>();
+
+function reachOf(def: Pick<KitBuff, "modifiers" | "categories">): Reach {
+  const kept = reachKept.get(def.modifiers);
+  if (kept && kept.categories === def.categories) return kept;
+  const reach = reachOfNew(def);
+  for (const els of Object.values(reach)) Object.freeze(els);
+  Object.freeze(reach);
+  const entry: Reach = { categories: def.categories, reach, categoriesOf: Object.freeze(Object.keys(reach) as BuffCategory[]) };
+  reachKept.set(def.modifiers, entry);
+  return entry;
+}
+
+function reachOfNew(def: Pick<KitBuff, "modifiers" | "categories">): Partial<Record<BuffCategory, Element[]>> {
   const inferred = new Map<BuffCategory, Set<Element>>();
   const add = (c: BuffCategory, els: readonly Element[]) => inferred.set(c, new Set([...(inferred.get(c) ?? []), ...els]));
   for (const m of def.modifiers) {
@@ -229,7 +263,7 @@ export function applyBuff(data: GameData, build: Build, panel: StatPanel, skillI
     ...(buff.gameBuff ? { gameBuff: buff.gameBuff } : {}),
     ...(buff.sharedTimer ? { sharedTimer: true } : {}),
     ...(buff.link ? { link: true } : {}),
-    ...(((c) => (c.length ? { categories: c } : {}))(Object.keys(buffReach(buff)) as BuffCategory[])),
+    ...(((c) => (c.length ? { categories: c } : {}))(reachCategories(buff))),
     ...(buff.basicAttack ? { basicAttack: buff.basicAttack } : {}),
     owner: build.operator,
     target: buff.target,
