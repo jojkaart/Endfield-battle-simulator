@@ -523,15 +523,15 @@
  "snowshine-counter.scenario.json": {
   "total": 50842.213,
   "hits": 28,
-  "casts": 16,
+  "casts": 15,
   "perOperator": {
    "chr_0014_aurora": 50842.213
   },
-  "digest": "aaf822bf38f4",
+  "digest": "4b8597c6858c",
   "windows": [
-   "a10603996ae3",
-   "25d868db0ecb",
-   "96e851c72528"
+   "4d53eae7e18d",
+   "23dd009ff52f",
+   "d8fdf72f8288"
   ]
  },
  "tangtang-whirlpools.scenario.json": {
