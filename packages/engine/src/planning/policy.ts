@@ -6,7 +6,7 @@
 // operator's dive). The default action is the controlled operator's basic attack.
 
 import { distributionCritMode } from "./distribution.ts";
-import { contributionOf, hitSource, type ContributionReport, EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, landedHits } from "../core.ts";
+import { contributionOf, hitSource, type ContributionReport, EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, type EnemyActionSpec, landedHits } from "../core.ts";
 import { cueClassOf, cueDelaySeconds, earliestTimers, perceivedSeconds, timerLeaves, type CueClass, type PlayerProfile } from "./policyplayer.ts";
 
 // --- The format ----------------------------------------------------------------
@@ -434,8 +434,18 @@ export function resolveRuleList(data: GameData, team: readonly string[], list: R
  * at `seconds` (`efsim rules`' 300 by default) with its rotation emptied, as `efsim rules` plays it.
  */
 export function rulesFight<S extends TimelineScenario>(scenario: S, seconds = 300): S {
-  return { ...withSeconds(scenario, seconds), rotation: [] };
+  // The enemy attacks and charges as the logs show (round 82, the owner: "add enemy attacks so those combos light";
+  // EnemyActionSpec.typical, engine assumption enemy-attacks): unless the scenario times its own.
+  const own = scenario.enemyActions ?? [];
+  const typical = own.some((a) => a.kind === "attack" || a.kind === "charge") ? [] : TYPICAL_ENEMY_ACTIONS;
+  return { ...withSeconds(scenario, seconds), rotation: [], ...(typical.length ? { enemyActions: [...own, ...typical] } : {}) };
 }
+
+/** The enemy actions rulesFight adds: the enemy's typical attacks and charges (timeline/enemyattacks.ts). */
+export const TYPICAL_ENEMY_ACTIONS: readonly EnemyActionSpec[] = [
+  { kind: "attack", typical: true },
+  { kind: "charge", typical: true },
+];
 
 /**
  * The fight a rules list plays with `efsim rules`' crit mode (round 71, the si-mimino-rossi-endmin-team report point 4:
