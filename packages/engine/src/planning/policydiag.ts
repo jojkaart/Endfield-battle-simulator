@@ -472,27 +472,29 @@ export function checkRuleRun(data: GameData, scenario: Omit<TimelineScenario, "r
   const stateBefore = (j: number): TimelineState => (j < states.length ? (states[j] as TimelineState) : st);
   // The presser's own ultimate state: its buffs applied since its last ultimate cast, within that cast's duration.
   const cutsOwnUltimate: RuleRunChecks["cutsOwnUltimate"][number][] = [];
-  // The run's presses after press `skip`, without it, to `until`. A later press that can't start there (it needed the
-  // one left out: the combo its hit lit, its own second stage) ends the replay's presses, or with `goOn` is left out alone.
-  const replayTo = (from: TimelineState, skip: number, until: number, goOn = false): TimelineState => {
+  // The run's presses from press `next` on, from a state without the judged one, to `until`. A later press that can't
+  // start there (it needed the one left out: the combo its hit lit, its own second stage) is left out alone.
+  const replayOn = (from: TimelineState, next: number, until: number): { readonly state: TimelineState; readonly next: number } => {
     let s = from;
-    for (let j = skip + 1; j < run.rotation.length && (run.rotation[j]?.at as number) <= until; j++) {
+    let j = next;
+    for (; j < run.rotation.length && (run.rotation[j]?.at as number) <= until; j++) {
       try {
         s = apply(ctx, s, run.rotation[j] as RotationAction);
       } catch (e) {
         if (!(e instanceof EngineError)) throw e;
-        if (!goOn) break;
       }
     }
-    return advance(ctx, s, Math.max(s.frame, until));
+    return { state: advance(ctx, s, Math.max(s.frame, until)), next: j };
   };
   // A buff only damage modifiers read (onlyModifiersRead) is lost only where a hit after the press would have read it:
-  // the run without the press, to the buff's own end, lands a hit after the press with its modifier. A later press that
-  // needed this one is left out there: its hits couldn't have been made without the cut (round 84, the
+  // the run without the press (`without`, gone on with to the buff's own end), lands a hit after the press with its
+  // modifier. The hits of a later press that needed this one couldn't have been made without the cut (round 84, the
   // round-80-slot-swap report point 3: any such press had counted as a cut, and Rossi's combo or battle skill, which
   // lights the team's combos and her own second stage, "cut" ult_crit_damage after its last hit in 11 of 32 runs).
-  const readAfter = (i: number, at: number, operator: string, id: string, ends: number): boolean =>
-    landedHits(replayTo(states[i] as TimelineState, i, Math.min(scenario.durationFrames, ends), true)).some((h) => h.frame > at && h.modifiers.some((m) => m.kitBuff?.owner === operator && m.kitBuff.id === id));
+  const readAfter = (without: ReturnType<typeof replayOn>, at: number, operator: string, id: string, ends: number): boolean => {
+    const reads = (st: TimelineState) => landedHits(st).some((h) => h.frame > at && h.modifiers.some((m) => m.kitBuff?.owner === operator && m.kitBuff.id === id));
+    return reads(without.state) || reads(replayOn(without.state, without.next, Math.min(scenario.durationFrames, ends)).state);
+  };
   run.rotation.forEach((a, i) => {
     const kind = kindOf(a.operator, a.skill);
     if (kind !== "battle" && kind !== "combo") return;
@@ -514,12 +516,12 @@ export function checkRuleRun(data: GameData, scenario: Omit<TimelineScenario, "r
     const live = (s: TimelineState, id: string) => s.buffs.filter((b) => b.id === id && b.owner === a.operator && b.cast === undefined && activeAt(b, h));
     const ids = [...new Set(own.map((b) => b.id))].filter((id) => live(withPress, id).length === 0 && !spentByPress(ctx.kits.get(a.operator), a.skill, id));
     if (ids.length === 0) return;
-    const without = replayTo(states[i] as TimelineState, i, h);
+    const without = replayOn(states[i] as TimelineState, i + 1, h);
     for (const id of ids) {
-      const kept = live(without, id);
+      const kept = live(without.state, id);
       if (kept.length === 0 || live(withPress, id).length > 0) continue;
       const ends = Math.max(...kept.map((b) => b.expiresAt));
-      if (onlyModifiersRead(ctx.kits.get(a.operator), id) && !readAfter(i, at, a.operator, id, ends)) continue;
+      if (onlyModifiersRead(ctx.kits.get(a.operator), id) && !readAfter(without, at, a.operator, id, ends)) continue;
       cutsOwnUltimate.push({ frame: at, operator: a.operator, skill: a.skill, buff: id, rule: run.presses[i]?.rule ?? null, ultimate: ult.frame, ends });
     }
   });
