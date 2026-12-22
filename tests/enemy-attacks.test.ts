@@ -12,10 +12,10 @@ import {
   createContext,
   earliestStart,
   init,
-
   playRules,
   resolveRuleList,
   rulesFight,
+  startsBy,
   typicalActionsOf,
   typicalAttacks,
   withSeconds,
@@ -125,6 +125,19 @@ describe("a slow-down that starts later than its cast (state.ts PendingStop)", (
     const after = advance(ctx, windowed(cut, first + 100), first - 20 + FROM);
     expect(next(after)).toEqual([second]);
     expect(after.comboWindow["x"]?.until).toBe(first + 100);
+  });
+
+  it("moves a teammate's next press as it will: judged across the stop or from its frame, the same start", () => {
+    const GILBERTA = "chr_0013_aglina";
+    const at = first - 20;
+    const finisher = cast(init(ctx), "power_attack", at);
+    const st = castSkill(ctx, advance(ctx, finisher, at + 10), GILBERTA, `${GILBERTA}_normal_skill`, at + 10, false).state;
+    const next = { operator: GILBERTA, skill: `${GILBERTA}_normal_skill` };
+    const start = earliestStart(ctx, advance(ctx, st, at + FROM), next);
+    const frame = "frame" in start ? start.frame : NaN;
+    expect(frame).toBeGreaterThan(at + FROM);
+    expect(earliestStart(ctx, st, next)).toEqual({ frame });
+    expect([startsBy(ctx, st, next, frame - 1), startsBy(ctx, st, next, frame)]).toEqual([false, true]);
   });
 });
 
