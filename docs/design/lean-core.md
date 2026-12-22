@@ -401,6 +401,8 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | Of several stops the slowest counts; a new one holds only for what the others don't | clock.ts slowDown | data |
 | A cast slows everyone but its caster; the world has every buff, status and window | clock.ts slowDown | data, logs |
 | Inside their own ultimate an operator isn't held; from its end on they are | clock.ts slowDown | logs, Mechanics 6.2 |
+| A skill can end the combos' slow-downs that run (Arcane's combo): whom they held goes on from there; one whose own combo ran since before wasn't held and gets nothing back | clock.ts resetSlowdowns | data; the engine's error in it below |
+| A field's hits are on the world's clock from their launch, a trigger's from the start, so their operator's own stops hold them too | schedule.ts shiftClock | data (a buff the cast gives deals them) and logs: Zhuang Fangyi's Thunder Strikes |
 | Combos pressed together run each on its caster's clock | `combo-overlap` | logs |
 | SP and cooldowns run through every stop | resources.ts | logs, Mechanics 6.2 |
 | A Stagger's stop is none inside an ultimate's; inside a combo's slow-down both count in full | `break-hold`, `break-hold-combo` | logs |
@@ -414,6 +416,8 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | rule | in the engine | settled by |
 |---|---|---|
 | What hasn't left a cast goes when it is cut | schedule.ts cancelCast | data, Mechanics 7.1 |
+| How often a hit lands, where the fight says it (Thunderlances on the field), is read as the cast starts or the trigger acts | casting.ts plannedLandings | data |
+| What of a projectile that nobody aims reaches the enemy goes by who is controlled as it lands: a share of its damage, not a chance | `follower-reach` | logs |
 | The SP a skill gives comes with its first landing | casting.ts plannedLandings | assumed |
 | SP given back is spent first and gives no energy | resources.ts gainSp | data |
 | A skill of a higher priority starts at once, others when the running one lets them | timing.ts actionGate | assumed for the priority |
@@ -457,6 +461,11 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   (Typhoeus: docs/tried/2026-12-22-typhoeus-kept-under-shut.diff), that is a field of her opening, refused by name
   until set C has her.
 
+- *A slow-down's early end gives back time nobody lost.* The engine moves everything of an operator forward by what was left
+  of the combos' slow-downs, also what was pressed inside them, which they never held: Arcane's own combo inside a
+  teammate's comes up to 26 frames early. The core does the same, so that fights compare; the fix, in both: only what was
+  under way when the slow-down began. It also gives an operator back a stop that spared them, which the core doesn't.
+
 - *A teammate's ultimate takes control* (Laevatain's, Yvonne's), and the engine's player, who never swaps back, makes no
   basic attack any more: Si, Laevatain, Liino and Gilberta (examples/si-laevatain-liino-gilberta), Si controlled, 300 s,
   seed 1, make 382 without a rule and 1 with the one rule `{"when": {"ultimate": "Laevatain"}, "do": {"operator":
@@ -476,6 +485,10 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   Corrosion applied before the stop, and one applied inside a stop counts from the stop's end). The core holds both. In
   `node scripts/lean.ts random --teams --kits "Camille" --seed 94 --lists 1` a Corrosion and a Stagger break come with
   the hit that opens a combo: its third second counts 3 frames early.
+
+- *A Link given while a stop runs* doesn't wait for the rest of the stop in the engine alone (actions.ts, `case "link"`);
+  every buff a trigger gives does, and here a Link is one. `node scripts/lean.ts random --teams --kits "Laevatain" --seed 14
+  --lists 1`: 2 frames, which no cast has met yet.
 
 **Those without a reason: remove from the engine first?** (principle 10; nothing removed in this round)
 
@@ -592,8 +605,8 @@ time a trigger asks for (`eventRemaining`, Laevatain), which no jump, cut or hit
 
 | feature (kits) | how |
 |---|---|
-| `hit.world` 3, `action hits.world` 2, `hit.enemyDelay` 1, `hit.enemyHeld` 1, `a number of landings the fight changes` 2, `hit.landedCount` 1, `0 landings at 1 frames` 2, `0 landings at 11 frames` 1, `0 landings at 23 frames` 1, `0 landings at 35 frames` 1 | an entry of the schedule says whose clock; a number read as the cast starts (0 landings at a frame: none until the fight says more) |
-| `hit.followsControlled` 1, `action endControl` 1, `timing resets (a dilation back to 1)` 1, `a hit-stop on the target` 1 | the last three are `stops.rs` and `holds.rs`, the very last also the deed (model/effects.rs `HitStop`) and the compiler's `hitStop` (acting.ts) |
+| `hit.enemyDelay` 1, `hit.enemyHeld` 1, `hit.landedCount` 1 | an entry of the schedule says whose clock (kinds.rs `Clock`); how many of a number planned land |
+| `action endControl` 1, `a hit-stop on the target` 1 | `stops.rs` and `holds.rs`, the last also the deed (model/effects.rs `HitStop`) and the compiler's `hitStop` (acting.ts) |
 | dives, dodges, the cues no list so far has | with the first list that needs them |
 
 First: 21 weapons and gear sets that lack only this: Umbral Torch, Never Rest, Exemplar, Swordmancer, and so on.
@@ -604,8 +617,8 @@ now. What some stages' enemies have of their own is refused by its field's name:
 Stagger bar (14) or without attributes at the fight's level (20) stays refused, by that name: there is no fight to compare.
 
 **Deleted in stage 1 because nothing that plays used it**, so to write again with its first kit, not to look for:
-listeners on Combustion's ticks, control actions and their timers, conditions on being controlled, a value's two
-sides, hits on the world's clock, a Lift's own end, the Lift that Shatters.
+listeners on Combustion's ticks, control actions and their timers, a value's two
+sides, a Lift's own end, the Lift that Shatters.
 
 25 of the 31 operators left need all three sets, so the operators come in the last third. Until then a feature's proof is
 its small test on a made-up kit, and the kits of one or two sets as soon as they play. The three agents merge often, and

@@ -21,10 +21,12 @@ const TRIES = 10;
 /** The objects the compiler never takes apart itself, so that a field nobody knows passes. */
 const NOT_ITS_OWN: readonly (readonly [place: RegExp, whose: string])[] = [
   [/^equipment$/, "the engine puts the parts of a weapon's or set's kit into its wearer's"],
+  [/^operator\.activeConditions/, "the engine puts them in place of the game's own conditions"],
   [/^operator\.assumptions/, "the engine has applied them"],
   [/^scenario\.(team|startEnergy|enemyActions)/, "the engine reads builds, energies and the enemy's attacks"],
   [/\.(if|recipients)\b/, "the engine answers what the build decides; the rest has its own test below"],
-  [/\.(base|chance|cooldown|duration|every|fraction|initial|maxStacks|poise|scaleValue|seconds|sp|value)\b/, "the same of values"],
+  [/\.followsControlled$/, "the engine knows whom such a hit follows, and says its share"],
+  [/\.(amount|base|capScale|chance|cooldown|duration|every|fraction|initial|maxStacks|poise|scaleValue|seconds|sp|value)\b/, "the same of values"],
   [/\.(cooldownFrom|reading|targetCheck|visible)\b/, "describes (gaps.ts)"],
   [/\.on$/, "the engine's own matcher reads it (listeners.ts)"],
 ];

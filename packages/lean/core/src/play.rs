@@ -5,6 +5,7 @@ use crate::damage::{NO_CAST, zones};
 use crate::events::Happened;
 use crate::fight::Fight;
 use crate::giving::gain_energy;
+use crate::holds::end_slowdowns;
 use crate::ids::{CastId, OperatorId, SkillId};
 use crate::kinds::Attack;
 use crate::landing::land_hit;
@@ -94,6 +95,7 @@ fn happen(model: &Model, fight: &mut Fight, due: Due) {
             jump(model, fight, due.clock, of_a_cast(cast), skipped);
             hear_new(model, fight, start, None);
         }
+        Coming::Reset => end_slowdowns(model, fight),
         Coming::End => {
             let start = fight.events.end();
             end_cast(model, fight, due.clock, of_a_cast(cast));

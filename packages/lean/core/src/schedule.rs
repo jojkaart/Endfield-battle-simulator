@@ -3,7 +3,7 @@
 use crate::acting::Skip;
 use crate::events::{Event, Happened, Origin};
 use crate::ids::{BuffId, CastId, HitId, OperatorId, SkillId, TriggerId};
-use crate::kinds::{Element, SkillKind};
+use crate::kinds::{Clock, Element, SkillKind};
 use crate::model::Model;
 use crate::time::{Frame, Hold};
 use serde::Serialize;
@@ -70,6 +70,8 @@ pub enum Coming {
     Hit(ComingHit),
     /// The cast goes on at another of its frames.
     Jump(Skip),
+    /// The slow-downs end that its skill resets.
+    Reset,
     End,
     TeammateAttack(AttackAfter),
 }
@@ -117,7 +119,7 @@ impl Coming {
             Coming::Actions { after_hits: true, .. } => Step::ActionAfterHits,
             Coming::Energy { .. } => Step::Energy,
             Coming::Hit(_) => Step::Hit,
-            Coming::Jump(_) | Coming::End => Step::SkillPath,
+            Coming::Jump(_) | Coming::Reset | Coming::End => Step::SkillPath,
             Coming::TeammateAttack(_) => Step::TeammateAttack,
         }
     }
@@ -139,6 +141,13 @@ impl Entry {
 
     fn of_cast(&self, cast: CastId) -> Option<OfCast> {
         self.due.cast.filter(|of| of.cast == cast)
+    }
+
+    /// Whose time it is on.
+    fn clock(&self, model: &Model, now: Frame) -> Clock {
+        let Coming::Hit(coming) = self.due.what else { return Clock::Own };
+        let has_left = self.due.cast.is_none_or(|of| of.still_leaves(now).is_none());
+        if has_left { model.hits[coming.hit.0].clock } else { Clock::Own }
     }
 }
 
@@ -189,8 +198,12 @@ impl Schedule {
     }
 
     /// An operator's clock stands still.
-    pub fn hold(&mut self, operator: OperatorId, hold: Hold) {
-        self.hold_entries(hold, |x| x.due.clock == operator);
+    pub fn hold(&mut self, model: &Model, operator: OperatorId, hold: Hold) {
+        self.hold_entries(hold, |x| x.due.clock == operator && x.clock(model, hold.start) == Clock::Own);
+    }
+
+    pub fn hold_world(&mut self, model: &Model, hold: Hold) {
+        self.hold_entries(hold, |x| x.clock(model, hold.start) == Clock::World);
     }
 
     pub fn hold_bursts(&mut self, operator: OperatorId, hold: Hold) {

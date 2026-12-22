@@ -118,7 +118,7 @@ export function pressesOf(names: Names, rotation: readonly RotationAction[]): Pr
 interface CoreState {
   readonly casts: number;
   readonly now: number;
-  readonly schedule: { readonly entries: readonly { readonly due: { readonly frame: number } }[] };
+  readonly schedule: { readonly entries: readonly { readonly due: { readonly frame: number; readonly what: unknown } }[] };
   readonly acts: { readonly controlled: number; readonly operators: readonly { readonly running: Acting | null; readonly chain: readonly NextStep[] }[] };
   readonly buffs: { readonly active: readonly ActiveBuff[] };
   readonly statuses: Statuses;
@@ -426,7 +426,8 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
     links: active.filter((x) => names.buffs[x.buff]?.id === LINK && x.ends > now).map((x) => x.ends).sort((a, b) => a - b),
     nextAttacks: state.acts.operators.map(({ chain }) => step(chain)),
     reactions: reactions.flatMap((x, i) => (x && x.ends > now ? [`${REACTIONS[i]} ${x.level} to ${x.ends}, next tick ${frameOf(i === 0 ? x.next_tick : undefined)}`] : [])).sort(),
-    scheduled: state.schedule.entries.map((x) => x.due.frame).sort((a, b) => a - b),
+    // The engine works out what a reset changes as its cast starts.
+    scheduled: state.schedule.entries.flatMap(({ due }) => (due.what === "Reset" ? [] : [due.frame])).sort((a, b) => a - b),
     sp: [spNow(state), state.sp.returned],
     spGiven: together(statistics.sp.map((sp, i) => [`${names.operators[names.spSources[i]?.operator ?? -1]} ${names.spSources[i]?.from}`, sp])),
     stacks: state.stacks.counts,

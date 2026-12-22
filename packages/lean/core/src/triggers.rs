@@ -231,7 +231,13 @@ fn open_combo(fight: &mut Fight, opening: &ComboOpening, event: Event, behind: S
 
 fn schedule_hits(model: &Model, fight: &mut Fight, hits: &[TriggeredHit], now: bool, event: Event) {
     let at_once = |frame: Frame| now && frame == 0;
+    let comes = |fight: &Fight, triggered: &TriggeredHit| {
+        met(fight, model.hits[triggered.hit.0].at_cast.as_ref(), Moment::of(&event))
+    };
     for triggered in hits {
+        if !comes(fight, triggered) {
+            continue;
+        }
         let hit = &model.hits[triggered.hit.0];
         let what = Coming::Hit(coming_hit(model, fight, triggered, event));
         for &frame in hit.frames.iter().filter(|&&frame| !at_once(frame)) {

@@ -2,7 +2,7 @@
 // (rulePool), and teams made of the kits that play, each as far as the core knows them. A feature that lets it read
 // another cue, press another button or play another kit is in them from then on. tests/slow/lean-random-lists.test.ts
 // plays lists of them, `node scripts/lean.ts random` as many as wanted, and teams.
-import { nextRandom, rulePool, type Build, type GameData, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { Attr, nextRandom, rulePool, type Build, type GameData, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { ComparedFight, Unsupported, compileFight, compileRules, type Names } from "@efsim/lean";
 import { everyKit, supported, type Fight } from "./lean.ts";
 
@@ -85,7 +85,8 @@ export function randomTeams(from: Fight, named: readonly string[]): (seed: numbe
   const operators = worn.filter(({ name, build }) => name === data.operators[build.operator]?.name);
   const weapons = worn.filter(({ name, build }) => name === data.weapons[build.weapon?.id ?? ""]?.name);
   const sets = worn.filter(({ build }) => build.gear.length > 0);
-  const foods = Object.keys(data.foods ?? {});
+  // How a food's DEF counts isn't known (engine stats.ts `lineValue`), and a kit may read it.
+  const foods = Object.values(data.foods ?? {}).filter(({ buffs }) => buffs.every((x) => x.modifiers.every(({ attr }) => attr !== Attr.Def))).map(({ id }) => id);
   const teamOf = (draw: Draw) => {
     const chosen = several(operators, 4, draw).filter((x, i, all) => all.indexOf(x) === i);
     const wearing = chosen.map(({ name, build }) => {

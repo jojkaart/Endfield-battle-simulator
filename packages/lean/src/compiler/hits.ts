@@ -5,6 +5,8 @@ import {
   enemyAttr,
   eventMatches,
   finisherModifier,
+  followerShare,
+  landingFrames,
   reactionBase,
   skillValue,
   spGrantOf,
@@ -101,7 +103,7 @@ export class Hits {
       bonuses: _bonuses,
       branch,
       buffs,
-      count,
+      count: _count,
       damageType,
       detached,
       dive,
@@ -111,8 +113,10 @@ export class Hits {
       factor: _factor,
       finalStrike,
       fixedDamage,
-      frames,
+      followsControlled: _followsControlled,
+      frames: _frames,
       framesEvery: _framesEvery,
+      world,
       gains,
       heals,
       id,
@@ -136,9 +140,9 @@ export class Hits {
     team.gaps.lackIf(branch !== undefined && !ofSkill, reader.where, "a branch of a trigger's hits");
     team.gaps.lackIf(poiseOnly && (applies ?? buffs ?? energy ?? sp), reader.where, "a hit that only staggers and gives something");
     const finisher = ofSkill && team.data.skills[skillId]?.timing?.specification === FINISHER;
-    const landings = expressions.mustBeFixed(count, reader, "a number of landings");
-    const at = frames ?? new Array<number>(landings).fill(0);
-    team.gaps.lackIf(at.length !== landings, reader.where, `${landings} landings at ${at.length} frames`);
+    const landings = this.landings(hit, reader);
+    team.gaps.lackIf(!ofSkill && landings.times !== null, reader.where, "how often a trigger's hit lands, where the fight says it");
+    team.gaps.lackIf(world && ofSkill && launch === undefined, reader.where, "a hit on the world's clock that no launch puts there");
     const event = (crit: boolean): BattleEvent => ({
       type: "hit",
       frame: 0,
@@ -161,12 +165,14 @@ export class Hits {
       operator,
       kind,
       class: this.classes.number(ofClass),
-      frames: at,
+      frames: landings.frames,
+      times: landings.times,
       leaves: launch !== undefined ? { at: launch } : detached ? "unknown" : "asItLands",
+      clock: world ? "world" : "own",
       // Judged before anything the hit does. One that never holds stays: the hit's frame counts for its cast.
       condition: when && "castLink" in when ? null : expressions.condition(when, { ...reader, event: [] }),
       otherwise,
-      atCast: this.atCast(hit, kind, reader),
+      atCast: this.atCast(hit, landings.onlyIf, kind, reader),
       damage: poiseOnly ? "onlyStagger" : fixedDamage === undefined ? multiplier : "fixed",
       extra,
       finisher,
@@ -191,14 +197,31 @@ export class Hits {
     return this.names.push({ operator: team.id(operator), skillId, hitId: id, needsLink: when !== undefined && "castLink" in when }) - 1;
   }
 
-  /** What a hit needs as its cast starts: some of a stack, or a Link, which the cast takes then. */
-  private atCast({ if: when, requires }: KitHit, kind: SkillType | "none", reader: Reader): object | string | null {
+  /** When a hit lands, and what the fight says of it as the cast starts: whether at all (all its landings or none), and how often on each frame. */
+  private landings(hit: KitHit, reader: Reader): { readonly frames: readonly number[]; readonly onlyIf?: Predicate; readonly times: Value | null } {
+    const { count, frames, framesEvery } = hit;
+    if (typeof count === "number") return { frames: frames ?? new Array<number>(count).fill(0), times: null };
+    const times = this.expressions.value(count, { ...reader, event: [] });
+    if (isFixed(times)) return { frames: landingFrames(hit, times.fixed), times: null };
+    if (typeof count === "object" && "if" in count && (count.else ?? 0) === 0) {
+      const all = this.expressions.mustBeFixed(count.then, reader, "a number of landings");
+      return { frames: landingFrames(hit, all), onlyIf: count.if, times: null };
+    }
+    this.team.gaps.lackIf(frames?.length !== 1 || framesEvery !== undefined, reader.where, "a number of landings the fight says, on several frames");
+    return { frames: frames ?? [], times };
+  }
+
+  /** What a hit needs as its cast starts: some of a stack, or a Link, which the cast takes then, and what its number of landings asks. */
+  private atCast({ if: when, requires }: KitHit, onlyIf: Predicate | undefined, kind: SkillType | "none", reader: Reader): object | string | null {
     const { gaps } = this.team;
     const { stack: _, atLeast: _atLeast, below: _below, consume: _consume, consumeAt: _consumeAt, ...rest } = requires ?? { stack: "" };
     gaps.rest(rest, "hit.requires", reader.where);
-    if (when === undefined || !("castLink" in when)) return requires === undefined ? null : this.expressions.condition(needed(requires), { ...reader, event: [] });
+    if (when === undefined || !("castLink" in when)) {
+      const parts = [...(requires === undefined ? [] : [needed(requires)]), ...(onlyIf === undefined ? [] : [onlyIf])];
+      return this.expressions.condition(parts.length > 1 ? { all: parts } : parts[0], { ...reader, event: [] });
+    }
     gaps.rest({ ...when, castLink: undefined }, "castLink", reader.where);
-    gaps.lackIf(requires || when.castLink.atLeast, reader.where, "a hit that needs a Link and more");
+    gaps.lackIf(requires || onlyIf || when.castLink.atLeast, reader.where, "a hit that needs a Link and more");
     return kind === "battle" || kind === "ultimate" ? { anyBuff: this.buffs.linksOf(reader.operator) } : "never";
   }
 
@@ -263,6 +286,8 @@ export class Hits {
     }
     if (hit.factor !== undefined) parts.push(part("the hit's factor", hit.factor));
     if (finisher) parts.push(part("the finisher's", 1 + finisherModifier(team.data, team.ctx.enemy.id).value));
+    const reaching = this.shareThatReaches(hit, reader.operator);
+    if (isFixed(reaching) && reaching.fixed !== 1) parts.push(part("the share that reaches the enemy", reaching.fixed));
     let extra: object | null = null;
     for (const { value, if: condition, ...rest } of hit.extraScale ?? []) {
       team.gaps.rest(rest, "extraScale", reader.where);
@@ -282,7 +307,17 @@ export class Hits {
       team.gaps.lackIf(extra, reader.where, "two extra multipliers with a condition");
       extra = { condition: compiled, factor };
     }
-    return { always: { product: parts }, read, extra };
+    return { always: { product: parts }, read: isFixed(reaching) ? read : productOf([read, reaching]), extra };
+  }
+
+  /** How much of a projectile that nobody aims reaches the enemy: whom the player controls says where its operator stands. */
+  private shareThatReaches(hit: KitHit, operator: number): Value {
+    const { team } = this;
+    const share = (controlled: number): Value => ({ fixed: followerShare(team.ctx, hit, team.id(operator), team.id(controlled)) });
+    return team.takingControl.reduce((otherwise: Value, taking) => {
+      const then = share(taking);
+      return JSON.stringify(then) === JSON.stringify(otherwise) ? otherwise : { if: { condition: { controlled: taking }, then, otherwise } };
+    }, share(team.controlled));
   }
 
   /** A number of the skill it is a hit of. */
@@ -357,8 +392,8 @@ export class Hits {
 
 /** What an entry of the schedule says of its hit, the same for all of a branch. */
 function comesAs(hit: KitHit): string {
-  const { count, detached, frames, launch, requires } = hit;
-  return JSON.stringify([count, detached, frames, launch, requires, usesUpInfliction(hit)]);
+  const { count, detached, frames, framesEvery, launch, requires, world } = hit;
+  return JSON.stringify([count, detached, frames, framesEvery, launch, requires, world, usesUpInfliction(hit)]);
 }
 
 function usesUpInfliction(hit: KitHit): boolean {

@@ -3,6 +3,7 @@ import {
   Attr,
   CHAIN_CACHE_FRAMES,
   allActions,
+  cutAtResets,
   needsWindow,
   pathSlowdowns,
   skillCosts,
@@ -19,6 +20,9 @@ import type { Owned, Team } from "./team.ts";
 
 /** The game's number for an ultimate (SkillTiming.specification). */
 const ULTIMATE = 5;
+
+/** The game's number for the slow-downs of the combos, of which it keeps the latest (SkillTiming.slowdowns). */
+const COMBO_PRIORITY = -593023102;
 
 /** What the core has room for (acting.rs). */
 const MOST_JUMPS = 3;
@@ -68,7 +72,8 @@ export class Skills {
     gaps.lackIf(part.followUpOnly && kind === "combo", reader.where, "a combo as a follow-up");
     const { timing, ...costs } = skillCosts(ctx, this.team.id(operator), skillId, 0);
     const { spCost, energyCost } = part.followUpOnly ? { spCost: 0, energyCost: 0 } : costs;
-    gaps.lackIf(timing.resets?.length, reader.where, "timing resets (a dilation back to 1)");
+    const { resets = [] } = timing;
+    gaps.lackIf(resets.length > 1 || resets.some(({ priority }) => priority !== COMBO_PRIORITY), reader.where, "a reset of other slow-downs than the combos'");
     const jumps = this.jumps[number] as readonly Jump[];
     const ways = waysOver(this.team, this.expressions, owned, reader);
     return {
@@ -91,6 +96,7 @@ export class Skills {
       jumps,
       ends: timing.ends,
       slowdowns: this.slowdowns(timing, jumps),
+      resets: resets[0]?.at ?? null,
       slowsAs: timing.specification === ULTIMATE ? "ultimate" : kind === "combo" ? "combo" : "other",
       chain: this.chain(owned, timing, ways, reader.where),
     };
@@ -166,7 +172,9 @@ export class Skills {
   private slowdowns(timing: SkillTiming, jumps: readonly Jump[]): object[][] {
     return Array.from({ length: 1 << jumps.length }, (_, path) => {
       const taken = jumps.filter((_jump, i) => path & (1 << i)).map(({ at, to }) => ({ from: at, to }));
-      return pathSlowdowns(timing, taken).map(({ from, scales }) => ({ from, curve: this.curve(scales) }));
+      const uncut = pathSlowdowns(timing, taken).map((slowdown) => ({ ...slowdown, start: slowdown.from }));
+      const resets = (timing.resets ?? []).map(({ at, priority }) => ({ frame: at, priority }));
+      return cutAtResets(uncut, resets).map(({ from, scales, priority }) => ({ from, curve: this.curve(scales), untilReset: priority === COMBO_PRIORITY }));
     });
   }
 

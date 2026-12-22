@@ -277,6 +277,13 @@ describe("whom the player controls", () => {
     const bar = (presses: readonly (readonly [number, string])[]) => play({ a: { skills: { staggers } }, b: { skills: { takes } } }, presses).state.stagger;
     expect(bar([[0, "a.staggers"], [30, "b.takes"], [60, "a.staggers"]])).toEqual(bar([[0, "a.staggers"], [30, "b.takes"]]));
   });
+
+  it("decides how much of a projectile that nobody aims reaches the enemy", () => {
+    const follows: Act = { kind: "battle", hits: [{ followsControlled: { melee: 0.5, ranged: 0.5, far: 0.5, close: 0.9 } }] };
+    const damages = (presses: readonly (readonly [number, string])[]) => play({ b: { skills: { follows, takes } } }, presses).landed.map(([, , damage]) => damage);
+    expect(damages([[0, "b.follows"], [30, "b.takes"], [60, "b.follows"]])).toEqual([0.5, 1]);
+    expect(play({ b: { skills: { follows } } }, [[0, "b.follows"]]).landed).toEqual([[5, "b.follows 1", 0.5]]);
+  });
 });
 
 describe("the enemy", () => {
@@ -304,5 +311,58 @@ describe("the enemy", () => {
     const freezes: Act = { kind: "battle", hits: [{ at: 0, applies: [{ kind: "control", status: "stare", seconds: 1, freezes: true }] }] };
     expect(heard({ event: "attacked" }, [[first - 10, "a.burst"]], { burst: standsStill(20) }).slice(0, 2)).toEqual([first + 20, second + 20]);
     expect(heard({ event: "attacked" }, [[first - 10, "a.freezes"]], { freezes }).slice(0, 2)).toEqual([first + 30, second + 30]);
+  });
+});
+
+describe("a slow-down", () => {
+  /** What the game's data gives the combos' slow-downs, and the reset of them. */
+  const priority = -593023102;
+  const slows = (kind: "combo" | "ultimate", frames: number, more: Act["timing"] = {}): Act => {
+    const slowdown = { from: 0, scales: new Array<number>(frames).fill(0), ...(kind === "combo" ? { priority } : {}) };
+    return { kind, hits: [], timing: { slowdowns: [slowdown], ...more } };
+  };
+  const resets = slows("combo", 40, { resets: [{ at: 9, priority }] });
+  /** On its way from frame 1 on. */
+  const shot: Act = { kind: "battle", hits: [{ at: 30, launch: 1 }] };
+  const lands = (presses: readonly (readonly [number, string])[]) => {
+    const always = raises("short", 0.5, { target: "team", duration: 29 / 30 });
+    const a: Kit = { skills: { shot, resets }, buffs: [always], triggers: [when("short", onCast("battle"), gives("short"))] };
+    const { landed } = play({ a, b: { skills: { shot, combo: slows("combo", 40), stop: slows("ultimate", 40) } } }, presses);
+    return Object.fromEntries(landed.filter(([frame]) => frame < 100).map(([frame, what]) => [what.replace(/ 1$/, ""), frame]));
+  };
+
+  it("ends where a skill resets the combos', its own as another's", () => {
+    // Alone it holds b for the 9 frames up to its reset.
+    expect(lands([[0, "b.shot"], [10, "a.resets"]])).toEqual({ "b.shot": 39 });
+    // Of the 40 frames from 5 on, 14 are over by its frame 9.
+    expect(lands([[0, "a.shot"], [5, "b.combo"], [10, "a.resets"]])).toEqual({ "a.shot": 44 });
+    // One that starts before that frame ends there too; an ultimate's stop goes on.
+    expect(lands([[0, "b.shot"], [10, "a.resets"], [15, "b.combo"]])).toEqual({ "b.shot": 39 });
+    expect(lands([[0, "a.shot"], [5, "b.stop"], [10, "a.resets"]])).toEqual({ "a.shot": 70 });
+  });
+});
+
+describe("a hit", () => {
+  const lands = (kit: Kit, presses: readonly (readonly [number, string])[]) => play({ a: kit }, presses).landed.filter(([frame]) => frame < 100).map(([frame, what]) => [what.replace(/^a\.\w+ /, ""), frame]);
+
+  it("of a field runs on the world's clock from its launch: its caster's own stop holds it then", () => {
+    const field: Act = { kind: "battle", hits: [{ at: 40, launch: 10, world: true }, { at: 41, launch: 10 }] };
+    const ofField = { kind: "hits", world: true, hits: [hitOf("trigger's", { frames: [42] })] } as const;
+    const own = hits("own", onCast("battle"));
+    const kit: Kit = { skills: { field, none, burst: { ...standsStill(30), beside: true } }, triggers: [when("field", onCast("battle"), ofField, { skill: "a.none" }), { ...own, delay: 43, detached: true }] };
+    expect(lands(kit, [[0, "a.field"], [20, "a.burst"]])).toEqual([["2", 41], ["own", 43], ["1", 70], ["trigger's", 72]]);
+    expect(lands(kit, [[0, "a.field"], [5, "a.burst"]])).toEqual([["1", 40], ["2", 41], ["own", 43], ["trigger's", 72]]);
+  });
+
+  it("lands as often as the fight says when its cast starts, or its trigger acts", () => {
+    const lance: Partial<Kit> = { buffs: [raises("lance", 0, { duration: 1, maxStacks: 9, modifiers: [] })] };
+    const adds: Act = { kind: "ultimate", hits: [] };
+    const back: Act = { kind: "battle", hits: [{ at: 7, count: { buffLayers: "lance" } }, { frames: [8, 9], count: { if: { buffActive: "lance" }, then: 2, else: 0 } }] };
+    const ofTrigger = { kind: "hits", hits: [hitOf("more", { frames: [10, 11], count: { if: { buffActive: "lance" }, then: 2, else: 0 } })] } as const;
+    const kit: Kit = { skills: { back, adds, none }, ...lance, triggers: [when("lance", onCast("ultimate"), gives("lance")), when("more", onCast("battle"), ofTrigger, { skill: "a.none" })] };
+    expect(lands(kit, [[0, "a.back"], [2, "a.adds"]])).toEqual([]);
+    // The lances are over 30 frames after they came, which the landings don't ask any more.
+    const after = [["1", 36], ["1", 36], ["2", 37], ["2", 38], ["more", 39], ["more", 40]];
+    expect(lands(kit, [[0, "a.adds"], [1, "a.adds"], [29, "a.back"]])).toEqual(after);
   });
 });
