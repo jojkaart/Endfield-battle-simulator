@@ -31,11 +31,11 @@ describe("zmdlogs cooldowns", () => {
     const data = loadGameData();
     const pairs = cooldownPairs(data, "6a02", readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-6a028941f1ad.json")), { kinds: ["combo"] });
     const rossi = pairs.find((p) => p.operator === "chr_0028_wulfa" && p.skillId === "chr_0028_wulfa_combo_2_skill" && p.first === 1510);
-    expect(rossi?.setBy && { frame: rossi.setBy.frame, by: rossi.setBy.by, what: rossi.setBy.what }).toEqual({ frame: 1570, by: "trigger", what: "chr_0028_wulfa:seq2_cast" });
+    expect(rossi?.setBy && { frame: rossi.setBy.frame, by: rossi.setBy.by, what: rossi.setBy.what }).toEqual({ frame: 1560, by: "trigger", what: "chr_0028_wulfa:seq2_cast" });
     const si = pairs.find((p) => p.operator === "chr_0036_jsspsi" && p.first === 893);
     expect(si?.setBy && { frame: si.setBy.frame, by: si.setBy.by, what: si.setBy.what }).toEqual({ frame: 1054, by: "trigger", what: "chr_0036_jsspsi:ultimate_effects" });
     const v = cooldownsView(data, pairs);
-    expect(v).toMatch(/^ {2}6a02 Rossi combo_2_skill: 50\.33 → 61\.20, .*moved \+1\.23 \(last set by its own trigger seq2_cast at 52\.33 s \(\+1\.57 s: its cooldown action\); 2 at a combo-rate buff's start or end \(buff_tower_025_combo_cd_down: rebaseCooldowns\)\)/m);
+    expect(v).toMatch(/^ {2}6a02 Rossi combo_2_skill: 50\.33 → 61\.20, .*moved \+0\.90 \(last set by its own trigger seq2_cast at 52\.00 s \(\+1\.24 s: its cooldown action\); 2 at a combo-rate buff's start or end \(buff_tower_025_combo_cd_down: rebaseCooldowns\)\)/m);
     expect(v).toMatch(/^ {2}6a02 Si combo_skill: 29\.77 → 38\.33, .*\(last set by its own trigger ultimate_effects at 35\.13 s \(−3\.96 s: its cooldown action\); 2 at a combo-rate buff's start or end/m);
     expect(v).toMatch(/^ {2}6a02 Arcane combo_skill: 48\.50 → 61\.43, gap 12\.93, set 11\.87 \(at a combo rate: 13 × buff_tower_025_combo_cd_down\), moved -0\.60 \(3 at a combo-rate buff's start or end \(buff_tower_025_combo_cd_down: rebaseCooldowns\)\)/m);
     // Every moved pair of the fight's 22 has a recorded setting: nothing but the record's writers moves a ready frame.

@@ -56,7 +56,10 @@ end now.
 - Held back: a perfect start past the ring's end as a late press
   (docs/tried/2026-12-22-ring-end-late-path.diff).
 
-**Checks.** Development plain 85.1 → 85.0%, 7 better, 5 worse; the unaided
+**Checks.** Development plain 85.1 → 85.0%, 7 better, 5 worse; the times the
+replay had to drop her late path's jump for a logged perfect hit 40 → 18
+(`zmdlogs decisions --all --kind JUMPDROP`), the kit's own ring agreeing in
+the others; the unaided
 runs' mean −25.6 → −25.2% (d572 −40 → −29, 99fb −39 → −23, 2fd9 −56 → −46,
 c7dd −37 → −23%; 802e −26 → −52%: her perfect hit at 34.47 s, half a second
 after the late one's, finds no infliction to consume, so no Lift, no
