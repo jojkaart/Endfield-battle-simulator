@@ -21,7 +21,8 @@ export function compileListeners(team: Team, { applications, buffs, hits }: { re
     asked.push(event);
     return team.triggers.flatMap(({ operator, part }, number) => {
       const owner = team.id(operator);
-      // Which kind of skill is behind an event the fight knows (triggers.rs hear_one).
+      // Which kind of skill is behind an event, and whether its operator is the controlled one, the fight knows
+      // (triggers.rs hear_one).
       const on = { ...part.on, fromKinds: undefined } as TriggerOn;
       return eventMatches(on, event, owner, {}) && causeMatches(part.by, event, owner, on) ? [number] : [];
     });
@@ -36,6 +37,8 @@ export function compileListeners(team: Team, { applications, buffs, hits }: { re
     ),
     ...castAndBuffs(team, buffs, hear),
     ...statuses(applications.controls, ofStatus),
+    fightStart: hear({ type: "fightStart", frame: 0, operator: team.id(team.controlled) }),
+
     staggerNode: byOperator((operator) => ({ type: "staggerNode", frame: 0, operator, node: 0 })),
     staggered: byOperator((operator) => ({ type: "staggered", frame: 0, operator })),
   };
@@ -59,7 +62,7 @@ function checkTriggers(team: Team, asked: readonly BattleEvent[]): void {
 function castAndBuffs(team: Team, compiled: Buffs, hear: (event: BattleEvent) => number[]): object {
   const isFinisher = (skillId: string) => team.data.skills[skillId]?.timing?.specification === FINISHER;
   const cast = team.skills.map(({ operator, part: { skillId, kind, beside } }) =>
-    hear({ type: "cast", frame: 0, operator: team.id(operator), skillId, kind, finisher: isFinisher(skillId), controlled: false, ...(beside ? { beside: true } : {}) }),
+    hear({ type: "cast", frame: 0, operator: team.id(operator), skillId, kind, finisher: isFinisher(skillId), controlled: true, ...(beside ? { beside: true } : {}) }),
   );
   const buffs = team.buffs.map(({ operator, part }, number) => {
     const named = { frame: 0, operator: team.id(operator), buff: part.id, ...(part.gameBuff ? { gameBuff: part.gameBuff } : {}) };
@@ -86,10 +89,10 @@ function statuses(controls: readonly string[], hear: (event: (operator: string) 
     burstApplied: ofBurst("burstApplied"),
     burst: ofBurst("burst"),
     consumed: byElement((element) => hear((operator) => ({ kind: "consumed", frame, operator, element, stacks: 1 }))),
-    reaction: byReaction((status, element) =>
+    reactionMade: byReaction((status, element) =>
       byElement((consumed) => hear((operator) => ({ kind: "reaction", frame, operator, status, element, level: 1, consumed, initialHit: true }))),
     ),
-    forcedReaction: byReaction((status, element) => hear((operator) => ({ kind: "reaction", frame, operator, status, element, level: 1, consumed: null, initialHit: false }))),
+    reactionForced: byReaction((status, element) => hear((operator) => ({ kind: "reaction", frame, operator, status, element, level: 1, consumed: null, initialHit: false }))),
     reactionConsumed: byReaction((status) => hear((operator) => ({ kind: "statusConsumed", frame, operator, status, level: 1 }))),
     vulnerable: [0, ...LEVELS].map((before) => LEVELS.map((stacks) => hear((operator) => ({ kind: "vulnerable", frame, operator, stacks, before })))),
     lift: [false, true].map((forced) => hear((operator) => ({ kind: "physical", frame, operator, status: "lift", level: 1, forced }))),

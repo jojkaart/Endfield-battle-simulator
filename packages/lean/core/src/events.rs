@@ -18,49 +18,26 @@ pub struct Event {
 
 #[derive(Clone, Copy, Serialize)]
 pub enum Happened {
-    BuffEnded {
-        buff: BuffId,
-        used_up: bool,
-        recorded: f64,
-    },
+    BuffEnded { buff: BuffId, used_up: bool, recorded: f64 },
     BuffGiven(BuffId),
-    BuffTick {
-        buff: BuffId,
-        at_its_start: bool,
-        atk_of_last_tick: f64,
-    },
+    BuffTick { buff: BuffId, at_its_start: bool, atk_of_last_tick: f64 },
     Burst(Element),
     BurstApplied(Element),
-    Cast {
-        skill: SkillId,
-        cast: CastId,
-    },
-    Control {
-        control: ControlId,
-        freezes: Option<Frame>,
-    },
-    Hit {
-        hit: HitId,
-        crit: bool,
-    },
+    Cast { skill: SkillId, cast: CastId },
+    Control { control: ControlId, freezes: Option<Frame> },
+    FightStart,
+    Hit { hit: HitId, crit: bool },
     Inflicted(Element),
     InflictionConsumed(Element),
-    Lift {
-        forced: bool,
-    },
-    /// `met`: the infliction that became it; None: a forced one.
-    Reaction {
-        reaction: Reaction,
-        met: Option<Element>,
-    },
+    Lift { forced: bool },
     ReactionConsumed(Reaction),
+    ReactionForced(Reaction),
+    ReactionMade { reaction: Reaction, met: Element },
     Shatter,
     Sp(SpSourceId),
     StaggerNode,
     Staggered,
-    Vulnerable {
-        before: i32,
-    },
+    Vulnerable { before: i32 },
 }
 
 impl Happened {
@@ -74,6 +51,8 @@ impl Happened {
 pub struct Origin {
     pub operator: OperatorId,
     pub kind: SkillKind,
+    /// None: a trigger's hit or a burst.
+    pub cast: Option<CastId>,
 }
 
 impl Origin {
@@ -130,13 +109,14 @@ pub fn listeners<'a>(model: &'a Model, event: &Event) -> &'a [TriggerId] {
         Happened::BurstApplied(element) => &heard.burst_applied.of(element)[by],
         Happened::Cast { skill, .. } => &heard.cast[skill.0],
         Happened::Control { control, .. } => &heard.control[control.0][by],
+        Happened::FightStart => &heard.fight_start,
         Happened::Hit { hit, crit } => &heard.hit[hit.0][usize::from(crit)],
         Happened::Inflicted(element) => &heard.inflicted.of(element).of(event.count)[by],
         Happened::InflictionConsumed(element) => &heard.consumed.of(element)[by],
         Happened::Lift { forced } => &heard.lift[usize::from(forced)][by],
-        Happened::Reaction { reaction, met: Some(met) } => &heard.reaction.of(reaction).of(met)[by],
-        Happened::Reaction { reaction, met: None } => &heard.forced_reaction.of(reaction)[by],
         Happened::ReactionConsumed(reaction) => &heard.reaction_consumed.of(reaction)[by],
+        Happened::ReactionForced(reaction) => &heard.reaction_forced.of(reaction)[by],
+        Happened::ReactionMade { reaction, met } => &heard.reaction_made.of(reaction).of(met)[by],
         // No kit's trigger acts on one yet.
         Happened::Shatter => &[],
         Happened::Sp(source) => &heard.sp[source.0],

@@ -5,10 +5,9 @@ use crate::fight::Fight;
 use crate::gates::{Ring, can_start, ring, shown};
 use crate::ids::{OperatorId, SkillId};
 use crate::model::Model;
-use crate::play::advance;
+use crate::play::{advance, start};
 use crate::random::keyed;
 use crate::rules::{Input, Rule, RuleList, Step, seen};
-use crate::teammates;
 use crate::time::{Frame, rounded};
 use serde::Serialize;
 
@@ -79,7 +78,7 @@ enum Next {
 /// Plays a fight by a rule list.
 pub fn play_rules(model: &Model, list: &RuleList, fight: &mut Fight, seed: u32) -> Run {
     let mut player = Player::new(list, seed);
-    teammates::start(model, fight);
+    start(model, fight);
     for frame in 0..=model.fight_frames {
         advance(model, fight, frame);
         player.watch(model, list, fight);

@@ -44,8 +44,11 @@ pub fn afflict(
 
     act_on(model, fight, events.clone(), Phase::BeforeDamage, Some(by));
     let happened = |is: fn(&Happened) -> bool| events.clone().any(|index| is(&fight.events.at(index).what));
-    let burns = happened(|what| matches!(what, Happened::Reaction { reaction: Reaction::Combustion, .. }));
     let lifted = happened(|what| matches!(what, Happened::Lift { .. }));
+    let burns = happened(|what| {
+        let made = matches!(what, Happened::ReactionMade { reaction: Reaction::Combustion, .. });
+        made || matches!(what, Happened::ReactionForced(Reaction::Combustion))
+    });
     Afflicted { events, before_triggers, burns, lifted }
 }
 
@@ -65,7 +68,7 @@ fn zones_of_reactions(model: &Model, fight: &Fight, events: Range<usize>, by: Op
     let status_hits = &model.operators[by.0].status_hits;
     let mut all = [None; 4];
     for event in events.map(|index| fight.events.at(index)) {
-        if let Happened::Reaction { reaction, met: Some(_) } = event.what {
+        if let Happened::ReactionMade { reaction, .. } = event.what {
             let class = status_hits.reaction.of(reaction).of(event.count).class;
             all[reaction as usize] = Some(zones(model, fight, class, NO_CAST));
         }
@@ -101,7 +104,7 @@ pub fn land_first(model: &Model, fight: &mut Fight, afflicted: &Afflicted, by: O
 pub fn land_reactions(model: &Model, fight: &mut Fight, afflicted: &Afflicted, by: OperatorId) {
     for index in afflicted.events.clone() {
         let event = fight.events.at(index);
-        if let Happened::Reaction { reaction, met: Some(_) } = event.what {
+        if let Happened::ReactionMade { reaction, .. } = event.what {
             let status = *model.operators[by.0].status_hits.reaction.of(reaction).of(event.count);
             let before = afflicted.before_triggers[reaction as usize].expect("a reaction without its zones");
             let mut read = zones(model, fight, status.class, NO_CAST);
@@ -119,7 +122,7 @@ pub fn land_reactions(model: &Model, fight: &mut Fight, afflicted: &Afflicted, b
 
 /// An Arts Burst, by its operator's own damage; `kind` is of the skill whose infliction made it.
 pub fn land_burst(model: &Model, fight: &mut Fight, operator: OperatorId, element: Element, kind: SkillKind) {
-    let by = Some(Origin { operator, kind });
+    let by = Some(Origin { operator, kind, cast: None });
     let start = fight.events.end();
     fight.events.add(operator, 1, Happened::Burst(element));
     let burst = fight.events.since(start);

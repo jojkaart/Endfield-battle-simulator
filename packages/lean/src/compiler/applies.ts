@@ -3,7 +3,7 @@ import { FPS, STATUS_FRAMES, skillValue, type KitHit } from "@efsim/engine";
 import type { Compile } from "./actions.ts";
 import type { Expressions, Reader } from "./expressions.ts";
 import type { Team } from "./team.ts";
-import { ELEMENTS, LEVELS, REACTION_OF } from "./words.ts";
+import { ELEMENTS, REACTION_OF } from "./words.ts";
 
 type Application = NonNullable<KitHit["applies"]>[number];
 type ForcedReaction = Omit<Extract<Application, { readonly kind: "forcedReaction" }>, "kind" | "if" | "afterDamage">;

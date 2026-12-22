@@ -38,7 +38,7 @@ fn that_lands(model: &Model, fight: &Fight, hit: HitId, moment: Moment) -> Optio
 
 fn land_one(model: &Model, fight: &mut Fight, coming: ComingHit, sp_of_cast: Range<usize>) {
     let hit = &model.hits[coming.hit.0];
-    let by = Origin { operator: hit.operator, kind: hit.kind };
+    let by = Origin { operator: hit.operator, kind: hit.kind, cast: coming.cast };
     let mut moment = Moment::with_count(coming.count);
     let extra = hit.extra.as_ref().filter(|extra| met(fight, Some(&extra.condition), moment));
     let extra = extra.map_or(1.0, |extra| extra.factor);

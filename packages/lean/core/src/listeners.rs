@@ -12,6 +12,7 @@ pub struct Listeners {
     pub hit: Vec<[Vec<TriggerId>; 2]>,
     /// By skill.
     pub cast: Vec<Vec<TriggerId>>,
+    pub fight_start: Vec<TriggerId>,
     /// By buff.
     pub buff_given: Vec<Vec<TriggerId>>,
     /// By buff, then whether it was used up.
@@ -25,10 +26,10 @@ pub struct Listeners {
     pub burst_applied: ByElement<Vec<Vec<TriggerId>>>,
     pub burst: ByElement<Vec<Vec<TriggerId>>>,
     pub consumed: ByElement<Vec<Vec<TriggerId>>>,
-    /// By the element that was there.
-    pub reaction: ByReaction<ByElement<Vec<Vec<TriggerId>>>>,
-    pub forced_reaction: ByReaction<Vec<Vec<TriggerId>>>,
     pub reaction_consumed: ByReaction<Vec<Vec<TriggerId>>>,
+    pub reaction_forced: ByReaction<Vec<Vec<TriggerId>>>,
+    /// By the element that was there.
+    pub reaction_made: ByReaction<ByElement<Vec<Vec<TriggerId>>>>,
     /// By the stacks before, from none, and the stacks now.
     pub vulnerable: [ByLevel<Vec<Vec<TriggerId>>>; 5],
     /// By whether it was forced.

@@ -84,12 +84,13 @@ fn held_by(model: &Model, fight: &Fight, stop: &Stop, operator: Option<OperatorI
     Hold { start: first.unwrap_or(stop.start), frames: rounded(lost) }
 }
 
-/// The world stands still, and with it the enemy, every buff's time and the combo windows.
+/// The world stands still, and with it the enemy, every buff's time, the combo windows and some triggers' cooldowns.
 fn hold_world(model: &Model, fight: &mut Fight, hold: Hold) {
     fight.statuses.hold(hold, false);
     fight.stagger.hold(hold);
     fight.buffs.hold(model, hold, false);
     fight.windows.hold(hold);
+    fight.limits.hold(hold);
 }
 
 fn hold_operator(fight: &mut Fight, operator: OperatorId, hold: Hold) {

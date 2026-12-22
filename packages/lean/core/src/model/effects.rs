@@ -61,9 +61,33 @@ pub struct Trigger {
     pub phase: Phase,
     /// Only what skills of these kinds did.
     pub only_from: Option<Vec<SkillKind>>,
+    /// Only what the operator the player controls did.
+    pub by_controlled: bool,
     pub condition: Option<Condition>,
+    /// How likely it acts then.
+    pub chance: Option<f64>,
+    pub limits: Vec<Limit>,
     pub delay: Option<Delay>,
     pub actions: Vec<Action>,
+}
+
+/// How long a trigger that acted doesn't again.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Limit {
+    /// None: for the rest of the fight.
+    pub frames: Option<Frame>,
+    pub on_world_clock: bool,
+    pub per: Per,
+}
+
+/// What it then doesn't act on: anything, or what the same cast or the same operator sets off.
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Per {
+    Cast,
+    Operator,
+    Trigger,
 }
 
 /// When a landing lets a trigger act on what happened in it; the compiler knows it from the trigger's event. Outside a
@@ -80,11 +104,14 @@ pub enum Phase {
     AfterDamage,
 }
 
-/// Actions some frames after a cast.
+/// Actions some frames after their event.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Delay {
     pub frames: Frame,
+    /// Once the hits of that frame have landed.
+    pub after_hits: bool,
+    /// They belong to the cast that is their event.
     pub of_cast: bool,
     /// The frame they leave the cast, whose end doesn't stop them from then on; None: they never do.
     pub leaves: Option<Frame>,

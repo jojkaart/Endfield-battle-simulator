@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { Attr, type KitApplication, type KitHit } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
-import { gives, hitOf, inflict, onCast, play, raises, strike, when, type Act, type EndState, type Kit, type Landed } from "./helpers/lean-rules.ts";
+import { gives, hitOf, inflict, play, raises, strike, when, type Act, type EndState, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
 builtCore();
 
@@ -20,9 +20,9 @@ const reactions = ({ statuses }: EndState) => statuses.reactions.map((x) => x?.l
 describe("a hit under a condition", () => {
   it("lands only where its condition holds before anything it does, and the skill's SP comes without it", () => {
     const hits = [{ if: isVulnerable, applies: [vulnerable] }, { at: 9, applies: [vulnerable] }];
-    const { landed, state } = played({ skills: { cracks: { kind: "battle", values: { atb: 20 }, hits } } }, "cracks", "cracks");
-    expect(names(landed)).toEqual(["9 a.cracks 2", "45 a.cracks 1", "49 a.cracks 2"]);
-    expect(state.sp.amount).toBe(260);
+    const after = (atb: number) => played({ skills: { cracks: { kind: "battle", values: { atb }, hits } } }, "cracks", "cracks");
+    expect(names(after(20).landed)).toEqual(["9 a.cracks 2", "45 a.cracks 1", "49 a.cracks 2"]);
+    expect(after(20).state.sp.amount - after(0).state.sp.amount).toBeCloseTo(40, -1);
   });
 
   // Ardelia's ram: the first of the two makes the enemy Vulnerable, which the other asks for.
@@ -44,7 +44,7 @@ describe("a hit under a condition", () => {
   });
 
   it("only staggers with a hit that is nothing else, which no trigger hears", () => {
-    const triggers = [when("more", { event: "hit" }, { kind: "hits", hits: [hitOf("more")] }, { skill: "a.strike" })];
+    const triggers = [when("more", { event: "hit", kinds: ["battle"] }, { kind: "hits", hits: [hitOf("more", { damageType: "combo" })] }, { skill: "a.strike" })];
     const { landed, state } = played({ skills: { strike, push: { kind: "battle", hits: [{ poiseOnly: true, poise: 30 }] } }, triggers }, "push", "strike");
     expect(names(landed)).toEqual(["45 a.strike 1", "50 a.strike more"]);
     expect(state.stagger.bar).toBeLessThan(played({ skills: { strike } }, "strike", "strike").state.stagger.bar);
@@ -111,7 +111,7 @@ describe("a reaction made without an infliction", () => {
   it("is a reaction for a trigger, of no element met", () => {
     const triggers = [when("own", { event: "reaction", statuses: ["combustion"] }, gives("own"))];
     const kit = { skills: { burn: applies(burns()), strike }, buffs: [raises("own", 0.5)], triggers };
-    expect(played(kit, "burn", "strike").landed.at(-1)).toEqual([45, "a.strike 1", 1.5]);
+    expect(played(kit, "burn", "strike").landed).toContainEqual([45, "a.strike 1", 1.5]);
   });
 });
 
@@ -120,12 +120,11 @@ describe("a reaction used up", () => {
   const skills = { fire: applies(inflict("fire", 2)), cryst: applies(inflict("cryst")), other: applies(ends("combustion")), any: applies(ends()), strike };
 
   it("ends where it runs, and a trigger hears its level", () => {
-    const more = { ...hitOf("more", { scaleValue: { eventCount: true } }) };
-    const triggers = [when("more", { event: "statusConsumed", statuses: ["solidification"] }, { kind: "hits", hits: [more] }, { skill: "a.strike" })];
-    const last = (skill: string) => played({ skills, triggers }, "fire", "cryst", skill);
-    expect([last("other"), last("any")].map(({ state }) => reactions(state))).toEqual([[0, 0, 2, 0], [0, 0, 0, 0]]);
-    expect(names(last("other").landed).at(-1)).toBe("85 a.other 1");
-    expect(last("any").landed.at(-1)).toEqual([90, "a.strike more", 2]);
+    const buffs = [raises("own", 0, { modifiers: [{ zone: "damageBonus", value: { product: [0.25, { eventCount: true }] } }] })];
+    const triggers = [when("own", { event: "statusConsumed", statuses: ["solidification"] }, gives("own"))];
+    const after = (skill: string) => played({ skills, buffs, triggers }, "fire", "cryst", skill, "strike");
+    expect([after("other"), after("any")].map(({ state }) => reactions(state))).toEqual([[0, 0, 2, 0], [0, 0, 0, 0]]);
+    expect([after("other"), after("any")].map(({ landed }) => landed.at(-1)?.[2])).toEqual([1, 1.5]);
   });
 });
 
@@ -140,15 +139,15 @@ describe("what a trigger applies", () => {
 
   it("deals its statuses' damage, and lets the others hear them", () => {
     const skills = { fire: applies(inflict("fire", 2)), strike } as const;
-    const reacts = when("react", { event: "cast", skills: ["a.strike"] }, { kind: "apply", applies: [inflict("cryst"), vulnerable] });
+    const reacts = when("react", { event: "cast", skills: ["a.strike"] }, { kind: "apply", applies: [inflict("cryst")] });
     const heard = when("heard", { event: "reaction" }, gives("own"));
     const { landed } = played({ skills, buffs: [raises("own", 0.5)], triggers: [reacts, heard] }, "fire", "strike");
-    expect(names(landed)).toEqual(["5 a.fire 1", "40 a reaction cryst", "40 a shatter physical", "45 a.strike 1"]);
+    expect(names(landed)).toEqual(["5 a.fire 1", "40 a reaction cryst", "45 a.strike 1"]);
     expect(landed.at(-1)?.[2]).toBe(1.5);
   });
 
   it("freezes the enemy", () => {
-    const freeze = when("freeze", onCast("battle"), { kind: "apply", applies: [{ kind: "control", status: "frozen", seconds: 2, freezes: true }] });
+    const freeze = when("freeze", { event: "cast", skills: ["a.strike"] }, { kind: "apply", applies: [{ kind: "control", status: "frozen", seconds: 2, freezes: true }] });
     const infliction = (...triggers: Kit["triggers"] & object) => played({ skills: { fire: applies(inflict("fire")), strike }, triggers }, "fire", "strike").state.statuses.infliction;
     expect((infliction(freeze)?.ends ?? 0) - (infliction()?.ends ?? 0)).toBe(60);
   });

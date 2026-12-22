@@ -140,7 +140,7 @@ export class Hits {
       element,
       finalStrike: finalStrike ?? false,
       finisher,
-      controlled: false,
+      controlled: true,
       ...(dive ? { dive } : {}),
       ...(crit ? { crit } : {}),
     });

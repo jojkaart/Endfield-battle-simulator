@@ -58,7 +58,7 @@ fn react(model: &Model, fight: &mut Fight, element: Element, met: Infliction, by
     let ends = fight.now + model.enemy.reaction_frames.of(reaction).of(level);
     fight.statuses.take_infliction();
     start_reaction(model, fight, reaction, RunningReaction { level, ends, by, strength: 1.0 });
-    fight.events.add(by, level, Happened::Reaction { reaction, met: Some(met.element) });
+    fight.events.add(by, level, Happened::ReactionMade { reaction, met: met.element });
 }
 
 /// A reaction made while a stop runs waits for the rest of it, as a new buff does; an infliction's and Vulnerable's time
@@ -80,7 +80,7 @@ fn force_reaction(model: &Model, fight: &mut Fight, forced: &ForcedReaction, by:
     let ends = fight.now + forced.frames.of(level);
     let reaction = forced.reaction;
     start_reaction(model, fight, reaction, RunningReaction { level, ends, by, strength: forced.strength });
-    fight.events.add(by, level, Happened::Reaction { reaction, met: None });
+    fight.events.add(by, level, Happened::ReactionForced(reaction));
 }
 
 /// Each of these that runs ends, and is an event of its own.
