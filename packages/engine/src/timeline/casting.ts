@@ -134,7 +134,6 @@ function castJumps(timing: SkillTiming, skill: KitSkill, ec: () => EvalContext, 
   ];
 }
 
-
 /**
  * A jump on an operator's current cast at its frame: what the cast has
  * still to do in the skipped frames doesn't happen (its own hits, delayed

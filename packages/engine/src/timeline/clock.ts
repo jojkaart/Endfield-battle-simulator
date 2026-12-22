@@ -157,7 +157,7 @@ function addedHold(ctx: TimelineContext, st: TimelineState, frame: number, n: nu
       { ...x, start: frame + n, scales: x.scales.slice(k) },
     ];
   });
-  let s: TimelineState = { ...shiftWorld(st, frame, n), slowdowns: [...slowdowns, { start: frame, scales: new Array<number>(n).fill(0), exempt: BREAK_HOLDER }] };
+  let s: TimelineState = { ...shiftWorld(st, frame, n), slowdowns: [...slowdowns, { start: frame, scales: new Array<number>(n).fill(0), exempt: BREAK_HOLDER, casts: st.casts.length }] };
   for (const b of ctx.scenario.team) s = shiftOperator(s, b.operator, frame, n);
   return rebaseCooldowns(ctx, st, s, frame);
 }
@@ -250,8 +250,8 @@ export function comboOperatorCurveOf(r: string | undefined): ((t: number) => num
 }
 
 /**
- * A skill's slow-downs along a path (the log check's stop lists, logcasts.ts skillStops, and the lean core's compiler;
- * the timeline schedules those after the start with the cast's hits: state.ts PendingStop):
+ * A skill's slow-downs along a path (the log check's stop lists, logcasts.ts skillStops; the timeline schedules those
+ * after the start with the cast's hits: state.ts PendingStop):
  * the jumps taken (`from` → `to`, skill frames) and the timing's own ends (InterruptCurSkillAction) and casts of the
  * operator's next skill (recasts: Purrchena's shielded combo casts its loop at 250, so its 210 path never reaches the
  * frame-270 slow-down). One in a skipped segment or after the first end the path reaches never starts, and one after a
@@ -294,14 +294,17 @@ export function cutAtResets<T extends { readonly start: number; readonly scales:
  * counts it: what each one added to those before it, none in its own ultimate's stop. Only what a slow-down held gets
  * its time back: not an operator it spared, nor a skill pressed inside it. Until round 97 Arcane's own combo inside a
  * teammate's came up to 26 frames early (her touch a frame after her reset); the logs have it no sooner after her cast
- * event than her other combos' (37 inside a teammate's, 203 not: scripts/probes/timing/reset-touch.ts).
+ * event than her other combos' (37 inside a teammate's, 203 not: scripts/probes/timing/reset-touch.ts). What was made
+ * inside it and belongs to no cast gets the time back too: right for a buff, a status and a burst, which were held by its
+ * rest as they were made (heldFromNow, operatorClockDue); a combo window, an infliction and a trigger's own hit weren't,
+ * so a reset brings their ends or landings up to its rest too soon (known, small: a combo's whole slow-down takes at most 18 frames).
  */
 function resetSlowdowns(ctx: TimelineContext, st: TimelineState, reset: { readonly frame: number; readonly priority: number }): TimelineState {
   const cut = cutAtResets(st.slowdowns, [reset]);
   if (cut.every((x, i) => x.scales.length === (st.slowdowns[i] as (typeof st.slowdowns)[number]).scales.length)) return st;
   const R = reset.frame;
   const last = Math.max(...st.slowdowns.map((x) => x.start + x.scales.length));
-  // `cast`: the cast that what is moved belongs to (its index in the cast list), -1 for none: every slow-down held it.
+  // `cast`: the cast that what is moved belongs to (its index in the cast list), -1 for none: as if every slow-down held it.
   const lostAfter = (list: typeof st.slowdowns, who: string | null, cast: number): number => {
     let sum = 0;
     for (let f = R; f < last; f++) {
@@ -310,7 +313,7 @@ function resetSlowdowns(ctx: TimelineContext, st: TimelineState, reset: { readon
       for (const x of list) {
         if (x.exempt === who || f < x.start || f >= x.start + x.scales.length) continue;
         const v = Math.min(m, x.scales[f - x.start] as number);
-        if (cast < (x.casts ?? Infinity) && !(who !== null && x.spares?.includes(who))) sum += m - v;
+        if (cast < x.casts && !(who !== null && x.spares?.includes(who))) sum += m - v;
         m = v;
       }
     }

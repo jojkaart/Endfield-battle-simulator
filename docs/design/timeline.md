@@ -123,7 +123,9 @@ priority tag, Arcane's combo at its frame 9) ends every running slow-down of its
 the clocks back what they would still have lost (engine assumption `combo-reset`, clock.ts `resetSlowdowns`): only to what
 the slow-down held, not to an operator it spared nor to a skill pressed inside it, Arcane's own combo first of all (round
 97: her touch comes no sooner after her cast event inside a teammate's combo, 37 of them, than elsewhere, 203;
-scripts/probes/timing/reset-touch.ts). The engine shifts
+scripts/probes/timing/reset-touch.ts). What was made inside it and belongs to no cast gets time back all the same: right
+for a buff, a status and a burst, which its rest had held as they were made; too much, by its rest at most, for a combo
+window, an infliction and a trigger's own hit, which nothing had held and which don't say when they were made. The engine shifts
 what comes after the slow-down's start by the lost frames, which is exact
 for a stop and, for a partial slow-down, for everything after it ends;
 for an operator still in its own ultimate's stop (which another
@@ -1016,9 +1018,10 @@ matches a `stackAtLeast`); its `if` against the state at the event; a
 actions run at once, in kit order, each action's `if` and values reading
 the state as its trigger's earlier actions left it (a buff's values: the
 state at the event). The events its actions emit (a buff applied, stacks
-gained, statuses and reactions) go to the queue's end: they reach
+gained) go to the queue's end: they reach
 triggers only after every trigger on the current event has acted, and
-after the events queued before them. So an action moved from the
+after the events queued before them; what the statuses it applies set
+off doesn't wait (below). So an action moved from the
 event's next trigger into the end of an earlier trigger's list still acts
 before any trigger the earlier one's events set off; what changes is that
 its `if` reads the earlier actions' state where the next trigger's `if`
@@ -1026,10 +1029,12 @@ read the state at the event, and that the moved action no longer has its
 own cooldown, count or match. Three things act inside an action, before
 the trigger's next action and the event's next triggers: a `hits` action
 marked `now` (above), a hit's statuses on a before-damage run (landing.ts
-landHit runs the triggers marked `beforeDamage` on them first), and an
-`apply` whose infliction makes a Combustion on a before-damage run
-(actions.ts: the triggers on that Combustion run at once, the
-`beforeDamage` ones, its damage, the others). Round 31's merge of
+landHit runs the triggers marked `beforeDamage` on them first), and
+every infliction, reaction and physical status an `apply` applies
+(landing.ts `landTriggerStatuses`, as a hit's own: the `beforeDamage`
+triggers on them, their damage, the other triggers; until round 97 a
+Combustion's alone). A loop among them is an error like one in the
+queue (actions.ts `MAX_NESTED`). Round 31's merge of
 Tangtang's dive action into its trigger moved 9c13's Combustion tick at
 47.67 s (8350 → 9603 under `tangtang-stare-freeze=dive`): the action's
 `if` reading the earlier actions' state, or this Combustion path, not

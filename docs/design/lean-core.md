@@ -402,6 +402,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | Then by operator id | schedule.ts dueBefore | arbitrary; the owner: too rare to matter |
 | Triggers on one event act in team order; all their conditions are judged before any acts | actions.ts runTriggers | assumed |
 | What an action sets off waits until every trigger on the event has acted | actions.ts runTriggers | a test of the engine; no source |
+| But what a status it applies sets off acts at once, before the trigger's next action | landing.ts landTriggerStatuses | as a hit's own statuses do; no log decides it (round 97) |
 
 
 **Those without a reason: remove from the engine first?** (principle 10; nothing removed in this round)

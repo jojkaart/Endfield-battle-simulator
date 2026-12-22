@@ -891,7 +891,7 @@ the simulation had the same event later in 112 and none within 10 s in
      dropped); of Si's 9 drops, 3 are behind an icon the check too had up
      before her press, opened inside its cooldown (c28e 49.23 and 100.80
      s behind Arcane, c83c 82.33 s behind Laevatain: combo-window-cooldown
-     `trigger`, [test 128](in-game-tests.md#test-128)), 6 behind icons
+     `trigger`, the default until round 97, [test 128](in-game-tests.md#test-128)), 6 behind icons
      only the simulation lit (a8fc 28.93 and 45.40, 1b17 80.97, 458b
      151.53, a7a7 21.60, e989 6.93 s); Rossi's 8f32 35.07 s is the first
      kind, 9a80 23.40 and d572 74.30 s the second.
@@ -1653,7 +1653,7 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    (KitSkill.comboWindow false, no window to find: gatesview.ts, 6636362); Kay's Nature application that forms a
    reaction opens her window (2495 19.10 s: `reactions`, 76e166d); Ardelia's window is judged after her Final Strike's
    triggers (79cc 5.19 s: Laevatain's absorb of the Heat Infliction, 9b2cef2); a trigger during the combo's cooldown
-   opens the window (engine assumption combo-window-cooldown `trigger`, 9766495: Arcane 13 of her 16 presses came at
+   opens the window (engine assumption combo-window-cooldown `trigger`, until round 97, 9766495: Arcane 13 of her 16 presses came at
    or just after an event the cooldown kept shut, Kay's Tower 25 fights and Typhoeus's max Signs too; in-game test 60
    decided). Hold-outs 76 → 23 of 566 over the last three. **Round 49
    (docs/journal/2026-12-05-09-round-49-combo-gates-max-signs-and-presses-that-keep-their.md):** development
@@ -7444,7 +7444,10 @@ keeps a listed buff to its listing's end.
     rule). The lists already cut so (withResets). `replay --stops` over the development and verified logs since: no
     length difference left; one-sided only a skill's own slow-down at its jump's frame beside the frame-0 one (Rossi's
     combo_3 judged late, Pogranichnik's combo, Purrchena's shielded combo: "covered", the same holds), 3f78's Rossi cast
-    at 50.13 s (not in the lists), and Liino's ultimate at −2 s in two multi-target logs (7b4e, dd08). Measured: development 5 better (7910 plain 324 → 339, 1d91 336 → 341, c83c
+    at 50.13 s (not in the lists), and Liino's ultimate at −2 s in two multi-target logs (7b4e, dd08). **Open (round 97):**
+    her touch comes later after her cast event inside a teammate's combo, median 12.9 frames over 37 combos, than
+    elsewhere, 6.9 over 203 (the earliest 5% at 3.8 both; scripts/probes/timing/reset-touch.ts): the slow-down holds the
+    event or the touch some more than the model has it. Measured: development 5 better (7910 plain 324 → 339, 1d91 336 → 341, c83c
     563 → 569, 489c, db87), 3 worse (8915 −6 plain: the hidden holds placed again move a unit to 90–95 s, where it holds
     a Corrosion the log doesn't list, ×1.015; fc63 +2 mismatch at 107.97–108.33 s, where her Susceptibility now covers
     two hits the log reads without it, among five replay-only Typhoeus combo landings; 6339 damage 35.7 → 37.5%,

@@ -144,6 +144,10 @@ function withRefusal(st: TimelineState, e: BattleEvent, owner: string, t: KitTri
 
 /** At most this many events in one chain of triggers (a loop in kit data is an error, not a hang). */
 const MAX_CHAIN = 500;
+/** At most this many runs of triggers inside each other: what a status an action applies sets off acts inside that action (landing.ts landTriggerStatuses). */
+const MAX_NESTED = 50;
+/** How many are running. */
+let nested = 0;
 
 /** Whether a probe watches the trigger (TimelineScenario.watchTriggers). */
 function isWatched(watching: readonly string[], owner: string, id: string): boolean {
@@ -170,6 +174,17 @@ function endsWithBuff(k: string, w: TimelineState["comboWindow"][string], e: Ext
  * (freezes, Lift stagger) to a later run.
  */
 export function runTriggers(ctx: TimelineContext, state: TimelineState, initial: readonly BattleEvent[], origin: Origin | null, only?: (t: KitTrigger) => boolean, reactOnInitial = true): TimelineState {
+  if (nested >= MAX_NESTED) throw new EngineError(`more than ${MAX_NESTED} runs of triggers inside each other at frame ${initial[0]?.frame}: a trigger loop in the kits?`);
+  nested++;
+  try {
+    return runChain(ctx, state, initial, origin, only, reactOnInitial);
+  } finally {
+    nested--;
+  }
+}
+
+/** runTriggers' own loop. */
+function runChain(ctx: TimelineContext, state: TimelineState, initial: readonly BattleEvent[], origin: Origin | null, only: ((t: KitTrigger) => boolean) | undefined, reactOnInitial: boolean): TimelineState {
   let st = state;
   // The events in the order they run: the initial ones, then what their triggers emit (read from `next`, never shifted).
   // No closure in this function: a closure over its loops' variables makes V8 allocate their contexts at every
@@ -205,7 +220,8 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
     // Every trigger on this event judges its condition on the situation at the event, before any of them acts
     // (the game raises the event for all its listeners at once: an equipment set still sees what its owner's trigger consumes).
     // Its match, cooldown and counts read the state as the earlier triggers left it; the events its actions emit go to
-    // the queue's end, after every trigger on this event (docs/design/timeline.md "Which triggers see a trigger's events").
+    // the queue's end, after every trigger on this event, but what a status they apply sets off, which acts inside the
+    // action (docs/design/timeline.md "Which triggers see a trigger's events").
     const atEvent = st;
     for (const b of ctx.scenario.team) {
       const owner = b.operator;

@@ -80,7 +80,8 @@ export function skillStops(data: GameData, skillId: string, at: number, who: Omi
  * own timeline, which judges the jump at the cast, never had). With conditional jumps and no landing to show one: the path
  * that takes none, the skill's own when no kit condition holds (every slow-down, as before 2026-11-23, is no path's:
  * Purrchena's combo, whose damage is all its giftbox's, put its shielded paths' slow-downs at frames 210 and 270 after
- * every unshielded cast, 26 stops in 04d401ad257e and 99fb3c35fda2 the engine never had).
+ * every unshielded cast, 26 stops in 04d401ad257e and 99fb3c35fda2 the engine never had). A stop later in a cast that
+ * something else cut before it is still in the list, where the engine's never starts (state.ts PendingStop).
  */
 function pathOf(t: SkillTiming, landed?: readonly number[]): SkillTiming["slowdowns"] {
   const conditional = t.jumps.filter((j) => j.conditional);

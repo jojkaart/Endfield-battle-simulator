@@ -2,7 +2,6 @@
 import {
   CHAIN_CACHE_FRAMES,
   needsWindow,
-
   skillCosts,
   skillSpGain,
   timingOf,
@@ -154,7 +153,6 @@ export class Skills {
     const jumps = this.jumps[skill] as readonly Jump[];
     return jumps.findIndex((jump) => jump.at === at && jump.condition !== null);
   }
-
 
   /** The number of a slow-down's curve. */
   curve(scales: readonly number[]): number {

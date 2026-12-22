@@ -936,7 +936,7 @@ export interface TimelineState {
    * before it, so the world frames between two of a replay's frames are packages/logs replayclock.ts worldFramesBetween
    * (BuffReplay.appliedStops, every slow-down the run applied), never a sum over one state's list (round 58).
    */
-  readonly slowdowns: readonly { readonly start: number; readonly scales: readonly number[]; readonly exempt: string; readonly ultimate?: true; readonly combo?: true; readonly priority?: number; readonly spares?: readonly string[]; readonly casts?: number }[];
+  readonly slowdowns: readonly { readonly start: number; readonly scales: readonly number[]; readonly exempt: string; readonly ultimate?: true; readonly combo?: true; readonly priority?: number; readonly spares?: readonly string[]; readonly casts: number }[];
   /**
    * Resets still to come (SkillTiming.resets, combo-reset `reaches`): at `frame` the reset of `by`'s cast ends the
    * slow-downs of its priority, so one of that priority starting before it ends there too (clock.ts slowDown).
