@@ -51,8 +51,8 @@ only where it hides such a mechanism.
   need it. Round 94: the logs decide for `shut` (such a trigger is lost; the 47 are cooldowns that end late in
   the engine); decided 2026-12-22: `shut` becomes the default for every operator, Typhoeus too (the owner's
   test 127), in one round after 91 and 93 that also gives `tight` its buttons' delay, so the lists are
-  searched again once (teams −7–15% as tuned now). Round 95: those cooldowns are right in a simulation; the log's
-  first press is placed late beside a teammate's stop (log-only, open), and Tower 25's layers are ×0.96 each (fixed).
+  searched again once (teams −7–15% as tuned now). Round 95: Tower 25's layers are ×0.96 each (fixed); the other
+  late ones are, by elimination, the log's placement (open), no error found on the 475 clean cooldowns.
   Round 67: no kit trigger is missing behind the unaided simulation's shut combos (round 65's 193 a
   miscount); its pre-fight press, enemy-attack windows and queue order fixed (a fight −35.0 → −23.1%);
   what's left is the simulation's own chains (Melting Flame, Kay's Naives, held openers).

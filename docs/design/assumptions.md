@@ -821,8 +821,9 @@ unexplained:
   the end's, 14 of them before our cooldown's end (corrected in round 95: round 94 counted 35 and 19, its report
   ignoring a cooldown's later cuts). A kept icon would come up at the end
   and be pressed 0.77 s after it. So in the game those cooldowns were over at the trigger: ours end late there, by up
-  to about 2 s, and the trigger was an ordinary one. Round 95 found why (open-problems "Time gates" 9): the log's first press
-  placed late beside a teammate's stop, and Tower 25's rate; a simulation's cooldowns are right. In the last 0.5 s the two can't be told
+  to about 2 s, and the trigger was an ordinary one. Round 95 (open-problems "Time gates" 9): Tower 25's rate and, by
+  elimination, the log's first press placed late beside a teammate's stop, one case (4d60) unexplained; no error of the
+  cooldown's own on the 475 with no stop there. In the last 0.5 s the two can't be told
   apart (31 presses, 0.67 s after the trigger, 0.47 s after the end): a grace of half a second is as good as our cooldown
   ending that much late, though the shared key was used past 8 such icons and took 2 first.
 - **None of the 78 icons was ever pressed from that window.**
@@ -849,8 +850,8 @@ unexplained:
 older icon up from inside its cooldown: development 63 → 0, hold-outs 33 → 0, all older icons 180 → 121 and 91 → 59;
 shut presses 22 → 65 of 1263 and 10 → 22 of 583 (the hold-outs were not used for the rule: 33 presses explained for 12
 lost). The unaided simulation −25.2 → −27.1% over 97 fights (401 combos dropped against 317): it makes the logged presses, and those
-behind a cooldown that ends late in the engine find no icon. Those cooldowns are the log's first press placed late and
-Tower 25's rate, fixed in round 95 (open-problems "Time gates" 4 and 9).
+behind a cooldown that ends late in the engine find no icon. Those cooldowns are Tower 25's rate, fixed in round 95, and,
+by elimination, the log's first press placed late (open-problems "Time gates" 4 and 9).
 
 The teams' sustained DPS under `shut` (team-ab --variant, 32 seeds, both starts' mean, the lists as tuned under
 `trigger`, so an upper bound of the loss): Estella −10.3% ± 0.4, Ink Melt −9.7% ± 0.8, Si-Mimino-Rossi-Akekuri −13.7% ±

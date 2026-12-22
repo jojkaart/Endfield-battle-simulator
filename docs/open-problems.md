@@ -1586,20 +1586,27 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    holds.** The idle time is the wait for a trigger, which the slacks alone don't show: under ×0.96 the first trigger
    after the cooldown comes a median 1.9–3.4 s after its end from 10 layers up, and the press 0.9–2.0 s after that
    trigger. Under the sum 28 of 121 presses at 10 or more layers had no trigger at all since the cooldown's end, 17 of
-   35 at 30–40 layers; under ×0.96 10 and 8.
+   35 at 30–40 layers; under ×0.96 10 and 8 (tower25-rate.ts prints the table).
    **Round 95, the form** (scripts/probes/timing/tower25-rate.ts; 183 cooldowns of the six logs, log-likelihood against
-   1 + 0.04n): 1/0.96^n +50.2 (half a +31.9, half b +18.3; 6a02 −2.5, the other five for it), 1.04^n +43.7, 1.045^n
-   +45.9, 1.035^n +38.4, 1 + 0.06n +42.2, 1 + 0.05n +27.9, 1 + 0.08n +17.6, 1.03^n −4.6, 1.06^n −8.0; presses before
-   the end 8 → 1. All forms were tried on the same six logs, so the best one's +50.2 flatters it. Part of it is the
-   placement (item 9): with no teammate's stop around the first press (73) ×0.96 has +5.4, 1.04^n +6.3, 1 + 0.06n +3.1;
-   with every end 0.2–0.6 s sooner the sum recovers at most +26.0, ×0.96 keeps +35.5 to +47.0, 1 + 0.05n reaches +45.2.
-   The text decides between the near ones: "Combo Skill Cooldown Reduction +4%" (连携技冷却缩减) is gear's own term, whose
-   "+15%" is ×0.85, a reduction of the length, not a faster recovery. The data doesn't spell it out: the multiplying
-   formula slot (8) stores 0.04 here, where every other modifier in it stores its factor (gear 0.85, shields 0.5 and
-   0.2). **Ruled out:** 1 + 0.04n; the length less 4 points a layer (−1.5); a literal ×0.04. **Still possible:** 1 +
-   0.05n to 0.06n and 1.035^n to 1.045^n by the logs alone; layers that count only at the cast (+47.5). **With the fix**
+   1 + 0.04n, on rows collected at 15950f43, `--rows-rate sum`): 1/0.96^n +50.3 (half a +32.1, half b +18.3; 6a02 −2.5,
+   the other five for it), 1.04^n +43.9, 1.045^n +46.1, 1.035^n +38.7, 1 + 0.06n +42.5, 1 + 0.05n +28.3, 1 + 0.08n
+   +17.2, 1.03^n −4.4, 1.06^n −8.5; presses before the end 8 → 1. On rows collected with the fix (185): 1/0.96^n +48.3,
+   1.04^n +44.6, 1 + 0.06n +38.2. All forms were tried on the same six logs, so the best one's +50.3 flatters it. Part of
+   it is the placement (item 9): with no teammate's stop around the first press (73) ×0.96 has +5.2, 1.04^n +6.3, 1 +
+   0.06n +2.8; with every end 0.2–0.6 s sooner the sum recovers at most +26.3, ×0.96 keeps +35.5 to +47.2, 1 + 0.05n
+   reaches +45.5. The text gives one layer's ×0.96: "Combo Skill Cooldown Reduction +4%" (连携技冷却缩减) is gear's own
+   term, whose "+15%" is ×0.85, a reduction of the length, not a faster recovery. It doesn't say how layers add up (three
+   stages of Tower 8 use the same words for a stored −0.5, `combo_cd_enhance`, shown as +50%): that they compound is the
+   logs', which reject 1 − 0.04n. The data doesn't spell it out: the multiplying formula slot (8) stores 0.04 here, where
+   every other modifier in it stores its factor (gear 0.85, shields 0.5 and 0.2). **Ruled out:** 1 + 0.04n; the length
+   less 4 points a layer (1 − 0.04n: −2.2); a literal ×0.04. **Still possible:** 1 + 0.05n to 0.06n and 1.035^n to
+   1.045^n by the logs alone; layers that count only at the cast (+47.6); **a leftover at the cap:** 8 of 35 presses at
+   30–40 layers still have no trigger since the cooldown's end (0 of 47 at 10–19, 2 of 39 at 20–29), so there the
+   cooldown may end sooner still, or an opener is missing. **Not done:** the placement's join rule (logcasts.ts
+   cooldownMs) and the planner's payoffs (planning/payoffs.ts, a skill's or a sequence's cooldown) read a combo's length
+   from its table without the layers, 5.1 times too long at 40. **With the fix**
    (rows collected again): next presses > 0.1 s before our end 7 of 191 → 0 of 194, no constant shift of our end helps
-   (best +1.4; +36.3 before), and Tower 25's part of item 9's group (9 presses after a trigger 0.5–2 s before our end) is
+   (best +1.6; +36.2 before), and Tower 25's part of item 9's group (9 presses after a trigger 0.5–2 s before our end) is
    gone; `decisions --kind COOLDOWN` on the six logs 9 → 1 (c28e's Tangtang at the fight's end, its cooldown past the
    last frame, which the report leaves out). Over all logs (measure, 15950f43 → 138b3b85) no verdict or total moved;
    casts before their cooldown: development 30 → 22 of 1123, hold-outs (not used for the form) 27 → 8 of 496. Under
@@ -1927,29 +1934,30 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    docs/in-game-tests.md; under `shut` her kit can keep `trigger` alone
    (tried: docs/tried/2026-12-22-typhoeus-kept-under-shut.diff). Under `shut` more older icons are windows a press ran in (25 → 39
    development): whether such an icon shows at all (combo-window-press) is the next question of this kind.
-   **Round 95 (the journal entry "Round 95"): the late cooldowns are the log's placement and Tower 25's rate, not a
-   cooldown error of the simulation's** (scripts/probes/timing/cooldown-ends.ts over every combo cooldown of the
+   **Round 95 (the journal entry "Round 95"): the late cooldowns are Tower 25's rate and, by elimination, the log's
+   placement; one case (4d60) is unexplained** (scripts/probes/timing/cooldown-ends.ts over every combo cooldown of the
    development logs; Wulfgard and Typhoeus left out, Tower 25 apart: item 4). By the press that SET the cooldown:
 
    | around the first press | cooldowns | next press > 0.1 s before our end | best constant for our end |
    |---|---|---|---|
-   | no teammate's stop | 486 | 2 | 0.1 s later (+0.2: none) |
+   | no teammate's stop | 475 | 2 | 0.1 s later (+0.2: none) |
    | its cast event before its placed start | 61 | 0 | 0.2 s sooner (+4.1) |
-   | a teammate's stop | 618 | 12 | 0.4 s sooner (+14.2) |
+   | a teammate's stop | 604 | 11 | 0.4 s sooner (+14.2) |
 
-   The 2 are 207f Rossi's seq2_timeout (item 4) and c7dd Si, 0.37 s, her landings batched. So the first press was made
-   earlier than the placement has it, where a stop holds its landing or its log line back; a simulation presses at its
-   cast's frame and never meets this. **Ruled out** on the 486 clean ones (log-likelihood against ours): the cooldown
-   running faster through ultimates' stops (×0.05 −3.4, ×0.1 −4.3, ×0.5 −23.4) or combos' (×0.1 −0.6, ×0.5 −21.2;
-   ×0.05 has +10.9 from three cooldowns alone whose trigger lies a frame or two before our end), a cooldown 3% shorter
-   (−5.5) or 5% (−18.2), a start-frame constant (a frame sooner −5.8, three −10.8).
+   The 2 are 207f Rossi's seq2_timeout (item 4) and c7dd Si, 0.37 s, her landings batched. No error of the cooldown's
+   was found on the 475 clean ones; the 11 sit where a stop can hold the first press's landing or its log line back, so
+   by elimination that press was made earlier than the placement has it, which a simulation, pressing at its cast's
+   frame, never meets. **Ruled out** on the clean ones (log-likelihood against ours): the cooldown
+   running faster through ultimates' stops (×0.05 −3.2, ×0.1 −4.1, ×0.5 −23.2) or combos' (×0.1 −0.5, ×0.5 −20.4;
+   ×0.05 has +11.0 from three cooldowns alone whose trigger lies a frame or two before our end), a cooldown 3% shorter
+   (−5.2) or 5% (−18.1), a start-frame constant (a frame sooner −5.7, three −10.6).
    **Open, log-only: how late the press was placed.** The combo's cast event is a second clock (the log writes it as the
-   combo's own stop ends). At its operator's usual lag (75 cooldowns) no shift of our end helps (0.2 s −1.6, 0.5 s
-   −6.9). Sooner than usual (80, by a mean 0.51 s) the press moved earlier by just that scores best (+10.5; half of it
-   +4.3, 1.5× −2.3, the other way −47.1), but all of it on one half of the logs: half a −3.5, half b +14.0. Not
-   established, so not built. It would be settled by more logs with cast events beside teammates' stops, or by the 80
-   judged on another clock than the next press (the combo's own ticks or its buff's listed start). **One case no stop
-   explains:** 4d60 Arcane, 80.13 → 97.00 s; her attack 4's hits keep the first press at 79.72 s or later, so at most
+   combo's own stop ends). At its operator's usual lag (75 cooldowns) no shift of our end helps (0.2 s −1.4, 0.5 s
+   −6.5). Sooner than usual (81, by a mean 0.51 s) the press moved earlier by just that scores best (+10.5; half of it
+   +4.4, 1.5× −2.3, the other way −47.2), but all of it on one half of the logs: half a −3.4, half b +13.9. Not
+   established, so not built. It would be settled by more logs with cast events beside teammates' stops, or by the 81
+   judged on another clock than the next press (the combo's own ticks or its buff's listed start). **Unexplained:** 4d60
+   Arcane, 80.13 → 97.00 s; her attack 4's hits keep the first press at 79.72 s or later, so at most
    17.28 s for an 18 s cooldown, Liino's ultimate starting right after the press.
 10. **A combo window under its operator's own ultimate** (round 71; the owner, 2026-12-19: Rossi's combo icon stays,
    greyed out, while she performs her ultimate; engine assumption `combo-window-ultimate`, docs/design/assumptions.md).
