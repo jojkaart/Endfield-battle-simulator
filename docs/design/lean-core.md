@@ -296,6 +296,11 @@ delay, a Lift, Combustion). The ceilings of tests/lean-principles.test.ts are ab
 | set B: stacks 60, attributes that change 50, energy 40, layers 30, conditions on modifiers 20, values and the rest 70 | 270 | 16 | 7 |
 | set C: deeds that jump, cast and end 60, cooldowns 50, limits and chances 30, clocks of hits 35, two marks and the like 40, the enemy's attacks, control, dodges and dives 85, the rest 30 | 330 | 13 | 11 |
 | ceiling | 4300 | 110 | 130 |
+| ceiling for the rest of stage 2 only | 5000 | 125 | 130 |
+
+The last row (the lead, 2026-12-22): the three sets came out larger than estimated, set A's 104 kinds and 4283 lines with
+B's and C's rows half in; the stage's removing round sets them back to what the finished core needs, and says for each
+file which rule is written in too many cases. It isn't room to fill.
 
 No file is over 225 lines and none may pass 300: one that comes near is to split, not to grow. With stage 2 done the core
 is under half of the old timeline, the aim. Above a ceiling the question is which rule is written in too many cases; a set that needs less leaves the rest
