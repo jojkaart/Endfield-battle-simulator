@@ -1,6 +1,6 @@
 // Conditions and values of a kit, as the core reads them. What the engine's own `test` and `evaluate` can answer from the
 // build alone is answered here; only what the fight changes is left for the core (packages/lean/core/src/conditions.rs).
-import { NeedsSituation, buffReach, evalContext, evaluate, test, type EvalContext, type KitBuff, type Predicate, type TriggerOn, type ValueExpr } from "@efsim/engine";
+import { NeedsSituation, buffReach, evalContext, evaluate, test, type AttrType, type EvalContext, type KitBuff, type Predicate, type TriggerOn, type ValueExpr } from "@efsim/engine";
 import { zoneOf } from "./classes.ts";
 import type { OwnedBuff, Team } from "./team.ts";
 
@@ -68,6 +68,8 @@ export interface Reader {
   readonly readsFight: boolean;
   /** The numbers its event has (model.rs Value); the core would read any other as 0. */
   readonly event: readonly EventNumber[];
+  /** An attribute with what buffs give it, where the core may read that; without it one a buff changes is refused. */
+  readonly attribute?: (attribute: AttrType) => Value;
 }
 
 export function isFixed(value: Value): value is { readonly fixed: number } {
@@ -145,7 +147,10 @@ export class Expressions {
 
   /** A value the build fixes, or undefined. */
   fixed(value: ValueExpr, reader: Reader): number | undefined {
-    this.checkAttributes(value, reader);
+    if (this.readsBuffed(value, reader.operator)) {
+      if (reader.attribute) return undefined;
+      this.team.gaps.lack(reader.where, "a value of an attribute a buff changes");
+    }
     try {
       return evaluate(value, this.context(reader));
     } catch (e) {
@@ -161,11 +166,10 @@ export class Expressions {
     return known ?? 0;
   }
 
-  private checkAttributes(value: unknown, reader: Reader): void {
-    if (typeof value !== "object" || value === null) return;
-    const attr = (value as { attr?: number }).attr;
-    if (attr !== undefined && this.buffed[reader.operator]?.has(attr)) this.team.gaps.lack(reader.where, "a value of an attribute a buff changes");
-    for (const part of Object.values(value)) this.checkAttributes(part, reader);
+  private readsBuffed(value: unknown, operator: number): boolean {
+    if (typeof value !== "object" || value === null) return false;
+    const { attr } = value as { readonly attr?: number };
+    return (attr !== undefined && this.buffed[operator]?.has(attr)) || Object.values(value).some((part) => this.readsBuffed(part, operator));
   }
 
   condition(predicate: Predicate | undefined, reader: Reader): Condition {
@@ -250,6 +254,7 @@ export class Expressions {
       if ("min" in value) return { min: value.min.map((part) => this.value(part, reader)) };
       if ("max" in value) return { max: value.max.map((part) => this.value(part, reader)) };
       if ("if" in value) return this.either(value, reader);
+      if ("attr" in value && reader.attribute) return reader.attribute(value.attr);
       const number: EventNumber | null = "consumed" in value ? "consumed" : "eventCount" in value ? "count" : "eventRecorded" in value ? "recorded" : null;
       if (number && reader.event.includes(number)) return number;
       if (reader.readsFight) {

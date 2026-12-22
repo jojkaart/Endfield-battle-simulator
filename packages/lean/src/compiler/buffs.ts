@@ -1,8 +1,8 @@
 // Buffs: how long, whom, how many, and what they add to each hit's zones.
-import { FPS, allActions, attrModifier, attrTotal, clampAttr, triggerSkillId, type AttrType, type KitBuff, type KitHit, type SkillType, type ValueExpr } from "@efsim/engine";
+import { FPS, allActions, attrModifier, attrTotal, clampAttr, triggerSkillId, type AttrType, type KitBuff, type KitHit, type SkillType, type StatLine, type ValueExpr } from "@efsim/engine";
 import { isKnown, raisingAttributes } from "./attributes.ts";
 import { ALL_HITS, classOfHit, concerns, isZone, zoneOf, type Classes, type DamageClass, type Modifier } from "./classes.ts";
-import { NUMBERS_OF_A_HIT, isFixed, numbersOf, sumOf, times, type EventNumber, type Expressions, type Reader, type Value } from "./expressions.ts";
+import { NUMBERS_OF_A_HIT, isFixed, numbersOf, productOf, sumOf, times, type EventNumber, type Expressions, type Reader, type Value } from "./expressions.ts";
 import type { Gaps } from "./gaps.ts";
 import { hitsOf, isOnlyOurs, type Owned, type OwnedBuff, type Team } from "./team.ts";
 
@@ -126,9 +126,9 @@ export class Buffs {
   /** An operator's attribute with their buffs on it, for a hit of this class or where it is about none (null). */
   attribute(operator: number, attribute: AttrType, of: DamageClass | null): Value {
     const { ctx, data } = this.team;
-    const raised = this.team.buffs.flatMap((owned, buff) => {
+    const raised = (inPercent: boolean) => this.team.buffs.flatMap((owned, buff) => {
       const { part } = owned;
-      const changes = part.modifiers.filter((x) => x.zone === undefined && x.attr === attribute);
+      const changes = part.modifiers.filter((x) => x.zone === undefined && x.attr === attribute && (x.percent ?? false) === inPercent);
       if (changes.length === 0 || !this.expressions.reaches(owned, operator)) return [];
       const where = `${this.team.id(owned.operator)} buff ${part.id}`;
       const readers = this.givers(owned, where);
@@ -141,9 +141,15 @@ export class Buffs {
         return [condition === null ? amount : { if: { condition, then: amount, otherwise: { fixed: 0 } } }];
       });
     });
-    const inPanel = attrTotal(ctx, this.team.panel(operator), attribute);
-    this.gaps.lackIf(raised.length > 0 && data.attributeLimits[attribute]?.max !== undefined, this.team.id(operator), "a buffed attribute with a limit");
-    return sumOf([{ fixed: clampAttr(data, attribute, inPanel) }, ...raised]);
+    const panel = this.team.panel(operator);
+    const inPanel = attrTotal(ctx, panel, attribute);
+    const [points, shares] = [raised(false), raised(true)];
+    this.gaps.lackIf(points.length + shares.length > 0 && data.attributeLimits[attribute]?.max !== undefined, this.team.id(operator), "a buffed attribute with a limit");
+    const all = [{ fixed: clampAttr(data, attribute, inPanel) }, ...points];
+    if (shares.length === 0) return sumOf(all);
+    // A share is of the points buffs give, too.
+    const { base, add, multiply } = panel.attrs[attribute] as StatLine;
+    return sumOf([...all, productOf([sumOf(shares), { fixed: multiply }, sumOf([{ fixed: base + add }, ...points])])]);
   }
 
   /** A number of the buff the build fixes, the same whichever skill gives it; undefined: it has none. */

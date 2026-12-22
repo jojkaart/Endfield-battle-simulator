@@ -293,6 +293,18 @@ describe("a hit whose damage is computed in its own way", () => {
     expect(dealt(hits, { zone: "damageBonus", value: 0.5 }, { more: 0.5 })).toEqual([1.5, 2, 2.25]);
   });
 
+  it("multiplies an attribute that buffs raise, a share of it also of what the others give", () => {
+    const def = (id: string, value: number, percent = false) => raises(id, 0, { modifiers: [{ attr: Attr.Def, value, percent }] });
+    const [more, half] = [def("points", 100), def("share", 0.5, true)];
+    const [plain, points, share, both] = [[], [more], [half], [more, half]].map((buffs) => {
+      const triggers = buffs.map(({ id }) => when(id, onCast("battle"), gives(id)));
+      return played({ panel: { [Attr.Def]: 200 }, skills: { strike: { kind: "battle", hits: [{ base: { attr: Attr.Def } }] } }, buffs, triggers }, "strike").landed[0]?.[2];
+    }) as [number, number, number, number];
+    expect(points).toBeGreaterThan(plain);
+    expect(share / plain).toBeCloseTo(1.5, 3);
+    expect(both / points).toBeCloseTo(1.5, 3);
+  });
+
   it("multiplies another base than the ATK, which no share of ATK raises", () => {
     const [plain, based] = dealt([{}, { base: 1000 }], none) as [number, number];
     const [morePlain, moreBased] = dealt([{}, { base: 1000 }], { zone: "atk", value: 0.5 }) as [number, number];

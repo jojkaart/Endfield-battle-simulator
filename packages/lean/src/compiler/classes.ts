@@ -26,13 +26,13 @@ export interface DamageClass {
 export interface OwnNumbers {
   /** More of a zone, as a buff gives it. */
   readonly bonuses: readonly { readonly zone: Zone; readonly amount: number }[];
-  /** What its strength multiplies in place of the ATK. */
-  readonly base: number | null;
+  /** Its strength has a base of its own in place of the ATK. */
+  readonly withoutAtk: boolean;
   /** What each part of its Susceptibility is multiplied by. */
   readonly susceptibility: number;
 }
 
-const NOTHING_OF_ITS_OWN: OwnNumbers = { bonuses: [], base: null, susceptibility: 1 };
+const NOTHING_OF_ITS_OWN: OwnNumbers = { bonuses: [], withoutAtk: false, susceptibility: 1 };
 
 /** The damage class of a kit's hit, its damage computed as a skill's, a reaction's or a status's. */
 export function classOfHit(operator: number, hit: HitsKind, finisher: boolean, own = NOTHING_OF_ITS_OWN): DamageClass {
@@ -149,7 +149,7 @@ export class Classes {
     const one = part("without any", 1);
     if (zone === "atk") return this.atk(of, inPanel);
     if (zone === "attribute") {
-      return of.own.base === null ? { start: part("the attributes' bonus", this.team.panel(of.operator).atk.attributeBonus), per: 1 } : { start: one, per: 0 };
+      return of.own.withoutAtk ? { start: one, per: 0 } : { start: part("the attributes' bonus", this.team.panel(of.operator).atk.attributeBonus), per: 1 };
     }
     if (zone === "susceptibility") {
       const per = of.own.susceptibility;
@@ -169,11 +169,11 @@ export class Classes {
 
   /** ATK behind the enemy's defence, but for the attributes' bonus. A buff's share is of the operator's and the weapon's base ATK. */
   private atk(of: DamageClass, inPanel: readonly Part[]): Start {
-    if (of.own.base !== null) return { start: { product: [part("the hit's own base", of.own.base), part("the enemy's defence", this.defence())] }, per: 0 };
+    const always = part("the enemy's defence", this.defence());
+    if (of.own.withoutAtk) return { start: always, per: 0 };
     const { operatorBase, weaponBase, percent, flat } = this.team.panel(of.operator).atk;
     const base = { sum: [part("the operator's base ATK", operatorBase), part("the weapon's base ATK", weaponBase)] };
     const raised = { product: [base, { sum: [part("without any", 1), part("ATK %", percent), ...inPanel] }] };
-    const always = part("the enemy's defence", this.defence());
     return { start: { product: [{ sum: [raised, part("flat ATK", flat)] }, always] }, per: amountOf({ product: [base, always] }) };
   }
 
