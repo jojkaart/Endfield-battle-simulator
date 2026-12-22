@@ -14,7 +14,7 @@
 // scripts/probes/planning/guided-ab.ts …` (its last line `EFSIM-DONE guided-ab pass`).
 //
 // A side's JSON: GuidedOptions' numbers and words (rounds, candidates, random, screenSeeds, confirmSeeds, maxSeeds,
-// extend, penalty, objective, seconds, reaction), plus `"controlled"`: operator names or ids whose controlled variant
+// extend, penalty, objective, rollouts, seconds, reaction), plus `"controlled"`: operator names or ids whose controlled variant
 // (rules.ts controlledVariant) the search scores too, or "others" for every operator but the scenario's controlled one
 // (e.g. `{"controlled":"others"}` against `{}`: round 71's point-3 question). The comparison plays every final list on
 // the team's own two starts, whatever variants a side searched on.
@@ -78,7 +78,10 @@ export function sideOptions(data: GameData, json: string, scenario: TimelineScen
     } else if (k === "objective") {
       if (v !== "mean" && v !== "first") throw new Error(`guided-ab: objective is "mean" or "first", not ${JSON.stringify(v)}`);
       out[k] = v;
-    } else if (k !== "controlled") throw new Error(`guided-ab: ${k} isn't a side option (${[...NUMBER_FIELDS, "objective", "controlled"].join(", ")})`);
+    } else if (k === "rollouts") {
+      if (v !== "stuck" && v !== "every" && v !== "none") throw new Error(`guided-ab: rollouts is "stuck", "every" or "none", not ${JSON.stringify(v)}`);
+      out[k] = v;
+    } else if (k !== "controlled") throw new Error(`guided-ab: ${k} isn't a side option (${[...NUMBER_FIELDS, "objective", "rollouts", "controlled"].join(", ")})`);
   }
   const team = scenario.team.map((b) => b.operator);
   const ctl = raw["controlled"];

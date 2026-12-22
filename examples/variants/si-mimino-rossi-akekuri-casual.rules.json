@@ -1,0 +1,19 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "The committed Si, Mimino, Rossi, Akekuri list (si-mimino-rossi-akekuri.rules.json at 932a3b8d, on that commit's scenario and gear) with one rule changed, for a casual player (--player casual), found by round 85's rollouts searched under that player (docs/design/rules.md \"Rollouts from the list's own fight (round 85)\"): Akekuri's ultimate goes first, as soon as it is ready and neither Akekuri's nor Mimino's combo is lit; the committed list keeps it for the moment Rossi's ultimate is ready too. Casual player: +3.55% ± 0.87 (48 seeds from 4001). A precise player (0.3 s) loses with it: -2.19% ± 0.76; theirs is si-mimino-rossi-akekuri-rollouts.rules.json. The example checks (exampleChecks) pass.",
+  "opener": [{"operator":"Si","cast":"battle"}],
+  "rules": [
+    {"when":{"all":[{"ultimate":"Akekuri"},{"not":{"combo":"Akekuri"}},{"not":{"combo":"Mimino"}}]},"do":{"operator":"Akekuri","cast":"ultimate"}},
+    {"when":{"ultimate":"Si"},"do":{"operator":"Si","cast":"ultimate"}},
+    {"when":{"ultimate":"Rossi"},"do":{"operator":"Rossi","cast":"ultimate"}},
+    {"when":{"ultimate":"Mimino"},"do":{"operator":"Mimino","cast":"ultimate"}},
+    {"when":{"combo":"Mimino"},"do":{"operator":"Mimino","cast":"combo"}},
+    {"when":{"combo":"Rossi"},"do":{"operator":"Rossi","cast":"combo"}},
+    {"when":{"combo":"Si"},"do":{"operator":"Si","cast":"combo"}},
+    {"when":{"all":[{"combo":"Akekuri"},{"not":{"buff":{"operator":"Akekuri","buff":"zone_hold"}}}]},"do":{"operator":"Akekuri","cast":"combo"}},
+    {"when":{"sp":{"atLeast":100}},"do":{"operator":"Mimino","cast":"battle","shows":"Battle skill MOVE 1: \"Zone Marking\""}},
+    {"when":{"not":{"buff":{"operator":"Si","buff":"artful_intent"}}},"do":{"operator":"Si","cast":"battle"}},
+    {"when":{"all":[{"sp":{"atLeast":200}},{"not":{"buff":{"operator":"Akekuri","buff":"zone_hold"}}}]},"do":{"operator":"Akekuri","cast":"battle"}},
+    {"when":{"sp":{"atLeast":100}},"do":{"operator":"Rossi","cast":"battle"}}
+  ]
+}

@@ -99,6 +99,9 @@ export default command({
                                           (default 28), random ones added (default 4)
                 [--screen-seeds k] [--confirm-seeds k] [--extend n]  Seeds each edit is screened on (default 6),
                                           the best n (default 4) are played on (default 32)
+                [--rollouts stuck|every|none]  Also edits read from the list's own fights with other decisions tried
+                                          along them (docs/design/rules.md "Rollouts from the list's own fight"): in
+                                          the round after one that kept nothing (default), in every round, or never
                 [--screen-first k]        The seeds every edit is screened on first (default 3): one below zero
                                           there by over twice its standard error isn't played on the other screen
                                           seeds (--screen-seeds' count: none dropped early)
@@ -167,6 +170,7 @@ export default command({
     "screen-seeds": { type: "string" },
     "confirm-seeds": { type: "string" },
     "screen-first": { type: "string" },
+    rollouts: { type: "string" },
 
     extend: { type: "string" },
     "max-seeds": { type: "string" },
@@ -195,6 +199,8 @@ export default command({
     if (penalty !== undefined && !(penalty >= 0)) throw new Error("--penalty must be ≥ 0");
     const objective = values.objective;
     if (objective !== undefined && objective !== "mean" && objective !== "first") throw new Error("--objective is mean or first");
+    const rollouts = values.rollouts;
+    if (rollouts !== undefined && rollouts !== "stuck" && rollouts !== "every" && rollouts !== "none") throw new Error("--rollouts is stuck, every or none");
     // The second start: --also, else the zero-energy companion; "none" for none.
     const also = values.also === "none" ? undefined : (values.also ?? zeroCompanion(args[0] as string));
     const alsoScenario = () => underAssume(withBattleOptions(values, readScenario(also as string)), parseAssume(data(), values.assume));
@@ -289,6 +295,7 @@ export default command({
         ...opt("screenSeeds", count(values["screen-seeds"], "screen-seeds", 2)),
         ...opt("confirmSeeds", count(values["confirm-seeds"], "confirm-seeds", 2)),
         ...opt("screenFirst", count(values["screen-first"], "screen-first", 2)),
+        ...(rollouts ? { rollouts } : {}),
 
         ...opt("checkSeeds", count(values["check-seeds"], "check-seeds", 0)),
         ...opt("verifySeeds", count(values["verify-seeds"], "verify-seeds", 0)),

@@ -34,9 +34,14 @@ example list at the guided search's own optimum.
   s); on the Endministrator's team +4.95% ± 0.7, on Kay's nothing. Both
   Si teams' lists pressed Rossi's ultimate the moment the gauge filled; it
   belongs after Rossi's second combo, whose crit buff it reads.
-  examples/variants/si-mimino-rossi-akekuri-rollouts.rules.json: +7.8% ±
-  0.7 on 48 seeds from 4001, the example checks passing.
-STAGE3
+- Stage 3, in the guided search (`--rollouts stuck|every|none`, default
+  `stuck`: in the round after one that kept nothing). guided-ab over three
+  teams' example and weakened lists: +5.8%, +6.7% and +3.8% on three of six
+  where the search without them had stopped, the other three the same, for
+  2.7 times the CPU. At the command's defaults: the Akekuri team +11.2% ±
+  0.8, the Endministrator's +9.8% ± 0.8, Estella's +4.7% ± 0.3 on fresh
+  seeds, all passing the example checks; the lists are
+  examples/variants/<team>-rollouts.rules.json, the examples unchanged.
 - docs/design/rules.md "Rollouts from the list's own fight (round 85)" has
   the tables.
 
@@ -53,16 +58,23 @@ noise of 300 s stops growing while an edit's gain adds up.
   Rossi's: +3.6% ± 0.9 casual, −2.2% ± 0.8 tight).
 - First-order estimates mislead: two edits in three lose when played, a
   battle skill on the shared SP pool the worst (−38%).
-- The example check on Rossi's `ult_crit_damage` (a press in the
-  ultimate's recovery while a later hit still reads the buff) fails by
-  chance on one or two runs of six for nearly every list of this team, the
-  committed one included; the `since` guards it asks for cost −4.7% (the
-  Lift list +4.9% unguarded, +0.2% guarded, 32 seeds from 1001).
+- The example checks refused most of the found lists until round 84 C's
+  fix came with the merge (false cuts of Rossi's `ult_crit_damage`); the
+  `since` guards they had asked for would have cost all of the gain.
+- An engine error, found and not followed: an Ardelia ultimate lands 13 of
+  its 11 planned hits ("…|sheep|323: 13 landings of 11 planned",
+  moments.ts hitsMoments; `simulate` replays it): the Ink Melt example
+  from zero energy, seed 5001, Ardelia's ultimate pressed at frame 3784. A
+  rule run that meets it fails, and the guided search drops such a
+  candidate in silence. A rollout no longer works out moments.
 
-**Left.** A rule reads two cues at most; what `improve` changes most on the
-Akekuri team is when Rossi's battle skill takes the SP (a fifth of its
-gains), which no pair of cues separated. The headroom left after the found
-list wasn't measured again.
+**Left.** A round of rollouts is the search's dearest part (about 150 s of
+CPU): round 87's lean core would make it nearly free, and `every` round and
+three-cue conditions affordable. The new lists were searched for the 0.3 s
+player; the owner's own list wants `--player casual` (the Akekuri one gains
++2.4% ± 0.9 there, the casual search's own +3.6% ± 0.9). The headroom left
+after the found lists wasn't measured. Ink Melt's and the Perlica team's
+searches weren't run with rollouts.
 
 ## 2026-12-21: Round 87: a lean core, prototyped
 

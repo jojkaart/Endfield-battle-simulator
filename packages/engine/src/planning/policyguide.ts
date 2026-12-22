@@ -509,7 +509,7 @@ export function summariseGuide(runs: readonly GuideRun[]): GuideSummary {
 
 // --- Directed edits -------------------------------------------------------------------------------------------
 
-export type GuidedEditKind = "hold-giver" | "chain" | "start-window" | "save-sp" | "shows" | "spare-sp" | "move-up" | "setup" | "move-set" | "by-start" | "random";
+export type GuidedEditKind = "hold-giver" | "chain" | "start-window" | "save-sp" | "shows" | "spare-sp" | "move-up" | "setup" | "move-set" | "by-start" | "rollout" | "random";
 
 export interface GuidedCandidate {
   readonly list: RuleList;

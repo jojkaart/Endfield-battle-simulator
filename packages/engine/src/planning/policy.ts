@@ -525,7 +525,10 @@ export interface PolicyOptions {
   readonly contribution?: boolean;
   /** Goes on from a fork of a run of this list (PolicyObserver.visit) instead of the fight's start; the run's rotation, presses and firings are those after it. */
   readonly from?: PolicyFork;
-  /** The last frame played (default the fight's end): a rollout's horizon (planning/rollout.ts). The context stays the whole fight's. */
+  /**
+   * The last frame played (default the fight's end): a rollout's horizon (planning/rollout.ts). The context stays the
+   * whole fight's; the run's distribution (sustainedMoments) isn't worked out, a rollout reads its damage alone.
+   */
   readonly until?: number;
 }
 
@@ -1303,7 +1306,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     if (h.frame > sustainedFrom) after += h.exact;
   }
   const seconds = (end - sustainedFrom) / FPS;
-  const sustainedMoments = end > sustainedFrom ? scaleMoments(hitsMoments(landedHits(st).filter((h) => h.frame > sustainedFrom)), 1 / seconds) : NO_DAMAGE;
+  const sustainedMoments = end > sustainedFrom && options.until === undefined ? scaleMoments(hitsMoments(landedHits(st).filter((h) => h.frame > sustainedFrom)), 1 / seconds) : NO_DAMAGE;
   return { total, perOperator, byKind, byMinute, first60, openerEnd: sustainedFrom, sustainedDps: end > sustainedFrom ? after / seconds : 0, fired, givenUp, rotation, presses, durationFrames: end, landings: hitCount(st), sustainedMoments, ...(options.contribution ? { contribution: contributionOf(ctx, st) } : {}) };
 }
 

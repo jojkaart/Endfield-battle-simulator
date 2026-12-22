@@ -1324,17 +1324,17 @@ has Lift, and Si's combo is lit or just used" says "right after Rossi's
 second combo" in cues a player sees. The guided search can't find it: its
 losses skip a multiplier an operator's own combo gives its own window.
 
-The list with that one condition
-([si-mimino-rossi-akekuri-rollouts.rules.json](../../examples/variants/si-mimino-rossi-akekuri-rollouts.rules.json))
-and three others, sustained DPS against the committed list on 48 seeds
-from 4001 (nothing was chosen on them), both starts' mean:
+The committed list with that one condition, and others, sustained DPS
+against it on 48 seeds from 4001 (nothing was chosen on them), both
+starts' mean (the gear as committed at 932a3b8d):
 
 | List | Complexity | Tight (0.3 s) | Casual |
 |---|---|---|---|
 | committed | 57 | 78,885 | 61,405 |
-| Rossi's ultimate while the enemy has Lift and Si's combo is lit or on cooldown | 68 | **+7.8% ± 0.7** | −2.1% ± 1.0 |
-| Akekuri's ultimate first, when ready and neither their own nor Mimino's combo is lit (no waiting for Rossi's) | 54 | −2.2% ± 0.8 | **+3.6% ± 0.9** |
+| Rossi's ultimate while the enemy has Lift and Si's combo is lit or on cooldown | 68 | +7.8% ± 0.7 | −2.1% ± 1.0 |
+| Akekuri's ultimate first, when ready and neither their own nor Mimino's combo is lit (no waiting for Rossi's): [si-mimino-rossi-akekuri-casual.rules.json](../../examples/variants/si-mimino-rossi-akekuri-casual.rules.json) | 54 | −2.2% ± 0.8 | **+3.6% ± 0.9** |
 | that, and Rossi's ultimate while Si's combo is on cooldown | 61 | +6.4% ± 0.7 | +1.9% ± 1.0 |
+| the whole search's (stage 3): [si-mimino-rossi-akekuri-rollouts.rules.json](../../examples/variants/si-mimino-rossi-akekuri-rollouts.rules.json) | 65 | **+11.2% ± 0.7** | +2.4% ± 0.9 |
 
 A Lift is over before a casual player has seen it (the status class's
 median is 2.8 s), so the precise player's best rule is the casual one's
@@ -1361,7 +1361,47 @@ questions share them.
 collection on the Endministrator's team: holds of 10 s alone, horizons 20,
 30 and 45 s and at most 12 firings a rule and fight still ranked the
 Rossi edit in the first ten, in four of six pairs of seeds; 6 firings
-lost it in five. Hence 3 fights a start by default.
+lost it in five. Hence 3 fights a start by default. The score (the gain
+less a standard error and the cues' price) orders the edits and drops
+none that gains: as a bar it had lost the Rossi edit for one in four
+triples of seeds.
+
+**Stage 3: in the guided search** (`GuidedOptions.rollouts`,
+`--rollouts stuck|every|none`). By default (`stuck`) the round after one
+that kept nothing asks the list's own fights too, beside its wider aim:
+about 1,300–2,700 rollouts, a minute at 3 workers. The edits go through
+the same screen, merges, confirm seeds, starts and example checks.
+`guided-ab.ts` without them against with them (rounds 4, screen 6,
+confirm 24, max 32 seeds; the final lists on 24 seeds from 3001):
+
+| Search from | CPU without → with | The list without them against the list with them |
+|---|---|---|
+| Si, Mimino, Rossi, the Endministrator | 227 → 947 s | **−5.8% ± 0.9** (without: nothing kept) |
+| its weakened list | 321 → 774 s | **−6.7% ± 0.9** |
+| Estella, Si, Akekuri, Arcane | 232 → 625 s | **−3.8% ± 0.4** (without: nothing kept) |
+| its weakened list | 404 → 596 s | the same list |
+| Typhoeus, Arcane, Liino, Kay | 240 → 583 s | the same list (nothing kept) |
+| its weakened list | 324 → 1,176 s | +0.1% ± 0.7 (noise: an edit kept that isn't one) |
+
+2.7 times the CPU over the six, for +4 to +7% on three of them where the
+old search had stopped; the rest pays for nothing. Why on by default: a
+list "at its optimum" (round 81) was only at the end of what the losses'
+edits can say. `--rollouts none` is the old search. At the command's
+defaults:
+
+| `efsim rules --guided` from | Kept rounds (rollout edits in) | Fresh seeds |
+|---|---|---|
+| Si, Mimino, Rossi, Akekuri (932a3b8d) | 4 (2, one of them two edits merged); 1,961 s CPU against 385 s and nothing kept | **+11.2% ± 0.8** (48 from 3001) |
+| Si, Mimino, Rossi, the Endministrator | 3 (3) | **+9.8% ± 0.8** (48 from 2001) |
+| Estella, Si, Akekuri, Arcane | 4 (2) | **+4.7% ± 0.3** (48 from 2001) |
+
+All three pass the example checks and are in examples/variants/ as
+`<team>-rollouts.rules.json`; the examples are unchanged. In plain words
+the Akekuri list: open with Si's ultimate; Rossi's ultimate only while
+the enemy has no Cryo infliction (Rossi's second combo has just used it
+up); Akekuri's ultimate whenever ready; Si's battle skill only when
+Rossi's ultimate gauge is half full or Si's combo is lit; Mimino's MOVE 1
+not above an 85% Stagger bar; the rest as before.
 
 ### The objective across starts (2026-11-22)
 
