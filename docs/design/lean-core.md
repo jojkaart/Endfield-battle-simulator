@@ -13,7 +13,9 @@ right on its own. So a principle here is something a round can be refused for, a
 round 87's port was faster again (0.77 µs a landing as WASM against 1.22) with no warm-up, and Rust's compiler holds many
 of these principles by itself. What runs in a fight is Rust: the rules, the gates of a press, and the player that follows
 a rule list. The kit compiler, searches, reports and commands stay TypeScript. One build, WebAssembly, loaded by Node; a
-native program only when a job shows it needs one. No crates from outside: the core needs none.
+native program only when a job shows it needs one. One library from outside, serde with serde_json, at the border only: it
+reads the compiled fight into the core's structs and refuses a mismatch by name, faster and in less code than a reader
+of our own (round 90's plan review: 1.5 ms a team). Another may join by design.md's principle 4.
 
 ## Principles
 
@@ -37,7 +39,7 @@ The project's own principles ([design.md](../design.md#architectural-principles)
    all fixed is the compiler's; one with some fixed inputs has them folded together first. The prototype still
    multiplied fixed numbers at every hit: an operator's base ATK, ATK % and flat ATK; the enemy's defence and
    resistance; Stagger strength with the enemy's Stagger taken; the SP rate over the frame rate. *(The fresh reader of a
-   branch looks for these by name.)* How a folded number came about stays visible: the compiler can print its parts.
+   branch looks for these by name.)* How a folded number came about stays known: the auxiliary data of principle 7.
 4. **No switches in the core.** The core plays one set of rules. An open reading is supported only where a simulation is
    compared under it, and then as other table values, not as a second path through the code. Any other is refused by name.
 5. **One mechanism for one kind of thing.** One schedule, one buff store, one condition language, one place that sums a
@@ -47,8 +49,19 @@ The project's own principles ([design.md](../design.md#architectural-principles)
 
 6. **Nothing is created while a fight plays.** Every number lives in the block and is changed in place. *(Test: no
    allocation per landing.)*
-7. **No field exists only to be reported.** The core writes the landings and what each needs to be explained; a report
-   works from that, or plays the fight again with an observer. History, sources and labels never sit in the state.
+7. **Statistics are a feature, kept in one place.** Comparing teams is what the tool is for, so the core keeps the fight's
+   statistics itself (the owner, 2026-12-22): one module, told by the rules what happened (a hit landed, SP or energy came
+   or went, a buff began or ended, a press was made, waited or was given up), which adds it up. No rule ever reads it, so
+   it can't change a fight, and the rules' own state holds nothing for it. *(Test: the same fight with and without it.)*
+   - *In every run:* damage and hits by operator, skill kind and hit; SP and energy by operator and source; buff and
+     debuff uptime; Stagger dealt, breaks and the damage inside them; presses by skill, given up and wasted; damage over
+     time. Sums in fixed places, added up over a run's seeds.
+   - *On request, since it costs more:* the full list of hits and events, for a timeline or a question about one moment, and
+     with each hit every bonus that counted in it, its size and whose it was. That the core can give this is a requirement
+     (the owner, 2026-12-22): it is what an operator's contribution is worked out from. The working out is a report's,
+     outside the core, and no ordinary fight pays for it. What the compiler folded into one number, it records beside the
+     compiled fight as auxiliary data (each part, its size, whose, from what): the report reads it, the core never gets it.
+   A statistic goes in when a report shows it, and out with the last report that did.
 8. **A kept sum is a debt.** Something the core remembers instead of working out again is the likeliest place for a silent
    wrong number. Each is listed in one table with what makes it stale, is there because a measurement paid for it, and
    can be checked: a checking mode works every one out again at every hit and compares. *(Test, over every example team.)*
@@ -61,9 +74,18 @@ The project's own principles ([design.md](../design.md#architectural-principles)
     for. A rule with a game source, a log or a test that needs it is ported. One without (an order nobody chose, a case no
     kit reaches, a difference far below what a player's timing does) is taken out of the old engine first, measured
     against the logs, and never ported. Numbers need to be right enough to compare teams, not equal to the last bit of an
-    accident; but the two engines must agree with each other, or the comparison proves nothing.
-11. **Proven against the old engine, and the proof is proven.** Every feature arrives with a fight that uses it, equal
-    landing by landing and at the end, and with the check that the comparison fails when that feature's table is changed.
+    accident.
+11. **The game is the target; the old engine is a tool for getting there** (the owner, 2026-12-22: it has a lot of
+    inaccuracies left). Two checks, for two questions:
+    - *Did we port what we meant to?* The comparison with the old engine, landing by landing and at the end, for every
+      feature, and shown to fail when that feature's table is changed. A difference nobody meant is a bug.
+    - *Is it right?* The logs. Their presses are played as simulations on both cores and each operator's damage is set
+      against the log's (what `zmdlogs unaided` does today). The new core should come closer, never further away.
+
+    So a rule known or found to be wrong isn't copied. Where the fix is known, it is made: in the old engine too when that
+    is cheap, since its log check can then prove it; else in the new core alone, as a line under "Meant differences" with
+    the evidence, and the comparison uses fights that don't meet it or stops there. A rule that only looks wrong is ported
+    and goes on the list of doubts for the accuracy rounds. The core never gets a switch to imitate the old engine.
 12. **One engine in the end.** Two copies of every rule are the opposite of simple; they are the price of moving safely.
     Every stage ends by deleting what it replaced. While both exist, a rule change goes into both in the same round.
 
@@ -117,8 +139,9 @@ and a comment cost nothing when a fight runs, and the compiler inlines a small f
 - **The state is one plain struct** of the subsystems' structs, each of fixed size. That is its declaration: a branch is a
   copy of it, a fight's start a value of it, and nobody writes an offset.
 - **The border has one description.** The compiled model that the kit compiler hands over is declared once, and a
-  mismatch between the two languages is refused at load, by name. Results come back the same way: the landings and the end
-  state. Nothing calls across the border while a fight plays.
+  mismatch between the two languages is refused at load, by name. A fight's result comes back as its statistics; its
+  landings and end state only when asked for (as text they cost more than the fight). Nothing calls across the border
+  while a fight plays.
 - **What the game has as a procedure is a plain function.** A kit language pays because about 150 kits say the same few
   things; a rule is said once. A language able to say every rule would be a programming language of our own, with its own
   bugs, no type checker and no debugger. Rust's compiler makes readable functions fast.
@@ -147,6 +170,10 @@ A round that must break one of these writes down which, why, and what would let 
 
 None.
 
+### Meant differences from the old engine
+
+None yet.
+
 ## The migration
 
 A round may be one agent or several. Each stage is merged on its own, and the old engine plays everything until stage 3.
@@ -155,10 +182,14 @@ A round may be one agent or several. Each stage is merged on its own, and the ol
 |---|---|---|
 | 1. Foundation | the package (`packages/lean`): the compiler in TypeScript, the core and the player that follows a rule list in Rust, split by subsystem, one core playing any team it is given at full speed, the comparison and the tests of the principles above | the prototype's folder is gone, and the example teams it supports compare equal in the suite |
 | 2. Every kit | the common features first (trigger cooldowns, a hit's conditions, stacks, all four reactions, forced ones, the physical statuses), then those of one or two kits; crit modes, dives, dodges, food, enemy attacks | every kept kit and the logs' presses, played as simulations, compare equal on both engines, or are refused for a reason written here |
-| 3. In use | rule lists, the example checks, contribution and the gear loop play on it, a refused team falling back by name | `efsim rules` and `gear-loop` use it by default; what they used of the old engine is deleted |
+| 3. In use | rule lists, the example checks, every statistic today's reports show, contribution and the gear loop play on it, a refused team falling back by name | `efsim rules` and `gear-loop` use it by default; what they used of the old engine is deleted |
 | 4. The searches | the guided search's analysis, the rollouts, the tree search | the planning code no longer reads old engine states, and those are deleted |
 | 5. One engine | the log check (its pinned hits, hidden holds and several targets) on the lean core, through a driver of its own | decided after stage 3, on what the check would need inside the core: if it can stay outside the core, the old engine goes |
 
-Stage 5 is the open one. Round 87 left the log check on the old engine, because a log replay would hardly get faster. But
-speed isn't the reason to move it: as long as the old engine lives, every rule is written twice. What has to be found out is
+From stage 2 on, each stage also reports how close the new core comes to the logs beside the old engine, and "compare equal"
+above means equal but for the meant differences.
+
+Stage 5 is the open one, and the aim. Round 87 left the log check on the old engine, because a log replay would hardly get
+faster. But speed isn't the reason to move it: the finest check against the game, hit by hit, should judge the core we use, and
+as long as the old engine lives, every rule is written twice. What has to be found out is
 whether the check's needs fit in a driver, or would bring back the complexity these principles keep out.
