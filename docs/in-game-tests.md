@@ -3963,6 +3963,7 @@ had at the ultimate's press.
 - 2026-12-02 (the data, round 33): 119 the team's hits emptying a Hard 33 slug's 3 stacks give 20 SP, again after a
   burrow restores them; the stage's unshielding (at the start, and passed on at that slug's death) gives none (the
   slug's own BuffData, stageRules.ts loadNumberShieldRules).
+- 2026-12-22 (the owner, unasked, to 126 and 140): the icon at the front of the queue blocks everyone's combo while its operator can't act: "if Rossi's combo skill pops up as the next combo in line and she's in the middle of her ultimate or starts it after it pops up, the combo skill for her as well as any other operator is blocked until the ultimate is over." (The engine blocks already, but its icon's 6 s run on under the ultimate, `combo-window-ultimate` `runs`: round 94 checks it.)
 - 2026-12-06 (the owner): 126 one press of the combo key fires the oldest icon up (first in, first out, "this happens a
   lot"); icons that come up together go by the operators' order in the team, which the game's combo priority setting
   can change. 127 a Sign that fills Typhoeus's gauge during her combo's cooldown doesn't stick: her icon comes up only

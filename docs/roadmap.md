@@ -210,12 +210,17 @@ only where it hides such a mechanism.
   round 82: every rules run meets the enemy's typical attacks and charges
   (taken; Ember's and Purrchena's combos light), next whether a perfect
   dodge lights them too (test 53) and an attack's cost to a player who
-  takes it.
+  takes it: a heavy hit on the controlled operator (a failed dodge) is "at
+  worst several seconds of being unable to perform skills" (the owner,
+  2026-12-22). How long is the enemy's data (its attacks' control on a hit
+  operator), how often the player profile's; the logs' gaps where nobody
+  casts and the controlled chain breaks off are the check. A team with
+  Typhoeus or a shield gains from it.
 - **The owner's Si team** (rounds 80, 82, 86, 88; docs/teams/si-mimino-rossi-akekuri.md):
   its list gained 13% (4% casual) in round 88; for Mimino's slot, one search for
   all, Gilberta is first (+14.6% precise, +14.2% casual), then Perlica and
-  Pogranichnik (+12/+9%, +11/+9%), Arcane level with Mimino when precise; next the
-  owner's own gear for Gilberta and `efsim gear-loop` on that team, the
+  Pogranichnik (+12/+9%, +11/+9%), Arcane level with Mimino when precise; the owner's own
+  Gilberta plays the same (+14.3 / +14.8%); next `efsim gear-loop` on that team, the
   controlled operator, a replay once the controlled melee attacks slow down.
 - **The casual player notices a press once per rule** (round 88, rules.md
   "What a second rule for one press buys"): a press named twice is worth
