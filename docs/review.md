@@ -35,6 +35,9 @@ In doubt, the code review. A round that skips a step the table asks for says so 
 6. **Fix, then premerge.** Every finding is fixed or answered in a line. Tests cover the fixes; a second review only when
    they changed the design. The hand-back lists the findings and what became of them.
 
+The lead starts the reviewers: a sub-agent has no tool for it. It commits what is to be read, messages the lead ("main")
+with the file or the commits, goes on with what the review can't overturn, and gets the findings as a message.
+
 The principles a review reads against: [design.md](design.md#architectural-principles), and for the lean core
 [design/lean-core.md](design/lean-core.md#principles), "How the code is written" above all.
 
