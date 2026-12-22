@@ -74,9 +74,11 @@ only where it hides such a mechanism.
   timeline.md "Allocations per landing (round 83)": the HeapNumbers
   left); what is left is work not done: a fork of the current list's run
   at a candidate's first differing press, the driver's gates, the
-  replay's passes, start-up; round 87's prototype of a lean core gives the
-  same hits at about a sixtieth of the cost (timeline.md "A lean core,
-  prototyped (round 87)": the owner's to decide, its migration in rounds).
+  replay's passes, start-up.
+- **The lean core** (the owner, 2026-12-22: go): simulations move to round
+  87's design, the same hits at about a sixtieth of the cost, under
+  principles that keep it small; [design/lean-core.md](design/lean-core.md)
+  has them and the five stages. Next: stage 1, the package.
 - **Friction rounds** ([friction/](friction/README.md)): the last one
   round 84 (2026-12-22, four agents and a fresh paperwork agent; 69
   points of rounds 73 to 81: 44 done, 24 carried, 1 already so; summary

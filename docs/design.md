@@ -110,6 +110,7 @@ producing the same `DataBundle` JSON for it.
 The design by subsystem (2026-11-16: design.md was one 2,700-line file; its sections moved, unchanged, to these files):
 
 - [Data layer](design/data.md): DataBundle (sketch); Skills and buffs from SkillData / BuffData
+- [The lean core](design/lean-core.md): the core simulations are moving to: its principles, its migration
 - [The timeline engine](design/timeline.md): Input: Scenario; Rotation; Stepping API; Time; Skill timing; Simulation model; Engine modules; Order within a frame; Output: Result
 - [Engine assumptions: the evidence](design/assumptions.md): each engine reading's measures and logs, by id and reading
 - [Rotation search](design/search.md): Payoffs and chains; Pruning the search
