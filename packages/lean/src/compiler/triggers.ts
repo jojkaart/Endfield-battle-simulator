@@ -1,6 +1,7 @@
 // Triggers: when each acts and what it does.
 import { triggerSkillId, type KitTrigger, type TriggerAction } from "@efsim/engine";
 import type { Action, Compile, Parts } from "./actions.ts";
+import { apply } from "./applies.ts";
 import { hitStop, judgeJump, openCombo, triggerHits } from "./acting.ts";
 import { numbersOf } from "./expressions.ts";
 import { changeCooldowns, endBuff, extendBuff, giveBuff, giveSp } from "./giving.ts";
@@ -9,6 +10,7 @@ import type { Owned } from "./team.ts";
 
 /** The kinds of action the core knows. */
 const DEEDS: { readonly [Kind in TriggerAction["kind"]]?: Compile<Kind> } = {
+  apply,
   buff: giveBuff,
   cooldown: changeCooldowns,
   endBuff,
@@ -34,6 +36,7 @@ function phaseOf({ on, beforeDamage }: KitTrigger): string | null {
     case "inflictionConsumed":
     case "vulnerable":
     case "control":
+    case "statusConsumed":
       return beforeDamage ? "beforeDamage" : "afterDamage";
     default:
       return beforeDamage ? null : "afterDamage";
@@ -62,7 +65,8 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
     onlyFrom: ("fromKinds" in on && on.fromKinds) || null,
     condition: expressions.condition(condition, reader),
     delay: delay ? { frames: delay, ofCast, leaves: launch ?? null, awaited: awaited === true || launch !== undefined } : null,
-    actions: actions.flatMap((action) => compileAction(parts, action, reader)),
+    // An action knows what those before it used up.
+    actions: actions.flatMap((action) => compileAction(parts, action, { ...reader, event: [...reader.event, "consumed"] })),
   };
 }
 

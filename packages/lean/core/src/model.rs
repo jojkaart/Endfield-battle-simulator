@@ -108,6 +108,8 @@ pub struct DamageClass {
     pub start: Zones,
     /// By buff; none where the operator doesn't have it.
     pub effects: Vec<Vec<Effect>>,
+    /// What its operator adds to its damage bonus against a Staggered enemy.
+    pub against_staggered: f64,
 }
 
 // The fight's rules in numbers

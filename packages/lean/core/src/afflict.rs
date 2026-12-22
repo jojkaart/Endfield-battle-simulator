@@ -1,22 +1,25 @@
 //! What a hit applies to the enemy: inflictions and the reactions they make, Vulnerable, Lift, controls.
 
+use crate::conditions::{Moment, amount};
 use crate::events::{Happened, Origin};
 use crate::fight::Fight;
 use crate::ids::OperatorId;
 use crate::kinds::{Element, Reaction};
-use crate::model::{Applied, Model};
+use crate::model::{Applied, ForcedReaction, Model};
 use crate::schedule::{Coming, Due};
 use crate::statuses::{Burning, Infliction, MOST_STACKS, RunningReaction, Vulnerable};
 
 /// Applies one thing; the infliction stacks it used up.
-pub fn apply(model: &Model, fight: &mut Fight, applied: &Applied, by: Origin) -> i32 {
+pub fn apply(model: &Model, fight: &mut Fight, applied: &Applied, by: Origin, moment: Moment) -> i32 {
     match applied {
         Applied::Consume(elements) => return consume(fight, elements, by.operator),
+        Applied::ConsumeReactions(reactions) => consume_reactions(fight, reactions, by.operator),
         Applied::Control { control, freezes } => {
             fight.events.add(by.operator, 1, Happened::Control { control: *control, freezes: *freezes });
         }
         Applied::Infliction { element, stacks } => inflict(model, fight, *element, *stacks, by),
         Applied::Lift { forced } => lift(model, fight, *forced, by.operator),
+        Applied::Reaction(forced) => force_reaction(model, fight, forced, by.operator, moment),
         Applied::Vulnerable(stacks) => {
             let first = make_vulnerable(model, fight, *stacks, by.operator);
             shatter(fight, first);
@@ -52,17 +55,42 @@ fn react(model: &Model, fight: &mut Fight, element: Element, met: Infliction, by
         Element::Natural => Reaction::Corrosion,
     };
     let level = met.stacks;
-    // A reaction made while a stop runs waits for the rest of it, as a new buff does; an infliction's and Vulnerable's
-    // time runs from the hit (docs/design/lean-core.md, "Settled rules").
-    let held = fight.stops.hold_on_new_timer(model, fight.now, None);
-    let frames = *model.enemy.reaction_frames.of(reaction).of(level);
+    let ends = fight.now + model.enemy.reaction_frames.of(reaction).of(level);
     fight.statuses.take_infliction();
-    fight.statuses.set_reaction(reaction, RunningReaction { level, ends: fight.now + frames + held, by });
+    start_reaction(model, fight, reaction, RunningReaction { level, ends, by, strength: 1.0 });
+    fight.events.add(by, level, Happened::Reaction { reaction, met: Some(met.element) });
+}
+
+/// A reaction made while a stop runs waits for the rest of it, as a new buff does; an infliction's and Vulnerable's time
+/// runs from the hit (docs/design/lean-core.md, "Settled rules").
+fn start_reaction(model: &Model, fight: &mut Fight, reaction: Reaction, new: RunningReaction) {
+    let held = fight.stops.hold_on_new_timer(model, fight.now, None);
+    fight.statuses.set_reaction(reaction, RunningReaction { ends: new.ends + held, ..new });
     if reaction == Reaction::Combustion {
         let next_tick = fight.now + model.enemy.combustion_every + held;
         fight.statuses.burn(Burning { next_tick, atk: 0.0 });
     }
-    fight.events.add(by, level, Happened::Reaction { reaction, met: met.element });
+}
+
+fn force_reaction(model: &Model, fight: &mut Fight, forced: &ForcedReaction, by: OperatorId, moment: Moment) {
+    let level = amount(fight, &forced.level, moment) as i32;
+    if level == 0 {
+        return;
+    }
+    let ends = fight.now + forced.frames.of(level);
+    let reaction = forced.reaction;
+    start_reaction(model, fight, reaction, RunningReaction { level, ends, by, strength: forced.strength });
+    fight.events.add(by, level, Happened::Reaction { reaction, met: None });
+}
+
+/// Each of these that runs ends, and is an event of its own.
+fn consume_reactions(fight: &mut Fight, reactions: &[Reaction], by: OperatorId) {
+    for &reaction in reactions {
+        if let Some(there) = fight.statuses.reaction(reaction, fight.now) {
+            fight.statuses.end_reaction(reaction);
+            fight.events.add(by, there.level, Happened::ReactionConsumed(reaction));
+        }
+    }
 }
 
 fn consume(fight: &mut Fight, elements: &[Element], by: OperatorId) -> i32 {

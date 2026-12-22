@@ -329,8 +329,8 @@ function engineWords(state: TimelineState, names: Names): State {
     infliction: infliction && infliction.expiresAt > state.frame ? [infliction.element, infliction.stacks, infliction.expiresAt] : null,
     nextAttacks: names.operators.map(step),
     reactions: statuses.map((x) => `${x.status} ${x.level} to ${x.expiresAt}, next tick ${frameOf(x.nextTickAt)}`).sort(),
-    // The enemy's attacks by the clock do nothing a supported kit hears; the core has none.
-    scheduled: state.scheduled.flatMap((x) => (x.kind === "enemyAction" ? [] : [x.frame])).sort((a, b) => a - b),
+    // The enemy's attacks by the clock do nothing a supported kit hears; the core has none. Of a branch it schedules one.
+    scheduled: state.scheduled.flatMap((x) => (x.kind === "enemyAction" || isInPlace(x, state.scheduled) ? [] : [x.frame])).sort((a, b) => a - b),
     sp: [state.sp, state.spReturned],
     // Its sources are "hit <skill> <hit>" and "kit:<trigger>".
     spGiven: together(Object.entries(state.spGained).flatMap(([operator, given]) => Object.entries(given).map(([source, sp]) => [`${operator} ${/^hit (\S+)|^kit:(.*)/.exec(source)?.slice(1).join("")}`, sp] as const))),
@@ -339,6 +339,12 @@ function engineWords(state: TimelineState, names: Names): State {
     vulnerable: vulnerable && vulnerable.expiresAt > state.frame ? [vulnerable.stacks, vulnerable.expiresAt] : null,
     windows: names.windows.map(windowOf).map((x) => (x && x.until >= state.frame ? `${x.from} to ${frameOf(x.until)} ×${x.count}` : "shut")),
   };
+}
+
+/** Whether another hit of its branch comes before it. */
+function isInPlace(coming: TimelineState["scheduled"][number], all: TimelineState["scheduled"]): boolean {
+  const ofBranch = all.find((x) => coming.kind === "hit" && coming.branch !== undefined && x.kind === "hit" && x.branch === coming.branch);
+  return ofBranch !== undefined && ofBranch !== coming;
 }
 
 /** The core counts what regenerated only when something asks for it. */

@@ -6,12 +6,13 @@ use crate::conditions::{Moment, amount, met};
 use crate::events::{Event, Happened, Origin, listeners};
 use crate::fight::Fight;
 use crate::giving::{change_cooldowns, end_buff, extend_buff, gain_sp, give_buff};
-use crate::holds::hit_stop;
+use crate::holds::{freeze, hit_stop};
 use crate::ids::{CastId, SkillId, TriggerId};
 use crate::kinds::SkillKind;
 use crate::landing::land_hit;
 use crate::model::{ComboOpening, Deed, Model, Phase, TriggeredHit};
 use crate::schedule::{Coming, ComingHit, Due, OfCast, Read};
+use crate::status_damage::apply_each;
 use crate::time::{Frame, NEVER};
 use crate::windows::OpenWindow;
 use std::ops::Range;
@@ -44,6 +45,12 @@ pub fn act_on(model: &Model, fight: &mut Fight, events: Range<usize>, phase: Pha
 /// `phase` None: every trigger, whatever its phase.
 fn hear_one(model: &Model, fight: &mut Fight, index: usize, phase: Option<Phase>, by: Option<Origin>) {
     let event = fight.events.at(index);
+    let after_damage = phase.is_none_or(|phase| phase == Phase::AfterDamage);
+    if let Happened::Control { freezes: Some(frames), .. } = event.what
+        && after_damage
+    {
+        freeze(model, fight, frames);
+    }
     let from = Origin::kind_of(by, event.operator);
     let acts = |id: &TriggerId| {
         let trigger = &model.triggers[id.0];
@@ -73,13 +80,16 @@ fn act_or_wait(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by
 pub fn act(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by: Option<Origin>) {
     let trigger = &model.triggers[id.0];
     let owner = trigger.owner;
-    let moment = Moment::of(&event);
+    let mut moment = Moment::of(&event);
     let kind = Origin::kind_of(by, owner);
     for action in &trigger.actions {
         if !met(fight, action.condition.as_ref(), moment) {
             continue;
         }
         match &action.what {
+            Deed::Apply(applications) => {
+                apply_each(model, fight, applications, Origin { operator: owner, kind }, &mut moment);
+            }
             Deed::ChangeCooldowns(change) => change_cooldowns(fight, change, moment),
             Deed::EndBuff(buff) => end_buff(fight, *buff, owner),
             Deed::ExtendBuff { buff, frames } => extend_buff(fight, *buff, frames, moment),

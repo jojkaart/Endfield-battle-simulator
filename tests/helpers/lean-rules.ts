@@ -27,6 +27,8 @@ export interface Kit {
   readonly skills?: Readonly<Record<string, Act>>;
   readonly buffs?: readonly KitBuff[];
   readonly triggers?: readonly KitTrigger[];
+  /** More of an attribute in its panel, by the attribute's number. */
+  readonly panel?: Readonly<Record<number, number>>;
 }
 
 /** What a test's fight has of its own beside the example's enemy and options. */
@@ -52,6 +54,9 @@ const [first, second] = fight.scenario.team.map((build) => build.operator).sort(
 const IDS: Readonly<Record<Name, string>> = { a: first, b: second };
 /** The game's numbers for a skill's kind (SkillTiming.specification). */
 const SPECIFICATION: Readonly<Record<SkillType, number>> = { basic: 1, battle: 3, combo: 4, ultimate: 5 };
+
+/** The game's number for a modifier that adds to an attribute. */
+const ADDS = 0;
 
 function plain(kind: SkillType): SkillTiming {
   return { durationFrames: 30, exclusiveFrames: 20, windows: [], channels: [], specification: SPECIFICATION[kind], keepsChain: false, slowdowns: [], jumps: [], ends: [] };
@@ -84,8 +89,9 @@ function fightOf(kits: Partial<Record<Name, Kit>>, more: More): { readonly data:
   const { data, scenario } = fight;
   const made = (["a", "b"] as const).map((name) => ({ name, id: IDS[name], ...kitOf(data, name, kits[name] ?? {}) }));
   const kinds = (name: Name) => Object.fromEntries(Object.entries(kits[name]?.skills ?? {}).map(([skill, act]) => [`${name}.${skill}`, act.group ?? act.kind]));
+  const node = (panel: Kit["panel"] = {}) => ({ nodeId: "panel", breakStage: 0, modifiers: Object.entries(panel).map(([attr, value]) => ({ attr: Number(attr), slot: ADDS, target: 0, value })) });
   // Both of the same stats, so that one unit measures the damage of either.
-  const operators = made.map(({ id, name }) => [id, { ...data.operators[IDS.a], id, talentNodes: [], attributeNodes: [], skillGroups: kinds(name) }]);
+  const operators = made.map(({ id, name }) => [id, { ...data.operators[IDS.a], id, talentNodes: [], attributeNodes: [node(kits[name]?.panel)], skillGroups: kinds(name) }]);
   const team = made.map(({ id }) => ({ operator: id, level: 90, promotion: 4, potential: 0, skillLevels: { basic: 1, battle: 1, combo: 1, ultimate: 1 }, gear: [] }));
   const written = {
     ...data,

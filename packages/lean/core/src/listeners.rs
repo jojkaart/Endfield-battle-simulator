@@ -27,6 +27,8 @@ pub struct Listeners {
     pub consumed: ByElement<Vec<Vec<TriggerId>>>,
     /// By the element that was there.
     pub reaction: ByReaction<ByElement<Vec<Vec<TriggerId>>>>,
+    pub forced_reaction: ByReaction<Vec<Vec<TriggerId>>>,
+    pub reaction_consumed: ByReaction<Vec<Vec<TriggerId>>>,
     /// By the stacks before, from none, and the stacks now.
     pub vulnerable: [ByLevel<Vec<Vec<TriggerId>>>; 5],
     /// By whether it was forced.

@@ -28,6 +28,8 @@ pub struct RunningReaction {
     pub level: i32,
     pub ends: Frame,
     pub by: OperatorId,
+    /// What a kit makes of its effect: a factor.
+    pub strength: f64,
 }
 
 /// Combustion's damage over time: a tick falls due up to the frame Combustion ends on.

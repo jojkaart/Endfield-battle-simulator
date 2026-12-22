@@ -87,6 +87,7 @@ export class Classes {
         operator: of.operator,
         start: Object.fromEntries(zones.map((x) => [x.name, amountOf(x.start)])),
         effects: buffs.map((buff) => buff.modifiers.filter((x) => buff.reaches[of.operator] && concerns(x, of)).map(effect)),
+        againstStaggered: this.team.panel(of.operator).attrs[Attr.DamageToBrokenUnitIncrease]?.total ?? 0,
       };
     });
   }

@@ -9,6 +9,7 @@ import { LeanCore, builtCore, compileFight, compileRules } from "@efsim/lean";
 import { readFight } from "../scripts/lean.ts";
 import { coreFiles, rustCode, supportedFights } from "./helpers/lean.ts";
 import { madeUpFights } from "./helpers/lean-rules.ts";
+import "./lean-enemy.test.ts";
 import "./lean-player.test.ts";
 import "./lean-rules.test.ts";
 

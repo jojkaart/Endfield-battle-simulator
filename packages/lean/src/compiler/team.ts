@@ -18,7 +18,7 @@ interface Parts {
 const never = () => false;
 /** Whether something of the team causes these events: a trigger on one that nothing does is no gap, it never acts. */
 const CAUSED: Readonly<Partial<Record<TriggerOn["event"], (parts: Parts) => boolean>>> = {
-  statusConsumed: ({ hits }) => hits.some((hit) => hit.applies?.some((application) => application.kind === "consumeStatus")),
+
   linkGained: ({ actions }) => actions.some((action) => action.kind === "link"),
   heal: ({ hits, actions }) => hits.some((hit) => hit.heals !== undefined) || actions.some((action) => action.kind === "heal"),
   // One enemy that doesn't die, nobody who walks or dodges (dodges are refused).

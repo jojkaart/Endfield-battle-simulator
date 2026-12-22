@@ -78,7 +78,7 @@ export class Skills {
       duration: timing.durationFrames,
       exclusive: timing.exclusiveFrames,
       exclusiveMark: timing.interruptibleFrom?.[0] ?? null,
-      hits: ofKit.map((hit) => hits.add(hit, { reader, kind, ofSkill: true })),
+      hits: hits.ofSkill(ofKit, { reader, kind, ofSkill: true }),
       sp: this.sp(owned, timing, hits),
       energyComes: beside ? null : this.energyComes(teamEnergy, reader.where),
       jumps,

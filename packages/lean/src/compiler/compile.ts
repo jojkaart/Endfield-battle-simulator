@@ -27,6 +27,7 @@ import {
   type TimelineContext,
   type TimelineScenario,
 } from "@efsim/engine";
+import { Applications } from "./applies.ts";
 import { Buffs } from "./buffs.ts";
 import { checkFight } from "./checks.ts";
 import { Classes, type DamageClass } from "./classes.ts";
@@ -79,11 +80,12 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
   const expressions = new Expressions(team);
   const classes = new Classes(team);
   const buffs = new Buffs(team, expressions, classes);
-  const hits = new Hits(team, expressions, classes, buffs);
+  const applications = new Applications(team, expressions);
+  const hits = new Hits(team, expressions, applications, classes, buffs);
   const skills = new Skills(team, expressions, hits);
   // They add their own hits, whose events the listeners are asked for.
-  const triggers = compileTriggers({ team, expressions, buffs, hits, skills });
-  const listeners = compileListeners(team, hits, buffs);
+  const triggers = compileTriggers({ team, expressions, applications, buffs, hits, skills });
+  const listeners = compileListeners(team, { applications, buffs, hits });
   const operators = team.builds.map((_, operator) => compileOperator(team, classes, operator));
   const enemy = enemyRules(team, skills);
   const model = {
@@ -135,7 +137,7 @@ function compileOperator(team: Team, classes: Classes, operator: number): object
   const start = ctx.scenario.startEnergy?.[id] ?? 0;
   const ids = team.builds.map((build) => build.operator).sort();
   team.gaps.lackIf(attrTotal(ctx, panel, Attr.AtbCostAddition) !== 0, id, "an SP cost addition in the panel");
-  team.gaps.lackIf((panel.attrs[Attr.DamageToBrokenUnitIncrease]?.total ?? 0) !== 0, id, "DMG vs Staggered in the panel");
+
   return {
     energyAtStart: start === "full" ? full : Math.min(start, full),
     energyMax: full,

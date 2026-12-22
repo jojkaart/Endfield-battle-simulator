@@ -1,5 +1,6 @@
 // Who hears each event: the engine's own matcher answers once for every event a fight can have, so nothing is left to
 // match while it plays. The nesting is the core's (model.rs Listeners).
+import type { Applications } from "./applies.ts";
 import {
   buffReach,
   causeMatches,
@@ -14,7 +15,7 @@ import { FINISHER, type Hits } from "./hits.ts";
 import type { Team } from "./team.ts";
 import { LEVELS, byElement, byReaction } from "./words.ts";
 
-export function compileListeners(team: Team, hits: Hits, buffs: Buffs): object {
+export function compileListeners(team: Team, { applications, buffs, hits }: { readonly applications: Applications; readonly buffs: Buffs; readonly hits: Hits }): object {
   const asked: BattleEvent[] = [];
   const hear = (event: BattleEvent): number[] => {
     asked.push(event);
@@ -34,7 +35,7 @@ export function compileListeners(team: Team, hits: Hits, buffs: Buffs): object {
       hear({ type: "sp", frame: 0, operator: team.id(operator), amount: 1, kind, natural, ...(sourceType !== undefined ? { sourceType } : {}) }),
     ),
     ...castAndBuffs(team, buffs, hear),
-    ...statuses(hits.controls, ofStatus),
+    ...statuses(applications.controls, ofStatus),
     staggerNode: byOperator((operator) => ({ type: "staggerNode", frame: 0, operator, node: 0 })),
     staggered: byOperator((operator) => ({ type: "staggered", frame: 0, operator })),
   };
@@ -88,6 +89,8 @@ function statuses(controls: readonly string[], hear: (event: (operator: string) 
     reaction: byReaction((status, element) =>
       byElement((consumed) => hear((operator) => ({ kind: "reaction", frame, operator, status, element, level: 1, consumed, initialHit: true }))),
     ),
+    forcedReaction: byReaction((status, element) => hear((operator) => ({ kind: "reaction", frame, operator, status, element, level: 1, consumed: null, initialHit: false }))),
+    reactionConsumed: byReaction((status) => hear((operator) => ({ kind: "statusConsumed", frame, operator, status, level: 1 }))),
     vulnerable: [0, ...LEVELS].map((before) => LEVELS.map((stacks) => hear((operator) => ({ kind: "vulnerable", frame, operator, stacks, before })))),
     lift: [false, true].map((forced) => hear((operator) => ({ kind: "physical", frame, operator, status: "lift", level: 1, forced }))),
     control: controls.map((status) => hear((operator) => ({ kind: "control", frame, operator, status, frames: 1, freezes: false }))),

@@ -1,7 +1,6 @@
 // Hits: a skill's and a trigger's, with what each applies to the enemy and gives its operator.
 import {
   Attr,
-  FPS,
   attrName,
   attrTotal,
   causeMatches,
@@ -17,12 +16,12 @@ import {
   type SpKind,
   type ValueExpr,
 } from "@efsim/engine";
+import type { Applications } from "./applies.ts";
 import { classOfHit, type Buffs } from "./buffs.ts";
 import type { Classes } from "./classes.ts";
 import { NUMBERS_OF_A_HIT, isFixed, times, type Expressions, type Reader, type Value } from "./expressions.ts";
 import { amountOf, part, type FoldedHit, type Part } from "./folded.ts";
 import type { Team } from "./team.ts";
-import { ELEMENTS } from "./words.ts";
 
 /** Where a gain of SP comes from, as triggers and statistics tell them apart. */
 export interface SpSource {
@@ -60,21 +59,35 @@ export class Hits {
   /** What triggers hear of each when it lands. */
   readonly events: ((crit: boolean) => BattleEvent)[] = [];
   readonly spSources: SpSource[] = [];
-  readonly controls: string[] = [];
   private readonly team: Team;
   private readonly expressions: Expressions;
+  private readonly applications: Applications;
   private readonly classes: Classes;
   private readonly buffs: Buffs;
 
-  constructor(team: Team, expressions: Expressions, classes: Classes, buffs: Buffs) {
+  constructor(team: Team, expressions: Expressions, applications: Applications, classes: Classes, buffs: Buffs) {
     this.team = team;
     this.expressions = expressions;
+    this.applications = applications;
     this.classes = classes;
     this.buffs = buffs;
   }
 
-  /** Compiles a hit; its number. */
-  add(hit: KitHit, { reader: of, kind, ofSkill }: HitOwner): number {
+  /** Compiles a skill's hits; the numbers of those that come: the first of a branch brings the others, which land in its place. */
+  ofSkill(hits: readonly KitHit[], owner: HitOwner): number[] {
+    const branchOf = (hit: KitHit) => hits.filter((other) => other === hit || (hit.branch !== undefined && other.branch === hit.branch));
+    return hits.flatMap((hit) => {
+      const [first, ...others] = branchOf(hit);
+      if (first !== hit) return [];
+      const alike = others.every((other) => comesAs(other) === comesAs(hit));
+      this.team.gaps.lackIf(!alike, `${owner.reader.where} hit ${hit.id}`, "a branch whose hits come in different ways");
+      const inPlace = others.reduceRight<number | null>((otherwise, other) => this.add(other, owner, otherwise), null);
+      return [this.add(hit, owner, inPlace)];
+    });
+  }
+
+  /** Compiles a hit, and the one that lands in its place where its condition doesn't hold; its number. */
+  add(hit: KitHit, { reader: of, kind, ofSkill }: HitOwner, otherwise: number | null = null): number {
     const { team, expressions } = this;
     const { operator, skillId } = of;
     const where = `${of.where} hit ${hit.id}`;
@@ -82,6 +95,7 @@ export class Hits {
     const {
       applies,
       atkSnapshot,
+      branch,
       buffs,
       count,
       damageType,
@@ -98,9 +112,11 @@ export class Hits {
       // Only triggers on heals ask whom it heals, which are refused (listeners.ts).
       heals: _heals,
       id,
+      if: when,
       launch,
       poise,
       poiseControlledOnly,
+      poiseOnly,
       scale,
       scaleValue,
       sp,
@@ -109,6 +125,8 @@ export class Hits {
       ...rest
     } = hit;
     team.gaps.rest(rest, "hit", reader.where);
+    team.gaps.lackIf(branch !== undefined && !ofSkill, reader.where, "a branch of a trigger's hits");
+    team.gaps.lackIf(poiseOnly && (applies ?? buffs ?? energy ?? sp), reader.where, "a hit that only staggers and gives something");
     const finisher = ofSkill && team.data.skills[skillId]?.timing?.specification === FINISHER;
     const landings = expressions.mustBeFixed(count, reader, "a number of landings");
     const at = frames ?? new Array<number>(landings).fill(0);
@@ -128,29 +146,27 @@ export class Hits {
     });
     const { always, read, extra } = this.strength({ scale, factor, extraScale, scaleValue }, reader, finisher);
     const folded = { strength: always, energy: this.energyFactor(operator), stagger: this.staggerFactor(operator) };
-    const given = (buffs ?? []).flatMap(({ buff, if: condition, beforeDamage, ...other }) => {
-      team.gaps.rest(other, "a hit's buff", reader.where);
-      const number = team.buff(operator, buff);
-      const compiled = expressions.condition(condition, reader);
-      if (compiled === "never" || this.buffs.neverLasts(number)) return [];
-      team.gaps.lackIf(compiled !== null, reader.where, "a hit's buff under a condition");
-      team.gaps.lackIf(!beforeDamage, reader.where, "a hit's buff after its damage");
-      return [number];
-    });
+    const applied = this.applications.ofHit(applies ?? [], reader);
+    const multiplier = { strength: times(read, amountOf(always)) };
     this.list.push({
       operator,
       kind,
       class: this.classes.number(classOfHit(operator, hit, finisher)),
       frames: at,
       leaves: launch !== undefined ? { at: launch } : detached ? "unknown" : "asItLands",
-      damage: fixedDamage === undefined ? { strength: times(read, amountOf(always)) } : "fixed",
+      // Judged before anything the hit does. One that never holds stays: the hit's frame counts for its cast.
+      condition: expressions.condition(when, { ...reader, event: [] }),
+      otherwise,
+      damage: poiseOnly ? "onlyStagger" : fixedDamage === undefined ? multiplier : "fixed",
       extra,
       finisher,
       rolls: fixedDamage === undefined && this.critIsAsked(event),
-      consumes: ofSkill && (applies ?? []).some((application) => application.kind === "consumeInfliction"),
+      consumes: ofSkill && usesUpInfliction(hit),
       atkOfLastTick: atkSnapshot === true,
-      applies: (applies ?? []).flatMap((application) => this.application(application, reader)),
-      buffs: given,
+      applies: applied.before,
+      appliesAfter: applied.after,
+      buffs: this.given((buffs ?? []).filter((x) => x.beforeDamage), reader),
+      buffsAfter: this.given((buffs ?? []).filter((x) => !x.beforeDamage), reader),
       sp: sp === undefined ? null : this.spGain(sp, reader, kind, spKind),
       spBeforeDamage: spBeforeDamage === true,
       energy: energy === undefined ? null : times(expressions.value(energy, reader), amountOf(folded.energy)),
@@ -197,55 +213,13 @@ export class Hits {
     });
   }
 
-  private application(application: NonNullable<KitHit["applies"]>[number], reader: Reader): object[] {
-    const condition = this.expressions.condition(application.if, reader);
-    const what = this.applied(application, reader);
-    return condition === "never" || what === null ? [] : [{ condition, what }];
-  }
-
-  private applied(application: NonNullable<KitHit["applies"]>[number], reader: Reader): object | null {
-    const { team, expressions } = this;
-    const { if: _if, afterDamage, ...named } = application;
-    const lack = (feature: string) => (team.gaps.lack(reader.where, feature), null);
-    if (afterDamage) return lack("an application after damage");
-    switch (named.kind) {
-      case "infliction": {
-        const { kind: _kind, element, stacks, ...rest } = named;
-        team.gaps.rest(rest, "infliction", reader.where);
-        // What Electrification and Corrosion do to the enemy isn't there yet.
-        if (element !== "fire" && element !== "cryst") return lack(`an infliction of ${element}`);
-        return { infliction: { element, stacks: stacks === undefined ? 1 : expressions.mustBeFixed(stacks, reader, "infliction stacks") } };
-      }
-      case "consumeInfliction": {
-        const { kind: _kind, elements, ...rest } = named;
-        team.gaps.rest(rest, "consumeInfliction", reader.where);
-        return { consume: elements ?? ELEMENTS };
-      }
-      case "vulnerable": {
-        const { kind: _kind, stacks, ...rest } = named;
-        team.gaps.rest(rest, "vulnerable", reader.where);
-        return { vulnerable: stacks ?? 1 };
-      }
-      case "physicalStatus": {
-        const { kind: _kind, status, forced, ...rest } = named;
-        team.gaps.rest(rest, "physicalStatus", reader.where);
-        return status === "lift" ? { lift: { forced: forced === true } } : lack(`physical status ${status}`);
-      }
-      case "control": {
-        const { kind: _kind, status, durationKey, seconds, freezes, ...rest } = named;
-        team.gaps.rest(rest, "control", reader.where);
-        const panel = team.panel(reader.operator);
-        const lasts = durationKey ? skillValue(team.data, panel, team.build(reader.operator), reader.skillId, durationKey) : (seconds ?? 0);
-        return { control: { control: this.control(status), freezes: freezes ? Math.round(lasts * FPS) : null } };
-      }
-      default:
-        return lack(`application ${named.kind}`);
-    }
-  }
-
-  private control(status: string): number {
-    const known = this.controls.indexOf(status);
-    return known >= 0 ? known : this.controls.push(status) - 1;
+  private given(buffs: NonNullable<KitHit["buffs"]>, reader: Reader): object[] {
+    return buffs.flatMap(({ buff, if: when, beforeDamage: _before, ...rest }) => {
+      this.team.gaps.rest(rest, "a hit's buff", reader.where);
+      const number = this.team.buff(reader.operator, buff);
+      const condition = this.expressions.condition(when, reader);
+      return condition === "never" || this.buffs.neverLasts(number) ? [] : [{ condition, buff: number }];
+    });
   }
 
   /** A gain of SP; null where the build makes it 0 (a teammate's, where only the controlled operator gets it). */
@@ -279,6 +253,16 @@ export class Hits {
     const { ctx } = this.team;
     return part(attrName(Attr.UltimateSpGainScalar), attrTotal(ctx, this.team.panel(operator), Attr.UltimateSpGainScalar));
   }
+}
+
+/** What an entry of the schedule says of its hit, the same for all of a branch. */
+function comesAs(hit: KitHit): string {
+  const { count, detached, frames, launch } = hit;
+  return JSON.stringify([count, detached, frames, launch, usesUpInfliction(hit)]);
+}
+
+function usesUpInfliction(hit: KitHit): boolean {
+  return hit.applies?.some((application) => application.kind === "consumeInfliction") === true;
 }
 
 /** The game's number for an attack on a Staggered enemy that a Stagger allows once. */

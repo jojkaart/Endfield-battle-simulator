@@ -1,7 +1,7 @@
 //! Buffs, and the triggers that act on what happens.
 
-use super::SpGain;
 use super::expressions::{Condition, Value};
+use super::{Application, SpGain};
 use crate::ids::{BuffId, ClassId, CurveId, GroupId, HitId, OperatorId, SkillId, WindowId};
 use crate::kinds::{BySkillKind, SkillKind};
 use crate::time::Frame;
@@ -102,6 +102,7 @@ pub struct Action {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Deed {
+    Apply(Vec<Application>),
     ChangeCooldowns(CooldownChange),
     /// All its layers.
     EndBuff(BuffId),

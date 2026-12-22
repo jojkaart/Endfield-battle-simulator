@@ -1,8 +1,8 @@
 //! A hit: its damage, what it applies to the enemy and what it gives.
 
 use super::expressions::{Condition, Value};
-use crate::ids::{BuffId, ClassId, ControlId, OperatorId, SpSourceId};
-use crate::kinds::{Element, SkillKind};
+use crate::ids::{BuffId, ClassId, ControlId, HitId, OperatorId, SpSourceId};
+use crate::kinds::{ByLevel, Element, Reaction, SkillKind};
 use crate::time::Frame;
 use serde::Deserialize;
 
@@ -16,6 +16,10 @@ pub struct Hit {
     /// Its landings, by the frame of the skill.
     pub frames: Vec<Frame>,
     pub leaves: Leaves,
+    /// It lands only where this holds, judged before anything it does.
+    pub condition: Option<Condition>,
+    /// The hit that lands in its place where that doesn't.
+    pub otherwise: Option<HitId>,
     pub damage: HitDamage,
     /// More damage under a condition, read before anything the hit does.
     pub extra: Option<Extra>,
@@ -27,9 +31,12 @@ pub struct Hit {
     pub consumes: bool,
     /// Damage of a buff's tick, with the ATK of the tick before.
     pub atk_of_last_tick: bool,
+    /// Before its damage.
     pub applies: Vec<Application>,
+    pub applies_after: Vec<Application>,
     /// Given before its damage.
-    pub buffs: Vec<BuffId>,
+    pub buffs: Vec<GivenBuff>,
+    pub buffs_after: Vec<GivenBuff>,
     pub sp: Option<SpGain>,
     pub sp_before_damage: bool,
     pub energy: Option<Value>,
@@ -53,6 +60,15 @@ pub enum HitDamage {
     Strength(Value),
     /// A number its trigger reads from the event (`TriggeredHit.damage`), which nothing raises.
     Fixed,
+    /// It only staggers, and no trigger hears a hit.
+    OnlyStagger,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct GivenBuff {
+    pub condition: Option<Condition>,
+    pub buff: BuffId,
 }
 
 #[derive(Deserialize)]
@@ -74,6 +90,8 @@ pub struct Application {
 pub enum Applied {
     /// Uses up an infliction of one of these.
     Consume(Vec<Element>),
+    /// Ends those of these reactions that run.
+    ConsumeReactions(Vec<Reaction>),
     Control {
         control: ControlId,
         /// How long it stops the enemy's clock, for a control that does.
@@ -87,7 +105,20 @@ pub enum Applied {
     Lift {
         forced: bool,
     },
+    Reaction(ForcedReaction),
     Vulnerable(i32),
+}
+
+/// A reaction without an infliction to meet, and without damage of its own.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ForcedReaction {
+    pub reaction: Reaction,
+    /// 0: none comes.
+    pub level: Value,
+    pub frames: ByLevel<Frame>,
+    /// What its effect is multiplied by.
+    pub strength: f64,
 }
 
 #[derive(Deserialize)]
