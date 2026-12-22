@@ -25,8 +25,9 @@ The project's own principles ([design.md](../design.md#architectural-principles)
 
 **What goes in**
 
-1. **The core holds the game's rules and nothing else.** Kits are the compiler's. Players, rule lists and searches are
-   the drivers'. Explanations are the reports'. The core knows no operator, weapon, gear or enemy id. *(Test.)*
+1. **The core holds the game's rules and nothing else.** Kits are the compiler's, searches and reports are TypeScript's.
+   The player that follows a rule list runs beside the rules, for speed, but is a module of its own that no rule uses.
+   The core knows no operator, weapon, gear or enemy id. *(Test.)*
 2. **A feature needs a customer.** It goes in for a named kit, stage or team that can't be played without it, never for a
    case that might come. Before a new opcode or table: can the compiler say it with the ones there are? An opcode, table
    or state field that no kept kit compiles to is deleted. *(Test: each opcode has a kit.)*
@@ -110,7 +111,7 @@ and a comment cost nothing when a fight runs, and the compiler inlines a small f
 **Rules as tables, and rules as code** (the owner's question, 2026-12-22: a compiler for the game's rules, as for kits?)
 
 - **What the game has as a table is a table here**, declared once in a form a person can read, and turned into constants
-  and flat columns as the core is built: the order within a frame, which clock each timer runs on, which infliction meets
+  and flat columns as the core is built: the order within a frame, which infliction meets
   which to make what, a status's durations and strength by level, which zones add and which multiply, what each phase of
   a landing reads. Where the old engine can read the same table, it does: one rule less written twice while both live.
 - **The state is one plain struct** of the subsystems' structs, each of fixed size. That is its declaration: a branch is a
