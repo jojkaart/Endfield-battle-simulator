@@ -32,6 +32,8 @@ example list at the guided search's own optimum.
   0.8, the Endministrator's +9.8% ± 0.8, Estella's +4.7% ± 0.3 on fresh
   seeds, all passing the example checks; the lists are
   examples/variants/<team>-rollouts.rules.json, the examples unchanged.
+  On round 86's Akekuri example (its gear, its list, which eight long
+  rounds had kept nothing over): +9.1% ± 0.8 precise, +4.5% ± 1.2 casual.
 - docs/design/rules.md "Rollouts from the list's own fight (round 85)" has
   the tables.
 
@@ -62,6 +64,6 @@ noise of 300 s stops growing while an edit's gain adds up.
 CPU): round 87's lean core would make it nearly free, and `every` round and
 three-cue conditions affordable. The new lists were searched for the 0.3 s
 player; the owner's own list wants `--player casual` (the Akekuri one gains
-+2.4% ± 0.9 there, the casual search's own +3.6% ± 0.9). The headroom left
++2.4% ± 0.9 there, on the example's gear +4.5% ± 1.2). The headroom left
 after the found lists wasn't measured. Ink Melt's and the Perlica team's
 searches weren't run with rollouts.

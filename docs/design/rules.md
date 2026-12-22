@@ -1403,6 +1403,17 @@ up); Akekuri's ultimate whenever ready; Si's battle skill only when
 Rossi's ultimate gauge is half full or Si's combo is lit; Mimino's MOVE 1
 not above an 85% Stagger bar; the rest as before.
 
+Round 86 made that team the example at the same time, with two of
+Akekuri's gear pieces changed, and gave its list eight rounds of 36
+directed and 8 random edits from four team orders and two starting lists,
+which kept nothing over it. On that example's own gear and list, 48 seeds
+from 4001: the rollouts' list **+9.1% ± 0.8** for the 0.3 s player and
+**+4.5% ± 1.2** for the casual one, the casual list −2.1% ± 0.9 and
++4.1% ± 1.0: one list serves both there. And from the plain list of the
+team with Gilberta in Mimino's place, where round 86's longer search
+found room: +6.0% ± 0.6 (48 from 2001; 98,571 against that search's
+list's 98,975), Akekuri's ultimate no longer waiting for Rossi's again.
+
 ### The objective across starts (2026-11-22)
 
 The owner (2026-11-22): "The whole point of this simulator is to discover
