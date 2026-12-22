@@ -4,22 +4,15 @@
 use crate::acting::Acting;
 use crate::fight::Fight;
 use crate::ids::{CurveId, OperatorId};
-use crate::model::{Model, Slowdown, SlowdownKind};
+use crate::model::{Model, SlowdownKind};
 use crate::stops::Stop;
 use crate::time::{Frame, Hold, NEVER, rounded};
 
 /// A cast slows everyone but its caster.
-pub fn slow_down(model: &Model, fight: &mut Fight, caster: OperatorId, kind: SlowdownKind, slowdowns: &[Slowdown]) {
+pub fn slow_down(model: &Model, fight: &mut Fight, caster: OperatorId, kind: SlowdownKind, curve: CurveId) {
     fight.stops.drop_over(fight.now);
-    for slowdown in slowdowns {
-        let length = model.curves[slowdown.curve.0].len() as Frame;
-        let start = fight.now + slowdown.from;
-        add_stop(
-            model,
-            fight,
-            Stop { start, length, curve: slowdown.curve, curve_from: 0, caster: Some(caster), kind },
-        );
-    }
+    let length = model.curves[curve.0].len() as Frame;
+    add_stop(model, fight, Stop { start: fight.now, length, curve, curve_from: 0, caster: Some(caster), kind });
 }
 
 /// The stop when the Stagger bar breaks. The logs show none inside an ultimate's stop, and inside a combo's slow-down

@@ -274,6 +274,16 @@ describe("time standing still", () => {
     expect(landed).toEqual([[15, "a.burst 1", 1.5], [58, "b.long 1", 1.5]]);
   });
 
+  it("holds from a cast's later stop on what came up before it, and nothing where the cast ends or skips it", () => {
+    const later = (more: object = {}): Act => ({ kind: "battle", timing: { slowdowns: [{ from: 20, scales: new Array<number>(30).fill(0) }], ...more } });
+    const b = { skills: { strike: { kind: "battle", hits: [{ at: 25 }] } } } as const;
+    const lands = (skills: Readonly<Record<string, Act>>, presses: readonly (readonly [number, string])[]) => play({ a: { skills }, b }, presses).landed.filter(([, what]) => what.startsWith("b."));
+    expect(lands({ slow: later() }, [[0, "a.slow"], [10, "b.strike"]])).toEqual([[65, "b.strike 1", 1]]);
+    expect(lands({ slow: later(), strike }, [[0, "a.slow"], [10, "b.strike"], [15, "a.strike"]])).toEqual([[35, "b.strike 1", 1]]);
+    expect(lands({ slow: later({ jumps: [{ at: 5, to: 40 }] }) }, [[0, "a.slow"], [10, "b.strike"]])).toEqual([[35, "b.strike 1", 1]]);
+    expect(lands({ slow: later({ jumps: [{ at: 5, to: 15 }] }) }, [[0, "a.slow"], [5, "b.strike"]])).toEqual([[60, "b.strike 1", 1]]);
+  });
+
   it("lets two combos pressed together each run on", () => {
     const combo: Act = { kind: "combo", hits: [{ at: 20 }], timing: slowdown(10) };
     const { landed } = play({ a: { skills: { combo } }, b: { skills: { combo, strike } } }, [[0, "a.combo"], [2, "b.combo"]]);

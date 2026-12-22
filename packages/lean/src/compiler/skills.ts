@@ -2,7 +2,7 @@
 import {
   CHAIN_CACHE_FRAMES,
   needsWindow,
-  pathSlowdowns,
+
   skillCosts,
   skillSpGain,
   timingOf,
@@ -83,7 +83,7 @@ export class Skills {
       energyComes: beside ? null : this.energyComes(teamEnergy, reader.where),
       jumps,
       ends: timing.ends,
-      slowdowns: this.slowdowns(timing, jumps),
+      slowdowns: timing.slowdowns.map(({ from, scales }) => ({ from, curve: this.curve(scales) })),
       slowsAs: timing.specification === ULTIMATE ? "ultimate" : kind === "combo" ? "combo" : "other",
       chain: this.chain(owned, timing, reader.where),
     };
@@ -155,13 +155,6 @@ export class Skills {
     return jumps.findIndex((jump) => jump.at === at && jump.condition !== null);
   }
 
-  /** The slow-downs of each path, by its number (model.rs Skill.slowdowns). */
-  private slowdowns(timing: SkillTiming, jumps: readonly Jump[]): object[][] {
-    return Array.from({ length: 1 << jumps.length }, (_, path) => {
-      const taken = jumps.filter((_jump, i) => path & (1 << i)).map(({ at, to }) => ({ from: at, to }));
-      return pathSlowdowns(timing, taken).map(({ from, scales }) => ({ from, curve: this.curve(scales) }));
-    });
-  }
 
   /** The number of a slow-down's curve. */
   curve(scales: readonly number[]): number {

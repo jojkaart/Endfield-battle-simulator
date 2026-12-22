@@ -369,6 +369,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 |---|---|---|
 | Of several stops the slowest counts; a new one holds only for what the others don't | clock.ts slowDown | data |
 | A cast slows everyone but its caster; the world has every buff, status and window | clock.ts slowDown | data, logs |
+| A slow-down later than its cast's start is the cast's own, as a hit: a jump or the cast's end can take it, and it holds what is there when it starts | casting.ts castSkill | the game's timeline: an action a cast doesn't come to isn't run |
 | Inside their own ultimate an operator isn't held; from its end on they are | clock.ts slowDown | logs, Mechanics 6.2 |
 | Combos pressed together run each on its caster's clock | `combo-overlap` | logs |
 | SP and cooldowns run through every stop | resources.ts | logs, Mechanics 6.2 |

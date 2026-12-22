@@ -40,9 +40,7 @@ pub struct Skill {
     pub energy_comes: Option<EnergyComes>,
     pub jumps: Vec<Jump>,
     pub ends: Vec<Frame>,
-    /// The slow-downs of each path. A path is one number, so that a cast finds what it slows without working it out:
-    /// the sum of the jumps it takes, the first of `jumps` counting 1, the next 2, then 4.
-    pub slowdowns: Vec<Vec<Slowdown>>,
+    pub slowdowns: Vec<Slowdown>,
     pub slows_as: SlowdownKind,
     pub chain: Chain,
 }
