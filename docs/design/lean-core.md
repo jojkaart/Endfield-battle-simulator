@@ -185,12 +185,15 @@ A round that must break one of these writes down which, why, and what would let 
 
 ### Meant differences from the old engine
 
-Three things of the old engine were left out as they have no meaning in the game, and none shows in a fight so far:
+Four things of the old engine were left out, and none shows in a fight so far; the first three have no meaning in the game:
 
 - **SP is a plain sum.** The old engine rounds it to fifteenths so that sums of small gains come out even; here a cost
   missed by less than a billionth is paid.
 - **A jump judged late** is skipped only when the cast has come past it, not also when one of its hits has landed.
 - **A buff used up keeps its place** among those given; the old engine moves it to the end with a new start.
+- **What opened a combo's window is repeated once a window**, for Arcane's touch as for Antal's and Fluorite's combos. In the
+  old engine a second touch in the same window repeats the last such event, or adds to the infliction that is there; her
+  cooldown is longer than a window, so only something that ends it early could show the difference.
 
 And one rule where the old engine has two:
 
