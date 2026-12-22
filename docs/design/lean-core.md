@@ -112,7 +112,10 @@ and a comment cost nothing when a fight runs, and V8 inlines a small function in
   would have them written in, and leave out every feature the team lacks. Round 87 tried it only on the conditions and
   the listener lists, under a tenth of the time, and won a tenth at most, so the question is open for the whole core. The
   price is known: new code starts cold (about 80 ms, some 30 fights to full speed), which a gear sweep would pay at every
-  build unless the numbers stay in tables and only the kits' structure becomes code. It is measured at the end of
+  build unless the numbers stay in tables and only the kits' structure becomes code; and a set bonus or a weapon's
+  effect is structure, so even then many builds would need new code. A gear search may not get slower for it (the owner,
+  2026-12-22): one warm core for every team is the default, and code for one team at most an extra for long searches on
+  one fixed build. It is measured at the end of
   stage 2, when the core has every feature and a team uses few of them. Until then nothing may stand in its way: the
   core reads fixed facts only from the compiled model, so a generator could replace a read by its value.
 - **If readable code is ever shown to cost speed** (`bench`, not a guess), the first tool is a build step that inlines
