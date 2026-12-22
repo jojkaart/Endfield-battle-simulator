@@ -19,13 +19,18 @@ In doubt, the code review. A round that skips a step the table asks for says so 
 1. **Plan.** At most a page, in the branch's journal entry: what the change must do and for whom, the parts and which file
    owns each, what it replaces and deletes, the simplest version considered and why it isn't enough, how it will be proven.
 2. **Plan review**, before the code: a fresh agent that gets the plan, the principles and the code as it is, not the
-   author's reasons in chat. It asks what could be left out, what exists already, which principle the plan breaks, and which
-   case would break the plan. The author answers each point in the plan.
+   author's reasons in chat. **Its first question is whether the way is too complex or convoluted** (the owner, 2026-12-22):
+   it says in a few sentences how it would do the same job itself, as simply as it can, and compares. Signs to look for:
+   a part that exists to serve another part of the plan; several steps where the data could go straight there; a general
+   form with one user; a special case that a different layout would make ordinary; a thing that has to be kept in step with
+   another by hand; an explanation longer than the thing explained. A simpler way that does the job wins, unless the plan
+   says what it would lose. Then: what exists already, which principle the plan breaks, and which case would break the
+   plan. The author answers each point in the plan.
 3. **Implement**, in commits a reader can follow, the fast tests green at each.
 4. **Test**: the named tests, the comparison or measure that the change needs; not yet the whole premerge.
 5. **Code review**, by another fresh agent that reads the changed files whole, not only the diff. It looks for, in order: a
-   wrong result (with the input that gives it); a broken principle (named); something that can be deleted; something it had
-   to puzzle over.
+   wrong result (with the input that gives it); a roundabout way to do something, with the direct one; a broken principle
+   (named); something that can be deleted; something it had to puzzle over.
 6. **Fix, then premerge.** Every finding is fixed or answered in a line. Tests cover the fixes; a second review only when
    they changed the design. The hand-back lists the findings and what became of them.
 
@@ -34,7 +39,8 @@ The principles a review reads against: [design.md](design.md#architectural-princ
 
 ## Keeping it honest
 
-- A finding names a principle or a failure. Taste alone isn't one, and a reviewer who finds nothing says so.
+- A finding names a principle, a failure or a simpler way, sketched far enough to compare. Taste alone isn't one, and a
+  reviewer who finds nothing says so.
 - The reviewer changes no code: whoever fixes and judges at once stops seeing.
 - What a machine can check isn't left to a reviewer. A kind of finding that comes up in two rounds becomes a lint rule or a
   test.
