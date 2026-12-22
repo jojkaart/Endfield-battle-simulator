@@ -1250,7 +1250,12 @@ owner's earlier answers. That a log doesn't record the thing itself is no
 answer: its brief asks what else in the logs would differ under each
 answer (presses, order, damage), and what separates the cases that
 disagree (test 128 stood "ready" on 87 against 47 presses nobody had
-compared). The test's section then carries an "**Investigated:**" line
+compared). It replays the logs under each option (a reading, or a patch
+over a copy) and compares how the errors are distributed, not only their
+count: signed, over every case, split by what could matter, against the
+undisputed cases' shape; a shift, an edge or two populations points to
+the cause even when no option tried is the right one (the owner, the same
+day). The test's section then carries an "**Investigated:**" line
 (round, what was tried, why it can't decide); a test without one isn't
 brought up, "ready" or not. The tests there are get theirs on demand,
 when a round needs the answer or before one is mentioned, never in bulk.

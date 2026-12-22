@@ -60,7 +60,9 @@ must be something a person can do by hand while playing:
   question is brought to the owner, one agent has tried to determine the
   answer from the data we have, indirect evidence too (what would differ in
   the presses, their order or the damage under each answer; what separates
-  the cases that disagree). The test's section says so in a line:
+  the cases that disagree), and has replayed the logs under each option and
+  read the distribution of the errors: its shape can name the cause where
+  no option fits exactly. The test's section says so in a line:
   `**Investigated:** round N (journal file): what was tried, why it can't
   decide, what observation would.` A test without that line isn't brought
   up, whatever its status; the older ones get theirs on demand, when the
