@@ -21,7 +21,12 @@ The project's own principles ([design.md](../design.md#architectural-principles)
    case that might come. Before a new opcode or table: can the compiler say it with the ones there are? An opcode, table
    or state field that no kept kit compiles to is deleted. *(Test: each opcode has a kit.)*
 3. **What the fight doesn't change, the compiler decides.** Levels, potentials, gear, who matches which event, a settled
-   reading of an open question: all constants in the tables. The core branches only on what happens in the fight.
+   reading of an open question: all constants in the tables. The core branches only on what happens in the fight, and it
+   holds no code that works out something a fight can't change (the owner, 2026-12-22). A calculation whose inputs are
+   all fixed is the compiler's; one with some fixed inputs has them folded together first. The prototype still
+   multiplied fixed numbers at every hit: an operator's base ATK, ATK % and flat ATK; the enemy's defence and
+   resistance; Stagger strength with the enemy's Stagger taken; the SP rate over the frame rate. *(The fresh reader of a
+   branch looks for these by name.)* How a folded number came about stays visible: the compiler can print its parts.
 4. **No switches in the core.** The core plays one set of rules. An open reading is supported only where a simulation is
    compared under it, and then as other table values, not as a second path through the code. Any other is refused by name.
 5. **One mechanism for one kind of thing.** One schedule, one buff store, one condition language, one place that sums a
@@ -98,7 +103,14 @@ and a comment cost nothing when a fight runs, and V8 inlines a small function in
   arrays, the snapshot and the owner test come from it; nobody writes an offset.
 - **What the game has as a procedure is a plain function.** A kit language pays because about 150 kits say the same few
   things; a rule is said once. A language able to say every rule would be a programming language of our own, with its own
-  bugs, no type checker and no debugger. V8 already compiles a readable function: round 87's generated code won a tenth at most.
+  bugs, no type checker and no debugger. V8 already compiles a readable function.
+- **One core for every team, or code made for one team?** Constants in tables are looked up; code generated for a team
+  would have them written in, and leave out every feature the team lacks. Round 87 tried it only on the conditions and
+  the listener lists, under a tenth of the time, and won a tenth at most, so the question is open for the whole core. The
+  price is known: new code starts cold (about 80 ms, some 30 fights to full speed), which a gear sweep would pay at every
+  build unless the numbers stay in tables and only the kits' structure becomes code. It is measured at the end of
+  stage 2, when the core has every feature and a team uses few of them. Until then nothing may stand in its way: the
+  core reads fixed facts only from the compiled model, so a generator could replace a read by its value.
 - **If readable code is ever shown to cost speed** (`bench`, not a guess), the first tool is a build step that inlines
   the marked functions, the rules' text unchanged; the larger one is Rust, whose compiler does this by itself.
 
