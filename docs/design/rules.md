@@ -1859,10 +1859,10 @@ hit. The five that name one twice move, only Estella's beyond the noise
 press costs no new delay (without that, +0.6% ± 0.3), and the two rules
 share their draws.
 
-The casual player loses 2 to 6% on most lists, because looking at a
-button now takes time. The two Typhoeus lists gain: "and she hovers",
-long true, no longer slows her combo and the ultimates to the gauge's
-class. The casual wordings the hole had shaped are Estella's two: the
+The casual player loses 2 to 6% on most lists and gains on the two
+Typhoeus lists. Two parts of the rule fit that, their shares not split:
+looking at a button now takes time, and "and she hovers", long true, no
+longer slows Typhoeus's combo and the ultimates to the gauge's class. The casual wordings the hole had shaped are Estella's two: the
 timers of the promoted list (rules 3 and 11) and Akekuri's battle skill
 said twice in both. The others were found by precise players or already
 said each press once.

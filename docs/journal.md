@@ -96,8 +96,8 @@ Everything measured before the rewrite was thrown away.
   seeds); leaving the SP out of a cue still changes the play (−11.4%): its
   free presses, open. Unmoved for the lists that name each press once. Of the five that
   name one twice, Estella's moves +1.1% ± 0.3, the others within the noise.
-- Casual, 32 seeds, both starts: most lists −2 to −6% (a button costs a
-  look), the Typhoeus-Kay list +8.3% ± 1.4, Typhoeus-Perlica +2.7% ± 1.2.
+- Casual, 32 seeds, both starts: most lists −2 to −6% (likely the look at
+  the buttons), the Typhoeus-Kay list +8.3% ± 1.4, Typhoeus-Perlica +2.7% ± 1.2.
 - Mimino's slot, casual, 48 seeds: Gilberta +17.8% ± 1.3, Perlica +10.5% ±
   1.1, Pogranichnik +7.1% ± 1.1, Arcane +2.9% ± 1.1: the ranking holds. The
   precise order doesn't since round 91 (Pogranichnik +15.9%, Perlica +14.8%,
