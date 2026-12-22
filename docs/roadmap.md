@@ -44,8 +44,10 @@ only where it hides such a mechanism.
   by team order or the scenario's comboPriority; the Kay team −4–8%). Round 57: the rules lists
   re-tuned under `queue` (Liino's combo pressed, Ink Melt's sequence guarded; each team above its `free`
   numbers, no combo priority beats team order; docs/teams/); of the replay's presses with an older icon
-  up (open-problems "Time gates" 9), 87 follow a trigger inside the older combo's cooldown (`shut`'s case,
-  teams −2–12%), 47 others need `trigger`; next: test 128 (a trigger in the cooldown's last seconds).
+  up (open-problems "Time gates" 9), 87 follow a trigger inside the older combo's cooldown, 47 others seemed to
+  need it. Round 94: the logs decide for `shut` (such a trigger is lost; the 47 are cooldowns that end late in
+  the engine); next: move the default and re-tune the lists (teams −7–15% as tuned now), then find why
+  those cooldowns end late.
   Round 67: no kit trigger is missing behind the unaided simulation's shut combos (round 65's 193 a
   miscount); its pre-fight press, enemy-attack windows and queue order fixed (a fight −35.0 → −23.1%);
   what's left is the simulation's own chains (Melting Flame, Kay's Naives, held openers).

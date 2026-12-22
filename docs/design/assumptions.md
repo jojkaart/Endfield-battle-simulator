@@ -791,6 +791,75 @@ Cryst burst at 64.87 s, ready at 66.27 s), Typhoeus's max Signs reached during h
 merged, by an event after the combo is ready (9c0b's and f4d7's Si: merged, her finisher read the count of an event
 inside the cooldown, 31 and 18 hits worse).
 
+**Round 94: the logs decide against `trigger`; `shut` proposed as the default (the lead's decision).** Every reading's
+icons were laid over all 1715 regular combo presses of the 103 development logs (scripts/probes/timing/cooldown-triggers.ts
+collects, cooldown-triggers-report.ts prints; `--cases` the disputed presses one a line). What each option leaves
+unexplained:
+
+| option | presses with no icon | presses past an older icon from inside its cooldown | that icon pressed first | past an icon whose owner was in her ultimate |
+|---|---|---|---|---|
+| `trigger` | 150 | 78 | 6 | 8 |
+| `trigger`, queued from the trigger | 150 | 110 | 3 | 11 |
+| `ready` | 137 | 191 | 13 | 11 |
+| kept in the last 2 s | 154 | 30 | 3 | 2 |
+| kept in the last 1 s | 164 | 14 | 3 | 2 |
+| kept in the last 0.5 s | 170 | 8 | 2 | 2 |
+| kept while the condition is still true | 163 | 35 | 3 | 7 |
+| `shut` | 200 | 0 | 0 | 2 |
+
+(An ordinary older icon is pressed first 116 times and passed 56, Liino's 16 the most.) The 78 and the 50 presses
+`shut` adds are the old "87 against 47".
+
+- **What tells the two groups apart is the time before the cooldown's end, and it falls like our error, not like an
+  edge.** Pressed within 2 s of coming up, before another trigger: an ordinary icon 83–87%; a trigger in the
+  cooldown's last 0.25 s 63%, 0.25–0.5 s 71%, 0.5–1 s 49%, 1–1.5 s 30%, 1.5–3 s 20%, 3–6 s 9–15%, and past half a second
+  about half of those presses come before our cooldown's end, which no reading allows. The players press an ordinary icon within
+  1 s 41% (the slowest third of the logs) to 83% (the quickest) of the time, and one from inside the cooldown 22–25% in
+  both: the quick ones leave it as often as the slow.
+- **The pressed ones follow the trigger, not the cooldown's end.** An ordinary icon is pressed a median 0.77 s after its
+  trigger. After a trigger 0.5–2 s inside the cooldown (Typhoeus left out) the 35 presses come a median 0.72 s after the
+  trigger and 0.00 s after our cooldown's end, 19 of them before that end; the other 16 fit a delay from the trigger
+  better by 14.8 in log-likelihood. A kept icon would come up at the end
+  and be pressed 0.77 s after it. So in the game those cooldowns were over at the trigger: ours end late there, by up
+  to about 2 s, and the trigger was an ordinary one. In the last 0.5 s the two can't be told
+  apart (31 presses, 0.67 s after the trigger, 0.47 s after the end): a grace of half a second is as good as our cooldown
+  ending that much late, though the shared key was used past 8 such icons and took 2 first.
+- **None of the 78 icons was ever pressed from that window.**
+- **Likelihood** (786 cooldowns with a trigger inside; an icon pressed at the ordinary rate, a dark combo almost
+  never), each option allowed cooldowns that end late, the lateness fitted on half the logs (43, by the parity of the
+  id's first characters) and judged on the other 49: against `shut`, `trigger` −274 and −248, `ready` −493 and −473,
+  kept in the last 2 s −97 and −74, still true −123 and −60, kept in the last 0.5 s −14 and −2, 0.25 s −8 and 0. With our
+  cooldowns taken as exact, `trigger` −378, and a kept last 0.5–1 s +70 to +81: that is the 0.5–2 s group above, whose
+  presses come before the end. By log 78 prefer `shut`, 3 `trigger` (at most 3.8), 11 neither; by trigger kind every
+  one with over 10 cases but `burstApplied`, by operator every one with over 5 but **Typhoeus** (+13).
+- **A state still true at the cooldown's end** isn't it: 35 of the 78 passed icons had it and 35 of the 51 pressed.
+- **The owner's hard case** (2026-12-22: with an icon at the front whose operator is in her ultimate, nobody's combo
+  fires): `trigger` has 8 presses against it, `shut` 2 (3aa6 28.13 s, its trigger 0.1 s after the cooldown's end;
+  6271 83.33 s, Tower 25).
+- **The game data** has no field for it: every opener is a TriggerComboSkillAction without a condition on the cooldown,
+  or Typhoeus's buff; what the skill does with it is native code. A hint: the stage buffs that reset a combo's
+  cooldown and light it (`buff_cc_chr_combo_skill_extra_trigger…_reset_cd`) trigger 0.033 s after the reset, not with it.
+
+`shut` measured beside 8db6f25a (every log, `--unaided`): no verdict but 2ffa's one hit (plain 370 → 369) and abfd (417 →
+414, damage 3.1 → 0.9%), hold-outs' plain 74.7% and mean |damage error| 2.5% unchanged, one better. Presses with an
+older icon up from inside its cooldown: development 63 → 0, hold-outs 33 → 0, all older icons 180 → 121 and 91 → 59;
+shut presses 22 → 65 of 1263 and 10 → 22 of 583 (the hold-outs were not used for the rule: 33 presses explained for 12
+lost). The unaided simulation −25.2 → −27.1% over 97 fights (401 combos dropped against 317): it makes the logged presses, and those
+behind a cooldown that ends late in the engine find no icon. What `shut` leaves to find is therefore ours: why some
+cooldowns end up to 2 s late (open-problems "Time gates" 9).
+
+The teams' sustained DPS under `shut` (team-ab --variant, 32 seeds, both starts' mean, the lists as tuned under
+`trigger`, so an upper bound of the loss): Estella −10.3% ± 0.4, Ink Melt −9.7% ± 0.8, Si-Mimino-Rossi-Akekuri −13.7% ±
+0.6, Typhoeus-Kay −14.6% ± 0.4 (−11.2% ± 0.6 with Typhoeus keeping `trigger`), Typhoeus-Perlica −7.4% ± 0.8 (−5.8% ±
+0.8). Three example scenarios stop playing: ink-melt-zero (Si's combo at frame 1287) and both typhoeus-arcane-liino-perlica
+scenarios.
+
+Typhoeus: 12 of her 16 cooldowns with a Sign at 8 inside and no new trigger before the press or within 1.5 s of the
+end were pressed, a median 1.25 s after the cooldown's end whatever the Sign's time (0.2–8.4 s before it). Test 127 (the owner: a Sign during the
+cooldown doesn't stick) is `shut`, so these want an opener we don't see. Whether her kit keeps `trigger` meanwhile is a
+separate switch: docs/tried/2026-12-22-typhoeus-kept-under-shut.diff gives her typhoeus-combo-kept `trigger` its own `onCooldown`, so
+that the engine's default can move without her.
+
 - `shut`: the engine's reading from batch 3 (T5) to round 47: development 92 of 1202 presses shut, hold-outs 60 of
   566.
   Round 57, with the oldest icon first ([test 126](../in-game-tests.md#test-126)): of the development logs'
@@ -915,6 +984,14 @@ window, 97 no press (Liino's 21, Arcane's 22).
   ones). On the example teams nothing moved beyond the noise (Si, Mimino, Rossi and the Endministrator: −0.00% ±
   0.11, 32 seeds, both starts). So `runs` stays: the logs lean against `held` (for Liino's long channel most), and
   test 140 asks Rossi's case.
+
+  Round 94: the case is nearly absent. Of 573 logged ultimates 92 have their operator's icon up at some time of the
+  channel under combo-window-cooldown `shut`, and in one the icon's 6 s run out before she is free: d572's Rossi, 57.00–62.17 s, who
+  does not press after it (a teammate's combo comes 1.4 s after), which leans to `runs`. d572 128.00 s, the press `held` was
+  made for, comes 0.5 s of world time after a window that outlived the channel by 0.4 s: `held` explains it, a cooldown or
+  Vulnerable a little off does too. 8555 53.70 s is Hunter Pursuit, no window of hers. (Under `trigger` five ran out, two of
+  them Liino's, none pressed.) So the two readings differ in about one ultimate of 570: `runs` stays, and nothing in a
+  simulation hangs on it.
 
 ## combo-queue
 

@@ -1,0 +1,52 @@
+typhoeus kept under shut (2026-12-22): Typhoeus's four window triggers under typhoeus-combo-kept `trigger` name openCombo `onCooldown: "trigger"` themselves (round 94; held back for the lead).
+
+Base: 8db6f25ab136a7ca99802e3385f468012c834cca
+
+What it does: nothing under today's default. With the engine assumption combo-window-cooldown at `shut` (round 94's
+proposal) a Sign at 8 during her cooldown still opens her window for 6 s from the Sign, where every other operator's
+trigger is dropped. Her logged presses fit it (12 of 16 such cooldowns pressed with no new Sign), the owner's test 127
+doesn't, and the game data gives no mechanism: a stand-in for an opener not found yet.
+
+Measured (`node scripts/team-ab.ts --variant combo-window-cooldown=shut` with the diff in the tree, 32 seeds, both
+starts' mean): typhoeus-arcane-liino-kay −11.17% ± 0.56 (−14.59% ± 0.44 without the diff), typhoeus-arcane-liino-perlica
+−5.78% ± 0.84 (−7.41% ± 0.77).
+
+Why held back: it matters only once the default moves, which is the lead's decision. What would make it unnecessary: the
+opener behind those 12 presses.
+
+diff --git a/packages/data/kits/operators/chr_0034_typhoea.json b/packages/data/kits/operators/chr_0034_typhoea.json
+index ce881979..8e9479cc 100644
+--- a/packages/data/kits/operators/chr_0034_typhoea.json
++++ b/packages/data/kits/operators/chr_0034_typhoea.json
+@@ -161,6 +161,7 @@
+             "stack": "signs",
+             "atLeast": 8
+           },
++          "onCooldown": "trigger",
+           "reading": {
+             "assumption": "typhoeus-combo-kept",
+             "reading": "trigger"
+@@ -215,6 +216,7 @@
+             "stack": "signs",
+             "atLeast": 8
+           },
++          "onCooldown": "trigger",
+           "reading": {
+             "assumption": "typhoeus-combo-kept",
+             "reading": "trigger"
+@@ -269,6 +271,7 @@
+             "stack": "signs",
+             "atLeast": 8
+           },
++          "onCooldown": "trigger",
+           "reading": {
+             "assumption": "typhoeus-combo-kept",
+             "reading": "trigger"
+@@ -305,6 +308,7 @@
+       "do": [
+         {
+           "kind": "openCombo",
++          "onCooldown": "trigger",
+           "reading": {
+             "assumption": "typhoeus-combo-kept",
+             "reading": "trigger"

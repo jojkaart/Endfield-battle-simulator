@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-22: Round 94: the logs drop a combo trigger that comes during the combo's cooldown](2026-12-22-08-round-94-the-logs-drop-a-combo-trigger-that-comes-during-the.md)
 - [2026-12-22: Round 88: Gilberta or Mimino beside Si, Rossi and Akekuri, and round 85's lists promoted](2026-12-22-06-round-88-gilberta-or-mimino-beside-si-rossi-and-akekuri-and.md)
 - [2026-12-22: Round 90: the lean core's foundation](2026-12-22-04-round-90-the-lean-core-s-foundation.md)
 - [2026-12-22: Round 89: Rossi's ring and hit-stops, jumps under a hold, the icon behind a buff's window](2026-12-22-03-round-89-rossi-s-ring-and-hit-stops-jumps-under-a-hold-the.md)

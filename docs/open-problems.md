@@ -1876,6 +1876,22 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    window went first 19 of 19 against an infliction's of the same frame (the round-65 unaided section's point 3;
    in-game test 134). The unaided run's queue drops of this kind are judged by
    the older icon's press going first (the round-65 unaided section's point 3, above; scripts/probes/timing/tie-order.ts).
+   **Round 94 (docs/journal/2026-12-22-08-round-94-the-logs-drop-a-combo-trigger-that-comes-during-the.md): the 87 and the 47 are told apart by the time before the cooldown's end, and `shut`
+   explains both** (docs/design/assumptions.md combo-window-cooldown: the options' table, the likelihoods; `node
+   scripts/probes/timing/cooldown-triggers-report.ts <rows>`, `--cases`). Now 78 presses pass an icon only `trigger` has, up a
+   trigger a median 2.3 s before the cooldown's end (quartiles 1.3, 4.0 s), none of these icons ever pressed; `shut` adds 50 shut
+   presses, 30 of them from a trigger in the last 0.5 s. **Ruled out:** `trigger` and `ready` (log-likelihood −248 and −473
+   against `shut` on the logs not fitted on), a trigger kept in the last 1 s or more (−12 to −125), one kept while its
+   condition is still true (−60), a place in the queue from the trigger (110 passed), a field in the game data. **Still
+   possible:** a grace of up to half a second (−2 to 0: no difference). **Open, ours: some cooldowns end late in the
+   engine.** After a trigger 0.5–2 s before our cooldown's end, 35 presses (Typhoeus left out) come a median 0.72 s after the
+   trigger as after any ordinary one, 19 of them before our end (3f78 Arcane 0.83 s, 4360 Avywenna and 4d60 Arcane 1.03 s,
+   c4f3 Estella 0.63 s, 1a77 Laevatain 0.20 s before): the previous press placed late (outside Tower 25 38% of the cases with a
+   stop just before the previous press were pressed, 22% of those without), Tower 25's rate, or a cut we lack. Typhoeus's
+   presses without a new Sign after her cooldown (item 5) fit no reading of it: "Oddities to think about with the owner" 4,
+   docs/in-game-tests.md; under `shut` her kit can keep `trigger` alone
+   (tried: docs/tried/2026-12-22-typhoeus-kept-under-shut.diff). Under `shut` more older icons are windows a press ran in (25 → 39
+   development): whether such an icon shows at all (combo-window-press) is the next question of this kind.
 10. **A combo window under its operator's own ultimate** (round 71; the owner, 2026-12-19: Rossi's combo icon stays,
    greyed out, while she performs her ultimate; engine assumption `combo-window-ultimate`, docs/design/assumptions.md).
    **Ruled out:** a combo pressed inside the ultimate's cantCastSkill channel (153 of the 160 combos inside an
@@ -1885,7 +1901,8 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    ultimateBuffs). **Still possible:** the window's timer paused under the grey (`held`): two presses right after a
    channel fit it (d572 128.00 s Rossi, 8555 53.70 s Camille), four non-presses don't, and it makes 18 more
    development presses pass an older icon (Liino's 18 s channel mostly) and the unaided simulation −0.9 points.
-   In-game: [test 140](in-game-tests.md#test-140).
+   In-game: [test 140](in-game-tests.md#test-140). Round 94: the case arises in 1 of 573 logged ultimates (d572 57.00 s, not
+   pressed: `runs`), so nothing hangs on it.
 
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).
