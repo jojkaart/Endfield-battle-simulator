@@ -14,7 +14,7 @@
 //   error, each moved fight, each operator's mean, the lock holds.
 
 import type { GameData } from "@efsim/engine";
-import { FPS } from "@efsim/engine";
+import { castHitStops, FPS, heldFrames } from "@efsim/engine";
 import { gateCounts, gateWords, LOCK_ON_TIME, type UnaidedPress, type UnaidedRun } from "./unaided.ts";
 import { unaidedAb } from "./unaidedab.ts";
 
@@ -219,8 +219,9 @@ export interface ChainPair {
   readonly position: string;
   readonly what: ChainNext;
   /**
-   * The first's chain window (frames from its start) and the gap less its first frame (negative: pressed before it
-   * opens); round 84, the round-74-c-typhoeus-signs report point 3. Not with `throughSkill`, whose gap is the skill's.
+   * The first's chain window (frames from its start, the first's own hit-stops before each end counted: castHitStops;
+   * a logged basic is the controlled operator's) and the gap less its first frame (negative: pressed before it opens);
+   * round 84, the round-74-c-typhoeus-signs report point 3. Not with `throughSkill`, whose gap is the skill's.
    */
   readonly windowFrom?: number;
   readonly windowTo?: number;
@@ -261,8 +262,12 @@ export function chainPairs(data: GameData, runs: readonly Pick<UnaidedRun, "log"
         }
         if (!w) continue;
         const gap = y.logged - x.logged;
-        const position = gap < w.from ? "before the first's window" : gap <= w.to ? "inside the first's window" : gap <= tx.durationFrames ? "after its window, inside its action" : "after the first's action";
-        out.push({ log: r.log, operator: op, first: x.skillId, at: x.logged, next: y.skillId, gap, position, what, windowFrom: w.from, windowTo: w.to, offset: gap - w.from });
+        const stops = castHitStops(data.kits.operators[op]?.triggers ?? [], x.skillId);
+        // A chain head may start from the first's exclusive frame too (timing.ts actionGate), a step only in its window.
+        const opens = chainHead(data, op, y.skillId) ? Math.min(w.from, tx.exclusiveFrames) : w.from;
+        const [from, to, end] = [opens, w.to, tx.durationFrames].map((f) => f + stops.reduce((n, h) => n + (h.at < f ? heldFrames(h.scales, f - h.at) : 0), 0)) as [number, number, number];
+        const position = gap < from ? "before the first's window" : gap <= to ? "inside the first's window" : gap <= end ? "after its window, inside its action" : "after the first's action";
+        out.push({ log: r.log, operator: op, first: x.skillId, at: x.logged, next: y.skillId, gap, position, what, windowFrom: from, windowTo: to, offset: gap - from });
       }
     }
   }

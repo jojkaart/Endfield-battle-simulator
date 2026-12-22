@@ -5,8 +5,9 @@ import { describe, expect, it } from "vitest";
 import { advance, apply, computeStats, createContext, earliestStart, init, skillValue, type Build, type RotationAction, type StatPanel, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
+import { withoutHitStops } from "./helpers/rotation.ts";
 
-const data = loadGameData();
+const data = withoutHitStops(loadGameData());
 const C = "chr_0005_chen";
 const P = C + "_";
 const example = readScenario(new URL("../examples/chen-solo.scenario.json", import.meta.url).pathname);

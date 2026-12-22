@@ -674,9 +674,11 @@ export function tailCuts(run: ReplayRun, fx: LogFixture, placement: Placement, r
     // of its landings): the tail's effect is in the log (c4f3: Pogranichnik's battle skill at 108.08 s, its hit_2 at
     // 109.33 s the Breach the log has at 109.01 s, with its Fervent Morale and weapon's team ATK that 78 later hits read).
     const statuses = landedHits(run.st).filter((x) => x.skillId.startsWith("reaction:") && x.operator === c.operator);
+    // Never a Combustion's tick, which comes each second whatever lands then (0c14's 37.59 s tick kept the tail of
+    // Rossi's battle skill at 35.40 s, whose Lift, wolves and Razor Clawmark the log never has: round 91).
     const statusAt = fx.hits.findIndex((h) => {
       const r = h.operator === c.operator && h.t > ms(lastLogged) ? parseReactionEvent(h.event) : null;
-      if (!r) return false;
+      if (!r || r.kind === "combustionTick") return false;
       const f = frameOf(h.t);
       const same = statuses.filter((x) => x.skillId === `reaction:${r.kind}` && x.element === r.element && Math.abs(x.frame - f) <= TAIL_LANDED_FRAMES);
       const nearest = Math.min(...same.map((x) => Math.abs(x.frame - f)));

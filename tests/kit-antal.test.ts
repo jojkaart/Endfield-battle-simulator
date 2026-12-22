@@ -2,11 +2,11 @@
 // the mechanics the kit plan (docs/kit-batches/batch-2/chr_0023_antal.md) says must fire, on the example scenario's builds.
 import { describe, expect, it } from "vitest";
 import { type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
-import { playRotation } from "./helpers/rotation.ts";
+import { playRotation, withoutHitStops } from "./helpers/rotation.ts";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
-const data = loadGameData();
+const data = withoutHitStops(loadGameData());
 const A = "chr_0023_antal";
 const P = A + "_";
 const G = "chr_0013_aglina";

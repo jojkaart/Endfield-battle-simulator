@@ -353,3 +353,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-22-ring-end-late-path.diff](2026-12-22-ring-end-late-path.diff): round 89 (Rossi): the placement gives a
   sequence 2 whose perfect start lies past the ring's end the late path (logcasts.ts skipNeeds' `until`): 6 of 53
   casts, each across several teammates' stops; 6a02 plain 569 → 559, no log better by more than a hit: held back.
+- [2026-12-22-typhoeus-kept-under-shut.diff](2026-12-22-typhoeus-kept-under-shut.diff): round 94: Typhoeus's four window
+  triggers name `onCooldown: "trigger"` themselves, so the engine's combo-window-cooldown default can move to `shut` without
+  her; no change under today's default. Held back with that default, for the lead.

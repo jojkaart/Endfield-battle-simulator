@@ -7,8 +7,10 @@ import { loadGameData } from "@efsim/data";
 import { type LogFixture } from "@efsim/logs";
 import { checkLog, readScenario } from "@efsim/cli";
 import { devFixture } from "./helpers/fixtures.ts";
+import { withoutHitStops } from "./helpers/rotation.ts";
 
-const data = loadGameData();
+const logData = loadGameData();
+const data = withoutHitStops(logData);
 const C = "chr_0033_camille";
 const G = "chr_0013_aglina";
 const LI = "chr_0035_liino";
@@ -197,7 +199,7 @@ describe("Camille's logs", () => {
   const fixture = devFixture;
   const kinds = (fx: LogFixture) => {
     const out: Record<string, number> = {};
-    for (const v of checkLog(data, fx).filter((x) => x.hit.operator === C)) out[v.kind] = (out[v.kind] ?? 0) + 1;
+    for (const v of checkLog(logData, fx).filter((x) => x.hit.operator === C)) out[v.kind] = (out[v.kind] ?? 0) + 1;
     return out;
   };
 
@@ -206,7 +208,7 @@ describe("Camille's logs", () => {
     expect(kinds(fx)).toEqual({ match: 6 });
     // The replay has her combo's stack, but Si's ultimate 86 ms from Gilberta's could take it: there Link is tried (tests/batch4-logs.test.ts).
     // (The fallback's readings: the engine's reading there has a Corrosion the log doesn't list, tests/batch4-logs.test.ts.)
-    const g = checkLog(data, fx, { engine: false }).filter((v) => v.hit.t === 12951 && v.hit.operator === G);
+    const g = checkLog(logData, fx, { engine: false }).filter((v) => v.hit.t === 12951 && v.hit.operator === G);
     expect(g.map((v) => (v.kind === "match" ? v.assumed : v.kind))).toEqual([["Link 1 (the replay can't say: Link stacks change within 500 ms of the cast)"]]);
   });
 
@@ -220,7 +222,7 @@ describe("Camille's logs", () => {
 
   it("4e5e 58.88 s: Hunter Pursuit's last hit reads the Bloodfount layer its heal replaces at the cap (one ends, two start at that ms): plain, not a fallback (enginecheck.ts replacedAtTheHit, round 63)", () => {
     const fx = fixture("4e5e1390085e");
-    const v = checkLog(data, fx).find((x) => x.hit.t === 58883 && x.hit.operator === C);
+    const v = checkLog(logData, fx).find((x) => x.hit.t === 58883 && x.hit.operator === C);
     expect(v?.hit.boundaryEffects.filter((e) => e.buff === "buff_chr_0033_camille_talent1_atkup").map((e) => e.since)).toEqual([30769, 58883, 58883]);
     expect(v?.kind === "match" ? v.class : v?.kind).toBe("plain");
   });

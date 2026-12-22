@@ -8,7 +8,7 @@ list current and mentions new **ready** tests to the owner; results go in
 the "Results" section with the date and game version, then into fixtures or
 [data-sources.md](data-sources.md).
 
-Status: **ready** (worth doing now), **later** (waits on the engine or on
+Status: **ready** (worth doing now, once investigated: below), **later** (waits on the engine or on
 choosing a setup), **done**, **not testable by hand** (kept so the question
 and the engine's interim stay recorded; don't ask the owner for it).
 Link a test by its own anchor, `#test-N` (a new test's heading:
@@ -26,6 +26,16 @@ must be something a person can do by hand while playing:
   phone video. Never frame counts or sub-second timings, never exact SP
   (the game shows only an SP bar, no number), never exact energy or other
   values the game doesn't display.
+- **There is no training dummy** (the owner, 2026-12-22: "the game doesn't
+  really provide a training dummy. The best option is an enemy with a lot
+  HP and whose attacks are easy to dodge, but that still rules out a lot of
+  controlled tests. Especially tests that require precise timing like this
+  one"). So a test's enemy moves and attacks, and the player dodges in
+  between: nothing may hang on a press inside a second or two, on a target
+  standing still, or on a run of hits nobody interrupts. Where a test below
+  says "dummy", read "a tough enemy with easy attacks"; a test that needs
+  more than that is **not testable by hand**. Best is a question ordinary
+  play answers in passing ("did an icon come up without …?").
 - **Prefer a relative comparison:** do A, then do B, and compare, so a
   baseline cancels reaction time and other errors.
 - **Predict each outcome in observable terms** under each hypothesis
@@ -46,9 +56,85 @@ must be something a person can do by hand while playing:
   every count cites its selection (the `rerun:` line of `efsim zmdlogs
   census`) and what it rests on (listing only, damage checked, engine
   compared).
+- **Investigated first, by a sub-agent** (the owner, 2026-12-22): before a
+  question is brought to the owner, one agent has tried to determine the
+  answer from the data we have, indirect evidence too (what would differ in
+  the presses, their order or the damage under each answer; what separates
+  the cases that disagree), and has replayed the logs under each option and
+  read the distribution of the errors: its shape can name the cause where
+  no option fits exactly. The test's section says so in a line:
+  `**Investigated:** round N (journal file): what was tried, why it can't
+  decide, what observation would.` A test without that line isn't brought
+  up, whatever its status; the older ones get theirs on demand, when the
+  answer matters to the work at hand.
 - **Honest priorities:** say what a test needs. The owner doesn't use
   Catcher, Ember, Snowshine or Purrchena, so tests that need them are low
   priority; tests that affect every operator come first.
+
+## Oddities to think about with the owner
+
+What the logs show that neither the engine's rules nor the game's data
+and texts explain (the owner, 2026-12-22, asked to think along). Not
+tests: each says what is seen, what is ruled out, and asks what it could
+be. An idea becomes a hypothesis, replayed against the logs; its outcome
+goes under the entry, and a solved one moves to "Results".
+
+1. **The same basic attack twice in a row** (asked 2026-12-22;
+   [test 133](#test-133)). 110 times in the logs the chain repeats a step
+   instead of going on: Typhoeus's attack 4 three times in 2.7 s (00ae,
+   79 s), the first two cut before their volleys. The log records no dash.
+   **The owner (2026-12-22):** a dash or dodge, the most plausible: it
+   happens at once inside a basic attack, and the chain goes on after it;
+   Typhoeus's aerial basics are another repeat. **Checked the same day**
+   (every development log's placed basics): a log sees a basic only by its
+   hits, so every first attack of a pair hit something. Typhoeus's aerial
+   shot repeats by design (275 pairs, not among the 110). In the
+   grounded chains an attack cut before its usual hits goes on to the next
+   step 213 times, back to attack 1 44 times and to the same step 23
+   times, only for Typhoeus's, Si's and Laevatain's attack 4 and Zhuang
+   Fangyi's attack 2. Typhoeus's attack 4 shows the rule: cut
+   after 1 of its 5 hits the same step follows in 10 of 11, cut after 3
+   or 4 the next step in 4 of 4. So a dash early in a step repeats it, a
+   late one moves on, which is test 133's prediction from the logs.
+   **Next:** where the step counts as done, per operator (a frame between
+   those hits), for a simulated player who dodges.
+2. **Laevatain's ultimate lasts a different time from one use to the
+   next** (asked 2026-12-22; [test 21](#test-21)). With every known hold
+   counted, her enhanced attacks end after about 13–14 s in some windows
+   and after 18–20 s in others (24 windows in 18 logs, the data says 15;
+   open-problems "Laevatain's Twilight runs longer than its model").
+   Ruled out: any one kind of slow-down counted wrongly, the enemy's
+   Stagger, Arcane's ultimate, any other fixed length. **The owner
+   (2026-12-22):** (a) her P5 adds 1 s for each enemy she defeats in it,
+   7 s at most: ruled out for these, the only P5 window (c83c) has one
+   enemy and no kill; (b) an early end may be the player stopping, or hit
+   and unable to attack until it is over: the brackets allow for a stop
+   (they end at her first plain press), and in the shortest window (f00d
+   60.8 s) she attacks throughout, her plain battle skill 1.45 s after an
+   enhanced attack 4. **Open:** the other short windows one by one, and
+   whether being hit ends or shortens it.
+3. **Rhodagn's Stagger bar jumps back to full** (asked 2026-12-22;
+   [test 100](#test-100)): 0–9 s after his HP falls below 70%, once
+   cutting a Stagger short. What sets the delay is unknown. **The owner
+   (2026-12-22):** a scripted cutscene when his HP goes below a certain
+   level resets his status. **Checked the same day** (eleven fights'
+   hits and bars): it fits, and most of the "delay" was ours. In four of
+   the seven fights that went on past 70% nobody hits anything for 3.9–5.7 s
+   soon after it (1a77 32.0–35.9 s, 543f 23.2–28.0, a27b 26.0–31.7, abfd
+   38.2–43.1), and the next Stagger hit finds the bar full: the log shows
+   the bar only on a hit that deals Stagger, so the jump looked later than
+   it was. In 7e19 and 4e5e the bar refills at 70% itself, both with the
+   bar just emptied: the data's other rule (recoverpoise: a Stagger ends
+   at any damage once he is at 70%). Only the bar is reset: his debuffs
+   run on through it (c779, a27b). **Open:** c779 and 4e5e show no long
+   gap; a simulation to the kill should play the pause.
+4. **Typhoeus's combo soon after its cooldown, with no new Sign** (round 94; tests [124](#test-124), [127](#test-127)).
+   Her icon should need a Sign added after the cooldown (the owner's answers). In the logs, when she was at 8 Signs before
+   the cooldown ended and we see no new Sign after it, she uses her combo anyway in 12 of 16 cases, a median 1.25 s after
+   the cooldown's end, however long before it the last Sign came (0.2–8.4 s). No other operator does this. Ruled out: a
+   Sign source missing from her kit (her shots on a Nature-inflicted enemy, any Nature burst, the fight's start are all the
+   data has), her grounded Final Strike, a teammate's skill adding a Sign, a trigger kept to the cooldown's end (test 127). What
+   could light her icon there?
 
 ## The queue: the tests that decide the most now
 
@@ -69,7 +155,6 @@ inserts conflict on the whole table).
 
 | test | needs | why only the game | reply, e.g. |
 |---|---|---|---|
-| [128](#test-128) a combo trigger in the cooldown's last seconds | Arclight (or Typhoeus) on a dummy | the log records no cooldowns or icons, and the presses disagree (87 against 47) | `128: icon at the cooldown's end` |
 | [131](#test-131) Typhoeus's aerial combo with a teammate's icon already up | Typhoeus and any combo teammate | the log records no icons, and her presses disagree with the queue (13 of 36) | `131: Typhoeus's aerial combo first` |
 | [134](#test-134) three icons at once after Kay's battle skill at three Naives: which fires first? | Kay, Liino and Arcane (the owner's team) | the log records no icons and no priority setting; the presses always put Liino first (19 of 19) | `134: Liino, then Kay, then Arcane; my priority: Liino first` |
 | [129](#test-129) Liino's combo in Cosmovoice | Liino and a teammate who makes reactions | the log records no icons; the presses say no (1 of 58 windows pressed, 12 passed over) | `129: stays dark` |
@@ -95,7 +180,6 @@ inserts conflict on the whole table).
 | [137](#test-137) Mimino: a combo icon lit before MOVE 2, pressed after it: an Armed DEF-Zone? | Mimino and a Lift teammate (Chen Qianyu, Lifeng) | the log lists none of her buffs or icons; the owner's guess decides only the icon without a Defender | `137: combo, no explosion` |
 | [138](#test-138) Mimino: one or two Vulnerable stacks from the Armed DEF-Zone's explosion? | Mimino, on a dummy | the log lists no stacks; the Crushes after explosions disagree (5 fit one, 2 read less) | `138: one stack` |
 | [139](#test-139) Mimino's DEF-Zones: does a teammate outside one get its Physical Amp? | Mimino and any teammate, on a dummy | the log records no positions; in her three logs every teammate's hit fits as inside | `139: only inside` |
-| [140](#test-140) Rossi's combo icon during her ultimate: does its countdown keep running? | Rossi and a teammate who lights her combo | the log records no icons; 2 presses after an ultimate fit a paused countdown, 4 non-presses and 18 presses past an older icon (Liino's mostly) a running one | `140: lit 3 s before, gone after the ultimate` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -1871,7 +1955,11 @@ the ATK-up icon appears: about 1 in 5 below P2, 3 in 10 from P2. Tedious;
 low priority. Catcher's tests (low priority): § Kit of
 docs/kit-batches/batch-2/chr_0020_meurs.md.
 
-### <a id="test-60"></a>60. A combo trigger during the combo's cooldown (decided by the logs, rounds 47 and 49: the trigger is kept, its 6 s counted from the trigger; don't ask)
+### <a id="test-60"></a>60. A combo trigger during the combo's cooldown (decided by the logs, round 94: the trigger is lost; rounds 47 and 49 had read it as kept; don't ask)
+
+**Round 94 reverses what follows** ([test 128](#test-128), docs/design/assumptions.md combo-window-cooldown): the presses rounds 47 and
+49 read as kept triggers come where our cooldown ends late.
+
 
 **Decided by the logs (2026-12-05, round 47):** the trigger is kept. Of the development logs' combo presses the
 replay found their window shut at, most come at or just after an event the cooldown kept shut: Arcane 13 of 16
@@ -3644,7 +3732,22 @@ after a new Sign.
 `trigger` predicted ("only after a new Sign": its window runs 6 s from the Sign and is gone by the cooldown's end).
 [Test 128](#test-128) asks the case that separates `trigger` from `shut`.
 
-### <a id="test-128"></a>128. A combo trigger in the last second or two of the combo's cooldown: does the icon come up when the cooldown ends? (ready, any operator with a short combo cooldown, Arclight best; decides how often every combo fires)
+### <a id="test-128"></a>128. A combo trigger in the last second or two of the combo's cooldown: does the icon come up when the cooldown ends? (decided by the logs, round 94: no, a trigger during the cooldown is lost; don't ask)
+
+**Investigated:** round 94 ([journal](journal/2026-12-22-08-round-94-the-logs-drop-a-combo-trigger-that-comes-during-the.md)): every reading's icons laid over the development logs' 1715 combo
+presses, the rule fitted on half the logs and checked on the other half and on the hold-outs. A trigger more than about
+half a second before the cooldown's end leaves no icon: such an icon would have been passed over 78 times and never
+once pressed, by quick and slow players alike, and the presses that seemed to need one come 0.7 s after the trigger, as
+after any ordinary one, half of them before our cooldown's end: those cooldowns were over in the game, ours end late.
+Only the last half second stays open (a short grace, or our cooldowns that much late), which no player could tell by
+hand; a recorded ordinary fight would show it, frame by frame, if the engine ever needs it. The engine still plays
+`trigger` until the default is changed (docs/design/assumptions.md combo-window-cooldown). What follows is the test as
+it stood.
+
+**Not as written below** (the owner, 2026-12-22): without a training dummy the press inside a 3 s cooldown, on an
+enemy that attacks, is too precise. What would still answer it: noticing in an ordinary fight that a combo icon comes
+up just as its cooldown bar fills, with nothing having triggered it that moment; or a screen recording of any
+ordinary fight, whose icons can be read frame by frame against its log.
 
 **Why:** the engine keeps a trigger that comes while the combo is still on cooldown. Its icon comes up when the
 cooldown ends and lasts the rest of its 6 s from the trigger (engine assumption combo-window-cooldown `trigger`,
@@ -3900,7 +4003,14 @@ walk back in and look again.
 it stays.
 **Reply, e.g.:** `139: only inside` / `139: everyone while the zone lasts`.
 
-### <a id="test-140"></a>140. Rossi's combo icon during her ultimate: does its countdown keep running? (ready, if you have Rossi)
+### <a id="test-140"></a>140. Rossi's combo icon during her ultimate: does its countdown keep running? (later: it hardly ever matters, about 1 in 570 logged ultimates; only if seen in passing)
+
+**Investigated:** round 94 ([journal](journal/2026-12-22-08-round-94-the-logs-drop-a-combo-trigger-that-comes-during-the.md)): of 573 logged ultimates 92 have their operator's icon up during the
+channel, and in one its 6 s run out before she is free (d572 57.00–62.17 s, Rossi): she doesn't press after it, a teammate does
+1.4 s later, which leans to `runs`. The one press `held` explains (d572 128.00 s) comes 0.5 s after a window that had
+outlived the channel by 0.4 s, within what a trigger or cooldown placed a little off explains. The logs can't decide on two
+cases; an icon lit 2–6 s before the ultimate and looked at when the ultimate ends would, which a recorded ordinary
+fight shows only by luck.
 
 **The owner (2026-12-19, from playing):** "Rossi's Combo trigger stays visible, but greyed out while she's
 performing her ultimate." The greyed-out part is the engine's already and the logs agree: no combo starts in the
@@ -3937,6 +4047,10 @@ had at the ultimate's press.
 - 2026-12-02 (the data, round 33): 119 the team's hits emptying a Hard 33 slug's 3 stacks give 20 SP, again after a
   burrow restores them; the stage's unshielding (at the start, and passed on at that slug's death) gives none (the
   slug's own BuffData, stageRules.ts loadNumberShieldRules).
+- 2026-12-22 (the logs, round 94): 128 and 60 a combo trigger during the combo's cooldown is lost, no icon at its end; 140
+  hardly ever arises. The owner's blocked key (below) holds: with an older icon whose operator is in her ultimate, 2 presses in
+  103 fights go past it, both within our timing error.
+- 2026-12-22 (the owner, unasked, to 126 and 140): the icon at the front of the queue blocks everyone's combo while its operator can't act: "if Rossi's combo skill pops up as the next combo in line and she's in the middle of her ultimate or starts it after it pops up, the combo skill for her as well as any other operator is blocked until the ultimate is over." (The engine blocks already, but its icon's 6 s run on under the ultimate, `combo-window-ultimate` `runs`: round 94 checks it.)
 - 2026-12-06 (the owner): 126 one press of the combo key fires the oldest icon up (first in, first out, "this happens a
   lot"); icons that come up together go by the operators' order in the team, which the game's combo priority setting
   can change. 127 a Sign that fills Typhoeus's gauge during her combo's cooldown doesn't stick: her icon comes up only

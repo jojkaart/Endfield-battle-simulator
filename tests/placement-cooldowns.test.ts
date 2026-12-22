@@ -24,7 +24,8 @@ describe("a combo's landings within its cooldown stay its cast's (placeWith cool
     expect(casts.length).toBe(1);
     const hits = fx.hits.filter((h) => h.event === "chr_0007_ikut_combo_skill" && h.t >= 44000 && h.t <= 45000);
     expect(hits.map((h) => p.hits.get(h)?.index)).toEqual([0, 1, 2]);
-    expect(p.hits.get(hits[1] as (typeof hits)[number])?.joined?.by).toBe("cooldown");
+    // Its own hit-stops (4 frames after each hit) explain the gaps, so its span takes them before the cooldown rule.
+    expect(p.hits.get(hits[1] as (typeof hits)[number])?.joined?.by).toBe("span");
   });
 
   // d4fb 142.69 s: Lifeng's combo hit at 143.33 s and its hit_2 (Stagger) at 145.02 s, an attack 2 placed at 143.19 s

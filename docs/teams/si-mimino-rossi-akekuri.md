@@ -1,5 +1,9 @@
 # Si, Mimino, Rossi, Akekuri (the owner's team, 2026-12-21)
 
+> **The numbers on this page are too high** (2026-12-22). They predate round 91, which holds a melee operator's
+> clock at its own hit-stops: this team's list plays −8.2% since (32 paired seeds, both starts). The coming
+> round that drops combo triggers during a cooldown (round 94) searches the lists again and replaces them.
+
 The team the owner plays now (game 1.7), Akekuri in the
 Endministrator's place ([the old team's page](si-mimino-rossi-endmin.md)
 has the sweep that found her, round 80). Rhodagn Lv90, 300 s, with full
@@ -28,12 +32,8 @@ Level 90, promotion 4, weapons at level 90, all gear fully upgraded.
 | 3 | Rossi | P0 | 12/12/12/12 | Lupine Scarlet 9/9/5 | MI Security Armor T1, Gloves T1, Scope T1, Type 50 Yinglung Radar T1 |
 | 4 | Akekuri | P5 | 12/12/12/12 | Thermite Cutter 9/9/5 | Frontiers Protection Suit, Fiber Gloves T1, Extra O2 Tube T1, Redeemer Seal |
 
-The first three wear what the owner reported on 2026-12-20. For Akekuri
-the owner confirmed the Frontiers set and its full upgrades, **not the
-exact pieces**: these are the owner's likely set (datafield.cc's
-recommendation). It matters little: against the placeholder used before
-(Frontiers Blight RES Gloves and the plain O2 Tube) it is worth −0.46% ±
-0.86, noise.
+All four wear what the owner reported (2026-12-20, Akekuri's pieces
+confirmed on 2026-12-22).
 
 **Team order: any of Si, Akekuri or Rossi first is the same.** Slot 1
 matters: Si's ultimate cuts its operator's combo cooldown, and with
@@ -292,8 +292,24 @@ her (the precise list, full energy), 17,339 with Mimino.
 
 **Playing with Gilberta**: [the lists above](#with-gilberta).
 
-**Her gear matters, and Mimino's fits her.** Her build here is P2 (the
-owner's) with placeholder gear: three Eternal Xiranite pieces and
+**With the owner's own Gilberta nothing changes** (2026-12-22): P2,
+skills 12/12/12/12, Delivery Guaranteed 9/9/4, Eternal Xiranite Armor,
+Gloves T1 and Auxiliary Arm ×2, fully upgraded, against the placeholder
+the table above played. 48 seeds from 15001, both starts, against
+Mimino's list:
+
+| Gilberta's build | precise | casual |
+|---|---|---|
+| placeholder | +14.24% ± 0.57 (100,999) | +14.36% ± 1.19 (75,713) |
+| **the owner's** | **+14.30% ± 0.62** (101,046) | **+14.80% ± 1.21** (76,001) |
+
+The committed scenarios
+([full](../../examples/variants/si-gilberta-rossi-akekuri.scenario.json),
+[zero](../../examples/variants/si-gilberta-rossi-akekuri-zero.scenario.json))
+hold the owner's build since then.
+
+**Her gear matters, and Mimino's fits her.** Her build in this paragraph
+is P2 with the placeholder: three Eternal Xiranite pieces and
 energy lines. In **Mimino's own four pieces** she keeps the gain: plain
 list +17.26% ± 0.86, precise +24.79% ± 0.69, casual +9.58% ± 0.91. With
 no gear at all she only ties Mimino (+0.98% ± 0.92); at P0 she would lose
@@ -314,7 +330,8 @@ the sweep (the reference, Gilberta, Pogranichnik) gave the same numbers.
 
 **Caveats.**
 
-- **Placeholder gear** for every candidate but the Endministrator. A
+- **Placeholder gear** for every candidate but the Endministrator (and
+  Gilberta's own build, above, which plays the same). A
   gear search for Gilberta wasn't run. Pogranichnik's build carries a
   second Thermite Cutter beside Akekuri's.
 - **Logs behind each kit** (development logs; bias on matched hits):

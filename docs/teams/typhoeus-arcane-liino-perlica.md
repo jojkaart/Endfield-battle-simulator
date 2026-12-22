@@ -1,5 +1,9 @@
 # Typhoeus, Arcane (WILL), Liino, Perlica (2026-11-15)
 
+> **The numbers on this page are too high** (2026-12-22). They predate round 91, which holds a melee operator's
+> clock at its own hit-stops: this team's list plays −2.0% since (32 paired seeds, both starts). The coming
+> round that drops combo triggers during a cooldown (round 94) searches the lists again and replaces them.
+
 The owner asked for this team next to the other two, under the same
 conditions: Rhodagn Lv90, 60 s, expected crits, with full ultimate energy at
 the start and from zero. Examples:

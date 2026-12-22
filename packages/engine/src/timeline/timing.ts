@@ -212,6 +212,11 @@ function actionGate(ctx: TimelineContext, st: TimelineState, operator: string, s
       if (from !== null && Math.max(frame, at(from)) <= at(w.to)) options.push(Math.max(frame, at(from)));
     });
     frame = Math.min(...options);
+    // Frozen in its own hit-stop, the operator casts nothing before its end: in the development logs 4 of the 87 battle
+    // skills after a hit with a stop of 4 frames or more start inside it, and of the combos none of 68 and 15 of the 18
+    // after Laevatain's one of 20, in its last third (scripts/probes/hitstop/chain-offsets.ts). An ultimate isn't held,
+    // nor a dodge: 12 cases of the one and no log of the other don't say (assumed).
+    if (next.kind !== "ultimate") frame = Math.max(frame, cur.stoppedUntil ?? frame);
   }
   if (next.kind === "basic" && nt.specification === 1 && mapped !== undefined) {
     // A buff maps the attack input: only that skill, as a chain head (no chain window defers or gates it).
@@ -396,7 +401,9 @@ export function startGateWords(ctx: TimelineContext, state: TimelineState, opera
       ? `its combo window, shut until then${windowWords(state, operator, skillId, windowKey(ctx, operator, skillId), Math.ceil(state.readyAt[skillId] ?? 0))}${ownSlowdownWords(nt, until - frame)}`
       : spAt(then, until - 1) < spCostAt(ctx, then, operator, costs, until - 1) - 1e-6
         ? "its SP cost, reached then"
-        : "a later gate (the running action's own hits, a jump or end on its way, the attack input's mapping)";
+        : kind !== "ultimate" && (then.acting[operator]?.stoppedUntil ?? 0) >= until
+          ? "its operator's own hit-stop, over then"
+          : "a later gate (the running action's own hits, a jump or end on its way, the attack input's mapping)";
   return { frame: until, words: `${later}; the running action alone would let it start at ${after === frame ? "once" : `frame ${after}`} (${own})` };
 }
 
@@ -511,15 +518,10 @@ export function earliestStart(ctx: TimelineContext, state: TimelineState, action
   if (action.at !== undefined && action.at > state.frame && action.at <= ctx.scenario.durationFrames) return earliestStart(ctx, advance(ctx, state, action.at), action);
   const r = startFrom(ctx, state, action);
   const cur = state.acting[action.operator];
-  // Its action may end sooner: a kit's endAction or follow-up cast (Purrchena's block or loop replaces the current skill), a jump or end on its timeline, a perfect dodge.
-  const ends =
-    ctx.kits.get(action.operator)?.triggers.some((t) => allActions(t.do).some((a) => a.kind === "endAction" || a.kind === "cast")) ||
-    state.scheduled.some((x) => x.kind === "jump" && x.operator === action.operator) ||
-    (ctx.scenario.options.dodge !== undefined && state.scheduled.some((x) => x.kind === "enemyAction" && x.act === "attack"));
-  if (!cur || cur.auto || ("frame" in r && r.frame <= state.frame) || !ends) return r;
+  if (!cur || cur.auto || ("frame" in r && r.frame <= state.frame) || !mayMove(ctx, state, action.operator)) return r;
   const t = timingOf(ctx, cur.skill);
   const horizon = Math.min(ctx.scenario.durationFrames, "frame" in r ? r.frame : actionFrame(cur, t.durationFrames));
-  // Over, replaced, or moved on by a jump.
+  // Over, replaced, moved on by a jump or held by a hit-stop.
   const same = (x: TimelineState) => x.acting[action.operator]?.frame === cur.frame && x.acting[action.operator]?.skill === cur.skill && (x.acting[action.operator]?.skips?.length ?? 0) === (cur.skips?.length ?? 0);
   if (horizon <= state.frame || same(advance(ctx, state, horizon))) return r;
   // The first frame its action is over or replaced: everything before it is as the plain judgement saw it.
@@ -532,6 +534,19 @@ export function earliestStart(ctx: TimelineContext, state: TimelineState, action
   }
   // Judged again from there: the action that follows may end sooner too (Catcher's counter jumps, then ends at 194). Each round moves forward.
   return earliestStart(ctx, advance(ctx, state, hi), action);
+}
+
+/**
+ * Whether an operator's current action may move from where its timing has it: end sooner (a kit's endAction or follow-up
+ * cast: Purrchena's block or loop replaces the current skill; a jump or end on its timeline; a perfect dodge) or later
+ * (a delayed action of its cast, its own hit-stops: Da Pan's fourth attack waits for the third's, round 91).
+ */
+function mayMove(ctx: TimelineContext, state: TimelineState, operator: string): boolean {
+  return (
+    ctx.kits.get(operator)?.triggers.some((t) => allActions(t.do).some((a) => a.kind === "endAction" || a.kind === "cast")) ||
+    state.scheduled.some((x) => (x.kind === "jump" && x.operator === operator) || (x.kind === "action" && ofCast(x, operator, state.acting[operator]?.cast))) ||
+    (ctx.scenario.options.dodge !== undefined && state.scheduled.some((x) => x.kind === "enemyAction" && x.act === "attack"))
+  );
 }
 
 /**
@@ -550,11 +565,7 @@ export function startsBy(ctx: TimelineContext, state: TimelineState, action: Rot
   const r = startFrom(ctx, state, action, limit);
   const by = "frame" in r && r.frame <= limit;
   const cur = state.acting[action.operator];
-  const ends =
-    ctx.kits.get(action.operator)?.triggers.some((t) => allActions(t.do).some((a) => a.kind === "endAction" || a.kind === "cast")) ||
-    state.scheduled.some((x) => x.kind === "jump" && x.operator === action.operator) ||
-    (ctx.scenario.options.dodge !== undefined && state.scheduled.some((x) => x.kind === "enemyAction" && x.act === "attack"));
-  if (!cur || cur.auto || ("frame" in r && r.frame <= state.frame) || !ends) return by;
+  if (!cur || cur.auto || ("frame" in r && r.frame <= state.frame) || !mayMove(ctx, state, action.operator)) return by;
   const actionEnd = actionFrame(cur, timingOf(ctx, cur.skill).durationFrames);
   const duration = ctx.scenario.durationFrames;
   // earliestStart's horizon where r is its own (at or before the limit, or the same error), capped at the limit: past

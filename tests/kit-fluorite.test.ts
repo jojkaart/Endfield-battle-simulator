@@ -5,8 +5,9 @@ import { describe, expect, it } from "vitest";
 import { advance, apply, createContext, init, type Build, type GameData, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
+import { withoutHitStops } from "./helpers/rotation.ts";
 
-const data = loadGameData();
+const data = withoutHitStops(loadGameData());
 const F = "chr_0022_bounda";
 const P = F + "_";
 const G = "chr_0013_aglina";

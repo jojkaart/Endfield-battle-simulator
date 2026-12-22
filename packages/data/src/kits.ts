@@ -11,13 +11,13 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { damageSites, operatorSkillFiles } from "./skillGraph.ts";
 import { compileEquipmentSkill, compileOperatorSkill, dataEnergyBlockSeconds, dataTeamEnergy, hitFacts, kitEnergyBlock, matchSkill, spPlaced, type CompileData, type CastAction, type DataField, type Disagreement, type HitFacts } from "./kitMatch.ts";
 import type { CompiledSkill, CompiledValue } from "./skillCompile.ts";
-import { attachedModifierBuffs, cooldownTimers, dilationCurve, isSkillFileListed, projectileSkills, skillFilePath } from "./skillData.ts";
+import { attachedModifierBuffs, attackerHitStop, cooldownTimers, dilationCurve, isSkillFileListed, projectileSkills, skillFilePath } from "./skillData.ts";
 import { buffActions, buffFilePath, isBuffFileListed, readBuffFile, skillAttachedEffects, type RawBuffFile } from "./buffData.ts";
 import { buffTagFilter, SHIELD_TAG } from "./buffTags.ts";
 import { isNodeType } from "./nodeType.ts";
 import { versionCache } from "./versions.ts";
 import { schemaErrorText } from "./schemaErrors.ts";
-import { Attr, attrFeedsZone, attrModifier, buffAttrHasEffect, buffReach, type BuffCategory, type TriggerOn, type KitBuffModifier, ELEMENTS, isStatusEventKey, predicateRefs, predicateValues, valueRefs, allActions, STATUS_EVENTS, triggerSkillId, type KitHit, type Effect, valueKeys, type BuffApplication, type KitTrigger, type KitAssumption, type TriggerAction, type KitBuff, type Predicate, type ValueExpr, type KitApplication, type LandedCount, type FollowerShares, type StatusTweak, type StackDef, type StackRequirement, type Element, type EquipmentKit, type Kits, type OperatorKit, type SkillData, type SkillType, type Zone } from "@efsim/engine/core";
+import { Attr, attrFeedsZone, attrModifier, buffAttrHasEffect, buffReach, type BuffCategory, type TriggerOn, type KitBuffModifier, ELEMENTS, isStatusEventKey, predicateRefs, predicateValues, valueRefs, allActions, STATUS_EVENTS, triggerSkillId, type KitHit, castHitStops, heldFrames, hitLandingFrames, type Effect, valueKeys, type BuffApplication, type KitTrigger, type KitAssumption, type TriggerAction, type KitBuff, type Predicate, type ValueExpr, type KitApplication, type LandedCount, type FollowerShares, type StatusTweak, type StackDef, type StackRequirement, type Element, type EquipmentKit, type Kits, type OperatorKit, type SkillData, type SkillType, type Zone } from "@efsim/engine/core";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const KITS = join(ROOT, "packages/data/kits");
@@ -316,13 +316,13 @@ function dilationOf(where: string, buff: string, on: "self" | "target"): { scale
  * cut to its timeline action with finishByAction); a named curve the compiler doesn't know (interrupt_weakness) only
  * with the kit's own `scale`, constant over its frames, which a known curve refuses. Its effectTargets: targetSource 1
  * (the source) and 4 (the skill's holder) the owner, 0 the context's target. `efsim gamedata dilations --targeted`
- * lists the skills' dilations with their frames. Or, with no such dilation there, its HitStopAction at that frame
- * (hitStopAsDilation; `efsim gamedata find HitStopAction`).
+ * lists the skills' dilations with their frames. Or, with no such dilation there, its HitStopAction on the attacker at
+ * that frame, read as hitStopTriggers' (skillData.ts attackerHitStop).
  */
 function skillDilationOf(where: string, skill: string, frame: number, scale: number | undefined): { scales: number[]; operator: boolean; target: boolean } {
   if (!isSkillFileListed(skill) || !existsSync(skillFilePath(skill))) throw new Error(`${where}: timeDilation: ${skill} is no fetched SkillData file`);
   const found: { o: Record<string, unknown>; interval: number }[] = [];
-  const stops: typeof found = [];
+  const stops: (readonly number[])[] = [];
   const frames = new Set<number>();
   const visit = (v: unknown, start: number | null, interval: number) => {
     if (Array.isArray(v)) return v.forEach((x) => visit(x, start, interval));
@@ -335,11 +335,12 @@ function skillDilationOf(where: string, skill: string, frame: number, scale: num
       if (s !== null) frames.add(s);
       if (s === frame) found.push({ o, interval: iv });
     }
-    if (isNodeType(o, "HitStopAction") && s === frame) stops.push({ o: hitStopAsDilation(o), interval: iv });
+    if (isNodeType(o, "HitStopAction") && s === frame) stops.push(attackerHitStop(o)?.scales ?? []);
     for (const x of Object.values(o)) visit(x, s, iv);
   };
   visit(JSON.parse(readFileSync(skillFilePath(skill), "utf8")) as unknown, null, Infinity);
-  if (!found.length) found.push(...stops);
+  const longest = stops.toSorted((a, b) => heldFrames(b) - heldFrames(a))[0];
+  if (!found.length && longest?.length) return { scales: [...longest], operator: true, target: false };
   const shape = (x: (typeof found)[number]) => JSON.stringify([x.o["duration"], x.o["finishByAction"], x.o["useCurveKey"], x.o["curveKey"], x.o["timeScaleCurve"], x.o["effectTargets"], x.interval]);
   const kinds = new Set(found.map(shape));
   if (!found.length) throw new Error(`${where}: timeDilation: ${skill} has no targeted TimeDilationAction at frame ${frame} (its frames: ${[...frames].sort((a, b) => a - b).join(", ") || "none"})`);
@@ -366,26 +367,6 @@ function skillDilationOf(where: string, skill: string, frame: number, scale: num
     else throw new Error(`${where}: timeDilation: ${skill}'s dilation at ${frame} names targetSource ${String(source)} (0, 1 or 4 are read)`);
   }
   return { scales, operator, target };
-}
-
-/**
- * A HitStopAction as the TimeDilationAction skillDilationOf reads: its duration (seconds) and its own curve
- * (`useDirectCurve`: directCurve), else the named one, on whom its affectType names: 0 the attacker, 1 the target, 2
- * both (every projectile's own is 1: Perlica's, Liino's soundwaves', which don't stop the operator). The target's part
- * isn't held: only the attacker's shows in a log (round 89, Rossi's combo: the perfect hit's 0.4 s from frame 27; with
- * the enemy's clock and debuffs held too, 802e's plain hits go 442 → 366), and the enemy's Stagger doesn't last longer
- * by its target hit-stops (docs/open-problems.md, HitStopAction affectType 1/2).
- */
-function hitStopAsDilation(o: Record<string, unknown>): Record<string, unknown> {
-  const direct = o["useDirectCurve"] === true;
-  const who = o["affectType"] ?? 0;
-  return {
-    duration: { value: o["duration"] },
-    useCurveKey: !direct,
-    curveKey: o["curveKey"],
-    timeScaleCurve: o["directCurve"],
-    effectTargets: who === 0 || who === 2 ? [{ targetSource: 1 }] : [],
-  };
 }
 
 /**
@@ -1328,8 +1309,9 @@ function loadOperatorKit(data: KitData, file: string, kit: RawKit, options: KitL
     };
   });
   // Triggers first: normalizeBuffs reads which skills apply each buff.
-  const triggers = c.checkTriggers((kit.triggers ?? []).map(({ note: _note, dataOverride: _d, ...t }) => t));
-  for (const check of dataChecks) check(triggers);
+  const written = c.checkTriggers((kit.triggers ?? []).map(({ note: _note, dataOverride: _d, ...t }) => t));
+  for (const check of dataChecks) check(written);
+  const triggers = [...written, ...kit.skills.flatMap((s) => hitStopTriggers(compileOperatorSkill(data, kit.operator, s.skillId), written))];
   checkBuffDurations(data, kit, skills, triggers, where0, options);
   const buffs = c.normalizeBuffs(kit.buffs ?? []);
   // A buff that maps the basic-attack input maps it to one of the kit's basic attacks.
@@ -1372,6 +1354,35 @@ function loadOperatorKit(data: KitData, file: string, kit: RawKit, options: KitL
 }
 
 /**
+ * A skill's hit-stops on its own operator (CompiledSkill.hitStops: every HitStopAction on the attacker in its own
+ * timeline) as triggers on its cast, one per frame and condition: a timeDilation at the stop's frame, `if` the data's own
+ * condition (most of the basic attacks' ask CheckMainCharacterCondition, so a teammate's chain isn't held; most of the
+ * other skills' ask nothing). Of several on one frame the longest holds. One behind a condition the compiler can't say
+ * counts as not met (its `not` side is the one read); a kit's own timeDilation trigger at the frame says it instead
+ * (Rossi's sequence 2, whose ring decides it).
+ */
+function hitStopTriggers(compiled: CompiledSkill | null, written: readonly KitTrigger[]): KitTrigger[] {
+  if (!compiled) return [];
+  const { skillId } = compiled;
+  const own = new Set(written.flatMap((t) => allActions(t.do)).flatMap((a) => (a.kind === "timeDilation" && "skill" in a && a.skill === skillId ? [a.frame] : [])));
+  const stops = compiled.hitStops
+    .filter((h) => !own.has(h.frame) && heldFrames(h.scales) > 0 && h.steps.every((s) => s.pred || s.otherwise))
+    .map((h) => {
+      const preds = h.steps.flatMap((s) => (s.pred ? [s.pred] : []));
+      return { frame: h.frame, scales: [...h.scales], when: preds.length > 1 ? { all: preds } : (preds[0] ?? null) };
+    })
+    .sort((a, b) => a.frame - b.frame || heldFrames(b.scales) - heldFrames(a.scales));
+  const longest = stops.filter((h, i) => !stops.slice(0, i).some((x) => x.frame === h.frame && (x.when === null || JSON.stringify(x.when) === JSON.stringify(h.when))));
+  return longest.map((h, i) => ({
+    id: `hitstop:${skillId}:${i + 1}`,
+    on: { event: "cast", skills: [skillId] },
+    by: "self",
+    delay: h.frame,
+    do: [{ kind: "timeDilation", skill: skillId, frame: h.frame, scales: h.scales, operator: true, target: false, ...(h.when ? { if: h.when } : {}) }],
+  }));
+}
+
+/**
  * Each delayed hit (KitHit.enemyDelay) with the frames a hit-stop its cast makes at its landing holds the enemy before
  * its damage (KitHit.enemyHeld): a timeDilation trigger on the skill's hits (no delay) that holds the target, with a hit
  * of the skill that isn't a reaction landing at the delayed hit's frames. The log gives its damage that much later
@@ -1384,7 +1395,7 @@ function withHitStopHolds<S extends { readonly skillId: string; readonly hits: r
       .flatMap((t) => allActions(t.do))
       .filter((a): a is Extract<TriggerAction, { kind: "timeDilation" }> => a.kind === "timeDilation" && a.target);
     if (stops.length === 0) return s;
-    const held = Math.max(...stops.map((a) => Math.round(a.scales.reduce((x, v) => x + Math.max(0, 1 - v), 0))));
+    const held = Math.max(...stops.map((a) => heldFrames(a.scales)));
     const at = (h: KitHit) => JSON.stringify(h.frames ?? null);
     const hits = s.hits.map((h) => (h.enemyDelay !== undefined && held > 0 && s.hits.some((k) => k !== h && k.reaction === undefined && k.enemyDelay === undefined && at(k) === at(h)) ? { ...h, enemyHeld: held } : h));
     return { ...s, hits };
@@ -1392,23 +1403,22 @@ function withHitStopHolds<S extends { readonly skillId: string; readonly hits: r
 }
 
 /**
- * Each hit with the frames its own cast's hit-stop holds the operator before it lands (KitHit.ownHeld): a timeDilation
- * trigger on the skill's cast (by its operator, unconditional) that holds the owner from its delay, for the hits the
- * skill lands after it on the path that plays it (not past a jump that skips it). Rossi's sequence 2: her perfect hit,
- * frame 29, 10 frames later by the 0.4 s hit-stop at its frame 27; the late one (0 → 212) without it.
+ * Each hit with the frames its own cast's hit-stops hold the operator before each of its landings (KitHit.ownHeld): the
+ * timeDilation triggers on the skill's cast (by its operator, unconditional: who is controlled isn't known when the log
+ * check places casts) that hold the owner from their delay, for the landings after it on the path that plays it (not
+ * past a jump that skips it, nor of what was launched before it), and of a stop a landing falls in, what it held up to
+ * there (heldFrames). Rossi's sequence 2: her perfect hit, frame 29, by the 0.4 s hit-stop at its frame 27; the late one
+ * (0 → 212) without it.
  */
 function withOwnHitStops<S extends { readonly skillId: string; readonly hits: readonly KitHit[] }>(skills: readonly S[], triggers: readonly KitTrigger[], timings: KitData["skills"]): S[] {
   return skills.map((s) => {
-    const stops = triggers
-      .filter((t) => t.on.event === "cast" && t.on.skills?.includes(s.skillId) && t.by === "self" && t.if === undefined)
-      .flatMap((t) => t.do.flatMap((a) => (a.kind === "timeDilation" && a.operator && a.if === undefined ? [{ at: t.delay ?? 0, held: Math.round(a.scales.reduce((x, v) => x + Math.max(0, 1 - v), 0)) }] : [])));
+    const stops = castHitStops(triggers, s.skillId).filter((x) => x.when === undefined);
     if (stops.length === 0) return s;
     const jumps = timings[s.skillId]?.timing?.jumps ?? [];
-    const heldBy = (f: number) => stops.filter((x) => f > x.at && !jumps.some((j) => x.at > j.at && x.at < j.to && f >= j.to)).reduce((n, x) => n + x.held, 0);
+    const heldBy = (f: number, launch: number) => stops.filter((x) => f > x.at && launch > x.at && !jumps.some((j) => x.at > j.at && x.at < j.to && f >= j.to)).reduce((n, x) => n + heldFrames(x.scales, f - x.at), 0);
     const hits = s.hits.map((h) => {
-      const held = new Set((h.frames ?? []).map(heldBy));
-      const [n] = held;
-      return held.size === 1 && n ? { ...h, ownHeld: n } : h;
+      const held = hitLandingFrames(h).map((f) => heldBy(f, h.launch ?? Infinity));
+      return held.some((n) => n > 0) ? { ...h, ownHeld: held } : h;
     });
     return { ...s, hits };
   });

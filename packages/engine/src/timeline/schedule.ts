@@ -201,12 +201,13 @@ export function castBound(x: Scheduled): number | null {
 
 /**
  * The items on a clock after `start` happen `n` frames later, a launch to come with them (a slow-down or freeze of
- * that clock: clock.ts); pinned ones stay.
+ * that clock: clock.ts); pinned ones stay. `by`: how much later what comes so many frames after `start` happens (a
+ * hit-stop's curve: clock.ts dilateClocks), `n` whatever it is by default.
  */
-export function shiftClock(list: readonly Scheduled[], on: (c: Clock, x: Scheduled) => boolean, start: number, n: number): readonly Scheduled[] {
+export function shiftClock(list: readonly Scheduled[], on: (c: Clock, x: Scheduled) => boolean, start: number, n: number, by: (after: number) => number = () => n): readonly Scheduled[] {
   if (n === 0) return list;
   // Sooner (n < 0: a reset, clock.ts resetSlowdowns) but not to `start` or before.
-  const later = (f: number) => (n > 0 ? f + n : Math.max(start + 1, f + n));
+  const later = (f: number) => (n > 0 ? f + by(f - start) : Math.max(start + 1, f + n));
   let changed = false;
   const out = list.map((x) => {
     // On the world's clock from its launch (ScheduledHeader.worldFromLaunch): a shift from then on is the world's.

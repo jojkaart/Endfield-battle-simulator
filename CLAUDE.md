@@ -1243,7 +1243,31 @@ or hidden holds, a stage's scripted stop) are TimelineScenario.clockHolds
 The owner plays daily and may run simple in-game tests. Keep
 [docs/in-game-tests.md](docs/in-game-tests.md) current (link a test by
 `#test-N`, never its heading's slug: `node scripts/check-links.ts
---fix`) and tell the owner
+--fix`). **No question about the game reaches the owner before a
+sub-agent has tried to answer it from what we have** (the owner,
+2026-12-22): the logs, the game data and texts, the web sources, the
+owner's earlier answers. That a log doesn't record the thing itself is no
+answer: its brief asks what else in the logs would differ under each
+answer (presses, order, damage), and what separates the cases that
+disagree (test 128 stood "ready" on 87 against 47 presses nobody had
+compared). It replays the logs under each option (a reading, or a patch
+over a copy) and compares how the errors are distributed, not only their
+count: signed, over every case, split by what could matter, against the
+undisputed cases' shape; a shift, an edge or two populations points to
+the cause even when no option tried is the right one (the owner, the same
+day). The test's section then carries an "**Investigated:**" line
+(round, what was tried, why it can't decide); a test without one isn't
+brought up, "ready" or not. The tests there are get theirs on demand,
+when a round needs the answer or before one is mentioned, never in bulk.
+The owner's own facts (builds, preferences, how play feels) are asked
+directly. **An oddity in the logs that neither the simulator's rules nor
+the game's data and texts explain goes to the owner for ideas** (the
+owner, the same day), after the same investigation: what the logs show in
+the game's own words, what was ruled out, and an open "what could this
+be?", never a test or a yes/no in disguise. An agent that meets one adds
+it to docs/in-game-tests.md "Oddities to think about with the owner";
+the lead brings a few at a time, and an idea is a hypothesis to replay
+against the logs, not a rule yet. Then tell the owner
 when a new test becomes ready. A round whose agents may add tests: the
 lead's brief gives each its next number ("B: 132"); a clash (`node
 scripts/premerge.ts --preflight` names one: check-links.ts
@@ -1360,7 +1384,13 @@ its target) is a `timeDilation` trigger action naming the buff, or a
 SkillData skill's own dilation, `{kind: "timeDilation", skill, frame}`
 (kits.ts skillDilationOf; an unknown curve only with `scale`; `gamedata
 dilations --targeted` prints each skill dilation's frame) (clock.ts
-dilateClocks; Typhoeus's 5th arrow). A trigger on a hit acts before
+dilateClocks; Typhoeus's 5th arrow). A skill's HitStopActions are
+compiled for every kit (kits.ts hitStopTriggers, ids
+`hitstop:<skill>:<n>`; a new named curve is refused until skillData.ts
+MEASURED_HIT_STOPS or ASSUMED_HIT_STOPS has it): a kit writes one only
+where the compiler can't say its condition, and a kit test that asserts
+SkillData frames reads tests/helpers/rotation.ts withoutHitStops (round
+91). A trigger on a hit acts before
 another hit of the same skill on the same frame lands, unless it uses
 `afterHits` with `delay: 0`; a trigger reading a stack on a frame where
 other hits land uses `afterHits` where the log counts those hits' stacks
@@ -1395,7 +1425,9 @@ logs' 235 presses with an older icon up, 90 are the placement's order
 inside one slow-down and 87 an icon opened inside its cooldown
 (open-problems "Time gates" 9); combo-window-cooldown is the reading
 with the largest team cost measured (round 57: `shut` −2 to −12%
-sustained DPS, shut presses 20 → 67): in-game test 128 decides it. A kit
+sustained DPS, shut presses 20 → 67); the logs decide it for `shut`
+(round 94: scripts/probes/timing/cooldown-triggers-report.ts; the
+default still `trigger` until the examples' lists move with it). A kit
 test whose hand-made rotation presses a combo with an older icon up pins
 `combo-queue: free`, saying why. A rules list presses every combo its
 team can light: under `queue` an unpressed icon blocks every newer one
@@ -1996,6 +2028,8 @@ branch's merge is committed and tested (its premerge passed, the merge's
 related tests passed, pushed), remove its worktree and the `scratch/at/`
 copies inside it (`git worktree remove`; the branch stays), so finished
 worktrees don't fill the disk (the owner, 2026-11-26: 66 of them, 28 GB).
+First check that every rule list and scenario behind a table of its docs
+is committed (examples/variants/): its scratch/ goes with it (round 88).
 
 ## Friction reports
 

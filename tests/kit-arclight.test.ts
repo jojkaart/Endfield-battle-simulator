@@ -2,12 +2,12 @@
 // the mechanics the kit plan (docs/kit-batches/batch-3/chr_0007_ikut.md) says must fire, and the interims' behaviour.
 import { describe, expect, it } from "vitest";
 import { SP, createContext, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
-import { playRotation } from "./helpers/rotation.ts";
+import { playRotation, withoutHitStops } from "./helpers/rotation.ts";
 import { windowOf } from "./helpers/state.ts";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
-const data = loadGameData();
+const data = withoutHitStops(loadGameData());
 const A = "chr_0007_ikut";
 const P = A + "_";
 const N = "chr_0023_antal";

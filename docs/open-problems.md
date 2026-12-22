@@ -134,32 +134,47 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    takeJump `held`; no log moved;
    docs/journal/2026-12-22-03-round-89-rossi-s-ring-and-hit-stops-jumps-under-a-hold-the.md).
 5. **A controlled melee operator's basic attacks run too fast: their own
-   hit-stops aren't held** (round 89, 2026-12-22). Every melee basic
-   attack has a HitStopAction on its attacker (affectType 0 or 2, 0.03 to
-   0.35 s, `efsim gamedata find HitStopAction`), which the engine leaves
-   out, and the logs show it: the next chain step's press less its
-   window's first frame (`zmdlogs unaided --all --kept-from 6b45d293
-   --chain-pairs --json`, `offset`) peaks at −1 to +2 for the ranged
-   (Arcane, Perlica, Typhoeus; no such stop) and for Chen, melee, whose
-   stops the data disables but attack 5's, at +2 to +4 behind 0.05 to 0.08 s (Laevatain's
-   attacks 2 to 4, Si's attack 2), +4 to +6 behind 0.15 s (Si's attack 3,
-   77 of 131 pairs; the Endministrator's attack 3 at +5 to +9 behind
-   0.19 s) and +4 to +12 behind 0.2 to 0.3 s (attack 5 of Si, Laevatain
-   and the Endministrator, whose next press almost never comes sooner: 5
-   of 191 pairs before +4). About 19 frames on Si's 102-frame chain. A
-   simulation presses each at its window, so a melee operator in control
-   gets more attacks, SP and energy than the game gives, and a ranged one
-   doesn't: a bias between teams. Si's stops alone, as cast triggers in
-   her kit at ×0.1 while she's controlled, take 1.7% (full energy) and
-   1.9% (from zero) off the Si, Mimino, Rossi, Akekuri list over 16 seeds.
-   **Fix:** the compiler reads a skill's HitStopActions into its timing
-   (frame, frames held, the main-character check most sit behind) and
-   castSkill holds the operator's clock by them, as kits.ts
-   hitStopAsDilation does for a named one; the named curves
-   (char_normal_attack, char_hard_stop, common) aren't in the data, so the
-   length held comes from these offsets; the placement adds what a hit of
-   the same cast waits (KitHit.ownHeld). It moves every log with a melee
-   operator in control and every example list. No test pins it yet.
+   hit-stops aren't held**: fixed (round 91,
+   docs/journal/2026-12-22-05-round-91-a-melee-operator-s-own-hit-stops-hold-their-clock.md;
+   docs/design/timeline.md "A skill's HitStopActions").
+   **Still possible** (`node scripts/probes/hitstop/chain-offsets.ts
+   --steps`, `held-share.ts`; none moves a chain by more than a few
+   frames):
+   - The stops whose condition the compiler can't say (listed there), and
+     the curves no log shows (skillData.ts ASSUMED_HIT_STOPS, read at
+     ×0.95 held): Alesh's combo (54 of its 130 frames) and Estella's combo
+     and finisher rest on them, and no log has Estella's chain in control.
+     `common` has 7 gaps, all of Kay's ultimate.
+   - One stop of `char_normal_attack` reads shorter than its length: the
+     0.65 s of Laevatain's empowered battle skill in Twilight (frame 98)
+     holds 20 frames here; her combos start 13 to 18 frames after its hit
+     (15 of 18), which about 16 would fit. So the check flags 15 logged
+     combos as INSIDE, 3 to 5 frames early. The stops under 8 frames hold
+     their whole length.
+   - Whether an operator can act in the freeze: battle skills and combos
+     wait for its end in the logs (4 of 87 and 0 of 68 start inside, but for
+     the stop above), as the engine has it. Ultimates and dodges are
+     **assumed** free: 2 of 12 ultimates start 4 frames into a stop of 6,
+     and 2 of Typhoeus's follow her 5th arrow by 2 and 17 frames (its stop:
+     10); a log records no dodge.
+   - Rossi's attack 5 → 1. The engine lets the next chain start from the
+     exclusive frame, 30, and her stop holds 7: 12 of the 34 logged
+     restarts come at 37 to 41, **12 at 25 to 29.5, before even the
+     unheld 30, unexplained**, 7 between, 3 late. The 12 are in five fights
+     (4e5e, 8f32, d572, 207f, 9a80), three of d572's right beside ones that
+     wait; nothing of hers or a teammate's lies between, the chain before
+     and after is like the others', and neither the crit nor a status sets
+     them apart. Arcane's attack 5 → 1 has such a group too (exclusive 41,
+     19 of 58 at 32 to 37).
+   - Rossi's combo sequence 1 holds 7 frames; 11 gaps say 4.4 ± 0.6.
+   - Zhuang Fangyi's attack 3 → 4, pressed before its window.
+   - Camille's second combo as a teammate's, whose hits at frames 20 and 33
+     come 6.4 frames apart instead of 13 (6 gaps): 4e5e's battle skill at
+     63.01 s then reads 8 frames before the combo lets it start.
+   - Code: kits.ts `skillDilationOf` walks the raw file for a stop the
+     compiled skill's hitStops has; clock.ts `dilateClocks` holds the
+     operator's running cast, not the one that made the stop (they differ
+     only in a replay's kept tail).
 
 ## Mimino (game 1.7.2): her first logs (batch 6, 2026-12-18)
 
@@ -722,7 +737,7 @@ the simulation had the same event later in 112 and none within 10 s in
    20 of 33, Arcane 17 of 95; few seconds, "a basic held by a basic's
    lock" 61 roots, 12 s), spread like a player's timing: a dash
    cancelling the recovery, as test 133 asks of a step; the attacker's
-   own hit-stop (HitStopAction on the attacker: "Known model errors" 5);
+   own hit-stop, ruled out (round 91 holds it; the three are ranged);
    the 1-frame grain of the placement against a window's
    first frame.
    **Round 74 (agent C), Typhoeus's holds** (`zmdlogs unaided <her 22
@@ -1876,6 +1891,22 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    window went first 19 of 19 against an infliction's of the same frame (the round-65 unaided section's point 3;
    in-game test 134). The unaided run's queue drops of this kind are judged by
    the older icon's press going first (the round-65 unaided section's point 3, above; scripts/probes/timing/tie-order.ts).
+   **Round 94 (docs/journal/2026-12-22-08-round-94-the-logs-drop-a-combo-trigger-that-comes-during-the.md): the 87 and the 47 are told apart by the time before the cooldown's end, and `shut`
+   explains both** (docs/design/assumptions.md combo-window-cooldown: the options' table, the likelihoods; `node
+   scripts/probes/timing/cooldown-triggers-report.ts <rows>`, `--cases`). Now 78 presses pass an icon only `trigger` has, up a
+   trigger a median 2.3 s before the cooldown's end (quartiles 1.3, 4.0 s), none of these icons ever pressed; `shut` adds 50 shut
+   presses, 30 of them from a trigger in the last 0.5 s. **Ruled out:** `trigger` and `ready` (log-likelihood −248 and −473
+   against `shut` on the logs not fitted on), a trigger kept in the last 1 s or more (−12 to −125), one kept while its
+   condition is still true (−60), a place in the queue from the trigger (110 passed), a field in the game data. **Still
+   possible:** a grace of up to half a second (−2 to 0: no difference). **Open, ours: some cooldowns end late in the
+   engine.** After a trigger 0.5–2 s before our cooldown's end, 35 presses (Typhoeus left out) come a median 0.72 s after the
+   trigger as after any ordinary one, 19 of them before our end (3f78 Arcane 0.83 s, 4360 Avywenna and 4d60 Arcane 1.03 s,
+   c4f3 Estella 0.63 s, 1a77 Laevatain 0.20 s before): the previous press placed late (outside Tower 25 38% of the cases with a
+   stop just before the previous press were pressed, 22% of those without), Tower 25's rate, or a cut we lack. Typhoeus's
+   presses without a new Sign after her cooldown (item 5) fit no reading of it: "Oddities to think about with the owner" 4,
+   docs/in-game-tests.md; under `shut` her kit can keep `trigger` alone
+   (tried: docs/tried/2026-12-22-typhoeus-kept-under-shut.diff). Under `shut` more older icons are windows a press ran in (25 → 39
+   development): whether such an icon shows at all (combo-window-press) is the next question of this kind.
 10. **A combo window under its operator's own ultimate** (round 71; the owner, 2026-12-19: Rossi's combo icon stays,
    greyed out, while she performs her ultimate; engine assumption `combo-window-ultimate`, docs/design/assumptions.md).
    **Ruled out:** a combo pressed inside the ultimate's cantCastSkill channel (153 of the 160 combos inside an
@@ -1885,7 +1916,8 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    ultimateBuffs). **Still possible:** the window's timer paused under the grey (`held`): two presses right after a
    channel fit it (d572 128.00 s Rossi, 8555 53.70 s Camille), four non-presses don't, and it makes 18 more
    development presses pass an older icon (Liino's 18 s channel mostly) and the unaided simulation −0.9 points.
-   In-game: [test 140](in-game-tests.md#test-140).
+   In-game: [test 140](in-game-tests.md#test-140). Round 94: the case arises in 1 of 573 logged ultimates (d572 57.00 s, not
+   pressed: `runs`), so nothing hangs on it.
 
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).
@@ -7466,7 +7498,7 @@ keeps a listed buff to its listing's end.
 - The other direction: runs that end before the replay's expiry (about 7%: a refresh or a cut the replay doesn't make,
   or a kit's duration).
 - Liino's beats running fast (4d60 1.36 s for 1.5) are the other direction: not a hold.
-- Rossi's combo Crit DMG window both longer and shorter than the replay's (round 30: its own combo's slow-down doesn't hold it as it is created, own-slowdown `created`; "The 1.7 log refresh" above); Gilberta's 5 s Susceptibility listed
+- Rossi's combo Crit DMG window both longer and shorter than the replay's (round 30: its own combo's slow-down doesn't hold it as it is created, own-slowdown `created`; "The 1.7 log refresh" above); **round 91: longer.** Round 89 places her sequence 2 0.33 s sooner (its hit-stop), and round 30's bounds were read against the later start. Now the logs' end (`zmdlogs clock --kit-buff chr_0028_wulfa:combo_crit --all --by-damage`) is later than the replay's in 16 of 23 windows, by 0.2 to 0.7 s, and under own-slowdown `holds` (13 frames more) in 4 (one sooner): 489c's 6 mismatches → 3, 747 → 752 plain, which is what round 89 lost there. Not changed: over every log `holds` reads the listed buffs worse (hold-out mismatch 10.4 → 11.2%, development mean |damage error| 1.3 → 1.4%). **Still possible:** the slow-down holds what sequence 2 creates and not a plain combo's buffs; her combo's two dilations (0.4 and 0.633 s) apart; the round-30 evidence of the other holders read again; Gilberta's 5 s Susceptibility listed
   8.6–12.5 s (beyond 40%: a refresh?); her Vulnerable stacks outliving 20 s by 0.4–1.6 s on the tower bosses: within
   what dodges hold (4360 fixed 2026-11-23: an instance buff's run as a clock; 9847 open, "Gilberta's Susceptibility").
 

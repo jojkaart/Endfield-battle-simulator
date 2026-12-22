@@ -18,10 +18,18 @@ only where it hides such a mechanism.
 
 ## Next steps
 
-- **A melee operator's own hit-stops** (round 89, open-problems "Known model errors" 5): the engine lets a
-  controlled melee operator attack 10–20% faster than the logs do (Si's chain about 19 of 102 frames), a ranged
-  one not: about −1.8% on the Si team by a first try, a bias between teams; a round of its own (every log and
-  example list moves).
+- **Port round 91's hit-stops to the lean core** (docs/design/lean-core.md "Stage 2's map"): until then it refuses
+  every example team, and its tests play the kits without them.
+- **Teams compared before round 91** (a controlled melee operator's own hit-stops now hold their clock, 2026-12-22):
+  a melee-led team was 8 to 18% too high against a ranged one. Ink Melt's and Estella's lists searched again found
+  nothing better; the variants' and the Si team's were searched before it.
+- **`own-slowdown`** (open-problems "Rossi's combo Crit DMG window"): once her combo is placed 10 frames sooner, her
+  crit buff's logged ends fit `holds`, not the default; the listed buffs of the hold-outs say the default.
+- **Anticipation in the player model** (the owner, 2026-12-22; after round 93's delay per press): experienced
+  players press at once because they expect the cue, not because they react faster. A cue the player's own press
+  sets off, or a cooldown they know is ending, is expected; one a teammate's autos or the enemy sets off is a
+  surprise and takes its class's delay. How much is expected is the profile's (casual little, experienced
+  much), calibrated from the logs' delays split by what set the cue off (`zmdlogs gates --earliest`, by log).
 - **Time gates** (rounds 43, 45, 47, 49, 50): the chain windows match the logs; Si's
   Final Stroke runs beside her action, startCdFrame starts cooldowns; a
   combo trigger during the cooldown opens the window from the trigger (test 60
@@ -39,8 +47,13 @@ only where it hides such a mechanism.
   by team order or the scenario's comboPriority; the Kay team −4–8%). Round 57: the rules lists
   re-tuned under `queue` (Liino's combo pressed, Ink Melt's sequence guarded; each team above its `free`
   numbers, no combo priority beats team order; docs/teams/); of the replay's presses with an older icon
-  up (open-problems "Time gates" 9), 87 follow a trigger inside the older combo's cooldown (`shut`'s case,
-  teams −2–12%), 47 others need `trigger`; next: test 128 (a trigger in the cooldown's last seconds).
+  up (open-problems "Time gates" 9), 87 follow a trigger inside the older combo's cooldown, 47 others seemed to
+  need it. Round 94: the logs decide for `shut` (such a trigger is lost; the 47 are cooldowns that end late in
+  the engine); decided 2026-12-22: `shut` becomes the default for every operator, Typhoeus too (the owner's
+  test 127), in one round after 93 and 95 that also gives `tight` its buttons' delay, so the lists are
+  searched again once (teams −7–15% as tuned now). Round 95, first: why those cooldowns end late, since
+  under `shut` a late end loses real triggers. The Ink Melt and Estella lists round 91's search found
+  (unconfirmed) are starts for it, beside the examples' own.
   Round 67: no kit trigger is missing behind the unaided simulation's shut combos (round 65's 193 a
   miscount); its pre-fight press, enemy-attack windows and queue order fixed (a fight −35.0 → −23.1%);
   what's left is the simulation's own chains (Melting Flame, Kay's Naives, held openers).
@@ -205,12 +218,17 @@ only where it hides such a mechanism.
   round 82: every rules run meets the enemy's typical attacks and charges
   (taken; Ember's and Purrchena's combos light), next whether a perfect
   dodge lights them too (test 53) and an attack's cost to a player who
-  takes it.
+  takes it: a heavy hit on the controlled operator (a failed dodge) is "at
+  worst several seconds of being unable to perform skills" (the owner,
+  2026-12-22). How long is the enemy's data (its attacks' control on a hit
+  operator), how often the player profile's; the logs' gaps where nobody
+  casts and the controlled chain breaks off are the check. A team with
+  Typhoeus or a shield gains from it.
 - **The owner's Si team** (rounds 80, 82, 86, 88; docs/teams/si-mimino-rossi-akekuri.md):
   its list gained 13% (4% casual) in round 88; for Mimino's slot, one search for
   all, Gilberta is first (+14.6% precise, +14.2% casual), then Perlica and
-  Pogranichnik (+12/+9%, +11/+9%), Arcane level with Mimino when precise; next the
-  owner's own gear for Gilberta and `efsim gear-loop` on that team, the
+  Pogranichnik (+12/+9%, +11/+9%), Arcane level with Mimino when precise; the owner's own
+  Gilberta plays the same (+14.3 / +14.8%); next `efsim gear-loop` on that team, the
   controlled operator, a replay once the controlled melee attacks slow down.
 - **The simulated player notices things, not rules** (round 93, rules.md
   "Noticing"): a reworded list is worth the same, a button costs a look.

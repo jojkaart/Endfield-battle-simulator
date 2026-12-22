@@ -119,12 +119,12 @@ export class Triggers {
         const jump = this.skills.jumpAt(skill, at);
         return jump < 0 ? null : { judgeJump: { skill, jump } };
       }
-      case "timeDilation": {
-        // What else it has says where its scales are from.
-        const { scales, operator, target } = action;
-        team.gaps.lackIf(target, reader.where, "a hit-stop on the target");
-        return operator ? { hitStop: Math.round(scales.reduce((held, scale) => held + Math.max(0, 1 - scale), 0)) } : null;
-      }
+      case "timeDilation":
+        // Waits for the port of round 91's rules (docs/design/lean-core.md, "Stage 2's map"): the core's hit_stop holds
+        // whole frames, lets its operator press inside and leaves the buffs that end with the cast.
+        team.gaps.lackIf(action.operator, reader.where, "an operator's own hit-stop");
+        team.gaps.lackIf(action.target, reader.where, "a hit-stop on the target");
+        return null;
       case "heal":
         // Only triggers on heals ask for one, which are refused (listeners.ts).
         return null;

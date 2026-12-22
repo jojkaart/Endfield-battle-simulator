@@ -11,8 +11,10 @@ import { describe, expect, it } from "vitest";
 import { FPS, LOOP_MAX_FRAMES, apply, createContext, energyLostIn, init, leadUltimates, searchLoop, simulate, ultimatesUnready } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { loopCommand, readScenario } from "../../packages/cli/src/simulate.ts";
+import { withoutHitStops } from "../helpers/rotation.ts";
 
-const data = loadGameData();
+// Without her hit-stops (round 91): with them Laevatain alone settles into no exact loop within 12 rounds either.
+const data = withoutHitStops(loadGameData());
 // Under the data's Stagger length and the buff rule before 2026-11-18 (engine assumptions stagger-recovery=none,
 // buff-in-stop=runs): with the 2 s Stagger recovery (test 110) or Twilight held by her own stop (tests 18, 21),
 // Laevatain alone settles into no exact loop within 12 rounds at beam 6; these tests are about the loop machinery.
