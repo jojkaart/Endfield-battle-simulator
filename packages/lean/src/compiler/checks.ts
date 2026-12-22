@@ -74,7 +74,7 @@ function checkScenario(scenario: TimelineScenario, gaps: Gaps): void {
   const where = "the scenario";
   const { team: _team, target, durationFrames: _duration, rotation: _rotation, options, controlled: _controlled, comboPriority: _priority, startEnergy: _energy, enemyActions, ...rest } = scenario;
   gaps.rest(rest, "scenario", where);
-  // The enemy's own attacks set off only triggers on them, which are refused (listeners.ts).
+  // Its own attacks come as the logs show them (enemy.ts).
   for (const action of enemyActions ?? []) gaps.lackIf(!action.typical, where, `an enemy action ${action.kind} at a time of its own`);
   const { enemy: _enemy, level: _level, controlImmune: _immune, ...ofTarget } = target;
   gaps.rest(ofTarget, "target", where);

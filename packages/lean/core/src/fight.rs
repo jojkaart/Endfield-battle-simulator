@@ -1,6 +1,7 @@
 //! A fight's state: each subsystem's own, which only its file changes. A copy of it is a branch of the fight.
 
 use crate::acting::Acts;
+use crate::attacks::EnemyAttacks;
 use crate::buffs::Buffs;
 use crate::events::Events;
 use crate::limits::Limits;
@@ -33,6 +34,7 @@ pub struct Fight {
     pub cooldowns: Cooldowns,
     pub windows: Windows,
     pub stops: Stops,
+    pub enemy_attacks: EnemyAttacks,
     pub limits: Limits,
     pub crits: Random,
     /// For what a kit's trigger leaves to chance: the crits stay the same whatever a kit draws.
@@ -60,6 +62,7 @@ impl Fight {
             cooldowns: Cooldowns::new(model),
             windows: Windows::new(model),
             stops: Stops::new(),
+            enemy_attacks: EnemyAttacks::new(model, seed),
             limits: Limits::new(),
             crits: Random::new(seed, CRITS),
             chances: Random::new(seed, CHANCES),

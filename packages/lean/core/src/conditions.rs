@@ -2,11 +2,14 @@
 
 use crate::events::{Event, Happened};
 use crate::fight::Fight;
+use crate::ids::OperatorId;
 use crate::model::{Condition, Value};
 
 /// What a condition or a value reads of the event it is judged for.
 #[derive(Clone, Copy)]
 pub struct Moment {
+    /// Who caused it; None: it is judged for no event.
+    pub operator: Option<OperatorId>,
     pub count: i32,
     /// The infliction stacks the hit used up.
     pub consumed: i32,
@@ -16,12 +19,12 @@ pub struct Moment {
 
 impl Moment {
     pub fn with_count(count: i32) -> Moment {
-        Moment { count, consumed: 0, recorded: 0.0 }
+        Moment { operator: None, count, consumed: 0, recorded: 0.0 }
     }
 
     pub fn of(event: &Event) -> Moment {
         let recorded = if let Happened::BuffEnded { recorded, .. } = event.what { recorded } else { 0.0 };
-        Moment { count: event.count, consumed: 0, recorded }
+        Moment { operator: Some(event.operator), count: event.count, consumed: 0, recorded }
     }
 }
 
@@ -38,6 +41,7 @@ fn holds(fight: &Fight, condition: &Condition, moment: Moment) -> bool {
         Condition::AnyBuff(buffs) => buffs.iter().any(|&buff| fight.buffs.has(buff, now)),
         Condition::Buff(buff) => fight.buffs.has(*buff, now),
         Condition::Consumed(stacks) => moment.consumed >= *stacks,
+        Condition::EventOperator(by) => moment.operator.is_some_and(|x| holds(fight, &by[x.0], moment)),
         Condition::Infliction { element, at_least } => {
             let infliction = fight.statuses.infliction(now);
             infliction.is_some_and(|x| x.element == *element && x.stacks >= *at_least)

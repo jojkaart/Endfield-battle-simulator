@@ -1,7 +1,7 @@
 //! What happens in a fight that triggers can hear: one queue of events, and who hears each.
 
 use crate::ids::{BuffId, CastId, ControlId, HitId, OperatorId, SkillId, SpSourceId, StackId, TriggerId};
-use crate::kinds::{Element, Reaction, SkillKind};
+use crate::kinds::{Attack, Element, Reaction, SkillKind};
 use crate::model::Model;
 use crate::time::Frame;
 use serde::Serialize;
@@ -9,7 +9,7 @@ use std::ops::Range;
 
 #[derive(Clone, Copy, Serialize)]
 pub struct Event {
-    /// Who caused it; the owner of a buff.
+    /// Who caused it; the owner of a buff; whom the enemy attacks.
     pub operator: OperatorId,
     /// What a kit's "count" reads: a cast's from its combo window, a status's stacks or level, else 1.
     pub count: i32,
@@ -25,7 +25,9 @@ pub enum Happened {
     BurstApplied(Element),
     Cast { skill: SkillId, cast: CastId },
     Control { control: ControlId, freezes: Option<Frame> },
+    EnemyAttack(Attack),
     FightStart,
+    Heal { healed: OperatorId, kind: SkillKind },
     Hit { hit: HitId, crit: bool },
     Inflicted(Element),
     InflictionConsumed(Element),
@@ -37,6 +39,13 @@ pub enum Happened {
     StaggerNode,
     Staggered,
     Vulnerable { before: i32 },
+}
+
+impl Event {
+    /// Whom it is about, where a trigger does something for each: of a heal who was healed.
+    pub fn subject(&self) -> OperatorId {
+        if let Happened::Heal { healed, .. } = self.what { healed } else { self.operator }
+    }
 }
 
 impl Happened {
@@ -108,7 +117,11 @@ pub fn listeners<'a>(model: &'a Model, event: &Event) -> &'a [TriggerId] {
         Happened::BurstApplied(element) => &heard.burst_applied.of(element)[by],
         Happened::Cast { skill, .. } => &heard.cast[skill.0],
         Happened::Control { control, .. } => &heard.control[control.0][by],
+        Happened::EnemyAttack(Attack::Arts(element)) => &heard.attacked_with_arts.of(element)[by],
+        Happened::EnemyAttack(Attack::Charge) => &heard.enemy_charge,
+        Happened::EnemyAttack(Attack::Physical) => &heard.attacked_physically[by],
         Happened::FightStart => &heard.fight_start,
+        Happened::Heal { healed, kind } => &heard.heal.of(kind)[by][healed.0],
         Happened::Hit { hit, crit } => &heard.hit[hit.0][usize::from(crit)],
         Happened::Inflicted(element) => &heard.inflicted.of(element).of(event.count)[by],
         Happened::InflictionConsumed(element) => &heard.consumed.of(element)[by],

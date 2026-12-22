@@ -7,7 +7,7 @@ use crate::damage::{NO_CAST, zones};
 use crate::events::Happened;
 use crate::fight::Fight;
 use crate::ids::{BuffId, CastId, OperatorId};
-use crate::model::{CooldownChange, Model, SpGain, StackGain, Value};
+use crate::model::{CooldownChange, Heal, Healed, Model, SpGain, StackGain, Value};
 use crate::statistics::EnergyFrom;
 use crate::time::{Frame, NEVER, rounded};
 use crate::zones::Zone;
@@ -115,5 +115,15 @@ pub fn change_cooldowns(fight: &mut Fight, change: &CooldownChange, moment: Mome
         } else {
             fight.cooldowns.add(*skill, fight.now, frames);
         }
+    }
+}
+
+/// `of_event`: who caused the event it answers.
+pub fn heal(model: &Model, fight: &mut Fight, heal: &Heal, by: OperatorId, of_event: OperatorId) {
+    let mut add = |healed| fight.events.add(by, 1, Happened::Heal { healed, kind: heal.kind });
+    match &heal.whom {
+        Healed::Controlled => add(model.controlled),
+        Healed::EventOperator => add(of_event),
+        Healed::Operators(operators) => operators.iter().copied().for_each(add),
     }
 }

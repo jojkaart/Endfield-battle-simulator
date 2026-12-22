@@ -1,6 +1,6 @@
 //! A hit: its damage, what it applies to the enemy and what it gives.
 
-use super::StackGain;
+use super::effects::{Heal, StackGain};
 use super::expressions::{Condition, Value};
 use crate::ids::{BuffId, ClassId, ControlId, OperatorId, SpSourceId};
 use crate::kinds::{Element, SkillKind};
@@ -38,6 +38,7 @@ pub struct Hit {
     pub sp_before_damage: bool,
     pub energy: Option<Value>,
     pub stagger: Option<Value>,
+    pub heals: Option<Heal>,
 }
 
 /// When a hit leaves its cast, which neither stops nor slows it from then on.

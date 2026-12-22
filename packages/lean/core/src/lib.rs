@@ -17,6 +17,8 @@ mod schedule;
 mod buffs;
 mod limits;
 mod random;
+
+mod attacks;
 mod resources;
 mod stagger;
 mod statistics;
@@ -33,12 +35,13 @@ mod holds;
 mod afflict;
 mod giving;
 
+mod casts;
+
 mod status_damage;
 
 mod landing;
 mod triggers;
 
-mod casts;
 mod teammates;
 
 mod play;

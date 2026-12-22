@@ -13,7 +13,7 @@ pub use hits::*;
 pub use skills::*;
 
 use crate::ids::{BuffId, ClassId, CurveId, OperatorId, SkillId};
-use crate::kinds::{ByElement, ByLevel, ByReaction};
+use crate::kinds::{Attack, ByElement, ByLevel, ByReaction};
 use crate::listeners::Listeners;
 use crate::time::Frame;
 use crate::zones::{Zone, Zones};
@@ -31,7 +31,7 @@ pub struct Model {
     pub buffs: Vec<Buff>,
     pub triggers: Vec<Trigger>,
     pub classes: Vec<DamageClass>,
-    /// The scales of slow-downs, frame by frame: 1 is full speed.
+    /// The scales of slow-downs, frame by frame: 1 is full speed. A hit-stop says itself how long it holds.
     pub curves: Vec<Vec<f64>>,
     pub windows: Vec<Window>,
     pub listeners: Listeners,
@@ -153,6 +153,35 @@ pub struct EnemyRules {
     /// Frames a reaction lasts.
     pub reaction_frames: ByReaction<ByLevel<Frame>>,
     pub combustion_every: Frame,
+    /// When it attacks by itself, and when it charges.
+    pub rhythms: Vec<Rhythm>,
+}
+
+/// One of its skills at random, some time after the last.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Rhythm {
+    /// The random numbers it takes.
+    pub stream: u32,
+    pub first: Gap,
+    pub gap: Gap,
+    pub skills: Vec<Vec<Blow>>,
+}
+
+/// A number of frames whose logarithm is normally distributed.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Gap {
+    pub middle: f64,
+    pub spread: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Blow {
+    /// Its frame of the enemy's skill.
+    pub at: Frame,
+    pub attack: Attack,
 }
 
 /// The most Links that count for one cast.

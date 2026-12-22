@@ -2,7 +2,7 @@
 
 use super::SpGain;
 use super::expressions::{Condition, Value};
-use crate::ids::{BuffId, ClassId, CurveId, GroupId, HitId, OperatorId, SkillId, StackId, WindowId};
+use crate::ids::{BuffId, ClassId, GroupId, HitId, OperatorId, SkillId, StackId, WindowId};
 use crate::kinds::{BySkillKind, SkillKind};
 use crate::time::Frame;
 use serde::Deserialize;
@@ -150,11 +150,18 @@ pub struct Action {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Deed {
+    /// Hits of its owner still to come.
+    CancelHits(Vec<HitId>),
+    /// A skill of its owner that no press casts now, which replaces the running one.
+    Cast(SkillId),
     ChangeCooldowns(CooldownChange),
     /// All of its operator's ultimate energy goes.
     ClearEnergy,
+    Choose(Vec<Choice>),
     /// All its layers.
     EndBuff(BuffId),
+    /// The running one of its owner.
+    EndSkill,
     ExtendBuff {
         buff: BuffId,
         frames: Value,
@@ -169,8 +176,9 @@ pub enum Deed {
     /// By the kind of the owner's skill that set it off (none: something else did), which the triggers on SP tell
     /// apart.
     GiveSp(BySkillKind<SpGain>),
+    Heal(Heal),
     /// Slows its operator's own clock.
-    HitStop(CurveId),
+    HitStop(HitStop),
     /// Hits of its own; `now`: those of frame 0 land inside the event.
     Hits {
         hits: Vec<TriggeredHit>,
@@ -181,7 +189,51 @@ pub enum Deed {
         skill: SkillId,
         jump: usize,
     },
+    Jump(JumpNow),
     OpenCombo(ComboOpening),
+}
+
+/// While the skill plays between two of its frames it goes on at another at once.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct JumpNow {
+    pub skill: SkillId,
+    pub from: Frame,
+    pub until: Frame,
+    pub to: Frame,
+}
+
+/// What a trigger may do, as often as its weight among the others' says.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Choice {
+    pub weight: Value,
+    pub actions: Vec<Action>,
+}
+
+/// A heal: whom it reaches and which kind of skill it is of is all a kit asks.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Heal {
+    pub whom: Healed,
+    pub kind: SkillKind,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Healed {
+    Controlled,
+    /// Who caused the trigger's event.
+    EventOperator,
+    Operators(Vec<OperatorId>),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct HitStop {
+    pub length: Frame,
+    /// How long it holds a clock until that has played so many of its own frames, by their number; the last is all of it.
+    pub held: Vec<Frame>,
 }
 
 #[derive(Deserialize)]

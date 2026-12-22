@@ -1,5 +1,5 @@
 // Buffs: how long, whom, how many, and what they add to each hit's zones.
-import { FPS, Attr, allActions, attrFeedsZone, attrModifier, test, triggerSkillId, type KitBuff, type KitHit, type SkillType, type ValueExpr } from "@efsim/engine";
+import { FPS, Attr, allActions, attrFeedsZone, attrModifier, triggerSkillId, type KitBuff, type KitHit, type SkillType, type ValueExpr } from "@efsim/engine";
 import { ALL_HITS, isZone, zoneOf, type Classes, type Modifier } from "./classes.ts";
 import { NUMBERS_OF_A_HIT, isFixed, numbersOf, type EventNumber, type Expressions, type Reader, type Value } from "./expressions.ts";
 import type { Gaps } from "./gaps.ts";
@@ -62,7 +62,7 @@ export class Buffs {
     const { operator, part } = owned;
     const where = `${this.team.id(operator)} buff ${part.id}`;
     const readers = this.givers(owned, where);
-    const { id, target, duration, maxStacks, instances, sharedTimer, link, recipients, consumedBy, consumedScope, every, tickOnApply, ...more } = part;
+    const { id, target, duration, maxStacks, instances, sharedTimer, link, recipients: _recipients, consumedBy, consumedScope, every, tickOnApply, ...more } = part;
     const { blocksEnergy, runsThroughFreeze, endsWithCast, records, stackGroup, priority, categories: _, modifiers, ...rest } = more;
     this.gaps.rest(rest, "buff", where);
     this.gaps.lackIf(maxStacks !== undefined && instances !== undefined, where, "layers and instances");
@@ -75,7 +75,7 @@ export class Buffs {
     this.gaps.lackIf(interval !== undefined && !tickOnApply, where, "a first tick that waits");
     const { rate, ...ofRecording } = records ?? {};
     this.gaps.rest(ofRecording, "records", where);
-    const reaches = this.reaches(operator, target, recipients, where);
+    const reaches = this.team.builds.map((_, holder) => target === "enemy" || this.expressions.reaches(owned, holder));
     const { value, read } = this.modifiers(modifiers, reaches, readers, where);
     const core = {
       owner: operator,
@@ -108,16 +108,6 @@ export class Buffs {
     return [...all][0];
   }
 
-  private reaches(owner: number, target: KitBuff["target"], recipients: KitBuff["recipients"], where: string): boolean[] {
-    return this.team.builds.map((_, operator) => {
-      if (target === "self") return operator === owner;
-      if (target === "enemy" || recipients === undefined) return true;
-      const reader = { operator, skillId: "", where, readsFight: false, event: [] };
-      const known = test(recipients, { ...this.expressions.context(reader), owner: this.team.id(owner) });
-      this.gaps.lackIf(known === undefined, where, "recipients the fight changes");
-      return known === true;
-    });
-  }
 
   private group(name: string): number {
     return [...new Set(this.team.buffs.flatMap(({ part }) => part.stackGroup ?? []))].indexOf(name);
