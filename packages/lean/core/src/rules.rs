@@ -71,22 +71,27 @@ pub struct PlayerRules {
 pub enum Cue {
     All(Vec<Cue>),
     Any(Vec<Cue>),
-    Not(Box<Cue>),
-    /// A condition as kits have them.
-    Fight(Condition),
-    Sp {
-        at_least: Option<f64>,
-        below: Option<f64>,
-    },
-    Staggered,
     ComboLit(OperatorId),
     ComboNext(OperatorId),
-    UltimateReady(OperatorId),
+    /// At least this share of the ultimate's gauge is full.
+    Energy {
+        operator: OperatorId,
+        share: f64,
+    },
+    /// A condition as kits have them.
+    Fight(Condition),
+    Not(Box<Cue>),
     /// So many frames since a press, or it was never pressed.
     Since {
         press: usize,
         frames: Frame,
     },
+    /// At least this much.
+    Sp(f64),
+    /// The Stagger bar is full by at least so many percent.
+    StaggerBar(f64),
+    Staggered,
+    UltimateReady(OperatorId),
 }
 
 /// `last`: the frame of each press so far.
@@ -94,16 +99,17 @@ pub fn seen(model: &Model, fight: &Fight, cue: &Cue, last: &[Option<Frame>]) -> 
     match cue {
         Cue::All(parts) => parts.iter().all(|part| seen(model, fight, part, last)),
         Cue::Any(parts) => parts.iter().any(|part| seen(model, fight, part, last)),
-        Cue::Not(part) => !seen(model, fight, part, last),
-        Cue::Fight(condition) => met(fight, Some(condition), Moment::with_count(1)),
-        Cue::Sp { at_least, below } => {
-            let enough = |sp: f64| fight.sp.enough(&model.sp, fight.now, sp);
-            at_least.is_none_or(enough) && below.is_none_or(|sp| !enough(sp))
-        }
-        Cue::Staggered => fight.stagger.staggered(fight.now),
         Cue::ComboLit(operator) => combo_lit(model, fight, *operator),
         Cue::ComboNext(operator) => combo_next(model, fight, *operator),
-        Cue::UltimateReady(operator) => ultimate_ready(model, fight, *operator),
+        Cue::Energy { operator, share } => {
+            fight.energy.enough(*operator, share * model.operators[operator.0].energy_max)
+        }
+        Cue::Fight(condition) => met(fight, Some(condition), Moment::with_count(1)),
+        Cue::Not(part) => !seen(model, fight, part, last),
         Cue::Since { press, frames } => last[*press].is_none_or(|frame| fight.now - frame >= *frames),
+        Cue::Sp(amount) => fight.sp.enough(&model.sp, fight.now, *amount),
+        Cue::StaggerBar(percent) => fight.stagger.filled(&model.enemy) >= *percent,
+        Cue::Staggered => fight.stagger.staggered(fight.now),
+        Cue::UltimateReady(operator) => ultimate_ready(model, fight, *operator),
     }
 }

@@ -15,8 +15,7 @@ pub struct Hit {
     pub class: ClassId,
     /// Its landings, by the frame of the skill.
     pub frames: Vec<Frame>,
-    /// The frame it leaves the cast, whose end doesn't stop it from then on; None: it never does.
-    pub leaves: Option<Frame>,
+    pub leaves: Leaves,
     pub damage: HitDamage,
     /// More damage under a condition, read before anything the hit does.
     pub extra: Option<Extra>,
@@ -35,6 +34,16 @@ pub struct Hit {
     pub sp_before_damage: bool,
     pub energy: Option<Value>,
     pub stagger: Option<Value>,
+}
+
+/// When a hit leaves its cast, which neither stops nor slows it from then on.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Leaves {
+    AsItLands,
+    At(Frame),
+    /// The end of the cast doesn't stop it, and nothing says from when: it is taken to leave after any hit-stop.
+    Unknown,
 }
 
 #[derive(Deserialize)]
@@ -63,22 +72,22 @@ pub struct Application {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Applied {
-    Infliction {
-        element: Element,
-        stacks: i32,
-    },
     /// Uses up an infliction of one of these.
     Consume(Vec<Element>),
-    Vulnerable(i32),
-    /// Forced: it lifts even an enemy without Vulnerable.
-    Lift {
-        forced: bool,
-    },
     Control {
         control: ControlId,
         /// How long it stops the enemy's clock, for a control that does.
         freezes: Option<Frame>,
     },
+    Infliction {
+        element: Element,
+        stacks: i32,
+    },
+    /// Forced: it lifts even an enemy without Vulnerable.
+    Lift {
+        forced: bool,
+    },
+    Vulnerable(i32),
 }
 
 #[derive(Deserialize)]

@@ -18,8 +18,24 @@ export class Unsupported extends Error {
 
 /** Fields any part of a kit may have that no simulation reads: notes, what the log check and the HUD need. */
 const DESCRIBING: ReadonlySet<string> = new Set([
-  "note", "label", "events", "loggedAs", "visible", "ticksLoggedAs", "ticksShownByHits", "cooldownFrom", "loggedCastEvent",
-  "latestFrame", "ownHeld", "travels", "reading", "gameBuff", "endFollowsTick", "childOf", "targetCheck", "dataOverride",
+  "childOf",
+  "cooldownFrom",
+  "dataOverride",
+  "endFollowsTick",
+  "events",
+  "gameBuff",
+  "label",
+  "latestFrame",
+  "loggedAs",
+  "loggedCastEvent",
+  "note",
+  "ownHeld",
+  "reading",
+  "targetCheck",
+  "ticksLoggedAs",
+  "ticksShownByHits",
+  "travels",
+  "visible",
 ]);
 
 export class Gaps {

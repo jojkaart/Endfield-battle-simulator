@@ -1,6 +1,6 @@
 // What only a press asks about: what a skill waits for, the frames on which another cuts it short, and which skills an
 // operator's buttons can show.
-import { SKILL_BUTTONS, priorityOf, timingOf, type KitSkill, type SkillTiming } from "@efsim/engine";
+import { SKILL_BUTTONS, priorityOf, timingOf, type KitSkill, type Predicate, type SkillTiming } from "@efsim/engine";
 import type { Expressions, Reader } from "./expressions.ts";
 import { FINISHER } from "./hits.ts";
 import type { Owned, Team } from "./team.ts";
@@ -13,13 +13,24 @@ const TOP_PRIORITY = 99;
 /** What a press of a skill needs besides its costs; null: no press casts it. */
 export function pressOf(team: Team, expressions: Expressions, { operator, part }: Owned<KitSkill>, reader: Reader): object | null {
   if (part.followUpOnly || (part.kind === "basic" && operator !== team.controlled)) return null;
-  const inChain = part.kind === "basic" && timingOf(team.ctx, part.skillId).specification === CHAIN_ATTACK;
+  const { specification } = timingOf(team.ctx, part.skillId);
+  const inChain = part.kind === "basic" && specification === CHAIN_ATTACK;
+  const available = specification === FINISHER ? { all: [part.available ?? { all: [] }, { not: { any: enhancedAttacks(team, operator) } }] } : part.available;
   return {
-    available: expressions.condition(part.available, reader),
+    available: expressions.condition(available, reader),
     shownByWindow: hasOwnWindow(team, operator, part.skillId),
     ring: part.pressRing === undefined ? null : team.buff(operator, part.pressRing),
     basic: inChain ? (part.chainStep ? "later" : "first") : null,
   };
+}
+
+/** When the attack button is one of the attacks a battle skill or an ultimate brings, and so no finisher (timing.ts enhancedBasic). */
+function enhancedAttacks(team: Team, operator: number): Predicate[] {
+  const groups = team.data.operators[team.id(operator)]?.skillGroups ?? {};
+  return team.kit(operator).skills.flatMap(({ skillId, kind, available }) => {
+    const isEnhanced = kind === "basic" && timingOf(team.ctx, skillId).specification === CHAIN_ATTACK && (groups[skillId] ?? "basic") !== "basic";
+    return isEnhanced && available !== undefined ? [available] : [];
+  });
 }
 
 /** When a skill makes way for another. */

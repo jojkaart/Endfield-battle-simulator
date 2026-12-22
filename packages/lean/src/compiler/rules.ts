@@ -13,6 +13,7 @@ import {
 } from "@efsim/engine";
 import type { Names } from "./compile.ts";
 import { Gaps } from "./gaps.ts";
+import { ELEMENTS, elementNamed } from "./words.ts";
 
 const FRAMES_PER_SECOND = 30;
 /** Stands for a cue the core doesn't know: the list is refused. */
@@ -81,26 +82,60 @@ class RuleCompiler {
 
   private cue(cue: PolicyCue, combo: "comboLit" | "comboNext"): object | string {
     const inner = (part: PolicyCue) => this.cue(part, combo);
+    const [kind, ...more] = Object.keys(cue) as [string, ...string[]];
+    for (const field of more) this.gaps.lack(this.where, `cue ${kind} with ${field}`);
     if ("all" in cue) return { all: cue.all.map(inner) };
     if ("any" in cue) return { any: cue.any.map(inner) };
     if ("not" in cue) return { not: inner(cue.not) };
     if ("combo" in cue) return { [combo]: this.operator(cue.combo) };
     if ("ultimate" in cue) return { ultimateReady: this.operator(cue.ultimate) };
-    if ("sp" in cue) return { sp: { atLeast: cue.sp.atLeast ?? null, below: cue.sp.below ?? null } };
+    if ("sp" in cue) return this.range("sp", cue.sp, (sp) => ({ sp }));
+    // The gauge is read to a hundredth of a percent.
+    if ("energy" in cue) {
+      const { operator, ...range } = cue.energy;
+      const number = this.operator(operator);
+      return this.range("energy", range, (percent) => ({ energy: { operator: number, share: (percent - 0.005) / 100 } }));
+    }
+    if ("infliction" in cue) return this.infliction(cue.infliction);
+    if ("stagger" in cue) return this.range("stagger", cue.stagger, (percent) => ({ staggerBar: percent }));
     if ("staggered" in cue) return cue.staggered ? "staggered" : { not: "staggered" };
     if ("since" in cue) {
-      const { operator, cast, atLeast } = cue.since;
+      const { operator, cast, atLeast, ...rest } = cue.since;
+      this.gaps.rest(rest, "cue since", this.where);
       return { since: { press: this.press(operator, cast), frames: Math.ceil(atLeast * FRAMES_PER_SECOND) } };
     }
     if ("buff" in cue) {
-      const { operator, buff } = cue.buff;
+      const { operator, buff, ...rest } = cue.buff;
+      this.gaps.rest(rest, "cue buff", this.where);
       const number = this.names.buffs.findIndex((x) => x.owner === operator && x.id === buff);
       this.gaps.lackIf(number < 0, this.where, `buff ${buff} of ${operator}, which nothing gives,`);
       return { fight: { buff: number } };
     }
-    this.gaps.lack(this.where, `cue ${Object.keys(cue)[0]}`);
+    this.gaps.lack(this.where, `cue ${kind}`);
     return REFUSED;
   }
+
+  /** At least so much of something, less than so much, or both. */
+  private range(what: string, { atLeast, below, ...rest }: Range, enough: (amount: number) => object): object {
+    this.gaps.rest(rest, `cue ${what}`, this.where);
+    const parts = [...(atLeast === undefined ? [] : [enough(atLeast)]), ...(below === undefined ? [] : [{ not: enough(below) }])];
+    return parts.length === 1 ? (parts[0] as object) : { all: parts };
+  }
+
+  /** So many stacks of an element, or of any; without a number, one. */
+  private infliction({ element, ...range }: Extract<PolicyCue, { infliction: unknown }>["infliction"]): object {
+    const named = element === undefined ? undefined : elementNamed(element);
+    this.gaps.lackIf(element !== undefined && named === undefined, this.where, `an infliction of ${element}`);
+    const elements = named === undefined ? ELEMENTS : [named];
+    const stacks = (atLeast: number) => ({ any: elements.map((x) => ({ fight: { infliction: { element: x, atLeast } } })) });
+    const isBare = range.atLeast === undefined && range.below === undefined;
+    return this.range("infliction", isBare ? { ...range, atLeast: 1 } : range, (amount) => (amount <= 0 ? { all: [] } : stacks(amount)));
+  }
+}
+
+interface Range {
+  readonly atLeast?: number;
+  readonly below?: number;
 }
 
 function readsCombo(cue: PolicyCue): boolean {

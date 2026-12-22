@@ -3,17 +3,31 @@
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import { LeanCore, amountOf, builtCore, compileFight, compileRules, type Part } from "@efsim/lean";
-import type { KitTrigger, PolicyCue, PolicyStep } from "@efsim/engine";
-import { census } from "../scripts/lean.ts";
+import type { EnemyData, GameData, KitBuff, PolicyCue, PolicyStep, RuleList, TimelineScenario } from "@efsim/engine";
+import { census, everyKit, readFight, supported } from "../scripts/lean.ts";
 import { play, type Act } from "./helpers/lean-rules.ts";
-import { fightWithoutHitStops, leavesOf, withLeaf } from "./helpers/lean.ts";
+import { leavesOf, objectsOf, placeOf, withLeaf } from "./helpers/lean.ts";
 
 builtCore();
-const fight = fightWithoutHitStops();
+const fight = readFight();
 const { model, names, folded } = compileFight(fight.data, fight.scenario);
 const rules = compileRules(names, fight.list);
 const load = (changed: object) => new LeanCore(changed).play([1], { rules });
 const changed = (path: (string | number)[], value: unknown) => withLeaf(model, path, value) as object;
+
+/** An object of a kind that is refused nowhere is tried in so many kits. */
+const TRIES = 10;
+/** The objects the compiler never takes apart itself, so that a field nobody knows passes. */
+const NOT_ITS_OWN: readonly (readonly [place: RegExp, whose: string])[] = [
+  [/^equipment$/, "the engine puts the parts of a weapon's or set's kit into its wearer's"],
+  [/^operator\.assumptions/, "the engine has applied them"],
+  [/^scenario\.(team|startEnergy|enemyActions)/, "the engine reads builds, energies and the enemy's attacks"],
+  [/\.(if|recipients)\b/, "the engine answers what the build decides; the rest has its own test below"],
+  [/\.(duration|maxStacks|poise|seconds|sp|value)\b/, "the same of values"],
+  [/\.(cooldownFrom|reading|visible)\b/, "describes (gaps.ts)"],
+  [/\.do\[\]\.applies\[\]$/, "of a trigger on an event nothing causes"],
+  [/\.on$/, "the engine's own matcher reads it (listeners.ts)"],
+];
 
 describe("the kit compiler", () => {
   const playing = (act: Partial<Act>) => () => play({ a: { skills: { strike: { kind: "battle", ...act } } } }, []);
@@ -23,14 +37,60 @@ describe("the kit compiler", () => {
     expect(playing({ hits: [{ madeUp: 1 } as object] })).toThrow("skill a.strike hit 1: hit.madeUp isn't supported");
   });
 
+  it("refuses a field it doesn't know in every kind of object of a kit, a scenario and a rule list", () => {
+    const { data, scenario, list } = fight;
+    /** By place, how often such an object passed, until one is refused. */
+    const passed = new Map<string, number>();
+    const refused = new Set<string>();
+    const tryAll = (what: string, whole: object, compile: (changed: object) => void) => {
+      for (const path of objectsOf(whole)) {
+        const place = what + placeOf(path);
+        if (refused.has(place) || passed.get(place) === TRIES) continue;
+        try {
+          compile(withLeaf(whole, [...path, "madeUp"], 1) as object);
+          passed.set(place, (passed.get(place) ?? 0) + 1);
+        } catch (error) {
+          expect(String(error)).toContain("madeUp");
+          refused.add(place);
+        }
+      }
+    };
+    const withKit = (part: "operators" | "equipment", id: string, kit: object) => ({ ...data, kits: { ...data.kits, [part]: { ...data.kits[part], [id]: kit } } }) as GameData;
+    for (const kit of everyKit(fight).filter((x) => supported(data, x.scenario))) {
+      const [{ operator, weapon }] = kit.scenario.team as [TimelineScenario["team"][number]];
+      tryAll("operator", data.kits.operators[operator] as object, (changed) => compileFight(withKit("operators", operator, changed), kit.scenario));
+      const id = weapon?.id ?? "";
+      if (data.kits.equipment[id]) tryAll("equipment", data.kits.equipment[id], (changed) => compileFight(withKit("equipment", id, changed), kit.scenario));
+    }
+    tryAll("scenario", scenario, (changed) => compileFight(data, changed as TimelineScenario));
+    tryAll("list", list, (changed) => compileRules(names, changed as RuleList));
+    const never = [...passed.keys()].filter((place) => !refused.has(place));
+    expect(never.filter((place) => !NOT_ITS_OWN.some(([known]) => known.test(place)))).toEqual([]);
+    expect(NOT_ITS_OWN.filter(([known]) => !never.some((place) => known.test(place)))).toEqual([]);
+  });
+
+  it("refuses a field it doesn't know in a condition or a value the fight decides", () => {
+    const buffs: KitBuff[] = [{ id: "own", label: "own", target: "self", modifiers: [] }];
+    const under = (condition: object) => () => play({ a: { buffs, skills: { strike: { kind: "battle", hits: [{ applies: [{ kind: "vulnerable", if: condition as { controlled: true } }] }] } } } }, []);
+    expect(under({ enemyVulnerable: 2, madeUp: 1 })).toThrow("condition enemyVulnerable.madeUp isn't supported");
+    expect(under({ all: [{ atLeast: 2, buffLayers: "own", below: 3 }] })).toThrow("condition buffLayers.below isn't supported");
+    expect(playing({ hits: [{ scaleValue: { consumed: true, madeUp: 1 } as { consumed: true } }] })).toThrow("value consumed.madeUp isn't supported");
+  });
+
   it("refuses what a rule of the core would be needed for", () => {
     expect(playing({ hits: [{ applies: [{ kind: "physicalStatus", status: "crush" }] }] })).toThrow("physical status crush isn't supported");
     expect(playing({ hits: [{ if: { enemyStaggered: true } }] })).toThrow("hit.if isn't supported");
+    const jumps = [{ at: 10, to: 20 }, { at: 10, to: 30 }].map((jump) => ({ ...jump, conditional: false }));
+    expect(playing({ timing: { jumps } })).toThrow("two jumps on one frame without a condition isn't supported");
   });
 
-  it("refuses an operator's own hit-stop, waiting for the port of round 91's rules", () => {
-    const stop = { id: "stop", on: { event: "cast" }, by: "self", do: [{ kind: "timeDilation", scales: [0, 0], operator: true }] } as unknown as KitTrigger;
-    expect(() => play({ a: { skills: { strike: { kind: "battle" } }, triggers: [stop] } }, [])).toThrow("trigger stop: an operator's own hit-stop isn't supported");
+  it("refuses an enemy without a Stagger bar, and one without attributes at its level", () => {
+    const { data, scenario } = fight;
+    const id = scenario.target.enemy;
+    const against = (change: object, level = 90) => () => compileFight({ ...data, enemies: { ...data.enemies, [id]: { ...(data.enemies[id] as EnemyData), ...change } } }, { ...scenario, target: { ...scenario.target, level } });
+    expect(against({})).not.toThrow();
+    expect(against({ staticAttrs: { ...data.enemies[id]?.staticAttrs, 20: 0 } })).toThrow(`${id}: an enemy without a Stagger bar isn't supported`);
+    expect(against({ levels: [] })).toThrow(`${id}: an enemy without attributes at level 90 isn't supported`);
   });
 
   it("refuses what it doesn't know of a rule list, in the list, a rule or a step", () => {

@@ -35,18 +35,18 @@ fn holds(fight: &Fight, condition: &Condition, moment: Moment) -> bool {
     match condition {
         Condition::All(parts) => parts.iter().all(|part| holds(fight, part, moment)),
         Condition::Any(parts) => parts.iter().any(|part| holds(fight, part, moment)),
-        Condition::Not(part) => !holds(fight, part, moment),
-        Condition::Never => false,
-        Condition::Buff(buff) => fight.buffs.has(*buff, now),
-        Condition::Layers { buff, at_least } => fight.buffs.layers(*buff, now) >= *at_least,
         Condition::AnyBuff(buffs) => buffs.iter().any(|&buff| fight.buffs.has(buff, now)),
-        Condition::Reaction(reaction) => fight.statuses.reaction(*reaction, now).is_some(),
-        Condition::Vulnerable(stacks) => fight.statuses.vulnerable_stacks(now) >= *stacks,
+        Condition::Buff(buff) => fight.buffs.has(*buff, now),
+        Condition::Consumed(stacks) => moment.consumed >= *stacks,
         Condition::Infliction { element, at_least } => {
             let infliction = fight.statuses.infliction(now);
             infliction.is_some_and(|x| x.element == *element && x.stacks >= *at_least)
         }
-        Condition::Consumed(stacks) => moment.consumed >= *stacks,
+        Condition::Layers { buff, at_least } => fight.buffs.layers(*buff, now) >= *at_least,
+        Condition::Never => false,
+        Condition::Not(part) => !holds(fight, part, moment),
+        Condition::Reaction(reaction) => fight.statuses.reaction(*reaction, now).is_some(),
+        Condition::Vulnerable(stacks) => fight.statuses.vulnerable_stacks(now) >= *stacks,
     }
 }
 
@@ -57,11 +57,11 @@ fn holds(fight: &Fight, condition: &Condition, moment: Moment) -> bool {
 )]
 pub fn amount(fight: &Fight, value: &Value, moment: Moment) -> f64 {
     match value {
-        Value::Fixed(number) => *number,
-        Value::Count => f64::from(moment.count),
         Value::Consumed => f64::from(moment.consumed),
+        Value::Count => f64::from(moment.count),
+        Value::Fixed(number) => *number,
+        Value::Product(parts) => parts.iter().map(|part| amount(fight, part, moment)).product(),
         Value::Recorded => moment.recorded,
         Value::Sum(parts) => parts.iter().map(|part| amount(fight, part, moment)).sum(),
-        Value::Product(parts) => parts.iter().map(|part| amount(fight, part, moment)).product(),
     }
 }

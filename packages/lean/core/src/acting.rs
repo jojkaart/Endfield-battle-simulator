@@ -13,6 +13,8 @@ pub struct Acting {
     pub by_itself: bool,
     /// The frame it began, later by what held its operator's clock.
     started: Frame,
+    /// The end of its last hit-stop: only an ultimate cuts one short.
+    stopped_until: Frame,
     jumps: [Option<JumpTaken>; MOST_JUMPS],
 }
 
@@ -46,7 +48,11 @@ impl Skip {
 
 impl Acting {
     pub fn new(skill: SkillId, cast: CastId, now: Frame, by_itself: bool) -> Acting {
-        Acting { skill, cast, by_itself, started: now, jumps: [None; MOST_JUMPS] }
+        Acting { skill, cast, by_itself, started: now, stopped_until: now, jumps: [None; MOST_JUMPS] }
+    }
+
+    pub fn in_hit_stop(&self, now: Frame) -> bool {
+        now < self.stopped_until
     }
 
     /// When the skill reaches one of its frames: one it skips, when it skips it.
@@ -155,11 +161,18 @@ impl Acts {
         *free = Some(JumpTaken { on: now, skipped });
     }
 
+    /// The running skill has a hit-stop.
+    pub fn stop(&mut self, operator: OperatorId, until: Frame) {
+        let running = self.operators[operator.0].running.as_mut().expect("a hit-stop of an operator without a skill");
+        running.stopped_until = until;
+    }
+
     /// The operator's clock stands still.
     pub fn hold(&mut self, operator: OperatorId, hold: Hold) {
         let acts = &mut self.operators[operator.0];
         if let Some(acting) = &mut acts.running {
             acting.started += hold.frames;
+            hold.delays(&mut acting.stopped_until);
             acting.jumps.iter_mut().flatten().for_each(|jump| jump.on += hold.frames);
         }
         for step in acts.chain.iter_mut().flatten() {
