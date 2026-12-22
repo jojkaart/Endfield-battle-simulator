@@ -385,6 +385,12 @@ describe("combos", () => {
     expect(press({ a: { skills: { late, combo }, triggers: [lights(1)] } }, [["a", "battle"], ["a", "combo"]])).toEqual(["0 a.late"]);
   });
 
+  it("lights no icon while the combo's cooldown runs", () => {
+    const again = (cooldown: number) => press({ a: { skills: { strike, combo: { ...combo, cooldown } }, triggers: [lights(2)] } }, [["a", "battle"], ["a", "combo"], ["a", "battle"], ["a", "combo"]]);
+    expect(again(0)).toEqual(["0 a.strike", "5 a.combo", "25 a.strike", "30 a.combo"]);
+    expect(again(2)).toEqual(["0 a.strike", "5 a.combo", "25 a.strike"]);
+  });
+
   it("fires the icon that came up first, and another one only after it", () => {
     const early = lights(1);
     const later = when("light", { event: "hit", kinds: ["battle"] }, { kind: "openCombo" }, { by: "anyone" });
