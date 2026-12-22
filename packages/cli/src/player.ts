@@ -16,6 +16,7 @@ interface ProfileFile {
   readonly note?: string;
   readonly delays?: Partial<Record<CueClass, Partial<CueDelay>>>;
   readonly timerError?: number;
+  readonly ringMiss?: number;
   readonly maxSeconds?: number;
 }
 
@@ -28,12 +29,14 @@ export function readPlayer(spec: string | undefined): PlayerProfile | undefined 
   const f = JSON.parse(readFileSync(spec, "utf8")) as ProfileFile;
   const base = f.extends === undefined ? undefined : PLAYER_PROFILES[f.extends];
   if (f.extends !== undefined && !base) throw new Error(`${spec}: "extends": ${f.extends}: one of ${Object.keys(PLAYER_PROFILES).join(", ")}`);
+  const ringMiss = f.ringMiss ?? base?.ringMiss;
   const delays = Object.fromEntries(CUE_CLASSES.map((c) => [c, { ...base?.delays[c], ...f.delays?.[c] }])) as unknown as Record<CueClass, CueDelay>;
   return checkPlayerProfile({
     name: f.name ?? (base ? `${base.name} (${spec})` : spec),
     note: f.note ?? `${spec}${base ? `, extending ${base.name}` : ""}`,
     delays,
     timerError: f.timerError ?? base?.timerError ?? 0,
+    ...(ringMiss === undefined ? {} : { ringMiss }),
     maxSeconds: f.maxSeconds ?? base?.maxSeconds ?? 15,
   });
 }

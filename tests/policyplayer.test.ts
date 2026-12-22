@@ -122,6 +122,7 @@ describe("profiles", () => {
     expect(me.name).toBe("me");
     expect(me.delays.gauge).toEqual({ ...casual.delays.gauge, median: 1 });
     expect(me.delays.icon).toEqual(casual.delays.icon);
+    expect(me).toEqual({ ...casual, name: me.name, note: me.note, delays: me.delays });
     writeFileSync(file, JSON.stringify({ extends: "casual", delays: { gauge: { miss: 1.5 } } }));
     expect(() => readPlayer(file)).toThrow(/miss 0–1/);
     expect(() => readPlayer("sloppy")).toThrow(/tight, logs, casual or a profile file/);
