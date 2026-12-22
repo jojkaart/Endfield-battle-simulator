@@ -63,9 +63,18 @@ The project's own principles ([design.md](../design.md#architectural-principles)
     for. A rule with a game source, a log or a test that needs it is ported. One without (an order nobody chose, a case no
     kit reaches, a difference far below what a player's timing does) is taken out of the old engine first, measured
     against the logs, and never ported. Numbers need to be right enough to compare teams, not equal to the last bit of an
-    accident; but the two engines must agree with each other, or the comparison proves nothing.
-11. **Proven against the old engine, and the proof is proven.** Every feature arrives with a fight that uses it, equal
-    landing by landing and at the end, and with the check that the comparison fails when that feature's table is changed.
+    accident.
+11. **The game is the target; the old engine is a tool for getting there** (the owner, 2026-12-22: it has a lot of
+    inaccuracies left). Two checks, for two questions:
+    - *Did we port what we meant to?* The comparison with the old engine, landing by landing and at the end, for every
+      feature, and shown to fail when that feature's table is changed. A difference nobody meant is a bug.
+    - *Is it right?* The logs. Their presses are played as simulations on both cores and each operator's damage is set
+      against the log's (what `zmdlogs unaided` does today). The new core should come closer, never further away.
+
+    So a rule known or found to be wrong isn't copied. Where the fix is known, it is made: in the old engine too when that
+    is cheap, since its log check can then prove it; else in the new core alone, as a line under "Meant differences" with
+    the evidence, and the comparison uses fights that don't meet it or stops there. A rule that only looks wrong is ported
+    and goes on the list of doubts for the accuracy rounds. The core never gets a switch to imitate the old engine.
 12. **One engine in the end.** Two copies of every rule are the opposite of simple; they are the price of moving safely.
     Every stage ends by deleting what it replaced. While both exist, a rule change goes into both in the same round.
 
@@ -150,6 +159,10 @@ A round that must break one of these writes down which, why, and what would let 
 
 None.
 
+### Meant differences from the old engine
+
+None yet.
+
 ## The migration
 
 A round may be one agent or several. Each stage is merged on its own, and the old engine plays everything until stage 3.
@@ -162,6 +175,10 @@ A round may be one agent or several. Each stage is merged on its own, and the ol
 | 4. The searches | the guided search's analysis, the rollouts, the tree search | the planning code no longer reads old engine states, and those are deleted |
 | 5. One engine | the log check (its pinned hits, hidden holds and several targets) on the lean core, through a driver of its own | decided after stage 3, on what the check would need inside the core: if it can stay outside the core, the old engine goes |
 
-Stage 5 is the open one. Round 87 left the log check on the old engine, because a log replay would hardly get faster. But
-speed isn't the reason to move it: as long as the old engine lives, every rule is written twice. What has to be found out is
+From stage 2 on, each stage also reports how close the new core comes to the logs beside the old engine, and "compare equal"
+above means equal but for the meant differences.
+
+Stage 5 is the open one, and the aim. Round 87 left the log check on the old engine, because a log replay would hardly get
+faster. But speed isn't the reason to move it: the finest check against the game, hit by hit, should judge the core we use, and
+as long as the old engine lives, every rule is written twice. What has to be found out is
 whether the check's needs fit in a driver, or would bring back the complexity these principles keep out.
