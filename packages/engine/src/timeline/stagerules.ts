@@ -118,7 +118,7 @@ export function withStageRules(
  * listening to its own casts): the team SP of its kind, and a layer of its team buff for the rest of the fight (BuffData
  * stackingType 2 with no duration: Tower 25's buff_tower_025_combo_cd_down, attribute 100 +0.04 a layer, at most 40 on
  * a holder whoever cast them, the oldest going), the running combo cooldowns rebased on the new rate (resources.ts
- * comboRate). Other events, or an enemy without one: the state as it was.
+ * comboRate: each layer ×0.96 on a cooldown's length). Other events, or an enemy without one: the state as it was.
  */
 export function withStageCast(ctx: TimelineContext, st: TimelineState, e: BattleEvent): TimelineState {
   const rule = ctx.enemy.teamBuff?.onCast;

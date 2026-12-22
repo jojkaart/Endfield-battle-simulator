@@ -105,16 +105,24 @@ describe("a simulation against the stage's enemy", () => {
     expect(withStageCast(ctx, s, cast(50, scenario.team[0]?.operator as string, "battle"))).toBe(s);
   });
 
-  it("runs a combo cooldown at 1 + 0.04 a layer, a layer added meanwhile speeding up the rest (resources.ts comboRate)", () => {
+  it("multiplies a combo cooldown's length by 0.96 a layer, a layer added meanwhile shortening the rest (resources.ts comboRate)", () => {
     const op = scenario.team.find((b) => ctx.kits.get(b.operator)?.skills.some((s) => s.kind === "combo"))?.operator as string;
     const combo = ctx.kits.get(op)?.skills.find((s) => s.kind === "combo")?.skillId as string;
-    // 10 layers: a 300-frame cooldown started at frame 100 recovers at 1.4, ready at 100 + 300 / 1.4.
+    // 10 layers: a 300-frame cooldown started at frame 100 lasts 300 × 0.96^10 = 199.4 frames.
     let s = init(ctx);
     for (let i = 0; i < 10; i++) s = withStageCast(ctx, s, cast(i, op, "combo"));
-    s = { ...s, readyAt: { ...s.readyAt, [combo]: 100 + 300 / 1.4 } };
-    // Five more layers at frame 150: the 250 frames left (at rate 1) run at 1.6.
+    s = { ...s, readyAt: { ...s.readyAt, [combo]: 100 + 300 * 0.96 ** 10 } };
+    // Five more layers at frame 150: the 149.4 frames left shorten by 0.96^5 (not to a sum's 1.4 / 1.6).
     for (let i = 0; i < 5; i++) s = withStageCast(ctx, s, cast(150, op, "combo"));
-    const left = 300 - 50 * 1.4;
-    expect(s.readyAt[combo]).toBeCloseTo(150 + left / 1.6, 6);
+    expect(s.readyAt[combo]).toBeCloseTo(150 + (300 * 0.96 ** 10 - 50) * 0.96 ** 5, 6);
+  });
+
+  it("at the cap of 40 layers a cooldown lasts 0.96^40 of its length, about a fifth", () => {
+    const op = scenario.team.find((b) => ctx.kits.get(b.operator)?.skills.some((s) => s.kind === "combo"))?.operator as string;
+    const combo = ctx.kits.get(op)?.skills.find((s) => s.kind === "combo")?.skillId as string;
+    let s = init(ctx);
+    s = { ...s, readyAt: { ...s.readyAt, [combo]: 1100 } };
+    for (let i = 0; i < 45; i++) s = withStageCast(ctx, s, cast(100, op, "combo"));
+    expect(s.readyAt[combo]).toBeCloseTo(100 + 1000 * 0.96 ** 40, 6);
   });
 });

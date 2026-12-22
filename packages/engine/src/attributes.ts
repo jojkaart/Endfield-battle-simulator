@@ -100,9 +100,9 @@ export const Attr = {
   /**
    * Name ours (End-DPScope's list stops at 93): AttributeMetaTable default 1, a lower bound, icon
    * icon_combo_skill_cooldown; its one user is Tower 25's buff_tower_025_combo_cd_down ("Combo Skill Cooldown Reduction
-   * +4%", formulaItem 8 `cd` a layer, up to 40). Read as a second recovery rate of a combo's cooldown beside attribute
-   * 93, each layer adding its value (1 + 0.04 n; a ×0.04 per layer would stop the cooldown): the six Tower 25 logs'
-   * tightest combo pairs come where that rate has the cooldown ready (round 36, timeline/resources.ts comboRate).
+   * +4%", formulaItem 8 `cd` a layer, up to 40). Each layer multiplies a combo cooldown's length by 1 − its value
+   * (×0.96), as gear's "Combo Skill Cooldown Reduction +15%" (attribute 47) is ×0.85: the recovery rate 1/0.96^n
+   * beside attribute 93's (round 95; 1 + 0.04n before; the evidence: timeline/resources.ts comboRate).
    */
   ComboSkillCooldownReduction: 100,
 } as const;
