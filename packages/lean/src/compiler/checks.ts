@@ -79,7 +79,7 @@ function checkScenario(scenario: TimelineScenario, gaps: Gaps): void {
   gaps.rest(ofTarget, "target", where);
   const { crit, seed: _seed, teammateAttacks, modifiers, assume: _assume, ...ofOptions } = options;
   gaps.rest(ofOptions, "option", where);
-  gaps.lackIf(crit !== "distribution", where, `crit mode ${crit}`);
+  gaps.lackIf(crit !== "distribution" && crit !== "expected", where, `crit mode ${crit}`);
   gaps.lackIf(!teammateAttacks, where, "teammates that don't attack");
   gaps.lackIf(modifiers?.length, where, "fight-wide modifiers");
 }

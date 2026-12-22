@@ -29,6 +29,9 @@ export interface Kit {
   readonly triggers?: readonly KitTrigger[];
 }
 
+/** What a test's fight has of its own beside the example's enemy and options. */
+type More = Partial<Omit<TimelineScenario, "options">> & { readonly options?: Partial<TimelineScenario["options"]> };
+
 /** Its frame; the hit by its skill or trigger and its place ("a.strike 1"), or the status whose damage it is; what it does against a hit of 100% ATK without a modifier. */
 export type Landed = readonly [frame: number, what: string, damage: number];
 
@@ -77,7 +80,7 @@ function kitOf(data: GameData, name: Name, { skills = {}, buffs = [], triggers =
 }
 
 /** A fight with these kits, as the engine and the kit compiler take it. */
-function fightOf(kits: Partial<Record<Name, Kit>>, more: Partial<TimelineScenario>): { readonly data: GameData; readonly scenario: TimelineScenario } {
+function fightOf(kits: Partial<Record<Name, Kit>>, more: More): { readonly data: GameData; readonly scenario: TimelineScenario } {
   const { data, scenario } = fight;
   const made = (["a", "b"] as const).map((name) => ({ name, id: IDS[name], ...kitOf(data, name, kits[name] ?? {}) }));
   const kinds = (name: Name) => Object.fromEntries(Object.entries(kits[name]?.skills ?? {}).map(([skill, act]) => [`${name}.${skill}`, act.group ?? act.kind]));
@@ -91,14 +94,14 @@ function fightOf(kits: Partial<Record<Name, Kit>>, more: Partial<TimelineScenari
     kits: { ...data.kits, operators: { ...data.kits.operators, ...Object.fromEntries(made.map(({ id, kit }) => [id, kit])) } },
   };
   const { target, options } = scenario;
-  return { data: written, scenario: { target, options, durationFrames: 600, rotation: [], team, controlled: IDS.a, ...more } as unknown as TimelineScenario };
+  return { data: written, scenario: { target, durationFrames: 600, rotation: [], team, controlled: IDS.a, ...more, options: { ...options, ...more.options } } as unknown as TimelineScenario };
 }
 
 /** Every fight played here so far, for whoever changes them (tests/slow/lean-mutations.test.ts). */
 export const madeUpFights: { readonly model: object; readonly by: Player }[] = [];
 
 /** Both engines play the presses, whatever a press would wait for; they must agree on every landing and the end state. */
-export function play(kits: Partial<Record<Name, Kit>>, presses: readonly (readonly [frame: number, skill: string])[], more: Partial<TimelineScenario> = {}): { readonly landed: Landed[]; readonly state: EndState } {
+export function play(kits: Partial<Record<Name, Kit>>, presses: readonly (readonly [frame: number, skill: string])[], more: More = {}): { readonly landed: Landed[]; readonly state: EndState } {
   const { data, scenario } = fightOf(kits, more);
   const { model, names } = compileFight(data, scenario);
   const rotation = presses.map(([at, skill]) => ({ at, skill, operator: IDS[skill.slice(0, 1) as Name] }));
@@ -114,7 +117,7 @@ export function play(kits: Partial<Record<Name, Kit>>, presses: readonly (readon
 }
 
 /** Both engines press each step as soon as it can start; the frames it did, which they must agree on. */
-export function press(kits: Partial<Record<Name, Kit>>, steps: readonly (readonly [Name, PolicyStep["cast"]])[], more: Partial<TimelineScenario> = {}): string[] {
+export function press(kits: Partial<Record<Name, Kit>>, steps: readonly (readonly [Name, PolicyStep["cast"]])[], more: More = {}): string[] {
   return follow(kits, { opener: steps.map(([operator, cast]) => ({ operator, cast })) }, more).presses;
 }
 
@@ -125,7 +128,7 @@ export interface Rules {
 }
 
 /** Both engines follow a rule list; what was pressed and when ("15 a.strike"), and how often the player gave up. */
-export function follow(kits: Partial<Record<Name, Kit>>, { opener = [], rules = [] }: Rules, more: Partial<TimelineScenario> = {}): { readonly presses: string[]; readonly givenUp: number } {
+export function follow(kits: Partial<Record<Name, Kit>>, { opener = [], rules = [] }: Rules, more: More = {}): { readonly presses: string[]; readonly givenUp: number } {
   const { data, scenario } = fightOf(kits, more);
   // Operators are the only values of a list that are a name alone.
   const named = (key: string, value: unknown) => (key !== "shows" && (value === "a" || value === "b") ? IDS[value] : value);

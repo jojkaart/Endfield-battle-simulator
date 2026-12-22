@@ -44,9 +44,11 @@ pub fn act_on(model: &Model, fight: &mut Fight, events: Range<usize>, phase: Pha
 /// `phase` None: every trigger, whatever its phase.
 fn hear_one(model: &Model, fight: &mut Fight, index: usize, phase: Option<Phase>, by: Option<Origin>) {
     let event = fight.events.at(index);
+    let from = Origin::kind_of(by, event.operator);
     let acts = |id: &TriggerId| {
         let trigger = &model.triggers[id.0];
-        let hears = phase.is_none_or(|phase| phase == trigger.phase);
+        let hears = phase.is_none_or(|phase| phase == trigger.phase)
+            && trigger.only_from.as_ref().is_none_or(|kinds| kinds.contains(&from));
         hears && met(fight, trigger.condition.as_ref(), Moment::of(&event))
     };
     // All conditions are judged before any trigger acts.

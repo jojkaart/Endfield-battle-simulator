@@ -19,8 +19,9 @@ describe("the lean core against the engine", () => {
   it("plays the team's other builds as the engine does", () => {
     const { data, scenario, list } = readFight();
     const builds = otherBuilds(data, { ...scenario, durationFrames: 1800 }).filter((build) => supported(data, build.scenario));
-    expect(builds.length).toBeGreaterThan(90);
-    const differ = builds.flatMap((build) => new ComparedFight(data, build.scenario, list).compare(1001).problems.slice(0, 1).map((problem) => `${build.name}: ${problem}`));
+    expect(builds.length).toBeGreaterThan(100);
+    const ofTheMean = { name: "crit mode expected", scenario: { ...scenario, options: { ...scenario.options, crit: "expected" as const } } };
+    const differ = [ofTheMean, ...builds].flatMap((build) => new ComparedFight(data, build.scenario, list).compare(1001).problems.slice(0, 1).map((problem) => `${build.name}: ${problem}`));
     expect(differ).toEqual([]);
   });
 });

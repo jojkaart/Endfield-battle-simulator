@@ -59,6 +59,8 @@ pub struct Ticks {
 pub struct Trigger {
     pub owner: OperatorId,
     pub phase: Phase,
+    /// Only what skills of these kinds did.
+    pub only_from: Option<Vec<SkillKind>>,
     pub condition: Option<Condition>,
     pub delay: Option<Delay>,
     pub actions: Vec<Action>,

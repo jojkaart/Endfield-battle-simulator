@@ -12,9 +12,9 @@ import { fixedRules } from "../helpers/rule-lists.ts";
 import "../lean-player.test.ts";
 import "../lean-rules.test.ts";
 
-/** A place is tried this often in a fight, in values spread over it, before it counts as unseen there; a listed one less. */
+/** So often a place is tried in a fight, in values spread over it: in the example's, and in a made-up one or for a listed place. */
 const TRIES = 25;
-const TRIES_OF_LISTED = 4;
+const FEW_TRIES = 5;
 
 /** The places no fight shows; one a line, sorted. A small fight in tests/lean-rules.test.ts takes a line away. */
 const UNSEEN: readonly (readonly [place: RegExp, why: string])[] = [
@@ -23,7 +23,6 @@ const UNSEEN: readonly (readonly [place: RegExp, why: string])[] = [
   [/^\.model\.buffs\[\]\.endsAsOne$/, "no trigger hears such a buff end"],
   [/^\.model\.enemy\.burstDelay\.(natural|pulse)$/, "no infliction of Electric or Nature yet"],
   [/^\.model\.enemy\.reactionFrames\.(corrosion|electrification)/, "no infliction of Electric or Nature yet"],
-
   [/^\.model\.listeners\.inflicted\.(natural|pulse)/, "no infliction of Electric or Nature yet"],
   [/^\.model\.listeners\.reaction\./, "no trigger hears a reaction by its infliction's element"],
   [/^\.model\.operators\[\]\.statusHits\.burst\.(natural|pulse)/, "no infliction of Electric or Nature yet"],
@@ -51,7 +50,8 @@ it("changes a fight with every entry of its tables but the listed ones", () => {
     const plain = played(fight);
     for (const [place, leaves] of places[i] ?? []) {
       if (seen.has(place)) continue;
-      const others = changesOf(place, leaves, new Set(places.flatMap((x) => x.get(place)?.map(({ value }) => value) ?? [])));
+      const tries = i < madeUpFights.length || isListed(place) ? FEW_TRIES : TRIES;
+      const others = changesOf(tries, leaves, new Set(places.flatMap((x) => x.get(place)?.map(({ value }) => value) ?? [])));
       if (others.length > 0) tried.add(place);
       if (others.some(([{ path }, other]) => played(withLeaf(fight, path, other) as Played) !== plain)) seen.add(place);
     }
@@ -83,8 +83,8 @@ function byPlace(leaves: readonly Leaf[]): Map<string, Leaf[]> {
 }
 
 /** Some of a place's leaves, each with another value it could have: for a word or null one of those it has elsewhere. */
-function changesOf(place: string, leaves: readonly Leaf[], values: ReadonlySet<unknown>): (readonly [Leaf, unknown])[] {
-  const step = Math.max(1, Math.floor(leaves.length / (isListed(place) ? TRIES_OF_LISTED : TRIES)));
+function changesOf(tries: number, leaves: readonly Leaf[], values: ReadonlySet<unknown>): (readonly [Leaf, unknown])[] {
+  const step = Math.max(1, Math.floor(leaves.length / tries));
   return leaves
     .filter((_, i) => i % step === 0)
     .map((leaf) => [leaf, otherValue(leaf.value, values)] as const)

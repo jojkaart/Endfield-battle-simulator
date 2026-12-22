@@ -161,8 +161,9 @@ export class Hits {
     return { always: { product: parts }, read, extra };
   }
 
-  /** A trigger asks whether this hit crit, so its crit is rolled instead of expected. */
+  /** A trigger asks whether this hit crit, so its crit is rolled instead of expected; in a fight of the mean none is. */
   private critIsAsked(event: (crit: boolean) => BattleEvent): boolean {
+    if (this.team.ctx.scenario.options.crit === "expected") return false;
     return this.team.triggers.some(({ operator, part }) => {
       if (part.on.event !== "hit" || part.on.crit === undefined) return false;
       const { crit: _, ...on } = part.on;

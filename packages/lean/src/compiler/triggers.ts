@@ -59,6 +59,7 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
   return {
     owner: operator,
     phase,
+    onlyFrom: ("fromKinds" in on && on.fromKinds) || null,
     condition: expressions.condition(condition, reader),
     delay: delay ? { frames: delay, ofCast, leaves: launch ?? null, awaited: awaited === true || launch !== undefined } : null,
     actions: actions.flatMap((action) => compileAction(parts, action, reader)),

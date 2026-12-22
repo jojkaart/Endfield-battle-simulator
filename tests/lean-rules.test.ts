@@ -22,6 +22,13 @@ describe("damage", () => {
     expect(play({ a: { skills: { strike }, buffs, triggers } }, [[10, "a.strike"]]).landed).toEqual([[15, "a.strike 1", 1.65]]);
   });
 
+  it("rolls no crit in a fight of the mean, so a trigger on crits never acts", () => {
+    const buffs = [raises("sure", 1, { modifiers: [{ zone: "critRate", value: 1 }] })];
+    const triggers = [when("sure", onCast("battle"), gives("sure")), when("crit", { event: "hit", crit: true }, { kind: "hits", hits: [hitOf("more")] }, { skill: "a.none" })];
+    const landed = (crit: "distribution" | "expected") => play({ a: { skills: { strike, none: { kind: "battle", hits: [] } }, buffs, triggers } }, [[0, "a.strike"]], { durationFrames: 12, options: { crit } }).landed;
+    expect([landed("distribution").length, landed("expected").length]).toEqual([2, 1]);
+  });
+
   it("multiplies a hit by one more number while its condition holds, judged before the hit does anything", () => {
     const cracks: Act = { kind: "battle", hits: [{ applies: [{ kind: "vulnerable" }], extraScale: [{ value: 1.5, if: { enemyVulnerable: 1 } }] }] };
     expect(play({ a: { skills: { cracks } } }, [[10, "a.cracks"], [40, "a.cracks"]]).landed).toEqual([[15, "a.cracks 1", 1], [45, "a.cracks 1", 1.5]]);
@@ -129,6 +136,17 @@ describe("the enemy's statuses", () => {
     const { landed, state } = play({ a: { skills: { again: applies(inflict(element, 3)) } } }, [[0, "a.again"], [40, "a.again"]]);
     expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.again 1"], [45, "a.again 1"], [75, `a burst ${element}`]]);
     expect(state.statuses.infliction).toMatchObject({ element, stacks: 4, ends: 645 });
+  });
+
+  it("tells a trigger which kind of skill did it, a delayed burst's too", () => {
+    const hits = [{ applies: [inflict("fire")] }];
+    const more = { kind: "hits", hits: [hitOf("more")] } as const;
+    const triggers = [
+      when("by-combos", { event: "inflictionApplied", fromKinds: ["combo"] }, more, { skill: "a.combo" }),
+      when("bursts-of-battle-skills", { event: "burst", elements: ["fire"], fromKinds: ["battle"] }, more, { skill: "a.battle" }),
+    ];
+    const { landed } = play({ a: { skills: { battle: { kind: "battle", hits }, combo: { kind: "combo", hits } }, triggers } }, [[0, "a.battle"], [40, "a.battle"], [90, "a.combo"]]);
+    expect(landed.map(([frame, what]) => `${frame} ${what}`)).toEqual(["5 a.battle 1", "45 a.battle 1", "75 a burst fire", "80 a.battle more", "95 a.combo 1", "100 a.combo more", "125 a burst fire"]);
   });
 
   it("tells a trigger which reaction it was", () => {

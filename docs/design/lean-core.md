@@ -236,10 +236,22 @@ comes in (a condition, a value, a deed, an event, an application), it is a varia
 alphabet, and the compiler of Rust names every place that must know it. In the kit compiler each kind of a trigger's
 action is one function, listed in triggers.ts: those that give or take in giving.ts, the others in acting.ts.
 
-**Sizes** at the end of stage 1, with the ceilings of tests/lean-principles.test.ts: 3361 lines of code (3400), the
-largest file under 220 (400), 68 kinds of condition, value, deed and so on (70), 106 state fields (110). The compiler and
-the comparison are about 2000 lines of TypeScript. The ceilings leave no room on purpose: stage 2's first feature raises
-them in a commit that says what was tried instead.
+**Sizes** before stage 2, and what its maps are estimated to need, by the size of what is there already (a trigger's
+delay, a Lift, Combustion). Their sums are the ceilings of tests/lean-principles.test.ts, with no room on top:
+
+| | lines of code | kinds of condition, value, deed and so on | state fields |
+|---|---|---|---|
+| now | 3401 | 68 | 106 |
+| round 91's hit-stops | 40 | 0 | 1 |
+| set A: other physical statuses 60, zones of Electrification and Corrosion 60, forced ones and applying from a deed 40, conditions and buffs of a hit 40, one kit each 60 | 260 | 13 | 5 |
+| set B: stacks 60, attributes that change 50, energy 40, layers 30, conditions on modifiers 20, values and the rest 70 | 270 | 16 | 7 |
+| set C: deeds that jump, cast and end 60, cooldowns 50, limits and chances 30, clocks of hits 35, two marks and the like 40, the enemy's attacks, control, dodges and dives 85, the rest 30 | 330 | 13 | 11 |
+| ceiling | 4300 | 110 | 130 |
+
+No file is over 210 lines; the ceiling stays at 400. With stage 2 done the core is under half of the old timeline, the
+aim. Above a ceiling the question is which rule is written in too many cases; a set that needs less leaves the rest
+unused, it isn't the next one's. The compiler and the comparison, about 2,100 lines of TypeScript, have none: a table that
+grows by a line a feature is what they are for.
 
 **Libraries**: `serde` (reads and writes the structs), `serde_json` (the text; `float_roundtrip`: a number arrives as it
 was sent), `serde_path_to_error` (says where in the compiled fight a mismatch sits). At the border alone.
@@ -380,20 +392,21 @@ has a jump to take and a hit after it: asked before the jump, both count the ski
 
 ## Stage 2's map
 
-`node scripts/lean.ts census` lists what each kit lacks: 64 of 145 kits play, 121 features are missing. Three sets whose
+`node scripts/lean.ts census` lists what each kit lacks: 75 of 145 kits play, 120 features are missing. Three sets whose
 work lies in different files. All three add variants to the enums of `model/` and `events.rs`, a line each: nobody changes
-another's. The number is of kits that need it.
+another's. The number is of kits that need it. The numbers of this document and the ceilings
+(tests/lean-principles.test.ts) are the lead's during the stage: each hand-back gives its sizes and feature rows.
 
 **First, a preparation by one agent** (from round 90's final review), so that the three can work side by side:
 
-- **Features all three need**: crit mode `expected` (three example teams play it: no roll, every landing the mean); events
-  by the skill behind them (19 kits). And what round 91 changed of a melee operator's hit-stops.
+- **Features all three need**: crit mode `expected`, no roll and every landing the mean, and events by the kind of skill
+  behind them (done; eleven more weapons play). And what round 91 changed of a melee operator's hit-stops.
 - **Seams** (done). `act` in triggers.rs is a line a deed, a call into its subsystem's file; so is triggers.ts a line an
   action. `zones()` starts with the class's own and adds the buffs' (`add_buffs`, set B's); what statuses change of them is
   one more line there, a function of statuses.rs, which set A writes with its first status (an empty one before that would
   be code nothing uses). The four steps of applying statuses have a file, status_damage.rs, and ask for no hit: a deed
   calls them one after the other. Lists that everyone adds to have one entry a line, sorted.
-- **Ceilings** raised once for the stage, by the lead.
+- **Ceilings** raised once for the stage ("Sizes" above; proposed by this round, the lead's to decide).
 - **The player's tests** (done): his rules one by one, the rule list's entries in the mutation test, random lists; the
   comparison also reads SP by source and energy by operator.
 - **The cues round 88's list reads** (done): an infliction on the enemy, how full the Stagger bar and an ultimate's gauge
@@ -449,7 +462,6 @@ First: Ancient Canal, Eminent Repute, Grand Vision, Grizzled Edge, OBJ Velocitou
 |---|---|
 | a trigger's cooldown (31), on the world's clock (7), by who set it off (2) | the frame it is over, by trigger, in a file of its own beside `buffs`; `holds.rs` moves those on the world's clock |
 | events of the controlled operator (14), of whoever (4) | listeners: who is known where the event is made; the compiler answers for each |
-
 | the fight's start (18) | an event before the first frame |
 | the enemy's attacks (7), a charge (1) | a coming thing on the enemy's clock |
 | at most so often a cast (5) or a fight (1), a chance (3) | counts beside the cooldown; a draw of the fight's random numbers |
