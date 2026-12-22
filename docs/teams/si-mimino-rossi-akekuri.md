@@ -3,6 +3,8 @@
 > **The numbers on this page are too high** (2026-12-22). They predate round 91, which holds a melee operator's
 > clock at its own hit-stops: this team's list plays −8.2% since (32 paired seeds, both starts). The coming
 > round that drops combo triggers during a cooldown (round 94) searches the lists again and replaces them.
+> Only [the comparison for Mimino's slot](#is-mimino-the-best-for-her-slot-round-88) is newer: it stands on
+> round 91's engine and round 93's casual player.
 
 The team the owner plays now (game 1.7), Akekuri in the
 Endministrator's place ([the old team's page](si-mimino-rossi-endmin.md)
@@ -15,9 +17,10 @@ companion (no timeline rotation: the rule list plays the team),
 
 **In short** (round 88): the list below plays the team 13.1% better than
 the one here before (3.9% for a casual player), 19.5% above the
-Endministrator's team (14.0% casual). **Gilberta is still the better
-fourth, by about 14% for either player**, not by the 26% round 86 found:
-Mimino's list was the one with the most room left.
+Endministrator's team (14.0% casual). **Played by a person, Gilberta is
+the best fourth, by about 18%** (round 93). Played precisely she,
+Perlica and Pogranichnik are all 11 to 16% above Mimino, their order open
+until the lists are searched again.
 [The comparison](#is-mimino-the-best-for-her-slot-round-88) and
 [how to play each](#what-to-play).
 
@@ -110,9 +113,9 @@ A precise player changes three things
 ([-precise](../../examples/variants/si-gilberta-rossi-akekuri-precise.rules.json)):
 Akekuri's battle skill is never pressed, her ultimate waits for a Stagger
 bar below 70% or Rossi's combo lit, and Si's battle skill for Rossi's
-gauge to be half full or Si's combo lit. That is about 5% more than the
-simpler list for them (101,728 against 96,755) and 7% less for the casual
-player (69,330 against 74,871).
+gauge to be half full or Si's combo lit. That is 1.5% more than the
+simpler list for them (90,819 against 89,464) and 6% less for the casual
+player (66,381 against 70,408; 32 seeds from 1001, round 93).
 
 **How they were found.** Round 85's search, which plays other decisions
 from the list's own fight and learns from them (docs/design/rules.md
@@ -138,6 +141,8 @@ The precise player reacts to every cue in about 0.3 s; the casual player
 1.2 s and an ultimate in about 2.6 s, and presses a third of Rossi's
 second combos too early for its ring. The new list gains that player less,
 probably because Rossi's window after the combo is short for slow hands.
+On the engine since round 91 and with the casual player since round 93,
+this team's list plays 81,712 and 60,793 (32 seeds from 1001).
 
 ## Who contributes what
 
@@ -157,40 +162,49 @@ is pressed about 11 times a fight.
 
 ## Is Mimino the best for her slot? (round 88)
 
-**No: Gilberta is, by about 14% for either player.** Five candidates for
-the slot, Si, Rossi and Akekuri unchanged, each with the best list found
-for the player, on 48 fresh seeds (from 11001), both starts, paired
-against Mimino's:
+**No: Gilberta is, by about 18% for a casual player.** Five candidates
+for the slot, Si, Rossi and Akekuri unchanged, each with round 88's best
+list for the player, both starts, paired against Mimino's (round 93:
+the engine since round 91, the casual player since round 93, `tight` for
+the precise one, the owner's own Gilberta; a combo trigger during the
+cooldown still opens the window, which is to change):
 
-| In the slot | precise | casual | round 86 said |
-|---|---|---|---|
-| **Gilberta** (P2) | **+14.6% ± 0.6** (101,728) | **+14.2% ± 1.1** (74,871) | +25.9% / +10.9% |
-| Perlica (P5) | +12.2% ± 0.5 (99,637) | +9.0% ± 0.9 (71,489) | +7.3% / +0.5% |
-| Pogranichnik (P0), Thermite Cutter without dupes | +11.1% ± 0.5 (98,649) | +8.8% ± 1.0 (71,368) | +8.9% / +2.3% (with five dupes) |
-| **Mimino** | 0 (88,773) | 0 (65,592) | 0 |
-| Arcane (P0) | −0.3% ± 0.6 (88,547) | +2.5% ± 0.7 (67,236) | +8.5% / +7.7% |
+| In the slot | casual, 48 seeds from 11001 | casual before round 93 | precise, 32 seeds from 1001 | Lists |
+|---|---|---|---|---|
+| **Gilberta** (P2) | **+17.8% ± 1.3** (70,897) | +13.7% ± 1.0 (70,935) | +11.1% ± 0.8 (90,819) | [casual](../../examples/variants/si-gilberta-rossi-akekuri.rules.json), [precise](../../examples/variants/si-gilberta-rossi-akekuri-precise.rules.json) |
+| Perlica (P5) | +10.5% ± 1.1 (66,472) | +9.2% ± 1.0 (68,140) | +14.8% ± 0.6 (93,844) | [casual](../../examples/variants/si-perlica-rossi-akekuri.rules.json), [precise](../../examples/variants/si-perlica-rossi-akekuri-precise.rules.json) |
+| Pogranichnik (P0), Thermite Cutter without dupes | +7.1% ± 1.1 (64,425) | +9.2% ± 1.1 (68,152) | +15.9% ± 0.8 (94,697) | [casual](../../examples/variants/si-pogranichnik-rossi-akekuri.rules.json), [precise](../../examples/variants/si-pogranichnik-rossi-akekuri-precise.rules.json) |
+| Arcane (P0) | +2.9% ± 1.1 (61,948) | +1.7% ± 1.1 (63,459) | −1.3% ± 0.7 (80,635) | [casual](../../examples/variants/si-arcane-rossi-akekuri.rules.json), [precise](../../examples/variants/si-arcane-rossi-akekuri-precise.rules.json) |
+| **Mimino** | 0 (60,175) | 0 (62,393) | 0 (81,712) | [both](../../examples/si-mimino-rossi-akekuri.rules.json) |
 
-- **These replace round 86's margins** for the five (the last column).
-  There Mimino's list was as far as the older search could take it, 12%
-  below what it is now, while Gilberta's was already near its best, so
-  part of the gap was the lists', not the operators'. With one search and
-  one set of edits for all, Gilberta stays first and the precise player's
-  gap almost halves. Arcane loses the second place.
-- **Gilberta over Perlica** is +2.1% ± 0.7 played precisely, +4.7% ± 0.9
-  casually: clear, but small enough that gear could turn it. Perlica and
-  Pogranichnik are a tie (−1.0% ± 0.6, −0.2% ± 0.9).
-- **Pogranichnik depends on dupes.** With five of Thermite Cutter's, round
-  86's placeholder, he is first when played precisely (+18.0% ± 0.5) and
-  level with Gilberta casually (+14.8%). With none, or on his own
-  signature Never Rest (+8.6% ± 0.5 precise), he isn't.
+- **Trust the casual column for a person's play.** The precise player
+  presses some buttons for free: a rule that doesn't say its SP, or that
+  waits for what the button shows, costs no reaction (docs/design/rules.md
+  "The precise player's free presses"). Each search found its own such
+  presses, so the precise column partly ranks how far each search got with
+  them.
+- **The casual ranking holds** with the player who notices things, not
+  rules (round 93): Gilberta first, then Perlica and Pogranichnik, Arcane
+  and Mimino last. Gilberta is 6.7% ± 0.9 over Perlica. Perlica and
+  Pogranichnik are a tie: on 32 other seeds his precise list suits the
+  casual player better than his casual one (67,207 against 65,488, and
+  Perlica's 65,316).
+- **The precise order is not settled.** On round 88's engine Gilberta was
+  first (+14.6%, Perlica +12.2%, Pogranichnik +11.1%, Arcane −0.3%).
+  Round 91's hit-stops alone, with the same lists, put her third (the
+  precise player itself didn't change here). All lists are to be searched
+  again on the coming engine.
+- **Round 86's margins** (the sweep below) are older still: Mimino's list
+  was then 12% below what round 88 made of it.
+- **Pogranichnik depends on dupes** (round 88's numbers). With five of
+  Thermite Cutter's, round 86's placeholder, he was first when played
+  precisely (+18.0% ± 0.5) and level with Gilberta casually (+14.8%). With
+  none, or on his own signature Never Rest (+8.6% ± 0.5 precise), he
+  wasn't.
 - **What the lists have in common**: all five play Rossi's ultimate only
   with no Cryo on the enemy. Perlica's precise list also waits for
   Electrification, and Pogranichnik presses his battle skill whenever the
   enemy hasn't Breach.
-- **Coming**: a correction that slows the controlled melee operator's
-  basic attacks (about −1.8% on this team). Si stays in control whoever
-  has the slot, so every row moves together; Gilberta against Perlica
-  played precisely is the one margin of that size.
 - Seven more got the two best list shapes on 8 seeds without a search of
   their own (the Endministrator, Da Pan, Chen Qianyu, Liino, Wulfgard,
   Xaihi, Antal): none came near these. The rest weren't played again;
@@ -206,13 +220,11 @@ casual start and everybody's second precise start were cut for CPU time). Every 
 search kept was then tried on every candidate's list, twice. The code is
 round 89's, with Rossi's own hit-stop and the ring on the second combo.
 
-**The casual lists say each press once.** The simulated casual player
-draws a new delay for every rule, so a list that names the same press in two
-rules notices it twice as well: naming every rule twice is worth +14 to
-+18% with no change in what is played (docs/design/rules.md "What a second
-rule for one press buys (round 88)"). The casual searches had kept such edits
-(Gilberta's gained 6 points by them), so none is in the lists or the
-table here.
+**The casual lists say each press once.** Until round 93 the simulated
+casual player drew a new delay for every rule, so a list naming one press
+in two rules noticed it twice as well (docs/design/rules.md "What a second
+rule for one press buys (round 88)"). The casual searches had kept such
+edits (Gilberta's gained 6 points by them); none is in the lists here.
 
 ## The sweep of 26 operators (round 86)
 
@@ -223,7 +235,7 @@ others it is still the best there is, and Mimino's own list has since
 gained 12%, so those behind Mimino here are further behind now unless
 their lists gain as much.
 
-undefined| # | In the slot | 32 seeds from 1001, same search for all | 48 from 2001, after a longer search | casual, 48 from 2001 | What it gives here |
+| # | In the slot | 32 seeds from 1001, same search for all | 48 from 2001, after a longer search | casual, 48 from 2001 | What it gives here |
 |---|---|---|---|---|---|
 | 1 | **Gilberta** (P2) | **+20.79% ± 1.00** | **+25.91% ± 0.73** | **+10.88% ± 0.96** (the plain list) | her ultimate's Arts Susceptibility, team energy and Arts DMG; no SP spent |
 | 2 | Arcane (P0) | +8.45% ± 1.05 | +8.50% ± 0.73 | +7.69% ± 0.93 | Corrosion, Eternal Xiranite, SP from her combo |
@@ -292,7 +304,9 @@ her (the precise list, full energy), 17,339 with Mimino.
 
 **Playing with Gilberta**: [the lists above](#with-gilberta).
 
-**With the owner's own Gilberta nothing changes** (2026-12-22): P2,
+**With the owner's own Gilberta nothing changes** (2026-12-22, on round
+88's engine and both players as they were then; the table at the top has
+the owner's): P2,
 skills 12/12/12/12, Delivery Guaranteed 9/9/4, Eternal Xiranite Armor,
 Gloves T1 and Auxiliary Arm ×2, fully upgraded, against the placeholder
 the table above played. 48 seeds from 15001, both starts, against

@@ -832,8 +832,8 @@ export function earliestGates(ctx: TimelineContext, st: TimelineState, operator:
 }
 
 /**
- * The cue class a press waited for (the gate that opened last), in the player model's classes (engine policyplayer.ts
- * cueClassOf reads a rule's cue the same way): a combo's window or cooldown, `icon`; SP, `gauge`; ultimate energy,
+ * The cue class a press waited for (the gate that opened last), in the player model's classes (engine policyplayer.ts;
+ * its player waits for what changed last the same way, noticing.ts): a combo's window or cooldown, `icon`; SP, `gauge`; ultimate energy,
  * `ultimate`; a finisher's Stagger, `stagger`; a kit condition (`available`), `condition`; the operator's own action,
  * `lock` (a chained press, no cue); `forced`, `censored`, `cooldown` and `other` apart.
  */

@@ -12,7 +12,7 @@ export default command({
   usage: `  efsim player [<rules.json>…]            The player profiles the rule-playing commands take (--player): per cue
                                           class (what the player must notice) the delay's median, mean, 90th
                                           and 99th percentiles and the share of onsets missed at first; then
-                                          each list's rules by the class its cue reads, how each visible state
+                                          each rule's cue classes, how each visible state
                                           a cue reads shows on screen (the kit's visible "why": Si's Artful
                                           Intent is her battle-skill button showing Initial Stroke), and the hard
                                           cues (corner bars, timers) it leans on
@@ -32,17 +32,17 @@ export default command({
       lines.push(table(["class", "median s", "mean s", "90% s", "99% s", "missed at first"], profileRows(p), ["l", "r", "r", "r", "r", "r"]));
       lines.push(`timers (since): the perceived seconds off by ${(p.timerError * 100).toFixed(0)}% (sd, both ways); no delay over ${p.maxSeconds} s`);
     }
-    const p = profiles[profiles.length - 1] as PlayerProfile;
+
     for (const file of args) {
       const list = readRuleList(file);
-      lines.push("", `${file} (classes by player ${p.name}):`);
+      lines.push("", `${file}:`);
       const cueOf = (rule: number) => list.rules[rule - 1]?.when ?? { combo: "?" };
-      lines.push(table(["#", "class", "reads", "cue"], listClasses(p, list).map((r) => [String(r.rule), r.cls, r.leaves.join(", "), describeCue(ctx.data(), cueOf(r.rule))]), ["r", "l", "l", "l"]));
+      lines.push(table(["#", "reads", "cue"], listClasses(list).map((r) => [String(r.rule), r.leaves.join(", "), describeCue(ctx.data(), cueOf(r.rule))]), ["r", "l", "l"]));
       // How each visible state a cue reads shows on screen (engine cueSigns, the kit's `visible.why`; round 72).
       const signs = new Map<string, number[]>();
-      for (const r of listClasses(p, list)) for (const s of cueSigns(ctx.data(), cueOf(r.rule))) signs.set(s, [...(signs.get(s) ?? []), r.rule]);
+      for (const r of listClasses(list)) for (const s of cueSigns(ctx.data(), cueOf(r.rule))) signs.set(s, [...(signs.get(s) ?? []), r.rule]);
       if (signs.size) lines.push("On screen (the states the cues read, as the kit says they show):", ...[...signs].map(([s, rules]) => `  ${s} (rule${rules.length === 1 ? "" : "s"} ${rules.join(", ")})`));
-      const hard = hardCueLines(p, list);
+      const hard = hardCueLines(list);
       lines.push(hard.length ? `Hard cues: ${hard.join("; ")}.` : "Hard cues: none (no corner bar, no timer).");
     }
     lines.push("", `Classes: ${CUE_CLASSES.join(", ")} (docs/design/rules.md "The player model").`);

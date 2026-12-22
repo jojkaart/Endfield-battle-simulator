@@ -236,16 +236,18 @@ only where it hides such a mechanism.
   casts and the controlled chain breaks off are the check. A team with
   Typhoeus or a shield gains from it.
 - **The owner's Si team** (rounds 80, 82, 86, 88; docs/teams/si-mimino-rossi-akekuri.md):
-  its list gained 13% (4% casual) in round 88; for Mimino's slot, one search for
-  all, Gilberta is first (+14.6% precise, +14.2% casual), then Perlica and
-  Pogranichnik (+12/+9%, +11/+9%), Arcane level with Mimino when precise; the owner's own
-  Gilberta plays the same (+14.3 / +14.8%); next `efsim gear-loop` on that team, the
-  controlled operator, a replay once the controlled melee attacks slow down.
-- **The casual player notices a press once per rule** (round 88, rules.md
-  "What a second rule for one press buys"): a press named twice is worth
-  +14–18% to that player with the play unchanged, and a `shows` cue costs no
-  delay; next one noticing per press in policy.ts, then the casual
-  searches (the two Typhoeus teams' first).
+  its list gained 13% (4% casual) in round 88; for Mimino's slot Gilberta is first
+  for a casual player (+17.8%, round 93), then Perlica and Pogranichnik (+10.5, +7.1%);
+  the precise order is open since round 91 (+11 to +16% for the three): next the lists
+  searched again with `shut`, then `efsim gear-loop` on that team and the controlled operator.
+- **The simulated player notices things, not rules** (round 93, rules.md
+  "Noticing"): a reworded list is worth the same, a button costs a look.
+  Next the casual searches again (the two Typhoeus teams' first).
+- **The precise player presses some buttons for free** (round 93, rules.md
+  "The precise player's free presses"): a rule that doesn't say its SP, or
+  whose `shows` comes true, has no delay under `tight`, and the lists are
+  tuned to it (0 to −16% without). Next `tight` as a plain profile: the
+  example lists searched again under it, then the port to lean.
 - **Contribution:** `efsim rules --contribution` (round 75) credits
   buffs, debuffs, statuses and Stagger, and (round 76) the SP-funded
   damage by the team's skill SP, with the SP rate and the controlled

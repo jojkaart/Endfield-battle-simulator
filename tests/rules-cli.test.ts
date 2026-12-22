@@ -21,6 +21,17 @@ const OWNER = join(ROOT, "examples/estella-si-akekuri-arcane.scenario.json");
 const owner = readScenario(OWNER);
 const SI = "chr_0036_jsspsi";
 
+describe("the plain report", () => {
+  it("its robustness line plays the bot and the slow player as the other runs: on the same seeds, with the same rolled crits", async () => {
+    // Rossi's crit triggers make the fight's crits rolled: at expected crits none of them would fire.
+    const scenario = readScenario(join(ROOT, "examples/si-mimino-rossi-akekuri.scenario.json"));
+    const list = readRuleList(join(ROOT, "examples/si-mimino-rossi-akekuri.rules.json"));
+    const at = async (reactionSeconds: number) => JSON.parse(await rulesCommand(data, scenario, list, "l", { seconds: 40, seeds: 2, workers: 1, json: true, reactionSeconds })) as RulesRecord;
+    const [bot, normal, slow] = [await at(0), await at(0.3), await at(0.6)];
+    expect(normal.robust).toEqual({ bot: bot.sustained.mean, normal: normal.sustained.mean, slow: slow.sustained.mean });
+  });
+});
+
 describe("assumption switches", () => {
   it("the kits register test 109's question for Si, with the data's reading as the default", () => {
     const a = kitAssumptions(data).find((x) => x.id === "si-haste-every-end");
