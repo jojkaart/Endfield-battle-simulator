@@ -40,6 +40,24 @@ features should take; and down to 300 lines a file, since the largest has about 
 [list](design/lean-core.md#settled-rules) with what a log would have to show: the player's cue reads the Stagger bar as
 full between a Stagger's end and the next blow, and a teammate asked before a jump counts the frames it will skip.
 
+**The review's findings** (a fresh agent's, at 1fa14b9c: 876 random fights agree but for the first) and what came of them:
+
+- The player's cue read a Stagger bar at exactly 20% as 0.1999…, so "at least 20%" failed. Fixed: percent, worked out as
+  the engine does; the random lists now draw every 5% step.
+- A feature needs a kit that plays, and most kits need features of two or three sets, so no set could have committed
+  alone. In stage 2 the rules' made-up kits count as users; the map says which kits wait for which two sets.
+- Three rules no test held (a jump inside another's frames, a reaction made in a stop, when a reaction's DMG bonus is
+  read) have one each, seen failing with its rule broken.
+- Enemies were missing from the map: the example team is refused against 145 of 451. Ranks and control immunity are set
+  A's, what a stage gives its enemies a round of its own after the sets; an enemy without a Stagger bar or without
+  attributes at the fight's level is refused by name.
+- Weapons nobody in the team can wear were never compared; the first operator wears them now. Trying them showed that the
+  census was wrong: alone, a weapon that waits for a teammate's heal seems to play. It puts each kit into the team now,
+  and 70 kits play, not 75.
+
+**Many copies at once** (the owner's requirement): four processes started at a core nobody had built yet all came to the
+same whole file, and four at a built one play the same fight at once; a principle and a test say so.
+
 ## 2026-12-22: Round 88: Gilberta or Mimino beside Si, Rossi and Akekuri, and round 85's lists promoted
 
 **Goal.** Round 86 ranked Gilberta 26% over Mimino in the owner's team;
