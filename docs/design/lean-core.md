@@ -11,6 +11,10 @@ right on its own. So a principle here is something a round can be refused for, a
 
 ## Principles
 
+**Complexity has to have a useful purpose** (the owner, 2026-12-22). Every principle below is a case of it. Whoever adds a
+part, a step or an exception says what it is for: a rule of the game that a team comparison needs, a measured speed, a
+mistake it prevents. Without such an answer it doesn't go in, and what has lost its purpose comes out.
+
 The project's own principles ([design.md](../design.md#architectural-principles)) hold too. These are stricter.
 
 **What goes in**

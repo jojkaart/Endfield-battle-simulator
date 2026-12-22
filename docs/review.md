@@ -23,8 +23,9 @@ In doubt, the code review. A round that skips a step the table asks for says so 
    it says in a few sentences how it would do the same job itself, as simply as it can, and compares. Signs to look for:
    a part that exists to serve another part of the plan; several steps where the data could go straight there; a general
    form with one user; a special case that a different layout would make ordinary; a thing that has to be kept in step with
-   another by hand; an explanation longer than the thing explained. A simpler way that does the job wins, unless the plan
-   says what it would lose. Then: what exists already, which principle the plan breaks, and which case would break the
+   another by hand; an explanation longer than the thing explained. Complexity has to have a useful purpose: some of it is
+   the game's own and stays, and the reviewer asks of the rest what it is for. A simpler way that does the job wins, unless
+   the plan says what it would lose. Then: what exists already, which principle the plan breaks, and which case would break the
    plan. The author answers each point in the plan.
 3. **Implement**, in commits a reader can follow, the fast tests green at each.
 4. **Test**: the named tests, the comparison or measure that the change needs; not yet the whole premerge.
