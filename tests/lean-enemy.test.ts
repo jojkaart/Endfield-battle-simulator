@@ -2,7 +2,7 @@
 // made-up kit a rule, as tests/lean-rules.test.ts has them: the engine plays every fight beside it and must agree.
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
-import { Attr, type KitApplication, type KitBuff, type KitHit, type KitTrigger, type ValueExpr } from "@efsim/engine";
+import { Attr, type ArtsElement, type KitApplication, type KitBuff, type KitHit, type KitTrigger, type ValueExpr } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
 import { gives, hitOf, inflict, onCast, play, raises, strike, when, type Act, type EndState, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
@@ -83,8 +83,14 @@ describe("what a hit gives after its damage", () => {
   });
 
   it("is multiplied by one more number where something held before the hit did anything", () => {
-    const burns: Act = { kind: "battle", hits: [{ extraScale: [{ value: 2, if: { enemyStatus: "combustion" } }], applies: [{ kind: "forcedReaction", status: "combustion" }] }] };
-    expect(played({ skills: { burns } }, "burns", "burns").landed.filter(([, what]) => what === "a.burns 1").map(([, , damage]) => damage)).toEqual([1, 2]);
+    const burns = (scaleValue: number): Act => ({ kind: "battle", hits: [{ scaleValue, extraScale: [{ value: 2, if: { enemyStatus: "combustion" } }], applies: [{ kind: "forcedReaction", status: "combustion" }] }] });
+    const twice = (scaleValue: number) => played({ skills: { burns: burns(scaleValue) } }, "burns", "burns").landed.filter(([, what]) => what === "a.burns 1").map(([, , damage]) => damage);
+    expect([twice(1), twice(3)]).toEqual([[1, 2], [3, 6]]);
+  });
+
+  it("is as strong as a buff has layers", () => {
+    const counts: Act = { kind: "battle", hits: [{ scaleValue: { sum: [1, { buffLayers: "own" }] }, buffs: [{ buff: "own" }] }] };
+    expect(played({ skills: { counts }, buffs: [raises("own", 0, { duration: 9, maxStacks: 2 })] }, "counts", "counts", "counts").landed.map(([, , damage]) => damage)).toEqual([1, 2, 3]);
   });
 
   it("has the multiplier the fight says before the hit applies anything, or a trigger on that acts", () => {
@@ -436,6 +442,14 @@ describe("using up an infliction", () => {
     const kit = { skills: { fire: applies(inflict("fire", 2)), takes }, stacks: [{ id: "own", label: "own", max: 9 }], buffs: [raises("own", 0.5)], triggers: [when("own", { event: "inflictionConsumed" }, gives("own"))] };
     const { state } = played(kit, "fire", "takes");
     expect([state.statuses.infliction?.stacks, state.buffs.active.length]).toEqual([2, 0]);
+  });
+
+  it("is heard of every element", () => {
+    const after = (element: ArtsElement) => {
+      const skills = { arts: applies(inflict(element)), takes: applies({ kind: "consumeInfliction" }), strike };
+      return played({ skills, buffs: [raises("own", 0.5)], triggers: [when("own", { event: "inflictionConsumed" }, gives("own"))] }, "arts", "takes", "strike").landed.at(-1)?.[2];
+    };
+    expect((["fire", "pulse", "cryst", "natural"] as const).map(after)).toEqual([1.5, 1.5, 1.5, 1.5]);
   });
 });
 
