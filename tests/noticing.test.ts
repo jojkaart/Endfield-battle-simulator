@@ -125,8 +125,14 @@ describe("what a rule waits for", () => {
 });
 
 describe("one glance for a press", () => {
-  it("what comes up while something about the press is still being noticed shares its draw; two presses don't", () => {
-    const { at } = watching([{ when: sp }, { when: vulnerable }, { when: sp, first: { operator: "B", cast: "battle" } }], [2, 7, 7]);
+  it("what comes up at one moment shares its draw, for every press: they don't race, the list's first goes first", () => {
+    const { at } = watching([{ when: sp }, { when: sp, first: { operator: "B", cast: "battle" } }], [3, 1]);
+    at(0);
+    expect(at(10, "sp", "button")).toEqual([10 + 3 * SLOW.gauge, 10 + 3 * SLOW.gauge]);
+  });
+
+  it("so does what comes up while something about the press is still being noticed", () => {
+    const { at } = watching([{ when: sp }, { when: vulnerable }], [2, 7]);
     at(0);
     at(0, "sp", "button");
     expect(at(50, "sp", "button", "vulnerable")[1]).toBe(50 + 2 * SLOW.status);
