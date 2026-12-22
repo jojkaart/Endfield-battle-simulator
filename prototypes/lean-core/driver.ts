@@ -175,7 +175,16 @@ export function createDriver(core: Core, model: Model, given: RuleList, labels: 
     const skill = core.buttonSkill(s.op, s.kind);
     if (skill < 0) return -1;
     if (s.shows !== null && !s.shows.has(skill)) return SKIP;
+    if (core.pressRing(skill) === 1) return -1;
     return core.startsNow(skill) ? skill : -1;
+  };
+
+  /** The ring of a step's press (core pressRing), 0 where its button shows none. */
+  const ringed = new Set(names.skills.flatMap((_, s) => ((model.i["skRing"] as Int32Array)[s]! >= 0 ? [String(skOp[s]) + ":" + String((model.i["skKind"] as Int32Array)[s])] : [])));
+  const ringOf = (s: Step): number => {
+    if (!ringed.has(`${s.op}:${s.kind}`)) return 0;
+    const skill = core.buttonSkill(s.op, s.kind);
+    return skill < 0 ? 0 : core.pressRing(skill);
   };
 
   // The presses still to come: the opener, or the rest of the rule that fired.
@@ -236,10 +245,16 @@ export function createDriver(core: Core, model: Model, given: RuleList, labels: 
         }
         if (openerEnd < 0 && openerLeft === 0) openerEnd = frame;
         if (skill < 0 && head >= queue.length) {
+          // The operator whose press's ring a rule above waits for.
+          let waiting = -1;
           for (let i = 0; i < n && skill < 0; i++) {
-            if (onset[i] === -1 || frame < seen[i]! || may[i] === 0) continue;
+            if (onset[i] === -1 || may[i] === 0) continue;
             const steps = rules[i]!;
-            const next = startable(steps[0]!);
+            const first = steps[0]!;
+            const ring = first.kind < 0 ? 0 : ringOf(first);
+            if (ring === 1) waiting = first.op;
+            if (waiting === first.op || (frame < seen[i]! && ring !== 2)) continue;
+            const next = startable(first);
             if (next < 0) continue;
             skill = next;
             lastPress[steps[0]!.key] = frame;

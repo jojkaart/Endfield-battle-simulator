@@ -99,6 +99,7 @@ export interface Core {
   // Gates (timing.ts, buttons.ts), at the state's frame.
   startsNow(skill: number): boolean;
   buttonSkill(op: number, kind: number): number;
+  pressRing(skill: number): number;
   comboIcon(op: number, kind: "up" | "next"): boolean;
   ultimateReady(op: number): boolean;
   nextChange(until: number, levels: readonly number[]): number;
@@ -185,7 +186,7 @@ export function createCore(model: Model, generate?: Generate): Core {
   const burstBase = num("burstBase");
   const liftBase = num("liftBase");
   const [code, consts, frames, scales, ends, combos, apps, hitBuffs, burstDelay, statusFrames] = [I("code"), F("consts"), I("frames"), F("scales"), I("ends"), I("combos"), I("apps"), I("hitBuffs"), I("burstDelay"), I("statusFrames")];
-  const [skOp, skBit, skKind, skSpec, skPriority, skDuration, skExclusive, skMark, skSp, skEnergy, skCooldown, skCdStart, skBeside, skChainStep, skKeepsChain, skAvailable, skFollowUpOnly] = [I("skOp"), I("skBit"), I("skKind"), I("skSpec"), I("skPriority"), I("skDuration"), I("skExclusive"), I("skMark"), F("skSp"), F("skEnergy"), I("skCooldown"), I("skCdStart"), I("skBeside"), I("skChainStep"), I("skKeepsChain"), I("skAvailable"), I("skFollowUpOnly")];
+  const [skOp, skBit, skKind, skSpec, skPriority, skDuration, skExclusive, skMark, skSp, skEnergy, skCooldown, skCdStart, skBeside, skChainStep, skKeepsChain, skAvailable, skFollowUpOnly, skRing] = [I("skOp"), I("skBit"), I("skKind"), I("skSpec"), I("skPriority"), I("skDuration"), I("skExclusive"), I("skMark"), F("skSp"), F("skEnergy"), I("skCooldown"), I("skCdStart"), I("skBeside"), I("skChainStep"), I("skKeepsChain"), I("skAvailable"), I("skFollowUpOnly"), I("skRing")];
   const [skWindow, skNeedsWindow, skOwnWindow, skHits0, skHits1, skGain, skGainNatural, skGainSource, skEnergy0, skEnergy1, skJumps0, skJumps1, skEnds0, skEnds1, skPaths, skWindows0, skWindows1, skChain0, skChain1, skChannels0, skChannels1] = [I("skWindow"), I("skNeedsWindow"), I("skOwnWindow"), I("skHits0"), I("skHits1"), F("skGain"), I("skGainNatural"), I("skGainSource"), I("skEnergy0"), I("skEnergy1"), I("skJumps0"), I("skJumps1"), I("skEnds0"), I("skEnds1"), I("skPaths"), I("skWindows0"), I("skWindows1"), I("skChain0"), I("skChain1"), I("skChannels0"), I("skChannels1")];
   const [teFrame, teRatio, teDetached, jmAt, jmTo, jmIf, pathSlow0, pathSlow1, slowFrom, slowScale, slowLen, wnFrom, wnTo, wnSkills, chSkill, chFrom, chUntil, chEnd, cnFrom, cnTo, cnFinisher] = [I("teFrame"), F("teRatio"), I("teDetached"), I("jmAt"), I("jmTo"), I("jmIf"), I("pathSlow0"), I("pathSlow1"), I("slowFrom"), I("slowScale"), I("slowLen"), I("wnFrom"), I("wnTo"), I("wnSkills"), I("chSkill"), I("chFrom"), I("chUntil"), I("chEnd"), I("cnFrom"), I("cnTo"), I("cnFinisher")];
   const [hitExtraIf, hitExtra, hitValue, hitFixed, hitFlags, hitKind, hitClass, hitLaunch, hitScale, hitFrames0, hitFrames1, hitApps0, hitApps1, hitBuffs0, hitBuffs1, hitEnergy, hitPoise, hitSp, hitSpNatural, hitSpSource] = [I("hitExtraIf"), F("hitExtra"), I("hitValue"), I("hitFixed"), I("hitFlags"), I("hitKind"), I("hitClass"), I("hitLaunch"), F("hitScale"), I("hitFrames0"), I("hitFrames1"), I("hitApps0"), I("hitApps1"), I("hitBuffs0"), I("hitBuffs1"), I("hitEnergy"), I("hitPoise"), I("hitSp"), I("hitSpNatural"), I("hitSpSource")];
@@ -450,9 +451,9 @@ export function createCore(model: Model, generate?: Generate): Core {
     qKey[i]! += n * FRAME;
   }
   /** shiftClock for one clock; `also` a second (the world's shift takes the enemy's along). */
-  function shiftItems(clock: number, also: number, start: number, n: number): void {
+  function shiftItems(clock: number, also: number, start: number, n: number, bursts = true): void {
     for (let i = 0, end = N[QN]!; i < end; i++) {
-      if (qF[i]! <= start || (qClock[i] !== clock && qClock[i] !== also)) continue;
+      if (qF[i]! <= start || (qClock[i] !== clock && qClock[i] !== also) || (!bursts && qKind[i] === Q_BURST)) continue;
       moveItem(i, n);
       if (qLaunch[i]! > start) qLaunch[i]! += n;
     }
@@ -465,12 +466,13 @@ export function createCore(model: Model, generate?: Generate): Core {
   function cancelCast(cast: number, frame: number): void {
     for (let i = N[QN]! - 1; i >= 0; i--) if (qCast[i] === cast && (qKind[i] === Q_JUMP || (qF[i]! > frame && bound(i) > frame))) drop(i);
   }
-  function jumpItems(cast: number, at2: number, length: number): void {
+  /** jumpCast: `held`, the frames a hold that started on the jump's own frame has moved the cast's later items. */
+  function jumpItems(cast: number, at2: number, length: number, held: number): void {
     for (let i = N[QN]! - 1; i >= 0; i--) {
       if (qCast[i] !== cast) continue;
       const b = bound(i);
       if (b <= at2) continue;
-      if (b < at2 + length) {
+      if (b < at2 + length + held) {
         drop(i);
         continue;
       }
@@ -899,9 +901,9 @@ export function createCore(model: Model, generate?: Generate): Core {
     shiftItems(M.CLOCK_WORLD, M.CLOCK_ENEMY, start, n);
     for (let k = 0; k < nWindows; k++) if (wUntil[k] !== -1) wUntil[k] = later(wUntil[k]!, start, n);
   }
-  function shiftOperator(op: number, start: number, n: number): void {
+  function shiftOperator(op: number, start: number, n: number, bursts = true): void {
     if (n === 0) return;
-    shiftItems(M.CLOCK_OP + op, -1, start, n);
+    shiftItems(M.CLOCK_OP + op, -1, start, n, bursts);
     if (acSkill[op] !== -1) {
       acFrame[op]! += n;
       for (let k = op * 4, end = k + acSkips[op]!; k < end; k++) skAt[k]! += n;
@@ -1250,6 +1252,10 @@ export function createCore(model: Model, generate?: Generate): Core {
         case M.A_JUDGE_JUMP:
           judgeJump(a, owner, frame);
           break;
+        case M.A_HIT_STOP:
+          // dilateClocks: a hit-stop on its operator's own clock, not on its bursts on their way.
+          shiftOperator(owner, frame, x, false);
+          break;
         case M.A_CONTROL:
           // Controls alone (features.ts): their events stay in the queue.
           for (let p = x; p < acB[a]!; p += 5) if (apps[p + 1]! < 0 || cond(apps[p + 1]!)) expireEnemy(frame), applyToEnemy(p, frame, owner, M.K_NONE);
@@ -1511,12 +1517,18 @@ export function createCore(model: Model, generate?: Generate): Core {
   }
   function landBurst(op: number, element: number, kind: number, frame: number): void {
     const b = eTail;
+    // A Combustion ending here is over for the burst, but its last tick, due on this frame after it, still lands (withDueTicks).
+    const level = rsEnd[0] === frame && rsTick[0] === frame ? rsLevel[0]! : 0;
     expireEnemy(frame);
     emit(L_BURST + element * nOps + op, M.E_BURST, op, 1, -1, element, 0, 0);
     if (hasBefore) run(b, 1, W_ALL, F_BEFORE, op, kind, frame, false);
     landStatus(opBurst[op * 6 + element]!, op, frame, burstBase, opLevelArts[op]!, 0, 0, true);
     run(b, 1, W_ALL, F_AFTER, op, kind, frame, true);
     eTail = b;
+    if (level > 0 && rsLevel[0] === 0) {
+      rsLevel[0] = level;
+      rsTick[0] = frame;
+    }
   }
   function tickCombustion(frame: number): void {
     const op = rsOp[0]!;
@@ -1691,21 +1703,23 @@ export function createCore(model: Model, generate?: Generate): Core {
   }
   function takeJump(op: number, cast: number, from: number, to: number, frame: number): void {
     const length = to - from;
+    const held = Math.max(0, from - playhead(op, frame));
+    const until = frame + length + held;
     marked = 0;
     for (let p = 0, n = N[BN]!; p < n; p++) {
       const s = bo[p]!;
-      if (bWith[s] === cast && bfOwner[bDef[s]!] === op && bEnd[s]! > frame && bEnd[s]! < frame + length) marks[marked++] = s;
+      if (bWith[s] === cast && bfOwner[bDef[s]!] === op && bEnd[s]! > frame && bEnd[s]! < until) marks[marked++] = s;
     }
     if (marked > 0) endMarked(0, frame), dropMarked();
     for (let p = 0, n = N[BN]!; p < n; p++) {
       const s = bo[p]!;
-      if (bWith[s] !== cast || bfOwner[bDef[s]!] !== op || bEnd[s]! < frame + length) continue;
+      if (bWith[s] !== cast || bfOwner[bDef[s]!] !== op || bEnd[s]! < until) continue;
       if (bEnd[s] !== INF) bEnd[s]! -= length;
       bSkip[s]! += length;
       N[DUE_KNOWN] = 0;
       touch(bDef[s]!);
     }
-    jumpItems(cast, frame, length);
+    jumpItems(cast, frame, length, held);
     const k = op * 4 + acSkips[op]!++;
     if (acSkips[op]! > 4) fail("more than four jumps in a cast");
     skFrom[k] = from;
@@ -2009,6 +2023,17 @@ export function createCore(model: Model, generate?: Generate): Core {
     }
     return best;
   }
+  /** Where a skill's press ring stands (buttons.ts pressRing): 2 on, 1 coming, 0 none or past. */
+  function pressRing(skill: number): number {
+    const def = skRing[skill]!;
+    if (def < 0) return 0;
+    for (let p = 0, n = N[BN]!; p < n; p++) if (bDef[bo[p]!] === def && bCast[bo[p]!] === -1 && bEnd[bo[p]!]! > N[FRAME_NOW]!) return 2;
+    for (let i = 0; i < N[QN]!; i++) {
+      if (qKind[i] !== Q_ACTION && qKind[i] !== Q_AFTER) continue;
+      for (let a = trActs0[qA[i]!]!, end = trActs1[qA[i]!]!; a < end; a++) if (acKind[a] === M.A_BUFF && acA[a] === def) return 1;
+    }
+    return 0;
+  }
   /** Whether an operator's combo icon is lit, and (`next`) the one the shared key fires (policy.ts comboIcon). */
   function lit(s: number, frame: number): boolean {
     return ready[s]! <= frame && (skNeedsWindow[s] === 0 || windowOpen(skWindow[s]!, frame));
@@ -2153,7 +2178,7 @@ export function createCore(model: Model, generate?: Generate): Core {
   hears = made?.hears ?? null;
   conds = made?.conds ?? null;
   return {
-    model, bytes, reset, advance, cast, startsNow, buttonSkill, comboIcon, ultimateReady, nextChange, view, log, castLog,
+    model, bytes, reset, advance, cast, startsNow, buttonSkill, pressRing, comboIcon, ultimateReady, nextChange, view, log, castLog,
     snapshot: (into) => into.set(block),
     restore: (from) => {
       block.set(from);

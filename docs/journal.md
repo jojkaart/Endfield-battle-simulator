@@ -4,9 +4,83 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 420 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 421 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-22: Round 89: Rossi's ring and hit-stops, jumps under a hold, the icon behind a buff's window
+
+**Goal.** Four engine leads by what they do to a team comparison: Rossi's
+sequence 2 (perfect 46 of 53 times in the log check, 4 of 43 in the unaided
+simulation), a jump under a running hold, an Arts Burst on a Combustion's
+last frame, three stale lines of the assumptions `simulate` prints.
+
+**Rossi's sequence 2.** Both sides were off. The ring is right (sequence 1's
+frames 52 to 64, the data's 0.5 s and 0.4 s).
+- The check read the perfect hit at frame 29 of its cast. The data stops her
+  0.4 s at frame 27 of that path (a HitStopAction, 10 frames held), so the
+  hit comes 39 frames after the press, and every logged press was placed 10
+  frames late: 60 to 76 frames after sequence 1, past the ring. The
+  simulation pressed there and landed late. The logs alone show it
+  (scripts/probes/rossi/sequence2.ts): 33 of 53 hits come 1.91 to 2.34 s
+  after sequence 1's first afterhit, the ring plus 39 frames being 1.93 to
+  2.30; the presses that missed (7) are all but one before the ring. Sequence
+  1 has its own, 7 frames, while she's controlled (its two hits 203–244 ms
+  apart in one group of casts, 416–460 in another).
+- A `timeDilation` action now reads a skill's HitStopAction
+  (kits.ts hitStopAsDilation), and a hit its own cast's stop holds carries it
+  for the placement (KitHit.ownHeld).
+- A hit-stop no longer holds its operator's buffs: held, Rossi's Wolven
+  Blood outlasted the log's (8f32 plain 448 → 401); run on, that is gone and
+  five Typhoeus logs gain. The target's part holds nothing (802e 442 → 366
+  with it).
+- The rule driver's 0.3 s player pressed 5 to 13 frames after the icon,
+  always before the ring. It now waits for it (KitSkill.pressRing, buttons.ts
+  pressRing), and a player profile misses a share (ringMiss). The example
+  with Rossi gains nothing measurable (−0.18% ± 0.98): the perfect hit has
+  the late one's multiplier, and nobody there consumes the extra Vulnerable
+  stack. Mi Fu does: her unaided error went −52.7 → −35.3%.
+
+**The others.**
+- A jump on the frame a hold starts (a hit there breaks the Stagger bar):
+  takeJump reads the hold from the action's playhead. No example fight in 80
+  met it, no log moved.
+- The burst: the game's Combustion ticks on a buff of its own of 11 s, so
+  nothing at 10 s takes the tenth tick; the logs can't say (one series of
+  303 reaches nine ticks). 2 of 2384 bursts in 80 fights met it.
+- The assumptions a result carries come from the registry's words for the
+  run's own readings.
+
+**Found on the way.** A combo behind Rossi's sequence 2 icon waited for good
+in earliestStart (its window has no end but a buff's), and under Tower 25's
+combo rate the unaided run of 6a02 never came back: it waits for the buff's
+end now.
+
+**Decisions.**
+- Kept though the hold-outs lose 15 plain hits (74.8 → 74.7%; mismatch 10.4%
+  and damage 2.5% the same; 2 better, 3 worse, 1 mixed). What the
+  development logs lose is Corrosion's ramp a step off for some hits (6a02
+  16, 3f78 and 4a64 one), her combo's slow-down 10 frames earlier and the
+  hidden holds placed anew around it; the cause is in the data and in the
+  logs' timing apart from the check.
+- Held back: a perfect start past the ring's end as a late press
+  (docs/tried/2026-12-22-ring-end-late-path.diff).
+
+**Checks.** Development plain 85.1 → 85.0%, 7 better, 5 worse; the times the
+replay had to drop her late path's jump for a logged perfect hit 40 → 18
+(`zmdlogs decisions --all --kind JUMPDROP`), the kit's own ring agreeing in
+the others; the unaided
+runs' mean −25.6 → −25.2% (d572 −40 → −29, 99fb −39 → −23, 2fd9 −56 → −46,
+c7dd −37 → −23%; 802e −26 → −52%: her perfect hit at 34.47 s, half a second
+after the late one's, finds no infliction to consume, so no Lift, no
+Vulnerable for the next battle skill's wolves and no Razor Clawmark under
+her ultimate). The lean core
+agrees with the engine over 32 seeds; its Rust port isn't updated.
+
+**Left.** The large one: every melee basic attack has such a stop on its
+attacker, which the engine leaves out, and the logs' chains are 10–20%
+slower for it (open-problems "Known model errors" 5): a bias between a melee
+and a ranged operator in control, −1.8% on the Si team by a first try.
 
 ## 2026-12-22: Round 86: Akekuri's team as the example, and who takes Mimino's slot
 
@@ -420,56 +494,3 @@ no lever (a larger young generation: CPU ×1.01).
 **Problems.** The machine's load (13 to 22 under the lock, other worktrees'
 unlocked jobs) made the GC pause shares and the bench noisy; the CPU medians
 are quoted with their load.
-
-## 2026-12-21: Round 81 C: work not done (the rule searches' staged screen)
-
-**Goal.** The owner wants the simulator much faster; round 81 goes after
-work the engine needn't do. Agent C's part, the lead's suspicion 4:
-whole fights played more than once (the example checks' counterfactual
-re-plays, and every search candidate played in full on every seed), on
-`efsim rules --guided` and `gear-loop` with the Si team.
-
-**Done.**
-- A census first: scripts/probes/speed/search-census.ts runs the
-  searches with every batch of runs reported (rulespool.ts
-  `observeBatches`: kind, runs, checked runs, CPU over every thread) and
-  each round's candidates per seed (GuidedOptions.census). The screen was
-  57.5% of the Si example's guided search (28.6% of one that keeps an
-  edit, 16% of gear-loop's CPU); after 3 of its 6 seeds 27 of 36, 25 of
-  45 and 10 of 34 candidates were below zero by over two standard errors,
-  none of which the full screen sent on. checkRuleRun costs 0.89 of a
-  plain run but is played only for the kept list's checks (passed
-  candidates 3.8%, the verify runs, the example checks). A candidate's
-  run is the current list's up to a median 4.6% of the fight (mean 23.6%):
-  a fork from the current list's run would save at most a quarter of a
-  candidate's run, not built. docs/design/rules.md "The search's staged
-  seeds (round 81)" has the tables.
-- guided.ts screens every candidate on 3 seeds first (`--screen-first`)
-  and plays only those not below the bar (DROP_Z 2) on the other three;
-  a survivor's numbers are the one-stage screen's. gear-loop reuses a
-  search on a gear and list it has searched (deterministic), and plays
-  the start once when the loop changed nothing.
-- guided-ab.ts takes `--rules <team>=<file>`: every example list is at its
-  optimum, so a search change kept nothing on them.
-
-**Proof and numbers.** guided-ab, the stage off against on (screen 6,
-confirm 24, max 32 seeds): the five example lists and four lists one rule
-worse, the same final list on all nine, runs 7,032 → 5,910. Bench (one
-exclusive ticket, at 17c275af and the tree): `rules --guided` on the Si
-example CPU 295.6 → 225.5 s (×0.76, wall 93.9 → 75.8 s), from the list
-without Rossi's combo rule 719.3 → 623.8 s (×0.87); `gear-loop --rounds
-2` 1,728.6 → 1,801.1 s (one run each: noise; about 3% of its runs saved).
-No engine change: µs per landing, the plain `efsim rules` runs and the
-log replay are the base's.
-
-**Dropped.** The confirm seeds staged the same way after twice the screen
-seeds: no candidate sent on was below the bar there (0 of 13),
-docs/tried/2026-12-21-guided-confirm-first.diff.
-
-**Left.** gear-loop's CPU is its gear ascent (46–54%: gearrules.ts, not
-this round's file; its marginal values and loadouts, few of them below
-the bar) and its final comparisons (the runner-ups are within twice
-their standard error by construction). A fork of the current list's run
-at a candidate's first differing press is the one bit-exact saving left
-in the guided search (about a fifth of its CPU), at the price of the rule
-driver's state kept at every decision.

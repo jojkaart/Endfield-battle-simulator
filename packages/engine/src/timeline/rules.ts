@@ -4,6 +4,7 @@ import { EngineError } from "../errors.ts";
 import type { SkillTiming } from "../model.ts";
 import { FPS } from "../units.ts";
 import { DIVE_MOTION } from "../constants.ts";
+import { type Readings, readingText } from "../assumptions.ts";
 
 /**
  * Team SP. Values from Endaxis's notes on the native skill settings (team SP
@@ -29,21 +30,26 @@ export const COMBO_WINDOW_FRAMES = 6 * FPS;
 /** A dive's frames from its jump (diveFrames). */
 export const DIVE = diveFrames();
 
-/** What v1 doesn't model; returned with every result so numbers aren't over-trusted. */
-export const TIMELINE_ASSUMPTIONS = [
+/**
+ * What a simulation assumes and doesn't model, returned with every result so numbers aren't over-trusted. A line that
+ * states an engine assumption's reading takes the run's own reading's words from the registry (assumptions.ts
+ * readingText), so it can't fall behind the engine (round 89: three lines described an engine of rounds before).
+ */
+export const timelineAssumptions = (assume?: Readings): readonly string[] => [
   "Ultimate energy: max = the ultimate's cost, no passive gain; battle skills give the team 0.065 per natural SP spent (at the cast); kits list their fixed grants. Grants are scaled by Ultimate Gain Efficiency.",
-  "Combo skills open a 6 s window on their kit's trigger (ignored while on cooldown); kits without a trigger allow the combo whenever off cooldown.",
+  `Combo skills open a ${COMBO_WINDOW_FRAMES / FPS} s window on their kit's trigger. ${readingText("combo-window-cooldown", assume, "A trigger while on cooldown")} Kits without a trigger allow the combo whenever off cooldown.`,
   "When the next action may start comes from SkillData (windows, priorities, exclusive time, cantCastSkill channels); a rotation's basic attacks need the operator to be the controlled one. A swap costs no time and waits only for a cantSwitchPosition channel.",
-  "Teammates attack on their own (scenario teammateAttacks, default on; the owner, 2026-10-26): each operator that isn't controlled runs its basic-attack chain when its own action is over, at the chain's windows, and pauses 6.5 s after a full chain (so it attacks about 43% of its free time while the controlled operator attacks, as the logs show: in-game test 101); its own skills cut it at once. Its Final Strikes deal no Stagger and it gets no SP the data gives only the controlled operator.",
+  `Teammates attack on their own (scenario teammateAttacks, default on; the owner, 2026-10-26): each operator that isn't controlled runs its basic-attack chain once its own action is over, at the chain's windows; its own skills cut it at once. ${readingText("teammate-start", assume, "Its start")} ${readingText("teammate-pause", assume, "Its pause after a full chain")} Its Final Strikes deal no Stagger and it gets no SP the data gives only the controlled operator.`,
   `Dives: a rotation's dive (the operator's plunging_attack_end) is a jump by the controlled operator, which may interrupt its current skill as a plunging attack may; the fall (plunging_attack_start) starts ${DIVE.rise} frames later and the landing ${DIVE.fall} after that (the native movement settings as Endaxis reads them; unverified). In the air the operator neither casts nor dodges.`,
   "Projectile hits land at the frames their kit gives (travel time isn't in the data; kits read it from logs where they can).",
   "SP gain: a skill's blackboard value `atb` (e.g. a final strike's 20) is added when its first hit lands (unverified timing).",
   "Buffs and debuffs from skills apply only where a kit declares them (OperatorKit.buffs); given modifiers and the enemy's reaction statuses apply too.",
   "Inflictions and reactions follow the Talos Wiki rules (status.ts). What a hit applies takes effect before its own damage and the reaction's initial hit (logs: Gilberta's explosion and Arcane's battle skill include the Corrosion they trigger), unless its kit says afterDamage; buff modifiers' conditions on the enemy see it too.",
-  "Physical statuses (Vulnerable, Lift, Knock Down, Crush, Breach), Shatter and stagger follow the Talos Wiki tutorial tables (status.ts). Hit-stop and entity-layer slow-downs aren't modelled.",
+  "Physical statuses (Vulnerable, Lift, Knock Down, Crush, Breach), Shatter and stagger follow the Talos Wiki tutorial tables (status.ts).",
+  `${readingText("break-hold", assume, "A Stagger break's hold")} A hit's own hit-stop holds its operator only where a kit names it (a timeDilation action: Typhoeus's 5th arrow, Rossi's combo); the others and entity-layer slow-downs aren't modelled.`,
   "One enemy; every hit lands on it.",
   `Team SP: max ${SP.max}, start ${SP.start} (engine assumption sp-start; in-game test 113), ${SP.perSecond}/s, paused ${SP.pauseAfterSpendFrames / FPS} s after spending (666bj's test; engine assumption sp-regen, which also reads the interval as ticks; in-game test 102), regenerating through time stops (the logs).`,
-] as const;
+];
 
 /**
  * Who may interrupt whom (Endaxis's native-type priorities, docs/design/timeline.md

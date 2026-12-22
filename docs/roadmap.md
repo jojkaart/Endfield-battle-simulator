@@ -18,6 +18,10 @@ only where it hides such a mechanism.
 
 ## Next steps
 
+- **A melee operator's own hit-stops** (round 89, open-problems "Known model errors" 5): the engine lets a
+  controlled melee operator attack 10–20% faster than the logs do (Si's chain about 19 of 102 frames), a ranged
+  one not: about −1.8% on the Si team by a first try, a bias between teams; a round of its own (every log and
+  example list moves).
 - **Time gates** (rounds 43, 45, 47, 49, 50): the chain windows match the logs; Si's
   Final Stroke runs beside her action, startCdFrame starts cooldowns; a
   combo trigger during the cooldown opens the window from the trigger (test 60

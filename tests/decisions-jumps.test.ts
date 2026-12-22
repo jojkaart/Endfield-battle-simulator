@@ -11,10 +11,12 @@ const data = loadGameData();
 
 describe("the replay's decisions", () => {
 
-  it("489c's Rossi sequence 2 at 18.77 s: the late path's jump dropped for the perfect landing the log shows (JUMPDROP)", () => {
+  it("489c's Rossi sequence 2 at 51.57 s: the late path's jump dropped for the perfect landing the log shows (JUMPDROP)", () => {
+    // Two teammates' combos between her sequences put it past the ring by the replay; the 18.43 s one is inside it since
+    // round 89 (her own hit-stop before the perfect hit: the press 10 frames sooner), so the kit's condition agrees.
     const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-489c0be3e162.json"));
-    const drops = replayDecisions(data, logBuffReplay(data, fx).replay).filter((x) => x.kind === "JUMPDROP" && x.t < 20000);
-    expect(drops.map((x) => x.text)).toEqual([expect.stringMatching(/^Rossi combo_3_skill \(made at 18\.77\): its jump 0 → 212 dropped, the logged landing\(s\) perfect@19\.73/)]);
+    const drops = replayDecisions(data, logBuffReplay(data, fx).replay).filter((x) => x.kind === "JUMPDROP" && x.t < 60000);
+    expect(drops.map((x) => x.text)).toEqual([expect.stringMatching(/^Rossi combo_3_skill \(made at 51\.57\): its jump 0 → 212 dropped, the logged landing\(s\) perfect@52\.87/)]);
   });
 
   // Round 44 (the round-43-time-gates report point 2): a JUMPDROP line names the cast's other planned jumps and what

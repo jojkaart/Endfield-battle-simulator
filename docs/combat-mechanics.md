@@ -273,7 +273,7 @@ of Laevatain's attack5 has it (batch-1 "Kit errors found").
   forms a Corrosion includes its shred: the logs show Gilberta's explosion
   and Arcane's battle skill with the Corrosion they trigger. Use
   `afterDamage` only where the data has the FinishBuff or consumption after
-  the DamageAction. [SETTLED] (timeline rules.ts `TIMELINE_ASSUMPTIONS`;
+  the DamageAction. [SETTLED] (timeline rules.ts `timelineAssumptions`;
   schema `application.afterDamage`)
 - A reaction's own initial hit sees the buffs that `beforeDamage` triggers
   on it apply (Perlica's P3 on her Electrification's hit). [SETTLED] (e82d;
@@ -762,7 +762,7 @@ reaction has no initial hit.
   the largest event count of its openers (Si's finisher reads it). [DATA]
   for the sequence; the rest [ASSUMED]
 - A kit without an `openCombo` trigger allows the combo whenever it's off
-  cooldown. [ASSUMED] (TIMELINE_ASSUMPTIONS)
+  cooldown. [ASSUMED] (timelineAssumptions)
 - Windows opened by a reaction: [OPEN] (test 35).
 
 ### 7.6 Link

@@ -3,7 +3,10 @@
 Round 87 asked what a lean core costs per landing on the same fight, giving the same hits. This folder is the
 smallest prototype that answers it. Nothing in the repository imports it, no command or test runs it, and it is
 pinned to the engine it was written against (commit 1ba36bd1): when a kit or an engine rule changes, it may stop
-matching, and nobody has to fix it. The numbers and what they mean:
+matching, and nobody has to fix it. Round 89's engine changes are in it too (a hit-stop on an operator's own clock, a
+press's ring, a jump on the frame a hold starts, a Combustion's last tick on a burst's frame), and `match` and `rules`
+agreed over 32 and 8 seeds then; the Rust port under `rust/` is still round 87's and doesn't read the new tables. The
+numbers and what they mean:
 [docs/design/timeline.md "A lean core, prototyped (round 87)"](../../docs/design/timeline.md#a-lean-core-prototyped-round-87).
 
 | file | what |

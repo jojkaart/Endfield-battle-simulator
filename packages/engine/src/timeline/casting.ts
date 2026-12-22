@@ -149,22 +149,28 @@ function plannedSlowdowns(timing: SkillTiming, planned: readonly PendingJump[]):
  * still to do in the skipped frames doesn't happen (its own hits, delayed
  * actions, team energy, jumps; detached hits go on), what's after comes
  * that much sooner, and a buff that ends with the cast and would end in the
- * skipped frames ends now.
+ * skipped frames ends now. A hold of the operator's clock that started on
+ * the jump's own frame (a Stagger break by a hit on it: hits come before
+ * jumps in a frame) has moved the cast's later items, not the jump: the
+ * action's playhead stands that much before the jump's frame, and the
+ * skipped part ends that much later (jumpCast `held`).
  */
 export function takeJump(st: TimelineState, j: PendingJump): { state: TimelineState; events: BattleEvent[] } {
   const cur = st.acting[j.operator] as Acting;
   const at = j.frame;
   const length = j.to - j.from;
   const index = j.cast.index;
-  const ending = st.buffs.filter((b) => b.owner === j.operator && b.endsWithCast === index && b.expiresAt > at && b.expiresAt < at + length);
+  const held = Math.max(0, j.from - playheadOf(cur, at));
+  const until = at + length + held;
+  const ending = st.buffs.filter((b) => b.owner === j.operator && b.endsWithCast === index && b.expiresAt > at && b.expiresAt < until);
   const events: BattleEvent[] = buffEndedEvents(ending, at, false);
   return {
     state: {
       ...st,
       // What's scheduled for the cast in the skipped frames is dropped, what's after comes sooner (a detached hit or
       // action not launched yet moves with its launch; a replayed landing pinned at its logged frame stays there).
-      scheduled: jumpCast(st.scheduled, j.operator, index, at, length),
-      buffs: st.buffs.flatMap((b) => (ending.includes(b) ? [] : b.owner === j.operator && b.endsWithCast === index && b.expiresAt >= at + length ? [{ ...b, expiresAt: b.expiresAt - length, skipped: (b.skipped ?? 0) + length }] : [b]))
+      scheduled: jumpCast(st.scheduled, j.operator, index, at, length, held),
+      buffs: st.buffs.flatMap((b) => (ending.includes(b) ? [] : b.owner === j.operator && b.endsWithCast === index && b.expiresAt >= until ? [{ ...b, expiresAt: b.expiresAt - length, skipped: (b.skipped ?? 0) + length }] : [b]))
         // A buff attached to the cast (whileCasting) ends with it, that much sooner.
         .map((b) => (b.whileCasting && b.cast === index && b.whileCasting.until > at ? { ...b, whileCasting: { ...b.whileCasting, until: Math.max(at, b.whileCasting.until - length) } } : b)),
       acting: { ...st.acting, [j.operator]: { ...cur, skips: [...(cur.skips ?? []), { from: j.from, to: j.to, at, length }] } },

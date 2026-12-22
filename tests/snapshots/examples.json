@@ -434,19 +434,19 @@
   ]
  },
  "rossi-gilberta.scenario.json": {
-  "total": 1085389.975,
+  "total": 1087507.125,
   "hits": 169,
   "casts": 37,
   "perOperator": {
-   "chr_0028_wulfa": 1046711.626,
+   "chr_0028_wulfa": 1048828.776,
    "chr_0013_aglina": 38678.349
   },
-  "digest": "152ecaf1f632",
+  "digest": "d29e29e6f087",
   "windows": [
-   "2d75656af94a",
+   "55bcc91c1a18",
    "8f03650b77a8",
-   "f62a0c414f16",
-   "ca345d1cc450"
+   "501a1854919a",
+   "14bccea51b10"
   ]
  },
  "si-laevatain-liino-gilberta.scenario.json": {
@@ -609,22 +609,22 @@
   ]
  },
  "typhoeus-arcane-liino-perlica.scenario.json": {
-  "total": 5339054.651,
+  "total": 5338312.977,
   "hits": 430,
   "casts": 153,
   "perOperator": {
-   "chr_0034_typhoea": 4199009.777,
+   "chr_0034_typhoea": 4198268.104,
    "chr_0032_lizhiyan": 318885.442,
    "chr_0035_liino": 222030.668,
    "chr_0004_pelica": 599128.763
   },
-  "digest": "b945b4897340",
+  "digest": "366d38cc0cb5",
   "windows": [
    "597bc045f1c4",
    "bb9ae570ccf6",
    "b5f25430f87a",
-   "6b690e0a6638",
-   "a5b552f4e002",
+   "a8b9d4259ace",
+   "9bd43dacf7cd",
    "3cf1abf2346c",
    "05cf7440a848"
   ]

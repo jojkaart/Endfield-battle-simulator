@@ -110,7 +110,7 @@ describe("rules runs: what a player of the list would do", () => {
     });
     const rossi = data.kits.operators.chr_0028_wulfa;
     let shaped = 0;
-    for (let seed = 1001; seed <= 1016 && shaped < 2; seed++) {
+    for (let seed = 1001; seed <= 1048 && shaped < 2; seed++) {
       const f = rulesScenario(data, sc, 150);
       const fight = { ...f, options: { ...f.options, seed } };
       const r = playRules(data, fight, l, { seed });

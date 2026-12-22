@@ -7,6 +7,7 @@
 // sequence 2) is on the button while that window is open.
 
 import { activeAt } from "../buffs.ts";
+import { allActions } from "../events.ts";
 import type { GameData, KitSkill, OperatorKit } from "../model.ts";
 import type { TimelineContext, TimelineState } from "./state.ts";
 import { earliestStart, ownWindowSkills, skillAvailable, windowKey, windowOpen } from "./timing.ts";
@@ -133,4 +134,19 @@ export function buttonSkill(ctx: TimelineContext, state: TimelineState, operator
   const own = ownWindowSkills(ctx, operator);
   const rank = (id: string) => (own.has(id) ? 0 : ctx.kits.get(operator)?.skills.find((s) => s.skillId === id)?.available !== undefined ? 1 : 2);
   return shows.reduce((a, b) => (rank(b) < rank(a) ? b : a));
+}
+
+/**
+ * Where a skill's press ring stands at the state (KitSkill.pressRing: the ring the game closes on Rossi's sequence 2):
+ * `on` while a press is perfectly timed, `coming` while the trigger that turns it on is still due, null where the skill
+ * has none or it has passed. The frame of `on` is a scheduled action's, and its end a buff's: a driver that visits
+ * those (nextChangeAfter) misses neither.
+ */
+export function pressRing(ctx: TimelineContext, state: TimelineState, operator: string, skillId: string, frame: number): "on" | "coming" | null {
+  const kit = ctx.kits.get(operator);
+  const ring = kit?.skills.find((s) => s.skillId === skillId)?.pressRing;
+  if (!kit || ring === undefined) return null;
+  if (state.buffs.some((b) => b.owner === operator && b.id === ring && activeAt(b, frame))) return "on";
+  const gives = (id: string) => kit.triggers.some((t) => t.id === id && allActions(t.do).some((a) => a.kind === "buff" && a.buff === ring));
+  return state.scheduled.some((x) => x.kind === "action" && x.owner === operator && gives(x.trigger)) ? "coming" : null;
 }

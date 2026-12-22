@@ -227,14 +227,16 @@ export function cancelCast(list: readonly Scheduled[], operator: string, index: 
 }
 
 /**
- * A jump at `at` skips `length` real frames of an operator's cast's timeline (casting.ts takeJump): what's bound to
+ * A jump at `at` skips `length` frames of an operator's cast's timeline (casting.ts takeJump): what's bound to
  * the cast in the skipped frames (castBound) doesn't happen, what's after comes that much sooner (its launch with
- * it); pinned items and what's detached stay.
+ * it); pinned items and what's detached stay. `held`: a hold that started on the jump's own frame has moved everything
+ * after it that many frames later already, so the skipped part ends that much later (round 89: Ardelia's sheep at 171
+ * breaking the Stagger bar on her ultimate's 171 → 201 jump, 13 landings of 11).
  */
-export function jumpCast(list: readonly Scheduled[], operator: string, index: number, at: number, length: number): readonly Scheduled[] {
+export function jumpCast(list: readonly Scheduled[], operator: string, index: number, at: number, length: number, held = 0): readonly Scheduled[] {
   return list.flatMap((x) => {
     if (x.pinned || !ofCast(x, operator, index)) return [x];
-    if (skippedBy({ at, length }, x)) return [];
+    if (skippedBy({ at, length: length + held }, x)) return [];
     const bound = castBound(x);
     if (bound === null || bound <= at) return [x];
     return [{ ...x, frame: x.frame - length, ...(x.launchAt !== undefined ? { launchAt: x.launchAt - length } : {}) }];

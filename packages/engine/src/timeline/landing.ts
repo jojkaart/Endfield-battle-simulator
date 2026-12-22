@@ -11,7 +11,7 @@ import { type EventSource, type GameData, type KitHit, type KitSkill, landedCoun
 import { type BattleEvent, causeMatches, eventMatches, type KitTrigger, triggerActionAt } from "../events.ts";
 import { type EvalContext, evaluate } from "../expr.ts";
 import { activeAt, resolveValue } from "../buffs.ts";
-import { applyToEnemy, type EnemyStatus, expireStatus, type HitApplication, MAX_INFLICTION_STACKS, NO_STATUS, ownHitEnemy, type StatusEvent } from "../status.ts";
+import { applyToEnemy, type EnemyStatus, expireStatus, type HitApplication, MAX_INFLICTION_STACKS, NO_STATUS, ownHitEnemy, type StatusEvent, withDueTicks } from "../status.ts";
 import type { LandedHit, LandingFacts, LandingInputs, PendingBurst, PendingHit, ReactionRecord, TargetLanding, TimelineContext, TimelineState } from "./state.ts";
 import { enemyAwayAt, kitSkill, pairedCritKey, panelAt } from "./context.ts";
 import { dealPoise, gainEnergy, gainSp, isStaggered, spGrantOf } from "./resources.ts";
@@ -863,9 +863,10 @@ function landBurstOn(ctx: TimelineContext, state: TimelineState, b: PendingBurst
   const { kind: burstKind, ...rest } = b.event;
   const burst = { kind: burstKind, frame: b.frame, ...rest };
   const events = asEvents([burst], b.fromKind, b.fromCast);
-  let st = { ...state, enemy: expireStatus(state.enemy, b.frame) };
+  // A Combustion's last tick is due on its end frame, after this step (IN_FRAME): it stays for it (withDueTicks).
+  let st = { ...state, enemy: withDueTicks(state.enemy, b.frame) };
   if (ctx.beforeDamage) st = runTriggers(ctx, st, events, origin, (t) => t.beforeDamage === true, false);
   const crits: StatusCrits = new Map();
-  st = recordStatus(ctx, st, [burst], st.enemy, undefined, undefined, crits);
+  st = recordStatus(ctx, st, [burst], expireStatus(st.enemy, b.frame), undefined, undefined, crits);
   return runTriggers(ctx, st, asEvents([burst], b.fromKind, b.fromCast, crits), origin, ctx.beforeDamage ? (t) => !t.beforeDamage : undefined);
 }

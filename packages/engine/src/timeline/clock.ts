@@ -585,7 +585,8 @@ export function freezeEnemy(ctx: TimelineContext, st: TimelineState, e: { readon
  * `frame`, held as the frames it takes (Σ 1 − scale, rounded), as the engine holds a stop: what comes after it that
  * much later, exact once it ends. `operator`: the owner's own clock (its current action and what it may press next,
  * its hits on the way and delayed actions: shiftOperator, as a perfect dodge holds the dodger; not its Arts Bursts,
- * which are the enemy's; the buffs only it holds, but those that run through a freeze). `target`: the enemy's own
+ * which are the enemy's; nor the buffs on it, which run on: round 89, Rossi's Wolven Blood ends on time across her
+ * combo's hit-stops, 489c 77.72 s, 1b17 113.99 s). `target`: the enemy's own
  * clock and the debuffs on it, as a freeze holds them (the current target's; engine assumptions `freeze-ramp` and
  * `stagger-freeze` alike), what a freeze running then already holds counted once; not a control, so a control-immune
  * enemy is held too (Typhoeus's burst comes 8 frames later on every enemy). The world's clock runs on: her Barrage
@@ -595,9 +596,7 @@ export function dilateClocks(ctx: TimelineContext, st: TimelineState, operator: 
   const held = (from: number) => Math.round(d.scales.reduce((t, s, k) => (frame + k >= from ? t + Math.max(0, 1 - s) : t), 0));
   let out = st;
   if (d.operator) {
-    const n = held(frame);
-    out = shiftOperator(out, operator, frame, n, false);
-    if (n > 0) out = { ...out, buffs: out.buffs.map((b) => (onlyOn(b, operator) && !b.runsThroughFreeze ? shiftBuff(b, frame, n) : b)) };
+    out = shiftOperator(out, operator, frame, held(frame), false);
   }
   if (d.target) {
     // From a running freeze's end (lowest scale: the freeze holds those frames already).

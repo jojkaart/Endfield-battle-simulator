@@ -1,0 +1,102 @@
+ring end late path (2026-12-22): a perfect start past the ring's end takes the late path in the placement (round 89, Rossi; held back).
+
+Base: 8173429caaee3328f1b9641385b40782f96ddc5a
+
+What it does: logcasts.ts skipNeeds also gives the frame the buff a kit jump reads has run out by (its trigger's delay,
+its length, what the previous cast's own hit-stops hold: 71 frames after Rossi's sequence 1), and jumpedFirst and
+pathAlternatives give a cast whose no-jump start lies past it (150 ms allowed) the jumped path: her sequence 2's late
+hit, 24 frames later. 6 of the 53 logged sequence 2s turn late (0c14 117.6 s, 1b17 79.6 and 146.9 s, 6a02 39.0 and
+86.3 s, 9a80 32.0 s), 73 to 100 frames after sequence 1 on her clock with teammates' stops out.
+
+Measured (scratch/measure/2026-12-22T05-08-19, with the round's hit-stops, against 6b45d293; beside the same run
+without it, 2026-12-22T04-31-07 for Rossi's logs): 6a02 plain 585 → 559 (569 without), 1b17 1001 → 1006 (1008), 9a80
+mismatch 15 → 14, the other Rossi logs the same.
+
+Why dropped: no log is better for it but 9a80 by one hit, and 6a02 loses ten. Every one of the six has two to six
+teammates' combos and ultimates between the sequences (their stops 17 to 171 frames), so a few frames read wrong at each
+put a press inside the ring past it; none of the presses without a stop between lies past the ring. What would make it
+work: the world's time across several overlapping stops exact to a few frames, or evidence of the path in the log
+(the perfect hit's extra Vulnerable stack, read by a later Crush or Gilberta's field).
+
+diff --git a/packages/logs/src/logcasts.ts b/packages/logs/src/logcasts.ts
+index a430f752..fc1c794f 100644
+--- a/packages/logs/src/logcasts.ts
++++ b/packages/logs/src/logcasts.ts
+@@ -2245,8 +2245,7 @@ function jumpedFirst(data: GameData, g: Group, h: LogHit, s: readonly Slot[], pr
+   const opens = Math.min(...windows.map((w) => w.from));
+   const allowed = (start: number) => start >= prev.start && worldMs(prev.start, start, held) >= msOf(opens) - ON_TIME_MS;
+   const skipStart = h.t - msOf(head.frame);
+-  const skipFrom = skipNeeds(data, h.operator, g.skillId, timing, head, prev.skillId);
+-  if (allowed(skipStart) && worldMs(prev.start, skipStart, held) >= msOf(skipFrom) - ON_TIME_MS) return null;
++  if (allowed(skipStart) && inSpan(worldMs(prev.start, skipStart, held), skipNeeds(data, h.operator, g.skillId, timing, head, prev.skillId))) return null;
+   for (const j of timing.jumps) {
+     if (!j.conditional || !head.hits.every((x) => (x.frames ?? []).length > 0 && (x.frames ?? []).every((f) => f >= j.at && f < j.to))) continue;
+     for (const x of head.hits) {
+@@ -2289,23 +2288,32 @@ function pathAlternatives(data: GameData, g: Group, h: LogHit, s: readonly Slot[
+   }
+   if (!out.length) return [];
+   const skipStart = h.t - msOf(head.frame);
+-  const skipFrom = skipNeeds(data, h.operator, g.skillId, timing, head, prev.skillId);
+-  return [{ jump: null, hitId: head.hits.map((x) => x.id).join("+"), frame: head.frame, start: skipStart, allowed: allowed(skipStart) && worldMs(prev.start, skipStart, held) >= msOf(skipFrom) - ON_TIME_MS }, ...out];
++  const span = skipNeeds(data, h.operator, g.skillId, timing, head, prev.skillId);
++  return [{ jump: null, hitId: head.hits.map((x) => x.id).join("+"), frame: head.frame, start: skipStart, allowed: allowed(skipStart) && inSpan(worldMs(prev.start, skipStart, held), span) }, ...out];
+ }
+ 
++/** Whether a span of the world's time (ms) lies in the frames skipNeeds gives, within ON_TIME_MS. */
++const inSpan = (ms: number, span: { readonly from: number; readonly until: number }): boolean => ms >= msOf(span.from) - ON_TIME_MS && ms <= msOf(span.until) + ON_TIME_MS;
++
+ /**
+  * The frames after the operator's previous cast (`prevSkill`) before which a cast of `skillId` can't stay off a
+  * conditional jump whose skipped part holds slot 0's hits: the kit jump's condition is `not buffActive B`, and B comes
+  * from the operator's own trigger on `prevSkill`'s cast with a delay (Rossi's perfect-timing ring: sequence 1's frame
+  * 52, the qte_ring trigger). Before it the buff can't be on, so the kit's own condition takes the jump: the no-jump
+  * path isn't the cast's (4a64e58e75ad 57.55 s: the perfect hit's start 56.59 s, 0.46 s before the ring, had given
+- * the Lift an extra Vulnerable stack the log's 65.55 s Susceptibility doesn't count). 0 where nothing so gates it.
+- */
+-function skipNeeds(data: GameData, operator: string, skillId: string, timing: SkillTiming, head: Slot, prevSkill: string): number {
++ * the Lift an extra Vulnerable stack the log's 65.55 s Susceptibility doesn't count). `until`: the frame B has run out by,
++ * its delay and duration and what a hit-stop of `prevSkill`'s own cast may hold before it (Rossi's sequence 1, 7 frames
++ * while she's controlled): pressed later, the cast took the jump too (round 89: 6a02 39.47 and 86.80 s, whose perfect
++ * starts lie 80 and 100 frames after sequence 1, the ring over by 71; their combo slow-downs, placed 24 frames early,
++ * had put Corrosion's ramp a step ahead). 0 and
++ * Infinity where nothing so gates it.
++ */
++function skipNeeds(data: GameData, operator: string, skillId: string, timing: SkillTiming, head: Slot, prevSkill: string): { readonly from: number; readonly until: number } {
+   const kit = data.kits.operators[operator];
+   const skill = kit?.skills.find((k) => k.skillId === skillId);
+-  if (!kit || !skill?.jumps) return 0;
++  if (!kit || !skill?.jumps) return { from: 0, until: Infinity };
+   let from = 0;
++  let until = 0;
+   for (const j of timing.jumps) {
+     if (!j.conditional || !head.hits.every((x) => (x.frames ?? []).length > 0 && (x.frames ?? []).every((f) => f >= j.at && f < j.to))) continue;
+     const cond = skill.jumps.find((k) => k.at === j.at && (k.to === undefined || k.to === j.to))?.if;
+@@ -2315,10 +2323,26 @@ function skipNeeds(data: GameData, operator: string, skillId: string, timing: Sk
+     for (const t of kit.triggers) {
+       if (t.on.event !== "cast" || !(t.on.skills ?? []).includes(prevSkill) || (t.by !== undefined && t.by !== "self")) continue;
+       if (!allActions(t.do).some((d) => d.kind === "buff" && d.buff === buff)) continue;
+-      from = Math.max(from, t.delay ?? 0);
++      const delay = t.delay ?? 0;
++      from = Math.max(from, delay);
++      const life = buffFrames(data, kit, buff);
++      const stopped = kit.triggers.filter((x) => x.on.event === "cast" && (x.on.skills ?? []).includes(prevSkill) && (x.delay ?? 0) < delay).flatMap((x) => allActions(x.do)).reduce((n, d) => n + (d.kind === "timeDilation" && d.operator ? Math.round(d.scales.reduce((s, v) => s + Math.max(0, 1 - v), 0)) : 0), 0);
++      until = Math.max(until, delay + stopped + life);
+     }
+   }
+-  return from;
++  return { from, until: until || Infinity };
++}
++
++/** A kit buff's length in frames, where it is a number or a value every level of its skill has alike; else Infinity. */
++function buffFrames(data: GameData, kit: OperatorKit, id: string): number {
++  const d = kit.buffs.find((b) => b.id === id)?.duration;
++  if (typeof d === "number") return Math.round(d * FPS);
++  if (typeof d !== "object" || !("key" in d) || !("skill" in d) || d.skill === undefined) return Infinity;
++  const { key, skill: id0 } = d;
++  const skill = data.skills[id0];
++  const values = new Set((skill?.levels ?? []).map((l) => l.blackboard[key] ?? skill?.defaults[key]));
++  const [v] = values;
++  return values.size === 1 && v !== undefined ? Math.round(v * FPS) : Infinity;
+ }
+ 
+ /** Casts of one skill placed from different keys this close are one cast. */

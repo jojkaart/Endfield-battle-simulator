@@ -31,6 +31,48 @@ const LIST: RuleList = {
   ],
 };
 
+describe("a press the game times with a ring (KitSkill.pressRing: Rossi's sequence 2)", () => {
+  const rossi = data.kits.operators[ROSSI];
+  const [SEQ1, SEQ2] = [`${ROSSI}_combo_2_skill`, `${ROSSI}_combo_3_skill`];
+  const scenario = withSeconds(rulesFight(readScenario(join(ROOT, "examples/si-mimino-rossi-akekuri.scenario.json"))), 90);
+  const list = resolveRuleList(data, scenario.team.map((b) => b.operator), {
+    opener: [{ operator: SI, cast: "battle" }],
+    rules: [
+      ...["Mimino", "Rossi", "Si", "Akekuri"].map((operator) => ({ when: { combo: operator }, do: { operator, cast: "combo" as const } })),
+      { when: { sp: { atLeast: 100 } }, do: { operator: ROSSI, cast: "battle" } },
+      { when: { not: { buff: { operator: SI, buff: "artful_intent" } } }, do: { operator: SI, cast: "battle" } },
+    ],
+  });
+  /** Sequence 2's first pairs: frames after sequence 1, under a player. */
+  const lags = (player?: PlayerProfile): number[] => {
+    const out: number[] = [];
+    let first = NaN;
+    for (const a of playRules(data, scenario, list, { seed: 1001, ...(player ? { player } : {}) }).rotation) {
+      if (a.skill === SEQ1) first = a.at as number;
+      if (a.skill === SEQ2) out.push((a.at as number) - first);
+    }
+    return out;
+  };
+
+  it("the skill names the buff its jump reads, and the player waits for it, whatever its reaction", () => {
+    expect(rossi?.skills.filter((s) => s.pressRing).map((s) => [s.skillId, s.pressRing])).toEqual([[SEQ2, "qte_ring"]]);
+    // The window opens at 37 and the ring at 52: a 0.3 s reaction alone pressed at 42 to 50, before it.
+    const tight = lags();
+    expect(tight.length).toBeGreaterThan(1);
+    expect(Math.min(...tight)).toBe(52);
+    // Her battle skill, ready from the SP, doesn't cut in while the ring is coming.
+    expect(tight.filter((l) => l < 64).length).toBeGreaterThan(tight.length / 2);
+    const logs = lags({ ...(PLAYER_PROFILES["logs"] as PlayerProfile), ringMiss: 0 });
+    expect(Math.min(...logs)).toBe(52);
+  });
+
+  it("ringMiss: the share pressed by the reaction alone", () => {
+    const quick = { ...(PLAYER_PROFILES["logs"] as PlayerProfile), delays: { ...(PLAYER_PROFILES["logs"] as PlayerProfile).delays, icon: { median: 0.1, sigma: 0, miss: 0, missMedian: 0, missSigma: 0 } } };
+    expect(Math.min(...lags({ ...quick, ringMiss: 1 }))).toBe(40);
+    expect(Math.min(...lags({ ...quick, ringMiss: 0 }))).toBe(52);
+  });
+});
+
 describe("delays by cue class", () => {
   it("the normal quantile and each class's quantile function", () => {
     expect(normalQuantile(0.975)).toBeCloseTo(1.959964, 5);

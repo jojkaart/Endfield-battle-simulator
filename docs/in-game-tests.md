@@ -2554,8 +2554,8 @@ if it isn't, when the 6 s window ends. The engine follows that since
 2026-10-21 (batch 4, S2); a cooldown from sequence 1 would give 14 s
 either way. A ring also shows briefly during sequence 1 (about 1.7 s in,
 for under half a second): sequence 2 pressed inside it takes a "perfect"
-path that adds one more Vulnerable stack. The engine has both paths;
-searches don't yet aim for the ring (owner item 3 of batch 4).
+path that adds one more Vulnerable stack. The engine has both paths; the
+search tries both, and the rule lists' player waits for the ring (round 89).
 **How:** her combo opens on an enemy with both Vulnerable stacks and an
 Arts Infliction.
 1. Stopwatch from sequence 1 until the combo button is ready again:

@@ -23,7 +23,9 @@ describe("a landing kept on its cast by its value (keptByValue)", () => {
     const placed = p.hits.get(hit2 as (typeof fx.hits)[number]);
     expect(placed?.cast.skillId).toBe(`${R}_combo_2_skill`);
     expect(placed?.frame).toBe(24);
-    expect(placed?.joined?.value).toBe(true);
+    // (Kept by its value until round 89: the perfect strike's hit-stop puts its start 39 frames before the hit, before
+    // combo 2's own, so no new cast stands beside the join.)
+    expect(placed?.joined?.value).toBeUndefined();
     const perfect = fx.hits.find((h) => h.t === 38497 && h.event === `${R}_combo_2_skill`);
     const p3 = p.hits.get(perfect as (typeof fx.hits)[number]);
     expect(p3?.cast.skillId).toBe(`${R}_combo_3_skill`);

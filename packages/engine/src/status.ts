@@ -418,6 +418,19 @@ function expiredStatus(s: EnemyStatus, frame: number): EnemyStatus {
   return { infliction, statuses, vulnerable, physical, controls };
 }
 
+/**
+ * expireStatus for a step of the frame that comes before its status ticks (schedule.ts IN_FRAME: an Arts Burst): a
+ * status whose last tick is due at the frame stays for it, over for everything else (situationAt expires it). The
+ * game's Combustion ticks on a buff of its own of 11 s (buff_common_burning_status, a tick a second after the first
+ * second), so nothing at 10 s takes its tenth tick (round 89; until then a burst on that frame did).
+ */
+export function withDueTicks(s: EnemyStatus, frame: number): EnemyStatus {
+  const out = expireStatus(s, frame);
+  if (out === s) return s;
+  const due = (x: ActiveStatus) => x.nextTickAt !== undefined && x.nextTickAt <= x.expiresAt && x.nextTickAt >= frame;
+  return s.statuses.some((x) => x.expiresAt <= frame && due(x)) ? { ...out, statuses: s.statuses.filter((x) => x.expiresAt > frame || due(x)) } : out;
+}
+
 /** Frame of the next damage tick, or null. */
 export function nextTick(s: EnemyStatus): number | null {
   let next: number | null = null;

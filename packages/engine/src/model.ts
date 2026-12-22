@@ -802,6 +802,13 @@ export interface KitHit {
    */
   readonly enemyHeld?: number;
   /**
+   * The frames a hit-stop of its own cast holds the operator before the hit lands (an unconditional timeDilation trigger
+   * on the skill's cast, its delay before the hit's frame): the log gives the hit that much after its kit frame. The
+   * kit loader derives it (kits.ts withOwnHitStops); the engine holds the hit by the trigger itself. Rossi's perfect
+   * combo hit: 10.
+   */
+  readonly ownHeld?: number;
+  /**
    * Fixed DMG: the hit deals exactly this value (no ATK, zones, crit, DEF,
    * RES or Staggered multiplier; SkillData damageType 8), and `scale` is
    * empty. A triggered hit's value is judged when its trigger fires.
@@ -930,14 +937,16 @@ export function landingFrames(hit: Pick<KitHit, "id" | "frames" | "framesEvery">
 }
 
 /**
- * How many frames after its landing a delayed hit's damage is logged (KitHit.enemyDelay plus the hit-stop its landing
- * holds the enemy by, KitHit.enemyHeld), or undefined for a hit that isn't delayed. The one reading of the fact the
+ * How many frames after its kit frame a hit's damage is logged: a delayed hit's (KitHit.enemyDelay plus the hit-stop its
+ * landing holds the enemy by, KitHit.enemyHeld) and one its own cast's hit-stop holds (KitHit.ownHeld), or undefined for
+ * a hit that is neither. The one reading of the fact the
  * log check's placement (logcasts.ts loggedFrames) and its views (views.ts's slot frame) share (round 33, the
  * round-34-hitstop report point 2: the hit-stop round moved 8 of the burst's frames into enemyHeld and the placement
  * and the views read the raw field apart).
  */
-export function loggedDelay(h: Pick<KitHit, "enemyDelay" | "enemyHeld">): number | undefined {
-  return h.enemyDelay === undefined ? undefined : h.enemyDelay + (h.enemyHeld ?? 0);
+export function loggedDelay(h: Pick<KitHit, "enemyDelay" | "enemyHeld" | "ownHeld">): number | undefined {
+  if (h.enemyDelay === undefined) return h.ownHeld;
+  return h.enemyDelay + (h.enemyHeld ?? 0) + (h.ownHeld ?? 0);
 }
 
 /** How an operator's kit changes the statuses it applies (Arcane's talent: Corrosion lasts longer and shreds more). */
@@ -1273,6 +1282,12 @@ export interface KitSkill {
   readonly available?: Predicate;
   /** Only a skill's own cast action (CastSkill, a trigger's `cast`) starts it; rotations can't (Typhoeus's hover idle and end, Liino's resumed stance). */
   readonly followUpOnly?: boolean;
+  /**
+   * The game times this skill's press with a ring closing on its icon (a ShowComboRingQte action): the operator's own
+   * buff that is up while a press counts as perfect timing, which a delayed trigger of the operator gives. A jump of the
+   * skill reads it; the player waits for it (buttons.ts pressRing, the rule driver). Rossi's sequence 2.
+   */
+  readonly pressRing?: string;
   /** The caster becomes the controlled operator at the cast (an ultimate's "becomes the controlled operator"). */
   readonly takesControl?: boolean;
   /**

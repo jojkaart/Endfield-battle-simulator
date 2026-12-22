@@ -311,7 +311,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     readings: {
       none: "no hold at a break (the engine until 2026-11-27)",
       "12f": "12 frames (0.4 s) at scale 0, every clock",
-      "14f": "14 frames (0.47 s), as 12f (2026-11-27)",
+      "14f": "14 frames (0.47 s) at scale 0, every clock (2026-11-27)",
       "16f": "16 frames (0.53 s), as 12f: the logs' median",
       "18f": "18 frames (0.6 s), as 12f; measured as 16f, hold-outs mismatch 5.4 → 5.6%",
       "16f-all": "16 frames, inside an ultimate's time stop too (measured: development plain 82.8%, otherwise as 16f)",
@@ -539,6 +539,18 @@ export function readingOf(assume: Readings | undefined, id: string, known?: read
   const given = assume?.[id];
   tracer?.({ id, reading: given ?? a.default, given: given !== undefined });
   return given ?? a.default;
+}
+
+/**
+ * A run's reading of engine assumption `id` in a sentence, for a text a result carries (rules.ts timelineAssumptions):
+ * "<what>: <the registry's words for the reading> (engine assumption <id>, <reading>)." It decides nothing, so it is no
+ * read of the run's (not reported to traceReadings). A free value without words of its own is given as it is.
+ */
+export function readingText(id: string, assume: Readings | undefined, what: string): string {
+  const a = BY_ID.get(id);
+  if (!a) throw new EngineError(`no engine assumption ${id}`);
+  const reading = assume?.[id] ?? a.default;
+  return `${what}: ${a.readings[reading] ?? reading} (engine assumption ${id}, ${reading}).`;
 }
 
 /** The reading of an engine assumption a scenario runs under: its options' `assume`, else the default. */

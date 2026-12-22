@@ -3,7 +3,7 @@
 // says.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advance, allAssumptions, apply, COMBO_CURVE, COMBO_CURVES, createContext, curveScales, ENGINE_ASSUMPTIONS, engineAssumption, engineReading, init, isReading, kitAssumptions, numericValue, readingFrames, readingProblem, TEAMMATE_PAUSE_FRAMES, withCurveReading, type Build, type TimelineScenario } from "@efsim/engine";
+import { advance, allAssumptions, apply, COMBO_CURVE, COMBO_CURVES, createContext, curveScales, ENGINE_ASSUMPTIONS, engineAssumption, engineReading, init, isReading, kitAssumptions, numericValue, readingFrames, readingProblem, TEAMMATE_PAUSE_FRAMES, timelineAssumptions, withCurveReading, type Build, type TimelineScenario } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { parseAssume } from "../packages/cli/src/assume.ts";
 import { assumptionNotes, assumptionSection, cheapestReaders } from "../packages/cli/src/commands/assumptions.ts";
@@ -22,6 +22,20 @@ const scenario = (assume?: Record<string, string>): TimelineScenario => ({
   rotation: [],
   options: { crit: "never", teammateAttacks: true, ...(assume ? { assume } : {}) },
   controlled: laevatain.operator,
+});
+
+describe("the assumptions a result carries (rules.ts timelineAssumptions)", () => {
+  it("say each reading they state in the registry's words for the run's own", () => {
+    const stated = ["combo-window-cooldown", "teammate-start", "teammate-pause", "break-hold"];
+    const lines = timelineAssumptions().join("\n");
+    for (const id of stated) {
+      const a = engineAssumption(id);
+      expect(lines).toContain(a?.readings[a.default]);
+    }
+    expect(timelineAssumptions({ "combo-window-cooldown": "shut" }).join("\n")).toContain("not at all: the combo stays dark");
+    // A free value has no words of its own.
+    expect(timelineAssumptions({ "teammate-pause": "5.2s" }).join("\n")).toContain("Its pause after a full chain: 5.2s (engine assumption teammate-pause, 5.2s).");
+  });
 });
 
 /** The first pause between two of the teammate's chains (frames). */
