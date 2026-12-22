@@ -11,13 +11,13 @@ export interface Gap {
 }
 
 /** Fields that are notes, labels, or read only by the log check or the HUD: nothing a simulation runs. */
-const DESCRIBING = new Set(["note", "label", "events", "loggedAs", "visible", "ticksLoggedAs", "ticksShownByHits", "cooldownFrom", "loggedCastEvent", "latestFrame", "travels", "reading", "gameBuff", "endFollowsTick", "childOf", "targetCheck", "dataOverride"]);
+const DESCRIBING = new Set(["note", "label", "events", "loggedAs", "visible", "ticksLoggedAs", "ticksShownByHits", "cooldownFrom", "loggedCastEvent", "latestFrame", "ownHeld", "travels", "reading", "gameBuff", "endFollowsTick", "childOf", "targetCheck", "dataOverride"]);
 
 const HIT = new Set(["id", "scale", "count", "frames", "framesEvery", "damageType", "element", "applies", "atkSnapshot", "finalStrike", "dive", "factor", "extraScale", "scaleValue", "buffs", "energy", "sp", "spKind", "spBeforeDamage", "poise", "poiseControlledOnly", "detached", "launch", "world", "fixedDamage", "heals"]);
 const BUFF = new Set(["id", "target", "duration", "maxStacks", "sharedTimer", "link", "recipients", "consumedBy", "every", "tickOnApply", "noTickAtEnd", "runsThroughFreeze", "endsWithCast", "records", "stackGroup", "instances", "priority", "categories", "modifiers"]);
 const MODIFIER = new Set(["zone", "attr", "value", "elements", "skillType", "onlyKinds", "decorations"]);
 const TRIGGER = new Set(["id", "on", "by", "if", "beforeDamage", "delay", "afterHits", "detached", "launch", "awaited", "skill", "do"]);
-const SKILL = new Set(["skillId", "kind", "teamEnergy", "jumps", "available", "beside", "chainStep", "hits", "comboWindow", "followUpOnly", "noDodge"]);
+const SKILL = new Set(["skillId", "kind", "teamEnergy", "jumps", "available", "beside", "chainStep", "hits", "comboWindow", "followUpOnly", "noDodge", "pressRing"]);
 const EVENTS = new Set(["hit", "cast", "buffApplied", "buffEnded", "buffTick", "sp", "reaction", "inflictionConsumed", "inflictionApplied", "burst", "physicalStatus", "vulnerable", "shatter", "control", "staggered", "staggerNode", "fightStart", "attacked", "enemyCharge", "targetDeath", "linkGained", "heal", "pickup", "perfectDodge", "statusConsumed"]);
 /** Events a simulated fight without the action that makes them never sees: a trigger on one is dead code, not a gap. */
 export const NEVER = new Set(["targetDeath", "pickup", "perfectDodge", "statusConsumed", "linkGained"]);
@@ -33,6 +33,7 @@ const ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
   apply: new Set(["applies"]),
   energy: new Set(["value", "percentOfMax", "ignoreEfficiency", "ignoreBlock"]),
   heal: new Set(["target", "healKind"]),
+  timeDilation: new Set(["skill", "frame", "scales", "operator", "target"]),
 };
 const PREDICATES = new Set(["all", "any", "not", "attrAtLeast", "potentialAtLeast", "talentAtLeast", "teamSlotElement", "enemyInfliction", "enemyStatus", "enemyPhysical", "enemyVulnerable", "enemyStaggered", "enemyHpBelow", "buffActive", "buffLayers", "consumedAtLeast", "controlled", "enemyBuff", "operatorElement", "operatorProfession", "isOwner", "sameElementAsOwner", "enemySuperArmor", "enemyRank"]);
 const VALUES = new Set(["key", "sum", "product", "min", "max", "attr", "consumed", "eventCount", "eventRemaining", "eventRecorded", "talent", "targetsHit", "buffLayers", "enemyVulnerableStacks", "enemyInflictionStacks", "if", "floor", "div"]);
@@ -103,6 +104,7 @@ class Walk {
     const allowed = ACTIONS[a.kind];
     if (!allowed) return this.add(`action ${a.kind}`, where);
     this.keys(a, new Set([...allowed, "kind", "if", "off"]), `action ${a.kind}`, where);
+    if (a.kind === "timeDilation" && a.target) this.add("a hit-stop on the target", where);
     if (a.kind === "hits") a.hits.forEach((h) => this.hit(h, `${where} hit ${h.id}`));
     if (a.kind === "apply") a.applies.forEach((x) => (x.kind === "control" ? this.application(x, where) : this.add(`action apply ${x.kind}`, where)));
     for (const k of ["value", "seconds", "fraction", "set", "setFraction"] as const) if (k in a) this.value((a as unknown as Record<string, ValueExpr>)[k], where);

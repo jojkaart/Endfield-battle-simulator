@@ -94,6 +94,7 @@ export const A_JUDGE_JUMP = 6;
 export const A_EXTEND_BUFF = 7;
 export const A_CONTROL = 8; // from, to in apps
 export const A_ENERGY = 9;
+export const A_HIT_STOP = 10; // the frames its operator's clock is held
 
 /** Applications of a hit. */
 export const P_INFLICTION = 0; // element, stacks

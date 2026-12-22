@@ -402,6 +402,7 @@ export function compileContext(ctx: TimelineContext): Model {
       for (const c of [...x.channels].sort((p, q) => p.from - q.from)) if (c.cantCastSkill) t.int("cnFrom", c.from), t.int("cnTo", c.to), t.int("cnFinisher", c.finisher ? 1 : 0);
       t.int("skChannels1", t.len("cnFrom"));
       if (s.takesControl) refuse(w.where, "a cast that takes control");
+      t.int("skRing", s.pressRing === undefined ? -1 : buffOf(op, s.pressRing, w.where));
     });
     t.int("opSkills1", t.len("skOp"));
     const heads = kit.skills.filter((s) => s.kind === "basic" && !s.chainStep && !s.followUpOnly && timingOf(ctx, s.skillId).specification === 1);
@@ -485,6 +486,9 @@ export function compileContext(ctx: TimelineContext): Model {
         for (const x of a.applies) application("apps", x, w);
         return void put(M.A_CONTROL, at, t.len("apps"));
       }
+      case "timeDilation":
+        if (a.target) refuse(w.where, "a hit-stop on the target");
+        return void put(M.A_HIT_STOP, a.operator ? Math.round(a.scales.reduce((n, x) => n + Math.max(0, 1 - x), 0)) : 0);
       case "heal":
         return; // no listener (features.ts refuses one), and the team's HP isn't simulated
       default:
