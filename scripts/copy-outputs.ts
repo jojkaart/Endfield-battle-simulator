@@ -9,16 +9,16 @@
 //     at queue time, unchanged since (what the command would have overwritten had it run here);
 //   - any other goes to scratch/from-copy/<the copy's name>/<path>: a file made here meanwhile, or a tracked one (the
 //     copy's may be another commit's), is never overwritten.
-// scratch/at/ (copies of a copy) and the run states (runstate.ts RUNS_DIR) stay behind.
+// scratch/at/ (copies of a copy) and the run states (runstate.ts RUNS_FOLDER) stay behind.
 //
 // Usage: a library (scripts/with-lock.ts); no command of its own.
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { RUNS_DIR } from "./runstate.ts";
+import { RUNS_FOLDER } from "./runstate.ts";
 
-/** Folders of a copy's scratch/ that are the tools' own. */
-const LEFT = new Set(["scratch/at", relative(resolve(import.meta.dirname, ".."), RUNS_DIR)]);
+/** Folders of a copy's scratch/ that are the tools' own (never runstate.ts RUNS_DIR: under vitest, a temporary folder). */
+const LEFT = new Set(["scratch/at", RUNS_FOLDER]);
 
 /** A file's identity by size and modification time; undefined where there is no file. */
 function stamp(file: string): string | undefined {

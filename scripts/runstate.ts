@@ -85,6 +85,9 @@ import { ownKeptPlaces } from "./testlock.ts";
 import { headerUsage, printSubcommandHelp, wantsHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+/** The run records' folder in a checkout, whatever RUNS_DIR is (a with-lock --at copy's own records: copy-outputs.ts). */
+export const RUNS_FOLDER = "scratch/runs";
+
 /**
  * The run records' folder: scratch/runs/; EFSIM_RUNS_DIR's (round 73, the round-72-lock-queue report point 3); or,
  * under vitest (it sets VITEST in every worker, and what a test spawns inherits it), a folder of the checkout's own in
@@ -92,7 +95,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
  * (round 84, the round-73-b-runs-records report point 1: a premerge left done-line-test.json and bench.json there).
  */
 export const RUNS_DIR =
-  process.env.EFSIM_RUNS_DIR || (process.env.VITEST ? join(tmpdir(), `efsim-test-runs-${createHash("sha1").update(ROOT).digest("hex").slice(0, 8)}`) : join(ROOT, "scratch", "runs"));
+  process.env.EFSIM_RUNS_DIR || (process.env.VITEST ? join(tmpdir(), `efsim-test-runs-${createHash("sha1").update(ROOT).digest("hex").slice(0, 8)}`) : join(ROOT, RUNS_FOLDER));
 
 export interface RunState {
   readonly job: string;
@@ -148,7 +151,7 @@ export function codeId(): string {
  * scratch/runs/merge-tests.json, the merge-tests job's own record, which overwrote it; tests/runstate.test.ts keeps
  * every other script's code off scratch/runs/).
  */
-export const runRecordFile = (job: string, root = ROOT) => join(root === ROOT ? RUNS_DIR : join(root, "scratch", "runs"), `${job.replace(/[^\w.-]/g, "_")}.json`);
+export const runRecordFile = (job: string, root = ROOT) => join(root === ROOT ? RUNS_DIR : join(root, RUNS_FOLDER), `${job.replace(/[^\w.-]/g, "_")}.json`);
 const fileOf = (job: string) => runRecordFile(job);
 
 export function startRun(job: string, note?: string, pid = process.pid): RunState {

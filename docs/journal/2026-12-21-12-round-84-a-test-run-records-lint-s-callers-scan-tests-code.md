@@ -42,4 +42,4 @@ points still held at the base and all are done.
 Seen and left: `test-inputs.ts --related` takes about 47 s of CPU for two scripts' files at the base too (its header
 says about 15 s for the related set).
 
-CLAUDE.md lines: [docs/for-the-lead/round-84-a.md](../for-the-lead/round-84-a.md).
+CLAUDE.md lines: applied by the lead at the merge.
