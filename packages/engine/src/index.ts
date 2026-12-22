@@ -14,3 +14,5 @@ export * from "./planning/policysearch.ts";
 export * from "./planning/policydiag.ts";
 export * from "./planning/policyplayer.ts";
 export * from "./planning/policyguide.ts";
+export * from "./planning/rollout.ts";
+export * from "./planning/ruleproposals.ts";

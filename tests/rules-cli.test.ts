@@ -290,6 +290,19 @@ describe("the guided search's staged seeds", () => {
   }, testTimeout(120_000));
 });
 
+// Round 85 (docs/design/rules.md "Rollouts from the list's own fight"): the search's other source of candidates.
+describe("the guided search's rollout edits", () => {
+  it("are asked in every round or never, as told, and judged like the others", async () => {
+    const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+    const base = { seconds: 75, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, candidates: 1, random: 0, extend: 1, checkSeeds: 0, verifySeeds: 0, workers: 1 };
+    const kinds = (g: GuidedResult) => g.rounds.flatMap((r) => r.tried.map((t) => t.kind));
+    const every = await guidedSearch(data, owner, l, { ...base, rollouts: "every" });
+    expect(kinds(every)).toContain("rollout");
+    expect(every.rounds.flatMap((r) => r.tried).every((t) => t.screened >= 2)).toBe(true);
+    expect(kinds(await guidedSearch(data, owner, l, { ...base, rollouts: "none" }))).not.toContain("rollout");
+  }, testTimeout(120_000));
+});
+
 // Round 84 (the round-80-slot-swap report point 1): lists on different teams, each case its own scenario and list, paired
 // against the first seed by seed, and the player profile (`--player`) for the table and the plain report.
 describe("efsim rules on several teams, under a player", () => {

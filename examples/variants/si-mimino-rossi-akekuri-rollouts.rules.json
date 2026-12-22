@@ -1,0 +1,19 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "The Si, Mimino, Rossi, Akekuri list efsim rules --guided finds from si-mimino-rossi-akekuri.rules.json (at 932a3b8d, on that commit's scenario and gear) with rollout edits (round 85, docs/design/rules.md \"Rollouts from the list's own fight (round 85)\"); without them the same search keeps nothing. Against that list: Rossi's ultimate only while the enemy has no Cryo infliction (that is after Rossi's combo sequence 2 has consumed it, which gives Rossi the combo's Crit Rate and Crit DMG); Akekuri's ultimate when ready, not kept for Rossi's; Si's battle skill only when Rossi's ultimate gauge is at least half full or Si's combo is lit; Mimino's MOVE 1 only below a 85% Stagger bar; the opener is Si's ultimate. The objective across both starts, 48 seeds from 4001: +11.18% ± 0.70 for a precise player (0.3 s), +2.43% ± 0.93 for --player casual (whose best is si-mimino-rossi-akekuri-casual.rules.json). The example checks pass. Complexity 57 -> 65. On round 86's example of the team (examples/si-mimino-rossi-akekuri.scenario.json, two of Akekuri's pieces changed) against its list, 48 seeds from 4001: +9.07% ± 0.76 for the precise player, +4.47% ± 1.16 for the casual one.",
+  "opener": [{"operator": "Si", "cast": "ultimate"}],
+  "rules": [
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Rossi"}, {"not": {"infliction": {"element": "cryo"}}}]}, "do": {"operator": "Rossi", "cast": "ultimate"}},
+    {"when": {"ultimate": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"ultimate": "Mimino"}, "do": {"operator": "Mimino", "cast": "ultimate"}},
+    {"when": {"combo": "Mimino"}, "do": {"operator": "Mimino", "cast": "combo"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"stagger": {"below": 85}}]}, "do": {"operator": "Mimino", "cast": "battle", "shows": "Battle skill MOVE 1: \"Zone Marking\""}},
+    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"any": [{"energy": {"operator": "Rossi", "atLeast": 50}}, {"combo": "Si"}]}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Rossi", "cast": "battle"}}
+  ]
+}

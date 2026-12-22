@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 419 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 420 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -87,6 +87,76 @@ bc557a4d) had merged.
   rules tools, small views and docs), then the engine, the log replay and kits, once nothing else is changing them.
 
 Documentation only: no code changed and no snapshots:update was needed.
+
+## 2026-12-21: Round 85: rollouts from the rule lists' own fights
+
+**Goal** (the owner): "The tree search could find the rotations that
+improve the DPS and then the system could try to match what rules could
+produce that result or close to it." The tree search and the guided rule
+search had never talked to each other, and round 81 had found every
+example list at the guided search's own optimum.
+
+**Done.**
+- Engine planning/rollout.ts: a rule list's fight forked at its own
+  decisions (policy.ts playRules goes on from a PolicyFork), another
+  decision made there, the list playing on; planning/ruleproposals.ts reads
+  the deviations for guards, new rules, sequences and drops. The probe
+  scripts/probes/planning/rollouts.ts collects, reports, explains, plays
+  whole improved fights and searches; cli rolloutedits.ts is the source of
+  candidates for a search.
+- Stage 1, the headroom: whole fights in which the better decision is made
+  at every moment, each picked on futures the fight never plays: +16.5% ±
+  2.6 on the Akekuri team, +8.8% ± 3.4 on the Kay team. The beam's best 8 s
+  wins its stretch and loses twice as much by the next minute; six sevenths
+  of a hindsight pick's gain at 60 s is the seed's future.
+- Stage 2, the rules: from the committed Akekuri list (932a3b8d) the guided
+  search keeps nothing (385 s of CPU), rollout edits alone +5.3% ± 0.8 (544
+  s); on the Endministrator's team +4.95% ± 0.7, on Kay's nothing. Both
+  Si teams' lists pressed Rossi's ultimate the moment the gauge filled; it
+  belongs after Rossi's second combo, whose crit buff it reads.
+- Stage 3, in the guided search (`--rollouts stuck|every|none`, default
+  `stuck`: in the round after one that kept nothing). guided-ab over three
+  teams' example and weakened lists: +5.8%, +6.7% and +3.8% on three of six
+  where the search without them had stopped, the other three the same, for
+  2.7 times the CPU. At the command's defaults: the Akekuri team +11.2% ±
+  0.8, the Endministrator's +9.8% ± 0.8, Estella's +4.7% ± 0.3 on fresh
+  seeds, all passing the example checks; the lists are
+  examples/variants/<team>-rollouts.rules.json, the examples unchanged.
+  On round 86's Akekuri example (its gear, its list, which eight long
+  rounds had kept nothing over): +9.1% ± 0.8 precise, +4.5% ± 1.2 casual.
+- docs/design/rules.md "Rollouts from the list's own fight (round 85)" has
+  the tables.
+
+**Decisions.** The gear is the variant files' as committed at 932a3b8d
+(round 86 changes Akekuri's). The condition of an edit is judged over many
+moments with one future each: never picked per moment, it can't see the
+future. A candidate is judged by whole fights, not by rollouts: the paired
+noise of 300 s stops growing while an edit's gain adds up.
+
+**Problems.**
+- The precise player's best list is worse for a casual one (−2.1% ± 1.0):
+  a Lift is over before they see it. Searched under `--player casual` the
+  rollouts find another edit (Akekuri's ultimate no longer waiting for
+  Rossi's: +3.6% ± 0.9 casual, −2.2% ± 0.8 tight).
+- First-order estimates mislead: two edits in three lose when played, a
+  battle skill on the shared SP pool the worst (−38%).
+- The example checks refused most of the found lists until round 84 C's
+  fix came with the merge (false cuts of Rossi's `ult_crit_damage`); the
+  `since` guards they had asked for would have cost all of the gain.
+- An engine error, found and not followed: an Ardelia ultimate lands 13 of
+  its 11 planned hits ("…|sheep|323: 13 landings of 11 planned",
+  moments.ts hitsMoments; `simulate` replays it): the Ink Melt example
+  from zero energy, seed 5001, Ardelia's ultimate pressed at frame 3784. A
+  rule run that meets it fails, and the guided search drops such a
+  candidate in silence. A rollout no longer works out moments.
+
+**Left.** A round of rollouts is the search's dearest part (about 150 s of
+CPU): round 87's lean core would make it nearly free, and `every` round and
+three-cue conditions affordable. The new lists were searched for the 0.3 s
+player; the owner's own list wants `--player casual` (the Akekuri one gains
++2.4% ± 0.9 there, on the example's gear +4.5% ± 1.2). The headroom left
+after the found lists wasn't measured. Ink Melt's and the Perlica team's
+searches weren't run with rollouts.
 
 ## 2026-12-21: Round 87: a lean core, prototyped
 
@@ -403,61 +473,3 @@ their standard error by construction). A fork of the current list's run
 at a candidate's first differing press is the one bit-exact saving left
 in the guided search (about a fifth of its CPU), at the price of the rule
 driver's state kept at every decision.
-
-## 2026-12-21: Round 82: the enemy's attacks in simulations
-
-**Goal** (the owner): "add enemy attacks so those combos light". A rules
-run's enemy attacked no one, so round 80's slot ranking scored Ember,
-Catcher, Purrchena and Snowshine with their attack-lit combos dark.
-
-**Done.**
-- EnemyData.attacks (packages/data enemyAttacks.ts): an enemy's attack
-  skills from its SkillData (each DamageAction's frame from the skill's
-  start and its element; Rhodagn ten skills, two of them Heat) and its
-  rhythm from the logs. The logs record no enemy action; what attacks set
-  off (Ember's listed ATK talent runs, Ember's and Purrchena's combos,
-  Snowshine's and Catcher's bashes, Purrchena's blocks, Fluorite's
-  Unpredictable) merged within 1 s gives 6.4 attack moments a minute pooled
-  over 04d4, 7e19, 99fb and 2fd9 (04d4 6.8, Rhodagn's 7e19 6.6), a lower
-  bound; the gap after a skill's last hit is set per enemy to that rate
-  (Rhodagn 8.5 s, the Centurion 6.5 s). Charges every 75 s (04d4's Catcher
-  combos 74.5 s apart; Rhodagn's interrupted charges one per 84 s, a lower
-  bound). Every operator is attacked (04d4's blocks and bashes with Ember
-  controlled). scripts/probes/enemy/attack-evidence.ts.
-- An EnemyActionSpec `typical` (timeline/enemyattacks.ts): drawn by the
-  seed alone, so every list on a seed meets the same attacks; one of each
-  kind scheduled at a time (advance.ts schedules the next as one acts).
-  rulesFight and the CLI's seedJobs add them unless the scenario times its
-  own; engine assumption `enemy-attacks` (`typical`; `none` the old
-  engine), simulation-only.
-- The attacks are taken, never dodged: the logs agree where they can
-  (each of Ember's 8 combos in 04d4 comes 1.8–2.7 s after a hit she took);
-  whether a perfect dodge lights them is test 53 (a note added). Being hit
-  changes nothing of the player's.
-- Snowshine's combo needs her HP below 60%, which a dodging player never
-  reaches (the owner): kit assumption `snowshine-combo-hp`, default
-  `never` (the old interim trigger is `any-attack`); the snowshine-counter
-  example no longer presses it.
-- The rule driver's cues `attack` (an attack lands within `within`
-  seconds, seen by its wind-up: no earlier than its skill's start, the
-  SkillData lead; rank 3, player class `windup`, the Stagger class's fit)
-  and `rhythm` (expected by the enemy's rhythm; rank 5, class `timer`),
-  in the search's pool where a team kit reads an attack.
-
-**Numbers.** measure --base 434e7538: no log's verdicts moved. team-ab:
-all five example teams +0.00% (none reads an attack or charge; Rossi and
-Da Pan only have a hit named "charge"). The slot ranking's re-runs (32
-seeds from 1001, each list searched with round 80's budget; the reference
-70,277 and Akekuri +12.01% as round 80): Ember −12.68 → −10.40%, Purrchena
-−15.30 → −13.80%, Catcher −12.14 → −13.77% (her combo on charges adds
-0.3%), Snowshine −15.34 → −15.34%, Fluorite −15.83 → −15.80%, Antal −13.85
-→ −13.85%; the top five unchanged. Raising Snowshine's or Catcher's shield
-on the `attack` cue lands the bash but costs Rossi's SP (−17.22% and
-−18.30% with the rule); the searches drop or keep it accordingly.
-
-**Problems.** The guided search, the gear loop and the diagnosis play
-their jobs through diagnose.ts seedJobs, not rulesFight: the first Ember
-search pressed her combo 0 times. Adding the attacks in playRules instead
-broke the run checks (policydiag.ts checkRuleRun replays the job's own
-scenario: "its combo trigger hasn't happened"); seedJobs puts them in the
-job's scenario, which both read.

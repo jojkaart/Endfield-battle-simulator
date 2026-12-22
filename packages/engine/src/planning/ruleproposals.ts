@@ -1,0 +1,246 @@
+// Rule edits that explain deviations (round 85; docs/design/rules.md "Rollouts from the list's own fight"): the
+// deviations rollout.ts played (a rule held, a button pressed) with what each gained and the visible cues at its
+// moment, read for an edit a player can follow that covers the gaining ones and leaves the losing ones out:
+//
+// - a rule whose hold gains where a cue holds waits for that cue to end (a guard);
+// - a rule whose hold gains unless another button was just pressed becomes a sequence after that press ("combo A, then
+//   ultimate B"), its own rule gone (Rossi's ultimate, which her combo's crit buff makes: the gauge alone fired it);
+// - a rule whose hold gains everywhere goes;
+// - a press that gains where a cue holds becomes a rule before the ones it went before, or, where the list has the
+//   press in a later rule, that rule's line again higher up under the cue.
+//
+// One set of rollouts is read by every cue at once, so a hypothesis costs nothing to ask and many are asked: an edit's
+// estimate is biased up by the pick and is only a reason to play it (the guided search's judging: common seeds, both
+// starts, the example checks). The estimate is first order: the deviations are at states the list itself reaches, one
+// at a time, where the edited list deviates again and again and reaches other states.
+
+import { type GameData } from "../core.ts";
+import { guideCues } from "./policyguide.ts";
+import { cueCost, describeCue, describeStep, learnability, stepsOf, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList } from "./policy.ts";
+
+/** The cues a guard may read: the guided search's (policyguide.ts guideCues) and finer SP, Stagger, gauge and stack levels, and the combos' cooldowns. */
+export function rolloutCues(data: GameData, team: readonly string[]): PolicyCue[] {
+  const more: PolicyCue[] = [{ sp: { atLeast: 150 } }, { sp: { atLeast: 250 } }, { stagger: { atLeast: 30 } }];
+  for (const n of [2, 3, 4]) more.push({ vulnerable: { atLeast: n } });
+  for (const n of [1, 2, 3, 4]) more.push({ infliction: { atLeast: n } });
+  for (const op of team) for (const n of [25, 75]) more.push({ energy: { operator: op, atLeast: n } });
+  for (const op of team) more.push({ comboCooldown: op });
+  return [...guideCues(data, team), ...more];
+}
+
+/** One deviation played: where, what, and its gain. */
+export interface DeviationSample {
+  /** The fight it is from (start and seed) and its frame there: gains are summed per fight. */
+  readonly fight: string;
+  readonly frame: number;
+  /** The rule that fired at the moment (its index), or null (a sampled moment between). */
+  readonly rule: number | null;
+  /** For each cue of the pool, whether it held. */
+  readonly cues: readonly boolean[];
+  /** The buttons just pressed there (rollout.ts Decision.recent). */
+  readonly recent?: readonly PolicyStep[];
+  /** The rule that fired held for so many seconds, or a button pressed first. */
+  readonly hold?: number;
+  readonly press?: PolicyStep;
+  /** Damage against the list's own decision, as a share of a whole fight's damage. */
+  readonly gain: number;
+  /** How many moments of its kind it stands for (rollout.ts sampleDeviations thins the frequent ones; default 1). */
+  readonly weight?: number;
+}
+
+export interface ProposalOptions {
+  /** Fewest moments an edit's condition covers (default 8). */
+  readonly minSupport?: number;
+  /** A complexity point's price as a share of the fight's damage (default 0.002, the guided search's). */
+  readonly penalty?: number;
+  /** Most proposals (default 12), at most `perPress` (default 3) for one rule's hold or one press. */
+  readonly most?: number;
+  readonly perPress?: number;
+  /** Frames within which two moments of one fight count as one chance to press (default 150: 5 s). */
+  readonly gap?: number;
+  /** What a sample stands for (1 / the share of the moments sampled; default 1). */
+  readonly weight?: number;
+}
+
+export interface RuleProposal {
+  readonly text: string;
+  readonly list: RuleList;
+  readonly kind: "guard" | "drop" | "press" | "sequence";
+  /** The moments the edit's condition covers, and their mean gain ± its standard error (shares of a fight's damage). */
+  readonly support: number;
+  readonly mean: number;
+  readonly se: number;
+  /** The first-order gain a fight (the covered moments' gains, summed per fight), biased up by the pick. */
+  readonly perFight: number;
+  readonly score: number;
+}
+
+interface Literal {
+  readonly cue: PolicyCue;
+  readonly test: (s: DeviationSample) => boolean;
+  readonly cost: number;
+  /** A press just made (or not made) instead of a cue: only a sequence can say it. */
+  readonly after?: { readonly step: PolicyStep; readonly made: boolean };
+}
+
+/** The cue's opposite in a player's words: a level "at least n" turned into "below n" (and back), Staggered into not, else `not`. */
+export function negate(cue: PolicyCue): PolicyCue {
+  if ("not" in cue) return cue.not;
+  if ("staggered" in cue) return { staggered: !cue.staggered };
+  const kind = Object.keys(cue)[0] as string;
+  const range = (cue as unknown as Record<string, unknown>)[kind];
+  if (typeof range !== "object" || range === null || Array.isArray(range)) return { not: cue };
+  const { atLeast, below, ...rest } = range as { atLeast?: number; below?: number };
+  if (kind === "since" || kind === "finalStrikes" || (atLeast === undefined) === (below === undefined)) return { not: cue };
+  return { [kind]: { ...rest, ...(atLeast !== undefined ? { below: atLeast } : { atLeast: below }) } } as unknown as PolicyCue;
+}
+
+const stats = (xs: readonly number[]) => {
+  const n = xs.length;
+  const mean = xs.reduce((a, x) => a + x, 0) / Math.max(1, n);
+  const sd = n > 1 ? Math.sqrt(xs.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1)) : Infinity;
+  return { n, mean, se: sd / Math.sqrt(Math.max(1, n)) };
+};
+
+/** The moments that are one chance to press each: of those of one fight closer than `gap` frames, the first. */
+function chances(samples: readonly DeviationSample[], gap: number): number {
+  const last = new Map<string, number>();
+  let n = 0;
+  for (const s of [...samples].sort((a, b) => (a.fight === b.fight ? a.frame - b.frame : a.fight < b.fight ? -1 : 1))) {
+    const p = last.get(s.fight);
+    if (p !== undefined && s.frame - p < gap) continue;
+    last.set(s.fight, s.frame);
+    n++;
+  }
+  return n;
+}
+
+interface Split {
+  readonly literals: readonly Literal[];
+  readonly covered: readonly DeviationSample[];
+  readonly mean: number;
+  readonly se: number;
+  readonly perFight: number;
+  readonly score: number;
+}
+
+/**
+ * The best conditions for a set of samples: every literal alone, and each of the best few with a second one, scored by
+ * the gain a fight less one standard error and the cues' price. Conditions that cover the same moments are one (the
+ * cheapest).
+ */
+function bestSplits(samples: readonly DeviationSample[], literals: readonly Literal[], fights: number, o: Required<ProposalOptions>, everywhere: boolean): Split[] {
+  const seen = new Map<string, Split>();
+  const judge = (ls: readonly Literal[]): Split | null => {
+    const covered = samples.filter((s) => ls.every((l) => l.test(s)));
+    if (covered.length < o.minSupport) return null;
+    if (ls.length > 0 && covered.length === samples.length) return null;
+    const { mean, se } = stats(covered.map((s) => s.gain));
+    const often = (chances(covered, o.gap) * o.weight * (covered.reduce((a, s) => a + (s.weight ?? 1), 0) / covered.length)) / fights;
+    const perFight = mean * often;
+    const seFight = se * often;
+    const split = { literals: ls, covered, mean, se, perFight, score: perFight - seFight - o.penalty * ls.reduce((a, l) => a + l.cost, 0) };
+    const key = covered.map((s) => `${s.fight}:${s.frame}`).join(" ");
+    const was = seen.get(key);
+    if (was === undefined || split.score > was.score) seen.set(key, split);
+    return split;
+  };
+  if (everywhere) judge([]);
+  const singles = literals.flatMap((l) => judge([l]) ?? []).sort((a, b) => b.score - a.score);
+  // A press just made stands alone: a sequence has no second condition to carry.
+  for (const s of singles.filter((x) => !x.literals[0]?.after).slice(0, 6)) for (const l of literals) if (l !== s.literals[0] && !l.after) judge([...s.literals, l]);
+  return [...seen.values()].filter((s) => s.perFight > 0).sort((a, b) => b.score - a.score);
+}
+
+const allOf = (cues: readonly PolicyCue[]): PolicyCue => (cues.length === 1 ? (cues[0] as PolicyCue) : { all: cues });
+const partsOf = (cue: PolicyCue): readonly PolicyCue[] => ("all" in cue ? cue.all : [cue]);
+
+/** The rule edits the samples speak for, best first (module comment). `cues` is the pool the samples' `cues` index. */
+export function proposeRules(data: GameData, list: RuleList, cues: readonly PolicyCue[], samples: readonly DeviationSample[], options: ProposalOptions = {}): RuleProposal[] {
+  const o: Required<ProposalOptions> = { minSupport: 8, penalty: 0.002, most: 12, perPress: 3, gap: 150, weight: 1, ...options };
+  const fights = Math.max(1, new Set(samples.map((s) => s.fight)).size);
+  const presses = new Map(samples.flatMap((s) => (s.recent ?? []).map((x) => [JSON.stringify(x), x] as const)));
+  const literals: Literal[] = [
+    ...cues.flatMap((cue, i): Literal[] => [
+      { cue, test: (s) => s.cues[i] === true, cost: cueCost(cue).cost },
+      { cue: negate(cue), test: (s) => s.cues[i] !== true, cost: cueCost(cue).cost },
+    ]),
+    ...[...presses].flatMap(([key, step]): Literal[] => {
+      const made = (s: DeviationSample) => (s.recent ?? []).some((x) => JSON.stringify(x) === key);
+      return [
+        { cue: { any: [] }, test: made, cost: 0, after: { step, made: true } },
+        { cue: { any: [] }, test: (s) => !made(s), cost: 0, after: { step, made: false } },
+      ];
+    }),
+  ];
+  /** `then` right after `first`, where the list presses `first`: a sequence before that rule (null: no rule of the list presses it, or it is one itself). */
+  const sequence = (rules: readonly PolicyRule[], first: PolicyStep, then: PolicyStep, also: readonly PolicyCue[]): PolicyRule[] | null => {
+    const at = rules.findIndex((r) => ((s) => s.length === 1 && s[0]?.operator === first.operator && s[0].cast === first.cast && (s[0].shows === undefined || s[0].shows === first.shows))(stepsOf(r)));
+    const own = rules[at];
+    if (!own) return null;
+    return [...rules.slice(0, at), { ...own, when: allOf([...partsOf(own.when), ...also]), do: [first, then] }, ...rules.slice(at)];
+  };
+  const out: RuleProposal[] = [];
+  const base = learnability(list).complexity;
+  const add = (kind: RuleProposal["kind"], text: string, next: RuleList, s: Split) => {
+    const grown = learnability(next).complexity - base;
+    const seFight = s.mean === 0 ? 0 : (s.se * s.perFight) / s.mean;
+    out.push({ kind, text, list: next, support: s.covered.length, mean: s.mean, se: s.se, perFight: s.perFight, score: s.perFight - Math.abs(seFight) - o.penalty * grown });
+  };
+  const words = (s: Split) => s.literals.map((l) => describeCue(data, l.cue)).join(" and ");
+
+  // A rule held: it waits while the condition holds (the guard is the condition's negation), or goes.
+  list.rules.forEach((rule, i) => {
+    const held = samples.filter((s) => s.rule === i && s.hold !== undefined);
+    const found = new Map<string, { split: Split; seconds: number }>();
+    for (const seconds of new Set(held.map((s) => s.hold as number))) {
+      for (const split of bestSplits(held.filter((s) => s.hold === seconds), literals, fights, o, true)) {
+        const k = JSON.stringify(split.literals.map((l) => l.after ?? l.cue));
+        if (split.score > (found.get(k)?.split.score ?? -Infinity)) found.set(k, { split, seconds });
+      }
+    }
+    const byScore = [...found.values()].sort((a, b) => b.split.score - a.split.score);
+    // Sequences beside the guards, not instead of them: they say the same moments in an easier cue (a combo's icon).
+    const chosen = [...byScore.filter((x) => !x.split.literals[0]?.after).slice(0, o.perPress), ...byScore.filter((x) => x.split.literals[0]?.after?.made === false).slice(0, o.perPress)];
+    for (const { split, seconds } of chosen) {
+      const name = stepsOf(rule).map((s) => describeStep(data, s)).join(", then ");
+      if (split.literals.length === 0) {
+        add("drop", `Drop rule ${i + 1} (${name}): held ${seconds} s it gains everywhere`, { ...list, rules: list.rules.filter((_, j) => j !== i) }, split);
+        continue;
+      }
+      const after = split.literals[0]?.after;
+      if (after) {
+        const steps = stepsOf(rule);
+        const rules = steps.length === 1 && !after.made ? sequence(list.rules.filter((_, j) => j !== i), after.step, steps[0] as PolicyStep, partsOf(rule.when)) : null;
+        if (rules) add("sequence", `Rule ${i + 1} (${name}) only right after ${describeStep(data, after.step)}, as one sequence`, { ...list, rules }, split);
+        continue;
+      }
+      const negated = split.literals.map((l) => negate(l.cue));
+      const guard: PolicyCue = negated.length === 1 ? (negated[0] as PolicyCue) : { any: negated };
+      const next: PolicyRule = { ...rule, when: allOf([...partsOf(rule.when), guard]) };
+      add("guard", `Rule ${i + 1} (${name}) not while ${words(split)}`, { ...list, rules: list.rules.map((r, j) => (j === i ? next : r)) }, split);
+    }
+  });
+
+  // A press made first: a rule for it under the condition, before the first rule it went before.
+  const pressed = new Map<string, DeviationSample[]>();
+  for (const s of samples) if (s.press) (pressed.get(JSON.stringify(s.press)) ?? pressed.set(JSON.stringify(s.press), []).get(JSON.stringify(s.press)) as DeviationSample[]).push(s);
+  for (const [key, mine] of pressed) {
+    const step = JSON.parse(key) as PolicyStep;
+    const own: PolicyCue[] = step.cast === "ultimate" ? [{ ultimate: step.operator }] : step.cast === "combo" ? [{ combo: step.operator }] : [];
+    for (const split of bestSplits(mine, literals, fights, o, own.length > 0).slice(0, o.perPress)) {
+      const over = split.covered.flatMap((s) => (s.rule === null ? [] : [s.rule]));
+      const at = over.length ? Math.min(...over) : list.rules.length;
+      const after = split.literals[0]?.after;
+      if (after) {
+        const rules = after.made ? sequence(list.rules, after.step, step, own) : null;
+        if (rules) add("sequence", `${describeStep(data, step)} right after ${describeStep(data, after.step)}, as one sequence`, { ...list, rules }, split);
+        continue;
+      }
+      const when = [...own, ...split.literals.map((l) => l.cue)];
+      const rule: PolicyRule = { when: allOf(when), do: step };
+      add("press", `${describeStep(data, step)}${split.literals.length ? ` while ${words(split)}` : " whenever it can"}, ${at < list.rules.length ? `before rule ${at + 1}` : "last"}`, { ...list, rules: [...list.rules.slice(0, at), rule, ...list.rules.slice(at)] }, split);
+    }
+  }
+  return out.filter((p) => p.perFight > 0).sort((a, b) => b.score - a.score).slice(0, o.most);
+}

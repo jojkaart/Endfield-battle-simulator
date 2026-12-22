@@ -6,6 +6,8 @@
 // the window when the multiplier is up, save SP, `shows`, spare SP, the same edit only when a cue that tells the starts
 // apart holds; a few random moves as a complement), screened on a few seeds, the best few played on more, one kept per
 // round when its gain clears the bar (judgeEdit); then the analysis again on the new list, until nothing clears it.
+// In a round after one that kept nothing also the edits the list's own fights speak for, other decisions tried along
+// them (GuidedOptions.rollouts; rolloutedits.ts, round 85): they see gains no missing multiplier names.
 //
 // The objective (docs/design/rules.md "The objective across starts", 2026-11-22): with a second start of the fight
 // (the team's zero-energy companion), every list is played on both starts and scored per seed by the mean of the
@@ -69,6 +71,7 @@ import { playOptionsOf, playSettings, seedJobs, type PlayOptions, type PlaySetti
 import { describeRuleList, ruleListText, type ScenarioVariant } from "./rules.ts";
 import { commandPool, observedHere, type RulesJob, type RulesPool, type RulesResult } from "./rulespool.ts";
 import { codeProvenance } from "./provenance.ts";
+import { rolloutEdits } from "./rolloutedits.ts";
 import { playerWords } from "./player.ts";
 import { alternatives, holds, underAssume, verdict } from "./assume.ts";
 
@@ -107,6 +110,12 @@ export interface GuidedOptions extends PlayOptions {
   /** Directed candidates a round at most (default 28), and random ones added (default 4). */
   readonly candidates?: number;
   readonly random?: number;
+  /**
+   * Edits read from the list's own fights with other decisions tried along them (rolloutedits.ts, round 85): `stuck`
+   * (default) in the round after one that kept nothing, beside its wider aim; `every` in every round; `none`. They see
+   * what no loss names (Rossi's ultimate waiting for their own combo: +8.7%, where the losses' edits kept nothing).
+   */
+  readonly rollouts?: "stuck" | "every" | "none";
   /** DPS less this a complexity point when choosing among kept candidates (default the rule search's, 0.2%). */
   readonly penalty?: number;
   /** Seeds of the final check against the start, fresh (1001…; default the confirm seeds' count; 0: none). */
@@ -493,6 +502,13 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
         }
     }
     split = [];
+    const rolloutsWhen = o.rollouts ?? "stuck";
+    if (rolloutsWhen === "every" || (rolloutsWhen === "stuck" && widen)) {
+      const e = await rolloutEdits(data, starts, cur, settings, (jobs) => pool.run(jobs, undefined, "rollouts"));
+      runs += e.fights;
+      o.progress?.(`round ${round}: ${e.rollouts} rollouts at ${e.moments} moments of ${e.fights} fights: ${e.proposals.length} edits (${elapsed()})`);
+      raw.push(...e.proposals.map((p) => ({ list: p.list, kind: "rollout" as const, text: p.text })));
+    }
     for (const c of raw) {
       let list: RuleList;
       try {

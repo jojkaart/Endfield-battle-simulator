@@ -10,6 +10,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 - [2026-12-22: Round 86: Akekuri's team as the example, and who takes Mimino's slot](2026-12-22-02-round-86-akekuri-s-team-as-the-example-and-who-takes-mimino.md)
 - [2026-12-22: Friction round 84: the paperwork](2026-12-22-01-friction-round-84-the-paperwork.md)
+- [2026-12-21: Round 85: rollouts from the rule lists' own fights](2026-12-21-17-round-85-rollouts-from-the-rule-lists-own-fights.md)
 - [2026-12-21: Round 87: a lean core, prototyped](2026-12-21-16-round-87-a-lean-core-prototyped.md)
 - [2026-12-21: Round 84 C: the example checks' false cuts, team cases for efsim rules, the guided search's and rule-runs' proofs](2026-12-21-15-round-84-c-the-example-checks-false-cuts-team-cases-for.md)
 - [2026-12-21: Round 84 D: the unaided simulation's questions from kept runs](2026-12-21-14-round-84-d-the-unaided-simulation-s-questions-from-kept-runs.md)

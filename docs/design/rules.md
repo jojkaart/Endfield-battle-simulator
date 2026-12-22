@@ -1233,6 +1233,187 @@ worth scoring), gear-loop's runner-ups (each within twice its standard
 error of the chosen loadout by construction, few to drop), and shorter
 screening fights (another objective, not work saved).
 
+#### Rollouts from the list's own fight (round 85)
+
+The owner (2026-12-21): "I think the rule based rotation search could be
+made more efficient by including some of the tree search into it. The
+tree search could find the rotations that improve the DPS and then the
+system could try to match what rules could produce that result or close
+to it."
+
+**The branch.** A tree on its own is strong over a short stretch and
+empties the resources at its horizon. So the branch here is one other
+decision at a state the list's own fight reaches, and *the list plays on
+from it*: the end of the branch is worth what the list makes of it.
+Engine planning/rollout.ts: `traceList` plays the list and keeps its
+decisions (each firing and moments between them, with the driver's state:
+policy.ts `PolicyFork`, `PolicyOptions.from`), `rollout` goes on from one
+with a **deviation** (the rule that fired held some seconds, another
+button that could start pressed first, or the beam's best stretch,
+`treeBranch`), on the run's own future or on a *fresh* one (the reaction
+delays, crits and later enemy attacks drawn from another seed). A fork
+gone on with unchanged is the run it was taken from
+(tests/rollout.test.ts). A 60 s rollout costs 0.1–0.12 s of CPU.
+
+**Stage 1: the headroom** (`scripts/probes/planning/rollouts.ts`; the
+fights 300 s, both starts, the default 0.3 s player). At a decision, in
+seconds of the list's DPS, mean ± se over 135 decisions of 8 fights (the
+Si, Mimino, Rossi, Akekuri variant as committed at 932a3b8d; 4 fresh
+futures a deviation):
+
+| Horizon | A deviation on average | The best one, picked with hindsight (the run's own future) | That pick on fresh futures | The best one, picked on half the fresh futures, valued on the other half | The tree's best 8 s, then the list, on fresh futures |
+|---|---|---|---|---|---|
+| 10 s | −1.05 ± 0.15 | +1.45 ± 0.19 | +1.15 ± 0.19 | +1.10 ± 0.19 | +1.64 ± 0.23 |
+| 20 s | −1.25 ± 0.18 | +2.38 ± 0.26 | +1.30 ± 0.21 | +1.21 ± 0.21 | −0.54 ± 0.31 |
+| 30 s | −1.46 ± 0.23 | +3.53 ± 0.36 | +1.77 ± 0.27 | +1.57 ± 0.25 | −2.32 ± 0.40 |
+| 45 s | −2.03 ± 0.27 | +4.62 ± 0.51 | +1.12 ± 0.36 | +1.36 ± 0.32 | −3.37 ± 0.69 |
+| 60 s | −2.26 ± 0.32 | +6.49 ± 0.64 | +0.96 ± 0.50 | +1.37 ± 0.39 | −3.71 ± 0.76 |
+
+- *The tree alone* wins its own 8 s (+1.6 s of DPS) and has lost twice as
+  much a minute later: what a bare beam finds is mostly the horizon.
+- *Hindsight* grows with the horizon (+6.5 s at 60 s), and six sevenths
+  of it is the seed's future. The honest gain stays near +1.4 s a
+  decision.
+- The spread of the deviations' true worth (sd 3.3–5.9 s) is as large as
+  one future's noise (1.1–6.9 s): the list's decisions differ a lot in
+  worth, which is why anything is to be found.
+
+Gains at neighbouring decisions overlap, so the sum says little. `improve`
+plays it out: whole fights in which the best deviation (over a standard
+error on 12 futures the fight never plays, 45 s) is made at every moment:
+
+| Team | Fights | Against the list, same seeds | Decisions changed |
+|---|---|---|---|
+| Si, Mimino, Rossi, Akekuri | 6 | **+16.5% ± 2.6** (full +20.5% ± 2.2, zero +12.6% ± 3.4) | 38 of 180 a fight |
+| Typhoeus, Arcane, Liino, Kay | 4 | **+8.8% ± 3.4** (full +6.4% ± 7.5, zero +11.2% ± 1.1) | 37 of 186 |
+
+It isn't hindsight (each pick is made on other futures), but it is no
+player either: it reads the whole state, not the cues, and its last 45 s
+rightly empty every resource. It costs about 470 s of CPU a fight, so it
+measures the room, it doesn't search.
+
+**Stage 2: from deviations to rules** (engine planning/ruleproposals.ts
+`proposeRules`). One set of rollouts is read by every cue at once
+(`rolloutCues`: the guided search's, finer levels, the combos'
+cooldowns): for each rule's holds and each button's presses, the one or
+two cues whose moments gain most, less a standard error and the cues'
+price, become an edit: a guard, a new rule before the ones it went
+before, a sequence after a press just made, or a dropped rule. One draw a
+moment is enough: the condition is judged over many moments and never
+picked per moment, so it can't see the future. Then play decides (cli
+rolloutedits.ts; the probe's `search`): 3 seeds, 6, the best four 32.
+Against the guided search's own proposals from the same list, 3 workers,
+the machine shared:
+
+| From the list | Guided search at its defaults | Rollout edits alone |
+|---|---|---|
+| Si, Mimino, Rossi, Akekuri (932a3b8d) | 40 edits, nothing kept; 385 s CPU | one edit kept in round 1 at 328 s, 544 s in all: **+5.3% ± 0.8** on 48 seeds from 3001 |
+| the same, Rossi's ultimate by hand only under Lift (+4.1% ± 0.8) | | the second half of the condition: a further **+4.4% ± 0.7** (827 s) |
+| Si, Mimino, Rossi, the Endministrator | at its optimum (round 81) | **+4.95% ± 0.7** (764 s) |
+| Typhoeus, Arcane, Liino, Kay | at its optimum (round 81) | nothing (303 s) |
+| Si, Mimino, Rossi, Akekuri, `--player casual` | not run | **+3.4% ± 0.7** (713 s), another edit |
+
+**What the lists did wrong.** On both Si teams the same rule: *Rossi's
+ultimate the moment its gauge is full.* On the Endministrator's team, held
+10 s it gains +2.5 s ± 1.6 of DPS a firing while Si's combo is off
+cooldown and loses 5.7 s ± 1.2 while it is on (`explain`). The state's numbers name the reason no cue does: the seconds
+left on the crit buff Rossi's combo sequence 2 gives Rossi (Crit Rate and
+Crit DMG; t −5.2, the strongest of about 60). That combo also Lifts the
+enemy and consumes the infliction, which lights Si's combo: so "the enemy
+has Lift, and Si's combo is lit or just used" says "right after Rossi's
+second combo" in cues a player sees. The guided search can't find it: its
+losses skip a multiplier an operator's own combo gives its own window.
+
+The committed list with that one condition, and others, sustained DPS
+against it on 48 seeds from 4001 (nothing was chosen on them), both
+starts' mean (the gear as committed at 932a3b8d):
+
+| List | Complexity | Tight (0.3 s) | Casual |
+|---|---|---|---|
+| committed | 57 | 78,885 | 61,405 |
+| Rossi's ultimate while the enemy has Lift and Si's combo is lit or on cooldown | 68 | +7.8% ± 0.7 | −2.1% ± 1.0 |
+| Akekuri's ultimate first, when ready and neither their own nor Mimino's combo is lit (no waiting for Rossi's): [si-mimino-rossi-akekuri-casual.rules.json](../../examples/variants/si-mimino-rossi-akekuri-casual.rules.json) | 54 | −2.2% ± 0.8 | **+3.6% ± 0.9** |
+| that, and Rossi's ultimate while Si's combo is on cooldown | 61 | +6.4% ± 0.7 | +1.9% ± 1.0 |
+| the whole search's (stage 3): [si-mimino-rossi-akekuri-rollouts.rules.json](../../examples/variants/si-mimino-rossi-akekuri-rollouts.rules.json) | 65 | **+11.2% ± 0.7** | +2.4% ± 0.9 |
+
+A Lift is over before a casual player has seen it (the status class's
+median is 2.8 s), so the precise player's best rule is the casual one's
+loss: **search under the player who will play the list.** The cue that
+would say it directly, the crit buff itself made visible in a what-if
+kit, is worth +5.0% ± 1.2 to the tight player and +1.7% ± 1.3 to the
+casual one (24 seeds from 3001), no more than the visible pair.
+
+**What didn't work.** The estimate is first order: the list's own states,
+one deviation at a time. Of the 24 edits a round proposes, two in three lose
+when played. The worst are battle skills on a shared SP pool: one more
+Arcane battle skill gains +0.5% a moment on the Kay team, the rule
+pressing it whenever it can −38%. A hold is tried for 10 s while a guard
+can hold for a minute. Rossi's battle skill only while the enemy has an
+infliction (z −3.7 on the Endministrator's team) came, in its best form,
+to +1.0% ± 1.0. So the estimate ranks what to play and never replaces playing it. Why not
+judge candidates by rollouts altogether: a 300 s fight's paired noise
+stops growing while an edit's gain adds up over its ten firings, so by
+the spreads above whole fights tell one given edit apart about twice as
+well per CPU second (an estimate); rollouts win only because many
+questions share them.
+
+**The sampling's price** (`SAMPLE_DEFAULTS`). Thinned from the full
+collection on the Endministrator's team: holds of 10 s alone, horizons 20,
+30 and 45 s and at most 12 firings a rule and fight still ranked the
+Rossi edit in the first ten, in four of six pairs of seeds; 6 firings
+lost it in five. Hence 3 fights a start by default. The score (the gain
+less a standard error and the cues' price) orders the edits and drops
+none that gains: as a bar it had lost the Rossi edit for one in four
+triples of seeds.
+
+**Stage 3: in the guided search** (`GuidedOptions.rollouts`,
+`--rollouts stuck|every|none`). By default (`stuck`) the round after one
+that kept nothing asks the list's own fights too, beside its wider aim:
+about 1,300–2,700 rollouts, a minute at 3 workers. The edits go through
+the same screen, merges, confirm seeds, starts and example checks.
+`guided-ab.ts` without them against with them (rounds 4, screen 6,
+confirm 24, max 32 seeds; the final lists on 24 seeds from 3001):
+
+| Search from | CPU without → with | The list without them against the list with them |
+|---|---|---|
+| Si, Mimino, Rossi, the Endministrator | 227 → 947 s | **−5.8% ± 0.9** (without: nothing kept) |
+| its weakened list | 321 → 774 s | **−6.7% ± 0.9** |
+| Estella, Si, Akekuri, Arcane | 232 → 625 s | **−3.8% ± 0.4** (without: nothing kept) |
+| its weakened list | 404 → 596 s | the same list |
+| Typhoeus, Arcane, Liino, Kay | 240 → 583 s | the same list (nothing kept) |
+| its weakened list | 324 → 1,176 s | +0.1% ± 0.7 (noise: an edit kept that isn't one) |
+
+2.7 times the CPU over the six, for +4 to +7% on three of them where the
+old search had stopped; the rest pays for nothing. Why on by default: a
+list "at its optimum" (round 81) was only at the end of what the losses'
+edits can say. `--rollouts none` is the old search. At the command's
+defaults:
+
+| `efsim rules --guided` from | Kept rounds (rollout edits in) | Fresh seeds |
+|---|---|---|
+| Si, Mimino, Rossi, Akekuri (932a3b8d) | 4 (2, one of them two edits merged); 1,961 s CPU against 385 s and nothing kept | **+11.2% ± 0.8** (48 from 3001) |
+| Si, Mimino, Rossi, the Endministrator | 3 (3) | **+9.8% ± 0.8** (48 from 2001) |
+| Estella, Si, Akekuri, Arcane | 4 (2) | **+4.7% ± 0.3** (48 from 2001) |
+
+All three pass the example checks and are in examples/variants/ as
+`<team>-rollouts.rules.json`; the examples are unchanged. In plain words
+the Akekuri list: open with Si's ultimate; Rossi's ultimate only while
+the enemy has no Cryo infliction (Rossi's second combo has just used it
+up); Akekuri's ultimate whenever ready; Si's battle skill only when
+Rossi's ultimate gauge is half full or Si's combo is lit; Mimino's MOVE 1
+not above an 85% Stagger bar; the rest as before.
+
+Round 86 made that team the example at the same time, with two of
+Akekuri's gear pieces changed, and gave its list eight rounds of 36
+directed and 8 random edits from four team orders and two starting lists,
+which kept nothing over it. On that example's own gear and list, 48 seeds
+from 4001: the rollouts' list **+9.1% ± 0.8** for the 0.3 s player and
+**+4.5% ± 1.2** for the casual one, the casual list −2.1% ± 0.9 and
++4.1% ± 1.0: one list serves both there. And from the plain list of the
+team with Gilberta in Mimino's place, where round 86's longer search
+found room: +6.0% ± 0.6 (48 from 2001; 98,571 against that search's
+list's 98,975), Akekuri's ultimate no longer waiting for Rossi's again.
+
 ### The objective across starts (2026-11-22)
 
 The owner (2026-11-22): "The whole point of this simulator is to discover

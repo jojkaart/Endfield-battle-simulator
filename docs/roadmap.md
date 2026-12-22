@@ -66,6 +66,10 @@ only where it hides such a mechanism.
   (timeline.md "State sharing (round 79)": no redesign kept); round 81 C
   screens a guided search's candidates on 3 seeds first (CPU ×0.76–0.87,
   the same lists; rules.md "The search's staged seeds (round 81)"); round
+  85 gives it edits read from the list's own fights with other decisions
+  tried along them (rules.md "Rollouts from the list's own fight": +4–11%
+  on three teams whose lists it had called optimal; next the lists under
+  the casual player, Ink Melt's and Perlica's, the examples' swap); round
   83 cut the allocations a landing by about a fifth (×0.89 rules CPU,
   timeline.md "Allocations per landing (round 83)": the HeapNumbers
   left); what is left is work not done: a fork of the current list's run
