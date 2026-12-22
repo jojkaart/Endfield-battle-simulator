@@ -12,9 +12,9 @@ const FRAMES = 1800;
 const TRIES = 100_000;
 
 /** A whole number below another, drawn. */
-type Draw = (end: number) => number;
+export type Draw = (end: number) => number;
 
-function drawsFrom(seed: number): Draw {
+export function drawsFrom(seed: number): Draw {
   let state = seed;
   return (end) => {
     const drawn = nextRandom(state);
@@ -23,7 +23,7 @@ function drawsFrom(seed: number): Draw {
   };
 }
 
-const oneOf = <T>(from: readonly T[], draw: Draw): T => from[draw(from.length)] as T;
+export const oneOf = <T>(from: readonly T[], draw: Draw): T => from[draw(from.length)] as T;
 const several = <T>(from: readonly T[], most: number, draw: Draw): T[] => Array.from({ length: 1 + draw(most) }, () => oneOf(from, draw));
 
 function knows(names: Names, rule: PolicyRule): boolean {

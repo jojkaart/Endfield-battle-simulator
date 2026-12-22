@@ -176,11 +176,12 @@ export function compareFight(engine: TimelineState, report: Report, names: Names
   if (count !== landings.length) problems.push(`${count} landings in the engine, ${landings.length} in the core`);
   let worst = 0;
   const compared = Array.from({ length: Math.min(count, landings.length) }, (_, i) => engineLanding(engine, i));
-  // A fight of the mean (crit mode `expected`) doesn't say on the engine's side how likely a crit was.
+  // A fight of the mean (crit mode `expected`) doesn't say on the engine's side how likely a crit was, nor does a hit
+  // that is sure to crit.
   const saysChance = compared.some(({ chance }) => chance > 0);
   for (const [i, theirs] of compared.entries()) {
     const landing = coreLanding(names, landings[i] as Landing);
-    const ours = saysChance ? landing : { ...landing, chance: 0 };
+    const ours = saysChance && landing.chance < 1 ? landing : { ...landing, chance: 0 };
     worst = Math.max(worst, Math.abs(ours.damage - theirs.damage) / Math.max(1, theirs.damage));
     if (!equal(theirs, ours)) problems.push(`landing ${i}: ${JSON.stringify(theirs)} in the engine, ${JSON.stringify(ours)} in the core`);
   }
