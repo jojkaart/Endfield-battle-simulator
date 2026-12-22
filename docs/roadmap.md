@@ -72,8 +72,8 @@ only where it hides such a mechanism.
   the same lists; rules.md "The search's staged seeds (round 81)"); round
   85 gives it edits read from the list's own fights with other decisions
   tried along them (rules.md "Rollouts from the list's own fight": +4–11%
-  on three teams whose lists it had called optimal; next the lists under
-  the casual player, Ink Melt's and Perlica's, the examples' swap); round
+  on three teams whose lists it had called optimal; the examples
+  since round 88; next Ink Melt's and the two Typhoeus teams'); round
   83 cut the allocations a landing by about a fifth (×0.89 rules CPU,
   timeline.md "Allocations per landing (round 83)": the HeapNumbers
   left); what is left is work not done: a fork of the current list's run
@@ -204,12 +204,17 @@ only where it hides such a mechanism.
   (taken; Ember's and Purrchena's combos light), next whether a perfect
   dodge lights them too (test 53) and an attack's cost to a player who
   takes it.
-- **The owner's Si team** (rounds 80, 82, 86; docs/teams/si-mimino-rossi-akekuri.md):
-  Akekuri in the Endministrator's place is the example team since round 86; the
-  sweep of Mimino's slot puts Gilberta first (+26% precise, +11% casual), then
-  Arcane, Pogranichnik, Perlica; next the owner's own gear for Gilberta and
-  `efsim gear-loop` on that team, a list searched under the casual player for
-  the top two, the controlled operator.
+- **The owner's Si team** (rounds 80, 82, 86, 88; docs/teams/si-mimino-rossi-akekuri.md):
+  its list gained 13% (4% casual) in round 88; for Mimino's slot, one search for
+  all, Gilberta is first (+14.6% precise, +14.2% casual), then Perlica and
+  Pogranichnik (+12/+9%, +11/+9%), Arcane level with Mimino when precise; next the
+  owner's own gear for Gilberta and `efsim gear-loop` on that team, the
+  controlled operator, a replay once the controlled melee attacks slow down.
+- **The casual player notices a press once per rule** (round 88, rules.md
+  "What a second rule for one press buys"): a press named twice is worth
+  +14–18% to that player with the play unchanged, and a `shows` cue costs no
+  delay; next one noticing per press in policy.ts, then the casual
+  searches (the two Typhoeus teams' first).
 - **Contribution:** `efsim rules --contribution` (round 75) credits
   buffs, debuffs, statuses and Stagger, and (round 76) the SP-funded
   damage by the team's skill SP, with the SP rate and the controlled

@@ -1332,9 +1332,9 @@ starts' mean (the gear as committed at 932a3b8d):
 |---|---|---|---|
 | committed | 57 | 78,885 | 61,405 |
 | Rossi's ultimate while the enemy has Lift and Si's combo is lit or on cooldown | 68 | +7.8% ± 0.7 | −2.1% ± 1.0 |
-| Akekuri's ultimate first, when ready and neither their own nor Mimino's combo is lit (no waiting for Rossi's): [si-mimino-rossi-akekuri-casual.rules.json](../../examples/variants/si-mimino-rossi-akekuri-casual.rules.json) | 54 | −2.2% ± 0.8 | **+3.6% ± 0.9** |
+| Akekuri's ultimate first, when ready and neither their own nor Mimino's combo is lit (no waiting for Rossi's) | 54 | −2.2% ± 0.8 | **+3.6% ± 0.9** |
 | that, and Rossi's ultimate while Si's combo is on cooldown | 61 | +6.4% ± 0.7 | +1.9% ± 1.0 |
-| the whole search's (stage 3): [si-mimino-rossi-akekuri-rollouts.rules.json](../../examples/variants/si-mimino-rossi-akekuri-rollouts.rules.json) | 65 | **+11.2% ± 0.7** | +2.4% ± 0.9 |
+| the whole search's (stage 3) | 65 | **+11.2% ± 0.7** | +2.4% ± 0.9 |
 
 A Lift is over before a casual player has seen it (the status class's
 median is 2.8 s), so the precise player's best rule is the casual one's
@@ -1395,9 +1395,8 @@ defaults:
 | Si, Mimino, Rossi, the Endministrator | 3 (3) | **+9.8% ± 0.8** (48 from 2001) |
 | Estella, Si, Akekuri, Arcane | 4 (2) | **+4.7% ± 0.3** (48 from 2001) |
 
-All three pass the example checks and are in examples/variants/ as
-`<team>-rollouts.rules.json`; the examples are unchanged. In plain words
-the Akekuri list: open with Si's ultimate; Rossi's ultimate only while
+All three pass the example checks (they became the examples in round 88,
+below). In plain words the Akekuri list: open with Si's ultimate; Rossi's ultimate only while
 the enemy has no Cryo infliction (Rossi's second combo has just used it
 up); Akekuri's ultimate whenever ready; Si's battle skill only when
 Rossi's ultimate gauge is half full or Si's combo is lit; Mimino's MOVE 1
@@ -1413,6 +1412,71 @@ from 4001: the rollouts' list **+9.1% ± 0.8** for the 0.3 s player and
 team with Gilberta in Mimino's place, where round 86's longer search
 found room: +6.0% ± 0.6 (48 from 2001; 98,571 against that search's
 list's 98,975), Akekuri's ultimate no longer waiting for Rossi's again.
+
+**Promoted (round 88).** These lists are the examples now, played by both
+players on fresh seeds at round 89's code (the -rollouts and -casual
+variant files are gone; the first two rows 96 seeds from 9001 and 10001, the third
+48 from 10001):
+
+| Team | Tight | Casual |
+|---|---|---|
+| Estella, Si, Akekuri, Arcane | +5.0% ± 0.2 | −0.0% ± 0.5 |
+| Si, Mimino, Rossi, the Endministrator | +8.7% ± 0.6 | −0.2% ± 0.6 |
+| Si, Mimino, Rossi, Akekuri, with the two edits below | +13.1% ± 0.7 | +3.9% ± 0.9 |
+
+Estella's list reads two timers and a combo's cooldown; for the casual
+player the earlier list with its timer replaced by "Akekuri isn't in the
+ultimate any more" is better and simpler (+1.3% ± 0.5, complexity 65
+against 125):
+[estella-si-akekuri-arcane-casual.rules.json](../../examples/variants/estella-si-akekuri-arcane-casual.rules.json).
+
+**Trying one team's edits on another (round 88).** Five teams that differ
+in one operator (docs/teams/si-mimino-rossi-akekuri.md) were searched from
+the same list shape at the default budget. The tight searches kept
+something on two of the five, and a different edit on each: Perlica's
+found Akekuri's ultimate "below a 70% Stagger bar or when Rossi's combo is
+lit", Pogranichnik's Akekuri's battle skill from 250 SP. Played on the
+other teams' lists by hand (10 edits on 5 lists, 16 seeds; then the best
+again, 20 seeds) those two gave Mimino's list +3.6% over what its own
+search had left, and dropping Akekuri's battle skill gave Gilberta's
+team +5.9% and Perlica's +2.0% (20 seeds). So a guided search's "nothing
+clears the bar" isn't an optimum here either, and comparing operators in a slot
+needs every kept edit tried on every candidate's list.
+
+### What a second rule for one press buys (round 88)
+
+The player model draws a reaction delay per rule, not per press: two rules
+that name the same press draw twice, and the earlier draw presses. For
+the 0.3 s player that is nothing; for the casual one it is a hole. Three
+lists with every rule said twice (the copy's cue worded differently: "and
+SP at least 0"), the same play otherwise, 24 seeds from 13101, both starts:
+
+| List | Tight | Casual |
+|---|---|---|
+| Si, Mimino, Rossi, Akekuri | −0.3% ± 0.9 | **+15.4% ± 1.4** |
+| with Gilberta in Mimino's place | +1.6% ± 1.1 | **+17.5% ± 1.7** |
+| with Perlica | +0.7% ± 0.7 | **+13.9% ± 1.2** |
+
+The guided search under `--player casual` finds this by itself: the edits
+it kept in round 88 were mostly a second rule for a press the list already
+had (Rossi's second combo first, Rossi's ultimate under another
+condition), worth 6 points on Gilberta's team, and on Estella's team a
+timer in place of "the combo lights up and …" (the timer class reacts
+faster than the button's gauge). The
+same family: a cue's class is read from its words, so "Si's battle skill
+while Akekuri's combo isn't lit, only if the button shows it" is pressed
+the moment it can start (a `shows` filter has no delay), where "while
+Artful Intent isn't up" costs a gauge's 3.6 s: the free wording is worth
++1.6 to +3.6% on the five teams (± 1.2 each, 32 seeds), though the play it
+stands for is no better.
+
+Until the model notices a press once, whatever the number of rules that
+name it, and prices a `shows`: **a list for the casual player says each
+press once and names what the player sees**, a casual search's edit that
+adds a rule for a press the list has is checked against the same edit
+merged into the old rule, and a gain a casual search reports is an upper
+bound. Rounds 71 to 87's casual results on lists without such a second
+rule stand (round 85's casual list had none).
 
 ### The objective across starts (2026-11-22)
 
@@ -1811,12 +1875,13 @@ profile file changes any of it.
 
 **The example lists by class** (`efsim player examples/*.rules.json
 --player casual`): the Si–Mimino–Rossi–Akekuri list is ultimates
-(rules 1–4), icons (5–8, Akekuri's also reading her ultimate's own state)
-and gauges (9–11, SP and Si's button), no hard cue; so was the list with
-the Endministrator in Akekuri's place, the example until round 86 (round 71
-agent F dropped its rule 6's 7 s timer after Rossi's ultimate). The
+(rules 1–4, rule 2 also an enemy status, rule 3 the Stagger bar), icons
+(5–8, Akekuri's also reading her ultimate's own state) and gauges (9–12,
+SP and Si's button), with one corner bar since round 88 (rule 10, Rossi's
+ultimate gauge at half). The
 Typhoeus–Kay list reads gauges (Typhoeus's hovering is shown), icons,
 Stagger and one corner bar (rule 6, Arcane's ultimate gauge below half);
 the Typhoeus–Perlica list the same corner bar (rule 8) and two enemy
-statuses; Estella's list two enemy-status rules (Heat at 4 stacks); Ink
-Melt none hard.
+statuses; Estella's list, since round 88, enemy statuses, two timers
+(rules 3 and 11) and a corner bar (rule 5, Si's combo's cooldown), its
+-casual variant none of them; Ink Melt none hard.
