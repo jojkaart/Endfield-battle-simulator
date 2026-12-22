@@ -1,20 +1,21 @@
 {
   "$schema": "../schemas/rules.schema.json",
-  "description": "The owner's team (2026-11-16; the Corrosion setup set found by efsim rules --guided, 2026-11-22). While the enemy hasn't Corrosion at level 4: at 4 Heat stacks Arcane's battle skill (her Nature on 4 stacks forms a full-strength Corrosion), else Akekuri's battle skill from 200 SP outside her ultimate (her Heat builds the stacks). Then ultimates when ready, combos when lit, Estella's battle skill after Arcane's combo, Si's battle skill only when her button shows it (Artful Intent isn't up; no Initial Stroke), spare SP (200) to Akekuri's battle skill outside her ultimate. Against the list without the set, on 64 fresh seeds (1001–1064, 300 s, 0.3 s reaction) and the objective across starts (the mean of full energy and from zero per seed): +1.06% ± 0.33 (full energy +1.31% ± 0.53, 53,243 → 53,941; from zero +0.82% ± 0.41, 52,745 → 53,176); as found, without the guard on Akekuri's ultimate (the rules check: it ended her ultimate), +1.71% ± 0.30. Arcane's press alone (without Akekuri's setup press): +0.94% ± 0.27; moving the spare-SP rule to the top alone: −0.07% ± 0.06. Level-4 Corrosion is up 0–33% of a fight (about 33 s each, 0–3 a fight): 4 Heat stacks are rare beside Si's and Estella's Cryo. Akekuri's combo waits 15 s after her ultimate since round 72 (the example checks play the lists' 300 s fight: without it her combo cut her own ultimate's squad_atk and zone_hold in 7 of 16 runs, seeds 1–8 of both starts; with it none): +0.22% ± 0.48 on the objective (32 seeds from 1001: 59,744 ± 224 → 59,875 ± 196, within the noise), complexity 62 → 82 (a timer). Waiting for her ultimate to end instead (not in her ultimate, a visible cue, complexity 65): −0.28% ± 0.40, and one run of the 16 had Si's combo cut her ultimate_amp.",
+  "description": "Estella, Si, Akekuri, Arcane (docs/teams/estella-si-akekuri-arcane.md), round 85's list, the example since round 88: found by efsim rules --guided from the earlier example since round 85's rollout edits (docs/design/rules.md \"Rollouts from the list's own fight (round 85)\"). Against that example: Akekuri's combo from 11 s after Akekuri's ultimate already while SP is below 200; Si's ultimate only while the enemy has a Heat infliction or Estella's ultimate is ready too; Estella's ultimate only while Si's combo is on cooldown; Akekuri's ultimate only on a Solidified enemy; Akekuri's battle skill for the Corrosion setup only below 250 SP. 96 seeds (9001, 10001), both starts: +5.01% ± 0.21 for the 0.3 s player (59,486 -> 62,468), -0.02% ± 0.46 for the casual one, who has a simpler and better list in examples/variants/estella-si-akekuri-arcane-casual.rules.json. It reads two timers and a combo's cooldown. The example checks pass.",
   "sets": [{"name": "corrosion setup", "when": {"statusLevel": {"status": "corrosion", "below": 4}}}],
   "opener": [{"operator": "Si", "cast": "battle"}],
   "rules": [
     {"when": {"infliction": {"element": "heat", "atLeast": 4}}, "do": {"operator": "Arcane", "cast": "battle"}, "set": "corrosion setup"},
-    {"when": {"all": [{"not": {"infliction": {"element": "heat", "atLeast": 4}}}, {"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}, "set": "corrosion setup"},
-    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
-    {"when": {"ultimate": "Estella"}, "do": {"operator": "Estella", "cast": "ultimate"}},
+    {"when": {"all": [{"not": {"infliction": {"element": "heat", "atLeast": 4}}}, {"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}, {"sp": {"below": 250}}]}, "do": {"operator": "Akekuri", "cast": "battle"}, "set": "corrosion setup"},
+    {"when": {"all": [{"combo": "Akekuri"}, {"sp": {"below": 200}}, {"since": {"operator": "Akekuri", "cast": "ultimate", "atLeast": 11}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"any": [{"infliction": {"element": "heat"}}, {"ultimate": "Estella"}]}]}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Estella"}, {"not": {"comboCooldown": "Si"}}]}, "do": {"operator": "Estella", "cast": "ultimate"}},
     {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
-    {"when": {"ultimate": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Akekuri"}, {"status": "solidification"}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
     {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
     {"when": {"combo": "Estella"}, "do": {"operator": "Estella", "cast": "combo"}},
     {"when": {"combo": "Arcane"}, "do": [{"operator": "Arcane", "cast": "combo"}, {"operator": "Estella", "cast": "battle"}]},
-    {"when": {"all": [{"combo": "Akekuri"}, {"since": {"operator": "Akekuri", "cast": "ultimate", "atLeast": 15}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
-    {"when": {"all": [{"sp": {"atLeast": 115}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"since": {"operator": "Akekuri", "cast": "ultimate", "atLeast": 15}}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"all": [{"sp": {"atLeast": 115}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": {"operator": "Si", "cast": "battle", "shows": "Battle skill (Artful Intent)"}},
     {"when": {"all": [{"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}}
   ]
 }
