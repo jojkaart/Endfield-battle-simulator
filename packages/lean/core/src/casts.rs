@@ -9,7 +9,7 @@ use crate::giving::gain_energy;
 use crate::holds::slow_down;
 use crate::ids::{CastId, OperatorId, SkillId};
 use crate::kinds::SkillKind;
-use crate::model::{MOST_LINKS, Model};
+use crate::model::{Leaves, MOST_LINKS, Model};
 use crate::schedule::{Coming, ComingHit, Due, OfCast, Read};
 use crate::statistics::EnergyFrom;
 use crate::time::NEVER;
@@ -69,7 +69,7 @@ fn pay(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
             continue;
         };
         let frame = fight.now + comes.at;
-        let leaves = if comes.detached { fight.now } else { frame };
+        let leaves = (!comes.detached).then_some(frame);
         let what = Coming::Energy { to: operator, amount: gain };
         let cast = Some(OfCast { cast, leaves });
         fight.schedule.add(model, Due { frame, clock: skill.operator, cast, what });
@@ -88,7 +88,11 @@ fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, co
         if brings_sp {
             first_to_come = None;
         }
-        let leaves = fight.now + model.hits[hit.0].leaves.unwrap_or(frame);
+        let leaves = match model.hits[hit.0].leaves {
+            Leaves::AsItLands => Some(fight.now + frame),
+            Leaves::At(launch) => Some(fight.now + launch),
+            Leaves::Unknown => None,
+        };
         let brings_sp_of = brings_sp.then_some(id);
         let what = Coming::Hit(ComingHit {
             hit,
@@ -110,7 +114,7 @@ fn schedule_path(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, pa
     let jumps = jumps.map(|(_, jump)| (jump.at, Coming::Jump(Skip { from: jump.at, to: jump.to })));
     for (frame, what) in jumps.chain(skill.ends.iter().map(|&end| (end, Coming::End))) {
         let frame = fight.now + frame;
-        let cast = Some(OfCast { cast, leaves: frame });
+        let cast = Some(OfCast { cast, leaves: Some(frame) });
         fight.schedule.add(model, Due { frame, clock: skill.operator, cast, what });
     }
 }

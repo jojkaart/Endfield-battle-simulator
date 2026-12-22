@@ -38,7 +38,7 @@ export const judgeJump: Compile<"judgeJump"> = ({ team, skills }, { kind: _kind,
 };
 
 /** What else the action has says where its scales are from. */
-export const hitStop: Compile<"timeDilation"> = ({ team }, { scales, operator, target }, reader) => {
+export const hitStop: Compile<"timeDilation"> = ({ team, skills }, { scales, operator, target }, reader) => {
   team.gaps.lackIf(target, reader.where, "a hit-stop on the target");
-  return operator ? { hitStop: Math.round(scales.reduce((held, scale) => held + Math.max(0, 1 - scale), 0)) } : null;
+  return operator ? { hitStop: skills.curve(scales) } : null;
 };

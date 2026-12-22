@@ -279,6 +279,30 @@ describe("time standing still", () => {
     const { landed } = play({ a: { skills: { combo } }, b: { skills: { combo, strike } } }, [[0, "a.combo"], [2, "b.combo"]]);
     expect(landed).toEqual([[20, "a.combo 1", 1], [22, "b.combo 1", 1]]);
   });
+
+  /** A hit-stop of every strike, from one of its frames on. */
+  const hitStop = (frame: number, scales: readonly number[]): KitTrigger => when("stop", onCast("battle"), { kind: "timeDilation", skill: "a.strike", frame, scales, operator: true, target: false }, { delay: frame });
+
+  it("moves what a skill still has to do by what its hit-stop has taken by then, and not what has left it", () => {
+    const hits = [{ at: 5 }, { at: 6 }, { at: 25 }, { at: 25, detached: true }, { at: 25, launch: 4 }];
+    const { landed } = play({ a: { skills: { strike: { kind: "battle", hits } }, triggers: [hitStop(5, [0, 0, 0.5, 0.5, 0.5, 0.5])] } }, [[0, "a.strike"]]);
+    expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.strike 1"], [9, "a.strike 2"], [25, "a.strike 5"], [29, "a.strike 3"], [29, "a.strike 4"]]);
+  });
+
+  it("lets nothing start in a hit-stop but an ultimate", () => {
+    const skills = { strike, combo: { kind: "combo" }, ultimate: { kind: "ultimate", energy: 0 } } as const;
+    const after = (cast: "combo" | "ultimate") => press({ a: { skills, triggers: [hitStop(5, new Array<number>(10).fill(0.1))] } }, [["a", "battle"], ["a", cast]]).at(-1);
+    expect([after("combo"), after("ultimate")]).toEqual(["15 a.combo", "5 a.ultimate"]);
+  });
+
+  it("keeps a buff that ends with the cast through its hit-stop, and no other", () => {
+    const strikes = (endsWithCast?: true) => {
+      const buffs = [raises("short", 0.5, { duration: 0.2, ...(endsWithCast ? { endsWithCast } : {}) })];
+      const triggers = [when("short", onCast("battle"), gives("short")), hitStop(2, [0, 0, 0, 0])];
+      return play({ a: { skills: { strike }, buffs, triggers } }, [[0, "a.strike"]]).landed;
+    };
+    expect([strikes(true), strikes()]).toEqual([[[9, "a.strike 1", 1.5]], [[9, "a.strike 1", 1]]]);
+  });
 });
 
 describe("a cast", () => {

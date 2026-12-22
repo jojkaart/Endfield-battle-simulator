@@ -62,7 +62,7 @@ fn act_or_wait(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by
     let trigger = &model.triggers[id.0];
     let Some(delay) = &trigger.delay else { return act(model, fight, id, event, by) };
     let frame = fight.now + delay.frames;
-    let of_cast = |cast: CastId| OfCast { cast, leaves: delay.leaves.map_or(frame, |leaves| fight.now + leaves) };
+    let of_cast = |cast: CastId| OfCast { cast, leaves: Some(delay.leaves.map_or(frame, |leaves| fight.now + leaves)) };
     let cast = event.what.cast().filter(|_| delay.of_cast).map(of_cast);
     let clock = if cast.is_some() { event.operator } else { trigger.owner };
     let what = Coming::Actions { trigger: id, event, by, awaited: delay.awaited };
@@ -85,7 +85,7 @@ pub fn act(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by: Op
             Deed::ExtendBuff { buff, frames } => extend_buff(fight, *buff, frames, moment),
             Deed::GiveBuff(buff) => give_buff(model, fight, *buff, owner, moment),
             Deed::GiveSp(gains) => gain_sp(model, fight, gains.of(kind), owner, moment),
-            Deed::HitStop(frames) => hit_stop(fight, owner, *frames),
+            Deed::HitStop(curve) => hit_stop(model, fight, owner, *curve),
             Deed::Hits { hits, now } => schedule_hits(model, fight, hits, *now, event),
             Deed::JudgeJump { skill, jump } => judge_jump(model, fight, *skill, *jump, moment),
             Deed::OpenCombo(opening) => open_combo(fight, opening, event.count, kind),
@@ -147,7 +147,7 @@ fn judge_jump(model: &Model, fight: &mut Fight, skill: SkillId, jump: usize, mom
     fight.schedule.drop_jump(acting.cast, skipped);
     if met(fight, jump.condition.as_ref(), moment) {
         let frame = fight.now + jump.at - playing;
-        let cast = Some(OfCast { cast: acting.cast, leaves: frame });
+        let cast = Some(OfCast { cast: acting.cast, leaves: Some(frame) });
         let what = Coming::Jump(skipped);
         fight.schedule.add(model, Due { frame, clock: operator, cast, what });
     }

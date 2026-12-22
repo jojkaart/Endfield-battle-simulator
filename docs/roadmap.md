@@ -18,8 +18,7 @@ only where it hides such a mechanism.
 
 ## Next steps
 
-- **Port round 91's hit-stops to the lean core** (docs/design/lean-core.md "Stage 2's map"): until then it refuses
-  every example team, and its tests play the kits without them.
+
 - **Teams compared before round 91** (a controlled melee operator's own hit-stops now hold their clock, 2026-12-22):
   a melee-led team was 8 to 18% too high against a ranged one. Ink Melt's and Estella's lists searched again found
   nothing better; the variants' and the Si team's were searched before it.

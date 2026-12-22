@@ -111,6 +111,16 @@ full between a Stagger's end and the next blow, and a teammate asked before a ju
 **Many copies at once** (the owner's requirement): four processes started at a core nobody had built yet all came to the
 same whole file, and four at a built one play the same fight at once; a principle and a test say so.
 
+**Round 91's hit-stops ported.** An operator's own hit-stop is the scale of each of its frames, a curve like a
+slow-down's: what the running skill still has to do comes later by what the stop has held by then, the buffs that end with
+the cast move with it, and only an ultimate starts inside it. Every comparison test plays the real kits again. 59 lines of
+the core, 3 kinds and one state field; the estimate had been 40, 0 and 1. The part it missed is that a hit's launch can be
+unknown (the end of the cast doesn't stop it, and nothing says from when it is on its way): the engine moves those with
+the stop, so the core has to tell them from launched ones.
+
+**`combo-window-cooldown`** will move to `shut` (round 94). Tried in the core: a few lines, equal to the engine; they are in
+the document's "Changes on their way", for the round that moves the default.
+
 ## 2026-12-22: Round 88: Gilberta or Mimino beside Si, Rossi and Akekuri, and round 85's lists promoted
 
 **Goal.** Round 86 ranked Gilberta 26% over Mimino in the owner's team;

@@ -142,7 +142,7 @@ export class Hits {
       kind,
       class: this.classes.number(classOfHit(operator, hit, finisher)),
       frames: at,
-      leaves: launch ?? (detached ? 0 : null),
+      leaves: launch !== undefined ? { at: launch } : detached ? "unknown" : "asItLands",
       damage: fixedDamage === undefined ? { strength: times(read, amountOf(always)) } : "fixed",
       extra,
       finisher,

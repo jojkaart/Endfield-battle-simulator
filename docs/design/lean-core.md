@@ -265,18 +265,17 @@ action is one function, listed in triggers.ts: those that give or take in giving
 Until stage 5 a changed rule of the old engine goes into the lean core in the same round, or the lean core refuses it.
 
 **Sizes** before stage 2, and what its maps are estimated to need, by the size of what is there already (a trigger's
-delay, a Lift, Combustion). Their sums are the ceilings of tests/lean-principles.test.ts, with no room on top:
+delay, a Lift, Combustion). The ceilings of tests/lean-principles.test.ts are about their sums, with no room on top:
 
 | | lines of code | kinds of condition, value, deed and so on | state fields |
 |---|---|---|---|
-| now | 3401 | 68 | 106 |
-| round 91's hit-stops | 40 | 0 | 1 |
+| now | 3460 | 71 | 107 |
 | set A: other physical statuses 60, zones of Electrification and Corrosion 60, forced ones and applying from a deed 40, conditions and buffs of a hit 40, one kit each 60 | 260 | 13 | 5 |
 | set B: stacks 60, attributes that change 50, energy 40, layers 30, conditions on modifiers 20, values and the rest 70 | 270 | 16 | 7 |
 | set C: deeds that jump, cast and end 60, cooldowns 50, limits and chances 30, clocks of hits 35, two marks and the like 40, the enemy's attacks, control, dodges and dives 85, the rest 30 | 330 | 13 | 11 |
 | ceiling | 4300 | 110 | 130 |
 
-No file is over 210 lines and none may pass 300: one that comes near is to split, not to grow. With stage 2 done the core
+No file is over 225 lines and none may pass 300: one that comes near is to split, not to grow. With stage 2 done the core
 is under half of the old timeline, the aim. Above a ceiling the question is which rule is written in too many cases; a set that needs less leaves the rest
 unused, it isn't the next one's. The compiler and the comparison, about 2,100 lines of TypeScript, have none: a table that
 grows by a line a feature is what they are for.
@@ -375,6 +374,9 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | SP and cooldowns run through every stop | resources.ts | logs, Mechanics 6.2 |
 | A Stagger's stop is none inside an ultimate's; inside a combo's slow-down both count in full | `break-hold`, `break-hold-combo` | logs |
 | An Arts Burst on its way is held by every ultimate, its operator's too, and by no hit-stop | `burst-stops`, clock.ts dilateClocks | logs |
+| An operator's own hit-stop slows their running skill, what comes after it and the buffs that end with it, by its scale in each frame; what has left the cast, their other buffs and the world run on | clock.ts dilateClocks, events.ts heldFrames | data and logs (round 91) |
+| A hit nothing says the launch of, though the end of its cast doesn't stop it, leaves after any hit-stop | clock.ts dilateClocks | **no reason found**: what isn't known has to be one or the other |
+| Nothing but an ultimate starts inside its operator's hit-stop, which goes with the cast it is of | timing.ts actionGate | logs (round 91) |
 
 **Casts and presses**
 
@@ -385,7 +387,8 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | SP given back is spent first and gives no energy | resources.ts gainSp | data |
 | A skill of a higher priority starts at once, others when the running one lets them | timing.ts actionGate | assumed for the priority |
 | A press waits until its operator's own hits have left the cast | timing.ts ownHitsLanded | **no reason found**: a player's habit, not the game's |
-| A combo's icon stays up after a press; an open window keeps the highest count; it opens during the cooldown too | `combo-window-press`, `combo-window-count`, `combo-window-cooldown` | logs |
+| A combo's icon stays up after a press; an open window keeps the highest count | `combo-window-press`, `combo-window-count` | logs |
+| A trigger during the cooldown opens the window at once, its icon comes up when the cooldown is over | `combo-window-cooldown` `trigger` | **to change**: the logs say such a trigger is lost (round 94); "Changes on their way" below |
 | One key fires the icon that came up first, of two the one the setting names | `combo-queue` | in-game test 126 |
 | A jump on a frame its operator is held on skips what comes later by that much more | casting.ts takeJump | round 89, a test |
 
@@ -398,6 +401,16 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | Then by operator id | schedule.ts dueBefore | arbitrary; the owner: too rare to matter |
 | Triggers on one event act in team order; all their conditions are judged before any acts | actions.ts runTriggers | assumed |
 | What an action sets off waits until every trigger on the event has acted | actions.ts runTriggers | a test of the engine; no source |
+
+**Changes on their way**
+
+- *A combo trigger during the cooldown is lost* (`combo-window-cooldown` `shut`, decided in round 94, the default to move in
+  a round of its own). In that round's commit: triggers.rs `open_combo` returns when `ready`, which it has already, is
+  after `fight.now`; `Windows::open` loses its `ready > now ||`, which can't be so any more; checks.ts names `shut`; a
+  test in tests/lean-rules.test.ts. Tried with those lines: two seeds and 32 other builds equal to the engine under
+  `shut`. gates.rs `up_since` stays: a window kept through a press still waits for the cooldown. If a kit is to differ
+  (Typhoeus: docs/tried/2026-12-22-typhoeus-kept-under-shut.diff), that is a field of her opening, refused by name
+  until set C has her.
 
 **Those without a reason: remove from the engine first?** (principle 10; nothing removed in this round)
 
@@ -436,7 +449,8 @@ The numbers of this document and the ceilings
 **First, a preparation by one agent** (from round 90's final review), so that the three can work side by side:
 
 - **Features all three need**: crit mode `expected`, no roll and every landing the mean, and events by the kind of skill
-  behind them (done; eleven more weapons play). And what round 91 changed of a melee operator's hit-stops.
+  behind them (done; eleven more weapons play). And an operator's own hit-stops as round 91 has them (done): a stop is its
+  scale in each frame, a curve like a slow-down's.
 - **Seams** (done). `act` in triggers.rs is a line a deed, a call into its subsystem's file; so is triggers.ts a line an
   action. `zones()` starts with the class's own and adds the buffs' (`add_buffs`, set B's); what statuses change of them is
   one more line there, a function of statuses.rs, which set A writes with its first status (an empty one before that would
@@ -484,7 +498,7 @@ First kits that need nothing else: Wulfgard, Aethertech.
 | `modifier.if` 9, `condition enemyModifier` 4, `modifier.percent` 4 | a condition beside the `Effect`, judged in `zones()`: measure, it is the hottest loop |
 | `action energy` 7, `buff.blocksEnergy` 6, `skill.energyBlockSeconds` 2, `action clearEnergy` 1, `ultimate energy for SP in several parts` 3 | a deed; a frame until which an operator gains none, in `Energy`; several `energyComes` |
 | `a priority the fight changes` 6, `a priority that differs by the skill giving the buff` 1 | a value read when the buff is given |
-| `value if` 6, `value min` 2, `value buffLayers` 1, `value eventRemaining` 1, `condition buffLayers.below` 2 | variants of `Value`, and a second number of a condition |
+| `value if` 6, `value min` 2, `value buffLayers` 1, `value eventRemaining` 1, `condition buffLayers.below` 2 | variants of `Value`, and a second number of a condition. What a buff had left when it ended counts the frames a jump took from it, less those a hit-stop gave it (clock.ts dilateClocks, `skipped`) |
 | `buff.consumedScope` 5 | a cast's buffs for all its caster does: `kept_by` also by operator, until the cast ends |
 | `action buff.layers` 5, `action buff.to` 4, `action buff.untilFrame` 1, `action buff.duration` 1, `action extendBuff.atLeast` 1, `ending some of a buff's layers` 1 | fields of the deed |
 | `action link` 2, `a first tick that waits` 4, `buff.noTickAtEnd` 1, `a buff nothing gives` 1 | one field each |

@@ -2,7 +2,7 @@
 
 use super::SpGain;
 use super::expressions::{Condition, Value};
-use crate::ids::{BuffId, ClassId, GroupId, HitId, OperatorId, SkillId, WindowId};
+use crate::ids::{BuffId, ClassId, CurveId, GroupId, HitId, OperatorId, SkillId, WindowId};
 use crate::kinds::{BySkillKind, SkillKind};
 use crate::time::Frame;
 use serde::Deserialize;
@@ -113,8 +113,8 @@ pub enum Deed {
     /// By the kind of the owner's skill that set it off (none: something else did), which the triggers on SP tell
     /// apart.
     GiveSp(BySkillKind<SpGain>),
-    /// Holds its operator's own clock for so many frames.
-    HitStop(Frame),
+    /// Slows its operator's own clock.
+    HitStop(CurveId),
     /// Hits of its own; `now`: those of frame 0 land inside the event.
     Hits {
         hits: Vec<TriggeredHit>,
