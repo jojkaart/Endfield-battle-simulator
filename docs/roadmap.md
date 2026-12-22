@@ -18,8 +18,11 @@ only where it hides such a mechanism.
 
 ## Next steps
 
-- **Lists searched before round 91** (a melee operator's own hit-stops now hold their clock; done 2026-12-22):
-  Estella's and Laevatain's were tuned to the faster chain; search them again.
+- **Port round 91's hit-stops to the lean core** (docs/design/lean-core.md "Stage 2's map"): until then it refuses
+  every example team, and its tests play the kits without them.
+- **Teams compared before round 91** (a controlled melee operator's own hit-stops now hold their clock, 2026-12-22):
+  a melee-led team was 8 to 18% too high against a ranged one. Ink Melt's and Estella's lists searched again found
+  nothing better; the variants' and the Si team's were searched before it.
 - **`own-slowdown`** (open-problems "Rossi's combo Crit DMG window"): once her combo is placed 10 frames sooner, her
   crit buff's logged ends fit `holds`, not the default; the listed buffs of the hold-outs say the default.
 - **Time gates** (rounds 43, 45, 47, 49, 50): the chain windows match the logs; Si's

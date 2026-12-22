@@ -76,74 +76,144 @@ didn't. A bias between teams.
 
 **The data.** The compiler finds 294 enabled HitStopActions on an attacker
 over the kept operators' skills (skillCompile.ts CompiledSkill.hitStops):
-the frame, the seconds, the curve and the conditions around it.
-- Nearly every basic attack's, dive's and finisher's asks for the main
-  character; most battle skills', combos' and ultimates' ask for nothing.
-  The logs agree with both. Two hits of one cast lie further apart by the
-  stop between them (scripts/probes/hitstop/held-share.ts): Last Rite's
-  attack 2 by 2.1 frames in control and −0.2 as a teammate, while
-  Pogranichnik's battle skill holds a teammate 4.3 of 4.5 frames, Arclight's
-  combo 4.0 and 4.6 of 4, Lifeng's battle skill 3.7 and 3.3 of 3.
-- The named curves aren't in the data. Held, as a share of the duration:
-  `char_normal_attack` all of it, `char_hard_stop` 0.85, the rest 0.95
-  (`common`: 7 gaps, 0.95 ± 0.2). A direct curve gives its own.
+the frame, the seconds, the curve and the conditions around it. Nearly every
+basic attack's, dive's and finisher's asks for the main character; most
+battle skills', combos' and ultimates' ask for nothing. The logs agree with
+both: two hits of one cast lie further apart by the stop between them
+(scripts/probes/hitstop/held-share.ts), Last Rite's attack 2 by 2.1 frames in
+control and −0.2 as a teammate, while Pogranichnik's battle skill holds a
+teammate 4.3 of 4.5 frames, Arclight's combo 4.0 and 4.6 of 4.
+
+**The curves.** A direct curve is in the data; a named one isn't, so its
+time scale comes from the logs' gaps (frames held ÷ length):
+
+| Curve | Read as | The logs |
+|---|---|---|
+| `char_normal_attack` | ×0, all held | 1.16 ± 0.04 (a stop under 2 frames reads long; the longer ones 0.96 to 1.22) |
+| `char_hard_stop` | ×0.2 | 0.80 ± 0.03 |
+| `common` | ×0.05 | 0.95 ± 0.20, 7 gaps, all Kay's ultimate |
+| `endminf_stone` | ×0, all held | 1.7 ± 0.5, taken as at most its length |
+| nine more | ×0.05 (`char_hard_zero` ×0) | none: assumed (skillData.ts ASSUMED_HIT_STOPS) |
+
+Another curve is refused by name.
 
 **What changed.** One mechanism, round 89's `timeDilation` action:
 - The loader derives a trigger on the skill's cast per stop (kits.ts
   hitStopTriggers), so no kit names one; Rossi's hand-written sequence 1 is
   gone. Two stay in kits because the compiler can't say their condition (the
   Endministrator's combo, within 5 m; Rossi's perfect path).
-- A stop holds what the running cast still has to do, not a projectile or
-  entity already out (Tangtang's spouts), and does nothing while the enemy
-  is away: it sits under the hit's target search.
+- A stop keeps its scale in each frame: what falls inside it comes later by
+  what it has held by then (Last Rite's attack 3 hits a frame after its stop
+  starts: 4 frames, the logs 3.9 to 5.8, where the whole stop is 10).
+- It holds what the running cast still has to do, not a projectile or entity
+  already out (Tangtang's spouts), and a buff that ends with the cast ends as
+  much later (Laevatain's Twilight waits for her whole battle skill). It does
+  nothing while the enemy is away: it sits under the hit's target search.
+- While stopped, the operator starts no basic attack, battle skill or combo.
+  The logs: 4 of 87 own battle skills and none of 68 own combos start inside
+  a stop of 4 frames or more, but behind one stop of Laevatain's
+  (open-problems). An ultimate and a dodge are assumed free.
 - A press judged at the cast waits for the stops still to come (timing.ts
-  mayMove): Da Pan's fourth attack was let through at frame 25 instead of 32.
+  mayMove): Da Pan's fourth attack was let through 8 frames early.
 - The placement adds, landing by landing, what the cast's own stops hold it
   (KitHit.ownHeld), and the chain views shift a window by them.
-- A cut tail no longer waits on a status's tick (replayrun.ts tailCuts): a
-  Combustion tick is no landing of the cut cast (0c14 35.40 s).
+- Apart, a commit of its own: a cut tail no longer waits on a status's tick
+  (replayrun.ts tailCuts); a Combustion tick is no landing of the cut cast
+  (0c14 35.40 s).
 
-**The chains.** The next step's press less its window's first frame, −1 to
-+2 frames: 1382 → 1994 of 3949 logged pairs; Si, Laevatain, the
-Endministrator, Last Rite, Mi Fu, Rossi and Chen now peak there, like the
-ranged ones.
+**The chains.** The next basic attack's start less the frame the engine
+first lets it, in frames, over the logs' own hits
+(scripts/probes/hitstop/chain-offsets.ts; a player's delay makes a ranged
+operator's +1):
 
-**The logs.** Verified unchanged. Development plain 85.0 → 85.0%, mismatch
-5.0 → 5.1%, damage 1.3 → 1.2%; 5 better, 3 worse. Hold-outs plain 74.7%,
-mismatch 10.4%, damage 2.5%, all unchanged (1 better, 3 worse).
+| In control | pairs | median without → with stops | within ±2.5 |
+|---|---|---|---|
+| Arcane (ranged; attack 5 stops) | 380 | 1.4 → 1.1 | 64 → 66% |
+| Si | 350 | 4.6 → 1.3 | 30 → 62% |
+| Laevatain | 345 | 3.5 → 1.5 | 28 → 66% |
+| Rossi | 205 | 2.7 → 0.4 | 40 → 64% |
+| Chen Qianyu | 143 | 1.0 → 0.8 | 70 → 72% |
+| Ember | 109 | 5.5 → −0.3 | 6 → 80% |
+| Endministrator (f / m) | 95 / 89 | 4.8 → 1.1 / 5.8 → 1.1 | 19 → 61 / 16 → 63% |
+| Mi Fu | 54 | 5.8 → 1.9 | 9 → 48% |
+| Last Rite | 28 | 7.9 → 2.4 | 4 → 46% |
+
+Estella has no logged pair in control: her team's change rests on the data
+and the others' curves. On the unaided runs' view, 1382 → 1989 of 3949
+logged pairs start −1 to +2 frames from their window.
+
+**The logs.** The check counts its hits from the logged presses, so it moves
+little and says little: 16 development logs and 5 hold-outs moved, verified
+unchanged. Worse:
 - 4aa7 (−1 plain): Lifeng's battle slam, replay-only there, lands 6 frames
   later, and his Susceptibility misses one hit.
 - 9090 (−1) and fc63 (−4, mismatch +3): Typhoeus's floating ultimate's ticks,
-  already out, are no longer held by her 5th arrow's stop (the blast lands
-  nearer the logged one); fc63's hidden hold moves from 98.40 to 95.26 s.
+  already out, are no longer held by her 5th arrow's stop; fc63's hidden hold
+  moves from 98.40 to 95.26 s.
 - d572 (−1): Rossi's finisher 2 frames later against a bleed tick.
+- 9238 (better, damage 7.9 → 6.1%): the first ultimate, whose hits the log
+  doesn't list, is cut before them, so the bar lacks their 15 energy at
+  50.57 s.
 - The unaided runs' mean error goes −25.2 → −26.1%: a logged press a few
   frames before its window now waits for it, as a ranged operator's always
-  did, and the rest of the chain with it.
+  did, and the rest of the chain with it (basic attacks logged before the
+  engine's lock: 1333 → 1434 of 9802).
 
-**489c, round 89's 752 → 747.** Rossi's crit buff from sequence 2 now starts
-10 frames sooner, with her press, and ends 10 frames too soon. The logs' ends
-fit the reading own-slowdown `holds` (her combo's own slow-down holds the
-buff; 489c back to 752 and 3 mismatches), which over every log reads worse
-(hold-out mismatch 10.4 → 11.2%). Left at the default, the evidence in
-open-problems ("Rossi's combo Crit DMG window").
+**489c, round 89's 752 → 747.** Rossi's crit buff from sequence 2 starts 10
+frames sooner since then, with her press, and ends 10 frames too soon. The
+logs' ends fit the reading own-slowdown `holds` (489c back to 752 and 3
+mismatches), which over every log reads worse (hold-out mismatch 10.4 →
+11.2%). Left at the default; the evidence is in open-problems ("Rossi's combo
+Crit DMG window").
 
-**The example teams** (32 paired seeds, both starts, 300 s):
+**The example teams** (`node scripts/team-ab.ts --base 8c7445e0`, round 88's
+lists on both sides, 32 paired seeds, both starts, 300 s, the 0.3 s player):
 
-| Team | In control | Change of the objective |
-|---|---|---|
-| Ink Melt | Laevatain, melee | −15.7% ± 0.7 |
-| Estella, Si, Akekuri, Arcane | Estella, melee | −5.4% ± 0.4 |
-| Si, Mimino, Rossi, Akekuri | Si, melee | −2.5% ± 1.1 |
-| Typhoeus, Arcane, Liino, Kay | Typhoeus, ranged | −0.2% ± 0.6 |
-| Typhoeus, Arcane, Liino, Perlica | Typhoeus, ranged | +0.2% ± 0.3 |
+| Team | In control | Before → after | Change |
+|---|---|---|---|
+| Typhoeus, Arcane, Liino, Kay | Typhoeus, ranged | 95,299 → 94,942 | −0.4% ± 0.6 |
+| Si, Mimino, Rossi, Akekuri | Si, melee | 89,030 → 81,712 | −8.2% ± 0.6 |
+| Ink Melt | Laevatain, melee | 70,331 → 57,970 | −17.6% ± 0.7 |
+| Typhoeus, Arcane, Liino, Perlica | Typhoeus, ranged | 69,870 → 68,496 | −2.0% ± 0.7 |
+| Estella, Si, Akekuri, Arcane | Estella, melee | 62,693 → 57,428 | −8.4% ± 0.4 |
 
-Laevatain loses most: her Twilight chain is held 18 frames on its 127, and
-her Twilight battle skill 30 frames on about 64. Her list, tuned to the
-faster chain, is part of it.
+So a melee team loses 8 to 18% against a ranged one: Ink Melt was level with
+Typhoeus's Perlica team and is now 15% behind it.
 
-**Examples.** Six timelines stopped playing and are repaired in a commit of
-their own.
+**Ink Melt, its list searched again on both codes** (`efsim rules --guided`).
+Before: 69,878 → 71,958 on 32 fresh seeds, confirmed. After: 57,255 → 58,843,
++0.7% ± 0.6 on the 48 check seeds, not confirmed, so the list stays. Best
+against best −18%: the loss isn't the list's tuning. It is a whole step: her
+enhanced chain takes 145 frames instead of 127, and a Twilight ends four of
+them where it ended five. The logs say four too: of the 12 Twilights over
+20 s in the development logs, six end four chains and none five
+(scripts/probes/hitstop/twilights.ts). Estella's list, searched again after:
++0.5% ± 0.4, not confirmed, unchanged.
+
+A bug on the way: the rule driver's event stepping didn't wake at a stop's
+end (timeline/wake.ts), so a press waiting for it came at the next event.
+tests/policy-stepping.test.ts found it against the frame-by-frame run.
+
+**Examples.** Nine timelines stopped playing. Repaired: Lifeng alone, Mimino
+with Chen, both of Typhoeus and Perlica. Searched again: Ink Melt 4,371,597
+(3,331,596 before: the old one was a repair of a repair), Estella 3,957,707
+(3,488,163) and 2,811,785 from zero (2,139,485), Si with Laevatain 2,642,084
+(2,581,190), Ink Melt from zero 2,054,884 at beam 10 (2,605,171; beam 24 ran
+out of memory). All are lower bounds, so none measures the change.
+
+**The lean core** (packages/lean, round 90) refuses an operator's own hit-stop
+until these rules are ported; its tests play the kits without them
+(tests/helpers/lean.ts fightWithoutHitStops) and say so in their names.
+docs/design/lean-core.md "Stage 2's map" lists what the port adds.
+
+**Reviewed** (code, by a fresh agent): the stops' scales were first summed
+into whole frames (a hit inside a stop came the whole stop late), presses
+could start inside a stop, and Laevatain's Twilight ran out during her own
+battle skill; all three are fixed above.
+
+**Open** (open-problems "Known model errors" 5): Laevatain's 20-frame stop
+reads as about 16; twelve of Rossi's 34 logged restarts come before even an
+unheld one; ultimates and dodges inside a stop; the assumed curves.
 
 **Tests.** tests/hit-stops.test.ts holds the mechanism. The kit tests that
 assert SkillData frames read kits without the derived stops
