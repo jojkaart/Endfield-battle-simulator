@@ -4,7 +4,7 @@
 import { FPS, SP, advance, applyNow, createContext, hitAt, hitCount, init, playRules, type GameData, type PolicyRun, type RotationAction, type RuleList, type TimelineContext, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { compileFight, type CompiledFight, type Names } from "./compiler/compile.ts";
 import { compileRules } from "./compiler/rules.ts";
-import { isOnlyOurs } from "./compiler/team.ts";
+import { LINK, isOnlyOurs } from "./compiler/team.ts";
 import { LeanCore, type Landing, type Presses, type Report, type Run, type Tally } from "./core.ts";
 
 /** How far two sums of the same numbers may lie apart. */
@@ -118,7 +118,7 @@ export function pressesOf(names: Names, rotation: readonly RotationAction[]): Pr
 interface CoreState {
   readonly casts: number;
   readonly now: number;
-  readonly schedule: { readonly entries: readonly { readonly due: { readonly frame: number } }[] };
+  readonly schedule: { readonly entries: readonly { readonly due: { readonly frame: number; readonly what: unknown } }[] };
   readonly acts: { readonly controlled: number; readonly operators: readonly { readonly running: Acting | null; readonly chain: readonly NextStep[] }[] };
   readonly buffs: { readonly active: readonly ActiveBuff[] };
   readonly statuses: Statuses;
@@ -291,6 +291,8 @@ interface State {
   readonly infliction: unknown;
   /** The triggers that can't act again yet, or for a cast. */
   readonly limits: readonly string[];
+  /** The frames the team's Links end on. */
+  readonly links: readonly number[];
   readonly nextAttacks: readonly string[];
   readonly reactions: readonly string[];
   /** The frames of what is still to come. */
@@ -335,13 +337,14 @@ function engineWords(state: TimelineState, names: Names): State {
     buffs: state.buffs.map((x) => buffWords(`${x.owner} ${x.id}`, { given: x.appliedAt, ends: x.expiresAt, nextTick: x.nextTick, recorded: x.records?.total ?? 0, kept: x.cast !== undefined })).sort(),
     casts: state.casts.length,
     controlled: names.operators.indexOf(state.controlled),
-    cooldowns: names.skills.map((skill) => state.readyAt[skill.id] ?? 0),
+    cooldowns: names.skills.map((skill) => Math.ceil(state.readyAt[skill.id] ?? 0)),
     energy: names.operators.map((operator) => state.energy[operator] ?? 0),
     energyGiven: names.operators.map((operator) => state.energyGained[operator] ?? {}).map(({ sp = 0, ...kits }) => [sp, Object.values(kits).reduce((sum, more) => sum + more, 0)]),
     frozenUntil: Math.max(state.enemyFrozenUntil, ...Object.values(state.enemyFrozenBy), state.frame),
     infliction: infliction && infliction.expiresAt > state.frame ? [infliction.element, infliction.stacks, infliction.expiresAt] : null,
     // By "operator:trigger", ":whom" for each operator and "@cast" for each cast; once a fight is only a count.
     limits: Object.entries(state.triggerState).flatMap(([key, x]) => (key.includes("@") ? [key] : x.readyAt > state.frame ? [`${key} until ${x.readyAt}`] : [])).sort(),
+    links: state.link.filter((ends) => ends > state.frame).sort((a, b) => a - b),
     nextAttacks: names.operators.map(step),
     reactions: statuses.map((x) => `${x.status} ${x.level} to ${x.expiresAt}, next tick ${frameOf(x.nextTickAt)}`).sort(),
     // The enemy's attacks show in what they set off; of a branch the core schedules one.
@@ -375,6 +378,15 @@ function spNow({ now, sp }: CoreState): number {
   return Math.min(SP.max, sp.amount + (frames * SP.perSecond) / FPS);
 }
 
+/** When a cooldown is over as things are. While a buff makes it faster the engine says so, the core as if the buff had gone. */
+function cooldownOver(names: Names, { now, buffs }: CoreState, over: number, skill: number): number {
+  const faster = names.fasterCooldowns.find((x) => x.skills.includes(skill) && buffs.active.some(({ buff, ends }) => buff === x.buff && ends > now));
+  if (!faster || over <= now) return over;
+  const ends = buffs.active.find(({ buff }) => buff === faster.buff)?.ends as number;
+  const atThisSpeed = now + Math.ceil((over - now) / (1 + faster.by));
+  return atThisSpeed <= ends ? atThisSpeed : over - faster.by * (ends - now);
+}
+
 /** Amounts with a name each, those of one name added up; none of 0. */
 function together(amounts: readonly (readonly [from: string, amount: number])[]): [string, number][] {
   const sums = new Map<string, number>();
@@ -401,7 +413,7 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
     }).sort(),
     casts: state.casts,
     controlled: state.acts.controlled,
-    cooldowns: state.cooldowns.over,
+    cooldowns: state.cooldowns.over.map((over, skill) => cooldownOver(names, state, over, skill)),
     energy: state.energy.amounts,
     energyGiven: statistics.energy.map(({ fromSpentSp, fromKits }) => [fromSpentSp, fromKits]),
     frozenUntil: Math.max(...statuses.frozen_until, now),
@@ -411,9 +423,11 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
       if (on !== "Anything" && "Of" in on) return [`${owner}:${id}@${on.Of}`];
       return until > now && until < NEVER ? [`${owner}:${id}${on === "Anything" ? "" : `:${names.operators[on.By]}`} until ${until}`] : [];
     }).sort(),
+    links: active.filter((x) => names.buffs[x.buff]?.id === LINK && x.ends > now).map((x) => x.ends).sort((a, b) => a - b),
     nextAttacks: state.acts.operators.map(({ chain }) => step(chain)),
     reactions: reactions.flatMap((x, i) => (x && x.ends > now ? [`${REACTIONS[i]} ${x.level} to ${x.ends}, next tick ${frameOf(i === 0 ? x.next_tick : undefined)}`] : [])).sort(),
-    scheduled: state.schedule.entries.map((x) => x.due.frame).sort((a, b) => a - b),
+    // The engine works out what a reset changes as its cast starts.
+    scheduled: state.schedule.entries.flatMap(({ due }) => (due.what === "Reset" ? [] : [due.frame])).sort((a, b) => a - b),
     sp: [spNow(state), state.sp.returned],
     spGiven: together(statistics.sp.map((sp, i) => [`${names.operators[names.spSources[i]?.operator ?? -1]} ${names.spSources[i]?.from}`, sp])),
     stacks: state.stacks.counts,

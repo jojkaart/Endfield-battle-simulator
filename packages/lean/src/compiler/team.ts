@@ -1,6 +1,6 @@
 // The team being compiled: the engine's own fight context (builds, panels, kits with their equipment and readings) and the
 // number of each operator, skill, buff and trigger. The rest of the compiler reads names through it.
-import { allActions, type Build, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type StackDef, type StatPanel, type TimelineContext, type TriggerAction, type TriggerOn } from "@efsim/engine";
+import { FPS, LINK_FRAMES, allActions, type Build, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type StackDef, type StatPanel, type TimelineContext, type TriggerAction, type TriggerOn } from "@efsim/engine";
 import type { Gaps } from "./gaps.ts";
 
 /** A part of an operator's kit (or its equipment's), with the operator it belongs to. */
@@ -23,8 +23,7 @@ interface Parts {
 const never = () => false;
 /** Whether something of the team causes these events: a trigger on one that nothing does is no gap, it never acts. */
 const CAUSED: Readonly<Partial<Record<TriggerOn["event"], (parts: Parts) => boolean>>> = {
-
-  linkGained: ({ actions }) => actions.some((action) => action.kind === "link"),
+  linkGained: ({ actions }) => actions.some((action) => action.kind === "buff" && action.buff === LINK),
   heal: ({ hits, actions }) => hits.some((hit) => hit.heals !== undefined) || actions.some((action) => action.kind === "heal"),
   // One enemy that doesn't die, nobody who walks or dodges (dodges are refused).
   targetDeath: never,
@@ -54,7 +53,7 @@ export class Team {
     this.data = ctx.data;
     this.gaps = gaps;
     this.builds = ctx.scenario.team;
-    this.kits = this.builds.map((build) => withControls(withEnergyBlocks(ctx.kits.get(build.operator) as OperatorKit)));
+    this.kits = this.builds.map((build) => withControls(withClocks(withLinks(withEnergyBlocks(ctx.kits.get(build.operator) as OperatorKit)))));
     this.panels = this.builds.map((build) => ctx.panels.get(build.operator) as StatPanel);
     const controlled = ctx.scenario.controlled ?? this.builds[0]?.operator;
     this.controlled = this.builds.findIndex((build) => build.operator === controlled);
@@ -116,9 +115,13 @@ export class Team {
 }
 
 const ENERGY_BLOCK = "'s energy block";
+/** The Links an operator's triggers give the team. */
+export const LINK = "Link";
+const CLOCK = "'s clock";
+export const clockOf = (buff: string) => buff + CLOCK;
 const CONTROL = " on the enemy";
 /** The engine has it, but not as a buff. */
-export const isOnlyOurs = (buff: string) => buff.endsWith(ENERGY_BLOCK) || buff.endsWith(CONTROL);
+export const isOnlyOurs = (buff: string) => buff === LINK || [ENERGY_BLOCK, CLOCK, CONTROL].some((end) => buff.endsWith(end));
 
 /** A control the kit asks for is a buff on the enemy, whoever puts it there. */
 function withControls(kit: OperatorKit): OperatorKit {
@@ -133,6 +136,32 @@ function withEnergyBlocks(kit: OperatorKit): OperatorKit {
   const buffs = blocks.map(({ id, seconds }): KitBuff => ({ id, label: id, target: "team", duration: seconds, blocksEnergy: true, modifiers: [] }));
   const triggers = blocks.map(({ id, skillId }): KitTrigger => ({ id, on: { event: "cast", skills: [skillId] }, by: "self", do: [{ kind: "buff", buff: id }] }));
   return { ...kit, buffs: [...kit.buffs, ...buffs], triggers: [...triggers, ...kit.triggers] };
+}
+
+/** A Link is a buff of the team's that a battle skill or an ultimate takes. */
+function withLinks(kit: OperatorKit): OperatorKit {
+  const asBuff = (action: TriggerAction): TriggerAction => {
+    if (action.kind !== "link") return action;
+    const { count = 1, seconds = LINK_FRAMES / FPS, ...rest } = action;
+    return { ...rest, kind: "buff", buff: LINK, layers: count, duration: seconds };
+  };
+  const triggers = kit.triggers.map((trigger) => ({ ...trigger, do: trigger.do.map(asBuff) }));
+  if (!actionsOf({ ...kit, triggers }).some((action) => action.kind === "buff" && action.buff === LINK)) return kit;
+  return { ...kit, triggers, buffs: [...kit.buffs, { id: LINK, label: LINK, target: "team", link: true, instances: 0, modifiers: [] }] };
+}
+
+/**
+ * Where a trigger asks how much of its time a buff had left as it ended, another buff is given with it that neither the
+ * skill's end nor its jumps nor a hit-stop touch: it tells. It lasts twice as long, so that it is on whenever the first
+ * ends, a hit-stop having made that longer.
+ */
+function withClocks(kit: OperatorKit): OperatorKit {
+  const asked = kit.triggers.flatMap(({ on, do: actions }) => (on.event === "buffEnded" && "buff" in on && JSON.stringify(actions).includes("eventRemaining") ? [on.buff] : []));
+  const timed = kit.buffs.filter(({ id, duration }) => asked.includes(id) && typeof duration === "number");
+  const clocks = timed.map(({ id, target, duration }): KitBuff => ({ id: clockOf(id), label: clockOf(id), target, duration: 2 * (duration as number), modifiers: [] }));
+  const withClock = (action: TriggerAction): TriggerAction[] =>
+    action.kind === "buff" && timed.some(({ id }) => id === action.buff) ? [action, { ...action, buff: clockOf(action.buff) }] : [action];
+  return { ...kit, buffs: [...kit.buffs, ...clocks], triggers: kit.triggers.map((trigger) => ({ ...trigger, do: trigger.do.flatMap(withClock) })) };
 }
 
 const actionsOf = (kit: OperatorKit): TriggerAction[] => kit.triggers.flatMap((trigger) => allActions(trigger.do));

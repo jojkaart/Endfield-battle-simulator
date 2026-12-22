@@ -83,8 +83,11 @@ pub struct Giving {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Ticks {
-    /// The first comes at once.
+    /// So long after it is given.
+    pub first: Frame,
     pub every: Frame,
+    /// A tick on the very frame the buff ends still happens.
+    pub at_its_end: bool,
     /// The class of a tick's damage that takes the ATK of the tick before.
     pub atk_of_last_tick: Option<ClassId>,
 }

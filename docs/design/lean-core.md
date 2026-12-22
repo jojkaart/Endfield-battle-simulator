@@ -185,7 +185,7 @@ A round that must break one of these writes down which, why, and what would let 
 
 ### Meant differences from the old engine
 
-Four things of the old engine were left out as they have no meaning in the game, and only the last shows in a fight so far:
+Things of the old engine that were left out as they have no meaning in the game; the second press alone shows in our fights:
 
 - **SP is a plain sum.** The old engine rounds it to fifteenths so that sums of small gains come out even; here a cost
   missed by less than a billionth is paid.
@@ -196,6 +196,9 @@ Four things of the old engine were left out as they have no meaning in the game,
   `gatesFrom`: `spAt(state, frame)` beside `advance(ctx, state, frame)`), or inside a hit-stop that just began. Seen in
   random teams with Typhoeus, whose fifth arrow lands on the frame it is cast. The line for the old engine, with which 200
   such teams are equal: docs/tried/2026-12-22-lean-next-press-after-landing.diff.
+- **A food lasts the whole fight**, as every one in the data lasts as long as the fights we play. The old engine's is over
+  on the fight's last frame, where a hit can still land; `random` plays shorter fights. A fight longer than a food is
+  refused.
 
 And one rule where the old engine has two:
 
@@ -480,6 +483,21 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   and asks it as a hit lands: the engine takes for a cast's hits who was controlled at the cast, so that Laevatain's own
   ultimate would be a teammate's.
 
+- *The enemy's next attack misses a stop that a running cast makes later*, in the engine alone: it is scheduled as the
+  attack before it acts, after the cast's stops held what was there (advance.ts `enemyAction`). The core holds them all,
+  as the enemy's clock stands still in every stop. Round 97 mends the engine; until then `node scripts/lean.ts random
+  --teams --kits "Camille" --seed 7 --lists 1` differs by those 5 frames, and about one random fight in 20 with her.
+
+- *A Corrosion applied inside a stop grows too soon where another stop begins before that one is over*, in the engine
+  alone: the second makes it last longer and does not hold its growth (clock.ts `shiftedStatuses` holds that of a
+  Corrosion applied before the stop, and one applied inside a stop counts from the stop's end). The core holds both. In
+  `node scripts/lean.ts random --teams --kits "Camille" --seed 94 --lists 1` a Corrosion and a Stagger break come with
+  the hit that opens a combo: its third second counts 3 frames early.
+
+- *A Link given while a stop runs* doesn't wait for the rest of the stop in the engine alone (actions.ts, `case "link"`);
+  every buff a trigger gives does, and here a Link is one. `node scripts/lean.ts random --teams --kits "Laevatain" --seed 14
+  --lists 1`: 2 frames, which no cast has met yet.
+
 **Those without a reason: remove from the engine first?** (principle 10; nothing removed in this round)
 
 - *A press waits for its operator's own hits.* Yes, but as a move: the game lets a player cut their own hits, so it is the
@@ -570,14 +588,7 @@ goes on, and only the debuffs of whoever gave the control wait.
 Nothing of the set is left.
 
 **Set B, what a kit remembers and gives.** `buffs.rs`, `giving.rs`, `resources.rs`, `conditions.rs`, `damage.rs`; `buffs.ts`,
-`expressions.ts`, `giving.ts`.
-
-| feature (kits) | how |
-|---|---|
-| `value eventRemaining` 1 | a variant of `Value`. What a buff had left when it ended counts the frames a jump took from it, less those a hit-stop gave it (clock.ts dilateClocks, `skipped`) |
-| `action link` 2, `a first tick that waits` 4, `buff.noTickAtEnd` 1, `a buff nothing gives` 1 | one field each |
-| `a modifier of attribute 45` 1, `a modifier of attribute 93` 1 | Zhuang Fangyi's: an SP cost, and how fast a combo's cooldown runs |
-| food | buffs from the fight's start, with an end |
+`expressions.ts`, `attributes.ts`, `giving.ts`. Done: no kit lacks anything of it. How the less plain parts are said:
 
 How long a buff lasts and how many layers come at once belong to what gives it (model/effects.rs `Giving`), not to the buff:
 one kit gives the same buff for 15 s and for less. A buff given to one operator alone keeps its layers apart for each, so
@@ -588,12 +599,20 @@ layer of the buff that is on). Those behind ATK are a zone of their own: a perce
 multiply the flat ATK too. They count by whole points, so what two such buffs give together isn't the sum of what each
 gives; the compiler works out both cases (attributes.ts).
 
+A buff on the speed of a cooldown takes so many more frames off it for each frame that passes (play.rs `pass_time`): the
+core never works out when a cooldown will be over, only what is left of it, so nothing has to be put right when such a
+buff comes or goes. What it multiplies the speed by is a whole number in the one kit that has it (Zhuang Fangyi), so no
+part of a frame is ever left over; another number is refused.
+
+Three things of the old engine are buffs here that the compiler makes (team.ts): a Link, which a trigger on a Link gained
+hears being given; the seconds a skill blocks its operator's ultimate energy; and the clock beside a buff whose unused
+time a trigger asks for (`eventRemaining`, Laevatain), which no jump, cut or hit-stop of the skill touches.
+
 **Set C, who acts, when, and what a cast's path is.** `triggers.rs`, `casts.rs`, `schedule.rs`, `gates.rs`, `acting.rs`;
 `triggers.ts`, `acting.ts`, `skills.ts`, `listeners.ts`, `rules.ts`.
 
 | feature (kits) | how |
 |---|---|
-| `event linkGained` 2 | a Link given, where set B gives it |
 | dives, dodges, the cues no list so far has | with the first list that needs them |
 
 First: 21 weapons and gear sets that lack only this: Umbral Torch, Never Rest, Exemplar, Swordmancer, and so on.
@@ -605,7 +624,7 @@ Stagger bar (14) or without attributes at the fight's level (20) stays refused, 
 
 **Deleted in stage 1 because nothing that plays used it**, so to write again with its first kit, not to look for:
 listeners on Combustion's ticks, control actions and their timers, a value's two
-sides, a Lift's own end, a first tick that waits, the Lift that Shatters.
+sides, a Lift's own end, the Lift that Shatters.
 
 25 of the 31 operators left need all three sets, so the operators come in the last third. Until then a feature's proof is
 its small test on a made-up kit, and the kits of one or two sets as soon as they play. The three agents merge often, and
@@ -613,15 +632,11 @@ begin with what frees a kit together:
 
 | sets | kits | what each lacks |
 |---|---|---|
-
-| B and C | Camille | `action link`; `event linkGained` |
 | A and C | Ardelia, Antal | four of A's, then four of C's; two of A's, then six of C's |
-| A and B | Arclight | six of each |
 
 A kit's stack (`resources.rs` `Stacks`) is a number, not buffs without effects, which was tried first: Pogranichnik keeps
 up to 1000 SP in one, a gain at the cap changes nothing and tells nobody where a buff at its limit replaces the oldest, and
-some amounts have the sign the fight gives them. What blocks an operator's ultimate energy for some seconds is a buff, though
-the kit's data has a number for it (`team.ts`).
+some amounts have the sign the fight gives them.
 
 ## Stage 3's map: statistics
 

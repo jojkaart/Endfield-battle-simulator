@@ -247,6 +247,8 @@ export class Hits {
   /** What a hit needs as its cast starts: some of a stack, or a Link, which the cast takes then, and what its number of landings asks. */
   private atCast({ if: when, requires }: KitHit, onlyIf: Predicate | undefined, kind: SkillType | "none", reader: Reader): object | string | null {
     const { gaps } = this.team;
+    const { stack: _, atLeast: _atLeast, below: _below, consume: _consume, consumeAt: _consumeAt, ...rest } = requires ?? { stack: "" };
+    gaps.rest(rest, "hit.requires", reader.where);
     if (when === undefined || !("castLink" in when)) {
       const parts = [...(requires === undefined ? [] : [needed(requires)]), ...(onlyIf === undefined ? [] : [onlyIf])];
       return this.expressions.condition(parts.length > 1 ? { all: parts } : parts[0], { ...reader, event: [] });
