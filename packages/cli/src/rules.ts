@@ -206,7 +206,7 @@ interface Evaluation {
    */
   readonly distribution: SustainedDistribution;
   readonly critNote?: string;
-  /** Mean sustained DPS at delay 0 (one run: no jitter), as the runs play (dps) and at twice the uniform delay. */
+  /** Mean sustained DPS on the same seeds at delay 0, as the runs play (dps) and at twice the uniform delay. */
   readonly robust: { readonly bot: number; readonly normal: number; readonly slow: number };
   readonly first60: readonly number[];
   readonly totals: readonly number[];
@@ -268,9 +268,9 @@ async function evaluate(data: GameData, scenario: TimelineScenario, list: RuleLi
   const triggers = crit === "distribution" ? critTriggers(data, scenario) : [];
   const jobs: RulesJob[] = [
     ...seedRuns(data, scenario, list, reaction, seeds, firstSeed, { player: o.player, detailFirst: true, check: check ? seeds : 0, contribution }),
-    // The slow player and the bot in the same crit mode: a crit-triggered effect rolls for them too (else one bot run says it).
+    // The slow player and the bot on the same seeds and crit mode (the bot too: a kit's rolls and the enemy's attacks differ by seed).
     ...seedRuns(data, scenario, list, reaction * 2, seeds, firstSeed),
-    ...seedRuns(data, scenario, list, 0, crit === "distribution" ? seeds : 1, firstSeed),
+    ...seedRuns(data, scenario, list, 0, seeds, firstSeed),
   ];
   const res = await runRulesJobs(data, jobs, workers);
   const runs = res.slice(0, seeds);

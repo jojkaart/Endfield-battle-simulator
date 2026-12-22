@@ -498,9 +498,10 @@ export interface PolicyOptions {
   /** Each delay is drawn uniformly within ± this fraction of it (default 0.5). */
   readonly jitter?: number;
   /**
-   * Seed of the delays' draws (default the scenario's seed, else 1). Common random numbers: the draw of the k-th glance
-   * at a press depends only on (seed, the press, k), the press known by the first rule that names it (policyDelay), so
-   * two runs that differ a little (gear, another rule) draw the same delays wherever their glances line up.
+   * Seed of the delays' draws (default the scenario's seed, else 1). Common random numbers (policyDelay): a player's
+   * draw depends only on (seed, the frame a press begins to be called for), the uniform delay's on (seed, the press by
+   * the first rule that names it, how often it was called for), so runs that differ a little draw the same delays
+   * wherever those line up.
    */
   readonly seed?: number;
   /** Watches the run frame by frame (the rules' diagnosis: policydiag.ts); never changes it. */
@@ -693,9 +694,9 @@ export function ruleDelayKeys(list: RuleList): number[] {
 }
 
 /**
- * The uniform draw (0–1) behind the delays of the k-th glance at a press (k from 0): common random numbers, a function
- * of (seed, the press's key, k) only. (Stratified draws across seeds, a Latin hypercube per rule onset, were measured on
- * the owner's team, 2026-11-16: no clear drop in the spread of a 5-seed mean or of a difference, so not kept.)
+ * A uniform draw (0–1) behind the player's delays: common random numbers, a function of (seed, a stream's key, its place
+ * k in the stream) only. (Stratified draws across seeds, a Latin hypercube per rule onset, were measured on the owner's
+ * team, 2026-11-16: no clear drop in the spread of a 5-seed mean or of a difference, so not kept.)
  */
 export function policyDelay(seed: number, key: number, k: number): number {
   return keyedUniform(seed, key, k);
@@ -1022,8 +1023,8 @@ function cueClocks(cues: readonly PolicyCue[]): { readonly sp: readonly number[]
  *    is given up. No rule is read before the opener is over.
  * 2. Then the rules, in order: a rule may fire once the player has noticed what it needs (noticing.ts) and its first
  *    press can start now; its later presses then play as the opener's do (each as soon as it can start, waiting for a
- *    combo's window, up to `waitSeconds`), no other rule meanwhile. After a rule's press the player looks at everything
- *    about that press afresh. A rule whose press can't start yet doesn't block the next ones.
+ *    combo's window, up to `waitSeconds`), no other rule meanwhile. After a press the player looks at its
+ *    button afresh. A rule whose press can't start yet doesn't block the next ones.
  * 3. Else the controlled operator's basic attack (a finisher when the enemy is Staggered; the input's own mapping, e.g.
  *    Typhoeus's aerial attacks while she hovers), as soon as it can start.
  *
@@ -1045,11 +1046,15 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   const streams = ruleDelayKeys(list);
   const reactions: Reactions = player
     ? playerReactions(player)
-    : { notices: (_cls, u) => Math.round(reaction * (1 + jitter * (2 * u - 1))), counts: (seconds) => seconds * FPS, fewest: (seconds) => seconds };
+    : { notices: (_cls, u) => Math.round(reaction * (1 + jitter * (2 * u - 1))), counts: (seconds) => seconds * FPS };
+  const called = hashText("called");
   const noticing = new Noticing(
     list.rules.map((r, i) => ({ when: r.when, first: stepsOf(r)[0] as PolicyStep, stream: streams[i] as number })),
     reactions,
-    { glance: (stream, k) => policyDelay(seed, stream, k), count: (press, at) => policyDelay(seed, hashText(`count|${press}`), at) },
+    {
+      called: player ? (frame) => policyDelay(seed, called, frame) : (_frame, stream, k) => policyDelay(seed, stream, k),
+      count: (press, at) => policyDelay(seed, hashText(`count|${press}`), at),
+    },
     !player,
   );
   const from = options.from;
@@ -1177,9 +1182,9 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     }
     return null;
   };
-  const record = (s: PolicyStep, frame: number, rule: number | null) => {
+  const record = (s: PolicyStep, frame: number) => {
     lastPress.set(pressName(s), frame);
-    noticing.pressed(s, frame, lastPress, rule === null);
+    noticing.pressed(s, frame, openerEnd < 0);
   };
 
   // The next frame anything the driver reads can change, after `frame` (its presses made): the frame-by-frame driver
@@ -1243,16 +1248,13 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     // in the queue; its rule is followed once the shared key would fire it (`queued` until then; round 59: no second
     // reaction delay after the older icon's press, which the player sees coming).
     const icons: Map<string, ReturnType<typeof comboIcon>> = new Map();
-    noticing.look(
-      frame,
-      ({ sight }: Thing, rule): Seen => {
-        const env: CueEnv = { ctx, st, frame, strikes: strikesSince[rule] as number, lastPress, icons, iconUp: true };
-        if ("button" in sight) return buttonUsable(env, sight.button) ? "yes" : "no";
-        if (!cueHolds(env, sight)) return "no";
-        return readsComboIcon(sight) && !cueHolds({ ...env, iconUp: false }, sight) ? "queued" : "yes";
-      },
-      lastPress,
-    );
+    const all: CueEnv = { ctx, st, frame, strikes: 0, lastPress, icons, iconUp: true };
+    noticing.look(frame, ({ sight }: Thing, rule): Seen => {
+      if ("button" in sight) return buttonUsable(all, sight.button) ? "yes" : "no";
+      const env = rule === undefined ? all : { ...all, strikes: strikesSince[rule] as number };
+      if (!cueHolds(env, sight)) return "no";
+      return readsComboIcon(sight) && !cueHolds({ ...env, iconUp: false }, sight) ? "queued" : "yes";
+    });
     // A press changes what the cues read: they are read again at the next frame (as the frame-by-frame driver does).
     let pressedNow = false;
     for (let n = 0; n < 8; n++) {
@@ -1264,7 +1266,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
         const next = startable(head.step);
         action = next === "skip" ? null : next;
         if (action) {
-          record(head.step, frame, head.rule);
+          record(head.step, frame);
           by = { step: head.step, rule: head.rule };
         } else if (next === "skip" || frame - head.since >= wait) givenUp.push({ frame, step: head.step, rule: head.rule });
         else break;
@@ -1285,7 +1287,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
           const next = startable(first as PolicyStep);
           action = next === "skip" ? null : next;
           if (action) {
-            record(first as PolicyStep, frame, i);
+            record(first as PolicyStep, frame);
             by = { step: first as PolicyStep, rule: i, starts: true };
             fired[i] = (fired[i] as number) + 1;
             for (const j of noticing.samePress(i)) strikesSince[j] = 0;

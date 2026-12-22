@@ -27,7 +27,8 @@ import type { PolicyCue } from "./policy.ts";
  * this player still partly counts in their head; `mental` a count kept in mind (Final Strikes); `timer` a wait timed
  * in the head (`since`, and an attack expected from the enemy's rhythm: `rhythm`); `windup` the enemy's attack
  * animation, a wind-up the player sees coming (the owner, 2026-12-21: "most attacks are preceded by visual cues from
- * the enemy's movement animation"; round 82).
+ * the enemy's movement animation"; round 82). A `since` ends when the player's own count does, with no delay of the
+ * class on top (noticing.ts).
  */
 export type CueClass = "icon" | "ultimate" | "gauge" | "corner" | "stagger" | "status" | "mental" | "timer" | "windup";
 
@@ -161,19 +162,23 @@ export function leafClass(cue: PolicyCue): CueClass {
   return c;
 }
 
-
 /** A timer's perceived seconds for a uniform draw u (both ways, clipped at ±TIMER_CLIP sd). */
 export function perceivedSeconds(profile: PlayerProfile, seconds: number, u: number): number {
   const z = Math.max(-TIMER_CLIP, Math.min(TIMER_CLIP, normalQuantile(u)));
   return Math.max(0, seconds * (1 + profile.timerError * z));
 }
 
-/** A profile as the driver asks it (noticing.ts): each class's delay, and waits counted in the head wrong both ways. */
+/** A profile as the driver asks it (noticing.ts): each class's delay (asked again at every look: kept by draw), and waits counted in the head wrong both ways. */
 export function playerReactions(profile: PlayerProfile): Reactions {
+  const kept = new Map<CueClass, Map<number, number>>(CUE_CLASSES.map((c) => [c, new Map()]));
   return {
-    notices: (cls, u) => Math.round(cueDelaySeconds(profile, cls, u) * FPS),
+    notices: (cls, u) => {
+      const delays = kept.get(cls) as Map<number, number>;
+      let frames = delays.get(u);
+      if (frames === undefined) delays.set(u, (frames = Math.round(cueDelaySeconds(profile, cls, u) * FPS)));
+      return frames;
+    },
     counts: (seconds, u) => Math.round(perceivedSeconds(profile, seconds, u) * FPS),
-    fewest: (seconds) => seconds * (1 - TIMER_CLIP * profile.timerError),
   };
 }
 

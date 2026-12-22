@@ -32,12 +32,12 @@ const eachRule = (f: (r: Rule) => readonly Rule[]) => (list: RuleList): RuleList
 /** A rule in two halves by a condition that has nothing to do with it: together they say what it said. */
 const halves = (by: PolicyCue) => eachRule((r) => [by, { not: by }].map((c) => ({ ...r, when: both(r.when, c) })));
 
-/** Each wording: the list said otherwise. */
-export const WORDINGS: Readonly<Record<string, (list: RuleList) => RuleList>> = {
+/** Each wording: the list said otherwise (`controlled`: the operator whose basic attacks fill the time between the rules). */
+export const WORDINGS: Readonly<Record<string, (list: RuleList, controlled: string) => RuleList>> = {
   twice: eachRule((r) => [r, r]),
   // Round 88's: the copy says a condition more that always holds.
   "twice, the copy reworded": eachRule((r) => [r, { ...r, when: both(r.when, always) }]),
-  // Two thresholds a point apart: the player sees both at one glance.
+  // Two thresholds a point apart: the lower one can't be noticed apart.
   "twice, the copy from 101 SP": eachRule((r) => [r, { ...r, when: both(r.when, { sp: { atLeast: 101 } }) }]),
   "split by the enemy's infliction": halves({ infliction: {} }),
   "split by a half full Stagger bar": halves({ stagger: { below: 50 } }),
@@ -47,6 +47,10 @@ export const WORDINGS: Readonly<Record<string, (list: RuleList) => RuleList>> = 
     return { ...list, rules: list.rules.map((r) => (stepsOf(r)[0]?.cast === "battle" ? { ...r, when: free(r.when) } : r)) };
   },
   "rules that never fire": (list) => ({ ...list, rules: [...list.rules.map((r) => ({ ...r, when: both(r.when, { sp: { atLeast: 301 } }) })), ...list.rules] }),
+  // Each battle skill says a lower SP of its own beside its cost: 99, 98, …
+  "a lower SP beside the cost": (list) => ({ ...list, rules: list.rules.map((r, i) => (stepsOf(r)[0]?.cast === "battle" ? { ...r, when: both(r.when, { sp: { atLeast: 99 - i } }) } : r)) }),
+  // The press the driver makes anyway where no rule does.
+  "the basic attack as the last rule": (list, controlled) => ({ ...list, rules: [...list.rules, { when: always, do: { operator: controlled, cast: "basic" } }] }),
 };
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -89,7 +93,8 @@ async function main() {
       const [file, rules] = spec.split(":") as [string, string];
       const starts = [file, file.replace(".scenario.json", "-zero.scenario.json")].filter((f) => existsSync(f)).map((f) => rulesScenario(data, readScenario(resolve(f))));
       const written = resolveRuleList(data, (starts[0] as (typeof starts)[number]).team.map((b) => b.operator), readRuleList(resolve(rules)));
-      const lists = [written, ...wordings.map((w) => (WORDINGS[w] as (l: RuleList) => RuleList)(written))];
+      const { controlled, team } = starts[0] as (typeof starts)[number];
+      const lists = [written, ...wordings.map((w) => (WORDINGS[w] as (typeof WORDINGS)[string])(written, controlled ?? (team[0] as (typeof team)[number]).operator))];
       const jobs = lists.flatMap((list) => starts.flatMap((s) => seeds.map((seed): RulesJob => ({ scenario: { ...s, options: { ...s.options, seed } }, list, options: { seed, ...(profile ? { player: profile } : {}) } }))));
       const dps = (await runRulesJobs(data, jobs, Number(values.workers))).map((r) => r.sustainedDps);
       const bySeed = lists.map((_, l) => seeds.map((_, k) => mean(starts.map((_, s) => dps[(l * starts.length + s) * seeds.length + k] as number))));

@@ -1,12 +1,13 @@
 // What the rule driver's player has noticed (engine planning/noticing.ts; docs/design/rules.md "Noticing"): each thing a
-// rule reads and the button it presses a delay after it comes true, one glance for what comes up together, and a fight
+// rule reads and the button it presses a delay after it changes, one draw from when a press is called for, and a fight
 // played the same however the list words it. The profiles' delays: tests/policyplayer.test.ts.
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { Noticing, playRules, PLAYER_PROFILES, resolveRuleList, rulesFight, withSeconds, type CueClass, type PlayerProfile, type PolicyCue, type PolicyStep, type Reactions, type RuleList, type Seen, type Thing } from "@efsim/engine";
+import { Noticing, playRules, PLAYER_PROFILES, resolveRuleList, rulesFight, withSeconds, type CueClass, type PlayerProfile, type PolicyCue, type PolicyFork, type PolicyStep, type Reactions, type RuleList, type Seen, type Thing } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
+import { WORDINGS } from "../scripts/probes/player/wordings.ts";
 
 const data = loadGameData();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -14,37 +15,40 @@ const casual = PLAYER_PROFILES["casual"] as PlayerProfile;
 const SI = "chr_0036_jsspsi";
 const ROSSI = "chr_0028_wulfa";
 
-/** Frames each class takes at the draw 1; a draw scales them, so what two things share of a draw shows. */
+/** Frames each class takes at the draw 1, which a draw scales. */
 const SLOW: Record<CueClass, number> = { icon: 10, ultimate: 20, gauge: 30, corner: 60, stagger: 15, status: 25, mental: 25, timer: 10, windup: 10 };
-const player: Reactions = { notices: (cls, u) => SLOW[cls] * u, counts: (seconds, u) => seconds * 30 * u, fewest: (seconds) => seconds / 2 };
+const player: Reactions = { notices: (cls, u) => SLOW[cls] * u, counts: (seconds, u) => seconds * 30 * u };
 
-/** A player reading `rules`, its draws in order, and `at(frame, what is so now)`: from when each rule may be followed if nothing changes. */
-function watching(rules: readonly { readonly when: PolicyCue; readonly first?: PolicyStep }[], draws: readonly number[] = [1, 2, 3, 4]) {
-  const lastPress = new Map<string, number>();
+type Called = (frame: number, stream: number, k: number) => number;
+/** A player reading `rules`, and `at(frame, what is so now)`: from when each rule may be followed if nothing changes. */
+function watching(rules: readonly { readonly when: PolicyCue; readonly first?: PolicyStep }[], called: Called = () => 1, whole = false) {
   const first: PolicyStep = { operator: "A", cast: "battle" };
   const noticing = new Noticing(
     rules.map((r, stream) => ({ first, ...r, stream })),
     player,
-    { glance: (stream, k) => draws[Math.min(stream + k, draws.length - 1)] as number, count: () => 1.5 },
+    { called, count: (_press, frame) => (frame === 50 ? 1.5 : 0.5) },
+    whole,
   );
   const name = (sight: Thing["sight"]) => ("button" in sight ? "button" : Object.keys(sight)[0]) as string;
   const at = (frame: number, ...so: string[]): number[] => {
     const see = ({ sight }: Thing): Seen => (so.includes(`${name(sight)} queued`) ? "queued" : so.includes(name(sight)) ? "yes" : "no");
-    noticing.look(frame, see, lastPress);
+    noticing.look(frame, see);
     const now = noticing.take();
     const from = rules.map(() => Infinity);
     for (let f = frame; f !== Infinity; f = noticing.next()) {
-      if (f > frame) noticing.look(f, see, lastPress);
+      if (f > frame) noticing.look(f, see);
       rules.forEach((_, i) => noticing.stateOf(i) === "seen" && from[i] === Infinity && (from[i] = f));
     }
     noticing.goOn(now);
+    noticing.look(frame, see);
     return from;
   };
-  return { at, noticing, lastPress, first };
+  return { at, noticing, first };
 }
 const sp: PolicyCue = { sp: { atLeast: 100 } };
 const vulnerable: PolicyCue = { vulnerable: { atLeast: 1 } };
 const staggered: PolicyCue = { staggered: true };
+const other: PolicyStep = { operator: "B", cast: "battle" };
 
 describe("what a rule waits for", () => {
   it("every change of what it reads, and its button's coming up; what has long been so is known", () => {
@@ -52,123 +56,150 @@ describe("what a rule waits for", () => {
     expect(at(0, "vulnerable")).toEqual([Infinity]);
     // The enemy's icon was there from the start: the gauge alone is waited for.
     expect(at(1000, "vulnerable", "sp", "button")).toEqual([1000 + SLOW.gauge]);
-    at(1050, "vulnerable", "sp", "button");
-    // The button can't be used any more: the rule waits, and its cue stays noticed.
+    // The button can't be used any more; once it can, the button alone.
     expect(at(1100, "vulnerable", "sp")).toEqual([Infinity]);
-    expect(at(1200, "vulnerable", "sp", "button")).toEqual([1200 + 2 * SLOW.gauge]);
+    expect(at(1200, "vulnerable", "sp", "button")).toEqual([1200 + SLOW.gauge]);
+    // What came up a while before the press is called for has been on its way since then.
+    at(1300, "sp", "button");
+    at(1400, "sp");
+    at(1410, "sp", "vulnerable");
+    expect(at(1430, "sp", "vulnerable", "button")).toEqual([1430 + SLOW.gauge]);
+    at(1500, "vulnerable", "button");
+    at(1590, "button");
+    at(1595, "sp", "button");
+    expect(at(1610, "sp", "button", "vulnerable")).toEqual([1610 + SLOW.status]);
   });
 
-  it("`any`: the first branch noticed; a branch that goes away leaves the other's own time", () => {
+  it("`any`: the first branch noticed", () => {
     const { at } = watching([{ when: { any: [staggered, vulnerable] } }]);
     at(0, "button");
-    // Up together: one glance, the faster cue first.
-    expect(at(100, "button", "staggered", "vulnerable")).toEqual([100 + 2 * SLOW.stagger]);
-    // Stagger ends unnoticed: the status is still noticed when it would have been.
-    expect(at(110, "button", "vulnerable")).toEqual([100 + 2 * SLOW.status]);
-    expect(at(120, "button")).toEqual([Infinity]);
+    expect(at(100, "button", "staggered", "vulnerable")).toEqual([100 + SLOW.stagger]);
   });
 
   it("`not`: the absence is noticed as the thing would be, `not` over `all` and `any` turned inside out", () => {
-    const { at } = watching([{ when: { not: { any: [staggered, vulnerable] } } }, { when: { not: { all: [staggered, vulnerable] } } }]);
+    const { at } = watching([{ when: { not: { any: [staggered, vulnerable] } } }, { when: { not: { all: [staggered, vulnerable] } }, first: other }]);
     at(0, "button", "staggered", "vulnerable");
     // One of them gone: enough for "not both", not for "neither".
-    expect(at(100, "button", "staggered")).toEqual([Infinity, 100 + 2 * SLOW.status]);
+    expect(at(100, "button", "staggered")).toEqual([Infinity, 100 + SLOW.status]);
     at(150, "button", "staggered");
-    expect(at(200, "button")).toEqual([200 + 3 * SLOW.stagger, 200]);
+    expect(at(200, "button")).toEqual([200 + SLOW.stagger, 200]);
   });
 
-  it("a cue that never stays its delay is never noticed; one gone for less than that was never missed, for longer is noticed anew", () => {
-    const { at } = watching([{ when: vulnerable }], [1, 1, 1, 1, 1, 1, 1]);
+  it("a cue that never stays its delay is never noticed; back after a while, it is a new change", () => {
+    const { at } = watching([{ when: vulnerable }]);
     at(0, "button");
     for (const f of [100, 120, 140]) {
       expect(at(f, "button", "vulnerable")).toEqual([f + SLOW.status]);
       expect(at(f + 15, "button")).toEqual([Infinity]);
     }
-    at(200, "button", "vulnerable");
-    at(200 + SLOW.status, "button", "vulnerable");
-    // It holds no more, so the press isn't made; back before the player has seen it gone, it is.
-    expect(at(300, "button")).toEqual([Infinity]);
-    expect(at(310, "button", "vulnerable")).toEqual([310]);
-    at(400, "button");
-    at(400 + SLOW.status, "button");
-    expect(at(500, "button", "vulnerable")).toEqual([500 + SLOW.status]);
   });
 
-  it("a wait counted in the head ends at the player's own count, for every rule that reads it and for its `not`", () => {
+  it("a wait counted in the head ends at the player's own count, for its `not` too, with no delay on top; one count for every press", () => {
     const since: PolicyCue = { since: { operator: "B", cast: "ultimate", atLeast: 10 } };
-    const { at, noticing, lastPress } = watching([{ when: since }, { when: { all: [since, staggered] } }, { when: { not: since } }], [1, 1]);
-    at(0, "button", "since", "staggered");
-    lastPress.set("B:ultimate", 50);
-    noticing.pressed({ operator: "B", cast: "ultimate" }, 50, lastPress);
-    // The player's own press: known at once.
-    expect(at(51, "button", "staggered")).toEqual([Infinity, Infinity, 51]);
-    // Seen from the shortest it can seem (half): counted to one and a half times its 10 s.
-    expect(at(200, "button", "since", "staggered")).toEqual([50 + 450, 50 + 450, 200]);
-    at(500, "button", "since", "staggered");
-    expect(noticing.stateOf(2)).toBe("off");
+    const { at, noticing } = watching([{ when: since }, { when: { not: since } }, { when: since, first: other }]);
+    // Never pressed: long over.
+    expect(at(0, "button")).toEqual([SLOW.gauge, Infinity, SLOW.gauge]);
+    at(40, "button");
+    noticing.pressed({ operator: "B", cast: "ultimate" }, 50);
+    // Half as long again (the draw at the frame 50), from the press on.
+    expect(at(51, "button")).toEqual([500, 51, 500]);
+    expect(at(499, "button")).toEqual([500, 499, 500]);
+    expect(at(500, "button")).toEqual([500, Infinity, 500]);
+    // The next press, its own draw: half as long.
+    noticing.pressed({ operator: "B", cast: "ultimate" }, 600);
+    expect(at(601, "button")).toEqual([750, 601, 750]);
   });
 
-  it("what the player's own press changes at once is known at once", () => {
-    const { at, noticing, lastPress } = watching([{ when: { not: sp } }]);
-    at(0, "sp", "button");
-    expect(at(100, "button")).toEqual([100 + 2 * SLOW.gauge]);
-    noticing.pressed({ operator: "B", cast: "battle" }, 99, lastPress);
-    expect(at(100, "button")).toEqual([100]);
+  it("what the player's own skill changes at once is known at once", () => {
+    const { at, noticing } = watching([{ when: { not: sp } }]);
+    at(0, "button", "sp");
+    noticing.pressed(other, 110);
+    expect(at(111, "button")).toEqual([111]);
+  });
+
+  it("not so what was changing before it, nor what changes after a basic attack, which changes nothing at once", () => {
+    const { at, noticing } = watching([{ when: vulnerable }]);
+    at(0, "button");
+    at(100, "button", "vulnerable");
+    noticing.pressed(other, 110);
+    expect(at(111, "button", "vulnerable")).toEqual([100 + SLOW.status]);
+    at(200, "button");
+    noticing.pressed({ operator: "A", cast: "basic" }, 210);
+    expect(at(211, "button", "vulnerable")).toEqual([211 + SLOW.status]);
   });
 
   it("a combo behind an older icon is noticed while it waits, and followed at once when it is its turn", () => {
-    const { at } = watching([{ when: { combo: "A" }, first: { operator: "A", cast: "combo" } }]);
+    const { at } = watching([{ when: { combo: "A" }, first: { operator: "A", cast: "combo" } }], (frame) => (frame === 0 ? 1 : 9));
     expect(at(0, "combo queued", "button")).toEqual([Infinity]);
     at(20, "combo queued", "button");
     expect(at(50, "combo", "button")).toEqual([50]);
   });
 });
 
-describe("one glance for a press", () => {
-  it("what comes up at one moment shares its draw, for every press: they don't race, the list's first goes first", () => {
-    const { at } = watching([{ when: sp }, { when: sp, first: { operator: "B", cast: "battle" } }], [3, 1]);
+describe("one draw from when a press is called for", () => {
+  it("for every press called for at that frame, whatever else their rules read: they don't race, the list's first goes first", () => {
+    const { at } = watching([{ when: { all: [sp, vulnerable] } }, { when: sp, first: other }], (frame) => frame / 100);
+    // The one press's enemy icon comes first; both are called for with the SP.
     at(0);
-    expect(at(10, "sp", "button")).toEqual([10 + 3 * SLOW.gauge, 10 + 3 * SLOW.gauge]);
+    at(200, "vulnerable");
+    expect(at(300, "vulnerable", "sp", "button")).toEqual([300 + 3 * SLOW.gauge, 300 + 3 * SLOW.gauge]);
   });
 
-  it("so does what comes up while something about the press is still being noticed", () => {
-    const { at } = watching([{ when: sp }, { when: vulnerable }], [2, 7]);
+  it("kept while a rule calls for the press, a condition that comes up meanwhile included; a new one after", () => {
+    const { at, noticing } = watching([{ when: sp }, { when: vulnerable }], (frame) => frame / 100);
     at(0);
-    at(0, "sp", "button");
-    expect(at(50, "sp", "button", "vulnerable")[1]).toBe(50 + 2 * SLOW.status);
-    // Nothing being looked at any more: a new glance.
-    at(200, "sp", "button");
-    at(400, "sp", "button");
-    expect(at(500, "sp", "button", "vulnerable")[1]).toBe(500 + 7 * SLOW.status);
+    at(100, "sp", "button");
+    expect(at(110, "sp", "button", "vulnerable")).toEqual([100 + SLOW.gauge, 100 + SLOW.gauge]);
+    at(130, "sp", "button", "vulnerable");
+    // Wanted by one of its rules: another that comes to hold is followed at once.
+    expect(at(300, "sp", "button")).toEqual([300, Infinity]);
+    expect(at(310, "sp", "button", "vulnerable")).toEqual([310, 310]);
+    at(400, "sp");
+    expect(noticing.next()).toBe(Infinity);
+    expect(at(500, "sp", "button")).toEqual([500 + 5 * SLOW.gauge, Infinity]);
   });
 
   it("a press has its own button looked at anew from the next frame; an opener's, planned, doesn't", () => {
-    const { at, noticing, lastPress, first } = watching([{ when: sp }, { when: vulnerable }, { when: sp, first: { operator: "B", cast: "battle" } }]);
+    const { at, noticing, first } = watching([{ when: sp }, { when: vulnerable }, { when: sp, first: other }], (frame) => (frame > 60 ? 2 : 1));
     at(0, "sp", "button", "vulnerable");
     expect(at(60, "sp", "button", "vulnerable")).toEqual([60, 60, 60]);
-    noticing.pressed(first, 60, lastPress, true);
+    noticing.pressed(first, 60, true);
     expect(at(61, "sp", "button", "vulnerable")).toEqual([61, 61, 61]);
-    noticing.pressed(first, 61, lastPress);
+    noticing.pressed(first, 61);
     expect(at(62, "sp", "button", "vulnerable")).toEqual([62 + 2 * SLOW.gauge, 62 + 2 * SLOW.gauge, 62]);
   });
 
   it("two halves of a rule: the press stays called for as the condition between them changes", () => {
-    const { at } = watching([{ when: { all: [sp, vulnerable] } }, { when: { all: [sp, { not: vulnerable }] } }], [1, 1, 1]);
-    at(0, "sp", "button");
+    const { at } = watching([{ when: { all: [sp, vulnerable] } }, { when: { all: [sp, { not: vulnerable }] } }]);
+    at(0);
     at(100, "sp", "button");
-    // The player still takes the enemy for not Vulnerable: the press is the same.
-    expect(at(110, "sp", "button", "vulnerable")).toEqual([110, Infinity]);
-    expect(at(120, "sp", "button")).toEqual([Infinity, 120]);
+    // Flipping while the SP is being noticed, or after: the press is made when it would have been.
+    at(110, "sp", "button", "vulnerable");
+    expect(at(120, "sp", "button")).toEqual([Infinity, 100 + SLOW.gauge]);
+    at(130, "sp", "button");
+    expect(at(140, "sp", "button", "vulnerable")).toEqual([140, Infinity]);
   });
 
-  it("goes on from a copy as from where it was taken", () => {
-    const { at, noticing } = watching([{ when: sp }]);
-    at(0, "sp", "button");
-    const taken = structuredClone(noticing.take());
-    at(10);
-    noticing.goOn(taken);
-    expect(at(20, "sp", "button")).toEqual([SLOW.gauge]);
+  it("`whole`: a rule's cue is one thing, noticed anew after each press of its own, each press by its own draws", () => {
+    const { at, noticing, first } = watching([{ when: sp }, { when: sp, first: other }], (_frame, stream, k) => 1 + 2 * stream + k, true);
+    at(0);
+    // No button: the cue as an icon.
+    expect(at(100, "sp")).toEqual([100 + SLOW.icon, 100 + 3 * SLOW.icon]);
+    at(200, "sp");
+    noticing.pressed(first, 200);
+    expect(at(201, "sp")).toEqual([201 + 2 * SLOW.icon, 201]);
+    // A cue gone right after the press has had its draw: the numbers every example has, from before round 93.
+    at(300, "sp");
+    noticing.pressed(first, 300);
+    at(301);
+    expect(at(400, "sp")).toEqual([400 + 4 * SLOW.icon, 400 + 4 * SLOW.icon]);
   });
+});
+
+it("counts the Final Strikes since a press for each press by itself", () => {
+  const strikes: PolicyCue = { finalStrikes: { atLeast: 3 } };
+  const { noticing } = watching([{ when: strikes }, { when: strikes, first: other }, { when: { all: [strikes, sp] } }]);
+  expect(noticing.things.flatMap(({ thing, rule }) => ("finalStrikes" in thing.sight ? [rule] : []))).toEqual([0, 1]);
 });
 
 describe("a fight played by a list worded otherwise", () => {
@@ -176,40 +207,72 @@ describe("a fight played by a list worded otherwise", () => {
   const team = scenario.team.map((b) => b.operator);
   const rules: RuleList["rules"] = [
     { when: { ultimate: "Si" }, do: { operator: "Si", cast: "ultimate" } },
-    { when: { combo: "Rossi" }, do: { operator: "Rossi", cast: "combo" } },
+    { when: { all: [{ combo: "Rossi" }, { since: { operator: "Si", cast: "ultimate", atLeast: 3 } }] }, do: { operator: "Rossi", cast: "combo" } },
     { when: { combo: "Si" }, do: { operator: "Si", cast: "combo" } },
     { when: { not: { buff: { operator: "Si", buff: "artful_intent" } } }, do: { operator: "Si", cast: "battle" } },
     { when: { sp: { atLeast: 100 } }, do: { operator: "Rossi", cast: "battle" } },
+    { when: { sp: { atLeast: 100 } }, do: { operator: "Akekuri", cast: "battle" } },
   ];
-  const plays = (list: RuleList["rules"], who?: PlayerProfile) => playRules(data, scenario, resolveRuleList(data, team, { opener: [], rules: list }), { seed: 3, ...(who ? { player: who } : {}) }).rotation;
-  const and = (a: PolicyCue, b: PolicyCue): PolicyCue => ({ all: [a, b] });
-  /** Each class at its median: no draw to line up, so a changed play is a changed player. */
+  const listed = (list: RuleList["rules"]) => resolveRuleList(data, team, { opener: [], rules: list });
+  const played = (list: RuleList, who: PlayerProfile | undefined, seed: number) => playRules(data, scenario, list, { seed, ...(who ? { player: who } : {}) }).rotation;
+  /** Each class at its median. */
   const steady: PlayerProfile = { ...casual, name: "steady", ringMiss: 0, delays: Object.fromEntries(Object.entries(casual.delays).map(([c, d]) => [c, { ...d, sigma: 0, miss: 0 }])) as PlayerProfile["delays"] };
 
-  it.each([["tight", undefined], ["logs", PLAYER_PROFILES["logs"]], ["casual", casual]])("every rule said twice, or a rule that never fires before it: the same play (%s)", (_name, who) => {
-    const written = plays(rules, who);
-    expect(plays(rules.flatMap((r) => [r, r]), who)).toEqual(written);
-    expect(plays([...rules, ...rules.map((r) => ({ ...r, when: and(r.when, { sp: { atLeast: 301 } }) }))], who)).toEqual(written);
+  describe.each([["logs", PLAYER_PROFILES["logs"] as PlayerProfile], ["casual", casual]])("the same play, the delays random (%s)", (_name, who) => {
+    const list = listed(rules);
+    const seeds = [3, 4];
+    const written = seeds.map((seed) => played(list, who, seed));
+    it.each(Object.keys(WORDINGS))("%s", (w) => {
+      const said = (WORDINGS[w] as (typeof WORDINGS)[string])(list, SI);
+      expect(seeds.map((seed) => played(said, who, seed))).toEqual(written);
+    });
   });
 
-  it("the copy worded otherwise, the cost left to the button, a condition moved into `shows`: the same play", () => {
-    const written = plays(rules, steady);
-    expect(plays(rules.flatMap((r) => [r, { ...r, when: and(r.when, { sp: { atLeast: 0 } }) }]), steady)).toEqual(written);
-    const word = (i: number, r: Partial<RuleList["rules"][number]>) => rules.map((x, j) => (j === i ? { ...x, ...r } : x));
-    // 100 SP is what her battle skill costs.
-    expect(plays(word(4, { when: { sp: { atLeast: 0 } } }), steady)).toEqual(written);
-    expect(plays(word(3, { when: { sp: { atLeast: 0 } }, do: { operator: "Si", cast: "battle", shows: "Battle skill (Artful Intent)" } }), steady)).toEqual(written);
+  it("the 0.3 s player: a rule said twice, the same play", () => {
+    const list = listed(rules);
+    expect(played((WORDINGS["twice"] as (typeof WORDINGS)[string])(list, SI), undefined, 3)).toEqual(played(list, undefined, 3));
   });
 
-  it("a rule split in two by a condition, however often it changes: the same play", () => {
-    for (const by of [{ infliction: {} }, { sp: { atLeast: 150 } }, { stagger: { below: 50 } }] satisfies PolicyCue[]) expect(plays(rules.flatMap((r) => [{ ...r, when: and(r.when, by) }, { ...r, when: and(r.when, { not: by }) }]), steady)).toEqual(plays(rules, steady));
+  it("Final Strikes count from the last time any rule for the press was followed", () => {
+    const third = { when: { finalStrikes: { atLeast: 3 } }, do: { operator: "Rossi", cast: "battle" } } as const;
+    const once = played(listed([third]), steady, 3);
+    expect(once.filter((a) => a.operator === ROSSI && a.skill.endsWith("normal_skill")).length).toBeGreaterThan(2);
+    // The press spends SP: right after the second rule's press the first one's other condition holds.
+    expect(played(listed([{ ...third, when: { all: [third.when, { sp: { below: 150 } }] } }, third]), steady, 3)).toEqual(once);
+  });
+
+  it("goes on from a fork as the run it was taken from", () => {
+    const forks: PolicyFork[] = [];
+    const list = listed(rules);
+    const run = playRules(data, scenario, list, { seed: 3, player: casual, observer: { visit: (v) => void (v.frame > 300 && forks.push(v.take())) } }).rotation;
+    // Also right after a skill of the player's own, whose changes need no noticing.
+    const acted = forks.filter((f) => f.noticed.acted);
+    expect(acted.length).toBeGreaterThan(5);
+    for (const from of [...forks.filter((_, i) => i % 97 === 0), ...acted]) {
+      const rest = playRules(data, scenario, list, { seed: 3, player: casual, from }).rotation;
+      expect(run.filter((a) => (a.at ?? 0) >= from.frame)).toEqual(rest);
+    }
+  });
+
+  it("the button isn't looked at anew after an opener's press, but after one a rollout puts into a fork", () => {
+    // SP for two at the start.
+    const press: PolicyStep = { operator: ROSSI, cast: "battle" };
+    const list = listed([{ when: { sp: { atLeast: 100 } }, do: press }]);
+    const gauge = Math.round(30 * casual.delays.gauge.median);
+    const ats = (l: RuleList, from?: PolicyFork) => playRules(data, scenario, l, { seed: 3, player: steady, ...(from ? { from } : {}) }).rotation.flatMap((a) => (a.operator === ROSSI ? [a.at] : []));
+    expect(ats({ ...list, opener: [press] }).slice(0, 2)).toEqual([0, gauge]);
+    let fork: PolicyFork | undefined;
+    playRules(data, scenario, list, { seed: 3, player: steady, observer: { visit: (v) => void (v.frame >= 40 && (fork ??= v.take())) } });
+    const from = fork as PolicyFork;
+    const [inserted, next] = ats(list, { ...from, queue: [{ step: press, rule: null, since: from.frame }] }) as [number, number];
+    expect(next).toBeGreaterThan(inserted + gauge);
   });
 
   it("the look at the button costs its class: Si's battle skill comes that long after her button changes back", () => {
-    const list: RuleList["rules"] = [{ when: { sp: { atLeast: 0 } }, do: { operator: "Si", cast: "battle", shows: "Battle skill (Artful Intent)" } }];
-    const first = plays(list, steady).find((a) => a.operator === SI && a.skill.endsWith("normal_skill"));
-    expect(first?.at).toBeGreaterThanOrEqual(Math.round(30 * casual.delays.gauge.median));
-    expect(plays(list).find((a) => a.operator === SI && a.skill.endsWith("normal_skill"))?.at).toBeLessThan(30);
+    const list = listed([{ when: { sp: { atLeast: 0 } }, do: { operator: "Si", cast: "battle", shows: "Battle skill (Artful Intent)" } }]);
+    const first = (who?: PlayerProfile) => played(list, who, 3).find((a) => a.operator === SI && a.skill.endsWith("normal_skill"))?.at;
+    expect(first(steady)).toBeGreaterThanOrEqual(Math.round(30 * casual.delays.gauge.median));
+    expect(first()).toBeLessThan(30);
   });
 
   it("a rule's own press of a button named in another rule's sequence is one press: no second one without a look", () => {
@@ -224,7 +287,7 @@ describe("a fight played by a list worded otherwise", () => {
       if (rule === 1) waits.push(frame - last);
       last = frame;
     };
-    playRules(data, scenario, resolveRuleList(data, team, { opener: [], rules: pair }), { seed: 3, player: steady, observer: { press } });
+    playRules(data, scenario, listed(pair), { seed: 3, player: steady, observer: { press } });
     expect(waits.length).toBeGreaterThan(3);
     expect(Math.min(...waits)).toBeGreaterThan(30 * casual.delays.gauge.median);
   });

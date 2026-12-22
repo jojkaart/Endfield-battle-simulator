@@ -101,7 +101,6 @@ describe("delays by cue class", () => {
   });
 
   it("a timer starts at its earliest perceived end and is read both ways around its seconds", () => {
-    expect(playerReactions(casual).fewest(7)).toBeCloseTo(7 * (1 - TIMER_CLIP * casual.timerError), 9);
     expect(perceivedSeconds(casual, 7, 0.5)).toBeCloseTo(7, 9);
     expect(perceivedSeconds(casual, 7, 0.1)).toBeLessThan(7);
     expect(perceivedSeconds(casual, 7, 0.9)).toBeGreaterThan(7);
