@@ -98,6 +98,12 @@ fight"), against the list described in the next section, 96 seeds from
 | **the example** | **62,468 (+5.0% ± 0.2)** | 48,230 (−0.0% ± 0.5) |
 | [-casual](../../examples/variants/estella-si-akekuri-arcane-casual.rules.json) | 59,517 (+0.1% ± 0.2) | **48,866 (+1.3% ± 0.4)** |
 
+Since then (round 91's engine, round 93's player; 32 seeds from 1001):
+the example 58,075 precise and 43,209 casual, the -casual list 55,749 and
+43,744 (+1.2% ± 1.2 for the casual player: a tie). Both casual figures
+until then carried a gift: a press named in two rules (Akekuri's battle
+skill in both lists, her combo in the example) was noticed twice as well.
+
 What the example does differently: Akekuri's ultimate only on a Solidified enemy;
 Si's ultimate only while there is Heat on the enemy or Estella's ultimate
 is ready too; Estella's ultimate only while Si's combo is on cooldown;

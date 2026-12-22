@@ -1807,27 +1807,65 @@ what that leaves out).
   new ("SP at least 60" beside "at least 100") took part in the draw and
   so changed the delay.
 
-**What a wording is worth** (`node scripts/probes/player/wordings.ts`,
-every rule of the list reworded, 24 seeds from 13101, both starts, the
-casual player, change of sustained DPS against the list as written; the
-play itself is compared in tests/noticing.test.ts):
+**What a wording is worth**: nothing, for a player with a profile. All
+eleven of `node scripts/probes/player/wordings.ts` play the Akekuri list to
+the hit as it is written (casual, 8 seeds from 13101, both starts, 300 s:
++0.0% ± 0.0 each), and tests/noticing.test.ts holds that for `casual` and
+`logs` on a list of its own. Before, under the same player (24 seeds from
+13101, both starts, on the engine before round 91):
 
-@@WORDINGS@@
+| Wording | Mimino's list | Gilberta's | Perlica's |
+|---|---|---|---|
+| each rule twice | +22.2% ± 1.3 | +16.1% ± 1.4 | +19.1% ± 1.1 |
+| twice, the copy with a condition that always holds | +17.2% ± 1.3 | +13.6% ± 1.5 | +14.9% ± 1.1 |
+| twice, the copy from 101 SP | +12.5% ± 1.4 | +10.8% ± 1.8 | +7.9% ± 1.1 |
+| split by the enemy's infliction | −15.1% ± 1.6 | −7.9% ± 1.8 | −14.1% ± 1.1 |
+| split by a half full Stagger bar | −0.5% ± 1.9 | +0.0% ± 1.7 | −1.8% ± 1.4 |
+| "at least 0 SP" for "at least 100" | +5.3% ± 1.4 | +1.4% ± 1.1 | +1.7% ± 1.2 |
+
+Under `tight` (12 seeds from 13101, both starts, the engine since round
+91) a rule said twice is worth exactly 0, twice with the copy from 101 SP
++0.5% ± 0.8, split by the infliction +0.6% ± 1.5, by the Stagger bar +0.8%
+± 1.2. "At least 0 SP" for "at least 100" still changes the play (−11.4% ±
+1.3): the press then waits for no look at all ("The precise player's free
+presses" below).
+
+Lists compared under `casual` or `logs` before 2026-12-22 were played by the
+old player; they are redone with the next search (`shut`).
 
 **What moved** (every example and variant list, 32 seeds from 1001, both
-starts):
+starts, the rule's code at adf92fc3 against main before it, 0944b766; both
+with round 91's hit-stops and with `combo-window-cooldown` `trigger`, which
+is to become `shut`):
 
-@@LISTS@@
+| List | tight | casual |
+|---|---|---|
+| estella-si-akekuri-arcane | 57,428 → 58,075 (+1.1% ± 0.3) | 45,120 → 43,209 (−4.2% ± 1.2) |
+| ink-melt | 57,970 → 57,744 (−0.4% ± 0.7) | 51,624 → 49,325 (−4.5% ± 1.1) |
+| si-mimino-rossi-akekuri | 81,712, unmoved | 63,693 → 60,793 (−4.6% ± 1.4) |
+| typhoeus-arcane-liino-kay | 94,942 → 94,661 (−0.3% ± 0.5) | 56,057 → 60,687 (+8.3% ± 1.4) |
+| typhoeus-arcane-liino-perlica | 68,496 → 68,995 (+0.7% ± 0.7) | 51,670 → 53,075 (+2.7% ± 1.2) |
+| estella-si-akekuri-arcane-casual | 55,563 → 55,749 (+0.3% ± 0.4) | 45,374 → 43,744 (−3.6% ± 1.0) |
+| si-gilberta-rossi-akekuri-precise | 90,819, unmoved | 67,774 → 66,381 (−2.1% ± 1.6) |
+| si-gilberta-rossi-akekuri | 89,464, unmoved | 72,686 → 70,408 (−3.1% ± 1.2) |
+| si-mimino-rossi-arcane | 65,388, unmoved | 55,876 → 54,523 (−2.4% ± 1.3) |
+| si-mimino-rossi-endmin | 69,218, unmoved | 53,366 → 54,430 (+2.0% ± 1.4) |
+| si-mimino-rossi-perlica | 67,653, unmoved | 56,776 → 53,503 (−5.8% ± 1.5) |
+| typhoeus-arcane-int | 58,832 → 58,228 (−1.0% ± 0.7) | 52,233 → 49,015 (−6.2% ± 0.9) |
 
-The lists that lose say presses twice or left something unpriced: both
-Estella lists name Akekuri's battle skill twice (the promoted one her
-combo too), and their Arcane battle skill at four Heat stacks says nothing
-of the SP, so its delay ran out before the SP was there; Ink Melt and the
-Arcane INT variant name an ultimate and a combo twice. The two Typhoeus lists gain because "and she
-hovers" no longer slows her combo and the ultimates to the gauge's class.
-Which casual wordings the hole had shaped: Estella's two (the timers of
-the promoted list, rules 3 and 11, the double battle skill of both). The
-others were found by precise players or already said each press once.
+Under `tight` a list that names each press once plays the same fight to the
+hit. The five that name one twice move, only Estella's beyond the noise
+(+1.1%): there a rule that takes over from another rule for the same
+press costs no new delay (without that, +0.6% ± 0.3), and the two rules
+share their draws.
+
+The casual player loses 2 to 6% on most lists, because looking at a
+button now takes time. The two Typhoeus lists gain: "and she hovers",
+long true, no longer slows her combo and the ultimates to the gauge's
+class. The casual wordings the hole had shaped are Estella's two: the
+timers of the promoted list (rules 3 and 11) and Akekuri's battle skill
+said twice in both. The others were found by precise players or already
+said each press once.
 
 **The delays' numbers keep their meaning.** The calibration below measured
 each logged press from the last gate that opened before it, by that
@@ -1843,24 +1881,34 @@ Artful Intent isn't up) or whose `shows` comes true (Mimino's MOVE 1) is
 pressed on the frame it becomes possible: the button costs no look. Taking
 `tight` as a plain profile, 0.3 s ± 50% for every class and every button,
 needs no other mode of the driver (Noticing's `whole` goes), but the lists
-are tuned to the free presses (32 seeds from 1001, both starts, paired;
-`node scripts/probes/player/wordings.ts --player tight --wording none` at
-@@COMMIT@@, and there with policy.ts's `!player` for `whole` set to
-`false`):
+are tuned to the free presses. Measured with this round's first version of
+the rule on the engine before round 91 (32 seeds from 1001, both starts, at
+eb5e1300 with policy.ts's `!player` for `whole` set to `false`):
 
-@@PLAIN@@
+| List | plain profile against `tight` |
+|---|---|
+| si-mimino-rossi-arcane, si-mimino-rossi-perlica | −15.6% ± 1.2 each |
+| si-gilberta-rossi-akekuri-precise, si-gilberta-rossi-akekuri | −8.4% ± 0.7, −4.6% ± 0.9 |
+| si-mimino-rossi-akekuri | −7.8% ± 0.8 |
+| typhoeus-arcane-liino-perlica, typhoeus-arcane-liino-kay | −4.9% ± 0.8, −2.2% ± 0.9 |
+| ink-melt, estella-si-akekuri-arcane | −3.5% ± 0.6, −3.1% ± 0.4 |
+| estella-si-akekuri-arcane-casual, typhoeus-arcane-int, si-mimino-rossi-endmin | level |
+
+The numbers for the rule as it is now come with the next search of the
+lists.
 
 Why: on the Akekuri list it is all the look at the buttons: with buttons
 noticed at once as they come up, the plain profile gives +0.5% ± 0.5
-against `tight`. At a delay of 0 s the two give the same runs' DPS. The
+against `tight`. At a delay of 0 s the two give the same DPS. The
 other lists weren't split so; that they lose for the same reason is
 likely, not shown.
 
 What it means for comparing teams: the free presses are worth a different
 amount to each list, so a precise ranking is partly a ranking of how far
 each search exploited them. The casual and `logs` profiles don't have them.
-Next: the example lists searched again under the plain profile, then the
-port to lean, which plays today's `tight`.
+Next: the example lists searched again under the plain profile, together
+with `combo-window-cooldown` `shut` (round 94), then the port to lean,
+which plays today's `tight`.
 
 Reports flag the hard classes a list reads (corner, timer: `efsim player`,
 gear-loop's report), since dodging isn't modelled and the owner's cost of
