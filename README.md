@@ -213,5 +213,6 @@ node scripts/premerge.ts      # before merging a branch
   - [packages/cli](packages/cli): the `efsim` command.
 - **Design:** [docs/design.md](docs/design.md). Working rules, mostly for
   the AI agents that do much of the work: [CLAUDE.md](CLAUDE.md).
-- **Tech:** TypeScript. A Rust engine may follow once the results are
-  trusted, validated against the same fixtures.
+- **Tech:** TypeScript. A much faster simulation core in Rust is being
+  built and checked against it hit by hit
+  ([docs/design/lean-core.md](docs/design/lean-core.md)); nothing uses it yet.
