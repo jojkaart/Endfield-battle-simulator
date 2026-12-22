@@ -15,7 +15,7 @@ of these principles by itself. What runs in a fight is Rust: the rules, the gate
 a rule list. The kit compiler, searches, reports and commands stay TypeScript. One build, WebAssembly, loaded by Node; a
 native program only when a job shows it needs one. One library from outside, serde with serde_json, at the border only: it
 reads the compiled fight into the core's structs and refuses a mismatch by name, faster and in less code than a reader
-of our own (round 90's plan review: 1.5 ms a team). The rules use none.
+of our own (round 90's plan review: 1.5 ms a team). Another may join by design.md's principle 4.
 
 ## Principles
 
