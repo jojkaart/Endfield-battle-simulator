@@ -28,7 +28,7 @@ commit, and how many logs got better or worse.
 | Logs | Fights | Hits | Plain | Matched | Mismatch | Mean \|damage error\| | Within 5% | As other kit hit |
 |---|---|---|---|---|---|---|---|---|
 | Verified (fixtures/) | 6 | 804 | 79.4% | 99.3% | 0.0% | 1.4% | 6 | 1 |
-| Development (fixtures/pending, holdout.json `development`) | 68 | 37836 | 85.0% | 92.3% | 5.1% | 1.2% | 65 | 79 |
+| Development (fixtures/pending, holdout.json `development`) | 68 | 37836 | 85.0% | 92.3% | 5.1% | 1.3% | 65 | 79 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 30 | 17413 | 74.7% | 86.8% | 10.4% | 2.5% | 26 | 63 |
 | Earlier pending (imported before the hold-out split) | 23 | 11736 | 89.4% | 98.4% | 1.4% | 1.1% | 22 | 44 |
 | Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 1430 | 85.7% | 92.8% | 6.8% | 3.8% | 4 | 14 |
@@ -50,7 +50,7 @@ their own group (log reconstruction); the By group rows above are unchanged.
 | Verified: kit fights | 4 | 568 | 76.1% | 100.0% | 0.0% | 1.6% | 4 | 1 |
 | Verified: stage fights | 2 | 236 | 87.3% | 97.5% | 0.0% | 1.1% | 2 | 0 |
 | Development: kit fights | 36 | 19271 | 88.7% | 95.6% | 2.5% | 0.7% | 36 | 50 |
-| Development: stage fights | 32 | 18565 | 81.3% | 88.9% | 7.7% | 1.8% | 29 | 29 |
+| Development: stage fights | 32 | 18565 | 81.3% | 88.9% | 7.7% | 1.9% | 29 | 29 |
 | Hold-out (aggregates only): kit fights | 15 | 6805 | 89.0% | 95.4% | 1.7% | 1.6% | 14 | 16 |
 | Hold-out (aggregates only): stage fights | 15 | 10608 | 65.6% | 81.2% | 16.0% | 3.4% | 12 | 47 |
 | Earlier pending: kit fights | 12 | 7238 | 90.0% | 98.9% | 0.9% | 1.5% | 11 | 31 |
@@ -94,7 +94,7 @@ the same way in every fight skews a team comparison; per skill kind: scripts/pro
 | Operator | Fights | Hits | Plain | Mismatch | As other kit hit | Mean \|damage error\| | Median | Weighted by share | Without stage fights | Share | Largest | Own matched | Own one-sided | Bias mean | Bias median | Bias spread | Beyond ±2% |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | chr_0002_endminm (Endministrator) | 4 | 738 | 74.0% | 18.6% | 0 | 10.9% | 1.6% | 10.8% | 10.9% | 35.9% | 2523 10.1 | 7.9% | 3.5% | −1.1% | −0.1% | 2.0% | 1 of 4 |
-| chr_0003_endminf (Endministrator) | 7 | 706 | 67.1% | 24.9% | 0 | 1.6% | 1.3% | 1.9% | 1.6% | 44.1% | 2ffa 0.6 | 1.2% | 0.5% | −0.0% | +0.0% | 1.2% | 1 of 7 |
+| chr_0003_endminf (Endministrator) | 7 | 706 | 67.1% | 24.9% | 0 | 2.0% | 1.3% | 2.5% | 2.0% | 44.1% | 9238 0.7 | 1.2% | 0.8% | −0.0% | +0.0% | 1.2% | 1 of 7 |
 | chr_0004_pelica (Perlica) | 14 | 1385 | 89.8% | 4.0% | 0 | 2.0% | 0.9% | 2.1% | 2.2% | 7.6% | d774 0.8 | 2.0% | 0.0% | +0.0% | +0.3% | 2.0% | 3 of 14 |
 | chr_0005_chen (Chen Qianyu) | 8 | 1069 | 78.2% | 7.3% | 0 | 1.3% | 0.3% | 1.5% | 0.6% | 37.7% | f574 0.8 | 1.3% | 0.4% | −0.8% | −0.3% | 1.9% | 1 of 8 |
 | chr_0006_wolfgd (Wulfgard) | 10 | 1244 | 91.5% | 2.4% | 0 | 1.4% | 0.9% | 1.0% | 1.6% | 14.0% | 1a77 0.6 | 0.6% | 3.7% | +0.3% | +0.1% | 0.7% | 0 of 10 |
@@ -139,7 +139,7 @@ stages --census`), largest mean first.
 
 | Stage | Fights | Mean \|damage error\| | Signed mean | Worst fight | Unread params |
 |---|---|---|---|---|---|
-| indie_battletower022_ex | 2 | 12.1% | +12.1% | 2523 +18.0% | poise 5, cd 0.05 |
+| indie_battletower022_ex | 2 | 12.9% | +12.9% | 2523 +18.0% | poise 5, cd 0.05 |
 | indie_hard033_s | 3 | 5.3% | +3.3% | 7b54 +6.8% | - |
 | dung02_minibossrush01_02 | 2 | 3.1% | +0.2% | 2ca3 +3.3% | - |
 | indie_hard031_s | 1 | 2.6% | +2.6% | 9c6e +2.6% | - |

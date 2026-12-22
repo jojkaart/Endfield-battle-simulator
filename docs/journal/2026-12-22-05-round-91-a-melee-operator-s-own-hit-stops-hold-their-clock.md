@@ -73,17 +73,17 @@ and the others' curves. On the unaided runs' view, 1382 → 1989 of 3949
 logged pairs start −1 to +2 frames from their window.
 
 **The logs.** The check counts its hits from the logged presses, so it moves
-little and says little: 16 development logs and 5 hold-outs moved, verified
-unchanged. Worse:
+little and says little: 15 development logs (6 better, 4 worse) and 4
+hold-outs (1 better, 3 worse) moved, verified unchanged; development mismatch
+5.0 → 5.1%, every group's plain share as before. Worse:
 - 4aa7 (−1 plain): Lifeng's battle slam, replay-only there, lands 6 frames
   later, and his Susceptibility misses one hit.
 - 9090 (−1) and fc63 (−4, mismatch +3): Typhoeus's floating ultimate's ticks,
   already out, are no longer held by her 5th arrow's stop; fc63's hidden hold
   moves from 98.40 to 95.26 s.
 - d572 (−1): Rossi's finisher 2 frames later against a bleed tick.
-- 9238 (better, damage 7.9 → 6.1%): the first ultimate, whose hits the log
-  doesn't list, is cut before them, so the bar lacks their 15 energy at
-  50.57 s.
+- 9238 read 6.1% for a while instead of 7.9%: the kept stop below had cut an
+  ultimate's unlisted hits. Without that fault it is as before the round.
 - The unaided runs' mean error goes −25.2 → −26.1%: a logged press a few
   frames before its window now waits for it, as a ranged operator's always
   did, and the rest of the chain with it (basic attacks logged before the
