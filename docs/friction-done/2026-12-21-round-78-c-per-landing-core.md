@@ -167,3 +167,11 @@ Branch: worktree-agent-a590eb939fddb106b, base 17fc5628.
 - vitest 5's `test.execArgv` reached the forks with no other change.
   tests/young-generation.test.ts checks it from inside a fork
   (`process.execArgv`).
+
+## Outcome (round 84)
+
+- 1 (The scripts that start the CLI run it without the young generation, so profiles and benches measure the wrong process): done (e007bf9f): agent B: scripts/young-generation.ts youngGenerationEnv, taken by bench, profile, cli-ab, team-ab, tried, with-lock, at-commit, unaided-at and measure-gate; a script of its own, not in heap.ts as suggested, where it would have moved every log's replay key.
+- 2 (`profile.ts --alloc` on a rules command profiles only the main thread, and says nothing): done (24d8b341): agent B: `--alloc` runs a rules, diagnose, gear --rules or gear-loop command with `--workers 1`, and says when fewer threads gave a heap profile than a CPU one.
+- 3 (Nothing counts how often a hot function's arguments repeat, which every cache decision needs): carried (2026-12-22-backlog-after-round-84.md point 17)
+- 4 (An unlocked bench can't tell a 3% change from the noise): done (5c8878ff): agent B: with the round-78-a-replay-speed report's point 1: bench's pairs, interval and verdict (scripts/bench-noise.ts).
+- 5 (profile.ts ends without a done line, and `--read --lines` reprints the whole tables first): done (18524900): agent B: profile.ts ends `EFSIM-DONE profile pass|fail|killed`; `--read` prints only the tables asked for (`--tables`: every one).

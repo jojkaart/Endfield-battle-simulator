@@ -192,3 +192,10 @@ bb6eb024).
   paired on the same 32 seeds in one run.
 - `node scripts/runstate.ts wait`: a sub-agent can wait for a locked job
   without missing its end.
+
+## Outcome (round 84)
+
+- 1 (The brief stated a model error the engine didn't have, and nothing on the lead's side ran the test that already pinned it): carried (2026-12-22-backlog-after-round-84.md point 10)
+- 2 (No census of kit jumps whose condition the skill's own earlier hits can change): carried (2026-12-22-backlog-after-round-84.md point 11)
+- 3 (A trigger timed in kit frames meets the replay's pinned landings, and only tests/tail-cuts.test.ts said so): carried (2026-12-22-backlog-after-round-84.md point 12)
+- 4 (operatorId refuses "Endministrator" even where the team holds only one of the two): carried (2026-12-22-backlog-after-round-84.md point 13)

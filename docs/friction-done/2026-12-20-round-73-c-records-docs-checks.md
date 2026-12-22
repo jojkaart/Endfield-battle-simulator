@@ -49,3 +49,8 @@ base fbc28f03. A light round: little friction, two points.
 - scripts/edit.ts block files for every multi-site edit, and its `--dry-run` on the for-the-lead file.
 - `node scripts/test-inputs.ts --log-reach` said "none" before premerge, so snapshots:update was skipped with a
   reason, and premerge reused 276 of 377 test files' passes (163 s in all).
+
+## Outcome (round 84)
+
+- 1 (lint:changed's named-tests line reads as if it skipped tests it ran): done (030b20b9): agent A: the line says what becomes of each file ("running 2 as the changed sources' own tests (…), 1 more within the 30 s budget", an empty part left out).
+- 2 (The report's fix for scratch citations didn't fit, and the check's prose form can still misfire): done (2dd32622): agent A: the prose of a table row's first cell, a question, is no citation (docs/design/data.md's two rows were the only false notes); a scratch/ path there and every other prose form still count.

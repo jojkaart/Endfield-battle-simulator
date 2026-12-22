@@ -67,3 +67,9 @@ Branch: the worktree agent-a4ebe904357a8aa7c (base 63499072).
 - `zmdlogs unaided --kept-from <a> --against <b>` over `--all` (background mode): every fight's move in seconds.
 - `npm run lint:changed` ran the related tests (it caught tests/stage-factors.test.ts's exact breakPhases record).
 - `gamedata who` / `gamedata tree` made the data chain traceable, once I knew to follow it.
+
+## Outcome (round 84)
+
+- 1 (No view shows the simulation's Stagger bar against the log's): done (196de3d3): agent D: `zmdlogs unaided <fixture…> --stagger` (unaidedstate.ts unaidedStaggerRows): the bar at each press against the log's last listed one, and each side's spans of Staggered landings.
+- 2 (An enemy's attribute buffs the engine doesn't read are invisible): carried (2026-12-22-backlog-after-round-84.md point 8)
+- 3 (A change's unaided regressions take four steps to explain): done (ecb68f72): agent D: after `--against <ref>` or a variant, the landings only one run has, those past the other run's end marked (unaidedbyhit.ts runLandingMoves).

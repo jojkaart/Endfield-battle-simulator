@@ -114,3 +114,10 @@ agent-a65f1aa6b02937505, base 17c275af.
 
 - The rule pool's single `run` entry made a census of every batch a ten-line
   observer (rulespool.ts observeBatches), with no change to the callers.
+
+## Outcome (round 84)
+
+- 1 (Every example list is at its optimum, so guided-ab can't show a search change): done (9417984e): agent C: scripts/probes/planning/weak/, a weakened list per example team with the edit it should win back; guided-ab `--weak` says whether each side kept it.
+- 2 (guided-ab prints wall seconds only, and they are noise under the shared lock): done (9417984e): agent C: guided-ab gives each side's CPU and runs per search and in total.
+- 3 (Half of gear-loop's CPU sat in a file no agent of the round held): carried (2026-12-22-backlog-after-round-84.md point 20)
+- 4 (with-lock `--at HEAD` drops what the command writes under a relative path): done (291765a7): agent B: with the round-74-d-si-rossi report's point 3; what would overwrite another file goes under scratch/from-copy/.

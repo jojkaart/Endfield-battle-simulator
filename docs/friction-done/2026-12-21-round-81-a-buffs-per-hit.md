@@ -117,3 +117,10 @@ was built. Branch: the worktree agent-a0c34ee9028ad3261, base 17c275af.
 - `runstate.ts wait` made the locked jobs easy to wait on from a sub-agent.
 - premerge reused earlier passes (4 of 17 log files) and finished in 13
   minutes.
+
+## Outcome (round 84)
+
+- 1 (The profile answered the stop rule; the k× probe took 45 minutes to confirm it): carried (2026-12-22-backlog-after-round-84.md point 18)
+- 2 (The k× bound needs a hand-written loader hook each time): done (f553ae96): agent B: scripts/probes/speed/hook.ts, which spreads.ts, buff-scans.ts and kit-walk.ts read, and repeat-bound.ts `--fn <file>:<function>`, a bound with no probe to write.
+- 3 ("µs per landing" has no command behind it): done (66cc8b42): agent C: rule-runs prints the landings (new PolicyRun.landings) and playRules' own CPU for each, per list and in total.
+- 4 (The brief pointed at another round's notes by a worktree path that disappeared): carried (2026-12-22-backlog-after-round-84.md point 20)
