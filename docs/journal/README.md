@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-22: Round 95: combo cooldowns end when the game's do, but in Tower 25](2026-12-22-10-round-95-combo-cooldowns-end-when-the-game-s-do-but-in-tower.md)
 - [2026-12-22: Round 94: the logs drop a combo trigger that comes during the combo's cooldown](2026-12-22-08-round-94-the-logs-drop-a-combo-trigger-that-comes-during-the.md)
 - [2026-12-22: Round 92: the lean core made ready for three agents at once](2026-12-22-07-round-92-the-lean-core-made-ready-for-three-agents-at-once.md)
 - [2026-12-22: Round 88: Gilberta or Mimino beside Si, Rossi and Akekuri, and round 85's lists promoted](2026-12-22-06-round-88-gilberta-or-mimino-beside-si-rossi-and-akekuri-and.md)

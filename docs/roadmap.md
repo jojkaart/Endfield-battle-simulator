@@ -50,8 +50,9 @@ only where it hides such a mechanism.
   need it. Round 94: the logs decide for `shut` (such a trigger is lost; the 47 are cooldowns that end late in
   the engine); decided 2026-12-22: `shut` becomes the default for every operator, Typhoeus too (the owner's
   test 127), in one round after 93 and 95 that also gives `tight` its buttons' delay, so the lists are
-  searched again once (teams −7–15% as tuned now). Round 95, first: why those cooldowns end late, since
-  under `shut` a late end loses real triggers. With `shut`, in both engines: clock.ts `stoppedUntil` takes
+  searched again once (teams −7–15% as tuned now). Round 95: Tower 25's layers are ×0.96 each (fixed); the other
+  late ones are, by elimination, the log's placement (open), no error found on the 475 clean cooldowns.
+  With `shut`, in both engines: clock.ts `stoppedUntil` takes
   the later of two stops (a shorter one inside a longer one ends the gate early; the review of the lean
   core's port); and actions.ts "apply" lets the triggers that act before a status's damage run first for every
   status a trigger applies, not for a Combustion alone (a hit's own statuses do; Da Pan's forced Lift on the
