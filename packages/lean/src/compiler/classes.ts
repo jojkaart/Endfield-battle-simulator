@@ -98,8 +98,10 @@ export class Classes {
       this.starts.push(Object.fromEntries(zones.map((x) => [x.name, x.start])));
       return {
         operator: of.operator,
+        arts: of.element !== "physical",
         start: Object.fromEntries(zones.map((x) => [x.name, amountOf(x.start)])),
         effects: buffs.map((buff) => buff.modifiers.filter((x) => buff.reaches[of.operator] && concerns(x, of)).flatMap(effect)),
+        againstStaggered: amountOf({ sum: this.inPanel(of, "damageBonus", true) }),
       };
     });
   }
@@ -136,14 +138,14 @@ export class Classes {
     return def >= 0 ? 1 / (1 + data.constants.efficiencyOfDEF * def) : 2 - Math.pow(0.99, -def);
   }
 
-  /** The panel's attributes that count in the zone. */
-  private inPanel(of: DamageClass, zone: Zone): Part[] {
+  /** The panel's attributes that count in the zone, always or only against a Staggered enemy. */
+  private inPanel(of: DamageClass, zone: Zone, onlyStaggered = false): Part[] {
     const panel = this.team.panel(of.operator);
     const attributes = new Set([...Object.keys(panel.attrs).map(Number), Attr.CriticalRate, Attr.CriticalDamageIncrease]);
     return [...(attributes as Set<AttrType>)].flatMap((attribute) => {
       const total = attrTotal(this.team.ctx, panel, attribute);
       const modifier = attrModifier(attribute, total, "");
-      if (total === 0 || modifier?.zone !== zone) return [];
+      if (total === 0 || modifier?.zone !== zone || (modifier.staggeredOnly === true) !== onlyStaggered) return [];
       const { element, skillType } = modifier;
       const known = { ...ALL_HITS, zone, amount: total, elements: element ? [element] : undefined, skillType };
       return concerns(known, of) ? [part(attrName(attribute), total)] : [];

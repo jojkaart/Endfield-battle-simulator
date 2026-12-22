@@ -10,6 +10,7 @@ import { leavesOf, withLeaf, type Leaf } from "../helpers/lean.ts";
 import { madeUpFights } from "../helpers/lean-rules.ts";
 import { fixedRules } from "../helpers/rule-lists.ts";
 import "../lean-acting.test.ts";
+import "../lean-enemy.test.ts";
 import "../lean-player.test.ts";
 import "../lean-rules-giving.test.ts";
 import "../lean-rules.test.ts";
@@ -23,13 +24,8 @@ const UNSEEN: readonly (readonly [place: RegExp, why: string])[] = [
   [/^\.by\.rules\.presses$/, "only how much room the presses get"],
   [/^\.by\.rules\.rules\[\]\.atPress\.(?!.*comboNext)/, "these cues hold at the press whenever the rule's own does"],
   [/^\.model\.buffs\[\]\.endsAsOne$/, "no trigger hears such a buff end"],
-  [/^\.model\.enemy\.burstDelay\.(natural|pulse)$/, "no infliction of Electric or Nature yet"],
-  [/^\.model\.enemy\.reactionFrames\.(corrosion|electrification)/, "no infliction of Electric or Nature yet"],
   [/^\.model\.listeners\.attackedWithArts\.pulse/, "no enemy attacks with Electric"],
-  [/^\.model\.listeners\.inflicted\.(natural|pulse)/, "no infliction of Electric or Nature yet"],
-  [/^\.model\.listeners\.reaction\./, "no trigger hears a reaction by its infliction's element"],
-  [/^\.model\.operators\[\]\.statusHits\.burst\.(natural|pulse)/, "no infliction of Electric or Nature yet"],
-  [/^\.model\.operators\[\]\.statusHits\.reaction\.(corrosion|electrification)/, "no infliction of Electric or Nature yet"],
+  [/^\.model\.skills\[\]\.jumps\[\]\.condition\.vulnerable$/, "the enemy has more stacks than either number whenever the skill is pressed"],
   [/^\.model\.skills\[\]\.press\.available\.all/, "the button shows another skill then"],
   [/^\.model\.triggers\[\]\.actions\[\]\.what\.giveSp\.(basic|combo|none)/, "the SP comes with battle skills and ultimates"],
 ];

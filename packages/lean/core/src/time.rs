@@ -3,6 +3,8 @@
 /// A frame of the fight, or a number of frames: 30 a second.
 pub type Frame = i32;
 
+pub const SECOND: Frame = 30;
+
 /// Later than any frame a fight reaches, with room to add to it.
 pub const NEVER: Frame = i32::MAX / 2;
 

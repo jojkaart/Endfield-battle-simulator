@@ -105,6 +105,48 @@ impl<T> ByReaction<T> {
     }
 }
 
+/// The statuses a hit puts on a Vulnerable enemy.
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Physical {
+    Lift,
+    Knockdown,
+    Crush,
+    Breach,
+}
+
+impl Physical {
+    /// It uses up the stacks of Vulnerable for its level; the others add one.
+    pub fn uses_up_vulnerable(self) -> bool {
+        matches!(self, Physical::Crush | Physical::Breach)
+    }
+
+    /// Its own damage comes before that of the hit behind it.
+    pub fn lands_first(self) -> bool {
+        self != Physical::Breach
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ByPhysical<T> {
+    lift: T,
+    knockdown: T,
+    crush: T,
+    breach: T,
+}
+
+impl<T> ByPhysical<T> {
+    pub fn of(&self, status: Physical) -> &T {
+        match status {
+            Physical::Lift => &self.lift,
+            Physical::Knockdown => &self.knockdown,
+            Physical::Crush => &self.crush,
+            Physical::Breach => &self.breach,
+        }
+    }
+}
+
 /// One for each level of a status, or number of stacks: from 1 up to 4.
 #[derive(Deserialize)]
 pub struct ByLevel<T>([T; 4]);

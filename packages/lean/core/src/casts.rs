@@ -7,7 +7,7 @@ use crate::events::Happened;
 use crate::fight::Fight;
 use crate::giving::gain_energy;
 use crate::holds::slow_down;
-use crate::ids::{CastId, OperatorId, SkillId};
+use crate::ids::{CastId, HitId, OperatorId, SkillId};
 use crate::kinds::SkillKind;
 use crate::model::{Leaves, MOST_LINKS, Model};
 use crate::schedule::{AttackAfter, Coming, ComingHit, Due, OfCast, Read};
@@ -30,6 +30,9 @@ pub fn cast(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) -> C
 
     pay(model, fight, id, cast);
     schedule_hits(model, fight, id, cast, count);
+    for &(stack, used) in &skill.uses {
+        fight.stacks.add(model, stack, -used);
+    }
     fight.events.add(operator, count, Happened::Cast { skill: id, cast });
     use_up_buffs(model, fight, id, cast);
     use_up_links(model, fight, id, cast);
@@ -76,26 +79,28 @@ fn pay(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
     let natural = fight.sp.spend(&model.sp, fight.now, skill.sp_cost);
     for operator in (0..model.operators.len()).map(OperatorId).filter(|_| natural > 0.0) {
         let gain = natural * model.operators[operator.0].energy_per_sp;
-        let Some(comes) = &skill.energy_comes else {
+        if skill.energy_comes.is_empty() {
             gain_energy(model, fight, operator, gain, EnergyFrom::SpentSp);
-            continue;
-        };
-        let frame = fight.now + comes.at;
-        let leaves = (!comes.detached).then_some(frame);
-        let what = Coming::Energy { to: operator, amount: gain };
-        let cast = Some(OfCast { cast, leaves });
-        fight.schedule.add(model, Due { frame, clock: skill.operator, cast, what });
+        }
+        for comes in &skill.energy_comes {
+            let frame = fight.now + comes.at;
+            let leaves = (!comes.detached).then_some(frame);
+            let what = Coming::Energy { to: operator, amount: gain * comes.share };
+            let cast = Some(OfCast { cast, leaves });
+            fight.schedule.add(model, Due { frame, clock: skill.operator, cast, what });
+        }
     }
     fight.energy.spend(skill.operator, skill.energy_cost);
 }
 
 fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, count: i32) {
     let skill = &model.skills[id.0];
-    let landings =
-        || skill.hits.iter().flat_map(|&hit| model.hits[hit.0].frames.iter().map(move |&frame| (hit, frame)));
-    let first = landings().min_by_key(|&(_, frame)| frame).filter(|_| skill.sp.is_some());
-    let mut first_to_come = first;
-    for (hit, frame) in landings() {
+    let of_cast = |hit: &&HitId| met(fight, model.hits[hit.0].at_cast.as_ref(), Moment::with_count(count));
+    let landings_of = |&hit: &HitId| model.hits[hit.0].frames.iter().map(move |&frame| (hit, frame));
+    let landings: Vec<_> = skill.hits.iter().filter(of_cast).flat_map(landings_of).collect();
+    let first = landings.iter().min_by_key(|(_, frame)| frame).filter(|_| skill.sp.is_some());
+    let mut first_to_come = first.copied();
+    for &(hit, frame) in &landings {
         let brings_sp = first_to_come == Some((hit, frame));
         if brings_sp {
             first_to_come = None;

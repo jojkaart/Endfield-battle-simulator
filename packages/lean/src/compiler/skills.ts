@@ -56,7 +56,8 @@ export class Skills {
     const { operator, part } = owned;
     const { ctx, gaps } = this.team;
     const reader = this.reader(owned);
-    const { skillId, kind, teamEnergy, takesControl, jumps: _jumps, beside, comboWindow: _comboWindow, hits: ofKit, ...more } = part;
+    // Its energy block is a buff (team.ts).
+    const { skillId, kind, teamEnergy, energyBlockSeconds: _block, takesControl, jumps: _jumps, beside, comboWindow: _comboWindow, hits: ofKit, ...more } = part;
     // What only a press asks about (presses.ts), and dodges, which no simulation has.
     const { available: _available, followUpOnly: _followUpOnly, pressRing: _pressRing, chainStep: _chainStep, noDodge: _noDodge, ...rest } = more;
     gaps.rest(rest, "skill", reader.where);
@@ -82,9 +83,10 @@ export class Skills {
       duration: timing.durationFrames,
       exclusive: timing.exclusiveFrames,
       exclusiveMark: timing.interruptibleFrom?.[0] ?? null,
-      hits: ofKit.map((hit) => hits.add(hit, { reader, kind, ofSkill: true })),
+      hits: hits.ofSkill(ofKit, { reader, kind, ofSkill: true }),
+      uses: hits.usedByCast(ofKit, reader),
       sp: this.sp(owned, timing, hits),
-      energyComes: beside ? null : this.energyComes(teamEnergy, reader.where),
+      energyComes: beside ? [] : this.energyComes(teamEnergy ?? [], reader.where),
       jumps,
       ends: timing.ends,
       slowdowns: this.slowdowns(timing, jumps),
@@ -93,14 +95,12 @@ export class Skills {
     };
   }
 
-  /** When the team's ultimate energy for the SP comes; null: at the press. */
-  private energyComes(parts: KitSkill["teamEnergy"], where: string): object | null {
-    const [part, ...others] = parts ?? [];
-    if (part === undefined) return null;
-    const { frame, ratio, detached, ...rest } = part;
-    this.team.gaps.rest(rest, "teamEnergy", where);
-    this.team.gaps.lackIf(others.length > 0 || ratio !== 1, where, "ultimate energy for SP in several parts");
-    return { at: frame, detached: detached === true };
+  /** When the team's ultimate energy for the SP comes; none: at the press. */
+  private energyComes(parts: NonNullable<KitSkill["teamEnergy"]>, where: string): object[] {
+    return parts.map(({ frame, ratio, detached, ...rest }) => {
+      this.team.gaps.rest(rest, "teamEnergy", where);
+      return { at: frame, share: ratio, detached: detached === true };
+    });
   }
 
   private checkTiming(timing: SkillTiming, where: string): void {

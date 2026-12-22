@@ -25,6 +25,7 @@ pub fn zones(model: &Model, fight: &Fight, class: ClassId, asking: Asking) -> Zo
     let class = &model.classes[class.0];
     let mut zones = class.start;
     add_buffs(model, fight, class, asking, &mut zones);
+    fight.statuses.raise(model, class.arts, fight.now, &mut zones);
     zones
 }
 
@@ -108,15 +109,20 @@ pub fn land_fixed(fight: &mut Fight, source: Source, damage: f64) {
     fight.statistics.landed(landing);
 }
 
-/// More damage while the enemy is Staggered.
-pub fn staggered_factor(model: &Model, fight: &Fight) -> f64 {
-    if fight.stagger.staggered(fight.now) { model.enemy.staggered_damage } else { 1.0 }
+/// What the zones make of a hit of this class, and more against a Staggered enemy.
+pub fn factor(model: &Model, class: ClassId, mut zones: Zones, staggered: bool) -> f64 {
+    if !staggered {
+        return zones.factor();
+    }
+    zones.raise(Zone::DamageBonus, model.classes[class.0].against_staggered);
+    zones.factor() * model.enemy.staggered_damage
 }
 
 /// A status's own damage: raised by Arts Intensity, never by what a cast used up.
 pub fn land_status(model: &Model, fight: &mut Fight, status: StatusHit, zones: Zones, can_crit: bool) {
     let intensity = zones.of(Zone::ArtsIntensity);
-    let damage = zones.factor() * status.strength * intensity * staggered_factor(model, fight);
+    let staggered = fight.stagger.staggered(fight.now);
+    let damage = factor(model, status.class, zones, staggered) * status.strength * intensity;
     let crit_damage = if can_crit { zones.of(Zone::CritDamage) } else { 0.0 };
     let crit_rate = zones.of(Zone::CritRate);
     let source = Source::Status(status.class);

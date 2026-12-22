@@ -63,7 +63,7 @@ export class Buffs {
     const where = `${this.team.id(operator)} buff ${part.id}`;
     const readers = this.givers(owned, where);
     const { id, target, duration, maxStacks, instances, sharedTimer, link, recipients: _recipients, consumedBy, consumedScope, every, tickOnApply, ...more } = part;
-    const { runsThroughFreeze, endsWithCast, records, stackGroup, priority, categories: _, modifiers, ...rest } = more;
+    const { blocksEnergy, runsThroughFreeze, endsWithCast, records, stackGroup, priority, categories: _, modifiers, ...rest } = more;
     this.gaps.rest(rest, "buff", where);
     this.gaps.lackIf(maxStacks !== undefined && instances !== undefined, where, "layers and instances");
     this.gaps.lackIf(stackGroup !== undefined && consumedBy, where, "a stack group a cast uses up");
@@ -93,6 +93,7 @@ export class Buffs {
       runsThroughFreeze: runsThroughFreeze === true,
       endsWithCast: endsWithCast === true,
       link: link === true,
+      blocksEnergy: blocksEnergy === true,
       records: number(rate, "a recording rate") ?? null,
       value,
     };
@@ -147,6 +148,8 @@ export class Buffs {
         this.gaps.lackIf(value !== null, where, "two values read from the event");
         value = amount.read;
       }
+      // It would have to be read as it was before the hit gained any.
+      this.gaps.lackIf(JSON.stringify(when ?? null).includes('"stack"'), where, "a modifier while a stack is so many");
       read.push({
         zone,
         amount: typeof amount === "number" ? amount : 1,
@@ -197,6 +200,7 @@ function carriedLink(team: Team, owner: number): CompiledBuff {
     runsThroughFreeze: false,
     endsWithCast: false,
     link: false,
+    blocksEnergy: false,
     records: null,
     value: null,
   };

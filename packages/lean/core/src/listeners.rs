@@ -1,7 +1,7 @@
 //! Who hears each event: part of the compiled fight, worked out for every event a fight can have.
 
 use crate::ids::TriggerId;
-use crate::kinds::{ByElement, ByLevel, ByReaction, BySkillKind};
+use crate::kinds::{ByElement, ByLevel, ByPhysical, ByReaction, BySkillKind};
 use serde::Deserialize;
 
 /// The triggers that hear each event, in the order they act; an `operator` is who caused it.
@@ -26,18 +26,22 @@ pub struct Listeners {
     pub heal: BySkillKind<Vec<Vec<Vec<TriggerId>>>>,
     /// By the gain's source.
     pub sp: Vec<Vec<TriggerId>>,
+    /// By stack: those that wait for so many of it have the number in their condition.
+    pub stack_changed: Vec<Vec<TriggerId>>,
     // The statuses, each by operator last.
     /// By the stacks there are now.
     pub inflicted: ByElement<ByLevel<Vec<Vec<TriggerId>>>>,
     pub burst_applied: ByElement<Vec<Vec<TriggerId>>>,
     pub burst: ByElement<Vec<Vec<TriggerId>>>,
     pub consumed: ByElement<Vec<Vec<TriggerId>>>,
+    pub reaction_consumed: ByReaction<Vec<Vec<TriggerId>>>,
+    pub reaction_forced: ByReaction<Vec<Vec<TriggerId>>>,
     /// By the element that was there.
-    pub reaction: ByReaction<ByElement<Vec<Vec<TriggerId>>>>,
+    pub reaction_made: ByReaction<ByElement<Vec<Vec<TriggerId>>>>,
     /// By the stacks before, from none, and the stacks now.
     pub vulnerable: [ByLevel<Vec<Vec<TriggerId>>>; 5],
-    /// By whether it was forced.
-    pub lift: [Vec<Vec<TriggerId>>; 2],
+    pub physical: ByPhysical<Vec<Vec<TriggerId>>>,
+    pub shatter: Vec<Vec<TriggerId>>,
     /// By control.
     pub control: Vec<Vec<Vec<TriggerId>>>,
     pub stagger_node: Vec<Vec<TriggerId>>,

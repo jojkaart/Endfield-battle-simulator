@@ -1,6 +1,6 @@
 //! Conditions and values of a kit: what the fight changes of them (conditions.rs judges them).
 
-use crate::ids::{BuffId, OperatorId};
+use crate::ids::{BuffId, OperatorId, StackId};
 use crate::kinds::{Element, Reaction};
 use serde::Deserialize;
 
@@ -11,6 +11,8 @@ pub enum Condition {
     Any(Vec<Condition>),
     /// One of these is on: the kits' debuffs that are one buff in the game.
     AnyBuff(Vec<BuffId>),
+    /// The enemy has a Breach.
+    Breached,
     /// One of the operator's own buffs is on.
     Buff(BuffId),
     /// The hit used up at least so many infliction stacks.
@@ -29,7 +31,14 @@ pub enum Condition {
     },
     Never,
     Not(Box<Condition>),
-    Reaction(Reaction),
+    Reaction {
+        reaction: Reaction,
+        at_least: i32,
+    },
+    Stack {
+        stack: StackId,
+        at_least: f64,
+    },
     Staggered,
     Vulnerable(i32),
 }
@@ -45,5 +54,6 @@ pub enum Value {
     Product(Vec<Value>),
     /// The damage a buff recorded until it ended.
     Recorded,
+    Stack(StackId),
     Sum(Vec<Value>),
 }

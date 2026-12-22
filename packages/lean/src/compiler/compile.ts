@@ -3,30 +3,28 @@
 // worked out here; what the core can't play is refused by name.
 import {
   Attr,
-  COMBUSTION_TICK_FRAMES,
+
   ENERGY,
   FPS,
   INFLICTION_FRAMES,
   SP,
-  STATUS_FRAMES,
   VULNERABLE_FRAMES,
   attrTotal,
   breakHoldFrames,
   comboRank,
   createContext,
-  levelCoefficientAttr,
   linkValue,
   maxEnergy,
   maxPoise,
-  reactionBase,
   staggerFrames,
   teammatePauseFrames,
   teammateStartFrames,
   type GameData,
-  type ReactionKind,
+  type StackDef,
   type TimelineContext,
   type TimelineScenario,
 } from "@efsim/engine";
+import { Applications } from "./applies.ts";
 import { Buffs } from "./buffs.ts";
 import { checkFight } from "./checks.ts";
 import { Classes, type DamageClass } from "./classes.ts";
@@ -38,9 +36,10 @@ import { rhythms } from "./enemy.ts";
 import { compileListeners } from "./listeners.ts";
 import { buttonsOf } from "./presses.ts";
 import { Skills } from "./skills.ts";
-import { Team } from "./team.ts";
+import { statusEffects, statusHits } from "./statuses.ts";
+import { Team, type Owned } from "./team.ts";
 import { compileTriggers } from "./triggers.ts";
-import { LEVELS, byElement, byReaction } from "./words.ts";
+import { LEVELS, byElement } from "./words.ts";
 
 /** What the core's numbers stand for, for reports. */
 export interface Names {
@@ -50,6 +49,7 @@ export interface Names {
   readonly skills: readonly { readonly operator: number; readonly id: string; readonly label: string }[];
   readonly hits: readonly { readonly operator: string; readonly skillId: string; readonly hitId: string }[];
   readonly buffs: readonly { readonly owner: string; readonly id: string }[];
+  readonly stacks: readonly { readonly owner: string; readonly id: string }[];
   readonly triggers: readonly { readonly owner: string; readonly id: string }[];
   readonly spSources: readonly SpSource[];
   /** A status's damage goes by its class. */
@@ -81,12 +81,13 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
   const expressions = new Expressions(team);
   const classes = new Classes(team);
   const buffs = new Buffs(team, expressions, classes);
-  const hits = new Hits(team, expressions, classes, buffs);
+  const applications = new Applications(team, expressions);
+  const hits = new Hits(team, expressions, applications, classes, buffs);
   const skills = new Skills(team, expressions, hits);
   // They add their own hits, whose events the listeners are asked for.
-  const triggers = compileTriggers({ team, expressions, buffs, hits, skills });
-  const listeners = compileListeners(team, hits, buffs);
-  const operators = team.builds.map((_, operator) => compileOperator(team, classes, operator));
+  const triggers = compileTriggers({ team, expressions, applications, buffs, hits, skills });
+  const listeners = compileListeners(team, { applications, buffs, hits });
+  const operators = team.builds.map((_, operator) => compileOperator(team, { applications, classes }, operator));
   const enemy = enemyRules(team, skills);
   const model = {
     fightFrames: scenario.durationFrames,
@@ -94,6 +95,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
     operators,
     skills: skills.list,
     hits: hits.list,
+    stacks: team.stacks.map((stack) => compileStack(team, expressions, stack)),
     buffs: buffs.list.map((buff) => buff.core),
     triggers,
     classes: classes.compile(buffs.list),
@@ -107,6 +109,14 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
   gaps.refuse();
   const folded = { classes: classes.starts, hits: hits.folded };
   return { model, names: namesOf(team, { buffs, classes, hits, skills }), folded, ctx };
+}
+
+function compileStack(team: Team, expressions: Expressions, { operator, part }: Owned<StackDef>): object {
+  const { id: stack, max, initial, ...rest } = part;
+  const where = `${team.id(operator)} stack ${stack}`;
+  team.gaps.rest(rest, "stack", where);
+  const atStart = expressions.mustBeFixed(initial ?? 0, { operator, skillId: "", where, readsFight: false, event: [] }, "a stack at the start");
+  return { atStart: Math.min(atStart, max), max };
 }
 
 function links(kind: "battle" | "ultimate"): number[] {
@@ -123,6 +133,7 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
     skills: team.skills.map(({ operator, part }) => ({ operator, id: part.skillId, label: part.label ?? part.skillId })),
     hits: parts.hits.names,
     buffs: [...ids, ...carried],
+    stacks: team.stacks.map(({ operator, part }) => ({ owner: team.id(operator), id: part.id })),
     triggers: team.triggers.map(({ operator, part }) => ({ owner: team.id(operator), id: part.id })),
     spSources: parts.hits.spSources,
     classes: parts.classes.list,
@@ -130,7 +141,7 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
   };
 }
 
-function compileOperator(team: Team, classes: Classes, operator: number): object {
+function compileOperator(team: Team, { applications, classes }: { readonly applications: Applications; readonly classes: Classes }, operator: number): object {
   const { ctx } = team;
   const id = team.id(operator);
   const panel = team.panel(operator);
@@ -138,7 +149,7 @@ function compileOperator(team: Team, classes: Classes, operator: number): object
   const start = ctx.scenario.startEnergy?.[id] ?? 0;
   const ids = team.builds.map((build) => build.operator).sort();
   team.gaps.lackIf(attrTotal(ctx, panel, Attr.AtbCostAddition) !== 0, id, "an SP cost addition in the panel");
-  team.gaps.lackIf((panel.attrs[Attr.DamageToBrokenUnitIncrease]?.total ?? 0) !== 0, id, "DMG vs Staggered in the panel");
+
   return {
     energyAtStart: start === "full" ? full : Math.min(start, full),
     energyMax: full,
@@ -149,23 +160,8 @@ function compileOperator(team: Team, classes: Classes, operator: number): object
     chainPause: teammatePauseFrames(ctx),
     buttons: buttonsOf(team, operator),
     comboRank: comboRank(ctx, id),
-    statusHits: statusHits(team, classes, operator),
-  };
-}
-
-/** The damage of the statuses an operator causes, with the coefficient of their level. */
-function statusHits(team: Team, classes: Classes, operator: number): object {
-  const hit = (kind: ReactionKind, element: string, level: number) => {
-    const coefficient = team.panel(operator).attrs[levelCoefficientAttr(kind)]?.total;
-    team.gaps.lackIf(coefficient === undefined, team.id(operator), `no level coefficient of ${kind}`);
-    return { class: classes.ofStatus(operator, element, kind), strength: reactionBase(kind, level) * (coefficient ?? 0) };
-  };
-  return {
-    burst: byElement((element) => hit("burst", element, 1)),
-    reaction: byReaction((_reaction, element) => LEVELS.map((level) => hit("reaction", element, level))),
-    combustionTick: LEVELS.map((level) => hit("combustionTick", "fire", level)),
-    lift: hit("lift", "physical", 1),
-    shatter: LEVELS.map((level) => hit("shatter", "physical", level)),
+    statusHits: statusHits(team, classes, operator, (status) => applications.factor(operator, status)),
+    statusEffects: statusEffects(applications.tweaks(operator)),
   };
 }
 
@@ -181,8 +177,6 @@ function enemyRules(team: Team, skills: Skills): object {
     inflictionFrames: INFLICTION_FRAMES,
     vulnerableFrames: VULNERABLE_FRAMES,
     burstDelay: byElement((element) => ctx.burstDelayFrames[element]),
-    reactionFrames: byReaction((reaction) => STATUS_FRAMES[reaction]),
-    combustionEvery: COMBUSTION_TICK_FRAMES,
     rhythms: rhythms(team),
   };
 }

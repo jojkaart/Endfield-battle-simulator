@@ -13,7 +13,7 @@ pub use hits::*;
 pub use skills::*;
 
 use crate::ids::{BuffId, ClassId, CurveId, OperatorId, SkillId};
-use crate::kinds::{Attack, ByElement, ByLevel, ByReaction};
+use crate::kinds::{Attack, ByElement, ByLevel, ByPhysical, ByReaction};
 use crate::listeners::Listeners;
 use crate::time::Frame;
 use crate::zones::{Zone, Zones};
@@ -28,6 +28,7 @@ pub struct Model {
     pub operators: Vec<Operator>,
     pub skills: Vec<Skill>,
     pub hits: Vec<Hit>,
+    pub stacks: Vec<Stack>,
     pub buffs: Vec<Buff>,
     pub triggers: Vec<Trigger>,
     pub classes: Vec<DamageClass>,
@@ -60,6 +61,7 @@ pub struct Operator {
     /// Whose combo the shared key fires first, of two whose icons came up together.
     pub combo_rank: usize,
     pub status_hits: StatusHits,
+    pub status_effects: StatusEffects,
 }
 
 /// The skills an operator's buttons can cast: the first that can be is.
@@ -81,7 +83,7 @@ pub struct StatusHits {
     pub burst: ByElement<StatusHit>,
     pub reaction: ByReaction<ByLevel<StatusHit>>,
     pub combustion_tick: ByLevel<StatusHit>,
-    pub lift: StatusHit,
+    pub physical: ByPhysical<ByLevel<StatusHit>>,
     pub shatter: ByLevel<StatusHit>,
 }
 
@@ -90,6 +92,29 @@ pub struct StatusHits {
 pub struct StatusHit {
     pub class: ClassId,
     pub strength: f64,
+}
+
+/// What the statuses an operator causes do to the enemy, by level and without Arts Intensity.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct StatusEffects {
+    /// Frames a reaction lasts.
+    pub reaction_frames: ByReaction<ByLevel<Frame>>,
+    /// What Electrification adds to the Arts damage taken.
+    pub electrified: ByLevel<f64>,
+    pub corroded: ByLevel<Corroded>,
+    /// Frames a Breach lasts, and what it adds to the Physical damage taken.
+    pub breach_frames: ByLevel<Frame>,
+    pub breached: ByLevel<f64>,
+}
+
+/// The resistance Corrosion takes away.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Corroded {
+    pub at_first: f64,
+    pub each_second: f64,
+    pub most: f64,
 }
 
 /// A combo window, with the skills it is for.
@@ -105,10 +130,14 @@ pub struct Window {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct DamageClass {
     pub operator: OperatorId,
+    /// Of an Arts element, not Physical.
+    pub arts: bool,
     /// Its zones without buffs.
     pub start: Zones,
     /// By buff; none where the operator doesn't have it.
     pub effects: Vec<Vec<Effect>>,
+    /// What its operator adds to its damage bonus against a Staggered enemy.
+    pub against_staggered: f64,
 }
 
 /// What a buff does to one zone.
@@ -150,9 +179,6 @@ pub struct EnemyRules {
     pub vulnerable_frames: Frame,
     /// Frames before an Arts Burst lands.
     pub burst_delay: ByElement<Frame>,
-    /// Frames a reaction lasts.
-    pub reaction_frames: ByReaction<ByLevel<Frame>>,
-    pub combustion_every: Frame,
     /// When it attacks by itself, and when it charges.
     pub rhythms: Vec<Rhythm>,
 }

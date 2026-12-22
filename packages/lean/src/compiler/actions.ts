@@ -1,5 +1,6 @@
 // What the functions have in common that compile a trigger's actions, one for each kind (triggers.ts lists them).
 import type { TriggerAction } from "@efsim/engine";
+import type { Applications } from "./applies.ts";
 import type { Buffs } from "./buffs.ts";
 import type { Expressions } from "./expressions.ts";
 import type { Giver, Hits } from "./hits.ts";
@@ -10,6 +11,7 @@ import type { Team } from "./team.ts";
 export interface Parts {
   readonly team: Team;
   readonly expressions: Expressions;
+  readonly applications: Applications;
   readonly buffs: Buffs;
   readonly hits: Hits;
   readonly skills: Skills;

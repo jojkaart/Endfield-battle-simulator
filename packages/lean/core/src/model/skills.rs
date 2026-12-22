@@ -2,7 +2,7 @@
 
 use super::SpGain;
 use super::expressions::Condition;
-use crate::ids::{BuffId, CurveId, HitId, OperatorId, SkillId, WindowId};
+use crate::ids::{BuffId, CurveId, HitId, OperatorId, SkillId, StackId, WindowId};
 use crate::kinds::SkillKind;
 use crate::time::Frame;
 use serde::Deserialize;
@@ -36,10 +36,12 @@ pub struct Skill {
     pub exclusive: Frame,
     pub exclusive_mark: Option<Frame>,
     pub hits: Vec<HitId>,
+    /// What the cast takes of its operator's stacks, once its hits have been judged by them.
+    pub uses: Vec<(StackId, f64)>,
     /// What the first of its hits to land gives.
     pub sp: Option<SpGain>,
-    /// When the team gets ultimate energy for its SP; None: at the press.
-    pub energy_comes: Option<EnergyComes>,
+    /// When the team gets ultimate energy for its SP; none: at the press.
+    pub energy_comes: Vec<EnergyComes>,
     pub jumps: Vec<Jump>,
     pub ends: Vec<Frame>,
     /// The slow-downs of each path. A path is one number, so that a cast finds what it slows without working it out:
@@ -89,6 +91,8 @@ pub struct HeldOff {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct EnergyComes {
     pub at: Frame,
+    /// How much of it.
+    pub share: f64,
     /// It comes even when the cast is cut short before.
     pub detached: bool,
 }
