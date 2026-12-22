@@ -41,6 +41,16 @@ export function windowOpen(st: TimelineState, operator: string, key: string, fra
   return !w.whileBuff || st.buffs.some((b) => b.id === w.whileBuff && b.owner === operator && b.cast === undefined && b.appliedAt <= Math.min(frame, w.from) && b.expiresAt > frame);
 }
 
+/** The last frame a combo window is open at as the state stands: its end, or its buff's (whileBuff) where that comes first. */
+function windowLast(st: TimelineState, key: string): number {
+  const w = st.comboWindow[key];
+  if (!w) return -Infinity;
+  if (!w.whileBuff) return w.until;
+  const operator = key.split(">")[0];
+  const ends = st.buffs.filter((b) => b.id === w.whileBuff && b.owner === operator && b.cast === undefined && b.appliedAt <= w.from).map((b) => b.expiresAt - 1);
+  return Math.min(w.until, Math.max(-Infinity, ...ends));
+}
+
 /** What the combo key's queue reads of a context: the kits and their own windows (a log view builds one from the data). */
 export type QueueContext = Pick<TimelineContext, "kits" | "ownWindows">;
 
@@ -695,7 +705,10 @@ function gatesFrom(ctx: TimelineContext, state: TimelineState, action: RotationA
   if (ctx.comboRates && costs.kind === "combo") {
     let settled = false;
     for (let i = 0; i < 8 && !settled; i++) {
-      const r = Math.max(state.frame, action.at ?? 0, Math.ceil(advance(ctx, state, frame).readyAt[action.skill] ?? 0));
+      // (No end, Infinity, at a rate of 0: read at the fight's end. Advanced to Infinity, the state never came back: the
+      // teammates' own attacks go on, round 89.)
+      const by = Number.isFinite(frame) ? frame : Math.max(state.frame, ctx.scenario.durationFrames);
+      const r = Math.max(state.frame, action.at ?? 0, Math.ceil(advance(ctx, state, by).readyAt[action.skill] ?? 0));
       settled = r === frame;
       frame = r;
     }
@@ -780,7 +793,10 @@ function gatesFrom(ctx: TimelineContext, state: TimelineState, action: RotationA
         // The shared combo key fires the queue's first icon (engine assumption combo-queue): with windows ahead of
         // this one, the press waits until they're gone (run out: nothing is pressed between), judged again from there.
         const ahead = windowsAhead(ctx, then, action.operator, action.skill, frame);
-        if (ahead.length) frame = Math.max(...ahead.map((k) => (then.comboWindow[k] as { until: number }).until)) + 1;
+        // (A window of its own that lasts with a buff has no end but the buff's: Rossi's sequence 2, 6 s. Until round 89
+        // it held every later icon for good, and in a fight with a combo-rate buff the next round of gates never ended.)
+        if (ahead.length) frame = Math.max(frame, ...ahead.map((k) => windowLast(then, k))) + 1;
+        if (!Number.isFinite(frame)) return { error: `${action.skill} can't start before the fight ends` };
       }
     }
   }

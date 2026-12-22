@@ -43,6 +43,13 @@ describe("the shared combo key's order (combo-queue)", () => {
     expect(earliestStart(ctx, st, { operator: ARCANE, skill: combo(ARCANE) })).toEqual({ frame: 381 });
   });
 
+  it("`queue`: behind a window that lasts with a buff, the newer waits for the buff's end (round 89: it had waited for good)", () => {
+    const { ctx, st } = setUp();
+    const lasts = { ...st, comboWindow: { ...st.comboWindow, [SI]: { from: 200, until: Infinity, count: 1, whileBuff: "test_ready" } }, buffs: [...st.buffs, { id: "test_ready", owner: SI, target: "self" as const, appliedAt: 200, expiresAt: 350, modifiers: [] }] };
+    expect(windowsAhead(ctx, lasts, ARCANE, combo(ARCANE), 300)).toEqual([SI]);
+    expect(earliestStart(ctx, lasts, { operator: ARCANE, skill: combo(ARCANE) })).toEqual({ frame: 350 });
+  });
+
   it("`queue`: icons up from the same frame go by team order (Si, slot 2, before Arcane, slot 4)", () => {
     const { ctx, st } = setUp("queue", { siFrom: 240 });
     expect(windowsAhead(ctx, st, ARCANE, combo(ARCANE), 300)).toEqual([SI]);

@@ -2349,4 +2349,17 @@ describe("timeline: failures are loud (design principle 7)", () => {
     const s = { ...s0, readyAt: { ...s0.readyAt, [L + "combo_skill"]: 30 } };
     expect(earliestStart(ctx, s, { operator: op, skill: L + "combo_skill" })).toEqual({ error: expect.stringMatching(/cooldown's end keeps moving/) });
   });
+
+  it("a combo cooldown without an end under a rate buff is an error, not a state advanced to frame Infinity", () => {
+    // Round 89: the unaided run of 6a02 (Tower 25's combo rate) hung there, the teammates' own attacks going on for good.
+    const kit = data.kits.operators[op] as OperatorKit;
+    const rate: KitBuff = { id: "test_rate", label: "rate", target: "self", duration: 5, modifiers: [{ attr: 93, value: 0.1 }] };
+    const d: GameData = { ...data, kits: { ...data.kits, operators: { ...data.kits.operators, [op]: { ...kit, buffs: [...kit.buffs, rate] } } } };
+    const sc = scenario([]);
+    const ctx = createContext(d, { ...sc, options: { ...sc.options, teammateAttacks: true } });
+    const s0 = init(ctx);
+    expect(ctx.comboRates).toBe(true);
+    const s = { ...s0, readyAt: { ...s0.readyAt, [L + "combo_skill"]: Infinity } };
+    expect(earliestStart(ctx, s, { operator: op, skill: L + "combo_skill" })).toEqual({ error: expect.stringMatching(/doesn't end/) });
+  });
 });
