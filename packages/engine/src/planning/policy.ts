@@ -1148,12 +1148,16 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     return share > 0 && policyDelay(seed, hashText(`ring|${operator}|${skill}`), st.casts.reduce((n, c) => n + (c.skill === skill && c.operator === operator ? 1 : 0), 0)) < share;
   };
   const awaitsRing = (operator: string, skill: string) => pressRing(ctx, st, operator, skill, st.frame) === "coming" && !ringMissed(operator, skill);
-  /** Whether a rule's first press is a ring-timed one whose ring is on now: pressed at once, the player having watched it close, not noticed it. */
-  const ringNow = (s: PolicyStep): boolean => {
-    if (s.cast !== "combo" && s.cast !== "battle" && s.cast !== "ultimate") return false;
-    if (!ringButtons.has(`${s.operator}:${s.cast}`)) return false;
+  /**
+   * Where the ring of a rule's first press stands (pressRing), null without one or one the player misses: `on`, pressed
+   * at once (the player watched it close, no icon to notice); `coming`, waited for, and no later rule presses that
+   * operator's other skills meanwhile (they would cut the sequence).
+   */
+  const ringOf = (s: PolicyStep): "on" | "coming" | null => {
+    if ((s.cast !== "combo" && s.cast !== "battle" && s.cast !== "ultimate") || !ringButtons.has(`${s.operator}:${s.cast}`)) return null;
     const skill = buttonSkill(ctx, st, s.operator, s.cast, st.frame);
-    return skill !== null && pressRing(ctx, st, s.operator, skill, st.frame) === "on" && !ringMissed(s.operator, skill);
+    if (skill === null || ringMissed(s.operator, skill)) return null;
+    return pressRing(ctx, st, s.operator, skill, st.frame);
   };
   // The basic attack: each of its options judged at each frame visited, as any press is. Until round 55 each option's
   // earliest start after the last press was worked out first (earliestStart, which advances a copy of the state to it)
@@ -1271,11 +1275,15 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
       }
       if (openerEnd < 0 && queue.every((q) => q.rule !== null)) openerEnd = frame;
       if (action === null && queue.length === 0) {
+        // The operator whose press's ring a rule above waits for (ringOf).
+        let waiting: string | null = null;
         for (let i = 0; i < list.rules.length && action === null; i++) {
           if (onset[i] === null || !queueNext[i] || (heldUntil !== undefined && frame < (heldUntil[i] ?? 0))) continue;
           const rule = list.rules[i] as PolicyRule;
           const [first, ...rest] = stepsOf(rule);
-          if (frame < (readyAt[i] as number) && !ringNow(first as PolicyStep)) continue;
+          const ring = ringOf(first as PolicyStep);
+          if (ring === "coming") waiting = (first as PolicyStep).operator;
+          if (waiting === (first as PolicyStep).operator || (frame < (readyAt[i] as number) && ring !== "on")) continue;
           const next = startable(first as PolicyStep);
           action = next === "skip" ? null : next;
           if (action) {

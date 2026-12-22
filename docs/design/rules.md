@@ -1712,6 +1712,20 @@ gear-loop's report), since dodging isn't modelled and the owner's cost of
 looking at a corner bar (a missed dodge) isn't counted: prefer a list
 without them at the same damage.
 
+**A press timed by a ring** (round 89; KitSkill.pressRing, buttons.ts
+`pressRing`). The game closes a ring on Rossi's sequence 2 icon
+(ShowComboRingQte): 0.5 s after the icon lights, a press counts as
+perfect for 0.4 s, one more Vulnerable stack. A player watches it close
+and presses in it, so the driver holds the press while the ring is on
+its way (no later rule presses that operator's other skills meanwhile)
+and makes it the frame it is on, whatever the rule's delay. Until then
+the 0.3 s player always pressed 5 to 13 frames after the icon, before the
+ring. The logs' players: about 45 of 53 presses fall in the ring, 7 before
+it (scripts/probes/rossi/sequence2.ts). A profile's `ringMiss` is the
+share it doesn't wait for and presses by its reaction alone: `logs` 0.17,
+`casual` 0.35 (judgement), `tight` none. The search tries both frames
+(search.ts timingChoices).
+
 **Not modelled.** An enemy-status count read a step early (a miscount
 that presses before the stacks are there: only late presses and misses
 are); a visible buff's other signs (Si's pulled-out Inksoul shows her
