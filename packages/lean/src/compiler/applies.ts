@@ -69,7 +69,7 @@ export class Applications {
       case "consumeInfliction": {
         const { kind: _kind, elements, stacks, ...others } = named;
         rest(others);
-        return { consume: { elements: elements ?? ELEMENTS, stacks: stacks === undefined ? MAX_INFLICTION_STACKS : expressions.mustBeFixed(stacks, reader, "infliction stacks") } };
+        return { consume: { elements: elements ?? ELEMENTS, stacks: expressions.value(stacks ?? MAX_INFLICTION_STACKS, reader) } };
       }
       case "consumeStatus": {
         const { kind: _kind, statuses, ...others } = named;
@@ -98,7 +98,9 @@ export class Applications {
         const { kind: _kind, status, durationKey, seconds, freezes, ...others } = named;
         rest(others);
         const lasts = durationKey ? this.skillsOwn(durationKey, reader) : (seconds ?? 0);
-        return { control: { control: this.control(status), freezes: freezes ? Math.round(lasts * FPS) : null } };
+        const buff = team.buffOfControl(status);
+        team.gaps.lackIf(freezes && buff !== undefined, reader.where, "a condition on a control that stops the enemy");
+        return { control: { control: this.control(status), frames: Math.round(lasts * FPS), freezes: freezes === true, buff: buff ?? null } };
       }
     }
   }

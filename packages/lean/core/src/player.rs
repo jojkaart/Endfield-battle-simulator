@@ -83,8 +83,6 @@ pub fn play_rules(model: &Model, list: &RuleList, fight: &mut Fight, seed: u32) 
         advance(model, fight, frame);
         player.watch(model, list, fight);
         player.press(model, list, fight);
-        // What the presses land at once.
-        advance(model, fight, frame);
         player.count(fight);
     }
     player.run.damage = fight.statistics.damage();
@@ -140,8 +138,8 @@ impl Player {
         for _ in 0..MOST_PRESSES {
             let Some(skill) = self.next_press(model, list, fight) else { break };
             cast_skill(model, fight, skill, false);
-            self.run.presses.push((fight.now, skill));
-            // What it gives at once counts for the frame's next press.
+            self.run.presses.push((now, skill));
+            // What it lands at once: the frame's next press comes after it.
             advance(model, fight, now);
         }
     }

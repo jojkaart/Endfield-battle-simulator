@@ -48,3 +48,6 @@ pub struct CurveId(pub usize);
 /// A cast of the fight, numbered as they start.
 #[derive(Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct CastId(pub usize);
+
+/// The most a team has.
+pub const MOST_OPERATORS: usize = 4;

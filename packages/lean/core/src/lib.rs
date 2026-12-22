@@ -32,9 +32,9 @@ mod conditions;
 mod damage;
 mod holds;
 
-mod afflict;
 mod giving;
 
+mod afflict;
 mod casts;
 
 mod status_damage;

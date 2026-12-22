@@ -108,7 +108,7 @@ fn hold_world(model: &Model, fight: &mut Fight, hold: Hold) {
     fight.statuses.hold(model, hold, false);
     fight.stagger.hold(hold);
     fight.enemy_attacks.hold(hold);
-    fight.buffs.hold(model, hold, false);
+    fight.buffs.hold(model, hold, |_| true);
     fight.windows.hold(hold);
     fight.limits.hold(model, hold);
     fight.schedule.hold_world(model, hold);
@@ -134,19 +134,23 @@ pub fn hit_stop(fight: &mut Fight, operator: OperatorId, stop: &HitStop) {
 }
 
 /// A control that stops the enemy: its timers and the debuffs on it wait. The Arts reactions run on: the game keeps
-/// them as statuses of their own, whose time and ticks the logs show unheld.
-pub fn freeze(model: &Model, fight: &mut Fight, frames: Frame) {
+/// them as statuses of their own, whose time and ticks the logs show unheld. An enemy immune to controls goes on, but
+/// the debuffs of whoever gave the control wait all the same.
+pub fn freeze(model: &Model, fight: &mut Fight, frames: Frame, by: OperatorId) {
+    let immune = model.enemy.control_immune;
+    let counts = |operator: OperatorId| !immune || operator == by;
     let now = fight.now;
     let until = now + frames;
-    let frozen = fight.statuses.frozen_until();
-    let more = until - now.max(frozen);
+    let more = until - now.max(fight.statuses.frozen_until(counts));
     if more <= 0 {
         return;
     }
     let hold = Hold { start: now, frames: more };
-    fight.statuses.hold(model, hold, true);
-    fight.stagger.hold(hold);
-    fight.enemy_attacks.hold(hold);
-    fight.buffs.hold(model, hold, true);
-    fight.statuses.freeze_until(until);
+    if !immune {
+        fight.statuses.hold(model, hold, true);
+        fight.stagger.hold(hold);
+        fight.enemy_attacks.hold(hold);
+    }
+    fight.buffs.hold(model, hold, |buff| buff.on_enemy && !buff.runs_through_freeze && counts(buff.owner));
+    fight.statuses.freeze_until(by, until);
 }

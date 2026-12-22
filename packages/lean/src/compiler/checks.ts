@@ -56,7 +56,6 @@ export function checkFight(ctx: TimelineContext, gaps: Gaps): void {
     gaps.lackIf(reading !== READINGS[id], "the scenario", `engine reading ${id}=${reading}`);
   }
   gaps.lackIf(ctx.foodEnds, "the scenario", "food");
-  gaps.lackIf(ctx.scenario.target.controlImmune ?? ctx.enemy.controlImmune, ctx.enemy.id, "a control-immune enemy");
   for (const { operator } of ctx.scenario.team) {
     const kit = ctx.kits.get(operator);
     if (!kit) {

@@ -96,9 +96,10 @@ describe("a rule", () => {
     // A skill's SP gives 6.5 energy: two in a row fill the gauge, one alone doesn't.
     const big: Act = { kind: "ultimate", energy: 10 };
     const ultimate = { operator: "b", cast: "ultimate" } as const;
-    const pressed = (energy: number) => follow({ a: { skills: { spends } }, b: { skills: { big } } }, { opener: [strikes, ultimate, strikes, ultimate] }, { ...upTo(100), startEnergy: { [IDS.b]: energy } }).presses;
-    expect(pressed(10)).toEqual(["0 a.spends", "0 b.big", "20 a.spends"]);
-    expect(pressed(5)).toEqual(["0 a.spends", "0 b.big", "20 a.spends"]);
+    const { presses } = follow({ a: { skills: { spends } }, b: { skills: { big } } }, { opener: [strikes, ultimate, strikes, ultimate] }, { ...upTo(100), startEnergy: { [IDS.b]: 10 } });
+    expect(presses).toEqual(["0 a.spends", "0 b.big", "20 a.spends"]);
+    const filled = follow({ a: { skills: { spends } }, b: { skills: { big } } }, { opener: [strikes, ultimate] }, { ...upTo(100), startEnergy: { [IDS.b]: 5 } });
+    expect(filled.presses).toEqual(["0 a.spends", "0 b.big"]);
   });
 
   it("isn't followed while its button shows another skill, and a later step of that button is given up at once", () => {

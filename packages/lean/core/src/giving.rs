@@ -40,6 +40,12 @@ fn give_layer(model: &Model, fight: &mut Fight, id: BuffId, times: &Times, momen
     fight.buffs.add(model, new);
 }
 
+/// Puts a control on the enemy. Its time runs from the hit, also through a stop that a buff a kit gives would wait for.
+pub fn put_control(model: &Model, fight: &mut Fight, buff: BuffId, frames: Frame) {
+    let times = Times { ends: fight.now + frames, next_tick: NEVER, ends_with: None };
+    give_layer(model, fight, buff, &times, Moment::with_count(1));
+}
+
 struct Times {
     ends: Frame,
     next_tick: Frame,

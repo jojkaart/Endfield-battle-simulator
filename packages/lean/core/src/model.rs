@@ -181,6 +181,8 @@ pub struct EnemyRules {
     pub vulnerable_frames: Frame,
     /// Frames before an Arts Burst lands.
     pub burst_delay: ByElement<Frame>,
+    /// No control stops it.
+    pub control_immune: bool,
     /// When it attacks by itself, and when it charges.
     pub rhythms: Vec<Rhythm>,
 }
