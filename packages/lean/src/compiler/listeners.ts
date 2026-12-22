@@ -20,7 +20,8 @@ export function compileListeners(team: Team, hits: Hits, buffs: Buffs): object {
     asked.push(event);
     return team.triggers.flatMap(({ operator, part }, number) => {
       const owner = team.id(operator);
-      // Which kind of skill is behind an event the fight knows (triggers.rs hear_one).
+      // Which kind of skill is behind an event, and whether its operator is the controlled one, the fight knows
+      // (triggers.rs hear_one).
       const on = { ...part.on, fromKinds: undefined } as TriggerOn;
       return eventMatches(on, event, owner, {}) && causeMatches(part.by, event, owner, on) ? [number] : [];
     });
@@ -34,6 +35,7 @@ export function compileListeners(team: Team, hits: Hits, buffs: Buffs): object {
       hear({ type: "sp", frame: 0, operator: team.id(operator), amount: 1, kind, natural, ...(sourceType !== undefined ? { sourceType } : {}) }),
     ),
     ...castAndBuffs(team, buffs, hear),
+    fightStart: hear({ type: "fightStart", frame: 0, operator: team.id(team.controlled) }),
     ...statuses(hits.controls, ofStatus),
     staggerNode: byOperator((operator) => ({ type: "staggerNode", frame: 0, operator, node: 0 })),
     staggered: byOperator((operator) => ({ type: "staggered", frame: 0, operator })),
@@ -58,7 +60,7 @@ function checkTriggers(team: Team, asked: readonly BattleEvent[]): void {
 function castAndBuffs(team: Team, compiled: Buffs, hear: (event: BattleEvent) => number[]): object {
   const isFinisher = (skillId: string) => team.data.skills[skillId]?.timing?.specification === FINISHER;
   const cast = team.skills.map(({ operator, part: { skillId, kind, beside } }) =>
-    hear({ type: "cast", frame: 0, operator: team.id(operator), skillId, kind, finisher: isFinisher(skillId), controlled: false, ...(beside ? { beside: true } : {}) }),
+    hear({ type: "cast", frame: 0, operator: team.id(operator), skillId, kind, finisher: isFinisher(skillId), controlled: true, ...(beside ? { beside: true } : {}) }),
   );
   const buffs = team.buffs.map(({ operator, part }, number) => {
     const named = { frame: 0, operator: team.id(operator), buff: part.id, ...(part.gameBuff ? { gameBuff: part.gameBuff } : {}) };

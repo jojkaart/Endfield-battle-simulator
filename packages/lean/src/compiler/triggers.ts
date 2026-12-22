@@ -1,5 +1,5 @@
 // Triggers: when each acts and what it does.
-import { triggerSkillId, type KitTrigger, type TriggerAction } from "@efsim/engine";
+import { FPS, triggerSkillId, type KitTrigger, type TriggerAction } from "@efsim/engine";
 import type { Action, Compile, Parts } from "./actions.ts";
 import { hitStop, judgeJump, openCombo, triggerHits } from "./acting.ts";
 import { numbersOf } from "./expressions.ts";
@@ -40,6 +40,22 @@ function phaseOf({ on, beforeDamage }: KitTrigger): string | null {
   }
 }
 
+/** The events a hit's cast lands (model.rs `Per`): on another one the engine counts nothing per cast. */
+const LANDED_BY_CASTS: ReadonlySet<string> = new Set(["hit", "inflictionApplied", "physicalStatus"]);
+
+/** How long it doesn't act again: its cooldown, and once a cast or once a fight as a cooldown that never ends. */
+function limitsOf({ team, expressions }: Parts, { cooldown, cooldownClock, cooldownPer, maxPerCast, maxCount, on }: KitTrigger, reader: Giver): object[] {
+  const limits: object[] = [];
+  const { gaps } = team;
+  const frames = cooldown === undefined ? 0 : Math.round(expressions.mustBeFixed(cooldown, reader, "a trigger's cooldown") * FPS);
+  if (frames > 0) limits.push({ frames, onWorldClock: cooldownClock === "world", per: cooldownPer === undefined ? "trigger" : "operator" });
+  gaps.lackIf((maxPerCast ?? 1) !== 1 || (maxCount ?? 1) !== 1, reader.where, "a trigger that acts so many times");
+  gaps.lackIf(maxPerCast !== undefined && !LANDED_BY_CASTS.has(on.event), reader.where, `maxPerCast on ${on.event}`);
+  if (maxPerCast !== undefined) limits.push({ frames: null, onWorldClock: false, per: "cast" });
+  if (maxCount !== undefined) limits.push({ frames: null, onWorldClock: false, per: "trigger" });
+  return limits;
+}
+
 /** The team's triggers, in their order. */
 export function compileTriggers(parts: Parts): object[] {
   return parts.team.triggers.map((trigger) => compileTrigger(parts, trigger));
@@ -48,10 +64,28 @@ export function compileTriggers(parts: Parts): object[] {
 function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): object {
   const { team, expressions } = parts;
   const where = `${team.id(operator)} trigger ${part.id}`;
-  const { id, on, by, if: condition, beforeDamage: _beforeDamage, delay, detached, launch, awaited, skill: _skill, do: actions, ...rest } = part;
+  const {
+    id,
+    on,
+    by,
+    if: condition,
+    afterHits,
+    beforeDamage: _beforeDamage,
+    chance,
+    cooldown: _cooldown,
+    cooldownClock: _cooldownClock,
+    cooldownPer: _cooldownPer,
+    delay,
+    detached,
+    launch,
+    awaited,
+    maxCount: _maxCount,
+    maxPerCast: _maxPerCast,
+    skill: _skill,
+    do: actions,
+    ...rest
+  } = part;
   team.gaps.rest(rest, "trigger", where);
-  team.gaps.lackIf(by === "controlled", where, "a trigger by the controlled operator");
-  team.gaps.lackIf(delay !== undefined && on.event !== "cast", where, "a delay on an event that isn't a cast");
   const phase = phaseOf(part);
   team.gaps.lackIf(phase === null, where, `beforeDamage on ${on.event}`);
   const reader = { operator, skillId: triggerSkillId(team.id(operator), part), from: id, where, readsFight: true, event: numbersOf(on) };
@@ -60,8 +94,11 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
     owner: operator,
     phase,
     onlyFrom: ("fromKinds" in on && on.fromKinds) || null,
+    byControlled: by === "controlled",
     condition: expressions.condition(condition, reader),
-    delay: delay ? { frames: delay, ofCast, leaves: launch ?? null, awaited: awaited === true || launch !== undefined } : null,
+    chance: chance === undefined ? null : expressions.mustBeFixed(chance, reader, "a trigger's chance"),
+    limits: limitsOf(parts, part, reader),
+    delay: delay || afterHits ? { frames: delay ?? 0, afterHits: afterHits === true, ofCast, leaves: launch ?? null, awaited: awaited === true || launch !== undefined } : null,
     actions: actions.flatMap((action) => compileAction(parts, action, reader)),
   };
 }

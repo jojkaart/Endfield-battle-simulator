@@ -9,6 +9,8 @@ import { LeanCore, builtCore, compileFight, compileRules } from "@efsim/lean";
 import { readFight } from "../scripts/lean.ts";
 import { coreFiles, rustCode, supportedFights } from "./helpers/lean.ts";
 import { madeUpFights } from "./helpers/lean-rules.ts";
+import { testTimeout } from "./helpers/timeout.ts";
+import "./lean-acting.test.ts";
 import "./lean-player.test.ts";
 import "./lean-rules.test.ts";
 
@@ -87,7 +89,7 @@ describe("what the kits use of it", () => {
       }
     };
     [...supportedFights(fight), ...madeUpFights].forEach(({ model }) => note(model));
-  });
+  }, testTimeout(60_000));
 
   it("has a kit for each kind of condition, value, action and application", () => {
     const written = (name: string) => `${name.charAt(0).toLowerCase()}${name.slice(1)}`;

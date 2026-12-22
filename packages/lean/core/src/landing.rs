@@ -16,7 +16,7 @@ use std::ops::Range;
 
 pub fn land_hit(model: &Model, fight: &mut Fight, coming: ComingHit) {
     let hit = &model.hits[coming.hit.0];
-    let by = Origin { operator: hit.operator, kind: hit.kind };
+    let by = Origin { operator: hit.operator, kind: hit.kind, cast: coming.cast };
     let mut moment = Moment::with_count(coming.count);
 
     let start = fight.events.end();

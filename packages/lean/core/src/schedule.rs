@@ -19,6 +19,7 @@ pub enum Step {
     Energy,
     BuffTick,
     Hit,
+    ActionAfterHits,
     SkillPath,
     TeammateAttack,
 }
@@ -59,6 +60,7 @@ pub enum Coming {
         event: Event,
         by: Option<Origin>,
         awaited: bool,
+        after_hits: bool,
     },
     Energy {
         to: OperatorId,
@@ -108,7 +110,8 @@ impl Coming {
     fn step(&self) -> Step {
         match self {
             Coming::Burst { .. } => Step::Burst,
-            Coming::Actions { .. } => Step::Action,
+            Coming::Actions { after_hits: false, .. } => Step::Action,
+            Coming::Actions { after_hits: true, .. } => Step::ActionAfterHits,
             Coming::Energy { .. } => Step::Energy,
             Coming::Hit(_) => Step::Hit,
             Coming::Jump(_) | Coming::End => Step::SkillPath,
