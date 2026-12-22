@@ -45,6 +45,10 @@ const lowPoise = (poise: number): GameData => {
   return { ...data, enemies: { ...data.enemies, eny_0051_rodin: { ...e, staticAttrs: { ...e.staticAttrs, 20: poise } } } };
 };
 const COMBO_CD = 14 * 30;
+/** What sequence 1's hit-stop at frame 13 holds her while she's controlled (trigger seq1_hitstop, 0.24 s at ×0.05). */
+const STOP1 = 7;
+/** What the perfect hit's hit-stop at sequence 2's frame 27 holds her (trigger perfect_hitstop, 0.4 s). */
+const STOP2 = 10;
 // Gilberta's battle skill inflicts Nature at its explosion; Rossi's battle skill Lifts (her first Vulnerable stack) before
 // it lands: the infliction on a Vulnerable enemy opens her combo window.
 const opener: RotationAction[] = [g("normal_skill"), r("normal_skill", 60)];
@@ -217,17 +221,19 @@ describe("Rossi's talent 2 (Seething Blood)", () => {
 });
 
 describe("Rossi's combo: two sequences", () => {
-  it("opens on an Arts Infliction added to a Vulnerable enemy; sequence 1: hits at 13 and 24 (× 0.35, 10 energy), three afterhits at 33, 37, 41 (× 0.1)", () => {
+  it("opens on an Arts Infliction added to a Vulnerable enemy; sequence 1: hits at 13 and 24 (× 0.35, 10 energy), three afterhits at 33, 37, 41 (× 0.1), held 7 by its hit-stop while she's controlled", () => {
     const s = run(scenario(), [...opener, r("combo_2_skill")]);
     const cast = castAt(s, "combo_2_skill");
     expect(cast).toBeGreaterThan(castAt(s, "normal_skill"));
     expect(mine(s, "combo_2_skill").map((h) => [h.hitId, h.frame - cast, scale(h)])).toEqual([
       ["hit", 13, expect.closeTo(1.5 * 1.15 * 0.35, 6)],
-      ["hit_2", 24, expect.closeTo(1.5 * 1.15 * 0.35, 6)],
-      ["ticks", 33, expect.closeTo(1.5 * 1.15 * 0.1, 6)],
-      ["ticks", 37, expect.closeTo(1.5 * 1.15 * 0.1, 6)],
-      ["ticks", 41, expect.closeTo(1.5 * 1.15 * 0.1, 6)],
+      ["hit_2", 24 + STOP1, expect.closeTo(1.5 * 1.15 * 0.35, 6)],
+      ["ticks", 33 + STOP1, expect.closeTo(1.5 * 1.15 * 0.1, 6)],
+      ["ticks", 37 + STOP1, expect.closeTo(1.5 * 1.15 * 0.1, 6)],
+      ["ticks", 41 + STOP1, expect.closeTo(1.5 * 1.15 * 0.1, 6)],
     ]);
+    const off = run(scenario(), [...opener, { operator: G, skill: "swap" }, r("combo_2_skill")]);
+    expect(mine(off, "combo_2_skill").map((h) => h.frame - castAt(off, "combo_2_skill"))).toEqual([13, 24, 33, 37, 41]);
     // Without the opener's infliction the window never opens.
     expect(() => run(scenario(), [r("normal_skill"), r("combo_2_skill")])).toThrow(/combo trigger/);
   });
@@ -236,7 +242,7 @@ describe("Rossi's combo: two sequences", () => {
     const s = run(scenario(), [...opener, r("combo_2_skill"), r("combo_3_skill"), r("attack1")]);
     const c2 = castAt(s, "combo_2_skill");
     const c3 = castAt(s, "combo_3_skill");
-    expect(c3 - c2).toBe(37);
+    expect(c3 - c2).toBe(37 + STOP1);
     const hit = mine(s, "combo_3_skill");
     expect(hit.map((h) => [h.hitId, h.frame - c3])).toEqual([["late", 15]]);
     const consumed = s.reactions.filter((e) => e.kind === "consumed" && e.operator === R);
@@ -265,19 +271,20 @@ describe("Rossi's combo: two sequences", () => {
     expect(span({ "own-slowdown": "holds" })).toBe(15 * 30 + 13);
   });
 
-  it("perfect timing (sequence 2 inside the ring, 52 frames after sequence 1): the hit at 29 and one more Vulnerable stack", () => {
+  it("perfect timing (sequence 2 inside the ring, 52 frames after sequence 1 on her clock): the hit at 29, its hit-stop's 10 frames later, and one more Vulnerable stack", () => {
     const base = run(scenario(), [...opener, r("combo_2_skill")]);
     const c2 = castAt(base, "combo_2_skill");
     const until = c2 + 300;
-    const perfect = run(scenario(), [...opener, r("combo_2_skill"), r("combo_3_skill", c2 + 52)], until);
+    const ring = c2 + 52 + STOP1;
+    const perfect = run(scenario(), [...opener, r("combo_2_skill"), r("combo_3_skill", ring)], until);
     const c3 = castAt(perfect, "combo_3_skill");
-    expect(c3).toBe(c2 + 52);
-    expect(mine(perfect, "combo_3_skill").map((h) => [h.hitId, h.frame - c3])).toEqual([["perfect", 29]]);
+    expect(c3).toBe(ring);
+    expect(mine(perfect, "combo_3_skill").map((h) => [h.hitId, h.frame - c3])).toEqual([["perfect", 29 + STOP2]]);
     const late = run(scenario(), [...opener, r("combo_2_skill"), r("combo_3_skill")], until);
     expect(late.enemy.vulnerable?.stacks).toBe(2);
     expect(perfect.enemy.vulnerable?.stacks).toBe(3);
     // The ring is open time_succeed (0.4 s): frames 52–63 of sequence 1.
-    const path = (at: number) => mine(run(scenario(), [...opener, r("combo_2_skill"), r("combo_3_skill", c2 + at)], until), "combo_3_skill").map((h) => h.hitId);
+    const path = (at: number) => mine(run(scenario(), [...opener, r("combo_2_skill"), r("combo_3_skill", c2 + at + STOP1)], until), "combo_3_skill").map((h) => h.hitId);
     expect(path(63)).toEqual(["perfect"]);
     expect(path(64)).toEqual(["late"]);
     expect(path(51)).toEqual(["late"]);
@@ -289,7 +296,7 @@ describe("Rossi's combo: two sequences", () => {
     const one = run(scenario(), [...opener, r("combo_2_skill")]);
     expect(fired(one, "seq2_timeout")).toBe(1);
     expect(fired(both, "seq2_timeout")).toBe(0);
-    expect(one.readyAt[P + "combo_2_skill"]).toBe(castAt(one, "combo_2_skill") + 37 + 6 * 30 + COMBO_CD);
+    expect(one.readyAt[P + "combo_2_skill"]).toBe(castAt(one, "combo_2_skill") + 37 + STOP1 + 6 * 30 + COMBO_CD);
     // Sequence 1 isn't castable while the slot holds sequence 2; sequence 2 not without its window.
     expect(() => run(scenario(), [...opener, r("combo_2_skill"), r("combo_2_skill")], 40 * 30)).toThrow();
     expect(() => run(scenario(), [r("normal_skill"), r("combo_3_skill")])).toThrow(/combo trigger/);

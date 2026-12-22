@@ -52,9 +52,10 @@ describe("a later landing of a cast across time stops", () => {
     expect(placed?.cast.skillId).toBe(`${W}_combo_3_skill`);
     expect(placed?.hits.map((h) => h.id)).toEqual(["late"]);
     expect(Math.round(placed?.cast.start ?? 0)).toBe(50052);
-    // The record of the paths it had (LoggedCast.paths; round 17, the exposed-totals report point 3): slot 0 at frame 29,
-    // not allowed by sequence 1's window; the late hit at 227 on the jump 0 → 212, allowed.
-    expect(placed?.cast.paths?.map((x) => [x.hitId, x.frame, x.jump, Math.round(x.start), x.allowed])).toEqual([["perfect", 29, null, 49585, false], ["late", 227, { at: 0, to: 212 }, 50052, true]]);
+    // The record of the paths it had (LoggedCast.paths; round 17, the exposed-totals report point 3): slot 0 at frame 39
+    // (29 and its hit-stop's 10, KitHit.ownHeld), not allowed by sequence 1's window; the late hit at 227 on the jump
+    // 0 → 212, allowed.
+    expect(placed?.cast.paths?.map((x) => [x.hitId, x.frame, x.jump, Math.round(x.start), x.allowed])).toEqual([["perfect", 39, null, 49252, false], ["late", 227, { at: 0, to: 212 }, 50052, true]]);
     // The replay takes the jump by the kit's own condition: no perfect hit, no extra Vulnerable, no cast inside sequence 1.
     const { logBuffReplay } = await import("@efsim/cli");
     const r = logBuffReplay(data, fx).replay;
@@ -70,9 +71,9 @@ describe("a later landing of a cast across time stops", () => {
     const W = "chr_0028_wulfa";
     const p = placeHits(data, fx);
     const placed = (t: number) => p.hits.get(fx.hits.find((h) => h.operator === W && h.t === t && h.event === `${W}_combo_2_skill`) as LogHit);
-    // Sequence 1 at 55.48 s: its ring (frame 52) from 57.21 s; the perfect start 56.59 s is before it, the late 57.06 s isn't.
+    // Sequence 1 at 55.48 s: its ring (frame 52) from 57.21 s; the perfect start 56.26 s is before it, the late 57.06 s isn't.
     expect(placed(57555)?.hits.map((h) => h.id)).toEqual(["late"]);
-    expect(placed(57555)?.cast.paths?.map((x) => [x.hitId, Math.round(x.start), x.allowed])).toEqual([["perfect", 56588, false], ["late", 57055, true]]);
+    expect(placed(57555)?.cast.paths?.map((x) => [x.hitId, Math.round(x.start), x.allowed])).toEqual([["perfect", 56255, false], ["late", 57055, true]]);
     // Its 9.90 s sequence 2 starts after its ring: perfect, as logged (the 26.89 s field reads its extra Vulnerable).
     expect(placed(9904)?.hits.map((h) => h.id)).toEqual(["perfect"]);
   });

@@ -107,6 +107,22 @@
       "note": "The ring's active part: combo_2 frame 37 + time_warning 0.5 s (15 frames). A rotation reaches it by giving sequence 2 an `at` inside it; search tries only the earliest start (the late path; batch-4 S3, owner item 3)."
     },
     {
+      "id": "seq1_hitstop",
+      "on": { "event": "cast", "skills": ["chr_0028_wulfa_combo_2_skill"] },
+      "by": "self",
+      "delay": 13,
+      "do": [{ "kind": "timeDilation", "skill": "chr_0028_wulfa_combo_2_skill", "frame": 13, "if": { "controlled": true } }],
+      "note": "combo_2 frame 13: its hit's HitStopAction (affectType 2, 0.24 s at ×0.05: 7 frames held) behind CheckMainCharacterCondition, so only while she's controlled. The logs' first two hits come 203–244 ms apart in one group of casts and 416–460 ms in another (scripts/probes/rossi/sequence2.ts)."
+    },
+    {
+      "id": "perfect_hitstop",
+      "on": { "event": "cast", "skills": ["chr_0028_wulfa_combo_3_skill"] },
+      "by": "self",
+      "delay": 27,
+      "do": [{ "kind": "timeDilation", "skill": "chr_0028_wulfa_combo_3_skill", "frame": 27 }],
+      "note": "combo_3 frame 27, timing_success 1 (the perfect path; the late one skips it, 0 → 212, and its copy at 225 asks the same): HitStopAction affectType 2, 0.4 s on its own curve (0.5 → 0.03 → 1: 10 frames held), before the hit at 29, which so lands 39 real frames after the press. The logs: 37 of the 46 perfect hits come 57 to 69 frames after sequence 1's first afterhit (frame 33), the ring's 52 to 64 plus 39 less 33 (scripts/probes/rossi/sequence2.ts; round 89: read at 29, the log's presses fell after the ring, 62 to 74, and the unaided simulation landed 39 of 43 late)."
+    },
+    {
       "id": "seq2_cast",
       "on": { "event": "cast", "skills": ["chr_0028_wulfa_combo_3_skill"] },
       "by": "self",
