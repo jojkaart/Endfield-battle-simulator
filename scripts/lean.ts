@@ -9,6 +9,9 @@
 //            wear too, or another one controlled; one seed each
 //   census   the kit features the compiler lacks, over every operator's, weapon's and gear set's kit
 //   --with <feature>,…   census: the kits that would play had it these too, and which feature would then free which
+//   break <file.rs>:<a line's number or a text of it>… [--with <new text>]   is there a test that holds this rule? Each
+//            place broken by itself, on a copy of the working tree (the line or text left out, or the new one there),
+//            and the tests/lean-*.test.ts that notice, or that none does (exit 1)
 //   build    the core's WebAssembly; whatever loads the core builds it too when its files changed
 //   lint     rustfmt and clippy on the core (npm run lint runs it)
 //   speed    CPU of a rule run: ms a run and µs a landing for one team and for four builds of it in turn, and what a
@@ -27,10 +30,10 @@ import * as lean from "@efsim/lean";
 import { ComparedFight, Unsupported, builtCore, compileFight, lintCore, type Gap, type Statistics } from "@efsim/lean";
 import { atCommit, atDir } from "./at-commit.ts";
 import { pairWords, pairedRatio, verdictWords } from "./bench-noise.ts";
+import { breakRules } from "./lean-break.ts";
 import { printHelp } from "./usage.ts";
 
 export const TEAM = "examples/si-mimino-rossi-akekuri";
-
 
 export interface Fight {
   readonly data: GameData;
@@ -243,6 +246,8 @@ async function main(argv: readonly string[]): Promise<number> {
   } as const;
   const { values, positionals } = parseArgs({ args: [...argv], allowPositionals: true, options });
   switch (positionals[0]) {
+    case "break":
+      return breakRules(positionals.slice(1), values.with, say) ? 0 : 1;
     case "build":
       say(builtCore());
       return 0;
@@ -278,7 +283,7 @@ async function onTeam(what: string | undefined, values: Options): Promise<number
       else speed(fight);
       return 0;
     default:
-      process.stderr.write("node scripts/lean.ts match | builds | census | speed | build | lint (its header has the options)\n");
+      process.stderr.write("node scripts/lean.ts match | builds | census | speed | break | build | lint (its header has the options)\n");
       return 1;
   }
 }
