@@ -18,10 +18,13 @@ only where it hides such a mechanism.
 
 ## Next steps
 
-- **A melee operator's own hit-stops** (round 89, open-problems "Known model errors" 5): the engine lets a
-  controlled melee operator attack 10–20% faster than the logs do (Si's chain about 19 of 102 frames), a ranged
-  one not: about −1.8% on the Si team by a first try, a bias between teams; a round of its own (every log and
-  example list moves).
+- **Port round 91's hit-stops to the lean core** (docs/design/lean-core.md "Stage 2's map"): until then it refuses
+  every example team, and its tests play the kits without them.
+- **Teams compared before round 91** (a controlled melee operator's own hit-stops now hold their clock, 2026-12-22):
+  a melee-led team was 8 to 18% too high against a ranged one. Ink Melt's and Estella's lists searched again found
+  nothing better; the variants' and the Si team's were searched before it.
+- **`own-slowdown`** (open-problems "Rossi's combo Crit DMG window"): once her combo is placed 10 frames sooner, her
+  crit buff's logged ends fit `holds`, not the default; the listed buffs of the hold-outs say the default.
 - **Anticipation in the player model** (the owner, 2026-12-22; after round 93's delay per press): experienced
   players press at once because they expect the cue, not because they react faster. A cue the player's own press
   sets off, or a cooldown they know is ending, is expected; one a teammate's autos or the enemy sets off is a

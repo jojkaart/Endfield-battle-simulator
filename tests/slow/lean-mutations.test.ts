@@ -4,8 +4,8 @@
 // scans: packages/lean/
 import { expect, it } from "vitest";
 import { LeanCore, compileFight, compileRules } from "@efsim/lean";
-import { otherBuilds, readFight } from "../../scripts/lean.ts";
-import { leavesOf, withLeaf, type Leaf } from "../helpers/lean.ts";
+import { otherBuilds } from "../../scripts/lean.ts";
+import { fightWithoutHitStops, leavesOf, withLeaf, type Leaf } from "../helpers/lean.ts";
 
 /** The builds beside the team's own that show places no other shows. */
 const BUILDS = ["Rossi controlled", "Rossi in Frontiers", "Rossi in Bonekrusha", "Rossi in Eternal Xiranite"];
@@ -17,6 +17,7 @@ const UNSEEN: readonly (readonly [place: RegExp, why: string])[] = [
   [/^\.operators\[\]\.statusHits\.(burst|reaction\.(electrification|corrosion))/, "the team makes no such status (Rossi's and Akekuri's Heat meets Cryst alone)"],
   [/^\.enemy\.(burstDelay|reactionFrames\.(electrification|corrosion))/, "the same"],
   [/^\.listeners\.(inflicted|reaction)\./, "the same, or a trigger that hears it asks for more"],
+  [/^\.enemy\.inflictionFrames$/, "every infliction is used up in time (seen in the fights with hit-stops: the port of round 91's rules takes this line out)"],
   [/^\.sp\.max$/, "a player who spends SP never fills it"],
   [/^\.skills\[\]\.(goesOver\[\]\.until|heldOff\[\]\.from|press\.available)/, "the player presses in time, or the button shows another skill"],
   [/^\.skills\[\]\.jumps\[\]\.condition\.vulnerable$/, "the enemy has more stacks than either number whenever the skill is pressed"],
@@ -26,8 +27,8 @@ const UNSEEN: readonly (readonly [place: RegExp, why: string])[] = [
   [/^\.triggers\[\]\.actions\[\]\.what\.extendBuff/, "its trigger never acts in these fights"],
 ];
 
-it("changes the fight with every entry of its tables but the listed ones", () => {
-  const { data, scenario, list } = readFight();
+it("changes the fight with every entry of its tables but the listed ones (operators without their own hit-stops: waiting for the port of round 91's rules)", () => {
+  const { data, scenario, list } = fightWithoutHitStops();
   const builds = otherBuilds(data, scenario).filter(({ name }) => BUILDS.includes(name));
   expect(builds.map(({ name }) => name).sort()).toEqual([...BUILDS].sort());
   const seen = new Set<string>();

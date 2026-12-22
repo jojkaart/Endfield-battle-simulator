@@ -802,12 +802,12 @@ export interface KitHit {
    */
   readonly enemyHeld?: number;
   /**
-   * The frames a hit-stop of its own cast holds the operator before the hit lands (an unconditional timeDilation trigger
-   * on the skill's cast, its delay before the hit's frame): the log gives the hit that much after its kit frame. The
-   * kit loader derives it (kits.ts withOwnHitStops); the engine holds the hit by the trigger itself. Rossi's perfect
-   * combo hit: 10.
+   * Per landing (its frames, a count past them included), the frames the hit-stops of its own cast hold the operator
+   * before it lands (the unconditional timeDilation triggers on the skill's cast, their delay before the landing's
+   * frame): the log gives the landing that much after its kit frame. The kit loader derives it (kits.ts
+   * withOwnHitStops); the engine holds the hit by the triggers themselves. Rossi's perfect combo hit: 10.
    */
-  readonly ownHeld?: number;
+  readonly ownHeld?: readonly number[];
   /**
    * Fixed DMG: the hit deals exactly this value (no ATK, zones, crit, DEF,
    * RES or Staggered multiplier; SkillData damageType 8), and `scale` is
@@ -938,15 +938,16 @@ export function landingFrames(hit: Pick<KitHit, "id" | "frames" | "framesEvery">
 
 /**
  * How many frames after its kit frame a hit's damage is logged: a delayed hit's (KitHit.enemyDelay plus the hit-stop its
- * landing holds the enemy by, KitHit.enemyHeld) and one its own cast's hit-stop holds (KitHit.ownHeld), or undefined for
- * a hit that is neither. The one reading of the fact the
+ * landing holds the enemy by, KitHit.enemyHeld) and its landing `k`'s held by its own cast's hit-stops (KitHit.ownHeld),
+ * or undefined for a hit that is neither. The one reading of the fact the
  * log check's placement (logcasts.ts loggedFrames) and its views (views.ts's slot frame) share (round 33, the
  * round-34-hitstop report point 2: the hit-stop round moved 8 of the burst's frames into enemyHeld and the placement
  * and the views read the raw field apart).
  */
-export function loggedDelay(h: Pick<KitHit, "enemyDelay" | "enemyHeld" | "ownHeld">): number | undefined {
-  if (h.enemyDelay === undefined) return h.ownHeld;
-  return h.enemyDelay + (h.enemyHeld ?? 0) + (h.ownHeld ?? 0);
+export function loggedDelay(h: Pick<KitHit, "enemyDelay" | "enemyHeld" | "ownHeld">, k: number): number | undefined {
+  const own = h.ownHeld?.[k];
+  if (h.enemyDelay === undefined) return own;
+  return h.enemyDelay + (h.enemyHeld ?? 0) + (own ?? 0);
 }
 
 /** How an operator's kit changes the statuses it applies (Arcane's talent: Corrosion lasts longer and shreds more). */

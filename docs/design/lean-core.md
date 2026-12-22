@@ -380,7 +380,15 @@ another's. The number is of kits that need it.
 **First, a preparation by one agent** (from round 90's final review), so that the three can work side by side:
 
 - **Features all three need**: crit mode `expected` (three example teams play it: no roll, every landing the mean); events
-  by the skill behind them (19 kits). And what round 91 changed of a melee operator's hit-stops.
+  by the skill behind them (19 kits).
+- **Before anything else, an operator's own hit-stops** (round 91, [timeline.md](timeline.md) "A skill's HitStopActions"):
+  the compiler refuses them (triggers.ts `timeDilation`), so no example team plays until they are in. What the core's
+  `hit_stop` lacks: a stop as its scale in each frame, so that what falls inside it comes later by what it has held by
+  then (clock.ts dilateClocks, events.ts heldFrames); only what the running cast still has to do is held, not what is out
+  already; the operator starts no basic attack, battle skill or combo inside it (Acting.stoppedUntil); a press waits for
+  the stops still to come (timing.ts mayMove); a buff that ends with the cast ends as much later; none while the enemy is
+  away. The tests play the kits without them meanwhile (tests/helpers/lean.ts `fightWithoutHitStops`): the port deletes
+  that and the words "waiting for the port" in their names.
 - **Seams.** `act` in triggers.rs is split: each deed a call into its subsystem's file; the compiler's triggers.ts one
   function per action. `zones()` calls one function of statuses.rs, empty until set A fills it. The four steps of applying
   statuses in landing.rs become one thing a deed can call too. Lists that everyone adds to have one entry a line, sorted.

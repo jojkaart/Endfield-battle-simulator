@@ -5,8 +5,9 @@ import { describe, expect, it } from "vitest";
 import { advance, apply, computeStats, createContext, init, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
+import { withoutHitStops } from "./helpers/rotation.ts";
 
-const data = loadGameData();
+const data = withoutHitStops(loadGameData());
 const L = "chr_0015_lifeng";
 const P = L + "_";
 const example = readScenario(new URL("../examples/lifeng-solo.scenario.json", import.meta.url).pathname);

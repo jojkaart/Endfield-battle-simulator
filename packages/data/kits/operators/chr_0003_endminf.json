@@ -54,6 +54,14 @@
       "note": "COMBO TRIGGER: When another operator in the team deals DMG with combo skills."
     },
     {
+      "id": "combo_hitstop",
+      "on": { "event": "cast", "skills": ["chr_0003_endminf_combo_skill"] },
+      "by": "self",
+      "delay": 23,
+      "do": [{ "kind": "timeDilation", "skill": "chr_0003_endminf_combo_skill", "frame": 23 }],
+      "note": "combo_skill frame 23: the hit and its HitStopAction (0.2 s, char_normal_attack) sit behind CheckDistanceCondition (the target within 5 m), which the compiler can't say; the kit lands the hit, so its stop comes too."
+    },
+    {
       "id": "crystals_status",
       "on": { "event": "physicalStatus", "statuses": ["lift", "knockdown", "crush"] },
       "by": "anyone",

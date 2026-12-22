@@ -1037,6 +1037,8 @@ export interface Acting {
   readonly windows?: readonly number[];
   /** A teammate's own basic attack (teammates.ts): the operator's own casts cut it at once, as if it had no action. */
   readonly auto?: true;
+  /** The end of a hit-stop of its own (clock.ts dilateClocks): the operator casts nothing before it (timing.ts actionGate). */
+  readonly stoppedUntil?: number;
 }
 
 /** A basic-attack chain step and the frames in which an attack input resolves to it. */

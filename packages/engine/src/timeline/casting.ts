@@ -203,9 +203,9 @@ export function jumpToDive(ctx: TimelineContext, advanced: TimelineState, operat
   return { state, events: ended.events };
 }
 
-/** Whether a kit trigger's actions cast a skill (a follow-up: CastSkill on a skill's timeline). */
-function castsSkill(ctx: TimelineContext, owner: string, trigger: string): boolean {
-  return (ctx.kits.get(owner)?.triggers ?? []).some((t) => t.id === trigger && allActions(t.do).some((a) => a.kind === "cast"));
+/** Whether a kit trigger's actions cast a skill (a follow-up: CastSkill on a skill's timeline) or hold their owner's running cast (a hit-stop). */
+function actsOnOwnCast(ctx: TimelineContext, owner: string, trigger: string): boolean {
+  return (ctx.kits.get(owner)?.triggers ?? []).some((t) => t.id === trigger && allActions(t.do).some((a) => a.kind === "cast" || (a.kind === "timeDilation" && a.operator)));
 }
 
 /**
@@ -260,8 +260,9 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
   const skill = kitSkill(ctx, operator, skillId);
   // Starting a skill ends the operator's current one, unless it runs beside it (KitSkill.beside).
   const beside = besideAt(ctx, skill, operator, advanced, frame);
-  // "uncast": keep what's to come but the follow-up casts its delayed actions make (the timeline the new cast replaces).
-  const keep = keepPrevious === "uncast" ? (x: Scheduled) => !(x.kind === "action" && castsSkill(ctx, x.owner, x.trigger)) : keepPrevious;
+  // "uncast": keep what's to come but the follow-up casts its delayed actions make (the timeline the new cast replaces)
+  // and its hit-stops, which would hold the new cast (4bfc 141.77 s: Zhuang Fangyi's ultimate, 7 frames).
+  const keep = keepPrevious === "uncast" ? (x: Scheduled) => !(x.kind === "action" && actsOnOwnCast(ctx, x.owner, x.trigger)) : keepPrevious;
   const ended = beside ? { state: advanced, events: [] } : endCurrentSkill(advanced, operator, frame, keep);
   const s = rebaseCooldowns(ctx, advanced, ended.state, frame);
   const endsNowEvents = ended.events;

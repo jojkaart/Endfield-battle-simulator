@@ -99,12 +99,13 @@ describe("rotation search", () => {
     // 2026-11-18, buffs created inside a running stop are held (engine assumption buff-in-stop): her Twilight lasts 2 s
     // longer after her own ultimate's stop: 1,258,965.998 (+12.6%). 2026-12-05 (round 47), a combo trigger during the
     // cooldown opens the window (engine assumption combo-window-cooldown `trigger`): 1,278,921.123 (+1.6%), 531 → 523
-    // states; the default ranking's rotation is unchanged.
+    // states; the default ranking's rotation is unchanged. 2026-12-22 (round 91), her own hit-stops hold her: both
+    // rankings find 1,066,156.274 (−17% and −12%; without the stops both old totals, to the bit).
     const unvalued = searchRotation(data, open, { beamWidth: 8, valueWeight: 0 });
-    expect(unvalued.result.total).toBeCloseTo(1278921.123, 3);
-    expect(unvalued.expanded).toBe(523);
-    expect(found.result.total).toBeCloseTo(1218069.057, 3); // 2026-11-18 (buff-in-stop): 1,113,946.019 → 1,218,069.057
-    expect(found.expanded).toBe(523);
+    expect(unvalued.result.total).toBeCloseTo(1066156.274, 3);
+    expect(unvalued.expanded).toBe(516);
+    expect(found.result.total).toBeCloseTo(1066156.274, 3); // 2026-11-18 (buff-in-stop): 1,113,946.019 → 1,218,069.057
+    expect(found.expanded).toBe(510);
   });
 
   it("works for a team: casts of both operators interleave, all legal; no swaps unless asked for", () => {
@@ -292,9 +293,10 @@ const DUO_TOTAL_UNVALUED = 268625.1445;
 /**
  * 2026-11-14, ranked with the resources' worth (resourceValue, the default since): 269,663.155 → 269,201.817 (−0.2%);
  * unvalued as before. 2026-12-09 (round 69), a chain step's chain going on through its action (timing.ts chainAfter):
- * 268,163.806 (−0.4%), the beam keeping other states; unvalued 268,625.145.
+ * 268,163.806 (−0.4%), the beam keeping other states; unvalued 268,625.145. 2026-12-22 (round 91), her own hit-stops:
+ * 268,804.554, the beam keeping other states; the other two as before.
  */
-const DUO_TOTAL = 268163.8063;
+const DUO_TOTAL = 268804.5537;
 /**
  * The same search without swaps, the default since 2026-10-25 (the owner doesn't swap in battle): the controlled
  * operator does every basic attack, the teammate casts its skills. Lower than with swaps (the swaps let both chains

@@ -7,8 +7,9 @@ import { describe, expect, it } from "vitest";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { advance, apply, applyToEnemy, createContext, init, landingFrames, NO_STATUS, type Build, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState, type ValueExpr, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
+import { withoutHitStops } from "./helpers/rotation.ts";
 
-const data = loadGameData();
+const data = withoutHitStops(loadGameData());
 const build = JSON.parse(readFileSync(new URL("../examples/laevatain-forgeborn.json", import.meta.url), "utf8")) as Build;
 const L = "chr_0016_laevat_";
 const op = build.operator;

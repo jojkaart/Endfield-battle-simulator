@@ -3,13 +3,14 @@
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import { ComparedFight } from "@efsim/lean";
-import { TEAM, otherBuilds, readFight, supported } from "../../scripts/lean.ts";
+import { TEAM, otherBuilds, supported } from "../../scripts/lean.ts";
+import { fightWithoutHitStops } from "../helpers/lean.ts";
 
 const EVERY_10_SECONDS = Array.from({ length: 29 }, (_, i) => (i + 1) * 300);
 
-describe("the lean core against the engine", () => {
+describe("the lean core against the engine (operators without their own hit-stops: waiting for the port of round 91's rules)", () => {
   it.each([TEAM, `${TEAM}-zero`])("plays %s as the engine does with other seeds", (team) => {
-    const { data, scenario, list } = readFight(team);
+    const { data, scenario, list } = fightWithoutHitStops(team);
     const fight = new ComparedFight(data, scenario, list);
     const seeds = Array.from({ length: 8 }, (_, i) => 2001 + i);
     expect(seeds.flatMap((seed) => fight.compare(seed).problems)).toEqual([]);
@@ -17,7 +18,7 @@ describe("the lean core against the engine", () => {
   });
 
   it("plays the team's other builds as the engine does", () => {
-    const { data, scenario, list } = readFight();
+    const { data, scenario, list } = fightWithoutHitStops();
     const builds = otherBuilds(data, { ...scenario, durationFrames: 1800 }).filter((build) => supported(data, build.scenario));
     expect(builds.length).toBeGreaterThan(90);
     const differ = builds.flatMap((build) => new ComparedFight(data, build.scenario, list).compare(1001).problems.slice(0, 1).map((problem) => `${build.name}: ${problem}`));

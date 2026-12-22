@@ -6,8 +6,9 @@ import { describe, expect, it } from "vitest";
 import { advance, apply, Attr, computeStats, createContext, earliestStart, init, skillParam, skillValue, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
+import { withoutHitStops } from "./helpers/rotation.ts";
 
-const data = loadGameData();
+const data = withoutHitStops(loadGameData());
 const M = "chr_0031_mifu";
 const P = M + "_";
 const D = "chr_0018_dapan";

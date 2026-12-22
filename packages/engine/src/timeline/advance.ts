@@ -9,7 +9,7 @@ import { expireStatus, nextTick, tickStatus } from "../status.ts";
 import type { Cast, PendingEnemyAction, Scheduled, TimelineContext, TimelineState } from "./state.ts";
 import { DIVE, DODGE } from "./rules.ts";
 import { panelAt, timingOf } from "./context.ts";
-import { breakHold, holdWorld, pauseHold, shiftOperator, slowDown } from "./clock.ts";
+import { breakHold, holdWorld, notBurst, pauseHold, shiftOperator, slowDown } from "./clock.ts";
 import { gainEnergy, gainSp, interruptPoise, levelRevivalAnswer, rebaseCooldowns, refillPoise, reviveTeam, spAt } from "./resources.ts";
 import { breakPhaseStart, enrageCast } from "./stagerules.ts";
 import { actionFrame, counters } from "./timing.ts";
@@ -127,7 +127,7 @@ function enemyAct(ctx: TimelineContext, state: TimelineState, a: PendingEnemyAct
   let st: TimelineState = rebaseCooldowns(ctx, roll.state, { ...gained, acting: { ...ended.state.acting, [op]: { skill: DODGE, frame: a.frame, cast: ended.state.casts.length } }, casts: [...ended.state.casts, cast] }, a.frame);
   st = slowDown(ctx, st, op, { ...timingOf(ctx, DODGE), slowdowns: [{ from: 0, scales: pd.slowdown }] }, a.frame);
   // The dodger's own slow-down holds its actions, not its Arts Bursts on the enemy (on its clock only for others' stops).
-  st = shiftOperator(st, op, a.frame, Math.round(pd.dodgerSlowdown.reduce((t, x) => t + (1 - x), 0)), false);
+  st = shiftOperator(st, op, a.frame, Math.round(pd.dodgerSlowdown.reduce((t, x) => t + (1 - x), 0)), notBurst);
   const others = events.filter((e) => !(e.type === "attacked" && e.operator === op));
   return runTriggers(ctx, st, [...ended.events, { type: "perfectDodge", frame: a.frame, operator: op }, ...others], null);
 }

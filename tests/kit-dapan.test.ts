@@ -4,8 +4,9 @@
 import { describe, expect, it } from "vitest";
 import { advance, apply, createContext, earliestStart, init, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
+import { withoutHitStops } from "./helpers/rotation.ts";
 
-const data = loadGameData();
+const data = withoutHitStops(loadGameData());
 const D = "chr_0018_dapan";
 const P = D + "_";
 const CANAL = { id: "wpn_claym_0014", level: 90, skillLevels: [9, 9, 9] };

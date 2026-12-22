@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 import { activeAt, advance, apply, breakHold, buffEndedEvent, buffEndedEvents, buffModifiers, causeMatches, eventMatches, kitBuffModifiers, parseReactionEvent, evalContext, evaluate, test, withBuff, computeStats, createContext, earliestStart, EngineError, init, landedTotal, replayCast, simulate, simulateRuns, startsNow, totalAt, enemyActionsOf, enemyHpAt, nextRandom, skillValue, SP, type Build, type EquipmentKit, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type Modifier, type OperatorKit, type Predicate, type RotationAction, type TimelineScenario, type TimelineState, wornEquipment, landedHits, attackInputSkill, chainSteps, nextBasicAttack } from "@efsim/engine";
 import { cloneState } from "./helpers/state.ts";
 import { loadGameData } from "@efsim/data";
+import { withoutHitStops } from "./helpers/rotation.ts";
 
-const data = loadGameData();
+// At the SkillData frames: what the operators' own hit-stops hold is tests/hit-stops.test.ts's.
+const data = withoutHitStops(loadGameData());
 const build = JSON.parse(readFileSync(new URL("../examples/laevatain-forgeborn.json", import.meta.url), "utf8")) as Build;
 const L = "chr_0016_laevat_";
 const op = build.operator;

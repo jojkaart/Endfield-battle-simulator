@@ -1,6 +1,6 @@
 {
   "$schema": "../schemas/scenario.schema.json",
-  "description": "Ink Melt (2026-11-15): Laevatain P0 (Forgeborn Scathe 9/9/4; Hot Work Exo-Rig, Gauntlets, Pyrometer + LYNX Slab), Si P0 (Jade Vessel 9/9/4; Type 50 Yinglung Soft Armor, Gloves, Beacon + LYNX Slab), Wulfgard P0 (Rational Farewell 9/9/4; Hot Work Exoskeleton, Power Bank ×2 + Bonekrusha Wristband), Ardelia P0 (Dreams of the Starry Beach 9/9/4; Hot Work Exo-Rig, Hands PPE, Insulation Slab + LYNX Slab): gear from efsim gear (the logs' loadouts and EndfieldHub's, scored on this rotation: docs/teams/ink-melt.md; base versions, full artifice, skills 12, weapons level 90). EndfieldHub's top-rated team, simulated under the owner's team's assumptions vs Rhodagn Lv90, 60 s, no ultimate energy at the start. Rotation: efsim search with macros (beams 12/24/48: 1,820,477 / 4,320,354 / 4,601,305 with Hot Work Gloves on Wulfgard), replayed with the new gear: 4,642,409, which the macros search with it found again (1,870,788 / 4,362,875 / 4,642,409): the search is far from converged for this team, a lower bound. Re-searched 2026-11-16 after Haste stopped speeding casts (in-game test 19, the logs) and teammates' pause went to 6.5 s: macros, beam 24 only (--single), 2,838,088 (a narrow search: from zero the beam matters most, as the 2026-11-15 beams show). Beam 48 alone found 2,780,608. Repaired 2026-12-06 (round 55: combo-queue defaults to queue, the oldest combo icon first, in-game test 126): Si's combo before Ardelia's, at 43.03 s (Si's icon came up first), 2,856,415 → 2,766,448; round 57: efsim repair --reorder from the rotation before that repair puts Si's battle skill before both combos and both at 42.9 s (Si's first): 2,767,571 (the hand repair's 2,766,448, plain repair's 1,869,469; no combo priority does better).",
+  "description": "Ink Melt (2026-11-15): Laevatain P0 (Forgeborn Scathe 9/9/4; Hot Work Exo-Rig, Gauntlets, Pyrometer + LYNX Slab), Si P0 (Jade Vessel 9/9/4; Type 50 Yinglung Soft Armor, Gloves, Beacon + LYNX Slab), Wulfgard P0 (Rational Farewell 9/9/4; Hot Work Exoskeleton, Power Bank ×2 + Bonekrusha Wristband), Ardelia P0 (Dreams of the Starry Beach 9/9/4; Hot Work Exo-Rig, Hands PPE, Insulation Slab + LYNX Slab): gear from efsim gear (the logs' loadouts and EndfieldHub's, scored on this rotation: docs/teams/ink-melt.md; base versions, full artifice, skills 12, weapons level 90). EndfieldHub's top-rated team, simulated under the owner's team's assumptions vs Rhodagn Lv90, 60 s, no ultimate energy at the start. Rotation: efsim search with macros (beams 12/24/48: 1,820,477 / 4,320,354 / 4,601,305 with Hot Work Gloves on Wulfgard), replayed with the new gear: 4,642,409, which the macros search with it found again (1,870,788 / 4,362,875 / 4,642,409): the search is far from converged for this team, a lower bound. Re-searched 2026-11-16 after Haste stopped speeding casts (in-game test 19, the logs) and teammates' pause went to 6.5 s: macros, beam 24 only (--single), 2,838,088 (a narrow search: from zero the beam matters most, as the 2026-11-15 beams show). Beam 48 alone found 2,780,608. Repaired 2026-12-06 (round 55: combo-queue defaults to queue, the oldest combo icon first, in-game test 126): Si's combo before Ardelia's, at 43.03 s (Si's icon came up first), 2,856,415 → 2,766,448; round 57: efsim repair --reorder from the rotation before that repair puts Si's battle skill before both combos and both at 42.9 s (Si's first): 2,767,571 (the hand repair's 2,766,448, plain repair's 1,869,469; no combo priority does better). Since 2026-12-22 (round 91: an operator's own hit-stops hold their clock) the timeline no longer played (2,605,171 before); searched again, efsim search --single --no-macros (beam 10): 2,054,884, against 1,855,672 for the old one repaired. A lower bound.",
   "team": [
     {
       "operator": "chr_0016_laevat",
@@ -242,433 +242,342 @@
     },
     {
       "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack1",
+      "skill": "chr_0016_laevat_plunging_attack_end",
       "at": 0
     },
     {
       "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack2",
-      "at": 0.3333333333333333
+      "skill": "chr_0016_laevat_plunging_attack_end",
+      "at": 1.1666666666666667
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_plunging_attack_end",
+      "at": 2.3333333333333335
     },
     {
       "operator": "chr_0006_wolfgd",
       "skill": "chr_0006_wolfgd_combo_skill",
-      "at": 0.7666666666666667
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack3",
-      "at": 1.2666666666666666
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack4",
-      "at": 1.6666666666666667
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack5",
-      "at": 2.4
+      "at": 2.3333333333333335
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_plunging_attack_end",
-      "at": 3.8
-    },
-    {
-      "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_normal_skill_1",
-      "at": 3.8
-    },
-    {
-      "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_combo_skill",
-      "at": 3.8
+      "at": 3.9
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_plunging_attack_end",
-      "at": 5.5
+      "at": 5.066666666666666
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_plunging_attack_end",
-      "at": 6.666666666666667
+      "at": 6.233333333333333
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_plunging_attack_end",
+      "at": 7.4
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_plunging_attack_end",
+      "at": 8.566666666666666
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_plunging_attack_end",
+      "at": 9.733333333333333
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_plunging_attack_end",
+      "at": 10.9
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_plunging_attack_end",
+      "at": 12.066666666666666
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_plunging_attack_end",
+      "at": 13.233333333333333
+    },
+    {
+      "operator": "chr_0006_wolfgd",
+      "skill": "chr_0006_wolfgd_normal_skill",
+      "at": 13.233333333333333
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_attack1",
-      "at": 7.833333333333333
+      "at": 14.4
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_attack2",
-      "at": 8.166666666666666
+      "at": 14.766666666666667
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_attack3",
-      "at": 8.7
+      "at": 15.366666666666667
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_attack4",
-      "at": 9.1
+      "at": 15.8
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_attack5",
-      "at": 9.833333333333334
+      "at": 16.566666666666666
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_plunging_attack_end",
+      "at": 18.166666666666668
     },
     {
       "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_normal_skill_2",
-      "at": 9.833333333333334
+      "skill": "chr_0036_jsspsi_normal_skill_1",
+      "at": 18.166666666666668
+    },
+    {
+      "operator": "chr_0036_jsspsi",
+      "skill": "chr_0036_jsspsi_combo_skill",
+      "at": 18.166666666666668
     },
     {
       "operator": "chr_0025_ardelia",
       "skill": "chr_0025_ardelia_combo_skill",
-      "at": 10.7
+      "at": 18.166666666666668
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_attack1",
-      "at": 11.5
+      "at": 19.866666666666667
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_attack2",
-      "at": 11.833333333333334
+      "at": 20.233333333333334
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_attack3",
-      "at": 12.366666666666667
-    },
-    {
-      "operator": "chr_0025_ardelia",
-      "skill": "chr_0025_ardelia_normal_skill",
-      "at": 12.766666666666667
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack4",
-      "at": 12.766666666666667
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack5",
-      "at": 13.5
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack1",
-      "at": 14.633333333333333
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack2",
-      "at": 14.966666666666667
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack3",
-      "at": 15.5
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack4",
-      "at": 15.9
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack5",
-      "at": 16.633333333333333
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_plunging_attack_end",
-      "at": 18.033333333333335
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_plunging_attack_end",
-      "at": 19.2
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_plunging_attack_end",
-      "at": 20.366666666666667
-    },
-    {
-      "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_normal_skill",
-      "at": 20.766666666666666
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack1",
-      "at": 21.533333333333335
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack2",
-      "at": 21.866666666666667
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack3",
-      "at": 22.4
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack4",
-      "at": 22.8
-    },
-    {
-      "operator": "chr_0006_wolfgd",
-      "skill": "chr_0006_wolfgd_combo_skill",
-      "at": 22.8
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack5",
-      "at": 23.933333333333334
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_plunging_attack_end",
-      "at": 25.333333333333332
-    },
-    {
-      "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_combo_skill",
-      "at": 25.333333333333332
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_plunging_attack_end",
-      "at": 27.033333333333335
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_plunging_attack_end",
-      "at": 28.2
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack1",
-      "at": 29.366666666666667
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack2",
-      "at": 29.7
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack3",
-      "at": 30.233333333333334
-    },
-    {
-      "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_normal_skill_1",
-      "at": 30.233333333333334
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack4",
-      "at": 30.633333333333333
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack1",
-      "at": 32.166666666666664
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack1",
-      "at": 33.3
+      "at": 20.833333333333332
     },
     {
       "operator": "chr_0036_jsspsi",
       "skill": "chr_0036_jsspsi_normal_skill_2",
-      "at": 33.3
+      "at": 20.833333333333332
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_combo_skill",
+      "at": 21.2
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_attack4",
+      "at": 23.1
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_attack5",
+      "at": 23.866666666666667
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_normal_skill",
-      "at": 33.63333333333333
+      "at": 24.933333333333334
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_plunging_attack_end",
+      "at": 27.433333333333334
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_plunging_attack_end",
+      "at": 28.6
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_attack1",
+      "at": 29.766666666666666
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_attack2",
+      "at": 30.133333333333333
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_combo_skill",
+      "at": 30.666666666666668
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_attack3",
+      "at": 32.56666666666667
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_attack4",
+      "at": 33
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_attack5",
+      "at": 33.766666666666666
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_plunging_attack_end",
+      "at": 35.36666666666667
+    },
+    {
+      "operator": "chr_0025_ardelia",
+      "skill": "chr_0025_ardelia_combo_skill",
+      "at": 35.36666666666667
+    },
+    {
+      "operator": "chr_0036_jsspsi",
+      "skill": "chr_0036_jsspsi_normal_skill",
+      "at": 35.36666666666667
+    },
+    {
+      "operator": "chr_0006_wolfgd",
+      "skill": "chr_0006_wolfgd_combo_skill",
       "at": 35.86666666666667
     },
     {
       "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack3",
-      "at": 36.4
+      "skill": "chr_0016_laevat_plunging_attack_end",
+      "at": 37.4
     },
     {
       "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack4",
-      "at": 36.8
+      "skill": "chr_0016_laevat_plunging_attack_end",
+      "at": 38.56666666666667
     },
     {
       "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_combo_skill",
-      "at": 37
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack5",
-      "at": 38.9
+      "skill": "chr_0016_laevat_plunging_attack_end",
+      "at": 39.733333333333334
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_attack1",
-      "at": 40.03333333333333
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack2",
-      "at": 40.36666666666667
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack3",
       "at": 40.9
     },
     {
       "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack4",
-      "at": 41.3
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack5",
-      "at": 42.03333333333333
-    },
-    {
-      "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_normal_skill",
-      "at": 42.9
-    },
-    { "operator": "chr_0036_jsspsi", "skill": "chr_0036_jsspsi_combo_skill", "at": 42.9 },
-    {
-      "operator": "chr_0025_ardelia",
-      "skill": "chr_0025_ardelia_combo_skill",
-      "at": 42.9
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack1",
-      "at": 43.7
-    },
-    {
-      "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_attack2",
-      "at": 44.03333333333333
+      "at": 41.266666666666666
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_attack3",
-      "at": 44.56666666666667
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack4",
-      "at": 44.96666666666667
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack5",
-      "at": 45.7
-    },
-    {
-      "operator": "chr_0006_wolfgd",
-      "skill": "chr_0006_wolfgd_combo_skill",
-      "at": 45.7
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_power_attack",
-      "at": 46.96666666666667
+      "at": 41.86666666666667
     },
     {
       "operator": "chr_0036_jsspsi",
       "skill": "chr_0036_jsspsi_normal_skill_1",
-      "at": 47.63333333333333
-    },
-    {
-      "operator": "chr_0025_ardelia",
-      "skill": "chr_0025_ardelia_normal_skill",
-      "at": 47.63333333333333
-    },
-    {
-      "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_normal_skill_2",
-      "at": 48.36666666666667
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack1",
-      "at": 48.63333333333333
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack2",
-      "at": 48.96666666666667
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack3",
-      "at": 49.5
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack4",
-      "at": 49.9
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack5",
-      "at": 50.63333333333333
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack1",
-      "at": 51.766666666666666
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_normal_skill",
-      "at": 52
+      "at": 41.86666666666667
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_combo_skill",
-      "at": 53.8
-    },
-    {
-      "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_ultimate_skill",
-      "at": 53.8
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack2",
-      "at": 57.63333333333333
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_attack3",
-      "at": 58.166666666666664
+      "at": 42.233333333333334
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_attack4",
+      "at": 44.13333333333333
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_attack5",
+      "at": 44.9
+    },
+    {
+      "operator": "chr_0036_jsspsi",
+      "skill": "chr_0036_jsspsi_normal_skill_2",
+      "at": 44.9
+    },
+    {
+      "operator": "chr_0036_jsspsi",
+      "skill": "chr_0036_jsspsi_combo_skill",
+      "at": 45.766666666666666
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_normal_skill",
+      "at": 46.766666666666666
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_ultimate_skill",
+      "at": 48.56666666666667
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_ult_attack1",
+      "at": 51
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_ult_attack2",
+      "at": 51.63333333333333
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_ult_attack3",
+      "at": 52.666666666666664
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_ult_attack4",
+      "at": 53.266666666666666
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_combo_skill",
+      "at": 54.4
+    },
+    {
+      "operator": "chr_0025_ardelia",
+      "skill": "chr_0025_ardelia_combo_skill",
+      "at": 54.4
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_ult_attack1",
+      "at": 56.3
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_ult_attack2",
+      "at": 56.93333333333333
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_ult_attack3",
+      "at": 57.96666666666667
+    },
+    {
+      "operator": "chr_0025_ardelia",
+      "skill": "chr_0025_ardelia_normal_skill",
+      "at": 57.96666666666667
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_ult_attack4",
       "at": 58.56666666666667
     }
   ]

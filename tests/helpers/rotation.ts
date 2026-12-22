@@ -106,3 +106,12 @@ export function playRotation(data: GameData, scenario0: TimelineScenario, rotati
   }
   return advance(ctx, state, until);
 }
+
+/**
+ * The game data with no compiled hit-stop (kits.ts hitStopTriggers): a kit test that reads its hits, windows and energy
+ * at their SkillData frames plays without them (round 91); what they hold is tests/hit-stops.test.ts's.
+ */
+export function withoutHitStops(data: GameData): GameData {
+  const operators = Object.fromEntries(Object.entries(data.kits.operators).map(([id, k]) => [id, { ...k, triggers: k.triggers.filter((t) => !t.id.startsWith("hitstop:")) }]));
+  return { ...data, kits: { ...data.kits, operators } };
+}

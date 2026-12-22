@@ -1,6 +1,6 @@
 {
   "$schema": "../schemas/scenario.schema.json",
-  "description": "Mimino (P5, examples/mimino-p5.json: Star of Tomorrow, placeholder gear) with Chen Qianyu (examples/chen-p5.json) vs Rhodagn; Mimino starts with her ultimate charged. A Physical team: her kit amplifies and sets up Physical damage (the DEF-Zones' Physical Amp, the ultimate's Physical Susceptibility, Vulnerable stacks) and her combo needs a Lift, Knock Down, Solidification or Immobilization, which Chen's Lifts give. MOVE 1 throws the Portable Defender (it sticks at frame 30: the battle skill becomes MOVE 2); Chen's battle skill only adds Vulnerable (a fresh enemy), her combo's Lift is a real one and opens Mimino's combo, whose first projectile sets the Defender off: the Armed DEF-Zone's explosion 37 frames after the press and 10 s of Physical Amp. Her ultimate's forced Lift and Physical Susceptibility follow. A second MOVE 1 (its Defender sticks 1 s later), then MOVE 2 detonates that Defender: a Temp DEF-Zone.",
+  "description": "Mimino (P5, examples/mimino-p5.json: Star of Tomorrow, placeholder gear) with Chen Qianyu (examples/chen-p5.json) vs Rhodagn; Mimino starts with her ultimate charged. A Physical team: her kit amplifies and sets up Physical damage (the DEF-Zones' Physical Amp, the ultimate's Physical Susceptibility, Vulnerable stacks) and her combo needs a Lift, Knock Down, Solidification or Immobilization, which Chen's Lifts give. MOVE 1 throws the Portable Defender (it sticks at frame 30: the battle skill becomes MOVE 2); Chen's battle skill only adds Vulnerable (a fresh enemy), her combo's Lift is a real one and opens Mimino's combo, whose first projectile sets the Defender off: the Armed DEF-Zone's explosion 37 frames after the press and 10 s of Physical Amp. Her ultimate's forced Lift and Physical Susceptibility follow. A second MOVE 1 (its Defender sticks 1 s later), then MOVE 2 detonates that Defender: a Temp DEF-Zone. Repaired 2026-12-22 (round 91, an operator's own hit-stops hold their clock): Mimino's combo at 10.6 s waits to 11.07 s, the total unchanged.",
   "team": [
     "mimino-p5.json",
     "chen-p5.json"
@@ -28,7 +28,7 @@
     { "operator": "chr_0039_mimino", "skill": "chr_0039_mimino_normal_skill" },
     { "operator": "chr_0039_mimino", "skill": "chr_0039_mimino_attack1" },
     { "operator": "chr_0039_mimino", "skill": "chr_0039_mimino_attack2" },
-    { "operator": "chr_0039_mimino", "skill": "chr_0039_mimino_normal_skillcombo", "at": 10.6 },
+    { "operator": "chr_0039_mimino", "skill": "chr_0039_mimino_normal_skillcombo", "at": 11.0667 },
     { "operator": "chr_0039_mimino", "skill": "chr_0039_mimino_attack1" },
     { "operator": "chr_0039_mimino", "skill": "chr_0039_mimino_attack2" },
     { "operator": "chr_0039_mimino", "skill": "chr_0039_mimino_attack3" }

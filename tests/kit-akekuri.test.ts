@@ -4,9 +4,10 @@
 import { describe, expect, it } from "vitest";
 import { advance, apply, SP, Attr, computeStats, createContext, init, type Build, type GearPiece, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
+import { withoutHitStops } from "./helpers/rotation.ts";
 import { readScenario } from "@efsim/cli";
 
-const data = loadGameData();
+const data = withoutHitStops(loadGameData());
 const A = "chr_0019_karin";
 const LV = "chr_0016_laevat";
 const example = readScenario(new URL("../examples/akekuri-laevatain.scenario.json", import.meta.url).pathname);
