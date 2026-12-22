@@ -50,15 +50,13 @@ only where it hides such a mechanism.
   late ones are, by elimination, the log's placement (open), no error found on the 475 clean cooldowns.
   Round 97: `shut` is the default for every operator (the unchanged lists lose 7–15%); next, once, `tight` gets its
   buttons' delay and every list is searched again.
-  With `shut`, in both engines: clock.ts `stoppedUntil` takes
-  the later of two stops (a shorter one inside a longer one ends the gate early; the review of the lean
-  core's port); and actions.ts "apply" lets the triggers that act before a status's damage run first for every
-  status a trigger applies, not for a Combustion alone (a hit's own statuses do; Da Pan's forced Lift on the
-  logs decides). And in the rule driver (policy.ts `basicAttack`): the attack button is whoever is controlled,
-  and the player swaps back once what a teammate's ultimate gave its caster's own attacks is over (Laevatain,
-  Yvonne; when, from the logs): today no basic attack is pressed for the rest of the fight, so Laevatain's rows
-  in the slot sweeps are artefacts. The Ink Melt and Estella lists round 91's search found
-  (unconfirmed) are starts for it, beside the examples' own.
+  With it, in both engines: a hit-stop inside a longer one no longer ends the gate early; a status a trigger applies
+  lands as a hit's does; a slow-down later in a cast starts when it comes, and holds what is there then; Arcane's
+  combo gives time back only to what the slow-down it ends had held. And the rule driver's attack button is whoever is
+  controlled: a teammate Laevatain's or Yvonne's ultimate has the player make her attacks and swap back when they are
+  over (before, no basic attack for the rest of the fight: Laevatain's rows in the slot sweeps are artefacts until
+  they are run again). The Ink Melt and Estella lists round 91's search found
+  (unconfirmed) are starts for the new searches, beside the examples' own.
   After it, for the next engine round (rare, 3 frames; found by the lean core's random teams, not yet read on the
   logs): a Corrosion applied inside a stop grows too soon when another stop begins before that one is over (clock.ts
   `shiftedStatuses` holds only one with `appliedAt <= start`; the core holds both).
