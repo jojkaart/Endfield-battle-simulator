@@ -120,7 +120,10 @@ that a combo's slow-down doesn't hold an operator whose own combo's slow-down ru
 together each run on their caster's clock; a cast started inside a running slow-down isn't held by its rest either:
 slowDown shifts only what was scheduled; engine assumption `combo-overlap`); a reset (SkillTiming.resets: a dilation back to scale 1 in a
 priority tag, Arcane's combo at its frame 9) ends every running slow-down of its priority, its own too, and gives
-the clocks back what they would still have lost (engine assumption `combo-reset`, clock.ts `resetSlowdowns`). The engine shifts
+the clocks back what they would still have lost (engine assumption `combo-reset`, clock.ts `resetSlowdowns`): only to what
+the slow-down held, not to an operator it spared nor to a skill pressed inside it, Arcane's own combo first of all (round
+97: her touch comes no sooner after her cast event inside a teammate's combo, 37 of them, than elsewhere, 203;
+scripts/probes/timing/reset-touch.ts). The engine shifts
 what comes after the slow-down's start by the lost frames, which is exact
 for a stop and, for a partial slow-down, for everything after it ends;
 for an operator still in its own ultimate's stop (which another

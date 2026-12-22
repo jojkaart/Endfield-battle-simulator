@@ -17,7 +17,7 @@ const ULTIMATE = stop(5);
 const item = (clock: unknown, owner: string, kind = "action") => ({ kind, frame: 200, clock, owner, trigger: `t-${JSON.stringify(clock)}`, event: { type: "none" }, origin: null, ...(kind === "burst" ? { event: { kind: "burst" }, fromKind: "none" } : {}) });
 const state = (): TimelineState =>
   ({
-    frame: 100, link: [], slowdowns: [], enemyFrozenUntil: 0, enemyFrozenBy: {}, energyBlockedUntil: {}, comboWindow: {}, stagger: { until: null }, acting: {}, chainNext: {}, triggerState: {},
+    frame: 100, link: [], casts: [], slowdowns: [], enemyFrozenUntil: 0, enemyFrozenBy: {}, energyBlockedUntil: {}, comboWindow: {}, stagger: { until: null }, acting: {}, chainNext: {}, triggerState: {},
     readyAt: { "op-skill": 250 }, sp: 50, spPausedUntil: 0,
     scheduled: [item("world", "op"), item("enemy", "op"), item({ operator: "op" }, "op"), item({ operator: "mate" }, "mate"), item({ operator: "op" }, "op", "burst")],
     buffs: [{ id: "b", owner: "op", appliedAt: 90, expiresAt: 200 }],

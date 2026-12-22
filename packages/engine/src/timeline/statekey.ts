@@ -227,7 +227,7 @@ const STATE_KEY: KeyRules<TimelineState> = {
   // Read by every later damage against an enemy in a break phase (stagerules.ts breakPhaseModifiers): its starts and ends.
   breakPhase: true,
   // Read only from their start to their end (clock.ts slowDown, which drops the ended ones).
-  slowdowns: (d, env) => d.filter((x) => x.start + x.scales.length > env.frame),
+  slowdowns: (d, env) => d.filter((x) => x.start + x.scales.length > env.frame).map((x) => (x.casts === undefined ? x : { ...x, casts: env.rel(x.casts) })),
   // Read only before their frame (clock.ts slowDown, which drops the past ones).
   resets: (r, env) => r.filter((x) => x.frame > env.frame),
   // Who applied the infliction's stacks (Infliction.by) is a record nothing in the fight reads.

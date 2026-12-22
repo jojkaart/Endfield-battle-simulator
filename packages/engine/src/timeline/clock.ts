@@ -79,8 +79,9 @@ export function slowDown(ctx: TimelineContext, st: TimelineState, caster: string
     // The frames it takes from one, and the first it takes: an operator its own ultimate's stop still covers is held only
     // from that stop's end, so what's due right then comes on time (dbaee23b801d: Liino's Cosmovoice at her ultimate's
     // frame 77, the end of its stop, with Xaihi's ultimate stop from 7606 ms running on: at 8258 ms, as logged).
+    const sparedBy = (who: string | null) => who === caster || who === d.spares || (overlap && inOwnCombo(who, start));
     const lost = (who: string | null): { n: number; from: number } => {
-      if (who === caster || who === d.spares || (overlap && inOwnCombo(who, start))) return { n: 0, from: start };
+      if (sparedBy(who)) return { n: 0, from: start };
       let sum = 0;
       let from: number | null = null;
       const scales = who !== null && d.opScales ? d.opScales : d.scales;
@@ -95,9 +96,10 @@ export function slowDown(ctx: TimelineContext, st: TimelineState, caster: string
     // Per episode: a slow-down that starts inside another (pressed together) adds no extra hold of its own.
     const extra = comboExtraHold(hold, scaleAt(null, start) < 1);
     const by = new Map(ctx.scenario.team.map((b) => [b.operator, lost(b.operator)]));
+    const spared = ctx.scenario.team.map((b) => b.operator).filter((op) => op !== caster && sparedBy(op));
     // Engine assumption own-slowdown: a slow-down (not a time stop) doesn't hold the buffs on the operator it spares.
     const spare = !ultimate && spares ? caster : undefined;
-    s = { ...shiftWorld(s, start, world, spare), slowdowns: [...s.slowdowns, { start, scales: d.scales, exempt: caster, ...(ultimate ? { ultimate: true as const } : {}), ...(combo ? { combo: true as const } : {}), ...(d.priority !== undefined ? { priority: d.priority } : {}) }] };
+    s = { ...shiftWorld(s, start, world, spare), slowdowns: [...s.slowdowns, { start, scales: d.scales, exempt: caster, ...(ultimate ? { ultimate: true as const } : {}), ...(combo ? { combo: true as const } : {}), ...(d.priority !== undefined ? { priority: d.priority } : {}), casts: st.casts.length, ...(spared.length > 0 ? { spares: spared } : {}) }] };
     // The Arts Bursts on their way: held as their operators' clocks are, or by ultimates' stops only (engine
     // assumption burst-stops), their caster's own included under `all` and `ultimates`.
     const bursts = burstStops !== "ultimates" || ultimate;
@@ -289,28 +291,44 @@ export function cutAtResets<T extends { readonly start: number; readonly scales:
 /**
  * The running slow-downs of a reset's priority end at its frame (cutAtResets): what they would still have taken from
  * the world's clock and each operator's after it comes back (everything there happens that much sooner), as slowDown
- * counts it: the lowest scale of the slow-downs holding a clock, none in its own ultimate's stop.
+ * counts it: what each one added to those before it, none in its own ultimate's stop. Only what a slow-down held gets
+ * its time back: not an operator it spared, nor a skill pressed inside it. Until round 97 Arcane's own combo inside a
+ * teammate's came up to 26 frames early (her touch a frame after her reset); the logs have it no sooner after her cast
+ * event than her other combos' (37 inside a teammate's, 203 not: scripts/probes/timing/reset-touch.ts).
  */
 function resetSlowdowns(ctx: TimelineContext, st: TimelineState, reset: { readonly frame: number; readonly priority: number }): TimelineState {
   const cut = cutAtResets(st.slowdowns, [reset]);
   if (cut.every((x, i) => x.scales.length === (st.slowdowns[i] as (typeof st.slowdowns)[number]).scales.length)) return st;
   const R = reset.frame;
   const last = Math.max(...st.slowdowns.map((x) => x.start + x.scales.length));
-  const lostAfter = (list: typeof st.slowdowns, who: string | null): number => {
+  // `cast`: the cast that what is moved belongs to (its index in the cast list), -1 for none: every slow-down held it.
+  const lostAfter = (list: typeof st.slowdowns, who: string | null, cast: number): number => {
     let sum = 0;
     for (let f = R; f < last; f++) {
       if (who !== null && list.some((x) => x.ultimate && x.exempt === who && f >= x.start && f < x.start + x.scales.length)) continue;
       let m = 1;
-      for (const x of list) if (x.exempt !== who && f >= x.start && f < x.start + x.scales.length) m = Math.min(m, x.scales[f - x.start] as number);
-      sum += 1 - m;
+      for (const x of list) {
+        if (x.exempt === who || f < x.start || f >= x.start + x.scales.length) continue;
+        const v = Math.min(m, x.scales[f - x.start] as number);
+        if (cast < (x.casts ?? Infinity) && !(who !== null && x.spares?.includes(who))) sum += m - v;
+        m = v;
+      }
     }
     return sum;
   };
-  const back = (who: string | null) => Math.round(lostAfter(st.slowdowns, who) - lostAfter(cut, who));
+  const back = (who: string | null, cast = -1) => Math.round(lostAfter(st.slowdowns, who, cast) - lostAfter(cut, who, cast));
   let s: TimelineState = { ...shiftWorld(st, R, -back(null)), slowdowns: cut };
   // A reset cuts combo slow-downs, which hold no Arts Burst under burst-stops `ultimates`.
   const bursts = engineReading(ctx.scenario, "burst-stops") !== "ultimates" || cut.some((x, i) => x.ultimate && x.scales.length !== (st.slowdowns[i] as (typeof st.slowdowns)[number]).scales.length);
-  for (const b of ctx.scenario.team) s = shiftOperator(s, b.operator, R, -back(b.operator), bursts ? undefined : notBurst);
+  for (const { operator } of ctx.scenario.team) {
+    const current = st.acting[operator]?.cast ?? -1;
+    // A burst waited out the slow-downs it was made in (operatorClockDue); a teammate's next attack goes with its current one.
+    const castOf = (x: Scheduled) => (x.kind === "burst" ? -1 : x.kind === "auto" ? current : (x.cast?.index ?? -1));
+    s = shiftOperator(s, operator, R, -back(operator, current), (x) => castOf(x) === current && (bursts || notBurst(x)));
+    const others = new Set(st.scheduled.filter((x) => onOperator(x.clock, operator)).map(castOf));
+    others.delete(current);
+    for (const cast of others) s = { ...s, scheduled: shiftClock(s.scheduled, (c, x) => onOperator(c, operator) && castOf(x) === cast && (bursts || notBurst(x)), R, -back(operator, cast)) };
+  }
   return s;
 }
 
