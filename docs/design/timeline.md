@@ -418,9 +418,8 @@ When an operator may act again after casting a skill (engine
   follows it (in-game test 15).
 - Combos: a combo needs its window (TimelineState.comboWindow, opened by
   its operator's `openCombo` trigger for 6 s; a trigger inside the
-  combo's cooldown is engine assumption `combo-window-cooldown`, or the
-  action's own `onCooldown` where a kit reading names it: Typhoeus's
-  typhoeus-combo-kept, round 53). The game shows an icon per
+  combo's cooldown is lost, engine assumption
+  `combo-window-cooldown`). The game shows an icon per
   available combo and fires them through one shared key (the owner,
   2026-12-05), so the order between operators' open windows is engine
   assumption `combo-queue` (timing.ts iconQueue, windowsAhead): an icon's

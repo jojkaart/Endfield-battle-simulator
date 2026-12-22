@@ -681,8 +681,9 @@ export function gatesView(data: GameData, logs: readonly GateRows[], opts: { rea
 
 /**
  * A window stretch whose openings up to its press (all of them, unpressed) came while its combo was on cooldown
- * (GateWindow.ready): under combo-window-cooldown `trigger` (the default) the window opens from the trigger, under
- * `shut` none of them opens it, so a press in it is one `shut` would find shut (`zmdlogs gates --windows-in-cooldown`).
+ * (GateWindow.ready): under combo-window-cooldown `trigger` the window opens from the trigger, under `shut` (the
+ * default) none of them opens it, so a press in it is one `shut` finds shut (`zmdlogs gates --windows-in-cooldown
+ * --assume combo-window-cooldown=trigger`; under the default there are none).
  */
 export interface CooldownStretch {
   readonly log: string;
@@ -745,7 +746,7 @@ const quantile = (xs: readonly number[], q: number) => [...xs].sort((a, b) => a 
 /**
  * `zmdlogs gates --windows-in-cooldown`: the window stretches whose every opening up to its press came inside its
  * combo's cooldown (cooldownStretches), over all operators and per operator: how many were pressed (the presses
- * combo-window-cooldown `shut` would close) and how many of those before the ready frame, how far before the ready
+ * combo-window-cooldown `shut` closes) and how many of those before the ready frame, how far before the ready
  * frame the last opening came, how far after it the press; with `operator` named each stretch is listed. Read from
  * the kept gate windows (seconds after a measure), at any reading.
  */
@@ -765,7 +766,7 @@ export function windowsInCooldownView(data: Pick<GameData, "operators">, logs: r
     return `${xs.length} stretch(es), ${pressed.length} pressed (${early.length} before the ready frame), ${xs.length - pressed.length} never pressed; the last opening before the ready frame: ${spread(leads)}; the press after the ready frame: ${spread(lags)}`;
   };
   const lines = [
-    `Combo window stretches whose every opening up to its press came inside its combo's cooldown (GateWindow.ready: the replay's ready frame just before each opening), over ${logs.length} log(s): combo-window-cooldown \`trigger\` opens them from the trigger, \`shut\` keeps each opening out, so a pressed one is a press \`shut\` would find shut. A stretch with an opening at or after the ready frame before its press is left out (${after}: \`shut\` keeps those open).`,
+    `Combo window stretches whose every opening up to its press came inside its combo's cooldown (GateWindow.ready: the replay's ready frame just before each opening), over ${logs.length} log(s): combo-window-cooldown \`trigger\` opens them from the trigger, \`shut\` (the default) keeps each opening out, so a pressed one is a press \`shut\` finds shut. A stretch with an opening at or after the ready frame before its press is left out (${after}: \`shut\` keeps those open).`,
     "",
     `All operators: ${summary(stretches)}`,
   ];

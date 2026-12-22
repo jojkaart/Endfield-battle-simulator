@@ -38,7 +38,7 @@ describe("team-ab", () => {
     expect(normalized(sample)).not.toBe(normalized(sample.replace("61,837", "61,838")));
     // Round 54 (the round-53-combo-windows report point 3): a rules header's readings are no difference of the fight.
     const header = sample.split("\n")[0] as string;
-    expect(normalized(sample)).toBe(normalized(sample.replace(header, `${header}; assuming typhoeus-combo-kept=ready, combo-queue=queue`)));
+    expect(normalized(sample)).toBe(normalized(sample.replace(header, `${header}; assuming typhoeus-sign-cooldown=shared, combo-queue=queue`)));
   });
 
   // Round 54 (the round-52-tools report point 2): the identity step alone, its rows and the changed line.

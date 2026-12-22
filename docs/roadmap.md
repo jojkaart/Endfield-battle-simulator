@@ -31,13 +31,12 @@ only where it hides such a mechanism.
   much), calibrated from the logs' delays split by what set the cue off (`zmdlogs gates --earliest`, by log).
 - **Time gates** (rounds 43, 45, 47, 49, 50): the chain windows match the logs; Si's
   Final Stroke runs beside her action, startCdFrame starts cooldowns; a
-  combo trigger during the cooldown opens the window from the trigger (test 60
-  closed by the logs), a press leaves its window open (shut presses 92 → 20);
+  combo trigger during the cooldown is lost (the logs, round 94; the default since round 97),
+  a press leaves its window open;
   round 50 undid Typhoeus's max-Signs window (test 124: only a Sign added brings her
   combo); round 53: Liino's own Cosmovoice bomb opens no window of hers (`by: teammate`),
-  the other unused windows noise; Typhoeus's seven presses fit a Sign at 8 kept to her
-  cooldown's end (kit assumption typhoeus-combo-kept: test 127 keeps `trigger`, though nine
-  presses need a Sign from the cooldown: open-problems "Time gates" 5);
+  the other unused windows noise; Typhoeus's presses with no new Sign after her cooldown
+  are unexplained (open-problems "Time gates" 5; in-game-tests.md "Oddities" 4);
   next Laevatain's combo lock (test 121), 1a77's Melting Flame (round 55: a whiffed tail,
   ReplayCastOptions.whiffFrom, and JUMPDROP by skippedBy fix it but worsen the hold-outs:
   held back, docs/tried/2026-12-06-tail-whiff-cast-bound.diff; next a whiff read from the log).
@@ -47,11 +46,10 @@ only where it hides such a mechanism.
   re-tuned under `queue` (Liino's combo pressed, Ink Melt's sequence guarded; each team above its `free`
   numbers, no combo priority beats team order; docs/teams/); of the replay's presses with an older icon
   up (open-problems "Time gates" 9), 87 follow a trigger inside the older combo's cooldown, 47 others seemed to
-  need it. Round 94: the logs decide for `shut` (such a trigger is lost; the 47 are cooldowns that end late in
-  the engine); decided 2026-12-22: `shut` becomes the default for every operator, Typhoeus too (the owner's
-  test 127), in one round after 93 and 95 that also gives `tight` its buttons' delay, so the lists are
-  searched again once (teams −7–15% as tuned now). Round 95: Tower 25's layers are ×0.96 each (fixed); the other
+  need it: cooldowns that end late in the engine. Round 95: Tower 25's layers are ×0.96 each (fixed); the other
   late ones are, by elimination, the log's placement (open), no error found on the 475 clean cooldowns.
+  Round 97: `shut` is the default for every operator (the unchanged lists lose 7–15%); next, once, `tight` gets its
+  buttons' delay and every list is searched again.
   With `shut`, in both engines: clock.ts `stoppedUntil` takes
   the later of two stops (a shorter one inside a longer one ends the gate early; the review of the lean
   core's port); and actions.ts "apply" lets the triggers that act before a status's damage run first for every

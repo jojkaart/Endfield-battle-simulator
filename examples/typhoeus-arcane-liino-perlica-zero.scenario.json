@@ -643,27 +643,11 @@
       "skill": "chr_0032_lizhiyan_normal_skill",
       "at": 52.8
     },
-    {
-      "operator": "chr_0034_typhoea",
-      "skill": "chr_0034_typhoea_combo_skillfloating",
-      "at": 53.666666666666664
-    },
+    { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_combo_skill", "at": 53.6667 },
     { "operator": "chr_0004_pelica", "skill": "chr_0004_pelica_combo_skill", "at": 56.1333 },
-    {
-      "operator": "chr_0034_typhoea",
-      "skill": "chr_0034_typhoea_floating_attack1",
-      "at": 55.56666666666667
-    },
-    {
-      "operator": "chr_0034_typhoea",
-      "skill": "chr_0034_typhoea_floating_attack2",
-      "at": 56.166666666666664
-    },
-    {
-      "operator": "chr_0034_typhoea",
-      "skill": "chr_0034_typhoea_floating_attack3",
-      "at": 56.766666666666666
-    },
+    { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_attack1", "at": 55.5667 },
+    { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_attack1", "at": 56.1667 },
+    { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_attack2", "at": 56.7667 },
     { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_plunging_attack_end", "at": 57.3667 },
     {
       "operator": "chr_0035_liino",

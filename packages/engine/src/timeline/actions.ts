@@ -323,8 +323,8 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         // An operator's own combo doesn't open its window, except a window of its own skills (its next sequence).
         if (!a.skills && origin && origin.operator === owner && origin.kind === "combo") break;
         // While every combo the window is for is on cooldown (the regular window: those without one of their own, and
-        // cast with one), the engine assumption `combo-window-cooldown` (in-game test 60, decided by the logs in round
-        // 47: the trigger is kept): the window opens from the trigger, or from the cooldown's end, or not at all.
+        // cast with one), the engine assumption `combo-window-cooldown`: the trigger is lost (the logs, round 94), or
+        // the window opens from the trigger, or from the cooldown's end.
         const own = ownWindowSkills(ctx, owner);
         const combos = (ctx.kits.get(owner)?.skills ?? []).filter((s) => s.kind === "combo" && (a.skills ? a.skills.includes(s.skillId) : s.comboWindow !== false && !own.has(s.skillId)));
         // What the trigger saw, and when, whether the window opens or the cooldown keeps it shut (element "window").
@@ -335,8 +335,7 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         if (seen) for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) st = { ...st, comboTrigger: { ...st.comboTrigger, [key]: { source: seen, frame } } };
         const ready = combos.length > 0 ? Math.min(...combos.map((s) => st.readyAt[s.skillId] ?? 0)) : 0;
         const blocked = ready > frame;
-        // …or the action's own (TriggerAction openCombo `onCooldown`: a kit reading, round 53's typhoeus-combo-kept).
-        const onCooldown = a.onCooldown ?? engineReading(ctx.scenario, "combo-window-cooldown");
+        const onCooldown = engineReading(ctx.scenario, "combo-window-cooldown");
         if (blocked && onCooldown === "shut") {
           for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) st = withWindowEvent(ctx, st, { frame, key, kind: "shut", by: t.id, ready, ...(seen ? { source: seen } : {}), event, ...windowBefore(st.comboWindow[key]) });
           break;

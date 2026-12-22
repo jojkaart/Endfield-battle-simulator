@@ -64,29 +64,31 @@ describe("efsim repair", () => {
   it("sets the one step whose start differs at the other code (--against), else falls back", () => {
     // Round 47's case: Perlica's combo pressed at 25 s finds its window open and starts at 25.27 s, before the 26 s the
     // file's code started it at, so Arcane's ultimate right after it is short of energy; the usual repair moved 16
-    // steps and dropped 9.
-    const zero = join(ROOT, "examples/typhoeus-arcane-liino-perlica-zero.scenario.json");
-    const there = stepStarts(data, readScenario(zero));
+    // steps and dropped 9. On a fixed scenario: the example is searched again.
+    const zero = join(ROOT, "tests/helpers/scenarios/perlica-combo-early.scenario.json");
+    const assume = { "combo-window-cooldown": "trigger" };
+    const read = (file: string) => underAssume(readScenario(file), assume);
+    const there = stepStarts(data, read(zero));
     expect(there.error).toBeUndefined();
     const dir = mkdtempSync(join(tmpdir(), "efsim-repair-against-"));
     const text = readFileSync(zero, "utf8");
-    const broken = text.replace(/("skill": "chr_0004_pelica_combo_skill",\n\s*"at": )26\n/, "$125\n");
+    const broken = text.replace('"skill": "chr_0004_pelica_combo_skill", "at": 26 ', '"skill": "chr_0004_pelica_combo_skill", "at": 25 ');
     expect(broken).not.toBe(text);
     const file = join(dir, "broken.scenario.json");
     writeFileSync(file, broken);
-    const scenario = readScenario(file);
+    const scenario = read(file);
     const here = stepStarts(data, scenario);
     expect(here.error).toMatch(/chr_0032_lizhiyan_ultimate_skill/);
     const failing = here.starts.findIndex((s) => s === null);
     expect(scenario.rotation[failing - 1]?.skill).toBe("chr_0004_pelica_combo_skill");
     expect(againstRepair(data, scenario, there.starts)).toMatchObject({ index: failing - 1, to: 780, from: 758 });
     const out = join(dir, "fixed.scenario.json");
-    const report = repairScenario(data, file, { out, against: { ref: "there", starts: there.starts } });
-    expect(report).toMatch(/repaired against there: one step set to its start there; total 4,068,316\./);
+    const report = repairScenario(data, file, { out, assume, against: { ref: "there", starts: there.starts } });
+    expect(report).toMatch(/repaired against there: one step set to its start there; total 1,352,314\./);
     expect(report).toMatch(/ {2}set {5}step \d+ \(Perlica chr_0004_pelica_combo_skill at 25 s\) → at 26 s \(here it started at 25\.2667 s\)$/m);
-    expect(simulate(data, readScenario(out)).total).toBeCloseTo(simulate(data, readScenario(zero)).total, 3);
+    expect(simulate(data, read(out)).total).toBeCloseTo(simulate(data, read(zero)).total, 3);
     // No start there that plays: the usual repair, said so.
-    const none = repairScenario(data, file, { against: { ref: "there", starts: scenario.rotation.map(() => null) } });
+    const none = repairScenario(data, file, { assume, against: { ref: "there", starts: scenario.rotation.map(() => null) } });
     expect(none).toMatch(/no single step set to its start at there plays: the usual repair/);
     expect(none).toMatch(/repaired: \d+ step\(s\) moved/);
     expect(() => againstRepair(data, scenario, [0])).toThrow(/steps here and 1 there/);
@@ -137,9 +139,11 @@ describe("efsim repair", () => {
     writeFileSync(siFile, noPriority.replace(/"([a-z0-9-]+\.json)"/g, (_m, f: string) => JSON.stringify(join(ROOT, "examples", f))));
     const siOut = join(dir, "si-prioritized.scenario.json");
     const siView = priorityView(data, siFile, { out: siOut });
-    expect(siView).toMatch(/^ {2}Si > Gilberta > Laevatain > Liino: 2,642,084$/m);
-    expect(siView).toMatch(/Wrote .* with comboPriority \["chr_0036_jsspsi","chr_0013_aglina","chr_0016_laevat","chr_0035_liino"\]; it plays: total 2,642,084\./);
-    expect(simulate(data, readScenario(siOut)).total).toBeCloseTo(simulate(data, readScenario(si)).total, 3);
+    const siTotal = simulate(data, readScenario(si)).total;
+    const words = Math.round(siTotal).toLocaleString("en-US");
+    expect(siView).toContain(`\n  Si > Gilberta > Laevatain > Liino: ${words}\n`);
+    expect(siView).toMatch(new RegExp(`Wrote .* with comboPriority \\["chr_0036_jsspsi","chr_0013_aglina","chr_0016_laevat","chr_0035_liino"\\]; it plays: total ${words}\\.`));
+    expect(simulate(data, readScenario(siOut)).total).toBeCloseTo(siTotal, 3);
   });
 
   // Round 48 (the round-47-combo-windows report point 2): repair and simulate run under another reading.

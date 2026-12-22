@@ -690,7 +690,7 @@ export interface WindowOpener {
  *   - `opened`: an openCombo opened it, no window open before (none, run out, its buff ended);
  *   - `refreshed`: an openCombo moved an open window's start, its count kept (the largest, combo-window-count);
  *   - `replaced`: an openCombo replaced an open window rather than merge with it: one a press ran in (combo-window-press
- *     `kept`), or one the cooldown kept that the combo was ready since (actions.ts openCombo);
+ *     `kept`), or one from inside the cooldown that the combo was ready since (combo-window-cooldown `trigger`);
  *   - `shut`: the event an openCombo saw while the combo's cooldown kept the window shut (combo-window-cooldown `shut`);
  *   - `pressed`: a press ran in it and left it open to its end (combo-window-press `kept`);
  *   - `used`: a press took it away (`used`);

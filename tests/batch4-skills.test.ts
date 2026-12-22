@@ -235,13 +235,11 @@ describe("S7: a combo-kind skill cast without the combo window (comboWindow: fal
   });
 
   it("an openCombo doesn't look at its cooldown: the regular combo on cooldown keeps the window shut", () => {
-    // Under `combo-window-cooldown` `shut`; the default since round 47 (`trigger`) opens it from the trigger all
-    // the same (6 s), the regular combo's cooldown deciding nothing either way.
     const rotation = [act("attack1"), act("combo_skill"), act("attack1")];
-    // (and combo-window-press `used`: under `kept` the window combo_skill ran in stays open to its end).
-    const shut = states(g, scenario(rotation, { options: { crit: "never", assume: { "combo-window-cooldown": "shut", "combo-window-press": "used" } } })).s;
+    // Under combo-window-press `used`: under `kept` the window combo_skill ran in stays open to its end.
+    const shut = states(g, scenario(rotation, { options: { crit: "never", assume: { "combo-window-press": "used" } } })).s;
     expect(shut.comboWindow[op]).toBeUndefined();
-    const { s } = states(g, scenario(rotation));
+    const { s } = states(g, scenario(rotation, { options: { crit: "never", assume: { "combo-window-cooldown": "trigger" } } }));
     expect(s.comboWindow[op]).toMatchObject({ count: 1 });
     expect((s.comboWindow[op]?.until ?? 0) - (s.comboWindow[op]?.from ?? 0)).toBe(180);
   });
