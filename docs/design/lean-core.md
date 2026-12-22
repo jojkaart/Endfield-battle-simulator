@@ -21,7 +21,12 @@ The project's own principles ([design.md](../design.md#architectural-principles)
    case that might come. Before a new opcode or table: can the compiler say it with the ones there are? An opcode, table
    or state field that no kept kit compiles to is deleted. *(Test: each opcode has a kit.)*
 3. **What the fight doesn't change, the compiler decides.** Levels, potentials, gear, who matches which event, a settled
-   reading of an open question: all constants in the tables. The core branches only on what happens in the fight.
+   reading of an open question: all constants in the tables. The core branches only on what happens in the fight, and it
+   holds no code that works out something a fight can't change (the owner, 2026-12-22). A calculation whose inputs are
+   all fixed is the compiler's; one with some fixed inputs has them folded together first. The prototype still
+   multiplied fixed numbers at every hit: an operator's base ATK, ATK % and flat ATK; the enemy's defence and
+   resistance; Stagger strength with the enemy's Stagger taken; the SP rate over the frame rate. *(The fresh reader of a
+   branch looks for these by name.)* How a folded number came about stays visible: the compiler can print its parts.
 4. **No switches in the core.** The core plays one set of rules. An open reading is supported only where a simulation is
    compared under it, and then as other table values, not as a second path through the code. Any other is refused by name.
 5. **One mechanism for one kind of thing.** One schedule, one buff store, one condition language, one place that sums a
@@ -51,11 +56,74 @@ The project's own principles ([design.md](../design.md#architectural-principles)
 12. **One engine in the end.** Two copies of every rule are the opposite of simple; they are the price of moving safely.
     Every stage ends by deleting what it replaced. While both exist, a rule change goes into both in the same round.
 
+**How the code is written**
+
+The aim: someone who knows the game can open the file for a rule, read it once, and say whether it is right. The prototype
+was written to be measured and fails this (one function of 2,178 lines; names like `cc`, `bo`, `z`; `side & 1024`; calls
+with nine numbers in a row). Flat data is the design; code that is hard to read isn't part of it. A name, a named constant
+and a comment cost nothing when a fight runs, and V8 inlines a small function in a hot path.
+
+- **Names are the game's words, written out.** `buffEnd[slot]`, `staggeredUntil`, `landHit`: the glossary's terms, and the
+  old engine's name where a function does the same job. A short name only for a loop's index or a formula's symbol inside
+  a few lines. A unit that isn't obvious is in the name (`delayFrames`).
+- **No bare number means something.** Opcodes, flags, sentinels and slots are named constants declared once, in one file.
+  "None" has one name and one value for each kind of id. An id is one kind of thing: no second meaning in its sign or its
+  high bits.
+- **A function does one thing, and its name says all of it.** A game rule is one function, and a landing reads as the list
+  of its phases. A function that answers a question changes nothing; one that changes the state says so by its verb.
+  *(Lint: at most 40 lines of code and 5 parameters.)*
+- **A file is one subsystem.** Statuses, buffs, SP and energy, clocks, casts, landings: each owns its columns of the block,
+  and only that file writes them. Others call its functions. Imports go one way, without cycles. *(Lint: at most 400
+  lines of code; test: the owner of each column.)*
+- **Reading and writing the block looks the same everywhere.** One way to lay out a table, to take a row, to walk the
+  active buffs, to add and remove. Someone who has read one subsystem can read them all.
+- **Straight code before clever code.** Early returns instead of nesting, a plain loop instead of a trick, no assignment
+  inside an expression, one statement a line. *(Lint, with lines of at most 120 characters.)* A trick for speed stays only
+  with a comment giving what it saves, measured, and what the plain form would be.
+- **Repeat it twice, share it the third time.** No helper, option or parameter for a caller that doesn't exist, and no
+  layer that only passes a call on. Two rules that look alike but have different reasons in the game stay apart.
+- **A comment says why.** Each rule's function has one or two lines: the game rule in plain words and where it comes from
+  (table, wiki, log, in-game test). What the code does is the code's to say; what it used to do is the journal's, not a
+  comment's. No round numbers and no log ids in the core.
+- **The type checker works for us.** Ids of different kinds are different types where they cross a function's boundary, so
+  a buff can't be passed as a skill. The `!` that typed arrays force on every read is confined to the lowest helpers
+  or switched off by the package's compiler setting, never sprinkled over the rules.
+- **Dead code goes the day it dies.** Nothing commented out, no unused branch kept in case, no to-do without an owner in
+  the open problems.
+- **A rule is tested by its name.** Each rule has a small test on a synthetic kit, stating the rule in its title, beside
+  the comparison of whole fights. The comparison says that something is wrong; the small test says what.
+
+**Rules as tables, and rules as code** (the owner's question, 2026-12-22: a compiler for the game's rules, as for kits?)
+
+- **What the game has as a table is a table here**, declared once in a form a person can read, and turned into constants
+  and flat columns as the core is built: the order within a frame, which clock each timer runs on, which infliction meets
+  which to make what, a status's durations and strength by level, which zones add and which multiply, what each phase of
+  a landing reads. Where the old engine can read the same table, it does: one rule less written twice while both live.
+- **The block's layout is one declaration**: each column's name, kind, size, owner and whether a branch copies it. The
+  arrays, the snapshot and the owner test come from it; nobody writes an offset.
+- **What the game has as a procedure is a plain function.** A kit language pays because about 150 kits say the same few
+  things; a rule is said once. A language able to say every rule would be a programming language of our own, with its own
+  bugs, no type checker and no debugger. V8 already compiles a readable function.
+- **One core for every team, or code made for one team?** Constants in tables are looked up; code generated for a team
+  would have them written in, and leave out every feature the team lacks. Round 87 tried it only on the conditions and
+  the listener lists, under a tenth of the time, and won a tenth at most, so the question is open for the whole core. The
+  price is known: new code starts cold (about 80 ms, some 30 fights to full speed), which a gear sweep would pay at every
+  build unless the numbers stay in tables and only the kits' structure becomes code. It is measured at the end of
+  stage 2, when the core has every feature and a team uses few of them. Until then nothing may stand in its way: the
+  core reads fixed facts only from the compiled model, so a generator could replace a read by its value.
+- **If readable code is ever shown to cost speed** (`bench`, not a guess), the first tool is a build step that inlines
+  the marked functions, the rules' text unchanged; the larger one is Rust, whose compiler does this by itself.
+
+Before a branch merges, someone who didn't write it reads its changes to the core against this list, and what they had to
+puzzle over is rewritten, not explained. If a rule here costs speed that `bench` can show, readable wins below a tenth;
+above that the exception is written down.
+
 **How it stays small**
 
 13. **Size is a number we watch.** A test holds ceilings: the core's lines of code (comments left out), its opcodes and its
     state fields. They start at what the first stage needs and rise only in a commit of their own that says what was tried
     instead. The aim for the finished core is under half of today's timeline code (about 9,000 lines).
+    A ceiling is met by simpler rules, never by denser lines or shorter names.
 14. **Speed is one too.** Each round quotes the µs per landing of the reference fight, before and after. A slower core needs
     a reason; a faster one that is harder to read needs a better one.
 15. **Every stage ends with a round that only removes.** What two features share, what nothing uses, what the compiler
