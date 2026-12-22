@@ -50,8 +50,10 @@ only where it hides such a mechanism.
   up (open-problems "Time gates" 9), 87 follow a trigger inside the older combo's cooldown, 47 others seemed to
   need it. Round 94: the logs decide for `shut` (such a trigger is lost; the 47 are cooldowns that end late in
   the engine); decided 2026-12-22: `shut` becomes the default for every operator, Typhoeus too (the owner's
-  test 127), in one round after 91 and 93 that also gives `tight` its buttons' delay, so the lists are
-  searched again once (teams −7–15% as tuned now); then why those cooldowns end late.
+  test 127), in one round after 93 and 95 that also gives `tight` its buttons' delay, so the lists are
+  searched again once (teams −7–15% as tuned now). Round 95, first: why those cooldowns end late, since
+  under `shut` a late end loses real triggers. The Ink Melt and Estella lists round 91's search found
+  (unconfirmed) are starts for it, beside the examples' own.
   Round 67: no kit trigger is missing behind the unaided simulation's shut combos (round 65's 193 a
   miscount); its pre-fight press, enemy-attack windows and queue order fixed (a fight −35.0 → −23.1%);
   what's left is the simulation's own chains (Melting Flame, Kay's Naives, held openers).
