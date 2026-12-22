@@ -17,6 +17,7 @@ pub enum Step {
     BuffEnd,
     Action,
     Energy,
+    EnemyAttack,
     BuffTick,
     Hit,
     ActionAfterHits,
@@ -226,6 +227,10 @@ impl Schedule {
     pub fn cancel(&mut self, cast: CastId, now: Frame) {
         let stays = |x: &Entry, of: OfCast| of.still_leaves(now).is_none() && x.step != Step::SkillPath;
         self.entries.retain(|x| x.of_cast(cast).is_none_or(|of| stays(x, of)));
+    }
+
+    pub fn cancel_hits(&mut self, hits: &[HitId]) {
+        self.entries.retain(|x| !matches!(&x.due.what, Coming::Hit(coming) if hits.contains(&coming.hit)));
     }
 
     /// A cast skips `length` frames of its skill: what hasn't left it goes when it was due among them (`until`, which

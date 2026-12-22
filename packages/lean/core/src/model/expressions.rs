@@ -15,6 +15,8 @@ pub enum Condition {
     Buff(BuffId),
     /// The hit used up at least so many infliction stacks.
     Consumed(i32),
+    /// By who caused the event.
+    EventOperator(Vec<Condition>),
     Infliction {
         element: Element,
         at_least: i32,

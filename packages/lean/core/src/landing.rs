@@ -4,7 +4,7 @@ use crate::conditions::{Moment, amount, met};
 use crate::damage::{Asking, Strike, land, land_fixed, staggered_factor, zones};
 use crate::events::{Happened, Origin};
 use crate::fight::Fight;
-use crate::giving::{gain_energy, gain_sp, give_buff};
+use crate::giving::{gain_energy, gain_sp, give_buff, heal};
 use crate::holds::stop_for_break;
 use crate::model::{Hit, HitDamage, Model, Phase};
 use crate::schedule::{ComingHit, Read};
@@ -92,7 +92,7 @@ fn deal_damage(model: &Model, fight: &mut Fight, coming: ComingHit, extra: f64, 
     land(model, fight, strike)
 }
 
-/// The SP and ultimate energy a hit gives after its damage.
+/// The SP and ultimate energy a hit gives after its damage, and whom it heals.
 fn gain_from_hit(model: &Model, fight: &mut Fight, hit: &Hit, moment: Moment) -> Range<usize> {
     let start = fight.events.end();
     if let Some(gain) = hit.sp.as_ref().filter(|_| !hit.sp_before_damage) {
@@ -101,6 +101,9 @@ fn gain_from_hit(model: &Model, fight: &mut Fight, hit: &Hit, moment: Moment) ->
     if let Some(energy) = &hit.energy {
         let gain = amount(fight, energy, moment);
         gain_energy(model, fight, hit.operator, gain, EnergyFrom::AHit);
+    }
+    if let Some(given) = &hit.heals {
+        heal(model, fight, given, hit.operator, hit.operator);
     }
     fight.events.since(start)
 }

@@ -1,6 +1,6 @@
 // The actions that hit, and those on the operators' skills (packages/lean/core/src/triggers.rs): combo windows, jumps,
 // hit-stops.
-import { COMBO_WINDOW_FRAMES, FPS, heldFrames } from "@efsim/engine";
+import { COMBO_WINDOW_FRAMES, FPS, heldFrames, skillCosts, type KitSkill } from "@efsim/engine";
 import type { Compile } from "./actions.ts";
 
 export const triggerHits: Compile<"hits"> = (parts, { kind: _kind, hits, now, ...rest }, reader) => {
@@ -35,6 +35,28 @@ export const judgeJump: Compile<"judgeJump"> = ({ team, skills }, { kind: _kind,
   const skill = team.skill(reader.operator, id);
   const jump = skills.jumpAt(skill, at);
   return jump < 0 ? null : { judgeJump: { skill, jump } };
+};
+
+/** A skill one of the operator's own casts: it costs nothing and takes no Link, which skills.ts and the press it lacks say. */
+export const followUp: Compile<"cast"> = ({ team, skills }, { kind: _kind, skill: id, ...rest }, reader) => {
+  team.gaps.rest(rest, "action cast", reader.where);
+  const skill = team.skill(reader.operator, id);
+  const { followUpOnly, kind } = team.skills[skill]?.part as KitSkill;
+  const { spCost, energyCost } = skillCosts(team.ctx, team.id(reader.operator), id, 0);
+  const isFree = kind === "basic" && spCost + energyCost + (skills.cooldowns[skill] as number) === 0;
+  const isTold = team.triggers.some(({ part: { on } }) => on.event === "cast" && on.followUp !== undefined && (on.kinds?.includes(kind) ?? true));
+  team.gaps.lackIf(!followUpOnly && (!isFree || isTold), reader.where, "a follow-up that can be pressed too");
+  return { cast: skill };
+};
+
+export const jumpNow: Compile<"jump"> = ({ team }, { kind: _kind, skill, from, until, to, ...rest }, reader) => {
+  team.gaps.rest(rest, "action jump", reader.where);
+  return { jump: { skill: team.skill(reader.operator, skill), from, until, to } };
+};
+
+export const cancelHits: Compile<"cancelHits"> = ({ team, hits }, { kind: _kind, trigger, ...rest }, reader) => {
+  team.gaps.rest(rest, "action cancelHits", reader.where);
+  return { cancelHits: hits.givenBy(reader.operator, trigger) };
 };
 
 /** What else the action has says where its scales are from. */

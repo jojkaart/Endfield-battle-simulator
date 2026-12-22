@@ -334,7 +334,7 @@ function engineWords(state: TimelineState, names: Names): State {
     limits: Object.entries(state.triggerState).flatMap(([key, x]) => (key.includes("@") ? [key] : x.readyAt > state.frame ? [`${key} until ${x.readyAt}`] : [])).sort(),
     nextAttacks: names.operators.map(step),
     reactions: statuses.map((x) => `${x.status} ${x.level} to ${x.expiresAt}, next tick ${frameOf(x.nextTickAt)}`).sort(),
-    // The enemy's attacks by the clock do nothing a supported kit hears; the core has none.
+    // The enemy's attacks show in what they set off.
     scheduled: state.scheduled.flatMap((x) => (x.kind === "enemyAction" ? [] : [x.frame])).sort((a, b) => a - b),
     sp: [state.sp, state.spReturned],
     // Its sources are "hit <skill> <hit>" and "kit:<trigger>".

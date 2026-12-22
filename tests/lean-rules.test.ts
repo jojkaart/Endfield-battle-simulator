@@ -301,7 +301,7 @@ describe("time standing still", () => {
   });
 
   it("leaves a jump judged again inside a hit-stop where the stop has moved it", () => {
-    const skips: Act = { kind: "battle", hits: [{ at: 8 }], jumps: [{ at: 7, to: 20, if: { not: { enemyVulnerable: 1 } } }], timing: { jumps: [{ at: 7, to: 20, conditional: true }] } };
+    const skips: Act = { kind: "battle", hits: [{ at: 8 }], jumps: [{ at: 7, to: 20, if: { enemyVulnerable: 0 } }], timing: { jumps: [{ at: 7, to: 20, conditional: true }] } };
     const stop = when("stop", onCast("battle"), { kind: "timeDilation", skill: "a.skips", frame: 5, scales: new Array<number>(8).fill(0.5), operator: true, target: false }, { delay: 5 });
     const judge = when("judge", onCast("battle"), { kind: "judgeJump", skill: "a.skips", at: 7 }, { delay: 6 });
     expect(play({ a: { skills: { skips }, triggers: [stop, judge] } }, [[0, "a.skips"]]).landed).toEqual([]);

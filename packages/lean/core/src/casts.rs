@@ -3,7 +3,7 @@
 use crate::acting::{Acting, Skip};
 use crate::buffs::ActiveBuff;
 use crate::conditions::{Moment, met};
-use crate::events::{Happened, Origin};
+use crate::events::Happened;
 use crate::fight::Fight;
 use crate::giving::gain_energy;
 use crate::holds::slow_down;
@@ -13,14 +13,11 @@ use crate::model::{Leaves, MOST_LINKS, Model};
 use crate::schedule::{Coming, ComingHit, Due, OfCast, Read};
 use crate::statistics::EnergyFrom;
 use crate::time::NEVER;
-use crate::triggers::hear_new;
 
-/// Casts a skill now, whatever a press would have to wait for (gates.rs), and lets the triggers act on it. `by_itself`:
-/// a teammate's own attack.
-pub fn cast_skill(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) {
+/// Casts a skill now, whatever a press would have to wait for (gates.rs). `by_itself`: a teammate's own attack.
+pub fn cast(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) -> CastId {
     let skill = &model.skills[id.0];
     let operator = skill.operator;
-    let start = fight.events.end();
     let cast = CastId(fight.casts);
     fight.casts += 1;
     if skill.beside {
@@ -47,8 +44,7 @@ pub fn cast_skill(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool
         fight.cooldowns.start(id, fight.now, frames);
     }
     slow_down(model, fight, operator, skill.slows_as, &skill.slowdowns[path]);
-    hear_new(model, fight, start, Some(Origin { operator, kind: skill.kind, cast: Some(cast) }));
-    fight.let_go_of_buffs();
+    cast
 }
 
 /// The number of the path it takes (model.rs `Skill.slowdowns`): its jumps are judged as it starts.
@@ -129,10 +125,11 @@ fn use_up_buffs(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
     });
 }
 
-/// A battle skill or an ultimate takes every Link that reaches it, for its own hits.
+/// A battle skill or an ultimate that is pressed takes every Link that reaches it, for its own hits.
 fn use_up_links(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
     let skill = &model.skills[id.0];
     let bonus = match skill.kind {
+        _ if skill.press.is_none() => return,
         SkillKind::Battle => &model.links.battle,
         SkillKind::Ultimate => &model.links.ultimate,
         SkillKind::Basic | SkillKind::Combo | SkillKind::None => return,
@@ -162,7 +159,7 @@ fn use_up_links(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
 }
 
 /// The operator's cast is over: what hasn't left it goes, and the buffs that last as long as it.
-fn end_running(model: &Model, fight: &mut Fight, operator: OperatorId) {
+pub fn end_running(model: &Model, fight: &mut Fight, operator: OperatorId) {
     let Some(cast) = fight.acts.last_cast(operator) else { return };
     let now = fight.now;
     fight.buffs.end(model, &mut fight.events, false, |x| x.ends_with == Some(cast) && x.ends > now);
@@ -173,9 +170,7 @@ fn end_running(model: &Model, fight: &mut Fight, operator: OperatorId) {
 /// The skill comes to its end, unless another has replaced it.
 pub fn end_cast(model: &Model, fight: &mut Fight, operator: OperatorId, cast: CastId) {
     if fight.acts.running(operator).is_some_and(|acting| acting.cast == cast) {
-        let start = fight.events.end();
         end_running(model, fight, operator);
-        hear_new(model, fight, start, None);
     }
 }
 
@@ -183,7 +178,6 @@ pub fn end_cast(model: &Model, fight: &mut Fight, operator: OperatorId, cast: Ca
 pub fn jump(model: &Model, fight: &mut Fight, operator: OperatorId, cast: CastId, skipped: Skip) {
     let Some(&acting) = fight.acts.running(operator).filter(|acting| acting.cast == cast) else { return };
     let now = fight.now;
-    let start = fight.events.end();
     // Held on the jump's own frame, the skill hasn't come to it: what comes later has moved by as much.
     let still_held = (skipped.from - acting.skill_frame(now)).max(0);
     let until = now + skipped.length() + still_held;
@@ -192,5 +186,4 @@ pub fn jump(model: &Model, fight: &mut Fight, operator: OperatorId, cast: CastId
     fight.buffs.skip(cast, until, skipped.length());
     fight.schedule.skip(cast, now, until, skipped.length());
     fight.acts.jump(operator, now, skipped);
-    hear_new(model, fight, start, None);
 }

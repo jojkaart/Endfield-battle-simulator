@@ -46,6 +46,15 @@ pub enum Element {
     Natural,
 }
 
+/// What the enemy does by itself: a blow of an element or of none, or the start of a charge.
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Attack {
+    Arts(Element),
+    Charge,
+    Physical,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ByElement<T> {

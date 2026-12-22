@@ -37,6 +37,16 @@ fn share(random: u32) -> f64 {
     f64::from(random) / 4_294_967_296.0
 }
 
+/// The same as `keyed` for the enemy's attacks, scrambled as the old engine does it there: the last steps of MurmurHash3.
+pub fn keyed_mixing(parts: [u32; 3]) -> f64 {
+    share(parts.iter().fold(0x2545_f491_u32, |hash, part| {
+        let mut mixed = (hash ^ part).wrapping_mul(0x9e37_79b1);
+        mixed = (mixed ^ (mixed >> 15)).wrapping_mul(0x85eb_ca77);
+        mixed = (mixed ^ (mixed >> 13)).wrapping_mul(0xc2b2_ae3d);
+        mixed ^ (mixed >> 16)
+    }))
+}
+
 /// A number from 0 up to 1 that depends on these alone: a rule's delays stay the same whatever else the player does.
 pub fn keyed(parts: [u32; 3]) -> f64 {
     let folded = parts.iter().fold(0x9e37_79b9_u32, |hash, part| {

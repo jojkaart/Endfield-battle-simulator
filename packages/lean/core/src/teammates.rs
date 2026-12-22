@@ -1,11 +1,11 @@
 //! What the operators the player doesn't control do by themselves: their basic attacks, one chain after the other.
 
-use crate::casts::cast_skill;
 use crate::fight::Fight;
 use crate::ids::OperatorId;
 use crate::model::Model;
 use crate::schedule::{AttackAfter, Coming, Due};
 use crate::time::Frame;
+use crate::triggers::cast_skill;
 
 /// A teammate's next attack is due: it waits for a skill of theirs, goes on with the chain or starts a new one.
 pub fn attack(model: &Model, fight: &mut Fight, operator: OperatorId, after: AttackAfter) {

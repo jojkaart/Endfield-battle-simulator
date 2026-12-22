@@ -1,7 +1,7 @@
 //! Who hears each event: part of the compiled fight, worked out for every event a fight can have.
 
 use crate::ids::TriggerId;
-use crate::kinds::{ByElement, ByLevel, ByReaction};
+use crate::kinds::{ByElement, ByLevel, ByReaction, BySkillKind};
 use serde::Deserialize;
 
 /// The triggers that hear each event, in the order they act; an `operator` is who caused it.
@@ -13,11 +13,17 @@ pub struct Listeners {
     /// By skill.
     pub cast: Vec<Vec<TriggerId>>,
     pub fight_start: Vec<TriggerId>,
+    pub enemy_charge: Vec<TriggerId>,
+    /// By the operator attacked.
+    pub attacked_with_arts: ByElement<Vec<Vec<TriggerId>>>,
+    pub attacked_physically: Vec<Vec<TriggerId>>,
     /// By buff.
     pub buff_given: Vec<Vec<TriggerId>>,
     /// By buff, then whether it was used up.
     pub buff_ended: Vec<[Vec<TriggerId>; 2]>,
     pub buff_tick: Vec<Vec<TriggerId>>,
+    /// By the kind of skill that heals, then who heals whom.
+    pub heal: BySkillKind<Vec<Vec<Vec<TriggerId>>>>,
     /// By the gain's source.
     pub sp: Vec<Vec<TriggerId>>,
     // The statuses, each by operator last.
