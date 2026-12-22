@@ -354,3 +354,7 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   consumption), Stagger and the triggers on the hit event read the first target only, where "each target" may be the
   game's. Each phase changed to each target moves verdicts on the several-targets logs: one measure per phase
   (`--several-targets` first), then snapshots:update.
+
+## Outcome (round 84)
+
+- (no numbered points: its parked, declined and accuracy lists went on to 2026-12-22-backlog-after-round-84.md)

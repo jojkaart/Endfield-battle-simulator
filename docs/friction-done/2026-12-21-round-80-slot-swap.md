@@ -138,3 +138,11 @@ Branch: worktree-agent-ade20c5984e22b192, base 17c275af.
 - `runstate.ts wait` made the waits simple, and the with-lock queue ran 30 tickets without trouble.
 - @efsim/cli's readRules / readScenario and engine rulesFight / distributionCritMode made the probe's runs match the
   CLI's to the last digit at once.
+
+## Outcome (round 84)
+
+- 1 (`efsim rules` compares lists on one team only, and has no `--player`): done (3605e113): agent C: `efsim rules <scenario.json>:<rules.json> …` (rules.ts teamCases), each case on its own scenario and that from zero energy, paired against the first; `--player` on every form but `--search`; scripts/probes/teams/slot-swap.ts is gone, its numbers the same to the last digit.
+- 2 (Making one team per candidate took a script; the default builds are scattered and some have no gear): carried (2026-12-22-backlog-after-round-84.md point 6)
+- 3 (The example checks flag the reference itself on this scenario, and two kits' designed spending): done (7b9e08ec, 7665bb53): agent C: all 13 of Rossi's flagged presses were the check's error (its run without the press stopped at the first later press that needed it), and a buff the pressed skill spends by design is no cut (policydiag.ts spentByPress): 11 → 0 of 32 runs. The `--out` gate stays at three example runs a side, a decision: the noise was the false cut.
+- 4 (A search whose input list already fails the checks never gets the "since" guard): done (ad4c5661): agent C: guided.ts repairInput gives an input list's own cuts their guards before the first round, kept whatever they cost, and the report names what the final list still fails.
+- 5 (Queueing 27 one-minute searches took 27 tool calls of the same long line): done (60f432b1): agent B: `with-lock --each <file> --name <prefix>` (scripts/lock-each.ts): a ticket and a log a line, one of them waiting at a time.
