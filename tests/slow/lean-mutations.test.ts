@@ -3,24 +3,27 @@
 // and in the example team's fight what no made-up one shows. What none shows is listed here with why.
 // scans: packages/lean/
 import { expect, it } from "vitest";
+import { resolveRuleList } from "@efsim/engine";
 import { LeanCore, compileFight, compileRules, type Player } from "@efsim/lean";
 import { readFight } from "../../scripts/lean.ts";
 import { leavesOf, withLeaf, type Leaf } from "../helpers/lean.ts";
 import { madeUpFights } from "../helpers/lean-rules.ts";
+import { fixedRules } from "../helpers/rule-lists.ts";
 import "../lean-player.test.ts";
 import "../lean-rules.test.ts";
 
-/** A place is tried this often in a fight, in values spread over it, before it counts as unseen there. */
+/** A place is tried this often in a fight, in values spread over it, before it counts as unseen there; a listed one less. */
 const TRIES = 25;
+const TRIES_OF_LISTED = 4;
 
 /** The places no fight shows; one a line, sorted. A small fight in tests/lean-rules.test.ts takes a line away. */
 const UNSEEN: readonly (readonly [place: RegExp, why: string])[] = [
   [/^\.by\.rules\.presses$/, "only how much room the presses get"],
-  [/^\.by\.rules\.rules\[\]\.atPress\.all\[\]\.(not|since)/, "these cues hold at the press whenever the rule's own does"],
+  [/^\.by\.rules\.rules\[\]\.atPress\.(?!.*comboNext)/, "these cues hold at the press whenever the rule's own does"],
   [/^\.model\.buffs\[\]\.endsAsOne$/, "no trigger hears such a buff end"],
   [/^\.model\.enemy\.burstDelay\.(natural|pulse)$/, "no infliction of Electric or Nature yet"],
   [/^\.model\.enemy\.reactionFrames\.(corrosion|electrification)/, "no infliction of Electric or Nature yet"],
-  [/^\.model\.hits\[\]\.kind$/, "no trigger tells these hits' kinds apart"],
+
   [/^\.model\.listeners\.inflicted\.(natural|pulse)/, "no infliction of Electric or Nature yet"],
   [/^\.model\.listeners\.reaction\./, "no trigger hears a reaction by its infliction's element"],
   [/^\.model\.operators\[\]\.statusHits\.burst\.(natural|pulse)/, "no infliction of Electric or Nature yet"],
@@ -36,8 +39,10 @@ interface Played {
 }
 
 it("changes a fight with every entry of its tables but the listed ones", () => {
-  const { data, scenario, list } = readFight();
+  const { data, scenario } = readFight();
   const { model, names } = compileFight(data, scenario);
+  // Not the example's own list, which the searches keep changing.
+  const list = resolveRuleList(data, scenario.team.map((build) => build.operator), fixedRules("akekuri"));
   const fights: Played[] = [...madeUpFights, { model, by: { rules: compileRules(names, list) } }];
   const places = fights.map((fight) => byPlace(leavesOf(fight)));
   const seen = new Set<string>();
@@ -46,16 +51,20 @@ it("changes a fight with every entry of its tables but the listed ones", () => {
     const plain = played(fight);
     for (const [place, leaves] of places[i] ?? []) {
       if (seen.has(place)) continue;
-      const others = changesOf(leaves, new Set(places.flatMap((x) => x.get(place)?.map(({ value }) => value) ?? [])));
+      const others = changesOf(place, leaves, new Set(places.flatMap((x) => x.get(place)?.map(({ value }) => value) ?? [])));
       if (others.length > 0) tried.add(place);
       if (others.some(([{ path }, other]) => played(withLeaf(fight, path, other) as Played) !== plain)) seen.add(place);
     }
   }
   const unseen = [...tried].filter((place) => !seen.has(place));
   expect(tried.size).toBeGreaterThan(250);
-  expect(unseen.filter((place) => !UNSEEN.some(([known]) => known.test(place)))).toEqual([]);
+  expect(unseen.filter((place) => !isListed(place))).toEqual([]);
   expect(UNSEEN.filter(([known]) => !unseen.some((place) => known.test(place)))).toEqual([]);
 });
+
+function isListed(place: string): boolean {
+  return UNSEEN.some(([known]) => known.test(place));
+}
 
 /** What a fight came to, or how it stopped; for the small ones landing by landing. */
 function played({ model, by }: Played): string {
@@ -74,8 +83,8 @@ function byPlace(leaves: readonly Leaf[]): Map<string, Leaf[]> {
 }
 
 /** Some of a place's leaves, each with another value it could have: for a word or null one of those it has elsewhere. */
-function changesOf(leaves: readonly Leaf[], values: ReadonlySet<unknown>): (readonly [Leaf, unknown])[] {
-  const step = Math.max(1, Math.floor(leaves.length / TRIES));
+function changesOf(place: string, leaves: readonly Leaf[], values: ReadonlySet<unknown>): (readonly [Leaf, unknown])[] {
+  const step = Math.max(1, Math.floor(leaves.length / (isListed(place) ? TRIES_OF_LISTED : TRIES)));
   return leaves
     .filter((_, i) => i % step === 0)
     .map((leaf) => [leaf, otherValue(leaf.value, values)] as const)

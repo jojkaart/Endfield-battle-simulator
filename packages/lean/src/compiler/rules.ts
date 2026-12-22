@@ -13,6 +13,7 @@ import {
 } from "@efsim/engine";
 import type { Names } from "./compile.ts";
 import { Gaps } from "./gaps.ts";
+import { ELEMENTS, elementNamed } from "./words.ts";
 
 const FRAMES_PER_SECOND = 30;
 /** Stands for a cue the core doesn't know: the list is refused. */
@@ -88,11 +89,15 @@ class RuleCompiler {
     if ("not" in cue) return { not: inner(cue.not) };
     if ("combo" in cue) return { [combo]: this.operator(cue.combo) };
     if ("ultimate" in cue) return { ultimateReady: this.operator(cue.ultimate) };
-    if ("sp" in cue) {
-      const { atLeast = null, below = null, ...rest } = cue.sp;
-      this.gaps.rest(rest, "cue sp", this.where);
-      return { sp: { atLeast, below } };
+    if ("sp" in cue) return this.range("sp", cue.sp, (sp) => ({ sp }));
+    // The gauge is read to a hundredth of a percent.
+    if ("energy" in cue) {
+      const { operator, ...range } = cue.energy;
+      const number = this.operator(operator);
+      return this.range("energy", range, (percent) => ({ energy: { operator: number, share: (percent - 0.005) / 100 } }));
     }
+    if ("infliction" in cue) return this.infliction(cue.infliction);
+    if ("stagger" in cue) return this.range("stagger", cue.stagger, (percent) => ({ staggerBar: percent / 100 }));
     if ("staggered" in cue) return cue.staggered ? "staggered" : { not: "staggered" };
     if ("since" in cue) {
       const { operator, cast, atLeast, ...rest } = cue.since;
@@ -109,6 +114,28 @@ class RuleCompiler {
     this.gaps.lack(this.where, `cue ${kind}`);
     return REFUSED;
   }
+
+  /** At least so much of something, less than so much, or both. */
+  private range(what: string, { atLeast, below, ...rest }: Range, enough: (amount: number) => object): object {
+    this.gaps.rest(rest, `cue ${what}`, this.where);
+    const parts = [...(atLeast === undefined ? [] : [enough(atLeast)]), ...(below === undefined ? [] : [{ not: enough(below) }])];
+    return parts.length === 1 ? (parts[0] as object) : { all: parts };
+  }
+
+  /** So many stacks of an element, or of any; without a number, one. */
+  private infliction({ element, ...range }: Extract<PolicyCue, { infliction: unknown }>["infliction"]): object {
+    const named = element === undefined ? undefined : elementNamed(element);
+    this.gaps.lackIf(element !== undefined && named === undefined, this.where, `an infliction of ${element}`);
+    const elements = named === undefined ? ELEMENTS : [named];
+    const stacks = (atLeast: number) => ({ any: elements.map((x) => ({ fight: { infliction: { element: x, atLeast } } })) });
+    const isBare = range.atLeast === undefined && range.below === undefined;
+    return this.range("infliction", isBare ? { ...range, atLeast: 1 } : range, (amount) => (amount <= 0 ? { all: [] } : stacks(amount)));
+  }
+}
+
+interface Range {
+  readonly atLeast?: number;
+  readonly below?: number;
 }
 
 function readsCombo(cue: PolicyCue): boolean {

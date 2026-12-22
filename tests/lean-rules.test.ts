@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { KitApplication, KitBuff, KitTrigger } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
-import { hitOf, play, press, type Act } from "./helpers/lean-rules.ts";
+import { hitOf, play, press, type Act, type Kit } from "./helpers/lean-rules.ts";
 
 builtCore();
 
@@ -20,6 +20,11 @@ describe("damage", () => {
     const buffs = [raises("more", 0.2), raises("more-again", 0.3), raises("amp", 0.1, { modifiers: [{ zone: "amp", value: 0.1 }] })];
     const triggers = buffs.map((buff) => when(buff.id, onCast("battle"), gives(buff.id)));
     expect(play({ a: { skills: { strike }, buffs, triggers } }, [[10, "a.strike"]]).landed).toEqual([[15, "a.strike 1", 1.65]]);
+  });
+
+  it("multiplies a hit by one more number while its condition holds, judged before the hit does anything", () => {
+    const cracks: Act = { kind: "battle", hits: [{ applies: [{ kind: "vulnerable" }], extraScale: [{ value: 1.5, if: { enemyVulnerable: 1 } }] }] };
+    expect(play({ a: { skills: { cracks } } }, [[10, "a.cracks"], [40, "a.cracks"]]).landed).toEqual([[15, "a.cracks 1", 1], [45, "a.cracks 1", 1.5]]);
   });
 
   it("raises a hit by the buff it gives, and by a trigger's on the hit only the next one", () => {
@@ -271,6 +276,18 @@ describe("a cast", () => {
       two: { kind: "basic", chainStep: true },
     } as const;
     expect(press({ a: { skills } }, [["a", "basic"]], { durationFrames: 60 })).toEqual(["0 a.one", "10 a.two", "30 a.one", "40 a.two", "60 a.one"]);
+  });
+
+  it("keeps the attack chain for a while through a skill that says so", () => {
+    const kit = (keepsChain: boolean, at: number): Kit => ({
+      skills: {
+        one: { kind: "basic", timing: { windows: [{ from: 10, to: 60, skills: ["a.two"] }], inputMap: ["a.two"] } },
+        two: { kind: "basic", chainStep: true },
+        quick: { kind: "battle", hits: [{ at }], timing: { keepsChain } },
+      },
+    });
+    const next = (keepsChain: boolean, at: number) => press({ a: kit(keepsChain, at) }, [["a", "basic"], ["a", "battle"], ["a", "basic"]], { durationFrames: 90 })[2];
+    expect([next(true, 5), next(false, 5), next(true, 60)]).toEqual(["25 a.two", "25 a.one", "65 a.one"]);
   });
 
   it("goes over into the skills its window names while it is there", () => {

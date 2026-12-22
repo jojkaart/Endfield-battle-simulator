@@ -18,6 +18,28 @@ const othersStrike = { operator: "b", cast: "battle" } as const;
 const always: PolicyRule["when"] = { sp: { atLeast: 0 } };
 const upTo = (durationFrames: number) => ({ durationFrames });
 
+describe("a cue", () => {
+  /** When b strikes, by a rule with the cue, after a's skill landed twice, on frames 5 and 45. */
+  const after = (when: PolicyRule["when"], hit: NonNullable<Act["hits"]>[number]) => {
+    const twice: Act = { kind: "battle", hits: [hit, { ...hit, at: 45 }], timing: { durationFrames: 90, exclusiveFrames: 90 } };
+    const ultimate: Act = { kind: "ultimate", energy: 100 };
+    const kits = { a: { skills: { twice, ultimate } }, b: { skills: { strike } } };
+    return follow(kits, { opener: [strikes], rules: [{ when, do: othersStrike }] }, upTo(60)).presses.slice(1);
+  };
+
+  it("reads an infliction on the enemy, by its element and its stacks", () => {
+    const fire = { applies: [{ kind: "infliction", element: "fire" }] } as const;
+    expect(after({ infliction: { element: "heat", atLeast: 2 } }, fire)).toEqual(["50 b.strike"]);
+    expect(after({ infliction: {} }, fire)).toEqual(["10 b.strike", "30 b.strike", "50 b.strike"]);
+    expect(after({ infliction: { element: "cryo" } }, fire)).toEqual([]);
+  });
+
+  it("reads how full an ultimate's gauge is, and the Stagger bar", () => {
+    expect(after({ energy: { operator: "a", atLeast: 50 } }, { energy: 30 })).toEqual(["55 b.strike"]);
+    expect(after({ stagger: { atLeast: 50, below: 90 } }, { poise: 100 })).toEqual(["53 b.strike"]);
+  });
+});
+
 describe("a rule", () => {
   it("is followed 0.3 s after its cue, more or less by half, and again after another such delay while the cue stays", () => {
     const quick: Act = { kind: "battle", timing: { durationFrames: 1, exclusiveFrames: 1 }, hits: [{ at: 0 }] };

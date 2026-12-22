@@ -3,6 +3,7 @@
 // `node scripts/lean.ts match | builds`.
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
+import type { RuleList } from "@efsim/engine";
 import { ComparedFight, Unsupported, builtCore } from "@efsim/lean";
 import { exampleTeams } from "../packages/cli/src/rules.ts";
 import { readFight, supported } from "../scripts/lean.ts";
@@ -35,16 +36,18 @@ describe("the lean core against the engine", () => {
   });
 
   it("finds the frame on which two fights come apart", () => {
-    const { data, scenario, list } = readFight();
+    const { data, scenario } = readFight();
+    const list: RuleList = { opener: [{ operator: "chr_0036_jsspsi", cast: "battle" }], rules: [] };
     const fight = new ComparedFight(data, { ...scenario, durationFrames: 900 }, list);
     const { model, names } = fight.compiled;
     const artfulIntent = names.buffs.findIndex(({ id }) => id === "artful_intent");
     ((model as { readonly buffs: { duration: number }[] }).buffs[artfulIntent] as { duration: number }).duration += 7;
-    const name = "chr_0036_jsspsi artful_intent from 70 to";
+    const name = "chr_0036_jsspsi artful_intent from 15 to";
     expect(fight.firstDifference(1001)).toEqual([
-      "the states are equal at frame 69",
-      expect.stringMatching(`at frame 70, buffs: \\["${name} 710, .*"\\] in the engine, \\["${name} 717, .*"\\] in the core`),
-      "landed at 70: chr_0036_jsspsi chr_0036_jsspsi_normal_skill hit of cast 0",
+      "the states are equal at frame 14",
+      expect.stringMatching(`at frame 15, buffs: \\["${name} 645, .*"\\] in the engine, \\["${name} 652, .*"\\] in the core`),
+      "pressed at 0: chr_0036_jsspsi_normal_skill",
+      "landed at 15: chr_0036_jsspsi chr_0036_jsspsi_normal_skill hit of cast 0",
     ]);
   });
 
