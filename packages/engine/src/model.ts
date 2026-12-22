@@ -1282,6 +1282,12 @@ export interface KitSkill {
   readonly available?: Predicate;
   /** Only a skill's own cast action (CastSkill, a trigger's `cast`) starts it; rotations can't (Typhoeus's hover idle and end, Liino's resumed stance). */
   readonly followUpOnly?: boolean;
+  /**
+   * The game times this skill's press with a ring closing on its icon (a ShowComboRingQte action): the operator's own
+   * buff that is up while a press counts as perfect timing, which a delayed trigger of the operator gives. A jump of the
+   * skill reads it; the player waits for it (buttons.ts pressRing, the rule driver). Rossi's sequence 2.
+   */
+  readonly pressRing?: string;
   /** The caster becomes the controlled operator at the cast (an ultimate's "becomes the controlled operator"). */
   readonly takesControl?: boolean;
   /**

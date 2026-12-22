@@ -179,6 +179,7 @@ interface RawKit {
     teamEnergy?: { frame: number; ratio: number; if?: Predicate; detached?: boolean }[];
     available?: Predicate;
     followUpOnly?: boolean;
+    pressRing?: string;
     takesControl?: boolean;
     beside?: Predicate | true;
     cooldownGroup?: string;
@@ -1253,6 +1254,7 @@ function loadOperatorKit(data: KitData, file: string, kit: RawKit, options: KitL
       }
       if (w.if) c.checkPredicate(w.if, `${where} window from ${w.from}`);
     }
+    if (s.pressRing !== undefined && !(kit.triggers ?? []).some((t) => t.delay && allActions(t.do as TriggerAction[]).some((a) => a.kind === "buff" && a.buff === s.pressRing))) throw new Error(`${where}: pressRing: no delayed trigger of the kit gives buff ${s.pressRing}`);
     if (s.comboWindow === false && s.damageType !== "combo") throw new Error(`${where}: comboWindow: false is for a combo-kind skill`);
     const hitSource = { skillId: s.skillId, damageType: s.damageType, label: s.label, checkScale: (key: string, w: string) => checkKey(skill, key, w), defaultEvent: s.skillId, finalStrike: (_h: RawHit, events: string[]) => isFinalStrike(s.skillId, events, s.hits.length), dive: (_h: RawHit, events: string[]) => isDive(s.skillId, events, s.hits.length) };
     // What the kit leaves out, from the compiled SkillData where its landings say it (kitMatch.ts).
@@ -1312,6 +1314,7 @@ function loadOperatorKit(data: KitData, file: string, kit: RawKit, options: KitL
       ...(teamEnergy !== undefined ? { teamEnergy } : {}),
       ...(s.available ? { available: s.available } : {}),
       ...(s.followUpOnly ? { followUpOnly: true } : {}),
+      ...(s.pressRing ? { pressRing: s.pressRing } : {}),
       ...(s.takesControl ? { takesControl: true } : {}),
       ...(s.beside ? { beside: s.beside } : {}),
       ...(s.cooldownGroup ? { cooldownGroup: s.cooldownGroup } : {}),

@@ -2137,6 +2137,10 @@
               "$ref": "#/$defs/hit"
             }
           },
+          "pressRing": {
+            "type": "string",
+            "description": "The game times this skill's press with a ring on its icon (ShowComboRingQte): the kit buff that is up while the press is perfectly timed, given by a delayed trigger; the rule driver's player waits for it (Rossi's sequence 2)."
+          },
           "takesControl": {
             "type": "boolean",
             "description": "The caster becomes the controlled operator at the cast (ultimates: 'becomes the controlled operator')."

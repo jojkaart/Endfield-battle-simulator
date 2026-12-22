@@ -6,7 +6,7 @@
 // operator's dive). The default action is the controlled operator's basic attack.
 
 import { distributionCritMode } from "./distribution.ts";
-import { contributionOf, hitCount, hitSource, type ContributionReport, EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, type EnemyActionSpec, type PendingEnemyAction, FALLBACK_LEAD_FRAMES, landedHits } from "../core.ts";
+import { contributionOf, hitCount, hitSource, type ContributionReport, EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, pressRing, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, type EnemyActionSpec, type PendingEnemyAction, FALLBACK_LEAD_FRAMES, landedHits } from "../core.ts";
 import { cueClassOf, cueDelaySeconds, earliestTimers, perceivedSeconds, timerLeaves, type CueClass, type PlayerProfile } from "./policyplayer.ts";
 
 // --- The format ----------------------------------------------------------------
@@ -1071,6 +1071,8 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   for (const s of [...list.opener, ...list.rules.flatMap(stepsOf)]) checkStep(ctx, s, controlled);
   const strikeSkills = finalStrikes(ctx, controlled);
   const clocks = cueClocks(list);
+  // The team's buttons with a ring-timed skill ("<operator>:<button>").
+  const ringButtons = new Set(scenario.team.flatMap((b) => (["battle", "combo", "ultimate"] as const).filter((k) => buttonSkills(ctx, b.operator, k).some((s) => s.pressRing !== undefined)).map((k) => `${b.operator}:${k}`)));
 
   const rotation: RotationAction[] = [];
   const presses: { step: PolicyStep | null; rule: number | null }[] = [];
@@ -1133,8 +1135,25 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     const skill = buttonSkill(ctx, st, s.operator, s.cast, st.frame);
     if (skill === null) return null;
     if (s.shows !== undefined && labelOf(s.operator, skill) !== s.shows) return "skip";
+    if (awaitsRing(s.operator, skill)) return null;
     const a = { operator: s.operator, skill };
     return canPress(a) ? a : null;
+  };
+  /**
+   * The press of a ring-timed skill (KitSkill.pressRing) whose ring is still coming, held for it. The player misses a
+   * share of the rings (PlayerProfile.ringMiss, a draw per cast of the skill) and presses those by its reaction alone.
+   */
+  const ringMissed = (operator: string, skill: string): boolean => {
+    const share = player?.ringMiss ?? 0;
+    return share > 0 && policyDelay(seed, hashText(`ring|${operator}|${skill}`), st.casts.reduce((n, c) => n + (c.skill === skill && c.operator === operator ? 1 : 0), 0)) < share;
+  };
+  const awaitsRing = (operator: string, skill: string) => pressRing(ctx, st, operator, skill, st.frame) === "coming" && !ringMissed(operator, skill);
+  /** Whether a rule's first press is a ring-timed one whose ring is on now: pressed at once, the player having watched it close, not noticed it. */
+  const ringNow = (s: PolicyStep): boolean => {
+    if (s.cast !== "combo" && s.cast !== "battle" && s.cast !== "ultimate") return false;
+    if (!ringButtons.has(`${s.operator}:${s.cast}`)) return false;
+    const skill = buttonSkill(ctx, st, s.operator, s.cast, st.frame);
+    return skill !== null && pressRing(ctx, st, s.operator, skill, st.frame) === "on" && !ringMissed(s.operator, skill);
   };
   // The basic attack: each of its options judged at each frame visited, as any press is. Until round 55 each option's
   // earliest start after the last press was worked out first (earliestStart, which advances a copy of the state to it)
@@ -1253,9 +1272,10 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
       if (openerEnd < 0 && queue.every((q) => q.rule !== null)) openerEnd = frame;
       if (action === null && queue.length === 0) {
         for (let i = 0; i < list.rules.length && action === null; i++) {
-          if (onset[i] === null || frame < (readyAt[i] as number) || !queueNext[i] || (heldUntil !== undefined && frame < (heldUntil[i] ?? 0))) continue;
+          if (onset[i] === null || !queueNext[i] || (heldUntil !== undefined && frame < (heldUntil[i] ?? 0))) continue;
           const rule = list.rules[i] as PolicyRule;
           const [first, ...rest] = stepsOf(rule);
+          if (frame < (readyAt[i] as number) && !ringNow(first as PolicyStep)) continue;
           const next = startable(first as PolicyStep);
           action = next === "skip" ? null : next;
           if (action) {

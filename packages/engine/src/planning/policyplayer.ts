@@ -71,6 +71,11 @@ export interface PlayerProfile {
   readonly delays: Readonly<Record<CueClass, CueDelay>>;
   /** A timed wait's relative error (the sd of the perceived seconds over the seconds, normal, both ways). */
   readonly timerError: number;
+  /**
+   * The share of ring-timed presses (KitSkill.pressRing: Rossi's sequence 2) the player doesn't wait for the ring with
+   * and presses by the icon's delay instead, so early or late as it falls; the others land in the ring. Absent: none.
+   */
+  readonly ringMiss?: number;
   /** No delay is longer than this (seconds). */
   readonly maxSeconds: number;
 }
@@ -231,6 +236,9 @@ export const PLAYER_PROFILES: Readonly<Record<string, PlayerProfile>> = {
       windup: cue(0.98, 0.81),
     },
     timerError: 0.15,
+    // Of the 53 logged sequence-2 presses 7 are placed late, early ones but one (round 89), and a press by the icon's
+    // delay falls in the ring a quarter of the time: 0.13 / 0.75.
+    ringMiss: 0.17,
     maxSeconds: 15,
   },
   // A casual player (the owner's notes, 2026-12-19; no log measures one): the logs' players slowed. Every body median
@@ -252,6 +260,7 @@ export const PLAYER_PROFILES: Readonly<Record<string, PlayerProfile>> = {
       windup: cue(1.3, 0.85, 0.03, 7, 0.4),
     },
     timerError: 0.35,
+    ringMiss: 0.35,
     maxSeconds: 15,
   },
 };
@@ -267,6 +276,7 @@ export function checkPlayerProfile(p: PlayerProfile): PlayerProfile {
     if (!ok) throw new EngineError(`${where}: ${c}: median > 0, sigma ≥ 0, miss 0–1 (and with a miss, missMedian > 0, missSigma ≥ 0): ${JSON.stringify(d)}`);
   }
   if (!(p.timerError >= 0 && p.timerError < 1 / TIMER_CLIP)) throw new EngineError(`${where}: timerError 0–${1 / TIMER_CLIP} (a relative sd)`);
+  if (p.ringMiss !== undefined && !(p.ringMiss >= 0 && p.ringMiss <= 1)) throw new EngineError(`${where}: ringMiss 0–1`);
   if (!(p.maxSeconds > 0)) throw new EngineError(`${where}: maxSeconds > 0`);
   return p;
 }
