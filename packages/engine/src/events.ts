@@ -356,7 +356,7 @@ export type TriggerActionKind =
    * per-frame `scales` take (Σ 1 − scale). The kit names the buff; the loader reads the curve and the targets
    * (packages/data kits.ts dilationOf). Typhoeus's 5th arrow: buff_chr_0034_typhoea_normal_skill_hitstop. Or a
    * SkillData skill's own dilation, `skill` and its timeline action's `frame` in place of `buff` and `on` (kits.ts
-   * skillDilationOf; round 52, the round-51-holds report point 2; no kit uses it yet).
+   * skillDilationOf): every kit's HitStopActions come this way, derived by the loader (kits.ts hitStopTriggers).
    */
   | ({ readonly kind: "timeDilation"; readonly scales: readonly number[]; readonly operator: boolean; readonly target: boolean } & ({ readonly buff: string; readonly on: "self" | "target" } | { readonly skill: string; readonly frame: number }))
   /**
@@ -406,6 +406,36 @@ export interface ChooseOption {
 /** A list of trigger actions with those inside its `choose` options, in order (an option's after its `choose`). */
 export function allActions(actions: readonly TriggerAction[]): TriggerAction[] {
   return actions.flatMap((a) => (a.kind === "choose" ? [a, ...a.options.flatMap((o) => allActions(o.do))] : [a]));
+}
+
+/**
+ * A skill's hit-stops on its own operator, from a kit's triggers (timeDilation actions on its cast): the skill frame
+ * of each, the operator's time scales from there, and its condition where it has one (most often: controlled).
+ */
+export function castHitStops(triggers: readonly KitTrigger[], skillId: string): { readonly at: number; readonly scales: readonly number[]; readonly when?: Predicate }[] {
+  return triggers
+    .filter((t) => t.on.event === "cast" && t.on.skills?.includes(skillId) && t.by === "self")
+    .flatMap((t) => t.do.flatMap((a) => {
+      const when = a.if ?? t.if;
+      return a.kind === "timeDilation" && a.operator ? [{ at: t.delay ?? 0, scales: a.scales, ...(when ? { when } : {}) }] : [];
+    }));
+}
+
+/**
+ * The frames a dilation of these per-frame time scales takes from a clock: Σ (1 − scale), rounded; from what comes
+ * `own` of the clock's own frames after its start, only what it has taken by then (Last Rite's third attack: her stop
+ * at 26 slows to ×0.03 from ×0.30, so the hit at 27 comes 4 frames later, not the whole 10).
+ */
+export function heldFrames(scales: readonly number[], own = Infinity): number {
+  let held = 0;
+  let played = 0;
+  for (const s of scales) {
+    if (played >= own) break;
+    const share = played + s > own ? (own - played) / s : 1;
+    held += share * Math.max(0, 1 - s);
+    played += s;
+  }
+  return Math.round(held);
 }
 
 /**

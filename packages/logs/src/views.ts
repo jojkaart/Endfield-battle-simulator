@@ -24,7 +24,7 @@ import { atkSteps, type HitRecord } from "./hitexport.ts";
 import { FACTOR_STRETCH, factorStretches } from "./buildoffsets.ts";
 import { clockAt, clockReaches, droppedConflictText, holdPins, loggedBreaks, statusLanes, type ClockWhy, type HoldBound, type PlacedHolds } from "./holds.ts";
 import type { AppliedStop, TracedStatus, TriggerTrace } from "./replayrecord.ts";
-import { CAST_SLACK_MS, castFrames, castTimeStops, distinctCasts, placeHits, settleCheck, ultimateOverlaps, type LoggedCast, type NotJoined, type PlacedJoin, type PlacedTwin, type TimeStop } from "./logcasts.ts";
+import { CAST_SLACK_MS, castFrames, castTimeStops, distinctCasts, loggedFrames, placeHits, settleCheck, ultimateOverlaps, type LoggedCast, type NotJoined, type PlacedJoin, type PlacedTwin, type TimeStop } from "./logcasts.ts";
 import type { TwinMiss } from "./twins.ts";
 import { choiceWords, inTurnWords, joinWords, lateJoin, notJoinedWords, pastChannelWords, pathsWords, twinMissWords, twinWords } from "./placementwords.ts";
 import { castEventPlace, controlSourceText, controlSpans, eventPlaceText, loggedStaggerSpans, replayTimeStops, tickReadNote } from "./query.ts";
@@ -193,8 +193,8 @@ export function castsRecords(data: GameData, fx: LogFixture, f: CastsFilter = {}
     const p = placement.hits.get(h);
     // A delayed hit's slot frame is its logged one (PlacedHit.frame: the kit frame plus the engine's loggedDelay,
     // KitHit.enemyDelay and the hit-stop its landing holds the enemy by; rounds 32, 34 and 33's friction round).
-    const first = p?.hits[0] ? loggedDelay(p.hits[0]) : undefined;
-    const delay = p?.frame !== undefined && p.hits.length && first !== undefined && p.hits.every((k) => loggedDelay(k) === first) ? first : 0;
+    const delays = new Set(p?.frame === undefined ? [] : p.hits.map((h) => loggedDelay(h, loggedFrames(h)?.indexOf(p.frame as number) ?? -1) ?? 0));
+    const delay = delays.size === 1 ? ([...delays][0] as number) : 0;
     const where = p ? `${shortSkill(p.cast.group)}@${s(p.cast.start)} #${p.index}${p.frame !== undefined ? ` frame ${p.frame}${delay ? ` (logged: kit frame ${p.frame - delay} + delay ${delay})` : ""}` : ""}${p.sameAs ? " (same landing as another enemy's)" : ""}` : parseReactionEvent(h.event) ? "a status event" : "unplaced";
     // Whose skill the log credits the hit's Stagger to (LogHit.poise.origin), where that isn't the hit's own key or cast:
     // a projectile's or an entity's skill (Si's bursts by the stroke or Inksoul behind them).

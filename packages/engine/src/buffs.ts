@@ -61,7 +61,7 @@ export interface ActiveBuff {
   readonly noTickAtEnd?: true;
   /** Ends with its owner's cast of this index (KitBuff.endsWithCast). */
   readonly endsWithCast?: number;
-  /** Frames its cast's jumps took from it (it ends that much sooner): counted as time it had left when it ends. */
+  /** Frames its cast's jumps took from it (it ends that much sooner), less those its hit-stops gave it (clock.ts dilateClocks): counted as time it had left when it ends. */
   readonly skipped?: number;
   /** The BuffData buff it stands for (KitBuff.gameBuff). */
   readonly gameBuff?: string;
@@ -353,14 +353,15 @@ export function recordedOf(buffs: readonly ActiveBuff[]): number | undefined {
 /**
  * Frames the longest of some buffs had left at a frame (0 for buffs without an end), counting what its cast's jumps
  * took from it (`skipped`: casting.ts takeJump moves an endsWithCast buff's expiry that much sooner) as time it had
- * left: a `buffEnded` event's `remaining` is what its own timer lost to the jumps and a cut, so a trigger that gives
+ * left, and what the cast's hit-stops gave it as time it had not (negative where it outlived its own timer; the value
+ * `eventRemaining` is a buffEnded event's one reader, and Laevatain's twilight_pause_cut its one use in the kits): a
+ * `buffEnded` event's `remaining` is what its own timer lost to the jumps and a cut, so a trigger that gives
  * back an unused pause by it (Laevatain's twilight_pause_cut) holds for the cast's real length (docs/design/timeline.md
  * "A jump and a buff that ends with its cast"; round 70, the round-69-fire-chains report point 4).
  */
 export function remainingOf(buffs: readonly ActiveBuff[], frame: number): number {
-  let left = 0;
-  for (const b of buffs) if (Number.isFinite(b.expiresAt)) left = Math.max(left, b.expiresAt - frame + (b.skipped ?? 0));
-  return left;
+  const left = buffs.filter((b) => Number.isFinite(b.expiresAt)).map((b) => b.expiresAt - frame + (b.skipped ?? 0));
+  return left.length ? Math.max(...left) : 0;
 }
 
 /**

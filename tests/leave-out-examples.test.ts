@@ -16,9 +16,10 @@ const data = loadGameData();
  * tests/totals-leave-out.test.ts runs its 9d9b example.
  */
 const EXAMPLES: Record<string, { readonly fixture: string; readonly t: number; readonly operator: string; readonly assume: Readonly<Record<string, string>>; readonly counted: Readonly<Record<string, string>>; readonly rows: number }> = {
-  // Tangtang's first battle-skill shot in c627 (4.70 s): the log's bar takes no step for it, the cast's later shots
-  // logged (a channel landing on an enemy in reach late); with it the 4.77 and 4.83 s shots, three rows.
-  whiff: { fixture: "c627", t: 4700, operator: "chr_0027_tangtang", assume: {}, counted: { "totals-whiffs": "counted" }, rows: 3 },
+  // Tangtang's third battle-skill shot in c627 (4.80 s; 4.70 s until round 91, whose hit-stops hold her shots apart as
+  // the log does): the log's bar takes no step for it, the cast's first two logged; with it the 4.90 and 5.30 s shots,
+  // three rows.
+  whiff: { fixture: "c627", t: 4800, operator: "chr_0027_tangtang", assume: {}, counted: { "totals-whiffs": "counted" }, rows: 3 },
 };
 
 describe("each totals leave-out's cited example", () => {

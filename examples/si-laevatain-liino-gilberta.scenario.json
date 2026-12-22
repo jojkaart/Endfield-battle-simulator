@@ -1,6 +1,6 @@
 {
   "$schema": "../schemas/scenario.schema.json",
-  "description": "A full team of the owner's favourites at the owner's potentials (6-stars P0, Gilberta P2 since 2026-12-19):Si (Team Position 01, the controlled operator; the build of si-jade-vessel.json at P0), Laevatain (laevatain-forgeborn.json at P0), Liino (liino-heal-usp.json) and Gilberta (gilberta-usp02.json) vs Rhodagn, every ultimate charged, 20 s. The rotation is the one efsim search found without swaps (the owner doesn't swap; 2026-10-25, --beam 12: beams 6 / 12 / 24 gave 2,434,451 / 2,650,070 / 2,691,389, the best kept), so it's a search result, not a hand-written plan: Si does every basic attack and dive, the others cast their skills. With swaps the search found 3,464,381 (in-game tests 15 and 97 decide how real that is). Re-searched 2026-11-16 after Haste stopped speeding casts (in-game test 19, the logs) and teammates' pause went to 6.5 s: --beam 12, beams 6 / 12 / 24 gave 2,570,407 / 2,570,407 / 2,603,570, the best kept. Round 53: Liino's combo at 6.33 s dropped (her own Cosmovoice bomb's Electrification opens no window of hers), the steps after it freed of their times (each as soon as it can): 2,669,289 → 2,658,064. Since 2026-12-06 (round 55: combo-queue defaults to queue, the oldest combo icon first, a tie by team order, in-game test 126) it sets the game's combo priority to Si, Gilberta, Laevatain: Gilberta's and Laevatain's icons come up together at 2 s and Laevatain presses hers later; the total unchanged.",
+  "description": "A full team of the owner's favourites at the owner's potentials (6-stars P0, Gilberta P2 since 2026-12-19):Si (Team Position 01, the controlled operator; the build of si-jade-vessel.json at P0), Laevatain (laevatain-forgeborn.json at P0), Liino (liino-heal-usp.json) and Gilberta (gilberta-usp02.json) vs Rhodagn, every ultimate charged, 20 s. The rotation is the one efsim search found without swaps (the owner doesn't swap; 2026-10-25, --beam 12: beams 6 / 12 / 24 gave 2,434,451 / 2,650,070 / 2,691,389, the best kept), so it's a search result, not a hand-written plan: Si does every basic attack and dive, the others cast their skills. With swaps the search found 3,464,381 (in-game tests 15 and 97 decide how real that is). Re-searched 2026-11-16 after Haste stopped speeding casts (in-game test 19, the logs) and teammates' pause went to 6.5 s: --beam 12, beams 6 / 12 / 24 gave 2,570,407 / 2,570,407 / 2,603,570, the best kept. Round 53: Liino's combo at 6.33 s dropped (her own Cosmovoice bomb's Electrification opens no window of hers), the steps after it freed of their times (each as soon as it can): 2,669,289 → 2,658,064. Since 2026-12-06 (round 55: combo-queue defaults to queue, the oldest combo icon first, a tie by team order, in-game test 126) it sets the game's combo priority to Si, Gilberta, Laevatain: Gilberta's and Laevatain's icons come up together at 2 s and Laevatain presses hers later; the total unchanged. Since 2026-12-22 (round 91: an operator's own hit-stops hold their clock) the timeline no longer played (2,581,190 before); searched again, efsim search --single (beam 24): 2,642,084, against 2,375,894 for the old one repaired. A lower bound.",
   "team": [
     {
       "operator": "chr_0036_jsspsi",
@@ -139,13 +139,13 @@
       "at": 0
     },
     {
-      "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_normal_skill",
+      "operator": "chr_0013_aglina",
+      "skill": "chr_0013_aglina_ultimate_skill",
       "at": 0
     },
     {
-      "operator": "chr_0013_aglina",
-      "skill": "chr_0013_aglina_ultimate_skill",
+      "operator": "chr_0036_jsspsi",
+      "skill": "chr_0036_jsspsi_normal_skill",
       "at": 0
     },
     {
@@ -155,13 +155,8 @@
     },
     {
       "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_normal_skill",
-      "at": 0
-    },
-    {
-      "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_ultimate_skill",
-      "at": 0.13333333333333333
+      "at": 0
     },
     {
       "operator": "chr_0036_jsspsi",
@@ -176,126 +171,167 @@
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_ult_attack1",
-      "at": 2.6666666666666665
+      "at": 2.533333333333333
     },
     {
       "operator": "chr_0036_jsspsi",
       "skill": "chr_0036_jsspsi_normal_skill_1",
-      "at": 2.8666666666666667
+      "at": 2.8
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_ult_attack2",
-      "at": 3.2333333333333334
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_ult_attack3",
-      "at": 4.133333333333334
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_ult_attack4",
-      "at": 4.6
+      "at": 3.1666666666666665
     },
     {
       "operator": "chr_0036_jsspsi",
       "skill": "chr_0036_jsspsi_normal_skill_2",
-      "at": 4.6
+      "at": 3.533333333333333
+    },
+    {
+      "operator": "chr_0036_jsspsi",
+      "skill": "chr_0036_jsspsi_normal_skill",
+      "at": 3.8
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_ult_attack3",
+      "at": 4.2
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_ult_attack4",
+      "at": 4.8
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_ult_attack1",
-      "at": 5.766666666666667
+      "at": 6.233333333333333
+    },
+    {
+      "operator": "chr_0036_jsspsi",
+      "skill": "chr_0036_jsspsi_normal_skill_1",
+      "at": 6.233333333333333
     },
     {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_ult_attack2",
-      "at": 6.333333333333333
+      "at": 6.866666666666666
     },
     {
       "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_ult_attack3"
+      "skill": "chr_0016_laevat_ult_attack3",
+      "at": 7.9
     },
     {
       "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_ult_attack4"
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_ult_attack1"
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_ult_attack2"
+      "skill": "chr_0016_laevat_ult_attack4",
+      "at": 8.5
     },
     {
       "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_normal_skill"
+      "skill": "chr_0036_jsspsi_normal_skill_2",
+      "at": 8.5
     },
     {
       "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_ult_attack3"
+      "skill": "chr_0016_laevat_ult_attack1",
+      "at": 9.933333333333334
     },
     {
       "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_ult_attack4"
+      "skill": "chr_0016_laevat_ult_attack2",
+      "at": 10.566666666666666
     },
     {
       "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_ult_attack1"
+      "skill": "chr_0016_laevat_ult_attack3",
+      "at": 11.6
     },
     {
       "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_ult_attack2"
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_ult_attack3"
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_ult_attack4"
+      "skill": "chr_0016_laevat_ult_attack4",
+      "at": 12.2
     },
     {
       "operator": "chr_0035_liino",
-      "skill": "chr_0035_liino_normal_skill_end"
+      "skill": "chr_0035_liino_normal_skill_end",
+      "at": 12.2
     },
     {
       "operator": "chr_0035_liino",
-      "skill": "chr_0035_liino_normal_skill"
+      "skill": "chr_0035_liino_normal_skill",
+      "at": 12.2
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_ult_attack1",
+      "at": 13.633333333333333
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_ult_attack2",
+      "at": 14.266666666666667
     },
     {
       "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_normal_skill_1"
-    },
-    {
-      "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_normal_skill_2"
+      "skill": "chr_0036_jsspsi_normal_skill",
+      "at": 14.266666666666667
     },
     {
       "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_combo_skill"
+      "skill": "chr_0016_laevat_ult_attack3",
+      "at": 15.3
     },
     {
       "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_ult_attack1"
-    },
-    {
-      "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_ult_attack2"
+      "skill": "chr_0016_laevat_ult_attack4",
+      "at": 15.9
     },
     {
       "operator": "chr_0035_liino",
-      "skill": "chr_0035_liino_normal_skill_end"
+      "skill": "chr_0035_liino_normal_skill_end",
+      "at": 15.9
+    },
+    {
+      "operator": "chr_0036_jsspsi",
+      "skill": "chr_0036_jsspsi_normal_skill_1",
+      "at": 16.033333333333335
+    },
+    {
+      "operator": "chr_0036_jsspsi",
+      "skill": "chr_0036_jsspsi_normal_skill_2",
+      "at": 16.766666666666666
     },
     {
       "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_ult_attack1"
+      "skill": "chr_0016_laevat_combo_skill",
+      "at": 17.033333333333335
+    },
+    {
+      "operator": "chr_0035_liino",
+      "skill": "chr_0035_liino_combo_skill",
+      "at": 17.033333333333335
+    },
+    {
+      "operator": "chr_0036_jsspsi",
+      "skill": "chr_0036_jsspsi_combo_skill",
+      "at": 17.133333333333333
     },
     {
       "operator": "chr_0016_laevat",
-      "skill": "chr_0016_laevat_ult_attack2"
+      "skill": "chr_0016_laevat_ult_attack1",
+      "at": 18.933333333333334
+    },
+    {
+      "operator": "chr_0035_liino",
+      "skill": "chr_0035_liino_normal_skill",
+      "at": 19.3
+    },
+    {
+      "operator": "chr_0016_laevat",
+      "skill": "chr_0016_laevat_ult_attack2",
+      "at": 19.566666666666666
     }
   ]
 }

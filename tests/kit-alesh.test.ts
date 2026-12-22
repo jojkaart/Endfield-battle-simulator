@@ -6,8 +6,9 @@ import { describe, expect, it } from "vitest";
 import { advance, apply, Attr, chanceJumpsOf, computeStats, pathLandings, pathTwin, skippedHits, createContext, evalContext, evaluate, init, type Build, type GameData, type KitBuff, type KitHit, type KitTrigger, type LandedHit, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
+import { withoutHitStops } from "./helpers/rotation.ts";
 
-const data = loadGameData();
+const data = withoutHitStops(loadGameData());
 const A = "chr_0024_deepfin";
 const P = A + "_";
 const E = "chr_0021_whiten";

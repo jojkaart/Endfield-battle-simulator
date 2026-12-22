@@ -7,8 +7,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { advance, apply, createContext, init, replayCast, activeAt, FPS, type Build, type GameData, type KitHit, type KitTrigger, type OperatorKit, type RotationAction, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData, withKitFiles } from "@efsim/data";
+import { withoutHitStops } from "./helpers/rotation.ts";
 
-const data = loadGameData();
+// Without the compiled hit-stops: the hand-made one alone.
+const data = withoutHitStops(loadGameData());
 const build = JSON.parse(readFileSync(new URL("../examples/laevatain-forgeborn.json", import.meta.url), "utf8")) as Build;
 const op = build.operator;
 const kit = data.kits.operators[op] as OperatorKit;

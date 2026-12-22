@@ -12,7 +12,7 @@ import { applyToEnemy, expireStatus } from "../status.ts";
 import { FPS } from "../units.ts";
 import { type Clock, type LandedHit, type Origin, type PendingHit, type Stacks, type TimelineContext, type TimelineState, type TriggerRefusal, type WindowOpener, windowBefore, withWindowEvent } from "./state.ts";
 import { COMBO_WINDOW_FRAMES, DODGE, JUMP, LINK_FRAMES } from "./rules.ts";
-import { panelAt, skillCosts, timingOf } from "./context.ts";
+import { enemyAwayAt, panelAt, skillCosts, timingOf } from "./context.ts";
 import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, spareOf } from "./clock.ts";
 import { engineReading } from "../assumptions.ts";
 import { cooldownEnd, gainEnergy, gainSp, maxEnergy, rateProgress, rateReady, readySettings, rebaseCooldowns, spGrantOf } from "./resources.ts";
@@ -462,8 +462,9 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         st = endControl(st, a.status, frame);
         break;
       case "timeDilation":
-        // A hit-stop on the owner's own clock and the enemy's (its effectTargets): clock.ts dilateClocks.
-        st = dilateClocks(ctx, st, owner, frame, a);
+        // A hit-stop on the owner's own clock and the enemy's (its effectTargets): clock.ts dilateClocks. A skill's own
+        // needs a target (CheckEntityNum ≥ 1): none while the enemy is away.
+        if (!("skill" in a) || !enemyAwayAt(ctx.scenario, frame)) st = dilateClocks(ctx, st, owner, frame, a);
         break;
       case "link": {
         const n = Math.max(0, Math.round(evaluate(a.count ?? 1, ec())));

@@ -6,11 +6,11 @@
 // fixtures/pending/zmdlogs-7e19489ae503.json checks his hits against a log (29 of 29 match: tests/logs.test.ts once it moves).
 import { describe, expect, it } from "vitest";
 import { SP, computeStats, createContext, earliestStart, init, skillValue, type Build, type LandedHit, type RotationAction, type StatPanel, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
-import { playRotation } from "./helpers/rotation.ts";
+import { playRotation, withoutHitStops } from "./helpers/rotation.ts";
 import { loadGameData } from "@efsim/data";
 import { readBuild, readScenario } from "@efsim/cli";
 
-const data = loadGameData();
+const data = withoutHitStops(loadGameData());
 const O = "chr_0029_pograni";
 const P = O + "_";
 const C = "chr_0005_chen";

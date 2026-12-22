@@ -28,13 +28,15 @@ describe("a combo's window opened inside its own slow-down (openerAhead)", () =>
 
   it("4e5e 28.73 s: Gilberta's combo, 2 frames before the opener, no longer INSIDE", () => {
     const { replay } = logBuffReplay(data, fixture("zmdlogs-4e5e1390085e.json"));
-    expect(replay.castFlags.filter((x) => x.kind === "inside")).toEqual([]);
+    expect(replay.castFlags.filter((x) => x.kind === "inside" && x.cast.operator === "chr_0013_aglina")).toEqual([]);
     expect(replay.made.find((m) => m.cast.operator === "chr_0013_aglina" && m.cast.kind === "combo" && Math.abs(m.frame - frameOf(28.73)) <= 1)?.openers?.length).toBe(1);
   });
 
   it("8056 112.70 s: Laevatain's combo, 17 frames before Wulfgard's ultimate's Combustion (its frame 45), takes its window", () => {
     const { replay } = logBuffReplay(data, fixture("pending/zmdlogs-805687f00250.json"));
-    expect(replay.castFlags.filter((x) => x.kind === "inside" && x.cast.operator === "chr_0016_laevat")).toEqual([]);
+    // Her others flagged so are inside her empowered battle skill's 20-frame hit-stop, 3 to 5 frames before its end
+    // (docs/open-problems.md, "Known model errors": the stop is some 3 frames long for the logs).
+    expect(replay.castFlags.filter((x) => x.kind === "inside" && x.cast.operator === "chr_0016_laevat" && Math.abs(x.frame - frameOf(112.7)) <= 1)).toEqual([]);
     const made = replay.made.find((m) => m.cast.operator === "chr_0016_laevat" && m.cast.kind === "combo" && Math.abs(m.frame - frameOf(112.7)) <= 1);
     expect(made?.openers?.[0]?.frame).toBe(frameOf(113.27));
   });

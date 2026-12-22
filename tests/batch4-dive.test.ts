@@ -26,9 +26,10 @@ import {
   type TimelineState,
 } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
+import { withoutHitStops } from "./helpers/rotation.ts";
 import { landedHits } from "@efsim/engine/core";
 
-const data = loadGameData();
+const data = withoutHitStops(loadGameData());
 const build = JSON.parse(readFileSync(new URL("../examples/laevatain-forgeborn.json", import.meta.url), "utf8")) as Build;
 const si = JSON.parse(readFileSync(new URL("../examples/si-jade-vessel.json", import.meta.url), "utf8")) as Build;
 const L = "chr_0016_laevat_";
