@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-22: Round 91: a melee operator's own hit-stops hold their clock; one derived mechanism for every kit](2026-12-22-05-round-91-a-melee-operator-s-own-hit-stops-hold-their-clock.md)
 - [2026-12-22: Round 89: Rossi's ring and hit-stops, jumps under a hold, the icon behind a buff's window](2026-12-22-03-round-89-rossi-s-ring-and-hit-stops-jumps-under-a-hold-the.md)
 - [2026-12-22: Round 86: Akekuri's team as the example, and who takes Mimino's slot](2026-12-22-02-round-86-akekuri-s-team-as-the-example-and-who-takes-mimino.md)
 - [2026-12-22: Friction round 84: the paperwork](2026-12-22-01-friction-round-84-the-paperwork.md)

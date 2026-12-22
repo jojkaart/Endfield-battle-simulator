@@ -134,32 +134,16 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    takeJump `held`; no log moved;
    docs/journal/2026-12-22-03-round-89-rossi-s-ring-and-hit-stops-jumps-under-a-hold-the.md).
 5. **A controlled melee operator's basic attacks run too fast: their own
-   hit-stops aren't held** (round 89, 2026-12-22). Every melee basic
-   attack has a HitStopAction on its attacker (affectType 0 or 2, 0.03 to
-   0.35 s, `efsim gamedata find HitStopAction`), which the engine leaves
-   out, and the logs show it: the next chain step's press less its
-   window's first frame (`zmdlogs unaided --all --kept-from 6b45d293
-   --chain-pairs --json`, `offset`) peaks at −1 to +2 for the ranged
-   (Arcane, Perlica, Typhoeus; no such stop) and for Chen, melee, whose
-   stops the data disables but attack 5's, at +2 to +4 behind 0.05 to 0.08 s (Laevatain's
-   attacks 2 to 4, Si's attack 2), +4 to +6 behind 0.15 s (Si's attack 3,
-   77 of 131 pairs; the Endministrator's attack 3 at +5 to +9 behind
-   0.19 s) and +4 to +12 behind 0.2 to 0.3 s (attack 5 of Si, Laevatain
-   and the Endministrator, whose next press almost never comes sooner: 5
-   of 191 pairs before +4). About 19 frames on Si's 102-frame chain. A
-   simulation presses each at its window, so a melee operator in control
-   gets more attacks, SP and energy than the game gives, and a ranged one
-   doesn't: a bias between teams. Si's stops alone, as cast triggers in
-   her kit at ×0.1 while she's controlled, take 1.7% (full energy) and
-   1.9% (from zero) off the Si, Mimino, Rossi, Akekuri list over 16 seeds.
-   **Fix:** the compiler reads a skill's HitStopActions into its timing
-   (frame, frames held, the main-character check most sit behind) and
-   castSkill holds the operator's clock by them, as kits.ts
-   hitStopAsDilation does for a named one; the named curves
-   (char_normal_attack, char_hard_stop, common) aren't in the data, so the
-   length held comes from these offsets; the placement adds what a hit of
-   the same cast waits (KitHit.ownHeld). It moves every log with a melee
-   operator in control and every example list. No test pins it yet.
+   hit-stops aren't held**: fixed (round 91,
+   docs/journal/2026-12-22-05-round-91-a-melee-operator-s-own-hit-stops-hold-their-clock.md;
+   docs/design/timeline.md "A skill's HitStopActions").
+   **Still possible:** the stops whose condition the compiler can't say
+   (listed there); how much of its length `common` holds (7 gaps); Arcane's
+   attack 5 → 1, Rossi's attack 5 → 1 and Zhuang Fangyi's attack 3 → 4
+   pressed before their window in the logs, which no stop explains;
+   Camille's second combo as a teammate's, whose hits at frames 20 and 33
+   come 6.4 frames apart instead of 13 (6 gaps): 4e5e's battle skill at
+   63.01 s then reads 8 frames before the combo lets it start.
 
 ## Mimino (game 1.7.2): her first logs (batch 6, 2026-12-18)
 
@@ -722,7 +706,7 @@ the simulation had the same event later in 112 and none within 10 s in
    20 of 33, Arcane 17 of 95; few seconds, "a basic held by a basic's
    lock" 61 roots, 12 s), spread like a player's timing: a dash
    cancelling the recovery, as test 133 asks of a step; the attacker's
-   own hit-stop (HitStopAction on the attacker: "Known model errors" 5);
+   own hit-stop, ruled out (round 91 holds it; the three are ranged);
    the 1-frame grain of the placement against a window's
    first frame.
    **Round 74 (agent C), Typhoeus's holds** (`zmdlogs unaided <her 22
@@ -7466,7 +7450,7 @@ keeps a listed buff to its listing's end.
 - The other direction: runs that end before the replay's expiry (about 7%: a refresh or a cut the replay doesn't make,
   or a kit's duration).
 - Liino's beats running fast (4d60 1.36 s for 1.5) are the other direction: not a hold.
-- Rossi's combo Crit DMG window both longer and shorter than the replay's (round 30: its own combo's slow-down doesn't hold it as it is created, own-slowdown `created`; "The 1.7 log refresh" above); Gilberta's 5 s Susceptibility listed
+- Rossi's combo Crit DMG window both longer and shorter than the replay's (round 30: its own combo's slow-down doesn't hold it as it is created, own-slowdown `created`; "The 1.7 log refresh" above); **round 91: longer.** Round 89 places her sequence 2 0.33 s sooner (its hit-stop), and round 30's bounds were read against the later start. Now the logs' end (`zmdlogs clock --kit-buff chr_0028_wulfa:combo_crit --all --by-damage`) is later than the replay's in 16 of 23 windows, by 0.2 to 0.7 s, and under own-slowdown `holds` (13 frames more) in 4 (one sooner): 489c's 6 mismatches → 3, 747 → 752 plain, which is what round 89 lost there. Not changed: over every log `holds` reads the listed buffs worse (hold-out mismatch 10.4 → 11.2%, development mean |damage error| 1.3 → 1.4%). **Still possible:** the slow-down holds what sequence 2 creates and not a plain combo's buffs; her combo's two dilations (0.4 and 0.633 s) apart; the round-30 evidence of the other holders read again; Gilberta's 5 s Susceptibility listed
   8.6–12.5 s (beyond 40%: a refresh?); her Vulnerable stacks outliving 20 s by 0.4–1.6 s on the tower bosses: within
   what dodges hold (4360 fixed 2026-11-23: an instance buff's run as a clock; 9847 open, "Gilberta's Susceptibility").
 

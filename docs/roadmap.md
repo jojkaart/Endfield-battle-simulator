@@ -18,10 +18,10 @@ only where it hides such a mechanism.
 
 ## Next steps
 
-- **A melee operator's own hit-stops** (round 89, open-problems "Known model errors" 5): the engine lets a
-  controlled melee operator attack 10–20% faster than the logs do (Si's chain about 19 of 102 frames), a ranged
-  one not: about −1.8% on the Si team by a first try, a bias between teams; a round of its own (every log and
-  example list moves).
+- **Lists searched before round 91** (a melee operator's own hit-stops now hold their clock; done 2026-12-22):
+  Estella's and Laevatain's were tuned to the faster chain; search them again.
+- **`own-slowdown`** (open-problems "Rossi's combo Crit DMG window"): once her combo is placed 10 frames sooner, her
+  crit buff's logged ends fit `holds`, not the default; the listed buffs of the hold-outs say the default.
 - **Time gates** (rounds 43, 45, 47, 49, 50): the chain windows match the logs; Si's
   Final Stroke runs beside her action, startCdFrame starts cooldowns; a
   combo trigger during the cooldown opens the window from the trigger (test 60

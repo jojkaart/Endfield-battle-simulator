@@ -1012,6 +1012,7 @@ function statusHits(fx: LogFixture, statuses: readonly string[] | undefined, by:
   });
 }
 
+
 /** A hit's landing frames (a count past its frames repeats the last, `framesEvery` apart); null when it has none. */
 export function landingFrames(h: KitHit): number[] | null {
   if (!h.frames?.length) return null;
@@ -1025,7 +1026,7 @@ export function landingFrames(h: KitHit): number[] | null {
  * and the hit-stop its landing makes on the enemy on top (KitHit.enemyHeld: Typhoeus's 5th arrow, 10 + 8).
  */
 export function loggedFrames(h: KitHit): number[] | null {
-  return landingFrames(h)?.map((f) => f + (loggedDelay(h) ?? 0)) ?? null;
+  return landingFrames(h)?.map((f, k) => f + (loggedDelay(h, k) ?? 0)) ?? null;
 }
 
 /**

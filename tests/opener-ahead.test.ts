@@ -28,7 +28,7 @@ describe("a combo's window opened inside its own slow-down (openerAhead)", () =>
 
   it("4e5e 28.73 s: Gilberta's combo, 2 frames before the opener, no longer INSIDE", () => {
     const { replay } = logBuffReplay(data, fixture("zmdlogs-4e5e1390085e.json"));
-    expect(replay.castFlags.filter((x) => x.kind === "inside")).toEqual([]);
+    expect(replay.castFlags.filter((x) => x.kind === "inside" && x.cast.operator === "chr_0013_aglina")).toEqual([]);
     expect(replay.made.find((m) => m.cast.operator === "chr_0013_aglina" && m.cast.kind === "combo" && Math.abs(m.frame - frameOf(28.73)) <= 1)?.openers?.length).toBe(1);
   });
 

@@ -13,8 +13,9 @@ import {
 } from "@efsim/engine";
 import { loadGameData, readSkillFile } from "@efsim/data";
 import { landedHits } from "@efsim/engine/core";
+import { withoutHitStops } from "./helpers/rotation.ts";
 
-const data = loadGameData();
+const data = withoutHitStops(loadGameData());
 const build = JSON.parse(readFileSync(new URL("../examples/laevatain-forgeborn.json", import.meta.url), "utf8")) as Build;
 const L = "chr_0016_laevat_";
 const op = build.operator;

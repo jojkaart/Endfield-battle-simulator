@@ -29,7 +29,7 @@ import { nodeType } from "./nodeType.ts";
 import { parseJsonExact } from "./json.ts";
 import { sourceDir } from "./sources.ts";
 import { versionCache } from "./versions.ts";
-import { isSkillFileListed, skillFilePath } from "./skillData.ts";
+import { attackerHitStop, isSkillFileListed, skillFilePath } from "./skillData.ts";
 import { isBuffFileListed } from "./buffData.ts";
 
 const FPS = 30;
@@ -76,6 +76,8 @@ export interface CompiledValue {
   readonly expr?: string;
   /** The key is runtime state (SkillData blackboard isDynamic, e.g. a hit counter): its default is its starting value. */
   readonly dynamic?: true;
+  /** A flag one side of a condition set (0 on the other): its value there and the condition (the Endministrator's isHitbyMain, set while controlled). */
+  readonly flag?: { readonly pred: Predicate; readonly value: number };
 }
 
 /**
@@ -220,6 +222,18 @@ export interface CompiledCast extends Placement {
   readonly followed: boolean;
 }
 
+/**
+ * A HitStopAction on the attacker in the skill's own timeline (skillData.ts attackerHitStop). One in a projectile's or
+ * entity's file holds that entity's clock, one in a buff's the buff's holder's: neither is read here.
+ */
+export interface CompiledHitStop extends Placement {
+  readonly seconds: number;
+  /** The named curve, or "direct" with its own keys. */
+  readonly curve: string;
+  /** The frames it holds the operator's clock. */
+  readonly held: number;
+}
+
 /** On whom a created buff goes: the operator, the enemy (a target group of enemies), the context's target (the enemy hit, in a hit or projectile), the team, an aura's members, or not known. */
 export type BuffTarget = "self" | "enemy" | "target" | "team" | "aura" | "unknown";
 
@@ -261,6 +275,7 @@ export interface CompiledSkill {
   readonly jumps: readonly CompiledJump[];
   readonly casts: readonly CompiledCast[];
   readonly buffs: readonly CompiledBuff[];
+  readonly hitStops: readonly CompiledHitStop[];
   /** Assumptions made and things not followed. */
   readonly notes: readonly string[];
   /** Every file read, the skill's own first. */
@@ -422,6 +437,7 @@ class Compiler {
   readonly jumps: CompiledJump[] = [];
   readonly casts: CompiledCast[] = [];
   readonly buffs: CompiledBuff[] = [];
+  readonly hitStops: CompiledHitStop[] = [];
   readonly notes = new Set<string>();
   readonly files: string[] = [];
   /** The choice actions met, numbered in the order first walked (BranchStep.site). */
@@ -533,6 +549,7 @@ class Compiler {
       jumps: this.jumps,
       casts: this.casts,
       buffs: this.buffs,
+      hitStops: this.hitStops,
       notes: [...this.notes],
       files: this.files,
     };
@@ -622,7 +639,7 @@ class Compiler {
         if (r.value === null) {
           // The rest runs only if the gate holds: what it writes is known only on that path.
           const site = this.site(raw);
-          this.fork(here, [(c) => this.execActions(actions, i + 1, start, end, this.sub(c, `if ${r.label}`, site, 0, r.pred)), () => {}]);
+          this.fork(here, [(c) => this.execActions(actions, i + 1, start, end, this.sub(c, `if ${r.label}`, site, 0, r.pred)), () => {}], r.pred);
           return;
         }
         continue;
@@ -639,9 +656,9 @@ class Compiler {
   /**
    * Runs alternatives (undecided branches) each on its own copy of the
    * blackboard; afterwards a key keeps a value only if every alternative
-   * left it the same.
+   * left it the same (`pred`: the first of two is taken while it holds, so a key it sets is a flag of it).
    */
-  private fork(ctx: Ctx, alternatives: readonly ((c: Ctx) => void)[]) {
+  private fork(ctx: Ctx, alternatives: readonly ((c: Ctx) => void)[], pred: Predicate | null = null) {
     const results = alternatives.map((run) => {
       const bb: BB = new Map(ctx.bb);
       run({ ...ctx, bb });
@@ -650,7 +667,9 @@ class Compiler {
     for (const k of new Set(results.flatMap((m) => [...m.keys()]))) {
       const vs = results.map((m) => m.get(k));
       const same = vs.every((v) => JSON.stringify(v) === JSON.stringify(vs[0]));
-      ctx.bb.set(k, same && vs[0] ? vs[0] : UNKNOWN(`$${k}?`));
+      const [on, off] = vs;
+      const flag = pred && on && isLiteral(on) && off && isKnown(off) && off.value === 0 ? { flag: { pred, value: on.value as number } } : {};
+      ctx.bb.set(k, same && on ? on : { ...UNKNOWN(`$${k}?`), ...flag });
     }
   }
 
@@ -673,8 +692,15 @@ class Compiler {
         // Only literals and runtime state: a skill value's default isn't its level value.
         const decidable = (v: CompiledValue) => (ctx.repeated ? isLiteral(v) : isKnown(v));
         if (decidable(x) && decidable(y)) return { value: cmp(x.value as number, y.value as number, code), label: `${label} (${fmt(x.value as number)} vs ${fmt(y.value as number)})`, pred: null };
+        if (x.flag && isLiteral(y) && !ctx.repeated) {
+          const [on, off] = [cmp(x.flag.value, y.value as number, code), cmp(0, y.value as number, code)];
+          return on === off ? { value: on, label, pred: null } : open(label, on ? x.flag.pred : { not: x.flag.pred });
+        }
         return open(label, this.gatePred(x, code, y));
       }
+      case "CheckTargetContains":
+        // Whether one target group holds another's target: one enemy is in every group that found one.
+        return { value: true, label: "target in group", pred: null };
       case "CheckEntityNum": {
         const label = `targets ${sym(a["compareType"])} ${String(a["minNum"] ?? 0)}`;
         // Counts the skill's targets: one enemy in this simulator (not spawned entities or teammates).
@@ -856,6 +882,11 @@ class Compiler {
       case "CreateBuffAction":
         // autoFinishByAction in the skill's own timeline: the buff ends with its clip (frames of an entity's or a buff's timeline aren't the cast's).
         return this.createBuffs((a["buffs"] ?? []) as Obj[], start, ctx, this.buffTarget(a, ctx), `CreateBuff@${start}`, this.value(a["count"], ctx.bb), undefined, a["autoFinishByAction"] === true && ctx.file === this.root && !ctx.buffSpan && !ctx.repeated ? end : undefined);
+      case "HitStopAction": {
+        const s = ctx.file === this.root && !ctx.buffSpan ? attackerHitStop(a) : null;
+        if (s) this.hitStops.push({ ...this.place(ctx, start), ...s });
+        return;
+      }
       case "AuraAction":
         return this.aura(a, start, end, ctx);
       case "CreateGlobalBuffAction":
@@ -883,7 +914,7 @@ class Compiler {
           this.fork(ctx, [
             (c) => this.execSeq(a["succeedActions"] as Sequence, start, end, this.sub(c, `if ${r.label}`, site, 0, r.pred)),
             (c) => this.execSeq(a["failActions"] as Sequence, start, end, this.sub(c, `if not ${r.label}`, site, 1, not(r.pred))),
-          ]);
+          ], r.pred);
         }
         return;
       }

@@ -131,8 +131,8 @@ frame 58 across Si's combo slow-down in 9a80).
 A later spend never shortens the pause after an earlier one.
 Curves: inline Unity curves are evaluated (Hermite); of the named ones only
 `ComboSkill` (0.01 for 40% of the duration, up to 1 at 93%, ramp taken as
-linear) and `RESETto1` are known. Not modelled yet: the attacker
-pauses of most basic attacks (HitStopAction, 0.03–0.4 s) and jumps (Ti3).
+linear) and `RESETto1` are known; a HitStopAction's are below. Not
+modelled yet: jumps (Ti3).
 **Layer-1 dilations that aren't a control hold no clock** (round 35,
 docs/journal/2026-12-02-21-round-35-freezes-a-layer-1-dilation-holds-no-clock-the.md):
 the data's layer-1 TimeDilationActions on an operator or on the enemy
@@ -161,13 +161,15 @@ freezes below are controls.
 its timeline action's frame (`skill`, `frame`: kits.ts skillDilationOf,
 targetSource 1 and 4 the owner, a curve the compiler doesn't know only
 with the kit's own `scale`; `gamedata dilations --targeted` prints each
-skill dilation's frame; no kit uses it yet); the loader reads its one TimeDilationAction's curve
+skill dilation's frame); the loader reads its one TimeDilationAction's curve
 (sampled mid-frame as a slow-down's) and its effectTargets (targetSource
 4 the holder, 1 the source, 0 the context's target), and the engine
 holds each clock it names by the frames the curve takes (Σ 1 − scale),
 as a stop is held (shifted at its start, exact once it ends): the
-owner's own clock (its current action, so its next press; its hits on
-the way, its delayed actions; not the buffs on it, which run on, round 89:
+owner's own clock (its current action, so its next press, and what that
+cast still has to do; not a projectile or entity already out, round 91:
+Tangtang's spouts tick on time through her battle skill's stops; not the
+buffs on it, which run on, round 89:
 Rossi's Wolven Blood ends on time across her combo's hit-stops, and held
 by them 8f32 lost 50 plain hits and 1b17 28; not its Arts
 Bursts), as a perfect dodge holds the dodger, and the enemy's (its
@@ -200,22 +202,42 @@ priority -1742631616), so it can't be one that ends at once while Si's
 holds; what Si's has and hers lacks is the control (applyTags
 Immobilization, countAsControlled): the enemy stands still for her
 teleport and slash, its timers run on (round 35).
-**A skill's HitStopAction** (round 89) is the same action by the skill
-and its timeline action's frame, `{ "kind": "timeDilation", "skill",
-"frame" }` (packages/data kits.ts `hitStopAsDilation`): its duration and
-own curve, on the attacker's clock alone (affectType 0 and 2). The
-target's part holds nothing the logs show: with the enemy's clock and
+**A skill's HitStopActions** (rounds 89 and 91) are the same action by the
+skill and its timeline action's frame, `{ "kind": "timeDilation", "skill",
+"frame" }`. No kit writes them: the compiler reads every enabled one on
+the attacker (affectType 0 and 2) with the conditions around it
+(skillCompile.ts CompiledSkill.hitStops, 294 of them), and the loader makes
+each a trigger on the skill's cast, delayed to its frame (kits.ts
+`hitStopTriggers`, ids `hitstop:<skill>:<i>`). What the conditions are in
+the data: nearly every basic attack's, dive's and finisher's asks for the
+main character, so a teammate's own attacks run unheld (Last Rite's attack
+2: +2.1 frames between its hits in control, −0.2 as a teammate); most
+battle skills', combos' and ultimates' ask for nothing, so they hold a
+teammate too (Pogranichnik's battle skill 4.3 of 4.5 frames, Arclight's
+combo 4.0 and 4.6 of 4). They sit under a hit's target search, so one does
+nothing while the enemy is away (actions.ts). Frames held (skillData.ts
+`HIT_STOP_SHARES`): a direct curve's own (Σ 1 − scale); the named curves
+aren't in the data, so their share of the duration comes from the logs'
+gaps between two landings of one cast and from the chains' offsets
+(scripts/probes/hitstop/held-share.ts, `zmdlogs unaided --all
+--chain-pairs --offsets`): `char_normal_attack` all of it,
+`char_hard_stop` 0.85, the rest (`common` among them, few samples) 0.95.
+A press judged while a stop of the running cast is still to come waits for
+it (timing.ts `mayMove`). The loader gives each landing the frames its own
+cast's stops hold it by (KitHit.ownHeld, per landing), which `loggedDelay`
+adds to the frame the log check places the cast by, and castHitStops gives
+the chain views a window's shift.
+The target's part holds nothing the logs show: with the enemy's clock and
 debuffs held too, 802e's plain hits go 442 → 366 and 489c's 747 → 707
 (measured round 89), as the enemy's Stagger isn't lengthened by it.
-Most of the data's 617 are 0.03 to 0.06 s on a basic attack and stay
-unread. Rossi's combo is the one that decides something: sequence 2's
-perfect path stops her 0.4 s at frame 27 (10 frames held), before its hit
-at 29, and sequence 1 stops her 0.24 s at frame 13 while she's controlled
-(7 frames: her window at 37 and her ring at 52 later by them). The loader
-marks a hit its own cast's stop holds (KitHit.ownHeld, a stop on the
-skill's cast without a condition), which `loggedDelay` adds to the frame
-the log check places the cast by: read at 29, her logged presses had
-come out 10 frames late, after the ring
+Not read, their conditions being none the compiler can say: Arclight's
+battle skill's at frame 137 (its third hit), Purrchena's counter's by her
+block time (10, 14 or 18 frames), the super-armour side of Mi Fu's
+normalskill_3, the tag side of Rossi's battle skill. The Endministrator's
+combo's, behind a distance of 5 m, is written in the kit as always near,
+and Rossi's combo sequence 2's (its perfect path: 0.4 s at frame 27, 10
+frames held, before its hit at 29) on her own trigger: read at 29, her
+logged presses had come out 10 frames late, after the ring
 (scripts/probes/rossi/sequence2.ts). The placement doesn't read the
 ring's end: six perfect starts lie past it, each with several teammates'
 stops between the sequences, and taken as late presses they read worse

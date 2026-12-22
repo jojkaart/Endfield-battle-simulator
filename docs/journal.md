@@ -4,9 +4,90 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 421 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 422 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-22: Round 91: a melee operator's own hit-stops hold their clock; one derived mechanism for every kit
+
+**Goal.** "Known model errors" 5: a melee operator in control attacked 10 to
+20% faster than in the game and gained more SP and energy; a ranged one
+didn't. A bias between teams.
+
+**The data.** The compiler finds 294 enabled HitStopActions on an attacker
+over the kept operators' skills (skillCompile.ts CompiledSkill.hitStops):
+the frame, the seconds, the curve and the conditions around it.
+- Nearly every basic attack's, dive's and finisher's asks for the main
+  character; most battle skills', combos' and ultimates' ask for nothing.
+  The logs agree with both. Two hits of one cast lie further apart by the
+  stop between them (scripts/probes/hitstop/held-share.ts): Last Rite's
+  attack 2 by 2.1 frames in control and −0.2 as a teammate, while
+  Pogranichnik's battle skill holds a teammate 4.3 of 4.5 frames, Arclight's
+  combo 4.0 and 4.6 of 4, Lifeng's battle skill 3.7 and 3.3 of 3.
+- The named curves aren't in the data. Held, as a share of the duration:
+  `char_normal_attack` all of it, `char_hard_stop` 0.85, the rest 0.95
+  (`common`: 7 gaps, 0.95 ± 0.2). A direct curve gives its own.
+
+**What changed.** One mechanism, round 89's `timeDilation` action:
+- The loader derives a trigger on the skill's cast per stop (kits.ts
+  hitStopTriggers), so no kit names one; Rossi's hand-written sequence 1 is
+  gone. Two stay in kits because the compiler can't say their condition (the
+  Endministrator's combo, within 5 m; Rossi's perfect path).
+- A stop holds what the running cast still has to do, not a projectile or
+  entity already out (Tangtang's spouts), and does nothing while the enemy
+  is away: it sits under the hit's target search.
+- A press judged at the cast waits for the stops still to come (timing.ts
+  mayMove): Da Pan's fourth attack was let through at frame 25 instead of 32.
+- The placement adds, landing by landing, what the cast's own stops hold it
+  (KitHit.ownHeld), and the chain views shift a window by them.
+- A cut tail no longer waits on a status's tick (replayrun.ts tailCuts): a
+  Combustion tick is no landing of the cut cast (0c14 35.40 s).
+
+**The chains.** The next step's press less its window's first frame, −1 to
++2 frames: 1382 → 1994 of 3949 logged pairs; Si, Laevatain, the
+Endministrator, Last Rite, Mi Fu, Rossi and Chen now peak there, like the
+ranged ones.
+
+**The logs.** Verified unchanged. Development plain 85.0 → 85.0%, mismatch
+5.0 → 5.1%, damage 1.3 → 1.2%; 5 better, 3 worse. Hold-outs plain 74.7%,
+mismatch 10.4%, damage 2.5%, all unchanged (1 better, 3 worse).
+- 4aa7 (−1 plain): Lifeng's battle slam, replay-only there, lands 6 frames
+  later, and his Susceptibility misses one hit.
+- 9090 (−1) and fc63 (−4, mismatch +3): Typhoeus's floating ultimate's ticks,
+  already out, are no longer held by her 5th arrow's stop (the blast lands
+  nearer the logged one); fc63's hidden hold moves from 98.40 to 95.26 s.
+- d572 (−1): Rossi's finisher 2 frames later against a bleed tick.
+- The unaided runs' mean error goes −25.2 → −26.1%: a logged press a few
+  frames before its window now waits for it, as a ranged operator's always
+  did, and the rest of the chain with it.
+
+**489c, round 89's 752 → 747.** Rossi's crit buff from sequence 2 now starts
+10 frames sooner, with her press, and ends 10 frames too soon. The logs' ends
+fit the reading own-slowdown `holds` (her combo's own slow-down holds the
+buff; 489c back to 752 and 3 mismatches), which over every log reads worse
+(hold-out mismatch 10.4 → 11.2%). Left at the default, the evidence in
+open-problems ("Rossi's combo Crit DMG window").
+
+**The example teams** (32 paired seeds, both starts, 300 s):
+
+| Team | In control | Change of the objective |
+|---|---|---|
+| Ink Melt | Laevatain, melee | −15.7% ± 0.7 |
+| Estella, Si, Akekuri, Arcane | Estella, melee | −5.4% ± 0.4 |
+| Si, Mimino, Rossi, Akekuri | Si, melee | −2.5% ± 1.1 |
+| Typhoeus, Arcane, Liino, Kay | Typhoeus, ranged | −0.2% ± 0.6 |
+| Typhoeus, Arcane, Liino, Perlica | Typhoeus, ranged | +0.2% ± 0.3 |
+
+Laevatain loses most: her Twilight chain is held 18 frames on its 127, and
+her Twilight battle skill 30 frames on about 64. Her list, tuned to the
+faster chain, is part of it.
+
+**Examples.** Six timelines stopped playing and are repaired in a commit of
+their own.
+
+**Tests.** tests/hit-stops.test.ts holds the mechanism. The kit tests that
+assert SkillData frames read kits without the derived stops
+(tests/helpers/rotation.ts withoutHitStops).
 
 ## 2026-12-22: Round 89: Rossi's ring and hit-stops, jumps under a hold, the icon behind a buff's window
 
@@ -455,42 +536,3 @@ Seen and left: `test-inputs.ts --related` takes about 47 s of CPU for two script
 says about 15 s for the related set).
 
 CLAUDE.md lines: applied by the lead at the merge.
-
-## 2026-12-21: Round 83: allocations per landing
-
-**Goal.** Round 79's sampled heap profile put about 80 KB on each landing of
-the Si team's `rules` run; the owner asked what that is. Verify it, attribute
-it, bound it, cut the largest sources.
-
-**Done.**
-- scripts/probes/speed/alloc-census.ts: the bytes from V8's GC accounting
-  (GCProfiler, with --trace-gc-nvp beside it) per phase and landing, by
-  innermost function (`--functions`, the heap's used size at each wrapped
-  call, nothing sampled), by line (`--lines`), and the CPU a GB of garbage
-  costs (`--bound-garbage`).
-- The number is real: 3793 MB by GCProfiler, 3814 by the tracer, 3770 by
-  the sampler, over 47,660 landings, 79.6 KB each (22,299 of them the
-  checks' replays). c77c: 345 KB a landing, the log check's own work most
-  of it. About a thousand small objects a landing, no big one: closure
-  contexts made at every call of a function holding a capturing arrow, lists
-  built to be read once, and HeapNumbers (17.5% of the bytes: double fields
-  read megamorphically, ActiveBuff.expiresAt's Infinity among them).
-- The bound: 0.50 s of CPU a GB, so the run's 3.4 GB were 17% of its CPU.
-- Cuts, each exact (identity "same", the rule runs' digests unchanged):
-  castSkill's teammate flag, lazy buff lists, closures out of eventMatches,
-  runTriggers, applies, kitSkill, expireStatus, nextDue, nextChangeAfter and
-  the buffs.ts scans, one buffDueOf per buff list, and in the log check
-  countedInstances, buffFile, buffSkillType, teamStackCaps and logModifiers.
-  Si run 79.6 → 62.4 KB a landing (32 seeds: 74.5 → 57.5), c77c 345 → 279
-  KB; CPU, 32 seeds 53.3 → 47.3 s (×0.89), c77c 18.8 → 17.8 s (×0.94); the
-  numbers and the bench in docs/design/timeline.md "Allocations per landing
-  (round 83)".
-
-**Decisions.** The HeapNumbers (about 0.5 GB, 2.7% of the CPU at the bound)
-were left: a sentinel for an endless expiry or fixed shapes for every buff
-and modifier is a shape change across the engine for under 3%. GC tuning is
-no lever (a larger young generation: CPU ×1.01).
-
-**Problems.** The machine's load (13 to 22 under the lock, other worktrees'
-unlocked jobs) made the GC pause shares and the bench noisy; the CPU medians
-are quoted with their load.

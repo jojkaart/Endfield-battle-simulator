@@ -130,6 +130,31 @@ export function dilationCurve(o: Record<string, unknown>, intervalFrames = Infin
   return keys.length ? { frames, at: (t) => curveAt(keys, t), source: `its own curve (${keys.length} keys, Hermite)` } : null;
 }
 
+/**
+ * The share of its duration a named hit-stop curve holds (HitStopAction curveKey; the assets aren't in the data), from
+ * the logs' gaps between two landings of one cast with the stop between them.
+ */
+const HIT_STOP_SHARES: Readonly<Record<string, number>> = { char_normal_attack: 1, char_hard_stop: 0.85 };
+const HIT_STOP_SHARE = 0.95;
+
+/**
+ * A HitStopAction's hold on its attacker (affectType 0 the attacker, 2 both; 1, the target alone, is null: every
+ * projectile's own): its length in seconds, its curve (a name, or "direct": its own keys) and the frames it holds the
+ * attacker's clock (the curve's 1 − scale over the length, rounded once: a 0.03 s stop holds a frame). The target's
+ * part of one holds nothing a log shows (with the enemy's clock and debuffs held too, 802e's plain hits went 442 → 366:
+ * round 89), nor does it lengthen the enemy's Stagger (docs/open-problems.md, HitStopAction affectType 1/2).
+ */
+export function attackerHitStop(o: Record<string, unknown>): { readonly seconds: number; readonly curve: string; readonly held: number } | null {
+  const seconds = typeof o["duration"] === "number" ? Math.round(o["duration"] * 1000) / 1000 : 0;
+  if (o["affectType"] === 1 || seconds <= 0) return null;
+  const keys = ((o["directCurve"] as { keys?: CurveKey[] } | undefined)?.keys ?? []) as CurveKey[];
+  const direct = o["useDirectCurve"] === true && keys.length > 0;
+  const curve = direct ? "direct" : String(o["curveKey"]);
+  const N = 100;
+  const share = direct ? Array.from({ length: N }, (_, k) => 1 - Math.max(0, Math.min(1, curveAt(keys, (k + 0.5) / N)))).reduce((a, b) => a + b, 0) / N : (HIT_STOP_SHARES[curve] ?? HIT_STOP_SHARE);
+  return { seconds, curve, held: Math.round(seconds * 30 * share) };
+}
+
 /** A time dilation's priority tag (timeDilationPriority.tagId: one per kind, every combo's -593023102), or null without one. */
 function dilationPriority(o: Record<string, unknown>): number | null {
   const tag = (o["timeDilationPriority"] as { tagId?: unknown } | undefined)?.tagId;

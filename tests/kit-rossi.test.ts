@@ -45,7 +45,7 @@ const lowPoise = (poise: number): GameData => {
   return { ...data, enemies: { ...data.enemies, eny_0051_rodin: { ...e, staticAttrs: { ...e.staticAttrs, 20: poise } } } };
 };
 const COMBO_CD = 14 * 30;
-/** What sequence 1's hit-stop at frame 13 holds her while she's controlled (trigger seq1_hitstop, 0.24 s at ×0.05). */
+/** What sequence 1's hit-stop at frame 13 holds her while she's controlled (0.24 s at ×0.05). */
 const STOP1 = 7;
 /** What the perfect hit's hit-stop at sequence 2's frame 27 holds her (trigger perfect_hitstop, 0.4 s). */
 const STOP2 = 10;
@@ -59,8 +59,8 @@ describe("Rossi's basic attacks and finisher", () => {
     const s = run(scenario(), [r("attack1"), r("attack2"), r("attack3"), r("attack4"), r("attack5")]);
     const frames = (skill: string) => mine(s, skill).map((h) => h.frame - castAt(s, skill));
     expect(frames("attack1")).toEqual([8]);
-    expect(frames("attack2")).toEqual([5, 9]);
-    expect(frames("attack3")).toEqual([4, 12]);
+    expect(frames("attack2")).toEqual([5, 10]); // 9, held a frame by the first's hit-stop
+    expect(frames("attack3")).toEqual([4, 13]); // 12, likewise
     expect(frames("attack4")).toEqual([6, 8, 13, 15, 23]);
     expect(frames("attack5")).toEqual([15]);
     expect(mine(s, "attack2").map(scale)).toEqual([expect.closeTo(0.355, 6), expect.closeTo(0.355, 6)]);
@@ -75,10 +75,11 @@ describe("Rossi's basic attacks and finisher", () => {
 
   it("finisher on a Staggered enemy: atk_scale 9 × 0.1 at 6 and 15, × 0.8 at 36", () => {
     const s = run(scenario(), [r("normal_skill"), r("power_attack")], 40 * 30, lowPoise(5));
+    // Each hit's hit-stop holds the next: 2 frames, then 2 more.
     expect(mine(s, "power_attack").map((h) => [h.frame - castAt(s, "power_attack"), scale(h)])).toEqual([
       [6, expect.closeTo(0.9, 6)],
-      [15, expect.closeTo(0.9, 6)],
-      [36, expect.closeTo(7.2, 6)],
+      [17, expect.closeTo(0.9, 6)],
+      [40, expect.closeTo(7.2, 6)],
     ]);
   });
 });
@@ -115,7 +116,7 @@ describe("Rossi's battle skill and talent 1", () => {
     expect(wolves(play(15 * 30), 1)).toBe(4);
   });
 
-  it("on a Vulnerable enemy: four Heat projectiles at frame 52 (jump 37 → 215, launch 230); the first gives 10 energy, P1's 10 returned SP and Razor Clawmark", () => {
+  it("on a Vulnerable enemy: four Heat projectiles at frame 52 (jump 37 → 215, launch 230), 56 after the Lift's hit-stop (4 frames at 35); the first gives 10 energy, P1's 10 returned SP and Razor Clawmark", () => {
     const s = run(scenario(), [r("normal_skill"), r("normal_skill")]);
     const cast = castAt(s, "normal_skill", 1);
     const second = mine(s, "normal_skill").filter((h) => h.frame >= cast && SKILL_HITS.has(h.hitId));
@@ -123,16 +124,16 @@ describe("Rossi's battle skill and talent 1", () => {
       ["charge", 16, "physical"],
       ["charge", 22, "physical"],
       ["lift", 35, "physical"],
-      ["wolf_1", 52, "fire"],
-      ["wolf_2", 52, "fire"],
-      ["wolf_3", 52, "fire"],
-      ["wolf_4", 52, "fire"],
+      ["wolf_1", 56, "fire"],
+      ["wolf_2", 56, "fire"],
+      ["wolf_3", 56, "fire"],
+      ["wolf_4", 56, "fire"],
     ]);
     // atk_scale_3 2.88 × 1.15 (P1) × 0.25 each.
     expect(scale(second.find((h) => h.hitId === "wolf_2"))).toBeCloseTo(2.88 * 1.15 * 0.25, 5);
     const at = (until: number, b: Partial<Build> = {}) => run(scenario(b, "never", { startEnergy: {} }), [r("normal_skill"), r("normal_skill")], until);
-    const justBefore = at(cast + 51);
-    const justAfter = at(cast + 53);
+    const justBefore = at(cast + 55);
+    const justAfter = at(cast + 57);
     // P1: atb_return 10, returned (gives no energy when spent); usp_2 10 energy (× Ultimate Gain Efficiency).
     expect(justAfter.spReturned - justBefore.spReturned).toBeCloseTo(10, 6);
     expect((justAfter.energy[R] ?? 0) - (justBefore.energy[R] ?? 0)).toBeGreaterThan(9.99);
