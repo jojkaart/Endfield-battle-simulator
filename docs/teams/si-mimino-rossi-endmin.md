@@ -1,12 +1,17 @@
 # Si, Mimino, Rossi, the Endministrator (the owner's team, 2026-12-19)
 
-The team the owner tests now (game 1.7). Rhodagn Lv90, expected crits,
-with full ultimate energy at the start and from zero, as the other
-example teams. Examples:
-[si-mimino-rossi-endmin.scenario.json](../../examples/si-mimino-rossi-endmin.scenario.json),
-[si-mimino-rossi-endmin-zero.scenario.json](../../examples/si-mimino-rossi-endmin-zero.scenario.json)
+**Replaced (the owner, 2026-12-21):** the team is now Si, Mimino, Rossi and
+Akekuri: [si-mimino-rossi-akekuri.md](si-mimino-rossi-akekuri.md), with the
+sweep of Mimino's slot. This page keeps this team's history; "the example"
+below is this team's list, in examples/variants/ since round 86.
+
+The team the owner tested from 2026-12-19 (game 1.7). Rhodagn Lv90, expected crits,
+with full ultimate energy at the start and from zero, as the
+example teams. Files:
+[si-mimino-rossi-endmin.scenario.json](../../examples/variants/si-mimino-rossi-endmin.scenario.json),
+[si-mimino-rossi-endmin-zero.scenario.json](../../examples/variants/si-mimino-rossi-endmin-zero.scenario.json)
 (no timeline rotation: the rule list plays the team),
-[si-mimino-rossi-endmin.rules.json](../../examples/si-mimino-rossi-endmin.rules.json).
+[si-mimino-rossi-endmin.rules.json](../../examples/variants/si-mimino-rossi-endmin.rules.json).
 
 Round 80: Akekuri in the Endministrator's slot plays the team +12% (her
 SP feeds Rossi's battle skill); Perlica, Arcane and Pogranichnik +2–3%,
@@ -282,7 +287,7 @@ gear and list.
 
 ## Who contributes what (round 75)
 
-`efsim rules <scenario> examples/si-mimino-rossi-endmin.rules.json
+`efsim rules <scenario> examples/variants/si-mimino-rossi-endmin.rules.json
 --contribution` (2026-12-20, 32 seeds from 1001, the default player,
 Si controlled, full energy, the whole 300 s fight): each landing's
 damage split among the operators who made it, its hitter's base and
@@ -469,7 +474,7 @@ team 55,521) the Endministrator loses more than the others: Perlica,
 Arcane, Pogranichnik and Da Pan each gain about 3 to 5 points more
 against her than under `tight` (Da Pan −0.44% → +4.19%), Akekuri a
 little less (+11.77% → +10.44%). Akekuri's list
-([si-mimino-rossi-akekuri.rules.json](../../examples/variants/si-mimino-rossi-akekuri.rules.json))
+([si-mimino-rossi-akekuri.rules.json](../../examples/si-mimino-rossi-akekuri.rules.json), since round 86 without her battle skill's rule)
 guards her combo with "not while her ultimate plays": the search's own
 list pressed it inside her ultimate, cutting its team ATK and zone
 (squad_atk, zone_hold), which the example checks refuse; that list was
@@ -478,7 +483,7 @@ list pressed it inside her ultimate, cutting its team ATK and zone
 **What the top three give Rossi and Si** (`efsim rules <scenario>
 <list> --contribution --by-kind`, 32 seeds from 1001, full energy, the
 whole 300 s fight; the scenarios and lists:
-[Akekuri](../../examples/variants/si-mimino-rossi-akekuri.scenario.json),
+[Akekuri](../../examples/si-mimino-rossi-akekuri.scenario.json) (then in placeholder gear),
 [Perlica](../../examples/variants/si-mimino-rossi-perlica.scenario.json),
 [Arcane](../../examples/variants/si-mimino-rossi-arcane.scenario.json),
 each with its `.rules.json` and `-zero` companion beside it):

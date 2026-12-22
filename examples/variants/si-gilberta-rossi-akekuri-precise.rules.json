@@ -1,0 +1,17 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Si, Gilberta, Rossi, Akekuri, the precise player's list (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot? (round 86)\"), found by two guided searches from the plain one: Gilberta's ultimate once Rossi's gauge is at least half full, Akekuri's ultimate whenever ready, Rossi's battle skill not within 9 s of her ultimate (a timer in the head). A priority list: at every moment the first rule whose condition holds and whose skill can start now; otherwise the controlled Si's basic attacks. Gilberta's battle skill is never pressed. +25.91% ± 0.73 over the reference team for the 0.3 s player, +7.77% ± 1.24 for the casual one (48 seeds from 2001, both starts): with casual play the plain list is better.",
+  "opener": [{"operator":"Si","cast":"battle"}],
+  "rules": [
+    {"when":{"ultimate":"Si"},"do":{"operator":"Si","cast":"ultimate"}},
+    {"when":{"ultimate":"Rossi"},"do":{"operator":"Rossi","cast":"ultimate"}},
+    {"when":{"ultimate":"Akekuri"},"do":{"operator":"Akekuri","cast":"ultimate"}},
+    {"when":{"all":[{"ultimate":"Gilberta"},{"energy":{"operator":"Rossi","atLeast":50}}]},"do":{"operator":"Gilberta","cast":"ultimate"}},
+    {"when":{"combo":"Gilberta"},"do":{"operator":"Gilberta","cast":"combo"}},
+    {"when":{"combo":"Rossi"},"do":{"operator":"Rossi","cast":"combo"}},
+    {"when":{"combo":"Si"},"do":{"operator":"Si","cast":"combo"}},
+    {"when":{"all":[{"combo":"Akekuri"},{"not":{"buff":{"operator":"Akekuri","buff":"zone_hold"}}}]},"do":{"operator":"Akekuri","cast":"combo"}},
+    {"when":{"not":{"buff":{"operator":"Si","buff":"artful_intent"}}},"do":{"operator":"Si","cast":"battle"}},
+    {"when":{"all":[{"sp":{"atLeast":100}},{"since":{"operator":"Rossi","cast":"ultimate","atLeast":9}}]},"do":{"operator":"Rossi","cast":"battle"}}
+  ]
+}

@@ -102,7 +102,7 @@ describe("team-ab", () => {
   // Round 56 (the round-55-combo-order report point 3): every team page with a rules file runs by default, the owner's
   // team (Typhoeus, Arcane, Liino, Kay) among them; a --team list that leaves out a team whose kits changed says so.
   it("runs every examples/ team with a rules file by default, and names a left-out team whose kits changed", () => {
-    expect(TEAMS).toEqual(expect.arrayContaining(["typhoeus-arcane-liino-kay", "ink-melt", "estella-si-akekuri-arcane", "typhoeus-arcane-liino-perlica", "si-mimino-rossi-endmin"]));
+    expect(TEAMS).toEqual(expect.arrayContaining(["typhoeus-arcane-liino-kay", "ink-melt", "estella-si-akekuri-arcane", "typhoeus-arcane-liino-perlica", "si-mimino-rossi-akekuri"]));
     expect(teamOperators("typhoeus-arcane-liino-kay")).toEqual(["chr_0034_typhoea", "chr_0032_lizhiyan", "chr_0035_liino", "chr_0040_sweetpie"]);
     const ops: Record<string, string[]> = { a: ["chr_1", "chr_2"], b: ["chr_3"], c: ["chr_2"] };
     const changed = ["packages/data/kits/operators/chr_2.json", "packages/data/kits/equipment/x.json"];

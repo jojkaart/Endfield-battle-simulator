@@ -7,7 +7,7 @@ import { ROOT } from "../packages/cli/src/commands/shared.ts";
 
 describe("efsim gear-loop", () => {
   it("refuses an output inside examples/, takes one elsewhere", () => {
-    expect(() => notAnExample("examples/si-mimino-rossi-endmin.rules.json", "--out")).toThrow(/inside examples\//);
+    expect(() => notAnExample("examples/si-mimino-rossi-akekuri.rules.json", "--out")).toThrow(/inside examples\//);
     expect(() => notAnExample(`${ROOT}/examples/new.rules.json`, "--gear-out")).toThrow(/never an example/);
     expect(notAnExample("scratch/gear/si.rules.json", "--out")).toBe("scratch/gear/si.rules.json");
     expect(notAnExample(`${ROOT}/examples-copy/x.json`, "--out")).toBe(`${ROOT}/examples-copy/x.json`);

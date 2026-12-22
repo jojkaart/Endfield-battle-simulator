@@ -198,6 +198,12 @@ only where it hides such a mechanism.
   (taken; Ember's and Purrchena's combos light), next whether a perfect
   dodge lights them too (test 53) and an attack's cost to a player who
   takes it.
+- **The owner's Si team** (rounds 80, 82, 86; docs/teams/si-mimino-rossi-akekuri.md):
+  Akekuri in the Endministrator's place is the example team since round 86; the
+  sweep of Mimino's slot puts Gilberta first (+26% precise, +11% casual), then
+  Arcane, Pogranichnik, Perlica; next the owner's own gear for Gilberta and
+  `efsim gear-loop` on that team, a list searched under the casual player for
+  the top two, the controlled operator.
 - **Contribution:** `efsim rules --contribution` (round 75) credits
   buffs, debuffs, statuses and Stagger, and (round 76) the SP-funded
   damage by the team's skill SP, with the SP rate and the controlled

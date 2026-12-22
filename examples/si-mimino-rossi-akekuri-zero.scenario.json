@@ -1,0 +1,238 @@
+{
+  "$schema": "../schemas/scenario.schema.json",
+  "description": "Si, Mimino, Rossi, Akekuri (the owner's team since 2026-12-21, in place of the Endministrator's; docs/teams/si-mimino-rossi-akekuri.md). Builds the owner's: level 90, promotion 4, weapons at level 90: Si P0, skills 12/12/12/12, Jade Vessel 9/9/4; Mimino P0, skills 9/12/12/12, Star of Tomorrow 9/9/4; Rossi P0, skills 12/12/12/12, Lupine Scarlet 9/9/5; Akekuri P5, skills 12/12/12/12, Thermite Cutter 9/9/5. Si's, Mimino's and Rossi's gear as the owner reported it on 2026-12-20 (Si Type 50 Yinglung Soft Armor, Type 50 Yinglung Beacon ×2, Rift Trekker Gloves; Mimino Eternal Xiranite Light Armor, HVY Gauntlets, Bracing Slab, Pulser Labs Armor Slab; Rossi MI Security Armor T1, Gloves T1, Scope T1, Type 50 Yinglung Radar T1), full artifice; Mimino's pieces as the plain ones, not T1: not confirmed. Akekuri's gear: the Frontiers set and its full upgrades are confirmed (the owner, 2026-12-21), the exact pieces are not: Frontiers Protection Suit, Frontiers Fiber Gloves T1, Frontiers Extra O2 Tube T1, Redeemer Seal, the owner's likely set (datafield.cc's recommendation). Si controlled, team order Si, Mimino, Rossi, Akekuri (Si's ultimate cuts the first slot's combo cooldown, her own here; Akekuri or Rossi first tie it, Mimino first does no better: round 86). From zero ultimate energy (the second start of si-mimino-rossi-akekuri.scenario.json). No timeline rotation: the rule list si-mimino-rossi-akekuri.rules.json plays the team.",
+  "team": [
+    {
+      "operator": "chr_0036_jsspsi",
+      "level": 90,
+      "promotion": 4,
+      "potential": 0,
+      "skillLevels": {
+        "basic": 12,
+        "battle": 12,
+        "combo": 12,
+        "ultimate": 12
+      },
+      "weapon": {
+        "id": "wpn_claym_0018",
+        "level": 90,
+        "skillLevels": [
+          9,
+          9,
+          4
+        ]
+      },
+      "gear": [
+        {
+          "id": "item_equip_t4_suit_atk02_body_05",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_atk02_edc_06",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_atk02_edc_06",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_parts_wuling02_hand_01",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "operator": "chr_0039_mimino",
+      "level": 90,
+      "promotion": 4,
+      "potential": 0,
+      "skillLevels": {
+        "basic": 9,
+        "battle": 12,
+        "combo": 12,
+        "ultimate": 12
+      },
+      "weapon": {
+        "id": "wpn_pistol_0013",
+        "level": 90,
+        "skillLevels": [
+          9,
+          9,
+          4
+        ]
+      },
+      "gear": [
+        {
+          "id": "item_equip_t4_suit_usp02_body_03",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_usp02_hand_06",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_usp02_edc_04",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_pulse_cryst01_edc_04",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "operator": "chr_0028_wulfa",
+      "level": 90,
+      "promotion": 4,
+      "potential": 0,
+      "skillLevels": {
+        "basic": 12,
+        "battle": 12,
+        "combo": 12,
+        "ultimate": 12
+      },
+      "weapon": {
+        "id": "wpn_sword_0022",
+        "level": 90,
+        "skillLevels": [
+          9,
+          9,
+          5
+        ]
+      },
+      "gear": [
+        {
+          "id": "item_equip_t4_suit_criti01_body_06",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_criti01_hand_04",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_criti01_edc_06",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_atk02_edc_02",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "operator": "chr_0019_karin",
+      "level": 90,
+      "promotion": 4,
+      "potential": 5,
+      "talents": [
+        2,
+        1
+      ],
+      "skillLevels": {
+        "basic": 12,
+        "battle": 12,
+        "combo": 12,
+        "ultimate": 12
+      },
+      "weapon": {
+        "id": "wpn_sword_0012",
+        "level": 90,
+        "skillLevels": [
+          9,
+          9,
+          5
+        ]
+      },
+      "gear": [
+        {
+          "id": "item_equip_t4_suit_atb01_body_05",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_atb01_hand_03",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_parts_wuling01_edc_03",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_atb01_edc_06",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        }
+      ]
+    }
+  ],
+  "target": {
+    "enemy": "eny_0051_rodin",
+    "level": 90
+  },
+  "controlled": "chr_0036_jsspsi",
+  "durationSeconds": 60,
+  "crit": "expected",
+  "rotation": []
+}

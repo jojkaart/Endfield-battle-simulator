@@ -480,44 +480,44 @@
    "65f525ee4e3a"
   ]
  },
- "si-mimino-rossi-endmin-zero.scenario.json": {
-  "total": 225301.767,
-  "hits": 194,
-  "casts": 104,
+ "si-mimino-rossi-akekuri-zero.scenario.json": {
+  "total": 199069.024,
+  "hits": 181,
+  "casts": 97,
   "perOperator": {
    "chr_0036_jsspsi": 0,
-   "chr_0039_mimino": 49742.578,
-   "chr_0028_wulfa": 127208.272,
-   "chr_0003_endminf": 48350.917
+   "chr_0039_mimino": 29065.221,
+   "chr_0028_wulfa": 118622.539,
+   "chr_0019_karin": 51381.264
   },
-  "digest": "1ec1f583ea19",
+  "digest": "987a4f4cf349",
   "windows": [
-   "c0106e1d3b6e",
-   "c88b95a92e7f",
-   "c9241511c28f",
-   "d95c1f62ab85",
-   "f1ef6d201023",
-   "7098f6bc4892"
+   "955164fd4399",
+   "5f1dff03b03e",
+   "3705e14cb52f",
+   "257abd57fb45",
+   "7ff907f1e99c",
+   "7aaa2a13d7d8"
   ]
  },
- "si-mimino-rossi-endmin.scenario.json": {
-  "total": 225301.767,
-  "hits": 194,
-  "casts": 104,
+ "si-mimino-rossi-akekuri.scenario.json": {
+  "total": 199069.024,
+  "hits": 181,
+  "casts": 97,
   "perOperator": {
    "chr_0036_jsspsi": 0,
-   "chr_0039_mimino": 49742.578,
-   "chr_0028_wulfa": 127208.272,
-   "chr_0003_endminf": 48350.917
+   "chr_0039_mimino": 29065.221,
+   "chr_0028_wulfa": 118622.539,
+   "chr_0019_karin": 51381.264
   },
-  "digest": "1ec1f583ea19",
+  "digest": "987a4f4cf349",
   "windows": [
-   "c0106e1d3b6e",
-   "c88b95a92e7f",
-   "c9241511c28f",
-   "d95c1f62ab85",
-   "f1ef6d201023",
-   "7098f6bc4892"
+   "955164fd4399",
+   "5f1dff03b03e",
+   "3705e14cb52f",
+   "257abd57fb45",
+   "7ff907f1e99c",
+   "7aaa2a13d7d8"
   ]
  },
  "snowshine-counter.scenario.json": {

@@ -19,7 +19,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 describe("the contribution report on the example teams' rule runs", () => {
   // Three teams: physical and Stagger (Si's), arts bursts and reactions (Typhoeus's with Kay), Solidification and Shatter (Estella's).
-  const teams = exampleTeams().filter((t) => ["si-mimino-rossi-endmin", "typhoeus-arcane-liino-kay", "estella-si-akekuri-arcane"].includes(t));
+  const teams = exampleTeams().filter((t) => ["si-mimino-rossi-akekuri", "typhoeus-arcane-liino-kay", "estella-si-akekuri-arcane"].includes(t));
   it.each(teams)("%s: the credits sum to the landings' total, the run is the plain run, and every landing's split is recomputed exactly", (t) => {
     const sc = rulesScenario(data, readScenario(join(ROOT, "examples", `${t}.scenario.json`)), 120);
     const list = resolveRuleList(data, sc.team.map((b) => b.operator), readRuleList(join(ROOT, "examples", `${t}.rules.json`)));
@@ -45,9 +45,9 @@ describe("the contribution report on the example teams' rule runs", () => {
     expect(contributionOf(createContext(data, replayed), st).total).toBeCloseTo(run.total, 3);
   });
 
-  it("a hit no cast made is filed under what made it: the Si team's gear set and status rows, never `triggered`", () => {
-    const sc = rulesScenario(data, readScenario(join(ROOT, "examples", "si-mimino-rossi-endmin.scenario.json")), 60);
-    const list = resolveRuleList(data, sc.team.map((b) => b.operator), readRuleList(join(ROOT, "examples", "si-mimino-rossi-endmin.rules.json")));
+  it("a hit no cast made is filed under what made it: the gear set and status rows of the Si team with the Endministrator (her placeholder gear lands hits), never `triggered`", () => {
+    const sc = rulesScenario(data, readScenario(join(ROOT, "examples", "variants", "si-mimino-rossi-endmin.scenario.json")), 60);
+    const list = resolveRuleList(data, sc.team.map((b) => b.operator), readRuleList(join(ROOT, "examples", "variants", "si-mimino-rossi-endmin.rules.json")));
     const run = playRules(data, sc, list, { seed: 1 });
     const kinds = Object.values(run.byKind).flatMap((k) => Object.keys(k));
     expect(kinds).not.toContain("triggered");
@@ -55,12 +55,12 @@ describe("the contribution report on the example teams' rule runs", () => {
     expect(kinds.some((k) => k.startsWith("status:"))).toBe(true);
   });
 
-  it("the Si team's SP: the common pool and Mimino's MOVE 1 refund move nothing; a basic-attacks-only fight's SP is the controlled operator's", () => {
+  it("the Si team's SP with the Endministrator (no skill gives the team any): the common pool and Mimino's MOVE 1 refund move nothing; a basic-attacks-only fight's SP is the controlled operator's", () => {
     // Round 76, the owner: Mimino's 50 SP back "is really a discount on her own skill rather than producing SP for
     // the team", and the controlled operator's SP is "credited equally to the whole team".
-    const sc = rulesScenario(data, readScenario(join(ROOT, "examples", "si-mimino-rossi-endmin.scenario.json")), 60);
+    const sc = rulesScenario(data, readScenario(join(ROOT, "examples", "variants", "si-mimino-rossi-endmin.scenario.json")), 60);
     const team = sc.team.map((b) => b.operator);
-    const list = resolveRuleList(data, team, readRuleList(join(ROOT, "examples", "si-mimino-rossi-endmin.rules.json")));
+    const list = resolveRuleList(data, team, readRuleList(join(ROOT, "examples", "variants", "si-mimino-rossi-endmin.rules.json")));
     const c = playRules(data, sc, list, { seed: 1, contribution: true }).contribution;
     if (!c) throw new Error("no contribution report");
     const mimino = team.find((op) => op.includes("mimino"));
@@ -76,9 +76,9 @@ describe("the contribution report on the example teams' rule runs", () => {
     for (const v of Object.values(rates)) expect(v).toBeGreaterThan(2);
   });
 
-  it("the owner's gear variant (the team page's contribution table) is the example but for the gear", () => {
+  it("the owner's gear variant (the Endministrator team page's contribution table) is that team's scenario but for the gear", () => {
     // Round 76: examples/variants/si-mimino-rossi-endmin-owner-gear.scenario.json, the owner's gear of 2026-12-20.
-    const example = readScenario(join(ROOT, "examples", "si-mimino-rossi-endmin.scenario.json"));
+    const example = readScenario(join(ROOT, "examples", "variants", "si-mimino-rossi-endmin.scenario.json"));
     const owner = readScenario(join(ROOT, "examples", "variants", "si-mimino-rossi-endmin-owner-gear.scenario.json"));
     const builds = (sc: TimelineScenario) => sc.team.map(({ gear: _gear, ...b }) => b);
     expect(builds(owner)).toEqual(builds(example));

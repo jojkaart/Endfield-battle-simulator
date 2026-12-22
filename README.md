@@ -17,8 +17,13 @@ are checked hit by hit against real battle logs.
   whole game's gear, with the rule list re-searched for it and played by
   a simulated casual player (`efsim gear-loop`).
 
-**Not (yet) for:** searching across team compositions, which is planned but
-not built. There is no web interface. The rankings are not yet verified
+Worked examples, a page per team: [docs/teams/](docs/teams/), the newest
+[Si, Mimino, Rossi, Akekuri](docs/teams/si-mimino-rossi-akekuri.md) with every
+owned operator ranked in one slot.
+
+**Not (yet) for:** searching across team compositions on its own, which is
+planned but not built (a slot's candidates are compared by hand, one search
+each). There is no web interface. The rankings are not yet verified
 enough to trust blindly (see Accuracy).
 
 ## Status (December 2026)
