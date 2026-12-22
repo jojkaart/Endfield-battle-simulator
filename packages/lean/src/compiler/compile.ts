@@ -5,11 +5,13 @@ import {
   Attr,
   COMBUSTION_TICK_FRAMES,
   ENERGY,
+  FPS,
   INFLICTION_FRAMES,
   SP,
   STATUS_FRAMES,
   VULNERABLE_FRAMES,
   attrTotal,
+  breakHoldFrames,
   comboRank,
   createContext,
   levelCoefficientAttr,
@@ -17,7 +19,6 @@ import {
   maxEnergy,
   maxPoise,
   reactionBase,
-  readingOf,
   staggerFrames,
   teammatePauseFrames,
   teammateStartFrames,
@@ -27,6 +28,7 @@ import {
   type TimelineScenario,
 } from "@efsim/engine";
 import { Buffs } from "./buffs.ts";
+import { checkFight } from "./checks.ts";
 import { Classes, type DamageClass } from "./classes.ts";
 import { Expressions } from "./expressions.ts";
 import type { FoldedHit, Part } from "./folded.ts";
@@ -37,6 +39,7 @@ import { buttonsOf } from "./presses.ts";
 import { Skills } from "./skills.ts";
 import { Team } from "./team.ts";
 import { Triggers } from "./triggers.ts";
+import { LEVELS, byElement, byReaction } from "./words.ts";
 
 /** What the core's numbers stand for, for reports. */
 export interface Names {
@@ -62,49 +65,15 @@ export interface CompiledFight {
 
 /** What the numbers of a landing's hit and damage class were made of. */
 export interface Folded {
-  /** By class, then zone as the core orders them. */
-  readonly classes: readonly (readonly Part[])[];
+  /** By class, then zone. */
+  readonly classes: readonly Readonly<Record<string, Part>>[];
   readonly hits: readonly FoldedHit[];
 }
-
-/** The engine readings the core's rules are written for: a fight under another is refused. */
-const READINGS: Readonly<Record<string, string>> = {
-  "battle-sub-skills": "count",
-  "break-hold": "14f",
-  "break-hold-combo": "added",
-  "buff-in-stop": "held",
-  "burst-stops": "all",
-  "combo-operator-hold": "none",
-  "combo-overlap": "own",
-  "combo-queue": "queue",
-  "combo-window-cooldown": "trigger",
-  "combo-window-count": "highest",
-  "combo-window-press": "kept",
-  "combo-window-ultimate": "runs",
-  "combustion-snapshot": "last-tick",
-  "combustion-snapshot-zones": "atk",
-  "enemy-attacks": "typical",
-  "finisher-stagger": "cast",
-  "finisher-ultimate": "cuts",
-  "freeze-ramp": "statuses",
-  "own-slowdown": "created",
-  "sp-regen": "pause",
-  "sp-start": "200",
-  "stagger-freeze": "held",
-  "status-hit-order": "first",
-  "status-in-stop": "held",
-  "tick-snapshot": "last-tick",
-  "trigger-cooldowns": "kit",
-};
-/** The stop when the Stagger bar breaks, by the reading above. */
-const BREAK_FRAMES = 14;
-const LEVELS = [1, 2, 3, 4] as const;
-const ELEMENTS = ["fire", "pulse", "cryst", "natural"] as const;
 
 export function compileFight(data: GameData, scenario: TimelineScenario): CompiledFight {
   const ctx = createContext(data, { ...scenario, rotation: [] });
   const gaps = new Gaps();
-  checkScenario(ctx, gaps);
+  checkFight(ctx, gaps);
   gaps.refuse();
   const team = new Team(ctx, gaps);
   const expressions = new Expressions(team);
@@ -113,7 +82,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
   const hits = new Hits(team, expressions, classes, buffs);
   const skills = new Skills(team, expressions, hits);
   const triggers = new Triggers(team, expressions, { buffs, hits, skills });
-  const listeners = compileListeners(team, hits);
+  const listeners = compileListeners(team, hits, buffs);
   const operators = team.builds.map((_, operator) => compileOperator(team, classes, operator));
   const enemy = enemyRules(team, skills);
   const model = {
@@ -128,7 +97,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
     curves: skills.curves,
     windows: skills.windows.map((window) => ({ operator: window.operator, skills: window.skills })),
     listeners,
-    sp: { start: SP.start, max: SP.max, perFrame: SP.perSecond / 30, pause: SP.pauseAfterSpendFrames },
+    sp: { start: SP.start, max: SP.max, perFrame: SP.perSecond / FPS, pause: SP.pauseAfterSpendFrames },
     enemy,
     links: { battle: links("battle"), ultimate: links("ultimate"), buffs: buffs.links },
   };
@@ -138,7 +107,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
 }
 
 function links(kind: "battle" | "ultimate"): number[] {
-  return [0, ...LEVELS].map((taken) => linkValue(kind, taken));
+  return LEVELS.map((taken) => linkValue(kind, taken));
 }
 
 function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: Classes; readonly hits: Hits; readonly skills: Skills }): Names {
@@ -154,34 +123,6 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
     classes: parts.classes.list,
     windows: parts.skills.windows.map(({ operator, skills }, i) => ({ operator, skill: i < team.builds.length ? undefined : skills[0] })),
   };
-}
-
-/** What the scenario and the enemy have that the core doesn't know. */
-function checkScenario(ctx: TimelineContext, gaps: Gaps): void {
-  const { scenario, enemy } = ctx;
-  const where = "the scenario";
-  const { options } = scenario;
-  gaps.lackIf(options.crit !== "distribution", where, `crit mode ${options.crit}`);
-  gaps.lackIf(options.dodge, where, "perfect dodges");
-  gaps.lackIf(!options.teammateAttacks, where, "teammates that don't attack");
-  gaps.lackIf(options.modifiers?.length, where, "fight-wide modifiers");
-  gaps.lackIf(ctx.foodEnds, where, "food");
-  gaps.lackIf(ctx.replayed || ctx.attribution, where, "a replayed or attributed fight");
-  const unknown = ["clockHolds", "damageFactors", "enemyHp", "enemyAway", "stageSp", "startStacks", "landingTargets"] as const;
-  for (const field of unknown) gaps.lackIf(scenario[field] !== undefined, where, `scenario.${field}`);
-  for (const action of scenario.enemyActions ?? []) gaps.lackIf(!action.typical, where, `an enemy action ${action.kind} at a time of its own`);
-  for (const field of ["statusRules", "breakPhases", "teamBuff"] as const) gaps.lackIf(enemy[field] !== undefined, enemy.id, field);
-  gaps.lackIf(scenario.target.controlImmune ?? enemy.controlImmune, enemy.id, "a control-immune enemy");
-  for (const [id, reading] of Object.entries(READINGS)) {
-    const wanted = readingOf(options.assume, id);
-    gaps.lackIf(wanted !== reading, where, `engine reading ${id}=${wanted}`);
-  }
-  for (const { operator } of scenario.team) {
-    const kit = ctx.kits.get(operator);
-    gaps.lackIf(!kit, operator, "an operator without a kit");
-    for (const stack of kit?.stacks ?? []) gaps.lack(`${operator} stack ${stack.id}`, "a kit stack");
-    gaps.lackIf(kit?.statusTweaks?.length, operator, "status tweaks");
-  }
 }
 
 function compileOperator(team: Team, classes: Classes, operator: number): object {
@@ -215,8 +156,8 @@ function statusHits(team: Team, classes: Classes, operator: number): object {
     return { class: classes.ofStatus(operator, element, kind), strength: reactionBase(kind, level) * (coefficient ?? 0) };
   };
   return {
-    burst: ELEMENTS.map((element) => hit("burst", element, 1)),
-    reaction: ELEMENTS.map((element) => LEVELS.map((level) => hit("reaction", element, level))),
+    burst: byElement((element) => hit("burst", element, 1)),
+    reaction: byReaction((_reaction, element) => LEVELS.map((level) => hit("reaction", element, level))),
     combustionTick: LEVELS.map((level) => hit("combustionTick", "fire", level)),
     lift: hit("lift", "physical", 1),
     shatter: LEVELS.map((level) => hit("shatter", "physical", level)),
@@ -231,11 +172,11 @@ function enemyRules(team: Team, skills: Skills): object {
     staggerNodes: ctx.enemy.staggerNodes.map((share) => share * bar),
     staggeredFrames: staggerFrames(ctx),
     staggeredDamage: 1 + data.constants.staggerDamageTaken,
-    breakCurve: skills.curve(new Array<number>(BREAK_FRAMES).fill(0)),
+    breakCurve: skills.curve(new Array<number>(breakHoldFrames(ctx.scenario.options.assume)).fill(0)),
     inflictionFrames: INFLICTION_FRAMES,
     vulnerableFrames: VULNERABLE_FRAMES,
-    burstDelay: ELEMENTS.map((element) => ctx.burstDelayFrames[element]),
-    reactionFrames: [STATUS_FRAMES.combustion, STATUS_FRAMES.electrification, STATUS_FRAMES.solidification, STATUS_FRAMES.corrosion],
+    burstDelay: byElement((element) => ctx.burstDelayFrames[element]),
+    reactionFrames: byReaction((reaction) => STATUS_FRAMES[reaction]),
     combustionEvery: COMBUSTION_TICK_FRAMES,
   };
 }

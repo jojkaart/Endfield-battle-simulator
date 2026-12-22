@@ -2,7 +2,9 @@
 //! above it, but for triggers and landings, which set each other off.
 
 mod ids;
+mod kinds;
 mod time;
+mod zones;
 
 mod listeners;
 mod model;

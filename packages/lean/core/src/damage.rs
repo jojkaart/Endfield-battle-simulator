@@ -3,41 +3,10 @@
 use crate::buffs::ActiveBuff;
 use crate::fight::Fight;
 use crate::ids::{BuffId, CastId, ClassId, OperatorId};
-use crate::model::{Effect, Model, StatusHit, ZONES, Zone};
+use crate::model::{Model, StatusHit};
 use crate::statistics::{Landing, Source};
 use crate::time::Frame;
-
-#[derive(Clone, Copy)]
-pub struct Zones([f64; ZONES]);
-
-impl Zones {
-    pub fn of(&self, zone: Zone) -> f64 {
-        self.0[zone as usize]
-    }
-
-    pub fn set(&mut self, zone: Zone, amount: f64) {
-        self.0[zone as usize] = amount;
-    }
-
-    /// What a hit's strength is multiplied by, its crit and Arts Intensity aside.
-    pub fn factor(&self) -> f64 {
-        let factors = [Zone::Atk, Zone::DamageBonus, Zone::Amp, Zone::Susceptibility, Zone::DamageTaken];
-        let raised = factors.iter().map(|&zone| self.of(zone)).product::<f64>();
-        raised * self.of(Zone::Resistance) * self.of(Zone::Multiplicative)
-    }
-
-    fn add(&mut self, effects: &[Effect], value: f64) {
-        for effect in effects {
-            let amount = effect.amount * value;
-            let zone = &mut self.0[effect.zone as usize];
-            if effect.zone == Zone::Multiplicative {
-                *zone *= 1.0 + amount;
-            } else {
-                *zone += amount;
-            }
-        }
-    }
-}
+use crate::zones::{Zone, Zones};
 
 /// Who asks for the zones: which of the active buffs count.
 #[derive(Clone, Copy)]
@@ -53,13 +22,13 @@ pub const NO_CAST: Asking = Asking { cast: None, not_raised_by: None };
 /// A damage class's zones with the buffs that are on now.
 pub fn zones(model: &Model, fight: &Fight, class: ClassId, asking: Asking) -> Zones {
     let class = &model.classes[class.0];
-    let mut zones = Zones(class.start);
+    let mut zones = class.start;
     for (index, active) in fight.buffs.all().iter().enumerate() {
         let effects = &class.effects[active.buff.0];
         if effects.is_empty() || !counts(model, fight, active, asking) {
             continue;
         }
-        if !outranked(model, fight, index, class.operator) {
+        if !outranked(model, fight, index, class.operator, asking) {
             zones.add(effects, active.value);
         }
     }
@@ -75,15 +44,15 @@ fn counts(model: &Model, fight: &Fight, active: &ActiveBuff, asking: Asking) -> 
 }
 
 /// Whether another buff of its group counts instead: the highest priority does, of equals the last given.
-fn outranked(model: &Model, fight: &Fight, index: usize, operator: OperatorId) -> bool {
+fn outranked(model: &Model, fight: &Fight, index: usize, operator: OperatorId, asking: Asking) -> bool {
     let all = fight.buffs.all();
     let Some(ranked) = &model.buffs[all[index].buff.0].ranked else { return false };
     all.iter().enumerate().any(|(other_index, other)| {
         let other_buff = &model.buffs[other.buff.0];
         let same_group = other_buff.ranked.as_ref().filter(|x| x.group == ranked.group);
         same_group.is_some_and(|x| {
-            let counts = other.is_on(fight.now) && other_buff.reaches[operator.0];
-            counts && (x.priority, other_index) > (ranked.priority, index)
+            let counts = other.is_on(fight.now) && asking.not_raised_by != Some((other.buff, other.given));
+            counts && other_buff.reaches[operator.0] && (x.priority, other_index) > (ranked.priority, index)
         })
     })
 }

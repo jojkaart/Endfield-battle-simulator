@@ -1,4 +1,4 @@
-//! Giving a buff: how long it lasts from now, and what it is worth.
+//! Giving: a buff, with how long it lasts from now and what it is worth, SP and ultimate energy.
 
 use crate::buffs::ActiveBuff;
 use crate::conditions::{Moment, amount};
@@ -6,8 +6,10 @@ use crate::damage::{NO_CAST, zones};
 use crate::events::Happened;
 use crate::fight::Fight;
 use crate::ids::{BuffId, CastId, OperatorId};
-use crate::model::{Model, Zone};
+use crate::model::{Model, SpGain, Ticks};
+use crate::statistics::EnergyFrom;
 use crate::time::{Frame, NEVER};
+use crate::zones::Zone;
 
 /// Gives a buff; `by` is who the event of it names.
 pub fn give_buff(model: &Model, fight: &mut Fight, id: BuffId, by: OperatorId, moment: Moment) {
@@ -19,7 +21,7 @@ pub fn give_buff(model: &Model, fight: &mut Fight, id: BuffId, by: OperatorId, m
         given: fight.now,
         ends: times.ends,
         next_tick: times.next_tick,
-        value: buff.value.as_ref().map_or(1.0, |value| amount(value, moment)),
+        value: buff.value.as_ref().map_or(1.0, |value| amount(fight, value, moment)),
         recorded: 0.0,
         atk_of_last_tick: last_tick_class.map_or(0.0, |class| zones(model, fight, class, NO_CAST).of(Zone::Atk)),
         kept_by: None,
@@ -40,7 +42,7 @@ fn times(model: &Model, fight: &Fight, id: BuffId) -> Option<Times> {
     let buff = &model.buffs[id.0];
     let now = fight.now;
     let ends = buff.duration.map_or(NEVER, |frames| now + frames);
-    let first_tick = |ticks: &crate::model::Ticks| if ticks.at_once { now } else { now + ticks.every };
+    let first_tick = |ticks: &Ticks| if ticks.at_once { now } else { now + ticks.every };
     let next_tick = buff.ticks.as_ref().map_or(NEVER, first_tick);
     if buff.ends_with_cast {
         let acting = fight.acts.running(buff.owner)?;
@@ -51,4 +53,21 @@ fn times(model: &Model, fight: &Fight, id: BuffId) -> Option<Times> {
     let held = fight.stops.hold_on_new_timer(model, now, buff.own.then_some(buff.owner));
     let later = |timer: Frame| if timer > now && timer != NEVER { timer + held } else { timer };
     Some(Times { ends: later(ends), next_tick: later(next_tick), ends_with: None })
+}
+
+/// Gives the team SP; `by` is who the event of it names.
+pub fn gain_sp(model: &Model, fight: &mut Fight, gain: &SpGain, by: OperatorId, moment: Moment) {
+    let sp = amount(fight, &gain.amount, moment);
+    if sp <= 0.0 {
+        return;
+    }
+    fight.sp.gain(&model.sp, fight.now, sp, gain.natural);
+    fight.statistics.gave_sp(gain.source, sp);
+    fight.events.add(by, 1, Happened::Sp(gain.source));
+}
+
+/// Gives an operator ultimate energy.
+pub fn gain_energy(model: &Model, fight: &mut Fight, operator: OperatorId, amount: f64, from: EnergyFrom) {
+    fight.energy.gain(model, operator, amount);
+    fight.statistics.gave_energy(operator, amount, from);
 }

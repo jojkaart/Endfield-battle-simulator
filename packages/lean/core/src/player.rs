@@ -135,7 +135,8 @@ impl Player {
         }
     }
 
-    /// What the player presses next: what is still to come of a rule, else the first rule that is ready, else an attack.
+    /// What the player presses next: what is still to come of a rule, else the first rule that is ready, else an
+    /// attack.
     fn next_press(&mut self, model: &Model, list: &RuleList, fight: &Fight) -> Option<SkillId> {
         let next = self.next_to_come(model, list, fight);
         self.opener_over |= self.to_come.rule.is_some() || self.to_come.next >= list.opener.len();

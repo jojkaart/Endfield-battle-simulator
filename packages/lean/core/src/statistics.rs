@@ -1,5 +1,5 @@
-//! What the fights of a call come to. The rules tell it what happened; no rule reads it, so a fight is the same whatever
-//! is counted here.
+//! What a fight comes to, and the fights of a call together. The rules tell it what happened; no rule reads it, so a
+//! fight is the same whatever is counted here.
 
 use crate::ids::{CastId, ClassId, HitId, OperatorId, SpSourceId};
 use crate::model::Model;
@@ -48,7 +48,7 @@ struct EnergyTally {
     from_hits: f64,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Statistics {
     /// By hit.
@@ -59,8 +59,6 @@ pub struct Statistics {
     sp: Vec<f64>,
     /// By operator. What a full bar loses is counted too.
     energy: Vec<EnergyTally>,
-    /// Of the fight that plays.
-    #[serde(skip)]
     damage: f64,
     /// Every landing, where the caller asked for them.
     landings: Option<Vec<Landing>>,
@@ -78,11 +76,25 @@ impl Statistics {
         }
     }
 
-    pub fn start_a_fight(&mut self) {
-        self.damage = 0.0;
+    /// Counts another fight's with these.
+    pub fn add(&mut self, other: Statistics) {
+        let tallies = self.hits.iter_mut().chain(&mut self.statuses);
+        for (tally, other) in tallies.zip(other.hits.iter().chain(&other.statuses)) {
+            tally.landings += other.landings;
+            tally.crits += other.crits;
+            tally.damage += other.damage;
+        }
+        self.sp.iter_mut().zip(&other.sp).for_each(|(sp, other)| *sp += other);
+        for (energy, other) in self.energy.iter_mut().zip(&other.energy) {
+            energy.from_spent_sp += other.from_spent_sp;
+            energy.from_hits += other.from_hits;
+        }
+        self.damage += other.damage;
+        if let (Some(landings), Some(others)) = (&mut self.landings, other.landings) {
+            landings.extend(others);
+        }
     }
 
-    /// The fight's so far.
     pub fn damage(&self) -> f64 {
         self.damage
     }

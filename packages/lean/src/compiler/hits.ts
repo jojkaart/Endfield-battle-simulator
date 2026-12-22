@@ -19,9 +19,10 @@ import {
 } from "@efsim/engine";
 import { classOfHit, type Buffs } from "./buffs.ts";
 import type { Classes } from "./classes.ts";
-import { isFixed, times, type Expressions, type Reader, type Value } from "./expressions.ts";
+import { NUMBERS_OF_A_HIT, isFixed, times, type Expressions, type Reader, type Value } from "./expressions.ts";
 import { amountOf, part, type FoldedHit, type Part } from "./folded.ts";
 import type { Team } from "./team.ts";
+import { ELEMENTS } from "./words.ts";
 
 /** Where a gain of SP comes from, as triggers and statistics tell them apart. */
 export interface SpSource {
@@ -76,9 +77,12 @@ export class Hits {
   add(hit: KitHit, { reader: of, kind, ofSkill }: HitOwner): number {
     const { team, expressions } = this;
     const { operator, skillId } = of;
-    const reader = { ...of, where: `${of.where} hit ${hit.id}` };
+    const where = `${of.where} hit ${hit.id}`;
+    const reader = { ...of, where, event: ofSkill ? NUMBERS_OF_A_HIT.ofSkill : NUMBERS_OF_A_HIT.ofTrigger };
     const { id, scale, count, frames, damageType, element, applies, atkSnapshot, finalStrike, dive, factor, extraScale, scaleValue, ...more } = hit;
-    const { buffs, energy, sp, spKind, spBeforeDamage, poise, poiseControlledOnly, detached, launch, fixedDamage, framesEvery: _, ...rest } = more;
+    const { buffs, energy, sp, spKind, spBeforeDamage, poise, poiseControlledOnly, detached, launch, fixedDamage, ...others } = more;
+    // Whom it heals only triggers on heals ask, which are refused (listeners.ts).
+    const { framesEvery: _framesEvery, heals: _heals, ...rest } = others;
     team.gaps.rest(rest, "hit", reader.where);
     const finisher = ofSkill && team.data.skills[skillId]?.timing?.specification === FINISHER;
     const landings = expressions.mustBeFixed(count, reader, "a number of landings");
@@ -140,7 +144,8 @@ export class Hits {
     if (finisher) parts.push(part("the finisher's", 1 + finisherModifier(team.data, team.ctx.enemy.id).value));
     let extra: object | null = null;
     for (const { value, if: condition } of hit.extraScale ?? []) {
-      const compiled = expressions.condition(condition, reader);
+      // It is judged before anything of the hit happened (landing.rs), its infliction stacks used up included.
+      const compiled = expressions.condition(condition, { ...reader, event: [] });
       if (compiled === "never") continue;
       const factor = expressions.mustBeFixed(value, reader, "an extra multiplier");
       if (compiled === null) {
@@ -186,7 +191,7 @@ export class Hits {
       case "consumeInfliction": {
         const { kind: _kind, elements, ...rest } = named;
         team.gaps.rest(rest, "consumeInfliction", reader.where);
-        return { consume: elements ?? ["fire", "pulse", "cryst", "natural"] };
+        return { consume: elements ?? ELEMENTS };
       }
       case "vulnerable": {
         const { kind: _kind, stacks, ...rest } = named;

@@ -16,11 +16,14 @@ export interface Comparison {
   readonly problems: readonly string[];
 }
 
-/** The engine playing a schedule of presses and nothing else: no gate is judged. */
-export function engineReplay(ctx: TimelineContext, rotation: readonly RotationAction[]): TimelineState {
+/** The engine playing a schedule of presses up to a frame and nothing else: no gate is judged. */
+export function engineReplay(ctx: TimelineContext, rotation: readonly RotationAction[], until = ctx.scenario.durationFrames): TimelineState {
   let state = init(ctx);
-  for (const press of rotation) state = applyNow(ctx, advance(ctx, state, press.at as number), press);
-  return advance(ctx, state, ctx.scenario.durationFrames);
+  for (const press of rotation) {
+    if ((press.at as number) > until) break;
+    state = applyNow(ctx, advance(ctx, state, press.at as number), press);
+  }
+  return advance(ctx, state, until);
 }
 
 export function pressesOf(names: Names, rotation: readonly RotationAction[]): Presses {
@@ -32,30 +35,55 @@ export function pressesOf(names: Names, rotation: readonly RotationAction[]): Pr
 }
 
 /** The parts of the core's state a comparison reads, as its structs write them. */
-interface EndState {
+interface CoreState {
   readonly casts: number;
   readonly now: number;
   readonly schedule: { readonly entries: readonly { readonly due: { readonly frame: number } }[] };
+  readonly acts: { readonly operators: readonly { readonly running: Acting | null; readonly chain: readonly (NextStep | null)[] }[] };
   readonly buffs: { readonly active: readonly ActiveBuff[] };
   readonly statuses: Statuses;
   readonly stagger: { readonly bar: number; readonly staggered_until: number | null };
   readonly sp: { readonly amount: number; readonly returned: number; readonly counted_at: number; readonly paused_until: number };
   readonly energy: { readonly amounts: readonly number[] };
   readonly cooldowns: { readonly over: readonly number[] };
-  readonly windows: { readonly open: readonly ({ readonly from: number; readonly until: number; readonly count: number } | null)[] };
+  readonly windows: { readonly open: readonly (OpenWindow | null)[] };
+  readonly stops: { readonly running: readonly { readonly start: number; readonly length: number }[] };
+}
+
+interface Acting {
+  readonly skill: number;
+  readonly cast: number;
+  readonly started: number;
+}
+
+interface NextStep {
+  readonly skill: number;
+  readonly from: number;
+  readonly until: number;
+}
+
+interface OpenWindow {
+  readonly from: number;
+  readonly until: number;
+  readonly count: number;
+  readonly while_buff: number | null;
 }
 
 interface ActiveBuff {
   readonly buff: number;
   readonly given: number;
   readonly ends: number;
+  readonly next_tick: number;
   readonly recorded: number;
+  readonly kept_by: number | null;
 }
 
 interface Statuses {
   readonly infliction: { readonly element: string; readonly stacks: number; readonly ends: number } | null;
   readonly vulnerable: { readonly stacks: number; readonly ends: number } | null;
   readonly reactions: readonly ({ readonly level: number; readonly ends: number } | null)[];
+  readonly burning: { readonly next_tick: number } | null;
+  readonly frozen_until: number;
 }
 
 /** The engine's fight against the core's, which was asked for its landings and its end state. */
@@ -67,11 +95,17 @@ export function compareFight(engine: TimelineState, report: Report, names: Names
   let worst = 0;
   for (let i = 0; i < Math.min(count, landings.length); i++) {
     const [theirs, ours] = [engineLanding(engine, i), coreLanding(names, landings[i] as Landing)];
-    worst = Math.max(worst, Math.abs(ours.damage / theirs.damage - 1));
+    worst = Math.max(worst, Math.abs(ours.damage - theirs.damage) / Math.max(1, theirs.damage));
     if (!equal(theirs, ours)) problems.push(`landing ${i}: ${JSON.stringify(theirs)} in the engine, ${JSON.stringify(ours)} in the core`);
   }
-  problems.push(...differences(engineEnd(engine, names), coreEnd(report.endState as EndState, names)).map((x) => `at the end, ${x}`));
+  problems.push(...compareStates(engine, report, names));
   return { landings: landings.length, worst, problems };
+}
+
+/** The state each side's fight ended in: the core's was asked for. */
+export function compareStates(engine: TimelineState, report: Report, names: Names): string[] {
+  const ours = report.endState as CoreState;
+  return differences(engineWords(engine, names), coreWords(ours, names)).map((x) => `at frame ${ours.now}, ${x}`);
 }
 
 /** What the engine says of a fight it played by a rule list against what the core says of its own. */
@@ -151,14 +185,20 @@ function coreLanding(names: Names, { frame, source, cast, crit, crit_chance: cha
 }
 
 /** What the two states are compared by, in numbers and words a reader knows. */
-interface End {
+interface State {
   readonly sp: readonly number[];
   readonly energy: readonly number[];
   readonly cooldowns: readonly number[];
   readonly stagger: readonly (number | null)[];
   readonly infliction: unknown;
   readonly vulnerable: unknown;
-  readonly reactions: unknown;
+  readonly reactions: readonly string[];
+  readonly frozenUntil: number;
+  /** The frames what slows the clocks starts and ends on. */
+  readonly stops: readonly string[];
+  /** By operator. */
+  readonly acting: readonly string[];
+  readonly nextAttacks: readonly string[];
   readonly buffs: readonly string[];
   readonly windows: readonly string[];
   /** The frames of what is still to come. */
@@ -166,13 +206,25 @@ interface End {
   readonly casts: number;
 }
 
-const buffWords = (owner: string, id: string, given: number, recorded: number) => `${owner} ${id} from ${given}, recorded ${recorded.toPrecision(8)}`;
+/** Beyond any fight: the frame of what doesn't come. */
+const NEVER = 1e9;
+const frameOf = (frame: number | undefined) => (frame === undefined || frame >= NEVER ? "never" : frame);
 
-function engineEnd(state: TimelineState, names: Names): End {
+/** `kept`: a cast used it up and keeps it for its hits, as long as they take. */
+function buffWords(name: string, buff: { readonly given: number; readonly ends: number; readonly nextTick: number | undefined; readonly recorded: number; readonly kept: boolean }): string {
+  if (buff.kept) return `${name} kept by a cast`;
+  return `${name} from ${buff.given} to ${frameOf(buff.ends)}, next tick ${frameOf(buff.nextTick)}, recorded ${buff.recorded.toPrecision(8)}`;
+}
+
+function engineWords(state: TimelineState, names: Names): State {
   const { infliction, vulnerable, statuses } = state.enemy;
   const windowOf = (window: Names["windows"][number]) => {
     const operator = names.operators[window.operator] as string;
     return state.comboWindow[window.skill === undefined ? operator : `${operator}>${names.skills[window.skill]?.id}`];
+  };
+  const step = (operator: string) => {
+    const next = state.chainNext[operator];
+    return next && next.until >= state.frame ? `${next.skill} from ${next.from} to ${next.until}` : "none";
   };
   return {
     sp: [state.sp, state.spReturned],
@@ -181,9 +233,13 @@ function engineEnd(state: TimelineState, names: Names): End {
     stagger: [state.stagger.poise, state.stagger.until ?? null],
     infliction: infliction ? [infliction.element, infliction.stacks, infliction.expiresAt] : null,
     vulnerable: vulnerable ? [vulnerable.stacks, vulnerable.expiresAt] : null,
-    reactions: statuses.map((x) => `${x.status} ${x.level} to ${x.expiresAt}`).sort(),
-    buffs: state.buffs.map((x) => buffWords(x.owner, x.id, x.appliedAt, x.records?.total ?? 0)).sort(),
-    windows: names.windows.map(windowOf).map((x) => (x ? `${x.from} ×${x.count}` : "shut")),
+    reactions: statuses.map((x) => `${x.status} ${x.level} to ${x.expiresAt}, next tick ${frameOf(x.nextTickAt)}`).sort(),
+    frozenUntil: Math.max(state.enemyFrozenUntil, state.frame),
+    stops: state.slowdowns.map((x) => ({ start: x.start, end: x.start + x.scales.length })).filter((x) => x.end > state.frame).map((x) => `${x.start} to ${x.end}`).sort(),
+    acting: names.operators.map((operator) => state.acting[operator]).map((x) => (x ? `${x.skill} of cast ${x.cast} from ${x.frame}` : "nothing")),
+    nextAttacks: names.operators.map(step),
+    buffs: state.buffs.map((x) => buffWords(`${x.owner} ${x.id}`, { given: x.appliedAt, ends: x.expiresAt, nextTick: x.nextTick, recorded: x.records?.total ?? 0, kept: x.cast !== undefined })).sort(),
+    windows: names.windows.map(windowOf).map((x) => (x && x.until >= state.frame ? `${x.from} to ${frameOf(x.until)} ×${x.count}` : "shut")),
     // The enemy's attacks by the clock do nothing a supported kit hears; the core has none.
     scheduled: state.scheduled.flatMap((x) => (x.kind === "enemyAction" ? [] : [x.frame])).sort((a, b) => a - b),
     casts: state.casts.length,
@@ -191,13 +247,19 @@ function engineEnd(state: TimelineState, names: Names): End {
 }
 
 /** The core counts what regenerated only when something asks for it. */
-function spNow({ now, sp }: EndState): number {
+function spNow({ now, sp }: CoreState): number {
   const frames = Math.max(0, now - Math.max(sp.counted_at, sp.paused_until));
   return Math.min(SP.max, sp.amount + (frames * SP.perSecond) / FPS);
 }
 
-function coreEnd(state: EndState, names: Names): End {
-  const { infliction, vulnerable, reactions } = state.statuses;
+function coreWords(state: CoreState, names: Names): State {
+  const { now, statuses } = state;
+  const { infliction, vulnerable, reactions, burning } = statuses;
+  const skill = (number: number) => names.skills[number]?.id;
+  const { active } = state.buffs;
+  const runs = (buff: number, since: number) => active.some((x) => x.buff === buff && x.kept_by === null && x.given <= since && x.ends > now);
+  const isOpen = (x: OpenWindow | null): x is OpenWindow => x !== null && x.until >= now && (x.while_buff === null || runs(x.while_buff, x.from));
+  const step = ([next]: readonly (NextStep | null)[]) => (next && next.until >= now ? `${skill(next.skill)} from ${next.from} to ${next.until}` : "none");
   return {
     sp: [spNow(state), state.sp.returned],
     energy: state.energy.amounts,
@@ -205,12 +267,16 @@ function coreEnd(state: EndState, names: Names): End {
     stagger: [state.stagger.bar, state.stagger.staggered_until],
     infliction: infliction ? [infliction.element, infliction.stacks, infliction.ends] : null,
     vulnerable: vulnerable ? [vulnerable.stacks, vulnerable.ends] : null,
-    reactions: reactions.flatMap((x, i) => (x && x.ends > state.now ? [`${REACTIONS[i]} ${x.level} to ${x.ends}`] : [])).sort(),
-    buffs: state.buffs.active.map((x) => {
+    reactions: reactions.flatMap((x, i) => (x && x.ends > now ? [`${REACTIONS[i]} ${x.level} to ${x.ends}, next tick ${frameOf(i === 0 ? burning?.next_tick : undefined)}`] : [])).sort(),
+    frozenUntil: Math.max(statuses.frozen_until, now),
+    stops: state.stops.running.map((x) => ({ start: x.start, end: x.start + x.length })).filter((x) => x.end > now).map((x) => `${x.start} to ${x.end}`).sort(),
+    acting: state.acts.operators.map(({ running }) => (running ? `${skill(running.skill)} of cast ${running.cast} from ${running.started}` : "nothing")),
+    nextAttacks: state.acts.operators.map(({ chain }) => step(chain)),
+    buffs: active.map((x) => {
       const { owner, id } = names.buffs[x.buff] as Names["buffs"][number];
-      return buffWords(owner, id, x.given, x.recorded);
+      return buffWords(`${owner} ${id}`, { given: x.given, ends: x.ends, nextTick: x.next_tick, recorded: x.recorded, kept: x.kept_by !== null });
     }).sort(),
-    windows: state.windows.open.map((x) => (x ? `${x.from} ×${x.count}` : "shut")),
+    windows: state.windows.open.map((x) => (isOpen(x) ? `${x.from} to ${frameOf(x.until)} ×${x.count}` : "shut")),
     scheduled: state.schedule.entries.map((x) => x.due.frame).sort((a, b) => a - b),
     casts: state.casts,
   };

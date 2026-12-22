@@ -2,7 +2,7 @@
 //! there for whoever asks; nothing has to take it off.
 
 use crate::ids::OperatorId;
-use crate::model::{Element, Reaction};
+use crate::kinds::{Element, Reaction};
 use crate::time::{Frame, Hold};
 use serde::Serialize;
 

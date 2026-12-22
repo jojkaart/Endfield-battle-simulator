@@ -3,7 +3,8 @@
 use crate::conditions::{Moment, met};
 use crate::fight::Fight;
 use crate::ids::{OperatorId, SkillId, WindowId};
-use crate::model::{BasicAttack, Deed, Model, SkillKind};
+use crate::kinds::SkillKind;
+use crate::model::{BasicAttack, Deed, Model};
 use crate::time::Frame;
 
 /// Whether a press of the skill starts it on this frame.
@@ -25,11 +26,18 @@ pub fn can_start(model: &Model, fight: &Fight, id: SkillId) -> bool {
 /// Off its cooldown, and for a combo its window open.
 fn ready(model: &Model, fight: &Fight, id: SkillId) -> bool {
     let window = model.skills[id.0].window;
-    fight.cooldowns.over(id) <= fight.now && window.is_none_or(|window| fight.windows.is_open(window, fight.now))
+    fight.cooldowns.over(id) <= fight.now && window.is_none_or(|window| is_open(fight, window))
 }
 
-/// Whether the operator's running skill lets this one start: near its end, for a skill of a higher priority, or on frames
-/// at which it can go over into this one; never on frames that hold off every skill.
+fn is_open(fight: &Fight, window: WindowId) -> bool {
+    let now = fight.now;
+    let Some(open) = fight.windows.opened(window).filter(|open| open.until >= now) else { return false };
+    open.while_buff
+        .is_none_or(|buff| fight.buffs.all().iter().any(|x| x.buff == buff && x.is_on(now) && x.given <= open.from))
+}
+
+/// Whether the operator's running skill lets this one start: near its end, for a skill of a higher priority, or on
+/// frames at which it can go over into this one; never on frames that hold off every skill.
 fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
     let skill = &model.skills[id.0];
     let Some(acting) = fight.acts.running(skill.operator).filter(|acting| !acting.by_itself) else { return true };
@@ -74,7 +82,7 @@ fn behind_an_older_icon(model: &Model, fight: &Fight, window: WindowId) -> bool 
     };
     let own = model.windows[window.0].operator;
     (0..model.windows.len()).map(WindowId).any(|other| {
-        let up = model.windows[other.0].operator != own && fight.windows.is_open(other, fight.now);
+        let up = model.windows[other.0].operator != own && is_open(fight, other);
         up && up_since(model, fight, other) <= fight.now && place(other) < place(window)
     })
 }
@@ -82,7 +90,8 @@ fn behind_an_older_icon(model: &Model, fight: &Fight, window: WindowId) -> bool 
 /// When an open window's icon came up: once a combo it is for is off cooldown.
 fn up_since(model: &Model, fight: &Fight, window: WindowId) -> Frame {
     let over = model.windows[window.0].skills.iter().map(|&skill| fight.cooldowns.over(skill)).min();
-    fight.windows.opened(window).max(over.unwrap_or(0))
+    let opened = fight.windows.opened(window).expect("the icon of a window that never opened").from;
+    opened.max(over.unwrap_or(0))
 }
 
 /// The skill an operator's button shows.
@@ -98,7 +107,7 @@ pub fn shown(model: &Model, fight: &Fight, operator: OperatorId, button: SkillKi
         let skill = &model.skills[id.0];
         let press = skill.press.as_ref().expect("a button shows a skill no press casts");
         let window = skill.window.filter(|_| press.shown_by_window);
-        window.is_none_or(|window| fight.windows.is_open(window, fight.now))
+        window.is_none_or(|window| is_open(fight, window))
             && met(fight, press.available.as_ref(), Moment::with_count(1))
     })
 }

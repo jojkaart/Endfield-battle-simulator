@@ -1,5 +1,5 @@
-//! What is left to chance: the rolled crits and the player's delays, the same numbers as the old engine's, so both can be
-//! compared.
+//! What is left to chance: the rolled crits and the player's delays, the same numbers as the old engine's, so both
+//! can be compared.
 
 use serde::Serialize;
 

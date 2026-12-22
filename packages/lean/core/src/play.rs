@@ -1,16 +1,19 @@
 //! Playing a fight: whatever comes next, in its order, up to a frame.
 
-use crate::casts::{cast_skill, end_cast, gain_energy, jump};
+use crate::casts::{cast_skill, end_cast, jump};
 use crate::damage::{NO_CAST, zones};
 use crate::events::Happened;
 use crate::fight::Fight;
+use crate::giving::gain_energy;
 use crate::ids::{CastId, SkillId};
 use crate::landing::{land_burst, land_combustion_tick, land_hit};
-use crate::model::{Model, Zone};
+use crate::model::Model;
 use crate::schedule::{Coming, Due, Step};
+use crate::statistics::EnergyFrom;
 use crate::teammates;
 use crate::time::Frame;
 use crate::triggers::{act, hear_new};
+use crate::zones::Zone;
 
 /// Plays a fight in which these skills are pressed, each at its frame, whatever the gates say.
 pub fn play_presses(model: &Model, fight: &mut Fight, presses: &[(Frame, SkillId)]) {
@@ -41,8 +44,7 @@ pub fn advance(model: &Model, fight: &mut Fight, to: Frame) {
                 happen(model, fight, due);
             }
         }
-        let schedule = &fight.schedule;
-        fight.buffs.let_go(frame, |cast| schedule.has_hits_of(cast));
+        fight.let_go_of_buffs();
     }
     fight.now = to;
 }
@@ -57,9 +59,9 @@ fn happen(model: &Model, fight: &mut Fight, due: Due) {
             act(model, fight, trigger, event, by);
             hear_new(model, fight, start, by);
         }
-        Coming::Energy { to, amount } => gain_energy(model, fight, to, amount),
-        Coming::Hit(coming) => land_hit(model, fight, coming, cast),
-        Coming::Jump { from, to } => jump(model, fight, due.clock, of_a_cast(cast), (from, to)),
+        Coming::Energy { to, amount } => gain_energy(model, fight, to, amount, EnergyFrom::SpentSp),
+        Coming::Hit(coming) => land_hit(model, fight, coming),
+        Coming::Jump(skipped) => jump(model, fight, due.clock, of_a_cast(cast), skipped),
         Coming::End => end_cast(model, fight, due.clock, of_a_cast(cast)),
         Coming::TeammateAttack(after) => teammates::attack(model, fight, due.clock, after),
     }

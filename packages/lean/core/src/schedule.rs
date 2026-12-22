@@ -1,8 +1,10 @@
 //! What is still to come: hits on their way, delayed actions, a skill's jumps and end, teammates' next attacks.
 
+use crate::acting::Skip;
 use crate::events::{Event, Origin};
 use crate::ids::{BuffId, CastId, HitId, OperatorId, SkillId, TriggerId};
-use crate::model::{Element, Model, SkillKind};
+use crate::kinds::{Element, SkillKind};
+use crate::model::Model;
 use crate::time::{Frame, Hold};
 use serde::Serialize;
 use std::cmp::Reverse;
@@ -57,10 +59,7 @@ pub enum Coming {
     },
     Hit(ComingHit),
     /// The cast goes on at another of its frames.
-    Jump {
-        from: Frame,
-        to: Frame,
-    },
+    Jump(Skip),
     End,
     TeammateAttack(AttackAfter),
 }
@@ -68,14 +67,25 @@ pub enum Coming {
 #[derive(Clone, Copy, Serialize)]
 pub struct ComingHit {
     pub hit: HitId,
+    /// None: a trigger's.
+    pub cast: Option<CastId>,
     /// What a kit's "count" reads: the combo window's.
     pub count: i32,
     /// The first of its cast to land: it brings the SP the skill gives.
     pub brings_sp_of: Option<SkillId>,
-    /// What its trigger read at the event: a fixed damage, or the ATK of the tick before.
-    pub read: f64,
+    pub read: Read,
     /// A buff's tick at its very start isn't raised by that buff, given at this frame.
     pub not_raised_by: Option<(BuffId, Frame)>,
+}
+
+/// What a hit's trigger read at its event.
+#[derive(Clone, Copy, Serialize)]
+pub enum Read {
+    Nothing,
+    /// The whole damage of a fixed hit.
+    Damage(f64),
+    /// The ATK of the tick before.
+    Atk(f64),
 }
 
 /// What a teammate's next attack by itself comes after.
@@ -94,7 +104,7 @@ impl Coming {
             Coming::Actions { .. } => Step::Action,
             Coming::Energy { .. } => Step::Energy,
             Coming::Hit(_) => Step::Hit,
-            Coming::Jump { .. } | Coming::End => Step::SkillPath,
+            Coming::Jump(_) | Coming::End => Step::SkillPath,
             Coming::TeammateAttack(_) => Step::TeammateAttack,
         }
     }
@@ -138,9 +148,9 @@ impl Schedule {
         let by_operator = matches!(step, Step::Hit | Step::TeammateAttack);
         let order = if by_operator { model.operators[due.clock.0].order_in_frame } else { 0 };
         let consumes = match due.what {
-            Coming::Hit(hit) => due.cast.is_some() && model.hits[hit.hit.0].consumes,
+            Coming::Hit(hit) => model.hits[hit.hit.0].consumes,
             Coming::Burst { .. } | Coming::Actions { .. } | Coming::Energy { .. } => false,
-            Coming::Jump { .. } | Coming::End | Coming::TeammateAttack(_) => false,
+            Coming::Jump(_) | Coming::End | Coming::TeammateAttack(_) => false,
         };
         let new = Entry { due, step, order, number: self.added, consumes };
         let index = self.entries.partition_point(|x| x.place() > new.place());
@@ -218,32 +228,37 @@ impl Schedule {
         self.entries.iter().any(|x| x.step == Step::Hit && x.of_cast(cast).is_some())
     }
 
-    /// Drops the jump a cast has still to take between two frames of its skill.
-    pub fn drop_jump(&mut self, cast: CastId, jump: (Frame, Frame)) {
-        let is = |x: &Entry| {
-            x.of_cast(cast).is_some() && matches!(x.due.what, Coming::Jump { from, to } if (from, to) == jump)
-        };
+    /// Drops a jump a cast has still to take.
+    pub fn drop_jump(&mut self, cast: CastId, jump: Skip) {
+        let is = |x: &Entry| x.of_cast(cast).is_some() && matches!(x.due.what, Coming::Jump(skip) if skip == jump);
         self.entries.retain(|x| !is(x));
     }
 
-    /// The last frame something of a cast still has to happen for a teammate to go on: its hits, or the frames they
-    /// leave it, and the actions it waits for, unless the cast ends or jumps past them first.
+    /// The last frame a teammate waits for after a cast before going on by itself: the hits and awaited actions still
+    /// to leave the cast, unless it ends or jumps past them first.
     pub fn last_awaited(&self, cast: CastId) -> Option<Frame> {
-        let of_cast = || self.entries.iter().filter_map(|x| x.of_cast(cast).map(|of| (of, &x.due)));
-        let path = of_cast().filter(|(_, due)| matches!(due.what, Coming::Jump { .. } | Coming::End));
-        let next = path.min_by_key(|(_, due)| due.frame);
-        let until = next.filter(|(_, due)| matches!(due.what, Coming::End)).map(|(_, due)| due.frame);
-        let skipped = |frame: Frame| {
-            of_cast().any(|(_, due)| match due.what {
-                Coming::Jump { from, to } => frame > due.frame && frame < due.frame + to - from,
-                Coming::Burst { .. } | Coming::Actions { .. } | Coming::Energy { .. } => false,
-                Coming::Hit(_) | Coming::End | Coming::TeammateAttack(_) => false,
-            })
-        };
-        let awaited = of_cast().filter(|(_, due)| {
-            matches!(due.what, Coming::Hit(_)) || matches!(due.what, Coming::Actions { awaited: true, .. })
-        });
-        let frames = awaited.map(|(of, _)| of.leaves).filter(|&leaves| until.is_none_or(|end| leaves <= end));
-        frames.filter(|&leaves| !skipped(leaves)).max()
+        let end = self.end_before_any_jump(cast);
+        let awaited = self
+            .of_cast(cast)
+            .filter(|(_, due)| matches!(due.what, Coming::Hit(_) | Coming::Actions { awaited: true, .. }));
+        let leaves = awaited.map(|(of, _)| of.leaves).filter(|&frame| end.is_none_or(|end| frame <= end));
+        leaves.filter(|&frame| !self.jumps_past(cast, frame)).max()
+    }
+
+    fn of_cast(&self, cast: CastId) -> impl Iterator<Item = (OfCast, &Due)> {
+        self.entries.iter().filter_map(move |x| x.of_cast(cast).map(|of| (of, &x.due)))
+    }
+
+    /// The end of a cast that has no jump to take before it.
+    fn end_before_any_jump(&self, cast: CastId) -> Option<Frame> {
+        let path = self.of_cast(cast).filter(|(_, due)| matches!(due.what, Coming::Jump(_) | Coming::End));
+        let (_, next) = path.min_by_key(|(_, due)| due.frame)?;
+        matches!(next.what, Coming::End).then_some(next.frame)
+    }
+
+    fn jumps_past(&self, cast: CastId, frame: Frame) -> bool {
+        self.of_cast(cast).any(
+            |(_, due)| matches!(due.what, Coming::Jump(skip) if frame > due.frame && frame < due.frame + skip.length()),
+        )
     }
 }

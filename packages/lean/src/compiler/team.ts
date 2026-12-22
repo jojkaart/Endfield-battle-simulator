@@ -1,6 +1,6 @@
 // The team being compiled: the engine's own fight context (builds, panels, kits with their equipment and readings) and the
 // number of each operator, skill, buff and trigger. The rest of the compiler reads names through it.
-import type { Build, GameData, KitBuff, KitSkill, KitTrigger, OperatorKit, StatPanel, TimelineContext } from "@efsim/engine";
+import { allActions, type Build, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type StatPanel, type TimelineContext, type TriggerAction, type TriggerOn } from "@efsim/engine";
 import type { Gaps } from "./gaps.ts";
 
 /** A part of an operator's kit (or its equipment's), with the operator it belongs to. */
@@ -9,8 +9,23 @@ export interface Owned<T> {
   readonly part: T;
 }
 
-/** Events a simulated fight never has: a trigger on one is no gap, it just never acts. */
-const NEVER_HAPPENS: ReadonlySet<string> = new Set(["targetDeath", "pickup", "perfectDodge", "statusConsumed", "linkGained"]);
+/** Every hit and action of the team's kits. */
+interface Parts {
+  readonly hits: readonly KitHit[];
+  readonly actions: readonly TriggerAction[];
+}
+
+const never = () => false;
+/** Whether something of the team causes these events: a trigger on one that nothing does is no gap, it never acts. */
+const CAUSED: Readonly<Partial<Record<TriggerOn["event"], (parts: Parts) => boolean>>> = {
+  statusConsumed: ({ hits }) => hits.some((hit) => hit.applies?.some((application) => application.kind === "consumeStatus")),
+  linkGained: ({ actions }) => actions.some((action) => action.kind === "link"),
+  heal: ({ hits, actions }) => hits.some((hit) => hit.heals !== undefined) || actions.some((action) => action.kind === "heal"),
+  // One enemy that doesn't die, nobody who walks or dodges (dodges are refused).
+  targetDeath: never,
+  pickup: never,
+  perfectDodge: never,
+};
 
 export class Team {
   readonly ctx: TimelineContext;
@@ -37,7 +52,9 @@ export class Team {
     this.controlled = this.builds.findIndex((build) => build.operator === controlled);
     this.skills = this.owned((kit) => kit.skills);
     this.buffs = this.owned((kit) => kit.buffs);
-    this.triggers = this.owned((kit) => kit.triggers.filter((trigger) => !NEVER_HAPPENS.has(trigger.on.event)));
+    const actions = this.kits.flatMap((kit) => kit.triggers.flatMap((trigger) => allActions(trigger.do)));
+    const hits = [...this.skills.flatMap(({ part }) => part.hits), ...hitsOf(actions)];
+    this.triggers = this.owned((kit) => kit.triggers.filter(({ on }) => CAUSED[on.event]?.({ hits, actions }) ?? true));
   }
 
   private owned<T>(parts: (kit: OperatorKit) => readonly T[]): Owned<T>[] {
@@ -67,6 +84,11 @@ export class Team {
   skillsOf(operator: number, which: (skill: KitSkill) => boolean = () => true): number[] {
     return this.skills.flatMap((x, skill) => (x.operator === operator && which(x.part) ? [skill] : []));
   }
+}
+
+/** The hits some actions make. */
+export function hitsOf(actions: readonly TriggerAction[]): KitHit[] {
+  return actions.flatMap((action) => (action.kind === "hits" ? action.hits : []));
 }
 
 function found<T>(parts: readonly Owned<T>[], operator: number, is: (part: T) => boolean, what: string): number {

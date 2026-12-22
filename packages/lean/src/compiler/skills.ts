@@ -17,6 +17,10 @@ import type { Owned, Team } from "./team.ts";
 /** The game's number for an ultimate (SkillTiming.specification). */
 const ULTIMATE = 5;
 
+/** What the core has room for (acting.rs). */
+const MOST_JUMPS = 3;
+const MOST_NEXT_STEPS = 2;
+
 interface Jump {
   readonly at: number;
   readonly to: number;
@@ -44,7 +48,7 @@ export class Skills {
   }
 
   private reader({ operator, part }: Owned<KitSkill>): Giver {
-    return { operator, skillId: part.skillId, from: part.skillId, where: `${this.team.id(operator)} skill ${part.skillId}`, readsFight: true };
+    return { operator, skillId: part.skillId, from: part.skillId, where: `${this.team.id(operator)} skill ${part.skillId}`, readsFight: true, event: [] };
   }
 
   private skill(owned: Owned<KitSkill>, number: number, hits: Hits): object {
@@ -128,7 +132,7 @@ export class Skills {
       if (conditional && !ofKit) return [];
       return [{ at, to, condition: conditional ? this.expressions.condition(ofKit?.if, this.reader(owned)) : null }];
     });
-    this.team.gaps.lackIf(jumps.length > 3, this.reader(owned).where, "more than three jumps");
+    this.team.gaps.lackIf(jumps.length > MOST_JUMPS, this.reader(owned).where, `more than ${MOST_JUMPS} jumps`);
     return jumps;
   }
 
@@ -138,7 +142,7 @@ export class Skills {
     return jumps.findIndex((jump) => jump.at === at && jump.condition !== null);
   }
 
-  /** The slow-downs of each path: a path is which jumps are taken, the first counting 1, the next 2, then 4. */
+  /** The slow-downs of each path, by its number (model.rs Skill.slowdowns). */
   private slowdowns(timing: SkillTiming, jumps: readonly Jump[]): object[][] {
     return Array.from({ length: 1 << jumps.length }, (_, path) => {
       const taken = jumps.filter((_jump, i) => path & (1 << i)).map(({ at, to }) => ({ from: at, to }));
@@ -164,7 +168,7 @@ export class Skills {
       return step === undefined ? [] : [{ skill: this.team.skill(operator, step), from, until: Math.max(to, timing.durationFrames), holdsOffFirst: to }];
     });
     this.team.gaps.lackIf(new Set(steps.map((step) => step.skill)).size > 1, where, "a chain with alternatives");
-    this.team.gaps.lackIf(steps.length > 2, where, "a chain with three windows");
+    this.team.gaps.lackIf(steps.length > MOST_NEXT_STEPS, where, `a chain with more than ${MOST_NEXT_STEPS} windows`);
     return { steps };
   }
 }

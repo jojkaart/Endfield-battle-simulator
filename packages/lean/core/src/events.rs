@@ -1,7 +1,8 @@
 //! What happens in a fight that triggers can hear: one queue of events, and who hears each.
 
 use crate::ids::{BuffId, CastId, ControlId, HitId, OperatorId, SkillId, SpSourceId, TriggerId};
-use crate::model::{Element, Model, Reaction, SkillKind};
+use crate::kinds::{Element, Reaction, SkillKind};
+use crate::model::Model;
 use crate::time::Frame;
 use serde::Serialize;
 use std::ops::Range;
@@ -39,10 +40,6 @@ pub enum Happened {
 impl Happened {
     pub fn cast(&self) -> Option<CastId> {
         if let Happened::Cast { cast, .. } = self { Some(*cast) } else { None }
-    }
-
-    pub fn reaction(&self) -> Option<Reaction> {
-        if let Happened::Reaction { reaction, .. } = self { Some(*reaction) } else { None }
     }
 }
 
@@ -99,12 +96,12 @@ pub fn listeners<'a>(model: &'a Model, event: &Event) -> &'a [TriggerId] {
         Happened::BuffEnded { buff, used_up, .. } => &heard.buff_ended[buff.0][usize::from(used_up)],
         Happened::BuffTick { buff, .. } => &heard.buff_tick[buff.0],
         Happened::Sp(source) => &heard.sp[source.0],
-        Happened::Inflicted(element) => &heard.inflicted[element as usize][event.count as usize - 1][by],
-        Happened::BurstApplied(element) => &heard.burst_applied[element as usize][by],
-        Happened::Burst(element) => &heard.burst[element as usize][by],
-        Happened::InflictionConsumed(element) => &heard.consumed[element as usize][by],
-        Happened::Reaction { reaction, met } => &heard.reaction[reaction as usize][met as usize][by],
-        Happened::Vulnerable { before } => &heard.vulnerable[before as usize][event.count as usize][by],
+        Happened::Inflicted(element) => &heard.inflicted.of(element).of(event.count)[by],
+        Happened::BurstApplied(element) => &heard.burst_applied.of(element)[by],
+        Happened::Burst(element) => &heard.burst.of(element)[by],
+        Happened::InflictionConsumed(element) => &heard.consumed.of(element)[by],
+        Happened::Reaction { reaction, met } => &heard.reaction.of(reaction).of(met)[by],
+        Happened::Vulnerable { before } => &heard.vulnerable[before as usize].of(event.count)[by],
         Happened::Lift { forced } => &heard.lift[usize::from(forced)][by],
         Happened::Shatter => &heard.shatter[by],
         Happened::Control { control, .. } => &heard.control[control.0][by],

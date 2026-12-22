@@ -13,25 +13,50 @@ pub struct Acting {
     pub by_itself: bool,
     /// The frame it began, later by what held its operator's clock.
     started: Frame,
-    jumps: [Option<JumpTaken>; 4],
+    jumps: [Option<JumpTaken>; MOST_JUMPS],
 }
+
+/// The most jumps a skill can have.
+pub const MOST_JUMPS: usize = 3;
+/// The most steps that can come next in a chain of basic attacks.
+const MOST_NEXT_STEPS: usize = 2;
 
 #[derive(Clone, Copy, Serialize)]
 struct JumpTaken {
     on: Frame,
-    from: Frame,
-    to: Frame,
+    skipped: Skip,
+}
+
+/// A jump from one frame of a skill to another: those between are skipped.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Skip {
+    pub from: Frame,
+    pub to: Frame,
+}
+
+impl Skip {
+    pub fn length(&self) -> Frame {
+        self.to - self.from
+    }
+
+    fn passes(&self, frame: Frame) -> bool {
+        frame > self.from && frame < self.to
+    }
 }
 
 impl Acting {
+    pub fn new(skill: SkillId, cast: CastId, now: Frame, by_itself: bool) -> Acting {
+        Acting { skill, cast, by_itself, started: now, jumps: [None; MOST_JUMPS] }
+    }
+
     /// When the skill reaches one of its frames: one it skips, when it skips it.
     pub fn frame_of(&self, skill_frame: Frame) -> Frame {
         let mut frame = self.started + skill_frame;
-        for jump in self.jumps.iter().flatten().filter(|jump| skill_frame > jump.from) {
-            if skill_frame < jump.to {
+        for jump in self.jumps.iter().flatten().filter(|jump| skill_frame > jump.skipped.from) {
+            if jump.skipped.passes(skill_frame) {
                 return jump.on;
             }
-            frame -= jump.to - jump.from;
+            frame -= jump.skipped.length();
         }
         frame
     }
@@ -39,13 +64,13 @@ impl Acting {
     /// The frame of the skill that plays now.
     pub fn skill_frame(&self, now: Frame) -> Frame {
         let taken = self.jumps.iter().flatten().filter(|jump| jump.on <= now);
-        now - self.started + taken.map(|jump| jump.to - jump.from).sum::<Frame>()
+        now - self.started + taken.map(|jump| jump.skipped.length()).sum::<Frame>()
     }
 
     /// The frame from which any skill can cut it short.
     pub fn free_from(&self, model: &Model) -> Frame {
         let skill = &model.skills[self.skill.0];
-        let skipped = |mark: Frame| self.jumps.iter().flatten().any(|jump| mark > jump.from && mark < jump.to);
+        let skipped = |mark: Frame| self.jumps.iter().flatten().any(|jump| jump.skipped.passes(mark));
         let mark = skill.exclusive_mark.filter(|&mark| !skipped(mark)).unwrap_or(skill.exclusive);
         self.frame_of(skill.duration).min(self.frame_of(mark.min(skill.exclusive)))
     }
@@ -64,7 +89,7 @@ pub struct NextStep {
 struct OperatorActs {
     running: Option<Acting>,
     last_cast: Option<CastId>,
-    chain: [Option<NextStep>; 2],
+    chain: [Option<NextStep>; MOST_NEXT_STEPS],
 }
 
 #[derive(Clone, Serialize)]
@@ -96,22 +121,27 @@ impl Acts {
         self.operators[operator.0].last_cast = Some(cast);
     }
 
-    pub fn start(&mut self, model: &Model, (skill, cast): (SkillId, CastId), now: Frame, by_itself: bool) {
-        let acts = &mut self.operators[model.skills[skill.0].operator.0];
-        acts.last_cast = Some(cast);
-        acts.running = Some(Acting { skill, cast, by_itself, started: now, jumps: [None; 4] });
-        acts.chain = match &model.skills[skill.0].chain {
-            Chain::Steps(steps) => std::array::from_fn(|index| {
-                let step = steps.get(index)?;
-                let [from, until, holds_off_first] = [step.from, step.until, step.holds_off_first].map(|x| now + x);
-                Some(NextStep { skill: step.skill, from, until, holds_off_first })
-            }),
+    pub fn start(&mut self, model: &Model, new: Acting) {
+        let skill = &model.skills[new.skill.0];
+        let now = new.started;
+        let acts = &mut self.operators[skill.operator.0];
+        acts.last_cast = Some(new.cast);
+        acts.running = Some(new);
+        acts.chain = match &skill.chain {
+            Chain::Steps(steps) => {
+                assert!(steps.len() <= MOST_NEXT_STEPS, "a chain with too many next steps");
+                std::array::from_fn(|index| {
+                    let step = steps.get(index)?;
+                    let [from, until, holds_off_first] = [step.from, step.until, step.holds_off_first].map(|x| now + x);
+                    Some(NextStep { skill: step.skill, from, until, holds_off_first })
+                })
+            }
             Chain::Kept(frames) => {
                 let kept = acts.chain[0].filter(|step| step.until >= now);
                 let until = now + frames;
                 [kept.map(|step| NextStep { from: now, until, holds_off_first: until, ..step }), None]
             }
-            Chain::Over => [None; 2],
+            Chain::Over => [None; MOST_NEXT_STEPS],
         };
     }
 
@@ -119,10 +149,10 @@ impl Acts {
         self.operators[operator.0].running = None;
     }
 
-    pub fn jump(&mut self, operator: OperatorId, now: Frame, (from, to): (Frame, Frame)) {
+    pub fn jump(&mut self, operator: OperatorId, now: Frame, skipped: Skip) {
         let running = self.operators[operator.0].running.as_mut().expect("a jump of an operator without a skill");
-        let free = running.jumps.iter_mut().find(|jump| jump.is_none()).expect("more than four jumps in a cast");
-        *free = Some(JumpTaken { on: now, from, to });
+        let free = running.jumps.iter_mut().find(|jump| jump.is_none()).expect("too many jumps in a cast");
+        *free = Some(JumpTaken { on: now, skipped });
     }
 
     /// The operator's clock stands still.

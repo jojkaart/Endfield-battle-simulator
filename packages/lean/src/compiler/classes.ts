@@ -27,7 +27,7 @@ export interface Modifier {
   readonly decorations: readonly ("finalStrike" | "finisher" | "dive")[] | undefined;
 }
 
-/** The core's zones (model.rs Zone), by the engine's names, in the order a class's start has them. */
+/** The core's zones (zones.rs), by the engine's names. */
 const ZONES: readonly (readonly [Zone, string])[] = [
   ["atk", "atk"],
   ["damageBonus", "damageBonus"],
@@ -55,8 +55,8 @@ const PERCENT = 1 / 100;
 
 export class Classes {
   readonly list: DamageClass[] = [];
-  /** By class, then zone in the core's order: what it starts at, in its parts. */
-  readonly starts: Part[][] = [];
+  /** By class, then zone: what it starts at, in its parts. */
+  readonly starts: Record<string, Part>[] = [];
   private readonly team: Team;
 
   constructor(team: Team) {
@@ -82,10 +82,10 @@ export class Classes {
         const { name, per } = zones.find((x) => x.zone === zone) as (typeof zones)[number];
         return { zone: name, amount: amount * per };
       };
-      this.starts.push(zones.map((x) => x.start));
+      this.starts.push(Object.fromEntries(zones.map((x) => [x.name, x.start])));
       return {
         operator: of.operator,
-        start: zones.map((x) => amountOf(x.start)),
+        start: Object.fromEntries(zones.map((x) => [x.name, amountOf(x.start)])),
         effects: buffs.map((buff) => buff.modifiers.filter((x) => buff.reaches[of.operator] && concerns(x, of)).map(effect)),
       };
     });

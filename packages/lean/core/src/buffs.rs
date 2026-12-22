@@ -1,12 +1,14 @@
 //! The buffs that are on, and the debuffs on the enemy, in the order they were given.
 
 use crate::events::{Events, Happened};
-use crate::ids::{BuffId, CastId, OperatorId};
+use crate::ids::{BuffId, CastId};
 use crate::model::Model;
 use crate::schedule::Step;
 use crate::time::{Frame, Hold, NEVER};
 use serde::Serialize;
 
+/// A buff that was given. It is on until its time is over; a cast that uses it up keeps it for its own hits alone,
+/// until the last of them landed, and lets it go then.
 #[derive(Clone, Copy, Serialize)]
 pub struct ActiveBuff {
     pub buff: BuffId,
@@ -97,14 +99,8 @@ impl Buffs {
         }
     }
 
-    /// Ends the oldest `layers` of a buff, or all.
-    pub fn end_layers(
-        &mut self,
-        events: &mut Events,
-        (owner, buff): (OperatorId, BuffId),
-        layers: Option<usize>,
-        now: Frame,
-    ) {
+    /// Ends the oldest `layers` of a buff, or all; the damage they had recorded, or None where none was on.
+    pub fn end_layers(&mut self, buff: BuffId, layers: Option<usize>, now: Frame) -> Option<f64> {
         let mut left = layers.unwrap_or(usize::MAX);
         let mut recorded = 0.0;
         let before = self.active.len();
@@ -116,9 +112,7 @@ impl Buffs {
             }
             !goes
         });
-        if self.active.len() < before {
-            events.add(owner, 1, Happened::BuffEnded { buff, used_up: true, recorded });
-        }
+        (self.active.len() < before).then_some(recorded)
     }
 
     pub fn extend(&mut self, buff: BuffId, frames: Frame, now: Frame) {
@@ -126,17 +120,12 @@ impl Buffs {
         on.for_each(|x| x.ends = (x.ends + frames).max(now + 1));
     }
 
-    /// A cast uses up the buffs that `goes` names and keeps them for its own hits, until the last of them landed.
-    pub fn use_up(
-        &mut self,
-        model: &Model,
-        events: &mut Events,
-        cast: (CastId, Frame),
-        goes: impl Fn(&ActiveBuff) -> bool,
-    ) {
+    /// A cast uses up the buffs that `goes` names and keeps them.
+    pub fn use_up(&mut self, model: &Model, events: &mut Events, cast: CastId, goes: impl Fn(&ActiveBuff) -> bool) {
         self.tell_ended(model, events, true, &goes);
         for x in self.active.iter_mut().filter(|x| goes(x)) {
-            *x = ActiveBuff { kept_by: Some(cast.0), given: cast.1, ends: NEVER, ..*x };
+            x.kept_by = Some(cast);
+            x.ends = NEVER;
         }
     }
 
@@ -188,7 +177,9 @@ impl Buffs {
         let over = |x: &ActiveBuff| x.ends == now && !x.tick_due();
         for (index, x) in self.active.iter().enumerate().filter(|(_, x)| over(x) && x.kept_by.is_none()) {
             let buff = &model.buffs[x.buff.0];
-            let later = |(other, y): (usize, &ActiveBuff)| y.buff == x.buff && (y.ends, other) > (x.ends, index);
+            let later = |(other, y): (usize, &ActiveBuff)| {
+                y.buff == x.buff && y.kept_by.is_none() && (y.ends, other) > (x.ends, index)
+            };
             if buff.ends_as_one && self.active.iter().enumerate().any(later) {
                 continue;
             }

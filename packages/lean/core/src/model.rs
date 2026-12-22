@@ -3,9 +3,11 @@
 //! An Option is None where a kit has none; everything already worked out from levels, gear and the enemy is.
 
 use crate::ids::{BuffId, ClassId, ControlId, CurveId, GroupId, HitId, OperatorId, SkillId, SpSourceId, WindowId};
+use crate::kinds::{ByElement, ByLevel, ByReaction, BySkillKind, Element, Reaction, SkillKind};
 use crate::listeners::Listeners;
 use crate::time::Frame;
-use serde::{Deserialize, Serialize};
+use crate::zones::{Effect, Zones};
+use serde::Deserialize;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -25,38 +27,6 @@ pub struct Model {
     pub sp: SpRules,
     pub enemy: EnemyRules,
     pub links: LinkRules,
-}
-
-// Words both languages use
-
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum SkillKind {
-    Basic,
-    Battle,
-    Combo,
-    Ultimate,
-    /// A trigger's hit that counts as no skill's.
-    None,
-}
-
-/// The elements an infliction can have.
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Element {
-    Fire,
-    Pulse,
-    Cryst,
-    Natural,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Reaction {
-    Combustion,
-    Electrification,
-    Solidification,
-    Corrosion,
 }
 
 // Conditions and values (conditions.rs)
@@ -135,17 +105,15 @@ pub struct Buttons {
     pub first_attacks: Vec<SkillId>,
 }
 
-/// The damage of the statuses an operator causes, those with levels by level.
+/// The damage of the statuses an operator causes.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct StatusHits {
-    /// By element.
-    pub burst: [StatusHit; 4],
-    /// By reaction, then level.
-    pub reaction: [[StatusHit; 4]; 4],
-    pub combustion_tick: [StatusHit; 4],
+    pub burst: ByElement<StatusHit>,
+    pub reaction: ByReaction<ByLevel<StatusHit>>,
+    pub combustion_tick: ByLevel<StatusHit>,
     pub lift: StatusHit,
-    pub shatter: [StatusHit; 4],
+    pub shatter: ByLevel<StatusHit>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -190,7 +158,8 @@ pub struct Skill {
     pub energy_parts: Option<Vec<EnergyPart>>,
     pub jumps: Vec<Jump>,
     pub ends: Vec<Frame>,
-    /// The slow-downs of each path: which jumps are taken, the first counting 1, the next 2, then 4.
+    /// The slow-downs of each path. A path is one number, so that a cast finds what it slows without working it out:
+    /// the sum of the jumps it takes, the first of `jumps` counting 1, the next 2, then 4.
     pub slowdowns: Vec<Vec<Slowdown>>,
     pub slows_as: SlowdownKind,
     pub chain: Chain,
@@ -437,43 +406,15 @@ pub struct Ticks {
     pub atk_of_last_tick: Option<ClassId>,
 }
 
-/// What a hit's damage multiplies: each starts at what the panel gives and grows by the buffs.
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Zone {
-    /// The whole ATK behind the enemy's defence.
-    Atk,
-    DamageBonus,
-    Amp,
-    Susceptibility,
-    DamageTaken,
-    Resistance,
-    CritRate,
-    CritDamage,
-    ArtsIntensity,
-    /// Its effects multiply one another.
-    Multiplicative,
-}
-
-pub const ZONES: usize = 10;
-
 /// Hits that every modifier treats alike, with what each buff does to them.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct DamageClass {
     pub operator: OperatorId,
-    /// Each zone without buffs.
-    pub start: [f64; ZONES],
+    /// Its zones without buffs.
+    pub start: Zones,
     /// By buff; none where the operator doesn't have it.
     pub effects: Vec<Vec<Effect>>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct Effect {
-    pub zone: Zone,
-    /// What it adds, times the buff's value where it has one.
-    pub amount: f64,
 }
 
 // Triggers
@@ -488,13 +429,19 @@ pub struct Trigger {
     pub actions: Vec<Action>,
 }
 
-/// When a landing lets a trigger act on what the hit did.
+/// When a landing lets a trigger act on what happened in it; the compiler knows it from the trigger's event. Outside a
+/// landing every trigger acts as its event happens.
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Phase {
-    /// On an infliction or its reaction, before the hit's damage and before what the reaction's own damage reads.
+    /// On an infliction, before what a reaction's own damage reads.
     Infliction,
+    /// On anything else that acts before the hit's damage.
     BeforeDamage,
+    /// Before the hit's damage too, on a Shatter: after a Lift read its damage.
+    OnShatter,
+    /// On a Lift: right after the Lift's own damage, before the hit's.
+    OnLift,
     AfterDamage,
 }
 
@@ -537,8 +484,9 @@ pub enum Deed {
         hits: Vec<TriggeredHit>,
         now: bool,
     },
-    /// By the kind of the owner's skill that set it off (none: something else did).
-    GiveSp([SpGain; 5]),
+    /// By the kind of the owner's skill that set it off (none: something else did), which the triggers on SP tell
+    /// apart.
+    GiveSp(BySkillKind<SpGain>),
     /// Decides a jump again that the running cast hasn't reached.
     JudgeJump {
         skill: SkillId,
@@ -606,19 +554,22 @@ pub struct EnemyRules {
     /// Frames an infliction and Vulnerable last after the last stack.
     pub infliction_frames: Frame,
     pub vulnerable_frames: Frame,
-    /// Frames before an Arts Burst lands, by element.
-    pub burst_delay: [Frame; 4],
-    /// Frames a reaction lasts, by reaction and level.
-    pub reaction_frames: [[Frame; 4]; 4],
+    /// Frames before an Arts Burst lands.
+    pub burst_delay: ByElement<Frame>,
+    /// Frames a reaction lasts.
+    pub reaction_frames: ByReaction<ByLevel<Frame>>,
     pub combustion_every: Frame,
 }
 
-/// What a cast makes of the Links it takes, by how many (0 to 4).
+/// The most Links that count for one cast.
+pub const MOST_LINKS: usize = 4;
+
+/// What a cast makes of the Links it takes, by how many.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct LinkRules {
-    pub battle: [f64; 5],
-    pub ultimate: [f64; 5],
+    pub battle: ByLevel<f64>,
+    pub ultimate: ByLevel<f64>,
     /// By operator: the buff that carries it for the cast's hits.
     pub buffs: Vec<BuffId>,
 }

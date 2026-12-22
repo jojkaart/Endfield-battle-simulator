@@ -1,12 +1,26 @@
 // Conditions and values of a kit, as the core reads them. What the engine's own `test` and `evaluate` can answer from the
 // build alone is answered here; only what the fight changes is left for the core (packages/lean/core/src/conditions.rs).
-import { NeedsSituation, evalContext, evaluate, test, type EvalContext, type Predicate, type ValueExpr } from "@efsim/engine";
+import { NeedsSituation, evalContext, evaluate, test, type EvalContext, type Predicate, type TriggerOn, type ValueExpr } from "@efsim/engine";
 import type { Team } from "./team.ts";
 
 /** A condition the core judges; null: it always holds. */
 export type Condition = object | "never" | null;
 /** A value the core works out (model.rs Value). */
-export type Value = { readonly fixed: number } | object | "count" | "consumed" | "recorded";
+export type Value = { readonly fixed: number } | object | EventNumber;
+
+/** The event's count, the infliction stacks the hit used up, the damage the ended buff recorded. */
+export type EventNumber = "count" | "consumed" | "recorded";
+
+/** The numbers a trigger can read of its event. */
+export function numbersOf(on: TriggerOn): readonly EventNumber[] {
+  return on.event === "buffEnded" ? ["count", "recorded"] : ["count"];
+}
+
+/** What a value of a hit can read of the hit itself: one of a skill's knows its combo window's count. */
+export const NUMBERS_OF_A_HIT: { readonly ofSkill: readonly EventNumber[]; readonly ofTrigger: readonly EventNumber[] } = {
+  ofSkill: ["count", "consumed"],
+  ofTrigger: ["consumed"],
+};
 
 /** What an expression is read for. */
 export interface Reader {
@@ -17,6 +31,8 @@ export interface Reader {
   readonly where: string;
   /** The core may read the fight's state for it; false: only its event's numbers. */
   readonly readsFight: boolean;
+  /** The numbers its event has (model.rs Value); the core would read any other as 0. */
+  readonly event: readonly EventNumber[];
 }
 
 export function isFixed(value: Value): value is { readonly fixed: number } {
@@ -87,7 +103,7 @@ export class Expressions {
     if ("all" in predicate) return { all: predicate.all.map((part) => this.condition(part, reader)).filter((part) => part !== null) };
     if ("any" in predicate) return { any: predicate.any.map((part) => this.condition(part, reader)) };
     if ("not" in predicate) return { not: this.condition(predicate.not, reader) };
-    if ("consumedAtLeast" in predicate) return { consumed: predicate.consumedAtLeast };
+    if ("consumedAtLeast" in predicate && reader.event.includes("consumed")) return { consumed: predicate.consumedAtLeast };
     if (!reader.readsFight) return this.lackCondition(predicate, reader, " read as the event happens");
     return this.fightCondition(predicate, reader);
   }
@@ -122,9 +138,8 @@ export class Expressions {
     if (typeof value === "object") {
       if ("sum" in value) return { sum: value.sum.map((part) => this.value(part, reader)) };
       if ("product" in value) return { product: value.product.map((part) => this.value(part, reader)) };
-      if ("consumed" in value) return "consumed";
-      if ("eventCount" in value) return "count";
-      if ("eventRecorded" in value) return "recorded";
+      const number: EventNumber | null = "consumed" in value ? "consumed" : "eventCount" in value ? "count" : "eventRecorded" in value ? "recorded" : null;
+      if (number && reader.event.includes(number)) return number;
     }
     this.team.gaps.lack(reader.where, `value ${typeof value === "object" ? Object.keys(value)[0] : value}`);
     return { fixed: 0 };

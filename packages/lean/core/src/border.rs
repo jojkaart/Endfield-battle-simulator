@@ -1,6 +1,6 @@
-//! What Node calls (packages/lean/src/core.ts): it writes a text where `reserve` says, calls `load` or `play`, and reads
-//! the answer's text from `address`, `length` bytes. Nothing crosses while a fight plays. When the core stops with an
-//! error, the text is what was wrong. The core's only unsafe code is here.
+//! What Node calls (packages/lean/src/core.ts): it writes a text where `reserve` says, calls `load` or `play`, and
+//! reads the answer's text from `address`, `length` bytes. Nothing crosses while a fight plays. When the core stops
+//! with an error, the text is what was wrong. The core's only unsafe code is here.
 #![allow(unsafe_code)]
 
 use crate::fight::Fight;
@@ -104,14 +104,13 @@ fn play_all(model: &Model, order: &Order) -> Report {
     let mut end_state = None;
     let mut runs = Vec::new();
     for &seed in &order.seeds {
-        statistics.start_a_fight();
-        let mut fight = Fight::new(model, seed, statistics);
+        let mut fight = Fight::new(model, seed, Statistics::new(model, order.landings));
         match &order.by {
             Player::Presses(presses) => play_presses(model, &mut fight, presses),
             Player::Rules(list) => runs.push(play_rules(model, list, &mut fight, seed)),
         }
-        statistics = std::mem::replace(&mut fight.statistics, Statistics::new(model, false));
-        end_state = order.end_state.then_some(fight);
+        end_state = order.end_state.then(|| fight.clone());
+        statistics.add(fight.statistics);
     }
     Report { statistics, runs, end_state }
 }

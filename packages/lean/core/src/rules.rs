@@ -1,11 +1,12 @@
-//! A rule list as the compiler sends it (packages/lean/src/compiler/rules.ts), and whether a rule's cue is there: what the
-//! player sees on the screen.
+//! A rule list as the compiler sends it (packages/lean/src/compiler/rules.ts), and whether a rule's cue is there:
+//! what the player sees on the screen.
 
 use crate::conditions::{Moment, met};
 use crate::fight::Fight;
 use crate::gates::{combo_lit, combo_next, ultimate_ready};
 use crate::ids::{OperatorId, SkillId};
-use crate::model::{Condition, Model, SkillKind};
+use crate::kinds::SkillKind;
+use crate::model::{Condition, Model};
 use crate::time::Frame;
 use serde::Deserialize;
 

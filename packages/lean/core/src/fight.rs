@@ -15,7 +15,7 @@ use crate::time::Frame;
 use crate::windows::Windows;
 use serde::Serialize;
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Fight {
     /// The frame that plays.
     pub now: Frame,
@@ -34,6 +34,7 @@ pub struct Fight {
     pub random: Random,
     #[serde(skip)]
     pub events: Events,
+    /// What happened so far; no rule reads it.
     #[serde(skip)]
     pub statistics: Statistics,
 }
@@ -57,5 +58,11 @@ impl Fight {
             events: Events::default(),
             statistics,
         }
+    }
+
+    /// A buff a cast keeps goes once none of the cast's hits is to come.
+    pub fn let_go_of_buffs(&mut self) {
+        let schedule = &self.schedule;
+        self.buffs.let_go(self.now, |cast| schedule.has_hits_of(cast));
     }
 }

@@ -1,15 +1,18 @@
 //! A cast from its press to its end: what it costs, what it puts on the way, the frames it skips.
 
+use crate::acting::{Acting, Skip};
 use crate::buffs::ActiveBuff;
 use crate::conditions::{Moment, met};
 use crate::events::{Happened, Origin};
 use crate::fight::Fight;
+use crate::giving::gain_energy;
 use crate::holds::slow_down;
 use crate::ids::{CastId, OperatorId, SkillId};
-use crate::model::{Model, SkillKind};
-use crate::schedule::{Coming, ComingHit, Due, OfCast};
+use crate::kinds::SkillKind;
+use crate::model::{MOST_LINKS, Model};
+use crate::schedule::{Coming, ComingHit, Due, OfCast, Read};
 use crate::statistics::EnergyFrom;
-use crate::time::{Frame, NEVER};
+use crate::time::NEVER;
 use crate::triggers::hear_new;
 
 /// Casts a skill now, whatever a press would have to wait for (gates.rs), and lets the triggers act on it. `by_itself`:
@@ -35,7 +38,7 @@ pub fn cast_skill(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool
     use_up_links(model, fight, id, cast);
     if !skill.beside {
         schedule_path(model, fight, id, cast, path);
-        fight.acts.start(model, (id, cast), fight.now, by_itself);
+        fight.acts.start(model, Acting::new(id, cast, fight.now, by_itself));
     }
     if skill.finisher {
         fight.stagger.finish();
@@ -45,9 +48,10 @@ pub fn cast_skill(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool
     }
     slow_down(model, fight, operator, skill.slows_as, &skill.slowdowns[path]);
     hear_new(model, fight, start, Some(Origin { operator, kind: skill.kind }));
+    fight.let_go_of_buffs();
 }
 
-/// Which of the skill's jumps it takes, judged as it starts: the first counts 1, the next 2, then 4.
+/// The number of the path it takes (model.rs `Skill.slowdowns`): its jumps are judged as it starts.
 fn judge_path(model: &Model, fight: &Fight, id: SkillId) -> usize {
     let jumps = model.skills[id.0].jumps.iter().enumerate();
     let taken = jumps.filter(|(_, jump)| met(fight, jump.condition.as_ref(), Moment::with_count(1)));
@@ -61,7 +65,7 @@ fn pay(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
     for operator in (0..model.operators.len()).map(OperatorId).filter(|_| natural > 0.0) {
         let gain = natural * model.operators[operator.0].energy_per_sp;
         let Some(parts) = &skill.energy_parts else {
-            gain_energy(model, fight, operator, gain);
+            gain_energy(model, fight, operator, gain, EnergyFrom::SpentSp);
             continue;
         };
         for part in parts {
@@ -73,12 +77,6 @@ fn pay(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
         }
     }
     fight.energy.spend(skill.operator, skill.energy_cost);
-}
-
-/// Ultimate energy for SP the team spent.
-pub fn gain_energy(model: &Model, fight: &mut Fight, operator: OperatorId, amount: f64) {
-    fight.energy.gain(model, operator, amount);
-    fight.statistics.gave_energy(operator, amount, EnergyFrom::SpentSp);
 }
 
 fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, count: i32) {
@@ -94,7 +92,14 @@ fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, co
         }
         let leaves = fight.now + model.hits[hit.0].leaves.unwrap_or(frame);
         let brings_sp_of = brings_sp.then_some(id);
-        let what = Coming::Hit(ComingHit { hit, count, brings_sp_of, read: 0.0, not_raised_by: None });
+        let what = Coming::Hit(ComingHit {
+            hit,
+            cast: Some(cast),
+            count,
+            brings_sp_of,
+            read: Read::Nothing,
+            not_raised_by: None,
+        });
         let cast = Some(OfCast { cast, leaves });
         fight.schedule.add(model, Due { frame: fight.now + frame, clock: skill.operator, cast, what });
     }
@@ -104,7 +109,7 @@ fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, co
 fn schedule_path(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, path: usize) {
     let skill = &model.skills[id.0];
     let jumps = skill.jumps.iter().enumerate().filter(|(index, _)| path & (1 << index) != 0);
-    let jumps = jumps.map(|(_, jump)| (jump.at, Coming::Jump { from: jump.at, to: jump.to }));
+    let jumps = jumps.map(|(_, jump)| (jump.at, Coming::Jump(Skip { from: jump.at, to: jump.to })));
     for (frame, what) in jumps.chain(skill.ends.iter().map(|&end| (end, Coming::End))) {
         let frame = fight.now + frame;
         let cast = Some(OfCast { cast, leaves: frame });
@@ -116,7 +121,7 @@ fn schedule_path(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, pa
 fn use_up_buffs(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
     let skill = &model.skills[id.0];
     let now = fight.now;
-    fight.buffs.use_up(model, &mut fight.events, (cast, now), |x| {
+    fight.buffs.use_up(model, &mut fight.events, cast, |x| {
         let buff = &model.buffs[x.buff.0];
         x.is_on(now) && buff.reaches[skill.operator.0] && buff.used_up_by.contains(&skill.kind)
     });
@@ -145,7 +150,7 @@ fn use_up_links(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
         given: now,
         ends: NEVER,
         next_tick: NEVER,
-        value: bonus[links.min(bonus.len() - 1)],
+        value: *bonus.of(links.min(MOST_LINKS) as i32),
         recorded: 0.0,
         atk_of_last_tick: 0.0,
         kept_by: Some(cast),
@@ -173,17 +178,17 @@ pub fn end_cast(model: &Model, fight: &mut Fight, operator: OperatorId, cast: Ca
 }
 
 /// The skill goes on at another of its frames, unless another has replaced it.
-pub fn jump(model: &Model, fight: &mut Fight, operator: OperatorId, cast: CastId, (from, to): (Frame, Frame)) {
+pub fn jump(model: &Model, fight: &mut Fight, operator: OperatorId, cast: CastId, skipped: Skip) {
     let Some(&acting) = fight.acts.running(operator).filter(|acting| acting.cast == cast) else { return };
     let now = fight.now;
     let start = fight.events.end();
     // Held on the jump's own frame, the skill hasn't come to it: what comes later has moved by as much.
-    let still_held = (from - acting.skill_frame(now)).max(0);
-    let until = now + to - from + still_held;
-    let skipped = |x: &ActiveBuff| x.ends_with == Some(cast) && x.ends > now && x.ends < until;
-    fight.buffs.end(model, &mut fight.events, false, skipped);
-    fight.buffs.skip(cast, until, to - from);
-    fight.schedule.skip(cast, now, until, to - from);
-    fight.acts.jump(operator, now, (from, to));
+    let still_held = (skipped.from - acting.skill_frame(now)).max(0);
+    let until = now + skipped.length() + still_held;
+    let ends_among_them = |x: &ActiveBuff| x.ends_with == Some(cast) && x.ends > now && x.ends < until;
+    fight.buffs.end(model, &mut fight.events, false, ends_among_them);
+    fight.buffs.skip(cast, until, skipped.length());
+    fight.schedule.skip(cast, now, until, skipped.length());
+    fight.acts.jump(operator, now, skipped);
     hear_new(model, fight, start, None);
 }

@@ -2,7 +2,7 @@
 
 use crate::ids::{BuffId, WindowId};
 use crate::model::Model;
-use crate::time::{Frame, Hold, NEVER};
+use crate::time::{Frame, Hold};
 use serde::Serialize;
 
 #[derive(Clone, Copy, Serialize)]
@@ -13,7 +13,7 @@ pub struct OpenWindow {
     pub count: i32,
     /// A press leaves it open; the next opening doesn't keep its count.
     pub pressed: bool,
-    /// It closes with this buff.
+    /// It closes with this buff: one given later doesn't open it again.
     pub while_buff: Option<BuffId>,
 }
 
@@ -38,13 +38,9 @@ impl Windows {
         self.open[window.0] = Some(OpenWindow { count, ..new });
     }
 
-    pub fn is_open(&self, window: WindowId, now: Frame) -> bool {
-        self.open[window.0].is_some_and(|open| open.until >= now)
-    }
-
-    /// When an open window opened.
-    pub fn opened(&self, window: WindowId) -> Frame {
-        self.open[window.0].map_or(NEVER, |open| open.from)
+    /// The last opening of a window; gates.rs says whether it is still open.
+    pub fn opened(&self, window: WindowId) -> Option<&OpenWindow> {
+        self.open[window.0].as_ref()
     }
 
     /// A combo was pressed: the count its window gives it.
@@ -52,12 +48,6 @@ impl Windows {
         let Some(open) = &mut self.open[window.0] else { return 1 };
         open.pressed = true;
         std::mem::replace(&mut open.count, 1)
-    }
-
-    pub fn close_with(&mut self, buff: BuffId) {
-        for window in &mut self.open {
-            window.take_if(|open| open.while_buff == Some(buff));
-        }
     }
 
     /// The world's clock stands still.

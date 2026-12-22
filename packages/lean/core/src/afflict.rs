@@ -3,7 +3,8 @@
 use crate::events::{Happened, Origin};
 use crate::fight::Fight;
 use crate::ids::OperatorId;
-use crate::model::{Applied, Element, Model, Reaction};
+use crate::kinds::{Element, Reaction};
+use crate::model::{Applied, Model};
 use crate::schedule::{Coming, Due};
 use crate::statuses::{Burning, Infliction, MOST_STACKS, RunningReaction, Vulnerable};
 
@@ -36,7 +37,7 @@ fn inflict(model: &Model, fight: &mut Fight, element: Element, stacks: i32, by: 
     fight.events.add(by.operator, stacks, Happened::Inflicted(element));
     if there.is_some() {
         fight.events.add(by.operator, 1, Happened::BurstApplied(element));
-        let delay = model.enemy.burst_delay[element as usize];
+        let delay = *model.enemy.burst_delay.of(element);
         let frame = fight.stops.delay_over(model, by.operator, fight.now, delay);
         let what = Coming::Burst { element, kind: by.kind };
         fight.schedule.add(model, Due { frame, clock: by.operator, cast: None, what });
@@ -51,8 +52,10 @@ fn react(model: &Model, fight: &mut Fight, element: Element, met: Infliction, by
         Element::Natural => Reaction::Corrosion,
     };
     let level = met.stacks;
+    // A reaction made while a stop runs waits for the rest of it, as a new buff does; an infliction's and Vulnerable's
+    // time runs from the hit (docs/design/lean-core.md, "Settled rules").
     let held = fight.stops.hold_on_new_timer(model, fight.now, None);
-    let frames = model.enemy.reaction_frames[reaction as usize][level as usize - 1];
+    let frames = *model.enemy.reaction_frames.of(reaction).of(level);
     fight.statuses.take_infliction();
     fight.statuses.set_reaction(reaction, RunningReaction { level, ends: fight.now + frames + held, by });
     if reaction == Reaction::Combustion {

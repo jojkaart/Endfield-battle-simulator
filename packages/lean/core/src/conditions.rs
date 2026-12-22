@@ -53,13 +53,18 @@ fn holds(fight: &Fight, condition: &Condition, moment: Moment) -> bool {
     }
 }
 
-pub fn amount(value: &Value, moment: Moment) -> f64 {
+/// What a value is worth now.
+#[expect(
+    clippy::only_used_in_recursion,
+    reason = "a kit stack or a buff's layers will be read from the fight, as conditions are"
+)]
+pub fn amount(fight: &Fight, value: &Value, moment: Moment) -> f64 {
     match value {
         Value::Fixed(number) => *number,
         Value::Count => f64::from(moment.count),
         Value::Consumed => f64::from(moment.consumed),
         Value::Recorded => moment.recorded,
-        Value::Sum(parts) => parts.iter().map(|part| amount(part, moment)).sum(),
-        Value::Product(parts) => parts.iter().map(|part| amount(part, moment)).product(),
+        Value::Sum(parts) => parts.iter().map(|part| amount(fight, part, moment)).sum(),
+        Value::Product(parts) => parts.iter().map(|part| amount(fight, part, moment)).product(),
     }
 }
