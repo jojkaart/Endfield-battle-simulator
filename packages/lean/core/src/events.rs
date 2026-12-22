@@ -55,6 +55,12 @@ impl Happened {
         if let Happened::Cast { cast, .. } = self { Some(*cast) } else { None }
     }
 
+    /// What a combo repeats of it: of a reaction an infliction of its element, or, at once, of the one it met.
+    pub fn repeated(self, at_once: bool) -> Happened {
+        let Happened::ReactionMade { reaction, met } = self else { return self };
+        Happened::Inflicted(if at_once { met } else { reaction.element() })
+    }
+
     /// When a landing lets a trigger act on this, one that acts before the hit's damage or another.
     pub fn phase(&self, before_damage: bool, on_infliction: bool) -> Phase {
         match (self, before_damage) {

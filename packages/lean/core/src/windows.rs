@@ -49,15 +49,10 @@ impl Windows {
         self.open[window.0].as_ref()
     }
 
-    /// A combo was pressed: the count its window gives it, and what opened that. A reaction gives an infliction of its
-    /// own element.
+    /// A combo was pressed: the count its window gives it, and what opened that.
     pub fn press(&mut self, window: WindowId, now: Frame) -> (i32, Option<Happened>) {
         let Some(open) = &mut self.open[window.0] else { return (1, None) };
-        let by = if let Happened::ReactionMade { reaction, met } = open.by {
-            Happened::Inflicted(if now - open.from <= AT_ONCE { met } else { reaction.element() })
-        } else {
-            open.by
-        };
+        let by = open.by.repeated(now - open.from <= AT_ONCE);
         let first_press = !std::mem::replace(&mut open.pressed, true);
         (std::mem::replace(&mut open.count, 1), first_press.then_some(by))
     }

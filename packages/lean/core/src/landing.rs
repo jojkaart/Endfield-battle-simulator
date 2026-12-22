@@ -43,14 +43,12 @@ fn land_one(model: &Model, fight: &mut Fight, coming: ComingHit, sp_of_cast: Ran
     let opener = if let Read::Opener(what) = coming.read { Some(what) } else { None };
     let consumed = if let Read::Consumed(stacks) = coming.read { stacks } else { 0 };
     let mut moment = Moment { opener, consumed, ..Moment::with_count(coming.count) };
-    let extra = hit.extra.as_ref().filter(|extra| met(fight, Some(&extra.condition), moment));
-    let extra = extra.map_or(1.0, |extra| extra.factor);
+    let strength = strength(fight, hit, moment);
 
     let afflicted = afflict(model, fight, &hit.applies, by, &mut moment);
-    // Before what it gains: a hit that uses up a stack still counts it.
-    let strength = strength(fight, hit, moment) * extra;
     let gained = give_before_damage(model, fight, hit, by, moment);
     land_first(model, fight, &afflicted, by);
+    let strength = strength * amount(fight, &hit.at_damage, moment);
     let crit = deal_damage(model, fight, coming, strength, moment.consumed);
 
     let late = afflict(model, fight, &hit.applies_after, by, &mut moment);

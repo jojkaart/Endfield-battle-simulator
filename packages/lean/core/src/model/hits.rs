@@ -2,7 +2,7 @@
 
 use super::effects::{Giving, Heal, StackGain};
 use super::expressions::{Condition, Value};
-use crate::ids::{BuffId, ClassId, ControlId, HitId, OperatorId, SpSourceId};
+use crate::ids::{BuffId, ClassId, ControlId, HitId, OperatorId, SpSourceId, WindowId};
 use crate::kinds::{ByLevel, Clock, Element, Physical, Reaction, SkillKind};
 use crate::time::Frame;
 use serde::Deserialize;
@@ -28,8 +28,9 @@ pub struct Hit {
     pub damage: HitDamage,
     /// Judged as the cast starts, or as its trigger acts: without it the hit doesn't come.
     pub at_cast: Option<Condition>,
-    /// More damage under a condition, read before anything the hit does.
-    pub extra: Option<Extra>,
+    /// What multiplies its strength besides, read as it deals its damage: by the infliction stacks it used up, or an
+    /// attribute with what buffs give it.
+    pub at_damage: Value,
     /// Always the damage on a Staggered enemy.
     pub finisher: bool,
     /// A trigger asks whether it crit, so the crit is rolled instead of expected.
@@ -67,7 +68,7 @@ pub enum Leaves {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum HitDamage {
-    /// Its multiplier.
+    /// Its multiplier, read before anything the hit does.
     Strength(Value),
     /// A number its trigger reads from the event (`TriggeredHit.damage`), which nothing raises.
     Fixed,
@@ -82,13 +83,6 @@ pub enum HitDamage {
 pub struct GivenBuff {
     pub condition: Option<Condition>,
     pub giving: Giving,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct Extra {
-    pub condition: Condition,
-    pub factor: f64,
 }
 
 #[derive(Deserialize)]
@@ -134,9 +128,11 @@ pub enum Applied {
         forced: bool,
     },
     Reaction(ForcedReaction),
-    /// What opened the window of the combo it is a hit of, if that was a physical status, or an infliction.
+    /// What opened the window of the combo it is a hit of, if that was a physical status, or an infliction; `again`: a
+    /// second press in the window repeats what opened it last.
     Repeat {
         physical: bool,
+        again: Option<WindowId>,
     },
     Vulnerable(i32),
 }
