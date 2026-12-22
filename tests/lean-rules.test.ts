@@ -295,6 +295,11 @@ describe("time standing still", () => {
     expect([after("combo"), after("ultimate")]).toEqual(["15 a.combo", "5 a.ultimate"]);
   });
 
+  it("lets a hit-stop inside a longer one end nothing", () => {
+    const triggers = [hitStop(5, new Array<number>(10).fill(0.5)), { ...hitStop(7, [0, 0]), id: "inner" }];
+    expect(press({ a: { skills: { strike, combo: { kind: "combo" } }, triggers } }, [["a", "battle"], ["a", "combo"]])).toEqual(["0 a.strike", "17 a.combo"]);
+  });
+
   it("keeps a buff that ends with the cast through its hit-stop, and no other", () => {
     const strikes = (endsWithCast?: true) => {
       const buffs = [raises("short", 0.5, { duration: 0.2, ...(endsWithCast ? { endsWithCast } : {}) })];

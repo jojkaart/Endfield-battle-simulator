@@ -161,10 +161,10 @@ impl Acts {
         *free = Some(JumpTaken { on: now, skipped });
     }
 
-    /// The running skill has a hit-stop.
+    /// The running skill has a hit-stop; one it is in already may last longer.
     pub fn stop(&mut self, operator: OperatorId, until: Frame) {
         let running = self.operators[operator.0].running.as_mut().expect("a hit-stop of an operator without a skill");
-        running.stopped_until = until;
+        running.stopped_until = running.stopped_until.max(until);
     }
 
     /// The operator's clock stands still.
