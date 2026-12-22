@@ -38,8 +38,14 @@ function randomList(seed: number): RuleList {
     return Math.floor(drawn.value * end);
   };
   const several = <T>(from: readonly T[], most: number): T[] => Array.from({ length: 1 + below(most) }, () => from[below(from.length)] as T);
+  /** The search's own steps are coarse; the player's lists ask for any percent. */
+  const anyPercent = (cue: PolicyCue): PolicyCue => {
+    const range = below(2) === 0 ? { atLeast: 5 * below(21) } : { below: 5 * below(21) };
+    if ("stagger" in cue) return { stagger: range };
+    return "energy" in cue ? { energy: { operator: cue.energy.operator, ...range } } : cue;
+  };
   const cue = (): PolicyCue => {
-    const parts = several(cues, 3).map((part) => (below(4) === 0 ? { not: part } : part));
+    const parts = several(cues, 3).map(anyPercent).map((part) => (below(4) === 0 ? { not: part } : part));
     return parts.length === 1 ? (parts[0] as PolicyCue) : below(2) === 0 ? { all: parts } : { any: parts };
   };
   return { opener: several(steps, 4), rules: Array.from({ length: 3 + below(6) }, () => ({ when: cue(), do: several(steps, 3) })) };

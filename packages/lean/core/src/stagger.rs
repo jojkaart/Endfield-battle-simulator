@@ -29,10 +29,10 @@ impl Stagger {
         self.staggered_until.is_some_and(|end| end > now)
     }
 
-    /// The share of the bar the game shows filled. It stays full after a Stagger until the next blow, which is a doubt
-    /// (docs/design/lean-core.md).
+    /// How full the game shows the bar, in percent: exact at whole ones, which rule lists name. It stays full after a
+    /// Stagger until the next blow, which is a doubt (docs/design/lean-core.md).
     pub fn filled(&self, rules: &EnemyRules) -> f64 {
-        1.0 - self.bar / rules.stagger_bar
+        100.0 * (rules.stagger_bar - self.bar) / rules.stagger_bar
     }
 
     pub fn can_be_finished(&self, now: Frame) -> bool {

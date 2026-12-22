@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { KitBuff, KitTrigger, PolicyRule } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
-import { follow, type Act, type Kit } from "./helpers/lean-rules.ts";
+import { follow, play, type Act, type Kit } from "./helpers/lean-rules.ts";
 
 builtCore();
 
@@ -37,6 +37,14 @@ describe("a cue", () => {
   it("reads how full an ultimate's gauge is, and the Stagger bar", () => {
     expect(after({ energy: { operator: "a", atLeast: 50 } }, { energy: 30 })).toEqual(["55 b.strike"]);
     expect(after({ stagger: { atLeast: 50, below: 90 } }, { poise: 100 })).toEqual(["53 b.strike"]);
+  });
+
+  it("reads a Stagger bar filled by exactly what the rule asks for", () => {
+    const bar = play({}, []).state.stagger.bar;
+    const percents = Array.from({ length: 19 }, (_, i) => 5 * (i + 1));
+    const strikesFrom = (percent: number) => Number.parseInt(after({ stagger: { atLeast: percent } }, { poise: (bar * percent) / 100 })[0] as string);
+    // Each after the first hit, not only once the second has landed.
+    expect(percents.filter((percent) => strikesFrom(percent) > 45)).toEqual([]);
   });
 });
 

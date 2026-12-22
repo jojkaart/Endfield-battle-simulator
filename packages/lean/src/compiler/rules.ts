@@ -97,7 +97,7 @@ class RuleCompiler {
       return this.range("energy", range, (percent) => ({ energy: { operator: number, share: (percent - 0.005) / 100 } }));
     }
     if ("infliction" in cue) return this.infliction(cue.infliction);
-    if ("stagger" in cue) return this.range("stagger", cue.stagger, (percent) => ({ staggerBar: percent / 100 }));
+    if ("stagger" in cue) return this.range("stagger", cue.stagger, (percent) => ({ staggerBar: percent }));
     if ("staggered" in cue) return cue.staggered ? "staggered" : { not: "staggered" };
     if ("since" in cue) {
       const { operator, cast, atLeast, ...rest } = cue.since;

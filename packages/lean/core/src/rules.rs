@@ -88,7 +88,7 @@ pub enum Cue {
     },
     /// At least this much.
     Sp(f64),
-    /// At least this share of the Stagger bar is filled.
+    /// The Stagger bar is full by at least so many percent.
     StaggerBar(f64),
     Staggered,
     UltimateReady(OperatorId),
@@ -108,7 +108,7 @@ pub fn seen(model: &Model, fight: &Fight, cue: &Cue, last: &[Option<Frame>]) -> 
         Cue::Not(part) => !seen(model, fight, part, last),
         Cue::Since { press, frames } => last[*press].is_none_or(|frame| fight.now - frame >= *frames),
         Cue::Sp(amount) => fight.sp.enough(&model.sp, fight.now, *amount),
-        Cue::StaggerBar(share) => fight.stagger.filled(&model.enemy) >= *share,
+        Cue::StaggerBar(percent) => fight.stagger.filled(&model.enemy) >= *percent,
         Cue::Staggered => fight.stagger.staggered(fight.now),
         Cue::UltimateReady(operator) => ultimate_ready(model, fight, *operator),
     }
