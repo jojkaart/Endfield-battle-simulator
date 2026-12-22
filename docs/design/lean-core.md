@@ -593,7 +593,6 @@ gives; the compiler works out both cases (attributes.ts).
 
 | feature (kits) | how |
 |---|---|
-| `hit.landedCount` 1 | how many of a number planned land |
 | `event linkGained` 2 | a Link given, where set B gives it |
 | dives, dodges, the cues no list so far has | with the first list that needs them |
 

@@ -6,12 +6,15 @@ import {
   eventMatches,
   finisherModifier,
   followerShare,
+  landedCountsAt,
   landingFrames,
   reactionBase,
   skillValue,
   spGrantOf,
   type BattleEvent,
+  type Build,
   type KitHit,
+  type LandedCount,
   type Predicate,
   type SkillType,
   type SpKind,
@@ -52,6 +55,15 @@ export interface HitOwner {
   readonly kind: SkillType | "none";
   /** Of a skill's own timeline, not a trigger's. */
   readonly ofSkill: boolean;
+  /** The jumps on that timeline. */
+  readonly jumps?: readonly Jump[];
+}
+
+/** A jump on a skill's timeline: always taken without a condition. */
+export interface Jump {
+  readonly at: number;
+  readonly to: number;
+  readonly condition: unknown;
 }
 
 
@@ -101,7 +113,7 @@ export class Hits {
   }
 
   /** The same of a whole hit (null), of one whose damage comes later, or of that damage. */
-  private addPart(hit: KitHit, { reader: of, kind, ofSkill }: HitOwner, otherwise: number | null, half: { readonly later: object } | "damage" | null): number {
+  private addPart(hit: KitHit, { reader: of, kind, ofSkill, jumps = [] }: HitOwner, otherwise: number | null, half: { readonly later: object } | "damage" | null): number {
     const { team, expressions } = this;
     const { operator, skillId } = of;
     const where = `${of.where} hit ${hit.id}`;
@@ -131,6 +143,7 @@ export class Hits {
       heals,
       id,
       if: when,
+      landedCount,
       launch,
       poise,
       poiseControlledOnly,
@@ -171,7 +184,10 @@ export class Hits {
       ...(crit ? { crit } : {}),
       ...(reaction ? { reaction: true } : {}),
     });
-    const { always, read, extra } = this.strength(hit, reader, finisher);
+    const { always: whereItLands, read, extra } = this.strength(hit, reader, finisher);
+    team.gaps.lackIf(landedCount && (applies ?? buffs ?? energy ?? gains ?? heals ?? landings.times ?? launch ?? requires ?? sp ?? detached), reader.where, "a hit that lands by chance and does more than damage");
+    const share = landedCount === undefined ? 1 : this.shareThatLands(landedCount, landings.frames, jumps, reader);
+    const always = landedCount === undefined ? whereItLands : { product: [whereItLands, part("the share of its landings that reach the enemy", share)] };
     const ofClass = classOfHit(operator, hit, finisher, this.ofItsOwn(hit, reader));
     const applied = this.applications.ofHit(half === "damage" ? [] : (applies ?? []), reader);
     const burstOf = reaction?.kind === "burst" ? reaction.element : undefined;
@@ -204,7 +220,7 @@ export class Hits {
       sp: sp === undefined ? null : this.spGain(sp, reader, kind, spKind),
       spBeforeDamage: spBeforeDamage === true,
       energy: energy === undefined ? null : productOf([expressions.value(energy, reader), this.energyFactor(operator)]),
-      stagger: poise === undefined ? null : productOf([expressions.value(poise, reader), this.staggerFactor(ofClass)]),
+      stagger: poise === undefined ? null : productOf([expressions.value(poise, reader), this.staggerFactor(ofClass), { fixed: share }]),
       staggersOnlyControlled: poiseControlledOnly === true,
       heals: heals === undefined ? null : healOf(team, heals, kind, operator),
     });
@@ -323,6 +339,16 @@ export class Hits {
       extra = { condition: compiled, factor };
     }
     return { always: { product: parts }, read: isFixed(reaching) ? read : productOf([read, reaching]), extra };
+  }
+
+  /** How many of a hit's landings reach the enemy in the mean, of those the cast plans: its projectiles fly at random. */
+  private shareThatLands(landed: LandedCount, frames: readonly number[], jumps: readonly Jump[], { operator, where }: Reader): number {
+    const { counts: _counts, fromPotential: _fromPotential, ...rest } = landed;
+    this.team.gaps.rest(rest, "hit.landedCount", where);
+    this.team.gaps.lackIf(jumps.some(({ condition }) => condition !== null && condition !== "never"), where, "a number of landings by chance, of a skill whose jumps the fight decides");
+    const isSkipped = (frame: number) => jumps.some(({ at, to, condition }) => condition === null && at < frame && frame < to);
+    const counts = landedCountsAt(landed, (this.team.builds[operator] as Build).potential);
+    return counts.reduce((sum, count) => sum + count, 0) / counts.length / frames.filter((frame) => !isSkipped(frame)).length;
   }
 
   /** How much of a projectile that nobody aims reaches the enemy: whom the player controls says where its operator stands. */

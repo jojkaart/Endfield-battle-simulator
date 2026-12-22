@@ -365,4 +365,18 @@ describe("a hit", () => {
     const after = [["1", 36], ["1", 36], ["2", 37], ["2", 38], ["more", 39], ["more", 40]];
     expect(lands(kit, [[0, "a.adds"], [1, "a.adds"], [29, "a.back"]])).toEqual(after);
   });
+
+  it("that lands by chance deals the mean of what so many landings do, of those a jump leaves", () => {
+    // 1 or 2 of 4 land; the jump leaves out the third, not the one on its own frame.
+    const flock = (jumps: Partial<Act>): Act => ({ kind: "battle", hits: [{ frames: [10, 20, 30, 50], poise: 8, landedCount: { counts: [1, 2] } }], ...jumps });
+    const full = play({ a: { skills: { none } } }, []).state.stagger.bar;
+    const plays = (act: Act) => {
+      const { landed, state } = play({ a: { skills: { flock: act } } }, [[0, "a.flock"]]);
+      return { frames: landed.map(([frame]) => frame), shares: landed.map(([, , share]) => share), stagger: full - state.stagger.bar };
+    };
+    expect(plays(flock({}))).toEqual({ frames: [10, 20, 30, 50], shares: [0.375, 0.375, 0.375, 0.375], stagger: 12 });
+    const jump = { at: 20, to: 45 };
+    const skips = flock({ timing: { jumps: [{ ...jump, conditional: true }] }, jumps: [{ ...jump, if: { not: { potentialAtLeast: 3 } } }] });
+    expect(plays(skips)).toEqual({ frames: [10, 20, 25], shares: [0.5, 0.5, 0.5], stagger: 12 });
+  });
 });
