@@ -22,6 +22,11 @@ only where it hides such a mechanism.
   controlled melee operator attack 10–20% faster than the logs do (Si's chain about 19 of 102 frames), a ranged
   one not: about −1.8% on the Si team by a first try, a bias between teams; a round of its own (every log and
   example list moves).
+- **Anticipation in the player model** (the owner, 2026-12-22; after round 93's delay per press): experienced
+  players press at once because they expect the cue, not because they react faster. A cue the player's own press
+  sets off, or a cooldown they know is ending, is expected; one a teammate's autos or the enemy sets off is a
+  surprise and takes its class's delay. How much is expected is the profile's (casual little, experienced
+  much), calibrated from the logs' delays split by what set the cue off (`zmdlogs gates --earliest`, by log).
 - **Time gates** (rounds 43, 45, 47, 49, 50): the chain windows match the logs; Si's
   Final Stroke runs beside her action, startCdFrame starts cooldowns; a
   combo trigger during the cooldown opens the window from the trigger (test 60
