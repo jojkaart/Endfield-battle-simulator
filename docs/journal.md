@@ -4,9 +4,69 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 423 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 424 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-22: Round 88: Gilberta or Mimino beside Si, Rossi and Akekuri, and round 85's lists promoted
+
+**Goal.** Round 86 ranked Gilberta 26% over Mimino in the owner's team;
+round 85's rollouts then improved Mimino's list by 9% alone. Rank the slot
+again with one search for all, under the precise and the casual player,
+and promote the lists that search found.
+
+**Done.**
+- Five candidates (Mimino, Gilberta, Perlica, Pogranichnik, Arcane), each
+  the same starting shapes screened on 8 and 24 seeds, a guided search with
+  rollouts from the best one (default budget) for the precise player and
+  from the best one or two for the casual one, then every edit any search
+  kept tried on all five teams, twice. Final lists on 48 seeds from
+  11001, after merging main with round 89 (Rossi's ring and hit-stop).
+- examples/si-mimino-rossi-akekuri.rules.json is one list for both
+  players: +13.1% ± 0.7 precise, +3.9% ± 0.9 casual over the old one.
+  Gilberta's team has a casual list (no timer, no gauge) and a -precise one.
+- Estella's and the Endministrator's -rollouts lists measured under the
+  casual player for the first time and promoted: +5.0% ± 0.2 and +8.7% ±
+  0.6 precise, both 0 casual. Estella's -casual variant has no timer.
+- docs/teams/si-mimino-rossi-akekuri.md rewritten: both rotations in plain
+  words, the new table; round 86's sweep kept for the other operators.
+
+**Result.** Against Mimino's best list, precise / casual: Gilberta +14.6%
+± 0.6 / +14.2% ± 1.1, Perlica +12.2% ± 0.5 / +9.0% ± 0.9, Pogranichnik
++11.1% ± 0.5 / +8.8% ± 1.0 (Thermite Cutter without dupes; +18.0% / +14.8%
+with the five round 86 had assumed), Arcane −0.3% ± 0.6 / +2.5% ± 0.7.
+
+**The player model's hole.** It draws a reaction delay per rule. A press
+named by two rules is noticed twice, so every rule said twice is worth +14
+to +18% to the casual player with the play unchanged (0 to the precise
+one). The casual guided searches had found it: Gilberta's kept three edits
+"worth" 8.7%, most of it gone with each press named once. Found
+because a redundant last rule (Rossi's battle skill at 200 SP behind the
+same press at 100) gained on every team. The lists here name each press
+once; the fix is the lead's call (docs/design/rules.md "What a second rule
+for one press buys (round 88)").
+
+**Dead ends.**
+- Rossi's battle skill first on a Vulnerable enemy: −7 to −17% precise.
+- Rollout proposals for Akekuri's combo lacked the "not in the ultimate"
+  guard and failed the checks; with it by hand, nothing gained.
+- Seven more operators on the found shapes (8 seeds): none near the top.
+
+**Cut.** Everybody's second precise start and Arcane's second casual one;
+the casual searches of the two Typhoeus teams (they were queued behind
+other work, and a casual search's gain isn't trustworthy until the hole
+is closed).
+
+**Merged with round 90.** The lean core plays the example team, whose new
+list reads three cues it refuses (an infliction, the Stagger bar, a partly
+full gauge): scripts/lean.ts and its tests keep the old list, now a fixed
+one (tests/helpers/rules/akekuri-plain.rules.json), until it has them.
+
+**Problems.** The searches took 15 to 33 min each behind the shared lock; a
+background task's 2 h limit counts the queue, which ended two chains. `efsim
+rules`' "Robustness" line plays one seed without rolled crits, so on a
+team with crit triggers its 0 s and 0.6 s figures sit 30% below the 0.3 s
+one beside them.
 
 ## 2026-12-22: Round 91: a melee operator's own hit-stops hold their clock; one derived mechanism for every kit
 
@@ -523,57 +583,3 @@ not fixed, no point asked it.
 
 **Checks.** measure --base bc557a4d --unaided: no log's verdicts moved, no
 unaided total moved (97 fights, −25.6%).
-
-## 2026-12-21: Round 84 B: speed measurements that say their noise, and the lock's copies
-
-**Goal.** Friction round 84's agent B: the speed rounds' tools (bench,
-profile, the speed probes), with-lock's copies and queue, and the merge
-script; nine points from the reports of rounds 74 and 78–81.
-
-**Done.**
-
-- **The process measured** (round-78-c-per-landing-core 1,
-  round-79-state-sharing 3): bench, profile, cli-ab, team-ab, tried,
-  with-lock, at-commit, unaided-at and measure-gate start their commands
-  with the CLI's 64 MB young generation (scripts/young-generation.ts
-  `youngGenerationEnv`, through NODE_OPTIONS), an older commit's copy too.
-  The helper is a script of its own, not in packages/data heap.ts as
-  proposed: there it would have changed the key of every log's replay.
-- **`profile.ts --alloc` of a rules command** (round-78-c-per-landing-core
-  2) runs it with `--workers 1`: the pool's threads die before writing
-  their heap profile. Fewer heap profiles than threads is said.
-- **bench's noise** (round-78-c-per-landing-core 4, round-78-a-replay-speed
-  1, round-79-state-sharing 2): each pair's CPU ratio, the mean's 95%
-  interval, `decided` or `UNDECIDED` with about how many pairs would decide
-  (scripts/bench-noise.ts), and what else used the CPU, under `--lock` too.
-- **profile's done line** and `--read` printing only the table asked for
-  (round-78-c-per-landing-core 5).
-- **`bench --at`** copies a command's git-ignored files into its copy and
-  refuses one the commit lacks (round-78-b-rule-run-speed 2), as with-lock
-  does; a file `--patch` adds now counts as there in both.
-- **`with-lock --at`** brings back what the command wrote under scratch/ or
-  at a path it names (round-81-c-search-speed 4, round-74-d-si-rossi 3),
-  never over a tracked file or one that isn't what was copied in.
-- **`with-lock --each <file>`** (round-80-slot-swap 5): a ticket and a log a
-  line, one of them waiting at a time.
-- **merge** (round-81-b-compiled-kits 3) keeps both sides of a Markdown file
-  where each only added lines; `npm run merge -- --resolve` for a plain git
-  merge. Round 81's two merges of main, made again, left nothing by hand.
-- **scripts/probes/speed/hook.ts** (round-81-a-buffs-per-hit 2,
-  round-81-b-compiled-kits 1): what spreads.ts, buff-scans.ts and
-  kit-walk.ts each copied; their censuses print the same counts.
-  `repeat-bound.ts --fn <file>:<function>` bounds a function's cost with no
-  probe to write.
-
-**Decisions.**
-
-- The noise rule is a paired t interval, not the reports' "distance from 1
-  against each side's spread": a spread never shrinks with more runs, so
-  that rule could not say what would decide.
-- The other processes' CPU is /proc/stat's busy time less the runs' own,
-  not a load average: a command with workers raises its own load.
-- repeat-bound.ts refuses a function that writes its module's ring or
-  cache; the check reads the function's own text only.
-
-**Problems.** None left open. The docs/design/rules.md half of the
-round-79-state-sharing report (its points 1 and 4) is not in this list.

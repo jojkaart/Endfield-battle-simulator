@@ -16,6 +16,8 @@ export const FIXED_RULES = {
   "perlica-flat": "examples/typhoeus-arcane-liino-perlica",
   /** The Kay team's list before round 57's fix: no rule for Liino's combo. */
   "kay-no-liino-combo": "examples/typhoeus-arcane-liino-kay",
+  /** The Akekuri team's list until round 88, with only cues the lean core has (scripts/lean.ts LISTS). */
+  "akekuri-plain": "examples/si-mimino-rossi-akekuri",
 } as const;
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), "rules");

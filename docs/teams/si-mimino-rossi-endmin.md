@@ -56,7 +56,26 @@ talent's ATK, half of it to the team at P2). Rossi deals about half the
 damage, Si a third (round-70 list, 5 seeds, full energy: Rossi 53.4%, Si 36.5%,
 Mimino 5.3%, the Endministrator 4.8%).
 
-## Rules: what to play (2026-12-19; round 71)
+## The list since round 88
+
+[The list](../../examples/variants/si-mimino-rossi-endmin.rules.json) is
+round 85's, the next section's rules with three conditions added:
+
+- Rossi's ultimate only when Si's combo is lit or has just been used,
+  that is right after Rossi's second combo, whose crit buff it needs;
+- Rossi's battle skill only while Artful Intent is up or Mimino's combo is
+  lit;
+- Mimino's MOVE 1 only while no element is on the enemy.
+
+Against the next section's list, both starts: **+8.7% ± 0.6** for the
+precise player (66,835 → 72,666, 96 seeds from 9001 and 10001), −0.2% ±
+0.6 for the casual one (a tie: that player can stay with the simpler
+rules); on the owner's gear +5.7% ± 0.7 (74,760) and −0.6% ± 0.9
+(57,353), 48 seeds from 10001. The first condition reads a combo's cooldown; "no
+Cryo on the enemy" in its place, easier to see, costs the precise player
+1% and the casual one nothing.
+
+## Rules: what to play (2026-12-19; round 71; the list until round 88)
 
 The list is a **priority list**: at every moment, play the first rule
 whose condition holds and whose skill can start now; when none can,

@@ -1,20 +1,21 @@
 {
   "$schema": "../../../../schemas/rules.schema.json",
-  "description": "scripts/probes/planning/guided-ab.ts --weak: examples/estella-si-akekuri-arcane.rules.json as of round 84, weakened: Arcane's combo no longer followed by Estella's battle skill. Not a list to play.",
+  "description": "scripts/probes/planning/guided-ab.ts --weak: examples/estella-si-akekuri-arcane.rules.json as of round 88, weakened: Arcane's combo no longer followed by Estella's battle skill. Not a list to play.",
   "sets": [{"name": "corrosion setup", "when": {"statusLevel": {"status": "corrosion", "below": 4}}}],
   "opener": [{"operator": "Si", "cast": "battle"}],
   "rules": [
     {"when": {"infliction": {"element": "heat", "atLeast": 4}}, "do": {"operator": "Arcane", "cast": "battle"}, "set": "corrosion setup"},
-    {"when": {"all": [{"not": {"infliction": {"element": "heat", "atLeast": 4}}}, {"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}, "set": "corrosion setup"},
-    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
-    {"when": {"ultimate": "Estella"}, "do": {"operator": "Estella", "cast": "ultimate"}},
+    {"when": {"all": [{"not": {"infliction": {"element": "heat", "atLeast": 4}}}, {"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}, {"sp": {"below": 250}}]}, "do": {"operator": "Akekuri", "cast": "battle"}, "set": "corrosion setup"},
+    {"when": {"all": [{"combo": "Akekuri"}, {"sp": {"below": 200}}, {"since": {"operator": "Akekuri", "cast": "ultimate", "atLeast": 11}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"any": [{"infliction": {"element": "heat"}}, {"ultimate": "Estella"}]}]}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Estella"}, {"not": {"comboCooldown": "Si"}}]}, "do": {"operator": "Estella", "cast": "ultimate"}},
     {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
-    {"when": {"ultimate": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Akekuri"}, {"status": "solidification"}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
     {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
     {"when": {"combo": "Estella"}, "do": {"operator": "Estella", "cast": "combo"}},
     {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
-    {"when": {"all": [{"combo": "Akekuri"}, {"since": {"operator": "Akekuri", "cast": "ultimate", "atLeast": 15}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
-    {"when": {"all": [{"sp": {"atLeast": 115}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"since": {"operator": "Akekuri", "cast": "ultimate", "atLeast": 15}}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"all": [{"sp": {"atLeast": 115}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": {"operator": "Si", "cast": "battle", "shows": "Battle skill (Artful Intent)"}},
     {"when": {"all": [{"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}}
   ]
 }
