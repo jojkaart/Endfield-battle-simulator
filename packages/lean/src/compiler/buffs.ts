@@ -3,7 +3,7 @@ import { FPS, Attr, allActions, attrFeedsZone, attrModifier, triggerSkillId, typ
 import { ALL_HITS, classOfHit, isZone, zoneOf, type Classes, type Modifier } from "./classes.ts";
 import { NUMBERS_OF_A_HIT, isFixed, numbersOf, type EventNumber, type Expressions, type Reader, type Value } from "./expressions.ts";
 import type { Gaps } from "./gaps.ts";
-import { hitsOf, type Owned, type OwnedBuff, type Team } from "./team.ts";
+import { hitsOf, isOnlyOurs, type Owned, type OwnedBuff, type Team } from "./team.ts";
 
 /** Attributes a buff may carry that no simulated number reads: Haste, and the wearer's own defence. */
 const INERT: ReadonlySet<number> = new Set([Attr.KeywordSpeedUpScalar, Attr.WeaknessDmgScalar, Attr.ShelterDmgScalar]);
@@ -80,7 +80,7 @@ export class Buffs {
       if (actions.some((action) => action.kind === "buff" && action.buff === part.id)) givers.push(giver(skillId, numbersOf(trigger.on)));
       if (byHits(hitsOf(actions))) givers.push(giver(skillId, NUMBERS_OF_A_HIT.ofTrigger));
     }
-    this.gaps.lackIf(givers.length === 0, where, "a buff nothing gives");
+    this.gaps.lackIf(givers.length === 0 && !isOnlyOurs(part.id), where, "a buff nothing gives");
     return givers;
   }
 

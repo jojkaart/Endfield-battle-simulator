@@ -5,6 +5,7 @@ use crate::conditions::{Moment, amount};
 use crate::damage::{NO_CAST, zones};
 use crate::events::{Happened, Origin};
 use crate::fight::Fight;
+use crate::giving::put_control;
 use crate::ids::{ClassId, OperatorId};
 use crate::kinds::{Element, Physical, Reaction};
 use crate::model::{Applied, ForcedReaction, Model, Operator};
@@ -17,10 +18,17 @@ use crate::zones::Zone;
 pub fn apply(model: &Model, fight: &mut Fight, applied: &Applied, by: Origin, moment: Moment) -> i32 {
     match applied {
         Applied::Burst(element) => burst(model, fight, *element, by),
-        Applied::Consume { elements, stacks } => return consume(fight, elements, *stacks, by.operator),
+        Applied::Consume { elements, stacks } => {
+            let stacks = amount(fight, stacks, moment) as i32;
+            return consume(fight, elements, stacks, by.operator);
+        }
         Applied::ConsumeReactions(reactions) => consume_reactions(fight, reactions, by.operator),
-        Applied::Control { control, freezes } => {
-            fight.events.add(by.operator, 1, Happened::Control { control: *control, freezes: *freezes });
+        Applied::Control { control, frames, freezes, buff } => {
+            if let Some(buff) = buff {
+                put_control(model, fight, *buff, *frames);
+            }
+            let freezes = freezes.then_some(*frames);
+            fight.events.add(by.operator, 1, Happened::Control { control: *control, freezes });
         }
         Applied::Infliction { element, stacks } => {
             let stacks = amount(fight, stacks, moment) as i32;
@@ -37,22 +45,23 @@ pub fn apply(model: &Model, fight: &mut Fight, applied: &Applied, by: Origin, mo
         }
         Applied::Physical { status, forced } => apply_physical(model, fight, *status, *forced, by.operator),
         Applied::Reaction(forced) => force_reaction(model, fight, forced, by.operator, moment),
-        Applied::Repeat { physical: false } => {
-            if let Some(Happened::Inflicted(element)) = moment.opener {
-                inflict(model, fight, element, 1, by);
-            }
-        }
-        Applied::Repeat { physical: true } => {
-            if let Some(Happened::Physical(status)) = moment.opener {
-                apply_physical(model, fight, status, false, by.operator);
-            }
-        }
+        Applied::Repeat { physical } => repeat(model, fight, *physical, moment.opener, by),
         Applied::Vulnerable(stacks) => {
             let first = make_vulnerable(model, fight, *stacks, by.operator);
             shatter(fight, first);
         }
     }
     0
+}
+
+/// What opened a combo's window, once more: a physical status, or an infliction.
+fn repeat(model: &Model, fight: &mut Fight, physical: bool, opener: Option<Happened>, by: Origin) {
+    if let Some(Happened::Physical(status)) = opener.filter(|_| physical) {
+        apply_physical(model, fight, status, false, by.operator);
+    }
+    if let Some(Happened::Inflicted(element)) = opener.filter(|_| !physical) {
+        inflict(model, fight, element, 1, by);
+    }
 }
 
 /// The same element stacks and bursts; another one's infliction is used up for the reaction of the new element.

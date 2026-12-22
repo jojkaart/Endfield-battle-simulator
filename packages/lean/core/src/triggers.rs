@@ -62,7 +62,7 @@ fn hear_one(model: &Model, fight: &mut Fight, index: usize, phase: Option<Phase>
     if let Happened::Control { freezes: Some(frames), .. } = event.what
         && after_damage
     {
-        freeze(model, fight, frames);
+        freeze(model, fight, frames, event.operator);
     }
     let from = Origin::kind_of(by, event.operator);
     let acts = |id: &TriggerId| {

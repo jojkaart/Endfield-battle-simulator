@@ -32,6 +32,7 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   consumed: [],
   consumedAtLeast: [],
   enemyBuff: [],
+  enemyControl: [],
   enemyInfliction: ["minStacks"],
   enemyInflictionStacks: [],
   enemyModifier: [],
@@ -205,6 +206,7 @@ export class Expressions {
     // Only where the tables name no rank of it: the engine takes it as not met.
     if ("enemyRank" in predicate) return "never";
     if ("enemyStaggered" in predicate) return "staggered";
+    if ("enemyControl" in predicate) return { anyBuff: [team.buffOfControl(predicate.enemyControl) as number] };
     if ("enemyVulnerable" in predicate) return { vulnerable: predicate.enemyVulnerable };
     if ("enemyInfliction" in predicate) return { infliction: { element: predicate.enemyInfliction, atLeast: predicate.minStacks ?? 1 } };
     return this.lackCondition(predicate, reader);

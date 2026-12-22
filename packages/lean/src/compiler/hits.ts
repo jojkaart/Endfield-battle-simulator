@@ -259,8 +259,14 @@ export class Hits {
     if (hit.factor !== undefined) parts.push(part("the hit's factor", hit.factor));
     if (finisher) parts.push(part("the finisher's", 1 + finisherModifier(team.data, team.ctx.enemy.id).value));
     let extra: object | null = null;
+    let read = hit.scaleValue === undefined ? { fixed: 1 } : expressions.value(hit.scaleValue, reader);
     for (const { value, if: condition, ...rest } of hit.extraScale ?? []) {
       team.gaps.rest(rest, "extraScale", reader.where);
+      if (condition !== undefined && "consumedAtLeast" in condition) {
+        // The one thing of the hit that is known only after it applied something.
+        read = { product: [read, expressions.value({ if: condition, then: value, else: 1 }, reader)] };
+        continue;
+      }
       // It is judged before anything of the hit happened (landing.rs), its infliction stacks used up included.
       const compiled = expressions.condition(condition, { ...reader, event: [] });
       if (compiled === "never") continue;
@@ -272,7 +278,6 @@ export class Hits {
       team.gaps.lackIf(extra, reader.where, "two extra multipliers with a condition");
       extra = { condition: compiled, factor };
     }
-    const read = hit.scaleValue === undefined ? { fixed: 1 } : expressions.value(hit.scaleValue, reader);
     return { always: { product: parts }, read, extra };
   }
 

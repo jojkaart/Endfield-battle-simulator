@@ -2,7 +2,7 @@
 
 use crate::events::{Events, Happened};
 use crate::ids::{BuffId, CastId};
-use crate::model::Model;
+use crate::model::{Buff, Model};
 use crate::schedule::Step;
 use crate::time::{Frame, Hold, NEVER};
 use serde::Serialize;
@@ -149,13 +149,9 @@ impl Buffs {
         self.active.iter_mut().filter(|x| x.ends_with == Some(cast)).for_each(|x| hold.delays(&mut x.ends));
     }
 
-    /// Every buff's timer stands still, or only those a freeze of the enemy holds.
-    pub fn hold(&mut self, model: &Model, hold: Hold, by_freeze: bool) {
-        for x in &mut self.active {
-            let buff = &model.buffs[x.buff.0];
-            if by_freeze && (!buff.on_enemy || buff.runs_through_freeze) {
-                continue;
-            }
+    /// The timers of these buffs stand still.
+    pub fn hold(&mut self, model: &Model, hold: Hold, holds: impl Fn(&Buff) -> bool) {
+        for x in self.active.iter_mut().filter(|x| holds(&model.buffs[x.buff.0])) {
             hold.delays(&mut x.ends);
             hold.delays(&mut x.next_tick);
         }

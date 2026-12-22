@@ -537,14 +537,20 @@ stop holds it, so that no step of the fight is needed; what a kit makes of its r
 one procedure and a table (which use up Vulnerable, which land before their hit), a Breach's zone in the same function as
 Electrification's; what a Shatter sets off; a cue on a reaction and its level; a hit whose damage is computed in its own
 way (bonuses, another base, a burst's or a Crush's), as a damage class of its own in the compiler; a burst without an
-infliction, an infliction used up in part, and one of whichever element is there; a combo that repeats what opened its
-window, which the window remembers; a hit that needs a Link, known as its cast starts.
+infliction, an infliction used up in part, as a value of the fight says, and one of whichever element is there; a combo that
+repeats what opened its window, which the window remembers; a hit that needs a Link, known as its cast starts; a hit's extra
+multiplier where it used up an infliction, which is a part of what the fight reads for its strength, since it is known only
+after it applied something; an enemy no control stops; a condition on a control.
+
+A control and the stop it puts on the enemy are two things. Whether the control is on is a buff on the enemy that the
+compiler makes for a control some kit asks for, but not one given as a kit gives its own: a given buff waits for the rest of
+a stop that runs, and a control's time runs from its hit (giving.rs `put_control`). How long it stops the enemy is by
+operator (statuses.rs `frozen_until`): an ordinary enemy stands still while any operator's lasts; one immune to controls
+goes on, and only the debuffs of whoever gave the control wait.
 
 | feature (kits) | how |
 |---|---|
-| `condition consumedAtLeast` 1 | Typhoeus's more damage where her hit used up an infliction, the one thing of a hit's `extra` that is known only after it applied something: `value if` (set B) says it, as a part of the strength |
 | `a value of an attribute a buff changes` 1 | Catcher's hit whose base is his DEF, which his own buff raises, and a weapon's: such a buff's part goes to the base of that hit's class. So DEF can't be left out as something nothing reads (set B's row) |
-| `a control-immune enemy`, 2 enemies | a control holds the debuffs of whoever gave it, and not the enemy. How long each operator's controls still do is no state of its own: the control is a buff on the enemy (`condition enemyControl`, set B), here one per operator that runs through a freeze, and its end is what `freeze` counts from |
 
 **Set B, what a kit remembers and gives.** `buffs.rs`, `giving.rs`, `resources.rs`, `conditions.rs`, `damage.rs`; `buffs.ts`,
 `expressions.ts`, `giving.ts`.
@@ -553,7 +559,7 @@ window, which the window remembers; a hit that needs a Link, known as its cast s
 |---|---|
 
 | `modifier.percent` 4 | a share of a panel's attribute: DEF left out, by name; the main attributes with their row below |
-| `condition enemyControl` 1 | behind `modifier.if`, for Fluorite: whether a control of a kind is on the enemy. The control is a buff on the enemy, made by the compiler (as a skill's energy block is) and named by the application beside its event: `Applied::Control` gets the buff it gives. Only a control some kit asks for has one; the condition is `anyBuff` |
+
 | `value eventRemaining` 1 | a variant of `Value`. What a buff had left when it ended counts the frames a jump took from it, less those a hit-stop gave it (clock.ts dilateClocks, `skipped`) |
 
 | `action link` 2, `a first tick that waits` 4, `buff.noTickAtEnd` 1, `a buff nothing gives` 1 | one field each |
