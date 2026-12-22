@@ -9,7 +9,6 @@ import { LeanCore, builtCore, compileFight, compileRules } from "@efsim/lean";
 import { readFight } from "../scripts/lean.ts";
 import { CEILINGS, coreFiles, kindsOf, sizesOf, stateFieldsOf } from "../scripts/lean-sizes.ts";
 import { supportedFights } from "./helpers/lean.ts";
-import { testTimeout } from "./helpers/timeout.ts";
 import { madeUpFights } from "./helpers/lean-rules.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 import "./lean-acting.test.ts";
