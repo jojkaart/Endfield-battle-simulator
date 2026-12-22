@@ -9,6 +9,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-22: Round 94: the logs drop a combo trigger that comes during the combo's cooldown](2026-12-22-08-round-94-the-logs-drop-a-combo-trigger-that-comes-during-the.md)
+- [2026-12-22: Round 92: the lean core made ready for three agents at once](2026-12-22-07-round-92-the-lean-core-made-ready-for-three-agents-at-once.md)
 - [2026-12-22: Round 88: Gilberta or Mimino beside Si, Rossi and Akekuri, and round 85's lists promoted](2026-12-22-06-round-88-gilberta-or-mimino-beside-si-rossi-and-akekuri-and.md)
 - [2026-12-22: Round 91: a melee operator's own hit-stops hold their clock; one derived mechanism for every kit](2026-12-22-05-round-91-a-melee-operator-s-own-hit-stops-hold-their-clock.md)
 - [2026-12-22: Round 90: the lean core's foundation](2026-12-22-04-round-90-the-lean-core-s-foundation.md)

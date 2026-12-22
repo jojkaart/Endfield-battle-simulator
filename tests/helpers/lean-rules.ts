@@ -1,8 +1,8 @@
-// Made-up kits for a rule's test (tests/lean-rules.test.ts): two operators without weapon, gear or potentials, "a" whom
-// the player controls and "b" beside them, whose skills, buffs and triggers a test writes. Played by the lean core and by
-// the engine; both must come to the same landings and state.
-import { createContext, playRules, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type SkillData, type SkillTiming, type SkillType, type TimelineScenario } from "@efsim/engine";
-import { ComparedFight, LeanCore, compareFight, compileFight, engineReplay, pressesOf } from "@efsim/lean";
+// Made-up kits for a rule's test (tests/lean-rules.test.ts, tests/lean-player.test.ts): two operators without weapon,
+// gear or potentials, "a" whom the player controls and "b" beside them, whose skills, buffs and triggers a test writes.
+// Played by the lean core and by the engine; both must come to the same landings and state.
+import { createContext, playRules, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type PolicyRule, type PolicyStep, type RuleList, type SkillData, type SkillTiming, type SkillType, type TimelineScenario } from "@efsim/engine";
+import { ComparedFight, LeanCore, compareFight, compileFight, compileRules, engineReplay, pressesOf, type Player } from "@efsim/lean";
 import { expect } from "vitest";
 import { readFight } from "../../scripts/lean.ts";
 
@@ -13,6 +13,8 @@ export interface Act extends Omit<Partial<KitSkill>, "hits" | "skillId"> {
   readonly kind: SkillType;
   /** Each with the frame it lands on (default 5); 100% ATK of Physical unless it says otherwise. */
   readonly hits?: readonly (Partial<KitHit> & { readonly at?: number })[];
+  /** Its skill group (default its kind). */
+  readonly group?: SkillType;
   readonly timing?: Partial<SkillTiming>;
   readonly sp?: number;
   readonly energy?: number;
@@ -26,6 +28,9 @@ export interface Kit {
   readonly buffs?: readonly KitBuff[];
   readonly triggers?: readonly KitTrigger[];
 }
+
+/** What a test's fight has of its own beside the example's enemy and options. */
+type More = Partial<Omit<TimelineScenario, "options">> & { readonly options?: Partial<TimelineScenario["options"]> };
 
 /** Its frame; the hit by its skill or trigger and its place ("a.strike 1"), or the status whose damage it is; what it does against a hit of 100% ATK without a modifier. */
 export type Landed = readonly [frame: number, what: string, damage: number];
@@ -65,7 +70,7 @@ export function hitOf(id: string, { at, ...hit }: Partial<KitHit> & { readonly a
 
 function kitOf(data: GameData, name: Name, { skills = {}, buffs = [], triggers = [] }: Kit): { readonly kit: OperatorKit; readonly skills: Readonly<Record<string, SkillData>> } {
   const compiled = Object.entries(skills).map(([skill, act]) => {
-    const { hits = [{}], timing: _timing, sp: _sp, energy: _energy, cooldown: _cooldown, ...rest } = act;
+    const { hits = [{}], group: _group, timing: _timing, sp: _sp, energy: _energy, cooldown: _cooldown, ...rest } = act;
     const id = `${name}.${skill}`;
     return { ...rest, skillId: id, label: id, hits: hits.map((hit, i) => hitOf(String(i + 1), { damageType: act.kind, ...hit })) };
   });
@@ -75,10 +80,10 @@ function kitOf(data: GameData, name: Name, { skills = {}, buffs = [], triggers =
 }
 
 /** A fight with these kits, as the engine and the kit compiler take it. */
-function fightOf(kits: Partial<Record<Name, Kit>>, more: Partial<TimelineScenario>): { readonly data: GameData; readonly scenario: TimelineScenario } {
+function fightOf(kits: Partial<Record<Name, Kit>>, more: More): { readonly data: GameData; readonly scenario: TimelineScenario } {
   const { data, scenario } = fight;
   const made = (["a", "b"] as const).map((name) => ({ name, id: IDS[name], ...kitOf(data, name, kits[name] ?? {}) }));
-  const kinds = (name: Name) => Object.fromEntries(Object.entries(kits[name]?.skills ?? {}).map(([skill, act]) => [`${name}.${skill}`, act.kind]));
+  const kinds = (name: Name) => Object.fromEntries(Object.entries(kits[name]?.skills ?? {}).map(([skill, act]) => [`${name}.${skill}`, act.group ?? act.kind]));
   // Both of the same stats, so that one unit measures the damage of either.
   const operators = made.map(({ id, name }) => [id, { ...data.operators[IDS.a], id, talentNodes: [], attributeNodes: [], skillGroups: kinds(name) }]);
   const team = made.map(({ id }) => ({ operator: id, level: 90, promotion: 4, potential: 0, skillLevels: { basic: 1, battle: 1, combo: 1, ultimate: 1 }, gear: [] }));
@@ -89,15 +94,20 @@ function fightOf(kits: Partial<Record<Name, Kit>>, more: Partial<TimelineScenari
     kits: { ...data.kits, operators: { ...data.kits.operators, ...Object.fromEntries(made.map(({ id, kit }) => [id, kit])) } },
   };
   const { target, options } = scenario;
-  return { data: written, scenario: { target, options, durationFrames: 600, rotation: [], team, controlled: IDS.a, ...more } as unknown as TimelineScenario };
+  return { data: written, scenario: { target, durationFrames: 600, rotation: [], team, controlled: IDS.a, ...more, options: { ...options, ...more.options } } as unknown as TimelineScenario };
 }
 
+/** Every fight played here so far, for whoever changes them (tests/slow/lean-mutations.test.ts). */
+export const madeUpFights: { readonly model: object; readonly by: Player }[] = [];
+
 /** Both engines play the presses, whatever a press would wait for; they must agree on every landing and the end state. */
-export function play(kits: Partial<Record<Name, Kit>>, presses: readonly (readonly [frame: number, skill: string])[], more: Partial<TimelineScenario> = {}): { readonly landed: Landed[]; readonly state: EndState } {
+export function play(kits: Partial<Record<Name, Kit>>, presses: readonly (readonly [frame: number, skill: string])[], more: More = {}): { readonly landed: Landed[]; readonly state: EndState } {
   const { data, scenario } = fightOf(kits, more);
   const { model, names } = compileFight(data, scenario);
   const rotation = presses.map(([at, skill]) => ({ at, skill, operator: IDS[skill.slice(0, 1) as Name] }));
-  const report = new LeanCore(model).play([1], { presses: pressesOf(names, rotation) }, { landings: true, endState: true });
+  const by = { presses: pressesOf(names, rotation) };
+  madeUpFights.push({ model, by });
+  const report = new LeanCore(model).play([1], by, { landings: true, endState: true });
   expect(compareFight(engineReplay(createContext(data, scenario), rotation), report, names).problems).toEqual([]);
   const landed = (report.statistics.landings ?? []).map(({ frame, source, damage }): Landed => {
     const what = "hit" in source ? hitName(names.hits[source.hit]) : statusName(names.classes[source.status]);
@@ -107,11 +117,27 @@ export function play(kits: Partial<Record<Name, Kit>>, presses: readonly (readon
 }
 
 /** Both engines press each step as soon as it can start; the frames it did, which they must agree on. */
-export function press(kits: Partial<Record<Name, Kit>>, steps: readonly (readonly [Name, "basic" | "battle" | "combo" | "ultimate"])[], more: Partial<TimelineScenario> = {}): string[] {
+export function press(kits: Partial<Record<Name, Kit>>, steps: readonly (readonly [Name, PolicyStep["cast"]])[], more: More = {}): string[] {
+  return follow(kits, { opener: steps.map(([operator, cast]) => ({ operator, cast })) }, more).presses;
+}
+
+/** A rule list for made-up kits: its operators are "a" and "b", a skill's label is its id. */
+export interface Rules {
+  readonly opener?: readonly PolicyStep[];
+  readonly rules?: readonly PolicyRule[];
+}
+
+/** Both engines follow a rule list; what was pressed and when ("15 a.strike"), and how often the player gave up. */
+export function follow(kits: Partial<Record<Name, Kit>>, { opener = [], rules = [] }: Rules, more: More = {}): { readonly presses: string[]; readonly givenUp: number } {
   const { data, scenario } = fightOf(kits, more);
-  const list = { opener: steps.map(([name, cast]) => ({ operator: IDS[name], cast })), rules: [] };
-  expect(new ComparedFight(data, scenario, list).compare(1).problems).toEqual([]);
-  return playRules(data, scenario, list, { seed: 1 }).rotation.map(({ at, skill }) => `${at} ${skill}`);
+  // Operators are the only values of a list that are a name alone.
+  const named = (key: string, value: unknown) => (key !== "shows" && (value === "a" || value === "b") ? IDS[value] : value);
+  const list = JSON.parse(JSON.stringify({ opener, rules }), named) as RuleList;
+  const fight = new ComparedFight(data, scenario, list);
+  madeUpFights.push({ model: fight.compiled.model, by: { rules: compileRules(fight.compiled.names, list) } });
+  expect(fight.compare(1).problems).toEqual([]);
+  const run = playRules(data, scenario, list, { seed: 1 });
+  return { presses: run.rotation.map(({ at, skill }) => `${at} ${skill}`), givenUp: run.givenUp.length };
 }
 
 /** What a hit of 100% ATK does without a modifier. */

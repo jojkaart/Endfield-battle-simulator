@@ -304,11 +304,13 @@ of Laevatain's attack5 has it (batch-1 "Kit errors found").
   `buff_common_burning_status` says 11 s, but 11 s fits the logs worse:
   the code keeps 10 s on purpose (status.ts `STATUS_FRAMES`; accuracy plan
   B5).
-- The ticks **snapshot** the applier's attacker side at application: ATK,
-  attribute bonus, DMG bonus, Amp and Arts Intensity (DamageAction
-  `takeAtkSnapshot`). The defender side (Susceptibility, damageTaken,
-  multiplicative including Stagger, resistance) is read at each tick.
-  [SETTLED] (4e5e, 40d9 18684 ms, 458b; test 77 answered)
+- The ticks **snapshot** the applier's ATK, its modifiers and the attributes
+  behind it (DamageAction `takeAtkSnapshot`; engine assumption
+  `combustion-snapshot-zones`, reading `atk`, round 35: e989's and 8555's
+  ticks read Camille's Heat DMG layers as each tick's own listing has them).
+  DMG bonus, Amp and Arts Intensity are read at each tick, as the defender
+  side is (Susceptibility, damageTaken, multiplicative including Stagger,
+  resistance). [SETTLED] (4e5e, 40d9 18684 ms, 458b; test 77 answered)
 - The snapshot includes the buffs the Combustion's own application creates
   (the `beforeDamage` triggers on its reaction: Hot Work's Heat DMG,
   Scorching Fangs, Rational Farewell's ATK), for a forced one too. It is
@@ -316,10 +318,11 @@ of Laevatain's attack5 has it (batch-1 "Kit errors found").
   [SETTLED] (c7790: Wulfgard's ticks ×2.2223 = 1.448 × 2.2962 / 1.4962
   without them, exact with them; Laevatain's forced Combustions with Hot
   Work in 458b, 012a, c83c, e989, f879; situation.ts
-  `retakeCombustionSnapshots`). In a log, those buffs are at the
-  application hit's boundary.
+  `retakeCombustionSnapshots`). Of these the DMG bonuses count as they are
+  still on at the ticks, not by the snapshot. In a log, those buffs are at
+  the application hit's boundary.
 - Each tick takes the snapshot again for the next one: a tick deals with
-  the applier's attacker side as it was at the tick before (the first at
+  the applier's ATK as it was at the tick before (the first at
   the application's). [LOGS] (2026-11-23, engine assumption
   `combustion-snapshot`, reading `last-tick`; 458b's Wulfgard ticks:
   85.70 s ×1.3 only though Akekuri's ATK came at 84.37 s, 86.69 s with it,
@@ -749,9 +752,11 @@ reaction has no initial hit.
   percentage" (of the total, or of what's left): [OPEN] (test 36)
 - **Combo windows** open on the kit's `openCombo` trigger (the CharGrowthTable
   "COMBO TRIGGER" text) for 6 s, per operator. The window is on the world
-  clock, and casting the combo closes it. [ASSUMED] for the 6 s
-  (`comboSkillPendingInterval`, native settings via the reference
-  simulators)
+  clock. Casting the combo doesn't close it: after a cooldown shorter than
+  what is left of it, or one reset, the combo can be pressed again. [LOGS]
+  (round 49: 6271, 8056, a7a7; engine assumption `combo-window-press`,
+  reading `kept`) [ASSUMED] for the 6 s (`comboSkillPendingInterval`,
+  native settings via the reference simulators)
 - A trigger while every combo the window is for is on cooldown opens it
   all the same, from the trigger (the press still waits for the cooldown);
   an event after the combo is ready replaces such a window rather than
@@ -853,16 +858,18 @@ reaction has no initial hit.
 - Values are fixed at application, at the applier's levels (ValueExprs).
   [DATA] (buffs.ts `applyBuff`)
 - **Snapshotting:** only periodic damage with `takeAtkSnapshot`
-  (Combustion, Rossi's bleed, `atkSnapshot` hits) keeps the attacker side
-  from application. Every other hit reads the buffs active at its landing.
-  [SETTLED] (test 77; effects.ts `SNAPSHOT_ZONES`)
+  (Combustion, Rossi's bleed, `atkSnapshot` hits) keeps something of the
+  attacker side: its ATK, from the tick before, the first from the
+  application (engine assumptions `combustion-snapshot` and `tick-snapshot`,
+  both `last-tick`). Every other hit reads the buffs active at its landing.
+  [SETTLED] (test 77; effects.ts `ATK_SNAPSHOT_ZONES`)
 - **Rossi's bleed keeps only ATK** (its ATK modifiers and the attributes
   behind them); its DMG bonus, Amp and crit are read at each tick, as the
   defender side is. [SETTLED] (d572: one application's ticks follow Wolven
   Blood's layers and Camille's set DMG tick by tick, and its crits go from
   ×2.0 to ×1.5 when the combo's Crit DMG ends, while Camille's weapon ATK
   ending changes nothing; effects.ts `ATK_SNAPSHOT_ZONES`, 2026-11-22.)
-  Combustion's whole-side snapshot rests on its own evidence (above).
+  Combustion's ticks keep the same (3.3).
 - **A ticking buff's tick at its application** (`tickOnApply`) doesn't see
   the buff's own modifiers: the first tick of every Rossi bleed lacks its
   +12% DMG Taken (d572 13751, 46554, 114924 ms; 489c, 9a80, 4e5e alike),

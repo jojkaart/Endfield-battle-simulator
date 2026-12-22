@@ -19,10 +19,12 @@ pub struct Hold {
 }
 
 impl Hold {
-    /// A timer on that clock comes to its end so much later, unless it was over by then.
+    /// When what was to come on that clock at a frame comes: so much later, unless it was over by then.
+    pub fn later(&self, frame: Frame) -> Frame {
+        if frame > self.start && frame != NEVER { frame + self.frames } else { frame }
+    }
+
     pub fn delays(&self, timer: &mut Frame) {
-        if *timer > self.start && *timer != NEVER {
-            *timer += self.frames;
-        }
+        *timer = self.later(*timer);
     }
 }

@@ -20,7 +20,9 @@ export function compileListeners(team: Team, hits: Hits, buffs: Buffs): object {
     asked.push(event);
     return team.triggers.flatMap(({ operator, part }, number) => {
       const owner = team.id(operator);
-      return eventMatches(part.on, event, owner, {}) && causeMatches(part.by, event, owner, part.on) ? [number] : [];
+      // Which kind of skill is behind an event the fight knows (triggers.rs hear_one).
+      const on = { ...part.on, fromKinds: undefined } as TriggerOn;
+      return eventMatches(on, event, owner, {}) && causeMatches(part.by, event, owner, on) ? [number] : [];
     });
   };
   const byOperator = (event: (operator: string) => BattleEvent) => team.builds.map((build) => hear(event(build.operator)));
@@ -49,7 +51,7 @@ function checkTriggers(team: Team, asked: readonly BattleEvent[]): void {
     // Only the controls the team applies were asked for: a trigger on another never acts either.
     const isAsked = on.event === "control" || asked.some((event) => event.type === on.event || eventMatches(anyOfItsKind, event, "", {}));
     team.gaps.lackIf(!isAsked, where, `event ${on.event}`);
-    team.gaps.lackIf("fromKinds" in on && on.fromKinds, where, "event fromKinds");
+
   }
 }
 

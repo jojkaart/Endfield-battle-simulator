@@ -1,4 +1,4 @@
-//! Giving: a buff, with how long it lasts from now and what it is worth, SP and ultimate energy.
+//! Giving and taking: a buff, with how long it lasts from now and what it is worth, SP, ultimate energy, cooldowns.
 
 use crate::buffs::ActiveBuff;
 use crate::conditions::{Moment, amount};
@@ -6,9 +6,9 @@ use crate::damage::{NO_CAST, zones};
 use crate::events::Happened;
 use crate::fight::Fight;
 use crate::ids::{BuffId, CastId, OperatorId};
-use crate::model::{Model, SpGain};
+use crate::model::{CooldownChange, Model, SpGain, Value};
 use crate::statistics::EnergyFrom;
-use crate::time::{Frame, NEVER};
+use crate::time::{Frame, NEVER, rounded};
 use crate::zones::Zone;
 
 /// Gives a buff; `by` is who the event of it names.
@@ -54,6 +54,18 @@ fn times(model: &Model, fight: &Fight, id: BuffId) -> Option<Times> {
     Some(Times { ends: later(ends), next_tick: later(next_tick), ends_with: None })
 }
 
+/// Ends all layers of a buff, as used up; `by` is who the event of it names.
+pub fn end_buff(fight: &mut Fight, id: BuffId, by: OperatorId) {
+    if let Some(recorded) = fight.buffs.end_all(id, fight.now) {
+        fight.events.add(by, 1, Happened::BuffEnded { buff: id, used_up: true, recorded });
+    }
+}
+
+pub fn extend_buff(fight: &mut Fight, id: BuffId, frames: &Value, moment: Moment) {
+    let frames = rounded(amount(fight, frames, moment));
+    fight.buffs.extend(id, frames, fight.now);
+}
+
 /// Gives the team SP; `by` is who the event of it names.
 pub fn gain_sp(model: &Model, fight: &mut Fight, gain: &SpGain, by: OperatorId, moment: Moment) {
     let sp = amount(fight, &gain.amount, moment);
@@ -69,4 +81,15 @@ pub fn gain_sp(model: &Model, fight: &mut Fight, gain: &SpGain, by: OperatorId, 
 pub fn gain_energy(model: &Model, fight: &mut Fight, operator: OperatorId, amount: f64, from: EnergyFrom) {
     fight.energy.gain(model, operator, amount);
     fight.statistics.gave_energy(operator, amount, from);
+}
+
+pub fn change_cooldowns(fight: &mut Fight, change: &CooldownChange, moment: Moment) {
+    for (skill, frames) in &change.skills {
+        let frames = rounded(amount(fight, frames, moment));
+        if change.set {
+            fight.cooldowns.start(*skill, fight.now, frames);
+        } else {
+            fight.cooldowns.add(*skill, fight.now, frames);
+        }
+    }
 }

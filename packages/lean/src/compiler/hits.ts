@@ -79,10 +79,35 @@ export class Hits {
     const { operator, skillId } = of;
     const where = `${of.where} hit ${hit.id}`;
     const reader = { ...of, where, event: ofSkill ? NUMBERS_OF_A_HIT.ofSkill : NUMBERS_OF_A_HIT.ofTrigger };
-    const { id, scale, count, frames, damageType, element, applies, atkSnapshot, finalStrike, dive, factor, extraScale, scaleValue, ...more } = hit;
-    const { buffs, energy, sp, spKind, spBeforeDamage, poise, poiseControlledOnly, detached, launch, fixedDamage, ...others } = more;
-    // Whom it heals only triggers on heals ask, which are refused (listeners.ts).
-    const { framesEvery: _framesEvery, heals: _heals, ...rest } = others;
+    const {
+      applies,
+      atkSnapshot,
+      buffs,
+      count,
+      damageType,
+      detached,
+      dive,
+      element,
+      energy,
+      extraScale,
+      factor,
+      finalStrike,
+      fixedDamage,
+      frames,
+      framesEvery: _framesEvery,
+      // Only triggers on heals ask whom it heals, which are refused (listeners.ts).
+      heals: _heals,
+      id,
+      launch,
+      poise,
+      poiseControlledOnly,
+      scale,
+      scaleValue,
+      sp,
+      spBeforeDamage,
+      spKind,
+      ...rest
+    } = hit;
     team.gaps.rest(rest, "hit", reader.where);
     const finisher = ofSkill && team.data.skills[skillId]?.timing?.specification === FINISHER;
     const landings = expressions.mustBeFixed(count, reader, "a number of landings");
@@ -117,7 +142,7 @@ export class Hits {
       kind,
       class: this.classes.number(classOfHit(operator, hit, finisher)),
       frames: at,
-      leaves: launch ?? (detached ? 0 : null),
+      leaves: launch !== undefined ? { at: launch } : detached ? "unknown" : "asItLands",
       damage: fixedDamage === undefined ? { strength: times(read, amountOf(always)) } : "fixed",
       extra,
       finisher,
@@ -144,7 +169,8 @@ export class Hits {
     if (hit.factor !== undefined) parts.push(part("the hit's factor", hit.factor));
     if (finisher) parts.push(part("the finisher's", 1 + finisherModifier(team.data, team.ctx.enemy.id).value));
     let extra: object | null = null;
-    for (const { value, if: condition } of hit.extraScale ?? []) {
+    for (const { value, if: condition, ...rest } of hit.extraScale ?? []) {
+      team.gaps.rest(rest, "extraScale", reader.where);
       // It is judged before anything of the hit happened (landing.rs), its infliction stacks used up included.
       const compiled = expressions.condition(condition, { ...reader, event: [] });
       if (compiled === "never") continue;
@@ -160,8 +186,9 @@ export class Hits {
     return { always: { product: parts }, read, extra };
   }
 
-  /** A trigger asks whether this hit crit, so its crit is rolled instead of expected. */
+  /** A trigger asks whether this hit crit, so its crit is rolled instead of expected; in a fight of the mean none is. */
   private critIsAsked(event: (crit: boolean) => BattleEvent): boolean {
+    if (this.team.ctx.scenario.options.crit === "expected") return false;
     return this.team.triggers.some(({ operator, part }) => {
       if (part.on.event !== "hit" || part.on.crit === undefined) return false;
       const { crit: _, ...on } = part.on;

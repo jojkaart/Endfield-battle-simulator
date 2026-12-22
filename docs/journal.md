@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 425 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 426 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -60,6 +60,66 @@ end splits neither group: 35 of the 78 passed, 35 of the 51 pressed.
 new Sign in 12 of 16 cases, now an oddity for the owner's ideas
 (docs/tried/2026-12-22-typhoeus-kept-under-shut.diff keeps her apart until
 then).
+
+## 2026-12-22: Round 92: the lean core made ready for three agents at once
+
+Goal: the preparation of [stage 2's map](design/lean-core.md#stage-2s-map), so that three agents can add the features
+the kits still lack side by side, without waiting for each other or meeting in the same function.
+
+**Seams.** What a trigger does and what a kit's action compiles to are a list, a line a kind, each a call into its
+subsystem's file. The four steps of applying statuses left landing.rs for a file of their own (status_damage.rs) and ask
+for no hit, so a trigger can call them. Lists everyone adds to have an entry a line, sorted. Not done as the map had it:
+an empty function of statuses.rs in `zones()`; it would be code nothing uses until set A writes its first status there.
+
+**Tests.** The player's rules one by one, the rule list's entries among the mutations, 60 rule lists made at random and
+followed by both engines, SP by source and energy by operator compared. The random lists look for the first landing that
+differs only once a list disagrees. The mutation test takes under half the time it did.
+
+**Two refusals became rules**, since the rule was no longer than its refusal:
+
+- A finisher waits until no enhanced basic attack has the attack button (Laevatain, Yvonne, Zhuang Fangyi, Typhoeus). The
+  compiler writes it into the finisher's condition; the core needed nothing.
+- A jump among the frames another one skips is never reached (eight kits). Only what the next press waits for had it wrong.
+
+**Features all three sets need.** Crit mode `expected`, where every landing is the mean and no crit is ever rolled, and
+triggers on events by the kind of skill behind them. And the cues round 88's list reads: an infliction, how full the
+Stagger bar and an ultimate's gauge are. 70 of 145 kits play now (75 as the census counted before the review, each kit
+alone; 64 before this round, counted the same way).
+
+**Ceilings**, for the whole stage (the lead agreed): 4300 lines, 110 kinds, 130 state fields, from what each set's
+features should take; and down to 300 lines a file, since the largest has about 210.
+
+**Two doubts found** while comparing, both rules the engine has too, left on the
+[list](design/lean-core.md#settled-rules) with what a log would have to show: the player's cue reads the Stagger bar as
+full between a Stagger's end and the next blow, and a teammate asked before a jump counts the frames it will skip.
+
+**The review's findings** (a fresh agent's, at 1fa14b9c: 876 random fights agree but for the first) and what came of them:
+
+- The player's cue read a Stagger bar at exactly 20% as 0.1999…, so "at least 20%" failed. Fixed: percent, worked out as
+  the engine does; the random lists now draw every 5% step.
+- A feature needs a kit that plays, and most kits need features of two or three sets, so no set could have committed
+  alone. In stage 2 the rules' made-up kits count as users; the map says which kits wait for which two sets.
+- Three rules no test held (a jump inside another's frames, a reaction made in a stop, when a reaction's DMG bonus is
+  read) have one each, seen failing with its rule broken.
+- Enemies were missing from the map: the example team is refused against 145 of 451. Ranks and control immunity are set
+  A's, what a stage gives its enemies a round of its own after the sets; an enemy without a Stagger bar or without
+  attributes at the fight's level is refused by name.
+- Weapons nobody in the team can wear were never compared; the first operator wears them now. Trying them showed that the
+  census was wrong: alone, a weapon that waits for a teammate's heal seems to play. It puts each kit into the team now,
+  and 70 kits play, not 75.
+
+**Many copies at once** (the owner's requirement): four processes started at a core nobody had built yet all came to the
+same whole file, and four at a built one play the same fight at once; a principle and a test say so.
+
+**Round 91's hit-stops ported.** An operator's own hit-stop is the scale of each of its frames, a curve like a
+slow-down's: what the running skill still has to do comes later by what the stop has held by then, the buffs that end with
+the cast move with it, and only an ultimate starts inside it. Every comparison test plays the real kits again. 59 lines of
+the core, 3 kinds and one state field; the estimate had been 40, 0 and 1. The part it missed is that a hit's launch can be
+unknown (the end of the cast doesn't stop it, and nothing says from when it is on its way): the engine moves those with
+the stop, so the core has to tell them from launched ones.
+
+**`combo-window-cooldown`** will move to `shut` (round 94). Tried in the core: a few lines, equal to the engine; they are in
+the document's "Changes on their way", for the round that moves the default.
 
 ## 2026-12-22: Round 88: Gilberta or Mimino beside Si, Rossi and Akekuri, and round 85's lists promoted
 
@@ -648,41 +708,3 @@ first: the design gives the gain, Rust adds little.
 speed (V8 shares their feedback): one core that loads any team's tables, or
 a module instance each. The bench waited over an hour behind other rounds'
 tickets; the matching and profiling ran outside the lock.
-
-## 2026-12-21: Round 84 C: the example checks' false cuts, team cases for efsim rules, the guided search's and rule-runs' proofs
-
-**Goal.** Friction round 84, agent C: nine points of the round-80-slot-swap, round-81-c-search-speed,
-round-78-b-rule-run-speed and round-81-a-buffs-per-hit reports, in the rule tools.
-
-**Done.**
-- Checks (slot-swap 3). On the owner-gear Si team 11 of 32 runs (seeds 1001–1032) "cut" Rossi's ult_crit_damage, 13
-  presses 155–260 frames after her ultimate: all 13 were the check's error, none a real cut. Its run without the press
-  stopped at the first later press that needed it (the combo its hit lit, her combo's second stage) and called that a
-  hit lost; such a press is left out alone now. A buff the pressed skill spends by design (`spentByPress`: Da Pan's,
-  Avywenna's, and by the same shapes Zhuang Fangyi's, Mi Fu's, Camille's) is no cut. Akekuri's unguarded combo is
-  still caught (3 of 8 runs). The owner's grey combo icon during Rossi's ultimate is the channel, which the engine
-  refuses too: none of 290 combos within her ultimate's 311 frames starts before 155.
-- The guided search guards an input list's own cuts before round 1 (slot-swap 4, guided.ts `repairInput`), whatever
-  they cost, and names what the final list still fails.
-- `efsim rules <scenario>:<rules> <scenario>:<rules>…` pairs lists on different teams, and `rules` takes `--player`
-  (slot-swap 1); scripts/probes/teams/slot-swap.ts is gone (the same numbers to the last digit).
-- guided-ab (search-speed 1, 2): a weakened list per example team (`--weak`), whose known edit each side should keep;
-  each side's CPU and runs.
-- The guide record counts a buff's application by its value (rule-run-speed 3): the same digest under both steppings,
-  and the same directed edits on the five example teams.
-- rule-runs: the CPU of play, checks and guide apart (rule-run-speed 4), the play's µs per landing (buffs-per-hit 3, new
-  `PolicyRun.landings`: 379 µs over the five lists, both starts, 2 seeds, under load), and the part a difference is in;
-  measure `--with-rule-runs` runs it with `--check --guide` (rule-run-speed 1).
-
-**Decisions.** The guards of a failing input list are kept at a loss: a list that fails the checks is refused in the
-end anyway, so the search should start from one that passes. The `--out` gate stays at three example runs a side beside
-the verify runs: the noise that flipped it was the false cut. `--with-rule-runs` takes both flags always, not by the
-files a change touches: a rule about files would be the thing to forget.
-
-**Found, for a later round.** 47 of those 290 combos start on frame 155 itself, the frame her channel ends: the combo
-was lit during the ultimate, its reaction delay ran out behind the greyed icon, and the simulated player presses at once
-when the icon comes back. A player holding the key does too; one who watches for it needs their delay again.
-
-**Dead ends.** A weakening written by operator name changes nothing in a resolved list (ids): six trial weak lists
-came back unchanged after an hour in the queue. CPU ratios of `rule-runs --base` moved ±20% between runs under this
-round's load, the second side as often slower as faster: the digests are exact, the CPU needs a quiet machine.

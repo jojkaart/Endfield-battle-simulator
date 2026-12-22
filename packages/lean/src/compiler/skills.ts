@@ -139,9 +139,13 @@ export class Skills {
     const jumps = timing.jumps.flatMap(({ at, to, conditional }) => {
       const ofKit = part.jumps?.find((x) => x.at === at && (x.to === undefined || x.to === to) && !x.off);
       if (conditional && !ofKit) return [];
+      const { at: _at, to: _to, if: _if, off: _off, ...rest } = ofKit ?? {};
+      this.team.gaps.rest(rest, "jump", this.reader(owned).where);
       return [{ at, to, condition: conditional ? this.expressions.condition(ofKit?.if, this.reader(owned)) : null }];
     });
     this.team.gaps.lackIf(jumps.length > MOST_JUMPS, this.reader(owned).where, `more than ${MOST_JUMPS} jumps`);
+    const always = jumps.filter(({ condition }) => condition === null).map(({ at }) => at);
+    this.team.gaps.lackIf(new Set(always).size < always.length, this.reader(owned).where, "two jumps on one frame without a condition");
     return jumps;
   }
 

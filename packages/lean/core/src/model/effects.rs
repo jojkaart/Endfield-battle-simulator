@@ -2,7 +2,7 @@
 
 use super::SpGain;
 use super::expressions::{Condition, Value};
-use crate::ids::{BuffId, ClassId, GroupId, HitId, OperatorId, SkillId, WindowId};
+use crate::ids::{BuffId, ClassId, CurveId, GroupId, HitId, OperatorId, SkillId, WindowId};
 use crate::kinds::{BySkillKind, SkillKind};
 use crate::time::Frame;
 use serde::Deserialize;
@@ -59,6 +59,8 @@ pub struct Ticks {
 pub struct Trigger {
     pub owner: OperatorId,
     pub phase: Phase,
+    /// Only what skills of these kinds did.
+    pub only_from: Option<Vec<SkillKind>>,
     pub condition: Option<Condition>,
     pub delay: Option<Delay>,
     pub actions: Vec<Action>,
@@ -100,30 +102,30 @@ pub struct Action {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Deed {
-    GiveBuff(BuffId),
+    ChangeCooldowns(CooldownChange),
     /// All its layers.
     EndBuff(BuffId),
     ExtendBuff {
         buff: BuffId,
         frames: Value,
     },
-    OpenCombo(ComboOpening),
-    ChangeCooldowns(CooldownChange),
+    GiveBuff(BuffId),
+    /// By the kind of the owner's skill that set it off (none: something else did), which the triggers on SP tell
+    /// apart.
+    GiveSp(BySkillKind<SpGain>),
+    /// Slows its operator's own clock.
+    HitStop(CurveId),
     /// Hits of its own; `now`: those of frame 0 land inside the event.
     Hits {
         hits: Vec<TriggeredHit>,
         now: bool,
     },
-    /// By the kind of the owner's skill that set it off (none: something else did), which the triggers on SP tell
-    /// apart.
-    GiveSp(BySkillKind<SpGain>),
     /// Decides a jump again that the running cast hasn't reached.
     JudgeJump {
         skill: SkillId,
         jump: usize,
     },
-    /// Holds its operator's own clock for so many frames.
-    HitStop(Frame),
+    OpenCombo(ComboOpening),
 }
 
 #[derive(Deserialize)]

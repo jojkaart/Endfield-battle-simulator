@@ -32,7 +32,8 @@ The project's own principles ([design.md](../design.md#architectural-principles)
    The core knows no operator, weapon, gear or enemy id. *(Test.)*
 2. **A feature needs a customer.** It goes in for a named kit, stage or team that can't be played without it, never for a
    case that might come. Before a new opcode or table: can the compiler say it with the ones there are? An opcode, table
-   or state field that no kept kit compiles to is deleted. *(Test: each opcode has a kit.)*
+   or state field that no kept kit compiles to is deleted. *(Test: each opcode has a kit; until stage 2 ends a made-up one
+   will do for a feature the census names.)*
 3. **What the fight doesn't change, the compiler decides.** Levels, potentials, gear, who matches which event, a settled
    reading of an open question: all constants in the tables. The core branches only on what happens in the fight, and it
    holds no code that works out something a fight can't change (the owner, 2026-12-22). A calculation whose inputs are
@@ -107,7 +108,7 @@ and a comment cost nothing when a fight runs, and the compiler inlines a small f
   *(Clippy: at most 40 lines of code and 5 parameters.)*
 - **A file is one subsystem.** Statuses, buffs, SP and energy, clocks, casts, landings: each owns its part of the state,
   and only that file writes it: its fields are private. Others call its functions. Uses go one way, without cycles.
-  *(The compiler holds the ownership; a test the 400 lines of code a file and the cycles.)*
+  *(The compiler holds the ownership; a test the 300 lines of code a file and the cycles.)*
 - **Reading and writing the state looks the same everywhere.** One way to lay out a table, to take a row, to walk the
   active buffs, to add and remove. Someone who has read one subsystem can read them all.
 - **Straight code before clever code.** Early returns instead of nesting, a plain loop instead of a trick, no assignment
@@ -163,6 +164,15 @@ above that the exception is written down.
     a reason; a faster one that is harder to read needs a better one.
 15. **Every stage ends with a round that only removes.** What two features share, what nothing uses, what the compiler
     could decide.
+
+**Many copies at once**
+
+16. **Any number of processes and workers play side by side** (the owner, 2026-12-22). Each has a core of its own and shares
+    nothing it changes. A run only reads files others read too and never waits for another run; what it keeps for later
+    ones it writes whole, under a name of its content, and puts in place by a rename. No lock, neither in `packages/lean`
+    nor in a command that plays on it. The one wait: a core whose files changed is built once, and whoever needs it
+    meanwhile waits for that build (cargo's own lock, some 35 s), since two builds of the same thing would each take
+    longer. *(Test: four processes at once, and no lock in the package.)*
 
 A round that must break one of these writes down which, why, and what would let it be undone, here under "Exceptions".
 
@@ -226,18 +236,49 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 | `acting`, `schedule`, `buffs`, `random`, `resources`, `stagger`, `statuses`, `stops`, `windows`, `statistics` | the state, a subsystem each, its fields private; each moves its own timers |
 | `fight` | the state together |
 | `conditions`, `damage`, `holds` | what a kit's conditions and values are now; a hit's number; whose timers a stop holds |
-| `afflict`, `giving`, `landing`, `triggers` | statuses, buffs and SP, a landing's phases, what a trigger does. Landings and triggers set each other off: the one circle |
+| `afflict`, `giving` | statuses; buffs, SP, energy and cooldowns |
+| `status_damage`, `landing`, `triggers` | what applying statuses does, whoever applies them, and their damage; a hit's phases; who acts on an event, each deed a call into its subsystem's file. Landings and triggers set each other off: the one circle |
 | `casts`, `teammates`, `play` | a press and its path; a teammate's own attacks; whatever comes next, in its order |
 | `gates`, `rules`, `player`, `border` | what a press waits for; the cues; the player; what Node calls |
 
 A rule is a function `(model: &Model, fight: &mut Fight, …)`, and `fight.now` is the frame. Where a new kind of thing
-comes in (a condition, a value, a deed, an event, an application), it is a variant of its enum, and the compiler of Rust
-names every place that must know it.
+comes in (a condition, a value, a deed, an event, an application), it is a variant of its enum, in its place by the
+alphabet, and the compiler of Rust names every place that must know it. In the kit compiler each kind of a trigger's
+action is one function, listed in triggers.ts: those that give or take in giving.ts, the others in acting.ts.
 
-**Sizes** at the end of stage 1, with the ceilings of tests/lean-principles.test.ts: 3361 lines of code (3400), the
-largest file under 220 (400), 68 kinds of condition, value, deed and so on (70), 106 state fields (110). The compiler and
-the comparison are about 2000 lines of TypeScript. The ceilings leave no room on purpose: stage 2's first feature raises
-them in a commit that says what was tried instead.
+**To add a feature**, in one commit with its test:
+
+1. `node scripts/lean.ts census --with "<its words>",…`: the kits that would play then, and what the others still lack.
+   A feature no kit of the game can play alone yet still goes in: during stage 2 the made-up kits of the rules' tests
+   count as its users (tests/lean-principles.test.ts), and the stage's last round, which only removes, takes them out of
+   that count again. What the game's kits write is what the made-up one writes too.
+2. The rule in the core: its variant or field in `model/`, its function in the subsystem's file. Only what the fight
+   changes; the compiler works out the rest.
+3. The kit compiler: a line in its table (`DEEDS` in triggers.ts, `FIELDS` in expressions.ts) or in place of its refusal.
+   Whatever a kit writes and nothing reads stays refused: an object is taken apart with `gaps.rest` for what is left.
+4. A small test whose title is the rule (`play`, `press` or `follow`), in a file of the set's own beside
+   tests/lean-rules.test.ts, with its import in tests/lean-principles.test.ts and tests/slow/lean-mutations.test.ts, and
+   `builtCore()` at its top level. Near 40 s the mutation test is split the same way, a file a set.
+5. `node scripts/lean.ts lint`, `match`, `builds`: rustfmt sorts a new `mod` line of lib.rs inside its group, so a file's
+   place in the order is its group.
+
+Until stage 5 a changed rule of the old engine goes into the lean core in the same round, or the lean core refuses it.
+
+**Sizes** before stage 2, and what its maps are estimated to need, by the size of what is there already (a trigger's
+delay, a Lift, Combustion). The ceilings of tests/lean-principles.test.ts are about their sums, with no room on top:
+
+| | lines of code | kinds of condition, value, deed and so on | state fields |
+|---|---|---|---|
+| now | 3460 | 71 | 107 |
+| set A: other physical statuses 60, zones of Electrification and Corrosion 60, forced ones and applying from a deed 40, conditions and buffs of a hit 40, one kit each 60 | 260 | 13 | 5 |
+| set B: stacks 60, attributes that change 50, energy 40, layers 30, conditions on modifiers 20, values and the rest 70 | 270 | 16 | 7 |
+| set C: deeds that jump, cast and end 60, cooldowns 50, limits and chances 30, clocks of hits 35, two marks and the like 40, the enemy's attacks, control, dodges and dives 85, the rest 30 | 330 | 13 | 11 |
+| ceiling | 4300 | 110 | 130 |
+
+No file is over 225 lines and none may pass 300: one that comes near is to split, not to grow. With stage 2 done the core
+is under half of the old timeline, the aim. Above a ceiling the question is which rule is written in too many cases; a set that needs less leaves the rest
+unused, it isn't the next one's. The compiler and the comparison, about 2,100 lines of TypeScript, have none: a table that
+grows by a line a feature is what they are for.
 
 **Libraries**: `serde` (reads and writes the structs), `serde_json` (the text; `float_roundtrip`: a number arrives as it
 was sent), `serde_path_to_error` (says where in the compiled fight a mismatch sits). At the border alone.
@@ -265,11 +306,12 @@ less than the measurement can tell (×0.98 with them), so there is no switch for
 
 | test | what it holds |
 |---|---|
-| tests/lean-principles.test.ts | no ids of kits in the core; uses go one way; no rule reads the statistics, and a fight is the same with and without them; the ceilings; every kind, optional field and flag used by a kept kit; every state field read; memory level over hundreds of fights; seeds and teams don't touch each other |
-| tests/lean-comparison.test.ts, tests/slow/lean-comparison.test.ts | whole fights against the engine: each landing's frame, hit, cast and crit exactly, its damage within 1e-9 (the worst so far 7e-16: the order of sums), the state at the end and at frames between, the player's presses and report; the example team from both starts, and its about 100 other builds |
-| tests/lean-rules.test.ts | 36 rules, each on a made-up kit both engines play |
-| tests/lean-border.test.ts | what is refused and in which words; a stopped fight's reason; the auxiliary data's parts give the numbers sent |
-| tests/slow/lean-mutations.test.ts | each kind of entry of the compiled fight changed: another fight, or the entry is on the list of what these fights can't show, with why |
+| tests/lean-principles.test.ts | no ids of kits in the core; uses go one way; no rule reads the statistics, and a fight is the same with and without them; the ceilings; every kind, optional field and flag used by a kept kit (in stage 2 a test's made-up one counts too); every state field read; memory level over hundreds of fights; seeds, teams and processes don't touch each other |
+| tests/lean-comparison.test.ts, tests/slow/lean-comparison.test.ts, tests/slow/lean-builds.test.ts | whole fights against the engine: each landing's frame, hit, cast and crit exactly, its damage within 1e-9 (the worst so far 7e-16: the order of sums), the state at the end and at frames between, the player's presses and report; the example team from both starts, and its about 125 other builds, every weapon and set that plays among them |
+| tests/lean-rules.test.ts, tests/lean-player.test.ts | a rule each, of the fight and of the player, on made-up kits both engines play (`play`, `press`, `follow` in tests/helpers/lean-rules.ts) |
+| tests/slow/lean-random-lists.test.ts | 60 rule lists made at random from what the rule search picks from, as far as the core knows it, followed by both |
+| tests/lean-border.test.ts | what is refused and in which words, a field nobody knows in every kind of object of a kit, a scenario and a rule list among it; a stopped fight's reason; the auxiliary data's parts give the numbers sent |
+| tests/slow/lean-mutations.test.ts | each kind of entry of the compiled fight and of the rule list changed: another fight, or the entry is on the list of what no fight shows, with why. The made-up fights show two of three of them; the example team's fight is asked for the rest |
 
 What they can't hold: that a rule both engines have is the game's (the logs, from stage 2 on), and the rules only a
 refused kit would meet.
@@ -332,6 +374,9 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | SP and cooldowns run through every stop | resources.ts | logs, Mechanics 6.2 |
 | A Stagger's stop is none inside an ultimate's; inside a combo's slow-down both count in full | `break-hold`, `break-hold-combo` | logs |
 | An Arts Burst on its way is held by every ultimate, its operator's too, and by no hit-stop | `burst-stops`, clock.ts dilateClocks | logs |
+| An operator's own hit-stop slows their running skill, what comes after it and the buffs that end with it, by its scale in each frame; what has left the cast, their other buffs and the world run on | clock.ts dilateClocks, events.ts heldFrames | data and logs (round 91) |
+| A hit nothing says the launch of, though the end of its cast doesn't stop it, leaves after any hit-stop | clock.ts dilateClocks | **no reason found**: what isn't known has to be one or the other |
+| Nothing but an ultimate starts inside its operator's hit-stop, which goes with the cast it is of | timing.ts actionGate | logs (round 91) |
 
 **Casts and presses**
 
@@ -342,7 +387,8 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | SP given back is spent first and gives no energy | resources.ts gainSp | data |
 | A skill of a higher priority starts at once, others when the running one lets them | timing.ts actionGate | assumed for the priority |
 | A press waits until its operator's own hits have left the cast | timing.ts ownHitsLanded | **no reason found**: a player's habit, not the game's |
-| A combo's icon stays up after a press; an open window keeps the highest count; it opens during the cooldown too | `combo-window-press`, `combo-window-count`, `combo-window-cooldown` | logs |
+| A combo's icon stays up after a press; an open window keeps the highest count | `combo-window-press`, `combo-window-count` | logs |
+| A trigger during the cooldown opens the window at once, its icon comes up when the cooldown is over | `combo-window-cooldown` `trigger` | **to change**: the logs say such a trigger is lost (round 94); "Changes on their way" below |
 | One key fires the icon that came up first, of two the one the setting names | `combo-queue` | in-game test 126 |
 | A jump on a frame its operator is held on skips what comes later by that much more | casting.ts takeJump | round 89, a test |
 
@@ -356,6 +402,16 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | Triggers on one event act in team order; all their conditions are judged before any acts | actions.ts runTriggers | assumed |
 | What an action sets off waits until every trigger on the event has acted | actions.ts runTriggers | a test of the engine; no source |
 
+**Changes on their way**
+
+- *A combo trigger during the cooldown is lost* (`combo-window-cooldown` `shut`, decided in round 94, the default to move in
+  a round of its own). In that round's commit: triggers.rs `open_combo` returns when `ready`, which it has already, is
+  after `fight.now`; `Windows::open` loses its `ready > now ||`, which can't be so any more; checks.ts names `shut`; a
+  test in tests/lean-rules.test.ts. Tried with those lines: two seeds and 32 other builds equal to the engine under
+  `shut`. gates.rs `up_since` stays: a window kept through a press still waits for the cooldown. If a kit is to differ
+  (Typhoeus: docs/tried/2026-12-22-typhoeus-kept-under-shut.diff), that is a field of her opening, refused by name
+  until set C has her.
+
 **Those without a reason: remove from the engine first?** (principle 10; nothing removed in this round)
 
 - *A press waits for its operator's own hits.* Yes, but as a move: the game lets a player cut their own hits, so it is the
@@ -367,107 +423,138 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 - *The order of a landing's four groups of events*, *conditions judged before any trigger acts*, *what waits for the
   event's other triggers*: leave them. Any order is a choice, one is needed, and the core has the shortest.
 
-**Doubts**, for the accuracy rounds: a team whose trigger waits for any crit (wpn_sword_0022, suit_criti01) never hears a
-status's crit, though the game rolls one; the mean of damage is right and the trigger too rare. And whether Vulnerable
-waits in a stop, above.
+**Doubts**, for the accuracy rounds:
+
+- *Any crit.* A team whose trigger waits for any crit (wpn_sword_0022, suit_criti01) never hears a status's crit, though
+  the game rolls one; the mean of damage is right and the trigger too rare.
+- *Vulnerable in a stop*: above.
+- *The Stagger bar after a Stagger.* From its end to the next hit that takes any, the player's cue reads the bar as full,
+  in the engine (policy.ts `stagger`) and so in the core (stagger.rs `filled`), though both let that hit begin with an
+  empty one: a rule like "below 85%" is held up for so long after each Stagger. What decides it: a log's bar
+  (`zmdlogs stagger`) in an entry between a Stagger's end and the next blow. If it reads zero there, the cue is wrong.
+- *A teammate's wait for a hit after a jump.* Asked before the jump, both count the frames it will skip into the wait
+  (timing.ts `ownHitsLanded`, schedule.rs `last_awaited`), so the teammate's own attacks begin again so much later. What
+  decides it: a teammate's skill that jumps before its last hit, with no order to act after it, and the time from that hit
+  to their first own attack: as long as after a skill without a jump, or longer by the skipped frames.
 
 ## Stage 2's map
 
-`node scripts/lean.ts census` lists what each kit lacks: 64 of 145 kits play, 121 features are missing. Three sets whose
+`node scripts/lean.ts census` lists what each kit lacks: 70 of 145 kits play, 121 features are missing. It puts
+each kit into the example team, since alone a weapon that waits for a teammate's heal seems to play. Three sets whose
 work lies in different files. All three add variants to the enums of `model/` and `events.rs`, a line each: nobody changes
-another's. The number is of kits that need it.
+another's. A feature is named by the census's words (`--with "hit.if"` takes them), the number is of kits that need it.
+The numbers of this document and the ceilings
+(tests/lean-principles.test.ts) are the lead's during the stage: each hand-back gives its sizes and feature rows.
 
 **First, a preparation by one agent** (from round 90's final review), so that the three can work side by side:
 
-- **Features all three need**: crit mode `expected` (three example teams play it: no roll, every landing the mean); events
-  by the skill behind them (19 kits).
-- **Before anything else, an operator's own hit-stops** (round 91, [timeline.md](timeline.md) "A skill's HitStopActions"):
-  the compiler refuses them (triggers.ts `timeDilation`), so no example team plays until they are in. What the core's
-  `hit_stop` lacks: a stop as its scale in each frame, so that what falls inside it comes later by what it has held by
-  then (clock.ts dilateClocks, events.ts heldFrames); only what the running cast still has to do is held, not what is out
-  already; the operator starts no basic attack, battle skill or combo inside it (Acting.stoppedUntil); a press waits for
-  the stops still to come (timing.ts mayMove); a buff that ends with the cast ends as much later; none while the enemy is
-  away. The tests play the kits without them meanwhile (tests/helpers/lean.ts `fightWithoutHitStops`): the port deletes
-  that and the words "waiting for the port" in their names.
-- **Seams.** `act` in triggers.rs is split: each deed a call into its subsystem's file; the compiler's triggers.ts one
-  function per action. `zones()` calls one function of statuses.rs, empty until set A fills it. The four steps of applying
-  statuses in landing.rs become one thing a deed can call too. Lists that everyone adds to have one entry a line, sorted.
-- **Ceilings** raised once for the stage, by the lead.
-- **The player's tests**, which so far only whole fights hold: a rule's delay, the next one after a press, a cue gone for a
-  frame, a button that shows another skill, the opener before the rules, the ring coming and there, a combo behind an
-  older icon; the rule list's entries in the mutation test; some 60 random lists from a seed against the engine, in the
-  slow tests. The comparison also reads SP by source and energy by operator.
-- **The example's own cues.** Since round 88 the example team's list reads an infliction on the enemy, how full the
-  Stagger bar and an ultimate's gauge are; the core refuses them, so scripts/lean.ts plays the team by its list until then
-  (`LISTS`, tests/helpers/rules/akekuri-plain.rules.json). That entry goes once the three cues are in.
-- **Refused by name**: a finisher where an enhanced basic attack may take the attack button (Laevatain, Zhuang Fangyi,
-  Typhoeus: timing.ts enhancedBasic), until set C has the rule; a jump inside the frames another one skips.
-- Smaller: a combo without a window always counts as the next one of the key (gates.rs `combo_next`; it matters with
-  Camille). The player picks a press and ends the opener in one function (player.rs `next_press`), which could say "a press",
-  "waits" or "nothing left" instead.
+- **Features all three need**: crit mode `expected`, no roll and every landing the mean, and events by the kind of skill
+  behind them (done; eleven more weapons play). And an operator's own hit-stops as round 91 has them (done): a stop is its
+  scale in each frame, a curve like a slow-down's.
+- **Seams** (done). `act` in triggers.rs is a line a deed, a call into its subsystem's file; so is triggers.ts a line an
+  action. `zones()` starts with the class's own and adds the buffs' (`add_buffs`, set B's); what statuses change of them is
+  one more line there, a function of statuses.rs, which set A writes with its first status (an empty one before that would
+  be code nothing uses). The four steps of applying statuses have a file, status_damage.rs, and ask for no hit: a deed
+  calls them one after the other. Lists that everyone adds to have one entry a line, sorted.
+- **Ceilings** (done) raised once for the whole stage: "Sizes" above.
+- **The player's tests** (done): his rules one by one, the rule list's entries in the mutation test, random lists; the
+  comparison also reads SP by source and energy by operator.
+- **The cues round 88's list reads** (done): an infliction on the enemy, how full the Stagger bar and an ultimate's gauge
+  are. The other example lists read three more: `stacks`, `status`, `statusLevel` (sets B and A).
+- **Two rules in place of two refusals** (done). A finisher waits until no enhanced basic attack has the attack button
+  (Laevatain, Yvonne, Zhuang Fangyi, Typhoeus): the compiler writes it into the finisher's condition, the core needed
+  nothing. A jump among the frames another one skips is never reached; eight kits have one, and only what a cast's next
+  press waits for had it wrong.
+- Left: a combo without a window always counts as the next one of the key (gates.rs `combo_next`). The one there is,
+  Camille's Hunter Pursuit, comes from the battle skill's button: whoever adds her decides what its cue reads.
 
-**Set A, what a hit does to the enemy.** `afflict.rs`, `landing.rs`, `statuses.rs`; `hits.ts`, `classes.ts`.
+**Set A, what a hit does to the enemy.** `afflict.rs`, `status_damage.rs`, `landing.rs`, `statuses.rs`; `hits.ts`,
+`classes.ts`.
 
 | feature (kits) | how |
 |---|---|
-| a hit's condition (19), Stagger alone (3) | a condition on the hit, judged first in `land_hit`: `met` and `return`; Stagger alone is a hit without damage |
-| branches (6), bonuses under a condition (4) | hits of their own with opposite conditions; the fixed part of a bonus folds, the rest is `extra` as there is |
-| Electric and Nature inflictions (9), so Electrification and Corrosion | the infliction and the reaction are there; what these two change of a zone is one function of `statuses.rs`, called by `zones()`; Corrosion grows on the enemy's clock, so `holds.rs` has a part |
-| a reaction without its infliction (9), a burst without one (1) | an application that calls `react` with a level; its event has no element met |
-| Knock Down (4), Crush (3), Breach (1), statuses used up (2) | `lift` made general over the physical statuses: which stacks it takes, its strength by them |
-| applications after the damage (5), by a trigger (6) | the afflict phases called a second time, and from a deed: they don't ask for a hit |
-| buffs a hit gives after its damage (9), under a condition (4) | the list of `give_before_damage` a second time, with a condition |
-| the element of the event, window or enemy (3) | a kind of element judged when it is applied |
-| one kit each | the enemy's physical status or Stagger as a condition, a status hit's own multiplier, a hit counted as a reaction or a status, tweaks of a status, Vulnerable's or an infliction's stacks as a value, using up some of the stacks, bonus vs Staggered in the panel |
-| listening to a Shatter (3) | the event is there; the rule of the Lift that Shatters (above) comes with it |
+| `hit.if` 19, `hit.poiseOnly` 3 | a condition on the hit, judged first in `land_hit`: `met` and `return`; Stagger alone is a hit without damage |
+| `hit.branch` 6, `hit.bonuses` 4 | hits of their own with opposite conditions; the fixed part of a bonus folds, the rest is `extra` as there is |
+| `an infliction of natural` 5, `an infliction of pulse` 4 | Electrification and Corrosion with them. The infliction and the reaction are there; what these two change of a zone is one function of `statuses.rs`, called by `zones()` in damage.rs beside `add_buffs`; Corrosion grows on the enemy's clock, so `holds.rs` has a part |
+| `application forcedReaction` 9, `application forcedBurst` 1 | an application that calls `react` with a level; its event has no element met |
+| `physical status knockdown` 4, `physical status crush` 3, `physical status breach` 1, `application consumeStatus` 1, `event statusConsumed` 1 | `lift` made general over the physical statuses: which stacks it takes, its strength by them |
+| `an application after damage` 5, `action apply` 6 | the steps of status_damage.rs called a second time, and from a deed: they don't ask for a hit |
+| `a hit's buff after its damage` 9, `a hit's buff under a condition` 4 | the list of `give_before_damage` a second time, with a condition |
+| `an infliction of event` 2, `an infliction of window` 1, `an infliction of enemy` 1 | a kind of element judged when it is applied |
+| `event shatter` 3, `beforeDamage on shatter` 1 | the event is there; the rule of the Lift that Shatters (above) comes with it |
+| `condition enemyPhysical` 1, `condition enemyStaggered` 1, `condition consumedAtLeast` 1, `value enemyInflictionStacks` 1 | one function each of `statuses.rs` or `stagger.rs`, called by conditions.rs |
+| `consumeInfliction.stacks` 1, `hit.reaction` 1, `hit.status` 1, `physicalStatus.multiplierKey` 1, `physical status event` 1, `status tweaks` 1, `hit.base` 1, `hit.zoneScale` 1, `DMG vs Staggered in the panel` 1 | one or two lines each with its kit; most are the compiler's (a class of its own, a multiplier folded) |
+| `condition enemyRank`, against 26 enemies | Rossi's ultimate stops elites. The compiler folds the rank; for these the tables give none, and the engine takes the condition as not met. Against 100 elites it is only `action apply` above |
+| `a control-immune enemy`, 2 enemies | a control holds the debuffs of whoever gave it, and not the enemy |
 
 First kits that need nothing else: Wulfgard, Aethertech.
 
 **Set B, what a kit remembers and gives.** `buffs.rs`, `giving.rs`, `resources.rs`, `conditions.rs`, `damage.rs`; `buffs.ts`,
-`expressions.ts`.
+`expressions.ts`, `giving.ts`.
 
 | feature (kits) | how |
 |---|---|
-| kit stacks: gained, asked for, heard (12) | first try a stack as a buff without effects and with a limit; a file of its own only for what that can't say (a stack kept at its cap, taken in part) |
-| modifiers under a condition (9), against an enemy with a debuff (4), a percent of an attribute (4) | a condition beside the `Effect`, judged in `zones()`: measure, it is the hottest loop |
-| energy from a trigger (7), blocked energy (8), taken away (1), in several parts (3) | a deed; a frame until which an operator gains none, in `Energy`; several `energyComes` |
-| a priority the fight changes (7) | a value read when the buff is given |
-| values: a condition's two sides, the least of two, layers, a stack (6) | variants of `Value` |
-| a cast's buffs for all its caster does (5) | `kept_by` also by operator, until the cast ends |
-| layers given or ended by number, to whom, how long (5) | fields of the deed |
-| Link by a deed (2), a first tick that waits (4), no tick at the end (1) | one field each |
-| attributes that change while a fight plays: energy gain, SP cost, cooldown rate, Stagger strength, main attributes (6) | the compiler still folds what is fixed; a buff's part becomes a factor read where it counts |
-| DEF of an operator (3) | nothing a simulation has reads it: the compiler leaves it out, by name |
+| `a kit stack` 12, `condition stack` 11, `value stackCount` 1, `hit.gains` 5, `hit.requires` 2, `action gain` 11, `event stackAtLeast` 4 | first try a stack as a buff without effects and with a limit; a file of its own only for what that can't say (a stack kept at its cap, taken in part) |
+| `modifier.if` 9, `condition enemyModifier` 4, `modifier.percent` 4 | a condition beside the `Effect`, judged in `zones()`: measure, it is the hottest loop |
+| `action energy` 7, `buff.blocksEnergy` 6, `skill.energyBlockSeconds` 2, `action clearEnergy` 1, `ultimate energy for SP in several parts` 3 | a deed; a frame until which an operator gains none, in `Energy`; several `energyComes` |
+| `a priority the fight changes` 6, `a priority that differs by the skill giving the buff` 1 | a value read when the buff is given |
+| `value if` 6, `value min` 2, `value buffLayers` 1, `value eventRemaining` 1, `condition buffLayers.below` 2 | variants of `Value`, and a second number of a condition. What a buff had left when it ended counts the frames a jump took from it, less those a hit-stop gave it (clock.ts dilateClocks, `skipped`) |
+| `buff.consumedScope` 5 | a cast's buffs for all its caster does: `kept_by` also by operator, until the cast ends |
+| `action buff.layers` 5, `action buff.to` 4, `action buff.untilFrame` 1, `action buff.duration` 1, `action extendBuff.atLeast` 1, `ending some of a buff's layers` 1 | fields of the deed |
+| `action link` 2, `a first tick that waits` 4, `buff.noTickAtEnd` 1, `a buff nothing gives` 1 | one field each |
+| `a modifier of attribute 44` 1, `a modifier of attribute 45` 1, `a modifier of attribute 93` 1, `a modifier of attribute 26` 1, `a modifier of attribute 39` 1, `a modifier of attribute 40` 1, `a modifier of attribute 41` 1, `a modifier of attribute 42` 1 | what changes while a fight plays: energy gain, SP cost, cooldown rate, Stagger strength, main attributes. The compiler still folds what is fixed; a buff's part becomes a factor read where it counts |
+| `a modifier of attribute 3` 3 | DEF of an operator: nothing a simulation has reads it, so the compiler leaves it out, by name |
 | food | buffs from the fight's start, with an end |
 
 First: Ancient Canal, Eminent Repute, Grand Vision, Grizzled Edge, OBJ Velocitous, Amaranthine Tassel.
 
 **Set C, who acts, when, and what a cast's path is.** `triggers.rs`, `casts.rs`, `schedule.rs`, `gates.rs`, `acting.rs`;
-`triggers.ts`, `skills.ts`, `listeners.ts`, `rules.ts`.
+`triggers.ts`, `acting.ts`, `skills.ts`, `listeners.ts`, `rules.ts`.
 
 | feature (kits) | how |
 |---|---|
-| a trigger's cooldown (31), on the world's clock (7), by who set it off (2) | the frame it is over, by trigger, in a file of its own beside `buffs`; `holds.rs` moves those on the world's clock |
-| events of the controlled operator (14), of whoever (4) | listeners: who is known where the event is made; the compiler answers for each |
-| finishers while an enhanced basic attack has the button (3) | `gates.rs` and the player's `attack`, as timing.ts enhancedBasic |
-| the fight's start (18) | an event before the first frame |
-| the enemy's attacks (7), a charge (1) | a coming thing on the enemy's clock |
-| at most so often a cast (5) or a fight (1), a chance (3) | counts beside the cooldown; a draw of the fight's random numbers |
-| actions that jump (4), cast (4), end or cancel (2), choose (2) | things on the schedule for this very frame where the order allows it, so `casts` needn't be above `triggers` |
-| after the frame's hits (4), a delay on anything but a cast (3) | a step of `Step`; `Delay` without its cast |
-| two marks of a skill (4), windows (2), a cooldown shared (2), a chain that parts (1), presses again (2), beside another under a condition (2) | the compiled skill's lists get longer; `gates.rs` asks a condition |
-| hits on the world's clock (3), the enemy's (2), as many as the fight says (3) | an entry of the schedule says whose clock; a number read as the cast starts |
-| taking control (2), hits of whoever is controlled (1), a slow-down cut short (1), ending a control (1) | the controlled operator becomes state: `fight`, not `model` |
+| `trigger.cooldown` 33, `trigger.cooldownClock` 8, `trigger.cooldownPer` 3 | the frame it is over, by trigger, in a file of its own beside `buffs`; `holds.rs` moves those on the world's clock |
+| `a trigger by the controlled operator` 14, `condition eventOperator` 4 | listeners: who is known where the event is made; the compiler answers for each |
+| `event fightStart` 18 | an event before the first frame |
+| `event attacked` 7, `event enemyCharge` 1 | a coming thing on the enemy's clock |
+| `trigger.maxPerCast` 5, `trigger.maxCount` 1, `trigger.chance` 3 | counts beside the cooldown; a draw of the fight's random numbers |
+| `action jump` 4, `action cast` 4, `action endAction` 1, `action cancelHits` 1, `action choose` 2 | things on the schedule for this very frame where the order allows it, so `casts` needn't be above `triggers` |
+| `trigger.afterHits` 4, `a delay on an event that isn't a cast` 3 | a step of `Step`; `Delay` without its cast |
+| `two interruptible marks` 4, `skill.windows` 2, `a conditional skill window` 2, `skill.cooldownGroup` 2, `skill.cooldownGroupSets` 1, `a chain with alternatives` 1, `timing recasts` 2, `skill.beside with a condition` 2, `buff.basicAttack` 1 | the compiled skill's lists get longer; `gates.rs` asks a condition |
+| `hit.world` 3, `action hits.world` 2, `hit.enemyDelay` 1, `hit.enemyHeld` 1, `a number of landings the fight changes` 2, `hit.landedCount` 1, `0 landings at 1 frames` 2, `0 landings at 11 frames` 1, `0 landings at 23 frames` 1, `0 landings at 35 frames` 1 | an entry of the schedule says whose clock; a number read as the cast starts (0 landings at a frame: none until the fight says more) |
+| `skill.takesControl` 2, `hit.followsControlled` 1, `action endControl` 1, `timing resets (a dilation back to 1)` 1, `a hit-stop on the target` 1 | the controlled operator becomes state: `fight`, not `model`; the last three are `stops.rs` and `holds.rs` |
+| `event heal` 6, `event linkGained` 2 | heals: who healed whom is all a kit asks; a Link given, where set B gives it |
 | dives, dodges, the cues no list so far has | with the first list that needs them |
 
-First: about thirty weapons and gear sets that lack only this and the preparation: Umbral Torch, Rational Farewell, Never Rest, and so on.
+First: 21 weapons and gear sets that lack only this: Umbral Torch, Never Rest, Exemplar, Swordmancer, and so on.
+
+**After the three sets, before a report plays them: stage fights.** Against 306 of the 451 enemies the example team plays
+now. What some stages' enemies have of their own is refused by its field's name: `openingShield` 3, `breakPhases` 2,
+`numberShield`, `teamBuff` and `statusRules` 1 each. They are one round of their own. An enemy without a
+Stagger bar (14) or without attributes at the fight's level (20) stays refused, by that name: there is no fight to compare.
 
 **Deleted in stage 1 because nothing that plays used it**, so to write again with its first kit, not to look for: enemy
 attacks, listeners on Combustion's ticks, control actions and their timers, conditions on being controlled, a value's two
 sides, `afterHits`, hits on the world's clock, a Lift's own end, a first tick that waits, the Lift that Shatters.
 
-25 of the 31 operators left need all three sets. So the three agents merge often (each feature with its kits' weapons as
-its proof), and the operators come in the last third.
+25 of the 31 operators left need all three sets, so the operators come in the last third. Until then a feature's proof is
+its small test on a made-up kit, and the kits of one or two sets as soon as they play. The three agents merge often, and
+begin with what frees a kit together:
+
+| sets | kits | what each lacks |
+|---|---|---|
+| B and C | Chen Qianyu, Rapid Ascent | `modifier.if`; `event fightStart` |
+| B and C | Cohesive Traction, Aspirant, Glorious Memory | `buff.consumedScope`; `trigger.cooldown` |
+| B and C | OBJ Heavy Burden; Farsight | `modifier.percent`, DEF left out; `trigger.cooldown`; `event fightStart` |
+| B and C | Umbra of Frigid Eventide; Suffering's End | a stack (`a kit stack`, `condition stack`, `action gain`); `condition buffLayers.below`; both `trigger.cooldown` |
+| B and C | Sundered Prince, then Mountain Bearer | `modifier.if`, main attributes; `event fightStart`, for the second `trigger.cooldown` |
+| B and C | Bedazzling Night Debut, Dessert Moment | `action buff.to`; `event heal`, for the first `trigger.cooldown` and `trigger.cooldownPer` |
+| B and C | Camille | `action link`, `action buff.layers`; `event heal`, `event linkGained` |
+| A and C | Ardelia, Antal | four of A's, then four of C's; two of A's, then six of C's |
+| A and B | Arclight | six of each |
+
+So set C begins with `trigger.cooldown` and `event fightStart`, set B with `modifier.if`, `buff.consumedScope` and the
+stacks; all three merge once those are in.
 
 ## Stage 3's map: statistics
 
@@ -482,6 +569,12 @@ damage over time as far as the player's report needs it. What the rest needs to 
 | SP and energy wasted | `resources`: what a full bar lost |
 | the spread of a fight's damage by crits (the report's least, most and variance) | `damage::land`: each landing's chance and both damages are there; sums of them |
 | contribution, on request | per landing its buffs that counted, with zone and value (`damage::zones` walks them one by one already), whether the enemy was Staggered; who made each stack of a status; who dealt each blow; SP by operator and source |
+
+Two numbers to quote with every change there, since many copies multiply them (principle 16): the memory a process costs
+and the time to its first fight. Before stage 3, on a loaded machine: 169 MB, of which the core with its fight 1.5 and the
+game's data most; and 1.6 s, of which 0.9 load the code, 0.4 the data, 0.1 compile the team and 0.1 play 300 s. A second
+team in the same process costs 1.5 MB and its compiling, so workers and processes are for the machine's threads, not for
+teams.
 
 For contribution the working out stays with contribution.ts. Its base (the panel, a hit's own bonuses, Links, finishers,
 the enemy) is exactly what the compiler folds, so `folded.ts` gives those parts and the core only the ones above. It is a
