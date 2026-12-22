@@ -23,8 +23,9 @@ In doubt, the code review. A round that skips a step the table asks for says so 
    it says in a few sentences how it would do the same job itself, as simply as it can, and compares. Signs to look for:
    a part that exists to serve another part of the plan; several steps where the data could go straight there; a general
    form with one user; a special case that a different layout would make ordinary; a thing that has to be kept in step with
-   another by hand; an explanation longer than the thing explained. A simpler way that does the job wins, unless the plan
-   says what it would lose. Then: what exists already, which principle the plan breaks, and which case would break the
+   another by hand; an explanation longer than the thing explained. Complexity has to have a useful purpose: some of it is
+   the game's own and stays, and the reviewer asks of the rest what it is for. A simpler way that does the job wins, unless
+   the plan says what it would lose. Then: what exists already, which principle the plan breaks, and which case would break the
    plan. The author answers each point in the plan.
 3. **Implement**, in commits a reader can follow, the fast tests green at each.
 4. **Test**: the named tests, the comparison or measure that the change needs; not yet the whole premerge.
@@ -33,6 +34,9 @@ In doubt, the code review. A round that skips a step the table asks for says so 
    (named); something that can be deleted; something it had to puzzle over.
 6. **Fix, then premerge.** Every finding is fixed or answered in a line. Tests cover the fixes; a second review only when
    they changed the design. The hand-back lists the findings and what became of them.
+
+The lead starts the reviewers: a sub-agent has no tool for it. It commits what is to be read, messages the lead ("main")
+with the file or the commits, goes on with what the review can't overturn, and gets the findings as a message.
 
 The principles a review reads against: [design.md](design.md#architectural-principles), and for the lean core
 [design/lean-core.md](design/lean-core.md#principles), "How the code is written" above all.

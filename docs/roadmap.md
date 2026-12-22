@@ -79,8 +79,8 @@ only where it hides such a mechanism.
   left); what is left is work not done: a fork of the current list's run
   at a candidate's first differing press, the driver's gates, the
   replay's passes, start-up.
-- **The lean core** (the owner, 2026-12-22: go): simulations move to round
-  87's design, the same hits at about a sixtieth of the cost, under
+- **The lean core** (the owner, 2026-12-22: go, in Rust): simulations move to
+  round 87's design, the same hits at about a sixtieth of the cost, under
   principles that keep it small; [design/lean-core.md](design/lean-core.md)
   has them and the five stages. Next: stage 1, the package.
 - **Friction rounds** ([friction/](friction/README.md)): the last one
