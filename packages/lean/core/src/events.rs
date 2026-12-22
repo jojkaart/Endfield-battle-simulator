@@ -1,7 +1,7 @@
 //! What happens in a fight that triggers can hear: one queue of events, and who hears each.
 
 use crate::ids::{BuffId, CastId, ControlId, HitId, OperatorId, SkillId, SpSourceId, TriggerId};
-use crate::kinds::{Element, Reaction, SkillKind};
+use crate::kinds::{Element, Physical, Reaction, SkillKind};
 use crate::model::Model;
 use crate::time::Frame;
 use serde::Serialize;
@@ -29,7 +29,7 @@ pub enum Happened {
     Hit { hit: HitId, crit: bool },
     Inflicted(Element),
     InflictionConsumed(Element),
-    Lift { forced: bool },
+    Physical(Physical),
     ReactionConsumed(Reaction),
     ReactionForced(Reaction),
     ReactionMade { reaction: Reaction, met: Element },
@@ -44,6 +44,32 @@ impl Happened {
     pub fn cast(&self) -> Option<CastId> {
         if let Happened::Cast { cast, .. } = self { Some(*cast) } else { None }
     }
+
+    /// When a landing lets a trigger act on this, one that acts before the hit's damage or another.
+    pub fn phase(&self, before_damage: bool) -> Phase {
+        match (self, before_damage) {
+            (Happened::Inflicted(_), true) => Phase::Infliction,
+            (Happened::Shatter, true) => Phase::Shatter,
+            (_, true) => Phase::BeforeDamage,
+            (Happened::Physical(status), false) if status.lands_first() => Phase::AfterStatus,
+            (_, false) => Phase::AfterDamage,
+        }
+    }
+}
+
+/// The moments of a landing in which triggers act on what happened in it, in their order. Outside a landing every
+/// trigger acts as its event happens.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Phase {
+    /// On an infliction, before what a reaction's own damage reads.
+    Infliction,
+    /// On anything else that acts before the hit's damage.
+    BeforeDamage,
+    /// On a Shatter: the damage of a Lift, Knock Down or Crush behind it doesn't have what they give.
+    Shatter,
+    /// Right after the own damage of a Lift, Knock Down or Crush, before the hit's.
+    AfterStatus,
+    AfterDamage,
 }
 
 /// The skill that set something off: a landing's or a cast's triggers know whose it is and which kind.
@@ -113,12 +139,11 @@ pub fn listeners<'a>(model: &'a Model, event: &Event) -> &'a [TriggerId] {
         Happened::Hit { hit, crit } => &heard.hit[hit.0][usize::from(crit)],
         Happened::Inflicted(element) => &heard.inflicted.of(element).of(event.count)[by],
         Happened::InflictionConsumed(element) => &heard.consumed.of(element)[by],
-        Happened::Lift { forced } => &heard.lift[usize::from(forced)][by],
+        Happened::Physical(status) => &heard.physical.of(status)[by],
         Happened::ReactionConsumed(reaction) => &heard.reaction_consumed.of(reaction)[by],
         Happened::ReactionForced(reaction) => &heard.reaction_forced.of(reaction)[by],
         Happened::ReactionMade { reaction, met } => &heard.reaction_made.of(reaction).of(met)[by],
-        // No kit's trigger acts on one yet.
-        Happened::Shatter => &[],
+        Happened::Shatter => &heard.shatter[by],
         Happened::Sp(source) => &heard.sp[source.0],
         Happened::StaggerNode => &heard.stagger_node[by],
         Happened::Staggered => &heard.staggered[by],

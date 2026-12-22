@@ -5,7 +5,7 @@ import { zoneOf } from "./classes.ts";
 import type { Team } from "./team.ts";
 
 /** A condition the core judges; null: it always holds. */
-export type Condition = object | "never" | "staggered" | null;
+export type Condition = object | "never" | "breached" | "staggered" | null;
 /** A value the core works out (model.rs Value). */
 export type Value = { readonly fixed: number } | object | EventNumber;
 
@@ -34,6 +34,7 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   enemyBuff: [],
   enemyInfliction: ["minStacks"],
   enemyModifier: [],
+  enemyPhysical: [],
   enemyStaggered: [],
   enemyStatus: [],
   enemyVulnerable: [],
@@ -169,7 +170,8 @@ export class Expressions {
       };
       return this.anyDebuff((buff) => buff.modifiers.some(asked));
     }
-    if ("enemyStatus" in predicate) return { reaction: predicate.enemyStatus };
+    if ("enemyStatus" in predicate) return { reaction: { reaction: predicate.enemyStatus, atLeast: 1 } };
+    if ("enemyPhysical" in predicate && predicate.enemyPhysical === "breach") return "breached";
     if ("enemyStaggered" in predicate) return "staggered";
     if ("enemyVulnerable" in predicate) return { vulnerable: predicate.enemyVulnerable };
     if ("enemyInfliction" in predicate) return { infliction: { element: predicate.enemyInfliction, atLeast: predicate.minStacks ?? 1 } };

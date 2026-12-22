@@ -3,7 +3,7 @@
 
 use crate::acting::Skip;
 use crate::conditions::{Moment, amount, met};
-use crate::events::{Event, Happened, Origin, listeners};
+use crate::events::{Event, Happened, Origin, Phase, listeners};
 use crate::fight::Fight;
 use crate::giving::{change_cooldowns, end_buff, extend_buff, gain_sp, give_buff};
 use crate::holds::{freeze, hit_stop};
@@ -11,7 +11,7 @@ use crate::ids::{CastId, OperatorId, SkillId, TriggerId};
 use crate::kinds::SkillKind;
 use crate::landing::land_hit;
 use crate::limits::Waiting;
-use crate::model::{ComboOpening, Deed, Model, Per, Phase, TriggeredHit};
+use crate::model::{ComboOpening, Deed, Model, Per, TriggeredHit};
 use crate::schedule::{Coming, ComingHit, Due, OfCast, Read};
 use crate::status_damage::apply_each;
 use crate::time::{Frame, NEVER};
@@ -55,7 +55,7 @@ fn hear_one(model: &Model, fight: &mut Fight, index: usize, phase: Option<Phase>
     let from = Origin::kind_of(by, event.operator);
     let acts = |id: &TriggerId| {
         let trigger = &model.triggers[id.0];
-        let hears = phase.is_none_or(|phase| phase == trigger.phase)
+        let hears = phase.is_none_or(|phase| phase == event.what.phase(trigger.before_damage))
             && (!trigger.by_controlled || event.operator == model.controlled)
             && trigger.only_from.as_ref().is_none_or(|kinds| kinds.contains(&from));
         hears && met(fight, trigger.condition.as_ref(), Moment::of(&event))

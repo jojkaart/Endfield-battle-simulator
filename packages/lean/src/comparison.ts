@@ -162,6 +162,7 @@ interface Statuses {
   readonly infliction: { readonly element: string; readonly stacks: number; readonly ends: number } | null;
   readonly vulnerable: { readonly stacks: number; readonly ends: number } | null;
   readonly reactions: readonly ({ readonly level: number; readonly ends: number; readonly next_tick: number } | null)[];
+  readonly breach: { readonly level: number; readonly ends: number } | null;
   readonly frozen_until: number;
 }
 
@@ -281,6 +282,7 @@ interface State {
   readonly cooldowns: readonly number[];
   readonly energy: readonly number[];
   /** By operator, so far: for the SP the team spent, and from hits. */
+  readonly breach: unknown;
   readonly energyGiven: readonly (readonly number[])[];
   readonly frozenUntil: number;
   readonly infliction: unknown;
@@ -311,7 +313,7 @@ function buffWords(name: string, buff: { readonly given: number; readonly ends: 
 }
 
 function engineWords(state: TimelineState, names: Names): State {
-  const { infliction, vulnerable, statuses } = state.enemy;
+  const { infliction, vulnerable, statuses, physical } = state.enemy;
   const windowOf = (window: Names["windows"][number]) => {
     const operator = names.operators[window.operator] as string;
     return state.comboWindow[window.skill === undefined ? operator : `${operator}>${names.skills[window.skill]?.id}`];
@@ -320,8 +322,11 @@ function engineWords(state: TimelineState, names: Names): State {
     const next = state.chainNext[operator];
     return next && next.until >= state.frame ? `${next.skill} from ${next.from} to ${next.until}` : "none";
   };
+  // Nothing reads how long the enemy lies there after another physical status.
+  const breach = physical.find((x) => x.status === "breach" && x.expiresAt > state.frame);
   return {
     acting: names.operators.map((operator) => state.acting[operator]).map((x) => (x ? `${x.skill} of cast ${x.cast} from ${x.frame}` : "nothing")),
+    breach: breach ? [breach.level, breach.expiresAt] : null,
     buffs: state.buffs.map((x) => buffWords(`${x.owner} ${x.id}`, { given: x.appliedAt, ends: x.expiresAt, nextTick: x.nextTick, recorded: x.records?.total ?? 0, kept: x.cast !== undefined })).sort(),
     casts: state.casts.length,
     cooldowns: names.skills.map((skill) => state.readyAt[skill.id] ?? 0),
@@ -367,7 +372,7 @@ function together(amounts: readonly (readonly [from: string, amount: number])[])
 function coreWords({ endState, statistics }: Report, names: Names): State {
   const state = endState as CoreState;
   const { now, statuses } = state;
-  const { infliction, vulnerable, reactions } = statuses;
+  const { infliction, vulnerable, reactions, breach } = statuses;
   const skill = (number: number) => names.skills[number]?.id;
   const { active } = state.buffs;
   const runs = (buff: number, since: number) => active.some((x) => x.buff === buff && x.kept_by === null && x.given <= since && x.ends > now);
@@ -375,6 +380,7 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
   const step = ([next]: readonly (NextStep | null)[]) => (next && next.until >= now ? `${skill(next.skill)} from ${next.from} to ${next.until}` : "none");
   return {
     acting: state.acts.operators.map(({ running }) => (running ? `${skill(running.skill)} of cast ${running.cast} from ${running.started}` : "nothing")),
+    breach: breach && breach.ends > now ? [breach.level, breach.ends] : null,
     buffs: active.map((x) => {
       const { owner, id } = names.buffs[x.buff] as Names["buffs"][number];
       return buffWords(`${owner} ${id}`, { given: x.given, ends: x.ends, nextTick: x.next_tick, recorded: x.recorded, kept: x.kept_by !== null });

@@ -60,7 +60,8 @@ pub struct Ticks {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Trigger {
     pub owner: OperatorId,
-    pub phase: Phase,
+    /// In a landing it acts before the hit's damage (events.rs Phase).
+    pub before_damage: bool,
     /// Only what skills of these kinds did.
     pub only_from: Option<Vec<SkillKind>>,
     /// Only what the operator the player controls did.
@@ -90,20 +91,6 @@ pub enum Per {
     Cast,
     Operator,
     Trigger,
-}
-
-/// When a landing lets a trigger act on what happened in it; the compiler knows it from the trigger's event. Outside a
-/// landing every trigger acts as its event happens.
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Phase {
-    /// On an infliction, before what a reaction's own damage reads.
-    Infliction,
-    /// On anything else that acts before the hit's damage.
-    BeforeDamage,
-    /// On a Lift: right after the Lift's own damage, before the hit's.
-    OnLift,
-    AfterDamage,
 }
 
 /// Actions some frames after their event.

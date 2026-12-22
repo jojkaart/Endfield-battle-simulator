@@ -24,24 +24,18 @@ const DEEDS: { readonly [Kind in TriggerAction["kind"]]?: Compile<Kind> } = {
   timeDilation: hitStop,
 };
 
-/** When a landing lets it act (model.rs Phase); null: before a damage its event doesn't come with. */
-function phaseOf({ on, beforeDamage }: KitTrigger): string | null {
-  switch (on.event) {
-    case "inflictionApplied":
-      return beforeDamage ? "infliction" : "afterDamage";
-    case "physicalStatus":
-      return beforeDamage ? "beforeDamage" : "onLift";
-    case "burst":
-    case "reaction":
-    case "inflictionConsumed":
-    case "vulnerable":
-    case "control":
-    case "statusConsumed":
-      return beforeDamage ? "beforeDamage" : "afterDamage";
-    default:
-      return beforeDamage ? null : "afterDamage";
-  }
-}
+/** The events that come before a hit's damage, so that a trigger on one can act before it (events.rs Phase). */
+const BEFORE_DAMAGE: ReadonlySet<string> = new Set([
+  "burst",
+  "control",
+  "inflictionApplied",
+  "inflictionConsumed",
+  "physicalStatus",
+  "reaction",
+  "shatter",
+  "statusConsumed",
+  "vulnerable",
+]);
 
 /** The events a hit's cast lands (model.rs `Per`): on another one the engine counts nothing per cast. */
 const LANDED_BY_CASTS: ReadonlySet<string> = new Set(["hit", "inflictionApplied", "physicalStatus"]);
@@ -73,7 +67,7 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
     by,
     if: condition,
     afterHits,
-    beforeDamage: _beforeDamage,
+    beforeDamage = false,
     chance,
     cooldown: _cooldown,
     cooldownClock: _cooldownClock,
@@ -89,13 +83,12 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
     ...rest
   } = part;
   team.gaps.rest(rest, "trigger", where);
-  const phase = phaseOf(part);
-  team.gaps.lackIf(phase === null, where, `beforeDamage on ${on.event}`);
+  team.gaps.lackIf(beforeDamage && !BEFORE_DAMAGE.has(on.event), where, `beforeDamage on ${on.event}`);
   const reader = { operator, skillId: triggerSkillId(team.id(operator), part), from: id, where, readsFight: true, event: numbersOf(on) };
   const ofCast = !detached || launch !== undefined;
   return {
     owner: operator,
-    phase,
+    beforeDamage,
     onlyFrom: ("fromKinds" in on && on.fromKinds) || null,
     byControlled: by === "controlled",
     condition: expressions.condition(condition, reader),

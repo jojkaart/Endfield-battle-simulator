@@ -145,7 +145,7 @@ function compileOperator(team: Team, { applications, classes }: { readonly appli
     chainPause: teammatePauseFrames(ctx),
     buttons: buttonsOf(team, operator),
     comboRank: comboRank(ctx, id),
-    statusHits: statusHits(team, classes, operator),
+    statusHits: statusHits(team, classes, operator, (status) => applications.factor(operator, status)),
     statusEffects: statusEffects(applications.tweaks(operator)),
   };
 }

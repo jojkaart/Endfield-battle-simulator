@@ -36,6 +36,7 @@ fn holds(fight: &Fight, condition: &Condition, moment: Moment) -> bool {
         Condition::All(parts) => parts.iter().all(|part| holds(fight, part, moment)),
         Condition::Any(parts) => parts.iter().any(|part| holds(fight, part, moment)),
         Condition::AnyBuff(buffs) => buffs.iter().any(|&buff| fight.buffs.has(buff, now)),
+        Condition::Breached => fight.statuses.breach(now).is_some(),
         Condition::Buff(buff) => fight.buffs.has(*buff, now),
         Condition::Consumed(stacks) => moment.consumed >= *stacks,
         Condition::Infliction { element, at_least } => {
@@ -45,7 +46,9 @@ fn holds(fight: &Fight, condition: &Condition, moment: Moment) -> bool {
         Condition::Layers { buff, at_least } => fight.buffs.layers(*buff, now) >= *at_least,
         Condition::Never => false,
         Condition::Not(part) => !holds(fight, part, moment),
-        Condition::Reaction(reaction) => fight.statuses.reaction(*reaction, now).is_some(),
+        Condition::Reaction { reaction, at_least } => {
+            fight.statuses.reaction(*reaction, now).is_some_and(|x| x.level >= *at_least)
+        }
         Condition::Staggered => fight.stagger.staggered(now),
         Condition::Vulnerable(stacks) => fight.statuses.vulnerable_stacks(now) >= *stacks,
     }

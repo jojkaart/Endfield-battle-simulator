@@ -13,7 +13,7 @@ import {
 import type { Buffs } from "./buffs.ts";
 import { FINISHER, type Hits } from "./hits.ts";
 import type { Team } from "./team.ts";
-import { LEVELS, byElement, byReaction } from "./words.ts";
+import { LEVELS, byElement, byPhysical, byReaction } from "./words.ts";
 
 export function compileListeners(team: Team, { applications, buffs, hits }: { readonly applications: Applications; readonly buffs: Buffs; readonly hits: Hits }): object {
   const asked: BattleEvent[] = [];
@@ -55,7 +55,7 @@ function checkTriggers(team: Team, asked: readonly BattleEvent[]): void {
     // Only the controls the team applies were asked for: a trigger on another never acts either.
     const isAsked = on.event === "control" || asked.some((event) => event.type === on.event || eventMatches(anyOfItsKind, event, "", {}));
     team.gaps.lackIf(!isAsked, where, `event ${on.event}`);
-
+    team.gaps.lackIf(on.event === "physicalStatus" && on.forced !== undefined, where, "event physicalStatus.forced");
   }
 }
 
@@ -95,7 +95,8 @@ function statuses(controls: readonly string[], hear: (event: (operator: string) 
     reactionForced: byReaction((status, element) => hear((operator) => ({ kind: "reaction", frame, operator, status, element, level: 1, consumed: null, initialHit: false }))),
     reactionConsumed: byReaction((status) => hear((operator) => ({ kind: "statusConsumed", frame, operator, status, level: 1 }))),
     vulnerable: [0, ...LEVELS].map((before) => LEVELS.map((stacks) => hear((operator) => ({ kind: "vulnerable", frame, operator, stacks, before })))),
-    lift: [false, true].map((forced) => hear((operator) => ({ kind: "physical", frame, operator, status: "lift", level: 1, forced }))),
+    physical: byPhysical((status) => hear((operator) => ({ kind: "physical", frame, operator, status, level: 1, forced: false }))),
+    shatter: hear((operator) => ({ kind: "shatter", frame, operator, level: 1 })),
     control: controls.map((status) => hear((operator) => ({ kind: "control", frame, operator, status, frames: 1, freezes: false }))),
   };
 }

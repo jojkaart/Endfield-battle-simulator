@@ -2,9 +2,9 @@
 // made-up kit a rule, as tests/lean-rules.test.ts has them: the engine plays every fight beside it and must agree.
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
-import { Attr, type KitApplication, type KitHit } from "@efsim/engine";
+import { Attr, type KitApplication, type KitBuff, type KitHit, type KitTrigger } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
-import { gives, hitOf, inflict, play, raises, strike, when, type Act, type EndState, type Kit, type Landed } from "./helpers/lean-rules.ts";
+import { gives, hitOf, inflict, onCast, play, raises, strike, when, type Act, type EndState, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
 builtCore();
 
@@ -176,6 +176,72 @@ describe("a reaction used up", () => {
     const after = (skill: string) => played({ skills, buffs, triggers }, "fire", "cryst", skill, "strike");
     expect([after("other"), after("any")].map(({ state }) => reactions(state))).toEqual([[0, 0, 2, 0], [0, 0, 0, 0]]);
     expect([after("other"), after("any")].map(({ landed }) => landed.at(-1)?.[2])).toEqual([1, 1.5]);
+  });
+});
+
+describe("a physical status", () => {
+  type Physical = Extract<KitApplication, { kind: "physicalStatus" }>;
+  const puts = (status: Physical["status"], more: Partial<Physical> = {}): KitApplication => ({ kind: "physicalStatus", status, ...more });
+  const solid = { fire: applies(inflict("fire")), cryst: applies(inflict("cryst")) };
+  const skills = { crack: applies(vulnerable), cracks: applies({ kind: "vulnerable", stacks: 3 }), crush: applies(puts("crush")), knock: applies(puts("knockdown", { forced: true })), breach: applies(puts("breach")), strike, ...solid };
+  const own = ({ landed }: ReturnType<typeof played>, what: string) => landed.filter((x) => x[1] === what).map(([, , damage]) => damage);
+
+  it("only makes an enemy Vulnerable who isn't, but a forced Knock Down knocks them down too", () => {
+    const [crush, knock] = [played({ skills }, "crush"), played({ skills }, "knock")];
+    expect([crush, knock].map(({ landed }) => names(landed))).toEqual([["5 a.crush 1"], ["5 a knockdown physical", "5 a.knock 1"]]);
+    expect([crush, knock].map(({ state }) => state.statuses.vulnerable?.stacks)).toEqual([1, 1]);
+  });
+
+  it("adds a stack of Vulnerable, or as a Crush or Breach uses up all for its damage", () => {
+    const after = (cracks: "crack" | "cracks", skill: string) => played({ skills }, cracks, skill);
+    expect(["knock", "crush", "breach"].map((skill) => after("cracks", skill).state.statuses.vulnerable?.stacks)).toEqual([4, undefined, undefined]);
+    const more = (skill: string, what: string) => (own(after("cracks", skill), what)[0] as number) / (own(after("crack", skill), what)[0] as number);
+    expect([more("knock", "a knockdown physical"), more("crush", "a crush physical"), more("breach", "a breach physical")].map((x) => Number(x.toFixed(2)))).toEqual([1, 2, 2]);
+  });
+
+  it("deals more damage by a number of its skill", () => {
+    const ground: Act = { ...applies(puts("crush", { multiplierKey: "more" })), values: { more: 1.5 } };
+    const [plain, more] = [played({ skills }, "crack", "crush"), played({ skills: { ...skills, crush: ground } }, "crack", "crush")].map((x) => own(x, "a crush physical")[0] as number);
+    expect((more as number) / (plain as number)).toBeCloseTo(1.5, 3);
+  });
+
+  it("raises Physical damage as a Breach, by its level and for so long, and not its own", () => {
+    const arts: Act = { kind: "battle", hits: [{ element: "natural" }] };
+    const after = (...before: string[]) => (skill: string) => (played({ skills: { ...skills, arts } }, ...before, skill).landed.at(-1)?.[2] as number) / (played({ skills: { ...skills, arts } }, skill).landed.at(-1)?.[2] as number);
+    expect(["strike", "arts"].map(after("cracks", "breach")).map((x) => Number(x.toFixed(3)))).toEqual([1.2, 1]);
+    const { landed, state } = played({ skills }, "crack", "breach", "crack", "breach");
+    const [first, again] = own({ landed, state }, "a breach physical");
+    expect(first).toBe(again);
+    expect([state, played({ skills }, "cracks", "breach").state].map(({ statuses }) => statuses.breach?.ends)).toEqual([125 + 360, 45 + 720]);
+  });
+
+  it("breaches with the Arts Intensity a trigger on it gives before the damage", () => {
+    const triggers = [when("own", { event: "physicalStatus" }, gives("own"), { beforeDamage: true })];
+    const more = (value: number) => played({ skills, buffs: [raises("own", 0, { modifiers: [{ zone: "artsIntensity", value }] })], triggers }, "crack", "breach").landed.find(([, what]) => what === "a.breach 1")?.[2];
+    expect([more(0), more(100)]).toEqual([1.12, 1.18]);
+  });
+
+  it("lands before the hit that brings it, and what it sets off raises that hit; a Breach after it", () => {
+    const triggers = [when("own", { event: "physicalStatus" }, gives("own"))];
+    const { landed } = played({ skills, buffs: [raises("own", 0.5)], triggers }, "crack", "crush", "strike", "crack", "breach");
+    expect(names(landed)).toEqual(["5 a.crack 1", "45 a crush physical", "45 a.crush 1", "85 a.strike 1", "125 a.crack 1", "165 a.breach 1", "165 a breach physical"]);
+    expect(landed.map(([, , damage]) => damage).filter((_, i) => i === 2 || i === 5)).toEqual([1.5, 1.12]);
+  });
+
+  it("lands as it was before the Shatter it makes, which raises the hit", () => {
+    const last = (buff: KitBuff, trigger: KitTrigger) => played({ skills, buffs: [buff], triggers: [trigger] }, "fire", "cryst", "knock").landed.slice(-3);
+    /** How much a buff of the damage bonus raises each. */
+    const raised = (more: Partial<KitBuff["modifiers"][number]>, trigger: KitTrigger) => {
+      const [without, all] = [0, 0.5].map((value) => last(raises("own", 0, { duration: 9, modifiers: [{ zone: "damageBonus", value, ...more }] }), trigger));
+      return without?.map(([, what, damage], i) => `${what} ×${((all?.[i]?.[2] as number) / damage).toFixed(2)}`);
+    };
+    expect(raised({}, when("own", { event: "shatter" }, gives("own"), { beforeDamage: true }))).toEqual(["a knockdown physical ×1.00", "a.knock 1 ×1.50", "a shatter physical ×1.50"]);
+    expect(raised({ if: { enemyStatus: "solidification" } }, when("own", onCast("battle"), gives("own")))).toEqual(["a knockdown physical ×1.50", "a.knock 1 ×1.00", "a shatter physical ×1.00"]);
+  });
+
+  it("is a condition as a Breach", () => {
+    const after: Act = { kind: "battle", hits: [{ if: { enemyPhysical: "breach" } }] };
+    expect([["crack", "breach"], ["crack", "crush"]].map((before) => played({ skills: { ...skills, after } }, ...before, "after").landed.at(-1)?.[1])).toEqual(["a.after 1", "a.crush 1"]);
   });
 });
 

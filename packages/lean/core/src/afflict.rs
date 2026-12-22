@@ -1,14 +1,15 @@
-//! What a hit applies to the enemy: inflictions and the reactions they make, Vulnerable, Lift, controls.
+//! What a hit applies to the enemy: inflictions and the reactions they make, Vulnerable and the physical statuses,
+//! controls.
 
 use crate::conditions::{Moment, amount};
 use crate::damage::{NO_CAST, zones};
 use crate::events::{Happened, Origin};
 use crate::fight::Fight;
 use crate::ids::{ClassId, OperatorId};
-use crate::kinds::{Element, Reaction};
+use crate::kinds::{Element, Physical, Reaction};
 use crate::model::{Applied, ForcedReaction, Model, Operator};
 use crate::schedule::{Coming, Due};
-use crate::statuses::{Infliction, MOST_STACKS, RunningReaction, Vulnerable};
+use crate::statuses::{Infliction, MOST_STACKS, RunningStatus, Vulnerable};
 use crate::time::{Frame, SECOND};
 use crate::zones::Zone;
 
@@ -21,7 +22,7 @@ pub fn apply(model: &Model, fight: &mut Fight, applied: &Applied, by: Origin, mo
             fight.events.add(by.operator, 1, Happened::Control { control: *control, freezes: *freezes });
         }
         Applied::Infliction { element, stacks } => inflict(model, fight, *element, *stacks, by),
-        Applied::Lift { forced } => lift(model, fight, *forced, by.operator),
+        Applied::Physical { status, forced } => apply_physical(model, fight, *status, *forced, by.operator),
         Applied::Reaction(forced) => force_reaction(model, fight, forced, by.operator, moment),
         Applied::Vulnerable(stacks) => {
             let first = make_vulnerable(model, fight, *stacks, by.operator);
@@ -94,7 +95,7 @@ fn start_reaction(model: &Model, fight: &mut Fight, new: New, by: OperatorId) {
         }
     };
     let running =
-        RunningReaction { level, ends: starts + frames, by, scale, effect, next_tick: starts + SECOND, atk: 0.0 };
+        RunningStatus { level, ends: starts + frames, by, scale, effect, next_tick: starts + SECOND, atk: 0.0 };
     fight.statuses.put_reaction(reaction, Some(running));
 }
 
@@ -145,14 +146,33 @@ fn make_vulnerable(model: &Model, fight: &mut Fight, stacks: i32, by: OperatorId
     first
 }
 
-/// Lifts a Vulnerable enemy, or any when forced; else it only makes them Vulnerable.
-fn lift(model: &Model, fight: &mut Fight, forced: bool, by: OperatorId) {
-    let was_vulnerable = fight.statuses.vulnerable(fight.now).is_some();
-    let first = make_vulnerable(model, fight, 1, by);
-    if was_vulnerable || forced {
-        fight.events.add(by, 1, Happened::Lift { forced });
+/// A physical status needs a Vulnerable enemy, or force; else it only makes them Vulnerable. A Shatter is of who made
+/// the first stack it adds to.
+fn apply_physical(model: &Model, fight: &mut Fight, status: Physical, forced: bool, by: OperatorId) {
+    let stacks = fight.statuses.vulnerable_stacks(fight.now);
+    let comes = stacks > 0 || forced;
+    if !comes || !status.uses_up_vulnerable() {
+        let first = make_vulnerable(model, fight, 1, by);
+        if comes {
+            fight.events.add(by, 1, Happened::Physical(status));
+        }
+        return shatter(fight, first);
     }
-    shatter(fight, first);
+    fight.statuses.end_vulnerable();
+    if status == Physical::Breach {
+        breach(model, fight, stacks, by);
+    }
+    fight.events.add(by, stacks, Happened::Physical(status));
+    shatter(fight, by);
+}
+
+/// A Breach, or its operator's running one with the Arts Intensity they have now.
+pub fn breach(model: &Model, fight: &mut Fight, level: i32, by: OperatorId) {
+    let Operator { status_effects: effects, status_hits: hits, .. } = &model.operators[by.0];
+    let scale = intensity_effect(model, fight, hits.physical.of(Physical::Breach).of(level).class);
+    let effect = effects.breached.of(level) * scale;
+    let ends = fight.now + effects.breach_frames.of(level);
+    fight.statuses.put_breach(Some(RunningStatus { level, ends, by, scale, effect, next_tick: ends, atk: 0.0 }));
 }
 
 /// Physical status and Vulnerable end a Solidification.

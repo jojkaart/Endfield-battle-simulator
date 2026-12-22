@@ -1,7 +1,7 @@
 //! Who hears each event: part of the compiled fight, worked out for every event a fight can have.
 
 use crate::ids::TriggerId;
-use crate::kinds::{ByElement, ByLevel, ByReaction};
+use crate::kinds::{ByElement, ByLevel, ByPhysical, ByReaction};
 use serde::Deserialize;
 
 /// The triggers that hear each event, in the order they act; an `operator` is who caused it.
@@ -32,8 +32,8 @@ pub struct Listeners {
     pub reaction_made: ByReaction<ByElement<Vec<Vec<TriggerId>>>>,
     /// By the stacks before, from none, and the stacks now.
     pub vulnerable: [ByLevel<Vec<Vec<TriggerId>>>; 5],
-    /// By whether it was forced.
-    pub lift: [Vec<Vec<TriggerId>>; 2],
+    pub physical: ByPhysical<Vec<Vec<TriggerId>>>,
+    pub shatter: Vec<Vec<TriggerId>>,
     /// By control.
     pub control: Vec<Vec<Vec<TriggerId>>>,
     pub stagger_node: Vec<Vec<TriggerId>>,

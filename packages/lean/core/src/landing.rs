@@ -2,12 +2,12 @@
 
 use crate::conditions::{Moment, amount, met};
 use crate::damage::{Asking, Strike, factor, land, land_fixed, zones};
-use crate::events::{Happened, Origin};
+use crate::events::{Happened, Origin, Phase};
 use crate::fight::Fight;
 use crate::giving::{gain_energy, gain_sp, give_buff};
 use crate::holds::stop_for_break;
 use crate::ids::{HitId, OperatorId};
-use crate::model::{GivenBuff, Hit, HitDamage, Model, Phase};
+use crate::model::{GivenBuff, Hit, HitDamage, Model};
 use crate::schedule::{ComingHit, Read};
 use crate::statistics::{EnergyFrom, Source};
 use crate::status_damage::{afflict, land_first, land_reactions};
@@ -52,7 +52,7 @@ fn land_one(model: &Model, fight: &mut Fight, coming: ComingHit, sp_of_cast: Ran
     land_first(model, fight, &late, by);
     let buffs = give_buffs(model, fight, &hit.buffs_after, by.operator, moment);
     let sp_of_hit = gain_from_hit(model, fight, hit, moment);
-    land_reactions(model, fight, &afflicted, by.operator);
+    land_reactions(model, fight, &afflicted);
     let stagger = deal_stagger(model, fight, hit, moment);
 
     let landed = fight.events.end();

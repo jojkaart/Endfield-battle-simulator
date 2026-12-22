@@ -2,7 +2,7 @@
 
 use super::expressions::{Condition, Value};
 use crate::ids::{BuffId, ClassId, ControlId, HitId, OperatorId, SpSourceId};
-use crate::kinds::{ByLevel, Element, Reaction, SkillKind};
+use crate::kinds::{ByLevel, Element, Physical, Reaction, SkillKind};
 use crate::time::Frame;
 use serde::Deserialize;
 
@@ -101,8 +101,9 @@ pub enum Applied {
         element: Element,
         stacks: i32,
     },
-    /// Forced: it lifts even an enemy without Vulnerable.
-    Lift {
+    /// Forced: a Lift or a Knock Down also of an enemy without Vulnerable.
+    Physical {
+        status: Physical,
         forced: bool,
     },
     Reaction(ForcedReaction),

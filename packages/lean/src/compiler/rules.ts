@@ -13,7 +13,7 @@ import {
 } from "@efsim/engine";
 import type { Names } from "./compile.ts";
 import { Gaps } from "./gaps.ts";
-import { ELEMENTS, elementNamed } from "./words.ts";
+import { ELEMENTS, REACTION_OF, elementNamed } from "./words.ts";
 
 const FRAMES_PER_SECOND = 30;
 /** Stands for a cue the core doesn't know: the list is refused. */
@@ -97,6 +97,11 @@ class RuleCompiler {
       return this.range("energy", range, (percent) => ({ energy: { operator: number, share: (percent - 0.005) / 100 } }));
     }
     if ("infliction" in cue) return this.infliction(cue.infliction);
+    if ("status" in cue) return this.reaction(cue.status, 1);
+    if ("statusLevel" in cue) {
+      const { status, ...range } = cue.statusLevel;
+      return this.range("statusLevel", range, (level) => this.reaction(status, level));
+    }
     if ("stagger" in cue) return this.range("stagger", cue.stagger, (percent) => ({ staggerBar: percent }));
     if ("staggered" in cue) return cue.staggered ? "staggered" : { not: "staggered" };
     if ("since" in cue) {
@@ -113,6 +118,11 @@ class RuleCompiler {
     }
     this.gaps.lack(this.where, `cue ${kind}`);
     return REFUSED;
+  }
+
+  private reaction(status: string, atLeast: number): object {
+    this.gaps.lackIf(!(Object.values(REACTION_OF) as string[]).includes(status), this.where, `cue status ${status}`);
+    return { fight: { reaction: { reaction: status, atLeast } } };
   }
 
   /** At least so much of something, less than so much, or both. */

@@ -20,8 +20,8 @@ const upTo = (durationFrames: number) => ({ durationFrames });
 
 describe("a cue", () => {
   /** When b strikes, by a rule with the cue, after a's skill landed twice, on frames 5 and 45. */
-  const after = (when: PolicyRule["when"], hit: NonNullable<Act["hits"]>[number]) => {
-    const twice: Act = { kind: "battle", hits: [hit, { ...hit, at: 45 }], timing: { durationFrames: 90, exclusiveFrames: 90 } };
+  const after = (when: PolicyRule["when"], hit: NonNullable<Act["hits"]>[number], later = hit) => {
+    const twice: Act = { kind: "battle", hits: [hit, { ...later, at: 45 }], timing: { durationFrames: 90, exclusiveFrames: 90 } };
     const ultimate: Act = { kind: "ultimate", energy: 100 };
     const kits = { a: { skills: { twice, ultimate } }, b: { skills: { strike } } };
     return follow(kits, { opener: [strikes], rules: [{ when, do: othersStrike }] }, upTo(60)).presses.slice(1);
@@ -32,6 +32,14 @@ describe("a cue", () => {
     expect(after({ infliction: { element: "heat", atLeast: 2 } }, fire)).toEqual(["50 b.strike"]);
     expect(after({ infliction: {} }, fire)).toEqual(["10 b.strike", "30 b.strike", "50 b.strike"]);
     expect(after({ infliction: { element: "cryo" } }, fire)).toEqual([]);
+  });
+
+  it("reads a reaction on the enemy, and its level", () => {
+    const burns = (level: number) => ({ applies: [{ kind: "forcedReaction", status: "combustion", level }] }) as const;
+    expect(after({ status: "combustion" }, burns(1), burns(2))).toEqual(["12 b.strike", "32 b.strike", "52 b.strike"]);
+    expect(after({ status: "corrosion" }, burns(1), burns(2))).toEqual([]);
+    expect(after({ statusLevel: { status: "combustion", atLeast: 2 } }, burns(1), burns(2))).toEqual(["51 b.strike"]);
+    expect(after({ statusLevel: { status: "combustion", below: 2 } }, burns(1), burns(2))).toEqual(["11 b.strike", "31 b.strike"]);
   });
 
   it("reads how full an ultimate's gauge is, and the Stagger bar", () => {

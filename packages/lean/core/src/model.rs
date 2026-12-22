@@ -13,7 +13,7 @@ pub use hits::*;
 pub use skills::*;
 
 use crate::ids::{BuffId, ClassId, CurveId, OperatorId, SkillId};
-use crate::kinds::{ByElement, ByLevel, ByReaction};
+use crate::kinds::{ByElement, ByLevel, ByPhysical, ByReaction};
 use crate::listeners::Listeners;
 use crate::time::Frame;
 use crate::zones::{Zone, Zones};
@@ -81,7 +81,7 @@ pub struct StatusHits {
     pub burst: ByElement<StatusHit>,
     pub reaction: ByReaction<ByLevel<StatusHit>>,
     pub combustion_tick: ByLevel<StatusHit>,
-    pub lift: StatusHit,
+    pub physical: ByPhysical<ByLevel<StatusHit>>,
     pub shatter: ByLevel<StatusHit>,
 }
 
@@ -101,6 +101,9 @@ pub struct StatusEffects {
     /// What Electrification adds to the Arts damage taken.
     pub electrified: ByLevel<f64>,
     pub corroded: ByLevel<Corroded>,
+    /// Frames a Breach lasts, and what it adds to the Physical damage taken.
+    pub breach_frames: ByLevel<Frame>,
+    pub breached: ByLevel<f64>,
 }
 
 /// The resistance Corrosion takes away.

@@ -1,13 +1,14 @@
 // What a hit or a trigger applies to the enemy (packages/lean/core/src/afflict.rs).
-import { FPS, STATUS_FRAMES, skillValue, type KitHit } from "@efsim/engine";
+import { FPS, STATUS_FRAMES, skillValue, type KitHit, type PhysicalStatus } from "@efsim/engine";
 import type { Compile } from "./actions.ts";
 import type { Expressions, Reader } from "./expressions.ts";
 import { tweaksOf, type Tweaks } from "./statuses.ts";
 import type { Team } from "./team.ts";
-import { ELEMENTS, REACTION_OF } from "./words.ts";
+import { ELEMENTS, REACTION_OF, elementNamed } from "./words.ts";
 
 type Application = NonNullable<KitHit["applies"]>[number];
 type ForcedReaction = Omit<Extract<Application, { readonly kind: "forcedReaction" }>, "kind" | "if" | "afterDamage">;
+type PhysicalApplication = Omit<Extract<Application, { readonly kind: "physicalStatus" }>, "kind" | "if" | "afterDamage">;
 
 export class Applications {
   /** The control statuses the team applies. */
@@ -15,6 +16,8 @@ export class Applications {
   private readonly team: Team;
   private readonly expressions: Expressions;
   private readonly tweaksBy: readonly Tweaks[];
+  /** By operator and status: what the damage of the physical statuses they apply is multiplied by. */
+  private readonly factors = new Map<string, number>();
 
   constructor(team: Team, expressions: Expressions) {
     this.team = team;
@@ -26,12 +29,18 @@ export class Applications {
     return this.tweaksBy[operator] as Tweaks;
   }
 
+  /** What the damage of a physical status is multiplied by when this operator applies it. */
+  factor(operator: number, status: PhysicalStatus): number {
+    return this.factors.get(`${operator} ${status}`) ?? 1;
+  }
+
   /** Those of a hit that come before its damage, and those after it. */
   ofHit(applications: readonly Application[], reader: Reader): { readonly before: object[]; readonly after: object[] } {
     const of = (late: boolean) => applications.filter((application) => (application.afterDamage === true) === late);
     const [before, after] = [of(false), of(true)];
     this.team.gaps.lackIf(before.length > 0 && after.length > 0, reader.where, "applications before and after one damage");
     this.team.gaps.lackIf(after.some(({ kind }) => !AFTER_DAMAGE.has(kind)), reader.where, "an infliction, control or physical status after damage");
+    this.team.gaps.lackIf(before.filter(({ kind }) => kind === "physicalStatus").length > 1, reader.where, "two physical statuses of one hit");
     return { before: this.list(before, reader), after: this.list(after, reader) };
   }
 
@@ -52,7 +61,7 @@ export class Applications {
       case "infliction": {
         const { kind: _kind, element, stacks, ...others } = named;
         rest(others);
-        if (typeof element !== "string" || element === "enemy") return lack(`an infliction of ${element}`);
+        if (elementNamed(element) === undefined) return lack(`an infliction of ${element}`);
         return { infliction: { element, stacks: stacks === undefined ? 1 : expressions.mustBeFixed(stacks, reader, "infliction stacks") } };
       }
       case "consumeInfliction": {
@@ -75,9 +84,8 @@ export class Applications {
         return { vulnerable: stacks ?? 1 };
       }
       case "physicalStatus": {
-        const { kind: _kind, status, forced, ...others } = named;
-        rest(others);
-        return status === "lift" ? { lift: { forced: forced === true } } : lack(`physical status ${status}`);
+        const { kind: _kind, ...physical } = named;
+        return this.physical(physical, reader);
       }
       case "control": {
         const { kind: _kind, status, durationKey, seconds, freezes, ...others } = named;
@@ -88,6 +96,18 @@ export class Applications {
       default:
         return lack(`application ${named.kind}`);
     }
+  }
+
+  private physical({ status, forced = false, multiplierKey, ...others }: PhysicalApplication, reader: Reader): object | null {
+    const { gaps } = this.team;
+    gaps.rest(others, "physicalStatus", reader.where);
+    gaps.lackIf(forced && status !== "lift" && status !== "knockdown", reader.where, `a forced ${status}`);
+    if (status === "event") return gaps.lack(reader.where, "physical status event"), null;
+    const factor = multiplierKey ? this.skillsOwn(multiplierKey, reader) : 1;
+    const named = `${reader.operator} ${status}`;
+    gaps.lackIf((this.factors.get(named) ?? factor) !== factor, reader.where, `a ${status} of two strengths`);
+    this.factors.set(named, factor);
+    return { physical: { status, forced } };
   }
 
   private forcedReaction({ status, level, durationKey, scaleKey, extraSeconds, ...others }: ForcedReaction, reader: Reader): object | null {

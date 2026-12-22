@@ -25,15 +25,16 @@ pub struct Vulnerable {
     pub by: OperatorId,
 }
 
+/// A reaction, or a Breach.
 #[derive(Clone, Copy, Serialize)]
-pub struct RunningReaction {
+pub struct RunningStatus {
     pub level: i32,
     pub ends: Frame,
     pub by: OperatorId,
     /// What its operator makes of its effect: a factor.
     pub scale: f64,
-    /// What it does to the enemy: Electrification adds it to the damage taken, Corrosion has taken it from the
-    /// resistance.
+    /// What it does to the enemy: Electrification and Breach add it to the damage taken, Corrosion has taken it from
+    /// the resistance.
     pub effect: f64,
     /// Every second Combustion deals damage, up to the frame it ends on, and Corrosion's effect grows.
     pub next_tick: Frame,
@@ -41,7 +42,7 @@ pub struct RunningReaction {
     pub atk: f64,
 }
 
-impl RunningReaction {
+impl RunningStatus {
     /// Lets Corrosion grow up to a frame. What it took over from another may be above its own limit, and stays.
     fn grow(&mut self, model: &Model, until: Frame) {
         if self.next_tick > until {
@@ -60,7 +61,8 @@ pub struct Statuses {
     infliction: Option<Infliction>,
     vulnerable: Option<Vulnerable>,
     /// By reaction.
-    reactions: [Option<RunningReaction>; 4],
+    reactions: [Option<RunningStatus>; 4],
+    breach: Option<RunningStatus>,
     frozen_until: Frame,
 }
 
@@ -89,7 +91,11 @@ impl Statuses {
         self.vulnerable = Some(new);
     }
 
-    pub fn reaction(&self, reaction: Reaction, now: Frame) -> Option<RunningReaction> {
+    pub fn end_vulnerable(&mut self) {
+        self.vulnerable = None;
+    }
+
+    pub fn reaction(&self, reaction: Reaction, now: Frame) -> Option<RunningStatus> {
         self.reactions[reaction as usize].filter(|x| x.ends > now)
     }
 
@@ -100,21 +106,28 @@ impl Statuses {
         corrosion.effect
     }
 
-    /// Puts another in its place, or none; what was there.
-    pub fn put_reaction(&mut self, reaction: Reaction, new: Option<RunningReaction>) -> Option<RunningReaction> {
-        std::mem::replace(&mut self.reactions[reaction as usize], new)
+    /// Puts another in its place, or none.
+    pub fn put_reaction(&mut self, reaction: Reaction, new: Option<RunningStatus>) {
+        self.reactions[reaction as usize] = new;
+    }
+
+    pub fn breach(&self, now: Frame) -> Option<RunningStatus> {
+        self.breach.filter(|x| x.ends > now)
+    }
+
+    pub fn put_breach(&mut self, new: Option<RunningStatus>) {
+        self.breach = new;
     }
 
     /// What the enemy's statuses change of a hit's zones; `arts`: the hit is of an Arts element.
     pub fn raise(&self, model: &Model, arts: bool, now: Frame, zones: &mut Zones) {
-        if let Some(electrification) = self.reaction(Reaction::Electrification, now).filter(|_| arts) {
-            zones.raise(Zone::DamageTaken, electrification.effect);
-        }
+        let raising = if arts { self.reaction(Reaction::Electrification, now) } else { self.breach(now) };
+        zones.raise(Zone::DamageTaken, raising.map_or(0.0, |x| x.effect));
         zones.raise(Zone::Resistance, self.corroded(model, now));
     }
 
     /// The Combustion whose tick is still to land.
-    pub fn burning(&self) -> Option<RunningReaction> {
+    pub fn burning(&self) -> Option<RunningStatus> {
         self.reactions[Reaction::Combustion as usize].filter(|x| x.next_tick <= x.ends)
     }
 
@@ -130,6 +143,7 @@ impl Statuses {
     pub fn hold(&mut self, model: &Model, hold: Hold, by_freeze: bool) {
         self.infliction.iter_mut().for_each(|x| hold.delays(&mut x.ends));
         self.vulnerable.iter_mut().for_each(|x| hold.delays(&mut x.ends));
+        self.breach.iter_mut().for_each(|x| hold.delays(&mut x.ends));
         hold.delays(&mut self.frozen_until);
         if !by_freeze {
             self.reactions[Reaction::Corrosion as usize].iter_mut().for_each(|x| x.grow(model, hold.start));

@@ -1,22 +1,34 @@
 // What the statuses an operator causes deal and do to the enemy (packages/lean/core/src/model.rs StatusHits, StatusEffects).
-import { ELECTRIFICATION_DAMAGE_TAKEN, FPS, STATUS_FRAMES, corrosionShred, levelCoefficientAttr, reactionBase, type ReactionKind, type ReactionStatus } from "@efsim/engine";
+import {
+  BREACH_DAMAGE_TAKEN,
+  ELECTRIFICATION_DAMAGE_TAKEN,
+  FPS,
+  PHYSICAL_FRAMES,
+  STATUS_FRAMES,
+  corrosionShred,
+  levelCoefficientAttr,
+  reactionBase,
+  type PhysicalStatus,
+  type ReactionKind,
+  type ReactionStatus,
+} from "@efsim/engine";
 import type { Classes } from "./classes.ts";
 import type { Expressions } from "./expressions.ts";
 import type { Team } from "./team.ts";
-import { LEVELS, byElement, byReaction } from "./words.ts";
+import { LEVELS, byElement, byPhysical, byReaction } from "./words.ts";
 
-/** The damage of the statuses an operator causes, with the coefficient of their level. */
-export function statusHits(team: Team, classes: Classes, operator: number): object {
-  const hit = (kind: ReactionKind, element: string, level: number) => {
+/** The damage of the statuses an operator causes, with the coefficient of their level; `factor`: what a kit makes of one. */
+export function statusHits(team: Team, classes: Classes, operator: number, factor: (status: PhysicalStatus) => number): object {
+  const hit = (kind: ReactionKind, element: string, level: number, times = 1) => {
     const coefficient = team.panel(operator).attrs[levelCoefficientAttr(kind)]?.total;
     team.gaps.lackIf(coefficient === undefined, team.id(operator), `no level coefficient of ${kind}`);
-    return { class: classes.ofStatus(operator, element, kind), strength: reactionBase(kind, level) * (coefficient ?? 0) };
+    return { class: classes.ofStatus(operator, element, kind), strength: reactionBase(kind, level) * (coefficient ?? 0) * times };
   };
   return {
     burst: byElement((element) => hit("burst", element, 1)),
     reaction: byReaction((_reaction, element) => LEVELS.map((level) => hit("reaction", element, level))),
     combustionTick: LEVELS.map((level) => hit("combustionTick", "fire", level)),
-    lift: hit("lift", "physical", 1),
+    physical: byPhysical((status) => LEVELS.map((level) => hit(status, "physical", level, factor(status)))),
     shatter: LEVELS.map((level) => hit("shatter", "physical", level)),
   };
 }
@@ -43,6 +55,8 @@ export function statusEffects(tweaks: Tweaks): object {
   return {
     reactionFrames: byReaction((reaction) => STATUS_FRAMES[reaction].map((frames) => frames + (tweaks.get(reaction)?.longer ?? 0))),
     electrified: ELECTRIFICATION_DAMAGE_TAKEN,
+    breachFrames: PHYSICAL_FRAMES.breach,
+    breached: BREACH_DAMAGE_TAKEN,
     corroded: LEVELS.map((level) => ({ atFirst: taken(level, 0), eachSecond: taken(level, 1000) - taken(level, 0), most: taken(level, minute) })),
   };
 }

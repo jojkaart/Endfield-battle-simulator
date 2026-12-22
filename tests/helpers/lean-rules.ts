@@ -58,6 +58,7 @@ export interface EndState {
     readonly infliction: { readonly element: string; readonly stacks: number; readonly ends: number } | null;
     readonly vulnerable: { readonly stacks: number; readonly ends: number } | null;
     readonly reactions: readonly ({ readonly level: number; readonly ends: number } | null)[];
+    readonly breach: { readonly level: number; readonly ends: number } | null;
   };
 }
 
