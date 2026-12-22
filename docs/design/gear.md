@@ -133,7 +133,8 @@ runs in 19 min (plus the lock's queue). A smoke run (`--duration 40
 the round-61 gear advice (Typhoeus's second Deep Rampart Comms and Rift
 Trekker HVY Gauntlets, Kay's Bonekrusha Wristband) and gained a rule
 (Arcane's battle skill at 200 SP, spending what a slow player lets sit
-at the cap): +12.90% ± 1.01 together; the Si team changed three
+at the cap): +12.90% ± 1.01 together; the Si team (then with the
+Endministrator) changed three
 operators' placeholder gear, the list unchanged: +12.36% ± 1.34, five
 runner-up loadouts tied ([si-mimino-rossi-endmin.md](../teams/si-mimino-rossi-endmin.md),
 [typhoeus-arcane-liino-kay.md](../teams/typhoeus-arcane-liino-kay.md)).

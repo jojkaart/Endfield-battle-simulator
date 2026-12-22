@@ -297,7 +297,7 @@ describe("efsim rules on several teams, under a player", () => {
   it("reads <scenario.json>:<rules.json> cases, each with its own start from zero", () => {
     expect(splitCase("a/x.scenario.json:b/y.rules.json")).toEqual({ scenario: "a/x.scenario.json", rules: "b/y.rules.json" });
     expect(splitCase("a/x.scenario.json")).toBeUndefined();
-    const ownGear = { scenario: join(ROOT, "examples/variants/si-mimino-rossi-endmin-owner-gear.scenario.json"), rules: files("si-mimino-rossi-endmin").rules };
+    const ownGear = { scenario: join(ROOT, "examples/variants/si-mimino-rossi-endmin-owner-gear.scenario.json"), rules: files("variants/si-mimino-rossi-endmin").rules };
     const rows = teamCases([files("ink-melt"), ownGear], readScenario, true);
     expect(rows.map((r) => r.label)).toEqual(["ink-melt", "si-mimino-rossi-endmin-owner-gear (si-mimino-rossi-endmin)"]);
     // Its companion where it has one, else the scenario without its start energy.

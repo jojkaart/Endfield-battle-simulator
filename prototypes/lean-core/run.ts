@@ -18,7 +18,7 @@
 //              engine-rules    playRules, the whole rule run
 //              lean-rules      the lean driver, the same presses at the same frames
 //              generated-presses, generated-rules   the same two with the generated JavaScript
-//   --team     a scenario without .scenario.json, its rules beside it (default examples/variants/si-mimino-rossi-akekuri)
+//   --team     a scenario without .scenario.json, its rules beside it (default examples/si-mimino-rossi-akekuri)
 //   --cores    lean cores of the team made and warmed first (default 1): what V8 loses when a process holds several
 //   --warm     seconds each side runs before it is measured (default 4); --repeat: passes over the seeds measured
 import { readFileSync, writeFileSync } from "node:fs";
@@ -38,7 +38,7 @@ import { applyNow } from "../../packages/engine/src/timeline/drivers.ts";
 import { compare, engineReplay, leanReplay, pressesOf, type Presses } from "./match.ts";
 import { modelText, type Model } from "./model.ts";
 
-export const TEAM = "examples/variants/si-mimino-rossi-akekuri";
+export const TEAM = "examples/si-mimino-rossi-akekuri";
 
 export interface Fight {
   readonly data: ReturnType<typeof loadGameData>;

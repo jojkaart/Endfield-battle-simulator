@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/scenario.schema.json",
-  "description": "Si, Mimino, Rossi and Akekuri in the Endministrator's slot (round 80, docs/teams/si-mimino-rossi-endmin.md \"Who could take the Endministrator's slot (round 80)\"). Si, Mimino and Rossi as examples/variants/si-mimino-rossi-endmin-owner-gear.scenario.json (the owner's builds and gear); Akekuri (4★) P5, skills 12/12/12/12, Thermite Cutter 9/9/5 (her build in examples/estella-si-akekuri-arcane.scenario.json), full artifice, the Frontiers set (both the owner's, 2026-12-21); the pieces: Frontiers Protection Suit, Frontiers Fiber Gloves T1, Frontiers Extra O2 Tube T1 and Redeemer Seal, the owner's likely set (datafield.cc's recommendation), not confirmed piece by piece. Team order as the example's (the fourth slot), Si controlled, from zero ultimate energy (the second start of si-mimino-rossi-akekuri.scenario.json). For rule lists only (efsim rules with si-mimino-rossi-akekuri.rules.json; no timeline rotation). Against the Endministrator (the owner-gear team, its example list), the objective across both starts: +12.01% ± 0.82 (32 seeds from 1001), +11.77% ± 0.80 (48 from 2001), casual player +10.44% ± 0.94 (48 from 2001).",
+  "description": "Si, Gilberta, Rossi, Akekuri: Gilberta in Mimino's slot, the best of 26 candidates (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot? (round 86)\"). Si, Rossi and Akekuri as examples/si-mimino-rossi-akekuri.scenario.json; Gilberta P2 (the owner's), the build of examples/gilberta-usp02.json: skills 9/12/12/12, Delivery Guaranteed 9/9/4, placeholder gear (three Eternal Xiranite pieces) at full artifice, not the owner's. From zero ultimate energy (the second start of si-gilberta-rossi-akekuri.scenario.json). For rule lists only (efsim rules with si-gilberta-rossi-akekuri.rules.json, or -precise.rules.json): no timeline rotation.",
   "team": [
     {
       "operator": "chr_0036_jsspsi",
@@ -58,10 +58,10 @@
       ]
     },
     {
-      "operator": "chr_0039_mimino",
+      "operator": "chr_0013_aglina",
       "level": 90,
       "promotion": 4,
-      "potential": 0,
+      "potential": 2,
       "skillLevels": {
         "basic": 9,
         "battle": 12,
@@ -69,7 +69,7 @@
         "ultimate": 12
       },
       "weapon": {
-        "id": "wpn_pistol_0013",
+        "id": "wpn_funnel_0011",
         "level": 90,
         "skillLevels": [
           9,
@@ -79,7 +79,7 @@
       },
       "gear": [
         {
-          "id": "item_equip_t4_suit_usp02_body_03",
+          "id": "item_equip_t4_suit_usp02_hand_03",
           "artifice": [
             3,
             3,
@@ -87,7 +87,7 @@
           ]
         },
         {
-          "id": "item_equip_t4_suit_usp02_hand_06",
+          "id": "item_equip_t4_suit_usp02_body_01",
           "artifice": [
             3,
             3,
@@ -95,7 +95,7 @@
           ]
         },
         {
-          "id": "item_equip_t4_suit_usp02_edc_04",
+          "id": "item_equip_t4_suit_usp02_edc_03",
           "artifice": [
             3,
             3,
@@ -103,7 +103,7 @@
           ]
         },
         {
-          "id": "item_equip_t4_suit_pulse_cryst01_edc_04",
+          "id": "item_equip_t4_suit_fire_natr01_edc_03",
           "artifice": [
             3,
             3,

@@ -130,6 +130,21 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    held attack input is (buttons.ts attackInputSkill and the rule
    driver's filler press timing); check the other operators' chains with
    the same table. No test pins it yet.
+4. **A jump under a running hold skips too little** (round 86,
+   2026-12-22). A jump inside a cast skips `to − from` real frames
+   (casting.ts takeJump, schedule.ts jumpCast); a hold that starts on the
+   jump's own frame has already moved the cast's later landings back, and
+   the skipped span isn't stretched by it. Found on Ardelia at P0 in the
+   Si, Rossi, Akekuri team: her ultimate's jump 171 → 201, the sheep
+   landing at 171 breaking the Stagger bar (every clock held 14 frames),
+   left the landings planned at 189 and 198 past the 30 skipped frames, 13
+   landings of 11, and the damage distribution threw ("13 landings of 11
+   planned", moments.ts hitsMoments): the run is lost, `efsim rules` with
+   it. Any conditional jump can meet it (Rossi's, Laevatain's), without the
+   throw: only a random landed count is counted. **Fix:** the skipped span
+   takes the holds still running on the cast's clock at the jump; it moves
+   logs (their jumps land inside combo slow-downs), so an engine round
+   with a measure. No test pins it yet.
 
 ## Mimino (game 1.7.2): her first logs (batch 6, 2026-12-18)
 

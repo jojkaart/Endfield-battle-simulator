@@ -104,7 +104,7 @@ describe("what a cue shows on screen", () => {
 });
 
 describe("a profile run", () => {
-  const sc = readScenario(join(ROOT, "examples/si-mimino-rossi-endmin.scenario.json"));
+  const sc = readScenario(join(ROOT, "examples/si-mimino-rossi-akekuri.scenario.json"));
   const list = resolveRuleList(data, sc.team.map((b) => b.operator), LIST);
   const fight = withSeconds(rulesFight(sc), 40);
   it("steps by events as by frames, and plays slower than tight", () => {
