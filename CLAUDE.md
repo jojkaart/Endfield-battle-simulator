@@ -546,7 +546,10 @@ the list's own fights with other decisions tried along them
 nothing; docs/design/rules.md "Rollouts from the list's own fight"), and
 what a list does wrong, by rule and cue: `node
 scripts/probes/planning/rollouts.ts collect|report|explain|improve`; search
-a list under the player who will play it (`--player casual`; round 85);
+a list under the player who will play it (`--player casual`; round 85;
+but the model draws a delay per rule, so a second rule for a press the
+list has is worth up to +18% to that player with the play unchanged: name
+each press once before quoting a casual gain, round 88);
 `efsim gear-loop <scenario> <rules.json>` plays gear and list in turn
 under a profile (docs/design/gear.md "The gear loop"); `rules --format` (and the
 searches' `--out`) writes a list in the examples' form (a guided run
