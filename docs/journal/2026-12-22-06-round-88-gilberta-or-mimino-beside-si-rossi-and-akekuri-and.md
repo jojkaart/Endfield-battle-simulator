@@ -47,6 +47,11 @@ the casual searches of the two Typhoeus teams (they were queued behind
 other work, and a casual search's gain isn't trustworthy until the hole
 is closed).
 
+**Merged with round 90.** The lean core plays the example team, whose new
+list reads three cues it refuses (an infliction, the Stagger bar, a partly
+full gauge): scripts/lean.ts and its tests keep the old list, now a fixed
+one (tests/helpers/rules/akekuri-plain.rules.json), until it has them.
+
 **Problems.** The searches took 15 to 33 min each behind the shared lock; a
 background task's 2 h limit counts the queue, which ended two chains. `efsim
 rules`' "Robustness" line plays one seed without rolled crits, so on a
