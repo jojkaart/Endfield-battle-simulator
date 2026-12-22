@@ -400,10 +400,23 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | One key fires the icon that came up first, of two the one the setting names | `combo-queue` | in-game test 126 |
 | A jump on a frame its operator is held on skips what comes later by that much more | casting.ts takeJump | round 89, a test |
 
+**Triggers**
+
+| rule | in the engine | settled by |
+|---|---|---|
+| Whether one is on its cooldown or acted already is asked as it would act, after the others' turns on the event; its condition as the event happened | actions.ts runTriggers | assumed; a trigger's hit can land inside the event |
+| A chance is drawn only where the trigger could act; a miss starts no cooldown | actions.ts runTriggers | data (`Probablity` behind the conditions) |
+| Its cooldown starts at the event, though it acts later | actions.ts runTriggers | data |
+| A cooldown the game keeps as a buff or a global timer is held as a buff is, the stop it starts in included; a timed marker runs through every stop | `trigger-cooldowns` | data, and the logs for the first (round 11) |
+| Once a cast, once a fight: a cooldown that never ends, for that cast or for all | actions.ts runTriggers | data (the game's flags) |
+| Later actions of a trigger run on its operator's clock, of a cast on the caster's, and go with the cast | actions.ts runTriggers | data |
+
 **Order**
 
 | rule | in the engine | settled by |
 |---|---|---|
+| Triggers at the fight's start act before anything of the first frame | drivers.ts init | a passive buff is there from the start |
+| A trigger's later actions come before that frame's hits, or after them where the game lists them so | `afterHits` in a kit | data (the order of a skill's clips) |
 | The steps of a frame | schedule.ts IN_FRAME | the engine's from the start; the logs only for hits before jumps and bursts before ticks |
 | On one frame the hits of an operator with one that uses up an infliction come first | schedule.ts consumerOperators | one log |
 | Then by operator id | schedule.ts dueBefore | arbitrary; the owner: too rare to matter |
@@ -521,13 +534,10 @@ First: Ancient Canal, Eminent Repute, Grand Vision, Grizzled Edge, OBJ Velocitou
 
 | feature (kits) | how |
 |---|---|
-| `trigger.cooldown` 33, `trigger.cooldownClock` 8, `trigger.cooldownPer` 3 | the frame it is over, by trigger, in a file of its own beside `buffs`; `holds.rs` moves those on the world's clock |
-| `a trigger by the controlled operator` 14, `condition eventOperator` 4 | listeners: who is known where the event is made; the compiler answers for each |
-| `event fightStart` 18 | an event before the first frame |
+| `condition eventOperator` 4 | listeners: who is known where the event is made; the compiler answers for each |
 | `event attacked` 7, `event enemyCharge` 1 | a coming thing on the enemy's clock |
-| `trigger.maxPerCast` 5, `trigger.maxCount` 1, `trigger.chance` 3 | counts beside the cooldown; a draw of the fight's random numbers |
 | `action jump` 4, `action cast` 4, `action endAction` 1, `action cancelHits` 1, `action choose` 2 | things on the schedule for this very frame where the order allows it, so `casts` needn't be above `triggers` |
-| `trigger.afterHits` 4, `a delay on an event that isn't a cast` 3 | a step of `Step`; `Delay` without its cast |
+
 | `two interruptible marks` 4, `skill.windows` 2, `a conditional skill window` 2, `skill.cooldownGroup` 2, `skill.cooldownGroupSets` 1, `a chain with alternatives` 1, `timing recasts` 2, `skill.beside with a condition` 2, `buff.basicAttack` 1 | the compiled skill's lists get longer; `gates.rs` asks a condition |
 | `hit.world` 3, `action hits.world` 2, `hit.enemyDelay` 1, `hit.enemyHeld` 1, `a number of landings the fight changes` 2, `hit.landedCount` 1, `0 landings at 1 frames` 2, `0 landings at 11 frames` 1, `0 landings at 23 frames` 1, `0 landings at 35 frames` 1 | an entry of the schedule says whose clock; a number read as the cast starts (0 landings at a frame: none until the fight says more) |
 | `skill.takesControl` 2, `hit.followsControlled` 1, `action endControl` 1, `timing resets (a dilation back to 1)` 1, `a hit-stop on the target` 1 | the controlled operator becomes state: `fight`, not `model`; the last three are `stops.rs` and `holds.rs` |

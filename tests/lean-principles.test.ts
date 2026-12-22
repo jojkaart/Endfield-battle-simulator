@@ -11,6 +11,8 @@ import { CEILINGS, coreFiles, kindsOf, sizesOf, stateFieldsOf } from "../scripts
 import { supportedFights } from "./helpers/lean.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 import { madeUpFights } from "./helpers/lean-rules.ts";
+import { testTimeout } from "./helpers/timeout.ts";
+import "./lean-acting.test.ts";
 import "./lean-player.test.ts";
 import "./lean-rules.test.ts";
 

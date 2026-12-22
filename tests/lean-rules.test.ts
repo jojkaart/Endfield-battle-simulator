@@ -4,16 +4,10 @@
 import { describe, expect, it } from "vitest";
 import type { KitApplication, KitBuff, KitTrigger } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
-import { hitOf, play, press, type Act, type Kit, type Landed } from "./helpers/lean-rules.ts";
+import { gives, hitOf, inflict, onCast, play, press, raises, strike, when, type Act, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
 builtCore();
 
-const strike: Act = { kind: "battle" };
-const raises = (id: string, value: number, more: Partial<KitBuff> = {}): KitBuff => ({ id, label: id, target: "self", duration: 2, modifiers: [{ zone: "damageBonus", value }], ...more });
-const when = (id: string, on: KitTrigger["on"], action: KitTrigger["do"][number], more: Partial<KitTrigger> = {}): KitTrigger => ({ id, on, by: "self", do: [action], ...more });
-const gives = (buff: string) => ({ kind: "buff", buff }) as const;
-const inflict = (element: "fire" | "cryst", stacks = 1): KitApplication => ({ kind: "infliction", element, stacks });
-const onCast = (kind: "battle" | "combo" | "ultimate"): KitTrigger["on"] => ({ event: "cast", kinds: [kind] });
 
 describe("damage", () => {
   it("adds up what one zone gets and multiplies the zones", () => {

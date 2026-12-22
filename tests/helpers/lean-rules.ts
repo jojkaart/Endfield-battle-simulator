@@ -1,7 +1,7 @@
 // Made-up kits for a rule's test (tests/lean-rules.test.ts, tests/lean-player.test.ts): two operators without weapon,
 // gear or potentials, "a" whom the player controls and "b" beside them, whose skills, buffs and triggers a test writes.
 // Played by the lean core and by the engine; both must come to the same landings and state.
-import { createContext, playRules, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type PolicyRule, type PolicyStep, type RuleList, type SkillData, type SkillTiming, type SkillType, type TimelineScenario } from "@efsim/engine";
+import { createContext, playRules, type GameData, type KitApplication, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type PolicyRule, type PolicyStep, type RuleList, type SkillData, type SkillTiming, type SkillType, type TimelineScenario } from "@efsim/engine";
 import { ComparedFight, LeanCore, compareFight, compileFight, compileRules, engineReplay, pressesOf, type Player } from "@efsim/lean";
 import { expect } from "vitest";
 import { readFight } from "../../scripts/lean.ts";
@@ -28,6 +28,15 @@ export interface Kit {
   readonly buffs?: readonly KitBuff[];
   readonly triggers?: readonly KitTrigger[];
 }
+
+export const strike: Act = { kind: "battle" };
+/** An operator's own buff of 2 s that raises their damage. */
+export const raises = (id: string, value: number, more: Partial<KitBuff> = {}): KitBuff => ({ id, label: id, target: "self", duration: 2, modifiers: [{ zone: "damageBonus", value }], ...more });
+/** A trigger on what its operator does. */
+export const when = (id: string, on: KitTrigger["on"], action: KitTrigger["do"][number], more: Partial<KitTrigger> = {}): KitTrigger => ({ id, on, by: "self", do: [action], ...more });
+export const gives = (buff: string) => ({ kind: "buff", buff }) as const;
+export const inflict = (element: "fire" | "cryst", stacks = 1): KitApplication => ({ kind: "infliction", element, stacks });
+export const onCast = (kind: "battle" | "combo" | "ultimate"): KitTrigger["on"] => ({ event: "cast", kinds: [kind] });
 
 /** What a test's fight has of its own beside the example's enemy and options. */
 type More = Partial<Omit<TimelineScenario, "options">> & { readonly options?: Partial<TimelineScenario["options"]> };

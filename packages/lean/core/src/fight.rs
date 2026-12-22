@@ -3,8 +3,9 @@
 use crate::acting::Acts;
 use crate::buffs::Buffs;
 use crate::events::Events;
+use crate::limits::Limits;
 use crate::model::Model;
-use crate::random::Random;
+use crate::random::{CHANCES, CRITS, Random};
 use crate::resources::{Cooldowns, Energy, Sp};
 use crate::schedule::Schedule;
 use crate::stagger::Stagger;
@@ -31,7 +32,10 @@ pub struct Fight {
     pub cooldowns: Cooldowns,
     pub windows: Windows,
     pub stops: Stops,
-    pub random: Random,
+    pub limits: Limits,
+    pub crits: Random,
+    /// For what a kit's trigger leaves to chance: the crits stay the same whatever a kit draws.
+    pub chances: Random,
     #[serde(skip)]
     pub events: Events,
     /// What happened so far; no rule reads it.
@@ -54,7 +58,9 @@ impl Fight {
             cooldowns: Cooldowns::new(model),
             windows: Windows::new(model),
             stops: Stops::new(),
-            random: Random::new(seed),
+            limits: Limits::new(),
+            crits: Random::new(seed, CRITS),
+            chances: Random::new(seed, CHANCES),
             events: Events::default(),
             statistics,
         }

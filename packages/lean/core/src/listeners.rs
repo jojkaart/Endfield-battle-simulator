@@ -12,6 +12,7 @@ pub struct Listeners {
     pub hit: Vec<[Vec<TriggerId>; 2]>,
     /// By skill.
     pub cast: Vec<Vec<TriggerId>>,
+    pub fight_start: Vec<TriggerId>,
     /// By buff.
     pub buff_given: Vec<Vec<TriggerId>>,
     /// By buff, then whether it was used up.
