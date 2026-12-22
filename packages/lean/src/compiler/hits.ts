@@ -10,6 +10,7 @@ import {
   reactionBase,
   skillValue,
   spGrantOf,
+  type AttrType,
   type BattleEvent,
   type KitHit,
   type Predicate,
@@ -53,7 +54,6 @@ export interface HitOwner {
   /** Of a skill's own timeline, not a trigger's. */
   readonly ofSkill: boolean;
 }
-
 
 export class Hits {
   readonly list: object[] = [];
@@ -138,7 +138,7 @@ export class Hits {
     } = hit;
     team.gaps.rest(rest, "hit", reader.where);
     team.gaps.lackIf(branch !== undefined && !ofSkill, reader.where, "a branch of a trigger's hits");
-    team.gaps.lackIf(poiseOnly && (applies ?? buffs ?? energy ?? sp), reader.where, "a hit that only staggers and gives something");
+    team.gaps.lackIf(poiseOnly && (applies ?? buffs ?? energy ?? gains ?? heals ?? sp), reader.where, "a hit that only staggers and gives something");
     const finisher = ofSkill && team.data.skills[skillId]?.timing?.specification === FINISHER;
     const landings = this.landings(hit, reader);
     team.gaps.lackIf(!ofSkill && landings.times !== null, reader.where, "how often a trigger's hit lands, where the fight says it");
@@ -157,10 +157,10 @@ export class Hits {
       ...(crit ? { crit } : {}),
       ...(reaction ? { reaction: true } : {}),
     });
-    const { always, read, extra } = this.strength(hit, reader, finisher);
+    const { always, before, atDamage } = this.strength(hit, reader, finisher);
     const ofClass = classOfHit(operator, hit, finisher, this.ofItsOwn(hit, reader));
     const applied = this.applications.ofHit(applies ?? [], reader);
-    const multiplier = { strength: times(read, amountOf(always)) };
+    const multiplier = { strength: times(before, amountOf(always)) };
     this.list.push({
       operator,
       kind,
@@ -174,7 +174,7 @@ export class Hits {
       otherwise,
       atCast: this.atCast(hit, landings.onlyIf, kind, reader),
       damage: poiseOnly ? "onlyStagger" : fixedDamage === undefined ? multiplier : "fixed",
-      extra,
+      atDamage,
       finisher,
       rolls: fixedDamage === undefined && this.critIsAsked(event),
       consumes: ofSkill && usesUpInfliction(hit),
@@ -267,45 +267,37 @@ export class Hits {
     return known;
   }
 
-  /** The hit's multiplier: the part that is always so, what the fight reads for it, and more under a condition. */
-  private strength(hit: KitHit, reader: Reader, finisher: boolean): { always: Part; read: Value; extra: object | null } {
+  /** The hit's multiplier: what is always so, and what the fight reads before the hit does anything or as it deals its damage. */
+  private strength(hit: KitHit, reader: Reader, finisher: boolean): { always: Part; before: Value; atDamage: Value } {
     const { team, expressions } = this;
+    const [before, atDamage]: [Value[], Value[]] = [[], []];
+    const value = (of: ValueExpr) => (readsConsumed(of) ? expressions.value(of, { ...reader, readsFight: false }) : expressions.value(of, reader));
     const parts = (hit.scale ?? []).map((key) => part(`${reader.skillId} ${key}`, this.number(key, reader)));
     const { reaction, status } = hit;
     if (reaction) parts.push(part(`the ${reaction.kind}'s`, reactionBase(reaction.kind, reaction.level ?? 1)));
     const kind = reaction?.kind ?? status;
     if (kind) parts.push(part("the level coefficient", levelCoefficient(team, reader.operator, kind)));
     for (const { zone, key } of hit.bonuses ?? []) if (zone === "multiplicative") parts.push(part("the hit's own", 1 + this.number(key, reader)));
-    let read = hit.scaleValue === undefined ? { fixed: 1 } : expressions.value(hit.scaleValue, reader);
+    if (hit.scaleValue !== undefined) (readsConsumed(hit.scaleValue) ? atDamage : before).push(value(hit.scaleValue));
     if (hit.base !== undefined) {
-      const base = expressions.value(hit.base, { ...reader, attribute: (attribute) => this.buffs.attribute(reader.operator, attribute, null) });
+      const attribute = (of: AttrType) => this.buffs.attribute(reader.operator, of, null);
+      const base = expressions.value(hit.base, { ...reader, readsFight: false, attribute });
       if (isFixed(base)) parts.push(part("the hit's own base", base.fixed));
-      else read = productOf([read, base]);
+      else atDamage.push(base);
     }
     if (hit.factor !== undefined) parts.push(part("the hit's factor", hit.factor));
     if (finisher) parts.push(part("the finisher's", 1 + finisherModifier(team.data, team.ctx.enemy.id).value));
     const reaching = this.shareThatReaches(hit, reader.operator);
     if (isFixed(reaching) && reaching.fixed !== 1) parts.push(part("the share that reaches the enemy", reaching.fixed));
-    let extra: object | null = null;
-    for (const { value, if: condition, ...rest } of hit.extraScale ?? []) {
+    else before.push(reaching);
+    for (const { value: factor, if: condition, ...rest } of hit.extraScale ?? []) {
       team.gaps.rest(rest, "extraScale", reader.where);
-      if (condition !== undefined && "consumedAtLeast" in condition) {
-        // The one thing of the hit that is known only after it applied something.
-        read = { product: [read, expressions.value({ if: condition, then: value, else: 1 }, reader)] };
-        continue;
-      }
-      // It is judged before anything of the hit happened (landing.rs), its infliction stacks used up included.
-      const compiled = expressions.condition(condition, { ...reader, event: [] });
-      if (compiled === "never") continue;
-      const factor = expressions.mustBeFixed(value, reader, "an extra multiplier");
-      if (compiled === null) {
-        parts.push(part("an extra multiplier", factor));
-        continue;
-      }
-      team.gaps.lackIf(extra, reader.where, "two extra multipliers with a condition");
-      extra = { condition: compiled, factor };
+      const more: ValueExpr = condition === undefined ? factor : { if: condition, then: factor, else: 1 };
+      const compiled = value(more);
+      if (isFixed(compiled)) parts.push(part("an extra multiplier", compiled.fixed));
+      else (readsConsumed(more) ? atDamage : before).push(compiled);
     }
-    return { always: { product: parts }, read: isFixed(reaching) ? read : productOf([read, reaching]), extra };
+    return { always: { product: parts }, before: productOf(before), atDamage: productOf(atDamage) };
   }
 
   /** How much of a projectile that nobody aims reaches the enemy: whom the player controls says where its operator stands. */
@@ -396,6 +388,11 @@ function comesAs(hit: KitHit): string {
 
 function usesUpInfliction(hit: KitHit): boolean {
   return hit.applies?.some((application) => application.kind === "consumeInfliction") === true;
+}
+
+/** Whether an expression asks for the infliction stacks the hit used up: known only once it has applied what it does. */
+function readsConsumed(expression: unknown): boolean {
+  return /"consumed(AtLeast)?"/.test(JSON.stringify(expression) ?? "");
 }
 
 /** Whether an expression names a stack one of these gains changes. */

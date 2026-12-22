@@ -2,7 +2,7 @@
 // made-up kit a rule, as tests/lean-rules.test.ts has them: the engine plays every fight beside it and must agree.
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
-import { Attr, type KitApplication, type KitBuff, type KitHit, type KitTrigger } from "@efsim/engine";
+import { Attr, type KitApplication, type KitBuff, type KitHit, type KitTrigger, type ValueExpr } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
 import { gives, hitOf, inflict, onCast, play, raises, strike, when, type Act, type EndState, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
@@ -85,6 +85,13 @@ describe("what a hit gives after its damage", () => {
   it("is multiplied by one more number where something held before the hit did anything", () => {
     const burns: Act = { kind: "battle", hits: [{ extraScale: [{ value: 2, if: { enemyStatus: "combustion" } }], applies: [{ kind: "forcedReaction", status: "combustion" }] }] };
     expect(played({ skills: { burns } }, "burns", "burns").landed.filter(([, what]) => what === "a.burns 1").map(([, , damage]) => damage)).toEqual([1, 2]);
+  });
+
+  it("has the multiplier the fight says before the hit applies anything, or a trigger on that acts", () => {
+    const count: KitTrigger = when("count", { event: "inflictionApplied" }, { kind: "gain", gains: [{ stack: "own", amount: 1 }] }, { beforeDamage: true });
+    const reads = (value: ValueExpr): Act => ({ kind: "battle", hits: [{ scaleValue: { sum: [1, value] }, applies: [inflict("fire")] }] });
+    const after = (value: ValueExpr) => played({ skills: { reads: reads(value) }, stacks: [{ id: "own", label: "own", max: 9 }], triggers: [count] }, "reads", "reads").landed.filter(([, what]) => what === "a.reads 1").map(([, , damage]) => damage);
+    expect([after({ enemyInflictionStacks: "fire" }), after({ stackCount: "own" })]).toEqual([[1, 2], [1, 2]]);
   });
 
   it("uses an infliction up after the damage it raised, and before the buff that asks for it", () => {
@@ -410,10 +417,37 @@ describe("a combo that repeats what opened its window", () => {
     expect(after(75, "crack", "crush").vulnerable).toMatchObject({ stacks: 1 });
   });
 
+  it("repeats it at a second press in the window too where the kit says so, as it opened last", () => {
+    const quick: Act = { kind: "combo", cooldown: 0, hits: [{ applies: [{ kind: "infliction", element: "window" }] }] };
+    const { state } = play({ a: { skills: { ...skills, quick }, triggers: lights } }, [[0, "a.fire"], [40, "a.cryst"], [50, "a.quick"], [90, "a.quick"]], { durationFrames: 110 });
+    expect(state.statuses.reactions.map((x) => x?.level ?? 0)).toEqual([0, 0, 1, 0]);
+  });
+
   it("repeats nothing at a second press in the window", () => {
     const quick: Act = { ...repeats, cooldown: 0 };
     const { state } = play({ a: { skills: { fire: skills.fire, quick }, triggers: lights } }, [[0, "a.fire"], [30, "a.quick"], [70, "a.quick"]], { durationFrames: 90 });
     expect(state.statuses.infliction?.stacks).toBe(2);
+  });
+});
+
+describe("using up an infliction", () => {
+  it("leaves it alone where there is nothing to use up, or less than that", () => {
+    const takes: Act = { kind: "battle", hits: [{ applies: [{ kind: "consumeInfliction", stacks: { stackCount: "own" } }] }] };
+    const kit = { skills: { fire: applies(inflict("fire", 2)), takes }, stacks: [{ id: "own", label: "own", max: 9 }], buffs: [raises("own", 0.5)], triggers: [when("own", { event: "inflictionConsumed" }, gives("own"))] };
+    const { state } = played(kit, "fire", "takes");
+    expect([state.statuses.infliction?.stacks, state.buffs.active.length]).toEqual([2, 0]);
+  });
+});
+
+describe("a reaction's own damage", () => {
+  it("has the debuffs its hit gives afterwards, but for Corrosion's", () => {
+    const after = (element: "pulse" | "natural", value: number) => {
+      const skills = { cryst: applies(inflict("cryst")), makes: { kind: "battle", hits: [{ applies: [inflict(element)], buffs: [{ buff: "own" }] }] } } as const;
+      const debuff: KitBuff = { ...raises("own", 0), target: "enemy", modifiers: [{ zone: "damageTaken", value }] };
+      return played({ skills, buffs: [debuff] }, "cryst", "makes").landed.at(-1)?.[2] as number;
+    };
+    const raisedBy = (element: "pulse" | "natural") => after(element, 0.5) / after(element, 0);
+    expect([raisedBy("pulse"), raisedBy("natural")].map((x) => Number(x.toFixed(2)))).toEqual([1.5, 1]);
   });
 });
 
