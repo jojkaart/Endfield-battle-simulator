@@ -77,13 +77,15 @@ and battle skills until something lights up). Then:
 7. Si's battle skill when her button shows it (not Initial Stroke) and
    either Rossi's ultimate gauge is at least half full or Si's combo is
    lit.
-8. Rossi's battle skill at 100 SP.
-9. Akekuri's battle skill only when SP is about to overflow (250 or more).
+8. Akekuri's battle skill only when SP is about to overflow (250 or
+   more), and not during her own ultimate.
+9. Rossi's battle skill at 100 SP.
 
 Never pressed: Mimino's MOVE 2, Si's Initial and Final Stroke. 12 rules,
 no timer; one gauge to glance at (Rossi's, rule 7). If you'd rather not
 watch it, press Si's battle skill whenever the button offers it: −1.2% ±
-1.0 played casually, a tie. The simulated casual player and the precise
+1.0 played casually, a tie (measured before rules 3 and 8 took their last
+form). The simulated casual player and the precise
 one have the same best list here.
 
 ### With Gilberta
@@ -118,7 +120,7 @@ from the list's own fight and learns from them (docs/design/rules.md
 list. Round 88 ran the same search for each of five candidates for
 Mimino's slot and then tried every edit any of them kept on all the
 others; Mimino's list took two, Akekuri's ultimate (rule 3) from
-Perlica's search and Akekuri's battle skill (rule 9) from
+Perlica's search and Akekuri's battle skill (rule 8) from
 Pogranichnik's. The example checks pass for all the lists here.
 
 ## Numbers
