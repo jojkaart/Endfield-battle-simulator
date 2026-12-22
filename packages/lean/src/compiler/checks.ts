@@ -63,11 +63,9 @@ export function checkFight(ctx: TimelineContext, gaps: Gaps): void {
       gaps.lack(operator, "an operator without a kit");
       return gaps.refuse();
     }
-    // Its skills, buffs and triggers are the compiler's; its assumptions and conditions are in them already.
-    const { operator: _operator, skills: _skills, buffs: _buffs, triggers: _triggers, assumptions: _assumptions, activeConditions: _conditions, statusTweaks: _tweaks, stacks, ...rest } = kit;
+    // Its skills, buffs, stacks and triggers are the compiler's; its assumptions and conditions are in them already.
+    const { operator: _operator, skills: _skills, buffs: _buffs, triggers: _triggers, assumptions: _assumptions, activeConditions: _conditions, stacks: _stacks, statusTweaks: _tweaks, ...rest } = kit;
     gaps.rest(rest, "kit", operator);
-    for (const stack of stacks) gaps.lack(`${operator} stack ${stack.id}`, "a kit stack");
-
   }
 }
 

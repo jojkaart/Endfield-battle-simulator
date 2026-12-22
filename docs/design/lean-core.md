@@ -519,31 +519,30 @@ opposite conditions would both land where the first one's effect meets the other
 only staggers; what comes after a hit's damage; reactions made without an infliction or used up; what a trigger applies,
 by the same steps as a hit's; the panel's damage against Staggered enemies; Electrification and Corrosion, which one
 function of statuses.rs adds to a hit's zones, and Corrosion's growth, counted when someone asks for it and before a
-stop holds it, so that no step of the fight is needed; what a kit makes of its reactions.
+stop holds it, so that no step of the fight is needed; what a kit makes of its reactions; the four physical statuses by
+one procedure and a table (which use up Vulnerable, which land before their hit), a Breach's zone in the same function as
+Electrification's; what a Shatter sets off; a cue on a reaction and its level.
 
 | feature (kits) | how |
 |---|---|
 | `hit.bonuses` 4 | a class of its own: the fixed part of a bonus folds, the rest is `extra` as there is |
 | `application forcedBurst` 1 | a burst scheduled without its infliction |
-| `physical status knockdown` 4, `physical status crush` 3, `physical status breach` 1 | `lift` made general over the physical statuses: which stacks it takes, its strength by them |
 | `an infliction of event` 2, `an infliction of window` 1, `an infliction of enemy` 1 | a kind of element judged when it is applied |
-| `event shatter` 3, `beforeDamage on shatter` 1 | the event is there; the rule of the Lift that Shatters (above) comes with it |
-| `condition enemyPhysical` 1, `value enemyInflictionStacks` 1 | one function each of `statuses.rs` or `stagger.rs`, called by conditions.rs |
-| `consumeInfliction.stacks` 1, `hit.reaction` 1, `hit.status` 1, `physicalStatus.multiplierKey` 1, `physical status event` 1, `hit.base` 1, `hit.zoneScale` 1 | one or two lines each with its kit; most are the compiler's (a class of its own, a multiplier folded) |
+| `value enemyInflictionStacks` 1 | one function of `statuses.rs`, called by conditions.rs |
+| `consumeInfliction.stacks` 1, `hit.reaction` 1, `hit.status` 1, `physical status event` 1, `hit.base` 1, `hit.zoneScale` 1 | one or two lines each with its kit; most are the compiler's (a class of its own, a multiplier folded) |
 | `condition enemyRank`, against 26 enemies | Rossi's ultimate stops elites. The compiler folds the rank; for these the tables give none, and the engine takes the condition as not met |
-| `a control-immune enemy`, 2 enemies | a control holds the debuffs of whoever gave it, and not the enemy |
+| `a control-immune enemy`, 2 enemies | a control holds the debuffs of whoever gave it, and not the enemy. How long each operator's controls still do is no state of its own: the control is a buff on the enemy (`condition enemyControl`, set B), here one per operator that runs through a freeze, and its end is what `freeze` counts from |
 
 **Set B, what a kit remembers and gives.** `buffs.rs`, `giving.rs`, `resources.rs`, `conditions.rs`, `damage.rs`; `buffs.ts`,
 `expressions.ts`, `giving.ts`.
 
 | feature (kits) | how |
 |---|---|
-| `a kit stack` 12, `condition stack` 11, `value stackCount` 1, `hit.gains` 5, `hit.requires` 2, `action gain` 11, `event stackAtLeast` 4 | first try a stack as a buff without effects and with a limit; a file of its own only for what that can't say (a stack kept at its cap, taken in part) |
+
 | `modifier.percent` 4 | a share of a panel's attribute: DEF left out, by name; the main attributes with their row below |
-| `condition enemyControl` 1 | behind `modifier.if`, for Fluorite: whether a control of a kind is on the enemy, which `statuses.rs` doesn't keep yet |
-| `action energy` 7, `buff.blocksEnergy` 6, `skill.energyBlockSeconds` 2, `action clearEnergy` 1, `ultimate energy for SP in several parts` 3 | a deed; a frame until which an operator gains none, in `Energy`; several `energyComes` |
+| `condition enemyControl` 1 | behind `modifier.if`, for Fluorite: whether a control of a kind is on the enemy. The control is a buff on the enemy, made by the compiler (as a skill's energy block is) and named by the application beside its event: `Applied::Control` gets the buff it gives. Only a control some kit asks for has one; the condition is `anyBuff` |
 | `a priority the fight changes` 6, `a priority that differs by the skill giving the buff` 1 | a value read when the buff is given |
-| `value if` 6, `value min` 2, `value buffLayers` 1, `value eventRemaining` 1, `condition buffLayers.below` 2 | variants of `Value`, and a second number of a condition. What a buff had left when it ended counts the frames a jump took from it, less those a hit-stop gave it (clock.ts dilateClocks, `skipped`) |
+| `value if` 6, `value min` 2, `value buffLayers` 2, `value eventRemaining` 1, `condition buffLayers.below` 2 | variants of `Value`, and a second number of a condition. What a buff had left when it ended counts the frames a jump took from it, less those a hit-stop gave it (clock.ts dilateClocks, `skipped`) |
 
 | `action buff.layers` 5, `action buff.to` 4, `action buff.untilFrame` 1, `action buff.duration` 1, `action extendBuff.atLeast` 1, `ending some of a buff's layers` 1 | fields of the deed |
 | `action link` 2, `a first tick that waits` 4, `buff.noTickAtEnd` 1, `a buff nothing gives` 1 | one field each |
@@ -582,14 +581,17 @@ begin with what frees a kit together:
 | sets | kits | what each lacks |
 |---|---|---|
 | B and C | OBJ Heavy Burden; Farsight | `modifier.percent`, DEF left out; `trigger.cooldown`; `event fightStart` |
-| B and C | Umbra of Frigid Eventide; Suffering's End | a stack (`a kit stack`, `condition stack`, `action gain`); `condition buffLayers.below`; both `trigger.cooldown` |
+| B | Suffering's End | `condition buffLayers.below` |
 | B and C | Sundered Prince, then Mountain Bearer | main attributes; `event fightStart`, for the second `trigger.cooldown` |
 | B and C | Bedazzling Night Debut, Dessert Moment | `action buff.to`, of a heal whoever was healed (events.rs `Event::subject`) |
 | B and C | Camille | `action link`, `action buff.layers`; `event linkGained` |
 | A and C | Ardelia, Antal | four of A's, then four of C's; two of A's, then six of C's |
 | A and B | Arclight | six of each |
 
-So set C begins with `trigger.cooldown` and `event fightStart`, set B with the stacks; all three merge once those are in.
+A kit's stack (`resources.rs` `Stacks`) is a number, not buffs without effects, which was tried first: Pogranichnik keeps
+up to 1000 SP in one, a gain at the cap changes nothing and tells nobody where a buff at its limit replaces the oldest, and
+some amounts have the sign the fight gives them. What blocks an operator's ultimate energy for some seconds is a buff, though
+the kit's data has a number for it (`team.ts`).
 
 ## Stage 3's map: statistics
 

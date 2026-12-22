@@ -79,7 +79,8 @@ describe("the kit compiler", () => {
 
   it("refuses what a rule of the core would be needed for", () => {
     expect(playing({ hits: [{ applies: [{ kind: "physicalStatus", status: "crush", forced: true }] }] })).toThrow("a forced crush isn't supported");
-    expect(playing({ hits: [{ gains: [] }] })).toThrow("hit.gains isn't supported");
+    const more = [1, 2].map((stacks) => ({ value: 2, if: { enemyVulnerable: stacks } }));
+    expect(playing({ hits: [{ extraScale: more }] })).toThrow("two extra multipliers with a condition isn't supported");
     const jumps = [{ at: 10, to: 20 }, { at: 10, to: 30 }].map((jump) => ({ ...jump, conditional: false }));
     expect(playing({ timing: { jumps } })).toThrow("two jumps on one frame without a condition isn't supported");
   });

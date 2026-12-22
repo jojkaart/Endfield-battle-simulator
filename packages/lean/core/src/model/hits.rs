@@ -1,6 +1,6 @@
 //! A hit: its damage, what it applies to the enemy and what it gives.
 
-use super::effects::Heal;
+use super::effects::{Heal, StackGain};
 use super::expressions::{Condition, Value};
 use crate::ids::{BuffId, ClassId, ControlId, HitId, OperatorId, SpSourceId};
 use crate::kinds::{ByLevel, Element, Physical, Reaction, SkillKind};
@@ -22,6 +22,8 @@ pub struct Hit {
     /// The hit that lands in its place where that doesn't.
     pub otherwise: Option<HitId>,
     pub damage: HitDamage,
+    /// Judged as the cast starts: without it the hit isn't one of the cast's.
+    pub at_cast: Option<Condition>,
     /// More damage under a condition, read before anything the hit does.
     pub extra: Option<Extra>,
     /// Always the damage on a Staggered enemy.
@@ -35,6 +37,7 @@ pub struct Hit {
     /// Before its damage.
     pub applies: Vec<Application>,
     pub applies_after: Vec<Application>,
+    pub gains: Vec<StackGain>,
     /// Given before its damage.
     pub buffs: Vec<GivenBuff>,
     pub buffs_after: Vec<GivenBuff>,

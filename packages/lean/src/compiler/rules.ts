@@ -12,6 +12,7 @@ import {
   type RuleList,
 } from "@efsim/engine";
 import type { Names } from "./compile.ts";
+import { inRange } from "./expressions.ts";
 import { Gaps } from "./gaps.ts";
 import { ELEMENTS, REACTION_OF, elementNamed } from "./words.ts";
 
@@ -102,6 +103,11 @@ class RuleCompiler {
       const { status, ...range } = cue.statusLevel;
       return this.range("statusLevel", range, (level) => this.reaction(status, level));
     }
+    if ("stacks" in cue) {
+      const { operator, stack, ...range } = cue.stacks;
+      const number = this.names.stacks.findIndex((x) => x.owner === operator && x.id === stack);
+      return this.range("stacks", range, (atLeast) => ({ fight: { stack: { stack: number, atLeast } } }));
+    }
     if ("stagger" in cue) return this.range("stagger", cue.stagger, (percent) => ({ staggerBar: percent }));
     if ("staggered" in cue) return cue.staggered ? "staggered" : { not: "staggered" };
     if ("since" in cue) {
@@ -128,8 +134,7 @@ class RuleCompiler {
   /** At least so much of something, less than so much, or both. */
   private range(what: string, { atLeast, below, ...rest }: Range, enough: (amount: number) => object): object {
     this.gaps.rest(rest, `cue ${what}`, this.where);
-    const parts = [...(atLeast === undefined ? [] : [enough(atLeast)]), ...(below === undefined ? [] : [{ not: enough(below) }])];
-    return parts.length === 1 ? (parts[0] as object) : { all: parts };
+    return inRange({ ...(atLeast === undefined ? {} : { atLeast }), ...(below === undefined ? {} : { below }) }, enough);
   }
 
   /** So many stacks of an element, or of any; without a number, one. */

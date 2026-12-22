@@ -45,6 +45,8 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   operatorBuff: [],
   operatorModifier: [],
   product: [],
+  stack: ["atLeast", "below"],
+  stackCount: [],
   sum: [],
 };
 
@@ -86,6 +88,12 @@ function productOf(parts: readonly Value[]): Value {
 
 function apart(parts: readonly Value[]): [readonly number[], readonly Value[]] {
   return [parts.filter(isFixed).map((part) => part.fixed), parts.filter((part) => !isFixed(part))];
+}
+
+/** At least so much of something, less than so much, or both. */
+export function inRange({ atLeast, below }: { readonly atLeast?: number; readonly below?: number }, enough: (amount: number) => object): object {
+  const parts = [...(atLeast === undefined ? [] : [enough(atLeast)]), ...(below === undefined ? [] : [{ not: enough(below) }])];
+  return parts.length === 1 ? (parts[0] as object) : { all: parts };
 }
 
 function oneOf(parts: readonly Value[], how: "sum" | "product"): Value {
@@ -174,6 +182,7 @@ export class Expressions {
       const needed = atLeast === undefined ? 0 : this.mustBeFixed(atLeast, reader, "a number of layers");
       return { layers: { buff: team.buff(reader.operator, predicate.buffLayers), atLeast: needed } };
     }
+    if ("stack" in predicate) return inRange(predicate, (atLeast) => ({ stack: { stack: team.stack(reader.operator, predicate.stack), atLeast } }));
     if ("enemyBuff" in predicate) return this.anyDebuff((buff) => buff.gameBuff === predicate.enemyBuff);
     if ("enemyModifier" in predicate) return this.anyDebuff(hasModifier(predicate.enemyModifier));
     if ("eventOperator" in predicate) {
@@ -228,6 +237,7 @@ export class Expressions {
       if ("product" in value) return productOf(value.product.map((part) => this.value(part, reader)));
       const number: EventNumber | null = "consumed" in value ? "consumed" : "eventCount" in value ? "count" : "eventRecorded" in value ? "recorded" : null;
       if (number && reader.event.includes(number)) return number;
+      if ("stackCount" in value && reader.readsFight) return { stack: this.team.stack(reader.operator, value.stackCount) };
     }
     this.team.gaps.lack(reader.where, `value ${typeof value === "object" ? Object.keys(value)[0] : value}`);
     return { fixed: 0 };

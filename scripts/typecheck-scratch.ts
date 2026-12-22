@@ -27,7 +27,9 @@ export function projectConfig(root = ROOT): ts.ParsedCommandLine {
 /** The type errors of these files (absolute or relative to `root`), formatted as tsc prints them, and their count. */
 export function typeErrors(files: readonly string[], root = ROOT): { readonly count: number; readonly text: string } {
   const abs = files.map((f) => resolve(root, f));
-  const program = ts.createProgram(abs, projectConfig(root).options);
+  const { options, fileNames } = projectConfig(root);
+  // Nobody imports a file of declarations: the whole project has them all.
+  const program = ts.createProgram([...abs, ...fileNames.filter((f) => f.endsWith(".d.ts"))], options);
   const wanted = new Set(abs);
   const diagnostics = ts.getPreEmitDiagnostics(program).filter((d) => d.file && wanted.has(resolve(d.file.fileName)));
   const host: ts.FormatDiagnosticsHost = { getCanonicalFileName: (f) => f, getCurrentDirectory: () => root, getNewLine: () => "\n" };

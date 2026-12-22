@@ -1,10 +1,10 @@
 // Triggers: when each acts and what it does.
-import { FPS, triggerSkillId, type KitTrigger, type TriggerAction } from "@efsim/engine";
+import { FPS, triggerSkillId, type KitTrigger, type Predicate, type TriggerAction } from "@efsim/engine";
 import type { Action, ActionOf, Compile, Parts } from "./actions.ts";
 import { cancelHits, followUp, hitStop, judgeJump, jumpNow, openCombo, triggerHits } from "./acting.ts";
 import { apply } from "./applies.ts";
 import { numbersOf } from "./expressions.ts";
-import { changeCooldowns, endBuff, extendBuff, giveBuff, giveHeal, giveSp } from "./giving.ts";
+import { changeCooldowns, endBuff, extendBuff, gainStacks, giveBuff, giveEnergy, giveHeal, giveSp } from "./giving.ts";
 import type { Giver } from "./hits.ts";
 import type { Owned } from "./team.ts";
 
@@ -15,10 +15,13 @@ const DEEDS: { readonly [Kind in TriggerAction["kind"]]?: Compile<Kind> } = {
   cancelHits,
   cast: followUp,
   choose,
+  clearEnergy: () => "clearEnergy",
   cooldown: changeCooldowns,
   endAction: () => "endSkill",
   endBuff,
+  energy: giveEnergy,
   extendBuff,
+  gain: gainStacks,
   heal: giveHeal,
   hits: triggerHits,
   judgeJump,
@@ -95,13 +98,18 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
     beforeDamage,
     onlyFrom: ("fromKinds" in on && on.fromKinds) || null,
     byControlled: by === "controlled",
-    condition: expressions.condition(condition, reader),
+    condition: expressions.condition(on.event === "stackAtLeast" ? withStack(on, condition) : condition, reader),
     chance: chance === undefined ? null : expressions.mustBeFixed(chance, reader, "a trigger's chance"),
     limits: limitsOf(parts, part, reader),
     delay: delay || afterHits ? { frames: delay ?? 0, afterHits: afterHits === true, ofCast, leaves: launch ?? null, awaited: awaited === true || launch !== undefined } : null,
     // An action knows what those before it used up.
     actions: actions.flatMap((action) => compileAction(parts, action, { ...reader, event: [...reader.event, "consumed"] })),
   };
+}
+
+/** It hears every change of its stack (listeners.ts) and waits for so many of it. */
+function withStack({ stack, atLeast }: Extract<KitTrigger["on"], { event: "stackAtLeast" }>, condition: Predicate | undefined): Predicate {
+  return { all: [{ stack, atLeast }, ...(condition ? [condition] : [])] };
 }
 
 function choose(parts: Parts, { kind: _kind, options, ...rest }: ActionOf<"choose">, reader: Giver): object {

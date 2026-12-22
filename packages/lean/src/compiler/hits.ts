@@ -12,8 +12,11 @@ import {
   spGrantOf,
   type BattleEvent,
   type KitHit,
+  type Predicate,
   type SkillType,
   type SpKind,
+  type StackGain,
+  type StackRequirement,
   type ValueExpr,
 } from "@efsim/engine";
 import type { Applications } from "./applies.ts";
@@ -111,6 +114,7 @@ export class Hits {
       fixedDamage,
       frames,
       framesEvery: _framesEvery,
+      gains,
       heals,
       id,
       if: when,
@@ -118,6 +122,7 @@ export class Hits {
       poise,
       poiseControlledOnly,
       poiseOnly,
+      requires,
       scale,
       scaleValue,
       sp,
@@ -146,6 +151,7 @@ export class Hits {
       ...(crit ? { crit } : {}),
     });
     const { always, read, extra } = this.strength({ scale, factor, extraScale, scaleValue }, reader, finisher);
+
     const folded = { strength: always, energy: this.energyFactor(operator), stagger: this.staggerFactor(operator) };
     const applied = this.applications.ofHit(applies ?? [], reader);
     const multiplier = { strength: times(read, amountOf(always)) };
@@ -158,6 +164,7 @@ export class Hits {
       // Judged before anything the hit does. One that never holds stays: the hit's frame counts for its cast.
       condition: expressions.condition(when, { ...reader, event: [] }),
       otherwise,
+      atCast: requires === undefined ? null : expressions.condition(needed(requires), { ...reader, event: [] }),
       damage: poiseOnly ? "onlyStagger" : fixedDamage === undefined ? multiplier : "fixed",
       extra,
       finisher,
@@ -166,6 +173,7 @@ export class Hits {
       atkOfLastTick: atkSnapshot === true,
       applies: applied.before,
       appliesAfter: applied.after,
+      gains: [...this.stackGains(gains ?? [], reader), ...this.usedAsItLands(requires, reader)],
       buffs: this.given((buffs ?? []).filter((x) => x.beforeDamage), reader),
       buffsAfter: this.given((buffs ?? []).filter((x) => !x.beforeDamage), reader),
       sp: sp === undefined ? null : this.spGain(sp, reader, kind, spKind),
@@ -178,6 +186,42 @@ export class Hits {
     this.events.push(event);
     this.givenBy(operator, of.from).push(this.names.length);
     return this.names.push({ operator: team.id(operator), skillId, hitId: id }) - 1;
+  }
+
+  /** What is gained of a kit's stacks; those the build rules out are none. */
+  stackGains(gains: readonly StackGain[], reader: Reader): object[] {
+    const { team, expressions } = this;
+    return gains.flatMap(({ stack, amount, if: when, ...rest }, i) => {
+      team.gaps.rest(rest, "gain", reader.where);
+      const condition = expressions.condition(when, reader);
+      team.gaps.lackIf(reads([amount, when], gains.slice(0, i)), reader.where, "a gain that reads a stack the same moment changed");
+      return condition === "never" ? [] : [{ stack: team.stack(reader.operator, stack), amount: expressions.value(amount, reader), condition }];
+    });
+  }
+
+  /** What a hit uses up of the stack it needed at the cast. All of it, so that no trigger is left waiting for less. */
+  private usedAsItLands(requires: StackRequirement | undefined, reader: Reader): object[] {
+    if (!requires?.consume || requires.consumeAt !== "hit") return [];
+    const { stack, consume } = requires;
+    this.team.gaps.lackIf(consume !== true, reader.where, "a hit that uses up part of a stack");
+    const number = this.team.stack(reader.operator, stack);
+    return [{ stack: number, amount: { fixed: -(this.team.stacks[number]?.part.max as number) }, condition: null }];
+  }
+
+  /** What a cast uses up of its operator's stacks: of each, the most one of its hits does. */
+  usedByCast(hits: readonly KitHit[], reader: Reader): [stack: number, used: number][] {
+    const { team, expressions } = this;
+    const most = new Map<number, number>();
+    for (const { requires, if: when } of hits) {
+      if (!requires?.consume || requires.consumeAt === "hit") continue;
+      const { stack, atLeast, below, consume } = requires;
+      // Taken whatever the hits' condition says: without any of the stack there is none to take.
+      team.gaps.lackIf(when !== undefined || below !== undefined || (atLeast ?? 1) > 1, reader.where, "a cast that uses up a stack under a condition");
+      const number = team.stack(reader.operator, stack);
+      const used = consume === true ? (team.stacks[number]?.part.max as number) : expressions.mustBeFixed(consume, reader, "a part of a stack");
+      most.set(number, Math.max(most.get(number) ?? 0, used));
+    }
+    return [...most];
   }
 
   /** The hits of a skill or trigger: a list that grows as they are compiled. */
@@ -209,7 +253,7 @@ export class Hits {
       team.gaps.lackIf(extra, reader.where, "two extra multipliers with a condition");
       extra = { condition: compiled, factor };
     }
-    const read = hit.scaleValue === undefined ? { fixed: 1 } : expressions.value(hit.scaleValue, { ...reader, readsFight: false });
+    const read = hit.scaleValue === undefined ? { fixed: 1 } : expressions.value(hit.scaleValue, reader);
     return { always: { product: parts }, read, extra };
   }
 
@@ -260,7 +304,8 @@ export class Hits {
     return { product: [part(attrName(Attr.PoiseDamageOutputScalar), dealt), part("the enemy's", enemyAttr(ctx, Attr.PoiseDamageTakenScalar))] };
   }
 
-  private energyFactor(operator: number): Part {
+  /** What an operator's ultimate energy is multiplied by. */
+  energyFactor(operator: number): Part {
     const { ctx } = this.team;
     return part(attrName(Attr.UltimateSpGainScalar), attrTotal(ctx, this.team.panel(operator), Attr.UltimateSpGainScalar));
   }
@@ -268,12 +313,23 @@ export class Hits {
 
 /** What an entry of the schedule says of its hit, the same for all of a branch. */
 function comesAs(hit: KitHit): string {
-  const { count, detached, frames, launch } = hit;
-  return JSON.stringify([count, detached, frames, launch, usesUpInfliction(hit)]);
+  const { count, detached, frames, launch, requires } = hit;
+  return JSON.stringify([count, detached, frames, launch, requires, usesUpInfliction(hit)]);
 }
 
 function usesUpInfliction(hit: KitHit): boolean {
   return hit.applies?.some((application) => application.kind === "consumeInfliction") === true;
+}
+
+/** Whether an expression names a stack one of these gains changes. */
+function reads(expression: unknown, gains: readonly StackGain[]): boolean {
+  const text = JSON.stringify(expression) ?? "";
+  return gains.some(({ stack }) => text.includes(`"${stack}"`));
+}
+
+/** The stacks a hit needs as its cast starts. */
+function needed({ stack, atLeast, below }: StackRequirement): Predicate {
+  return { stack, ...(atLeast === undefined ? {} : { atLeast }), ...(below === undefined ? {} : { below }) };
 }
 
 /** The game's number for an attack on a Staggered enemy that a Stagger allows once. */

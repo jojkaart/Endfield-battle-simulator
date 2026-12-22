@@ -2,11 +2,105 @@
 // what a kit counts, and what raises more than damage.
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
-import type { KitBuffModifier } from "@efsim/engine";
+import type { KitBuff, KitBuffModifier, KitTrigger, StackDef, StackGain } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
-import { gives, hitOf, inflict, onCast, play, raises, strike, when, type Act } from "./helpers/lean-rules.ts";
+import { IDS, gives, hitOf, inflict, onCast, play, raises, strike, when, type Act, type EndState, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
 builtCore();
+
+describe("a kit's stack", () => {
+  const stack = (id: string, max: number, initial = 0): StackDef => ({ id, label: id, max, initial });
+  const gains = (...of: StackGain[]) => ({ kind: "gain", gains: of }) as const;
+  /** A battle skill of two hits whose multiplier is 1 and what is counted of `n` as each lands. */
+  const counted: Act = { kind: "battle", hits: [{ scaleValue: { sum: [1, { stackCount: "n" }] } }, { at: 9, scaleValue: { sum: [1, { stackCount: "n" }] } }] };
+  const damage = ({ landed }: { readonly landed: readonly Landed[] }) => landed.map(([, , x]) => x);
+
+  it("starts full or empty, and is counted between none and its limit", () => {
+    const kit = (amount: number) => ({ skills: { strike: { kind: "battle" as const, hits: [] } }, stacks: [stack("n", 3, 2)], triggers: [when("n", onCast("battle"), gains({ stack: "n", amount }))] });
+    const counts = (amount: number, casts: number) => play({ a: kit(amount) }, Array.from({ length: casts }, (_, i) => [40 * i, "a.strike"] as const)).state.stacks.counts;
+    expect([counts(1, 0), counts(1, 1), counts(1, 3), counts(-1, 1), counts(-1, 3)]).toEqual([[2], [3], [3], [1], [0]]);
+  });
+
+  it("is gained by a hit after what it applied, and read by the hits after that", () => {
+    const [, second] = counted.hits ?? [];
+    const chills: Act = { ...counted, hits: [{ applies: [inflict("cryst")], gains: [{ stack: "n", amount: 1, if: { enemyInfliction: "cryst" } }] }, { ...second }] };
+    expect(damage(play({ a: { skills: { strike: chills }, stacks: [stack("n", 3)] } }, [[0, "a.strike"]]))).toEqual([1, 2]);
+  });
+
+  it("counts for the very hit that uses it up", () => {
+    const bash: Act = { kind: "battle", hits: [{ scaleValue: { sum: [1, { stackCount: "n" }] }, gains: [{ stack: "n", amount: -3 }] }] };
+    expect(damage(play({ a: { skills: { bash }, stacks: [stack("n", 3, 2)] } }, [[0, "a.bash"], [30, "a.bash"]]))).toEqual([3, 1]);
+  });
+
+  it("sets something off when it changes and is so many, not when it is full already", () => {
+    const more = { kind: "hits", hits: [hitOf("more", { frames: [0] })] } as const;
+    const triggers = [when("n", onCast("battle"), gains({ stack: "n", amount: 1 })), when("more", { event: "stackAtLeast", stack: "n", atLeast: 2 }, more, { skill: "a.none" })];
+    const { landed } = play({ a: { skills: { strike, none: { kind: "battle", hits: [] } }, stacks: [stack("n", 3)], triggers } }, [0, 40, 80, 120].map((frame) => [frame, "a.strike"] as const));
+    expect(landed.filter(([, what]) => what === "a.none more").map(([frame]) => frame)).toEqual([40, 80]);
+  });
+
+  it("has come with the hit's early SP before its damage, else after the landing", () => {
+    const battle = (spBeforeDamage: boolean): Act => ({ kind: "battle", hits: [{ sp: 5, gains: [{ stack: "n", amount: 1 }], ...(spBeforeDamage ? { spBeforeDamage } : {}) }] });
+    const kit = (early: boolean) => ({ skills: { strike: battle(early) }, stacks: [stack("n", 3)], buffs: [raises("up", 0.5)], triggers: [when("up", { event: "stackAtLeast", stack: "n", atLeast: 1 }, gives("up"))] });
+    expect([true, false].map((early) => damage(play({ a: kit(early) }, [[0, "a.strike"], [30, "a.strike"]])))).toEqual([[1.5, 1.5], [1, 1.5]]);
+  });
+
+  it("decides as the cast starts which of its hits happen, and is used up once for all of them", () => {
+    const arrows = { stack: "n", atLeast: 1, consume: 1 };
+    const shot: Act = { kind: "battle", hits: [{ requires: arrows }, { at: 9, requires: arrows }, { at: 12, scaleValue: 0.5, requires: { stack: "n", below: 1 } }] };
+    const { landed, state } = play({ a: { skills: { shot }, stacks: [stack("n", 3, 1)], triggers: [when("n", onCast("battle"), gains({ stack: "n", amount: 1 }), { if: { stack: "n", atLeast: 1 } })] } }, [[0, "a.shot"], [40, "a.shot"]]);
+    expect(landed).toEqual([[5, "a.shot 1", 1], [9, "a.shot 2", 1], [52, "a.shot 3", 0.5]]);
+    expect(state.stacks.counts).toEqual([0]);
+  });
+
+  it("can be used up by a hit as it lands, whatever has been gained since the cast", () => {
+    const flames: Act = { kind: "battle", hits: [{ gains: [{ stack: "n", amount: 1 }] }, { at: 9, requires: { stack: "n", atLeast: 2, consume: true, consumeAt: "hit" } }] };
+    expect(play({ a: { skills: { flames }, stacks: [stack("n", 3, 2)] } }, [[0, "a.flames"]]).state.stacks.counts).toEqual([0]);
+    expect(play({ a: { skills: { flames }, stacks: [stack("n", 3, 1)] } }, [[0, "a.flames"]]).state.stacks.counts).toEqual([2]);
+  });
+
+  it("is each operator's own", () => {
+    const kit = (amount: number) => ({ skills: { strike: counted }, stacks: [stack("n", 9)], triggers: [when("n", onCast("battle"), gains({ stack: "n", amount }))] });
+    expect(damage(play({ a: kit(1), b: kit(3) }, [[0, "a.strike"], [20, "b.strike"]]))).toEqual([2, 2, 4, 4]);
+  });
+});
+
+describe("ultimate energy", () => {
+  const energyOf = ({ state }: { readonly state: EndState }) => state.energy.amounts[0];
+  const burst: Act = { kind: "ultimate", hits: [], energy: 300 };
+  /** On a battle skill, which costs no SP here. */
+  const onBattle = (action: KitTrigger["do"][number], more: Partial<KitTrigger> = {}) => when("energy", onCast("battle"), action, more);
+  const played = (kit: Kit, casts: readonly (readonly [number, string])[], startEnergy: number | "full" = 0) => energyOf(play({ a: { ...kit, skills: { strike: { kind: "battle", hits: [] }, burst, ...kit.skills } } }, casts, { startEnergy: { [IDS.a]: startEnergy } }));
+
+  it("comes from a kit as an amount or a share of the bar", () => {
+    expect([{ value: 10 }, { value: 0.5, percentOfMax: true }].map((x) => played({ triggers: [onBattle({ kind: "energy", ...x })] }, [[0, "a.strike"]]))).toEqual([10, 150]);
+  });
+
+  it("goes when a kit clears it", () => {
+    expect(played({ triggers: [onBattle({ kind: "clearEnergy" })] }, [[0, "a.strike"]], "full")).toBe(0);
+  });
+
+  it("isn't gained while a buff of the operator's blocks it, but for what a kit gives all the same", () => {
+    const block: KitBuff = { id: "block", label: "block", target: "self", duration: 1, blocksEnergy: true, modifiers: [] };
+    const gain = (ignoreBlock: boolean) => onBattle({ kind: "energy", value: 10, ignoreEfficiency: true, ...(ignoreBlock ? { ignoreBlock } : {}) });
+    const kit = (ignoreBlock: boolean): Kit => ({ buffs: [block], triggers: [when("block", onCast("ultimate"), gives("block")), gain(ignoreBlock)] });
+    const casts = [[0, "a.burst"], [29, "a.strike"], [30, "a.strike"]] as const;
+    expect([played(kit(false), casts, "full"), played(kit(true), casts, "full")]).toEqual([10, 20]);
+  });
+
+  it("isn't gained for the seconds an ultimate itself blocks it, longer by the stops of the world", () => {
+    const stop = { timing: { slowdowns: [{ from: 0, scales: new Array<number>(10).fill(0) }] } };
+    const blocking: Act = { ...burst, ...stop, energyBlockSeconds: 1 };
+    const kit: Kit = { skills: { burst: blocking }, triggers: [onBattle({ kind: "energy", value: 10, ignoreEfficiency: true })] };
+    expect(played(kit, [[0, "a.burst"], [39, "a.strike"], [40, "a.strike"]], "full")).toBe(10);
+  });
+
+  it("comes for a battle skill's SP in the shares the kit gives, each at its frame while the cast runs", () => {
+    const parts: Act = { kind: "battle", hits: [], sp: 100, teamEnergy: [{ frame: 5, ratio: 0.25 }, { frame: 20, ratio: 0.75 }] };
+    const after = (frame: number) => energyOf(play({ a: { skills: { strike: parts, burst } } }, [[0, "a.strike"]], { durationFrames: frame })) as number;
+    expect([after(4), after(19) / after(20)]).toEqual([0, 0.25]);
+  });
+});
 
 describe("a buff a cast keeps", () => {
   it("raises, where its kit says so, all its operator does until the cast is over", () => {

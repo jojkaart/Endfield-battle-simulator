@@ -17,14 +17,14 @@ import { LEVELS, byElement, byPhysical, byReaction, bySkillKind } from "./words.
 
 export function compileListeners(team: Team, { applications, buffs, hits }: { readonly applications: Applications; readonly buffs: Buffs; readonly hits: Hits }): object {
   const asked: BattleEvent[] = [];
-  const hear = (event: BattleEvent): number[] => {
+  const hear = (event: BattleEvent, stacks: Readonly<Record<string, number>> = {}): number[] => {
     asked.push(event);
     return team.triggers.flatMap(({ operator, part }, number) => {
       const owner = team.id(operator);
       // Which kind of skill is behind an event, and whether its operator is the controlled one, the fight knows
       // (triggers.rs hear_one).
       const on = { ...part.on, fromKinds: undefined } as TriggerOn;
-      return eventMatches(on, event, owner, {}) && causeMatches(part.by, event, owner, on) ? [number] : [];
+      return eventMatches(on, event, owner, stacks) && causeMatches(part.by, event, owner, on) ? [number] : [];
     });
   };
   const byOperator = (event: (operator: string) => BattleEvent) => team.builds.map((build) => hear(event(build.operator)));
@@ -35,6 +35,8 @@ export function compileListeners(team: Team, { applications, buffs, hits }: { re
     sp: hits.spSources.map(({ operator, kind, natural, sourceType }) =>
       hear({ type: "sp", frame: 0, operator: team.id(operator), amount: 1, kind, natural, ...(sourceType !== undefined ? { sourceType } : {}) }),
     ),
+    // How many of it a trigger waits for is part of its condition (triggers.ts).
+    stackChanged: team.stacks.map(({ operator, part }) => hear({ type: "stacks", frame: 0, operator: team.id(operator), changed: [part.id] }, { [part.id]: Infinity })),
     ...castAndBuffs(team, buffs, hear),
     ...statuses(applications.controls, ofStatus),
     fightStart: hear({ type: "fightStart", frame: 0, operator: team.id(team.controlled) }),
@@ -56,7 +58,7 @@ function checkTriggers(team: Team, asked: readonly BattleEvent[]): void {
     const { on } = part;
     const anyOfItsKind = { event: on.event } as TriggerOn;
     // Only the controls the team applies were asked for: a trigger on another never acts either.
-    const isAsked = on.event === "control" || asked.some((event) => event.type === on.event || eventMatches(anyOfItsKind, event, "", {}));
+    const isAsked = on.event === "control" || on.event === "stackAtLeast" || asked.some((event) => event.type === on.event || eventMatches(anyOfItsKind, event, "", {}));
     team.gaps.lackIf(!isAsked, where, `event ${on.event}`);
     team.gaps.lackIf(on.event === "physicalStatus" && on.forced !== undefined, where, "event physicalStatus.forced");
   }

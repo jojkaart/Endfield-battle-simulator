@@ -27,6 +27,7 @@ pub struct Model {
     pub operators: Vec<Operator>,
     pub skills: Vec<Skill>,
     pub hits: Vec<Hit>,
+    pub stacks: Vec<Stack>,
     pub buffs: Vec<Buff>,
     pub triggers: Vec<Trigger>,
     pub classes: Vec<DamageClass>,

@@ -1,12 +1,13 @@
-//! Giving and taking: a buff, with how long it lasts from now and what it is worth, SP, ultimate energy, cooldowns.
+//! Giving and taking: a buff, with how long it lasts from now and what it is worth, a kit's stacks, SP, ultimate energy,
+//! cooldowns.
 
 use crate::buffs::ActiveBuff;
-use crate::conditions::{Moment, amount};
+use crate::conditions::{Moment, amount, met};
 use crate::damage::{NO_CAST, zones};
 use crate::events::Happened;
 use crate::fight::Fight;
 use crate::ids::{BuffId, CastId, OperatorId};
-use crate::model::{CooldownChange, Heal, Healed, Model, SpGain, Value};
+use crate::model::{CooldownChange, Heal, Healed, Model, SpGain, StackGain, Value};
 use crate::statistics::EnergyFrom;
 use crate::time::{Frame, NEVER, rounded};
 use crate::zones::Zone;
@@ -66,6 +67,19 @@ pub fn extend_buff(fight: &mut Fight, id: BuffId, frames: &Value, moment: Moment
     fight.buffs.extend(id, frames, fight.now);
 }
 
+/// Gives an operator more of what their kit counts; only a stack that changed has an event.
+pub fn gain_stacks(model: &Model, fight: &mut Fight, gains: &[StackGain], by: OperatorId, moment: Moment) {
+    for StackGain { stack, amount: more, condition } in gains {
+        if !met(fight, condition.as_ref(), moment) {
+            continue;
+        }
+        let more = amount(fight, more, moment);
+        if fight.stacks.add(model, *stack, more) {
+            fight.events.add(by, 1, Happened::StackChanged(*stack));
+        }
+    }
+}
+
 /// Gives the team SP; `by` is who the event of it names.
 pub fn gain_sp(model: &Model, fight: &mut Fight, gain: &SpGain, by: OperatorId, moment: Moment) {
     let sp = amount(fight, &gain.amount, moment);
@@ -77,8 +91,18 @@ pub fn gain_sp(model: &Model, fight: &mut Fight, gain: &SpGain, by: OperatorId, 
     fight.events.add(by, 1, Happened::Sp(gain.source));
 }
 
-/// Gives an operator ultimate energy.
+/// Gives an operator ultimate energy, if none of their buffs blocks it.
 pub fn gain_energy(model: &Model, fight: &mut Fight, operator: OperatorId, amount: f64, from: EnergyFrom) {
+    let blocks = |x: &ActiveBuff| {
+        let buff = &model.buffs[x.buff.0];
+        buff.blocks_energy && buff.owner == operator && x.is_on(fight.now)
+    };
+    if !fight.buffs.all().iter().any(blocks) {
+        gain_energy_unblocked(model, fight, operator, amount, from);
+    }
+}
+
+pub fn gain_energy_unblocked(model: &Model, fight: &mut Fight, operator: OperatorId, amount: f64, from: EnergyFrom) {
     fight.energy.gain(model, operator, amount);
     fight.statistics.gave_energy(operator, amount, from);
 }

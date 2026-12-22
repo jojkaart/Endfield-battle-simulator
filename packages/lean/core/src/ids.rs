@@ -21,6 +21,10 @@ pub struct TriggerId(pub usize);
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 pub struct ClassId(pub usize);
 
+/// What a kit counts for its operator.
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+pub struct StackId(pub usize);
+
 /// A combo window: an operator's, or one combo skill's own.
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 pub struct WindowId(pub usize);

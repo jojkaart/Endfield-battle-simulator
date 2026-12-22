@@ -6,7 +6,8 @@ use crate::casts::{cast, end_running, jump};
 use crate::conditions::{Moment, amount, met};
 use crate::events::{Event, Happened, Origin, Phase, listeners};
 use crate::fight::Fight;
-use crate::giving::{change_cooldowns, end_buff, extend_buff, gain_sp, give_buff, heal};
+use crate::giving::{change_cooldowns, end_buff, extend_buff, gain_energy, gain_energy_unblocked};
+use crate::giving::{gain_sp, gain_stacks, give_buff, heal};
 use crate::holds::{freeze, hit_stop};
 use crate::ids::{CastId, OperatorId, SkillId, TriggerId};
 use crate::kinds::SkillKind;
@@ -14,6 +15,7 @@ use crate::landing::land_hit;
 use crate::limits::Waiting;
 use crate::model::{Action, Choice, ComboOpening, Deed, JumpNow, Model, Per, TriggeredHit};
 use crate::schedule::{Coming, ComingHit, Due, OfCast, Read};
+use crate::statistics::EnergyFrom;
 use crate::status_damage::apply_each;
 use crate::time::{Frame, NEVER};
 use crate::windows::OpenWindow;
@@ -159,10 +161,17 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment:
                 act_all(model, fight, &choice.actions, cause, moment);
             }
         }
+        Deed::ClearEnergy => fight.energy.spend(owner, model.operators[owner.0].energy_max),
         Deed::EndBuff(buff) => end_buff(fight, *buff, owner),
         Deed::EndSkill => end_running(model, fight, owner),
         Deed::ExtendBuff { buff, frames } => extend_buff(fight, *buff, frames, *moment),
+        Deed::GainStacks(gains) => gain_stacks(model, fight, gains, owner, *moment),
         Deed::GiveBuff(buff) => give_buff(model, fight, *buff, owner, *moment),
+        Deed::GiveEnergy { amount: more, unblocked } => {
+            let gain = if *unblocked { gain_energy_unblocked } else { gain_energy };
+            let more = amount(fight, more, *moment);
+            gain(model, fight, owner, more, EnergyFrom::AKit);
+        }
         Deed::GiveSp(gains) => gain_sp(model, fight, gains.of(kind), owner, *moment),
         Deed::Heal(given) => heal(model, fight, given, owner, event.operator),
         Deed::HitStop(stop) => hit_stop(fight, owner, stop),

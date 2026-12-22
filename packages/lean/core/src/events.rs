@@ -1,6 +1,6 @@
 //! What happens in a fight that triggers can hear: one queue of events, and who hears each.
 
-use crate::ids::{BuffId, CastId, ControlId, HitId, OperatorId, SkillId, SpSourceId, TriggerId};
+use crate::ids::{BuffId, CastId, ControlId, HitId, OperatorId, SkillId, SpSourceId, StackId, TriggerId};
 use crate::kinds::{Attack, Element, Physical, Reaction, SkillKind};
 use crate::model::Model;
 use crate::time::Frame;
@@ -37,6 +37,7 @@ pub enum Happened {
     ReactionMade { reaction: Reaction, met: Element },
     Shatter,
     Sp(SpSourceId),
+    StackChanged(StackId),
     StaggerNode,
     Staggered,
     Vulnerable { before: i32 },
@@ -158,6 +159,7 @@ pub fn listeners<'a>(model: &'a Model, event: &Event) -> &'a [TriggerId] {
         Happened::ReactionMade { reaction, met } => &heard.reaction_made.of(reaction).of(met)[by],
         Happened::Shatter => &heard.shatter[by],
         Happened::Sp(source) => &heard.sp[source.0],
+        Happened::StackChanged(stack) => &heard.stack_changed[stack.0],
         Happened::StaggerNode => &heard.stagger_node[by],
         Happened::Staggered => &heard.staggered[by],
         Happened::Vulnerable { before } => &heard.vulnerable[before as usize].of(event.count)[by],

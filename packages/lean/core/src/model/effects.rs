@@ -2,10 +2,27 @@
 
 use super::expressions::{Condition, Value};
 use super::{Application, SpGain};
-use crate::ids::{BuffId, ClassId, GroupId, HitId, OperatorId, SkillId, WindowId};
+use crate::ids::{BuffId, ClassId, GroupId, HitId, OperatorId, SkillId, StackId, WindowId};
 use crate::kinds::{BySkillKind, SkillKind};
 use crate::time::Frame;
 use serde::Deserialize;
+
+/// A number a kit keeps: Melting Flame, the arrows in hand, SP still to be turned into a buff.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Stack {
+    pub at_start: f64,
+    pub max: f64,
+}
+
+/// More of a stack; a negative amount uses it up.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct StackGain {
+    pub stack: StackId,
+    pub amount: Value,
+    pub condition: Option<Condition>,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -33,6 +50,8 @@ pub struct Buff {
     pub ends_with_cast: bool,
     /// A Link: a battle skill or an ultimate takes all there are.
     pub link: bool,
+    /// Its owner gains no ultimate energy meanwhile.
+    pub blocks_energy: bool,
     /// The share of the team's damage it records.
     pub records: Option<f64>,
     /// What its effects are multiplied by, read when it is given.
@@ -124,6 +143,8 @@ pub enum Deed {
     /// A skill of its owner that no press casts now, which replaces the running one.
     Cast(SkillId),
     ChangeCooldowns(CooldownChange),
+    /// All of its operator's ultimate energy goes.
+    ClearEnergy,
     Choose(Vec<Choice>),
     /// All its layers.
     EndBuff(BuffId),
@@ -133,7 +154,13 @@ pub enum Deed {
         buff: BuffId,
         frames: Value,
     },
+    GainStacks(Vec<StackGain>),
     GiveBuff(BuffId),
+    GiveEnergy {
+        amount: Value,
+        /// A buff that blocks its operator's energy doesn't block this.
+        unblocked: bool,
+    },
     /// By the kind of the owner's skill that set it off (none: something else did), which the triggers on SP tell
     /// apart.
     GiveSp(BySkillKind<SpGain>),

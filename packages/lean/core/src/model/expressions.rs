@@ -1,6 +1,6 @@
 //! Conditions and values of a kit: what the fight changes of them (conditions.rs judges them).
 
-use crate::ids::BuffId;
+use crate::ids::{BuffId, StackId};
 use crate::kinds::{Element, Reaction};
 use serde::Deserialize;
 
@@ -33,6 +33,10 @@ pub enum Condition {
         reaction: Reaction,
         at_least: i32,
     },
+    Stack {
+        stack: StackId,
+        at_least: f64,
+    },
     Staggered,
     Vulnerable(i32),
 }
@@ -48,5 +52,6 @@ pub enum Value {
     Product(Vec<Value>),
     /// The damage a buff recorded until it ended.
     Recorded,
+    Stack(StackId),
     Sum(Vec<Value>),
 }
