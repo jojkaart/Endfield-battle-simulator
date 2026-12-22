@@ -62,9 +62,9 @@ export const cancelHits: Compile<"cancelHits"> = ({ team, hits }, { kind: _kind,
 
 /** What else the action has says where its scales are from. */
 export const hitStop: Compile<"timeDilation"> = ({ team }, { scales, operator, target }, reader) => {
-  team.gaps.lackIf(target, reader.where, "a hit-stop on the target");
+  team.gaps.lackIf(target && !operator, reader.where, "a hit-stop on the enemy alone");
   if (!operator) return null;
   const played = Math.ceil(scales.reduce((all, scale) => all + scale, 0));
   const held = [...Array.from({ length: played }, (_, own) => heldFrames(scales, own)), heldFrames(scales)];
-  return { hitStop: { length: scales.length, held } };
+  return { hitStop: { length: scales.length, held, holdsEnemy: target ? scales.map((_, frozen) => heldFrames(scales.slice(frozen))) : [] } };
 };

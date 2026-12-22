@@ -3,7 +3,10 @@
 **Replaced (the owner, 2026-12-21):** the team is now Si, Mimino, Rossi and
 Akekuri: [si-mimino-rossi-akekuri.md](si-mimino-rossi-akekuri.md), with the
 sweep of Mimino's slot. This page keeps this team's history; "the example"
-below is this team's list, in examples/variants/ since round 86.
+below is this team's list, in examples/variants/ since round 86. Its
+numbers are those of their day: on the engine since round 91 and with the
+casual player since round 93 the list plays 69,218 precisely and 54,430
+casually (32 seeds from 1001).
 
 The team the owner tested from 2026-12-19 (game 1.7). Rhodagn Lv90, expected crits,
 with full ultimate energy at the start and from zero, as the

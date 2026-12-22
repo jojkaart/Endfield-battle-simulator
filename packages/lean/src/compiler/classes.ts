@@ -129,7 +129,7 @@ export class Classes {
       const effect = ({ zone, amount, conditions }: Modifier) => {
         const { name, per } = zones.find((x) => x.zone === zone) as (typeof zones)[number];
         const condition = conditions[of.operator] ?? null;
-        return condition === "never" ? [] : [{ zone: name, amount: amount * per, condition }];
+        return condition === "never" || per === 0 ? [] : [{ zone: name, amount: amount * per, condition }];
       };
       this.starts.push(Object.fromEntries(zones.map((x) => [x.name, x.start])));
       return {

@@ -20,6 +20,13 @@ export const endBuff: Compile<"endBuff"> = ({ team }, { kind: _kind, buff, layer
   return { endBuff: { buff: team.buff(reader.operator, buff), layers: layers ?? null } };
 };
 
+/** Whether a control is on the enemy is a buff, where some kit asks: else nothing tells that it ended. */
+export const endControl: Compile<"endControl"> = ({ team }, { kind: _kind, status, ...rest }, reader) => {
+  team.gaps.rest(rest, "action endControl", reader.where);
+  const buff = team.buffOfControl(status);
+  return buff === undefined ? null : { endBuff: { buff, layers: null } };
+};
+
 export const extendBuff: Compile<"extendBuff"> = ({ team, expressions }, { kind: _kind, buff, seconds, atLeast, ...rest }, reader) => {
   team.gaps.rest(rest, "action extendBuff", reader.where);
   return { extendBuff: { buff: team.buff(reader.operator, buff), frames: times(expressions.value(seconds, reader), FPS), atLeast: atLeast === true } };

@@ -505,9 +505,65 @@ describe("what a trigger applies", () => {
     expect((stopped.infliction as number) - (immune.infliction as number)).toBe(40);
   });
 
+  it("no longer has a control that a trigger ends early", () => {
+    const bonus = raises("own", 0.5, { duration: 9, modifiers: [{ zone: "damageBonus", value: 0.5, if: { enemyControl: "slow" } }] });
+    const ended = (status: string) => when("ended", { event: "cast", skills: ["a.ends"] }, { kind: "endControl", status });
+    const skills = { strike, slows: applies(control(3)), ends: { kind: "ultimate", hits: [] } } as const;
+    const kit = (status: string): Kit => ({ skills, buffs: [bonus], triggers: [when("own", onCast("battle"), gives("own")), ended(status)] });
+    const after = (status: string) => play({ a: kit(status) }, [[0, "a.slows"], [20, "a.ends"], [30, "a.strike"]]).landed.at(-1)?.[2];
+    expect([after("stare"), after("slow")]).toEqual([1.5, 1]);
+  });
+
+  it("stands still in a hit-stop that is the enemy's too, but not twice where a control stops it", () => {
+    const stop = (target: boolean) => when("stop", onCast("battle"), { kind: "timeDilation", skill: "a.strike", frame: 5, scales: new Array<number>(20).fill(0.1), operator: true, target }, { delay: 5 });
+    const debuff = raises("weak", 0.5, { target: "enemy", duration: 9, modifiers: [] });
+    const skills = { fire: { ...applies(inflict("fire")), kind: "ultimate" }, freezes: { ...applies(control(1, { freezes: true })), kind: "ultimate" }, strike } as const;
+    const ends = (target: boolean, controlImmune: boolean, freezeAt?: number) => {
+      const kit: Kit = { skills, buffs: [debuff], triggers: [stop(target), when("weak", { event: "cast", skills: ["a.fire"] }, gives("weak"))] };
+      const freezes = freezeAt === undefined ? [] : ([[freezeAt, "a.freezes"]] as const);
+      const { state } = play({ a: kit }, [[0, "a.fire"], ...freezes, [50, "a.strike"]], { target: { controlImmune }, durationFrames: 90 });
+      return [state.statuses.infliction?.ends as number, state.buffs.active.find((x) => x.ends > 200)?.ends as number];
+    };
+    const later = (from: readonly number[], to: readonly number[]) => to.map((x, i) => x - (from[i] as number));
+    const none = ends(false, false);
+    expect(later(none, ends(true, false))).toEqual([18, 18]);
+    expect(later(none, ends(true, true))).toEqual([18, 18]);
+    // Stopped from 30 to 60 anyway, so of the stop's 20 frames from 55 on only the last 15 count.
+    expect(later(ends(false, false, 25), ends(true, false, 25))).toEqual([14, 14]);
+    expect(later(ends(false, false, 5), ends(true, false, 5))).toEqual([18, 18]);
+  });
+
   it("freezes the enemy", () => {
     const freeze = when("freeze", { event: "cast", skills: ["a.strike"] }, { kind: "apply", applies: [{ kind: "control", status: "frozen", seconds: 2, freezes: true }] });
     const infliction = (...triggers: Kit["triggers"] & object) => played({ skills: { fire: applies(inflict("fire")), strike }, triggers }, "fire", "strike").state.statuses.infliction;
     expect((infliction(freeze)?.ends ?? 0) - (infliction()?.ends ?? 0)).toBe(60);
   });
 });
+
+describe("damage that comes later than its hit", () => {
+  const bursts: Act = { kind: "battle", hits: [{
+    enemyDelay: 10, detached: true, element: "natural", reaction: { kind: "burst", element: "natural" },
+    applies: [{ kind: "consumeInfliction", elements: ["natural"], stacks: 1 }],
+    extraScale: [{ value: 2, if: { consumedAtLeast: 1 } }], poise: 10, energy: { if: { consumedAtLeast: 1 }, then: 7 },
+  }] };
+  const hearsOnTime = (id: string, on: KitTrigger["on"]) => when(id, on, { kind: "hits", hits: [hitOf(id, { frames: [0], damageType: "none" })] }, { skill: "a.none", if: { eventOperator: { controlled: true } } });
+  const hears = [hearsOnTime("hit", { event: "hit", kinds: ["battle"] }), hearsOnTime("begins", { event: "burst", applied: true }), hearsOnTime("burst", { event: "burst" })];
+  const skills = { natural: applies(inflict("natural")), bursts, none: { kind: "battle", hits: [] } } as const;
+
+  it("has what the hit used up, which gives and takes at once; the others hear of it with the damage", () => {
+    const { landed, state } = play({ a: { skills, triggers: hears } }, [[0, "a.natural"], [40, "a.bursts"], [80, "a.bursts"]], { durationFrames: 100 });
+    const ofBursts = landed.filter(([frame]) => frame > 40);
+    expect(names(ofBursts)).toEqual(["45 a.none begins", "55 a.bursts 1", "55 a.none hit", "55 a.none burst", "85 a.none begins", "95 a.bursts 1", "95 a.none hit", "95 a.none burst"]);
+    expect((ofBursts[1]?.[2] as number) / (ofBursts[5]?.[2] as number)).toBeCloseTo(2, 3);
+    expect(state.statuses.infliction).toBeNull();
+  });
+
+  it("waits for whatever holds the enemy", () => {
+    const b: Kit = { skills: { freezes: applies(control(1)), burst: { kind: "ultimate", hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(20).fill(0) }] } } } };
+    const at = (...more: [number, string][]) => play({ a: { skills }, b }, [[0, "a.bursts"], ...more]).landed.map(([frame]) => frame);
+    expect(at([5, "b.freezes"])).toEqual([10, 45]);
+    expect(at([7, "b.burst"])).toEqual([35]);
+  });
+});
+
+const control = (seconds: number): KitApplication => ({ kind: "control", status: "stare", seconds, freezes: true });

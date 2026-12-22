@@ -185,12 +185,17 @@ A round that must break one of these writes down which, why, and what would let 
 
 ### Meant differences from the old engine
 
-Things of the old engine that were left out as they have no meaning in the game; none shows in a fight so far:
+Things of the old engine that were left out as they have no meaning in the game; the second press alone shows in our fights:
 
 - **SP is a plain sum.** The old engine rounds it to fifteenths so that sums of small gains come out even; here a cost
   missed by less than a billionth is paid.
 - **A jump judged late** is skipped only when the cast has come past it, not also when one of its hits has landed.
 - **A buff used up keeps its place** among those given; the old engine moves it to the end with a new start.
+- **A second press on one frame is judged on all that the first one gave at once.** The old engine asks for ultimate energy
+  and combo windows after that, for SP and what a kit wants before it, so the press comes a frame later (packages/engine/src/timeline/timing.ts
+  `gatesFrom`: `spAt(state, frame)` beside `advance(ctx, state, frame)`), or inside a hit-stop that just began. Seen in
+  random teams with Typhoeus, whose fifth arrow lands on the frame it is cast. The line for the old engine, with which 200
+  such teams are equal: docs/tried/2026-12-22-lean-next-press-after-landing.diff.
 - **A food lasts the whole fight**, as every one in the data lasts as long as the fights we play. The old engine's is over
   on the fight's last frame, where a hit can still land; `random` plays shorter fights. A fight longer than a food is
   refused.
@@ -407,6 +412,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | The same element stacks to 4 and bursts; another uses the infliction up for its own reaction, at the level of its stacks | status.ts applyToEnemy | Mechanics 3.1, 3.2 |
 | A reaction made while a stop runs waits for the rest of it | `status-in-stop` | logs |
 | An infliction and Vulnerable made then don't | clock.ts holdNewStatuses | **no reason found** |
+| Damage the game keeps back some frames runs on the enemy's clock, with what its landing used up; the landing's gains come at once, a trigger hears the hit with the damage | landing.ts landHit | data and logs: Typhoeus's Power Shot |
 | Vulnerable or a physical status ends Solidification with a Shatter, which is whose the first Vulnerable stack was | status.ts addVulnerable | data (the buff's source) and a log: Ember's |
 | A freeze holds inflictions, Vulnerable, Stagger and debuffs, not the reactions | `freeze-ramp` | logs |
 
@@ -480,7 +486,15 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 - *A slow-down's early end gives back time nobody lost.* The engine moves everything of an operator forward by what was left
   of the combos' slow-downs, also what was pressed inside them, which they never held: Arcane's own combo inside a
   teammate's comes up to 26 frames early. The core does the same, so that fights compare; the fix, in both: only what was
-  under way when the slow-down began. It also gives an operator back a stop that spared them, which the core doesn't.
+  under way when the slow-down began. It also gives an operator back a stop that spared them, which the core doesn't:
+  `resetSlowdowns` leaves out a stop's caster alone, not whom `combo-overlap` spared. The case, with stops of 40 frames: B's
+  combo at frame 2, C's at 6, Arcane's at 10, which resets at 19. A hit of B's due at 30, held by nothing, lands at 20 in
+  the engine, and B's combo counts as begun at frame -25.
+
+- *A reaction made during a stop isn't always held by it.* The engine takes a new one for the one it replaces when it has
+  by chance the same start, end and level, both moved by the stop (clock.ts `holdNewStatuses`), and leaves it unheld: a
+  Combustion's ticks, a Corrosion's growth or an Electrification's end then come up to the stop's rest too early. The core
+  holds it. About one made-up fight in some hundreds has it (`random --made-up`, seeds 1539, 1637 and 1805).
 
 - *A teammate's ultimate takes control* (Laevatain's, Yvonne's), and the engine's player, who never swaps back, makes no
   basic attack any more: Si, Laevatain, Liino and Gilberta (examples/si-laevatain-liino-gilberta), Si controlled, 300 s,
@@ -619,8 +633,6 @@ hears being given; and the seconds a skill blocks its operator's ultimate energy
 
 | feature (kits) | how |
 |---|---|
-| `hit.enemyDelay` 1, `hit.enemyHeld` 1, `hit.landedCount` 1 | an entry of the schedule says whose clock (kinds.rs `Clock`); how many of a number planned land |
-| `action endControl` 1, `a hit-stop on the target` 1 | `stops.rs` and `holds.rs`, the last also the deed (model/effects.rs `HitStop`) and the compiler's `hitStop` (acting.ts) |
 | dives, dodges, the cues no list so far has | with the first list that needs them |
 
 First: 21 weapons and gear sets that lack only this: Umbral Torch, Never Rest, Exemplar, Swordmancer, and so on.

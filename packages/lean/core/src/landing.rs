@@ -8,7 +8,7 @@ use crate::giving::{gain_energy, gain_sp, gain_stacks, give_buff, heal};
 use crate::holds::stop_for_break;
 use crate::ids::{HitId, OperatorId};
 use crate::model::{GivenBuff, Hit, HitDamage, Model};
-use crate::schedule::{ComingHit, Read};
+use crate::schedule::{Coming, ComingHit, Due, Read};
 use crate::statistics::{EnergyFrom, Source};
 use crate::status_damage::{afflict, land_first, land_reactions};
 use crate::triggers::{hear, hear_new};
@@ -41,14 +41,15 @@ fn land_one(model: &Model, fight: &mut Fight, coming: ComingHit, sp_of_cast: Ran
     let hit = &model.hits[coming.hit.0];
     let by = Origin { operator: hit.operator, kind: hit.kind, cast: coming.cast };
     let opener = if let Read::Opener(what) = coming.read { Some(what) } else { None };
-    let mut moment = Moment { opener, ..Moment::with_count(coming.count) };
+    let consumed = if let Read::Consumed(stacks) = coming.read { stacks } else { 0 };
+    let mut moment = Moment { opener, consumed, ..Moment::with_count(coming.count) };
     let strength = strength(fight, hit, moment);
 
     let afflicted = afflict(model, fight, &hit.applies, by, &mut moment);
     let gained = give_before_damage(model, fight, hit, by, moment);
     land_first(model, fight, &afflicted, by);
     let strength = strength * amount(fight, &hit.at_damage, moment);
-    let crit = deal_damage(model, fight, coming, strength);
+    let crit = deal_damage(model, fight, coming, strength, moment.consumed);
 
     let late = afflict(model, fight, &hit.applies_after, by, &mut moment);
     land_first(model, fight, &late, by);
@@ -58,7 +59,7 @@ fn land_one(model: &Model, fight: &mut Fight, coming: ComingHit, sp_of_cast: Ran
     let stagger = deal_stagger(model, fight, hit, moment);
 
     let landed = fight.events.end();
-    if !matches!(hit.damage, HitDamage::OnlyStagger) {
+    if !matches!(hit.damage, HitDamage::OnlyStagger | HitDamage::Later { .. }) {
         fight.events.add(by.operator, 1, Happened::Hit { hit: coming.hit, crit });
     }
     let set_off = fight.events.end();
@@ -107,13 +108,19 @@ fn give_buffs(model: &Model, fight: &mut Fight, buffs: &[GivenBuff], by: Operato
 }
 
 /// The hit's own damage; whether it crit.
-fn deal_damage(model: &Model, fight: &mut Fight, coming: ComingHit, strength: f64) -> bool {
+fn deal_damage(model: &Model, fight: &mut Fight, coming: ComingHit, strength: f64, consumed: i32) -> bool {
     let hit = &model.hits[coming.hit.0];
     let source = Source::Hit(coming.hit);
     match hit.damage {
         HitDamage::Fixed => {
             let Read::Damage(damage) = coming.read else { panic!("a hit of fixed damage without its damage") };
             land_fixed(fight, source, damage);
+            return false;
+        }
+        HitDamage::Later { hit: damage, after } => {
+            let what =
+                Coming::Hit(ComingHit { hit: damage, read: Read::Consumed(consumed), brings_sp_of: None, ..coming });
+            fight.schedule.add(model, Due { frame: fight.now + after, clock: hit.operator, cast: None, what });
             return false;
         }
         HitDamage::OnlyStagger => return false,

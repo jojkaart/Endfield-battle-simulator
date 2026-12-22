@@ -77,6 +77,11 @@ energy is a bottleneck; 36% of it is lost at a full bar), then her
 Will +2.5%; Liino's and Kay's efficiency lines are worth nothing (their
 ultimates wait for their rules' Stagger conditions).
 
+*The casual figures below are from the player model before round 93 and the
+engine before round 91. Since both, the example's list plays 60,687
+casually and 94,661 precisely (32 seeds from 1001); the comparison below
+wasn't run again.*
+
 **Gear for a casual player** (round 71, 2026-12-19: `efsim gear-loop`,
 player `casual`, docs/design/rules.md "The player model": a combo icon
 noticed in about 1.2 s, the SP gauge in about 3.6 s with 15% of its

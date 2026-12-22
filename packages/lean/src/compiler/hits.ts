@@ -6,13 +6,16 @@ import {
   eventMatches,
   finisherModifier,
   followerShare,
+  landedCountsAt,
   landingFrames,
   reactionBase,
   skillValue,
   spGrantOf,
   type AttrType,
   type BattleEvent,
+  type Build,
   type KitHit,
+  type LandedCount,
   type Predicate,
   type SkillType,
   type SpKind,
@@ -53,6 +56,15 @@ export interface HitOwner {
   readonly kind: SkillType | "none";
   /** Of a skill's own timeline, not a trigger's. */
   readonly ofSkill: boolean;
+  /** The jumps on that timeline. */
+  readonly jumps?: readonly Jump[];
+}
+
+/** A jump on a skill's timeline: always taken without a condition. */
+export interface Jump {
+  readonly at: number;
+  readonly to: number;
+  readonly condition: unknown;
 }
 
 export class Hits {
@@ -91,7 +103,17 @@ export class Hits {
   }
 
   /** Compiles a hit, and the one that lands in its place where its condition doesn't hold; its number. */
-  add(hit: KitHit, { reader: of, kind, ofSkill }: HitOwner, otherwise: number | null = null): number {
+  add(hit: KitHit, owner: HitOwner, otherwise: number | null = null): number {
+    const { enemyDelay, enemyHeld: _ofTheHitStop, poise: _poise, poiseControlledOnly: _controlled, extraScale: _extra, ...landing } = hit;
+    if (enemyDelay === undefined) return this.addPart(hit, owner, otherwise, null);
+    const { buffs, enemyDelay: _delay, enemyHeld: _held, energy: _energy, gains: _gains, heals, if: _if, requires: _requires, sp, ...damage } = hit;
+    this.team.gaps.lackIf(buffs ?? heals ?? sp ?? hit.fixedDamage ?? hit.poiseOnly, `${owner.reader.where} hit ${hit.id}`, "damage that comes later, of a hit that gives more");
+    const later = this.addPart({ ...damage, detached: true }, owner, null, "damage");
+    return this.addPart(landing, owner, otherwise, { later: { hit: later, after: enemyDelay } });
+  }
+
+  /** The same of a whole hit (null), of one whose damage comes later, or of that damage. */
+  private addPart(hit: KitHit, { reader: of, kind, ofSkill, jumps = [] }: HitOwner, otherwise: number | null, half: { readonly later: object } | "damage" | null): number {
     const { team, expressions } = this;
     const { operator, skillId } = of;
     const where = `${of.where} hit ${hit.id}`;
@@ -121,6 +143,7 @@ export class Hits {
       heals,
       id,
       if: when,
+      landedCount,
       launch,
       poise,
       poiseControlledOnly,
@@ -137,6 +160,10 @@ export class Hits {
       ...rest
     } = hit;
     team.gaps.rest(rest, "hit", reader.where);
+    const { kind: _burstOrReaction, element: _itsElement, level: _level, ...restOfReaction } = reaction ?? {};
+    team.gaps.rest(restOfReaction, "hit.reaction", reader.where);
+    const { stack: _stack, atLeast: _atLeast, below: _below, consume: _consume, consumeAt: _consumeAt, ...restOfNeeds } = requires ?? {};
+    team.gaps.rest(restOfNeeds, "hit.requires", reader.where);
     team.gaps.lackIf(branch !== undefined && !ofSkill, reader.where, "a branch of a trigger's hits");
     team.gaps.lackIf(poiseOnly && (applies ?? buffs ?? energy ?? gains ?? heals ?? sp), reader.where, "a hit that only staggers and gives something");
     const finisher = ofSkill && team.data.skills[skillId]?.timing?.specification === FINISHER;
@@ -157,9 +184,14 @@ export class Hits {
       ...(crit ? { crit } : {}),
       ...(reaction ? { reaction: true } : {}),
     });
-    const { always, before, atDamage } = this.strength(hit, reader, finisher);
+    const { always: whereItLands, before, atDamage } = this.strength(hit, reader, finisher);
+    team.gaps.lackIf(landedCount && (applies ?? buffs ?? energy ?? gains ?? heals ?? landings.times ?? launch ?? requires ?? sp ?? detached), reader.where, "a hit that lands by chance and does more than damage");
+    const share = landedCount === undefined ? 1 : this.shareThatLands(landedCount, landings.frames, jumps, reader);
+    const always = landedCount === undefined ? whereItLands : { product: [whereItLands, part("the share of its landings that reach the enemy", share)] };
     const ofClass = classOfHit(operator, hit, finisher, this.ofItsOwn(hit, reader));
-    const applied = this.applications.ofHit(applies ?? [], reader);
+    const applied = this.applications.ofHit(half === "damage" ? [] : (applies ?? []), reader);
+    const burstOf = reaction?.kind === "burst" ? reaction.element : undefined;
+    const burst = burstOf === undefined ? [] : [...(half === "damage" ? [] : [{ burstBegins: burstOf }]), ...(half === null || half === "damage" ? [{ isBurst: burstOf }] : [])];
     const multiplier = { strength: times(before, amountOf(always)) };
     this.list.push({
       operator,
@@ -168,18 +200,19 @@ export class Hits {
       frames: landings.frames,
       times: landings.times,
       leaves: launch !== undefined ? { at: launch } : detached ? "unknown" : "asItLands",
-      clock: world ? "world" : "own",
+      clock: half === "damage" ? "enemy" : world ? "world" : "own",
       // Judged before anything the hit does. One that never holds stays: the hit's frame counts for its cast.
       condition: when && "castLink" in when ? null : expressions.condition(when, { ...reader, event: [] }),
       otherwise,
       atCast: this.atCast(hit, landings.onlyIf, kind, reader),
-      damage: poiseOnly ? "onlyStagger" : fixedDamage === undefined ? multiplier : "fixed",
+      damage: half !== null && half !== "damage" ? half : poiseOnly ? "onlyStagger" : fixedDamage === undefined ? multiplier : "fixed",
       atDamage,
       finisher,
       rolls: fixedDamage === undefined && this.critIsAsked(event),
+      // Of damage that comes later too: no log says whether it comes first on its frame as well.
       consumes: ofSkill && usesUpInfliction(hit),
       atkOfLastTick: atkSnapshot === true,
-      applies: [...applied.before, ...(reaction?.kind === "burst" ? [{ condition: null, what: { isBurst: reaction.element } }] : [])],
+      applies: [...applied.before, ...burst.map((what) => ({ condition: null, what }))],
       appliesAfter: applied.after,
       gains: [...this.stackGains(gains ?? [], reader), ...this.usedAsItLands(requires, reader)],
       buffs: this.given((buffs ?? []).filter((x) => x.beforeDamage), reader),
@@ -187,7 +220,7 @@ export class Hits {
       sp: sp === undefined ? null : this.spGain(sp, reader, kind, spKind),
       spBeforeDamage: spBeforeDamage === true,
       energy: energy === undefined ? null : productOf([expressions.value(energy, reader), this.energyFactor(operator)]),
-      stagger: poise === undefined ? null : productOf([expressions.value(poise, reader), this.staggerFactor(ofClass)]),
+      stagger: poise === undefined ? null : productOf([expressions.value(poise, reader), this.staggerFactor(ofClass), { fixed: share }]),
       staggersOnlyControlled: poiseControlledOnly === true,
       heals: heals === undefined ? null : healOf(team, heals, kind, operator),
     });
@@ -300,6 +333,16 @@ export class Hits {
       else (readsConsumed(more) ? atDamage : before).push(compiled);
     }
     return { always: { product: parts }, before: productOf(before), atDamage: productOf(atDamage) };
+  }
+
+  /** How many of a hit's landings reach the enemy in the mean, of those the cast plans: its projectiles fly at random. */
+  private shareThatLands(landed: LandedCount, frames: readonly number[], jumps: readonly Jump[], { operator, where }: Reader): number {
+    const { counts: _counts, fromPotential: _fromPotential, ...rest } = landed;
+    this.team.gaps.rest(rest, "hit.landedCount", where);
+    this.team.gaps.lackIf(jumps.some(({ condition }) => condition !== null && condition !== "never"), where, "a number of landings by chance, of a skill whose jumps the fight decides");
+    const isSkipped = (frame: number) => jumps.some(({ at, to, condition }) => condition === null && at < frame && frame < to);
+    const counts = landedCountsAt(landed, (this.team.builds[operator] as Build).potential);
+    return counts.reduce((sum, count) => sum + count, 0) / counts.length / frames.filter((frame) => !isSkipped(frame)).length;
   }
 
   /** How much of a projectile that nobody aims reaches the enemy: whom the player controls says where its operator stands. */
