@@ -1260,7 +1260,14 @@ day). The test's section then carries an "**Investigated:**" line
 brought up, "ready" or not. The tests there are get theirs on demand,
 when a round needs the answer or before one is mentioned, never in bulk.
 The owner's own facts (builds, preferences, how play feels) are asked
-directly. Then tell the owner
+directly. **An oddity in the logs that neither the simulator's rules nor
+the game's data and texts explain goes to the owner for ideas** (the
+owner, the same day), after the same investigation: what the logs show in
+the game's own words, what was ruled out, and an open "what could this
+be?", never a test or a yes/no in disguise. An agent that meets one adds
+it to docs/in-game-tests.md "Oddities to think about with the owner";
+the lead brings a few at a time, and an idea is a hypothesis to replay
+against the logs, not a rule yet. Then tell the owner
 when a new test becomes ready. A round whose agents may add tests: the
 lead's brief gives each its next number ("B: 132"); a clash (`node
 scripts/premerge.ts --preflight` names one: check-links.ts

@@ -71,6 +71,29 @@ must be something a person can do by hand while playing:
   Catcher, Ember, Snowshine or Purrchena, so tests that need them are low
   priority; tests that affect every operator come first.
 
+## Oddities to think about with the owner
+
+What the logs show that neither the engine's rules nor the game's data
+and texts explain (the owner, 2026-12-22, asked to think along). Not
+tests: each says what is seen, what is ruled out, and asks what it could
+be. An idea becomes a hypothesis, replayed against the logs; its outcome
+goes under the entry, and a solved one moves to "Results".
+
+1. **The same basic attack twice in a row** (asked 2026-12-22;
+   [test 133](#test-133)). 110 times in the logs the chain repeats a step
+   instead of going on: Typhoeus's attack 4 three times in 2.7 s (00ae,
+   79 s), the first two cut before their volleys. The log records no dash.
+2. **Laevatain's ultimate lasts a different time from one use to the
+   next** (asked 2026-12-22; [test 21](#test-21)). With every known hold
+   counted, her enhanced attacks end after about 13–14 s in some windows
+   and after 18–20 s in others (24 windows in 18 logs, the data says 15;
+   open-problems "Laevatain's Twilight runs longer than its model").
+   Ruled out: any one kind of slow-down counted wrongly, the enemy's
+   Stagger, Arcane's ultimate, any other fixed length.
+3. **Rhodagn's Stagger bar jumps back to full** (asked 2026-12-22;
+   [test 100](#test-100)): 0–9 s after his HP falls below 70%, once
+   cutting a Stagger short. What sets the delay is unknown.
+
 ## The queue: the tests that decide the most now
 
 Only tests no log can decide (2026-11-18: the logs were tried on each;
