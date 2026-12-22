@@ -1248,12 +1248,12 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     // in the queue; its rule is followed once the shared key would fire it (`queued` until then; round 59: no second
     // reaction delay after the older icon's press, which the player sees coming).
     const icons: Map<string, ReturnType<typeof comboIcon>> = new Map();
-    const all: CueEnv = { ctx, st, frame, strikes: 0, lastPress, icons, iconUp: true };
+    const all: CueEnv = { ctx, st, frame, strikes: 0, lastPress, icons };
     noticing.look(frame, ({ sight }: Thing, rule): Seen => {
       if ("button" in sight) return buttonUsable(all, sight.button) ? "yes" : "no";
       const env = rule === undefined ? all : { ...all, strikes: strikesSince[rule] as number };
-      if (!cueHolds(env, sight)) return "no";
-      return readsComboIcon(sight) && !cueHolds({ ...env, iconUp: false }, sight) ? "queued" : "yes";
+      if (cueHolds(env, sight)) return "yes";
+      return readsComboIcon(sight) && cueHolds({ ...env, iconUp: true }, sight) ? "queued" : "no";
     });
     // A press changes what the cues read: they are read again at the next frame (as the frame-by-frame driver does).
     let pressedNow = false;

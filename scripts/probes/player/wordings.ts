@@ -32,6 +32,15 @@ const eachRule = (f: (r: Rule) => readonly Rule[]) => (list: RuleList): RuleList
 /** A rule in two halves by a condition that has nothing to do with it: together they say what it said. */
 const halves = (by: PolicyCue) => eachRule((r) => [by, { not: by }].map((c) => ({ ...r, when: both(r.when, c) })));
 
+/** A cue with each "at least a" SP said as "a to a + 1, or a + 1 and up". */
+function inRanges(cue: PolicyCue): PolicyCue {
+  if ("all" in cue) return { all: cue.all.map(inRanges) };
+  if ("any" in cue) return { any: cue.any.map(inRanges) };
+  if ("not" in cue) return { not: inRanges(cue.not) };
+  if (!("sp" in cue) || cue.sp.atLeast === undefined || cue.sp.below !== undefined) return cue;
+  return { any: [{ sp: { atLeast: cue.sp.atLeast, below: cue.sp.atLeast + 1 } }, { sp: { atLeast: cue.sp.atLeast + 1 } }] };
+}
+
 /** Each wording: the list said otherwise (`controlled`: the operator whose basic attacks fill the time between the rules). */
 export const WORDINGS: Readonly<Record<string, (list: RuleList, controlled: string) => RuleList>> = {
   twice: eachRule((r) => [r, r]),
@@ -41,6 +50,9 @@ export const WORDINGS: Readonly<Record<string, (list: RuleList, controlled: stri
   "twice, the copy from 101 SP": eachRule((r) => [r, { ...r, when: both(r.when, { sp: { atLeast: 101 } }) }]),
   "split by the enemy's infliction": halves({ infliction: {} }),
   "split by a half full Stagger bar": halves({ stagger: { below: 50 } }),
+  // The first piece passes unnoticed.
+  "each threshold as two ranges": (list) => ({ ...list, rules: list.rules.map((r) => ({ ...r, when: inRanges(r.when) })) }),
+  "split by a combo icon": (list) => ({ ...list, rules: list.rules.flatMap((r) => [{ combo: stepsOf(r)[0]?.operator as string }, { not: { combo: stepsOf(r)[0]?.operator as string } }].map((c) => ({ ...r, when: both(r.when, c) }))) }),
   // The skill's own cost left to the button.
   "at 0 SP for at 100": (list) => {
     const free = (c: PolicyCue): PolicyCue => ("all" in c ? { all: c.all.map(free) } : "sp" in c && c.sp.atLeast === 100 && c.sp.below === undefined ? always : c);

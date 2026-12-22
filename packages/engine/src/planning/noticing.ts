@@ -108,6 +108,13 @@ export class Noticing {
       const parts = ("all" in cue ? cue.all : cue.any).map((c) => this.needOf(press, c, absent));
       return "all" in cue !== absent ? { all: parts } : { any: parts };
     }
+    // A range is its two thresholds, each noticed as it is passed: said in pieces or as a whole, the same.
+    const [kind, value] = Object.entries(cue)[0] as [string, { readonly atLeast?: number; readonly below?: number }];
+    if (value.below !== undefined) {
+      const { atLeast, below, ...of } = value;
+      const from = (n: number) => ({ [kind]: { ...of, atLeast: n } }) as unknown as PolicyCue;
+      return this.needOf(press, { all: [...(atLeast === undefined ? [] : [from(atLeast)]), { not: from(below) }] }, absent);
+    }
     const count = "since" in cue ? { count: { press: pressName(cue.since), seconds: cue.since.atLeast } } : {};
     return this.place(press, { sight: cue, cls: leafClass(cue), ...count }, absent);
   }
@@ -164,20 +171,22 @@ export class Noticing {
     if (p.call.draw !== null) this.callFor(p, frame + 1);
   }
 
-  /** Whether a need holds in the game; `queued`: whatever its combo's place in the queue. */
+  /** Whether a need is met, things being `as` that says; `queued`: whatever its combo's place in the queue (a queued combo isn't its turn either: absent). */
+  private meets(need: Need, as: (of: number) => Seen, queued: boolean): boolean {
+    if ("any" in need) return need.any.some((n) => this.meets(n, as, queued));
+    if ("all" in need) return need.all.every((n) => this.meets(n, as, queued));
+    const so = as(need.of);
+    return need.absent ? so !== "yes" : so === "yes" || (queued && so === "queued");
+  }
+
+  /** Whether a need holds in the game. */
   private holds(need: Need, queued: boolean): boolean {
-    if ("any" in need) return need.any.some((n) => this.holds(n, queued));
-    if ("all" in need) return need.all.every((n) => this.holds(n, queued));
-    const so = this.seen[need.of];
-    return need.absent ? so === "no" : so === "yes" || (queued && so === "queued");
+    return this.meets(need, (of) => this.seen[of] as Seen, queued);
   }
 
   /** Whether it does by what the player takes things for, with a draw. */
   private believed(need: Need, draw: number): boolean {
-    if ("any" in need) return need.any.some((n) => this.believed(n, draw));
-    if ("all" in need) return need.all.every((n) => this.believed(n, draw));
-    const so = this.seen[need.of] !== "no";
-    return (this.noticedAt(need.of, draw) <= this.frame ? so : !so) !== need.absent;
+    return this.meets(need, (of) => (this.noticedAt(of, draw) <= this.frame ? (this.seen[of] as Seen) : this.seen[of] === "no" ? "yes" : "no"), true);
   }
 
   /** The frame at which a thing's last change is noticed. */

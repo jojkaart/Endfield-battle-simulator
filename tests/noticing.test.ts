@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { Noticing, playRules, PLAYER_PROFILES, resolveRuleList, rulesFight, withSeconds, type CueClass, type PlayerProfile, type PolicyCue, type PolicyFork, type PolicyStep, type Reactions, type RuleList, type Seen, type Thing } from "@efsim/engine";
+import { comboIcon, Noticing, playRules, PLAYER_PROFILES, resolveRuleList, rulesFight, withSeconds, type CueClass, type PlayerProfile, type PolicyCue, type PolicyFork, type PolicyStep, type Reactions, type RuleList, type Seen, type Thing, type TimelineContext, type TimelineState } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { WORDINGS } from "../scripts/probes/player/wordings.ts";
 
@@ -134,6 +134,29 @@ describe("what a rule waits for", () => {
     at(20, "combo queued", "button");
     expect(at(50, "combo", "button")).toEqual([50]);
   });
+
+  it("`not` a combo's icon holds while the icon waits behind an older one, before and after the player has noticed it", () => {
+    const { at } = watching([{ when: { not: { combo: "B" } } }]);
+    at(0, "button");
+    expect(at(100, "button")).toEqual([100]);
+    expect(at(200, "combo queued", "button")).toEqual([200]);
+    expect(at(250, "combo queued", "button")).toEqual([250]);
+    expect(at(300, "combo", "button")).toEqual([Infinity]);
+  });
+
+  it("a range is its two thresholds: said in pieces, noticed as a whole", () => {
+    const from = (n: number, below?: number): PolicyCue => ({ sp: { atLeast: n, ...(below === undefined ? {} : { below }) } });
+    const { noticing } = watching([{ when: { any: [from(250, 251), from(251)] } }]);
+    const sp = (value: number) => ({ sight }: Thing): Seen => ("button" in sight || ("sp" in sight && value >= (sight.sp.atLeast as number)) ? "yes" : "no");
+    noticing.look(0, sp(100));
+    noticing.look(100, sp(250));
+    expect(noticing.stateOf(0)).toBe("waiting");
+    noticing.look(108, sp(251));
+    expect(noticing.stateOf(0)).toBe("waiting");
+    expect(noticing.next()).toBe(100 + SLOW.gauge);
+    noticing.look(100 + SLOW.gauge, sp(256));
+    expect(noticing.stateOf(0)).toBe("seen");
+  });
 });
 
 describe("one draw from when a press is called for", () => {
@@ -210,8 +233,8 @@ describe("a fight played by a list worded otherwise", () => {
     { when: { all: [{ combo: "Rossi" }, { since: { operator: "Si", cast: "ultimate", atLeast: 3 } }] }, do: { operator: "Rossi", cast: "combo" } },
     { when: { combo: "Si" }, do: { operator: "Si", cast: "combo" } },
     { when: { not: { buff: { operator: "Si", buff: "artful_intent" } } }, do: { operator: "Si", cast: "battle" } },
+    { when: { sp: { atLeast: 150 } }, do: { operator: "Akekuri", cast: "battle" } },
     { when: { sp: { atLeast: 100 } }, do: { operator: "Rossi", cast: "battle" } },
-    { when: { sp: { atLeast: 100 } }, do: { operator: "Akekuri", cast: "battle" } },
   ];
   const listed = (list: RuleList["rules"]) => resolveRuleList(data, team, { opener: [], rules: list });
   const played = (list: RuleList, who: PlayerProfile | undefined, seed: number) => playRules(data, scenario, list, { seed, ...(who ? { player: who } : {}) }).rotation;
@@ -226,6 +249,25 @@ describe("a fight played by a list worded otherwise", () => {
       const said = (WORDINGS[w] as (typeof WORDINGS)[string])(list, SI);
       expect(seeds.map((seed) => played(said, who, seed))).toEqual(written);
     });
+  });
+
+  it("the driver visits every frame at which the player notices something: the same play as visiting each", () => {
+    expect(playRules(data, scenario, listed(rules), { seed: 3, player: casual, stepping: "frames" }).rotation).toEqual(played(listed(rules), casual, 3));
+  });
+
+  it.each([["tight", undefined], ["casual", casual]])("`not` a combo's icon is followed while the icon waits behind an older one (%s)", (_name, who) => {
+    // No rule presses a combo: the first icon stays up, the others wait behind it.
+    const list = listed([
+      { when: { not: { combo: "Rossi" } }, do: { operator: "Si", cast: "battle" } },
+      ...["Mimino", "Rossi", "Akekuri"].map((operator) => ({ when: { sp: { atLeast: 200 } }, do: { operator, cast: "battle" } }) as const),
+      { when: { ultimate: "Si" }, do: { operator: "Si", cast: "ultimate" } },
+    ]);
+    let behind = 0;
+    const press = (_a: unknown, frame: number, _s: PolicyStep | null, rule: number | null, { ctx, st }: { readonly ctx: TimelineContext; readonly st: TimelineState }) => {
+      if (rule === 0 && (comboIcon(ctx, st, ROSSI, frame)?.ahead.length ?? 0) > 0) behind++;
+    };
+    playRules(data, scenario, list, { seed: 3, ...(who ? { player: who } : {}), observer: { press } });
+    expect(behind).toBeGreaterThan(0);
   });
 
   it("the 0.3 s player: a rule said twice, the same play", () => {
