@@ -321,7 +321,7 @@ function resetSlowdowns(ctx: TimelineContext, st: TimelineState, reset: { readon
   // A reset cuts combo slow-downs, which hold no Arts Burst under burst-stops `ultimates`.
   const bursts = engineReading(ctx.scenario, "burst-stops") !== "ultimates" || cut.some((x, i) => x.ultimate && x.scales.length !== (st.slowdowns[i] as (typeof st.slowdowns)[number]).scales.length);
   for (const { operator } of ctx.scenario.team) {
-    const current = st.acting[operator]?.cast ?? -1;
+    const current = st.acting[operator]?.cast ?? st.casts.findLastIndex((c) => c.operator === operator);
     // A burst waited out the slow-downs it was made in (operatorClockDue); a teammate's next attack goes with its current one.
     const castOf = (x: Scheduled) => (x.kind === "burst" ? -1 : x.kind === "auto" ? current : (x.cast?.index ?? -1));
     s = shiftOperator(s, operator, R, -back(operator, current), (x) => castOf(x) === current && (bursts || notBurst(x)));
