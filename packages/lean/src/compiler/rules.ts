@@ -81,24 +81,32 @@ class RuleCompiler {
 
   private cue(cue: PolicyCue, combo: "comboLit" | "comboNext"): object | string {
     const inner = (part: PolicyCue) => this.cue(part, combo);
+    const [kind, ...more] = Object.keys(cue) as [string, ...string[]];
+    for (const field of more) this.gaps.lack(this.where, `cue ${kind} with ${field}`);
     if ("all" in cue) return { all: cue.all.map(inner) };
     if ("any" in cue) return { any: cue.any.map(inner) };
     if ("not" in cue) return { not: inner(cue.not) };
     if ("combo" in cue) return { [combo]: this.operator(cue.combo) };
     if ("ultimate" in cue) return { ultimateReady: this.operator(cue.ultimate) };
-    if ("sp" in cue) return { sp: { atLeast: cue.sp.atLeast ?? null, below: cue.sp.below ?? null } };
+    if ("sp" in cue) {
+      const { atLeast = null, below = null, ...rest } = cue.sp;
+      this.gaps.rest(rest, "cue sp", this.where);
+      return { sp: { atLeast, below } };
+    }
     if ("staggered" in cue) return cue.staggered ? "staggered" : { not: "staggered" };
     if ("since" in cue) {
-      const { operator, cast, atLeast } = cue.since;
+      const { operator, cast, atLeast, ...rest } = cue.since;
+      this.gaps.rest(rest, "cue since", this.where);
       return { since: { press: this.press(operator, cast), frames: Math.ceil(atLeast * FRAMES_PER_SECOND) } };
     }
     if ("buff" in cue) {
-      const { operator, buff } = cue.buff;
+      const { operator, buff, ...rest } = cue.buff;
+      this.gaps.rest(rest, "cue buff", this.where);
       const number = this.names.buffs.findIndex((x) => x.owner === operator && x.id === buff);
       this.gaps.lackIf(number < 0, this.where, `buff ${buff} of ${operator}, which nothing gives,`);
       return { fight: { buff: number } };
     }
-    this.gaps.lack(this.where, `cue ${Object.keys(cue)[0]}`);
+    this.gaps.lack(this.where, `cue ${kind}`);
     return REFUSED;
   }
 }

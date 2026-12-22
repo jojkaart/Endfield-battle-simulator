@@ -1,72 +1,80 @@
 // Every number and word the lean core is handed must matter: one of them changed, and the fight that shows it is another
-// (docs/design/lean-core.md, principle 11). What no example team's fight can show is listed here with why; a rule of its
-// own in tests/lean-rules.test.ts covers it where one can.
+// (docs/design/lean-core.md, principle 11). Changed are the made-up fights of the rules' own tests, which run here first,
+// and in the example team's fight what no made-up one shows. What none shows is listed here with why.
 // scans: packages/lean/
 import { expect, it } from "vitest";
-import { LeanCore, compileFight, compileRules } from "@efsim/lean";
-import { otherBuilds, readFight } from "../../scripts/lean.ts";
+import { LeanCore, compileFight, compileRules, type Player } from "@efsim/lean";
+import { readFight } from "../../scripts/lean.ts";
 import { leavesOf, withLeaf, type Leaf } from "../helpers/lean.ts";
+import { madeUpFights } from "../helpers/lean-rules.ts";
+import "../lean-player.test.ts";
+import "../lean-rules.test.ts";
 
-/** The builds beside the team's own that show places no other shows. */
-const BUILDS = ["Rossi controlled", "Rossi in Frontiers", "Rossi in Bonekrusha", "Rossi in Eternal Xiranite"];
-/** A place is tried this often, in values spread over the fight, before it counts as unseen. */
+/** A place is tried this often in a fight, in values spread over it, before it counts as unseen there. */
 const TRIES = 25;
 
-/** The places these fights don't show. */
+/** The places no fight shows; one a line, sorted. A small fight in tests/lean-rules.test.ts takes a line away. */
 const UNSEEN: readonly (readonly [place: RegExp, why: string])[] = [
-  [/^\.operators\[\]\.statusHits\.(burst|reaction\.(electrification|corrosion))/, "the team makes no such status (Rossi's and Akekuri's Heat meets Cryst alone)"],
-  [/^\.enemy\.(burstDelay|reactionFrames\.(electrification|corrosion))/, "the same"],
-  [/^\.listeners\.(inflicted|reaction)\./, "the same, or a trigger that hears it asks for more"],
-  [/^\.sp\.max$/, "a player who spends SP never fills it"],
-  [/^\.skills\[\]\.(goesOver\[\]\.until|heldOff\[\]\.from|press\.available)/, "the player presses in time, or the button shows another skill"],
-  [/^\.skills\[\]\.jumps\[\]\.condition\.vulnerable$/, "the enemy has more stacks than either number whenever the skill is pressed"],
-  [/^\.hits\[\]\.(kind|applies\[\]\.what\.vulnerable)$/, "no trigger of the team tells these hits' kinds apart; the enemy has 4 stacks"],
-  [/^\.buffs\[\]\.(endsAsOne|ranked\.priority)$/, "no trigger hears these buffs end; the ranked buffs are of one priority"],
-  [/^\.triggers\[\]\.actions\[\]\.what\.giveSp\.(basic|combo|none)/, "the SP comes with battle skills and ultimates"],
-  [/^\.triggers\[\]\.actions\[\]\.what\.extendBuff/, "its trigger never acts in these fights"],
+  [/^\.by\.rules\.presses$/, "only how much room the presses get"],
+  [/^\.by\.rules\.rules\[\]\.atPress\.all\[\]\.(not|since)/, "these cues hold at the press whenever the rule's own does"],
+  [/^\.model\.buffs\[\]\.endsAsOne$/, "no trigger hears such a buff end"],
+  [/^\.model\.enemy\.burstDelay\.(natural|pulse)$/, "no infliction of Electric or Nature yet"],
+  [/^\.model\.enemy\.reactionFrames\.(corrosion|electrification)/, "no infliction of Electric or Nature yet"],
+  [/^\.model\.hits\[\]\.kind$/, "no trigger tells these hits' kinds apart"],
+  [/^\.model\.listeners\.inflicted\.(natural|pulse)/, "no infliction of Electric or Nature yet"],
+  [/^\.model\.listeners\.reaction\./, "no trigger hears a reaction by its infliction's element"],
+  [/^\.model\.operators\[\]\.statusHits\.burst\.(natural|pulse)/, "no infliction of Electric or Nature yet"],
+  [/^\.model\.operators\[\]\.statusHits\.reaction\.(corrosion|electrification)/, "no infliction of Electric or Nature yet"],
+  [/^\.model\.skills\[\]\.jumps\[\]\.condition\.vulnerable$/, "the enemy has more stacks than either number whenever the skill is pressed"],
+  [/^\.model\.skills\[\]\.press\.available\.all/, "the button shows another skill then"],
+  [/^\.model\.triggers\[\]\.actions\[\]\.what\.giveSp\.(basic|combo|none)/, "the SP comes with battle skills and ultimates"],
 ];
 
-it("changes the fight with every entry of its tables but the listed ones", () => {
+interface Played {
+  readonly model: object;
+  readonly by: Player;
+}
+
+it("changes a fight with every entry of its tables but the listed ones", () => {
   const { data, scenario, list } = readFight();
-  const builds = otherBuilds(data, scenario).filter(({ name }) => BUILDS.includes(name));
-  expect(builds.map(({ name }) => name).sort()).toEqual([...BUILDS].sort());
+  const { model, names } = compileFight(data, scenario);
+  const fights: Played[] = [...madeUpFights, { model, by: { rules: compileRules(names, list) } }];
+  const places = fights.map((fight) => byPlace(leavesOf(fight)));
   const seen = new Set<string>();
   const tried = new Set<string>();
-  for (const build of [scenario, ...builds.map((x) => x.scenario)]) {
-    const { model, names } = compileFight(data, build);
-    const rules = compileRules(names, list);
-    const plain = played(model, rules);
-    for (const [place, leaves] of byPlace(leavesOf(model))) {
+  for (const [i, fight] of fights.entries()) {
+    const plain = played(fight);
+    for (const [place, leaves] of places[i] ?? []) {
       if (seen.has(place)) continue;
-      const others = changesOf(leaves);
+      const others = changesOf(leaves, new Set(places.flatMap((x) => x.get(place)?.map(({ value }) => value) ?? [])));
       if (others.length > 0) tried.add(place);
-      if (others.some(([{ path }, other]) => played(withLeaf(model, path, other) as object, rules) !== plain)) seen.add(place);
+      if (others.some(([{ path }, other]) => played(withLeaf(fight, path, other) as Played) !== plain)) seen.add(place);
     }
   }
   const unseen = [...tried].filter((place) => !seen.has(place));
-  expect(tried.size).toBeGreaterThan(200);
+  expect(tried.size).toBeGreaterThan(250);
   expect(unseen.filter((place) => !UNSEEN.some(([known]) => known.test(place)))).toEqual([]);
   expect(UNSEEN.filter(([known]) => !unseen.some((place) => known.test(place)))).toEqual([]);
 });
 
-/** What a fight came to, or how it stopped. */
-function played(model: object, rules: object): string {
+/** What a fight came to, or how it stopped; for the small ones landing by landing. */
+function played({ model, by }: Played): string {
   try {
-    return JSON.stringify(new LeanCore(model).play([1001], { rules }, { endState: true }));
+    return JSON.stringify(new LeanCore(model).play([1001], by, { landings: "presses" in by, endState: true }));
   } catch (error) {
     return String(error);
   }
 }
 
+/** The leaves of each place; without a test's own presses. */
 function byPlace(leaves: readonly Leaf[]): Map<string, Leaf[]> {
   const places = new Map<string, Leaf[]>();
-  for (const leaf of leaves) places.set(leaf.place, [...(places.get(leaf.place) ?? []), leaf]);
+  for (const leaf of leaves) if (!leaf.place.startsWith(".by.presses")) places.set(leaf.place, [...(places.get(leaf.place) ?? []), leaf]);
   return places;
 }
 
-/** Some of a place's leaves, each with another value it could have; none where every one is the same word or null. */
-function changesOf(leaves: readonly Leaf[]): (readonly [Leaf, unknown])[] {
-  const values = new Set(leaves.map(({ value }) => value));
+/** Some of a place's leaves, each with another value it could have: for a word or null one of those it has elsewhere. */
+function changesOf(leaves: readonly Leaf[], values: ReadonlySet<unknown>): (readonly [Leaf, unknown])[] {
   const step = Math.max(1, Math.floor(leaves.length / TRIES));
   return leaves
     .filter((_, i) => i % step === 0)

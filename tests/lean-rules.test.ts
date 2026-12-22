@@ -120,10 +120,18 @@ describe("buffs", () => {
 describe("the enemy's statuses", () => {
   const applies = (...what: KitApplication[]): Act => ({ kind: "battle", hits: [{ applies: what }] });
 
-  it("bursts when an element meets itself, and stacks up to 4", () => {
-    const { landed, state } = play({ a: { skills: { fire: applies(inflict("fire", 3)) } } }, [[0, "a.fire"], [40, "a.fire"]]);
-    expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.fire 1"], [45, "a.fire 1"], [75, "a burst fire"]]);
-    expect(state.statuses.infliction).toMatchObject({ element: "fire", stacks: 4, ends: 645 });
+  it.each(["fire", "cryst"] as const)("bursts when %s meets itself, and stacks up to 4", (element) => {
+    const { landed, state } = play({ a: { skills: { again: applies(inflict(element, 3)) } } }, [[0, "a.again"], [40, "a.again"]]);
+    expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.again 1"], [45, "a.again 1"], [75, `a burst ${element}`]]);
+    expect(state.statuses.infliction).toMatchObject({ element, stacks: 4, ends: 645 });
+  });
+
+  it("tells a trigger which reaction it was", () => {
+    const buffs = [raises("heard", 0.5)];
+    const skills = { fire: applies(inflict("fire")), cryst: applies(inflict("cryst")), strike };
+    const hears = (status: "solidification" | "combustion") => [when("heard", { event: "reaction", statuses: [status] }, gives("heard"))];
+    const after = (status: "solidification" | "combustion") => play({ a: { skills, buffs, triggers: hears(status) } }, [[0, "a.fire"], [40, "a.cryst"], [50, "a.strike"]], { durationFrames: 60 }).landed.at(-1);
+    expect([after("solidification"), after("combustion")]).toEqual([[55, "a.strike 1", 1.5], [55, "a.strike 1", 1]]);
   });
 
   it("forgets an infliction and Vulnerable once their time is over", () => {
@@ -250,6 +258,12 @@ describe("a cast", () => {
     expect(press({ a: { skills } }, [["a", "battle"], ["a", "battle"], ["a", "ultimate"]])).toEqual(["0 a.strike", "20 a.strike", "25 a.ultimate"]);
   });
 
+  it("lets nothing start on the frames that hold every skill off, but an ultimate where they let one", () => {
+    const holds = (finisher: boolean): Act => ({ kind: "battle", hits: [{ at: 12 }], timing: { channels: [{ from: 10, to: 28, cantCastSkill: true, cantSwitch: false, ...(finisher ? { finisher } : {}) }] } });
+    const next = (finisher: boolean, cast: "battle" | "ultimate") => press({ a: { skills: { holds: holds(finisher), ultimate: { kind: "ultimate", energy: 0 } } } }, [["a", "battle"], ["a", cast]], { durationFrames: 40 }).at(-1);
+    expect([next(false, "battle"), next(false, "ultimate"), next(true, "ultimate")]).toEqual(["28 a.holds", "28 a.ultimate", "12 a.ultimate"]);
+  });
+
   it("goes on with the attack chain in the next step's window, and else starts it anew", () => {
     const window = { from: 10, to: 25, skills: ["a.two"] };
     const skills = {
@@ -259,9 +273,10 @@ describe("a cast", () => {
     expect(press({ a: { skills } }, [["a", "basic"]], { durationFrames: 60 })).toEqual(["0 a.one", "10 a.two", "30 a.one", "40 a.two", "60 a.one"]);
   });
 
-  it("goes over into the skills its window names before its end", () => {
-    const skills = { first: { kind: "combo", comboWindow: false, timing: { windows: [{ from: 8, to: 12, skills: ["a.second"] }] } }, second: { kind: "battle" } } as const;
-    expect(press({ a: { skills } }, [["a", "combo"], ["a", "battle"]])).toEqual(["0 a.first", "8 a.second"]);
+  it("goes over into the skills its window names while it is there", () => {
+    const first = (at: number): Act => ({ kind: "combo", comboWindow: false, hits: [{ at }], timing: { windows: [{ from: 8, to: 12, skills: ["a.second"] }] } });
+    const second = (at: number) => press({ a: { skills: { first: first(at), second: strike } } }, [["a", "combo"], ["a", "battle"]]).at(-1);
+    expect([second(5), second(14)]).toEqual(["8 a.second", "20 a.second"]);
   });
 });
 

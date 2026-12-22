@@ -22,6 +22,25 @@ export const NUMBERS_OF_A_HIT: { readonly ofSkill: readonly EventNumber[]; reado
   ofTrigger: ["consumed"],
 };
 
+/** The conditions and values the core works out, by the field that names each, with its other fields. */
+const FIELDS: Readonly<Record<string, readonly string[]>> = {
+  all: [],
+  any: [],
+  buffActive: [],
+  buffLayers: ["atLeast"],
+  consumed: [],
+  consumedAtLeast: [],
+  enemyBuff: [],
+  enemyInfliction: ["minStacks"],
+  enemyStatus: [],
+  enemyVulnerable: [],
+  eventCount: [],
+  eventRecorded: [],
+  not: [],
+  product: [],
+  sum: [],
+};
+
 /** What an expression is read for. */
 export interface Reader {
   readonly operator: number;
@@ -121,6 +140,7 @@ export class Expressions {
     if (predicate === undefined) return null;
     const known = test(predicate, this.context(reader));
     if (known !== undefined) return known ? null : "never";
+    this.checkFields(predicate, reader, "condition");
     if ("all" in predicate) return { all: predicate.all.map((part) => this.condition(part, reader)).filter((part) => part !== null) };
     if ("any" in predicate) return { any: predicate.any.map((part) => this.condition(part, reader)) };
     if ("not" in predicate) return { not: this.condition(predicate.not, reader) };
@@ -133,8 +153,7 @@ export class Expressions {
     const { team } = this;
     if ("buffActive" in predicate) return { buff: team.buff(reader.operator, predicate.buffActive) };
     if ("buffLayers" in predicate) {
-      const { atLeast, below } = predicate;
-      team.gaps.lackIf(below !== undefined, reader.where, "condition buffLayers below a number");
+      const { atLeast } = predicate;
       const needed = atLeast === undefined ? 0 : this.mustBeFixed(atLeast, reader, "a number of layers");
       return { layers: { buff: team.buff(reader.operator, predicate.buffLayers), atLeast: needed } };
     }
@@ -148,6 +167,14 @@ export class Expressions {
     return this.lackCondition(predicate, reader);
   }
 
+  private checkFields(expression: object, reader: Reader, what: "condition" | "value"): void {
+    const name = Object.keys(expression).find((field) => field in FIELDS);
+    // One the core doesn't know is refused as a whole.
+    if (name === undefined) return;
+    const { [name]: _named, ...others } = expression as Record<string, unknown>;
+    for (const field of Object.keys(others)) this.team.gaps.lackIf(!FIELDS[name]?.includes(field), reader.where, `${what} ${name}.${field}`);
+  }
+
   private lackCondition(predicate: Predicate, reader: Reader, when = ""): Condition {
     this.team.gaps.lack(reader.where, `condition ${Object.keys(predicate)[0]}${when}`);
     return "never";
@@ -157,6 +184,7 @@ export class Expressions {
     const known = this.fixed(value, reader);
     if (known !== undefined) return { fixed: known };
     if (typeof value === "object") {
+      this.checkFields(value, reader, "value");
       if ("sum" in value) return sumOf(value.sum.map((part) => this.value(part, reader)));
       if ("product" in value) return productOf(value.product.map((part) => this.value(part, reader)));
       const number: EventNumber | null = "consumed" in value ? "consumed" : "eventCount" in value ? "count" : "eventRecorded" in value ? "recorded" : null;

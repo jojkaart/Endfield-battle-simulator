@@ -269,9 +269,10 @@ less than the measurement can tell (×0.98 with them), so there is no switch for
 |---|---|
 | tests/lean-principles.test.ts | no ids of kits in the core; uses go one way; no rule reads the statistics, and a fight is the same with and without them; the ceilings; every kind, optional field and flag used by a kept kit; every state field read; memory level over hundreds of fights; seeds and teams don't touch each other |
 | tests/lean-comparison.test.ts, tests/slow/lean-comparison.test.ts | whole fights against the engine: each landing's frame, hit, cast and crit exactly, its damage within 1e-9 (the worst so far 7e-16: the order of sums), the state at the end and at frames between, the player's presses and report; the example team from both starts, and its about 100 other builds |
-| tests/lean-rules.test.ts | 36 rules, each on a made-up kit both engines play |
-| tests/lean-border.test.ts | what is refused and in which words; a stopped fight's reason; the auxiliary data's parts give the numbers sent |
-| tests/slow/lean-mutations.test.ts | each kind of entry of the compiled fight changed: another fight, or the entry is on the list of what these fights can't show, with why |
+| tests/lean-rules.test.ts, tests/lean-player.test.ts | a rule each, of the fight and of the player, on made-up kits both engines play (`play`, `press`, `follow` in tests/helpers/lean-rules.ts) |
+| tests/slow/lean-random-lists.test.ts | 60 rule lists made at random from what the rule search picks from, as far as the core knows it, followed by both |
+| tests/lean-border.test.ts | what is refused and in which words, a field nobody knows in every kind of object of a kit, a scenario and a rule list among it; a stopped fight's reason; the auxiliary data's parts give the numbers sent |
+| tests/slow/lean-mutations.test.ts | each kind of entry of the compiled fight and of the rule list changed: another fight, or the entry is on the list of what no fight shows, with why. The made-up fights show two of three of them; the example team's fight is asked for the rest |
 
 What they can't hold: that a rule both engines have is the game's (the logs, from stage 2 on), and the rules only a
 refused kit would meet.
@@ -389,10 +390,8 @@ another's. The number is of kits that need it.
   be code nothing uses). The four steps of applying statuses have a file, status_damage.rs, and ask for no hit: a deed
   calls them one after the other. Lists that everyone adds to have one entry a line, sorted.
 - **Ceilings** raised once for the stage, by the lead.
-- **The player's tests**, which so far only whole fights hold: a rule's delay, the next one after a press, a cue gone for a
-  frame, a button that shows another skill, the opener before the rules, the ring coming and there, a combo behind an
-  older icon; the rule list's entries in the mutation test; some 60 random lists from a seed against the engine, in the
-  slow tests. The comparison also reads SP by source and energy by operator.
+- **The player's tests** (done): his rules one by one, the rule list's entries in the mutation test, random lists; the
+  comparison also reads SP by source and energy by operator.
 - **Refused by name**: a finisher where an enhanced basic attack may take the attack button (Laevatain, Zhuang Fangyi,
   Typhoeus: timing.ts enhancedBasic), until set C has the rule; a jump inside the frames another one skips.
 - Smaller: a combo without a window always counts as the next one of the key (gates.rs `combo_next`; it matters with

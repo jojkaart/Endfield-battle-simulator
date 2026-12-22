@@ -3,9 +3,12 @@
 //
 // Usage: node scripts/lean.ts <what> [--team <scenario>] [--seeds n]
 //   match    the engine's rule run against the core's, by its presses and by its rules: every landing, the state at the
-//            end and every 10 s, and the run's own numbers
+//            end and every 10 s, and the run's own numbers; for the first seed that differs, the frame from which the
+//            states do, what differs there and what was pressed and landed in the second before
 //   builds   match again in other builds: each operator with every weapon and gear set, or controlled; one seed each
 //   census   the kit features the compiler lacks, over every operator's, weapon's and gear set's kit
+//   --with <feature>,…   census: the kits that would play had it these too, and which feature would then free which
+//   --json   census: a line a kit, {kit, lacks}
 //   build    the core's WebAssembly; whatever loads the core builds it too when its files changed
 //   lint     rustfmt and clippy on the core (npm run lint runs it)
 //   speed    CPU of a rule run: ms a run and µs a landing for one team and for four builds of it in turn, and what a
@@ -50,9 +53,10 @@ function match({ data, scenario, list }: Fight, seeds: number): boolean {
   for (let seed = 1001; seed < 1001 + seeds; seed++) {
     const { landings, worst, problems } = fight.compare(seed);
     const all = [...problems, ...fight.compareAt(seed, frames)];
-    ok &&= all.length === 0;
     say(`seed ${seed}: ${landings} landings, worst relative difference ${worst.toExponential(1)}: ${all.length ? "DIFFERS" : "equal"}`);
-    for (const problem of all.slice(0, 10)) say(`  ${problem}`);
+    const first = all.length === 0 || !ok ? [] : fight.firstDifference(seed);
+    for (const problem of [...all.slice(0, 5), ...first]) say(`  ${problem}`);
+    ok &&= all.length === 0;
   }
   return ok;
 }
@@ -140,14 +144,22 @@ export function census(fight: Fight): Map<string, ReadonlySet<string>> {
   return new Map(everyKit(fight).map(({ name, scenario }) => [name, new Set(gapsOf(fight.data, scenario).map((gap) => gap.feature))]));
 }
 
-function printCensus(fight: Fight): void {
-  const kits = census(fight);
-  const played = [...kits].filter(([, lacks]) => lacks.size === 0).map(([name]) => name);
-  say(`plays ${played.length} of ${kits.size} kits: ${played.join(", ")}`);
-  const users = new Map<string, string[]>();
-  for (const [name, lacks] of kits) for (const feature of lacks) users.set(feature, [...(users.get(feature) ?? []), name]);
-  say(`lacks ${users.size} features:`);
-  for (const [feature, who] of [...users].sort((a, b) => b[1].length - a[1].length)) say(`${String(who.length).padStart(5)}  ${feature}: ${who.join(", ")}`);
+function printCensus(fight: Fight, had: readonly string[], json: boolean): void {
+  const all = census(fight);
+  const words = new Set([...all.values()].flatMap((lacks) => [...lacks]));
+  const unknown = had.filter((feature) => !words.has(feature));
+  if (unknown.length > 0) throw new Error(`no kit lacks ${unknown.join(", ")}: the census has the words`);
+  const kits = [...all].map(([kit, lacks]) => ({ kit, lacks: [...lacks].filter((feature) => !had.includes(feature)) }));
+  if (json) return kits.forEach((kit) => say(JSON.stringify(kit)));
+  const names = (of: typeof kits) => of.map(({ kit }) => kit).join(", ");
+  const played = kits.filter(({ lacks }) => lacks.length === 0);
+  say(`plays ${played.length} of ${kits.length} kits: ${names(had.length > 0 ? played.filter(({ kit }) => all.get(kit)?.size !== 0) : played)}`);
+  const lackedBy = (feature: string) => kits.filter(({ lacks }) => lacks.includes(feature));
+  // What a feature alone frees tells which comes next.
+  const listed = had.length > 0 ? (feature: string) => lackedBy(feature).filter(({ lacks }) => lacks.length === 1) : lackedBy;
+  const features = [...words].map((feature) => ({ feature, who: listed(feature) })).filter(({ who }) => who.length > 0);
+  say(had.length > 0 ? "each of these alone would then free:" : `lacks ${features.length} features:`);
+  for (const { feature, who } of features.sort((a, b) => b.who.length - a.who.length)) say(`${String(who.length).padStart(5)}  ${feature}: ${names(who)}`);
 }
 
 function cpuMs(run: () => void): number {
@@ -206,7 +218,13 @@ function speed(fight: Fight): void {
 }
 
 async function main(argv: readonly string[]): Promise<number> {
-  const options = { against: { type: "string" }, seeds: { type: "string", default: "4" }, team: { type: "string", default: TEAM } } as const;
+  const options = {
+    against: { type: "string" },
+    json: { type: "boolean", default: false },
+    seeds: { type: "string", default: "4" },
+    team: { type: "string", default: TEAM },
+    with: { type: "string", default: "" },
+  } as const;
   const { values, positionals } = parseArgs({ args: [...argv], allowPositionals: true, options });
   switch (positionals[0]) {
     case "build":
@@ -222,7 +240,15 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 }
 
-async function onTeam(what: string | undefined, values: { readonly against?: string | undefined; readonly team: string; readonly seeds: string }): Promise<number> {
+interface Options {
+  readonly against?: string | undefined;
+  readonly json: boolean;
+  readonly seeds: string;
+  readonly team: string;
+  readonly with: string;
+}
+
+async function onTeam(what: string | undefined, values: Options): Promise<number> {
   const fight = readFight(values.team);
   switch (what) {
     case "match":
@@ -230,7 +256,7 @@ async function onTeam(what: string | undefined, values: { readonly against?: str
     case "builds":
       return builds(fight) ? 0 : 1;
     case "census":
-      printCensus(fight);
+      printCensus(fight, values.with.split(",").filter(Boolean).map((feature) => feature.trim()), values.json);
       return 0;
     case "speed":
       if (values.against) await speedAgainst(fight, values.against);
@@ -244,5 +270,7 @@ async function onTeam(what: string | undefined, values: { readonly against?: str
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
+  // Whoever reads it may stop early (head).
+  process.stdout.on("error", () => process.exit(0));
   void main(process.argv.slice(2)).then((code) => (process.exitCode = code));
 }

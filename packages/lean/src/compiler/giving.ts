@@ -31,7 +31,9 @@ export const giveSp: Compile<"sp"> = ({ team, hits }, { kind: _kind, value, spKi
 export const changeCooldowns: Compile<"cooldown"> = (parts, { kind: _kind, who, skills: ofKind, ...change }, reader) => {
   const { team } = parts;
   team.gaps.lackIf(who === "eventOperator", reader.where, "a cooldown of the event's operator");
-  const whose = who === "self" ? reader.operator : typeof who === "object" ? who.slot : -1;
+  const { slot, ...others } = typeof who === "object" ? who : { slot: -1 };
+  team.gaps.rest(others, "action cooldown.who", reader.where);
+  const whose = who === "self" ? reader.operator : slot;
   const skills = team.skills.flatMap(({ operator, part }, skill) => {
     if (part.kind !== ofKind || operator !== whose) return [];
     return [[skill, framesOf(parts, change, parts.skills.cooldowns[skill] as number, reader)]];

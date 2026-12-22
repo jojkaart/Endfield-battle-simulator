@@ -14,10 +14,22 @@ export interface Leaf {
 export function leavesOf(value: unknown, path: readonly (string | number)[] = []): Leaf[] {
   if (Array.isArray(value)) return value.flatMap((x, i) => leavesOf(x, [...path, i]));
   if (value !== null && typeof value === "object") return Object.entries(value).flatMap(([key, x]) => leavesOf(x, [...path, key]));
-  return [{ path, place: path.map((x) => (typeof x === "number" ? "[]" : `.${x}`)).join(""), value }];
+  return [{ path, place: placeOf(path), value }];
 }
 
-/** The same object with one leaf changed. */
+/** Where every object in a value is, itself included. */
+export function objectsOf(value: unknown, path: readonly (string | number)[] = []): (readonly (string | number)[])[] {
+  if (value === null || typeof value !== "object") return [];
+  const inside = Object.entries(value).flatMap(([key, x]) => objectsOf(x, [...path, Array.isArray(value) ? Number(key) : key]));
+  return Array.isArray(value) ? inside : [path, ...inside];
+}
+
+/** A place in an object as words, every index left out. */
+export function placeOf(path: readonly (string | number)[]): string {
+  return path.map((x) => (typeof x === "number" ? "[]" : `.${x}`)).join("");
+}
+
+/** The same object with one leaf changed, or added. */
 export function withLeaf(whole: unknown, [key, ...rest]: readonly (string | number)[], value: unknown): unknown {
   if (key === undefined) return value;
   const inside = withLeaf((whole as Record<string | number, unknown>)[key], rest, value);

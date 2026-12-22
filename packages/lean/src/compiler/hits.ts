@@ -144,7 +144,8 @@ export class Hits {
     if (hit.factor !== undefined) parts.push(part("the hit's factor", hit.factor));
     if (finisher) parts.push(part("the finisher's", 1 + finisherModifier(team.data, team.ctx.enemy.id).value));
     let extra: object | null = null;
-    for (const { value, if: condition } of hit.extraScale ?? []) {
+    for (const { value, if: condition, ...rest } of hit.extraScale ?? []) {
+      team.gaps.rest(rest, "extraScale", reader.where);
       // It is judged before anything of the hit happened (landing.rs), its infliction stacks used up included.
       const compiled = expressions.condition(condition, { ...reader, event: [] });
       if (compiled === "never") continue;
