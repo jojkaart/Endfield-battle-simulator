@@ -437,7 +437,7 @@ async function main(argv: string[]): Promise<number> {
 /**
  * The most teams whose seeds run as a short job (the history: the default pair's seeds took about 3 min; round 56: the
  * default is every team page's four, about 6 min, kept a short job so the default run stays one; 2026-12-19: five,
- * with the owner's Si, Mimino, Rossi and Endministrator team; round 71, the si-mimino-rossi-endmin-team report point 2:
+ * with the owner's Si, Mimino, Rossi and Endministrator team, Akekuri in the Endministrator's place since round 86; round 71, the si-mimino-rossi-endmin-team report point 2:
  * at least the default teams' count, so a new example team keeps the default run one short ticket without an edit here).
  */
 export const SHORT_SEED_TEAMS = Math.max(5, TEAMS.length);

@@ -755,7 +755,7 @@ another's hit opens, control. SP is the SP share's, below. Round 75
 proposed a counterfactual for SP and energy (per operator, the team's
 run on the same seeds with its grants to the others removed); the
 owner dropped it as too heavy (2026-12-20) for the SP share's cheaper
-estimate. The team pages quote the report: [the Si team's](../teams/si-mimino-rossi-endmin.md#who-contributes-what-round-75),
+estimate. The team pages quote the report: [the Si team's](../teams/si-mimino-rossi-akekuri.md#who-contributes-what),
 [the Typhoeus, Arcane, Liino, Kay team's](../teams/typhoeus-arcane-liino-kay.md#who-contributes-what-round-75).
 
 ### The SP share (round 76)
@@ -1146,7 +1146,7 @@ every search candidate played in full on every seed).
 search plays (rulespool.ts `observeBatches`: what it is for, its runs,
 those with checkRuleRun, its CPU over every thread) and each round's
 candidates per seed (GuidedOptions.census). The census, on the Si team
-(`examples/si-mimino-rossi-endmin*`, 3 workers; `--guided` with the tight
+(`examples/variants/si-mimino-rossi-endmin*`, then the example; 3 workers; `--guided` with the tight
 player, gear-loop with its casual one), each kind's share of the CPU:
 
 | Search | Runs | CPU | Shares |
@@ -1615,9 +1615,11 @@ sd 35% of its length ("pretty much impossible to do in my head"). A
 profile file changes any of it.
 
 **The example lists by class** (`efsim player examples/*.rules.json
---player casual`): the Si–Mimino–Rossi–Endministrator list is ultimates
-(rules 1–4), icons (5–8) and gauges (9–11, SP and Si's button), no hard
-cue (round 71 agent F dropped rule 6's 7 s timer after Rossi's ultimate). The
+--player casual`): the Si–Mimino–Rossi–Akekuri list is ultimates
+(rules 1–4), icons (5–8, Akekuri's also reading her ultimate's own state)
+and gauges (9–11, SP and Si's button), no hard cue; so was the list with
+the Endministrator in Akekuri's place, the example until round 86 (round 71
+agent F dropped its rule 6's 7 s timer after Rossi's ultimate). The
 Typhoeus–Kay list reads gauges (Typhoeus's hovering is shown), icons,
 Stagger and one corner bar (rule 6, Arcane's ultimate gauge below half);
 the Typhoeus–Perlica list the same corner bar (rule 8) and two enemy

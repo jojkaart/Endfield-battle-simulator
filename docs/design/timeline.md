@@ -838,7 +838,8 @@ The 32 seeds of the Si run (340,216 landings, 156,012 of them the checks'):
 lock). CPU (`npm run bench -- -n 3 --lock --names
 base-si32,tree-si32,base-c77c,tree-c77c --at 9dc99f6d 'node
 packages/cli/src/main.ts rules examples/si-mimino-rossi-endmin.scenario.json
-examples/si-mimino-rossi-endmin.rules.json --seeds 32 --workers 1' --at
+examples/si-mimino-rossi-endmin.rules.json --seeds 32 --workers 1' (both under
+examples/variants/ since round 86) --at
 worktree '…the same…' --at 9dc99f6d 'node packages/cli/src/main.ts zmdlogs
 totals c77c' --at worktree '…the same…'`, medians of 3, load 13 to 15 from
 other worktrees' unlocked jobs):
@@ -867,7 +868,7 @@ comparison's speed today; a further round would start from the HeapNumbers
 The owner believes a landing should cost one or two orders of magnitude less than the ~140 µs of CPU a rule run
 spends on it, and rounds 79, 81 and 83 found no single part to blame. Round 87 built the other design and measured it:
 `prototypes/lean-core/` (a measurement, imported by nothing, pinned to 1ba36bd1; its README names the files). On one
-fight (examples/variants/si-mimino-rossi-akekuri, Rhodagn, 300 s, `rulesScenario`'s crit mode, seeds from 1001) it
+fight (examples/si-mimino-rossi-akekuri as of round 80, then in examples/variants/, Rhodagn, 300 s, `rulesScenario`'s crit mode, seeds from 1001) it
 gives the engine's own hits at about a sixtieth of the cost. **The design is what matters, not the language.**
 
 **The numbers** (CPU µs and KB allocated per landing, warm; the locked bench below, load 1.1 to 1.6, medians of three processes a side and their range):

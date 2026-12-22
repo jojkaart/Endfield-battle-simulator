@@ -24,7 +24,7 @@
 //
 // Usage: node scripts/probes/speed/search-census.ts [--team <name>] [--search guided|loop|both] [--guided <json>]
 //          [--loop <json>] [--rules <file>] [--workers n] [--ratio-seeds n] [--divergence-seeds n] [--out <file>]
-//   --team               an examples/ team with a rules list (default si-mimino-rossi-endmin)
+//   --team               an examples/ team with a rules list (default si-mimino-rossi-akekuri)
 //   --rules              another start list for the team (default its example list)
 //   --search             which search (default both)
 //   --guided             GuidedOptions numbers over the command's defaults (e.g. {"rounds":2}); repeatable: a
@@ -202,7 +202,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const { values } = parseArgs({
     args: [...argv],
     options: {
-      team: { type: "string", default: "si-mimino-rossi-endmin" },
+      team: { type: "string", default: "si-mimino-rossi-akekuri" },
       search: { type: "string", default: "both" },
       guided: { type: "string", multiple: true },
       loop: { type: "string", default: "{}" },

@@ -58,7 +58,7 @@ describe("rules runs: what a player of the list would do", () => {
   // Round 71 (the si-mimino-rossi-endmin-team report point 4): a scratch replay of playRules on rulesFight played
   // expected crits, which mute Rossi's crit triggers; rulesScenario is the fight with `efsim rules`' crit mode.
   it("rulesScenario plays a list in efsim rules' crit mode, and a run's damage by kind sums to its operators'", () => {
-    const { sc, list: l } = example("si-mimino-rossi-endmin");
+    const { sc, list: l } = example("si-mimino-rossi-akekuri");
     const fight = rulesScenario(data, sc, 30);
     expect([fight.durationFrames, fight.rotation, sc.options.crit, fight.options.crit]).toEqual([30 * 30, [], "expected", "distribution"]);
     const r = playRules(data, fight, l, { seed: 1 });
@@ -83,7 +83,7 @@ describe("rules runs: what a player of the list would do", () => {
     // Liino's Cosmovoice is read by conditions and her skills too: judged by its end alone, as before.
     expect(onlyModifiersRead(data.kits.operators.chr_0035_liino, "cosmovoice_amp")).toBe(false);
     // The list's run on which her combo comes 175 frames after her ultimate, inside the round-70 guard's 7 s.
-    const { sc, list: l } = example("si-mimino-rossi-endmin");
+    const { sc, list: l } = example("variants/si-mimino-rossi-endmin");
     const fight = rulesScenario(data, sc);
     const r = playRules(data, fight, l, { seed: 3 });
     const kindOf = (skill: string) => rossi?.skills.find((s) => s.skillId === skill)?.kind;
