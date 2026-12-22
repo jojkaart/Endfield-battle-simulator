@@ -3,6 +3,7 @@
 
 use crate::fight::Fight;
 use crate::ids::OperatorId;
+use crate::kinds::Clock;
 use crate::model::{HitStop, Model, Slowdown, SlowdownKind};
 use crate::stops::Stop;
 use crate::time::{Frame, Hold, rounded};
@@ -111,7 +112,7 @@ fn hold_world(model: &Model, fight: &mut Fight, hold: Hold) {
     fight.buffs.hold(model, hold, |_| true);
     fight.windows.hold(hold);
     fight.limits.hold(model, hold);
-    fight.schedule.hold_world(model, hold);
+    fight.schedule.hold_clocks(model, &[Clock::Enemy, Clock::World], hold);
 }
 
 fn hold_operator(model: &Model, fight: &mut Fight, operator: OperatorId, hold: Hold) {
@@ -119,10 +120,23 @@ fn hold_operator(model: &Model, fight: &mut Fight, operator: OperatorId, hold: H
     fight.acts.hold(operator, hold);
 }
 
-/// A hit-stop slows its operator alone: the running skill, what can come after it and the buffs that end with it come
-/// later by all it holds, and what the skill still has to do by what the stop has held by then. What has left the skill
+/// A hit-stop slows its operator and, where the game says so, the enemy as a control does, even one immune to controls.
+/// The time a control stops the enemy for anyway isn't taken twice.
+pub fn hit_stop(model: &Model, fight: &mut Fight, operator: OperatorId, stop: &HitStop) {
+    slow_own_skill(fight, operator, stop);
+    let frozen = if model.enemy.control_immune { 0 } else { fight.statuses.frozen_until(|_| true) };
+    let start = fight.now.max(frozen);
+    if let Some(&frames) = stop.holds_enemy.get((start - fight.now) as usize) {
+        let hold = Hold { start, frames };
+        hold_enemy(model, fight, hold);
+        hold_debuffs(model, fight, hold, |_| true);
+    }
+}
+
+/// Of what is the operator's own: the running skill, what can come after it and the buffs that end with it come later by
+/// all the stop holds, and what the skill still has to do by what the stop has held by then. What has left the skill
 /// goes on.
-pub fn hit_stop(fight: &mut Fight, operator: OperatorId, stop: &HitStop) {
+fn slow_own_skill(fight: &mut Fight, operator: OperatorId, stop: &HitStop) {
     let Some(cast) = fight.acts.running(operator).map(|acting| acting.cast) else { return };
     let now = fight.now;
     let last = stop.held.len() - 1;
@@ -133,9 +147,22 @@ pub fn hit_stop(fight: &mut Fight, operator: OperatorId, stop: &HitStop) {
     fight.acts.stop(operator, now + stop.length);
 }
 
-/// A control that stops the enemy: its timers and the debuffs on it wait. The Arts reactions run on: the game keeps
-/// them as statuses of their own, whose time and ticks the logs show unheld. An enemy immune to controls goes on, but
-/// the debuffs of whoever gave the control wait all the same.
+/// The enemy stands still. The Arts reactions run on: the game keeps them as statuses of their own, whose time and ticks
+/// the logs show unheld.
+fn hold_enemy(model: &Model, fight: &mut Fight, hold: Hold) {
+    fight.statuses.hold(model, hold, true);
+    fight.stagger.hold(hold);
+    fight.enemy_attacks.hold(hold);
+    fight.schedule.hold_clocks(model, &[Clock::Enemy], hold);
+}
+
+/// The debuffs on the enemy wait, those of the operators that count.
+fn hold_debuffs(model: &Model, fight: &mut Fight, hold: Hold, counts: impl Fn(OperatorId) -> bool) {
+    fight.buffs.hold(model, hold, |buff| buff.on_enemy && !buff.runs_through_freeze && counts(buff.owner));
+}
+
+/// A control that stops the enemy: its timers and the debuffs on it wait. An enemy immune to controls goes on, but the
+/// debuffs of whoever gave the control wait all the same.
 pub fn freeze(model: &Model, fight: &mut Fight, frames: Frame, by: OperatorId) {
     let immune = model.enemy.control_immune;
     let counts = |operator: OperatorId| !immune || operator == by;
@@ -147,10 +174,8 @@ pub fn freeze(model: &Model, fight: &mut Fight, frames: Frame, by: OperatorId) {
     }
     let hold = Hold { start: now, frames: more };
     if !immune {
-        fight.statuses.hold(model, hold, true);
-        fight.stagger.hold(hold);
-        fight.enemy_attacks.hold(hold);
+        hold_enemy(model, fight, hold);
     }
-    fight.buffs.hold(model, hold, |buff| buff.on_enemy && !buff.runs_through_freeze && counts(buff.owner));
+    hold_debuffs(model, fight, hold, counts);
     fight.statuses.freeze_until(by, until);
 }

@@ -98,6 +98,8 @@ pub enum Read {
     Damage(f64),
     /// The ATK of the tick before.
     Atk(f64),
+    /// The infliction stacks the landing used up whose damage this is.
+    Consumed(i32),
     /// What opened the combo's window.
     Opener(Happened),
 }
@@ -202,8 +204,9 @@ impl Schedule {
         self.hold_entries(hold, |x| x.due.clock == operator && x.clock(model, hold.start) == Clock::Own);
     }
 
-    pub fn hold_world(&mut self, model: &Model, hold: Hold) {
-        self.hold_entries(hold, |x| x.clock(model, hold.start) == Clock::World);
+    /// What stands still where no operator's clock does: the enemy's alone, or the world's with it.
+    pub fn hold_clocks(&mut self, model: &Model, clocks: &[Clock], hold: Hold) {
+        self.hold_entries(hold, |x| clocks.contains(&x.clock(model, hold.start)));
     }
 
     pub fn hold_bursts(&mut self, operator: OperatorId, hold: Hold) {

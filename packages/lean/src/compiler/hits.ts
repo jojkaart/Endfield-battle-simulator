@@ -91,7 +91,17 @@ export class Hits {
   }
 
   /** Compiles a hit, and the one that lands in its place where its condition doesn't hold; its number. */
-  add(hit: KitHit, { reader: of, kind, ofSkill }: HitOwner, otherwise: number | null = null): number {
+  add(hit: KitHit, owner: HitOwner, otherwise: number | null = null): number {
+    const { enemyDelay, enemyHeld: _ofTheHitStop, poise: _poise, poiseControlledOnly: _controlled, extraScale: _extra, ...landing } = hit;
+    if (enemyDelay === undefined) return this.addPart(hit, owner, otherwise, null);
+    const { buffs, enemyDelay: _delay, enemyHeld: _held, energy: _energy, gains: _gains, heals, if: _if, requires: _requires, sp, ...damage } = hit;
+    this.team.gaps.lackIf(buffs ?? heals ?? sp ?? hit.fixedDamage ?? hit.poiseOnly, `${owner.reader.where} hit ${hit.id}`, "damage that comes later, of a hit that gives more");
+    const later = this.addPart({ ...damage, detached: true }, owner, null, "damage");
+    return this.addPart(landing, owner, otherwise, { later: { hit: later, after: enemyDelay } });
+  }
+
+  /** The same of a whole hit (null), of one whose damage comes later, or of that damage. */
+  private addPart(hit: KitHit, { reader: of, kind, ofSkill }: HitOwner, otherwise: number | null, half: { readonly later: object } | "damage" | null): number {
     const { team, expressions } = this;
     const { operator, skillId } = of;
     const where = `${of.where} hit ${hit.id}`;
@@ -137,6 +147,10 @@ export class Hits {
       ...rest
     } = hit;
     team.gaps.rest(rest, "hit", reader.where);
+    const { kind: _burstOrReaction, element: _itsElement, level: _level, ...restOfReaction } = reaction ?? {};
+    team.gaps.rest(restOfReaction, "hit.reaction", reader.where);
+    const { stack: _stack, atLeast: _atLeast, below: _below, consume: _consume, consumeAt: _consumeAt, ...restOfNeeds } = requires ?? {};
+    team.gaps.rest(restOfNeeds, "hit.requires", reader.where);
     team.gaps.lackIf(branch !== undefined && !ofSkill, reader.where, "a branch of a trigger's hits");
     team.gaps.lackIf(poiseOnly && (applies ?? buffs ?? energy ?? sp), reader.where, "a hit that only staggers and gives something");
     const finisher = ofSkill && team.data.skills[skillId]?.timing?.specification === FINISHER;
@@ -159,7 +173,9 @@ export class Hits {
     });
     const { always, read, extra } = this.strength(hit, reader, finisher);
     const ofClass = classOfHit(operator, hit, finisher, this.ofItsOwn(hit, reader));
-    const applied = this.applications.ofHit(applies ?? [], reader);
+    const applied = this.applications.ofHit(half === "damage" ? [] : (applies ?? []), reader);
+    const burstOf = reaction?.kind === "burst" ? reaction.element : undefined;
+    const burst = burstOf === undefined ? [] : [...(half === "damage" ? [] : [{ burstBegins: burstOf }]), ...(half === null || half === "damage" ? [{ isBurst: burstOf }] : [])];
     const multiplier = { strength: times(read, amountOf(always)) };
     this.list.push({
       operator,
@@ -168,18 +184,19 @@ export class Hits {
       frames: landings.frames,
       times: landings.times,
       leaves: launch !== undefined ? { at: launch } : detached ? "unknown" : "asItLands",
-      clock: world ? "world" : "own",
+      clock: half === "damage" ? "enemy" : world ? "world" : "own",
       // Judged before anything the hit does. One that never holds stays: the hit's frame counts for its cast.
       condition: when && "castLink" in when ? null : expressions.condition(when, { ...reader, event: [] }),
       otherwise,
       atCast: this.atCast(hit, landings.onlyIf, kind, reader),
-      damage: poiseOnly ? "onlyStagger" : fixedDamage === undefined ? multiplier : "fixed",
+      damage: half !== null && half !== "damage" ? half : poiseOnly ? "onlyStagger" : fixedDamage === undefined ? multiplier : "fixed",
       extra,
       finisher,
       rolls: fixedDamage === undefined && this.critIsAsked(event),
+      // Of damage that comes later too: no log says whether it comes first on its frame as well.
       consumes: ofSkill && usesUpInfliction(hit),
       atkOfLastTick: atkSnapshot === true,
-      applies: [...applied.before, ...(reaction?.kind === "burst" ? [{ condition: null, what: { isBurst: reaction.element } }] : [])],
+      applies: [...applied.before, ...burst.map((what) => ({ condition: null, what }))],
       appliesAfter: applied.after,
       gains: [...this.stackGains(gains ?? [], reader), ...this.usedAsItLands(requires, reader)],
       buffs: this.given((buffs ?? []).filter((x) => x.beforeDamage), reader),

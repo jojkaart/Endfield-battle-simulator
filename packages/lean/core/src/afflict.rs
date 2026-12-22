@@ -34,10 +34,8 @@ pub fn apply(model: &Model, fight: &mut Fight, applied: &Applied, by: Origin, mo
             let stacks = amount(fight, stacks, moment) as i32;
             inflict(model, fight, *element, stacks, by);
         }
-        Applied::IsBurst(element) => {
-            fight.events.add(by.operator, 1, Happened::BurstApplied(*element));
-            fight.events.add(by.operator, 1, Happened::Burst(*element));
-        }
+        Applied::BurstBegins(element) => fight.events.add(by.operator, 1, Happened::BurstApplied(*element)),
+        Applied::IsBurst(element) => fight.events.add(by.operator, 1, Happened::Burst(*element)),
         Applied::MoreOfInfliction => {
             if let Some(there) = fight.statuses.infliction(fight.now) {
                 inflict(model, fight, there.element, 1, by);
