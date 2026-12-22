@@ -26,6 +26,16 @@ must be something a person can do by hand while playing:
   phone video. Never frame counts or sub-second timings, never exact SP
   (the game shows only an SP bar, no number), never exact energy or other
   values the game doesn't display.
+- **There is no training dummy** (the owner, 2026-12-22: "the game doesn't
+  really provide a training dummy. The best option is an enemy with a lot
+  HP and whose attacks are easy to dodge, but that still rules out a lot of
+  controlled tests. Especially tests that require precise timing like this
+  one"). So a test's enemy moves and attacks, and the player dodges in
+  between: nothing may hang on a press inside a second or two, on a target
+  standing still, or on a run of hits nobody interrupts. Where a test below
+  says "dummy", read "a tough enemy with easy attacks"; a test that needs
+  more than that is **not testable by hand**. Best is a question ordinary
+  play answers in passing ("did an icon come up without …?").
 - **Prefer a relative comparison:** do A, then do B, and compare, so a
   baseline cancels reaction time and other errors.
 - **Predict each outcome in observable terms** under each hypothesis
@@ -69,7 +79,7 @@ inserts conflict on the whole table).
 
 | test | needs | why only the game | reply, e.g. |
 |---|---|---|---|
-| [128](#test-128) a combo trigger in the cooldown's last seconds | Arclight (or Typhoeus) on a dummy | the log records no cooldowns or icons, and the presses disagree (87 against 47) | `128: icon at the cooldown's end` |
+| [128](#test-128) a combo trigger in the cooldown's last seconds | not by a timed press (no dummy): only if seen in passing, or on a recorded ordinary fight | the log records no cooldowns or icons, and the presses disagree (87 against 47) | `128: icon at the cooldown's end` |
 | [131](#test-131) Typhoeus's aerial combo with a teammate's icon already up | Typhoeus and any combo teammate | the log records no icons, and her presses disagree with the queue (13 of 36) | `131: Typhoeus's aerial combo first` |
 | [134](#test-134) three icons at once after Kay's battle skill at three Naives: which fires first? | Kay, Liino and Arcane (the owner's team) | the log records no icons and no priority setting; the presses always put Liino first (19 of 19) | `134: Liino, then Kay, then Arcane; my priority: Liino first` |
 | [129](#test-129) Liino's combo in Cosmovoice | Liino and a teammate who makes reactions | the log records no icons; the presses say no (1 of 58 windows pressed, 12 passed over) | `129: stays dark` |
@@ -3644,7 +3654,12 @@ after a new Sign.
 `trigger` predicted ("only after a new Sign": its window runs 6 s from the Sign and is gone by the cooldown's end).
 [Test 128](#test-128) asks the case that separates `trigger` from `shut`.
 
-### <a id="test-128"></a>128. A combo trigger in the last second or two of the combo's cooldown: does the icon come up when the cooldown ends? (ready, any operator with a short combo cooldown, Arclight best; decides how often every combo fires)
+### <a id="test-128"></a>128. A combo trigger in the last second or two of the combo's cooldown: does the icon come up when the cooldown ends? (later: the timed form isn't doable by hand, the owner, 2026-12-22; decides how often every combo fires)
+
+**Not as written below** (the owner, 2026-12-22): without a training dummy the press inside a 3 s cooldown, on an
+enemy that attacks, is too precise. What would still answer it: noticing in an ordinary fight that a combo icon comes
+up just as its cooldown bar fills, with nothing having triggered it that moment; or a screen recording of any
+ordinary fight, whose icons can be read frame by frame against its log.
 
 **Why:** the engine keeps a trigger that comes while the combo is still on cooldown. Its icon comes up when the
 cooldown ends and lasts the rest of its 6 s from the trigger (engine assumption combo-window-cooldown `trigger`,
