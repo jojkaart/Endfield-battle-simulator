@@ -1,7 +1,7 @@
 // scripts/setup-worktree.ts baseNote (round 34, the round-36-refresh report point 5): a worktree that came up behind
 // its brief's base says so at setup.
 import { describe, expect, it } from "vitest";
-import { baseNote, shallowNote } from "../scripts/setup-worktree.ts";
+import { baseNote, rustNote, shallowNote } from "../scripts/setup-worktree.ts";
 
 describe("setup-worktree's base line", () => {
   it("names the commit, main's, and how far behind main it is", () => {
@@ -16,5 +16,10 @@ describe("setup-worktree's base line", () => {
     expect(shallowNote(false, 250)).toBeNull();
     expect(shallowNote(true, 250)).toBe("setup-worktree: this clone is shallow (250 commits): tests naming older commits fail; git fetch --unshallow origin");
     expect(shallowNote(true, null)).toMatch(/^setup-worktree: this clone is shallow: /);
+  });
+
+  it("says what is missing without Rust, and nothing with it", () => {
+    expect(rustNote(true)).toBeNull();
+    expect(rustNote(false)).toMatch(/no cargo here.*rustup/);
   });
 });

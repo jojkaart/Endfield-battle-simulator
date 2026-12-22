@@ -484,6 +484,12 @@ async function main(argv: string[]): Promise<number> {
   if (lint.status !== 0) failed.push({ step: "eslint", ...(lint.detail ? { detail: lint.detail } : {}) });
   const changed = changedAny(base).filter(scope);
   const added = addedFiles(base).filter(scope);
+  // The lean core's Rust: rustfmt and clippy; its tests are among the source scans' below.
+  if (changed.some((f) => f.startsWith("packages/lean/core/"))) {
+    process.stdout.write("lint:changed: the lean core changed: node scripts/lean.ts lint\n");
+    const r = spawnSync(process.execPath, [join(ROOT, "scripts/lean.ts"), "lint"], { cwd: ROOT, stdio: "inherit" });
+    if (r.status !== 0) failed.push({ step: "node scripts/lean.ts lint", detail: "rustfmt or clippy on packages/lean/core" });
+  }
   // Round 72 (the round-71-versions-casts-leadfiles report point 4): the fixture-data rule's scan, in milliseconds,
   // before the long steps (its test runs later too, with its replay check).
   const fixtureData = fixtureDataStep(changed, () => fixtureDataOffenders());

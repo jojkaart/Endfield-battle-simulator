@@ -1,0 +1,84 @@
+// What a fight is besides its kits: the scenario, its options, the enemy and the engine's open readings, each taken apart
+// into what the core's rules are written for and what they don't know.
+import { SIMULATION_ASSUMPTIONS, readingOf, type EnemyData, type TimelineContext, type TimelineScenario } from "@efsim/engine";
+import type { Gaps } from "./gaps.ts";
+
+/** The engine readings the core's rules are written for: a fight under another is refused. */
+const READINGS: Readonly<Record<string, string>> = {
+  "battle-sub-skills": "count",
+  "break-hold": "14f",
+  "break-hold-combo": "added",
+  "buff-in-stop": "held",
+  "burst-stops": "all",
+  "combo-operator-hold": "none",
+  "combo-overlap": "own",
+  "combo-queue": "queue",
+  "combo-window-cooldown": "trigger",
+  "combo-window-count": "highest",
+  "combo-window-press": "kept",
+  "combo-window-ultimate": "runs",
+  "combustion-snapshot": "last-tick",
+  "combustion-snapshot-zones": "atk",
+  "control-immunity": "listed",
+  "enemy-attacks": "typical",
+  "finisher-stagger": "cast",
+  "finisher-ultimate": "cuts",
+  "freeze-ramp": "statuses",
+  "own-slowdown": "created",
+  "sp-regen": "pause",
+  "sp-start": "200",
+  "stagger-freeze": "held",
+  "status-hit-order": "first",
+  "status-in-stop": "held",
+  "tick-snapshot": "last-tick",
+  "trigger-cooldowns": "kit",
+};
+/** Any reading of these will do: the engine's own function answers in the compiler, or what asks for one is refused. */
+const ANY_READING: ReadonlySet<string> = new Set(["combo-curve", "combo-reset", "follower-reach", "stagger-recovery", "teammate-pause", "teammate-start", "window-reaction"]);
+
+/** Everything about the fight the core doesn't know, but for its kits. */
+export function checkFight(ctx: TimelineContext, gaps: Gaps): void {
+  checkScenario(ctx.scenario, gaps);
+  checkEnemy(ctx.enemy, gaps);
+  for (const { id } of SIMULATION_ASSUMPTIONS) {
+    if (ANY_READING.has(id)) continue;
+    const reading = readingOf(ctx.scenario.options.assume, id);
+    gaps.lackIf(reading !== READINGS[id], "the scenario", `engine reading ${id}=${reading}`);
+  }
+  gaps.lackIf(ctx.foodEnds, "the scenario", "food");
+  gaps.lackIf(ctx.scenario.target.controlImmune ?? ctx.enemy.controlImmune, ctx.enemy.id, "a control-immune enemy");
+  for (const { operator } of ctx.scenario.team) {
+    const kit = ctx.kits.get(operator);
+    if (!kit) {
+      gaps.lack(operator, "an operator without a kit");
+      return gaps.refuse();
+    }
+    // Its skills, buffs and triggers are the compiler's; its assumptions and conditions are in them already.
+    const { operator: _operator, skills: _skills, buffs: _buffs, triggers: _triggers, assumptions: _assumptions, activeConditions: _conditions, stacks, statusTweaks, ...rest } = kit;
+    gaps.rest(rest, "kit", operator);
+    for (const stack of stacks) gaps.lack(`${operator} stack ${stack.id}`, "a kit stack");
+    gaps.lackIf(statusTweaks?.length, operator, "status tweaks");
+  }
+}
+
+function checkScenario(scenario: TimelineScenario, gaps: Gaps): void {
+  const where = "the scenario";
+  const { team: _team, target, durationFrames: _duration, rotation: _rotation, options, controlled: _controlled, comboPriority: _priority, startEnergy: _energy, enemyActions, ...rest } = scenario;
+  gaps.rest(rest, "scenario", where);
+  // The enemy's own attacks set off only triggers on them, which are refused (listeners.ts).
+  for (const action of enemyActions ?? []) gaps.lackIf(!action.typical, where, `an enemy action ${action.kind} at a time of its own`);
+  const { enemy: _enemy, level: _level, controlImmune: _immune, ...ofTarget } = target;
+  gaps.rest(ofTarget, "target", where);
+  const { crit, seed: _seed, teammateAttacks, modifiers, assume: _assume, ...ofOptions } = options;
+  gaps.rest(ofOptions, "option", where);
+  gaps.lackIf(crit !== "distribution", where, `crit mode ${crit}`);
+  gaps.lackIf(!teammateAttacks, where, "teammates that don't attack");
+  gaps.lackIf(modifiers?.length, where, "fight-wide modifiers");
+}
+
+function checkEnemy(enemy: EnemyData, gaps: Gaps): void {
+  const { id, controlImmune: _immune, name: _name, levels: _levels, staticAttrs: _attributes, resistance: _resistance, finisherSp: _sp, staggerNodes: _nodes, ...more } = enemy;
+  // The first two only conditions of a kit read; the others only an enemy action the scenario would name (above).
+  const { rank: _rank, superArmor: _armor, weaknessPoise: _poise, enrage: _enrage, revival: _revival, attacks: _attacks, ...rest } = more;
+  gaps.rest(rest, "enemy", id);
+}

@@ -18,6 +18,10 @@ jobs:
           node-version: 22
           cache: npm
 
+      # The lean core's Rust (docs/design/lean-core.md): the version, target and tools rust-toolchain.toml names.
+      - run: rustup toolchain install
+        working-directory: packages/lean/core
+
       # Before the data: npm ci empties node_modules, where the older game versions' pins cache lives.
       - run: npm ci
 

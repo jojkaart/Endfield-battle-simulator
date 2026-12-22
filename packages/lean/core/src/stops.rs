@@ -1,0 +1,116 @@
+//! The slow-downs that run: a skill's stop holds the world and everyone but its caster.
+
+use crate::ids::{CurveId, OperatorId};
+use crate::model::{Model, SlowdownKind};
+use crate::time::{Frame, rounded};
+use serde::Serialize;
+
+#[derive(Clone, Copy, Serialize)]
+pub struct Stop {
+    pub start: Frame,
+    pub length: Frame,
+    pub curve: CurveId,
+    /// The frame of the curve it starts at, for the rest of one that was held itself.
+    pub curve_from: Frame,
+    /// Whose skill made it; None: the enemy's Stagger breaking.
+    pub caster: Option<OperatorId>,
+    #[serde(skip)]
+    pub kind: SlowdownKind,
+}
+
+impl Stop {
+    fn end(&self) -> Frame {
+        self.start + self.length
+    }
+
+    fn runs(&self, frame: Frame) -> bool {
+        frame >= self.start && frame < self.end()
+    }
+
+    fn scale(&self, model: &Model, frame: Frame) -> f64 {
+        model.curves[self.curve.0][(self.curve_from + frame - self.start) as usize]
+    }
+}
+
+#[derive(Clone, Serialize)]
+pub struct Stops {
+    running: Vec<Stop>,
+}
+
+impl Stops {
+    pub fn new() -> Stops {
+        Stops { running: Vec::with_capacity(32) }
+    }
+
+    pub fn add(&mut self, stop: Stop) {
+        self.running.push(stop);
+    }
+
+    pub fn drop_over(&mut self, now: Frame) {
+        self.running.retain(|stop| stop.end() > now);
+    }
+
+    /// The speed the stops that `count` leave a clock on a frame: the slowest of them.
+    fn speed(&self, model: &Model, frame: Frame, counts: impl Fn(&Stop) -> bool) -> f64 {
+        let running = self.running.iter().filter(|stop| stop.runs(frame) && counts(stop));
+        running.map(|stop| stop.scale(model, frame)).fold(1.0, f64::min)
+    }
+
+    /// The speed of an operator's clock, which their own stops don't slow, or of the world's (None).
+    pub fn speed_of(&self, model: &Model, operator: Option<OperatorId>, frame: Frame) -> f64 {
+        self.speed(model, frame, |stop| operator.is_none() || stop.caster != operator)
+    }
+
+    /// Whether an operator's own stop of a kind runs on a frame.
+    pub fn in_own(&self, operator: OperatorId, kind: SlowdownKind, frame: Frame) -> bool {
+        self.running.iter().any(|stop| stop.caster == Some(operator) && stop.kind == kind && stop.runs(frame))
+    }
+
+    /// How long a timer that starts now is held by the stops that already run. An own buff's isn't held by its owner's
+    /// combo (`spared_by`), only by their ultimate's stop.
+    pub fn hold_on_new_timer(&self, model: &Model, now: Frame, spared_by: Option<OperatorId>) -> Frame {
+        let counts =
+            |stop: &Stop| stop.kind == SlowdownKind::Ultimate || spared_by.is_none() || stop.caster != spared_by;
+        let running = self.running.iter().filter(|stop| counts(stop) && stop.start <= now);
+        let end = running.map(Stop::end).max().unwrap_or(now);
+        rounded((now..end).map(|frame| 1.0 - self.speed(model, frame, counts)).sum())
+    }
+
+    /// The frame a delay on an operator's clock is over when it starts now. Their ultimate's stop holds it as the
+    /// others' stops do.
+    pub fn delay_over(&self, model: &Model, operator: OperatorId, now: Frame, delay: Frame) -> Frame {
+        let counts = |stop: &Stop| stop.caster != Some(operator) || stop.kind == SlowdownKind::Ultimate;
+        let end = self.running.iter().filter(|stop| counts(stop)).map(Stop::end).max().unwrap_or(now);
+        let mut left = f64::from(delay);
+        let mut frame = now;
+        while left > 0.0 && frame < end {
+            left -= self.speed(model, frame, counts);
+            frame += 1;
+        }
+        frame + rounded(left).max(0)
+    }
+
+    pub fn any_ultimate(&self, now: Frame) -> bool {
+        self.running.iter().any(|stop| stop.kind == SlowdownKind::Ultimate && stop.runs(now))
+    }
+
+    /// Every running stop waits `length` frames: what is left of one goes on after them.
+    pub fn hold(&mut self, now: Frame, length: Frame) {
+        for index in 0..self.running.len() {
+            let stop = self.running[index];
+            if stop.start >= now {
+                self.running[index].start += length;
+            } else if stop.runs(now) {
+                let played = now - stop.start;
+                let rest = Stop {
+                    start: now + length,
+                    length: stop.length - played,
+                    curve_from: stop.curve_from + played,
+                    ..stop
+                };
+                self.running[index].length = played;
+                self.running.push(rest);
+            }
+        }
+    }
+}

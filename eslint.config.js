@@ -112,10 +112,10 @@ export default tseslint.config(
     },
   },
   {
-    // The lean core (round 87): a measurement at one commit, imported by nothing. Linted; typechecked by its own
-    // tsconfig.json alone (the root's `include` leaves it out), so an engine change never has to follow it. Flat tables
-    // are read by index thousands of times a fight: its `!` are those reads.
-    files: ["prototypes/**/*.ts"],
-    rules: { "@typescript-eslint/no-non-null-assertion": "off", "@typescript-eslint/no-unused-expressions": "off" },
+    // The lean core's TypeScript side (docs/design/lean-core.md); its Rust: node scripts/lean.ts lint.
+    files: ["packages/lean/src/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [{ group: ["@efsim/*", "!@efsim/engine", "../../*"], message: "The lean package reads the engine through its façade (@efsim/engine) and nothing else." }] }],
+    },
   },
 );

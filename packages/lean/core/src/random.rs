@@ -1,0 +1,45 @@
+//! What is left to chance: the rolled crits and the player's delays, the same numbers as the old engine's, so both
+//! can be compared.
+
+use serde::Serialize;
+
+#[derive(Clone, Serialize)]
+pub struct Random {
+    state: u32,
+}
+
+/// The FNV hash of "crit", the stream's name.
+const STREAM: u32 = 0x9654_058d;
+
+impl Random {
+    pub fn new(seed: u32) -> Random {
+        Random { state: seed ^ STREAM }
+    }
+
+    /// A number from 0 up to 1.
+    pub fn draw(&mut self) -> f64 {
+        self.state = self.state.wrapping_add(STEP);
+        share(mixed(self.state))
+    }
+}
+
+const STEP: u32 = 0x6d2b_79f5;
+
+/// Mulberry32's scrambling of its state.
+fn mixed(state: u32) -> u32 {
+    let mut mixed = (state ^ (state >> 15)).wrapping_mul(state | 1);
+    mixed ^= mixed.wrapping_add((mixed ^ (mixed >> 7)).wrapping_mul(mixed | 61));
+    mixed ^ (mixed >> 14)
+}
+
+fn share(random: u32) -> f64 {
+    f64::from(random) / 4_294_967_296.0
+}
+
+/// A number from 0 up to 1 that depends on these alone: a rule's delays stay the same whatever else the player does.
+pub fn keyed(parts: [u32; 3]) -> f64 {
+    let folded = parts.iter().fold(0x9e37_79b9_u32, |hash, part| {
+        mixed((hash ^ part).wrapping_mul(0x85eb_ca6b).wrapping_add(0x27d4_eb2f).wrapping_add(STEP))
+    });
+    share(mixed(folded.wrapping_add(STEP)))
+}

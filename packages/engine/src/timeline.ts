@@ -48,8 +48,15 @@ export { everyTarget, targetEnemy } from "./timeline/targets.ts";
 // timeline only through this façade (and core.ts), never timeline/* (lint). Probes and keys of planning states.
 export type { CastRef, Scheduled } from "./timeline/state.ts";
 export { ofKind } from "./timeline/schedule.ts";
-export { LINK_FRAMES } from "./timeline/rules.ts";
+export { CHAIN_CACHE_FRAMES, LINK_FRAMES } from "./timeline/rules.ts";
 export { attrTotal } from "./timeline/context.ts";
 export { addBuff } from "./timeline/actions.ts";
 export { damageOptions, failedPart, predicateWords, scenarioFactorModifiers, situationAt } from "./timeline/situation.ts";
 export { stateKeyText, windowKeyPart, WINDOW_RECORD_FIELDS, type ScenarioKeyFacts } from "./timeline/statekey.ts";
+
+// What a build decides before its fight, for the lean core's kit compiler (@efsim/lean, docs/design/lean-core.md), which
+// reads the engine only through this façade (lint).
+export { enemyAttr, timingOf } from "./timeline/context.ts";
+export { spGrantOf } from "./timeline/resources.ts";
+export { comboRank } from "./timeline/timing.ts";
+export { teammatePauseFrames, teammateStartFrames } from "./timeline/teammates.ts";

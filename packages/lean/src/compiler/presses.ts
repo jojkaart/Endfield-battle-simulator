@@ -1,0 +1,47 @@
+// What only a press asks about: what a skill waits for, the frames on which another cuts it short, and which skills an
+// operator's buttons can show.
+import { SKILL_BUTTONS, priorityOf, timingOf, type KitSkill, type SkillTiming } from "@efsim/engine";
+import type { Expressions, Reader } from "./expressions.ts";
+import { FINISHER } from "./hits.ts";
+import type { Owned, Team } from "./team.ts";
+
+/** The game's number for the attacks of the basic chain (SkillTiming.specification). */
+export const CHAIN_ATTACK = 1;
+/** Above every other priority. */
+const TOP_PRIORITY = 99;
+
+/** What a press of a skill needs besides its costs; null: no press casts it. */
+export function pressOf(team: Team, expressions: Expressions, { operator, part }: Owned<KitSkill>, reader: Reader): object | null {
+  if (part.followUpOnly || (part.kind === "basic" && operator !== team.controlled)) return null;
+  const inChain = part.kind === "basic" && timingOf(team.ctx, part.skillId).specification === CHAIN_ATTACK;
+  return {
+    available: expressions.condition(part.available, reader),
+    shownByWindow: hasOwnWindow(team, operator, part.skillId),
+    ring: part.pressRing === undefined ? null : team.buff(operator, part.pressRing),
+    basic: inChain ? (part.chainStep ? "later" : "first") : null,
+  };
+}
+
+/** When a skill makes way for another. */
+export function interruptions(team: Team, operator: number, timing: SkillTiming): object {
+  const goesOver = timing.windows.map(({ from, to, skills }) => ({ from, until: to, skills: team.skillsOf(operator, (x) => skills.includes(x.skillId)) }));
+  const heldOff = timing.channels.flatMap(({ from, to, finisher, cantCastSkill }) => (cantCastSkill ? [{ from, until: to, butUltimates: finisher === true }] : []));
+  return { priority: Math.min(priorityOf(timing), TOP_PRIORITY), goesOver, heldOff };
+}
+
+/** The skills of each button of an operator, what replaces another first: one with a window of its own, one with a condition. */
+export function buttonsOf(team: Team, operator: number): object {
+  const { ctx } = team;
+  const has = (is: (skill: KitSkill) => boolean) => team.skillsOf(operator, (skill) => !skill.followUpOnly && is(skill));
+  const partOf = (skill: number) => team.skills[skill]?.part as KitSkill;
+  const order = (skill: number) => (hasOwnWindow(team, operator, partOf(skill).skillId) ? 0 : partOf(skill).available ? 1 : 2);
+  const buttons = SKILL_BUTTONS.map((button) => [button, has((skill) => skill.kind === button).sort((a, b) => order(a) - order(b))]);
+  const named = `${team.id(operator)}_attack1`;
+  const basic = (specification: number) => has((skill) => skill.kind === "basic" && !skill.chainStep && timingOf(ctx, skill.skillId).specification === specification);
+  const firstAttacks = basic(CHAIN_ATTACK).sort((a, b) => Number(partOf(b).skillId === named) - Number(partOf(a).skillId === named));
+  return { ...Object.fromEntries(buttons), finishers: basic(FINISHER), firstAttacks };
+}
+
+function hasOwnWindow(team: Team, operator: number, skillId: string): boolean {
+  return team.ctx.ownWindows.get(team.id(operator))?.has(skillId) === true;
+}

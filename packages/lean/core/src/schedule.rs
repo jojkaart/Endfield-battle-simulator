@@ -1,0 +1,264 @@
+//! What is still to come: hits on their way, delayed actions, a skill's jumps and end, teammates' next attacks.
+
+use crate::acting::Skip;
+use crate::events::{Event, Origin};
+use crate::ids::{BuffId, CastId, HitId, OperatorId, SkillId, TriggerId};
+use crate::kinds::{Element, SkillKind};
+use crate::model::Model;
+use crate::time::{Frame, Hold};
+use serde::Serialize;
+use std::cmp::Reverse;
+
+/// The order of what falls on one frame. The logs settle it (docs/design/lean-core.md, "Settled rules").
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub enum Step {
+    Burst,
+    CombustionTick,
+    BuffEnd,
+    Action,
+    Energy,
+    BuffTick,
+    Hit,
+    SkillPath,
+    TeammateAttack,
+}
+
+/// Something to come, on its operator's clock: what holds that clock moves it.
+#[derive(Clone, Copy, Serialize)]
+pub struct Due {
+    pub frame: Frame,
+    pub clock: OperatorId,
+    pub cast: Option<OfCast>,
+    pub what: Coming,
+}
+
+/// The cast something belongs to: it goes when the cast is cut short before the frame it leaves it (a projectile's
+/// launch; its own frame for what never does).
+#[derive(Clone, Copy, Serialize)]
+pub struct OfCast {
+    pub cast: CastId,
+    pub leaves: Frame,
+}
+
+#[derive(Clone, Copy, Serialize)]
+pub enum Coming {
+    /// `kind`: of the skill whose infliction made it.
+    Burst {
+        element: Element,
+        kind: SkillKind,
+    },
+    Actions {
+        trigger: TriggerId,
+        event: Event,
+        by: Option<Origin>,
+        awaited: bool,
+    },
+    Energy {
+        to: OperatorId,
+        amount: f64,
+    },
+    Hit(ComingHit),
+    /// The cast goes on at another of its frames.
+    Jump(Skip),
+    End,
+    TeammateAttack(AttackAfter),
+}
+
+#[derive(Clone, Copy, Serialize)]
+pub struct ComingHit {
+    pub hit: HitId,
+    /// None: a trigger's.
+    pub cast: Option<CastId>,
+    /// What a kit's "count" reads: the combo window's.
+    pub count: i32,
+    /// The first of its cast to land: it brings the SP the skill gives.
+    pub brings_sp_of: Option<SkillId>,
+    pub read: Read,
+    /// A buff's tick at its very start isn't raised by that buff, given at this frame.
+    pub not_raised_by: Option<(BuffId, Frame)>,
+}
+
+/// What a hit's trigger read at its event.
+#[derive(Clone, Copy, Serialize)]
+pub enum Read {
+    Nothing,
+    /// The whole damage of a fixed hit.
+    Damage(f64),
+    /// The ATK of the tick before.
+    Atk(f64),
+}
+
+/// What a teammate's next attack by itself comes after.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum AttackAfter {
+    TheStart,
+    /// A pause, or a skill of its own.
+    APause,
+    TheStepBefore,
+}
+
+impl Coming {
+    fn step(&self) -> Step {
+        match self {
+            Coming::Burst { .. } => Step::Burst,
+            Coming::Actions { .. } => Step::Action,
+            Coming::Energy { .. } => Step::Energy,
+            Coming::Hit(_) => Step::Hit,
+            Coming::Jump(_) | Coming::End => Step::SkillPath,
+            Coming::TeammateAttack(_) => Step::TeammateAttack,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Serialize)]
+struct Entry {
+    due: Due,
+    /// Its place among those of its frame: the step, an operator's place for hits, then as they were scheduled.
+    step: Step,
+    order: usize,
+    number: usize,
+    /// It can use up an infliction, as a hit of a cast.
+    consumes: bool,
+}
+
+impl Entry {
+    fn place(&self) -> (Frame, Step, usize, usize) {
+        (self.due.frame, self.step, self.order, self.number)
+    }
+
+    fn of_cast(&self, cast: CastId) -> Option<OfCast> {
+        self.due.cast.filter(|of| of.cast == cast)
+    }
+}
+
+#[derive(Clone, Serialize)]
+pub struct Schedule {
+    /// The next one last.
+    entries: Vec<Entry>,
+    added: usize,
+}
+
+impl Schedule {
+    pub fn new() -> Schedule {
+        Schedule { entries: Vec::with_capacity(256), added: 0 }
+    }
+
+    pub fn add(&mut self, model: &Model, due: Due) {
+        let step = due.what.step();
+        let by_operator = matches!(step, Step::Hit | Step::TeammateAttack);
+        let order = if by_operator { model.operators[due.clock.0].order_in_frame } else { 0 };
+        let consumes = match due.what {
+            Coming::Hit(hit) => model.hits[hit.hit.0].consumes,
+            Coming::Burst { .. } | Coming::Actions { .. } | Coming::Energy { .. } => false,
+            Coming::Jump(_) | Coming::End | Coming::TeammateAttack(_) => false,
+        };
+        let new = Entry { due, step, order, number: self.added, consumes };
+        let index = self.entries.partition_point(|x| x.place() > new.place());
+        self.entries.insert(index, new);
+        self.added += 1;
+    }
+
+    /// The next to come: its number in the schedule for `take`, its frame and its step.
+    pub fn next(&self) -> Option<(usize, Frame, Step)> {
+        let first = self.entries.last()?;
+        let index = if first.step == Step::Hit { self.consumer_first(first.due.frame) } else { None };
+        Some((index.unwrap_or(self.entries.len() - 1), first.due.frame, first.step))
+    }
+
+    /// The hits of an operator with one that uses up an infliction land before the others' on their frame.
+    fn consumer_first(&self, frame: Frame) -> Option<usize> {
+        let hits =
+            || self.entries.iter().enumerate().rev().take_while(|(_, x)| (x.due.frame, x.step) == (frame, Step::Hit));
+        let (_, consumer) = hits().find(|(_, x)| x.consumes)?;
+        hits().find(|(_, x)| x.due.clock == consumer.due.clock).map(|(index, _)| index)
+    }
+
+    pub fn take(&mut self, index: usize) -> Due {
+        self.entries.remove(index).due
+    }
+
+    fn sort(&mut self) {
+        self.entries.sort_by_key(|x| Reverse(x.place()));
+    }
+
+    /// An operator's clock stands still, for all of it or all but their Arts Bursts on their way.
+    pub fn hold(&mut self, operator: OperatorId, hold: Hold, bursts: bool) {
+        self.hold_entries(hold, |x| x.due.clock == operator && (bursts || x.step != Step::Burst));
+    }
+
+    pub fn hold_bursts(&mut self, operator: OperatorId, hold: Hold) {
+        self.hold_entries(hold, |x| x.due.clock == operator && x.step == Step::Burst);
+    }
+
+    fn hold_entries(&mut self, hold: Hold, held: impl Fn(&Entry) -> bool) {
+        for entry in self.entries.iter_mut().filter(|x| held(x)) {
+            hold.delays(&mut entry.due.frame);
+            if let Some(of) = &mut entry.due.cast {
+                hold.delays(&mut of.leaves);
+            }
+        }
+        self.sort();
+    }
+
+    /// A cast is cut short: what hasn't left it goes.
+    pub fn cancel(&mut self, cast: CastId, now: Frame) {
+        self.entries.retain(|x| x.of_cast(cast).is_none_or(|of| of.leaves <= now && x.step != Step::SkillPath));
+    }
+
+    /// A cast skips `length` frames of its skill: what hasn't left it goes when it was due among them (`until`, which
+    /// counts frames its clock is still to be held), and comes sooner when it was due after.
+    pub fn skip(&mut self, cast: CastId, now: Frame, until: Frame, length: Frame) {
+        self.entries.retain(|x| x.of_cast(cast).is_none_or(|of| of.leaves <= now || of.leaves >= until));
+        for entry in &mut self.entries {
+            let Some(of) = entry.of_cast(cast).filter(|of| of.leaves > now) else { continue };
+            entry.due.frame -= length;
+            entry.due.cast = Some(OfCast { leaves: of.leaves - length, ..of });
+        }
+        self.sort();
+    }
+
+    /// The triggers whose actions are still to come.
+    pub fn triggers(&self) -> impl Iterator<Item = TriggerId> {
+        self.entries
+            .iter()
+            .filter_map(|x| if let Coming::Actions { trigger, .. } = x.due.what { Some(trigger) } else { None })
+    }
+
+    pub fn has_hits_of(&self, cast: CastId) -> bool {
+        self.entries.iter().any(|x| x.step == Step::Hit && x.of_cast(cast).is_some())
+    }
+
+    /// Drops a jump a cast has still to take.
+    pub fn drop_jump(&mut self, cast: CastId, jump: Skip) {
+        let is = |x: &Entry| x.of_cast(cast).is_some() && matches!(x.due.what, Coming::Jump(skip) if skip == jump);
+        self.entries.retain(|x| !is(x));
+    }
+
+    /// The last frame a teammate waits for after a cast before going on by itself: the hits and awaited actions still
+    /// to leave the cast, unless it ends or jumps past them first.
+    pub fn last_awaited(&self, cast: CastId) -> Option<Frame> {
+        let end = self.end_before_any_jump(cast);
+        let awaited = self
+            .of_cast(cast)
+            .filter(|(_, due)| matches!(due.what, Coming::Hit(_) | Coming::Actions { awaited: true, .. }));
+        let leaves = awaited.map(|(of, _)| of.leaves).filter(|&frame| end.is_none_or(|end| frame <= end));
+        leaves.filter(|&frame| !self.jumps_past(cast, frame)).max()
+    }
+
+    fn of_cast(&self, cast: CastId) -> impl Iterator<Item = (OfCast, &Due)> {
+        self.entries.iter().filter_map(move |x| x.of_cast(cast).map(|of| (of, &x.due)))
+    }
+
+    /// The end of a cast that has no jump to take before it.
+    fn end_before_any_jump(&self, cast: CastId) -> Option<Frame> {
+        let path = self.of_cast(cast).filter(|(_, due)| matches!(due.what, Coming::Jump(_) | Coming::End));
+        let (_, next) = path.min_by_key(|(_, due)| due.frame)?;
+        matches!(next.what, Coming::End).then_some(next.frame)
+    }
+
+    fn jumps_past(&self, cast: CastId, frame: Frame) -> bool {
+        self.of_cast(cast).any(
+            |(_, due)| matches!(due.what, Coming::Jump(skip) if frame > due.frame && frame < due.frame + skip.length()),
+        )
+    }
+}
