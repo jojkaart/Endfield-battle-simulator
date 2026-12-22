@@ -130,21 +130,36 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    held attack input is (buttons.ts attackInputSkill and the rule
    driver's filler press timing); check the other operators' chains with
    the same table. No test pins it yet.
-4. **A jump under a running hold skips too little** (round 86,
-   2026-12-22). A jump inside a cast skips `to − from` real frames
-   (casting.ts takeJump, schedule.ts jumpCast); a hold that starts on the
-   jump's own frame has already moved the cast's later landings back, and
-   the skipped span isn't stretched by it. Found on Ardelia at P0 in the
-   Si, Rossi, Akekuri team: her ultimate's jump 171 → 201, the sheep
-   landing at 171 breaking the Stagger bar (every clock held 14 frames),
-   left the landings planned at 189 and 198 past the 30 skipped frames, 13
-   landings of 11, and the damage distribution threw ("13 landings of 11
-   planned", moments.ts hitsMoments): the run is lost, `efsim rules` with
-   it. Any conditional jump can meet it (Rossi's, Laevatain's), without the
-   throw: only a random landed count is counted. **Fix:** the skipped span
-   takes the holds still running on the cast's clock at the jump; it moves
-   logs (their jumps land inside combo slow-downs), so an engine round
-   with a measure. No test pins it yet.
+4. **A jump under a running hold skips too little**: fixed (casting.ts
+   takeJump `held`; no log moved;
+   docs/journal/2026-12-22-03-round-89-rossi-s-ring-and-hit-stops-jumps-under-a-hold-the.md).
+5. **A controlled melee operator's basic attacks run too fast: their own
+   hit-stops aren't held** (round 89, 2026-12-22). Every melee basic
+   attack has a HitStopAction on its attacker (affectType 0 or 2, 0.03 to
+   0.35 s, `efsim gamedata find HitStopAction`), which the engine leaves
+   out, and the logs show it: the next chain step's press less its
+   window's first frame (`zmdlogs unaided --all --kept-from 6b45d293
+   --chain-pairs --json`, `offset`) peaks at −1 to +2 for the ranged
+   (Arcane, Perlica, Typhoeus; no such stop) and for Chen, melee, whose
+   stops the data disables but attack 5's, at +2 to +4 behind 0.05 to 0.08 s (Laevatain's
+   attacks 2 to 4, Si's attack 2), +4 to +6 behind 0.15 s (Si's attack 3,
+   77 of 131 pairs; the Endministrator's attack 3 at +5 to +9 behind
+   0.19 s) and +4 to +12 behind 0.2 to 0.3 s (attack 5 of Si, Laevatain
+   and the Endministrator, whose next press almost never comes sooner: 5
+   of 191 pairs before +4). About 19 frames on Si's 102-frame chain. A
+   simulation presses each at its window, so a melee operator in control
+   gets more attacks, SP and energy than the game gives, and a ranged one
+   doesn't: a bias between teams. Si's stops alone, as cast triggers in
+   her kit at ×0.1 while she's controlled, take 1.7% (full energy) and
+   1.9% (from zero) off the Si, Mimino, Rossi, Akekuri list over 16 seeds.
+   **Fix:** the compiler reads a skill's HitStopActions into its timing
+   (frame, frames held, the main-character check most sit behind) and
+   castSkill holds the operator's clock by them, as kits.ts
+   hitStopAsDilation does for a named one; the named curves
+   (char_normal_attack, char_hard_stop, common) aren't in the data, so the
+   length held comes from these offsets; the placement adds what a hit of
+   the same cast waits (KitHit.ownHeld). It moves every log with a melee
+   operator in control and every example list. No test pins it yet.
 
 ## Mimino (game 1.7.2): her first logs (batch 6, 2026-12-18)
 
@@ -217,8 +232,12 @@ landings −13.9%, weaker ones −10.9%, the check's own −2.1% (`zmdlogs
 unaided --all --by-hit`). Two landing keys that look like a mechanism of
 their own, not late presses: Rossi's combo sequence 2 lands its perfect
 hit 46 times in the check and 4 in the simulation, its late one 7 and 39
-(`combo_3_skill:perfect` / `:late`: her ring isn't up at the simulated
-press; −1.3 M together), and Tangtang's `ultimate_skill:riot_spout2`
+(fixed in part, round 89: her hit-stop before the perfect hit unread, the
+check had put each press 10 frames late, past the ring; now 15 and 30,
+the rest pressed a few frames off a ring that a teammate's stop, a held
+sequence 1 or the log's grain has moved;
+docs/journal/2026-12-22-03-round-89-rossi-s-ring-and-hit-stops-jumps-under-a-hold-the.md),
+and Tangtang's `ultimate_skill:riot_spout2`
 172 against 36 (−2.2 M: her whirlpool layers at the cast). The icon
 queue's 306 held or dropped presses: 108 the check pressed past the same
 older icon (28 dropped), 119 a tie there (16), 74 behind an icon only
@@ -703,8 +722,8 @@ the simulation had the same event later in 112 and none within 10 s in
    20 of 33, Arcane 17 of 95; few seconds, "a basic held by a basic's
    lock" 61 roots, 12 s), spread like a player's timing: a dash
    cancelling the recovery, as test 133 asks of a step; the attacker's
-   own hit-stop (HitStopAction on the attacker, unmodelled; 1–5 frame
-   overruns); the 1-frame grain of the placement against a window's
+   own hit-stop (HitStopAction on the attacker: "Known model errors" 5);
+   the 1-frame grain of the placement against a window's
    first frame.
    **Round 74 (agent C), Typhoeus's holds** (`zmdlogs unaided <her 22
    fights> --locks --kept-from 63499072 --operator Typhoeus`): 526 holds
