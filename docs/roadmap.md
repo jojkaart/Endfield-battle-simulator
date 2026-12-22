@@ -63,7 +63,8 @@ only where it hides such a mechanism.
   (unconfirmed) are starts for it, beside the examples' own.
   After it, for the next engine round (rare, 3 frames; found by the lean core's random teams, not yet read on the
   logs): a Corrosion applied inside a stop grows too soon when another stop begins before that one is over (clock.ts
-  `shiftedStatuses` holds only one with `appliedAt <= start`; the core holds both).
+  `shiftedStatuses` holds only one with `appliedAt <= start`; the core holds both); and a Link given while a stop runs
+  doesn't wait for the rest of it, as every other buff does (actions.ts, `case "link"`: `+ heldFromNow(st, frame)`).
   Round 67: no kit trigger is missing behind the unaided simulation's shut combos (round 65's 193 a
   miscount); its pre-fight press, enemy-attack windows and queue order fixed (a fight −35.0 → −23.1%);
   what's left is the simulation's own chains (Melting Flame, Kay's Naives, held openers).
