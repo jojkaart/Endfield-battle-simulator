@@ -2,7 +2,20 @@
 // check plays, and the core's source files.
 import { readFileSync, readdirSync } from "node:fs";
 import { Unsupported, compileFight, type CompiledFight } from "@efsim/lean";
-import { everyKit, type Fight } from "../../scripts/lean.ts";
+import { everyKit, readFight, type Fight } from "../../scripts/lean.ts";
+
+/**
+ * An example team's fight, its operators without hit-stops of their own: the lean core refuses those until round 91's
+ * rules are ported (docs/design/lean-core.md, "Stage 2's map"). The port deletes this and its callers read readFight.
+ */
+export function fightWithoutHitStops(team?: string): Fight {
+  const { data, ...fight } = readFight(team);
+  const operators = Object.entries(data.kits.operators).map(([id, kit]) => {
+    const triggers = kit.triggers.map((trigger) => ({ ...trigger, do: trigger.do.filter((x) => !(x.kind === "timeDilation" && x.operator)) }));
+    return [id, { ...kit, triggers: triggers.filter((x) => x.do.length > 0) }];
+  });
+  return { ...fight, data: { ...data, kits: { ...data.kits, operators: Object.fromEntries(operators) } } };
+}
 
 /** A number, word or flag of a compiled fight: its place, and the place with every index left out. */
 export interface Leaf {

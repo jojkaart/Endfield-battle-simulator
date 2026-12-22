@@ -5,7 +5,8 @@
 import { describe, expect, it } from "vitest";
 import { ComparedFight, Unsupported, builtCore } from "@efsim/lean";
 import { exampleTeams } from "../packages/cli/src/rules.ts";
-import { readFight, supported } from "../scripts/lean.ts";
+import { supported } from "../scripts/lean.ts";
+import { fightWithoutHitStops } from "./helpers/lean.ts";
 
 // Built here, where no time limit of a test counts it.
 builtCore();
@@ -13,24 +14,24 @@ builtCore();
 /** Both starts of each example team. */
 const teams = exampleTeams().flatMap((team) => [`examples/${team}`, `examples/${team}-zero`]);
 const played = teams.filter((team) => {
-  const { data, scenario } = readFight(team);
+  const { data, scenario } = fightWithoutHitStops(team);
   return supported(data, scenario);
 });
 
-describe("the lean core against the engine", () => {
+describe("the lean core against the engine (operators without their own hit-stops: waiting for the port of round 91's rules)", () => {
   it("plays the example teams it has every feature for", () => {
     expect(played).toEqual(["examples/si-mimino-rossi-akekuri", "examples/si-mimino-rossi-akekuri-zero"]);
   });
 
   it.each(teams.filter((team) => !played.includes(team)))("refuses %s by what it lacks", (team) => {
-    const { data, scenario, list } = readFight(team);
+    const { data, scenario, list } = fightWithoutHitStops(team);
     const refusal = () => new ComparedFight(data, scenario, list);
     expect(refusal).toThrow(Unsupported);
     expect(refusal).toThrow(/chr_\d+_\w+ (stack|trigger|hit|buff|skill) \w+.*: .+ isn't supported/);
   });
 
   it.each(played)("plays %s as the engine does, by its presses and by its rules", (team) => {
-    const { data, scenario, list } = readFight(team);
+    const { data, scenario, list } = fightWithoutHitStops(team);
     const fight = new ComparedFight(data, scenario, list);
     const { landings, worst, problems } = fight.compare(1001);
     expect(problems).toEqual([]);

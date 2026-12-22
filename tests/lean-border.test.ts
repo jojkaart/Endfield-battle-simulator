@@ -3,13 +3,13 @@
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import { LeanCore, amountOf, builtCore, compileFight, compileRules, type Part } from "@efsim/lean";
-import type { PolicyCue, PolicyStep } from "@efsim/engine";
-import { census, readFight } from "../scripts/lean.ts";
+import type { KitTrigger, PolicyCue, PolicyStep } from "@efsim/engine";
+import { census } from "../scripts/lean.ts";
 import { play, type Act } from "./helpers/lean-rules.ts";
-import { leavesOf, withLeaf } from "./helpers/lean.ts";
+import { fightWithoutHitStops, leavesOf, withLeaf } from "./helpers/lean.ts";
 
 builtCore();
-const fight = readFight();
+const fight = fightWithoutHitStops();
 const { model, names, folded } = compileFight(fight.data, fight.scenario);
 const rules = compileRules(names, fight.list);
 const load = (changed: object) => new LeanCore(changed).play([1], { rules });
@@ -26,6 +26,11 @@ describe("the kit compiler", () => {
   it("refuses what a rule of the core would be needed for", () => {
     expect(playing({ hits: [{ applies: [{ kind: "physicalStatus", status: "crush" }] }] })).toThrow("physical status crush isn't supported");
     expect(playing({ hits: [{ if: { enemyStaggered: true } }] })).toThrow("hit.if isn't supported");
+  });
+
+  it("refuses an operator's own hit-stop, waiting for the port of round 91's rules", () => {
+    const stop = { id: "stop", on: { event: "cast" }, by: "self", do: [{ kind: "timeDilation", scales: [0, 0], operator: true }] } as unknown as KitTrigger;
+    expect(() => play({ a: { skills: { strike: { kind: "battle" } }, triggers: [stop] } }, [])).toThrow("trigger stop: an operator's own hit-stop isn't supported");
   });
 
   it("refuses what it doesn't know of a rule list, in the list, a rule or a step", () => {
