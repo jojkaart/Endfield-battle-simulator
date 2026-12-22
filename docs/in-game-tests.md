@@ -8,7 +8,7 @@ list current and mentions new **ready** tests to the owner; results go in
 the "Results" section with the date and game version, then into fixtures or
 [data-sources.md](data-sources.md).
 
-Status: **ready** (worth doing now), **later** (waits on the engine or on
+Status: **ready** (worth doing now, once investigated: below), **later** (waits on the engine or on
 choosing a setup), **done**, **not testable by hand** (kept so the question
 and the engine's interim stay recorded; don't ask the owner for it).
 Link a test by its own anchor, `#test-N` (a new test's heading:
@@ -56,9 +56,78 @@ must be something a person can do by hand while playing:
   every count cites its selection (the `rerun:` line of `efsim zmdlogs
   census`) and what it rests on (listing only, damage checked, engine
   compared).
+- **Investigated first, by a sub-agent** (the owner, 2026-12-22): before a
+  question is brought to the owner, one agent has tried to determine the
+  answer from the data we have, indirect evidence too (what would differ in
+  the presses, their order or the damage under each answer; what separates
+  the cases that disagree), and has replayed the logs under each option and
+  read the distribution of the errors: its shape can name the cause where
+  no option fits exactly. The test's section says so in a line:
+  `**Investigated:** round N (journal file): what was tried, why it can't
+  decide, what observation would.` A test without that line isn't brought
+  up, whatever its status; the older ones get theirs on demand, when the
+  answer matters to the work at hand.
 - **Honest priorities:** say what a test needs. The owner doesn't use
   Catcher, Ember, Snowshine or Purrchena, so tests that need them are low
   priority; tests that affect every operator come first.
+
+## Oddities to think about with the owner
+
+What the logs show that neither the engine's rules nor the game's data
+and texts explain (the owner, 2026-12-22, asked to think along). Not
+tests: each says what is seen, what is ruled out, and asks what it could
+be. An idea becomes a hypothesis, replayed against the logs; its outcome
+goes under the entry, and a solved one moves to "Results".
+
+1. **The same basic attack twice in a row** (asked 2026-12-22;
+   [test 133](#test-133)). 110 times in the logs the chain repeats a step
+   instead of going on: Typhoeus's attack 4 three times in 2.7 s (00ae,
+   79 s), the first two cut before their volleys. The log records no dash.
+   **The owner (2026-12-22):** a dash or dodge, the most plausible: it
+   happens at once inside a basic attack, and the chain goes on after it;
+   Typhoeus's aerial basics are another repeat. **Checked the same day**
+   (every development log's placed basics): a log sees a basic only by its
+   hits, so every first attack of a pair hit something. Typhoeus's aerial
+   shot repeats by design (275 pairs, not among the 110). In the
+   grounded chains an attack cut before its usual hits goes on to the next
+   step 213 times, back to attack 1 44 times and to the same step 23
+   times, only for Typhoeus's, Si's and Laevatain's attack 4 and Zhuang
+   Fangyi's attack 2. Typhoeus's attack 4 shows the rule: cut
+   after 1 of its 5 hits the same step follows in 10 of 11, cut after 3
+   or 4 the next step in 4 of 4. So a dash early in a step repeats it, a
+   late one moves on, which is test 133's prediction from the logs.
+   **Next:** where the step counts as done, per operator (a frame between
+   those hits), for a simulated player who dodges.
+2. **Laevatain's ultimate lasts a different time from one use to the
+   next** (asked 2026-12-22; [test 21](#test-21)). With every known hold
+   counted, her enhanced attacks end after about 13–14 s in some windows
+   and after 18–20 s in others (24 windows in 18 logs, the data says 15;
+   open-problems "Laevatain's Twilight runs longer than its model").
+   Ruled out: any one kind of slow-down counted wrongly, the enemy's
+   Stagger, Arcane's ultimate, any other fixed length. **The owner
+   (2026-12-22):** (a) her P5 adds 1 s for each enemy she defeats in it,
+   7 s at most: ruled out for these, the only P5 window (c83c) has one
+   enemy and no kill; (b) an early end may be the player stopping, or hit
+   and unable to attack until it is over: the brackets allow for a stop
+   (they end at her first plain press), and in the shortest window (f00d
+   60.8 s) she attacks throughout, her plain battle skill 1.45 s after an
+   enhanced attack 4. **Open:** the other short windows one by one, and
+   whether being hit ends or shortens it.
+3. **Rhodagn's Stagger bar jumps back to full** (asked 2026-12-22;
+   [test 100](#test-100)): 0–9 s after his HP falls below 70%, once
+   cutting a Stagger short. What sets the delay is unknown. **The owner
+   (2026-12-22):** a scripted cutscene when his HP goes below a certain
+   level resets his status. **Checked the same day** (eleven fights'
+   hits and bars): it fits, and most of the "delay" was ours. In four of
+   the seven fights that went on past 70% nobody hits anything for 3.9–5.7 s
+   soon after it (1a77 32.0–35.9 s, 543f 23.2–28.0, a27b 26.0–31.7, abfd
+   38.2–43.1), and the next Stagger hit finds the bar full: the log shows
+   the bar only on a hit that deals Stagger, so the jump looked later than
+   it was. In 7e19 and 4e5e the bar refills at 70% itself, both with the
+   bar just emptied: the data's other rule (recoverpoise: a Stagger ends
+   at any damage once he is at 70%). Only the bar is reset: his debuffs
+   run on through it (c779, a27b). **Open:** c779 and 4e5e show no long
+   gap; a simulation to the kill should play the pause.
 
 ## The queue: the tests that decide the most now
 
@@ -3952,6 +4021,7 @@ had at the ultimate's press.
 - 2026-12-02 (the data, round 33): 119 the team's hits emptying a Hard 33 slug's 3 stacks give 20 SP, again after a
   burrow restores them; the stage's unshielding (at the start, and passed on at that slug's death) gives none (the
   slug's own BuffData, stageRules.ts loadNumberShieldRules).
+- 2026-12-22 (the owner, unasked, to 126 and 140): the icon at the front of the queue blocks everyone's combo while its operator can't act: "if Rossi's combo skill pops up as the next combo in line and she's in the middle of her ultimate or starts it after it pops up, the combo skill for her as well as any other operator is blocked until the ultimate is over." (The engine blocks already, but its icon's 6 s run on under the ultimate, `combo-window-ultimate` `runs`: round 94 checks it.)
 - 2026-12-06 (the owner): 126 one press of the combo key fires the oldest icon up (first in, first out, "this happens a
   lot"); icons that come up together go by the operators' order in the team, which the game's combo priority setting
   can change. 127 a Sign that fills Typhoeus's gauge during her combo's cooldown doesn't stick: her icon comes up only

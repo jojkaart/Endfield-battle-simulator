@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/scenario.schema.json",
-  "description": "Si, Gilberta, Rossi, Akekuri: Gilberta in Mimino's slot, the best of 26 candidates (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot? (round 88)\"). Si, Rossi and Akekuri as examples/si-mimino-rossi-akekuri.scenario.json; Gilberta P2 (the owner's), the build of examples/gilberta-usp02.json: skills 9/12/12/12, Delivery Guaranteed 9/9/4, placeholder gear (three Eternal Xiranite pieces) at full artifice, not the owner's. From zero ultimate energy (the second start of si-gilberta-rossi-akekuri.scenario.json). For rule lists only (efsim rules with si-gilberta-rossi-akekuri.rules.json, or -precise.rules.json): no timeline rotation.",
+  "description": "Si, Gilberta, Rossi, Akekuri: Gilberta in Mimino's slot, the best of 26 candidates (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot? (round 88)\"). Si, Rossi and Akekuri as examples/si-mimino-rossi-akekuri.scenario.json; Gilberta the owner's (2026-12-22): P2, skills 12/12/12/12, Delivery Guaranteed 9/9/4, Eternal Xiranite Armor, Gloves T1 and Auxiliary Arm ×2 at full artifice. From zero ultimate energy (the second start of si-gilberta-rossi-akekuri.scenario.json). For rule lists only (efsim rules with si-gilberta-rossi-akekuri.rules.json, or -precise.rules.json): no timeline rotation.",
   "team": [
     {
       "operator": "chr_0036_jsspsi",
@@ -63,7 +63,7 @@
       "promotion": 4,
       "potential": 2,
       "skillLevels": {
-        "basic": 9,
+        "basic": 12,
         "battle": 12,
         "combo": 12,
         "ultimate": 12
@@ -79,7 +79,7 @@
       },
       "gear": [
         {
-          "id": "item_equip_t4_suit_usp02_hand_03",
+          "id": "item_equip_t4_suit_usp02_body_01",
           "artifice": [
             3,
             3,
@@ -87,7 +87,7 @@
           ]
         },
         {
-          "id": "item_equip_t4_suit_usp02_body_01",
+          "id": "item_equip_t4_suit_usp02_hand_02",
           "artifice": [
             3,
             3,
@@ -103,7 +103,7 @@
           ]
         },
         {
-          "id": "item_equip_t4_suit_fire_natr01_edc_03",
+          "id": "item_equip_t4_suit_usp02_edc_03",
           "artifice": [
             3,
             3,
