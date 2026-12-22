@@ -1,0 +1,68 @@
+//! A fight's state: each subsystem's own, which only its file changes. A copy of it is a branch of the fight.
+
+use crate::acting::Acts;
+use crate::buffs::Buffs;
+use crate::events::Events;
+use crate::model::Model;
+use crate::random::Random;
+use crate::resources::{Cooldowns, Energy, Sp};
+use crate::schedule::Schedule;
+use crate::stagger::Stagger;
+use crate::statistics::Statistics;
+use crate::statuses::Statuses;
+use crate::stops::Stops;
+use crate::time::Frame;
+use crate::windows::Windows;
+use serde::Serialize;
+
+#[derive(Clone, Serialize)]
+pub struct Fight {
+    /// The frame that plays.
+    pub now: Frame,
+    /// Casts so far.
+    pub casts: usize,
+    pub schedule: Schedule,
+    pub acts: Acts,
+    pub buffs: Buffs,
+    pub statuses: Statuses,
+    pub stagger: Stagger,
+    pub sp: Sp,
+    pub energy: Energy,
+    pub cooldowns: Cooldowns,
+    pub windows: Windows,
+    pub stops: Stops,
+    pub random: Random,
+    #[serde(skip)]
+    pub events: Events,
+    /// What happened so far; no rule reads it.
+    #[serde(skip)]
+    pub statistics: Statistics,
+}
+
+impl Fight {
+    pub fn new(model: &Model, seed: u32, statistics: Statistics) -> Fight {
+        Fight {
+            now: 0,
+            casts: 0,
+            schedule: Schedule::new(),
+            acts: Acts::new(model),
+            buffs: Buffs::new(),
+            statuses: Statuses::default(),
+            stagger: Stagger::new(&model.enemy),
+            sp: Sp::new(&model.sp),
+            energy: Energy::new(model),
+            cooldowns: Cooldowns::new(model),
+            windows: Windows::new(model),
+            stops: Stops::new(),
+            random: Random::new(seed),
+            events: Events::default(),
+            statistics,
+        }
+    }
+
+    /// A buff a cast keeps goes once none of the cast's hits is to come.
+    pub fn let_go_of_buffs(&mut self) {
+        let schedule = &self.schedule;
+        self.buffs.let_go(self.now, |cast| schedule.has_hits_of(cast));
+    }
+}

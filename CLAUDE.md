@@ -104,6 +104,19 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   assumptions.ts isReading; its reader passes engineReading's reading to
   readingFrames; round 68), never a registry patch per grid point.
 - `packages/logs` (`@efsim/logs`): log import and the log check.
+- `packages/lean` (`@efsim/lean`): the lean core simulations are moving to
+  (docs/design/lean-core.md: its principles bind every change, "Settled
+  rules" and the maps of its missing features are kept current there):
+  the kit compiler and the comparison in TypeScript, the core in Rust
+  (`core/`, built to WebAssembly by whoever loads it, src/build.ts; never
+  committed). No command plays on it before stage 3. `node
+  scripts/lean.ts match|builds|census|speed|build|lint`; `npm run lint`
+  and lint:changed run rustfmt and clippy on it. A new feature: refused
+  by name until the compiler (src/compiler/) and the core both know it,
+  with a rule's test on a made-up kit (tests/lean-rules.test.ts) and the
+  ceilings of tests/lean-principles.test.ts. An engine rule changed while
+  both live goes into both in the same round (tests/lean-comparison.test.ts
+  fails otherwise).
 - `packages/cli`: one module per command in `src/commands/<name>.ts`
   (usage lines, options, run), listed in `src/commands/index.ts`. A
   zmdlogs view's options are its module's own (Command.subcommands;
@@ -1496,7 +1509,10 @@ In a git worktree (sub-agents' `.claude/worktrees/…`), run
 it prints the worktree's commit against main's: a worktree behind its
 brief's base merges `--no-stat --ff-only <base>` first): it
 links the worktree's own packages, which the CLI refuses to run without.
-Vitest does it itself; the game data is found in the main checkout. After
+Vitest does it itself; the game data is found in the main checkout. The
+lean core needs Rust: rustup (https://rustup.rs) fetches the version and
+the target packages/lean/core/rust-toolchain.toml names, cargo the crates
+of its Cargo.lock; setup-worktree says when cargo is missing. After
 a merge that changes the data gitlinks or `packages/data/versions.json`,
 the main checkout runs `node scripts/fetch-data.ts`. A new SkillData or
 BuffData glob in tables.json goes in one commit with the node types

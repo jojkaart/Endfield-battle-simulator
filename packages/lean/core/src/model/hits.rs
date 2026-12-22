@@ -1,0 +1,91 @@
+//! A hit: its damage, what it applies to the enemy and what it gives.
+
+use super::expressions::{Condition, Value};
+use crate::ids::{BuffId, ClassId, ControlId, OperatorId, SpSourceId};
+use crate::kinds::{Element, SkillKind};
+use crate::time::Frame;
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Hit {
+    pub operator: OperatorId,
+    /// The skill it counts as, for the triggers it sets off.
+    pub kind: SkillKind,
+    pub class: ClassId,
+    /// Its landings, by the frame of the skill.
+    pub frames: Vec<Frame>,
+    /// The frame it leaves the cast, whose end doesn't stop it from then on; None: it never does.
+    pub leaves: Option<Frame>,
+    pub damage: HitDamage,
+    /// More damage under a condition, read before anything the hit does.
+    pub extra: Option<Extra>,
+    /// Always the damage on a Staggered enemy.
+    pub finisher: bool,
+    /// A trigger asks whether it crit, so the crit is rolled instead of expected.
+    pub rolls: bool,
+    /// It can use up inflictions, which puts its operator's hits first on their frame.
+    pub consumes: bool,
+    /// Damage of a buff's tick, with the ATK of the tick before.
+    pub atk_of_last_tick: bool,
+    pub applies: Vec<Application>,
+    /// Given before its damage.
+    pub buffs: Vec<BuffId>,
+    pub sp: Option<SpGain>,
+    pub sp_before_damage: bool,
+    pub energy: Option<Value>,
+    pub stagger: Option<Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum HitDamage {
+    /// Its multiplier.
+    Strength(Value),
+    /// A number its trigger reads from the event (`TriggeredHit.damage`), which nothing raises.
+    Fixed,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Extra {
+    pub condition: Condition,
+    pub factor: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Application {
+    pub condition: Option<Condition>,
+    pub what: Applied,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Applied {
+    Infliction {
+        element: Element,
+        stacks: i32,
+    },
+    /// Uses up an infliction of one of these.
+    Consume(Vec<Element>),
+    Vulnerable(i32),
+    /// Forced: it lifts even an enemy without Vulnerable.
+    Lift {
+        forced: bool,
+    },
+    Control {
+        control: ControlId,
+        /// How long it stops the enemy's clock, for a control that does.
+        freezes: Option<Frame>,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct SpGain {
+    pub amount: Value,
+    /// Natural SP gives ultimate energy when it is spent, returned SP doesn't.
+    pub natural: bool,
+    pub source: SpSourceId,
+}

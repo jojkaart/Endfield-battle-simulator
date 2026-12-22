@@ -1,0 +1,157 @@
+//! The compiled fight: everything a fight doesn't change, as packages/lean/src/compiler sends it. This is the one
+//! description of what crosses between the two languages: a field missing here or there is refused when it is read.
+//! An Option is None where a kit has none; everything already worked out from levels, gear and the enemy is.
+
+mod effects;
+mod expressions;
+mod hits;
+mod skills;
+
+pub use effects::*;
+pub use expressions::*;
+pub use hits::*;
+pub use skills::*;
+
+use crate::ids::{BuffId, ClassId, CurveId, OperatorId, SkillId};
+use crate::kinds::{ByElement, ByLevel, ByReaction};
+use crate::listeners::Listeners;
+use crate::time::Frame;
+use crate::zones::{Effect, Zones};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Model {
+    pub fight_frames: Frame,
+    pub controlled: OperatorId,
+    pub operators: Vec<Operator>,
+    pub skills: Vec<Skill>,
+    pub hits: Vec<Hit>,
+    pub buffs: Vec<Buff>,
+    pub triggers: Vec<Trigger>,
+    pub classes: Vec<DamageClass>,
+    /// The scales of slow-downs, frame by frame: 1 is full speed.
+    pub curves: Vec<Vec<f64>>,
+    pub windows: Vec<Window>,
+    pub listeners: Listeners,
+    pub sp: SpRules,
+    pub enemy: EnemyRules,
+    pub links: LinkRules,
+}
+
+// Operators
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Operator {
+    pub energy_at_start: f64,
+    pub energy_max: f64,
+    /// Ultimate energy for each natural SP the team spends.
+    pub energy_per_sp: f64,
+    /// Whose hits land first on one frame.
+    pub order_in_frame: usize,
+    /// Frames before a teammate attacks by itself: at the fight's start, and after a skill of its own.
+    pub opening_delay: Frame,
+    pub attack_delay: Frame,
+    /// Frames between two of its chains.
+    pub chain_pause: Frame,
+    pub buttons: Buttons,
+    /// Whose combo the shared key fires first, of two whose icons came up together.
+    pub combo_rank: usize,
+    pub status_hits: StatusHits,
+}
+
+/// The skills an operator's buttons can cast: the first that can be is.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Buttons {
+    pub battle: Vec<SkillId>,
+    pub combo: Vec<SkillId>,
+    pub ultimate: Vec<SkillId>,
+    /// The attack button, besides the next step of the chain: for a Staggered enemy, and to start a chain.
+    pub finishers: Vec<SkillId>,
+    pub first_attacks: Vec<SkillId>,
+}
+
+/// The damage of the statuses an operator causes.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct StatusHits {
+    pub burst: ByElement<StatusHit>,
+    pub reaction: ByReaction<ByLevel<StatusHit>>,
+    pub combustion_tick: ByLevel<StatusHit>,
+    pub lift: StatusHit,
+    pub shatter: ByLevel<StatusHit>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct StatusHit {
+    pub class: ClassId,
+    pub strength: f64,
+}
+
+/// A combo window, with the skills it is for.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Window {
+    pub operator: OperatorId,
+    pub skills: Vec<SkillId>,
+}
+
+/// Hits that every modifier treats alike, with what each buff does to them.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct DamageClass {
+    pub operator: OperatorId,
+    /// Its zones without buffs.
+    pub start: Zones,
+    /// By buff; none where the operator doesn't have it.
+    pub effects: Vec<Vec<Effect>>,
+}
+
+// The fight's rules in numbers
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct SpRules {
+    pub start: f64,
+    pub max: f64,
+    pub per_frame: f64,
+    /// Frames without regeneration after SP is spent.
+    pub pause: Frame,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct EnemyRules {
+    pub stagger_bar: f64,
+    /// The bar's height at each node.
+    pub stagger_nodes: Vec<f64>,
+    pub staggered_frames: Frame,
+    /// The damage factor while Staggered.
+    pub staggered_damage: f64,
+    /// The stop when the bar breaks.
+    pub break_curve: CurveId,
+    /// Frames an infliction and Vulnerable last after the last stack.
+    pub infliction_frames: Frame,
+    pub vulnerable_frames: Frame,
+    /// Frames before an Arts Burst lands.
+    pub burst_delay: ByElement<Frame>,
+    /// Frames a reaction lasts.
+    pub reaction_frames: ByReaction<ByLevel<Frame>>,
+    pub combustion_every: Frame,
+}
+
+/// The most Links that count for one cast.
+pub const MOST_LINKS: usize = 4;
+
+/// What a cast makes of the Links it takes, by how many.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct LinkRules {
+    pub battle: ByLevel<f64>,
+    pub ultimate: ByLevel<f64>,
+    /// By operator: the buff that carries it for the cast's hits.
+    pub buffs: Vec<BuffId>,
+}

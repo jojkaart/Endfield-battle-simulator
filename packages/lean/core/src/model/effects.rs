@@ -1,0 +1,157 @@
+//! Buffs, and the triggers that act on what happens.
+
+use super::SpGain;
+use super::expressions::{Condition, Value};
+use crate::ids::{BuffId, ClassId, GroupId, HitId, OperatorId, SkillId, WindowId};
+use crate::kinds::{BySkillKind, SkillKind};
+use crate::time::Frame;
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Buff {
+    pub owner: OperatorId,
+    /// By operator: whether they have it.
+    pub reaches: Vec<bool>,
+    pub on_enemy: bool,
+    /// Only its owner has it, so the stop of their own combo doesn't hold it.
+    pub own: bool,
+    /// None: until something ends it.
+    pub duration: Option<Frame>,
+    /// How many can be on at once; None: any number.
+    pub limit: Option<usize>,
+    /// Several are one buff: only the last to run out ends it.
+    pub ends_as_one: bool,
+    pub shared_timer: bool,
+    pub ranked: Option<Ranked>,
+    /// A cast of these uses it up, and keeps it for its own hits.
+    pub used_up_by: Vec<SkillKind>,
+    pub ticks: Option<Ticks>,
+    pub runs_through_freeze: bool,
+    pub ends_with_cast: bool,
+    /// A Link: a battle skill or an ultimate takes all there are.
+    pub link: bool,
+    /// The share of the team's damage it records.
+    pub records: Option<f64>,
+    /// What its effects are multiplied by, read when it is given.
+    pub value: Option<Value>,
+}
+
+/// Of a group's buffs only the one of the highest priority counts, of equals the last given.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Ranked {
+    pub group: GroupId,
+    pub priority: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Ticks {
+    /// The first comes at once.
+    pub every: Frame,
+    /// The class of a tick's damage that takes the ATK of the tick before.
+    pub atk_of_last_tick: Option<ClassId>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Trigger {
+    pub owner: OperatorId,
+    pub phase: Phase,
+    pub condition: Option<Condition>,
+    pub delay: Option<Delay>,
+    pub actions: Vec<Action>,
+}
+
+/// When a landing lets a trigger act on what happened in it; the compiler knows it from the trigger's event. Outside a
+/// landing every trigger acts as its event happens.
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Phase {
+    /// On an infliction, before what a reaction's own damage reads.
+    Infliction,
+    /// On anything else that acts before the hit's damage.
+    BeforeDamage,
+    /// On a Lift: right after the Lift's own damage, before the hit's.
+    OnLift,
+    AfterDamage,
+}
+
+/// Actions some frames after a cast.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Delay {
+    pub frames: Frame,
+    pub of_cast: bool,
+    /// The frame they leave the cast, whose end doesn't stop them from then on; None: they never do.
+    pub leaves: Option<Frame>,
+    /// A teammate's own attacks wait for them.
+    pub awaited: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Action {
+    pub condition: Option<Condition>,
+    pub what: Deed,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Deed {
+    GiveBuff(BuffId),
+    /// All its layers.
+    EndBuff(BuffId),
+    ExtendBuff {
+        buff: BuffId,
+        frames: Value,
+    },
+    OpenCombo(ComboOpening),
+    ChangeCooldowns(CooldownChange),
+    /// Hits of its own; `now`: those of frame 0 land inside the event.
+    Hits {
+        hits: Vec<TriggeredHit>,
+        now: bool,
+    },
+    /// By the kind of the owner's skill that set it off (none: something else did), which the triggers on SP tell
+    /// apart.
+    GiveSp(BySkillKind<SpGain>),
+    /// Decides a jump again that the running cast hasn't reached.
+    JudgeJump {
+        skill: SkillId,
+        jump: usize,
+    },
+    /// Holds its operator's own clock for so many frames.
+    HitStop(Frame),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct TriggeredHit {
+    pub hit: HitId,
+    /// The damage of a fixed one.
+    pub damage: Option<Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ComboOpening {
+    pub windows: Vec<WindowId>,
+    /// The combo skills it is for.
+    pub skills: Vec<SkillId>,
+    /// None: for as long as `while_buff`.
+    pub frames: Option<Frame>,
+    pub while_buff: Option<BuffId>,
+    /// The operator's own combo can't open it.
+    pub not_by_own_combo: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct CooldownChange {
+    /// Each with a number of frames.
+    pub skills: Vec<(SkillId, Value)>,
+    /// A new cooldown, else added to a running one.
+    pub set: bool,
+}

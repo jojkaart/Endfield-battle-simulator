@@ -1,0 +1,192 @@
+//! A cast from its press to its end: what it costs, what it puts on the way, the frames it skips.
+
+use crate::acting::{Acting, Skip};
+use crate::buffs::ActiveBuff;
+use crate::conditions::{Moment, met};
+use crate::events::{Happened, Origin};
+use crate::fight::Fight;
+use crate::giving::gain_energy;
+use crate::holds::slow_down;
+use crate::ids::{CastId, OperatorId, SkillId};
+use crate::kinds::SkillKind;
+use crate::model::{MOST_LINKS, Model};
+use crate::schedule::{Coming, ComingHit, Due, OfCast, Read};
+use crate::statistics::EnergyFrom;
+use crate::time::NEVER;
+use crate::triggers::hear_new;
+
+/// Casts a skill now, whatever a press would have to wait for (gates.rs), and lets the triggers act on it. `by_itself`:
+/// a teammate's own attack.
+pub fn cast_skill(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) {
+    let skill = &model.skills[id.0];
+    let operator = skill.operator;
+    let start = fight.events.end();
+    let cast = CastId(fight.casts);
+    fight.casts += 1;
+    if skill.beside {
+        fight.acts.cast_beside(operator, cast);
+    } else {
+        end_running(model, fight, operator);
+    }
+    let path = judge_path(model, fight, id);
+    let count = skill.window.map_or(1, |window| fight.windows.press(window));
+
+    pay(model, fight, id, cast);
+    schedule_hits(model, fight, id, cast, count);
+    fight.events.add(operator, count, Happened::Cast { skill: id, cast });
+    use_up_buffs(model, fight, id, cast);
+    use_up_links(model, fight, id, cast);
+    if !skill.beside {
+        schedule_path(model, fight, id, cast, path);
+        fight.acts.start(model, Acting::new(id, cast, fight.now, by_itself));
+    }
+    if skill.finisher {
+        fight.stagger.finish();
+    }
+    if let Some(frames) = skill.cooldown {
+        fight.cooldowns.start(id, fight.now, frames);
+    }
+    slow_down(model, fight, operator, skill.slows_as, &skill.slowdowns[path]);
+    hear_new(model, fight, start, Some(Origin { operator, kind: skill.kind }));
+    fight.let_go_of_buffs();
+}
+
+/// The number of the path it takes (model.rs `Skill.slowdowns`): its jumps are judged as it starts.
+fn judge_path(model: &Model, fight: &Fight, id: SkillId) -> usize {
+    let jumps = model.skills[id.0].jumps.iter().enumerate();
+    let taken = jumps.filter(|(_, jump)| met(fight, jump.condition.as_ref(), Moment::with_count(1)));
+    taken.map(|(index, _)| 1 << index).sum()
+}
+
+/// Spends its SP and ultimate energy; the team gets ultimate energy for the natural SP in it.
+fn pay(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
+    let skill = &model.skills[id.0];
+    let natural = fight.sp.spend(&model.sp, fight.now, skill.sp_cost);
+    for operator in (0..model.operators.len()).map(OperatorId).filter(|_| natural > 0.0) {
+        let gain = natural * model.operators[operator.0].energy_per_sp;
+        let Some(comes) = &skill.energy_comes else {
+            gain_energy(model, fight, operator, gain, EnergyFrom::SpentSp);
+            continue;
+        };
+        let frame = fight.now + comes.at;
+        let leaves = if comes.detached { fight.now } else { frame };
+        let what = Coming::Energy { to: operator, amount: gain };
+        let cast = Some(OfCast { cast, leaves });
+        fight.schedule.add(model, Due { frame, clock: skill.operator, cast, what });
+    }
+    fight.energy.spend(skill.operator, skill.energy_cost);
+}
+
+fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, count: i32) {
+    let skill = &model.skills[id.0];
+    let landings =
+        || skill.hits.iter().flat_map(|&hit| model.hits[hit.0].frames.iter().map(move |&frame| (hit, frame)));
+    let first = landings().min_by_key(|&(_, frame)| frame).filter(|_| skill.sp.is_some());
+    let mut first_to_come = first;
+    for (hit, frame) in landings() {
+        let brings_sp = first_to_come == Some((hit, frame));
+        if brings_sp {
+            first_to_come = None;
+        }
+        let leaves = fight.now + model.hits[hit.0].leaves.unwrap_or(frame);
+        let brings_sp_of = brings_sp.then_some(id);
+        let what = Coming::Hit(ComingHit {
+            hit,
+            cast: Some(cast),
+            count,
+            brings_sp_of,
+            read: Read::Nothing,
+            not_raised_by: None,
+        });
+        let cast = Some(OfCast { cast, leaves });
+        fight.schedule.add(model, Due { frame: fight.now + frame, clock: skill.operator, cast, what });
+    }
+}
+
+/// The jumps the cast takes, and its end.
+fn schedule_path(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, path: usize) {
+    let skill = &model.skills[id.0];
+    let jumps = skill.jumps.iter().enumerate().filter(|(index, _)| path & (1 << index) != 0);
+    let jumps = jumps.map(|(_, jump)| (jump.at, Coming::Jump(Skip { from: jump.at, to: jump.to })));
+    for (frame, what) in jumps.chain(skill.ends.iter().map(|&end| (end, Coming::End))) {
+        let frame = fight.now + frame;
+        let cast = Some(OfCast { cast, leaves: frame });
+        fight.schedule.add(model, Due { frame, clock: skill.operator, cast, what });
+    }
+}
+
+/// The cast uses up the buffs for its kind of skill; its own hits alone keep them.
+fn use_up_buffs(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
+    let skill = &model.skills[id.0];
+    let now = fight.now;
+    fight.buffs.use_up(model, &mut fight.events, cast, |x| {
+        let buff = &model.buffs[x.buff.0];
+        x.is_on(now) && buff.reaches[skill.operator.0] && buff.used_up_by.contains(&skill.kind)
+    });
+}
+
+/// A battle skill or an ultimate takes every Link that reaches it, for its own hits.
+fn use_up_links(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
+    let skill = &model.skills[id.0];
+    let bonus = match skill.kind {
+        SkillKind::Battle => &model.links.battle,
+        SkillKind::Ultimate => &model.links.ultimate,
+        SkillKind::Basic | SkillKind::Combo | SkillKind::None => return,
+    };
+    let now = fight.now;
+    let is_link = |x: &ActiveBuff| {
+        let buff = &model.buffs[x.buff.0];
+        buff.link && x.is_on(now) && buff.reaches[skill.operator.0]
+    };
+    let links = fight.buffs.all().iter().filter(|x| is_link(x)).count();
+    if links == 0 {
+        return;
+    }
+    fight.buffs.end(model, &mut fight.events, true, is_link);
+    let carried = ActiveBuff {
+        buff: model.links.buffs[skill.operator.0],
+        given: now,
+        ends: NEVER,
+        next_tick: NEVER,
+        value: *bonus.of(links.min(MOST_LINKS) as i32),
+        recorded: 0.0,
+        atk_of_last_tick: 0.0,
+        kept_by: Some(cast),
+        ends_with: None,
+    };
+    fight.buffs.add(model, carried);
+}
+
+/// The operator's cast is over: what hasn't left it goes, and the buffs that last as long as it.
+fn end_running(model: &Model, fight: &mut Fight, operator: OperatorId) {
+    let Some(cast) = fight.acts.last_cast(operator) else { return };
+    let now = fight.now;
+    fight.buffs.end(model, &mut fight.events, false, |x| x.ends_with == Some(cast) && x.ends > now);
+    fight.schedule.cancel(cast, now);
+    fight.acts.end(operator);
+}
+
+/// The skill comes to its end, unless another has replaced it.
+pub fn end_cast(model: &Model, fight: &mut Fight, operator: OperatorId, cast: CastId) {
+    if fight.acts.running(operator).is_some_and(|acting| acting.cast == cast) {
+        let start = fight.events.end();
+        end_running(model, fight, operator);
+        hear_new(model, fight, start, None);
+    }
+}
+
+/// The skill goes on at another of its frames, unless another has replaced it.
+pub fn jump(model: &Model, fight: &mut Fight, operator: OperatorId, cast: CastId, skipped: Skip) {
+    let Some(&acting) = fight.acts.running(operator).filter(|acting| acting.cast == cast) else { return };
+    let now = fight.now;
+    let start = fight.events.end();
+    // Held on the jump's own frame, the skill hasn't come to it: what comes later has moved by as much.
+    let still_held = (skipped.from - acting.skill_frame(now)).max(0);
+    let until = now + skipped.length() + still_held;
+    let ends_among_them = |x: &ActiveBuff| x.ends_with == Some(cast) && x.ends > now && x.ends < until;
+    fight.buffs.end(model, &mut fight.events, false, ends_among_them);
+    fight.buffs.skip(cast, until, skipped.length());
+    fight.schedule.skip(cast, now, until, skipped.length());
+    fight.acts.jump(operator, now, skipped);
+    hear_new(model, fight, start, None);
+}

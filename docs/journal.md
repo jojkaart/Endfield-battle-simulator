@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 422 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 423 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -62,6 +62,93 @@ background task's 2 h limit counts the queue, which ended two chains. `efsim
 rules`' "Robustness" line plays one seed without rolled crits, so on a
 team with crit triggers its 0 s and 0.6 s figures sit 30% below the 0.3 s
 one beside them.
+
+## 2026-12-22: Round 90: the lean core's foundation
+
+Goal: stage 1 of [the lean core's migration](design/lean-core.md#the-migration): the round-87 prototype becomes the
+package `packages/lean`, its kit compiler in TypeScript and its core in Rust (the owner, this round), written so a person
+who knows the game can check it, with tests that hold the principles. The engine keeps playing everything.
+
+### The plan
+
+**For whom.** Stage 2's three agents, who add kit features side by side, and whoever checks a rule by reading it. The
+prototype is the specification and the test oracle, not the text.
+
+**Written afresh, not ported file by file.** Carving up the working port needs both hand-overs at once for as long as it
+lasts, everything numbered twice. The engine and the TypeScript prototype judge every step instead.
+
+**The border is one text each way.** The compiler returns a plain nested object (`skills`, `hits`, `buffs`, conditions as
+`{ all: [{ buff: 3 }, …] }`), which crosses as JSON; `model.rs` and `listeners.rs` are its one description, and what they
+don't know, or miss, is refused at load by its path. `core.ts` refuses `undefined` and numbers that aren't finite, which
+JSON would turn into "none". One call plays a list of fights and answers with their statistics; every landing and the last
+state only on request. A panic's text reaches Node, and the instance goes.
+
+**The core** (`packages/lean/core/src/`): `Model` is read-only; `Fight` is the state, a struct of each subsystem's struct
+with private fields. A rule is a function of `(&Model, &mut Fight, …)`. Each file uses only those above it, but for
+triggers and landings, which set each other off.
+
+| files | what they hold |
+|---|---|
+| `ids`, `time`, `listeners`, `model` | numbers of things; frames and clocks that stand still; the compiled fight |
+| `events` | what happened, one queue; whoever adds events has them heard |
+| `acting`, `buffs`, `resources`, `schedule`, `stagger`, `statuses`, `stops`, `windows`, `random` | the state, a subsystem each: its timers and what holds them |
+| `statistics` | what the rules tell and no rule reads |
+| `fight` | the state together |
+| `conditions`, `damage`, `holds` | what the rules read; a hit's number; whose timers a stop holds |
+| `afflict`, `giving`, `landing`, `triggers` | statuses, buffs, a landing's phases, what a trigger does |
+| `casts`, `teammates`, `play`, `border` | a press and its path; a teammate's own attacks; the loop; what Node calls |
+
+**Folded by the compiler**: a zone's start (the whole ATK behind the enemy's defence, resistance, Arts Intensity), each
+modifier's worth in its class, a status's strength by level, Stagger with the operator's strength and what the enemy takes,
+energy's efficiency, who hears each event. What a class's and a hit's numbers were made of stays in Node beside the names
+(`folded.ts`: the number is always worked out from its recorded parts, so they can't differ), for a report.
+
+**Libraries**: `serde` and `serde_json` read and write the text, `serde_path_to_error` says where a mismatch sits.
+
+### The plan review's points
+
+First set: (1) proof from the first step: see "Written afresh"; the files were ordered so that a fight's border, state and
+hits stood before the rest. (2) Files split by what they know: stops and the event queue low, holding and hearing high; the
+one circle is triggers ↔ landing. (3) No clock table: each owner holds its own timers (`hold` beside them), `holds.rs` calls
+them. (4) The player without `nextChange` first, measured. (5) `features.ts` goes: each part takes a kit's object apart and
+refuses the rest; one list of describing fields. (6) Listeners come compiled; one enumerator in TypeScript, one match in
+Rust. (7) The comparison reports named end-state numbers per owner. (8) One condition language for kits and cues. (9) An ATK
+buff's effect is its share times its value, folded per class. (10) Combo windows in a file of their own; no sums kept so far.
+
+Second set: serde, not a reader of our own; statistics come back, landings on request, a list of seeds a call; a rule's
+test is a synthetic kit through the compiler, played on both sides; listeners are nested lists; port or afresh: above.
+
+### What came of it
+
+- **The package**: [lean-core.md "What there is"](design/lean-core.md#what-there-is). 3361 lines of Rust in files of at
+  most 213, about 2000 of TypeScript. 64 of 145 kits play, 121 features are missing and refused by name.
+- **Equal to the engine**: the example team from both starts, by presses and by its rule list, and all its builds the
+  compiler takes (another weapon, gear set or controlled operator, about 100 of 175), in every landing's frame, hit, cast
+  and crit, damage within 7e-16, and the state in between and at the end.
+- **Speed**: a rule run 19.4 ms against the prototype's 20.2 with one team, 18.4 against 24.0 with four in turn (one
+  process, taking turns, a loaded machine). Statistics cost less than the measurement can tell.
+- **No kept sums.** The prototype's largest gain; here under a tenth of a rule run, so not worth a table of what makes
+  them stale and a mode to check them.
+- **Found on the way**: a fight shorter than a minute reported no damage for its first minute (a rule's own small test
+  showed it, no whole fight did).
+- **The tests** hold the principles, 36 rules one by one, the refusals, the whole fights, and that every kind of entry of
+  the compiled fight matters or is on a list with why not.
+- **A changed .rs file** re-runs the tests that build the core and no other: before, scripts/test-inputs.ts had it among
+  the inputs of every test.
+
+**Decided on the way.** The core in Rust from the start, one WebAssembly build, serde at the border (the owner). Statistics
+in the core, contribution's data on request (the owner). Not equal to the old engine where it is wrong (the owner): nothing
+of that kind met a rule this stage has. A settled rule with no reason found is listed, with whether to remove it from the
+engine first ([lean-core.md "Settled rules"](design/lean-core.md#settled-rules)); none was removed.
+
+**The code reviews.** The first, of the rules: buffs whose giver was missed, words the core lacked, events by name rather
+than by number, statuses no longer welded to a hit, tuples and bare numbers named, comments with the game's reason. All
+answered in commit aac5f8d2 but two: `met` stays a plain element until a forced reaction needs none (principle 2), and the
+statistics stay inside `Fight`, since taking them out adds a parameter to some 25 functions. The final one, of the player,
+the gates and those answers: 900 random rule lists on both engines without a real difference. Fixed: a list's `filler`
+was never read and four mistakes in a list went unsaid (now refused by name), the comparison called an infliction that
+had run out a difference, presses out of order turned the clock back (now refused), and a file saved while cargo ran
+could keep a wrong core. The rest is the [preparation of stage 2](design/lean-core.md#stage-2s-map).
 
 ## 2026-12-22: Round 89: Rossi's ring and hit-stops, jumps under a hold, the icon behind a buff's window
 
@@ -464,49 +551,3 @@ script; nine points from the reports of rounds 74 and 78–81.
 
 **Problems.** None left open. The docs/design/rules.md half of the
 round-79-state-sharing report (its points 1 and 4) is not in this list.
-
-## 2026-12-21: Round 84 A: test run records, lint's callers, scan tests' code, the guard, small tools
-
-Goal: friction round 84's agent A, eleven weighted points of the round-73, 74, 75 and 81 reports (branch
-worktree-agent-ade29cf05fdcdf8fa, base bc557a4d). Tooling only: nothing under packages/ or docs/design changed. All
-points still held at the base and all are done.
-
-- **The suites' run records** (round-73-b-runs-records 1): runstate.ts `RUNS_DIR` is a folder in the temporary
-  directory under vitest, so a premerge no longer leaves `done-line-test.json` or `bench.json` in the checkout's
-  scratch/runs/, nor writes over a real job's record. The report suggested vitest.shared.ts; that file is an input of
-  every test file and of the pending logs' check, so changing it would have run both suites and snapshots' pending step
-  again on every branch. runstate.ts reads the `VITEST` variable instead, which vitest sets in its workers and a job a
-  test spawns inherits.
-- **lint:changed's named tests** (round-73-a-lint-guard 1, round-73-c-records-docs-checks 1): test-inputs.ts
-  `callersOf` adds the test files naming an exported caller of a changed function, one hop. On the report's own commit
-  (1b9cc64a, `latestTimes`) it names tests/premerge.test.ts. Two limits came from running it over the last 40 code
-  commits: a function with more than 8 callers is a hub, and a caller more than 8 test files name is left out (without
-  the second, a change to `runActions` named 74 files through `advance`). `--related` prints them as "by callers". The
-  line says what becomes of each file: "running 2 as the changed sources' own tests (…), 1 more within the 30 s
-  budget", in place of "running 0".
-- **A new `// scans:` header** (round-73-a-lint-guard 2) runs the registry's own tests, as an edit of
-  registry-checks.ts does.
-- **Scratch citations** (round-73-c-records-docs-checks 2): the words "scratch script" in a table row's first cell, a
-  question, are no citation; docs/design/data.md's two rows were the only false notes. Every other prose form counts as
-  before.
-- **Code without comments** (round-73-b-runs-records 3): tests/helpers/code-text.ts `codeText` / `codeLines`, by the
-  parser's tokens; the seven scan tests with a comment regex of their own use it. A helper of tests/ rather than of
-  test-inputs.ts, which would have joined those tests' input keys with all it imports.
-- **The guard** (round-74-a-teammates 3) leaves redirections out of a zmdlogs view's arguments wherever they stand:
-  `2>/dev/null` had left a `2`, read as a fixture's name.
-- **The --help test** (round-74-d-si-rossi 4, round-81-b-compiled-kits 2) takes any line comparing `process.argv[1]`
-  with `import.meta.url` as an entry guard, and its message quotes scratch-template.ts's.
-- **smoke --examples** (round-75-contribution 2) ends with `EFSIM-DONE smoke pass|fail`. The line alone, no run
-  record: lint:changed and measure play the examples while a queued smoke waits, and doneJob would have written over
-  its record.
-- **The next round's number** (round-75-contribution 1): `node scripts/journal.ts round`, over every branch's and
-  worktree's entries and the branches' recent commit subjects, so a round still running counts; `new` prints it too.
-  The report's optional clash check isn't built: agents of one round share its number, so a check couldn't tell them
-  from a clash.
-- **"Closed by"** (round-73-b-runs-records 2): docs/friction/README.md step 4 leaves the line to the paperwork in an
-  improvement round.
-
-Seen and left: `test-inputs.ts --related` takes about 47 s of CPU for two scripts' files at the base too (its header
-says about 15 s for the related set).
-
-CLAUDE.md lines: applied by the lead at the merge.

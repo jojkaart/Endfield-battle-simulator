@@ -5,7 +5,7 @@
 // round-36-refresh report point 5: twice a sub-agent's worktree came up at an older main than its brief's base, and
 // the refresh's fixtures weren't there until a `git merge --ff-only <base>`). Round 71 (the round-70-guard-registries
 // report point 1: a clone made shallow failed a test reading an older commit, 15 minutes to find): a line when the
-// repository is shallow, with the fetch that fixes it (shallowNote).
+// repository is shallow, with the fetch that fixes it (shallowNote). Another where Rust is missing (rustNote).
 //
 // Usage, from anywhere in the checkout:  node scripts/setup-worktree.ts   (or npm run setup-worktree)
 // The vitest configs run its linking too (vitest.shared.ts imports worktree-links.ts, not this script: no test
@@ -59,6 +59,12 @@ function worktreeBase(root: string): string | null {
   return baseNote(head.length > 70 ? `${head.slice(0, 70)}…` : head, main, behind ?? 0, ahead ?? 0);
 }
 
+/** The line for a machine without Rust, which the lean core (packages/lean/core) is written in, or null. */
+export function rustNote(hasCargo: boolean): string | null {
+  if (hasCargo) return null;
+  return "setup-worktree: no cargo here: the tests of packages/lean and `npm run lint` need Rust; install rustup (https://rustup.rs), the rest comes by itself (packages/lean/core/rust-toolchain.toml)";
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -67,4 +73,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (note) process.stderr.write(`${note}\n`);
   const shallow = shallowAt(root);
   if (shallow) process.stderr.write(`${shallow}\n`);
+  const rust = rustNote(!spawnSync("cargo", ["--version"], { cwd: root }).error);
+  if (rust) process.stderr.write(`${rust}\n`);
 }
