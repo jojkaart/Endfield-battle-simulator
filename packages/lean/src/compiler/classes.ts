@@ -71,6 +71,7 @@ export const ALL_HITS = { elements: undefined, skillType: undefined, kinds: unde
 /** The core's zones (zones.rs), by the engine's names. */
 const ZONES: readonly (readonly [Zone, string])[] = [
   ["atk", "atk"],
+  ["attribute", "attributeBonus"],
   ["damageBonus", "damageBonus"],
   ["amp", "amp"],
   ["susceptibility", "susceptibility"],
@@ -82,8 +83,9 @@ const ZONES: readonly (readonly [Zone, string])[] = [
   ["multiplicative", "multiplicative"],
 ];
 
+/** Whether a kit's modifier may count in the zone; the attributes' is the compiler's (attributes.ts). */
 export function isZone(zone: Zone): boolean {
-  return ZONES.some(([name]) => name === zone);
+  return zone !== "attribute" && ZONES.some(([name]) => name === zone);
 }
 
 /** The zone a buff's modifier counts in, named or its attribute's (undefined: none), and the elements it is for. */
@@ -146,6 +148,9 @@ export class Classes {
     const inPanel = [...this.inPanel(of, zone), ...ofItsOwn];
     const one = part("without any", 1);
     if (zone === "atk") return this.atk(of, inPanel);
+    if (zone === "attribute") {
+      return of.own.base === null ? { start: part("the attributes' bonus", this.team.panel(of.operator).atk.attributeBonus), per: 1 } : { start: one, per: 0 };
+    }
     if (zone === "susceptibility") {
       const per = of.own.susceptibility;
       return { start: { sum: [one, { product: [{ sum: inPanel }, part("the hit's own", per)] }] }, per };
@@ -162,14 +167,14 @@ export class Classes {
     return { start: { sum: [one, ...inPanel] }, per: 1 };
   }
 
-  /** The whole ATK behind the enemy's defence. A buff's share is of the operator's and the weapon's base ATK. */
+  /** ATK behind the enemy's defence, but for the attributes' bonus. A buff's share is of the operator's and the weapon's base ATK. */
   private atk(of: DamageClass, inPanel: readonly Part[]): Start {
     if (of.own.base !== null) return { start: { product: [part("the hit's own base", of.own.base), part("the enemy's defence", this.defence())] }, per: 0 };
-    const { operatorBase, weaponBase, percent, flat, attributeBonus } = this.team.panel(of.operator).atk;
+    const { operatorBase, weaponBase, percent, flat } = this.team.panel(of.operator).atk;
     const base = { sum: [part("the operator's base ATK", operatorBase), part("the weapon's base ATK", weaponBase)] };
     const raised = { product: [base, { sum: [part("without any", 1), part("ATK %", percent), ...inPanel] }] };
-    const always = [part("the attributes' bonus", attributeBonus), part("the enemy's defence", this.defence())];
-    return { start: { product: [{ sum: [raised, part("flat ATK", flat)] }, ...always] }, per: amountOf({ product: [base, ...always] }) };
+    const always = part("the enemy's defence", this.defence());
+    return { start: { product: [{ sum: [raised, part("flat ATK", flat)] }, always] }, per: amountOf({ product: [base, always] }) };
   }
 
   /** What the enemy's defence leaves of a hit. */
@@ -194,7 +199,7 @@ export class Classes {
   }
 }
 
-function concerns({ elements, skillType, kinds, decorations }: Modifier, of: DamageClass): boolean {
+export function concerns({ elements, skillType, kinds, decorations }: Omit<Modifier, "zone" | "amount" | "conditions">, of: DamageClass): boolean {
   if (elements && !elements.includes(of.element)) return false;
   if (skillType !== undefined && skillType !== of.skillType) return false;
   if (kinds && !kinds.includes(of.kind)) return false;

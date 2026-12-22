@@ -2,7 +2,7 @@
 
 use crate::acting::{Acting, Skip};
 use crate::buffs::ActiveBuff;
-use crate::conditions::{Moment, met};
+use crate::conditions::{Moment, amount, met};
 use crate::events::Happened;
 use crate::fight::Fight;
 use crate::giving::gain_energy;
@@ -78,7 +78,7 @@ fn pay(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
     let skill = &model.skills[id.0];
     let natural = fight.sp.spend(&model.sp, fight.now, skill.sp_cost);
     for operator in (0..model.operators.len()).map(OperatorId).filter(|_| natural > 0.0) {
-        let gain = natural * model.operators[operator.0].energy_per_sp;
+        let gain = natural * amount(fight, &model.operators[operator.0].energy_per_sp, Moment::with_count(1));
         if skill.energy_comes.is_empty() {
             gain_energy(model, fight, operator, gain, EnergyFrom::SpentSp);
         }

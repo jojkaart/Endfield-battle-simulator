@@ -5,8 +5,9 @@ use serde::Deserialize;
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Zone {
-    /// The whole ATK behind the enemy's defence.
+    /// ATK behind the enemy's defence, but for what the attributes multiply it by.
     Atk,
+    AttributeBonus,
     DamageBonus,
     Amp,
     Susceptibility,
@@ -19,11 +20,18 @@ pub enum Zone {
     Multiplicative,
 }
 
-const ZONES: usize = 10;
+const ZONES: usize = 11;
 
 /// The zones the attacker's side makes; the others are the enemy's.
-pub const ATTACKERS_OWN: [Zone; 6] =
-    [Zone::Atk, Zone::DamageBonus, Zone::Amp, Zone::CritRate, Zone::CritDamage, Zone::ArtsIntensity];
+pub const ATTACKERS_OWN: [Zone; 7] = [
+    Zone::Atk,
+    Zone::AttributeBonus,
+    Zone::DamageBonus,
+    Zone::Amp,
+    Zone::CritRate,
+    Zone::CritDamage,
+    Zone::ArtsIntensity,
+];
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(from = "Named")]
@@ -34,6 +42,7 @@ pub struct Zones([f64; ZONES]);
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Named {
     atk: f64,
+    attribute_bonus: f64,
     damage_bonus: f64,
     amp: f64,
     susceptibility: f64,
@@ -49,6 +58,7 @@ impl From<Named> for Zones {
     fn from(named: Named) -> Zones {
         let mut zones = Zones([0.0; ZONES]);
         zones.set(Zone::Atk, named.atk);
+        zones.set(Zone::AttributeBonus, named.attribute_bonus);
         zones.set(Zone::DamageBonus, named.damage_bonus);
         zones.set(Zone::Amp, named.amp);
         zones.set(Zone::Susceptibility, named.susceptibility);
@@ -75,6 +85,15 @@ impl Zones {
         self.0[zone as usize] += amount;
     }
 
+    pub fn whole_atk(&self) -> f64 {
+        self.of(Zone::Atk) * self.of(Zone::AttributeBonus)
+    }
+
+    pub fn set_whole_atk(&mut self, atk: f64) {
+        self.set(Zone::Atk, atk);
+        self.set(Zone::AttributeBonus, 1.0);
+    }
+
     /// Takes some of the zones as they were at an earlier moment.
     pub fn take_from(&mut self, earlier: &Zones, zones: &[Zone]) {
         zones.iter().for_each(|&zone| self.set(zone, earlier.of(zone)));
@@ -82,9 +101,9 @@ impl Zones {
 
     /// What a hit's strength is multiplied by, its crit and Arts Intensity aside.
     pub fn factor(&self) -> f64 {
-        let factors = [Zone::Atk, Zone::DamageBonus, Zone::Amp, Zone::Susceptibility, Zone::DamageTaken];
+        let factors = [Zone::DamageBonus, Zone::Amp, Zone::Susceptibility, Zone::DamageTaken];
         let raised = factors.iter().map(|&zone| self.of(zone)).product::<f64>();
-        raised * self.of(Zone::Resistance) * self.of(Zone::Multiplicative)
+        self.whole_atk() * raised * self.of(Zone::Resistance) * self.of(Zone::Multiplicative)
     }
 
     pub fn add(&mut self, zone: Zone, amount: f64) {

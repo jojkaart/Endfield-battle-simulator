@@ -49,7 +49,7 @@ pub struct Operator {
     pub energy_at_start: f64,
     pub energy_max: f64,
     /// Ultimate energy for each natural SP the team spends.
-    pub energy_per_sp: f64,
+    pub energy_per_sp: Value,
     /// Whose hits land first on one frame.
     pub order_in_frame: usize,
     /// Frames before a teammate attacks by itself: at the fight's start, and after a skill of its own.

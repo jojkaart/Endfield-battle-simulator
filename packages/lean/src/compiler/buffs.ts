@@ -1,12 +1,11 @@
 // Buffs: how long, whom, how many, and what they add to each hit's zones.
-import { FPS, Attr, allActions, attrFeedsZone, attrModifier, triggerSkillId, type KitBuff, type KitHit, type SkillType, type ValueExpr } from "@efsim/engine";
-import { ALL_HITS, classOfHit, isZone, zoneOf, type Classes, type Modifier } from "./classes.ts";
-import { NUMBERS_OF_A_HIT, isFixed, numbersOf, type EventNumber, type Expressions, type Reader, type Value } from "./expressions.ts";
+import { FPS, allActions, attrModifier, attrTotal, clampAttr, triggerSkillId, type AttrType, type KitBuff, type KitHit, type SkillType, type ValueExpr } from "@efsim/engine";
+import { isKnown, raisingAttributes } from "./attributes.ts";
+import { ALL_HITS, classOfHit, concerns, isZone, zoneOf, type Classes, type DamageClass, type Modifier } from "./classes.ts";
+import { NUMBERS_OF_A_HIT, isFixed, numbersOf, sumOf, times, type EventNumber, type Expressions, type Reader, type Value } from "./expressions.ts";
 import type { Gaps } from "./gaps.ts";
 import { hitsOf, type Owned, type OwnedBuff, type Team } from "./team.ts";
 
-/** Attributes a buff may carry that no simulated number reads: Haste, and the wearer's own defence. */
-const INERT: ReadonlySet<number> = new Set([Attr.KeywordSpeedUpScalar, Attr.WeaknessDmgScalar, Attr.ShelterDmgScalar]);
 
 /** How a kit gives a buff, where it isn't as the buff itself says. */
 interface Given {
@@ -64,7 +63,6 @@ export class Buffs {
     return this.team.buffs.flatMap((buff, number) => (buff.part.link && this.expressions.reaches(buff, operator) ? [number] : []));
   }
 
-
   /**
    * Whatever gives it, wherever in the kit: a buff's own numbers are read with the levels of the skill behind them, and
    * with the numbers of the event it is given on.
@@ -89,7 +87,7 @@ export class Buffs {
     const where = `${this.team.id(operator)} buff ${part.id}`;
     const readers = this.givers(owned, where);
     const { id, target, duration: _duration, maxStacks, instances, sharedTimer, link, recipients: _recipients, consumedBy, consumedScope, every, tickOnApply, ...more } = part;
-    const { blocksEnergy, runsThroughFreeze, endsWithCast: _endsWithCast, records, stackGroup, priority, categories: _, modifiers, ...rest } = more;
+    const { blocksEnergy, runsThroughFreeze, endsWithCast: _endsWithCast, records, stackGroup, priority, categories: _, modifiers: _modifiers, ...rest } = more;
     this.gaps.rest(rest, "buff", where);
     this.gaps.lackIf(maxStacks !== undefined && instances !== undefined, where, "layers and instances");
     this.gaps.lackIf(stackGroup !== undefined && consumedBy, where, "a stack group a cast uses up");
@@ -102,7 +100,8 @@ export class Buffs {
     const { rate, ...ofRecording } = records ?? {};
     this.gaps.rest(ofRecording, "records", where);
     const reaches = this.team.builds.map((_, holder) => target === "enemy" || this.expressions.reaches(owned, holder));
-    const { value, read } = this.modifiers(modifiers, reaches, readers, where);
+    const { value, read } = this.modifiers(part, reaches, readers, where);
+    read.push(...raisingAttributes(this.team, owned, (x, of) => this.number(x, this.givers(of, where), where, "an attribute") ?? 0, where));
     const core = {
       owner: operator,
       reaches,
@@ -122,6 +121,29 @@ export class Buffs {
       value,
     };
     return { core, reaches, modifiers: read };
+  }
+
+  /** An operator's attribute with their buffs on it, for a hit of this class or where it is about none (null). */
+  attribute(operator: number, attribute: AttrType, of: DamageClass | null): Value {
+    const { ctx, data } = this.team;
+    const raised = this.team.buffs.flatMap((owned, buff) => {
+      const { part } = owned;
+      const changes = part.modifiers.filter((x) => x.zone === undefined && x.attr === attribute);
+      if (changes.length === 0 || !this.expressions.reaches(owned, operator)) return [];
+      const where = `${this.team.id(owned.operator)} buff ${part.id}`;
+      const readers = this.givers(owned, where);
+      this.gaps.lackIf(part.consumedBy ?? part.stackGroup, where, "an attribute for one cast, or in a stack group");
+      return changes.flatMap(({ value, elements, skillType, onlyKinds: kinds, decorations, if: when }) => {
+        if (of ? !concerns({ elements, skillType, kinds, decorations }, of) : (elements ?? skillType ?? kinds ?? decorations ?? when)) return [];
+        const condition = this.expressions.condition(when, { operator, skillId: "", where, readsFight: true, event: [] });
+        const amount = times({ layers: buff }, this.number(value, readers, where, "an attribute") ?? 0);
+        if (condition === "never") return [];
+        return [condition === null ? amount : { if: { condition, then: amount, otherwise: { fixed: 0 } } }];
+      });
+    });
+    const inPanel = attrTotal(ctx, this.team.panel(operator), attribute);
+    this.gaps.lackIf(raised.length > 0 && data.attributeLimits[attribute]?.max !== undefined, this.team.id(operator), "a buffed attribute with a limit");
+    return sumOf([{ fixed: clampAttr(data, attribute, inPanel) }, ...raised]);
   }
 
   /** A number of the buff the build fixes, the same whichever skill gives it; undefined: it has none. */
@@ -161,18 +183,19 @@ export class Buffs {
     return hit ? this.classes.number(classOfHit(operator, hit, false)) : null;
   }
 
-  private modifiers(modifiers: KitBuff["modifiers"], reaches: readonly boolean[], readers: readonly Reader[], where: string): { value: Value | null; read: Modifier[] } {
+  private modifiers(buff: KitBuff, reaches: readonly boolean[], readers: readonly Reader[], where: string): { value: Value | null; read: Modifier[] } {
     let value: Value | null = null;
     const read: Modifier[] = [];
-    for (const modifier of modifiers) {
-      const { zone: _zone, attr, value: worth, elements: _elements, skillType, onlyKinds, decorations, if: when, ...rest } = modifier;
+    for (const modifier of buff.modifiers) {
+      const { zone: _zone, attr, value: worth, elements: _elements, skillType, onlyKinds, decorations, if: when, percent, ...rest } = modifier;
       this.gaps.rest(rest, "modifier", where);
       const ofAttribute = modifier.zone === undefined && attr !== undefined ? attrModifier(attr, 0, "") : null;
       const { zone, elements } = zoneOf(modifier);
       if (zone === undefined || !isZone(zone)) {
-        this.gaps.lackIf(attr === undefined || (!attrFeedsZone(attr) && !INERT.has(attr)), where, `a modifier of ${zone ?? `attribute ${attr}`}`);
+        this.gaps.lackIf(!isKnown(buff, modifier), where, `a modifier of ${zone ?? `attribute ${attr}`}`);
         continue;
       }
+      this.gaps.lackIf(percent, where, "a share of a zone's attribute");
       this.gaps.lackIf(ofAttribute?.staggeredOnly, where, "a modifier against a Staggered enemy");
       const amount = this.worth(worth, readers, where);
       if (typeof amount !== "number") {

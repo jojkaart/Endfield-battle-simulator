@@ -1,8 +1,7 @@
 // The actions that give and take (packages/lean/core/src/giving.rs): buffs, stacks, SP, ultimate energy, cooldowns.
 import { FPS, maxEnergy, type HealTarget, type SkillType, type ValueExpr } from "@efsim/engine";
 import type { ActionOf, Compile, Parts, Without } from "./actions.ts";
-import { times, type Value } from "./expressions.ts";
-import { amountOf } from "./folded.ts";
+import { productOf, times, type Value } from "./expressions.ts";
 import type { Giver } from "./hits.ts";
 import type { Team } from "./team.ts";
 import { bySkillKind } from "./words.ts";
@@ -35,7 +34,8 @@ export const gainStacks: Compile<"gain"> = ({ team, hits }, { kind: _kind, gains
 export const giveEnergy: Compile<"energy"> = ({ team, expressions, hits }, { kind: _kind, value, percentOfMax, ignoreEfficiency, ignoreBlock, ...rest }, reader) => {
   team.gaps.rest(rest, "action energy", reader.where);
   const of = percentOfMax ? maxEnergy(team.ctx, team.id(reader.operator)) : 1;
-  const amount = times(expressions.value(value, reader), of * (ignoreEfficiency ? 1 : amountOf(hits.energyFactor(reader.operator))));
+  const efficiency = ignoreEfficiency ? { fixed: 1 } : hits.energyFactor(reader.operator);
+  const amount = productOf([expressions.value(value, reader), { fixed: of }, efficiency]);
   return { giveEnergy: { amount, unblocked: ignoreBlock === true } };
 };
 

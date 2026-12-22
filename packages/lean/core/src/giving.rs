@@ -10,7 +10,6 @@ use crate::ids::{BuffId, CastId, OperatorId};
 use crate::model::{CooldownChange, Giving, Heal, Healed, Model, SpGain, StackGain};
 use crate::statistics::EnergyFrom;
 use crate::time::{Frame, NEVER, rounded};
-use crate::zones::Zone;
 
 /// Gives a buff; `by` is who the event of it names.
 pub fn give_buff(model: &Model, fight: &mut Fight, giving: &Giving, by: OperatorId, moment: Moment) {
@@ -34,7 +33,7 @@ fn give_layer(model: &Model, fight: &mut Fight, id: BuffId, times: &Times, momen
         next_tick: times.next_tick,
         value: buff.value.as_ref().map_or(1.0, |value| amount(fight, value, moment)),
         recorded: 0.0,
-        atk_of_last_tick: last_tick_class.map_or(0.0, |class| zones(model, fight, class, NO_CAST).of(Zone::Atk)),
+        atk_of_last_tick: last_tick_class.map_or(0.0, |class| zones(model, fight, class, NO_CAST).whole_atk()),
         kept_by: None,
         ends_with: times.ends_with,
     };

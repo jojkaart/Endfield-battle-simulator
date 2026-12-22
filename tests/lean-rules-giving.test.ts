@@ -221,3 +221,52 @@ it("a kit asks for fewer layers of a buff than so many", () => {
   const kit = { skills: { strike }, buffs: [raises("up", 0.1, { duration: 9, maxStacks: 9 })], triggers: [when("up", onCast("battle"), gives("up"), { if: { buffLayers: "up", below: 2 } })] };
   expect(play({ a: kit }, [[0, "a.strike"], [30, "a.strike"], [60, "a.strike"]]).landed.map(([, , x]) => x)).toEqual([1.1, 1.2, 1.2]);
 });
+
+describe("a buff on an attribute", () => {
+  const agility = 40;
+  const attribute = (id: string, attr: number, value: number, more: Partial<KitBuffModifier> = {}, of: Partial<KitBuff> = {}) => raises(id, 0, { modifiers: [{ attr, value, ...more }], ...of });
+  const idle: Act = { kind: "battle", hits: [] };
+
+  it("of those behind ATK counts by whole points, with the other's beside it", () => {
+    const buffs = [attribute("some", agility, 1.4), attribute("more", agility, 1.4), attribute("share", agility, 0.1, { percent: true })];
+    const damage = (...given: string[]) => {
+      const triggers = given.map((id) => when(id, onCast("battle"), gives(id)));
+      return play({ a: { skills: { strike }, buffs: buffs.filter(({ id }) => given.includes(id)), triggers } }, [[0, "a.strike"]]).landed.map(([, , x]) => x)[0] as number;
+    };
+    expect([damage("some"), damage("more"), damage("some", "more"), damage("share")]).toEqual([1.0052, 1.0052, 1.0078, 1.0392]);
+  });
+
+  it("is in the ATK a Combustion's tick takes from the tick before", () => {
+    const burns: Act = { kind: "battle", hits: [{ applies: [inflict("cryst")] }, { at: 9, applies: [inflict("fire")] }] };
+    const ticks = (duration: number) => {
+      const a: Kit = { skills: { burns }, buffs: [attribute("up", agility, 1, { percent: true }, { duration })], triggers: [when("up", onCast("battle"), gives("up"))] };
+      return play({ a }, [[0, "a.burns"]], { durationFrames: 120 }).landed.filter(([, what]) => what.includes("combustionTick")).map(([, , x]) => x);
+    };
+    const [less, more] = [0.3405, 0.466];
+    expect([ticks(0.1), ticks(1), ticks(9)]).toEqual([[less, less, less], [more, less, less], [more, more, more]]);
+  });
+
+  it("raises the Stagger of the hits it is for, as long as it is on", () => {
+    const kit = (more: Partial<KitBuffModifier>) => ({ skills: { idle, strike: { kind: "battle" as const, hits: [{ poise: 10, finalStrike: true }] } }, buffs: [attribute("up", 26, 0.5, more)], triggers: [when("up", { event: "fightStart" }, gives("up"))] });
+    const bar = (more: Partial<KitBuffModifier>, frame: number) => play({ a: kit(more) }, [[frame, "a.strike"]], { durationFrames: frame + 10 }).state.stagger.bar;
+    const whole = play({ a: {} }, []).state.stagger.bar;
+    const taken = [bar({}, 0), bar({ decorations: ["finalStrike"], if: { controlled: true } }, 0), bar({ decorations: ["dive"] }, 0), bar({}, 60)].map((left) => whole - left);
+    expect(taken).toEqual([15, 15, 10, 10]);
+  });
+
+  it("raises the ultimate energy from SP and from a kit, by its layers", () => {
+    const parts: Act = { kind: "battle", hits: [{ energy: 10 }], sp: 100 };
+    const burst: Act = { kind: "ultimate", hits: [], energy: 300 };
+    const energy = (layers: number) => {
+      const up = attribute("up", 44, 0.5, {}, { target: "team", maxStacks: 3 });
+      const triggers = [when("up", { event: "fightStart" }, { ...gives("up"), layers })];
+      return play({ a: { skills: { burst }, buffs: [up], triggers }, b: { skills: { strike: parts, burst } } }, [[9, "b.strike"]]).state.energy.amounts;
+    };
+    // 6.5 for the SP, and for the one who hits 10 more.
+    expect([energy(1), energy(2)]).toEqual([[1.5 * 6.5, 1.5 * 16.5], [2 * 6.5, 2 * 16.5]]);
+  });
+
+  it("that nothing reads changes nothing", () => {
+    expect(play({ a: { skills: { strike }, buffs: [attribute("defence", 3, 100)], triggers: [when("defence", onCast("battle"), gives("defence"))] } }, [[0, "a.strike"]]).landed).toEqual([[5, "a.strike 1", 1]]);
+  });
+});
