@@ -17,6 +17,8 @@ research or the first fixtures. Game terms: [glossary.md](glossary.md).
 
 ## Architectural principles
 
+Which changes are reviewed against them, and how: [review.md](review.md).
+
 These hold for all code, in TypeScript now and in Rust later. A change that
 breaks one needs a recorded reason (in this document or the journal).
 
@@ -33,8 +35,11 @@ breaks one needs a recorded reason (in this document or the journal).
    energy, cooldowns), buffs, reactions and damage are each callable on
    their own with explicit inputs, so they can be tested without a whole
    timeline.
-4. **No dependencies in the engine.** It imports nothing outside its own
-   package, which keeps it small and easy to port.
+4. **A library earns its place.** Standard, widely used ones are fine (the
+   owner, 2026-12-22); bloat from one that is barely used isn't. It goes in
+   when it replaces code we would have to write and keep right, with only
+   the features we use, and comes out when little of it is used. The
+   TypeScript engine imports nothing outside its own package.
 
 **Correctness**
 5. **One place per rule.** Each formula zone, stacking rule or constant is
