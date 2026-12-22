@@ -144,6 +144,8 @@ export class Skills {
       return [{ at, to, condition: conditional ? this.expressions.condition(ofKit?.if, this.reader(owned)) : null }];
     });
     this.team.gaps.lackIf(jumps.length > MOST_JUMPS, this.reader(owned).where, `more than ${MOST_JUMPS} jumps`);
+    const always = jumps.filter(({ condition }) => condition === null).map(({ at }) => at);
+    this.team.gaps.lackIf(new Set(always).size < always.length, this.reader(owned).where, "two jumps on one frame without a condition");
     return jumps;
   }
 
