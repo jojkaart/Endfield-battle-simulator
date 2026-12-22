@@ -5,16 +5,13 @@
 // doesn't run is refused by name (features.ts), never left out.
 import {
   Attr, ENERGY, FPS, NeedsSituation, SP, attrModifier, causeMatches, clampAttr, createContext, enemyAttacksOf, eventMatches, evalContext, evaluate, finisherModifier, STATUS_FRAMES, ARTS_ELEMENTS, buffReach, levelCoefficientAttr, linkValue, maxEnergy, maxPoise, needsWindow, pathSlowdowns, priorityOf,
-  reactionBase, readingOf, skillCosts, skillSpGain, skillValue, staggerFrames, test, triggerSkillId, typicalActionsOf, typicalAttacks, typicalCharges,
+  attrTotal, enemyAttr, spGrantOf, teammatePauseFrames, teammateStartFrames, timingOf, reactionBase, readingOf, skillCosts, skillSpGain, skillValue, staggerFrames, test, triggerSkillId, typicalActionsOf, typicalAttacks, typicalCharges,
   type BattleEvent, type BuffCategory, type Build, type EvalContext, type GameData, type KitBuff, type KitHit, type KitTrigger, type OperatorKit, type Predicate, type SkillType, type StatPanel, type StatusEvent, type TimelineContext, type TimelineScenario, type TriggerAction, type TypicalAction, type ValueExpr, type Zone,
 } from "@efsim/engine";
-import { attrTotal, enemyAttr, timingOf } from "../../packages/engine/src/timeline/context.ts";
-import { spGrantOf } from "../../packages/engine/src/timeline/resources.ts";
-import { teammatePauseFrames, teammateStartFrames } from "../../packages/engine/src/timeline/teammates.ts";
 import { kitGaps, NEVER, timingGaps, type Gap } from "./features.ts";
-import * as M from "./model.ts";
-import type { Attacks } from "./core.ts";
-import type { Model } from "./model.ts";
+import * as M from "./core/model.ts";
+import type { Attacks } from "./core/core.ts";
+import type { Model } from "./core/model.ts";
 
 /** The engine readings the core is written for: a scenario assuming another, or a default that moved, is refused. */
 const READINGS: Readonly<Record<string, string>> = {

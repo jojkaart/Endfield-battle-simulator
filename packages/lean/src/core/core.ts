@@ -142,20 +142,8 @@ export interface StateView {
   readonly rng: number;
 }
 
-/** What generated code (codegen.ts) reaches of a core: its state's arrays and the functions it calls. */
-export interface Internals {
-  readonly arrays: Readonly<Record<string, Int32Array | Float64Array>>;
-  readonly calls: Readonly<Record<string, (...args: never[]) => unknown>>;
-}
-/** A hit's triggers as functions of its listener list, and each condition as a function, in place of the tables' walk. */
-export interface GeneratedCode {
-  readonly hears: readonly (((e: number, filter: number, origin: number, originKind: number, frame: number) => void) | null)[];
-  readonly conds: readonly (((frame: number, consumed: number) => boolean) | null)[];
-}
-export type Generate = (model: Model, inside: Internals) => GeneratedCode;
-
 /** One core over one compiled fight; `reset` starts it again on a seed, so a warm core plays any number of fights. */
-export function createCore(model: Model, generate?: Generate): Core {
+export function createCore(model: Model): Core {
   const I = (k: string): Int32Array => model.i[k] ?? fail(k);
   const F = (k: string): Float64Array => model.f[k] ?? fail(k);
   const one = (k: string): number => I(k)[0] as number;
@@ -263,9 +251,6 @@ export function createCore(model: Model, generate?: Generate): Core {
   let rRecorded = 0;
   let rRemaining = 0;
 
-  let hears: GeneratedCode["hears"] | null = null;
-  let conds: GeneratedCode["conds"] | null = null;
-
   // ------------------------------------------------------------------ conditions and values
 
   function buffLive(def: number, frame: number): boolean {
@@ -286,7 +271,6 @@ export function createCore(model: Model, generate?: Generate): Core {
     return n;
   }
   function cond(c: number): boolean {
-    if (conds !== null) return conds[c]!(rFrame, rConsumed);
     switch (code[c]!) {
       case M.C_TRUE:
         return true;
@@ -1161,10 +1145,6 @@ export function createCore(model: Model, generate?: Generate): Core {
       else if (eType[e] === M.E_BUFF_ENDED && bfWindows[eA[e]!] !== 0) for (let k = 0; k < nWindows; k++) if (wUntil[k] !== -1 && wBuff[k] === eA[e]) wUntil[k] = -1;
     }
     const list = eList[e]!;
-    if (hears !== null) {
-      const own = hears[list];
-      if (own) return own(e, filter, origin, originKind, frame);
-    }
     const from = list0[list]!;
     const to = list0[list + 1]!;
     if (from === to || (filter === F_AFTER ? (listFlags[list]! & 2) === 0 : filter !== F_ALL && (listFlags[list]! & 1) === 0)) return;
@@ -2171,12 +2151,6 @@ export function createCore(model: Model, generate?: Generate): Core {
       rng: N[RNG]! >>> 0,
     };
   }
-  // Last, when all it reaches exists.
-  const made: GeneratedCode | null = generate
-    ? generate(model, { arrays: { N, dfCount, rsLevel, rsEnd, phEnd, bo, bDef, bCast, bEnd }, calls: { buffLive, buffLayers, addBuff, tell, landHit, act, regs } })
-    : null;
-  hears = made?.hears ?? null;
-  conds = made?.conds ?? null;
   return {
     model, bytes, reset, advance, cast, startsNow, buttonSkill, pressRing, comboIcon, ultimateReady, nextChange, view, log, castLog,
     snapshot: (into) => into.set(block),

@@ -1,10 +1,9 @@
 // The proof: the engine's run of a press schedule beside the lean core's, landing by landing (operator, hit, frame, crit,
 // damage) and the end state (SP, energy, cooldowns, buffs and their layers, the enemy's statuses, Stagger, windows, the
 // crit stream). Both land what falls on one frame in the same order, so the lists are compared index by index.
-import { advance, hitAt, hitCount, init, type RotationAction, type TimelineContext, type TimelineState } from "@efsim/engine";
-import { applyNow } from "../../packages/engine/src/timeline/drivers.ts";
-import type { Core } from "./core.ts";
-import { ELEMENTS, INF, PHYSICALS, STATUSES, type Model } from "./model.ts";
+import { advance, applyNow, hitAt, hitCount, init, type RotationAction, type TimelineContext, type TimelineState } from "@efsim/engine";
+import type { Core } from "./core/core.ts";
+import { ELEMENTS, INF, PHYSICALS, STATUSES, type Model } from "./core/model.ts";
 
 /** A press schedule as skill ids and frames: the lean core's input of stage 1. */
 export interface Presses {

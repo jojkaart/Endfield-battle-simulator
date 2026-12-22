@@ -1,8 +1,8 @@
 // What the kit compiler supports. One walk over a compiled kit (the engine's OperatorKit) names every feature the lean core
 // doesn't run, with the place that uses it; compile.ts refuses a team with one (loudly, never by leaving it out), and
 // run.ts's `census` counts them over every kit: the size of a migration.
+import { attrFeedsZone } from "@efsim/engine";
 import type { EquipmentKit, KitHit, KitTrigger, OperatorKit, Predicate, SkillTiming, TriggerAction, ValueExpr } from "@efsim/engine";
-import { attrFeedsZone } from "../../packages/engine/src/effects.ts";
 
 /** A kit feature the lean core lacks: which, and where the kit uses it. */
 export interface Gap {

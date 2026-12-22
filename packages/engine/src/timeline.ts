@@ -53,3 +53,9 @@ export { attrTotal } from "./timeline/context.ts";
 export { addBuff } from "./timeline/actions.ts";
 export { damageOptions, failedPart, predicateWords, scenarioFactorModifiers, situationAt } from "./timeline/situation.ts";
 export { stateKeyText, windowKeyPart, WINDOW_RECORD_FIELDS, type ScenarioKeyFacts } from "./timeline/statekey.ts";
+
+// What a build decides before its fight, for the lean core's kit compiler (@efsim/lean, docs/design/lean-core.md), which
+// reads the engine only through this façade (lint).
+export { enemyAttr, timingOf } from "./timeline/context.ts";
+export { spGrantOf } from "./timeline/resources.ts";
+export { teammatePauseFrames, teammateStartFrames } from "./timeline/teammates.ts";

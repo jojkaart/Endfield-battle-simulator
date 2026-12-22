@@ -45,6 +45,7 @@
     "@efsim/data": "*",
     "@efsim/engine": "*",
     "@efsim/cli": "*",
+    "@efsim/lean": "*",
     "@efsim/logs": "*"
   }
 }

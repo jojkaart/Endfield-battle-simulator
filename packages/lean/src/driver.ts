@@ -1,8 +1,8 @@
 // The rule driver on the lean core: planning/policy.ts playRules under its default player (0.3 s ± 50%), the same delays
 // from the same keys. A list is compiled once for a team: a cue is a closure over the core's gates, a press a skill id.
 import { effectiveRules, policyDelay, ruleDelayKeys, stepsOf, POLICY_JITTER, POLICY_REACTION_SECONDS, POLICY_WAIT_SECONDS, type PolicyCue, type PolicyStep, type RuleList } from "@efsim/engine";
-import type { Attacks, Core } from "./core.ts";
-import { K_BATTLE, K_COMBO, K_ULTIMATE, type Model } from "./model.ts";
+import type { Attacks, Core } from "./core/core.ts";
+import { K_BATTLE, K_COMBO, K_ULTIMATE, type Model } from "./core/model.ts";
 
 const FPS = 30;
 

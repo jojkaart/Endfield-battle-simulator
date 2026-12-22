@@ -1,4 +1,4 @@
-// The compiled fight: what compile.ts emits and core.ts (and rust/) reads. Flat integer and float tables, every entity a
+// The compiled fight: what compile.ts emits and core.ts reads. Flat integer and float tables, every entity a
 // small integer; nothing here is a string but the names kept for reports.
 
 /** No end, no frame: an integer sentinel (the engine's Infinity), so every frame fits an Int32Array. */
@@ -140,12 +140,4 @@ export interface Model {
   readonly i: Readonly<Record<string, Int32Array>>;
   readonly f: Readonly<Record<string, Float64Array>>;
   readonly names: Names;
-}
-
-/** The model as text for the Rust port: a line per table, `i|f name n v v v…`. */
-export function modelText(m: Model): string {
-  const lines: string[] = [];
-  for (const [k, v] of Object.entries(m.i)) lines.push(`i ${k} ${v.length} ${v.join(" ")}`);
-  for (const [k, v] of Object.entries(m.f)) lines.push(`f ${k} ${v.length} ${v.join(" ")}`);
-  return lines.join("\n") + "\n";
 }
