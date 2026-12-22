@@ -43,13 +43,15 @@ describe("a press the game times with a ring (KitSkill.pressRing: Rossi's sequen
       { when: { not: { buff: { operator: SI, buff: "artful_intent" } } }, do: { operator: SI, cast: "battle" } },
     ],
   });
-  /** Sequence 2's first pairs: frames after sequence 1, under a player. */
+  /** Sequence 2's presses in two fights: frames after sequence 1, under a player (without the ring, her battle skill can cut in first, at 93). */
   const lags = (player?: PlayerProfile): number[] => {
     const out: number[] = [];
-    let first = NaN;
-    for (const a of playRules(data, scenario, list, { seed: 1001, ...(player ? { player } : {}) }).rotation) {
-      if (a.skill === SEQ1) first = a.at as number;
-      if (a.skill === SEQ2) out.push((a.at as number) - first);
+    for (const seed of [1001, 1002]) {
+      let first = NaN;
+      for (const a of playRules(data, scenario, list, { seed, ...(player ? { player } : {}) }).rotation) {
+        if (a.skill === SEQ1) first = a.at as number;
+        if (a.skill === SEQ2) out.push((a.at as number) - first);
+      }
     }
     return out;
   };
