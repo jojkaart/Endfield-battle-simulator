@@ -55,7 +55,10 @@ only where it hides such a mechanism.
   the later of two stops (a shorter one inside a longer one ends the gate early; the review of the lean
   core's port); and actions.ts "apply" lets the triggers that act before a status's damage run first for every
   status a trigger applies, not for a Combustion alone (a hit's own statuses do; Da Pan's forced Lift on the
-  logs decides). The Ink Melt and Estella lists round 91's search found
+  logs decides). And in the rule driver (policy.ts `basicAttack`): the attack button is whoever is controlled,
+  and the player swaps back once what a teammate's ultimate gave its caster's own attacks is over (Laevatain,
+  Yvonne; when, from the logs): today no basic attack is pressed for the rest of the fight, so Laevatain's rows
+  in the slot sweeps are artefacts. The Ink Melt and Estella lists round 91's search found
   (unconfirmed) are starts for it, beside the examples' own.
   Round 67: no kit trigger is missing behind the unaided simulation's shut combos (round 65's 193 a
   miscount); its pre-fight press, enemy-attack windows and queue order fixed (a fight −35.0 → −23.1%);
