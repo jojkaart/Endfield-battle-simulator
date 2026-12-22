@@ -16,9 +16,16 @@ use crate::time::Frame;
 use crate::triggers::{act, hear_new};
 use crate::zones::Zone;
 
+/// What comes before anything else of a fight.
+pub fn start(model: &Model, fight: &mut Fight) {
+    teammates::start(model, fight);
+    fight.events.add(model.controlled, 1, Happened::FightStart);
+    hear_new(model, fight, 0, None);
+}
+
 /// Plays a fight in which these skills are pressed, each at its frame, whatever the gates say.
 pub fn play_presses(model: &Model, fight: &mut Fight, presses: &[(Frame, SkillId)]) {
-    teammates::start(model, fight);
+    start(model, fight);
     for &(frame, skill) in presses {
         let in_order = (fight.now..=model.fight_frames).contains(&frame);
         assert!(in_order, "a press at frame {frame} comes after frame {} or the fight's end", fight.now);
@@ -41,7 +48,13 @@ pub fn advance(model: &Model, fight: &mut Fight, to: Frame) {
             Step::CombustionTick => land_combustion_tick(model, fight),
             Step::BuffEnd => end_buffs(model, fight),
             Step::BuffTick => tick_buff(model, fight),
-            Step::Burst | Step::Action | Step::Energy | Step::Hit | Step::SkillPath | Step::TeammateAttack => {
+            Step::Burst
+            | Step::Action
+            | Step::Energy
+            | Step::Hit
+            | Step::ActionAfterHits
+            | Step::SkillPath
+            | Step::TeammateAttack => {
                 let (index, ..) = first.expect("something is scheduled");
                 let due = fight.schedule.take(index);
                 happen(model, fight, due);

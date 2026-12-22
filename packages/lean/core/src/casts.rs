@@ -47,7 +47,7 @@ pub fn cast_skill(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool
         fight.cooldowns.start(id, fight.now, frames);
     }
     slow_down(model, fight, operator, skill.slows_as, &skill.slowdowns[path]);
-    hear_new(model, fight, start, Some(Origin { operator, kind: skill.kind }));
+    hear_new(model, fight, start, Some(Origin { operator, kind: skill.kind, cast: Some(cast) }));
     fight.let_go_of_buffs(model);
 }
 

@@ -29,16 +29,17 @@ export interface Kit {
   readonly triggers?: readonly KitTrigger[];
 }
 
-/** What a test's fight has of its own beside the example's enemy and options. */
-type More = Partial<Omit<TimelineScenario, "options">> & { readonly options?: Partial<TimelineScenario["options"]> };
-
-// What most made-up kits have: a battle skill of one hit, a buff of 2 s that raises damage, a trigger of its operator's.
 export const strike: Act = { kind: "battle" };
+/** An operator's own buff of 2 s that raises their damage. */
 export const raises = (id: string, value: number, more: Partial<KitBuff> = {}): KitBuff => ({ id, label: id, target: "self", duration: 2, modifiers: [{ zone: "damageBonus", value }], ...more });
+/** A trigger on what its operator does. */
 export const when = (id: string, on: KitTrigger["on"], action: KitTrigger["do"][number], more: Partial<KitTrigger> = {}): KitTrigger => ({ id, on, by: "self", do: [action], ...more });
 export const gives = (buff: string) => ({ kind: "buff", buff }) as const;
 export const inflict = (element: "fire" | "cryst", stacks = 1): KitApplication => ({ kind: "infliction", element, stacks });
 export const onCast = (kind: "battle" | "combo" | "ultimate"): KitTrigger["on"] => ({ event: "cast", kinds: [kind] });
+
+/** What a test's fight has of its own beside the example's enemy and options. */
+type More = Partial<Omit<TimelineScenario, "options">> & { readonly options?: Partial<TimelineScenario["options"]> };
 
 /** Its frame; the hit by its skill or trigger and its place ("a.strike 1"), or the status whose damage it is; what it does against a hit of 100% ATK without a modifier. */
 export type Landed = readonly [frame: number, what: string, damage: number];

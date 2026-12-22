@@ -7,10 +7,11 @@ use crate::events::{Event, Happened, Origin, listeners};
 use crate::fight::Fight;
 use crate::giving::{change_cooldowns, end_buff, extend_buff, gain_sp, give_buff};
 use crate::holds::hit_stop;
-use crate::ids::{CastId, SkillId, TriggerId};
+use crate::ids::{CastId, OperatorId, SkillId, TriggerId};
 use crate::kinds::SkillKind;
 use crate::landing::land_hit;
-use crate::model::{ComboOpening, Deed, Model, Phase, TriggeredHit};
+use crate::limits::Waiting;
+use crate::model::{ComboOpening, Deed, Model, Per, Phase, TriggeredHit};
 use crate::schedule::{Coming, ComingHit, Due, OfCast, Read};
 use crate::time::{Frame, NEVER};
 use crate::windows::OpenWindow;
@@ -48,14 +49,40 @@ fn hear_one(model: &Model, fight: &mut Fight, index: usize, phase: Option<Phase>
     let acts = |id: &TriggerId| {
         let trigger = &model.triggers[id.0];
         let hears = phase.is_none_or(|phase| phase == trigger.phase)
+            && (!trigger.by_controlled || event.operator == model.controlled)
             && trigger.only_from.as_ref().is_none_or(|kinds| kinds.contains(&from));
         hears && met(fight, trigger.condition.as_ref(), Moment::of(&event))
     };
     // All conditions are judged before any trigger acts.
     let acting: Vec<TriggerId> = listeners(model, &event).iter().copied().filter(acts).collect();
     for id in acting {
-        act_or_wait(model, fight, id, event, by);
+        if starts(model, fight, id, event.operator, by.and_then(|by| by.cast)) {
+            act_or_wait(model, fight, id, event, by);
+        }
     }
+}
+
+/// Whether a trigger acts now that its condition holds: its limits, which those that acted before it on the event may
+/// have started, then its chance. What it does starts its limits, whenever it does it.
+fn starts(model: &Model, fight: &mut Fight, id: TriggerId, by: OperatorId, cast: Option<CastId>) -> bool {
+    let trigger = &model.triggers[id.0];
+    let now = fight.now;
+    let allowed = trigger.limits.is_empty() || fight.limits.allow(id, by, cast, now);
+    if !allowed || trigger.chance.is_some_and(|chance| fight.chances.draw() >= chance) {
+        return false;
+    }
+    for limit in &trigger.limits {
+        let held = if limit.on_world_clock { fight.stops.hold_on_new_timer(model, now, None) } else { 0 };
+        let until = limit.frames.map_or(NEVER, |frames| now + frames + held);
+        let operator = (limit.per == Per::Operator).then_some(by);
+        let cast = cast.filter(|_| limit.per == Per::Cast);
+        if limit.per != Per::Cast || cast.is_some() {
+            fight
+                .limits
+                .start(Waiting { trigger: id, until, on_world_clock: limit.on_world_clock, operator, cast }, now);
+        }
+    }
+    true
 }
 
 fn act_or_wait(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by: Option<Origin>) {
@@ -65,7 +92,7 @@ fn act_or_wait(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by
     let of_cast = |cast: CastId| OfCast { cast, leaves: Some(delay.leaves.map_or(frame, |leaves| fight.now + leaves)) };
     let cast = event.what.cast().filter(|_| delay.of_cast).map(of_cast);
     let clock = if cast.is_some() { event.operator } else { trigger.owner };
-    let what = Coming::Actions { trigger: id, event, by, awaited: delay.awaited };
+    let what = Coming::Actions { trigger: id, event, by, awaited: delay.awaited, after_hits: delay.after_hits };
     fight.schedule.add(model, Due { frame, clock, cast, what });
 }
 

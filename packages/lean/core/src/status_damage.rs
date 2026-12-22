@@ -114,7 +114,7 @@ pub fn freeze_enemy(model: &Model, fight: &mut Fight, afflicted: &Afflicted) {
 
 /// An Arts Burst, by its operator's own damage; `kind` is of the skill whose infliction made it.
 pub fn land_burst(model: &Model, fight: &mut Fight, operator: OperatorId, element: Element, kind: SkillKind) {
-    let by = Some(Origin { operator, kind });
+    let by = Some(Origin { operator, kind, cast: None });
     let start = fight.events.end();
     fight.events.add(operator, 1, Happened::Burst(element));
     let burst = fight.events.since(start);

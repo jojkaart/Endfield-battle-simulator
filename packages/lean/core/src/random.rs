@@ -1,5 +1,5 @@
-//! What is left to chance: the rolled crits and the player's delays, the same numbers as the old engine's, so both
-//! can be compared.
+//! What is left to chance: the rolled crits, the kits' chances and the player's delays, the same numbers as the old
+//! engine's, so both can be compared.
 
 use serde::Serialize;
 
@@ -8,12 +8,13 @@ pub struct Random {
     state: u32,
 }
 
-/// The FNV hash of "crit", the stream's name.
-const STREAM: u32 = 0x9654_058d;
+/// The streams: the FNV hashes of their names, "crit" and "chance".
+pub const CRITS: u32 = 0x9654_058d;
+pub const CHANCES: u32 = 0x9292_a6c1;
 
 impl Random {
-    pub fn new(seed: u32) -> Random {
-        Random { state: seed ^ STREAM }
+    pub fn new(seed: u32, stream: u32) -> Random {
+        Random { state: seed ^ stream }
     }
 
     /// A number from 0 up to 1.

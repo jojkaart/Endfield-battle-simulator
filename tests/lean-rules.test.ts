@@ -8,7 +8,6 @@ import { gives, hitOf, inflict, onCast, play, press, raises, strike, when, type 
 
 builtCore();
 
-
 describe("damage", () => {
   it("adds up what one zone gets and multiplies the zones", () => {
     const buffs = [raises("more", 0.2), raises("more-again", 0.3), raises("amp", 0.1, { modifiers: [{ zone: "amp", value: 0.1 }] })];

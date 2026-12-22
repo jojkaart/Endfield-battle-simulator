@@ -85,7 +85,7 @@ pub struct Strike {
 /// Deals it; whether it crit.
 pub fn land(model: &Model, fight: &mut Fight, strike: Strike) -> bool {
     let rate = strike.crit_rate.clamp(0.0, 1.0);
-    let crit = strike.rolls && fight.random.draw() < rate;
+    let crit = strike.rolls && fight.crits.draw() < rate;
     let share = if strike.rolls { f64::from(u8::from(crit)) } else { rate };
     let damage = strike.damage * (1.0 + share * strike.crit_damage);
     fight.buffs.record(model, damage, fight.now);

@@ -5,11 +5,13 @@ import { execFile } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { promisify } from "node:util";
 import { beforeAll, describe, expect, it } from "vitest";
+import { FPS } from "@efsim/engine";
 import { LeanCore, builtCore, compileFight, compileRules } from "@efsim/lean";
 import { readFight } from "../scripts/lean.ts";
 import { coreFiles, rustCode, supportedFights } from "./helpers/lean.ts";
 import { madeUpFights } from "./helpers/lean-rules.ts";
 import { testTimeout } from "./helpers/timeout.ts";
+import "./lean-acting.test.ts";
 import "./lean-player.test.ts";
 import "./lean-rules-giving.test.ts";
 import "./lean-rules.test.ts";
@@ -114,13 +116,18 @@ describe("playing", () => {
   const rules = compileRules(names, fight.list);
   const seeds = Array.from({ length: 8 }, (_, i) => 1001 + i);
 
-  it("takes no more memory for the second hundred fights than for the first", () => {
-    const core = new LeanCore(model);
-    const play = () => core.play(seeds, { rules });
-    play();
-    const before = core.memoryBytes();
-    for (let i = 0; i < 12; i++) play();
-    expect(core.memoryBytes()).toBe(before);
+  it("takes no more memory for the second thousand fights than for the first", () => {
+    const short = compileFight(fight.data, { ...fight.scenario, durationFrames: 10 * FPS });
+    const core = new LeanCore(short.model);
+    const played = compileRules(short.names, fight.list);
+    // Few at a time: the room a long report leaves free would hide what they keep.
+    const some = Array.from({ length: 50 }, (_, i) => i);
+    const memoryAfterThem = () => {
+      for (let i = 0; i < 20; i++) core.play(some, { rules: played });
+      return core.memoryBytes();
+    };
+    const before = memoryAfterThem();
+    expect(memoryAfterThem()).toBe(before);
   });
 
   it("plays the same fight whatever is counted of it", () => {
