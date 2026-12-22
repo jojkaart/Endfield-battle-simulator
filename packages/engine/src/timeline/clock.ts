@@ -248,7 +248,8 @@ export function comboOperatorCurveOf(r: string | undefined): ((t: number) => num
 }
 
 /**
- * A skill's slow-downs along a path (casting.ts plannedSlowdowns; the log check's stop lists, logcasts.ts skillStops):
+ * A skill's slow-downs along a path (the log check's stop lists, logcasts.ts skillStops, and the lean core's compiler;
+ * the timeline schedules those after the start with the cast's hits: state.ts PendingStop):
  * the jumps taken (`from` → `to`, skill frames) and the timing's own ends (InterruptCurSkillAction) and casts of the
  * operator's next skill (recasts: Purrchena's shielded combo casts its loop at 250, so its 210 path never reaches the
  * frame-270 slow-down). One in a skipped segment or after the first end the path reaches never starts, and one after a

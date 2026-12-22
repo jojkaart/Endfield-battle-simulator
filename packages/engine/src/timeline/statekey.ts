@@ -110,6 +110,7 @@ const SCHEDULED_KEY: { readonly [K in Scheduled["kind"]]: KeyRules<Extract<Sched
   action: { ...HEADER_KEY, owner: true, trigger: true, event: eventKey, origin: true, awaited: true, afterHits: true },
   energy: { ...HEADER_KEY, operator: true, amount: true, if: true },
   jump: { ...HEADER_KEY, operator: true, from: true, to: true, end: true, then: true, landing: true },
+  stop: { ...HEADER_KEY, operator: true, skill: true, slowdown: true },
   burst: { ...HEADER_KEY, event: true, fromKind: true, fromCast: (i, env) => env.rel(i), target: "a replayed fight's target (TimelineScenario.landingTargets), which no search sets" },
   enemyAction: { ...HEADER_KEY, act: true, target: true, element: true, poise: true, typical: true },
   auto: { ...HEADER_KEY, operator: true, step: true },

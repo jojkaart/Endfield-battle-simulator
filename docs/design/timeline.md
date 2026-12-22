@@ -926,6 +926,7 @@ ones, and what it does may add to any step still to come:
 
 | # | step | what |
 |---|---|---|
+| 0 | stop | casts' slow-downs that come later than their start (Camille's finisher at its frame 46); they hold what is due after this frame |
 | 1 | burst | Arts Bursts landing (`burstDelayFrames` after their infliction) |
 | 2 | statusTick | ticks of a status already on the enemy |
 | 3 | buffExpiry | buffs running out (every one ending at the frame at once) |

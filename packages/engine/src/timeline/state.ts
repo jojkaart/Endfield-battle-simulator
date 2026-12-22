@@ -4,7 +4,7 @@ import type { Element, SkillType } from "../attributes.ts";
 import type { Build } from "../build.ts";
 import type { CritMode, DamageOptions, DamageTarget, HitDamage, TargetSituation } from "../damage.ts";
 import type { Modifier } from "../effects.ts";
-import type { EnemyData, EventSource, GameData, KitHit, KitSkill, OperatorKit, SpKind, StageSp } from "../model.ts";
+import type { EnemyData, EventSource, GameData, KitHit, KitSkill, OperatorKit, SkillTiming, SpKind, StageSp } from "../model.ts";
 import type { BattleEvent, KitTrigger } from "../events.ts";
 import type { Predicate } from "../expr.ts";
 import type { ActiveBuff } from "../buffs.ts";
@@ -468,6 +468,18 @@ export interface PendingJump extends ScheduledHeader {
   readonly landing?: string;
 }
 
+/**
+ * A slow-down of a cast that comes later than its start (Camille's finisher at its frame 46): the cast's own, as its
+ * hits are, so a jump or the cast's end can take it and it holds what is there when it starts (clock.ts slowDown).
+ */
+export interface PendingStop extends ScheduledHeader {
+  readonly kind: "stop";
+  readonly cast: CastRef;
+  readonly operator: string;
+  readonly skill: string;
+  readonly slowdown: SkillTiming["slowdowns"][number];
+}
+
 /** An Arts Burst on its way (BattleConstants.burstDelayFrames after its infliction, on its operator's clock: clock.ts operatorClockDue): it lands, deals its damage and is a `burst` event at its frame. */
 export interface PendingBurst extends ScheduledHeader {
   readonly kind: "burst";
@@ -510,7 +522,7 @@ export interface PendingAuto extends ScheduledHeader {
 }
 
 /** Everything due at a later frame (TimelineState.scheduled); advance.ts runs them in the order of docs/design/timeline.md "Order within a frame". */
-export type Scheduled = PendingHit | PendingAction | PendingEnergy | PendingJump | PendingBurst | PendingEnemyAction | PendingAuto;
+export type Scheduled = PendingHit | PendingAction | PendingEnergy | PendingJump | PendingStop | PendingBurst | PendingEnemyAction | PendingAuto;
 
 export interface Cast {
   readonly frame: number;
