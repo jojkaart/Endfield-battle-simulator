@@ -5,10 +5,11 @@
 //   match    the engine's rule run against the core's, by its presses and by its rules: every landing, the state at the
 //            end and every 10 s, and the run's own numbers; for the first seed that differs, the frame from which the
 //            states do, what differs there and what was pressed and landed in the second before
-//   builds   match again in other builds: each operator with every weapon and gear set, or controlled; one seed each
+//   builds   match again in other builds: each operator with every weapon and gear set, the first with those nobody can
+//            wear too, or another one controlled; one seed each
 //   census   the kit features the compiler lacks, over every operator's, weapon's and gear set's kit
 //   --with <feature>,…   census: the kits that would play had it these too, and which feature would then free which
-//   --json   census: a line a kit, {kit, lacks}
+
 //   build    the core's WebAssembly; whatever loads the core builds it too when its files changed
 //   lint     rustfmt and clippy on the core (npm run lint runs it)
 //   speed    CPU of a rule run: ms a run and µs a landing for one team and for four builds of it in turn, and what a
@@ -67,14 +68,19 @@ export interface NamedBuild {
   readonly scenario: TimelineScenario;
 }
 
-/** A team in other builds: one operator with another weapon or gear set, or another one controlled. */
+/**
+ * A team in other builds: one operator with another weapon or gear set, or another one controlled. A weapon nobody in the
+ * team can wear is the first operator's.
+ */
 export function otherBuilds(data: GameData, scenario: TimelineScenario): NamedBuild[] {
+  const typeOf = (build: Build) => data.operators[build.operator]?.weaponType;
   return scenario.team.flatMap((build, i) => {
     const operator = data.operators[build.operator];
     const wearing = (change: Partial<Build>) => ({ ...scenario, team: scenario.team.map((x, j) => (j === i ? { ...x, ...change } : x)) });
     const controlled = { name: `${operator?.name} controlled`, scenario: { ...scenario, controlled: build.operator } };
     const isOther = (weapon: string) => weapon !== build.weapon?.id && data.kits.equipment[weapon] !== undefined;
-    const weapons = Object.values(data.weapons).filter((x) => x.weaponType === operator?.weaponType && isOther(x.id));
+    const isTheirs = (type: number) => type === typeOf(build) || (i === 0 && !scenario.team.some((x) => typeOf(x) === type));
+    const weapons = Object.values(data.weapons).filter((x) => isTheirs(x.weaponType) && isOther(x.id));
     const sets = Object.values(data.gearSets).filter((x) => data.kits.equipment[x.id]);
     return [
       ...(build.operator === scenario.controlled ? [] : [controlled]),
@@ -112,7 +118,7 @@ function builds({ data, scenario, list }: Fight): boolean {
   return counts.equal + counts.refused === all.length;
 }
 
-/** What the compiler lacks for a kit, worn by or as an operator alone in their team. */
+/** What the compiler lacks for a team. */
 function gapsOf(data: GameData, scenario: TimelineScenario): readonly Gap[] {
   try {
     compileFight(data, scenario);
@@ -127,16 +133,22 @@ export function supported(data: GameData, scenario: TimelineScenario): boolean {
   return gapsOf(data, scenario).length === 0;
 }
 
-/** Every kit in a fight of its own: an operator's alone, a weapon's and a set's worn by the team's first operator. */
+/**
+ * Every kit in the team, whose others all play: an operator in the first one's place, a weapon or a set worn by the first.
+ * Alone it would seem to play where its triggers wait for what only a teammate does, a heal say: the compiler leaves out
+ * what nobody can set off.
+ */
 export function everyKit({ data, scenario }: Fight): NamedBuild[] {
-  const [wearer] = scenario.team as readonly [Build, ...Build[]];
-  const { target, durationFrames, rotation, options } = scenario;
-  const plain = { ...wearer, potential: 5, gear: [] };
-  const alone = (name: string, change: Partial<Build>) => ({ name, scenario: { target, durationFrames, rotation, options, team: [{ ...plain, ...change }] } });
+  const [first, ...others] = scenario.team as readonly [Build, ...Build[]];
+  const plain = { ...first, potential: 5, gear: [] };
+  const among = (name: string, change: Partial<Build>) => {
+    const build = { ...plain, ...change };
+    return { name, scenario: { ...scenario, controlled: build.operator, team: [build, ...others.filter((x) => x.operator !== build.operator)] } };
+  };
   return [
-    ...Object.keys(data.kits.operators).map((id) => alone(data.operators[id]?.name ?? id, { operator: id })),
-    ...Object.values(data.weapons).filter((x) => data.kits.equipment[x.id]).map((x) => alone(x.name, { weapon: weaponOf(data, x.id, wearer) })),
-    ...Object.values(data.gearSets).filter((x) => data.kits.equipment[x.id]).map((x) => alone(x.name, { gear: inSet(data, x.id, wearer) })),
+    ...Object.keys(data.kits.operators).map((id) => among(data.operators[id]?.name ?? id, { operator: id })),
+    ...Object.values(data.weapons).filter((x) => data.kits.equipment[x.id]).map((x) => among(x.name, { weapon: weaponOf(data, x.id, first) })),
+    ...Object.values(data.gearSets).filter((x) => data.kits.equipment[x.id]).map((x) => among(x.name, { gear: inSet(data, x.id, first) })),
   ];
 }
 
@@ -145,13 +157,13 @@ export function census(fight: Fight): Map<string, ReadonlySet<string>> {
   return new Map(everyKit(fight).map(({ name, scenario }) => [name, new Set(gapsOf(fight.data, scenario).map((gap) => gap.feature))]));
 }
 
-function printCensus(fight: Fight, had: readonly string[], json: boolean): void {
+function printCensus(fight: Fight, had: readonly string[]): void {
   const all = census(fight);
   const words = new Set([...all.values()].flatMap((lacks) => [...lacks]));
   const unknown = had.filter((feature) => !words.has(feature));
   if (unknown.length > 0) throw new Error(`no kit lacks ${unknown.join(", ")}: the census has the words`);
   const kits = [...all].map(([kit, lacks]) => ({ kit, lacks: [...lacks].filter((feature) => !had.includes(feature)) }));
-  if (json) return kits.forEach((kit) => say(JSON.stringify(kit)));
+
   const names = (of: typeof kits) => of.map(({ kit }) => kit).join(", ");
   const played = kits.filter(({ lacks }) => lacks.length === 0);
   say(`plays ${played.length} of ${kits.length} kits: ${names(had.length > 0 ? played.filter(({ kit }) => all.get(kit)?.size !== 0) : played)}`);
@@ -221,7 +233,7 @@ function speed(fight: Fight): void {
 async function main(argv: readonly string[]): Promise<number> {
   const options = {
     against: { type: "string" },
-    json: { type: "boolean", default: false },
+
     seeds: { type: "string", default: "4" },
     team: { type: "string", default: TEAM },
     with: { type: "string", default: "" },
@@ -243,7 +255,7 @@ async function main(argv: readonly string[]): Promise<number> {
 
 interface Options {
   readonly against?: string | undefined;
-  readonly json: boolean;
+
   readonly seeds: string;
   readonly team: string;
   readonly with: string;
@@ -257,7 +269,7 @@ async function onTeam(what: string | undefined, values: Options): Promise<number
     case "builds":
       return builds(fight) ? 0 : 1;
     case "census":
-      printCensus(fight, values.with.split(",").filter(Boolean).map((feature) => feature.trim()), values.json);
+      printCensus(fight, values.with.split(",").filter(Boolean).map((feature) => feature.trim()));
       return 0;
     case "speed":
       if (values.against) await speedAgainst(fight, values.against);

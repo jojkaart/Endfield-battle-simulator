@@ -308,7 +308,7 @@ less than the measurement can tell (×0.98 with them), so there is no switch for
 | test | what it holds |
 |---|---|
 | tests/lean-principles.test.ts | no ids of kits in the core; uses go one way; no rule reads the statistics, and a fight is the same with and without them; the ceilings; every kind, optional field and flag used by a kept kit (in stage 2 a test's made-up one counts too); every state field read; memory level over hundreds of fights; seeds, teams and processes don't touch each other |
-| tests/lean-comparison.test.ts, tests/slow/lean-comparison.test.ts | whole fights against the engine: each landing's frame, hit, cast and crit exactly, its damage within 1e-9 (the worst so far 7e-16: the order of sums), the state at the end and at frames between, the player's presses and report; the example team from both starts, and its about 100 other builds |
+| tests/lean-comparison.test.ts, tests/slow/lean-comparison.test.ts, tests/slow/lean-builds.test.ts | whole fights against the engine: each landing's frame, hit, cast and crit exactly, its damage within 1e-9 (the worst so far 7e-16: the order of sums), the state at the end and at frames between, the player's presses and report; the example team from both starts, and its about 125 other builds, every weapon and set that plays among them |
 | tests/lean-rules.test.ts, tests/lean-player.test.ts | a rule each, of the fight and of the player, on made-up kits both engines play (`play`, `press`, `follow` in tests/helpers/lean-rules.ts) |
 | tests/slow/lean-random-lists.test.ts | 60 rule lists made at random from what the rule search picks from, as far as the core knows it, followed by both |
 | tests/lean-border.test.ts | what is refused and in which words, a field nobody knows in every kind of object of a kit, a scenario and a rule list among it; a stopped fight's reason; the auxiliary data's parts give the numbers sent |
@@ -426,7 +426,8 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 
 ## Stage 2's map
 
-`node scripts/lean.ts census` lists what each kit lacks: 75 of 145 kits play, 120 features are missing. Three sets whose
+`node scripts/lean.ts census` lists what each kit lacks: 70 of 145 kits play, 121 features are missing. It puts
+each kit into the example team, since alone a weapon that waits for a teammate's heal seems to play. Three sets whose
 work lies in different files. All three add variants to the enums of `model/` and `events.rs`, a line each: nobody changes
 another's. A feature is named by the census's words (`--with "hit.if"` takes them), the number is of kits that need it.
 The numbers of this document and the ceilings
@@ -485,7 +486,7 @@ First kits that need nothing else: Wulfgard, Aethertech.
 | `a priority the fight changes` 6, `a priority that differs by the skill giving the buff` 1 | a value read when the buff is given |
 | `value if` 6, `value min` 2, `value buffLayers` 1, `value eventRemaining` 1, `condition buffLayers.below` 2 | variants of `Value`, and a second number of a condition |
 | `buff.consumedScope` 5 | a cast's buffs for all its caster does: `kept_by` also by operator, until the cast ends |
-| `action buff.layers` 5, `action buff.to` 2, `action buff.untilFrame` 1, `action buff.duration` 1, `action extendBuff.atLeast` 1, `ending some of a buff's layers` 1 | fields of the deed |
+| `action buff.layers` 5, `action buff.to` 4, `action buff.untilFrame` 1, `action buff.duration` 1, `action extendBuff.atLeast` 1, `ending some of a buff's layers` 1 | fields of the deed |
 | `action link` 2, `a first tick that waits` 4, `buff.noTickAtEnd` 1, `a buff nothing gives` 1 | one field each |
 | `a modifier of attribute 44` 1, `a modifier of attribute 45` 1, `a modifier of attribute 93` 1, `a modifier of attribute 26` 1, `a modifier of attribute 39` 1, `a modifier of attribute 40` 1, `a modifier of attribute 41` 1, `a modifier of attribute 42` 1 | what changes while a fight plays: energy gain, SP cost, cooldown rate, Stagger strength, main attributes. The compiler still folds what is fixed; a buff's part becomes a factor read where it counts |
 | `a modifier of attribute 3` 3 | DEF of an operator: nothing a simulation has reads it, so the compiler leaves it out, by name |
@@ -498,7 +499,7 @@ First: Ancient Canal, Eminent Repute, Grand Vision, Grizzled Edge, OBJ Velocitou
 
 | feature (kits) | how |
 |---|---|
-| `trigger.cooldown` 31, `trigger.cooldownClock` 7, `trigger.cooldownPer` 2 | the frame it is over, by trigger, in a file of its own beside `buffs`; `holds.rs` moves those on the world's clock |
+| `trigger.cooldown` 33, `trigger.cooldownClock` 8, `trigger.cooldownPer` 3 | the frame it is over, by trigger, in a file of its own beside `buffs`; `holds.rs` moves those on the world's clock |
 | `a trigger by the controlled operator` 14, `condition eventOperator` 4 | listeners: who is known where the event is made; the compiler answers for each |
 | `event fightStart` 18 | an event before the first frame |
 | `event attacked` 7, `event enemyCharge` 1 | a coming thing on the enemy's clock |
@@ -508,7 +509,7 @@ First: Ancient Canal, Eminent Repute, Grand Vision, Grizzled Edge, OBJ Velocitou
 | `two interruptible marks` 4, `skill.windows` 2, `a conditional skill window` 2, `skill.cooldownGroup` 2, `skill.cooldownGroupSets` 1, `a chain with alternatives` 1, `timing recasts` 2, `skill.beside with a condition` 2, `buff.basicAttack` 1 | the compiled skill's lists get longer; `gates.rs` asks a condition |
 | `hit.world` 3, `action hits.world` 2, `hit.enemyDelay` 1, `hit.enemyHeld` 1, `a number of landings the fight changes` 2, `hit.landedCount` 1, `0 landings at 1 frames` 2, `0 landings at 11 frames` 1, `0 landings at 23 frames` 1, `0 landings at 35 frames` 1 | an entry of the schedule says whose clock; a number read as the cast starts (0 landings at a frame: none until the fight says more) |
 | `skill.takesControl` 2, `hit.followsControlled` 1, `action endControl` 1, `timing resets (a dilation back to 1)` 1, `a hit-stop on the target` 1 | the controlled operator becomes state: `fight`, not `model`; the last three are `stops.rs` and `holds.rs` |
-| `event heal` 1 | heals: who healed whom is all a kit asks |
+| `event heal` 6, `event linkGained` 2 | heals: who healed whom is all a kit asks; a Link given, where set B gives it |
 | dives, dodges, the cues no list so far has | with the first list that needs them |
 
 First: 21 weapons and gear sets that lack only this: Umbral Torch, Never Rest, Exemplar, Swordmancer, and so on.
@@ -533,7 +534,8 @@ begin with what frees a kit together:
 | B and C | OBJ Heavy Burden; Farsight | `modifier.percent`, DEF left out; `trigger.cooldown`; `event fightStart` |
 | B and C | Umbra of Frigid Eventide; Suffering's End | a stack (`a kit stack`, `condition stack`, `action gain`); `condition buffLayers.below`; both `trigger.cooldown` |
 | B and C | Sundered Prince, then Mountain Bearer | `modifier.if`, main attributes; `event fightStart`, for the second `trigger.cooldown` |
-| B and C | Camille | `action link`, `action buff.layers`; `event heal` |
+| B and C | Bedazzling Night Debut, Dessert Moment | `action buff.to`; `event heal`, for the first `trigger.cooldown` and `trigger.cooldownPer` |
+| B and C | Camille | `action link`, `action buff.layers`; `event heal`, `event linkGained` |
 | A and C | Ardelia, Antal | four of A's, then four of C's; two of A's, then six of C's |
 | A and B | Arclight | six of each |
 

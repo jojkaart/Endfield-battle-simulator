@@ -30,7 +30,8 @@ differs only once a list disagrees. The mutation test takes under half the time 
 
 **Features all three sets need.** Crit mode `expected`, where every landing is the mean and no crit is ever rolled, and
 triggers on events by the kind of skill behind them. And the cues round 88's list reads: an infliction, how full the
-Stagger bar and an ultimate's gauge are. 75 of 145 kits play now, 64 before.
+Stagger bar and an ultimate's gauge are. 70 of 145 kits play now (75 as the census counted before the review, each kit
+alone; 64 before this round, counted the same way).
 
 **Ceilings**, for the whole stage (the lead agreed): 4300 lines, 110 kinds, 130 state fields, from what each set's
 features should take; and down to 300 lines a file, since the largest has about 210.
