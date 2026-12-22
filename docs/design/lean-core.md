@@ -236,6 +236,21 @@ comes in (a condition, a value, a deed, an event, an application), it is a varia
 alphabet, and the compiler of Rust names every place that must know it. In the kit compiler each kind of a trigger's
 action is one function, listed in triggers.ts: those that give or take in giving.ts, the others in acting.ts.
 
+**To add a feature**, in one commit with the first kit that needs it and its test:
+
+1. `node scripts/lean.ts census --with "<its words>",…`: the kits that would play then, and what the others still lack.
+2. The rule in the core: its variant or field in `model/`, its function in the subsystem's file. Only what the fight
+   changes; the compiler works out the rest.
+3. The kit compiler: a line in its table (`DEEDS` in triggers.ts, `FIELDS` in expressions.ts) or in place of its refusal.
+   Whatever a kit writes and nothing reads stays refused: an object is taken apart with `gaps.rest` for what is left.
+4. A small test whose title is the rule (`play`, `press` or `follow`), in a file of the set's own beside
+   tests/lean-rules.test.ts, with its import in tests/slow/lean-mutations.test.ts and `builtCore()` at its top level.
+   Near 40 s the mutation test is split the same way, a file a set.
+5. `node scripts/lean.ts lint`, `match`, `builds`: rustfmt sorts a new `mod` line of lib.rs inside its group, so a file's
+   place in the order is its group.
+
+Until stage 5 a changed rule of the old engine goes into the lean core in the same round, or the lean core refuses it.
+
 **Sizes** before stage 2, and what its maps are estimated to need, by the size of what is there already (a trigger's
 delay, a Lift, Combustion). Their sums are the ceilings of tests/lean-principles.test.ts, with no room on top:
 
@@ -394,7 +409,8 @@ has a jump to take and a hit after it: asked before the jump, both count the ski
 
 `node scripts/lean.ts census` lists what each kit lacks: 75 of 145 kits play, 120 features are missing. Three sets whose
 work lies in different files. All three add variants to the enums of `model/` and `events.rs`, a line each: nobody changes
-another's. The number is of kits that need it. The numbers of this document and the ceilings
+another's. A feature is named by the census's words (`--with "hit.if"` takes them), the number is of kits that need it.
+The numbers of this document and the ceilings
 (tests/lean-principles.test.ts) are the lead's during the stage: each hand-back gives its sizes and feature rows.
 
 **First, a preparation by one agent** (from round 90's final review), so that the three can work side by side:
@@ -423,16 +439,17 @@ another's. The number is of kits that need it. The numbers of this document and 
 
 | feature (kits) | how |
 |---|---|
-| a hit's condition (19), Stagger alone (3) | a condition on the hit, judged first in `land_hit`: `met` and `return`; Stagger alone is a hit without damage |
-| branches (6), bonuses under a condition (4) | hits of their own with opposite conditions; the fixed part of a bonus folds, the rest is `extra` as there is |
-| Electric and Nature inflictions (9), so Electrification and Corrosion | the infliction and the reaction are there; what these two change of a zone is one function of `statuses.rs`, called by `zones()` in damage.rs beside `add_buffs`; Corrosion grows on the enemy's clock, so `holds.rs` has a part |
-| a reaction without its infliction (9), a burst without one (1) | an application that calls `react` with a level; its event has no element met |
-| Knock Down (4), Crush (3), Breach (1), statuses used up (2) | `lift` made general over the physical statuses: which stacks it takes, its strength by them |
-| applications after the damage (5), by a trigger (6) | the steps of status_damage.rs called a second time, and from a deed: they don't ask for a hit |
-| buffs a hit gives after its damage (9), under a condition (4) | the list of `give_before_damage` a second time, with a condition |
-| the element of the event, window or enemy (3) | a kind of element judged when it is applied |
-| one kit each | the enemy's physical status or Stagger as a condition, a status hit's own multiplier, a hit counted as a reaction or a status, tweaks of a status, Vulnerable's or an infliction's stacks as a value, using up some of the stacks, bonus vs Staggered in the panel |
-| listening to a Shatter (3) | the event is there; the rule of the Lift that Shatters (above) comes with it |
+| `hit.if` 19, `hit.poiseOnly` 3 | a condition on the hit, judged first in `land_hit`: `met` and `return`; Stagger alone is a hit without damage |
+| `hit.branch` 6, `hit.bonuses` 4 | hits of their own with opposite conditions; the fixed part of a bonus folds, the rest is `extra` as there is |
+| `an infliction of natural` 5, `an infliction of pulse` 4 | Electrification and Corrosion with them. The infliction and the reaction are there; what these two change of a zone is one function of `statuses.rs`, called by `zones()` in damage.rs beside `add_buffs`; Corrosion grows on the enemy's clock, so `holds.rs` has a part |
+| `application forcedReaction` 9, `application forcedBurst` 1 | an application that calls `react` with a level; its event has no element met |
+| `physical status knockdown` 4, `physical status crush` 3, `physical status breach` 1, `application consumeStatus` 1, `event statusConsumed` 1 | `lift` made general over the physical statuses: which stacks it takes, its strength by them |
+| `an application after damage` 5, `action apply` 6 | the steps of status_damage.rs called a second time, and from a deed: they don't ask for a hit |
+| `a hit's buff after its damage` 9, `a hit's buff under a condition` 4 | the list of `give_before_damage` a second time, with a condition |
+| `an infliction of event` 2, `an infliction of window` 1, `an infliction of enemy` 1 | a kind of element judged when it is applied |
+| `event shatter` 3, `beforeDamage on shatter` 1 | the event is there; the rule of the Lift that Shatters (above) comes with it |
+| `condition enemyPhysical` 1, `condition enemyStaggered` 1, `condition consumedAtLeast` 1, `value enemyInflictionStacks` 1 | one function each of `statuses.rs` or `stagger.rs`, called by conditions.rs |
+| `consumeInfliction.stacks` 1, `hit.reaction` 1, `hit.status` 1, `physicalStatus.multiplierKey` 1, `physical status event` 1, `status tweaks` 1, `hit.base` 1, `hit.zoneScale` 1, `DMG vs Staggered in the panel` 1 | one or two lines each with its kit; most are the compiler's (a class of its own, a multiplier folded) |
 
 First kits that need nothing else: Wulfgard, Aethertech.
 
@@ -441,16 +458,16 @@ First kits that need nothing else: Wulfgard, Aethertech.
 
 | feature (kits) | how |
 |---|---|
-| kit stacks: gained, asked for, heard (12) | first try a stack as a buff without effects and with a limit; a file of its own only for what that can't say (a stack kept at its cap, taken in part) |
-| modifiers under a condition (9), against an enemy with a debuff (4), a percent of an attribute (4) | a condition beside the `Effect`, judged in `zones()`: measure, it is the hottest loop |
-| energy from a trigger (7), blocked energy (8), taken away (1), in several parts (3) | a deed; a frame until which an operator gains none, in `Energy`; several `energyComes` |
-| a priority the fight changes (7) | a value read when the buff is given |
-| values: a condition's two sides, the least of two, layers, a stack (6) | variants of `Value` |
-| a cast's buffs for all its caster does (5) | `kept_by` also by operator, until the cast ends |
-| layers given or ended by number, to whom, how long (5) | fields of the deed |
-| Link by a deed (2), a first tick that waits (4), no tick at the end (1) | one field each |
-| attributes that change while a fight plays: energy gain, SP cost, cooldown rate, Stagger strength, main attributes (6) | the compiler still folds what is fixed; a buff's part becomes a factor read where it counts |
-| DEF of an operator (3) | nothing a simulation has reads it: the compiler leaves it out, by name |
+| `a kit stack` 12, `condition stack` 11, `value stackCount` 1, `hit.gains` 5, `hit.requires` 2, `action gain` 11, `event stackAtLeast` 4 | first try a stack as a buff without effects and with a limit; a file of its own only for what that can't say (a stack kept at its cap, taken in part) |
+| `modifier.if` 9, `condition enemyModifier` 4, `modifier.percent` 4 | a condition beside the `Effect`, judged in `zones()`: measure, it is the hottest loop |
+| `action energy` 7, `buff.blocksEnergy` 6, `skill.energyBlockSeconds` 2, `action clearEnergy` 1, `ultimate energy for SP in several parts` 3 | a deed; a frame until which an operator gains none, in `Energy`; several `energyComes` |
+| `a priority the fight changes` 6, `a priority that differs by the skill giving the buff` 1 | a value read when the buff is given |
+| `value if` 6, `value min` 2, `value buffLayers` 1, `value eventRemaining` 1, `condition buffLayers.below` 2 | variants of `Value`, and a second number of a condition |
+| `buff.consumedScope` 5 | a cast's buffs for all its caster does: `kept_by` also by operator, until the cast ends |
+| `action buff.layers` 5, `action buff.to` 2, `action buff.untilFrame` 1, `action buff.duration` 1, `action extendBuff.atLeast` 1, `ending some of a buff's layers` 1 | fields of the deed |
+| `action link` 2, `a first tick that waits` 4, `buff.noTickAtEnd` 1, `a buff nothing gives` 1 | one field each |
+| `a modifier of attribute 44` 1, `a modifier of attribute 45` 1, `a modifier of attribute 93` 1, `a modifier of attribute 26` 1, `a modifier of attribute 39` 1, `a modifier of attribute 40` 1, `a modifier of attribute 41` 1, `a modifier of attribute 42` 1 | what changes while a fight plays: energy gain, SP cost, cooldown rate, Stagger strength, main attributes. The compiler still folds what is fixed; a buff's part becomes a factor read where it counts |
+| `a modifier of attribute 3` 3 | DEF of an operator: nothing a simulation has reads it, so the compiler leaves it out, by name |
 | food | buffs from the fight's start, with an end |
 
 First: Ancient Canal, Eminent Repute, Grand Vision, Grizzled Edge, OBJ Velocitous, Amaranthine Tassel.
@@ -460,19 +477,20 @@ First: Ancient Canal, Eminent Repute, Grand Vision, Grizzled Edge, OBJ Velocitou
 
 | feature (kits) | how |
 |---|---|
-| a trigger's cooldown (31), on the world's clock (7), by who set it off (2) | the frame it is over, by trigger, in a file of its own beside `buffs`; `holds.rs` moves those on the world's clock |
-| events of the controlled operator (14), of whoever (4) | listeners: who is known where the event is made; the compiler answers for each |
-| the fight's start (18) | an event before the first frame |
-| the enemy's attacks (7), a charge (1) | a coming thing on the enemy's clock |
-| at most so often a cast (5) or a fight (1), a chance (3) | counts beside the cooldown; a draw of the fight's random numbers |
-| actions that jump (4), cast (4), end or cancel (2), choose (2) | things on the schedule for this very frame where the order allows it, so `casts` needn't be above `triggers` |
-| after the frame's hits (4), a delay on anything but a cast (3) | a step of `Step`; `Delay` without its cast |
-| two marks of a skill (4), windows (2), a cooldown shared (2), a chain that parts (1), presses again (2), beside another under a condition (2) | the compiled skill's lists get longer; `gates.rs` asks a condition |
-| hits on the world's clock (3), the enemy's (2), as many as the fight says (3) | an entry of the schedule says whose clock; a number read as the cast starts |
-| taking control (2), hits of whoever is controlled (1), a slow-down cut short (1), ending a control (1) | the controlled operator becomes state: `fight`, not `model` |
+| `trigger.cooldown` 31, `trigger.cooldownClock` 7, `trigger.cooldownPer` 2 | the frame it is over, by trigger, in a file of its own beside `buffs`; `holds.rs` moves those on the world's clock |
+| `a trigger by the controlled operator` 14, `condition eventOperator` 4 | listeners: who is known where the event is made; the compiler answers for each |
+| `event fightStart` 18 | an event before the first frame |
+| `event attacked` 7, `event enemyCharge` 1 | a coming thing on the enemy's clock |
+| `trigger.maxPerCast` 5, `trigger.maxCount` 1, `trigger.chance` 3 | counts beside the cooldown; a draw of the fight's random numbers |
+| `action jump` 4, `action cast` 4, `action endAction` 1, `action cancelHits` 1, `action choose` 2 | things on the schedule for this very frame where the order allows it, so `casts` needn't be above `triggers` |
+| `trigger.afterHits` 4, `a delay on an event that isn't a cast` 3 | a step of `Step`; `Delay` without its cast |
+| `two interruptible marks` 4, `skill.windows` 2, `a conditional skill window` 2, `skill.cooldownGroup` 2, `skill.cooldownGroupSets` 1, `a chain with alternatives` 1, `timing recasts` 2, `skill.beside with a condition` 2, `buff.basicAttack` 1 | the compiled skill's lists get longer; `gates.rs` asks a condition |
+| `hit.world` 3, `action hits.world` 2, `hit.enemyDelay` 1, `hit.enemyHeld` 1, `a number of landings the fight changes` 2, `hit.landedCount` 1, `0 landings at 1 frames` 2, `0 landings at 11 frames` 1, `0 landings at 23 frames` 1, `0 landings at 35 frames` 1 | an entry of the schedule says whose clock; a number read as the cast starts (0 landings at a frame: none until the fight says more) |
+| `skill.takesControl` 2, `hit.followsControlled` 1, `action endControl` 1, `timing resets (a dilation back to 1)` 1, `a hit-stop on the target` 1 | the controlled operator becomes state: `fight`, not `model`; the last three are `stops.rs` and `holds.rs` |
+| `event heal` 1 | heals: who healed whom is all a kit asks |
 | dives, dodges, the cues no list so far has | with the first list that needs them |
 
-First: about thirty weapons and gear sets that lack only this and the preparation: Umbral Torch, Rational Farewell, Never Rest, and so on.
+First: 21 weapons and gear sets that lack only this: Umbral Torch, Never Rest, Exemplar, Swordmancer, and so on.
 
 **Deleted in stage 1 because nothing that plays used it**, so to write again with its first kit, not to look for: enemy
 attacks, listeners on Combustion's ticks, control actions and their timers, conditions on being controlled, a value's two
