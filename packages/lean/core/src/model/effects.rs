@@ -81,6 +81,8 @@ pub struct Trigger {
     pub owner: OperatorId,
     /// In a landing it acts before the hit's damage (events.rs Phase).
     pub before_damage: bool,
+    /// It acts on an infliction, also one that became a reaction: before what that reaction's own damage reads.
+    pub on_infliction: bool,
     /// Only what skills of these kinds did.
     pub only_from: Option<Vec<SkillKind>>,
     /// Only what the operator the player controls did.
