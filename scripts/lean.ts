@@ -9,12 +9,11 @@
 //            wear too, or another one controlled; one seed each
 //   census   the kit features the compiler lacks, over every operator's, weapon's and gear set's kit
 //   --with <feature>,…   census: the kits that would play had it these too, and which feature would then free which
-
 //   build    the core's WebAssembly; whatever loads the core builds it too when its files changed
 //   lint     rustfmt and clippy on the core (npm run lint runs it)
 //   speed    CPU of a rule run: ms a run and µs a landing for one team and for four builds of it in turn, and what a
 //            team costs before its first fight
-//   --against <ref>   speed: one team's rule runs with that commit's compiler and core and with this tree's, in turn,
+//   --against <ref>   speed: a landing in one team's rule runs with that commit's compiler and core and with this tree's, in turn,
 //            and whether the difference is more than the noise (a copy of it in scratch/at/, its core built once)
 //   --team   a scenario without .scenario.json, its rules beside it (default examples/si-mimino-rossi-akekuri)
 import { execFileSync } from "node:child_process";
@@ -163,7 +162,6 @@ function printCensus(fight: Fight, had: readonly string[]): void {
   const unknown = had.filter((feature) => !words.has(feature));
   if (unknown.length > 0) throw new Error(`no kit lacks ${unknown.join(", ")}: the census has the words`);
   const kits = [...all].map(([kit, lacks]) => ({ kit, lacks: [...lacks].filter((feature) => !had.includes(feature)) }));
-
   const names = (of: typeof kits) => of.map(({ kit }) => kit).join(", ");
   const played = kits.filter(({ lacks }) => lacks.length === 0);
   say(`plays ${played.length} of ${kits.length} kits: ${names(had.length > 0 ? played.filter(({ kit }) => all.get(kit)?.size !== 0) : played)}`);
@@ -195,17 +193,23 @@ function timed({ data, scenario, list }: Fight, { LeanCore, compileFight, compil
   return () => landings(core.play(TIMED_SEEDS, { rules }).statistics);
 }
 
+function usALanding(play: () => number): number {
+  let landings = 0;
+  const ms = cpuMs(() => (landings = play()));
+  return (ms * 1000) / landings;
+}
+
 async function speedAgainst(fight: Fight, ref: string): Promise<void> {
   const commit = execFileSync("git", ["rev-parse", "--verify", `${ref}^{commit}`], { encoding: "utf8" }).trim();
   const copy = atDir(commit.slice(0, 9));
   atCommit(commit, copy);
   const theirs = (await import(join(copy, "packages/lean/src/index.ts"))) as typeof lean;
   const sides = [timed(fight, theirs), timed(fight, lean)];
-  const pairs = Array.from({ length: 40 }, () => sides.map((play) => cpuMs(play)));
+  // By landing: a changed rule gives the same seeds other fights.
+  const pairs = Array.from({ length: 40 }, () => sides.map(usALanding));
   const [then, now] = [0, 1].map((side) => pairs.map((pair) => pair[side] as number)) as [number[], number[]];
-  const perRun = (all: readonly number[]) => (middle(all) / TIMED_SEEDS.length).toFixed(2);
   const ratio = pairedRatio(then, now);
-  say(`a rule run (CPU, median of ${pairs.length}, in turn): ${perRun(then)} ms at ${ref}, ${perRun(now)} ms here`);
+  say(`a landing (CPU, median of ${pairs.length} times ${TIMED_SEEDS.length} rule runs, in turn): ${middle(then).toFixed(2)} µs at ${ref}, ${middle(now).toFixed(2)} µs here`);
   say(`${pairWords(ratio)}; ${verdictWords(ratio)}`);
 }
 
@@ -233,7 +237,6 @@ function speed(fight: Fight): void {
 async function main(argv: readonly string[]): Promise<number> {
   const options = {
     against: { type: "string" },
-
     seeds: { type: "string", default: "4" },
     team: { type: "string", default: TEAM },
     with: { type: "string", default: "" },
@@ -255,7 +258,6 @@ async function main(argv: readonly string[]): Promise<number> {
 
 interface Options {
   readonly against?: string | undefined;
-
   readonly seeds: string;
   readonly team: string;
   readonly with: string;
