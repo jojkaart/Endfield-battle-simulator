@@ -53,16 +53,31 @@ buff's effect is its share times its value, folded per class. (10) Combo windows
 Second set: serde, not a reader of our own; statistics come back, landings on request, a list of seeds a call; a rule's
 test is a synthetic kit through the compiler, played on both sides; listeners are nested lists; port or afresh: above.
 
-### What came of it so far
+### What came of it
 
-Border, state and rules by press replay: the example team from both starts, and all 129 builds the compiler takes (another
-weapon, gear set or controlled operator), equal to the engine in every landing's frame, hit, cast and crit, damage within
-7e-16, and the state at the end. The compiler refuses the same 112 builds as the prototype's.
+- **The package**: [lean-core.md "What there is"](../design/lean-core.md#what-there-is). 3361 lines of Rust in files of at
+  most 213, about 2000 of TypeScript. 64 of 145 kits play, 121 features are missing and refused by name.
+- **Equal to the engine**: the example team from both starts, by presses and by its rule list, and all its builds the
+  compiler takes (another weapon, gear set or controlled operator, about 100 of 175), in every landing's frame, hit, cast
+  and crit, damage within 7e-16, and the state in between and at the end.
+- **Speed**: a rule run 19.4 ms against the prototype's 20.2 with one team, 18.4 against 24.0 with four in turn (one
+  process, taking turns, a loaded machine). Statistics cost less than the measurement can tell.
+- **No kept sums.** The prototype's largest gain; here under a tenth of a rule run, so not worth a table of what makes
+  them stale and a mode to check them.
+- **Found on the way**: a fight shorter than a minute reported no damage for its first minute (a rule's own small test
+  showed it, no whole fight did).
+- **The tests** hold the principles, 35 rules one by one, the refusals, the whole fights, and that every kind of entry of
+  the compiled fight matters or is on a list with why not.
+- **A changed .rs file** re-runs the tests that build the core and no other: before, scripts/test-inputs.ts had it among
+  the inputs of every test.
 
-**Contribution** (the owner, this round) stays possible: `contribution.ts` counts the panel, a hit's own bonuses, Links and
-the finisher as the base, which is all the compiler folds; it credits buffs, statuses and Stagger. `damage.rs` still walks
-the buffs one by one at each landing, so their numbers and values can be written down on request.
+**Decided on the way.** The core in Rust from the start, one WebAssembly build, serde at the border (the owner). Statistics
+in the core, contribution's data on request (the owner). Not equal to the old engine where it is wrong (the owner): nothing
+of that kind met a rule this stage has. A settled rule with no reason found is listed, with whether to remove it from the
+engine first ([lean-core.md "Settled rules"](../design/lean-core.md#settled-rules)); none was removed.
 
-**Events the later statistics need**: uptimes the giving, ending and holding of buffs and statuses; Stagger each blow and
-break by its operator; presses the player's frame, its wait and the gate; contribution, on request, each landing's buffs
-with their values, whether the enemy was Staggered, each stack's maker, each blow's dealer.
+**The code review** (one, of the rules; the player's is part of the final one): buffs whose giver was missed, words the
+core lacked, events by name rather than by number, statuses no longer welded to a hit, tuples and bare numbers named,
+comments with the game's reason. All answered in commit aac5f8d2 but two: `met` stays a plain element until a forced
+reaction needs none (principle 2), and the statistics stay inside `Fight`, since taking them out adds a parameter to some
+25 functions.
