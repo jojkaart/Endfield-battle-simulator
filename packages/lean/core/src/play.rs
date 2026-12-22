@@ -60,7 +60,7 @@ pub fn advance(model: &Model, fight: &mut Fight, to: Frame) {
                 happen(model, fight, due);
             }
         }
-        fight.let_go_of_buffs();
+        fight.let_go_of_buffs(model);
     }
     fight.now = to;
 }

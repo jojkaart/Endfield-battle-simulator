@@ -7,8 +7,19 @@
 //            states do, what differs there and what was pressed and landed in the second before
 //   builds   match again in other builds: each operator with every weapon and gear set, the first with those nobody can
 //            wear too, or another one controlled; one seed each
+//   random   fights of a minute nobody wrote, on both: the team with rule lists made at random; the first that differs,
+//            with its seed, team and list
+//   --teams  random: teams made at random too, of the operators, weapons and gear sets that play
+//   --kits <name>,…   random --teams: only teams with all of these in them ("Rossi,Long Heritage")
+//   --lists n, --seed n   random: how many fights (default 60), from which seed on (default 1)
 //   census   the kit features the compiler lacks, over every operator's, weapon's and gear set's kit
 //   --with <feature>,…   census: the kits that would play had it these too, and which feature would then free which
+//   --sets   census: each feature row of stage 2's map (docs/design/lean-core.md) with the kits that lack it now, numbers
+//            and features the map has wrong, and which kits play once which sets are in
+//   sizes    the core's lines, kinds and state fields, each against its ceiling
+//   break <file.rs>:<a line's number or a text of it>… [--with <new text>]   is there a test that holds this rule? Each
+//            place broken by itself, on a copy of the working tree (the line or text left out, or the new one there),
+//            and the tests/lean-*.test.ts that notice, or that none does (exit 1)
 //   build    the core's WebAssembly; whatever loads the core builds it too when its files changed
 //   lint     rustfmt and clippy on the core (npm run lint runs it)
 //   speed    CPU of a rule run: ms a run and µs a landing for one team and for four builds of it in turn, and what a
@@ -27,10 +38,12 @@ import * as lean from "@efsim/lean";
 import { ComparedFight, Unsupported, builtCore, compileFight, lintCore, type Gap, type Statistics } from "@efsim/lean";
 import { atCommit, atDir } from "./at-commit.ts";
 import { pairWords, pairedRatio, verdictWords } from "./bench-noise.ts";
+import { breakRules } from "./lean-break.ts";
+import { playRandom, randomLists, randomTeams } from "./lean-random.ts";
+import { setLines, sizeLines } from "./lean-sizes.ts";
 import { printHelp } from "./usage.ts";
 
 export const TEAM = "examples/si-mimino-rossi-akekuri";
-
 
 export interface Fight {
   readonly data: GameData;
@@ -237,12 +250,19 @@ function speed(fight: Fight): void {
 async function main(argv: readonly string[]): Promise<number> {
   const options = {
     against: { type: "string" },
+    kits: { type: "string", default: "" },
+    lists: { type: "string", default: "60" },
+    seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "4" },
+    sets: { type: "boolean", default: false },
     team: { type: "string", default: TEAM },
+    teams: { type: "boolean", default: false },
     with: { type: "string", default: "" },
   } as const;
   const { values, positionals } = parseArgs({ args: [...argv], allowPositionals: true, options });
   switch (positionals[0]) {
+    case "break":
+      return breakRules(positionals.slice(1), values.with, say) ? 0 : 1;
     case "build":
       say(builtCore());
       return 0;
@@ -251,6 +271,9 @@ async function main(argv: readonly string[]): Promise<number> {
       if (found) say(found);
       return found ? 1 : 0;
     }
+    case "sizes":
+      sizeLines().forEach(say);
+      return 0;
     default:
       return onTeam(positionals[0], values);
   }
@@ -258,10 +281,17 @@ async function main(argv: readonly string[]): Promise<number> {
 
 interface Options {
   readonly against?: string | undefined;
+  readonly kits: string;
+  readonly lists: string;
+  readonly seed: string;
   readonly seeds: string;
+  readonly sets: boolean;
   readonly team: string;
+  readonly teams: boolean;
   readonly with: string;
 }
+
+const named = (list: string) => list.split(",").map((name) => name.trim()).filter(Boolean);
 
 async function onTeam(what: string | undefined, values: Options): Promise<number> {
   const fight = readFight(values.team);
@@ -270,15 +300,20 @@ async function onTeam(what: string | undefined, values: Options): Promise<number
       return match(fight, Number(values.seeds)) ? 0 : 1;
     case "builds":
       return builds(fight) ? 0 : 1;
+    case "random": {
+      const make = values.teams || values.kits ? randomTeams(fight, named(values.kits)) : randomLists(fight);
+      return playRandom(make, Number(values.seed), Number(values.lists), say) ? 0 : 1;
+    }
     case "census":
-      printCensus(fight, values.with.split(",").filter(Boolean).map((feature) => feature.trim()));
+      if (values.sets) setLines(census(fight)).forEach(say);
+      else printCensus(fight, named(values.with));
       return 0;
     case "speed":
       if (values.against) await speedAgainst(fight, values.against);
       else speed(fight);
       return 0;
     default:
-      process.stderr.write("node scripts/lean.ts match | builds | census | speed | build | lint (its header has the options)\n");
+      process.stderr.write("node scripts/lean.ts match | builds | random | census | speed | sizes | break | build | lint (its header has the options)\n");
       return 1;
   }
 }

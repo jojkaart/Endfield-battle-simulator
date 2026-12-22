@@ -1,6 +1,7 @@
 // Damage classes: hits every modifier treats alike. A class's zones start at what the panel gives, whatever a fight can't
 // change folded in (ATK with the enemy's defence, resistance), and each buff's part is what it adds to them.
-import { Attr, attrModifier, attrName, attrTotal, type AttrType, type SkillType, type Zone } from "@efsim/engine";
+import { Attr, attrModifier, attrName, attrTotal, type AttrType, type KitBuffModifier, type SkillType, type Zone } from "@efsim/engine";
+import type { Condition } from "./expressions.ts";
 import { amountOf, part, type Part } from "./folded.ts";
 import type { Team } from "./team.ts";
 
@@ -25,7 +26,12 @@ export interface Modifier {
   readonly skillType: SkillType | undefined;
   readonly kinds: readonly string[] | undefined;
   readonly decorations: readonly ("finalStrike" | "finisher" | "dive")[] | undefined;
+  /** By operator: when it counts for their damage. */
+  readonly conditions: readonly Condition[];
 }
+
+/** A modifier of every hit, always. */
+export const ALL_HITS = { elements: undefined, skillType: undefined, kinds: undefined, decorations: undefined, conditions: [] } satisfies Partial<Modifier>;
 
 /** The core's zones (zones.rs), by the engine's names. */
 const ZONES: readonly (readonly [Zone, string])[] = [
@@ -43,6 +49,12 @@ const ZONES: readonly (readonly [Zone, string])[] = [
 
 export function isZone(zone: Zone): boolean {
   return ZONES.some(([name]) => name === zone);
+}
+
+/** The zone a buff's modifier counts in, named or its attribute's (undefined: none), and the elements it is for. */
+export function zoneOf({ zone, attr, elements }: KitBuffModifier): { readonly zone: Zone | undefined; readonly elements: readonly string[] | undefined } {
+  const ofAttribute = zone === undefined && attr !== undefined ? attrModifier(attr, 0, "") : null;
+  return { zone: zone ?? ofAttribute?.zone, elements: ofAttribute?.element ? [ofAttribute.element] : elements };
 }
 
 /** How a class's zone starts and what 1 of a modifier adds to it. */
@@ -78,16 +90,17 @@ export class Classes {
   compile(buffs: readonly { readonly modifiers: readonly Modifier[]; readonly reaches: readonly boolean[] }[]): object[] {
     return this.list.map((of) => {
       const zones = ZONES.map(([zone, name]) => ({ zone, name, ...this.start(of, zone) }));
-      const effect = ({ zone, amount }: Modifier) => {
+      const effect = ({ zone, amount, conditions }: Modifier) => {
         const { name, per } = zones.find((x) => x.zone === zone) as (typeof zones)[number];
-        return { zone: name, amount: amount * per };
+        const condition = conditions[of.operator] ?? null;
+        return condition === "never" ? [] : [{ zone: name, amount: amount * per, condition }];
       };
       this.starts.push(Object.fromEntries(zones.map((x) => [x.name, x.start])));
       return {
         operator: of.operator,
         arts: of.element !== "physical",
         start: Object.fromEntries(zones.map((x) => [x.name, amountOf(x.start)])),
-        effects: buffs.map((buff) => buff.modifiers.filter((x) => buff.reaches[of.operator] && concerns(x, of)).map(effect)),
+        effects: buffs.map((buff) => buff.modifiers.filter((x) => buff.reaches[of.operator] && concerns(x, of)).flatMap(effect)),
         againstStaggered: amountOf({ sum: this.inPanel(of, "damageBonus", true) }),
       };
     });
@@ -134,7 +147,7 @@ export class Classes {
       const modifier = attrModifier(attribute, total, "");
       if (total === 0 || modifier?.zone !== zone || (modifier.staggeredOnly === true) !== onlyStaggered) return [];
       const { element, skillType } = modifier;
-      const known = { zone, amount: total, elements: element ? [element] : undefined, skillType, kinds: undefined, decorations: undefined };
+      const known = { ...ALL_HITS, zone, amount: total, elements: element ? [element] : undefined, skillType };
       return concerns(known, of) ? [part(attrName(attribute), total)] : [];
     });
   }

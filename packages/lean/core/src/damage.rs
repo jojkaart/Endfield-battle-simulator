@@ -1,6 +1,7 @@
 //! What a hit's damage is: its strength × each of its zones, which start at the panel's values and grow by the buffs.
 
 use crate::buffs::ActiveBuff;
+use crate::conditions::{Moment, met};
 use crate::fight::Fight;
 use crate::ids::{BuffId, CastId, ClassId, OperatorId};
 use crate::model::{DamageClass, Model, StatusHit};
@@ -31,21 +32,30 @@ pub fn zones(model: &Model, fight: &Fight, class: ClassId, asking: Asking) -> Zo
 fn add_buffs(model: &Model, fight: &Fight, class: &DamageClass, asking: Asking, zones: &mut Zones) {
     for (index, active) in fight.buffs.all().iter().enumerate() {
         let effects = &class.effects[active.buff.0];
-        if effects.is_empty() || !counts(model, fight, active, asking) {
+        if effects.is_empty() || !counts(model, fight, active, class.operator, asking) {
             continue;
         }
         if !outranked(model, fight, index, class.operator, asking) {
-            zones.add(effects, active.value);
+            let of_no_event = Moment::with_count(1);
+            let hold = effects.iter().filter(|x| met(fight, x.condition.as_ref(), of_no_event));
+            hold.for_each(|effect| zones.add(effect.zone, effect.amount * active.value));
         }
     }
 }
 
-fn counts(model: &Model, fight: &Fight, active: &ActiveBuff, asking: Asking) -> bool {
+fn counts(model: &Model, fight: &Fight, active: &ActiveBuff, operator: OperatorId, asking: Asking) -> bool {
     let buff = &model.buffs[active.buff.0];
-    // What a cast uses up raises that cast's hits alone.
-    let for_this_cast = active.kept_by == asking.cast && (active.kept_by.is_some() || buff.used_up_by.is_empty());
-    let for_any = active.kept_by.is_none() && buff.used_up_by.is_empty();
-    active.ends > fight.now && (for_this_cast || for_any) && asking.not_raised_by != Some((active.buff, active.given))
+    let is_for = match active.kept_by {
+        None => buff.used_up_by.is_empty(),
+        Some(cast) => asking.cast == Some(cast) || buff.while_casting && runs(model, fight, operator, cast),
+    };
+    active.ends > fight.now && is_for && asking.not_raised_by != Some((active.buff, active.given))
+}
+
+/// Whether a cast is the operator's, and not over.
+fn runs(model: &Model, fight: &Fight, operator: OperatorId, cast: CastId) -> bool {
+    let running = fight.acts.running(operator).filter(|acting| acting.cast == cast);
+    running.is_some_and(|acting| acting.over(model) > fight.now)
 }
 
 /// Whether another buff of its group counts instead: the highest priority does, of equals the last given.

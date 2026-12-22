@@ -48,7 +48,7 @@ pub fn cast_skill(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool
     }
     slow_down(model, fight, operator, skill.slows_as, &skill.slowdowns[path]);
     hear_new(model, fight, start, Some(Origin { operator, kind: skill.kind, cast: Some(cast) }));
-    fight.let_go_of_buffs();
+    fight.let_go_of_buffs(model);
 }
 
 /// The number of the path it takes (model.rs `Skill.slowdowns`): its jumps are judged as it starts.

@@ -16,7 +16,7 @@ use crate::ids::{BuffId, ClassId, CurveId, OperatorId, SkillId};
 use crate::kinds::{ByElement, ByLevel, ByReaction};
 use crate::listeners::Listeners;
 use crate::time::Frame;
-use crate::zones::{Effect, Zones};
+use crate::zones::{Zone, Zones};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -133,6 +133,17 @@ pub struct DamageClass {
     pub effects: Vec<Vec<Effect>>,
     /// What its operator adds to its damage bonus against a Staggered enemy.
     pub against_staggered: f64,
+}
+
+/// What a buff does to one zone.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Effect {
+    pub zone: Zone,
+    /// What it adds, times the buff's value where it has one.
+    pub amount: f64,
+    /// Judged at each landing, for whose damage it is.
+    pub condition: Option<Condition>,
 }
 
 // The fight's rules in numbers

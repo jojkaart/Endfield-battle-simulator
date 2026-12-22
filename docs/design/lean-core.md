@@ -228,8 +228,15 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 
 ## What there is
 
-`packages/lean` (`@efsim/lean`) since round 90. `node scripts/lean.ts` has its commands: `match`, `builds`, `census`,
-`speed`, `build`, `lint`.
+`packages/lean` (`@efsim/lean`) since round 90. `node scripts/lean.ts` has its commands (`--help`), a question each:
+
+- Does it play as the engine does? `match` a team over seeds, `builds` its operators in other weapons and sets, `random`
+  a team by rule lists nobody wrote; with `--teams` the teams are made too, of whatever plays, `--kits <name>,…` those
+  with a new kit in them.
+- What is missing? `census` by feature, `--with` for what a feature would free, `--sets` against the map below: its rows'
+  kits now, what the map has wrong, and which kits wait for which sets.
+- Does a test hold this rule? `break <file.rs>:<line or text>` takes it out on a copy and names the tests that notice.
+- `sizes` against the ceilings, `speed`, `build`, `lint`.
 
 | part | what |
 |---|---|
@@ -272,8 +279,9 @@ action is one function, listed in triggers.ts: those that give or take in giving
 4. A small test whose title is the rule (`play`, `press` or `follow`), in a file of the set's own beside
    tests/lean-rules.test.ts, with its import in tests/lean-principles.test.ts and tests/slow/lean-mutations.test.ts, and
    `builtCore()` at its top level. Near 40 s the mutation test is split the same way, a file a set.
-5. `node scripts/lean.ts lint`, `match`, `builds`: rustfmt sorts a new `mod` line of lib.rs inside its group, so a file's
-   place in the order is its group.
+5. `node scripts/lean.ts break` on each line of the new rule that decides something, then `lint`, `match`, `builds`, and
+   once a kit plays with it `random --kits "<the kit>"`. rustfmt sorts a new `mod` line of lib.rs inside its group, so a
+   file's place in the order is its group.
 
 Until stage 5 a changed rule of the old engine goes into the lean core in the same round, or the lean core refuses it.
 
@@ -508,12 +516,11 @@ stop holds it, so that no step of the fight is needed; what a kit makes of its r
 | feature (kits) | how |
 |---|---|
 | `hit.bonuses` 4 | a class of its own: the fixed part of a bonus folds, the rest is `extra` as there is |
-
 | `application forcedBurst` 1 | a burst scheduled without its infliction |
 | `physical status knockdown` 4, `physical status crush` 3, `physical status breach` 1 | `lift` made general over the physical statuses: which stacks it takes, its strength by them |
 | `an infliction of event` 2, `an infliction of window` 1, `an infliction of enemy` 1 | a kind of element judged when it is applied |
 | `event shatter` 3, `beforeDamage on shatter` 1 | the event is there; the rule of the Lift that Shatters (above) comes with it |
-| `condition enemyPhysical` 1, `condition enemyStaggered` 1, `value enemyInflictionStacks` 1 | one function each of `statuses.rs` or `stagger.rs`, called by conditions.rs |
+| `condition enemyPhysical` 1, `value enemyInflictionStacks` 1 | one function each of `statuses.rs` or `stagger.rs`, called by conditions.rs |
 | `consumeInfliction.stacks` 1, `hit.reaction` 1, `hit.status` 1, `physicalStatus.multiplierKey` 1, `physical status event` 1, `hit.base` 1, `hit.zoneScale` 1 | one or two lines each with its kit; most are the compiler's (a class of its own, a multiplier folded) |
 | `condition enemyRank`, against 26 enemies | Rossi's ultimate stops elites. The compiler folds the rank; for these the tables give none, and the engine takes the condition as not met |
 | `a control-immune enemy`, 2 enemies | a control holds the debuffs of whoever gave it, and not the enemy |
@@ -524,11 +531,12 @@ stop holds it, so that no step of the fight is needed; what a kit makes of its r
 | feature (kits) | how |
 |---|---|
 | `a kit stack` 12, `condition stack` 11, `value stackCount` 1, `hit.gains` 5, `hit.requires` 2, `action gain` 11, `event stackAtLeast` 4 | first try a stack as a buff without effects and with a limit; a file of its own only for what that can't say (a stack kept at its cap, taken in part) |
-| `modifier.if` 9, `condition enemyModifier` 4, `modifier.percent` 4 | a condition beside the `Effect`, judged in `zones()`: measure, it is the hottest loop |
+| `modifier.percent` 4 | a share of a panel's attribute: DEF left out, by name; the main attributes with their row below |
+| `condition enemyControl` 1 | behind `modifier.if`, for Fluorite: whether a control of a kind is on the enemy, which `statuses.rs` doesn't keep yet |
 | `action energy` 7, `buff.blocksEnergy` 6, `skill.energyBlockSeconds` 2, `action clearEnergy` 1, `ultimate energy for SP in several parts` 3 | a deed; a frame until which an operator gains none, in `Energy`; several `energyComes` |
 | `a priority the fight changes` 6, `a priority that differs by the skill giving the buff` 1 | a value read when the buff is given |
 | `value if` 6, `value min` 2, `value buffLayers` 1, `value eventRemaining` 1, `condition buffLayers.below` 2 | variants of `Value`, and a second number of a condition. What a buff had left when it ended counts the frames a jump took from it, less those a hit-stop gave it (clock.ts dilateClocks, `skipped`) |
-| `buff.consumedScope` 5 | a cast's buffs for all its caster does: `kept_by` also by operator, until the cast ends |
+
 | `action buff.layers` 5, `action buff.to` 4, `action buff.untilFrame` 1, `action buff.duration` 1, `action extendBuff.atLeast` 1, `ending some of a buff's layers` 1 | fields of the deed |
 | `action link` 2, `a first tick that waits` 4, `buff.noTickAtEnd` 1, `a buff nothing gives` 1 | one field each |
 | `a modifier of attribute 44` 1, `a modifier of attribute 45` 1, `a modifier of attribute 93` 1, `a modifier of attribute 26` 1, `a modifier of attribute 39` 1, `a modifier of attribute 40` 1, `a modifier of attribute 41` 1, `a modifier of attribute 42` 1 | what changes while a fight plays: energy gain, SP cost, cooldown rate, Stagger strength, main attributes. The compiler still folds what is fixed; a buff's part becomes a factor read where it counts |
@@ -569,18 +577,15 @@ begin with what frees a kit together:
 
 | sets | kits | what each lacks |
 |---|---|---|
-| B and C | Chen Qianyu, Rapid Ascent | `modifier.if`; `event fightStart` |
-| B and C | Cohesive Traction, Aspirant, Glorious Memory | `buff.consumedScope`; `trigger.cooldown` |
 | B and C | OBJ Heavy Burden; Farsight | `modifier.percent`, DEF left out; `trigger.cooldown`; `event fightStart` |
 | B and C | Umbra of Frigid Eventide; Suffering's End | a stack (`a kit stack`, `condition stack`, `action gain`); `condition buffLayers.below`; both `trigger.cooldown` |
-| B and C | Sundered Prince, then Mountain Bearer | `modifier.if`, main attributes; `event fightStart`, for the second `trigger.cooldown` |
+| B and C | Sundered Prince, then Mountain Bearer | main attributes; `event fightStart`, for the second `trigger.cooldown` |
 | B and C | Bedazzling Night Debut, Dessert Moment | `action buff.to`; `event heal`, for the first `trigger.cooldown` and `trigger.cooldownPer` |
 | B and C | Camille | `action link`, `action buff.layers`; `event heal`, `event linkGained` |
 | A and C | Ardelia, Antal | four of A's, then four of C's; two of A's, then six of C's |
 | A and B | Arclight | six of each |
 
-So set C begins with `trigger.cooldown` and `event fightStart`, set B with `modifier.if`, `buff.consumedScope` and the
-stacks; all three merge once those are in.
+So set C begins with `trigger.cooldown` and `event fightStart`, set B with the stacks; all three merge once those are in.
 
 ## Stage 3's map: statistics
 
