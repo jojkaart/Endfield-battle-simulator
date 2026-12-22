@@ -107,7 +107,7 @@ and a comment cost nothing when a fight runs, and the compiler inlines a small f
   *(Clippy: at most 40 lines of code and 5 parameters.)*
 - **A file is one subsystem.** Statuses, buffs, SP and energy, clocks, casts, landings: each owns its part of the state,
   and only that file writes it: its fields are private. Others call its functions. Uses go one way, without cycles.
-  *(The compiler holds the ownership; a test the 400 lines of code a file and the cycles.)*
+  *(The compiler holds the ownership; a test the 300 lines of code a file and the cycles.)*
 - **Reading and writing the state looks the same everywhere.** One way to lay out a table, to take a row, to walk the
   active buffs, to add and remove. Someone who has read one subsystem can read them all.
 - **Straight code before clever code.** Early returns instead of nesting, a plain loop instead of a trick, no assignment
@@ -263,8 +263,8 @@ delay, a Lift, Combustion). Their sums are the ceilings of tests/lean-principles
 | set C: deeds that jump, cast and end 60, cooldowns 50, limits and chances 30, clocks of hits 35, two marks and the like 40, the enemy's attacks, control, dodges and dives 85, the rest 30 | 330 | 13 | 11 |
 | ceiling | 4300 | 110 | 130 |
 
-No file is over 210 lines; the ceiling stays at 400. With stage 2 done the core is under half of the old timeline, the
-aim. Above a ceiling the question is which rule is written in too many cases; a set that needs less leaves the rest
+No file is over 210 lines and none may pass 300: one that comes near is to split, not to grow. With stage 2 done the core
+is under half of the old timeline, the aim. Above a ceiling the question is which rule is written in too many cases; a set that needs less leaves the rest
 unused, it isn't the next one's. The compiler and the comparison, about 2,100 lines of TypeScript, have none: a table that
 grows by a line a feature is what they are for.
 
@@ -397,13 +397,19 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 - *The order of a landing's four groups of events*, *conditions judged before any trigger acts*, *what waits for the
   event's other triggers*: leave them. Any order is a choice, one is needed, and the core has the shortest.
 
-**Doubts**, for the accuracy rounds: a team whose trigger waits for any crit (wpn_sword_0022, suit_criti01) never hears a
-status's crit, though the game rolls one; the mean of damage is right and the trigger too rare. And whether Vulnerable
-waits in a stop, above. And the player's cue of the Stagger bar: from the end of a Stagger to the next hit that takes any,
-the engine's (policy.ts `stagger`) and so the core's (stagger.rs `filled`) says the bar is full, though both let that hit
-begin with an empty one; a rule like "below 85%" is held up for so long after each Stagger. And a teammate whose skill
-has a jump to take and a hit after it: asked before the jump, both count the skipped frames into the wait for that hit
-(timing.ts ownHitsLanded, schedule.rs `last_awaited`), so the teammate's own attacks begin again so much later.
+**Doubts**, for the accuracy rounds:
+
+- *Any crit.* A team whose trigger waits for any crit (wpn_sword_0022, suit_criti01) never hears a status's crit, though
+  the game rolls one; the mean of damage is right and the trigger too rare.
+- *Vulnerable in a stop*: above.
+- *The Stagger bar after a Stagger.* From its end to the next hit that takes any, the player's cue reads the bar as full,
+  in the engine (policy.ts `stagger`) and so in the core (stagger.rs `filled`), though both let that hit begin with an
+  empty one: a rule like "below 85%" is held up for so long after each Stagger. What decides it: a log's bar
+  (`zmdlogs stagger`) in an entry between a Stagger's end and the next blow. If it reads zero there, the cue is wrong.
+- *A teammate's wait for a hit after a jump.* Asked before the jump, both count the frames it will skip into the wait
+  (timing.ts `ownHitsLanded`, schedule.rs `last_awaited`), so the teammate's own attacks begin again so much later. What
+  decides it: a teammate's skill that jumps before its last hit, with no order to act after it, and the time from that hit
+  to their first own attack: as long as after a skill without a jump, or longer by the skipped frames.
 
 ## Stage 2's map
 
@@ -422,7 +428,7 @@ The numbers of this document and the ceilings
   one more line there, a function of statuses.rs, which set A writes with its first status (an empty one before that would
   be code nothing uses). The four steps of applying statuses have a file, status_damage.rs, and ask for no hit: a deed
   calls them one after the other. Lists that everyone adds to have one entry a line, sorted.
-- **Ceilings** raised once for the stage ("Sizes" above; proposed by this round, the lead's to decide).
+- **Ceilings** (done) raised once for the whole stage: "Sizes" above.
 - **The player's tests** (done): his rules one by one, the rule list's entries in the mutation test, random lists; the
   comparison also reads SP by source and energy by operator.
 - **The cues round 88's list reads** (done): an infliction on the enemy, how full the Stagger bar and an ultimate's gauge
