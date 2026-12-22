@@ -207,6 +207,13 @@ impl Schedule {
         self.sort();
     }
 
+    /// The triggers whose actions are still to come.
+    pub fn triggers(&self) -> impl Iterator<Item = TriggerId> {
+        self.entries
+            .iter()
+            .filter_map(|x| if let Coming::Actions { trigger, .. } = x.due.what { Some(trigger) } else { None })
+    }
+
     pub fn has_hits_of(&self, cast: CastId) -> bool {
         self.entries.iter().any(|x| x.step == Step::Hit && x.of_cast(cast).is_some())
     }

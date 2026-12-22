@@ -29,6 +29,10 @@ impl Stagger {
         self.staggered_until.is_some_and(|end| end > now)
     }
 
+    pub fn can_be_finished(&self, now: Frame) -> bool {
+        self.staggered(now) && !self.finished
+    }
+
     pub fn finish(&mut self) {
         self.finished = true;
     }

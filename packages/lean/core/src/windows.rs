@@ -2,7 +2,7 @@
 
 use crate::ids::{BuffId, WindowId};
 use crate::model::Model;
-use crate::time::{Frame, Hold};
+use crate::time::{Frame, Hold, NEVER};
 use serde::Serialize;
 
 #[derive(Clone, Copy, Serialize)]
@@ -36,6 +36,15 @@ impl Windows {
         let kept = old.filter(|old| ready > now || old.from >= ready);
         let count = kept.map_or(new.count, |old| old.count.max(new.count));
         self.open[window.0] = Some(OpenWindow { count, ..new });
+    }
+
+    pub fn is_open(&self, window: WindowId, now: Frame) -> bool {
+        self.open[window.0].is_some_and(|open| open.until >= now)
+    }
+
+    /// When an open window opened.
+    pub fn opened(&self, window: WindowId) -> Frame {
+        self.open[window.0].map_or(NEVER, |open| open.from)
     }
 
     /// A combo was pressed: the count its window gives it.

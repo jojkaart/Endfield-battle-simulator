@@ -1,9 +1,9 @@
-// The proof while the core is being built up: the engine plays a schedule of presses, the core plays the same, and every
-// landing and the state at the end are compared. Frames, hits and crits must be equal; damage may differ by the order in
-// which sums are added.
-import { FPS, SP, advance, applyNow, hitAt, hitCount, init, type RotationAction, type TimelineContext, type TimelineState } from "@efsim/engine";
+// The proof while the core is being built up: the engine and the core play the same fight, by the same presses or each by
+// the same rule list, and every landing, the state at the end and the run's own numbers are compared. Frames, hits and
+// crits must be equal; damage may differ by the order in which sums are added.
+import { FPS, SP, advance, applyNow, hitAt, hitCount, init, type PolicyRun, type RotationAction, type TimelineContext, type TimelineState } from "@efsim/engine";
 import type { Names } from "./compiler/compile.ts";
-import type { Landing, LeanCore, OrderedFight } from "./core.ts";
+import type { Landing, Presses, Report, Run, Tally } from "./core.ts";
 
 /** How far two sums of the same numbers may lie apart. */
 const TOLERANCE = 1e-9;
@@ -23,9 +23,9 @@ export function engineReplay(ctx: TimelineContext, rotation: readonly RotationAc
   return advance(ctx, state, ctx.scenario.durationFrames);
 }
 
-export function pressesOf(names: Names, rotation: readonly RotationAction[]): OrderedFight["presses"] {
+export function pressesOf(names: Names, rotation: readonly RotationAction[]): Presses {
   return rotation.map(({ at, skill }) => {
-    const number = names.skills.indexOf(skill);
+    const number = names.skills.findIndex((x) => x.id === skill);
     if (number < 0) throw new Error(`the core's team has no skill ${skill}`);
     return [at as number, number];
   });
@@ -58,9 +58,8 @@ interface Statuses {
   readonly reactions: readonly ({ readonly level: number; readonly ends: number } | null)[];
 }
 
-/** The engine's fight against the core's. */
-export function compare(engine: TimelineState, core: LeanCore, names: Names, fight: OrderedFight): Comparison {
-  const report = core.play([fight], { landings: true, endState: true });
+/** The engine's fight against the core's, which was asked for its landings and its end state. */
+export function compareFight(engine: TimelineState, report: Report, names: Names): Comparison {
   const landings = report.statistics.landings ?? [];
   const problems: string[] = [];
   const count = hitCount(engine);
@@ -71,12 +70,53 @@ export function compare(engine: TimelineState, core: LeanCore, names: Names, fig
     worst = Math.max(worst, Math.abs(ours.damage / theirs.damage - 1));
     if (!equal(theirs, ours)) problems.push(`landing ${i}: ${JSON.stringify(theirs)} in the engine, ${JSON.stringify(ours)} in the core`);
   }
-  const theirs = engineEnd(engine, names);
-  const ours = coreEnd(report.endState as EndState, names);
-  for (const what of Object.keys(theirs) as (keyof End)[]) {
-    if (!equal(theirs[what], ours[what])) problems.push(`${what} at the end: ${JSON.stringify(theirs[what])} in the engine, ${JSON.stringify(ours[what])} in the core`);
-  }
+  problems.push(...differences(engineEnd(engine, names), coreEnd(report.endState as EndState, names)).map((x) => `at the end, ${x}`));
   return { landings: landings.length, worst, problems };
+}
+
+/** What the engine says of a fight it played by a rule list against what the core says of its own. */
+export function compareRun(engine: PolicyRun, report: Report, names: Names): string[] {
+  const run = report.runs[0] as Run;
+  const from = run.openerEnd ?? 0;
+  const theirs = {
+    presses: engine.rotation.map((press) => `${press.at} ${press.skill}`),
+    damage: engine.total,
+    damageInFirstMinute: engine.first60,
+    sustainedDps: engine.sustainedDps,
+    openerEnd: engine.openerEnd,
+    givenUp: engine.givenUp.length,
+    followed: engine.fired,
+    byOperator: names.operators.map((operator) => engine.perOperator[operator] ?? 0),
+  };
+  const ours = {
+    presses: run.presses.map(([frame, skill]) => `${frame} ${names.skills[skill]?.id}`),
+    damage: run.damage,
+    damageInFirstMinute: run.damageInFirstMinute,
+    sustainedDps: ((run.damage - run.damageInOpener) * FPS) / (engine.durationFrames - from),
+    openerEnd: from,
+    givenUp: run.givenUp,
+    followed: run.followed,
+    byOperator: damageByOperator(report, names),
+  };
+  return differences(theirs, ours).concat(firstOther(theirs.presses, ours.presses));
+}
+
+function firstOther(theirs: readonly string[], ours: readonly string[]): string[] {
+  const at = theirs.findIndex((press, i) => press !== ours[i]);
+  return at < 0 ? [] : [`press ${at}: ${theirs[at]} in the engine, ${ours[at]} in the core`];
+}
+
+function damageByOperator({ statistics }: Report, names: Names): number[] {
+  const sum = (tallies: readonly Tally[], isOf: (index: number) => boolean) => tallies.reduce((all, x, i) => all + (isOf(i) ? x.damage : 0), 0);
+  return names.operators.map((id, operator) => sum(statistics.hits, (i) => names.hits[i]?.operator === id) + sum(statistics.statuses, (i) => names.classes[i]?.operator === operator));
+}
+
+function differences<T extends object>(theirs: T, ours: T): string[] {
+  return (Object.keys(theirs) as (keyof T)[]).flatMap((what) => {
+    if (equal(theirs[what], ours[what])) return [];
+    const [a, b] = [theirs[what], ours[what]].map((x) => JSON.stringify(x).slice(0, 1000));
+    return [`${String(what)}: ${a} in the engine, ${b} in the core`];
+  });
 }
 
 function equal(a: unknown, b: unknown): boolean {
@@ -132,12 +172,12 @@ function engineEnd(state: TimelineState, names: Names): End {
   const { infliction, vulnerable, statuses } = state.enemy;
   const windowOf = (window: Names["windows"][number]) => {
     const operator = names.operators[window.operator] as string;
-    return state.comboWindow[window.skill === undefined ? operator : `${operator}>${names.skills[window.skill]}`];
+    return state.comboWindow[window.skill === undefined ? operator : `${operator}>${names.skills[window.skill]?.id}`];
   };
   return {
     sp: [state.sp, state.spReturned],
     energy: names.operators.map((operator) => state.energy[operator] ?? 0),
-    cooldowns: names.skills.map((skill) => state.readyAt[skill] ?? 0),
+    cooldowns: names.skills.map((skill) => state.readyAt[skill.id] ?? 0),
     stagger: [state.stagger.poise, state.stagger.until ?? null],
     infliction: infliction ? [infliction.element, infliction.stacks, infliction.expiresAt] : null,
     vulnerable: vulnerable ? [vulnerable.stacks, vulnerable.expiresAt] : null,

@@ -1,6 +1,7 @@
 // Skills: what a cast costs, when its hits land, the frames it can skip and what it slows, and the step after it.
 import {
   CHAIN_CACHE_FRAMES,
+  needsWindow,
   pathSlowdowns,
   skillCosts,
   skillSpGain,
@@ -10,10 +11,10 @@ import {
 } from "@efsim/engine";
 import type { Expressions } from "./expressions.ts";
 import { FINISHER, type Giver, type Hits } from "./hits.ts";
+import { CHAIN_ATTACK, interruptions, pressOf } from "./presses.ts";
 import type { Owned, Team } from "./team.ts";
 
-/** The game's numbers for the kinds of skill a rule asks for (SkillTiming.specification). */
-const CHAIN_ATTACK = 1;
+/** The game's number for an ultimate (SkillTiming.specification). */
 const ULTIMATE = 5;
 
 interface Jump {
@@ -50,8 +51,8 @@ export class Skills {
     const { operator, part } = owned;
     const { ctx, gaps } = this.team;
     const reader = this.reader(owned);
-    const { skillId, kind, teamEnergy, jumps: _jumps, beside, comboWindow, hits: ofKit, ...more } = part;
-    // What only a press asks about.
+    const { skillId, kind, teamEnergy, jumps: _jumps, beside, comboWindow: _comboWindow, hits: ofKit, ...more } = part;
+    // What only a press asks about (presses.ts), and dodges, which no simulation has.
     const { available: _available, followUpOnly: _followUpOnly, pressRing: _pressRing, chainStep: _chainStep, noDodge: _noDodge, ...rest } = more;
     gaps.rest(rest, "skill", reader.where);
     gaps.lackIf(beside !== undefined && beside !== true, reader.where, "skill.beside with a condition");
@@ -68,7 +69,9 @@ export class Skills {
       spCost,
       energyCost,
       cooldown: cooldown > 0 ? (timing.startCdFrame ?? 0) + cooldown : null,
-      window: kind === "combo" && comboWindow !== false ? this.windowOf(operator, number) : null,
+      window: needsWindow(ctx, this.team.id(operator), part) ? this.windowOf(operator, number) : null,
+      press: pressOf(this.team, this.expressions, owned, reader),
+      ...interruptions(this.team, operator, timing),
       duration: timing.durationFrames,
       exclusive: timing.exclusiveFrames,
       exclusiveMark: timing.interruptibleFrom?.[0] ?? null,
@@ -158,7 +161,7 @@ export class Skills {
     const steps = timing.windows.flatMap(({ from, to, skills }) => {
       const step = skills.find((id) => isStep(id) && (timing.inputMap?.includes(id) ?? true));
       // The chain waits as long as the action still runs.
-      return step === undefined ? [] : [{ skill: this.team.skill(operator, step), from, until: Math.max(to, timing.durationFrames) }];
+      return step === undefined ? [] : [{ skill: this.team.skill(operator, step), from, until: Math.max(to, timing.durationFrames), holdsOffFirst: to }];
     });
     this.team.gaps.lackIf(new Set(steps.map((step) => step.skill)).size > 1, where, "a chain with alternatives");
     this.team.gaps.lackIf(steps.length > 2, where, "a chain with three windows");

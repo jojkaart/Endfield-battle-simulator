@@ -57,6 +57,7 @@ pub struct NextStep {
     pub skill: SkillId,
     pub from: Frame,
     pub until: Frame,
+    pub holds_off_first: Frame,
 }
 
 #[derive(Clone, Copy, Default, Serialize)]
@@ -86,8 +87,8 @@ impl Acts {
         acts.running.map(|acting| acting.cast).or(acts.last_cast)
     }
 
-    pub fn next_step(&self, operator: OperatorId) -> Option<NextStep> {
-        self.operators[operator.0].chain[0]
+    pub fn next_steps(&self, operator: OperatorId) -> impl Iterator<Item = &NextStep> {
+        self.operators[operator.0].chain.iter().flatten()
     }
 
     /// A cast beside the running skill leaves that running.
@@ -102,11 +103,13 @@ impl Acts {
         acts.chain = match &model.skills[skill.0].chain {
             Chain::Steps(steps) => std::array::from_fn(|index| {
                 let step = steps.get(index)?;
-                Some(NextStep { skill: step.skill, from: now + step.from, until: now + step.until })
+                let [from, until, holds_off_first] = [step.from, step.until, step.holds_off_first].map(|x| now + x);
+                Some(NextStep { skill: step.skill, from, until, holds_off_first })
             }),
             Chain::Kept(frames) => {
                 let kept = acts.chain[0].filter(|step| step.until >= now);
-                [kept.map(|step| NextStep { from: now, until: now + frames, ..step }), None]
+                let until = now + frames;
+                [kept.map(|step| NextStep { from: now, until, holds_off_first: until, ..step }), None]
             }
             Chain::Over => [None; 2],
         };
@@ -132,6 +135,7 @@ impl Acts {
         for step in acts.chain.iter_mut().flatten() {
             hold.delays(&mut step.from);
             hold.delays(&mut step.until);
+            hold.delays(&mut step.holds_off_first);
         }
     }
 }

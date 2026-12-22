@@ -13,10 +13,22 @@ interface Exports {
   readonly play: () => void;
 }
 
-/** A fight to play: the seed of its rolls, and each press's frame and skill. */
-export interface OrderedFight {
-  readonly seed: number;
-  readonly presses: readonly (readonly [frame: number, skill: number])[];
+/** Each press's frame and skill. */
+export type Presses = readonly (readonly [frame: number, skill: number])[];
+/** Who plays: these presses, whatever a press would wait for, or the player of a compiled rule list. */
+export type Player = { readonly presses: Presses } | { readonly rules: object };
+
+/** How a fight played by rules went (player.rs). */
+export interface Run {
+  readonly damage: number;
+  readonly damageInFirstMinute: number;
+  /** null: the opener never came to its end. */
+  readonly openerEnd: number | null;
+  readonly damageInOpener: number;
+  /** By rule, how often it was followed. */
+  readonly followed: readonly number[];
+  readonly givenUp: number;
+  readonly presses: Presses;
 }
 
 /** What the core counts of a hit, or of a status's damage. */
@@ -51,6 +63,8 @@ export interface Statistics {
 
 export interface Report {
   readonly statistics: Statistics;
+  /** By seed, for a rule list. */
+  readonly runs: readonly Run[];
   /** The last fight's state as its structs are written, where it was asked for; for tests alone. */
   readonly endState: unknown;
 }
@@ -73,8 +87,9 @@ export class LeanCore {
     this.model = JSON.stringify(model, refuseHoles);
   }
 
-  play(fights: readonly OrderedFight[], also: { readonly landings?: boolean; readonly endState?: boolean } = {}): Report {
-    const order = { fights, landings: also.landings ?? false, endState: also.endState ?? false };
+  /** Plays a fight with each seed. */
+  play(seeds: readonly number[], by: Player, also: { readonly landings?: boolean; readonly endState?: boolean } = {}): Report {
+    const order = { seeds, by, landings: also.landings ?? false, endState: also.endState ?? false };
     return JSON.parse(this.ask("play", JSON.stringify(order, refuseHoles))) as Report;
   }
 

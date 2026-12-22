@@ -7,6 +7,8 @@ use crate::fight::Fight;
 use crate::ids::SkillId;
 use crate::model::Model;
 use crate::play::play_presses;
+use crate::player::{Run, play_rules};
+use crate::rules::RuleList;
 use crate::statistics::Statistics;
 use crate::time::Frame;
 use serde::de::DeserializeOwned;
@@ -23,7 +25,9 @@ thread_local! {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Order {
-    fights: Vec<OrderedFight>,
+    /// One fight with each.
+    seeds: Vec<u32>,
+    by: Player,
     /// Every landing.
     landings: bool,
     /// The last fight's state at its end.
@@ -31,16 +35,19 @@ struct Order {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct OrderedFight {
-    seed: u32,
-    presses: Vec<(Frame, SkillId)>,
+#[serde(rename_all = "camelCase")]
+enum Player {
+    /// These skills, each at its frame, whatever a press would wait for.
+    Presses(Vec<(Frame, SkillId)>),
+    Rules(RuleList),
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Report {
     statistics: Statistics,
+    /// By seed, for a rule list.
+    runs: Vec<Run>,
     end_state: Option<Fight>,
 }
 
@@ -95,11 +102,16 @@ extern "C" fn play() {
 fn play_all(model: &Model, order: &Order) -> Report {
     let mut statistics = Statistics::new(model, order.landings);
     let mut end_state = None;
-    for ordered in &order.fights {
-        let mut fight = Fight::new(model, ordered.seed, statistics);
-        play_presses(model, &mut fight, &ordered.presses);
+    let mut runs = Vec::new();
+    for &seed in &order.seeds {
+        statistics.start_a_fight();
+        let mut fight = Fight::new(model, seed, statistics);
+        match &order.by {
+            Player::Presses(presses) => play_presses(model, &mut fight, presses),
+            Player::Rules(list) => runs.push(play_rules(model, list, &mut fight, seed)),
+        }
         statistics = std::mem::replace(&mut fight.statistics, Statistics::new(model, false));
         end_state = order.end_state.then_some(fight);
     }
-    Report { statistics, end_state }
+    Report { statistics, runs, end_state }
 }

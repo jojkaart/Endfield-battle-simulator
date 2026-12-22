@@ -10,6 +10,7 @@ import {
   STATUS_FRAMES,
   VULNERABLE_FRAMES,
   attrTotal,
+  comboRank,
   createContext,
   levelCoefficientAttr,
   linkValue,
@@ -20,7 +21,6 @@ import {
   staggerFrames,
   teammatePauseFrames,
   teammateStartFrames,
-  timingOf,
   type GameData,
   type ReactionKind,
   type TimelineContext,
@@ -33,6 +33,7 @@ import type { FoldedHit, Part } from "./folded.ts";
 import { Gaps } from "./gaps.ts";
 import { Hits, type SpSource } from "./hits.ts";
 import { compileListeners } from "./listeners.ts";
+import { buttonsOf } from "./presses.ts";
 import { Skills } from "./skills.ts";
 import { Team } from "./team.ts";
 import { Triggers } from "./triggers.ts";
@@ -40,7 +41,7 @@ import { Triggers } from "./triggers.ts";
 /** What the core's numbers stand for, for reports. */
 export interface Names {
   readonly operators: readonly string[];
-  readonly skills: readonly string[];
+  readonly skills: readonly { readonly operator: number; readonly id: string; readonly label: string }[];
   readonly hits: readonly { readonly operator: string; readonly skillId: string; readonly hitId: string }[];
   readonly buffs: readonly { readonly owner: string; readonly id: string }[];
   readonly triggers: readonly { readonly owner: string; readonly id: string }[];
@@ -125,7 +126,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
     triggers: triggers.list,
     classes: classes.compile(buffs.list),
     curves: skills.curves,
-    windows: skills.windows.map((window) => ({ skills: window.skills })),
+    windows: skills.windows.map((window) => ({ operator: window.operator, skills: window.skills })),
     listeners,
     sp: { start: SP.start, max: SP.max, perFrame: SP.perSecond / 30, pause: SP.pauseAfterSpendFrames },
     enemy,
@@ -145,7 +146,7 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
   const carried = team.builds.map((build) => ({ owner: build.operator, id: "link" }));
   return {
     operators: team.builds.map((build) => build.operator),
-    skills: team.skills.map((x) => x.part.skillId),
+    skills: team.skills.map(({ operator, part }) => ({ operator, id: part.skillId, label: part.label ?? part.skillId })),
     hits: parts.hits.names,
     buffs: [...ids, ...carried],
     triggers: team.triggers.map(({ operator, part }) => ({ owner: team.id(operator), id: part.id })),
@@ -200,16 +201,10 @@ function compileOperator(team: Team, classes: Classes, operator: number): object
     openingDelay: teammateStartFrames(ctx, id, true),
     attackDelay: teammateStartFrames(ctx, id),
     chainPause: teammatePauseFrames(ctx),
-    firstAttack: firstAttack(team, operator),
+    buttons: buttonsOf(team, operator),
+    comboRank: comboRank(ctx, id),
     statusHits: statusHits(team, classes, operator),
   };
-}
-
-/** The first step of an operator's basic attacks. */
-function firstAttack(team: Team, operator: number): number | null {
-  const isFirst = team.skillsOf(operator, (x) => x.kind === "basic" && !x.chainStep && !x.followUpOnly && timingOf(team.ctx, x.skillId).specification === 1);
-  const named = team.skillsOf(operator, (x) => x.skillId === `${team.id(operator)}_attack1`);
-  return isFirst.find((skill) => named.includes(skill)) ?? isFirst[0] ?? null;
 }
 
 /** The damage of the statuses an operator causes, with the coefficient of their level. */

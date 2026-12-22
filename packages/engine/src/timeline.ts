@@ -58,4 +58,5 @@ export { stateKeyText, windowKeyPart, WINDOW_RECORD_FIELDS, type ScenarioKeyFact
 // reads the engine only through this façade (lint).
 export { enemyAttr, timingOf } from "./timeline/context.ts";
 export { spGrantOf } from "./timeline/resources.ts";
+export { comboRank } from "./timeline/timing.ts";
 export { teammatePauseFrames, teammateStartFrames } from "./timeline/teammates.ts";

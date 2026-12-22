@@ -20,14 +20,15 @@ pub fn attack(model: &Model, fight: &mut Fight, operator: OperatorId, after: Att
         return attack_later(model, fight, operator, start, AttackAfter::APause);
     }
     let by_itself = fight.acts.running(operator).is_some_and(|acting| acting.by_itself);
-    let next = fight.acts.next_step(operator).filter(|next| next.until >= now);
+    let next = fight.acts.next_steps(operator).next().copied().filter(|next| next.until >= now);
     let next = next.filter(|_| by_itself && after == AttackAfter::TheStepBefore);
     if let Some(next) = next.filter(|next| next.from > now) {
         return attack_later(model, fight, operator, next.from, after);
     }
-    let Some(skill) = next.map(|next| next.skill).or(own.first_attack) else { return };
+    let Some(skill) = next.map(|next| next.skill).or(own.buttons.first_attacks.first().copied()) else { return };
     cast_skill(model, fight, skill, true);
-    match fight.acts.next_step(operator) {
+    let next = fight.acts.next_steps(operator).next().copied();
+    match next {
         Some(next) => attack_later(model, fight, operator, next.from.max(now + 1), AttackAfter::TheStepBefore),
         None => attack_later(model, fight, operator, now + own.chain_pause, AttackAfter::APause),
     }

@@ -59,6 +59,9 @@ pub struct Statistics {
     sp: Vec<f64>,
     /// By operator. What a full bar loses is counted too.
     energy: Vec<EnergyTally>,
+    /// Of the fight that plays.
+    #[serde(skip)]
+    damage: f64,
     /// Every landing, where the caller asked for them.
     landings: Option<Vec<Landing>>,
 }
@@ -70,8 +73,18 @@ impl Statistics {
             statuses: vec![Tally::default(); model.classes.len()],
             sp: vec![0.0; model.listeners.sp.len()],
             energy: vec![EnergyTally::default(); model.operators.len()],
+            damage: 0.0,
             landings: landings.then(Vec::new),
         }
+    }
+
+    pub fn start_a_fight(&mut self) {
+        self.damage = 0.0;
+    }
+
+    /// The fight's so far.
+    pub fn damage(&self) -> f64 {
+        self.damage
     }
 
     pub fn landed(&mut self, landing: Landing) {
@@ -82,6 +95,7 @@ impl Statistics {
         tally.landings += 1;
         tally.crits += u32::from(landing.crit);
         tally.damage += landing.damage;
+        self.damage += landing.damage;
         if let Some(landings) = &mut self.landings {
             landings.push(landing);
         }

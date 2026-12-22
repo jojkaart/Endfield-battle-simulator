@@ -117,9 +117,22 @@ pub struct Operator {
     pub attack_delay: Frame,
     /// Frames between two of its chains.
     pub chain_pause: Frame,
-    /// The first step of its basic attacks.
-    pub first_attack: Option<SkillId>,
+    pub buttons: Buttons,
+    /// Whose combo the shared key fires first, of two whose icons came up together.
+    pub combo_rank: usize,
     pub status_hits: StatusHits,
+}
+
+/// The skills an operator's buttons can cast: the first that can be is.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Buttons {
+    pub battle: Vec<SkillId>,
+    pub combo: Vec<SkillId>,
+    pub ultimate: Vec<SkillId>,
+    /// The attack button, besides the next step of the chain: for a Staggered enemy, and to start a chain.
+    pub finishers: Vec<SkillId>,
+    pub first_attacks: Vec<SkillId>,
 }
 
 /// The damage of the statuses an operator causes, those with levels by level.
@@ -155,6 +168,14 @@ pub struct Skill {
     pub beside: bool,
     pub sp_cost: f64,
     pub energy_cost: f64,
+    /// What a press of it needs besides its costs; None: no press casts it.
+    pub press: Option<Press>,
+    /// A skill of a higher priority cuts one of a lower short on any frame.
+    pub priority: i32,
+    /// Frames on which it goes over into some skills.
+    pub goes_over: Vec<GoesOver>,
+    /// Frames that hold off every skill.
+    pub held_off: Vec<HeldOff>,
     /// Frames from the cast to the end of its cooldown.
     pub cooldown: Option<Frame>,
     pub window: Option<WindowId>,
@@ -173,6 +194,42 @@ pub struct Skill {
     pub slowdowns: Vec<Vec<Slowdown>>,
     pub slows_as: SlowdownKind,
     pub chain: Chain,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Press {
+    pub available: Option<Condition>,
+    /// Its button shows it only while its combo window is open.
+    pub shown_by_window: bool,
+    /// The buff behind the ring the game closes around its button.
+    pub ring: Option<BuffId>,
+    pub basic: Option<BasicAttack>,
+}
+
+/// Its place in the chain of basic attacks.
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BasicAttack {
+    First,
+    Later,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct GoesOver {
+    pub from: Frame,
+    /// Its last frame.
+    pub until: Frame,
+    pub skills: Vec<SkillId>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct HeldOff {
+    pub from: Frame,
+    pub until: Frame,
+    pub but_ultimates: bool,
 }
 
 #[derive(Deserialize)]
@@ -225,12 +282,15 @@ pub struct ChainStep {
     pub skill: SkillId,
     pub from: Frame,
     pub until: Frame,
+    /// Until then the attack button doesn't start a new chain.
+    pub holds_off_first: Frame,
 }
 
 /// A combo window, with the skills it is for.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Window {
+    pub operator: OperatorId,
     pub skills: Vec<SkillId>,
 }
 

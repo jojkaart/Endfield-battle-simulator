@@ -36,4 +36,8 @@ mod teammates;
 
 mod play;
 
+mod gates;
+mod player;
+mod rules;
+
 mod border;
