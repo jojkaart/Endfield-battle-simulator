@@ -1,6 +1,6 @@
 // What a fight is besides its kits: the scenario, its options, the enemy and the engine's open readings, each taken apart
 // into what the core's rules are written for and what they don't know.
-import { SIMULATION_ASSUMPTIONS, readingOf, type EnemyData, type TimelineContext, type TimelineScenario } from "@efsim/engine";
+import { SIMULATION_ASSUMPTIONS, maxPoise, readingOf, type EnemyData, type TimelineContext, type TimelineScenario } from "@efsim/engine";
 import type { Gaps } from "./gaps.ts";
 
 /** The engine readings the core's rules are written for: a fight under another is refused. */
@@ -48,6 +48,8 @@ const ANY_READING: ReadonlySet<string> = new Set([
 export function checkFight(ctx: TimelineContext, gaps: Gaps): void {
   checkScenario(ctx.scenario, gaps);
   checkEnemy(ctx.enemy, gaps);
+  gaps.lackIf(!Number.isFinite(maxPoise(ctx)), ctx.enemy.id, "an enemy without a Stagger bar");
+  gaps.lackIf(!ctx.enemy.levels[ctx.scenario.target.level - 1], ctx.enemy.id, `an enemy without attributes at level ${ctx.scenario.target.level}`);
   for (const { id } of SIMULATION_ASSUMPTIONS) {
     if (ANY_READING.has(id)) continue;
     const reading = readingOf(ctx.scenario.options.assume, id);

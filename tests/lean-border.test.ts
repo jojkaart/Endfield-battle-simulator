@@ -3,7 +3,7 @@
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import { LeanCore, amountOf, builtCore, compileFight, compileRules, type Part } from "@efsim/lean";
-import type { GameData, KitBuff, PolicyCue, PolicyStep, RuleList, TimelineScenario } from "@efsim/engine";
+import type { EnemyData, GameData, KitBuff, PolicyCue, PolicyStep, RuleList, TimelineScenario } from "@efsim/engine";
 import { census, everyKit, readFight, supported } from "../scripts/lean.ts";
 import { play, type Act } from "./helpers/lean-rules.ts";
 import { leavesOf, objectsOf, placeOf, withLeaf } from "./helpers/lean.ts";
@@ -80,6 +80,15 @@ describe("the kit compiler", () => {
   it("refuses what a rule of the core would be needed for", () => {
     expect(playing({ hits: [{ applies: [{ kind: "physicalStatus", status: "crush" }] }] })).toThrow("physical status crush isn't supported");
     expect(playing({ hits: [{ if: { enemyStaggered: true } }] })).toThrow("hit.if isn't supported");
+  });
+
+  it("refuses an enemy without a Stagger bar, and one without attributes at its level", () => {
+    const { data, scenario } = fight;
+    const id = scenario.target.enemy;
+    const against = (change: object, level = 90) => () => compileFight({ ...data, enemies: { ...data.enemies, [id]: { ...(data.enemies[id] as EnemyData), ...change } } }, { ...scenario, target: { ...scenario.target, level } });
+    expect(against({})).not.toThrow();
+    expect(against({ staticAttrs: { ...data.enemies[id]?.staticAttrs, 20: 0 } })).toThrow(`${id}: an enemy without a Stagger bar isn't supported`);
+    expect(against({ levels: [] })).toThrow(`${id}: an enemy without attributes at level 90 isn't supported`);
   });
 
   it("refuses what it doesn't know of a rule list, in the list, a rule or a step", () => {

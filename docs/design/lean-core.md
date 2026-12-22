@@ -460,6 +460,8 @@ The numbers of this document and the ceilings
 | `event shatter` 3, `beforeDamage on shatter` 1 | the event is there; the rule of the Lift that Shatters (above) comes with it |
 | `condition enemyPhysical` 1, `condition enemyStaggered` 1, `condition consumedAtLeast` 1, `value enemyInflictionStacks` 1 | one function each of `statuses.rs` or `stagger.rs`, called by conditions.rs |
 | `consumeInfliction.stacks` 1, `hit.reaction` 1, `hit.status` 1, `physicalStatus.multiplierKey` 1, `physical status event` 1, `status tweaks` 1, `hit.base` 1, `hit.zoneScale` 1, `DMG vs Staggered in the panel` 1 | one or two lines each with its kit; most are the compiler's (a class of its own, a multiplier folded) |
+| `condition enemyRank`, against 26 enemies | Rossi's ultimate stops elites. The compiler folds the rank; for these the tables give none, and the engine takes the condition as not met. Against 100 elites it is only `action apply` above |
+| `a control-immune enemy`, 2 enemies | a control holds the debuffs of whoever gave it, and not the enemy |
 
 First kits that need nothing else: Wulfgard, Aethertech.
 
@@ -501,6 +503,11 @@ First: Ancient Canal, Eminent Repute, Grand Vision, Grizzled Edge, OBJ Velocitou
 | dives, dodges, the cues no list so far has | with the first list that needs them |
 
 First: 21 weapons and gear sets that lack only this: Umbral Torch, Never Rest, Exemplar, Swordmancer, and so on.
+
+**After the three sets, before a report plays them: stage fights.** Against 306 of the 451 enemies the example team plays
+now. What some stages' enemies have of their own is refused by its field's name: `openingShield` 3, `breakPhases` 2,
+`numberShield`, `teamBuff` and `statusRules` 1 each. They are one round of their own. An enemy without a
+Stagger bar (14) or without attributes at the fight's level (20) stays refused, by that name: there is no fight to compare.
 
 **Deleted in stage 1 because nothing that plays used it**, so to write again with its first kit, not to look for: enemy
 attacks, listeners on Combustion's ticks, control actions and their timers, conditions on being controlled, a value's two
