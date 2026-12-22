@@ -44,6 +44,7 @@ fn holds(fight: &Fight, condition: &Condition, moment: Moment) -> bool {
         Condition::Breached => fight.statuses.breach(now).is_some(),
         Condition::Buff(buff) => fight.buffs.has(*buff, now),
         Condition::Consumed(stacks) => moment.consumed >= *stacks,
+        Condition::Controlled(operator) => fight.acts.controlled() == *operator,
         Condition::EventOperator(by) => moment.operator.is_some_and(|x| holds(fight, &by[x.0], moment)),
         Condition::Infliction { element, at_least } => {
             let infliction = fight.statuses.infliction(now);

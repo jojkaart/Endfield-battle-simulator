@@ -184,7 +184,8 @@ export class Hits {
       sp: sp === undefined ? null : this.spGain(sp, reader, kind, spKind),
       spBeforeDamage: spBeforeDamage === true,
       energy: energy === undefined ? null : times(expressions.value(energy, reader), amountOf(folded.energy)),
-      stagger: poise === undefined || (poiseControlledOnly && operator !== team.controlled) ? null : times(expressions.value(poise, reader), amountOf(folded.stagger)),
+      stagger: poise === undefined ? null : times(expressions.value(poise, reader), amountOf(folded.stagger)),
+      staggersOnlyControlled: poiseControlledOnly === true,
       heals: heals === undefined ? null : healOf(team, heals, kind, operator),
     });
     this.folded.push(folded);

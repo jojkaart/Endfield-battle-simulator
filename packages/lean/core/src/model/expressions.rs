@@ -1,6 +1,6 @@
 //! Conditions and values of a kit: what the fight changes of them (conditions.rs judges them).
 
-use crate::ids::{BuffId, StackId};
+use crate::ids::{BuffId, OperatorId, StackId};
 use crate::kinds::{Element, Reaction};
 use serde::Deserialize;
 
@@ -17,6 +17,8 @@ pub enum Condition {
     Buff(BuffId),
     /// The hit used up at least so many infliction stacks.
     Consumed(i32),
+    /// The player controls this operator, in a team whose controlled operator can change.
+    Controlled(OperatorId),
     /// By who caused the event.
     EventOperator(Vec<Condition>),
     Infliction {

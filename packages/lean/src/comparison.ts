@@ -119,7 +119,7 @@ interface CoreState {
   readonly casts: number;
   readonly now: number;
   readonly schedule: { readonly entries: readonly { readonly due: { readonly frame: number } }[] };
-  readonly acts: { readonly operators: readonly { readonly running: Acting | null; readonly chain: readonly (NextStep | null)[] }[] };
+  readonly acts: { readonly controlled: number; readonly operators: readonly { readonly running: Acting | null; readonly chain: readonly (NextStep | null)[] }[] };
   readonly buffs: { readonly active: readonly ActiveBuff[] };
   readonly statuses: Statuses;
   readonly stagger: { readonly bar: number; readonly staggered_until: number | null };
@@ -127,7 +127,7 @@ interface CoreState {
   readonly energy: { readonly amounts: readonly number[] };
   readonly stacks: { readonly counts: readonly number[] };
   readonly cooldowns: { readonly over: readonly number[] };
-  readonly limits: { readonly waiting: readonly { readonly trigger: number; readonly until: number; readonly operator: number | null; readonly cast: number | null }[] };
+  readonly limits: { readonly waiting: readonly { readonly trigger: number; readonly until: number; readonly on: "Anything" | { readonly By: number } | { readonly Of: number } }[] };
   readonly windows: { readonly open: readonly (OpenWindow | null)[] };
   readonly stops: { readonly running: readonly { readonly start: number; readonly length: number }[] };
 }
@@ -281,6 +281,7 @@ interface State {
   readonly acting: readonly string[];
   readonly buffs: readonly string[];
   readonly casts: number;
+  readonly controlled: number;
   readonly cooldowns: readonly number[];
   readonly energy: readonly number[];
   /** By operator, so far: for the SP the team spent, and from hits. */
@@ -333,6 +334,7 @@ function engineWords(state: TimelineState, names: Names): State {
     breach: breach ? [breach.level, breach.expiresAt] : null,
     buffs: state.buffs.map((x) => buffWords(`${x.owner} ${x.id}`, { given: x.appliedAt, ends: x.expiresAt, nextTick: x.nextTick, recorded: x.records?.total ?? 0, kept: x.cast !== undefined })).sort(),
     casts: state.casts.length,
+    controlled: names.operators.indexOf(state.controlled),
     cooldowns: names.skills.map((skill) => state.readyAt[skill.id] ?? 0),
     energy: names.operators.map((operator) => state.energy[operator] ?? 0),
     energyGiven: names.operators.map((operator) => state.energyGained[operator] ?? {}).map(({ sp = 0, ...kits }) => [sp, Object.values(kits).reduce((sum, more) => sum + more, 0)]),
@@ -398,15 +400,16 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
       return buffWords(`${owner} ${id}`, { given: x.given, ends: x.ends, nextTick: x.next_tick, recorded: x.recorded, kept: x.kept_by !== null });
     }).sort(),
     casts: state.casts,
+    controlled: state.acts.controlled,
     cooldowns: state.cooldowns.over,
     energy: state.energy.amounts,
     energyGiven: statistics.energy.map(({ fromSpentSp, fromKits }) => [fromSpentSp, fromKits]),
     frozenUntil: Math.max(statuses.frozen_until, now),
     infliction: infliction && infliction.ends > now ? [infliction.element, infliction.stacks, infliction.ends] : null,
-    limits: state.limits.waiting.flatMap(({ trigger, until, operator, cast }) => {
+    limits: state.limits.waiting.flatMap(({ trigger, until, on }) => {
       const { owner, id } = names.triggers[trigger] as Names["triggers"][number];
-      if (cast !== null) return [`${owner}:${id}@${cast}`];
-      return until > now && until < NEVER ? [`${owner}:${id}${operator === null ? "" : `:${names.operators[operator]}`} until ${until}`] : [];
+      if (on !== "Anything" && "Of" in on) return [`${owner}:${id}@${on.Of}`];
+      return until > now && until < NEVER ? [`${owner}:${id}${on === "Anything" ? "" : `:${names.operators[on.By]}`} until ${until}`] : [];
     }).sort(),
     nextAttacks: state.acts.operators.map(({ chain }) => step(chain)),
     reactions: reactions.flatMap((x, i) => (x && x.ends > now ? [`${REACTIONS[i]} ${x.level} to ${x.ends}, next tick ${frameOf(i === 0 ? x.next_tick : undefined)}`] : [])).sort(),

@@ -16,6 +16,8 @@ pub struct Skill {
     pub finisher: bool,
     /// Cast beside the operator's running skill, which goes on.
     pub beside: bool,
+    /// The player controls its operator from then on.
+    pub takes_control: bool,
     pub sp_cost: f64,
     pub energy_cost: f64,
     /// What a press of it needs besides its costs; None: no press casts it.

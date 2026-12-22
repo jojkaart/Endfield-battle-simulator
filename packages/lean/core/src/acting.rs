@@ -105,11 +105,21 @@ struct OperatorActs {
 #[derive(Clone, Serialize)]
 pub struct Acts {
     operators: Vec<OperatorActs>,
+    /// Whom the player controls.
+    controlled: OperatorId,
 }
 
 impl Acts {
     pub fn new(model: &Model) -> Acts {
-        Acts { operators: vec![OperatorActs::default(); model.operators.len()] }
+        Acts { operators: vec![OperatorActs::default(); model.operators.len()], controlled: model.controlled }
+    }
+
+    pub fn controlled(&self) -> OperatorId {
+        self.controlled
+    }
+
+    pub fn control(&mut self, operator: OperatorId) {
+        self.controlled = operator;
     }
 
     pub fn running(&self, operator: OperatorId) -> Option<&Acting> {

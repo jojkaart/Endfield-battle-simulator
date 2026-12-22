@@ -12,7 +12,7 @@ use crate::holds::{freeze, hit_stop};
 use crate::ids::{CastId, OperatorId, SkillId, TriggerId};
 use crate::kinds::SkillKind;
 use crate::landing::land_hit;
-use crate::limits::Waiting;
+use crate::limits::{Waiting, What};
 use crate::model::{Action, Choice, ComboOpening, Deed, JumpNow, Model, Per, TriggeredHit};
 use crate::schedule::{Coming, ComingHit, Due, OfCast, Read};
 use crate::statistics::EnergyFrom;
@@ -68,7 +68,7 @@ fn hear_one(model: &Model, fight: &mut Fight, index: usize, phase: Option<Phase>
     let acts = |id: &TriggerId| {
         let trigger = &model.triggers[id.0];
         let hears = phase.is_none_or(|phase| phase == event.what.phase(trigger.before_damage))
-            && (!trigger.by_controlled || event.operator == model.controlled)
+            && (!trigger.by_controlled || event.operator == fight.acts.controlled())
             && trigger.only_from.as_ref().is_none_or(|kinds| kinds.contains(&from));
         hears && met(fight, trigger.condition.as_ref(), Moment::of(&event))
     };
@@ -93,13 +93,12 @@ fn starts(model: &Model, fight: &mut Fight, id: TriggerId, by: OperatorId, cast:
     for limit in &trigger.limits {
         let held = if limit.on_world_clock { fight.stops.hold_on_new_timer(model, now, None) } else { 0 };
         let until = limit.frames.map_or(NEVER, |frames| now + frames + held);
-        let operator = (limit.per == Per::Operator).then_some(by);
-        let cast = cast.filter(|_| limit.per == Per::Cast);
-        if limit.per != Per::Cast || cast.is_some() {
-            fight
-                .limits
-                .start(Waiting { trigger: id, until, on_world_clock: limit.on_world_clock, operator, cast }, now);
-        }
+        let on = match limit.per {
+            Per::Cast => cast.map(What::Of),
+            Per::Operator => Some(What::By(by)),
+            Per::Trigger => Some(What::Anything),
+        };
+        on.into_iter().for_each(|on| fight.limits.start(Waiting { trigger: id, until, on }, now));
     }
     true
 }
@@ -173,7 +172,7 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment:
             gain(model, fight, owner, more, EnergyFrom::AKit);
         }
         Deed::GiveSp(gains) => gain_sp(model, fight, gains.of(kind), owner, *moment),
-        Deed::Heal(given) => heal(model, fight, given, owner, event.operator),
+        Deed::Heal(given) => heal(fight, given, owner, event.operator),
         Deed::HitStop(stop) => hit_stop(fight, owner, stop),
         Deed::Hits { hits, now } => schedule_hits(model, fight, hits, *now, event),
         Deed::JudgeJump { skill, jump } => judge_jump(model, fight, *skill, *jump, *moment),

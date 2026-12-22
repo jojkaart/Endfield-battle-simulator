@@ -65,6 +65,8 @@ class RuleCompiler {
       return { input: "attack", press };
     }
     this.gaps.lackIf(cast === "dive" || cast === "finisher", this.where, `a ${cast} press`);
+    // Until the player attacks with whomever they control, and swaps back.
+    this.gaps.lackIf(cast === "ultimate" && this.names.takingControl.includes(number), this.where, `an ultimate that takes control, of ${operator},`);
     const shown = this.names.skills.flatMap((skill, i) => (skill.operator === number && skill.label === shows ? [i] : []));
     this.gaps.lackIf(shows !== undefined && shown.length === 0, this.where, `a button of ${operator} that shows ${shows}, no skill of theirs,`);
     return { input: { button: { operator: number, kind: cast, shows: shows === undefined ? null : shown } }, press };

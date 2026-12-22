@@ -10,7 +10,7 @@ use crate::holds::slow_down;
 use crate::ids::{CastId, HitId, OperatorId, SkillId};
 use crate::kinds::SkillKind;
 use crate::model::{Leaves, MOST_LINKS, Model};
-use crate::schedule::{Coming, ComingHit, Due, OfCast, Read};
+use crate::schedule::{AttackAfter, Coming, ComingHit, Due, OfCast, Read};
 use crate::statistics::EnergyFrom;
 use crate::time::NEVER;
 
@@ -47,7 +47,23 @@ pub fn cast(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) -> C
         fight.cooldowns.start(id, fight.now, frames);
     }
     slow_down(model, fight, operator, skill.slows_as, &skill.slowdowns[path]);
+    if skill.takes_control {
+        take_control(model, fight, operator);
+    }
     cast
+}
+
+/// The player controls this operator from now on; who was controlled attacks by themselves again after their delay.
+fn take_control(model: &Model, fight: &mut Fight, operator: OperatorId) {
+    let left = fight.acts.controlled();
+    if left == operator {
+        return;
+    }
+    fight.acts.control(operator);
+    fight.schedule.cancel_attacks(operator);
+    let frame = fight.now + model.operators[left.0].attack_delay;
+    let what = Coming::TeammateAttack(AttackAfter::APause);
+    fight.schedule.add(model, Due { frame, clock: left, cast: None, what });
 }
 
 /// The number of the path it takes (model.rs `Skill.slowdowns`): its jumps are judged as it starts.

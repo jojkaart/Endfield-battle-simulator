@@ -23,6 +23,7 @@ use serde::Deserialize;
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Model {
     pub fight_frames: Frame,
+    /// Whom the player controls at the start.
     pub controlled: OperatorId,
     pub operators: Vec<Operator>,
     pub skills: Vec<Skill>,

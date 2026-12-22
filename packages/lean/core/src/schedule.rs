@@ -130,8 +130,6 @@ struct Entry {
     step: Step,
     order: usize,
     number: usize,
-    /// It can use up an infliction, as a hit of a cast.
-    consumes: bool,
 }
 
 impl Entry {
@@ -160,29 +158,25 @@ impl Schedule {
         let step = due.what.step();
         let by_operator = matches!(step, Step::Hit | Step::TeammateAttack);
         let order = if by_operator { model.operators[due.clock.0].order_in_frame } else { 0 };
-        let consumes = match due.what {
-            Coming::Hit(hit) => model.hits[hit.hit.0].consumes,
-            Coming::Burst { .. } | Coming::Actions { .. } | Coming::Energy { .. } => false,
-            Coming::Jump(_) | Coming::End | Coming::TeammateAttack(_) => false,
-        };
-        let new = Entry { due, step, order, number: self.added, consumes };
+        let new = Entry { due, step, order, number: self.added };
         let index = self.entries.partition_point(|x| x.place() > new.place());
         self.entries.insert(index, new);
         self.added += 1;
     }
 
     /// The next to come: its number in the schedule for `take`, its frame and its step.
-    pub fn next(&self) -> Option<(usize, Frame, Step)> {
+    pub fn next(&self, model: &Model) -> Option<(usize, Frame, Step)> {
         let first = self.entries.last()?;
-        let index = if first.step == Step::Hit { self.consumer_first(first.due.frame) } else { None };
+        let index = if first.step == Step::Hit { self.consumer_first(model, first.due.frame) } else { None };
         Some((index.unwrap_or(self.entries.len() - 1), first.due.frame, first.step))
     }
 
-    /// The hits of an operator with one that uses up an infliction land before the others' on their frame.
-    fn consumer_first(&self, frame: Frame) -> Option<usize> {
+    /// The hits of an operator whose cast's hit uses up an infliction land before the others' on their frame.
+    fn consumer_first(&self, model: &Model, frame: Frame) -> Option<usize> {
         let hits =
             || self.entries.iter().enumerate().rev().take_while(|(_, x)| (x.due.frame, x.step) == (frame, Step::Hit));
-        let (_, consumer) = hits().find(|(_, x)| x.consumes)?;
+        let consumes = |x: &Entry| matches!(x.due.what, Coming::Hit(coming) if model.hits[coming.hit.0].consumes);
+        let (_, consumer) = hits().find(|(_, x)| consumes(x))?;
         hits().find(|(_, x)| x.due.clock == consumer.due.clock).map(|(index, _)| index)
     }
 
@@ -229,6 +223,11 @@ impl Schedule {
     pub fn cancel(&mut self, cast: CastId, now: Frame) {
         let stays = |x: &Entry, of: OfCast| of.still_leaves(now).is_none() && x.step != Step::SkillPath;
         self.entries.retain(|x| x.of_cast(cast).is_none_or(|of| stays(x, of)));
+    }
+
+    /// An operator no longer attacks by themselves.
+    pub fn cancel_attacks(&mut self, operator: OperatorId) {
+        self.entries.retain(|x| x.step != Step::TeammateAttack || x.due.clock != operator);
     }
 
     pub fn cancel_hits(&mut self, hits: &[HitId]) {

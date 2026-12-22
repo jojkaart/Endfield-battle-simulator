@@ -90,7 +90,7 @@ fn hold_world(model: &Model, fight: &mut Fight, hold: Hold) {
     fight.enemy_attacks.hold(hold);
     fight.buffs.hold(model, hold, false);
     fight.windows.hold(hold);
-    fight.limits.hold(hold);
+    fight.limits.hold(model, hold);
 }
 
 fn hold_operator(fight: &mut Fight, operator: OperatorId, hold: Hold) {
