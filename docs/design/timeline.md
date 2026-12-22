@@ -164,12 +164,12 @@ with the kit's own `scale`; `gamedata dilations --targeted` prints each
 skill dilation's frame); the loader reads its one TimeDilationAction's curve
 (sampled mid-frame as a slow-down's) and its effectTargets (targetSource
 4 the holder, 1 the source, 0 the context's target), and the engine
-holds each clock it names by the frames the curve takes (Σ 1 − scale),
-as a stop is held (shifted at its start, exact once it ends): the
+holds each clock it names by the frames the curve takes (Σ 1 − scale; an
+operator's by what it has taken when each frame is reached): the
 owner's own clock (its current action, so its next press, and what that
 cast still has to do; not a projectile or entity already out, round 91:
 Tangtang's spouts tick on time through her battle skill's stops; not the
-buffs on it, which run on, round 89:
+buffs on it but those that end with the cast: they run on, round 89:
 Rossi's Wolven Blood ends on time across her combo's hit-stops, and held
 by them 8f32 lost 50 plain hits and 1b17 28; not its Arts
 Bursts), as a perfect dodge holds the dodger, and the enemy's (its
@@ -215,13 +215,25 @@ main character, so a teammate's own attacks run unheld (Last Rite's attack
 battle skills', combos' and ultimates' ask for nothing, so they hold a
 teammate too (Pogranichnik's battle skill 4.3 of 4.5 frames, Arclight's
 combo 4.0 and 4.6 of 4). They sit under a hit's target search, so one does
-nothing while the enemy is away (actions.ts). Frames held (skillData.ts
-`HIT_STOP_SHARES`): a direct curve's own (Σ 1 − scale); the named curves
-aren't in the data, so their share of the duration comes from the logs'
-gaps between two landings of one cast and from the chains' offsets
-(scripts/probes/hitstop/held-share.ts, `zmdlogs unaided --all
---chain-pairs --offsets`): `char_normal_attack` all of it,
-`char_hard_stop` 0.85, the rest (`common` among them, few samples) 0.95.
+nothing while the enemy is away (actions.ts). A stop is its time scale in
+each frame (CompiledHitStop.scales): a direct curve's own; the named curves
+aren't in the data, so theirs is one scale over the whole length, from the
+logs' gaps between two landings of one cast
+(scripts/probes/hitstop/held-share.ts; skillData.ts `MEASURED_HIT_STOPS`:
+`char_normal_attack` 0, `char_hard_stop` 0.2, `common` 0.05), or assumed
+(`ASSUMED_HIT_STOPS`); a curve in neither list is refused. What comes after
+the stop is later by all it holds, what falls inside it by what it has held
+when that frame is reached (events.ts `heldFrames`): Last Rite's attack 3
+stops at 26 from ×0.30 down, so its hit at 27 comes 4 frames later, not 10
+(the logs: 3.9 to 5.8). The test of the lengths is the next attack's start
+(scripts/probes/hitstop/chain-offsets.ts).
+While it is stopped the operator casts nothing, an ultimate excepted
+(Acting.stoppedUntil, timing.ts `actionGate`; the logs' battle skills and
+combos wait for the stop's end; open-problems "Known model errors" 5). A
+buff that ends with the cast ends as much later as the action does, and
+what its own timer has left is counted without those frames
+(ActiveBuff.skipped), so Laevatain's Twilight waits for her whole battle
+skill.
 A press judged while a stop of the running cast is still to come waits for
 it (timing.ts `mayMove`). The loader gives each landing the frames its own
 cast's stops hold it by (KitHit.ownHeld, per landing), which `loggedDelay`

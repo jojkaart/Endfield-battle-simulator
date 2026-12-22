@@ -137,13 +137,44 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    hit-stops aren't held**: fixed (round 91,
    docs/journal/2026-12-22-05-round-91-a-melee-operator-s-own-hit-stops-hold-their-clock.md;
    docs/design/timeline.md "A skill's HitStopActions").
-   **Still possible:** the stops whose condition the compiler can't say
-   (listed there); how much of its length `common` holds (7 gaps); Arcane's
-   attack 5 → 1, Rossi's attack 5 → 1 and Zhuang Fangyi's attack 3 → 4
-   pressed before their window in the logs, which no stop explains;
-   Camille's second combo as a teammate's, whose hits at frames 20 and 33
-   come 6.4 frames apart instead of 13 (6 gaps): 4e5e's battle skill at
-   63.01 s then reads 8 frames before the combo lets it start.
+   **Still possible** (`node scripts/probes/hitstop/chain-offsets.ts
+   --steps`, `held-share.ts`; none moves a chain by more than a few
+   frames):
+   - The stops whose condition the compiler can't say (listed there), and
+     the curves no log shows (skillData.ts ASSUMED_HIT_STOPS, read at
+     ×0.95 held): Alesh's combo (54 of its 130 frames) and Estella's combo
+     and finisher rest on them, and no log has Estella's chain in control.
+     `common` has 7 gaps, all of Kay's ultimate.
+   - One stop of `char_normal_attack` reads shorter than its length: the
+     0.65 s of Laevatain's empowered battle skill in Twilight (frame 98)
+     holds 20 frames here; her combos start 13 to 18 frames after its hit
+     (15 of 18), which about 16 would fit. So the check flags 15 logged
+     combos as INSIDE, 3 to 5 frames early. The stops under 8 frames hold
+     their whole length.
+   - Whether an operator can act in the freeze: battle skills and combos
+     wait for its end in the logs (4 of 87 and 0 of 68 start inside, but for
+     the stop above), as the engine has it. Ultimates and dodges are
+     **assumed** free: 2 of 12 ultimates start 4 frames into a stop of 6,
+     and 2 of Typhoeus's follow her 5th arrow by 2 and 17 frames (its stop:
+     10); a log records no dodge.
+   - Rossi's attack 5 → 1. The engine lets the next chain start from the
+     exclusive frame, 30, and her stop holds 7: 12 of the 34 logged
+     restarts come at 37 to 41, **12 at 25 to 29.5, before even the
+     unheld 30, unexplained**, 7 between, 3 late. The 12 are in five fights
+     (4e5e, 8f32, d572, 207f, 9a80), three of d572's right beside ones that
+     wait; nothing of hers or a teammate's lies between, the chain before
+     and after is like the others', and neither the crit nor a status sets
+     them apart. Arcane's attack 5 → 1 has such a group too (exclusive 41,
+     19 of 58 at 32 to 37).
+   - Rossi's combo sequence 1 holds 7 frames; 11 gaps say 4.4 ± 0.6.
+   - Zhuang Fangyi's attack 3 → 4, pressed before its window.
+   - Camille's second combo as a teammate's, whose hits at frames 20 and 33
+     come 6.4 frames apart instead of 13 (6 gaps): 4e5e's battle skill at
+     63.01 s then reads 8 frames before the combo lets it start.
+   - Code: kits.ts `skillDilationOf` walks the raw file for a stop the
+     compiled skill's hitStops has; clock.ts `dilateClocks` holds the
+     operator's running cast, not the one that made the stop (they differ
+     only in a replay's kept tail).
 
 ## Mimino (game 1.7.2): her first logs (batch 6, 2026-12-18)
 
