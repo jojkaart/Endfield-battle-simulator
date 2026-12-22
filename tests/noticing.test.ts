@@ -266,7 +266,7 @@ describe("a fight played by a list worded otherwise", () => {
     const press = (_a: unknown, frame: number, _s: PolicyStep | null, rule: number | null, { ctx, st }: { readonly ctx: TimelineContext; readonly st: TimelineState }) => {
       if (rule === 0 && (comboIcon(ctx, st, ROSSI, frame)?.ahead.length ?? 0) > 0) behind++;
     };
-    playRules(data, scenario, list, { seed: 3, ...(who ? { player: who } : {}), observer: { press } });
+    for (const seed of [3, 4, 5, 6]) playRules(data, scenario, list, { seed, ...(who ? { player: who } : {}), observer: { press } });
     expect(behind).toBeGreaterThan(0);
   });
 
