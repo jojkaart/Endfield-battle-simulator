@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/scenario.schema.json",
-  "description": "Si, Gilberta, Rossi, Akekuri: Gilberta in Mimino's slot, the best of 26 candidates (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot? (round 86)\"). Si, Rossi and Akekuri as examples/si-mimino-rossi-akekuri.scenario.json; Gilberta P2 (the owner's), the build of examples/gilberta-usp02.json: skills 9/12/12/12, Delivery Guaranteed 9/9/4, placeholder gear (three Eternal Xiranite pieces) at full artifice, not the owner's. Full ultimate energy at the start. For rule lists only (efsim rules with si-gilberta-rossi-akekuri.rules.json, or -precise.rules.json): no timeline rotation.",
+  "description": "Si, Gilberta, Rossi, Akekuri: Gilberta in Mimino's slot, the best of 26 candidates (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot? (round 88)\"). Si, Rossi and Akekuri as examples/si-mimino-rossi-akekuri.scenario.json; Gilberta P2 (the owner's), the build of examples/gilberta-usp02.json: skills 9/12/12/12, Delivery Guaranteed 9/9/4, placeholder gear (three Eternal Xiranite pieces) at full artifice, not the owner's. Full ultimate energy at the start. For rule lists only (efsim rules with si-gilberta-rossi-akekuri.rules.json, or -precise.rules.json): no timeline rotation.",
   "team": [
     {
       "operator": "chr_0036_jsspsi",
