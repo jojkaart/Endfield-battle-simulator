@@ -163,7 +163,7 @@ export class Skills {
     });
   }
 
-  /** The number of a slow-down's curve. */
+  /** The number of a slow-down's curve (a hit-stop has none: acting.ts). */
   curve(scales: readonly number[]): number {
     const same = (x: readonly number[]) => x.length === scales.length && x.every((scale, i) => scale === scales[i]);
     const known = this.curves.findIndex(same);

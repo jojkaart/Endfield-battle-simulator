@@ -30,7 +30,7 @@ pub struct Model {
     pub buffs: Vec<Buff>,
     pub triggers: Vec<Trigger>,
     pub classes: Vec<DamageClass>,
-    /// The scales of slow-downs, frame by frame: 1 is full speed.
+    /// The scales of slow-downs, frame by frame: 1 is full speed. A hit-stop says itself how long it holds.
     pub curves: Vec<Vec<f64>>,
     pub windows: Vec<Window>,
     pub listeners: Listeners,

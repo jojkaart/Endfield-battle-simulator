@@ -112,7 +112,7 @@ pub fn act(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by: Op
             Deed::ExtendBuff { buff, frames } => extend_buff(fight, *buff, frames, moment),
             Deed::GiveBuff(buff) => give_buff(model, fight, *buff, owner, moment),
             Deed::GiveSp(gains) => gain_sp(model, fight, gains.of(kind), owner, moment),
-            Deed::HitStop(curve) => hit_stop(model, fight, owner, *curve),
+            Deed::HitStop(stop) => hit_stop(fight, owner, stop),
             Deed::Hits { hits, now } => schedule_hits(model, fight, hits, *now, event),
             Deed::JudgeJump { skill, jump } => judge_jump(model, fight, *skill, *jump, moment),
             Deed::OpenCombo(opening) => open_combo(fight, opening, event.count, kind),
@@ -171,8 +171,9 @@ fn judge_jump(model: &Model, fight: &mut Fight, skill: SkillId, jump: usize, mom
         return;
     }
     let skipped = Skip { from: jump.at, to: jump.to };
-    fight.schedule.drop_jump(acting.cast, skipped);
-    if met(fight, jump.condition.as_ref(), moment) {
+    if !met(fight, jump.condition.as_ref(), moment) {
+        fight.schedule.drop_jump(acting.cast, skipped);
+    } else if !fight.schedule.has_jump(acting.cast, skipped) {
         let frame = fight.now + jump.at - playing;
         let cast = Some(OfCast { cast: acting.cast, leaves: Some(frame) });
         let what = Coming::Jump(skipped);

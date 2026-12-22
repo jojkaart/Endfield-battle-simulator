@@ -2,7 +2,7 @@
 
 use super::SpGain;
 use super::expressions::{Condition, Value};
-use crate::ids::{BuffId, ClassId, CurveId, GroupId, HitId, OperatorId, SkillId, WindowId};
+use crate::ids::{BuffId, ClassId, GroupId, HitId, OperatorId, SkillId, WindowId};
 use crate::kinds::{BySkillKind, SkillKind};
 use crate::time::Frame;
 use serde::Deserialize;
@@ -141,7 +141,7 @@ pub enum Deed {
     /// apart.
     GiveSp(BySkillKind<SpGain>),
     /// Slows its operator's own clock.
-    HitStop(CurveId),
+    HitStop(HitStop),
     /// Hits of its own; `now`: those of frame 0 land inside the event.
     Hits {
         hits: Vec<TriggeredHit>,
@@ -153,6 +153,14 @@ pub enum Deed {
         jump: usize,
     },
     OpenCombo(ComboOpening),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct HitStop {
+    pub length: Frame,
+    /// How long it holds a clock until that has played so many of its own frames, by their number; the last is all of it.
+    pub held: Vec<Frame>,
 }
 
 #[derive(Deserialize)]

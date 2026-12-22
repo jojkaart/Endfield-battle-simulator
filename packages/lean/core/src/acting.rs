@@ -163,8 +163,9 @@ impl Acts {
 
     /// The running skill has a hit-stop.
     pub fn stop(&mut self, operator: OperatorId, until: Frame) {
-        let running = self.operators[operator.0].running.as_mut().expect("a hit-stop of an operator without a skill");
-        running.stopped_until = until;
+        if let Some(acting) = &mut self.operators[operator.0].running {
+            acting.stopped_until = until;
+        }
     }
 
     /// The operator's clock stands still.

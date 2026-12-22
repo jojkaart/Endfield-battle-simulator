@@ -1,6 +1,6 @@
 // The actions that hit, and those on the operators' skills (packages/lean/core/src/triggers.rs): combo windows, jumps,
 // hit-stops.
-import { COMBO_WINDOW_FRAMES, FPS } from "@efsim/engine";
+import { COMBO_WINDOW_FRAMES, FPS, heldFrames } from "@efsim/engine";
 import type { Compile } from "./actions.ts";
 
 export const triggerHits: Compile<"hits"> = (parts, { kind: _kind, hits, now, ...rest }, reader) => {
@@ -38,7 +38,10 @@ export const judgeJump: Compile<"judgeJump"> = ({ team, skills }, { kind: _kind,
 };
 
 /** What else the action has says where its scales are from. */
-export const hitStop: Compile<"timeDilation"> = ({ team, skills }, { scales, operator, target }, reader) => {
+export const hitStop: Compile<"timeDilation"> = ({ team }, { scales, operator, target }, reader) => {
   team.gaps.lackIf(target, reader.where, "a hit-stop on the target");
-  return operator ? { hitStop: skills.curve(scales) } : null;
+  if (!operator) return null;
+  const played = Math.ceil(scales.reduce((all, scale) => all + scale, 0));
+  const held = [...Array.from({ length: played }, (_, own) => heldFrames(scales, own)), heldFrames(scales)];
+  return { hitStop: { length: scales.length, held } };
 };

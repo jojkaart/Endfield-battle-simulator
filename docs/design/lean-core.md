@@ -445,6 +445,12 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   in the engine (policy.ts `stagger`) and so in the core (stagger.rs `filled`), though both let that hit begin with an
   empty one: a rule like "below 85%" is held up for so long after each Stagger. What decides it: a log's bar
   (`zmdlogs stagger`) in an entry between a Stagger's end and the next blow. If it reads zero there, the cue is wrong.
+- *A shorter hit-stop inside a longer one* ends it for what the operator may press (`stopped_until` is overwritten), in
+  both engines; the later of the two ends is surely right, and goes into both with main's next round on timing.
+- *After a jump taken inside a hit-stop* what follows keeps the hold of its place before the jump (Laevatain's battle
+  skill in her ultimate), in both.
+- *A burst that starts inside a running slow-down* differs from the engine by a frame in about 1% of random fights, where
+  what is left of the stop is exactly half a frame: nobody's logs could tell.
 - *A teammate's wait for a hit after a jump.* Asked before the jump, both count the frames it will skip into the wait
   (timing.ts `ownHitsLanded`, schedule.rs `last_awaited`), so the teammate's own attacks begin again so much later. What
   decides it: a teammate's skill that jumps before its last hit, with no order to act after it, and the time from that hit
@@ -532,7 +538,7 @@ First: Ancient Canal, Eminent Repute, Grand Vision, Grizzled Edge, OBJ Velocitou
 
 | `two interruptible marks` 4, `skill.windows` 2, `a conditional skill window` 2, `skill.cooldownGroup` 2, `skill.cooldownGroupSets` 1, `a chain with alternatives` 1, `timing recasts` 2, `skill.beside with a condition` 2, `buff.basicAttack` 1 | the compiled skill's lists get longer; `gates.rs` asks a condition |
 | `hit.world` 3, `action hits.world` 2, `hit.enemyDelay` 1, `hit.enemyHeld` 1, `a number of landings the fight changes` 2, `hit.landedCount` 1, `0 landings at 1 frames` 2, `0 landings at 11 frames` 1, `0 landings at 23 frames` 1, `0 landings at 35 frames` 1 | an entry of the schedule says whose clock; a number read as the cast starts (0 landings at a frame: none until the fight says more) |
-| `skill.takesControl` 2, `hit.followsControlled` 1, `action endControl` 1, `timing resets (a dilation back to 1)` 1, `a hit-stop on the target` 1 | the controlled operator becomes state: `fight`, not `model`; the last three are `stops.rs` and `holds.rs` |
+| `skill.takesControl` 2, `hit.followsControlled` 1, `action endControl` 1, `timing resets (a dilation back to 1)` 1, `a hit-stop on the target` 1 | the controlled operator becomes state: `fight`, not `model`; the last three are `stops.rs` and `holds.rs`, the very last also the deed (model/effects.rs `HitStop`) and the compiler's `hitStop` (acting.ts) |
 | `event heal` 6, `event linkGained` 2 | heals: who healed whom is all a kit asks; a Link given, where set B gives it |
 | dives, dodges, the cues no list so far has | with the first list that needs them |
 

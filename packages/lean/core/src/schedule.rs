@@ -200,9 +200,12 @@ impl Schedule {
         self.hold_entries(hold, |x| x.due.clock == operator && x.step == Step::Burst);
     }
 
-    /// A hit-stop slows a cast: what hasn't left it by `now` comes at a `later` frame.
-    pub fn hit_stop(&mut self, cast: CastId, now: Frame, later: impl Fn(Frame) -> Frame) {
-        self.move_entries(later, |x| x.of_cast(cast).is_some_and(|of| of.leaves.is_none_or(|frame| frame > now)));
+    /// A hit-stop slows an operator's cast: what hasn't left it by `now` comes at a `later` frame. A hit whose launch
+    /// nobody knows still leaves here, while for the end of its cast it has left: what isn't known has to be one or the
+    /// other, and the engine takes it so.
+    pub fn hit_stop(&mut self, operator: OperatorId, cast: CastId, now: Frame, later: impl Fn(Frame) -> Frame) {
+        let still_leaves = |of: OfCast| of.leaves.is_none_or(|frame| frame > now);
+        self.move_entries(later, |x| x.due.clock == operator && x.of_cast(cast).is_some_and(still_leaves));
     }
 
     fn hold_entries(&mut self, hold: Hold, held: impl Fn(&Entry) -> bool) {
@@ -253,6 +256,10 @@ impl Schedule {
     pub fn drop_jump(&mut self, cast: CastId, jump: Skip) {
         let is = |x: &Entry| x.of_cast(cast).is_some() && matches!(x.due.what, Coming::Jump(skip) if skip == jump);
         self.entries.retain(|x| !is(x));
+    }
+
+    pub fn has_jump(&self, cast: CastId, jump: Skip) -> bool {
+        self.of_cast(cast).any(|(_, due)| matches!(due.what, Coming::Jump(skip) if skip == jump))
     }
 
     /// The last frame a teammate waits for after a cast before going on by itself: the hits and awaited actions still
