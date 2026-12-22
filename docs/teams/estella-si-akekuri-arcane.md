@@ -1,5 +1,9 @@
 # Estella, Si, Akekuri, Arcane (the owner's team, 2026-11-14)
 
+> **The numbers on this page are too high** (2026-12-22). They predate round 91, which holds a melee operator's
+> clock at its own hit-stops: this team's list plays −8.4% since (32 paired seeds, both starts). The coming
+> round that drops combo triggers during a cooldown (round 94) searches the lists again and replaces them.
+
 The owner wants this team simulated as well as possible; it is the
 current priority. Example: [examples/estella-si-akekuri-arcane.scenario.json](../../examples/estella-si-akekuri-arcane.scenario.json)
 (the owner's builds, 2026-11-14: Estella P5, JET 9/9/5; Si P0, Jade Vessel

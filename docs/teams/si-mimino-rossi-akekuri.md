@@ -1,5 +1,9 @@
 # Si, Mimino, Rossi, Akekuri (the owner's team, 2026-12-21)
 
+> **The numbers on this page are too high** (2026-12-22). They predate round 91, which holds a melee operator's
+> clock at its own hit-stops: this team's list plays −8.2% since (32 paired seeds, both starts). The coming
+> round that drops combo triggers during a cooldown (round 94) searches the lists again and replaces them.
+
 The team the owner plays now (game 1.7), Akekuri in the
 Endministrator's place ([the old team's page](si-mimino-rossi-endmin.md)
 has the sweep that found her, round 80). Rhodagn Lv90, 300 s, with full
