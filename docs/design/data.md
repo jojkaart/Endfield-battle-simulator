@@ -602,10 +602,9 @@ team SP and a layer for the rest of the fight (timeline `stagerules.ts`
 holder, the oldest going). Tower 25's Pierced File stages
 (indie_battletower025*, buff_tower_025_combo_cd_down_on_combo): combo DMG
 +0.5, and per combo 10 natural SP and a layer of attribute 100 (named
-`ComboSkillCooldownReduction`, ours) +0.04, which the engine reads as a
-second rate of a combo cooldown's recovery beside attribute 93 (1 + 0.04
-a layer; timeline `resources.ts` comboRate): the six logs' COOLDOWN lines
-go from 100 to 9 and their tightest combo pairs sit at 0–0.5 s of slack.
+`ComboSkillCooldownReduction`, ours) +0.04, each ×0.96 on a combo
+cooldown's length (timeline `resources.ts` comboRate; the evidence:
+docs/open-problems.md "Time gates" 4).
 A fight against several enemies of one template, which the log names by one
 enemy id (so the import couldn't put it under fixtures/multi-target/), is
 the fixture's hand-written `severalTargets` with its evidence (2026-11-27,

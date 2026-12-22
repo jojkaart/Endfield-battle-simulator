@@ -817,11 +817,13 @@ unexplained:
   1 s 41% (the slowest third of the logs) to 83% (the quickest) of the time, and one from inside the cooldown 22–25% in
   both: the quick ones leave it as often as the slow.
 - **The pressed ones follow the trigger, not the cooldown's end.** An ordinary icon is pressed a median 0.77 s after its
-  trigger. After a trigger 0.5–2 s inside the cooldown (Typhoeus left out) the 35 presses come a median 0.72 s after the
-  trigger and 0.00 s after our cooldown's end, 19 of them before that end; the other 16 fit a delay from the trigger
-  better by 14.8 in log-likelihood. A kept icon would come up at the end
+  trigger. After a trigger 0.5–2 s inside the cooldown (Typhoeus left out) 28 presses come at a trigger's delay, not at
+  the end's, 14 of them before our cooldown's end (corrected in round 95: round 94 counted 35 and 19, its report
+  ignoring a cooldown's later cuts). A kept icon would come up at the end
   and be pressed 0.77 s after it. So in the game those cooldowns were over at the trigger: ours end late there, by up
-  to about 2 s, and the trigger was an ordinary one. In the last 0.5 s the two can't be told
+  to about 2 s, and the trigger was an ordinary one. Round 95 (open-problems "Time gates" 9): Tower 25's rate and, by
+  elimination, the log's first press placed late beside a teammate's stop, one case (4d60) unexplained; no error of the
+  cooldown's own on the 475 with no stop there. In the last 0.5 s the two can't be told
   apart (31 presses, 0.67 s after the trigger, 0.47 s after the end): a grace of half a second is as good as our cooldown
   ending that much late, though the shared key was used past 8 such icons and took 2 first.
 - **None of the 78 icons was ever pressed from that window.**
@@ -832,6 +834,9 @@ unexplained:
   cooldowns taken as exact, `trigger` −378, and a kept last 0.5–1 s +70 to +81: that is the 0.5–2 s group above, whose
   presses come before the end. By log 78 prefer `shut`, 3 `trigger` (at most 3.8), 11 neither; by trigger kind every
   one with over 10 cases but `burstApplied`, by operator every one with over 5 but **Typhoeus** (+13).
+  **Corrected in round 95** (771 cooldowns, later cuts followed, at 15950f43; the unfitted half against `shut`): `trigger` −275,
+  `ready` −507, kept in the last 2 s −77, 1 s −12, still true −75, the last 0.5 s +0.6, 0.25 s −3; by log 79 prefer
+  `shut`, 6 `trigger` (at most 1.8), 9 neither. The verdict stands.
 - **A state still true at the cooldown's end** isn't it: 35 of the 78 passed icons had it and 35 of the 51 pressed.
 - **The owner's hard case** (2026-12-22: with an icon at the front whose operator is in her ultimate, nobody's combo
   fires): `trigger` has 8 presses against it, `shut` 2 (3aa6 28.13 s, its trigger 0.1 s after the cooldown's end;
@@ -845,8 +850,8 @@ unexplained:
 older icon up from inside its cooldown: development 63 → 0, hold-outs 33 → 0, all older icons 180 → 121 and 91 → 59;
 shut presses 22 → 65 of 1263 and 10 → 22 of 583 (the hold-outs were not used for the rule: 33 presses explained for 12
 lost). The unaided simulation −25.2 → −27.1% over 97 fights (401 combos dropped against 317): it makes the logged presses, and those
-behind a cooldown that ends late in the engine find no icon. What `shut` leaves to find is therefore ours: why some
-cooldowns end up to 2 s late (open-problems "Time gates" 9).
+behind a cooldown that ends late in the engine find no icon. Those cooldowns are Tower 25's rate, fixed in round 95, and,
+by elimination, the log's first press placed late (open-problems "Time gates" 4 and 9).
 
 The teams' sustained DPS under `shut` (team-ab --variant, 32 seeds, both starts' mean, the lists as tuned under
 `trigger`, so an upper bound of the loss): Estella −10.3% ± 0.4, Ink Melt −9.7% ± 0.8, Si-Mimino-Rossi-Akekuri −13.7% ±

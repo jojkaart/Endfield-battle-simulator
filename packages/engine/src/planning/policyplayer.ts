@@ -2,17 +2,19 @@
 // the random variations from a casual player in reaction times and in how long it takes to notice the condition is
 // fulfilled"). A player profile gives, per class of cue (what the player must notice: a combo icon lighting up, the SP
 // gauge, an ultimate's icon, a corner bar, the enemy's Stagger bar, the enemy's status icons, a buff or count kept in
-// mind, a timer), the delay from a cue's onset to the press: a lognormal body (median, sigma) and a share of onsets
-// missed at first, whose delay is a slower lognormal (the heavy tail). A timer (`since`) is also misjudged both ways:
-// the player's "7 s" is 7 s × (1 + timerError × z), z standard normal (clipped at ±TIMER_CLIP), drawn per onset.
+// mind, a timer), the delay from a thing coming true to the player having noticed it (noticing.ts): a lognormal body
+// (median, sigma) and a share missed at first, whose delay is a slower lognormal (the heavy tail). A timer (`since`) is
+// also misjudged both ways: the player's "7 s" is 7 s × (1 + timerError × z), z standard normal (clipped at
+// ±TIMER_CLIP), drawn per wait.
 //
 // Without a profile (PolicyOptions.player absent) the driver keeps its one uniform delay (0.3 s ± 50% by default):
-// the profile named `tight` in the CLI, every example's and test's numbers. The delays are drawn from the same uniform
-// draw per rule onset (policy.ts policyDelay: common random numbers), through each class's quantile function, which is
-// monotone in the draw, so two runs that differ a little still draw delays that line up.
+// the profile named `tight` in the CLI, every example's and test's numbers. The delays come from uniform draws (policy.ts
+// policyDelay: common random numbers) through each class's quantile function, which is monotone in the draw, so two runs
+// that differ a little still draw delays that line up.
 
-import { EngineError } from "../core.ts";
-import type { PolicyCue, RuleList } from "./policy.ts";
+import { EngineError, FPS } from "../core.ts";
+import type { Reactions } from "./noticing.ts";
+import type { PolicyCue } from "./policy.ts";
 
 /**
  * What a cue makes the player notice (the owner's description of the HUD, 2026-12-19, in docs/design/rules.md "The
@@ -25,7 +27,8 @@ import type { PolicyCue, RuleList } from "./policy.ts";
  * this player still partly counts in their head; `mental` a count kept in mind (Final Strikes); `timer` a wait timed
  * in the head (`since`, and an attack expected from the enemy's rhythm: `rhythm`); `windup` the enemy's attack
  * animation, a wind-up the player sees coming (the owner, 2026-12-21: "most attacks are preceded by visual cues from
- * the enemy's movement animation"; round 82).
+ * the enemy's movement animation"; round 82). A `since` ends when the player's own count does, with no delay of the
+ * class on top (noticing.ts).
  */
 export type CueClass = "icon" | "ultimate" | "gauge" | "corner" | "stagger" | "status" | "mental" | "timer" | "windup";
 
@@ -80,7 +83,7 @@ export interface PlayerProfile {
   readonly maxSeconds: number;
 }
 
-/** A timer's perceived end is clipped to ± this many standard deviations. */
+/** A counted wait's perceived end is clipped to ± this many standard deviations. */
 export const TIMER_CLIP = 2;
 
 /** The standard normal's quantile (Acklam's rational approximation; relative error under 1.2e-9). */
@@ -159,51 +162,24 @@ export function leafClass(cue: PolicyCue): CueClass {
   return c;
 }
 
-/**
- * What a rule's cue makes the player notice, for its delay: the slowest class (by the profile's mean delay) among its
- * leaves that aren't negated (the condition that comes true is what's noticed; a `not` is a guard the player keeps in
- * mind), else among its negated leaves (an absence noticed: a buff's end). A timer leaf isn't counted here: its own
- * error is drawn apart (timerLeaves); a rule whose only leaves are timers is `timer`.
- */
-export function cueClassOf(profile: PlayerProfile, cue: PolicyCue): CueClass {
-  const leaves = cueLeaves(cue).map((l) => ({ ...l, cls: leafClass(l.cue) })).filter((l) => l.cls !== "timer");
-  const pick = leaves.some((l) => !l.negated) ? leaves.filter((l) => !l.negated) : leaves;
-  if (!pick.length) return "timer";
-  const slowest = (a: CueClass, b: CueClass) => (cueDelayMean(profile, b) > cueDelayMean(profile, a) ? b : a);
-  return pick.map((l) => l.cls).reduce(slowest);
-}
-
-/** A rule's timers the player waits for (`since` leaves not under a `not`): operator:cast and seconds. */
-export function timerLeaves(cue: PolicyCue): { readonly key: string; readonly seconds: number }[] {
-  return cueLeaves(cue)
-    .filter((l) => !l.negated && "since" in l.cue)
-    .map((l) => {
-      const s = (l.cue as Extract<PolicyCue, { since: unknown }>).since;
-      return { key: `${s.operator}:${s.cast}`, seconds: s.atLeast };
-    });
-}
-
-/**
- * The list the driver plays under a profile with a timer error: each timer a rule waits for starts TIMER_CLIP standard
- * deviations early (the earliest the player's own count ends), and the rule's delay then waits for the count drawn
- * per onset (policy.ts drawDelay). Without a timer error (or timers), the list itself.
- */
-export function earliestTimers(list: RuleList, profile: PlayerProfile): RuleList {
-  if (profile.timerError <= 0) return list;
-  const early = (cue: PolicyCue, negated: boolean): PolicyCue => {
-    if ("all" in cue) return { all: cue.all.map((c) => early(c, negated)) };
-    if ("any" in cue) return { any: cue.any.map((c) => early(c, negated)) };
-    if ("not" in cue) return { not: early(cue.not, !negated) };
-    if ("since" in cue && !negated) return { since: { ...cue.since, atLeast: Math.max(0, cue.since.atLeast * (1 - TIMER_CLIP * profile.timerError)) } };
-    return cue;
-  };
-  return { ...list, rules: list.rules.map((r) => ({ ...r, when: early(r.when, false) })) };
-}
-
 /** A timer's perceived seconds for a uniform draw u (both ways, clipped at ±TIMER_CLIP sd). */
 export function perceivedSeconds(profile: PlayerProfile, seconds: number, u: number): number {
   const z = Math.max(-TIMER_CLIP, Math.min(TIMER_CLIP, normalQuantile(u)));
   return Math.max(0, seconds * (1 + profile.timerError * z));
+}
+
+/** A profile as the driver asks it (noticing.ts): each class's delay (asked again at every look: kept by draw), and waits counted in the head wrong both ways. */
+export function playerReactions(profile: PlayerProfile): Reactions {
+  const kept = new Map<CueClass, Map<number, number>>(CUE_CLASSES.map((c) => [c, new Map()]));
+  return {
+    notices: (cls, u) => {
+      const delays = kept.get(cls) as Map<number, number>;
+      let frames = delays.get(u);
+      if (frames === undefined) delays.set(u, (frames = Math.round(cueDelaySeconds(profile, cls, u) * FPS)));
+      return frames;
+    },
+    counts: (seconds, u) => Math.round(perceivedSeconds(profile, seconds, u) * FPS),
+  };
 }
 
 const cue = (median: number, sigma: number, miss = 0, missMedian = 0, missSigma = 0): CueDelay => ({ median, sigma, miss, missMedian, missSigma });

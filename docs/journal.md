@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 427 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 429 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -43,6 +43,128 @@ second stop overlaps the first.
 
 **For the removing round:** a hit's `extra` multiplier can likely go into its strength, which is only read a moment later;
 what a status's own damage sees of its status is written in five cases, and one rule would need the logs to allow it.
+
+## 2026-12-22: Round 95: combo cooldowns end when the game's do, but in Tower 25
+
+**Goal.** Round 94 found combos pressed before our cooldown's end, by up to
+2 s. Before `shut` becomes the default and every list is searched again: is
+that an error a simulation makes (a clock, a start, a rate, a cut)?
+
+**Result.** In Tower 25, yes: its layers' rate was wrong. Elsewhere no error
+found: after a first press with no teammate's stop around it, 2 of 475 next
+presses come before our end, each with a cause of its own; with a stop around
+it, 11 of 604. By elimination that is the log's first press, which the
+placement puts where its landing came through and a simulation never meets;
+one case (4d60) is unexplained.
+
+**Done.**
+- Round 94's report took only a cooldown's first setting and missed later
+  cuts: the group pressed after a trigger 0.5–2 s before our end is 28
+  presses, not 35, and 14 of them before the end, not 19. `shut`'s case
+  holds.
+- scripts/probes/timing/cooldown-ends.ts: every combo cooldown by what lies
+  around the press that set it, other clocks and rates, the cast event as a
+  second clock. tower25-rate.ts: the forms of Tower 25's rate.
+- Tower 25: each layer multiplies a combo cooldown's length by 0.96
+  (resources.ts comboRate) instead of adding 4 points to its rate. The next
+  press comes before our end 0 times of 194, 7 of 191 before. Casts before
+  their cooldown over all logs: development 30 → 22 of 1123, hold-outs, not
+  used for the form, 27 → 8 of 496. No verdict or total moved, and no example
+  team's fight.
+
+**Decisions.** One layer's ×0.96 is the stage's text, "Combo Skill Cooldown
+Reduction +4%", in Chinese too the term gear has, whose +15% is ×0.85; that
+layers compound is the logs', which reject the sum and 1 − 0.04n and like
+0.96^n best of the forms tried, but on the same six logs, and don't rule out
+1 + 0.05n to 0.06n or 1.035^n to 1.045^n. The data doesn't settle it:
+the multiplying slot stores 0.04 where gear stores 0.85. Round 47 had chosen
+the sum because compounding left the players idle; that idle time is the wait
+for a trigger. No assumption entry: a plain rule with its evidence.
+
+**What got worse, and why.** Under `trigger` more older icons are up
+(development 180 → 196, hold-outs 91 → 114) and two unaided fights lose
+ground (c28e −25.5 → −33.6%, 6271 −11.1 → −13.6%): combos freed from the
+cooldown queue behind icons that only `trigger` keeps. Under `shut` the six
+Tower 25 fights go from −33.2 to −29.5%, the combos dropped by the cooldown
+from 22 to 11.
+
+**Dead ends.** Cooldowns running through ultimates' or combos' stops, a
+shorter cooldown and another start frame all fit the clean cases worse. A cut
+we lack by operator, weapon or gear: none shows.
+
+**Open** (docs/open-problems.md "Time gates" 9). Moving the first press by
+its cast event's missing lag fits best (+10.5), but only on one half of the
+logs (−3.4 and +13.9): recorded, not built. 4d60 Arcane, at most 17.28 s
+between two casts of an 18 s cooldown, is explained by no stop. In Tower 25,
+8 of 35 presses at 30–40 layers have no trigger since the cooldown's end.
+
+## 2026-12-22: Round 93: the player notices things, not rules
+
+**Goal.** Round 88 found that saying every rule of a list twice is worth
++14 to +18% to the casual player with the play unchanged: a reaction delay
+was drawn per rule. A `shows` filter had no delay at all. Wanted: numbers
+that depend on what the player does and sees, not on how the list words it.
+
+**The rule** (engine planning/noticing.ts; docs/design/rules.md
+"Noticing"). Each condition a rule reads is a thing, and so is the button it
+presses; a change of it is noticed a delay later, by its cue class. A press is
+called for while one of its rules holds; one draw, taken as that begins, says
+how attentive the player is until the press. The press is made once some rule
+for it holds by what the player has noticed. `tight` keeps its whole-cue mode:
+its numbers are those of before for every list that names each press once.
+
+**How it got there.** The plan went to the lead first. The first version kept
+per press what the player takes each thing for, with a draw per glance. The
+code review (a fresh agent, docs/review.md) broke it twice: any press made
+everything still being noticed known (the basic attack as a last rule: +5.4%
+on Estella's list), and a condition that says nothing new changed the delay.
+Its simpler design replaced the first one: belief follows from when a thing
+last changed and one draw, so nothing is kept that a wording could touch. Its
+second look found two gaps: a range that came and went unnoticed (now its two
+thresholds), and `not combo X` while X's icon waits behind an older one.
+Everything measured before the rewrite was thrown away.
+
+**Results** (docs/design/rules.md "What a wording is worth", "What moved"):
+
+- Eleven rewordings of the Akekuri list are worth +0.0% ± 0.0 to the casual
+  player (8 seeds, both starts); "each rule twice" had been +22%.
+- `tight`: a rule said twice exactly 0, split in two within the noise (12
+  seeds); leaving the SP out of a cue still changes the play (−11.4%): its
+  free presses, open. Unmoved for the lists that name each press once. Of the five that
+  name one twice, Estella's moves +1.1% ± 0.3, the others within the noise.
+- Casual, 32 seeds, both starts: most lists −2 to −6% (likely the look at
+  the buttons), the Typhoeus-Kay list +8.3% ± 1.4, Typhoeus-Perlica +2.7% ± 1.2.
+- Mimino's slot, casual, 48 seeds: Gilberta +17.8% ± 1.3, Perlica +10.5% ±
+  1.1, Pogranichnik +7.1% ± 1.1, Arcane +2.9% ± 1.1: the ranking holds. The
+  precise order doesn't since round 91 (Pogranichnik +15.9%, Perlica +14.8%,
+  Gilberta +11.1% with round 88's lists): the engine's doing, not this
+  round's.
+- CPU of a rule run: ×1.00 (bench, 3 pairs, 95% ×0.94 to ×1.07: undecided).
+
+Not measured, by the lead's decision (every list is searched again on the
+next engine): `tight` as a plain profile under the final rule, and the
+wordings on more teams. The one casual guided search allowed ran on the
+first version of the rule: two rounds, nothing kept.
+
+**Decisions.**
+
+- `tight` as a plain profile (every button costs its look) is measured, not
+  taken: the example lists are tuned to the free presses. The lead's: a round
+  of its own that searches every list again, with `shut`.
+- A wait counted in the head ends when the player's own count does, without
+  the timer class's delay on top.
+- The Robustness line plays the bot on every seed (round 88's friction
+  report, point 8).
+
+**Dead ends.** The slowest class of the rule for its one draw; a new rule
+waiting for its own conditions (a rule split by the enemy's infliction lost
+23%); looking at the SP before asking whether a battle skill can be used, for
+speed (no gain in 7 alternating runs).
+
+**Still open.** A cue the player's own press makes predictable (the owner:
+experienced players anticipate) has its class's delay like any other; the
+roadmap's "Anticipation in the player model". packages/lean plays the 0.3 s
+player only and needs nothing.
 
 ## 2026-12-22: Round 94: the logs drop a combo trigger that comes during the combo's cooldown
 
@@ -608,100 +730,3 @@ list) were played again there.
 **Left.** The owner's gear for Gilberta and `efsim gear-loop` on that team;
 lists searched under the casual player for the top two; the controlled
 operator on the new team.
-
-## 2026-12-22: Friction round 84: the paperwork
-
-Goal: round 84's paperwork (docs/friction/README.md step 5), from main at d1a7307e, after its four branches (base
-bc557a4d) had merged.
-
-- **The new backlog**, docs/friction/2026-12-22-backlog-after-round-84.md. Round 84 read 69 points (rounds 73 to 81;
-  round 73's backlog had none): the commits and the four journal entries name 44, all done whole. Each of the other 25
-  was checked in the code at d1a7307e: one was done before the round (the owner's gear scenario, committed by round 76),
-  24 still hold and are carried as 20 points, where several reports ask for one text (the speed rules, two doc
-  comments, two lines for the lead).
-- **Brought back from the parked list**: round 5's "Status and Stagger modifiers identified by their `source` text",
-  which round 75's contribution report hit again. Nothing newly parked: every carried point is a first carry.
-- **The accuracy list had stale entries**: the Si boss's revival was modelled in round 47 (44c69e39) and is dropped;
-  the staged rule search (round 81), a cut tail's own actions and one rule for what a jump skips (both round 55) now say
-  what was built and what is left. Nothing in the paperwork checks that list against the code; an accuracy round that
-  works on an entry should close it there.
-- **The outcomes, the summary** (docs/friction-done/2026-12-22-round-84.md) and the move of the nineteen files to
-  docs/friction-done/; the roadmap's friction line points at the new backlog.
-- **Problem**: the brief had no final-checks lines, as in round 73, and the agents' worktrees were gone. The suites'
-  results per commit are in premerge's step records (efsim-premerge-steps.jsonl beside the test lock, in the git
-  folder), which filled the summary; whether agent C ran snapshots:update is in no record.
-- **The next round** has 56 points (80 weighted): the backlog and the reports of rounds 82, 83, 84 (A
-  to D) and 87. That is two rounds of up to four agents: the tools first (guard and lint, the lock and test-inputs, the
-  rules tools, small views and docs), then the engine, the log replay and kits, once nothing else is changing them.
-
-Documentation only: no code changed and no snapshots:update was needed.
-
-## 2026-12-21: Round 85: rollouts from the rule lists' own fights
-
-**Goal** (the owner): "The tree search could find the rotations that
-improve the DPS and then the system could try to match what rules could
-produce that result or close to it." The tree search and the guided rule
-search had never talked to each other, and round 81 had found every
-example list at the guided search's own optimum.
-
-**Done.**
-- Engine planning/rollout.ts: a rule list's fight forked at its own
-  decisions (policy.ts playRules goes on from a PolicyFork), another
-  decision made there, the list playing on; planning/ruleproposals.ts reads
-  the deviations for guards, new rules, sequences and drops. The probe
-  scripts/probes/planning/rollouts.ts collects, reports, explains, plays
-  whole improved fights and searches; cli rolloutedits.ts is the source of
-  candidates for a search.
-- Stage 1, the headroom: whole fights in which the better decision is made
-  at every moment, each picked on futures the fight never plays: +16.5% ±
-  2.6 on the Akekuri team, +8.8% ± 3.4 on the Kay team. The beam's best 8 s
-  wins its stretch and loses twice as much by the next minute; six sevenths
-  of a hindsight pick's gain at 60 s is the seed's future.
-- Stage 2, the rules: from the committed Akekuri list (932a3b8d) the guided
-  search keeps nothing (385 s of CPU), rollout edits alone +5.3% ± 0.8 (544
-  s); on the Endministrator's team +4.95% ± 0.7, on Kay's nothing. Both
-  Si teams' lists pressed Rossi's ultimate the moment the gauge filled; it
-  belongs after Rossi's second combo, whose crit buff it reads.
-- Stage 3, in the guided search (`--rollouts stuck|every|none`, default
-  `stuck`: in the round after one that kept nothing). guided-ab over three
-  teams' example and weakened lists: +5.8%, +6.7% and +3.8% on three of six
-  where the search without them had stopped, the other three the same, for
-  2.7 times the CPU. At the command's defaults: the Akekuri team +11.2% ±
-  0.8, the Endministrator's +9.8% ± 0.8, Estella's +4.7% ± 0.3 on fresh
-  seeds, all passing the example checks; the lists are
-  examples/variants/<team>-rollouts.rules.json, the examples unchanged.
-  On round 86's Akekuri example (its gear, its list, which eight long
-  rounds had kept nothing over): +9.1% ± 0.8 precise, +4.5% ± 1.2 casual.
-- docs/design/rules.md "Rollouts from the list's own fight (round 85)" has
-  the tables.
-
-**Decisions.** The gear is the variant files' as committed at 932a3b8d
-(round 86 changes Akekuri's). The condition of an edit is judged over many
-moments with one future each: never picked per moment, it can't see the
-future. A candidate is judged by whole fights, not by rollouts: the paired
-noise of 300 s stops growing while an edit's gain adds up.
-
-**Problems.**
-- The precise player's best list is worse for a casual one (−2.1% ± 1.0):
-  a Lift is over before they see it. Searched under `--player casual` the
-  rollouts find another edit (Akekuri's ultimate no longer waiting for
-  Rossi's: +3.6% ± 0.9 casual, −2.2% ± 0.8 tight).
-- First-order estimates mislead: two edits in three lose when played, a
-  battle skill on the shared SP pool the worst (−38%).
-- The example checks refused most of the found lists until round 84 C's
-  fix came with the merge (false cuts of Rossi's `ult_crit_damage`); the
-  `since` guards they had asked for would have cost all of the gain.
-- An engine error, found and not followed: an Ardelia ultimate lands 13 of
-  its 11 planned hits ("…|sheep|323: 13 landings of 11 planned",
-  moments.ts hitsMoments; `simulate` replays it): the Ink Melt example
-  from zero energy, seed 5001, Ardelia's ultimate pressed at frame 3784. A
-  rule run that meets it fails, and the guided search drops such a
-  candidate in silence. A rollout no longer works out moments.
-
-**Left.** A round of rollouts is the search's dearest part (about 150 s of
-CPU): round 87's lean core would make it nearly free, and `every` round and
-three-cue conditions affordable. The new lists were searched for the 0.3 s
-player; the owner's own list wants `--player casual` (the Akekuri one gains
-+2.4% ± 0.9 there, on the example's gear +4.5% ± 1.2). The headroom left
-after the found lists wasn't measured. Ink Melt's and the Perlica team's
-searches weren't run with rollouts.
