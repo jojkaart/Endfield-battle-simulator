@@ -39,7 +39,7 @@ The project's own principles ([design.md](../design.md#architectural-principles)
    all fixed is the compiler's; one with some fixed inputs has them folded together first. The prototype still
    multiplied fixed numbers at every hit: an operator's base ATK, ATK % and flat ATK; the enemy's defence and
    resistance; Stagger strength with the enemy's Stagger taken; the SP rate over the frame rate. *(The fresh reader of a
-   branch looks for these by name.)* How a folded number came about stays visible: the compiler can print its parts.
+   branch looks for these by name.)* How a folded number came about stays known: the auxiliary data of principle 7.
 4. **No switches in the core.** The core plays one set of rules. An open reading is supported only where a simulation is
    compared under it, and then as other table values, not as a second path through the code. Any other is refused by name.
 5. **One mechanism for one kind of thing.** One schedule, one buff store, one condition language, one place that sums a
@@ -59,7 +59,8 @@ The project's own principles ([design.md](../design.md#architectural-principles)
    - *On request, since it costs more:* the full list of hits and events, for a timeline or a question about one moment, and
      with each hit every bonus that counted in it, its size and whose it was. That the core can give this is a requirement
      (the owner, 2026-12-22): it is what an operator's contribution is worked out from. The working out is a report's,
-     outside the core, and no ordinary fight pays for it.
+     outside the core, and no ordinary fight pays for it. What the compiler folded into one number, it records beside the
+     compiled fight as auxiliary data (each part, its size, whose, from what): the report reads it, the core never gets it.
    A statistic goes in when a report shows it, and out with the last report that did.
 8. **A kept sum is a debt.** Something the core remembers instead of working out again is the likeliest place for a silent
    wrong number. Each is listed in one table with what makes it stale, is there because a measurement paid for it, and
