@@ -4,14 +4,16 @@
 // rather than killed.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { pastBudget, stepExpectedMs, table, verdictOf, holdLabel, type Outcome, type StepPlan, STEPS } from "../scripts/premerge.ts";
 import { PARTIAL } from "../scripts/done-line.ts";
+import { eachCommands } from "../scripts/lock-each.ts";
 import { expectedMs, type Past } from "../scripts/lockqueue.ts";
 import { holdLock, queueDir } from "../scripts/testlock.ts";
+import { optionWords, parseOptions } from "../scripts/with-lock.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
 const MIN = 60_000;
@@ -111,6 +113,33 @@ describe.skipIf(!hasFlock)("holdLock: one ticket across several commands", () =>
     await hold.release(); // a second release (a signal's cleanup after the end) adds nothing
     expect(readFileSync(`${lock}.history.jsonl`, "utf8").trim().split("\n")).toHaveLength(1);
   }, testTimeout(30_000));
+
+  // Round 84 (the round-80-slot-swap report point 5): 27 one-minute searches took 27 calls of the same line.
+  it("with-lock --each runs a file's commands, a ticket and a log each, and ends with one done line", () => {
+    const file = join(dir, "sweep.txt");
+    writeFileSync(file, `# a sweep\n${process.execPath} -p "'one ' + 1"\n\n${process.execPath} -e "process.exit(4)"\n${process.execPath} -p 3\n`);
+    const r = spawnSync(process.execPath, [join(import.meta.dirname, "../scripts/with-lock.ts"), "--name", "sweep", "--kind", "single", "--each", file, "--out-dir", join(dir, "logs")], { encoding: "utf8", env: process.env, timeout: 60_000 });
+    expect(r.status).toBe(1);
+    expect(r.stderr.trim().split("\n").at(-1)).toBe("EFSIM-DONE sweep exit 1");
+    expect(r.stderr).toMatch(/2 of 3 passed in [\d.]+ min; failed: sweep-2; logs in/);
+    const log = (n: number) => readFileSync(join(dir, `logs/sweep-${n}.log`), "utf8");
+    expect(log(1)).toMatch(/^one 1$/m);
+    expect(log(2)).toContain("EFSIM-DONE sweep-2 exit 4");
+    expect(log(3)).toMatch(/^3$/m);
+    expect(readFileSync(`${lock}.history.jsonl`, "utf8").trim().split("\n")).toHaveLength(3);
+  }, testTimeout(60_000));
+
+  it("with-lock --each refuses a line that needs a shell, and gives each line the options but the name", () => {
+    expect(eachCommands(`# x\n\nnode a.ts --rows "scratch/a b.json"\n  npm run -s efsim -- search x\n`)).toEqual([["node", "a.ts", "--rows", "scratch/a b.json"], ["npm", "run", "-s", "efsim", "--", "search", "x"]]);
+    expect(() => eachCommands("node a.ts > scratch/x")).toThrow(/line 1: `>` needs a shell/);
+    expect(() => eachCommands("node a.ts\nFOO=1 node b.ts")).toThrow(/line 2: .*`env FOO=1 node b\.ts`/);
+    expect(() => eachCommands("# nothing\n")).toThrow(/no command/);
+    const words = ["--kind", "single", "--expect", "2", "--at", "HEAD", "--patch", "a.diff", "--set", "a.ts:X=1", "--keep"];
+    const o = parseOptions([...words, "--name", "sweep", "--each", "f.txt"]);
+    expect([o.each, optionWords(o), optionWords(o, "abc").slice(4, 6)]).toEqual(["f.txt", words, ["--at", "abc"]]);
+    expect(() => parseOptions(["--each", "f.txt", "node", "x.ts"])).toThrow(/not with a command/);
+    expect(() => parseOptions(["--out-dir", "d", "node", "x.ts"])).toThrow(/goes with --each/);
+  });
 
   it("gives up the wait when its check says so, nothing held and its ticket gone", async () => {
     // Another holder: a flock on the main lane, with a live ticket ahead (this process's pid, claimed).

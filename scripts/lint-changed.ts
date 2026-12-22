@@ -36,7 +36,9 @@
 // point 1): the test files naming a declaration the changed scripts and packages changed (test-inputs.ts namedTestsOf,
 // what `--related <files> --named` names) run, the quickest first, within NAMED_BUDGET_S of their premerge times
 // (test-times.ts); the rest are named, to run before premerge (a changed source's own test file, tests/<base>.test.ts,
-// runs first and past the budget too, said so: round 68, the round-66-tests-reach report point 2). Round 64 (the round-62-rules-lock report point 3): a
+// runs first and past the budget too, said so: round 68, the round-66-tests-reach report point 2; after them those
+// naming an exported caller of a changed function, test-inputs.ts callersOf: round 84, the round-73-a-lint-guard
+// report point 1). Round 64 (the round-62-rules-lock report point 3): a
 // branch that changes code and adds no journal entry gets a note (premerge.ts missingJournal), not a failure. Round 68
 // (the round-66-friction-tools report point 2: two doc-comment lines in a packages/logs module showed their cost, the
 // whole logs suite in snapshots:update and premerge, only at the hand-back's `--log-reach`): right after ESLint, a
@@ -75,7 +77,7 @@ import { kitApplierReport } from "./kit-appliers.ts";
 import { missingJournal, timeoutOnlyFiles, type VitestReport } from "./premerge.ts";
 import { registryChecks, type RegistryCheck } from "./registry-checks.ts";
 import { sameNewTests } from "./runstate.ts";
-import { declarations, ImportGraph, logCheckTests, logReach, namedTestsOf, pathPinningTests, textAt, tooCommonLine, treeAt, treeWithDisk, unregisteredScan } from "./test-inputs.ts";
+import { callerWords, declarations, ImportGraph, logCheckTests, logReach, namedTestsOf, pathPinningTests, textAt, tooCommonLine, treeAt, treeWithDisk, unregisteredScan } from "./test-inputs.ts";
 import { latestTimes, readTimes, timesFile } from "./test-times.ts";
 import { RERUN_ARGS, RERUN_ENV, rerunCommand } from "./vitest-progress.ts";
 import { importersOf, projectConfig, typeErrors } from "./typecheck-scratch.ts";
@@ -371,15 +373,16 @@ export function ownTest(test: string, sources: readonly string[]): boolean {
  * UNTIMED_S where none), the quickest first; the rest with why: the logs suite's, or past the budget. A changed
  * source's own test file (ownTest over `sources`) runs beside the budget, whatever its time (`own`; round 68,
  * the round-66-tests-reach report point 2: every commit to test-inputs.ts left tests/test-inputs.test.ts, ~17 s, out).
+ * Those in `via` (reached through a changed function's callers: round 84) come after the ones naming the change.
  */
-export function budgetedTests(named: readonly string[], times: ReadonlyMap<string, number>, budgetS: number, sources: readonly string[] = []): { readonly run: readonly string[]; readonly left: readonly { readonly file: string; readonly why: string }[]; readonly own: readonly string[] } {
+export function budgetedTests(named: readonly string[], times: ReadonlyMap<string, number>, budgetS: number, sources: readonly string[] = [], via: ReadonlySet<string> = new Set()): { readonly run: readonly string[]; readonly left: readonly { readonly file: string; readonly why: string }[]; readonly own: readonly string[] } {
   const left: { file: string; why: string }[] = [];
   const run: string[] = [];
   const own: string[] = [];
   let used = 0;
   const est = (f: string) => times.get(f) ?? UNTIMED_S;
   const isOwn = (f: string) => ownTest(f, sources);
-  for (const f of [...named].sort((a, b) => Number(isOwn(b)) - Number(isOwn(a)) || est(a) - est(b) || a.localeCompare(b))) {
+  for (const f of [...named].sort((a, b) => Number(isOwn(b)) - Number(isOwn(a)) || Number(via.has(a)) - Number(via.has(b)) || est(a) - est(b) || a.localeCompare(b))) {
     if (f.startsWith("tests/slow/")) left.push({ file: f, why: "the logs suite" });
     else if (isOwn(f)) {
       // Beside the budget: the quick named files still fill it.
@@ -393,6 +396,20 @@ export function budgetedTests(named: readonly string[], times: ReadonlyMap<strin
     }
   }
   return { run, left, own };
+}
+
+/**
+ * What becomes of the named test files (round 84, the round-73-c-records-docs-checks report point 1: "running 0" of two
+ * files, both run as the changed sources' own tests, read as two left out): each part named by what happens to it, an
+ * empty one left out.
+ */
+export function budgetWords(b: ReturnType<typeof budgetedTests>, times: ReadonlyMap<string, number>, budgetS: number): string {
+  const more = b.run.length - b.own.length;
+  return [
+    ...(b.own.length ? [`running ${b.own.length} as the changed sources' own tests (${b.own.map((f) => `${f}, ~${Math.round(times.get(f) ?? UNTIMED_S)} s`).join("; ")})`] : []),
+    ...(more ? [`${b.own.length ? `${more} more` : `running ${more}`} within the ${budgetS} s budget of their premerge times`] : []),
+    ...(b.left.length ? [`${b.left.length} left for before premerge`] : []),
+  ].join(", ");
 }
 
 /**
@@ -553,15 +570,21 @@ async function main(argv: string[]): Promise<number> {
     const since = git("merge-base", base, "HEAD").trim();
     const disk = (f: string) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : "");
     const wholeRun = new Set(checks.filter((c) => c.names === ".").map((c) => c.test));
-    const { names, named, common } = namedTestsOf(sources, since, disk, disk);
+    const { names, named, common, viaCallers, callers } = namedTestsOf(sources, since, disk, disk);
     const commonLine = tooCommonLine(common);
     if (commonLine) process.stdout.write(`lint:changed: ${commonLine}\n`);
-    const todo = named.filter((t) => !wholeRun.has(t));
+    // Round 84 (the round-73-a-lint-guard report point 1): the tests reaching a changed function through its callers.
+    const via = viaCallers.filter((t) => !wholeRun.has(t));
+    const direct = named.filter((t) => !wholeRun.has(t));
+    const todo = [...direct, ...via];
     if (todo.length) {
       const times = new Map(latestTimes(readTimes(timesFile()), "test", "files").map((t) => [t.name, t.s]));
-      const { run, left, own } = budgetedTests(todo, times, budgetS, sources);
-      const ownWords = own.length ? `, and ${own.map((f) => `${f} (its own test, ~${Math.round(times.get(f) ?? UNTIMED_S)} s)`).join(", ")} beside it` : "";
-      process.stdout.write(`lint:changed: ${todo.length} test file(s) name a declaration the changed scripts and packages changed since ${since.slice(0, 9)} (${names.slice(0, 8).join(", ")}${names.length > 8 ? `, … ${names.length - 8} more` : ""}; node scripts/test-inputs.ts --related <files> --named)${run.length ? `: running ${run.length - own.length} within the ${budgetS} s budget of their premerge times${ownWords}` : ""}\n`);
+      const { run, left, own } = budgetedTests(todo, times, budgetS, sources, new Set(via));
+      const what = [
+        ...(direct.length ? [`${direct.length} test file(s) name a declaration the changed scripts and packages changed since ${since.slice(0, 9)} (${names.slice(0, 8).join(", ")}${names.length > 8 ? `, … ${names.length - 8} more` : ""}; node scripts/test-inputs.ts --related <files> --named)`] : []),
+        ...(via.length ? [`${via.length} name a changed function's caller alone (${callerWords(callers)})`] : []),
+      ];
+      process.stdout.write(`lint:changed: ${what.join(", ")}: ${budgetWords({ run, left, own }, times, budgetS)}\n`);
       if (left.length) process.stdout.write(`lint:changed: not run here, run before premerge: ${left.map((l) => `${l.file} (${l.why})`).join(", ")}\n`);
       if (run.length) {
         const r = vitest(run, []);

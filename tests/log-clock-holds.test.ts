@@ -7,6 +7,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { codeLines } from "./helpers/code-text.ts";
 import { loadGameData } from "@efsim/data";
 import { logBuffReplay, logClockHolds, loggedStagger, replaySteps, unaidedClockHolds, unaidedHolds } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
@@ -61,7 +62,7 @@ describe("a fixture's pauses have one reader", () => {
           const p = join(d, e.name);
           if (e.isDirectory()) walk(p);
           // A read in code (`fx.pauses`, `d.fx.pauses`), not a comment's "LogFixture.pauses".
-          else if (e.name.endsWith(".ts") && readFileSync(p, "utf8").split("\n").some((l) => !/^\s*(\/\/|\*|\/\*)/.test(l) && /\b(?!LogFixture\b)\w+\.pauses\b/.test(l))) found.push(p.slice(ROOT.length + 1));
+          else if (e.name.endsWith(".ts") && codeLines(readFileSync(p, "utf8"), /\b(?!LogFixture\b)\w+\.pauses\b/).length) found.push(p.slice(ROOT.length + 1));
         }
       };
       walk(dir);

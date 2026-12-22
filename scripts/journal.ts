@@ -16,6 +16,13 @@
 //                                        refuses the writing form (round 66, the round-64-log-views report point 5);
 //                                        a file written by hand with that name and first line is an entry like any
 //                                        other (npm run journal reads it; a clash of numbers it renumbers)
+//   node scripts/journal.ts round        what number the next round is: the last round number in use, with where it
+//                                        was read (the entry files of every local branch and worktree, and the
+//                                        "Round <n>…" / "Friction round <n>…" subjects of their recent commits, so a
+//                                        round still running counts). Ask it before naming one-off work in a doc, a
+//                                        comment or a title; `new` prints the same line (round 84, the
+//                                        round-75-contribution report point 1: a brief without a number, a second
+//                                        "round 74" in 12 files)
 //   [--keep-from <ref>]                  build and --check: entries sharing a date and number (parallel branches,
 //                                        round 28) are renumbered by build, the ones <ref> (default HEAD; after a
 //                                        merge commit HEAD^1) has keeping theirs, and each renamed file's citations
@@ -147,6 +154,19 @@ export function newFileName(date: string, title: string, existing: Entry[], take
   return `${date}-${String(seq).padStart(2, "0")}-${slugOf(title)}.md`;
 }
 
+/** A round's own number in an entry's file name (`…-round-84-a-…`, `…-friction-round-73-…`) or a commit's subject. */
+const ROUND_FILE = /^\d{4}-\d{2}-\d{2}-\d{2,}-(?:friction-|improvement-)?round-(\d+)(?:-|\.md$)/;
+const ROUND_SUBJECT = /^(?:friction |improvement )?round (\d+)\b/i;
+
+/** The highest round number among entry files' names and commit subjects, and the text it was read from (an entry's before a commit's). */
+export function lastRound(files: readonly string[], subjects: readonly string[]): { readonly n: number; readonly from: string } | undefined {
+  const found = [
+    ...[...files].sort().reverse().map((f) => ({ m: ROUND_FILE.exec(f), from: `docs/journal/${f}` })),
+    ...subjects.map((s) => ({ m: ROUND_SUBJECT.exec(s), from: `the commit "${s}"` })),
+  ].flatMap(({ m, from }) => (m ? [{ n: Number(m[1]), from }] : []));
+  return found.reduce<(typeof found)[number] | undefined>((best, x) => (best && best.n >= x.n ? best : x), undefined);
+}
+
 /**
  * The renames that make a date's sequence numbers unique again (round 28): within each group of entries sharing a
  * date and number, the ones `kept` names (the entries the merged-into side already had) keep theirs, and each other
@@ -254,29 +274,38 @@ function entriesAt(ref: string): Set<string> {
   }
 }
 
-/**
- * The sequence numbers of `date` other branches and worktrees already use: every local branch's docs/journal/ and
- * every worktree's (an entry written but not committed there yet).
- */
-function seqsElsewhere(date: string): number[] {
+const git = (...args: string[]): string => {
+  try {
+    return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 << 20 });
+  } catch {
+    return "";
+  }
+};
+
+/** The entry files of every local branch's docs/journal/ and every worktree's (an entry written but not committed there yet). */
+function entryFilesElsewhere(): Set<string> {
   const files = new Set<string>();
-  const git = (...args: string[]) => {
-    try {
-      return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 << 20 });
-    } catch {
-      return "";
-    }
-  };
   for (const ref of git("for-each-ref", "--format=%(refname)", "refs/heads").split("\n").filter(Boolean)) for (const f of entriesAt(ref)) files.add(f);
   for (const line of git("worktree", "list", "--porcelain").split("\n")) {
     const wt = /^worktree (.+)$/.exec(line)?.[1];
     if (!wt || !existsSync(join(wt, "docs", "journal"))) continue;
     for (const f of readdirSync(join(wt, "docs", "journal"))) files.add(f);
   }
+  return files;
+}
+
+/** The sequence numbers of `date` other branches and worktrees already use. */
+function seqsElsewhere(date: string, files: ReadonlySet<string>): number[] {
   return [...files].flatMap((f) => {
     const m = ENTRY_FILE.exec(f);
     return m && m[1] === date ? [Number(m[2])] : [];
   });
+}
+
+/** The line `round` and `new` print. */
+function roundLine(files: ReadonlySet<string>): string {
+  const last = lastRound([...files], git("log", "--branches", "--no-merges", "-n", "400", "--format=%s").split("\n").filter(Boolean));
+  return last ? `journal: the last round in use: ${last.n} (${last.from}); new work your brief gives no number is round ${last.n + 1}` : "journal: no round number in the journal's entries or the recent commits";
 }
 
 /**
@@ -338,12 +367,14 @@ function create(args: readonly string[]): void {
   const title = args.filter((a) => a !== "--print-path").join(" ");
   if (!title.trim()) throw new Error('journal: usage: npm run journal:new -- "Title"');
   const date = new Date().toISOString().slice(0, 10);
-  const file = newFileName(date, title, readEntries(), seqsElsewhere(date));
+  const elsewhere = entryFilesElsewhere();
+  const file = newFileName(date, title, readEntries(), seqsElsewhere(date, elsewhere));
   if (printOnly) {
     // Round 66 (the round-64-log-views report point 5): where a session refuses the writing form, the entry is
     // written with the Write tool at this path, its first line as below; `npm run journal` takes it as any other.
     console.log(`docs/journal/${file}`);
     console.log(`## ${date}: ${title.trim()}`);
+    console.error(roundLine(elsewhere));
     return;
   }
   const text = [
@@ -356,6 +387,7 @@ function create(args: readonly string[]): void {
   ].join("\n");
   writeFileSync(join(dir, file), text);
   console.log(`journal: wrote docs/journal/${file}; write the entry, then: npm run journal`);
+  console.log(roundLine(elsewhere));
 }
 
 function adopt(args: string[]): void {
@@ -391,8 +423,9 @@ function main(argv: string[]): void {
   if (cmd === undefined || cmd === "build") build(keepRef);
   else if (cmd === "--check" || cmd === "check") check(keepRef);
   else if (cmd === "new") create(rest);
+  else if (cmd === "round") console.log(roundLine(entryFilesElsewhere()));
   else if (cmd === "adopt") adopt(rest);
-  else throw new Error(`journal: unknown command ${cmd} (build, --check, new "Title", adopt [file] [--from REV])`);
+  else throw new Error(`journal: unknown command ${cmd} (build, --check, new "Title", round, adopt [file] [--from REV])`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

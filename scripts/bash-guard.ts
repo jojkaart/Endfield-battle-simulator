@@ -349,12 +349,20 @@ export function gitHistory(cwd: string): HistoryOracle {
   };
 }
 
-/** A zmdlogs view run through the CLI (efsim, `npm run efsim --`, or its main.ts): the view and its arguments, or undefined. */
+/** A shell redirection (`> f`, `2>/dev/null`, `2>&1`, `&> f`, `< f`), its target included: no argument of the command. */
+const REDIRECTION = /(?:(?<=\s)\d+|&)?(?:>>?|<)\s*(?:&\d+|&-|[^\s;&|<>]+)/g;
+
+/**
+ * A zmdlogs view run through the CLI (efsim, `npm run efsim --`, or its main.ts): the view and its arguments, its
+ * redirections left out wherever they stand (round 84, the round-74-a-teammates report point 3: `2>/dev/null` left a
+ * `2` among the arguments, no fixture's id, and a view reading kept records was refused by its --all), or undefined.
+ */
 export function zmdlogsView(command: string): { readonly sub: string; readonly args: readonly string[]; readonly env: Readonly<Record<string, string>> } | undefined {
-  const m = /^((?:\s*[A-Z_][A-Z0-9_]*=\S*)*)\s*(?:npm\s+run\s+(?:-s\s+)?efsim\s+--|(?:npx\s+)?efsim|node\s+\S*packages\/cli\/src\/main\.ts)\s+zmdlogs\s+([a-z][a-z-]*)((?:\s+[^\s;&|>]+)*)/.exec(command);
+  const m = /^((?:\s*[A-Z_][A-Z0-9_]*=\S*)*)\s*(?:npm\s+run\s+(?:-s\s+)?efsim\s+--|(?:npx\s+)?efsim|node\s+\S*packages\/cli\/src\/main\.ts)\s+zmdlogs\s+([a-z][a-z-]*)(?![\w-])(.*)/s.exec(command);
   if (!m) return undefined;
   const env = Object.fromEntries((m[1] ?? "").trim().split(/\s+/).filter(Boolean).map((a) => [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)]));
-  return { sub: m[2] as string, args: (m[3] ?? "").trim().split(/\s+/).filter(Boolean), env };
+  const own = /^[^;&|]*/.exec((m[3] ?? "").replace(REDIRECTION, " "))?.[0] ?? "";
+  return { sub: m[2] as string, args: own.trim().split(/\s+/).filter(Boolean), env };
 }
 
 /** How many fixtures a view's arguments name (an id of 4–12 hex digits, a zmdlogs- name or a .json path; options aside). */

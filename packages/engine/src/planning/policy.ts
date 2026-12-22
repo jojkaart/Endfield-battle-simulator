@@ -6,7 +6,7 @@
 // operator's dive). The default action is the controlled operator's basic attack.
 
 import { distributionCritMode } from "./distribution.ts";
-import { contributionOf, hitSource, type ContributionReport, EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, type EnemyActionSpec, type PendingEnemyAction, FALLBACK_LEAD_FRAMES, landedHits } from "../core.ts";
+import { contributionOf, hitCount, hitSource, type ContributionReport, EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, type EnemyActionSpec, type PendingEnemyAction, FALLBACK_LEAD_FRAMES, landedHits } from "../core.ts";
 import { cueClassOf, cueDelaySeconds, earliestTimers, perceivedSeconds, timerLeaves, type CueClass, type PlayerProfile } from "./policyplayer.ts";
 
 // --- The format ----------------------------------------------------------------
@@ -562,6 +562,8 @@ export interface PolicyRun {
   /** For each press of `rotation`, the list's step that made it (null: the filler) and its rule (null: the opener or the filler). */
   readonly presses: readonly { readonly step: PolicyStep | null; readonly rule: number | null }[];
   readonly durationFrames: number;
+  /** The fight's landings (hitCount of its last state): what a speed round divides a run's CPU by (rule-runs.ts). */
+  readonly landings: number;
   /**
    * Sustained DPS as a distribution over what's random in this run and changes nothing later (each hit's crit:
    * moments.ts hitsMoments of the hits after the opener, over the seconds): its mean is `sustainedDps`. The spread from
@@ -1246,7 +1248,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   }
   const seconds = (end - from) / FPS;
   const sustainedMoments = end > from ? scaleMoments(hitsMoments(landedHits(st).filter((h) => h.frame > from)), 1 / seconds) : NO_DAMAGE;
-  return { total, perOperator, byKind, byMinute, first60, openerEnd: from, sustainedDps: end > from ? after / seconds : 0, fired, givenUp, rotation, presses, durationFrames: end, sustainedMoments, ...(options.contribution ? { contribution: contributionOf(ctx, st) } : {}) };
+  return { total, perOperator, byKind, byMinute, first60, openerEnd: from, sustainedDps: end > from ? after / seconds : 0, fired, givenUp, rotation, presses, durationFrames: end, landings: hitCount(st), sustainedMoments, ...(options.contribution ? { contribution: contributionOf(ctx, st) } : {}) };
 }
 
 /**

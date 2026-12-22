@@ -110,7 +110,12 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    option names, since a view's options are its module's own (round 70,
    the round-70-unaided-variants report point 3: A and B both added
    `--against` to `zmdlogs unaided`, and the merge changed one agent's
-   documented usage after its premerge). Each theme the lead's brief adds beyond the reports names its
+   documented usage after its premerge). Every brief, a one-off task's
+   too, names the round's number beside its base commit: `node
+   scripts/journal.ts round` prints the last one in use, over every
+   branch's entries and commits (round 84, the round-75-contribution
+   report point 1: a brief without a number, and a second "round 74" in
+   12 files). Each theme the lead's brief adds beyond the reports names its
    episode in one line (a journal file, a commit, a command that failed),
    or goes in as a report of the lead's own (round 23, round 22's own
    report point 3: a theme without one was built as a guess). A brief that
@@ -132,9 +137,13 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    goes into scripts/accuracy.ts `isDescribingKey` (round 17: `other-hit
    operator <id>`, `stage`), so `direction` leaves it out and a hold-out's
    moved key is printed by its kind, never its operator.
-4. **The backlog stays short** (round 6): a branch that closes a backlog
-   point (any task, not only an improvement round) adds one line under it
-   in the same branch: "Closed by <branch>, <commit>: how". A point carried
+4. **The backlog stays short** (round 6): a branch outside an improvement
+   round that closes a backlog point adds one line under it in the same
+   branch: "Closed by <branch>, <commit>: how". An improvement round's
+   agent doesn't edit the backlog, a report like the others: its commit
+   names the point, and the paperwork's outcomes say what closed it (round
+   84, the round-73-b-runs-records report point 2: this line and the
+   round's "don't edit the reports" told an agent opposite things). A point carried
    through two rounds without a new report hitting it moves to the
    backlog's "Parked" list (one line: title, where its full text is); a
    new report that hits it again brings it back, its text from there.

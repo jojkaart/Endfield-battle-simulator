@@ -1,11 +1,11 @@
 // scripts/profile.ts (round 56, the round-55-rule-driver report point 2): a .cpuprofile read as self and inclusive time
 // per function, recursion counted once per stack, a function's callees, two trees side by side.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { allocations, allocCompareLines, allocLines, allocPreload, BASE_KEY_FILE, baseKey, childrenOf, commandOf, compareLines, fileOfUrl, heapProfileFiles, keptBase, lineTickLines, lineTicks, readHeapProfile, summarize, type CpuProfile, type HeapProfile } from "../scripts/profile.ts";
+import { allocations, allocCompareLines, allocLines, allocNote, allocPreload, allocWords, BASE_KEY_FILE, baseKey, childrenOf, commandOf, compareLines, fileOfUrl, heapProfileFiles, keptBase, lineTickLines, lineTicks, POOL_COMMANDS, readHeapProfile, readLines, summarize, type CpuProfile, type HeapProfile } from "../scripts/profile.ts";
 
 const url = (f: string) => `file:///home/u/repo/.claude/worktrees/w/packages/engine/src/${f}`;
 const node = (id: number, functionName: string, file: string, children: number[] = []) => ({ id, callFrame: { functionName, url: file ? url(file) : "", lineNumber: id * 10 }, children });
@@ -95,6 +95,36 @@ describe("profile.ts --alloc and --lines", () => {
     expect(lineTickLines([withTicks], "nothing", 5)[0]).toMatch(/no self ticks/);
   });
 
+  // Round 84 (the round-78-c-per-landing-core report point 5).
+  it("prints only the table asked for of a kept profile, and ends a run with its done line", () => {
+    const dir = mkdtempSync(join(tmpdir(), "efsim-profile-read-"));
+    try {
+      const file = join(dir, "x.cpuprofile");
+      writeFileSync(file, JSON.stringify(PROFILE));
+      const heads = (o: Omit<Parameters<typeof readLines>[2], "top">) => readLines([file], [], { top: 5, ...o }).filter((l) => /:$/.test(l)).map((l) => l.replace(/ \(.*/, ""));
+      expect(heads({})).toEqual(["Self time", "Inclusive time"]);
+      expect(heads({ children: { fn: "run", depth: 1 } })).toEqual(["Under run"]);
+      expect(heads({ children: { fn: "run", depth: 1 }, tables: true })).toEqual(["Self time", "Inclusive time", "Under run"]);
+      expect(readLines([file], [], { top: 5, fnLines: "run" })).toHaveLength(1);
+      expect(readLines([file], [], { top: 5, alloc: true })[0]).toMatch(/no \.heapprofile/);
+      const work = join(dir, "work.mjs");
+      writeFileSync(work, "process.exitCode = Number(process.argv[2]);\n");
+      const run = (code: string) => {
+        const r = spawnSync(process.execPath, [join(import.meta.dirname, "../scripts/profile.ts"), "--no-lock", "--top", "1", "--", work, code], { encoding: "utf8" });
+        const kept = /in (scratch\/profile\/[\w-]+)\/tree\)/.exec(r.stdout)?.[1];
+        if (kept) rmSync(join(import.meta.dirname, "..", kept), { recursive: true, force: true });
+        return r;
+      };
+      expect(run("0").stdout.trim().split("\n").at(-1)).toBe("EFSIM-DONE profile pass");
+      const failed = run("3");
+      expect([failed.status, failed.stdout.trim().split("\n").at(-1)]).toEqual([1, "EFSIM-DONE profile fail"]);
+      const read = spawnSync(process.execPath, [join(import.meta.dirname, "../scripts/profile.ts"), "--read", file], { encoding: "utf8" });
+      expect([read.status, read.stdout.includes("EFSIM-DONE")]).toEqual([0, false]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("sums a heap profile's own bytes per allocating function, and compares two trees", () => {
     const h = (functionName: string, file: string, selfSize: number, children: HeapProfile["head"][] = []) => ({ callFrame: { functionName, url: url(file), lineNumber: 0 }, selfSize, children });
     const tree: HeapProfile = { head: h("(root)", "", 0, [h("addHits", "landing.ts", 3e6, [h("copy", "a.ts", 1e6)]), h("addHits", "landing.ts", 2e6)]) };
@@ -104,6 +134,16 @@ describe("profile.ts --alloc and --lines", () => {
     expect(allocLines(a, 5)[1]).toMatch(/5\.0 MB\s+83\.3%\s+addHits packages\/engine\/src\/landing\.ts:1/);
     const base = allocations([{ head: h("(root)", "", 0, [h("addHits", "landing.ts", 9e6)]) }]);
     expect(allocCompareLines(a, base, 5, "base").find((l) => l.includes("addHits"))).toMatch(/5\.0\s+9\.0\s+-4\.0\s+addHits/);
+  });
+
+  // Round 84 (the round-78-c-per-landing-core report point 2): a rules command's table was the main thread's module loading.
+  it("runs a pool command's allocations on one thread, and says when threads are missing", () => {
+    expect(allocWords(["rules", "a.json", "b.json"])).toEqual(["rules", "a.json", "b.json", "--workers", "1"]);
+    for (const words of [["rules", "a.json", "--workers", "2"], ["rules", "--workers=2"], ["gear", "a.json"], ["zmdlogs", "totals", "c77c"], ["scripts/probes/p.ts"]]) expect(allocWords(words)).toBe(words);
+    expect(allocNote(["rules", "a.json"], 4, 1)).toMatch(/with --workers 1/);
+    expect(allocNote(["rules", "a.json", "--workers", "3"], 4, 1)).toMatch(/1 heap profile\(s\) against 4 thread\(s\)/);
+    expect(allocNote(["zmdlogs", "totals", "c77c"], 1, 1)).toBeUndefined();
+    for (const c of POOL_COMMANDS) expect(readFileSync(join(import.meta.dirname, `../packages/cli/src/commands/${c}.ts`), "utf8"), c).toMatch(/\bworkers: \{ type: "string" \}/);
   });
 
   it("samples a command's allocations in its own process through the preload, collected objects included", () => {

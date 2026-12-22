@@ -4,9 +4,299 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 411 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 418 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-22: Friction round 84: the paperwork
+
+Goal: round 84's paperwork (docs/friction/README.md step 5), from main at d1a7307e, after its four branches (base
+bc557a4d) had merged.
+
+- **The new backlog**, docs/friction/2026-12-22-backlog-after-round-84.md. Round 84 read 69 points (rounds 73 to 81;
+  round 73's backlog had none): the commits and the four journal entries name 44, all done whole. Each of the other 25
+  was checked in the code at d1a7307e: one was done before the round (the owner's gear scenario, committed by round 76),
+  24 still hold and are carried as 20 points, where several reports ask for one text (the speed rules, two doc
+  comments, two lines for the lead).
+- **Brought back from the parked list**: round 5's "Status and Stagger modifiers identified by their `source` text",
+  which round 75's contribution report hit again. Nothing newly parked: every carried point is a first carry.
+- **The accuracy list had stale entries**: the Si boss's revival was modelled in round 47 (44c69e39) and is dropped;
+  the staged rule search (round 81), a cut tail's own actions and one rule for what a jump skips (both round 55) now say
+  what was built and what is left. Nothing in the paperwork checks that list against the code; an accuracy round that
+  works on an entry should close it there.
+- **The outcomes, the summary** (docs/friction-done/2026-12-22-round-84.md) and the move of the nineteen files to
+  docs/friction-done/; the roadmap's friction line points at the new backlog.
+- **Problem**: the brief had no final-checks lines, as in round 73, and the agents' worktrees were gone. The suites'
+  results per commit are in premerge's step records (efsim-premerge-steps.jsonl beside the test lock, in the git
+  folder), which filled the summary; whether agent C ran snapshots:update is in no record.
+- **The next round** has 56 points (80 weighted): the backlog and the reports of rounds 82, 83, 84 (A
+  to D) and 87. That is two rounds of up to four agents: the tools first (guard and lint, the lock and test-inputs, the
+  rules tools, small views and docs), then the engine, the log replay and kits, once nothing else is changing them.
+
+Documentation only: no code changed and no snapshots:update was needed.
+
+## 2026-12-21: Round 87: a lean core, prototyped
+
+**Goal.** The owner believes per-hit work can fall by one or two orders of
+magnitude; rounds 79, 81 and 83 measured the engine's suspects one by one
+and found no single part to blame. Build the smallest prototype that says
+what a lean core costs per landing on the same fight, giving the same hits.
+Midway the owner proposed a compiler for the kits that keeps the kit file
+format: the prototype's compiler was reported on as its own result.
+
+**Done.** prototypes/lean-core/ (a measurement, imported by nothing):
+- A kit compiler: a team's TimelineContext to flat tables, by asking the
+  engine's own evaluate, test, eventMatches and skillCosts once; a feature
+  it lacks is refused with its kit, trigger and field.
+- The kernel: one 40 KB block changed in place. On Si, Mimino, Rossi and
+  Akekuri (300 s) every landing and the end state match the engine's over
+  32 seeds (worst relative difference 8e-16), and over 96 builds of other
+  weapons, gear sets and controlled operators it was never fitted to.
+- The rule driver: the same presses at the same frames and the same report,
+  32 seeds from both starts. Snapshots and a search's branches. The kernel
+  in Rust, native and as WASM, the same to the bit.
+- The locked bench: 77.8 → 1.22 µs of CPU a landing for the press schedule
+  (÷64), 137 → 2.15 µs for the whole rule run (÷64), 47 to 68 KB → 0.1 to
+  0.2 KB allocated; Rust 0.52 µs, WASM 0.77. A snapshot 0.9 µs, a search's
+  branch ÷71.
+- docs/design/timeline.md "A lean core, prototyped (round 87)": the table,
+  what the gain is made of, the compiler, forking, a migration's size and
+  order, what it would cost to keep.
+
+**Decisions.** Go for simulations (rules runs, the gear loop, searches); the
+log check keeps today's engine, which stays the reference the lean core is
+proven against. Tables rather than generated JavaScript: specialised code
+for a hit's triggers and conditions gained a tenth at most. TypeScript
+first: the design gives the gain, Rust adds little.
+
+**Problems.** Several cores made by one module in a process run at half
+speed (V8 shares their feedback): one core that loads any team's tables, or
+a module instance each. The bench waited over an hour behind other rounds'
+tickets; the matching and profiling ran outside the lock.
+
+## 2026-12-21: Round 84 C: the example checks' false cuts, team cases for efsim rules, the guided search's and rule-runs' proofs
+
+**Goal.** Friction round 84, agent C: nine points of the round-80-slot-swap, round-81-c-search-speed,
+round-78-b-rule-run-speed and round-81-a-buffs-per-hit reports, in the rule tools.
+
+**Done.**
+- Checks (slot-swap 3). On the owner-gear Si team 11 of 32 runs (seeds 1001–1032) "cut" Rossi's ult_crit_damage, 13
+  presses 155–260 frames after her ultimate: all 13 were the check's error, none a real cut. Its run without the press
+  stopped at the first later press that needed it (the combo its hit lit, her combo's second stage) and called that a
+  hit lost; such a press is left out alone now. A buff the pressed skill spends by design (`spentByPress`: Da Pan's,
+  Avywenna's, and by the same shapes Zhuang Fangyi's, Mi Fu's, Camille's) is no cut. Akekuri's unguarded combo is
+  still caught (3 of 8 runs). The owner's grey combo icon during Rossi's ultimate is the channel, which the engine
+  refuses too: none of 290 combos within her ultimate's 311 frames starts before 155.
+- The guided search guards an input list's own cuts before round 1 (slot-swap 4, guided.ts `repairInput`), whatever
+  they cost, and names what the final list still fails.
+- `efsim rules <scenario>:<rules> <scenario>:<rules>…` pairs lists on different teams, and `rules` takes `--player`
+  (slot-swap 1); scripts/probes/teams/slot-swap.ts is gone (the same numbers to the last digit).
+- guided-ab (search-speed 1, 2): a weakened list per example team (`--weak`), whose known edit each side should keep;
+  each side's CPU and runs.
+- The guide record counts a buff's application by its value (rule-run-speed 3): the same digest under both steppings,
+  and the same directed edits on the five example teams.
+- rule-runs: the CPU of play, checks and guide apart (rule-run-speed 4), the play's µs per landing (buffs-per-hit 3, new
+  `PolicyRun.landings`: 379 µs over the five lists, both starts, 2 seeds, under load), and the part a difference is in;
+  measure `--with-rule-runs` runs it with `--check --guide` (rule-run-speed 1).
+
+**Decisions.** The guards of a failing input list are kept at a loss: a list that fails the checks is refused in the
+end anyway, so the search should start from one that passes. The `--out` gate stays at three example runs a side beside
+the verify runs: the noise that flipped it was the false cut. `--with-rule-runs` takes both flags always, not by the
+files a change touches: a rule about files would be the thing to forget.
+
+**Found, for a later round.** 47 of those 290 combos start on frame 155 itself, the frame her channel ends: the combo
+was lit during the ultimate, its reaction delay ran out behind the greyed icon, and the simulated player presses at once
+when the icon comes back. A player holding the key does too; one who watches for it needs their delay again.
+
+**Dead ends.** A weakening written by operator name changes nothing in a resolved list (ids): six trial weak lists
+came back unchanged after an hour in the queue. CPU ratios of `rule-runs --base` moved ±20% between runs under this
+round's load, the second side as often slower as faster: the digests are exact, the CPU needs a quiet machine.
+
+## 2026-12-21: Round 84 D: the unaided simulation's questions from kept runs
+
+**Goal.** Friction round 84, agent D: nine points of the round-74 reports
+(a-teammates 1, 2, 4; b-stagger 1, 3; c-typhoeus-signs 2, 3; d-si-rossi 1,
+2), tools for the next accuracy round's question: why the unaided
+simulation of the logs comes out about 25% low.
+
+**Done** (one commit a point; options of `efsim zmdlogs unaided` but for
+the last two):
+- `--by-hit`: the gap split exactly in count, value and the check's own
+  error, per operator and per skill and hit. Every UnaidedRun carries its
+  hits (UnaidedRun.byHit, unaidedbyhit.ts: a frame and a value a landing),
+  so kept runs answer in seconds. scripts/probes/unaided/skill-counts.ts
+  is gone.
+- A queue-held press says what the check has of the same icon at the same
+  press (UnaidedPress.ahead, gatesview.ts checkIcon).
+- `--stagger`: the Stagger bar per press against the log's, and each
+  side's spans of Staggered landings (a replay a fight).
+- After `--against…`: the landings only one run has, those pushed past
+  the fight's end marked.
+- `--windows <op>|all --summary`: a shut window's opener late, another
+  first, an earlier one or none (UnaidedPress.simOpener), from kept runs;
+  scripts/probes/unaided/late-openers.ts is gone.
+- `--chain-pairs --offsets`: presses by their frames from the window's
+  first, per operator and step.
+- step-value.ts `--pace --runs --consistency --by-length --operator`, and
+  modifier-census.ts `--from --operator`, from rows files; the teammate
+  tables hold the model's steps with a hit against the log's
+  (landedSteps).
+
+**Decisions.** What a question reads is computed in the run and kept, not
+joined later: the check's icon class and the simulation's openers cost
+nothing where the replay is at hand. Every unaided run now records its
+window events. The kept run grew to a median 32 KB a fight (largest 78,
+budget 100). No format bump: a run kept before says it carries no hits.
+
+**Seen on the way** (docs/open-problems.md, the unaided section, "The gap
+split"): −26.8% = count −13.9%, value −10.9%, the check's own −2.1%;
+Rossi's combo sequence 2 lands late in 39 of 43 casts (7 of 53 in the
+check), Tangtang's riot_spout2 172 → 36. The census keys a Hard 11 fight's
+×0.1 as "stage factor" on the check's side and "break phase …" on the
+simulation's, two large keys that cancel (c6d8 −0.91 M and +0.16 M):
+not fixed, no point asked it.
+
+**Checks.** measure --base bc557a4d --unaided: no log's verdicts moved, no
+unaided total moved (97 fights, −25.6%).
+
+## 2026-12-21: Round 84 B: speed measurements that say their noise, and the lock's copies
+
+**Goal.** Friction round 84's agent B: the speed rounds' tools (bench,
+profile, the speed probes), with-lock's copies and queue, and the merge
+script; nine points from the reports of rounds 74 and 78–81.
+
+**Done.**
+
+- **The process measured** (round-78-c-per-landing-core 1,
+  round-79-state-sharing 3): bench, profile, cli-ab, team-ab, tried,
+  with-lock, at-commit, unaided-at and measure-gate start their commands
+  with the CLI's 64 MB young generation (scripts/young-generation.ts
+  `youngGenerationEnv`, through NODE_OPTIONS), an older commit's copy too.
+  The helper is a script of its own, not in packages/data heap.ts as
+  proposed: there it would have changed the key of every log's replay.
+- **`profile.ts --alloc` of a rules command** (round-78-c-per-landing-core
+  2) runs it with `--workers 1`: the pool's threads die before writing
+  their heap profile. Fewer heap profiles than threads is said.
+- **bench's noise** (round-78-c-per-landing-core 4, round-78-a-replay-speed
+  1, round-79-state-sharing 2): each pair's CPU ratio, the mean's 95%
+  interval, `decided` or `UNDECIDED` with about how many pairs would decide
+  (scripts/bench-noise.ts), and what else used the CPU, under `--lock` too.
+- **profile's done line** and `--read` printing only the table asked for
+  (round-78-c-per-landing-core 5).
+- **`bench --at`** copies a command's git-ignored files into its copy and
+  refuses one the commit lacks (round-78-b-rule-run-speed 2), as with-lock
+  does; a file `--patch` adds now counts as there in both.
+- **`with-lock --at`** brings back what the command wrote under scratch/ or
+  at a path it names (round-81-c-search-speed 4, round-74-d-si-rossi 3),
+  never over a tracked file or one that isn't what was copied in.
+- **`with-lock --each <file>`** (round-80-slot-swap 5): a ticket and a log a
+  line, one of them waiting at a time.
+- **merge** (round-81-b-compiled-kits 3) keeps both sides of a Markdown file
+  where each only added lines; `npm run merge -- --resolve` for a plain git
+  merge. Round 81's two merges of main, made again, left nothing by hand.
+- **scripts/probes/speed/hook.ts** (round-81-a-buffs-per-hit 2,
+  round-81-b-compiled-kits 1): what spreads.ts, buff-scans.ts and
+  kit-walk.ts each copied; their censuses print the same counts.
+  `repeat-bound.ts --fn <file>:<function>` bounds a function's cost with no
+  probe to write.
+
+**Decisions.**
+
+- The noise rule is a paired t interval, not the reports' "distance from 1
+  against each side's spread": a spread never shrinks with more runs, so
+  that rule could not say what would decide.
+- The other processes' CPU is /proc/stat's busy time less the runs' own,
+  not a load average: a command with workers raises its own load.
+- repeat-bound.ts refuses a function that writes its module's ring or
+  cache; the check reads the function's own text only.
+
+**Problems.** None left open. The docs/design/rules.md half of the
+round-79-state-sharing report (its points 1 and 4) is not in this list.
+
+## 2026-12-21: Round 84 A: test run records, lint's callers, scan tests' code, the guard, small tools
+
+Goal: friction round 84's agent A, eleven weighted points of the round-73, 74, 75 and 81 reports (branch
+worktree-agent-ade29cf05fdcdf8fa, base bc557a4d). Tooling only: nothing under packages/ or docs/design changed. All
+points still held at the base and all are done.
+
+- **The suites' run records** (round-73-b-runs-records 1): runstate.ts `RUNS_DIR` is a folder in the temporary
+  directory under vitest, so a premerge no longer leaves `done-line-test.json` or `bench.json` in the checkout's
+  scratch/runs/, nor writes over a real job's record. The report suggested vitest.shared.ts; that file is an input of
+  every test file and of the pending logs' check, so changing it would have run both suites and snapshots' pending step
+  again on every branch. runstate.ts reads the `VITEST` variable instead, which vitest sets in its workers and a job a
+  test spawns inherits.
+- **lint:changed's named tests** (round-73-a-lint-guard 1, round-73-c-records-docs-checks 1): test-inputs.ts
+  `callersOf` adds the test files naming an exported caller of a changed function, one hop. On the report's own commit
+  (1b9cc64a, `latestTimes`) it names tests/premerge.test.ts. Two limits came from running it over the last 40 code
+  commits: a function with more than 8 callers is a hub, and a caller more than 8 test files name is left out (without
+  the second, a change to `runActions` named 74 files through `advance`). `--related` prints them as "by callers". The
+  line says what becomes of each file: "running 2 as the changed sources' own tests (…), 1 more within the 30 s
+  budget", in place of "running 0".
+- **A new `// scans:` header** (round-73-a-lint-guard 2) runs the registry's own tests, as an edit of
+  registry-checks.ts does.
+- **Scratch citations** (round-73-c-records-docs-checks 2): the words "scratch script" in a table row's first cell, a
+  question, are no citation; docs/design/data.md's two rows were the only false notes. Every other prose form counts as
+  before.
+- **Code without comments** (round-73-b-runs-records 3): tests/helpers/code-text.ts `codeText` / `codeLines`, by the
+  parser's tokens; the seven scan tests with a comment regex of their own use it. A helper of tests/ rather than of
+  test-inputs.ts, which would have joined those tests' input keys with all it imports.
+- **The guard** (round-74-a-teammates 3) leaves redirections out of a zmdlogs view's arguments wherever they stand:
+  `2>/dev/null` had left a `2`, read as a fixture's name.
+- **The --help test** (round-74-d-si-rossi 4, round-81-b-compiled-kits 2) takes any line comparing `process.argv[1]`
+  with `import.meta.url` as an entry guard, and its message quotes scratch-template.ts's.
+- **smoke --examples** (round-75-contribution 2) ends with `EFSIM-DONE smoke pass|fail`. The line alone, no run
+  record: lint:changed and measure play the examples while a queued smoke waits, and doneJob would have written over
+  its record.
+- **The next round's number** (round-75-contribution 1): `node scripts/journal.ts round`, over every branch's and
+  worktree's entries and the branches' recent commit subjects, so a round still running counts; `new` prints it too.
+  The report's optional clash check isn't built: agents of one round share its number, so a check couldn't tell them
+  from a clash.
+- **"Closed by"** (round-73-b-runs-records 2): docs/friction/README.md step 4 leaves the line to the paperwork in an
+  improvement round.
+
+Seen and left: `test-inputs.ts --related` takes about 47 s of CPU for two scripts' files at the base too (its header
+says about 15 s for the related set).
+
+CLAUDE.md lines: applied by the lead at the merge.
+
+## 2026-12-21: Round 83: allocations per landing
+
+**Goal.** Round 79's sampled heap profile put about 80 KB on each landing of
+the Si team's `rules` run; the owner asked what that is. Verify it, attribute
+it, bound it, cut the largest sources.
+
+**Done.**
+- scripts/probes/speed/alloc-census.ts: the bytes from V8's GC accounting
+  (GCProfiler, with --trace-gc-nvp beside it) per phase and landing, by
+  innermost function (`--functions`, the heap's used size at each wrapped
+  call, nothing sampled), by line (`--lines`), and the CPU a GB of garbage
+  costs (`--bound-garbage`).
+- The number is real: 3793 MB by GCProfiler, 3814 by the tracer, 3770 by
+  the sampler, over 47,660 landings, 79.6 KB each (22,299 of them the
+  checks' replays). c77c: 345 KB a landing, the log check's own work most
+  of it. About a thousand small objects a landing, no big one: closure
+  contexts made at every call of a function holding a capturing arrow, lists
+  built to be read once, and HeapNumbers (17.5% of the bytes: double fields
+  read megamorphically, ActiveBuff.expiresAt's Infinity among them).
+- The bound: 0.50 s of CPU a GB, so the run's 3.4 GB were 17% of its CPU.
+- Cuts, each exact (identity "same", the rule runs' digests unchanged):
+  castSkill's teammate flag, lazy buff lists, closures out of eventMatches,
+  runTriggers, applies, kitSkill, expireStatus, nextDue, nextChangeAfter and
+  the buffs.ts scans, one buffDueOf per buff list, and in the log check
+  countedInstances, buffFile, buffSkillType, teamStackCaps and logModifiers.
+  Si run 79.6 → 62.4 KB a landing (32 seeds: 74.5 → 57.5), c77c 345 → 279
+  KB; CPU, 32 seeds 53.3 → 47.3 s (×0.89), c77c 18.8 → 17.8 s (×0.94); the
+  numbers and the bench in docs/design/timeline.md "Allocations per landing
+  (round 83)".
+
+**Decisions.** The HeapNumbers (about 0.5 GB, 2.7% of the CPU at the bound)
+were left: a sentinel for an endless expiry or fixed shapes for every buff
+and modifier is a shape change across the engine for under 3%. GC tuning is
+no lever (a larger young generation: CPU ×1.01).
+
+**Problems.** The machine's load (13 to 22 under the lock, other worktrees'
+unlocked jobs) made the GC pause shares and the bench noisy; the CPU medians
+are quoted with their load.
 
 ## 2026-12-21: Round 81 C: work not done (the rule searches' staged screen)
 
@@ -144,292 +434,3 @@ for a change on its target, so the bit-exactness question never came up. The
 re-derived kit facts (hasComboTrigger's scan with an evalContext per trigger,
 33.7 k calls in the run; kitSkill's `find`, 9.5 a landing; earliestStart's and
 startsBy's `ends` scan) are the cheapest leftovers, inside that bound.
-
-## 2026-12-21: Round 81 A: buffs per hit measured, under the bar
-
-Goal: the speed brief's suspicions 1 and 2 (every landing scans every buff;
-the modifier totals are recomputed per hit though they change only with the
-buffs), measured first, built only above a 10% bound.
-
-Done: scripts/probes/speed/buff-scans.ts, a loader hook (round 79's spreads.ts
-pattern) that counts per damage computation the buffs listed, active and
-reaching, and that changed the damage, and how often the totals' inputs repeat
-the last computation's; `--bound` makes the scans and totals ten more times and
-reads the added CPU. Base 17c275af, under the lock: the Si team's 4-seed rules
-run 23.4 buffs listed, 11.9 reaching, 4.8 changing the damage, 44.5% of the
-totals repeats, the four parts whole 0.55 s of 11.23 s (4.9%, 11.6 µs a
-landing of 236 µs); c77c 71.4 listed, 49.4 reaching, 5.0 changing, 14% repeats,
-0.43 s of 17.08 s (2.5%). The numbers in docs/design/damage.md "Buffs per hit
-(round 81)".
-
-Decision: the suspicions hold as counts but not as CPU: removing the avoidable
-half saves at most 2–3% of a rule run, 1–1.5% of a log replay; nothing built
-(the brief's stop rule). The owner's later relaxation (small floating-point
-drift allowed) doesn't change it: the bound is on the work, not on its order.
-
-## 2026-12-21: Round 80: who takes the Endministrator's slot in the Si team
-
-**Goal.** The owner: "there's other operators Endmin can be swapped with who will give significant boosts for both
-Rossi and Si." Which of the owner's operators in the Endministrator's slot of the owner-gear Si, Mimino, Rossi team
-gives the most damage.
-
-**Done.** 26 candidates (every kit the owner has), each on its example build (4★ and 5★ at P5, 6★ at P0, Gilberta
-P2, the owner's 2026-12-21 roster), placeholder gear (the build's own; the logs' most common loadout for the five
-builds without gear or with T3), a starting list (the example's with the candidate's ultimate when ready, combo when
-lit, battle skill from 200 SP) and one guided search each, the same budget for all and for the current list (4 rounds
-of 14 edits, 4 screen and 16 confirm seeds, both starts). The final lists against the current team on seeds from 1001,
-the top five on 48 from 2001 and under the casual player, the top three's contribution reports. Write-up:
-docs/teams/si-mimino-rossi-endmin.md "Who could take the Endministrator's slot (round 80)"; the top three's
-scenarios and lists in examples/variants/si-mimino-rossi-{akekuri,perlica,arcane}.*; the pairing probe
-scripts/probes/teams/slot-swap.ts.
-
-**Result.** Akekuri +12.01% ± 0.82 (32 seeds), +11.77% ± 0.80 (48 from 2001), casual +10.44% ± 0.94: her SP (combo on
-Stagger, ultimate flares: +17% of the team's income) buys Rossi five more battle skills (seed 1: 30 against 25), and Thermite Cutter's
-team ATK per skill SP is 5.6% of the team's damage. Perlica, Arcane and Pogranichnik +2–3% (a tie), Da Pan ties the
-Endministrator, the other 21 lose 2–35%. Each of the top three raises both Rossi's and Si's own damage.
-
-**Decisions.** Akekuri's list guards her combo outside her ultimate by hand: the search's list pressed it inside her
-ultimate (+13.63%), which the example checks refuse (squad_atk, zone_hold cut). Laevatain was also played without her
-ultimate (it keeps her controlled to the end: no swap back in the rule driver). Alesh's search's final list failed the
-example checks, so his input list stayed.
-
-**Gaps, named for the lead.** `efsim rules` has no `--player` (the casual numbers came through the probe, which
-builds the rules jobs itself) and pairs lists only on one scenario (another team's list can't be compared: the
-probe). On the owner-gear scenario the example checks flag Rossi's combo and battle skill as cutting ult_crit_damage
-in about a third of runs at seeds 1001+, the current list included (11 of 32). The checks flag Da Pan's combo
-spending Prep Ingredients and Avywenna's battle skill pulling back her Thunderlance EX, both by design. The
-simulated enemy attacks no one, so the combos of Ember, Snowshine, Catcher and Purrchena never light. Every list's
-robustness line has the bot (no delay) 25–35% below the 0.3 s player (not followed).
-
-## 2026-12-21: Round 79: state sharing measured, not redesigned
-
-**Goal.** The owner's speed redesign: keep TimelineState persistent but stop
-paying a full copy per change (transient steps, grouped sub-records or
-persistent maps), chosen by measurement. Round 78's three agents had named
-the state's per-step spreads (34–36 keys, triggerState's per firing) and GC
-as the wall left. Base 17c275af.
-
-**Done.** A census first, as the brief asked: scripts/probes/speed/spreads.ts
-(a loader hook counts every object spread of packages/engine/src and
-packages/logs/src per site; `--maps` the state's hidden classes; `--double
-<min keys> --repeat k` makes each such spread k more times and reads the CPU
-it adds). The 4-seed Si rules run: 1.47 M spreads, 302 k of a TimelineState,
-341 k of 26 keys or more; c77c's `zmdlogs totals`: 0.79 M, 121 k, 134 k. A
-spread of a 34-key object takes 0.2–0.7 µs in a microbenchmark, several
-times a 10-key one, so the state's spreads are the dear kind, but there are
-few of them: under the lock, every spread of 26 keys or more costs 2.1% of
-the rules run's CPU and 1.3% of c77c's, every spread at all at most 3.4% and
-1.9%. The state's hidden classes: 9 in the rules run, one 93% of its spreads
-(12 in c77c, 93%): its readers are near monomorphic already. The tables and
-the designs' bound are docs/design/timeline.md "State sharing (round 79)".
-
-**Decision.** No design kept: each can win at most what the copies cost, for a
-change through 142 spread sites and the logs' readers. The cheapest stand-in,
-an eager literal of every field at the five hottest state sites, benched
-within the noise (the 32-seed Si rules run CPU 58.73 → 58.07 s; c77c 18.14 →
-17.78 s over six pairs, one earlier bench's ×0.90 noise):
-docs/tried/2026-12-21-state-copy-literal.diff. No engine code changed, so
-identity, rule-runs and measure have nothing to prove; the probe, the docs
-and the tried diff are the commit.
-
-**What's left.** Both profiles are flat (no function above 6% self; GC 6.8%
-of the rules run and 7.2% of c77c with the 64 MB young generation): about
-50 µs of CPU per landing (landHit 37% of the rules run inclusive, its
-triggers and actions a third of that), earliestStart 20%, checkRuleRun 29%,
-start-up 16%. The levers are work not done, not cheaper copies.
-
-**Dead end.** Microbenchmarks of V8's object clone by size were unstable
-(the same size 0.03–0.5 µs by what the site had seen before; one run showed
-an edge between 25 and 26 keys, the next didn't): the in-place doubling is
-the number to read, not a microbenchmark.
-
-## 2026-12-21: Round 78 C: the per-landing core's caches and the young generation
-
-**Goal.** The speed round's agent C: the shared per-landing core (landHit,
-runTriggers / runActions, situationAt, buffModifiers, computeDamage), from
-allocation and line profiles of a rule run and of `zmdlogs totals c77c`,
-every change behaviour-preserving to the last digit.
-
-**Done.** Engine: context.ts `enemyHpAt` reads a sorted copy kept per
-scenario list by binary search (it sorted a copy per call: 1.3% of c77c);
-damage.ts computeDamage sums its zones in one pass (`zoneTotals`, the same
-order of additions and products); actions.ts addBuff looks for the owner's
-last cast only for a skill the owner can cast (`castableSkill`), and
-runTriggers / eventMatches allocate nothing per trigger asked (`NO_STACKS`,
-a module-level `has`); situation.ts situationAt reads its buff parts from
-`buffPartsOf`'s last eight answers (half of a log replay's situations were
-at a frame and buffs list asked before) and buffs.ts buffModifiers keeps
-its last eight answers too (a third of its calls repeated one). Both are
-rings of plain entries keyed by the buffs list (never changed in place),
-operator, frame and context or cast: a WeakMap by list made an insert for
-every new list, and the ring measured ×0.97 against it on c77c. Then the
-largest single cost: GC was 14–18% of a log's replay and 7–8% of a rule
-run, the default 16 MB semi-spaces scavenging the live states again and
-again. packages/data heap.ts `SEMI_SPACE_MB` (64) goes to the CLI
-(package.json's `efsim` script, main.ts's shebang), the test forks
-(vitest configs' `execArgv`) and every replaying or rule-playing worker
-(`WORKER_RESOURCE_LIMITS`: measure's, the rule pool's, the hits workers');
-tests/young-generation.test.ts keeps the places in step. A flag set at run
-time (v8.setFlagsFromString) reaches only isolates made later, so it is a
-command-line flag and a worker's resourceLimits, never a call.
-
-**Numbers** (unlocked benches, load 6–8 on 4 cores; `to quote` lines in
-the hand-back): `zmdlogs totals c77c` base → head wall 58.5 → 42.7 s, CPU
-65.1 → 51.6 s (×0.79; the engine changes alone ×0.97 and ×0.97 for the
-ring, the young generation ×0.82 of the rest); the 32-seed Si-Mimino-
-Rossi-Endmin `efsim rules` CPU 28.6 → 27.2 s (×0.95); four replay-heavy
-test files CPU ×0.76 from the young generation. 128 and 256 MB semi-spaces
-measured the same as 64 within the noise. Identity against 17fc5628:
-same (every development log and hold-out, the compiled data); rule-runs
-digests the same.
-
-**Left.** What remains in the per-landing core is flat: runTriggers 3.6%
-of c77c (its triggerState spread per firing a third of that: a persistent
-triggerState has 53 readers), landHit 3.1% (its landing record's
-conditional spreads), situationAt 1.7%, buffModifiers 2.4% with its
-uncached body, computeDamage and computeHit under 1% each. The c77c
-profile's large costs are the replay's own (resources.ts `sig` 12%,
-replayrecord.ts `sample` 10%, agent A's) and GC; the state records'
-per-step spreads (34–36 keys, triggerState about 63) are what the young
-generation now absorbs.
-
-## 2026-12-21: Round 78 B: the rule run path's speed
-
-**Goal.** The owner asked for a much faster simulator; round 78 optimises
-the TypeScript. Agent B's part: the rule run path (`efsim rules`, `rules
---guided`, gear-loop): checkRuleRun, the rule driver (policy.ts), timing.ts's
-gates and advance.ts as the driver calls them. Every change the same
-numbers to the last digit.
-
-**Done.**
-- checkRuleRun (policydiag.ts) cost twice the play it checks (the lead's
-  profile: 30% of a rules run against playRules' 25%). Its own replay loop
-  is simulate's (init, apply each press, advance to the end), so `replays`
-  now reads that loop's end state instead of running simulate again; a
-  press's counterfactual with the press is the replay itself (the state
-  before the first press past the 2 s horizon, advanced there); the run
-  without the press is played only where some buff of the ultimate isn't
-  live with it. The checks' CPU ×0.33–0.36 (scratch probe, the Si team's
-  seeds 1001–1008 and an Estella list without its guard, 1–8, both
-  starts); the verdicts the same.
-- The rule-runs probe takes `--check` (checkRuleRun's verdicts in each
-  digest), `--guide` (the run through guideRules, its record in the
-  digest) and `--rules <file>` (another list for one team): the checks and
-  the guided search's analysis had no digest of their own. Every example
-  list, both starts, 3 seeds, `--check --guide`, and the unguarded Estella
-  list's 8 seeds `--check`: the same as at 17fc5628.
-- policy.ts compileCue: each cue's test built once per cue object (the
-  kind dispatch was a chain of `in` checks at every read; the guided
-  search's analysis reads about 45 cues at every frame). Guided runs' CPU
-  9.50 → 9.17 s (×0.965).
-- guided.ts: candidates are played without guide records (guideRules'
-  analysis costs ×1.20 a run's CPU: bench, rule-runs `--guide` against
-  plain); only the current list's are read, so the list a round keeps gets
-  them by playing its runs again with them (withGuides, which checks each
-  run's sustained DPS). The search's output the same but its run count and
-  time.
-
-**Numbers** (`npm run bench -- -n 2 --lock` at 17fc5628 and 8e46415f): `efsim
-rules` on the Si team's example (32 seeds and their checks, the 0.6 s and
-bot runs) CPU 29.08 → 23.50 s (×0.81); a small guided search (the Si list
-without Rossi's combo rule, `--guided --rounds 2 --edits 6 --random 2
---screen-seeds 4 --confirm-seeds 8 --check-seeds 0 --verify-seeds 0`, one
-round kept) CPU 209.2 → 141.3 s (×0.68), wall 119 → 55 s. Proof: `npm run
-measure -- --base 17fc5628 --with-smoke --with-team-ab 17fc5628
---with-identity 17fc5628 --with-rule-runs 17fc5628` (identity same,
-team-ab unchanged, rule-runs every list the same, smoke passed); rule-runs
-`--base 17fc5628 --all --zero --seeds 3 --check --guide` every list the
-same (CPU 59.7 → 43.6 s); the guided search's output the same (cli-ab).
-
-**Dropped** (docs/tried/): sharing the run without a press between the 2 s
-check and readAfter (2026-12-21-check-run-chain-sharing.diff: 15.05 →
-15.67 s, noise; readAfter runs on few presses); copying the guide's cue
-answers over frames the driver didn't visit
-(2026-12-21-guide-quiet-frames.diff: 8.83 → 8.88 s; the driver visits most
-frames, a basic attack pressed makes the next frame a visit). Found on the
-way: the guide record differs between the `frames` and `events` steppings
-at the base already, in its buff givers' counts alone (the frames
-stepping's states are new objects every frame, so guideRules' `seen` set
-counts a buff applied the frame before twice); the cue bits agree.
-
-**What's left.** A rule run's play is the timeline's own work: in a 4-seed
-Si profile of playRules, advance (stateAt) 50% and applyNow 17.5%, landHit
-alone a third of the play; the driver's own judgements (startsNow and
-gatesFrom, nextChangeAfter, comboIcon, buttonSkill, its loop) about a
-quarter, spread over functions rounds 55, 57 and 65 already cut, none above
-10%. checkRuleRun is now about one simulation (its replay, which `replays`
-needs) and a fifth more (the runs without a press).
-
-## 2026-12-21: Round 78 A: the log replay path faster
-
-Goal: a faster log replay (`zmdlogs totals`, measure, the suites' replays) with every number the same, base 17fc5628. Proof: `node scripts/identity.ts --base 17fc5628 --full` "same" (0 of 103 development logs, 0 of 30 hold-outs, data the same) at the final commit.
-
-What was done, by profile (`node scripts/profile.ts --no-lock -- zmdlogs totals c77c`):
-
-- resources.ts rebaseCooldowns: the rate buffs compared by identity per operator, not a JSON signature per operator per buff change; the rated list kept per buff list (a WeakMap: state buff lists are never changed in place), an unchanged list returning at once.
-- replayrecord.ts sample: one pass for the live buffs, indexed by owner and id for the decided kit ids only; a sample where the buff list and every buff's activity are the same as the last one returns at once; open records reused where their expiry didn't move.
-- timing.ts startsBy (agent B's file, its own commit): whether earliestStart's frame is by a limit, without searching past it. replayedSkill, inferredPress and the unlogged step ask it; a refused press's words are made when read.
-- Resumable replays: cutTails' reruns (12 of c77c's 20 replays, 32 of d572's 40) start from a snapshot of the run without the cut, taken every 8 cast steps, at the last one before the first step that differs (replayrun.ts resumePoint; the recorder and the landing watch save their state too). A rerun only resumes when the casts differ in cutAt/whiffs alone and the run's inputs, crit mode and holds are the same objects.
-- onesided.ts logIndex appended in place (3.5 GB of quadratic allocation on c77c); holds.ts Bellman-Ford by index; holdinputs.ts heldTicks returns before building a buff's key and frames unless it ticks by the frame.
-
-Numbers (bench, base → head): c77c `zmdlogs totals` CPU 60.96 → 19.03 s (×0.31); d572 36.54 → 22.55 s (×0.62); measure's replay seconds over the 103 development logs 581 → 431 s (`zmdlogs list --costs`, both under load). c77c's allocation 15.4 → 9.3 GB.
-
-What is left: of c77c's 16.8 s sampled, replayOnce's casts (castSkill, runTriggers, advanceHeld: the engine's per-frame work, B's and C's files) and GC (about 13%); sample is 1.3 s. The second replayKitBuffs pass (reaction levels) repeats the whole cutTails sequence; sharing it across passes needs the pass's inputs proven equal and was left.
-
-Dead ends: none dropped. The last pair (77eade61, a refused press's lazy words and startsBy for the unlogged step; 1f10f60a, heldTicks' early return) benched ×0.98 CPU on c77c under load, below the round's 3% bar, though the profile put makeCast at 4.17 → 2.95 s: kept, the lead's call.
-
-## 2026-12-21: Round 77: Rossi's Wolven Ambrage judged at frame 35; Crush against her battle skill
-
-**Goal.** The owner, in game (2026-12-21): "Rossi's battle skill definitely
-doesn't do Wolven Ambrage if used on a target without vulnerability." The
-brief suspected the engine gave her the Ambrage from her own Lift (frame
-35, before the jump at 37). Then the owner's question: is the
-Endministrator's Crush worth pressing in the Si team at all?
-
-**What the engine did.** Not that: the kit's jump (`jumps: [{at: 37, if:
-{enemyVulnerable: 1}}]`) was judged at the cast (casting.ts castJumps),
-before her Lift, and tests/kit-rossi.test.ts already pinned "no Ambrage on
-an enemy without Vulnerable". The owner's team runs agreed: of 97 presses
-(seeds 1001–1004) the one without Vulnerable had no Ambrage and the 96 with
-it had theirs. The logs agree too: every logged Ambrage (33 in 16 Rossi
-fights) matched one to one, no replay-only or log-only projectile, and
-the casts on a clean enemy (six of 0c14's eight) without one.
-
-**What was off, and the fix.** The data reads Vulnerable at frame 35
-(CheckBuffStackNumAdvanced, before that frame's Lift), not at the cast: a
-stack running out (or a teammate's arriving) in those 35 frames flips it.
-A new trigger action `judgeJump` (events.ts) judges a kit jump again from
-a delayed cast trigger, before that frame's landings; the cast's own
-judgement stays the forecast its plans read. Rossi's kit:
-`follow_attack_check` (delay 35). The test: a stack from her first Lift
-(to frame 635) still up at a press at 630 gives no Ambrage now. A replayed
-cast whose landing from the judged frame on the log pinned earlier has
-passed the check (0c14 187.95 s: her Lift logged 3 frames before the
-kit's 35 read its own stack as one from before, an unlogged tail cut,
-tests/tail-cuts.test.ts): the cast's judgement stands there.
-
-**Measured.** `npm run measure -- --base 17fc5628 --hits --unaided
---with-smoke --with-team-ab 17fc5628`: no log's verdicts moved, no
-development log moved, the unaided runs the same (−25.6%), team-ab every
-team's fight the same. The owner's team (owner gear, 32 seeds from 1001):
-the example list 69,316 before and after; of the variants only Crush at 4
-stacks before Rossi's battle skill moved (−8.45% → −7.62% ± 1.46), where
-her presses meet a stack running out.
-
-**Crush.** scripts/probes/planning/press-value.ts (new): one press alone on
-the example's Rossi battle-skill states, 27 s, nothing else pressed: Rossi
-122,459 with her Ambrage, 34,054 without; Crush 86,670 / 116,125 / 147,368
-/ 179,586 at 1–4 stacks. Alone Crush at 4 beats her by ~57k; in the fight
-each costs ~265k downstream (Rossi's battle skills 24.7 → 18.8 a fight, 4.6
-of them on a clean enemy, combos 27.8 → 24.4, ultimates 8.1 → 6.9,
-Mimino's combos 13.0 → 10.7). Rossi waiting for Vulnerable after it:
-−8.37% ± 1.56. Crush then Mimino's combo (her explosion puts a stack back;
-Crush doesn't open her window) when her icon is lit: +0.51% ± 0.83 at 4
-stacks, +0.43% ± 0.61 at any, half a Crush a fight. The lead's round-76
-set-up variants tie (+0.44% ± 1.38). No variant wins: the example list
-stays; docs/teams/si-mimino-rossi-endmin.md has the tables.
-
-**Decisions.** judgeJump re-judges a kit jump rather than moving its
-decision off the cast: castJumps' forecast feeds the cast's plans,
-windows and the search's paths, which a later decision would have broken.
-The replay guard keeps log-pinned landings from reading as "before".

@@ -7,7 +7,8 @@ import { join } from "node:path";
 import type { VitestReport } from "../scripts/premerge.ts";
 import { describe, expect, it } from "vitest";
 import { changedLines, keyReach, keyReasons, NOT_SCANS, registeredScan, SCAN_FOLDER_LITERALS, SCAN_LISTS, scanLiteralLines, snapshotListing, snapshotReads, unregisteredScan, type InputKey } from "../scripts/test-inputs.ts";
-import { changedNames, codeIds, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namedTestsOf, namesInCode, namesWord, reachesAllLines, tooCommonLine, pathReaders, relatedTests, runCommands, scansAt, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, treeWithDisk, type Tree } from "../scripts/test-inputs.ts";
+import { codeLines, codeText } from "./helpers/code-text.ts";
+import { callersOf, callerWords, changedNames, codeIds, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namedTestsOf, namesInCode, namesWord, reachesAllLines, tooCommonLine, pathReaders, relatedTests, runCommands, scansAt, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, treeWithDisk, type Tree } from "../scripts/test-inputs.ts";
 import { headerChecks, headerScans, REGISTRY_CHECKS, registryChecks } from "../scripts/registry-checks.ts";
 import { exampleReadersOf, failedFiles, inSmoke, keptMovedLines, keptMoves, movedFromLines, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
 import { nearestKept, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
@@ -265,6 +266,27 @@ describe("the tests that name a change", () => {
     expect(namesInCode('assume: { "combo-window-cooldown": "open" }', "combo-window-cooldown")).toBe(true);
   });
 
+  // Round 84 (the round-73-b-runs-records report point 3): what a source-scan test reads (tests/helpers/code-text.ts).
+  it("blanks a source's comments and keeps its literals, each line at its number", () => {
+    const text = [
+      "// scratch/runs in a header",
+      "/** a doc comment",
+      " plain line: x.secret.call",
+      " */",
+      "const url = \"https://a//b\"; // x.secret.call",
+      "const t = `// ${/* why */ url} /* kept */`;",
+      "const re = /\\/\\/.*$/; /* out */ call(url /* arg */);",
+      "",
+      "// the end",
+    ].join("\n");
+    const code = codeText(text);
+    expect(code).toHaveLength(text.length);
+    expect(code.split("\n").map((l) => l.trimEnd())).toEqual(["", "", "", "", "const url = \"https://a//b\";", "const t = `// ${          url} /* kept */`;", "const re = /\\/\\/.*$/;           call(url          );", "", ""]);
+    expect(codeLines(text, /url/).map((l) => l.i)).toEqual([4, 5, 6]);
+    expect(codeLines(text, /\.secret\.call/)).toEqual([]);
+    expect(() => codeLines(text, /url/g)).toThrow(/no g or y flag/);
+  });
+
   it("leaves a name more than TOO_COMMON_TESTS test files use without importing it to those importing it", () => {
     const zz = "export function where() { return 1; }\n";
     const loose = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`tests/t${i}.test.ts`, 'import { y } from "../scripts/yy-r66.ts";\nconst where = y;\n']));
@@ -287,6 +309,33 @@ describe("the tests that name a change", () => {
     const split = namedSplit(related, ["scripts/zz-r66.ts"], (f) => files[f] ?? "", changed, (f) => files[f] ?? "", { tests, graph });
     expect(split).toEqual({ names: ["where"], named: ["tests/imp.test.ts"], rest: related.filter((p) => p !== "tests/imp.test.ts"), common: [{ name: "where", files: 10 }] });
     expect(namedSplit(related, ["scripts/zz-r66.ts"], (f) => files[f] ?? "", changed, (f) => files[f] ?? "").named).toHaveLength(11);
+  });
+
+  // Round 84 (the round-73-a-lint-guard report point 1): tests/premerge.test.ts reached a changed latestTimes only
+  // through premerge.ts namedEstimateMs, and lint:changed didn't run it.
+  it("adds the tests naming an exported caller of a changed function, one hop, a hub's callers left out", () => {
+    const callers = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`scripts/h${i}-r84.ts`, `import { hub } from "./zz-r84.ts";\nexport const h${i} = () => hub();\n`]));
+    const files: Record<string, string> = {
+      "scripts/zz-r84.ts": "export const latest = () => 1;\nexport function hub() { return 2; }\nexport const LIMIT = 3;\nexport function report() { return latest(); }\n",
+      "scripts/yy-r84.ts": 'import { latest as l, LIMIT } from "./zz-r84.ts";\nconst inner = () => l();\nexport function estimate() { return inner(); }\nexport function second() { return estimate(); }\nexport const limited = () => LIMIT;\n',
+      ...callers,
+      "tests/a.test.ts": 'import { estimate } from "../scripts/yy-r84.ts";\nestimate();\n',
+      "tests/b.test.ts": 'import { second } from "../scripts/yy-r84.ts";\nsecond();\n',
+      "tests/c.test.ts": 'import { h1 } from "../scripts/h1-r84.ts";\nh1();\n',
+      "tests/d.test.ts": 'import { limited } from "../scripts/yy-r84.ts";\nlimited();\n',
+      "tests/e.test.ts": 'import { report } from "../scripts/zz-r84.ts";\nreport();\n',
+    };
+    const t = tree(files);
+    const text = (f: string) => files[f] ?? "";
+    // New at HEAD: every declaration of zz-r84.ts counts as changed, a constant's readers aside (not a call).
+    const r = namedTestsOf(["scripts/zz-r84.ts"], "HEAD", text, text, t);
+    expect(r.named).toEqual(["tests/e.test.ts"]);
+    expect(r.viaCallers).toEqual(["tests/a.test.ts"]);
+    expect([...r.callers.by]).toEqual([["latest", ["estimate"]]]);
+    expect(r.callers.hubs).toEqual([{ name: "hub", callers: 9 }]);
+    expect(callerWords(r.callers)).toBe("latest ← estimate; too many callers: hub (9)");
+    // latest alone changed: its own file's exported caller is one too.
+    expect([...callersOf(new Map([["latest", ["scripts/zz-r84.ts"]]]), new ImportGraph(t), text).names]).toEqual([["report", ["scripts/zz-r84.ts"]], ["estimate", ["scripts/yy-r84.ts"]]]);
   });
 
   it("splits the related tests into the named ones and the rest, and says the suites' commands apart", () => {
@@ -517,6 +566,10 @@ describe("the source-scan tests' registry (registry-checks.ts REGISTRY_CHECKS, t
     // The working tree's self-registered tests join lint:changed's list (tests/holdout-paths.test.ts is one).
     expect(headerChecks().map((c) => c.test)).toContain("tests/holdout-paths.test.ts");
     expect(registryChecks(["scripts/journal.ts"]).map((c) => c.test)).toContain("tests/holdout-paths.test.ts");
+    // Round 84 (the round-73-a-lint-guard report point 2): a header line a diff adds runs the registry's own tests.
+    const own = (line: string) => registryChecks(["tests/own.test.ts"], [], () => ["// A new scan.", line]).map((c) => c.test).filter((x) => x === "tests/engine-assumptions.test.ts" || x === "tests/test-inputs.test.ts");
+    expect(own("// scans: tests/")).toEqual(["tests/engine-assumptions.test.ts", "tests/test-inputs.test.ts"]);
+    expect(own("  // scans: tests/ (quoted in a test)")).toEqual([]);
   });
 
   it("runs the scan of a changed tree, and keys the scan test by it", () => {

@@ -11,7 +11,13 @@
 //   taken and each blob set from the merged script's text (git hash-object), as `--worker-blob --write` would; the
 //   formats (ANSWER_FORMAT, JOB_FORMATS) stay the branches' decisions, said in a line. With other conflicts left, it is
 //   left too, with that line.
+// - a Markdown file (CLAUDE.md aside) where both sides only added lines at one place (round 84, the
+//   round-81-b-compiled-kits report point 3: parallel agents each append a row to scripts/probes/README.md's table and
+//   a section to docs/design/timeline.md, and every merge of main conflicted there): both are kept, ours first, and the
+//   file named to read. A region where either side changed or removed a line is a person's, and so is the file.
 // - Any other conflict is left for you; the merge is then not committed.
+// A plain `git merge --no-stat main` that stopped at conflicts (an agent's merge of main) gets the same with
+// `--resolve`: whatever the rules above resolve, committed when nothing is left.
 // A clean merge whose built journal is stale gets the rebuild as its own commit.
 //
 // Branches that each pass premerge can still break each other (round 5: one branch's 30-frame tick hold reached the
@@ -33,6 +39,7 @@
 // tests run once over every pair's shared code. No running snapshots job has to be stopped to add a branch.
 //
 // Usage: node scripts/merge.ts <branch>… [--snapshots] [--no-test]     (from the checkout that merges)
+//        node scripts/merge.ts --resolve [--snapshots]   the conflicts of the merge in progress, by the rules above
 //        node scripts/merge.ts --tests [<file>…]   the related tests the last merge saved (or these files'), under the
 //                                                   test lock: run in the background, wait for EFSIM-DONE merge-tests
 
@@ -146,6 +153,58 @@ export function workerBlobLine(moved: readonly string[] | null): string {
   return `merge: took our side of ${WORKER_FORMAT}'s WORKER_FILES blob conflict and set ${moved.length ? `the blob ids of ${moved.join(", ")}` : "no blob id (the merged scripts match ours)"} from the merged scripts (answer-cache.ts --worker-blob --write's rule); the formats stay the change's decision: ANSWER_FORMAT and JOB_FORMATS (packages/logs/src/answercache.ts) as each branch bumped them`;
 }
 
+/** Whether a line continues a table or a list, so the next addition follows it with no blank line. */
+const TIGHT = /^(\||\s|[-*] |\d+\. )/;
+
+/**
+ * A three-way merge's text (`git merge-file --zdiff3`: each region with its base) with both sides of every region kept,
+ * ours first, where both only added lines (an empty base) in all of them; undefined otherwise, or with no region.
+ */
+export function keepBoth(text: string): string | undefined {
+  const out: string[] = [];
+  const lines = text.split("\n");
+  let regions = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (!(lines[i] as string).startsWith("<<<<<<< ")) {
+      out.push(lines[i] as string);
+      continue;
+    }
+    const [ours, base, theirs]: [string[], string[], string[]] = [[], [], []];
+    let side = ours;
+    let j = i + 1;
+    for (; j < lines.length && !(lines[j] as string).startsWith(">>>>>>> "); j++) {
+      const l = lines[j] as string;
+      if (l.startsWith("||||||| ")) side = base;
+      else if (l === "=======" && side === base) side = theirs;
+      else side.push(l);
+    }
+    if (j >= lines.length || side !== theirs || base.length || !ours.length || !theirs.length) return undefined;
+    const blank = ours.at(-1) !== "" && theirs[0] !== "" && !TIGHT.test(theirs[0] as string);
+    out.push(...ours, ...(blank ? [""] : []), ...theirs);
+    regions++;
+    i = j;
+  }
+  return regions ? out.join("\n") : undefined;
+}
+
+/** keepBoth over a conflicted Markdown file's three index stages; undefined where it isn't one, or either side changed a line. */
+function bothSides(root: string, file: string): string | undefined {
+  if (!file.endsWith(".md") || file === "CLAUDE.md") return undefined;
+  const dir = mkdtempSync(join(tmpdir(), "efsim-merge-both-"));
+  try {
+    const stages = (["ours", "base", "theirs"] as const).map((name, i) => {
+      const r = spawnSync("git", ["show", `:${[2, 1, 3][i]}:${file}`], { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 });
+      writeFileSync(join(dir, name), r.stdout ?? "");
+      return r.status === 0;
+    });
+    if (stages.includes(false)) return undefined;
+    const r = spawnSync("git", ["merge-file", "-p", "--zdiff3", "ours", "base", "theirs"], { cwd: dir, encoding: "utf8", maxBuffer: 1 << 26 });
+    return r.status === null || r.status > 127 ? undefined : keepBoth(r.stdout);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /**
  * What to do with the conflicted files: rebuild the journal, take our snapshots, set the WORKER_FILES blobs (a
  * measure-format.ts conflict in those lines alone, workerBlobConflict over `read`'s text), leave the rest.
@@ -224,9 +283,26 @@ export function mergeBranch(root: string, branch: string, opts: { readonly snaps
     log("merge: the built journal was stale; rebuilt and committed");
     return { merged: true, committed: true, rebuiltJournal: true, snapshots: [], left: [] };
   }
+  if (!git("diff", "--name-only", "--diff-filter=U").trim()) throw new Error(`git merge ${branch} failed without conflicts:\n${m.stderr || m.stdout}`);
+  return resolveConflicts(root, `the merge of ${branch}`, opts);
+}
+
+/** Resolves the conflicts of the merge in progress that the header's rules decide, and commits it when none is left. */
+export function resolveConflicts(root: string, what: string, opts: { readonly snapshots?: boolean; readonly log?: (line: string) => void; readonly snapshotsLater?: boolean } = {}): MergeResult {
+  const log = opts.log ?? ((l: string) => process.stdout.write(l + "\n"));
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const journal = (...args: string[]) => execFileSync("node", ["scripts/journal.ts", ...args], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   const conflicted = git("diff", "--name-only", "--diff-filter=U").split("\n").filter(Boolean);
-  if (!conflicted.length) throw new Error(`git merge ${branch} failed without conflicts:\n${m.stderr || m.stdout}`);
   const c = classify(conflicted, (f) => (existsSync(join(root, f)) ? readFileSync(join(root, f), "utf8") : undefined));
+  const both = c.left.filter((f) => {
+    const text = bothSides(root, f);
+    if (text === undefined) return false;
+    writeFileSync(join(root, f), text);
+    git("add", "--", f);
+    return true;
+  });
+  if (both.length) log(`merge: kept both sides' added lines, ours first, in ${both.join(", ")}: read them there (git show, or git diff HEAD before the commit)`);
+  c.left = c.left.filter((f) => !both.includes(f));
   let rebuiltJournal = false;
   if (c.workerBlobs.length && c.left.length) {
     log(workerBlobLine(null));
@@ -267,7 +343,7 @@ export function mergeBranch(root: string, branch: string, opts: { readonly snaps
   }
   if (c.snapshots.length && opts.snapshotsLater) log(`merge: took our side of ${c.snapshots.join(", ")} (stale until the batch's snapshots:update)`);
   git("commit", "-q", "--no-edit");
-  log(`merge: committed the merge of ${branch}`);
+  log(`merge: committed ${what}`);
   return { merged: true, committed: true, rebuiltJournal, snapshots: c.snapshots, left: [] };
 }
 
@@ -340,9 +416,15 @@ export function keepPassedFiles(root: string, report: VitestReport): void {
 async function main(argv: readonly string[]): Promise<number> {
   const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
   if (argv[0] === "--tests") return runSavedTests(root, argv.slice(1));
+  if (argv[0] === "--resolve") {
+    if (argv.slice(1).some((a) => a !== "--snapshots")) throw new Error("usage: node scripts/merge.ts --resolve [--snapshots]");
+    const head = spawnSync("git", ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], { cwd: root, encoding: "utf8" });
+    if (head.status !== 0) throw new Error("--resolve: no merge in progress");
+    return resolveConflicts(root, `the merge of ${head.stdout.trim().slice(0, 9)}`, { snapshots: argv.includes("--snapshots") }).committed ? 0 : 1;
+  }
   const branches = argv.filter((a) => !a.startsWith("--"));
   const unknown = argv.filter((a) => a.startsWith("--") && !["--snapshots", "--no-test"].includes(a));
-  if (!branches.length || unknown.length) throw new Error("usage: node scripts/merge.ts <branch>… [--snapshots] [--no-test] | --tests [<file>…]");
+  if (!branches.length || unknown.length) throw new Error("usage: node scripts/merge.ts <branch>… [--snapshots] [--no-test] | --resolve [--snapshots] | --tests [<file>…]");
   const log = (l: string) => process.stdout.write(l + "\n");
   const regenerate = argv.includes("--snapshots");
   const batch = branches.length > 1;

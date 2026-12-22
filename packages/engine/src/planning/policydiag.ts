@@ -472,27 +472,28 @@ export function checkRuleRun(data: GameData, scenario: Omit<TimelineScenario, "r
   const stateBefore = (j: number): TimelineState => (j < states.length ? (states[j] as TimelineState) : st);
   // The presser's own ultimate state: its buffs applied since its last ultimate cast, within that cast's duration.
   const cutsOwnUltimate: RuleRunChecks["cutsOwnUltimate"][number][] = [];
-  // `broke`: a later press the run made couldn't be applied there (the rest of the rotation is left out).
-  const replayFrom = (from: TimelineState, skip: number, until: number): { readonly state: TimelineState; readonly broke: boolean } => {
+  // The run's presses from press `next` on, from a state without the judged one, to `until`. A later press that can't
+  // start there (it needed the one left out: the combo its hit lit, its own second stage) is left out alone.
+  const replayOn = (from: TimelineState, next: number, until: number): { readonly state: TimelineState; readonly next: number } => {
     let s = from;
-    for (let j = skip + 1; j < run.rotation.length && (run.rotation[j]?.at as number) <= until; j++) {
+    let j = next;
+    for (; j < run.rotation.length && (run.rotation[j]?.at as number) <= until; j++) {
       try {
         s = apply(ctx, s, run.rotation[j] as RotationAction);
       } catch (e) {
         if (!(e instanceof EngineError)) throw e;
-        return { state: advance(ctx, s, Math.max(s.frame, until)), broke: true };
       }
     }
-    return { state: advance(ctx, s, Math.max(s.frame, until)), broke: false };
+    return { state: advance(ctx, s, Math.max(s.frame, until)), next: j };
   };
-  const replayTo = (from: TimelineState, skip: number, until: number): TimelineState => replayFrom(from, skip, until).state;
-  // A buff only damage modifiers read (cutByEffect) is lost only where a hit after the press would have read it: the run
-  // without the press, to the buff's own end, lands a hit after the press with its modifier (or the rest of the run
-  // can't be replayed there: a cut, as before).
-  const readAfter = (i: number, at: number, operator: string, id: string, ends: number): boolean => {
-    const until = Math.min(scenario.durationFrames, ends);
-    const { state, broke } = replayFrom(states[i] as TimelineState, i, until);
-    return broke || landedHits(state).some((h) => h.frame > at && h.modifiers.some((m) => m.kitBuff?.owner === operator && m.kitBuff.id === id));
+  // A buff only damage modifiers read (onlyModifiersRead) is lost only where a hit after the press would have read it:
+  // the run without the press (`without`, gone on with to the buff's own end), lands a hit after the press with its
+  // modifier. The hits of a later press that needed this one couldn't have been made without the cut (round 84, the
+  // round-80-slot-swap report point 3: any such press had counted as a cut, and Rossi's combo or battle skill, which
+  // lights the team's combos and her own second stage, "cut" ult_crit_damage after its last hit in 11 of 32 runs).
+  const readAfter = (without: ReturnType<typeof replayOn>, at: number, operator: string, id: string, ends: number): boolean => {
+    const reads = (st: TimelineState) => landedHits(st).some((h) => h.frame > at && h.modifiers.some((m) => m.kitBuff?.owner === operator && m.kitBuff.id === id));
+    return reads(without.state) || reads(replayOn(without.state, without.next, Math.min(scenario.durationFrames, ends)).state);
   };
   run.rotation.forEach((a, i) => {
     const kind = kindOf(a.operator, a.skill);
@@ -513,14 +514,14 @@ export function checkRuleRun(data: GameData, scenario: Omit<TimelineScenario, "r
     const last = stateBefore(k);
     const withPress = advance(ctx, last, Math.max(last.frame, h));
     const live = (s: TimelineState, id: string) => s.buffs.filter((b) => b.id === id && b.owner === a.operator && b.cast === undefined && activeAt(b, h));
-    const ids = [...new Set(own.map((b) => b.id))].filter((id) => live(withPress, id).length === 0);
+    const ids = [...new Set(own.map((b) => b.id))].filter((id) => live(withPress, id).length === 0 && !spentByPress(ctx.kits.get(a.operator), a.skill, id));
     if (ids.length === 0) return;
-    const without = replayTo(states[i] as TimelineState, i, h);
+    const without = replayOn(states[i] as TimelineState, i + 1, h);
     for (const id of ids) {
-      const kept = live(without, id);
+      const kept = live(without.state, id);
       if (kept.length === 0 || live(withPress, id).length > 0) continue;
       const ends = Math.max(...kept.map((b) => b.expiresAt));
-      if (onlyModifiersRead(ctx.kits.get(a.operator), id) && !readAfter(i, at, a.operator, id, ends)) continue;
+      if (onlyModifiersRead(ctx.kits.get(a.operator), id) && !readAfter(without, at, a.operator, id, ends)) continue;
       cutsOwnUltimate.push({ frame: at, operator: a.operator, skill: a.skill, buff: id, rule: run.presses[i]?.rule ?? null, ultimate: ult.frame, ends });
     }
   });
@@ -678,6 +679,40 @@ export function onlyModifiersRead(kit: OperatorKit | undefined, id: string): boo
     kit.triggers.reduce((n, t) => n + allActions(t.do).filter((x) => (x.kind === "buff" || x.kind === "endBuff") && x.buff === id).length, 0);
   return named === applied;
 }
+
+/**
+ * Whether the kit has skill `skillId` spend kit buff `id` by design, so its press ending the buff is the buff's use and
+ * no cut (round 84, the round-80-slot-swap report point 3). Three shapes:
+ * - a hit of the skill lands once a layer (KitHit.count `buffLayers`: Avywenna's battle skill pulls her Thunderlances EX
+ *   back);
+ * - a trigger of the skill's own cast or hit ends the buff and gives something for it: the trigger or another of its
+ *   actions needs the buff on (Da Pan's combo cuts its cooldown with Prep Ingredients; Zhuang Fangyi's free battle skill);
+ * - the skill needs the buff (`available`) and its cast ends it: Camille's Hunter Pursuit, Mi Fu's Trail and Mangle.
+ * In the last two the buff is only there to be spent: it has no modifiers but an SP cost's (Zhuang Fangyi's). Liino's
+ * End Stance has both shapes with Cosmovoice, which gives her team Amp: a cut.
+ */
+export function spentByPress(kit: OperatorKit | undefined, skillId: string, id: string): boolean {
+  const skill = kit?.skills.find((s) => s.skillId === skillId);
+  if (!kit || !skill) return false;
+  if ((skill.hits ?? []).some((h) => namesLayers(h.count, id))) return true;
+  if (!kit.buffs.find((b) => b.id === id)?.modifiers.every((m) => m.attr === Attr.AtbCostAddition)) return false;
+  const ending = kit.triggers.filter(
+    (t) =>
+      t.by === "self" &&
+      (t.on.event === "cast" || t.on.event === "hit") &&
+      (t.on.skills !== undefined || t.on.kinds !== undefined) &&
+      (t.on.skills?.includes(skillId) ?? true) &&
+      ((t.on.kinds as readonly string[] | undefined)?.includes(skill.kind) ?? true) &&
+      allActions(t.do).some((x) => x.kind === "endBuff" && x.buff === id),
+  );
+  if (ending.length === 0) return false;
+  const needs = (p: Predicate | undefined) => p !== undefined && requiredBuffs(p).includes(id);
+  if (ending.some((t) => allActions(t.do).some((x) => x.kind !== "endBuff" && (needs(t.if) || needs(x.if))))) return true;
+  return needs(skill.available);
+}
+
+/** Whether a value counts buff `id`'s layers. */
+const namesLayers = (v: unknown, id: string): boolean => typeof v === "object" && v !== null && (("buffLayers" in v && v.buffLayers === id) || Object.values(v).some((x) => namesLayers(x, id)));
 
 /** The own buffs a predicate needs on (a `buffActive` it or its `all` parts name; not under `any` or `not`). */
 function requiredBuffs(p: Predicate): string[] {

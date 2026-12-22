@@ -745,6 +745,255 @@ elsewhere: its situation and modifiers (round 81 A), its counterfactual and
 search re-plays (round 81 C), GC (15% of the profile) and the state's
 persistence (round 79).
 
+## Allocations per landing (round 83)
+
+Round 79's sampled heap profile put 3.8 GB on the Si team's `rules` run (4
+seeds and their checks, `--workers 1`), about 80 KB for each of its 47,660
+landings; the owner: "80kb per hit sounds like a ridiculously high
+number... definitely look deeper into what that is."
+
+**The count, verified** (`node scripts/probes/speed/alloc-census.ts --
+<efsim args>`: V8's GCProfiler, each GC's used heap before it against the
+last GC's after; base 9dc99f6d). Three counts agree: GCProfiler 3793 MB,
+`--trace-gc-nvp`'s `allocated=` 3814 MB, the sampling profiler 3770 MB. The
+landings, counted at landing.ts landHit's entry: 47,660, so 79.6 KB a
+landing (76.2 KB without the 161 MB of start-up): 25,361 landings in the
+rule driver's runs (82.8 KB each) and 22,299 in checkRuleRun's replays (68.6
+KB each; the four checked runs end with 12,362 hits, so a check lands each
+hit about 1.8 times: its counterfactuals). `zmdlogs totals c77c`: 6263 MB,
+18,135 landings, 345 KB a landing, 302 KB without the 779 MB of start-up:
+the log check's own work (replayrun.ts replayOnce's placement and casts,
+logeffects.ts countedInstances 694 MB, logcasts.ts placeWith and heldMs,
+holdinputs.ts heldTicks, logeffects.ts buffFile's key strings 150 MB) more
+than the engine's.
+
+**What it is.** No big object: about a thousand small ones a landing. By size
+(the sampled profile's object sizes, calibrated with known shapes: a
+sample's size less 32 KB), 32-byte objects (a one- or
+two-field record, an empty array) were 21% of the bytes, 64-byte (a closure,
+a five-field record) 18%, 16-byte HeapNumbers 17.5%, 48-byte 15%, then 56,
+160, 352, 128 and 640 bytes. By site the bytes are flat: at the base the
+innermost wrapped functions (`--functions`, the heap's used size read at each
+call's entry and exit, nothing sampled) were situation.ts buffPartsOf 11%,
+casting.ts castSkill 7%, actions.ts runTriggers 6.8%, landing.ts landHit
+5.6%, policy.ts playRules 3.7%, wake.ts nextChangeAfter 3.4%, damage.ts
+evalContext 3.3%, buffs.ts activeAt 3.3% (32 bytes a call, 76 calls a
+landing: a HeapNumber), teammates.ts teammateAttack 3.2%. The state's copies
+(round 79) are about 1% of the bytes: one fight's final state holds 3115
+hits, 730 casts, about 31 buffs, 15 scheduled entries.
+
+Two kinds of waste were most of what could go:
+
+- **Closure contexts.** A function holding an arrow that captures its
+  parameters or locals allocates its context at every call, whether or not
+  the arrow is ever made; inside a loop body, a block context per iteration.
+  buffPartsOf, runTriggers, eventMatches, effects.ts applies, kitSkill,
+  expireStatus, advance.ts nextDue, wake.ts nextChangeAfter and the buffs.ts
+  scans did so on every call. Module-level helpers, plain loops and `??=`
+  instead.
+- **Lists built to be read once.** A filter or map whose result one loop
+  reads, a whole casts list copied for a teammate's attack (castSkill now
+  takes `teammate: true`), the buff lists a situation builds for every
+  condition when few read them (expr.ts `buffLists`, built when read), a
+  group copied, sorted, sliced and spread per logged hit (countedInstances).
+
+**HeapNumbers.** About 700 a landing, 17.5% of the bytes, are doubles boxed
+by a load: a megamorphic read of a field V8 stores as a double makes a new
+HeapNumber at each read. ActiveBuff.expiresAt is such a field (55% of a
+fight's buffs end at Infinity, UNTIL_CAST_LANDS among them), as are a
+modifier's fractional value and TimelineState.sp (fractional in 8376 of a
+fight's 9001 frames). A loop over 34 real buffs reading expiresAt allocated
+16 bytes a buff. Taking them out needs a sentinel for Infinity in every
+expiry or fixed shapes for every buff and modifier: worth about 0.5 GB, 2.7%
+of the run's CPU at the bound below, so not done.
+
+**The bound.** `alloc-census.ts --bound-garbage 80 --runs 3` (under the
+lock) adds 80 KB of short-lived 72-byte records at each landing: +3810 MB
+cost +1.9 s CPU over the plain 9.81 s, 0.50 s a GB, so the run's own 3.40
+GB were worth 1.69 s, 17.2% of its CPU: over the 10% bar. GC itself isn't
+the lever (`--max-semi-space-size` 512 against 64: CPU ×1.01): the cost is
+building the objects and the young generation's scavenges together, which
+only fewer objects cut.
+
+**The cuts** (one function or rule a commit; every change exact:
+`node scripts/identity.ts --base 9dc99f6d` "same", the rule runs' digests
+unchanged). Allocated MB on the Si run, 4 seeds, by GCProfiler:
+
+| after | MB | KB a landing |
+|---|---|---|
+| base 9dc99f6d | 3793 | 79.6 |
+| castSkill's `teammate` flag (no casts copy) | 3690 | |
+| lazy buff lists (expr.ts `buffLists`) | 3396 | 71.3 |
+| eventMatches, runTriggers, applies, actionFrame, kitSkill without closures | 3174 | 66.6 |
+| expireStatus, nextDue, nextChangeAfter, buffEndedEvents, buffAttr, buffReach kept per kit buff | 3011 | 63.2 |
+| nextExpiry and nextBuffTick from one buffDueOf per list, nextEventAfter | 2976 | 62.4 |
+
+c77c, the log check's cuts on top (logeffects.ts countedInstances by a scan
+of groups, buffFile and buffSkillType by version then buff id, teamStackCaps'
+answers kept, logModifiers by loops): 6263 → 5060 MB, 345 → 279 KB a
+landing (302 → 236 KB without the start-up).
+
+The 32 seeds of the Si run (340,216 landings, 156,012 of them the checks'):
+25,329 → 19,566 MB, 74.5 → 57.5 KB a landing (GCProfiler, each under the
+lock). CPU (`npm run bench -- -n 3 --lock --names
+base-si32,tree-si32,base-c77c,tree-c77c --at 9dc99f6d 'node
+packages/cli/src/main.ts rules examples/si-mimino-rossi-endmin.scenario.json
+examples/si-mimino-rossi-endmin.rules.json --seeds 32 --workers 1' --at
+worktree '…the same…' --at 9dc99f6d 'node packages/cli/src/main.ts zmdlogs
+totals c77c' --at worktree '…the same…'`, medians of 3, load 13 to 15 from
+other worktrees' unlocked jobs):
+
+| run | CPU base → tree | µs a landing | GC pauses (alloc-census) |
+|---|---|---|---|
+| Si `rules`, 32 seeds, `--workers 1` | 53.27 → 47.31 s (×0.89) | 157 → 139 | 19.9% → 9.9% of the CPU (load 18 to 22) |
+| `zmdlogs totals c77c` | 18.80 → 17.75 s (×0.94) | 1037 → 979 | 7.6% → 7.9% |
+
+The GC pause shares move with the load (the 4-seed run's plain runs under the
+bound's ticket: 4.6%); the bytes don't.
+
+**What's left.** The census is flat now: castSkill 8.7%, landHit 8.0%,
+runTriggers 6.6%, nextChangeAfter 3.5%, withBuff 3.3%, evalContext 3.2% (a
+spread of the situation and a skillValue closure per call), computeHit
+2.7%, applyBuff 2.6%, damageOptions 2.6%, no site above 9% of the 3.0 GB,
+and at 0.5 s a GB the whole remaining garbage is about 1.5 s of the 4-seed
+run. The rest is the shapes: the state's and the landing's records (round
+79 kept them: persistence), the HeapNumbers above, the situation spread
+evalContext makes for every condition. None is necessary for a team
+comparison's speed today; a further round would start from the HeapNumbers
+(a finite sentinel for an endless buff's expiry) and evalContext's spread.
+
+## A lean core, prototyped (round 87)
+
+The owner believes a landing should cost one or two orders of magnitude less than the ~140 µs of CPU a rule run
+spends on it, and rounds 79, 81 and 83 found no single part to blame. Round 87 built the other design and measured it:
+`prototypes/lean-core/` (a measurement, imported by nothing, pinned to 1ba36bd1; its README names the files). On one
+fight (examples/variants/si-mimino-rossi-akekuri, Rhodagn, 300 s, `rulesScenario`'s crit mode, seeds from 1001) it
+gives the engine's own hits at about a sixtieth of the cost. **The design is what matters, not the language.**
+
+**The numbers** (CPU µs and KB allocated per landing, warm; the locked bench below, load 1.1 to 1.6, medians of three processes a side and their range):
+
+| the same job on the same fight | the engine | lean, TypeScript | lean, Rust | ratio (TypeScript) |
+|---|---|---|---|---|
+| the press schedule applied (no gate judged) | 77.8 µs (73–102), 47 KB | 1.22 µs (0.92–1.24), 0.09 KB | 0.52 µs (0.50–0.73) native, 0.77 µs (0.76–1.01) as WASM in Node | ÷64 (63–83 by pair) |
+| the full rule run (gates, cues, delays, report) | 137 µs (127–138), 68 KB | 2.15 µs (1.98–3.20), 0.17 KB | not ported | ÷64 (43–70 by pair) |
+| a search's branch (a press and 60 frames, forked) | 1572 µs a branch | 22 µs a branch | | ÷71 (unlocked) |
+
+A 300 s fight is 246 ms in the engine and 3.9 ms here on the press schedule, 433 and 6.8 ms as a rule run.
+A cold core is slower: its first fight costs about 80 ms and it is at speed after some 30 (V8's compilation; Rust and
+WASM have none). Compiling the team takes 46 ms the first time and 16 ms after.
+
+**The same results.** `run.ts match`: every landing (operator, skill, hit, cast, frame, crit, damage, crit spread) and the
+end state (SP, returned SP, energies, cooldowns, every buff with its times and layers, the enemy's inflictions, reactions,
+Vulnerable and physical statuses, Stagger, combo windows, running skills, the schedule's size, the crit stream) equal the
+engine's over 32 seeds from full energy and 32 from zero (197,542 landings), the worst relative difference 8e-16. `run.ts rules`: the driver
+gives the same presses at the same frames, rules fired, totals, sustained DPS and moments over 32 seeds from each start.
+`run.ts gear` (150 s, one seed): the same two checks with each weapon and gear set the compiler accepts on each wearer,
+and each other operator controlled, builds the prototype was never fitted to: 96 of 108 match, the other 12 are refused by
+name. Nothing is read
+from the engine's run but the presses (stage 1), and nothing at all in stage 2. Changing one entry of a table at a time
+shows the comparison sees it (hit scales, layers, frames, cooldowns, listeners).
+
+**The design.** One 40 KB block of typed arrays holds every number of the fight and is changed in place: the schedule
+and the buffs as parallel columns, statuses, windows, chains and cooldowns by small ids. An event's listeners are found by
+its payload (per hit and crit, per skill, per buff, per status, element and operator), so a hit nobody listens to costs
+nothing. A damage class's zone sums (operator, element, skill type, kind, decorations) are kept until a buff that reaches
+its operator changes or the first of them ends. The rules and their order within a frame are the engine's own.
+
+**What the gain is made of.** Not the kits' interpretation: the core still walks conditions and values as tables, 6% of
+its time, and the generated JavaScript below saves a tenth at most. It is everything the flat form lets the core drop:
+records per state, buff, event, hit and situation, arrays rebuilt to change one entry, ids compared and looked up as strings,
+closures and contexts per condition. That is why three rounds of measuring one suspect at a time found a flat profile: the
+cost is the representation, spread over every function. Taking single parts back out of the lean core (scratch copies,
+unlocked, 0.9 µs plain): summing every class at every hit +0.2–0.3 µs, walking every trigger per event +0.3 µs, one
+30-field record per landing up to +0.4 µs, copying the whole block at every step +0.9 µs. No part is worth more than a
+doubling, so the engine's sixty times must be many such parts at once (an inference: they were not added one by one).
+
+Where the lean core's own time goes (sampled, the press schedule): summing classes 16%, a landing's phases 15%, applying
+buffs 9%, picking the next item 9%, recording a landing 9%, conditions 6%, casts 4%, slow-downs 4%, the rest under 4%
+each. In a rule run the driver adds three quarters as much: finding the next frame anything may change about 12% of the
+run, the driver's loop 10%, the combo icons 7%, the gates and cues the rest.
+
+### The kit compiler
+
+- **What it reads**: the compiled kit model the engine runs (createContext's builds, panels, and kits with their
+  equipment and readings), not the JSON files, so the kit files, their schema, notes and kitMatch stay as they are.
+- **What it emits**: 197 integer and float tables, 75 KB, for one team, enemy and length. It asks the engine's own
+  `evaluate`, `test`, `eventMatches`, `causeMatches`, `pathSlowdowns` and `skillCosts` on synthetic inputs: a value or
+  condition they decide without a state is a constant (levels, potentials, talents, gear and weapon numbers, who is
+  controlled), and an event's listeners are their answers per payload. So no rule of matching is written twice.
+- **When**: once per team as a run starts; nothing is cached on disk. 16 ms is two lean rule runs (createContext is 0.4 ms of
+  it; asking `eventMatches` for 971 payload lists is the largest part, about a third). Seeds share it; a gear sweep pays it per build.
+- **Tables or generated code** (codegen.ts: a function per listener list of a hit and per condition, ids, bounds and flags
+  as literals; the same hits): 0.85 µs against the tables' 1.22, and 1.28 against 1.24, 0.85 against 0.92 in the other pairs: a tenth at most, less than two processes of the same code differ. The part it replaces is under a tenth of
+  the time, and the rest of the core already reads constants. It wasn't carried further: tables also serve Rust
+  unchanged, and can be printed and compared.
+- **What it lacks fails loudly**, before a fight starts, with the kit, the trigger, buff or skill, and the field:
+  `chr_0004_pelica skill chr_0004_pelica_combo_skill hit projhit: application forcedReaction isn't supported`. The walk
+  (features.ts) names every field it doesn't know, so a new kit feature is refused until someone supports it. A moved
+  default of an engine reading is refused the same way.
+- **Several cores in a process** cost each other their specialised machine code (V8 shares a function's feedback between
+  the closures one module makes): 1.0 → 1.9 µs. A module instance per core, or one core that loads each team's tables,
+  keeps the speed.
+
+**How big a migration is** (`run.ts census`): 4 of 36 operator kits and 60 of 111 equipment kits run as they are; 94
+features are missing, 44 of them used by one kit alone. The common ones: trigger cooldowns (33 kits), a hit's `if` (19),
+events by the kind behind them (19), fightStart (18), kit stacks and their gains (12), forced reactions (11), conditions on
+stacks (11) and on modifiers (9), afterDamage applications (5), Nature and Electric inflictions with Corrosion and
+Electrification, Crush, Breach and Knock Down.
+
+**Left out of the prototype** (refused, not ignored): the crit modes but `distribution`, dives and swaps, perfect dodges,
+food, stage rules and break phases, control-immune enemies, the readings but the defaults, the player profiles but `tight`,
+the cues this list doesn't use (stacks, inflictions, attacks, energy), and the records only reports and the log check read:
+a combo window's opener and its history, SP and energy by source, a landing's modifiers by name, attribution.
+
+### Forking
+
+A snapshot copies the block: 0.9 µs, and 0.9 µs to restore, where the engine keeps a reference. A search's branch (a
+press and 60 frames) costs 22 µs here and 1572 µs in the engine, the copies 5% of it. So the persistent state isn't what
+makes branching affordable; cheap steps are. A beam of 1000 nodes is 40 MB of blocks (about 100 of 512 schedule slots and
+50 of 128 buff slots are used at most: a tighter layout is 15 KB). The landings sit beside the block with their count in
+it, so a depth-first search and a counterfactual reuse them, and two branches kept alive need only their totals or a log
+each. The example checks' counterfactuals (513 ms a run in the engine, as much as the fight's own 483) become snapshots at
+the presses they return to. The guided search's analysis is a third of its run (685 against 483 ms) and reads states and
+modifiers frame by frame: left as it is, it would hold the whole at about 3 times.
+
+### What it would speed up, and what it would take
+
+Go, for simulations; not for the log check. Estimates from the shares above, not measurements:
+
+| job | today | with a lean core |
+|---|---|---|
+| `efsim rules`, 32 seeds and their checks | 47 s CPU | about 2.5 s: 1.3 s of start-up, half a second warming, the fights 0.6 s |
+| the gear loop's runs (a build: 64 fights) | 29 s a build | about 0.5 s a build, its compile 16 ms |
+| a guided search | runs and analysis | about 3 times if the analysis stays, 30 or more once it reads the lean log |
+| the tree search's branches | 1572 µs | 22 µs, the state key and dominance rewritten on the block |
+| a log replay (c77c, 17.7 s) | the engine is 24% of it | at most ×1.3: leave it |
+
+packages/logs keeps today's core. It reads engine states in 11 modules, needs pins, hidden holds, several targets and forced
+windows, and is what proves the rules against the game. So the engine stays the reference and the lean core is proven
+against it, never against the logs.
+
+The order, in agent rounds (three agents each): (1) the core and compiler into a package, one core loading any team, and
+the comparison as a test over the example teams; trigger cooldowns, stacks, hit conditions, forced and all four reactions,
+conditional modifiers, which bring most operators; (2) the features one or two kits use, the other crit modes, dives,
+dodges, food, readings; the comparison over every kit: its examples, a sweep of gear as `run.ts gear`, and the logs'
+presses played as simulations (`zmdlogs unaided`'s schedules) on both cores; (3) playRules, the example checks and the rules
+pool on it, with a per-landing list of the buffs that counted for the reports, a team it refuses falling back to the
+engine by name; then (4) the guided search's analysis and the tree search. Each step pays on its own from (3) for the teams
+it covers. Rust or WASM is worth about a factor of two and no warm-up: a later, mechanical step, not a start.
+
+**What it costs to keep.** Every engine rule is then written twice (about 2200 lines of core beside the timeline's 9000),
+kits once. A rule change without its twin fails the comparison at the first landing that differs, which names the rule; that
+is roughly a quarter more work on a round that changes engine rules, none on one that changes kits within the supported
+features. The two cores add the same numbers in another order, so digests and exact-equality tests differ in the last bit.
+
+**The commands**: `node prototypes/lean-core/run.ts match --seeds 32`, `rules --seeds 32`, `gear --seconds 150`, `census`,
+`compile`, `fork`, `bench <side>`; `export <file>` and `cargo build --release` in rust/ for the port. The locked bench:
+`npm run bench -- -n 3 --lock --expect 5 --names engine-presses,… --at worktree "node --max-semi-space-size=64
+prototypes/lean-core/run.ts bench engine-presses --warm 3 --repeat 1" …` (engine sides so; lean and generated sides
+`--warm 2 --repeat 2`; `lean-core <export> 100`; `run.ts wasm <module> <export> --repeat 1`), each side's own line read:
+the µs are the fights' alone, measured inside a warm process, start-up apart.
+
 ## Order within a frame
 
 What's due at one frame runs in this order (`schedule.ts` `IN_FRAME`);

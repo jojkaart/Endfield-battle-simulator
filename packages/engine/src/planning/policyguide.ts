@@ -175,7 +175,12 @@ export function guideRules(data: GameData, scenario: Omit<TimelineScenario, "rot
   const bits = new Uint8Array(frames * n);
   const cueFrames = cues.map(() => 0);
   let atCap = 0;
+  // A buff's application is counted once by its value (owner, buff, frame, the cast a copy is for), not by its object,
+  // which a state copied, reused or rebuilt between frames changes without a new application (round 84, the
+  // round-78-b-rule-run-speed report point 3: the frames stepping counted a buff applied the frame before twice). The
+  // objects seen are only the quick way past the string.
   const seen = new WeakSet<object>();
+  const applied = new Set<string>();
   const givers = new Map<string, Map<string, number>>();
   let castsSeen = 0;
   const lastCast = new Map<string, { frame: number; kind: string }>();
@@ -212,8 +217,10 @@ export function guideRules(data: GameData, scenario: Omit<TimelineScenario, "rot
     for (const b of v.st.buffs) {
       if (seen.has(b)) continue;
       seen.add(b);
-      if (b.appliedAt !== f && b.appliedAt < f - 1) continue;
       const key = `${b.owner}:${b.id}`;
+      const application = `${key}:${b.appliedAt}:${b.cast ?? ""}`;
+      if (applied.has(application)) continue;
+      applied.add(application);
       const lc = lastCast.get(b.owner);
       const giver = lc && b.appliedAt - lc.frame <= 20 * FPS ? `${b.owner}:${lc.kind}` : `${b.owner}:passive`;
       let m = givers.get(key);

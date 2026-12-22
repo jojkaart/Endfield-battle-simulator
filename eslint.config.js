@@ -111,4 +111,11 @@ export default tseslint.config(
       "no-loss-of-precision": "off",
     },
   },
+  {
+    // The lean core (round 87): a measurement at one commit, imported by nothing. Linted; typechecked by its own
+    // tsconfig.json alone (the root's `include` leaves it out), so an engine change never has to follow it. Flat tables
+    // are read by index thousands of times a fight: its `!` are those reads.
+    files: ["prototypes/**/*.ts"],
+    rules: { "@typescript-eslint/no-non-null-assertion": "off", "@typescript-eslint/no-unused-expressions": "off" },
+  },
 );

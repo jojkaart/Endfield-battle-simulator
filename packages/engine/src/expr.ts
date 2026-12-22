@@ -157,6 +157,14 @@ export function talentSource(data: GameData, build: Build, i: number): string | 
   return e?.kind === "buff" ? e.buffId : e?.kind === "skill" ? e.skillId : null;
 }
 
+/** The buff lists an EvalContext's situation can give at once (EvalContext.buffLists). */
+export interface BuffLists {
+  readonly enemyModifiers: readonly Modifier[];
+  readonly enemyGameBuffs: ReadonlySet<string>;
+  readonly operatorModifiers: readonly Modifier[];
+  readonly operatorBuffs: readonly { readonly categories?: readonly BuffCategory[] | undefined; readonly gameBuff?: string | undefined }[];
+}
+
 /** What a predicate or value is evaluated against. Fields left out are unknown. */
 export interface EvalContext {
   readonly data: GameData;
@@ -194,6 +202,12 @@ export interface EvalContext {
   /** The buffs from anyone that reach the operator: their categories and the BuffData buffs they stand for. */
   /** The operator's own active buffs (no categories: none; the ActiveBuffs themselves, round 65). */
   readonly operatorBuffs?: readonly { readonly categories?: readonly BuffCategory[] | undefined; readonly gameBuff?: string | undefined }[];
+  /**
+   * The four lists above, worked out on the first call (a timeline's situation: situation.ts buffPartsOf, round 83:
+   * only the enemyBuff, operatorModifier, enemyModifier and operatorBuff predicates read them, and building them at
+   * every situation was a seventh of a rule run's allocations). Where present, the predicates read it, not the fields.
+   */
+  readonly buffLists?: () => BuffLists;
   /** Link stacks the hit's (or the event's) cast used; 0 for one of no cast. */
   readonly castLink?: number;
   /** The operator's running action (null: none): its kind (`none` for one that isn't a kit skill) and whether it's before its exclusive frame. */
@@ -268,21 +282,27 @@ export function test(p: Predicate, c: EvalContext): boolean | undefined {
   }
   if ("consumedAtLeast" in p) return c.consumed === undefined ? undefined : c.consumed >= p.consumedAtLeast;
   if ("controlled" in p) return c.controlled === undefined ? undefined : c.controlled === c.build.operator;
-  if ("enemyBuff" in p) return c.enemyGameBuffs ? c.enemyGameBuffs.has(p.enemyBuff) : undefined;
+  if ("enemyBuff" in p) {
+    const buffs = c.buffLists ? c.buffLists().enemyGameBuffs : c.enemyGameBuffs;
+    return buffs ? buffs.has(p.enemyBuff) : undefined;
+  }
   if ("operatorModifier" in p) {
-    if (!c.operatorModifiers) return undefined;
+    const mods = c.buffLists ? c.buffLists().operatorModifiers : c.operatorModifiers;
+    if (!mods) return undefined;
     const { zone, element } = p.operatorModifier;
-    return c.operatorModifiers.some((m) => m.zone === zone && (element === undefined || m.element === undefined || m.element === element));
+    return mods.some((m) => m.zone === zone && (element === undefined || m.element === undefined || m.element === element));
   }
   if ("enemyModifier" in p) {
-    if (!c.enemyModifiers) return undefined;
+    const mods = c.buffLists ? c.buffLists().enemyModifiers : c.enemyModifiers;
+    if (!mods) return undefined;
     const { zone, element } = p.enemyModifier;
-    return c.enemyModifiers.some((m) => m.zone === zone && (element === undefined || m.element === undefined || m.element === element));
+    return mods.some((m) => m.zone === zone && (element === undefined || m.element === undefined || m.element === element));
   }
   if ("operatorBuff" in p) {
-    if (!c.operatorBuffs) return undefined;
+    const buffs = c.buffLists ? c.buffLists().operatorBuffs : c.operatorBuffs;
+    if (!buffs) return undefined;
     const want = p.operatorBuff;
-    return c.operatorBuffs.some((b) => (typeof want === "string" ? b.gameBuff === want : (b.categories?.some((x) => want.categories.includes(x)) ?? false)));
+    return buffs.some((b) => (typeof want === "string" ? b.gameBuff === want : (b.categories?.some((x) => want.categories.includes(x)) ?? false)));
   }
   if ("castLink" in p) return c.castLink === undefined ? undefined : c.castLink >= (p.castLink.atLeast ?? 1);
   if ("currentAction" in p) {
