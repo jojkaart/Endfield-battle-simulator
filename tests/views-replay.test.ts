@@ -38,7 +38,8 @@ describe("the placement and replay views", () => {
     // A legal interrupt that cancels the running cast's pending hits is CUTS, not INSIDE (round 8: INSIDE counted the
     // wait for the cast's own hits too; 9c0b's one INSIDE was such a cut).
     expect(replay.castFlags.some((x) => x.kind === "cuts")).toBe(true);
-    expect(replay.castFlags.some((x) => x.kind === "inside")).toBe(false);
+    // Its one INSIDE is a press 4 frames before her finisher's hit-stop ends (54.10 s; round 91), no cut.
+    expect(replay.castFlags.filter((x) => x.kind === "inside").map((x) => x.why)).toEqual([expect.stringMatching(/held by its operator's own hit-stop, over then/)]);
     expect(replayView(data, pending)).toMatch(/\d+ cast\(s\) FORCED .*\n[\s\S]*FORCED .* made against its kit: its kit makes it unavailable then/);
     expect(replayView(data, pending)).toMatch(/CUTS {3}\S+ \S+: cuts \d+ pending hit\(s\) of \S+ \(its own hits due until \d+\.\d\d s\): an interrupt the kit allows/);
     // An INSIDE flag is a cast inside uncuttable frames (the gates alone), naming the gate that bound (round 23, the

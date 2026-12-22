@@ -465,7 +465,8 @@ export function searchLoop(data: GameData, scenario: Omit<TimelineScenario, "rot
       break;
     }
     const end = startOf(chosen.rotation);
-    const replayed = chosen === replay && again !== undefined && "state" in again && again.shifted === 0;
+    // Exactly: a replay moved by no frame may still have dropped an action (replayRound with `shift`: a finisher).
+    const replayed = chosen === replay && again === exact;
     const shifted = chosen === replay && again !== undefined && "state" in again && again.shifted > 0 ? again.shifted : 0;
     rounds.push({ start, frames: end - start, actions: kept(chosen.rotation.slice(prefix.length - replays)).map((a) => rel(a, start)), replayed, ...(shifted ? { shifted } : {}) });
     streak = replayed ? streak + 1 : 0;

@@ -401,7 +401,9 @@ export function startGateWords(ctx: TimelineContext, state: TimelineState, opera
       ? `its combo window, shut until then${windowWords(state, operator, skillId, windowKey(ctx, operator, skillId), Math.ceil(state.readyAt[skillId] ?? 0))}${ownSlowdownWords(nt, until - frame)}`
       : spAt(then, until - 1) < spCostAt(ctx, then, operator, costs, until - 1) - 1e-6
         ? "its SP cost, reached then"
-        : "a later gate (the running action's own hits, a jump or end on its way, the attack input's mapping)";
+        : kind !== "ultimate" && (then.acting[operator]?.stoppedUntil ?? 0) >= until
+          ? "its operator's own hit-stop, over then"
+          : "a later gate (the running action's own hits, a jump or end on its way, the attack input's mapping)";
   return { frame: until, words: `${later}; the running action alone would let it start at ${after === frame ? "once" : `frame ${after}`} (${own})` };
 }
 
