@@ -17,6 +17,8 @@ research or the first fixtures. Game terms: [glossary.md](glossary.md).
 
 ## Architectural principles
 
+Which changes are reviewed against them, and how: [review.md](review.md).
+
 These hold for all code, in TypeScript now and in Rust later. A change that
 breaks one needs a recorded reason (in this document or the journal).
 

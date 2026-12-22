@@ -114,8 +114,8 @@ and a comment cost nothing when a fight runs, and V8 inlines a small function in
 - **If readable code is ever shown to cost speed** (`bench`, not a guess), the first tool is a build step that inlines
   the marked functions, the rules' text unchanged; the larger one is Rust, whose compiler does this by itself.
 
-Before a branch merges, someone who didn't write it reads its changes to the core against this list, and what they had to
-puzzle over is rewritten, not explained. If a rule here costs speed that `bench` can show, readable wins below a tenth;
+Every change here has its plan and its code reviewed by someone who didn't write it ([review.md](../review.md)), and what
+the reader had to puzzle over is rewritten, not explained. If a rule here costs speed that `bench` can show, readable wins below a tenth;
 above that the exception is written down.
 
 **How it stays small**
