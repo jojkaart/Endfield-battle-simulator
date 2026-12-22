@@ -45,7 +45,11 @@ pub fn apply(model: &Model, fight: &mut Fight, applied: &Applied, by: Origin, mo
         }
         Applied::Physical { status, forced } => apply_physical(model, fight, *status, *forced, by.operator),
         Applied::Reaction(forced) => force_reaction(model, fight, forced, by.operator, moment),
-        Applied::Repeat { physical } => repeat(model, fight, *physical, moment.opener, by),
+        Applied::Repeat { physical, again } => {
+            let last = || fight.windows.opened((*again)?).map(|window| window.by.repeated(false));
+            let opener = moment.opener.or_else(last);
+            repeat(model, fight, *physical, opener, by);
+        }
         Applied::Vulnerable(stacks) => {
             let first = make_vulnerable(model, fight, *stacks, by.operator);
             shatter(fight, first);
@@ -161,7 +165,10 @@ fn consume_reactions(fight: &mut Fight, reactions: &[Reaction], by: OperatorId) 
 fn consume(fight: &mut Fight, elements: &[Element], most: i32, by: OperatorId) -> i32 {
     let there = fight.statuses.infliction(fight.now).filter(|there| elements.contains(&there.element));
     let Some(there) = there else { return 0 };
-    let used = most.min(there.stacks);
+    let used = most.clamp(0, there.stacks);
+    if used == 0 {
+        return 0;
+    }
     fight.statuses.take_infliction();
     if used < there.stacks {
         fight.statuses.set_infliction(Infliction { stacks: there.stacks - used, ..there });

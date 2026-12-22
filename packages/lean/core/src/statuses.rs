@@ -107,17 +107,17 @@ impl Statuses {
         corrosion.effect
     }
 
-    /// Puts another in its place, or none.
-    pub fn put_reaction(&mut self, reaction: Reaction, new: Option<RunningStatus>) {
-        self.reactions[reaction as usize] = new;
+    /// Puts another in its place, or none; the one that was there.
+    pub fn put_reaction(&mut self, reaction: Reaction, new: Option<RunningStatus>) -> Option<RunningStatus> {
+        std::mem::replace(&mut self.reactions[reaction as usize], new)
     }
 
     pub fn breach(&self, now: Frame) -> Option<RunningStatus> {
         self.breach.filter(|x| x.ends > now)
     }
 
-    pub fn put_breach(&mut self, new: Option<RunningStatus>) {
-        self.breach = new;
+    pub fn put_breach(&mut self, new: Option<RunningStatus>) -> Option<RunningStatus> {
+        std::mem::replace(&mut self.breach, new)
     }
 
     /// What the enemy's statuses change of a hit's zones; `arts`: the hit is of an Arts element.

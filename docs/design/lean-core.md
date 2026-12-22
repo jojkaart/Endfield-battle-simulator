@@ -191,10 +191,20 @@ Things of the old engine that were left out as they have no meaning in the game;
   missed by less than a billionth is paid.
 - **A jump judged late** is skipped only when the cast has come past it, not also when one of its hits has landed.
 - **A buff used up keeps its place** among those given; the old engine moves it to the end with a new start.
-
 - **A food lasts the whole fight**, as every one in the data lasts as long as the fights we play. The old engine's is over
   on the fight's last frame, where a hit can still land; `random` plays shorter fights. A fight longer than a food is
   refused.
+
+Moments the core reads otherwise, found by fights of made-up kits (`random --made-up`):
+
+- **What a hit gives before its damage** counts for its Lift, Knock Down or Crush on a Solidified enemy as on any other. The
+  old engine leaves it out there, with what the Shatter's triggers give the attacker. Those come after the status in the
+  core, so a debuff they put on the enemy doesn't count for it either; in the old engine it does.
+- **The Arts Intensity of a status** that Electrification, Corrosion and Breach keep and the one behind a status's own
+  damage are read at different moments, where what the hit sets off changes it in between.
+- **The ATK of Combustion's next tick** and a buff to ATK that asks for the enemy's infliction or status: Yvonne's asks for
+  them, but for Crit DMG; no kit has one to ATK.
+- **A Lift on a hit that itself uses up the Solidification** still sees it. No kit has such a hit.
 
 And one rule where the old engine has two:
 
@@ -236,7 +246,7 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 
 - Does it play as the engine does? `match` a team over seeds, `builds` its operators in other weapons and sets, `random`
   a team by rule lists nobody wrote; with `--teams` the teams are made too, of whatever plays, `--kits <name>,…` those
-  with a new kit in them.
+  with a new kit in them; with `--made-up` the kits themselves are made, and what their hits do to the enemy.
 - What is missing? `census` by feature, `--with` for what a feature would free, `--sets` against the map below: its rows'
   kits now, what the map has wrong, and which kits wait for which sets.
 - Does a test hold this rule? `break <file.rs>:<line or text>` takes it out on a copy and names the tests that notice.
@@ -360,9 +370,9 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 |---|---|---|
 | Inflictions, reactions and controls come before the hit's damage; the hit's own buffs that act before it too | landing.ts landHit | data (the actions' order), Mechanics 8.4 |
 | Triggers on an infliction act before the ones on the reaction it becomes | landing.ts landHit | logs: Arcane's Corrosion with Solemn Phalanx |
-| A reaction's own damage has the attacker's side of the moment, but its DMG bonus from before the triggers on the reaction; Corrosion's own all of it from before | landing.ts reactionHitSide, recordStatus | logs: Wulfgard's Combustion, Perlica's Electrification, Corrosion |
+| A reaction's own damage has the attacker's side of the moment, but its DMG bonus from before the triggers on the reaction; Corrosion's own is all as before them, the enemy's side too | landing.ts reactionHitSide, recordStatus | logs: Wulfgard's Combustion, Perlica's Electrification, Corrosion |
 | A Lift's damage, and what it sets off, comes before the hit's | `status-hit-order` | data and logs |
-| *Not in the core yet:* a Lift that Shatters takes the attacker's side from before the Shatter's triggers | landing.ts landHit | logs: Estella's combo, 5 of 5 |
+| A Lift that Shatters still sees the Solidification, and nothing of what the Shatter's triggers give | landing.ts landHit | logs: Estella's combo, 5 of 5 |
 | A burst's own triggers act before its damage | landing.ts landBurstOn | data (abilityEvent 127), logs |
 | A tick of Combustion takes the ATK of the tick before; all else is read as it lands | `combustion-snapshot`, `combustion-snapshot-zones` | logs |
 | Combustion's last tick comes on the frame it ends, a burst on that frame or not | status.ts withDueTicks | logs count 10 ticks |
@@ -566,10 +576,9 @@ one procedure and a table (which use up Vulnerable, which land before their hit)
 Electrification's; what a Shatter sets off; a cue on a reaction and its level; a hit whose damage is computed in its own
 way (bonuses, another base, a burst's or a Crush's), as a damage class of its own in the compiler; a burst without an
 infliction, an infliction used up in part, as a value of the fight says, and one of whichever element is there; a combo that
-repeats what opened its window, which the window remembers; a hit that needs a Link, known as its cast starts; a hit's extra
-multiplier where it used up an infliction, which is a part of what the fight reads for its strength, since it is known only
-after it applied something; a hit whose base is an attribute that buffs raise (Catcher's DEF), a part of its strength for the
-same reason; an enemy no control stops; a condition on a control.
+repeats what opened its window, which the window remembers; a hit that needs a Link, known as its cast starts; a hit's
+strength in two numbers, one read before the hit does anything and one as it deals its damage, for what is known only then:
+the infliction stacks it used up, and a base that buffs raise (Catcher's DEF); an enemy no control stops; a condition on a control.
 
 A control and the stop it puts on the enemy are two things. Whether the control is on is a buff on the enemy that the
 compiler makes for a control some kit asks for, but not one given as a kit gives its own: a given buff waits for the rest of
@@ -618,7 +627,7 @@ Stagger bar (14) or without attributes at the fight's level (20) stays refused, 
 
 **Deleted in stage 1 because nothing that plays used it**, so to write again with its first kit, not to look for:
 listeners on Combustion's ticks, control actions and their timers, a value's two
-sides, a Lift's own end, the Lift that Shatters.
+sides, a Lift's own end.
 
 25 of the 31 operators left need all three sets, so the operators come in the last third. Until then a feature's proof is
 its small test on a made-up kit, and the kits of one or two sets as soon as they play. The three agents merge often, and

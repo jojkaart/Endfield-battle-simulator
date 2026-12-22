@@ -3,9 +3,9 @@
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import { LeanCore, amountOf, builtCore, compileFight, compileRules, type Part } from "@efsim/lean";
-import { FPS, type EnemyData, type FoodData, type GameData, type KitBuff, type PolicyCue, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { FPS, type EnemyData, type FoodData, type GameData, type KitBuff, type KitTrigger, type PolicyCue, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { census, everyKit, readFight, supported } from "../scripts/lean.ts";
-import { play, type Act } from "./helpers/lean-rules.ts";
+import { inflict, play, when, type Act } from "./helpers/lean-rules.ts";
 import { leavesOf, objectsOf, placeOf, withLeaf } from "./helpers/lean.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
@@ -81,10 +81,20 @@ describe("the kit compiler", () => {
 
   it("refuses what a rule of the core would be needed for", () => {
     expect(playing({ hits: [{ applies: [{ kind: "physicalStatus", status: "crush", forced: true }] }] })).toThrow("a forced crush isn't supported");
-    const more = [1, 2].map((stacks) => ({ value: 2, if: { enemyVulnerable: stacks } }));
-    expect(playing({ hits: [{ extraScale: more }] })).toThrow("two extra multipliers with a condition isn't supported");
+    const both = { value: 2, if: { all: [{ consumedAtLeast: 1 }, { enemyVulnerable: 1 }] } };
+    expect(playing({ hits: [{ extraScale: [both] }] })).toThrow("condition enemyVulnerable read as the event happens isn't supported");
+    const push: Act = { kind: "battle", hits: [{ poiseOnly: true, poise: 1, gains: [{ stack: "own", amount: 1 }] }] };
+    expect(() => play({ a: { skills: { push }, stacks: [{ id: "own", label: "own", max: 1 }] } }, [])).toThrow("a hit that only staggers and gives something isn't supported");
+    expect(playing({ hits: [{ applies: (["fire", "cryst", "fire"] as const).map((element) => inflict(element)) }] })).toThrow("three inflictions of one hit isn't supported");
     const jumps = [{ at: 10, to: 20 }, { at: 10, to: 30 }].map((jump) => ({ ...jump, conditional: false }));
     expect(playing({ timing: { jumps } })).toThrow("two jumps on one frame without a condition isn't supported");
+  });
+
+  it("refuses to repeat what opened a combo's window where that can be what it doesn't repeat", () => {
+    const again: Act = { kind: "combo", hits: [{ applies: [{ kind: "infliction", element: "window" }] }] };
+    const openedOn = (on: KitTrigger["on"]) => () => play({ a: { skills: { again }, triggers: [when("light", on, { kind: "openCombo" })] } }, []);
+    expect(openedOn({ event: "inflictionApplied" })).not.toThrow();
+    expect(openedOn({ event: "burst" })).toThrow("a repeated event that is no infliction or physical status isn't supported");
   });
 
   it("refuses a food that ends before the fight", () => {

@@ -22,17 +22,6 @@ pub enum Zone {
 
 const ZONES: usize = 11;
 
-/// The zones the attacker's side makes; the others are the enemy's.
-pub const ATTACKERS_OWN: [Zone; 7] = [
-    Zone::Atk,
-    Zone::AttributeBonus,
-    Zone::DamageBonus,
-    Zone::Amp,
-    Zone::CritRate,
-    Zone::CritDamage,
-    Zone::ArtsIntensity,
-];
-
 #[derive(Clone, Copy, Deserialize)]
 #[serde(from = "Named")]
 pub struct Zones([f64; ZONES]);
@@ -92,11 +81,6 @@ impl Zones {
     pub fn set_whole_atk(&mut self, atk: f64) {
         self.set(Zone::Atk, atk);
         self.set(Zone::AttributeBonus, 1.0);
-    }
-
-    /// Takes some of the zones as they were at an earlier moment.
-    pub fn take_from(&mut self, earlier: &Zones, zones: &[Zone]) {
-        zones.iter().for_each(|&zone| self.set(zone, earlier.of(zone)));
     }
 
     /// What a hit's strength is multiplied by, its crit and Arts Intensity aside.

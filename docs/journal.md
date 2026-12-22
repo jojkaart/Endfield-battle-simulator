@@ -4,9 +4,45 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 426 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 427 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-22: Round 96, agent A: what a hit does to the enemy, in the lean core
+
+Goal: set A of [stage 2's map](design/lean-core.md#stage-2s-map): what a hit does to the enemy, as far as the kits need
+it, so that they play on the lean core and give the old engine's fight.
+
+**Done.** All rows of the set: hits under a condition and branches; Electrification, Corrosion and what a kit makes of
+them; the four physical statuses and the Shatter; hits computed in their own way (another base, a burst's, a base made of
+DEF that buffs raise); inflictions used up, in part or as a value of the fight says; what a trigger applies; a combo that
+repeats what opened its window; controls, and enemies immune to them. The map says how each is built.
+
+**Decisions.**
+- The physical statuses are one procedure and a table of two answers (does it use up Vulnerable, does it land before its
+  hit), not four rules.
+- What statuses change of a hit's zones is one function (`statuses.rs`, `raise`). Leaving it out makes no measurable
+  difference to a landing.
+- A control and the stop it puts on the enemy are two things: a buff given as kits give theirs waits for a stop that
+  runs, a control doesn't. A form with one buff an operator for both was dropped for that.
+- What a trigger applies acts as what a hit applies, for every status; the old engine did so for Combustion alone.
+
+**Found on the way.**
+- The core's player pressed all of a frame's skills before the first had landed, so an ultimate filled by the skill before
+  it came a frame late. Random teams found it, twice: the first fix let the press come after the landing, but judged it
+  before. One step after each press is both shorter and right.
+- A trigger on an infliction that also hears the reaction it becomes has to act before that reaction's own damage. Going
+  by the event alone broke Si with Long Heritage, which only `builds` showed; it now runs before every push that touches
+  the core.
+- No error of the old engine that a team's fight shows, apart from the trigger's applications above.
+
+**Doubts carried over,** each ported as the old engine has it (open-problems): a forced Electrification on a stronger one,
+whether a reaction's Electrification raises all damage or Arts alone, how long a Solidification lasts, a Shatter as a
+reaction used up, Breach's lengths. Another one, not in the list there: how a Corrosion made inside a stop grows when a
+second stop overlaps the first.
+
+**For the removing round:** a hit's `extra` multiplier can likely go into its strength, which is only read a moment later;
+what a status's own damage sees of its status is written in five cases, and one rule would need the logs to allow it.
 
 ## 2026-12-22: Round 94: the logs drop a combo trigger that comes during the combo's cooldown
 
@@ -669,42 +705,3 @@ player; the owner's own list wants `--player casual` (the Akekuri one gains
 +2.4% ± 0.9 there, on the example's gear +4.5% ± 1.2). The headroom left
 after the found lists wasn't measured. Ink Melt's and the Perlica team's
 searches weren't run with rollouts.
-
-## 2026-12-21: Round 87: a lean core, prototyped
-
-**Goal.** The owner believes per-hit work can fall by one or two orders of
-magnitude; rounds 79, 81 and 83 measured the engine's suspects one by one
-and found no single part to blame. Build the smallest prototype that says
-what a lean core costs per landing on the same fight, giving the same hits.
-Midway the owner proposed a compiler for the kits that keeps the kit file
-format: the prototype's compiler was reported on as its own result.
-
-**Done.** prototypes/lean-core/ (a measurement, imported by nothing):
-- A kit compiler: a team's TimelineContext to flat tables, by asking the
-  engine's own evaluate, test, eventMatches and skillCosts once; a feature
-  it lacks is refused with its kit, trigger and field.
-- The kernel: one 40 KB block changed in place. On Si, Mimino, Rossi and
-  Akekuri (300 s) every landing and the end state match the engine's over
-  32 seeds (worst relative difference 8e-16), and over 96 builds of other
-  weapons, gear sets and controlled operators it was never fitted to.
-- The rule driver: the same presses at the same frames and the same report,
-  32 seeds from both starts. Snapshots and a search's branches. The kernel
-  in Rust, native and as WASM, the same to the bit.
-- The locked bench: 77.8 → 1.22 µs of CPU a landing for the press schedule
-  (÷64), 137 → 2.15 µs for the whole rule run (÷64), 47 to 68 KB → 0.1 to
-  0.2 KB allocated; Rust 0.52 µs, WASM 0.77. A snapshot 0.9 µs, a search's
-  branch ÷71.
-- docs/design/timeline.md "A lean core, prototyped (round 87)": the table,
-  what the gain is made of, the compiler, forking, a migration's size and
-  order, what it would cost to keep.
-
-**Decisions.** Go for simulations (rules runs, the gear loop, searches); the
-log check keeps today's engine, which stays the reference the lean core is
-proven against. Tables rather than generated JavaScript: specialised code
-for a hit's triggers and conditions gained a tenth at most. TypeScript
-first: the design gives the gain, Rust adds little.
-
-**Problems.** Several cores made by one module in a process run at half
-speed (V8 shares their feedback): one core that loads any team's tables, or
-a module instance each. The bench waited over an hour behind other rounds'
-tickets; the matching and profiling ran outside the lock.
