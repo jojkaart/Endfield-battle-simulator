@@ -4,9 +4,60 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 425 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 426 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-22: Round 95: combo cooldowns end when the game's do, but in Tower 25
+
+**Goal.** Round 94 found combos pressed before our cooldown's end, by up to
+2 s. Before `shut` becomes the default and every list is searched again: is
+that an error a simulation makes (a clock, a start, a rate, a cut)?
+
+**Result.** Outside Tower 25, no. After a first press with no teammate's stop
+around it, 2 of 486 next presses come before our end, each with a cause of
+its own; with a stop around it, 12 of 618. The late one is the log's first
+press, which the placement puts where its landing came through, and a
+simulation never meets that. In Tower 25, yes: its layers' rate was wrong.
+
+**Done.**
+- Round 94's report took only a cooldown's first setting and missed later
+  cuts: the group pressed after a trigger 0.5–2 s before our end is 28
+  presses, not 35, and 14 of them before the end, not 19. `shut`'s case
+  holds.
+- scripts/probes/timing/cooldown-ends.ts: every combo cooldown by what lies
+  around the press that set it, other clocks and rates, the cast event as a
+  second clock. tower25-rate.ts: the forms of Tower 25's rate.
+- Tower 25: each layer multiplies a combo cooldown's length by 0.96
+  (resources.ts comboRate) instead of adding 4 points to its rate. The next
+  press comes before our end 0 times of 194, 7 of 191 before. Casts before
+  their cooldown over all logs: development 30 → 22 of 1123, hold-outs, not
+  used for the form, 27 → 8 of 496. No verdict or total moved, and no example
+  team's fight.
+
+**Decisions.** The form follows the stage's text, "Combo Skill Cooldown
+Reduction +4%", in Chinese too the term gear has, whose +15% is ×0.85. The
+logs reject the sum and like ×0.96 best of the forms tried, but on the same
+six logs, and don't rule out 1 + 0.05n to 0.06n. The data doesn't settle it:
+the multiplying slot stores 0.04 where gear stores 0.85. Round 47 had chosen
+the sum because compounding left the players idle; that idle time is the wait
+for a trigger. No assumption entry: a plain rule with its evidence.
+
+**What got worse, and why.** Under `trigger` more older icons are up
+(development 180 → 196, hold-outs 91 → 114) and two unaided fights lose
+ground (c28e −25.5 → −33.6%, 6271 −11.1 → −13.6%): combos freed from the
+cooldown queue behind icons that only `trigger` keeps. Under `shut` the six
+Tower 25 fights go from −33.2 to −29.5%, the combos dropped by the cooldown
+from 22 to 11.
+
+**Dead ends.** Cooldowns running through ultimates' or combos' stops, a
+shorter cooldown and another start frame all fit the clean cases worse. A cut
+we lack by operator, weapon or gear: none shows.
+
+**Open** (docs/open-problems.md "Time gates" 9). Moving the first press by
+its cast event's missing lag fits best (+10.5), but only on one half of the
+logs (−3.5 and +14.0): recorded, not built. 4d60 Arcane, at most 17.28 s
+between two casts of an 18 s cooldown, is explained by no stop.
 
 ## 2026-12-22: Round 94: the logs drop a combo trigger that comes during the combo's cooldown
 
@@ -648,41 +699,3 @@ first: the design gives the gain, Rust adds little.
 speed (V8 shares their feedback): one core that loads any team's tables, or
 a module instance each. The bench waited over an hour behind other rounds'
 tickets; the matching and profiling ran outside the lock.
-
-## 2026-12-21: Round 84 C: the example checks' false cuts, team cases for efsim rules, the guided search's and rule-runs' proofs
-
-**Goal.** Friction round 84, agent C: nine points of the round-80-slot-swap, round-81-c-search-speed,
-round-78-b-rule-run-speed and round-81-a-buffs-per-hit reports, in the rule tools.
-
-**Done.**
-- Checks (slot-swap 3). On the owner-gear Si team 11 of 32 runs (seeds 1001–1032) "cut" Rossi's ult_crit_damage, 13
-  presses 155–260 frames after her ultimate: all 13 were the check's error, none a real cut. Its run without the press
-  stopped at the first later press that needed it (the combo its hit lit, her combo's second stage) and called that a
-  hit lost; such a press is left out alone now. A buff the pressed skill spends by design (`spentByPress`: Da Pan's,
-  Avywenna's, and by the same shapes Zhuang Fangyi's, Mi Fu's, Camille's) is no cut. Akekuri's unguarded combo is
-  still caught (3 of 8 runs). The owner's grey combo icon during Rossi's ultimate is the channel, which the engine
-  refuses too: none of 290 combos within her ultimate's 311 frames starts before 155.
-- The guided search guards an input list's own cuts before round 1 (slot-swap 4, guided.ts `repairInput`), whatever
-  they cost, and names what the final list still fails.
-- `efsim rules <scenario>:<rules> <scenario>:<rules>…` pairs lists on different teams, and `rules` takes `--player`
-  (slot-swap 1); scripts/probes/teams/slot-swap.ts is gone (the same numbers to the last digit).
-- guided-ab (search-speed 1, 2): a weakened list per example team (`--weak`), whose known edit each side should keep;
-  each side's CPU and runs.
-- The guide record counts a buff's application by its value (rule-run-speed 3): the same digest under both steppings,
-  and the same directed edits on the five example teams.
-- rule-runs: the CPU of play, checks and guide apart (rule-run-speed 4), the play's µs per landing (buffs-per-hit 3, new
-  `PolicyRun.landings`: 379 µs over the five lists, both starts, 2 seeds, under load), and the part a difference is in;
-  measure `--with-rule-runs` runs it with `--check --guide` (rule-run-speed 1).
-
-**Decisions.** The guards of a failing input list are kept at a loss: a list that fails the checks is refused in the
-end anyway, so the search should start from one that passes. The `--out` gate stays at three example runs a side beside
-the verify runs: the noise that flipped it was the false cut. `--with-rule-runs` takes both flags always, not by the
-files a change touches: a rule about files would be the thing to forget.
-
-**Found, for a later round.** 47 of those 290 combos start on frame 155 itself, the frame her channel ends: the combo
-was lit during the ultimate, its reaction delay ran out behind the greyed icon, and the simulated player presses at once
-when the icon comes back. A player holding the key does too; one who watches for it needs their delay again.
-
-**Dead ends.** A weakening written by operator name changes nothing in a resolved list (ids): six trial weak lists
-came back unchanged after an hour in the queue. CPU ratios of `rule-runs --base` moved ±20% between runs under this
-round's load, the second side as often slower as faster: the digests are exact, the CPU needs a quiet machine.

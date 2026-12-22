@@ -603,9 +603,10 @@ holder, the oldest going). Tower 25's Pierced File stages
 (indie_battletower025*, buff_tower_025_combo_cd_down_on_combo): combo DMG
 +0.5, and per combo 10 natural SP and a layer of attribute 100 (named
 `ComboSkillCooldownReduction`, ours) +0.04, which the engine reads as a
-second rate of a combo cooldown's recovery beside attribute 93 (1 + 0.04
-a layer; timeline `resources.ts` comboRate): the six logs' COOLDOWN lines
-go from 100 to 9 and their tightest combo pairs sit at 0–0.5 s of slack.
+second rate of a combo cooldown's recovery beside attribute 93: each layer
+×0.96 on the cooldown's length, as the text's "Combo Skill Cooldown
+Reduction +4%" is gear's term (timeline `resources.ts` comboRate; round 95,
+1 + 0.04 a layer before; evidence: docs/open-problems.md "Time gates" 4).
 A fight against several enemies of one template, which the log names by one
 enemy id (so the import couldn't put it under fixtures/multi-target/), is
 the fixture's hand-written `severalTargets` with its evidence (2026-11-27,

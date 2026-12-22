@@ -4,7 +4,7 @@
 // team gains Combo Skill Cooldown Reduction +4% [cd 0.04] (max stacks of this effect: 40 [max_stack 40]) and recovers
 // 10 [atb 10] SP." Its evidence, the six development logs on the stage: 589 of 798 non-crit combo hits at exactly +0.5
 // in the DMG-bonus zone before it (scripts/probes/stages/tower25-combo.ts), 100 combo casts before the replay's own
-// cooldown had them ready (`zmdlogs decisions --kind COOLDOWN`), 9 with the layers.
+// cooldown had them ready (`zmdlogs decisions --kind COOLDOWN`), 9 with the layers added up, 1 with each ×0.96 (round 95).
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { advance, apply, Attr, createContext, fightModifiers, init, STAGE_CAST_SP_SOURCE, withStageCast, type TimelineScenario } from "@efsim/engine";
