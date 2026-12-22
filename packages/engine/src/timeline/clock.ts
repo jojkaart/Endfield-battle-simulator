@@ -604,13 +604,15 @@ export function dilateClocks(ctx: TimelineContext, st: TimelineState, operator: 
     const n = held(frame);
     out = shiftOperator(out, operator, frame, n, (x) => ofCast(x, operator, cur.cast) && (x.launchAt ?? Infinity) > frame, (after) => heldFrames(d.scales, after));
     const later = moved(frame, n);
+    // The end of a stop it was in already, moved with the rest: a shorter one inside it doesn't let the operator go.
+    const running = out.acting[operator] as Acting;
     out = {
       ...out,
       buffs: out.buffs.map((b) =>
         b.owner === operator && b.endsWithCast !== undefined && b.endsWithCast === cur.cast && b.expiresAt > frame ? { ...b, expiresAt: later(b.expiresAt), skipped: (b.skipped ?? 0) - n }
         : b.whileCasting?.operator === operator && b.cast === cur.cast ? { ...b, whileCasting: { ...b.whileCasting, until: later(b.whileCasting.until) } }
         : b),
-      acting: { ...out.acting, [operator]: { ...(out.acting[operator] as Acting), stoppedUntil: frame + d.scales.length } },
+      acting: { ...out.acting, [operator]: { ...running, stoppedUntil: Math.max(running.stoppedUntil ?? 0, frame + d.scales.length) } },
     };
   }
   if (d.target) {
