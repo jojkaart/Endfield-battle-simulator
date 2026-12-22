@@ -13,7 +13,7 @@ import {
 import type { Buffs } from "./buffs.ts";
 import { FINISHER, type Hits } from "./hits.ts";
 import type { Team } from "./team.ts";
-import { LEVELS, byElement, byPhysical, byReaction } from "./words.ts";
+import { LEVELS, byElement, byPhysical, byReaction, bySkillKind } from "./words.ts";
 
 export function compileListeners(team: Team, { applications, buffs, hits }: { readonly applications: Applications; readonly buffs: Buffs; readonly hits: Hits }): object {
   const asked: BattleEvent[] = [];
@@ -38,7 +38,10 @@ export function compileListeners(team: Team, { applications, buffs, hits }: { re
     ...castAndBuffs(team, buffs, hear),
     ...statuses(applications.controls, ofStatus),
     fightStart: hear({ type: "fightStart", frame: 0, operator: team.id(team.controlled) }),
-
+    enemyCharge: hear({ type: "enemyCharge", frame: 0, operator: team.id(team.controlled) }),
+    attackedWithArts: byElement((element) => byOperator((operator) => ({ type: "attacked", frame: 0, operator, element, controlled: true }))),
+    attackedPhysically: byOperator((operator) => ({ type: "attacked", frame: 0, operator, element: "physical", controlled: true })),
+    heal: bySkillKind((kind) => team.builds.map((healer) => byOperator((target) => ({ type: "heal", frame: 0, operator: healer.operator, target, kind })))),
     staggerNode: byOperator((operator) => ({ type: "staggerNode", frame: 0, operator, node: 0 })),
     staggered: byOperator((operator) => ({ type: "staggered", frame: 0, operator })),
   };
@@ -61,8 +64,8 @@ function checkTriggers(team: Team, asked: readonly BattleEvent[]): void {
 
 function castAndBuffs(team: Team, compiled: Buffs, hear: (event: BattleEvent) => number[]): object {
   const isFinisher = (skillId: string) => team.data.skills[skillId]?.timing?.specification === FINISHER;
-  const cast = team.skills.map(({ operator, part: { skillId, kind, beside } }) =>
-    hear({ type: "cast", frame: 0, operator: team.id(operator), skillId, kind, finisher: isFinisher(skillId), controlled: true, ...(beside ? { beside: true } : {}) }),
+  const cast = team.skills.map(({ operator, part: { skillId, kind, beside, followUpOnly } }) =>
+    hear({ type: "cast", frame: 0, operator: team.id(operator), skillId, kind, finisher: isFinisher(skillId), controlled: true, ...(beside ? { beside: true } : {}), ...(followUpOnly ? { followUp: true } : {}) }),
   );
   const buffs = team.buffs.map(({ operator, part }, number) => {
     const named = { frame: 0, operator: team.id(operator), buff: part.id, ...(part.gameBuff ? { gameBuff: part.gameBuff } : {}) };

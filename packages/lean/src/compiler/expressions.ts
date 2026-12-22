@@ -1,8 +1,8 @@
 // Conditions and values of a kit, as the core reads them. What the engine's own `test` and `evaluate` can answer from the
 // build alone is answered here; only what the fight changes is left for the core (packages/lean/core/src/conditions.rs).
-import { NeedsSituation, evalContext, evaluate, test, type EvalContext, type KitBuff, type KitBuffModifier, type Predicate, type TriggerOn, type ValueExpr } from "@efsim/engine";
+import { NeedsSituation, buffReach, evalContext, evaluate, test, type EvalContext, type KitBuff, type Predicate, type TriggerOn, type ValueExpr } from "@efsim/engine";
 import { zoneOf } from "./classes.ts";
-import type { Team } from "./team.ts";
+import type { Owned, Team } from "./team.ts";
 
 /** A condition the core judges; null: it always holds. */
 export type Condition = object | "never" | "breached" | "staggered" | null;
@@ -39,8 +39,11 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   enemyStatus: [],
   enemyVulnerable: [],
   eventCount: [],
+  eventOperator: [],
   eventRecorded: [],
   not: [],
+  operatorBuff: [],
+  operatorModifier: [],
   product: [],
   sum: [],
 };
@@ -87,6 +90,16 @@ function apart(parts: readonly Value[]): [readonly number[], readonly Value[]] {
 
 function oneOf(parts: readonly Value[], how: "sum" | "product"): Value {
   return parts.length === 1 ? (parts[0] as Value) : { [how]: parts };
+}
+
+function isBuff(wanted: Extract<Predicate, { readonly operatorBuff: unknown }>["operatorBuff"]): (buff: KitBuff) => boolean {
+  if (typeof wanted === "string") return (buff) => buff.gameBuff === wanted;
+  return (buff) => wanted.categories.some((category) => category in buffReach(buff));
+}
+
+function hasModifier({ zone, element }: Extract<Predicate, { readonly operatorModifier: unknown }>["operatorModifier"]): (buff: KitBuff) => boolean {
+  return ({ modifiers }) =>
+    modifiers.map(zoneOf).some((of) => of.zone === zone && (element === undefined || of.elements === undefined || of.elements.includes(element)));
 }
 
 export class Expressions {
@@ -162,13 +175,14 @@ export class Expressions {
       return { layers: { buff: team.buff(reader.operator, predicate.buffLayers), atLeast: needed } };
     }
     if ("enemyBuff" in predicate) return this.anyDebuff((buff) => buff.gameBuff === predicate.enemyBuff);
-    if ("enemyModifier" in predicate) {
-      const { zone, element } = predicate.enemyModifier;
-      const asked = (modifier: KitBuffModifier) => {
-        const { zone: of, elements } = zoneOf(modifier);
-        return of === zone && (element === undefined || elements === undefined || elements.includes(element));
-      };
-      return this.anyDebuff((buff) => buff.modifiers.some(asked));
+    if ("enemyModifier" in predicate) return this.anyDebuff(hasModifier(predicate.enemyModifier));
+    if ("eventOperator" in predicate) {
+      const of = (operator: number) => this.condition(predicate.eventOperator, { ...reader, operator }) ?? { all: [] };
+      return { eventOperator: team.builds.map((_, operator) => of(operator)) };
+    }
+    if ("operatorBuff" in predicate || "operatorModifier" in predicate) {
+      const has = "operatorBuff" in predicate ? isBuff(predicate.operatorBuff) : hasModifier(predicate.operatorModifier);
+      return { anyBuff: team.buffs.flatMap((buff, i) => (buff.part.target !== "enemy" && has(buff.part) && this.reaches(buff, reader.operator) ? [i] : [])) };
     }
     if ("enemyStatus" in predicate) return { reaction: { reaction: predicate.enemyStatus, atLeast: 1 } };
     if ("enemyPhysical" in predicate && predicate.enemyPhysical === "breach") return "breached";
@@ -176,6 +190,16 @@ export class Expressions {
     if ("enemyVulnerable" in predicate) return { vulnerable: predicate.enemyVulnerable };
     if ("enemyInfliction" in predicate) return { infliction: { element: predicate.enemyInfliction, atLeast: predicate.minStacks ?? 1 } };
     return this.lackCondition(predicate, reader);
+  }
+
+  /** Whether a buff that isn't on the enemy is on an operator. */
+  reaches({ operator: owner, part: { id, target, recipients } }: Owned<KitBuff>, operator: number): boolean {
+    if (target === "self") return operator === owner;
+    if (recipients === undefined) return true;
+    const where = `${this.team.id(owner)} buff ${id}`;
+    const known = test(recipients, { ...this.context({ operator, skillId: "", where, readsFight: false, event: [] }), owner: this.team.id(owner) });
+    this.team.gaps.lackIf(known === undefined, where, "recipients the fight changes");
+    return known === true;
   }
 
   private anyDebuff(is: (buff: KitBuff) => boolean): Condition {

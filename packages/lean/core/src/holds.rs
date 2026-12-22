@@ -1,12 +1,11 @@
 //! What stands still when: a skill's slow-down, the stop of a Stagger, a freeze, a hit-stop. Each subsystem moves its
 //! own timers; here is only whose.
 
-use crate::acting::Acting;
 use crate::fight::Fight;
-use crate::ids::{CurveId, OperatorId};
-use crate::model::{Model, Slowdown, SlowdownKind};
+use crate::ids::OperatorId;
+use crate::model::{HitStop, Model, Slowdown, SlowdownKind};
 use crate::stops::Stop;
-use crate::time::{Frame, Hold, NEVER, rounded};
+use crate::time::{Frame, Hold, rounded};
 
 /// A cast slows everyone but its caster.
 pub fn slow_down(model: &Model, fight: &mut Fight, caster: OperatorId, kind: SlowdownKind, slowdowns: &[Slowdown]) {
@@ -88,6 +87,7 @@ fn held_by(model: &Model, fight: &Fight, stop: &Stop, operator: Option<OperatorI
 fn hold_world(model: &Model, fight: &mut Fight, hold: Hold) {
     fight.statuses.hold(model, hold, false);
     fight.stagger.hold(hold);
+    fight.enemy_attacks.hold(hold);
     fight.buffs.hold(model, hold, false);
     fight.windows.hold(hold);
     fight.limits.hold(hold);
@@ -101,30 +101,15 @@ fn hold_operator(fight: &mut Fight, operator: OperatorId, hold: Hold) {
 /// A hit-stop slows its operator alone: the running skill, what can come after it and the buffs that end with it come
 /// later by all it holds, and what the skill still has to do by what the stop has held by then. What has left the skill
 /// goes on.
-pub fn hit_stop(model: &Model, fight: &mut Fight, operator: OperatorId, curve: CurveId) {
-    let Some(&Acting { cast, .. }) = fight.acts.running(operator) else { return };
-    let scales = &model.curves[curve.0];
+pub fn hit_stop(fight: &mut Fight, operator: OperatorId, stop: &HitStop) {
+    let Some(cast) = fight.acts.running(operator).map(|acting| acting.cast) else { return };
     let now = fight.now;
-    let hold = Hold { start: now, frames: held_within(scales, NEVER) };
-    fight.schedule.hit_stop(cast, now, |frame| frame + held_within(scales, frame - now));
+    let last = stop.held.len() - 1;
+    let hold = Hold { start: now, frames: stop.held[last] };
+    fight.schedule.hit_stop(operator, cast, now, |frame| frame + stop.held[last.min((frame - now) as usize)]);
     fight.buffs.hold_with(cast, hold);
     fight.acts.hold(operator, hold);
-    fight.acts.stop(operator, now + scales.len() as Frame);
-}
-
-/// How long a stop holds a clock until that has played so many of its own frames.
-fn held_within(scales: &[f64], frames: Frame) -> Frame {
-    let mut held = 0.0;
-    let mut left = f64::from(frames);
-    for scale in scales {
-        if left <= 0.0 {
-            break;
-        }
-        let share = (left / scale).min(1.0);
-        held += share * (1.0 - scale);
-        left -= scale;
-    }
-    rounded(held)
+    fight.acts.stop(operator, now + stop.length);
 }
 
 /// A control that stops the enemy: its timers and the debuffs on it wait. The Arts reactions run on: the game keeps
@@ -140,6 +125,7 @@ pub fn freeze(model: &Model, fight: &mut Fight, frames: Frame) {
     let hold = Hold { start: now, frames: more };
     fight.statuses.hold(model, hold, true);
     fight.stagger.hold(hold);
+    fight.enemy_attacks.hold(hold);
     fight.buffs.hold(model, hold, true);
     fight.statuses.freeze_until(until);
 }

@@ -24,7 +24,7 @@ const UNSEEN: readonly (readonly [place: RegExp, why: string])[] = [
   [/^\.by\.rules\.presses$/, "only how much room the presses get"],
   [/^\.by\.rules\.rules\[\]\.atPress\.(?!.*comboNext)/, "these cues hold at the press whenever the rule's own does"],
   [/^\.model\.buffs\[\]\.endsAsOne$/, "no trigger hears such a buff end"],
-
+  [/^\.model\.listeners\.attackedWithArts\.pulse/, "no enemy attacks with Electric"],
   [/^\.model\.skills\[\]\.jumps\[\]\.condition\.vulnerable$/, "the enemy has more stacks than either number whenever the skill is pressed"],
   [/^\.model\.skills\[\]\.press\.available\.all/, "the button shows another skill then"],
   [/^\.model\.triggers\[\]\.actions\[\]\.what\.giveSp\.(basic|combo|none)/, "the SP comes with battle skills and ultimates"],

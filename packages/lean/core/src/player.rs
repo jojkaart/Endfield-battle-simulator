@@ -1,6 +1,5 @@
 //! The player: sees a rule's cue, presses a moment later, finishes what a rule started, and attacks in between.
 
-use crate::casts::cast_skill;
 use crate::fight::Fight;
 use crate::gates::{Ring, can_start, ring, shown};
 use crate::ids::{OperatorId, SkillId};
@@ -9,6 +8,7 @@ use crate::play::{advance, start};
 use crate::random::keyed;
 use crate::rules::{Input, Rule, RuleList, Step, seen};
 use crate::time::{Frame, rounded};
+use crate::triggers::cast_skill;
 use serde::Serialize;
 
 /// The most presses on one frame: more are a circle of skills that take no time.

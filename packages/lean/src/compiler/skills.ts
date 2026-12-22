@@ -1,6 +1,7 @@
 // Skills: what a cast costs, when its hits land, the frames it can skip and what it slows, and the step after it.
 import {
   CHAIN_CACHE_FRAMES,
+  allActions,
   needsWindow,
   pathSlowdowns,
   skillCosts,
@@ -60,9 +61,11 @@ export class Skills {
     const { available: _available, followUpOnly: _followUpOnly, pressRing: _pressRing, chainStep: _chainStep, noDodge: _noDodge, ...rest } = more;
     gaps.rest(rest, "skill", reader.where);
     gaps.lackIf(beside !== undefined && beside !== true, reader.where, "skill.beside with a condition");
-    const { spCost, energyCost, timing } = skillCosts(ctx, this.team.id(operator), skillId, 0);
+    gaps.lackIf(part.followUpOnly && kind === "combo", reader.where, "a combo as a follow-up");
+    const { timing, ...costs } = skillCosts(ctx, this.team.id(operator), skillId, 0);
+    const { spCost, energyCost } = part.followUpOnly ? { spCost: 0, energyCost: 0 } : costs;
     this.checkTiming(timing, reader.where);
-    const cooldown = this.cooldowns[number] as number;
+    const cooldown = part.followUpOnly ? 0 : (this.cooldowns[number] as number);
     const jumps = this.jumps[number] as readonly Jump[];
     return {
       operator,
@@ -102,7 +105,7 @@ export class Skills {
   private checkTiming(timing: SkillTiming, where: string): void {
     const { gaps } = this.team;
     gaps.lackIf(timing.resets?.length, where, "timing resets (a dilation back to 1)");
-    gaps.lackIf(timing.recasts?.length, where, "timing recasts");
+
     gaps.lackIf(timing.windows.some((x) => x.conditional), where, "a conditional skill window");
     gaps.lackIf((timing.interruptibleFrom?.length ?? 0) > 1, where, "two interruptible marks");
   }
@@ -143,7 +146,8 @@ export class Skills {
       this.team.gaps.rest(rest, "jump", this.reader(owned).where);
       return [{ at, to, condition: conditional ? this.expressions.condition(ofKit?.if, this.reader(owned)) : null }];
     });
-    this.team.gaps.lackIf(jumps.length > MOST_JUMPS, this.reader(owned).where, `more than ${MOST_JUMPS} jumps`);
+    const deeds = this.team.kit(owned.operator).triggers.flatMap(({ do: actions }) => allActions(actions).filter((action) => action.kind === "jump" && action.skill === part.skillId));
+    this.team.gaps.lackIf(jumps.length + deeds.length > MOST_JUMPS, this.reader(owned).where, `more than ${MOST_JUMPS} jumps`);
     const always = jumps.filter(({ condition }) => condition === null).map(({ at }) => at);
     this.team.gaps.lackIf(new Set(always).size < always.length, this.reader(owned).where, "two jumps on one frame without a condition");
     return jumps;
@@ -163,7 +167,7 @@ export class Skills {
     });
   }
 
-  /** The number of a slow-down's curve. */
+  /** The number of a slow-down's curve (a hit-stop has none: acting.ts). */
   curve(scales: readonly number[]): number {
     const same = (x: readonly number[]) => x.length === scales.length && x.every((scale, i) => scale === scales[i]);
     const known = this.curves.findIndex(same);

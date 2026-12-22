@@ -1,8 +1,9 @@
 // The actions that give and take (packages/lean/core/src/giving.rs): buffs, SP, cooldowns.
-import { FPS, type ValueExpr } from "@efsim/engine";
+import { FPS, type HealTarget, type SkillType, type ValueExpr } from "@efsim/engine";
 import type { ActionOf, Compile, Parts, Without } from "./actions.ts";
 import { times, type Value } from "./expressions.ts";
 import type { Giver } from "./hits.ts";
+import type { Team } from "./team.ts";
 import { bySkillKind } from "./words.ts";
 
 export const giveBuff: Compile<"buff"> = ({ team, buffs }, { kind: _kind, buff, ...rest }, reader) => {
@@ -27,6 +28,20 @@ export const giveSp: Compile<"sp"> = ({ team, hits }, { kind: _kind, value, spKi
   const gains = bySkillKind((of) => hits.spGain(value, reader, of, spKind));
   return gains.none === null ? null : { giveSp: gains };
 };
+
+export const giveHeal: Compile<"heal"> = ({ team }, { kind: _kind, target, healKind, ...rest }, reader) => {
+  team.gaps.rest(rest, "action heal", reader.where);
+  const heal = healOf(team, target, healKind ?? "none", reader.operator);
+  return heal && { heal };
+};
+
+/** A heal (model/effects.rs); null: no trigger of the team asks for one. */
+export function healOf(team: Team, target: HealTarget, kind: SkillType | "none", healer: number): object | null {
+  if (!team.triggers.some(({ part }) => part.on.event === "heal")) return null;
+  const all = team.builds.map((_, operator) => operator);
+  const whom = target === "self" ? { operators: [healer] } : target === "team" ? { operators: all } : target;
+  return { whom, kind };
+}
 
 export const changeCooldowns: Compile<"cooldown"> = (parts, { kind: _kind, who, skills: ofKind, ...change }, reader) => {
   const { team } = parts;

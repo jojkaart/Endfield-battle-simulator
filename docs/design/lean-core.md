@@ -253,12 +253,13 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 | `ids`, `kinds`, `time`, `zones` | numbers of things, words, frames and clocks that stand still, a hit's zones |
 | `model`, `listeners` | the compiled fight, read-only: the one description of what crosses the border |
 | `events` | what happened, one queue |
-| `acting`, `schedule`, `buffs`, `random`, `resources`, `stagger`, `statuses`, `stops`, `windows`, `statistics` | the state, a subsystem each, its fields private; each moves its own timers |
+| `acting`, `attacks`, `schedule`, `buffs`, `random`, `resources`, `stagger`, `statuses`, `stops`, `windows`, `statistics` | the state, a subsystem each, its fields private; each moves its own timers |
 | `fight` | the state together |
 | `conditions`, `damage`, `holds` | what a kit's conditions and values are now; a hit's number; whose timers a stop holds |
 | `afflict`, `giving` | statuses; buffs, SP, energy and cooldowns |
+| `casts` | a cast and its path, which only notes its events, so that a trigger can cast |
 | `status_damage`, `landing`, `triggers` | what applying statuses does, whoever applies them, and their damage; a hit's phases; who acts on an event, each deed a call into its subsystem's file. Landings and triggers set each other off: the one circle |
-| `casts`, `teammates`, `play` | a press and its path; a teammate's own attacks; whatever comes next, in its order |
+| `teammates`, `play` | a teammate's own attacks; whatever comes next, in its order |
 | `gates`, `rules`, `player`, `border` | what a press waits for; the cues; the player; what Node calls |
 
 A rule is a function `(model: &Model, fight: &mut Fight, …)`, and `fight.now` is the frame. Where a new kind of thing
@@ -432,6 +433,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | A trigger's later actions come before that frame's hits, or after them where the game lists them so | `afterHits` in a kit | data (the order of a skill's clips) |
 | The steps of a frame | schedule.ts IN_FRAME | the engine's from the start; the logs only for hits before jumps and bursts before ticks |
 | On one frame the hits of an operator with one that uses up an infliction come first | schedule.ts consumerOperators | one log |
+| The enemy's attacks come at drawn times and are held by whatever holds the enemy; what the team does never changes which come | timeline/enemyattacks.ts | assumed: a rhythm fitted to the logs (timeline.md) |
 | Then by operator id | schedule.ts dueBefore | arbitrary; the owner: too rare to matter |
 | Triggers on one event act in team order; all their conditions are judged before any acts | actions.ts runTriggers | assumed |
 | What an action sets off waits until every trigger on the event has acted | actions.ts runTriggers | a test of the engine; no source |
@@ -467,6 +469,12 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   in the engine (policy.ts `stagger`) and so in the core (stagger.rs `filled`), though both let that hit begin with an
   empty one: a rule like "below 85%" is held up for so long after each Stagger. What decides it: a log's bar
   (`zmdlogs stagger`) in an entry between a Stagger's end and the next blow. If it reads zero there, the cue is wrong.
+- *A shorter hit-stop inside a longer one* ends it for what the operator may press (`stopped_until` is overwritten), in
+  both engines; the later of the two ends is surely right, and goes into both with main's next round on timing.
+- *After a jump taken inside a hit-stop* what follows keeps the hold of its place before the jump (Laevatain's battle
+  skill in her ultimate), in both.
+- *A burst that starts inside a running slow-down* differs from the engine by a frame in about 1% of random fights, where
+  what is left of the stop is exactly half a frame: nobody's logs could tell.
 - *A teammate's wait for a hit after a jump.* Asked before the jump, both count the frames it will skip into the wait
   (timing.ts `ownHitsLanded`, schedule.rs `last_awaited`), so the teammate's own attacks begin again so much later. What
   decides it: a teammate's skill that jumps before its last hit, with no order to act after it, and the time from that hit
@@ -550,14 +558,10 @@ First: Ancient Canal, Eminent Repute, Grand Vision, Grizzled Edge, OBJ Velocitou
 
 | feature (kits) | how |
 |---|---|
-| `condition eventOperator` 4 | listeners: who is known where the event is made; the compiler answers for each |
-| `event attacked` 7, `event enemyCharge` 1 | a coming thing on the enemy's clock |
-| `action jump` 4, `action cast` 4, `action endAction` 1, `action cancelHits` 1, `action choose` 2 | things on the schedule for this very frame where the order allows it, so `casts` needn't be above `triggers` |
-
-| `two interruptible marks` 4, `skill.windows` 2, `a conditional skill window` 2, `skill.cooldownGroup` 2, `skill.cooldownGroupSets` 1, `a chain with alternatives` 1, `timing recasts` 2, `skill.beside with a condition` 2, `buff.basicAttack` 1 | the compiled skill's lists get longer; `gates.rs` asks a condition |
+| `two interruptible marks` 4, `skill.windows` 2, `a conditional skill window` 2, `skill.cooldownGroup` 2, `skill.cooldownGroupSets` 1, `a chain with alternatives` 1, `skill.beside with a condition` 2, `buff.basicAttack` 1 | the compiled skill's lists get longer; `gates.rs` asks a condition |
 | `hit.world` 3, `action hits.world` 2, `hit.enemyDelay` 1, `hit.enemyHeld` 1, `a number of landings the fight changes` 2, `hit.landedCount` 1, `0 landings at 1 frames` 2, `0 landings at 11 frames` 1, `0 landings at 23 frames` 1, `0 landings at 35 frames` 1 | an entry of the schedule says whose clock; a number read as the cast starts (0 landings at a frame: none until the fight says more) |
-| `skill.takesControl` 2, `hit.followsControlled` 1, `action endControl` 1, `timing resets (a dilation back to 1)` 1, `a hit-stop on the target` 1 | the controlled operator becomes state: `fight`, not `model`; the last three are `stops.rs` and `holds.rs` |
-| `event heal` 6, `event linkGained` 2 | heals: who healed whom is all a kit asks; a Link given, where set B gives it |
+| `skill.takesControl` 2, `hit.followsControlled` 1, `action endControl` 1, `timing resets (a dilation back to 1)` 1, `a hit-stop on the target` 1 | the controlled operator becomes state: `fight`, not `model`; the last three are `stops.rs` and `holds.rs`, the very last also the deed (model/effects.rs `HitStop`) and the compiler's `hitStop` (acting.ts) |
+| `event linkGained` 2 | a Link given, where set B gives it |
 | dives, dodges, the cues no list so far has | with the first list that needs them |
 
 First: 21 weapons and gear sets that lack only this: Umbral Torch, Never Rest, Exemplar, Swordmancer, and so on.
@@ -567,9 +571,9 @@ now. What some stages' enemies have of their own is refused by its field's name:
 `numberShield`, `teamBuff` and `statusRules` 1 each. They are one round of their own. An enemy without a
 Stagger bar (14) or without attributes at the fight's level (20) stays refused, by that name: there is no fight to compare.
 
-**Deleted in stage 1 because nothing that plays used it**, so to write again with its first kit, not to look for: enemy
-attacks, listeners on Combustion's ticks, control actions and their timers, conditions on being controlled, a value's two
-sides, `afterHits`, hits on the world's clock, a Lift's own end, a first tick that waits, the Lift that Shatters.
+**Deleted in stage 1 because nothing that plays used it**, so to write again with its first kit, not to look for:
+listeners on Combustion's ticks, control actions and their timers, conditions on being controlled, a value's two
+sides, hits on the world's clock, a Lift's own end, a first tick that waits, the Lift that Shatters.
 
 25 of the 31 operators left need all three sets, so the operators come in the last third. Until then a feature's proof is
 its small test on a made-up kit, and the kits of one or two sets as soon as they play. The three agents merge often, and
@@ -580,8 +584,8 @@ begin with what frees a kit together:
 | B and C | OBJ Heavy Burden; Farsight | `modifier.percent`, DEF left out; `trigger.cooldown`; `event fightStart` |
 | B and C | Umbra of Frigid Eventide; Suffering's End | a stack (`a kit stack`, `condition stack`, `action gain`); `condition buffLayers.below`; both `trigger.cooldown` |
 | B and C | Sundered Prince, then Mountain Bearer | main attributes; `event fightStart`, for the second `trigger.cooldown` |
-| B and C | Bedazzling Night Debut, Dessert Moment | `action buff.to`; `event heal`, for the first `trigger.cooldown` and `trigger.cooldownPer` |
-| B and C | Camille | `action link`, `action buff.layers`; `event heal`, `event linkGained` |
+| B and C | Bedazzling Night Debut, Dessert Moment | `action buff.to`, of a heal whoever was healed (events.rs `Event::subject`) |
+| B and C | Camille | `action link`, `action buff.layers`; `event linkGained` |
 | A and C | Ardelia, Antal | four of A's, then four of C's; two of A's, then six of C's |
 | A and B | Arclight | six of each |
 

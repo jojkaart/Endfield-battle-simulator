@@ -288,6 +288,24 @@ describe("time standing still", () => {
     expect([after("combo"), after("ultimate")]).toEqual(["15 a.combo", "5 a.ultimate"]);
   });
 
+  it("holds a hit-stop, and the chain of attacks, through a teammate's slow-down", () => {
+    // b's ultimate comes at 8, once its battle skill has hit.
+    const b: Kit = { skills: { wait: { kind: "battle", hits: [{ at: 8 }] }, burst: { ...burst, energy: 0 } } };
+    const pressed = (a: Kit, first: "basic" | "battle", then: "basic" | "combo") => press({ a, b }, [["a", first], ["b", "battle"], ["b", "ultimate"], ["a", then]], { durationFrames: 60 })[3];
+    const stopped: Kit = { skills: { strike, combo: { kind: "combo" } }, triggers: [hitStop(5, new Array<number>(10).fill(0.1))] };
+    expect(pressed(stopped, "battle", "combo")).toBe("45 a.combo");
+    const window = { from: 10, to: 25, skills: ["a.two"] };
+    const chain: Kit = { skills: { one: { kind: "basic", timing: { windows: [window], inputMap: ["a.two"] } }, two: { kind: "basic", chainStep: true } } };
+    expect(pressed(chain, "basic", "basic")).toBe("40 a.two");
+  });
+
+  it("leaves a jump judged again inside a hit-stop where the stop has moved it", () => {
+    const skips: Act = { kind: "battle", hits: [{ at: 8 }], jumps: [{ at: 7, to: 20, if: { enemyVulnerable: 0 } }], timing: { jumps: [{ at: 7, to: 20, conditional: true }] } };
+    const stop = when("stop", onCast("battle"), { kind: "timeDilation", skill: "a.skips", frame: 5, scales: new Array<number>(8).fill(0.5), operator: true, target: false }, { delay: 5 });
+    const judge = when("judge", onCast("battle"), { kind: "judgeJump", skill: "a.skips", at: 7 }, { delay: 6 });
+    expect(play({ a: { skills: { skips }, triggers: [stop, judge] } }, [[0, "a.skips"]]).landed).toEqual([]);
+  });
+
   it("keeps a buff that ends with the cast through its hit-stop, and no other", () => {
     const strikes = (endsWithCast?: true) => {
       const buffs = [raises("short", 0.5, { duration: 0.2, ...(endsWithCast ? { endsWithCast } : {}) })];

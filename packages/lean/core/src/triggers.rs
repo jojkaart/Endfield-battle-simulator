@@ -2,16 +2,17 @@
 //! sets off triggers again, as a status's damage does (status_damage.rs): the one circle between files.
 
 use crate::acting::Skip;
+use crate::casts::{cast, end_running, jump};
 use crate::conditions::{Moment, amount, met};
 use crate::events::{Event, Happened, Origin, Phase, listeners};
 use crate::fight::Fight;
-use crate::giving::{change_cooldowns, end_buff, extend_buff, gain_sp, give_buff};
+use crate::giving::{change_cooldowns, end_buff, extend_buff, gain_sp, give_buff, heal};
 use crate::holds::{freeze, hit_stop};
 use crate::ids::{CastId, OperatorId, SkillId, TriggerId};
 use crate::kinds::SkillKind;
 use crate::landing::land_hit;
 use crate::limits::Waiting;
-use crate::model::{ComboOpening, Deed, Model, Per, TriggeredHit};
+use crate::model::{Action, Choice, ComboOpening, Deed, JumpNow, Model, Per, TriggeredHit};
 use crate::schedule::{Coming, ComingHit, Due, OfCast, Read};
 use crate::status_damage::apply_each;
 use crate::time::{Frame, NEVER};
@@ -43,6 +44,15 @@ pub fn act_on(model: &Model, fight: &mut Fight, events: Range<usize>, phase: Pha
     hear_new(model, fight, set_off, by);
 }
 
+/// Casts a skill (casts.rs) and lets the triggers act on it.
+pub fn cast_skill(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) {
+    let skill = &model.skills[id.0];
+    let start = fight.events.end();
+    let cast = cast(model, fight, id, by_itself);
+    hear_new(model, fight, start, Some(Origin { operator: skill.operator, kind: skill.kind, cast: Some(cast) }));
+    fight.let_go_of_buffs(model);
+}
+
 /// `phase` None: every trigger, whatever its phase.
 fn hear_one(model: &Model, fight: &mut Fight, index: usize, phase: Option<Phase>, by: Option<Origin>) {
     let event = fight.events.at(index);
@@ -63,7 +73,7 @@ fn hear_one(model: &Model, fight: &mut Fight, index: usize, phase: Option<Phase>
     // All conditions are judged before any trigger acts.
     let acting: Vec<TriggerId> = listeners(model, &event).iter().copied().filter(acts).collect();
     for id in acting {
-        if starts(model, fight, id, event.operator, by.and_then(|by| by.cast)) {
+        if starts(model, fight, id, event.subject(), by.and_then(|by| by.cast)) {
             act_or_wait(model, fight, id, event, by);
         }
     }
@@ -103,30 +113,89 @@ fn act_or_wait(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by
     fight.schedule.add(model, Due { frame, clock, cast, what });
 }
 
-/// A trigger's actions, one after the other.
+/// Why something is done: the event, for whom the trigger acts, and the kind of their skill behind it.
+#[derive(Clone, Copy)]
+struct Cause {
+    event: Event,
+    owner: OperatorId,
+    kind: SkillKind,
+}
+
+/// What a trigger does.
 pub fn act(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by: Option<Origin>) {
     let trigger = &model.triggers[id.0];
     let owner = trigger.owner;
-    let mut moment = Moment::of(&event);
-    let kind = Origin::kind_of(by, owner);
-    for action in &trigger.actions {
-        if !met(fight, action.condition.as_ref(), moment) {
-            continue;
+    act_all(
+        model,
+        fight,
+        &trigger.actions,
+        Cause { event, owner, kind: Origin::kind_of(by, owner) },
+        &mut Moment::of(&event),
+    );
+}
+
+/// Actions, one after the other.
+fn act_all(model: &Model, fight: &mut Fight, actions: &[Action], cause: Cause, moment: &mut Moment) {
+    for action in actions {
+        if met(fight, action.condition.as_ref(), *moment) {
+            act_once(model, fight, &action.what, cause, moment);
         }
-        match &action.what {
-            Deed::Apply(applications) => {
-                apply_each(model, fight, applications, Origin { operator: owner, kind, cast: None }, &mut moment);
+    }
+}
+
+fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment: &mut Moment) {
+    let Cause { event, owner, kind } = cause;
+    match deed {
+        Deed::Apply(applications) => {
+            apply_each(model, fight, applications, Origin { operator: owner, kind, cast: None }, moment);
+        }
+        Deed::CancelHits(hits) => fight.schedule.cancel_hits(hits),
+        Deed::Cast(skill) => {
+            cast(model, fight, *skill, false);
+        }
+        Deed::ChangeCooldowns(change) => change_cooldowns(fight, change, *moment),
+        Deed::Choose(choices) => {
+            if let Some(choice) = choose(fight, choices, *moment) {
+                act_all(model, fight, &choice.actions, cause, moment);
             }
-            Deed::ChangeCooldowns(change) => change_cooldowns(fight, change, moment),
-            Deed::EndBuff(buff) => end_buff(fight, *buff, owner),
-            Deed::ExtendBuff { buff, frames } => extend_buff(fight, *buff, frames, moment),
-            Deed::GiveBuff(buff) => give_buff(model, fight, *buff, owner, moment),
-            Deed::GiveSp(gains) => gain_sp(model, fight, gains.of(kind), owner, moment),
-            Deed::HitStop(curve) => hit_stop(model, fight, owner, *curve),
-            Deed::Hits { hits, now } => schedule_hits(model, fight, hits, *now, event),
-            Deed::JudgeJump { skill, jump } => judge_jump(model, fight, *skill, *jump, moment),
-            Deed::OpenCombo(opening) => open_combo(fight, opening, event.count, kind),
         }
+        Deed::EndBuff(buff) => end_buff(fight, *buff, owner),
+        Deed::EndSkill => end_running(model, fight, owner),
+        Deed::ExtendBuff { buff, frames } => extend_buff(fight, *buff, frames, *moment),
+        Deed::GiveBuff(buff) => give_buff(model, fight, *buff, owner, *moment),
+        Deed::GiveSp(gains) => gain_sp(model, fight, gains.of(kind), owner, *moment),
+        Deed::Heal(given) => heal(model, fight, given, owner, event.operator),
+        Deed::HitStop(stop) => hit_stop(fight, owner, stop),
+        Deed::Hits { hits, now } => schedule_hits(model, fight, hits, *now, event),
+        Deed::JudgeJump { skill, jump } => judge_jump(model, fight, *skill, *jump, *moment),
+        Deed::Jump(taken) => jump_now(model, fight, taken),
+        Deed::OpenCombo(opening) => open_combo(fight, opening, event.count, kind),
+    }
+}
+
+/// One of them by chance, each as often as its weight says. A number is drawn whatever they weigh, so that the draws
+/// after it don't depend on them.
+fn choose<'a>(fight: &mut Fight, choices: &'a [Choice], moment: Moment) -> Option<&'a Choice> {
+    let weights: Vec<f64> = choices.iter().map(|choice| amount(fight, &choice.weight, moment)).collect();
+    let mut left = fight.chances.draw() * weights.iter().sum::<f64>();
+    let mut chosen = None;
+    for (choice, weight) in choices.iter().zip(weights).filter(|&(_, weight)| weight > 0.0) {
+        chosen = Some(choice);
+        if left < weight {
+            break;
+        }
+        left -= weight;
+    }
+    chosen
+}
+
+/// The running skill goes on at another of its frames, from any frame of a part of it.
+fn jump_now(model: &Model, fight: &mut Fight, taken: &JumpNow) {
+    let operator = model.skills[taken.skill.0].operator;
+    let Some(&acting) = fight.acts.running(operator).filter(|acting| acting.skill == taken.skill) else { return };
+    let playing = acting.skill_frame(fight.now);
+    if taken.from <= playing && playing < taken.until && playing < taken.to {
+        jump(model, fight, operator, acting.cast, Skip { from: playing, to: taken.to });
     }
 }
 
@@ -181,8 +250,9 @@ fn judge_jump(model: &Model, fight: &mut Fight, skill: SkillId, jump: usize, mom
         return;
     }
     let skipped = Skip { from: jump.at, to: jump.to };
-    fight.schedule.drop_jump(acting.cast, skipped);
-    if met(fight, jump.condition.as_ref(), moment) {
+    if !met(fight, jump.condition.as_ref(), moment) {
+        fight.schedule.drop_jump(acting.cast, skipped);
+    } else if !fight.schedule.has_jump(acting.cast, skipped) {
         let frame = fight.now + jump.at - playing;
         let cast = Some(OfCast { cast: acting.cast, leaves: Some(frame) });
         let what = Coming::Jump(skipped);

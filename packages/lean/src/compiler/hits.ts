@@ -21,6 +21,7 @@ import { classOfHit, type Buffs } from "./buffs.ts";
 import type { Classes } from "./classes.ts";
 import { NUMBERS_OF_A_HIT, isFixed, times, type Expressions, type Reader, type Value } from "./expressions.ts";
 import { amountOf, part, type FoldedHit, type Part } from "./folded.ts";
+import { healOf } from "./giving.ts";
 import type { Team } from "./team.ts";
 
 /** Where a gain of SP comes from, as triggers and statistics tell them apart. */
@@ -59,6 +60,7 @@ export class Hits {
   /** What triggers hear of each when it lands. */
   readonly events: ((crit: boolean) => BattleEvent)[] = [];
   readonly spSources: SpSource[] = [];
+  private readonly byGiver = new Map<string, number[]>();
   private readonly team: Team;
   private readonly expressions: Expressions;
   private readonly applications: Applications;
@@ -109,8 +111,7 @@ export class Hits {
       fixedDamage,
       frames,
       framesEvery: _framesEvery,
-      // Only triggers on heals ask whom it heals, which are refused (listeners.ts).
-      heals: _heals,
+      heals,
       id,
       if: when,
       launch,
@@ -171,10 +172,20 @@ export class Hits {
       spBeforeDamage: spBeforeDamage === true,
       energy: energy === undefined ? null : times(expressions.value(energy, reader), amountOf(folded.energy)),
       stagger: poise === undefined || (poiseControlledOnly && operator !== team.controlled) ? null : times(expressions.value(poise, reader), amountOf(folded.stagger)),
+      heals: heals === undefined ? null : healOf(team, heals, kind, operator),
     });
     this.folded.push(folded);
     this.events.push(event);
+    this.givenBy(operator, of.from).push(this.names.length);
     return this.names.push({ operator: team.id(operator), skillId, hitId: id }) - 1;
+  }
+
+  /** The hits of a skill or trigger: a list that grows as they are compiled. */
+  givenBy(operator: number, giver: string): number[] {
+    const key = `${operator} ${giver}`;
+    const known = this.byGiver.get(key) ?? [];
+    this.byGiver.set(key, known);
+    return known;
   }
 
   /** The hit's multiplier: the part that is always so, what the fight reads for it, and more under a condition. */

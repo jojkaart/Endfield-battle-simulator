@@ -31,6 +31,7 @@ import { Expressions } from "./expressions.ts";
 import type { FoldedHit, Part } from "./folded.ts";
 import { Gaps } from "./gaps.ts";
 import { Hits, type SpSource } from "./hits.ts";
+import { rhythms } from "./enemy.ts";
 import { compileListeners } from "./listeners.ts";
 import { buttonsOf } from "./presses.ts";
 import { Skills } from "./skills.ts";
@@ -162,6 +163,6 @@ function enemyRules(team: Team, skills: Skills): object {
     inflictionFrames: INFLICTION_FRAMES,
     vulnerableFrames: VULNERABLE_FRAMES,
     burstDelay: byElement((element) => ctx.burstDelayFrames[element]),
-
+    rhythms: rhythms(team),
   };
 }

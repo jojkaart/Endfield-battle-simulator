@@ -1,11 +1,12 @@
 //! Playing a fight: whatever comes next, in its order, up to a frame.
 
-use crate::casts::{cast_skill, end_cast, jump};
+use crate::casts::{end_cast, jump};
 use crate::damage::{NO_CAST, zones};
 use crate::events::Happened;
 use crate::fight::Fight;
 use crate::giving::gain_energy;
-use crate::ids::{CastId, SkillId};
+use crate::ids::{CastId, OperatorId, SkillId};
+use crate::kinds::Attack;
 use crate::landing::land_hit;
 use crate::model::Model;
 use crate::schedule::{Coming, Due, Step};
@@ -13,7 +14,7 @@ use crate::statistics::EnergyFrom;
 use crate::status_damage::{land_burst, land_combustion_tick};
 use crate::teammates;
 use crate::time::Frame;
-use crate::triggers::{act, hear_new};
+use crate::triggers::{act, cast_skill, hear_new};
 use crate::zones::Zone;
 
 /// What comes before anything else of a fight.
@@ -41,13 +42,14 @@ pub fn advance(model: &Model, fight: &mut Fight, to: Frame) {
         let first = fight.schedule.next();
         let scheduled = first.map(|(_, frame, step)| (frame, step));
         let combustion = fight.statuses.burning().map(|burning| (burning.next_tick, Step::CombustionTick));
-        let next = [scheduled, combustion, fight.buffs.next()].into_iter().flatten().min();
+        let next = [scheduled, combustion, fight.buffs.next(), fight.enemy_attacks.next()].into_iter().flatten().min();
         let Some((frame, step)) = next.filter(|&(frame, _)| frame <= to) else { break };
         fight.now = frame;
         match step {
             Step::CombustionTick => land_combustion_tick(model, fight),
             Step::BuffEnd => end_buffs(model, fight),
             Step::BuffTick => tick_buff(model, fight),
+            Step::EnemyAttack => attack_the_team(model, fight),
             Step::Burst
             | Step::Action
             | Step::Energy
@@ -77,10 +79,28 @@ fn happen(model: &Model, fight: &mut Fight, due: Due) {
         }
         Coming::Energy { to, amount } => gain_energy(model, fight, to, amount, EnergyFrom::SpentSp),
         Coming::Hit(coming) => land_hit(model, fight, coming),
-        Coming::Jump(skipped) => jump(model, fight, due.clock, of_a_cast(cast), skipped),
-        Coming::End => end_cast(model, fight, due.clock, of_a_cast(cast)),
+        Coming::Jump(skipped) => {
+            let start = fight.events.end();
+            jump(model, fight, due.clock, of_a_cast(cast), skipped);
+            hear_new(model, fight, start, None);
+        }
+        Coming::End => {
+            let start = fight.events.end();
+            end_cast(model, fight, due.clock, of_a_cast(cast));
+            hear_new(model, fight, start, None);
+        }
         Coming::TeammateAttack(after) => teammates::attack(model, fight, due.clock, after),
     }
+}
+
+/// The enemy's blow meets everyone.
+fn attack_the_team(model: &Model, fight: &mut Fight) {
+    let start = fight.events.end();
+    let attack = fight.enemy_attacks.take(model, fight.now);
+    let met =
+        if attack == Attack::Charge { model.controlled.0..model.controlled.0 + 1 } else { 0..model.operators.len() };
+    met.for_each(|operator| fight.events.add(OperatorId(operator), 1, Happened::EnemyAttack(attack)));
+    hear_new(model, fight, start, None);
 }
 
 fn end_buffs(model: &Model, fight: &mut Fight) {
