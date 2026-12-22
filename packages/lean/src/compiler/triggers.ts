@@ -96,6 +96,7 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
   return {
     owner: operator,
     beforeDamage,
+    onInfliction: on.event === "inflictionApplied",
     onlyFrom: ("fromKinds" in on && on.fromKinds) || null,
     byControlled: by === "controlled",
     condition: expressions.condition(on.event === "stackAtLeast" ? withStack(on, condition) : condition, reader),

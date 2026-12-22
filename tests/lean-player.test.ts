@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { KitBuff, KitTrigger, PolicyRule } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
-import { follow, play, type Act, type Kit } from "./helpers/lean-rules.ts";
+import { IDS, follow, play, type Act, type Kit } from "./helpers/lean-rules.ts";
 
 builtCore();
 
@@ -89,6 +89,15 @@ describe("a rule", () => {
     const rules: PolicyRule[] = [{ when: always, do: [strikes, { operator: "b", cast: "combo" }, strikes] }];
     const { presses, givenUp } = follow({ a: { skills: { strike } }, b: unlit }, { rules }, upTo(195));
     expect([presses, givenUp]).toEqual([["11 a.strike", "191 a.strike"], 1]);
+  });
+
+  it("presses on after what the frame's presses before landed at once: an ultimate spends the energy of a skill's SP too", () => {
+    const spends: Act = { kind: "battle", sp: 100, teamEnergy: [{ frame: 0, ratio: 1 }] };
+    // A skill's SP gives 6.5 energy: two in a row fill the gauge, one alone doesn't.
+    const big: Act = { kind: "ultimate", energy: 10 };
+    const ultimate = { operator: "b", cast: "ultimate" } as const;
+    const { presses } = follow({ a: { skills: { spends } }, b: { skills: { big } } }, { opener: [strikes, ultimate, strikes, ultimate] }, { ...upTo(100), startEnergy: { [IDS.b]: 10 } });
+    expect(presses).toEqual(["0 a.spends", "0 b.big", "20 a.spends"]);
   });
 
   it("isn't followed while its button shows another skill, and a later step of that button is given up at once", () => {

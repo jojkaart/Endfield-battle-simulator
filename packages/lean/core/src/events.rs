@@ -56,9 +56,9 @@ impl Happened {
     }
 
     /// When a landing lets a trigger act on this, one that acts before the hit's damage or another.
-    pub fn phase(&self, before_damage: bool) -> Phase {
+    pub fn phase(&self, before_damage: bool, on_infliction: bool) -> Phase {
         match (self, before_damage) {
-            (Happened::Inflicted(_), true) => Phase::Infliction,
+            (_, true) if on_infliction => Phase::Infliction,
             (Happened::Shatter, true) => Phase::Shatter,
             (_, true) => Phase::BeforeDamage,
             (Happened::Physical(status), false) if status.lands_first() => Phase::AfterStatus,
