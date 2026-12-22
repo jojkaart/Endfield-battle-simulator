@@ -215,8 +215,15 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 
 ## What there is
 
-`packages/lean` (`@efsim/lean`) since round 90. `node scripts/lean.ts` has its commands: `match`, `builds`, `census`,
-`speed`, `build`, `lint`.
+`packages/lean` (`@efsim/lean`) since round 90. `node scripts/lean.ts` has its commands (`--help`), a question each:
+
+- Does it play as the engine does? `match` a team over seeds, `builds` its operators in other weapons and sets, `random`
+  a team by rule lists nobody wrote; with `--teams` the teams are made too, of whatever plays, `--kits <name>,…` those
+  with a new kit in them.
+- What is missing? `census` by feature, `--with` for what a feature would free, `--sets` against the map below: its rows'
+  kits now, what the map has wrong, and which kits wait for which sets.
+- Does a test hold this rule? `break <file.rs>:<line or text>` takes it out on a copy and names the tests that notice.
+- `sizes` against the ceilings, `speed`, `build`, `lint`.
 
 | part | what |
 |---|---|
@@ -259,8 +266,9 @@ action is one function, listed in triggers.ts: those that give or take in giving
 4. A small test whose title is the rule (`play`, `press` or `follow`), in a file of the set's own beside
    tests/lean-rules.test.ts, with its import in tests/lean-principles.test.ts and tests/slow/lean-mutations.test.ts, and
    `builtCore()` at its top level. Near 40 s the mutation test is split the same way, a file a set.
-5. `node scripts/lean.ts lint`, `match`, `builds`: rustfmt sorts a new `mod` line of lib.rs inside its group, so a file's
-   place in the order is its group.
+5. `node scripts/lean.ts break` on each line of the new rule that decides something, then `lint`, `match`, `builds`, and
+   once a kit plays with it `random --kits "<the kit>"`. rustfmt sorts a new `mod` line of lib.rs inside its group, so a
+   file's place in the order is its group.
 
 Until stage 5 a changed rule of the old engine goes into the lean core in the same round, or the lean core refuses it.
 
