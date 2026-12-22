@@ -32,7 +32,8 @@ The project's own principles ([design.md](../design.md#architectural-principles)
    The core knows no operator, weapon, gear or enemy id. *(Test.)*
 2. **A feature needs a customer.** It goes in for a named kit, stage or team that can't be played without it, never for a
    case that might come. Before a new opcode or table: can the compiler say it with the ones there are? An opcode, table
-   or state field that no kept kit compiles to is deleted. *(Test: each opcode has a kit.)*
+   or state field that no kept kit compiles to is deleted. *(Test: each opcode has a kit; until stage 2 ends a made-up one
+   will do for a feature the census names.)*
 3. **What the fight doesn't change, the compiler decides.** Levels, potentials, gear, who matches which event, a settled
    reading of an open question: all constants in the tables. The core branches only on what happens in the fight, and it
    holds no code that works out something a fight can't change (the owner, 2026-12-22). A calculation whose inputs are
@@ -236,16 +237,19 @@ comes in (a condition, a value, a deed, an event, an application), it is a varia
 alphabet, and the compiler of Rust names every place that must know it. In the kit compiler each kind of a trigger's
 action is one function, listed in triggers.ts: those that give or take in giving.ts, the others in acting.ts.
 
-**To add a feature**, in one commit with the first kit that needs it and its test:
+**To add a feature**, in one commit with its test:
 
 1. `node scripts/lean.ts census --with "<its words>",…`: the kits that would play then, and what the others still lack.
+   A feature no kit of the game can play alone yet still goes in: during stage 2 the made-up kits of the rules' tests
+   count as its users (tests/lean-principles.test.ts), and the stage's last round, which only removes, takes them out of
+   that count again. What the game's kits write is what the made-up one writes too.
 2. The rule in the core: its variant or field in `model/`, its function in the subsystem's file. Only what the fight
    changes; the compiler works out the rest.
 3. The kit compiler: a line in its table (`DEEDS` in triggers.ts, `FIELDS` in expressions.ts) or in place of its refusal.
    Whatever a kit writes and nothing reads stays refused: an object is taken apart with `gaps.rest` for what is left.
 4. A small test whose title is the rule (`play`, `press` or `follow`), in a file of the set's own beside
-   tests/lean-rules.test.ts, with its import in tests/slow/lean-mutations.test.ts and `builtCore()` at its top level.
-   Near 40 s the mutation test is split the same way, a file a set.
+   tests/lean-rules.test.ts, with its import in tests/lean-principles.test.ts and tests/slow/lean-mutations.test.ts, and
+   `builtCore()` at its top level. Near 40 s the mutation test is split the same way, a file a set.
 5. `node scripts/lean.ts lint`, `match`, `builds`: rustfmt sorts a new `mod` line of lib.rs inside its group, so a file's
    place in the order is its group.
 
@@ -294,7 +298,7 @@ less than the measurement can tell (×0.98 with them), so there is no switch for
 
 | test | what it holds |
 |---|---|
-| tests/lean-principles.test.ts | no ids of kits in the core; uses go one way; no rule reads the statistics, and a fight is the same with and without them; the ceilings; every kind, optional field and flag used by a kept kit; every state field read; memory level over hundreds of fights; seeds and teams don't touch each other |
+| tests/lean-principles.test.ts | no ids of kits in the core; uses go one way; no rule reads the statistics, and a fight is the same with and without them; the ceilings; every kind, optional field and flag used by a kept kit (in stage 2 a test's made-up one counts too); every state field read; memory level over hundreds of fights; seeds and teams don't touch each other |
 | tests/lean-comparison.test.ts, tests/slow/lean-comparison.test.ts | whole fights against the engine: each landing's frame, hit, cast and crit exactly, its damage within 1e-9 (the worst so far 7e-16: the order of sums), the state at the end and at frames between, the player's presses and report; the example team from both starts, and its about 100 other builds |
 | tests/lean-rules.test.ts, tests/lean-player.test.ts | a rule each, of the fight and of the player, on made-up kits both engines play (`play`, `press`, `follow` in tests/helpers/lean-rules.ts) |
 | tests/slow/lean-random-lists.test.ts | 60 rule lists made at random from what the rule search picks from, as far as the core knows it, followed by both |
@@ -502,8 +506,23 @@ First: 21 weapons and gear sets that lack only this: Umbral Torch, Never Rest, E
 attacks, listeners on Combustion's ticks, control actions and their timers, conditions on being controlled, a value's two
 sides, `afterHits`, hits on the world's clock, a Lift's own end, a first tick that waits, the Lift that Shatters.
 
-25 of the 31 operators left need all three sets. So the three agents merge often (each feature with its kits' weapons as
-its proof), and the operators come in the last third.
+25 of the 31 operators left need all three sets, so the operators come in the last third. Until then a feature's proof is
+its small test on a made-up kit, and the kits of one or two sets as soon as they play. The three agents merge often, and
+begin with what frees a kit together:
+
+| sets | kits | what each lacks |
+|---|---|---|
+| B and C | Chen Qianyu, Rapid Ascent | `modifier.if`; `event fightStart` |
+| B and C | Cohesive Traction, Aspirant, Glorious Memory | `buff.consumedScope`; `trigger.cooldown` |
+| B and C | OBJ Heavy Burden; Farsight | `modifier.percent`, DEF left out; `trigger.cooldown`; `event fightStart` |
+| B and C | Umbra of Frigid Eventide; Suffering's End | a stack (`a kit stack`, `condition stack`, `action gain`); `condition buffLayers.below`; both `trigger.cooldown` |
+| B and C | Sundered Prince, then Mountain Bearer | `modifier.if`, main attributes; `event fightStart`, for the second `trigger.cooldown` |
+| B and C | Camille | `action link`, `action buff.layers`; `event heal` |
+| A and C | Ardelia, Antal | four of A's, then four of C's; two of A's, then six of C's |
+| A and B | Arclight | six of each |
+
+So set C begins with `trigger.cooldown` and `event fightStart`, set B with `modifier.if`, `buff.consumedScope` and the
+stacks; all three merge once those are in.
 
 ## Stage 3's map: statistics
 

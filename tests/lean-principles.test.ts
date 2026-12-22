@@ -5,6 +5,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { LeanCore, builtCore, compileFight, compileRules } from "@efsim/lean";
 import { readFight } from "../scripts/lean.ts";
 import { coreFiles, rustCode, supportedFights } from "./helpers/lean.ts";
+import { madeUpFights } from "./helpers/lean-rules.ts";
+import "./lean-player.test.ts";
+import "./lean-rules.test.ts";
 
 /** What the core may come to (principle 13): raised only in a commit that says what was tried instead. */
 const CEILINGS = { lines: 4300, linesOfAFile: 300, kinds: 110, stateFields: 130 };
@@ -62,6 +65,8 @@ describe("what the core holds", () => {
   });
 });
 
+// While stage 2 lasts the rules' own made-up kits count as well (their tests, imported above, play first): most features
+// wait for another set's before a kit of the game plays. The stage's last round takes them out again.
 describe("what the kits use of it", () => {
   /** By name of a field: the answers it had, and whether it held something larger. */
   const fields = new Map<string, { readonly answers: Set<unknown>; holds: boolean }>();
@@ -78,7 +83,7 @@ describe("what the kits use of it", () => {
         note(x);
       }
     };
-    supportedFights(fight).forEach(({ model }) => note(model));
+    [...supportedFights(fight), ...madeUpFights].forEach(({ model }) => note(model));
   });
 
   it("has a kit for each kind of condition, value, action and application", () => {
