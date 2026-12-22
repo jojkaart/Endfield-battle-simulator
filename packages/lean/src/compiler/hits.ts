@@ -79,10 +79,35 @@ export class Hits {
     const { operator, skillId } = of;
     const where = `${of.where} hit ${hit.id}`;
     const reader = { ...of, where, event: ofSkill ? NUMBERS_OF_A_HIT.ofSkill : NUMBERS_OF_A_HIT.ofTrigger };
-    const { id, scale, count, frames, damageType, element, applies, atkSnapshot, finalStrike, dive, factor, extraScale, scaleValue, ...more } = hit;
-    const { buffs, energy, sp, spKind, spBeforeDamage, poise, poiseControlledOnly, detached, launch, fixedDamage, ...others } = more;
-    // Whom it heals only triggers on heals ask, which are refused (listeners.ts).
-    const { framesEvery: _framesEvery, heals: _heals, ...rest } = others;
+    const {
+      applies,
+      atkSnapshot,
+      buffs,
+      count,
+      damageType,
+      detached,
+      dive,
+      element,
+      energy,
+      extraScale,
+      factor,
+      finalStrike,
+      fixedDamage,
+      frames,
+      framesEvery: _framesEvery,
+      // Only triggers on heals ask whom it heals, which are refused (listeners.ts).
+      heals: _heals,
+      id,
+      launch,
+      poise,
+      poiseControlledOnly,
+      scale,
+      scaleValue,
+      sp,
+      spBeforeDamage,
+      spKind,
+      ...rest
+    } = hit;
     team.gaps.rest(rest, "hit", reader.where);
     const finisher = ofSkill && team.data.skills[skillId]?.timing?.specification === FINISHER;
     const landings = expressions.mustBeFixed(count, reader, "a number of landings");
