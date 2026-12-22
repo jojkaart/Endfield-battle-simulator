@@ -49,7 +49,7 @@ pub fn cast_skill(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool
     let start = fight.events.end();
     let cast = cast(model, fight, id, by_itself);
     hear_new(model, fight, start, Some(Origin { operator: skill.operator, kind: skill.kind, cast: Some(cast) }));
-    fight.let_go_of_buffs();
+    fight.let_go_of_buffs(model);
 }
 
 /// `phase` None: every trigger, whatever its phase.

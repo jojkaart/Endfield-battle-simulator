@@ -73,12 +73,16 @@ impl Acting {
         now - self.started + taken.map(|jump| jump.skipped.length()).sum::<Frame>()
     }
 
+    pub fn over(&self, model: &Model) -> Frame {
+        self.frame_of(model.skills[self.skill.0].duration)
+    }
+
     /// The frame from which any skill can cut it short.
     pub fn free_from(&self, model: &Model) -> Frame {
         let skill = &model.skills[self.skill.0];
         let skipped = |mark: Frame| self.jumps.iter().flatten().any(|jump| jump.skipped.passes(mark));
         let mark = skill.exclusive_mark.filter(|&mark| !skipped(mark)).unwrap_or(skill.exclusive);
-        self.frame_of(skill.duration).min(self.frame_of(mark.min(skill.exclusive)))
+        self.over(model).min(self.frame_of(mark.min(skill.exclusive)))
     }
 }
 
@@ -110,6 +114,12 @@ impl Acts {
 
     pub fn running(&self, operator: OperatorId) -> Option<&Acting> {
         self.operators[operator.0].running.as_ref()
+    }
+
+    /// When a cast is over; None: another skill has ended it.
+    pub fn end_of(&self, model: &Model, cast: CastId) -> Option<Frame> {
+        let running = self.operators.iter().filter_map(|x| x.running.as_ref());
+        running.filter(|acting| acting.cast == cast).map(|acting| acting.over(model)).next()
     }
 
     /// The running cast, or the last one: its hits may still be on their way.

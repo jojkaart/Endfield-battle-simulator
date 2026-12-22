@@ -26,6 +26,8 @@ pub struct Buff {
     pub ranked: Option<Ranked>,
     /// A cast of these uses it up, and keeps it for its own hits.
     pub used_up_by: Vec<SkillKind>,
+    /// Such a cast keeps it for all its operator does while the cast runs.
+    pub while_casting: bool,
     pub ticks: Option<Ticks>,
     pub runs_through_freeze: bool,
     pub ends_with_cast: bool,

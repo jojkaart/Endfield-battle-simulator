@@ -1,6 +1,6 @@
 // Buffs: how long, whom, how many, and what they add to each hit's zones.
 import { FPS, Attr, allActions, attrFeedsZone, attrModifier, triggerSkillId, type KitBuff, type KitHit, type SkillType, type ValueExpr } from "@efsim/engine";
-import { isZone, type Classes, type Modifier } from "./classes.ts";
+import { ALL_HITS, isZone, zoneOf, type Classes, type Modifier } from "./classes.ts";
 import { NUMBERS_OF_A_HIT, isFixed, numbersOf, type EventNumber, type Expressions, type Reader, type Value } from "./expressions.ts";
 import type { Gaps } from "./gaps.ts";
 import { hitsOf, type Owned, type Team } from "./team.ts";
@@ -62,7 +62,7 @@ export class Buffs {
     const { operator, part } = owned;
     const where = `${this.team.id(operator)} buff ${part.id}`;
     const readers = this.givers(owned, where);
-    const { id, target, duration, maxStacks, instances, sharedTimer, link, recipients: _recipients, consumedBy, every, tickOnApply, ...more } = part;
+    const { id, target, duration, maxStacks, instances, sharedTimer, link, recipients: _recipients, consumedBy, consumedScope, every, tickOnApply, ...more } = part;
     const { runsThroughFreeze, endsWithCast, records, stackGroup, priority, categories: _, modifiers, ...rest } = more;
     this.gaps.rest(rest, "buff", where);
     this.gaps.lackIf(maxStacks !== undefined && instances !== undefined, where, "layers and instances");
@@ -75,8 +75,8 @@ export class Buffs {
     this.gaps.lackIf(interval !== undefined && !tickOnApply, where, "a first tick that waits");
     const { rate, ...ofRecording } = records ?? {};
     this.gaps.rest(ofRecording, "records", where);
-    const { value, read } = this.modifiers(modifiers, readers, where);
     const reaches = this.team.builds.map((_, holder) => target === "enemy" || this.expressions.reaches(owned, holder));
+    const { value, read } = this.modifiers(modifiers, reaches, readers, where);
     const core = {
       owner: operator,
       reaches,
@@ -88,6 +88,7 @@ export class Buffs {
       sharedTimer: sharedTimer === true,
       ranked: stackGroup === undefined ? null : { group: this.group(stackGroup), priority: this.priority(priority, readers, where) },
       usedUpBy: consumedBy ?? [],
+      whileCasting: consumedScope === "whileCasting",
       ticks: interval === undefined ? null : { every: Math.round(interval * FPS), atkOfLastTick: this.lastTickClass(operator, id, where) },
       runsThroughFreeze: runsThroughFreeze === true,
       endsWithCast: endsWithCast === true,
@@ -128,14 +129,14 @@ export class Buffs {
     return hit ? this.classes.number(classOfHit(operator, hit, false)) : null;
   }
 
-  private modifiers(modifiers: KitBuff["modifiers"], readers: readonly Reader[], where: string): { value: Value | null; read: Modifier[] } {
+  private modifiers(modifiers: KitBuff["modifiers"], reaches: readonly boolean[], readers: readonly Reader[], where: string): { value: Value | null; read: Modifier[] } {
     let value: Value | null = null;
     const read: Modifier[] = [];
     for (const modifier of modifiers) {
-      const { zone: _zone, attr, value: worth, elements, skillType, onlyKinds, decorations, ...rest } = modifier;
+      const { zone: _zone, attr, value: worth, elements: _elements, skillType, onlyKinds, decorations, if: when, ...rest } = modifier;
       this.gaps.rest(rest, "modifier", where);
       const ofAttribute = modifier.zone === undefined && attr !== undefined ? attrModifier(attr, 0, "") : null;
-      const zone = modifier.zone ?? ofAttribute?.zone;
+      const { zone, elements } = zoneOf(modifier);
       if (zone === undefined || !isZone(zone)) {
         this.gaps.lackIf(attr === undefined || (!attrFeedsZone(attr) && !INERT.has(attr)), where, `a modifier of ${zone ?? `attribute ${attr}`}`);
         continue;
@@ -149,10 +150,12 @@ export class Buffs {
       read.push({
         zone,
         amount: typeof amount === "number" ? amount : 1,
-        elements: ofAttribute?.element ? [ofAttribute.element] : elements,
+        elements,
         skillType: (skillType ?? ofAttribute?.skillType) as SkillType | undefined,
         kinds: onlyKinds,
         decorations: (decorations ?? ofAttribute?.decorations) as Modifier["decorations"],
+        // Judged for whose hit it is, which has no event.
+        conditions: reaches.map((has, operator) => (has ? this.expressions.condition(when, { operator, skillId: "", where, readsFight: true, event: [] }) : null)),
       });
     }
     this.gaps.lackIf(value !== null && read.some((x) => x.amount !== 1), where, "a value read from the event beside a fixed one");
@@ -189,6 +192,7 @@ function carriedLink(team: Team, owner: number): CompiledBuff {
     sharedTimer: false,
     ranked: null,
     usedUpBy: [],
+    whileCasting: false,
     ticks: null,
     runsThroughFreeze: false,
     endsWithCast: false,
@@ -196,6 +200,5 @@ function carriedLink(team: Team, owner: number): CompiledBuff {
     records: null,
     value: null,
   };
-  const all = { elements: undefined, skillType: undefined, kinds: undefined, decorations: undefined };
-  return { core, neverLasts: false, reaches, modifiers: [{ zone: "multiplicative", amount: 1, ...all }] };
+  return { core, neverLasts: false, reaches, modifiers: [{ ...ALL_HITS, zone: "multiplicative", amount: 1 }] };
 }

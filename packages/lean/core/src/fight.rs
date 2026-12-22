@@ -13,7 +13,7 @@ use crate::stagger::Stagger;
 use crate::statistics::Statistics;
 use crate::statuses::Statuses;
 use crate::stops::Stops;
-use crate::time::Frame;
+use crate::time::{Frame, NEVER};
 use crate::windows::Windows;
 use serde::Serialize;
 
@@ -69,9 +69,15 @@ impl Fight {
         }
     }
 
-    /// A buff a cast keeps goes once none of the cast's hits is to come.
-    pub fn let_go_of_buffs(&mut self) {
-        let schedule = &self.schedule;
-        self.buffs.let_go(self.now, |cast| schedule.has_hits_of(cast));
+    /// A buff a cast keeps goes the frame after the cast's last hit, one for the whole cast not before that is over.
+    pub fn let_go_of_buffs(&mut self, model: &Model) {
+        let Fight { now, schedule, acts, buffs, .. } = self;
+        buffs.let_go(|buff, cast| {
+            if schedule.has_hits_of(cast) {
+                return NEVER;
+            }
+            let over = acts.end_of(model, cast).filter(|_| model.buffs[buff.0].while_casting);
+            over.unwrap_or(0).max(*now + 1)
+        });
     }
 }

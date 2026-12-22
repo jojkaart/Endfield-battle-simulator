@@ -45,7 +45,7 @@ fn times(model: &Model, fight: &Fight, id: BuffId) -> Option<Times> {
     let next_tick = if buff.ticks.is_some() { now } else { NEVER };
     if buff.ends_with_cast {
         let acting = fight.acts.running(buff.owner)?;
-        let over = acting.frame_of(model.skills[acting.skill.0].duration);
+        let over = acting.over(model);
         let times = Times { ends: ends.min(over), next_tick, ends_with: fight.acts.last_cast(buff.owner) };
         return (over > now).then_some(times);
     }

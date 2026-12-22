@@ -50,6 +50,7 @@ fn holds(fight: &Fight, condition: &Condition, moment: Moment) -> bool {
         Condition::Never => false,
         Condition::Not(part) => !holds(fight, part, moment),
         Condition::Reaction(reaction) => fight.statuses.reaction(*reaction, now).is_some(),
+        Condition::Staggered => fight.stagger.staggered(now),
         Condition::Vulnerable(stacks) => fight.statuses.vulnerable_stacks(now) >= *stacks,
     }
 }

@@ -62,15 +62,6 @@ impl From<Named> for Zones {
     }
 }
 
-/// What a buff does to one zone.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct Effect {
-    pub zone: Zone,
-    /// What it adds, times the buff's value where it has one.
-    pub amount: f64,
-}
-
 impl Zones {
     pub fn of(&self, zone: Zone) -> f64 {
         self.0[zone as usize]
@@ -92,15 +83,12 @@ impl Zones {
         raised * self.of(Zone::Resistance) * self.of(Zone::Multiplicative)
     }
 
-    pub fn add(&mut self, effects: &[Effect], value: f64) {
-        for effect in effects {
-            let amount = effect.amount * value;
-            let zone = &mut self.0[effect.zone as usize];
-            if effect.zone == Zone::Multiplicative {
-                *zone *= 1.0 + amount;
-            } else {
-                *zone += amount;
-            }
+    pub fn add(&mut self, zone: Zone, amount: f64) {
+        let sum = &mut self.0[zone as usize];
+        if zone == Zone::Multiplicative {
+            *sum *= 1.0 + amount;
+        } else {
+            *sum += amount;
         }
     }
 }
