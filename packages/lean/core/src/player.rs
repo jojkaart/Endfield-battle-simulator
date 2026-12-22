@@ -139,10 +139,10 @@ impl Player {
         let now = fight.now;
         for _ in 0..MOST_PRESSES {
             let Some(skill) = self.next_press(model, list, fight) else { break };
-            // What the frame's presses before it land at once.
-            advance(model, fight, now);
             cast_skill(model, fight, skill, false);
             self.run.presses.push((fight.now, skill));
+            // What it gives at once counts for the frame's next press.
+            advance(model, fight, now);
         }
     }
 

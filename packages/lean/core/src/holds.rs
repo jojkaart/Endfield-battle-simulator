@@ -16,8 +16,30 @@ pub fn slow_down(model: &Model, fight: &mut Fight, caster: OperatorId, kind: Slo
         add_stop(
             model,
             fight,
-            Stop { start, length, curve: slowdown.curve, curve_from: 0, caster: Some(caster), kind },
+            Stop {
+                start,
+                length,
+                curve: slowdown.curve,
+                curve_from: 0,
+                caster: Some(caster),
+                kind,
+                until_reset: slowdown.until_reset,
+            },
         );
+    }
+}
+
+/// A skill resets the slow-downs of the combos: the game keeps one of them at a time, and a reset is one that slows
+/// nothing. What they would still have held comes that much sooner.
+pub fn end_slowdowns(model: &Model, fight: &mut Fight) {
+    let start = fight.now;
+    let before = fight.stops.clone();
+    fight.stops.reset(start);
+    let after = fight.stops.clone();
+    let back = |clock| rounded(before.still_to_take(model, clock, start) - after.still_to_take(model, clock, start));
+    hold_world(model, fight, Hold { start, frames: -back(None) });
+    for operator in (0..model.operators.len()).map(OperatorId) {
+        hold_operator(model, fight, operator, Hold { start, frames: -back(Some(operator)) });
     }
 }
 
@@ -30,13 +52,14 @@ pub fn stop_for_break(model: &Model, fight: &mut Fight) {
     }
     let curve = model.enemy.break_curve;
     let length = model.curves[curve.0].len() as Frame;
-    let stop = Stop { start: now, length, curve, curve_from: 0, caster: None, kind: SlowdownKind::Other };
+    let stop =
+        Stop { start: now, length, curve, curve_from: 0, caster: None, kind: SlowdownKind::Other, until_reset: false };
     fight.stops.drop_over(now);
     if fight.stops.speed_of(model, None, now) < 1.0 {
         fight.stops.hold(now, length);
         let hold = Hold { start: now, frames: length };
         hold_world(model, fight, hold);
-        (0..model.operators.len()).for_each(|operator| hold_operator(fight, OperatorId(operator), hold));
+        (0..model.operators.len()).for_each(|operator| hold_operator(model, fight, OperatorId(operator), hold));
         fight.stops.add(stop);
     } else {
         add_stop(model, fight, stop);
@@ -47,12 +70,9 @@ fn add_stop(model: &Model, fight: &mut Fight, stop: Stop) {
     let world = Hold { start: stop.start, ..held_by(model, fight, &stop, None) };
     hold_world(model, fight, world);
     for operator in (0..model.operators.len()).map(OperatorId) {
-        // Combos pressed together each run on their own caster's clock.
-        let in_own_combo =
-            stop.kind == SlowdownKind::Combo && fight.stops.in_own(operator, SlowdownKind::Combo, stop.start);
-        if stop.caster != Some(operator) && !in_own_combo {
+        if !fight.stops.spares(&stop, operator) {
             let hold = held_by(model, fight, &stop, Some(operator));
-            hold_operator(fight, operator, hold);
+            hold_operator(model, fight, operator, hold);
         }
     }
     // An Arts Burst on its way is the enemy's by then: its operator's own ultimate holds it as every other clock.
@@ -91,10 +111,11 @@ fn hold_world(model: &Model, fight: &mut Fight, hold: Hold) {
     fight.buffs.hold(model, hold, false);
     fight.windows.hold(hold);
     fight.limits.hold(model, hold);
+    fight.schedule.hold_world(model, hold);
 }
 
-fn hold_operator(fight: &mut Fight, operator: OperatorId, hold: Hold) {
-    fight.schedule.hold(operator, hold);
+fn hold_operator(model: &Model, fight: &mut Fight, operator: OperatorId, hold: Hold) {
+    fight.schedule.hold(model, operator, hold);
     fight.acts.hold(operator, hold);
 }
 
