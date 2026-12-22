@@ -25,7 +25,7 @@ function watching(rules: readonly { readonly when: PolicyCue; readonly first?: P
   const noticing = new Noticing(
     rules.map((r, stream) => ({ first, ...r, stream })),
     player,
-    { glance: (_stream, k) => draws[Math.min(k, draws.length - 1)] as number, count: () => 1.5 },
+    { glance: (stream, k) => draws[Math.min(stream + k, draws.length - 1)] as number, count: () => 1.5 },
   );
   const name = (sight: Thing["sight"]) => ("button" in sight ? "button" : Object.keys(sight)[0]) as string;
   const at = (frame: number, ...so: string[]): number[] => {
