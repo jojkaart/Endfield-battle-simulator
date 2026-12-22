@@ -112,13 +112,15 @@ Typhoeus's Perlica team and is now 15% behind it.
 
 **Ink Melt, its list searched again on both codes** (`efsim rules --guided`).
 Before: 69,878 → 71,958 on 32 fresh seeds, confirmed. After: 57,255 → 58,843,
-+0.7% ± 0.6 on the 48 check seeds, not confirmed, so the list stays. Best
-against best −18%: the loss isn't the list's tuning. It is a whole step: her
-enhanced chain takes 145 frames instead of 127, and a Twilight ends four of
-them where it ended five. The logs say four too: of the 12 Twilights over
-20 s in the development logs, six end four chains and none five
-(scripts/probes/hitstop/twilights.ts). Estella's list, searched again after:
-+0.5% ± 0.4, not confirmed, unchanged.
++0.7% ± 0.6 on the 48 check seeds, not confirmed, so the list stays. Found
+against found that is −18%, so a guided search doesn't win the loss back
+(both started from the list tuned to the faster chain: another list may still
+do better). Much of it is a step: her enhanced chain takes 111 frames instead
+of 93 where nothing interrupts it, and a Twilight ends four of them where it
+ended five. In the development logs, of the 12 Twilights over 20 s six end
+four chains and none five (scripts/probes/hitstop/twilights.ts), which fits,
+though a player who presses late would show the same. Estella's list, searched
+again after: +0.5% ± 0.4, not confirmed, unchanged.
 
 A bug on the way: the rule driver's event stepping didn't wake at a stop's
 end (timeline/wake.ts), so a press waiting for it came at the next event.
@@ -126,7 +128,7 @@ tests/policy-stepping.test.ts found it against the frame-by-frame run.
 
 **Examples.** Nine timelines stopped playing. Repaired: Lifeng alone, Mimino
 with Chen, both of Typhoeus and Perlica. Searched again: Ink Melt 4,371,597
-(3,331,596 before: the old one was a repair of a repair), Estella 3,957,707
+(3,331,596 before, a repaired rotation), Estella 3,957,707
 (3,488,163) and 2,811,785 from zero (2,139,485), Si with Laevatain 2,642,084
 (2,581,190), Ink Melt from zero 2,054,884 at beam 10 (2,605,171; beam 24 ran
 out of memory). All are lower bounds, so none measures the change.
