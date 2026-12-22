@@ -245,20 +245,27 @@ impl Schedule {
         leaves.filter(|&frame| !self.jumps_past(cast, frame)).max()
     }
 
+    /// What is still to come of a cast, in the order it is due.
     fn of_cast(&self, cast: CastId) -> impl Iterator<Item = (OfCast, &Due)> {
-        self.entries.iter().filter_map(move |x| x.of_cast(cast).map(|of| (of, &x.due)))
+        self.entries.iter().rev().filter_map(move |x| x.of_cast(cast).map(|of| (of, &x.due)))
     }
 
     /// The end of a cast that has no jump to take before it.
     fn end_before_any_jump(&self, cast: CastId) -> Option<Frame> {
-        let path = self.of_cast(cast).filter(|(_, due)| matches!(due.what, Coming::Jump(_) | Coming::End));
-        let (_, next) = path.min_by_key(|(_, due)| due.frame)?;
+        let (_, next) = self.of_cast(cast).find(|(_, due)| matches!(due.what, Coming::Jump(_) | Coming::End))?;
         matches!(next.what, Coming::End).then_some(next.frame)
     }
 
+    /// Whether a jump still to come passes the frame. One among the frames an earlier one skips is never reached.
     fn jumps_past(&self, cast: CastId, frame: Frame) -> bool {
-        self.of_cast(cast).any(
-            |(_, due)| matches!(due.what, Coming::Jump(skip) if frame > due.frame && frame < due.frame + skip.length()),
-        )
+        let mut last_end = Frame::MIN;
+        self.of_cast(cast).any(|(_, due)| {
+            let Coming::Jump(skip) = due.what else { return false };
+            if due.frame < last_end {
+                return false;
+            }
+            last_end = due.frame + skip.length();
+            due.frame < frame && frame < last_end
+        })
     }
 }

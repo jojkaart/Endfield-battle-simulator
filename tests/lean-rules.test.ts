@@ -258,6 +258,23 @@ describe("a cast", () => {
     expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.skips 1"], [15, "a.skips 3"]]);
   });
 
+  it("never comes to a jump among the frames another one skips", () => {
+    const jumps = [{ at: 10, to: 20, conditional: false }, { at: 15, to: 45, conditional: false }];
+    const kit: Kit = { skills: { skips: { kind: "battle", hits: [{ at: 15 }, { at: 30 }], timing: { jumps } } } };
+    expect(play({ a: kit }, [[0, "a.skips"]]).landed.map(([frame]) => frame)).toEqual([20]);
+    expect(press({ a: kit }, [["a", "battle"], ["a", "battle"]], { durationFrames: 90 })).toEqual(["0 a.skips", "20 a.skips"]);
+  });
+
+  it("isn't a finisher while the attack button is an attack of the ultimate's", () => {
+    const finisher: Act = { kind: "basic", timing: { specification: 8 } };
+    const raised: Act = { kind: "basic", group: "ultimate", available: { buffActive: "raised" }, hits: [] };
+    const breaks: Act = { kind: "battle", hits: [{ poise: 1000 }] };
+    const buffs: KitBuff[] = [{ id: "raised", label: "Raised", target: "self", duration: 2, modifiers: [] }];
+    const triggers: KitTrigger[] = [{ id: "raise", on: { event: "cast", skills: ["a.breaks"] }, by: "self", do: [{ kind: "buff", buff: "raised" }] }];
+    const attacks = press({ a: { skills: { finisher, raised, breaks }, buffs, triggers } }, [["a", "battle"], ["a", "basic"], ["a", "basic"], ["a", "basic"]], { durationFrames: 100 });
+    expect(attacks.map((x) => x.split(".")[1])).toEqual(["breaks", "raised", "raised", "finisher"]);
+  });
+
   it("lets the next one start near its end, or at once for a skill of a higher priority", () => {
     const skills = { strike, ultimate: { kind: "ultimate", energy: 0 } } as const;
     expect(press({ a: { skills } }, [["a", "battle"], ["a", "battle"], ["a", "ultimate"]])).toEqual(["0 a.strike", "20 a.strike", "25 a.ultimate"]);

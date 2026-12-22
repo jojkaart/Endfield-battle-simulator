@@ -13,6 +13,8 @@ export interface Act extends Omit<Partial<KitSkill>, "hits" | "skillId"> {
   readonly kind: SkillType;
   /** Each with the frame it lands on (default 5); 100% ATK of Physical unless it says otherwise. */
   readonly hits?: readonly (Partial<KitHit> & { readonly at?: number })[];
+  /** Its skill group (default its kind). */
+  readonly group?: SkillType;
   readonly timing?: Partial<SkillTiming>;
   readonly sp?: number;
   readonly energy?: number;
@@ -65,7 +67,7 @@ export function hitOf(id: string, { at, ...hit }: Partial<KitHit> & { readonly a
 
 function kitOf(data: GameData, name: Name, { skills = {}, buffs = [], triggers = [] }: Kit): { readonly kit: OperatorKit; readonly skills: Readonly<Record<string, SkillData>> } {
   const compiled = Object.entries(skills).map(([skill, act]) => {
-    const { hits = [{}], timing: _timing, sp: _sp, energy: _energy, cooldown: _cooldown, ...rest } = act;
+    const { hits = [{}], group: _group, timing: _timing, sp: _sp, energy: _energy, cooldown: _cooldown, ...rest } = act;
     const id = `${name}.${skill}`;
     return { ...rest, skillId: id, label: id, hits: hits.map((hit, i) => hitOf(String(i + 1), { damageType: act.kind, ...hit })) };
   });
@@ -78,7 +80,7 @@ function kitOf(data: GameData, name: Name, { skills = {}, buffs = [], triggers =
 function fightOf(kits: Partial<Record<Name, Kit>>, more: Partial<TimelineScenario>): { readonly data: GameData; readonly scenario: TimelineScenario } {
   const { data, scenario } = fight;
   const made = (["a", "b"] as const).map((name) => ({ name, id: IDS[name], ...kitOf(data, name, kits[name] ?? {}) }));
-  const kinds = (name: Name) => Object.fromEntries(Object.entries(kits[name]?.skills ?? {}).map(([skill, act]) => [`${name}.${skill}`, act.kind]));
+  const kinds = (name: Name) => Object.fromEntries(Object.entries(kits[name]?.skills ?? {}).map(([skill, act]) => [`${name}.${skill}`, act.group ?? act.kind]));
   // Both of the same stats, so that one unit measures the damage of either.
   const operators = made.map(({ id, name }) => [id, { ...data.operators[IDS.a], id, talentNodes: [], attributeNodes: [], skillGroups: kinds(name) }]);
   const team = made.map(({ id }) => ({ operator: id, level: 90, promotion: 4, potential: 0, skillLevels: { basic: 1, battle: 1, combo: 1, ultimate: 1 }, gear: [] }));

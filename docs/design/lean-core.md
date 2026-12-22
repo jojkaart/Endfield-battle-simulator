@@ -374,7 +374,9 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 status's crit, though the game rolls one; the mean of damage is right and the trigger too rare. And whether Vulnerable
 waits in a stop, above. And the player's cue of the Stagger bar: from the end of a Stagger to the next hit that takes any,
 the engine's (policy.ts `stagger`) and so the core's (stagger.rs `filled`) says the bar is full, though both let that hit
-begin with an empty one; a rule like "below 85%" is held up for so long after each Stagger.
+begin with an empty one; a rule like "below 85%" is held up for so long after each Stagger. And a teammate whose skill
+has a jump to take and a hit after it: asked before the jump, both count the skipped frames into the wait for that hit
+(timing.ts ownHitsLanded, schedule.rs `last_awaited`), so the teammate's own attacks begin again so much later.
 
 ## Stage 2's map
 
@@ -396,11 +398,12 @@ another's. The number is of kits that need it.
   comparison also reads SP by source and energy by operator.
 - **The cues round 88's list reads** (done): an infliction on the enemy, how full the Stagger bar and an ultimate's gauge
   are. The other example lists read three more: `stacks`, `status`, `statusLevel` (sets B and A).
-- **Refused by name**: a finisher where an enhanced basic attack may take the attack button (Laevatain, Zhuang Fangyi,
-  Typhoeus: timing.ts enhancedBasic), until set C has the rule; a jump inside the frames another one skips.
-- Smaller: a combo without a window always counts as the next one of the key (gates.rs `combo_next`; it matters with
-  Camille). The player picks a press and ends the opener in one function (player.rs `next_press`), which could say "a press",
-  "waits" or "nothing left" instead.
+- **Two rules in place of two refusals** (done). A finisher waits until no enhanced basic attack has the attack button
+  (Laevatain, Yvonne, Zhuang Fangyi, Typhoeus): the compiler writes it into the finisher's condition, the core needed
+  nothing. A jump among the frames another one skips is never reached; eight kits have one, and only what a cast's next
+  press waits for had it wrong.
+- Left: a combo without a window always counts as the next one of the key (gates.rs `combo_next`). The one there is,
+  Camille's Hunter Pursuit, comes from the battle skill's button: whoever adds her decides what its cue reads.
 
 **Set A, what a hit does to the enemy.** `afflict.rs`, `status_damage.rs`, `landing.rs`, `statuses.rs`; `hits.ts`,
 `classes.ts`.
@@ -446,7 +449,7 @@ First: Ancient Canal, Eminent Repute, Grand Vision, Grizzled Edge, OBJ Velocitou
 |---|---|
 | a trigger's cooldown (31), on the world's clock (7), by who set it off (2) | the frame it is over, by trigger, in a file of its own beside `buffs`; `holds.rs` moves those on the world's clock |
 | events of the controlled operator (14), of whoever (4) | listeners: who is known where the event is made; the compiler answers for each |
-| finishers while an enhanced basic attack has the button (3) | `gates.rs` and the player's `attack`, as timing.ts enhancedBasic |
+
 | the fight's start (18) | an event before the first frame |
 | the enemy's attacks (7), a charge (1) | a coming thing on the enemy's clock |
 | at most so often a cast (5) or a fight (1), a chance (3) | counts beside the cooldown; a draw of the fight's random numbers |
