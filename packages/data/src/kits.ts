@@ -372,8 +372,9 @@ function skillDilationOf(where: string, skill: string, frame: number, scale: num
  * A HitStopAction as the TimeDilationAction skillDilationOf reads: its duration (seconds) and its own curve
  * (`useDirectCurve`: directCurve), else the named one, on whom its affectType names: 0 the attacker, 1 the target, 2
  * both (every projectile's own is 1: Perlica's, Liino's soundwaves', which don't stop the operator). The target's part
- * isn't held: only the attacker's shows in a log (round 89, Rossi's combo: the perfect hit's 0.4 s from frame 27), and
- * the enemy's Stagger doesn't last longer by its target hit-stops (docs/open-problems.md, HitStopAction affectType 1/2).
+ * isn't held: only the attacker's shows in a log (round 89, Rossi's combo: the perfect hit's 0.4 s from frame 27; with
+ * the enemy's clock and debuffs held too, 802e's plain hits go 442 → 366), and the enemy's Stagger doesn't last longer
+ * by its target hit-stops (docs/open-problems.md, HitStopAction affectType 1/2).
  */
 function hitStopAsDilation(o: Record<string, unknown>): Record<string, unknown> {
   const direct = o["useDirectCurve"] === true;

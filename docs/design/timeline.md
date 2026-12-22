@@ -167,7 +167,9 @@ skill dilation's frame; no kit uses it yet); the loader reads its one TimeDilati
 holds each clock it names by the frames the curve takes (Σ 1 − scale),
 as a stop is held (shifted at its start, exact once it ends): the
 owner's own clock (its current action, so its next press; its hits on
-the way, its delayed actions, the buffs it alone holds; not its Arts
+the way, its delayed actions; not the buffs on it, which run on, round 89:
+Rossi's Wolven Blood ends on time across her combo's hit-stops, and held
+by them 8f32 lost 50 plain hits and 1b17 28; not its Arts
 Bursts), as a perfect dodge holds the dodger, and the enemy's (its
 timers, statuses per `freeze-ramp`, the debuffs on it, `stagger-freeze`),
 as a freeze does, what a running freeze holds counted once; it isn't a
@@ -198,6 +200,26 @@ priority -1742631616), so it can't be one that ends at once while Si's
 holds; what Si's has and hers lacks is the control (applyTags
 Immobilization, countAsControlled): the enemy stands still for her
 teleport and slash, its timers run on (round 35).
+**A skill's HitStopAction** (round 89) is the same action by the skill
+and its timeline action's frame, `{ "kind": "timeDilation", "skill",
+"frame" }` (packages/data kits.ts `hitStopAsDilation`): its duration and
+own curve, on the attacker's clock alone (affectType 0 and 2). The
+target's part holds nothing the logs show: with the enemy's clock and
+debuffs held too, 802e's plain hits go 442 → 366 and 489c's 747 → 707
+(measured round 89), as the enemy's Stagger isn't lengthened by it.
+Most of the data's 617 are 0.03 to 0.06 s on a basic attack and stay
+unread. Rossi's combo is the one that decides something: sequence 2's
+perfect path stops her 0.4 s at frame 27 (10 frames held), before its hit
+at 29, and sequence 1 stops her 0.24 s at frame 13 while she's controlled
+(7 frames: her window at 37 and her ring at 52 later by them). The loader
+marks a hit its own cast's stop holds (KitHit.ownHeld, a stop on the
+skill's cast without a condition), which `loggedDelay` adds to the frame
+the log check places the cast by: read at 29, her logged presses had
+come out 10 frames late, after the ring
+(scripts/probes/rossi/sequence2.ts). The placement doesn't read the
+ring's end: six perfect starts lie past it, each with several teammates'
+stops between the sequences, and taken as late presses they read worse
+(docs/tried/2026-12-22-ring-end-late-path.diff).
 **Haste** (attribute 92, `KeywordSpeedUpScalar`, which the data's
 SpeedupAction raises: Si's talent, Tangtang's water) doesn't play casts
 faster (a cast's frames are its skill frames: casting.ts `castSkill`): in the logs (in-game test 19,
@@ -1014,6 +1036,15 @@ ones, and what it does may add to any step still to come:
 | 9 | afterHits | delayed trigger actions marked `afterHits` |
 | 10 | jump | jumps and ends on casts' timelines, a dive's next part (what's at the jump's own skill frame happens first) |
 | 11 | auto | teammates' own basic attacks (`teammates.ts`), once the frame's casts and hits are in |
+
+A status is over at its end frame for every step (situationAt expires
+it), but a Combustion's last tick is due on that frame, in step 2: a
+burst in step 1 leaves the status its tick (status.ts `withDueTicks`,
+round 89; the game ticks on a buff of its own of 11 s, so nothing at 10 s
+takes it; 2 of 2384 bursts in 80 example fights met it). A jump (step 10)
+on the frame a hit's hold starts (a Stagger break, step 8) finds the
+cast's later items moved by the hold and itself not: the skipped part
+ends that much later (casting.ts takeJump `held`; round 89).
 
 Steps 2, 3 and 7 come from their own state (the enemy's statuses, the
 buffs); the rest are scheduled items, compared by one function

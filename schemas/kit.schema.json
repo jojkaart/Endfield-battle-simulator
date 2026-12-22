@@ -1803,7 +1803,7 @@
                       "description": "This action only in this situation (judged for the owner when it runs)."
                     }
                   },
-                  "description": "A hit-stop: the buff's time dilation held on whom its effectTargets name, the owner's own clock (its current action, hits on the way, delayed actions, the buffs only it holds) and the enemy's (its timers, statuses and debuffs, as a freeze), each by the frames its curve takes (timeline/clock.ts dilateClocks)."
+                  "description": "A hit-stop: the buff's time dilation held on whom its effectTargets name, the owner's own clock (its current action, hits on the way, delayed actions; not the buffs on it) and the enemy's (its timers, statuses and debuffs, as a freeze), each by the frames its curve takes (timeline/clock.ts dilateClocks)."
                 },
                 {
                   "type": "object",
@@ -1838,7 +1838,7 @@
                       "description": "This action only in this situation (judged for the owner when it runs)."
                     }
                   },
-                  "description": "A hit-stop from a skill's own SkillData dilation (packages/data kits.ts skillDilationOf; round 52): held as the buff form is, on whom its effectTargets name (1 the source and 4 the holder: the owner; 0 the context's target)."
+                  "description": "A hit-stop from a skill's own SkillData dilation (packages/data kits.ts skillDilationOf; round 52): held as the buff form is, on whom its effectTargets name (1 the source and 4 the holder: the owner; 0 the context's target); or, with none at the frame, its HitStopAction (round 89), on the attacker's clock alone."
                 },
                 {
                   "type": "object",

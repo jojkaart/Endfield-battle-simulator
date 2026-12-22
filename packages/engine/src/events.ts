@@ -351,7 +351,7 @@ export type TriggerActionKind =
   /**
    * A hit-stop: the TimeDilationAction of the BuffData buff `buff` the event creates on `on` (`self`: the owner,
    * `target`: the enemy it hit), held as it holds its effectTargets (timeline/clock.ts dilateClocks): `operator`, the
-   * owner's own clock (its current action, its hits on the way, its delayed actions, the buffs on it alone), and
+   * owner's own clock (its current action, its hits on the way, its delayed actions; not the buffs on it), and
    * `target`, the enemy's (its timers, statuses and the debuffs on it, as a freeze holds them), each by the frames its
    * per-frame `scales` take (Σ 1 − scale). The kit names the buff; the loader reads the curve and the targets
    * (packages/data kits.ts dilationOf). Typhoeus's 5th arrow: buff_chr_0034_typhoea_normal_skill_hitstop. Or a
