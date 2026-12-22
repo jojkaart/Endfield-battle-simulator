@@ -71,6 +71,10 @@ impl Zones {
         self.0[zone as usize] = amount;
     }
 
+    pub fn raise(&mut self, zone: Zone, amount: f64) {
+        self.0[zone as usize] += amount;
+    }
+
     /// Takes some of the zones as they were at an earlier moment.
     pub fn take_from(&mut self, earlier: &Zones, zones: &[Zone]) {
         zones.iter().for_each(|&zone| self.set(zone, earlier.of(zone)));

@@ -12,7 +12,7 @@ const TOP_PRIORITY = 99;
 
 /** What a press of a skill needs besides its costs; null: no press casts it. */
 export function pressOf(team: Team, expressions: Expressions, { operator, part }: Owned<KitSkill>, reader: Reader): object | null {
-  if (part.followUpOnly || (part.kind === "basic" && operator !== team.controlled)) return null;
+  if (part.followUpOnly || (part.kind === "basic" && operator !== team.controlled && !team.takingControl.includes(operator))) return null;
   const { specification } = timingOf(team.ctx, part.skillId);
   const inChain = part.kind === "basic" && specification === CHAIN_ATTACK;
   const available = specification === FINISHER ? { all: [part.available ?? { all: [] }, { not: { any: enhancedAttacks(team, operator) } }] } : part.available;

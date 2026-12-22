@@ -185,13 +185,26 @@ A round that must break one of these writes down which, why, and what would let 
 
 ### Meant differences from the old engine
 
-None shows in a fight so far. Three things of the old engine were left out as they have no meaning in the game, and a
-fight where one shows is meant to differ:
+Three things of the old engine were left out as they have no meaning in the game, and none shows in a fight so far:
 
 - **SP is a plain sum.** The old engine rounds it to fifteenths so that sums of small gains come out even; here a cost
   missed by less than a billionth is paid.
 - **A jump judged late** is skipped only when the cast has come past it, not also when one of its hits has landed.
 - **A buff used up keeps its place** among those given; the old engine moves it to the end with a new start.
+
+And one rule where the old engine has two:
+
+- **What a trigger applies acts as what a hit applies**, status by status: the triggers that act before damage, the
+  status's damage, the other triggers. The old engine does so for a Combustion alone (packages/engine/src/timeline/actions.ts,
+  `case "apply"`); every other status's damage comes first, and all its triggers wait until the trigger's later actions
+  are done. Combustion was changed by itself because a log asked for it: "A Combustion's ticks keep the applier's
+  attacker side; the engine took it as the status was made, before the beforeDamage triggers on its reaction ran, so Hot
+  Work's Heat DMG, Scorching Fangs and Rational Farewell's ATK (all created by the Combustion) were missing" (commit
+  e8054696, Wulfgard's ultimate). Nothing says why the others should differ. The old engine gets the one rule in a
+  timing round, measured on the logs, where Da Pan's forced Lift can decide it. Until then a fight differs where a trigger
+  applies a physical status, Vulnerable or a reaction other than Combustion and another waits for it with
+  `beforeDamage`, or an action after it asks for what those give: of today's kits Da Pan's ultimate alone, with
+  Æthertech on, or beside Pogranichnik or the Endministrator. The suite's fights have none of these teams.
 
 ## The migration
 
@@ -283,6 +296,11 @@ delay, a Lift, Combustion). The ceilings of tests/lean-principles.test.ts are ab
 | set B: stacks 60, attributes that change 50, energy 40, layers 30, conditions on modifiers 20, values and the rest 70 | 270 | 16 | 7 |
 | set C: deeds that jump, cast and end 60, cooldowns 50, limits and chances 30, clocks of hits 35, two marks and the like 40, the enemy's attacks, control, dodges and dives 85, the rest 30 | 330 | 13 | 11 |
 | ceiling | 4300 | 110 | 130 |
+| ceiling for the rest of stage 2 only | 5000 | 125 | 130 |
+
+The last row (the lead, 2026-12-22): the three sets came out larger than estimated, set A's 104 kinds and 4283 lines with
+B's and C's rows half in; the stage's removing round sets them back to what the finished core needs, and says for each
+file which rule is written in too many cases. It isn't room to fill.
 
 No file is over 225 lines and none may pass 300: one that comes near is to split, not to grow. With stage 2 done the core
 is under half of the old timeline, the aim. Above a ceiling the question is which rule is written in too many cases; a set that needs less leaves the rest
@@ -435,6 +453,15 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   (Typhoeus: docs/tried/2026-12-22-typhoeus-kept-under-shut.diff), that is a field of her opening, refused by name
   until set C has her.
 
+- *A teammate's ultimate takes control* (Laevatain's, Yvonne's), and the engine's player, who never swaps back, makes no
+  basic attack any more: Si, Laevatain, Liino and Gilberta (examples/si-laevatain-liino-gilberta), Si controlled, 300 s,
+  seed 1, make 382 without a rule and 1 with the one rule `{"when": {"ultimate": "Laevatain"}, "do": {"operator":
+  "Laevatain", "cast": "ultimate"}}`. Decided: the attack button is whoever is controlled, and the player swaps back once
+  what the ultimate gives its operator's own attacks is over; the Final Strike cue goes with it. Until then such a rule is
+  refused (rules.ts, "an ultimate that takes control"). The core has who is controlled as state (acting.rs `controlled`),
+  and asks it as a hit lands: the engine takes for a cast's hits who was controlled at the cast, so that Laevatain's own
+  ultimate would be a teammate's.
+
 **Those without a reason: remove from the engine first?** (principle 10; nothing removed in this round)
 
 - *A press waits for its operator's own hits.* Yes, but as a move: the game lets a player cut their own hits, so it is the
@@ -448,6 +475,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 
 **Doubts**, for the accuracy rounds:
 
+- *SP of a hit whose condition fails.* It comes, and no trigger hears it. No kit has such a hit.
 - *Any crit.* A team whose trigger waits for any crit (wpn_sword_0022, suit_criti01) never hears a status's crit, though
   the game rolls one; the mean of damage is right and the trigger too rare.
 - *Vulnerable in a stop*: above.
@@ -500,23 +528,23 @@ The numbers of this document and the ceilings
 **Set A, what a hit does to the enemy.** `afflict.rs`, `status_damage.rs`, `landing.rs`, `statuses.rs`; `hits.ts`,
 `classes.ts`.
 
+Done: a hit's condition, and of a branch one entry of the schedule that brings the hits in its place (two entries with
+opposite conditions would both land where the first one's effect meets the other's condition: Ardelia's ram); a hit that
+only staggers; what comes after a hit's damage; reactions made without an infliction or used up; what a trigger applies,
+by the same steps as a hit's; the panel's damage against Staggered enemies; Electrification and Corrosion, which one
+function of statuses.rs adds to a hit's zones, and Corrosion's growth, counted when someone asks for it and before a
+stop holds it, so that no step of the fight is needed; what a kit makes of its reactions; the four physical statuses by
+one procedure and a table (which use up Vulnerable, which land before their hit), a Breach's zone in the same function as
+Electrification's; what a Shatter sets off; a cue on a reaction and its level; a hit whose damage is computed in its own
+way (bonuses, another base, a burst's or a Crush's), as a damage class of its own in the compiler; a burst without an
+infliction, an infliction used up in part, and one of whichever element is there; a combo that repeats what opened its
+window, which the window remembers; a hit that needs a Link, known as its cast starts.
+
 | feature (kits) | how |
 |---|---|
-| `hit.if` 19, `hit.poiseOnly` 3 | a condition on the hit, judged first in `land_hit`: `met` and `return`; Stagger alone is a hit without damage |
-| `hit.branch` 6, `hit.bonuses` 4 | hits of their own with opposite conditions; the fixed part of a bonus folds, the rest is `extra` as there is |
-| `an infliction of natural` 5, `an infliction of pulse` 4 | Electrification and Corrosion with them. The infliction and the reaction are there; what these two change of a zone is one function of `statuses.rs`, called by `zones()` in damage.rs beside `add_buffs`; Corrosion grows on the enemy's clock, so `holds.rs` has a part |
-| `application forcedReaction` 9, `application forcedBurst` 1 | an application that calls `react` with a level; its event has no element met |
-| `physical status knockdown` 4, `physical status crush` 3, `physical status breach` 1, `application consumeStatus` 1, `event statusConsumed` 1 | `lift` made general over the physical statuses: which stacks it takes, its strength by them |
-| `an application after damage` 5, `action apply` 6 | the steps of status_damage.rs called a second time, and from a deed: they don't ask for a hit |
-| `a hit's buff after its damage` 9, `a hit's buff under a condition` 4 | the list of `give_before_damage` a second time, with a condition |
-| `an infliction of event` 2, `an infliction of window` 1, `an infliction of enemy` 1 | a kind of element judged when it is applied |
-| `event shatter` 3, `beforeDamage on shatter` 1 | the event is there; the rule of the Lift that Shatters (above) comes with it |
-| `condition enemyPhysical` 1, `condition consumedAtLeast` 1, `value enemyInflictionStacks` 1 | one function each of `statuses.rs` or `stagger.rs`, called by conditions.rs |
-| `consumeInfliction.stacks` 1, `hit.reaction` 1, `hit.status` 1, `physicalStatus.multiplierKey` 1, `physical status event` 1, `status tweaks` 1, `hit.base` 1, `hit.zoneScale` 1, `DMG vs Staggered in the panel` 1 | one or two lines each with its kit; most are the compiler's (a class of its own, a multiplier folded) |
-| `condition enemyRank`, against 26 enemies | Rossi's ultimate stops elites. The compiler folds the rank; for these the tables give none, and the engine takes the condition as not met. Against 100 elites it is only `action apply` above |
+| `condition consumedAtLeast` 1 | Typhoeus's more damage where her hit used up an infliction, the one thing of a hit's `extra` that is known only after it applied something: `value if` (set B) says it, as a part of the strength |
+| `a value of an attribute a buff changes` 1 | Catcher's hit whose base is his DEF, which his own buff raises, and a weapon's: such a buff's part goes to the base of that hit's class. So DEF can't be left out as something nothing reads (set B's row) |
 | `a control-immune enemy`, 2 enemies | a control holds the debuffs of whoever gave it, and not the enemy. How long each operator's controls still do is no state of its own: the control is a buff on the enemy (`condition enemyControl`, set B), here one per operator that runs through a freeze, and its end is what `freeze` counts from |
-
-First kits that need nothing else: Wulfgard, Aethertech.
 
 **Set B, what a kit remembers and gives.** `buffs.rs`, `giving.rs`, `resources.rs`, `conditions.rs`, `damage.rs`; `buffs.ts`,
 `expressions.ts`, `giving.ts`.
@@ -544,7 +572,7 @@ the compiler makes it as many buffs as there are operators (team.ts `OwnedBuff`)
 |---|---|
 | `two interruptible marks` 4, `skill.windows` 2, `a conditional skill window` 2, `skill.cooldownGroup` 2, `skill.cooldownGroupSets` 1, `a chain with alternatives` 1, `skill.beside with a condition` 2, `buff.basicAttack` 1 | the compiled skill's lists get longer; `gates.rs` asks a condition |
 | `hit.world` 3, `action hits.world` 2, `hit.enemyDelay` 1, `hit.enemyHeld` 1, `a number of landings the fight changes` 2, `hit.landedCount` 1, `0 landings at 1 frames` 2, `0 landings at 11 frames` 1, `0 landings at 23 frames` 1, `0 landings at 35 frames` 1 | an entry of the schedule says whose clock; a number read as the cast starts (0 landings at a frame: none until the fight says more) |
-| `skill.takesControl` 2, `hit.followsControlled` 1, `action endControl` 1, `timing resets (a dilation back to 1)` 1, `a hit-stop on the target` 1 | the controlled operator becomes state: `fight`, not `model`; the last three are `stops.rs` and `holds.rs`, the very last also the deed (model/effects.rs `HitStop`) and the compiler's `hitStop` (acting.ts) |
+| `hit.followsControlled` 1, `action endControl` 1, `timing resets (a dilation back to 1)` 1, `a hit-stop on the target` 1 | the last three are `stops.rs` and `holds.rs`, the very last also the deed (model/effects.rs `HitStop`) and the compiler's `hitStop` (acting.ts) |
 | `event linkGained` 2 | a Link given, where set B gives it |
 | dives, dodges, the cues no list so far has | with the first list that needs them |
 

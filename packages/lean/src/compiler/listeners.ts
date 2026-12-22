@@ -1,5 +1,6 @@
 // Who hears each event: the engine's own matcher answers once for every event a fight can have, so nothing is left to
 // match while it plays. The nesting is the core's (model.rs Listeners).
+import type { Applications } from "./applies.ts";
 import {
   buffReach,
   causeMatches,
@@ -12,9 +13,9 @@ import {
 import type { Buffs } from "./buffs.ts";
 import { FINISHER, type Hits } from "./hits.ts";
 import type { Team } from "./team.ts";
-import { LEVELS, byElement, byReaction, bySkillKind } from "./words.ts";
+import { LEVELS, byElement, byPhysical, byReaction, bySkillKind } from "./words.ts";
 
-export function compileListeners(team: Team, hits: Hits, buffs: Buffs): object {
+export function compileListeners(team: Team, { applications, buffs, hits }: { readonly applications: Applications; readonly buffs: Buffs; readonly hits: Hits }): object {
   const asked: BattleEvent[] = [];
   const hear = (event: BattleEvent, stacks: Readonly<Record<string, number>> = {}): number[] => {
     asked.push(event);
@@ -37,12 +38,12 @@ export function compileListeners(team: Team, hits: Hits, buffs: Buffs): object {
     // How many of it a trigger waits for is part of its condition (triggers.ts).
     stackChanged: team.stacks.map(({ operator, part }) => hear({ type: "stacks", frame: 0, operator: team.id(operator), changed: [part.id] }, { [part.id]: Infinity })),
     ...castAndBuffs(team, buffs, hear),
+    ...statuses(applications.controls, ofStatus),
     fightStart: hear({ type: "fightStart", frame: 0, operator: team.id(team.controlled) }),
     enemyCharge: hear({ type: "enemyCharge", frame: 0, operator: team.id(team.controlled) }),
     attackedWithArts: byElement((element) => byOperator((operator) => ({ type: "attacked", frame: 0, operator, element, controlled: true }))),
     attackedPhysically: byOperator((operator) => ({ type: "attacked", frame: 0, operator, element: "physical", controlled: true })),
     heal: bySkillKind((kind) => team.builds.map((healer) => byOperator((target) => ({ type: "heal", frame: 0, operator: healer.operator, target, kind })))),
-    ...statuses(hits.controls, ofStatus),
     staggerNode: byOperator((operator) => ({ type: "staggerNode", frame: 0, operator, node: 0 })),
     staggered: byOperator((operator) => ({ type: "staggered", frame: 0, operator })),
   };
@@ -59,7 +60,7 @@ function checkTriggers(team: Team, asked: readonly BattleEvent[]): void {
     // Only the controls the team applies were asked for: a trigger on another never acts either.
     const isAsked = on.event === "control" || on.event === "stackAtLeast" || asked.some((event) => event.type === on.event || eventMatches(anyOfItsKind, event, "", {}));
     team.gaps.lackIf(!isAsked, where, `event ${on.event}`);
-
+    team.gaps.lackIf(on.event === "physicalStatus" && on.forced !== undefined, where, "event physicalStatus.forced");
   }
 }
 
@@ -93,11 +94,14 @@ function statuses(controls: readonly string[], hear: (event: (operator: string) 
     burstApplied: ofBurst("burstApplied"),
     burst: ofBurst("burst"),
     consumed: byElement((element) => hear((operator) => ({ kind: "consumed", frame, operator, element, stacks: 1 }))),
-    reaction: byReaction((status, element) =>
+    reactionMade: byReaction((status, element) =>
       byElement((consumed) => hear((operator) => ({ kind: "reaction", frame, operator, status, element, level: 1, consumed, initialHit: true }))),
     ),
+    reactionForced: byReaction((status, element) => hear((operator) => ({ kind: "reaction", frame, operator, status, element, level: 1, consumed: null, initialHit: false }))),
+    reactionConsumed: byReaction((status) => hear((operator) => ({ kind: "statusConsumed", frame, operator, status, level: 1 }))),
     vulnerable: [0, ...LEVELS].map((before) => LEVELS.map((stacks) => hear((operator) => ({ kind: "vulnerable", frame, operator, stacks, before })))),
-    lift: [false, true].map((forced) => hear((operator) => ({ kind: "physical", frame, operator, status: "lift", level: 1, forced }))),
+    physical: byPhysical((status) => hear((operator) => ({ kind: "physical", frame, operator, status, level: 1, forced: false }))),
+    shatter: hear((operator) => ({ kind: "shatter", frame, operator, level: 1 })),
     control: controls.map((status) => hear((operator) => ({ kind: "control", frame, operator, status, frames: 1, freezes: false }))),
   };
 }

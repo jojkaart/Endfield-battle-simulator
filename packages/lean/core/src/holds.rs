@@ -85,12 +85,12 @@ fn held_by(model: &Model, fight: &Fight, stop: &Stop, operator: Option<OperatorI
 
 /// The world stands still, and with it the enemy, every buff's time, the combo windows and some triggers' cooldowns.
 fn hold_world(model: &Model, fight: &mut Fight, hold: Hold) {
-    fight.statuses.hold(hold, false);
+    fight.statuses.hold(model, hold, false);
     fight.stagger.hold(hold);
     fight.enemy_attacks.hold(hold);
     fight.buffs.hold(model, hold, false);
     fight.windows.hold(hold);
-    fight.limits.hold(hold);
+    fight.limits.hold(model, hold);
 }
 
 fn hold_operator(fight: &mut Fight, operator: OperatorId, hold: Hold) {
@@ -123,7 +123,7 @@ pub fn freeze(model: &Model, fight: &mut Fight, frames: Frame) {
         return;
     }
     let hold = Hold { start: now, frames: more };
-    fight.statuses.hold(hold, true);
+    fight.statuses.hold(model, hold, true);
     fight.stagger.hold(hold);
     fight.enemy_attacks.hold(hold);
     fight.buffs.hold(model, hold, true);

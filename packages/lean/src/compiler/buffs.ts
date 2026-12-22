@@ -1,6 +1,6 @@
 // Buffs: how long, whom, how many, and what they add to each hit's zones.
 import { FPS, Attr, allActions, attrFeedsZone, attrModifier, triggerSkillId, type KitBuff, type KitHit, type SkillType, type ValueExpr } from "@efsim/engine";
-import { ALL_HITS, isZone, zoneOf, type Classes, type Modifier } from "./classes.ts";
+import { ALL_HITS, classOfHit, isZone, zoneOf, type Classes, type Modifier } from "./classes.ts";
 import { NUMBERS_OF_A_HIT, isFixed, numbersOf, type EventNumber, type Expressions, type Reader, type Value } from "./expressions.ts";
 import type { Gaps } from "./gaps.ts";
 import { hitsOf, type Owned, type OwnedBuff, type Team } from "./team.ts";
@@ -58,6 +58,12 @@ export class Buffs {
   private longestSkill(operator: number): number {
     return Math.max(...this.team.kit(operator).skills.map(({ skillId }) => this.team.data.skills[skillId]?.timing?.durationFrames ?? 0));
   }
+
+  /** The buffs that are a Link for this operator. */
+  linksOf(operator: number): number[] {
+    return this.team.buffs.flatMap((buff, number) => (buff.part.link && this.expressions.reaches(buff, operator) ? [number] : []));
+  }
+
 
   /**
    * Whatever gives it, wherever in the kit: a buff's own numbers are read with the levels of the skill behind them, and
@@ -199,12 +205,6 @@ export class Buffs {
   }
 }
 
-/** The damage class of a kit's hit. */
-export function classOfHit(operator: number, hit: { readonly element: string; readonly damageType: SkillType | "none"; readonly finalStrike?: boolean; readonly dive?: boolean }, finisher: boolean) {
-  const { element, damageType } = hit;
-  const skillType = damageType === "none" ? null : damageType;
-  return { operator, element, kind: damageType, skillType, finalStrike: hit.finalStrike === true, finisher, dive: hit.dive === true };
-}
 
 /** What Links give a cast: ×(1 + the buff's value) on each of its hits. */
 function carriedLink(team: Team, owner: number): CompiledBuff {

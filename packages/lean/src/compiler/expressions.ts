@@ -5,7 +5,7 @@ import { zoneOf } from "./classes.ts";
 import type { OwnedBuff, Team } from "./team.ts";
 
 /** A condition the core judges; null: it always holds. */
-export type Condition = object | "never" | "staggered" | null;
+export type Condition = object | "never" | "breached" | "staggered" | null;
 /** A value the core works out (model.rs Value). */
 export type Value = { readonly fixed: number } | object | EventNumber | "vulnerableStacks";
 
@@ -33,7 +33,10 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   consumedAtLeast: [],
   enemyBuff: [],
   enemyInfliction: ["minStacks"],
+  enemyInflictionStacks: [],
   enemyModifier: [],
+  enemyPhysical: [],
+  enemyRank: [],
   enemyStaggered: [],
   enemyStatus: [],
   enemyVulnerable: [],
@@ -132,7 +135,7 @@ export class Expressions {
     const { rank, superArmor } = ctx.enemy;
     return evalContext(data, this.team.build(reader.operator), this.team.panel(reader.operator), reader.skillId, {
       team: builds,
-      controlled: this.team.id(this.team.controlled),
+      ...(this.team.takingControl.length === 0 ? { controlled: this.team.id(this.team.controlled) } : {}),
       enemyHp: 1,
       ...(rank !== undefined ? { enemyRank: rank } : {}),
       ...(superArmor && superArmor.initial === superArmor.staggered ? { enemySuperArmor: superArmor.initial } : {}),
@@ -185,6 +188,7 @@ export class Expressions {
       const many = (value: ValueExpr | undefined) => (value === undefined ? undefined : this.mustBeFixed(value, reader, "a number of layers"));
       return inRange({ atLeast: many(atLeast), below: many(below) }, (layers) => ({ layers: { buff: team.buff(reader.operator, buffLayers), atLeast: layers } }));
     }
+    if ("controlled" in predicate) return { controlled: reader.operator };
     if ("stack" in predicate) return inRange(predicate, (atLeast) => ({ stack: { stack: team.stack(reader.operator, predicate.stack), atLeast } }));
     if ("enemyBuff" in predicate) return this.anyDebuff((buff) => buff.gameBuff === predicate.enemyBuff);
     if ("enemyModifier" in predicate) return this.anyDebuff(hasModifier(predicate.enemyModifier));
@@ -196,7 +200,10 @@ export class Expressions {
       const has = "operatorBuff" in predicate ? isBuff(predicate.operatorBuff) : hasModifier(predicate.operatorModifier);
       return { anyBuff: team.buffs.flatMap((buff, i) => (buff.part.target !== "enemy" && has(buff.part) && this.reaches(buff, reader.operator) ? [i] : [])) };
     }
-    if ("enemyStatus" in predicate) return { reaction: predicate.enemyStatus };
+    if ("enemyStatus" in predicate) return { reaction: { reaction: predicate.enemyStatus, atLeast: 1 } };
+    if ("enemyPhysical" in predicate && predicate.enemyPhysical === "breach") return "breached";
+    // Only where the tables name no rank of it: the engine takes it as not met.
+    if ("enemyRank" in predicate) return "never";
     if ("enemyStaggered" in predicate) return "staggered";
     if ("enemyVulnerable" in predicate) return { vulnerable: predicate.enemyVulnerable };
     if ("enemyInfliction" in predicate) return { infliction: { element: predicate.enemyInfliction, atLeast: predicate.minStacks ?? 1 } };
@@ -246,6 +253,7 @@ export class Expressions {
       if (reader.readsFight) {
         if ("stackCount" in value) return { stack: this.team.stack(reader.operator, value.stackCount) };
         if ("buffLayers" in value) return { layers: this.team.buff(reader.operator, value.buffLayers) };
+        if ("enemyInflictionStacks" in value) return { inflictionStacks: value.enemyInflictionStacks };
         if ("enemyVulnerableStacks" in value) return "vulnerableStacks";
       }
     }

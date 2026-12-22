@@ -14,7 +14,7 @@ import {
 import type { Names } from "./compile.ts";
 import { inRange } from "./expressions.ts";
 import { Gaps } from "./gaps.ts";
-import { ELEMENTS, elementNamed } from "./words.ts";
+import { ELEMENTS, REACTION_OF, elementNamed } from "./words.ts";
 
 const FRAMES_PER_SECOND = 30;
 /** Stands for a cue the core doesn't know: the list is refused. */
@@ -65,6 +65,8 @@ class RuleCompiler {
       return { input: "attack", press };
     }
     this.gaps.lackIf(cast === "dive" || cast === "finisher", this.where, `a ${cast} press`);
+    // Until the player attacks with whomever they control, and swaps back.
+    this.gaps.lackIf(cast === "ultimate" && this.names.takingControl.includes(number), this.where, `an ultimate that takes control, of ${operator},`);
     const shown = this.names.skills.flatMap((skill, i) => (skill.operator === number && skill.label === shows ? [i] : []));
     this.gaps.lackIf(shows !== undefined && shown.length === 0, this.where, `a button of ${operator} that shows ${shows}, no skill of theirs,`);
     return { input: { button: { operator: number, kind: cast, shows: shows === undefined ? null : shown } }, press };
@@ -98,6 +100,11 @@ class RuleCompiler {
       return this.range("energy", range, (percent) => ({ energy: { operator: number, share: (percent - 0.005) / 100 } }));
     }
     if ("infliction" in cue) return this.infliction(cue.infliction);
+    if ("status" in cue) return this.reaction(cue.status, 1);
+    if ("statusLevel" in cue) {
+      const { status, ...range } = cue.statusLevel;
+      return this.range("statusLevel", range, (level) => this.reaction(status, level));
+    }
     if ("stacks" in cue) {
       const { operator, stack, ...range } = cue.stacks;
       const number = this.names.stacks.findIndex((x) => x.owner === operator && x.id === stack);
@@ -120,6 +127,11 @@ class RuleCompiler {
     }
     this.gaps.lack(this.where, `cue ${kind}`);
     return REFUSED;
+  }
+
+  private reaction(status: string, atLeast: number): object {
+    this.gaps.lackIf(!(Object.values(REACTION_OF) as string[]).includes(status), this.where, `cue status ${status}`);
+    return { fight: { reaction: { reaction: status, atLeast } } };
   }
 
   /** At least so much of something, less than so much, or both. */

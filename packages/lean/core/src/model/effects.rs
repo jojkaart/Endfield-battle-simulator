@@ -1,7 +1,7 @@
 //! Buffs, and the triggers that act on what happens.
 
-use super::SpGain;
 use super::expressions::{Condition, Value};
+use super::{Application, SpGain};
 use crate::ids::{BuffId, ClassId, GroupId, HitId, OperatorId, SkillId, StackId, WindowId};
 use crate::kinds::{BySkillKind, SkillKind};
 use crate::time::Frame;
@@ -91,7 +91,8 @@ pub struct Ticks {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Trigger {
     pub owner: OperatorId,
-    pub phase: Phase,
+    /// In a landing it acts before the hit's damage (events.rs Phase).
+    pub before_damage: bool,
     /// Only what skills of these kinds did.
     pub only_from: Option<Vec<SkillKind>>,
     /// Only what the operator the player controls did.
@@ -123,20 +124,6 @@ pub enum Per {
     Trigger,
 }
 
-/// When a landing lets a trigger act on what happened in it; the compiler knows it from the trigger's event. Outside a
-/// landing every trigger acts as its event happens.
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Phase {
-    /// On an infliction, before what a reaction's own damage reads.
-    Infliction,
-    /// On anything else that acts before the hit's damage.
-    BeforeDamage,
-    /// On a Lift: right after the Lift's own damage, before the hit's.
-    OnLift,
-    AfterDamage,
-}
-
 /// Actions some frames after their event.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -162,6 +149,7 @@ pub struct Action {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Deed {
+    Apply(Vec<Application>),
     /// Hits of its owner still to come.
     CancelHits(Vec<HitId>),
     /// A skill of its owner that no press casts now, which replaces the running one.

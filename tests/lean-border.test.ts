@@ -24,9 +24,8 @@ const NOT_ITS_OWN: readonly (readonly [place: RegExp, whose: string])[] = [
   [/^operator\.assumptions/, "the engine has applied them"],
   [/^scenario\.(team|startEnergy|enemyActions)/, "the engine reads builds, energies and the enemy's attacks"],
   [/\.(if|recipients)\b/, "the engine answers what the build decides; the rest has its own test below"],
-  [/\.(duration|maxStacks|poise|seconds|sp|value)\b/, "the same of values"],
+  [/\.(chance|cooldown|duration|fraction|maxStacks|poise|seconds|sp|value)\b/, "the same of values"],
   [/\.(cooldownFrom|reading|visible)\b/, "describes (gaps.ts)"],
-  [/\.do\[\]\.applies\[\]$/, "of a trigger on an event nothing causes"],
   [/\.on$/, "the engine's own matcher reads it (listeners.ts)"],
 ];
 
@@ -79,8 +78,9 @@ describe("the kit compiler", () => {
   });
 
   it("refuses what a rule of the core would be needed for", () => {
-    expect(playing({ hits: [{ applies: [{ kind: "physicalStatus", status: "crush" }] }] })).toThrow("physical status crush isn't supported");
-    expect(playing({ hits: [{ if: { enemyStaggered: true } }] })).toThrow("hit.if isn't supported");
+    expect(playing({ hits: [{ applies: [{ kind: "physicalStatus", status: "crush", forced: true }] }] })).toThrow("a forced crush isn't supported");
+    const more = [1, 2].map((stacks) => ({ value: 2, if: { enemyVulnerable: stacks } }));
+    expect(playing({ hits: [{ extraScale: more }] })).toThrow("two extra multipliers with a condition isn't supported");
     const jumps = [{ at: 10, to: 20 }, { at: 10, to: 30 }].map((jump) => ({ ...jump, conditional: false }));
     expect(playing({ timing: { jumps } })).toThrow("two jumps on one frame without a condition isn't supported");
   });

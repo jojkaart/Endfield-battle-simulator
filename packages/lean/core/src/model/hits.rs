@@ -2,8 +2,8 @@
 
 use super::effects::{Giving, Heal, StackGain};
 use super::expressions::{Condition, Value};
-use crate::ids::{ClassId, ControlId, OperatorId, SpSourceId};
-use crate::kinds::{Element, SkillKind};
+use crate::ids::{ClassId, ControlId, HitId, OperatorId, SpSourceId};
+use crate::kinds::{ByLevel, Element, Physical, Reaction, SkillKind};
 use crate::time::Frame;
 use serde::Deserialize;
 
@@ -17,6 +17,10 @@ pub struct Hit {
     /// Its landings, by the frame of the skill.
     pub frames: Vec<Frame>,
     pub leaves: Leaves,
+    /// It lands only where this holds, judged before anything it does.
+    pub condition: Option<Condition>,
+    /// The hit that lands in its place where that doesn't.
+    pub otherwise: Option<HitId>,
     pub damage: HitDamage,
     /// Judged as the cast starts: without it the hit isn't one of the cast's.
     pub at_cast: Option<Condition>,
@@ -30,14 +34,19 @@ pub struct Hit {
     pub consumes: bool,
     /// Damage of a buff's tick, with the ATK of the tick before.
     pub atk_of_last_tick: bool,
+    /// Before its damage.
     pub applies: Vec<Application>,
+    pub applies_after: Vec<Application>,
     pub gains: Vec<StackGain>,
     /// Given before its damage.
-    pub buffs: Vec<Giving>,
+    pub buffs: Vec<GivenBuff>,
+    pub buffs_after: Vec<GivenBuff>,
     pub sp: Option<SpGain>,
     pub sp_before_damage: bool,
     pub energy: Option<Value>,
     pub stagger: Option<Value>,
+    /// Its Stagger is only the controlled operator's: a Final Strike's.
+    pub staggers_only_controlled: bool,
     pub heals: Option<Heal>,
 }
 
@@ -58,6 +67,15 @@ pub enum HitDamage {
     Strength(Value),
     /// A number its trigger reads from the event (`TriggeredHit.damage`), which nothing raises.
     Fixed,
+    /// It only staggers, and no trigger hears a hit.
+    OnlyStagger,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct GivenBuff {
+    pub condition: Option<Condition>,
+    pub giving: Giving,
 }
 
 #[derive(Deserialize)]
@@ -77,8 +95,15 @@ pub struct Application {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Applied {
-    /// Uses up an infliction of one of these.
-    Consume(Vec<Element>),
+    /// An Arts Burst without an infliction.
+    Burst(Element),
+    /// Uses up at most so many stacks of an infliction of one of these.
+    Consume {
+        elements: Vec<Element>,
+        stacks: i32,
+    },
+    /// Ends those of these reactions that run.
+    ConsumeReactions(Vec<Reaction>),
     Control {
         control: ControlId,
         /// How long it stops the enemy's clock, for a control that does.
@@ -86,13 +111,35 @@ pub enum Applied {
     },
     Infliction {
         element: Element,
-        stacks: i32,
+        stacks: Value,
     },
-    /// Forced: it lifts even an enemy without Vulnerable.
-    Lift {
+    /// The hit's own damage is an Arts Burst's, for triggers too.
+    IsBurst(Element),
+    /// One more stack of the infliction that is there.
+    MoreOfInfliction,
+    /// Forced: a Lift or a Knock Down also of an enemy without Vulnerable.
+    Physical {
+        status: Physical,
         forced: bool,
     },
+    Reaction(ForcedReaction),
+    /// What opened the window of the combo it is a hit of, if that was a physical status, or an infliction.
+    Repeat {
+        physical: bool,
+    },
     Vulnerable(i32),
+}
+
+/// A reaction without an infliction to meet, and without damage of its own.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ForcedReaction {
+    pub reaction: Reaction,
+    /// 0: none comes.
+    pub level: Value,
+    pub frames: ByLevel<Frame>,
+    /// What its effect is multiplied by.
+    pub scale: f64,
 }
 
 #[derive(Deserialize)]

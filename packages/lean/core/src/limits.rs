@@ -1,6 +1,7 @@
 //! The triggers that acted and can't again yet.
 
 use crate::ids::{CastId, OperatorId, TriggerId};
+use crate::model::Model;
 use crate::time::{Frame, Hold};
 use serde::Serialize;
 
@@ -8,10 +9,15 @@ use serde::Serialize;
 pub struct Waiting {
     pub trigger: TriggerId,
     pub until: Frame,
-    pub on_world_clock: bool,
-    /// Only for what this operator, or this cast, sets off.
-    pub operator: Option<OperatorId>,
-    pub cast: Option<CastId>,
+    pub on: What,
+}
+
+/// What a trigger that waits doesn't act on: anything, or what one operator or one cast sets off.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum What {
+    Anything,
+    By(OperatorId),
+    Of(CastId),
 }
 
 #[derive(Clone, Serialize)]
@@ -26,9 +32,8 @@ impl Limits {
 
     /// Whether a trigger can act on what an operator, with this cast, set off.
     pub fn allow(&self, trigger: TriggerId, operator: OperatorId, cast: Option<CastId>, now: Frame) -> bool {
-        let concerned =
-            |x: &Waiting| x.operator.is_none_or(|of| of == operator) && (x.cast.is_none() || x.cast == cast);
-        !self.waiting.iter().any(|x| x.trigger == trigger && x.until > now && concerned(x))
+        let on = |what: What| what == What::Anything || what == What::By(operator) || Some(what) == cast.map(What::Of);
+        !self.waiting.iter().any(|x| x.trigger == trigger && x.until > now && on(x.on))
     }
 
     pub fn start(&mut self, new: Waiting, now: Frame) {
@@ -37,7 +42,8 @@ impl Limits {
     }
 
     /// The world's clock stands still.
-    pub fn hold(&mut self, hold: Hold) {
-        self.waiting.iter_mut().filter(|x| x.on_world_clock).for_each(|x| hold.delays(&mut x.until));
+    pub fn hold(&mut self, model: &Model, hold: Hold) {
+        let with_the_world = |x: &Waiting| model.triggers[x.trigger.0].limits.iter().any(|limit| limit.on_world_clock);
+        self.waiting.iter_mut().filter(|x| with_the_world(x)).for_each(|x| hold.delays(&mut x.until));
     }
 }

@@ -171,6 +171,36 @@ describe("what a trigger does to its own operator's skills", () => {
   });
 });
 
+describe("whom the player controls", () => {
+  const takes: Act = { kind: "ultimate", energy: 0, hits: [], takesControl: true, timing: { durationFrames: 10, exclusiveFrames: 10 } };
+  const attack = { kind: "basic", timing: { inputMap: ["none"] } } as const;
+  /** The frames a trigger of a's acts on, whose every strike and b's come before and after b takes control. */
+  const acts = (trigger: KitTrigger, more: Partial<Kit> = {}) => {
+    const presses = [[0, "a.strike"], [30, "b.strike"], [60, "b.takes"], [90, "a.strike"], [120, "b.strike"]] as const;
+    return framesOf(play({ a: { skills: { strike, none }, triggers: [trigger], ...more }, b: { skills: { strike, takes } } }, presses).landed, trigger.id);
+  };
+
+  it("is whose ultimate takes control, from then on: the one before attacks by themselves again after a while, and they no more", () => {
+    const skills = { attack, takes };
+    const { landed } = play({ a: { skills }, b: { skills } }, [[250, "b.takes"], [400, "b.takes"]], { durationFrames: 600 });
+    const [ofA, ofB] = ["a.attack 1", "b.attack 1"].map((hit) => landed.filter(([, what]) => what === hit).map(([frame]) => frame)) as [number[], number[]];
+    expect(ofA.length).toBeGreaterThan(1);
+    expect(ofA[0]).toBeGreaterThan(260);
+    expect(ofB[0]).toBeLessThan(250);
+    expect(ofB.at(-1)).toBeLessThan(260);
+  });
+
+  it("is asked by conditions, triggers and heals as they come, and by a Final Strike's Stagger", () => {
+    expect(acts(hits("more", onBattleHit, { if: { controlled: true } }))).toEqual([5]);
+    expect(acts(hits("more", onBattleHit, { by: "controlled" }))).toEqual([5, 125]);
+    const heals = when("heals", onCast("battle"), { kind: "heal", target: "controlled" });
+    expect(acts(hits("more", { event: "heal", toOwner: true }), { triggers: [heals, hits("more", { event: "heal", toOwner: true })] })).toEqual([0]);
+    const staggers = { ...strike, hits: [{ poise: 10, poiseControlledOnly: true }] };
+    const bar = (presses: readonly (readonly [number, string])[]) => play({ a: { skills: { staggers } }, b: { skills: { takes } } }, presses).state.stagger;
+    expect(bar([[0, "a.staggers"], [30, "b.takes"], [60, "a.staggers"]])).toEqual(bar([[0, "a.staggers"], [30, "b.takes"]]));
+  });
+});
+
 describe("the enemy", () => {
   /** The frames of its first five minutes on which a's trigger on them acts. */
   const heard = (on: KitTrigger["on"], presses: readonly (readonly [number, string])[] = [], skills: Kit["skills"] = {}, enemy = "eny_0051_rodin") => {

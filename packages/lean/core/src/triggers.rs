@@ -4,18 +4,19 @@
 use crate::acting::Skip;
 use crate::casts::{cast, end_running, jump};
 use crate::conditions::{Moment, amount, met};
-use crate::events::{Event, Happened, Origin, listeners};
+use crate::events::{Event, Happened, Origin, Phase, listeners};
 use crate::fight::Fight;
 use crate::giving::{change_cooldowns, end_buff, gain_energy, gain_energy_unblocked};
 use crate::giving::{gain_sp, gain_stacks, give_buff, heal};
-use crate::holds::hit_stop;
+use crate::holds::{freeze, hit_stop};
 use crate::ids::{CastId, OperatorId, SkillId, TriggerId};
 use crate::kinds::SkillKind;
 use crate::landing::land_hit;
-use crate::limits::Waiting;
-use crate::model::{Action, Choice, ComboOpening, Deed, JumpNow, Model, Per, Phase, TriggeredHit};
+use crate::limits::{Waiting, What};
+use crate::model::{Action, Choice, ComboOpening, Deed, JumpNow, Model, Per, TriggeredHit};
 use crate::schedule::{Coming, ComingHit, Due, OfCast, Read};
 use crate::statistics::EnergyFrom;
+use crate::status_damage::apply_each;
 use crate::time::{Frame, NEVER, rounded};
 use crate::windows::OpenWindow;
 use std::ops::Range;
@@ -57,11 +58,17 @@ pub fn cast_skill(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool
 /// `phase` None: every trigger, whatever its phase.
 fn hear_one(model: &Model, fight: &mut Fight, index: usize, phase: Option<Phase>, by: Option<Origin>) {
     let event = fight.events.at(index);
+    let after_damage = phase.is_none_or(|phase| phase == Phase::AfterDamage);
+    if let Happened::Control { freezes: Some(frames), .. } = event.what
+        && after_damage
+    {
+        freeze(model, fight, frames);
+    }
     let from = Origin::kind_of(by, event.operator);
     let acts = |id: &TriggerId| {
         let trigger = &model.triggers[id.0];
-        let hears = phase.is_none_or(|phase| phase == trigger.phase)
-            && (!trigger.by_controlled || event.operator == model.controlled)
+        let hears = phase.is_none_or(|phase| phase == event.what.phase(trigger.before_damage))
+            && (!trigger.by_controlled || event.operator == fight.acts.controlled())
             && trigger.only_from.as_ref().is_none_or(|kinds| kinds.contains(&from));
         hears && met(fight, trigger.condition.as_ref(), Moment::of(&event))
     };
@@ -86,13 +93,12 @@ fn starts(model: &Model, fight: &mut Fight, id: TriggerId, by: OperatorId, cast:
     for limit in &trigger.limits {
         let held = if limit.on_world_clock { fight.stops.hold_on_new_timer(model, now, None) } else { 0 };
         let until = limit.frames.map_or(NEVER, |frames| now + frames + held);
-        let operator = (limit.per == Per::Operator).then_some(by);
-        let cast = cast.filter(|_| limit.per == Per::Cast);
-        if limit.per != Per::Cast || cast.is_some() {
-            fight
-                .limits
-                .start(Waiting { trigger: id, until, on_world_clock: limit.on_world_clock, operator, cast }, now);
-        }
+        let on = match limit.per {
+            Per::Cast => cast.map(What::Of),
+            Per::Operator => Some(What::By(by)),
+            Per::Trigger => Some(What::Anything),
+        };
+        on.into_iter().for_each(|on| fight.limits.start(Waiting { trigger: id, until, on }, now));
     }
     true
 }
@@ -120,55 +126,64 @@ struct Cause {
 pub fn act(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by: Option<Origin>) {
     let trigger = &model.triggers[id.0];
     let owner = trigger.owner;
-    act_all(model, fight, &trigger.actions, Cause { event, owner, kind: Origin::kind_of(by, owner) });
+    act_all(
+        model,
+        fight,
+        &trigger.actions,
+        Cause { event, owner, kind: Origin::kind_of(by, owner) },
+        &mut Moment::of(&event),
+    );
 }
 
 /// Actions, one after the other.
-fn act_all(model: &Model, fight: &mut Fight, actions: &[Action], cause: Cause) {
+fn act_all(model: &Model, fight: &mut Fight, actions: &[Action], cause: Cause, moment: &mut Moment) {
     for action in actions {
-        if met(fight, action.condition.as_ref(), Moment::of(&cause.event)) {
-            act_once(model, fight, &action.what, cause);
+        if met(fight, action.condition.as_ref(), *moment) {
+            act_once(model, fight, &action.what, cause, moment);
         }
     }
 }
 
-fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, Cause { event, owner, kind }: Cause) {
-    let moment = Moment::of(&event);
+fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment: &mut Moment) {
+    let Cause { event, owner, kind } = cause;
     match deed {
+        Deed::Apply(applications) => {
+            apply_each(model, fight, applications, Origin { operator: owner, kind, cast: None }, moment);
+        }
         Deed::CancelHits(hits) => fight.schedule.cancel_hits(hits),
         Deed::Cast(skill) => {
             cast(model, fight, *skill, false);
         }
-        Deed::ChangeCooldowns(change) => change_cooldowns(fight, change, moment),
+        Deed::ChangeCooldowns(change) => change_cooldowns(fight, change, *moment),
         Deed::Choose(choices) => {
-            if let Some(choice) = choose(fight, choices, moment) {
-                act_all(model, fight, &choice.actions, Cause { event, owner, kind });
+            if let Some(choice) = choose(fight, choices, *moment) {
+                act_all(model, fight, &choice.actions, cause, moment);
             }
         }
         Deed::ClearEnergy => fight.energy.spend(owner, model.operators[owner.0].energy_max),
         Deed::EndBuff { buff, layers } => end_buff(fight, *buff, *layers, owner),
         Deed::EndSkill => end_running(model, fight, owner),
         Deed::ExtendBuff { buff, frames, at_least } => {
-            let frames = rounded(amount(fight, frames, moment));
+            let frames = rounded(amount(fight, frames, *moment));
             fight.buffs.extend(*buff, frames, *at_least, fight.now);
         }
-        Deed::GainStacks(gains) => gain_stacks(model, fight, gains, owner, moment),
-        Deed::GiveBuff(giving) => give_buff(model, fight, giving, owner, moment),
+        Deed::GainStacks(gains) => gain_stacks(model, fight, gains, owner, *moment),
+        Deed::GiveBuff(giving) => give_buff(model, fight, giving, owner, *moment),
         Deed::GiveBuffOf(by_operator) => {
-            give_buff(model, fight, &by_operator[event.subject().0], owner, moment);
+            give_buff(model, fight, &by_operator[event.subject().0], owner, *moment);
         }
         Deed::GiveEnergy { amount: more, unblocked } => {
             let gain = if *unblocked { gain_energy_unblocked } else { gain_energy };
-            let more = amount(fight, more, moment);
+            let more = amount(fight, more, *moment);
             gain(model, fight, owner, more, EnergyFrom::AKit);
         }
-        Deed::GiveSp(gains) => gain_sp(model, fight, gains.of(kind), owner, moment),
-        Deed::Heal(given) => heal(model, fight, given, owner, event.operator),
+        Deed::GiveSp(gains) => gain_sp(model, fight, gains.of(kind), owner, *moment),
+        Deed::Heal(given) => heal(fight, given, owner, event.operator),
         Deed::HitStop(stop) => hit_stop(fight, owner, stop),
         Deed::Hits { hits, now } => schedule_hits(model, fight, hits, *now, event),
-        Deed::JudgeJump { skill, jump } => judge_jump(model, fight, *skill, *jump, moment),
+        Deed::JudgeJump { skill, jump } => judge_jump(model, fight, *skill, *jump, *moment),
         Deed::Jump(taken) => jump_now(model, fight, taken),
-        Deed::OpenCombo(opening) => open_combo(fight, opening, event.count, kind),
+        Deed::OpenCombo(opening) => open_combo(fight, opening, event, kind),
     }
 }
 
@@ -199,13 +214,14 @@ fn jump_now(model: &Model, fight: &mut Fight, taken: &JumpNow) {
 }
 
 /// Lights the combo skills' icons; `behind`: the kind of the operator's own skill that set it off.
-fn open_combo(fight: &mut Fight, opening: &ComboOpening, count: i32, behind: SkillKind) {
+fn open_combo(fight: &mut Fight, opening: &ComboOpening, event: Event, behind: SkillKind) {
     if opening.not_by_own_combo && behind == SkillKind::Combo {
         return;
     }
     let from = fight.now;
     let until = opening.frames.map_or(NEVER, |frames| from + frames);
-    let new = OpenWindow { from, until, count, pressed: false, while_buff: opening.while_buff };
+    let Event { count, what: by, .. } = event;
+    let new = OpenWindow { from, until, count, pressed: false, while_buff: opening.while_buff, by };
     let ready = opening.skills.iter().map(|&skill| fight.cooldowns.over(skill)).min().unwrap_or(0);
     for &window in &opening.windows {
         fight.windows.open(window, new, ready);

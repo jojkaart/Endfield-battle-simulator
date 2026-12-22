@@ -13,6 +13,7 @@ import { supportedFights } from "./helpers/lean.ts";
 import { madeUpFights } from "./helpers/lean-rules.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 import "./lean-acting.test.ts";
+import "./lean-enemy.test.ts";
 import "./lean-player.test.ts";
 import "./lean-rules-giving.test.ts";
 import "./lean-rules.test.ts";

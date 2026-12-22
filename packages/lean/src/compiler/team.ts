@@ -23,7 +23,7 @@ interface Parts {
 const never = () => false;
 /** Whether something of the team causes these events: a trigger on one that nothing does is no gap, it never acts. */
 const CAUSED: Readonly<Partial<Record<TriggerOn["event"], (parts: Parts) => boolean>>> = {
-  statusConsumed: ({ hits }) => hits.some((hit) => hit.applies?.some((application) => application.kind === "consumeStatus")),
+
   linkGained: ({ actions }) => actions.some((action) => action.kind === "link"),
   heal: ({ hits, actions }) => hits.some((hit) => hit.heals !== undefined) || actions.some((action) => action.kind === "heal"),
   // One enemy that doesn't die, nobody who walks or dodges (dodges are refused).
@@ -41,6 +41,8 @@ export class Team {
   readonly panels: readonly StatPanel[];
   /** The operator the player plays, for the whole fight. */
   readonly controlled: number;
+  /** The teammates with a skill that puts them under the player's control. */
+  readonly takingControl: readonly number[];
   readonly skills: readonly Owned<KitSkill>[];
   readonly buffs: readonly OwnedBuff[];
   readonly stacks: readonly Owned<StackDef>[];
@@ -56,6 +58,7 @@ export class Team {
     this.panels = this.builds.map((build) => ctx.panels.get(build.operator) as StatPanel);
     const controlled = ctx.scenario.controlled ?? this.builds[0]?.operator;
     this.controlled = this.builds.findIndex((build) => build.operator === controlled);
+    this.takingControl = this.kits.flatMap((kit, operator) => (operator !== this.controlled && kit.skills.some((skill) => skill.takesControl) ? [operator] : []));
     this.skills = this.owned((kit) => kit.skills);
     this.buffs = this.owned((kit) => kit.buffs).flatMap((buff) => (isForOne(this.kit(buff.operator), buff.part.id) ? this.builds.map((_, only) => ({ ...buff, only })) : [buff]));
     this.stacks = this.owned((kit) => kit.stacks);

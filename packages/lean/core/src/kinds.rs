@@ -85,6 +85,24 @@ pub enum Reaction {
     Corrosion,
 }
 
+/// Each reaction and the element that makes it of another's infliction.
+const MADE_BY: [(Reaction, Element); 4] = [
+    (Reaction::Combustion, Element::Fire),
+    (Reaction::Electrification, Element::Pulse),
+    (Reaction::Solidification, Element::Cryst),
+    (Reaction::Corrosion, Element::Natural),
+];
+
+impl Reaction {
+    pub fn made_by(element: Element) -> Reaction {
+        MADE_BY.iter().find(|made| made.1 == element).expect("an element without a reaction").0
+    }
+
+    pub fn element(self) -> Element {
+        MADE_BY.iter().find(|made| made.0 == self).expect("a reaction without an element").1
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ByReaction<T> {
@@ -101,6 +119,48 @@ impl<T> ByReaction<T> {
             Reaction::Electrification => &self.electrification,
             Reaction::Solidification => &self.solidification,
             Reaction::Corrosion => &self.corrosion,
+        }
+    }
+}
+
+/// The statuses a hit puts on a Vulnerable enemy.
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Physical {
+    Lift,
+    Knockdown,
+    Crush,
+    Breach,
+}
+
+impl Physical {
+    /// It uses up the stacks of Vulnerable for its level; the others add one.
+    pub fn uses_up_vulnerable(self) -> bool {
+        matches!(self, Physical::Crush | Physical::Breach)
+    }
+
+    /// Its own damage comes before that of the hit behind it.
+    pub fn lands_first(self) -> bool {
+        self != Physical::Breach
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ByPhysical<T> {
+    lift: T,
+    knockdown: T,
+    crush: T,
+    breach: T,
+}
+
+impl<T> ByPhysical<T> {
+    pub fn of(&self, status: Physical) -> &T {
+        match status {
+            Physical::Lift => &self.lift,
+            Physical::Knockdown => &self.knockdown,
+            Physical::Crush => &self.crush,
+            Physical::Breach => &self.breach,
         }
     }
 }
