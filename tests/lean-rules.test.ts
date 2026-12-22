@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { KitApplication, KitBuff, KitTrigger } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
-import { hitOf, play, press, type Act, type Kit } from "./helpers/lean-rules.ts";
+import { hitOf, play, press, type Act, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
 builtCore();
 
@@ -182,6 +182,24 @@ describe("the enemy's statuses", () => {
     expect(ticks.map(([, damage]) => Number(((damage as number) / plain).toFixed(2)))).toEqual([1, 1, 2, 1]);
   });
 
+  it("starts a reaction's time after the stop it is made in", () => {
+    const burst: Act = { ...applies(inflict("fire")), kind: "ultimate", timing: { slowdowns: [{ from: 0, scales: new Array<number>(30).fill(0) }] } };
+    const { landed } = play({ a: { skills: { cryst: applies(inflict("cryst")), burst } } }, [[0, "a.cryst"], [40, "a.burst"]], { durationFrames: 140 });
+    // Made on frame 45, of a stop until 70, and a tick every 30 frames.
+    expect(landed.filter(([, what]) => what === "a combustionTick fire").map(([frame]) => frame)).toEqual([100, 130]);
+  });
+
+  it("raises a reaction's damage by what a trigger on it gives, but not by a DMG bonus", () => {
+    const skills = { fire: applies(inflict("fire")), cryst: applies(inflict("cryst")) };
+    const reaction = (zone: "damageBonus" | "amp", value: number) => {
+      const buffs = [raises("heard", 0, { modifiers: [{ zone, value }] })];
+      const triggers = [when("heard", { event: "reaction" }, gives("heard"), { beforeDamage: true })];
+      return play({ a: { skills, buffs, triggers } }, [[0, "a.fire"], [40, "a.cryst"]], { durationFrames: 60 }).landed.at(-1) as Landed;
+    };
+    expect(reaction("damageBonus", 0.5)).toEqual(reaction("amp", 0));
+    expect(reaction("amp", 0.5)[2] / reaction("amp", 0)[2]).toBeCloseTo(1.5, 3);
+  });
+
   it("lifts a Vulnerable enemy, and makes any other Vulnerable", () => {
     const lift = applies({ kind: "physicalStatus", status: "lift" });
     const { landed, state } = play({ a: { skills: { lift } } }, [[0, "a.lift"], [40, "a.lift"]], { durationFrames: 60 });
@@ -278,9 +296,10 @@ describe("a cast", () => {
 
   it("never comes to a jump among the frames another one skips", () => {
     const jumps = [{ at: 10, to: 20, conditional: false }, { at: 15, to: 45, conditional: false }];
-    const kit: Kit = { skills: { skips: { kind: "battle", hits: [{ at: 15 }, { at: 30 }], timing: { jumps } } } };
+    const kit: Kit = { skills: { skips: { kind: "battle", hits: [{ at: 15 }, { at: 30 }], timing: { jumps } }, ultimate: { kind: "ultimate", energy: 0 } } };
     expect(play({ a: kit }, [[0, "a.skips"]]).landed.map(([frame]) => frame)).toEqual([20]);
-    expect(press({ a: kit }, [["a", "battle"], ["a", "battle"]], { durationFrames: 90 })).toEqual(["0 a.skips", "20 a.skips"]);
+    // Which could start at once, but for the hit still to come.
+    expect(press({ a: kit }, [["a", "battle"], ["a", "ultimate"]], { durationFrames: 90 })).toEqual(["0 a.skips", "20 a.ultimate"]);
   });
 
   it("isn't a finisher while the attack button is an attack of the ultimate's", () => {
