@@ -33,8 +33,7 @@ pub struct Buff {
     pub on_enemy: bool,
     /// Only its owner has it, so the stop of their own combo doesn't hold it.
     pub own: bool,
-    /// None: until something ends it.
-    pub duration: Option<Frame>,
+
     /// How many can be on at once; None: any number.
     pub limit: Option<usize>,
     /// Several are one buff: only the last to run out ends it.
@@ -47,7 +46,6 @@ pub struct Buff {
     pub while_casting: bool,
     pub ticks: Option<Ticks>,
     pub runs_through_freeze: bool,
-    pub ends_with_cast: bool,
     /// A Link: a battle skill or an ultimate takes all there are.
     pub link: bool,
     /// Its owner gains no ultimate energy meanwhile.
@@ -63,7 +61,21 @@ pub struct Buff {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Ranked {
     pub group: GroupId,
+    /// Multiplied by the buff's value, as its effects are.
     pub priority: f64,
+}
+
+/// A buff something gives, and for how long.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Giving {
+    pub buff: BuffId,
+    /// So many at once.
+    pub layers: Value,
+    /// None: until something ends it.
+    pub duration: Option<Frame>,
+    /// It ends with its owner's running skill, at the latest at this frame of it.
+    pub skill_frame: Option<Frame>,
 }
 
 #[derive(Deserialize)]
@@ -148,16 +160,23 @@ pub enum Deed {
     /// All of its operator's ultimate energy goes.
     ClearEnergy,
     Choose(Vec<Choice>),
-    /// All its layers.
-    EndBuff(BuffId),
+    EndBuff {
+        buff: BuffId,
+        /// The oldest ones; None: all.
+        layers: Option<usize>,
+    },
     /// The running one of its owner.
     EndSkill,
     ExtendBuff {
         buff: BuffId,
         frames: Value,
+        /// Not longer by so much, but to so much where less is left.
+        at_least: bool,
     },
     GainStacks(Vec<StackGain>),
-    GiveBuff(BuffId),
+    GiveBuff(Giving),
+    /// The buff of whom the event is about, by operator.
+    GiveBuffOf(Vec<Giving>),
     GiveEnergy {
         amount: Value,
         /// A buff that blocks its operator's energy doesn't block this.

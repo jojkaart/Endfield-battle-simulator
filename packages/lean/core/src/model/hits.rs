@@ -1,8 +1,8 @@
 //! A hit: its damage, what it applies to the enemy and what it gives.
 
-use super::effects::{Heal, StackGain};
+use super::effects::{Giving, Heal, StackGain};
 use super::expressions::{Condition, Value};
-use crate::ids::{BuffId, ClassId, ControlId, HitId, OperatorId, SpSourceId};
+use crate::ids::{ClassId, ControlId, HitId, OperatorId, SpSourceId};
 use crate::kinds::{ByLevel, Element, Physical, Reaction, SkillKind};
 use crate::time::Frame;
 use serde::Deserialize;
@@ -75,7 +75,7 @@ pub enum HitDamage {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct GivenBuff {
     pub condition: Option<Condition>,
-    pub buff: BuffId,
+    pub giving: Giving,
 }
 
 #[derive(Deserialize)]

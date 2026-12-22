@@ -7,21 +7,23 @@ import type { Giver } from "./hits.ts";
 import type { Team } from "./team.ts";
 import { bySkillKind } from "./words.ts";
 
-export const giveBuff: Compile<"buff"> = ({ team, buffs }, { kind: _kind, buff, ...rest }, reader) => {
-  team.gaps.rest(rest, "action buff", reader.where);
-  const number = team.buff(reader.operator, buff);
-  return buffs.neverLasts(number) ? null : { giveBuff: number };
+export const giveBuff: Compile<"buff"> = ({ team, buffs }, { kind: _kind, buff, to, ...given }, reader) => {
+  if (to === undefined) {
+    const giving = buffs.giving(team.buff(reader.operator, buff), given, reader);
+    return giving && { giveBuff: giving };
+  }
+  const each = team.buffOfEach(reader.operator, buff).map((number) => buffs.giving(number, given, reader));
+  return each.includes(null) ? null : { giveBuffOf: each };
 };
 
 export const endBuff: Compile<"endBuff"> = ({ team }, { kind: _kind, buff, layers, ...rest }, reader) => {
   team.gaps.rest(rest, "action endBuff", reader.where);
-  team.gaps.lackIf(layers !== undefined, reader.where, "ending some of a buff's layers");
-  return { endBuff: team.buff(reader.operator, buff) };
+  return { endBuff: { buff: team.buff(reader.operator, buff), layers: layers ?? null } };
 };
 
-export const extendBuff: Compile<"extendBuff"> = ({ team, expressions }, { kind: _kind, buff, seconds, ...rest }, reader) => {
+export const extendBuff: Compile<"extendBuff"> = ({ team, expressions }, { kind: _kind, buff, seconds, atLeast, ...rest }, reader) => {
   team.gaps.rest(rest, "action extendBuff", reader.where);
-  return { extendBuff: { buff: team.buff(reader.operator, buff), frames: times(expressions.value(seconds, reader), FPS) } };
+  return { extendBuff: { buff: team.buff(reader.operator, buff), frames: times(expressions.value(seconds, reader), FPS), atLeast: atLeast === true } };
 };
 
 export const gainStacks: Compile<"gain"> = ({ team, hits }, { kind: _kind, gains, ...rest }, reader) => {

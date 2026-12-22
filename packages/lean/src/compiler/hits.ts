@@ -308,11 +308,10 @@ export class Hits {
   }
 
   private given(buffs: NonNullable<KitHit["buffs"]>, reader: Reader): object[] {
-    return buffs.flatMap(({ buff, if: when, beforeDamage: _before, ...rest }) => {
-      this.team.gaps.rest(rest, "a hit's buff", reader.where);
-      const number = this.team.buff(reader.operator, buff);
+    return buffs.flatMap(({ buff, if: when, beforeDamage: _before, ...given }) => {
       const condition = this.expressions.condition(when, reader);
-      return condition === "never" || this.buffs.neverLasts(number) ? [] : [{ condition, buff: number }];
+      const giving = this.buffs.giving(this.team.buff(reader.operator, buff), given, reader);
+      return condition === "never" || giving === null ? [] : [{ condition, giving }];
     });
   }
 

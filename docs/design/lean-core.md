@@ -554,16 +554,16 @@ window, which the window remembers; a hit that needs a Link, known as its cast s
 
 | `modifier.percent` 4 | a share of a panel's attribute: DEF left out, by name; the main attributes with their row below |
 | `condition enemyControl` 1 | behind `modifier.if`, for Fluorite: whether a control of a kind is on the enemy. The control is a buff on the enemy, made by the compiler (as a skill's energy block is) and named by the application beside its event: `Applied::Control` gets the buff it gives. Only a control some kit asks for has one; the condition is `anyBuff` |
-| `a priority the fight changes` 6, `a priority that differs by the skill giving the buff` 1 | a value read when the buff is given |
-| `value if` 6, `value min` 2, `value buffLayers` 2, `value eventRemaining` 1, `condition buffLayers.below` 2 | variants of `Value`, and a second number of a condition. What a buff had left when it ended counts the frames a jump took from it, less those a hit-stop gave it (clock.ts dilateClocks, `skipped`) |
+| `value eventRemaining` 1 | a variant of `Value`. What a buff had left when it ended counts the frames a jump took from it, less those a hit-stop gave it (clock.ts dilateClocks, `skipped`) |
 
-| `action buff.layers` 5, `action buff.to` 4, `action buff.untilFrame` 1, `action buff.duration` 1, `action extendBuff.atLeast` 1, `ending some of a buff's layers` 1 | fields of the deed |
 | `action link` 2, `a first tick that waits` 4, `buff.noTickAtEnd` 1, `a buff nothing gives` 1 | one field each |
 | `a modifier of attribute 44` 1, `a modifier of attribute 45` 1, `a modifier of attribute 93` 1, `a modifier of attribute 26` 1, `a modifier of attribute 39` 1, `a modifier of attribute 40` 1, `a modifier of attribute 41` 1, `a modifier of attribute 42` 1 | what changes while a fight plays: energy gain, SP cost, cooldown rate, Stagger strength, main attributes. The compiler still folds what is fixed; a buff's part becomes a factor read where it counts |
 | `a modifier of attribute 3` 3 | DEF of an operator: nothing a simulation has reads it, so the compiler leaves it out, by name |
 | food | buffs from the fight's start, with an end |
 
-First: Ancient Canal, Eminent Repute, Grand Vision, Grizzled Edge, OBJ Velocitous, Amaranthine Tassel.
+How long a buff lasts and how many layers come at once belong to what gives it (model/effects.rs `Giving`), not to the buff:
+one kit gives the same buff for 15 s and for less. A buff given to one operator alone keeps its layers apart for each, so
+the compiler makes it as many buffs as there are operators (team.ts `OwnedBuff`), and the core learns nothing new.
 
 **Set C, who acts, when, and what a cast's path is.** `triggers.rs`, `casts.rs`, `schedule.rs`, `gates.rs`, `acting.rs`;
 `triggers.ts`, `acting.ts`, `skills.ts`, `listeners.ts`, `rules.ts`.
@@ -594,10 +594,8 @@ begin with what frees a kit together:
 | sets | kits | what each lacks |
 |---|---|---|
 | B and C | OBJ Heavy Burden; Farsight | `modifier.percent`, DEF left out; `trigger.cooldown`; `event fightStart` |
-| B | Suffering's End | `condition buffLayers.below` |
 | B and C | Sundered Prince, then Mountain Bearer | main attributes; `event fightStart`, for the second `trigger.cooldown` |
-| B and C | Bedazzling Night Debut, Dessert Moment | `action buff.to`, of a heal whoever was healed (events.rs `Event::subject`) |
-| B and C | Camille | `action link`, `action buff.layers`; `event linkGained` |
+| B and C | Camille | `action link`; `event linkGained` |
 | A and C | Ardelia, Antal | four of A's, then four of C's; two of A's, then six of C's |
 | A and B | Arclight | six of each |
 

@@ -101,7 +101,7 @@ fn give_buffs(model: &Model, fight: &mut Fight, buffs: &[GivenBuff], by: Operato
     let start = fight.events.end();
     for given in buffs {
         if met(fight, given.condition.as_ref(), moment) {
-            give_buff(model, fight, given.buff, by, moment);
+            give_buff(model, fight, &given.giving, by, moment);
         }
     }
     fight.events.since(start)

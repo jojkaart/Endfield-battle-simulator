@@ -44,18 +44,29 @@ pub enum Condition {
 }
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Value {
     /// The infliction stacks the hit used up.
     Consumed,
     /// The event's count: a combo's from its window.
     Count,
     Fixed(f64),
+    If {
+        condition: Condition,
+        then: Box<Value>,
+        otherwise: Box<Value>,
+    },
     /// Of an infliction of this element, 0 without one.
     InflictionStacks(Element),
+    /// How many of a buff are on.
+    Layers(BuffId),
+    /// The largest of them.
+    Max(Vec<Value>),
+    Min(Vec<Value>),
     Product(Vec<Value>),
     /// The damage a buff recorded until it ended.
     Recorded,
     Stack(StackId),
     Sum(Vec<Value>),
+    VulnerableStacks,
 }

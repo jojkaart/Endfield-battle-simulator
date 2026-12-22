@@ -24,7 +24,7 @@ const NOT_ITS_OWN: readonly (readonly [place: RegExp, whose: string])[] = [
   [/^operator\.assumptions/, "the engine has applied them"],
   [/^scenario\.(team|startEnergy|enemyActions)/, "the engine reads builds, energies and the enemy's attacks"],
   [/\.(if|recipients)\b/, "the engine answers what the build decides; the rest has its own test below"],
-  [/\.(chance|cooldown|duration|maxStacks|poise|seconds|sp|value)\b/, "the same of values"],
+  [/\.(chance|cooldown|duration|fraction|maxStacks|poise|seconds|sp|value)\b/, "the same of values"],
   [/\.(cooldownFrom|reading|visible)\b/, "describes (gaps.ts)"],
   [/\.on$/, "the engine's own matcher reads it (listeners.ts)"],
 ];
@@ -73,7 +73,7 @@ describe("the kit compiler", () => {
     const buffs: KitBuff[] = [{ id: "own", label: "own", target: "self", modifiers: [] }];
     const under = (condition: object) => () => play({ a: { buffs, skills: { strike: { kind: "battle", hits: [{ applies: [{ kind: "vulnerable", if: condition as { controlled: true } }] }] } } } }, []);
     expect(under({ enemyVulnerable: 2, madeUp: 1 })).toThrow("condition enemyVulnerable.madeUp isn't supported");
-    expect(under({ all: [{ atLeast: 2, buffLayers: "own", below: 3 }] })).toThrow("condition buffLayers.below isn't supported");
+    expect(under({ all: [{ atLeast: 2, buffLayers: "own", madeUp: 3 }] })).toThrow("condition buffLayers.madeUp isn't supported");
     expect(playing({ hits: [{ scaleValue: { consumed: true, madeUp: 1 } as { consumed: true } }] })).toThrow("value consumed.madeUp isn't supported");
   });
 
