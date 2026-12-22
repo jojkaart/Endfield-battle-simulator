@@ -570,7 +570,6 @@ First: Ancient Canal, Eminent Repute, Grand Vision, Grizzled Edge, OBJ Velocitou
 
 | feature (kits) | how |
 |---|---|
-| `two interruptible marks` 4, `skill.windows` 2, `a conditional skill window` 2, `skill.cooldownGroup` 2, `skill.cooldownGroupSets` 1, `a chain with alternatives` 1, `skill.beside with a condition` 2, `buff.basicAttack` 1 | the compiled skill's lists get longer; `gates.rs` asks a condition |
 | `hit.world` 3, `action hits.world` 2, `hit.enemyDelay` 1, `hit.enemyHeld` 1, `a number of landings the fight changes` 2, `hit.landedCount` 1, `0 landings at 1 frames` 2, `0 landings at 11 frames` 1, `0 landings at 23 frames` 1, `0 landings at 35 frames` 1 | an entry of the schedule says whose clock; a number read as the cast starts (0 landings at a frame: none until the fight says more) |
 | `hit.followsControlled` 1, `action endControl` 1, `timing resets (a dilation back to 1)` 1, `a hit-stop on the target` 1 | the last three are `stops.rs` and `holds.rs`, the very last also the deed (model/effects.rs `HitStop`) and the compiler's `hitStop` (acting.ts) |
 | `event linkGained` 2 | a Link given, where set B gives it |

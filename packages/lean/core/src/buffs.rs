@@ -1,7 +1,7 @@
 //! The buffs that are on, and the debuffs on the enemy, in the order they were given.
 
 use crate::events::{Events, Happened};
-use crate::ids::{BuffId, CastId};
+use crate::ids::{BuffId, CastId, OperatorId, SkillId};
 use crate::model::Model;
 use crate::schedule::Step;
 use crate::time::{Frame, Hold, NEVER};
@@ -60,6 +60,14 @@ impl Buffs {
 
     pub fn has(&self, buff: BuffId, now: Frame) -> bool {
         self.active.iter().any(|x| x.buff == buff && x.is_on(now))
+    }
+
+    /// What a buff makes the operator's attack button.
+    pub fn attack_button(&self, model: &Model, operator: OperatorId, now: Frame) -> Option<SkillId> {
+        self.active.iter().filter(|x| x.is_on(now)).find_map(|x| {
+            let buff = &model.buffs[x.buff.0];
+            buff.attack_button.filter(|_| buff.owner == operator)
+        })
     }
 
     /// Adds one; beyond the limit the oldest goes, without an event.

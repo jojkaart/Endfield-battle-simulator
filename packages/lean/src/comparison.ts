@@ -119,7 +119,7 @@ interface CoreState {
   readonly casts: number;
   readonly now: number;
   readonly schedule: { readonly entries: readonly { readonly due: { readonly frame: number } }[] };
-  readonly acts: { readonly controlled: number; readonly operators: readonly { readonly running: Acting | null; readonly chain: readonly (NextStep | null)[] }[] };
+  readonly acts: { readonly controlled: number; readonly operators: readonly { readonly running: Acting | null; readonly chain: readonly NextStep[] }[] };
   readonly buffs: { readonly active: readonly ActiveBuff[] };
   readonly statuses: Statuses;
   readonly stagger: { readonly bar: number; readonly staggered_until: number | null };

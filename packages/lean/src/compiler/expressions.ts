@@ -1,6 +1,6 @@
 // Conditions and values of a kit, as the core reads them. What the engine's own `test` and `evaluate` can answer from the
 // build alone is answered here; only what the fight changes is left for the core (packages/lean/core/src/conditions.rs).
-import { NeedsSituation, buffReach, evalContext, evaluate, test, type EvalContext, type KitBuff, type Predicate, type TriggerOn, type ValueExpr } from "@efsim/engine";
+import { NeedsSituation, buffReach, evalContext, evaluate, test, timingOf, type EvalContext, type KitBuff, type Predicate, type TriggerOn, type ValueExpr } from "@efsim/engine";
 import { zoneOf } from "./classes.ts";
 import type { Owned, Team } from "./team.ts";
 
@@ -31,6 +31,7 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   buffLayers: ["atLeast"],
   consumed: [],
   consumedAtLeast: [],
+  currentAction: [],
   enemyBuff: [],
   enemyInfliction: ["minStacks"],
   enemyInflictionStacks: [],
@@ -185,6 +186,7 @@ export class Expressions {
       return { layers: { buff: team.buff(reader.operator, predicate.buffLayers), atLeast: needed } };
     }
     if ("controlled" in predicate) return { controlled: reader.operator };
+    if ("currentAction" in predicate) return this.playing(predicate.currentAction, reader.operator);
     if ("stack" in predicate) return inRange(predicate, (atLeast) => ({ stack: { stack: team.stack(reader.operator, predicate.stack), atLeast } }));
     if ("enemyBuff" in predicate) return this.anyDebuff((buff) => buff.gameBuff === predicate.enemyBuff);
     if ("enemyModifier" in predicate) return this.anyDebuff(hasModifier(predicate.enemyModifier));
@@ -204,6 +206,15 @@ export class Expressions {
     if ("enemyVulnerable" in predicate) return { vulnerable: predicate.enemyVulnerable };
     if ("enemyInfliction" in predicate) return { infliction: { element: predicate.enemyInfliction, atLeast: predicate.minStacks ?? 1 } };
     return this.lackCondition(predicate, reader);
+  }
+
+  private playing({ kinds, beforeExclusive }: Extract<Predicate, { readonly currentAction: unknown }>["currentAction"], operator: number): Condition {
+    const { team } = this;
+    const before = team.skillsOf(operator, (skill) => kinds.includes(skill.kind)).map((skill) => {
+      const { durationFrames, exclusiveFrames } = timingOf(team.ctx, team.skills[skill]?.part.skillId as string);
+      return [skill, beforeExclusive ? Math.min(exclusiveFrames, durationFrames) : durationFrames];
+    });
+    return { playing: { operator, before } };
   }
 
   /** Whether a buff that isn't on the enemy is on an operator. */

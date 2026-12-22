@@ -68,7 +68,7 @@ export class Buffs {
     const where = `${this.team.id(operator)} buff ${part.id}`;
     const readers = this.givers(owned, where);
     const { id, target, duration, maxStacks, instances, sharedTimer, link, recipients: _recipients, consumedBy, consumedScope, every, tickOnApply, ...more } = part;
-    const { blocksEnergy, runsThroughFreeze, endsWithCast, records, stackGroup, priority, categories: _, modifiers, ...rest } = more;
+    const { basicAttack, blocksEnergy, runsThroughFreeze, endsWithCast, records, stackGroup, priority, categories: _, modifiers, ...rest } = more;
     this.gaps.rest(rest, "buff", where);
     this.gaps.lackIf(maxStacks !== undefined && instances !== undefined, where, "layers and instances");
     this.gaps.lackIf(stackGroup !== undefined && consumedBy, where, "a stack group a cast uses up");
@@ -99,6 +99,7 @@ export class Buffs {
       endsWithCast: endsWithCast === true,
       link: link === true,
       blocksEnergy: blocksEnergy === true,
+      attackButton: basicAttack === undefined ? null : this.team.skill(operator, basicAttack),
       records: number(rate, "a recording rate") ?? null,
       value,
     };
@@ -200,6 +201,7 @@ function carriedLink(team: Team, owner: number): CompiledBuff {
     endsWithCast: false,
     link: false,
     blocksEnergy: false,
+    attackButton: null,
     records: null,
     value: null,
   };

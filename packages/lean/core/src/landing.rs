@@ -30,9 +30,10 @@ pub fn land_hit(model: &Model, fight: &mut Fight, coming: ComingHit) {
     fight.events.forget_from(start);
 }
 
-/// The hit, or the one in its place: all are judged before any of them does something.
+/// The hit, or the one in its place: all are judged before any of them does something. Each is in the list before the
+/// one it stands in for, so there is no circle of them.
 fn that_lands(model: &Model, fight: &Fight, hit: HitId, moment: Moment) -> Option<HitId> {
-    let mut in_place = successors(Some(hit), |id| model.hits[id.0].otherwise);
+    let mut in_place = successors(Some(hit), |id| model.hits[id.0].otherwise.inspect(|other| assert!(other.0 < id.0)));
     in_place.find(|id| met(fight, model.hits[id.0].condition.as_ref(), moment))
 }
 

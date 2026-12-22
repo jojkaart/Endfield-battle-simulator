@@ -1,7 +1,8 @@
 //! Conditions and values of a kit: what the fight changes of them (conditions.rs judges them).
 
-use crate::ids::{BuffId, OperatorId, StackId};
+use crate::ids::{BuffId, OperatorId, SkillId, StackId};
 use crate::kinds::{Element, Reaction};
+use crate::time::Frame;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -31,6 +32,11 @@ pub enum Condition {
     },
     Never,
     Not(Box<Condition>),
+    /// The operator's running skill is one of these, before that frame of it.
+    Playing {
+        operator: OperatorId,
+        before: Vec<(SkillId, Frame)>,
+    },
     Reaction {
         reaction: Reaction,
         at_least: i32,
