@@ -72,7 +72,7 @@ export function episodesOf(row: LogRow): Episode[] {
       const press = presses[i + 1];
       const limit = press?.f ?? row.end;
       // The press's own setting, then each later one made while it still ran (a cut, a rate's change): the last is the
-      // cooldown's end.
+      // cooldown's end. A set after the end is ignored (2 cases).
       let r: (typeof k.readies)[number] | undefined;
       for (const x of k.readies.filter((y) => y.f >= before.f && y.f < limit).sort((a, b) => a.f - b.f)) if (!r || x.f < r.to) r = x;
       if (!r || r.to >= row.end) continue;

@@ -4,7 +4,8 @@
 // icon almost never is. Then the same by whether a teammate's stop lies around the FIRST press (where the log's
 // placement, not the cooldown, can be late), and by the press's own cast event: the log writes it as the combo's own
 // stop ends, so an event sooner after the placed start than that operator's usual lag says the press was placed late.
-// Wulfgard (his ultimate resets the combo) and Typhoeus (her Signs) are left out, Tower 25 (a rate of its own:
+// Wulfgard (his ultimate resets the combo), Typhoeus (her Signs) and a first press that sets no cooldown of its window's
+// combo (Zhuang Fangyi's Empyrean one: KitSkill.cooldownGroupSets) are left out, Tower 25 (a rate of its own:
 // tower25-rate.ts) is apart.
 // Run: node scripts/probes/timing/cooldown-ends.ts place <absolute out.jsonl>
 //        the placement's stops and combo casts, a line per development log (no replay, about 1 min)
@@ -52,6 +53,8 @@ export function loadCases(rowsFile: string, placedFile: string): { readonly case
   const rows = lines(rowsFile).map((l) => JSON.parse(l) as LogRow);
   const placed = new Map(lines(placedFile).map((l) => JSON.parse(l) as Placed).map((p) => [p.log, p]));
   const cases: Case[] = [];
+  const kits = loadGameData().kits.operators;
+  const setsNone = (p: PressRow) => kits[p.operator]?.skills.find((s) => s.skillId === p.skill)?.cooldownGroupSets === false;
   for (const row of rows) {
     const w = clockOf(row);
     const tower = row.keys.some((k) => k.readies.some((r) => r.source.includes("tower_025")));
@@ -60,7 +63,7 @@ export function loadCases(rowsFile: string, placedFile: string): { readonly case
       if (e.name === "Wulfgard" || e.name === "Typhoeus") continue;
       const first = row.presses.filter((p) => p.key === e.key && p.f < (e.press?.f ?? Infinity)).sort((a, b) => a.f - b.f).at(-1);
       const key = row.keys.find((x) => x.key === e.key);
-      if (!first || !key) continue;
+      if (!first || !key || setsNone(first)) continue;
       const opens = key.openings.filter((o) => o.kind !== "forced" && o.kind !== "ahead" && o.f > first.f && o.f <= (e.press?.f ?? row.end)).sort((a, b) => a.f - b.f);
       const off = (c: Combo) => Math.abs(msFrames(c.start) - first.f);
       const combo = pl?.combos.filter((c) => c.op === first.operator).sort((a, b) => off(a) - off(b))[0];

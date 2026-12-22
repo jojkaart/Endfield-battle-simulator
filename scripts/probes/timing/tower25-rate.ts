@@ -2,7 +2,8 @@
 // form's cooldown ends against the next presses, by cooldown-ends.ts's likelihood, for every combo cooldown of the
 // stage's development logs, against 1 + 0.04n (the engine's rate before round 95). By halves of the logs, by log and by
 // layers; then with each end a constant sooner, split by whether a teammate's stop lies around the first press (a press
-// the placement puts late reads as a faster rate).
+// the placement puts late reads as a faster rate); then, without the likelihood, the next presses by the triggers since
+// the cooldown's end, under the sum and under the product (a press with none had no icon to press).
 // Run: node scripts/probes/timing/tower25-rate.ts <rows.jsonl> <placed.jsonl> [--rows-rate sum] [--cases]
 //   rows: cooldown-triggers.ts's; placed: cooldown-ends.ts place's
 //   --rows-rate sum  rows collected before round 95 (the rate 1 + 0.04n; without it 1/0.96^n)
@@ -66,6 +67,19 @@ function main(args: readonly string[]): void {
   for (const [name, v] of [["all", cs], ["no teammate's stop around the first press", cs.filter((c) => !touched(c))], ["one around it", cs.filter(touched)]] as const) {
     console.log(`${name} (${v.length})`);
     for (const s of [0, 0.2, 0.4, 0.6]) console.log(`  ${s.toFixed(1)} s: ${forms.map(([f, r]) => `${f} ${total(v, (c) => end(c, r) - framesOf(s))}`).join(", ")}`);
+  }
+  console.log("\nthe next presses by the first trigger since the cooldown's end (quartiles in s)");
+  const quartiles = (v: readonly number[]) => {
+    const s = [...v].sort((a, b) => a - b);
+    return [0.25, 0.5, 0.75].map((q) => secondsOf(s[Math.floor(q * (s.length - 1))] ?? NaN).toFixed(1)).join(" / ");
+  };
+  for (const [name, rate] of [["1 + 0.04n", SUM], ["1/0.96^n", PRODUCT]] as const) for (const [a, b] of [[0, 9], [10, 19], [20, 29], [30, 40]] as const) {
+    const pressed = cs.flatMap((c) => (c.e.press && layers(c, c.first.f) >= a && layers(c, c.first.f) <= b ? [{ end: end(c, rate), at: c.e.press.f, opens: c.opens }] : []));
+    const lit = pressed.flatMap((p) => {
+      const o = p.opens.find((x) => x.f >= p.end && x.f <= p.at);
+      return o ? [{ wait: o.f - p.end, after: p.at - o.f }] : [];
+    });
+    console.log(`  ${name.padEnd(9)} ${`${a}–${b}`.padEnd(5)} layers: ${pressed.length} presses, ${pressed.length - lit.length} with no trigger since the end; the first trigger ${quartiles(lit.map((x) => x.wait))} after the end, the press ${quartiles(lit.map((x) => x.after))} after that trigger`);
   }
   if (!args.includes("--cases")) return;
   console.log("\nthe cooldowns that tell 1 + 0.04n from 1/0.96^n by over 1.5");

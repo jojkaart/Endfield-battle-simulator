@@ -98,40 +98,27 @@ export function spCostWith(costs: { readonly paysSp: boolean; readonly spCost: n
 const RATE_ATTRS: readonly number[] = [Attr.ComboSkillCooldownRecoveryScalar, Attr.ComboSkillCooldownReduction];
 
 /**
- * An operator's combo cooldown recovery rate at a frame (attribute 93,
- * ComboSkillCooldownRecoveryScalar, default 1, with its buffs), times
- * attribute 100's (ComboSkillCooldownReduction: Tower 25's stage layers, its
- * only user): a combo cooldown runs this many frames per frame.
- *
- * Each layer of attribute 100 multiplies the cooldown's length by 1 − its
- * value, so n layers run it at 1/0.96^n (round 95; 1 + 0.04n before). The
- * stage's text: "the entire team gains Combo Skill Cooldown Reduction +4%"
- * (连携技冷却缩减), word for word gear's term, whose "+15%" is ×0.85. The data
- * doesn't spell the factor out: the layer's modifier is in the multiplying
- * formula slot (8) as gear's is, but stores 0.04 where gear stores 0.85.
- * The logs: 1 + 0.04n leaves cooldowns that end after the next press at many
- * layers, ×0.96 fits best of the forms tried, but 1 + 0.05n to 0.06n aren't
- * ruled out; that a layer gained while a cooldown runs shortens its rest
- * (rebaseCooldowns) is only slightly preferred to layers counting at the cast
- * alone (docs/open-problems.md "Time gates" 4;
- * scripts/probes/timing/tower25-rate.ts).
+ * An operator's combo cooldown recovery rate at a frame, in frames per frame:
+ * attribute 93 (ComboSkillCooldownRecoveryScalar, default 1) with its buffs,
+ * over the length attribute 100's layers leave (Tower 25's). Each layer takes
+ * its value off what the others left, 0.96^n: one layer's ×0.96 is the
+ * stage's text, that they compound the logs' (docs/open-problems.md "Time
+ * gates" 4, with the forms near it that aren't ruled out).
  */
 function comboRate(ctx: TimelineContext, buffs: readonly ActiveBuff[], operator: string, frame: number): number {
+  const attr = Attr.ComboSkillCooldownRecoveryScalar;
   const panel = panelAt(ctx, operator, frame);
-  const total = (attr: number) => {
-    const line = panel.attrs[attr];
-    const base = attrTotal(ctx, panel, attr);
-    return clampAttr(ctx.data, attr, base + buffAttr(buffs, operator, frame, attr, line ?? { base, add: 0, multiply: 1 }));
-  };
-  return total(Attr.ComboSkillCooldownRecoveryScalar) / comboLength(buffs, operator, frame);
+  const base = attrTotal(ctx, panel, attr);
+  const rate = clampAttr(ctx.data, attr, base + buffAttr(buffs, operator, frame, attr, panel.attrs[attr] ?? { base, add: 0, multiply: 1 }));
+  return rate / comboLength(buffs, operator, frame);
 }
 
 /** What the running layers of attribute 100 leave of a combo cooldown's length: the product of 1 − value (comboRate). */
 function comboLength(buffs: readonly ActiveBuff[], operator: string, frame: number): number {
   let length = 1;
-  for (const b of buffs) {
-    if (!b.attrs || b.cast !== undefined || b.consumedBy || !activeAt(b, frame) || !reaches(b, operator)) continue;
-    for (const a of b.attrs) if (a.attr === Attr.ComboSkillCooldownReduction) length *= 1 - a.value;
+  for (const b of ratedBuffs(buffs)) {
+    if (!activeAt(b, frame) || !reaches(b, operator)) continue;
+    for (const a of b.attrs ?? []) if (a.attr === Attr.ComboSkillCooldownReduction) length *= 1 - a.value;
   }
   return length;
 }
