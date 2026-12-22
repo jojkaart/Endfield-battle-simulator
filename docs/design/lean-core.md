@@ -88,6 +88,20 @@ and a comment cost nothing when a fight runs, and V8 inlines a small function in
 - **A rule is tested by its name.** Each rule has a small test on a synthetic kit, stating the rule in its title, beside
   the comparison of whole fights. The comparison says that something is wrong; the small test says what.
 
+**Rules as tables, and rules as code** (the owner's question, 2026-12-22: a compiler for the game's rules, as for kits?)
+
+- **What the game has as a table is a table here**, declared once in a form a person can read, and turned into constants
+  and flat columns as the core is built: the order within a frame, which clock each timer runs on, which infliction meets
+  which to make what, a status's durations and strength by level, which zones add and which multiply, what each phase of
+  a landing reads. Where the old engine can read the same table, it does: one rule less written twice while both live.
+- **The block's layout is one declaration**: each column's name, kind, size, owner and whether a branch copies it. The
+  arrays, the snapshot and the owner test come from it; nobody writes an offset.
+- **What the game has as a procedure is a plain function.** A kit language pays because about 150 kits say the same few
+  things; a rule is said once. A language able to say every rule would be a programming language of our own, with its own
+  bugs, no type checker and no debugger. V8 already compiles a readable function: round 87's generated code won a tenth at most.
+- **If readable code is ever shown to cost speed** (`bench`, not a guess), the first tool is a build step that inlines
+  the marked functions, the rules' text unchanged; the larger one is Rust, whose compiler does this by itself.
+
 Before a branch merges, someone who didn't write it reads its changes to the core against this list, and what they had to
 puzzle over is rewritten, not explained. If a rule here costs speed that `bench` can show, readable wins below a tenth;
 above that the exception is written down.
