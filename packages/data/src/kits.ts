@@ -322,7 +322,7 @@ function dilationOf(where: string, buff: string, on: "self" | "target"): { scale
 function skillDilationOf(where: string, skill: string, frame: number, scale: number | undefined): { scales: number[]; operator: boolean; target: boolean } {
   if (!isSkillFileListed(skill) || !existsSync(skillFilePath(skill))) throw new Error(`${where}: timeDilation: ${skill} is no fetched SkillData file`);
   const found: { o: Record<string, unknown>; interval: number }[] = [];
-  const stops: number[] = [];
+  const stops: (readonly number[])[] = [];
   const frames = new Set<number>();
   const visit = (v: unknown, start: number | null, interval: number) => {
     if (Array.isArray(v)) return v.forEach((x) => visit(x, start, interval));
@@ -335,12 +335,12 @@ function skillDilationOf(where: string, skill: string, frame: number, scale: num
       if (s !== null) frames.add(s);
       if (s === frame) found.push({ o, interval: iv });
     }
-    if (isNodeType(o, "HitStopAction") && s === frame) stops.push(attackerHitStop(o)?.held ?? 0);
+    if (isNodeType(o, "HitStopAction") && s === frame) stops.push(attackerHitStop(o)?.scales ?? []);
     for (const x of Object.values(o)) visit(x, s, iv);
   };
   visit(JSON.parse(readFileSync(skillFilePath(skill), "utf8")) as unknown, null, Infinity);
-  const held = Math.max(0, ...stops);
-  if (!found.length && held > 0) return { scales: Array.from({ length: held }, () => 0), operator: true, target: false };
+  const longest = stops.toSorted((a, b) => heldFrames(b) - heldFrames(a))[0];
+  if (!found.length && longest?.length) return { scales: [...longest], operator: true, target: false };
   const shape = (x: (typeof found)[number]) => JSON.stringify([x.o["duration"], x.o["finishByAction"], x.o["useCurveKey"], x.o["curveKey"], x.o["timeScaleCurve"], x.o["effectTargets"], x.interval]);
   const kinds = new Set(found.map(shape));
   if (!found.length) throw new Error(`${where}: timeDilation: ${skill} has no targeted TimeDilationAction at frame ${frame} (its frames: ${[...frames].sort((a, b) => a - b).join(", ") || "none"})`);
@@ -368,7 +368,6 @@ function skillDilationOf(where: string, skill: string, frame: number, scale: num
   }
   return { scales, operator, target };
 }
-
 
 /**
  * A kit-buff attribute modifier with `percent` from its game buff: the
@@ -1367,19 +1366,19 @@ function hitStopTriggers(compiled: CompiledSkill | null, written: readonly KitTr
   const { skillId } = compiled;
   const own = new Set(written.flatMap((t) => allActions(t.do)).flatMap((a) => (a.kind === "timeDilation" && "skill" in a && a.skill === skillId ? [a.frame] : [])));
   const stops = compiled.hitStops
-    .filter((h) => !own.has(h.frame) && h.held > 0 && h.steps.every((s) => s.pred || s.label.startsWith("if not ")))
+    .filter((h) => !own.has(h.frame) && heldFrames(h.scales) > 0 && h.steps.every((s) => s.pred || s.otherwise))
     .map((h) => {
       const preds = h.steps.flatMap((s) => (s.pred ? [s.pred] : []));
-      return { frame: h.frame, held: h.held, when: preds.length > 1 ? { all: preds } : (preds[0] ?? null) };
+      return { frame: h.frame, scales: [...h.scales], when: preds.length > 1 ? { all: preds } : (preds[0] ?? null) };
     })
-    .sort((a, b) => a.frame - b.frame || b.held - a.held);
+    .sort((a, b) => a.frame - b.frame || heldFrames(b.scales) - heldFrames(a.scales));
   const longest = stops.filter((h, i) => !stops.slice(0, i).some((x) => x.frame === h.frame && (x.when === null || JSON.stringify(x.when) === JSON.stringify(h.when))));
   return longest.map((h, i) => ({
     id: `hitstop:${skillId}:${i + 1}`,
     on: { event: "cast", skills: [skillId] },
     by: "self",
     delay: h.frame,
-    do: [{ kind: "timeDilation", skill: skillId, frame: h.frame, scales: Array.from({ length: h.held }, () => 0), operator: true, target: false, ...(h.when ? { if: h.when } : {}) }],
+    do: [{ kind: "timeDilation", skill: skillId, frame: h.frame, scales: h.scales, operator: true, target: false, ...(h.when ? { if: h.when } : {}) }],
   }));
 }
 
@@ -1407,15 +1406,16 @@ function withHitStopHolds<S extends { readonly skillId: string; readonly hits: r
  * Each hit with the frames its own cast's hit-stops hold the operator before each of its landings (KitHit.ownHeld): the
  * timeDilation triggers on the skill's cast (by its operator, unconditional: who is controlled isn't known when the log
  * check places casts) that hold the owner from their delay, for the landings after it on the path that plays it (not
- * past a jump that skips it, nor of what was launched before it). Rossi's sequence 2: her perfect hit, frame 29, 10 frames later by the 0.4 s hit-stop at
- * its frame 27; the late one (0 → 212) without it.
+ * past a jump that skips it, nor of what was launched before it), and of a stop a landing falls in, what it held up to
+ * there (heldFrames). Rossi's sequence 2: her perfect hit, frame 29, by the 0.4 s hit-stop at its frame 27; the late one
+ * (0 → 212) without it.
  */
 function withOwnHitStops<S extends { readonly skillId: string; readonly hits: readonly KitHit[] }>(skills: readonly S[], triggers: readonly KitTrigger[], timings: KitData["skills"]): S[] {
   return skills.map((s) => {
     const stops = castHitStops(triggers, s.skillId).filter((x) => x.when === undefined);
     if (stops.length === 0) return s;
     const jumps = timings[s.skillId]?.timing?.jumps ?? [];
-    const heldBy = (f: number, launch: number) => stops.filter((x) => f > x.at && launch > x.at && !jumps.some((j) => x.at > j.at && x.at < j.to && f >= j.to)).reduce((n, x) => n + x.held, 0);
+    const heldBy = (f: number, launch: number) => stops.filter((x) => f > x.at && launch > x.at && !jumps.some((j) => x.at > j.at && x.at < j.to && f >= j.to)).reduce((n, x) => n + heldFrames(x.scales, f - x.at), 0);
     const hits = s.hits.map((h) => {
       const held = hitLandingFrames(h).map((f) => heldBy(f, h.launch ?? Infinity));
       return held.some((n) => n > 0) ? { ...h, ownHeld: held } : h;

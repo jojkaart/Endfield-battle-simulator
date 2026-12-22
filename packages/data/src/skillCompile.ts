@@ -93,6 +93,8 @@ export interface BranchStep {
   readonly alt: number;
   /** The condition as a kit predicate, when the compiler can say it (controlled, a talent's or potential's attached buff); null otherwise. */
   readonly pred: Predicate | null;
+  /** The fail side of an IfElse: what happens where its condition isn't met. */
+  readonly otherwise?: true;
 }
 
 /** Where a fact happens. */
@@ -230,8 +232,8 @@ export interface CompiledHitStop extends Placement {
   readonly seconds: number;
   /** The named curve, or "direct" with its own keys. */
   readonly curve: string;
-  /** The frames it holds the operator's clock. */
-  readonly held: number;
+  /** The operator's time scale in each frame of it. */
+  readonly scales: readonly number[];
 }
 
 /** On whom a created buff goes: the operator, the enemy (a target group of enemies), the context's target (the enemy hit, in a hit or projectile), the team, an aura's members, or not known. */
@@ -466,8 +468,8 @@ class Compiler {
   }
 
   /** The context one undecided condition further in. */
-  private sub(ctx: Ctx, label: string, site: number | null = null, alt = 0, pred: Predicate | null = null): Ctx {
-    return { ...ctx, steps: [...ctx.steps, { label, site, alt, pred }] };
+  private sub(ctx: Ctx, label: string, site: number | null = null, alt = 0, pred: Predicate | null = null, otherwise = false): Ctx {
+    return { ...ctx, steps: [...ctx.steps, { label, site, alt, pred, ...(otherwise ? { otherwise } : {}) }] };
   }
 
   /** A `{useBlackboardKey, blackboardKey, value}` field read against the blackboard. */
@@ -913,7 +915,7 @@ class Compiler {
           const site = this.site(a);
           this.fork(ctx, [
             (c) => this.execSeq(a["succeedActions"] as Sequence, start, end, this.sub(c, `if ${r.label}`, site, 0, r.pred)),
-            (c) => this.execSeq(a["failActions"] as Sequence, start, end, this.sub(c, `if not ${r.label}`, site, 1, not(r.pred))),
+            (c) => this.execSeq(a["failActions"] as Sequence, start, end, this.sub(c, `if not ${r.label}`, site, 1, not(r.pred), true)),
           ], r.pred);
         }
         return;

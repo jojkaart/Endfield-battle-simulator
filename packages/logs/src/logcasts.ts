@@ -1012,7 +1012,6 @@ function statusHits(fx: LogFixture, statuses: readonly string[] | undefined, by:
   });
 }
 
-
 /** A hit's landing frames (a count past its frames repeats the last, `framesEvery` apart); null when it has none. */
 export function landingFrames(h: KitHit): number[] | null {
   if (!h.frames?.length) return null;

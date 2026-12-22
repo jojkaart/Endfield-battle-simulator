@@ -3,9 +3,8 @@
 // one cast less their data frames, where the compiled skill has hit-stops of one curve between them
 // (CompiledSkill.hitStops: the data's seconds and condition), split by whether its operator was in control. Gaps with a
 // teammate's combo or ultimate before them are left out (its slow-down holds the caster). Per curve the share of the
-// stop's length held, weighted by the gaps' standard errors, then each pair of landings. skillData.ts HIT_STOP_SHARES
-// takes its shares from here and from the chains' offsets (`zmdlogs unaided --all --chain-pairs --offsets`: an attack's
-// next press less its window's first frame, with the stops counted).
+// stop's length held, weighted by the gaps' standard errors, then each pair of landings. skillData.ts MEASURED_HIT_STOPS
+// takes its scales from here (1 − the share, at least 0); chain-offsets.ts checks them on the next attack's start.
 // Run: node scripts/probes/hitstop/held-share.ts (a placement per log, about a minute, no lock; stdout, writes nothing).
 import { compileOperatorSkill, loadGameData } from "@efsim/data";
 import { FPS, hitLandingFrames, type Predicate } from "@efsim/engine";

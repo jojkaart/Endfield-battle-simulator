@@ -212,6 +212,11 @@ function actionGate(ctx: TimelineContext, st: TimelineState, operator: string, s
       if (from !== null && Math.max(frame, at(from)) <= at(w.to)) options.push(Math.max(frame, at(from)));
     });
     frame = Math.min(...options);
+    // Frozen in its own hit-stop, the operator casts nothing before its end: in the development logs 4 of the 87 battle
+    // skills after a hit with a stop of 4 frames or more start inside it, and of the combos none of 68 and 15 of the 18
+    // after Laevatain's one of 20, in its last third (scripts/probes/hitstop/chain-offsets.ts). An ultimate isn't held,
+    // nor a dodge: 12 cases of the one and no log of the other don't say (assumed).
+    if (next.kind !== "ultimate") frame = Math.max(frame, cur.stoppedUntil ?? frame);
   }
   if (next.kind === "basic" && nt.specification === 1 && mapped !== undefined) {
     // A buff maps the attack input: only that skill, as a chain head (no chain window defers or gates it).

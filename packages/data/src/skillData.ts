@@ -131,28 +131,42 @@ export function dilationCurve(o: Record<string, unknown>, intervalFrames = Infin
 }
 
 /**
- * The share of its duration a named hit-stop curve holds (HitStopAction curveKey; the assets aren't in the data), from
- * the logs' gaps between two landings of one cast with the stop between them.
+ * The time scale a named hit-stop curve is read at over its whole length (HitStopAction curveKey; the curves' assets
+ * aren't in the data). The measured ones from the logs' gaps between two landings of one cast with the stop between
+ * them (scripts/probes/hitstop/held-share.ts): char_hard_stop holds ×0.80 ± 0.03 of its length; char_normal_attack
+ * ×1.16 ± 0.04, capped at the 1 a curve can hold (the excess is on stops under 2 frames long; the ones of 3 and more
+ * hold ×0.96 to 1.22); common ×0.95 ± 0.20 (7 gaps of Kay's ultimate); endminf_stone ×1.7 ± 0.5, capped. The assumed ones no
+ * log shows: read as `common`, but char_hard_zero as its name says. A curve in neither list is refused.
  */
-const HIT_STOP_SHARES: Readonly<Record<string, number>> = { char_normal_attack: 1, char_hard_stop: 0.85 };
-const HIT_STOP_SHARE = 0.95;
+const MEASURED_HIT_STOPS: Readonly<Record<string, number>> = { char_normal_attack: 0, char_hard_stop: 0.2, common: 0.05, endminf_stone: 0 };
+const ASSUMED_HIT_STOPS: Readonly<Record<string, number>> = {
+  char_hard_zero: 0,
+  auro_power_attack: 0.05, bounda_power_attack: 0.05, deepfin_combo2: 0.05, deepfin_ult: 0.05, endmin_powerattack: 0.05, meurs_comboskill2: 0.05, slow: 0.05, white_power: 0.05,
+  whiten_combo: 0.05,
+};
 
 /**
  * A HitStopAction's hold on its attacker (affectType 0 the attacker, 2 both; 1, the target alone, is null: every
- * projectile's own): its length in seconds, its curve (a name, or "direct": its own keys) and the frames it holds the
- * attacker's clock (the curve's 1 − scale over the length, rounded once: a 0.03 s stop holds a frame). The target's
+ * projectile's own): its length in seconds, its curve (a name, or "direct": its own keys) and the attacker's time scale
+ * in each frame of it (the last frame's for the part the length covers). The target's
  * part of one holds nothing a log shows (with the enemy's clock and debuffs held too, 802e's plain hits went 442 → 366:
  * round 89), nor does it lengthen the enemy's Stagger (docs/open-problems.md, HitStopAction affectType 1/2).
  */
-export function attackerHitStop(o: Record<string, unknown>): { readonly seconds: number; readonly curve: string; readonly held: number } | null {
+export function attackerHitStop(o: Record<string, unknown>): { readonly seconds: number; readonly curve: string; readonly scales: readonly number[] } | null {
   const seconds = typeof o["duration"] === "number" ? Math.round(o["duration"] * 1000) / 1000 : 0;
   if (o["affectType"] === 1 || seconds <= 0) return null;
   const keys = ((o["directCurve"] as { keys?: CurveKey[] } | undefined)?.keys ?? []) as CurveKey[];
   const direct = o["useDirectCurve"] === true && keys.length > 0;
   const curve = direct ? "direct" : String(o["curveKey"]);
-  const N = 100;
-  const share = direct ? Array.from({ length: N }, (_, k) => 1 - Math.max(0, Math.min(1, curveAt(keys, (k + 0.5) / N)))).reduce((a, b) => a + b, 0) / N : (HIT_STOP_SHARES[curve] ?? HIT_STOP_SHARE);
-  return { seconds, curve, held: Math.round(seconds * 30 * share) };
+  const named = MEASURED_HIT_STOPS[curve] ?? ASSUMED_HIT_STOPS[curve];
+  if (!direct && named === undefined) throw new Error(`HitStopAction: the curve ${curve} is in neither MEASURED_HIT_STOPS nor ASSUMED_HIT_STOPS (skillData.ts): measure it (scripts/probes/hitstop/held-share.ts) or add it as assumed`);
+  const length = seconds * 30;
+  const scales = Array.from({ length: Math.ceil(length - 1e-6) }, (_, k) => {
+    const cover = Math.min(1, length - k);
+    const at = direct ? Math.max(0, Math.min(1, curveAt(keys, (k + cover / 2) / length))) : (named as number);
+    return Math.round((1 - cover * (1 - at)) * 1000) / 1000;
+  });
+  return { seconds, curve, scales };
 }
 
 /** A time dilation's priority tag (timeDilationPriority.tagId: one per kind, every combo's -593023102), or null without one. */

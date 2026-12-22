@@ -106,7 +106,6 @@
       "do": [{ "kind": "buff", "buff": "qte_ring" }],
       "note": "The ring's active part: combo_2 frame 37 + time_warning 0.5 s (15 frames). A rotation reaches it by giving sequence 2 an `at` inside it; the search tries both (search.ts timingChoices) and the rule driver's player waits for it (sequence 2's pressRing)."
     },
-
     {
       "id": "perfect_hitstop",
       "on": { "event": "cast", "skills": ["chr_0028_wulfa_combo_3_skill"] },

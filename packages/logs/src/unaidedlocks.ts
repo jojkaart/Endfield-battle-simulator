@@ -14,7 +14,7 @@
 //   error, each moved fight, each operator's mean, the lock holds.
 
 import type { GameData } from "@efsim/engine";
-import { castHitStops, FPS } from "@efsim/engine";
+import { castHitStops, FPS, heldFrames } from "@efsim/engine";
 import { gateCounts, gateWords, LOCK_ON_TIME, type UnaidedPress, type UnaidedRun } from "./unaided.ts";
 import { unaidedAb } from "./unaidedab.ts";
 
@@ -263,7 +263,9 @@ export function chainPairs(data: GameData, runs: readonly Pick<UnaidedRun, "log"
         if (!w) continue;
         const gap = y.logged - x.logged;
         const stops = castHitStops(data.kits.operators[op]?.triggers ?? [], x.skillId);
-        const [from, to, end] = [w.from, w.to, tx.durationFrames].map((f) => f + stops.reduce((n, h) => n + (h.at < f ? h.held : 0), 0)) as [number, number, number];
+        // A chain head may start from the first's exclusive frame too (timing.ts actionGate), a step only in its window.
+        const opens = chainHead(data, op, y.skillId) ? Math.min(w.from, tx.exclusiveFrames) : w.from;
+        const [from, to, end] = [opens, w.to, tx.durationFrames].map((f) => f + stops.reduce((n, h) => n + (h.at < f ? heldFrames(h.scales, f - h.at) : 0), 0)) as [number, number, number];
         const position = gap < from ? "before the first's window" : gap <= to ? "inside the first's window" : gap <= end ? "after its window, inside its action" : "after the first's action";
         out.push({ log: r.log, operator: op, first: x.skillId, at: x.logged, next: y.skillId, gap, position, what, windowFrom: from, windowTo: to, offset: gap - from });
       }

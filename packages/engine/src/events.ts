@@ -410,20 +410,32 @@ export function allActions(actions: readonly TriggerAction[]): TriggerAction[] {
 
 /**
  * A skill's hit-stops on its own operator, from a kit's triggers (timeDilation actions on its cast): the skill frame
- * of each, the frames it holds the operator's clock, and its condition where it has one (most often: controlled).
+ * of each, the operator's time scales from there, and its condition where it has one (most often: controlled).
  */
-export function castHitStops(triggers: readonly KitTrigger[], skillId: string): { readonly at: number; readonly held: number; readonly when?: Predicate }[] {
+export function castHitStops(triggers: readonly KitTrigger[], skillId: string): { readonly at: number; readonly scales: readonly number[]; readonly when?: Predicate }[] {
   return triggers
     .filter((t) => t.on.event === "cast" && t.on.skills?.includes(skillId) && t.by === "self")
     .flatMap((t) => t.do.flatMap((a) => {
       const when = a.if ?? t.if;
-      return a.kind === "timeDilation" && a.operator ? [{ at: t.delay ?? 0, held: heldFrames(a.scales), ...(when ? { when } : {}) }] : [];
+      return a.kind === "timeDilation" && a.operator ? [{ at: t.delay ?? 0, scales: a.scales, ...(when ? { when } : {}) }] : [];
     }));
 }
 
-/** The frames a dilation of these per-frame time scales takes from a clock: Σ (1 − scale), rounded. */
-export function heldFrames(scales: readonly number[]): number {
-  return Math.round(scales.reduce((n, s) => n + Math.max(0, 1 - s), 0));
+/**
+ * The frames a dilation of these per-frame time scales takes from a clock: Σ (1 − scale), rounded; from what comes
+ * `own` of the clock's own frames after its start, only what it has taken by then (Last Rite's third attack: her stop
+ * at 26 slows to ×0.03 from ×0.30, so the hit at 27 comes 4 frames later, not the whole 10).
+ */
+export function heldFrames(scales: readonly number[], own = Infinity): number {
+  let held = 0;
+  let played = 0;
+  for (const s of scales) {
+    if (played >= own) break;
+    const share = played + s > own ? (own - played) / s : 1;
+    held += share * Math.max(0, 1 - s);
+    played += s;
+  }
+  return Math.round(held);
 }
 
 /**

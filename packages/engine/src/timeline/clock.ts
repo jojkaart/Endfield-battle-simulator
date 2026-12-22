@@ -5,7 +5,7 @@ import type { SkillType } from "../attributes.ts";
 import type { ActiveBuff } from "../buffs.ts";
 import { heldFrames } from "../events.ts";
 import { rampElapsed, type EnemyStatus, type HeldFreeze } from "../status.ts";
-import type { ChainStep, Scheduled, TimelineContext, TimelineState } from "./state.ts";
+import type { Acting, ChainStep, Scheduled, TimelineContext, TimelineState } from "./state.ts";
 import { everyTarget, targetEnemy, withTarget } from "./targets.ts";
 import { rebaseCooldowns } from "./resources.ts";
 import { ofCast, onOperator, shiftClock } from "./schedule.ts";
@@ -583,12 +583,14 @@ export function freezeEnemy(ctx: TimelineContext, st: TimelineState, e: { readon
 
 /**
  * A hit-stop (TriggerAction timeDilation): a TimeDilationAction on one entity's own time, `scales` per frame from
- * `frame`, held as the frames it takes (Σ 1 − scale, rounded), as the engine holds a stop: what comes after it that
- * much later, exact once it ends. `operator`: the owner's running action, what it may press next and what that cast
+ * `frame`: what comes after it by the frames it has taken when that frame of the clock is reached (heldFrames), all of
+ * them once it's over. `operator`: the owner's running action, what it may press next and what that cast
  * still has to do (shiftOperator); not what is out already, a projectile or an entity running on its own time (launched
  * by then: Tangtang's spouts, out at frame 11 of her battle skill, tick on time through its stops at 27 to 36; a
  * detached hit without a launch is taken to come out later: Mimino's barrage), nor the buffs on it (round 89: Rossi's
- * Wolven Blood ends on time across her combo's hit-stops, 489c 77.72 s, 1b17 113.99 s). `target`: the enemy's own clock
+ * Wolven Blood ends on time across her combo's hit-stops, 489c 77.72 s, 1b17 113.99 s) but those that end with the cast,
+ * whose end is the action's (as a jump moves them: casting.ts takeJump). The operator casts nothing until it ends
+ * (Acting.stoppedUntil). `target`: the enemy's own clock
  * and the debuffs on it, as a freeze holds them (the current target's; engine assumptions `freeze-ramp` and
  * `stagger-freeze` alike), what a freeze running then already holds counted once; not a control, so a control-immune
  * enemy is held too (Typhoeus's burst comes 8 frames later on every enemy). The world's clock runs on: her Barrage
@@ -597,9 +599,19 @@ export function freezeEnemy(ctx: TimelineContext, st: TimelineState, e: { readon
 export function dilateClocks(ctx: TimelineContext, st: TimelineState, operator: string, frame: number, d: { readonly scales: readonly number[]; readonly operator: boolean; readonly target: boolean }): TimelineState {
   const held = (from: number) => heldFrames(d.scales.slice(Math.max(0, from - frame)));
   let out = st;
-  if (d.operator) {
-    const cast = st.acting[operator]?.cast;
-    out = shiftOperator(out, operator, frame, held(frame), (x) => ofCast(x, operator, cast) && (x.launchAt ?? Infinity) > frame);
+  const cur = st.acting[operator];
+  if (d.operator && cur) {
+    const n = held(frame);
+    out = shiftOperator(out, operator, frame, n, (x) => ofCast(x, operator, cur.cast) && (x.launchAt ?? Infinity) > frame, (after) => heldFrames(d.scales, after));
+    const later = moved(frame, n);
+    out = {
+      ...out,
+      buffs: out.buffs.map((b) =>
+        b.owner === operator && b.endsWithCast !== undefined && b.endsWithCast === cur.cast && b.expiresAt > frame ? { ...b, expiresAt: later(b.expiresAt), skipped: (b.skipped ?? 0) - n }
+        : b.whileCasting?.operator === operator && b.cast === cur.cast ? { ...b, whileCasting: { ...b.whileCasting, until: later(b.whileCasting.until) } }
+        : b),
+      acting: { ...out.acting, [operator]: { ...(out.acting[operator] as Acting), stoppedUntil: frame + d.scales.length } },
+    };
   }
   if (d.target) {
     // From a running freeze's end (lowest scale: the freeze holds those frames already).
@@ -751,9 +763,9 @@ export const notBurst = (x: Scheduled): boolean => x.kind !== "burst";
  * An operator's own timeline after `start` (what's scheduled on its clock: its hits on the way, delayed actions, its
  * casts' team energy and jumps; its current action) happens `n` frames later. What belongs to a cast is on the cast's
  * operator's clock (as endCurrentSkill and takeJump treat it); a delayed action of no cast on its trigger's owner's.
- * `held`: which of what's scheduled there comes later (all of it by default).
+ * `held`: which of what's scheduled there comes later (all of it by default); `by`: shiftClock's.
  */
-export function shiftOperator(st: TimelineState, operator: string, start: number, n: number, held: (x: Scheduled) => boolean = () => true): TimelineState {
+export function shiftOperator(st: TimelineState, operator: string, start: number, n: number, held: (x: Scheduled) => boolean = () => true, by?: (after: number) => number): TimelineState {
   if (n === 0) return st;
   const later = moved(start, n);
   const shift = (c: ChainStep): ChainStep => ({ skill: c.skill, from: later(c.from), until: later(c.until), ...(c.windowEnd !== undefined ? { windowEnd: later(c.windowEnd) } : {}) });
@@ -761,8 +773,8 @@ export function shiftOperator(st: TimelineState, operator: string, start: number
   const chain = st.chainNext[operator];
   return {
     ...st,
-    scheduled: shiftClock(st.scheduled, (c, x) => onOperator(c, operator) && held(x), start, n),
-    ...(cur ? { acting: { ...st.acting, [operator]: { ...cur, frame: cur.frame + n, ...(cur.skips ? { skips: cur.skips.map((k) => ({ ...k, at: k.at + n })) } : {}) } } } : {}),
+    scheduled: shiftClock(st.scheduled, (c, x) => onOperator(c, operator) && held(x), start, n, by),
+    ...(cur ? { acting: { ...st.acting, [operator]: { ...cur, frame: cur.frame + n, ...(cur.stoppedUntil !== undefined ? { stoppedUntil: later(cur.stoppedUntil) } : {}), ...(cur.skips ? { skips: cur.skips.map((k) => ({ ...k, at: k.at + n })) } : {}) } } } : {}),
     ...(chain ? { chainNext: { ...st.chainNext, [operator]: { ...shift(chain), ...(chain.alternatives ? { alternatives: chain.alternatives.map(shift) } : {}) } } } : {}),
   };
 }
