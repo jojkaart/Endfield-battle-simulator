@@ -2,6 +2,7 @@
 // scans: none
 import { describe, expect, it } from "vitest";
 import { brokenAt, failedTests } from "../scripts/lean-break.ts";
+import { rowsOf, setLines } from "../scripts/lean-sizes.ts";
 
 describe("break", () => {
   const text = "let a = 1;\nlet b = 1;\nstop(b);\n";
@@ -22,5 +23,22 @@ describe("break", () => {
       { name: "/x/tests/lean-border.test.ts", message: "Cannot find it\n  at", assertionResults: [] },
     ];
     expect(failedTests({ testResults })).toEqual(["lean-rules.test.ts: a stop holds", "lean-border.test.ts: Cannot find it"]);
+  });
+});
+
+describe("census --sets", () => {
+  const map = "**Set A, one.** Here.\n\n| feature (kits) | how |\n|---|---|\n| `hit.if` 2, `stop` 1 | so |\n| `gone` 1 | so |\n\nFirst: X.\n| `not a set's` 1 | so |\n**Set B, two.**\n| `buff` 1, food | so |\n";
+
+  it("reads the map's rows by set, and says what it has wrong and which sets a kit waits for", () => {
+    const all = new Map([["Plays", new Set<string>()], ["X", new Set(["hit.if"])], ["Y", new Set(["hit.if", "buff"])], ["Z", new Set(["stop", "new"])], ["W", new Set(["hit.if"])]]);
+    expect(setLines(all, rowsOf(map))).toEqual([
+      "A  hit.if 3 (the map: 2), stop 1: X, Y, Z, W",
+      "A  gone 0 (the map: 1): no kit lacks it",
+      "B  buff 1: Y",
+      "IN NO ROW  new: Z",
+      "2 play with A: X, W",
+      "1 play with ? and A: Z",
+      "1 play with A and B: Y",
+    ]);
   });
 });

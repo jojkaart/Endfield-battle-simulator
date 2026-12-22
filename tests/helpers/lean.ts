@@ -1,6 +1,5 @@
-// Test helpers for the lean core (@efsim/lean): the compiled fight as places and values, the changed fight a mutation
-// check plays, and the core's source files.
-import { readFileSync, readdirSync } from "node:fs";
+// Test helpers for the lean core (@efsim/lean): the compiled fight as places and values, and the changed fight a mutation
+// check plays.
 import { Unsupported, compileFight, type CompiledFight } from "@efsim/lean";
 import { everyKit, type Fight } from "../../scripts/lean.ts";
 
@@ -49,18 +48,4 @@ export function supportedFights(fight: Fight): CompiledFight[] {
       throw error;
     }
   });
-}
-
-export const CORE = "packages/lean/core/src";
-
-/** The core's files with their texts. */
-export function coreFiles(): { readonly file: string; readonly text: string }[] {
-  const files = readdirSync(CORE, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".rs"));
-  return files.map((file) => ({ file, text: readFileSync(`${CORE}/${file}`, "utf8") }));
-}
-
-/** Rust without its comments and empty lines. */
-export function rustCode(text: string): string[] {
-  const lines = text.split("\n").map((line) => line.replace(/\s*\/\/.*$/, ""));
-  return lines.filter((line) => line.trim() !== "");
 }

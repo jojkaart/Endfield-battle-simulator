@@ -9,6 +9,9 @@
 //            wear too, or another one controlled; one seed each
 //   census   the kit features the compiler lacks, over every operator's, weapon's and gear set's kit
 //   --with <feature>,…   census: the kits that would play had it these too, and which feature would then free which
+//   --sets   census: each feature row of stage 2's map (docs/design/lean-core.md) with the kits that lack it now, numbers
+//            and features the map has wrong, and which kits play once which sets are in
+//   sizes    the core's lines, kinds and state fields, each against its ceiling
 //   break <file.rs>:<a line's number or a text of it>… [--with <new text>]   is there a test that holds this rule? Each
 //            place broken by itself, on a copy of the working tree (the line or text left out, or the new one there),
 //            and the tests/lean-*.test.ts that notice, or that none does (exit 1)
@@ -31,6 +34,7 @@ import { ComparedFight, Unsupported, builtCore, compileFight, lintCore, type Gap
 import { atCommit, atDir } from "./at-commit.ts";
 import { pairWords, pairedRatio, verdictWords } from "./bench-noise.ts";
 import { breakRules } from "./lean-break.ts";
+import { setLines, sizeLines } from "./lean-sizes.ts";
 import { printHelp } from "./usage.ts";
 
 export const TEAM = "examples/si-mimino-rossi-akekuri";
@@ -241,6 +245,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const options = {
     against: { type: "string" },
     seeds: { type: "string", default: "4" },
+    sets: { type: "boolean", default: false },
     team: { type: "string", default: TEAM },
     with: { type: "string", default: "" },
   } as const;
@@ -256,6 +261,9 @@ async function main(argv: readonly string[]): Promise<number> {
       if (found) say(found);
       return found ? 1 : 0;
     }
+    case "sizes":
+      sizeLines().forEach(say);
+      return 0;
     default:
       return onTeam(positionals[0], values);
   }
@@ -264,6 +272,7 @@ async function main(argv: readonly string[]): Promise<number> {
 interface Options {
   readonly against?: string | undefined;
   readonly seeds: string;
+  readonly sets: boolean;
   readonly team: string;
   readonly with: string;
 }
@@ -276,14 +285,15 @@ async function onTeam(what: string | undefined, values: Options): Promise<number
     case "builds":
       return builds(fight) ? 0 : 1;
     case "census":
-      printCensus(fight, values.with.split(",").filter(Boolean).map((feature) => feature.trim()));
+      if (values.sets) setLines(census(fight)).forEach(say);
+      else printCensus(fight, values.with.split(",").filter(Boolean).map((feature) => feature.trim()));
       return 0;
     case "speed":
       if (values.against) await speedAgainst(fight, values.against);
       else speed(fight);
       return 0;
     default:
-      process.stderr.write("node scripts/lean.ts match | builds | census | speed | break | build | lint (its header has the options)\n");
+      process.stderr.write("node scripts/lean.ts match | builds | census | speed | sizes | break | build | lint (its header has the options)\n");
       return 1;
   }
 }
