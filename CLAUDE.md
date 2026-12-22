@@ -1384,7 +1384,13 @@ its target) is a `timeDilation` trigger action naming the buff, or a
 SkillData skill's own dilation, `{kind: "timeDilation", skill, frame}`
 (kits.ts skillDilationOf; an unknown curve only with `scale`; `gamedata
 dilations --targeted` prints each skill dilation's frame) (clock.ts
-dilateClocks; Typhoeus's 5th arrow). A trigger on a hit acts before
+dilateClocks; Typhoeus's 5th arrow). A skill's HitStopActions are
+compiled for every kit (kits.ts hitStopTriggers, ids
+`hitstop:<skill>:<n>`; a new named curve is refused until skillData.ts
+MEASURED_HIT_STOPS or ASSUMED_HIT_STOPS has it): a kit writes one only
+where the compiler can't say its condition, and a kit test that asserts
+SkillData frames reads tests/helpers/rotation.ts withoutHitStops (round
+91). A trigger on a hit acts before
 another hit of the same skill on the same frame lands, unless it uses
 `afterHits` with `delay: 0`; a trigger reading a stack on a frame where
 other hits land uses `afterHits` where the log counts those hits' stacks

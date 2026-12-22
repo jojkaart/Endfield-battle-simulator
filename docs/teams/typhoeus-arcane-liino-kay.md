@@ -1,5 +1,9 @@
 # Typhoeus, Arcane (WILL), Liino, Kay (the owner's team, 2026-12-07)
 
+> **The numbers on this page are too high** (2026-12-22). They predate round 91, which holds a melee operator's
+> clock at its own hit-stops: this team's list plays −0.4% since (32 paired seeds, both starts). The coming
+> round that drops combo triggers during a cooldown (round 94) searches the lists again and replaces them.
+
 The team the owner plays now (the roadmap's "the owner tests Typhoeus,
 Arcane, Liino and Kay", 2026-11-28; game 1.7). The Perlica team
 ([typhoeus-arcane-liino-perlica.md](typhoeus-arcane-liino-perlica.md))
