@@ -266,7 +266,7 @@ export function sampleDeviations(data: GameData, scenario: Omit<TimelineScenario
 /** The fork with a deviation's presses queued and its rules held (its `rotation` isn't played here: rollout). */
 export function deviate(fork: PolicyFork, dev: Deviation | null): PolicyFork {
   if (!dev?.press?.length && !dev?.hold?.length) return fork;
-  const held = fork.onsets.map((_, i) => Math.max(fork.heldUntil?.[i] ?? 0, ...(dev.hold ?? []).filter((h) => h.rule === i).map((h) => fork.frame + h.frames)));
+  const held = fork.strikesSince.map((_, i) => Math.max(fork.heldUntil?.[i] ?? 0, ...(dev.hold ?? []).filter((h) => h.rule === i).map((h) => fork.frame + h.frames)));
   return {
     ...fork,
     queue: [...(dev.press ?? []).map((step) => ({ step, rule: null, since: fork.frame })), ...fork.queue],

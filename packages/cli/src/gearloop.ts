@@ -225,7 +225,7 @@ export function formatGearLoop(data: GameData, r: GearLoopResult, title: string)
   const diff = ruleListDiff(data, r.startList, r.list);
   lines.push("", "The final list against the given one:", ...(diff.length ? diff.map((l) => `  ${l}`) : ["  the same"]));
   if (r.player) {
-    const hard = hardCueLines(r.player, r.list);
+    const hard = hardCueLines(r.list);
     lines.push("", hard.length ? `Cues this player watches badly: ${hard.join("; ")} (a dodge missed while looking isn't modelled: prefer a list without them at the same damage).` : "Cues: none of the hard classes (no corner bar, no timer).");
   }
   return lines.join("\n");

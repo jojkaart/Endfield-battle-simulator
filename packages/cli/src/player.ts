@@ -4,7 +4,7 @@
 // PLAYER_PROFILES, a file a profile of its own, whole or `{"extends": "casual", …}` with the classes it changes.
 
 import { readFileSync } from "node:fs";
-import { checkPlayerProfile, cueClassOf, cueDelayMean, cueDelaySeconds, cueLeaves, CUE_CLASSES, leafClass, PLAYER_PROFILES, POLICY_JITTER, POLICY_REACTION_SECONDS, type CueClass, type CueDelay, type PlayerProfile, type RuleList } from "@efsim/engine";
+import { checkPlayerProfile, cueDelayMean, cueDelaySeconds, cueLeaves, CUE_CLASSES, leafClass, PLAYER_PROFILES, POLICY_JITTER, POLICY_REACTION_SECONDS, type CueClass, type CueDelay, type PlayerProfile, type RuleList } from "@efsim/engine";
 
 /** The profile names a command takes besides a file. */
 export const PLAYER_NAMES = ["tight", ...Object.keys(PLAYER_PROFILES)] as const;
@@ -53,17 +53,17 @@ export function profileRows(p: PlayerProfile): string[][] {
   });
 }
 
-/** The classes a list's cues read and the rules each class's cue is (by the given profile), and the hard cues it leans on. */
-export function listClasses(p: PlayerProfile, list: RuleList): { readonly rule: number; readonly cls: CueClass; readonly leaves: readonly CueClass[] }[] {
-  return list.rules.map((r, i) => ({ rule: i + 1, cls: cueClassOf(p, r.when), leaves: [...new Set(cueLeaves(r.when).map((l) => leafClass(l.cue)))] }));
+/** The classes of cue each rule reads (its press's button is noticed too: engine noticing.ts). */
+export function listClasses(list: RuleList): { readonly rule: number; readonly leaves: readonly CueClass[] }[] {
+  return list.rules.map((r, i) => ({ rule: i + 1, leaves: [...new Set(cueLeaves(r.when).map((l) => leafClass(l.cue)))] }));
 }
 
 /** The rules whose cues read a class the owner can't watch well (a corner bar, a timer): reports flag them. */
 export const HARD_CLASSES: readonly CueClass[] = ["corner", "timer"];
 
 /** One line per hard cue class a list reads: which rules. */
-export function hardCueLines(p: PlayerProfile, list: RuleList): string[] {
-  const rows = listClasses(p, list);
+export function hardCueLines(list: RuleList): string[] {
+  const rows = listClasses(list);
   return HARD_CLASSES.flatMap((c) => {
     const rules = rows.filter((r) => r.leaves.includes(c)).map((r) => r.rule);
     return rules.length ? [`rule${rules.length === 1 ? "" : "s"} ${rules.join(", ")} read${rules.length === 1 ? "s" : ""} a ${c === "timer" ? "timer kept in the head (misjudged both ways)" : "corner bar (a combo's cooldown or a partial gauge: mostly not watched)"}`] : [];
