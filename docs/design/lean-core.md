@@ -56,8 +56,10 @@ The project's own principles ([design.md](../design.md#architectural-principles)
    - *In every run:* damage and hits by operator, skill kind and hit; SP and energy by operator and source; buff and
      debuff uptime; Stagger dealt, breaks and the damage inside them; presses by skill, given up and wasted; damage over
      time. Sums in fixed places, added up over a run's seeds.
-   - *On request, since it costs more:* who gets credit for each hit (what every operator's buffs, debuffs and SP added),
-     and the full list of hits and events, for a timeline or a question about one moment.
+   - *On request, since it costs more:* the full list of hits and events, for a timeline or a question about one moment, and
+     with each hit every bonus that counted in it, its size and whose it was. That the core can give this is a requirement
+     (the owner, 2026-12-22): it is what an operator's contribution is worked out from. The working out is a report's,
+     outside the core, and no ordinary fight pays for it.
    A statistic goes in when a report shows it, and out with the last report that did.
 8. **A kept sum is a debt.** Something the core remembers instead of working out again is the likeliest place for a silent
    wrong number. Each is listed in one table with what makes it stale, is there because a measurement paid for it, and
