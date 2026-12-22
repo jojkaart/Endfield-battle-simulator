@@ -58,13 +58,21 @@ fn holds(fight: &Fight, condition: &Condition, moment: Moment) -> bool {
 
 /// What a value is worth now.
 pub fn amount(fight: &Fight, value: &Value, moment: Moment) -> f64 {
+    let worth = |part: &Value| amount(fight, part, moment);
     match value {
         Value::Consumed => f64::from(moment.consumed),
         Value::Count => f64::from(moment.count),
         Value::Fixed(number) => *number,
-        Value::Product(parts) => parts.iter().map(|part| amount(fight, part, moment)).product(),
+        Value::If { condition, then, otherwise } => {
+            worth(if holds(fight, condition, moment) { then } else { otherwise })
+        }
+        Value::Layers(buff) => fight.buffs.layers(*buff, fight.now) as f64,
+        Value::Max(parts) => parts.iter().map(worth).fold(f64::NEG_INFINITY, f64::max),
+        Value::Min(parts) => parts.iter().map(worth).fold(f64::INFINITY, f64::min),
+        Value::Product(parts) => parts.iter().map(worth).product(),
         Value::Recorded => moment.recorded,
         Value::Stack(stack) => fight.stacks.of(*stack),
-        Value::Sum(parts) => parts.iter().map(|part| amount(fight, part, moment)).sum(),
+        Value::Sum(parts) => parts.iter().map(worth).sum(),
+        Value::VulnerableStacks => f64::from(fight.statuses.vulnerable_stacks(fight.now)),
     }
 }

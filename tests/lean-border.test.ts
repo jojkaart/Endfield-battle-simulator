@@ -74,7 +74,7 @@ describe("the kit compiler", () => {
     const buffs: KitBuff[] = [{ id: "own", label: "own", target: "self", modifiers: [] }];
     const under = (condition: object) => () => play({ a: { buffs, skills: { strike: { kind: "battle", hits: [{ applies: [{ kind: "vulnerable", if: condition as { controlled: true } }] }] } } } }, []);
     expect(under({ enemyVulnerable: 2, madeUp: 1 })).toThrow("condition enemyVulnerable.madeUp isn't supported");
-    expect(under({ all: [{ atLeast: 2, buffLayers: "own", below: 3 }] })).toThrow("condition buffLayers.below isn't supported");
+    expect(under({ all: [{ atLeast: 2, buffLayers: "own", madeUp: 3 }] })).toThrow("condition buffLayers.madeUp isn't supported");
     expect(playing({ hits: [{ scaleValue: { consumed: true, madeUp: 1 } as { consumed: true } }] })).toThrow("value consumed.madeUp isn't supported");
   });
 

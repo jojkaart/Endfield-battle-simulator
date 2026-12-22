@@ -57,8 +57,8 @@ fn give_before_damage(model: &Model, fight: &mut Fight, hit: &Hit, by: Origin, m
     gain_stacks(model, fight, &hit.gains, by.operator, moment);
     let gained = fight.events.since(start);
     let start = gained.end;
-    for &buff in &hit.buffs {
-        give_buff(model, fight, buff, by.operator, moment);
+    for giving in &hit.buffs {
+        give_buff(model, fight, giving, by.operator, moment);
     }
     hear_new(model, fight, start, Some(by));
     if hit.sp_before_damage

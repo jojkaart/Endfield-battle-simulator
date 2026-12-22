@@ -136,13 +136,12 @@ export class Hits {
 
     const folded = { strength: always, energy: this.energyFactor(operator), stagger: this.staggerFactor(operator) };
     const given = (buffs ?? []).flatMap(({ buff, if: condition, beforeDamage, ...other }) => {
-      team.gaps.rest(other, "a hit's buff", reader.where);
-      const number = team.buff(operator, buff);
       const compiled = expressions.condition(condition, reader);
-      if (compiled === "never" || this.buffs.neverLasts(number)) return [];
+      const giving = this.buffs.giving(team.buff(operator, buff), other, reader);
+      if (compiled === "never" || giving === null) return [];
       team.gaps.lackIf(compiled !== null, reader.where, "a hit's buff under a condition");
       team.gaps.lackIf(!beforeDamage, reader.where, "a hit's buff after its damage");
-      return [number];
+      return [giving];
     });
     this.list.push({
       operator,

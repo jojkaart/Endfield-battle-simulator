@@ -2,12 +2,12 @@
 // build alone is answered here; only what the fight changes is left for the core (packages/lean/core/src/conditions.rs).
 import { NeedsSituation, buffReach, evalContext, evaluate, test, type EvalContext, type KitBuff, type Predicate, type TriggerOn, type ValueExpr } from "@efsim/engine";
 import { zoneOf } from "./classes.ts";
-import type { Owned, Team } from "./team.ts";
+import type { OwnedBuff, Team } from "./team.ts";
 
 /** A condition the core judges; null: it always holds. */
 export type Condition = object | "never" | "staggered" | null;
 /** A value the core works out (model.rs Value). */
-export type Value = { readonly fixed: number } | object | EventNumber;
+export type Value = { readonly fixed: number } | object | EventNumber | "vulnerableStacks";
 
 /** The event's count, the infliction stacks the hit used up, the damage the ended buff recorded. */
 export type EventNumber = "count" | "consumed" | "recorded";
@@ -28,7 +28,7 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   all: [],
   any: [],
   buffActive: [],
-  buffLayers: ["atLeast"],
+  buffLayers: ["atLeast", "below"],
   consumed: [],
   consumedAtLeast: [],
   enemyBuff: [],
@@ -37,9 +37,13 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   enemyStaggered: [],
   enemyStatus: [],
   enemyVulnerable: [],
+  enemyVulnerableStacks: [],
   eventCount: [],
   eventOperator: [],
   eventRecorded: [],
+  if: ["then", "else"],
+  max: [],
+  min: [],
   not: [],
   operatorBuff: [],
   operatorModifier: [],
@@ -90,7 +94,7 @@ function apart(parts: readonly Value[]): [readonly number[], readonly Value[]] {
 }
 
 /** At least so much of something, less than so much, or both. */
-export function inRange({ atLeast, below }: { readonly atLeast?: number; readonly below?: number }, enough: (amount: number) => object): object {
+export function inRange({ atLeast, below }: { readonly atLeast?: number | undefined; readonly below?: number | undefined }, enough: (amount: number) => object): object {
   const parts = [...(atLeast === undefined ? [] : [enough(atLeast)]), ...(below === undefined ? [] : [{ not: enough(below) }])];
   return parts.length === 1 ? (parts[0] as object) : { all: parts };
 }
@@ -177,9 +181,9 @@ export class Expressions {
     const { team } = this;
     if ("buffActive" in predicate) return { buff: team.buff(reader.operator, predicate.buffActive) };
     if ("buffLayers" in predicate) {
-      const { atLeast } = predicate;
-      const needed = atLeast === undefined ? 0 : this.mustBeFixed(atLeast, reader, "a number of layers");
-      return { layers: { buff: team.buff(reader.operator, predicate.buffLayers), atLeast: needed } };
+      const { buffLayers, atLeast, below } = predicate;
+      const many = (value: ValueExpr | undefined) => (value === undefined ? undefined : this.mustBeFixed(value, reader, "a number of layers"));
+      return inRange({ atLeast: many(atLeast), below: many(below) }, (layers) => ({ layers: { buff: team.buff(reader.operator, buffLayers), atLeast: layers } }));
     }
     if ("stack" in predicate) return inRange(predicate, (atLeast) => ({ stack: { stack: team.stack(reader.operator, predicate.stack), atLeast } }));
     if ("enemyBuff" in predicate) return this.anyDebuff((buff) => buff.gameBuff === predicate.enemyBuff);
@@ -200,8 +204,9 @@ export class Expressions {
   }
 
   /** Whether a buff that isn't on the enemy is on an operator. */
-  reaches({ operator: owner, part: { id, target, recipients } }: Owned<KitBuff>, operator: number): boolean {
+  reaches({ operator: owner, part: { id, target, recipients }, only }: OwnedBuff, operator: number): boolean {
     if (target === "self") return operator === owner;
+    if (only !== undefined && operator !== only) return false;
     if (recipients === undefined) return true;
     const where = `${this.team.id(owner)} buff ${id}`;
     const known = test(recipients, { ...this.context({ operator, skillId: "", where, readsFight: false, event: [] }), owner: this.team.id(owner) });
@@ -233,11 +238,25 @@ export class Expressions {
       this.checkFields(value, reader, "value");
       if ("sum" in value) return sumOf(value.sum.map((part) => this.value(part, reader)));
       if ("product" in value) return productOf(value.product.map((part) => this.value(part, reader)));
+      if ("min" in value) return { min: value.min.map((part) => this.value(part, reader)) };
+      if ("max" in value) return { max: value.max.map((part) => this.value(part, reader)) };
+      if ("if" in value) return this.either(value, reader);
       const number: EventNumber | null = "consumed" in value ? "consumed" : "eventCount" in value ? "count" : "eventRecorded" in value ? "recorded" : null;
       if (number && reader.event.includes(number)) return number;
-      if ("stackCount" in value && reader.readsFight) return { stack: this.team.stack(reader.operator, value.stackCount) };
+      if (reader.readsFight) {
+        if ("stackCount" in value) return { stack: this.team.stack(reader.operator, value.stackCount) };
+        if ("buffLayers" in value) return { layers: this.team.buff(reader.operator, value.buffLayers) };
+        if ("enemyVulnerableStacks" in value) return "vulnerableStacks";
+      }
     }
     this.team.gaps.lack(reader.where, `value ${typeof value === "object" ? Object.keys(value)[0] : value}`);
     return { fixed: 0 };
+  }
+
+  private either({ if: when, then, else: otherwise }: Extract<ValueExpr, { readonly if: Predicate }>, reader: Reader): Value {
+    const condition = this.condition(when, reader);
+    if (condition === null) return this.value(then, reader);
+    if (condition === "never") return this.value(otherwise ?? 0, reader);
+    return { if: { condition, then: this.value(then, reader), otherwise: this.value(otherwise ?? 0, reader) } };
   }
 }

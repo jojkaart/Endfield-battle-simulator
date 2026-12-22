@@ -148,7 +148,7 @@ pub fn ring(model: &Model, fight: &Fight, id: SkillId) -> Ring {
     if fight.buffs.has(ring, fight.now) {
         return Ring::On;
     }
-    let brings = |deed: &Deed| matches!(deed, Deed::GiveBuff(buff) if *buff == ring);
+    let brings = |deed: &Deed| matches!(deed, Deed::GiveBuff(giving) if giving.buff == ring);
     let coming = fight.schedule.triggers().any(|id| model.triggers[id.0].actions.iter().any(|x| brings(&x.what)));
     if coming { Ring::Coming } else { Ring::None }
 }

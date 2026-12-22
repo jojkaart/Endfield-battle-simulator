@@ -1,8 +1,8 @@
 //! A hit: its damage, what it applies to the enemy and what it gives.
 
-use super::effects::{Heal, StackGain};
+use super::effects::{Giving, Heal, StackGain};
 use super::expressions::{Condition, Value};
-use crate::ids::{BuffId, ClassId, ControlId, OperatorId, SpSourceId};
+use crate::ids::{ClassId, ControlId, OperatorId, SpSourceId};
 use crate::kinds::{Element, SkillKind};
 use crate::time::Frame;
 use serde::Deserialize;
@@ -33,7 +33,7 @@ pub struct Hit {
     pub applies: Vec<Application>,
     pub gains: Vec<StackGain>,
     /// Given before its damage.
-    pub buffs: Vec<BuffId>,
+    pub buffs: Vec<Giving>,
     pub sp: Option<SpGain>,
     pub sp_before_damage: bool,
     pub energy: Option<Value>,

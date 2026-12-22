@@ -113,7 +113,8 @@ class RuleCompiler {
     if ("buff" in cue) {
       const { operator, buff, ...rest } = cue.buff;
       this.gaps.rest(rest, "cue buff", this.where);
-      const number = this.names.buffs.findIndex((x) => x.owner === operator && x.id === buff);
+      const [number = -1, another] = this.names.buffs.flatMap((x, i) => (x.owner === operator && x.id === buff ? [i] : []));
+      this.gaps.lackIf(another !== undefined, this.where, `buff ${buff} of ${operator}, which each operator has their own of,`);
       this.gaps.lackIf(number < 0, this.where, `buff ${buff} of ${operator}, which nothing gives,`);
       return { fight: { buff: number } };
     }

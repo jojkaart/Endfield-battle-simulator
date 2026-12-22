@@ -6,7 +6,7 @@ use crate::casts::{cast, end_running, jump};
 use crate::conditions::{Moment, amount, met};
 use crate::events::{Event, Happened, Origin, listeners};
 use crate::fight::Fight;
-use crate::giving::{change_cooldowns, end_buff, extend_buff, gain_energy, gain_energy_unblocked};
+use crate::giving::{change_cooldowns, end_buff, gain_energy, gain_energy_unblocked};
 use crate::giving::{gain_sp, gain_stacks, give_buff, heal};
 use crate::holds::hit_stop;
 use crate::ids::{CastId, OperatorId, SkillId, TriggerId};
@@ -16,7 +16,7 @@ use crate::limits::Waiting;
 use crate::model::{Action, Choice, ComboOpening, Deed, JumpNow, Model, Per, Phase, TriggeredHit};
 use crate::schedule::{Coming, ComingHit, Due, OfCast, Read};
 use crate::statistics::EnergyFrom;
-use crate::time::{Frame, NEVER};
+use crate::time::{Frame, NEVER, rounded};
 use crate::windows::OpenWindow;
 use std::ops::Range;
 
@@ -146,11 +146,17 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, Cause { event, owner,
             }
         }
         Deed::ClearEnergy => fight.energy.spend(owner, model.operators[owner.0].energy_max),
-        Deed::EndBuff(buff) => end_buff(fight, *buff, owner),
+        Deed::EndBuff { buff, layers } => end_buff(fight, *buff, *layers, owner),
         Deed::EndSkill => end_running(model, fight, owner),
-        Deed::ExtendBuff { buff, frames } => extend_buff(fight, *buff, frames, moment),
+        Deed::ExtendBuff { buff, frames, at_least } => {
+            let frames = rounded(amount(fight, frames, moment));
+            fight.buffs.extend(*buff, frames, *at_least, fight.now);
+        }
         Deed::GainStacks(gains) => gain_stacks(model, fight, gains, owner, moment),
-        Deed::GiveBuff(buff) => give_buff(model, fight, *buff, owner, moment),
+        Deed::GiveBuff(giving) => give_buff(model, fight, giving, owner, moment),
+        Deed::GiveBuffOf(by_operator) => {
+            give_buff(model, fight, &by_operator[event.subject().0], owner, moment);
+        }
         Deed::GiveEnergy { amount: more, unblocked } => {
             let gain = if *unblocked { gain_energy_unblocked } else { gain_energy };
             let more = amount(fight, more, moment);
