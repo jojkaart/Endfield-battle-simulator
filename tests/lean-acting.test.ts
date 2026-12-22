@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { Element, KitTrigger, SkillType } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
-import { gives, hitOf, onCast, play, raises, strike, when, type Act, type Kit, type Landed } from "./helpers/lean-rules.ts";
+import { gives, hitOf, onCast, play, press, raises, strike, when, type Act, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
 builtCore();
 
@@ -168,6 +168,84 @@ describe("what a trigger does to its own operator's skills", () => {
     expect([never, often + seldom]).toEqual([0, 40]);
     expect(often).toBeGreaterThan(seldom);
     expect(seldom).toBeGreaterThan(0);
+  });
+});
+
+describe("a skill's way into another", () => {
+  const on = (buff: string) => ({ buffActive: buff });
+  const givesOn = (kind: "battle" | "ultimate", buff: string) => when(`${kind}.${buff}`, onCast(kind), gives(buff));
+  /** What a presses, one step after the other. */
+  const steps = (kit: Kit, casts: readonly ("basic" | "battle" | "combo" | "ultimate")[]) => press({ a: kit }, casts.map((cast) => ["a", cast] as const)).slice(0, casts.length).map((x) => x.replace("a.", ""));
+
+  it("opens at the first of its marks that no jump skipped", () => {
+    const long = (more: Act["timing"]): Act => ({ kind: "combo", hits: [], timing: { durationFrames: 100, exclusiveFrames: 80, interruptibleFrom: [20, 50], ...more } });
+    const next: Act = { kind: "battle" };
+    expect(steps({ skills: { long: long({}), next } }, ["combo", "battle"])).toEqual(["0 long", "20 next"]);
+    // Frame 50 comes on frame 40, and with it skipped, 80 on 50.
+    const skips = (to: number) => steps({ skills: { long: long({ jumps: [{ at: 15, to, conditional: false }] }), next } }, ["combo", "battle"]);
+    expect([skips(25), skips(55)]).toEqual([["0 long", "40 next"], ["0 long", "40 next"]]);
+  });
+
+  /** A chain of two, whose first goes over into the second only under a condition, and into it from frame 25 on anyway. */
+  const windows = (conditional: boolean) => [{ from: 3, to: 10, skills: ["a.two"], ...(conditional ? { conditional: true as const } : {}) }, { from: 25, to: 40, skills: ["a.two"] }];
+  const chain = (window: Partial<Act>): Record<string, Act> => ({
+    one: { kind: "basic", hits: [], timing: { inputMap: ["a.two"], windows: windows(true), exclusiveFrames: 28, durationFrames: 60 }, ...window },
+    two: { kind: "basic", hits: [], chainStep: true },
+    none,
+  });
+
+  it("is open on some frames only where the kit says so, and only when that held as the skill started", () => {
+    const kit = (window: Partial<Act>, by: "battle" | "ultimate" = "battle"): Kit => ({ skills: chain(window), buffs: [raises("quick", 0.5)], triggers: [givesOn(by, "quick")] });
+    const quick = { windows: [{ from: 3, if: on("quick") }] };
+    expect(steps(kit(quick), ["battle", "basic", "basic"])).toEqual(["0 none", "20 one", "23 two"]);
+    expect(steps(kit(quick, "ultimate"), ["battle", "basic", "basic"])).toEqual(["0 none", "20 one", "45 two"]);
+    expect(steps(kit({}), ["battle", "basic", "basic"])).toEqual(["0 none", "20 one", "45 two"]);
+    expect(steps(kit({ windows: [{ from: 3 }] }, "ultimate"), ["battle", "basic", "basic"])).toEqual(["0 none", "20 one", "23 two"]);
+  });
+
+  it("leads to another step of the chain once the first one's window is over", () => {
+    const step: Act = { kind: "basic", hits: [], chainStep: true };
+    const one: Act = { kind: "basic", hits: [], timing: { inputMap: ["a.early", "a.late"], windows: [{ from: 10, to: 15, skills: ["a.early"] }, { from: 16, to: 40, skills: ["a.late"] }], exclusiveFrames: 45, durationFrames: 60 } };
+    const skills = { one, early: step, late: step };
+    expect(steps({ skills }, ["basic", "basic"])).toEqual(["0 one", "10 early"]);
+    const { early: _early, ...rest } = skills;
+    expect(steps({ skills: { ...rest, early: { ...step, available: on("quick") } }, buffs: [raises("quick", 1)], triggers: [givesOn("battle", "quick")] }, ["basic", "basic"])).toEqual(["0 one", "16 late"]);
+  });
+
+  it("is what a buff makes the attack button, wherever the chain is, a teammate's own attacks included", () => {
+    const special: Act = { kind: "basic", hits: [{}], available: on("brings") };
+    const kit = (operator: string): Kit => ({
+      skills: { one: { kind: "basic", hits: [{}], timing: { inputMap: ["none"] } }, special, strike },
+      buffs: [raises("brings", 0.5, { duration: 8, basicAttack: `${operator}.special` })],
+      triggers: [when("brings", onCast("battle"), gives("brings"))],
+    });
+    expect(steps(kit("a"), ["battle", "basic", "basic"]).map((x) => x.replace(/^\d+ /, ""))).toEqual(["strike", "special", "special"]);
+    expect(steps(kit("a"), ["basic"])).toEqual(["0 one"]);
+    const { landed } = play({ b: kit("b") }, [[0, "b.strike"]], { durationFrames: 600 });
+    expect([0, 1, -1].map((place) => landed.at(place)?.[1])).toEqual(["b.strike 1", "b.special 1", "b.one 1"]);
+  });
+
+  it("puts all that share its cooldown on theirs, unless it takes theirs alone", () => {
+    const shares = (cooldown: number, more: Partial<Act> = {}): Act => ({ kind: "battle", hits: [], cooldown, cooldownGroup: "both", ...more });
+    const skills = (more: Partial<Act> = {}): Record<string, Act> => ({ one: shares(4, more), two: shares(6, { kind: "ultimate", energy: 0 }) });
+    expect(steps({ skills: skills() }, ["battle", "ultimate"])).toEqual(["0 one", "180 two"]);
+    expect(steps({ skills: skills({ cooldownGroupSets: false }) }, ["battle", "ultimate"])).toEqual(["0 one", "0 two"]);
+    expect(steps({ skills: skills({ cooldownGroupSets: false }) }, ["ultimate", "battle"])).toEqual(["0 two", "120 one"]);
+  });
+
+  it("can run beside it, by what is on as it starts: the running one goes on", () => {
+    const running: Act = { kind: "basic", hits: [{ at: 25 }], timing: { durationFrames: 60, exclusiveFrames: 40 } };
+    const beside: Act = { kind: "battle", sp: 100, hits: [], beside: { currentAction: { kinds: ["basic"], beforeExclusive: true } }, teamEnergy: [{ frame: 10, ratio: 1 }] };
+    const triggers = [true, false].map((beside) => hits(`beside ${beside}`, { event: "cast", kinds: ["battle"], beside }));
+    const lands = (at: number) => play({ a: { skills: { running, beside, none }, triggers } }, [[0, "a.running"], [at, "a.beside"]]).landed.map(([frame, what]) => [frame, what]);
+    expect(lands(10)).toEqual([[10, "a.none beside true"], [25, "a.running 1"]]);
+    expect(lands(39)).toEqual([[25, "a.running 1"], [39, "a.none beside true"]]);
+    expect(lands(40)).toEqual([[25, "a.running 1"], [40, "a.none beside false"]]);
+    expect(steps({ skills: { running, beside } }, ["basic", "battle"])).toEqual(["0 running", "0 beside"]);
+    const whileOn: Act = { ...beside, beside: on("quick") };
+    const kit: Kit = { skills: { running, whileOn, big: { ...none, kind: "ultimate" } }, buffs: [raises("quick", 1)], triggers: [givesOn("ultimate", "quick")] };
+    expect(steps(kit, ["basic", "battle"])).toEqual(["0 running", "25 whileOn"]);
+    expect(steps(kit, ["ultimate", "basic", "battle"])).toEqual(["0 big", "20 running", "20 whileOn"]);
   });
 });
 

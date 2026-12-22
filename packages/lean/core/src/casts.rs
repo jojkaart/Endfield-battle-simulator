@@ -9,7 +9,7 @@ use crate::giving::gain_energy;
 use crate::holds::slow_down;
 use crate::ids::{CastId, HitId, OperatorId, SkillId};
 use crate::kinds::SkillKind;
-use crate::model::{Leaves, MOST_LINKS, Model};
+use crate::model::{ChainStep, Leaves, MOST_LINKS, Model};
 use crate::schedule::{AttackAfter, Coming, ComingHit, Due, OfCast, Read};
 use crate::statistics::EnergyFrom;
 use crate::time::NEVER;
@@ -20,31 +20,34 @@ pub fn cast(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) -> C
     let operator = skill.operator;
     let cast = CastId(fight.casts);
     fight.casts += 1;
-    if skill.beside {
+    let beside = met(fight, Some(&skill.beside), Moment::with_count(1));
+    if beside {
         fight.acts.cast_beside(operator, cast);
     } else {
         end_running(model, fight, operator);
     }
     let path = judge_path(model, fight, id);
+    let is_open = |step: &ChainStep| met(fight, step.condition.as_ref(), Moment::with_count(1));
+    let next = fight.acts.next_after(skill, fight.now, is_open);
     let (count, opener) = skill.window.map_or((1, None), |window| fight.windows.press(window, fight.now));
 
-    pay(model, fight, id, cast);
+    pay(model, fight, id, cast, beside);
     schedule_hits(model, fight, id, cast, (count, opener.map_or(Read::Nothing, Read::Opener)));
     for &(stack, used) in &skill.uses {
         fight.stacks.add(model, stack, -used);
     }
-    fight.events.add(operator, count, Happened::Cast { skill: id, cast });
+    fight.events.add(operator, count, Happened::Cast { skill: id, cast, beside });
     use_up_buffs(model, fight, id, cast);
     use_up_links(model, fight, id, cast);
-    if !skill.beside {
+    if !beside {
         schedule_path(model, fight, id, cast, path);
-        fight.acts.start(model, Acting::new(id, cast, fight.now, by_itself));
+        fight.acts.start(operator, Acting::new(id, cast, fight.now, by_itself), next);
     }
     if skill.finisher {
         fight.stagger.finish();
     }
-    if let Some(frames) = skill.cooldown {
-        fight.cooldowns.start(id, fight.now, frames);
+    for &(shared, frames) in &skill.cooldowns {
+        fight.cooldowns.start_shared(shared, fight.now, frames);
     }
     slow_down(model, fight, operator, skill.slows_as, &skill.slowdowns[path]);
     if skill.takes_control {
@@ -73,16 +76,17 @@ fn judge_path(model: &Model, fight: &Fight, id: SkillId) -> usize {
     taken.map(|(index, _)| 1 << index).sum()
 }
 
-/// Spends its SP and ultimate energy; the team gets ultimate energy for the natural SP in it.
-fn pay(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
+/// Spends its SP and ultimate energy; the team gets ultimate energy for the natural SP in it: at once for a skill cast
+/// beside another, which plays none of its frames.
+fn pay(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, beside: bool) {
     let skill = &model.skills[id.0];
     let natural = fight.sp.spend(&model.sp, fight.now, skill.sp_cost);
     for operator in (0..model.operators.len()).map(OperatorId).filter(|_| natural > 0.0) {
         let gain = natural * amount(fight, &model.operators[operator.0].energy_per_sp, Moment::with_count(1));
-        if skill.energy_comes.is_empty() {
+        if beside || skill.energy_comes.is_empty() {
             gain_energy(model, fight, operator, gain, EnergyFrom::SpentSp);
         }
-        for comes in &skill.energy_comes {
+        for comes in skill.energy_comes.iter().filter(|_| !beside) {
             let frame = fight.now + comes.at;
             let leaves = (!comes.detached).then_some(frame);
             let what = Coming::Energy { to: operator, amount: gain * comes.share };

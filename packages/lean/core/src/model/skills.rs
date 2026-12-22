@@ -14,8 +14,8 @@ pub struct Skill {
     pub kind: SkillKind,
     /// The attack a Staggered enemy can be finished with, once a Stagger.
     pub finisher: bool,
-    /// Cast beside the operator's running skill, which goes on.
-    pub beside: bool,
+    /// When it is cast beside the operator's running skill, which goes on.
+    pub beside: Condition,
     /// The player controls its operator from then on.
     pub takes_control: bool,
     pub sp_cost: f64,
@@ -28,13 +28,12 @@ pub struct Skill {
     pub goes_over: Vec<GoesOver>,
     /// Frames that hold off every skill.
     pub held_off: Vec<HeldOff>,
-    /// Frames from the cast to the end of its cooldown.
-    pub cooldown: Option<Frame>,
+    /// What a cast puts on cooldown, itself and what shares it, with the frames from the cast to the cooldown's end.
+    pub cooldowns: Vec<(SkillId, Frame)>,
     pub window: Option<WindowId>,
     pub duration: Frame,
-    /// Until this frame only some skills can cut it short, or until the mark, if a jump didn't skip that.
-    pub exclusive: Frame,
-    pub exclusive_mark: Option<Frame>,
+    /// Until then only some skills can cut it short: the first of these frames that no jump skipped, else the last.
+    pub exclusive: Vec<Frame>,
     pub hits: Vec<HitId>,
     /// What the cast takes of its operator's stacks, once its hits have been judged by them.
     pub uses: Vec<(StackId, f64)>,
@@ -77,6 +76,8 @@ pub struct GoesOver {
     /// Its last frame.
     pub until: Frame,
     pub skills: Vec<SkillId>,
+    /// Only while the skill is the chain's next step, whose condition was judged as this one started.
+    pub as_next_step: bool,
 }
 
 #[derive(Deserialize)]
@@ -136,6 +137,8 @@ pub enum Chain {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ChainStep {
     pub skill: SkillId,
+    /// Judged as the skill before it starts.
+    pub condition: Option<Condition>,
     pub from: Frame,
     pub until: Frame,
     /// Until then the attack button doesn't start a new chain.

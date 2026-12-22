@@ -131,6 +131,12 @@ impl Cooldowns {
         self.over[skill.0] = now + frames;
     }
 
+    /// Starts one that a cast shares: a longer one goes on.
+    pub fn start_shared(&mut self, skill: SkillId, now: Frame, frames: Frame) {
+        let over = &mut self.over[skill.0];
+        *over = (*over).max(now + frames);
+    }
+
     /// A running cooldown gets longer, or shorter by a negative number.
     pub fn add(&mut self, skill: SkillId, now: Frame, frames: Frame) {
         let over = &mut self.over[skill.0];

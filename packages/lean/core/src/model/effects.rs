@@ -50,6 +50,8 @@ pub struct Buff {
     pub link: bool,
     /// Its owner gains no ultimate energy meanwhile.
     pub blocks_energy: bool,
+    /// What its owner's attack button is meanwhile, wherever the chain is.
+    pub attack_button: Option<SkillId>,
     /// The share of the team's damage it records.
     pub records: Option<f64>,
     /// What its effects are multiplied by, read when it is given.

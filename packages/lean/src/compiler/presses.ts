@@ -1,7 +1,7 @@
 // What only a press asks about: what a skill waits for, the frames on which another cuts it short, and which skills an
 // operator's buttons can show.
 import { SKILL_BUTTONS, priorityOf, timingOf, type KitSkill, type Predicate, type SkillTiming } from "@efsim/engine";
-import type { Expressions, Reader } from "./expressions.ts";
+import type { Condition, Expressions, Reader } from "./expressions.ts";
 import { FINISHER } from "./hits.ts";
 import type { Owned, Team } from "./team.ts";
 
@@ -33,11 +33,39 @@ function enhancedAttacks(team: Team, operator: number): Predicate[] {
   });
 }
 
+/** Frames on which a skill goes over into some others. */
+export interface WayOver {
+  readonly from: number;
+  readonly to: number;
+  readonly skills: readonly string[];
+  /** Judged as the skill starts. */
+  readonly condition: Condition;
+}
+
+/** A skill's windows: a conditional one only where the kit says when. */
+export function waysOver(team: Team, expressions: Expressions, { part }: Owned<KitSkill>, reader: Reader): WayOver[] {
+  return timingOf(team.ctx, part.skillId).windows.flatMap(({ from, to, skills, conditional }) => {
+    if (!conditional) return [{ from, to, skills, condition: null }];
+    const ofKit = part.windows?.find((window) => window.from === from);
+    if (!ofKit) return [];
+    const { from: _from, if: when, ...rest } = ofKit;
+    team.gaps.rest(rest, "skill window", reader.where);
+    return [{ from, to, skills, condition: expressions.condition(when, reader) }];
+  });
+}
+
 /** When a skill makes way for another. */
-export function interruptions(team: Team, operator: number, timing: SkillTiming): object {
-  const goesOver = timing.windows.map(({ from, to, skills }) => ({ from, until: to, skills: team.skillsOf(operator, (x) => skills.includes(x.skillId)) }));
+export function interruptions(team: Team, operator: number, timing: SkillTiming, ways: readonly WayOver[], where: string): object {
+  const goesOver = ways.map(({ from, to, skills, condition }) => {
+    const into = (is: (skill: KitSkill) => boolean) => team.skillsOf(operator, (x) => skills.includes(x.skillId) && is(x));
+    // The chain's next step has judged the condition; nothing else the core has remembers it.
+    const isStep = (skill: KitSkill) => condition === null || skill.chainStep === true;
+    team.gaps.lackIf(from < timing.exclusiveFrames && into((x) => !isStep(x)).length > 0, where, "a conditional window into a skill that is no next step");
+    return { from, until: to, skills: into(isStep), asNextStep: condition !== null };
+  });
   const heldOff = timing.channels.flatMap(({ from, to, finisher, cantCastSkill }) => (cantCastSkill ? [{ from, until: to, butUltimates: finisher === true }] : []));
-  return { priority: Math.min(priorityOf(timing), TOP_PRIORITY), goesOver, heldOff };
+  const marks = (timing.interruptibleFrom ?? []).filter((mark) => mark < timing.exclusiveFrames);
+  return { priority: Math.min(priorityOf(timing), TOP_PRIORITY), goesOver, heldOff, exclusive: [...marks, timing.exclusiveFrames] };
 }
 
 /** The skills of each button of an operator, what replaces another first: one with a window of its own, one with a condition. */

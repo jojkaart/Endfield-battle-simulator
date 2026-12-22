@@ -66,9 +66,10 @@ function checkTriggers(team: Team, asked: readonly BattleEvent[]): void {
 
 function castAndBuffs(team: Team, compiled: Buffs, hear: (event: BattleEvent) => number[]): object {
   const isFinisher = (skillId: string) => team.data.skills[skillId]?.timing?.specification === FINISHER;
-  const cast = team.skills.map(({ operator, part: { skillId, kind, beside, followUpOnly } }) =>
-    hear({ type: "cast", frame: 0, operator: team.id(operator), skillId, kind, finisher: isFinisher(skillId), controlled: true, ...(beside ? { beside: true } : {}), ...(followUpOnly ? { followUp: true } : {}) }),
-  );
+  const cast = team.skills.map(({ operator, part: { skillId, kind, followUpOnly } }) => {
+    const event: BattleEvent = { type: "cast", frame: 0, operator: team.id(operator), skillId, kind, finisher: isFinisher(skillId), controlled: true, ...(followUpOnly ? { followUp: true } : {}) };
+    return [hear(event), hear({ ...event, beside: true })];
+  });
   const buffs = team.buffs.map(({ operator, part }, number) => {
     const named = { frame: 0, operator: team.id(operator), buff: part.id, ...(part.gameBuff ? { gameBuff: part.gameBuff } : {}) };
     const recipients = part.target === "enemy" ? [] : team.builds.flatMap((build, i) => (compiled.list[number]?.reaches[i] ? [build.operator] : []));
