@@ -223,6 +223,11 @@ impl Schedule {
         self.entries.retain(|x| x.of_cast(cast).is_none_or(|of| stays(x, of)));
     }
 
+    /// An operator no longer attacks by themselves.
+    pub fn cancel_attacks(&mut self, operator: OperatorId) {
+        self.entries.retain(|x| x.step != Step::TeammateAttack || x.due.clock != operator);
+    }
+
     pub fn cancel_hits(&mut self, hits: &[HitId]) {
         self.entries.retain(|x| !matches!(&x.due.what, Coming::Hit(coming) if hits.contains(&coming.hit)));
     }

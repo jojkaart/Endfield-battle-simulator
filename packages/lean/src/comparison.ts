@@ -118,7 +118,7 @@ interface CoreState {
   readonly casts: number;
   readonly now: number;
   readonly schedule: { readonly entries: readonly { readonly due: { readonly frame: number } }[] };
-  readonly acts: { readonly operators: readonly { readonly running: Acting | null; readonly chain: readonly (NextStep | null)[] }[] };
+  readonly acts: { readonly controlled: number; readonly operators: readonly { readonly running: Acting | null; readonly chain: readonly (NextStep | null)[] }[] };
   readonly buffs: { readonly active: readonly ActiveBuff[] };
   readonly statuses: Statuses;
   readonly stagger: { readonly bar: number; readonly staggered_until: number | null };
@@ -279,6 +279,7 @@ interface State {
   readonly acting: readonly string[];
   readonly buffs: readonly string[];
   readonly casts: number;
+  readonly controlled: number;
   readonly cooldowns: readonly number[];
   readonly energy: readonly number[];
   /** By operator, so far: for the SP the team spent, and from hits. */
@@ -325,6 +326,7 @@ function engineWords(state: TimelineState, names: Names): State {
     acting: names.operators.map((operator) => state.acting[operator]).map((x) => (x ? `${x.skill} of cast ${x.cast} from ${x.frame}` : "nothing")),
     buffs: state.buffs.map((x) => buffWords(`${x.owner} ${x.id}`, { given: x.appliedAt, ends: x.expiresAt, nextTick: x.nextTick, recorded: x.records?.total ?? 0, kept: x.cast !== undefined })).sort(),
     casts: state.casts.length,
+    controlled: names.operators.indexOf(state.controlled),
     cooldowns: names.skills.map((skill) => state.readyAt[skill.id] ?? 0),
     energy: names.operators.map((operator) => state.energy[operator] ?? 0),
     energyGiven: names.operators.map((operator) => state.energyGained[operator] ?? {}).map(({ sp = 0, hits = 0 }) => [sp, hits]),
@@ -375,6 +377,7 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
       return buffWords(`${owner} ${id}`, { given: x.given, ends: x.ends, nextTick: x.next_tick, recorded: x.recorded, kept: x.kept_by !== null });
     }).sort(),
     casts: state.casts,
+    controlled: state.acts.controlled,
     cooldowns: state.cooldowns.over,
     energy: state.energy.amounts,
     energyGiven: statistics.energy.map(({ fromSpentSp, fromHits }) => [fromSpentSp, fromHits]),

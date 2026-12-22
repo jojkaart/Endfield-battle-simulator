@@ -95,10 +95,11 @@ pub fn change_cooldowns(fight: &mut Fight, change: &CooldownChange, moment: Mome
 }
 
 /// `of_event`: who caused the event it answers.
-pub fn heal(model: &Model, fight: &mut Fight, heal: &Heal, by: OperatorId, of_event: OperatorId) {
+pub fn heal(fight: &mut Fight, heal: &Heal, by: OperatorId, of_event: OperatorId) {
+    let controlled = fight.acts.controlled();
     let mut add = |healed| fight.events.add(by, 1, Happened::Heal { healed, kind: heal.kind });
     match &heal.whom {
-        Healed::Controlled => add(model.controlled),
+        Healed::Controlled => add(controlled),
         Healed::EventOperator => add(of_event),
         Healed::Operators(operators) => operators.iter().copied().for_each(add),
     }

@@ -59,7 +59,7 @@ fn hear_one(model: &Model, fight: &mut Fight, index: usize, phase: Option<Phase>
     let acts = |id: &TriggerId| {
         let trigger = &model.triggers[id.0];
         let hears = phase.is_none_or(|phase| phase == trigger.phase)
-            && (!trigger.by_controlled || event.operator == model.controlled)
+            && (!trigger.by_controlled || event.operator == fight.acts.controlled())
             && trigger.only_from.as_ref().is_none_or(|kinds| kinds.contains(&from));
         hears && met(fight, trigger.condition.as_ref(), Moment::of(&event))
     };
@@ -147,7 +147,7 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, Cause { event, owner,
         Deed::ExtendBuff { buff, frames } => extend_buff(fight, *buff, frames, moment),
         Deed::GiveBuff(buff) => give_buff(model, fight, *buff, owner, moment),
         Deed::GiveSp(gains) => gain_sp(model, fight, gains.of(kind), owner, moment),
-        Deed::Heal(given) => heal(model, fight, given, owner, event.operator),
+        Deed::Heal(given) => heal(fight, given, owner, event.operator),
         Deed::HitStop(stop) => hit_stop(fight, owner, stop),
         Deed::Hits { hits, now } => schedule_hits(model, fight, hits, *now, event),
         Deed::JudgeJump { skill, jump } => judge_jump(model, fight, *skill, *jump, moment),

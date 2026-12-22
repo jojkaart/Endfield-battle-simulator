@@ -435,6 +435,15 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   (Typhoeus: docs/tried/2026-12-22-typhoeus-kept-under-shut.diff), that is a field of her opening, refused by name
   until set C has her.
 
+- *A teammate's ultimate takes control* (Laevatain's, Yvonne's), and the engine's player, who never swaps back, makes no
+  basic attack any more: Si, Laevatain, Liino and Gilberta (examples/si-laevatain-liino-gilberta), Si controlled, 300 s,
+  seed 1, make 382 without a rule and 1 with the one rule `{"when": {"ultimate": "Laevatain"}, "do": {"operator":
+  "Laevatain", "cast": "ultimate"}}`. Decided: the attack button is whoever is controlled, and the player swaps back once
+  what the ultimate gives its operator's own attacks is over; the Final Strike cue goes with it. Until then such a rule is
+  refused (rules.ts, "an ultimate that takes control"). The core has who is controlled as state (acting.rs `controlled`),
+  and asks it as a hit lands: the engine takes for a cast's hits who was controlled at the cast, so that Laevatain's own
+  ultimate would be a teammate's.
+
 **Those without a reason: remove from the engine first?** (principle 10; nothing removed in this round)
 
 - *A press waits for its operator's own hits.* Yes, but as a move: the game lets a player cut their own hits, so it is the
@@ -545,7 +554,7 @@ First: Ancient Canal, Eminent Repute, Grand Vision, Grizzled Edge, OBJ Velocitou
 |---|---|
 | `two interruptible marks` 4, `skill.windows` 2, `a conditional skill window` 2, `skill.cooldownGroup` 2, `skill.cooldownGroupSets` 1, `a chain with alternatives` 1, `skill.beside with a condition` 2, `buff.basicAttack` 1 | the compiled skill's lists get longer; `gates.rs` asks a condition |
 | `hit.world` 3, `action hits.world` 2, `hit.enemyDelay` 1, `hit.enemyHeld` 1, `a number of landings the fight changes` 2, `hit.landedCount` 1, `0 landings at 1 frames` 2, `0 landings at 11 frames` 1, `0 landings at 23 frames` 1, `0 landings at 35 frames` 1 | an entry of the schedule says whose clock; a number read as the cast starts (0 landings at a frame: none until the fight says more) |
-| `skill.takesControl` 2, `hit.followsControlled` 1, `action endControl` 1, `timing resets (a dilation back to 1)` 1, `a hit-stop on the target` 1 | the controlled operator becomes state: `fight`, not `model`; the last three are `stops.rs` and `holds.rs`, the very last also the deed (model/effects.rs `HitStop`) and the compiler's `hitStop` (acting.ts) |
+| `hit.followsControlled` 1, `action endControl` 1, `timing resets (a dilation back to 1)` 1, `a hit-stop on the target` 1 | the last three are `stops.rs` and `holds.rs`, the very last also the deed (model/effects.rs `HitStop`) and the compiler's `hitStop` (acting.ts) |
 | `event linkGained` 2 | a Link given, where set B gives it |
 | dives, dodges, the cues no list so far has | with the first list that needs them |
 

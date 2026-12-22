@@ -120,7 +120,7 @@ export class Expressions {
     const { rank, superArmor } = ctx.enemy;
     return evalContext(data, this.team.build(reader.operator), this.team.panel(reader.operator), reader.skillId, {
       team: builds,
-      controlled: this.team.id(this.team.controlled),
+      ...(this.team.takingControl.length === 0 ? { controlled: this.team.id(this.team.controlled) } : {}),
       enemyHp: 1,
       ...(rank !== undefined ? { enemyRank: rank } : {}),
       ...(superArmor && superArmor.initial === superArmor.staggered ? { enemySuperArmor: superArmor.initial } : {}),
@@ -173,6 +173,7 @@ export class Expressions {
       const needed = atLeast === undefined ? 0 : this.mustBeFixed(atLeast, reader, "a number of layers");
       return { layers: { buff: team.buff(reader.operator, predicate.buffLayers), atLeast: needed } };
     }
+    if ("controlled" in predicate) return { controlled: reader.operator };
     if ("enemyBuff" in predicate) return this.anyDebuff((buff) => buff.gameBuff === predicate.enemyBuff);
     if ("enemyModifier" in predicate) return this.anyDebuff(hasModifier(predicate.enemyModifier));
     if ("eventOperator" in predicate) {

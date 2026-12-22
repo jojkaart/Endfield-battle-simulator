@@ -36,6 +36,8 @@ export class Team {
   readonly panels: readonly StatPanel[];
   /** The operator the player plays, for the whole fight. */
   readonly controlled: number;
+  /** The teammates with a skill that puts them under the player's control. */
+  readonly takingControl: readonly number[];
   readonly skills: readonly Owned<KitSkill>[];
   readonly buffs: readonly Owned<KitBuff>[];
   /** In the order they act: the team's, then the kit's. */
@@ -50,6 +52,7 @@ export class Team {
     this.panels = this.builds.map((build) => ctx.panels.get(build.operator) as StatPanel);
     const controlled = ctx.scenario.controlled ?? this.builds[0]?.operator;
     this.controlled = this.builds.findIndex((build) => build.operator === controlled);
+    this.takingControl = this.kits.flatMap((kit, operator) => (operator !== this.controlled && kit.skills.some((skill) => skill.takesControl) ? [operator] : []));
     this.skills = this.owned((kit) => kit.skills);
     this.buffs = this.owned((kit) => kit.buffs);
     const actions = this.kits.flatMap((kit) => kit.triggers.flatMap((trigger) => allActions(trigger.do)));

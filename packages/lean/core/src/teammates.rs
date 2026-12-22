@@ -11,9 +11,6 @@ use crate::triggers::cast_skill;
 pub fn attack(model: &Model, fight: &mut Fight, operator: OperatorId, after: AttackAfter) {
     let own = &model.operators[operator.0];
     let now = fight.now;
-    if operator == model.controlled {
-        return;
-    }
     let opening = if after == AttackAfter::TheStart { now + own.opening_delay } else { now };
     let start = busy_until(model, fight, operator).map_or(now, |end| end + own.attack_delay).max(opening);
     if start > now {

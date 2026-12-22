@@ -97,8 +97,8 @@ fn happen(model: &Model, fight: &mut Fight, due: Due) {
 fn attack_the_team(model: &Model, fight: &mut Fight) {
     let start = fight.events.end();
     let attack = fight.enemy_attacks.take();
-    let met =
-        if attack == Attack::Charge { model.controlled.0..model.controlled.0 + 1 } else { 0..model.operators.len() };
+    let controlled = fight.acts.controlled().0;
+    let met = if attack == Attack::Charge { controlled..controlled + 1 } else { 0..model.operators.len() };
     met.for_each(|operator| fight.events.add(OperatorId(operator), 1, Happened::EnemyAttack(attack)));
     hear_new(model, fight, start, None);
 }

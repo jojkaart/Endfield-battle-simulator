@@ -46,6 +46,7 @@ import { LEVELS, byElement, byReaction } from "./words.ts";
 export interface Names {
   readonly operators: readonly string[];
   readonly controlled: number;
+  readonly takingControl: readonly number[];
   readonly skills: readonly { readonly operator: number; readonly id: string; readonly label: string }[];
   readonly hits: readonly { readonly operator: string; readonly skillId: string; readonly hitId: string }[];
   readonly buffs: readonly { readonly owner: string; readonly id: string }[];
@@ -117,6 +118,7 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
   const carried = team.builds.map((build) => ({ owner: build.operator, id: "link" }));
   return {
     controlled: team.controlled,
+    takingControl: team.takingControl,
     operators: team.builds.map((build) => build.operator),
     skills: team.skills.map(({ operator, part }) => ({ operator, id: part.skillId, label: part.label ?? part.skillId })),
     hits: parts.hits.names,

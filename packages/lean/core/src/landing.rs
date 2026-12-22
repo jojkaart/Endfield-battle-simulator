@@ -103,7 +103,7 @@ fn gain_from_hit(model: &Model, fight: &mut Fight, hit: &Hit, moment: Moment) ->
         gain_energy(model, fight, hit.operator, gain, EnergyFrom::AHit);
     }
     if let Some(given) = &hit.heals {
-        heal(model, fight, given, hit.operator, hit.operator);
+        heal(fight, given, hit.operator, hit.operator);
     }
     fight.events.since(start)
 }
@@ -111,6 +111,9 @@ fn gain_from_hit(model: &Model, fight: &mut Fight, hit: &Hit, moment: Moment) ->
 fn deal_stagger(model: &Model, fight: &mut Fight, hit: &Hit, moment: Moment) -> Range<usize> {
     let start = fight.events.end();
     let Some(stagger) = &hit.stagger else { return start..start };
+    if hit.staggers_only_controlled && fight.acts.controlled() != hit.operator {
+        return start..start;
+    }
     let stagger = amount(fight, stagger, moment);
     let blow = fight.stagger.take(&model.enemy, fight.now, stagger);
     for _ in 0..blow.nodes {

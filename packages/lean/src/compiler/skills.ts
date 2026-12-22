@@ -56,7 +56,7 @@ export class Skills {
     const { operator, part } = owned;
     const { ctx, gaps } = this.team;
     const reader = this.reader(owned);
-    const { skillId, kind, teamEnergy, jumps: _jumps, beside, comboWindow: _comboWindow, hits: ofKit, ...more } = part;
+    const { skillId, kind, teamEnergy, takesControl, jumps: _jumps, beside, comboWindow: _comboWindow, hits: ofKit, ...more } = part;
     // What only a press asks about (presses.ts), and dodges, which no simulation has.
     const { available: _available, followUpOnly: _followUpOnly, pressRing: _pressRing, chainStep: _chainStep, noDodge: _noDodge, ...rest } = more;
     gaps.rest(rest, "skill", reader.where);
@@ -72,6 +72,7 @@ export class Skills {
       kind,
       finisher: timing.specification === FINISHER,
       beside: beside === true,
+      takesControl: takesControl === true,
       spCost,
       energyCost,
       cooldown: cooldown > 0 ? (timing.startCdFrame ?? 0) + cooldown : null,
