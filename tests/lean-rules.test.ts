@@ -126,6 +126,13 @@ describe("the enemy's statuses", () => {
     expect(state.statuses.infliction).toMatchObject({ element: "fire", stacks: 4, ends: 645 });
   });
 
+  it("forgets an infliction and Vulnerable once their time is over", () => {
+    const skills = { fire: applies(inflict("fire", 2), { kind: "vulnerable" }), hit: { kind: "battle" }, again: applies(inflict("cryst")) } as const;
+    const after = (...then: [number, string][]) => play({ a: { skills } }, [[0, "a.fire"], ...then], { durationFrames: 640 });
+    expect(after([620, "a.hit"]).landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.fire 1"], [625, "a.hit 1"]]);
+    expect(after([620, "a.again"]).landed.map(([, what]) => what)).toEqual(["a.fire 1", "a.again 1"]);
+  });
+
   it("makes a reaction of the infliction another element meets, at the level of its stacks", () => {
     const { landed, state } = play({ a: { skills: { fire: applies(inflict("fire", 2)), cryst: applies(inflict("cryst")) } } }, [[0, "a.fire"], [40, "a.cryst"]], { durationFrames: 60 });
     expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.fire 1"], [45, "a.cryst 1"], [45, "a reaction cryst"]]);

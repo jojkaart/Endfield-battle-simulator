@@ -3,6 +3,7 @@
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import { LeanCore, amountOf, builtCore, compileFight, compileRules, type Part } from "@efsim/lean";
+import type { PolicyCue, PolicyStep } from "@efsim/engine";
 import { census, readFight } from "../scripts/lean.ts";
 import { play, type Act } from "./helpers/lean-rules.ts";
 import { leavesOf, withLeaf } from "./helpers/lean.ts";
@@ -25,6 +26,20 @@ describe("the kit compiler", () => {
   it("refuses what a rule of the core would be needed for", () => {
     expect(playing({ hits: [{ applies: [{ kind: "physicalStatus", status: "crush" }] }] })).toThrow("physical status crush isn't supported");
     expect(playing({ hits: [{ if: { enemyStaggered: true } }] })).toThrow("hit.if isn't supported");
+  });
+
+  it("refuses what it doesn't know of a rule list, in the list, a rule or a step", () => {
+    const [si] = names.operators as [string];
+    const other = names.operators.find((_, i) => i !== names.controlled) as string;
+    const list = (when: PolicyCue, step: PolicyStep, more: object = {}) => () => compileRules(names, { opener: [], rules: [{ when, do: step }], ...more });
+    const press: PolicyStep = { operator: si, cast: "battle" };
+    expect(list({ staggered: true }, press)).not.toThrow();
+    expect(list({ staggered: true }, press, { filler: "dive" })).toThrow("the rule list: filler dive");
+    expect(list({ staggered: true }, press, { madeUp: 1 })).toThrow("the rule list: list.madeUp");
+    expect(list({ staggered: true }, { ...press, madeUp: 1 } as PolicyStep)).toThrow("rule 1: step.madeUp");
+    expect(list({ staggered: true }, { operator: other, cast: "basic" })).toThrow(`rule 1: a basic attack of ${other}, whom the player doesn't control`);
+    expect(list({ staggered: true }, { ...press, shows: "Made up" })).toThrow("that shows Made up, no skill of theirs");
+    expect(list({ buff: { operator: si, buff: "made_up" } }, press)).toThrow("rule 1: buff made_up of");
   });
 
   it("takes every kit there is or says what it lacks for it", () => {
@@ -52,6 +67,7 @@ describe("the border", () => {
     const before = core.play([1], { rules });
     expect(() => core.play([1], { presses: [[0, 9999]] })).toThrow(/the lean core stopped: .*out of bounds/s);
     expect(core.play([1], { rules })).toEqual(before);
+    expect(() => core.play([1], { presses: [[9, 0], [3, 0]] })).toThrow("a press at frame 3 comes after frame 9 or the fight's end");
   });
 });
 

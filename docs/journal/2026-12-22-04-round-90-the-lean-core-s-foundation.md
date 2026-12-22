@@ -66,7 +66,7 @@ test is a synthetic kit through the compiler, played on both sides; listeners ar
   them stale and a mode to check them.
 - **Found on the way**: a fight shorter than a minute reported no damage for its first minute (a rule's own small test
   showed it, no whole fight did).
-- **The tests** hold the principles, 35 rules one by one, the refusals, the whole fights, and that every kind of entry of
+- **The tests** hold the principles, 36 rules one by one, the refusals, the whole fights, and that every kind of entry of
   the compiled fight matters or is on a list with why not.
 - **A changed .rs file** re-runs the tests that build the core and no other: before, scripts/test-inputs.ts had it among
   the inputs of every test.
@@ -76,8 +76,11 @@ in the core, contribution's data on request (the owner). Not equal to the old en
 of that kind met a rule this stage has. A settled rule with no reason found is listed, with whether to remove it from the
 engine first ([lean-core.md "Settled rules"](../design/lean-core.md#settled-rules)); none was removed.
 
-**The code review** (one, of the rules; the player's is part of the final one): buffs whose giver was missed, words the
-core lacked, events by name rather than by number, statuses no longer welded to a hit, tuples and bare numbers named,
-comments with the game's reason. All answered in commit aac5f8d2 but two: `met` stays a plain element until a forced
-reaction needs none (principle 2), and the statistics stay inside `Fight`, since taking them out adds a parameter to some
-25 functions.
+**The code reviews.** The first, of the rules: buffs whose giver was missed, words the core lacked, events by name rather
+than by number, statuses no longer welded to a hit, tuples and bare numbers named, comments with the game's reason. All
+answered in commit aac5f8d2 but two: `met` stays a plain element until a forced reaction needs none (principle 2), and the
+statistics stay inside `Fight`, since taking them out adds a parameter to some 25 functions. The final one, of the player,
+the gates and those answers: 900 random rule lists on both engines without a real difference. Fixed: a list's `filler`
+was never read and four mistakes in a list went unsaid (now refused by name), the comparison called an infliction that
+had run out a difference, presses out of order turned the clock back (now refused), and a file saved while cargo ran
+could keep a wrong core. The rest is the [preparation of stage 2](../design/lean-core.md#stage-2s-map).

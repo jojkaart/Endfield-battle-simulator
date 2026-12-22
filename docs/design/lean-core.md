@@ -267,7 +267,7 @@ less than the measurement can tell (×0.98 with them), so there is no switch for
 |---|---|
 | tests/lean-principles.test.ts | no ids of kits in the core; uses go one way; no rule reads the statistics, and a fight is the same with and without them; the ceilings; every kind, optional field and flag used by a kept kit; every state field read; memory level over hundreds of fights; seeds and teams don't touch each other |
 | tests/lean-comparison.test.ts, tests/slow/lean-comparison.test.ts | whole fights against the engine: each landing's frame, hit, cast and crit exactly, its damage within 1e-9 (the worst so far 7e-16: the order of sums), the state at the end and at frames between, the player's presses and report; the example team from both starts, and its about 100 other builds |
-| tests/lean-rules.test.ts | 35 rules, each on a made-up kit both engines play |
+| tests/lean-rules.test.ts | 36 rules, each on a made-up kit both engines play |
 | tests/lean-border.test.ts | what is refused and in which words; a stopped fight's reason; the auxiliary data's parts give the numbers sent |
 | tests/slow/lean-mutations.test.ts | each kind of entry of the compiled fight changed: another fight, or the entry is on the list of what these fights can't show, with why |
 
@@ -377,8 +377,23 @@ waits in a stop, above.
 work lies in different files. All three add variants to the enums of `model/` and `events.rs`, a line each: nobody changes
 another's. The number is of kits that need it.
 
-**Before the three start**, one of them alone: *crit mode `expected`* (three example teams play it: no roll, every
-landing the mean, `deal_damage` and `random.rs`), so that more teams compare from the first day.
+**First, a preparation by one agent** (from round 90's final review), so that the three can work side by side:
+
+- **Features all three need**: crit mode `expected` (three example teams play it: no roll, every landing the mean); events
+  by the skill behind them (19 kits). And what round 91 changed of a melee operator's hit-stops.
+- **Seams.** `act` in triggers.rs is split: each deed a call into its subsystem's file; the compiler's triggers.ts one
+  function per action. `zones()` calls one function of statuses.rs, empty until set A fills it. The four steps of applying
+  statuses in landing.rs become one thing a deed can call too. Lists that everyone adds to have one entry a line, sorted.
+- **Ceilings** raised once for the stage, by the lead.
+- **The player's tests**, which so far only whole fights hold: a rule's delay, the next one after a press, a cue gone for a
+  frame, a button that shows another skill, the opener before the rules, the ring coming and there, a combo behind an
+  older icon; the rule list's entries in the mutation test; some 60 random lists from a seed against the engine, in the
+  slow tests. The comparison also reads SP by source and energy by operator.
+- **Refused by name**: a finisher where an enhanced basic attack may take the attack button (Laevatain, Zhuang Fangyi,
+  Typhoeus: timing.ts enhancedBasic), until set C has the rule; a jump inside the frames another one skips.
+- Smaller: a combo without a window always counts as the next one of the key (gates.rs `combo_next`; it matters with
+  Camille). The player picks a press and ends the opener in one function (player.rs `next_press`), which could say "a press",
+  "waits" or "nothing left" instead.
 
 **Set A, what a hit does to the enemy.** `afflict.rs`, `landing.rs`, `statuses.rs`; `hits.ts`, `classes.ts`.
 
@@ -386,10 +401,11 @@ landing the mean, `deal_damage` and `random.rs`), so that more teams compare fro
 |---|---|
 | a hit's condition (19), Stagger alone (3) | a condition on the hit, judged first in `land_hit`: `met` and `return`; Stagger alone is a hit without damage |
 | branches (6), bonuses under a condition (4) | hits of their own with opposite conditions; the fixed part of a bonus folds, the rest is `extra` as there is |
-| Electric and Nature inflictions (9), so Electrification and Corrosion | the infliction and the reaction are there; what these two change of a zone goes into `damage.rs` `zones()`, after the buffs, by one function of the statuses |
+| Electric and Nature inflictions (9), so Electrification and Corrosion | the infliction and the reaction are there; what these two change of a zone is one function of `statuses.rs`, called by `zones()`; Corrosion grows on the enemy's clock, so `holds.rs` has a part |
 | a reaction without its infliction (9), a burst without one (1) | an application that calls `react` with a level; its event has no element met |
 | Knock Down (4), Crush (3), Breach (1), statuses used up (2) | `lift` made general over the physical statuses: which stacks it takes, its strength by them |
 | applications after the damage (5), by a trigger (6) | the afflict phases called a second time, and from a deed: they don't ask for a hit |
+| buffs a hit gives after its damage (9), under a condition (4) | the list of `give_before_damage` a second time, with a condition |
 | the element of the event, window or enemy (3) | a kind of element judged when it is applied |
 | one kit each | the enemy's physical status or Stagger as a condition, a status hit's own multiplier, a hit counted as a reaction or a status, tweaks of a status, Vulnerable's or an infliction's stacks as a value, using up some of the stacks, bonus vs Staggered in the panel |
 | listening to a Shatter (3) | the event is there; the rule of the Lift that Shatters (above) comes with it |
@@ -403,7 +419,6 @@ First kits that need nothing else: Wulfgard, Aethertech.
 |---|---|
 | kit stacks: gained, asked for, heard (12) | first try a stack as a buff without effects and with a limit; a file of its own only for what that can't say (a stack kept at its cap, taken in part) |
 | modifiers under a condition (9), against an enemy with a debuff (4), a percent of an attribute (4) | a condition beside the `Effect`, judged in `zones()`: measure, it is the hottest loop |
-| buffs a hit gives after its damage (9), under a condition (4) | the list of `give_before_damage` a second time, with a condition |
 | energy from a trigger (7), blocked energy (8), taken away (1), in several parts (3) | a deed; a frame until which an operator gains none, in `Energy`; several `energyComes` |
 | a priority the fight changes (7) | a value read when the buff is given |
 | values: a condition's two sides, the least of two, layers, a stack (6) | variants of `Value` |
@@ -422,7 +437,8 @@ First: Ancient Canal, Eminent Repute, Grand Vision, Grizzled Edge, OBJ Velocitou
 | feature (kits) | how |
 |---|---|
 | a trigger's cooldown (31), on the world's clock (7), by who set it off (2) | the frame it is over, by trigger, in a file of its own beside `buffs`; `holds.rs` moves those on the world's clock |
-| events by the skill behind them (19), of the controlled operator (14), of whoever (4) | listeners: who and what kind are known where the event is made; the compiler answers for each |
+| events of the controlled operator (14), of whoever (4) | listeners: who is known where the event is made; the compiler answers for each |
+| finishers while an enhanced basic attack has the button (3) | `gates.rs` and the player's `attack`, as timing.ts enhancedBasic |
 | the fight's start (18) | an event before the first frame |
 | the enemy's attacks (7), a charge (1) | a coming thing on the enemy's clock |
 | at most so often a cast (5) or a fight (1), a chance (3) | counts beside the cooldown; a draw of the fight's random numbers |
@@ -433,7 +449,7 @@ First: Ancient Canal, Eminent Repute, Grand Vision, Grizzled Edge, OBJ Velocitou
 | taking control (2), hits of whoever is controlled (1), a slow-down cut short (1), ending a control (1) | the controlled operator becomes state: `fight`, not `model` |
 | dives, dodges, the cues no list so far has | with the first list that needs them |
 
-First: about thirty weapons and gear sets that lack only this: Umbral Torch, Rational Farewell, Never Rest, and so on.
+First: about thirty weapons and gear sets that lack only this and the preparation: Umbral Torch, Rational Farewell, Never Rest, and so on.
 
 **Deleted in stage 1 because nothing that plays used it**, so to write again with its first kit, not to look for: enemy
 attacks, listeners on Combustion's ticks, control actions and their timers, conditions on being controlled, a value's two

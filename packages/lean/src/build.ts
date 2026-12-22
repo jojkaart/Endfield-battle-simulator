@@ -36,17 +36,25 @@ export function lintCore(): string | undefined {
   return found.length > 0 ? found.join("\n") : undefined;
 }
 
-/** The path of the core built from the crate as it is now. */
-export function builtCore(): string {
+/** Names the crate's files as they are now. */
+function state(): string {
   const hash = createHash("sha256");
   for (const file of sources()) hash.update(`${file}\n`).update(readFileSync(join(CRATE, file)));
-  const kept = join(KEPT, `${hash.digest("hex").slice(0, 16)}.wasm`);
+  return hash.digest("hex").slice(0, 16);
+}
+
+/** The path of the core built from the crate as it is now. */
+export function builtCore(): string {
+  const now = state();
+  const kept = join(KEPT, `${now}.wasm`);
   if (existsSync(kept)) return kept;
   const run = cargo("build", "--release", "--locked", "--target", TARGET);
   if (run.status !== 0) {
     const missing = `if the target ${TARGET} is missing: rustup target add ${TARGET}, in packages/lean/core`;
     throw new Error(`the lean core doesn't build (${missing}):\n${run.stderr}`);
   }
+  // A file saved while cargo ran may be in it or not.
+  if (state() !== now) return builtCore();
   mkdirSync(KEPT, { recursive: true });
   // Another process may build the same files: each puts a whole file in place.
   const own = `${kept}.${process.pid}`;

@@ -20,10 +20,14 @@ const REFUSED = "staggered";
 
 export function compileRules(names: Names, given: RuleList): object {
   const list = effectiveRules(given);
+  // Its sets are in its rules' cues by now.
+  const { opener: first, rules: givenRules, filler, sets: _sets, description: _description, ...rest } = list;
   const compiler = new RuleCompiler(names);
-  const opener = list.opener.map((step) => compiler.step(step));
+  compiler.gaps.rest(rest, "list", "the rule list");
+  compiler.gaps.lackIf(filler === "dive", "the rule list", "filler dive");
+  const opener = first.map((step) => compiler.step(step));
   const streams = ruleDelayKeys(list);
-  const rules = list.rules.map((rule, number) => ({ ...compiler.rule(`rule ${number + 1}`, rule), stream: streams[number] }));
+  const rules = givenRules.map((rule, number) => ({ ...compiler.rule(`rule ${number + 1}`, rule), stream: streams[number] }));
   compiler.gaps.refuse();
   const player = { reaction: POLICY_REACTION_SECONDS * FRAMES_PER_SECOND, varies: POLICY_JITTER, patience: Math.round(POLICY_WAIT_SECONDS * FRAMES_PER_SECOND) };
   return { opener, rules, presses: compiler.presses.length, player };
@@ -42,18 +46,25 @@ class RuleCompiler {
 
   rule(where: string, rule: RuleList["rules"][number]): object {
     this.where = where;
-    const cue = this.cue(rule.when, "comboLit");
+    const { when, do: _do, note: _note, set: _set, ...rest } = rule;
+    this.gaps.rest(rest, "rule", where);
+    const cue = this.cue(when, "comboLit");
     // A combo whose icon is up may be behind an older one: then the player waits.
-    const atPress = readsCombo(rule.when) ? this.cue(rule.when, "comboNext") : null;
+    const atPress = readsCombo(when) ? this.cue(when, "comboNext") : null;
     return { cue, atPress, steps: stepsOf(rule).map((step) => this.step(step)) };
   }
 
-  step({ operator, cast, shows }: PolicyStep): object {
+  step({ operator, cast, shows, ...rest }: PolicyStep): object {
+    this.gaps.rest(rest, "step", this.where);
     const press = this.press(operator, cast);
-    if (cast === "basic") return { input: "attack", press };
-    this.gaps.lackIf(cast === "dive" || cast === "finisher", this.where, `a ${cast} press`);
     const number = this.operator(operator);
+    if (cast === "basic") {
+      this.gaps.lackIf(number !== this.names.controlled, this.where, `a basic attack of ${operator}, whom the player doesn't control,`);
+      return { input: "attack", press };
+    }
+    this.gaps.lackIf(cast === "dive" || cast === "finisher", this.where, `a ${cast} press`);
     const shown = this.names.skills.flatMap((skill, i) => (skill.operator === number && skill.label === shows ? [i] : []));
+    this.gaps.lackIf(shows !== undefined && shown.length === 0, this.where, `a button of ${operator} that shows ${shows}, no skill of theirs,`);
     return { input: { button: { operator: number, kind: cast, shows: shows === undefined ? null : shown } }, press };
   }
 
@@ -83,7 +94,9 @@ class RuleCompiler {
     }
     if ("buff" in cue) {
       const { operator, buff } = cue.buff;
-      return { fight: { buff: this.names.buffs.findIndex((x) => x.owner === operator && x.id === buff) } };
+      const number = this.names.buffs.findIndex((x) => x.owner === operator && x.id === buff);
+      this.gaps.lackIf(number < 0, this.where, `buff ${buff} of ${operator}, which nothing gives,`);
+      return { fight: { buff: number } };
     }
     this.gaps.lack(this.where, `cue ${Object.keys(cue)[0]}`);
     return REFUSED;

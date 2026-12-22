@@ -34,9 +34,11 @@ pub struct Run {
 /// What the player knows about a rule.
 #[derive(Clone, Copy, Default)]
 struct Watch {
-    /// Since when the cue is there; the press follows from `ready_at` on.
+    /// The frame from which the player presses; None while the cue is away.
     ready_at: Option<Frame>,
+    /// As the frame began: another press on it doesn't change it.
     may_press: bool,
+    /// How many of its stream were drawn.
     delays: u32,
 }
 
@@ -60,7 +62,7 @@ struct Player {
 }
 
 /// What a step's button does now.
-enum Press {
+enum ButtonNow {
     Starts(SkillId),
     NotYet,
     /// It shows another skill.
@@ -150,14 +152,14 @@ impl Player {
 
     fn next_to_come(&mut self, model: &Model, list: &RuleList, fight: &Fight) -> Option<SkillId> {
         while let Some(step) = steps_to_come(list, self.to_come).get(self.to_come.next) {
-            let press = press_now(model, fight, step);
+            let button = button_now(model, fight, step);
             let given_up = fight.now - self.to_come.since >= list.player.patience;
-            if matches!(press, Press::NotYet) && !given_up {
+            if matches!(button, ButtonNow::NotYet) && !given_up {
                 return None;
             }
             self.to_come.next += 1;
             self.to_come.since = fight.now;
-            if let Press::Starts(skill) = press {
+            if let ButtonNow::Starts(skill) = button {
                 self.last[step.press] = Some(fight.now);
                 return Some(skill);
             }
@@ -180,9 +182,10 @@ impl Player {
             if awaited == Some(operator) || (fight.now < ready_at && ring != Ring::On) {
                 continue;
             }
-            let Press::Starts(skill) = press_now(model, fight, &rule.steps[0]) else { continue };
+            let ButtonNow::Starts(skill) = button_now(model, fight, &rule.steps[0]) else { continue };
             self.last[rule.steps[0].press] = Some(fight.now);
             self.run.followed[index] += 1;
+            // A cue that stays is seen anew on the next frame.
             self.react(list, index, fight.now + 1);
             self.to_come = ToCome { rule: Some(index), next: 1, since: fight.now };
             return Some(skill);
@@ -218,19 +221,19 @@ fn ring_of(model: &Model, fight: &Fight, rule: &Rule) -> Ring {
     shown(model, fight, *operator, *kind).map_or(Ring::None, |skill| ring(model, fight, skill))
 }
 
-fn press_now(model: &Model, fight: &Fight, step: &Step) -> Press {
+fn button_now(model: &Model, fight: &Fight, step: &Step) -> ButtonNow {
     let starts = match &step.input {
         Input::Attack => attack(model, fight),
         Input::Button { operator, kind, shows } => {
-            let Some(skill) = shown(model, fight, *operator, *kind) else { return Press::NotYet };
+            let Some(skill) = shown(model, fight, *operator, *kind) else { return ButtonNow::NotYet };
             if shows.as_ref().is_some_and(|shows| !shows.contains(&skill)) {
-                return Press::Other;
+                return ButtonNow::Other;
             }
             let waits = ring(model, fight, skill) == Ring::Coming;
             Some(skill).filter(|&skill| !waits && can_start(model, fight, skill))
         }
     };
-    starts.map_or(Press::NotYet, Press::Starts)
+    starts.map_or(ButtonNow::NotYet, ButtonNow::Starts)
 }
 
 /// The attack button: a Staggered enemy's finisher, the next step of the chain, or a new one.

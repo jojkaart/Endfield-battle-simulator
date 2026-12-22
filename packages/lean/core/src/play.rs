@@ -19,6 +19,8 @@ use crate::zones::Zone;
 pub fn play_presses(model: &Model, fight: &mut Fight, presses: &[(Frame, SkillId)]) {
     teammates::start(model, fight);
     for &(frame, skill) in presses {
+        let in_order = (fight.now..=model.fight_frames).contains(&frame);
+        assert!(in_order, "a press at frame {frame} comes after frame {} or the fight's end", fight.now);
         advance(model, fight, frame);
         cast_skill(model, fight, skill, false);
     }
