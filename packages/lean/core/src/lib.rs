@@ -1,0 +1,39 @@
+//! The lean core: a compiled fight played by the game's rules (docs/design/lean-core.md). Each file uses only those
+//! above it, but for triggers and landings, which set each other off.
+
+mod ids;
+mod time;
+
+mod listeners;
+mod model;
+
+mod events;
+
+mod acting;
+mod buffs;
+mod random;
+mod resources;
+mod schedule;
+mod stagger;
+mod statistics;
+mod statuses;
+mod stops;
+mod windows;
+
+mod fight;
+
+mod conditions;
+mod damage;
+mod holds;
+
+mod afflict;
+mod giving;
+mod landing;
+mod triggers;
+
+mod casts;
+mod teammates;
+
+mod play;
+
+mod border;

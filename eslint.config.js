@@ -117,7 +117,7 @@ export default tseslint.config(
     rules: {
       "@typescript-eslint/no-non-null-assertion": "off",
       "@typescript-eslint/no-unused-expressions": "off",
-      "no-restricted-imports": ["error", { patterns: [{ group: ["@efsim/*", "!@efsim/engine", "../../*", "node:*"], message: "The lean package reads the engine through its façade (@efsim/engine) and nothing else." }] }],
+      "no-restricted-imports": ["error", { patterns: [{ group: ["@efsim/*", "!@efsim/engine", "../../*"], message: "The lean package reads the engine through its façade (@efsim/engine) and nothing else." }] }],
     },
   },
   {

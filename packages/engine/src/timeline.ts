@@ -48,7 +48,7 @@ export { everyTarget, targetEnemy } from "./timeline/targets.ts";
 // timeline only through this façade (and core.ts), never timeline/* (lint). Probes and keys of planning states.
 export type { CastRef, Scheduled } from "./timeline/state.ts";
 export { ofKind } from "./timeline/schedule.ts";
-export { LINK_FRAMES } from "./timeline/rules.ts";
+export { CHAIN_CACHE_FRAMES, LINK_FRAMES } from "./timeline/rules.ts";
 export { attrTotal } from "./timeline/context.ts";
 export { addBuff } from "./timeline/actions.ts";
 export { damageOptions, failedPart, predicateWords, scenarioFactorModifiers, situationAt } from "./timeline/situation.ts";

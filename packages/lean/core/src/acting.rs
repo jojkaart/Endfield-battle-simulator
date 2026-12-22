@@ -1,0 +1,137 @@
+//! Who does what: each operator's running skill, how far it is, and the next step of their basic attacks.
+
+use crate::ids::{CastId, OperatorId, SkillId};
+use crate::model::{Chain, Model};
+use crate::time::{Frame, Hold};
+use serde::Serialize;
+
+#[derive(Clone, Copy, Serialize)]
+pub struct Acting {
+    pub skill: SkillId,
+    pub cast: CastId,
+    /// A teammate's own attack, which any skill of theirs can cut short.
+    pub by_itself: bool,
+    /// The frame it began, later by what held its operator's clock.
+    started: Frame,
+    jumps: [Option<JumpTaken>; 4],
+}
+
+#[derive(Clone, Copy, Serialize)]
+struct JumpTaken {
+    on: Frame,
+    from: Frame,
+    to: Frame,
+}
+
+impl Acting {
+    /// When the skill reaches one of its frames: one it skips, when it skips it.
+    pub fn frame_of(&self, skill_frame: Frame) -> Frame {
+        let mut frame = self.started + skill_frame;
+        for jump in self.jumps.iter().flatten().filter(|jump| skill_frame > jump.from) {
+            if skill_frame < jump.to {
+                return jump.on;
+            }
+            frame -= jump.to - jump.from;
+        }
+        frame
+    }
+
+    /// The frame of the skill that plays now.
+    pub fn skill_frame(&self, now: Frame) -> Frame {
+        let taken = self.jumps.iter().flatten().filter(|jump| jump.on <= now);
+        now - self.started + taken.map(|jump| jump.to - jump.from).sum::<Frame>()
+    }
+
+    /// The frame from which any skill can cut it short.
+    pub fn free_from(&self, model: &Model) -> Frame {
+        let skill = &model.skills[self.skill.0];
+        let skipped = |mark: Frame| self.jumps.iter().flatten().any(|jump| mark > jump.from && mark < jump.to);
+        let mark = skill.exclusive_mark.filter(|&mark| !skipped(mark)).unwrap_or(skill.exclusive);
+        self.frame_of(skill.duration).min(self.frame_of(mark.min(skill.exclusive)))
+    }
+}
+
+/// A step of the basic attacks that can come next, on frames of the fight.
+#[derive(Clone, Copy, Serialize)]
+pub struct NextStep {
+    pub skill: SkillId,
+    pub from: Frame,
+    pub until: Frame,
+}
+
+#[derive(Clone, Copy, Default, Serialize)]
+struct OperatorActs {
+    running: Option<Acting>,
+    last_cast: Option<CastId>,
+    chain: [Option<NextStep>; 2],
+}
+
+#[derive(Clone, Serialize)]
+pub struct Acts {
+    operators: Vec<OperatorActs>,
+}
+
+impl Acts {
+    pub fn new(model: &Model) -> Acts {
+        Acts { operators: vec![OperatorActs::default(); model.operators.len()] }
+    }
+
+    pub fn running(&self, operator: OperatorId) -> Option<&Acting> {
+        self.operators[operator.0].running.as_ref()
+    }
+
+    /// The running cast, or the last one: its hits may still be on their way.
+    pub fn last_cast(&self, operator: OperatorId) -> Option<CastId> {
+        let acts = &self.operators[operator.0];
+        acts.running.map(|acting| acting.cast).or(acts.last_cast)
+    }
+
+    pub fn next_step(&self, operator: OperatorId) -> Option<NextStep> {
+        self.operators[operator.0].chain[0]
+    }
+
+    /// A cast beside the running skill leaves that running.
+    pub fn cast_beside(&mut self, operator: OperatorId, cast: CastId) {
+        self.operators[operator.0].last_cast = Some(cast);
+    }
+
+    pub fn start(&mut self, model: &Model, (skill, cast): (SkillId, CastId), now: Frame, by_itself: bool) {
+        let acts = &mut self.operators[model.skills[skill.0].operator.0];
+        acts.last_cast = Some(cast);
+        acts.running = Some(Acting { skill, cast, by_itself, started: now, jumps: [None; 4] });
+        acts.chain = match &model.skills[skill.0].chain {
+            Chain::Steps(steps) => std::array::from_fn(|index| {
+                let step = steps.get(index)?;
+                Some(NextStep { skill: step.skill, from: now + step.from, until: now + step.until })
+            }),
+            Chain::Kept(frames) => {
+                let kept = acts.chain[0].filter(|step| step.until >= now);
+                [kept.map(|step| NextStep { from: now, until: now + frames, ..step }), None]
+            }
+            Chain::Over => [None; 2],
+        };
+    }
+
+    pub fn end(&mut self, operator: OperatorId) {
+        self.operators[operator.0].running = None;
+    }
+
+    pub fn jump(&mut self, operator: OperatorId, now: Frame, (from, to): (Frame, Frame)) {
+        let running = self.operators[operator.0].running.as_mut().expect("a jump of an operator without a skill");
+        let free = running.jumps.iter_mut().find(|jump| jump.is_none()).expect("more than four jumps in a cast");
+        *free = Some(JumpTaken { on: now, from, to });
+    }
+
+    /// The operator's clock stands still.
+    pub fn hold(&mut self, operator: OperatorId, hold: Hold) {
+        let acts = &mut self.operators[operator.0];
+        if let Some(acting) = &mut acts.running {
+            acting.started += hold.frames;
+            acting.jumps.iter_mut().flatten().for_each(|jump| jump.on += hold.frames);
+        }
+        for step in acts.chain.iter_mut().flatten() {
+            hold.delays(&mut step.from);
+            hold.delays(&mut step.until);
+        }
+    }
+}

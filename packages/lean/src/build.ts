@@ -1,0 +1,49 @@
+// Builds the Rust core (packages/lean/core) to WebAssembly, once per state of its files: whoever loads the core gets the
+// one its files say, and nobody has to remember a build step.
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(fileURLToPath(import.meta.url), "../../../..");
+/** The crate; the name also puts its files among the inputs of every test that loads the core (scripts/test-inputs.ts). */
+const CRATE = join(ROOT, "packages/lean/core");
+const KEPT = join(ROOT, "node_modules/.cache/efsim/lean");
+const TARGET = "wasm32-unknown-unknown";
+
+/** Runs cargo in the crate; its own words where it isn't installed. */
+export function cargo(...args: string[]): SpawnSyncReturns<string> {
+  const env = { ...process.env, CARGO_TARGET_DIR: join(KEPT, "target"), CARGO_TERM_COLOR: "never" };
+  const run = spawnSync("cargo", args, { cwd: CRATE, encoding: "utf8", env });
+  if (!run.error) return run;
+  throw new Error(
+    `the lean core is written in Rust, and cargo doesn't start here (${run.error.message}): install rustup ` +
+      "(https://rustup.rs), which then fetches the version packages/lean/core/rust-toolchain.toml names",
+  );
+}
+
+function sources(): string[] {
+  const code = readdirSync(join(CRATE, "src"), { recursive: true, encoding: "utf8" });
+  const rust = code.filter((file) => file.endsWith(".rs")).sort();
+  return ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ...rust.map((file) => `src/${file}`)];
+}
+
+/** The path of the core built from the crate as it is now. */
+export function builtCore(): string {
+  const hash = createHash("sha256");
+  for (const file of sources()) hash.update(`${file}\n`).update(readFileSync(join(CRATE, file)));
+  const kept = join(KEPT, `${hash.digest("hex").slice(0, 16)}.wasm`);
+  if (existsSync(kept)) return kept;
+  const run = cargo("build", "--release", "--locked", "--target", TARGET);
+  if (run.status !== 0) {
+    const missing = `if the target ${TARGET} is missing: rustup target add ${TARGET}, in packages/lean/core`;
+    throw new Error(`the lean core doesn't build (${missing}):\n${run.stderr}`);
+  }
+  mkdirSync(KEPT, { recursive: true });
+  // Another process may build the same files: each puts a whole file in place.
+  const own = `${kept}.${process.pid}`;
+  copyFileSync(join(KEPT, "target", TARGET, "release/lean_core.wasm"), own);
+  renameSync(own, kept);
+  return kept;
+}

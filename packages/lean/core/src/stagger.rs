@@ -1,0 +1,54 @@
+//! The enemy's Stagger bar.
+
+use crate::model::EnemyRules;
+use crate::time::{Frame, Hold};
+use serde::Serialize;
+
+#[derive(Clone, Serialize)]
+pub struct Stagger {
+    /// What is left of it.
+    bar: f64,
+    /// The end of the Stagger it broke into; the bar is full again after it.
+    staggered_until: Option<Frame>,
+    /// Each Stagger can be finished once.
+    finished: bool,
+}
+
+/// What a hit did to the bar.
+pub struct Blow {
+    pub nodes: usize,
+    pub broke: bool,
+}
+
+impl Stagger {
+    pub fn new(rules: &EnemyRules) -> Stagger {
+        Stagger { bar: rules.stagger_bar, staggered_until: None, finished: false }
+    }
+
+    pub fn staggered(&self, now: Frame) -> bool {
+        self.staggered_until.is_some_and(|end| end > now)
+    }
+
+    pub fn finish(&mut self) {
+        self.finished = true;
+    }
+
+    /// Takes a hit's Stagger off the bar; a Staggered enemy takes none.
+    pub fn take(&mut self, rules: &EnemyRules, now: Frame, amount: f64) -> Blow {
+        if amount <= 0.0 || self.staggered(now) {
+            return Blow { nodes: 0, broke: false };
+        }
+        let before = if self.staggered_until.is_some() { rules.stagger_bar } else { self.bar };
+        self.bar = (before - amount).max(0.0);
+        self.finished = false;
+        let broke = self.bar == 0.0;
+        self.staggered_until = broke.then_some(now + rules.staggered_frames);
+        let passed = rules.stagger_nodes.iter().filter(|&&node| before > node && self.bar <= node);
+        Blow { nodes: passed.count(), broke }
+    }
+
+    /// The enemy's clock stands still.
+    pub fn hold(&mut self, hold: Hold) {
+        self.staggered_until.iter_mut().for_each(|end| hold.delays(end));
+    }
+}

@@ -9,52 +9,60 @@ who knows the game can check it, with tests that hold the principles. The engine
 **For whom.** Stage 2's three agents, who add kit features side by side, and whoever checks a rule by reading it. The
 prototype is the specification and the test oracle, not the text.
 
-**The border is one function that takes a text and gives one back.** The compiler returns a plain nested object (`skills`,
-`hits`, `buffs`, conditions as `{ all: [{ buff: 3 }, …] }`), it crosses as JSON, and `model.rs` reads it into structs and
-enums. The Rust structs are the one description: a field that is missing, one that nobody reads or a word no enum has is
-refused at load, by its path (`skills[3].cooldown`). A press schedule or a seed goes in the same way, the report or the
-landings and end state come out. That needs a JSON reader (no crates), about 100 lines, and about a millisecond a team, of
-some 16 for compiling it. For it there are no numbered opcodes, no table list kept twice, no offsets, `unsafe` in one
-place, and a compiled fight that can be printed, diffed and written by hand in a rule's test.
+**Written afresh, not ported file by file.** Carving up the working port needs both hand-overs at once for as long as it
+lasts, everything numbered twice. The engine and the TypeScript prototype judge every step instead.
 
-**The core** (`packages/lean/core/src/`). `Model` is read-only; `Fight` is the state: one struct of the subsystems' structs,
-each of fixed size with private fields, so only its file changes it. A rule is a function of `(&Model, &mut Fight, …)`.
+**The border is one text each way.** The compiler returns a plain nested object (`skills`, `hits`, `buffs`, conditions as
+`{ all: [{ buff: 3 }, …] }`), which crosses as JSON; `model.rs` and `listeners.rs` are its one description, and what they
+don't know, or miss, is refused at load by its path. `core.ts` refuses `undefined` and numbers that aren't finite, which
+JSON would turn into "none". One call plays a list of fights and answers with their statistics; every landing and the last
+state only on request. A panic's text reaches Node, and the instance goes.
 
-| file | what it holds |
+**The core** (`packages/lean/core/src/`): `Model` is read-only; `Fight` is the state, a struct of each subsystem's struct
+with private fields. A rule is a function of `(&Model, &mut Fight, …)`. Each file uses only those above it, but for
+triggers and landings, which set each other off.
+
+| files | what they hold |
 |---|---|
-| `json.rs`, `model.rs`, `border.rs` | reading and writing text; the compiled fight; the one function Node calls |
-| `conditions.rs` | whether a condition holds, what a value is |
-| `schedule.rs` | what is still to come: an enum of the kinds, in the order of a frame |
-| `buffs.rs` | the active buffs: give, end, run out, tick, used up by a cast |
-| `damage.rs` | a class's sums, a hit's number, its crit, the landings |
-| `resources.rs`, `windows.rs` | SP, ultimate energy, Stagger, cooldowns; combo windows |
-| `enemy.rs` | inflictions, reactions, Vulnerable, Lift, Shatter |
-| `clocks.rs` | slow-downs, and whose timers each holds |
-| `events.rs`, `triggers.rs` | what happened and who hears it; what a trigger does |
-| `landing.rs` | a landing as the list of its phases |
-| `casts.rs`, `teammates.rs` | a press, its chain, jumps and end; a teammate's own attacks |
-| `fight.rs`, `gates.rs`, `player.rs` | the loop; what a press waits for; the player that follows a rule list |
+| `ids`, `time`, `listeners`, `model` | numbers of things; frames and clocks that stand still; the compiled fight |
+| `events` | what happened, one queue; whoever adds events has them heard |
+| `acting`, `buffs`, `resources`, `schedule`, `stagger`, `statuses`, `stops`, `windows`, `random` | the state, a subsystem each: its timers and what holds them |
+| `statistics` | what the rules tell and no rule reads |
+| `fight` | the state together |
+| `conditions`, `damage`, `holds` | what the rules read; a hit's number; whose timers a stop holds |
+| `afflict`, `giving`, `landing`, `triggers` | statuses, buffs, a landing's phases, what a trigger does |
+| `casts`, `teammates`, `play`, `border` | a press and its path; a teammate's own attacks; the loop; what Node calls |
 
-**One core for any team** follows: `load` replaces the model, and Rust has no second closure to slow down.
+**Folded by the compiler**: a zone's start (the whole ATK behind the enemy's defence, resistance, Arts Intensity), each
+modifier's worth in its class, a status's strength by level, Stagger with the operator's strength and what the enemy takes,
+energy's efficiency, who hears each event. What a class's and a hit's numbers were made of stays in Node beside the names
+(`folded.ts`: the number is always worked out from its recorded parts, so they can't differ), for a report.
 
-**Folded by the compiler.** Damage is ATK × a product of zones that start at what the panel gives: base ATK, ATK %, flat
-ATK, attributes and defence go into the ATK sum's start and into each ATK buff's share, resistance and Arts Intensity into
-theirs. A status's strength by level takes in the level coefficient; Stagger dealt the operator's strength and the enemy's
-taken; energy the efficiency; the SP rate the frame rate; every event its listeners.
+**Libraries**: `serde` and `serde_json` read and write the text, `serde_path_to_error` says where a mismatch sits.
 
-**What goes.** The prototype's core, its Rust port, its generated code. Every feature no accepted kit on the supported team
-uses (measured over 136 builds): enemy attacks and charges, control timers, a Lift's own end, 11 conditions and values, two
-actions, five flags. Of the kept sums (a class's zones, the next buff to run out or tick, a cast's hits left, consuming hits
-on their way, instances of a buff, "is a stop running", "is anything recording") only those that `bench` shows to earn a
-tenth together. `features.ts`, the list of supported fields kept in step by hand: each part of the compiler refuses what it
-doesn't know where it reads it, all gaps in one error.
+### The plan review's points
 
-**The simplest version considered.** Flat number tables by name, as in the prototype: no JSON reader, but two languages
-agreeing on 190 names, which column is an index into which, and numbered kinds. A border of many functions (`press`,
-`advance`, `sp`…): not needed once the player is in Rust. No model structs, reading the text's tree as the fight plays:
-slower than the engine.
+First set: (1) proof from the first step: see "Written afresh"; the files were ordered so that a fight's border, state and
+hits stood before the rest. (2) Files split by what they know: stops and the event queue low, holding and hearing high; the
+one circle is triggers ↔ landing. (3) No clock table: each owner holds its own timers (`hold` beside them), `holds.rs` calls
+them. (4) The player without `nextChange` first, measured. (5) `features.ts` goes: each part takes a kit's object apart and
+refuses the rest; one list of describing fields. (6) Listeners come compiled; one enumerator in TypeScript, one match in
+Rust. (7) The comparison reports named end-state numbers per owner. (8) One condition language for kits and cues. (9) An ATK
+buff's effect is its share times its value, folded per class. (10) Combo windows in a file of their own; no sums kept so far.
 
-**Proof, in this order.** Border, state and rules by press replay: every landing, crit and end state of the example team
-equal to the engine's (both starts), then 136 builds; the gates and the player: the same presses; the principles' tests; the
-map for stage 2. µs a landing and ms a rule run against the prototype's, one team and several in turn. If it doesn't all
-fit, it stops at the end of one of these.
+Second set: serde, not a reader of our own; statistics come back, landings on request, a list of seeds a call; a rule's
+test is a synthetic kit through the compiler, played on both sides; listeners are nested lists; port or afresh: above.
+
+### What came of it so far
+
+Border, state and rules by press replay: the example team from both starts, and all 129 builds the compiler takes (another
+weapon, gear set or controlled operator), equal to the engine in every landing's frame, hit, cast and crit, damage within
+7e-16, and the state at the end. The compiler refuses the same 112 builds as the prototype's.
+
+**Contribution** (the owner, this round) stays possible: `contribution.ts` counts the panel, a hit's own bonuses, Links and
+the finisher as the base, which is all the compiler folds; it credits buffs, statuses and Stagger. `damage.rs` still walks
+the buffs one by one at each landing, so their numbers and values can be written down on request.
+
+**Events the later statistics need**: uptimes the giving, ending and holding of buffs and statuses; Stagger each blow and
+break by its operator; presses the player's frame, its wait and the gate; contribution, on request, each landing's buffs
+with their values, whether the enemy was Staggered, each stack's maker, each blow's dealer.
