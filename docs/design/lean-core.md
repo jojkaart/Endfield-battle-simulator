@@ -49,8 +49,16 @@ The project's own principles ([design.md](../design.md#architectural-principles)
 
 6. **Nothing is created while a fight plays.** Every number lives in the block and is changed in place. *(Test: no
    allocation per landing.)*
-7. **No field exists only to be reported.** The core writes the landings and what each needs to be explained; a report
-   works from that, or plays the fight again with an observer. History, sources and labels never sit in the state.
+7. **Statistics are a feature, kept in one place.** Comparing teams is what the tool is for, so the core keeps the fight's
+   statistics itself (the owner, 2026-12-22): one module, told by the rules what happened (a hit landed, SP or energy came
+   or went, a buff began or ended, a press was made, waited or was given up), which adds it up. No rule ever reads it, so
+   it can't change a fight, and the rules' own state holds nothing for it. *(Test: the same fight with and without it.)*
+   - *In every run:* damage and hits by operator, skill kind and hit; SP and energy by operator and source; buff and
+     debuff uptime; Stagger dealt, breaks and the damage inside them; presses by skill, given up and wasted; damage over
+     time. Sums in fixed places, added up over a run's seeds.
+   - *On request, since it costs more:* who gets credit for each hit (what every operator's buffs, debuffs and SP added),
+     and the full list of hits and events, for a timeline or a question about one moment.
+   A statistic goes in when a report shows it, and out with the last report that did.
 8. **A kept sum is a debt.** Something the core remembers instead of working out again is the likeliest place for a silent
    wrong number. Each is listed in one table with what makes it stale, is there because a measurement paid for it, and
    can be checked: a checking mode works every one out again at every hit and compares. *(Test, over every example team.)*
@@ -128,9 +136,9 @@ and a comment cost nothing when a fight runs, and the compiler inlines a small f
 - **The state is one plain struct** of the subsystems' structs, each of fixed size. That is its declaration: a branch is a
   copy of it, a fight's start a value of it, and nobody writes an offset.
 - **The border has one description.** The compiled model that the kit compiler hands over is declared once, and a
-  mismatch between the two languages is refused at load, by name. A fight's result comes back as sums; its landings and
-  end state only when asked for (as text they cost more than the fight). Nothing calls across the border while a fight
-  plays.
+  mismatch between the two languages is refused at load, by name. A fight's result comes back as its statistics; its
+  landings and end state only when asked for (as text they cost more than the fight). Nothing calls across the border
+  while a fight plays.
 - **What the game has as a procedure is a plain function.** A kit language pays because about 150 kits say the same few
   things; a rule is said once. A language able to say every rule would be a programming language of our own, with its own
   bugs, no type checker and no debugger. Rust's compiler makes readable functions fast.
@@ -171,7 +179,7 @@ A round may be one agent or several. Each stage is merged on its own, and the ol
 |---|---|---|
 | 1. Foundation | the package (`packages/lean`): the compiler in TypeScript, the core and the player that follows a rule list in Rust, split by subsystem, one core playing any team it is given at full speed, the comparison and the tests of the principles above | the prototype's folder is gone, and the example teams it supports compare equal in the suite |
 | 2. Every kit | the common features first (trigger cooldowns, a hit's conditions, stacks, all four reactions, forced ones, the physical statuses), then those of one or two kits; crit modes, dives, dodges, food, enemy attacks | every kept kit and the logs' presses, played as simulations, compare equal on both engines, or are refused for a reason written here |
-| 3. In use | rule lists, the example checks, contribution and the gear loop play on it, a refused team falling back by name | `efsim rules` and `gear-loop` use it by default; what they used of the old engine is deleted |
+| 3. In use | rule lists, the example checks, every statistic today's reports show, contribution and the gear loop play on it, a refused team falling back by name | `efsim rules` and `gear-loop` use it by default; what they used of the old engine is deleted |
 | 4. The searches | the guided search's analysis, the rollouts, the tree search | the planning code no longer reads old engine states, and those are deleted |
 | 5. One engine | the log check (its pinned hits, hidden holds and several targets) on the lean core, through a driver of its own | decided after stage 3, on what the check would need inside the core: if it can stay outside the core, the old engine goes |
 
