@@ -209,9 +209,9 @@ export function treeBranch(data: GameData, scenario: Omit<TimelineScenario, "rot
 
 /** What sampleDeviations plays at each decision, and how many. */
 export interface SampleOptions {
-  /** Seconds a rule that fired is held (default 5 and 10: the shorter holds said little apart from the longer, round 85). */
+  /** Seconds a rule that fired is held (default 10: beside it, 2 and 5 s ranked the edits no better, round 85). */
   readonly holds?: readonly number[];
-  /** Seconds after the moment the gain is read at, their mean taken (default 30, 45, 60: a taper, less of the last seconds' noise). */
+  /** Seconds after the moment the gain is read at, their mean taken (default 20, 30, 45: a taper, less of the last seconds' noise; to 60 s ranked no better for a third more CPU). */
   readonly horizons?: readonly number[];
   /** Seconds between the moments sampled where no rule fired (default 6). */
   readonly sample?: number;
@@ -219,7 +219,7 @@ export interface SampleOptions {
   readonly perRule?: number;
 }
 
-export const SAMPLE_DEFAULTS: Required<SampleOptions> = { holds: [5, 10], horizons: [30, 45, 60], sample: 6, perRule: 12 };
+export const SAMPLE_DEFAULTS: Required<SampleOptions> = { holds: [10], horizons: [20, 30, 45], sample: 6, perRule: 12 };
 
 /** The deviations tried at a decision: the rule that fired held, and each button that could start pressed first (but the rule's own). */
 export function deviationsAt(list: RuleList, d: Pick<Decision, "rule" | "startable">, holds: readonly number[]): { readonly hold?: number; readonly press?: PolicyStep; readonly dev: Deviation }[] {

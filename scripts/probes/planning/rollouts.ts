@@ -40,7 +40,7 @@
 //   --fresh       futures per deviation the list's run hasn't seen (default 0), beside the run's own
 //   --tree        also the beam search's best rotation of so many seconds from there (treeBranch), then the list
 //        node scripts/probes/planning/rollouts.ts improve --team … --out <file.jsonl> [--seeds n] [--first s] [--horizon 45] [--first-futures 4] [--futures 12] [--holds …] [--sample s] [--workers n]
-//        node scripts/probes/planning/rollouts.ts search --team … [--rules <list>] [--rounds 3] [--fights 2] [--most 24] [--guided] [--workers n] [--save <file.rules.json>]
+//        node scripts/probes/planning/rollouts.ts search --team … [--rules <list>] [--rounds 3] [--fights 3] [--most 24] [--guided] [--player tight|logs|casual] [--workers n] [--save <file.rules.json>]
 //   --fights      (search) the fights sampled per start and round
 //   --guided      (search) the guided search at its defaults from the same list instead, for its CPU and its list's gain
 //   --horizon     (improve: one horizon, default 45) the horizons a deviation's gain is read at, their mean (default 30,45,60: a taper, less of the last
@@ -55,7 +55,8 @@ import { loadGameData } from "@efsim/data";
 import { describeCue, describeRule, describeStep, deviationsAt, framesOf, judgeEdit, rolloutCues, checksPass, exampleChecks, learnability, pairedGain, proposeRules, resolveRuleList, startsObjective, deviate, playRules, type DeviationSample, type PolicyFork, type PolicyStep, type RuleProposal, rollout, rulesScenario, traceList, treeBranch, type Decision, type Deviation, type GameData, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readRules, readScenario } from "@efsim/cli";
 import { ruleListText, variantSecondStart } from "../../../packages/cli/src/rules.ts";
-import { playSettings, seedJobs } from "../../../packages/cli/src/diagnose.ts";
+import { playOptionsOf, playSettings, seedJobs, type PlayOptions } from "../../../packages/cli/src/diagnose.ts";
+import { readPlayer } from "../../../packages/cli/src/player.ts";
 import { runRulesJobs, type RulesJob } from "../../../packages/cli/src/rulespool.ts";
 import { rolloutEdits } from "../../../packages/cli/src/rolloutedits.ts";
 import { guidedOutList, guidedSearch } from "../../../packages/cli/src/guided.ts";
@@ -501,14 +502,18 @@ function printProposals(props: readonly RuleProposal[]): void {
 /** Lists played for the search: the objective (both starts' mean sustained DPS) per seed, runs counted. */
 class Player {
   readonly s: Setup;
-  readonly workers: number;
+  readonly options: PlayOptions;
   runs = 0;
-  constructor(s: Setup, workers: number) {
+  constructor(s: Setup, workers: number, player?: string) {
     this.s = s;
-    this.workers = workers;
+    const profile = readPlayer(player);
+    this.options = { seconds: 300, workers, ...(profile ? { player: profile } : {}) };
+  }
+  get workers(): number {
+    return this.options.workers ?? 1;
   }
   get settings() {
-    return playSettings(this.s.data, (this.s.starts[0] as Setup["starts"][number]).scenario, { seconds: 300, workers: this.workers }).settings;
+    return playSettings(this.s.data, (this.s.starts[0] as Setup["starts"][number]).scenario, playOptionsOf(this.options)).settings;
   }
   async jobs(jobs: readonly RulesJob[]) {
     this.runs += jobs.length;
@@ -569,15 +574,15 @@ async function propose(argv: readonly string[]): Promise<void> {
 }
 
 async function search(argv: readonly string[]): Promise<void> {
-  const { values: v } = parseArgs({ args: [...argv], options: { team: { type: "string" }, scenario: { type: "string" }, rules: { type: "string" }, rounds: { type: "string" }, fights: { type: "string" }, most: { type: "string" }, guided: { type: "boolean" }, workers: { type: "string" }, save: { type: "string" } } });
+  const { values: v } = parseArgs({ args: [...argv], options: { team: { type: "string" }, scenario: { type: "string" }, rules: { type: "string" }, rounds: { type: "string" }, fights: { type: "string" }, most: { type: "string" }, guided: { type: "boolean" }, player: { type: "string" }, workers: { type: "string" }, save: { type: "string" } } });
   const s = setupOf(v);
   const c0 = process.cpuUsage();
-  const p = new Player(s, Number(v.workers ?? 1));
+  const p = new Player(s, Number(v.workers ?? 1), v.player);
   let list = s.list;
   const kept: string[] = [];
   if (v.guided) {
     const [full, zero] = s.starts as [Setup["starts"][number], Setup["starts"][number]];
-    const g = await guidedSearch(s.data, full.scenario, s.list, { workers: p.workers, checkSeeds: 0, verifySeeds: 0, also: { scenario: zero.scenario, label: "from zero" }, progress: (l) => process.stderr.write(`${l}\n`) });
+    const g = await guidedSearch(s.data, full.scenario, s.list, { ...playOptionsOf(p.options), checkSeeds: 0, verifySeeds: 0, also: { scenario: zero.scenario, label: "from zero" }, progress: (l) => process.stderr.write(`${l}\n`) });
     p.runs += g.runs;
     for (const r of g.rounds) process.stdout.write(`Round ${r.round}: ${r.tried.length} edits, ${r.kept ? `kept "${r.kept.text}" ${gainWords(r.kept.judged ?? r.kept.screen)}` : "nothing passes"}\n`);
     process.stdout.write(`${cpuWords(p, c0)}\n`);
@@ -586,7 +591,7 @@ async function search(argv: readonly string[]): Promise<void> {
     return;
   }
   for (let round = 1; round <= Number(v.rounds ?? 3); round++) {
-    const e = await rolloutEdits(s.data, s.starts, list, p.settings, (jobs) => p.jobs(jobs), { seeds: Number(v.fights ?? 2), most: Number(v.most ?? 24) });
+    const e = await rolloutEdits(s.data, s.starts, list, p.settings, (jobs) => p.jobs(jobs), { ...(v.fights ? { seeds: Number(v.fights) } : {}), ...(v.most ? { most: Number(v.most) } : {}) });
     process.stdout.write(`\nRound ${round}: ${e.fights} fights, ${e.moments} moments, ${e.rollouts} rollouts (${cpuWords(p, c0)})\n`);
     printProposals(e.proposals);
     const best = e.proposals.length ? await judgeRound(p, list, e.proposals) : null;
