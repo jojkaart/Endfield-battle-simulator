@@ -83,8 +83,9 @@ only where it hides such a mechanism.
   round 87's design, the same hits at about a sixtieth of the cost, under
   principles that keep it small; [design/lean-core.md](design/lean-core.md)
   has them and the five stages. Stage 1 is done (round 90: `packages/lean`,
-  64 of 145 kits, equal to the engine). Next: stage 2, every kit, in the
-  three sets of its map; no command plays on it before stage 3.
+  equal to the engine) and stage 2 prepared (round 92: 75 of 145 kits, the
+  seams, the player's tests). Next: every kit, by three agents side by side
+  in the sets of its map; no command plays on it before stage 3.
 - **Friction rounds** ([friction/](friction/README.md)): the last one
   round 84 (2026-12-22, four agents and a fresh paperwork agent; 69
   points of rounds 73 to 81: 44 done, 24 carried, 1 already so; summary
