@@ -107,17 +107,25 @@ impl Buffs {
         }
     }
 
-    /// Ends every layer of a buff; the damage they had recorded, or None where none was on.
-    pub fn end_all(&mut self, buff: BuffId, now: Frame) -> Option<f64> {
-        let goes = |x: &ActiveBuff| x.buff == buff && x.is_on(now);
-        let recorded = self.active.iter().filter(|x| goes(x)).map(|x| x.recorded).reduce(|sum, more| sum + more);
-        self.active.retain(|x| !goes(x));
+    /// Ends so many layers of a buff, the oldest first; the damage they had recorded, or None where none was on.
+    pub fn end_oldest(&mut self, buff: BuffId, layers: usize, now: Frame) -> Option<f64> {
+        let mut recorded = None;
+        let mut left = layers;
+        self.active.retain(|x| {
+            let goes = left > 0 && x.buff == buff && x.is_on(now);
+            if goes {
+                left -= 1;
+                recorded = Some(recorded.unwrap_or(0.0) + x.recorded);
+            }
+            !goes
+        });
         recorded
     }
 
-    pub fn extend(&mut self, buff: BuffId, frames: Frame, now: Frame) {
+    /// Lets each layer that is on last longer by so many frames, or at least so many from now.
+    pub fn extend(&mut self, buff: BuffId, frames: Frame, at_least: bool, now: Frame) {
         let on = self.active.iter_mut().filter(|x| x.buff == buff && x.is_on(now) && x.ends != NEVER);
-        on.for_each(|x| x.ends = (x.ends + frames).max(now + 1));
+        on.for_each(|x| x.ends = if at_least { x.ends.max(now + frames) } else { (x.ends + frames).max(now + 1) });
     }
 
     /// A cast uses up the buffs that `goes` names and keeps them.

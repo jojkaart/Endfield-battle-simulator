@@ -9,6 +9,11 @@ export interface Owned<T> {
   readonly part: T;
 }
 
+/** A buff given to one operator alone is as many buffs as there are operators, each with its own layers. */
+export interface OwnedBuff extends Owned<KitBuff> {
+  readonly only?: number;
+}
+
 /** Every hit and action of the team's kits. */
 interface Parts {
   readonly hits: readonly KitHit[];
@@ -39,7 +44,7 @@ export class Team {
   /** The teammates with a skill that puts them under the player's control. */
   readonly takingControl: readonly number[];
   readonly skills: readonly Owned<KitSkill>[];
-  readonly buffs: readonly Owned<KitBuff>[];
+  readonly buffs: readonly OwnedBuff[];
   readonly stacks: readonly Owned<StackDef>[];
   /** In the order they act: the team's, then the kit's. */
   readonly triggers: readonly Owned<KitTrigger>[];
@@ -55,9 +60,9 @@ export class Team {
     this.controlled = this.builds.findIndex((build) => build.operator === controlled);
     this.takingControl = this.kits.flatMap((kit, operator) => (operator !== this.controlled && kit.skills.some((skill) => skill.takesControl) ? [operator] : []));
     this.skills = this.owned((kit) => kit.skills);
-    this.buffs = this.owned((kit) => kit.buffs);
+    this.buffs = this.owned((kit) => kit.buffs).flatMap((buff) => (isForOne(this.kit(buff.operator), buff.part.id) ? this.builds.map((_, only) => ({ ...buff, only })) : [buff]));
     this.stacks = this.owned((kit) => kit.stacks);
-    const actions = this.kits.flatMap((kit) => kit.triggers.flatMap((trigger) => allActions(trigger.do)));
+    const actions = this.kits.flatMap(actionsOf);
     const hits = [...this.skills.flatMap(({ part }) => part.hits), ...hitsOf(actions)];
     this.triggers = this.owned((kit) => kit.triggers.filter(({ on }) => CAUSED[on.event]?.({ hits, actions }) ?? true));
   }
@@ -80,7 +85,13 @@ export class Team {
   }
   /** An operator's own buff, by the name its kit gives it. */
   buff(operator: number, id: string): number {
-    return found(this.buffs, operator, (buff) => buff.id === id, `buff ${id}`);
+    const number = found(this.buffs, operator, (buff) => buff.id === id, `buff ${id}`);
+    this.gaps.lackIf(this.buffs[number]?.only !== undefined, `${this.id(operator)} buff ${id}`, "a buff given to one operator, and to all or asked for");
+    return number;
+  }
+  /** The same given to one operator alone: by operator, theirs. */
+  buffOfEach(operator: number, id: string): number[] {
+    return this.buffs.flatMap((buff, number) => (buff.operator === operator && buff.part.id === id ? [number] : []));
   }
   /** What an operator's kit counts, by its name for it. */
   stack(operator: number, id: string): number {
@@ -106,6 +117,13 @@ function withEnergyBlocks(kit: OperatorKit): OperatorKit {
   const buffs = blocks.map(({ id, seconds }): KitBuff => ({ id, label: id, target: "team", duration: seconds, blocksEnergy: true, modifiers: [] }));
   const triggers = blocks.map(({ id, skillId }): KitTrigger => ({ id, on: { event: "cast", skills: [skillId] }, by: "self", do: [{ kind: "buff", buff: id }] }));
   return { ...kit, buffs: [...kit.buffs, ...buffs], triggers: [...triggers, ...kit.triggers] };
+}
+
+const actionsOf = (kit: OperatorKit): TriggerAction[] => kit.triggers.flatMap((trigger) => allActions(trigger.do));
+
+/** Whether a kit gives a buff to whom an event is about alone. */
+function isForOne(kit: OperatorKit, buff: string): boolean {
+  return actionsOf(kit).some((action) => action.kind === "buff" && action.buff === buff && action.to !== undefined);
 }
 
 /** The hits some actions make. */

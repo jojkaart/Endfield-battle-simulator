@@ -1,27 +1,28 @@
 // The actions that give and take (packages/lean/core/src/giving.rs): buffs, stacks, SP, ultimate energy, cooldowns.
 import { FPS, maxEnergy, type HealTarget, type SkillType, type ValueExpr } from "@efsim/engine";
 import type { ActionOf, Compile, Parts, Without } from "./actions.ts";
-import { times, type Value } from "./expressions.ts";
-import { amountOf } from "./folded.ts";
+import { productOf, times, type Value } from "./expressions.ts";
 import type { Giver } from "./hits.ts";
 import type { Team } from "./team.ts";
 import { bySkillKind } from "./words.ts";
 
-export const giveBuff: Compile<"buff"> = ({ team, buffs }, { kind: _kind, buff, ...rest }, reader) => {
-  team.gaps.rest(rest, "action buff", reader.where);
-  const number = team.buff(reader.operator, buff);
-  return buffs.neverLasts(number) ? null : { giveBuff: number };
+export const giveBuff: Compile<"buff"> = ({ team, buffs }, { kind: _kind, buff, to, ...given }, reader) => {
+  if (to === undefined) {
+    const giving = buffs.giving(team.buff(reader.operator, buff), given, reader);
+    return giving && { giveBuff: giving };
+  }
+  const each = team.buffOfEach(reader.operator, buff).map((number) => buffs.giving(number, given, reader));
+  return each.includes(null) ? null : { giveBuffOf: each };
 };
 
 export const endBuff: Compile<"endBuff"> = ({ team }, { kind: _kind, buff, layers, ...rest }, reader) => {
   team.gaps.rest(rest, "action endBuff", reader.where);
-  team.gaps.lackIf(layers !== undefined, reader.where, "ending some of a buff's layers");
-  return { endBuff: team.buff(reader.operator, buff) };
+  return { endBuff: { buff: team.buff(reader.operator, buff), layers: layers ?? null } };
 };
 
-export const extendBuff: Compile<"extendBuff"> = ({ team, expressions }, { kind: _kind, buff, seconds, ...rest }, reader) => {
+export const extendBuff: Compile<"extendBuff"> = ({ team, expressions }, { kind: _kind, buff, seconds, atLeast, ...rest }, reader) => {
   team.gaps.rest(rest, "action extendBuff", reader.where);
-  return { extendBuff: { buff: team.buff(reader.operator, buff), frames: times(expressions.value(seconds, reader), FPS) } };
+  return { extendBuff: { buff: team.buff(reader.operator, buff), frames: times(expressions.value(seconds, reader), FPS), atLeast: atLeast === true } };
 };
 
 export const gainStacks: Compile<"gain"> = ({ team, hits }, { kind: _kind, gains, ...rest }, reader) => {
@@ -33,7 +34,8 @@ export const gainStacks: Compile<"gain"> = ({ team, hits }, { kind: _kind, gains
 export const giveEnergy: Compile<"energy"> = ({ team, expressions, hits }, { kind: _kind, value, percentOfMax, ignoreEfficiency, ignoreBlock, ...rest }, reader) => {
   team.gaps.rest(rest, "action energy", reader.where);
   const of = percentOfMax ? maxEnergy(team.ctx, team.id(reader.operator)) : 1;
-  const amount = times(expressions.value(value, reader), of * (ignoreEfficiency ? 1 : amountOf(hits.energyFactor(reader.operator))));
+  const efficiency = ignoreEfficiency ? { fixed: 1 } : hits.energyFactor(reader.operator);
+  const amount = productOf([expressions.value(value, reader), { fixed: of }, efficiency]);
   return { giveEnergy: { amount, unblocked: ignoreBlock === true } };
 };
 

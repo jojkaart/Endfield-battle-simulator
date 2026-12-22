@@ -3,7 +3,6 @@
 // worked out here; what the core can't play is refused by name.
 import {
   Attr,
-
   ENERGY,
   FPS,
   INFLICTION_FRAMES,
@@ -28,7 +27,7 @@ import { Applications } from "./applies.ts";
 import { Buffs } from "./buffs.ts";
 import { checkFight } from "./checks.ts";
 import { Classes, type DamageClass } from "./classes.ts";
-import { Expressions } from "./expressions.ts";
+import { Expressions, times } from "./expressions.ts";
 import type { FoldedHit, Part } from "./folded.ts";
 import { Gaps } from "./gaps.ts";
 import { Hits, type SpSource } from "./hits.ts";
@@ -88,7 +87,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
   // They add their own hits, whose events the listeners are asked for.
   const triggers = compileTriggers({ team, expressions, applications, buffs, hits, skills });
   const listeners = compileListeners(team, { applications, buffs, hits });
-  const operators = team.builds.map((_, operator) => compileOperator(team, { applications, classes }, operator));
+  const operators = team.builds.map((_, operator) => compileOperator(team, { applications, classes, hits }, operator));
   const enemy = enemyRules(team, skills);
   const model = {
     fightFrames: scenario.durationFrames,
@@ -142,7 +141,7 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
   };
 }
 
-function compileOperator(team: Team, { applications, classes }: { readonly applications: Applications; readonly classes: Classes }, operator: number): object {
+function compileOperator(team: Team, { applications, classes, hits }: { readonly applications: Applications; readonly classes: Classes; readonly hits: Hits }, operator: number): object {
   const { ctx } = team;
   const id = team.id(operator);
   const panel = team.panel(operator);
@@ -154,7 +153,7 @@ function compileOperator(team: Team, { applications, classes }: { readonly appli
   return {
     energyAtStart: start === "full" ? full : Math.min(start, full),
     energyMax: full,
-    energyPerSp: ENERGY.perNaturalSp * attrTotal(ctx, panel, Attr.UltimateSpGainScalar),
+    energyPerSp: times(hits.energyFactor(operator), ENERGY.perNaturalSp),
     orderInFrame: ids.indexOf(id),
     openingDelay: teammateStartFrames(ctx, id, true),
     attackDelay: teammateStartFrames(ctx, id),

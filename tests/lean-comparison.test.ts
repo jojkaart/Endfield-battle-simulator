@@ -41,7 +41,8 @@ describe("the lean core against the engine", () => {
     const fight = new ComparedFight(data, { ...scenario, durationFrames: 900 }, list);
     const { model, names } = fight.compiled;
     const artfulIntent = names.buffs.findIndex(({ id }) => id === "artful_intent");
-    ((model as { readonly buffs: { duration: number }[] }).buffs[artfulIntent] as { duration: number }).duration += 7;
+    const longer = (_field: string, x: { buff?: number; duration?: number } | null) => (x?.buff === artfulIntent && x.duration ? { ...x, duration: x.duration + 7 } : x);
+    Object.assign(model, JSON.parse(JSON.stringify(model), longer));
     const name = "chr_0036_jsspsi artful_intent from 15 to";
     expect(fight.firstDifference(1001)).toEqual([
       "the states are equal at frame 14",

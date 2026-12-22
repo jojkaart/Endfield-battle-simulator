@@ -7,15 +7,24 @@ use crate::damage::{NO_CAST, zones};
 use crate::events::Happened;
 use crate::fight::Fight;
 use crate::ids::{BuffId, CastId, OperatorId};
-use crate::model::{CooldownChange, Heal, Healed, Model, SpGain, StackGain, Value};
+use crate::model::{CooldownChange, Giving, Heal, Healed, Model, SpGain, StackGain};
 use crate::statistics::EnergyFrom;
 use crate::time::{Frame, NEVER, rounded};
-use crate::zones::Zone;
 
 /// Gives a buff; `by` is who the event of it names.
-pub fn give_buff(model: &Model, fight: &mut Fight, id: BuffId, by: OperatorId, moment: Moment) {
+pub fn give_buff(model: &Model, fight: &mut Fight, giving: &Giving, by: OperatorId, moment: Moment) {
+    let Some(times) = times(model, fight, giving) else { return };
+    let layers = rounded(amount(fight, &giving.layers, moment));
+    for _ in 0..layers {
+        give_layer(model, fight, giving.buff, &times, moment);
+    }
+    if layers > 0 {
+        fight.events.add(by, 1, Happened::BuffGiven(giving.buff));
+    }
+}
+
+fn give_layer(model: &Model, fight: &mut Fight, id: BuffId, times: &Times, moment: Moment) {
     let buff = &model.buffs[id.0];
-    let Some(times) = times(model, fight, id) else { return };
     let last_tick_class = buff.ticks.as_ref().and_then(|ticks| ticks.atk_of_last_tick);
     let new = ActiveBuff {
         buff: id,
@@ -24,12 +33,11 @@ pub fn give_buff(model: &Model, fight: &mut Fight, id: BuffId, by: OperatorId, m
         next_tick: times.next_tick,
         value: buff.value.as_ref().map_or(1.0, |value| amount(fight, value, moment)),
         recorded: 0.0,
-        atk_of_last_tick: last_tick_class.map_or(0.0, |class| zones(model, fight, class, NO_CAST).of(Zone::Atk)),
+        atk_of_last_tick: last_tick_class.map_or(0.0, |class| zones(model, fight, class, NO_CAST).whole_atk()),
         kept_by: None,
         ends_with: times.ends_with,
     };
     fight.buffs.add(model, new);
-    fight.events.add(by, 1, Happened::BuffGiven(id));
 }
 
 struct Times {
@@ -38,16 +46,16 @@ struct Times {
     ends_with: Option<CastId>,
 }
 
-/// None: it ends with a cast that is over already.
-fn times(model: &Model, fight: &Fight, id: BuffId) -> Option<Times> {
-    let buff = &model.buffs[id.0];
+/// None: it ends with a cast that is over already, or past the frame.
+fn times(model: &Model, fight: &Fight, giving: &Giving) -> Option<Times> {
+    let buff = &model.buffs[giving.buff.0];
     let now = fight.now;
-    let ends = buff.duration.map_or(NEVER, |frames| now + frames);
+    let ends = giving.duration.map_or(NEVER, |frames| now + frames);
     let next_tick = if buff.ticks.is_some() { now } else { NEVER };
-    if buff.ends_with_cast {
+    if let Some(frame) = giving.skill_frame {
         let acting = fight.acts.running(buff.owner)?;
-        let over = acting.over(model);
-        let times = Times { ends: ends.min(over), next_tick, ends_with: fight.acts.last_cast(buff.owner) };
+        let over = acting.frame_of(frame.min(model.skills[acting.skill.0].duration));
+        let times = Times { ends: ends.min(over), next_tick, ends_with: Some(acting.cast) };
         return (over > now).then_some(times);
     }
     let held = fight.stops.hold_on_new_timer(model, now, buff.own.then_some(buff.owner));
@@ -55,16 +63,11 @@ fn times(model: &Model, fight: &Fight, id: BuffId) -> Option<Times> {
     Some(Times { ends: later(ends), next_tick: later(next_tick), ends_with: None })
 }
 
-/// Ends all layers of a buff, as used up; `by` is who the event of it names.
-pub fn end_buff(fight: &mut Fight, id: BuffId, by: OperatorId) {
-    if let Some(recorded) = fight.buffs.end_all(id, fight.now) {
+/// Ends the oldest layers of a buff, or all, as used up; `by` is who the event of it names.
+pub fn end_buff(fight: &mut Fight, id: BuffId, layers: Option<usize>, by: OperatorId) {
+    if let Some(recorded) = fight.buffs.end_oldest(id, layers.unwrap_or(usize::MAX), fight.now) {
         fight.events.add(by, 1, Happened::BuffEnded { buff: id, used_up: true, recorded });
     }
-}
-
-pub fn extend_buff(fight: &mut Fight, id: BuffId, frames: &Value, moment: Moment) {
-    let frames = rounded(amount(fight, frames, moment));
-    fight.buffs.extend(id, frames, fight.now);
 }
 
 /// Gives an operator more of what their kit counts; only a stack that changed has an event.

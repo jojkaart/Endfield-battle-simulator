@@ -146,6 +146,23 @@ describe("Electrification", () => {
   });
 });
 
+describe("a reaction's own damage", () => {
+  const skills = { cryst: applies(inflict("cryst")), pulse: applies(inflict("pulse")) };
+  const own = (kit: Kit) => played({ skills, ...kit }, "cryst", "pulse").landed.find(([, what]) => what === "a reaction pulse")?.[2] as number;
+  const raisedBy = (on: KitTrigger["on"]) => own({ buffs: [raises("own", 0.5)], triggers: [when("own", on, gives("own"), { beforeDamage: true })] }) / own({});
+
+  it("is raised by what a trigger gives on the infliction that made it, and not on the reaction", () => {
+    expect(raisedBy({ event: "inflictionApplied", reactions: true, elements: ["pulse"] })).toBeCloseTo(1.5, 3);
+    expect(raisedBy({ event: "reaction" })).toBeCloseTo(1, 3);
+  });
+
+  it("isn't raised by a bonus against an enemy with that reaction", () => {
+    const bonus = raises("own", 0.5, { modifiers: [{ zone: "damageBonus", value: 0.5, if: { enemyStatus: "electrification" } }] });
+    const against = { buffs: [bonus], triggers: [when("own", onCast("battle"), gives("own"))] };
+    expect(own(against) / own({})).toBeCloseTo(1, 3);
+  });
+});
+
 describe("Corrosion", () => {
   const skills = { cryst: applies(inflict("cryst")), more: applies(inflict("cryst", 4)), natural: applies(inflict("natural")), strike };
   /** What a strike does so many frames after a Corrosion of level 1, against one without. */

@@ -15,7 +15,6 @@ use crate::status_damage::{land_burst, land_combustion_tick};
 use crate::teammates;
 use crate::time::Frame;
 use crate::triggers::{act, cast_skill, hear_new};
-use crate::zones::Zone;
 
 /// What comes before anything else of a fight.
 pub fn start(model: &Model, fight: &mut Fight) {
@@ -118,7 +117,7 @@ fn tick_buff(model: &Model, fight: &mut Fight) {
     fight.events.add(buff.owner, 1, what);
     hear_new(model, fight, start, None);
     if let Some(class) = buff.ticks.as_ref().and_then(|ticks| ticks.atk_of_last_tick) {
-        let atk = zones(model, fight, class, NO_CAST).of(Zone::Atk);
+        let atk = zones(model, fight, class, NO_CAST).whole_atk();
         fight.buffs.set_atk_of_last_tick(ticked.buff, ticked.given, atk);
     }
 }
