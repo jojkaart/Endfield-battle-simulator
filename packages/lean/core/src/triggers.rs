@@ -178,7 +178,7 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment:
         Deed::Hits { hits, now } => schedule_hits(model, fight, hits, *now, event),
         Deed::JudgeJump { skill, jump } => judge_jump(model, fight, *skill, *jump, *moment),
         Deed::Jump(taken) => jump_now(model, fight, taken),
-        Deed::OpenCombo(opening) => open_combo(fight, opening, event.count, kind),
+        Deed::OpenCombo(opening) => open_combo(fight, opening, event, kind),
     }
 }
 
@@ -209,13 +209,14 @@ fn jump_now(model: &Model, fight: &mut Fight, taken: &JumpNow) {
 }
 
 /// Lights the combo skills' icons; `behind`: the kind of the operator's own skill that set it off.
-fn open_combo(fight: &mut Fight, opening: &ComboOpening, count: i32, behind: SkillKind) {
+fn open_combo(fight: &mut Fight, opening: &ComboOpening, event: Event, behind: SkillKind) {
     if opening.not_by_own_combo && behind == SkillKind::Combo {
         return;
     }
     let from = fight.now;
     let until = opening.frames.map_or(NEVER, |frames| from + frames);
-    let new = OpenWindow { from, until, count, pressed: false, while_buff: opening.while_buff };
+    let Event { count, what: by, .. } = event;
+    let new = OpenWindow { from, until, count, pressed: false, while_buff: opening.while_buff, by };
     let ready = opening.skills.iter().map(|&skill| fight.cooldowns.over(skill)).min().unwrap_or(0);
     for &window in &opening.windows {
         fight.windows.open(window, new, ready);

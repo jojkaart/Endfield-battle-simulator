@@ -93,8 +93,13 @@ pub struct Application {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Applied {
-    /// Uses up an infliction of one of these.
-    Consume(Vec<Element>),
+    /// An Arts Burst without an infliction.
+    Burst(Element),
+    /// Uses up at most so many stacks of an infliction of one of these.
+    Consume {
+        elements: Vec<Element>,
+        stacks: i32,
+    },
     /// Ends those of these reactions that run.
     ConsumeReactions(Vec<Reaction>),
     Control {
@@ -104,14 +109,22 @@ pub enum Applied {
     },
     Infliction {
         element: Element,
-        stacks: i32,
+        stacks: Value,
     },
+    /// The hit's own damage is an Arts Burst's, for triggers too.
+    IsBurst(Element),
+    /// One more stack of the infliction that is there.
+    MoreOfInfliction,
     /// Forced: a Lift or a Knock Down also of an enemy without Vulnerable.
     Physical {
         status: Physical,
         forced: bool,
     },
     Reaction(ForcedReaction),
+    /// What opened the window of the combo it is a hit of, if that was a physical status, or an infliction.
+    Repeat {
+        physical: bool,
+    },
     Vulnerable(i32),
 }
 

@@ -17,13 +17,19 @@ import type { Expressions } from "./expressions.ts";
 import type { Team } from "./team.ts";
 import { LEVELS, byElement, byPhysical, byReaction } from "./words.ts";
 
+/** What an operator's level makes of the damage of the statuses they cause. */
+export function levelCoefficient(team: Team, operator: number, kind: ReactionKind): number {
+  const coefficient = team.panel(operator).attrs[levelCoefficientAttr(kind)]?.total;
+  team.gaps.lackIf(coefficient === undefined, team.id(operator), `no level coefficient of ${kind}`);
+  return coefficient ?? 0;
+}
+
 /** The damage of the statuses an operator causes, with the coefficient of their level; `factor`: what a kit makes of one. */
 export function statusHits(team: Team, classes: Classes, operator: number, factor: (status: PhysicalStatus) => number): object {
-  const hit = (kind: ReactionKind, element: string, level: number, times = 1) => {
-    const coefficient = team.panel(operator).attrs[levelCoefficientAttr(kind)]?.total;
-    team.gaps.lackIf(coefficient === undefined, team.id(operator), `no level coefficient of ${kind}`);
-    return { class: classes.ofStatus(operator, element, kind), strength: reactionBase(kind, level) * (coefficient ?? 0) * times };
-  };
+  const hit = (kind: ReactionKind, element: string, level: number, times = 1) => ({
+    class: classes.ofStatus(operator, element, kind),
+    strength: reactionBase(kind, level) * levelCoefficient(team, operator, kind) * times,
+  });
   return {
     burst: byElement((element) => hit("burst", element, 1)),
     reaction: byReaction((_reaction, element) => LEVELS.map((level) => hit("reaction", element, level))),

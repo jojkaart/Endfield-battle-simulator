@@ -15,16 +15,18 @@ pub struct Moment {
     pub consumed: i32,
     /// What the buff that ended had recorded.
     pub recorded: f64,
+    /// What opened the window of the combo it is a hit of.
+    pub opener: Option<Happened>,
 }
 
 impl Moment {
     pub fn with_count(count: i32) -> Moment {
-        Moment { operator: None, count, consumed: 0, recorded: 0.0 }
+        Moment { operator: None, count, consumed: 0, recorded: 0.0, opener: None }
     }
 
     pub fn of(event: &Event) -> Moment {
         let recorded = if let Happened::BuffEnded { recorded, .. } = event.what { recorded } else { 0.0 };
-        Moment { operator: Some(event.operator), count: event.count, consumed: 0, recorded }
+        Moment { operator: Some(event.operator), recorded, ..Moment::with_count(event.count) }
     }
 }
 
@@ -65,6 +67,10 @@ pub fn amount(fight: &Fight, value: &Value, moment: Moment) -> f64 {
         Value::Consumed => f64::from(moment.consumed),
         Value::Count => f64::from(moment.count),
         Value::Fixed(number) => *number,
+        Value::InflictionStacks(element) => {
+            let infliction = fight.statuses.infliction(fight.now).filter(|x| x.element == *element);
+            infliction.map_or(0.0, |x| f64::from(x.stacks))
+        }
         Value::Product(parts) => parts.iter().map(|part| amount(fight, part, moment)).product(),
         Value::Recorded => moment.recorded,
         Value::Stack(stack) => fight.stacks.of(*stack),

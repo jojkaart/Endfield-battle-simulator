@@ -85,6 +85,24 @@ pub enum Reaction {
     Corrosion,
 }
 
+/// Each reaction and the element that makes it of another's infliction.
+const MADE_BY: [(Reaction, Element); 4] = [
+    (Reaction::Combustion, Element::Fire),
+    (Reaction::Electrification, Element::Pulse),
+    (Reaction::Solidification, Element::Cryst),
+    (Reaction::Corrosion, Element::Natural),
+];
+
+impl Reaction {
+    pub fn made_by(element: Element) -> Reaction {
+        MADE_BY.iter().find(|made| made.1 == element).expect("an element without a reaction").0
+    }
+
+    pub fn element(self) -> Element {
+        MADE_BY.iter().find(|made| made.0 == self).expect("a reaction without an element").1
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ByReaction<T> {

@@ -1,5 +1,5 @@
 // What a hit or a trigger applies to the enemy (packages/lean/core/src/afflict.rs).
-import { FPS, STATUS_FRAMES, skillValue, type KitHit, type PhysicalStatus } from "@efsim/engine";
+import { FPS, MAX_INFLICTION_STACKS, STATUS_FRAMES, skillValue, type KitHit, type PhysicalStatus } from "@efsim/engine";
 import type { Compile } from "./actions.ts";
 import type { Expressions, Reader } from "./expressions.ts";
 import { tweaksOf, type Tweaks } from "./statuses.ts";
@@ -47,27 +47,29 @@ export class Applications {
   list(applications: readonly Application[], reader: Reader): object[] {
     return applications.flatMap((application) => {
       const condition = this.expressions.condition(application.if, reader);
-      const what = condition === "never" ? null : this.applied(application, reader);
-      return what === null ? [] : [{ condition, what }];
+      return condition === "never" ? [] : [{ condition, what: this.applied(application, reader) }];
     });
   }
 
-  private applied(application: Application, reader: Reader): object | null {
+  private applied(application: Application, reader: Reader): object | "moreOfInfliction" {
     const { team, expressions } = this;
     const { if: _if, afterDamage: _after, ...named } = application;
-    const lack = (feature: string) => (team.gaps.lack(reader.where, feature), null);
+
     const rest = (others: object) => team.gaps.rest(others, named.kind, reader.where);
     switch (named.kind) {
       case "infliction": {
         const { kind: _kind, element, stacks, ...others } = named;
         rest(others);
-        if (elementNamed(element) === undefined) return lack(`an infliction of ${element}`);
-        return { infliction: { element, stacks: stacks === undefined ? 1 : expressions.mustBeFixed(stacks, reader, "infliction stacks") } };
+        if (elementNamed(element) === undefined) {
+          team.gaps.lackIf(stacks, reader.where, `stacks of an infliction of ${element}`);
+          return element === "enemy" ? "moreOfInfliction" : this.repeat(false, reader);
+        }
+        return { infliction: { element, stacks: expressions.value(stacks ?? 1, reader) } };
       }
       case "consumeInfliction": {
-        const { kind: _kind, elements, ...others } = named;
+        const { kind: _kind, elements, stacks, ...others } = named;
         rest(others);
-        return { consume: elements ?? ELEMENTS };
+        return { consume: { elements: elements ?? ELEMENTS, stacks: stacks === undefined ? MAX_INFLICTION_STACKS : expressions.mustBeFixed(stacks, reader, "infliction stacks") } };
       }
       case "consumeStatus": {
         const { kind: _kind, statuses, ...others } = named;
@@ -77,6 +79,11 @@ export class Applications {
       case "forcedReaction": {
         const { kind: _kind, ...forced } = named;
         return this.forcedReaction(forced, reader);
+      }
+      case "forcedBurst": {
+        const { kind: _kind, element, ...others } = named;
+        rest(others);
+        return { burst: element };
       }
       case "vulnerable": {
         const { kind: _kind, stacks, ...others } = named;
@@ -93,16 +100,20 @@ export class Applications {
         const lasts = durationKey ? this.skillsOwn(durationKey, reader) : (seconds ?? 0);
         return { control: { control: this.control(status), freezes: freezes ? Math.round(lasts * FPS) : null } };
       }
-      default:
-        return lack(`application ${named.kind}`);
     }
   }
 
-  private physical({ status, forced = false, multiplierKey, ...others }: PhysicalApplication, reader: Reader): object | null {
+  /** What opened the combo's window; an operator's kit opens it by nothing else than these. */
+  private repeat(physical: boolean, { event, where }: Reader): object {
+    this.team.gaps.lackIf(!event.includes("count"), where, "a repeated event of a trigger's hit");
+    return { repeat: { physical } };
+  }
+
+  private physical({ status, forced = false, multiplierKey, ...others }: PhysicalApplication, reader: Reader): object {
     const { gaps } = this.team;
     gaps.rest(others, "physicalStatus", reader.where);
     gaps.lackIf(forced && status !== "lift" && status !== "knockdown", reader.where, `a forced ${status}`);
-    if (status === "event") return gaps.lack(reader.where, "physical status event"), null;
+    if (status === "event") return this.repeat(true, reader);
     const factor = multiplierKey ? this.skillsOwn(multiplierKey, reader) : 1;
     const named = `${reader.operator} ${status}`;
     gaps.lackIf((this.factors.get(named) ?? factor) !== factor, reader.where, `a ${status} of two strengths`);
@@ -110,7 +121,7 @@ export class Applications {
     return { physical: { status, forced } };
   }
 
-  private forcedReaction({ status, level, durationKey, scaleKey, extraSeconds, ...others }: ForcedReaction, reader: Reader): object | null {
+  private forcedReaction({ status, level, durationKey, scaleKey, extraSeconds, ...others }: ForcedReaction, reader: Reader): object {
     const { team, expressions } = this;
     team.gaps.rest(others, "forcedReaction", reader.where);
     const more = extraSeconds === undefined ? 0 : Math.round(expressions.mustBeFixed(extraSeconds, reader, "a reaction's length") * FPS);

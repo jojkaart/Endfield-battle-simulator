@@ -49,6 +49,8 @@ pub enum Value {
     /// The event's count: a combo's from its window.
     Count,
     Fixed(f64),
+    /// Of an infliction of this element, 0 without one.
+    InflictionStacks(Element),
     Product(Vec<Value>),
     /// The damage a buff recorded until it ended.
     Recorded,

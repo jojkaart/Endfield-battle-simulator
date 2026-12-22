@@ -26,10 +26,10 @@ pub fn cast(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) -> C
         end_running(model, fight, operator);
     }
     let path = judge_path(model, fight, id);
-    let count = skill.window.map_or(1, |window| fight.windows.press(window));
+    let (count, opener) = skill.window.map_or((1, None), |window| fight.windows.press(window, fight.now));
 
     pay(model, fight, id, cast);
-    schedule_hits(model, fight, id, cast, count);
+    schedule_hits(model, fight, id, cast, (count, opener.map_or(Read::Nothing, Read::Opener)));
     for &(stack, used) in &skill.uses {
         fight.stacks.add(model, stack, -used);
     }
@@ -77,7 +77,8 @@ fn pay(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
     fight.energy.spend(skill.operator, skill.energy_cost);
 }
 
-fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, count: i32) {
+/// `count` and `read`: what a combo's window gives its hits.
+fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, (count, read): (i32, Read)) {
     let skill = &model.skills[id.0];
     let of_cast = |hit: &&HitId| met(fight, model.hits[hit.0].at_cast.as_ref(), Moment::with_count(count));
     let landings_of = |&hit: &HitId| model.hits[hit.0].frames.iter().map(move |&frame| (hit, frame));
@@ -95,14 +96,7 @@ fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, co
             Leaves::Unknown => None,
         };
         let brings_sp_of = brings_sp.then_some(id);
-        let what = Coming::Hit(ComingHit {
-            hit,
-            cast: Some(cast),
-            count,
-            brings_sp_of,
-            read: Read::Nothing,
-            not_raised_by: None,
-        });
+        let what = Coming::Hit(ComingHit { hit, cast: Some(cast), count, brings_sp_of, read, not_raised_by: None });
         let cast = Some(OfCast { cast, leaves });
         fight.schedule.add(model, Due { frame: fight.now + frame, clock: skill.operator, cast, what });
     }

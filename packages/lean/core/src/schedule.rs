@@ -1,7 +1,7 @@
 //! What is still to come: hits on their way, delayed actions, a skill's jumps and end, teammates' next attacks.
 
 use crate::acting::Skip;
-use crate::events::{Event, Origin};
+use crate::events::{Event, Happened, Origin};
 use crate::ids::{BuffId, CastId, HitId, OperatorId, SkillId, TriggerId};
 use crate::kinds::{Element, SkillKind};
 use crate::model::Model;
@@ -88,7 +88,7 @@ pub struct ComingHit {
     pub not_raised_by: Option<(BuffId, Frame)>,
 }
 
-/// What a hit's trigger read at its event.
+/// What a hit's trigger read at its event, or its combo of its window.
 #[derive(Clone, Copy, Serialize)]
 pub enum Read {
     Nothing,
@@ -96,6 +96,8 @@ pub enum Read {
     Damage(f64),
     /// The ATK of the tick before.
     Atk(f64),
+    /// What opened the combo's window.
+    Opener(Happened),
 }
 
 /// What a teammate's next attack by itself comes after.

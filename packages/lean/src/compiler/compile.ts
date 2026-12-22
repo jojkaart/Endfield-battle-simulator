@@ -46,7 +46,8 @@ export interface Names {
   readonly operators: readonly string[];
   readonly controlled: number;
   readonly skills: readonly { readonly operator: number; readonly id: string; readonly label: string }[];
-  readonly hits: readonly { readonly operator: string; readonly skillId: string; readonly hitId: string }[];
+  /** `needsLink`: it lands only in a cast that took a Link. */
+  readonly hits: readonly { readonly operator: string; readonly skillId: string; readonly hitId: string; readonly needsLink: boolean }[];
   readonly buffs: readonly { readonly owner: string; readonly id: string }[];
   readonly stacks: readonly { readonly owner: string; readonly id: string }[];
   readonly triggers: readonly { readonly owner: string; readonly id: string }[];

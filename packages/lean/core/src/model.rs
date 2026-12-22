@@ -131,6 +131,8 @@ pub struct DamageClass {
     pub operator: OperatorId,
     /// Of an Arts element, not Physical.
     pub arts: bool,
+    /// A status's damage, or a hit's computed as one: Arts Intensity multiplies it.
+    pub of_status: bool,
     /// Its zones without buffs.
     pub start: Zones,
     /// By buff; none where the operator doesn't have it.

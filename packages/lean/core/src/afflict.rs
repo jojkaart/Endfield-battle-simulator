@@ -16,14 +16,37 @@ use crate::zones::Zone;
 /// Applies one thing; the infliction stacks it used up.
 pub fn apply(model: &Model, fight: &mut Fight, applied: &Applied, by: Origin, moment: Moment) -> i32 {
     match applied {
-        Applied::Consume(elements) => return consume(fight, elements, by.operator),
+        Applied::Burst(element) => burst(model, fight, *element, by),
+        Applied::Consume { elements, stacks } => return consume(fight, elements, *stacks, by.operator),
         Applied::ConsumeReactions(reactions) => consume_reactions(fight, reactions, by.operator),
         Applied::Control { control, freezes } => {
             fight.events.add(by.operator, 1, Happened::Control { control: *control, freezes: *freezes });
         }
-        Applied::Infliction { element, stacks } => inflict(model, fight, *element, *stacks, by),
+        Applied::Infliction { element, stacks } => {
+            let stacks = amount(fight, stacks, moment) as i32;
+            inflict(model, fight, *element, stacks, by);
+        }
+        Applied::IsBurst(element) => {
+            fight.events.add(by.operator, 1, Happened::BurstApplied(*element));
+            fight.events.add(by.operator, 1, Happened::Burst(*element));
+        }
+        Applied::MoreOfInfliction => {
+            if let Some(there) = fight.statuses.infliction(fight.now) {
+                inflict(model, fight, there.element, 1, by);
+            }
+        }
         Applied::Physical { status, forced } => apply_physical(model, fight, *status, *forced, by.operator),
         Applied::Reaction(forced) => force_reaction(model, fight, forced, by.operator, moment),
+        Applied::Repeat { physical: false } => {
+            if let Some(Happened::Inflicted(element)) = moment.opener {
+                inflict(model, fight, element, 1, by);
+            }
+        }
+        Applied::Repeat { physical: true } => {
+            if let Some(Happened::Physical(status)) = moment.opener {
+                apply_physical(model, fight, status, false, by.operator);
+            }
+        }
         Applied::Vulnerable(stacks) => {
             let first = make_vulnerable(model, fight, *stacks, by.operator);
             shatter(fight, first);
@@ -43,21 +66,21 @@ fn inflict(model: &Model, fight: &mut Fight, element: Element, stacks: i32, by: 
     fight.statuses.set_infliction(Infliction { element, stacks, ends });
     fight.events.add(by.operator, stacks, Happened::Inflicted(element));
     if there.is_some() {
-        fight.events.add(by.operator, 1, Happened::BurstApplied(element));
-        let delay = *model.enemy.burst_delay.of(element);
-        let frame = fight.stops.delay_over(model, by.operator, fight.now, delay);
-        let what = Coming::Burst { element, kind: by.kind };
-        fight.schedule.add(model, Due { frame, clock: by.operator, cast: None, what });
+        burst(model, fight, element, by);
     }
 }
 
+/// An Arts Burst, whose damage comes a while later.
+fn burst(model: &Model, fight: &mut Fight, element: Element, by: Origin) {
+    fight.events.add(by.operator, 1, Happened::BurstApplied(element));
+    let delay = *model.enemy.burst_delay.of(element);
+    let frame = fight.stops.delay_over(model, by.operator, fight.now, delay);
+    let what = Coming::Burst { element, kind: by.kind };
+    fight.schedule.add(model, Due { frame, clock: by.operator, cast: None, what });
+}
+
 fn react(model: &Model, fight: &mut Fight, element: Element, met: Infliction, by: OperatorId) {
-    let reaction = match element {
-        Element::Fire => Reaction::Combustion,
-        Element::Pulse => Reaction::Electrification,
-        Element::Cryst => Reaction::Solidification,
-        Element::Natural => Reaction::Corrosion,
-    };
+    let reaction = Reaction::made_by(element);
     let level = met.stacks;
     let frames = *model.operators[by.0].status_effects.reaction_frames.of(reaction).of(level);
     fight.statuses.take_infliction();
@@ -125,12 +148,17 @@ fn consume_reactions(fight: &mut Fight, reactions: &[Reaction], by: OperatorId) 
     }
 }
 
-fn consume(fight: &mut Fight, elements: &[Element], by: OperatorId) -> i32 {
+/// What it leaves of the infliction lasts as long as before.
+fn consume(fight: &mut Fight, elements: &[Element], most: i32, by: OperatorId) -> i32 {
     let there = fight.statuses.infliction(fight.now).filter(|there| elements.contains(&there.element));
     let Some(there) = there else { return 0 };
+    let used = most.min(there.stacks);
     fight.statuses.take_infliction();
-    fight.events.add(by, there.stacks, Happened::InflictionConsumed(there.element));
-    there.stacks
+    if used < there.stacks {
+        fight.statuses.set_infliction(Infliction { stacks: there.stacks - used, ..there });
+    }
+    fight.events.add(by, used, Happened::InflictionConsumed(there.element));
+    used
 }
 
 /// Adds stacks of Vulnerable; who made the first of them.

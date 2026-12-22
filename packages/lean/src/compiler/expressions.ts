@@ -33,8 +33,10 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   consumedAtLeast: [],
   enemyBuff: [],
   enemyInfliction: ["minStacks"],
+  enemyInflictionStacks: [],
   enemyModifier: [],
   enemyPhysical: [],
+  enemyRank: [],
   enemyStaggered: [],
   enemyStatus: [],
   enemyVulnerable: [],
@@ -195,6 +197,8 @@ export class Expressions {
     }
     if ("enemyStatus" in predicate) return { reaction: { reaction: predicate.enemyStatus, atLeast: 1 } };
     if ("enemyPhysical" in predicate && predicate.enemyPhysical === "breach") return "breached";
+    // Only where the tables name no rank of it: the engine takes it as not met.
+    if ("enemyRank" in predicate) return "never";
     if ("enemyStaggered" in predicate) return "staggered";
     if ("enemyVulnerable" in predicate) return { vulnerable: predicate.enemyVulnerable };
     if ("enemyInfliction" in predicate) return { infliction: { element: predicate.enemyInfliction, atLeast: predicate.minStacks ?? 1 } };
@@ -237,6 +241,7 @@ export class Expressions {
       if ("product" in value) return productOf(value.product.map((part) => this.value(part, reader)));
       const number: EventNumber | null = "consumed" in value ? "consumed" : "eventCount" in value ? "count" : "eventRecorded" in value ? "recorded" : null;
       if (number && reader.event.includes(number)) return number;
+      if ("enemyInflictionStacks" in value && reader.readsFight) return { inflictionStacks: value.enemyInflictionStacks };
       if ("stackCount" in value && reader.readsFight) return { stack: this.team.stack(reader.operator, value.stackCount) };
     }
     this.team.gaps.lack(reader.where, `value ${typeof value === "object" ? Object.keys(value)[0] : value}`);

@@ -51,6 +51,16 @@ describe("a hit under a condition", () => {
   });
 });
 
+describe("a hit that needs a Link", () => {
+  it("lands where its cast took one", () => {
+    const link: KitBuff = { ...raises("own", 0), link: true, modifiers: [] };
+    const linked: Act = { kind: "ultimate", hits: [{ at: 25, if: { castLink: {} } }] };
+    const kit = { skills: { strike, linked }, buffs: [link], triggers: [when("own", onCast("battle"), gives("own"))] };
+    expect(names(played(kit, "strike", "linked").landed)).toEqual(["5 a.strike 1", "65 a.linked 1"]);
+    expect(names(played(kit, "linked", "strike").landed)).toEqual(["45 a.strike 1"]);
+  });
+});
+
 describe("what a hit gives after its damage", () => {
   it("raises only the next hit by it", () => {
     const hits = [{ buffs: [{ buff: "own" }] }, { at: 9 }];
@@ -242,6 +252,101 @@ describe("a physical status", () => {
   it("is a condition as a Breach", () => {
     const after: Act = { kind: "battle", hits: [{ if: { enemyPhysical: "breach" } }] };
     expect([["crack", "breach"], ["crack", "crush"]].map((before) => played({ skills: { ...skills, after } }, ...before, "after").landed.at(-1)?.[1])).toEqual(["a.after 1", "a.crush 1"]);
+  });
+});
+
+describe("a hit whose damage is computed in its own way", () => {
+  /** What each of a skill's hits deals, with a buff on (or one of no value). */
+  const dealt = (hits: readonly Partial<KitHit>[], modifier: KitBuff["modifiers"][number], values = {}): number[] => {
+    const own = raises("own", 0, { modifiers: [modifier] });
+    const cast: Act = { kind: "battle", values, hits: hits.map((hit, i) => ({ at: 5 + i, ...hit })) };
+    return played({ skills: { cast }, buffs: [own], triggers: [when("own", onCast("battle"), gives("own"))] }, "cast").landed.map(([, , damage]) => damage);
+  };
+  const none = { zone: "damageBonus", value: 0 } as const;
+
+  it("has bonuses of its own, one as a multiplier", () => {
+    const hits = [{}, { bonuses: [{ zone: "damageBonus", key: "more" }] }, { bonuses: [{ zone: "multiplicative", key: "more" }] }] as const;
+    expect(dealt(hits, none, { more: 0.5 })).toEqual([1, 1.5, 1.5]);
+    expect(dealt(hits, { zone: "damageBonus", value: 0.5 }, { more: 0.5 })).toEqual([1.5, 2, 2.25]);
+  });
+
+  it("multiplies another base than the ATK, which no share of ATK raises", () => {
+    const [plain, based] = dealt([{}, { base: 1000 }], none) as [number, number];
+    const [morePlain, moreBased] = dealt([{}, { base: 1000 }], { zone: "atk", value: 0.5 }) as [number, number];
+    expect([morePlain > plain, moreBased === based, based !== plain]).toEqual([true, true, true]);
+  });
+
+  it("makes more of every Susceptibility", () => {
+    const scaled = { zoneScale: [{ zone: "susceptibility", value: 2 }] } as const;
+    expect(dealt([{}, scaled], { zone: "susceptibility", value: 0.25 })).toEqual([1.25, 1.5]);
+  });
+
+  it("is a burst's or a Crush's, by Arts Intensity and not as a skill's, and a burst is one for a trigger", () => {
+    const hits = [{}, { reaction: { kind: "burst", element: "natural" } }, { status: "crush" }] as const;
+    const ratio = (modifier: KitBuff["modifiers"][number]) => dealt(hits, modifier).map((damage, i) => Number((damage / (dealt(hits, none)[i] as number)).toFixed(3)));
+    expect(ratio({ zone: "artsIntensity", value: 100 })).toEqual([1, 2, 2]);
+    expect(ratio({ zone: "damageBonus", value: 0.5, skillType: "battle" })).toEqual([1.5, 1, 1]);
+    expect(ratio({ zone: "damageBonus", value: 0.5, onlyKinds: ["burst"] })).toEqual([1, 1.5, 1]);
+    const skills = { bursts: { kind: "battle", hits: [hits[1]] }, strike } as const;
+    const triggers = [when("own", { event: "burst" }, gives("own"))];
+    expect(played({ skills, buffs: [raises("own", 0.5)], triggers }, "bursts", "strike").landed.at(-1)?.[2]).toBe(1.5);
+  });
+
+  it("is as strong as there are stacks of an infliction", () => {
+    const counts: Act = { kind: "battle", hits: [{ scaleValue: { enemyInflictionStacks: "fire" } }] };
+    expect(["fire", "cryst"].map((element) => played({ skills: { arts: applies(inflict(element as "fire", 3)), counts } }, "arts", "counts").landed.at(-1)?.[2])).toEqual([3, 0]);
+  });
+});
+
+describe("an infliction", () => {
+  it("bursts by force without one there, and leaves another's alone", () => {
+    const { landed, state } = played({ skills: { cryst: applies(inflict("cryst")), burst: applies({ kind: "forcedBurst", element: "natural" }) } }, "cryst", "burst");
+    expect(names(landed).slice(1)).toEqual(["45 a.burst 1", "75 a burst natural"]);
+    expect(state.statuses.infliction).toMatchObject({ element: "cryst", stacks: 1 });
+  });
+
+  it("is used up in part, and the rest lasts as long as before", () => {
+    const takes: Act = applies({ kind: "consumeInfliction", stacks: 2 });
+    const strong: Act = { kind: "battle", hits: [{ scaleValue: { consumed: true }, applies: [{ kind: "consumeInfliction", stacks: 2 }] }] };
+    const [before, after] = ["strike", "takes"].map((then) => played({ skills: { fire: applies(inflict("fire", 3)), takes, strike } }, "fire", then).state.statuses.infliction);
+    expect(after).toEqual({ ...before, stacks: 1 });
+    expect(played({ skills: { fire: applies(inflict("fire", 3)), strong } }, "fire", "strong", "strong").landed.slice(1).map(([, , damage]) => damage)).toEqual([2, 1]);
+  });
+
+  it("has as many stacks as a value of the fight says", () => {
+    const again = applies({ kind: "consumeInfliction", elements: ["cryst"] }, { kind: "infliction", element: "fire", stacks: { consumed: true } });
+    expect(played({ skills: { cryst: applies(inflict("cryst", 3)), again } }, "cryst", "again").state.statuses.infliction).toMatchObject({ element: "fire", stacks: 3 });
+  });
+
+  it("gets one more stack of whichever is there, and none without", () => {
+    const more = applies({ kind: "infliction", element: "enemy" });
+    const after = (...before: string[]) => played({ skills: { cryst: applies(inflict("cryst")), more } }, ...before, "more").state.statuses.infliction;
+    expect([after("cryst")?.stacks, after()]).toEqual([2, null]);
+  });
+});
+
+describe("a combo that repeats what opened its window", () => {
+  const repeats: Act = { kind: "combo", cooldown: 5, hits: [{ applies: [{ kind: "infliction", element: "event" }, { kind: "physicalStatus", status: "event" }] }] };
+  const lights = [when("arts", { event: "inflictionApplied", reactions: true }, { kind: "openCombo" }), when("physical", { event: "physicalStatus" }, { kind: "openCombo" })];
+  const skills = { fire: applies(inflict("fire")), cryst: applies(inflict("cryst")), crack: applies(vulnerable), crush: applies({ kind: "physicalStatus", status: "crush" }), repeats };
+  const after = (combo: number, ...before: string[]) => play({ a: { skills, triggers: lights } }, [...presses(...before), [combo, "a.repeats"]], { durationFrames: combo + 10 }).state.statuses;
+
+  it("applies the infliction again", () => {
+    expect(after(30, "fire").infliction).toMatchObject({ element: "fire", stacks: 2 });
+  });
+
+  it("applies a reaction's own element, or at the reaction's moment the one it used up", () => {
+    expect([55, 56].map((combo) => after(combo, "fire", "cryst").infliction?.element)).toEqual(["fire", "cryst"]);
+  });
+
+  it("applies the physical status again, which needs a Vulnerable enemy as ever", () => {
+    expect(after(75, "crack", "crush").vulnerable).toMatchObject({ stacks: 1 });
+  });
+
+  it("repeats nothing at a second press in the window", () => {
+    const quick: Act = { ...repeats, cooldown: 0 };
+    const { state } = play({ a: { skills: { fire: skills.fire, quick }, triggers: lights } }, [[0, "a.fire"], [30, "a.quick"], [70, "a.quick"]], { durationFrames: 90 });
+    expect(state.statuses.infliction?.stacks).toBe(2);
   });
 });
 

@@ -343,7 +343,7 @@ function engineWords(state: TimelineState, names: Names): State {
     nextAttacks: names.operators.map(step),
     reactions: statuses.map((x) => `${x.status} ${x.level} to ${x.expiresAt}, next tick ${frameOf(x.nextTickAt)}`).sort(),
     // The enemy's attacks show in what they set off; of a branch the core schedules one.
-    scheduled: state.scheduled.flatMap((x) => (x.kind === "enemyAction" || isInPlace(x, state.scheduled) ? [] : [x.frame])).sort((a, b) => a - b),
+    scheduled: state.scheduled.flatMap((x) => (x.kind === "enemyAction" || isInPlace(x, state.scheduled) || lacksLink(x, state, names) ? [] : [x.frame])).sort((a, b) => a - b),
     sp: [state.sp, state.spReturned],
     // Its sources are "hit <skill> <hit>" and "kit:<trigger>".
     spGiven: together(Object.entries(state.spGained).flatMap(([operator, given]) => Object.entries(given).map(([source, sp]) => [`${operator} ${/^hit (\S+)|^kit:(.*)/.exec(source)?.slice(1).join("")}`, sp] as const))),
@@ -359,6 +359,12 @@ function engineWords(state: TimelineState, names: Names): State {
 function isInPlace(coming: TimelineState["scheduled"][number], all: TimelineState["scheduled"]): boolean {
   const ofBranch = all.find((x) => coming.kind === "hit" && coming.branch !== undefined && x.kind === "hit" && x.branch === coming.branch);
   return ofBranch !== undefined && ofBranch !== coming;
+}
+
+/** Whether it is a hit that won't land for want of a Link its cast took, which the core knows as the cast starts. */
+function lacksLink(coming: TimelineState["scheduled"][number], { casts }: TimelineState, names: Names): boolean {
+  if (coming.kind !== "hit" || coming.cast === undefined || casts[coming.cast.index]?.link) return false;
+  return names.hits.some((x) => x.needsLink && x.hitId === coming.hitId && x.skillId === coming.skillId && x.operator === coming.operator);
 }
 
 /** The core counts what regenerated only when something asks for it. */

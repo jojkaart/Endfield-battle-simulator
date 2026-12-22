@@ -521,16 +521,15 @@ by the same steps as a hit's; the panel's damage against Staggered enemies; Elec
 function of statuses.rs adds to a hit's zones, and Corrosion's growth, counted when someone asks for it and before a
 stop holds it, so that no step of the fight is needed; what a kit makes of its reactions; the four physical statuses by
 one procedure and a table (which use up Vulnerable, which land before their hit), a Breach's zone in the same function as
-Electrification's; what a Shatter sets off; a cue on a reaction and its level.
+Electrification's; what a Shatter sets off; a cue on a reaction and its level; a hit whose damage is computed in its own
+way (bonuses, another base, a burst's or a Crush's), as a damage class of its own in the compiler; a burst without an
+infliction, an infliction used up in part, and one of whichever element is there; a combo that repeats what opened its
+window, which the window remembers; a hit that needs a Link, known as its cast starts.
 
 | feature (kits) | how |
 |---|---|
-| `hit.bonuses` 4 | a class of its own: the fixed part of a bonus folds, the rest is `extra` as there is |
-| `application forcedBurst` 1 | a burst scheduled without its infliction |
-| `an infliction of event` 2, `an infliction of window` 1, `an infliction of enemy` 1 | a kind of element judged when it is applied |
-| `value enemyInflictionStacks` 1 | one function of `statuses.rs`, called by conditions.rs |
-| `consumeInfliction.stacks` 1, `hit.reaction` 1, `hit.status` 1, `physical status event` 1, `hit.base` 1, `hit.zoneScale` 1 | one or two lines each with its kit; most are the compiler's (a class of its own, a multiplier folded) |
-| `condition enemyRank`, against 26 enemies | Rossi's ultimate stops elites. The compiler folds the rank; for these the tables give none, and the engine takes the condition as not met |
+| `condition consumedAtLeast` 1 | Typhoeus's more damage where her hit used up an infliction, the one thing of a hit's `extra` that is known only after it applied something: `value if` (set B) says it, as a part of the strength |
+| `a value of an attribute a buff changes` 1 | Catcher's hit whose base is his DEF, which his own buff raises, and a weapon's: such a buff's part goes to the base of that hit's class. So DEF can't be left out as something nothing reads (set B's row) |
 | `a control-immune enemy`, 2 enemies | a control holds the debuffs of whoever gave it, and not the enemy. How long each operator's controls still do is no state of its own: the control is a buff on the enemy (`condition enemyControl`, set B), here one per operator that runs through a freeze, and its end is what `freeze` counts from |
 
 **Set B, what a kit remembers and gives.** `buffs.rs`, `giving.rs`, `resources.rs`, `conditions.rs`, `damage.rs`; `buffs.ts`,
