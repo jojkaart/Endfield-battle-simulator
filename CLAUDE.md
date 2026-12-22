@@ -1854,6 +1854,15 @@ scripts/holdout-split.ts draw --seed <date> <new fixtures…>` before any
 check is read (two counts), then `snapshots:update` (it runs the tests over
 every development log when one is new).
 
+Reviews (the owner, 2026-12-22; [docs/review.md](docs/review.md)): the
+lean core, a new engine mechanism, a shared format or a rewrite across
+subsystems has its plan reviewed by a fresh agent before the code; those,
+a changed engine rule, a kit with a new feature and a shared script have
+their code reviewed by another before the final premerge. A brief says
+which of the two its round needs; the hand-back lists the findings and
+what became of them. Kits within the features there are, rule lists, docs
+and probes need neither.
+
 The lead: at a round's start, run `npm run measure -- --at <base>
 --unaided` once (background mode), and from a clean checkout at the base
 `node scripts/identity.ts --base <base> --full` (background mode: every
