@@ -1,5 +1,5 @@
 //! The lean core: a compiled fight played by the game's rules (docs/design/lean-core.md). Each file uses only those
-//! above it, but for triggers and landings, which set each other off.
+//! above it, but for triggers and landings (a hit's, a status's damage), which set each other off.
 
 mod ids;
 mod kinds;
@@ -31,6 +31,9 @@ mod holds;
 
 mod afflict;
 mod giving;
+
+mod status_damage;
+
 mod landing;
 mod triggers;
 

@@ -1,18 +1,18 @@
 //! Triggers: who acts on an event, and what they do then. A trigger's hit can land inside its event (landing.rs), which
-//! sets off triggers again: the one circle between two files.
+//! sets off triggers again, as a status's damage does (status_damage.rs): the one circle between files.
 
 use crate::acting::Skip;
 use crate::conditions::{Moment, amount, met};
 use crate::events::{Event, Happened, Origin, listeners};
 use crate::fight::Fight;
-use crate::giving::{gain_sp, give_buff};
+use crate::giving::{change_cooldowns, end_buff, extend_buff, gain_sp, give_buff};
 use crate::holds::hit_stop;
-use crate::ids::{CastId, OperatorId, SkillId, TriggerId};
+use crate::ids::{CastId, SkillId, TriggerId};
 use crate::kinds::SkillKind;
 use crate::landing::land_hit;
-use crate::model::{ComboOpening, CooldownChange, Deed, Model, Phase, TriggeredHit};
+use crate::model::{ComboOpening, Deed, Model, Phase, TriggeredHit};
 use crate::schedule::{Coming, ComingHit, Due, OfCast, Read};
-use crate::time::{Frame, NEVER, rounded};
+use crate::time::{Frame, NEVER};
 use crate::windows::OpenWindow;
 use std::ops::Range;
 
@@ -72,39 +72,28 @@ pub fn act(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by: Op
     let trigger = &model.triggers[id.0];
     let owner = trigger.owner;
     let moment = Moment::of(&event);
+    let kind = Origin::kind_of(by, owner);
     for action in &trigger.actions {
         if !met(fight, action.condition.as_ref(), moment) {
             continue;
         }
         match &action.what {
+            Deed::ChangeCooldowns(change) => change_cooldowns(fight, change, moment),
+            Deed::EndBuff(buff) => end_buff(fight, *buff, owner),
+            Deed::ExtendBuff { buff, frames } => extend_buff(fight, *buff, frames, moment),
             Deed::GiveBuff(buff) => give_buff(model, fight, *buff, owner, moment),
-            Deed::EndBuff(buff) => {
-                if let Some(recorded) = fight.buffs.end_all(*buff, fight.now) {
-                    fight.events.add(owner, 1, Happened::BuffEnded { buff: *buff, used_up: true, recorded });
-                }
-            }
-            Deed::ExtendBuff { buff, frames } => {
-                let frames = rounded(amount(fight, frames, moment));
-                fight.buffs.extend(*buff, frames, fight.now);
-            }
-            Deed::OpenCombo(opening) => open_combo(fight, opening, event.count, owner, by),
-            Deed::ChangeCooldowns(change) => change_cooldowns(fight, change, event),
-            Deed::Hits { hits, now } => schedule_hits(model, fight, hits, *now, event),
-            Deed::GiveSp(gains) => {
-                let of_owner = by.filter(|by| by.operator == owner);
-                let kind = of_owner.map_or(SkillKind::None, |by| by.kind);
-                gain_sp(model, fight, gains.of(kind), owner, moment);
-            }
-            Deed::JudgeJump { skill, jump } => judge_jump(model, fight, *skill, *jump, moment),
+            Deed::GiveSp(gains) => gain_sp(model, fight, gains.of(kind), owner, moment),
             Deed::HitStop(frames) => hit_stop(fight, owner, *frames),
+            Deed::Hits { hits, now } => schedule_hits(model, fight, hits, *now, event),
+            Deed::JudgeJump { skill, jump } => judge_jump(model, fight, *skill, *jump, moment),
+            Deed::OpenCombo(opening) => open_combo(fight, opening, event.count, kind),
         }
     }
 }
 
-/// Lights the combo skills' icons; `by`: the skill behind the event.
-fn open_combo(fight: &mut Fight, opening: &ComboOpening, count: i32, owner: OperatorId, by: Option<Origin>) {
-    let own_combo = by.is_some_and(|by| by.operator == owner && by.kind == SkillKind::Combo);
-    if opening.not_by_own_combo && own_combo {
+/// Lights the combo skills' icons; `behind`: the kind of the operator's own skill that set it off.
+fn open_combo(fight: &mut Fight, opening: &ComboOpening, count: i32, behind: SkillKind) {
+    if opening.not_by_own_combo && behind == SkillKind::Combo {
         return;
     }
     let from = fight.now;
@@ -113,17 +102,6 @@ fn open_combo(fight: &mut Fight, opening: &ComboOpening, count: i32, owner: Oper
     let ready = opening.skills.iter().map(|&skill| fight.cooldowns.over(skill)).min().unwrap_or(0);
     for &window in &opening.windows {
         fight.windows.open(window, new, ready);
-    }
-}
-
-fn change_cooldowns(fight: &mut Fight, change: &CooldownChange, event: Event) {
-    for (skill, frames) in &change.skills {
-        let frames = rounded(amount(fight, frames, Moment::of(&event)));
-        if change.set {
-            fight.cooldowns.start(*skill, fight.now, frames);
-        } else {
-            fight.cooldowns.add(*skill, fight.now, frames);
-        }
     }
 }
 

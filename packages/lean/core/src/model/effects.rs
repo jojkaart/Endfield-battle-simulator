@@ -100,30 +100,30 @@ pub struct Action {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Deed {
-    GiveBuff(BuffId),
+    ChangeCooldowns(CooldownChange),
     /// All its layers.
     EndBuff(BuffId),
     ExtendBuff {
         buff: BuffId,
         frames: Value,
     },
-    OpenCombo(ComboOpening),
-    ChangeCooldowns(CooldownChange),
+    GiveBuff(BuffId),
+    /// By the kind of the owner's skill that set it off (none: something else did), which the triggers on SP tell
+    /// apart.
+    GiveSp(BySkillKind<SpGain>),
+    /// Holds its operator's own clock for so many frames.
+    HitStop(Frame),
     /// Hits of its own; `now`: those of frame 0 land inside the event.
     Hits {
         hits: Vec<TriggeredHit>,
         now: bool,
     },
-    /// By the kind of the owner's skill that set it off (none: something else did), which the triggers on SP tell
-    /// apart.
-    GiveSp(BySkillKind<SpGain>),
     /// Decides a jump again that the running cast hasn't reached.
     JudgeJump {
         skill: SkillId,
         jump: usize,
     },
-    /// Holds its operator's own clock for so many frames.
-    HitStop(Frame),
+    OpenCombo(ComboOpening),
 }
 
 #[derive(Deserialize)]

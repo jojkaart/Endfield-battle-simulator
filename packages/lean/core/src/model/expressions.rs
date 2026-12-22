@@ -9,36 +9,36 @@ use serde::Deserialize;
 pub enum Condition {
     All(Vec<Condition>),
     Any(Vec<Condition>),
-    Not(Box<Condition>),
-    Never,
-    /// One of the operator's own buffs is on.
-    Buff(BuffId),
-    Layers {
-        buff: BuffId,
-        at_least: usize,
-    },
     /// One of these is on: the kits' debuffs that are one buff in the game.
     AnyBuff(Vec<BuffId>),
-    Reaction(Reaction),
-    Vulnerable(i32),
+    /// One of the operator's own buffs is on.
+    Buff(BuffId),
+    /// The hit used up at least so many infliction stacks.
+    Consumed(i32),
     Infliction {
         element: Element,
         at_least: i32,
     },
-    /// The hit used up at least so many infliction stacks.
-    Consumed(i32),
+    Layers {
+        buff: BuffId,
+        at_least: usize,
+    },
+    Never,
+    Not(Box<Condition>),
+    Reaction(Reaction),
+    Vulnerable(i32),
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Value {
-    Fixed(f64),
-    /// The event's count: a combo's from its window.
-    Count,
     /// The infliction stacks the hit used up.
     Consumed,
+    /// The event's count: a combo's from its window.
+    Count,
+    Fixed(f64),
+    Product(Vec<Value>),
     /// The damage a buff recorded until it ended.
     Recorded,
     Sum(Vec<Value>),
-    Product(Vec<Value>),
 }

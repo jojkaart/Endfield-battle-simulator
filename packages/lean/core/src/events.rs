@@ -18,23 +18,23 @@ pub struct Event {
 
 #[derive(Clone, Copy, Serialize)]
 pub enum Happened {
-    Hit { hit: HitId, crit: bool },
-    Cast { skill: SkillId, cast: CastId },
-    BuffGiven(BuffId),
     BuffEnded { buff: BuffId, used_up: bool, recorded: f64 },
+    BuffGiven(BuffId),
     BuffTick { buff: BuffId, at_its_start: bool, atk_of_last_tick: f64 },
-    Sp(SpSourceId),
-    Inflicted(Element),
-    BurstApplied(Element),
     Burst(Element),
-    InflictionConsumed(Element),
-    Reaction { reaction: Reaction, met: Element },
-    Vulnerable { before: i32 },
-    Lift { forced: bool },
-    Shatter,
+    BurstApplied(Element),
+    Cast { skill: SkillId, cast: CastId },
     Control { control: ControlId, freezes: Option<Frame> },
+    Hit { hit: HitId, crit: bool },
+    Inflicted(Element),
+    InflictionConsumed(Element),
+    Lift { forced: bool },
+    Reaction { reaction: Reaction, met: Element },
+    Shatter,
+    Sp(SpSourceId),
     StaggerNode,
     Staggered,
+    Vulnerable { before: i32 },
 }
 
 impl Happened {
@@ -48,6 +48,13 @@ impl Happened {
 pub struct Origin {
     pub operator: OperatorId,
     pub kind: SkillKind,
+}
+
+impl Origin {
+    /// The kind of the skill behind something, where it is this operator's own.
+    pub fn kind_of(by: Option<Origin>, operator: OperatorId) -> SkillKind {
+        by.filter(|by| by.operator == operator).map_or(SkillKind::None, |by| by.kind)
+    }
 }
 
 /// The events not heard yet. Whoever adds some has them heard and takes them off again, so a rule that runs inside
@@ -90,23 +97,23 @@ pub fn listeners<'a>(model: &'a Model, event: &Event) -> &'a [TriggerId] {
     let heard = &model.listeners;
     let by = event.operator.0;
     match event.what {
-        Happened::Hit { hit, crit } => &heard.hit[hit.0][usize::from(crit)],
-        Happened::Cast { skill, .. } => &heard.cast[skill.0],
-        Happened::BuffGiven(buff) => &heard.buff_given[buff.0],
         Happened::BuffEnded { buff, used_up, .. } => &heard.buff_ended[buff.0][usize::from(used_up)],
+        Happened::BuffGiven(buff) => &heard.buff_given[buff.0],
         Happened::BuffTick { buff, .. } => &heard.buff_tick[buff.0],
-        Happened::Sp(source) => &heard.sp[source.0],
-        Happened::Inflicted(element) => &heard.inflicted.of(element).of(event.count)[by],
-        Happened::BurstApplied(element) => &heard.burst_applied.of(element)[by],
         Happened::Burst(element) => &heard.burst.of(element)[by],
+        Happened::BurstApplied(element) => &heard.burst_applied.of(element)[by],
+        Happened::Cast { skill, .. } => &heard.cast[skill.0],
+        Happened::Control { control, .. } => &heard.control[control.0][by],
+        Happened::Hit { hit, crit } => &heard.hit[hit.0][usize::from(crit)],
+        Happened::Inflicted(element) => &heard.inflicted.of(element).of(event.count)[by],
         Happened::InflictionConsumed(element) => &heard.consumed.of(element)[by],
-        Happened::Reaction { reaction, met } => &heard.reaction.of(reaction).of(met)[by],
-        Happened::Vulnerable { before } => &heard.vulnerable[before as usize].of(event.count)[by],
         Happened::Lift { forced } => &heard.lift[usize::from(forced)][by],
+        Happened::Reaction { reaction, met } => &heard.reaction.of(reaction).of(met)[by],
         // No kit's trigger acts on one yet.
         Happened::Shatter => &[],
-        Happened::Control { control, .. } => &heard.control[control.0][by],
+        Happened::Sp(source) => &heard.sp[source.0],
         Happened::StaggerNode => &heard.stagger_node[by],
         Happened::Staggered => &heard.staggered[by],
+        Happened::Vulnerable { before } => &heard.vulnerable[before as usize].of(event.count)[by],
     }
 }

@@ -226,13 +226,15 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 | `acting`, `schedule`, `buffs`, `random`, `resources`, `stagger`, `statuses`, `stops`, `windows`, `statistics` | the state, a subsystem each, its fields private; each moves its own timers |
 | `fight` | the state together |
 | `conditions`, `damage`, `holds` | what a kit's conditions and values are now; a hit's number; whose timers a stop holds |
-| `afflict`, `giving`, `landing`, `triggers` | statuses, buffs and SP, a landing's phases, what a trigger does. Landings and triggers set each other off: the one circle |
+| `afflict`, `giving` | statuses; buffs, SP, energy and cooldowns |
+| `status_damage`, `landing`, `triggers` | what applying statuses does, whoever applies them, and their damage; a hit's phases; who acts on an event, each deed a call into its subsystem's file. Landings and triggers set each other off: the one circle |
 | `casts`, `teammates`, `play` | a press and its path; a teammate's own attacks; whatever comes next, in its order |
 | `gates`, `rules`, `player`, `border` | what a press waits for; the cues; the player; what Node calls |
 
 A rule is a function `(model: &Model, fight: &mut Fight, …)`, and `fight.now` is the frame. Where a new kind of thing
-comes in (a condition, a value, a deed, an event, an application), it is a variant of its enum, and the compiler of Rust
-names every place that must know it.
+comes in (a condition, a value, a deed, an event, an application), it is a variant of its enum, in its place by the
+alphabet, and the compiler of Rust names every place that must know it. In the kit compiler each kind of a trigger's
+action is one function, listed in triggers.ts: those that give or take in giving.ts, the others in acting.ts.
 
 **Sizes** at the end of stage 1, with the ceilings of tests/lean-principles.test.ts: 3361 lines of code (3400), the
 largest file under 220 (400), 68 kinds of condition, value, deed and so on (70), 106 state fields (110). The compiler and
@@ -381,9 +383,11 @@ another's. The number is of kits that need it.
 
 - **Features all three need**: crit mode `expected` (three example teams play it: no roll, every landing the mean); events
   by the skill behind them (19 kits). And what round 91 changed of a melee operator's hit-stops.
-- **Seams.** `act` in triggers.rs is split: each deed a call into its subsystem's file; the compiler's triggers.ts one
-  function per action. `zones()` calls one function of statuses.rs, empty until set A fills it. The four steps of applying
-  statuses in landing.rs become one thing a deed can call too. Lists that everyone adds to have one entry a line, sorted.
+- **Seams** (done). `act` in triggers.rs is a line a deed, a call into its subsystem's file; so is triggers.ts a line an
+  action. `zones()` starts with the class's own and adds the buffs' (`add_buffs`, set B's); what statuses change of them is
+  one more line there, a function of statuses.rs, which set A writes with its first status (an empty one before that would
+  be code nothing uses). The four steps of applying statuses have a file, status_damage.rs, and ask for no hit: a deed
+  calls them one after the other. Lists that everyone adds to have one entry a line, sorted.
 - **Ceilings** raised once for the stage, by the lead.
 - **The player's tests**, which so far only whole fights hold: a rule's delay, the next one after a press, a cue gone for a
   frame, a button that shows another skill, the opener before the rules, the ring coming and there, a combo behind an
@@ -395,16 +399,17 @@ another's. The number is of kits that need it.
   Camille). The player picks a press and ends the opener in one function (player.rs `next_press`), which could say "a press",
   "waits" or "nothing left" instead.
 
-**Set A, what a hit does to the enemy.** `afflict.rs`, `landing.rs`, `statuses.rs`; `hits.ts`, `classes.ts`.
+**Set A, what a hit does to the enemy.** `afflict.rs`, `status_damage.rs`, `landing.rs`, `statuses.rs`; `hits.ts`,
+`classes.ts`.
 
 | feature (kits) | how |
 |---|---|
 | a hit's condition (19), Stagger alone (3) | a condition on the hit, judged first in `land_hit`: `met` and `return`; Stagger alone is a hit without damage |
 | branches (6), bonuses under a condition (4) | hits of their own with opposite conditions; the fixed part of a bonus folds, the rest is `extra` as there is |
-| Electric and Nature inflictions (9), so Electrification and Corrosion | the infliction and the reaction are there; what these two change of a zone is one function of `statuses.rs`, called by `zones()`; Corrosion grows on the enemy's clock, so `holds.rs` has a part |
+| Electric and Nature inflictions (9), so Electrification and Corrosion | the infliction and the reaction are there; what these two change of a zone is one function of `statuses.rs`, called by `zones()` in damage.rs beside `add_buffs`; Corrosion grows on the enemy's clock, so `holds.rs` has a part |
 | a reaction without its infliction (9), a burst without one (1) | an application that calls `react` with a level; its event has no element met |
 | Knock Down (4), Crush (3), Breach (1), statuses used up (2) | `lift` made general over the physical statuses: which stacks it takes, its strength by them |
-| applications after the damage (5), by a trigger (6) | the afflict phases called a second time, and from a deed: they don't ask for a hit |
+| applications after the damage (5), by a trigger (6) | the steps of status_damage.rs called a second time, and from a deed: they don't ask for a hit |
 | buffs a hit gives after its damage (9), under a condition (4) | the list of `give_before_damage` a second time, with a condition |
 | the element of the event, window or enemy (3) | a kind of element judged when it is applied |
 | one kit each | the enemy's physical status or Stagger as a condition, a status hit's own multiplier, a hit counted as a reaction or a status, tweaks of a status, Vulnerable's or an infliction's stacks as a value, using up some of the stacks, bonus vs Staggered in the panel |
@@ -413,7 +418,7 @@ another's. The number is of kits that need it.
 First kits that need nothing else: Wulfgard, Aethertech.
 
 **Set B, what a kit remembers and gives.** `buffs.rs`, `giving.rs`, `resources.rs`, `conditions.rs`, `damage.rs`; `buffs.ts`,
-`expressions.ts`.
+`expressions.ts`, `giving.ts`.
 
 | feature (kits) | how |
 |---|---|
@@ -432,7 +437,7 @@ First kits that need nothing else: Wulfgard, Aethertech.
 First: Ancient Canal, Eminent Repute, Grand Vision, Grizzled Edge, OBJ Velocitous, Amaranthine Tassel.
 
 **Set C, who acts, when, and what a cast's path is.** `triggers.rs`, `casts.rs`, `schedule.rs`, `gates.rs`, `acting.rs`;
-`triggers.ts`, `skills.ts`, `listeners.ts`, `rules.ts`.
+`triggers.ts`, `acting.ts`, `skills.ts`, `listeners.ts`, `rules.ts`.
 
 | feature (kits) | how |
 |---|---|

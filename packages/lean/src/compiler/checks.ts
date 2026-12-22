@@ -34,7 +34,15 @@ const READINGS: Readonly<Record<string, string>> = {
   "trigger-cooldowns": "kit",
 };
 /** Any reading of these will do: the engine's own function answers in the compiler, or what asks for one is refused. */
-const ANY_READING: ReadonlySet<string> = new Set(["combo-curve", "combo-reset", "follower-reach", "stagger-recovery", "teammate-pause", "teammate-start", "window-reaction"]);
+const ANY_READING: ReadonlySet<string> = new Set([
+  "combo-curve",
+  "combo-reset",
+  "follower-reach",
+  "stagger-recovery",
+  "teammate-pause",
+  "teammate-start",
+  "window-reaction",
+]);
 
 /** Everything about the fight the core doesn't know, but for its kits. */
 export function checkFight(ctx: TimelineContext, gaps: Gaps): void {

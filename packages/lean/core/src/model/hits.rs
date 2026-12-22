@@ -63,22 +63,22 @@ pub struct Application {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Applied {
-    Infliction {
-        element: Element,
-        stacks: i32,
-    },
     /// Uses up an infliction of one of these.
     Consume(Vec<Element>),
-    Vulnerable(i32),
-    /// Forced: it lifts even an enemy without Vulnerable.
-    Lift {
-        forced: bool,
-    },
     Control {
         control: ControlId,
         /// How long it stops the enemy's clock, for a control that does.
         freezes: Option<Frame>,
     },
+    Infliction {
+        element: Element,
+        stacks: i32,
+    },
+    /// Forced: it lifts even an enemy without Vulnerable.
+    Lift {
+        forced: bool,
+    },
+    Vulnerable(i32),
 }
 
 #[derive(Deserialize)]

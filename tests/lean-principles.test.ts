@@ -45,7 +45,7 @@ describe("what the core holds", () => {
       const uses = code.flatMap((line) => [...line.matchAll(/crate::(\w+)/g)].map(([, used]) => used as string));
       return uses.filter((used) => order.indexOf(used) >= order.indexOf(own) && used !== own).map((used) => `${own} uses ${used}`);
     });
-    expect([...new Set(wrong)]).toEqual(["landing uses triggers"]);
+    expect([...new Set(wrong)].sort()).toEqual(["landing uses triggers", "status_damage uses triggers"]);
   });
 
   it("lets no rule read the statistics", () => {
