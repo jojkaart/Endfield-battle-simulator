@@ -136,6 +136,11 @@ impl Buffs {
         longer.for_each(|x| x.ends -= length);
     }
 
+    /// A cast stands still, and with it those that end with it.
+    pub fn hold_with(&mut self, cast: CastId, hold: Hold) {
+        self.active.iter_mut().filter(|x| x.ends_with == Some(cast)).for_each(|x| hold.delays(&mut x.ends));
+    }
+
     /// Every buff's timer stands still, or only those a freeze of the enemy holds.
     pub fn hold(&mut self, model: &Model, hold: Hold, by_freeze: bool) {
         for x in &mut self.active {

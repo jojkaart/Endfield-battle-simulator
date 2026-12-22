@@ -4,6 +4,12 @@ import type { ArtsElement, ReactionStatus, SkillType } from "@efsim/engine";
 
 const SKILL_KINDS: readonly (SkillType | "none")[] = ["basic", "battle", "combo", "ultimate", "none"];
 export const ELEMENTS: readonly ArtsElement[] = ["fire", "pulse", "cryst", "natural"];
+/** An element as a rule list names it: by the game's word for it, or the data's. */
+export function elementNamed(name: string): ArtsElement | undefined {
+  const words: Readonly<Record<string, ArtsElement>> = { cryo: "cryst", electric: "pulse", heat: "fire", nature: "natural" };
+  return words[name] ?? ELEMENTS.find((element) => element === name);
+}
+
 /** The reactions, by the element that makes each of another's infliction. */
 export const REACTION_OF: Readonly<Record<ArtsElement, ReactionStatus>> = {
   fire: "combustion",

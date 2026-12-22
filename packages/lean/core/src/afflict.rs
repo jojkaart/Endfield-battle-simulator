@@ -11,15 +11,15 @@ use crate::statuses::{Burning, Infliction, MOST_STACKS, RunningReaction, Vulnera
 /// Applies one thing; the infliction stacks it used up.
 pub fn apply(model: &Model, fight: &mut Fight, applied: &Applied, by: Origin) -> i32 {
     match applied {
-        Applied::Infliction { element, stacks } => inflict(model, fight, *element, *stacks, by),
         Applied::Consume(elements) => return consume(fight, elements, by.operator),
+        Applied::Control { control, freezes } => {
+            fight.events.add(by.operator, 1, Happened::Control { control: *control, freezes: *freezes });
+        }
+        Applied::Infliction { element, stacks } => inflict(model, fight, *element, *stacks, by),
+        Applied::Lift { forced } => lift(model, fight, *forced, by.operator),
         Applied::Vulnerable(stacks) => {
             let first = make_vulnerable(model, fight, *stacks, by.operator);
             shatter(fight, first);
-        }
-        Applied::Lift { forced } => lift(model, fight, *forced, by.operator),
-        Applied::Control { control, freezes } => {
-            fight.events.add(by.operator, 1, Happened::Control { control: *control, freezes: *freezes });
         }
     }
     0

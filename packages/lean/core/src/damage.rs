@@ -3,7 +3,7 @@
 use crate::buffs::ActiveBuff;
 use crate::fight::Fight;
 use crate::ids::{BuffId, CastId, ClassId, OperatorId};
-use crate::model::{Model, StatusHit};
+use crate::model::{DamageClass, Model, StatusHit};
 use crate::statistics::{Landing, Source};
 use crate::time::Frame;
 use crate::zones::{Zone, Zones};
@@ -23,6 +23,11 @@ pub const NO_CAST: Asking = Asking { cast: None, not_raised_by: None };
 pub fn zones(model: &Model, fight: &Fight, class: ClassId, asking: Asking) -> Zones {
     let class = &model.classes[class.0];
     let mut zones = class.start;
+    add_buffs(model, fight, class, asking, &mut zones);
+    zones
+}
+
+fn add_buffs(model: &Model, fight: &Fight, class: &DamageClass, asking: Asking, zones: &mut Zones) {
     for (index, active) in fight.buffs.all().iter().enumerate() {
         let effects = &class.effects[active.buff.0];
         if effects.is_empty() || !counts(model, fight, active, asking) {
@@ -32,7 +37,6 @@ pub fn zones(model: &Model, fight: &Fight, class: ClassId, asking: Asking) -> Zo
             zones.add(effects, active.value);
         }
     }
-    zones
 }
 
 fn counts(model: &Model, fight: &Fight, active: &ActiveBuff, asking: Asking) -> bool {

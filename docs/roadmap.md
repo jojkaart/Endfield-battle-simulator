@@ -18,8 +18,7 @@ only where it hides such a mechanism.
 
 ## Next steps
 
-- **Port round 91's hit-stops to the lean core** (docs/design/lean-core.md "Stage 2's map"): until then it refuses
-  every example team, and its tests play the kits without them.
+
 - **Teams compared before round 91** (a controlled melee operator's own hit-stops now hold their clock, 2026-12-22):
   a melee-led team was 8 to 18% too high against a ranged one. Ink Melt's and Estella's lists searched again found
   nothing better; the variants' and the Si team's were searched before it.
@@ -51,8 +50,16 @@ only where it hides such a mechanism.
   need it. Round 94: the logs decide for `shut` (such a trigger is lost; the 47 are cooldowns that end late in
   the engine); decided 2026-12-22: `shut` becomes the default for every operator, Typhoeus too (the owner's
   test 127), in one round after 93 and 95 that also gives `tight` its buttons' delay, so the lists are
-  searched again once (teams −7–15% as tuned now). Round 95, first: why those cooldowns end late, since
-  under `shut` a late end loses real triggers. The Ink Melt and Estella lists round 91's search found
+  searched again once (teams −7–15% as tuned now). Round 95: Tower 25's layers are ×0.96 each (fixed); the other
+  late ones are, by elimination, the log's placement (open), no error found on the 475 clean cooldowns.
+  With `shut`, in both engines: clock.ts `stoppedUntil` takes
+  the later of two stops (a shorter one inside a longer one ends the gate early; the review of the lean
+  core's port); and actions.ts "apply" lets the triggers that act before a status's damage run first for every
+  status a trigger applies, not for a Combustion alone (a hit's own statuses do; Da Pan's forced Lift on the
+  logs decides). And in the rule driver (policy.ts `basicAttack`): the attack button is whoever is controlled,
+  and the player swaps back once what a teammate's ultimate gave its caster's own attacks is over (Laevatain,
+  Yvonne; when, from the logs): today no basic attack is pressed for the rest of the fight, so Laevatain's rows
+  in the slot sweeps are artefacts. The Ink Melt and Estella lists round 91's search found
   (unconfirmed) are starts for it, beside the examples' own.
   Round 67: no kit trigger is missing behind the unaided simulation's shut combos (round 65's 193 a
   miscount); its pre-fight press, enemy-attack windows and queue order fixed (a fight −35.0 → −23.1%);
@@ -96,8 +103,9 @@ only where it hides such a mechanism.
   round 87's design, the same hits at about a sixtieth of the cost, under
   principles that keep it small; [design/lean-core.md](design/lean-core.md)
   has them and the five stages. Stage 1 is done (round 90: `packages/lean`,
-  64 of 145 kits, equal to the engine). Next: stage 2, every kit, in the
-  three sets of its map; no command plays on it before stage 3.
+  equal to the engine) and stage 2 prepared (round 92: 70 of 145 kits, the
+  seams, the player's tests). Next: every kit, by three agents side by side
+  in the sets of its map; no command plays on it before stage 3.
 - **Friction rounds** ([friction/](friction/README.md)): the last one
   round 84 (2026-12-22, four agents and a fresh paperwork agent; 69
   points of rounds 73 to 81: 44 done, 24 carried, 1 already so; summary

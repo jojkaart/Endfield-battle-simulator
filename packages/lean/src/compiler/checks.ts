@@ -1,6 +1,6 @@
 // What a fight is besides its kits: the scenario, its options, the enemy and the engine's open readings, each taken apart
 // into what the core's rules are written for and what they don't know.
-import { SIMULATION_ASSUMPTIONS, readingOf, type EnemyData, type TimelineContext, type TimelineScenario } from "@efsim/engine";
+import { SIMULATION_ASSUMPTIONS, maxPoise, readingOf, type EnemyData, type TimelineContext, type TimelineScenario } from "@efsim/engine";
 import type { Gaps } from "./gaps.ts";
 
 /** The engine readings the core's rules are written for: a fight under another is refused. */
@@ -34,12 +34,22 @@ const READINGS: Readonly<Record<string, string>> = {
   "trigger-cooldowns": "kit",
 };
 /** Any reading of these will do: the engine's own function answers in the compiler, or what asks for one is refused. */
-const ANY_READING: ReadonlySet<string> = new Set(["combo-curve", "combo-reset", "follower-reach", "stagger-recovery", "teammate-pause", "teammate-start", "window-reaction"]);
+const ANY_READING: ReadonlySet<string> = new Set([
+  "combo-curve",
+  "combo-reset",
+  "follower-reach",
+  "stagger-recovery",
+  "teammate-pause",
+  "teammate-start",
+  "window-reaction",
+]);
 
 /** Everything about the fight the core doesn't know, but for its kits. */
 export function checkFight(ctx: TimelineContext, gaps: Gaps): void {
   checkScenario(ctx.scenario, gaps);
   checkEnemy(ctx.enemy, gaps);
+  gaps.lackIf(!Number.isFinite(maxPoise(ctx)), ctx.enemy.id, "an enemy without a Stagger bar");
+  gaps.lackIf(!ctx.enemy.levels[ctx.scenario.target.level - 1], ctx.enemy.id, `an enemy without attributes at level ${ctx.scenario.target.level}`);
   for (const { id } of SIMULATION_ASSUMPTIONS) {
     if (ANY_READING.has(id)) continue;
     const reading = readingOf(ctx.scenario.options.assume, id);
@@ -71,7 +81,7 @@ function checkScenario(scenario: TimelineScenario, gaps: Gaps): void {
   gaps.rest(ofTarget, "target", where);
   const { crit, seed: _seed, teammateAttacks, modifiers, assume: _assume, ...ofOptions } = options;
   gaps.rest(ofOptions, "option", where);
-  gaps.lackIf(crit !== "distribution", where, `crit mode ${crit}`);
+  gaps.lackIf(crit !== "distribution" && crit !== "expected", where, `crit mode ${crit}`);
   gaps.lackIf(!teammateAttacks, where, "teammates that don't attack");
   gaps.lackIf(modifiers?.length, where, "fight-wide modifiers");
 }

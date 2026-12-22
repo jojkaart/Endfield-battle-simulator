@@ -4,9 +4,63 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 426 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 428 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-22: Round 95: combo cooldowns end when the game's do, but in Tower 25
+
+**Goal.** Round 94 found combos pressed before our cooldown's end, by up to
+2 s. Before `shut` becomes the default and every list is searched again: is
+that an error a simulation makes (a clock, a start, a rate, a cut)?
+
+**Result.** In Tower 25, yes: its layers' rate was wrong. Elsewhere no error
+found: after a first press with no teammate's stop around it, 2 of 475 next
+presses come before our end, each with a cause of its own; with a stop around
+it, 11 of 604. By elimination that is the log's first press, which the
+placement puts where its landing came through and a simulation never meets;
+one case (4d60) is unexplained.
+
+**Done.**
+- Round 94's report took only a cooldown's first setting and missed later
+  cuts: the group pressed after a trigger 0.5–2 s before our end is 28
+  presses, not 35, and 14 of them before the end, not 19. `shut`'s case
+  holds.
+- scripts/probes/timing/cooldown-ends.ts: every combo cooldown by what lies
+  around the press that set it, other clocks and rates, the cast event as a
+  second clock. tower25-rate.ts: the forms of Tower 25's rate.
+- Tower 25: each layer multiplies a combo cooldown's length by 0.96
+  (resources.ts comboRate) instead of adding 4 points to its rate. The next
+  press comes before our end 0 times of 194, 7 of 191 before. Casts before
+  their cooldown over all logs: development 30 → 22 of 1123, hold-outs, not
+  used for the form, 27 → 8 of 496. No verdict or total moved, and no example
+  team's fight.
+
+**Decisions.** One layer's ×0.96 is the stage's text, "Combo Skill Cooldown
+Reduction +4%", in Chinese too the term gear has, whose +15% is ×0.85; that
+layers compound is the logs', which reject the sum and 1 − 0.04n and like
+0.96^n best of the forms tried, but on the same six logs, and don't rule out
+1 + 0.05n to 0.06n or 1.035^n to 1.045^n. The data doesn't settle it:
+the multiplying slot stores 0.04 where gear stores 0.85. Round 47 had chosen
+the sum because compounding left the players idle; that idle time is the wait
+for a trigger. No assumption entry: a plain rule with its evidence.
+
+**What got worse, and why.** Under `trigger` more older icons are up
+(development 180 → 196, hold-outs 91 → 114) and two unaided fights lose
+ground (c28e −25.5 → −33.6%, 6271 −11.1 → −13.6%): combos freed from the
+cooldown queue behind icons that only `trigger` keeps. Under `shut` the six
+Tower 25 fights go from −33.2 to −29.5%, the combos dropped by the cooldown
+from 22 to 11.
+
+**Dead ends.** Cooldowns running through ultimates' or combos' stops, a
+shorter cooldown and another start frame all fit the clean cases worse. A cut
+we lack by operator, weapon or gear: none shows.
+
+**Open** (docs/open-problems.md "Time gates" 9). Moving the first press by
+its cast event's missing lag fits best (+10.5), but only on one half of the
+logs (−3.4 and +13.9): recorded, not built. 4d60 Arcane, at most 17.28 s
+between two casts of an 18 s cooldown, is explained by no stop. In Tower 25,
+8 of 35 presses at 30–40 layers have no trigger since the cooldown's end.
 
 ## 2026-12-22: Round 93: the player notices things, not rules
 
@@ -128,6 +182,66 @@ end splits neither group: 35 of the 78 passed, 35 of the 51 pressed.
 new Sign in 12 of 16 cases, now an oddity for the owner's ideas
 (docs/tried/2026-12-22-typhoeus-kept-under-shut.diff keeps her apart until
 then).
+
+## 2026-12-22: Round 92: the lean core made ready for three agents at once
+
+Goal: the preparation of [stage 2's map](design/lean-core.md#stage-2s-map), so that three agents can add the features
+the kits still lack side by side, without waiting for each other or meeting in the same function.
+
+**Seams.** What a trigger does and what a kit's action compiles to are a list, a line a kind, each a call into its
+subsystem's file. The four steps of applying statuses left landing.rs for a file of their own (status_damage.rs) and ask
+for no hit, so a trigger can call them. Lists everyone adds to have an entry a line, sorted. Not done as the map had it:
+an empty function of statuses.rs in `zones()`; it would be code nothing uses until set A writes its first status there.
+
+**Tests.** The player's rules one by one, the rule list's entries among the mutations, 60 rule lists made at random and
+followed by both engines, SP by source and energy by operator compared. The random lists look for the first landing that
+differs only once a list disagrees. The mutation test takes under half the time it did.
+
+**Two refusals became rules**, since the rule was no longer than its refusal:
+
+- A finisher waits until no enhanced basic attack has the attack button (Laevatain, Yvonne, Zhuang Fangyi, Typhoeus). The
+  compiler writes it into the finisher's condition; the core needed nothing.
+- A jump among the frames another one skips is never reached (eight kits). Only what the next press waits for had it wrong.
+
+**Features all three sets need.** Crit mode `expected`, where every landing is the mean and no crit is ever rolled, and
+triggers on events by the kind of skill behind them. And the cues round 88's list reads: an infliction, how full the
+Stagger bar and an ultimate's gauge are. 70 of 145 kits play now (75 as the census counted before the review, each kit
+alone; 64 before this round, counted the same way).
+
+**Ceilings**, for the whole stage (the lead agreed): 4300 lines, 110 kinds, 130 state fields, from what each set's
+features should take; and down to 300 lines a file, since the largest has about 210.
+
+**Two doubts found** while comparing, both rules the engine has too, left on the
+[list](design/lean-core.md#settled-rules) with what a log would have to show: the player's cue reads the Stagger bar as
+full between a Stagger's end and the next blow, and a teammate asked before a jump counts the frames it will skip.
+
+**The review's findings** (a fresh agent's, at 1fa14b9c: 876 random fights agree but for the first) and what came of them:
+
+- The player's cue read a Stagger bar at exactly 20% as 0.1999…, so "at least 20%" failed. Fixed: percent, worked out as
+  the engine does; the random lists now draw every 5% step.
+- A feature needs a kit that plays, and most kits need features of two or three sets, so no set could have committed
+  alone. In stage 2 the rules' made-up kits count as users; the map says which kits wait for which two sets.
+- Three rules no test held (a jump inside another's frames, a reaction made in a stop, when a reaction's DMG bonus is
+  read) have one each, seen failing with its rule broken.
+- Enemies were missing from the map: the example team is refused against 145 of 451. Ranks and control immunity are set
+  A's, what a stage gives its enemies a round of its own after the sets; an enemy without a Stagger bar or without
+  attributes at the fight's level is refused by name.
+- Weapons nobody in the team can wear were never compared; the first operator wears them now. Trying them showed that the
+  census was wrong: alone, a weapon that waits for a teammate's heal seems to play. It puts each kit into the team now,
+  and 70 kits play, not 75.
+
+**Many copies at once** (the owner's requirement): four processes started at a core nobody had built yet all came to the
+same whole file, and four at a built one play the same fight at once; a principle and a test say so.
+
+**Round 91's hit-stops ported.** An operator's own hit-stop is the scale of each of its frames, a curve like a
+slow-down's: what the running skill still has to do comes later by what the stop has held by then, the buffs that end with
+the cast move with it, and only an ultimate starts inside it. Every comparison test plays the real kits again. 59 lines of
+the core, 3 kinds and one state field; the estimate had been 40, 0 and 1. The part it missed is that a hit's launch can be
+unknown (the end of the cast doesn't stop it, and nothing says from when it is on its way): the engine moves those with
+the stop, so the core has to tell them from launched ones.
+
+**`combo-window-cooldown`** will move to `shut` (round 94). Tried in the core: a few lines, equal to the engine; they are in
+the document's "Changes on their way", for the round that moves the default.
 
 ## 2026-12-22: Round 88: Gilberta or Mimino beside Si, Rossi and Akekuri, and round 85's lists promoted
 
@@ -607,112 +721,3 @@ bc557a4d) had merged.
   rules tools, small views and docs), then the engine, the log replay and kits, once nothing else is changing them.
 
 Documentation only: no code changed and no snapshots:update was needed.
-
-## 2026-12-21: Round 85: rollouts from the rule lists' own fights
-
-**Goal** (the owner): "The tree search could find the rotations that
-improve the DPS and then the system could try to match what rules could
-produce that result or close to it." The tree search and the guided rule
-search had never talked to each other, and round 81 had found every
-example list at the guided search's own optimum.
-
-**Done.**
-- Engine planning/rollout.ts: a rule list's fight forked at its own
-  decisions (policy.ts playRules goes on from a PolicyFork), another
-  decision made there, the list playing on; planning/ruleproposals.ts reads
-  the deviations for guards, new rules, sequences and drops. The probe
-  scripts/probes/planning/rollouts.ts collects, reports, explains, plays
-  whole improved fights and searches; cli rolloutedits.ts is the source of
-  candidates for a search.
-- Stage 1, the headroom: whole fights in which the better decision is made
-  at every moment, each picked on futures the fight never plays: +16.5% ±
-  2.6 on the Akekuri team, +8.8% ± 3.4 on the Kay team. The beam's best 8 s
-  wins its stretch and loses twice as much by the next minute; six sevenths
-  of a hindsight pick's gain at 60 s is the seed's future.
-- Stage 2, the rules: from the committed Akekuri list (932a3b8d) the guided
-  search keeps nothing (385 s of CPU), rollout edits alone +5.3% ± 0.8 (544
-  s); on the Endministrator's team +4.95% ± 0.7, on Kay's nothing. Both
-  Si teams' lists pressed Rossi's ultimate the moment the gauge filled; it
-  belongs after Rossi's second combo, whose crit buff it reads.
-- Stage 3, in the guided search (`--rollouts stuck|every|none`, default
-  `stuck`: in the round after one that kept nothing). guided-ab over three
-  teams' example and weakened lists: +5.8%, +6.7% and +3.8% on three of six
-  where the search without them had stopped, the other three the same, for
-  2.7 times the CPU. At the command's defaults: the Akekuri team +11.2% ±
-  0.8, the Endministrator's +9.8% ± 0.8, Estella's +4.7% ± 0.3 on fresh
-  seeds, all passing the example checks; the lists are
-  examples/variants/<team>-rollouts.rules.json, the examples unchanged.
-  On round 86's Akekuri example (its gear, its list, which eight long
-  rounds had kept nothing over): +9.1% ± 0.8 precise, +4.5% ± 1.2 casual.
-- docs/design/rules.md "Rollouts from the list's own fight (round 85)" has
-  the tables.
-
-**Decisions.** The gear is the variant files' as committed at 932a3b8d
-(round 86 changes Akekuri's). The condition of an edit is judged over many
-moments with one future each: never picked per moment, it can't see the
-future. A candidate is judged by whole fights, not by rollouts: the paired
-noise of 300 s stops growing while an edit's gain adds up.
-
-**Problems.**
-- The precise player's best list is worse for a casual one (−2.1% ± 1.0):
-  a Lift is over before they see it. Searched under `--player casual` the
-  rollouts find another edit (Akekuri's ultimate no longer waiting for
-  Rossi's: +3.6% ± 0.9 casual, −2.2% ± 0.8 tight).
-- First-order estimates mislead: two edits in three lose when played, a
-  battle skill on the shared SP pool the worst (−38%).
-- The example checks refused most of the found lists until round 84 C's
-  fix came with the merge (false cuts of Rossi's `ult_crit_damage`); the
-  `since` guards they had asked for would have cost all of the gain.
-- An engine error, found and not followed: an Ardelia ultimate lands 13 of
-  its 11 planned hits ("…|sheep|323: 13 landings of 11 planned",
-  moments.ts hitsMoments; `simulate` replays it): the Ink Melt example
-  from zero energy, seed 5001, Ardelia's ultimate pressed at frame 3784. A
-  rule run that meets it fails, and the guided search drops such a
-  candidate in silence. A rollout no longer works out moments.
-
-**Left.** A round of rollouts is the search's dearest part (about 150 s of
-CPU): round 87's lean core would make it nearly free, and `every` round and
-three-cue conditions affordable. The new lists were searched for the 0.3 s
-player; the owner's own list wants `--player casual` (the Akekuri one gains
-+2.4% ± 0.9 there, on the example's gear +4.5% ± 1.2). The headroom left
-after the found lists wasn't measured. Ink Melt's and the Perlica team's
-searches weren't run with rollouts.
-
-## 2026-12-21: Round 87: a lean core, prototyped
-
-**Goal.** The owner believes per-hit work can fall by one or two orders of
-magnitude; rounds 79, 81 and 83 measured the engine's suspects one by one
-and found no single part to blame. Build the smallest prototype that says
-what a lean core costs per landing on the same fight, giving the same hits.
-Midway the owner proposed a compiler for the kits that keeps the kit file
-format: the prototype's compiler was reported on as its own result.
-
-**Done.** prototypes/lean-core/ (a measurement, imported by nothing):
-- A kit compiler: a team's TimelineContext to flat tables, by asking the
-  engine's own evaluate, test, eventMatches and skillCosts once; a feature
-  it lacks is refused with its kit, trigger and field.
-- The kernel: one 40 KB block changed in place. On Si, Mimino, Rossi and
-  Akekuri (300 s) every landing and the end state match the engine's over
-  32 seeds (worst relative difference 8e-16), and over 96 builds of other
-  weapons, gear sets and controlled operators it was never fitted to.
-- The rule driver: the same presses at the same frames and the same report,
-  32 seeds from both starts. Snapshots and a search's branches. The kernel
-  in Rust, native and as WASM, the same to the bit.
-- The locked bench: 77.8 → 1.22 µs of CPU a landing for the press schedule
-  (÷64), 137 → 2.15 µs for the whole rule run (÷64), 47 to 68 KB → 0.1 to
-  0.2 KB allocated; Rust 0.52 µs, WASM 0.77. A snapshot 0.9 µs, a search's
-  branch ÷71.
-- docs/design/timeline.md "A lean core, prototyped (round 87)": the table,
-  what the gain is made of, the compiler, forking, a migration's size and
-  order, what it would cost to keep.
-
-**Decisions.** Go for simulations (rules runs, the gear loop, searches); the
-log check keeps today's engine, which stays the reference the lean core is
-proven against. Tables rather than generated JavaScript: specialised code
-for a hit's triggers and conditions gained a tenth at most. TypeScript
-first: the design gives the gain, Rust adds little.
-
-**Problems.** Several cores made by one module in a process run at half
-speed (V8 shares their feedback): one core that loads any team's tables, or
-a module instance each. The bench waited over an hour behind other rounds'
-tickets; the matching and profiling ran outside the lock.

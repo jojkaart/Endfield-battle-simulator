@@ -69,6 +69,13 @@ enum ButtonNow {
     Other,
 }
 
+/// What there is of the opener or of a rule already begun.
+enum Next {
+    Press(SkillId),
+    Waits,
+    NothingLeft,
+}
+
 /// Plays a fight by a rule list.
 pub fn play_rules(model: &Model, list: &RuleList, fight: &mut Fight, seed: u32) -> Run {
     let mut player = Player::new(list, seed);
@@ -101,7 +108,7 @@ impl Player {
             watches: vec![Watch::default(); list.rules.len()],
             last: vec![None; list.presses],
             to_come: ToCome { rule: None, next: 0, since: 0 },
-            opener_over: list.opener.is_empty(),
+            opener_over: false,
             run,
         }
     }
@@ -140,32 +147,33 @@ impl Player {
     /// What the player presses next: what is still to come of a rule, else the first rule that is ready, else an
     /// attack.
     fn next_press(&mut self, model: &Model, list: &RuleList, fight: &Fight) -> Option<SkillId> {
-        let next = self.next_to_come(model, list, fight);
-        self.opener_over |= self.to_come.rule.is_some() || self.to_come.next >= list.opener.len();
-        if next.is_some() {
-            return next;
-        }
-        let waits = self.to_come.next < steps_to_come(list, self.to_come).len();
-        let by_rule = if waits { None } else { self.follow_a_rule(model, list, fight) };
-        by_rule.or_else(|| attack(model, fight))
+        let press = match self.next_to_come(model, list, fight) {
+            Next::Press(skill) => Some(skill),
+            Next::Waits => None,
+            Next::NothingLeft => {
+                self.opener_over = true;
+                self.follow_a_rule(model, list, fight)
+            }
+        };
+        press.or_else(|| attack(model, fight))
     }
 
-    fn next_to_come(&mut self, model: &Model, list: &RuleList, fight: &Fight) -> Option<SkillId> {
+    fn next_to_come(&mut self, model: &Model, list: &RuleList, fight: &Fight) -> Next {
         while let Some(step) = steps_to_come(list, self.to_come).get(self.to_come.next) {
             let button = button_now(model, fight, step);
             let given_up = fight.now - self.to_come.since >= list.player.patience;
             if matches!(button, ButtonNow::NotYet) && !given_up {
-                return None;
+                return Next::Waits;
             }
             self.to_come.next += 1;
             self.to_come.since = fight.now;
             if let ButtonNow::Starts(skill) = button {
                 self.last[step.press] = Some(fight.now);
-                return Some(skill);
+                return Next::Press(skill);
             }
             self.run.given_up += 1;
         }
-        None
+        Next::NothingLeft
     }
 
     fn follow_a_rule(&mut self, model: &Model, list: &RuleList, fight: &Fight) -> Option<SkillId> {

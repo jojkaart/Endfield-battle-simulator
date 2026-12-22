@@ -33,11 +33,18 @@ pub struct Due {
 }
 
 /// The cast something belongs to: it goes when the cast is cut short before the frame it leaves it (a projectile's
-/// launch; its own frame for what never does).
+/// launch; its own frame for what never does). None: no cut stops it, and when it leaves isn't known.
 #[derive(Clone, Copy, Serialize)]
 pub struct OfCast {
     pub cast: CastId,
-    pub leaves: Frame,
+    pub leaves: Option<Frame>,
+}
+
+impl OfCast {
+    /// The cast can still be cut short or skip frames before this leaves it.
+    fn still_leaves(&self, now: Frame) -> Option<Frame> {
+        self.leaves.filter(|&frame| frame > now)
+    }
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -181,20 +188,29 @@ impl Schedule {
         self.entries.sort_by_key(|x| Reverse(x.place()));
     }
 
-    /// An operator's clock stands still, for all of it or all but their Arts Bursts on their way.
-    pub fn hold(&mut self, operator: OperatorId, hold: Hold, bursts: bool) {
-        self.hold_entries(hold, |x| x.due.clock == operator && (bursts || x.step != Step::Burst));
+    /// An operator's clock stands still.
+    pub fn hold(&mut self, operator: OperatorId, hold: Hold) {
+        self.hold_entries(hold, |x| x.due.clock == operator);
     }
 
     pub fn hold_bursts(&mut self, operator: OperatorId, hold: Hold) {
         self.hold_entries(hold, |x| x.due.clock == operator && x.step == Step::Burst);
     }
 
+    /// A hit-stop slows a cast: what hasn't left it by `now` comes at a `later` frame.
+    pub fn hit_stop(&mut self, cast: CastId, now: Frame, later: impl Fn(Frame) -> Frame) {
+        self.move_entries(later, |x| x.of_cast(cast).is_some_and(|of| of.leaves.is_none_or(|frame| frame > now)));
+    }
+
     fn hold_entries(&mut self, hold: Hold, held: impl Fn(&Entry) -> bool) {
-        for entry in self.entries.iter_mut().filter(|x| held(x)) {
-            hold.delays(&mut entry.due.frame);
+        self.move_entries(|frame| hold.later(frame), held);
+    }
+
+    fn move_entries(&mut self, later: impl Fn(Frame) -> Frame, moves: impl Fn(&Entry) -> bool) {
+        for entry in self.entries.iter_mut().filter(|x| moves(x)) {
+            entry.due.frame = later(entry.due.frame);
             if let Some(of) = &mut entry.due.cast {
-                hold.delays(&mut of.leaves);
+                of.leaves = of.leaves.map(&later);
             }
         }
         self.sort();
@@ -202,17 +218,19 @@ impl Schedule {
 
     /// A cast is cut short: what hasn't left it goes.
     pub fn cancel(&mut self, cast: CastId, now: Frame) {
-        self.entries.retain(|x| x.of_cast(cast).is_none_or(|of| of.leaves <= now && x.step != Step::SkillPath));
+        let stays = |x: &Entry, of: OfCast| of.still_leaves(now).is_none() && x.step != Step::SkillPath;
+        self.entries.retain(|x| x.of_cast(cast).is_none_or(|of| stays(x, of)));
     }
 
     /// A cast skips `length` frames of its skill: what hasn't left it goes when it was due among them (`until`, which
     /// counts frames its clock is still to be held), and comes sooner when it was due after.
     pub fn skip(&mut self, cast: CastId, now: Frame, until: Frame, length: Frame) {
-        self.entries.retain(|x| x.of_cast(cast).is_none_or(|of| of.leaves <= now || of.leaves >= until));
+        let still_leaves = |x: &Entry| x.of_cast(cast)?.still_leaves(now);
+        self.entries.retain(|x| still_leaves(x).is_none_or(|frame| frame >= until));
         for entry in &mut self.entries {
-            let Some(of) = entry.of_cast(cast).filter(|of| of.leaves > now) else { continue };
+            let Some(leaves) = still_leaves(entry) else { continue };
             entry.due.frame -= length;
-            entry.due.cast = Some(OfCast { leaves: of.leaves - length, ..of });
+            entry.due.cast = Some(OfCast { cast, leaves: Some(leaves - length) });
         }
         self.sort();
     }
@@ -241,24 +259,31 @@ impl Schedule {
         let awaited = self
             .of_cast(cast)
             .filter(|(_, due)| matches!(due.what, Coming::Hit(_) | Coming::Actions { awaited: true, .. }));
-        let leaves = awaited.map(|(of, _)| of.leaves).filter(|&frame| end.is_none_or(|end| frame <= end));
+        let leaves = awaited.filter_map(|(of, _)| of.leaves).filter(|&frame| end.is_none_or(|end| frame <= end));
         leaves.filter(|&frame| !self.jumps_past(cast, frame)).max()
     }
 
+    /// What is still to come of a cast, in the order it is due.
     fn of_cast(&self, cast: CastId) -> impl Iterator<Item = (OfCast, &Due)> {
-        self.entries.iter().filter_map(move |x| x.of_cast(cast).map(|of| (of, &x.due)))
+        self.entries.iter().rev().filter_map(move |x| x.of_cast(cast).map(|of| (of, &x.due)))
     }
 
     /// The end of a cast that has no jump to take before it.
     fn end_before_any_jump(&self, cast: CastId) -> Option<Frame> {
-        let path = self.of_cast(cast).filter(|(_, due)| matches!(due.what, Coming::Jump(_) | Coming::End));
-        let (_, next) = path.min_by_key(|(_, due)| due.frame)?;
+        let (_, next) = self.of_cast(cast).find(|(_, due)| matches!(due.what, Coming::Jump(_) | Coming::End))?;
         matches!(next.what, Coming::End).then_some(next.frame)
     }
 
+    /// Whether a jump still to come passes the frame. One among the frames an earlier one skips is never reached.
     fn jumps_past(&self, cast: CastId, frame: Frame) -> bool {
-        self.of_cast(cast).any(
-            |(_, due)| matches!(due.what, Coming::Jump(skip) if frame > due.frame && frame < due.frame + skip.length()),
-        )
+        let mut last_end = Frame::MIN;
+        self.of_cast(cast).any(|(_, due)| {
+            let Coming::Jump(skip) = due.what else { return false };
+            if due.frame < last_end {
+                return false;
+            }
+            last_end = due.frame + skip.length();
+            due.frame < frame && frame < last_end
+        })
     }
 }

@@ -38,7 +38,7 @@ import { compileListeners } from "./listeners.ts";
 import { buttonsOf } from "./presses.ts";
 import { Skills } from "./skills.ts";
 import { Team } from "./team.ts";
-import { Triggers } from "./triggers.ts";
+import { compileTriggers } from "./triggers.ts";
 import { LEVELS, byElement, byReaction } from "./words.ts";
 
 /** What the core's numbers stand for, for reports. */
@@ -81,7 +81,8 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
   const buffs = new Buffs(team, expressions, classes);
   const hits = new Hits(team, expressions, classes, buffs);
   const skills = new Skills(team, expressions, hits);
-  const triggers = new Triggers(team, expressions, { buffs, hits, skills });
+  // They add their own hits, whose events the listeners are asked for.
+  const triggers = compileTriggers({ team, expressions, buffs, hits, skills });
   const listeners = compileListeners(team, hits, buffs);
   const operators = team.builds.map((_, operator) => compileOperator(team, classes, operator));
   const enemy = enemyRules(team, skills);
@@ -92,7 +93,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
     skills: skills.list,
     hits: hits.list,
     buffs: buffs.list.map((buff) => buff.core),
-    triggers: triggers.list,
+    triggers,
     classes: classes.compile(buffs.list),
     curves: skills.curves,
     windows: skills.windows.map((window) => ({ operator: window.operator, skills: window.skills })),
