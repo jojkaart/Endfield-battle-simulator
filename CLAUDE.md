@@ -1419,7 +1419,9 @@ logs' 235 presses with an older icon up, 90 are the placement's order
 inside one slow-down and 87 an icon opened inside its cooldown
 (open-problems "Time gates" 9); combo-window-cooldown is the reading
 with the largest team cost measured (round 57: `shut` −2 to −12%
-sustained DPS, shut presses 20 → 67): in-game test 128 decides it. A kit
+sustained DPS, shut presses 20 → 67); the logs decide it for `shut`
+(round 94: scripts/probes/timing/cooldown-triggers-report.ts; the
+default still `trigger` until the examples' lists move with it). A kit
 test whose hand-made rotation presses a combo with an older icon up pins
 `combo-queue: free`, saying why. A rules list presses every combo its
 team can light: under `queue` an unpressed icon blocks every newer one
